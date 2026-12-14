@@ -73,7 +73,7 @@ export function capabilityStatus() {
                 { provider: 'heygen (HeyGen Video 1)', configured: has(config.heygenApiKey), needs: 'HEYGEN_API_KEY',
                     note: 'heygen_img2video (silent cuts, first frame pinned) · heygen_reference (panels, start image, voice sample; first frame not pinned)' },
                 { provider: 'mlx-serve (local, MLX Core)', configured: mlx, needs: 'MLX Core.app or mlx-serve on PATH',
-                    note: 'ltx_video_generate · fasth3_omni_reference — 24fps rgb8 muxed to mp4, RAM-capped; not the default path' },
+                    note: 'ltx_video_generate · fasth3_omni_reference (MiniMax H3 REF2VA or FastH3 Omni) — 24fps rgb8 muxed to mp4, RAM-capped; not the default path' },
                 { provider: 'ltx-desktop-local', configured: localDesktopConfigured(), needs: 'Running LTX Desktop and LTX_DESKTOP_API_KEY',
                     note: 'Use video_catalog with engine ltx-desktop-local to list downloaded offerings on this machine.' },
                 { provider: 'astra-genai-desktop', configured: has(desktopGatewayKey()), needs: process.env.ASTRA_GENAI_DESKTOP_URL ? 'ASTRA_GENAI_DESKTOP_API_KEY' : 'ASTRA_GENAI_API_KEY', note: 'Gateway text/image/audio video, extend/retake/keyframes; discover installed models and LoRA refs with astra_genai_catalog.' },

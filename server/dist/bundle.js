@@ -93583,6 +93583,10 @@ var require_video_catalog = __commonJS({
             "filename"
           ],
           modelConstraints: {
+            models: [
+              "ddalcu/FastH3-Omni-MLX-Serve-8bit",
+              "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit"
+            ],
             frames: {
               min: 124,
               max: 362,
@@ -93590,7 +93594,7 @@ var require_video_catalog = __commonJS({
               frameRate: 24,
               frameOffset: 5
             },
-            note: "8 steps; 9 images, 3 videos, 3 audios, 12 total; visual reference required; 256 MiB RGB cap; no exact speech preservation."
+            note: "FastH3 Omni uses 8 steps. MiniMax H3 REF2VA uses 16\u201350 steps (default 30). 9 images, 3 videos, 3 audios, 12 total; visual reference required; 256 MiB RGB cap; no exact speech preservation."
           }
         },
         {
@@ -120320,11 +120324,14 @@ function checkVoiceReplay(file3, references) {
 
 // src/fasth3-omni.ts
 var FASTH3_OMNI_MODEL = "ddalcu/FastH3-Omni-MLX-Serve-8bit";
+var MLX_H3_REF2VA_MODEL = "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit";
+var LOCAL_H3_MODELS = [FASTH3_OMNI_MODEL, MLX_H3_REF2VA_MODEL];
+var isLocalH3Model = (id4) => LOCAL_H3_MODELS.some((model3) => model3 === id4);
 var FASTH3_FRAME_LIMITS = { min: 124, max: 362, step: 17, frameRate: 24, frameOffset: 5 };
 function fasth3RenderFrames(editFrames) {
   const { min, max, frameOffset, step } = FASTH3_FRAME_LIMITS;
   const frames2 = Math.max(min, frameOffset + step * Math.ceil((editFrames - frameOffset) / step));
-  if (frames2 > max) throw new Error("FastH3 scene exceeds 362 frames; split the shot before planning");
+  if (frames2 > max) throw new Error("Local H3 scene exceeds 362 frames; split the shot before planning");
   return frames2;
 }
 var FASTH3_MAX_RGB_BYTES = 256 * 1024 * 1024;
@@ -120333,11 +120340,11 @@ var dimension = external_exports.number().int().min(256).max(1536).refine((n) =>
 var paths = (max) => external_exports.array(external_exports.string().min(1)).max(max).default([]);
 var fasth3OmniSchema = external_exports.object({
   prompt: external_exports.string().min(1).max(32e3).describe("Scene and sound, e.g. The person in <Picture 1> waves; birds chirp. References are numbered per type."),
-  model: external_exports.literal(FASTH3_OMNI_MODEL).default(FASTH3_OMNI_MODEL).describe("Installed FastH3 Omni MLX-Serve pack."),
+  model: external_exports.enum(LOCAL_H3_MODELS).default(FASTH3_OMNI_MODEL).describe("Exact installed MLX-Serve reference pack. Omit only for FastH3 Omni."),
   width: dimension.default(768).describe("Output width in pixels, e.g. 768."),
   height: dimension.default(448).describe("Output height in pixels, e.g. 448."),
   numFrames: external_exports.number().int().min(124).max(362).default(124).describe("Exact 17k+5 frame count at 24 fps, e.g. 124, 243, 362; RGB output must fit 256 MiB."),
-  steps: external_exports.literal(8).default(8).describe("The trained eight-step schedule."),
+  steps: external_exports.union([external_exports.literal(8), external_exports.number().int().min(16).max(50)]).optional().describe("FastH3 Omni uses 8. MiniMax H3 REF2VA uses 16\u201350, default 30."),
   seed: external_exports.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional().describe("Reproducible seed, e.g. 2026."),
   referenceImagePaths: paths(9).describe('Ordered PNG/JPEG paths, e.g. ["/tmp/character.png"]; <Picture 1> etc.'),
   referenceVideoPaths: paths(3).describe('Ordered local video paths, e.g. ["/tmp/motion.mp4"]; 2\u201315 seconds each, 15 seconds total. Video sound is included.'),
@@ -120346,11 +120353,13 @@ var fasth3OmniSchema = external_exports.object({
   referenceSize: external_exports.enum(["match", "max"]).default("match").describe("match caps references to output area; max preserves more detail at higher memory/time cost."),
   outputPath: external_exports.string().optional().describe("Output directory, e.g. /tmp/video-test."),
   filename: bareFilenameSchema("video").optional().describe("MP4 filename, e.g. fasth3.mp4.")
-}).strict().superRefine((v, ctx) => {
+}).strict().transform((v) => ({ ...v, steps: v.steps ?? (v.model === FASTH3_OMNI_MODEL ? 8 : 30) })).superRefine((v, ctx) => {
+  if (v.model === FASTH3_OMNI_MODEL !== (v.steps === 8))
+    ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: ["steps"], message: "FastH3 Omni requires 8 steps. MiniMax H3 REF2VA requires 16\u201350 steps." });
   const issue2 = (message) => ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message });
-  if (!(v.referenceImagePaths.length + v.referenceVideoPaths.length)) issue2("FastH3 Omni needs at least one image or video reference");
+  if (!(v.referenceImagePaths.length + v.referenceVideoPaths.length)) issue2("Local H3 needs at least one image or video reference");
   if (v.referenceImagePaths.length + v.referenceVideoPaths.length + v.referenceAudioPaths.length > 12) issue2("At most twelve reference files are supported");
-  if ((v.numFrames - 5) % 17) issue2("FastH3 frame counts must be 17k+5");
+  if ((v.numFrames - 5) % 17) issue2("Local H3 frame counts must be 17k+5");
   if (v.width * v.height * v.numFrames * 3 > FASTH3_MAX_RGB_BYTES) issue2("Decoded RGB exceeds the adapter 256 MiB compatibility limit; reduce dimensions or frames");
 });
 function probe(file3) {
@@ -120383,7 +120392,7 @@ function buildFasth3Body(raw) {
     const images = r2.referenceImagePaths.map((file3) => {
       if (statSync3(file3).size * 4 / 3 > MAX_REQUEST_BYTES - 64e3) throw new Error("Reference image exceeds upload limit");
       const meta = readImageMetadata(file3);
-      if (!["image/png", "image/jpeg"].includes(meta.mimeType)) throw new Error("FastH3 reference images must be PNG or JPEG");
+      if (!["image/png", "image/jpeg"].includes(meta.mimeType)) throw new Error("Local H3 reference images must be PNG or JPEG");
       return encode2(file3);
     });
     let videoSeconds3 = 0;
@@ -121161,13 +121170,13 @@ async function requestMlxVideo(body) {
   const url = `${mlxServeUrl()}/v1/video/generations`;
   if (!body.stream) return requestRaw("post", url, authHeaders(), body, MLX_VIDEO_TIMEOUT_MS);
   try {
-    const fastH32 = body.model === FASTH3_OMNI_MODEL;
+    const localH3 = isLocalH3Model(body.model);
     const response = await fetch(url, {
       method: "POST",
       headers: { ...authHeaders(), "Content-Type": "application/json" },
-      ...fastH32 ? { dispatcher: h3RenderTransport } : {},
+      ...localH3 ? { dispatcher: h3RenderTransport } : {},
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(fastH32 ? H3_RENDER_TIMEOUT_MS : MLX_VIDEO_TIMEOUT_MS)
+      signal: AbortSignal.timeout(localH3 ? H3_RENDER_TIMEOUT_MS : MLX_VIDEO_TIMEOUT_MS)
     });
     if (!response.ok || !response.headers.get("content-type")?.includes("text/event-stream"))
       return { ok: response.ok, status: response.status, body: await response.text() };
@@ -121229,7 +121238,7 @@ async function executeMlxVideo(request, body, acceptsModel) {
   const parsed = parseVideoResponse(res2.body);
   if ("error" in parsed) return { success: false, error: parsed.error };
   if (Array.isArray(body.ref_audios) && body.ref_audios.length && !parsed.audio)
-    return { success: false, error: "FastH3 returned no audio for the approved voice references" };
+    return { success: false, error: "Local H3 returned no audio for the approved voice references" };
   if (acceptsModel && (parsed.width !== body.width || parsed.height !== body.height || parsed.frames !== body.num_frames || parsed.fps !== 24))
     return { success: false, error: "Backend output geometry or frame count differs from the validated request" };
   const outFile = resolveOutputFile(
@@ -134647,7 +134656,7 @@ var LOCAL_VIDEO_MODELS = {
     schema: fasth3OmniSchema,
     frames: FASTH3_FRAME_LIMITS,
     defaultFrames: 124,
-    acceptsModel: (id4) => id4 === FASTH3_OMNI_MODEL,
+    acceptsModel: isLocalH3Model,
     prepare: (raw) => buildFasth3Body(fasth3OmniSchema.parse(raw))
   }
 };
@@ -138757,9 +138766,9 @@ var MINIMAX = { modelConstraints: { models: Object.keys(MINIMAX_MODELS), note: "
 var HEYGEN = { modelConstraints: { models: ["heygen-video-1"], note: "HeyGen Video 1, a MiniMax H3 post-train. 480p/768p, 5-15 s with prompt enhancement disabled, native audio always on. Files upload to /v3/assets first. Reference mode accepts up to three independently numbered audio assets. Review the generated voice against its recording. The start picture rides last, unpinned." } };
 var LOCAL_NOTES = {
   ltx_video_generate: "LTX 8k+1 frames; MLX-Serve backend.",
-  fasth3_omni_reference: "8 steps; 9 images, 3 videos, 3 audios, 12 total; visual reference required; 256 MiB RGB cap; no exact speech preservation."
+  fasth3_omni_reference: "FastH3 Omni uses 8 steps. MiniMax H3 REF2VA uses 16\u201350 steps (default 30). 9 images, 3 videos, 3 audios, 12 total; visual reference required; 256 MiB RGB cap; no exact speech preservation."
 };
-var local2 = (tool2) => ({ modelConstraints: { frames: LOCAL_VIDEO_MODELS[tool2].frames, note: LOCAL_NOTES[tool2] } });
+var local2 = (tool2) => ({ modelConstraints: { ...tool2 === "fasth3_omni_reference" ? { models: LOCAL_H3_MODELS } : {}, frames: LOCAL_VIDEO_MODELS[tool2].frames, note: LOCAL_NOTES[tool2] } });
 var VIDEO_ADAPTERS = Object.freeze({
   seedance_text2video: entry("seedance", "byteplus", "text", seedanceText2VideoSchema, SEEDANCE),
   seedance_img2video: entry("seedance", "byteplus", "image", seedanceImg2VideoSchema, SEEDANCE),
@@ -164122,8 +164131,8 @@ TOOLS.push({
 legacyLtxTool.description = "Deprecated compatibility alias for ltx_video_generate. Use ltx_video_generate for new LTX requests. " + legacyLtxTool.description;
 TOOLS.push({
   name: "fasth3_omni_reference",
-  title: "Generate FastH3 Omni video from references",
-  description: "Create a FastH3 Omni video with sound from local references.\nUse for reference-to-video, character photos, motion clips and voice samples on Apple Silicon. Runs the installed MLX-Serve pack with eight steps; writes MP4 via ffmpeg. Inputs: up to nine PNG/JPEG images, three videos and three audio files, twelve total, with at least one image or video. Videos are decoded at 24 fps; unsupported tail lengths require explicit trimReferenceVideos:true. Video soundtracks precede standalone audio in <Audio N> numbering. Voice samples guide timbre; exact words, lip-sync and original audio preservation are not guaranteed. No cloud request, download or app launch.\nDo NOT use to inspect availability \u2014 use video_catalog; for LTX generation use ltx_video_generate. Returns success, local path, model, width/height, frames, fps, durationSeconds, hasAudio and elapsedSeconds; failures include error. Production output still needs playback review.",
+  title: "Generate local MiniMax H3 REF2VA or FastH3 Omni video",
+  description: "Create a local MiniMax H3 REF2VA or FastH3 Omni video with sound from references.\nUse for reference-to-video, character photos, motion clips and voice samples on Apple Silicon. Set model to the exact installed MLX-Serve ID. MiniMax H3 REF2VA uses 16\u201350 steps (default 30). Omitting model selects FastH3 Omni (8 steps); writes MP4 via ffmpeg. Inputs: up to nine PNG/JPEG images, three videos and three audio files, twelve total, with at least one image or video. Videos are decoded at 24 fps; unsupported tail lengths require explicit trimReferenceVideos:true. Video soundtracks precede standalone audio in <Audio N> numbering. Voice samples guide timbre; exact words, lip-sync and original audio preservation are not guaranteed. No cloud request, download or app launch.\nDo NOT use to inspect availability \u2014 use video_catalog; for LTX generation use ltx_video_generate. Returns success, local path, model, width/height, frames, fps, durationSeconds, hasAudio and elapsedSeconds; failures include error. Production output still needs playback review.",
   inputSchema: zodToJsonSchema(fasth3OmniSchema, { $refStrategy: "none" }),
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
 });
@@ -173202,7 +173211,7 @@ function capabilityStatus() {
           provider: "mlx-serve (local, MLX Core)",
           configured: mlx,
           needs: "MLX Core.app or mlx-serve on PATH",
-          note: "ltx_video_generate \xB7 fasth3_omni_reference \u2014 24fps rgb8 muxed to mp4, RAM-capped; not the default path"
+          note: "ltx_video_generate \xB7 fasth3_omni_reference (MiniMax H3 REF2VA or FastH3 Omni) \u2014 24fps rgb8 muxed to mp4, RAM-capped; not the default path"
         },
         {
           provider: "ltx-desktop-local",

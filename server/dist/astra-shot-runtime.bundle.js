@@ -51198,6 +51198,9 @@ function readImageMetadata(file2) {
 
 // src/fasth3-omni.ts
 var FASTH3_OMNI_MODEL = "ddalcu/FastH3-Omni-MLX-Serve-8bit";
+var MLX_H3_REF2VA_MODEL = "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit";
+var LOCAL_H3_MODELS = [FASTH3_OMNI_MODEL, MLX_H3_REF2VA_MODEL];
+var isLocalH3Model = (id3) => LOCAL_H3_MODELS.some((model3) => model3 === id3);
 var FASTH3_FRAME_LIMITS = { min: 124, max: 362, step: 17, frameRate: 24, frameOffset: 5 };
 var FASTH3_MAX_RGB_BYTES = 256 * 1024 * 1024;
 var MAX_REQUEST_BYTES = 60 * 1024 * 1024;
@@ -51205,11 +51208,11 @@ var dimension = external_exports.number().int().min(256).max(1536).refine((n) =>
 var paths = (max) => external_exports.array(external_exports.string().min(1)).max(max).default([]);
 var fasth3OmniSchema = external_exports.object({
   prompt: external_exports.string().min(1).max(32e3).describe("Scene and sound, e.g. The person in <Picture 1> waves; birds chirp. References are numbered per type."),
-  model: external_exports.literal(FASTH3_OMNI_MODEL).default(FASTH3_OMNI_MODEL).describe("Installed FastH3 Omni MLX-Serve pack."),
+  model: external_exports.enum(LOCAL_H3_MODELS).default(FASTH3_OMNI_MODEL).describe("Exact installed MLX-Serve reference pack. Omit only for FastH3 Omni."),
   width: dimension.default(768).describe("Output width in pixels, e.g. 768."),
   height: dimension.default(448).describe("Output height in pixels, e.g. 448."),
   numFrames: external_exports.number().int().min(124).max(362).default(124).describe("Exact 17k+5 frame count at 24 fps, e.g. 124, 243, 362; RGB output must fit 256 MiB."),
-  steps: external_exports.literal(8).default(8).describe("The trained eight-step schedule."),
+  steps: external_exports.union([external_exports.literal(8), external_exports.number().int().min(16).max(50)]).optional().describe("FastH3 Omni uses 8. MiniMax H3 REF2VA uses 16\u201350, default 30."),
   seed: external_exports.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional().describe("Reproducible seed, e.g. 2026."),
   referenceImagePaths: paths(9).describe('Ordered PNG/JPEG paths, e.g. ["/tmp/character.png"]; <Picture 1> etc.'),
   referenceVideoPaths: paths(3).describe('Ordered local video paths, e.g. ["/tmp/motion.mp4"]; 2\u201315 seconds each, 15 seconds total. Video sound is included.'),
@@ -51218,11 +51221,13 @@ var fasth3OmniSchema = external_exports.object({
   referenceSize: external_exports.enum(["match", "max"]).default("match").describe("match caps references to output area; max preserves more detail at higher memory/time cost."),
   outputPath: external_exports.string().optional().describe("Output directory, e.g. /tmp/video-test."),
   filename: bareFilenameSchema("video").optional().describe("MP4 filename, e.g. fasth3.mp4.")
-}).strict().superRefine((v, ctx) => {
+}).strict().transform((v) => ({ ...v, steps: v.steps ?? (v.model === FASTH3_OMNI_MODEL ? 8 : 30) })).superRefine((v, ctx) => {
+  if (v.model === FASTH3_OMNI_MODEL !== (v.steps === 8))
+    ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: ["steps"], message: "FastH3 Omni requires 8 steps. MiniMax H3 REF2VA requires 16\u201350 steps." });
   const issue = (message) => ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message });
-  if (!(v.referenceImagePaths.length + v.referenceVideoPaths.length)) issue("FastH3 Omni needs at least one image or video reference");
+  if (!(v.referenceImagePaths.length + v.referenceVideoPaths.length)) issue("Local H3 needs at least one image or video reference");
   if (v.referenceImagePaths.length + v.referenceVideoPaths.length + v.referenceAudioPaths.length > 12) issue("At most twelve reference files are supported");
-  if ((v.numFrames - 5) % 17) issue("FastH3 frame counts must be 17k+5");
+  if ((v.numFrames - 5) % 17) issue("Local H3 frame counts must be 17k+5");
   if (v.width * v.height * v.numFrames * 3 > FASTH3_MAX_RGB_BYTES) issue("Decoded RGB exceeds the adapter 256 MiB compatibility limit; reduce dimensions or frames");
 });
 function probe(file2) {
@@ -51252,7 +51257,7 @@ function buildFasth3Body(raw) {
     const images = r2.referenceImagePaths.map((file2) => {
       if (statSync(file2).size * 4 / 3 > MAX_REQUEST_BYTES - 64e3) throw new Error("Reference image exceeds upload limit");
       const meta = readImageMetadata(file2);
-      if (!["image/png", "image/jpeg"].includes(meta.mimeType)) throw new Error("FastH3 reference images must be PNG or JPEG");
+      if (!["image/png", "image/jpeg"].includes(meta.mimeType)) throw new Error("Local H3 reference images must be PNG or JPEG");
       return encode(file2);
     });
     let videoSeconds2 = 0;
@@ -53057,7 +53062,7 @@ var LOCAL_VIDEO_MODELS = {
     schema: fasth3OmniSchema,
     frames: FASTH3_FRAME_LIMITS,
     defaultFrames: 124,
-    acceptsModel: (id3) => id3 === FASTH3_OMNI_MODEL,
+    acceptsModel: isLocalH3Model,
     prepare: (raw) => buildFasth3Body(fasth3OmniSchema.parse(raw))
   }
 };
@@ -55228,9 +55233,9 @@ var MINIMAX = { modelConstraints: { models: Object.keys(MINIMAX_MODELS), note: "
 var HEYGEN = { modelConstraints: { models: ["heygen-video-1"], note: "HeyGen Video 1, a MiniMax H3 post-train. 480p/768p, 5-15 s with prompt enhancement disabled, native audio always on. Files upload to /v3/assets first. Reference mode accepts up to three independently numbered audio assets. Review the generated voice against its recording. The start picture rides last, unpinned." } };
 var LOCAL_NOTES = {
   ltx_video_generate: "LTX 8k+1 frames; MLX-Serve backend.",
-  fasth3_omni_reference: "8 steps; 9 images, 3 videos, 3 audios, 12 total; visual reference required; 256 MiB RGB cap; no exact speech preservation."
+  fasth3_omni_reference: "FastH3 Omni uses 8 steps. MiniMax H3 REF2VA uses 16\u201350 steps (default 30). 9 images, 3 videos, 3 audios, 12 total; visual reference required; 256 MiB RGB cap; no exact speech preservation."
 };
-var local2 = (tool) => ({ modelConstraints: { frames: LOCAL_VIDEO_MODELS[tool].frames, note: LOCAL_NOTES[tool] } });
+var local2 = (tool) => ({ modelConstraints: { ...tool === "fasth3_omni_reference" ? { models: LOCAL_H3_MODELS } : {}, frames: LOCAL_VIDEO_MODELS[tool].frames, note: LOCAL_NOTES[tool] } });
 var VIDEO_ADAPTERS = Object.freeze({
   seedance_text2video: entry("seedance", "byteplus", "text", seedanceText2VideoSchema, SEEDANCE),
   seedance_img2video: entry("seedance", "byteplus", "image", seedanceImg2VideoSchema, SEEDANCE),

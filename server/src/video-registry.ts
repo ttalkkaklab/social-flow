@@ -5,6 +5,7 @@ import { z } from 'zod';
 import * as seedance from './seedance-client.js';
 import * as astra from './astra-video-client.js';
 import { GENAI_VIDEO_MODELS, genaiTextToVideoSchema, genaiImageToVideoSchema, genaiAudioToVideoSchema, genaiMsrSchema } from './astra-genai-video.js';
+import { LOCAL_H3_MODELS } from './fasth3-omni.js';
 import * as mlx from './mlx-serve-client.js';
 import { resolveVideoDuration } from './video-duration.js';
 import { HOSTED_VIDEO_ROUTES } from './hosted-video-routes.js';
@@ -124,9 +125,9 @@ const MINIMAX = { modelConstraints: { models: Object.keys(MINIMAX_MODELS), note:
 const HEYGEN = { modelConstraints: { models: ['heygen-video-1'], note: 'HeyGen Video 1, a MiniMax H3 post-train. 480p/768p, 5-15 s with prompt enhancement disabled, native audio always on. Files upload to /v3/assets first. Reference mode accepts up to three independently numbered audio assets. Review the generated voice against its recording. The start picture rides last, unpinned.' } };
 const LOCAL_NOTES: Record<string, string> = {
   ltx_video_generate: 'LTX 8k+1 frames; MLX-Serve backend.',
-  fasth3_omni_reference: '8 steps; 9 images, 3 videos, 3 audios, 12 total; visual reference required; 256 MiB RGB cap; no exact speech preservation.',
+  fasth3_omni_reference: 'FastH3 Omni uses 8 steps. MiniMax H3 REF2VA uses 16–50 steps (default 30). 9 images, 3 videos, 3 audios, 12 total; visual reference required; 256 MiB RGB cap; no exact speech preservation.',
 };
-const local = (tool: keyof typeof LOCAL_VIDEO_MODELS) => ({ modelConstraints: { frames: LOCAL_VIDEO_MODELS[tool].frames, note: LOCAL_NOTES[tool] } });
+const local = (tool: keyof typeof LOCAL_VIDEO_MODELS) => ({ modelConstraints: { ...(tool === 'fasth3_omni_reference' ? {models: LOCAL_H3_MODELS} : {}), frames: LOCAL_VIDEO_MODELS[tool].frames, note: LOCAL_NOTES[tool] } });
 /** Schemas and model constraints remain owned by adapters, never copied into a second validator. */
 export const VIDEO_ADAPTERS: Readonly<Record<string, VideoAdapter>> = Object.freeze({
   seedance_text2video: entry('seedance', 'byteplus', 'text', seedance.seedanceText2VideoSchema, SEEDANCE),

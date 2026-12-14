@@ -1797,6 +1797,10 @@
         "filename"
       ],
       "modelConstraints": {
+        "models": [
+          "ddalcu/FastH3-Omni-MLX-Serve-8bit",
+          "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit"
+        ],
         "frames": {
           "min": 124,
           "max": 362,
@@ -1804,7 +1808,7 @@
           "frameRate": 24,
           "frameOffset": 5
         },
-        "note": "8 steps; 9 images, 3 videos, 3 audios, 12 total; visual reference required; 256 MiB RGB cap; no exact speech preservation."
+        "note": "FastH3 Omni uses 8 steps. MiniMax H3 REF2VA uses 16–50 steps (default 30). 9 images, 3 videos, 3 audios, 12 total; visual reference required; 256 MiB RGB cap; no exact speech preservation."
       }
     },
     {
