@@ -104293,6 +104293,16 @@ var require_story_performance = __commonJS({
         }
         return moments;
       }
+      function evidenceEnd(event) {
+        return event?.kind === "action" ? event.endSeconds : event?.speechEndSeconds;
+      }
+      function retainedEvidence(event, edit2) {
+        if (!edit2) return true;
+        const end = evidenceEnd(event);
+        if (end == null) return true;
+        const start = edit2.in ?? 0;
+        return end > start && end <= (edit2.out ?? Infinity) + 1e-6 && (event.kind === "action" || event.speechStartSeconds >= start - 1e-6);
+      }
       function storyPerformance(win, { audienceOnly = false } = {}) {
         const scenes = Array.isArray(win.SCENES) ? win.SCENES : [];
         const direction = typeof module === "object" && module.exports ? require_shot_direction() : root.SHOT_DIRECTION;
@@ -104308,14 +104318,13 @@ var require_story_performance = __commonJS({
           const at2 = scenes[i2].openingSound?.atSeconds ?? 0;
           const edit2 = scenes[i2].edit;
           const timed = audienceOnly && (at2 > 0 || edit2) ? performedMoments(win, scenes[i2], raw) : [];
-          const ends = new Map(timed.map((row) => [row.moment, row.end]));
-          const ordered2 = all.filter((row) => {
-            const end = ends.get(row.moment);
-            return end == null || end > (edit2?.in ?? 0) && end <= (edit2?.out ?? Infinity) + 1e-6;
-          });
-          const onset = at2 > 0 ? timed.find((row) => row.end != null && row.end > at2) : null;
-          const soundMoment = at2 <= 0 ? ordered2[0]?.moment : onset?.moment ?? ordered2.at(-1)?.moment;
-          return ordered2.map(({ e: e2, j, together, unresolvedTiming, moment }, position) => {
+          const events = timed.flatMap((row) => row.events);
+          const ordered2 = all.filter((_, index) => retainedEvidence(events[index], edit2));
+          const onset = at2 > 0 ? timed.find((row) => row.events.some((e2) => retainedEvidence(e2, edit2) && evidenceEnd(e2) > at2)) : null;
+          const delayed = timed.length && timed.at(-1).end != null && !onset;
+          const soundMoment = at2 <= 0 ? ordered2[0]?.moment : delayed ? void 0 : onset?.moment ?? ordered2.at(-1)?.moment;
+          const audible = audienceOnly && at2 >= (edit2?.in ?? 0) && at2 < (edit2?.out ?? Infinity) && cueText(scenes[i2].openingSound?.description);
+          const rows2 = ordered2.map(({ e: e2, j, together, unresolvedTiming, moment }, position) => {
             const s2 = scenes[i2], validGroup = Number.isInteger(e2?.group) && e2.group > 0;
             const n = validGroup && Array.isArray(s2.narration) ? s2.narration[e2.group - 1] : void 0;
             const transcript = validGroup && Array.isArray(transcriptGroups) ? transcriptGroups[e2.group - 1] : void 0;
@@ -104326,8 +104335,8 @@ var require_story_performance = __commonJS({
             const unresolvedVisual = visual && !alreadyShown && !raw.some((action2) => action2?.kind === "action" && action2.withGroup === e2.group && text5(action2.text) && [cueText(action2.text), cueText(action2.videoDirection)].includes(visual));
             if (audienceOnly) {
               if (unresolvedTiming) return { shot: i2 + 1, event: j + 1, kind: e2?.kind, quote: "", unresolvedTiming: true };
-              const opening = moment === soundMoment && ordered2[position - 1]?.moment !== moment && at2 >= (s2.edit?.in ?? 0) && at2 < (s2.edit?.out ?? Infinity) && cueText(s2.openingSound?.description);
-              const heard = j === all.at(-1)?.j && cueText(s2.sound?.diegetic);
+              const opening = moment === soundMoment && ordered2[position - 1]?.moment !== moment && audible;
+              const heard = j === all.at(-1)?.j && (timed.at(-1)?.end ?? 0) <= (edit2?.out ?? Infinity) + 1e-6 && cueText(s2.sound?.diegetic);
               const sounds = [...new Set([opening, heard].filter(Boolean))];
               return {
                 shot: i2 + 1,
@@ -104364,6 +104373,9 @@ var require_story_performance = __commonJS({
               ...!quote ? { unresolved: true } : {}
             };
           });
+          if (audible && !ordered2.some((row) => row.moment === soundMoment))
+            rows2.push({ shot: i2 + 1, event: raw.length + 1, kind: "sound", quote: audible });
+          return rows2;
         });
       }
       function sameMoment(a, b) {
@@ -104515,7 +104527,7 @@ var require_story_performance = __commonJS({
         }
         return errors;
       }
-      const api2 = { orderedPerformance, performedMoments, shotEvents, storyPerformance, beatRange, sameMoment, matchesEventQuote, checkPerformanceStory };
+      const api2 = { orderedPerformance, performedMoments, evidenceEnd, retainedEvidence, shotEvents, storyPerformance, beatRange, sameMoment, matchesEventQuote, checkPerformanceStory };
       if (typeof module === "object" && module.exports) module.exports = api2;
       else root.StoryPerformance = api2;
     })(typeof window === "object" ? window : globalThis);
