@@ -125,6 +125,38 @@ test('a side camera distinguishes furniture depth even in the same screen band',
   assert.equal(layout.projections(card)[3].set,'Set landmarks: desk right, shelf right.');
 });
 
+test('the shot call keeps a person seen only while passing between two empty endpoints',async()=>{
+  const {default:video}=await import('../../skills/storyboard/references/shot-video.js');
+  for(const mark of [{visibleRegions:[{actor:'host',part:'head'}]},{framing:{subjectId:'host',size:'ms'}},{}]){
+    const {card,guideFrames:g,sign}=staged();
+    card.scene=1;
+    card.duration=3;
+    card.visual.locationFrame={headed:[]};
+    card.visual.character=['host'];
+    card.visual.bystanders=[];
+    g[0].visibleSubjects=['desk'];
+    g[2].visibleSubjects=['shelf'];
+    delete g[1].visibleSubjects;
+    Object.assign(g[1],mark,{cameraAnchor:'via'});
+    sign();
+    const board={STORY:{shotVideoVersion:2},SCENES:[card],STRUCTURE:{scenes:[{no:1}]}};
+    const projected=video.shotCallView(board,1,card.id).SCENES[0];
+    assert.deepEqual(projected.visual.character,['host']);
+    assert.deepEqual(projected.visual.locationFrame.headed,['host']);
+    assert.match(orderedStates(projected),/host \(left/);
+    assert.equal(layout.laterAppearance(projected,'host'),true);
+  }
+});
+
+test('the far right of a furnished room can hold the nearest object',()=>{
+  const {card,sign,samples}=staged();
+  const names=['window','lamp','sofa','door','table','shelf','armchair'];
+  card.shot.location.mustShow=names;
+  samples[2].landmarks=Object.fromEntries(names.map((id,i)=>[id,point((i+1)/8,[4,5,5,7,3,4,2][i])]));
+  sign();
+  assert.match(layout.projections(card)[3].set,/armchair far right \(armchair nearest, door farthest\)/);
+});
+
 test('only set IDs selected by this shot or a guide get a landmark ray',()=>{
   const {card,guideFrames}=staged();
   guideFrames[2].visibleSubjects.push('couch');

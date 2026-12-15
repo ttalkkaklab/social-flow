@@ -1385,7 +1385,7 @@ function bindShotCharacters(plan: VideoPlan, context: Context): VideoPlan {
     if (detail && faces.length) {
       const reveal = guideLayouts(card as Shot).slice(1).some(words => words.startsWith('Screen positions'));
       notes.add('Shot ' + (index+1) + ': use the portrait for identity only. ' + (reveal
-        ? 'Keep faces outside the opening detail crop. Reveal the named people as the camera widens.'
+        ? 'Keep faces outside the opening detail crop. Show each person in the later views that include them.'
         : 'Keep the authored detail crop with no face in view.'));
     } else for (const actor of new Set([...faces.map(ref => ref.character), ...bodies])) {
       if (!actor || !bodies.has(actor) && speech.some(line => line.speaker === actor && line.delivery === 'on_screen')) continue;

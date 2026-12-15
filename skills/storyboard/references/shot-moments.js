@@ -22,7 +22,10 @@ const sourceIds = card => [...new Set((Array.isArray(card.moments) ? card.moment
 const performanceMoments = card => card.moments?.map(({caption, ...moment}) => moment);
 const faceInGuide = (row,id) => row?.visibleRegions?.some(region =>
   region.actor === id && ['face','eyes','mouth'].includes(region.part));
-const guideShowsActor = (row,id) => row?.visibleSubjects?.includes(id) || !!faceInGuide(row,id);
+// A head or a framed actor can identify a participant without promising a
+// visible face. Keep that distinction for rear guides and cropped openings.
+const guideShowsActor = (row,id) => row?.visibleSubjects?.includes(id) || !!faceInGuide(row,id) ||
+  row?.framing?.subjectId === id || !!row?.visibleRegions?.some(r => r.actor === id && r.part === 'head');
 // A measured target can frame a portrait. A staged head alone does not prove
 // the actor faces the lens, but a facial guide does, even after an empty opening.
 function measuredPortrait(card,id) {
@@ -36,7 +39,7 @@ function measuredPortrait(card,id) {
 function entersLater(card, id) {
   const [first,...later] = card.visual?.guideFrames ?? [];
   const present = first?.visibleSubjects ?? card.visual?.locationFrame?.headed;
-  return !!(card.moments && Array.isArray(present) && !present.includes(id) && !faceInGuide(first,id) &&
+  return !!(card.moments && Array.isArray(present) && !present.includes(id) && !guideShowsActor(first,id) &&
     later.some(row => guideShowsActor(row,id)));
 }
 const wanted = m => ['opening','required'].includes(m.pictureNeed);

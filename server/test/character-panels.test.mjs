@@ -82,7 +82,7 @@ test('unified MSR references require explicit selection and current canonical so
  }finally{f.clean();}
 });
 
-test('an object opening does not hide the portrait at a measured wide landing', t => {
+test('an object opening does not hide a later wide or close portrait', t => {
   const f=fixture();
   t.after(f.clean);
   const {projectShotSheets}=require('../../skills/_shared/scene-cast.js');
@@ -103,6 +103,14 @@ test('an object opening does not hide the portrait at a measured wide landing', 
     return copy.visual.references.find(ref=>ref.id.endsWith('-face')).purpose;
   };
   assert.doesNotMatch(purpose(),/outside the crop/);
+  const landing=card.visual.guideFrames[1];
+  for(const size of ['mcu','cu','choker','ecu']) {
+    landing.framing.size=size;
+    for(const part of ['face','eyes','mouth']){
+      landing.visibleRegions=[{actor:'hero',part}];
+      assert.doesNotMatch(purpose(),/outside the crop/);
+    }
+  }
   head.blockedBy='wall';
   assert.match(purpose(),/outside the crop/);
   head.blockedBy=null;

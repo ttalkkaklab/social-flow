@@ -93,8 +93,12 @@ function describe(card, row, sample, selected) {
   if (!landing || !selected?.includes(view?.viewerId)) ids.delete(view?.viewerId);
   for (const p of card.visual.characterInputs ?? [])
     if (['hands_only','body_only'].includes(p.visibility)) ids.delete(p.character);
-  const actors = hidePeople ? [] : card.shot.location.blocking?.actors ?? [];
+  const actors = card.shot.location.blocking?.actors ?? [];
   const people = actors.flatMap(({id}) => {
+    // A marked face can follow an object insert even in a tight close-up.
+    // Apply that exception only to the named subject of the later picture.
+    if (hidePeople && !(landing && row.visibleRegions?.some(r =>
+      r.actor === id && ['face','eyes','mouth'].includes(r.part)))) return [];
     const pt = sample.subjects?.[id];
     return safeId(id) && ids.has(id) && (!selected || selected.includes(id)) && visible(pt)
       ? [{...pt,id}] : [];
@@ -107,7 +111,7 @@ function describe(card, row, sample, selected) {
   const anchors = [...new Set([...(card.shot.location.mustShow ?? []), ...(row?.visibleSubjects ?? [])])].flatMap(id => {
     const pt = sample.landmarks?.[id];
     return safeId(id) && visible(pt) ? [{...pt,id}] : [];
-  }).sort(across).slice(0,6);
+  }).sort(across);
   const objects = anchors.map(p => p.id + ' ' + side(p.xy[0]));
   const nearToFar = [...anchors].sort((a,b) => a.depth - b.depth);
   const depths = nearToFar.flatMap(item => {
@@ -118,7 +122,7 @@ function describe(card, row, sample, selected) {
     (depths.length ? ' (' + depths.join(', ') + ')' : '') + '.' : '';
   const orderText = places.length ? 'Screen positions from left to right: ' + places.join(', ') + '.' : '';
   return {set, text: [orderText,set].filter(Boolean).join(' '),
-    people: people.filter(p => !(p.turn >= 115)).map(p => p.id)};
+    people: people.map(p => ({id:p.id, rear:p.turn >= 115}))};
 }
 
 // Index zero denotes the opening. The other keys are one-based guide numbers,
@@ -160,7 +164,7 @@ function openingFigure(figure, heads) {
     outside:false,partly:false};
 }
 
-function laterAppearance(card, id) {
+function laterAppearance(card, id, includeRear = false) {
   if (!card.visual?.stagingPreview?.layoutKey) return false;
   const rows = card.visual.guideFrames ?? [];
   return projections(card).slice(1).some((sample,i) => {
@@ -168,7 +172,7 @@ function laterAppearance(card, id) {
     if (row.cameraAnchor === 'start' || row.triggers?.includes('opening')) return false;
     const moment = card.moments?.find(m => row.momentIds?.includes(m.id));
     if (moment?.pictureNeed === 'optional' && !row.path && !row.cameraAnchor) return false;
-    return !!sample.people?.includes(id);
+    return !!sample.people?.some(p => p.id === id && (includeRear || !p.rear));
   });
 }
 
