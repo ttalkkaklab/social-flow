@@ -3130,11 +3130,16 @@ function main() {
   const draft = argv.indexOf('--draft') !== -1;
   const win = readScenes(scenesPath);
   const executionProblems = require('./structure-contract.js').executionCheck(win);
+  const promiseFindings = report => report.findings
+    .filter(f => f.code !== 'promise_shot_missing' || win.SCENES?.length)
+    .map(f => ({...f,what:f.code + ' · ' + f.what}));
   if (executionProblems.length) {
+    const advice = promiseFindings(require('../../_shared/episode-authoring/story-promises.js')
+      .episodeCoverage(path.dirname(scenesPath),{board:win}));
     const result = { shots: Array.isArray(win.SCENES) ? win.SCENES.length : 0, draft,
-      violations: executionProblems.length, warnings: 0, deferred: 0, findings: executionProblems };
+      violations: executionProblems.length, warnings: advice.length, deferred: 0, findings: executionProblems.concat(advice) };
     process.stdout.write(argv.includes('--json') ? JSON.stringify(result, null, 2) + '\n'
-      : executionProblems.map(f => f.where + ': ' + f.what).join('\n') + '\n');
+      : result.findings.map(f => f.where + ': ' + f.what).join('\n') + '\n');
     process.exitCode = 1;
     return;
   }
@@ -3161,6 +3166,7 @@ function main() {
   const boardDir = path.dirname(scenesPath);
   const continuity = require('./scenario-continuity.js').readScenarioContinuity(boardDir, win);
   findings.push(...require('./scenario-speech.js').speechFindings(continuity.dialogue));
+  findings.push(...promiseFindings(continuity.promiseCoverage));
   const episodeRoot = path.dirname(path.dirname(boardDir));
   const channelDir = path.basename(episodeRoot) === 'episodes' ? path.dirname(episodeRoot) : profilePath ? path.dirname(profilePath) : null;
   if (channelDir) require('../../channel/references/character-panels.js').boardPanelFindings(win, boardDir, channelDir).forEach(f =>

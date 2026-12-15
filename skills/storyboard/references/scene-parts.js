@@ -38,7 +38,9 @@ function sceneParts(scene, cards) {
  * The scene's generation units in playback order, [{key, shotIds}]: its shots on a shot-video board
  * (shot-video.js), else its parts keyed by letter. [] when one call covers the whole scene.
  */
-function sceneUnits(board, scene, cards) {
+function sceneUnits(board, scene, cards, record) {
+  if (record) return require('./shot-groups.js').units(board,scene.no,record);
+  shotVideo.assertVersion(board);
   return shotVideo.isShotVideo(board) ? shotVideo.shotUnits(cards)
     : sceneParts(scene, cards).map(({letter, shotIds}) => ({key:letter, shotIds}));
 }
@@ -173,7 +175,9 @@ function assignGroups(scene, groups, cards, numbers) {
  * and the scene's other shots carry no scene number. A scene without parts returns the board itself.
  * On a shot-video board the unit is one shot and `letter` is its shot id.
  */
-function partView(board, sceneNo, letter) {
+function partView(board, sceneNo, letter, record) {
+  if (record) return require('./shot-groups.js').view(board,sceneNo,letter,record);
+  shotVideo.assertVersion(board);
   if (shotVideo.isShotVideo(board)) return shotVideo.shotCallView(board, sceneNo, letter);
   const scene = board.STRUCTURE?.scenes?.find(row => row.no === sceneNo);
   if (!scene) return board;

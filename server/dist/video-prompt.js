@@ -185,6 +185,9 @@ function cameraPredicates(prose) {
         const start = sentence.trim().replace(/^\[Shot \d+\]\s*/i, '');
         if (/^follow (?:the |these )?(?:subsequent |ordered |visible |following )*(?:states|guides|references|instructions|pictures)\b|^follow the changes? in order\b/i.test(start))
             continue;
+        // A continuation cue for a line split across two shots can also begin with "Follow".
+        if (/^follow (?:directly )?from the (?:previous|preceding) (?:clause|line|sentence)\b/i.test(start) && !/\bcamera\b/i.test(start))
+            continue;
         const subject = /\b(?:(?:static|locked(?:[- ]off)?|fixed|handheld|body-mounted) )?camera\b|\bshot (?=tracking|panning|tilting|following|moving|zooming)/i.exec(start);
         const camera = subject && !/\b(?:at|towards?|past|near|behind|to|from|of|for|with) (?:the |a )?$/i.test(start.slice(0, subject.index))
             ? start.slice(subject.index) : '';
@@ -198,18 +201,31 @@ function cameraPredicates(prose) {
     }
     return predicates;
 }
-export function sceneVoiceDirection(acting, spoken, legacy = false) {
+export function sceneVoiceDirection(acting, spoken, legacy = false, requireEnglish = false) {
     const cues = legacy ? [acting?.vocal || acting?.direction] : [acting?.direction, acting?.vocal];
     const seen = new Set();
     return [...cues, ...(acting?.tags || [])].filter((v) => !!v)
         .map(cue => (spoken ? cue.split(spoken).join('the authored line') : cue).trim())
         .filter(cue => {
         const key = cue.toLowerCase().replace(/[.!?\s]+$/, '');
-        if (!key || seen.has(key) || nonEnglishOutsideQuotes(cue))
+        if (!key || seen.has(key))
             return false;
+        if (nonEnglishOutsideQuotes(cue)) {
+            if (requireEnglish)
+                throw new Error('video_prompt_language: translate the delivery cue "' + cue + '" into English and preserve the spoken line.');
+            return false;
+        }
         seen.add(key);
         return true;
     }).join(' ');
+}
+// A speaker can return later in the same take. Put their gesture and pauses
+// beside this occurrence of the line, including on a localized board.
+export function sceneTurnDirection(acting, spoken) {
+    const voice = sceneVoiceDirection(acting, spoken, false, true);
+    const visual = sceneVoiceDirection({ direction: acting?.visual }, spoken, false, true);
+    return [acting?.leadInSeconds && 'Pause before speaking.', visual && visual !== voice && visual, voice,
+        acting?.tailOutSeconds && 'Let the reaction play after the line.'].filter(Boolean).join(' ');
 }
 export function scenePromptText(scene, camera, timeline, lines, bindTurns, profile) {
     const dialogue = bindTurns ? [] : lines.filter(l => l.delivery !== 'voiceover')
@@ -227,6 +243,7 @@ export function scenePromptText(scene, camera, timeline, lines, bindTurns, profi
             case 'fastH3':
             case 'seedance':
                 return [scene.action, scene.emotion, camera, oneTake, ...beats, scene.sound];
+            case 'omni':
             case 'veo':
             case 'heygen':
                 return [camera, scene.action, scene.emotion, oneTake, ...beats, scene.sound && 'Sound: ' + scene.sound];
@@ -442,9 +459,16 @@ export function shotVisualDirection(shot, concise = false) {
     const catalogue = load('../../skills/storyboard/references/film-techniques.js');
     const contract = load('../../skills/storyboard/references/structure-contract.js');
     const frame = directions().framing(shot);
+    // A portrait can identify the owner of a hand without making a close-up
+    // a face shot. Use the same crop rule as the video reference picker.
+    const inputs = object(shot.visual).characterInputs;
+    const detail = views.detailOnly(shot) ||
+        Array.isArray(inputs) && inputs.length > 0 && inputs.every(person => ['hands_only', 'body_only'].includes(text(object(person).visibility)));
+    const noPerson = detail || views.withoutPeople(shot);
+    const framingCamera = detail ? { ...camera, view: { ...object(camera.view), subjectType: 'detail' } } : camera;
     const timedFraming = text(object(shot.timeline).framing);
     if (timedFraming && frame.size) {
-        const conflicts = views.framingConflicts(frame.size, { subjectType: object(camera.view).subjectType }, views.openingFraming(timedFraming), views.withoutPeople(shot));
+        const conflicts = views.framingConflicts(frame.size, { subjectType: object(framingCamera.view).subjectType }, views.openingFraming(timedFraming), noPerson);
         if (conflicts.length)
             throw new Error(`shot_framing_conflict: ${shot.id || 'shot'} timeline.framing conflicts with size ${frame.size}. Revise its opening crop and keep the remaining composition notes. ${conflicts.join('. ')}`);
     }
@@ -455,7 +479,7 @@ export function shotVisualDirection(shot, concise = false) {
     const rack = picked.find(t => t.entry?.fields.focus);
     const focusWords = !rack ? '' : sentence((rack.from && rack.to ? `Rack focus from ${rack.from} to ${rack.to}` : rack.entry.label.en) +
         (rack.on ? ', cued by ' + rack.on : ''));
-    const size = words.frameSizeWords(frame.size, camera, views.withoutPeople(shot), frame.cutRole) || (!viewWords && frame.crop) || '', angle = words.ANGLE_WORDS[frame.angle];
+    const size = words.frameSizeWords(frame.size, framingCamera, noPerson, frame.cutRole) || (!viewWords && frame.crop) || '', angle = words.ANGLE_WORDS[frame.angle];
     const sizeWords = sentence(size || ''), angleWords = sentence(angle || '');
     const framing = sentence([concise ? size?.split(',')[0] : size, angle, ...directions().framingTerms(shot)].filter(Boolean).join(', '));
     const depthWords = plan.depth ? sentence(contract.depthText(plan.depth)) : '';
@@ -520,7 +544,7 @@ export function framesSpeakingFace(card, speaker) {
     const plan = object(card.shot), camera = object(object(card.visual).camera), view = object(camera.view);
     const frame = directions().framing(card), composition = object(plan.composition);
     const views = load('../../skills/storyboard/references/shot-view.js');
-    if (frame.cutRole || frame.viewpoint === 'rear' || view.viewerId === speaker ||
+    if (frame.cutRole || plan.cutType === 'insert' || frame.viewpoint === 'rear' || view.viewerId === speaker ||
         (view.subjectId && view.subjectId !== speaker) || (composition.subject && composition.subject !== speaker))
         return false;
     if (!camera.view) {
@@ -563,8 +587,13 @@ export function sceneShotNotes(card, concise = false, productionOnly = false, un
     const english = (s) => s && !nonEnglishOutsideQuotes(s) ? s : '';
     const notes = directions().notes(card, cue => Boolean(english(cue)), true, concise, true, productionOnly, untimed);
     const actions = notes.actions.map(english).filter(Boolean);
-    return { action: actions.join(' ') || notes.fallback.map(english).find(Boolean) || '', sound: english(notes.sound), blocking: english(notes.blocking),
-        end: english(notes.end), beats: [...notes.beats, ...notes.motion].map(english).filter(Boolean) };
+    // A continuous shot carries these states together. Repeating its final pose
+    // ahead of the opening state can make the model replay the action.
+    const states = card.moments;
+    const blocking = states?.[0]?.visible === notes.blocking ? '' : english(notes.blocking);
+    const end = states?.at(-1)?.visible === notes.end ? '' : english(notes.end);
+    return { action: actions.join(' ') || notes.fallback.map(english).find(Boolean) || '', sound: english(notes.sound), blocking,
+        end, beats: [...notes.beats, ...notes.motion].map(english).filter(Boolean) };
 }
 export function shotVisualParts(shot, rows, common, end, framing, concise = false) {
     const dir = shotVisualDirection(shot, concise), visual = object(shot.visual), camera = object(visual.camera);

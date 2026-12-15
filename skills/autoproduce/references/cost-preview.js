@@ -267,6 +267,7 @@ function videoSlots(scenes, production) {
 function savedStillEngine(imageModel) {
   const e = imageModel && imageModel.engine;
   if (!e) return null;
+  if (e === 'gemini-image') return {engine:e, model:imageModel.model};
   const engine = e === 'host' ? 'host' : e === 'gpt-image' ? 'gpt' : 'local';   // zimage · mlx — on-device, $0
   return { engine, quality: engine === 'gpt' ? imageModel.quality || 'high' : undefined };
 }
@@ -298,7 +299,7 @@ function stillSlots(scenes, imageProvider, imageModel) {
       const isCover = s.type === 'cover';
       const engine = saved ? saved.engine
         : imageProvider === 'host' ? 'host' : isCover || videoSource.has(i) ? 'gpt' : 'local';
-      slots.push({ shot: shotNo, kind: 'still', engine, quality: saved ? saved.quality : undefined, duration: 0,
+      slots.push({ shot: shotNo, kind: 'still', engine, quality: saved ? saved.quality : undefined, ...(saved?.model ? {model:saved.model} : {}), duration: 0,
                    label: isCover ? 'cover background'
                         : videoSource.has(i) ? 'scene still · video source' : 'scene still' });
     }
@@ -306,7 +307,7 @@ function stillSlots(scenes, imageProvider, imageModel) {
     if (sl && Array.isArray(sl.arts)) {
       sl.arts.forEach((art, j) => {
         slots.push({ shot: shotNo, kind: 'art', engine: saved ? saved.engine : imageProvider === 'host' ? 'host' : 'local',
-                     quality: saved ? saved.quality : undefined, duration: 0,
+                     quality: saved ? saved.quality : undefined, ...(saved?.model ? {model:saved.model} : {}), duration: 0,
                      label: 'slide art ' + ((art && art.file) || j + 1) });
       });
     }
@@ -359,7 +360,7 @@ function forecastRows(slots) {
   return slots.map((slot) => {
     const plan = slot.plan;
     if (plan?.liveQuoteRequired) return {key:null, qty:slot.duration, liveQuoteRequired:true, memo:plan.reason, slot, route:{why:plan.reason}};
-    const base = plan ? { key: plan.priceKey, fixedSeconds: plan.billedSeconds || plan.durationSeconds,
+    const base = slot.engine === 'gemini-image' ? {key:'image.' + slot.model + '.1K', fixedQty:1, why:'Gemini 1K output only. Add input and thinking tokens.'} : plan ? { key: plan.priceKey, fixedSeconds: plan.billedSeconds || plan.durationSeconds,
       why: plan.tool + ' · ' + plan.model + ' · ' + plan.reason } : ROUTES[slot.kind + '/' + slot.engine];
     // A saved gpt-image model carries its quality tier; the table's `.high` key is the legacy default.
     // An unknown tier makes an unknown key, which cost-report.sh reports as exit 1 rather than $0.

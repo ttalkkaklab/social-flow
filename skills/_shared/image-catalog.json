@@ -1,6 +1,147 @@
 {
   "version": 1,
-  "revision": "2026-10-18",
+  "revision": "2026-12-13",
+  "gemini": {
+    "gemini-nano-banana-3": {
+      "ratios": [
+        "1:1",
+        "2:3",
+        "3:2",
+        "3:4",
+        "4:3",
+        "4:5",
+        "5:4",
+        "9:16",
+        "16:9",
+        "21:9",
+        "1:4",
+        "4:1",
+        "1:8",
+        "8:1"
+      ],
+      "referenceImages": 14,
+      "rates": {
+        "input": 1.5,
+        "text": 7.5,
+        "media": 30
+      },
+      "outputTokens": {
+        "1K": 1120,
+        "2K": 1680,
+        "4K": 3780,
+        "8K": 11340
+      },
+      "background": true,
+      "upscale": true
+    },
+    "gemini-nano-banana-2.1": {
+      "ratios": [
+        "1:1",
+        "2:3",
+        "3:2",
+        "3:4",
+        "4:3",
+        "4:5",
+        "5:4",
+        "9:16",
+        "16:9",
+        "21:9",
+        "1:4",
+        "4:1",
+        "1:8",
+        "8:1"
+      ],
+      "referenceImages": 14,
+      "rates": {
+        "input": 1.5,
+        "text": 7.5,
+        "media": 30
+      },
+      "outputTokens": {
+        "1K": 1120,
+        "2K": 1680,
+        "4K": 3780
+      }
+    },
+    "gemini-3.1-flash-image": {
+      "ratios": [
+        "1:1",
+        "2:3",
+        "3:2",
+        "3:4",
+        "4:3",
+        "4:5",
+        "5:4",
+        "9:16",
+        "16:9",
+        "21:9",
+        "1:4",
+        "4:1",
+        "1:8",
+        "8:1"
+      ],
+      "referenceImages": 14,
+      "rates": {
+        "input": 0.5,
+        "text": 3,
+        "media": 60
+      },
+      "outputTokens": {
+        "512px": 747,
+        "1K": 1120,
+        "2K": 1680,
+        "4K": 2520
+      }
+    },
+    "gemini-3.1-flash-lite-image": {
+      "ratios": [
+        "1:1",
+        "2:3",
+        "3:2",
+        "3:4",
+        "4:3",
+        "4:5",
+        "5:4",
+        "9:16",
+        "16:9",
+        "21:9"
+      ],
+      "referenceImages": 1,
+      "rates": {
+        "input": 0.25,
+        "text": 1.5,
+        "media": 30
+      },
+      "outputTokens": {
+        "1K": 1120
+      }
+    },
+    "gemini-3-pro-image": {
+      "ratios": [
+        "1:1",
+        "2:3",
+        "3:2",
+        "3:4",
+        "4:3",
+        "4:5",
+        "5:4",
+        "9:16",
+        "16:9",
+        "21:9"
+      ],
+      "referenceImages": 14,
+      "rates": {
+        "input": 2,
+        "text": 12,
+        "media": 120
+      },
+      "outputTokens": {
+        "1K": 1120,
+        "2K": 1120,
+        "4K": 2000
+      }
+    }
+  },
   "adapters": [
     {
       "tool": "astra_genai_image_generate",
@@ -79,6 +220,37 @@
         "maskUri",
         "maskPath",
         "strength"
+      ]
+    },
+    {
+      "tool": "gemini_image_text2img",
+      "engine": "gemini-image",
+      "operation": "text",
+      "fields": [
+        "model",
+        "imageSize",
+        "aspectRatio",
+        "background",
+        "outputPath",
+        "filename",
+        "prompt"
+      ]
+    },
+    {
+      "tool": "gemini_image_img2img",
+      "engine": "gemini-image",
+      "operation": "edit",
+      "fields": [
+        "model",
+        "imageSize",
+        "aspectRatio",
+        "background",
+        "outputPath",
+        "filename",
+        "prompt",
+        "imagePath",
+        "refImagePaths",
+        "upscale"
       ]
     },
     {

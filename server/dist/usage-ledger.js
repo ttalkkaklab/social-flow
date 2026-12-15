@@ -184,6 +184,10 @@ export function priceOf(tool, args = {}) {
         return { key: image ? 'image.astra-genai' : 'video.astra-genai', quantity: seconds, note: 'Gateway pricing unverified; managed reservation is authoritative, not a measured bill' };
     }
     // Hosted vendors (vendor-video.ts): one per-second row per model and resolution.
+    if (tool.startsWith('gemini_omni_'))
+        return { key: 'omni.1.2-flash.' + str(args.resolution, '720p'), quantity: num(args.durationSeconds, 10), note: 'Gemini video output only' };
+    if (tool.startsWith('gemini_image_'))
+        return { key: ['image', str(args.model, 'gemini-nano-banana-3'), str(args.imageSize, '1K')].join('.'), quantity: 1, note: 'Gemini image output only' };
     if (['veo_text2video', 'veo_img2video', 'veo_reference', 'veo_extend'].includes(tool)) {
         const key = veoPriceKey(str(args.model, VEO_MODELS[0]), str(args.resolution, '720p'), args.generateAudio !== false);
         return { key, quantity: tool === 'veo_extend' ? 7 : num(args.durationSeconds, 8), note: 'Google Cloud generated seconds' };
@@ -375,7 +379,7 @@ export function isBillableTool(tool) {
         return false;
     return ((tool.startsWith('astra_genai_') && !['astra_genai_video_status', 'astra_genai_catalog', 'astra_genai_jobs', 'astra_genai_desktop_status'].includes(tool)) ||
         tool.startsWith('seedance_') ||
-        /^(veo|ltx_api|ltx_desktop|minimax|heygen)_/.test(tool) ||
+        /^(gemini_image|gemini_omni|veo|ltx_api|ltx_desktop|minimax|heygen)_/.test(tool) ||
         tool.startsWith('gpt_image_') ||
         tool.startsWith('tts_') ||
         tool.startsWith('sfx_') ||

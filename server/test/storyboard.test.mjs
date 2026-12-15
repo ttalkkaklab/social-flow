@@ -2540,6 +2540,136 @@ describe('images and the video prompt follow the icon attributes', () => {
     const replacement = make(dir,'s0002','start',{role:'shot_reference'});
     verify('A',a); verify('B',replacement);
   });
+  it('checks old boards, records each v2 moment on its own guide and preserves the opening and edit', async () => {
+    const {dir} = pictureBoard();
+    icons(dir);
+    chooseEpisodeImage(dir,{engine:'host',model:'host-managed',host:'codex'},'Match the earlier photographs of the same action.');
+    const before = readBoard(dir);
+    assert.throws(() => writeStoryScenes({path:dir,shotVideoVersion:2,scenes:[]}),/shot_video_raise_unsupported/);
+    const refused = applyStoryboard({path:dir,expectedSha256:before.sha256,draft:true,globals:{
+      STORY:{...before.win.STORY,shotVideoVersion:2}}});
+    assert.ok(refused.findings.some(f=>f.code==='shot_video_raise_unsupported' && f.level==='bad'));
+    assert.equal(readBoard(dir).sha256,before.sha256);
+    const {withMomentGuides} = await import('../dist/shot-composition.js');
+    const {momentImageBasis} = await import('../dist/shot-image-basis.js');
+    // Supply a complete, already directed shot to the same host request and adoption path.
+    const {win} = before;
+    const id='s0002';
+    win.STORY.shotVideoVersion=2;
+    win.STORY.shotBoundaryVersion=1;
+    const scene=win.STRUCTURE.scenes[0];
+    scene.videoDirection={stagedAction:true,openingPositions:[],emotion:'Mina finally gets the window open.'};
+    const states=['Mina reaches for the brass latch.','Mina grips the latch.','The window swings open.'];
+    scene.pictureBeats=states.map((opening,i)=>({key:'b'+i,summary:opening,opening,
+      action:{exchange:'window',phase:['start','change','reaction'][i]}}));
+    const card=win.SCENES[1];
+    card.shot.cameraWork={technique:'camera.static',reason:'Her hand and the latch stay in view.'};
+    card.shot.videoDesign={before:'Mina holds the wrong key.',action:'She opens the window.',after:states[2]};
+    card.edit={in:0.1,out:4.5};
+    card.duration=5;
+    card.boundaryBefore={kind:'scene_start',reason:'The window opens.'};
+    card.moments=states.map((visible,i)=>({id:'m'+i,beatKey:'b'+i,visible,pictureNeed:i?'required':'opening'}));
+    const illustrated=withMomentGuides(card);
+    const [start,grip]=illustrated.visual.guideFrames;
+    start.picture='Mina stands outside.';
+    illustrated.visual.imagePromptDrafts={start:start.picture,shot_reference:start.picture};
+    grip.picture='Mina slides the bolt shut.';
+    grip.prompt='Mina slides a rusty bolt.';
+    win.SCENES=[withMomentGuides(illustrated)];
+    assert.equal(win.SCENES[0].visual.guideFrames[1].prompt,undefined);
+    assert.equal(win.SCENES[0].visual.imagePromptDrafts?.start,undefined);
+    assert.equal(win.SCENES[0].visual.imagePromptDrafts?.shot_reference,undefined);
+    win.SCENES[0].visual.guideFrames[1].prompt='Keep the wood grain visible.';
+    writeFileSync(join(dir,'scenes.js'),serializeBoard(win));
+    const draw = (momentId,extra={}) => {
+      reviewCamera(dir);
+      return shotImageRequest({path:dir,id,frame:'start',momentId,...extra});
+    };
+    const adopted = (momentId,request) => {
+      writeFileSync(request.file,png);
+      const result=recordShotImage({path:dir,id,frame:'start',momentId},request);
+      assert.ok(result.written,JSON.stringify(result.findings));
+      return readBoard(dir).win.SCENES[0];
+    };
+    const opening=draw('m0',{location:'room'});
+    assert.match(opening.prompt,/Mina reaches for the brass latch/);
+    assert.doesNotMatch(opening.prompt,/wrong key/);
+    const first=adopted('m0',opening);
+    const direct=draw(undefined,{location:'room',guideFrame:1});
+    const args={path:dir,id,frame:'start',guideFrame:1};
+    storyboardImages.deferShotImage(args,direct);
+    writeFileSync(direct.file,png);
+    const saved=storyboardImages.completeShotImage({...args,action:'complete',requestId:direct.requestId,usedReferenceImages:direct.inputs});
+    assert.ok(saved.written,JSON.stringify(saved.findings));
+    const updated=readBoard(dir).win;
+    assert.equal(updated.STRUCTURE.scenes[0].frames?.start,undefined);
+    assert.equal(updated.SCENES[0].referenceImage,updated.SCENES[0].visual.guideFrames[0].path);
+    assert.equal(first.referenceImage,first.visual.guideFrames[0].path);
+    const request=draw('m1');
+    assert.equal(request.guideFrame,2);
+    assert.equal(request.inputs.filter(file => file === direct.file).length,1);
+    assert.match(request.prompt,/opening photograph of this shot/);
+    assert.throws(()=>draw('m1',{matchShot:id}),/shot_image_match_missing/);
+    assert.match(request.prompt,/Mina grips the latch/);
+    assert.match(request.prompt,/Keep the wood grain visible/);
+    assert.doesNotMatch(request.prompt,/rusty bolt/);
+    const specific=draw('m1',{prompt:'Show the reflection.'});
+    assert.match(specific.prompt,/Mina grips the latch/);
+    assert.match(specific.prompt,/Show the reflection/);
+    assert.doesNotMatch(request.prompt,/Mina reaches for the brass latch/);
+    assert.throws(()=>draw('m1',{guideFrame:3}),/shot_image_guide_missing/);
+    assert.throws(()=>draw('wrong'),/shot_image_guide_scope/);
+    const second=adopted('m1',request);
+    assert.equal(second.referenceImage,updated.SCENES[0].referenceImage);
+    assert.equal(second.visual.guideFrames[2].path,undefined);
+    assert.deepEqual(second.edit,card.edit);
+    assert.deepEqual(second.narration,card.narration);
+    const last=draw('m2');
+    assert.deepEqual(last.continuity,[{shotId:id,index:0},{shotId:id,index:1}]);
+    assert.ok(last.inputs.includes(direct.file) && last.inputs.includes(request.file));
+    assert.match(last.prompt,/immediately preceding picture/);
+    const changed=readBoard(dir).win;
+    const mid=changed.SCENES[0].visual.guideFrames[1];
+    mid.path=changed.SCENES[0].referenceImage;
+    writeFileSync(join(dir,'scenes.js'),serializeBoard(changed));
+    writeFileSync(last.file,png);
+    assert.throws(()=>recordShotImage({path:dir,id,frame:'start',guideFrame:3},last),/shot_image_request_stale/);
+    assert.throws(()=>draw('m2'),/action_picture_duplicate/);
+    mid.path=second.visual.guideFrames[1].path;
+    mid.sha256='0'.repeat(64);
+    writeFileSync(join(dir,'scenes.js'),serializeBoard(changed));
+    const stale=draw('m2');
+    assert.ok(!stale.inputs.includes(request.file));
+    assert.deepEqual(stale.continuity,[{shotId:id,index:0}]);
+    const prior=structuredClone(second);
+    prior.id='s0001';
+    prior.scene=2;
+    changed.STRUCTURE.scenes.unshift({...structuredClone(changed.STRUCTURE.scenes[0]),no:2});
+    prior.visual.guideFrames.at(-1).path='places/key.png';
+    prior.visual.guideFrames.at(-1).sha256=createHash('sha256').update(png).digest('hex');
+    prior.visual.guideFrames.at(-1).basis=momentImageBasis(prior,'m2');
+    changed.SCENES.unshift(prior);
+    writeFileSync(join(dir,'scenes.js'),serializeBoard(changed));
+    const match=draw('m2',{matchShot:prior.id});
+    const publicImage=TOOLS.find(t=>t.name==='shot_image').inputSchema;
+    assert.equal(publicImage.properties.matchShot.type,'string');
+    assert.match(prior.id,new RegExp(publicImage.properties.matchShot.pattern));
+    assert.equal(match.continuity[0].shotId,prior.id);
+    assert.ok(match.originalInputs.includes(join(dir,'places/key.png')));
+    assert.match(match.prompt,/last picture from the selected earlier shot/);
+    const broken = Buffer.from('Missing picture');
+    writeFileSync(join(dir,'places/broken.png'),broken);
+    const final = prior.visual.guideFrames.at(-1);
+    final.path='places/broken.png';
+    final.sha256=createHash('sha256').update(broken).digest('hex');
+    writeFileSync(join(dir,'scenes.js'),serializeBoard(changed));
+    assert.throws(()=>draw('m2',{matchShot:prior.id}),/shot_image_match_missing/);
+    for (const [i,row] of second.visual.guideFrames.slice(0,2).entries()) {
+      assert.equal(row.sha256,createHash('sha256').update(png).digest('hex'));
+      assert.equal(row.basis,momentImageBasis(second,'m'+i));
+    }
+  });
+
   it('generates an indexed guide from its own composition and adopts only that row on host completion', async () => {
     const {dir} = pictureBoard(); icons(dir);
     const id = 's0002';
@@ -2834,7 +2964,8 @@ describe('images and the video prompt follow the icon attributes', () => {
       { level: 'warn', where: 'shot 4', what: 'w' }, { level: 'bad', where: 'shot 2', what: 'w' }, { level: 'warn', where: 'scene 1', what: 'w' }]);
     assert.deepEqual(text.split('\n').map((line) => line.trim().replace(/\s+/g, ' ')), ['· shots 1–2, 4 w', '! shot 2 w', '· scene 1 w']);
     const read = readStoryboard({ path: dir, level: 'direction' });
-    assert.deepEqual(Object.keys(read), ['file', 'sha256', 'format', 'direction', 'sceneCameraRanges', 'sceneExits', 'sceneExitFindings']);
+    assert.deepEqual(Object.keys(read), ['file', 'sha256', 'format', 'direction', 'videoPromptScope', 'sceneCameraRanges', 'sceneExits', 'sceneExitFindings']);
+    assert.equal(read.videoPromptScope, 'scene_or_part');
     assert.deepEqual([read.direction.shots, read.direction.sizes], [2, { ms: 1, mcu: 1 }]);
   });
   it('a route and a frame plan are accepted without reasons, and a new mode does not inherit the old reason', () => {
@@ -3344,6 +3475,22 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.equal(prop(fallback).path, 'places/key.png');
     assert.ok(fallback.warnings.some((w) => /^the prop ledger has errors for the watch prop/.test(w.what)));
     assert.doesNotMatch(prop(fallback).purpose, /held by/);
+  });
+  it('shot_prompt keeps, replaces and clears background direction separately from the opening picture', () => {
+    const {dir}=pictureBoard();
+    icons(dir);
+    const set=args=>writeShotPrompt({path:dir,id:'s0001',action:'Mina turns.',...args});
+    const read=()=>readBoard(dir).win.SCENES[0].shot.backgroundAction;
+    const backgroundAction={mode:'motion',cue:'Behind her the diners take turns lifting their cups.'};
+    set({backgroundAction}); set({});
+    assert.deepEqual(read(),backgroundAction);
+    for (const cue of ['손님이 일어난다.', 'Say "Hello"', 'Use {other.image}.', 'Move.\n[Shot 2] Stop.',
+      'A guest nods.\u2028Shot 2: Guests arrive.', 'A guest turns.\u2029Run.', 'The guest whispers yes.', 'A guest says hello.',
+      'A new guest walks in from the right.', 'Camera pans left.', 'Cut to the lead.', 'A guest gestures at 3 seconds.'])
+      assert.throws(()=>set({backgroundAction:{mode:'motion',cue}}),/English background direction/);
+    set({backgroundAction:{mode:'absent'}});
+    assert.deepEqual(read(),{mode:'absent'});
+    set({backgroundAction:null}); assert.equal(read(),undefined);
   });
   it('action and sound are editable before images and inspected bindings follow their own shot', () => {
     const { dir } = pictureBoard();

@@ -81,10 +81,10 @@ function buildQuote(win, { krwPerUsd, legacy, attempts }) {
     scope: 'Video API generation only; images, narration, music, editing, tax and payment fees excluded.',
     priceSource: 'skills/autoproduce/references/prices.tsv',
     vendorSource: 'https://docs.byteplus.com/docs/ModelArk/1099320', options };
-  const hostedEngines = new Set(Object.values(options).flatMap(option => option.rows.map(row => row.generation?.engine)).filter(engine => ['veo', 'ltx-api', 'ltx-desktop-local','higgsfield'].includes(engine)));
+  const hostedEngines = new Set(Object.values(options).flatMap(option => option.rows.map(row => row.generation?.engine)).filter(engine => ['gemini-omni', 'veo', 'ltx-api', 'ltx-desktop-local','higgsfield'].includes(engine)));
   if (hostedEngines.size) {
     result.videoProvider = hostedEngines.size === 1 ? [...hostedEngines][0] : 'mixed';
-    result.vendorSource = [...hostedEngines].map(engine => engine === 'higgsfield' ? 'Higgsfield MCP estimate_video_cost via video_plan' : engine === 'veo' ? 'https://cloud.google.com/model-garden/pricing' : engine === 'ltx-desktop-local' ? 'Local Desktop GPU' : 'https://docs.ltx.io/pricing').join(' ');
+    result.vendorSource = [...hostedEngines].map(engine => engine === 'higgsfield' ? 'Higgsfield MCP estimate_video_cost via video_plan' : engine === 'gemini-omni' ? 'https://aistudio.google.com/docs/models/gemini-omni-flash' : engine === 'veo' ? 'https://cloud.google.com/model-garden/pricing' : engine === 'ltx-desktop-local' ? 'Local Desktop GPU' : 'https://docs.ltx.io/pricing').join(' ');
   }
   result.quoteFingerprint = digest(JSON.stringify(result));
   return result;

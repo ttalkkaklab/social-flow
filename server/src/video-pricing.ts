@@ -1,3 +1,4 @@
+import { OMNI_RATES } from './gemini-omni.js';
 import { localVideoStrategy } from './local-video-models.js';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -24,7 +25,10 @@ export interface VideoQuote {
 const roundUp = (n: number) => Math.ceil(n * 1e6) / 1e6;
 export function quoteVideo(tool: string, args: Record<string, unknown>): VideoQuote {
   const prices = readFileSync(PRICE_FILE, 'utf8');
-  const revision = createHash('sha256').update(prices + JSON.stringify(TOKEN_RATES)).digest('hex');
+  // Adding Gemini rates must not invalidate existing approvals for other providers.
+  const omni = tool.startsWith('gemini_omni_');
+  const applicable = omni ? prices : prices.replace(/^(?:image\.gemini-|omni\.1\.2-flash\.)[^\n]*\n/gm, '');
+  const revision = createHash('sha256').update(applicable + JSON.stringify(TOKEN_RATES)).digest('hex');
   if (tool === 'higgsfield_scene' || tool.startsWith('astra_genai_')) {
     if (typeof args.reserveUsd !== 'number' || !Number.isFinite(args.reserveUsd) || args.reserveUsd < 0)
       throw new Error('genai_quote_required: supply an explicit reserveUsd; no published gateway price is assumed');
@@ -58,6 +62,12 @@ export function quoteVideo(tool: string, args: Record<string, unknown>): VideoQu
   if (price.quantity === null) throw new Error('Price unverified; no automatic zero-cost fallback');
   const row = rate(price.key);
   let estimatedUsd = row.usd * price.quantity, extra = '';
+  if (omni) {
+    const images = Array.isArray(args.referenceImagePaths) ? args.referenceImagePaths.length : [args.sourceImagePath,args.lastImagePath].filter(Boolean).length;
+    const input = Buffer.byteLength(String(args.prompt ?? '')) + images * 1120;
+    estimatedUsd += (input * OMNI_RATES.input + 1024 * OMNI_RATES.text) / 1e6;
+    extra = '; allowance for prompt bytes, 1120 tokens per picture and 1024 thinking tokens. Actual token use may differ';
+  }
   // MiniMax bills input pictures past its free allowance (first/last frames and references alike).
   if (tool.startsWith('minimax_')) {
     const model = String(args.model ?? 'MiniMax-H3') as MinimaxModel;

@@ -9,6 +9,8 @@ import os from 'node:os';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+import { buildGeminiImageBody, geminiImageSchema, geminiEditSchema } from './gemini-image.js';
+import { geminiJson } from './gemini-media.js';
 import { mlxImageFamily } from './image-models.js';
 import { assertSelection } from './adapter-parameters.js';
 import { IMAGE_ADAPTERS, parseImageArgs } from './image-registry.js';
@@ -40,6 +42,8 @@ function gate(tool) {
 function environment(tool) {
     gate(tool);
     const engine = IMAGE_ADAPTERS[tool].engine;
+    if (engine === 'gemini-image' && !config.geminiApiKey)
+        throw new Error('image_provider_unconfigured: GEMINI_API_KEY or GOOGLE_API_KEY');
     if (engine === 'gpt-image' && !config.openaiApiKey)
         throw new Error('image_provider_unconfigured: OPENAI_API_KEY');
     if (['astra-genai', 'astra-genai-native'].includes(engine) && !config.astraGenaiApiKey)
@@ -152,13 +156,15 @@ export function planImage(raw) {
             throw new Error('image_output_outside_directory');
     }
     const inputs = selection.engine === 'host' ? {} : inputFiles(args, context.directory);
+    if (selection.engine === 'gemini-image')
+        geminiJson(buildGeminiImageBody((tool === 'gemini_image_img2img' ? geminiEditSchema : geminiImageSchema).parse(args)));
     if (selection.engine === 'astra-genai-native')
         buildNativeImageBody(args, tool === 'astra_genai_image_edit');
     if (selection.engine === 'astra-genai')
         buildGenaiImageBody((tool === 'astra_genai_edit' ? genaiImageEditSchema : genaiImageSchema).parse(args));
     if (outputFile && Object.hasOwn(inputs, outputFile))
         throw new Error('image_output_overwrites_input');
-    const quote = imageQuote(selection.engine, selection.model, input.reserveUsd);
+    const quote = imageQuote(selection.engine, selection.model, input.reserveUsd, String(args.imageSize ?? '1K'));
     const route = nativeH3 ? nativeImageRoute(selection.model) : undefined;
     const body = { version: 1, directory: context.directory, assetId: input.assetId, requestId: input.requestId,
         tool: tool, args, sourceArgs: input.args, selection, source: context.source, contextRevision: context.revision,

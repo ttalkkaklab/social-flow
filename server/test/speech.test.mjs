@@ -1658,3 +1658,16 @@ test('a silent multi-shot A2V render keeps each dialogue at its original frame i
  assert.throws(()=>compose(work,target),/post_lipsync_forbidden/);
 });
 
+
+test('Gemini Omni keeps dialogue and a private thought on the same generated soundtrack',async()=>{
+  const {speechVideoCapabilities}=await import('../dist/video-registry.js');
+  const capabilities=allowed=>speechVideoCapabilities('gemini-omni','gemini-omni-1.2-flash','image',false,allowed);
+  const thought={id:'thought',speaker:'hero',delivery:'voiceover',voiceoverKind:'inner_thought',tts:'I forgot the key.'};
+  assert.throws(()=>speechVideoPlan([thought],capabilities(false)),/voice_lane_required/);
+  const plan=speechVideoPlan([{id:'a',speaker:'hero',delivery:'on_screen',tts:'Hello'},thought],capabilities(true));
+  assert.equal(plan.mode,'native');
+  assert.equal(plan.audioFirst,false);
+  assert.match(plan.videoPrompt,/I forgot the key/);
+  assert.match(plan.videoPrompt,/inner voice/i);
+  assert.equal(thought.delivery,'voiceover');
+});

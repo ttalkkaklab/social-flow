@@ -111,7 +111,9 @@ test('local review preserves ambiguous jobs and strips provider secrets; export 
  const script=fs.readFileSync(path.join(board,'video-production-data.js'),'utf8');
  assert.doesNotMatch(script,/<\/script>/);assert.match(script,/\\u003c/);
  const html=review.render(report,'s0001','en');
- assert.doesNotMatch(html,/<img src=x/);assert.match(html,/&lt;img/);
+ assert.doesNotMatch(html,/img src=x/);
+ const prompts=review.renderPrompts(report,'en',{shotId:'s0001'});
+ assert.doesNotMatch(prompts,/<img src=x/);assert.match(prompts,/&lt;img/);
  c.sceneNo=2; c.shotIds=['s0001','s0002']; c.clip='take.mp4';
  assert.match(review.render(report,null,'en',2),/<video/);
  assert.doesNotMatch(review.render(report,null,'en',2),/attach_video/);
@@ -119,7 +121,12 @@ test('local review preserves ambiguous jobs and strips provider secrets; export 
  delete c.sceneNo;
  c.clip='javascript:alert(1)';assert.doesNotMatch(review.render(report,'s0001','en'),/<video/);
  fs.writeFileSync(path.join(store,'plans','b'.repeat(64)+'.json'),'broken');
- assert.equal(review.read(board).warnings.length,1);
+ const warned=review.read(board);
+ assert.equal(warned.warnings.length,1);
+ assert.doesNotMatch(review.renderSummary(warned,'en'),/<details>/);
+ warned.warnings.push('<unsafe>');
+ assert.match(review.renderSummary(warned,'en'),/<details><summary>Production warnings \(2\)<\/summary>.*&lt;unsafe&gt;/);
+ assert.match(review.renderSummary(warned,'ko'),/제작 기록 경고 2건/);
  const stateFile=path.join(store,'state.json'),state=JSON.parse(fs.readFileSync(stateFile));
  Object.assign(state.jobs.a,{providerId:'provider-job',observedAt:'2026-01-02T03:04:05Z'});
  for (const [remote,label] of [['pending','Queued by provider'],['processing','Generating on provider']]) {
@@ -164,11 +171,14 @@ test('the board shows shot direction and compares a revision against its exact s
      payoff:{shotId:'window',quote:'Earth appears.',reveal:'held'},shots:[{shotId:'window',
        sourceAction:'전등을 하나씩 끈다.',modelAction:'',groupAction:'Close the <bar>.',usesGroupAction:true}]}};
  save(corrected);
- const view=()=>review.render(review.read(board,data),null,'en',1);
- const html=view();
- for(const evidence of ['− The window is visible.','+ Reveal Earth at the end.','opening.png','bar.png','전등을 하나씩 끈다.',
-   'Close the &lt;bar&gt;.','closing state in text','first moment the viewer can tell'])assert.ok(html.includes(evidence),evidence);
- assert.doesNotMatch(html,/− Unrelated version/);
+ const html=review.render(review.read(board,data),null,'en',1);
+ for(const evidence of ['전등을 하나씩 끈다.','Close the &lt;bar&gt;.','closing state in text','first moment the viewer can tell'])
+   assert.ok(html.includes(evidence),evidence);
+ assert.doesNotMatch(html,/The window is visible|Reveal Earth at the end|Unrelated version/);
+ const view=()=>review.renderPrompts(review.read(board,data),'en',{sceneNo:1});
+ const prompts=view();
+ for(const evidence of ['− The window is visible.','+ Reveal Earth at the end.','opening.png','bar.png'])assert.ok(prompts.includes(evidence),evidence);
+ assert.doesNotMatch(prompts,/− Unrelated version/);
  delete corrected.basedOnPlanId;
  save(corrected);
  assert.match(view(),/Could not identify the exact source plan/);
@@ -303,7 +313,12 @@ test('a completed final becomes the default, an explicit draft pin wins until cl
  assert.equal(JSON.parse(fs.readFileSync(path.join(dir,'selected-part-videos.json'))).parts['1'].delivery.clip,'sample.level1.mp4');
  assert.equal(review.scenePlayback(review.read(dir),null,1,['s1']),'sample.level1.mp4');
  await videoStatus({...draft,action:'clear_take'});assert.equal(final().status,'unselected');
+ writeBoard({no:1});
+ const oldUpscale=review.read(dir).sceneTakes['1'].takes.find(t=>t.clip==='sample.level1.mp4');
+ assert.equal(oldUpscale.scope,'upscale');
+ assert.equal(oldUpscale.previous,true);
  writeBoard(scene);assert.equal(final().clip,'new.mp4');
+ assert.ok(!review.read(dir).sceneTakes['1'].takes.find(t=>t.clip==='sample.level1.mp4').previous);
 });
 
 test('background snapshots distinguish unchecked review evidence from zero passed reviews',t=>{
@@ -385,7 +400,30 @@ test('a split edit exports every selected H3 generation and invalidates the grou
  assert.deepEqual(parts['1-A'].sources.map(s=>[s.generationId,s.receiptPath,s.submittedPrompt]),
   sources.map(s=>[s.generationId,s.clip+'.astra-genai.json','Use '+s.generationId]));
  assert.deepEqual(parts['1-B'],{shotIds:['b'],status:'unselected',sources:[]});
+ const shots=['a','b'];
+ const mixed={path:clip,sha256:edit.finalEdit.sha256,shots,sourceSha256:sources.map(s=>s.sha256)};
+ const selections=Object.fromEntries(sources.map((source,i)=>['1'+shots[i],[{
+  shots:[shots[i]],clip:source.clip,finalEdit:{sha256:source.sha256,sources:[source]}
+ }]]));
+ const shotBoard={SCENES:board.SCENES,STORY:{shotVideoVersion:2},STRUCTURE:{scenes:[{no:1}]},
+  SB_DOC:{scenePlayback:{1:mixed},partReviewTakes:selections}};
+ const exported=review.read(dir,shotBoard);
+ const assembled=(report=review.read(dir,shotBoard))=>review.scenePlayback(report,mixed,1,shots);
+ assert.equal(assembled(exported),clip);
+ assert.ok(Object.values(exported.sceneTakes).every(unit=>unit.takes.every(take=>take.clip!==clip)));
+ mixed.sourceSha256.reverse();
+ assert.equal(assembled(exported),undefined);
+ assert.equal(assembled(),undefined);
+ mixed.sourceSha256.reverse();
+ shots.reverse();
+ assert.equal(assembled(exported),undefined);
+ shots.reverse();
+ mixed.sha256=digest('replaced');
+ assert.equal(assembled(exported),undefined);
+ assert.equal(assembled(),undefined);
+ mixed.sha256=edit.finalEdit.sha256;
  fs.writeFileSync(path.join(dir,sources[0].clip),'changed');
+ assert.equal(assembled(),undefined);
  parts=refresh();
  assert.deepEqual(parts['1-A'],{shotIds:['a'],status:'unverified',sources:[]});
  edit.shots=['b'];

@@ -1,5 +1,6 @@
 # Production order
 
+Start a new generated storyboard in [shot video version 2](../storyboard/references/scenes-schema.md#continuous-shots). After `storyboard_sequence` send `storyboard_scene` with `shotVideoVersion: 2` and `scenes: []`. Then write the scene beats and preview their grouping with `shot_composition_preview` before `storyboard_shot`. Keep one camera run up to 14 seconds on one shot. Its acting guides carry ordered changes and its `part` for prompts, plans and generation is its shot ID. The scene still owns place, time, event and review. Apply the scene camera, scene prompt and part instructions below only on boards that retain those fields.
 As soon as a scene has its directed shots, run [compose-blender](../compose-blender/SKILL.md). Render and read its local Blender animatic before shot images: a contact sheet of each shot's opening, middle and closing frame, with a clip for each camera move. A scene or full-board render must cover the current shot order, cameras and blocking. A storyboard delivery includes the preview.
 
 ## Episode authoring handoffs
@@ -22,13 +23,15 @@ Read the [story](../story/SKILL.md), [storyboard](../storyboard/SKILL.md) or [pr
 
 **Scope and resume.** For a chat-only synopsis dispatch the writer and return its checked prose. For an episode, read `production_workflow {episode,action:"status"}` and use `authoringStatus.nextRole` and `nextTask`. A synopsis-only request ends at the draft, a scenario-only request at the detailed story, and a board-only request at the directed board, its Blender animatic and its review page. Dispatch the implementer for requested prompts or a media job that needs new prompt text. An unchanged approved plan may proceed directly to its authorized production step. Follow an explicit user selection or approval boundary and reuse an existing approval only within its recorded scope.
 
+Apply the [episode question handoff](../story/synopsis-handoff.md#track-the-episode-question) at each stage. Have the same fresh stage reader record the episode question, first answer, reaction and any remaining question before seeing the intended pairings. Preserve that account and request the comparisons afterwards. Return missing evidence to the writer or director. Report any unverified pairs and outstanding questions at delivery, including on unattended runs.
+
 For each writer synopsis, obtain the independent five-stage reading and deliver its complete checked presentation, as described in the [synopsis and beat handoff](../story/synopsis-handoff.md). Supply the current decisionRead for both authoring-stage completions below. After the writer returns with a detailed story, dispatch a fresh [storyboard reviewer](../../agents/storyboard-reviewer.md#detailed-story-decision-read) using the host pattern above. Give the reader only the decision-read instructions and the audience text from `check-scenario.js <scenario.md> --text`. Keep the synopsis, author intentions and later production material outside its packet. Tie its findings to the source revision. Send a missing cause or misplaced reveal to the writer, then have a fresh reader check the affected decisions in the revised story. Report any unresolved choice at handoff. Synopsis-only requests retain the opening review.
 
 After the writer or director returns, inspect the actual outputs and compare their revisions with the ones the agent checked. Record a completed detailed story with `production_workflow {episode,action:"complete",authoringStage:"story",expectedRevision:storyRevision,decisionRead}`, or a completed directed board with `authoringStage:"storyboard",expectedRevision:boardRevision,decisionRead`. Read back `authoringStatus.validatedRevisions` and pass its matching value to the next role. If a source changes or a completion returns `head_moved`, read status and send the revised source to a fresh agent for that assignment. A validated upstream artifact can be reused on resume. For an older episode with existing material, ask the relevant role to check only the missing handoff needed for new authoring. Keep the original files and credit the historical work accurately.
 
 The director owns the performed action on a timed card and the opening, action, closing state and diegetic sound on an untimed card. The older `shot_prompt` writer edits those direction fields. Changing them reopens the director review. Save the implementer’s wording with `prompt_write`.
 
-Check the implementer's output against the accepted board. Read back the requested shot image or scene/part video text with `prompt_read`. Let `shot_image` use its saved draft by omitting the prompt override during authorized generation. If image generation supplies a new reference needed by the video prompt, give its path and the current board to a fresh implementer. Route a change to story prose back to the writer, direction to the director, and prompt wording to the implementer. Report the roles actually launched, their deliverables and any pending work. A host child ID, when available, identifies the dispatch. A workflow revision identifies the artifact it checked. Independent opening readers receive their own audience packets from the coordinator.
+Check the implementer's output against the accepted board. Read back the requested image and video drafts with `prompt_read`. Match `videoPromptScope` to `storyboard_read`. For `shot`, compare each generated shot by its scene number and shot ID in `part`. Only `scene_or_part` calls share a draft. Check the generation text and revisions in Prompt and the directed shots and playback in Storyboard. Let `shot_image` use its saved draft by omitting the prompt override during authorized generation. If image generation supplies a new reference needed by the video prompt, give its path and the current board to a fresh implementer. Route a change to story prose back to the writer, direction to the director, and prompt wording to the implementer. Report the roles actually launched, their deliverables and any pending work. A host child ID, when available, identifies the dispatch. A workflow revision identifies the artifact it checked. Independent opening readers receive their own audience packets from the coordinator.
 
 Start every storyboard or video request in the project directory the user selected.
 Reuse an explicit path from the request or session, or the saved workspace of the
@@ -104,9 +107,22 @@ input validation stay. Work in this order:
    `panels.back`; follow [asset sheets](../storyboard/references/asset-sheets.md).
    Set each shot's opening `shot_icons.backgroundView` against that layout before
    `shot_image` selects its matching panel (front by default).
-6. Generate and inspect the first card's image before composing the corresponding scene's other shots. Use `scene_start` for a temporal opening or `shot_reference` for a composition image. Later cards in the same space use the first image as a spatial reference with their own framing, actions and prop states. An H3 opening with bystanders uses `scene_start` and reaches the model as an untimed composition. Each later H3 card uses `shot_reference`. Use `scene_end` on routes that take a temporal ending. It uses the final shot's reference when available. Attach one composition image to every generated shot. A still-camera shot uses its own source image.
-7. Inspect the scene's first frame and save the implementer's authored video prompt with `prompt_write`. Keep opening positions, emotion and the continuous audio track on the scene. Record each shot’s camera setup, action, dialogue and incoming transition on its card. For gateway H3, give the scene or part one `h3Pacing.seconds` value and keep its shot pictures in order. Add per-shot intervals and frame-addressed images on routes that use timed conditioning. On a shot-video board (`STORY.shotVideoVersion`) save each shot's prompt with the shot id as `part`, record its opening positions with `shot_prompt` and give each shot its `duration` in place of `h3Pacing`.
-8. Generate one video for each scene of generated shots with `video_plan {episode,sceneNo,requestId}` → `video_approve` → `video_execute`. The planner reports missing or unreadable shot images as `shot_image_required` and reports composition images the selected operation omits. Replan the complete scene after a shot correction.
+6. Inspect each opening in story order. On a shot-video board use `shot_image {id}`
+   for the shot opening. On version 2 draw the required changes and outcomes with
+   `shot_image` on that same shot. Check the lead's face, build and any carried
+   prop from the first frame. A later entrance belongs to the first guide that
+   shows the person. On scene-based boards use `scene_start` and, when supported,
+   `scene_end` for temporal endpoints. Preserve each setup's own composition.
+7. Save the implementer's prompt with `prompt_write`. Copy `sceneNo` and `part`
+   from the matching `prompt_read.videoPrompts` row. Every shot-video call,
+   including the first, uses its shot ID as `part`, its opening positions and its `duration`.
+   Keep the ordered reference descriptions free of timing instructions. On
+   scene-based boards keep positions and direction with the scene or generation
+   part. H3 reads one `h3Pacing.seconds` per such call.
+8. Use `video_plan` with the episode, scene number and a fresh request ID. On
+   shot-video boards set `part` to the shot ID. Otherwise use the selected scene
+   or generation part. Check the pictures and soundtrack before `video_approve`
+   and `video_execute`. Replan the affected call after any correction.
 9. Assembly and delivery (produce). Place the planned audience cues against the accepted cuts
    and mix them with the scene's voice, room tone and music. [Audience cue placement](../produce/references/video-sound.md#audience-effects)
 

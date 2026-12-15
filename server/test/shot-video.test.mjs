@@ -93,7 +93,8 @@ test('a shot\'s call names the people whose heads its start image shows, and a f
     visual:{character:['mina'], bystanders:['jun'], ...(headed ? {locationFrame:{headed}} : {})}});
   const board = card => ({STORY:{shotVideoVersion:1}, STRUCTURE:{scenes:[{no:1, directionDefaults:{axis:'Mina left, Jun right.', continuity:'A pewter cup.'}}]}, SCENES:[card]});
   const call = card => { const view = shotVideo.shotCallView(board(card), 1, 's1'); return [view.SCENES[0].visual.character, view.SCENES[0].visual.bystanders, view.STRUCTURE.scenes[0].directionDefaults]; };
-  // A hand insert: the start image carries the hand, nobody's picture rides beside it, and neither the axis nor the continuity of the scene's people is sent.
+  // A cropped owner can supply identity without restoring the scene's cast blocking.
+  assert.deepEqual(shotVideo.shotCallView(board(shot([])), 1, 's1').STRUCTURE.scenes[0].croppedPrincipals,['mina']);
   assert.deepEqual(call(shot([])), [[], [], {}]);
   // A speaker seen speaking stays, since the line is voiced from that person's picture.
   assert.deepEqual(call(shot([], [{id:'l1', speaker:'mina', delivery:'on_screen', tts:'Mine.'}]))[0], ['mina']);

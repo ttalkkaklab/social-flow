@@ -21,8 +21,11 @@ async function prepare(board, shotId, tool, request, apply = false) {
   // each speaker's sampled voice, so their own speech-and-effects soundtrack is the cut's audio.
   const spoken = (scene.narration || []).filter(line => (line.tts || '').trim());
   const owner = win.STRUCTURE?.scenes?.find(item => item.no === scene.scene);
-  const generatedVoice = spoken.some(line => line.delivery !== 'voiceover') &&
+  const omni = runtime.VIDEO_ADAPTERS[tool]?.engine === 'gemini-omni';
+  const generatedVoice = (omni || spoken.some(line => line.delivery !== 'voiceover')) &&
     runtime.usesGeneratedVoice(tool, owner?.videoDirection?.dialogueVoice);
+  if (omni && spoken.length && (!generatedVoice || sound.audioSource === 'speech'))
+    throw new Error('voice_lane_required: Gemini Omni needs model_generated delivery and native video sound');
   if (sound.audioSource === undefined && spoken.length) {
     sound.audioSource = generatedVoice || ['astra_genai_msr', ...runtime.VENDOR_REFERENCE_TOOLS].includes(tool) ? 'video' : 'speech';
   }

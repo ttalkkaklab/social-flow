@@ -394,7 +394,9 @@ function chrome(args: string[], until?: string): Promise<string> {
       if (done) return; done = true;
       clearInterval(poll); clearTimeout(timer);
       if (child.exitCode === null) child.kill('SIGKILL');
-      rmSync(profile, { recursive: true, force: true });
+      // A Chrome helper can finish a profile write just after the screenshot lands.
+      try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
+      catch (cleanupError) { reject(error ?? cleanupError); return; }
       if (error) reject(error); else resolveRun(out);
     };
     let last = -1;

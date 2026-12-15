@@ -1334,7 +1334,7 @@
           "ltx-2.5-22b-distilled",
           "minimax-h3"
         ],
-        "note": "One POST /v1/generations mode:\"scene\" request per storyboard scene. The prompt names its inputs with placeholders and the gateway numbers them; /v1/generations/validate confirms the numbering, frames and cuts before approval and before submission. Production: pictures of at most two speaking people and two character images total; a silent person reaches the clip through the shot pictures. LTX: 1..4 subject images including objects, one background, two voices on the first two subjects, at most 8 shots and 361 frames. Cuts are paced by the model; the opening picture is reproduced and a later shot picture only guides. The clip is rendered on the 8k+1 grid and cut back to the storyboard frames. H3 uses up to nine pictures including shot compositions, two voices, runs at 24 fps on the 17k+5 grid, and renders 124..345 frames."
+        "note": "One POST /v1/generations mode:\"scene\" request per shot on shot-video boards or per legacy scene or part. The prompt names its inputs with placeholders and the gateway numbers them; /v1/generations/validate confirms the numbering, frames and cuts before approval and before submission. Two character pictures total. Reserve faces for speakers first, then silent leads. A spare slot can carry a sheet or rear view. The opening pictures carry any remaining people. LTX: 1..4 subject images including objects, one background, two voices on the first two subjects, at most 8 shots and 361 frames. Cuts are paced by the model; the opening picture is reproduced and a later shot picture only guides. The clip is rendered on the 8k+1 grid and cut back to the storyboard frames. H3 uses up to nine pictures including shot compositions, two voices, runs at 24 fps on the 17k+5 grid, and renders 124..345 frames."
       }
     },
     {
@@ -1797,6 +1797,10 @@
         "filename"
       ],
       "modelConstraints": {
+        "models": [
+          "ddalcu/FastH3-Omni-MLX-Serve-8bit",
+          "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit"
+        ],
         "frames": {
           "min": 124,
           "max": 362,
@@ -1804,7 +1808,7 @@
           "frameRate": 24,
           "frameOffset": 5
         },
-        "note": "8 steps; 9 images, 3 videos, 3 audios, 12 total; visual reference required; 256 MiB RGB cap; no exact speech preservation."
+        "note": "FastH3 Omni uses 8 steps. MiniMax H3 REF2VA uses 16–50 steps (default 30). 9 images, 3 videos, 3 audios, 12 total; visual reference required; 256 MiB RGB cap; no exact speech preservation."
       }
     },
     {
@@ -2459,6 +2463,297 @@
           }
         },
         "note": "Official LTX API. I2V: 6/8/10 s (Fast at 720p/1080p, 24/25 fps: 6-20 s), first and optional last frame, 7 MB inline images. A2V: the supplied track sets the length (2-10 s; Fast at 720p/1080p up to 20 s), billed on audio seconds. No voice reference, seed or negative prompt."
+      }
+    },
+    {
+      "tool": "gemini_omni_text2video",
+      "engine": "gemini-omni",
+      "deployment": "gemini-interactions-v1beta",
+      "operation": "text",
+      "sceneInputs": {
+        "fpsField": null,
+        "frameAccurateCuts": false,
+        "timedImages": false,
+        "shotScopedReferences": false,
+        "frameAddressedNativeDialogue": false,
+        "openingImage": false,
+        "endingImage": false,
+        "sceneAudio": false
+      },
+      "sceneCutTiming": "action_beats",
+      "sceneWritingGuide": "Describe the role of each image in plain language. Ask for one continuous shot when needed. Attribute the exact dialogue and describe native scene sound without music. Voice samples are unsupported.",
+      "promptReference": "skills/generate-cut-videos/references/prompt-gemini-omni.md",
+      "voice": {
+        "maxPinnedVoicesPerRender": 0,
+        "postLipSync": false,
+        "lane": "none",
+        "dialogue": "requires_model_generated_scene_voice",
+        "voiceReference": "unsupported",
+        "suppliedSpeech": "unsupported",
+        "exactAudioPreservation": false,
+        "review": "not_reviewed"
+      },
+      "fields": [
+        "model",
+        "prompt",
+        "resolution",
+        "aspectRatio",
+        "durationSeconds",
+        "generateAudio",
+        "filename",
+        "outputPath"
+      ],
+      "modelConstraints": {
+        "gemini-omni-1.2-flash": {
+          "resolutions": [
+            "360p",
+            "720p",
+            "1080p",
+            "4k"
+          ],
+          "operations": [
+            "text",
+            "image",
+            "reference"
+          ],
+          "aspectRatios": [
+            "16:9",
+            "9:16"
+          ],
+          "durationSeconds": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "interpolationSeconds": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "fps": 24,
+          "maxReferenceImages": 6,
+          "nativeAudio": true,
+          "voiceReference": false,
+          "rates": {
+            "input": 1.5,
+            "text": 9,
+            "media": 12
+          }
+        }
+      }
+    },
+    {
+      "tool": "gemini_omni_img2video",
+      "engine": "gemini-omni",
+      "deployment": "gemini-interactions-v1beta",
+      "operation": "image",
+      "sceneInputs": {
+        "fpsField": null,
+        "frameAccurateCuts": false,
+        "timedImages": false,
+        "shotScopedReferences": false,
+        "frameAddressedNativeDialogue": false,
+        "openingImage": true,
+        "endingImage": true,
+        "sceneAudio": false
+      },
+      "sceneCutTiming": "action_beats",
+      "sceneWritingGuide": "Describe the role of each image in plain language. Ask for one continuous shot when needed. Attribute the exact dialogue and describe native scene sound without music. Voice samples are unsupported.",
+      "promptReference": "skills/generate-cut-videos/references/prompt-gemini-omni.md",
+      "voice": {
+        "maxPinnedVoicesPerRender": 0,
+        "postLipSync": false,
+        "lane": "none",
+        "dialogue": "requires_model_generated_scene_voice",
+        "voiceReference": "unsupported",
+        "suppliedSpeech": "unsupported",
+        "exactAudioPreservation": false,
+        "review": "not_reviewed"
+      },
+      "pictureInputs": {
+        "*": {
+          "start": "first_frame",
+          "slots": 0
+        }
+      },
+      "fields": [
+        "model",
+        "prompt",
+        "resolution",
+        "aspectRatio",
+        "durationSeconds",
+        "generateAudio",
+        "filename",
+        "outputPath",
+        "sourceImagePath",
+        "lastImagePath"
+      ],
+      "modelConstraints": {
+        "gemini-omni-1.2-flash": {
+          "resolutions": [
+            "360p",
+            "720p",
+            "1080p",
+            "4k"
+          ],
+          "operations": [
+            "text",
+            "image",
+            "reference"
+          ],
+          "aspectRatios": [
+            "16:9",
+            "9:16"
+          ],
+          "durationSeconds": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "interpolationSeconds": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "fps": 24,
+          "maxReferenceImages": 6,
+          "nativeAudio": true,
+          "voiceReference": false,
+          "rates": {
+            "input": 1.5,
+            "text": 9,
+            "media": 12
+          }
+        }
+      }
+    },
+    {
+      "tool": "gemini_omni_reference",
+      "engine": "gemini-omni",
+      "deployment": "gemini-interactions-v1beta",
+      "operation": "reference",
+      "sceneInputs": {
+        "fpsField": null,
+        "frameAccurateCuts": false,
+        "timedImages": false,
+        "shotScopedReferences": false,
+        "frameAddressedNativeDialogue": false,
+        "openingImage": false,
+        "endingImage": false,
+        "sceneAudio": false
+      },
+      "sceneCutTiming": "action_beats",
+      "sceneWritingGuide": "Describe the role of each image in plain language. Ask for one continuous shot when needed. Attribute the exact dialogue and describe native scene sound without music. Voice samples are unsupported.",
+      "promptReference": "skills/generate-cut-videos/references/prompt-gemini-omni.md",
+      "voice": {
+        "maxPinnedVoicesPerRender": 0,
+        "postLipSync": false,
+        "lane": "none",
+        "dialogue": "requires_model_generated_scene_voice",
+        "voiceReference": "unsupported",
+        "suppliedSpeech": "unsupported",
+        "exactAudioPreservation": false,
+        "review": "not_reviewed"
+      },
+      "pictureInputs": {
+        "*": {
+          "start": "guide",
+          "slots": 6
+        }
+      },
+      "fields": [
+        "model",
+        "prompt",
+        "resolution",
+        "aspectRatio",
+        "durationSeconds",
+        "generateAudio",
+        "filename",
+        "outputPath",
+        "referenceImagePaths"
+      ],
+      "modelConstraints": {
+        "gemini-omni-1.2-flash": {
+          "resolutions": [
+            "360p",
+            "720p",
+            "1080p",
+            "4k"
+          ],
+          "operations": [
+            "text",
+            "image",
+            "reference"
+          ],
+          "aspectRatios": [
+            "16:9",
+            "9:16"
+          ],
+          "durationSeconds": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "interpolationSeconds": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "fps": 24,
+          "maxReferenceImages": 6,
+          "nativeAudio": true,
+          "voiceReference": false,
+          "rates": {
+            "input": 1.5,
+            "text": 9,
+            "media": 12
+          }
+        }
       }
     },
     {

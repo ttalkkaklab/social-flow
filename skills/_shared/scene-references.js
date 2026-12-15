@@ -63,11 +63,11 @@ function referenceConflict(scene, groups, cards = []) {
     const at = cards.findIndex(card => card.id === id), safe = at > 0 ? safeStart(scene, cards, at) : undefined;
     return at > 0 ? safe === undefined ? undefined : cards[safe].id : id;
   };
-  const oneTake = scene.videoDirection?.oneTake;
+  const oneTake = scene.videoDirection?.oneTake || cards.some(card => card.moments?.length);
   const group = oversized ?? groups[1];
   const shotId = group.shotIds[0];
   const characters = oversized ? group.characters : unique([...groups[0].characters, ...group.firstShotCharacters]);
-  const reason = oneTake ? 'The requested one-take needs a staging decision.'
+  const reason = oneTake ? 'The requested one-take exceeds the available speaker slots. Preserve the turns and review the voice inputs.'
     : oversized ? 'Split this shot at each change of speaker. Keep the turns in playback order.' : whole(shotId) ? 'Start a part at ' + whole(shotId) + ' with story_scene parts.'
       : 'Its action exchange cannot be divided between parts. Give the exchange fewer speakers.';
   const message = 'scene_cast_exceeded: scene ' + scene.no + ', shot ' + shotId + ' references ' + characters.join(', ') + '. ' + reason;

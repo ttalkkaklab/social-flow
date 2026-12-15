@@ -9,9 +9,10 @@
 
 ## Speakers and cuts
 
-Each shot has at most one speaking character across on-screen speech, off-screen speech, narration and inner thoughts. Start a new shot before a different character speaks, even in the same framing. Silent listeners may remain visible. Keep line IDs, words, acting and spoken order across the cuts. The scene can still be generated in one request subject to the model’s pinned-voice capacity.
-
-A requested one-take can have one voice. If the script needs a reply, report the conflict and retain the lines until the author chooses cuts or revises the dialogue.
+On version 2 boards a camera run of at most 14 seconds can carry successive lines and speakers.
+Preserve the exact text, voice, delivery and timing relationship of each turn. Check the chosen
+operation's speaker and voice capacity separately. Keep a requested one-take intact and
+report an unsupported combination before submission. Legacy boards retain their speaker rules.
 
 The standalone LTX adapters can reference up to four visible principals. A GenAI scene reserves picture slots for speakers first. H3 and staged LTX action scenes can use a free slot for a declared silent lead. Use `bystanders` for listeners whose appearance comes from the opening picture and `extras` for unnamed people. A line belongs to the shot card whose view it is spoken in. The scene is generated once. Before allocating lines, choose the visible evidence for the complete scene
 using [shot-view](shot-view.md#plan-attention-across-the-scene). Then set size, angle and
@@ -24,7 +25,7 @@ it does not automatically need a reverse. Never ask one generated clip to invent
 | Words conceal an action or emotion | Insert on a tightening grip, hidden object or hesitant foot | Physical speech is off_screen when the speaking face is outside the crop; retain the speaker's identity and voice. |
 | The listener's response changes the meaning | Listener reaction or their consequential action | The other character speaks off_screen; the listener does not mouth their words. |
 | Distance, access or a power relation matters | Wide view, doorway framing or motivated rear view exposing the relation | Choose delivery from the actual crop, not a desire for more sizes. |
-| Shared action or spatial relation | Medium/wide two-shot when the action needs both bodies | One speaks while the other listens. Give the reply its own shot. |
+| Shared action or spatial relation | Medium or wide two-shot when the action needs both bodies | Attribute the reply to its speaker and keep the listener silent. |
 | Discovery before a reaction | Named observer's POV of the clue, then the changed response when needed | Silent image2video or purposeful off_screen physical speech; do not reveal the reaction before its cause. |
 | Inner thought | Reaction close-up or purposeful POV/detail; no speaking mouth | Exact inner speech and delivery in the native soundtrack. |
 
@@ -35,8 +36,8 @@ resulting shot with `shot_icons`; then create its own opening image.
 
 ## Author before generating
 
-1. Plan the turns before writing dialogue. Give every new spoken sentence its own shot even if the same character continues. Split at a setup cut or speaker change too. For A–B–A, create three cards in playback order. Write only the spoken words in each line’s `tts` field and set `speaker` explicitly. Keep visible listeners in the shot.
-   To repair an existing mixed card, read the full board and its revision. Use one `storyboard_apply` with `expectedSha256`, `shotsById` and `insertShots` to redistribute the complete line records into adjacent cards. Repair every mixed card in that board in the same patch. Preserve the line IDs, words, delivery, acting and order. Rebase performance group references, timing, scene events and transitions. Keep the old media as history and give each new card its own framing and opening image. Preview with `dryRun:true` and verify the resulting playback order when the edit is saved.
+1. Plan the turns before writing dialogue. Use one attributed line for each turn. On a
+   revision read the whole board and preserve its cast, lines, order and acting when saving.
 2. Keep both principal characters in `visual.character` when a listener's shoulder or
    head is visible. A silent foreground listener is still cast; who speaks
    does not decide who is visible. Omit a character only if entirely outside frame.
@@ -86,10 +87,9 @@ take. Existing source recordings can play their original audio.
 
 ## Worked cases
 
-- **A asks, B answers, A reacts aloud:** three cards in A–B–A order. The scene gets one video request. Compare the speaking face with the evidence that changes: B's tightened grip
-  under A's question, the obstacle B indicates while answering, then A's changed face.
-  Use that alternative only if those actions belong to the story. OTS/reverse remains
-  valid when the faces carry the change; preserve each line's speaker and authored delivery.
+- **A asks, B answers, A reacts aloud.** Keep A–B–A in one readable camera run if it fits.
+  Choose a reverse when a changed expression is important and hidden. Preserve the words,
+  speakers and delivery across that cut.
 - **A continues for three lines:** one sustained view can carry all three; the view may
   show A, the listener or a meaningful action. Do not add cutaways just to vary the sizes.
 - **Both faces readable:** keep both in frame and only the current speaker mouths the line.

@@ -309,7 +309,7 @@
     border-radius: 12px; box-shadow: var(--shadow);
   }
   .shot-nav-row { display: grid; min-height: 56px; grid-template-columns: 3em minmax(0, 1fr); align-items: center; gap: 4px; }
-  .shot-nav-row[hidden] { display: none; }
+  .shot-nav[hidden], .shot-nav-row[hidden] { display: none; }
   .shot-nav-label { font-size: var(--t-cap); font-weight: 700; color: var(--faint); }
   .shot-nav-links { display: flex; gap: 4px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
   .shot-nav-group { display: flex; gap: 4px; flex: none; }
@@ -328,6 +328,13 @@
   .shot-nav a[aria-current="location"] { box-shadow: inset 0 0 0 1px var(--accent); }
   .shot-nav a:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
   .shot-nav a .size-ico { width: 22px; height: 22px; margin-inline-start: 4px; flex: none; }
+  .shot-nav a.outro-link { margin-inline-start: var(--s2); }
+  .shot-nav .outro-caption { color: var(--muted); font-size: var(--t-cap); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .review-outro, .review-outro [id^="shot-"] { scroll-margin-top: var(--shot-nav-offset, 24px); }
+  .review-outro { margin-top: var(--s6); }
+  .review-outro .shot-references { display: none; }
+  .review-outro video { display: block; width: min(100%, 32rem); border-radius: var(--ds-radius-card); }
+  .review-outro h3 { font-size: var(--t-scene); margin-bottom: var(--s3); }
   .review-board .scene, .review-board .sec, .review-shots [id^="scene-"] { scroll-margin-top: var(--shot-nav-offset, 24px); }
   @media print { .shot-nav { display: none; } }
   .docnav {
@@ -637,6 +644,7 @@
   .scene-band-kicker { display: flex; align-items: center; gap: 5px; font-size: var(--t-micro); font-weight: 600; color: var(--faint); }
   .scene-band-kicker svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; }
   .scene-band-title { font-size: var(--t-scene); font-weight: 700; letter-spacing: -.01em; line-height: 1.4; color: var(--text); word-break: keep-all; }
+  .scene-shot-range { display: inline-block; color: var(--accent-ink); font-size: var(--t-cap); font-variant-numeric: tabular-nums; margin-inline-start: var(--s2); white-space: nowrap; }
   .scene-band-head .scene-turn { font-size: var(--t-cap); color: var(--muted); word-break: keep-all; }
   .music-lane { font-size: var(--t-cap); font-weight: 600; color: var(--accent-ink); word-break: keep-all; }
   .scene-workbench {
@@ -945,6 +953,13 @@
   .ref-slot { position: relative; margin: 0; min-width: 0; cursor: default; }
   .ref-slot img, .ref-slot .ref-missing, .ref-slot.empty { display: block; width: 100%; aspect-ratio: 1; border-radius: 10px; object-fit: cover; background: var(--card); }
   .ref-slot figcaption { margin-top: 4px; font-size: 10.5px; line-height: 1.3; color: var(--muted); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ref-pick { position: absolute; inset: 0; width: 100%; border: 0; border-radius: 10px; background: transparent; cursor: pointer; }
+  .ref-slot:has(.ref-pick:hover) img { box-shadow: 0 0 0 2px var(--muted); }
+  .ref-slot:has(.ref-pick[aria-pressed="true"]) img { box-shadow: 0 0 0 3px var(--accent-ink); opacity: 1; }
+  .ref-slot:has(.ref-pick[aria-pressed="true"]) figcaption { color: var(--accent-ink); font-weight: 700; }
+  .shot-frame:has(.ref-preview) > :not(.ref-preview) { display: none; }
+  .ref-preview img { object-fit: contain; }
+  .ref-reset { margin-left: auto; flex: none; border: 0; border-radius: 6px; padding: 2px 7px; background: var(--sunk); color: var(--accent-ink); font: inherit; cursor: pointer; }
   .ref-slot.empty { display: grid; place-items: center; box-sizing: border-box; border: 1.5px dashed var(--line); background: transparent; color: var(--faint); font-size: var(--t-cap); }
   .ref-slot .ref-missing { display: grid; place-items: center; color: var(--faint); }
   .ref-slot.over img { outline: 2px solid var(--warn, #d9480f); outline-offset: -2px; opacity: .75; }
@@ -987,9 +1002,9 @@
   .production-take dl { display: grid; grid-template-columns: minmax(80px, 1fr) 2fr; gap: 6px; font-size: var(--t-cap); }
   .production-take dd { margin: 0; overflow-wrap: anywhere; }
   .production-take pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 360px; overflow: auto; font-size: 12px; }
-  .shot-prompt + .shot-prompt { margin-top: var(--s3); }
-  .shot-prompt b { display: block; margin-bottom: 6px; font-size: var(--t-cap); color: var(--faint); }
-  .shot-prompt pre { margin: 0; max-height: 320px; overflow: auto; padding: 10px 12px; border-radius: 10px; background: var(--sunk); font: 12px/1.55 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-word; }
+  .shot-field + .shot-field { margin-top: var(--s3); }
+  .shot-field b { display: block; margin-bottom: 6px; font-size: var(--t-cap); color: var(--faint); }
+  .shot-field pre { margin: 0; max-height: 320px; overflow: auto; padding: 10px 12px; border-radius: 10px; background: var(--sunk); font: 12px/1.55 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-word; }
   .shot-lines-head { margin-bottom: var(--s2); font-size: var(--t-micro); font-weight: 700; letter-spacing: .06em; color: var(--faint); }
   .review-shots { container-type: inline-size; }
   /* location-review-runtime.js mounts its background / cast / composition images here; the shot
@@ -1116,6 +1131,12 @@
   .scene-direction-detail .speech-turn + .speech-turn { margin-top: var(--s3); }
 
   /* A shot that is its own model call: its attributes in three labelled rows of square icons — camera, acting, call */
+  .camera-pair { grid-column: 1 / -1; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px;
+    padding: 9px 12px; border-inline-start: 3px solid #358475; border-radius: 5px; background: #e1f0ea; color: #20594f; font-size: var(--t-cap); }
+  .camera-pair a { color: inherit; font-weight: 700; text-decoration: underline; }
+  .camera-pair details { min-width: 0; overflow-wrap: anywhere; }
+  .camera-pair summary { cursor: pointer; }
+  .camera-pair code { user-select: all; }
   .shot-attributes { grid-column: 1 / -1; display: grid; gap: 6px; }
   .shot-attribute-row { display: grid; grid-template-columns: 3.4em minmax(0, 1fr); align-items: center; gap: 8px; }
   .shot-attribute-label { font-size: var(--t-cap); font-weight: 700; color: var(--muted); }
@@ -1667,6 +1688,12 @@
 .ep-stage-plan h3, .ep-stage-plan p {margin:0}
 .ep-stage-question {color:var(--muted);font-size:.9em}
 .ep-prose p {white-space:pre-line}
+.ep-promises section {border-inline-start:2px solid var(--review-line);padding-inline-start:1rem;margin:1.25rem 0}
+.ep-promises h3,.ep-promises section p {margin:.25rem 0}
+.ep-promises a,.ep-promise-tag {margin-inline-start:.5rem;padding:.2rem .45rem;border:1px solid var(--review-line);border-radius:.35rem;font-size:.85em}
+.ep-promises small,.ep-promises summary {color:var(--muted)}
+.ep-promises summary {cursor:pointer}
+.ep-promise-finding {padding:.45rem .75rem;border-inline-start:3px solid #ba8328}
 .ep-prose {line-height:1.85;word-break:keep-all}
 .ep-actions {position:fixed;z-index:42;right:max(24px,env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom));}
 .ep-actions[hidden] {display:none}
@@ -1721,6 +1748,7 @@ body:has(.ep-actions:not([hidden])) main.wrap {padding-bottom:calc(90px + env(sa
 <script src="./film-techniques.js"></script>
 <script src="./shot-direction.js"></script>
 <script src="./scene-direction.js"></script>
+<script src="./shot-moments.js"></script>
 <script src="./shot-video.js"></script>
 <script src="./scene-parts.js"></script>
 <script>
@@ -2773,14 +2801,14 @@ window.STORYBOARD_READY = (async function () {
     var none = CLICHES && typeof CLICHES.none === "string" ? CLICHES.none.trim() : "";
     return applied || offered ? T.cliche.count(applied, offered) : none ? T.cliche.none + " — " + CONTENT.text(none) : T.cliche.undecided;
   }
-  function clicheStrip() {
+  function clicheStrip(numbers) {
     if (!CLICHES) return "";
     return '<section class="cliche-strip" id="cliches"><div class="cliche-strip-head">' + esc(T.cliche.head) + " <small>" + esc(clicheStatus()) + "</small></div>" +
       (clicheUses.length ? "<ul>" + clicheUses.map(function (u) {
         var at = (Array.isArray(u.scenes) ? u.scenes : []).filter(function (no, i, all) {
           return typeof no === "number" && isFinite(no) && no > 0 && no < 1e6 && Math.floor(no) === no && all.indexOf(no) === i;
-        }).sort(function (a, b) { return a - b; }).map(function (no) {
-          return esc(T.cliche.scene + no) + (clicheScenes && !clicheScenes[no] ? ' <em class="cliche-missing">' + esc(T.cliche.missing) + "</em>" : "");
+        }).sort(function (a, b) { return (numbers?.get(a) ?? a) - (numbers?.get(b) ?? b); }).map(function (no) {
+          return esc(T.cliche.scene + (numbers?.get(no) ?? no)) + (clicheScenes && !clicheScenes[no] ? ' <em class="cliche-missing">' + esc(T.cliche.missing) + "</em>" : "");
         }).join(", ");
         var who = typeof u.character === "string" && u.character ? esc(castName(u.character)) : "";
         return "<li>" + clicheChip(u) + (at || who ? "<span>" + [at, who].filter(Boolean).join(" · ") + "</span>" : "") + "</li>";
@@ -2872,11 +2900,12 @@ window.STORYBOARD_READY = (async function () {
         var rangeError = ko ? '재생 구간을 확인할 수 없습니다. 원본 길이와 시작·종료 시간을 확인하세요.' : 'Cannot verify this range. Check source duration and start/end times.';
         var end = validRange ? from + cut.seconds : 0;
         var handlers = validRange
-          ? ' onloadedmetadata="if(this.duration + 0.001 &lt; Number(this.dataset.end)){this.nextElementSibling.hidden=false;}this.currentTime=Number(this.dataset.start)"' +
+          ? ' onloadedmetadata="if(this.duration + 0.001 &lt; Number(this.dataset.end)){this.nextElementSibling.hidden=false;}if(this.currentTime &lt; Number(this.dataset.start)){this.currentTime=Number(this.dataset.start)}"' +
             ' onplay="if(this.currentTime &lt; Number(this.dataset.start)||this.currentTime >= Number(this.dataset.end)){this.currentTime=Number(this.dataset.start)}"' +
             ' ontimeupdate="if(this.currentTime &lt; Number(this.dataset.start)){this.currentTime=Number(this.dataset.start)}if(this.currentTime >= Number(this.dataset.end)){this.pause();if(this.currentTime > Number(this.dataset.end)){this.currentTime=Number(this.dataset.end)}}"'
           : '';
-        media = '<video src="' + esc(src) + '" controls playsinline preload="metadata" data-start="' + (validRange ? from : '') +
+        // The inline observer loads visible cuts. Seeking every 4K clip during page load can stall the renderer.
+        media = '<video src="' + esc(src) + '" controls playsinline preload="none" data-start="' + (validRange ? from : '') +
           '" data-end="' + (validRange ? end : '') + '" aria-label="' + esc(label) + '"' + handlers +
           ' onerror="this.nextElementSibling.textContent=this.dataset.error;this.nextElementSibling.hidden=false" data-error="' + esc(fail) + '"></video>' +
           '<p class="production-cut-error"' + (validRange || fullSource ? ' hidden' : '') + '>' + esc(rangeError) + '</p>';
@@ -2987,7 +3016,8 @@ window.STORYBOARD_READY = (async function () {
   function shotPicturesHtml(s, startImage, phaseLabel, lane, frameBox, caption) {
     var ko = LANG === "ko", planned = (window.VIDEO_PRODUCTION || {}).shotPictures?.[s.id] || {};
     // The planner resolves the operation of a shot's call from its lines and pictures; the card alone does not say it.
-    if (planned.selection) lane = laneOf(undefined, planned.selection, undefined, true);
+    var sharedCall = planned.paired;
+    if (planned.selection || sharedCall) lane = laneOf(undefined, planned.selection || reviewVideoSelection(s), undefined, true);
     var model = (planned.selection || reviewVideoSelection(s) || {}).model || lane.name;
     var role = { first_frame: ko ? ["첫 프레임", "영상이 이 그림에서 시작합니다."] : ["First frame", "The clip opens on this picture."],
       guide: ko ? ["구도 안내 · 참조 1칸", "모델이 이 그림의 구도를 따릅니다. 첫 프레임으로 고정하지 않고 참조 칸 하나를 씁니다."]
@@ -2998,34 +3028,66 @@ window.STORYBOARD_READY = (async function () {
         ko ? "시작 이미지 없음 · 영상 계획 전에 필요" : "No start image · required before the video plan") + "</div>";
     var guides = ((window.REVIEW_GUIDES || {}).parts || []).flatMap(function (unit) { return unit.shots || []; })
       .find(function (row) { return row.shotId === s.id; });
-    var entries = [];
-    if (lane.start === "guide") entries.push({ path: startImage, name: ko ? "시작 이미지" : "Start image", role: ko ? "구도" : "Composition" });
+    var entries = [], moments = s.moments || [];
+    var sent = moments.length ? (window.VIDEO_PRODUCTION?.candidates || []).filter(function (take) {
+      return (take.shotId === s.id || take.shotIds?.includes(s.id)) && take.boardMatches && !take.stale && take.requestId &&
+        ["submitted", "running", "completed"].includes(take.status);
+    }) : [];
+    function pictureNote(frame, moment, captionShown) {
+      var confirmed = frame.sha256 && sent.some(function (take) {
+        return (take.inputs || []).some(function (r) { return r.sha256 === frame.sha256 && r.changed === false; });
+      });
+      var status = frame.stale ? (ko ? "그림이 바뀌어 확인 필요" : "Changed picture") :
+        !frame.available && frame.required ? (ko ? "필수 그림 없음" : "Missing required image") :
+        confirmed ? (ko ? "전송 확인" : "Sent") : (ko ? "계획" : "Planned");
+      var pose = moment.referenceUse === "pose" ? (ko ? "자세만 참고" : "Pose only") : "";
+      return [captionShown ? "" : ko && moment.caption || moment.visible, pose, status].filter(Boolean).join(" · ");
+    }
+    var opening = guides?.frames?.find(function (g) { return g.triggers.includes("opening"); });
+    if (lane.start === "guide") entries.push({ path: opening?.stale ? "" : startImage, name: ko ? "시작 이미지" : "Start image",
+      role: moments.length && opening ? pictureNote(opening, moments[0]) : (ko ? "구도" : "Composition") });
+    // Explain references in story order in the existing slots. The model can choose the pace of each gesture.
+    var later = (guides?.frames || []).filter(function (g) {
+      return g.cameraAnchor !== "start" && !g.triggers.includes("opening");
+    });
+    function guideEntry(frame) {
+      var moment = moments.find(function (m) { return frame.momentIds?.includes(m.id); });
+      var landing = { via: ko ? "카메라 경유" : "Camera waypoint", end: ko ? "카메라 도착" : "Camera landing" }[frame.cameraAnchor];
+      var name = moment && (ko && moment.caption || (moment.referenceUse === "pose" ? (ko ? "동작 참고" : "Pose") : ""));
+      entries.push({ path: frame.available && !frame.stale ? frame.path : "", role: moment ? pictureNote(frame, moment, !!(ko && moment.caption)) : frame.picture,
+        name: name || landing || (ko ? "보조 구도" : "Guide") });
+    }
+    if (moments.length) later.forEach(guideEntry);
     (planned.references || []).forEach(function (ref) {
       entries.push({ path: ref.path, name: refName(ref), role: (REF_ROLE[ref.role] || [ref.role, ref.role])[ko ? 0 : 1], person: !!ref.character });
     });
-    (guides?.frames || []).forEach(function (frame) {
-      if (frame.cameraAnchor === "start" || frame.triggers.includes("opening")) return;
-      entries.push({ path: frame.available ? frame.path : "", role: frame.picture,
-        name: { via: ko ? "카메라 경유" : "Camera waypoint", end: ko ? "카메라 도착" : "Camera landing" }[frame.cameraAnchor] || (ko ? "보조 구도" : "Guide") });
-    });
-    var people = 0, slots = "", n = Math.max(lane.slots, entries.length);
+    if (!moments.length) later.forEach(guideEntry);
+    var people = 0, slots = "", n = sharedCall ? entries.length : Math.max(lane.slots, entries.length);
     for (var k = 0; k < n; k++) {
       var entry = entries[k];
       if (!entry) { slots += '<div class="ref-slot empty"><span>' + (k + 1) + "</span></div>"; continue; }
       var over = k >= lane.slots || !!(entry.person && lane.people && ++people > lane.people), src = safeSrc(entry.path);
       var tip = (k + 1) + ". " + entry.name + " · " + entry.role + (over ? (ko ? " · 이 모델의 한도 초과" : " · over this model's limit") : "");
-      slots += '<figure class="ref-slot' + (over ? " over" : "") + '" tabindex="0" data-tip="' + esc(tip) + '">' +
-        (src ? '<img src="' + esc(src) + '" alt="" loading="lazy">' : '<div class="ref-missing">?</div>') +
-        "<figcaption>" + esc(entry.name) + "</figcaption>" + (over ? '<span class="ref-over">' + (ko ? "초과" : "over") + "</span>" : "") + "</figure>";
+      slots += refSlot(src, entry.name, tip, over, false, k === 0 && lane.start === "guide");
     }
-    var limit = lane.slots ? (ko ? (lane.start === "guide" ? "시작 이미지 포함 최대 " : "최대 ") + lane.slots + "장" : "up to " + lane.slots + (lane.start === "guide" ? " with the start image" : "")) +
+    var limit = sharedCall ? (ko ? '두 구도가 참조 한도를 공유합니다' : 'Shared picture budget for both views') : lane.slots ? (ko ? (lane.start === "guide" ? "시작 이미지 포함 최대 " : "최대 ") + lane.slots + "장" : "up to " + lane.slots + (lane.start === "guide" ? " with the start image" : "")) +
       (lane.people ? (ko ? " · 인물 사진 " + lane.people + "장" : " · " + lane.people + " of people") : "") : "";
     html += '<div class="shot-refs"><div class="shot-refs-head"><b>' + (ko ? "참조 이미지" : "Reference images") + "</b><span>" + esc([model, limit].filter(Boolean).join(" · ")) + "</span>" +
-      (lane.slots ? '<span class="shot-refs-count">' + Math.min(entries.length, lane.slots) + " / " + lane.slots + "</span>" : "") + "</div>" +
+      (lane.slots && !sharedCall ? '<span class="shot-refs-count">' + Math.min(entries.length, lane.slots) + " / " + lane.slots + "</span>" : "") + "</div>" +
       (slots ? '<div class="ref-slots">' + slots + "</div>" : '<p class="shot-refs-none">' + (ko ? "이 모델의 현재 설정에는 참조 이미지 입력이 없습니다." : "This model and operation take no reference images.") + "</p>") +
       (planned.issue ? '<p class="shot-refs-none note-warning">' + (ko ? "영상 계획 전 확인 · " : "Before the video plan · ") + esc(planned.issue) + "</p>" : "") + "</div>";
     // The pictures first, the start image and what rides beside it; the words of the opening under them.
     return html + caption;
+  }
+  function refSlot(src, name, tip, over, off, opening) {
+    var badge = over ? '<span class="ref-over">' + (LANG === "ko" ? "초과" : "over") + "</span>" : "";
+    var tile = off ? '<div class="ref-off-tile">' + OFF_GLYPH + '</div>' :
+      src ? '<img src="' + esc(src) + '" alt="" loading="lazy">' : '<div class="ref-missing">?</div>';
+    var pick = src && !off ? '<button type="button" class="ref-pick" aria-label="' + esc(name) +
+      '" aria-pressed="' + !!opening + '"' + (opening ? ' data-opening' : '') + '></button>' : '';
+    return '<figure class="ref-slot' + (over ? " over" : "") + (off ? " off" : "") + '"' +
+      (pick ? '' : ' tabindex="0"') + ' data-tip="' + esc(tip) + '">' + tile +
+      '<figcaption>' + (off ? (LANG === "ko" ? "비활성" : "Off") : esc(name)) + '</figcaption>' + badge + pick + '</figure>';
   }
   var REF_ROLE = { character: ["캐릭터", "Character"], prop: ["소품", "Prop"], background: ["배경", "Background"],
                    style: ["화풍", "Style"], composition: ["구도", "Composition"], continuity: ["연속성", "Continuity"] };
@@ -3085,6 +3147,8 @@ window.STORYBOARD_READY = (async function () {
     });
     document.addEventListener('focusout', function(e) { if (!pinned && inside(e.target) && !inside(e.relatedTarget)) close(); });
     document.addEventListener('click', function(e) {
+      var pick = e.target.closest('.ref-pick, .ref-reset');
+      if (pick) selectShotPicture(pick);
       var button = e.target.closest('.scene-direction-icon');
       if (button) {
         if (pinned && button === active) close(); else { show(button); pinned = true; }
@@ -3299,8 +3363,11 @@ window.STORYBOARD_READY = (async function () {
     });
     return html + '</li>';
   }
+  function reviewLabel(group) {
+    return group.reviewNo == null ? group.label || group.scene : String(group.reviewNo) + (group.letter || '');
+  }
   function sceneCameraPanel(scene, groups) {
-    var ko = LANG === 'ko', sceneNo = groups[0].scene;
+    var ko = LANG === 'ko', sceneNo = groups[0].scene, displayNo = groups[0].reviewNo ?? sceneNo;
     var issues = Array.from(new Set(groups.map(function (g) { return g.issue; }).filter(Boolean)));
     var notice = issues.map(function (issue) { return '<p>' + esc(issue) + '</p>'; }).join('');
     if (groups.length === 1 && groups[0].issue && !groups[0].letter) return '<div class="scene-camera-plan">' + notice + '</div>';
@@ -3323,19 +3390,22 @@ window.STORYBOARD_READY = (async function () {
         for (var n = range.firstShot; n <= range.lastShot; n++) shots += details.get(n);
         var label = T.shotCap(range.firstShot) + (range.firstShot === range.lastShot ? '' : '–' + range.lastShot);
         return '<a class="camera-range" href="#shot-' + range.firstShot + '">' +
-          (range.part ? '<b class="camera-range-part">' + esc(String(sceneNo) + range.part) + '</b> · ' : '') + esc(label) + '</a>';
+          (range.part ? '<b class="camera-range-part">' + esc(String(displayNo) + range.part) + '</b> · ' : '') + esc(label) + '</a>';
       }).join('');
       var title = (SHOT_VIDEO_BOARD ? (ko ? '카메라 워크 · ' : 'Camera work · ') : (ko ? '카메라 무빙 · ' : 'Camera movement · ')) + name;
       var glyph = move.technique && camIcon(move.technique) || window.SHOT_DIRECTION.movementIcon(move.movement, still);
       return '<li>' + detailControl('scene-camera-' + sceneNo + '-' + move.ranges[0].firstShot, 'camera', title,
         glyph, '<ol class="camera-shots">' + shots + '</ol>', true) + '<div class="camera-ranges">' + links + '</div></li>';
     }).join('');
-    var span = groups.length > 1 ? '<h3 class="camera-scope"><span class="camera-scope-scene">' + esc(T.sceneNamed(sceneNo)) +
-      '</span> · <span class="camera-range-part">' + esc(groups[0].label) + '</span>–<span class="camera-range-part">' +
-      esc(groups.at(-1).label) + '</span></h3>' : '';
+    var span = groups.length > 1 ? '<h3 class="camera-scope"><span class="camera-scope-scene">' + esc(T.sceneNamed(displayNo)) +
+      '</span> · <span class="camera-range-part">' + esc(reviewLabel(groups[0])) + '</span>–<span class="camera-range-part">' +
+      esc(reviewLabel(groups.at(-1))) + '</span></h3>' : '';
     // H3 takes the ordered directions and one length for the part, so the staged lengths are not its timing.
     var production = window.PRODUCTION || {};
-    var pacing = SHOT_VIDEO_BOARD ? '<p class="camera-pacing">' + (ko ? '샷 하나가 영상 모델 호출 한 번입니다. 카메라 워크는 샷마다 정하고 샷 사이의 컷은 편집에서 붙입니다.'
+    var pacing = SHOT_VIDEO_BOARD && (window.VIDEO_PRODUCTION?.cameraGroups || []).some(function (g) { return g.sceneNo === sceneNo; })
+      ? '<p class="camera-pacing">' + (ko ? '묶음 안에서는 H3가 두 구도와 전환 계기를 보고 컷 시점을 정합니다. 영상을 확인한 뒤 각 샷의 편집 구간을 기록하세요.'
+        : 'H3 chooses the cut between the two views from their guides and cue. Mark the actual intervals after playback.') + '</p>'
+      : SHOT_VIDEO_BOARD ? '<p class="camera-pacing">' + (ko ? '샷 하나가 영상 모델 호출 한 번입니다. 카메라 워크는 샷마다 정하고 샷 사이의 컷은 편집에서 붙입니다.'
         : 'One shot is one model call. Each shot states its own camera work, and the cuts between shots are made in the edit.') + '</p>'
       : (production.videoModel || production.modelSettings?.models?.video || {}).model === 'minimax-h3' && body
       ? '<p class="camera-pacing">' + (ko ? 'H3는 파트 안에서 컷 시점과 카메라 속도를 스스로 정합니다. 애니매틱은 순서와 구도를 보여 줍니다.'
@@ -3357,7 +3427,8 @@ window.STORYBOARD_READY = (async function () {
       var segment = (DOC.productionSegments || []).find(function (entry) {
         return entry.label === label && entry.start === items[0].i + 1 && entry.end === items[items.length - 1].i + 1;
       });
-      return Object.assign({}, part, {scene:grp.scene, key:grp.scene + '-' + part.letter, label:label, title:segment?.title, slug:grp.slug});
+      return Object.assign({}, part, {scene:grp.scene, key:grp.scene + '-' + part.letter, label:label, title:segment?.title, slug:grp.slug,
+        reviewNo:grp.reviewNo});
     });
   }
   function scenePlayers(grp, parts) {
@@ -3391,9 +3462,53 @@ window.STORYBOARD_READY = (async function () {
     });
     return Array.from(fallback.values());
   }
+  function cameraPair(sceneNo, shotId) {
+    return (window.VIDEO_PRODUCTION?.cameraGroups || []).find(function (g) {
+      return g.sceneNo === sceneNo && g.shotIds.includes(shotId);
+    });
+  }
+  function callSummary(grp) {
+    var count = 0, frames = 0, paired = false;
+    grp.items.forEach(function (item) {
+      var pair = cameraPair(grp.scene, item.s.id);
+      if (pair) {
+        paired = true;
+        if (pair.shotIds[0] !== item.s.id) return;
+        frames += pair.frames;
+      } else {
+        var seconds = window.SHOT_VIDEO.heldSeconds(item.s, STORY_LANGUAGE, window.STRUCTURE.scenes.find(function (s) { return s.no === grp.scene; }));
+        frames += seconds ? Math.round(window.SHOT_VIDEO.takeSeconds(seconds, laneOf(undefined, reviewVideoSelection(item.s), undefined, true).clipFrames) * 24) : NaN;
+      }
+      count++;
+    });
+    if (!paired) return LANG === 'ko' ? '샷마다 영상 호출' : 'one video call per shot';
+    return (LANG === 'ko' ? '영상 요청 ' + count + '회' : count + ' video calls') +
+      (Number.isFinite(frames) ? ' · ' + (LANG === 'ko' ? '예상 생성 길이 ' : 'Estimated footage ') + durTxt(Math.round(frames / 24 * 100) / 100) : '');
+  }
+  function pairLabel(pair) {
+    var numbers = pair.shotIds.map(function (id) { return SCENES.findIndex(function (s) { return s.id === id; }) + 1; });
+    return (LANG === 'ko' ? '샷 ' : 'Shots ') + numbers.join('–');
+  }
+  function pairHtml(pair, no, second) {
+    var ko = LANG === 'ko';
+    return '<div class="camera-pair" data-camera-group="' + esc(pair.part) + '"><a href="#shot-' + (no + (second ? -1 : 1)) + '">' +
+      esc(pairLabel(pair)) + '</a><b>' + (ko ? '영상 요청 1회' : '1 video call') + ' · ' + esc(durTxt(Math.round(pair.frames / 24 * 100) / 100)) +
+      '</b><span>' + (ko ? (second ? '두 번째 구도' : '첫 번째 구도') : (second ? 'Second view' : 'First view')) + '</span><details><summary>' +
+      (ko ? 'H3 전환 계기와 묶음 ID' : 'H3 cue and part') + '</summary>' + esc(pair.cue) + '<br><code>' + esc(pair.part) + '</code></details>' +
+      (pair.mixedDelivery ? '<span>' + (ko ? '속마음과 대사 전환 확인' : 'Check inner voice and visible speech') + '</span>' : '') +
+      (pair.issue ? '<span class="note-warning">' + esc(pair.issue) + '</span>' : '') +
+      (pair.cutFrame ? '<span>' + (ko ? '확인한 컷 ' : 'Observed cut ') + pair.cutFrame + 'f</span>' : '') + '</div>';
+  }
   function shotTakes(sceneNo, shotId) {
-    var catalog = window.REVIEW_SCENE_TAKES?.[window.SCENE_PARTS.takeKey(sceneNo, shotId)];
-    return catalog && JSON.stringify(catalog.shotIds) === JSON.stringify([shotId]) ? catalog.takes : [];
+    var pair = cameraPair(sceneNo, shotId);
+    if (pair && pair.shotIds[0] !== shotId) return [];
+    var catalog = window.REVIEW_SCENE_TAKES?.[window.SCENE_PARTS.takeKey(sceneNo, pair?.part || shotId)];
+    if (!catalog || JSON.stringify(catalog.shotIds) !== JSON.stringify(pair?.shotIds || [shotId])) return [];
+    // An earlier export may have filed the assembled scene under its opening shot.
+    var edit = DOC.scenePlayback?.[sceneNo];
+    return edit?.sourceSha256 === undefined ? catalog.takes : catalog.takes.filter(function (take) {
+      return take.scope !== 'scene' || take.clip !== edit.path;
+    });
   }
   function sharedOutroClip(grp) {
     var shot = grp.items.length === 1 && grp.items[0].s;
@@ -3415,7 +3530,7 @@ window.STORYBOARD_READY = (async function () {
     var clip = safeSrc(part?.clip || (whole && reel.clip)), sheet = safeSrc(part?.sheet), body;
     function shotName(id) { return T.shotCap(grp.items.find(function (item) { return item.s.id === id; }).i + 1); }
     function tile(kind, source, picture, name) {
-      var scene = T.sceneNamed(grp.label || grp.scene);
+      var scene = T.sceneNamed(reviewLabel(grp));
       return '<button type="button" class="take-tile' + (kind === 'image' ? ' take-sheet' : '') + '" aria-haspopup="dialog" data-take-' + kind + '="' + esc(source) +
         (kind === 'image' ? '" data-take-rows="' + esc(part.ids.map(shotName).join('|')) : '') + '" data-take-title="' + esc(scene + ' · ' + label) + '" title="' + esc(label) + '"><span class="take-picture">' + picture +
         '</span><span class="take-name">' + esc(name + ' · ' + T.shotsN(ids.size)) + '</span></button>';
@@ -3426,14 +3541,18 @@ window.STORYBOARD_READY = (async function () {
       '<div class="take-moves">' + (part.moves || []).filter(function (move) { return safeSrc(move.clip); }).map(function (move) {
         var shot = shotName(move.id) + (ko ? ' 카메라 무브' : ' camera move');
         return '<button type="button" aria-haspopup="dialog" data-take-src="' + esc(move.clip) + '" data-take-title="' +
-          esc(T.sceneNamed(grp.label || grp.scene) + ' · ' + shot) + '">▶ ' + esc(shot) + '</button>';
+          esc(T.sceneNamed(reviewLabel(grp)) + ' · ' + shot) + '">▶ ' + esc(shot) + '</button>';
       }).join('') + '</div>';
     else body = '<p class="scene-takes-empty">' + status + '</p>';
     return '<div class="take-previz"><div class="take-heading"><h3>' + label + '</h3></div>' + body + '</div>';
   }
+  function currentPlaybackTake(take) {
+    return !take.previous && (take.scope === 'take' || take.scope === 'upscale');
+  }
   function sceneMediaHtml(grp, takes, takesOnly) {
     var outro = sharedOutroClip(grp);
-    var ko = LANG === 'ko', scene = T.sceneNamed(grp.label || grp.scene);
+    var shotSuffix = grp.shotNo ? ' · ' + T.shotCap(grp.shotNo) : '';
+    var ko = LANG === 'ko', scene = T.sceneNamed(reviewLabel(grp)) + shotSuffix;
     var gallery = '<section class="scene-take-gallery" style="--take-aspect:' + (WIDE ? '16/9' : '9/16') + '" aria-label="' + esc(scene) + '">';
     if (!takes.length) return gallery + '<div class="take-latest"><div class="take-heading"><h3>' + (ko ? '실제 영상' : 'Actual video') +
       '</h3></div>' + (outro ? '<video controls playsinline preload="none" src="' + esc(outro) + '"></video>' :
@@ -3441,10 +3560,15 @@ window.STORYBOARD_READY = (async function () {
     var history = ko ? '전체 테이크' : 'All takes';
     var scopeNames = ko ? {scene:'씬 전체',shot:'샷',native:'무편집 원본',source:'편집 원본',previous:'이전 테이크',upscale:'업스케일본',sourceUpscale:'원본 업스케일'} :
       {scene:'Full scene',shot:'Shot',native:'Untrimmed',source:'Edit source',previous:'Earlier take',upscale:'Upscaled',sourceUpscale:'Upscaled source'};
-    var current = DOC.reviewPartMedia?.[grp.label || grp.scene];
+    var current = DOC.reviewPartMedia?.[grp.label || grp.scene + shotSuffix];
     var finalTake = takes.find(function (take) { return take.selected; });
     var featured = finalTake || (Array.isArray(current) ? takes.find(function (take) { return current.includes(take.clip); }) :
       takes.find(function (take) { return ['take','previous','upscale'].includes(take.scope); }) || takes[0]);
+    if (grp.reviewNo != null && !finalTake && (featured?.scope === 'previous' || featured?.previous)) {
+      featured = takes.find(function (take) {
+        return currentPlaybackTake(take) && (!Array.isArray(current) || current.includes(take.clip));
+      });
+    }
     function tile(take) {
       var name = take.label || take.clip.split('/').pop().replace(/\.[^.]+$/, '');
       var caption = [scopeNames[take.scope],name].filter(Boolean).join(' · ');
@@ -3473,7 +3597,7 @@ window.STORYBOARD_READY = (async function () {
     var direction = grp.scope.videoDirection || {}, promptHtml = '';
     var sources = selected?.sources || [];
     function prompt(name, text) {
-      return text ? '<details class="scene-note scene-video-prompt"><summary>' + esc(name) + '</summary><pre>' + esc(text) + '</pre></details>' : '';
+      return text ? '<section class="scene-note scene-video-prompt"><h3>' + esc(name) + '</h3><pre>' + esc(text) + '</pre></section>' : '';
     }
     records.forEach(function (take) {
       promptHtml += prompt([take.label, take.provenance].filter(Boolean).join(' · '), take.prompt);
@@ -3483,8 +3607,7 @@ window.STORYBOARD_READY = (async function () {
       promptHtml += prompt(title + (sources.length > 1 ? ' · ' + (index + 1) : ''), source.submittedPrompt);
     });
     var plan = currentScenePlan(grp, grp.ids), draft = direction.prompt;
-    promptHtml += scenePromptSection(draft, plan, key, ' · ' + label);
-    if (plan && draft && plan.prompt !== draft) promptHtml += prompt(ko ? '스토리보드 초안' : 'Authored part prompt', draft);
+    promptHtml += scenePromptSection(draft, plan, key, ko ? '파트 영상 프롬프트' : 'Part video prompt');
     var continuity = direction.referenceContinuity || {};
     var notes = [direction.h3Pacing?.brief, continuity.opening, continuity.bridge,
       ...(continuity.groups || []).map(function (group) { return group.action; }), continuity.closing, direction.sound];
@@ -3492,21 +3615,40 @@ window.STORYBOARD_READY = (async function () {
     return promptHtml;
   }
   function sceneVideoPromptHtml(sc, grp) {
-    return scenePromptSection(sc && sc.videoDirection && sc.videoDirection.prompt, currentScenePlan(grp), grp.scene, '');
+    return scenePromptSection(sc?.videoDirection?.prompt, currentScenePlan(grp), grp.scene, LANG === 'ko' ? '씬 영상 프롬프트' : 'Scene video prompt');
   }
-  function scenePromptSection(draft, plan, key, label) {
+  function scenePromptSection(draft, plan, key, title) {
     var ko = LANG === "ko";
-    if (!plan && !(typeof draft === "string" && draft.trim())) return "";
-    if (!plan) return '<section class="scene-note scene-video-prompt">' +
-      sceneNoteHead("prompt", (ko ? "씬 영상 프롬프트" : "Scene video prompt") + label, ko ? "스토리보드 원문" : "Storyboard prompt") +
-      '<pre>' + esc(draft) + '</pre></section>';
+    var authored = typeof draft === "string" && draft.trim() && plan?.prompt !== draft ?
+      '<section class="scene-note scene-video-prompt">' + sceneNoteHead("prompt", title, ko ? "작성 원문" : "Authored prompt") +
+      '<pre>' + esc(draft) + '</pre></section>' : "";
+    if (!plan) return authored;
     var approved = ((window.VIDEO_PRODUCTION || {}).sceneApprovals || (window.VIDEO_APPROVALS || {}).scenes || {})[key];
     var status = plan.stale === null ? (ko ? "저장한 요청 · 참조 파일 미검증" : "Saved request · inputs unverified") :
       (ko ? "저장한 요청 계획" : "Saved request plan");
-    return '<section class="scene-note scene-video-prompt">' + sceneNoteHead("prompt", (ko ? "씬 영상 프롬프트" : "Scene video prompt") + label, status) +
+    return '<section class="scene-note scene-video-prompt">' + sceneNoteHead("prompt", title, status) +
       '<p>' + esc((ko ? "요청 " : "Request ") + plan.requestId) + '</p><pre>' + esc(plan.prompt) + '</pre>' +
       (approved && plan && plan.requestId === approved.requestId ? '<p>' +
-        esc((ko ? "승인 기록 · " : "Approval record · ") + approved.requestId + " · " + String(approved.at).slice(0,10)) + '</p>' : '') + '</section>';
+        esc((ko ? "승인 기록 · " : "Approval record · ") + approved.requestId + " · " + String(approved.at).slice(0,10)) + '</p>' : '') + '</section>' + authored;
+  }
+  // Build prompt cards in playback order, using the same shot membership as the take gallery.
+  function promptCardsFor(sc, grp) {
+    function history(scope) {
+      return window.VIDEO_PRODUCTION_REVIEW?.renderPrompts?.(window.VIDEO_PRODUCTION, LANG, scope) || '';
+    }
+    if (hasSceneField && !SHOT_VIDEO_BOARD) {
+      var video = grp.letter ? partPromptHtml(grp) : sceneVideoPromptHtml(sc, grp);
+      return [{target: (grp.letter ? 'part-' : 'scene-') + reviewLabel(grp), scene: grp.scene, items: grp.items,
+        video: video, includeLegacy: !video, history: history({sceneNo: grp.scene, ids: grp.ids})}];
+    }
+    return grp.items.map(function (item) {
+      var s = item.s, no = item.i + 1, ownCall = SHOT_VIDEO_BOARD && window.SHOT_VIDEO.isGeneratedShot(sc, s);
+      var pair = cameraPair(grp.scene, s.id), follow = pair && pair.shotIds[0] !== s.id;
+      var video = follow ? pairHtml(pair,no,true) : ownCall ? scenePromptSection(s.videoDirection?.prompt, currentScenePlan(grp, pair?.shotIds || [s.id]),
+        window.SCENE_PARTS.takeKey(grp.scene, pair?.part || s.id), LANG === 'ko' ? '샷 영상 프롬프트' : 'Shot video prompt') : '';
+      return {target: 'shot-' + no, shot: no, scene: s.scene, summary: s.summary && CONTENT.text(s.summary), items: [item],
+        video: video, includeLegacy: !ownCall, history: follow ? '' : history(ownCall ? {sceneNo: grp.scene, ids: pair?.shotIds || [s.id]} : {shotId: s.id})};
+    });
   }
   function sceneSettingsHtml(sc, grp, coverage) {
     var ko = LANG === 'ko', settings = '', controls = '';
@@ -3566,12 +3708,11 @@ window.STORYBOARD_READY = (async function () {
 
     return body ? '<div class="scene-notes">' + body + '</div>' : '';
   }
-  function sceneNotesHtml(grp, settings, audio, prompt, camera) {
+  function sceneNotesHtml(grp, settings, audio, camera) {
     var ko = LANG === "ko", prefix = "scene-notes-" + (grp.key || grp.scene);
     var tabs = [{ key: "settings", title: ko ? "설정정보" : "Settings", body: settings }];
     if (camera) tabs.push({ key: "camera", title: ko ? "카메라 연출" : "Camera direction", body: camera });
     if (audio !== null) tabs.push({ key: "sound", title: ko ? "음악·심리음" : "Music & audience sound", body: '<div class="scene-notes-grid">' + audio + '</div>' });
-    if (prompt) tabs.push({ key: "prompt", title: ko ? "영상 프롬프트" : "Video prompt", body: prompt });
     var buttons = "", panels = "";
     tabs.forEach(function (tab, i) {
       var panelId = prefix + "-" + tab.key, tabId = panelId + "-tab";
@@ -3581,9 +3722,26 @@ window.STORYBOARD_READY = (async function () {
         (i === 0 ? "" : " hidden") + '>' + tab.body + '</div>';
     });
     return '<div class="scene-workbench"><div class="scene-tab-bar"><div class="scene-tab-list" role="tablist" aria-label="' +
-      esc(T.sceneNamed(grp.label || grp.scene)) + '">' + buttons + '</div></div>' + panels + '</div>';
+      esc(T.sceneNamed(reviewLabel(grp))) + '">' + buttons + '</div></div>' + panels + '</div>';
   }
-  function shotBodyHtml(s, narr, grouped, shotNo, directionIcons, board, modelDirection, shotChips, attributeRows) {
+  function selectShotPicture(button) {
+    var media = button.closest(".shot-media");
+    var frame = media.querySelector(".shot-frame");
+    var reset = button.matches(".ref-reset, [data-opening]");
+    frame.querySelector(".ref-preview")?.remove();
+    media.querySelectorAll(".ref-pick").forEach(function (pick) {
+      pick.setAttribute("aria-pressed", reset ? pick.hasAttribute("data-opening") : pick === button);
+    });
+    if (reset) return;
+    var src = button.parentElement.querySelector("img").getAttribute("src");
+    var name = esc(button.getAttribute("aria-label"));
+    frame.insertAdjacentHTML("beforeend", '<div class="ref-preview"><figcaption>' + name +
+      '<button type="button" class="ref-reset">' + (LANG === "ko" ? "시작 이미지로" : "Back to start") +
+      '</button></figcaption><a href="' + esc(src) + '" target="_blank" rel="noopener"><img src="' +
+      esc(src) + '" alt="' + name + '"></a></div>');
+  }
+
+  function shotBodyHtml(s, narr, shotNo, directionIcons, board, modelDirection, shotChips, attributeRows) {
     board = board || window;
     var RR = window.RENDER_ROUTING, ko = LANG === "ko", fp = RR ? RR.framePlan(s) : { mode: "first" }, lane = refLane(s, fp);
     var refs = (RR ? RR.imageReferences(s) : []).filter(function (r) { return r && r.use !== "image"; });
@@ -3599,14 +3757,16 @@ window.STORYBOARD_READY = (async function () {
     }
     var owner = (board.STRUCTURE && board.STRUCTURE.scenes || []).find(function (scene) { return scene.no === s.scene; });
     var route = owner?.render?.mode || s.shot?.render?.mode;
-    var sceneFrames = route === 'generated_video' && owner && (owner.render || owner.frames || owner.speakers);
+    var sceneFrames = owner && (route === 'generated_video' && (owner.render || owner.frames || owner.speakers) ||
+      window.SHOT_MOMENTS?.composed(window) && window.SHOT_VIDEO.isGeneratedShot(owner, s));
     var frameGroup = '<div class="shot-frames' + (WIDE ? ' wide' : '') + '">';
     var left = '';
     if (route === 'still_camera' || route === 'stock_video') {
       if (route === 'still_camera' || fp.start) left = frameGroup + frameBox(fp.start, ko ? '원본 이미지' : 'Source image', null, T.framePending) + '</div>';
     } else if (sceneFrames) {
       var contract = window.STRUCTURE_CONTRACT;
-      var shotImage = contract ? contract.shotImage(board, board === window ? s : board.SCENES.find(function (card) { return card.id === s.id; })) : s.referenceImage;
+      var shotImage = window.SHOT_MOMENTS?.composed(window) ? window.SHOT_VIDEO.startImage(s) :
+        contract ? contract.shotImage(board, board === window ? s : board.SCENES.find(function (card) { return card.id === s.id; })) : s.referenceImage;
       var guide = s.visual?.guideFrames?.find(function (f) { return f.cameraAnchor === 'start' || f.triggers?.includes('opening'); });
       var openingText = guide?.picture || s.shot?.videoDesign?.before || owner.pictureBeats?.find(function (beat) { return beat.key === s.pictureBeat; })?.opening;
       // An action card names the instant its opening picture must show.
@@ -3637,10 +3797,7 @@ window.STORYBOARD_READY = (async function () {
         var name = ref.path === fp.start ? (ko ? "시작 이미지" : "Start image") : refName(ref), role = (REF_ROLE[ref.role] || [ref.role, ref.role])[ko ? 0 : 1];
         var tip = (k + 1) + ". " + name + " · " + role + (over ? (ko ? " · 지원 개수 초과" : " · over the limit") : "") +
           (off ? (ko ? "\n비활성 — 이 칸에는 시작 이미지를 보냅니다." : "\nOff — this slot carries the start image.") : "") + (ref.purpose ? "\n" + ref.purpose : "");
-        slots += '<figure class="ref-slot' + (over ? " over" : "") + (off ? " off" : "") + '" tabindex="0" data-tip="' + esc(tip) + '">' +
-          (off ? '<div class="ref-off-tile">' + OFF_GLYPH + "</div>"
-               : src ? '<img src="' + esc(src) + '" alt="" loading="lazy">' : '<div class="ref-missing">?</div>') +
-          '<figcaption>' + (off ? (ko ? "비활성" : "Off") : esc(name)) + "</figcaption>" + (over ? '<span class="ref-over">' + (ko ? "초과" : "over") + "</span>" : "") + "</figure>";
+        slots += refSlot(src, name, tip, over, off, !lane.assetsOnly && ref.path === fp.start);
       }
       left += '<div class="shot-refs' + (msr ? " msr" : "") + '"><div class="shot-refs-head"><b>' + (ko ? "참조 이미지" : "Reference images") + "</b><span>" +
         esc(lane.name) + (lane.slots ? (ko ? " · 최대 " + lane.slots + "장" : " · up to " + lane.slots) + (lane.note ? " · " + lane.note[ko ? "ko" : "en"] : "") : "") +
@@ -3649,7 +3806,7 @@ window.STORYBOARD_READY = (async function () {
         (slots ? '<div class="ref-slots">' + slots + "</div>"
                : '<p class="shot-refs-none">' + (ko ? "이 모델의 현재 설정에는 참조 이미지 입력이 없습니다." : "This model and operation take no reference images.") + "</p>") + "</div>";
     }
-    // Shot cards carry story, lines and camera direction. Image prompts stay with their frames.
+    // Shot cards carry story, lines and camera direction.
     var story = s.summary ? '<p class="shot-story">' + copy(s.summary) + "</p>" : "";
     // The place and props shot_image composed into the start image (SB_DOC.locations · SB_DOC.props)
     var docName = function (list, id) { var e = (Array.isArray(list) ? list : []).filter(function (x) { return x && x.id === id; })[0]; return (e && e.name) || id; };
@@ -3665,13 +3822,8 @@ window.STORYBOARD_READY = (async function () {
     var vis = s.visual || {}, video = vis.video || {}, tl = s.timeline || {};
     function fields(rows) {
       return rows.filter(function (x) { return typeof x[1] === "string" && x[1]; })
-        .map(function (x) { return '<div class="shot-prompt"><b>' + esc(x[0]) + "</b><pre>" + esc(x[1]) + "</pre></div>"; }).join("");
+        .map(function (x) { return '<div class="shot-field"><b>' + esc(x[0]) + "</b><pre>" + esc(x[1]) + "</pre></div>"; }).join("");
     }
-    var images = fields([
-      [vis.frames && vis.frames.start && vis.frames.start === vis.bg ? (ko ? "시작 이미지 프롬프트" : "Start image prompt") : (ko ? "배경 프롬프트" : "Background prompt"), vis.bgPrompt],
-      [ko ? "종료 이미지 프롬프트" : "End image prompt", vis.endPrompt]
-    ]);
-    if (images && !sceneFrames) left += '<details class="production-review"><summary>' + (ko ? "이미지 제작 정보" : "Image generation details") + "</summary>" + images + "</details>";
     var lines = narr.length ? narr.map(function (line, j) { return speechHtml(line, j); }).join("") : '<div class="speech-silent">' + esc(T.speechSilent) + "</div>";
     var bindings = Array.isArray(video.speakerBindings) ? video.speakerBindings : [];
     if (bindings.length) lines += fields([[ko ? "화자 위치" : "Speaker positions", bindings.map(function (b) {
@@ -3681,9 +3833,7 @@ window.STORYBOARD_READY = (async function () {
     var design = s.shot?.videoDesign || {};
     var direction = fields([[ko ? "구도" : "Framing", tl.framing], [ko ? "동작" : "Action", tl.action || (s.shot?.videoDesign || {}).action || vis.action || (video.promptSource || {}).action],
       [ko ? "마지막 동작·상태" : "Closing action or state", design.after || video.promptSource?.end],
-      [SHOT_VIDEO_BOARD ? (ko ? "컷 계기 · 편집" : "Cut cue · edit") : (ko ? "샷 전환 · 영상 모델" : "Shot transition · video model"), modelDirection?.transitionCue]]);
-    var legacy = grouped ? "" : fields([[ko ? "영상 프롬프트" : "Video prompt", video.prompt || (video.speechBinding || {}).videoPrompt],
-      [ko ? "말하는 클립 프롬프트" : "Speech-clip prompt", (vis.clip || {}).prompt]]);
+      [SHOT_VIDEO_BOARD && !modelDirection?.paired ? (ko ? "컷 계기 · 편집" : "Cut cue · edit") : (ko ? "샷 전환 · 영상 모델" : "Shot transition · video model"), modelDirection?.transitionCue]]);
     function shotControl(key, label, drawing, body) {
       var icon = '<svg class="size-ico f-group" viewBox="0 0 24 24" aria-hidden="true"><path d="' + drawing + '"/></svg>';
       return detailControl('shot-content-' + shotNo + '-' + key, key, label, icon, body, true);
@@ -3692,7 +3842,7 @@ window.STORYBOARD_READY = (async function () {
       story || none(ko ? "스토리 없음" : "No story"));
     var linesButton = shotControl('lines', ko ? "대사" : "Lines", 'M4 3h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-8l-6 5v-5H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM7 8h10M7 12h7', lines);
     var directionButton = shotControl('direction', ko ? "샷 연출" : "Shot direction", 'M3 6h5m4 0h9M3 17h10m4 0h4M8 3h4v6H8zM13 14h4v6h-4z',
-      direction + legacy || none(ko ? "기록된 샷 연출 없음" : "No shot direction recorded"));
+      direction || none(ko ? "기록된 샷 연출 없음" : "No shot direction recorded"));
     // The story and the lines open the acting row; the rows already hold what the direction button lists.
     if (attributeRows) { attributeRows.place('acting', linesButton, true); attributeRows.place('acting', storyButton, true); }
     var details = attributeRows ? attributeRows.html() : '<div class="shot-detail-bar" role="group" aria-label="' +
@@ -5691,7 +5841,8 @@ window.STORYBOARD_READY = (async function () {
     return [g.size ? (T.size[g.size] || g.size) : "", g.angle ? (T.angle[g.angle] || g.angle) : "", g.space.layout || ""]
       .filter(Boolean).join(" · ") || T.frameNotWritten;
   }
-  if (!LOOPS.length)
+  var hasStoryPromises = window.EPISODE_AUTHORING?.promiseCoverage?.subjects?.length;
+  if (!LOOPS.length && !hasStoryPromises)
     flag("warn", T.where.promise, "SB_DOC.craft.loops is empty — write at least the cover's promise and the shot that pays it (open: 1, pay: " +
          (!WIDE ? "<the last drip>" : "<the result shot>") + "), then every sub-loop and deliberate plant with its payer (scenario-craft §3 · §5). An unpaid promise shows here rather than at the approval screen");
   LOOPS.forEach(function (l, k) {
@@ -6090,10 +6241,15 @@ window.STORYBOARD_READY = (async function () {
        "</span></summary>" +
        '<div class="view-setup-body">' + styleCard() +
        sizeKey() + "</div></details>";
-  h += clicheStrip();
-
   var sceneExitPlan = window.STRUCTURE_CONTRACT?.sceneExitPlan?.(window) || {exits:new Map(), incoming:new Map()};
+  // A channel sign-off is spliced after the story. Its array position is not a scene number.
+  var playbackNumbering = DOC.reviewNumbering === 'playback' && hasSceneField;
+  var outroEntry = playbackNumbering ? directionOrder.find(function (entry) {
+    return sharedOutroClip({items:[entry]});
+  }) : null;
+  if (outroEntry) directionOrder = directionOrder.filter(function (entry) { return entry !== outroEntry; });
   var shotGroups = [];
+  var promptCards = [];
   directionOrder.forEach(function (entry) {
     var s = entry.s, i = entry.i, g = grammarOf(s, i);
     if (s.type === 'broll' && !entry.unscheduled) {
@@ -6128,7 +6284,7 @@ window.STORYBOARD_READY = (async function () {
   var previewCurrent = window.AUDIENCE_PREVIEW_STAMP === window.AUDIENCE_SPOTTING.previewStamp(window);
   if (window.AUDIENCE_PREVIEW_STAMP && !previewCurrent) audienceRows = [];
   var audiencePlan = window.AUDIENCE_SPOTTING.spotting(window, audienceRows);
-  function audienceCard(no, row, part) {
+  function audienceCard(no, row, part, displayLabel) {
     var words = T.audienceSound;
     if (part && row) {
       var cues = row.cues.filter(function (cue) {
@@ -6155,9 +6311,9 @@ window.STORYBOARD_READY = (async function () {
       }).join("");
       if (links) html += '<ul class="cue-links">' + links + '</ul>';
     }
-    return '<section class="scene-note scene-audience">' + html + audiencePlayer(no, row, part) + '</section>';
+    return '<section class="scene-note scene-audience">' + html + audiencePlayer(no, row, part, displayLabel) + '</section>';
   }
-  function audiencePlayer(no, row, part) {
+  function audiencePlayer(no, row, part, displayLabel) {
     var p = previewCurrent && (window.AUDIENCE_PREVIEWS || {})[no];
     if (p && part) p = Object.assign({}, p, {entries:(p.entries || []).filter(function (entry) {
       return row?.cues.some(function (cue) { return cue.shotId === entry.shotId && cue.id === entry.id; });
@@ -6172,7 +6328,7 @@ window.STORYBOARD_READY = (async function () {
     }
     var hasCues = p && Array.isArray(p.entries) && p.entries.length;
     if (!notes && !hasCues) return "";
-    var title = words.preview + " · " + T.sceneNamed(part?.label || no);
+    var title = words.preview + " · " + T.sceneNamed(displayLabel || part?.label || no);
     var html = '<section class="scene-sound-player" id="scene-sound-' + esc(String(part?.key || no)) + '" aria-label="' + esc(title) + '"><h4>' + esc(words.preview) + '</h4>';
     if (notes) html += '<dl class="cs-facts">' + notes + '</dl>';
     if (!hasCues) return html + '</section>';
@@ -6353,7 +6509,22 @@ window.STORYBOARD_READY = (async function () {
     if (choice.reason) body += '<p>' + copy(choice.reason) + '</p>';
     return '<section class="scene-note scene-score">' + sceneNoteHead("music", T.cMusic, status) + body + '</section>';
   }
-  if (window.VIDEO_PRODUCTION_REVIEW) h += window.VIDEO_PRODUCTION_REVIEW.renderSummary(window.VIDEO_PRODUCTION, LANG, CONTENT.language, generationIcon);
+  // Assign ordinals only to the view. The original scene, part and shot IDs still own all media.
+  function numberReviewScenes(groups) {
+    var numbers = new Map();
+    groups.forEach(function (group, index) {
+      group.reviewNo = index + 1;
+      numbers.set(group.scene, group.reviewNo);
+    });
+    return numbers;
+  }
+  function reviewShotRange(items) {
+    if (!items.length) return '';
+    var first = items[0].i + 1;
+    var nums = items.map(function (item) { return String(item.i + 1).padStart(2, '0'); });
+    if (items.some(function (item, i) { return item.i + 1 !== first + i; })) return T.shotCap(nums.join(', '));
+    return T.shotCap(nums[0]) + (nums.length > 1 ? '–' + nums.at(-1) : '');
+  }
   var beatReader = window.StoryPerformance;
   var authoredBeats = STORY_V2 && Array.isArray(window.STORY.beats) ? window.STORY.beats : [];
   var sourceEvents = beatReader && authoredBeats.length ? beatReader.storyPerformance(window) : [];
@@ -6383,12 +6554,15 @@ window.STORYBOARD_READY = (async function () {
       '<span class="seq-main"><span class="seq-kicker">' + esc(T.seqKicker) + "</span>" +
       '<span class="seq-title">' + copy(title) + "</span>" +
       (q && q.purpose ? '<span class="seq-purpose">' + copy(q.purpose) + "</span>" : "") +
-      (q && q.question ? '<span class="seq-question">' + copy(q.question) + (q.payoff ? ' <b>→ S#' + esc(String(q.payoff)) + "</b>" : "") + "</span>" : "") +
+      (q && q.question ? '<span class="seq-question">' + copy(q.question) + (q.payoff ? ' <b>→ S#' + esc(String(reviewNumbers.get(q.payoff) ?? q.payoff)) + "</b>" : "") + "</span>" : "") +
       musicLane(groups.reduce(function (a, g) { return a.concat(g.items); }, [])) +
       "</span>" + '<span class="seq-stats">' + esc(T.seqStats(groups.length, shotsIn)) + "</span>" +
       '</summary><div class="seq-body">';
   };
   var seqClose = function () { if (!seqOpen) return ""; seqOpen = false; return "</div></details>"; };
+  var reviewNumbers = playbackNumbering ? numberReviewScenes(shotGroups) : new Map();
+  h += clicheStrip(reviewNumbers);
+  if (window.VIDEO_PRODUCTION_REVIEW) h += window.VIDEO_PRODUCTION_REVIEW.renderSummary(window.VIDEO_PRODUCTION, LANG, CONTENT.language, generationIcon);
   // Shot-level editorial groups share the existing production cards and players.
   var editorialRanges = stSeqs.some(function (q) { return q.fromShot != null; })
     ? window.STRUCTURE_CONTRACT.sequenceRanges(window).ranges : [];
@@ -6418,8 +6592,8 @@ window.STORYBOARD_READY = (async function () {
     var exitIcon = hasSceneField ? sceneExitIcon(grp, parent) : '';
     var routeHtml = hasSceneField ? sceneRenderHtml(parent, grp.items) : '';
     if (parts.length) {
-      h += '<div id="scene-' + esc(String(grp.scene)) + '"><div class="scene-overview-head"><b>' +
-        esc(T.sceneNamed(grp.scene)) + '</b>' + exitIcon + '</div>';
+      h += '<div data-production-scene="' + esc(grp.scene) + '" id="scene-' + esc(grp.reviewNo ?? grp.scene) + '"><div class="scene-overview-head"><b>' +
+        esc(T.sceneNamed(grp.reviewNo ?? grp.scene)) + '</b>' + exitIcon + '</div>';
     }
     var cards = parts.length ? parts : [grp];
     var camera = hasSceneField ? sceneCameraPanel(parent, cards) : '';
@@ -6432,6 +6606,7 @@ window.STORYBOARD_READY = (async function () {
     var entry = !lastPart && parent?.parts?.[grp.letter.charCodeAt(0) - 65]?.entryTransition;
     var partJoin = entry?.transition || 'cut';
     var sc = grp.scope || parent, coverage;
+    promptCards.push(...promptCardsFor(sc, grp));
     if (hasSceneField) {
       coverage = window.SCENE_DIRECTION.resolve(sc || {}, grp.items.map(function (item) { return item.s; }));
       var soundRow = audiencePlan.scenes.find(function (row) { return row.no === grp.scene; });
@@ -6443,9 +6618,16 @@ window.STORYBOARD_READY = (async function () {
       }, { total: 0, present: 0 });
       var guideStats = openings?.total ? ' · ' + (LANG === 'ko' ? '샷 시작 이미지 ' : 'Shot openings ') + openings.present + '/' + openings.total : '';
       var scLen = dir?.h3Pacing?.seconds ?? dir?.durationSeconds;
+      var edit = shotUnits && !grp.letter && DOC.scenePlayback?.[grp.scene] &&
+        window.VIDEO_PRODUCTION_REVIEW?.verifiedSceneEdit?.(window.VIDEO_PRODUCTION, DOC.scenePlayback[grp.scene],
+          grp.scene, grp.items.map(function (item) { return item.s.id; }));
+      var mix = edit && safeSrc(edit.path) &&
+        players.some(function (player) { return player.clip === edit.path; }) ? edit : null;
+      if (Number.isFinite(mix?.durationSeconds) && mix.durationSeconds > 0) scLen = mix.durationSeconds;
       // A shot-video scene runs as long as its shots hold: each shot's lines or stated action.
       if (!Number.isFinite(scLen) && SHOT_VIDEO_BOARD && sc) scLen = Math.round(grp.items.reduce(function (n, it) {
-        return n + window.SHOT_VIDEO.heldSeconds(it.s, STORY_LANGUAGE);
+        var seconds = window.SHOT_VIDEO.heldSeconds(it.s, STORY_LANGUAGE, sc);
+        return it.s.moments && !seconds ? NaN : n + seconds;
       }, 0) * 100) / 100;
       if (!Number.isFinite(scLen)) scLen = grp.items.reduce(function (n, it) {
         return n === null || typeof it.s.duration !== "number" ? null : n + it.s.duration;
@@ -6453,20 +6635,22 @@ window.STORYBOARD_READY = (async function () {
       var scPlace = sc && sc.place ? ((window.SB_DOC && window.SB_DOC.locations) || []).filter(function (l) { return l && l.id === sc.place; })[0] : null;
       var place = scPlace && scPlace.name || sc && sc.place || "";
       var setting = [place, sc && sc.time].filter(Boolean).join(" / ");
-      var scTitle = grp.title || sc && sc.title || (grp.slug !== setting ? grp.slug : "") || sc && sc.event || grp.slug || T.sceneNamed(grp.scene);
+      var label = reviewLabel(grp);
+      var shotRange = grp.reviewNo && reviewShotRange(grp.items);
+      var scTitle = grp.title || sc && sc.title || (grp.slug !== setting ? grp.slug : "") || sc && sc.event || grp.slug || T.sceneNamed(grp.reviewNo ?? grp.scene);
       var scTurn = sc ? [ (sc.event && sc.event !== scTitle ? sc.event : "") + (sc.charge && sc.charge.open !== undefined && sc.charge.close !== undefined ? " · " + String(sc.charge.open) + " → " + String(sc.charge.close) : ""), sc.turn || "" ]
         .filter(Boolean).join(", ") : "";
       var scSummary = sc && typeof sc.summary === "string" ? sc.summary.trim() : "";
-      h += '<details class="scene-band" open id="' + esc(grp.letter ? 'part-' + grp.label : 'scene-' + grp.scene) + '"><summary class="scene-band-head"><span class="sn"><small>' + esc(T.sceneKicker) + "</small><b>" + esc(String(grp.label || grp.scene)) + "</b></span>" +
+      h += '<details class="scene-band" open data-production-scene="' + esc(grp.scene) + '" id="' + esc((grp.letter ? 'part-' : 'scene-') + label) + '"><summary class="scene-band-head"><span class="sn"><small>' + esc(T.sceneKicker) + "</small><b>" + esc(String(label)) + "</b></span>" +
            '<span class="scene-band-main">' +
            (setting ? '<span class="scene-band-kicker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>' + [place, sc && sc.time].filter(Boolean).map(copy).join(" · ") + "</span>" : "") +
-           '<span class="scene-band-title">' + copy(scTitle) + "</span>" + routeHtml +
+           '<span class="scene-band-title">' + copy(scTitle) + (shotRange ? ' <small class="scene-shot-range">' + esc(shotRange) + '</small>' : '') + "</span>" + routeHtml +
            (scTurn ? '<span class="scene-turn">' + copy(scTurn) + "</span>" : "") + clicheLane(grp.scene) +
            (scSummary ? '<p class="scene-band-synopsis">' + copy(scSummary) + "</p>" : "") +
            sceneOutHtml(sc) + (lastPart ? exitIcon : '<span class="scene-exit part-join" data-part-join="' + esc(partJoin) + '" title="' + esc(entry?.reason || '') + '">' + joinIcon(partJoin) +
              (LANG === 'ko' ? '다음 파트 연결 · 편집 · ' : 'Next part · edit · ') + esc(entry ? joinName(partJoin) : (LANG === 'ko' ? '바로 전환' : 'straight cut')) + '</span>') + "</span>" +
            '<span class="scene-band-stats">' + esc(T.shotsN(grp.items.length)) + (scLen !== null ? " · " + esc(durTxt(scLen)) : "") + esc(guideStats) +
-             (shotUnits ? ' · ' + (LANG === 'ko' ? '샷마다 영상 호출' : 'one video call per shot') : '') + "</span>" +
+             (shotUnits ? ' · ' + esc(callSummary(grp)) : '') + "</span>" +
            '</summary><div class="scene-band-body">';
       if (firstPart && safeSrc(parent?.blenderSheetReview)) {
         h += '<p><a class="shot-references__link" href="' + esc(parent.blenderSheetReview) + '">' +
@@ -6474,18 +6658,25 @@ window.STORYBOARD_READY = (async function () {
       }
       // On a shot-video board the band lines up each shot's chosen or latest take; the shot cards hold the rest.
       var takes = shotUnits ? grp.items.flatMap(function (item) {
-        var own = shotTakes(grp.scene, item.s.id), take = own.find(function (t) { return t.selected; }) || own[0];
-        return take ? [Object.assign({}, take, { label: T.shotCap(item.i + 1) })] : [];
+        var own = shotTakes(grp.scene, item.s.id);
+        var take = own.find(function (t) { return t.selected; }) ||
+          (grp.reviewNo != null && own.find(currentPlaybackTake)) || own[0];
+        var pair = cameraPair(grp.scene, item.s.id);
+        return take ? [Object.assign({}, take, { label: pair ? pairLabel(pair) : T.shotCap(item.i + 1) })] : [];
       }) : sceneCardTakes(grp, players, firstPart);
+      if (mix) {
+        takes = takes.filter(function (take) { return take.clip !== mix.path; });
+        takes.unshift({clip:mix.path, label:mix.label, scope:'scene', selected:true});
+      }
       h += sceneMediaHtml(grp, takes);
       var settings = sceneSettingsHtml(sc, grp, coverage) + sceneDesignNotes(grp.scene);
       if (grp.issue) settings += '<p class="note-warning">' + esc(grp.issue) + '</p>';
       // The shared outro belongs to no story scene, so it takes no music or audience-sound decision.
       var unspotted = !sc && grp.items.every(function (it) { return it.s.type === "outro"; });
       h += sceneNotesHtml(grp, settings, unspotted ? null :
-        musicCard(grp.items, sc, scLen) + audienceCard(grp.scene, soundRow, grp.letter ? grp : null) +
+        musicCard(grp.items, sc, scLen) + audienceCard(grp.scene, soundRow, grp.letter ? grp : null, label) +
         (DOC.audioNotes?.[grp.scene] ? '<div class="note">' + copy(DOC.audioNotes[grp.scene]) + '</div>' : ''),
-        grp.letter ? partPromptHtml(grp) : sceneVideoPromptHtml(sc, grp), camera);
+        camera);
       if (window.VIDEO_PRODUCTION_REVIEW && !shotUnits) h += window.VIDEO_PRODUCTION_REVIEW.render(window.VIDEO_PRODUCTION, null, LANG,
         grp.scene, CONTENT.language, takes.length > 0, DOC.scenePlayback?.[grp.scene]?.requestIds, grp.letter ? grp : null);
     }
@@ -6502,9 +6693,9 @@ window.STORYBOARD_READY = (async function () {
         esc(T.seqKicker) + ' · ' + esc(T.shotCap(no)) + '–' + editorialStart.last + '</span><strong class="seq-title">' +
         copy(editorialStart.title) + '</strong><span class="seq-purpose">' + copy(editorialStart.purpose || '') + '</span>' +
         (editorialStart.question ? '<span class="seq-question">' + copy(editorialStart.question) +
-          (editorialStart.payoff ? ' <b>→ S#' + esc(String(editorialStart.payoff)) + '</b>' : '') + '</span>' : '') + '</div></header>';
+          (editorialStart.payoff ? ' <b>→ S#' + esc(String(reviewNumbers.get(editorialStart.payoff) ?? editorialStart.payoff)) + '</b>' : '') + '</span>' : '') + '</div></header>';
     }
-    h += '<article class="scene" id="shot-' + no + '"><div class="scene-head">';
+    h += '<article class="scene" id="shot-' + no + '"' + (s.id ? ' data-shot-id="' + esc(s.id) + '"' : '') + '><div class="scene-head">';
     h += '<span class="scene-no" title="' + esc(T.shotCap(no) + " · " + (T.type[s.type] || s.type)) + '"><small>' + (LANG === "ko" ? "샷" : "SHOT") + "</small><b>" + (no < 10 ? "0" : "") + no + "</b></span>";
     if (s.visual && s.visual.video && s.visual.video.speechStatus === 'stale')
       h += '<span class="cut-carry">' + (LANG === 'ko' ? '이전 영상 참고용 · 대사 변경 후 재제작 필요' : 'Previous take only · dialogue changed, rebuild required') + '</span>';
@@ -6515,6 +6706,7 @@ window.STORYBOARD_READY = (async function () {
     var gram = "";
     // A shot that is its own model call lays its attributes out in rows; every other card keeps its chips.
     var ownCall = SHOT_VIDEO_BOARD && !!sc && window.SHOT_VIDEO.isGeneratedShot(sc, s);
+    var pair = cameraPair(grp.scene,s.id), secondView = pair && pair.shotIds[1] === s.id;
     var attrs = ownCall ? shotAttributeRows(no) : null;
     function tile(icon, label, tip, unknown) {
       if (attrs) return attrs.add('camera', 'style', label, icon || attributeValue(label), tip), "";
@@ -6668,14 +6860,20 @@ window.STORYBOARD_READY = (async function () {
         : 'State this shot\'s camera work with shot_icons move before its picture and video. A held frame is camera.static with its reason.', 'camera-work-missing') + '</span>';
     if (ownCall) {
       // The call is sized from what the shot holds, its lines or a stated action, on the model's clip grid.
-      var spokenLength = Math.round(window.SHOT_VIDEO.heldSeconds(Object.assign({}, s, { duration: undefined }), STORY_LANGUAGE) * 100) / 100;
-      var heldLength = Math.round(window.SHOT_VIDEO.heldSeconds(s, STORY_LANGUAGE) * 100) / 100;
-      var takeLength = Math.round(window.SHOT_VIDEO.takeSeconds(window.SHOT_VIDEO.callSeconds(s, STORY_LANGUAGE), laneOf(undefined, reviewVideoSelection(s), undefined, true).clipFrames) * 100) / 100;
+      var spokenLength = Math.round(window.SHOT_VIDEO.spokenSeconds(s, STORY_LANGUAGE) * 100) / 100;
+      var held = window.SHOT_VIDEO.heldSeconds(s, STORY_LANGUAGE, sc);
+      var heldLength = Math.round(held * 100) / 100;
+      var takeLength = Math.round(window.SHOT_VIDEO.takeSeconds(held || 1, laneOf(undefined, reviewVideoSelection(s), undefined, true).clipFrames) * 100) / 100;
       var stated = typeof s.duration === 'number' && s.duration > spokenLength;
       var basis = LANG === 'ko'
         ? (stated ? '적어 둔 행동 길이 ' + durTxt(s.duration) : spokenLength ? '대사 ' + durTxt(spokenLength) : '적어 둔 길이 없음')
         : (stated ? 'stated action ' + durTxt(s.duration) : spokenLength ? 'lines ' + durTxt(spokenLength) : 'no stated length');
-      attrs.add('call', 'length', (LANG === 'ko' ? '요청 길이 · ' : 'Requested length · ') + durTxt(takeLength), attributeValue(durTxt(Math.round(takeLength * 10) / 10)),
+      if (s.moments) basis = (LANG === 'ko' ? '대사와 동작 ' : 'performance ') + durTxt(heldLength);
+      if (s.moments && !held) attrs.add('call', 'length', LANG === 'ko' ? '샷 길이 미정' : 'Shot length pending',
+        attributeValue('—'), LANG === 'ko' ? '대사와 동작의 길이를 정하면 요청 길이를 계산합니다.' : 'Stage the action and dialogue to calculate this shot’s length.');
+      else if (pair) attrs.add('call', 'length', (LANG === 'ko' ? '샷 길이 · ' : 'Shot length · ') + durTxt(heldLength),
+        attributeValue(durTxt(heldLength)), pairLabel(pair) + ' · H3 · ' + durTxt(Math.round(pair.frames / 24 * 100) / 100));
+      else attrs.add('call', 'length', (LANG === 'ko' ? '요청 길이 · ' : 'Requested length · ') + durTxt(takeLength), attributeValue(durTxt(Math.round(takeLength * 10) / 10)),
         (LANG === 'ko' ? '기준 · ' + basis + '\n호출은 샷에 든 것(대사 또는 적어 둔 행동 길이)만큼을 모델의 프레임 격자에 맞춰 한 번 렌더합니다.'
           : 'From · ' + basis + '\nThe call renders what the shot holds, its lines or a stated action, once on the model\'s frame grid.') +
           (takeLength - heldLength >= 0.5 ? (LANG === 'ko' ? '\n테이크가 ' + durTxt(Math.round((takeLength - heldLength) * 100) / 100) + ' 더 깁니다. 그 시간에 무엇이 보이는지 행동과 종료 상태에 적고, 컷은 테이크를 보고 edit.in · edit.out으로 고릅니다.'
@@ -6701,15 +6899,15 @@ window.STORYBOARD_READY = (async function () {
       var plan = review.currentPlan(report.candidates, undefined, [s.id]);
       chips += requestGenerationIcon(plan, report.shotModes?.[s.id], 'shot-mode-' + no);
     }
-    var ownPlan = ownCall ? currentScenePlan(grp, [s.id]) : null, ownKey = ownCall && window.SCENE_PARTS.takeKey(grp.scene, s.id);
-    if (ownCall) attrs.place('call', requestGenerationIcon(ownPlan, window.VIDEO_PRODUCTION?.sceneModes?.[ownKey], 'shot-mode-' + no), true);
+    var ownPlan = ownCall ? currentScenePlan(grp, pair?.shotIds || [s.id]) : null, ownKey = ownCall && window.SCENE_PARTS.takeKey(grp.scene, pair?.part || s.id);
+    if (ownCall && !secondView) attrs.place('call', requestGenerationIcon(ownPlan, window.VIDEO_PRODUCTION?.sceneModes?.[ownKey], 'shot-mode-' + no), true);
     var previous = SCENES[i - 1];
     var joinScope = cc.joinOwner(parent, previous, s);
     var modelDirection;
-    if (joinScope === 'model') modelDirection = cc.modelJoin(s);
+    if (secondView) modelDirection = {transition:'on_cue', transitionCue:pair.cue, paired:true};
+    else if (joinScope === 'model') modelDirection = cc.modelJoin(s);
     if (modelDirection && (modelDirection.transitionCue || modelDirection.transition !== 'hard_cut')) {
-      // Between the shots of a shot-video board the editor cuts on this cue; the video model is not told.
-      var modelLabel = SHOT_VIDEO_BOARD ? (LANG === 'ko' ? '컷 계기 · 편집' : 'Cut cue · edit') : (LANG === 'ko' ? '샷 전환 · 영상 모델' : 'Shot transition · video model');
+      var modelLabel = SHOT_VIDEO_BOARD && !secondView ? (LANG === 'ko' ? '컷 계기 · 편집' : 'Cut cue · edit') : (LANG === 'ko' ? '샷 전환 · 영상 모델' : 'Shot transition · video model');
       var modelKind = {on_cue:'', hard_cut:'', whip_pan:LANG === 'ko' ? '휩 팬' : 'Whip pan',
         foreground_wipe:LANG === 'ko' ? '전경 와이프' : 'Foreground wipe', fade:LANG === 'ko' ? '페이드' : 'Fade'}[modelDirection.transition] ?? joinName(modelDirection.transition);
       chips += '<span data-model-join="' + esc(modelDirection.transition) + '">' +
@@ -6764,18 +6962,23 @@ window.STORYBOARD_READY = (async function () {
       var vis = s.visual || {};
       var states = revealsOf(s);
 
-      h += shotBodyHtml(s, narr, hasSceneField, no, directionIcons, grp.board, modelDirection, shotChips, attrs);
-      var shotHasPlayer = players.some(function (player) { return player.ids.includes(s.id); });
+      if (pair) h += pairHtml(pair, no, secondView);
+      h += shotBodyHtml(s, narr, no, directionIcons, grp.board, modelDirection, shotChips, attrs);
+      var shotPlayer = players.find(function (player) { return player.ids.includes(s.id); });
       if (ownCall) {
         var ownTakes = shotTakes(grp.scene, s.id);
-        if (ownTakes.length) h += sceneMediaHtml({ scene: grp.scene, label: grp.scene + ' · ' + T.shotCap(no), items: [item] }, ownTakes, true);
-        h += scenePromptSection(s.videoDirection?.prompt, ownPlan, ownKey, ' · ' + T.shotCap(no));
-        if (window.VIDEO_PRODUCTION_REVIEW) h += window.VIDEO_PRODUCTION_REVIEW.render(window.VIDEO_PRODUCTION, null, LANG, grp.scene, CONTENT.language, ownTakes.length > 0, undefined, { ids: [s.id] });
+        if (ownTakes.length) h += sceneMediaHtml({ scene: grp.scene, reviewNo: grp.reviewNo, shotNo: no, items: [item] }, ownTakes, true);
+        if (!secondView && window.VIDEO_PRODUCTION_REVIEW) h += window.VIDEO_PRODUCTION_REVIEW.render(window.VIDEO_PRODUCTION, null, LANG, grp.scene, CONTENT.language, ownTakes.length > 0, undefined, { ids: pair?.shotIds || [s.id] });
       } else
-      if (window.VIDEO_PRODUCTION_REVIEW) h += window.VIDEO_PRODUCTION_REVIEW.render(window.VIDEO_PRODUCTION, s.id, LANG, undefined, CONTENT.language,shotHasPlayer);
+      if (window.VIDEO_PRODUCTION_REVIEW) h += window.VIDEO_PRODUCTION_REVIEW.render(window.VIDEO_PRODUCTION, s.id, LANG, undefined, CONTENT.language,!!shotPlayer);
 
       h += '<div id="image-references-' + esc(s.id || '') + '"></div>';
-      if (!shotHasPlayer) {
+      // The part player covers the whole file. A timed cut still needs its own playback range.
+      var cuts = s.productionPlan?.cuts;
+      var separateCut = shotPlayer && Array.isArray(cuts) && cuts.some(function (cut) {
+        return cut?.path && (cut.path !== shotPlayer.clip || cut.start !== undefined || cut.seconds !== undefined);
+      });
+      if (!shotPlayer || separateCut) {
         var producedCuts = productionCutsHtml(s);
         h += producedCuts || (vis.video ? '<div class="production-cut-none">' + esc(LANG === 'ko' ? '아직 제작 영상이 없습니다' : 'No production video yet') + '</div>' : '');
       }
@@ -6807,6 +7010,12 @@ window.STORYBOARD_READY = (async function () {
     if (hasSceneField) h += "</div></details>";
   }
   h += seqClose();
+  if (outroEntry) {
+    var signoff = outroEntry.s, outroTitle = signoff.title || (LANG === 'ko' ? '채널 공용 끝인사' : 'Channel outro');
+    h += '<section id="outro" class="review-outro" aria-labelledby="outro-title"><div id="shot-' + (outroEntry.i + 1) +
+      '" data-shot-id="' + esc(signoff.id) + '"><h3 id="outro-title">' + copy(outroTitle) + (outroSec ? ' · ' + esc(durTxt(outroSec)) : '') + '</h3>' +
+      '<video controls playsinline preload="none" src="' + esc(sharedOutroClip({items:[outroEntry]})) + '"></video></div></section>';
+  }
   // A scene can have a sound decision before its first shot has been authored.
   audiencePlan.scenes.forEach(function (row) {
     if (hasSceneField && shotGroups.some(function (group) { return group.scene === row.no; })) return;
@@ -7035,7 +7244,7 @@ window.STORYBOARD_READY = (async function () {
            esc(T.oneOfSix)) + "</td></tr>";
     h += "<tr><th>" + esc(T.cPromises) + "</th><td>" + (LOOPS.length
          ? T.promiseSummary(LOOPS.length - plantCount, plantCount, unpaid) + esc(T.promiseSummaryNote)
-         : esc(T.promiseSummaryEmpty)) + "</td></tr>";
+         : hasStoryPromises ? (LANG === "ko" ? "스토리 탭에서 근거 확인" : "See evidence in Story") : esc(T.promiseSummaryEmpty)) + "</td></tr>";
     h += "<tr><th>" + esc(T.cShotGrammar) + "</th><td>" + esc(feelGaps ? T.feelGapText(feelGaps) : T.feelAllText) +
          (sizeUnknown ? esc(T.sizeUnknownText(sizeUnknown)) : "") +
          esc(T.shotGrammarNote) + "</td></tr>";
@@ -7097,6 +7306,9 @@ window.STORYBOARD_READY = (async function () {
        }).join(' · ') + '</footer>';
 
   app.innerHTML = h;
+  // An episode may renumber its scene and part links for playback after this render.
+  // Keep the original element so its displayed number and return link stay together.
+  promptCards.forEach(function (card) { card.node = document.getElementById(card.target); });
   var resolutionLabel = LANG === 'ko' ? '영상 해상도' : 'Video resolution';
   var resolutionPending = LANG === 'ko' ? '해상도 미확인' : 'Size unknown';
   function bindResolution(video, badge) {
@@ -7217,7 +7429,7 @@ window.STORYBOARD_READY = (async function () {
     });
   });
   app.querySelectorAll(".scene-tab-list").forEach(function (list) {
-    var tabs = Array.from(list.querySelectorAll('[role="tab"]')).filter(tab => !tab.getAttribute('aria-controls').endsWith('-prompt'));
+    var tabs = Array.from(list.querySelectorAll('[role="tab"]'));
     function selectTab(selected) {
       tabs.forEach(function (tab) {
         var active = tab === selected, panel = document.getElementById(tab.getAttribute("aria-controls"));
@@ -7328,7 +7540,7 @@ window.STORYBOARD_READY = (async function () {
     document.addEventListener("click", function (e) {
       if (box.contains(e.target)) return;
       var el = trigger(e.target);
-      if (!el || (el === cur && pinned)) hide();
+      if (!el || e.target.closest(".ref-pick") || (el === cur && pinned)) hide();
       else { show(el); pinned = true; }
     });
     document.addEventListener("keydown", function (e) {
@@ -7397,12 +7609,13 @@ window.STORYBOARD_READY = (async function () {
   }
   var who = DOC.channelName || DOC.channel || THEME.brand || "";
   document.title = (visibleTitle || "Storyboard") + (who ? " — Storyboard · " + who : " — Storyboard");
+  return {cards: promptCards, byShot: SHOT_VIDEO_BOARD || !hasSceneField};
 })();
 </script>
 <link rel="stylesheet" href="./location-review.css">
 <script>
 // Mount dependent views only after font metrics and storyboard rendering settle.
-window.STORYBOARD_READY = window.STORYBOARD_READY.then(async function () {
+window.STORYBOARD_READY = window.STORYBOARD_READY.then(async function (promptReview) {
   for (const src of ['./review-layout.js', './prop-sheet.js', './location-review-runtime.js']) {
     await new Promise(function (resolve, reject) {
       const script = document.createElement('script');
@@ -7454,7 +7667,8 @@ window.STORYBOARD_READY = window.STORYBOARD_READY.then(async function () {
         const place = node.querySelector('.scene-band-kicker')?.textContent.trim();
         const label = sceneId ? sceneLabel + ' ' + name : shotLabel;
         const exit = sceneNode?.querySelector('.scene-exit[data-transition]');
-        const sceneLink = sceneId ? link(sceneList, sceneId, name, [label, place, exit?.textContent].filter(Boolean).join(' · ')) : null;
+        const range = sceneNode?.matches('.scene-band') && sceneNode.querySelector('.scene-shot-range')?.textContent;
+        const sceneLink = sceneId ? link(sceneList, sceneId, name, [label, range, place, exit?.textContent].filter(Boolean).join(' · ')) : null;
         if (exit) sceneLink.append(exit.querySelector('svg').cloneNode(true));
         const list = row(shotLabel);
         list.setAttribute('role','group'); list.setAttribute('aria-label', sceneId ? label + ' · ' + shotLabel : shotLabel);
@@ -7472,6 +7686,19 @@ window.STORYBOARD_READY = window.STORYBOARD_READY.then(async function () {
       const number = node.id.slice(5);
       const shotLink = isBand ? null : link(group, node.id, number.padStart(2, '0'), shotLabel + ' ' + number);
       entries.push({node, scene, partLink, shotLink});
+    }
+    const outro = document.querySelector('.review-shots .review-outro');
+    if (outro && sceneList) {
+      const title = outro.querySelector('h3').textContent;
+      const anchor = link(sceneList, outro.id, ko ? '끝인사' : 'Outro', title);
+      anchor.className = 'outro-link';
+      // Keep the second row in place so measuring the sticky bar cannot reselect the last shot.
+      const caption = row(ko ? '영상' : 'Video');
+      caption.classList.add('outro-caption');
+      caption.textContent = title;
+      const signoff = {link:anchor, list:caption};
+      scenes.set(outro.id, signoff);
+      entries.push({node:outro, scene:signoff});
     }
     let current, pending = false;
     function mark(entry) {
@@ -7492,6 +7719,7 @@ window.STORYBOARD_READY = window.STORYBOARD_READY.then(async function () {
     }
     function updateCurrent() {
       pending = false;
+      if (!nav.offsetHeight) return;
       const edge = nav.getBoundingClientRect().bottom + 32;
       let active = entries[0];
       for (const entry of entries) {
@@ -7505,6 +7733,8 @@ window.STORYBOARD_READY = window.STORYBOARD_READY.then(async function () {
       if (!pending) { pending = true; requestAnimationFrame(updateCurrent); }
     }
     function measureNav() {
+      // A return link scrolls before ResizeObserver sees the storyboard tab again.
+      if (!nav.offsetHeight) return;
       document.documentElement.style.setProperty('--shot-nav-offset', (nav.offsetHeight + 24) + 'px');
       scheduleCurrent();
     }
@@ -7516,7 +7746,7 @@ window.STORYBOARD_READY = window.STORYBOARD_READY.then(async function () {
     document.addEventListener('toggle', scheduleCurrent, true);
     nav.addEventListener('click', scheduleCurrent);
   }
-  if (window.SCENES) mountEpisodeStages();
+  if (window.SCENES) mountEpisodeStages(promptReview);
   document.documentElement.dataset.reviewReady = 'true';
 }).catch(function (error) {
   const notice = document.createElement('p');

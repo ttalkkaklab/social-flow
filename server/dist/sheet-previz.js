@@ -34,8 +34,12 @@ const cameraKey = z.union([
         guideFrame: z.number().int().positive().optional().describe('One-based via guide on this shot. Use when extra camera keys stage holds or travel between guides.') }).strict(),
 ]);
 const handPath = z.object({ side, keys: keys(z.object({ at, position: xyz }).strict()) }).strict();
-const actor = z.object({ id, version, hands: z.array(handPath).max(2).optional(),
-    via: z.array(z.object({ at, position: xyz, rotationZDeg: z.number().finite() }).strict()).max(32).optional()
+const actor = z.object({ id, version,
+    poses: z.array(z.object({ at: z.number().positive().max(1), version }).strict()).max(32).optional()
+        .describe('Change to another measured pose sheet for this actor at each marked fraction. Keep a single camera and floor path.'),
+    hands: z.array(handPath).max(2).optional(),
+    via: z.array(z.object({ at, position: xyz, rotationZDeg: z.number().finite(),
+        gazeTarget: id.optional().describe('Switch the eyeline to this staged actor, object or prop from this mark until the next look.') }).strict()).max(32).optional()
 }).strict();
 const propKey = z.discriminatedUnion('space', [
     z.object({ at, space: z.literal('world'), position: xyz, rotationDeg: xyz.optional() }).strict(),

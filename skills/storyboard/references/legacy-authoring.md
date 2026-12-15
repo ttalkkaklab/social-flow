@@ -1023,7 +1023,7 @@ Two generated forms count against the slot cap together:
   said (absolute rule 9 means that stretch uses the video's own audio, and using both slots
   cuts roughly 8 seconds out of the time spent delivering information). Per slot write the
   **used length `duration` (4s by default) and the reason for it**, `after`, `src`, the camera
-  slots, subject motion and audio. Gemini Developer API Veo previews, Gemini Omni and Seedance 1.x left the plugin on 2026-10-31
+  slots, subject motion and audio. Gemini Developer API Veo previews, the legacy `omni` engine and Seedance 1.x left the plugin on 2026-10-31
   because none takes a voice reference. Two slots using the same PNG means the same shot twice — specify a different
   source per slot.
 - **Motion background (`visual.video`)** — the scene itself as video. The scene's still becomes

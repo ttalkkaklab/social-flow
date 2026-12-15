@@ -685,7 +685,7 @@ the price.
   (cost-tiers §economy baseline).
 - **Opening b-roll (only when escalated)** — an existing clip, including a Veo clip an old
   board names with `engine:"veo"`, is reused under `visual.reuse`; never regenerate it solely
-  to migrate. A new clip goes through `video_plan` on the saved video model: Veo, Gemini Omni
+  to migrate. A new clip goes through `video_plan` on the saved video model. Gemini Developer API Veo previews, the legacy `omni` engine
   and Seedance 1.x left the plugin on 2026-10-31 because none takes a voice reference, and a
   board or override naming them fails as `video_engine_unsupported`.
   **The source is the cover-background PNG already made in §6** — produce absolute rule 8

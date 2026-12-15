@@ -1,20 +1,21 @@
 # Video routing contract
 
+Read [continuous shots](../storyboard/references/scenes-schema.md#continuous-shots) for `shotVideoVersion: 2`. For gateway H3, [paired camera setups](../generate-cut-videos/SKILL.md#paired-camera-setups) share one request. Plan each applied pair with its group key as `part`. For every unpaired run use its shot ID. Use the shot's own opening, action, ordered poses and result. Check `requiredPictures` and their actual prompt bindings before approval. Keep any sub-14-second or exactly 14-second continuous run together. Only older boards without the shot marker use shared scene or part prompts below.
 Declare everyone who speaks in the story scene. Submit one scene with `video_plan {episode,sceneNo,requestId}`. The planner chooses an operation from the saved model and the authored inputs.
 
-On a shot-video board (`STORY.shotVideoVersion`) the shot is the generation unit: the scene carries no prompt, parts, pacing, opening picture, opening positions, `referenceContinuity` or camera rows, and each shot states its camera work, length, three states and pictures, may keep a prompt of its own, and is planned as its own call. Plan it with `video_plan {episode,sceneNo,part:<shot id>,requestId}`. This page describes a board that plans one call per scene or part; see [Shot video](../storyboard/references/scenes-schema.md#shot-video-storyshotvideoversion-1) for what moves to the shot.
+For unpaired shots on a shot-video board (`STORY.shotVideoVersion`) the shot is the generation unit: the scene carries no prompt, parts, pacing, opening picture, opening positions, `referenceContinuity` or camera rows, and each shot states its camera work, length, three states and pictures, may keep a prompt of its own, and is planned as its own call. Plan it with `video_plan {episode,sceneNo,part:<shot id>,requestId}`. This page describes a board that plans one call per scene or part; see [Shot video](../storyboard/references/scenes-schema.md#shot-video-storyshotvideoversion-1) for what moves to the shot.
 
 A scene is planned for one model call. Store the complete text in `videoDirection.prompt`. Keep every shot in its authored scene, including in production copies and retakes. Changing scene boundaries requires an explicit editorial request. The planner returns the named template and the actual request text. On the GenAI engine the scene is one `mode:"scene"` request to the gateway's common API (`astra_genai_scene`, user directive 2026-11-25): the request carries the prompt with its `{cast.role}` names, the gateway numbers them and adds no sentence, and each shot carries its own composition picture. H3 treats these pictures as untimed guides. `video_plan` uploads the files and compiles the scene with `POST /v1/generations/validate`; a scene the gateway numbers, times or cuts differently from the plan is refused. The model paces the cuts. On the other routes a later shot's composition image the operation cannot send is named (`shot_reference_omitted`).
 
-GenAI scene mode takes no supplied soundtrack and no line pinned to a frame, and supports the scene models advertised by the gateway; such a scene is refused at planning (`scene_mode_audio_unsupported`, `scene_inputs_unsupported`, `scene_mode_model_unsupported`). An ending or timed picture inside a shot is not sent, and the plan names it (`scene_picture_omitted`). A production scene references only its speakers, at most two, and two character images across its shots; a silent person comes from the shot pictures. An over-budget board reports the shot, cast and proposed cuts (`scene_cast_exceeded`). Keep the authored scene and generate it in parts (`story_scene` `parts`); `storyboard_apply` `splitReferenceScenes` writes those parts at each change of speaker pair, and the scene keeps its number. A picture of a silent person or a panel omitted from the scene cast is named (`scene_reference_omitted`). A scene prompt over the model's cap after numbering (2,000 characters on `ltx-2.5-22b-distilled`) is composed again with fewer optional words, the plan names what went (`scene_prompt_fitted`), and one still over at the last step is refused before any upload (`scene_prompt_too_long`). One GenAI scene binds at most two pinned voices across its cuts. A scene without a cast picture sends its opening as an `object` reference as well. The clip renders on the next 8k+1 frame count and is cut back to the storyboard's frames. Execution posts the exact validated body under an `X-Request-Id` derived from it and keeps it beside the receipt, so `video_status` with `action:"refresh"` recovers a lost response by replaying that request, which returns the first job. A plan saved under a retired rendering mode reads `video_plan_stale`.
+GenAI scene mode takes no supplied soundtrack and no line pinned to a frame, and supports the scene models advertised by the gateway; such a scene is refused at planning (`scene_mode_audio_unsupported`, `scene_inputs_unsupported`, `scene_mode_model_unsupported`). An ending or timed picture inside a shot is not sent, and the plan names it (`scene_picture_omitted`). A production scene assigns two character pictures to speakers first and then to visible leads. The opening picture carries everyone else. An over-budget board reports the shot, cast and proposed cuts (`scene_cast_exceeded`). Keep the authored scene and generate it in parts (`story_scene` `parts`); `storyboard_apply` `splitReferenceScenes` writes those parts at each change of speaker pair, and the scene keeps its number. A picture of a silent person or a panel omitted from the scene cast is named (`scene_reference_omitted`). A scene prompt over the model's cap after numbering (2,000 characters on `ltx-2.5-22b-distilled`) is composed again with fewer optional words, the plan names what went (`scene_prompt_fitted`), and one still over at the last step is refused before any upload (`scene_prompt_too_long`). One GenAI scene binds at most two pinned voices across its cuts. A scene without a cast picture sends its opening as an `object` reference as well. The clip renders on the next 8k+1 frame count and is cut back to the storyboard's frames. Execution posts the exact validated body under an `X-Request-Id` derived from it and keeps it beside the receipt, so `video_status` with `action:"refresh"` recovers a lost response by replaying that request, which returns the first job. A plan saved under a retired rendering mode reads `video_plan_stale`.
 
 A plan call may name `engine` and `model`. They are checked against the saved selection and never change it (`model_selection_mismatch`).
 
 Each generated shot needs a composition image before video planning. The scene opening can cover its first shot. For each later shot, attach `referenceImage` or a start image at the opening frame of its per-shot timeline. The selected operation determines which images the provider receives.
 
-- Use an opening image for a picture with no visible dialogue. Keep off-screen-only speech and narration on the external soundtrack. Gateway H3 and staged LTX action scenes can give a named silent lead a free character picture slot. Compose any remaining people into the shot images. The plan reports omitted references. On other engines declare visual references for silent cast members whose appearance must carry through.
+- Use an opening image for a picture with no visible dialogue. Include off-screen speech, narration and inner thoughts in the native soundtrack with the exact words, delivery and voice reference. Gateway H3 and staged LTX action scenes can give a named silent lead a free character picture slot. Compose any remaining people into the shot images. The plan reports omitted references. On other engines declare visual references for silent cast members whose appearance must carry through.
 - Use audio-to-video when a finished scene-length recording must drive the performance, regardless of how many people speak on it. Generate a fresh speaking take for a changed line. Post-render lip-sync of synthesized speech to existing footage is forbidden, including after a failed native take or a voice change.
-- For authored dialogue in pinned character voices, bind each speaker's sample to their identity. A production GenAI scene reserves its two character pictures for speakers first. H3 and staged LTX action scenes can use free slots for declared silent leads. A natively voiced line needs its speaker's picture because the pinned voice rides on it. One speaker can use a face and a body panel; two use one face each. Props share the four subject slots, and the background and shot openings have their own inputs. Author a new shot within the same scene when the speaker changes. If a requested one-take needs two voices, resolve the conflict before writing its dialogue. Report the affected scene and speakers before submission if the model cannot carry them together. Preserve its shot order and scene number.
+- For authored dialogue in pinned character voices, bind each speaker's sample to their identity. A production GenAI scene reserves its two character pictures for speakers first. H3 and staged LTX action scenes can use free slots for declared silent leads. A natively voiced line needs its speaker's picture because the pinned voice rides on it. Send a separate face for each selected person first. Use any spare slot for a sheet or rear view according to the shot. Props share the four subject slots, and the background and shot openings have their own inputs. For a continuous run, check voice capacity before submission and report any unsupported turn without changing the cut plan. Report the affected scene and speakers before submission if the model cannot carry them together. Preserve its shot order and scene number.
 - Seedance 2.0 reference accepts up to nine images and three audio clips in one request; 2.5 takes 30 and 10, 2.5 Flash 10 and 5 ([call reference](../../docs/video-models.md#seedance-byteplus-modelark)). Its opening image guides composition. Veo can generate dialogue when the board explicitly selects `videoDirection.dialogueVoice: "model_generated"`. Its Standard/Fast asset mode accepts up to three images of one subject. The planner reports any required input the selected operation cannot send before approval.
 
 Seedance 2.0 reference mode binds composition images by shot ID and numbered image within one scene request. Its image limit includes other reference images. A pinned first or last frame uses a different operation. Distilled LTX combined I2V takes its start and end frames separately from up to four scene-wide subject references and one background. A single character leaves three subject slots for other subjects or objects. These slots carry no shot index. The single-shot route may use its background slot for a composition guide when a subject is present. Inspect `sceneRequest.shotReferenceImages` for the disposition of each guide.
@@ -33,7 +34,7 @@ the last explicit change wins. Workspace edits affect future snapshots only.
 `skills/_shared/video-catalog.json` is its committed build projection for CommonJS planners.
 `node skills/_shared/model-settings.js catalog` reads the same projection.
 
-An override replaces the whole video selection; one naming Gemini Developer API Veo previews, Gemini Omni or Seedance 1.x
+An override replaces the whole video selection; one naming Gemini Developer API Veo previews, the legacy `omni` engine or Seedance 1.x
 fails with `video_engine_unsupported`. Record the user's actual instruction:
 
 ```js
@@ -104,7 +105,7 @@ the two endpoints. See [GenAI image conditioning](astra-genai.md).
 
 For reference-mode shots, the planner binds each named principal’s sheet panels and selected voice. Set a camera subject and view or specify the body view per character in `visual.characterInputs`. Veo can carry visual references on eligible models. Native spoken performances need a voice-capable adapter.
 
-Seedance reads visible principals, camera subjects and on-screen speakers on each card, including older boards. Give an ambiguous performer a body view or specify `visibility: "body_only"` or `"hands_only"` for that crop. A direct rear view uses the back panel. Set `visibility: "face_visible"` and a body view for a performer who turns to show their face. Keep a speaker heard over an insert in `off_screen` delivery. For a visible face, register the canonical sheet panel first. The managed plan pins the active account-scoped asset, the digest and the numbered provider slot. Read `characterBindings` beside the quote. A missing input appears in the storyboard and in the planning tool’s structured error, with no executable plan.
+Seedance reads visible principals, camera subjects and on-screen speakers on each card, including older boards. Give an ambiguous performer a body view or specify `visibility: "body_only"` or `"hands_only"` for that crop. A rear view adds the original back panel after the face when space permits. Set `visibility: "face_visible"` and a body view for a performer who turns to show their face. Keep a speaker heard over an insert in `off_screen` delivery. Register the original face and any selected composite separately before using them. The managed plan pins the active account-scoped asset, the digest and the numbered provider slot. Read `characterBindings` beside the quote. A missing input appears in the storyboard and in the planning tool’s structured error, with no executable plan.
 
 For a reviewed Seedance original, select `faceTaskId` and a storyboard-relative `faceReviewPath` on the same character input. The review JSON records `character`, `providerJob` and `status: "passed"` after checking that performer in the actual take. The planner pins the review digest and verifies the provider task. A failed or missing review requires a new appearance decision. See the [cast binding contract and retry rules](../../docs/research/2026-11-22-seedance-api/character-identity-design.md).
 
@@ -203,7 +204,7 @@ never enables an unimplemented API.
 
 ## Dialogue coverage and native renders
 
-Each shot has at most one speaking character across on-screen speech, off-screen speech, narration and inner thoughts. Start a new shot before a different character speaks, even in the same framing. Silent listeners may remain visible. Each native render binds the selected adapter's number of pinned voices, and `video_plan` reports a render over it (`scene_render_voice_limit`). A distilled LTX render can bind two pinned voices to the first two subject slots. A scene with cuts can use different subjects on successive child renders. The hosted reference adapters receive their own ordered pictures and voice samples. On their reference-only routes the opening picture guides composition. A hosted LTX audio-to-video request takes the composed track as `args.audioPath`.
+On a version 2 board, keep consecutive attributed turns on one continuous camera run up to 14 seconds. Legacy shot boundaries keep their original speaker rules. Silent listeners may remain visible. Each native render binds the selected adapter's number of pinned voices, and `video_plan` reports a render over it (`scene_render_voice_limit`). A distilled LTX render can bind two pinned voices to the first two subject slots. A scene with cuts can use different subjects on successive child renders. The hosted reference adapters receive their own ordered pictures and voice samples. On their reference-only routes the opening picture guides composition. A hosted LTX audio-to-video request takes the composed track as `args.audioPath`.
 
 Use the composed opening image, `generateAudio:false` and closed-mouth action for
 thoughts. `speech_manage` plans external TTS voiceover and binds assembly to
@@ -267,7 +268,26 @@ request ID and reservation; the review view supplies the same-request status com
 
 `video_catalog {engine, operation}` returns each matching adapter's `sceneWritingGuide` with its parameters as JSON Schema: `parameters.common` holds the names that mean the same on every video adapter that takes them and `parameters.options` the adapter's own. A row whose model family has a reference page names it as `promptReference`. `video_plan` returns the ordered storyboard shots in `sceneRequest`, the selected writing rules in `promptProfile` and, in `promptGuidance`, the writing sentence for the selected model, its reference page and an `advice` entry for each count outside the range the vendor's guide recommends. Advice is said beside the plan: it never refuses one and is not part of the manifest an approval signs. The profile gives the cut timing style and reference labels for the selected operation and model version. The compiled prompt in `args.prompt` contains the actual directions. Across adapters, the compiled prompt follows the action and the cue for each change of view. Seedance uses numbered shots. The request carries the scene or part duration. Internal frame slots support reference binding and editing.
 
-Keep each physical action's starting state, performer, movement and ending state on its own card. Write who lets go, whose hands stay clear and what moves next when that order matters. A generated take can show the correct four views and reverse one of those actions. Check the original video before selecting a take or changing a model default. A comparison can keep the model, prompt, opening picture and settings fixed while changing one supported input.
+Keep each physical action's starting state, performer, movement and ending state on its camera run. Write who lets go, whose hands stay clear and what moves next when that order matters. A generated take can show the correct four views and reverse one of those actions. Check the original video before selecting a take or changing a model default. A comparison can keep the model, prompt, opening picture and settings fixed while changing one supported input.
+
+## Gemini Omni 1.2 Flash
+
+An explicit `{"engine":"gemini-omni","model":"gemini-omni-1.2-flash","resolution":"720p"}`
+uses Google's paid Interactions API with `GEMINI_API_KEY` or `GOOGLE_API_KEY`.
+Respect the workspace's media route. This direct provider never replaces a failed gateway request.
+Older `omni` selections still need migration.
+
+Use `video_catalog {engine:"gemini-omni"}` and the [Omni prompt guide](../generate-cut-videos/references/prompt-gemini-omni.md).
+Episode plans require the storyboard opening. Choose `image` for a pinned start and optional end,
+or `reference` for up to six pictures including the opening guide. Text-only generation is for
+channel assets. Use 24 fps and 3–15 whole seconds, up to 10 seconds with both endpoints.
+Select `360p`, `720p`, `1080p` or `4k` with `16:9` or `9:16`.
+
+Keep the separate speech engine at `none`. A speaking scene needs
+`videoDirection.dialogueVoice:"model_generated"` and permission to use an unpinned voice.
+The provider stores background requests and returns a file URI. After an interrupted download,
+use `video_status` with `action:"refresh"` and the same request ID.
+See [requests, prices and storage](../../docs/research/2026-12-13-gemini-media/README.md#video-request-and-recovery).
 
 ## LTX and Google Cloud Veo
 
@@ -315,3 +335,34 @@ Select `engine:"higgsfield"` on the project or on the episode's requested model 
 5. Select the delivered take for the scene and review its framing, faces and spoken lines before assembly. The candidate and player check the downloaded bytes against the job receipt. A changed file can be restored from that same job. The planner honors the board's generated-audio choice across every shot. The delivery checks its soundtrack, duration, aspect ratio and native resolution tier.
 
 The gateway operator binds the caller's gateway token to a dedicated Higgsfield MCP workspace. The plugin sends its normal gateway credential to `https://genai.astravision.co.kr`. The gateway holds the delegated Higgsfield credential and retains the original MCP session for quote replay. [Higgsfield integrations](https://higgsfield.ai/enterprise-help-center/platform/integrations)
+
+## Shot character references
+
+Storyboard cards keep face thumbnails. Still generation keeps its own inputs. A video request
+reserves a separate face image for each selected principal first. The opening picture supplies
+composition. A spare slot can carry a 2048 × 1024 sheet built from the same person's registered
+face, front and back, left to right. Follow the shot framing, expression and wardrobe.
+
+| Shot | Video character pictures |
+| --- | --- |
+| One lead in a medium or wider shot | Face plus sheet |
+| Tight face or reaction | Face alone |
+| Fixed rear | Face plus back. Keep the face out of view. |
+| Turn or orbit | Face plus sheet |
+| Two leads | Both faces first, then additional views if the operation has room |
+| Larger cast | Reserve speakers, then explicitly selected principals, then other leads. Check omissions against the opening composition. |
+| Hands or detail with a named owner | Face for identity only. Keep the crop and any off-screen delivery. |
+| Object without a character | No portrait |
+
+First-frame operations use the prepared shot picture. Veo asset mode takes one subject.
+MiniMax and HeyGen hosted requests allow two distinct principals under `msr_character_limit`.
+The GenAI H3 and LTX scene routes allow two character images total. Reserve shot compositions
+before adding optional body views. Other adapters use the selected model's available slots.
+GenAI H3 can bind a native off-screen speaker on an insert. LTX stops if the selected route
+would require external speech. Hosted MiniMax and HeyGen reference calls reject a voiceover.
+Keep the exact line on the native soundtrack and resolve unsupported delivery before submitting.
+Keep a selected facial original. Legacy video boards without a complete registered set keep
+their available inputs. For standalone MSR, an explicit `referenceLayout` selects the older
+panels or registered combined reference.
+Seedance requires the original face and the exact `sheet-<digest>.png` when a sheet is selected.
+Register each under its own filename. A changed original requires a new sheet approval.

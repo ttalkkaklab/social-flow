@@ -1,5 +1,5 @@
 import { SceneEditGrammar, type PromptCast } from './scene-edit-grammar.js';
-import { quotedSegments } from './prompt-language.js';
+import { actionQuotation, checkDeliveryCue, nativeVoiceLabel, onScreenInscription, quotedSegments } from './prompt-language.js';
 import type { SceneVideoDirection } from './msr-opening.js';
 import type { SceneTimeline } from './scene-video.js';
 import { formatReferenceLabel, type ScenePromptProfile } from './scene-prompt-profile.js';
@@ -181,6 +181,25 @@ export const promptSpans = (text: string, lines?: readonly string[]) => {
   }
   return [...parts, {text: text.slice(at), quoted: false}];
 };
+// Older direction can put a cut clock in prose as well as in a motion beat.
+// Preserve quoted dialogue and lettering, including numbers a viewer must hear or see.
+const timeValue = String.raw`(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen)`;
+// A bare "80s" is a decade and "[9:16]" is a picture aspect. H3 takes are under 15 seconds.
+const shotSeconds = String.raw`(?:${timeValue}\s*(?:seconds?|secs?)|${timeValue}\s+s|1?\d(?:\.\d+)?s)\b`;
+const shotSecondRange = String.raw`${timeValue}\s*(?:seconds?|secs?|s)?\s*(?:[-–—]|to)\s*${shotSeconds}`;
+const minuteSecondCode = String.raw`0\d?:[0-5]\d(?:\.\d+)?`;
+const bracketedCode = String.raw`\[\s*${minuteSecondCode}(?:\s*[-–—]\s*${minuteSecondCode})?\s*\]`;
+const shotTimeOffset = String.raw`(?:${shotSecondRange}|${shotSeconds}|${bracketedCode}|${minuteSecondCode}\b|(?:the )?${timeValue}[- ]second mark\b|frame \d+\b)`;
+const shotClock = new RegExp(String.raw`\b(?:at|by|for|over|within|after|from)\s+(?:about\s+)?${shotTimeOffset}(?:\s+into (?:this|the) (?:shot|scene|take))?|\[\s*${shotSecondRange}\s*\]|\b${shotSecondRange}|${bracketedCode}`, 'gi');
+export function withoutShotClocks(direction: string, lines: readonly string[] = []): string {
+  return promptSpans(direction, lines).map(({text,quoted}) => {
+    if (quoted) return text;
+    const words = text.replace(shotClock, '');
+    if (words === text) return text;
+    return words.replace(/(^|[.!?][ \t]+)[ \t]*[:,][ \t]*/gm, '$1').replace(/[ \t]+([,.!?;:])/g, '$1').replace(/[ \t]{2,}/g, ' ');
+  }).join('');
+}
+
 const loneBrace = (text: string) => /[{}]/.test(text.replace(TOKEN, ''));
 
 const word = (text: string) => text.replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '');
@@ -247,7 +266,10 @@ export function resolveScenePrompt(template: string, {slots, unlabeled, ambiguou
       }
     }
     return span.text.replace(TOKEN, token => {
-      const name = NAME.exec(token), key = name ? name[1] + '.' + name[2] : '', label = labels.get(key);
+      const name = NAME.exec(token), key = name ? name[1] + '.' + name[2] : '';
+      // A saved board may name a panel that now travels inside its owner's sheet.
+      const label = labels.get(key) ?? (!span.quoted && name && ['face','front','back','image'].includes(name[2])
+        ? labels.get(name[1] + '.sheet') : undefined);
       // Braces the board itself uses stay as written: always inside a spoken line, elsewhere unless they spell a submitted reference.
       if (board.has(token) && (span.quoted || !label)) return token;
       if (label) return label;
@@ -278,6 +300,13 @@ export function resolveScenePrompt(template: string, {slots, unlabeled, ambiguou
   return {prompt, body, issues};
 }
 
+/** A quoted part of an approved line can cue a gesture. Other quotes identify visible lettering. */
+export function hasVisualText(direction:string, spoken:string[]) {
+  return [...quotedSegments(direction,spoken)].some(quote =>
+    onScreenInscription(direction.slice(0,quote.index)) ||
+    !spoken.some(words => words.includes(quote[0].slice(1,-1))));
+}
+
 /** The submitted prompt with its numbers turned back into names: the editable storyboard prompt. */
 export function scenePromptTemplate(prompt: string, {slots}: Pick<ReturnType<typeof scenePromptSlots>, 'slots'>, header = '', lines?: readonly string[]) {
   const names = new Map<string, string>();
@@ -292,7 +321,7 @@ export function scenePromptTemplate(prompt: string, {slots}: Pick<ReturnType<typ
 }
 
 /** Check the ordered script before rendering the provider's numbered references. */
-export function assertSceneDialogue(template: string, expected: readonly {speaker?: string; tts?: string; delivery?: string; shotNumber?: number}[],
+export function assertSceneDialogue(template: string, expected: readonly {speaker?: string; tts?: string; delivery?: string; shotNumber?: number; actingCue?: string; voiceLabel?: string}[],
   cast: PromptCast, composed: string, nativeDialogue = true, storyboardDirections = false, modelPacedTurns = false): void {
   const script = expected.flatMap(line => line.tts ? [line.tts] : []);
   const splitSentences = (text: string) => text.trimEnd().replace(/([:—–=])\s*\n\s*/gu,'$1 ').split(/(?:[.!?](?=\s|$)|\n)\s*/u);
@@ -332,7 +361,9 @@ export function assertSceneDialogue(template: string, expected: readonly {speake
     if (!span.quoted) continue;
     const words = span.text.slice(1,-1);
     const lead = unlabel(splitSentences(original[i-1]?.text ?? '').at(-1) ?? '');
-    if (nativeDialogue && words === script[attributions.length]) attributions.push(lead);
+    const voice = expected[attributions.length]?.voiceLabel;
+    const spoken = voice ? nativeVoiceLabel(lead) === voice : !onScreenInscription(lead) && !actionQuotation(lead);
+    if (nativeDialogue && words === script[attributions.length] && spoken) attributions.push(lead);
     else visualQuotes.push({words,lead});
   }
   const grammar = new SceneEditGrammar(cast);
@@ -356,7 +387,7 @@ export function assertSceneDialogue(template: string, expected: readonly {speake
     }
     const words = span.text.slice(1,-1);
     const visual = visualQuotes.findIndex(quote => quote.words === words && quote.lead === clause.trim());
-    if (visual >= 0) { visualQuotes.splice(visual,1); continue; }
+    if (visual >= 0) { visualQuotes.splice(visual,1); betweenTurns += span.text; continue; }
     if (!nativeDialogue) {
       if (cast.length) throw new Error('scene_dialogue_mismatch: preserve quoted material and its attribution from the storyboard');
       continue;
@@ -366,9 +397,15 @@ export function assertSceneDialogue(template: string, expected: readonly {speake
       throw new Error('scene_dialogue_mismatch: keep exactly the approved spoken lines in scene order');
     if (line.shotNumber !== undefined && currentShot !== line.shotNumber)
       throw new Error('scene_dialogue_shot: keep each spoken line in its approved shot ' + line.shotNumber);
-    if (line.speaker && clause.trim() !== attributions[index - 1] && !grammar.ownsTurn(clause,line.speaker,line.delivery) &&
-        (wrappedClause === clause.trim() || !grammar.ownsTurn(wrappedClause,line.speaker,line.delivery)))
+    // Narration and inner thoughts carry a delivery cue as well as a voice.
+    // A physical attribution with the right name would change the performance.
+    if (line.speaker && clause.trim() !== attributions[index - 1] &&
+        (line.voiceLabel || line.delivery === 'voiceover' || !grammar.ownsTurn(clause,line.speaker,line.delivery) &&
+          (wrappedClause === clause.trim() || !grammar.ownsTurn(wrappedClause,line.speaker,line.delivery))))
       throw new Error('scene_dialogue_speaker: introduce the quote directly with its approved speaker. Put complex blocking in a preceding sentence');
+    // The same character can speak more than once. Check the cue for this
+    // turn, so a direction for a previous speaker cannot satisfy this line.
+    if (line.actingCue) checkDeliveryCue(betweenTurns,line.actingCue,index,line.speaker);
     const previous = expected[index - 2];
     if (!modelPacedTurns && previous?.speaker && line.speaker && previous.speaker !== line.speaker &&
         !hasShotBoundary(betweenTurns, numbered && orderedShotLabels))

@@ -34,15 +34,16 @@ try {
     const text = value => typeof value === 'string' && value.trim() ? value.trim() : '';
     const order = require('./shot-direction.js').playbackEntries(win.SCENES).filter(row => !row.unscheduled && !['broll', 'outro'].includes(row.s.type));
     const cards = new Map((win.STRUCTURE?.scenes || []).filter(Boolean).map(scene => [scene.no, scene]));
+    const shotOwned = require('./shot-video.js').isShotVideo(win);
     const out = [];
     let scene;
     for (const { s, i } of order) {
       if (s.scene !== scene) {
         scene = s.scene;
         out.push('', '— new scene —');
-        const authored = text(cards.get(scene)?.videoDirection?.prompt);
+        const authored = !shotOwned && text(cards.get(scene)?.videoDirection?.prompt);
         if (authored) out.push('authored scene prompt (use the compiled plan to verify which directions the selected model receives): ' + authored);
-      } else {
+      } else if (!shotOwned) {
         const part = cards.get(scene)?.parts?.find(p => p.from === s.id);
         if (text(part?.videoDirection?.prompt)) out.push('authored part prompt: ' + part.videoDirection.prompt.trim());
       }
@@ -53,6 +54,7 @@ try {
       if (text(s.shot?.videoDesign?.before)) out.splice(out.length - 1, 0, '  opens on: ' + s.shot.videoDesign.before.trim());
       if (text(s.shot?.videoDesign?.after)) out.push('  ends on: ' + s.shot.videoDesign.after.trim());
       if (text(s.sound?.diegetic)) out.push('  sound: ' + s.sound.diegetic.trim());
+      if (shotOwned && text(s.videoDirection?.prompt)) out.push('  authored shot prompt: ' + s.videoDirection.prompt.trim());
       if (faces.length) out.push('  faces: ' + faces.join('; '));
       for (const line of s.narration || []) if (text(line?.tts)) out.push(`  line · ${line.delivery || 'on_screen'} · ${line.speaker || '?'}: “${line.tts.trim()}”`);
     }
@@ -74,6 +76,10 @@ try {
       while (rows[end]?.together && sameMoment(rows[end - 1], rows[end])) end++;
       rows = rows.slice(0, end);
     }
+    if (!mapping && rows.some(row => row.conflictingAction))
+      throw new Error('Reconcile the authored action with the graphic or recording before the blind read.');
+    if (!mapping && rows.some(row => row.ambiguousSpeech))
+      throw new Error('Bind each spoken group once in the order the audience hears it before reading this prefix.');
     if (!mapping && unresolved.some(uncertain => rows.some(row => row.shot === uncertain.shot)))
       throw new Error('Cannot place every cue in the requested shot. Repair its withGroup link before reading this prefix.');
     if (!mapping && rows.some(row => row.unresolvedVisual))

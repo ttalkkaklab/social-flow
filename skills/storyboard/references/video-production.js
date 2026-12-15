@@ -96,9 +96,11 @@ function higgsfieldDelivery(plan, job) {
 // together; a review clip or a later candidate by itself is not a selection.
 function selectedPartVideos(units, records, pins, candidates, sourceFor, editMatches, inputsMatch) {
  const result={};
- for(const {no,part,ids} of units) {
+ for(const {no,part,ids,paired} of units) {
   const key=part ? no+'-'+part : String(no), pin=pins[key];
   const row=result[key]={shotIds:ids,status:'unselected',sources:[]};
+  // A camera pair has no planned edit point. Require the editor's observation on this file.
+  if(paired && (!pin || !Number.isInteger(pin.cutFrame) || pin.cutFrame<=0 || !(pin.cutFrame<(pin.pairFrames ?? paired.frames))))continue;
   const sameShots=shots=>Array.isArray(shots)&&shots.length===ids.length&&shots.every((id,i)=>id===ids[i]);
   const edits=(records?.[String(no)+(part || '')] || []).filter(t=>pin?.selectionKind!=='user' && t.finalEdit && sameShots(t.shots) &&
     (!pin || t.finalEdit.basedOnPlanId===pin.planId));
@@ -166,7 +168,7 @@ function sceneTakeCatalog(dir, board, units, report, local) {
    return overlaps.includes(original) ? original : overlaps[0] || sceneUnits[0];
   }
   const files=new Map();
-  function add(file,{label,at,scope='take',selected=false,verified=false}={}) {
+  function add(file,{label,at,scope='take',selected=false,verified=false,previous=false}={}) {
    const clip=verified ? file : local(file);
    if(!clip || rejected.has(clip) || !/\.(?:mp4|mov|webm|m4v|ogv)$/i.test(clip))return;
    if(!selected && scope==='take' && outdated.has(clip))scope='previous';
@@ -177,7 +179,7 @@ function sceneTakeCatalog(dir, board, units, report, local) {
    if(!statCache.get(clip))return;
    const old=files.get(clip);
    if(old && (old.scope==='take' && scope!=='take' || ['source','native'].includes(scope)))return;
-   files.set(clip,{clip,label:label || old?.label || '',scope,
+   files.set(clip,{clip,label:label || old?.label || '',scope,...(previous?{previous:true}:{}),
     at:Date.parse(at) || old?.at || statCache.get(clip),selected:selected || old?.selected || false});
   }
   for(const c of report.candidates) {
@@ -209,10 +211,13 @@ function sceneTakeCatalog(dir, board, units, report, local) {
   }
   if(first) {
    const stored=doc.scenePlayback?.[no];
-   const members=sceneUnits.flatMap(u=>u.ids);
-   const current=scenePlayback(report,stored,no,members);
-   if(current)add(current,{scope:part?'scene':'take'});
-   if(stored?.path && stored.path!==current)add(stored.path,{scope:part?'scene':'previous'});
+   // A shot edit belongs to the scene gallery, never to its first shot's history.
+   if(stored?.sourceSha256===undefined) {
+    const members=sceneUnits.flatMap(u=>u.ids);
+    const current=scenePlayback(report,stored,no,members);
+    if(current)add(current,{scope:part?'scene':'take'});
+    if(stored?.path && stored.path!==current)add(stored.path,{scope:part?'scene':'previous'});
+   }
    for(const [label,file] of doc.sceneReviewClips?.[no] || [])add(file,{label,scope:part?'scene':'take'});
   }
   for(const [owner,records] of Object.entries(doc.partReviewTakes || {})) {
@@ -237,7 +242,8 @@ function sceneTakeCatalog(dir, board, units, report, local) {
    add(selection.clip,{selected:true});
   }
   for(const take of [...files.values()]) {
-   for(const variant of upscales(take.clip))add(variant,{scope:take.scope==='take' || take.scope==='previous'?'upscale':'sourceUpscale'});
+   for(const variant of upscales(take.clip))add(variant,{
+    scope:take.scope==='take' || take.scope==='previous'?'upscale':'sourceUpscale',previous:take.scope==='previous'});
   }
   if(selection?.status==='selected') {
    const {conformed,localFinishes}=require('./scene-delivery.js');
@@ -294,8 +300,10 @@ function read(directory, board, {verifyInputs=true} = {}) {
  const {sceneUnits,takeKey}=require('./scene-parts.js');
  const takeUnits=[...grouped].flatMap(([no,ids])=>{
   let units=[];
-  try{units=sceneUnits(win,win.STRUCTURE?.scenes?.find(scene=>scene.no===no),ids.map(id=>({id})));}catch{/* Board writes name the boundary. */}
-  return units.length?units.map(unit=>({no,part:unit.key,ids:unit.shotIds})):[{no,ids}];
+  try{units=sceneUnits(win,win.STRUCTURE?.scenes?.find(scene=>scene.no===no),ids.map(id=>({id})),state.shotGroups?.[no]);}catch(error){
+   if(state.shotGroups?.[no]) warnings.push(error.message);
+  }
+  return units.length?units.map(unit=>({no,part:unit.key,ids:unit.shotIds,...(unit.basis?{paired:unit}:{})})):[{no,ids}];
  });
  const sceneNumbers=new Map(takeUnits.map(({no,ids})=>[JSON.stringify(ids),no]));
  const sceneParts_=new Map(takeUnits.filter(unit=>unit.part).map(({part,ids})=>[JSON.stringify(ids),part]));
@@ -314,10 +322,12 @@ function read(directory, board, {verifyInputs=true} = {}) {
   const id=JSON.stringify([shotId,sceneNo,part]);
   if(!contexts.has(id)) {
    try {
-    const context=require('../../_shared/video-selection.js').readVideoContext(episode,shotId,sceneNo,false,part);
+    const context=require('../../_shared/video-selection.js').readVideoContext(episode,shotId,sceneNo,false,part,undefined,true);
     contexts.set(id,{revision:context.revision,mode:settingsMode(context.selection,context.shot,context.sceneDirection,context.sceneMembers),
-     // The route and the pictures the planner's cast projection binds for this unit beside its shot pictures.
-     selection:context.selection,references:(context.sceneMembers||[]).flatMap(member=>member.visual?.references||[]).filter(ref=>ref.use!=='image')
+     // Keep the face thumbnail on the card. Additional views belong to the video call.
+     selection:context.selection,references:(context.sceneMembers||[]).flatMap(member=>member.visual?.references||[]).filter(ref=>ref.use!=='image' &&
+       !(ref.scope==='scene' && ref.character && /-(sheet|back)$/.test(ref.id) &&
+         context.sceneMembers.some(card=>card.visual?.references?.some(face=>face.character===ref.character && face.id?.endsWith('-face') && face.use!=='image'))))
       .map(({id,path,role,character})=>({id,path,role,...(character?{character}:{})}))});
    }catch(refusal){
     // The primary input can be known before the scene is ready for generation.
@@ -407,12 +417,22 @@ function read(directory, board, {verifyInputs=true} = {}) {
   let submitted;
   if(clip && !receiptMismatch && receipt?.jobId && job?.providerId===receipt.jobId && receipt.sha256===mediaSha256)
    submitted=submittedRequest(receipt,output,source.root);
-  const submittedPrompt=submittedText(submitted);
+  // Omni's hosted job receipt binds the returned bytes to the interaction and the approved prompt.
+  let omniSpeech=false;
+  if (clip && job?.providerId && plan.selection?.engine==='gemini-omni' && args.generateAudio &&
+      plan.voiceContinuity?.strategy==='model_generated' && plan.authoredTurns?.length && typeof args.prompt==='string') {
+    let result;
+    try { result=JSON.parse(job.result?.content?.[0]?.text); } catch { /* No verifiable hosted receipt. */ }
+    omniSpeech=Boolean(result?.success && result.providerId===job.providerId && result.videoPath===output &&
+      result.meta?.model===args.model && result.meta.sha256===mediaSha256 &&
+      result.meta.promptSha256===require('node:crypto').createHash('sha256').update(args.prompt).digest('hex'));
+  }
+  const submittedPrompt=omniSpeech ? args.prompt : submittedText(submitted);
   const selected=!receiptMismatch && (pin ? pinned : attachedToCards);
   const dialogue=require('../../_shared/voice-transcript.js').plannedDialogue(plan,boardMatches ? shot : undefined);
   // The selected file, provider job and submitted request must all agree before
   // assembly can use these lines in place of per-line recordings.
-  const nativeSceneSpeech=plan.tool==='astra_genai_scene' && args.model==='minimax-h3' &&
+  const nativeSceneSpeech=omniSpeech || plan.tool==='astra_genai_scene' && args.model==='minimax-h3' &&
     receipt?.model===args.model && submitted?.model===args.model && submitted.mode===receipt.operation &&
     receipt.baseUrl==='https://genai.astravision.co.kr' && receipt.status==='completed' &&
     receipt.videoPath && local(receipt.videoPath,source.root)===clip && submittedPrompt &&
@@ -436,6 +456,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
     plan.inputs?.[track] && hash(track)===plan.inputs[track] ? path.relative(dir,track).split(path.sep).join('/') : null;
   candidates.push({...(plan.sceneNo ? {sceneNo:sceneNo ?? plan.sceneNo,...(part?{part}:{}),shotIds:plan.shotIds,
     ...(sceneNo!==plan.sceneNo?{submittedSceneNo:plan.sceneNo}:{}),...(historicalScene?{historicalScene:true,submittedPart:plan.part}:{})} : {}),boardMatches,planId:plan.id,requestId:plan.requestId,shotId:plan.shotId,purpose:plan.purpose||'unspecified',basedOnRequestId:plan.basedOnRequestId||null,changeNote:plan.changeNote||'',
+   ...(plan.sceneRequest?.frameCount ? {frameCount:plan.sceneRequest.frameCount} : {}),
    createdAt:fs.statSync(record).mtime.toISOString(),startedAt:job?.startedAt||null,updatedAt:job?.updatedAt||null,finishedAt:job?.finishedAt||null,
    status:job?.status||'planned',providerStatus:job?.providerStatus||null,observedAt:job?.observedAt||null,providerId:job?.providerId||receipt?.jobId||null,endpoint,
    selection:plan.selection,generationMode:generationMode(plan.selection,plan.tool,args,adapters,plan.voiceContinuity?.speakers),...(usesMsr(plan)?{msrConditioning:true}:{}),settings,...(submittedPrompt?{submittedPrompt}:{}),prompt:typeof args.prompt==='string'?args.prompt:'',sourcePrompt:plan.sourcePrompt||'',currentPrompt:video.prompt||'',
@@ -448,7 +469,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
    ...(nativeSceneSpeech && dialogue.length ? {nativeSceneDialogue:dialogue.map(({shotId,lineId,speaker,delivery,voiceoverKind,text,speechRevision})=>
      ({shotId,lineId,speaker,delivery,voiceoverKind,text,speechRevision}))} : {}),
    nativeSpeechShotIds:[...new Set(dialogue.filter(l=>args.model==='minimax-h3'
-     ? legacyVoices.some(v=>v.speaker===l.speaker) : l.delivery!=='voiceover' && ['reference_voice','model_generated'].includes(plan.voiceContinuity?.strategy)).map(l=>l.shotId))],
+     ? legacyVoices.some(v=>v.speaker===l.speaker) : omniSpeech || l.delivery!=='voiceover' && ['reference_voice','model_generated'].includes(plan.voiceContinuity?.strategy)).map(l=>l.shotId))],
    ...(plan.viewingIntent ? {viewingIntent:{...plan.viewingIntent,shots:plan.viewingIntent.shots.map(row=>{
      const shot=plan.sceneRequest?.shots?.find(shot=>shot.shotId===row.shotId);
      return {...row,...(shot?.transitionCue?{transitionCue:shot.transitionCue}:{}),
@@ -507,18 +528,20 @@ function read(directory, board, {verifyInputs=true} = {}) {
  },(clip,sha)=>Boolean(local(clip) && /^[a-f0-9]{64}$/.test(sha) && hash(path.resolve(dir,clip))===sha),
  candidate=>candidate.inputs.every(input=>input.changed===false || input.changed===null && hash(path.resolve(dir,input.path))===input.sha256));
  for(const {no,part,ids} of takeUnits) {
-  if(!win.STRUCTURE?.scenes?.some(scene=>scene.no===no))continue;
+  const owner=win.STRUCTURE?.scenes?.find(scene=>scene.no===no);
+  if(!owner)continue;
   const members=ids.map(id=>shots.find(shot=>shot.id===id));
   const plan=currentPlan(candidates,no,ids);
-  if(!plan && !members.some(shot=>shot.shot?.render?.mode==='generated_video'))continue;
+  if(!plan && !members.some(shot=>(shot.shot?.render?.mode ?? owner.render?.mode)==='generated_video'))continue;
   const mode=plan?.generationMode || current(ids[0],no,part)?.mode;
   if(mode)sceneModes[takeKey(no,part)]=mode;
   // A shot planned as its own call shows the pictures that call would bind, or why it cannot be planned yet.
-  if(part===ids[0]) {
+  if(part===ids[0] || state.shotGroups?.[no]?.groups.some(g=>g.key===part)) {
    const unit=current(ids[0],no,part);
    if(unit?.references || unit?.issue) {
     const {engine,model,operation}=unit.selection || {};
-    shotPictures[ids[0]]={...(engine?{selection:{engine,model,operation}}:{}),...(unit.references ? {references:unit.references} : {issue:unit.issue})};
+    const references=unit.references?.filter((ref,i,all)=>all.findIndex(other=>other.path===ref.path && other.character===ref.character)===i);
+    for(const id of ids)shotPictures[id]={...(ids.length>1?{paired:true}:{}),...(engine?{selection:{engine,model,operation}}:{}),...(references ? {references} : {issue:unit.issue})};
    }
   }
  }
@@ -527,8 +550,30 @@ function read(directory, board, {verifyInputs=true} = {}) {
   const mode=currentPlan(candidates,undefined,[shot.id])?.generationMode || current(shot.id)?.mode;
   if(mode)shotModes[shot.id]=mode;
  }
+ // Keep the assembled file separate from its individual shot selections.
+ const sceneEdits={};
+ for(const [no,ids] of grouped) {
+  const edit=win.SB_DOC?.scenePlayback?.[no];
+  if(!Array.isArray(edit?.sourceSha256) || !Array.isArray(edit.shots) ||
+     edit.sourceSha256.length!==ids.length || edit.shots.length!==ids.length)continue;
+  const current=ids.every((id,i)=>{
+   const shot=selectedVideos[takeKey(no,id)];
+   return edit.shots[i]===id && shot?.status==='selected' && shot.sha256===edit.sourceSha256[i];
+  });
+  if(current && /^[a-f0-9]{64}$/.test(edit.sha256) && /\.(mp4|mov|webm|m4v|ogv)$/i.test(edit.path) &&
+     local(edit.path) && hash(path.resolve(dir,edit.path))===edit.sha256)
+   sceneEdits[no]={path:edit.path,sha256:edit.sha256,shots:[...ids],sourceSha256:[...edit.sourceSha256]};
+ }
  const sceneTakes=sceneTakeCatalog(dir,win,takeUnits,{candidates,pinnedTakes,selectedPartVideos:selectedVideos},local);
- return {version:1,episode,storyboardPath:dir,pinnedTakes,selectedPartVideos:selectedVideos,sceneTakes,sceneModes,shotModes,...(Object.keys(shotPictures).length?{shotPictures}:{}),sceneApprovals,asOf:[...candidates.flatMap(c=>[c.createdAt,c.updatedAt,c.observedAt]).filter(Boolean)].sort().at(-1)||null,
+ const cameraGroups=takeUnits.filter(u=>u.part && u.ids.length>1).flatMap(u=>{
+  const pair=state.shotGroups?.[u.no]?.groups.find(g=>g.key===u.part);
+  if(!pair)return [];
+  const pin=pinnedTakes[takeKey(u.no,u.part)],issue=current(u.ids[0],u.no,u.part)?.issue;
+  return [{sceneNo:u.no,part:u.part,shotIds:u.ids,frames:pair.frames,cue:pair.cue,
+   ...(issue?{issue}:{}),...(pair.mixedDelivery?{mixedDelivery:true}:{}),...(pin?.cutFrame?{cutFrame:pin.cutFrame}:{})}];
+ });
+ return {version:1,episode,storyboardPath:dir,...(cameraGroups.length?{cameraGroups}:{}),pinnedTakes,selectedPartVideos:selectedVideos,sceneTakes,
+  ...(Object.keys(sceneEdits).length?{sceneEdits}:{}),sceneModes,shotModes,...(Object.keys(shotPictures).length?{shotPictures}:{}),sceneApprovals,asOf:[...candidates.flatMap(c=>[c.createdAt,c.updatedAt,c.observedAt]).filter(Boolean)].sort().at(-1)||null,
   summary:{plannedShots:unique(()=>true),completedShots:unique(c=>c.status==='completed'&&!!c.clip),attachedShots:attachedIds.size,reviewedShots:candidates.some(c=>c.review==='unverified')?null:unique(c=>c.selected&&c.review==='pass'),
    pendingRequests:jobList.filter(j=>!['completed','failed'].includes(j.status)).length,unknownRequests:jobList.filter(j=>displayStatus(j)==='submission_unknown').length,
    reservedOrSpentUsd:jobList.reduce((n,j)=>n+(j.settledUsd??j.reserveUsd??0),state.openingSpendUsd||0)},candidates,blocked,warnings,repairs};
@@ -563,6 +608,16 @@ function exportFiles(dir,report) {
  return files;
 }
 
+// The editable board and the exported production snapshot can change independently.
+function verifiedSceneEdit(report,stored,number,ids) {
+ const edit=report?.sceneEdits?.[number];
+ const matches=(values,expected)=>Array.isArray(values) && Array.isArray(expected) &&
+   values.length===expected.length && expected.every((value,i)=>values[i]===value);
+ if(edit && stored && safePath(stored.path) && edit.path===stored.path && edit.sha256===stored.sha256 &&
+    matches(edit.shots,ids) && matches(stored.shots,ids) && edit.sourceSha256?.length===ids.length &&
+    matches(stored.sourceSha256,edit.sourceSha256) &&
+    !report.candidates?.some(c=>c.rejectedClip===stored.path))return stored;
+}
 function scenePlayback(report,stored,number,ids,part) {
  const matches=members=>Array.isArray(members)&&members.length===ids.length&&members.every((id,i)=>id===ids[i]);
  const selection=report?.selectedPartVideos?.[part ? number+'-'+part : number];
@@ -570,6 +625,11 @@ function scenePlayback(report,stored,number,ids,part) {
   return selection.delivery?.clip || selection.clip;
  const take=(report?.candidates||[]).findLast(c=>c.sceneNo===number&&!c.historicalScene&&c.selected&&c.status==='completed'&&matches(c.shotIds)&&safePath(c.clip));
  if(report?.pinnedTakes?.[part ? number+'-'+part : number]) return take?.pinned ? take.clip : undefined;
+ if(stored?.sourceSha256!==undefined || (stored && report?.sceneEdits?.[number]?.path===stored.path)) {
+  const edit=verifiedSceneEdit(report,stored,number,ids);
+  if(edit)return edit.path;
+  return take?.clip===stored.path ? undefined : take?.clip;
+ }
  if(stored&&matches(stored.shots)&&safePath(stored.path)&&!report?.candidates?.some(c=>c.rejectedClip===stored.path)) {
   const sources=stored.requestIds;
   if(!take?.requestId||!Array.isArray(sources)||!sources.length||sources.includes(take.requestId))return stored.path;
@@ -613,9 +673,31 @@ function renderViewingIntent(intent,t) {
      'This single shot describes its closing state in text. Check the final composition in playback.')+'</p>':'')+
    (question?'<p>'+question+'</p>':'')+'<ol>'+shots+'</ol></details>';
 }
+function candidatesFor(report,shotId,sceneNo,ids) {
+ return (report?.candidates||[]).filter(c=>!c.historicalScene && (sceneNo === undefined ? !c.sceneNo && c.shotId===shotId : c.sceneNo===sceneNo) &&
+  (!ids || JSON.stringify(c.shotIds)===JSON.stringify(ids)));
+}
+function renderPrompts(report,language,{shotId,sceneNo,ids}) {
+ const t=(ko,en)=>language==='ko'?ko:en;
+ const history=candidatesFor(report,shotId,sceneNo,ids).map(c=>{
+  const texts=new Map();
+  function add(label,text) {
+   if(text)texts.set(text,[...(texts.get(text)||[]),label]);
+  }
+  add(t('작성 원문','Authored prompt'),c.sourcePrompt);
+  add(t('모델 요청문','Adapter prompt'),c.prompt);
+  add(t('전송 원문','Submitted prompt'),c.submittedPrompt);
+  const revision=renderRevision(c,t);
+  if(!texts.size && !revision)return '';
+  const title=[c.requestId,c.selected && t('현재 연결됨','Attached'),c.stale===true && t('이전 구성','Earlier board')].filter(Boolean).join(' · ');
+  return '<details><summary>'+esc(title)+'</summary>'+Array.from(texts,([text,labels])=>
+    '<h4>'+labels.join(' · ')+'</h4><pre>'+esc(text)+'</pre>').join('')+revision+'</details>';
+ }).filter(Boolean);
+ return history.length ? '<details class="production-review"><summary>'+t('요청별 프롬프트 이력','Prompt history by request')+
+   ' ('+history.length+')</summary>'+history.reverse().join('')+'</details>' : '';
+}
 function render(report,shotId,language,sceneNo,contentLanguage,scenePlayer,attachedRequestIds,part) {
- const ko=language==='ko',t=(a,b)=>ko?a:b,items=(report?.candidates||[]).filter(c=>!c.historicalScene && (sceneNo === undefined ? !c.sceneNo && c.shotId===shotId : c.sceneNo===sceneNo) &&
-  (!part || JSON.stringify(c.shotIds)===JSON.stringify(part.ids)));
+ const ko=language==='ko',t=(a,b)=>ko?a:b,items=candidatesFor(report,shotId,sceneNo,part?.ids);
  const problems=(report?.blocked||[]).filter(p=>(sceneNo===undefined?p.shotId===shotId:p.sceneNo===sceneNo) && (!part || part.ids.includes(p.shotId)))
   .map(p=>'<p class="production-review">'+esc([p.shotId,p.character,p.role,p.code].filter(Boolean).join(' · '))+'<br>'+esc(p.message)+'</p>').join('');
  if(!items.length)return problems;
@@ -634,7 +716,7 @@ function render(report,shotId,language,sceneNo,contentLanguage,scenePlayer,attac
    (c.cost.credits==null?'':row(t('힉스필드 견적(크레딧)','Higgsfield quote (credits)'),c.cost.credits)+row(t('힉스필드 워크스페이스','Higgsfield workspace'),c.cost.workspaceId))+
    row(t('변경 이유','Change note'),c.changeNote)+row(t('이전 후보와 다른 항목','Changed fields'),c.changes.map(key=>ko?({prompt:'프롬프트',selection:'모델 선택',settings:'생성 설정',inputs:'참조 자료',performance:'행동 시간표'}[key]||key):key).join(', '))+'</dl>';
   h+='<p>'+esc(c.stale===true?t('현재 보드와 입력이 달라졌습니다.','The board or inputs have changed.'):c.stale===null?t('현재 보드와의 일치 여부를 확인하지 못했습니다.','Current plan consistency is unknown.'):t('저장된 계획과 일치합니다.','Matches the saved plan.'))+' '+esc(t('생성 완료는 검수 통과를 뜻하지 않습니다.','Generation completion is not a review pass.'))+'</p>';
-  h+=renderRevision(c,t)+renderViewingIntent(c.viewingIntent,t);
+  h+=renderViewingIntent(c.viewingIntent,t);
   if(c.characterBindings?.length)h+='<ul>'+c.characterBindings.map(b=>'<li>'+esc([b.shotId,b.character,b.role,b.media+' '+b.slot,b.asset?.assetId||b.taskId||b.sha256].filter(Boolean).join(' · '))+'</li>').join('')+'</ul>';
   const player=(file,label)=>safePath(file)?'<label>'+esc(label)+'<audio controls preload="none" src="'+esc(file)+'"></audio></label>':'';
   if(c.suppliedTrack) h+=player(c.suppliedTrack,t('모델에 보낸 대사 녹음','Submitted dialogue track'));
@@ -659,11 +741,17 @@ function render(report,shotId,language,sceneNo,contentLanguage,scenePlayer,attac
       if(Number.isFinite(start) && Number.isFinite(end)) h+='<a href="'+esc(file)+'#t='+start+','+end+'">'+esc(m.speaker+' · '+m.kind+' · '+start.toFixed(2)+'–'+end.toFixed(2)+' s')+'</a> ';
     }
   }
-  if(c.sceneNo && c.clip && c.mediaSha256) h+='<details><summary>'+t('이 장면 테이크 선택','Select this scene take')+'</summary><pre>'+
-    esc(JSON.stringify({tool:'video_status',action:'select_take',episode:report.episode,requestId:c.requestId,planId:c.planId,mediaSha256:c.mediaSha256},null,2))+'</pre></details>';
+  if(c.sceneNo && c.clip && c.mediaSha256) {
+    const pair=report.cameraGroups?.find(g=>g.sceneNo===c.sceneNo && g.part===c.part);
+    const cut=pair && (c.pinned ? pair.cutFrame : undefined);
+    h+='<details><summary>'+t('이 장면 테이크 선택','Select this scene take')+'</summary>'+
+      (pair?'<p>'+t('이 영상에서 두 번째 구도가 시작하는 프레임을 cutFrame에 입력하세요. 첫 프레임은 0입니다.',
+        'Enter the first frame of the second view in this take as cutFrame. Count from zero.')+'</p>':'')+
+      '<pre>'+esc(JSON.stringify({tool:'video_status',action:'select_take',episode:report.episode,requestId:c.requestId,
+        planId:c.planId,mediaSha256:c.mediaSha256,...(pair?{cutFrame:cut??null}:{})},null,2))+'</pre></details>';
+  }
   if(c.recovery)h+='<p>'+esc(t('재제출하지 말고 같은 요청을 조회하세요.','Inspect the same request without resubmitting.'))+'</p><pre>'+esc(JSON.stringify(c.recovery,null,2))+'</pre>';
-  h+='<details><summary>'+t('실제 요청과 참조 자료','Actual request and references')+'</summary><p>'+t('보드에 작성한 프롬프트','Authored prompt')+'</p><pre>'+esc(c.sourcePrompt)+'</pre><p>'+t('모델에 전달하는 프롬프트','Adapter prompt')+'</p><pre>'+esc(c.prompt)+'</pre>'+
-   (c.submittedPrompt?'<p>'+t('전송 원문','Submitted prompt')+'</p><pre>'+esc(c.submittedPrompt)+'</pre>':'')+'<h5>'+t('참조 자료','References')+'</h5><ul>'+c.imageBindings.map(b=>'<li><b>'+esc(b.id)+'</b> · '+esc(b.role)+' · '+esc(b.submitted?t('요청에 포함','Included'):t('직접 전송 안 함','Not sent directly'))+'<br>'+esc(b.purpose)+'<br>'+esc(t('유지: ','Preserve: ')+(b.preserve||[]).join('; '))+'<br>'+esc(t('제외: ','Exclude: ')+(b.avoid||[]).join('; '))+'</li>').join('')+'</ul>'+
+  h+='<details><summary>'+t('참조 자료와 행동·대사 시간표','References and performance timeline')+'</summary><h5>'+t('참조 자료','References')+'</h5><ul>'+c.imageBindings.map(b=>'<li><b>'+esc(b.id)+'</b> · '+esc(b.role)+' · '+esc(b.submitted?t('요청에 포함','Included'):t('직접 전송 안 함','Not sent directly'))+'<br>'+esc(b.purpose)+'<br>'+esc(t('유지: ','Preserve: ')+(b.preserve||[]).join('; '))+'<br>'+esc(t('제외: ','Exclude: ')+(b.avoid||[]).join('; '))+'</li>').join('')+'</ul>'+
    '<h5>'+t('행동·대사 시간표','Performance timeline')+'</h5><p>'+esc(c.performance?.timing||t('시간표 없음','No timeline'))+'</p><ol>'+(c.performance?.performance||[]).map(b=>'<li>'+esc((b.startSeconds??'?')+'–'+(b.endSeconds??'?')+'s · '+(b.character||b.speaker||'')+' · '+(b.videoDirection||b.text||''))+'</li>').join('')+'</ol>'+
    '<details><summary>'+t('설정 전달 경로·음성 연결','Direction and voice mappings')+'</summary><pre>'+esc(JSON.stringify({direction:c.directionBindings,voice:c.voiceContinuity,warnings:c.warnings},null,2))+'</pre></details></details>'+
    (c.clip&&!(c.shotIds?.length>1)?'<details><summary>'+t('에이전트에 전달할 연결 요청','Attachment request for the agent')+'</summary><pre>'+esc(JSON.stringify({tool:'speech_manage',path:report.storyboardPath,action:'attach_video',shotId:c.shotId,videoPath:c.clip},null,2))+'</pre></details>':'')+'</article>';
@@ -677,11 +765,14 @@ function render(report,shotId,language,sceneNo,contentLanguage,scenePlayer,attac
 function renderSummary(report,language) {
  if(!report?.candidates?.length)return '';
  const ko=language==='ko',s=report.summary;
+ const count=report.warnings.length;
+ const messages=report.warnings.map(w=>'<p>'+esc(w)+'</p>').join('');
+ const warnings=count>1?'<details><summary>'+(ko?'제작 기록 경고 '+count+'건':'Production warnings ('+count+')')+'</summary>'+messages+'</details>':messages;
  return '<section class="production-review"><h3>'+(ko?'영상 제작 현황':'Video production')+'</h3><p>'+
   (ko?'생성 완료 '+s.completedShots+'샷 · 연결 '+s.attachedShots+'샷 · 검수 통과 '+(s.reviewedShots===null?'미확인':s.reviewedShots+'샷')+' · 진행/확인 대기 '+s.pendingRequests+'건 · 결과 불명 '+s.unknownRequests+'건'
      :'Generated '+s.completedShots+' shots · Attached '+s.attachedShots+' · Reviewed '+(s.reviewedShots===null?'unverified':s.reviewedShots)+' · Pending '+s.pendingRequests+' requests · Unknown '+s.unknownRequests)+
-  '</p><p>'+(ko?'저장된 상태 기준: ':'Snapshot: ')+esc(report.asOf||'—')+'</p>'+report.warnings.map(w=>'<p>'+esc(w)+'</p>').join('')+'</section>';
+  '</p><p>'+(ko?'저장된 상태 기준: ':'Snapshot: ')+esc(report.asOf||'—')+'</p>'+warnings+'</section>';
 }
-const api={read,write,exportFiles,render,renderSummary,changes,repairs,generationMode,currentPlan,scenePlayback,higgsfieldDelivery};
+const api={read,write,exportFiles,render,renderPrompts,renderSummary,changes,repairs,generationMode,currentPlan,scenePlayback,verifiedSceneEdit,higgsfieldDelivery};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.VIDEO_PRODUCTION_REVIEW=api;
 })(typeof window==='object'?window:globalThis);

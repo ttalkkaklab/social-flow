@@ -24,12 +24,12 @@ The plugin has 39 skills. Four commands correspond to the episode review tabs.
 | --- | --- | --- | --- |
 | 스토리 | [`/story`](skills/story/SKILL.md) | Writer plans lack, goal, obstacle, choice and change before drafting the synopsis, then expands the selection into a detailed story. | `story_read`, `story_write` |
 | 스토리보드 | [`/storyboard`](skills/storyboard/SKILL.md) | Director turns the detailed story into scenes and shots. | `storyboard_sequence`, `storyboard_scene`, `storyboard_shot`, `storyboard_read`, `storyboard_apply`, `storyboard_check` |
-| 프롬프트 | [`/prompt`](skills/prompt/SKILL.md) | Implementer writes image prompts for shots and video prompts for scenes or parts, or for each shot of a shot-video board. | `scene_camera_review`, `prompt_read`, `prompt_write` |
+| 프롬프트 | [`/prompt`](skills/prompt/SKILL.md) | The implementer writes image and video prompts per shot. Older boards keep their shared scene or part prompts. | `scene_camera_review`, `prompt_read`, `prompt_write` |
 | 용어사전 | [`/glossary`](skills/glossary/SKILL.md) | Read-only lookup of terms and visual styles. | `glossary_read` |
 
 Before drafting a scene’s image or video prompts, use `scene_camera_review` to prepare its camera plan for a fresh reviewer and record the reviewed revision. Correct unresolved findings and obtain a fresh review after direction changes. See the [scene camera review procedure](skills/review-camera/SKILL.md#before-authoring-prompts).
 
-Each authored synopsis is presented with five evidence-backed stages and its ordered beat sheet. The [synopsis handoff](skills/story/synopsis-handoff.md) binds the selected turns to performed scenario events and storyboard shots.
+Each authored synopsis presents five evidence-backed stages, the ordered beat sheet and the [episode question](skills/story/synopsis-handoff.md#track-the-episode-question). Check the setup, payoff, response and optional serial cliffhanger in `story_read.promiseCoverage` and `storyboard_read.scenarioContinuity.promiseCoverage`. The offline Story tab links the cited shot actions and speech. A linked passage still needs the independent reader's interpretation. The [synopsis handoff](skills/story/synopsis-handoff.md) binds the selected turns to performed scenario events and storyboard shots.
 
 The installed story smoke check exercises the configured Codex server and a guarded dry-run edit. Run `node server/test/installed-story-smoke.mjs INSTALLED_PLUGIN [EPISODE]` from a development checkout with server dependencies. Detailed stories use keyed dialogue in prose and receive an independent read of the evidence behind pivotal choices before handoff.
 
@@ -154,7 +154,7 @@ unreviewed identity/dialogue/speaker/lip-sync findings. Saved plans become stale
 speech, voice settings or reference bytes change. Selected audition samples travel
 with the character handoff; no automatic listening gate or paid generation is added.
 
-Each shot has at most one speaking character across on-screen speech, off-screen speech, narration and inner thoughts. Start a new shot before a different character speaks, even in the same framing. Silent listeners may remain visible. The selected video model limits the pinned voices of one render, and `video_plan` reports a scene over it.
+On a version 2 board, keep consecutive attributed turns on one continuous camera run up to 14 seconds. Legacy shot boundaries keep their original speaker rules. Silent listeners may remain visible. The selected video model limits the pinned voices of one render, and `video_plan` reports a scene over it.
 [Scene attention](skills/storyboard/references/shot-view.md#plan-attention-across-the-scene)
 chooses the visible evidence independently of the voice: faces, consequential details,
 discovery POVs or spatial relationships. Addressing someone does not pull that listener
@@ -441,6 +441,17 @@ is cropped from the shot picture.
 
 ## Scene video generation
 
+For a new generated storyboard use [continuous shots](skills/storyboard/references/scenes-schema.md#continuous-shots).
+The director previews an ordered scene draft with `shot_composition_preview` and saves
+one shot per uninterrupted camera run of up to 14 seconds. Keep dialogue and required
+acting pictures in that shot. On version 2, gateway MiniMax H3 can render two consecutive
+setups in one take. Run `video_group_preview` with the episode and scene number, then repeat
+the inputs with `expectedRevision` and `proposalId` in `video_group_apply` to save the pairing.
+Use the returned `part` once per pair in `video_plan`. The director keeps both shot IDs and
+the editor measures the actual cut. See the [camera group workflow](skills/generate-cut-videos/SKILL.md#paired-camera-setups).
+For a single shot, plan its video with `video_plan {episode, sceneNo, part: shotId, requestId}`.
+
+On boards without `shotVideoVersion`, use the older scene plan below.
 Author each camera setup as a shot. Plan one request for all shots in a scene with `video_plan {episode, sceneNo, requestId}`. A scene longer than one model call, or with more voices than one call binds, is generated in parts: `storyboard_scene` `parts` names where parts B, C… start, the scene keeps its number, place, time and event, and each part is planned with `part`. A shot-video board (`STORY.shotVideoVersion`, raised with `story_scene {shotVideoVersion: 1, scenes: []}`) has no parts: each shot states its camera work, length, three states, pictures and opening positions, may keep a prompt of its own, and is planned as its own call with `part` set to its shot id. What this section says the scene supplies to one request (its prompt, opening positions, cuts and the incoming transition of a shot) describes a board without that marker. A plan returns `promptTemplate`, the submitted prompt with named references such as `{hero.face}` and `{hero.voice}`; edit it and plan again with `prompt`, and the planner fills in the reference numbers of the request it submits. On the GenAI engine the scene is one `POST /v1/generations` scene-mode request (`astra_genai_scene`) that carries those names: the gateway numbers them and adds no sentence, and `video_plan` checks the numbering, frames and cuts with `POST /v1/generations/validate` before approval ([GenAI common API](skills/_shared/astra-genai.md)). In a scene with a cast or native dialogue the approved lines stay as written and a new sentence must be a supported camera, blocking or media cue ([scene prompt design](docs/research/2026-11-24-video-model-prompting/scene-prompt-design.md)). Each shot carries its incoming transition, frame interval, framing, action and image roles. The scene supplies opening positions, dialogue in playback order and one continuous soundtrack. A blocked plan identifies the exact shots and inputs that the selected adapter cannot transmit. [Scene generation workflow](skills/generate-cut-videos/SKILL.md) · [Adapter capabilities](skills/_shared/video-routing.md)
 
 ## Persistent 3D locations
@@ -493,8 +504,8 @@ The keys come in two independent groups, and **you can stop after either one**.
 **Group 1 — production keys.** These make the video. `OPENAI_API_KEY` unlocks GPT Image, the
 usual saved choice for the cover and any frame with text on it (local image generation garbles
 Korean glyphs); the saved image model in `.social-flow/models.json` decides which engine makes
-each still, not a per-frame heuristic. `GEMINI_API_KEY` covers generated video clips,
-narration, and BGM. On-device `image_local_generate` is a $0 image choice,
+each still, not a per-frame heuristic. `GEMINI_API_KEY` enables [Nano Banana images and Omni 1.2 video](docs/research/2026-12-13-gemini-media/),
+Gemini TTS and Lyria. On-device `image_local_generate` is a $0 image choice,
 and speech uses the saved Gemini model or ElevenLabs v4 with its own API key.
 Raw speech needs no automatic paid review; record generation provenance and
 `not_reviewed`. Only explicitly requested reviews add reviewer cost.
@@ -725,7 +736,7 @@ measurements.
 /social-flow:ingest my-channel record      # 1.5 (optional) screen+voice recording → timeline — an alternative research source
 /social-flow:story my-channel "July FX swings"        # synopsis, then detailed story
 /social-flow:storyboard my-channel 20260729-fx        # direct the selected story into scenes and shots
-/social-flow:prompt my-channel 20260729-fx scene 1    # write the scene video prompt
+/social-flow:prompt my-channel 20260729-fx scene 1    # write the video prompts for the shots in scene 1
 /social-flow:glossary "match cut"                     # look up a term
 /social-flow:produce my-channel 20260729-fx           # 3. video + per-platform text
 /social-flow:publish my-channel 20260729-fx           # 4. [approval] → publish → record permalinks
@@ -850,10 +861,10 @@ social-flow/
 ├── mcp.json                     #   its stdio server entry
 ├── manifest.json                # Claude Desktop extension (.mcpb) manifest — .mcpbignore picks the contents
 ├── .mcp.json                    # internal MCP server registration (social-flow)
-├── server/                      # internal MCP server (TypeScript, stdio) — 189 tools
+├── server/                      # internal MCP server (TypeScript, stdio) — 197 tools
 │   └── src/
 │       ├── index.ts             # entry (publish/insights tools exposed per credential file)
-│       ├── tools.ts             # tool definitions — 189 tools, including voice auditions and opt-in acting review
+│       ├── tools.ts             # tool definitions — 197 tools, including voice auditions and opt-in acting review
 │       ├── handlers.ts          # zod validation + routing
 │       ├── sns-client.ts        # Threads·IG·FB·YouTube publish/comments
 │       ├── serp-client.ts       # SerpApi (key masking + response slimming)
@@ -885,7 +896,7 @@ social-flow/
 │   ├── datago/                  # /social-flow:datago — open-data research → collection → seed records
 │   ├── ingest/                  # /social-flow:ingest — screen recording (+voice) → timeline (recording control · STT · scene boundaries · keyframes)
 │   ├── story/                   # synopsis and detailed story
-│   ├── prompt/                  # shot image and scene or part video prompts
+│   ├── prompt/                  # image and video prompts for directed shots and legacy calls
 │   ├── glossary/                # read-only production terms
 │   ├── storyboard/              # scenario preview → character/prop/location sheets → complete scenes → shots → bundled review HTML + check; stops before media generation
 │   │   └── references/          #   scenes-schema.md (§structure — sequences · scenes · shots) · structure-contract.js (the rules storyboard_apply · check-scenes.js · storyboard.html share) · directing-grammar.md · motion-slide-template.html (studio ground · slab material · rendered object) · slide-design.md (look · motion tokens · the slide-reviewer rubric) · check-slide.js · rendered-object.md + bake-object.py (an SDF-raymarched object baked to a frame sheet, numpy + Pillow, ₩0 an episode) · blender-objects.md + bake-blender.py (the mesh recipe path-traced by Blender Cycles into the same sheet — real cast shadow, minutes of local GPU per cut, `--probe` forecasts them)
@@ -936,7 +947,7 @@ channel's tone, theme and pinned character voice IDs (the speech model itself is
 
 <a id="mcp-tools"></a>
 
-## MCP tool surface (189 tools)
+## MCP tool surface (197 tools)
 
 `project_manage`: options · status · init · update · episode. Local project setup
 with genre, models, style, ratio, format and SNS records; no generation or publishing.
@@ -966,13 +977,15 @@ platform gate and stay listed without tokens — the YouTube scout needs
 | Image routing | `image_catalog` / `image_plan` / `image_execute` / `image_status` | Saved image selection, model-specific capability checks, atomic cost reservations, duplicate protection and measured output receipts. [Routing contract](skills/_shared/image-routing.md). Host execution stays external. |
 | Image generation | `image_local_generate` | Z-Image Turbo on-device via mflux (**no API key, no network, no billing — a $0 choice for the saved image model**; initial image setup recommends ASTRA GenAI; local mflux is an explicit alternative. Needs Apple Silicon + `uv tool install --python 3.12 mflux`; first call downloads 31GB of weights. No text inside images — Korean jamo break up) |
 | Image generation | `mlx_image_generate` / `mlx_image_edit` | MLX Core / mlx-serve on loopback (**no vendor bill**. Optional local lane — initial image setup recommends ASTRA GenAI. Inspect actual Hangul. Model-specific edit/variation/alpha contracts apply. Fail closed if :11234 is down; this plugin never launches the app. `brew install --cask mlx-core`) |
+| Gemini images | `gemini_image_text2img` / `gemini_image_img2img` | Select `gemini-image` for Nano Banana 3, 2.1, 2, 2 Lite or Pro. Generate a PNG or edit from ordered inputs. Nano Banana 3 also offers transparency and upscaling to 8K. [Models, prices and API examples](docs/research/2026-12-13-gemini-media/). |
 | Image generation | `gpt_image_text2img` / `gpt_image_img2img` | OpenAI GPT Image (OPENAI_API_KEY — **saved selection takes precedence**: model-dependent sizes, up to 16 references, mask inpainting, usage receipts; GPT Image 2 transparent output is preview) |
-| Video routing | `video_catalog` / `video_plan` / `video_approve` / `video_execute` / `video_status` | Saved model selection, adapter validation, atomic episode budget reservations and durable request receipts. `video_catalog {engine, operation}` returns an engine's parameter schemas, shared names apart from an adapter's own, and a plan's `engine` and `model` are checked against the saved selection (the image and music catalogs and plans take the same). Each scene plan (or an explicitly selected shot) runs only after the user's yes (`video_approve`), or their approval of every shot (`auto:true`). [Routing contract](skills/_shared/video-routing.md). A spoken cut needs a voice lane — `reference` (`astra_genai_scene`, `astra_genai_msr`, `seedance_reference`, `fasth3_omni_reference`, `minimax_reference`, `heygen_reference` take a per-character voice sample) or `supplied` (the audio2video tools, `ltx_api_audio2video` included, animate a pinned TTS track); on any other adapter `video_plan` refuses it with `voice_lane_required`, while narration over a non-speaking picture runs anywhere. Gemini Developer API Veo previews, Gemini Omni and Seedance 1.x left the plugin on 2026-10-31 because none takes a voice reference: a saved choice of one reports `migration_required`, and their existing clips stay reusable. |
+| Video routing | `video_catalog` / `video_group_preview` / `video_group_apply` / `video_plan` / `video_approve` / `video_execute` / `video_status` | Saved model selection, adapter validation, atomic episode budget reservations and durable request receipts. `video_catalog {engine, operation}` returns an engine's parameter schemas, shared names apart from an adapter's own, and a plan's `engine` and `model` are checked against the saved selection (the image and music catalogs and plans take the same). Each scene plan (or an explicitly selected shot) runs only after the user's yes (`video_approve`), or their approval of every shot (`auto:true`). [Routing contract](skills/_shared/video-routing.md). A spoken cut needs a voice lane — `reference` (`astra_genai_scene`, `astra_genai_msr`, `seedance_reference`, `fasth3_omni_reference`, `minimax_reference`, `heygen_reference` take a per-character voice sample) or `supplied` (the audio2video tools, `ltx_api_audio2video` included, animate a pinned TTS track); adapters with `voice.dialogue` set to `requires_model_generated_scene_voice` can speak with explicit permission to generate the voice. Gemini Developer API Veo previews, the legacy `omni` engine and Seedance 1.x left the plugin on 2026-10-31 because none takes a voice reference: a saved choice of one reports `migration_required`, and their existing clips stay reusable. |
 | Local video upscale | `video_upscale_catalog` / `video_upscale_start` / `video_upscale_job` | Adapter-based local Real-ESRGAN restoration or Lanczos resize, including 4K batches. Detached jobs expose progress/cancel/resume, preserve source frames and encoded audio, verify hashes and write per-clip receipts. No character settings, API calls or automatic downloads. Does not change storyboards or assemble the master; continue with produce when requested. [Setup and workflow](skills/upscale-video/SKILL.md). |
 | Character portrait library | `modelark_portrait_register` (skill `register-seedance-portrait`) | Registers or reuses the selected sheet image, saves its reviewed asset ID in identity.md and supplies it to Seedance. Requires BytePlus OpenAPI management credentials and the corresponding library entitlement. |
 | Video generation | `seedance_text2video` / `seedance_img2video` / `seedance_reference` | Dreamina Seedance 2.x (ARK_API_KEY, BytePlus ModelArk — 2.5 and 2.5 Flash up to 30s, 2.0 up to 15s, minimum 4s; standard 2.5 and 2.0 reach 4K, Flash reaches 720p, 7 aspect ratios, up to 30 reference images plus reference audio — a character's fixed voice (`referenceAudioPaths`) — plus reference video (`referenceVideoPaths`): an optional 3D previz as `Video 1`, the vendor's clay-model reference — a generated cut may pre-render in Blender or three.js first (user directive 2026-09-11, optional since 2026-10-18), so the camera path and timing land as planned; a local clip is served through `MEDIA_UPLOAD_URL` or a cloudflared quick tunnel for the life of the task. On 2.5 and Flash the reference route also accepts edit or extend. Audio can be turned off. Seedance 2.x rejects real human faces, so photoreal real-person sources go to an LTX lane. Every generated cut uses the saved video model and resolution (`PRODUCTION.videoModel`, from `.social-flow/models.json`); a per-cut change is an explicit user exception in `PRODUCTION.modelSettings.overrides`. The storyboard forecasts that model's cost. Which engine when: [decision table](skills/produce/references/video-model-selection.md)) |
 | Local speech | `tts_local_voxcpm2` | Offline Apple Silicon VoxCPM2 speech, voice design, reference cloning and continuation. [Setup](skills/_shared/tts-routing.md#local-voxcpm2-on-apple-silicon) |
-| Video references | `fasth3_omni_reference` | FastH3 Omni via MLX-Serve: image/video/audio references, eight steps, video with sound. [Setup and adapter contract](docs/fasth3-omni.md) |
+| Video references | `fasth3_omni_reference` | MiniMax H3 REF2VA (30 steps by default) and FastH3 Omni (8 steps) on MLX-Serve. Both generate video with sound from image, video and audio references. [Setup and adapter contract](docs/fasth3-omni.md) |
+| Gemini Omni | `gemini_omni_text2video` / `gemini_omni_img2video` / `gemini_omni_reference` | Select `gemini-omni` for Omni 1.2 Flash. Channel assets can use text alone. Episodes use frames or up to six guide images. Speech requires explicit consent to a generated voice. [Video setup](skills/_shared/video-routing.md#gemini-omni-12-flash). |
 | Google Cloud Veo | `veo_text2video` / `veo_img2video` / `veo_reference` / `veo_extend` | Veo 3.1 Standard, Fast and Lite in us-central1. Supports native scene sound and external narration. [Model setup and examples](skills/_shared/video-routing.md#ltx-and-google-cloud-veo). |
 | Higgsfield storyboard video | `higgsfield_scene` via `video_plan` / `video_approve` / `video_execute` / `video_status` | Seedance 2.5, Flash and MAGI 2. The remote GenAI gateway uploads storyboard assets, quotes the complete scene in workspace credits and submits the approved provider quote once. [Settings and recovery](skills/_shared/video-routing.md#higgsfield-storyboard-scenes) |
 | Local LTX Desktop | `ltx_desktop_text2video` / `ltx_desktop_img2video` / `ltx_desktop_audio2video` | Select `ltx-desktop-local` for the machine running the plugin. Query `video_catalog {engine:"ltx-desktop-local"}` for downloaded models, then use the normal episode video workflow. [Setup](skills/_shared/model-settings.md#first-setup-video-type-then-media-models) |
@@ -1054,7 +1067,7 @@ used the MCP SDK's 10 MiB default and could close the connection before a
 multi-reference image request reached the provider. Restart the plugin's MCP
 server after updating. A host application's own message limit still applies.
 Keys cover hosted models: OPENAI_API_KEY for images, GEMINI_API_KEY for Gemini
-voice/music, ARK_API_KEY for Seedance and ELEVENLABS_API_KEY for ElevenLabs.
+images, video, voice and music, ARK_API_KEY for Seedance and ELEVENLABS_API_KEY for ElevenLabs.
 Local image, STT, music and video tools retain their own capability requirements.
 For offline speech on Apple Silicon, select mlx-audio with model VoxCPM2 and configure the local Python interpreter and model directory.
 
@@ -1101,7 +1114,7 @@ works.
 | `PIXABAY_API_KEY` | stock_search (Pixabay) | — | Pixabay API key (pixabay.com/api/docs — free, 100 requests/minute) |
 | `DATA_GO_KR_API_KEY` | datago_file_fetch · api_call | — | data.go.kr auth key (My Page on data.go.kr — beyond the key, each API needs a **per-API usage application**. Search/detail/download work without a key) |
 | `OPENAI_API_KEY` | gpt_image_* | — | OpenAI API key (platform.openai.com/api-keys — image generation) |
-| `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) | tts_generate · tts_multi_speaker · tts_gemini_38 · Lyria generation adapters | — | Gemini API key (aistudio.google.com/apikey — voice and music generation. ElevenLabs uses its own key) |
+| `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) | `gemini_image_*` · `gemini_omni_*` · tts_generate · tts_multi_speaker · tts_gemini_38 · Lyria generation adapters | — | [Gemini API key](https://aistudio.google.com/apikey). Verify the selected model and billing tier. |
 | `GOOGLE_CLOUD_PROJECT` | veo_* | — | Use a project with the Vertex AI API enabled in us-central1. The server uses Application Default Credentials. For local setup, run `gcloud auth application-default login`. |
 | `GOOGLE_APPLICATION_CREDENTIALS` | veo_* | ADC discovery | Optional path to a Google credential configuration on the server machine. A short-lived `GOOGLE_OAUTH_ACCESS_TOKEN` takes precedence when supplied. |
 | `LTX_DESKTOP_API_KEY` / `LTX_DESKTOP_BASE_URL` | ltx_desktop_* | `http://127.0.0.1:41954` | Native Desktop backend bearer and optional loopback origin. |
@@ -1349,7 +1362,7 @@ episode goes cast (`storyboard/cast.json`: each character's `identity.md` and, u
 backgrounds → each shot's start image, and the end image a first_last shot needs
 (`shot_image`, generate-cut-images) → each scene’s opening positions and emotion (`storyboard_scene.videoDirection`) → one request per scene
 after the user's yes (`video_plan` → `video_approve` → `video_execute`, generate-cut-videos). On a shot-video board
-(`STORY.shotVideoVersion`) each shot's opening positions are recorded with `shot_prompt` and one request renders one shot.
+(`STORY.shotVideoVersion`) each shot's opening positions are recorded with `shot_prompt` and one request renders one shot unless two H3 setups share a saved part.
 `video_approve {auto:true}` records the user's approval of every shot.
 
 [review-composition](skills/review-composition/SKILL.md) compares a shot and its incoming cut using local images, hashes, camera roles and landmark evidence.
@@ -1439,7 +1452,7 @@ Each generated shot needs a composition image before video planning. The scene o
 
 - Use an opening image for a picture with no visible dialogue. Keep off-screen-only speech and narration on the external soundtrack. On GenAI a silent cast member's look comes from the shot pictures `shot_image` draws from the sheet panels; the scene sends no picture of them and the plan names each one it leaves out (`scene_reference_omitted`). A shot's own call on a shot-video board references the cast that shot shows, its speaker first, within the same budget. On other engines declare visual references for silent cast members whose appearance must carry through.
 - Use audio-to-video when a finished scene-length recording must drive the performance, regardless of how many people speak on it. Generate a fresh speaking take for a changed line. Post-render lip-sync of synthesized speech to existing footage is forbidden, including after a failed native take or a voice change.
-- For authored dialogue in pinned character voices, bind each speaker's sample to their identity. A production GenAI scene references only its speakers, at most two, and at most two character pictures in total (2026-11-27): a natively voiced line needs its speaker's picture because the pinned voice rides on it. One speaker can use a face and a body panel; two use one face each. Props share the four subject slots, and the background and shot openings have their own inputs. Start a new part (`storyboard_scene` `parts`) at the shot that introduces a third speaker; the scene keeps its number. Split a shot at every change of speaker. If a requested one-take needs two voices, resolve the conflict before writing its dialogue.
+- For authored dialogue in pinned character voices, bind each speaker's sample to their identity. A production GenAI scene references only its speakers, at most two, and at most two character pictures in total (2026-11-27): a natively voiced line needs its speaker's picture because the pinned voice rides on it. One speaker can use a face and a body panel; two use one face each. Props share the four subject slots, and the background and shot openings have their own inputs. Start a new part (`storyboard_scene` `parts`) at the shot that introduces a third speaker; the scene keeps its number. For a continuous run, check voice capacity before submission and report any unsupported turn without changing the cut plan.
 - Seedance 2.0 reference accepts up to nine images and three audio clips in one request. Its opening image guides composition. Veo can generate dialogue when the board explicitly selects `videoDirection.dialogueVoice: "model_generated"`. Its Standard/Fast asset mode accepts up to three images of one subject. The planner reports any required input the selected operation cannot send before approval.
 
 ## Contributors

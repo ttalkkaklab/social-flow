@@ -102,6 +102,16 @@ function bindStaging(staging, blocking, m, assetRoot, dir, win) {
     const blocked=blocking?.actors.find(a=>a.id===actor.id);
     if (!blocked) throw new Error('Stage actor '+actor.id+' in blocking first');
     const sheet=pin('character',actor);
+    const versions=new Set([actor.version]);
+    validateKeys([{at:0},...(actor.poses||[])],actor.id+' pose changes');
+    for(const pose of actor.poses||[]){
+      if(versions.has(pose.version))continue;
+      const file=manifestPath(assetRoot,'character',actor.id,pose.version);
+      const model=resolveAsset(file,'character',actor.id,pose.version);
+      if(Math.abs(model.recipe.height-sheet.height)>0.001)throw new Error('Preserve the sheet height across poses of '+actor.id);
+      pins.push({kind:'character',id:actor.id,version:pose.version,manifest:path.relative(dir,file),sha256:sha(file)});
+      versions.add(pose.version);
+    }
     if (Math.abs(sheet.height-blocked.height)>0.001) throw new Error('Use the sheet height for '+actor.id);
     if (win.SB_DOC?.characters?.length && !win.SB_DOC.characters.some(c=>c.id===actor.id)) throw new Error('Unknown character sheet ID '+actor.id);
     const sides=new Set();
@@ -122,7 +132,8 @@ function bindStaging(staging, blocking, m, assetRoot, dir, win) {
 }
 
 function sources(staging, dir) {
-  const wanted=[...staging.actors.map(a=>['character',a]), ...staging.props.map(p=>['prop',p])];
+  const wanted=[...staging.actors.flatMap(a=>[...new Set([a.version,...(a.poses||[]).map(p=>p.version)])]
+    .map(version=>['character',{id:a.id,version}])), ...staging.props.map(p=>['prop',p])];
   return wanted.map(([kind,item])=>{
     const pin=staging.pins?.find(p=>p.kind===kind && p.id===item.id && p.version===item.version);
     if(!pin || !/^[0-9a-f]{64}$/.test(pin.sha256) || path.isAbsolute(pin.manifest))
@@ -318,6 +329,16 @@ function framePlan(win, args) {
     // clip grid, so a short line or a short typed length plays as long as it renders. With no such grid it previews
     // at what it holds, its lines or its stated action.
     const shotVideo=require('./shot-video.js'), ownLength=shotVideo.isShotVideo(win), language=win.STORY?.language;
+    // A v2 sheet plays the performance clock. The model can return additional frames at either end.
+    if(shotVideo.moments.composed(win)) {
+      for (const s of list) {
+        const scene=win.STRUCTURE?.scenes?.find(row=>row.no===s.scene);
+        const {seconds}=shotVideo.moments.timing(s,scene,language);
+        if(!seconds || seconds>shotVideo.moments.LIMIT) throw new Error('shot_time: stage '+s.id+' for up to 14 seconds before preview');
+        shots.push({s,frames:Math.max(2,Math.ceil(seconds*fps-1e-6))});
+      }
+      continue;
+    }
     const model=win.PRODUCTION?.videoModel;
     const grid=ownLength&&model?require('../../_shared/video-catalog.json').adapters.find(a=>a.sceneRoute&&a.engine===model.engine)?.clipFrames?.[model.model]:undefined;
     const lengthOf=shot=>(!ownLength?shot.duration:grid?shotVideo.takeSeconds(shotVideo.callSeconds(shot,language),grid)

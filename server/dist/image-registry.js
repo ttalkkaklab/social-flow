@@ -1,4 +1,5 @@
 import { GENAI_H3_IMAGE_MODEL, isNativeH3Image, nativeImageSchema, nativeImageEditSchema, validateNativeImageArgs } from './astra-genai-native-image.js';
+import { GEMINI_IMAGE_SPECS, geminiImageSchema, geminiEditSchema } from './gemini-image.js';
 import { z } from 'zod';
 import { genaiImageSchema, genaiImageEditSchema } from './astra-genai-image.js';
 import { text2ImageSchema, img2ImgSchema } from './image-client.js';
@@ -12,6 +13,8 @@ export const IMAGE_ADAPTERS = Object.freeze({
     astra_genai_image_edit: { engine: 'astra-genai-native', operation: 'edit', schema: nativeImageEditSchema },
     astra_genai_text2img: { engine: 'astra-genai', operation: 'text', schema: genaiImageSchema },
     astra_genai_edit: { engine: 'astra-genai', operation: 'edit', schema: genaiImageEditSchema },
+    gemini_image_text2img: { engine: 'gemini-image', operation: 'text', schema: geminiImageSchema },
+    gemini_image_img2img: { engine: 'gemini-image', operation: 'edit', schema: geminiEditSchema },
     gpt_image_text2img: { engine: 'gpt-image', operation: 'text', schema: text2ImageSchema },
     gpt_image_img2img: { engine: 'gpt-image', operation: 'edit', schema: img2ImgSchema },
     image_local_generate: { engine: 'zimage', operation: 'text', schema: zimageGenerateSchema },
@@ -58,10 +61,11 @@ export function parseImageArgs(tool, input) {
 }
 /** One engine's adapters, and one operation's when named, each with its parameters as JSON Schema: shared names apart from its own. */
 export function imageAdapterContracts(engine, operation) {
-    return adapterContracts('image', imageCatalog().adapters.filter(row => row.engine === engine && (!operation || row.operation === operation)), IMAGE_ADAPTERS, { engine, operation });
+    const catalog = adapterContracts('image', imageCatalog().adapters.filter(row => row.engine === engine && (!operation || row.operation === operation)), IMAGE_ADAPTERS, { engine, operation });
+    return engine === 'gemini-image' ? { ...catalog, gemini: GEMINI_IMAGE_SPECS } : catalog;
 }
 export function imageCatalog() {
-    return { version: 1, revision: '2026-10-18',
+    return { version: 1, revision: '2026-12-13', gemini: GEMINI_IMAGE_SPECS,
         adapters: Object.entries(IMAGE_ADAPTERS).map(([tool, entry]) => ({ tool, engine: entry.engine, operation: entry.operation, fields: fields(entry.schema) })),
         genai: { edits: ['img2img', 'inpaint'], sourceImages: 1, steps: [1, 12], promptExtend: 'Optional shared-LLM rewrite; failures use the original prompt. Keep false for precise reference instructions.', note: 'Use GPT Image 2 for readable text. No multi-image fusion.' },
         nativeH3Image: { engine: 'astra-genai-native', model: GENAI_H3_IMAGE_MODEL, profile: GENAI_H3_IMAGE_MODEL, protocol: 'common-generation',

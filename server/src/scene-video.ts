@@ -18,7 +18,7 @@ import type { ImageBinding, ImageReference } from './video-image-inputs.js';
 import { verifyImageFile } from './image-media.js';
 import { HOSTED_VIDEO_ROUTES } from './hosted-video-routes.js';
 import { astraGenaiBaseUrl, requestGenai } from './astra-genai-client.js';
-import { FRAME_FIELDS, requiredCharacters, sceneInputCapabilities, VIDEO_ADAPTERS } from './video-registry.js';
+import { takesOpeningGuide, FRAME_FIELDS, requiredCharacters, sceneInputCapabilities, VIDEO_ADAPTERS } from './video-registry.js';
 import { currentSceneVoice } from './video-voice.js';
 
 const load = createRequire(import.meta.url);
@@ -54,7 +54,7 @@ export function sceneCoverage(members: Record<string,unknown>[], scene: Partial<
 
 interface TimelineOptions {
   namedReferencesOnly?:boolean; guideMode?:'composition'|'background'; guideLimit?:number;
-  orderedGuides?:{limit:number; adapter:'seedance'|'higgsfield'}; referenceOnlyGuides?:boolean;
+  orderedGuides?:{limit:number; adapter:'seedance'|'higgsfield'|'gemini-omni'}; referenceOnlyGuides?:boolean;
   concise?:boolean; bindSingleShotDialogue?:boolean; untimedH3?:boolean;
   /** Amplitude words of the selected model for a micro camera move. */
   cameraWording?:string;
@@ -211,10 +211,10 @@ export function compileSceneTimeline(raw: Record<string, unknown>[], scene: Part
       const file = path.resolve(episode,'storyboard',frame.path);
       return statSync(file,{throwIfNoEntry:false})?.isFile() ? [{member,index,order,frame,relativePath:frame.path,file:realpathSync(file)}] : [];
     }));
-    // Seedance sends every projected reference entry and one optional opening frame.
+    // Seedance and Gemini Omni send every projected reference entry and one optional opening frame.
     // Higgsfield reuses a media slot for the same path and provider role.
-    const seedance = options.orderedGuides.adapter === 'seedance';
-    const occupied = seedance
+    const orderedList = options.orderedGuides.adapter !== 'higgsfield';
+    const occupied = orderedList
       ? [...projectedReferences(images, shotIds[0]), ...images.filter(image => temporal(image) && image.role === 'start').slice(0,1)]
       : images;
     const files = occupied.map(image => image.path);
@@ -222,7 +222,7 @@ export function compileSceneTimeline(raw: Record<string, unknown>[], scene: Part
       pictureIdentities(paths:Iterable<string>):Map<string,string>};
     const identities = candidates.length ? pictureIdentities([...files,...candidates.map(row=>row.file)]) : new Map<string,string>();
     const used = new Set(files.map(file=>identities.get(file)));
-    const count = seedance ? occupied.length : new Set(occupied.map(image => (temporal(image) ? image.role : 'reference') + ':' + image.path)).size;
+    const count = orderedList ? occupied.length : new Set(occupied.map(image => (temporal(image) ? image.role : 'reference') + ':' + image.path)).size;
     let remaining = Math.max(0, options.orderedGuides.limit - count);
     for (const {member,index,order,frame,relativePath,file} of candidates.sort((a,b) => Number(!!(b.frame.required || b.frame.cameraAnchor))-Number(!!(a.frame.required || a.frame.cameraAnchor)))) {
       if (!remaining) break;
@@ -433,7 +433,7 @@ export function mapSceneInputs(request: SceneRequest, tool: string, model?: stri
       missing.push({input:'image',shotId:p.shotId,frame:p.frame,path:p.path,role:p.role,reason:'The last-image slot requires an opening image'});
       continue;
     }
-    const endpoint = p.role === 'start' && p.frame === 0 && (caps.openingImage || VIDEO_ADAPTERS[tool]?.voice === 'reference') ||
+    const endpoint = p.role === 'start' && p.frame === 0 && (caps.openingImage || takesOpeningGuide(tool)) ||
       p.role === 'end' && p.frame === request.frameCount - 1 && caps.endingImage;
     if (caps.timedImages || endpoint && (p.strength === undefined || p.strength === 1)) continue;
     missing.push({ input:'image', shotId:p.shotId, frame:p.frame, role:p.role, path:p.path, reason:'No temporal image slot at this frame' });
@@ -456,12 +456,12 @@ export function mapSceneInputs(request: SceneRequest, tool: string, model?: stri
   }
   for (const p of refs) {
     if (request.sceneMode) continue;
-    if (p.reference?.scope === 'shot_guide' && VIDEO_ADAPTERS[tool]?.voice === 'reference' && tool !== 'astra_genai_msr' && (request.shots.length === 1 || request.modelPacedCuts)) continue;
+    if (p.reference?.scope === 'shot_guide' && takesOpeningGuide(tool) && tool !== 'astra_genai_msr' && (request.shots.length === 1 || request.modelPacedCuts)) continue;
     if (request.shots.length > 1 && !caps.shotScopedReferences && p.reference?.scope !== 'scene') {
       missing.push({input:'reference', shotId:p.shotId, frame:p.frame, path:p.path, role:p.role, reason:'Subject/reference slots apply across the whole generation'});
       continue;
     }
-    if (p.frame === 0 && (assets || VIDEO_ADAPTERS[tool]?.voice === 'reference' && (p.strength ?? 1) === 1)) continue;
+    if (p.frame === 0 && (assets || takesOpeningGuide(tool) && (p.strength ?? 1) === 1)) continue;
     if (tool === 'astra_genai_img2video' && model === 'ltx-2.5-22b-distilled' && p.frame === 0) continue;
     missing.push({ input:'reference', shotId:p.shotId, frame:p.frame, path:p.path, role:p.role, reason:'No compatible subject/reference slot with this frame scope' });
   }
@@ -496,7 +496,7 @@ export function sceneImageBindings(request: SceneRequest, tool: string, bindings
     const image = endpoint ? request.images.find(p => p.path === binding.path && p.frame === (binding.id === 'start' ? 0 : request.frameCount - 1))
       : index >= 0 ? refs.splice(index, 1)[0] : undefined;
     if (!image) return binding;
-    const listReference = VIDEO_ADAPTERS[tool]?.voice === 'reference' && tool !== 'astra_genai_msr';
+    const listReference = takesOpeningGuide(tool) && tool !== 'astra_genai_msr';
     const parameter = listReference ? 'referenceImagePaths[' + slot++ + ']'
       : endpoint && tool === 'astra_genai_msr' ? 'references[' + slot++ + '].imagePath'
       : endpoint ? FRAME_FIELDS[tool]?.[binding.id === 'start' ? 0 : 1]
@@ -593,7 +593,7 @@ export function bindSceneAdapter(request: SceneRequest, tool: string, model: str
   });
   // Subject assets go through the shot binder, which attaches the same ordered
   // reference descriptions and preserve/avoid instructions to the provider prompt.
-  const projected = { ...visual, frames: { mode:assets || VIDEO_ADAPTERS[tool]?.voice === 'reference' ? 'reference' : end ? 'first_last' : 'first', start:start?.path, end:end?.path }, references,
+  const projected = { ...visual, frames: { mode:assets || takesOpeningGuide(tool) ? 'reference' : end ? 'first_last' : 'first', start:start?.path, end:end?.path }, references,
     bg:start?.path, imagePair:undefined, lastImagePath:undefined };
   if (caps.timedImages || assets || !request.images.length) {
     const fields = ['images','keyframes','sourceImagePath','lastImagePath','imagePath','imageUri','lastFramePath',

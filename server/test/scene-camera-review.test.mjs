@@ -220,6 +220,9 @@ test('scene camera prompts keep the move in its setup, separate lettering from s
   const prompt = '[Shot 1] The label reads "Keys".\n[Shot 2] Follow Mina to the tray. Mina says “Past the pillar.”\n[Shot 3] Ari replies 「Here it is.」';
   const check = text => assertCameraPrompt(scene,cards,text);
   check(prompt);
+  check(prompt.replace('Mina says','Mina pockets the key and says'));
+  check(prompt.replace('The label reads "Keys".','The panel has two lines, “Keys”, then “Here it is.”.'));
+  assert.throws(()=>check(prompt.replace('The label reads "Keys".','The panel has two lines, “Keys”, “Doors”. A guest says “Wait!”')),/scene_camera_speech/);
   cards[1].visual = {guideFrames:[{cameraAnchor:'end'}]};
   assert.throws(()=>check(prompt.replace('Ari replies','Open on {tray-guide-1.image}. Ari replies')), /scene_camera_anchor_owner/);
   assert.throws(()=>check(prompt.replace('[Shot 3]', 'Mina adds "Look again."\n[Shot 3]')), /scene_camera_speech/);

@@ -1,11 +1,11 @@
 # MiniMax H3 and FastH3: what the sources recommend
 
 Read this when the saved video model is gateway MiniMax H3 (`astra_genai_scene`), hosted MiniMax H3 (`minimax_reference`), or the local
-FastH3 Omni build (`fasth3_omni_reference`) and a scene has two or more characters. The
+MiniMax H3 REF2VA or FastH3 Omni pack (`fasth3_omni_reference`) and a scene has two or more characters. The
 planner writes the scene prompt. This page says what the published sources show inside the
 limits, what the planner writes for this family and what was tested.
 
-On a shot-video board (`STORY.shotVideoVersion`) the shot is the generation unit: the scene carries no prompt, parts, pacing, opening picture, opening positions, `referenceContinuity` or camera rows, and each shot states its camera work, three states and pictures, may keep a prompt of its own, and is planned as its own call. There the shot's lines, or a longer staged action it states as `duration`, pace its own call in place of `h3Pacing`, and its stated action is sent without the cue sentences an earlier call left on its performance events. The composed prompt of such a call opens on the shot's camera work and words it once: the hold, or the move with its guide pictures, is the first sentence, and the shot paragraph does not repeat it. A prompt saved on the shot is sent as written. This page describes a board that plans one call per scene or part; see [Shot video](../../storyboard/references/scenes-schema.md#shot-video-storyshotvideoversion-1) for what moves to the shot.
+On a [version 2 shot-video board](../../storyboard/references/scenes-schema.md#continuous-shots), one uninterrupted camera run of up to 14 seconds is one shot and one call. Keep the performance in `moments` with ordered descriptions and the necessary pictures. Give the run one duration and leave times off the pictures. The planner derives the request length from the performance. State a longer staged `duration` on the shot. Keep each gesture and voice cue beside the corresponding spoken turn. Check the final plan for ordered pictures, action and closing state even with a saved prompt. Both versions of `STORY.shotVideoVersion` keep camera work, opening positions, reference pictures and the optional prompt on the shot. Instructions for scene or part requests, including `h3Pacing` and `referenceContinuity`, apply only to boards without the marker.
 
 For gateway H3, the planner reads the same ordered shot direction as the other scene adapters.
 It sends one scene duration, the opening and closing compositions as untimed references, and
@@ -50,7 +50,7 @@ Whether the local build renders 362 frames as asked was not tested.
 
 ## What the planner writes
 
-- FastH3: pictures are `<Picture N>` and voices `<Audio N>`. A turn reads
+- Local MiniMax H3 REF2VA and FastH3: pictures are `<Picture N>` and voices `<Audio N>`. A turn reads
   `<Subject 1> (name, <Picture 1>, <Audio 1>) (S1) says <d>[Language] …</d>`, and
   `Hard cut to the next camera setup.` separates shots.
 - Hosted H3: references are `reference image N` and `reference audio N`. A turn reads

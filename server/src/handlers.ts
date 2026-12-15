@@ -9,9 +9,11 @@ import { generateStableAudio } from './stable-audio-mlx.js';
 import { MUSIC_ADAPTERS, musicCatalog, musicAdapterContracts } from './music-registry.js';
 import { planAceMusic, aceMusicRoute, executeMusic, musicStatus, resumeMusic } from './music-routing.js';
 import { generateLyriaSong, generateElevenMusic } from './music-song-client.js';
+import { generateGeminiImage, geminiImageSchema, geminiEditSchema } from './gemini-image.js';
 import { IMAGE_ADAPTERS, imageCatalog, imageAdapterContracts } from './image-registry.js';
 import { planImage, imagePlanSummary, executeImage, routeLegacyImage, imageStatus } from './image-routing.js';
 import { videoStatus } from './video-routing.js';
+import { previewVideoGroups, applyVideoGroups } from './camera-groups.js';
 import { planManagedVideo, executeVideo, routeLegacyVideo, approveVideo, videoPlanSchema } from './video-routing.js';
 import { VIDEO_ADAPTERS, videoCatalog, videoAdapterContracts } from './video-registry.js';
 import { routeSpeech, speechRouteSchema, speechCatalog, planSpeech, executeSpeechPlan, speechStatus } from './tts-routing.js';
@@ -145,7 +147,9 @@ function elevenlabsMeta(result: {
 
 /** A vendor result as a tool result; terminal tells video_execute that no job is left running. */
 function vendorReport(result: VendorResult): ToolResult {
-  return result.success ? text(JSON.stringify(result)) : { ...text(result.error, true), terminal: result.terminal };
+  return result.success ? {...text(JSON.stringify(result)), ...(typeof result.meta.usageUsd === 'number' ? {usageUsd:result.meta.usageUsd} : {})}
+    : { ...text(result.error + (result.providerId ? '\nProvider ID: ' + result.providerId + ' (terminal=' + result.terminal + ')' : ''), true),
+      terminal:result.terminal, ...(result.providerId ? {providerId:result.providerId} : {}) };
 }
 function seedanceMeta(result: {
   model?: string;
@@ -851,6 +855,8 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
   },
 
   // ── image generation (OpenAI GPT Image) — returns base64 image block + summary text ──
+  gemini_image_text2img: args => generateGeminiImage(geminiImageSchema.parse(args)),
+  gemini_image_img2img: args => generateGeminiImage(geminiEditSchema.parse(args)),
   gpt_image_text2img: async (args) => {
     const request = parseArgs(image.text2ImageSchema, args);
     // Refuse before the paid call: the save never replaces an earlier file.
@@ -1778,6 +1784,8 @@ ROUTES.video_catalog = async args => {
   const catalog = !engine ? videoCatalog() : engine === LOCAL_DESKTOP_ENGINE && !operation ? await localDesktopCatalog() : videoAdapterContracts(engine, operation);
   return text(JSON.stringify(catalog, null, 2));
 };
+ROUTES.video_group_preview = async args => text(JSON.stringify(previewVideoGroups(args), null, 2));
+ROUTES.video_group_apply = async args => text(JSON.stringify(applyVideoGroups(args), null, 2));
 ROUTES.video_plan = async args => {
   const input = videoPlanSchema.parse(args);
   try { return text(JSON.stringify(await planManagedVideo(input), null, 2)); }

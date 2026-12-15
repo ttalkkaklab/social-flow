@@ -1,9 +1,10 @@
 (function (root) {
 'use strict';
-// An action scene shows each exchange on three kinds of shot (user directive 2026-12-10): the move
+// An exchange shows three phases (user directive 2026-12-10): the move
 // starting, the change it makes (the blow landing, the ball caught) and the reaction (the face, the
 // body hitting the table). The scene plans them as picture beats carrying `action: {exchange, phase}`,
-// so each phase has its own card, its own opening picture and its own reference in the video request.
+// and a shot-video v2 card can show several phases on one camera run.
+const moments = () => typeof module === 'object' && module.exports ? require('./shot-moments.js') : root.SHOT_MOMENTS;
 
 const PHASES = ['start', 'change', 'reaction'];
 const IMAGE_WORDS = {
@@ -43,8 +44,8 @@ function structureProblem(scene) {
 /** The shots of an exchange cut in the order of its beats: a card that shows an earlier phase never follows a later one. */
 function orderProblem(scene, cards) {
   const beats = planned(scene), last = new Map();
-  for (const card of cards.filter(main)) {
-    const at = beats.findIndex(beat => beat.key === card.pictureBeat);
+  for (const card of cards.filter(main)) for (const key of moments().keys(card)) {
+    const at = beats.findIndex(beat => beat.key === key);
     if (at < 0) continue;
     const {exchange, phase} = beats[at].action, earlier = last.get(exchange);
     if (earlier && at < earlier.at)
@@ -162,7 +163,7 @@ function sceneIssue(scene, cards, story) {
   }
   if (decision === true) {
     if (oneTake) return issue('action_one_take', takeWords);
-    return issue('action_exchange_required', 'stages action. Plan each exchange in pictureBeats as three beats in order, each with action {exchange, phase}: "start" (the move begins), "change" (the instant of contact) and "reaction" (its visible result). story_shot completeScene then adds their shots.');
+    return issue('action_exchange_required', 'stages action. Plan each exchange in pictureBeats as three beats in order, each with action {exchange, phase}: "start" (the move begins), "change" (the instant of contact) and "reaction" (its visible result). Assign the moments to camera runs on a v2 board. Older boards use story_shot completeScene.');
   }
   if (decision === undefined) {
     const words = actionWords(directionTexts(scene, cards));
@@ -195,7 +196,7 @@ function phaseOf(scene, card) {
 
 /** Planned phases that no card shows yet. */
 function missingShots(scene, cards) {
-  return planned(scene).filter(beat => !cards.some(card => main(card) && card.pictureBeat === beat.key))
+  return planned(scene).filter(beat => !cards.some(card => main(card) && moments().keys(card).includes(beat.key)))
     .map(beat => `${beat.action.exchange} ${beat.action.phase} (${beat.key})`);
 }
 
@@ -203,7 +204,7 @@ function missingShots(scene, cards) {
 function spans(scene, cards) {
   return exchanges(scene).flatMap(({key, beats}) => {
     const keys = new Set(beats.map(beat => beat.key));
-    const at = cards.flatMap((card, index) => main(card) && keys.has(card.pictureBeat) ? [index] : []);
+    const at = cards.flatMap((card, index) => main(card) && moments().keys(card).some(beat => keys.has(beat)) ? [index] : []);
     return at.length ? [{key, from:Math.min(...at), through:Math.max(...at)}] : [];
   });
 }
@@ -238,7 +239,11 @@ function partProblem(scene, cards) {
 /** Each exchange with the card and picture of every phase, for storyboard_read and the plan report. */
 function coverage(scene, cards) {
   return exchanges(scene).map(({key, beats}) => ({exchange:key, phases:beats.map(beat => {
-    const card = cards.find(row => main(row) && row.pictureBeat === beat.key);
+    const card = cards.find(row => main(row) && moments().keys(row).includes(beat.key));
+    if (card?.moments) {
+      const frames = moments().phases(scene, card).filter(p => p.beat === beat.key);
+      return {phase:beat.phase,beat:beat.key,shotId:card.id,image:frames[0]?.image ?? null,moments:frames};
+    }
     return {phase:beat.phase, beat:beat.key, shotId:card?.id ?? null, image:card?.referenceImage ?? null};
   })}));
 }
@@ -249,7 +254,7 @@ function advice(scene, cards) {
   const issue = sceneIssue(scene, cards);
   if (issue) lines.push(issue.what);
   const missing = missingShots(scene, cards);
-  if (missing.length) lines.push(`Scene ${scene.no} has no shot for ${missing.join(', ')}. Run story_shot completeScene before its shot images.`);
+  if (missing.length) lines.push(`Scene ${scene.no} has no shot for ${missing.join(', ')}. Group the missing beats into camera runs before drawing their pictures.`);
   if (staged(scene) === false) {
     const words = actionWords(directionTexts(scene, cards));
     if (words.length) lines.push(`Scene ${scene.no} is declared without staged action and describes ${quoted(words)}. Its impact and reaction reach the video model as words only.`);

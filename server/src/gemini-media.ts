@@ -1,0 +1,83 @@
+import { readFileSync, statSync } from 'node:fs';
+import { z } from 'zod';
+import { requireGeminiKey } from './config.js';
+import { imageMetadata } from './image-media.js';
+import { VendorHttpError } from './vendor-video.js';
+
+const geminiOrigin = 'https://generativelanguage.googleapis.com/v1beta';
+const inlineLimit = 20_000_000; // Plugin ceiling for the complete inline JSON request.
+export const geminiInteraction = z.object({
+  id: z.string().min(1), model: z.string().optional(), status: z.string(),
+  usage: z.record(z.unknown()).optional(),
+  steps: z.array(z.object({ type:z.string(), content:z.unknown().optional() })).optional(),
+});
+export type Interaction = z.infer<typeof geminiInteraction>;
+
+export function geminiInputs(paths: string[], prompt?: string) {
+  let bytes = Buffer.byteLength(prompt ?? '');
+  const pictures = paths.map(file => {
+    bytes += 4 * Math.ceil(statSync(file).size / 3);
+    if (bytes > inlineLimit) throw new Error('gemini_input_too_large: reduce inline inputs to fit 20 MB');
+    const data = readFileSync(file);
+    return { type:'image', mime_type:imageMetadata(data).mimeType, data:data.toString('base64') };
+  });
+  return prompt === undefined ? pictures : [...pictures, { type:'text', text:prompt }];
+}
+
+export function geminiJson(body: object) {
+  const json = JSON.stringify(body);
+  if (Buffer.byteLength(json) > inlineLimit) throw new Error('gemini_input_too_large: reduce inline inputs to fit 20 MB');
+  return json;
+}
+
+// Never forward the key to a URI supplied by a response, or retry a paid POST.
+export async function geminiRequest(resource: string, body?: string): Promise<Response> {
+  const key = requireGeminiKey();
+  const download = resource.endsWith(':download?alt=media');
+  let response = await fetch(geminiOrigin + '/' + resource, {
+    method: body ? 'POST' : 'GET', body, redirect:download ? 'manual' : 'error', signal:AbortSignal.timeout(300_000),
+    headers:{ 'x-goog-api-key':key, 'Content-Type':'application/json', 'Api-Revision':'2026-05-20' },
+  });
+  // Files can redirect to signed storage. Only the first request carries the API key.
+  if (download && [301,302,303,307,308].includes(response.status)) {
+    const target = new URL(response.headers.get('location') ?? '', geminiOrigin);
+    if (target.protocol !== 'https:' || target.username || target.password || target.port ||
+        !/\.(googleapis|googleusercontent)\.com$/.test(target.hostname)) throw new Error('Unexpected Gemini download redirect');
+    response = await fetch(target, {method:'GET', redirect:'error', signal:AbortSignal.timeout(300_000)});
+  }
+  if (!response.ok) {
+    const status = response.status;
+    const details = await response.json().catch(() => null) as {error?:{message?:unknown}} | null;
+    const message = String(details?.error?.message ?? '').replaceAll(key, '[redacted]').slice(0, 350);
+    throw new VendorHttpError('Gemini HTTP ' + status + ': ' + message, status,
+      status >= 400 && status < 500 && ![408,409,425,429].includes(status));
+  }
+  return response;
+}
+
+const geminiPart = z.object({ type:z.string(), mime_type:z.string().optional(), data:z.string().optional(), uri:z.string().optional() });
+export function geminiOutput(result: Interaction, type: 'video' | 'image') {
+  // The request and intermediate thoughts can also contain media. Only model output is deliverable.
+  const parts = (result.steps ?? []).filter(step => step.type === 'model_output')
+    .flatMap(step => z.array(geminiPart).parse(step.content)).filter(item => item.type === type);
+  if (parts.length !== 1) throw new Error('Expected one Gemini ' + type + ' output, received ' + parts.length);
+  return parts[0];
+}
+
+export interface GeminiRates { input:number; text:number; media:number }
+/** Standard USD per million tokens. Keep the reservation if the provider omits the modality split. */
+export function geminiUsageUsd(usage: unknown, type: 'image' | 'video', rates: GeminiRates) {
+  const count = z.number().int().nonnegative();
+  const parsed = z.object({total_input_tokens:count, total_output_tokens:count, total_thought_tokens:count.default(0),
+    output_tokens_by_modality:z.array(z.object({modality:z.string(), tokens:count}))}).safeParse(usage);
+  if (!parsed.success) return;
+  const u = parsed.data;
+  let media = 0, text = 0;
+  for (const row of u.output_tokens_by_modality) {
+    if (row.modality.toLowerCase() === type) media += row.tokens;
+    else if (row.modality.toLowerCase() === 'text') text += row.tokens;
+    else return;
+  }
+  if (!media || media + text !== u.total_output_tokens) return;
+  return (u.total_input_tokens * rates.input + media * rates.media + (text + u.total_thought_tokens) * rates.text) / 1e6;
+}

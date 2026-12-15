@@ -52,7 +52,7 @@ and inspect actual source images together before video generation. Different cam
 labels or filenames do not establish different pictures.
 
 Choose boundaries when an action, discovery, relationship or emotional state changes.
-Cut when a different character speaks. The new shot can show the listener or a shared action when that carries the reply.
+A reply can play in the same camera run. Cut when a new view of the listener or shared action carries the change.
 Consecutive lines by one character can play over one coherent action. Follow
 [dialogue coverage](dialogue-coverage.md): choose who speaks in each setup,
 then choose its size and angle. Use speaker-facing OTS/reverse when a face carries the change and keep
