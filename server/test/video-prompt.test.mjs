@@ -175,6 +175,8 @@ test('cameraDrift names a hand-written prompt that drops or locks the board move
   assert.equal(cameraDrift('Keep close camera and clean image.', 'zoom in'), 'missing');
   assert.equal(cameraDrift('The camera does not move. Then the camera approaches the card.', 'dolly in'), null);
   assert.equal(cameraDrift('Static camera.', 'static'), null);
+  assert.equal(cameraDrift('Follow directly from the preceding clause in the same voice and posture.', 'static'), null);
+  assert.equal(cameraDrift('Follow the departing guest through the hall.', 'static'), 'contradicted');
   assert.equal(cameraDrift('The camera pans left.', 'pan right'), 'contradicted');
   assert.equal(cameraDrift('Pan right to the cafe counter.', 'pan right'), null);
   assert.equal(cameraDrift('She says "the camera pans right." She walks toward the camera.', 'pan right'), 'missing');

@@ -5,12 +5,14 @@ import { z } from 'zod';
 import * as seedance from './seedance-client.js';
 import * as astra from './astra-video-client.js';
 import { GENAI_VIDEO_MODELS, genaiTextToVideoSchema, genaiImageToVideoSchema, genaiAudioToVideoSchema, genaiMsrSchema } from './astra-genai-video.js';
+import { LOCAL_H3_MODELS } from './fasth3-omni.js';
 import * as mlx from './mlx-serve-client.js';
 import { resolveVideoDuration } from './video-duration.js';
 import { HOSTED_VIDEO_ROUTES } from './hosted-video-routes.js';
 import { minimaxImg2VideoSchema, minimaxReferenceSchema, MINIMAX_MODELS } from './minimax-video.js';
 import { formatReferenceLabel, promptGuidance, scenePromptProfile, sceneWritingGuide } from './scene-prompt-profile.js';
 import { GENAI_SCENE_MODELS, genaiSceneSchema, H3_FRAMES, H3_SCENE_PICTURES, LTX_SCENE_LIMITS } from './genai-scene.js';
+import { OMNI_IMAGES, OMNI_MODEL } from './gemini-omni.js';
 import { VEO_CONSTRAINTS } from './veo-video.js';
 import sceneLimits from '../../skills/_shared/genai-scene-limits.json' with { type: 'json' };
 export { referenceLabel } from './scene-prompt-profile.js';
@@ -28,6 +30,7 @@ const seedanceSlots = Object.entries(seedance.SEEDANCE_MODEL_SPECS).map(([model,
  * this one table; each number is the limit its adapter's schema enforces (video-registry.test.mjs compares them).
  */
 const PICTURE_INPUTS = {
+    gemini_omni_img2video: OPENING_ONLY, gemini_omni_reference: { '*': guided(OMNI_IMAGES) },
     seedance_img2video: OPENING_ONLY, minimax_img2video: OPENING_ONLY, heygen_img2video: OPENING_ONLY, veo_img2video: OPENING_ONLY,
     seedance_reference: { '*': guided(Math.min(...seedanceSlots.map(([, slots]) => slots))), ...Object.fromEntries(seedanceSlots.map(([model, slots]) => [model, guided(slots)])) },
     astra_genai_scene: {
@@ -67,9 +70,9 @@ const MINIMAX = { modelConstraints: { models: Object.keys(MINIMAX_MODELS), note:
 const HEYGEN = { modelConstraints: { models: ['heygen-video-1'], note: 'HeyGen Video 1, a MiniMax H3 post-train. 480p/768p, 5-15 s with prompt enhancement disabled, native audio always on. Files upload to /v3/assets first. Reference mode accepts up to three independently numbered audio assets. Review the generated voice against its recording. The start picture rides last, unpinned.' } };
 const LOCAL_NOTES = {
     ltx_video_generate: 'LTX 8k+1 frames; MLX-Serve backend.',
-    fasth3_omni_reference: '8 steps; 9 images, 3 videos, 3 audios, 12 total; visual reference required; 256 MiB RGB cap; no exact speech preservation.',
+    fasth3_omni_reference: 'FastH3 Omni uses 8 steps. MiniMax H3 REF2VA uses 16–50 steps (default 30). 9 images, 3 videos, 3 audios, 12 total; visual reference required; 256 MiB RGB cap; no exact speech preservation.',
 };
-const local = (tool) => ({ modelConstraints: { frames: LOCAL_VIDEO_MODELS[tool].frames, note: LOCAL_NOTES[tool] } });
+const local = (tool) => ({ modelConstraints: { ...(tool === 'fasth3_omni_reference' ? { models: LOCAL_H3_MODELS } : {}), frames: LOCAL_VIDEO_MODELS[tool].frames, note: LOCAL_NOTES[tool] } });
 /** Schemas and model constraints remain owned by adapters, never copied into a second validator. */
 export const VIDEO_ADAPTERS = Object.freeze({
     seedance_text2video: entry('seedance', 'byteplus', 'text', seedance.seedanceText2VideoSchema, SEEDANCE),
@@ -113,7 +116,7 @@ export const VIDEO_ADAPTERS = Object.freeze({
     // A storyboard scene on the GenAI engine: one scene-mode request through the common API (user directive 2026-11-25).
     astra_genai_scene: reference('astra-genai', 'genai-generations', genaiSceneSchema, { sceneRoute: true, pinnedVoices: { 'ltx-2.5-22b-distilled': 2, 'minimax-h3': 2 }, voiceOnSubjects: true, modelConstraints: {
             models: GENAI_SCENE_MODELS,
-            note: 'One POST /v1/generations mode:"scene" request per storyboard scene. The prompt names its inputs with placeholders and the gateway numbers them; /v1/generations/validate confirms the numbering, frames and cuts before approval and before submission. Production: pictures of at most two speaking people and two character images total; a silent person reaches the clip through the shot pictures. LTX: 1..4 subject images including objects, one background, two voices on the first two subjects, at most 8 shots and 361 frames. Cuts are paced by the model; the opening picture is reproduced and a later shot picture only guides. The clip is rendered on the 8k+1 grid and cut back to the storyboard frames. H3 uses up to nine pictures including shot compositions, two voices, runs at 24 fps on the 17k+5 grid, and renders 124..345 frames.'
+            note: 'One POST /v1/generations mode:"scene" request per shot on shot-video boards or per legacy scene or part. The prompt names its inputs with placeholders and the gateway numbers them; /v1/generations/validate confirms the numbering, frames and cuts before approval and before submission. Two character pictures total. Reserve faces for speakers first, then silent leads. A spare slot can carry a sheet or rear view. The opening pictures carry any remaining people. LTX: 1..4 subject images including objects, one background, two voices on the first two subjects, at most 8 shots and 361 frames. Cuts are paced by the model; the opening picture is reproduced and a later shot picture only guides. The clip is rendered on the 8k+1 grid and cut back to the storyboard frames. H3 uses up to nine pictures including shot compositions, two voices, runs at 24 fps on the 17k+5 grid, and renders 124..345 frames.'
         } }),
     astra_genai_msr: reference('astra-genai', 'genai-generations', genaiMsrSchema, { pinnedVoices: 2, voiceByBackend: true, modelConstraints: {
             note: 'Server-selected MSR deployment; no model parameter. 1..5 PNG/JPEG references: up to four subjects plus one background. Width/height multiples of 64; 8k+1 frames in 25..361. Speech and effects are rendered natively; an optional character voice sample on subject 1 or 2 sets the timbre of that speaker, and the dialogue goes in the prompt.'
@@ -143,6 +146,10 @@ export const VIDEO_ADAPTERS = Object.freeze({
  * frame in the same request, so the start image rides as the last picture.
  */
 export const VENDOR_REFERENCE_TOOLS = ['minimax_reference', 'heygen_reference'];
+/** A guide travels in the picture list independently of whether audio samples are supported. */
+export function takesOpeningGuide(tool) {
+    return tool === 'gemini_omni_reference' || VIDEO_ADAPTERS[tool]?.voice === 'reference';
+}
 function keys(schema) {
     if (schema instanceof z.ZodEffects)
         return keys(schema.innerType());
@@ -240,8 +247,11 @@ export function videoVoiceCapabilities(tool) {
     };
 }
 export function speechVideoCapabilities(provider, model, operation, subjectReferences = false, generatedVoice = false) {
-    if (provider === 'omni' || (provider === 'veo' && !Object.hasOwn(HOSTED_VIDEO_ROUTES.veo_img2video.modelConstraints, model)) || (provider === 'seedance' && !Object.hasOwn(seedance.SEEDANCE_MODEL_SPECS, model)))
+    if (provider === 'omni' || (provider === 'gemini-omni' && model !== OMNI_MODEL) || (provider === 'veo' && !Object.hasOwn(HOSTED_VIDEO_ROUTES.veo_img2video.modelConstraints, model)) || (provider === 'seedance' && !Object.hasOwn(seedance.SEEDANCE_MODEL_SPECS, model)))
         throw new Error(`video_engine_unsupported: ${provider} ${model} cannot keep a character's voice; choose a video model again with project_manage`);
+    if (provider === 'gemini-omni')
+        return { provider, model, audioConditioning: false, lipSync: false, postLipSync: false,
+            nativeSpeech: generatedVoice, nativeVoiceover: true, evidence: 'All speech requires a generated voice on the native soundtrack. No audio inputs.' };
     if (generatedVoice)
         return { provider, model, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true,
             evidence: 'The scene opts into dialogue synthesized in the clip soundtrack. Review the words and speaker assignment.' };

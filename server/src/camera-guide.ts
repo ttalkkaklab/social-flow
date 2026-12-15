@@ -13,7 +13,7 @@ import { readImageMetadata } from './image-media.js';
 const load = createRequire(import.meta.url);
 type Card = Record<string, unknown> & {id?: unknown; scene?: number; referenceImage?: string;
   visual?: Record<string, unknown> & {guideFrames?: GuideFrame[]; stagingPreview?: {contact?: {samples?: {subjects?: Record<string, {xy?: number[]; inFrame?: boolean}>}[]}}}};
-type GuideFrame = {triggers: string[]; picture: string; cameraAnchor?: string; path?: string; derived?: boolean};
+type GuideFrame = {momentIds?:string[]; visibleSubjects?:string[]; triggers: string[]; picture: string; cameraAnchor?: string; path?: string; derived?: boolean};
 type Take = {from?: string; frames?: {start?: string; end?: string}};
 type Scene = Take & {no: number; parts?: Take[]};
 type Board = {SCENES?: Card[]; STRUCTURE?: {scenes?: Scene[]}};
@@ -105,7 +105,14 @@ export function withMicroGuides<T extends {board: Record<string, unknown>; scene
       {triggers: ['opening'], picture: 'Opening framing of the micro move', cameraAnchor: 'start', path: pair.start, derived: true},
       {triggers: ['result'], picture: 'Landing framing of the micro move', cameraAnchor: 'end', path: pair.end, derived: true}];
     // The shot's own opening guide is the same picture as one of the two anchors.
-    const kept = (visual.guideFrames ?? []).filter(frame => !frame.cameraAnchor && !(frame.triggers.includes('opening') && [pair.start, pair.end].includes(frame.path ?? '')));
+    const first = visual.guideFrames?.find(frame => frame.triggers.includes('opening') && frame.momentIds);
+    if (first) {
+      // The derived pair illustrates framing. Keep the acting order and the opening cast.
+      frames[0].momentIds = first.momentIds;
+      frames[0].visibleSubjects = first.visibleSubjects;
+    }
+    const kept = (visual.guideFrames ?? []).filter(frame => frame !== first && !frame.cameraAnchor &&
+      !(frame.triggers.includes('opening') && [pair.start, pair.end].includes(frame.path ?? '')));
     // An adapter that takes a first and a last frame reads the pair there. Every other route reads the guide frames,
     // and a pull-back still opens on its crop. A reference-mode shot keeps its own frame plan.
     const plan = visual.frames as {mode?: string; start?: string} | undefined;
@@ -113,7 +120,7 @@ export function withMicroGuides<T extends {board: Record<string, unknown>; scene
       : framePair ? {...plan, mode: 'first_last', start: pair.start, end: pair.end}
       : plan?.start === pair.end ? {...plan, start: pair.start} : plan;
     return {...card, ...(pair.guide.role === 'start' ? {referenceImage: pair.start} : {}),
-      visual: {...visual, guideFrames: [...kept, ...frames], ...(pairFrames ? {frames: pairFrames} : {})}};
+      visual: {...visual, guideFrames: first ? [frames[0], ...kept, frames[1]] : [...kept, ...frames], ...(pairFrames ? {frames: pairFrames} : {})}};
   };
   // A pull-back opens on its crop, so a scene or part that opens on that shot's picture opens on the crop too.
   const opens = (take: Take, first?: Card) => {

@@ -1,6 +1,6 @@
 # Character action, camera and cutting
 
-On a shot-video board (`STORY.shotVideoVersion`) the shot is the generation unit: the scene carries no prompt, parts, pacing, opening picture, opening positions, `referenceContinuity` or camera rows, and each shot states its camera work, length, three states and pictures, may keep a prompt of its own, and is planned as its own call. There a move is written on its shot with `shot_icons` `move`, and each phase of an exchange is its own call. This page describes a board that plans one call per scene or part; see [Shot video](scenes-schema.md#shot-video-storyshotvideoversion-1) for what moves to the shot.
+On a [version 2 board](scenes-schema.md#continuous-shots), one uninterrupted camera run up to and including 14 seconds is one shot and one video call. Name its move with `shot_icons` `move`. Bind the phases of an exchange to `moments[].beatKey`. Give each phase a distinct required picture. Show the pictures in order with descriptions. An actual change of setup or time starts another shot. On version 1 each phase has its own shot. Both versions keep camera work, length, positions, pictures and the optional prompt on the shot. Scene or part requests below apply only to boards without `STORY.shotVideoVersion`.
 
 ## Contents
 
@@ -35,24 +35,25 @@ explain a choice. Scene state does not rewrite the baseline character identity.
    touched yet), `change` (the instant of contact: the blow landing, the ball caught) and
    `reaction` (its visible result on the one who received it: the face, the fall onto the
    table). Add a second `reaction` beat when the face and the landing need separate views.
-   `storyboard_shot` `completeScene` adds one card for each beat, in beat order; a write
-   or a plan that cuts a later phase ahead of an earlier one is refused (`action_order`).
+   On version 2, map the beats to ordered `moments` with distinct pictures on the same
+   shot wherever the camera continues within 14 seconds. `completeScene` checks the order
+   and coverage. Only earlier versions add one card per beat.
    A board write refuses a staged scene that lacks a whole exchange, and asks for the
    `stagedAction` decision when the scene's English direction names a blow, a throw or a
    hit. On a new board every
    scene's `videoDirection` states the decision, `false` when nothing of the kind is
-   staged, and `video_plan` waits for it (`action_decision_required`). An action scene is
-   not a one-take. Start with the geography. For a new exchange, show both characters and enough
+   staged, and `video_plan` waits for it (`action_decision_required`). On version 2 the
+   planner derives each call's action phases from its shot. Start with the geography.
+   For a new exchange, show both characters and enough
    of the floor to read their separation. Give each character a distinct silhouette
    and an opening position relative to a set landmark. Carry screen direction, gaze,
    costume and visible prop state across cuts. When the camera crosses the action
    axis, show the crossing or re-establish both positions in a wider view.
 2. Write the visible cause, response and resulting state in the existing shot
-   directions. Give each shot one main change for the viewer to read. Each phase card
-   opens on its own instant: the start card on the body committed to the move, the change
-   card on the contact itself and the reaction card on the result. Keep an exchange inside
-   one part: a part starts at an exchange's first shot or after its last reaction. Favor a
-   held frame or simple tracking while the characters move quickly. Give a reaction shot time to
+   directions. Give each change a picture that shows that instant. Keep a clear cause,
+   change and consequence together on the shot. Only an actual cut needs a new opening.
+   On older boards keep an exchange inside one part. Favor a held frame or simple
+   tracking while the characters move quickly. Give the reaction time to
    show what changed. For stylized effects, preserve a readable pose before the
    effect and a clear outcome after it.
 3. Use each reference for a specific job. Use identity images for appearance, shot
@@ -67,15 +68,15 @@ explain a choice. Scene state does not rewrite the baseline character identity.
    source in `sound`. One way to stage a stylized impact is anticipation, contact,
    a brief held pose, release, reaction and recovery. Pick the beats the shot needs.
    A short hold can reveal the silhouette before a flash or dust obscures it.
-   For one continuous exchange, carry the starting motion to just before contact.
-   Open the next shot at contact and show its immediate result. Write the two sides
-   of the cut together. If a POV matters, name the detail that puts the viewer there:
-   in a saddle POV the rider's reins or the horse's ears can move at the bottom of the frame.
+   In a continuous run, describe the contact and response in order using the shot's
+   guide pictures. If the director chooses a cut, write both sides of it together.
+   If a POV matters, name a visible cue that puts the viewer there.
+   In a saddle POV the rider's reins or the horse's ears can move at the bottom of the frame.
    Let the style guide the effect, such as a smear in animation or settling cloth
-   in live action. Set duration once for the scene or part and cue cuts by the event.
+   in live action. Set the duration on the shot for shot video. Only legacy scene requests set it on a scene or part. Cue any cut by the event.
    If two flashes interrupt the same exchange, describe what the viewer sees and
-   hears between them. Give the intervening view its own card when it reveals a
-   change of position. For a crowd shot, name who moves first and which other
+   hears between them. Picture a change of position in the next moment of the run.
+   Give an intervening view its own card when the camera cuts. For a crowd shot, name who moves first and which other
    figure reacts. Describe where the lead reappears when a passerby hides them.
 5. Give each picture a `purpose` and list the details to `preserve` or `avoid`.
    For two silent leads, declare their visual references and stage both figures

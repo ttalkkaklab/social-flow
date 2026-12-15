@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
-import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,rmSync} from 'node:fs';
+import {realpathSync,mkdtempSync,mkdirSync,writeFileSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {execFileSync,spawnSync} from 'node:child_process';
@@ -102,6 +102,9 @@ test('card assembly honors the selected scene once across observed source interv
  writeFileSync(path.join(store,'state.json'),JSON.stringify({selectedTakes:{1:item}}));
  writeFileSync(path.join(work,'segs.tsv'),shots.map((_,i)=>[i,0,source,'',''].join('\t')).join('\n'));
  assert.equal(verifyManifest(work,board,shots)[source],hash);
+ const paired={...item,source:realpathSync(source),pairFrames:48,cutFrame:24};
+ assert.equal(verifyManifest(work,board,shots,undefined,{pins:[paired]})[source],hash);
+ assert.throws(()=>verifyManifest(work,board,shots,undefined,{pins:[{...paired,cutFrame:21}]}),/group_spans/);
  delete shots[0].sound;
  assert.throws(()=>verifyManifest(work,board,shots),/scene_take_soundtrack/);
  shots[0].sound={audioSource:'video'};

@@ -204,19 +204,23 @@ def render_previz(actors, stage):
     opening, ending = poses('start'), poses('end')
     marks = {1, (scene.frame_end+1)//2, scene.frame_end}
     staging = job.get('staging') or {}
-    for keys in ([staging.get('camera', [])] + [a.get('via', []) for a in staging.get('actors', [])] + [p['keys'] for p in staging.get('props', [])]
+    # A normalized frame from the board can land a fraction of an ulp above its integer.
+    def at_frame(at):
+        return math.ceil(at * (scene.frame_end - 1) - 1e-7)
+
+    for keys in ([staging.get('camera', [])] + [a.get(k, []) for a in staging.get('actors', []) for k in ('via', 'poses')] + [p['keys'] for p in staging.get('props', [])]
                  + [h['keys'] for a in staging.get('actors', []) for h in a.get('hands', [])]):
-        frames = [1 + math.ceil(k['at']*(scene.frame_end-1)) for k in keys]
+        frames = [1 + at_frame(k['at']) for k in keys]
         if len(frames) != len(set(frames)):
             raise ValueError('Two staging keys fall on one preview frame; separate their beats or increase preview time')
         marks.update(frames)
     routes = {a['id']: [{'at':0, **opening[a['id']]}, *a['via'], {'at':1, **ending[a['id']]}]
               for a in staging.get('actors', []) if a.get('via')}
-    camera_keys = [dict(k, at=math.ceil(k['at']*(scene.frame_end-1))/(scene.frame_end-1))
+    camera_keys = [dict(k, at=at_frame(k['at'])/(scene.frame_end-1))
                    for k in staging.get('camera', [])]
     guides_at = {}
     for mark in job.get('guideSubjects', []):
-        number = 1 + math.ceil(mark['at']*(scene.frame_end-1))
+        number = 1 + at_frame(mark['at'])
         focuses = guides_at.setdefault(number, [])
         # A visible face or hand establishes the actor in a detail shot.
         detailed = {detail['actor'] for detail in [*mark.get('regions', []), *mark.get('hands', [])]}
@@ -254,6 +258,10 @@ def render_previz(actors, stage):
                             (q['rotationZDeg']-p['rotationZDeg'])*t}
         for aid, route in routes.items():
             current[aid].update(sample(route, t, ['position','rotationZDeg']))
+            if t < 1:
+                for key in route[1:-1]:
+                    if t + 1e-9 >= key['at'] and 'gazeTarget' in key:
+                        current[aid]['gazeTarget'] = key['gazeTarget']
         place_actors(actors, current, end_state if t == 1 else start_state)
         if staging:
             stage.apply(actors, t, current, frame)
@@ -296,7 +304,7 @@ def render_previz(actors, stage):
         ims.media_type = 'IMAGE'
     ims.file_format = 'PNG'
     ims.color_mode = 'RGB'
-    guides = [('guide-' + str(mark['guideFrame']), 1 + math.ceil(mark['at'] * (scene.frame_end-1)))
+    guides = [('guide-' + str(mark['guideFrame']), 1 + at_frame(mark['at']))
               for mark in job.get('waypoints', [])]
     for name, frame in [('start', 1), ('middle', (scene.frame_end+1)//2), ('end', scene.frame_end), *guides]:
         scene.frame_set(frame)

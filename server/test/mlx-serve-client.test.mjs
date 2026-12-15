@@ -306,6 +306,33 @@ describe('mlx generate — mocked fetch', () => {
     }
   });
 
+  it('streams the selected MiniMax H3 REF2VA pack and muxes its native audio', async t => {
+    const { generateLocalVideo } = await import('../dist/local-video-models.js');
+    const dir = mkdtempSync(join(tmpdir(), 'mlx-ref2va-'));
+    t.after(() => rmSync(dir, {recursive:true,force:true}));
+    const image = join(dir,'reference.png');
+    execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s=64x64','-frames:v','1',image]);
+    const model = 'ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit';
+    let submitted;
+    globalThis.fetch = async (url, options) => {
+      if (String(url).endsWith('/health')) return jsonResponse(200,{ok:true});
+      if (String(url).endsWith('/v1/models')) return jsonResponse(200,{data:[{id:model,state:'ready',capabilities:['video']}]});
+      assert.ok(String(url).endsWith('/v1/video/generations'));
+      assert.ok(options.dispatcher);
+      submitted = JSON.parse(options.body);
+      const event = {type:'complete',format:'rgb8',width:256,height:256,frames:124,fps:24,
+        data:Buffer.alloc(256*256*3*124).toString('base64'),
+        audio_data:Buffer.alloc(32000*4*5).toString('base64'),audio_sample_rate:32000,audio_channels:2};
+      return new Response('data: '+JSON.stringify(event)+'\n\n',{headers:{'content-type':'text/event-stream'}});
+    };
+    const result = await generateLocalVideo('fasth3_omni_reference',{model,prompt:'Pan across <Picture 1>.',
+      referenceImagePaths:[image],width:256,height:256,outputPath:dir,filename:'clip.mp4'});
+    assert.equal(result.success,true,result.error);
+    assert.deepEqual([submitted.model,submitted.steps,submitted.ref_images.length,submitted.stream],[model,30,1,true]);
+    const tracks = execFileSync('ffprobe',['-v','error','-show_entries','stream=codec_type','-of','csv=p=0',join(dir,'clip.mp4')],{encoding:'utf8'});
+    assert.deepEqual(tracks.trim().split('\n').sort(),['audio','video']);
+  });
+
   it('keeps every requested frame when the audio track is shorter than the picture', async () => {
     const width = 256;
     const height = 256;

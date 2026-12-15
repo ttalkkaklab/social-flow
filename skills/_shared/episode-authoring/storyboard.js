@@ -31,6 +31,7 @@ function directorShot(shot) {
   // Image files, observed reference bindings and generated prompt text stay outside the approval.
   const performance = {
     openingSound: shot.openingSound || undefined,
+    ...(shot.moments ? {moments:require('../../storyboard/references/shot-moments.js').performanceMoments(shot), boundaryBefore:shot.boundaryBefore} : {}),
     guideFrames: visual.guideFrames?.map(({triggers, picture, required, cameraAnchor}) => ({triggers, picture, required, ...(cameraAnchor ? {cameraAnchor} : {})})),
     action: timing.action, visualAction: visual.action, opening: videoDesign?.before,
     designAction: videoDesign?.action, motion: videoDesign?.motion, closing: videoDesign?.after,

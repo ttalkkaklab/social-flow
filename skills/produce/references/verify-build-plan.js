@@ -18,6 +18,12 @@ function verifyManifest(work,board,scenes,format,{sourceBoard,videoWarningsAppro
       const shot=scenes.find(s=>s.id===id);
       if (take.shotIds.length>1 && (!(Number.isFinite(shot.edit?.out) && shot.edit.out>(shot.edit.in??0)) || (shot.edit.in??0)<priorEnd))
         throw new Error('scene_take_intervals: set ordered observed edit.in/out for '+id);
+      if(take.pairFrames) {
+        const second=id===take.shotIds[1];
+        const start=second?take.cutFrame:0, end=second?take.pairFrames:take.cutFrame;
+        if(Math.round((shot.edit.in??0)*24)!==start || Math.round(shot.edit.out*24)!==end)
+          throw new Error('group_spans: match the selected camera cut on '+id);
+      }
       priorEnd=shot.edit?.out??0;
       if(shot.visual?.video?.groupPlan || shot.visual?.slide || shot.visual?.reuse || ['broll','outro'].includes(shot.type))
         throw new Error('scene_take_mismatch: card '+id+' must use selected take '+take.requestId);

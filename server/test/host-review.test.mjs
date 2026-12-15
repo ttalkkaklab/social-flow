@@ -50,3 +50,53 @@ test('host review prepares locally, binds records, and refuses unsupported claim
  await assert.rejects(hostReview({...comparison,observations:[{...comparison.observations[0],reference:{...interval,end:2}}]}),/Reference observations/);
  await assert.rejects(hostReview({...record,observations:[{...record.observations[0],end:1.5}]}),/track/);
 });
+
+test('local background evidence separates motion from camera drift and refuses a verdict on weak evidence', async t=>{
+ const dir=mkdtempSync(path.join(tmpdir(),'motion-review-'));
+ t.after(()=>rmSync(dir,{recursive:true,force:true}));
+ const mediaPath=path.join(dir,'comparison.mkv');
+ // Four textured strips: the foreground and the last strip move independently.
+ // All strips share a one-pixel translation after the first frame.
+ const frames=Buffer.alloc(384*384*16);
+ for (let n=0;n<16;n++) for (let y=0;y<384;y++) for (let i=0;i<384;i++) {
+   const x=i-(n>0?1:0)-(i<96||i>=288?n*2:0)-(n===8 && i>=96 && i<192 && y<65 ? 5 : 0);
+   const tone=(x*71+y*53+(x*y)%61)&255;
+   // Slight grain in one band exercises the uncertain range around the motion threshold.
+   const grain=n>0 && i>=96 && i<192 && y>=255 ? (y%2 ? 21 : -21) : 0;
+   frames[(n*384+y)*384+i]=y>=320?90:Math.min(255,Math.max(0,tone+grain));
+ }
+ execFileSync('ffmpeg',['-v','error','-f','rawvideo','-pix_fmt','gray','-s','384x384','-r','8','-i','pipe:0','-c:v','ffv1',mediaPath],{input:frames});
+ const box=x=>({x,y:.2,width:.16,height:.45});
+ const check={label:'guests',start:0,end:2,foreground:box(.04),background:box(.29),landmark:box(.56)};
+ const request={mediaPath,mode:'video',brief:'Check the guests next to the door.'};
+ const review=await hostReview({...request,motionChecks:[check,{...check,background:box(.8)},
+   {...check,background:{...box(.29),y:.85,height:.1}},{...check,landmark:box(.8)},
+   {...check,background:{...box(.29),y:.04,height:.10}},{...check,background:{...box(.29),y:.68,height:.13}}]});
+ assert.deepEqual(review.motion.map(a=>a.signal),['possible_freeze','change_observed','inconclusive','inconclusive','inconclusive','inconclusive']);
+ assert.match(review.motion[5].reason,/Borderline/);
+ assert.match(review.motion[4].reason,/Brief change/);
+ assert.equal(review.status,'not_reviewed'); assert.equal(review.score,null);
+ assert.equal(review.motion[0].samples,16);
+ // A column of vertical stripes hides a vertical camera shift. Its texture has several exact matches.
+ const striped=path.join(dir,'stripes.mkv');
+ const drift=Buffer.alloc(frames.length);
+ for (let n=0;n<16;n++) for (let y=0;y<384;y++) for (let x=0;x<384;x++) {
+   const row=(y+(n>0?2:0))%384;
+   drift[(n*384+y)*384+x]=x>=192 && x<288 ? (x%8)*30 : frames[row*384+x];
+ }
+ execFileSync('ffmpeg',['-v','error','-f','rawvideo','-pix_fmt','gray','-s','384x384','-r','8','-i','pipe:0','-c:v','ffv1',striped],{input:drift});
+ const ambiguous=await hostReview({...request,mediaPath:striped,motionChecks:[check]});
+ assert.equal(ambiguous.motion[0].signal,'inconclusive');
+ assert.match(ambiguous.motion[0].reason,/Ambiguous landmark/);
+ // Sparse footage and touching strips. In decimal coordinates 0.1 + 0.2 is just above 0.3.
+ const sparse=path.join(dir,'sparse.mkv');
+ execFileSync('ffmpeg',['-v','error','-i',mediaPath,'-vf','fps=2','-c:v','ffv1',sparse]);
+ const limited=await hostReview({...request,mediaPath:sparse,motionChecks:[{...check,
+   foreground:{...box(.1),width:.2},background:box(.3)}]});
+ assert.equal(limited.motion[0].samples,4);
+ assert.equal(limited.motion[0].signal,'inconclusive');
+ assert.match(limited.motion[0].reason,/Too few/);
+ for(const bad of [{end:3},{start:1.9},{background:box(.04)},{landmark:box(.99)}])
+   await assert.rejects(hostReview({...request,motionChecks:[{...check,...bad}]}));
+ await assert.rejects(hostReview({...request,action:'record',motionChecks:[check]}),/require prepare/);
+});

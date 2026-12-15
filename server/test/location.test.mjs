@@ -671,6 +671,11 @@ test('sheet rigs, a wrist handover and marked set cameras survive a two-shot sto
       assert.deepEqual(src.end,rec.end);
       assert.equal(src.camera.lensMm,35);
       const directory=path.dirname(board);
+      const otherRevision=structuredClone(saved);
+      otherRevision.SB_DOC.locations[0].manifest='other-revision/location.json';
+      L.saveBoard(board,otherRevision);
+      assert.equal(ask().locationFrame.manifest,saved.SCENES[0].shot.location.manifest);
+      L.saveBoard(board,saved);
       const guides=[rec.start,rec.waypoints[2],rec.waypoints[3],rec.end];
       for(const [i,expected] of guides.entries()){
         const request=shotImageRequest({path:directory,id:'s0001',frame:'start',guideFrame:i+1});

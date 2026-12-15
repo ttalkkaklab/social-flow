@@ -91,7 +91,7 @@ export async function runVendorJob(job) {
             continue;
         if (status.state === 'failed')
             return { success: false, error: `${job.vendor} job ${id} failed: ${status.error}`, terminal: true, providerId: id };
-        return saveVendorOutput(status, target, id);
+        return saveVendorOutput(status, target, id, job.verify);
     }
     return { success: false, error: `${job.vendor} job ${id} still running after ${(maxPolls * interval) / 60_000} minutes; check it at the vendor and settle the request with video_status action:reconcile — do not resubmit`, terminal: false, providerId: id };
 }

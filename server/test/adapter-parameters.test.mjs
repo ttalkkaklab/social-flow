@@ -27,9 +27,12 @@ test('a catalog call names an engine for its parameter schemas and nothing for t
     assert.deepEqual(await read(name, {}), JSON.parse(JSON.stringify(list)), name);
   // A model family with a reference page names it on each of its rows, in the list and in an engine's answer.
   const paged = videoCatalog().adapters.filter(row => row.promptReference);
-  assert.deepEqual(paged.map(row => row.tool).sort(), ['astra_genai_img2video','astra_genai_msr','astra_genai_scene','fasth3_omni_reference','higgsfield_scene','minimax_img2video','minimax_reference','seedance_img2video','seedance_reference','seedance_text2video']);
+  assert.deepEqual(paged.map(row => row.tool).sort(), ['astra_genai_img2video','astra_genai_msr','astra_genai_scene','fasth3_omni_reference','gemini_omni_img2video','gemini_omni_reference','gemini_omni_text2video','higgsfield_scene','minimax_img2video','minimax_reference','seedance_img2video','seedance_reference','seedance_text2video']);
   for (const row of paged) assert.ok(fs.existsSync(new URL('../../' + row.promptReference, import.meta.url)), row.tool);
   assert.equal((await read('video_catalog', { engine: 'seedance', operation: 'reference' })).adapters[0].promptReference, 'skills/generate-cut-videos/references/prompt-seedance.md');
+  const banana = await read('image_catalog', { engine:'gemini-image', operation:'edit' });
+  assert.equal(banana.gemini['gemini-nano-banana-3'].referenceImages,14);
+  assert.ok(banana.adapters[0].parameters.options.properties.upscale);
   const image = await read('video_catalog', { engine: 'astra-genai', operation: 'image' });
   assert.deepEqual(image.adapters.map(adapter => adapter.tool), ['astra_genai_img2video']);
   assert.equal(image.adapters[0].parameters.common.properties.prompt.type, 'string');

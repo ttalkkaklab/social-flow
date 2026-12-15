@@ -27,7 +27,7 @@ allowed-tools: ["mcp__social-flow__location_manage", "mcp__plugin_social-flow_so
 
 # One topic to a finished local episode
 
-Coordinate three fresh host subagents in order. Dispatch the writer for the synopsis and detailed story, the director for the shot board, and the implementer for image and scene/part video prompts. Use the [episode authoring handoffs](../_shared/production-workflow.md#episode-authoring-handoffs) for the host calls, scoped packets, revision checks, and resume. Report a missing host capability against the affected role.
+Coordinate three fresh host subagents in order. Dispatch the writer for the synopsis and detailed story, the director for the shot board, and the implementer for image and video prompts. Pass `prompt_read.videoPromptScope` and the selected rows. On `shot` boards write one video prompt per generated shot, using its ID as `part`. Keep shared calls only for `scene_or_part` boards. Use the [episode authoring handoffs](../_shared/production-workflow.md#episode-authoring-handoffs) for the host calls, scoped packets, revision checks, and resume. Report a missing host capability against the affected role.
 
 Identify the user's project directory before researching or authoring. If it is unclear,
 ask for it and wait. For an unattended run, report `project_setup_required` and stop.
@@ -57,7 +57,7 @@ the question each stretch keeps open, the order of telling, who knows more and h
 ends are chosen on purpose. An unattended run records those choices in `scenario.md`.
 Apply [episode anticipation](../storyboard/references/episode-anticipation.md) during synopsis
 and storyboard authoring on every run: a concrete promise, evolving expectations, an earned
-payoff and a performed response. Repair inert joins in the scenes, not just the notes.
+payoff and a performed response. Apply the [episode question handoff](../story/synopsis-handoff.md#track-the-episode-question) on every run. Check the previous confirmed ending for a serial. Return the first unsupported excerpt to its writer or director, recheck the revision and report unresolved findings. Keep independent readings separate from editorial intent.
 Follow the viewer's question through changes inside a scene as well as between scenes.
 Use the performed event ranges and audience-only forward read in storyboard; keep
 production identities for the later source check.

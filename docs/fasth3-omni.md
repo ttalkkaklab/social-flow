@@ -1,6 +1,6 @@
-# FastH3 Omni local adapter
+# Local MiniMax H3 REF2VA and FastH3 Omni
 
-Use `fasth3_omni_reference` for FastH3 Omni and `ltx_video_generate` for LTX.
+Use `fasth3_omni_reference` for MiniMax H3 REF2VA or FastH3 Omni and `ltx_video_generate` for LTX.
 `mlx_video_generate` remains a deprecated LTX alias so saved calls and receipts
 continue to resolve. New catalog-based LTX planning selects the canonical name.
 MLX-Serve is the internal backend; `engine:"mlx"` in saved settings is unchanged.
@@ -58,7 +58,20 @@ spending reservations and duplicate protection for both models.
 
 ## Setup
 
-Run MLX-Serve with `ddalcu/FastH3-Omni-MLX-Serve-8bit` installed. Configure
+For MiniMax H3 REF2VA, check that `GET /v1/models` lists the exact ID below.
+Select the reference operation and set the separate speech engine to `none`.
+Include the words and delivery in the prompt. Voice samples guide timbre.
+
+```json
+{"engine":"mlx","model":"ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit","operation":"reference"}
+```
+
+Pass the same model ID in standalone calls. The plugin defaults to 30 steps and
+accepts 16–50 for this base pack. It requires a picture or video reference.
+First and last frame inputs and FL2VA packs are unsupported. Omitting the
+model on a standalone call still selects FastH3 Omni at 8 steps.
+
+For FastH3 Omni, run MLX-Serve with `ddalcu/FastH3-Omni-MLX-Serve-8bit` installed. Configure
 `MLX_SERVE_URL` if the service is not at `http://127.0.0.1:11234`. The adapter does
 not download models or start the application. The transformer is ~37.3 GB;
 the full pack is ~71.4 GB. Identical encoder/VAE files may be shared with the

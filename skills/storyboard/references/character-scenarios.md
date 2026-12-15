@@ -201,7 +201,10 @@ note the episode's starting/resulting state in storyboard.md when useful, not in
 identity schema. Unapproved alternatives do not establish series history.
 
 Allow a scene to hold multiple lines, multiple speakers and silence. Cut only after the
-scene reads coherently. Give the second speaker’s answer its own shot. A listener can react silently during either shot. Set dialogue `to` to the actual addressee; `audience` means a real
+scene reads coherently. On a version 2 shot-video board, keep a reply and the listener’s silent reaction
+in the same shot if the camera continues and the run fits in 14 seconds. A reverse
+angle starts a new shot. Legacy single-speaker boards give the reply its own shot.
+Set dialogue `to` to the actual addressee. `audience` means a real
 address to the viewer, not a placeholder for unknown blocking. A narrator-only explanation
 and a silent visual story are valid expressions.
 Use `to: unidentified` only for an in-world listener whose identity is unknown, such as a
@@ -280,7 +283,7 @@ order are warnings too. The rest below is recommended:
   Keep that moment together when placing a beat boundary on the board.
   `basis` is fact, interpretation or
   invented; fact/interpretation requires `claims: [N]` pointing to Verified rows.
-- `setups: [{open, pay, detail, reinterpretation}]`, 1-based beat indices, open before pay
+- `setups: [{open, pay, detail, reinterpretation, openEvent, payEvent}]` (the two optional keys select performed events in those beats), 1-based beat indices, open before pay
   (use the actual beat positions). Empty is valid without a held reveal.
 - `adaptationBoundary` for adapted stories.
 

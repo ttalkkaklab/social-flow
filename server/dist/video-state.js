@@ -22,7 +22,7 @@ function historicalSpend(episode) {
         const event = JSON.parse(line);
         if (['astra_genai_text2img', 'astra_genai_edit', 'astra_genai_image_generate', 'astra_genai_image_edit', 'astra_genai_catalog', 'astra_genai_jobs', 'astra_genai_desktop_status'].includes(event.tool))
             continue;
-        if (!/^(veo_|seedance_|omni_|mlx_video|ltx_video|ltx_api_|ltx_desktop_|minimax_|heygen_|fasth3_omni_|astra_)/.test(event.tool || ''))
+        if (!/^(gemini_omni_|veo_|seedance_|omni_|mlx_video|ltx_video|ltx_api_|ltx_desktop_|minimax_|heygen_|fasth3_omni_|astra_)/.test(event.tool || ''))
             continue;
         const price = prices.get(event.key);
         if (typeof event.quantity !== 'number' || !Number.isFinite(event.quantity) || event.quantity < 0 || price === undefined || !Number.isFinite(price))
@@ -100,9 +100,18 @@ export function videoTransaction(episode, update, openingSpendUsd) {
     fs.writeSync(fd, `${process.pid}@${os.hostname()}`);
     try {
         const file = path.join(directory, 'state.json');
-        const state = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { version: 1, openingSpendUsd: openingSpendUsd ?? historicalSpend(episode), jobs: {} };
+        const state = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { version: 1, openingSpendPending: true, jobs: {} };
         if (state.version !== 1 || !state.jobs || typeof state.jobs !== 'object' || Array.isArray(state.jobs))
             throw new Error('Invalid video state; repair explicitly');
+        // Saving camera boundaries before spending is authorized must not reconcile a zero balance.
+        if (state.openingSpendPending) {
+            if (Object.keys(state.jobs).length || Object.keys(state.copyAttempts ?? {}).length || state.openingSpendUsd !== undefined)
+                throw new Error('Invalid pending opening spend');
+            if (openingSpendUsd !== 'defer') {
+                state.openingSpendUsd = openingSpendUsd ?? historicalSpend(episode);
+                delete state.openingSpendPending;
+            }
+        }
         if (!Number.isFinite(state.openingSpendUsd ?? 0) || (state.openingSpendUsd ?? 0) < 0)
             throw new Error('Invalid opening spend');
         for (const job of Object.values(state.jobs)) {

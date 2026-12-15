@@ -260,7 +260,7 @@ what the scene was about and leaves the next thing wanted.
   then the new episode opens its own question.
 - **Plan ends before bodies.** For a run of episodes, fix each episode's opening and ending
   in two or three lines first, then fill the middle.
-- **Carry the ledger.** Record the questions an episode leaves open in the existing
+- **Carry the ledger.** Follow the [episode question handoff](../../story/synopsis-handoff.md#track-the-episode-question) to verify prior cues and distinguish immediate answers from longer arcs. Record the questions an episode leaves open in the existing
   `storyboard.md` note beside the starting and resulting state
   ([character depth](character-depth.md#carry-consequences-between-episodes)); the next
   episode reads it. No separate series file is required.

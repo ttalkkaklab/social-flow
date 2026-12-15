@@ -4,7 +4,7 @@ Run this authoring pass after `shot_dialogue` and again after camera/blocking or
 changes, before new shot images. It is part of writing, not a separate reviewer call,
 approval, score or execution gate. Requested `review-camera` adds an independent review.
 
-On a shot-video board (`STORY.shotVideoVersion`) the shot is the generation unit: the scene carries no prompt, parts, pacing, opening picture, opening positions, `referenceContinuity` or camera rows, and each shot states its camera work, length, three states and pictures, may keep a prompt of its own, and is planned as its own call. A cut between two of its shots is the editor's straight cut. This page describes a board that plans one call per scene or part; see [Shot video](scenes-schema.md#shot-video-storyshotvideoversion-1) for what moves to the shot.
+On a [version 2 shot-video board](scenes-schema.md#continuous-shots), one uninterrupted camera run of up to 14 seconds is one shot and one call. Keep the performance in `moments` with ordered descriptions and the necessary pictures. Give the run one duration and leave times off the pictures. A cut between shots is the editor’s straight cut. Both versions of `STORY.shotVideoVersion` keep camera work, opening positions, reference pictures and the optional prompt on the shot. Instructions for scene or part requests, including `h3Pacing` and `referenceContinuity`, apply only to boards without the marker.
 
 ## Contents
 
@@ -37,17 +37,15 @@ generation. A real time jump or new event can earn a cut in the same room.
    It includes every join, not just suspected mistakes. `no` is a storage locator,
    not a stable id; use `id` for edits and `playbackPosition` for order. Missing or duplicate
    ids must be resolved before an id-addressed change. Review silent actions and readable
-   two-person exchanges too. Start a new card for the next speaker. Set framing for each speaker's coverage where it cuts.
+   two-person exchanges too. In version 2 keep the same run together through a reply.
 3. For each join compare three options: hold the current frame, motivate a move/reframe,
    or cut. Choose the simplest option that carries the whole performance. Do not replace
    every cut with a complicated camera move. State what the viewer must see that the
    current frame cannot convey, or the time/place change or verified generation limit.
-   Check [dialogue coverage](dialogue-coverage.md): a different speaker’s reply starts a new shot in the same scene request. That shot's attention subject may be a meaningful action, listener, detail or space instead
-   of the speaker's face. Choose a reverse when the face carries the change; never force a two-shot or
-   relabel a visible hidden-mouth speaker as offscreen merely to reduce cuts.
-   A new spoken sentence starts a new shot, and so does every change of camera composition or shot size. Keep a sentence whole on its shot; its length is no reason to cut. A view change waits for the sentence's end or becomes a continuous move on the same shot. A glance or pause can stay in the same shot. Intentional
-   reaction shots, reveals, POVs and spatial clarification can earn a cut even with the
-   same speaker and framing.
+   Check [dialogue coverage](dialogue-coverage.md). Keep attributed lines, poses and changes of
+   shot size on one continuous route when it fits in 14 seconds. A reverse, time jump or
+   deliberate editorial reveal can earn a cut. State why in `boundaryBefore`. When timing
+   is unknown, stage the duration before confirming. Only legacy boards split by voice.
 4. Read `transitionOwner` for each boundary. At a scene boundary set the outgoing scene’s `exitTransition`. At a part boundary read its entryTransition; omitted entries join with a straight cut. Inside a generated take write the incoming shot’s `transitionCue` or its timed timeline.
    For separately assembled cards, set the join through `shot_icons.next` on the outgoing card. The tool stores it on the
    **following** shot. A plain cut needs no sentence. Any other join carries its reason in
@@ -118,13 +116,13 @@ keep a cut when its removal loses information, geography, performance or feasibl
 
 | Case | Expected decision and evidence |
 | --- | --- |
-| One student introduces a report, then announces entry in the same locked camera | Cut at the second sentence and choose the view that shows the discovery. |
-| Refusing a question, then stating a condition, same speaker and listener | Use one card for each complete spoken sentence and preserve the full answer. |
-| One long sentence runs past four seconds in a held frame | Keep it on one card. Add a card only if the composition or shot size changes. |
-| Boss confirms identity, grants permission and sends regards | Use one card per spoken sentence. A pause or departure may stay with its sentence. |
-| Two people exchange several lines in a readable two-shot | Cut at each sentence, speaker change and new setup. For an explicit one-take, resolve the script conflict before authoring. |
+| A student introduces a report, then enters in the same locked view | Keep both sentences together. Add a guide when the entrance changes the composition. |
+| Refusal followed by a condition | Keep the entire answer unless the listener's response merits a cut. |
+| A long sentence in a held frame | Check the whole delivery, including pauses. If it exceeds 14 seconds, find a natural break without dropping words. |
+| Three consecutive lines with a visible realization | Keep the lines. Use a guide for the change of expression if needed. |
+| Two people trade lines in a readable two-shot | Keep the view. Verify both speakers, native voices and the visible response. |
 | Same face/size but an offscreen sound changes its meaning | Keep an earned reaction cut when timing/viewpoint supports it; matching metadata does not mandate merging. |
-| Block then counterattack, adjacent silent beats | On a staged action scene give the block its start, contact and reaction cards, then the counterattack its own three. Elsewhere prefer continuous readable action. |
+| A runner passes a baton and the next runner pulls away | Keep a continuous tracking view together. Show the approach, exchange and result with separate pictures on the shot. |
 | Opposing OTS views have identical size and cast | Compare viewer/subject, axis, reveal and reaction; size/cast equality does not mean the same frame. |
 | Explicit time jump at the same location and with the same cast | Retain the time transition; do not merge on repeated identity. |
 | Continuous performance exceeds the selected adapter limit | Recompute overlapping action timing, then generate the scene in parts (`story_scene` `parts`) at a completed action. Keep an explicit one-take intact and report its limit with the requested duration. |
@@ -135,6 +133,7 @@ keep a cut when its removal loses information, geography, performance or feasibl
 
 ## Direct a scene camera move
 
+For `shotVideoVersion: 2`, use [continuous shots](scenes-schema.md#continuous-shots) and put the path on the shot. The example below is for older boards with scene-owned camera rows.
 On `storyboard_scene`, plan the picture beat before the shot gets an ID. The following fields belong on the same scene.
 
 ```json

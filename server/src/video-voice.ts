@@ -120,17 +120,19 @@ function msrSubject(character: Record<string, unknown>, refs: Record<string, unk
   if (sceneFace || requiredCharacters(context.shot).some(person => person.character === character.id)) {
     ownedPaths = (owned as string[]).map(file => realpathSync(path.resolve(context.episode, 'storyboard', file)));
   } else if ((declared.includes(text(character.id)) || context.sceneDirection?.openingPositions.some(p => p.character === character.id && p.images.length)) && existsSync(path.join(context.episode, 'storyboard', 'cast.json'))) {
-    const { sheetPanels, canonicalReferences } = load('../../skills/channel/references/character-panels.js') as {
-      sheetPanels(dir: string, ids: string[]): Map<string, Record<string, string>>;
-      canonicalReferences(dir: string, shotId: string, ids: string[], use: string, options: { combined: boolean }): Array<{ path: string }>;
+    const { videoPanels, canonicalReferences } = load('../../skills/channel/references/character-panels.js') as {
+      videoPanels(dir: string, ids: string[]): Map<string, { paths: Record<string, string>; folder: string }>;
+      canonicalReferences(dir: string, shotId: string, ids: string[], use: string, options: { combined: boolean; shot?: unknown }): Array<{ path: string }>;
     };
     const dir = path.join(context.episode, 'storyboard');
     // Planning rebuilt these references from this same registered owner; transport aliases no longer identify the slot.
-    const panels = sheetPanels(dir, [text(character.id)]).get(text(character.id))!;
+    const {paths, folder} = videoPanels(dir, [text(character.id)]).get(text(character.id))!;
     const combined = object(object(context.shot.visual).video).referenceLayout === 'combined';
-    const files = combined
-      ? canonicalReferences(dir, text(context.shot.id), [text(character.id)], 'video', { combined: true }).map(ref => ref.path)
-      : Object.values(panels);
+    const hasSheet = refs.some(ref => path.dirname(path.resolve(context.episode, text(ref.imagePath))) === folder &&
+      /^sheet-[a-f0-9]{64}\.png$/.test(path.basename(text(ref.imagePath))));
+    const files = combined || hasSheet
+      ? canonicalReferences(dir, text(context.shot.id), [text(character.id)], 'video', { combined, shot:combined ? undefined : context.shot }).map(ref => ref.path)
+      : Object.values(paths);
     ownedPaths = files.map(file => realpathSync(path.resolve(dir, file)));
   } else ownedPaths = Array.isArray(owned) ? owned.map(value => realpathSync(path.resolve(context.episode, 'storyboard', String(value)))) : [];
   let subject = 0, index = -1, slot = 0;

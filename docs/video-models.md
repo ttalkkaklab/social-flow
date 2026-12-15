@@ -29,10 +29,11 @@ operation and the plugin does not expose it; "—" means the vendor does not off
 | [`ltx-desktop-local`](#ltx-desktop) | `ltx_desktop_text2video` | `ltx_desktop_img2video` | `ltx_desktop_audio2video` | vendor only (Ingredients IC-LoRA) | — |
 | [`ltx-api`](#hosted-ltx-api) | vendor only | `ltx_api_img2video` | `ltx_api_audio2video` | — | retake, extend, HDR, reframe, upscale vendor only |
 | [`mlx`](#local-mlx-serve) LTX-2.5 pack | `ltx_video_generate` | `ltx_video_generate` | vendor only | — | — |
-| [`mlx`](#local-mlx-serve) FastH3 Omni | — on this pack | vendor only (FL2VA packs) | — | `fasth3_omni_reference` | — |
+| [`mlx`](#local-mlx-serve) MiniMax H3 REF2VA and FastH3 Omni | — on these packs | vendor only (FL2VA packs) | — | `fasth3_omni_reference` | — |
 | [`seedance`](#seedance-byteplus-modelark) | `seedance_text2video` | `seedance_img2video` | — | `seedance_reference` | edit, extend (`seedance_reference`, 2.5); draft vendor only |
 | [`minimax`](#minimax-hosted-video-minimax-open-platform) | vendor only | `minimax_img2video` | — | `minimax_reference` | Context-IR, 2K regeneration vendor only |
 | [`heygen`](#heygen) | vendor only | `heygen_img2video` | other HeyGen products, vendor only | `heygen_reference` | — |
+| [`gemini-omni`](research/2026-12-13-gemini-media/README.md#video-request-and-recovery) | `gemini_omni_text2video` (channel assets) | `gemini_omni_img2video` | — | `gemini_omni_reference` | edit, extend and video references vendor only |
 | [`veo`](#google-cloud-vertex-ai-veo) | `veo_text2video` | `veo_img2video` | — | `veo_reference` | `veo_extend` |
 | [`astra`](#legacy-astra-self-hosted-ltx-server) (legacy) | `astra_text2video` | `astra_img2video` | `astra_audio2video` | `astra_ic_lora` (one ingredients sheet) | `astra_keyframe_video`, `astra_ic_lora`, `astra_video_retake` |
 
@@ -52,6 +53,7 @@ field that ties a picture or a voice to a person; the prompt text does it.
 | `minimax_reference` | 9 | 3 (plugin sends none) | 3 | 12 | prompt | prompt | 3 voices, 2 characters | 2–15 s per clip, 15 s total | no | `reference image N`, `reference audio N` |
 | `heygen_reference` | 9 | 3 (plugin sends none) | 3 | 15 or 12 (vendor pages differ); plugin 12 | list order | prompt | 3 | unverified | no | `<Picture N>`, `<Audio N>` |
 | `fasth3_omni_reference` | 9 | 3 | 3 | 12 | position in `ref_images` | prompt | 3 | 2–15 s per clip, 15 s per type (plugin) | server accepts both; plugin sends no frames | `<Picture N>`, `<Video N>`, `<Audio N>`; video soundtracks take audio numbers first |
+| `gemini_omni_reference` | 6 | 0 | 0 | 6 | prompt and image order | generated from prompt | generated voice only | — | opening guide counts toward six | `Image N` |
 | `veo_reference` | 3 asset images of one subject, or 1 style image | 0 | 0 | 3 | one subject per request | none: the model voices from the prompt | model-generated voice only | — | no | none (prose) |
 | `astra_ic_lora` ingredients (legacy) | 1 sheet | — | 0 | 1 | one composite sheet | none | — | — | plugin sends none | none |
 | Desktop Ingredients IC-LoRA | 1–10 (vendor only) | — | — | — | reference sheet | none | — | — | — | `Reference sheet: … Generated video: …` |
@@ -61,7 +63,7 @@ Lanes with no reference input:
   tools, `astra_audio2video`) takes one finished soundtrack. The track supplies every voice; a face
   comes only from the start image.
 - **Image-to-video** on every engine carries a face only through the pixels of its frames.
-- **Veo** and the hosted **LTX API** have no voice-sample input at all.
+- **Gemini Omni**, **Veo** and the hosted **LTX API** have no voice-sample input at all.
 
 ## Changes made with this survey
 
@@ -899,8 +901,8 @@ Code: [`ltx-api-video.ts`](../server/src/ltx-api-video.ts),
 
 MLX-Serve is a native video server that runs on Apple silicon. The plugin sends it requests directly at
 `MLX_SERVE_URL` (default `http://127.0.0.1:11234`), plus `MLX_SERVE_API_KEY` when the server
-requires a key. Two packs are wired in: an LTX-2.5 pack through `ltx_video_generate`, and FastH3
-Omni through `fasth3_omni_reference`. Both use the saved selection `{engine:"mlx", model:"…"}` with
+requires a key. Use `ltx_video_generate` for LTX-2.5 and `fasth3_omni_reference` for MiniMax H3 REF2VA
+or FastH3 Omni. All three use the saved selection `{engine:"mlx", model:"…"}` with
 deployment `local-mlx`. The deployment is local and costs nothing per call. The plugin does not
 download weights or start the server. Setup is in [Local LTX video on Apple silicon](mlx-ltx-2.5.md)
 and [FastH3 Omni local adapter](fasth3-omni.md).
@@ -1020,7 +1022,7 @@ any model.
 | Model ID | In plugin | Notes |
 | --- | --- | --- |
 | `ddalcu/FastH3-Omni-MLX-Serve-8bit` | yes (exact ID) | 8-bit conversion of `FastVideo/FastVideo-FastH3-Omni-8-Step-V1` [4]. Pack `tasks:["ref2va"]`, 8-step PDD student. |
-| `ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit` | no | Full REF2VA base with 30 default steps and an optional `turbo` LoRA [1][5]. |
+| `ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit` | yes (exact ID) | Full REF2VA base. The plugin uses 30 steps by default and sends no Turbo LoRA. |
 | `ddalcu/MiniMax-H3-FL2VA-MLX-Serve-{8bit,4bit}` | no | Text-to-audio-video and first/last-frame keyframes, plus `chain_windows` 1–6 [1][5]. |
 | `hancheng-ai/HyperFlow-H3-Flash-{FL2VA,REF2VA}-MLX-Serve-{8bit,4bit}` | no | Few-step two-time DiT that MLX-Serve serves [1][5]. |
 
@@ -1068,7 +1070,7 @@ audio-only reference set is refused [2][6]. The plugin reports `suppliedSpeech:"
   - `prompt` (1–32,000 chars);
   - `width` and `height` (256–1536, multiples of 32, default 768×448);
   - `numFrames` (124–362, 17k+5, default 124);
-  - `steps` (exactly 8);
+  - `steps` (FastH3 Omni requires 8. MiniMax H3 REF2VA accepts 16–50 and defaults to 30);
   - `seed`;
   - `referenceImagePaths` (≤9 PNG/JPEG);
   - `referenceVideoPaths` (≤3);

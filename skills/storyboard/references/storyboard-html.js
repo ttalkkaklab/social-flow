@@ -7,7 +7,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
 
-const HELPERS = ['video-production.js', 'source-context.js', 'render-routing.js', 'motion-graphics.js', 'production-mode.js', 'structure-contract.js', 'style-samples.js', 'film-techniques.js', 'shot-direction.js', 'scene-direction.js', 'shot-video.js', 'scene-parts.js', 'review-layout.js', 'prop-continuity.js', 'prop-sheet.js', 'location-contract.js', 'location-review-runtime.js', 'location-review.css'];
+const HELPERS = ['video-production.js', 'source-context.js', 'render-routing.js', 'motion-graphics.js', 'production-mode.js', 'structure-contract.js', 'style-samples.js', 'film-techniques.js', 'shot-direction.js', 'scene-direction.js', 'shot-moments.js', 'shot-video.js', 'scene-parts.js', 'review-layout.js', 'prop-continuity.js', 'prop-sheet.js', 'location-contract.js', 'location-review-runtime.js', 'location-review.css'];
 const REVIEW_ASSETS = path.join(__dirname, '..', '..', 'channel', 'references', 'review-assets');
 const { FONT_ASSETS } = require('../../channel/references/review-fonts.js');
 const ASSETS = ['design-system.css', 'review.css', 'ttalkkak-story.svg', ...FONT_ASSETS];
@@ -36,6 +36,15 @@ function refreshHtml(template, current) {
   return replaceEditable(titled, METADATA, 'template SB_DOC block', metadata);
 }
 
+// The template and its scripts share one interface. Updating them needs no media builds.
+function reviewShell(current) {
+  const template = fs.readFileSync(path.join(__dirname, 'storyboard-html-template.html'), 'utf8');
+  const html = current == null ? template : refreshHtml(template, current);
+  const helpers = HELPERS.map(name => [name, fs.readFileSync(path.join(__dirname, name))]);
+  helpers.push(['scene-acting.js', fs.readFileSync(path.join(__dirname, '../../_shared/scene-acting.js'))]);
+  return {html, helpers};
+}
+
 // Each background sheet's own built set (SB_DOC.locations[].manifest), with its angle sheet, paths relative to the board.
 function locationSheets(win, dir) {
   const L = require('./location-assets.js');
@@ -50,9 +59,8 @@ function locationSheets(win, dir) {
 function storyboardHtml(directory, check = false) {
   const dir = path.resolve(directory);
   const target = path.join(dir, 'storyboard.html');
-  const template = fs.readFileSync(path.join(__dirname, 'storyboard-html-template.html'), 'utf8');
   const current = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : null;
-  const html = current === null ? template : refreshHtml(template, current);
+  const {html, helpers} = reviewShell(current);
   const available = ['storyboard.md', 'script.md', 'research.md', 'scenes.js'].filter(name => fs.existsSync(path.join(dir, name)));
   const win = fs.existsSync(path.join(dir, 'scenes.js')) ? require('../../autoproduce/references/cost-preview.js').readScenes(path.join(dir, 'scenes.js')) : null;
   let openingReview = {status: 'not_reviewed'};
@@ -97,7 +105,11 @@ function storyboardHtml(directory, check = false) {
   }));
   const workflowFile = path.resolve(dir, '../.work/production-workflow.json');
   const saved = fs.existsSync(workflowFile) ? JSON.parse(fs.readFileSync(workflowFile, 'utf8')).authoring : {};
-  const authoring = require('../../_shared/episode-authoring/index.js').episodeAuthoring(dir, win || {}, saved);
+  const authoring = require('../../_shared/episode-authoring/index.js').episodeAuthoring(dir, win || {}, saved,{interactiveEvidence:true});
+  authoring.promiseCoverage = require('../../_shared/episode-authoring/story-promises.js').episodeCoverage(dir,{
+    saved,board:win?.SCENES?.length ? win : undefined,
+  });
+  authoring.storyTerms = require('../../_shared/episode-authoring/glossary.js').readGlossary().story;
   const reels = require('./location-assets.js').reviewAnimatics(win,dir);
   const partPreviews = require('./sheet-previz.js').reviewPartClips(win,dir,reels,check);
   const reviewData = 'window.EPISODE_TABS = ' + JSON.stringify(require('../../_shared/episode-authoring/tabs.json')) + ';\n' +
@@ -122,8 +134,7 @@ function storyboardHtml(directory, check = false) {
   if (!check && require('./scene-delivery.js').buildAvailable(dir, Object.values(production.selectedPartVideos))) {
     production = videoReview.read(dir, win || {});
   }
-  const files = [['audience-review-data.js', previews.content], ...videoReview.exportFiles(dir, production), ['film-techniques.json', JSON.stringify({version:catalogue.VERSION, entries:catalogue.entries}, null, 2) + '\n'], ['location-review-data.js', 'window.LOCATION_REVIEW = ' + JSON.stringify(locationData).replace(/</g, '\\u003c') + ';\nwindow.LOCATION_GLB = ' + JSON.stringify(glbs) + ';\n'], ['storyboard.html', html], ['review-files.js', reviewData], ...HELPERS.map(name => [name, fs.readFileSync(path.join(__dirname, name))]),
-    ['scene-acting.js', fs.readFileSync(path.join(__dirname, '../../_shared/scene-acting.js'))],
+  const files = [['audience-review-data.js', previews.content], ...videoReview.exportFiles(dir, production), ['film-techniques.json', JSON.stringify({version:catalogue.VERSION, entries:catalogue.entries}, null, 2) + '\n'], ['location-review-data.js', 'window.LOCATION_REVIEW = ' + JSON.stringify(locationData).replace(/</g, '\\u003c') + ';\nwindow.LOCATION_GLB = ' + JSON.stringify(glbs) + ';\n'], ['storyboard.html', html], ['review-files.js', reviewData], ...helpers,
     ...ASSETS.map(name => [name, fs.readFileSync(path.join(REVIEW_ASSETS, name))])];
   const changed = files.filter(([name, content]) => {
     const file = path.join(dir, name);
@@ -168,4 +179,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { storyboardHtml, refreshHtml };
+module.exports = { storyboardHtml, refreshHtml, reviewShell };

@@ -347,9 +347,7 @@ export function requireDataGoKrKey(): string {
 export function requireGeminiKey(): string {
   if (!config.geminiApiKey) {
     throw new Error(
-      'GEMINI_API_KEY (or GOOGLE_API_KEY) is not set. tts_* (speech) and music_* (Lyria) ' +
-        'generation tools all require a Gemini API key (https://aistudio.google.com/apikey). ' +
-        'Speech and music generation are unavailable until the key is set — search, publish, and image tools work fine without it.',
+      'GEMINI_API_KEY (or GOOGLE_API_KEY) is not set. Gemini media tools require a key from https://aistudio.google.com/apikey.',
     );
   }
   return config.geminiApiKey;

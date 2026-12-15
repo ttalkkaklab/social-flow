@@ -334,3 +334,50 @@ test('direct H3 refresh recovers the approved render after a lost reply without 
   assert.match(rejected.content[0].text,/image_output_size_mismatch/);
   assert.ok(!fs.existsSync(wrong.outputFile));
 });
+
+test('Nano Banana uses saved models, hashes the ordered sources and settles only reported token usage', async t => {
+  const { ROUTES } = await import('../dist/handlers.js');
+  const { imageCall } = await import('../dist/storyboard.js');
+  const model = 'gemini-nano-banana-3';
+  const f = fixture(t,{engine:'gemini-image',model},{reference:'Fixture',maxUsd:0.25});
+  const source = path.join(f.dir,'input.png'), other = path.join(f.dir,'second.png');
+  fs.writeFileSync(source,png);
+  fs.writeFileSync(other,png);
+  const call = imageCall({directory:f.dir, assetId:'shot-1',inputs:[source,other],width:1088,height:1920,prompt:'Combine the cups',
+    outDir:path.join(f.dir,'storyboard'),stem:'cup',what:'fixture'});
+  assert.equal(call.args.aspectRatio,'9:16');
+  assert.equal(call.tool,'gemini_image_img2img');
+  assert.throws(()=>f.plan('zero',{}, {reserveUsd:0}),/image_quote_required/);
+  assert.throws(()=>f.plan('wrong',{model:'gemini-nano-banana-2.1'},{reserveUsd:1}),/image_selection_mismatch/);
+  const make = id => f.plan(id,{...call.args, imageSize:'4K', background:'transparent'},{operation:'edit',reserveUsd:0.2});
+  const plan = make('first');
+  assert.equal(plan.quote.outputUsd,0.1134);
+  assert.deepEqual(Object.keys(plan.inputs).map(file=>path.basename(file)),['input.png','second.png']);
+  const old = config.geminiApiKey;
+  config.geminiApiKey = 'fixture';
+  t.after(()=>{config.geminiApiKey=old;});
+  let calls = 0;
+  t.mock.method(globalThis,'fetch',async (url,init)=>{
+    calls++;
+    assert.equal(url,'https://generativelanguage.googleapis.com/v1beta/interactions');
+    assert.equal(init.headers['x-goog-api-key'],'fixture');
+    const body = JSON.parse(init.body);
+    assert.equal(body.model,model);
+    assert.deepEqual(body.input.map(row=>row.type),['image','image','text']);
+    assert.deepEqual(body.response_format,{type:'image', mime_type:'image/png', aspect_ratio:'9:16', image_size:'4K',background:'transparent'});
+    return Response.json({id:'paid-image', model,status:'completed',steps:[
+      {type:'user_input',content:body.input},{type:'thought',content:[{type:'image',data:'bad'}]},
+      {type:'model_output',content:[{type:'image',mime_type:'image/png',data:png.toString('base64')}]}],
+      usage:{total_input_tokens:100,total_output_tokens:3780,output_tokens_by_modality:[{modality:'image',tokens:3780}],total_thought_tokens:100}});
+  });
+  const execute = () => ROUTES.image_execute({directory:f.dir,planId:plan.id});
+  const first = await execute();
+  assert.equal(first.structuredContent.status,'completed',JSON.stringify(first.content));
+  assert.equal((await execute()).structuredContent.providerId,'paid-image');
+  assert.equal(calls,1);
+  assert.deepEqual(fs.readFileSync(plan.outputFile),png);
+  assert.equal(imageStatus({directory:f.dir,requestId:'first'}).spentUsd,0.1143);
+  assert.ok(!JSON.stringify(first).includes(png.toString('base64')));
+  const second = f.plan('next',{},{reserveUsd:0.2});
+  await assert.rejects(f.run(second,()=>assert.fail()),/image_budget_exceeded/);
+});

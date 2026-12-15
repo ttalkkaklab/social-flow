@@ -133,30 +133,48 @@ class SheetStage:
         self.contacts = []
         self.samples = []
         self.previous_keys = {}
-        models = {(m['kind'], m['id']): m for m in job.get('sheetModels', [])}
+        models = {(m['kind'], m['id'], m['version']): m for m in job.get('sheetModels', [])}
+        self.poses = {}
         for actor in self.plan.get('actors', []):
             aid = actor['id']
-            model = models[('character', aid)]
-            root = load_model(model)
-            root.parent = actors[aid][0]
-            root.scale.x *= model['recipe'].get('widthScale', 1)
-            rig = next(o for o in [root, *root.children_recursive] if o.type == 'ARMATURE')
-            bones = model['bones']
-            self.rigs[aid] = (rig, bones)
+            marks = [{'at': 0, 'version': actor['version']}, *actor.get('poses', [])]
+            variants = {}
+            for version in dict.fromkeys(m['version'] for m in marks):
+                model = models[('character', aid, version)]
+                root = load_model(model)
+                root.parent = actors[aid][0]
+                root.scale.x *= model['recipe'].get('widthScale', 1)
+                objects = [root, *root.children_recursive]
+                rig = next(o for o in objects if o.type == 'ARMATURE')
+                variants[version] = (rig, model['bones'], [o for o in objects if o.type == 'MESH'])
+            if len(variants) > 1:
+                self.poses[aid] = (marks, variants)
+            self.rigs[aid] = variants[actor['version']][:2]
             for hand in actor.get('hands', []):
-                wrist = rig.pose.bones[bones[hand['side']]]
                 target = bpy.data.objects.new(aid + '-' + hand['side'] + '-wrist-target', None)
                 bpy.context.scene.collection.objects.link(target)
-                ik = wrist.parent.constraints.new('IK')
-                ik.target, ik.chain_count, ik.use_stretch = target, 2, False
+                for rig, bones, _ in variants.values():
+                    wrist = rig.pose.bones[bones[hand['side']]]
+                    ik = wrist.parent.constraints.new('IK')
+                    ik.target, ik.chain_count, ik.use_stretch = target, 2, False
                 self.hands.append((target, hand['keys'], aid, hand['side']))
         for prop in self.plan.get('props', []):
-            model = models[('prop', prop['id'])]
+            model = models[('prop', prop['id'], prop['version'])]
             root = load_model(model)
             root.name = 'sheet-prop-' + prop['id']
             self.props[prop['id']] = (root, Vector(model['recipe']['grip']), prop['keys'])
 
     def apply(self, actors, t, pose, frame=None):
+        # A different posed mesh can share a path and hand targets with the opening rig.
+        for aid, (marks, variants) in self.poses.items():
+            selected = next(key['version'] for key in reversed(marks) if key['at'] <= t + 1e-9)
+            self.rigs[aid] = variants[selected][:2]
+            for version, (_, _, meshes) in variants.items():
+                for mesh in meshes:
+                    mesh.hide_render = mesh.hide_viewport = version != selected
+                    if frame is not None:
+                        for attr in ('hide_render', 'hide_viewport'):
+                            mesh.keyframe_insert(data_path=attr, frame=frame)
         for target, keys, _, _ in self.hands:
             target.location = sample(keys, t, ['position'])['position']
             if frame is not None:

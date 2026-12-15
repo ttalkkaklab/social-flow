@@ -129,19 +129,31 @@ test('a story-first shot with no performance reads from its action and lines', (
     shot({performance:[{kind:'action', character:'owner', text:'He lets go.'}]})] };
   assert.deepEqual(storyPerformance(w, {audienceOnly:true}).map(e => [e.shot, e.kind, e.quote, e.character]), [
     [1,'action','A hand closes on her wrist.',undefined], [1,'dialogue','어제 가져간 책이지?',undefined],
-    [2,'action','She looks up.',undefined], [2,'dialogue','아니에요.','seoyun'], [3,'action','He lets go.',undefined]]);
+    [2,'action','She looks up.',undefined], [2,'dialogue','아니에요.',undefined], [3,'action','He lets go.',undefined]]);
+  assert.equal(storyPerformance(w)[3].character,'seoyun');
   assert.match(inspectStory(w).join(), /requires performance events/);
   w.SCENES.pop();
   assert.deepEqual(inspectStory(w).map(f => /^story-first board with no performance record/.test(f)), [true]);
   assert.deepEqual(storyPerformance({...w, STORY:{version:'story-v2'}}), []);
 });
-test('--sent prints the faces shot_characters stores, as the video prompt reads them', t => {
+test('--sent reads faces and the authored prompt for each call in playback order', t => {
   const dir = mkdtempSync(path.join(tmpdir(),'sent-faces-'));
   t.after(() => rmSync(dir,{recursive:true,force:true}));
   const file = path.join(dir,'scenes.js');
-  writeFileSync(file, 'window.SCENES = ' + JSON.stringify([{type:'points', scene:1, id:'s0001',
-    visual:{action:'She touches the gap.', character:['seoyun'], expression:{seoyun:'eyes wide, half a step back'}}}]));
-  assert.match(execFileSync(process.execPath,[path.join(root,'check-story.js'),file,'--sent'],{encoding:'utf8'}), /faces: seoyun — eyes wide, half a step back/);
+  const data = 'window.STRUCTURE = {scenes:[{no:1,videoDirection:{prompt:"Shared call."}}]};\nwindow.SCENES = ' +
+    JSON.stringify([{type:'points', scene:1, id:'s0001', videoDirection:{prompt:'Show her hand.'},
+      visual:{action:'She touches the gap.', character:['seoyun'], expression:{seoyun:'eyes wide, half a step back'}}},
+      {type:'points',scene:1,id:'s0002',videoDirection:{prompt:'Follow her gaze.'}}]);
+  const read = () => execFileSync(process.execPath,[path.join(root,'check-story.js'),file,'--sent'],{encoding:'utf8'});
+  writeFileSync(file, data);
+  const legacy = read();
+  assert.match(legacy, /faces: seoyun — eyes wide, half a step back/);
+  assert.match(legacy, /Shared call/);
+  assert.doesNotMatch(legacy, /authored shot prompt/);
+  writeFileSync(file, 'window.STORY = {shotVideoVersion:2};\n' + data);
+  const shots = read();
+  assert.match(shots, /s0001.*Show her hand.*s0002.*Follow her gaze/s);
+  assert.doesNotMatch(shots, /Shared call/);
 });
 test('events in one take and across cuts can carry independent non-overlapping dramatic beats', () => {
   const w = board();

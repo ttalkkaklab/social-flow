@@ -17,7 +17,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { Agent } from 'undici';
-import { FASTH3_OMNI_MODEL } from './fasth3-omni.js';
+import { isLocalH3Model } from './fasth3-omni.js';
 import { mlxImageFamily, validateMlxImageOperation } from './image-models.js';
 import { readImageMetadata } from './image-media.js';
 import { mlxServeApiKey, mlxServeUrl } from './config.js';
@@ -752,10 +752,10 @@ export async function requestMlxVideo(body: Record<string, unknown>): Promise<{ 
   const url = `${mlxServeUrl()}/v1/video/generations`;
   if (!body.stream) return requestRaw('post', url, authHeaders(), body, MLX_VIDEO_TIMEOUT_MS);
   try {
-    const fastH3 = body.model === FASTH3_OMNI_MODEL;
+    const localH3 = isLocalH3Model(body.model);
     const response = await fetch(url, { method: 'POST', headers: { ...authHeaders(), 'Content-Type': 'application/json' },
-      ...(fastH3 ? {dispatcher:h3RenderTransport} : {}), body: JSON.stringify(body),
-      signal: AbortSignal.timeout(fastH3 ? H3_RENDER_TIMEOUT_MS : MLX_VIDEO_TIMEOUT_MS) });
+      ...(localH3 ? {dispatcher:h3RenderTransport} : {}), body: JSON.stringify(body),
+      signal: AbortSignal.timeout(localH3 ? H3_RENDER_TIMEOUT_MS : MLX_VIDEO_TIMEOUT_MS) });
     if (!response.ok || !response.headers.get('content-type')?.includes('text/event-stream'))
       return { ok: response.ok, status: response.status, body: await response.text() };
     if (!response.body) throw new Error('Video progress stream has no body');
@@ -816,7 +816,7 @@ export async function executeMlxVideo(
   const parsed = parseVideoResponse(res.body);
   if ('error' in parsed) return { success: false, error: parsed.error };
   if (Array.isArray(body.ref_audios) && body.ref_audios.length && !parsed.audio)
-    return { success: false, error: 'FastH3 returned no audio for the approved voice references' };
+    return { success: false, error: 'Local H3 returned no audio for the approved voice references' };
   if (acceptsModel && (parsed.width !== body.width || parsed.height !== body.height || parsed.frames !== body.num_frames || parsed.fps !== 24))
     return { success: false, error: 'Backend output geometry or frame count differs from the validated request' };
 
