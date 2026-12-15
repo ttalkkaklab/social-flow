@@ -51728,6 +51728,7 @@ function completeVideo(media, provider) {
 
 // src/gemini-media.ts
 import { readFileSync as readFileSync4, statSync as statSync3 } from "node:fs";
+import { MIMEType } from "node:util";
 var geminiOrigin = "https://generativelanguage.googleapis.com/v1beta";
 var inlineLimit = 2e7;
 var geminiInteraction = external_exports.object({
@@ -51780,8 +51781,28 @@ async function geminiRequest(resource, body) {
   return response;
 }
 var geminiPart = external_exports.object({ type: external_exports.string(), mime_type: external_exports.string().optional(), data: external_exports.string().optional(), uri: external_exports.string().optional() });
+function validImagePart(part) {
+  if (part.type !== "image" && part.type !== "text") return false;
+  const image2 = part.type === "image";
+  const mime = image2 ? "image/png" : "text/plain";
+  for (const [key, value] of Object.entries(part)) {
+    const name2 = key.replaceAll("_", "").toLowerCase();
+    if (name2 === "mimetype") {
+      try {
+        if (typeof value !== "string" || new MIMEType(value).essence !== mime) return false;
+      } catch {
+        return false;
+      }
+    }
+    if (/^(inline|file|image|audio|video|media|binary|blob)(data|uri|url)?$/.test(name2) || name2 === "url" || name2 === "uri" || name2 === "data" && (!image2 || key !== "data")) return false;
+  }
+  return image2 ? part.text === void 0 : typeof part.text === "string" && part.text.trim().length > 0;
+}
+var imageOutputPart = external_exports.record(external_exports.unknown()).refine(validImagePart, "Unexpected Gemini image part").pipe(geminiPart);
 function geminiOutput(result, type) {
-  const parts = (result.steps ?? []).filter((step) => step.type === "model_output").flatMap((step) => external_exports.array(geminiPart).parse(step.content)).filter((item) => item.type === type);
+  const schema = type === "image" ? imageOutputPart : geminiPart;
+  const outputs = (result.steps ?? []).filter((step) => step.type === "model_output").flatMap((step) => external_exports.array(schema).parse(step.content));
+  const parts = outputs.filter((item) => item.type === type);
   if (parts.length !== 1) throw new Error("Expected one Gemini " + type + " output, received " + parts.length);
   return parts[0];
 }
@@ -55803,6 +55824,7 @@ function checkGeminiImage(args, ctx) {
 }
 var geminiImageSchema = geminiTextFields.superRefine(checkGeminiImage);
 var geminiEditSchema = geminiEditFields.superRefine(checkGeminiImage);
+var imageId = external_exports.string().regex(/\S/).optional();
 
 // src/astra-genai-image.ts
 var genaiImageSchema = external_exports.object({

@@ -1821,12 +1821,15 @@ ROUTES.character_panel = async args => {
   const request = characterPanelRequest(input);
   const plan = planImage({ directory: request.workspace, assetId: `${request.id}-${request.view}`, requestId: request.requestId, operation: request.operation,
     ...(request.tool ? { tool: request.tool } : {}), ...(input.reserveUsd !== undefined ? { reserveUsd: input.reserveUsd } : {}), args: request.args });
+  const dimensions: string[] = [];
   if (plan.execution === 'server') {
     const result = await executeImage({ directory: plan.directory, planId: plan.id }, dispatchImage);
     if (result.isError) return result;
+    const output = result.structuredContent?.output as {width:number; height:number} | undefined;
+    if (output) dimensions.push(`Saved panel: ${output.width}x${output.height} pixels.`);
     recordCharacterPanel(request);
-  }
-  const lines = [`${request.view} panel: ${request.file}`, 'Inputs, in order:', ...request.inputs.map((file, i) => `  Image ${i + 1}: ${file}`),
+  } else dimensions.push(`Requested size: ${request.args.size} pixels. Check the actual dimensions before registering the panel.`);
+  const lines = [`${request.view} panel: ${request.file}`, ...dimensions, 'Inputs, in order:', ...request.inputs.map((file, i) => `  Image ${i + 1}: ${file}`),
     '', 'Prompt:', request.prompt, ...(request.negativePrompt ? ['', 'Negative prompt:', request.negativePrompt] : []), ...(request.warnings.length ? ['', 'Warnings:', ...request.warnings.map((w) => '  ' + w)] : [])];
   if (plan.execution === 'host_handoff') lines.push('', `host_handoff: generate this picture with the selected host image tool from the inputs above, in order, save it to the panel path, then set panels.${request.view} in panels.json to ${JSON.stringify(request.panel)}.`);
   return text(lines.join('\n'));

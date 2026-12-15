@@ -1079,6 +1079,24 @@ test('H3 revisions compare the exact baseline shot text and reference before any
  assert.equal(f.gateway.submitted.length,0);
 });
 
+test('H3 previews the actual picture dimensions and explains draft-only controls outside the request', async t => {
+ const f=await pinnedSpeakerScene(t,'reference',['hero','guest'],{engine:'astra-genai',model:'minimax-h3',resolution:'544x960'},[72,72]);
+ const dir=path.join(f.episode,'storyboard');
+ execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=yellow:s=64x96','-frames:v','1',path.join(dir,'cup.png')]);
+ f.board.SCENES[1].referenceImage='cup.png';
+ f.save();
+ const input={episode:f.episode,sceneNo:1,requestId:'sheet-size',maxCostUsd:0};
+ const plan=planVideo({...input,args:{referenceImageShortEdge:1024,numInferenceSteps:24}},false);
+ const {referenceImages,advice}=plan.promptGuidance;
+ assert.deepEqual(referenceImages.slice(0,2).map(r=>[r.label,r.width,r.height,r.shortEdge]),
+   [['<Picture 1>',32,32,32],['<Picture 2>',32,32,32]]);
+ assert.ok(referenceImages.some(r=>r.role==='object'&&r.width===64&&r.height===96&&r.shortEdge===64));
+ assert.equal(referenceImages.length,plan.args.cast.flatMap(m=>m.images).length+plan.args.references.length+plan.args.shots.filter(s=>s.imagePath).length);
+ assert.ok(referenceImages.every(r=>plan.promptSlots.some(slot=>slot.key===r.key&&slot.label===r.label)));
+ assert.ok(advice.some(a=>a.code==='h3_draft_controls'));
+ assert.deepEqual(plan.args,planVideo(input,false).args);
+});
+
 test('H3 preserves a declared silent listener in a free picture slot without giving them a voice', async t => {
  const f=await pinnedSpeakerScene(t,'reference',['hero','guest'],{engine:'astra-genai',model:'minimax-h3',resolution:'544x960'},[72,72]);
  f.board.STRUCTURE.scenes[0].speakers=['hero'];

@@ -43,6 +43,22 @@ This selects a model, not a new spending budget. Reuse existing authorization an
 inspect actual spelling after generation; model choice does not certify correctness.
 Preserve existing assets. Code-rendered typography does not invoke this model rule.
 
+## Character and prop references
+
+Keep a high-resolution master when a close-up or a later crop needs it. Prefer one
+clear face or one complete object per submitted picture. In a sheet with several
+views, check the pixels left for the chosen subject after cropping. Preserve the
+master. Inspect identity marks, the number and shape of markings, and the lighting
+on glossy surfaces. More pixels alone cannot guarantee a sharper video.
+
+For props, `image_plan` reports `requestedSize` for a host request with a
+`WIDTHxHEIGHT` size or a Gemini request with an `imageSize` tier. Use the saved route.
+Check the actual file after the host handoff or read the verified output dimensions
+from `image_execute`. Keep the same framing, prompt and seed when comparing two
+resolutions derived from one master. When comparing generators instead, inspect
+both pictures at the same display size and keep differences in design separate
+from file resolution. Do not switch providers or order an upscale on this basis.
+
 ## Gemini images
 
 Where direct Google calls are allowed, use `image_catalog {engine:"gemini-image"}`.
@@ -51,6 +67,11 @@ Its `gemini` map covers Nano Banana 3, 2.1, 2, 2 Lite and Pro. Check `GEMINI_API
 or `operation:"edit"` for `imagePath` followed by ordered `refImagePaths`. Supply a total
 `reserveUsd` including inputs and thinking. A storyboard call uses the nearest supported
 aspect ratio. An explicit plan rejects unsupported ratios and sizes.
+
+A completed synchronous image response can omit the provider ID. Keep the local
+`requestId`, usage and verified output. A null `providerId` on a completed plan
+does not call for a retry. Report any Gemini HTTP 429 and check `image_status`
+before considering another paid request.
 
 Nano Banana 3 supports `background:"transparent"` and an optional single-image upscale.
 For upscale use `upscale:true` with `imageSize` set to `2K`, `4K` or `8K`. Omit prompt,

@@ -12,6 +12,14 @@ merely to make a diagnostic disappear.
 | back | Same 2:3 canvas as front | Headless rear mannequin, neck/shoulders to shoes; same outfit and scale; visible subject height 80–90% |
 | face | 1:1 square, e.g. 1024×1024 | Neutral forward face; complete head including hair; head height 60–75% |
 
+Leave `character_panel.imageSize` unset for the existing defaults. When a close-up
+needs a larger master, the host and Gemini routes accept `1K` or `2K` for one
+panel. A host 2K request asks for 2048×2048 on the face or 2048×3072 on the body.
+Verify the delivered dimensions before registering a host result. Gemini uses
+its own output tier at the panel's aspect ratio. Check the model's supported
+tiers and include the selected size in the authorized cost estimate. Keep
+the existing identity references and review framing at the new size.
+
 The baseline shows the face in `face.png`. For the front and back, prefer a plain
 opaque fitted T-shirt and short mid-thigh shorts. Leave a little space between the
 arms and waist so the shoulders, waist, hips and leg lengths are easy to compare.
