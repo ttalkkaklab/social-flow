@@ -132,6 +132,7 @@ class SheetStage:
         self.props = {}
         self.contacts = []
         self.samples = []
+        self.landmarks = job.get('landmarks', [])
         self.previous_keys = {}
         models = {(m['kind'], m['id'], m['version']): m for m in job.get('sheetModels', [])}
         self.poses = {}
@@ -232,6 +233,7 @@ class SheetStage:
                     blocker = owner
                     surface_gap = (surface-point).length
         return {'blockedBy':blocker, 'surfaceGap':surface_gap, 'xy':[round(screen.x,3), round(screen.y,3)],
+                'depth':round(screen.z, 3),
                 'inFrame':screen.z > 0 and 0 <= screen.x <= 1 and 0 <= screen.y <= 1}
 
     def check_subject(self, focus, actors, job, moment):
@@ -334,11 +336,35 @@ class SheetStage:
             raise ValueError('blender_camera_direction: '+moment+' subject '+label+' is not visible. Check the crop and blocking'
                              + (' in front of '+', '.join(blockers) if blockers else '')+'.')
 
-    def observe(self, actors, frame):
+    def observe(self, actors, frame, guides):
         scene = bpy.context.scene
+        # A pose switch can move the skull well below the standing gaze marker.
+        # Measure the active, evaluated rig on the same frame as the camera.
         points = {aid:head.matrix_world.translation for aid, (_,head) in actors.items()}
+        graph = bpy.context.evaluated_depsgraph_get()
+        for aid, (rig, bones) in self.rigs.items():
+            pose = rig.evaluated_get(graph)
+            head = pose.pose.bones[bones['head']]
+            points[aid] = pose.matrix_world @ head.head.lerp(head.tail, .5)
         points.update({pid:root.matrix_world @ grip for pid,(root,grip,_) in self.props.items()})
         subjects = {name:self.sightline(name, point) for name,point in points.items()}
+        for aid, (root, _) in actors.items():
+            # Use the body transform. A gaze target can turn the head independently.
+            facing = root.matrix_world.to_quaternion() @ Vector((0,-1,0))
+            toward = scene.camera.matrix_world.translation - points[aid]
+            if toward.length and toward.xy.length > .25 * toward.length:
+                subjects[aid]['turn'] = round(math.degrees(facing.xy.angle(toward.xy)))
+                # Perspective matters off axis. Project a point just ahead of
+                # the actor instead of treating camera right as a world axis.
+                here = world_to_camera_view(scene, scene.camera, points[aid])
+                ahead = world_to_camera_view(scene, scene.camera, points[aid] + facing * .05)
+                if ahead.z > 0 and abs(ahead.x - here.x) > 1e-6:
+                    subjects[aid]['right'] = ahead.x > here.x
+        landmarks = {}
+        for name in self.landmarks:
+            mesh = bpy.data.objects.get(name)
+            if mesh and mesh.type == 'MESH' and not mesh.hide_render:
+                landmarks[name] = self.sightline(name, mesh.matrix_world.translation)
         reach = {}
         for target, _, aid, side in self.hands:
             rig, bones = self.rigs[aid]
@@ -347,7 +373,8 @@ class SheetStage:
         cam = scene.camera
         camera = {'position':list(cam.matrix_world.translation),
                   'rotationQuaternion':list(cam.matrix_world.to_quaternion()), 'lensMm':cam.data.lens}
-        self.samples.append({'frame':frame,'camera':camera,'subjects':subjects,'wristErrorMetres':reach})
+        self.samples.append({'frame':frame,'camera':camera,'subjects':subjects,'wristErrorMetres':reach,
+                             'landmarks':landmarks, 'guides':guides})
 
     def report(self, out):
         with open(os.path.join(out,'staging.json'),'w',encoding='utf-8') as stream:

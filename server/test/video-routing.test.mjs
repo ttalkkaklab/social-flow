@@ -1960,6 +1960,41 @@ async function departureStory(t) {
  return {f,card:first,hall:second,words,cast,dir,make};
 }
 
+test('H3 sends the measured screen layout with its own image even when the camera crosses the set',async t=>{
+ const {f,make,card,dir}=await departureStory(t);
+ const {layoutKey}=await import('../../skills/storyboard/references/screen-layout.js');
+ const {guideImageBasis}=await import('../dist/shot-image-basis.js');
+ const {shotAssignment}=await import('../dist/shot-composition.js');
+ const point=(x,depth)=>({inFrame:true,xy:[x,.7],depth,blockedBy:null});
+ const sample=(frame,guides,hero,guest)=>({frame,guides,subjects:{hero,guest}});
+ card.shot.cameraWork={technique:'camera.arc',cue:'The guest turns.',target:'The guest',
+   path:'Arc around the guest as the key changes hands.',end:'The guest stands left of the host.'};
+ delete card.videoDirection;
+ const rows=card.visual.guideFrames;
+ rows[0].cameraAnchor='start';
+ rows[2].cameraAnchor='end';
+ const file=path.join(dir,'axis.png');
+ execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=pink:s=16x16','-frames:v','1',file]);
+ rows.splice(1,0,{id:'axis',triggers:['angle'],cameraAnchor:'via',required:true,picture:'The door between the friends.',path:'axis.png',sha256:digest(fs.readFileSync(file))});
+ card.shot.location={id:'hall',staging:{camera:[{at:0,fromShot:true},{at:.2,guideFrame:2},{at:1}]},blocking:{actors:[{id:'guest'},{id:'hero'}]}};
+ const preview=card.visual.stagingPreview={frames:192,renderKey:'camera-run',contact:{samples:[
+   sample(1,[],point(.2,2),point(.8,3)),sample(40,[2],point(.1,2),point(.9,3)),sample(96,[3],point(.5,3),point(.6,2)),sample(192,[3],point(.8,3),point(.2,2))]}};
+ preview.layoutKey=layoutKey(card,preview);
+ for(const row of rows)row.basis=guideImageBasis(card,row,f.board);
+ const before=shotAssignment(f.board,1,card.id);
+ f.save();
+ const plan=await make('axis');
+ for(const prompt of [plan.sceneRequest.prompt,plan.promptTemplate]){
+   assert.equal(prompt.split('hero (far left, nearest)').length-1,1);
+   assert.match(prompt,/via [^,]+ \(Screen positions from left to right: hero \(far left, nearest\), guest \(far right, farthest\)/);
+   assert.match(prompt,/near a door\. Screen positions from left to right: hero \(left, nearest\), guest \(right, farthest\)/);
+   assert.match(prompt,/reaches for the key\. Screen positions from left to right: hero \(centre, farthest\)/);
+   assert.match(prompt,/opens the door\. Screen positions from left to right: guest \(left, nearest\), hero \(right, farthest\)/);
+ }
+ preview.contact.samples[3].subjects.guest.xy=[.9,.5];
+ assert.notEqual(shotAssignment(f.board,1,card.id),before);
+});
+
 test('a continuous shot keeps literal braces in native dialogue through gateway resolution',async t=>{
  const {f,make,card}=await departureStory(t);
  for(const [i,tts] of ['The word is {guest.face}.','Enter {{name}} exactly as written.','Leave a single } here.'].entries()){
@@ -6743,4 +6778,85 @@ test('Gemini Omni records a channel asset interaction before the first status ch
   assert.deepEqual(calls,['POST','GET','GET']);
   assert.deepEqual(observed,['asset-id','asset-id']);
   assert.deepEqual(read().map(r=>[r.kind,r.providerId]),[['channel_asset_submission','asset-id'],['channel_asset','asset-id']]);
+});
+
+test('a Blender pullback carries one, two, then three people into the marked pictures and the H3 request',
+ {skip:!fs.existsSync(process.env.BLENDER||'/Applications/Blender.app/Contents/MacOS/Blender'),timeout:120000},async t=>{
+  const {manageLocation}=await import('../dist/location.js');
+  const {shotImageRequest}=await import('../dist/storyboard.js');
+  const {shotComposition}=await import('../dist/shot-composition.js');
+  const L=require('../../skills/storyboard/references/location-assets.js');
+  const spec=structuredClone(require('../../skills/storyboard/references/location-example.js').spec);
+  const f=fixture(t,{operation:'reference',engine:'astra-genai',model:'minimax-h3',resolution:'960x544'});
+  const dir=path.join(f.episode,'storyboard'),board=path.join(dir,'scenes.js'),assetRoot=path.join(f.root,'assets');
+  const cast=['maya','toni','leo'],colors=['#a33636','#346eaa','#cfa638'];
+  const marks=[[0,1.8,0],[.9,0,0],[-1.6,-1,0]];
+  const actors=cast.map((id,i)=>({id,height:1.7,color:colors[i],start:{position:marks[i],rotationZDeg:[0,-90,90][i]}}));
+  for(const {id,color,height} of actors){
+    await manageLocation({action:'sheet_asset',assetRoot,asset:{kind:'character',id,version:1,height,color}});
+    const folder=path.join(assetRoot,'characters',id),panels={};
+    fs.mkdirSync(folder,{recursive:true});
+    for(const view of ['face','front','back']){
+      fs.writeFileSync(path.join(folder,view+'.png'),png);
+      panels[view]={file:view+'.png'};
+    }
+    fs.writeFileSync(path.join(folder,'panels.json'),JSON.stringify({panels}));
+  }
+  spec.objects=spec.objects.filter(o=>o.id==='floor');
+  spec.objects.push({id:'shelf',label:'Low shelf',kind:'box',position:[2.2,1.6,.6],size:[.55,.4,1.2],color:'#856846'});
+  spec.states={day:{label:'Day',light:1,objects:{}}};
+  spec.cameras={wide:{position:[0,-5,1.5],target:[0,1,1.2],lensMm:32,width:640,height:360}};
+  const {manifest}=L.build({spec,root:path.join(f.root,'locations')});
+  const moments=['Maya waits.','Toni appears on the right.','Leo comes into view on the left.'].map((visible,i)=>({
+    id:'m'+i,beatKey:'b'+i,visible,pictureNeed:i?'required':'opening'}));
+  const scene={no:1,locationId:spec.id,place:'Workshop',time:'Day',event:'Three friends wait.',speakers:[],videoDirection:{fps:24,openingPositions:[]},
+    pictureBeats:moments.map(m=>({key:m.beatKey,summary:m.visible,opening:m.visible,setupId:'workshop'}))};
+  const card={id:'s0001',scene:1,duration:6,narration:[],type:'points',boundaryBefore:{kind:'scene_start',reason:'Show who is already here.'},
+    moments,referenceImage:'opening.png',visual:{character:cast,camera:{}},shot:{size:'ms',angle:'eye',render:{mode:'generated_video'},
+      cameraWork:{technique:'camera.dolly-out',cue:'Maya smiles.',target:'Maya',path:'Pull back past Toni.',end:'All three friends stand by the shelf.'},
+      videoDesign:{action:'Three friends stay in place as the camera reveals them.'}}};
+  card.visual.guideFrames=shotComposition().guides(card).map((g,i)=>({...g,cameraAnchor:['start','via','end'][i],
+    visibleSubjects:[...cast.slice(0,i+1),...(i===2?['shelf']:[])]}));
+  Object.assign(f.board,{FORMAT:'youtube-long-16x9',STORY:{shotVideoVersion:2,shotBoundaryVersion:1,language:'en'},
+    SB_DOC:{locations:[{id:spec.id,name:'Workshop'}],characters:cast.map(id=>({id}))},SCENES:[card],STRUCTURE:{scenes:[scene]}});
+  f.save();
+  const camera=[-.3,-2.6,-5].map((y,i)=>({at:i/2,position:[0,y,1.45],target:[0,1.8,1.35],lensMm:35,...(i===1?{guideFrame:2}:{})}));
+  await manageLocation({action:'bind',board,shotId:card.id,manifest,stateId:'day',cameraId:'wide',assetRoot,blocking:{actors},
+    staging:{camera,actors:cast.map(id=>({id,version:1})),props:[],cue:'Maya smiles.',landing:'All three friends stand by the shelf.'}});
+  await manageLocation({action:'animatic',board,sceneNo:1});
+  const staged=readBoard(dir).win;
+  reviewedFixture(f.episode,staged);
+  const measured=staged.SCENES[0];
+  const preview=measured.visual.stagingPreview;
+  const layouts=[];
+  for(const [i,row] of measured.visual.guideFrames.entries()){
+    const request=shotImageRequest({path:dir,id:card.id,frame:'start',guideFrame:i+1});
+    const words=request.prompt.match(/Screen positions from left to right: [^.]+\./)?.[0];
+    assert.ok(words,request.prompt);
+    for(const [j,id] of cast.entries()){
+      assert.equal(words.includes(id+' ('),j<=i,words);
+      assert.equal(request.refs.some(r=>r.role==='character' && r.id.includes('-'+id+'-')),j<=i);
+    }
+    assert.ok(!request.warnings.some(w=>w.what.includes('guide_subject_mismatch')));
+    if(i===2)assert.match(request.prompt,/Set landmarks: shelf/);
+    layouts.push(words);
+    // Use the rendered guide itself for this offline adapter test.
+    const image=[preview.start,preview.waypoints[2],preview.end][i];
+    if(i===0)measured.referenceImage=image.path;
+    row.path=image.path;
+    row.sha256=image.sha256;
+  }
+  f.board.SCENES=[measured];
+  for(const row of measured.visual.guideFrames) row.basis=guideImageBasis(measured,row,f.board);
+  f.save();
+  const plan=planVideo({episode:f.episode,sceneNo:1,part:card.id,requestId:'pullback',maxCostUsd:0},false);
+  for(const prompt of [plan.promptTemplate,plan.sceneRequest.prompt]){
+    let at=-1;
+    for(const text of layouts){
+      const next=prompt.indexOf(text);
+      assert.ok(next>at,text);
+      at=next;
+    }
+    assert.match(prompt,/Set landmarks: shelf/);
+  }
 });

@@ -9,6 +9,8 @@ allowed-tools: ["mcp__social-flow__location_manage", "mcp__plugin_social-flow_so
 
 # Generate Cut Images
 
+Use the [camera and furniture checks](../storyboard/references/screen-layout.md) for a shared set. Recompute screen order, depth, body direction and visible landmarks at every angle. Keep an overhead map in planning by default.
+
 For a full camera move, draw the shot’s `guideFrames` marked `cameraAnchor` using `shot_image.guideFrame` in viewing order. Inspect both endpoints and every authored waypoint. A waypoint shares the shot’s action and dialogue.
 
 

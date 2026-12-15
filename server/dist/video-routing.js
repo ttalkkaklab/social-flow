@@ -1,5 +1,5 @@
 import { backgroundAdvice } from './background-action.js';
-import { checkContinuousPrompt, checkOrderedStates, checkShotRun, completeShotDirection, guideHeading, orderedStates, shotAssignment, shotComposition, staleShotPrompt } from './shot-composition.js';
+import { checkContinuousPrompt, checkOrderedStates, checkShotRun, completeShotDirection, guideHeading, guideLayouts, orderedStates, shotAssignment, shotComposition, staleShotPrompt } from './shot-composition.js';
 import { actionPhase, guideImageBasis, openingImageStale } from './shot-image-basis.js';
 import { assertUnscoredPrompt, composeH3Scene } from './h3-scene.js';
 import { prepareSceneRequest, SCENE_FIT_STEPS, SceneInputError, bindSceneAdapter, checkSceneDeployment, compileSceneTimeline, sceneCoverage, mapSceneInputs, sceneImageBindings, sceneTimelineWords } from './scene-video.js';
@@ -1175,6 +1175,13 @@ function verifyMomentPictures(context, board, sceneNo) {
         }
     }
 }
+// Some adapters allocate internal frame slots for cards with no explicit
+// duration. Validate projections against the authored clock in the call view.
+function guideCard(board, member) {
+    const source = board.SCENES?.find(s => s.id === member.id && s.scene === member.scene);
+    return source?.visual?.stagingPreview && source.duration !== member.duration
+        ? { ...member, duration: source.duration } : member;
+}
 function requiredPictureInputs(plan, context) {
     const owner = context.board.STRUCTURE?.scenes?.find(scene => scene.no === context.sceneNo);
     const structured = owner?.directionDefaults?.cameraMoves !== undefined || (context.sceneMembers ?? []).some(card => card.shot?.cameraWork);
@@ -1212,7 +1219,7 @@ function requiredPictureInputs(plan, context) {
                 throw new Error('scene_camera_scope: require one paragraph per shot');
             for (const [index, section] of sections.entries()) {
                 checkContinuousPrompt(section, script);
-                checkOrderedStates(cards[index], section);
+                checkOrderedStates(guideCard(board, cards[index]), section);
             }
         }
     if (spoken.length && (plan.voiceContinuity?.strategy === 'external_tts' || plan.voiceContinuity?.strategy === 'supplied_audio' ||
@@ -1398,8 +1405,12 @@ function bindShotCharacters(plan, context) {
         const faces = member.visual?.references
             ?.filter(ref => ref.use === 'video' && ref.id?.endsWith('-face')) ?? [];
         const cropped = new Set([...hands, ...bodies]);
-        if (detail && faces.length)
-            notes.add('Shot ' + (index + 1) + ': use the portrait for identity only. Keep the authored detail crop with no face in view.');
+        if (detail && faces.length) {
+            const reveal = guideLayouts(card).slice(1).some(words => words.startsWith('Screen positions'));
+            notes.add('Shot ' + (index + 1) + ': use the portrait for identity only. ' + (reveal
+                ? 'Keep faces outside the opening detail crop. Reveal the named people as the camera widens.'
+                : 'Keep the authored detail crop with no face in view.'));
+        }
         else
             for (const actor of new Set([...faces.map(ref => ref.character), ...bodies])) {
                 if (!actor || !bodies.has(actor) && speech.some(line => line.speaker === actor && line.delivery === 'on_screen'))
@@ -1507,7 +1518,7 @@ function bindShotCharacters(plan, context) {
     // need the same performance after fitting, including an author's saved prompt.
     const continuous = shotComposition().composed(context.board);
     const named = gateway && plan.args.model === 'minimax-h3';
-    const single = (context.sceneMembers ?? [context.shot])[0];
+    const single = guideCard(context.board, (context.sceneMembers ?? [context.shot])[0]);
     const guide = continuous && !named ? orderedStates(single) : undefined;
     const lettering = guide && hasVisualText(guide, orderedSpeech(context.sceneMembers?.[0] ?? context.shot).flatMap(line => line.tts ? [line.tts] : []));
     const withGuide = (body) => {
