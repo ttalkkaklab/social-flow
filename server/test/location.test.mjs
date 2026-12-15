@@ -596,6 +596,7 @@ test('sheet rigs, a wrist handover and marked set cameras survive a two-shot sto
       assert.equal((await manageLocation({action:'sheet_assets',assetRoot})).length,3);
       const m=structuredClone(spec);
       m.objects=m.objects.filter(o=>o.id==='floor');
+      m.objects.push({id:'cabinet',label:'Wood cabinet',kind:'box',position:[0,1.3,.6],size:[.4,.4,1.2],color:'#9c7766'});
       m.states={day:{label:'Day',light:1,objects:{}}};
       m.cameras={wide:{position:[0,-3,1.5],target:[0,0,1],lensMm:32,width:640,height:360}};
       const {manifest}=L.build({spec:m,root:path.join(dir,'locations')});
@@ -670,6 +671,9 @@ test('sheet rigs, a wrist handover and marked set cameras survive a two-shot sto
       assert.deepEqual(src.start,rec.start);
       assert.deepEqual(src.end,rec.end);
       assert.equal(src.camera.lensMm,35);
+      const samples=rec.contact.samples;
+      assert.deepEqual(samples.filter(s=>s.guides.length).map(s=>[s.frame,s.guides]),[[14,[2]],[37,[3]]]);
+      assert.ok(samples.every(s=>s.subjects.giver.depth>0 && Number.isFinite(s.subjects.receiver.turn)));
       const directory=path.dirname(board);
       const otherRevision=structuredClone(saved);
       otherRevision.SB_DOC.locations[0].manifest='other-revision/location.json';
@@ -684,6 +688,16 @@ test('sheet rigs, a wrist handover and marked set cameras survive a two-shot sto
         assert.equal(L.fileHash(path.join(directory,expected.path)),expected.sha256);
       }
       assert.equal(new Set(guides.map(g=>g.sha256)).size,4);
+      // Correct hashes alone cannot prove a waypoint still belongs to its original instant.
+      const swapped=structuredClone(saved),wrong=swapped.SCENES[0].visual.stagingPreview;
+      [wrong.waypoints[2],wrong.waypoints[3]]=[wrong.waypoints[3],wrong.waypoints[2]];
+      L.saveBoard(board,swapped);
+      assert.throws(()=>shotImageRequest({path:directory,id:'s0001',frame:'start',guideFrame:2}),/blender_previz_required/);
+      await manageLocation({action:'animatic',board,sceneNo:1});
+      const recovered=readScenes(board).SCENES[0].visual.stagingPreview;
+      assert.match(recovered.waypoints[2].path,/guide-2.png$/);
+      assert.notEqual(recovered.start.path,rec.start.path);
+      L.saveBoard(board,saved);
       // Decode the assembled reel and match each outgoing guide to its authored instant.
       const rawFrame=(file,frame)=>execFileSync('ffmpeg',['-v','error','-i',file,'-vf',`select=eq(n\\,${frame}),scale=160:90`,
         '-frames:v','1','-f','rawvideo','-pix_fmt','rgb24','pipe:1']);
@@ -792,7 +806,11 @@ test('sheet rigs, a wrist handover and marked set cameras survive a two-shot sto
       offTarget.STRUCTURE.scenes[0].directionDefaults.cameraMoves[0].end=reveal;
       L.saveBoard(board,offTarget);
       await manageLocation({action:'animatic',board,sceneNo:1});
-      assert.doesNotThrow(landing);
+      const emptyGuide=landing();
+      assert.doesNotMatch(emptyGuide.prompt,/Screen positions from left to right/);
+      assert.ok(!emptyGuide.warnings.some(w=>w.what.includes('guide_subject_mismatch')));
+      const emptySample=readScenes(board).SCENES[0].visual.stagingPreview.contact.samples.at(-1);
+      assert.ok(!emptySample.subjects.giver.inFrame && !emptySample.subjects.receiver.inFrame);
       L.saveBoard(board,saved);
       const withOutro=structuredClone(saved);
       withOutro.SCENES.push({id:'s0003',type:'outro',visual:{video:{clip:'outro.mp4'}}});
@@ -807,10 +825,52 @@ test('sheet rigs, a wrist handover and marked set cameras survive a two-shot sto
       await assert.rejects(manageLocation({action:'animatic',board,sceneNo:1}),/giver outside the opening crop/);
       assert.throws(ask,/blender_previz_required/);
       twoShot.shot.location.staging.camera=[key(0,centered.position,centered.target,centered.lensMm)];
+      twoShot.shot.location.mustShow=['cabinet'];
       L.saveBoard(board,pair);
       const together=await manageLocation({action:'animatic',board,sceneNo:1});
       const pairOpening=together.shots[1].contact.samples[0].subjects;
       assert.ok(pairOpening.giver.inFrame&&pairOpening.receiver.inFrame);
+      // A room plate, the staged frame and two pairs of portraits force reference packing.
+      const withPlate=readScenes(board);
+      fs.writeFileSync(path.join(directory,'room.png'),png);
+      withPlate.SB_DOC.locations[0].panels={front:'room.png'};
+      L.saveBoard(board,withPlate);
+      for(const id of twoShot.visual.character){
+        const folder=path.join(dir,'assets','characters',id),panels={};
+        fs.mkdirSync(folder,{recursive:true});
+        for(const name of ['face','front','back']){
+          const file=name+'.png';
+          fs.writeFileSync(path.join(folder,file),png);
+          panels[name]={file};
+        }
+        fs.writeFileSync(path.join(folder,'panels.json'),JSON.stringify({panels}));
+      }
+      const togetherPrompt=shotImageRequest({path:directory,id:twoShot.id,frame:'start',prompt:'Two people exchange the case.'}).prompt;
+      assert.match(togetherPrompt,/Image 5 is a reference sheet/);
+      assert.match(togetherPrompt,/Screen positions from left to right: giver .*facing right.*receiver .*facing left/);
+      assert.doesNotMatch(togetherPrompt,/nearest|farthest/);
+      assert.match(togetherPrompt,/Set landmarks: cabinet centre/);
+      // Deliberate mismatch. Both people are still in frame on the same camera.
+      const markedBoard=structuredClone(pair),marked=markedBoard.SCENES[1];
+      marked.visual.character=['giver'];
+      marked.visual.bystanders=['receiver'];
+      marked.visual.guideFrames=[
+        {cameraAnchor:'start',triggers:['opening'],visibleSubjects:['giver'],picture:'The giver faces right.'},
+        {cameraAnchor:'end',triggers:['result'],visibleSubjects:['cabinet'],picture:'The cabinet stands behind the exchange.'}];
+      L.saveBoard(board,markedBoard);
+      await manageLocation({action:'animatic',board,sceneNo:1});
+      const onMark=guideFrame=>shotImageRequest({path:directory,id:marked.id,frame:'start',guideFrame});
+      const single=onMark(1);
+      assert.ok(single.warnings.some(w=>/guide_subject_mismatch:.*receiver/.test(w.what)));
+      assert.doesNotMatch(single.prompt,/receiver|Also in this frame/);
+      assert.ok(!single.refs.some(r=>r.role==='bystander'));
+      const furniture=onMark(2);
+      assert.match(furniture.prompt,/Set landmarks: cabinet centre/);
+      assert.ok(furniture.warnings.some(w=>/guide_subject_mismatch:.*giver.*receiver/.test(w.what)));
+      assert.doesNotMatch(furniture.prompt,/giver|receiver|Also in this frame/);
+      assert.ok(!furniture.refs.some(r=>['character','bystander'].includes(r.role)));
+      L.saveBoard(board,withPlate);
+      twoShot.shot.location.mustShow=[];
       assert.doesNotThrow(ask);
       twoShot.shot.size='cu';twoShot.shot.location.staging.camera=[{at:0,fromShot:true}];
       twoShot.visual.camera.view={mode:'pov',viewerId:'giver',subjectId:'receiver',subjectType:'person',subject:'The receiver',reason:'See the reaction.',crop:'Face and shoulders.'};
@@ -818,6 +878,13 @@ test('sheet rigs, a wrist handover and marked set cameras survive a two-shot sto
       const pov=await manageLocation({action:'animatic',board,sceneNo:1});
       const eyes=pov.shots[1].contact.samples[0].subjects;
       assert.ok(eyes.receiver.inFrame&&!eyes.giver.inFrame);
+      const solo=structuredClone(pair),observer=solo.SCENES[1];
+      observer.visual.guideFrames=[{cameraAnchor:'start',triggers:['opening'],visibleRegions:[{actor:'receiver',part:'face'}],picture:'The receiver reacts.'}];
+      L.saveBoard(board,solo);
+      await manageLocation({action:'animatic',board,sceneNo:1});
+      const soloRequest=shotImageRequest({path:directory,id:observer.id,frame:'start',guideFrame:1});
+      assert.ok(!soloRequest.warnings.some(w=>w.what.includes('guide_subject_mismatch')));
+      assert.ok(soloRequest.refs.some(r=>r.id.includes('receiver')) && !soloRequest.refs.some(r=>r.id.includes('giver')));
       const measured=structuredClone(saved),cu=measured.SCENES[1];
       cu.shot.angle='eye';cu.shot.size='cu';
       cu.visual.camera.view={mode:'front',subjectId:'giver',subjectType:'person',subject:'The giver',reason:'Read the reaction.',crop:'Face and shoulders.'};
@@ -936,3 +1003,11 @@ test('sheet rigs, a wrist handover and marked set cameras survive a two-shot sto
       if(process.env.SOCIAL_FLOW_LOCATION_TEST_OUTPUT)console.log('Sheet animatic:',result.clip);
     } finally {if(!process.env.SOCIAL_FLOW_LOCATION_TEST_OUTPUT)fs.rmSync(dir,{recursive:true,force:true});}
   });
+
+test('the apparent direction at each edge of a wide frame accounts for perspective',()=>{
+  const camera={position:[0,0,1.55],target:[0,3,1.55],lensMm:24,width:1280,height:720};
+  const actors=[-2,2].map((x,i)=>({id:'person'+i,height:1.7,position:[x,3,0],rotationZDeg:0}));
+  const [left,right]=L.screenPeople(camera,actors,actors.map(a=>a.id));
+  assert.match(left.body,/facing screen-left/);
+  assert.match(right.body,/facing screen-right/);
+});

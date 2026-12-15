@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, realpathSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { completeShotDirection, guideHeading, orderedStates, shotComposition } from './shot-composition.js';
+import { completeShotDirection, guideHeading, guideLayouts, orderedStates, shotComposition } from './shot-composition.js';
 import { genaiSceneFrames, genaiSceneSchema, H3_FRAMES, H3_SCENE_PICTURES, sceneLabels, resolveScenePrompt } from './genai-scene.js';
 import { nonEnglishOutsideQuotes, quotedSegments } from './prompt-language.js';
 import { assertCameraParagraphs, cameraDirectionProblem } from './scene-camera-review.js';
@@ -524,12 +524,16 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
         if (anchors.length < 2 || anchors[0].cameraAnchor !== 'start' || anchors.at(-1)?.cameraAnchor !== 'end' ||
             anchors.slice(1, -1).some(frame => frame.cameraAnchor !== 'via'))
             throw new Error('scene_camera_anchors: ' + cards[index].id + ' needs ordered start, optional via, and end pictures.');
+        const layouts = continuous ? guideLayouts(cards[index]) : [];
         const pictures = anchors.map(frame => {
             const label = selectedGuides.get(frame);
             if (!label)
                 throw new Error('scene_camera_anchor_unbound: ' + frame.shotId + ' ' + frame.cameraAnchor +
                     ' needs a picture slot. Keep the move together and split at a different setup if necessary.');
-            return frame.cameraAnchor + ' ' + label;
+            // Acting guides carry their projection in orderedStates. A camera-only
+            // waypoint has no performance sentence, so keep it with its own picture.
+            const positions = !frame.momentIds?.length && layouts[frame.index];
+            return frame.cameraAnchor + ' ' + label + (positions ? ' (' + positions + ')' : '');
         });
         return attributeWords('camera', camera) + ' One uninterrupted camera move: ' + pictures.join(', ') + '.';
     });

@@ -9,6 +9,21 @@ const figure = (id, across, turn, depth, more = {}) => ({ id, across, turn, dept
   where: across < 40 ? 'left of centre' : across > 60 ? 'right of centre' : 'in the centre',
   body: turn < 30 ? 'facing the camera' : turn < 115 ? 'in profile, facing screen-left' : 'with the back to the camera', ...more });
 
+test('a blocked head gives no evidence of a second readable face', () => {
+  const figures=[figure('host',50,10,3),figure('visitor',50,10,4,{obscured:true})];
+  const {prompt,missing}=stagedFramePrompt({figures,people:{host:{face:'Image 2'},visitor:{face:'Image 3'}}});
+  assert.match(prompt,/For visitor, retain only the parts visible/);
+  assert.doesNotMatch(prompt,/Two named people|face and hair from Image 3/);
+  assert.deepEqual(missing,[]);
+});
+
+test('a pair at the same depth has no forced nearest or farthest figure', () => {
+  const {prompt} = stagedFramePrompt({
+    figures:[figure('guest',25,90,4),figure('host',75,90,4.1)], people:{guest:{},host:{}}
+  });
+  assert.doesNotMatch(prompt,/nearest|farthest/);
+});
+
 test('a start image over a staged frame names each stand-in by its place and binds that person\'s pictures', () => {
   const { prompt, unnamed, missing } = stagedFramePrompt({
     figures: [figure('king', 70, 90, 2, { color: '#914b47', gaze: 'guest' }), figure('guest', 30, 10, 4), figure('page', 50, 170, 6), figure('guard', 90, 0, 8)],

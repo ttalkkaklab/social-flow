@@ -82,6 +82,42 @@ test('unified MSR references require explicit selection and current canonical so
  }finally{f.clean();}
 });
 
+test('an object opening does not hide a later wide or close portrait', t => {
+  const f=fixture();
+  t.after(f.clean);
+  const {projectShotSheets}=require('../../skills/_shared/scene-cast.js');
+  const {layoutKey}=require('../../skills/storyboard/references/screen-layout.js');
+  const head={inFrame:true,xy:[.73,.5],depth:4,turn:0,blockedBy:null};
+  const preview={frames:48,renderKey:'run',contact:{samples:[
+    {frame:1,subjects:{}},{frame:48,subjects:{hero:head}}]}};
+  const card={id:'s1',scene:1,shot:{size:'insert',location:{staging:{},blocking:{actors:[{id:'hero'}]}}},
+    visual:{character:['hero'],camera:{view:{subjectId:'desk',subjectType:'object',mode:'front'}},
+      guideFrames:[{cameraAnchor:'start',visibleSubjects:['desk']},
+        {cameraAnchor:'end',visibleSubjects:['hero','desk'],framing:{size:'ws',subjectId:'hero'}}],
+      stagingPreview:preview}};
+  const purpose=()=>{
+    preview.layoutKey=layoutKey(card,preview);
+    const copy=structuredClone(card);
+    projectShotSheets([copy],{no:1},{SCENES:[card]},f.board,
+      {engine:'astra-genai',model:'minimax-h3',operation:'reference'},true,false);
+    return copy.visual.references.find(ref=>ref.id.endsWith('-face')).purpose;
+  };
+  assert.doesNotMatch(purpose(),/outside the crop/);
+  const landing=card.visual.guideFrames[1];
+  for(const size of ['mcu','cu','choker','ecu']) {
+    landing.framing.size=size;
+    for(const part of ['face','eyes','mouth']){
+      landing.visibleRegions=[{actor:'hero',part}];
+      assert.doesNotMatch(purpose(),/outside the crop/);
+    }
+  }
+  head.blockedBy='wall';
+  assert.match(purpose(),/outside the crop/);
+  head.blockedBy=null;
+  card.visual.characterInputs=[{character:'hero',visibility:'body_only'}];
+  assert.match(purpose(),/outside the crop/);
+});
+
 test('the sheet contains the registered face, front and back pixels and expires on source or cache changes', t => {
   const f=fixture();
   t.after(f.clean);

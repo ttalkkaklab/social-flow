@@ -1,6 +1,6 @@
 import type { Board, Finding, Shot } from './storyboard.js';
 import { backgroundAdvice } from './background-action.js';
-import { checkContinuousPrompt, checkOrderedStates, checkShotRun, completeShotDirection, guideHeading, orderedStates, shotAssignment, shotComposition, staleShotPrompt } from './shot-composition.js';
+import { checkContinuousPrompt, checkOrderedStates, checkShotRun, completeShotDirection, guideHeading, guideLayouts, orderedStates, shotAssignment, shotComposition, staleShotPrompt } from './shot-composition.js';
 import { actionPhase, guideImageBasis, openingImageStale } from './shot-image-basis.js';
 import { assertUnscoredPrompt, composeH3Scene } from './h3-scene.js';
 import { bindRegisteredPanels, prepareSceneRequest, SCENE_FIT_STEPS, SceneInputError, bindSceneAdapter, checkSceneDeployment, compileSceneTimeline, sceneCoverage, mapSceneInputs, sceneImageBindings, sceneTimelineWords, type SceneRequest } from './scene-video.js';
@@ -1181,6 +1181,14 @@ function verifyMomentPictures(context:Context, board:Board, sceneNo:number) {
   }
 }
 
+// Some adapters allocate internal frame slots for cards with no explicit
+// duration. Validate projections against the authored clock in the call view.
+function guideCard(board:Board,member:Shot) {
+  const source = board.SCENES?.find(s => s.id === member.id && s.scene === member.scene);
+  return source?.visual?.stagingPreview && source.duration !== member.duration
+    ? {...member,duration:source.duration} : member;
+}
+
 function requiredPictureInputs(plan: VideoPlan, context: Context): VideoPlan {
   const owner = (context.board as Board).STRUCTURE?.scenes?.find(scene => scene.no === context.sceneNo);
   const structured = owner?.directionDefaults?.cameraMoves !== undefined || (context.sceneMembers ?? []).some(card => (card.shot as {cameraWork?:unknown} | undefined)?.cameraWork);
@@ -1212,7 +1220,7 @@ function requiredPictureInputs(plan: VideoPlan, context: Context): VideoPlan {
     if (sections.length !== cards.length) throw new Error('scene_camera_scope: require one paragraph per shot');
     for (const [index,section] of sections.entries()) {
       checkContinuousPrompt(section,script);
-      checkOrderedStates(cards[index] as Shot,section);
+      checkOrderedStates(guideCard(board,cards[index] as Shot),section);
     }
   }
   if (spoken.length && (plan.voiceContinuity?.strategy === 'external_tts' || plan.voiceContinuity?.strategy === 'supplied_audio' ||
@@ -1374,9 +1382,12 @@ function bindShotCharacters(plan: VideoPlan, context: Context): VideoPlan {
     const faces = (member.visual as {references?: {id?:string;use?:string;character?:string}[]})?.references
       ?.filter(ref => ref.use === 'video' && ref.id?.endsWith('-face')) ?? [];
     const cropped = new Set([...hands, ...bodies]);
-    if (detail && faces.length)
-      notes.add('Shot ' + (index+1) + ': use the portrait for identity only. Keep the authored detail crop with no face in view.');
-    else for (const actor of new Set([...faces.map(ref => ref.character), ...bodies])) {
+    if (detail && faces.length) {
+      const reveal = guideLayouts(card as Shot).slice(1).some(words => words.startsWith('Screen positions'));
+      notes.add('Shot ' + (index+1) + ': use the portrait for identity only. ' + (reveal
+        ? 'Keep faces outside the opening detail crop. Show each person in the later views that include them.'
+        : 'Keep the authored detail crop with no face in view.'));
+    } else for (const actor of new Set([...faces.map(ref => ref.character), ...bodies])) {
       if (!actor || !bodies.has(actor) && speech.some(line => line.speaker === actor && line.delivery === 'on_screen')) continue;
       if (hands.has(actor))
         notes.add('Shot ' + (index+1) + ': show only the hands of ' + actor + '. Use the portrait for identity only and keep this person’s face outside the frame.');
@@ -1476,7 +1487,7 @@ function bindShotCharacters(plan: VideoPlan, context: Context): VideoPlan {
   // need the same performance after fitting, including an author's saved prompt.
   const continuous = shotComposition().composed(context.board);
   const named = gateway && plan.args.model === 'minimax-h3';
-  const single = (context.sceneMembers ?? [context.shot])[0] as Shot;
+  const single = guideCard(context.board as Board,(context.sceneMembers ?? [context.shot])[0] as Shot);
   const guide = continuous && !named ? orderedStates(single) : undefined;
   const lettering = guide && hasVisualText(guide,orderedSpeech(context.sceneMembers?.[0] ?? context.shot).flatMap(line => line.tts ? [line.tts] : []));
   const withGuide = (body:string) => {

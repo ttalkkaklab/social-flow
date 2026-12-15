@@ -3,6 +3,7 @@
 const fs=require('node:fs'), path=require('node:path'), crypto=require('node:crypto');
 const {execFileSync}=require('node:child_process');
 const sheets=require('./sheet-previz.js');
+const layout=require('./screen-layout.js');
 const C=require('./location-contract.js'),G=require('./location-guide.js');
 const digest=v=>crypto.createHash('sha256').update(typeof v==='string'||Buffer.isBuffer(v)?v:JSON.stringify(v)).digest('hex');
 const fileHash=p=>digest(fs.readFileSync(p));
@@ -337,7 +338,7 @@ function renderJob(ctx){
   if(!ctx.m.assets.blend)throw new Error('location_blender_required: '+ctx.m.id+' was built without Blender; render and previz need a Blender build, and shot images use its three.js guide');
   return {...(ctx.b.staging?{staging:ctx.b.staging,sheetModels:ctx.sheetModels}:{}),manifest:ctx.m,blend:safe(path.dirname(ctx.p),ctx.m.assets.blend.path),stateId:ctx.b.stateId,endStateId:ctx.b.endStateId||ctx.b.stateId,blocking:ctx.b.blocking||null};}
 // Bump when the Blender scripts draw the same job differently.
-const RENDER_VERSION=1;
+const RENDER_VERSION=4;
 const needsClip=(ctx,clips)=>clips==='all'||sheets.cameraMoving(ctx.b.staging.camera);
 function previewFiles(ctx,dir,preview){
   const files=[preview.start,preview.middle,preview.end,...(preview.clip?[{path:preview.clip,sha256:preview.sha256}]:[]),
@@ -349,6 +350,18 @@ function currentPreview(ctx,dir,fingerprint,frames,fps,clips){
   if(!preview||preview.fingerprint!==fingerprint||preview.frames!==frames||preview.fps!==fps)return false;
   if(!preview.clip && needsClip(ctx,clips))return false;
   return previewFiles(ctx,dir,preview);
+}
+// Content changes may reuse the same render. Keep the frame roles bound to
+// the report independently of the card text, even when all file hashes match.
+function renderEvidence(p){
+  return digest([p.renderKey,p.frames,p.blend,p.start,p.middle,p.end,p.waypoints,p.contact]);
+}
+function sameEvidence(dir,old){
+  if(!old.contact || !old.start?.path || !old.evidenceKey || old.evidenceKey!==renderEvidence(old))return false;
+  const report=safe(dir,path.join(path.dirname(old.start.path),'staging.json'));
+  if(!fs.existsSync(report))return false;
+  try{return digest(read(report))===digest(old.contact);}
+  catch{return false;}
 }
 // A storyboard preview has its own playback clock. It never edits provider inputs or authored shot durations.
 // Render a complete in-memory direction before publishing the board revision that owns it.
@@ -363,22 +376,25 @@ function stagingClip(win,index,dir,frames,fps,clips){
   // Size change, travel and turn of the staged camera, read by the review page and the route-shape report.
   const measured=require('./scene-direction.js').measureCameraKeys(ctx.b.staging.camera);
   const withMeasure=record=>measured?{...record,camera:measured}:record;
-  if(currentPreview(ctx,dir,fingerprint,frames,fps,clips)){
+  const old=ctx.s.visual?.stagingPreview;
+  const measuredLayout=old?.layoutKey && old.evidenceKey===renderEvidence(old) && old.layoutKey===layout.layoutKey(ctx.s,old);
+  if(measuredLayout && currentPreview(ctx,dir,fingerprint,frames,fps,clips)){
     if(measured&&JSON.stringify(ctx.s.visual.stagingPreview.camera)!==JSON.stringify(measured))ctx.s.visual.stagingPreview=withMeasure(ctx.s.visual.stagingPreview);
     return ctx.s.visual.stagingPreview;
   }
   const clip=needsClip(ctx,clips);
-  const subjects={openingSubjects:openingSubjects(ctx.s),guideSubjects:guideSubjects(ctx)};
+  const subjects={openingSubjects:openingSubjects(ctx.s),guideSubjects:guideSubjects(ctx),landmarks:layout.landmarks(ctx)};
   // What Blender draws from, by content. The card's words, cue and landing are in the fingerprint and not here.
   const {camera:keys,cameraInterpolation,actors,props,pins}=ctx.b.staging;
   const renderKey=digest({version:RENDER_VERSION,staging:{keys,cameraInterpolation,actors,props,pins:pins.map(({kind,id,version,sha256})=>[kind,id,version,sha256])},
     models:ctx.sheetModels.map(model=>model.sha256),manifest:ctx.b.manifestSha256,stateId:ctx.b.stateId,endStateId:ctx.b.endStateId||ctx.b.stateId,
     blocking:ctx.b.blocking||null,camera,waypoints:ctx.waypoints,...subjects,clip,frames,...(clip?{fps}:{})});
   const keep=location=>({...(location?.fingerprint===fingerprint?location:{}),fingerprint,renderer:'blender'});
-  const old=ctx.s.visual?.stagingPreview;
-  if(old?.renderKey===renderKey && previewFiles(ctx,dir,old)){
+  // Never sign a changed sample as a new reading of an old render.
+  if(old?.renderKey===renderKey && sameEvidence(dir,old) && previewFiles(ctx,dir,old)){
     // The words changed and the staging did not: the same frames answer for the current card.
     const record=withMeasure({...old,fingerprint,fps,frames});
+    record.layoutKey=layout.layoutKey(ctx.s,record);
     ctx.s.visual.stagingPreview=record;
     const location=keep(ctx.s.visual.location);
     ctx.s.visual.location={...location,frames:{...location.frames,start:record.start,end:record.end}};
@@ -392,6 +408,8 @@ function stagingClip(win,index,dir,frames,fps,clips){
       ...(clip?{clip:relative+'/previz.mp4',sha256:fileHash(path.join(output,'previz.mp4'))}:{}),
       waypoints:Object.fromEntries(ctx.waypoints.map(w=>[w.guideFrame,frame('guide-'+w.guideFrame)])),
       blend:relative+'/previz.blend',contact:read(path.join(output,'staging.json')),fps,frames});
+    record.evidenceKey=renderEvidence(record);
+    record.layoutKey=layout.layoutKey(ctx.s,record);
     ctx.s.visual??={};
     ctx.s.visual.stagingPreview=record;
     const location=keep(ctx.s.visual.location);
@@ -529,8 +547,8 @@ function checkMeasuredOpening(shot,actual,planned,actors){
  * world points of a person (a keyed hand), so a figure whose head is outside the frame still reads as partly in it.
  */
 function screenPeople(camera,actors=[],ids=[],reach={}){
-  const sub=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),norm=v=>{const n=Math.hypot(...v)||1;return v.map(x=>x/n);};
-  const f=norm(sub(camera.target,camera.position)),r=norm([f[1],-f[0],0]),deg=Math.PI/180;
+  const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),norm=v=>{const n=Math.hypot(...v)||1;return v.map(x=>x/n);};
+  const deg=Math.PI/180;
   const at=cameraProjection(camera);
   const clip=v=>Math.max(-1,Math.min(1,v)),pct=v=>Math.round((clip(v)+1)/2*100);
   const inside=point=>!!point&&Math.abs(point[0])<=1&&Math.abs(point[1])<=1;
@@ -538,7 +556,8 @@ function screenPeople(camera,actors=[],ids=[],reach={}){
     const [x,y,z]=a.position,head=at([x,y,z+a.height*.91]),top=at([x,y,z+a.height]),feet=at([x,y,z]);
     if(!head)return {id:a.id,behind:true};
     const face=[Math.sin(a.rotationZDeg*deg),-Math.cos(a.rotationZDeg*deg)],toward=norm([camera.position[0]-x,camera.position[1]-y]);
-    const turn=Math.acos(Math.max(-1,Math.min(1,dot(face,toward))))/deg,side=dot(face,[r[0],r[1]])>=0?'screen-right':'screen-left';
+    const ahead=at([x+.05*face[0],y+.05*face[1],z+a.height*.91]);
+    const turn=Math.acos(Math.max(-1,Math.min(1,dot(face,toward))))/deg,side=ahead?.[0]>head[0]?'screen-right':'screen-left';
     const body=turn<30?'facing the camera':turn<65?`turned three-quarters toward the camera, facing ${side}`:turn<115?`in profile, facing ${side}`
       :turn<150?`turned three-quarters away from the camera, facing ${side}`:'with the back to the camera';
     const where=head[0]<-.6?'at the left edge':head[0]<-.2?'left of centre':head[0]<=.2?'in the centre':head[0]<=.6?'right of centre':'at the right edge';
@@ -814,24 +833,33 @@ function shotFrame(win,index,dir,{manifest,guideFrame,cast=[],size,angle,width,h
   if(bound?.staging){
     const ctx=context(win,index,dir), fingerprint=signature(ctx);
     const guide=s.visual?.stagingPreview;
-    if(!guide || guide.fingerprint!==fingerprint)throw new Error('blender_previz_required: render the current staging sheet for '+s.id+' with location_manage action animatic');
+    if(!guide || guide.fingerprint!==fingerprint || guide.evidenceKey && guide.evidenceKey!==renderEvidence(guide))throw new Error('blender_previz_required: render the current staging sheet for '+s.id+' with location_manage action animatic');
     const row=s.visual.guideFrames?.[guideFrame-1];
     const anchor=row?.cameraAnchor ?? (row?.triggers?.includes('opening') && row?.momentIds?.length ? 'start' : undefined);
     const pose=row?.momentIds?.length;
     const guideImage=anchor==='start'||anchor==='end'?guide[anchor]:anchor==='via'||pose?guide.waypoints?.[guideFrame]:undefined;
     if((anchor||pose)&&!guideImage)throw new Error('blender_previz_required: missing camera guide '+guideFrame+' for '+s.id);
     for(const frame of [guide.start,guide.end,...(guideImage?[guideImage]:[])])if(fileHash(safe(dir,frame.path))!==frame.sha256)throw new Error('Staged guide changed; render a fresh preview');
+    const screens=layout.projections(s);
+    const conflicts=screens[guideFrame ?? 0]?.conflicts;
+    if(conflicts?.length)warnings.push('guide_subject_mismatch: '+s.id+' '+(guideFrame?'guide '+guideFrame:'opening')+
+      ' shows '+conflicts.join(', ')+' outside the selected subjects. Check the camera crop and visibleSubjects before generating.');
+    const selected=screens[guideFrame ?? 0]?.selected;
+    const openingActors=(blocking?.actors||[]).filter(a=>guideFrame || !selected || selected.includes(a.id));
+    const visibleBinding=blocking && !guideFrame && selected ? {...bound,blocking:openingActors.length ? {...blocking,actors:openingActors} : null} : bound;
     return {id:m.id,name:foreign(m.name)?m.id:m.name,revision:m.revision,manifest,manifestSha256:bound.manifestSha256,stateId,endStateId,
       camera:ctx.camera,endCamera:{...ctx.camera,...ctx.camera.end},blocked:!!blocking,fingerprint,renderer:'blender',masks:{},
-      people:(blocking?.actors||[]).map(a=>({id:a.id,color:a.color})),placement:screenPlacement(ctx.camera,C.actorsAt(blocking,'start'),cast),
+      people:(blocking?.actors||[]).map(a=>({id:a.id,color:a.color})),placement:screenPlacement(ctx.camera,C.actorsAt(blocking,'start'),cast.filter(id=>!selected||selected.includes(id))),
       // Every stand-in of the opening frame as the camera sees it, with where it looks: the words a picture painted over the frame needs.
-      figures:screenPeople(ctx.camera,C.actorsAt(blocking,'start'),(blocking?.actors||[]).map(a=>a.id),
+      figures:screenPeople(ctx.camera,C.actorsAt(blocking,'start'),openingActors.map(a=>a.id),
         Object.fromEntries((bound.staging.actors||[]).map(a=>[a.id,(a.hands||[]).flatMap(hand=>(hand.keys||[]).filter(key=>key.at===0).map(key=>key.position))])))
-        .map(figure=>({...figure,gaze:(blocking?.actors||[]).find(a=>a.id===figure.id)?.start?.gazeTarget})),
+        .map(figure=>({...layout.openingFigure(figure,screens[0]?.heads),gaze:(blocking?.actors||[]).find(a=>a.id===figure.id)?.start?.gazeTarget})),
       // Who is not in the opening frame and stands whole in the closing one: a person who enters, or whom the move reveals.
       entering:screenPeople({...ctx.camera,...ctx.camera.end},C.actorsAt(blocking,'end'),(blocking?.actors||[]).map(a=>a.id))
         .filter(figure=>!figure.behind&&!figure.outside).map(figure=>figure.id),
-      guideImage,start:guide.start,end:guide.end,prompt:locationPrompt(m,bound,'start',true),endPrompt:locationPrompt(m,bound,'end',true),warnings};
+      screenLayout:screens[guideFrame ?? 0]?.text,selected,
+      setLandmarks:screens[0]?.set,
+      guideImage,start:guide.start,end:guide.end,prompt:locationPrompt(m,visibleBinding,'start',true),endPrompt:locationPrompt(m,bound,'end',true),warnings};
   }
   const viewpoint=shotViewpoint(s);
   const shot=shotCamera(m,{stateId,actors:C.actorsAt(blocking,'start'),cast,size,angle,width:w,height:h,side:ref,mustShow:bound?.mustShow||[],viewpoint,view:cam.view,backgroundView:cam.backgroundView??'front'});

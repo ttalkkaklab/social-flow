@@ -5,7 +5,51 @@ MiniMax H3 REF2VA or FastH3 Omni pack (`fasth3_omni_reference`) and a scene has 
 planner writes the scene prompt. This page says what the published sources show inside the
 limits, what the planner writes for this family and what was tested.
 
+## Contents
+
+- [Keep the room and the reveal separate](#keep-the-room-and-the-reveal-separate)
+- [Plan the shot](#plan-the-shot)
+- [Inside the limits](#inside-the-limits)
+- [Frame ceiling on the local build](#frame-ceiling-on-the-local-build)
+- [What the planner writes](#what-the-planner-writes)
+
 On a [version 2 shot-video board](../../storyboard/references/scenes-schema.md#continuous-shots), one uninterrupted camera run of up to 14 seconds is one shot and one call. Keep the performance in `moments` with ordered descriptions and the necessary pictures. Give the run one duration and leave times off the pictures. The planner derives the request length from the performance. State a longer staged `duration` on the shot. Keep each gesture and voice cue beside the corresponding spoken turn. Check the final plan for ordered pictures, action and closing state even with a saved prompt. Both versions of `STORY.shotVideoVersion` keep camera work, opening positions, reference pictures and the optional prompt on the shot. Instructions for scene or part requests, including `h3Pacing` and `referenceContinuity`, apply only to boards without the marker.
+
+## Keep the room and the reveal separate
+
+Use the [per-camera staging checks](../../storyboard/references/screen-layout.md).
+For a standalone H3 reference study where people must stay beside specific
+furniture, try a clean overhead photograph with everyone already on their
+marks. Give each person an individual portrait and use an empty room plate.
+In the tested gateway scene request, an extra reference with ID `plan` and
+role `object` was bound by `{plan.image}`. State which wall is at the top.
+Use it for positions and facing only. Keep the final camera at the directed
+height. Leave arrows, pins and numbers off the picture. Inspect the result
+for copied graphics even when the input contains only coloured shapes.
+
+In an episode, keep the approved picture roles and the planned call. There
+is no automatic extra overhead slot. Carry the floor marks into the set
+and inspect the actual camera guides. When the length of a two-person
+reveal matters, give that moment its own picture within the reference budget.
+Verify a clear pair in the video before accepting the take.
+
+One furnished-room trial used H3 draft at 960 × 544, 24 fps, one seed and
+141 frames per take. We swapped two people without changing the prompt.
+Both the photo and the diagram put them on the requested sides in four
+of four takes each, across the original and swapped positions with and
+without numbers. Both people faced each other in all four photo takes
+and one diagram take. None of the four photo takes held a readable pair
+for half a second. Two follow-up takes added camera-relative directions
+for the pair and the final group to the same unnumbered photo inputs.
+Both kept the end positions and skipped the clear pair. Check the
+intermediate camera mark and the duration in the actual take.
+
+In a simpler room, four diagram takes across two seeds
+all drew markers, including the two with unnumbered diagrams. The prompt
+also mentioned actor IDs. This trial cannot isolate the cause of that leak
+or establish that markers always transfer.
+
+## Plan the shot
 
 For gateway H3, the planner reads the same ordered shot direction as the other scene adapters.
 It sends one scene duration, the opening and closing compositions as untimed references, and
