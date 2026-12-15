@@ -83,6 +83,74 @@ function showPromises(story, report, cards, word) {
     add(panel,'p',word('클리프행어 없음','No cliffhanger planned'));
   for (const f of report.findings) add(panel,'p',f.where + ' · ' + f.what).className = 'ep-promise-finding';
 }
+// These interpretations are for the director, outside the blind reading and the prompt.
+function showPacing(story, report, cards, word) {
+  if (!report) return;
+  function add(parent, tag, value) {
+    const node = document.createElement(tag);
+    if (value != null) node.textContent = value;
+    parent.append(node);
+    return node;
+  }
+  const panel = add(story,'details');
+  panel.className = 'ep-prose ep-promises ep-pacing';
+  const status = {revise:word('수정 필요','Revise'),reviewed:word('검토 완료','Reviewed'),provisional:word('검토 전','Provisional')};
+  const labels = {micro:word('작은 변화','Change'),cycle:word('사건','Local answer'),major:word('주요 전환','Major turn')};
+  add(panel,'summary',word('전개 속도와 복선 · 작가용','Pacing and subtext · writer view')+' · '+status[report.status]);
+  const unit = word('초','s');
+  const secs = n => Number(n.toFixed(2))+unit;
+  const links = (node,ids) => {
+    for (const id of ids ?? []) {
+      const n = cards.findIndex(c=>c.id===id)+1;
+      if (n) add(node,'a',word('샷 ','Shot ')+n).href='#shot-'+n;
+    }
+  };
+  if (report.policy) {
+    const kind = report.clock === 'rehearsal' ? word('각본 예상','Rehearsal') : word('연출 예상','Board estimate');
+    const policy = report.policy;
+    add(panel,'p',[kind,report.profile,report.seconds == null ? word('시간 미정','Unresolved') : secs(report.seconds),
+      word('사건 목표 ','Local target ')+secs(policy.target)].join(' · '));
+    const longest = report.longest || [];
+    if (longest.length) add(panel,'h3',word('변화가 가장 늦게 오는 구간','Longest waits'));
+    for (const row of longest) add(panel,'p',(row.from || word('시작','Start'))+' → '+row.to+' · '+secs(row.seconds));
+    for (const level of ['micro','cycle','major']) {
+      const rows = report.windows.filter(r=>r.level===level);
+      if (!rows.length) continue;
+      const group = add(panel,'details');
+      add(group,'summary',labels[level]+' · '+word('상한 ','Limit ')+secs(policy[level])+' · '+rows.length);
+      for (const r of rows) {
+        const line = add(group,'p',(r.from || word('시작','Start'))+' → '+r.to+' · '+secs(r.seconds)+
+          (r.partial ? word(' · 마지막 구간',' · Tail') : '')+(r.over ? word(' · 초과',' · Over') : ''));
+        if (r.over && !r.exception) line.className = 'ep-promise-finding';
+        if (r.exception) add(line,'small',word(' 유지 근거 · ',' Held · ')+r.exception);
+      }
+    }
+  }
+  for (const f of report.findings) add(panel,'p',f.where+' · '+f.what).className='ep-promise-finding';
+  for (const t of report.turns || []) {
+    const section = add(panel,'section');
+    const title = add(section,'h3',secs(t.seconds)+' · '+t.at+' · '+labels[t.level]);
+    links(title,t.shots);
+    add(section,'p',[t.question,t.stakes,t.change,t.answer,t.next].filter(Boolean).join(' → '));
+    if (t.seen) add(section,'small',word('첫 독해 · ','First read · ')+[t.seen,t.interest].filter(Boolean).join(' · '));
+  }
+  for (const p of report.performances || []) {
+    const section = add(panel,'section');
+    const heading = add(section,'h3',word('연기와 소리 · ','Performance and sound · ')+p.at+' · '+p.via);
+    links(heading,p.shots);
+    add(section,'p',[p.trigger,p.intent,p.cue,p.response].join(' → '));
+    add(section,'p',word('대사를 빼면 · ','Without the line · ')+p.withoutLine);
+    if (p.noticed) add(section,'small',p.delivery+' · '+p.noticed);
+  }
+  for (const e of report.echoes || []) {
+    const section = add(panel,'section');
+    add(section,'h3',word('복선과 회수 · ','Plant and payoff · ')+e.plant+' → '+e.payoff);
+    add(section,'p',e.first+' → '+e.truth);
+    add(section,'p',word('연기 · ','Performance · ')+e.performance);
+    if (e.reread) add(section,'small',[e.seen,e.reread].filter(Boolean).join(' → '));
+  }
+}
+
 function mountEpisodeStages({cards, byShot}) {
   const board = document.getElementById('app');
   const workflow = document.createElement('section');
@@ -149,6 +217,7 @@ function mountEpisodeStages({cards, byShot}) {
   story.append(plan);
   prose(word('시놉시스','Synopsis'), data.synopsis, 'synopsis.md', word('시놉시스 초안을 기다리고 있습니다.','Awaiting the synopsis draft.'));
   showPromises(story,data.promiseCoverage,window.SCENES || [],word);
+  showPacing(story,data.pacing,window.SCENES || [],word);
   prose(word('스토리','Story'), data.scenario, 'scenario.md', word('상세 스토리를 기다리고 있습니다.','Awaiting the detailed story.'));
   const list = workflow.querySelector('.ep-tabs');
   list.setAttribute('aria-label',word('에피소드 제작 단계','Episode stages'));

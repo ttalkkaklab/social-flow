@@ -12,6 +12,8 @@ color: red
 
 ## Episode question at each authoring handoff
 
+For a [pacing read](../skills/storyboard/references/story-pacing.md), record what you expect and care about before the next performed cue. Mark a paraphrase as a repeat even if the location or speaker changed. Identify any stretches you would cut, and any held reaction worth keeping. After the reveal, quote the cue that changes your first reading. Do not inspect the writer's map before giving the coordinator the blind account.
+
 Write down what you expected, which first action or words answered it, what the recipient did next and what, if anything, you still want answered. Cite the performed cues in order. A quiet ending can settle everything. Preserve this account before seeing any intended answers. After the coordinator supplies the declared pairs, compare each with that first account. Name a plausible alternative interpretation and the evidence that rules it out. Report a clue only in the notes, an unrelated payoff, an answer exposed early, or a serial ending that simply defers the local answer. For a serial check the previous immediate question against the next opening, independently of a longer arc. Give a reason per comparison. Keep the opening-only task separate.
 
 ## Synopsis and performed turns

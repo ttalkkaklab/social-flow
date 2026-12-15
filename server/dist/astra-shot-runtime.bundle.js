@@ -55667,7 +55667,38 @@ var promiseReadSchema = external_exports.object({
     reason: evidenceText
   }).strict())
 }).strict();
+var clockLevel = external_exports.enum(["micro", "cycle", "major"]);
+var pacingReadSchema = external_exports.object({
+  observations: external_exports.array(external_exports.object({
+    at: evidenceText,
+    quote: evidenceText,
+    reading: evidenceText,
+    level: external_exports.enum(["micro", "cycle", "major", "plant", "repeat", "unclear"]),
+    interest: evidenceText.optional(),
+    engagement: external_exports.enum(["invested", "lost", "unclear"]).optional(),
+    impression: external_exports.enum(["open", "exposed", "unclear"]).optional(),
+    payoff: external_exports.enum(["reinterpreted", "unchanged", "unclear"]).optional(),
+    delivery: external_exports.enum(["landed", "missing", "telegraphed", "explained"]).optional(),
+    noticed: evidenceText.optional(),
+    reread: evidenceText.optional(),
+    difference: evidenceText.optional(),
+    rereads: external_exports.array(external_exports.object({
+      plant: evidenceText,
+      reread: evidenceText,
+      payoff: external_exports.enum(["reinterpreted", "unchanged", "unclear"])
+    }).strict()).optional()
+  }).strict()),
+  holds: external_exports.array(external_exports.object({
+    level: clockLevel,
+    from: evidenceText.nullable(),
+    to: evidenceText,
+    at: evidenceText,
+    quote: evidenceText,
+    reason: evidenceText
+  }).strict()).optional()
+}).strict();
 var decisionReadSchema = external_exports.object({
+  pacingRead: pacingReadSchema.optional(),
   promiseRead: promiseReadSchema.optional(),
   revision: external_exports.string().regex(/^[a-f0-9]{64}$/),
   readerId: external_exports.string().min(1),
@@ -56533,6 +56564,13 @@ var storyboardCheckSchema = external_exports.object({
   draft: external_exports.boolean().default(false).describe("The story pass (storyboard \xA74a) \u2014 machine-layer absences are deferred, not violations")
 });
 var scenarioCheckSchema = external_exports.union([
+  external_exports.object({ path: external_exports.string().min(1), pacingTiming: external_exports.object({
+    scenarioSha256: external_exports.string().regex(/^[0-9a-f]{64}$/),
+    source: external_exports.string().trim().min(1),
+    durationSeconds: external_exports.number().finite().positive(),
+    ends: external_exports.record(external_exports.number().finite().positive()),
+    pacingRead: pacingReadSchema.optional()
+  }).strict() }).strict(),
   external_exports.object({ storyStages: external_exports.record(external_exports.unknown()) }).strict(),
   external_exports.object({ path: external_exports.string().min(1), authoring: external_exports.boolean().optional() }).strict(),
   external_exports.object({ path: external_exports.string().min(1), throughEvent: external_exports.number().int().positive() }).strict(),
@@ -56902,6 +56940,7 @@ var shotPromptSchema = external_exports.object({
   speakerBindings: external_exports.array(speakerBindingSchema).max(2).optional().describe('MSR speakers as seen in the start image, e.g. [{speaker:"hero",screenPosition:"left",description:"the man in black armor"}]; viewer coordinates, never reference order')
 }).strict();
 var scenarioCheckResultSchema = external_exports.object({
+  pacing: external_exports.record(external_exports.unknown()).optional(),
   promiseCoverage: external_exports.record(external_exports.unknown()).optional(),
   files: external_exports.array(external_exports.string()),
   violations: external_exports.number().int().nonnegative(),

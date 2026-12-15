@@ -53,7 +53,7 @@ function directorShot(shot) {
   return card;
 }
 
-function boardDirection(board) {
+function boardDirection(board, {paced = false} = {}) {
   // A source edit can remove the only eligible native take, even in a board made
   // entirely of supplied recordings. Bind the source fields used at handoff.
   const supplied = (board.SCENES || []).filter(card => card && suppliedFootage(card)).map(({id,visual}) => [id, visual.source, visual.picture, visual.clip, visual.shot, visual.action, visual.reuse, Boolean(visual.video)]);
@@ -64,6 +64,8 @@ function boardDirection(board) {
       sc.parts?.map(p => [p.from, p.entryTransition, sceneDirection(p.videoDirection)]),
       ...(sc.music === undefined ? [] : [sc.music]), ...(sc.render ? [sc.render] : [])]),
     (board.SCENES || []).map(directorShot),
+    ...(paced ? [{snapshot:board.REVIEW_VIDEO_SNAPSHOT,video:board.PRODUCTION?.videoModel,models:board.PRODUCTION?.modelSettings,
+      edits:board.SCENES?.map(card=>[card?.edit?.in,card?.edit?.out,card?.visual?.video?.model,card?.visual?.video?.engine])}] : []),
     ...((supplied.length || (board.STRUCTURE?.scenes || []).some(scene => scene?.render)) ?
       [{productionMode:board.PRODUCTION?.mode, supplied}] : [])];
 }

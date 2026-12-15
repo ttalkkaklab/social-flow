@@ -12,6 +12,8 @@ allowed-tools: ["Agent", "mcp__social-flow__story_intensity_plan", "mcp__plugin_
 
 # Story intensity
 
+For [paced fiction](../storyboard/references/story-pacing.md), connect pressure to a specific prediction and what the viewer stands to lose. Change an option or a cost before the next local answer. Increasing volume or shortening cuts leaves the same dilemma in place.
+
 When this pass authors or revises an episode, the coordinator dispatches the [episode writer](../../agents/episode-writer.md) using the [episode authoring handoffs](../_shared/production-workflow.md#episode-authoring-handoffs). A dispatched writer applies this pass within its existing assignment.
 
 1. Read the premise, relevant canon, current character motives, requested tone and format.

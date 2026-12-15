@@ -128,7 +128,7 @@ function picturePlacements(board, events, warn) {
     const position = excerpts.get(shot).length;
     excerpts.get(shot).push(excerpt);
     if (kind !== 'action') {
-      for (const word of words(quote)) tokens.push({word, line:excerpt, key:raw?.key, card, index:shot - 1, position, playback:playbackIndex.get(shot - 1)});
+      for (const word of words(quote)) tokens.push({word, line:excerpt, key:raw?.key, card, shot, event, index:shot - 1, position, playback:playbackIndex.get(shot - 1)});
     }
   }
   const cards = new Map();
@@ -272,7 +272,11 @@ function spokenPositions(keys, events, owner, tokens, occupied) {
       const cited = quote === passage ? excerpt : spokenExcerpt(passage,excerpt,quote);
       return [...new Set(cited.map(token => token.card.id))];
     };
-    positions.set(key, {start, end, castMatches, shotsFor, firstPosition:tokens[start].position, lastShot:tokens[end].index,
+    // A sentence may span several shots and several delivery groups per shot.
+    // Keep the original event numbers so an edit cannot drop just its negation.
+    const editedSpeech = span.filter((t,i)=>t.card.edit && span[i-1]?.line!==t.line)
+      .map(({shot,event})=>({shot,event}));
+    positions.set(key, {start, end, castMatches, shotsFor, editedSpeech, firstPosition:tokens[start].position, lastShot:tokens[end].index,
       lastPlayback:tokens[end].playback, lastPosition:tokens[end].position, lastTogether:tokens[end].line.together, shotIds});
     next = Math.max(next, start + target.length);
     for (let i = start; i < start + target.length; i++) occupied.add(i);
@@ -315,6 +319,7 @@ function promiseShots(board, keys, events, placements = picturePlacements(board,
     if (spoken?.shotIds?.length) {
       row.shotIds = spoken.shotIds;
       if (row.shotIds.length > 1) row.shotsFor = spoken.shotsFor;
+      if (spoken.editedSpeech.length) row.editedSpeech = spoken.editedSpeech;
     }
     if (spoken?.castMatches === false || !(row.shotIds ?? [row.shotId]).every(id => id && unique.get(id))) row.passages = [];
     if (row.passages.length) {

@@ -11,6 +11,8 @@ allowed-tools: ["Agent", "mcp__social-flow__story_catharsis_plan", "mcp__plugin_
 
 # Story catharsis
 
+For [paced fiction](../storyboard/references/story-pacing.md), test the payoff against the first reading of the planted words or action. Preserve the response that changes the relationship. Shorten repeated preparation before cutting that response.
+
 For episode prose, the coordinator dispatches the [episode writer](../../agents/episode-writer.md) through the [episode authoring handoffs](../_shared/production-workflow.md#episode-authoring-handoffs). A dispatched writer applies this pass within its existing assignment.
 
 1. Name the exact frustration in the viewer's words. Identify what it would mean to resolve

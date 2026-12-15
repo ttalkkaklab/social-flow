@@ -8,6 +8,8 @@ allowed-tools: ["mcp__social-flow__story_intensity_plan", "mcp__plugin_social-fl
 
 # Story · 스토리
 
+For new fast serial fiction or a requested cycle limit, apply [story pacing](../storyboard/references/story-pacing.md) before locking dialogue. Compare a direct answer with a wish, a deflection and a silent choice. Carry the selected genre profile, performed turns and intended reinterpretations in `scenario-json.pacing`. Review the longest waits and supply the independent observations with the existing handoff.
+
 Use the [episode authoring handoffs](../_shared/production-workflow.md#episode-authoring-handoffs) for a writer assignment. For a request to read an existing story, return the requested prose from `story_read`.
 
 1. For an episode, read its current synopsis and detailed story with `story_read`. For a chat-only request, work inline.
