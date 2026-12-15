@@ -20454,7 +20454,7 @@ var require_limiter = __commonJS({
 var require_permessage_deflate = __commonJS({
   "node_modules/ws/lib/permessage-deflate.js"(exports, module) {
     "use strict";
-    var zlib2 = __require("zlib");
+    var zlib3 = __require("zlib");
     var bufferUtil = require_buffer_util();
     var Limiter = require_limiter();
     var { kStatusCode } = require_constants();
@@ -20721,8 +20721,8 @@ var require_permessage_deflate = __commonJS({
         const endpoint2 = this._isServer ? "client" : "server";
         if (!this._inflate) {
           const key = `${endpoint2}_max_window_bits`;
-          const windowBits = typeof this.params[key] !== "number" ? zlib2.Z_DEFAULT_WINDOWBITS : this.params[key];
-          this._inflate = zlib2.createInflateRaw({
+          const windowBits = typeof this.params[key] !== "number" ? zlib3.Z_DEFAULT_WINDOWBITS : this.params[key];
+          this._inflate = zlib3.createInflateRaw({
             ...this._options.zlibInflateOptions,
             windowBits
           });
@@ -20772,8 +20772,8 @@ var require_permessage_deflate = __commonJS({
         const endpoint2 = this._isServer ? "server" : "client";
         if (!this._deflate) {
           const key = `${endpoint2}_max_window_bits`;
-          const windowBits = typeof this.params[key] !== "number" ? zlib2.Z_DEFAULT_WINDOWBITS : this.params[key];
-          this._deflate = zlib2.createDeflateRaw({
+          const windowBits = typeof this.params[key] !== "number" ? zlib3.Z_DEFAULT_WINDOWBITS : this.params[key];
+          this._deflate = zlib3.createDeflateRaw({
             ...this._options.zlibDeflateOptions,
             windowBits
           });
@@ -20783,7 +20783,7 @@ var require_permessage_deflate = __commonJS({
         }
         this._deflate[kCallback] = callback;
         this._deflate.write(data);
-        this._deflate.flush(zlib2.Z_SYNC_FLUSH, () => {
+        this._deflate.flush(zlib3.Z_SYNC_FLUSH, () => {
           if (!this._deflate) {
             return;
           }
@@ -51495,7 +51495,7 @@ var require_util4 = __commonJS({
   "node_modules/undici/lib/web/fetch/util.js"(exports, module) {
     "use strict";
     var { Transform } = __require("node:stream");
-    var zlib2 = __require("node:zlib");
+    var zlib3 = __require("node:zlib");
     var { redirectStatusSet, referrerPolicyTokens, badPortsSet } = require_constants4();
     var { getGlobalOrigin } = require_global();
     var { collectAnHTTPQuotedString, parseMIMEType } = require_data_url();
@@ -52098,7 +52098,7 @@ var require_util4 = __commonJS({
             callback();
             return;
           }
-          this._inflateStream = (chunk3[0] & 15) === 8 ? zlib2.createInflate(this.#zlibOptions) : zlib2.createInflateRaw(this.#zlibOptions);
+          this._inflateStream = (chunk3[0] & 15) === 8 ? zlib3.createInflate(this.#zlibOptions) : zlib3.createInflateRaw(this.#zlibOptions);
           this._inflateStream.on("data", this.push.bind(this));
           this._inflateStream.on("end", () => this.push(null));
           this._inflateStream.on("error", (err4) => this.destroy(err4));
@@ -67011,7 +67011,7 @@ var require_fetch = __commonJS({
     } = require_response();
     var { HeadersList } = require_headers();
     var { Request: Request3, cloneRequest, getRequestDispatcher, getRequestState } = require_request2();
-    var zlib2 = __require("node:zlib");
+    var zlib3 = __require("node:zlib");
     var {
       makePolicyContainer,
       clonePolicyContainer,
@@ -68013,28 +68013,28 @@ var require_fetch = __commonJS({
                 for (let i2 = codings.length - 1; i2 >= 0; --i2) {
                   const coding = codings[i2].trim();
                   if (coding === "x-gzip" || coding === "gzip") {
-                    decoders.push(zlib2.createGunzip({
+                    decoders.push(zlib3.createGunzip({
                       // Be less strict when decoding compressed responses, since sometimes
                       // servers send slightly invalid responses that are still accepted
                       // by common browsers.
                       // Always using Z_SYNC_FLUSH is what cURL does.
-                      flush: zlib2.constants.Z_SYNC_FLUSH,
-                      finishFlush: zlib2.constants.Z_SYNC_FLUSH
+                      flush: zlib3.constants.Z_SYNC_FLUSH,
+                      finishFlush: zlib3.constants.Z_SYNC_FLUSH
                     }));
                   } else if (coding === "deflate") {
                     decoders.push(createInflate({
-                      flush: zlib2.constants.Z_SYNC_FLUSH,
-                      finishFlush: zlib2.constants.Z_SYNC_FLUSH
+                      flush: zlib3.constants.Z_SYNC_FLUSH,
+                      finishFlush: zlib3.constants.Z_SYNC_FLUSH
                     }));
                   } else if (coding === "br") {
-                    decoders.push(zlib2.createBrotliDecompress({
-                      flush: zlib2.constants.BROTLI_OPERATION_FLUSH,
-                      finishFlush: zlib2.constants.BROTLI_OPERATION_FLUSH
+                    decoders.push(zlib3.createBrotliDecompress({
+                      flush: zlib3.constants.BROTLI_OPERATION_FLUSH,
+                      finishFlush: zlib3.constants.BROTLI_OPERATION_FLUSH
                     }));
                   } else if (coding === "zstd" && hasZstd) {
-                    decoders.push(zlib2.createZstdDecompress({
-                      flush: zlib2.constants.ZSTD_e_continue,
-                      finishFlush: zlib2.constants.ZSTD_e_end
+                    decoders.push(zlib3.createZstdDecompress({
+                      flush: zlib3.constants.ZSTD_e_continue,
+                      finishFlush: zlib3.constants.ZSTD_e_end
                     }));
                   } else {
                     decoders.length = 0;
@@ -101086,7 +101086,7 @@ var require_scene_voice = __commonJS({
 var require_audio_signal = __commonJS({
   "../skills/_shared/audio-signal.js"(exports, module) {
     "use strict";
-    var { execFileSync: execFileSync27, spawnSync: spawnSync5 } = __require("node:child_process");
+    var { execFileSync: execFileSync27, spawnSync: spawnSync6 } = __require("node:child_process");
     var SILENCE_DB = -60;
     function inspect(file3) {
       const streams = JSON.parse(execFileSync27("ffprobe", [
@@ -101103,7 +101103,7 @@ var require_audio_signal = __commonJS({
       if (!streams.streams?.length) return { status: "missing", spans: [] };
       const duration5 = Number(streams.streams[0].duration) || Number(streams.format?.duration);
       if (!Number.isFinite(duration5) || duration5 <= 0) throw new Error("cannot measure audio duration");
-      const result = spawnSync5(
+      const result = spawnSync6(
         "ffmpeg",
         [
           "-hide_banner",
@@ -102081,7 +102081,7 @@ var require_speech_contract = __commonJS({
 var require_speech_span = __commonJS({
   "../skills/_shared/speech-span.js"(exports, module) {
     "use strict";
-    var { spawnSync: spawnSync5 } = __require("node:child_process");
+    var { spawnSync: spawnSync6 } = __require("node:child_process");
     var STEP = 0.02;
     var RATE2 = 16e3;
     var WINDOW = 8;
@@ -102113,7 +102113,7 @@ var require_speech_span = __commonJS({
       return { startSeconds: round2(first * STEP), endSeconds: round2(last * STEP) };
     }
     function inspect(file3) {
-      const run2 = spawnSync5("ffmpeg", [
+      const run2 = spawnSync6("ffmpeg", [
         "-v",
         "error",
         "-nostdin",
@@ -102131,7 +102131,7 @@ var require_speech_span = __commonJS({
         "-"
       ], { maxBuffer: 256 * 1024 * 1024 });
       if (run2.error || run2.status !== 0 || run2.stdout.length < 2) {
-        const probe5 = spawnSync5("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type", "-of", "json", file3], { encoding: "utf8" });
+        const probe5 = spawnSync6("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type", "-of", "json", file3], { encoding: "utf8" });
         try {
           const streams = JSON.parse(probe5.stdout).streams;
           if (probe5.status === 0 && streams?.some((s2) => s2.codec_type === "video") && !streams.some((s2) => s2.codec_type === "audio"))
@@ -107867,7 +107867,7 @@ var require_cost_preview = __commonJS({
     var os6 = __require("os");
     var path46 = __require("path");
     var { evaluateWindowScript: evaluateWindowScript2 } = require_scenes_vm();
-    var { spawnSync: spawnSync5 } = __require("child_process");
+    var { spawnSync: spawnSync6 } = __require("child_process");
     var SELF_DIR = __dirname;
     var REPORT_SH = path46.join(SELF_DIR, "cost-report.sh");
     var { scenePlan } = require_seedance_route();
@@ -108182,7 +108182,7 @@ var require_cost_preview = __commonJS({
       });
     }
     function runReport(tsvPath) {
-      const r2 = spawnSync5(REPORT_SH, [tsvPath], { encoding: "utf8" });
+      const r2 = spawnSync6(REPORT_SH, [tsvPath], { encoding: "utf8" });
       if (r2.error) die("could not run cost-report.sh: " + r2.error.message);
       const out = (r2.stdout || "") + (r2.stderr || "");
       const items = [];
@@ -108633,7 +108633,7 @@ var require_cost_preview = __commonJS({
 var require_measure_motion = __commonJS({
   "../skills/produce/references/measure-motion.js"(exports, module) {
     "use strict";
-    var { spawnSync: spawnSync5 } = __require("node:child_process");
+    var { spawnSync: spawnSync6 } = __require("node:child_process");
     var SAMPLE_FPS = 4;
     var STILL_DIFF = 1.5;
     var MOVE_DIFF = 2;
@@ -108658,7 +108658,7 @@ var require_measure_motion = __commonJS({
         "null",
         "-"
       );
-      const run2 = spawnSync5("ffmpeg", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+      const run2 = spawnSync6("ffmpeg", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
       if (run2.status !== 0) throw new Error("ffmpeg could not measure " + file3 + ": " + (run2.stderr || "").trim());
       const out = [];
       let time3 = null;
@@ -108899,7 +108899,7 @@ var require_shot_image_review = __commonJS({
     var fs28 = __require("node:fs");
     var path46 = __require("node:path");
     var { createHash: createHash45 } = __require("node:crypto");
-    var { spawnSync: spawnSync5 } = __require("node:child_process");
+    var { spawnSync: spawnSync6 } = __require("node:child_process");
     var { framePlan } = require_render_routing();
     function inspect(file3, remote) {
       if (remote) return { status: "unverified", reason: "remote pixels are not fetched" };
@@ -108913,7 +108913,7 @@ var require_shot_image_review = __commonJS({
       if (!/\.(png|jpe?g|webp|avif|bmp|tiff?)$/i.test(file3)) {
         return { hash: hash9, status: "unverified", reason: "unsupported still-image format" };
       }
-      const decoded = spawnSync5(
+      const decoded = spawnSync6(
         "ffmpeg",
         [
           "-nostdin",
@@ -112112,7 +112112,7 @@ var require_check_production = __commonJS({
     "use strict";
     var fs28 = __require("fs");
     var path46 = __require("path");
-    var { spawnSync: spawnSync5 } = __require("child_process");
+    var { spawnSync: spawnSync6 } = __require("child_process");
     var mode = require_production_mode();
     var { framePlan } = require_render_routing();
     var cost = require_cost_preview();
@@ -112235,7 +112235,7 @@ var require_check_production = __commonJS({
       if (errors.length) throw new Error(errors.join("; "));
       if (hashFile(storyboard, videoFile(scene)) !== scene.visual.reuse.sha256)
         throw new Error("reused clip SHA-256 differs from the declared input");
-      const probe5 = spawnSync5("ffprobe", [
+      const probe5 = spawnSync6("ffprobe", [
         "-v",
         "error",
         "-select_streams",
@@ -112296,7 +112296,7 @@ var require_check_production = __commonJS({
             const declared = scene.visual?.video?.clip || scene.visual?.renderedFile || scene.visual?.clip;
             if (typeof declared !== "string") continue;
             const file3 = assetPath(storyboard, declared);
-            const probe5 = spawnSync5("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration", "-of", "json", file3], { encoding: "utf8" });
+            const probe5 = spawnSync6("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration", "-of", "json", file3], { encoding: "utf8" });
             if (probe5.status !== 0) throw new Error("ffprobe could not read the video");
             const media2 = JSON.parse(probe5.stdout), stream = media2.streams?.[0];
             if (!stream || !(stream.width > 0) || !(stream.height > 0)) throw new Error("Video has no usable dimensions");
@@ -112410,7 +112410,7 @@ var require_check_production = __commonJS({
           if (scene.visual?.video?.previz && !previzOnDisk(storyboard, scene.visual.video.previz)) warn("previz file missing; previz is optional");
           try {
             if (!accepted2(win, index, storyboard, review2)) warn("review is stale; inspect the current image, clip and shot plan");
-            const probe5 = spawnSync5("ffprobe", [
+            const probe5 = spawnSync6("ffprobe", [
               "-v",
               "error",
               "-select_streams",
@@ -113650,7 +113650,7 @@ var require_final_speech_chapters = __commonJS({
   "../skills/produce/references/final-speech-chapters.js"(exports, module) {
     "use strict";
     var { createHash: createHash45 } = __require("node:crypto");
-    var { spawnSync: spawnSync5 } = __require("node:child_process");
+    var { spawnSync: spawnSync6 } = __require("node:child_process");
     var { normalize: normalize2, cer } = require_check_tts_quality();
     var RATE2 = 24e3;
     var BYTES2 = 4;
@@ -113659,9 +113659,9 @@ var require_final_speech_chapters = __commonJS({
     var hash9 = (x2) => createHash45("sha256").update(x2).digest("hex");
     var digest7 = (x2) => hash9(JSON.stringify(x2));
     function decode3(media2) {
-      const encoded = spawnSync5("ffmpeg", ["-v", "error", "-i", media2, "-map", "0:a:0", "-map_metadata", "-1", "-ac", "1", "-ar", String(RATE2), "-c:a", "flac", "-f", "flac", "pipe:1"], { maxBuffer: RATE2 * BYTES2 * 1800 + 65536, timeout: 6e4 });
+      const encoded = spawnSync6("ffmpeg", ["-v", "error", "-i", media2, "-map", "0:a:0", "-map_metadata", "-1", "-ac", "1", "-ar", String(RATE2), "-c:a", "flac", "-f", "flac", "pipe:1"], { maxBuffer: RATE2 * BYTES2 * 1800 + 65536, timeout: 6e4 });
       if (encoded.error || encoded.status !== 0) throw new Error("Cannot decode final audio: " + (encoded.error?.message || String(encoded.stderr)));
-      const r2 = spawnSync5("ffmpeg", ["-v", "error", "-i", "pipe:0", "-map", "0:a:0", "-f", "s32le", "pipe:1"], { input: encoded.stdout, maxBuffer: RATE2 * BYTES2 * 1800 + 1024, timeout: 6e4 });
+      const r2 = spawnSync6("ffmpeg", ["-v", "error", "-i", "pipe:0", "-map", "0:a:0", "-f", "s32le", "pipe:1"], { input: encoded.stdout, maxBuffer: RATE2 * BYTES2 * 1800 + 1024, timeout: 6e4 });
       if (r2.error || r2.status !== 0) throw new Error("Cannot decode canonical FLAC: " + (r2.error?.message || String(r2.stderr)));
       if (!r2.stdout.length || r2.stdout.length % BYTES2) throw new Error("Empty or invalid final PCM");
       return r2.stdout;
@@ -133592,6 +133592,7 @@ function completeVideo(media2, provider) {
 
 // src/gemini-media.ts
 import { readFileSync as readFileSync10, statSync as statSync7 } from "node:fs";
+import { MIMEType } from "node:util";
 var geminiOrigin = "https://generativelanguage.googleapis.com/v1beta";
 var inlineLimit = 2e7;
 var geminiInteraction = external_exports.object({
@@ -133644,8 +133645,28 @@ async function geminiRequest(resource, body) {
   return response;
 }
 var geminiPart = external_exports.object({ type: external_exports.string(), mime_type: external_exports.string().optional(), data: external_exports.string().optional(), uri: external_exports.string().optional() });
+function validImagePart(part) {
+  if (part.type !== "image" && part.type !== "text") return false;
+  const image2 = part.type === "image";
+  const mime = image2 ? "image/png" : "text/plain";
+  for (const [key, value2] of Object.entries(part)) {
+    const name2 = key.replaceAll("_", "").toLowerCase();
+    if (name2 === "mimetype") {
+      try {
+        if (typeof value2 !== "string" || new MIMEType(value2).essence !== mime) return false;
+      } catch {
+        return false;
+      }
+    }
+    if (/^(inline|file|image|audio|video|media|binary|blob)(data|uri|url)?$/.test(name2) || name2 === "url" || name2 === "uri" || name2 === "data" && (!image2 || key !== "data")) return false;
+  }
+  return image2 ? part.text === void 0 : typeof part.text === "string" && part.text.trim().length > 0;
+}
+var imageOutputPart = external_exports.record(external_exports.unknown()).refine(validImagePart, "Unexpected Gemini image part").pipe(geminiPart);
 function geminiOutput(result, type) {
-  const parts = (result.steps ?? []).filter((step) => step.type === "model_output").flatMap((step) => external_exports.array(geminiPart).parse(step.content)).filter((item) => item.type === type);
+  const schema2 = type === "image" ? imageOutputPart : geminiPart;
+  const outputs = (result.steps ?? []).filter((step) => step.type === "model_output").flatMap((step) => external_exports.array(schema2).parse(step.content));
+  const parts = outputs.filter((item) => item.type === type);
   if (parts.length !== 1) throw new Error("Expected one Gemini " + type + " output, received " + parts.length);
   return parts[0];
 }
@@ -142926,7 +142947,7 @@ function episodeOutputPath(episode, outputPath) {
   if (!within(episode, output2)) throw new Error("Video output must stay inside the selected episode");
   return output2;
 }
-function inputFiles(args, episode) {
+function inputFiles(args, episode, pictures) {
   const files3 = {};
   const visit = (value2, key) => {
     if (Array.isArray(value2)) return value2.map((v) => visit(v, key.endsWith("Paths") ? key.slice(0, -1) : key));
@@ -142934,7 +142955,17 @@ function inputFiles(args, episode) {
     if (typeof value2 === "string" && key.endsWith("Path") && key !== "outputPath") {
       const absolute = fs16.realpathSync(path28.resolve(episode, value2));
       if (!fs16.statSync(absolute).isFile()) throw new Error("Input is not a regular file: " + key);
-      files3[absolute] = createHash23("sha256").update(fs16.readFileSync(absolute)).digest("hex");
+      const bytes = fs16.readFileSync(absolute);
+      if (pictures && key === "imagePath") {
+        try {
+          pictures.set(absolute, imageMetadata(bytes));
+        } catch (error2) {
+          if (!(error2 instanceof Error && error2.message.startsWith("image_invalid:"))) throw error2;
+          pictures.delete(absolute);
+        }
+      }
+      const image2 = key === "imagePath" ? pictures?.get(absolute) : void 0;
+      files3[absolute] = image2?.sha256 ?? createHash23("sha256").update(bytes).digest("hex");
       return absolute;
     }
     return value2;
@@ -144392,19 +144423,33 @@ function buildH3Plan(input2, context2, persist) {
   verifyDistinctSamples(args.cast.flatMap((member) => member.voicePath ? [{ speaker: member.id, path: member.voicePath }] : []));
   const limit2 = genaiScenePromptLimit("minimax-h3");
   if (Array.from(modelPrompt).length > limit2) throw new Error("scene_prompt_too_long: H3 accepts " + limit2 + " characters. Keep all original shots in one prompt.");
-  const sent = [
-    ...args.cast.flatMap((member) => member.images.map((image2) => image2.imagePath)),
-    ...args.references.map((ref) => ref.imagePath),
-    ...args.shots.flatMap((shot) => shot.imagePath ? [shot.imagePath] : [])
-  ].map((file3) => fs16.realpathSync(file3));
+  const pictures = /* @__PURE__ */ new Map();
+  const inputs2 = { ...h3.inputs, ...inputFiles(args, context2.episode, pictures) }, quote = quoteVideo("astra_genai_scene", args);
+  const sent = /* @__PURE__ */ new Set();
+  const describePicture = (key, role2, file3) => {
+    sent.add(file3);
+    const meta = pictures.get(file3);
+    return {
+      key,
+      label: labels[key],
+      role: role2,
+      width: meta?.width ?? null,
+      height: meta?.height ?? null,
+      shortEdge: meta ? Math.min(meta.width, meta.height) : null
+    };
+  };
+  const referenceImages = [
+    ...args.cast.flatMap((member) => member.images.map((image2) => describePicture(member.id + "." + image2.role, image2.role, image2.imagePath))),
+    ...args.references.map((ref) => describePicture(ref.id + ".image", ref.role, ref.imagePath)),
+    ...args.shots.flatMap((shot) => shot.imagePath ? [describePicture(shot.id + ".image", "shot", shot.imagePath)] : [])
+  ];
   const warnings = [
     ...h3.warnings,
     ...cameraMoveUnknownWarnings(context2.sceneMembers),
     "scene_opening_untimed: H3 uses composition references. Inspect the opening, closing and spatial bridge in the take.",
     "scene_cut_timing_model_paced: H3 receives the ordered camera directions and one scene duration. It paces the action within each beat.",
-    ...omittedCharacterPictures(context2, context2.sceneMembers, new Set(sent), new Set(args.cast.map((member) => member.id)))
+    ...omittedCharacterPictures(context2, context2.sceneMembers, sent, new Set(args.cast.map((member) => member.id)))
   ];
-  const inputs2 = { ...h3.inputs, ...inputFiles(args, context2.episode) }, quote = quoteVideo("astra_genai_scene", args);
   if (input2.maxCostUsd !== void 0 && quote.reserveUsd > input2.maxCostUsd) throw new Error("video_quote_exceeded");
   const body = {
     ...shotLineage(context2),
@@ -144445,6 +144490,8 @@ function buildH3Plan(input2, context2, persist) {
     ...input2.changeNote ? { changeNote: input2.changeNote } : {}
   };
   const unsent = [];
+  if (!args.sourceVideoPath && (options.referenceImageShortEdge !== void 0 || options.numInferenceSteps !== void 0 && options.numInferenceSteps !== 6))
+    unsent.push({ code: "h3_draft_controls", detail: "The H3 draft workflow chooses reference sizing and uses six steps. Only source video edits send custom values." });
   if (args.sourceVideoPath) unsent.push({
     code: "edit_reference_order_local",
     detail: "The edit gateway validates the source slot, frame count, dimensions and sampling. Picture, voice and motion labels in this preview follow the submitted file order. The gateway does not echo those labels or the prompt."
@@ -144461,7 +144508,7 @@ function buildH3Plan(input2, context2, persist) {
   const plan2 = {
     ...body,
     id: hash3(body),
-    promptGuidance: { ...promptGuidance("astra_genai_scene", "minimax-h3"), advice: unsent },
+    promptGuidance: { ...promptGuidance("astra_genai_scene", "minimax-h3"), advice: unsent, referenceImages },
     promptTemplate: h3.template,
     promptSlots: Object.entries(labels).map(([key, label]) => ({ key, label }))
   };
@@ -146143,7 +146190,7 @@ function requireStoryOutline(episode, existing) {
 }
 
 // src/episode-authoring-tools.ts
-import { spawnSync as spawnSync3 } from "node:child_process";
+import { spawnSync as spawnSync4 } from "node:child_process";
 import { createHash as createHash28, randomUUID as randomUUID15 } from "node:crypto";
 import { lstatSync, readFileSync as readFileSync33, realpathSync as realpathSync12, rmSync as rmSync20, writeFileSync as writeFileSync18 } from "node:fs";
 import * as nodeModule6 from "node:module";
@@ -146151,6 +146198,8 @@ import { dirname as dirname11, join as join15, relative as relative2, sep } from
 
 // src/gemini-image.ts
 import { randomUUID as imageNonce } from "node:crypto";
+import { spawnSync as spawnSync3 } from "node:child_process";
+import zlib2 from "node:zlib";
 import { existsSync as existsSync23, linkSync as linkSync6, rmSync as rmSync17, writeFileSync as writeFileSync13 } from "node:fs";
 var GEMINI_IMAGE_MODELS = [
   "gemini-nano-banana-3",
@@ -146232,24 +146281,253 @@ function buildGeminiImageBody(args) {
     }
   };
 }
+var imageId = external_exports.string().regex(/\S/).optional();
+function pngChecksum(data) {
+  if (zlib2.crc32) return zlib2.crc32(data);
+  let crc = 4294967295;
+  for (const byte of data) {
+    crc ^= byte;
+    for (let k = 0; k < 8; k++) crc = crc >>> 1 ^ (crc & 1 ? 3988292384 : 0);
+  }
+  return (crc ^ 4294967295) >>> 0;
+}
+function indexedRow(data, previous, pixels, depth, palette) {
+  const filter = data[0], row = data.subarray(1);
+  for (let i2 = 0; filter && i2 < row.length; i2++) {
+    const a = row[i2 - 1] ?? 0, b = previous?.[i2] ?? 0, c = previous?.[i2 - 1] ?? 0;
+    let predictor = a;
+    if (filter === 2) predictor = b;
+    if (filter === 3) predictor = Math.floor((a + b) / 2);
+    if (filter === 4) {
+      const p = a + b - c, da = Math.abs(p - a), db2 = Math.abs(p - b), dc = Math.abs(p - c);
+      predictor = da <= db2 && da <= dc ? a : db2 <= dc ? b : c;
+    }
+    row[i2] = row[i2] + predictor & 255;
+  }
+  const mask = (1 << depth) - 1;
+  for (let bit = 0; bit < pixels * depth; bit += depth) {
+    const index = row[Math.floor(bit / 8)] >> 8 - depth - bit % 8 & mask;
+    if (index >= palette) throw new Error("PNG pixel refers to a missing palette entry");
+  }
+  return row;
+}
+async function checkScanlines(header, blocks, palette) {
+  const width = header.readUInt32BE(16), height = header.readUInt32BE(20);
+  const depth = header[24], color = header[25], channels = [1, 0, 3, 1, 2, 0, 4][color];
+  if (!channels || ![1, 2, 4, 8, 16].includes(depth) || (color === 3 ? depth === 16 : color !== 0 && depth < 8) || header[26] || header[27] || header[28] > 1) throw new Error("Invalid PNG header");
+  const passes = header[28] ? [[0, 0, 8, 8], [4, 0, 8, 8], [0, 4, 4, 8], [2, 0, 4, 4], [0, 2, 2, 4], [1, 0, 2, 2], [0, 1, 1, 2]] : [[0, 0, 1, 1]];
+  function* rows2() {
+    for (const [x2, y, dx, dy] of passes) {
+      if (width <= x2) continue;
+      const pixels = Math.ceil((width - x2) / dx);
+      const stride = 1 + Math.ceil(pixels * channels * depth / 8);
+      for (let row2 = y; row2 < height; row2 += dy) yield { pixels, stride, first: row2 === y };
+    }
+  }
+  const expected = rows2();
+  const inflater = zlib2.createInflate();
+  const compressed = blocks.length === 1 ? blocks[0] : Buffer.concat(blocks);
+  inflater.end(compressed);
+  const checkIndices = color === 3 && palette < 2 ** depth;
+  let row = expected.next(), offset = 0, previous;
+  const parts = [];
+  for await (const data of inflater) {
+    for (let pos = 0; pos < data.length; ) {
+      if (row.done || offset === 0 && data[pos] > 4) throw new Error("Invalid PNG scanline");
+      const { stride, pixels, first } = row.value;
+      const count = Math.min(stride - offset, data.length - pos);
+      if (checkIndices) parts.push(data.subarray(pos, pos + count));
+      offset += count;
+      pos += count;
+      if (offset === stride) {
+        if (checkIndices) {
+          previous = indexedRow(Buffer.concat(parts), first ? void 0 : previous, pixels, depth, palette);
+          parts.length = 0;
+        }
+        row = expected.next();
+        offset = 0;
+      }
+    }
+  }
+  if (offset || !row.done || inflater.bytesWritten !== compressed.length)
+    throw new Error("PNG scanlines do not match the image header");
+}
+function validIccTag(tag, signature) {
+  const kind = tag.toString("latin1", 0, 4);
+  if (tag.readUInt32BE(4) !== 0) return false;
+  if (["rXYZ", "gXYZ", "bXYZ", "wtpt", "bkpt"].includes(signature) && kind !== "XYZ ") return false;
+  if (["rTRC", "gTRC", "bTRC", "kTRC"].includes(signature) && kind !== "curv" && kind !== "para") return false;
+  if (kind === "XYZ ") return tag.length >= 20 && (tag.length - 8) % 12 === 0;
+  if (kind === "curv") return tag.length >= 12 && tag.readUInt32BE(8) * 2 <= tag.length - 12;
+  if (kind === "para") {
+    if (tag.length < 12) return false;
+    const count = [1, 3, 4, 5, 7][tag.readUInt16BE(8)];
+    return !!count && 12 + count * 4 <= tag.length;
+  }
+  if (kind === "desc") return tag.length >= 12 && tag.readUInt32BE(8) <= tag.length - 12;
+  if (kind === "mluc") {
+    if (tag.length < 16 || tag.readUInt32BE(12) !== 12) return false;
+    const end = 16 + tag.readUInt32BE(8) * 12;
+    if (end > tag.length) return false;
+    for (let i2 = 16; i2 < end; i2 += 12) {
+      const size2 = tag.readUInt32BE(i2 + 4), pos = tag.readUInt32BE(i2 + 8);
+      if (size2 % 2 || pos < end || pos + size2 > tag.length) return false;
+    }
+  }
+  return true;
+}
+function validIccTable(bytes) {
+  const tableEnd = 132 + bytes.readUInt32BE(128) * 12;
+  if (tableEnd === 132 || tableEnd > bytes.length || bytes.readUInt32BE(64) > 3) return false;
+  const tags = /* @__PURE__ */ new Set(), ranges = /* @__PURE__ */ new Map();
+  for (let i2 = 132; i2 < tableEnd; i2 += 12) {
+    const signature = bytes.toString("latin1", i2, i2 + 4);
+    const offset = bytes.readUInt32BE(i2 + 4), length = bytes.readUInt32BE(i2 + 8), end = offset + length;
+    if (tags.has(signature) || offset < tableEnd || offset % 4 || length < 8 || end > bytes.length) return false;
+    if (ranges.has(offset) && ranges.get(offset) !== end) return false;
+    if (!validIccTag(bytes.subarray(offset, end), signature)) return false;
+    tags.add(signature);
+    ranges.set(offset, end);
+  }
+  let last = tableEnd;
+  for (const [offset, end] of [...ranges].sort(([a], [b]) => a - b)) {
+    if (offset < last) return false;
+    last = end;
+  }
+  return true;
+}
+function validColorChunk(type, data, color, depth) {
+  if (type === "pHYs") return data.length === 9 && data[8] <= 1;
+  if (type === "iCCP") {
+    const name2 = data.indexOf(0);
+    if (name2 < 1 || name2 > 79 || data[name2 + 1] !== 0) return false;
+    const keyword = data.toString("latin1", 0, name2);
+    if (/^ | $|  |[^\x20-\x7e\xa1-\xff]/.test(keyword)) return false;
+    const profile = zlib2.inflateSync(data.subarray(name2 + 2), { maxOutputLength: 16 * 1024 * 1024, info: true });
+    const bytes = profile.buffer;
+    if (profile.engine.bytesWritten !== data.length - name2 - 2 || bytes.length < 132 || bytes.readUInt32BE() !== bytes.length || bytes.toString("latin1", 36, 40) !== "acsp" || bytes.toString("latin1", 16, 20) !== (color === 0 || color === 4 ? "GRAY" : "RGB ")) return false;
+    return validIccTable(bytes);
+  }
+  if (type === "sRGB") return data.length === 1 && data[0] < 4;
+  if (type === "sBIT") return data.length === [1, 0, 3, 3, 2, 0, 4][color] && data.every((value2) => value2 > 0 && value2 <= (color === 3 ? 8 : depth));
+  if (type === "gAMA") return data.length === 4 && data.readInt32BE() > 0;
+  if (data.length !== 32) return false;
+  for (let i2 = 0; i2 < 32; i2 += 8) {
+    if (data.readUInt32BE(i2) + data.readUInt32BE(i2 + 4) > 1e5) return false;
+  }
+  return true;
+}
+async function singlePng(data) {
+  if (!data) throw new Error("Missing Gemini image data");
+  const bytes = Buffer.from(data, "base64");
+  const output2 = imageMetadata(bytes);
+  if (output2.mimeType !== "image/png" || bytes.toString("base64") !== data)
+    throw new Error("Gemini did not return the requested PNG");
+  const blocks = [];
+  const colors = /* @__PURE__ */ new Set();
+  const depth = bytes[24], color = bytes[25];
+  let ended = false, palette = 0, transparency = false, background = false;
+  for (let i2 = 8; i2 + 12 <= bytes.length; ) {
+    const length = bytes.readUInt32BE(i2);
+    const type = bytes.toString("latin1", i2 + 4, i2 + 8);
+    const end = i2 + 8 + length;
+    if (end + 4 > bytes.length || !/^[A-Za-z]{2}[A-Z][A-Za-z]$/.test(type)) break;
+    if (pngChecksum(bytes.subarray(i2 + 4, end)) !== bytes.readUInt32BE(end)) break;
+    if (type === "IHDR" && (i2 !== 8 || length !== 13)) break;
+    if (/^[A-Z]/.test(type) && !["IHDR", "PLTE", "IDAT", "IEND"].includes(type)) break;
+    if (type === "acTL" || type === "fcTL" || type === "fdAT") break;
+    if (["sRGB", "sBIT", "gAMA", "cHRM", "iCCP", "pHYs"].includes(type)) {
+      if (palette && type !== "pHYs" || blocks.length || colors.has(type) || type === "iCCP" && colors.has("sRGB") || type === "sRGB" && colors.has("iCCP") || !validColorChunk(type, bytes.subarray(i2 + 8, end), color, depth)) break;
+      colors.add(type);
+    }
+    if (type === "PLTE") {
+      if (palette || blocks.length || transparency || background || color === 0 || color === 4 || !length || length % 3 || length > 768 || color === 3 && length > 3 * 2 ** depth) break;
+      palette = length / 3;
+    }
+    if (type === "tRNS" || type === "bKGD") {
+      const alpha = type === "tRNS";
+      if (blocks.length || (alpha ? transparency || color >= 4 : background)) break;
+      if (color === 3) {
+        if (alpha ? !length || length > palette : length !== 1 || bytes[i2 + 8] >= palette) break;
+      } else {
+        if (length !== (color === 0 || color === 4 ? 2 : 6)) break;
+        for (let p = i2 + 8; p < end; p += 2) {
+          if (bytes.readUInt16BE(p) >= 2 ** depth) throw new Error("PNG color sample exceeds its bit depth");
+        }
+      }
+      if (alpha) transparency = true;
+      else background = true;
+    }
+    if (type === "IDAT") {
+      if (ended || color === 3 && !palette) break;
+      blocks.push(bytes.subarray(i2 + 8, end));
+    } else if (blocks.length) ended = true;
+    i2 = end + 4;
+    if (type === "IEND") {
+      if (!blocks.length || length || i2 !== bytes.length) break;
+      await checkScanlines(bytes, blocks, palette);
+      return { bytes, output: output2 };
+    }
+  }
+  throw new Error("Expected one complete still PNG from Gemini");
+}
+function verifyStill(file3) {
+  const decoded = spawnSync3(
+    "ffmpeg",
+    [
+      "-nostdin",
+      "-v",
+      "error",
+      "-abort_on",
+      "empty_output",
+      "-xerror",
+      "-err_detect",
+      "crccheck+explode",
+      "-f",
+      "png_pipe",
+      "-i",
+      file3,
+      "-frames:v",
+      "2",
+      "-f",
+      "framehash",
+      "-"
+    ],
+    { encoding: "utf8", timeout: 3e4 }
+  );
+  if (decoded.error) throw decoded.error;
+  if (decoded.status !== 0 || decoded.stderr.trim() || decoded.stdout.match(/^\d+,/gm)?.length !== 1)
+    throw new Error("Gemini PNG did not decode cleanly as one complete frame");
+}
 async function generateGeminiImage(args) {
   const file3 = resolveOutputFile(args.outputPath ?? process.cwd(), args.filename ?? "gemini-" + Date.now() + ".png", "image");
   if (existsSync23(file3)) throw new Error("image_output_exists: choose a new path");
   const body = geminiJson(buildGeminiImageBody(args));
   let imageReceipt;
+  let terminal = false;
   try {
     const response = await geminiRequest("interactions", body);
-    const result = geminiInteraction.parse(await response.json());
-    imageReceipt = { requestId: result.id, model: result.model ?? args.model, usage: result.usage };
-    if (result.status !== "completed" || result.model && result.model !== args.model)
-      throw new Error("Unexpected Gemini image result: " + result.status + " (" + imageReceipt.model + ")");
-    const part = geminiOutput(result, "image");
-    const bytes = Buffer.from(part.data ?? "", "base64");
-    if (imageMetadata(bytes).mimeType !== "image/png") throw new Error("Gemini did not return the requested PNG");
+    const raw = await response.json();
+    const id4 = imageId.safeParse(raw?.id);
+    const usage = geminiInteraction.shape.usage.safeParse(raw?.usage);
+    const model3 = external_exports.string().regex(/\S/).optional().safeParse(raw?.model);
+    terminal = ["completed", "failed", "cancelled", "canceled"].includes(raw?.status);
+    imageReceipt = {
+      requestId: id4.data,
+      model: model3.data,
+      usage: usage.data,
+      ...id4.data && raw.model === void 0 && raw.status === "completed" ? { modelOmitted: true } : {}
+    };
+    if (!id4.success || !usage.success || !model3.success || !id4.data && !model3.data)
+      throw new Error("Invalid Gemini image receipt");
+    if (raw?.status !== "completed" || imageReceipt.model !== void 0 && imageReceipt.model !== args.model)
+      throw new Error("Unexpected Gemini image result: " + String(raw?.status) + " (" + imageReceipt.model + ")");
+    const part = geminiOutput({ steps: geminiInteraction.shape.steps.parse(raw.steps) }, "image");
+    const { bytes, output: output2 } = await singlePng(part.data);
     const temporary = file3 + "." + imageNonce() + ".tmp";
     try {
       writeFileSync13(temporary, bytes, { flag: "wx" });
-      const output2 = verifyImageFile(temporary);
+      verifyStill(temporary);
       linkSync6(temporary, file3);
       return { imageReceipt, content: [{ type: "text", text: JSON.stringify({ imagePath: file3, ...imageReceipt, output: output2 }) }] };
     } finally {
@@ -146259,7 +146537,7 @@ async function generateGeminiImage(args) {
     return {
       isError: true,
       imageReceipt,
-      terminal: !!imageReceipt || error2 instanceof VendorHttpError && error2.terminal,
+      terminal: terminal || error2 instanceof VendorHttpError && error2.terminal,
       content: [{ type: "text", text: error2 instanceof Error ? error2.message : String(error2) }]
     };
   }
@@ -147529,7 +147807,14 @@ function imagePlanSummary(plan2) {
     prompt: args.prompt,
     researchImages: plan2.research.flatMap((item) => item.pictures.map((picture2) => picture2.file))
   } : void 0;
-  return { ...summary2, ...handoff ? { handoff } : {}, fields: Object.keys(args), review: "not_reviewed" };
+  const requestedSize = plan2.selection.engine === "gemini-image" ? args.imageSize : plan2.execution === "host_handoff" && typeof args.size === "string" && /^\d{1,5}x\d{1,5}$/.test(args.size) ? args.size : void 0;
+  return {
+    ...summary2,
+    ...handoff ? { handoff } : {},
+    ...requestedSize ? { requestedSize } : {},
+    fields: Object.keys(args),
+    review: "not_reviewed"
+  };
 }
 function imageExecutionResult(plan2, status, receipt, output2) {
   return {
@@ -147650,11 +147935,13 @@ async function executeImage(raw, dispatch) {
       return delivered;
     }
     const receipt = result.imageReceipt;
+    const identified = receipt?.model === plan2.selection.model || receipt?.model === void 0 && receipt?.requestId && receipt.modelOmitted;
+    const keepReservation = plan2.selection.engine === "gemini-image" && (!identified || result.isError && !result.terminal);
     imageTransaction(directory3, void 0, (state) => {
       Object.assign(state.jobs[plan2.requestId], {
         usage: receipt?.usage,
         providerId: receipt?.requestId,
-        spentUsd: imageUsageUsd(plan2.selection.model || "", receipt?.usage),
+        spentUsd: keepReservation ? void 0 : imageUsageUsd(plan2.selection.model || "", receipt?.usage),
         updatedAt: (/* @__PURE__ */ new Date()).toISOString()
       });
     });
@@ -152869,7 +153156,7 @@ function writeStory(input2) {
     ...detailed ? [{ name: "scenario.md", ...detailed }] : []
   ];
   const command = join15(REFERENCES_DIR, "revise-story-documents.js");
-  const result = spawnSync3(
+  const result = spawnSync4(
     process.execPath,
     [command, dir, "-", ...dryRun ? ["--dry-run"] : []],
     { input: JSON.stringify({ ...guards, documents }), encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }
@@ -160052,6 +160339,7 @@ Do NOT use it for scene images (shot_image) or text-bearing art. Refused (charac
     inputSchema: { type: "object", additionalProperties: false, required: ["identityPath", "view"], properties: {
       identityPath: { type: "string", description: "Absolute <channel>/assets/characters/<id>/identity.md" },
       view: { type: "string", enum: ["face", "front", "back"], description: "face: 1:1 head close-up \xB7 front / back: 2:3 headless body" },
+      imageSize: { type: "string", enum: ["1K", "2K"], description: "Optional host size request or Gemini output tier for this panel only. Leave unset for the saved route defaults. Check the resulting pixels before using a crop." },
       wardrobe: { type: "string", enum: ["fitting", "character"], description: "Body views. fitting uses a fitted T-shirt and short shorts where practical. character uses the established design. A rear edit of the registered front inherits its choice." },
       references: { type: "array", maxItems: 4, items: { type: "string" }, description: "Pictures to edit from, in order (absolute or relative to the character folder); [] draws from text. Default: none for face, the face panel for front, the front panel for back" },
       negativePrompt: { type: "string", minLength: 1, maxLength: 1e3, description: "Extra things to keep out, added to the default (front/back: head, face, hair, ears, tusks, helmet; every view: text, watermark, collage), e.g. beard. Sent only to models that take one (astra-genai-native)." },
@@ -167966,7 +168254,7 @@ import { createHash as createHash43, randomUUID as randomUUID23 } from "node:cry
 import { appendFileSync as appendFileSync4, mkdirSync as mkdirSync24, readFileSync as readFileSync48, realpathSync as realpathSync18, renameSync as renameSync14, statSync as statSync31, writeFileSync as writeFileSync32 } from "node:fs";
 import { dirname as dirname17, join as join27, resolve as resolve17 } from "node:path";
 import { fileURLToPath as fileURLToPath13 } from "node:url";
-import { spawnSync as spawnSync4 } from "node:child_process";
+import { spawnSync as spawnSync5 } from "node:child_process";
 var nonempty = external_exports.string().trim().min(1);
 var channelSchema2 = external_exports.string().regex(CHANNEL_SLUG_RE);
 var AXES2 = ["voice", "purpose", "flow"];
@@ -168092,7 +168380,7 @@ function checkThreadsGate(input2) {
     const styleWarnings = [];
     for (const [body, surface] of [[input2.caption, input2.replyToId ? "reply" : "threads"], [input2.selfReply, "reply"]]) {
       if (!body) continue;
-      const run2 = spawnSync4("python3", [checker, "--surface", surface, "-"], { input: body, encoding: "utf8", timeout: 15e3, maxBuffer: 1024 * 1024 });
+      const run2 = spawnSync5("python3", [checker, "--surface", surface, "-"], { input: body, encoding: "utf8", timeout: 15e3, maxBuffer: 1024 * 1024 });
       if (run2.error) styleWarnings.push(`Style check unavailable (${surface}): ${run2.error.message}`);
       else if (run2.status !== 0) styleWarnings.push(`Style check warning (${surface}, exit ${run2.status}): ${run2.stdout || run2.stderr}`);
     }
@@ -173686,6 +173974,7 @@ var shared5 = (file3) => load23(`../../skills/${file3}`);
 var characterPanelSchema = external_exports.object({
   identityPath: external_exports.string().min(1).describe("<channel>/assets/characters/<id>/identity.md"),
   view: external_exports.enum(["face", "front", "back"]),
+  imageSize: external_exports.enum(["1K", "2K"]).optional(),
   wardrobe: external_exports.enum(["fitting", "character"]).optional().describe("Body panels only. Use character for an integral or explicitly requested costume. The back matches its registered front by default."),
   references: external_exports.array(external_exports.string().min(1)).max(4).optional().describe("Pictures to edit from, in order; default: none for face, the face panel for front, the front panel for back"),
   negativePrompt: external_exports.string().trim().min(1).max(1e3).optional().describe("Extra things to keep out, added to the view's default negative prompt, e.g. beard"),
@@ -173733,12 +174022,17 @@ function characterPanelRequest(raw) {
     style,
     "Soft even studio lighting, plain neutral grey background. One view only. No text, watermark, collage or border."
   ].filter(Boolean).join(" ");
-  const limit2 = PROMPT_LIMIT[readImageContext(workspace, `${id4}-${args.view}`).selection.engine] ?? Infinity;
+  const { engine: engine2 } = readImageContext(workspace, `${id4}-${args.view}`).selection;
+  if (args.imageSize && engine2 !== "host" && engine2 !== "gemini-image")
+    throw new Error("character_panel_size_unsupported: imageSize requires a host or Gemini image selection");
+  const limit2 = PROMPT_LIMIT[engine2] ?? Infinity;
   const prompt = [compose(), args.negativePrompt ? `Exclude: ${args.negativePrompt}.` : ""].filter(Boolean).join(" ");
   if (prompt.length > limit2) throw new Error(`image_prompt_too_long: ${prompt.length} characters exceeds ${limit2}; shorten redundant sheet wording while preserving identity, outfit and style`);
   const [width, height] = FRAMING[args.view].size;
   const negativePrompt = [NEGATIVE[args.view], args.negativePrompt].filter(Boolean).join(", ");
-  const call2 = imageCall({ directory: workspace, assetId: `${id4}-${args.view}`, inputs: references, prompt, negativePrompt, width, height, outDir: folder, stem: `${id4}-${args.view}`, what: "this panel" });
+  const scale = engine2 === "host" && args.imageSize === "2K" ? 2 : 1;
+  const call2 = imageCall({ directory: workspace, assetId: `${id4}-${args.view}`, inputs: references, prompt, negativePrompt, width: width * scale, height: height * scale, outDir: folder, stem: `${id4}-${args.view}`, what: "this panel" });
+  if (engine2 === "gemini-image" && args.imageSize) call2.args.imageSize = args.imageSize;
   const warnings = [
     ...call2.negativeSent ? [] : ["no tested negative-prompt setting for this model; exclusions must be expressed in the main prompt"],
     ...words.skipped.map((field2) => `${field2} is not English and stays out of the prompt \u2014 write it in English on the sheet`),
@@ -175450,13 +175744,17 @@ ROUTES.character_panel = async (args) => {
     ...input2.reserveUsd !== void 0 ? { reserveUsd: input2.reserveUsd } : {},
     args: request.args
   });
+  const dimensions2 = [];
   if (plan2.execution === "server") {
     const result = await executeImage({ directory: plan2.directory, planId: plan2.id }, dispatchImage);
     if (result.isError) return result;
+    const output2 = result.structuredContent?.output;
+    if (output2) dimensions2.push(`Saved panel: ${output2.width}x${output2.height} pixels.`);
     recordCharacterPanel(request);
-  }
+  } else dimensions2.push(`Requested size: ${request.args.size} pixels. Check the actual dimensions before registering the panel.`);
   const lines = [
     `${request.view} panel: ${request.file}`,
+    ...dimensions2,
     "Inputs, in order:",
     ...request.inputs.map((file3, i2) => `  Image ${i2 + 1}: ${file3}`),
     "",

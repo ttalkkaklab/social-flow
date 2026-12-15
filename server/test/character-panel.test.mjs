@@ -21,6 +21,45 @@ function orc(t) {
   return { root, identityPath };
 }
 
+test('a panel size request keeps the framing and uses the selected image route', async t => {
+  const { root, identityPath } = orc(t);
+  const face = { identityPath, view:'face' };
+  const { ROUTES } = await import('../dist/handlers.js');
+  const result = await ROUTES.character_panel({...face,imageSize:'2K'});
+  assert.match(result.content[0].text,/2048x2048/);
+  assert.equal(characterPanelRequest({...face,view:'front',references:[],imageSize:'2K'}).args.size,'2048x3072');
+  assert.equal(characterPanelRequest(face).args.size,'1024x1024');
+  const current = settings.readSettings(root);
+  settings.saveSettings(root, {...current.config.models,image:{engine:'gemini-image',model:'gemini-nano-banana-3'}},
+    {expectedRevision:current.revision,request:'Fixture: use Nano Banana for this panel'});
+  const request = characterPanelRequest({...face,imageSize:'2K'});
+  assert.equal(request.args.imageSize,'2K');
+  assert.equal(request.args.aspectRatio,'1:1');
+  assert.equal(characterPanelRequest(face).args.imageSize,undefined);
+  const {planImage} = await import('../dist/image-routing.js');
+  const input = {directory:root,assetId:'kardum-face',operation:request.operation,requestId:request.requestId,args:request.args};
+  assert.throws(()=>planImage({...input,reserveUsd:0.04}),/image_quote_required/);
+  assert.equal(planImage({...input,reserveUsd:0.12}).quote.outputUsd,0.0504);
+  const {config} = await import('../dist/config.js');
+  const old = config.geminiApiKey;
+  config.geminiApiKey = 'fixture';
+  t.after(()=>{config.geminiApiKey=old;});
+  writeFileSync(join(root,'.social-flow/image-authorization.json'),JSON.stringify({reference:'Fixture',maxUsd:0.2}));
+  writeFileSync(request.file,png);
+  recordCharacterPanel(request);
+  const post=t.mock.method(globalThis,'fetch',async (_,init)=>{
+    const body=JSON.parse(init.body);
+    assert.equal(body.response_format.image_size,'2K');
+    assert.equal(body.response_format.aspect_ratio,'2:3');
+    assert.equal(body.input[0].data,png.toString('base64'));
+    const data=png.toString('base64');
+    return Response.json({status:'completed',model:body.model,steps:[{type:'model_output',content:[{type:'image',data}]}]});
+  });
+  const front=await ROUTES.character_panel({identityPath,view:'front',imageSize:'2K',reserveUsd:0.12});
+  assert.match(front.content[0].text,/1x1 pixels/);
+  assert.equal(post.mock.callCount(),1);
+});
+
 test('front and back use matching fitting clothes and the sheet build, independently of the character costume', (t) => {
   const { identityPath } = orc(t);
   const face = characterPanelRequest({ identityPath, view: 'face' });
@@ -81,6 +120,7 @@ test('the GenAI cap reports overlength without dropping style or identity', (t) 
   settings.saveSettings(root, { ...current.config.models, image: { engine: 'astra-genai', model: 'z-image-turbo' } },
     { expectedRevision: current.revision, request: 'Fixture: the GenAI gateway image model' });
   assert.throws(() => characterPanelRequest({ identityPath, view: 'front', references: [] }), /image_prompt_too_long/);
+  assert.throws(() => characterPanelRequest({ identityPath, view:'face', imageSize:'2K' }), /character_panel_size_unsupported/);
 });
 
 test('body panels rule the head out with a negative prompt on models that take one', (t) => {

@@ -75,7 +75,17 @@ succeeds. A refused request has no reservation or provider job.
 
 A single continuous shot with intermediate guides selects the indexed keyframe route on Desktop or direct ASTRA when the saved model leaves the operation open. An explicit operation still governs. Veo Standard and Fast accept up to three scene-wide subject pictures in an eight-second reference-only request; the Lite model has no reference route. Keep the cast’s opening positions and later entrances in the scene direction.
 
-For remote GenAI MiniMax H3, `video_plan.args.referenceImageShortEdge` sets the shorter side of the reference pictures for one scene request (256–2048 pixels, default 2048). The gateway echoes an explicit value in validation before the plan can run. `args.numInferenceSteps` sets the sampling steps for that request (8–50, default 50). Both settings travel with the stored request and leave the scene prompt, pictures, voices and output dimensions intact. For an authored scene shorter than the H3 minimum, finish the dialogue within the storyboard duration and direct a quiet final hold. Set `args.holdToMinDuration` to render the extra frames on the final shot. The delivery keeps the authored length.
+For remote GenAI MiniMax H3, check `video_plan.promptGuidance.referenceImages` before approval.
+Each picture appears once in submission order with its prompt key, label, role and source file
+dimensions. A null size means the header was unreadable. These figures describe the submitted
+canvas. Inspect how much of it the face or prop occupies. Check the rendered eyes, distinctive
+marks, patterns and reflections at the intended shot size.
+
+The `draft_544` workflow chooses reference sizing and uses six sampling steps.
+It sends neither a custom short edge nor custom step count. The plan flags ignored overrides
+with `h3_draft_controls`. Only a source video edit accepts `args.referenceImageShortEdge`
+(256–2048 pixels) and `args.numInferenceSteps` (8–50, default 16).
+For an authored scene shorter than the H3 minimum, finish the dialogue within the storyboard duration and direct a quiet final hold. Set `args.holdToMinDuration` to render the extra frames on the final shot. The delivery keeps the authored length.
 
 Set scene identity images in `story_scene.speakerReferences` and positions in `story_scene.videoDirection`. A creative revision after a terminal result takes a new request ID and names the previous one in `basedOnRequestId`.
 
