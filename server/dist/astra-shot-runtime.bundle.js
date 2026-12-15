@@ -55834,6 +55834,7 @@ function checkGeminiImage(args, ctx) {
 }
 var geminiImageSchema = geminiTextFields.superRefine(checkGeminiImage);
 var geminiEditSchema = geminiEditFields.superRefine(checkGeminiImage);
+var imageInteraction = geminiInteraction.partial({ id: true });
 
 // src/astra-genai-image.ts
 var genaiImageSchema = external_exports.object({

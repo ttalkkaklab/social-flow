@@ -56,7 +56,7 @@ export async function geminiRequest(resource: string, body?: string): Promise<Re
 }
 
 const geminiPart = z.object({ type:z.string(), mime_type:z.string().optional(), data:z.string().optional(), uri:z.string().optional() });
-export function geminiOutput(result: Interaction, type: 'video' | 'image') {
+export function geminiOutput(result: Pick<Interaction, 'steps'>, type: 'video' | 'image') {
   // The request and intermediate thoughts can also contain media. Only model output is deliverable.
   const parts = (result.steps ?? []).filter(step => step.type === 'model_output')
     .flatMap(step => z.array(geminiPart).parse(step.content)).filter(item => item.type === type);

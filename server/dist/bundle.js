@@ -146156,6 +146156,7 @@ function buildGeminiImageBody(args) {
     }
   };
 }
+var imageInteraction = geminiInteraction.partial({ id: true });
 async function generateGeminiImage(args) {
   const file3 = resolveOutputFile(args.outputPath ?? process.cwd(), args.filename ?? "gemini-" + Date.now() + ".png", "image");
   if (existsSync23(file3)) throw new Error("image_output_exists: choose a new path");
@@ -146163,7 +146164,7 @@ async function generateGeminiImage(args) {
   let imageReceipt;
   try {
     const response = await geminiRequest("interactions", body);
-    const result = geminiInteraction.parse(await response.json());
+    const result = imageInteraction.parse(await response.json());
     imageReceipt = { requestId: result.id, model: result.model ?? args.model, usage: result.usage };
     if (result.status !== "completed" || result.model && result.model !== args.model)
       throw new Error("Unexpected Gemini image result: " + result.status + " (" + imageReceipt.model + ")");

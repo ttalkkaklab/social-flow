@@ -4,7 +4,8 @@ import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { buildGeminiImageBody, geminiImageSchema, geminiEditSchema, GEMINI_IMAGE_MODELS, GEMINI_IMAGE_SPECS } from '../dist/gemini-image.js';
+import { buildGeminiImageBody, generateGeminiImage, geminiImageSchema, geminiEditSchema, GEMINI_IMAGE_MODELS, GEMINI_IMAGE_SPECS } from '../dist/gemini-image.js';
+import { config } from '../dist/config.js';
 import { imageQuote, imageUsageUsd } from '../dist/image-pricing.js';
 import { priceOf } from '../dist/usage-ledger.js';
 
@@ -24,6 +25,26 @@ test('Nano Banana validates model-specific sizes, transparency, sources and outp
   assert.throws(()=>geminiImageSchema.parse({model:'gemini-nano-banana-2.1',prompt:'Edit.',background:'transparent'}));
   assert.throws(()=>geminiImageSchema.parse({model:'gemini-3-pro-image',prompt:'Edit.',imageSize:'8K'}));
   assert.throws(()=>geminiEditSchema.parse({model:'gemini-3.1-flash-lite-image',prompt:'Edit.',imagePath:'a',refImagePaths:['b']}));
+});
+
+test('Nano Banana 3 saves an inline image without an interaction ID and retains usage',async t=>{
+  const dir = mkdtempSync(join(tmpdir(),'gemini-inline-'));
+  const oldKey = config.geminiApiKey;
+  t.after(()=>{config.geminiApiKey=oldKey;rmSync(dir,{recursive:true,force:true});});
+  config.geminiApiKey = 'fixture';
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXioAAAAASUVORK5CYII=','base64');
+  const args = geminiImageSchema.parse({prompt:'A cup.',outputPath:dir,filename:'cup.png'});
+  const usage = {total_output_tokens:1120};
+  t.mock.method(globalThis,'fetch',async (_url,init)=>{
+    assert.equal(JSON.parse(init.body).store,false);
+    return Response.json({model:args.model,status:'completed',usage,steps:[
+      {type:'model_output',content:[{type:'image',mime_type:'image/png',data:png.toString('base64')}]}]});
+  });
+  const result = await generateGeminiImage(args);
+  assert.ok(!result.isError,JSON.stringify(result.content));
+  assert.equal(result.imageReceipt.requestId,undefined);
+  assert.deepEqual(result.imageReceipt.usage,usage);
+  assert.deepEqual(readFileSync(join(dir,'cup.png')),png);
 });
 
 test('Nano Banana 3 upscale sends only the source, task and target size',t=>{

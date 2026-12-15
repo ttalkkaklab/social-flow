@@ -77,6 +77,8 @@ export function buildGeminiImageBody(args:Request) {
     response_format:{type:'image', mime_type:'image/png', ...(args.model === lite ? {} : {image_size:args.imageSize}),
       ...(args.aspectRatio ? {aspect_ratio:args.aspectRatio} : {}), ...(args.background ? {background:args.background} : {})} };
 }
+// Google can omit the interaction ID for inline images requested with store:false.
+const imageInteraction = geminiInteraction.partial({id:true});
 export async function generateGeminiImage(args:Request): Promise<ToolResult> {
   const file = resolveOutputFile(args.outputPath ?? process.cwd(),args.filename ?? 'gemini-' + Date.now() + '.png','image');
   if (existsSync(file)) throw new Error('image_output_exists: choose a new path');
@@ -84,7 +86,7 @@ export async function generateGeminiImage(args:Request): Promise<ToolResult> {
   let imageReceipt;
   try {
     const response = await geminiRequest('interactions',body);
-    const result = geminiInteraction.parse(await response.json());
+    const result = imageInteraction.parse(await response.json());
     imageReceipt = {requestId:result.id, model:result.model ?? args.model, usage:result.usage};
     if (result.status !== 'completed' || result.model && result.model !== args.model)
       throw new Error('Unexpected Gemini image result: ' + result.status + ' (' + imageReceipt.model + ')');
