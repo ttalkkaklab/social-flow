@@ -1341,6 +1341,7 @@ Do NOT use it for scene images (shot_image) or text-bearing art. Refused (charac
     inputSchema: { type: 'object', additionalProperties: false, required: ['identityPath', 'view'], properties: {
       identityPath: { type: 'string', description: 'Absolute <channel>/assets/characters/<id>/identity.md' },
       view: { type: 'string', enum: ['face', 'front', 'back'], description: 'face: 1:1 head close-up · front / back: 2:3 headless body' },
+      imageSize: { type: 'string', enum: ['1K', '2K'], description: 'Optional host size request or Gemini output tier for this panel only. Leave unset for the saved route defaults. Check the resulting pixels before using a crop.' },
       wardrobe: { type: 'string', enum: ['fitting', 'character'], description: 'Body views. fitting uses a fitted T-shirt and short shorts where practical. character uses the established design. A rear edit of the registered front inherits its choice.' },
       references: { type: 'array', maxItems: 4, items: { type: 'string' }, description: 'Pictures to edit from, in order (absolute or relative to the character folder); [] draws from text. Default: none for face, the face panel for front, the front panel for back' },
       negativePrompt: { type: 'string', minLength: 1, maxLength: 1000, description: 'Extra things to keep out, added to the default (front/back: head, face, hair, ears, tusks, helmet; every view: text, watermark, collage), e.g. beard. Sent only to models that take one (astra-genai-native).' },
