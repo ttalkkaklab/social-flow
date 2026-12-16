@@ -29,13 +29,16 @@ export async function grid(page) {
   const rows=await page.evaluate(()=>[...document.querySelectorAll('flow-grid-tile-container')].map(tile=>{
     const media=tile.querySelector('[data-media-id]');
     const video=tile.querySelector('flow-video-tile,video');
+    const type=tile.querySelector('flow-error-tile')?'failed':
+      tile.querySelector('flow-character-tile')?'character':tile.querySelector('flow-pending-tile')?'pending':
+      video?'video':media?.tagName==='IMG'?'image':'pending';
     return {name:tile.ariaLabel||'',id:media?.dataset.mediaId||null,
-      type:tile.querySelector('flow-pending-tile')?'pending':video?'video':media?.tagName==='IMG'?'image':'pending',
+      type,
       progress:tile.innerText.match(/\d+%/)?.[0]??null};
   }));
   // Flow assigns a title to completed videos. Only the detail view exposes
   // their IDs. A name fingerprint is useful only for comparing grid snapshots.
-  return rows.map(r=>r.type==='video' && r.name?{...r,id:sha('tile/'+r.name)}:r);
+  return rows.map(r=>['character','video','failed'].includes(r.type) && r.name?{...r,id:sha((r.type==='video'?'tile/':r.type+'/')+r.name)}:r);
 }
 
 async function verify(page,job) {
@@ -119,10 +122,10 @@ async function sync(page,job) {
       item.name,{timeout:15000}).catch(()=>{});
     if (await page.evaluate(()=>document.querySelector('[role=dialog]')?.innerText.includes('이 이미지를 사용할 권리'))) {
       check(job.rights===true,'rights_required');
-      await click(page,'loc=role:button[name="동의"]','Confirm approved image rights');
+      await click(page,'loc=role:button[name="동의"]','Confirm rights for this upload');
     }
     await page.waitForFunction(name=>[...document.querySelectorAll('flow-grid-tile-container')]
-      .some(e=>e.ariaLabel===name && e.querySelector('img[data-media-id]')?.naturalWidth>0),item.name,{timeout:90000});
+      .some(e=>e.ariaLabel===name && e.querySelector('flow-image-tile img[data-media-id]')?.naturalWidth>0 && /^[0-9a-f-]{36}$/i.test(e.querySelector('img[data-media-id]').dataset.mediaId) && !e.querySelector('flow-pending-tile')),item.name,{timeout:90000});
     await verify(page,job);
     const id=await matches(page,item);
     check(id,'upload_unconfirmed');
@@ -243,15 +246,37 @@ export async function prepareEditor(page,job,edit) {
   return {credits:quote.credits,before,readback:sha(JSON.stringify({quote,draft,before}))};
 }
 
+async function balance(page,job) {
+  await verify(page,job);
+  await click(page,'[aria-label="계정 세부정보"]','Check available Flow credits');
+  try {
+    await page.waitForFunction(()=>/Google Flow 크레딧\s*[\d,]+개/.test(document.querySelector('[role=dialog]')?.innerText),null,{timeout:5000});
+    const values=await page.evaluate(()=>[...document.querySelector('[role=dialog]').innerText.matchAll(/Google Flow 크레딧\s*([\d,]+)개/g)].map(m=>m[1]));
+    check(values.length===1 && /^(?:\d+|\d{1,3}(,\d{3})+)$/.test(values[0]),'balance_unverified');
+    const credits=Number(values[0].replaceAll(',',''));
+    check(Number.isSafeInteger(credits),'balance_unverified');
+    return {credits};
+  } finally {
+    check(await page.evaluate(()=>document.elementFromPoint(4,4)?.classList.contains('cdk-overlay-backdrop')),'account_panel_changed');
+    await page.mouse.click(4,4);
+    await page.waitForFunction(()=>!document.querySelector('[role=dialog]'),null,{timeout:4000});
+    await verify(page,job);
+  }
+}
+
 export async function drive(page,job) {
   const binding=await enter(page,job);
   if(binding) return binding;
+  if(job.action==='balance')return balance(page,job);
+  if(job.action==='character')return character(page,job);
   if(job.action==='inventory') return {items:(await grid(page)).filter(r=>/^sf-[\da-f]{24}\.(png|jpg|webp)$/.test(r.name))};
   if(job.action==='sync') return sync(page,job);
   if(job.action==='draft') return prepareEditor(page,job,!job.resume);
   if(job.action==='generate') {
     let proof;
     try {
+      const available=await balance(page,job);
+      check(available.credits>=job.approved.credits,'insufficient_credits');
       proof=await prepareEditor(page,job,false);
       check(job.approved.readback===proof.readback && proof.credits===job.approved.credits &&
         proof.credits<=job.maxCredits && Date.now()<job.approved.expiresAt,'quote_changed');
@@ -277,6 +302,7 @@ async function observe(page,job) {
   const unknown={state:'unknown'};
   if(candidates.length!==1 || !job.approved.before.every(id=>current.some(t=>t.id===id))) return unknown;
   const row=candidates[0];
+  if (row.type==='failed')return {state:'unknown',reason:'flow_rejected_check_refund'};
   if (row.type==='pending' || row.progress) return {state:'processing',progress:row.progress};
   if(row.type!=='video'||!row.id || current.filter(t=>t.name===row.name).length!==1) return unknown;
   // Select the exact visible row. Recheck the detail page before trusting the ID.
@@ -342,4 +368,71 @@ async function download(page,job) {
   const transfer=await observe(page,job);
   check(!transfer.state && transfer.id===job.resultId,'result_changed');
   return transfer;
+}
+
+// Save one portrait revision per character. Never rename an existing remote
+// character or infer an identity from a matching display name alone.
+async function character(page,job) {
+  const {item,expected,name}=job;
+  check(await matches(page,item)===item.id,'asset_missing');
+  const rows=(await grid(page)).filter(t=>t.name===name);
+  check(rows.length===(expected?1:0) && rows.every(r=>r.type==='character'),'character_pair_required');
+  const title='input[placeholder="캐릭터 이름"]';
+  const alias='input[placeholder="제목 없는 캐릭터"]';
+  const tile='flow-grid-tile-container[aria-label="'+name+'"] flow-character-tile';
+  await verify(page,job);
+  if(expected) {
+    await click(page,button('캐릭터'),'Show the character library');
+    await page.waitForSelector(tile,{timeout:10000});
+    await click(page,tile,'Inspect linked Flow character');
+  } else {
+    await click(page,button('미디어 메뉴 추가'),'Open project media menu');
+    await click(page,'loc=role:menuitem[name*="캐릭터 만들기"]','Create original Flow character');
+    await click(page,'loc=role:button[name*="프로젝트에서 추가"]','Choose a registered face');
+    await click(page,'loc=role:tab[name*="업로드"]','Find project portraits');
+    const query='input[placeholder="애셋 검색"]';
+    await page.waitForSelector(query);
+    await page.fill(query,item.name.split('.')[0]);
+    const target='loc=role:option[name*="'+item.name+'"]';
+    await page.waitForSelector(target,{timeout:10000});
+    check(await page.evaluate(({name,project})=>document.querySelector('[aria-label="프로젝트 선택"]')?.innerText.trim()===project &&
+      [...document.querySelectorAll('[role=option]')].filter(el=>el.innerText.split('\n').includes(name)).length===1,
+      {name:item.name,project:job.binding.name}),'picker_ambiguous');
+    await verify(page,job);
+    await click(page,target,'Register this portrait revision');
+  }
+  await page.waitForSelector(title,{timeout:18000});
+  const read=async()=>{
+    await page.waitForFunction(()=>document.querySelector('img.preview-image')?.naturalWidth &&
+      document.querySelector('img.image.clickable[data-media-id]')?.naturalWidth,null,{timeout:15000});
+    const proof=await page.evaluate(({title,alias})=>{
+      const history=[...document.querySelectorAll('img.image.clickable[data-media-id]')];
+      const pics=[...document.querySelectorAll('img.slot-thumbnail')];
+      const account=[...document.querySelectorAll('a[aria-label*="@"]')].filter(a=>a.ariaLabel.includes('Google'));
+      return {origin:location.origin,path:location.pathname,title:document.querySelector(title)?.value,
+        alias:document.querySelector(alias)?.value,key:history.length===1 && history[0].dataset.mediaId,
+        single:pics.length===1 && pics[0].src===document.querySelector('img.preview-image')?.src,
+        account:account.length===1 && account[0].ariaLabel.match(/[^\s()<>]+@[^\s()<>]+/)?.[0]};
+    },{title,alias});
+    const [,base,project,view,id,...rest]=proof.path.split('/');
+    check(proof.origin===home && base==='project' && project===job.binding.project && view==='character' &&
+      key.test(id) && !rest.length && proof.account && sha(proof.account.toLowerCase())===job.binding.account &&
+      proof.single && key.test(proof.key) && !existsSync(job.stop),'character_unverified');
+    return {id,key:proof.key,title:proof.title,alias:proof.alias};
+  };
+  const start=await read();
+  if(!expected) {
+    await page.fill(title,name);
+    await page.press(title,'Enter');
+    await page.waitForFunction(({alias,name})=>document.querySelector(alias)?.value===name,{alias,name},{timeout:6000});
+  }
+  const final=await read();
+  const valid=final.id===(expected??start).id && final.key===(expected??start).key && final.title===name && final.alias===name;
+  await click(page,'loc=role:button[name="완료"]','Return to the project');
+  await page.waitForSelector(tile,{timeout:15000});
+  await click(page,button('전체 미디어'),'Restore project media');
+  await page.waitForFunction(name=>[...document.querySelectorAll('flow-grid-tile-container')].some(t=>t.ariaLabel===name),item.name,{timeout:10000});
+  await verify(page,job);
+  check(valid,'character_changed');
+  return {id:final.id,key:final.key};
 }

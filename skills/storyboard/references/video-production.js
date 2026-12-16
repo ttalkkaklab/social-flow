@@ -382,7 +382,14 @@ function read(directory, board, {verifyInputs=true} = {}) {
   const candidateClip=(job?.status==='completed'||delivery)&&output?local(output):null;
   const flow=plan.tool==='google_flow_video';
   const proof=flow && candidateClip && local(output+'.flow.json') ? json(output+'.flow.json') : null;
-  const badFlow=flow && (!proof || proof.origin!=='https://flow.google.com' || proof.origin!==plan.flow?.origin ||
+  const flowDirections=plan.flow?.voiceDirections;
+  const badFlowSpeech=flow && plan.authoredTurns?.length && (!proof || !flowDirections?.length ||
+    JSON.stringify(proof.voiceDirections)!==JSON.stringify(flowDirections) ||
+    !flowDirections.every(d=>plan.voiceContinuity?.speakers?.some(s=>s.speaker===d.speaker &&
+      s.reference?.sha256===d.sampleSha256 && plan.inputs?.[s.reference.path]===d.sampleSha256)) ||
+    proof.promptSha256!==plan.flow.promptSha256 || typeof args.prompt!=='string' ||
+    proof.promptSha256!==require('node:crypto').createHash('sha256').update(args.prompt).digest('hex'));
+  const badFlow=flow && (badFlowSpeech || !proof || proof.origin!=='https://flow.google.com' || proof.origin!==plan.flow?.origin ||
    proof.project!==plan.flow.project || proof.resultId!==job?.providerId || proof.resultId!==plan.flow.resultId ||
    proof.planId!==plan.id || proof.requestId!==plan.requestId || proof.approval!==plan.flow.approval ||
    proof.readback!==plan.flow.readback || proof.credits!==plan.flow.credits || proof.sha256!==plan.flow.sha256 ||
@@ -434,12 +441,13 @@ function read(directory, board, {verifyInputs=true} = {}) {
       result.meta?.model===args.model && result.meta.sha256===mediaSha256 &&
       result.meta.promptSha256===require('node:crypto').createHash('sha256').update(args.prompt).digest('hex'));
   }
-  const submittedPrompt=omniSpeech ? args.prompt : submittedText(submitted);
+  const flowSpeech=flow && clip && !receiptMismatch && args.generateAudio && plan.authoredTurns?.length;
+  const submittedPrompt=omniSpeech || flowSpeech ? args.prompt : submittedText(submitted);
   const selected=!receiptMismatch && (pin ? pinned : attachedToCards);
   const dialogue=require('../../_shared/voice-transcript.js').plannedDialogue(plan,boardMatches ? shot : undefined);
   // The selected file, provider job and submitted request must all agree before
   // assembly can use these lines in place of per-line recordings.
-  const nativeSceneSpeech=omniSpeech || plan.tool==='astra_genai_scene' && args.model==='minimax-h3' &&
+  const nativeSceneSpeech=omniSpeech || flowSpeech || plan.tool==='astra_genai_scene' && args.model==='minimax-h3' &&
     receipt?.model===args.model && submitted?.model===args.model && submitted.mode===receipt.operation &&
     receipt.baseUrl==='https://genai.astravision.co.kr' && receipt.status==='completed' &&
     receipt.videoPath && local(receipt.videoPath,source.root)===clip && submittedPrompt &&
@@ -476,7 +484,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
    ...(nativeSceneSpeech && dialogue.length ? {nativeSceneDialogue:dialogue.map(({shotId,lineId,speaker,delivery,voiceoverKind,text,speechRevision})=>
      ({shotId,lineId,speaker,delivery,voiceoverKind,text,speechRevision}))} : {}),
    nativeSpeechShotIds:[...new Set(dialogue.filter(l=>args.model==='minimax-h3'
-     ? legacyVoices.some(v=>v.speaker===l.speaker) : omniSpeech || l.delivery!=='voiceover' && ['reference_voice','model_generated'].includes(plan.voiceContinuity?.strategy)).map(l=>l.shotId))],
+     ? legacyVoices.some(v=>v.speaker===l.speaker) : omniSpeech || flowSpeech || !flow && l.delivery!=='voiceover' && ['reference_voice','model_generated'].includes(plan.voiceContinuity?.strategy)).map(l=>l.shotId))],
    ...(plan.viewingIntent ? {viewingIntent:{...plan.viewingIntent,shots:plan.viewingIntent.shots.map(row=>{
      const shot=plan.sceneRequest?.shots?.find(shot=>shot.shotId===row.shotId);
      return {...row,...(shot?.transitionCue?{transitionCue:shot.transitionCue}:{}),

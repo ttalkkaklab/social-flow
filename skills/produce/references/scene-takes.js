@@ -143,7 +143,7 @@ function isFinishedTake(original, candidate) {
   return Boolean(finishedTakeReceipt(original, candidate));
 }
 
-// H3 and Gemini Omni takes carry their own speech. Match the actual board clip and
+// H3, Gemini Omni and Google Flow takes carry their own speech. Match the actual board clip and
 // ordered lines before allowing its soundtrack to replace an external recording.
 function selectedNativeSpeech(board, win) {
   const verified=new Map(), shots=win.SCENES ?? [];
@@ -172,6 +172,14 @@ function selectedNativeSpeech(board, win) {
           turn.delivery && turn.delivery!==line.delivery || turn.voiceoverKind!==line.voiceoverKind ||
           turn.speechRevision && turn.speechRevision!==speechRevision(line);
       }))throw new Error('scene_take_soundtrack: selected dialogue differs from the current script on '+id);
+      // A Flow selection lives in the take ledger. Verify the file chosen
+      // there without rewriting the board that the request signed.
+      if(candidate.selection?.engine==='google-flow') {
+        if(!row.sha256 || row.sha256!==fileDigest(original) || candidate.mediaSha256!==row.sha256)
+          throw new Error('scene_take_soundtrack: Flow source changed on '+id);
+        verified.set(id,{source:original,sha256:row.sha256});
+        continue;
+      }
       const clip=shot.visual?.video?.clip || shot.visual?.renderedFile || shot.visual?.clip;
       if(!clip)throw new Error('scene_take_soundtrack: attach the selected scene clip to '+id);
       const source=fs.realpathSync(path.resolve(board,clip));

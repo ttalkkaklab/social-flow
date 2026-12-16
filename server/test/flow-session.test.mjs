@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {randomUUID} from 'node:crypto';
+import {randomUUID,createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -46,6 +46,8 @@ async function fixture(t) {
     assert.equal(profile,'Test');
     calls.push(job.action);
     switch(job.action) {
+      case 'balance':return {credits:31};
+      case 'character':return job.expected??{id:randomUUID(),key:randomUUID()};
       case 'bind':return {binding};
       case 'sync':return {items:job.items.map(item=>{
         assert.match(item.name,/^sf-[0-9a-f]{24}\.png$/);
@@ -217,6 +219,12 @@ test('a channel sync uses registered views only, shares identical bytes and dete
   await assert.rejects(call('sync',{...sync,sceneNo:1}),/sheet_scope/);
   const uploaded=await call('sync',sync);
   assert.equal(uploaded.items[0].uploaded,true);
+  const character={spaceId,face:sheets.items[0].sha256,manifest:sheets.manifest,name:'Mina',owner:'mina',rights:true};
+  await assert.rejects(call('character',{...character,owner:'other'}),/character_face_required/);
+  const saved=await call('character',character);
+  assert.deepEqual(await call('character',character),saved);
+  assert.deepEqual((await call('sheets')).characters,[saved]);
+  await assert.rejects(call('character',{...character,name:'Different'}),/character_name_conflict/);
   const shotPlan=await call('diff',{...scope,mode:'ingredients'});
   assert.equal(shotPlan.items[0].id,uploaded.items[0].id);
   assert.ok(!shotPlan.blockers.includes('panel_unverified'));
@@ -228,6 +236,7 @@ test('a channel sync uses registered views only, shares identical bytes and dete
   await assert.rejects(call('replace',{spaceId,profileId:'Test',name:'Private QA',confirmProject:true,previousProject:randomUUID()}),/replacement_blocked/);
   await call('replace',{spaceId,profileId:'Test',name:'Private QA',confirmProject:true,previousProject:old});
   assert.equal((await call('status')).assets,0);
+  assert.deepEqual((await call('sheets')).characters,[]);
 });
 
 test('concurrent calls share one reservation and omitting the only shot ID never resets the attempt cap',async t=>{
@@ -256,4 +265,89 @@ test('concurrent calls share one reservation and omitting the only shot ID never
     await call('close',{requestId:id,planId,confirmFullCharge:true});
   }
   assert.equal((await call('status')).creditsCommitted,60);
+});
+
+test('an approved batch resumes a pending ID and rejects duplicate entries and scope changes',async t=>{
+  const {call,calls,draft}=await fixture(t);
+  assert.deepEqual(await call('balance',{spaceId}),{credits:31});
+  const entry={requestId,...scope,manifest:draft.manifest,maxCredits:12};
+  const batch={entries:[entry],spaceId,rights:true,confirmDirect:true,confirmCharge:true,maxTotalCredits:12};
+  await assert.rejects(call('batch',{...batch,entries:[entry,{...entry,requestId:'flow-another'}]}),/duplicate_batch_entry/);
+  await assert.rejects(call('batch',{...batch,entries:[{...entry,manifest:hex}]}),/batch_manifest/);
+  await assert.rejects(call('batch',{...batch,confirmCharge:false}));
+  assert.equal(calls.includes('sync'),false);
+  assert.equal((await call('batch',batch)).pending.phase,'processing');
+  await call('stop');
+  await assert.rejects(call('batch',batch),/flow_stopped/);
+  await call('resume',{confirmProject:true});
+  const result=await call('batch',batch);
+  assert.equal(result.completed[0].phase,'completed');
+  assert.deepEqual(await call('batch',batch),result);
+  assert.equal(calls.filter(a=>a==='generate').length,1);
+  assert.equal(calls.filter(a=>a==='download').length,1);
+});
+
+test('native voice direction keeps the pinned source local and ties speech review to its revision',async t=>{
+  const {episode,dir,call,board,shot,write,options,resultId}=await fixture(t);
+  const tts={language:'en',engine:'elevenlabs',model:'eleven_v4'};
+  const sample=Buffer.from('RIFF0000WAVEdata');
+  const folder=join(episode,'../../assets/characters/mina');
+  fs.mkdirSync(folder,{recursive:true});
+  fs.writeFileSync(join(folder,'identity.md'),'# Mina');
+  fs.writeFileSync(join(folder,'voice.wav'),sample);
+  const sampleSha256=createHash('sha256').update(sample).digest('hex');
+  const person={id:'mina',voiceOnly:true,tts,voiceReference:{path:'../../../assets/characters/mina/voice.wav',sha256:sampleSha256,tts}};
+  fs.writeFileSync(join(dir,'cast.json'),JSON.stringify({characters:[{id:'mina'}]}));
+  board.SB_DOC={characters:[person]};
+  shot.narration=[{id:'thought',speaker:'mina',delivery:'voiceover',voiceoverKind:'inner_thought',tts:'Wait.'}];
+  shot.videoDirection.prompt='Mina private inner voice, lips still in the voice of {mina.voice}: "Wait."';
+  write();
+  const direction={speaker:'mina',sampleSha256,direction:'Quiet low register.'};
+  const settings={...scope,voiceDirections:[direction]};
+  for(const patch of [{sampleSha256:hex},{speaker:'anna'}]) {
+    const plan=await call('diff',{...scope,voiceDirections:[{...direction,...patch}]});
+    assert.ok(plan.blockers.includes('voice_direction_mismatch'));
+  }
+  const plan=await call('diff',settings);
+  assert.deepEqual(plan.blockers,[]);
+  assert.match(plan.prompt,/inner_thought/);
+  assert.doesNotMatch(plan.prompt,/voice\.wav|\{mina.voice\}/);
+  assert.equal(plan.voices[0].localOnly,true);
+  assert.equal(plan.items.length,1);
+  const entry={...settings,requestId,manifest:plan.manifest,maxCredits:12};
+  options.submitted={state:'candidate',id:resultId,promptMatches:true};
+  const response=await call('batch',{spaceId,entries:[entry],maxTotalCredits:12,rights:true,confirmDirect:true,confirmCharge:true});
+  const output=response.completed[0].output;
+  const read=()=>readVideoProduction(episode).candidates[0];
+  assert.equal(read().nativeSceneDialogue[0].text,'Wait.');
+  await videoStatus({episode,action:'select_take',requestId,planId:output.selectionPlanId,mediaSha256:output.sha256});
+  assert.equal(takes.selectedNativeSpeech(dir,board).get(shot.id)?.source,output.file);
+  const file=output.file+'.flow.json',original=fs.readFileSync(file);
+  fs.writeFileSync(file,JSON.stringify({...JSON.parse(original),promptSha256:hex}));
+  assert.equal(read().nativeSceneDialogue,undefined);
+  fs.writeFileSync(file,original);
+  fs.writeFileSync(join(folder,'voice.wav'),'changed');
+  assert.equal(read().nativeSceneDialogue,undefined);
+  assert.ok((await call('diff',settings)).blockers.length);
+});
+
+test('Frames accepts only the exact set of sheet revisions incorporated into the opening',async t=>{
+  const {dir,call,shot,write,board}=await fixture(t);
+  fs.writeFileSync(join(dir,'key.png'),Buffer.concat([fs.readFileSync(join(dir,'boat.png')),Buffer.from('key')]));
+  board.SB_DOC={props:[{id:'key',imageUrl:'key.png'}]};
+  shot.visual.props=['key'];
+  write();
+  const plain=await call('diff',scope);
+  assert.ok(plain.blockers.includes('exact_start_extra_inputs'));
+  const settings={...scope,openingContains:[plain.items[1].sha256]};
+  const first=await call('diff',settings);
+  assert.deepEqual(first.blockers,[]);
+  assert.equal(first.items.length,1);
+  assert.equal(first.embedded[0].uses[0].owner,'key');
+  const invalid=await call('diff',{...scope,openingContains:[plain.items[0].sha256]});
+  assert.ok(invalid.blockers.includes('opening_scope_mismatch'));
+  fs.appendFileSync(join(dir,'boat.png'),'revision');
+  await assert.rejects(call('sync',{...settings,spaceId,manifest:first.manifest,images:[first.items[0].sha256],rights:true}),/manifest_changed/);
+  fs.appendFileSync(join(dir,'key.png'),'new');
+  assert.ok((await call('diff',settings)).blockers.includes('opening_scope_mismatch'));
 });

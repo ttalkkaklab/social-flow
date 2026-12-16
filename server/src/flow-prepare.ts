@@ -67,6 +67,7 @@ function turnsFor(card:Shot, scene:Scene, blockers:Set<string>) {
   const turns = lines.filter(line=>line.tts?.trim()).map((line,i)=>({
     id:line.id || card.id+'-turn-'+(i+1), speaker:line.speaker, words:line.tts!,
     kind:line.voiceoverKind ?? line.delivery, delivery:line.delivery, acting:line.acting,
+    speechRevision:load('../../skills/_shared/speech-contract.js').speechRevision(line) as string,
   }));
   const locked = shotComposition().keys(card).map(key=>scene.pictureBeats?.find(b=>b.key===key)?.sourceSpeech?.text)
     .filter(Boolean);

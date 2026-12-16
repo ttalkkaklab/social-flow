@@ -42,14 +42,51 @@ Every call takes an absolute `episode`. Browser calls also take the Ego Lite `sp
 |---|---|
 | `sheets` | Read the registered face, front and back panels, shared backgrounds, episode locations and props. This action works before binding. Check `issues` and the local voice pin status. One image digest can serve several roles. A matching local ID means the last sync identified the image. Sync checks the current project again. |
 | `bind`, `create`, `replace` | Use the exact project name, profile ID and `confirmProject: true`. Open the right project for bind or the project list for create. Replace requires the previous project ID and no outstanding dispatch. It resets remote image mappings while retaining the channel's commitments. Verify sharing settings independently. |
+| `balance` | Read the integer balance from the current account panel. The driver checks it again before every paid click. It never opens a purchase, top-up or upgrade. |
+| `character` | Supply the current sheet manifest, `rights: true`, a registered `owner`, the synced `face` digest and a unique `name`. The driver adds a portrait to the project library. It checks the saved character ID, title, single portrait and history media ID on reuse. A preexisting character requires an independently verified `existing` pair of `id` and `key`. A changed portrait needs a new name. Project replacement clears these links. |
 | `diff` | Inspect one shot or a batch after binding. Choose `sceneNo`, `part`, `mode`, `aspect`, `seconds` and `resolution`. Review `items`, ordered roles, text, local pins and blockers. Frame mode requires a start and permits a distinct authored end on eligible scene boards. Ingredients uses the first attachment as a guide. Resolve all missing views and recheck the board after a change. |
 | `sync` | Pass the fresh bound manifest, `rights: true` and the full SHA-256 values of only the approved pictures in `images`. For channel sheets set `sheets: true`. For shot inputs repeat the diff scope and settings. The driver stages renamed copies, verifies image decoding, compares each tile and records a stable image ID. It never deletes remote files. An unpaired tile requires inspection with `inventory` and an explicit `pair` mapping from digest to verified ID. Skip pairing when there is no proof of ownership. |
 | `draft` | Pass the shot manifest, scope, settings, rights and a unique `requestId` starting with `flow-`. Ingredients requires `compositionGuide: true`. Reuse an exact existing draft only with `resumeDraft: true`. Inspect the text, chips, sound, one-output setting and quote. The returned approval ID expires in 15 minutes. |
 | `generate` | Use the approved `planId` and request ID. Require `confirmDirect: true`, `confirmCharge: true`, a per-call `maxCredits` and channel-wide `maxTotalCredits`. The driver checks the editor again. It clicks at most once for that request. A different quote or changed board requires a fresh review. |
 | `observe`, `download` | Use the same request ID. Wait for a single new result relative to the original grid. The detail page must show matching history text and image references. Only download the original for the observed `resultId`. Never choose an upscale. A missing ID, duplicate title, changed grid or unmatched prompt cannot justify an import. |
+| `batch` | Pass the ordered approved entries below. Request IDs and the channel journal control retries. |
 | `status`, `stop`, `resume`, `close` | Read local commitments. Stop blocks new local actions and leaves remote jobs alone. Resume takes `confirmProject: true`. An unknown dispatch keeps the full commitment. Close a pending claim only on explicit acceptance of the full loss with `requestId`, `planId` and `confirmFullCharge: true`. Closing forfeits import and retains the attempt and quote. It issues no remote cancellation or refund. |
 
 `not_sent` indicates a proven failure before the driver clicked. A missing reply after reservation stays unknown. Never infer that an unknown request was free. A commitment is the displayed quote. The project journal cannot independently measure Google's final debit, refunds or activity by other clients.
+
+## A prepared opening and native speech
+
+Begin with a registered shot opening. For an image generated in Flow, inspect the downloaded original against the approved camera, face, outfit, environment and props. Use the same path and digest on the opening guide. Keep the previous revision. When the reviewed start already depicts the sheets, Frames accepts their complete set of digests as `openingContains`. Check `embedded` in the response. The driver sends only the frame attachments. The receipt still depends on the referenced sheet files. A changed face, opening or background invalidates approval. Intermediate guides and unmatched placeholders continue to block this mode.
+
+The voice selector cannot load the project's pinned WAV. The video ingredient control fixes the output duration to the uploaded clip and Google rejected speech generation on an uploaded video of a person. Keep audition media local. When model-generated speech is acceptable, listen to the existing sample and add one entry per speaker under `voiceDirections`. Each entry binds a short timbre description to a local speaker and sample digest. The prompt carries delivery, acting, speaker order and the approved quoted lines. Nothing sends the sample, generates a separate dialogue track or assigns a preset. A digest identifies the local comparison source. It cannot prove how closely the rendered voice matches. Hold an exact-voice requirement.
+
+## Run and resume a list
+
+First run `diff` per shot. Require an empty blocker list, review the prompt and image set, and retain the manifest. Repeat the settings verbatim. The example uses explanatory placeholders for the digests.
+
+```json
+{
+  "episode": "/absolute/project/data/channel/episodes/episode",
+  "action": "batch",
+  "spaceId": 7,
+  "entries": [
+    {
+      "requestId": "flow-scene1-shot1-take1",
+      "sceneNo": 1, "part": "s0001",
+      "mode": "frames", "aspect": "16:9", "seconds": 5, "resolution": "720p",
+      "openingContains": ["FACE_SHA256", "BACKGROUND_SHA256"],
+      "voiceDirections": [
+        {"speaker": "king", "sampleSha256": "SAMPLE_SHA256", "direction": "Warm mid-low baritone with a light, teasing cadence."}
+      ],
+      "manifest": "DIFF_SHA256", "maxCredits": 15
+    }
+  ],
+  "rights": true, "confirmCharge": true, "confirmDirect": true,
+  "maxTotalCredits": 30, "waitSeconds": 180
+}
+```
+
+For Ingredients use `compositionGuide: true` and omit `openingContains`. Omit `voiceDirections` on a silent shot. Each of up to 40 entries describes one distinct unit. The driver validates all manifests first, syncs the listed shots' images, checks the live quote and balance, and dispatches serially. The total includes earlier commitments in the channel journal. The optional wait controls polling, with zero as the default. Use the same list again when the call returns a processing job. Completed IDs return the saved result. A lost reply calls for observation. A failure tile requires a manual refund check. Never use a new ID to recover a submission that may already have reached Flow. An expired draft cannot authorize a charge.
 
 ## Delivery
 
@@ -65,7 +102,8 @@ The importer uses ffprobe to decode the original and checks stream counts, durat
 - A second synthetic image exercised upload, repeat sync, two ordered Ingredients and separate start and end frames. The six-second draft showed 18 credits. These tests stopped before submission. Changed accounts, prompts, image order, model and length each failed the live readback check. The bundled MCP server reopened the bound project, reused both images and exercised stop and resume.
 - The isolated assembly test replayed the downloaded bytes with a simulated dispatch, a configured test project and an empty music timeline. The build produced 96 frames and four seconds of native audio. Its timing check measured zero drift. This was a local replay of the first result. It required no second Flow submission.
 - A separate offline race test issued eight simultaneous requests for each of five attempts. Each group produced one dispatch. The sixth attempt and expired approval were rejected, including when the caller omitted the only shot ID in a scene.
-- The active route supports one eligible unit at a time. Spoken shots remain blocked because the UI did not expose a way to bind a pinned voice sample. The plugin keeps selected voice files local, preserves the dialogue and does not recast. It synchronizes registered pictures as project assets. It does not create named Flow characters, synthesize missing panels or rewrite a multi-card unit as separate takes.
+- A separate single-speaker trial used two newly rendered 2720 × 1530 Nano Banana 3 originals. The first attempt to use an uploaded video as a voice reference produced a policy rejection and refund notice. That experimental transfer path is absent from the shipping driver. Two Ingredients and two Frames videos then completed with native Korean dialogue. Each was five seconds at 720p and cost 15 displayed credits. The measured balance fell by 60. Replaying the completed batch returned the same files. The named portrait reopened twice with its recorded history ID. Both selected Frames takes played to the end in the storyboard. The production builder joined 240 frames at 24 fps and ten seconds of native sound with zero measured drift.
+- This trial gives evidence for one speaker and two shots. The voices varied from the sample. The opening was closer to the original with Frames. A listener entered the edge of the picture during the first shot. Spoken delivery and identity still require human review. The driver does not synthesize missing panels or split an authored group.
 - The driver depends on the observed Korean UI, visible gallery and unchanged references. A correct match in one dedicated test project does not prove attribution under concurrent remote edits. The local lock, explicit flags and journal do not implement the blueprint's separately signed macOS controller, independent operator consent, account-wide settlement, anti-rollback or cross-host isolation. Keep unattended production on the configured route.
 
 The independent design scores in [review.md](review.md) cover the exact blueprint digest. They do not evaluate this implementation.

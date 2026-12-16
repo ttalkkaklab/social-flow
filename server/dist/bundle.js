@@ -154713,7 +154713,8 @@ function turnsFor(card, scene, blockers) {
     words: line.tts,
     kind: line.voiceoverKind ?? line.delivery,
     delivery: line.delivery,
-    acting: line.acting
+    acting: line.acting,
+    speechRevision: load19("../../skills/_shared/speech-contract.js").speechRevision(line)
   }));
   const locked2 = shotComposition().keys(card).map((key) => scene.pictureBeats?.find((b) => b.key === key)?.sourceSpeech?.text).filter(Boolean);
   if (locked2.length && locked2.some((words) => !turns.some((line) => line.words === words))) blockers.add("source_speech_unresolved");
@@ -154983,6 +154984,12 @@ var bind = {
 var scope = { sceneNo: external_exports.number().int().positive().optional(), part: external_exports.string().min(1).optional() };
 var unit = { sceneNo: external_exports.number().int().positive(), part: scope.part };
 var modes = {
+  openingContains: external_exports.array(hex).min(1).max(50).optional(),
+  voiceDirections: external_exports.array(external_exports.object({
+    speaker: external_exports.string().regex(/^[a-z0-9-]+$/),
+    sampleSha256: hex,
+    direction: external_exports.string().trim().min(4).max(360).regex(/^[^@"“”\r\n]+$/)
+  }).strict()).min(1).max(12).optional(),
   mode: external_exports.enum(["frames", "ingredients"]).default("frames"),
   aspect: external_exports.enum(["16:9", "9:16"]).default("16:9"),
   seconds: external_exports.number().int().min(3).max(15).default(4),
@@ -154990,7 +154997,25 @@ var modes = {
 };
 var requestId = external_exports.string().regex(/^flow-[a-z0-9][a-z0-9_-]{0,58}$/);
 var request = { ...browser, requestId };
+var batchEntry = external_exports.object({
+  ...unit,
+  ...modes,
+  requestId,
+  manifest: hex,
+  compositionGuide: external_exports.boolean().optional(),
+  maxCredits: external_exports.number().int().nonnegative().max(1e5)
+}).strict();
 var flowSessionSchema = external_exports.discriminatedUnion("action", [
+  external_exports.object({
+    ...browser,
+    action: external_exports.literal("batch"),
+    entries: external_exports.array(batchEntry).min(1).max(40),
+    rights: external_exports.literal(true),
+    maxTotalCredits: external_exports.number().int().nonnegative().max(1e6),
+    confirmCharge: external_exports.literal(true),
+    confirmDirect: external_exports.literal(true),
+    waitSeconds: external_exports.number().int().nonnegative().max(1800).default(0)
+  }).strict(),
   external_exports.object({ ...bind, action: external_exports.literal("create") }).strict(),
   external_exports.object({ ...bind, action: external_exports.literal("bind") }).strict(),
   external_exports.object({ ...bind, action: external_exports.literal("replace"), previousProject: uuid2 }).strict(),
@@ -154998,6 +155023,17 @@ var flowSessionSchema = external_exports.discriminatedUnion("action", [
   external_exports.object({ ...base, action: external_exports.literal("stop") }).strict(),
   external_exports.object({ ...base, action: external_exports.literal("resume"), confirmProject: external_exports.literal(true) }).strict(),
   external_exports.object({ ...browser, action: external_exports.literal("inventory") }).strict(),
+  external_exports.object({
+    ...browser,
+    action: external_exports.literal("character"),
+    manifest: hex,
+    rights: external_exports.literal(true),
+    owner: external_exports.string().regex(/^[a-z0-9-]+$/),
+    face: hex,
+    name: external_exports.string().regex(/^[\p{L}\p{N} _-]{1,64}$/u),
+    existing: external_exports.object({ id: uuid2, key: uuid2 }).strict().optional()
+  }).strict(),
+  external_exports.object({ ...browser, action: external_exports.literal("balance") }).strict(),
   external_exports.object({ ...base, action: external_exports.literal("sheets") }).strict(),
   external_exports.object({ ...base, ...scope, ...modes, action: external_exports.literal("diff") }).strict(),
   external_exports.object({
@@ -155113,6 +155149,7 @@ function sheetPlan(files3, state) {
   return {
     manifest: routingHash({ episode: files3.base, binding, boardSha256, sheets }),
     items,
+    characters: Object.values(state.characters ?? {}),
     voices: sheets.voices,
     issues: sheets.issues,
     destination: binding ? { project: binding.project, name: binding.name } : null
@@ -155128,7 +155165,7 @@ function manifest(input2, binding, state) {
     for (const code2 of u.blockers) failures.add(code2);
     for (const shot of "shots" in u ? u.shots : [u]) for (const a of shot.inputs) {
       if (a.role === "voice") {
-        voices.push({ owner: a.owner, slot: a.slot, sha256: a.source?.sha256, localOnly: true });
+        voices.push({ owner: a.owner, slot: a.slot, sha256: a.source?.sha256, path: a.source?.path, localOnly: true });
         continue;
       }
       if (!a.source || !a.alias || a.problem) continue;
@@ -155138,7 +155175,19 @@ function manifest(input2, binding, state) {
       images.set(sha2563, item);
     }
   }
-  const items = [...images.values()], first = report.units[0];
+  const all = [...images.values()], first = report.units[0];
+  let items = all;
+  const embedded = [];
+  if (input2.openingContains) {
+    const included = input2.openingContains;
+    const eligible = all.filter((a) => a.uses.every((u) => ["face", "outfit", "background", "prop"].includes(u.role)));
+    if (mode !== "frames" || included.length !== eligible.length || !eligible.every((a) => included.includes(a.sha256)))
+      failures.add("opening_scope_mismatch");
+    else {
+      embedded.push(...eligible);
+      items = all.filter((a) => !included.includes(a.sha256));
+    }
+  }
   const single = report.units.length === 1 && !("shots" in first) ? first : void 0;
   if (!single) failures.add("single_unit_required");
   if (report.savedSpeechEngine !== "none") failures.add("native_speech_engine_required");
@@ -155151,9 +155200,9 @@ function manifest(input2, binding, state) {
       failures.delete("pilot_moving_transition");
     } else failures.add("duration_too_short");
   }
-  if (mode === "ingredients") failures.delete("exact_start_extra_inputs");
+  if (mode === "ingredients" || embedded.length && items.every((a) => a.uses.every((u) => ["start", "end"].includes(u.role))))
+    failures.delete("exact_start_extra_inputs");
   const prompt = single?.prompt;
-  const refs = items.map((a, i2) => ({ index: i2 + 1, roles: a.uses.map((u) => u.slot), id: a.id }));
   const labels = items.map((a, i2) => "Image " + (i2 + 1) + " (" + a.uses.map((u) => u.role + " " + u.slot).join(", ") + ")");
   const spoken = single?.turns ?? [];
   if (spoken.length) failures.add("pinned_voice_unsupported");
@@ -155164,10 +155213,20 @@ function manifest(input2, binding, state) {
     if (items.length !== (end ? 2 : 1)) failures.add("frames_start_end_only");
   }
   if (items.some((a) => a.uses.some((u) => !/^[a-zA-Z0-9_.-]{1,160}$/.test(u.slot)))) failures.add("unsafe_slot");
-  let text5 = prompt?.rendered ?? "";
+  const voiceName = (node) => voices.find((v) => v.slot === node.slot && v.sha256 === node.sha256 && input2.voiceDirections?.some((d) => d.speaker === v.owner))?.owner;
+  let text5 = prompt?.nodes.map((node) => {
+    if (node.kind !== "mention") return node.text;
+    const speaker = voiceName(node);
+    if (speaker) return speaker;
+    if (mode === "frames" && node.label !== "Start" && node.label !== "End") failures.add("unmapped_reference");
+    return node.label;
+  }).join("") ?? "";
+  if (embedded.length) text5 = "Animate the supplied Start exactly. Keep its subjects, clothing and environment. No extra figures.\n" + text5;
   if (mode === "ingredients" && prompt) {
     const body = prompt.nodes.map((node) => {
       if (node.kind !== "mention") return node.text;
+      const speaker = voiceName(node);
+      if (speaker) return speaker;
       const ref = items.findIndex((a) => a.sha256 === node.sha256);
       if (ref < 0) failures.add("unmapped_reference");
       return "Image " + (ref + 1);
@@ -155178,12 +155237,38 @@ function manifest(input2, binding, state) {
       body
     ].join("\n");
   }
+  const directions3 = input2.voiceDirections;
+  if (directions3) {
+    const people = new Set(spoken.map((turn) => turn.speaker));
+    const valid = single && spoken.every((t2) => Boolean(t2.delivery)) && people.size && people.size === directions3.length && voices.length === people.size && [...people].every((speaker) => {
+      const refs2 = voices.filter((v) => v.owner === speaker);
+      return refs2.length === 1 && refs2[0].path && directions3.some((d) => d.speaker === speaker && d.sampleSha256 === refs2[0].sha256);
+    });
+    if (!valid) failures.add("voice_direction_mismatch");
+    else {
+      failures.delete("pinned_voice_unsupported");
+      const lines = spoken.map((t2, index) => {
+        const acting = t2.acting?.direction;
+        return [String(index + 1), t2.speaker, t2.kind, acting].filter(Boolean).join(" / ");
+      });
+      text5 = [
+        "Generate the entire soundtrack natively. Perform each quoted line once, in order, in its written language.",
+        "Only an on-screen speaker moves their lips. Keep thoughts, narration and off-screen lines off camera.",
+        ...directions3.map((d) => d.speaker + " voice: " + d.direction),
+        "Delivery in order",
+        ...lines,
+        text5
+      ].join("\n");
+    }
+  }
+  const refs = items.map((a, i2) => ({ index: i2 + 1, roles: a.uses.map((u) => u.slot), id: a.id }));
   const settings = { mode, aspect: aspect3, resolution: resolution3, seconds: seconds2, model: "Omni 1.2 Flash" };
-  const revision2 = routingHash({ root: episode, binding, settings, source: report.inspectionSha256, text: text5 });
+  const revision2 = routingHash({ root: episode, binding, settings, source: report.inspectionSha256, text: text5, ...directions3 ? { directions: directions3 } : {}, ...embedded.length ? { openingContains: input2.openingContains } : {} });
   return {
     manifest: revision2,
     boardSha256: report.boardSha256,
     items,
+    embedded,
     refs,
     voices,
     settings,
@@ -155195,8 +155280,9 @@ function manifest(input2, binding, state) {
     part: first.part,
     blockers: [...failures],
     turns: spoken,
+    directions: directions3,
     destination: { project: binding.project, name: binding.name },
-    consent: "Only selected images and the displayed prompt. Voice samples stay local."
+    consent: directions3 ? "Send the approved images, voice descriptions and exact script. Samples stay local. Native speech may differ from the pinned voice." : "Only selected images and the displayed prompt. Voice samples stay local."
   };
 }
 function verifyPlan(plan2, source3) {
@@ -155217,6 +155303,63 @@ var publicJob = (job) => ({
   reason: job.reason,
   resendAllowed: false
 });
+async function runBatch(input2, drive, root, file3) {
+  const { episode, spaceId, entries: entries2, maxTotalCredits } = input2;
+  check2(fs24.existsSync(file3), "binding_required");
+  check2(!fs24.existsSync(path35.join(root, "STOP")), "stopped");
+  const release = await (0, import_proper_lockfile3.lock)(file3, { lockfilePath: path35.join(root, "batch.guard"), stale: 24e4, update: 1e4, retries: 0 });
+  try {
+    const files3 = localSources(episode);
+    const state = files3.optional(file3);
+    check2(state?.binding, "binding_required");
+    const seen = /* @__PURE__ */ new Set();
+    for (const entry2 of entries2) {
+      const plan2 = manifest({ ...entry2, episode, action: "diff" }, state.binding, state);
+      check2(plan2.manifest === entry2.manifest && !plan2.blockers.length && plan2.prompt.trim(), "batch_manifest");
+      check2(entry2.mode === "frames" || entry2.compositionGuide, "batch_consent");
+      const key = JSON.stringify([plan2.sceneNo, plan2.part]);
+      check2(!seen.has(key) && !seen.has(entry2.requestId), "duplicate_batch_entry");
+      seen.add(key);
+      seen.add(entry2.requestId);
+      const prior = state.jobs[entry2.requestId];
+      check2(!prior || prior.episode === episode && prior.manifest === entry2.manifest, "request_conflict");
+    }
+    const until = Date.now() + input2.waitSeconds * 1e3;
+    const completed = [];
+    const step = (action2, args) => flowSession({ action: action2, episode, spaceId, ...args }, drive);
+    for (const entry2 of entries2) {
+      const { requestId: requestId3, compositionGuide, maxCredits, ...scope2 } = entry2;
+      const request2 = { requestId: requestId3 };
+      const prior = state.jobs[requestId3];
+      let job = prior && publicJob(prior);
+      if (!prior) {
+        const plan2 = manifest({ ...entry2, episode, action: "diff" }, state.binding, state);
+        const images = plan2.items.map((i2) => i2.sha256);
+        await step("sync", { ...scope2, images, rights: true });
+        job = await step("draft", { ...scope2, ...request2, compositionGuide, rights: true });
+      }
+      if (job.phase === "draft") job = await step("generate", {
+        ...request2,
+        planId: job.planId,
+        maxCredits,
+        maxTotalCredits,
+        confirmCharge: true,
+        confirmDirect: true
+      });
+      else if (["processing", "unknown", "dispatching"].includes(job.phase)) job = await step("observe", request2);
+      while (job.phase === "processing" && Date.now() < until) {
+        await new Promise((resolve20) => setTimeout(resolve20, Math.min(5e3, Math.max(0, until - Date.now()))));
+        job = await step("observe", request2);
+      }
+      if (job.phase === "candidate") job = await step("download", { ...request2, resultId: job.resultId });
+      if (job.phase !== "completed") return { completed, pending: job };
+      completed.push(job);
+    }
+    return { completed };
+  } finally {
+    await release();
+  }
+}
 async function flowSession(raw, drive = runEgo) {
   const input2 = flowSessionSchema.parse(raw);
   const files3 = localSources(input2.episode);
@@ -155229,6 +155372,7 @@ async function flowSession(raw, drive = runEgo) {
   }
   const root = directory(files3.channel, ".work", "google-flow");
   const file3 = path35.join(root, "session.json"), stop = path35.join(root, "STOP");
+  if (input2.action === "batch") return runBatch(input2, drive, root, file3);
   if (input2.action === "stop") {
     if (!fs24.existsSync(stop)) fs24.writeFileSync(stop, "stop\n", { mode: 384, flag: "wx" });
     return { stopped: true, remoteCancel: false };
@@ -155259,6 +155403,7 @@ async function flowSession(raw, drive = runEgo) {
       const { binding: binding2 } = external_exports.object({ binding: external_exports.object({ name: external_exports.literal(input2.name), account: hex, project: uuid2 }).strict() }).strict().parse(await drive(input2.spaceId, input2.profileId, { action: input2.action === "replace" ? "bind" : input2.action, name: input2.name, stop }));
       state.binding = { ...binding2, profileId: input2.profileId };
       state.assets = {};
+      state.characters = {};
       save3();
       return { name: binding2.name, project: binding2.project, bound: true };
     }
@@ -155273,6 +155418,31 @@ async function flowSession(raw, drive = runEgo) {
       return { ...publicJob(job2), remoteCancel: false };
     }
     const call2 = (action2, body = {}) => drive(input2.spaceId, binding.profileId, { ...body, action: action2, binding, stop });
+    if (input2.action === "character") {
+      check2(!jobs.some(active), "pending_request");
+      const sheets = sheetPlan(files3, state);
+      check2(input2.manifest === sheets.manifest, "manifest_changed");
+      const face = sheets.items.find((i2) => i2.sha256 === input2.face && i2.uses.some((u) => u.role === "face" && u.owner === input2.owner));
+      check2(face?.id && uuid2.safeParse(face.id).success, "character_face_required");
+      const linkKey = routingHash({ owner: input2.owner, face: input2.face });
+      const links = state.characters ??= {};
+      const saved = links[linkKey];
+      check2(
+        (!saved || saved.name === input2.name) && !Object.entries(links).some(([k, c]) => k !== linkKey && c.name === input2.name),
+        "character_name_conflict"
+      );
+      const expected = saved ?? input2.existing;
+      const value2 = external_exports.object({ id: uuid2, key: uuid2 }).strict().parse(await call2("character", {
+        name: input2.name,
+        item: { name: face.name, id: face.id },
+        expected: expected && { id: expected.id, key: expected.key }
+      }));
+      check2((!expected || expected.id === value2.id && expected.key === value2.key) && !Object.entries(links).some(([k, c]) => k !== linkKey && c.id === value2.id), "character_changed");
+      links[linkKey] = { ...value2, face: input2.face, owner: input2.owner, name: input2.name };
+      save3();
+      return links[linkKey];
+    }
+    if (input2.action === "balance") return external_exports.object({ credits: external_exports.number().int().safe().nonnegative() }).strict().parse(await call2("balance"));
     if (input2.action === "inventory") return call2("inventory");
     if (input2.action === "sync" || input2.action === "draft") {
       check2(!jobs.some(active), "pending_request");
@@ -155392,7 +155562,11 @@ async function flowSession(raw, drive = runEgo) {
       } else if (response.state === "candidate" && response.id && response.promptMatches && (!job.resultId || response.id === job.resultId)) {
         job.resultId = response.id;
         job.phase = "candidate";
-      } else job.phase = response.state === "processing" ? "processing" : "unknown";
+        delete job.reason;
+      } else {
+        job.phase = response.state === "processing" ? "processing" : "unknown";
+        job.reason = response.reason;
+      }
       save3();
       return { ...publicJob(job), progress: response.progress };
     } catch (error2) {
@@ -155423,7 +155597,13 @@ async function registerFlowTake(job, plan2, files3, target) {
   check2(pending2?.sha256 === checksum && pending2.id === resultId && pending2.planId === job.planId, "download_identity");
   const { duration: duration5, width, height } = await verifyMedia(plan2, target);
   check2(sha3(fs24.readFileSync(target)) === checksum, "download_identity");
-  const inputs2 = Object.fromEntries(plan2.items.map((i2) => [files3.locate(i2.path, files3.channel), i2.sha256]));
+  const inputs2 = Object.fromEntries([...plan2.items, ...plan2.embedded].map((i2) => [files3.locate(i2.path, files3.channel), i2.sha256]));
+  const speakers = plan2.voices.map((v) => {
+    check2(v.path && v.sha256, "voice_source_missing");
+    const file3 = files3.locate(v.path, files3.channel);
+    inputs2[file3] = v.sha256;
+    return { speaker: v.owner, reference: { path: file3, sha256: v.sha256 }, voiceRevision: v.sha256 };
+  });
   check2(Object.entries(inputs2).every(([file3, digest8]) => sha3(fs24.readFileSync(file3)) === digest8) && sha3(fs24.readFileSync(path35.join(files3.directory, "scenes.js"))) === plan2.boardSha256, "source_changed");
   const args = {
     model: plan2.settings.model,
@@ -155455,11 +155635,29 @@ async function registerFlowTake(job, plan2, files3, target) {
     args,
     inputs: inputs2,
     purpose: "draft",
+    ...plan2.directions ? {
+      authoredTurns: plan2.turns.map((t2) => ({
+        shotId: plan2.shotIds[0],
+        lineId: t2.id,
+        speaker: t2.speaker,
+        delivery: t2.delivery,
+        voiceoverKind: t2.kind !== t2.delivery ? t2.kind : void 0,
+        text: t2.words,
+        speechRevision: t2.speechRevision
+      })),
+      voiceContinuity: {
+        strategy: "model_generated",
+        speakers,
+        warnings: ["Native voice directions do not guarantee a match to the local sample. Review the audio."]
+      }
+    } : {},
     contextRevision: plan2.boardSha256,
     flow: {
       project: plan2.destination.project,
       resultId,
       approval: job.planId,
+      ...plan2.embedded.length ? { openingContains: plan2.embedded.map((a) => a.sha256) } : {},
+      ...plan2.directions ? { voiceDirections: plan2.directions, promptSha256: sha3(plan2.prompt) } : {},
       credits: job.proof.credits,
       sha256: checksum,
       readback: job.proof.readback,
@@ -165964,7 +166162,7 @@ TOOLS.push(
   {
     name: "flow_session",
     title: "Manage an explicitly approved Google Flow project and take",
-    description: "Only on explicit authorization for the direct Google Flow route. Use the user-selected Ego Lite profile and one dedicated agent space. Inspect sheets locally. Create, bind or replace one project per channel. Inventory, diff and sync approved hashes. Draft one shot, then generate once with confirmDirect, confirmCharge, planId, maxCredits and maxTotalCredits. Observe, download, status, stop or resume. Never retry an uncertain dispatch. Close only when the user accepts losing the full quote. Use video_status select_take on the returned selectionPlanId after review. Pinned speech is refused.",
+    description: "Only on explicit authorization for the direct Google Flow route. Use the user-selected Ego Lite profile and one dedicated agent space. Inspect sheets locally. Create, bind or replace one project per channel. Check balance. Sync approved hashes, register a named character from a synced face, then diff and draft. Generate one take with confirmDirect, confirmCharge, planId, maxCredits and maxTotalCredits. Or batch approved entries with stable request IDs, manifests and caps. No purchases. Observe, download, status, stop or resume. Never retry an uncertain dispatch. Close only when the user accepts losing the full quote. Use video_status select_take on the returned selectionPlanId after review. Voice samples stay local. For native speech provide approved voiceDirections per speaker and sample hash. Exact voice matching is unavailable. Use openingContains only for verified sheet hashes already depicted in Start.",
     inputSchema: zodToJsonSchema(flowToolSchema, { $refStrategy: "none" }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }
   },
