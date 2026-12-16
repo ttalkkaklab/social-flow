@@ -109,6 +109,27 @@ function storyboardHtml(directory, check = false) {
   authoring.promiseCoverage = require('../../_shared/episode-authoring/story-promises.js').episodeCoverage(dir,{
     saved,board:win?.SCENES?.length ? win : undefined,
   });
+  const directed = !!win?.SCENES?.length;
+  const reading = directed ? saved?.storyboardRead : saved?.storyRead;
+  const revision = directed ? authoring.validatedRevisions.storyboard : authoring.validatedRevisions.story;
+  const scenario = path.join(dir,'scenario.md');
+  const pacing = require('./story-pacing.js').pacingReport(fs.existsSync(scenario) && fs.readFileSync(scenario,'utf8'),{
+    dir,board:directed ? win : undefined,reading:revision && reading?.revision===revision ? reading.pacingRead : undefined,
+  });
+  if (pacing) authoring.pacing = pacing;
+  // Keep an optional cut comparison separate from the authoring verdict.
+  const editFile = path.resolve(dir,'../.work/pacing-timing.json');
+  if (pacing && fs.existsSync(editFile)) {
+    try {
+      const measurement = JSON.parse(fs.readFileSync(editFile,'utf8'));
+      const result = require('./story-pacing.js').pacingReport(fs.readFileSync(scenario,'utf8'),{
+        dir,board:directed ? win : undefined,measurement,reading:measurement.pacingRead,
+      });
+      if (result?.pictures && result.scenarioSha256===measurement.scenarioSha256)
+        authoring.editPacing = result;
+      else authoring.editOutdated = true;
+    } catch { authoring.editOutdated = true; }
+  }
   authoring.storyTerms = require('../../_shared/episode-authoring/glossary.js').readGlossary().story;
   const reels = require('./location-assets.js').reviewAnimatics(win,dir);
   const partPreviews = require('./sheet-previz.js').reviewPartClips(win,dir,reels,check);

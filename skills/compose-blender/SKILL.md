@@ -8,6 +8,8 @@ allowed-tools: ["Read", "Write", "Edit", "Bash", "Agent", "mcp__social-flow__sho
 
 # Compose Blender
 
+Read a supplied overhead view as [floor marks and landmarks](../storyboard/references/screen-layout.md). Check the projected positions from each actual camera, especially side and reverse angles.
+
 On a [version 2 board](../storyboard/references/scenes-schema.md#continuous-shots) read `shot.cameraWork` and ordered `moments`. Keep a tracking move together from the opening through any waypoints to its landing. Inspect the staged actor, prop, hand and head positions at each required composition. Only include an entrant in the frame once visible. A staging sample sets no deadline on the video model.
 Start as soon as a storyboard scene has its directed shots, including on a storyboard-only request. Follow [sheet staging](../storyboard/references/sheet-staging.md) for the tool inputs.
 

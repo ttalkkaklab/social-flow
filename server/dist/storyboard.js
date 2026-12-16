@@ -8,8 +8,9 @@ import { episodeHandoff, manageProject, requireReadyProject } from './project.js
 import { readImageMetadata, verifyImageFile } from './image-media.js';
 import { GEMINI_IMAGE_SPECS, geminiAspectRatio } from './gemini-image.js';
 import { gptImageContract, mlxImageFamily } from './image-models.js';
+import { IDEOGRAM_COMPOSE_STEPS, IDEOGRAM_MAX_INPUTS } from './ideogram-local.js';
 import { assertCameraPrompt, requireSceneCameraReviews } from './scene-camera-review.js';
-import { authoringGuard, readAuthoringStatus, requirePromptHandoff, workflowEpisode } from './production-workflow.js';
+import { authoringGuard, episodePacing, pacingReadSchema, readAuthoringStatus, requirePromptHandoff, workflowEpisode } from './production-workflow.js';
 import { checkedAssetResearch, researchDirection } from './asset-research.js';
 import { imageContext } from './image-routing.js';
 import { readImageState } from './image-state.js';
@@ -850,6 +851,9 @@ export function readStoryboard(args) {
     });
     result.guideCoverage = loadFromHere(join(REFERENCES_DIR, 'guide-frames.js')).guideCoverage(win, dirname(file));
     result.scenarioContinuity = scenarioContinuity(file, win);
+    const pacing = episodePacing(dirname(file), win);
+    if (pacing)
+        result.pacing = pacing;
     result.boundaryReview = boundaryReview(win, result.playback, result.videoTiming, sceneTimings, dirname(file));
     if (args.includeTechniques !== false)
         result.techniqueCatalog = {
@@ -921,6 +925,15 @@ export const storyboardCheckSchema = z.object({
     draft: z.boolean().default(false).describe('The story pass (storyboard §4a) — machine-layer absences are deferred, not violations'),
 });
 export const scenarioCheckSchema = z.union([
+    z.object({ path: z.string().min(1), pacingTiming: z.object({
+            scenarioSha256: z.string().regex(/^[0-9a-f]{64}$/), source: z.string().trim().min(1),
+            durationSeconds: z.number().finite().positive(), ends: z.record(z.number().finite().positive()),
+            editSha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+            spans: z.array(z.object({ start: z.number().finite().nonnegative(), end: z.number().finite().positive() }).strict()).optional(),
+            views: z.array(z.object({ view: z.string().trim().min(1), end: z.number().finite().positive(),
+                shot: z.string().trim().min(1).optional(), continuous: z.boolean().optional() }).strict()).min(1).optional(),
+            pacingRead: pacingReadSchema.optional(),
+        }).strict() }).strict(),
     z.object({ storyStages: z.record(z.unknown()) }).strict(),
     z.object({ path: z.string().min(1), authoring: z.boolean().optional() }).strict(),
     z.object({ path: z.string().min(1), throughEvent: z.number().int().positive() }).strict(),
@@ -4028,6 +4041,7 @@ const locationGuide = () => loadFromHere(join(REFERENCES_DIR, 'location-guide.js
 const IMAGE_INPUTS = {
     'gpt-image': { tool: 'gpt_image_img2img', max: 16 }, 'astra-genai-native': { tool: 'astra_genai_image_edit', max: 10 },
     'astra-genai': { tool: 'astra_genai_edit', max: 1 }, zimage: { max: 0 }, host: { max: Infinity },
+    'ideogram-local': { tool: 'ideogram_local_edit', max: IDEOGRAM_MAX_INPUTS },
 };
 // An MLX edit pack takes the source plus 9 references (Qwen-Image-2.1) or 3 (FLUX.2 klein, Mage-Flow Edit); others do not edit (image-models.ts).
 const MLX_INPUTS = { 'qwen-2.1': 10, 'flux-klein': 4, 'mage-edit': 4 };
@@ -4580,7 +4594,14 @@ function buildShotImageRequest(args, win) {
     const stagedOpening = !!set?.figures && args.frame === 'start' && !args.guideFrame && composition.length > 0 && (selectedImage.engine !== 'host' || codexShot) &&
         args.role === 'shot_reference' && shotVideo().isShotVideo(win);
     const inOpeningFrame = (ids) => !stagedOpening ? ids : loadFromHere(join(REFERENCES_DIR, 'staged-frame-prompt.js')).inOpening(set.figures, ids, viewerId);
-    const drawn = inOpeningFrame(cast), drawnSeen = inOpeningFrame(seen);
+    // The cast belongs to the whole take. A marked picture can explicitly
+    // show just one or two people, or a set without anyone in it.
+    const subjectsAtMark = args.frame === 'start' && (!args.guideFrame || set?.guideImage) ? set?.selected : undefined;
+    const forPicture = (ids) => {
+        const selected = subjectsAtMark ? ids.filter(id => subjectsAtMark.includes(id)) : ids;
+        return inOpeningFrame(selected);
+    };
+    const drawn = forPicture(cast), drawnSeen = forPicture(seen);
     const refs = [
         ...composition,
         ...(anchor ? [anchor] : []),
@@ -4688,7 +4709,8 @@ function buildShotImageRequest(args, win) {
     const at = (ref) => label(ordered.indexOf(ref));
     // The shot's authored states, stated positively and late in the prompt; a hand or prop detail shows no face.
     const faces = !args.guideFrame && args.frame === 'start' && cast.length > 0 && !['object', 'detail'].includes(view?.subjectType ?? '') && view?.mode !== 'rear';
-    const worn = faces ? expressionWords(shot) : '';
+    const expressions = Object.fromEntries(Object.entries(visual.expression ?? {}).filter(([id]) => drawn.includes(id) || drawnSeen.includes(id)));
+    const worn = faces ? expressionWords({ visual: { expression: expressions } }) : '';
     const blank = faces ? drawn.filter((id) => !visual.expression?.[id]) : [];
     if (blank.length)
         warnings.push({ level: 'warn', code: 'expression_missing', where: args.id,
@@ -4736,7 +4758,7 @@ function buildShotImageRequest(args, win) {
             return [id, { face: picture('face'), body: picture('front'), back: picture('back'), expression: visual.expression?.[id] }];
         })),
         viewer: viewerId,
-        extras, opening: [opening, args.prompt].filter(Boolean).join(' '),
+        extras: subjectsAtMark?.length === 0 ? '' : extras, opening: [opening, args.prompt].filter(Boolean).join(' '),
         objects: [...matched, ...propPictures.refs.filter(ref => ordered.includes(ref))].map(ref => `${at(ref)} shows ${ref.purpose}.`).concat(propPictures.unseen, research),
         rules: sceneRuleWords(win, shot, ['continuity', 'continuityChange', 'lighting', 'shotLight', 'attention', 'depthPolicy', 'lensPolicy']).join(' '),
         build: [heightSentence(win, figures), heads.text, ...outfits].filter(Boolean).join(' '),
@@ -4752,14 +4774,17 @@ function buildShotImageRequest(args, win) {
     if (absent.length)
         warnings.push({ level: 'warn', code: 'staged_cast_outside', where: args.id,
             what: `staged_cast_outside: the card of ${args.id} names ${absent.join(', ')}, whom its staged frame shows neither as it opens nor as it closes — rebind the shot or take them off the card` });
-    const prompt = painted ? painted.prompt : [args.guideFrame ? 'Compose the selected storyboard guide. Use its described instant, viewpoint, crop and pose.'
+    // Packed references bypass the painted opening. Retain the selected camera's
+    // own projection in both forms and never use opening positions at a waypoint.
+    const screenLayout = args.frame === 'start' && composition.length && (!args.guideFrame || set?.guideImage) ? set?.screenLayout : '';
+    const prompt = painted ? [painted.prompt, set?.setLandmarks].filter(Boolean).join(' ') : [args.guideFrame ? 'Compose the selected storyboard guide. Use its described instant, viewpoint, crop and pose.'
             : args.frame === 'start' && view ? `Create one opening image with this required crop: ${view.crop}.` : ordered.length ? 'Compose one picture from these images.' : '', roles, args.guideFrame ? '' : lock,
         packTail ? `Image ${CODEX_IMAGE_REFERENCE_LIMIT} is a reference sheet. Read the individual panels by row and column. The final output is one unified shot image.` : '',
-        layoutWords, research, heightSentence(win, figures), heads.text, ...outfits,
-        seen.length ? `Also in this frame, without a line: ${seen.join(' and ')}, ${ordered.some((ref) => ref.role === 'bystander') ? 'drawn from the reference images that name them' : 'drawn as described below'} and placed as the description below says.` : '',
-        extras ? `Unnamed people in the frame, drawn without a reference: ${extras.replace(/[.\s]+$/, '')}.` : '',
+        layoutWords, screenLayout, research, heightSentence(win, figures), heads.text, ...outfits,
+        drawnSeen.length ? `Also in this frame, without a line: ${drawnSeen.join(' and ')}, ${ordered.some((ref) => ref.role === 'bystander') ? 'drawn from the reference images that name them' : 'drawn as described below'} and placed as the description below says.` : '',
+        extras && subjectsAtMark?.length !== 0 ? `Unnamed people in the frame, drawn without a reference: ${extras.replace(/[.\s]+$/, '')}.` : '',
         view ? 'Character panels identify the subject; include only the body regions named by the crop. A face reference does not require a face in the output.' : '',
-        cast.length || seen.length ? `The face panels give identity only; each expression and gaze comes from the ${args.guideFrame ? 'guide' : args.frame === 'end' ? 'closing' : 'opening'} moment described below.` : '',
+        figures.length ? `The face panels give identity only; each expression and gaze comes from the ${args.guideFrame ? 'guide' : args.frame === 'end' ? 'closing' : 'opening'} moment described below.` : '',
         independentEnd ? 'Show the final visible state of this scene, including the camera landing and final focus.' :
             args.role === 'scene_end' ? `Image 1 is the ${closingSource ? 'final shot’s opening composition' : 'scene opening'}. Keep continuity of place and light as the final shot reaches its closing state.` :
                 args.frame === 'end' ? 'This is the last frame of the shot that opens on Image 1: keep its place, light and every identity, applying the planned action, camera landing and final focus.' : '',
@@ -4832,7 +4857,9 @@ export function imageCall(o) {
             : selection.engine === 'gpt-image' ? { prompt, savePath: file, size: `${width}x${height}`, ...(edit ? { sourceImagesBase64: sent.map(base64), sourceMimeType: readImageMetadata(sent[0]).mimeType || 'image/png' } : {}) }
                 : selection.engine === 'astra-genai' ? { prompt, size: `${width}*${height}`, ...output, ...(edit ? { mode: 'img2img', imagePath: sent[0] } : {}) }
                     : ['mlx', 'zimage'].includes(selection.engine) ? { prompt, width, height, ...output, ...(edit ? { imagePath: sent[0], refImagePaths: sent.slice(1) } : {}) }
-                        : { prompt, size: `${width}x${height}`, ...output, ...(edit ? { imagePath: sent[0], refImagePaths: sent.slice(1), mode: 'edit' } : {}) };
+                        // Sheet and shot pictures compose a new picture from their inputs: Ideogram's full preset, and no snapback onto Image 1.
+                        : selection.engine === 'ideogram-local' ? { prompt, width, height, ...output, ...(edit ? { imagePath: sent[0], refImagePaths: sent.slice(1), steps: IDEOGRAM_COMPOSE_STEPS, snapback: false } : {}) }
+                            : { prompt, size: `${width}x${height}`, ...output, ...(edit ? { imagePath: sent[0], refImagePaths: sent.slice(1), mode: 'edit' } : {}) };
     const guidance = selection.engine === 'astra-genai-native' ? PANEL_NEGATIVE_GUIDANCE[selection.model ?? ''] : undefined;
     const negativeSent = !!o.negativePrompt && guidance !== undefined;
     if (negativeSent)
@@ -5174,6 +5201,7 @@ export function writeShotPrompt(args) {
     return writeOutline(args.path, sha256, win, structure, shots, undefined, undefined, undefined, undefined, undefined, args.expectedBoardRevision);
 }
 const scenarioCheckResultSchema = z.object({
+    pacing: z.record(z.unknown()).optional(),
     promiseCoverage: z.record(z.unknown()).optional(),
     files: z.array(z.string()),
     violations: z.number().int().nonnegative(),
@@ -5195,6 +5223,16 @@ export function checkScenario(args, checkFile = CHECK_SCENARIO_FILE) {
     }
     if ('synopses' in args)
         return hookContract().checkSynopses(args.synopses, args.format);
+    if ('pacingTiming' in args) {
+        const scenes = join(dirname(args.path), 'scenes.js');
+        const board = existsSync(scenes) ? readBoard(scenes).win : undefined;
+        const pacing = loadFromHere(join(REFERENCES_DIR, 'story-pacing.js')).pacingReport(readFileSync(args.path, 'utf8'), { board: board?.SCENES?.length ? board : undefined, measurement: args.pacingTiming, reading: args.pacingTiming.pacingRead });
+        if (!pacing)
+            throw new Error('pacing_measurement: expected one scenario with a pacing plan');
+        const findings = pacing.findings;
+        return { files: [args.path], pacing, findings, violations: findings.filter(f => f.level === 'bad').length,
+            warnings: findings.filter(f => f.level === 'warn').length };
+    }
     const prefix = 'throughEvent' in args;
     const flags = prefix ? ['--text', '--through=' + args.throughEvent] : ['--json', ...(args.authoring ? ['--authoring'] : [])];
     let raw = '';
@@ -5236,6 +5274,9 @@ export function checkStoryboard(args) {
     // One sentence standing as the same reason on several shots is a copy, whatever field it sits in.
     for (const copy of shotDirection().copiedReasons(win.SCENES ?? []))
         structure.push({ level: 'warn', where: 'reasons', what: `the same ${copy.field} stands on ${copy.shots.length} shots (${copy.shots.join(', ')}): "${copy.text.slice(0, 80)}"` });
+    const pacing = episodePacing(dirname(file), win);
+    for (const f of pacing?.findings ?? [])
+        structure.push(args.draft ? { ...f, level: 'warn' } : f);
     const edits = contract().sceneEditFindings(contract().sceneEditReview(win, undefined, placedJoinAudio(win, dirname(file))));
     structure.push(...edits.map(f => args.draft ? { ...f, level: 'warn' } : f));
     const argv = [CHECK_SCENES_FILE, file, '--json'];

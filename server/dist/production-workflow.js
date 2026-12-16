@@ -34,7 +34,32 @@ export const promiseReadSchema = z.object({
         observations: z.array(z.number().int().positive()).describe('1-based indices into the original observations.'),
         assessment: z.enum(['disputed', 'supported']), reason: evidenceText }).strict()),
 }).strict();
+const clockLevel = z.enum(['micro', 'cycle', 'major']);
+export const pacingReadSchema = z.object({
+    readerId: evidenceText.optional(), editRevision: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+    links: z.array(z.object({ from: evidenceText.nullable(), at: evidenceText, quote: evidenceText,
+        cue: evidenceText, cueAt: evidenceText.optional(), motive: evidenceText.optional(), reaction: z.object({ at: evidenceText, quote: evidenceText }).strict().optional(),
+        clarity: z.enum(['clear', 'unclear', 'unrelated']), reason: evidenceText }).strict()).optional(),
+    pictures: z.array(z.object({ cut: z.number().int().positive(), clarity: z.enum(['clear', 'unclear']),
+        switches: z.array(z.object({ view: evidenceText, time: z.number().finite().nonnegative().optional(), cue: evidenceText,
+            change: evidenceText, withoutCut: evidenceText, difference: evidenceText.optional() }).strict()).optional(),
+        reason: evidenceText }).strict()).optional(),
+    observations: z.array(z.object({ at: evidenceText, quote: evidenceText, reading: evidenceText,
+        choice: z.object({ source: evidenceText, quote: evidenceText, goal: evidenceText, access: evidenceText,
+            unknown: evidenceText, withoutSetup: evidenceText, verdict: z.enum(['earned', 'forced', 'unclear']) }).strict().optional(),
+        level: z.enum(['micro', 'cycle', 'major', 'plant', 'repeat', 'unclear']), interest: evidenceText.optional(),
+        engagement: z.enum(['invested', 'lost', 'unclear']).optional(),
+        impression: z.enum(['open', 'exposed', 'unclear']).optional(),
+        payoff: z.enum(['reinterpreted', 'unchanged', 'unclear']).optional(),
+        delivery: z.enum(['landed', 'missing', 'telegraphed', 'explained']).optional(), noticed: evidenceText.optional(),
+        reread: evidenceText.optional(), difference: evidenceText.optional(),
+        rereads: z.array(z.object({ plant: evidenceText, reread: evidenceText,
+            payoff: z.enum(['reinterpreted', 'unchanged', 'unclear']) }).strict()).optional() }).strict()),
+    holds: z.array(z.object({ level: clockLevel, from: evidenceText.nullable(), to: evidenceText, at: evidenceText,
+        quote: evidenceText, reason: evidenceText }).strict()).optional(),
+}).strict();
 export const decisionReadSchema = z.object({
+    pacingRead: pacingReadSchema.optional(),
     promiseRead: promiseReadSchema.optional(),
     revision: z.string().regex(/^[a-f0-9]{64}$/), readerId: z.string().min(1), retelling: z.string().min(1),
     adaptations: z.array(z.object({ key: z.string().min(1), sourceQuote: z.string().min(1), shotQuote: z.string().min(1),
@@ -85,6 +110,22 @@ function authoringStatus(episode, state, board) {
     const { tab, stage, nextTask, nextRole, validatedRevisions, storyRevision, boardRevision, documentHashes } = shared('../../skills/_shared/episode-authoring/index.js').episodeAuthoring(path.join(episode, 'storyboard'), board, state.authoring);
     return { tab, stage, nextTask, nextRole, validatedRevisions, storyRevision, boardRevision,
         documentHashes: documentHashes, tracked: state.authoring !== undefined };
+}
+/** Use a reader's exceptions only on the exact script or board they reviewed. */
+export function episodePacing(dir, board) {
+    const file = path.join(dir, 'scenario.md');
+    if (!fs.existsSync(file))
+        return;
+    const source = fs.readFileSync(file, 'utf8');
+    if (!shared('../../skills/storyboard/references/story-pacing.js').hasPacing(source))
+        return;
+    const { state } = readState(path.dirname(dir));
+    const status = authoringStatus(path.dirname(dir), state, board || {});
+    const saved = board ? state.authoring?.storyboardRead : state.authoring?.storyRead;
+    const revision = board ? status.validatedRevisions.storyboard : status.validatedRevisions.story;
+    return shared('../../skills/storyboard/references/story-pacing.js').pacingReport(source, {
+        dir, board, reading: saved?.revision === revision ? saved?.pacingRead : undefined,
+    });
 }
 export function readAuthoringStatus(episode, board) {
     return authoringStatus(episode, readState(episode).state, board);
@@ -177,7 +218,15 @@ export function manageWorkflow(raw) {
                     return content;
                 };
                 const synopsis = plans.savedSynopsis(readSource('synopsis.md'), { archived: name !== 'story' || saved.story === revision });
-                if (name === 'story' && (saved.story !== revision || input.decisionRead?.promiseRead)) {
+                const checkPacing = (scenario) => {
+                    const report = shared('../../skills/storyboard/references/story-pacing.js').pacingReport(scenario, {
+                        dir, board: name === 'storyboard' ? board : undefined, reading: input.decisionRead?.pacingRead, required: true,
+                    });
+                    const problems = report?.findings.filter((f) => f.level === 'bad');
+                    if (problems?.length)
+                        throw Error(problems.slice(0, 6).map((f) => f.code + ' ' + f.where + ' ' + f.what).join(' / '));
+                };
+                if (name === 'story' && (saved.story !== revision || input.decisionRead?.promiseRead || input.decisionRead?.pacingRead)) {
                     if (synopsis.findings.length)
                         throw Error(synopsis.findings.map((f) => f.code + ': ' + f.what).join(' / '));
                     if (!status.documentHashes['story-stages.json'])
@@ -186,6 +235,7 @@ export function manageWorkflow(raw) {
                     if (stageIssues.length)
                         throw Error(stageIssues[0].code + ': ' + stageIssues[0].what);
                     const scenario = readSource('scenario.md');
+                    checkPacing(scenario);
                     const beats = plans.scenarioBeatKeys(synopsis, scenario);
                     plans.requireDecisionRead(input.decisionRead, revision, beats.map((b) => [b.text]), beats.filter((b) => b.priceEvidence).map((b) => b.text));
                     saved.storyRead = input.decisionRead;
@@ -233,7 +283,8 @@ export function manageWorkflow(raw) {
                         throw new Error('scenario_speech_changed: ' + findings.slice(0, 4).map((f) => f.where + ' ' + f.what).join(' / ') +
                             '. Read storyboard_read.scenarioContinuity.dialogue for the full comparison before completing this revision.');
                     }
-                    if (saved.storyboard !== revision || input.decisionRead?.promiseRead) {
+                    if (saved.storyboard !== revision || input.decisionRead?.promiseRead || input.decisionRead?.pacingRead) {
+                        checkPacing(readSource('scenario.md'));
                         if (!synopsis.presentation)
                             throw Error('synopsis_plan_required: recheck the historical synopsis and story before handing off a newly directed board.');
                         const beats = plans.scenarioBeatKeys(synopsis, readSource('scenario.md'));

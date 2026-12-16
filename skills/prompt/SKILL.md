@@ -8,6 +8,8 @@ allowed-tools: ["mcp__social-flow__scene_camera_review", "mcp__plugin_social-flo
 
 # Prompt · 프롬프트
 
+For a [paced board](../storyboard/references/story-pacing.md#direct-the-performance-and-sound), check each `performances` cue in the final provider text and the dialogue direction after compression. In the shot action, direct the speaker's immediate tactic and the listener's visible choice. Keep the writer's private motive, clocks, reader notes and payoff out of the request. Check the compiled wording preserves the triggering line, who speaks it and when the listener moves.
+
 Read `prompt_read` and the validated `storyboard_read`. Match `videoPromptScope` on both reads. For new or revised wording, use the [episode authoring handoffs](../_shared/production-workflow.md#episode-authoring-handoffs) for an implementer assignment. Inspect the references used by the selected model. Use only `generated_video` calls for video drafts. A `motion_html` scene follows the director’s graphic plan.
 
 - `shot` (versions 1 and 2) lists each unpaired generated shot in `videoPrompts`. Applied [H3 camera pairs](../generate-cut-videos/SKILL.md#paired-camera-setups) appear in `prompt_read.cameraGroups` instead. The planner compiles both cards under one `part`. Keep their individual prompt fields empty. A request for a scene selects the shots in it. Copy each row’s `sceneNo` and `part` into `prompt_write`, including the first shot. For example, `videoPrompts:[{sceneNo:3,part:"s0012",prompt:"…"}]` updates only that shot. Keep the scene free of generation prompts and parts.
