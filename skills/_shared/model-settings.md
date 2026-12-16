@@ -211,6 +211,7 @@ Continue when status returns `ready` for that directory.
 The file is `.social-flow/models.json`, schema version 1. Store no credentials.
 `engine` is required in each category; `model` is required for selectable engines.
 Legacy `astra` and local `zimage` use fixed server models, so omit `model` for them.
+Local `ideogram-local` takes `model:"ideogram-4.6-dev"` and needs `~/.config/social-flow/ideogram46.json`.
 The separate `astra-genai` engine requires `model`. New gateway image/video contracts use `astra-genai-native` and `astra-genai-desktop`; speech uses `astra-genai`. Discover aliases and supported options before choosing them.
 See [GenAI adapters](astra-genai.md) for credentials, explicit budget reservations and recovery.
 For a host with no model selector use `host-managed`, a label rather than a claimed

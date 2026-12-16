@@ -5,6 +5,7 @@ import { genaiImageSchema, genaiImageEditSchema } from './astra-genai-image.js';
 import { text2ImageSchema, img2ImgSchema } from './image-client.js';
 import { mlxImageGenerateSchema, mlxImageEditSchema } from './mlx-serve-client.js';
 import { zimageGenerateSchema } from './zimage-client.js';
+import { IDEOGRAM_COMPOSE_STEPS, IDEOGRAM_EDIT_STEPS, IDEOGRAM_MAX_INPUTS, IDEOGRAM_MODEL, IDEOGRAM_TEXT_STEPS, ideogramEditSchema, ideogramGenerateSchema } from './ideogram-local.js';
 import { GPT_IMAGE_MODELS, GPT_IMAGE_CONTRACTS, assertImageModelAvailable, validateMlxImageOperation } from './image-models.js';
 import { validateImageBase64 } from './image-media.js';
 import { adapterContracts } from './adapter-parameters.js';
@@ -18,6 +19,8 @@ export const IMAGE_ADAPTERS = Object.freeze({
     gpt_image_text2img: { engine: 'gpt-image', operation: 'text', schema: text2ImageSchema },
     gpt_image_img2img: { engine: 'gpt-image', operation: 'edit', schema: img2ImgSchema },
     image_local_generate: { engine: 'zimage', operation: 'text', schema: zimageGenerateSchema },
+    ideogram_local_generate: { engine: 'ideogram-local', operation: 'text', schema: ideogramGenerateSchema },
+    ideogram_local_edit: { engine: 'ideogram-local', operation: 'edit', schema: ideogramEditSchema },
     mlx_image_generate: { engine: 'mlx', operation: 'text', schema: mlxImageGenerateSchema },
     mlx_image_edit: { engine: 'mlx', operation: 'edit', schema: mlxImageEditSchema },
 });
@@ -65,7 +68,7 @@ export function imageAdapterContracts(engine, operation) {
     return engine === 'gemini-image' ? { ...catalog, gemini: GEMINI_IMAGE_SPECS } : catalog;
 }
 export function imageCatalog() {
-    return { version: 1, revision: '2026-12-13', gemini: GEMINI_IMAGE_SPECS,
+    return { version: 1, revision: '2026-12-16', gemini: GEMINI_IMAGE_SPECS,
         adapters: Object.entries(IMAGE_ADAPTERS).map(([tool, entry]) => ({ tool, engine: entry.engine, operation: entry.operation, fields: fields(entry.schema) })),
         genai: { edits: ['img2img', 'inpaint'], sourceImages: 1, steps: [1, 12], promptExtend: 'Optional shared-LLM rewrite; failures use the original prompt. Keep false for precise reference instructions.', note: 'Use GPT Image 2 for readable text. No multi-image fusion.' },
         nativeH3Image: { engine: 'astra-genai-native', model: GENAI_H3_IMAGE_MODEL, profile: GENAI_H3_IMAGE_MODEL, protocol: 'common-generation',
@@ -75,6 +78,9 @@ export function imageCatalog() {
         mlx: { families: ['flux-klein', 'krea', 'mage', 'mage-edit', 'qwen-2.1', 'h3-image'],
             h3Image: { model: 'ddalcu/MiniMax-H3-Image-MLX-Serve-4bit', operations: ['text', 'edit'], referenceImages: 10, fixedSteps: 6, editSize: 'source' },
             note: 'Installed pack and backend determine availability. Unknown packs support basic text only until capabilities are registered; use image_plan.' },
+        ideogramLocal: { engine: 'ideogram-local', model: IDEOGRAM_MODEL, operations: ['text', 'edit'], referenceImages: IDEOGRAM_MAX_INPUTS,
+            steps: { text: IDEOGRAM_TEXT_STEPS, localEdit: IDEOGRAM_EDIT_STEPS, compose: IDEOGRAM_COMPOSE_STEPS }, sizes: '256-2048 a side, multiples of 16',
+            note: 'Open weights on this Mac through the mflux MLX port; configure ~/.config/social-flow/ideogram46.json. One source edits at 4 steps with snapback; extra references at 12 without. Non-commercial licence below US$1M revenue. Use GPT Image 2 for readable text.' },
         host: { execution: 'host_handoff', model: 'host-managed', note: 'External tools/allowance are not enforced by MCP. No API fallback.' },
         unimplemented: ['gpt-image-2.5-sunburst', 'gpt-image-2.5-flare', 'bfl-api', 'krea-api', 'qwen-model-studio', 'xai-images-api'],
     };

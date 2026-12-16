@@ -269,7 +269,7 @@ export function priceOf(
     return { key: `image.gpt-image-2.${quality}`, quantity: num(args.n, 1) };
   }
 
-  if (tool === 'image_local_generate') {
+  if (tool === 'image_local_generate' || tool === 'ideogram_local_generate' || tool === 'ideogram_local_edit') {
     return { key: 'image.local', quantity: num(args.n, 1) };
   }
 
@@ -394,6 +394,6 @@ export function isBillableTool(tool: string): boolean {
     tool.startsWith('music_') ||
     tool.startsWith('suno_generate') ||
     tool.startsWith('mlx_') || Boolean(localVideoStrategy(tool)) ||
-    tool === 'image_local_generate'
+    tool === 'image_local_generate' || tool.startsWith('ideogram_local_')
   );
 }

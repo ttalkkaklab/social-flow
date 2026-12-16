@@ -197,4 +197,12 @@ supports nine extra references and optional native alpha on compatible servers. 
 Turbo accepts only its eight-step schedule. Model names identify contracts, not runtime
 compatibility guarantees; server failures still surface without fallback.
 
+Local Ideogram 4.6 Dev (`ideogram-local`) runs the open weights in a Python worker through
+the mflux MLX port. Text takes 10 steps by default. A one-source edit takes 4 steps with
+snapback, which restores the pixels the edit left alone; an edit with extra references takes
+12 without it, and `shot_image` and sheet panels always send 12 without snapback because
+Image 1 there is a composition guide. These defaults come from one sweep on an M4 Max
+(2026-12-16); whole-picture edits from one source were not measured below 12, so pass
+`steps:12, snapback:false` for them. Prompts over 2,048 tokens are refused by the model.
+
 For episode shot images, start with `shot_image` so the host handoff includes the shot’s registered character panels. Pass the returned inputs in order. When completing a handoff, report the paths attached to the host call in `usedReferenceImages`. For a face correction, use `editExisting:true` with `faceCharacter` to retain the scene wardrobe.
