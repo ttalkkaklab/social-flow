@@ -162,12 +162,13 @@
     'camera.relay': 'stays in one unbroken take with {target}, then swings to the next fighter on each handoff action',
     // A beat accent is a whole sentence; {cue} is the moment it fires on (the technique's `on`, else fields.cue).
     'camera.speed-ramp': 'Speed ramp: the action runs at normal speed, slows almost to a stop at {cue}, then snaps back to normal speed',
-    'camera.impact-shake': 'Impact shake: the frame jolts once on {cue} and settles completely still in between'
+    'camera.impact-shake': 'Impact shake: the frame jolts once on {cue} and settles between impacts'
   };
   for (const [id, prompt] of Object.entries(PROMPT)) byId[id].prompt = prompt;
-  // The authored path supplies the screen position or changing distance.
+  // The authored path supplies the screen position, intensity or changing distance.
   byId['camera.arc'].pathPrompt = 'arcs around {target}';
   byId['camera.follow'].pathPrompt = 'follows behind {target}';
+  byId['camera.handheld'].pathPrompt = 'moves handheld with {target}';
   // shot_icons values without a catalogue entry: composition sizes, ground/over angles, depth, still effects.
   const VALUES = {
     "size": {

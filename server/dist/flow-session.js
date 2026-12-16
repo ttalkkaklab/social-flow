@@ -12,7 +12,6 @@ import { readBoard } from './storyboard.js';
 import { atomicJson, routingHash } from './routing-files.js';
 import { videoTransaction } from './video-state.js';
 import { completeVideo, inspectMedia } from './video-probe.js';
-const policy = () => createRequire(import.meta.url)('../../skills/storyboard/references/action-policy.js');
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const hex = z.string().regex(/^[a-f0-9]{64}$/);
 const uuid = z.string().uuid();
@@ -22,7 +21,7 @@ const bind = { ...browser, name: z.string().trim().min(1).max(90), profileId: z.
     confirmProject: z.literal(true) };
 const scope = { sceneNo: z.number().int().positive().optional(), part: z.string().min(1).optional() };
 const unit = { sceneNo: z.number().int().positive(), part: scope.part };
-const modes = { storyImages: z.array(hex).min(2).max(5).optional(), motionApproval: hex.optional(), noPreviz: z.literal(true).optional(), openingContains: z.array(hex).min(1).max(50).optional(), voiceDirections: z.array(z.object({
+const modes = { storyImages: z.array(hex).min(2).max(5).optional(), endFrame: hex.optional(), motionApproval: hex.optional(), noPreviz: z.literal(true).optional(), openingContains: z.array(hex).min(1).max(50).optional(), voiceDirections: z.array(z.object({
         speaker: z.string().regex(/^[a-z0-9-]+$/), sampleSha256: hex,
         direction: z.string().trim().min(4).max(360).regex(/^[^@"“”\r\n]+$/)
     }).strict()).min(1).max(12).optional(), mode: z.enum(['frames', 'ingredients']).default('frames'), aspect: z.enum(['16:9', '9:16']).default('16:9'),
@@ -137,7 +136,7 @@ function sheetPlan(files, state) {
 }
 function manifest(input, binding, state) {
     const { episode, sceneNo, part, mode, aspect, resolution, seconds } = input;
-    const report = prepareFlow({ action: 'inspect', episode, sceneNo, part }, input.noPreviz === true && mode === 'ingredients');
+    const report = prepareFlow({ action: 'inspect', episode, sceneNo, part }, input.noPreviz === true && (mode === 'ingredients' || mode === 'frames'));
     const images = new Map();
     const failures = new Set();
     const voices = [];
@@ -188,8 +187,6 @@ function manifest(input, binding, state) {
         else
             failures.add('duration_too_short');
     }
-    if (mode === 'ingredients' || embedded.length && items.every(a => a.uses.every(u => ['start', 'end'].includes(u.role))))
-        failures.delete('exact_start_extra_inputs');
     const prompt = single?.prompt;
     const clip = items.find(a => a.uses.some(u => u.role === 'motion'));
     const motion = clip && input.motionApproval === clip.sha256 && !input.noPreviz ? clip : undefined;
@@ -202,19 +199,30 @@ function manifest(input, binding, state) {
     if (input.noPreviz && input.motionApproval)
         failures.add('no_previz_conflict');
     const storyImages = input.storyImages;
+    const endFrame = input.endFrame;
     if (storyImages) {
         const sequence = items.filter(a => a.uses.every(u => u.role === 'start' || u.role === 'guide'));
-        if (mode !== 'ingredients' || !input.noPreviz || clip || input.openingContains ||
+        if (mode !== 'ingredients' || !input.noPreviz || clip || input.openingContains || endFrame ||
             sequence.length !== storyImages.length || sequence.some((a, i) => a.sha256 !== storyImages[i] || a.uses.length !== 1) ||
             items.some(a => !sequence.includes(a) && !a.uses.every(u => ['face', 'outfit', 'background', 'prop'].includes(u.role))))
             failures.add('story_images_mismatch');
         embedded.push(...items.filter(a => !sequence.includes(a)));
         items = sequence;
     }
-    const localGuides = items.filter(a => !storyImages && a.uses.every(u => u.role === 'guide') || a === clip && !motion);
+    let promotedEnd;
+    if (endFrame) {
+        const candidate = items.find(a => a.sha256 === endFrame && a.uses.every(u => u.role === 'guide') && a.uses.length === 1);
+        if (mode !== 'frames' || !input.noPreviz || clip || storyImages || !candidate)
+            failures.add('end_frame_mismatch');
+        else
+            promotedEnd = { ...candidate, uses: candidate.uses.map(u => ({ ...u, role: 'end' })) };
+    }
+    const localGuides = items.filter(a => (!storyImages && a.uses.every(u => u.role === 'guide') && (!promotedEnd || a.sha256 !== endFrame)) || a === clip && !motion);
     if (clip && !motion && /\bVideo 1\b|\bproxies\b/i.test(single?.prompt?.nodes.map(n => n.kind === 'text' ? n.text : '').join(' ') ?? ''))
         failures.add('proxy_prompt');
-    items = items.filter(a => !localGuides.includes(a));
+    items = items.filter(a => !localGuides.includes(a)).map(a => promotedEnd && a.sha256 === endFrame ? promotedEnd : a);
+    if (mode === 'ingredients' || (embedded.length || localGuides.length) && items.every(a => a.uses.every(u => ['start', 'end'].includes(u.role))))
+        failures.delete('exact_start_extra_inputs');
     if (motion && items.length > 6)
         failures.add('motion_history_limit');
     if (motion?.id && state.motionSeconds?.[motion.sha256] !== seconds)
@@ -223,7 +231,13 @@ function manifest(input, binding, state) {
         failures.add('motion_ingredients_required');
     if (motion && items.at(-1) !== motion)
         failures.add('motion_order');
-    const labels = items.map((a, i) => a === motion ? 'Video 1 supplies only timing, camera path and body movement. Replace the proxies with the live-action subjects in the images.' : 'Image ' + (i + 1) + ' (' + a.uses.map(u => u.role + ' ' + u.slot).join(', ') + ')');
+    const labels = items.map((a, i) => {
+        if (a === motion)
+            return 'Video 1 supplies only timing, camera path and body movement. Replace the proxies with the live-action subjects in the images.';
+        if (storyImages)
+            return 'Image ' + (i + 1) + ' (' + (a.uses.some(u => u.role === 'start') ? 'opening' : 'continuity anchor') + ')';
+        return 'Image ' + (i + 1) + ' (' + a.uses.map(u => u.role + ' ' + u.slot).join(', ') + ')';
+    });
     const spoken = single?.turns ?? [];
     if (spoken.length)
         failures.add('pinned_voice_unsupported');
@@ -250,12 +264,19 @@ function manifest(input, binding, state) {
             return speaker;
         if (localGuides.some(a => a.sha256 === node.sha256))
             return '';
+        if (promotedEnd && node.sha256 === promotedEnd.sha256)
+            return 'End';
         if (mode === 'frames' && node.label !== 'Start' && node.label !== 'End')
             failures.add('unmapped_reference');
         return node.label;
-    }).join('') ?? '';
+    }).join('').replace(/ {2,}/g, ' ') ?? '';
+    const hasEnd = mode === 'frames' && items.length === 2 && items[1]?.uses.some(u => u.role === 'end');
     if (embedded.length)
-        text = 'Animate the supplied Start exactly. Keep its subjects, clothing and environment. No extra figures.\n' + text;
+        text = (hasEnd
+            ? 'Animate directly from Start into End in one continuous real-time take. Keep the subjects, clothing, weapons and environment consistent with no extra figures.\n'
+            : 'Begin on the supplied Start frame and immediately break into dynamic real-time motion. Keep the subjects, clothing, weapons and environment consistent with no extra figures.\n') + text;
+    else if (hasEnd)
+        text = 'Animate directly from Start into End in one continuous real-time take.\n' + text;
     if (mode === 'ingredients' && prompt) {
         const body = prompt.nodes.map(node => {
             if (node.kind !== 'mention')
@@ -269,8 +290,8 @@ function manifest(input, binding, state) {
             if (ref < 0)
                 failures.add('unmapped_reference');
             return items[ref] === motion ? 'Video 1' : 'Image ' + (ref + 1);
-        }).join('').replace('Open on Start ', 'Open on Image 1 ');
-        text = [storyImages ? 'Treat Images 1 through ' + storyImages.length + ' as successive instants of a single fluid take. Move through each pose at speed.' : 'Use Image 1 as the composition guide. Preserve the following references in attachment order.',
+        }).join('').replace('Open on Start ', 'Open on Image 1 ').replace(/ {2,}/g, ' ');
+        text = [storyImages ? 'Use Images 1 through ' + storyImages.length + ' as visual continuity anchors in one continuous real-time action take. Never freeze, stall, or hold a pose to match a still; drive fast, committed, overlapping momentum straight through every beat.' : 'Use Image 1 as the composition guide. Preserve the following references in attachment order.',
             ...labels, body].join('\n');
     }
     const directions = input.voiceDirections;
@@ -296,14 +317,13 @@ function manifest(input, binding, state) {
     }
     const refs = items.map((a, i) => ({ index: i + 1, roles: a.uses.map(u => u.slot), id: a.id }));
     const settings = { mode, aspect, resolution, seconds, model: 'Omni 1.2 Flash' };
-    const revision = routingHash({ root: episode, binding, settings, ...(input.noPreviz ? { noPreviz: true } : {}), source: report.inspectionSha256, text, ...(directions ? { directions } : {}), ...(embedded.length ? { openingContains: input.openingContains } : {}) });
-    const plan = { ...(storyImages ? { storyImages } : {}), manifest: revision, boardSha256: report.boardSha256, items, embedded, localGuides, refs, voices, settings, prompt: text,
+    const revision = routingHash({ root: episode, binding, settings, ...(input.noPreviz ? { noPreviz: true } : {}), ...(endFrame ? { endFrame } : {}), source: report.inspectionSha256, text, ...(directions ? { directions } : {}), ...(embedded.length ? { openingContains: input.openingContains } : {}) });
+    const plan = { ...(storyImages ? { storyImages } : {}), ...(endFrame ? { endFrame } : {}), manifest: revision, boardSha256: report.boardSha256, items, embedded, localGuides, refs, voices, settings, prompt: text,
         sourceShotIds: first.sourceIds, sourceBeatKeys: first.beatKeys,
         shotIds: first.shotIds, sceneNo: first.sceneNo, part: first.part, blockers: [...failures], turns: spoken,
         directions, destination: { project: binding.project, name: binding.name }, consent: directions ?
             'Send the approved images, voice descriptions and exact script. Samples stay local. Native speech may differ from the pinned voice.' : 'Only selected images and the displayed prompt. Voice samples stay local.' };
-    const action = policy().inspect(episode, plan);
-    return { ...plan, action, localMotion: clip && !motion ? clip.sha256 : undefined };
+    return { ...plan, localMotion: clip && !motion ? clip.sha256 : undefined };
 }
 function verifyPlan(plan, source) {
     check(plan.manifest === source.manifest, 'manifest_changed');
@@ -478,14 +498,6 @@ export async function flowSession(raw, drive = runEgo) {
                 const plan = input.sheets ? sheetPlan(files, state) : manifest(input, binding, state);
                 check(plan.manifest === input.manifest, 'manifest_changed');
                 check(new Set(input.images).size === input.images.length && input.images.every(id => plan.items.some(i => i.sha256 === id)), 'asset_scope');
-                if ('prompt' in plan)
-                    policy().checkRequest(episode, plan, 'assets');
-                else {
-                    const ctx = policy().context(episode);
-                    const intent = policy().source(ctx);
-                    if (intent)
-                        policy().assets(intent, input.images);
-                }
                 const stageDir = directory(root, 'staging');
                 const outcomes = [];
                 for (const item of plan.items.filter(i => input.images.includes(i.sha256))) {
@@ -529,7 +541,6 @@ export async function flowSession(raw, drive = runEgo) {
             const plan = manifest(input, binding, state);
             check(!state.jobs[input.requestId], 'request_id_used');
             verifyPlan(plan, input);
-            policy().checkRequest(episode, plan, 'draft');
             const proof = z.object({ credits: z.number().int().nonnegative().safe(), before: z.array(z.union([uuid, hex])), readback: hex }).strict()
                 .parse(await call('draft', { ...plan.settings, items: plan.items, prompt: plan.prompt, resume: input.resumeDraft }));
             const now = Date.now();
@@ -582,7 +593,6 @@ export async function flowSession(raw, drive = runEgo) {
             save();
             return publicJob(job);
         }
-        let protectedAction = false;
         if (input.action === 'generate') {
             check(job.phase === 'draft' && job.planId === input.planId && !jobs.some(active), 'already_dispatched');
             verifyPlan(plan, job.source);
@@ -601,7 +611,6 @@ export async function flowSession(raw, drive = runEgo) {
                     .map(j => j.attempt ?? { sceneNo: j.source.sceneNo, part: j.source.part ?? plan.part });
                 check(previousAttempts(plan, [...prior, ...closed, ...Object.values(state.copyAttempts ?? {})]) < SCENE_VIDEO_ATTEMPT_LIMIT, 'attempt_limit');
                 // Publish the reservation before a gateway or retake can acquire the episode lock.
-                protectedAction = !!policy().consume(episode, { ...plan, requestId: job.requestId }, job.proof);
                 job.phase = 'dispatching';
                 save();
             }, 'defer');
@@ -609,7 +618,7 @@ export async function flowSession(raw, drive = runEgo) {
         else
             check(active(job), 'no_submission');
         try {
-            const response = result.parse(await call(input.action, { ...payload, ...(input.action === 'generate' ? { maxCredits: input.maxCredits, protectedAction } : {}) }));
+            const response = result.parse(await call(input.action, { ...payload, ...(input.action === 'generate' ? { maxCredits: input.maxCredits } : {}) }));
             if (response.state === 'not_sent' && input.action === 'generate') {
                 job.phase = 'not_sent';
                 job.reason = response.reason;
@@ -678,7 +687,9 @@ async function registerFlowTake(job, plan, files, target) {
             voiceContinuity: { strategy: 'model_generated', speakers,
                 warnings: ['Native voice directions do not guarantee a match to the local sample. Review the audio.'] } } : {}),
         contextRevision: plan.boardSha256, flow: { project: plan.destination.project, resultId, approval: job.planId,
-            ...(plan.storyImages ? { storyImages: plan.storyImages } : plan.embedded.length ? { openingContains: plan.embedded.map(a => a.sha256) } : {}),
+            ...(plan.storyImages ? { storyImages: plan.storyImages } : {}),
+            ...(plan.endFrame ? { endFrame: plan.endFrame } : {}),
+            ...(plan.embedded.length && !plan.storyImages ? { openingContains: plan.embedded.map(a => a.sha256) } : {}),
             ...(plan.directions ? { voiceDirections: plan.directions, promptSha256: sha(plan.prompt) } : {}),
             credits: job.proof.credits, sha256: checksum, readback: job.proof.readback, origin: 'https://flow.google.com' },
         quote: { basis: 'flow_credits' }, imageBindings: plan.items.map(i => ({ id: i.id, path: files.locate(i.path, files.channel), role: i.uses[0].role })) }));

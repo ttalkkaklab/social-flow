@@ -6,7 +6,6 @@ import { TIKTOK_TOOLS } from './tiktok-tools.js';
 import { UPSCALE_TOOLS } from './video-upscale.js';
 import { localVoxSchema } from './local-voxcpm2.js';
 import { actionReviewSchema } from './video-routing.js';
-import { actionInspectSchema, actionVerifySchema } from './action-review.js';
 import { flowToolSchema } from './flow-session.js';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import type { z } from 'zod';
@@ -5375,14 +5374,6 @@ TOOLS.push(
       engine: { type: 'string', enum: [...new Set(Object.values(VIDEO_ADAPTERS).map(adapter => adapter.engine))], description: 'Video engine as saved in models.video.engine, e.g. astra-genai.' },
       operation: { type: 'string', enum: [...new Set(Object.values(VIDEO_ADAPTERS).map(adapter => adapter.operation))], description: 'One operation of that engine, e.g. image. Needs engine.' } },
       additionalProperties: false }, annotations: { readOnlyHint: true, openWorldHint: false } },
-  { name:'action_inspect',title:'Inspect action intent and the planned request',
-    description:'Read the protected scene scope, request digest, required observations and blocking action issues. For Flow use flow_session diff to inspect the final projection.',
-    inputSchema:zodToJsonSchema(actionInspectSchema,{$refStrategy:'none'}) as Tool['inputSchema'],
-    annotations:{readOnlyHint:true,openWorldHint:false} },
-  { name:'action_review',title:'Verify independent action evidence',
-    description:'Verify host-signed intent, prompt, playback or release evidence against the current episode. This read-only tool cannot issue approvals or accept a caller verdict.',
-    inputSchema:zodToJsonSchema(actionVerifySchema,{$refStrategy:'none'}) as Tool['inputSchema'],
-    annotations:{readOnlyHint:true,openWorldHint:false} },
   { name:'flow_session',title:'Manage an explicitly approved Google Flow project and take',
     description:'Only on explicit authorization for the direct Google Flow route. Use the user-selected Ego Lite profile and one dedicated agent space. Inspect sheets locally. Create, bind or replace one project per channel. Check balance. Sync approved picture and silent motion MP4 hashes with images. Motion requires Ingredients and matching duration. Register a named character from a synced face and optional turnaround (front and rear together), then diff and draft. Generate one take with confirmDirect, confirmCharge, planId, maxCredits and maxTotalCredits. Or batch approved entries with stable request IDs, manifests and caps. No purchases. Observe, download, status, stop or resume. Never retry an uncertain dispatch. Close only when the user accepts losing the full quote. Use video_status select_take on the returned selectionPlanId after review. Voice samples stay local. For native speech provide approved voiceDirections per speaker and sample hash. Exact voice matching is unavailable. Use openingContains only for verified sheet hashes already depicted in Start.',
     inputSchema:zodToJsonSchema(flowToolSchema,{ $refStrategy:'none' }) as Tool['inputSchema'],

@@ -412,7 +412,7 @@ function sceneIssues(scene, cards, language, complete = false, timings) {
     const from = previous?.shot?.location, to = card.shot?.location;
     const samePlace = from?.id && to?.id ? from.id === to.id &&
       (from.endStateId ?? from.stateId) === to.stateId : text(scene.place) || text(scene.locationId);
-    if (previous && !supplied(previous) && !supplied(card) && (cut === 'duration_cut' || cut === 'setup_cut' &&
+    if (previous && !supplied(previous) && !supplied(card) && !scene?.videoDirection?.stagedAction && (cut === 'duration_cut' || cut === 'setup_cut' &&
         !text(card.boundaryBefore.keepCutReason) && (sameCamera(previous,card,scene) || samePlace))) {
       const left = timing(previous,scene,language), right = timing(card,scene,language);
       // Planning either side depends on the length of this whole run. The

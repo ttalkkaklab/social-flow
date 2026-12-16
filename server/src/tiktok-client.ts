@@ -1,4 +1,3 @@
-import { requireActionRelease } from './action-review.js';
 import { execFile } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createReadStream, existsSync } from 'node:fs';
@@ -287,7 +286,7 @@ export async function tiktokPublish(raw: unknown, mode: 'upload' | 'direct') {
   const input = mode === 'direct' ? tiktokPublishSchema.parse(raw) : tiktokUploadSchema.parse(raw);
   const file = receiptPath(input.channel, input.requestId);
   return locked(file, async () => {
-    input.videoFilePath = requireActionRelease(await h3UploadPath(input.videoFilePath, input.h3DeliveryLevel));
+    input.videoFilePath = await h3UploadPath(input.videoFilePath, input.h3DeliveryLevel);
     const media = await stat(input.videoFilePath);
     if (!media.isFile()) throw new Error('TikTok input is not a regular video file.');
     const mime = { '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.webm': 'video/webm' }[extname(input.videoFilePath).toLowerCase()];

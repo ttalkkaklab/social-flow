@@ -77,7 +77,7 @@ async function enter(page,job) {
   await verify(page,job);
 }
 
-async function ensureEditor(page) {
+async function ensureEditor(page,job) {
   if (await page.evaluate(()=>!!document.querySelector('button[aria-label="세션 기록 열기"]'))) {
     check(await page.evaluate(()=>!document.querySelector('[contenteditable=true]')?.innerText.trim()),'existing_draft');
     await click(page,button('닫기'),'Close agent side panel');
@@ -86,7 +86,17 @@ async function ensureEditor(page) {
     check(await page.evaluate(()=>!document.querySelector('[contenteditable=true]')?.innerText.trim()),'existing_draft');
     await click(page,button('Flow 에이전트'),'Use standard Flow composer');
   }
-  await page.waitForSelector(settings,{timeout:8000});
+  const slashNeeded=await page.evaluate(()=>![...document.querySelectorAll('button[aria-label="설정 트리거"]')].some(b=>b.getClientRects().length) && !!document.querySelector('[contenteditable=true][role=textbox]'));
+  if (slashNeeded) {
+    check(await page.evaluate(()=>!document.querySelector('[contenteditable=true][role=textbox]')?.innerText.trim()),'existing_draft');
+    const cmd=job?.mode==='frames'?'/animate':'/video';
+    await click(page,editor,'Focus Flow composer for direct command');
+    await page.keyboard.insertText('/');
+    const opt='loc=role:option[name*="'+cmd+'"]';
+    await page.waitForSelector(opt,{timeout:5000});
+    await click(page,opt,'Select Flow direct command');
+    await page.waitForFunction(()=>[...document.querySelectorAll('button[aria-label="설정 트리거"]')].some(b=>b.getClientRects().length),null,{timeout:8000});
+  } else await page.waitForSelector(settings,{timeout:8000});
 }
 
 // A refreshed project can serve an opaque thumbnail URL. The actual clip
@@ -180,8 +190,10 @@ async function options(page,job,edit) {
   await click(page,settings,'Read Flow video settings');
   try {
     const mode=job.mode==='frames'?'프레임':'소재';
+    const hasModeRadios=await page.evaluate(t=>[...document.querySelectorAll('button[role=radio]')].some(b=>b.getClientRects().length && b.innerText.split('\n').includes(t)),mode);
+    const required=hasModeRadios?['동영상',mode,job.aspect,job.resolution,'x1']:[job.aspect,job.resolution,'x1'];
     if (edit) {
-      for (const t of ['동영상',mode,job.aspect,job.resolution,'x1']) await choose(page,t);
+      for (const t of required) await choose(page,t);
       const length='input[type=range][aria-label="길이"]';
       const current=await page.evaluate(()=>document.querySelector('button[aria-label="설정 트리거"]').innerText.match(/(\d+)초/)?.[1]);
       if (Number(current)!==job.seconds) {
@@ -203,7 +215,7 @@ async function options(page,job,edit) {
       // Flow hides the model selector when a video fixes the source duration.
       if(!state.model) state.model='source-video';
     }
-    check(['동영상',mode,job.aspect,job.resolution,'x1'].every(t=>state.chosen.some(group=>group.includes(t))) &&
+    check(required.every(t=>state.chosen.some(group=>group.includes(t))) &&
       state.seconds===job.seconds && (state.model===job.model || state.model==='source-video'),'settings_changed');
     check(Number.isSafeInteger(state.credits) && state.credits>=0,'quote_unavailable');
     return state;
@@ -221,7 +233,7 @@ export function editorBoundary(guard) {
       return owners.length===1 && img.naturalWidth && el.ariaBusy!=='true'?(owners[0].dataset.mediaId || owners[0].closest('flow-grid-tile-container')?.ariaLabel.replace(/\.mp4$/,'')):null;
     });
     const state={text:boxes.length===1?[...boxes[0].children].map(p=>p.innerText).join('\n').replace(/\r/g,'').trim():null,
-      chips,agent:document.querySelector('button[aria-label="Flow 에이전트"]')?.getAttribute('aria-pressed'),
+      chips,agent:document.querySelector('button[aria-label="Flow 에이전트"]')?.getAttribute('aria-pressed') ?? (document.querySelector('button[aria-label="명령어 삭제"]')?'false':null),
       end:[...document.querySelectorAll('button')].some(b=>b.innerText==='종료'),
       ready:!!document.querySelector('button[aria-label="생성 시작"]:not(:disabled)'),
       summary:document.querySelector('button[aria-label="설정 트리거"]')?.innerText};
@@ -296,7 +308,10 @@ async function attach(page,job,item) {
   const query='input[placeholder="애셋 검색"]';
   await page.waitForSelector(query);
   // The search box can appear before the current project name on a cold page.
-  const pickerMatches=name=>document.querySelector('[aria-label="프로젝트 선택"]')?.innerText.trim()===name;
+  const pickerMatches=name=>{
+    const el=document.querySelector('[aria-label="프로젝트 선택"]');
+    return !el || el.innerText.trim()===name;
+  };
   await page.waitForFunction(pickerMatches,job.binding.name,{timeout:8000}).catch(()=>fail('picker_project_changed'));
   await page.fill(query,item.name.split('.')[0]);
   const target='loc=role:option[name*="'+item.name+'"]';
@@ -323,7 +338,7 @@ async function attach(page,job,item) {
 }
 
 export async function prepareEditor(page,job,edit) {
-  await ensureEditor(page);
+  await ensureEditor(page,job);
   const initial=await composition(page);
   check(initial.agent==='false','agent_enabled');
   if (edit) check(initial.text==='' && !initial.chips.length,'existing_draft');
@@ -355,7 +370,8 @@ export async function prepareEditor(page,job,edit) {
 
 async function balance(page,job) {
   await verify(page,job);
-  await click(page,'[aria-label="계정 세부정보"]','Check available Flow credits');
+  try { await click(page,'[aria-label="계정 세부정보"]','Check available Flow credits'); }
+  catch { await click(page,'button[aria-label="설정"]','Check available Flow credits'); }
   try {
     await page.waitForFunction(()=>/Google Flow 크레딧\s*[\d,]+개/.test(document.querySelector('[role=dialog]')?.innerText),null,{timeout:5000});
     const values=await page.evaluate(()=>[...document.querySelector('[role=dialog]').innerText.matchAll(/Google Flow 크레딧\s*([\d,]+)개/g)].map(m=>m[1]));

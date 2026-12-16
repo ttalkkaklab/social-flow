@@ -87,8 +87,17 @@ test('parts and split hints keep an exchange whole', () => {
 test('continuous action carries movement across exchanges without adding a rest',()=>{
  const s=scene(strike);
  assert.match(action.actionLead(s),/Dynamic, fast-paced action/);
- s.videoDirection.prompt='A breath of silence separates the two exchanges.';
- assert.equal(action.sceneIssue(s,[]).code,'action_pace_conflict');
+ assert.match(action.actionLead(s),/immediately rebounds/);
+ assert.match(action.actionLead(s),/follow-through/);
+ assert.match(action.actionLead(s),/no slow-motion swings/);
+ for (const stalled of [
+   'A breath of silence separates the two exchanges.',
+   'The knight slowly swings his sword toward the giant.',
+   'The orc holds the axe overhead while the knight approaches.',
+ ]) {
+   s.videoDirection.prompt=stalled;
+   assert.equal(action.sceneIssue(s,[]).code,'action_pace_conflict');
+ }
  s.videoDirection.actionPace='authored';
  assert.equal(action.actionLead(s),'');
  assert.equal(action.sceneIssue(s,[]),undefined);

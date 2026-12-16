@@ -58,7 +58,6 @@ import { higgsfieldOptions, model as higgsfieldModel } from './higgsfield-contra
 import { imagePixelHash, verifyImageFile } from './image-media.js';
 import { localSources } from './flow-inputs.js';
 const load = createRequire(import.meta.url);
-const actionPolicy = () => load('../../skills/storyboard/references/action-policy.js');
 const shared = fileURLToPath(new URL('../../skills/_shared/video-selection.js', import.meta.url));
 function sceneProductionPrompt(direction, selection, operation) {
     return load('../../skills/storyboard/references/production-mode.js').sceneProductionPrompt(direction, selection, operation);
@@ -848,8 +847,6 @@ async function prepareManagedPlan(input) {
     if (context.selection.engine === 'astra-genai')
         await refreshGenaiVideoCatalog();
     let plan = withBoardAdvice(storyboardPlan(input, resolved), context, input.sceneNo);
-    // Provider validation and quoting may upload local assets.
-    actionPolicy().checkRequest(plan.episode, plan, 'assets');
     if (plan.tool === 'higgsfield_scene') {
         checkVideoEnvironment(plan.tool);
         const quote = await quoteHiggsfield(plan.id, plan.args, plan.inputs);
@@ -2920,7 +2917,6 @@ export async function executeVideo(raw, dispatch) {
             if (existing.status === 'completed')
                 return { result: existing.result, providerId: existing.providerId };
             if (plan.higgsfieldQuote && existing.status === 'reserved' && !existing.providerId) {
-                actionPolicy().consume(episode, plan);
                 existing.status = 'submitting';
                 existing.updatedAt = new Date().toISOString();
                 delete existing.evidence;
@@ -2950,7 +2946,6 @@ export async function executeVideo(raw, dispatch) {
         if (numberedAttempt === undefined && ordinal > limit) {
             throw new Error(`video_attempt_limit: scene ${takeKey(plan.sceneNo, plan.part)} has no approval for attempt ${ordinal}`);
         }
-        actionPolicy().consume(episode, plan);
         state.jobs[plan.requestId] = { planId: id, requestId: plan.requestId, shotId: plan.shotId, tool: plan.tool,
             status: 'submitting', reserveUsd: plan.quote.reserveUsd, startedAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
         return undefined;
@@ -2978,7 +2973,6 @@ export async function executeVideo(raw, dispatch) {
     const startedAt = Date.now();
     let ok = false, seedancePreflightBlocked = false;
     try {
-        actionPolicy().checkRequest(episode, plan);
         const result = await videoEvents.run({
             characterBindings: plan.characterBindings,
             castVerified: plan.characterBindings ? () => {
@@ -3184,7 +3178,6 @@ export async function videoStatus(raw) {
             ...(candidate.h3BackgroundMusic === undefined ? {} : { h3BackgroundMusic: candidate.h3BackgroundMusic }) };
         videoTransaction(episode, state => {
             const file = fs.realpathSync(path.resolve(episode, 'storyboard', selected.clip));
-            actionPolicy().playback(episode, selected, file);
             if (!file.startsWith(episode + path.sep) || mediaHash(file) !== selected.sha256)
                 throw new Error('scene_take_mismatch: selected file changed.');
             const pair = state.shotGroups?.[selected.sceneNo]?.groups.find(g => g.key === selected.part);

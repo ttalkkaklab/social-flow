@@ -29565,7 +29565,7 @@ var require_websocket_server = __commonJS({
 // src/live-run.ts
 import { parseArgs } from "node:util";
 import { spawn as spawn2 } from "node:child_process";
-import { resolve as resolve5, join as join12 } from "node:path";
+import { resolve as resolve5, join as join11 } from "node:path";
 import { existsSync as existsSync8, mkdirSync as mkdirSync9, readFileSync as readFileSync11, appendFileSync as appendFileSync2 } from "node:fs";
 import { setTimeout as sleep6 } from "node:timers/promises";
 
@@ -38049,35 +38049,14 @@ function createTikTokPlatform({ config: config2, out, log }) {
 // src/live-youtube-platform.ts
 import { randomUUID as randomUUID10 } from "node:crypto";
 import { mkdirSync as mkdirSync8, readFileSync as readFileSync10, writeFileSync as writeFileSync9 } from "node:fs";
-import { join as join11 } from "node:path";
+import { join as join10 } from "node:path";
 import { setTimeout as sleep5 } from "node:timers/promises";
 
 // src/live-youtube.ts
 import { createHash as createHash11 } from "node:crypto";
 
-// src/action-review.ts
-import { isAbsolute, join as join9 } from "node:path";
-
-// src/flow-inputs.ts
-import { createRequire as createRequire4 } from "node:module";
-var load3 = createRequire4(import.meta.url);
-var MAX_BYTES = 64 * 1024 * 1024;
-
-// src/action-review.ts
-var actionInspectSchema = external_exports.object({
-  episode: external_exports.string().refine(isAbsolute),
-  sceneNo: external_exports.number().int().positive().optional(),
-  planId: external_exports.string().regex(/^[a-f0-9]{64}$/).optional()
-}).strict();
-var actionVerifySchema = actionInspectSchema.extend({
-  stage: external_exports.enum(["intent", "prompt", "playback", "release"]),
-  clip: external_exports.string().min(1).optional(),
-  cutFrame: external_exports.number().int().positive().optional(),
-  tracks: external_exports.array(external_exports.string().min(1)).optional()
-}).strict();
-
 // src/tiktok-client.ts
-import { dirname as dirname4, extname as extname5, isAbsolute as isAbsolute2, join as join10 } from "node:path";
+import { dirname as dirname4, extname as extname5, isAbsolute, join as join9 } from "node:path";
 var channelSchema = external_exports.string().regex(CHANNEL_SLUG_RE).describe("Channel slug, e.g. mochi-bo. Never falls back to another channel.");
 var handleSchema = external_exports.string().regex(/^[a-zA-Z0-9_.]{1,24}$/);
 var clientSchema = external_exports.object({
@@ -38107,7 +38086,7 @@ var requestFields = {
   h3DeliveryLevel: external_exports.union([external_exports.literal(1), external_exports.literal(2)]).optional().describe("For a staged H3 take, finish to this level before upload. Defaults to level 2."),
   channel: channelSchema,
   requestId: external_exports.string().regex(/^[a-zA-Z0-9_-]{1,80}$/).describe("Stable logical upload ID, e.g. ep01-v1. Reuse after interruption; never invent a new ID to retry an uncertain upload."),
-  videoFilePath: external_exports.string().refine(isAbsolute2, "Absolute file path required").describe("Local MP4/MOV/WebM; ffprobe checks codec, duration, size and frame rate."),
+  videoFilePath: external_exports.string().refine(isAbsolute, "Absolute file path required").describe("Local MP4/MOV/WebM; ffprobe checks codec, duration, size and frame rate."),
   expectedOpenId: external_exports.string().min(1).describe("Account open_id from sns_account_check; checked against the live token before sending media."),
   consent: external_exports.literal(true).describe("User expressly approved uploading this exact video to this account. Setup authorization is insufficient.")
 };
@@ -38459,7 +38438,7 @@ function createYoutubePlatform(options, openApi = youtubeApi) {
   const { config: config2, out, title, probe, resumeFrom, log } = options;
   const channelId = config2.youtubeChannelId;
   if (!channelId) throw Error("Set youtubeChannelId before connecting");
-  const receiptFile = join11(out, "youtube.json");
+  const receiptFile = join10(out, "youtube.json");
   let receipt = { channelId, marker: randomUUID10(), topic: config2.topic, speechLanguage: config2.speechLanguage, faqCount: options.faqCount, knowledgeFingerprint: options.knowledgeFingerprint };
   const save = () => saveLiveReceipt(receiptFile, receipt);
   let client;
@@ -38473,13 +38452,13 @@ function createYoutubePlatform(options, openApi = youtubeApi) {
     return title;
   }
   function readOwned(dir) {
-    const saved = JSON.parse(readFileSync10(join11(dir, "youtube.json"), "utf8"));
+    const saved = JSON.parse(readFileSync10(join10(dir, "youtube.json"), "utf8"));
     if (saved.channelId !== channelId || !saved.broadcastId) throw Error("No owned broadcast receipt");
     return saved;
   }
   function readResume(dir) {
     receipt = readOwned(dir);
-    const journal = readFileSync10(join11(dir, "events.jsonl"), "utf8").trim().split("\n");
+    const journal = readFileSync10(join10(dir, "events.jsonl"), "utf8").trim().split("\n");
     const closed = journal.some((line) => {
       const event = JSON.parse(line);
       return event.id === receipt.broadcastId && (event.event === "youtube_reserved" || event.event === "youtube_final" && event.state === "ready" && event.ingestLive === false);
@@ -38499,7 +38478,7 @@ function createYoutubePlatform(options, openApi = youtubeApi) {
     else if (action2 === "cancel-unstarted") {
       state = await cancelUnstarted(api, receipt, () => {
         if (receipt.cancellation === "requested")
-          writeFileSync9(join11(out, "cancel-requested"), receipt.broadcastId, { mode: 384, flag: "wx" });
+          writeFileSync9(join10(out, "cancel-requested"), receipt.broadcastId, { mode: 384, flag: "wx" });
         save();
       });
     } else state = await broadcastStatus(api, receipt);
@@ -38538,7 +38517,7 @@ function createYoutubePlatform(options, openApi = youtubeApi) {
       let target;
       if (resumeFrom) {
         target = await resumeUnstarted(api, receipt);
-        writeFileSync9(join11(resumeFrom, "resume-claimed"), out, { flag: "wx", mode: 384 });
+        writeFileSync9(join10(resumeFrom, "resume-claimed"), out, { flag: "wx", mode: 384 });
         ownsRun = true;
         save();
       } else {
@@ -38712,7 +38691,7 @@ async function main() {
     console.log(JSON.stringify({ state: "cancelled" }));
     return;
   }
-  const resumed = v["resume-from"] && join12(resolve5(v["resume-from"]), "youtube.json");
+  const resumed = v["resume-from"] && join11(resolve5(v["resume-from"]), "youtube.json");
   const receipt = resumed && existsSync8(resumed) ? JSON.parse(readFileSync11(resumed, "utf8")) : void 0;
   const session = JSON.parse(readFileSync11(v.config, "utf8"));
   if (startsShow || ["knowledge", "estimate", "warm"].includes(action2)) {
@@ -38737,10 +38716,10 @@ async function main() {
   const out = resolve5(v.out ?? ".");
   const platforms = [];
   const log = (event, fields = {}) => {
-    appendFileSync2(join12(out, "events.jsonl"), JSON.stringify({ at: (/* @__PURE__ */ new Date()).toISOString(), event, ...fields }) + "\n", { mode: 384 });
+    appendFileSync2(join11(out, "events.jsonl"), JSON.stringify({ at: (/* @__PURE__ */ new Date()).toISOString(), event, ...fields }) + "\n", { mode: 384 });
     for (const platform of platforms) platform.onEvent?.(event, fields);
   };
-  const ids = recovery && !destination ? livePlatformIds.filter((id2) => existsSync8(join12(out, id2 + ".json"))) : selected;
+  const ids = recovery && !destination ? livePlatformIds.filter((id2) => existsSync8(join11(out, id2 + ".json"))) : selected;
   if (recovery && !destination && !ids.length) throw Error("No broadcast receipt in the session directory");
   const probe = v["youtube-probe"]?.trim();
   if (v["youtube-probe"] !== void 0 && (action2 !== "run" || start !== "ready" || !ids.includes("youtube") || !probe || probe.length > 200)) throw Error("Invalid YouTube test message");
@@ -38751,7 +38730,7 @@ async function main() {
   if (intake && !cfg.topic) throw Error("Ask for the broadcast topic and save it as topic.");
   if (intake && cfg.knowledgeBase === void 0) throw Error("Ask for knowledge files or directories. Save knowledgeBase: [] for an explicit choice of no sources.");
   const paths = recovery ? [] : cfg.knowledgeBase ?? [];
-  const sourceLanguage = !paths.length ? "und" : cfg.knowledgeLanguage ?? cfg.speechLanguage ?? JSON.parse(readFileSync11(join12(cfg.project, ".social-flow/models.json"), "utf8")).languages?.speech;
+  const sourceLanguage = !paths.length ? "und" : cfg.knowledgeLanguage ?? cfg.speechLanguage ?? JSON.parse(readFileSync11(join11(cfg.project, ".social-flow/models.json"), "utf8")).languages?.speech;
   if (!sourceLanguage) throw Error("Set the project or session speech language for knowledge extraction.");
   const knowledge = new LiveKnowledge(cfg.project, paths, sourceLanguage);
   if (action2 === "knowledge") {
@@ -39173,7 +39152,7 @@ async function main() {
     }
     await encode(
       [],
-      join12(out, "recording.flv"),
+      join11(out, "recording.flv"),
       destinations,
       seconds,
       controller.signal,
