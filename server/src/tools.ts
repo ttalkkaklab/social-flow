@@ -4,6 +4,7 @@ import { sceneDefaultsSchema, sceneVideoDirectionSchema, shotCameraWorkInputSche
 import { TIKTOK_TOOLS } from './tiktok-tools.js';
 import { UPSCALE_TOOLS } from './video-upscale.js';
 import { localVoxSchema } from './local-voxcpm2.js';
+import { flowToolSchema } from './flow-session.js';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import type { z } from 'zod';
 import { fasth3OmniSchema } from './fasth3-omni.js';
@@ -5665,6 +5666,18 @@ TOOLS.push(
       engine: { type: 'string', enum: [...new Set(Object.values(VIDEO_ADAPTERS).map(adapter => adapter.engine))], description: 'Video engine as saved in models.video.engine, e.g. astra-genai.' },
       operation: { type: 'string', enum: [...new Set(Object.values(VIDEO_ADAPTERS).map(adapter => adapter.operation))], description: 'One operation of that engine, e.g. image. Needs engine.' } },
       additionalProperties: false }, annotations: { readOnlyHint: true, openWorldHint: false } },
+  { name:'flow_session',title:'Manage an explicitly approved Google Flow project and take',
+    description:'Only on explicit authorization for the direct Google Flow route. Use the user-selected Ego Lite profile and one dedicated agent space. Inspect sheets locally. Create, bind or replace one project per channel. Check balance. Sync approved hashes, register a named character from a synced face, then diff and draft. Generate one take with confirmDirect, confirmCharge, planId, maxCredits and maxTotalCredits. Or batch approved entries with stable request IDs, manifests and caps. No purchases. Observe, download, status, stop or resume. Never retry an uncertain dispatch. Close only when the user accepts losing the full quote. Use video_status select_take on the returned selectionPlanId after review. Voice samples stay local. For native speech provide approved voiceDirections per speaker and sample hash. Exact voice matching is unavailable. Use openingContains only for verified sheet hashes already depicted in Start.',
+    inputSchema:zodToJsonSchema(flowToolSchema,{ $refStrategy:'none' }) as Tool['inputSchema'],
+    annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:false,openWorldHint:true} },
+  { name:'flow_prepare',title:'Inspect a storyboard for Google Flow',
+    description:'Preview Google Flow locally. Inspect one saved shot or part, a scene or all episode units. Reports ordered images, local voice pins, native lines, draft prompt, timing and blockers. No browser, upload, remote quote, approval, model change or generation. A preview cannot be executed.',
+    inputSchema:{type:'object',additionalProperties:false,required:['action','episode'],properties:{
+      action:{type:'string',enum:['inspect']},
+      episode:{type:'string',description:'Absolute episode directory under the channel episodes folder.'},
+      sceneNo:{type:'integer',minimum:1},
+      part:{type:'string',minLength:1,description:'Saved shot ID, part letter or applied group key. Requires sceneNo.'},
+    }},annotations:{readOnlyHint:true,openWorldHint:false} },
   { name:'video_group_preview',title:'Preview adjacent H3 camera setups',
     description:'Compare paired and individual calls for a generated version 2 scene. Local adapter check, including any cached camera crops. No plan, upload or reservation. Check units, frames and findings. Only the returned parts apply after video_group_apply.',
     inputSchema:{type:'object',additionalProperties:false,properties:groupProperties,required:['episode','sceneNo']},

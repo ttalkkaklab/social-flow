@@ -1,0 +1,145 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { prepareFlow, sizeFlowFixture } from '../dist/flow-prepare.js';
+import { withMomentGuides } from '../dist/shot-composition.js';
+import { serializeBoard } from '../dist/storyboard.js';
+import { ROUTES } from '../dist/handlers.js';
+import { TOOLS } from '../dist/tools.js';
+import { isBillableTool } from '../dist/usage-ledger.js';
+import { selectedVideoTool } from '../dist/video-routing.js';
+
+const sha = data=>createHash('sha256').update(data).digest('hex');
+const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64');
+function fixture(t) {
+  const root = mkdtempSync(join(tmpdir(),'social-flow-test-'));
+  t.after(()=>rmSync(root,{force:true,recursive:true}));
+  const channel = join(root,'channel'), episode = join(channel,'episodes','pilot'), dir = join(episode,'storyboard');
+  mkdirSync(dir,{recursive:true});
+  const file = join(dir,'scenes.js');
+  const states = ['The case is closed.', 'The latch lifts.', 'The case opens.'];
+  const scene = {no:1,render:{mode:'generated_video'},videoDirection:{fps:24},
+    pictureBeats:[{key:'case',setupId:'table',opening:states[0],summary:'The case opens.'}]};
+  const shot = withMomentGuides({scene:1,id:'s0001',type:'points',duration:4,referenceImage:'start.png',narration:[],
+    shot:{cameraWork:{technique:'camera.static',reason:'Watch the latch.'},
+      videoDesign:{before:states[0],action:states[1],after:states[2]}},
+    sound:{audioSource:'video',diegetic:'One soft click.'},visual:{},
+    boundaryBefore:{kind:'scene_start',reason:'Establish the case.'},
+    moments:states.map((visible,i)=>({id:'m'+i,beatKey:'case',visible,pictureNeed:i?'none':'opening'})),
+    videoDirection:{prompt:'Hold a tight insert. One soft click.'}});
+  const board = {STORY:{shotVideoVersion:2,language:'en'},STRUCTURE:{scenes:[scene]},SCENES:[shot]};
+  writeFileSync(join(dir,'start.png'),image);
+  const save = ()=>writeFileSync(file,serializeBoard(board));
+  const args = {action:'inspect',episode};
+  const run = (fields={})=>{save();return prepareFlow({...args,...fields}).units[0];};
+  return {root,channel,episode,dir,file,scene,shot,board,save,args,run};
+}
+
+test('the MCP inspection is idempotent, cannot execute and never initializes routing or rewrites the board', async t=>{
+  const {episode,file,shot,save,args,run} = fixture(t);
+  save();
+  const before = readFileSync(file), tree = readdirSync(episode,{recursive:true});
+  const read = async ()=>JSON.parse((await ROUTES.flow_prepare(args)).content[0].text);
+  const report = await read();
+  assert.deepEqual(await read(),report);
+  assert.equal(report.executable,false);
+  assert.equal(report.quote,null);
+  assert.equal(report.boardSha256,sha(before));
+  assert.equal(TOOLS.find(t=>t.name==='flow_prepare').annotations.readOnlyHint,true);
+  assert.equal(isBillableTool('flow_prepare'),false);
+  assert.equal(selectedVideoTool({engine:'google-flow',operation:'image'}),undefined);
+  const unit = report.units[0];
+  assert.deepEqual(unit.blockers,[]);
+  assert.equal(unit.takeKey,'1-s0001');
+  assert.equal(unit.inputs[0].source.sha256,sha(image));
+  assert.match(unit.prompt.rendered,/Open on Start The case is closed\. Then The latch lifts\. Then The case opens\./);
+  assert.match(unit.prompt.rendered,/Storyboard camera/);
+  assert.equal(unit.length.pilot.bodyFrames,96);
+  for (const invalid of [{action:'run'},{consent:true},{episode:'relative'},{part:'s0001'},{sceneNo:1,part:'missing'}])
+    await assert.rejects(ROUTES.flow_prepare({...args,...invalid}));
+  assert.deepEqual(readFileSync(file),before);
+  assert.deepEqual(readdirSync(episode,{recursive:true}),tree);
+  delete shot.duration;
+  assert.equal(run().length.source,'empty');
+  shot.performance = [{kind:'action',text:'Wait.',durationSeconds:5},{kind:'action',text:'Lift.'}];
+  const incomplete = run();
+  assert.equal(incomplete.length.minimumSeconds,5);
+  assert.equal(incomplete.length.pilot,null);
+  assert.ok(incomplete.blockers.includes('shot_time_unknown'));
+});
+
+test('preserve original performance, parts, multi-card groups and the two clocks', t=>{
+  const {board,shot,scene,run,episode} = fixture(t);
+  const grid = {min:72,max:240,step:24,offset:0,fps:24};
+  assert.deepEqual(sizeFlowFixture(4,.4,grid,[4,6,8]),{bodyFrames:96,tailFrames:10,editFrames:132,seconds:6});
+  assert.equal(sizeFlowFixture(3.75,.25,grid,[4,5]).seconds,5);
+  assert.equal(sizeFlowFixture(10,.25,grid,[10,11]).seconds,null);
+  const second = {...shot,id:'s0002'};
+  board.SCENES.push(second);
+  const key = 'g'+sha(JSON.stringify([1,1,['s0001','s0002']]));
+  const state = join(episode,'.work/video-routing/state.json');
+  mkdirSync(join(episode,'.work/video-routing'),{recursive:true});
+  writeFileSync(state,JSON.stringify({version:1,jobs:{},shotGroups:{1:{version:1,groups:[{key,shotIds:['s0001','s0002']}]}}}));
+  const grouped = run({sceneNo:1,part:'s0001'});
+  assert.equal(grouped.part,key);
+  assert.ok(grouped.blockers.includes('h3_group_unsupported'));
+  assert.equal(grouped.shots.length,2);
+  writeFileSync(state,JSON.stringify({version:2,jobs:{}}));
+  assert.throws(()=>run(),/flow_state_unsupported/);
+  rmSync(state);
+  board.STORY.shotVideoVersion=1;
+  delete shot.moments;
+  delete shot.duration;
+  shot.performance = ['Wait.','Lift.'].map(text=>({kind:'action',text,durationSeconds:3}));
+  assert.equal(run().length.minimumSeconds,6);
+  delete board.STORY.shotVideoVersion;
+  assert.ok(run().blockers.includes('multiple_cards_unsupported'));
+  scene.parts = [{from:'s0002',videoDirection:{prompt:'Second part.'}}];
+  assert.equal(run({sceneNo:1,part:'B'}).takeKey,'1-B');
+  delete scene.parts;
+  board.SCENES.pop();
+  scene.frames = {start:'start.png'};
+  scene.videoDirection.prompt='Hold still.';
+  board.PRODUCTION={mode:'no_video'};
+  assert.equal(run().takeKey,'1');
+  assert.ok(run().blockers.includes('no_video'));
+});
+
+test('keep voice-only thoughts, distinguish owners sharing bytes and reject escaped or stale sources', t=>{
+  const {dir,root,shot,board,channel,run} = fixture(t);
+  const tts = {language:'en',engine:'elevenlabs',model:'eleven_v4'};
+  const audio = Buffer.from('RIFF0000WAVEdata');
+  const folder = join(channel,'assets/characters/mina');
+  mkdirSync(folder,{recursive:true});
+  writeFileSync(join(folder,'identity.md'),'# Mina');
+  writeFileSync(join(folder,'voice.wav'),audio);
+  const person = {id:'mina',voiceOnly:true,tts,voiceReference:{path:'../../../assets/characters/mina/voice.wav',sha256:sha(audio),tts}};
+  writeFileSync(join(dir,'cast.json'),JSON.stringify({characters:[{id:'mina',source:'../../../assets/characters/mina/identity.md'}]}));
+  board.SB_DOC = {characters:[person],props:['case','key'].map(id=>({id,imageUrl:'start.png'}))};
+  shot.visual.props=['case','key'];
+  shot.narration=[{id:'thought',speaker:'mina',delivery:'voiceover',voiceoverKind:'inner_thought',tts:'Keep it.'}];
+  shot.videoDirection.prompt = 'Mina thinks in the voice of {mina.voice}: "Keep it."';
+  const unit = run();
+  assert.deepEqual(unit.inputs.map(i=>i.role),['start','voice','prop','prop']);
+  assert.equal(unit.inputs[1].alias,undefined);
+  assert.equal(unit.inputs[1].source.sha256,sha(audio));
+  assert.equal(unit.inputs[2].alias,unit.inputs[3].alias);
+  assert.ok(unit.blockers.includes('pinned_voice_unsupported'));
+  assert.equal(unit.turns[0].kind,'inner_thought');
+  assert.equal(unit.prompt.nodes.find(n=>n.kind==='line').turnId,'thought');
+  shot.videoDirection.prompt += ' "Keep it."';
+  assert.ok(run().blockers.includes('turn_order_mismatch'));
+  writeFileSync(join(folder,'voice.wav'),Buffer.from('RIFF0000WAVEchanged'));
+  assert.equal(run().inputs[1].problem,'source_changed');
+  writeFileSync(join(root,'outside.png'),image);
+  symlinkSync(join(root,'outside.png'),join(dir,'escape.png'));
+  for (const name of ['escape.png','https://invalid.example/image.png']) {
+    shot.referenceImage=name;
+    const report=run();
+    assert.equal(report.inputs[0].source,undefined);
+    assert.ok(report.blockers.includes('shot_image_required'));
+  }
+});

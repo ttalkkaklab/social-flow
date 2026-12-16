@@ -1123,7 +1123,7 @@ var require_signal_exit = __commonJS({
         }
         assert.equal(typeof cb, "function", "a callback must be provided for exit handler");
         if (loaded === false) {
-          load17();
+          load18();
         }
         var ev = "exit";
         if (opts && opts.alwaysLast) {
@@ -1183,7 +1183,7 @@ var require_signal_exit = __commonJS({
         return signals;
       };
       loaded = false;
-      load17 = function load18() {
+      load18 = function load19() {
         if (loaded || !processOk(global.process)) {
           return;
         }
@@ -1200,7 +1200,7 @@ var require_signal_exit = __commonJS({
         process2.emit = processEmit;
         process2.reallyExit = processReallyExit;
       };
-      module.exports.load = load17;
+      module.exports.load = load18;
       originalProcessReallyExit = process2.reallyExit;
       processReallyExit = function processReallyExit2(code) {
         if (!processOk(global.process)) {
@@ -1236,7 +1236,7 @@ var require_signal_exit = __commonJS({
     var emit;
     var sigListeners;
     var loaded;
-    var load17;
+    var load18;
     var originalProcessReallyExit;
     var processReallyExit;
     var originalProcessEmit;
@@ -2492,7 +2492,7 @@ var require_browser = __commonJS({
   "node_modules/debug/src/browser.js"(exports, module) {
     exports.formatArgs = formatArgs;
     exports.save = save;
-    exports.load = load17;
+    exports.load = load18;
     exports.useColors = useColors;
     exports.storage = localstorage();
     exports.destroy = /* @__PURE__ */ (() => {
@@ -2628,7 +2628,7 @@ var require_browser = __commonJS({
       } catch (error) {
       }
     }
-    function load17() {
+    function load18() {
       let r2;
       try {
         r2 = exports.storage.getItem("debug") || exports.storage.getItem("DEBUG");
@@ -2666,7 +2666,7 @@ var require_node = __commonJS({
     exports.log = log;
     exports.formatArgs = formatArgs;
     exports.save = save;
-    exports.load = load17;
+    exports.load = load18;
     exports.useColors = useColors;
     exports.destroy = util2.deprecate(
       () => {
@@ -2808,7 +2808,7 @@ var require_node = __commonJS({
         delete process.env.DEBUG;
       }
     }
-    function load17() {
+    function load18() {
       return process.env.DEBUG;
     }
     function init(debug) {
@@ -55226,6 +55226,9 @@ var guided = (slots, people) => ({ start: "guide", slots, ...people ? { people }
 var OPENING_ONLY = { "*": { start: "first_frame", slots: 0 } };
 var seedanceSlots = Object.entries(SEEDANCE_MODEL_SPECS).map(([model3, spec]) => [model3, spec.referenceImages[1]]);
 var PICTURE_INPUTS = {
+  // Inspection only. These names have no executable adapter or qualified account capacity.
+  google_flow_frames: { "*": { start: "first_frame", slots: 0, people: 0 } },
+  google_flow_ingredients: { "*": { start: "guide", slots: 0, people: 0 } },
   gemini_omni_img2video: OPENING_ONLY,
   gemini_omni_reference: { "*": guided(OMNI_IMAGES) },
   seedance_img2video: OPENING_ONLY,
@@ -55433,7 +55436,7 @@ var load10 = createRequire13(import.meta.url);
 var load11 = createRequire14(import.meta.url);
 
 // src/video-routing.ts
-import { createRequire as createRequire19 } from "node:module";
+import { createRequire as createRequire20 } from "node:module";
 import { fileURLToPath as fileURLToPath5 } from "node:url";
 
 // src/video-pricing.ts
@@ -55787,8 +55790,13 @@ var load13 = nodeModule4.createRequire(import.meta.url);
 import { createRequire as createRequire18 } from "node:module";
 var load14 = createRequire18(import.meta.url);
 
-// src/video-routing.ts
+// src/flow-inputs.ts
+import { createRequire as createRequire19 } from "node:module";
 var load15 = createRequire19(import.meta.url);
+var MAX_BYTES = 64 * 1024 * 1024;
+
+// src/video-routing.ts
+var load16 = createRequire20(import.meta.url);
 var shared = fileURLToPath5(new URL("../../skills/_shared/video-selection.js", import.meta.url));
 var modelSettings = fileURLToPath5(new URL("../../skills/_shared/model-settings.js", import.meta.url));
 var structurePath = fileURLToPath5(new URL("../../skills/storyboard/references/structure-contract.js", import.meta.url));
@@ -55819,7 +55827,7 @@ var videoPlanSchema = external_exports.object({
 }).strict();
 var videoExecuteSchema = external_exports.object({ episode: external_exports.string().min(1), planId: external_exports.string().regex(/^[a-f0-9]{64}$/) }).strict();
 function assertSpeechRenderCapacity(tool, model3, scene, cards, route, generateAudio) {
-  load15("../../skills/_shared/scene-cast.js").assertRenderVoiceCapacity({
+  load16("../../skills/_shared/scene-cast.js").assertRenderVoiceCapacity({
     tool,
     model: model3,
     scene,
@@ -56025,7 +56033,7 @@ var h3JobSchema = generationSchema.extend({
 });
 
 // src/image-routing.ts
-import { createRequire as createRequire20 } from "node:module";
+import { createRequire as createRequire21 } from "node:module";
 import { fileURLToPath as fileURLToPath6 } from "node:url";
 
 // src/image-client.ts
@@ -56202,7 +56210,7 @@ var imageJobSchema = external_exports.object({
 var stateSchema2 = external_exports.object({ version: external_exports.literal(1), openingSpendUsd: money, jobs: external_exports.record(imageJobSchema) }).strict();
 
 // src/image-routing.ts
-var load16 = createRequire20(import.meta.url);
+var load17 = createRequire21(import.meta.url);
 var selectionHelper = fileURLToPath6(new URL("../../skills/_shared/image-selection.js", import.meta.url));
 var idSchema2 = external_exports.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/);
 var imagePlanSchema = external_exports.object({
@@ -57084,8 +57092,8 @@ function compileActing(text3, acting, voice) {
 }
 
 // src/tts-models.ts
-import { createRequire as createRequire23 } from "node:module";
-var shared2 = () => createRequire23(import.meta.url)("../../skills/_shared/tts-models.js");
+import { createRequire as createRequire24 } from "node:module";
+var shared2 = () => createRequire24(import.meta.url)("../../skills/_shared/tts-models.js");
 function resolveTtsModel(provider, model3) {
   return shared2().resolveTtsModel(provider, model3);
 }

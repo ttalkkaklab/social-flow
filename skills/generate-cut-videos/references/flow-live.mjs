@@ -1,0 +1,449 @@
+// Imported by the fixed Ego Lite Node program. Only the visible desktop
+// editor is used. Neither account labels nor media URLs leave this module.
+import { createHash } from 'node:crypto';
+import { readFileSync, existsSync } from 'node:fs';
+const sha = bytes=>createHash('sha256').update(bytes).digest('hex');
+const key = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
+const fail = code=>{ throw new Error('flow_'+code); };
+const check = (ok,code)=>{if(!ok) fail(code);};
+const home = 'https://flow.google.com';
+const button = label=>'button[aria-label="'+label+'"]';
+const editor = '[contenteditable="true"][role="textbox"]';
+const settings = button('설정 트리거');
+const click = (page,target,label)=>page.click(target,{label});
+const esc = page=>page.keyboard.press('Escape');
+const same = (a,b)=>JSON.stringify(a)===JSON.stringify(b);
+
+async function identity(page) {
+  const state = await page.evaluate(()=>{
+    const account = [...document.querySelectorAll('a[aria-label*="@"]')].filter(a=>a.getClientRects().length && a.ariaLabel.includes('Google'));
+    return {origin:location.origin,project:location.pathname.match(/^\/project\/([^/]+)\/?$/)?.[1],
+      account:account.length===1 ? account[0].ariaLabel.match(/[^\s()<>]+@[^\s()<>]+/)?.[0] : null,
+      name:document.querySelector('input[aria-label="수정 가능한 텍스트"]')?.value};
+  });
+  check(state.origin===home && key.test(state.project) && state.account && state.name,'project_unverified');
+  return {project:state.project,account:sha(state.account.toLowerCase()),name:state.name};
+}
+
+export async function grid(page) {
+  const rows=await page.evaluate(()=>[...document.querySelectorAll('flow-grid-tile-container')].map(tile=>{
+    const media=tile.querySelector('[data-media-id]');
+    const video=tile.querySelector('flow-video-tile,video');
+    const type=tile.querySelector('flow-error-tile')?'failed':
+      tile.querySelector('flow-character-tile')?'character':tile.querySelector('flow-pending-tile')?'pending':
+      video?'video':media?.tagName==='IMG'?'image':'pending';
+    return {name:tile.ariaLabel||'',id:media?.dataset.mediaId||null,
+      type,
+      progress:tile.innerText.match(/\d+%/)?.[0]??null};
+  }));
+  // Flow assigns a title to completed videos. Only the detail view exposes
+  // their IDs. A name fingerprint is useful only for comparing grid snapshots.
+  return rows.map(r=>['character','video','failed'].includes(r.type) && r.name?{...r,id:sha((r.type==='video'?'tile/':r.type+'/')+r.name)}:r);
+}
+
+async function verify(page,job) {
+  const bound=await identity(page);
+  check(bound.account===job.binding.account && bound.project===job.binding.project && bound.name===job.binding.name,'binding_changed');
+  check(!existsSync(job.stop),'stopped');
+  return bound;
+}
+
+async function enter(page,job) {
+  check(!existsSync(job.stop),'stopped');
+  if (job.action==='create') {
+    check(new URL(await page.url()).origin===home && new URL(await page.url()).pathname==='/','home_required');
+    const account = await page.evaluate(()=>document.querySelector('a[aria-label*="@"]')?.ariaLabel.match(/[^\s()<>]+@[^\s()<>]+/)?.[0]);
+    check(account,'signin_required');
+    if (!await page.evaluate(()=>document.querySelector('[role=tabpanel]')?.innerText.includes('새 프로젝트')))
+      await click(page,"loc=role:tab[name*='프로젝트']",'Open Flow projects');
+    await click(page,"loc=role:button[name*='새 프로젝트']",'Create dedicated Flow project');
+    const title='input[aria-label="수정 가능한 텍스트"]';
+    await page.waitForSelector(title,{timeout:18000});
+    check((await identity(page)).account===sha(account.toLowerCase()),'account_changed');
+    await page.fill(title,job.name);
+    await page.press(title,'Enter');
+    await page.waitForFunction(name=>document.title.includes(name),job.name,{timeout:10000});
+  }
+  if (job.action==='create' || job.action==='bind') {
+    const binding=await identity(page);
+    check(binding.name===job.name,'project_name_mismatch');
+    return {binding};
+  }
+  if (await page.url()==='about:blank') {
+    check(key.test(job.binding.project),'project_invalid');
+    await page.goto(home+'/project/'+job.binding.project);
+    await page.waitForSelector('input[aria-label="수정 가능한 텍스트"]',{timeout:18000});
+  }
+  await verify(page,job);
+}
+
+async function ensureEditor(page) {
+  if (await page.evaluate(()=>!!document.querySelector('button[aria-label="세션 기록 열기"]'))) {
+    check(await page.evaluate(()=>!document.querySelector('[contenteditable=true]')?.innerText.trim()),'existing_draft');
+    await click(page,button('닫기'),'Close agent side panel');
+  }
+  if (await page.evaluate(()=>document.querySelector('button[aria-label="Flow 에이전트"]')?.getAttribute('aria-pressed')==='true')) {
+    check(await page.evaluate(()=>!document.querySelector('[contenteditable=true]')?.innerText.trim()),'existing_draft');
+    await click(page,button('Flow 에이전트'),'Use standard Flow composer');
+  }
+  await page.waitForSelector(settings,{timeout:8000});
+}
+
+async function matches(page,item) {
+  const rows=(await grid(page)).filter(row=>row.name===item.name);
+  check(rows.length<=1,'duplicate_tile');
+  if (!rows.length) return null;
+  const row=rows[0];
+  check(row.type==='image' && key.test(row.id) && (!item.id || row.id===item.id),'remote_media_changed');
+  return row.id;
+}
+
+async function sync(page,job) {
+  const result=[];
+  for (const item of job.items) {
+    await verify(page,job);
+    const found=await matches(page,item);
+    if (found) {
+      check(item.id || item.pair===found,'unpaired_tile');
+      result.push({sha256:item.sha256,id:found,uploaded:false});
+      continue;
+    }
+    check(!item.id && !item.pair,'tile_missing');
+    check(sha(readFileSync(item.file))===item.sha256,'image_changed');
+    await click(page,button('미디어 메뉴 추가'),'Open project upload menu');
+    const waiting=page.waitForFileChooser({timeout:10000});
+    await click(page,'loc=role:menuitem[name*="업로드"]','Choose approved project image');
+    const chooser=await waiting;
+    await verify(page,job);
+    check(sha(readFileSync(item.file))===item.sha256,'image_changed');
+    await chooser.setFiles(item.file);
+    await page.waitForFunction(name=>document.querySelector('[role=dialog]') ||
+      [...document.querySelectorAll('flow-grid-tile-container')].some(e=>e.ariaLabel===name || /\d+%/.test(e.innerText)),
+      item.name,{timeout:15000}).catch(()=>{});
+    if (await page.evaluate(()=>document.querySelector('[role=dialog]')?.innerText.includes('이 이미지를 사용할 권리'))) {
+      check(job.rights===true,'rights_required');
+      await click(page,'loc=role:button[name="동의"]','Confirm rights for this upload');
+    }
+    await page.waitForFunction(name=>[...document.querySelectorAll('flow-grid-tile-container')]
+      .some(e=>e.ariaLabel===name && e.querySelector('flow-image-tile img[data-media-id]')?.naturalWidth>0 && /^[0-9a-f-]{36}$/i.test(e.querySelector('img[data-media-id]').dataset.mediaId) && !e.querySelector('flow-pending-tile')),item.name,{timeout:90000});
+    await verify(page,job);
+    const id=await matches(page,item);
+    check(id,'upload_unconfirmed');
+    result.push({sha256:item.sha256,id,uploaded:true});
+  }
+  return {items:result};
+}
+
+async function choose(page,text) {
+  const selector='loc=role:radio[name*="'+text+'"]';
+  const selected=await page.evaluate(t=>[...document.querySelectorAll('button[role=radio]')]
+    .filter(b=>b.getClientRects().length && b.innerText.split('\n').includes(t)).map(b=>b.getAttribute('aria-checked')),text);
+  check(selected.length===1,'setting_unavailable');
+  if (selected[0]!=='true') await click(page,selector,'Set Flow video option');
+}
+
+async function options(page,job,edit) {
+  await click(page,button('설정'),'Check native video sound');
+  const sound=await page.evaluate(()=>document.querySelector('button[name="return-silent-videos"]')?.getAttribute('aria-checked'));
+  await esc(page);
+  check(sound==='false','silent_output_enabled');
+  await click(page,settings,'Read Flow video settings');
+  try {
+    const mode=job.mode==='frames'?'프레임':'소재';
+    if (edit) {
+      for (const t of ['동영상',mode,job.aspect,job.resolution,'x1']) await choose(page,t);
+      const length='input[type=range][aria-label="길이"]';
+      const current=await page.evaluate(()=>document.querySelector('button[aria-label="설정 트리거"]').innerText.match(/(\d+)초/)?.[1]);
+      if (Number(current)!==job.seconds) {
+        await page.press(length,'Home');
+        for (let i=3;i<job.seconds;i++) await page.press(length,'ArrowRight');
+      }
+    }
+    const state=await page.evaluate(()=>{
+      const label=document.querySelector('button[aria-label="설정 트리거"]')?.innerText;
+      const credits=[...document.body.innerText.matchAll(/생성 시\s*([\d,]+)\s*크레딧/g)];
+      return {chosen:[...document.querySelectorAll('button[role=radio][aria-checked=true]')].map(e=>e.innerText.split('\n')),
+        model:document.querySelector('button[aria-label="모델 제품군 선택"]')?.innerText.split('\n')[0].trim(),
+        credits:credits.length===1?Number(credits[0][1].replaceAll(',','')):null,
+        seconds:Number(label?.match(/(\d+)초/)?.[1]),summary:label};
+    });
+    check(['동영상',mode,job.aspect,job.resolution,'x1'].every(t=>state.chosen.some(group=>group.includes(t))) &&
+      state.seconds===job.seconds && state.model===job.model,'settings_changed');
+    check(Number.isSafeInteger(state.credits) && state.credits>=0,'quote_unavailable');
+    return state;
+  } finally { await esc(page); }
+}
+
+async function composition(page) {
+  return page.evaluate(()=>{
+    const boxes=[...document.querySelectorAll('[contenteditable=true][role=textbox]')].filter(el=>el.getClientRects().length);
+    const media=[...document.querySelectorAll('flow-grid-tile-container img[data-media-id]')];
+    const chips=[...document.querySelectorAll('button.chip-container')].map(el=>{
+      const img=el.querySelector('img');
+      const owners=media.filter(i=>i.src===img?.src);
+      return owners.length===1 && img.naturalWidth && el.ariaBusy!=='true'?owners[0].dataset.mediaId:null;
+    });
+    return {text:boxes.length===1?[...boxes[0].children].map(p=>p.innerText).join('\n').replace(/\r/g,'').trim():null,
+      chips,agent:document.querySelector('button[aria-label="Flow 에이전트"]')?.getAttribute('aria-pressed'),
+      end:[...document.querySelectorAll('button')].some(b=>b.innerText==='종료'),
+      ready:!!document.querySelector('button[aria-label="생성 시작"]:not(:disabled)'),
+      summary:document.querySelector('button[aria-label="설정 트리거"]')?.innerText};
+  });
+}
+
+async function attach(page,job,item) {
+  check(await matches(page,item)===item.id,'asset_missing');
+  const frame=item.uses?.some(u=>u.role==='end')?'종료':'시작';
+  await click(page,job.mode==='frames'?'loc=role:button[name="'+frame+'"]':button('프롬프트 상자에 소재 추가'),'Open Flow image picker');
+  if (job.mode==='ingredients') await click(page,'loc=role:tab[name*="업로드"]','Choose project uploads');
+  const query='input[placeholder="애셋 검색"]';
+  await page.waitForSelector(query);
+  // The search box can appear before the current project name on a cold page.
+  const pickerMatches=name=>document.querySelector('[aria-label="프로젝트 선택"]')?.innerText.trim()===name;
+  await page.waitForFunction(pickerMatches,job.binding.name,{timeout:8000}).catch(()=>fail('picker_project_changed'));
+  await page.fill(query,item.name.split('.')[0]);
+  const target='loc=role:option[name*="'+item.name+'"]';
+  await page.waitForSelector(target,{timeout:10000});
+  const selected=await page.evaluate(name=>[...document.querySelectorAll('[role=option]')].filter(e=>e.innerText.split('\n').includes(name)).map(el=>el.getAttribute('aria-selected')),item.name);
+  check(selected.length===1,'picker_ambiguous');
+  check(await page.evaluate(pickerMatches,job.binding.name),'picker_project_changed');
+  await verify(page,job);
+  if (selected[0]!=='true') await click(page,target,'Select exact asset revision');
+  // Ingredients can attach immediately. Frames can require a confirmation.
+  await page.waitForFunction(()=>!document.querySelector('[role=listbox]') ||
+    document.querySelector('[role=option][aria-selected=true]'),null,{timeout:5000});
+  if(await page.evaluate(()=>!!document.querySelector('[role=listbox]'))) {
+    check(await page.evaluate(name=>[...document.querySelectorAll('[role=option][aria-selected=true]')].filter(e=>e.innerText.split('\n').includes(name)).length===1,item.name),'selection_unverified');
+    await click(page,'loc=role:button[name="프롬프트에 추가"]','Attach verified Flow image');
+    await page.waitForFunction(()=>!document.querySelector('[role=listbox]'));
+  }
+  await page.waitForFunction(id=>{
+    const src=[...document.querySelectorAll('img[data-media-id]')].find(img=>img.dataset.mediaId===id)?.src;
+    return [...document.querySelectorAll('button.chip-container img')].some(img=>img.naturalWidth>0 && img.src===src);
+  },item.id,{timeout:10000});
+}
+
+export async function prepareEditor(page,job,edit) {
+  await ensureEditor(page);
+  const initial=await composition(page);
+  check(initial.agent==='false','agent_enabled');
+  if (edit) check(initial.text==='' && !initial.chips.length,'existing_draft');
+  if (edit) {
+    await options(page,job,true);
+    for (const item of job.items) { await verify(page,job); await attach(page,job,item); }
+    await verify(page,job);
+    await page.focus(editor);
+    check(await page.evaluate(s=>document.activeElement?.matches(s),editor),'editor_focus_lost');
+    await page.keyboard.insertText(job.prompt);
+  }
+  const quote=await options(page,job,false);
+  const draft=await composition(page);
+  check(draft.text===job.prompt && draft.agent==='false' && draft.ready && draft.summary===quote.summary,'prompt_changed');
+  check(same(draft.chips,job.items.map(i=>i.id)) && (job.mode!=='frames'||draft.end===(job.items.length===1)),'attachments_changed');
+  await verify(page,job);
+  const before=(await grid(page)).map(t=>t.id);
+  check(before.every(id=>key.test(id)||/^[a-f0-9]{64}$/.test(id)) && new Set(before).size===before.length,'busy_project');
+  return {credits:quote.credits,before,readback:sha(JSON.stringify({quote,draft,before}))};
+}
+
+async function balance(page,job) {
+  await verify(page,job);
+  await click(page,'[aria-label="계정 세부정보"]','Check available Flow credits');
+  try {
+    await page.waitForFunction(()=>/Google Flow 크레딧\s*[\d,]+개/.test(document.querySelector('[role=dialog]')?.innerText),null,{timeout:5000});
+    const values=await page.evaluate(()=>[...document.querySelector('[role=dialog]').innerText.matchAll(/Google Flow 크레딧\s*([\d,]+)개/g)].map(m=>m[1]));
+    check(values.length===1 && /^(?:\d+|\d{1,3}(,\d{3})+)$/.test(values[0]),'balance_unverified');
+    const credits=Number(values[0].replaceAll(',',''));
+    check(Number.isSafeInteger(credits),'balance_unverified');
+    return {credits};
+  } finally {
+    // The credit label can appear before the backdrop receives pointer events.
+    const backdrop=()=>document.elementFromPoint(4,4)?.classList.contains('cdk-overlay-backdrop');
+    await page.waitForFunction(backdrop,null,{timeout:4000}).catch(()=>fail('account_panel_changed'));
+    check(await page.evaluate(backdrop),'account_panel_changed');
+    await page.mouse.click(4,4);
+    await page.waitForFunction(()=>!document.querySelector('[role=dialog]'),null,{timeout:4000});
+    await verify(page,job);
+  }
+}
+
+export async function drive(page,job) {
+  const binding=await enter(page,job);
+  if(binding) return binding;
+  if(job.action==='balance')return balance(page,job);
+  if(job.action==='character')return character(page,job);
+  if(job.action==='inventory') return {items:(await grid(page)).filter(r=>/^sf-[\da-f]{24}\.(png|jpg|webp)$/.test(r.name))};
+  if(job.action==='sync') return sync(page,job);
+  if(job.action==='draft') return prepareEditor(page,job,!job.resume);
+  if(job.action==='generate') {
+    let proof;
+    try {
+      const available=await balance(page,job);
+      check(available.credits>=job.approved.credits,'insufficient_credits');
+      proof=await prepareEditor(page,job,false);
+      check(job.approved.readback===proof.readback && proof.credits===job.approved.credits &&
+        proof.credits<=job.maxCredits && Date.now()<job.approved.expiresAt,'quote_changed');
+      check(!existsSync(job.stop),'stopped');
+    } catch (error) {
+      // A failure before the only click is distinguishable from a lost reply.
+      return {state:'not_sent',reason:/^flow_[a-z_]+$/.test(error.message)?error.message:'flow_preflight_failed'};
+    }
+    await click(page,button('생성 시작'),'Generate one approved Flow video');
+    await page.waitForFunction(count=>document.querySelectorAll('flow-grid-tile-container').length>count,
+      proof.before.length,{timeout:20000}).catch(()=>{});
+    return observe(page,job);
+  }
+  if(job.action==='observe') return observe(page,job);
+  if(job.action==='download') return download(page,job);
+  fail('unknown_action');
+}
+
+async function observe(page,job) {
+  await verify(page,job);
+  const current=await grid(page);
+  const candidates=current.filter(t=>!job.approved.before.includes(t.id));
+  const unknown={state:'unknown'};
+  if(candidates.length!==1 || !job.approved.before.every(id=>current.some(t=>t.id===id))) return unknown;
+  const row=candidates[0];
+  if (row.type==='failed')return {state:'unknown',reason:'flow_rejected_check_refund'};
+  if (row.type==='pending' || row.progress) return {state:'processing',progress:row.progress};
+  if(row.type!=='video'||!row.id || current.filter(t=>t.name===row.name).length!==1) return unknown;
+  // Select the exact visible row. Recheck the detail page before trusting the ID.
+  const selector=await page.evaluate(name=>{
+    const el=[...document.querySelectorAll('flow-grid-tile-container')].find(t=>t.ariaLabel===name);
+    if(!el) return null;
+    const parts=['flow-video-tile'];
+    for(let p=el;p&&p!==document.body;p=p.parentElement)
+      parts.unshift(':nth-child('+([...p.parentElement.children].indexOf(p)+1)+')');
+    return 'body > '+parts.slice(0,-1).join(' > ')+' flow-video-tile';
+  },row.name);
+  const refs=await page.evaluate(ids=>ids.map(id=>[...document.querySelectorAll('img[data-media-id]')].find(img=>img.dataset.mediaId===id)?.src),job.items.map(i=>i.id));
+  check(selector && refs.length && refs.every(Boolean),'references_missing');
+  await click(page,selector,'Check Flow output history');
+  try {
+    const id=await detail(page,job,refs);
+    if(!id || job.resultId && job.resultId!==id) return unknown;
+    if(job.action==='download') {
+      await click(page,button('미디어 다운로드'),'Check Flow original sizes');
+      const target='loc=role:menuitem[name="'+job.resolution+' 원본 크기"]';
+      await page.waitForSelector(target,{timeout:5000});
+      check(!existsSync(job.stop) && await detail(page,job,refs)===id,'result_changed');
+      const pending=page.waitForEvent('download',{timeout:90000}).catch(()=>null);
+      await click(page,target,'Download original Flow video');
+      const file=await pending;
+      check(file && /\.mp4$/i.test(file.suggestedFilename()),'original_missing');
+      await file.saveAs(job.file);
+      check(!existsSync(job.stop),'stopped');
+      return {id};
+    }
+    return {state:'candidate',id,promptMatches:true};
+  } finally {
+    if(new URL(await page.url()).pathname.startsWith('/project/'+job.binding.project+'/edit/')) {
+      await click(page,button('이전 페이지로 이동하는 뒤로 버튼'),'Return to bound Flow project');
+      await page.waitForSelector('flow-video-tile',{timeout:15000});
+      await verify(page,job);
+    }
+  }
+}
+
+async function detail(page,job,refs) {
+  const history='[aria-label="기록"] .prompt-text';
+  await page.waitForSelector(history,{timeout:15000});
+  const proof=await page.evaluate(({history,prompt,refs})=>{
+    const account=[...document.querySelectorAll('a[aria-label*="@"]')].filter(a=>a.ariaLabel.includes('Google'));
+    const prompts=[...document.querySelectorAll(history)];
+    const chips=[...document.querySelectorAll('[aria-label="기록"] img.chip-image')];
+    return {account:account.length===1 && account[0].ariaLabel.match(/[^\s()<>]+@[^\s()<>]+/)?.[0],
+      exact:prompts.length===1 && prompts[0].textContent===prompt,
+      images:chips.length===refs.length && chips.every((img,i)=>img.src===refs[i]),
+      origin:location.origin,path:location.pathname};
+  },{history,prompt:job.prompt,refs});
+  const [,section,project,view,id,...extra]=proof.path.split('/');
+  check(proof.origin===home && section==='project' && project===job.binding.project && view==='edit' &&
+    !extra.length && key.test(id) && proof.account && sha(proof.account.toLowerCase())===job.binding.account,'result_scope');
+  check(proof.exact,'result_prompt');
+  check(proof.images,'result_images');
+  return id;
+}
+
+async function download(page,job) {
+  check(key.test(job.resultId),'result_unconfirmed');
+  const transfer=await observe(page,job);
+  check(!transfer.state && transfer.id===job.resultId,'result_changed');
+  return transfer;
+}
+
+// Save one portrait revision per character. Never rename an existing remote
+// character or infer an identity from a matching display name alone.
+async function character(page,job) {
+  const {item,expected,name}=job;
+  check(await matches(page,item)===item.id,'asset_missing');
+  const rows=(await grid(page)).filter(t=>t.name===name);
+  check(rows.length===(expected?1:0) && rows.every(r=>r.type==='character'),'character_pair_required');
+  const title='input[placeholder="캐릭터 이름"]';
+  const alias='input[placeholder="제목 없는 캐릭터"]';
+  const tile='flow-grid-tile-container[aria-label="'+name+'"] flow-character-tile';
+  await verify(page,job);
+  if(expected) {
+    await click(page,button('캐릭터'),'Show the character library');
+    await page.waitForSelector(tile,{timeout:10000});
+    await click(page,tile,'Inspect linked Flow character');
+  } else {
+    await click(page,button('미디어 메뉴 추가'),'Open project media menu');
+    await click(page,'loc=role:menuitem[name*="캐릭터 만들기"]','Create original Flow character');
+    await click(page,'loc=role:button[name*="프로젝트에서 추가"]','Choose a registered face');
+    await click(page,'loc=role:tab[name*="업로드"]','Find project portraits');
+    const query='input[placeholder="애셋 검색"]';
+    await page.waitForSelector(query);
+    await page.fill(query,item.name.split('.')[0]);
+    const target='loc=role:option[name*="'+item.name+'"]';
+    await page.waitForSelector(target,{timeout:10000});
+    check(await page.evaluate(({name,project})=>document.querySelector('[aria-label="프로젝트 선택"]')?.innerText.trim()===project &&
+      [...document.querySelectorAll('[role=option]')].filter(el=>el.innerText.split('\n').includes(name)).length===1,
+      {name:item.name,project:job.binding.name}),'picker_ambiguous');
+    // The unsaved form has its own route and no project title input.
+    const form=await page.evaluate(()=>{
+      const account=[...document.querySelectorAll('a[aria-label*="@"]')].filter(a=>a.getClientRects().length && a.ariaLabel.includes('Google'));
+      return {origin:location.origin,path:location.pathname,
+        account:account.length===1 && account[0].ariaLabel.match(/[^\s()<>]+@[^\s()<>]+/)?.[0]};
+    });
+    check(form.origin===home && form.path==='/project/'+job.binding.project+'/character' &&
+      form.account && sha(form.account.toLowerCase())===job.binding.account,'character_form_changed');
+    check(!existsSync(job.stop),'stopped');
+    await click(page,target,'Register this portrait revision');
+  }
+  await page.waitForSelector(title,{timeout:18000});
+  const read=async()=>{
+    await page.waitForFunction(()=>document.querySelector('img.preview-image')?.naturalWidth &&
+      document.querySelector('img.image.clickable[data-media-id]')?.naturalWidth,null,{timeout:15000});
+    const proof=await page.evaluate(({title,alias})=>{
+      const history=[...document.querySelectorAll('img.image.clickable[data-media-id]')];
+      const pics=[...document.querySelectorAll('img.slot-thumbnail')];
+      const account=[...document.querySelectorAll('a[aria-label*="@"]')].filter(a=>a.ariaLabel.includes('Google'));
+      return {origin:location.origin,path:location.pathname,title:document.querySelector(title)?.value,
+        alias:document.querySelector(alias)?.value,key:history.length===1 && history[0].dataset.mediaId,
+        single:pics.length===1 && pics[0].src===document.querySelector('img.preview-image')?.src,
+        account:account.length===1 && account[0].ariaLabel.match(/[^\s()<>]+@[^\s()<>]+/)?.[0]};
+    },{title,alias});
+    const [,base,project,view,id,...rest]=proof.path.split('/');
+    check(proof.origin===home && base==='project' && project===job.binding.project && view==='character' &&
+      key.test(id) && !rest.length && proof.account && sha(proof.account.toLowerCase())===job.binding.account &&
+      proof.single && key.test(proof.key) && !existsSync(job.stop),'character_unverified');
+    return {id,key:proof.key,title:proof.title,alias:proof.alias};
+  };
+  const start=await read();
+  if(!expected) {
+    await page.fill(title,name);
+    await page.press(title,'Enter');
+    await page.waitForFunction(({alias,name})=>document.querySelector(alias)?.value===name,{alias,name},{timeout:6000});
+  }
+  const final=await read();
+  const valid=final.id===(expected??start).id && final.key===(expected??start).key && final.title===name && final.alias===name;
+  await click(page,'loc=role:button[name="완료"]','Return to the project');
+  await page.waitForSelector(tile,{timeout:15000});
+  await click(page,button('전체 미디어'),'Restore project media');
+  await page.waitForFunction(name=>[...document.querySelectorAll('flow-grid-tile-container')].some(t=>t.ariaLabel===name),item.name,{timeout:10000});
+  await verify(page,job);
+  check(valid,'character_changed');
+  return {id:final.id,key:final.key};
+}

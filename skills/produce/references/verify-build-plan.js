@@ -74,11 +74,16 @@ function verifyManifest(work,board,scenes,format,{sourceBoard,videoWarningsAppro
       }
       const reuse=s.visual?.reuse;
       if(reuse!==undefined && !videoWarningsApproved)production.validateReuseAsset(board,s,format);
-      const generated=s.visual?.video?.clip;
+      const selected=selectedByShot.get(s.id);
+      // Flow approvals cover the immutable source board. Project the verified
+      // selection into this build without writing a clip back into scenes.js.
+      const generated=selected?.flow ? selected.source : s.visual?.video?.clip;
       const declared=reuse?.clip||generated||s.visual?.renderedFile||s.visual?.clip;
       if(typeof declared!=='string'||!declared.trim())throw new Error('non-slide scene needs visual.video.clip, visual.renderedFile or visual.clip before assembly');
       const source=(generated||reuse) ? require('./check-production.js').assetPath(board,declared) : path.resolve(board,declared);
-      const selected=selectedByShot.get(s.id);
+      const flowDir=path.resolve(board,'videos','google-flow')+path.sep;
+      if(!selected?.flow && fs.realpathSync(source).startsWith(flowDir))
+        throw new Error('scene_take_mismatch: select a verified Flow take for '+s.id);
       if(selected && fs.realpathSync(source)!==selected.source &&
           !require('./scene-takes.js').isFinishedTake(selected.source,fs.realpathSync(source)))
         throw new Error('scene_take_mismatch: card '+s.id+' must use selected take '+selected.requestId);

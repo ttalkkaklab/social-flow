@@ -13,6 +13,8 @@ import { generateGeminiImage, geminiImageSchema, geminiEditSchema } from './gemi
 import { IMAGE_ADAPTERS, imageCatalog, imageAdapterContracts } from './image-registry.js';
 import { planImage, imagePlanSummary, executeImage, routeLegacyImage, imageStatus } from './image-routing.js';
 import { videoStatus } from './video-routing.js';
+import { prepareFlow } from './flow-prepare.js';
+import { flowSession } from './flow-session.js';
 import { previewVideoGroups, applyVideoGroups } from './camera-groups.js';
 import { planManagedVideo, executeVideo, routeLegacyVideo, approveVideo, videoPlanSchema } from './video-routing.js';
 import { VIDEO_ADAPTERS, videoCatalog, videoAdapterContracts } from './video-registry.js';
@@ -1669,6 +1671,8 @@ ROUTES.video_catalog = async (args) => {
     const catalog = !engine ? videoCatalog() : engine === LOCAL_DESKTOP_ENGINE && !operation ? await localDesktopCatalog() : videoAdapterContracts(engine, operation);
     return text(JSON.stringify(catalog, null, 2));
 };
+ROUTES.flow_prepare = async (args) => text(JSON.stringify(prepareFlow(args)));
+ROUTES.flow_session = async (args) => text(JSON.stringify(await flowSession(args)));
 ROUTES.video_group_preview = async (args) => text(JSON.stringify(previewVideoGroups(args), null, 2));
 ROUTES.video_group_apply = async (args) => text(JSON.stringify(applyVideoGroups(args), null, 2));
 ROUTES.video_plan = async (args) => {

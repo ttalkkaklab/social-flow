@@ -45,6 +45,11 @@ function entersLater(card, id) {
 const wanted = m => ['opening','required'].includes(m.pictureNeed);
 
 function timing(card, scene, language) {
+  return timingEvidence(card, scene, language).timing;
+}
+
+// A conditional preview needs the known floor even when timing() cannot size a call.
+function timingEvidence(card, scene, language) {
   const fps = scene?.videoDirection?.fps ?? 24;
   const range = card.timeline;
   const timed = range ? (range.endFrame - range.startFrame) / fps : 0;
@@ -57,7 +62,8 @@ function timing(card, scene, language) {
     return span?.text ? [{tts:span.text}] : [];
   });
   const events = card.performance || [];
-  let unresolved = events.some(e => e.kind === 'action' && e.withGroup == null && e.durationSeconds == null);
+  const unknownAction = events.some(e => e.kind === 'action' && e.withGroup == null && e.durationSeconds == null);
+  let unknownSpeech = false;
   const clock = acting();
   const known = events.filter(e => e.kind !== 'action' || e.withGroup != null || e.durationSeconds != null);
   let rehearsed = 0;
@@ -70,19 +76,20 @@ function timing(card, scene, language) {
         if (line.spokenSeconds >= (speech?.seconds ?? 0)) rehearsed++;
         return Math.max(line.spokenSeconds,speech?.seconds ?? 0);
       }
-      if (!speech && text(line.tts)) unresolved = true;
+      if (!speech && text(line.tts)) unknownSpeech = true;
       return speech?.seconds;
     }, {minimum:true}).durationSeconds;
   const supplied = Math.max(timed,card.duration || 0);
   const minimum = Math.max(supplied,estimate ?? 0);
   // An incomplete run may already be too long. Otherwise ask for its total before planning.
-  const seconds = !supplied && unresolved && minimum <= LIMIT ? null : minimum || null;
+  const seconds = !supplied && (unknownAction || unknownSpeech) && minimum <= LIMIT ? null : minimum || null;
   const frames = seconds === null ? null : Math.ceil(seconds * fps - 1e-6);
   const source = !seconds ? 'unknown' : timed && seconds === timed ? 'timeline' :
     seconds === card.duration || !lines.length ? 'staging' :
     rehearsed === lines.length ? 'spoken_seconds' : rehearsed ? 'mixed_speech' : 'speech_estimate';
   const edit = card.edit, edited = Number.isFinite(edit?.out) ? edit.out - (edit.in ?? 0) : null;
-  return {seconds, frames, fps, source, edited};
+  return {timing:{seconds, frames, fps, source, edited}, minimum, unknownSpeech,
+    unknownAction:unknownAction && !supplied, empty:!range && card.duration == null && !events.length && !lines.length};
 }
 
 // Use the same normalized Blender samples for planning, staging and picture
@@ -400,7 +407,7 @@ function sceneIssues(scene, cards, language, complete = false) {
 }
 
 const api = {LIMIT, cuts, needs, composed, keys, beatFor, frameFor, pathFor, sourceIds, wanted, entersLater, guideShowsActor, measuredPortrait, performanceMoments,
-  timing, samplePositions, guides, phases, sameCamera, directionProse, pictureClock, timedPictureDirection, cardIssues, sceneIssues};
+  timing, timingEvidence, samplePositions, guides, phases, sameCamera, directionProse, pictureClock, timedPictureDirection, cardIssues, sceneIssues};
 if (commonJS) module.exports = api;
 else root.SHOT_MOMENTS = api;
 })(typeof window === 'object' ? window : globalThis);
