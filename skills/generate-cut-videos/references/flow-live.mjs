@@ -257,7 +257,10 @@ async function balance(page,job) {
     check(Number.isSafeInteger(credits),'balance_unverified');
     return {credits};
   } finally {
-    check(await page.evaluate(()=>document.elementFromPoint(4,4)?.classList.contains('cdk-overlay-backdrop')),'account_panel_changed');
+    // The credit label can appear before the backdrop receives pointer events.
+    const backdrop=()=>document.elementFromPoint(4,4)?.classList.contains('cdk-overlay-backdrop');
+    await page.waitForFunction(backdrop,null,{timeout:4000}).catch(()=>fail('account_panel_changed'));
+    check(await page.evaluate(backdrop),'account_panel_changed');
     await page.mouse.click(4,4);
     await page.waitForFunction(()=>!document.querySelector('[role=dialog]'),null,{timeout:4000});
     await verify(page,job);
@@ -398,7 +401,15 @@ async function character(page,job) {
     check(await page.evaluate(({name,project})=>document.querySelector('[aria-label="프로젝트 선택"]')?.innerText.trim()===project &&
       [...document.querySelectorAll('[role=option]')].filter(el=>el.innerText.split('\n').includes(name)).length===1,
       {name:item.name,project:job.binding.name}),'picker_ambiguous');
-    await verify(page,job);
+    // The unsaved form has its own route and no project title input.
+    const form=await page.evaluate(()=>{
+      const account=[...document.querySelectorAll('a[aria-label*="@"]')].filter(a=>a.getClientRects().length && a.ariaLabel.includes('Google'));
+      return {origin:location.origin,path:location.pathname,
+        account:account.length===1 && account[0].ariaLabel.match(/[^\s()<>]+@[^\s()<>]+/)?.[0]};
+    });
+    check(form.origin===home && form.path==='/project/'+job.binding.project+'/character' &&
+      form.account && sha(form.account.toLowerCase())===job.binding.account,'character_form_changed');
+    check(!existsSync(job.stop),'stopped');
     await click(page,target,'Register this portrait revision');
   }
   await page.waitForSelector(title,{timeout:18000});
