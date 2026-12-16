@@ -87,9 +87,10 @@ test('parts and split hints keep an exchange whole', () => {
 test('continuous action carries movement across exchanges without adding a rest',()=>{
  const s=scene(strike);
  assert.match(action.actionLead(s),/Dynamic, fast-paced action/);
- assert.match(action.actionLead(s),/immediately rebounds/);
+ assert.match(action.actionLead(s),/rebounds explosively/);
  assert.match(action.actionLead(s),/follow-through/);
- assert.match(action.actionLead(s),/no slow-motion swings/);
+ assert.doesNotMatch(action.actionLead(s),/1\/2000s/);
+ assert.doesNotMatch(action.actionLead(s),/\bno\b/i);
  for (const stalled of [
    'A breath of silence separates the two exchanges.',
    'The knight slowly swings his sword toward the giant.',
@@ -101,4 +102,39 @@ test('continuous action carries movement across exchanges without adding a rest'
  s.videoDirection.actionPace='authored';
  assert.equal(action.actionLead(s),'');
  assert.equal(action.sceneIssue(s,[]),undefined);
+});
+
+test('action_density and action_ending_static report dense exchanges and static endings cleanly',()=>{
+ const denseScene={no:1,videoDirection:{stagedAction:true,actionPace:'continuous'},pictureBeats:[
+   {key:'b0',opening:'Start e1.',action:{exchange:'e1',phase:'start'}},
+   {key:'b1',opening:'Change e1.',action:{exchange:'e1',phase:'change'}},
+   {key:'b2',opening:'Reaction e1.',action:{exchange:'e1',phase:'reaction'}},
+   {key:'b3',opening:'Start e2.',action:{exchange:'e2',phase:'start'}},
+   {key:'b4',opening:'Change e2.',action:{exchange:'e2',phase:'change'}},
+   {key:'b5',opening:'Reaction e2.',action:{exchange:'e2',phase:'reaction'}},
+ ]};
+ const denseCard=[{id:'s0001',type:'points',duration:4,moments:[
+   {id:'m0',beatKey:'b0',visible:'Swing.'},{id:'m1',beatKey:'b1',visible:'Clash.'},{id:'m2',beatKey:'b2',visible:'Recoil.'},
+   {id:'m3',beatKey:'b3',visible:'Raise.'},{id:'m4',beatKey:'b4',visible:'Slash.'},{id:'m5',beatKey:'b5',visible:'Settles low.'},
+ ]}];
+ const denseAdvice=action.advice(denseScene,denseCard);
+ assert.ok(denseAdvice.some(line=>line.startsWith('action_density:')));
+ assert.ok(denseAdvice.some(line=>line.startsWith('action_ending_static:')));
+
+ const singleScene={no:1,videoDirection:{stagedAction:true,actionPace:'continuous'},pictureBeats:[
+   {key:'b0',opening:'Start e1.',action:{exchange:'e1',phase:'start'}},
+   {key:'b1',opening:'Change e1.',action:{exchange:'e1',phase:'change'}},
+   {key:'b2',opening:'Reaction e1.',action:{exchange:'e1',phase:'reaction'}},
+ ]};
+ const cleanCard=[{id:'s0001',type:'points',duration:4,moments:[
+   {id:'m0',beatKey:'b0',visible:'Swing.'},{id:'m1',beatKey:'b1',visible:'Clash.'},
+   {id:'m2',beatKey:'b2',visible:'Still sliding into guard as dust billows.'},
+ ]}];
+ assert.deepEqual(action.advice(singleScene,cleanCard),[]);
+
+ const falseHoldCard=[{id:'s0001',type:'points',duration:4,moments:[
+   {id:'m0',beatKey:'b0',visible:'Holds his greatsword overhead and charges.'},
+   {id:'m1',beatKey:'b1',visible:'Clash.'},{id:'m2',beatKey:'b2',visible:'Still sliding forward.'},
+ ]}];
+ assert.deepEqual(action.advice(singleScene,falseHoldCard),[]);
 });

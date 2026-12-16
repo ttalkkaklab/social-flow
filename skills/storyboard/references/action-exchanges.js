@@ -166,7 +166,7 @@ function actionLead(scene) {
   const d=scene?.videoDirection;
   if(!d || d.actionPace==='authored' || d.actionKind==='stillness' ||
     !(d.actionPace==='continuous' || d.actionKind==='directed' || staged(scene))) return '';
-  return 'Dynamic, fast-paced action in real time. Every blocked strike or parry immediately rebounds into the next attack with zero pause—chain concrete limb, footwork, torso rotation, and full weapon follow-through mechanics continuously from contact into the next move, with no light tapping, no stick-like swatting, no slow-motion swings, and no mid-combat freezes.';
+  return 'Dynamic, fast-paced action in real time. Every blocked strike or parry rebounds explosively into the next attack with zero pause—chain committed footwork, full torso torque, heavy weapon momentum, and full follow-through arcs continuously from contact into the next move through the final frame.';
 }
 function paceConflict(scene,words) {
   if(!actionLead(scene))return false;
@@ -290,6 +290,24 @@ function advice(scene, cards) {
   if (staged(scene) === false) {
     const words = actionWords(directionTexts(scene, cards));
     if (words.length) lines.push(`Scene ${scene.no} is declared without staged action and describes ${quoted(words)}. Its impact and reaction reach the video model as words only.`);
+  }
+  if (actionLead(scene)) {
+    for (const card of cards.filter(main)) {
+      const m = card.moments ?? [];
+      const dur = typeof card.duration === 'number' && card.duration > 0 ? card.duration : 6;
+      const changes = new Set(
+        m.map(item => planned(scene).find(b => b.key === item.beatKey))
+          .filter(b => b?.action?.phase === 'change')
+          .map(b => b.action.exchange)
+      ).size;
+      if (changes >= 2 && m.length / dur > 1) {
+        lines.push(`action_density: shot ${card.id} packs ${m.length} states across ${changes} contact exchanges into ${dur}s; split at an exchange boundary so each cut has room for acceleration and follow-through.`);
+      }
+      const tail = m.at(-1)?.visible || card.shot?.videoDesign?.after || '';
+      if (tail && /\b(?:settles|rests|holds still|stands still|remains still)\b/i.test(tail) && !/\b(?:slid\w*|roll\w*|billow\w*|reel\w*|dripp?\w*|swirl\w*|lung\w*|charg\w*)\b/i.test(tail)) {
+        lines.push(`action_ending_static: shot ${card.id} ends with a static settle; phrase the final state progressively (e.g. "still sliding into guard as dust billows") to prevent a trailing freeze.`);
+      }
+    }
   }
   return lines;
 }

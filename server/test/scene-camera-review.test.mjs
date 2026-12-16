@@ -234,3 +234,45 @@ test('scene camera prompts keep the move in its setup, separate lettering from s
   assert.throws(()=>check('The camera stays fixed throughout.\n'+prompt), /scene_camera_conflict/);
   assert.throws(()=>check(prompt+'\n[Shot 4] Cut back to the key.'), /scene_camera_scope/);
 });
+
+test('camera_move_overload and camera_landing_unpinned advise without blocking ready approval', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'sf-cam-advice-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const board = {
+    STORY: { shotVideoVersion: 2 },
+    FORMAT: { aspect: '16:9' },
+    STRUCTURE: { scenes: [{ no: 1, place: 'road', event: 'clash', turn: 'hit' }] },
+    SCENES: [{
+      id: 'clash', scene: 1, type: 'points', duration: 6,
+      shot: {
+        size: 'fs', angle: 'low', view: 'Full shot on the road.',
+        cameraWork: {
+          technique: 'camera.dolly-in',
+          cue: 'Push rapidly forward as the fight begins.',
+          target: 'the fighters',
+          path: 'Dolly inward, lunge closer, sweep forward, and drop low.',
+          end: 'Tight low-angle close-up on the fighters.'
+        }
+      },
+      visual: { guideFrames: [
+        { id: 'opening', momentIds: ['m0'], triggers: ['opening'], cameraAnchor: 'start', picture: 'Open.' },
+        { id: 'end', momentIds: ['m1'], triggers: ['continuity'], cameraAnchor: 'end', picture: 'Close-up.' }
+      ] },
+      moments: [
+        { id: 'm0', visible: 'Open.', pictureNeed: 'opening' },
+        { id: 'm1', visible: 'Close-up.', pictureNeed: 'required' }
+      ]
+    }]
+  };
+  mkdirSync(join(dir, 'storyboard'), { recursive: true });
+  writeFileSync(join(dir, 'storyboard', 'scenes.js'), `window.STORY=${JSON.stringify(board.STORY)};window.STRUCTURE=${JSON.stringify(board.STRUCTURE)};window.SCENES=${JSON.stringify(board.SCENES)};`);
+  const packet = cameraReviewPacket(dir, board, 1);
+  assert.ok(packet.advice?.some(line => line.startsWith('camera_move_overload:')));
+  assert.ok(packet.advice?.some(line => line.startsWith('camera_landing_unpinned:')));
+  assert.ok(!(packet.cameraCoverage.routeProblems ?? []).some(p => p.startsWith('camera_move_overload') || p.startsWith('camera_landing_unpinned')));
+  const receipt = recordSceneCameraReview(dir, board, 1, packet.revision, {
+    reviewer: 'tester', independent: true, verdict: 'ready',
+    assessments: [{ shotIds: ['clash'], observation: 'ok', alternative: 'static', reason: 'push fits beat' }]
+  });
+  assert.equal(receipt.verdict, 'ready');
+});

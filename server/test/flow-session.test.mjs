@@ -467,7 +467,8 @@ test('staged Flow keeps pose stills local and supports storyImages and endFrame'
   const illustrated=await call('diff',{...settings,noPreviz:true,storyImages});
   assert.deepEqual(illustrated.items.map(a=>a.sha256),storyImages);
   assert.match(illustrated.prompt,/Dynamic, fast-paced action/);
-  assert.match(illustrated.prompt,/Never freeze, stall, or hold a pose/);
+  assert.match(illustrated.prompt,/Drive fast, committed, overlapping momentum/);
+  assert.doesNotMatch(illustrated.prompt,/\[\/?Storyboard camera\]/);
   assert.match(illustrated.prompt,/Image 2 \(continuity anchor\)/);
   assert.match(illustrated.prompt,/Then Image 2/);
   assert.ok((await call('diff',{...settings,noPreviz:true,storyImages:[...storyImages].reverse()})).blockers.includes('story_images_mismatch'));

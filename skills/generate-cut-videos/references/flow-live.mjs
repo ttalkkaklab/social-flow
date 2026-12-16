@@ -146,9 +146,10 @@ async function sync(page,job) {
     }
     check(!item.id && !item.pair,'tile_missing');
     check(sha(readFileSync(item.file))===item.sha256,'image_changed');
-    await click(page,button('미디어 메뉴 추가'),'Open project upload menu');
+    const hasMediaMenu=await page.evaluate(()=>!!document.querySelector('button[aria-label="미디어 메뉴 추가"]'));
+    await click(page,button(hasMediaMenu?'미디어 메뉴 추가':'프롬프트 상자에 소재 추가'),'Open project upload menu');
     const waiting=page.waitForFileChooser({timeout:10000});
-    await click(page,'loc=role:menuitem[name*="업로드"]','Choose approved project image');
+    await click(page,hasMediaMenu?'loc=role:menuitem[name*="업로드"]':'loc=role:button[name*="미디어 업로드"]','Choose approved project image');
     const chooser=await waiting;
     await verify(page,job);
     check(sha(readFileSync(item.file))===item.sha256,'image_changed');

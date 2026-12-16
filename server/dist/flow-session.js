@@ -269,12 +269,12 @@ function manifest(input, binding, state) {
         if (mode === 'frames' && node.label !== 'Start' && node.label !== 'End')
             failures.add('unmapped_reference');
         return node.label;
-    }).join('').replace(/ {2,}/g, ' ') ?? '';
+    }).join('').replace(/\[Storyboard camera\]\s*/g, '').replace(/\s*\[\/Storyboard camera\]/g, '').replace(/ {2,}/g, ' ') ?? '';
     const hasEnd = mode === 'frames' && items.length === 2 && items[1]?.uses.some(u => u.role === 'end');
     if (embedded.length)
         text = (hasEnd
-            ? 'Animate directly from Start into End in one continuous real-time take. Keep the subjects, clothing, weapons and environment consistent with no extra figures.\n'
-            : 'Begin on the supplied Start frame and immediately break into dynamic real-time motion. Keep the subjects, clothing, weapons and environment consistent with no extra figures.\n') + text;
+            ? 'Animate directly from Start into End in one continuous real-time take. Only the existing subjects appear; keep their clothing, weapons, and environment unchanged.\n'
+            : 'Begin on the supplied Start frame and immediately break into dynamic real-time motion. Only the existing subjects appear; keep their clothing, weapons, and environment unchanged.\n') + text;
     else if (hasEnd)
         text = 'Animate directly from Start into End in one continuous real-time take.\n' + text;
     if (mode === 'ingredients' && prompt) {
@@ -290,8 +290,8 @@ function manifest(input, binding, state) {
             if (ref < 0)
                 failures.add('unmapped_reference');
             return items[ref] === motion ? 'Video 1' : 'Image ' + (ref + 1);
-        }).join('').replace('Open on Start ', 'Open on Image 1 ').replace(/ {2,}/g, ' ');
-        text = [storyImages ? 'Use Images 1 through ' + storyImages.length + ' as visual continuity anchors in one continuous real-time action take. Never freeze, stall, or hold a pose to match a still; drive fast, committed, overlapping momentum straight through every beat.' : 'Use Image 1 as the composition guide. Preserve the following references in attachment order.',
+        }).join('').replace(/\[Storyboard camera\]\s*/g, '').replace(/\s*\[\/Storyboard camera\]/g, '').replace('Open on Start ', 'Open on Image 1 ').replace(/ {2,}/g, ' ');
+        text = [storyImages ? 'Use Images 1 through ' + storyImages.length + ' as visual continuity anchors in one continuous real-time action take. Drive fast, committed, overlapping momentum continuously through every beat.' : 'Use Image 1 as the composition guide. Preserve the following references in attachment order.',
             ...labels, body].join('\n');
     }
     const directions = input.voiceDirections;
