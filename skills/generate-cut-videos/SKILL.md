@@ -8,6 +8,8 @@ allowed-tools: ["mcp__social-flow__video_group_preview", "mcp__plugin_social-flo
 
 # Generate Cut Videos
 
+On [paced boards](../storyboard/references/story-pacing.md) compare the compiled plan and selected take to the performed cue. Preserve the order of hearing, action and reaction. Report a missing cue, an early reveal or a changed speaker at the affected shot. Keep editorial clocks outside prompt text.
+
 For a reveal, follow the [camera and furniture checks](../storyboard/references/screen-layout.md). Verify each intermediate group as well as the final positions. Keep the camera move and any walking distinct in the ordered states.
 
 Read `storyboard_read` at `level:"scenes"` and select the scenes directed as `generated_video`. A `motion_html` scene uses its authored graphic beats in the slide builder. Preserve supplied recordings and the existing outro on their own playback routes.

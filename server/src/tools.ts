@@ -1,4 +1,4 @@
-import { decisionReadSchema, promisesSchema, promiseReadSchema } from './production-workflow.js';
+import { decisionReadSchema, pacingReadSchema, promisesSchema, promiseReadSchema } from './production-workflow.js';
 import { episodeAuthoringTools, storyboardAliases } from './episode-authoring-tools.js';
 import { sceneDefaultsSchema, sceneVideoDirectionSchema, shotCameraWorkInputSchema, shotTimelineSchema, transitionCueSchema } from './msr-opening.js';
 import { TIKTOK_TOOLS } from './tiktok-tools.js';
@@ -5531,12 +5531,23 @@ Returns: counts (violations · warnings · deferred) and two lists — structure
     name: 'scenario_check',
     title: 'Check synopsis options or a selected scenario',
     annotations: HINT.local,
-    description: `Use it to read the selected scenario.md up to a pivotal choice before planning shots. With throughEvent and path, see only the actions and audible lines available to a first-time viewer. File checks without throughEvent validate scenario structure, cast, research and event prerequisites. Use authoring on new or rewritten files. For an inline candidate, check storyStages alone before drafting. Supply promises, the resulting prose, its hook ID and ordered beats (functions, name, quote, turn). Send only reviewPackets[direction].audienceText to a fresh reader, then resubmit reading with the revision, readerId, five stage answers with 1-based beat and quote, the quoted cost and unresolved findings. Compare promiseCoverage with the blind account and record reading.promiseRead. Show handoffs[direction].presentation and save its document. Do NOT use it to score the opening. Use story_opening_review for that. Returns: audienceText for a prefix, checked synopsis options, or file findings and violation counts.`,
+    description: `Use it to read the selected scenario.md up to a pivotal choice before planning shots. With throughEvent and path, see only the actions and audible lines available to a first-time viewer. File checks without throughEvent validate scenario structure, cast, research and event prerequisites. For fast fiction inspect pacing.turns, longest waits, nested windows and echoes. Use pacingTiming to compare a measured cut. Use authoring on new or rewritten files. For an inline candidate, check storyStages alone before drafting. Supply promises, the resulting prose, its hook ID and ordered beats (functions, name, quote, turn). Send only reviewPackets[direction].audienceText to a fresh reader, then resubmit reading with the revision, readerId, five stage answers with 1-based beat and quote, the quoted cost and unresolved findings. Compare promiseCoverage with the blind account and record reading.promiseRead. Show handoffs[direction].presentation and save its document. Do NOT use it to score the opening. Use story_opening_review for that. Returns: audienceText for a prefix, checked synopsis options, or file findings and violation counts.`,
     inputSchema: {
       type: 'object', additionalProperties: false,
       properties: {
         storyStages: {...storyStagesProperty, description:'Check the five properties before writing inline prose. Supply this alone.'},
         path: { type: 'string', minLength: 1, description: 'Local candidates directory or its selected scenario.md. Supply one of path, storyStages or synopses.' },
+        pacingTiming: {type:'object', additionalProperties:false,required:['scenarioSha256','source','durationSeconds','ends'],
+          description:'With path alone, recheck a named edit against scenario-json.pacing using measured end seconds per event. Concurrent events share one end. Read pacing.scenarioSha256 first.',
+          properties:{pacingRead:zodToJsonSchema(pacingReadSchema,{ $refStrategy:'none' }),
+            editSha256:{type:'string',pattern:'^[a-f0-9]{64}$'},
+            spans:{type:'array',description:'Measured performances crossing several event boundaries, in seconds.',
+              items:{type:'object',additionalProperties:false,required:['start','end'],properties:{start:{type:'number',minimum:0},end:{type:'number',exclusiveMinimum:0}}}},
+            views:{type:'array',minItems:1,description:'Every actual edit in playback order, including inserts and same-angle jumps. Set continuous only for a split of an uninterrupted view. End is cumulative seconds.',
+              items:{type:'object',additionalProperties:false,required:['view','end'],properties:{
+                view:{type:'string',minLength:1},end:{type:'number',exclusiveMinimum:0},shot:{type:'string',minLength:1},continuous:{type:'boolean'}}}},
+            scenarioSha256:{type:'string',pattern:'^[a-f0-9]{64}$'},source:{type:'string',minLength:1},
+            durationSeconds:{type:'number',exclusiveMinimum:0},ends:{type:'object',additionalProperties:{type:'number',exclusiveMinimum:0}}}},
         throughEvent: { type: 'integer', minimum: 1, description: 'Audience-only read through this 1-based performance event in a single scenario.md, including simultaneous action. Use with path alone.' },
         authoring: { type: 'boolean', description: 'Check a new or rewritten scenario against its selected synopsis, performed beats and primary hook.' },
         format: { type: 'string', enum: ['shorts-9x16', 'youtube-long-16x9'], description: 'For inline synopses, return writing and shot practices for each selected hook factor in this format.' },

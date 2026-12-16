@@ -177,7 +177,7 @@ function checkPath(target, { authoring = false, source, synopsisSource, draft = 
   const files = directory ? fs.readdirSync(target).filter(f => /^d\d+\.md$/.test(f)).sort((a,b) => Number(a.slice(1,-3))-Number(b.slice(1,-3))).map(f => path.join(target, f)) : [target];
   if (!files.length) throw Error('No candidate Markdown files found: ' + target);
   const findings = [], engines = [], directions = [], stories = [], openings = new Map();
-  let promiseCoverage;
+  let promiseCoverage, pacing;
   for (const file of files) {
     if (source === undefined && !fs.existsSync(file)) { findings.push({level:'bad', where:file, what:'S7 missing candidate'}); continue; }
     const research = researchAt(file), dir = research ? path.dirname(research) : path.dirname(file);
@@ -203,6 +203,13 @@ function checkPath(target, { authoring = false, source, synopsisSource, draft = 
     });
     if (authoring && m.version !== 'scenario-v2')
       result.findings.push({level:'bad', code:'hook_type_required', where:file, what:'hook_type_required: new scenarios require a scenario-v2 primaryHookType'});
+    if (result.data?.pacing !== undefined) {
+      const {pacingReport,savedStoryReading} = require('./story-pacing.js');
+      const report = pacingReport(src,{reading:source===undefined ? savedStoryReading(file,src) : undefined});
+      if (files.length === 1) pacing = report;
+      for (const finding of report?.findings ?? []) findings.push({...finding, where:file+' '+finding.where,
+        level:draft ? 'warn' : finding.level});
+    }
     if (result.data && path.basename(file) === 'scenario.md') {
       promiseCoverage = require('../../_shared/episode-authoring/story-promises.js').episodeCoverage(directory,
         {scenario:src,synopsis:synopsisSource});
@@ -246,7 +253,7 @@ function checkPath(target, { authoring = false, source, synopsisSource, draft = 
       what:'V2 shared causal opening: ' + names.join(', ') + ' have identical observable events in their first four narrative beats; compare their situation, decisive choice, consequence and payoff before selecting.'});
   }
   if (directory && directions.some((d,i) => d !== path.basename(files[i], '.md').toUpperCase())) findings.push({level:'warn',where:target,what:'S7 candidate direction differs from its filename; reconcile the labels when useful'});
-  return { files, ...(promiseCoverage && {promiseCoverage}), violations:findings.filter(f => f.level === 'bad').length, warnings:findings.filter(f => f.level === 'warn').length, findings };
+  return { files, ...(pacing && {pacing}), ...(promiseCoverage && {promiseCoverage}), violations:findings.filter(f => f.level === 'bad').length, warnings:findings.filter(f => f.level === 'warn').length, findings };
 }
 
 // S13 starts as warnings; promotion to P0 requires an explicit policy change.

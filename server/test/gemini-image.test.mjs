@@ -153,6 +153,25 @@ test('a billed image with malformed metadata, partial rows or extra frames keeps
   assert.equal(existsSync(join(outputPath,'cup.png')),true);
 });
 
+test('Nano Banana 3 saves an inline image without an interaction ID and retains usage',async t=>{
+  const dir = mkdtempSync(join(tmpdir(),'gemini-inline-'));
+  const oldKey = config.geminiApiKey;
+  t.after(()=>{config.geminiApiKey=oldKey;rmSync(dir,{recursive:true,force:true});});
+  config.geminiApiKey = 'fixture';
+  const args = geminiImageSchema.parse({prompt:'A cup.',outputPath:dir,filename:'cup.png'});
+  const usage = {total_output_tokens:1120};
+  t.mock.method(globalThis,'fetch',async (_url,init)=>{
+    assert.equal(JSON.parse(init.body).store,false);
+    return Response.json({model:args.model,status:'completed',usage,steps:[
+      {type:'model_output',content:[{type:'image',mime_type:'image/png',data:png.toString('base64')}]}]});
+  });
+  const result = await generateGeminiImage(args);
+  assert.ok(!result.isError,JSON.stringify(result.content));
+  assert.equal(result.imageReceipt.requestId,undefined);
+  assert.deepEqual(result.imageReceipt.usage,usage);
+  assert.deepEqual(readFileSync(join(dir,'cup.png')),png);
+});
+
 test('Nano Banana 3 upscale sends only the source, task and target size',t=>{
   const dir = mkdtempSync(join(tmpdir(),'gemini-image-'));
   t.after(()=>rmSync(dir,{recursive:true,force:true}));

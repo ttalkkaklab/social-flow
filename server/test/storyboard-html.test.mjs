@@ -1071,7 +1071,7 @@ test('review export shows the synopsis before detailed events even before the bo
   writeFileSync(join(dir,'story-stages.json'),JSON.stringify(stages));
   assert.deepEqual({...read().storyStages},stages);
   assert.equal(read().nextTask,'detailed_story');
-  const beats = [{item:'Door',events:[{kind:'action',text:'The key bends.'}]}];
+  const beats = [{item:'Door',events:[{key:'key',kind:'action',text:'The key bends.'}]}];
   writeFileSync(join(dir,'scenario.md'), '```scenario-json\n'+JSON.stringify({beats})+'\n```');
   const data = read();
   assert.equal(data.synopsis,synopsis);
@@ -1083,6 +1083,20 @@ test('review export shows the synopsis before detailed events even before the bo
   exportChannel(channel,{onlyBoard:'key'});
   assert.match(readFileSync(join(channel,'storyboards/key/index.html'),'utf8'), /<base href="\.\.\/\.\.\/episodes\/key\/storyboard\/">/);
   assert.deepEqual(exportChannel(channel,{onlyBoard:'key',check:true}).changed,[]);
+  const work=join(dir,'../.work'),file=join(work,'pacing-timing.json');
+  assert.equal(data.editPacing,undefined);
+  mkdirSync(work,{recursive:true});
+  writeFileSync(file,'{}');
+  const plan={beats,pacing:{profile:'fast_serial_drama',estimates:{key:3},turns:[{at:'key',
+    level:'cycle',change:'The key bends.',question:'Can he get in?',answer:'He is locked out.',stakes:'A cold night.'}]}};
+  writeFileSync(join(dir,'scenario.md'), '\x60\x60\x60scenario-json\n'+JSON.stringify(plan)+'\n\x60\x60\x60');
+  const stale=read();
+  assert.equal(stale.editOutdated,true);
+  writeFileSync(file,JSON.stringify({scenarioSha256:stale.pacing.scenarioSha256,source:'door-edit',durationSeconds:4,
+    ends:{key:4},views:[{view:'lock',end:4}]}));
+  const clip=read();
+  assert.equal(clip.editPacing.clock,'measured');
+  assert.equal(clip.pacing.clock,'rehearsal');
 });
 
 test('prompt cards follow shot calls in playback order without inheriting a scene or sibling prompt', () => {

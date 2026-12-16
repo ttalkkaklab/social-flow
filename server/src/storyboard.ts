@@ -10,7 +10,7 @@ import { GEMINI_IMAGE_SPECS, geminiAspectRatio } from './gemini-image.js';
 import { gptImageContract, mlxImageFamily } from './image-models.js';
 import { IDEOGRAM_COMPOSE_STEPS, IDEOGRAM_MAX_INPUTS } from './ideogram-local.js';
 import { assertCameraPrompt, requireSceneCameraReviews } from './scene-camera-review.js';
-import { authoringGuard, readAuthoringStatus, requirePromptHandoff, workflowEpisode } from './production-workflow.js';
+import { authoringGuard, episodePacing, pacingReadSchema, readAuthoringStatus, requirePromptHandoff, workflowEpisode } from './production-workflow.js';
 import { checkedAssetResearch, researchDirection } from './asset-research.js';
 import { imageContext } from './image-routing.js';
 import { readImageState } from './image-state.js';
@@ -944,6 +944,8 @@ export function readStoryboard(args: z.infer<typeof storyboardReadSchema>): Reco
     guideCoverage(board: Board, directory: string): unknown;
   }).guideCoverage(win, dirname(file));
   result.scenarioContinuity = scenarioContinuity(file, win);
+  const pacing = episodePacing(dirname(file),win);
+  if (pacing) result.pacing = pacing;
   result.boundaryReview = boundaryReview(win, result.playback as Array<{ no: number }>, result.videoTiming, sceneTimings, dirname(file));
   if (args.includeTechniques !== false) result.techniqueCatalog = {
     version: techniqueContract().VERSION, entries: techniqueContract().entries, guides: techniqueContract().VALUES,
@@ -1021,6 +1023,15 @@ export const storyboardCheckSchema = z.object({
 });
 
 export const scenarioCheckSchema = z.union([
+  z.object({path:z.string().min(1), pacingTiming:z.object({
+    scenarioSha256:z.string().regex(/^[0-9a-f]{64}$/),source:z.string().trim().min(1),
+    durationSeconds:z.number().finite().positive(),ends:z.record(z.number().finite().positive()),
+    editSha256:z.string().regex(/^[a-f0-9]{64}$/).optional(),
+    spans:z.array(z.object({start:z.number().finite().nonnegative(),end:z.number().finite().positive()}).strict()).optional(),
+    views:z.array(z.object({view:z.string().trim().min(1),end:z.number().finite().positive(),
+      shot:z.string().trim().min(1).optional(),continuous:z.boolean().optional()}).strict()).min(1).optional(),
+    pacingRead:pacingReadSchema.optional(),
+  }).strict()}).strict(),
   z.object({storyStages:z.record(z.unknown())}).strict(),
   z.object({ path: z.string().min(1), authoring: z.boolean().optional() }).strict(),
   z.object({ path: z.string().min(1), throughEvent: z.number().int().positive() }).strict(),
@@ -5009,6 +5020,7 @@ export interface CheckResult {
 }
 
 export interface ScenarioCheckResult {
+  pacing?:Record<string,unknown>;
   files: string[];
   violations: number;
   warnings: number;
@@ -5021,6 +5033,7 @@ export interface ScenarioCheckResult {
 }
 
 const scenarioCheckResultSchema = z.object({
+  pacing:z.record(z.unknown()).optional(),
   promiseCoverage: z.record(z.unknown()).optional(),
   files: z.array(z.string()),
   violations: z.number().int().nonnegative(),
@@ -5045,6 +5058,16 @@ export function checkScenario(
     return {files:[], violations:findings.length, warnings:0, findings};
   }
   if ('synopses' in args) return hookContract().checkSynopses(args.synopses, args.format);
+  if ('pacingTiming' in args) {
+    const scenes = join(dirname(args.path),'scenes.js');
+    const board = existsSync(scenes) ? readBoard(scenes).win : undefined;
+    const pacing = loadFromHere(join(REFERENCES_DIR,'story-pacing.js')).pacingReport(readFileSync(args.path,'utf8'),
+      {board:board?.SCENES?.length ? board : undefined,measurement:args.pacingTiming,reading:args.pacingTiming.pacingRead});
+    if (!pacing) throw new Error('pacing_measurement: expected one scenario with a pacing plan');
+    const findings:ScenarioCheckResult['findings'] = pacing.findings;
+    return {files:[args.path],pacing,findings,violations:findings.filter(f=>f.level==='bad').length,
+      warnings:findings.filter(f=>f.level==='warn').length};
+  }
   const prefix = 'throughEvent' in args;
   const flags = prefix ? ['--text', '--through=' + args.throughEvent] : ['--json', ...(args.authoring ? ['--authoring'] : [])];
   let raw = '';
@@ -5080,6 +5103,8 @@ export function checkStoryboard(args: z.infer<typeof storyboardCheckSchema>): Ch
   // One sentence standing as the same reason on several shots is a copy, whatever field it sits in.
   for (const copy of shotDirection().copiedReasons(win.SCENES ?? []))
     structure.push({ level: 'warn', where: 'reasons', what: `the same ${copy.field} stands on ${copy.shots.length} shots (${copy.shots.join(', ')}): "${copy.text.slice(0, 80)}"` });
+  const pacing = episodePacing(dirname(file),win);
+  for (const f of pacing?.findings ?? []) structure.push(args.draft ? {...f,level:'warn'} : f);
   const edits = contract().sceneEditFindings(contract().sceneEditReview(win, undefined, placedJoinAudio(win,dirname(file))));
   structure.push(...edits.map(f => args.draft ? {...f, level:'warn' as const} : f));
   const argv = [CHECK_SCENES_FILE, file, '--json'];

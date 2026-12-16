@@ -65,7 +65,7 @@ try {
     const mapping = args.includes('--map');
     const through = args.find(a => a.startsWith('--through='));
     if (through && (mapping || !/^--through=[1-9]\d*$/.test(through))) throw new Error('--through=N takes a positive audience event number with --text');
-    let rows = win.STORY?.version === 'story-v2'
+    let rows = win.STORY?.version === 'story-v2' || win.STORY?.authoring === 'story-first'
       ? require('./story-performance.js').storyPerformance(win, { audienceOnly: !mapping }).map((x, i) => ({ number: i + 1, ...x }))
       : storySpeech(win).map((x, i) => ({number: i + 1, shot: x.shot,
       group: x.group, quote: mapping ? x.n.sub || x.n.tts : x.n.tts || ''}));
@@ -84,9 +84,9 @@ try {
       throw new Error('Cannot place every cue in the requested shot. Repair its withGroup link before reading this prefix.');
     if (!mapping && rows.some(row => row.unresolvedVisual))
       throw new Error('The requested prefix has a spoken line with an unrepresented visual cue. Add its audience-safe action before the blind read.');
-    if (args.includes('--speech')) rows = rows.filter(x => x.kind !== 'action');
+    if (args.includes('--speech')) rows = rows.filter(x => x.kind !== 'action' && x.kind !== 'sound');
     process.stdout.write(mapping ? JSON.stringify(rows, null, 2) + '\n'
-      : rows.map(x => `${x.number}. ${x.kind ? '[shot-' + x.shot + '/e' + x.event + ' · ' + x.kind + (x.character ? ' · ' + x.character : '') + (x.to ? ' → ' + x.to : '') + (x.delivery ? ' · ' + x.delivery : '') + (x.together ? ' · simultaneous e' + x.together : '') + '] ' : ''}${x.quote}`).join('\n') + '\n');
+      : rows.map(x => `${x.number}. ${x.kind ? '[shot-' + x.shot + '/e' + x.event + ' · ' + x.kind + (x.character ? ' · ' + x.character : '') + (x.to ? ' → ' + x.to : '') + (x.delivery ? ' · ' + x.delivery : '') + (x.together ? ' · simultaneous e' + x.together : '') + '] ' : ''}${x.quote}${!args.includes('--speech') && x.sounds?.length ? ' [sound: ' + x.sounds.join(' / ') + ']' : ''}`).join('\n') + '\n');
   } else {
     const findings = checkStory(win, { requireReview: args.includes('--review') });
     process.stdout.write(JSON.stringify({ violations: 0, errors: [], warnings: findings.length,

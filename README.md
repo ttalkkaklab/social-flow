@@ -29,6 +29,10 @@ The plugin has 39 skills. Four commands correspond to the episode review tabs.
 
 Before drafting a scene’s image or video prompts, use `scene_camera_review` to prepare its camera plan for a fresh reviewer and record the reviewed revision. Correct unresolved findings and obtain a fresh review after direction changes. See the [scene camera review procedure](skills/review-camera/SKILL.md#before-authoring-prompts).
 
+For fast serials, [story pacing](skills/storyboard/references/story-pacing.md) tracks three overlapping waits from the script to a measured cut. The writer sees estimates and subtext in the Story tab. A fresh reader checks the turns against performed evidence. Use `scenario_check` with `pacingTiming` for measured playback.
+
+New multi-cycle episodes connect each local answer to the next choice in `pacing.links`. A fresh reader checks those causes. The measured edit can include `pacingTiming.views` to find rapid changes of view hidden inside a storyboard shot.
+
 Each authored synopsis presents five evidence-backed stages, the ordered beat sheet and the [episode question](skills/story/synopsis-handoff.md#track-the-episode-question). Check the setup, payoff, response and optional serial cliffhanger in `story_read.promiseCoverage` and `storyboard_read.scenarioContinuity.promiseCoverage`. The offline Story tab links the cited shot actions and speech. A linked passage still needs the independent reader's interpretation. The [synopsis handoff](skills/story/synopsis-handoff.md) binds the selected turns to performed scenario events and storyboard shots.
 
 The installed story smoke check exercises the configured Codex server and a guarded dry-run edit. Run `node server/test/installed-story-smoke.mjs INSTALLED_PLUGIN [EPISODE]` from a development checkout with server dependencies. Detailed stories use keyed dialogue in prose and receive an independent read of the evidence behind pivotal choices before handoff.
