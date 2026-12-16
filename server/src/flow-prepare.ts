@@ -248,10 +248,10 @@ export function prepareFlow(args:unknown, localBlocking=false) {
       const plan = plans.find(p=>p.sceneNo===scene.no && p.part===part);
       const prompt = previewPrompt(card,owner,direction?.prompt ?? '',plan,inputs,turns,blockers,localBlocking);
       if (prompt && heights.length>1) {
-        const text='Standing heights on shared ground: '+heights.map(h=>h.id+' '+h.cm+' cm').join(', ')+
-          '. Preserve relative size through changes of pose and distance.\n';
-        prompt.nodes.unshift({kind:'text',text});
-        prompt.rendered=text+prompt.rendered;
+        const text='Scale reference: '+heights.map(h=>h.id+' '+h.cm+' cm').join(', ')+
+          '. Let perspective shift naturally with lunges, closing distance and posture.';
+        prompt.nodes.push({kind:'text',text:'\n'+text});
+        prompt.rendered=prompt.rendered+'\n'+text;
       }
       const detail = {...base,openingRequirement:'exact_start',operation:'frames',
         requiresIngredients:extra || !!turns.length, inputs, linkedProps, turns, length, prompt,

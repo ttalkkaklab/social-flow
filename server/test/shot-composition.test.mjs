@@ -707,6 +707,13 @@ test('the same action decision blocks preview and execution even on an alternate
   assert.throws(()=>checkShotRun(board,1),/action_exchange_required/);
   delete card.videoDirection;
   delete scene.videoDirection.stagedAction;
+  const split=handoff();
+  split.scene.videoDirection.stagedAction=true;
+  split.scene.pictureBeats=['a','b','c'].map((k,i)=>({key:k,setupId:'road',opening:'Beat '+k,summary:'Beat '+k,action:{exchange:'clash',phase:['start','change','reaction'][i]}}));
+  split.cards.splice(0,2,
+    withMomentGuides({id:'s0001',scene:1,type:'points',duration:4,shot:{cameraWork:{technique:'camera.static',reason:'Hold on first exchange.'}},boundaryBefore:{kind:'scene_start',reason:'Open exchange.'},moments:[{id:'m0',beatKey:'a',visible:'Swing starts.',pictureNeed:'opening'},{id:'m1',beatKey:'b',visible:'Blades clash and rebound.',pictureNeed:'required'}]}),
+    withMomentGuides({id:'s0002',scene:1,type:'points',duration:4,shot:{cameraWork:{technique:'camera.static',reason:'Hold on landing.'}},boundaryBefore:{kind:'setup_cut',reason:'Cut on rebound.'},moments:[{id:'m2',beatKey:'c',visible:'Giant drops to knees.',pictureNeed:'opening'}]}));
+  checkShotRun(split.board,1);
   board.STORY.actionDecisionVersion=1;
   assert.equal(preview().status,'blocked');
 });

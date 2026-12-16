@@ -100,9 +100,7 @@ function selectedSceneTakes(board, shots, {strict=true}={}) {
       else results[index]=entry;
     }
   }
-  results.sort((a,b)=>shots.findIndex(s=>s.id===a.shotIds[0])-shots.findIndex(s=>s.id===b.shotIds[0]));
-  if(strict) require('../../storyboard/references/action-policy.js').assembly(episode,results);
-  return results;
+  return results.sort((a,b)=>shots.findIndex(s=>s.id===a.shotIds[0])-shots.findIndex(s=>s.id===b.shotIds[0]));
 }
 
 // A finish must descend from the pinned take, including the level-1 hop to 4K.

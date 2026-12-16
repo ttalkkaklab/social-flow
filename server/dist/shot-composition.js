@@ -12,7 +12,7 @@ export const momentIdsSchema = z.array(id).length(1);
 export const momentSchema = z.object({
     id, beatKey: z.string().trim().min(1),
     atFrame: z.number().int().nonnegative().nullable().optional().describe('Optional Blender preview sample. Omit it for ordered descriptions. Never a model time constraint.'),
-    visible: z.string().trim().min(1).describe('The visible state at this instant in English, in the same continuous view.'),
+    visible: z.string().trim().min(1).describe('The visible action or physical rebound chain at this beat in English, in the same continuous view (for physical action, write concrete limb, footwork, weapon-rebound and follow-through mechanics connecting straight into the next beat rather than a static frozen pose).'),
     pictureNeed: z.enum(['opening', 'required', 'optional', 'none']),
     caption: z.string().trim().min(1).optional().describe('Short local-language description below this reference, in performance order.'),
     readWindow: z.object({

@@ -166,11 +166,11 @@ function actionLead(scene) {
   const d=scene?.videoDirection;
   if(!d || d.actionPace==='authored' || d.actionKind==='stillness' ||
     !(d.actionPace==='continuous' || d.actionKind==='directed' || staged(scene))) return '';
-  return 'Dynamic, fast-paced action. Carry each reaction straight into the next movement in real time.';
+  return 'Dynamic, fast-paced action in real time. Every blocked strike or parry immediately rebounds into the next attack with zero pause—chain concrete limb, footwork, torso rotation, and full weapon follow-through mechanics continuously from contact into the next move, with no light tapping, no stick-like swatting, no slow-motion swings, and no mid-combat freezes.';
 }
 function paceConflict(scene,words) {
   if(!actionLead(scene))return false;
-  return words.some(w=>/\b(?:a breath of silence|pause between (?:the )?(?:moves|exchanges)|hold (?:that |the )?(?:exact )?pose to the end|waits? for (?:the )?next move|slowly loses height)\b|공방 사이에?\s*(?:한 호흡의 )?정적|끝까지 자세를 유지/iu.test(prose(w)));
+  return words.some(w=>/\b(?:a breath of silence|pause between (?:the )?(?:moves|exchanges)|hold (?:that |the )?(?:exact )?pose to the end|waits? (?:to be|for (?:the )?next move|for the)|slowly loses height|(?:slowly|gently|gradually)\s+(?:swings?|strikes?|slashes?|lifts?|raises?|lowers?|approaches?|moves?)|holds?\s+(?:the\s+|his\s+|her\s+|their\s+)?(?:axe|sword|blade|weapon)\s+overhead)\b|공방 사이에?\s*(?:한 호흡의 )?정적|끝까지 자세를 유지|천천히\s*(?:휘두르|내려치|베|공격|다가)|멈춰\s*서서\s*기다리/iu.test(prose(w)));
 }
 function sceneIssue(scene, cards, story) {
   if(paceConflict(scene,directionTexts(scene,cards)))

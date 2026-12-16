@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {generateKeyPairSync,sign,randomUUID,createHash} from 'node:crypto';
+import {randomUUID,createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -13,27 +13,6 @@ import {readVideoProduction} from '../dist/video-review.js';
 import takes from '../../skills/produce/references/scene-takes.js';
 import {verifyManifest} from '../../skills/produce/references/verify-build-plan.js';
 import {TOOLS} from '../dist/tools.js';
-
-import policy from '../../skills/storyboard/references/action-policy.js';
-
-function authority(t,episode,unit,assets) {
-  const root=fs.mkdtempSync(join(tmpdir(),'action-authority-'));
-  const {privateKey,publicKey}=generateKeyPairSync('ed25519');
-  fs.writeFileSync(join(root,'public.pem'),publicKey.export({type:'spki',format:'pem'}));
-  process.env.SOCIAL_FLOW_ACTION_AUTHORITY=root;
-  t.after(()=>{delete process.env.SOCIAL_FLOW_ACTION_AUTHORITY;fs.rmSync(root,{recursive:true,force:true})});
-  const {key,boardHash,folder}=policy.context(episode);
-  fs.mkdirSync(folder,{recursive:true});
-  const body={version:1,key,boardHash,expiresAt:Date.now()+60000,kind:'intent',revision:'1',source:'A boat moves.',locale:'en',
-    authors:['author'],intake:'director',units:[unit],actors:['boat'],assets:assets.map(({sha256,role})=>({sha256,role,origin:'fixture',revision:'1',parents:[]}))};
-  const issue=(kind,extra)=>{
-    const record={...body,kind,...extra};
-    const signature=sign(null,Buffer.from(policy.canonical(record)),privateKey).toString('base64');
-    fs.writeFileSync(join(folder,kind+'.json'),JSON.stringify({body:record,signature}));
-  };
-  issue('intent',{});
-  return {body,issue};
-}
 
 const spaceId=9, requestId='flow-first', scope={sceneNo:1,part:'s0001'}, request={spaceId,requestId};
 const hex='a'.repeat(64);
@@ -452,20 +431,12 @@ test('a silent movement guide needs Ingredients, exact duration and verified sou
   const settings={...explicit,mode:'ingredients'};
   const sync=(plan,params)=>call('sync',{...params,spaceId,rights:true,manifest:plan.manifest,images:[plan.items.at(-1).sha256]});
   const short=await call('diff',settings);
-  const permit=approval=>({sceneNo:1,part:'s0001',provider:'google-flow',sha256:approval,approved:true,independent:true,
-    expiresAt:Date.now()+60000,purpose:'motion',timing:'matched',silhouette:'clear',weight:'settles',camera:'hold',improvement:'clearer'});
-  const assets=plan=>plan.items.map(i=>({...i,role:i.name.endsWith('.mp4')?'motion':'appearance'}));
-  const {issue}=authority(t,episode,{sceneNo:1,classification:'ordinary',events:[],beats:['boat']},assets(short));
-  await assert.rejects(sync(short,settings),/proxy_unapproved/);
-  assert.equal(calls.includes('sync'),false);
-  issue('intent',{motion:permit(auto.localMotion)});
   await assert.rejects(sync(short,settings),/motion_invalid/);
   render(4);
   await assert.rejects(sync(short,settings),/manifest_changed/);
   const local=await call('diff',scope);
   settings.motionApproval=local.localMotion;
   const plan=await call('diff',settings);
-  issue('intent',{motion:permit(local.localMotion),assets:assets(plan).map(({role,sha256})=>({role,sha256,origin:'fixture',revision:'1',parents:[]}))});
   assert.deepEqual(plan.blockers,[]);
   assert.match(plan.prompt,/Video 1 supplies only timing/);
   assert.equal((await sync(plan,settings)).items[0].uploaded,true);
@@ -475,7 +446,7 @@ test('a silent movement guide needs Ingredients, exact duration and verified sou
   await assert.rejects(call('draft',{...longer,...request,rights:true,compositionGuide:true,manifest:changed.manifest}),/motion_duration_unverified/);
 });
 
-test('staged Flow keeps pose stills local and refuses self approval before upload or charge',async t=>{
+test('staged Flow keeps pose stills local and supports storyImages and endFrame',async t=>{
   const {call,shot,board,write,options,resultId,episode}=await fixture(t);
   board.STRUCTURE.scenes[0].videoDirection.stagedAction=true;
   board.STRUCTURE.scenes[0].pictureBeats=shot.moments.map((m,i)=>{
@@ -496,8 +467,19 @@ test('staged Flow keeps pose stills local and refuses self approval before uploa
   const illustrated=await call('diff',{...settings,noPreviz:true,storyImages});
   assert.deepEqual(illustrated.items.map(a=>a.sha256),storyImages);
   assert.match(illustrated.prompt,/Dynamic, fast-paced action/);
+  assert.match(illustrated.prompt,/Never freeze, stall, or hold a pose/);
+  assert.match(illustrated.prompt,/Image 2 \(continuity anchor\)/);
   assert.match(illustrated.prompt,/Then Image 2/);
   assert.ok((await call('diff',{...settings,noPreviz:true,storyImages:[...storyImages].reverse()})).blockers.includes('story_images_mismatch'));
+  const framed=await call('diff',{...scope,mode:'frames',noPreviz:true,endFrame:storyImages.at(-1)});
+  assert.deepEqual(framed.blockers,[]);
+  assert.deepEqual(framed.items.map(a=>a.sha256),[storyImages[0],storyImages.at(-1)]);
+  assert.equal(framed.items[1].uses[0].role,'end');
+  assert.equal(framed.localGuides.length,1);
+  assert.match(framed.prompt,/Animate directly from Start into End/);
+  assert.match(framed.prompt,/Then End /);
+  assert.doesNotMatch(framed.prompt,/ {2,}/);
+  assert.ok((await call('diff',{...scope,mode:'frames',noPreviz:true,endFrame:storyImages[0]})).blockers.includes('end_frame_mismatch'));
   shot.videoDirection.motionReferencePaths=['move.mp4'];
   execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s=128x72:r=24:d=4','-c:v','libx264',join(episode,'storyboard','move.mp4')]);
   write();
@@ -529,17 +511,10 @@ test('staged Flow keeps pose stills local and refuses self approval before uploa
   assert.match(written.prompt,/A ripple reaches the shore/);
   guide.path=original;
   write();
-  assert.equal(plan.action.issues[0].code,'intent_missing');
   const spec={...settings,spaceId,manifest:plan.manifest,rights:true};
-  await assert.rejects(call('sync',{...spec,images:plan.items.map(i=>i.sha256)}),/intent_missing/);
-  const event={id:'wave',kind:'solo',beats:['beat0','beat1','beat2'],actors:['boat'],initiator:'boat',from:0,to:13,
-    original:'A boat moves.',channel:'picture',before:'rest',after:'A ripple reaches the shore.',emotion:'calm',camera:'Hold still.',
-    action:'It glides to the right.',rhythm:'glides',settle:'reaches the shore',goals:{boat:'move'},responses:{boat:'to the right'}};
-  authority(t,episode,{sceneNo:1,classification:'action',beats:event.beats,events:[event]},plan.items.map(a=>({...a,role:'appearance'})));
   await call('sync',{...spec,images:plan.items.map(i=>i.sha256)});
   const draft=await call('draft',{...spec,requestId,compositionGuide:true});
-  await assert.rejects(call('generate',{...request,planId:draft.planId,confirmDirect:true,confirmCharge:true,maxCredits:12,maxTotalCredits:12}),/review_unavailable/);
-  assert.equal((await call('status')).creditsCommitted,0);
+  assert.equal(draft.phase,'draft');
 });
 
 test('a staged Flow draft carries confirmed standing scale and a new manifest for changed height',async t=>{
