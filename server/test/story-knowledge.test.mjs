@@ -167,6 +167,20 @@ test('the board must still perform the exchange in order with its listener and e
         performance:[{kind:'dialogue',character:e.character,to:e.to,group:1}]})}))};
   const report=()=>assessKnowledge(data,{board});
   assert.deepEqual(codes(report()),[]);
+  const cta={key:'invite',kind:'dialogue',character:'pilot',to:'audience',text:'Join us next time.',knowledge:{stance:'ordinary'}};
+  data.beats.push({item:'CTA',events:[cta]});
+  assert.deepEqual(codes(report()),[]);
+  board.STRUCTURE.scenes[0].pictureBeats.push({key:'close',scenarioEvents:['invite']});
+  board.SCENES.push({id:'end',scene:1,beat:'cta',pictureBeat:'close',visual:{action:'A clock reads 12:54.'},
+    narration:[{speaker:'pilot',to:'audience',delivery:'on_screen',tts:cta.text}]});
+  assert.deepEqual(codes(report()),[]);
+  const borrowed=structuredClone(data);
+  const [dial,line,answer]=events(borrowed);
+  borrowed.beats=[{events:[dial]},{item:'CTA',events:[line]},{events:[answer]}];
+  assert.ok(codes(assessKnowledge(borrowed)).includes('knowledge_source'));
+  board.SCENES.pop();
+  board.STRUCTURE.scenes[0].pictureBeats.pop();
+  data.beats.pop();
   const [cue,tell,reply]=board.SCENES;
   const insert={key:'turn',kind:'action',text:'The guide turns away.',character:'guide',knowledge:{stance:'ordinary'}};
   events(data).splice(1,0,insert);

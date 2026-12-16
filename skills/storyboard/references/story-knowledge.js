@@ -47,7 +47,9 @@ function performed(board,events,needed,details,fail) {
   const actions = new Map();
   for (const row of visible) {
     if (!details.size || row.kind!=='action') continue;
-    const id=board.SCENES[row.shot-1]?.id;
+    const card=board.SCENES[row.shot-1];
+    if (['cta','branding'].includes(card?.beat) || ['outro','branding','broll'].includes(card?.type)) continue;
+    const id=card?.id;
     actions.set(id,(actions.get(id) ?? '')+'\n'+row.quote);
   }
   for (const [key,row] of placements) {
@@ -76,7 +78,10 @@ function performed(board,events,needed,details,fail) {
 
 function assessKnowledge(data,{board,reading,required=false,authoring=false}={}) {
   if (!Array.isArray(data?.beats)) return;
-  const rows = data.beats.flatMap(b=>list(b?.events)).filter(e=>e && typeof e==='object');
+  // Optional calls to action can disappear. Keep the beat numbers but do
+  // not review those lines or let them establish a character's knowledge.
+  const beats = data.beats.map(b=>b?.item==='CTA' ? null : b);
+  const rows = beats.flatMap(b=>list(b?.events)).filter(e=>e && typeof e==='object');
   const motives = list(data.pacing?.motives);
   const named = rows.some(marked);
   const modern = named || data.pacing?.version===2 || rows.some(e=>e.character && list(e.requires).length);
@@ -105,7 +110,7 @@ function assessKnowledge(data,{board,reading,required=false,authoring=false}={})
   const findings=[], checks=[];
   const fail=(code,key,what)=>findings.push({level:strict?'bad':'warn',code:'knowledge_'+code,
     where:'knowledge.'+(key || 'events'),what});
-  const {events,issues}=scenarioPrerequisites(data.beats);
+  const {events,issues}=scenarioPrerequisites(beats);
   for (const issue of issues) fail('order',null,issue);
   const raw = new Map(rows.map(e=>[e.key,e]));
   const cast = new Set(list(data.cast).map(c=>c?.id).filter(text));
@@ -225,7 +230,7 @@ function knowledgeReport(source,options) {
 }
 
 function hasKnowledge(source) {
-  try { return list(readContract(source).beats).some(b=>list(b?.events).some(marked)); }
+  try { return list(readContract(source).beats).some(b=>b?.item!=='CTA' && list(b?.events).some(marked)); }
   catch { return false; }
 }
 
