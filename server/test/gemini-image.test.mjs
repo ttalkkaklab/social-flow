@@ -158,7 +158,6 @@ test('Nano Banana 3 saves an inline image without an interaction ID and retains 
   const oldKey = config.geminiApiKey;
   t.after(()=>{config.geminiApiKey=oldKey;rmSync(dir,{recursive:true,force:true});});
   config.geminiApiKey = 'fixture';
-  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXioAAAAASUVORK5CYII=','base64');
   const args = geminiImageSchema.parse({prompt:'A cup.',outputPath:dir,filename:'cup.png'});
   const usage = {total_output_tokens:1120};
   t.mock.method(globalThis,'fetch',async (_url,init)=>{

@@ -3,7 +3,7 @@
 // Author-only analysis. No pacing notes belong in the performance, a cold read or a render.
 const {createHash} = require('node:crypto');
 const {readContract,scenarioPrerequisites} = require('./scenario-v2.js');
-const {orderedPerformance,performedMoments,storyPerformance,evidenceEnd,retainedEvidence,matchesEventQuote} = require('./story-performance.js');
+const {orderedPerformance,performedMoments,storyPerformance,evidenceEnd,matchesEventQuote} = require('./story-performance.js');
 const {estimateSpeech} = require('../../_shared/scene-acting.js');
 const {playbackEntries} = require('./shot-direction.js');
 const {timing} = require('./shot-moments.js');
@@ -74,10 +74,10 @@ function boardClock(data, board, groups, byKey, issue, measured = false, dir, vi
     if (s.id) owners.set(s.id,clocks.length);
     clocks.push({s,seconds:positive(seconds) ? seconds : 0,groups:[]});
   }
-  const audible = new Set();
-  if ([...coverage.values()].some(row=>row.editedSpeech))
+  const retained = new Set();
+  if ([...coverage.values()].some(row=>row.editedSpeech || row.editedAction))
     for (const row of storyPerformance(board,{audienceOnly:true}))
-      if (row.quote) audible.add(row.shot+':'+row.event);
+      if (row.quote) retained.add(row.shot+':'+row.event);
   let last = -1;
   for (const group of groups) {
     let end = -1;
@@ -89,8 +89,10 @@ function boardClock(data, board, groups, byKey, issue, measured = false, dir, vi
         issue('placement',key,'Locate the actual action or spoken words in playback order.');
         continue;
       }
-      if (row.editedSpeech?.some(ref=>!audible.has(ref.shot+':'+ref.event)))
+      if (row.editedSpeech?.some(ref=>!retained.has(ref.shot+':'+ref.event)))
         issue('trim',key,'Check the full line across the cut. The audience cannot hear every part of the cited sentence.');
+      if (row.editedAction && !retained.has(row.editedAction.shot+':'+row.editedAction.event))
+        issue('trim',key,'The edited shot omits the action that contains this passage.');
       byKey.get(key).passage = row.passages.join(' ');
       ids.forEach(id=>shotIds.add(id));
       end = Math.max(end,owners.get(ids.at(-1)));
@@ -114,11 +116,6 @@ function boardClock(data, board, groups, byKey, issue, measured = false, dir, vi
       const ends = parts.map(evidenceEnd);
       // The next moment still starts after the tail, even when this line lands earlier.
       group.stageEnd = ends.every(positive) ? Math.max(...ends) : staged[index].end;
-      for (const event of parts) {
-        if (event.kind!=='action' || retainedEvidence(event,s.edit)) continue;
-        const key = group.keys.find(k=>matchesEvent(event,byKey.get(k)));
-        if (key) issue('trim',key,'The edited shot omits part or all of this evidence. Check the cue against the source edit.');
-      }
     }
   }
   if (measured) return clocks.map(c=>c.s.id);

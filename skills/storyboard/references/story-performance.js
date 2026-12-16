@@ -121,11 +121,17 @@ function evidenceEnd(event) {
   return event?.kind === 'action' ? event.endSeconds : event?.speechEndSeconds;
 }
 
-function retainedEvidence(event, edit) {
+function retainedEvidence(event, edit, duration) {
   if (!edit) return true;
   const end = evidenceEnd(event);
-  if (end == null) return true;
   const start = edit.in ?? 0;
+  if (end == null) {
+    // An untimed action can leave a following line without an onset. Only
+    // intact playback can establish that the whole line survived.
+    if (!event || event.kind === 'action') return true;
+    return start === 0 && (edit.out == null || edit.out >= duration) &&
+      (event.audioSeconds ?? 0) <= (edit.out ?? duration ?? Infinity) + 1e-6;
+  }
   return end > start && end <= (edit.out ?? Infinity) + 1e-6 &&
     (event.kind === 'action' || event.speechStartSeconds >= start - 1e-6);
 }
@@ -149,8 +155,9 @@ function storyPerformance(win, { audienceOnly = false } = {}) {
     const edit = scenes[i].edit;
     const timed = audienceOnly && (at>0 || edit) ? performedMoments(win,scenes[i],raw) : [];
     const events = timed.flatMap(row=>row.events);
-    const ordered = all.filter((_,index)=>retainedEvidence(events[index],edit));
-    const onset = at>0 ? timed.find(row=>row.events.some(e=>retainedEvidence(e,edit) && evidenceEnd(e)>at)) : null;
+    const kept = e => retainedEvidence(e,edit,scenes[i].duration);
+    const ordered = all.filter(({e},index)=>!audienceOnly || kept(events[index] ?? e));
+    const onset = at>0 ? timed.find(row=>row.events.some(e=>kept(e) && evidenceEnd(e)>at)) : null;
     const delayed = timed.length && timed.at(-1).end!=null && !onset;
     const soundMoment = at <= 0 ? ordered[0]?.moment : delayed ? undefined : onset?.moment ?? ordered.at(-1)?.moment;
     const audible = audienceOnly && at >= (edit?.in ?? 0) && at < (edit?.out ?? Infinity) &&

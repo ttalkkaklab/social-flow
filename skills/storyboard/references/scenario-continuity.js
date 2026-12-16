@@ -122,7 +122,8 @@ function picturePlacements(board, events, warn) {
     if (!excerpts.has(shot)) excerpts.set(shot, []);
     const card = board.SCENES[shot - 1], raw = card.performance?.[event - 1];
     const line = kind === 'action' ? undefined : card.narration?.[group - 1];
-    const excerpt = {kind, character:line?.speaker ?? character, to, delivery, voiceoverKind:line?.voiceoverKind,
+    const excerpt = {kind, ...(card.edit && kind === 'action' ? {event} : {}),
+      character:line?.speaker ?? character, to, delivery, voiceoverKind:line?.voiceoverKind,
       text:quote, together, unreliable:unresolvedTiming || ambiguousSpeech || conflictingAction || unresolvedVisual,
       conflictingSpeaker:character && line?.speaker && character !== line.speaker};
     const position = excerpts.get(shot).length;
@@ -324,7 +325,13 @@ function promiseShots(board, keys, events, placements = picturePlacements(board,
     if (spoken?.castMatches === false || !(row.shotIds ?? [row.shotId]).every(id => id && unique.get(id))) row.passages = [];
     if (row.passages.length) {
       const end = performanceEnd(pictures[0].owners[0],spoken,row.passages[0],previous,events.get(row.key));
-      if (end) previous = end;
+      if (end) {
+        previous = end;
+        // A short passage can belong to a longer performed action. Keep the
+        // exact occurrence found above, even if that sentence repeats later.
+        const action = !spoken && pictures[0].owners[0].performance[end.position];
+        if (action?.event) row.editedAction = {shot:end.index+1,event:action.event};
+      }
       else row.passages = [];
     }
     if (!row.passages.length) row.expectedShots = pictures.flatMap(p => p.owners.map(o => o.id)).filter(Boolean);

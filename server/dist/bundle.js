@@ -98511,11 +98511,14 @@ var require_story_performance = __commonJS({
       function evidenceEnd(event) {
         return event?.kind === "action" ? event.endSeconds : event?.speechEndSeconds;
       }
-      function retainedEvidence(event, edit2) {
+      function retainedEvidence(event, edit2, duration5) {
         if (!edit2) return true;
         const end = evidenceEnd(event);
-        if (end == null) return true;
         const start = edit2.in ?? 0;
+        if (end == null) {
+          if (!event || event.kind === "action") return true;
+          return start === 0 && (edit2.out == null || edit2.out >= duration5) && (event.audioSeconds ?? 0) <= (edit2.out ?? duration5 ?? Infinity) + 1e-6;
+        }
         return end > start && end <= (edit2.out ?? Infinity) + 1e-6 && (event.kind === "action" || event.speechStartSeconds >= start - 1e-6);
       }
       function storyPerformance(win, { audienceOnly = false } = {}) {
@@ -98534,8 +98537,9 @@ var require_story_performance = __commonJS({
           const edit2 = scenes[i2].edit;
           const timed = audienceOnly && (at2 > 0 || edit2) ? performedMoments(win, scenes[i2], raw) : [];
           const events = timed.flatMap((row) => row.events);
-          const ordered2 = all.filter((_, index) => retainedEvidence(events[index], edit2));
-          const onset = at2 > 0 ? timed.find((row) => row.events.some((e2) => retainedEvidence(e2, edit2) && evidenceEnd(e2) > at2)) : null;
+          const kept = (e2) => retainedEvidence(e2, edit2, scenes[i2].duration);
+          const ordered2 = all.filter(({ e: e2 }, index) => !audienceOnly || kept(events[index] ?? e2));
+          const onset = at2 > 0 ? timed.find((row) => row.events.some((e2) => kept(e2) && evidenceEnd(e2) > at2)) : null;
           const delayed = timed.length && timed.at(-1).end != null && !onset;
           const soundMoment = at2 <= 0 ? ordered2[0]?.moment : delayed ? void 0 : onset?.moment ?? ordered2.at(-1)?.moment;
           const audible = audienceOnly && at2 >= (edit2?.in ?? 0) && at2 < (edit2?.out ?? Infinity) && cueText(scenes[i2].openingSound?.description);

@@ -561,6 +561,27 @@ test('shortening a pause preserves the quote but losing a fragment in any shot i
   assert.ok(codes(check()).includes('pacing_trim'));
 });
 
+test('trims cannot certify speech with an unknown onset or a passage inside an omitted action',()=>{
+  const event={kind:'dialogue',character:'girl',key:'denial',text:'I never said that.',group:1};
+  const data={...build({denial:4},[change('denial')]),beats:[{events:[event]}]};
+  const card={id:'s',scene:1,pictureBeat:'b',type:'points',duration:4,edit:{in:0,out:0.5},
+    visual:{action:'She turns.'},narration:[{speaker:'girl',tts:event.text,spokenSeconds:2}]};
+  const board={STORY:{authoring:'story-first'},SCENES:[card],STRUCTURE:{sequences:[{scenes:[1]}],
+    scenes:[{no:1,pictureBeats:[{key:'b',scenarioEvents:['denial']}]}]}};
+  const trimmed=()=>codes(analysePacing(data,{board})).includes('pacing_trim');
+  assert.equal(trimmed(),true);
+  assert.ok(!performance.storyPerformance(board,{audienceOnly:true}).some(e=>e.quote===event.text));
+  card.edit.out=4;
+  assert.equal(trimmed(),false);
+  data.beats[0].events=[action('denial','She turns.')];
+  card.narration=[];
+  card.visual.action='She smiles. She turns.';
+  card.performance=[{kind:'action',text:card.visual.action,durationSeconds:4}];
+  assert.deepEqual(analysePacing(data,{board}).findings,[]);
+  card.edit.out=0.5;
+  assert.equal(trimmed(),true);
+});
+
 test('a blind prefix includes heard sounds in order without leaking later audio or private notes',t=>{
   const dir=mkdtempSync(join(tmpdir(),'sf-listen-'));
   t.after(()=>rmSync(dir,{recursive:true,force:true}));
