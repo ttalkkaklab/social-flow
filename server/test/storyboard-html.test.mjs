@@ -1202,3 +1202,22 @@ test('returning from prompts keeps a scene heading clear of the sticky navigator
   measure();
   assert.equal(offsets.get('--shot-nav-offset'),'172px');
 });
+
+test('storyboard-html-template STRINGS.en and STRINGS.ko maintain recursive key parity', () => {
+  const html = readFileSync(new URL('../../skills/storyboard/references/storyboard-html-template.html', import.meta.url), 'utf8');
+  const start = html.indexOf('  var STRINGS = {');
+  const end = html.indexOf('  function pickLang()', start);
+  assert.ok(start > 0 && end > start, 'STRINGS dictionary block not found');
+  const strings = runInNewContext(html.slice(start, end) + '\nSTRINGS', {});
+  const keyPaths = (obj, prefix = '') => {
+    const out = [];
+    for (const key of Object.keys(obj).sort()) {
+      const p = prefix ? `${prefix}.${key}` : key;
+      const val = obj[key];
+      if (val && typeof val === 'object' && !Array.isArray(val)) out.push(...keyPaths(val, p));
+      else out.push(p);
+    }
+    return out;
+  };
+  assert.deepEqual(keyPaths(strings.ko), keyPaths(strings.en));
+});

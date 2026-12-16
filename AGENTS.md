@@ -8,10 +8,10 @@ CLAUDE.md before you write anything** — no checker runs on docs, comments or t
 descriptions, so the writer holds the style line with the D8 scan quoted there.
 
 For outfit previews and shots that show a character's body, follow the
-[character build instructions](CLAUDE.md#character-build-across-outfits-user-directive-2026-11-29).
+[character build instructions](docs/directives/character-and-assets.md#character-build-across-outfits-user-directive-2026-11-29).
 
 For every channel, generate the first voice sample on a new character sheet with
-ElevenLabs `eleven_v4`. Follow the [character sheet voice instructions](CLAUDE.md#character-sheet-voice-samples-owner-directive-2026-12-01).
+ElevenLabs `eleven_v4`. Follow the [character sheet voice instructions](docs/directives/character-and-assets.md#character-sheet-voice-samples-owner-directive-2026-12-01).
 
 ## Contribution language
 
