@@ -55226,6 +55226,9 @@ var guided = (slots, people) => ({ start: "guide", slots, ...people ? { people }
 var OPENING_ONLY = { "*": { start: "first_frame", slots: 0 } };
 var seedanceSlots = Object.entries(SEEDANCE_MODEL_SPECS).map(([model3, spec]) => [model3, spec.referenceImages[1]]);
 var PICTURE_INPUTS = {
+  // Inspection only. These names have no executable adapter or qualified account capacity.
+  google_flow_frames: { "*": { start: "first_frame", slots: 0, people: 0 } },
+  google_flow_ingredients: { "*": { start: "guide", slots: 0, people: 0 } },
   gemini_omni_img2video: OPENING_ONLY,
   gemini_omni_reference: { "*": guided(OMNI_IMAGES) },
   seedance_img2video: OPENING_ONLY,

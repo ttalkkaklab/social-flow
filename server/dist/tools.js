@@ -5394,7 +5394,14 @@ TOOLS.push({ name: 'video_catalog', title: 'Inspect installed video adapters', d
             engine: { type: 'string', enum: [...new Set(Object.values(VIDEO_ADAPTERS).map(adapter => adapter.engine))], description: 'Video engine as saved in models.video.engine, e.g. astra-genai.' },
             operation: { type: 'string', enum: [...new Set(Object.values(VIDEO_ADAPTERS).map(adapter => adapter.operation))], description: 'One operation of that engine, e.g. image. Needs engine.' }
         },
-        additionalProperties: false }, annotations: { readOnlyHint: true, openWorldHint: false } }, { name: 'video_group_preview', title: 'Preview adjacent H3 camera setups',
+        additionalProperties: false }, annotations: { readOnlyHint: true, openWorldHint: false } }, { name: 'flow_prepare', title: 'Inspect a storyboard for Google Flow',
+    description: 'Preview Google Flow locally. Inspect one saved shot or part, a scene or all episode units. Reports ordered images, local voice pins, native lines, draft prompt, timing and blockers. No browser, upload, remote quote, approval, model change or generation. A preview cannot be executed.',
+    inputSchema: { type: 'object', additionalProperties: false, required: ['action', 'episode'], properties: {
+            action: { type: 'string', enum: ['inspect'] },
+            episode: { type: 'string', description: 'Absolute episode directory under the channel episodes folder.' },
+            sceneNo: { type: 'integer', minimum: 1 },
+            part: { type: 'string', minLength: 1, description: 'Saved shot ID, part letter or applied group key. Requires sceneNo.' },
+        } }, annotations: { readOnlyHint: true, openWorldHint: false } }, { name: 'video_group_preview', title: 'Preview adjacent H3 camera setups',
     description: 'Compare paired and individual calls for a generated version 2 scene. Local adapter check, including any cached camera crops. No plan, upload or reservation. Check units, frames and findings. Only the returned parts apply after video_group_apply.',
     inputSchema: { type: 'object', additionalProperties: false, properties: groupProperties, required: ['episode', 'sceneNo'] },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } }, { name: 'video_group_apply', title: 'Save camera groups for one scene',
