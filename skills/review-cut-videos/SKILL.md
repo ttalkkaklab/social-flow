@@ -3,10 +3,14 @@ name: review-cut-videos
 description: >
   Reviews and improves actual cut playback; stops before final assembly. Use only when the user asks for a video review.
 argument-hint: "[episode-or-storyboard-path]"
-allowed-tools: ["Read", "Write", "Edit", "Bash", "Agent", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow", "mcp__social-flow__host_review", "mcp__plugin_social-flow_social-flow__host_review", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read"]
+allowed-tools: ["Read", "Write", "Edit", "Bash", "Agent", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow", "mcp__social-flow__host_review", "mcp__plugin_social-flow_social-flow__host_review", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__scenario_check", "mcp__plugin_social-flow_social-flow__scenario_check"]
 ---
 
 # Review Cut Videos
+
+On a [paced episode](../storyboard/references/story-pacing.md) collect first impressions before opening writer notes. After playback compare measured event ends with `scenario_check` using `pacingTiming`. Name the exact cut, include lost or premature evidence, and distinguish measured time from the reader's judgment.
+
+Review actual changes of view within a storyboard shot. Supply `pacingTiming.views` and ask a blind viewer to explain the opening motive and each next choice. Record `pacingRead.links` and the viewer’s judgment for flagged clusters in `pacingRead.pictures`. Identify any playback limits in the verdict.
 
 For a Google Flow take, verify the local Flow receipt, current input images and shot order before selection. Check the full clip for unintended voices, music, marks and missing action. Confirm the selected file plays in the storyboard. A credit quote cannot establish the final debit. Return an uncertain or missing result to [Google Flow with Ego Lite](../generate-cut-videos/SKILL.md#google-flow-with-ego-lite) for observation. Do not start another render.
 

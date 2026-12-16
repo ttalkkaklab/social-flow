@@ -1,4 +1,4 @@
-import { decisionReadSchema, promisesSchema, promiseReadSchema } from './production-workflow.js';
+import { decisionReadSchema, pacingReadSchema, promisesSchema, promiseReadSchema } from './production-workflow.js';
 import { episodeAuthoringTools, storyboardAliases } from './episode-authoring-tools.js';
 import { sceneDefaultsSchema, sceneVideoDirectionSchema, shotCameraWorkInputSchema, shotTimelineSchema, transitionCueSchema } from './msr-opening.js';
 import { TIKTOK_TOOLS } from './tiktok-tools.js';
@@ -55,6 +55,7 @@ import { DEFAULT_GEMINI_38_TTS_MODEL, DEFAULT_TTS_MODEL, DEFAULT_TTS_TEMPERATURE
 import { GENERATORS } from './tts-quality.js';
 import { DEFAULT_ELEVENLABS_MODEL, DEFAULT_ELEVENLABS_OUTPUT_FORMAT, ELEVENLABS_DIALOGUE_MAX_INPUTS, ELEVENLABS_MODELS, ELEVENLABS_LANGUAGE_CODE_PATTERN, ELEVENLABS_OUTPUT_FORMATS, ELEVENLABS_TEXT_NORMALIZATION, ELEVENLABS_VOICE_CATEGORIES, MAX_ELEVENLABS_INPUT_CHARS, DEFAULT_ELEVENLABS_SFX_OUTPUT_FORMAT, DEFAULT_ELEVENLABS_SFX_PROMPT_INFLUENCE, ELEVENLABS_SFX_MODEL, ELEVENLABS_SFX_OUTPUT_FORMATS, ELEVENLABS_SFX_SECONDS, ELEVENLABS_SFX_USD_PER_MINUTE, MAX_ELEVENLABS_SFX_TEXT_CHARS, } from './elevenlabs-client.js';
 import { DEFAULT_ZIMAGE_QUANTIZE, DEFAULT_ZIMAGE_STEPS, MAX_ZIMAGE_DIMENSION, MIN_ZIMAGE_DIMENSION, ZIMAGE_DIMENSION_STEP, ZIMAGE_QUANTIZE_OPTIONS, } from './zimage-client.js';
+import { IDEOGRAM_COMPOSE_STEPS, IDEOGRAM_EDIT_STEPS, IDEOGRAM_TEXT_STEPS, ideogramEditSchema, ideogramGenerateSchema } from './ideogram-local.js';
 import { DEFAULT_QWEN3_ASR_LANGUAGE, DEFAULT_QWEN3_ASR_MODEL, QWEN3_ASR_LANGUAGES, QWEN3_ASR_MODELS, } from './qwen3-asr-client.js';
 import { BLENDER_INTERPOLATIONS, BLENDER_PREVIZ_ENGINES, BLENDER_PROXY_KINDS, BLENDER_RIG_BONES, BLENDER_ROOT_MOTIONS, DEFAULT_FRAME_END, DEFAULT_FRAME_START, DEFAULT_PREVIZ_ENGINE, DEFAULT_PREVIZ_FILENAME, DEFAULT_PREVIZ_HEIGHT, DEFAULT_PREVIZ_WIDTH, DEFAULT_SCENE_FPS, MAX_PREVIZ_FRAMES, } from './blender-bridge.js';
 import { DEFAULT_SUNO_MODEL, SUNO_V6_MODELS, SUNO_PERSONA_MODELS, SUNO_SOUND_KEYS, SUNO_VOCAL_GENDERS, } from './suno-client.js';
@@ -1732,6 +1733,20 @@ Do NOT use for independent body posing or to read an arbitrary .blend — use bl
             },
             required: ['prompt'],
         },
+    },
+    {
+        name: 'ideogram_local_generate',
+        title: 'Image generation (local · Ideogram 4.6 Dev)',
+        annotations: HINT.generateLocal,
+        description: `Generate a PNG on this Mac with the Ideogram 4.6 Dev open weights (MLX through mflux). Defaults to ${IDEOGRAM_TEXT_STEPS} steps; Ideogram's preset is ${IDEOGRAM_COMPOSE_STEPS}, 8 suits prompt drafts. Prompts over 2,048 tokens are refused. Requires ~/.config/social-flow/ideogram46.json (python, model) and about 35 GB of free memory. No per-call bill; the weights are licensed for non-commercial use or businesses under US$1M revenue. Use GPT Image 2 for readable text. Use imageContext for configured production.`,
+        inputSchema: zodToJsonSchema(ideogramGenerateSchema, { $refStrategy: 'none' }),
+    },
+    {
+        name: 'ideogram_local_edit',
+        title: 'Image edit (local · Ideogram 4.6 Dev)',
+        annotations: HINT.generateLocal,
+        description: `Edit imagePath on this Mac with Ideogram 4.6 Dev, with optional ordered refImagePaths (up to 10 pictures in all). Without width and height the output keeps the first picture's size. One source defaults to ${IDEOGRAM_EDIT_STEPS} steps with snapback, which restores the pixels the edit did not change; extra references default to ${IDEOGRAM_COMPOSE_STEPS} steps without snapback. For a whole-picture change from one source pass steps ${IDEOGRAM_COMPOSE_STEPS} and snapback false. Same configuration, memory and licence as ideogram_local_generate.`,
+        inputSchema: zodToJsonSchema(ideogramEditSchema, { $refStrategy: 'none' }),
     },
     {
         name: 'mlx_image_generate',
@@ -3759,8 +3774,8 @@ Returns JSON: status, missing fields, canonical paths, config and revision; epis
                         models: { type: 'object', additionalProperties: false, description: 'On first setup choose video and check credentials, then ask for the BGM and audience tonal-cue model from music_catalog or save music:{engine:"none"} for reuse or no score. Check the selected provider, then choose image and optional TTS (speech:{engine:"none"} to skip). Reuse saved choices.', properties: Object.fromEntries(['video', 'music', 'image', 'speech'].map(kind => [kind, {
                                     type: 'object', additionalProperties: false, description: `${kind} selection; fixed engines omit model, host uses host-managed.`,
                                     properties: {
-                                        engine: { type: 'string', enum: kind === 'video' ? ['host', ...new Set(Object.values(VIDEO_ADAPTERS).map(adapter => adapter.engine))] : kind === 'speech' ? ['none', 'gemini', 'elevenlabs', 'astra-genai', 'mlx-audio'] : kind === 'music' ? ['ace', 'lyria', 'suno-api', 'elevenlabs', 'mlx', 'stable-audio-mlx', 'none'] : ['host', 'gemini-image', 'gpt-image', 'zimage', 'mlx', 'astra-genai', 'astra-genai-native'], description: 'Selected engine, e.g. host for an exposed host media tool.' },
-                                        model: { type: 'string', description: 'Supported model ID, e.g. host-managed. Omit for astra, zimage and engine none (speech or music).' },
+                                        engine: { type: 'string', enum: kind === 'video' ? ['host', ...new Set(Object.values(VIDEO_ADAPTERS).map(adapter => adapter.engine))] : kind === 'speech' ? ['none', 'gemini', 'elevenlabs', 'astra-genai', 'mlx-audio'] : kind === 'music' ? ['ace', 'lyria', 'suno-api', 'elevenlabs', 'mlx', 'stable-audio-mlx', 'none'] : ['host', 'gemini-image', 'gpt-image', 'zimage', 'ideogram-local', 'mlx', 'astra-genai', 'astra-genai-native'], description: 'Selected engine, e.g. host for an exposed host media tool.' },
+                                        model: { type: 'string', description: 'Supported model ID, e.g. host-managed or ideogram-4.6-dev. Omit for astra, zimage and engine none (speech or music).' },
                                         ...(!['speech', 'music'].includes(kind) ? { host: { type: 'string', description: 'Host CLI when engine is host, e.g. codex.' } } : {}),
                                         ...(kind === 'video' ? { resolution: { type: 'string', description: 'Supported source resolution, e.g. 720p; GenAI takes WIDTHxHEIGHT: 576x1024 or 1024x576 by default, 736x1280 or 1280x736 when the user asks for the larger canvas.' },
                                             operation: { type: 'string', enum: ['text', 'image', 'audio', 'reference', 'extend'], description: 'Default video_plan operation when a call names none. An LTX (astra-genai) project saves reference: MSR with character voice samples.' } } : {}),
@@ -5283,12 +5298,24 @@ Returns: counts (violations · warnings · deferred) and two lists — structure
         name: 'scenario_check',
         title: 'Check synopsis options or a selected scenario',
         annotations: HINT.local,
-        description: `Use it to read the selected scenario.md up to a pivotal choice before planning shots. With throughEvent and path, see only the actions and audible lines available to a first-time viewer. File checks without throughEvent validate scenario structure, cast, research and event prerequisites. Use authoring on new or rewritten files. For an inline candidate, check storyStages alone before drafting. Supply promises, the resulting prose, its hook ID and ordered beats (functions, name, quote, turn). Send only reviewPackets[direction].audienceText to a fresh reader, then resubmit reading with the revision, readerId, five stage answers with 1-based beat and quote, the quoted cost and unresolved findings. Compare promiseCoverage with the blind account and record reading.promiseRead. Show handoffs[direction].presentation and save its document. Do NOT use it to score the opening. Use story_opening_review for that. Returns: audienceText for a prefix, checked synopsis options, or file findings and violation counts.`,
+        description: `Use it to read the selected scenario.md up to a pivotal choice before planning shots. With throughEvent and path, see only the actions and audible lines available to a first-time viewer. File checks without throughEvent validate scenario structure, cast, research and event prerequisites. For fast fiction inspect pacing.turns, longest waits, nested windows and echoes. Use pacingTiming to compare a measured cut. Use authoring on new or rewritten files. For an inline candidate, check storyStages alone before drafting. Supply promises, the resulting prose, its hook ID and ordered beats (functions, name, quote, turn). Send only reviewPackets[direction].audienceText to a fresh reader, then resubmit reading with the revision, readerId, five stage answers with 1-based beat and quote, the quoted cost and unresolved findings. Compare promiseCoverage with the blind account and record reading.promiseRead. Show handoffs[direction].presentation and save its document. Do NOT use it to score the opening. Use story_opening_review for that. Returns: audienceText for a prefix, checked synopsis options, or file findings and violation counts.`,
         inputSchema: {
             type: 'object', additionalProperties: false,
             properties: {
                 storyStages: { ...storyStagesProperty, description: 'Check the five properties before writing inline prose. Supply this alone.' },
                 path: { type: 'string', minLength: 1, description: 'Local candidates directory or its selected scenario.md. Supply one of path, storyStages or synopses.' },
+                pacingTiming: { type: 'object', additionalProperties: false, required: ['scenarioSha256', 'source', 'durationSeconds', 'ends'],
+                    description: 'With path alone, recheck a named edit against scenario-json.pacing using measured end seconds per event. Concurrent events share one end. Read pacing.scenarioSha256 first.',
+                    properties: { pacingRead: zodToJsonSchema(pacingReadSchema, { $refStrategy: 'none' }),
+                        editSha256: { type: 'string', pattern: '^[a-f0-9]{64}$' },
+                        spans: { type: 'array', description: 'Measured performances crossing several event boundaries, in seconds.',
+                            items: { type: 'object', additionalProperties: false, required: ['start', 'end'], properties: { start: { type: 'number', minimum: 0 }, end: { type: 'number', exclusiveMinimum: 0 } } } },
+                        views: { type: 'array', minItems: 1, description: 'Every actual edit in playback order, including inserts and same-angle jumps. Set continuous only for a split of an uninterrupted view. End is cumulative seconds.',
+                            items: { type: 'object', additionalProperties: false, required: ['view', 'end'], properties: {
+                                    view: { type: 'string', minLength: 1 }, end: { type: 'number', exclusiveMinimum: 0 }, shot: { type: 'string', minLength: 1 }, continuous: { type: 'boolean' }
+                                } } },
+                        scenarioSha256: { type: 'string', pattern: '^[a-f0-9]{64}$' }, source: { type: 'string', minLength: 1 },
+                        durationSeconds: { type: 'number', exclusiveMinimum: 0 }, ends: { type: 'object', additionalProperties: { type: 'number', exclusiveMinimum: 0 } } } },
                 throughEvent: { type: 'integer', minimum: 1, description: 'Audience-only read through this 1-based performance event in a single scenario.md, including simultaneous action. Use with path alone.' },
                 authoring: { type: 'boolean', description: 'Check a new or rewritten scenario against its selected synopsis, performed beats and primary hook.' },
                 format: { type: 'string', enum: ['shorts-9x16', 'youtube-long-16x9'], description: 'For inline synopses, return writing and shot practices for each selected hook factor in this format.' },

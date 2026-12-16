@@ -8,6 +8,8 @@ allowed-tools: ["mcp__social-flow__flow_session", "mcp__plugin_social-flow_socia
 
 # Generate Cut Videos
 
+On [paced boards](../storyboard/references/story-pacing.md) compare the compiled plan and selected take to the performed cue. Preserve the order of hearing, action and reaction. Report a missing cue, an early reveal or a changed speaker at the affected shot. Keep editorial clocks outside prompt text.
+
 ## Google Flow with Ego Lite
 
 For an explicit Flow request, use `flow_prepare` with `action: "inspect"`, the absolute episode, scene number and saved part or shot ID. Omit the filters to inspect all units. Report blocked shots with the affected role, line or timing. Keep pinned WAV files local. Flow presets cannot carry a sheet's selected sample. Never substitute a voice, drop a turn or dub a line. Require native sound and speech engine `none`.
