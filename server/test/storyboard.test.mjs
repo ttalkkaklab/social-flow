@@ -54,7 +54,7 @@ import { buildNativeImageBody } from '../dist/astra-genai-native-image.js';
 import { readImageMetadata } from '../dist/image-media.js';
 import editPlan from '../../skills/produce/references/edit-plan.js';
 import sceneParts from '../../skills/storyboard/references/scene-parts.js';
-import { setupProject, png, reviewedFixture, synopsisFixture, readFixture } from './workflow-fixture.mjs';
+import { setupProject, png, reviewedFixture, synopsisFixture, fictionRead } from './workflow-fixture.mjs';
 import { manageProject } from '../dist/project.js';
 import { manageWorkflow } from '../dist/production-workflow.js';
 import { createRequire } from 'node:module';
@@ -84,10 +84,10 @@ function finishStory(dir, primaryHookType = 'in_medias_res', hookFactors) {
   const plan = synopsisFixture({primaryHookType,hookFactors});
   writeFileSync(join(dir,'story-stages.json'),JSON.stringify(plan.option.storyStages));
   writeFileSync(join(dir,'synopsis.md'),plan.document);
-  const scenario = {primaryHookType,hookFactors,synopsisRevision:plan.revision,synopsisBeatEvents:['fare','gift'],beats:[{events:plan.events}]};
+  const scenario = {primaryHookType,hookFactors,synopsisRevision:plan.revision,synopsisBeatEvents:['fare','gift'],...plan.fiction};
   writeFileSync(join(dir, 'scenario.md'), '---\nversion: scenario-v2\ndirection: D1\n---\n```scenario-json\n' + JSON.stringify(scenario) + '\n```\n');
   const {storyRevision} = manageWorkflow({episode, action:'status'}).authoringStatus;
-  manageWorkflow({episode, action:'complete', authoringStage:'story', expectedRevision:storyRevision,decisionRead:readFixture(storyRevision)});
+  manageWorkflow({episode, action:'complete', authoringStage:'story', expectedRevision:storyRevision,decisionRead:fictionRead(storyRevision)});
 }
 
 const scene = (no, extra = {}) => ({ no, place: '작업실', time: '낮', event: '한 사건이 벌어진다', charge: { open: '-', close: '+' }, turn: '모르던 것을 알게 된다', ...extra });
@@ -417,6 +417,46 @@ describe('beat references through public shot edits', () => {
     assert.deepEqual(board.STORY.payoff,ref(1,2,probe.tts));
     assert.equal(board.SCENES[0].performance.at(-1).withGroup,2);
     assert.deepEqual(board.STORY.beats[0].start,{shot:1,event:3});
+  });
+
+  it('shot_dialogue carries the actual listener into a new story-first performance and keeps private IDs out of the audience export', async () => {
+    const dir=tmp(), id='s0001';
+    castFile(dir,['caller','driver']);
+    const shot={id,type:'points',scene:1,summary:'The caller reports the bay.',visual:{character:['caller']},narration:[]};
+    const win={STRUCTURE:structure([scene(1,{summary:'A voice directs the driver.'})]),SCENES:[shot],
+      STORY:{primaryHookType:'in_medias_res',hookContractVersion:1,authoring:'story-first'}};
+    writeFileSync(join(dir,'scenes.js'),serializeBoard(win));
+    const {storyPerformance}=createRequire(import.meta.url)('../../skills/storyboard/references/story-performance.js');
+    const {boardDirection}=createRequire(import.meta.url)('../../skills/_shared/episode-authoring/storyboard.js');
+    const save=async line=>{
+      const result=await ROUTES.shot_dialogue({path:dir,shots:[{id,lines:[line]}]});
+      assert.doesNotMatch(result.content[0].text,/NOT written/);
+      return readBoard(dir).win;
+    };
+    const line={id:'tell',speaker:'caller',to:'driver',delivery:'on_screen',tts:'Bay H21.'};
+    const board=await save({...line,audience:{speaker:'The voice',listener:'The passenger'}});
+    assert.equal(storyPerformance(board)[0].to,'driver');
+    const blind=storyPerformance(board,{audienceOnly:true});
+    assert.equal(blind[0].to,'The passenger');
+    assert.doesNotMatch(JSON.stringify(blind),/caller|driver/);
+    const changed=await save({...line,to:'unidentified'});
+    assert.notDeepEqual(boardDirection(board),boardDirection(changed));
+    assert.equal(storyPerformance(changed,{audienceOnly:true})[0].to,undefined);
+    const {assessKnowledge}=createRequire(import.meta.url)('../../skills/storyboard/references/story-knowledge.js');
+    const cue={key:'dial',kind:'action',text:'A private message shows H21.',witnesses:['caller'],privateDetails:['H21']};
+    const tell={key:'tell',kind:'dialogue',character:'caller',to:'driver',text:line.tts,requires:['dial'],
+      knowledge:{stance:'fact',unknown:'Whether the space is still clear.',evidence:[{source:'dial',via:'seen',quote:cue.text}]}};
+    const turn={key:'turn',kind:'action',character:'driver',text:'The driver turns into H21.',requires:['tell'],
+      knowledge:{stance:'fact',unknown:'Whether the gate will open.',evidence:[{source:'tell',via:'heard',quote:tell.text}]}};
+    const events=[cue,tell,turn];
+    const report=source=>assessKnowledge({kind:'fiction',cast:[{id:'caller'},{id:'driver'}],beats:[{events}]},{
+      board:{...source,STRUCTURE:structure([scene(1,{pictureBeats:events.map(e=>({key:e.key,scenarioEvents:[e.key]}))})]),
+        SCENES:[{id:'start',scene:1,pictureBeat:'dial',visual:{action:cue.text}},
+          {...source.SCENES[0],pictureBeat:'tell'},{id:'end',scene:1,pictureBeat:'turn',visual:{action:turn.text}}]}});
+    assert.deepEqual(report(board).findings,[]);
+    assert.ok(report(changed).findings.some(f=>f.code==='knowledge_placement'));
+    await assert.rejects(save({...line,to:'outsider'}),/cast_unknown/);
+    await assert.rejects(save({...line,delivery:'voiceover',voiceoverKind:'inner_thought'}),/voiceover/);
   });
 
   it('clears previous public roles and addressees when shot_dialogue changes the performer or delivery', async () => {

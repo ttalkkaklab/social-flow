@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { hash, digest } = require('./revision.js');
 const { synopsisProse, scenarioProse, scenarioDocument } = require('./story.js');
-const { boardDirection } = require('./storyboard.js');
+const { performanceRevision } = require('./storyboard.js');
 const { changedPrompts } = require('./prompt.js');
 const { savedSynopsis, readStoryStages, sameStoryStages } = require('./synopsis-plan.js');
 const tabs = require('./tabs.json');
@@ -32,11 +32,7 @@ function episodeAuthoring(dir, board = {}, saved = {}, {interactiveEvidence = fa
   const selectedPlan = reviewed?.option?.storyStages;
   const needsSynopsis = selectedPlan && !sameStoryStages(selectedPlan,storyStages);
   const storyRevision = draft && detail && !needsSynopsis ? digest([synopsis, scenario]) : null;
-  // Editing changes the duration covered by a pacing exception. Preserve older boards' signatures.
-  const paced = !!scenario && require('../../storyboard/references/story-pacing.js').hasPacing(scenario);
-  const playback = paced && board.SCENES?.length ?
-    [require('../../storyboard/references/story-pacing.js').playbackSettings(dir)] : [];
-  const boardRevision = board.SCENES?.length ? digest([storyRevision, boardDirection(board,{paced}),...playback]) : null;
+  const boardRevision = board.SCENES?.length ? performanceRevision(dir,board,storyRevision,scenario) : null;
   const storyComplete = !!storyRevision && saved.story === storyRevision;
   const boardComplete = storyComplete && !!boardRevision && saved.storyboard === boardRevision;
   const tab = boardComplete ? 'prompt' : storyComplete ? 'storyboard' : 'story';

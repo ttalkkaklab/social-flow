@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {digest} = require('./revision.js');
 const {readContract, scenarioPrerequisites} = require('../../storyboard/references/scenario-v2.js');
-const {boardDirection} = require('./storyboard.js');
+const {performanceRevision} = require('./storyboard.js');
 
 const list = value => Array.isArray(value) ? value : [];
 const text = value => typeof value === 'string' && /[\p{L}\p{N}]/u.test(value);
@@ -59,7 +59,7 @@ function history(dir, source, known) {
     const script = file(board,'scenes.js');
     if (script !== null) {
       const win = require('../scenes-vm.js').evaluateWindowScript(script);
-      const revision = digest([saved.story,boardDirection(win)]);
+      const revision = performanceRevision(board,win,saved.story,scenario);
       if (saved.storyboard && saved.storyboard !== revision) return;
       reports.push(coverage({...inputs,stage:'storyboard',revision,
         reading:saved.storyboard === revision ? saved.storyboardRead : undefined,
@@ -327,7 +327,7 @@ function episodeCoverage(dir, {board, scenario = file(dir,'scenario.md'), synops
       try { plans.scenarioBeatKeys(selected,scenario); } catch { stale = true; }
     }
     const storyRevision = digest([synopsis,scenario]);
-    const revision = board ? digest([storyRevision,boardDirection(board)]) :
+    const revision = board ? performanceRevision(dir,board,storyRevision,scenario) :
       draft ? storyRevision : selected?.packet?.revision || option?.reading?.revision;
     const reading = board ? saved?.storyboardRead : scenario ? saved?.storyRead : option?.reading;
     if (reading?.promiseRead && reading.revision === revision && ((board && saved?.storyboard !== revision) ||
