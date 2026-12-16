@@ -173,3 +173,9 @@ test('retired saved speech choices require explicit migration and keep historica
     assert.equal(settings.snapshotSettings(root, episode(root, 'after')).config.models.speech.model, 'eleven_v4');
   }
 });
+
+test('local Ideogram is saved with its catalog model and nothing else', () => {
+  assert.doesNotThrow(() => settings.validateModels({ image: { engine: 'ideogram-local', model: 'ideogram-4.6-dev' } }, true));
+  assert.throws(() => settings.validateModels({ image: { engine: 'ideogram-local' } }, true), /model is required/);
+  assert.throws(() => settings.validateModels({ image: { engine: 'ideogram-local', model: 'ideogram-4.6' } }, true), /Unsupported local Ideogram model/);
+});

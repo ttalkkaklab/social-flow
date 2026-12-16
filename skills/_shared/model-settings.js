@@ -13,7 +13,7 @@ const VIDEO_ENGINES = ['host', ...new Set(VIDEO_ADAPTERS.map(adapter => adapter.
 const ENGINES = {
   video: VIDEO_ENGINES,
   speech: ['none', 'gemini', 'elevenlabs', 'astra-genai', 'mlx-audio'],
-  image: ['host', 'gemini-image', 'gpt-image', 'zimage', 'mlx', 'astra-genai', 'astra-genai-native'],
+  image: ['host', 'gemini-image', 'gpt-image', 'zimage', 'ideogram-local', 'mlx', 'astra-genai', 'astra-genai-native'],
   music: ['ace', 'lyria', 'suno-api', 'elevenlabs', 'mlx', 'stable-audio-mlx', 'none'],
 };
 const RETIRED_ELEVENLABS_MODELS = ['eleven_multilingual_v2', 'eleven_v3', 'eleven_v3_conversational', 'eleven_flash_v2_5', 'eleven_turbo_v2_5'];
@@ -139,6 +139,8 @@ function validateModels(models, partial = false, allowRetired = false) {
         throw new Error('Image quality tiers are not supported by the selected adapter');
       }
       if (choice.engine === 'host' && choice.model !== 'host-managed') throw new Error('Host image model must be host-managed');
+      if (choice.engine === 'ideogram-local' && choice.model !== require('./image-catalog.json').ideogramLocal.model)
+        throw new Error('Unsupported local Ideogram model; consult image_catalog');
     }
     if (kind === 'video' && choice.operation !== undefined) {
       const keyframes = choice.operation === 'keyframe' && ['astra','astra-genai-desktop'].includes(choice.engine);

@@ -28,6 +28,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { blenderBin, config, mfluxZImageBin, mlxServeConfigured, qwen3AsrBin, snsTokenDir } from './config.js';
+import { ideogramConfigured } from './ideogram-local.js';
 import { enabledPlatforms } from './sns-client.js';
 import { localDesktopConfigured } from './ltx-desktop-local.js';
 const has = (v) => Boolean(v && v.length > 0);
@@ -91,6 +92,8 @@ export function capabilityStatus() {
                     note: 'astra_genai_text2img / astra_genai_edit — text, single-source img2img/inpaint, optional prompt expansion, 800-character prompt limit; gateway model availability requires verification' },
                 { provider: 'z-image (local, mflux)', configured: binOk(mfluxZImageBin()), needs: 'mflux on this machine',
                     note: 'image_local_generate — local text generation; saved image selection takes precedence' },
+                { provider: 'ideogram-local (Ideogram 4.6 Dev, mflux MLX)', configured: ideogramConfigured(), needs: '~/.config/social-flow/ideogram46.json with python and model paths',
+                    note: 'ideogram_local_generate · ideogram_local_edit — open weights on this Mac; non-commercial licence below US$1M revenue' },
                 { provider: 'gemini-image', configured: has(config.geminiApiKey), needs: 'GEMINI_API_KEY or GOOGLE_API_KEY',
                     note: 'Nano Banana generation and editing via the paid Gemini Interactions API.' },
                 { provider: 'gpt-image (OpenAI)', configured: has(config.openaiApiKey), needs: 'OPENAI_API_KEY',

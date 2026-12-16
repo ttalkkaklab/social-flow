@@ -454,3 +454,33 @@ test('Nano Banana uses saved models, hashes the ordered sources and settles only
   const second = f.plan('next',{},{reserveUsd:0.2});
   await assert.rejects(f.run(second,()=>assert.fail()),/image_budget_exceeded/);
 });
+
+test('a saved local Ideogram selection plans 4-step snapback edits, composes sheet pictures at 12 and runs through image_execute', async t => {
+  const { ROUTES } = await import('../dist/handlers.js');
+  const { imageCall } = await import('../dist/storyboard.js');
+  const f = fixture(t, { engine: 'ideogram-local', model: 'ideogram-4.6-dev' });
+  const source = path.join(f.dir, 'input.png'), face = path.join(f.dir, 'face.png');
+  fs.writeFileSync(source, png); fs.writeFileSync(face, png);
+  const call = imageCall({ directory: f.dir, assetId: 'shot-1', inputs: [source, face], width: 1088, height: 1920, prompt: 'Two people at a table',
+    outDir: path.join(f.dir, 'storyboard'), stem: 'shot', what: 'fixture' });
+  assert.equal(call.tool, 'ideogram_local_edit');
+  assert.deepEqual([call.args.steps, call.args.snapback, call.args.refImagePaths], [12, false, [face]]);
+  const edit = f.plan('edit-1', { imagePath: source, prompt: 'Make the cup blue' }, { operation: 'edit' });
+  assert.deepEqual([edit.tool, edit.args.steps, edit.args.snapback, edit.args.model], ['ideogram_local_edit', 4, true, 'ideogram-4.6-dev']);
+  const text = f.plan('text-1');
+  assert.equal(text.args.steps, 10);
+  await assert.rejects(f.run(text, () => assert.fail('must not dispatch')), /image_provider_unconfigured: Ideogram/);
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'ideogram-bin-')), model = path.join(bin, 'model');
+  fs.mkdirSync(model);
+  fs.writeFileSync(path.join(model, 'model_index.json'), JSON.stringify({ _class_name: 'Ideogram46Pipeline' }));
+  fs.writeFileSync(path.join(bin, 'python'), `#!${process.execPath}
+const fs = require('node:fs'); const r = JSON.parse(fs.readFileSync(0, 'utf8'));
+fs.writeFileSync(r.output, Buffer.from(${JSON.stringify(png.toString('base64'))}, 'base64'));
+console.log(JSON.stringify({ width: 1, height: 1 }));`, { mode: 0o755 });
+  Object.assign(process.env, { IDEOGRAM46_PYTHON: path.join(bin, 'python'), IDEOGRAM46_MODEL_PATH: model });
+  t.after(() => { delete process.env.IDEOGRAM46_PYTHON; delete process.env.IDEOGRAM46_MODEL_PATH; fs.rmSync(bin, { recursive: true, force: true }); });
+  const done = await ROUTES.image_execute({ directory: f.dir, planId: edit.id });
+  assert.ok(!done.isError, JSON.stringify(done.content));
+  assert.equal(done.structuredContent.status, 'completed');
+  assert.ok(fs.existsSync(edit.outputFile));
+});

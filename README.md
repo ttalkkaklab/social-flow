@@ -561,7 +561,7 @@ the whole projection rather than a bill that has already partly arrived.
 
 | Capability | Free / on-device | Paid | Costs money unless… |
 |---|---|---|---|
-| **Images** | `image_local_generate` — Z-Image Turbo via mflux, $0. Optional: `mlx_image_*` when MLX Core is running. Initial image setup recommends ASTRA GenAI (`astra-genai` / `z-image-turbo`); local mflux is an explicit alternative | `gpt_image_*` — OpenAI, per image by quality | …you accept no text in the frame. Local generation breaks Korean glyphs apart, so covers and any text-bearing frame need GPT Image or a host tool. The saved image model in `.social-flow/models.json` decides; nothing reroutes a frame on its own |
+| **Images** | `image_local_generate` — Z-Image Turbo via mflux, $0. Optional: `ideogram_local_*` (Ideogram 4.6 Dev open weights on this Mac) and `mlx_image_*` when MLX Core is running. Initial image setup recommends ASTRA GenAI (`astra-genai` / `z-image-turbo`); local mflux is an explicit alternative | `gpt_image_*` — OpenAI, per image by quality | …you accept no text in the frame. Local generation breaks Korean glyphs apart, so covers and any text-bearing frame need GPT Image or a host tool. The saved image model in `.social-flow/models.json` decides; nothing reroutes a frame on its own |
 | **Video** | deterministic HTML motion slides rendered locally with headless Chrome. Optional: `ltx_video_generate` (24fps, RAM-capped). Under Grok the CLI's own `image_to_video` is the setup-time recommendation (1–15 s, 720p ceiling, subscription allowance) | Seedance 2.x (ModelArk) per second · ASTRA GenAI (LTX) | …you use the HTML motion lane or the Grok host lane. The saved video model decides the paid engine. A channel can prohibit stills and still spend zero on generated video; Ken Burns does not count as true motion. mlx_video is not the default and is not on the Seedance face-policy table |
 | **Speech (TTS)** | Your own recording or local VoxCPM2 | Gemini TTS, gateway speech or ElevenLabs `eleven_v4` | Generate with the saved voice and record provenance. Local VoxCPM2 runs on Apple Silicon. |
 | **Transcription (STT)** | `stt_local_transcribe` — Qwen3-ASR via mlx, $0 (whisper.cpp fallback) | none | never — there is no paid STT path here |
@@ -865,10 +865,10 @@ social-flow/
 ├── mcp.json                     #   its stdio server entry
 ├── manifest.json                # Claude Desktop extension (.mcpb) manifest — .mcpbignore picks the contents
 ├── .mcp.json                    # internal MCP server registration (social-flow)
-├── server/                      # internal MCP server (TypeScript, stdio) — 197 tools
+├── server/                      # internal MCP server (TypeScript, stdio) — 199 tools
 │   └── src/
 │       ├── index.ts             # entry (publish/insights tools exposed per credential file)
-│       ├── tools.ts             # tool definitions — 197 tools, including voice auditions and opt-in acting review
+│       ├── tools.ts             # tool definitions — 199 tools, including voice auditions and opt-in acting review
 │       ├── handlers.ts          # zod validation + routing
 │       ├── sns-client.ts        # Threads·IG·FB·YouTube publish/comments
 │       ├── serp-client.ts       # SerpApi (key masking + response slimming)
@@ -876,6 +876,7 @@ social-flow/
 │       ├── datago-client.ts     # data.go.kr (search·detail·download·odcloud·standard open API)
 │       ├── image-client.ts      # OpenAI GPT Image generation
 │       ├── zimage-client.ts     # Z-Image Turbo on-device generation (mflux/MLX)
+│       ├── ideogram-local.ts    # Ideogram 4.6 Dev on-device generation and editing (mflux MLX port, Python worker)
 │       ├── mlx-serve-client.ts  # MLX Core / mlx-serve HTTP client (image·edit·music·video·3d)
 │       ├── qwen3-asr-client.ts  # Qwen3-ASR on-device STT (mlx-qwen3-asr CLI)
 │       ├── seedance-client.ts   # Seedance 2.x — t2v·i2v·reference (BytePlus ModelArk)
@@ -951,7 +952,7 @@ channel's tone, theme and pinned character voice IDs (the speech model itself is
 
 <a id="mcp-tools"></a>
 
-## MCP tool surface (197 tools)
+## MCP tool surface (199 tools)
 
 `project_manage`: options · status · init · update · episode. Local project setup
 with genre, models, style, ratio, format and SNS records; no generation or publishing.
@@ -980,6 +981,7 @@ platform gate and stay listed without tokens — the YouTube scout needs
 | Open data | `datago_file_fetch` / `datago_api_call` | odcloud · apis.data.go.kr (auth key + **per-API usage application** required) |
 | Image routing | `image_catalog` / `image_plan` / `image_execute` / `image_status` | Saved image selection, model-specific capability checks, atomic cost reservations, duplicate protection and measured output receipts. [Routing contract](skills/_shared/image-routing.md). Host execution stays external. |
 | Image generation | `image_local_generate` | Z-Image Turbo on-device via mflux (**no API key, no network, no billing — a $0 choice for the saved image model**; initial image setup recommends ASTRA GenAI; local mflux is an explicit alternative. Needs Apple Silicon + `uv tool install --python 3.12 mflux`; first call downloads 31GB of weights. No text inside images — Korean jamo break up) |
+| Image generation | `ideogram_local_generate` / `ideogram_local_edit` | Ideogram 4.6 Dev open weights on this Mac through the mflux MLX port (**no API key, no network, no bill**; select `{"engine":"ideogram-local","model":"ideogram-4.6-dev"}`). Configure `~/.config/social-flow/ideogram46.json` with the venv `python` and the weights `model` directory. Steps default to 10 for text, 4 with snapback for a one-source edit and 12 without snapback when references are added; `shot_image` and sheet panels always compose at 12. About 35 GB peak memory. Weights are non-commercial unless the business earns under US$1M a year. Use GPT Image 2 for readable text |
 | Image generation | `mlx_image_generate` / `mlx_image_edit` | MLX Core / mlx-serve on loopback (**no vendor bill**. Optional local lane — initial image setup recommends ASTRA GenAI. Inspect actual Hangul. Model-specific edit/variation/alpha contracts apply. Fail closed if :11234 is down; this plugin never launches the app. `brew install --cask mlx-core`) |
 | Gemini images | `gemini_image_text2img` / `gemini_image_img2img` | Select `gemini-image` for Nano Banana 3, 2.1, 2, 2 Lite or Pro. Generate a PNG or edit from ordered inputs. Nano Banana 3 also offers transparency and upscaling to 8K. [Models, prices and API examples](docs/research/2026-12-13-gemini-media/). |
 | Image generation | `gpt_image_text2img` / `gpt_image_img2img` | OpenAI GPT Image (OPENAI_API_KEY — **saved selection takes precedence**: model-dependent sizes, up to 16 references, mask inpainting, usage receipts; GPT Image 2 transparent output is preview) |
@@ -1134,6 +1136,7 @@ works.
 | `MLX_SERVE_API_KEY` | mlx_* on a non-loopback bind | — | Optional bearer. Loopback needs no key unless the server was started with `--api-key-strict` |
 | `SNS_TOKEN_DIR` | | `~/.config/social-flow` | Root directory for SNS credentials |
 | `MFLUX_ZIMAGE_BIN` | image_local_generate | `~/.local/bin/mflux-generate-z-image-turbo` | Local Z-Image executable |
+| `IDEOGRAM46_PYTHON` / `IDEOGRAM46_MODEL_PATH` | ideogram_local_* | `~/.config/social-flow/ideogram46.json` | Venv python with the mflux Ideogram 4.6 port, and the converted weights directory; override the saved file |
 | `BLENDER` | blender_* | auto-resolved (Blender.app, PATH) | Blender executable or app bundle for the previz tools |
 | `YOUTUBE_API_KEY` | youtube_topic_scout | — | YouTube Data API key (public stats; the OAuth client covers publishing) |
 | `SOCIAL_FLOW_YT_CHUNK_MB` | youtube_publish | `8` | Resumable-upload chunk size |
