@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { buildGeminiImageBody, geminiImageSchema, geminiEditSchema } from './gemini-image.js';
 import { geminiJson } from './gemini-media.js';
 import { mlxImageFamily } from './image-models.js';
+import { ideogramConfigured } from './ideogram-local.js';
 import { assertSelection } from './adapter-parameters.js';
 import { IMAGE_ADAPTERS, parseImageArgs } from './image-registry.js';
 import { imageQuote, imageUsageUsd } from './image-pricing.js';
@@ -50,6 +51,8 @@ function environment(tool) {
         throw new Error('image_provider_unconfigured: ASTRA_GENAI_API_KEY');
     if (engine === 'mlx' && !mlxServeConfigured())
         throw new Error('image_provider_unconfigured: MLX Core');
+    if (engine === 'ideogram-local' && !ideogramConfigured())
+        throw new Error('image_provider_unconfigured: Ideogram 4.6 Dev (~/.config/social-flow/ideogram46.json)');
     if (engine === 'zimage') {
         const bin = mfluxZImageBin();
         const found = bin.includes(path.sep) ? fs.existsSync(bin) : (process.env.PATH || '').split(path.delimiter).some(dir => fs.existsSync(path.join(dir, bin)));

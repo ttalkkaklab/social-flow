@@ -260,7 +260,7 @@ export function priceOf(tool, args = {}) {
             return { key: null, quantity: null, note: `No flat price for ${family} quality ${quality}; the provider usage receipt is authoritative` };
         return { key: `image.gpt-image-2.${quality}`, quantity: num(args.n, 1) };
     }
-    if (tool === 'image_local_generate') {
+    if (tool === 'image_local_generate' || tool === 'ideogram_local_generate' || tool === 'ideogram_local_edit') {
         return { key: 'image.local', quantity: num(args.n, 1) };
     }
     if (tool === 'mlx_image_generate' || tool === 'mlx_image_edit') {
@@ -386,5 +386,5 @@ export function isBillableTool(tool) {
         tool.startsWith('music_') ||
         tool.startsWith('suno_generate') ||
         tool.startsWith('mlx_') || Boolean(localVideoStrategy(tool)) ||
-        tool === 'image_local_generate');
+        tool === 'image_local_generate' || tool.startsWith('ideogram_local_'));
 }

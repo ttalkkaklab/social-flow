@@ -46,6 +46,7 @@ import * as serp from './serp-client.js';
 import * as stock from './stock-client.js';
 import * as sns from './sns-client.js';
 import * as zimage from './zimage-client.js';
+import * as ideogram from './ideogram-local.js';
 import * as blender from './blender-bridge.js';
 import * as storyboard from './storyboard.js';
 import * as mlx from './mlx-serve-client.js';
@@ -75,6 +76,14 @@ function seedancePreflightError(report) {
 }
 function text(message, isError = false) {
     return { content: [{ type: 'text', text: message }], isError };
+}
+/** The worker has exited when this reports, so a failure leaves nothing running. */
+function ideogramResult(result) {
+    if (!result.success)
+        return { ...text(`Ideogram 4.6 Dev (local) failed: ${result.error}`, true), terminal: true };
+    return text(`Image generated locally with Ideogram 4.6 Dev (MLX).\n\nFile: ${result.imagePath}\nSize: ${result.width}x${result.height}\n` +
+        `Steps: ${result.steps}\nSeed: ${result.seed}\nPictures sent: ${result.pictures}${result.pictures ? ` (snapback ${result.snapback ? 'on' : 'off'})` : ''}\n` +
+        `Generation time: ${result.elapsedSeconds}s`);
 }
 /** Generated-image response — base64 image block + summary text block. */
 function imageResult(message, base64Data, mimeType) {
@@ -822,6 +831,8 @@ export const ROUTES = {
             `Size: ${result.width}x${result.height}\nSteps: ${result.steps}\nSeed: ${result.seed ?? 'random'}\n` +
             `Quantization: ${result.quantize}-bit\nGeneration time: ${result.elapsedSeconds}s`);
     },
+    ideogram_local_generate: async (args) => ideogramResult(await ideogram.generateIdeogramImage(parseArgs(ideogram.ideogramGenerateSchema, args))),
+    ideogram_local_edit: async (args) => ideogramResult(await ideogram.generateIdeogramImage(parseArgs(ideogram.ideogramEditSchema, args))),
     mlx_image_generate: async (args) => {
         const request = parseArgs(mlx.mlxImageGenerateSchema, args);
         const result = await mlx.generateMlxImage(request);

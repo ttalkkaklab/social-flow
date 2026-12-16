@@ -50075,7 +50075,7 @@ var transitionDirections = { l2r: "left to right", r2l: "right to left", u2d: "t
 var cutSentences = /* @__PURE__ */ new Set([
   ...Object.values(transitions),
   "hard cut to the next camera setup",
-  ...Object.values(transitionDirections).flatMap((side) => ["whip-pan ", "push the frame "].map((move) => move + side + " into the next view"))
+  ...Object.values(transitionDirections).flatMap((side2) => ["whip-pan ", "push the frame "].map((move) => move + side2 + " into the next view"))
 ]);
 var timeValue = String.raw`(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen)`;
 var shotSeconds = String.raw`(?:${timeValue}\s*(?:seconds?|secs?)|${timeValue}\s+s|1?\d(?:\.\d+)?s)\b`;
@@ -50871,7 +50871,7 @@ var genaiSceneSchema = external_exports.object({
       if (new Set(clips).size !== clips.length) issue("Use distinct source and motion clips.");
       if (clips.length + pictures + args.cast.filter((member) => member.voicePath).length > 12) issue("H3 edits take at most 12 inputs including the source clip.");
       if (args.numInferenceSteps !== void 0 && args.numInferenceSteps < 8) issue("H3 edits take 8..50 inference steps.");
-      if ([width, height].some((side) => side < 256 || side > 2048 || side % 32) || width * height > 1032192)
+      if ([width, height].some((side2) => side2 < 256 || side2 > 2048 || side2 % 32) || width * height > 1032192)
         issue("H3 edits need sides in 256..2048 on a 32-pixel grid and at most 1032192 pixels.");
     }
     if (args.cast.filter((member) => member.voicePath).length > 2) issue("H3 scene mode takes two voices. This scene exceeds the model voice limit.");
@@ -54670,7 +54670,7 @@ var genaiImageToVideoSchema = textVideoFields.extend({
   validatePins(args.keyframes, true, end, length, ctx);
   if (Number(args.imageUri !== void 0) + Number(args.imagePath !== void 0) !== 1) issue("Supply exactly one imageUri or imagePath");
   if (args.lastFrameUri != null && args.lastFramePath !== void 0) issue("Supply at most one lastFrameUri or lastFramePath");
-  if (args.skipStage2 && args.resolution.split("x").some((side) => Number(side) % 4))
+  if (args.skipStage2 && args.resolution.split("x").some((side2) => Number(side2) % 4))
     issue("skipStage2 requires sides divisible by four for an even half-size output");
   if (!args.references) {
     if (args.referenceStrength !== void 0 || args.referenceFrames !== void 0 || args.skipStage2 !== void 0)
@@ -55544,7 +55544,7 @@ function priceOf(tool, args = {}) {
       return { key: null, quantity: null, note: `No flat price for ${family} quality ${quality}; the provider usage receipt is authoritative` };
     return { key: `image.gpt-image-2.${quality}`, quantity: num(args.n, 1) };
   }
-  if (tool === "image_local_generate") {
+  if (tool === "image_local_generate" || tool === "ideogram_local_generate" || tool === "ideogram_local_edit") {
     return { key: "image.local", quantity: num(args.n, 1) };
   }
   if (tool === "mlx_image_generate" || tool === "mlx_image_edit") {
@@ -55826,6 +55826,43 @@ var geminiImageSchema = geminiTextFields.superRefine(checkGeminiImage);
 var geminiEditSchema = geminiEditFields.superRefine(checkGeminiImage);
 var imageId = external_exports.string().regex(/\S/).optional();
 
+// src/ideogram-local.ts
+import { homedir as homedir2 } from "node:os";
+import { isAbsolute, join as join6 } from "node:path";
+var IDEOGRAM_MODEL = "ideogram-4.6-dev";
+var IDEOGRAM_TEXT_STEPS = 10;
+var IDEOGRAM_EDIT_STEPS = 4;
+var IDEOGRAM_COMPOSE_STEPS = 12;
+var IDEOGRAM_MAX_INPUTS = 10;
+var side = external_exports.number().int().min(256).max(2048).refine((v) => v % 16 === 0, "width/height must be a multiple of 16 (9:16 is 1088x1920)");
+var steps = external_exports.number().int().min(1).max(50);
+var common7 = {
+  prompt: external_exports.string().min(1).max(32e3),
+  seed: external_exports.number().int().min(0).max(2 ** 31 - 1).optional(),
+  model: external_exports.literal(IDEOGRAM_MODEL).optional(),
+  outputPath: external_exports.string().optional(),
+  filename: bareFilenameSchema("image").optional()
+};
+var ideogramGenerateSchema = external_exports.object({
+  ...common7,
+  width: side.default(1024),
+  height: side.default(1024),
+  steps: steps.default(IDEOGRAM_TEXT_STEPS)
+});
+var ideogramEditSchema = external_exports.object({
+  ...common7,
+  imagePath: external_exports.string().min(1),
+  refImagePaths: external_exports.array(external_exports.string().min(1)).max(IDEOGRAM_MAX_INPUTS - 1).optional(),
+  width: side.optional(),
+  height: side.optional(),
+  steps: steps.optional(),
+  snapback: external_exports.boolean().optional()
+}).refine((args) => args.width === void 0 === (args.height === void 0), "Pass width and height together, or neither to keep the first picture's size").transform((args) => {
+  const local3 = !args.refImagePaths?.length;
+  return { ...args, steps: args.steps ?? (local3 ? IDEOGRAM_EDIT_STEPS : IDEOGRAM_COMPOSE_STEPS), snapback: args.snapback ?? local3 };
+});
+var CONFIG = join6(homedir2(), ".config/social-flow/ideogram46.json");
+
 // src/astra-genai-image.ts
 var genaiImageSchema = external_exports.object({
   model: external_exports.string().min(1),
@@ -56070,6 +56107,8 @@ var IMAGE_ADAPTERS = Object.freeze({
   gpt_image_text2img: { engine: "gpt-image", operation: "text", schema: text2ImageSchema },
   gpt_image_img2img: { engine: "gpt-image", operation: "edit", schema: img2ImgSchema },
   image_local_generate: { engine: "zimage", operation: "text", schema: zimageGenerateSchema },
+  ideogram_local_generate: { engine: "ideogram-local", operation: "text", schema: ideogramGenerateSchema },
+  ideogram_local_edit: { engine: "ideogram-local", operation: "edit", schema: ideogramEditSchema },
   mlx_image_generate: { engine: "mlx", operation: "text", schema: mlxImageGenerateSchema },
   mlx_image_edit: { engine: "mlx", operation: "edit", schema: mlxImageEditSchema }
 });
@@ -56124,13 +56163,13 @@ var authorizationSchema = external_exports.object({
 import { createHash as createHash6, randomUUID as randomUUID5 } from "node:crypto";
 import { existsSync as existsSync6, mkdirSync as mkdirSync3, readFileSync as readFileSync8, renameSync as renameSync3, statSync as statSync8, unlinkSync as unlinkSync2, writeFileSync as writeFileSync6 } from "node:fs";
 import * as nodeModule5 from "node:module";
-import { basename as basename6, dirname as dirname6, join as join6, relative, resolve as resolve5 } from "node:path";
+import { basename as basename6, dirname as dirname6, join as join7, relative, resolve as resolve5 } from "node:path";
 import { fileURLToPath as fileURLToPath7 } from "node:url";
 var PLUGIN_ROOT = resolve5(dirname6(fileURLToPath7(import.meta.url)), "..", "..");
-var REFERENCES_DIR = join6(PLUGIN_ROOT, "skills", "storyboard", "references");
-var CONTRACT_FILE = join6(REFERENCES_DIR, "structure-contract.js");
-var CHECK_SCENES_FILE = join6(REFERENCES_DIR, "check-scenes.js");
-var CHECK_SCENARIO_FILE = join6(REFERENCES_DIR, "check-scenario.js");
+var REFERENCES_DIR = join7(PLUGIN_ROOT, "skills", "storyboard", "references");
+var CONTRACT_FILE = join7(REFERENCES_DIR, "structure-contract.js");
+var CHECK_SCENES_FILE = join7(REFERENCES_DIR, "check-scenes.js");
+var CHECK_SCENARIO_FILE = join7(REFERENCES_DIR, "check-scenario.js");
 var runtimeFile = fileURLToPath7(import.meta.url);
 var runtimeModuleSha256 = createHash6("sha256").update(readFileSync8(runtimeFile)).digest("hex");
 var runtimeLoadedAt = (/* @__PURE__ */ new Date()).toISOString();
@@ -56141,10 +56180,10 @@ function contract() {
   return contractCache;
 }
 function cameraContract() {
-  return loadFromHere2(join6(REFERENCES_DIR, "production-mode.js"));
+  return loadFromHere2(join7(REFERENCES_DIR, "production-mode.js"));
 }
 function techniqueContract() {
-  return loadFromHere2(join6(REFERENCES_DIR, "film-techniques.js"));
+  return loadFromHere2(join7(REFERENCES_DIR, "film-techniques.js"));
 }
 var techniqueSelectionSchema = external_exports.array(external_exports.object({
   id: nonEmptyTechniqueId(),
@@ -56160,14 +56199,14 @@ function nonEmptyTechniqueId() {
   return external_exports.string().trim().min(1).describe("Stable id from storyboard_read techniqueCatalog");
 }
 function motionThemeContract() {
-  return loadFromHere2(join6(REFERENCES_DIR, "motion-graphics.js"));
+  return loadFromHere2(join7(REFERENCES_DIR, "motion-graphics.js"));
 }
 function motionGraphicTypes() {
-  const registry = loadFromHere2(join6(REFERENCES_DIR, "motion-graphics.js"));
+  const registry = loadFromHere2(join7(REFERENCES_DIR, "motion-graphics.js"));
   return Object.keys(registry.TYPES);
 }
 function renderPurposes() {
-  const routing = loadFromHere2(join6(REFERENCES_DIR, "render-routing.js"));
+  const routing = loadFromHere2(join7(REFERENCES_DIR, "render-routing.js"));
   return Object.keys(routing.PURPOSES);
 }
 var tuple = (list) => external_exports.enum(list);
@@ -56196,7 +56235,7 @@ function vocabAtLoad() {
   }
 }
 function hookContract() {
-  return loadFromHere2(join6(REFERENCES_DIR, "opening-hook.js"));
+  return loadFromHere2(join7(REFERENCES_DIR, "opening-hook.js"));
 }
 var primaryHookTypeIds = (() => {
   try {
@@ -56305,7 +56344,7 @@ var sceneRenderSchema = external_exports.object({
   purpose: tuple(renderPurposeIds).optional().describe("Viewer purpose. Use live_action for a performance or motion_explanation for an abstract diagram."),
   reason: nonEmpty2.optional().describe("Director\u2019s explanation of what the chosen medium shows the viewer.")
 }).strict().describe("Choose the scene medium. Include the viewer purpose and a visible reason when explaining the choice. Content-only outlines may defer it.");
-var renderRouting = () => loadFromHere2(join6(REFERENCES_DIR, "render-routing.js"));
+var renderRouting = () => loadFromHere2(join7(REFERENCES_DIR, "render-routing.js"));
 function sceneRenderShots(win, forStorage = false) {
   return renderRouting().sceneRenderShots(win, forStorage) ?? [];
 }
@@ -56615,7 +56654,7 @@ var storyboardApplySchema = external_exports.object({
 function scenesPath(target) {
   const abs = resolve5(target);
   if (basename6(abs) === "scenes.js") return abs;
-  return join6(abs, "scenes.js");
+  return join7(abs, "scenes.js");
 }
 function readBoard(target, source) {
   const file2 = scenesPath(target);
@@ -56838,7 +56877,7 @@ var shotDialogueSchema = external_exports.object({
   }).strict()).min(1)
 }).strict();
 var choice = external_exports.object({ id: nonEmpty2, reason: nonEmpty2 }).strict();
-var shotViewContract = () => loadFromHere2(join6(REFERENCES_DIR, "shot-view.js"));
+var shotViewContract = () => loadFromHere2(join7(REFERENCES_DIR, "shot-view.js"));
 var shotViewSchema = external_exports.custom().superRefine((view, ctx) => {
   const issues = shotViewContract().validate(view);
   for (const message of issues) ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message });
@@ -56939,7 +56978,7 @@ var scenarioCheckResultSchema = external_exports.object({
 // src/speech.ts
 import { createHash as createHash7, randomUUID as randomUUID6 } from "node:crypto";
 import { readFileSync as readFileSync9, writeFileSync as writeFileSync7, renameSync as renameSync4, mkdirSync as mkdirSync4, existsSync as existsSync7 } from "node:fs";
-import { basename as basename7, dirname as dirname7, resolve as resolve6, join as join7, relative as relative2 } from "node:path";
+import { basename as basename7, dirname as dirname7, resolve as resolve6, join as join8, relative as relative2 } from "node:path";
 import * as nodeModule7 from "node:module";
 import { execFileSync as execFileSync6 } from "node:child_process";
 
@@ -57596,7 +57635,7 @@ function manageSpeech(args, options = {}) {
     }
     const work = resolve6(dirname7(file2), "../.work/speech-history");
     mkdirSync4(work, { recursive: true });
-    const backup = join7(work, revision + ".js");
+    const backup = join8(work, revision + ".js");
     if (!existsSync7(backup)) writeFileSync7(backup, before);
     const nextSource = serializeBoard(win, header);
     if (hash(readFileSync9(file2)) !== revision) throw new Error("Storyboard changed during speech edit");
