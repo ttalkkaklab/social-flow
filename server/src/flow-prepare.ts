@@ -80,7 +80,7 @@ function turnsFor(card:Shot, scene:Scene, blockers:Set<string>) {
 
 function checkMedia(card:Shot, scene:Scene, blockers:Set<string>) {
   for (const d of [scene.videoDirection,card.videoDirection] as Array<Partial<Scene['videoDirection']>>) {
-    if (d?.sourceVideoPath || d?.motionReferencePaths?.length) blockers.add('motion_reference_unsupported');
+    if (d?.sourceVideoPath) blockers.add('motion_reference_unsupported');
     if (d?.audio) blockers.add('supplied_audio_unsupported');
   }
   if (card.sound?.audioSource!=='video') blockers.add('native_sound_required');
@@ -92,7 +92,7 @@ function checkMedia(card:Shot, scene:Scene, blockers:Set<string>) {
 // Keep authored words and quoted inscriptions separate from editor mentions.
 // These are review nodes only. A text label never proves a remote selection.
 function previewPrompt(card:Shot, scene:Scene, template:string, plan:CameraPlan|undefined, inputs:Inputs,
-                       turns:ReturnType<typeof turnsFor>, blockers:Set<string>) {
+                       turns:ReturnType<typeof turnsFor>, blockers:Set<string>, localBlocking=false) {
   if (!template.trim()) { blockers.add('prompt_required'); return null; }
   let prompt = template;
   const script = turns.map(t=>t.words);
@@ -108,7 +108,7 @@ function previewPrompt(card:Shot, scene:Scene, template:string, plan:CameraPlan|
           if (moment?.pictureNeed==='opening') return 'Start';
           const row = inputs.find(i=>i.role==='guide' && Array.isArray(i.detail?.momentIds) && i.detail.momentIds.includes(id));
           return row && '{'+row.slot+'}';
-        });
+        },localBlocking);
         prompt += '\n'+states;
       }
       checkOrderedStates(card,prompt);
@@ -156,7 +156,7 @@ function previewPrompt(card:Shot, scene:Scene, template:string, plan:CameraPlan|
   return {template,nodes,rendered};
 }
 
-export function prepareFlow(args:unknown) {
+export function prepareFlow(args:unknown, localBlocking=false) {
   const query = inspect.parse(args);
   const files = localSources(query.episode);
   const file = join(files.directory,'scenes.js');
@@ -173,7 +173,7 @@ export function prepareFlow(args:unknown) {
   const video = load('../../skills/storyboard/references/shot-video.js');
   const {suppliedFootage} = load('../../skills/storyboard/references/render-routing.js');
   const shotBoard:boolean = video.isShotVideo(board);
-  const inputsFor = flowInputs(files,board);
+  const inputsFor = flowInputs(files,board,localBlocking);
   const snapshot = files.optional(join(files.base,'.work/model-settings.json')) as
     {config?:{models?:{speech?:{engine?:string}}}}|undefined;
   const savedSpeechEngine = snapshot?.config?.models?.speech?.engine ?? null;
@@ -209,7 +209,7 @@ export function prepareFlow(args:unknown) {
           const turns = turnsFor(c,scene,issues);
           const sources = inputsFor(c,scene,shotBoard,turns.map(t=>t.speaker ?? ''),issues);
           const camera = plans.find(p=>p.sceneNo===scene.no && p.part===c.id);
-          const prompt = shotBoard ? previewPrompt(c,scene,c.videoDirection?.prompt ?? '',camera,sources.inputs,turns,issues) : null;
+          const prompt = shotBoard ? previewPrompt(c,scene,c.videoDirection?.prompt ?? '',camera,sources.inputs,turns,issues,localBlocking) : null;
           let length = null;
           try { length = timing(c,scene,story?.language,edit.find(e=>cards[e.card]===c)?.handle,true,issues); }
           catch (e) { issues.add(code(e,'performance_invalid')); }
@@ -230,7 +230,7 @@ export function prepareFlow(args:unknown) {
       }
       checkMedia(card,owner,blockers);
       const turns = turnsFor(card,owner,blockers);
-      const {inputs,linkedProps} = inputsFor(card,owner,shotBoard,turns.map(t=>t.speaker ?? ''),blockers);
+      const {inputs,linkedProps,heights} = inputsFor(card,owner,shotBoard,turns.map(t=>t.speaker ?? ''),blockers);
       const extra = inputs.some(i=>!['start','end','voice'].includes(i.role));
       if (extra) blockers.add('exact_start_extra_inputs');
       if (inputs.some(i=>i.role==='end')) blockers.add('pilot_end_unsupported');
@@ -246,7 +246,13 @@ export function prepareFlow(args:unknown) {
         } catch (e) { blockers.add(code(e,'shot_run_invalid')); }
       }
       const plan = plans.find(p=>p.sceneNo===scene.no && p.part===part);
-      const prompt = previewPrompt(card,owner,direction?.prompt ?? '',plan,inputs,turns,blockers);
+      const prompt = previewPrompt(card,owner,direction?.prompt ?? '',plan,inputs,turns,blockers,localBlocking);
+      if (prompt && heights.length>1) {
+        const text='Standing heights on shared ground: '+heights.map(h=>h.id+' '+h.cm+' cm').join(', ')+
+          '. Preserve relative size through changes of pose and distance.\n';
+        prompt.nodes.unshift({kind:'text',text});
+        prompt.rendered=text+prompt.rendered;
+      }
       const detail = {...base,openingRequirement:'exact_start',operation:'frames',
         requiresIngredients:extra || !!turns.length, inputs, linkedProps, turns, length, prompt,
         sound:{audioSource:card.sound?.audioSource,diegetic:card.sound?.diegetic,opening:card.openingSound},

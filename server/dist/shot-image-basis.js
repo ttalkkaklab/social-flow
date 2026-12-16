@@ -36,7 +36,7 @@ export function sceneImageDirection(win, shot, frame = 'start') {
     // These words also enter the image basis, so a picture made before its phase reads as stale.
     const phase = frame === 'start' && actionPhase(shot, scene);
     if (phase)
-        words.push(load('../../skills/storyboard/references/action-exchanges.js').IMAGE_WORDS[phase.phase]);
+        words.push(load('../../skills/storyboard/references/action-exchanges.js').phaseWords(scene, phase.phase, 'image'));
     return words.join(' ');
 }
 export function actionPhase(shot, scene) {

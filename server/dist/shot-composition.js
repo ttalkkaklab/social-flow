@@ -15,12 +15,17 @@ export const momentSchema = z.object({
     visible: z.string().trim().min(1).describe('The visible state at this instant in English, in the same continuous view.'),
     pictureNeed: z.enum(['opening', 'required', 'optional', 'none']),
     caption: z.string().trim().min(1).optional().describe('Short local-language description below this reference, in performance order.'),
+    readWindow: z.object({
+        start: z.number().finite().nonnegative(), end: z.number().finite().positive()
+    }).strict().refine(w => w.end > w.start, 'End the visible interval after its start.')
+        .optional().describe('Seconds in the untrimmed shot during which the audience must see this evidence. Editorial review only. Concurrent evidence may overlap.'),
     referenceUse: z.enum(['composition', 'pose']).optional().describe('Use pose for a body state from another angle. Only a composition can establish framing.'),
     sourceShotId: z.string().regex(/^s\d{4,}$/).optional(), sourceMomentId: id.optional(),
 }).strict();
 export const momentsSchema = z.array(momentSchema).min(1);
 export const boundaryBeforeSchema = z.object({
     kind: z.enum(['scene_start', 'setup_cut', 'time_cut', 'editorial_cut', 'duration_cut']),
+    keepCutReason: z.string().trim().min(1).optional().describe('For a short continuous exchange, name evidence a shared view would conceal or a production limit that requires this cut.'),
     reason: z.string().trim().min(1),
 }).strict();
 export const guideHeading = 'Keep one uninterrupted shot. Follow these states in order without cuts: ';
@@ -39,11 +44,11 @@ function momentLayouts(card) {
     return new Map((card.visual?.guideFrames ?? []).flatMap((g, i) => layouts[i] && g.momentIds?.length ? [[g.momentIds[0], layouts[i]]] : []));
 }
 /** A performance cue survives even when it uses no picture and the author supplies a separate action. */
-export function orderedStates(card, labelFor) {
+export function orderedStates(card, labelFor, localPoses = false) {
     const layouts = momentLayouts(card);
     return guideHeading + (card.moments ?? []).map((moment, i) => {
         const label = labelFor?.(moment.id);
-        if (labelFor && !label && ['opening', 'required'].includes(moment.pictureNeed))
+        if (labelFor && !label && (moment.pictureNeed === 'opening' || moment.pictureNeed === 'required' && !localPoses))
             throw new Error('moment_image_unbound: ' + card.id + '/' + moment.id);
         const role = label && moment.referenceUse === 'pose' ? ' (pose only, keep the opening camera and setting)' : '';
         const layout = layouts.get(moment.id);
@@ -137,8 +142,20 @@ export function checkSourceCoverage(beats, ctx) {
             ctx.addIssue({ code: 'custom', message: 'Missing final words of locked sentence ' + id });
 }
 const storedSources = z.array(z.object({ sourceSpeech: sourceSpeechSchema.optional() })).superRefine(checkSourceCoverage);
-function runIssues(scene, cards, language) {
-    const issues = shotComposition().sceneIssues(scene, cards, language, true);
+function runIssues(scene, cards, story, timings) {
+    const issues = shotComposition().sceneIssues(scene, cards, story?.language, true, timings);
+    const exchanges = reference('../../skills/storyboard/references/action-exchanges.js');
+    const issue = exchanges.sceneIssue(scene, cards, story);
+    if (issue)
+        issues.push({ level: 'bad', code: issue.code, where: 'scene ' + scene.no, what: issue.what });
+    if (exchanges.staged(scene)) {
+        for (const card of cards) {
+            if (!shotComposition().phases(scene, card).length || card.shot?.cameraWork?.technique !== 'camera.static')
+                continue;
+            issues.push({ level: 'warn', code: 'action_camera_review', where: card.id ?? 'scene ' + scene.no,
+                what: 'Check the held view against a moving alternative. Verify both performances, relative size and the visible consequence without sound.' });
+        }
+    }
     const coverage = storedSources.safeParse(scene.pictureBeats ?? []);
     if (!coverage.success)
         for (const problem of coverage.error.issues)
@@ -236,7 +253,7 @@ export function bindShotDraft(board, card, prior, before) {
         card.videoPromptBasis = basis;
     }
 }
-export function checkShotRun(board, sceneNo, shotId) {
+export function checkShotRun(board, sceneNo, shotId, timings) {
     const load = nodeModule.createRequire(import.meta.url);
     load('../../skills/storyboard/references/shot-video.js').assertVersion(board);
     if (!shotComposition().composed(board))
@@ -247,11 +264,12 @@ export function checkShotRun(board, sceneNo, shotId) {
     const cards = (board.SCENES ?? []).filter(c => c.scene === sceneNo);
     if (shotId && !cards.some(card => card.id === shotId))
         throw new Error('scene_shot_required: choose a shot in scene ' + sceneNo);
-    const issues = runIssues(scene, cards, board.STORY.language);
+    const issues = runIssues(scene, cards, board.STORY, timings);
+    const contract = load('../../skills/storyboard/references/structure-contract.js');
+    issues.push(...contract.continuityReviews(board, sceneNo, timings));
     const blocking = issues.find(row => row.level === 'bad' || row.code === 'shot_time_unknown' && (!shotId || row.where === shotId));
     if (blocking)
         throw new Error(blocking.what);
-    const contract = load('../../skills/storyboard/references/structure-contract.js');
     for (const [index, card] of cards.entries()) {
         if (!card.moments || shotId && card.id !== shotId)
             continue;
@@ -275,7 +293,7 @@ export function withMomentGuides(card) {
     }
     return { ...card, visual };
 }
-export function compositionPreview(board, boardSha256, sceneNo, draft) {
+export function compositionPreview(board, boardSha256, sceneNo, draft, timings) {
     const scene = board.STRUCTURE?.scenes.find(s => s.no === sceneNo);
     if (!scene)
         throw new Error('moment_missing: unknown scene ' + sceneNo);
@@ -283,7 +301,7 @@ export function compositionPreview(board, boardSha256, sceneNo, draft) {
     const stored = (board.SCENES ?? []).filter(c => c.scene === sceneNo && !['outro', 'broll'].includes(c.type));
     const cards = draft?.map(withMomentGuides) ?? stored;
     const current = shotComposition().composed(board);
-    const issues = current || draft ? runIssues(scene, cards, language) : [];
+    const issues = current || draft ? runIssues(scene, cards, board.STORY, timings) : [];
     const contract = reference('../../skills/storyboard/references/structure-contract.js');
     const video = reference('../../skills/storyboard/references/shot-video.js');
     video.assertVersion(board);
@@ -298,6 +316,10 @@ export function compositionPreview(board, boardSha256, sceneNo, draft) {
             if (speaker)
                 issues.push(speaker);
         }
+    if (current) {
+        const reviewed = draft ? { ...board, SCENES: (board.SCENES ?? []).filter(s => s.scene !== sceneNo).concat(cards) } : board;
+        issues.push(...contract.continuityReviews(reviewed, sceneNo, timings));
+    }
     const findings = issues.map(row => ({ code: row.code, message: row.what,
         scope: row.where === 'scene ' + sceneNo ? 'scene' : 'shot', shotId: row.where, momentId: row.momentId }));
     const groups = cards.map((card, index) => {

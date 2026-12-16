@@ -50242,6 +50242,8 @@ var referenceContinuitySchema = external_exports.object({
   "Reference continuity groups must end at increasing card numbers."
 );
 var sceneVideoDirectionSchema = external_exports.object({
+  actionPace: external_exports.enum(["continuous", "authored"]).optional(),
+  actionKind: external_exports.enum(["directed", "collision", "solo", "sustained", "noncontact", "ensemble", "stillness"]).optional(),
   stagedAction: external_exports.boolean().optional().describe("Set true for a fight, chase, sports play or other staged contact, and plan each exchange in pictureBeats as start, change and reaction with action {exchange, phase}. Version 2 keeps the phases on one shot with distinct required moment pictures when the camera continues within 14 seconds. Legacy boards give each phase its own shot and picture. Every new scene requires a decision. Set false when no contact is staged."),
   referenceContinuity: referenceContinuitySchema.optional().describe("For scene-based gateway H3 requests, plan the endpoint compositions, visible bridge and story beats before shot images. Shot video keeps these on each shot."),
   durationSeconds: external_exports.number().finite().positive().optional().describe("Total generation time for this scene or part, across its ordered shots."),
@@ -50269,7 +50271,7 @@ var sceneVideoDirectionSchema = external_exports.object({
   sound: sceneText.optional().describe("Room tone or sound from an essential action."),
   camera: sceneText.optional().describe("Scene camera rule on older boards. Use directionDefaults.cameraPolicy for new work.")
 }).strict();
-var shotVideoDirectionSchema = sceneVideoDirectionSchema.pick({ prompt: true, emotion: true, sound: true }).partial().strict();
+var shotVideoDirectionSchema = sceneVideoDirectionSchema.pick({ prompt: true, emotion: true, sound: true, motionReferencePaths: true }).partial().strict();
 function openingPrompt(prompt, positions = [], imageLabel = (index) => "Image " + index) {
   if (!positions.length) return prompt;
   const header = positions.map(({ character, images, position }) => {
@@ -50315,6 +50317,10 @@ var momentSchema = external_exports.object({
   visible: external_exports.string().trim().min(1).describe("The visible state at this instant in English, in the same continuous view."),
   pictureNeed: external_exports.enum(["opening", "required", "optional", "none"]),
   caption: external_exports.string().trim().min(1).optional().describe("Short local-language description below this reference, in performance order."),
+  readWindow: external_exports.object({
+    start: external_exports.number().finite().nonnegative(),
+    end: external_exports.number().finite().positive()
+  }).strict().refine((w) => w.end > w.start, "End the visible interval after its start.").optional().describe("Seconds in the untrimmed shot during which the audience must see this evidence. Editorial review only. Concurrent evidence may overlap."),
   referenceUse: external_exports.enum(["composition", "pose"]).optional().describe("Use pose for a body state from another angle. Only a composition can establish framing."),
   sourceShotId: external_exports.string().regex(/^s\d{4,}$/).optional(),
   sourceMomentId: id.optional()
@@ -50322,6 +50328,7 @@ var momentSchema = external_exports.object({
 var momentsSchema = external_exports.array(momentSchema).min(1);
 var boundaryBeforeSchema = external_exports.object({
   kind: external_exports.enum(["scene_start", "setup_cut", "time_cut", "editorial_cut", "duration_cut"]),
+  keepCutReason: external_exports.string().trim().min(1).optional().describe("For a short continuous exchange, name evidence a shared view would conceal or a production limit that requires this cut."),
   reason: external_exports.string().trim().min(1)
 }).strict();
 var nonEmpty = external_exports.string().trim().min(1);
@@ -55856,6 +55863,21 @@ var videoApproveSchema = external_exports.object({
   auto: external_exports.boolean().optional().describe("true: the user approves every shot's video from now on; false: ask before each shot again"),
   request: external_exports.string().trim().min(1).describe("The user's own words that gave this approval")
 }).strict().refine((input) => input.planIds !== void 0 || input.auto !== void 0, "name planIds or auto").refine((input) => !input.extraAttempt || input.planIds?.length === 1 && input.auto === void 0, "An extra attempt requires explicit approval for one plan.").refine((input) => input.attemptNumber === void 0 || input.extraAttempt === true, "Use attemptNumber with extraAttempt:true for one named plan.");
+var observation = external_exports.string().trim().min(8).max(800);
+var actionReviewSchema = external_exports.object({
+  verdict: external_exports.enum(["pass", "revise"]),
+  mutedPlayback: external_exports.literal(true),
+  soundPlayback: external_exports.literal(true),
+  startFrame: external_exports.number().int().nonnegative(),
+  changeFrame: external_exports.number().int().nonnegative(),
+  reactionFrame: external_exports.number().int().nonnegative(),
+  initiator: observation,
+  counterpart: observation,
+  weight: observation,
+  scale: observation,
+  camera: observation,
+  sound: observation
+}).strict();
 
 // src/gemini-image.ts
 var GEMINI_IMAGE_MODELS = [

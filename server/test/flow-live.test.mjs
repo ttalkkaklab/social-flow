@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash,randomUUID} from 'node:crypto';
-import {drive} from '../../skills/generate-cut-videos/references/flow-live.mjs';
+import {drive,restoreMotionTile,insertedTile} from '../../skills/generate-cut-videos/references/flow-live.mjs';
 
 test('observation can see progress without a video ID but never guesses between results or across a changed gallery',async()=>{
   const project=randomUUID(),original=randomUUID(),name='QA',account='test@example.invalid';
@@ -70,4 +70,77 @@ test('the unsaved character form must belong to the bound account and project be
   }
   assert.deepEqual(await open({}),{id:proof.path.split('/').at(-1),key:proof.key});
   assert.equal(clicks.filter(c=>c.includes(item.name)).length,1);
+});
+
+test('an opaque motion thumbnail requires the original media ID on the bound edit page',async()=>{
+  const project=randomUUID(),account='owner@example.invalid',origin='https://flow.google.com',name='QA';
+  const identity={origin,project,account,name};
+  const binding={project,name,account:createHash('sha256').update(account).digest('hex')};
+  const item={name:'sf-0123456789abcdef01234567.mp4',id:randomUUID(),sha256:'a'.repeat(64)};
+  const job={action:'sync',binding,stop:'/does-not-exist/STOP',items:[item]};
+  const row={name:item.name.slice(0,-4),type:'video',id:null};
+  const path='/project/'+project+'/edit/'+randomUUID();
+  const run=async changes=>{
+    const replies=[identity,identity,[row],identity,{origin,path,ids:[item.id],...changes},identity];
+    let open=false;
+    return drive({url:async()=>origin+(open?path:'/project/'+project),
+      evaluate:async()=>replies.shift(),waitForFunction:async()=>{},waitForSelector:async()=>{},
+      click:async()=>{open=!open;}},job);
+  };
+  assert.deepEqual((await run({})).items,[{id:item.id,sha256:item.sha256,uploaded:false}]);
+  await assert.rejects(run({ids:[randomUUID()]}),/remote_media_changed/);
+  for(const change of [{ids:[]},{ids:[item.id,item.id]},{path:path.replace(project,randomUUID())}])
+    await assert.rejects(run(change),/motion_unverified/);
+});
+
+test('a playing motion tile restores the gallery once within the same project',async()=>{
+  const project=randomUUID(),name='QA',account='test@example.invalid';
+  const binding={project,name,account:createHash('sha256').update(account).digest('hex')};
+  const run=async(playing,after=project)=>{
+    const identity={origin:'https://flow.google.com',project,name,account};
+    const replies=[playing,identity,{...identity,project:after},identity];
+    const clicks=[];
+    await restoreMotionTile({evaluate:async()=>replies.shift(),click:async s=>clicks.push(s),
+      waitForFunction:async()=>{},waitForSelector:async()=>{}},{binding,stop:'/does-not-exist/STOP'},'sf-'+('a'.repeat(24)));
+    return clicks;
+  };
+  assert.deepEqual(await run(false),[]);
+  assert.deepEqual(await run(true),['button[aria-label="이미지"]','button[aria-label="전체 미디어"]']);
+  await assert.rejects(run(true,randomUUID()),/binding_changed/);
+});
+
+test('conditional activation rejects stale text, changed price, gallery and lost focus before a single click', async t=>{
+  const {editorBoundary}=await import('../../skills/generate-cut-videos/references/flow-live.mjs');
+  const button={click(){clicks++;}};
+  const account={ariaLabel:'Google (user@example.invalid)',getClientRects:()=>[1]};
+  let clicks=0, text='Reviewed', focused=true, tiles=[];
+  const doc={hasFocus:()=>focused,body:{innerText:'생성 시 42 크레딧'},
+    querySelectorAll:q=>q.includes('contenteditable')?[{getClientRects:()=>[1],children:[{innerText:text}]}]:
+      q.includes('생성 시작')?[button]:q.includes('@')?[account]:q==='flow-grid-tile-container'?tiles:[],
+    querySelector:q=>q.includes('수정 가능한')?{value:'Film'}:q.includes('생성 시작')?button:null};
+  for(const [key,value] of Object.entries({document:doc,location:{origin:'https://flow.google.com',pathname:'/project/one'}})){
+    const old=Object.getOwnPropertyDescriptor(globalThis,key);
+    t.after(()=>old?Object.defineProperty(globalThis,key,old):delete globalThis[key]);
+    Object.defineProperty(globalThis,key,{configurable:true,value});
+  }
+  const guard={model:null,chosen:[],account:account.ariaLabel,expected:editorBoundary(null),credits:42,project:'one',name:'Film',expiresAt:Date.now()+60000};
+  guard.revision=editorBoundary(guard);
+  assert.equal(typeof guard.revision,'string');
+  assert.equal(editorBoundary({...guard,model:'different'}),false);
+  assert.equal(editorBoundary({...guard,chosen:[['x2']]}),false);
+  text='Changed';assert.equal(editorBoundary(guard),false);
+  text='Reviewed';assert.equal(editorBoundary({...guard,credits:41}),false);
+  focused=false;assert.equal(editorBoundary(guard),false);
+  focused=true;tiles=[{ariaLabel:'extra',querySelector:()=>null}];assert.equal(editorBoundary(guard),false);
+  assert.equal(clicks,0);
+  tiles=[];assert.equal(editorBoundary(guard),true);assert.equal(clicks,1);
+});
+
+test('a repeated Flow title requires an unambiguous insertion, even after earlier duplicates',()=>{
+  const find=(old,now)=>insertedTile([...old],[...now].map(id=>({type:'video',id})));
+  assert.equal(find('abc','cabc'),0);
+  assert.equal(find('cabc','cabac'),3);
+  assert.equal(find('abc','abbc'),-1);
+  assert.equal(find('abc','cacb'),-1);
+  assert.equal(find('abc','acdd'),-1);
 });

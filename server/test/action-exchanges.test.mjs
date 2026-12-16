@@ -83,3 +83,13 @@ test('parts and split hints keep an exchange whole', () => {
   assert.deepEqual(action.missingShots(plan, deck.slice(0,3)), ['strike reaction (fall)']);
   assert.deepEqual(action.phaseOf(plan, deck[2]), {exchange:'strike', phase:'change', beat:'land', opening:'land opening'});
 });
+
+test('continuous action carries movement across exchanges without adding a rest',()=>{
+ const s=scene(strike);
+ assert.match(action.actionLead(s),/Dynamic, fast-paced action/);
+ s.videoDirection.prompt='A breath of silence separates the two exchanges.';
+ assert.equal(action.sceneIssue(s,[]).code,'action_pace_conflict');
+ s.videoDirection.actionPace='authored';
+ assert.equal(action.actionLead(s),'');
+ assert.equal(action.sceneIssue(s,[]),undefined);
+});

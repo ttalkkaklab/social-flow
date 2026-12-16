@@ -394,7 +394,7 @@
     /\b(?:shot|setup|angle)\s*(?:no\.?\s*|#\s*)?(?:0*[2-9]|0*[1-9]\d+|two|three|four|five|six|seven|eight|nine|ten)\b/gi,
     /\b(?:shot|setup|angle|view|camera)\s*[b-z](?=\s*[\]:.)–—-])/gi,
     /\b(?:two|three|four|five|six|seven|eight|nine|ten|multiple|several|both|paired|consecutive|successive|alternating|series of|sequence of|set of|pair of|[2-9]|\d{2,})(?:[ -]+[\w-]+){0,4}[ -]+(?:shots|takes|setups|views|angles|framings|perspectives|inserts|close[- ]?ups)\b/gi,
-    /\b(?:next|new|another|second|different|separate|following|alternate|additional)\s+(?:[\w-]+[ \t]+){0,4}(?:shot|setup)\b|\bseparate (?:camera )?(?:view|angle)\b/gi,
+    /\b(?:next|new|another|(?<!\d[-– ])second|different|separate|following|alternate|additional)\s+(?:[\w-]+[ \t]+){0,4}(?:shot|setup)\b|\bseparate (?:camera )?(?:view|angle)\b/gi,
     returnCamera,
     /\b(?:cut[ -]?aways?|inter[ -]?cut(?:s|ting)?|montage|shots?[ \t/–—-]+reverse[ \t/–—-]+shots?|split[ -]screen|match[ -]dissolve)\b/gi,
     /\b(?:a|the|another|new|next|second|separate)\s+(?:reverse[ -](?:angle|shot|view)|cutaway|insert (?:shot|view)|different camera angle)\b/gi,

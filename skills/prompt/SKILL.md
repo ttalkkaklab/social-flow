@@ -3,10 +3,12 @@ name: prompt
 description: >
   Writes shot image and video prompts from a directed board. Stops at text. Use for 프롬프트, image prompt drafts or video prompt revisions, including older scene and part drafts.
 argument-hint: "[episode] [shot, scene or part] [image or video]"
-allowed-tools: ["mcp__social-flow__scene_camera_review", "mcp__plugin_social-flow_social-flow__scene_camera_review", "Read", "Agent", "mcp__social-flow__prompt_read", "mcp__plugin_social-flow_social-flow__prompt_read", "mcp__social-flow__prompt_write", "mcp__plugin_social-flow_social-flow__prompt_write", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow"]
+allowed-tools: ["mcp__social-flow__action_inspect", "mcp__plugin_social-flow_social-flow__action_inspect", "mcp__social-flow__action_review", "mcp__plugin_social-flow_social-flow__action_review", "mcp__social-flow__scene_camera_review", "mcp__plugin_social-flow_social-flow__scene_camera_review", "Read", "Agent", "mcp__social-flow__prompt_read", "mcp__plugin_social-flow_social-flow__prompt_read", "mcp__social-flow__prompt_write", "mcp__plugin_social-flow_social-flow__prompt_write", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow"]
 ---
 
 # Prompt · 프롬프트
+
+For every channel and video model, [preserve the requested action](../storyboard/references/action-direction.md#preserve-the-requested-action). Run `action_inspect` on the episode and again on the resolved plan. Use `action_review` to verify signed evidence for protected stages. Hold on any issue. Keep previz local by default.
 
 For a [paced board](../storyboard/references/story-pacing.md#direct-the-performance-and-sound), check each `performances` cue in the final provider text and the dialogue direction after compression. In the shot action, direct the speaker's immediate tactic and the listener's visible choice. Keep the writer's private motive, clocks, reader notes and payoff out of the request. Check the compiled wording preserves the triggering line, who speaks it and when the listener moves.
 

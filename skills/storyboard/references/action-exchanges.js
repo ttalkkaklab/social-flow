@@ -17,6 +17,20 @@ const VIDEO_WORDS = {
   change: 'This shot opens on the instant of contact, as its composition picture shows.',
   reaction: 'This shot opens after the contact, on its visible result, as its composition picture shows.',
 };
+function phaseWords(scene,phase,medium) {
+  const kind=scene?.videoDirection?.actionKind;
+  if (!['noncontact','solo','sustained','ensemble','stillness'].includes(kind))
+    return (medium==='image'?IMAGE_WORDS:VIDEO_WORDS)[phase];
+  const event={
+    start:'the cue that starts the action',
+    change:kind==='sustained'?'the visible change while the interaction continues':'the decisive change in the subject’s state',
+    reaction:kind==='ensemble'?'the group response at the intended instant':'the visible consequence, allowing the response to overlap the change',
+  }[phase];
+  return (medium==='image'?'Show ':'This shot opens on ')+event+'.';
+}
+const conflicts = /\b(?:their momentum meets|both bodies (?:visibly )?(?:jolt|recoil) together|(?:collide|crash|bump) (?:with|into) (?:each other|one another)|stumbles? under (?:his|her|its|their) own weight|falls? (?:on (?:his|her|its|their) own|for no reason))\b|서로\s*(?:부딪|부딫)|제\s*무게에\s*(?:넘어|비틀)/iu;
+const prose = value => String(value ?? '').replace(/"[^"]*"|“[^”]*”|「[^」]*」/gu,' ');
+const eventKinds = ['directed','collision','solo','sustained','noncontact','ensemble','stillness'];
 const main = card => card && card.type !== 'broll' && card.type !== 'outro';
 const planned = scene => (scene?.pictureBeats ?? []).filter(beat => beat?.action);
 
@@ -138,7 +152,7 @@ function directionTexts(scene, cards) {
     ...(scene?.pictureBeats ?? []).map(beat => beat?.opening),
     ...[scene?.videoDirection, ...(scene?.parts ?? []).map(part => part?.videoDirection)]
       .flatMap(direction => [direction?.emotion, direction?.action, direction?.sound, direction?.prompt, ...continuity(direction)]),
-    ...cards.filter(main).flatMap(card => [card.shot?.videoDesign?.action, card.shot?.videoDesign?.before, card.shot?.videoDesign?.after,
+    ...cards.filter(main).flatMap(card => [card.videoDirection?.prompt, ...(card.moments ?? []).map(m => m?.visible), card.shot?.videoDesign?.action, card.shot?.videoDesign?.before, card.shot?.videoDesign?.after,
       card.visual?.video?.promptSource?.action, card.visual?.video?.prompt, card.visual?.action, card.timeline?.action, card.sound?.diegetic,
       ...(card.visual?.guideFrames ?? []).map(frame => frame?.picture)]),
   ].filter(value => typeof value === 'string' && value.trim());
@@ -148,10 +162,28 @@ function directionTexts(scene, cards) {
  * What a board write may not introduce on a generated scene, as {code, what}. A scene that already
  * reads this way keeps writing and is reported: its pictures and takes may exist.
  */
+function actionLead(scene) {
+  const d=scene?.videoDirection;
+  if(!d || d.actionPace==='authored' || d.actionKind==='stillness' ||
+    !(d.actionPace==='continuous' || d.actionKind==='directed' || staged(scene))) return '';
+  return 'Dynamic, fast-paced action. Carry each reaction straight into the next movement in real time.';
+}
+function paceConflict(scene,words) {
+  if(!actionLead(scene))return false;
+  return words.some(w=>/\b(?:a breath of silence|pause between (?:the )?(?:moves|exchanges)|hold (?:that |the )?(?:exact )?pose to the end|waits? for (?:the )?next move|slowly loses height)\b|공방 사이에?\s*(?:한 호흡의 )?정적|끝까지 자세를 유지/iu.test(prose(w)));
+}
 function sceneIssue(scene, cards, story) {
+  if(paceConflict(scene,directionTexts(scene,cards)))
+    return {code:'action_pace_conflict',what:'Connect the visible responses without an inserted delay. Use authored pacing only for a deliberate timing instruction.'};
   if (!scene || scene.render?.mode && scene.render.mode !== 'generated_video') return;
   const issue = (code, detail) => ({code, what:`${code}: scene ${scene.no} ${detail}`});
-  const decision = staged(scene), oneTake = scene.videoDirection?.oneTake;
+  const kind=scene.videoDirection?.actionKind;
+  if(kind!=='collision' && directionTexts(scene,cards).some(value=>conflicts.test(prose(value))))
+    return issue('action_changed','substitutes shared motion or an independent fall for the cause. Restore the source action and response. Only an intentional accident uses actionKind collision.');
+  const continuous = story?.shotVideoVersion===2 && cards.filter(main).length===1 && cards.find(main)?.moments?.length;
+  const decision = staged(scene), oneTake = scene.videoDirection?.oneTake && !continuous;
+  const interval = ['noncontact','solo','sustained','ensemble','stillness'].includes(scene.videoDirection?.actionKind);
+  if(interval && !planned(scene).length && decision !== undefined) return;
   const takeWords = 'is one uninterrupted take, which cannot hold the start, change and reaction shots of an action. Remove oneTake, or set videoDirection.stagedAction false when no contact is staged.';
   if (planned(scene).length) {
     if (oneTake) return issue('action_one_take', takeWords);
@@ -262,7 +294,7 @@ function advice(scene, cards) {
   return lines;
 }
 
-const api = {PHASES, IMAGE_WORDS, VIDEO_WORDS, exchanges, staged, actionWords, directionTexts, sceneIssue, undecided, orderProblem, introduced, phaseOf,
+const api = {actionLead,paceConflict,eventKinds,conflicts,prose,phaseWords, PHASES, IMAGE_WORDS, VIDEO_WORDS, exchanges, staged, actionWords, directionTexts, sceneIssue, undecided, orderProblem, introduced, phaseOf,
   missingShots, spans, exchangeAt, safeStart, partProblem, coverage, advice};
 if (typeof module === 'object' && module.exports) module.exports = api;
 else root.ACTION_EXCHANGES = api;

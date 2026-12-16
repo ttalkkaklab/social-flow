@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { atomicJson, canonicalPath, replaceBoardFile } from './routing-files.js';
+import { sceneVideoTiming } from './video-routing.js';
 import { checkShotRun } from './shot-composition.js';
 import { sceneDurationFindings } from './video-routing.js';
 import { requireReadyProject } from './project.js';
@@ -256,9 +257,10 @@ export function manageWorkflow(raw: unknown) {
               ['motion_html','data_graph','character_html','object_html','editorial_html','stock_video'].includes(shot.shot?.render?.mode) && shot.summary?.trim();
             if (!directed) gaps.push('shot ' + shot.id + ' needs its framing or graphic direction');
           }
+          const timings = sceneVideoTiming(board,episode);
           for (const scene of board.STRUCTURE?.scenes ?? []) {
             const cards = shots.filter((shot:{scene?:number}) => shot.scene === scene.no);
-            checkShotRun(board,scene.no);
+            checkShotRun(board,scene.no,undefined,timings);
             gaps.push(...shared('../../skills/storyboard/references/scene-direction.js').cameraPlanProblems(scene,cards,true,(board.STORY?.sceneCameraVersion ?? 0) >= 1));
           }
           // A shot-video board is directed once every generated shot states its camera work.

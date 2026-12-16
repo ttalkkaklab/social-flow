@@ -719,7 +719,9 @@ export function promptHolder(before, after, sceneNo, part) {
 export function bindScenePrompt(scene, cards, plan, prompt) {
     if (plan.issue)
         throw new Error(plan.issue);
-    const bound = sceneVideoDirectionSchema.shape.prompt.unwrap().parse(bindDraftCamera(prompt, plan.shots));
+    const pace = actionExchanges().actionLead(scene);
+    const draft = pace && !prompt.includes(pace) ? pace + '\n' + prompt : prompt;
+    const bound = sceneVideoDirectionSchema.shape.prompt.unwrap().parse(bindDraftCamera(draft, plan.shots));
     assertCameraPrompt(scene, cards, bound, plan.part);
     if (cards.length === 1 && cards[0].moments?.length)
         checkContinuousPrompt(bound, (cards[0].narration ?? []).map(line => line.tts ?? ''));
@@ -799,7 +801,7 @@ export function readStoryboard(args) {
         }
     });
     if (shotComposition().composed(win))
-        result.shotCompositions = win.STRUCTURE?.scenes.map(scene => ({ sceneNo: scene.no, ...compositionPreview(win, sha256, scene.no) }));
+        result.shotCompositions = win.STRUCTURE?.scenes.map(scene => ({ sceneNo: scene.no, ...compositionPreview(win, sha256, scene.no, undefined, sceneTimings) }));
     const boundaryPreview = { ...win, STORY: { ...win.STORY, shotBoundaryVersion: 1 } };
     const cameraDirection = loadFromHere(join(REFERENCES_DIR, 'scene-direction.js'));
     const cameraAdvice = cameraDirection.cameraAdvice(win);
@@ -1847,6 +1849,8 @@ export function applyPatch(win, patch, opts = {}) {
                 findings.push({ level: 'bad', code: 'shot_camera_work', where: String(shot.id),
                     what: 'shot_camera_work: ' + shot.id + ' states its own camera work, which belongs to a shot-video board. Raise this board with story_scene shotVideoVersion: 1, or direct the move in the scene\'s cameraMoves.' });
     }
+    if (win.STORY?.actionPolicyVersion === 1 && next.STORY?.actionPolicyVersion !== 1)
+        findings.push({ level: 'bad', code: 'action_policy_version', where: 'STORY', what: 'Keep the independent action policy on this board.' });
     if (win.STORY?.actionDecisionVersion === 1 && next.STORY?.actionDecisionVersion !== 1)
         findings.push({ level: 'bad', code: 'action_decision_version', where: 'STORY', what: 'Keep actionDecisionVersion on a board whose scenes state their stagedAction decision.' });
     // Reasoned holds, micro moves and unset beats change what an unlisted beat means, so a board opts in once.
@@ -1879,7 +1883,7 @@ export function applyPatch(win, patch, opts = {}) {
         findings.push(...contract().sceneBoundaryFindings(next, timings));
         // A write refuses only an unreadable board and the story order (user directive 2026-10-31); storyboard_check
         // runs every other rule on request. A story outline may hold sequences and scenes before its first shot story.
-        findings.push(...contract().executionCheck(next, opts.outline || patch.draft).filter((f) => shots.length || !opts.outline || f.where !== 'board'));
+        findings.push(...contract().executionCheck(next, opts.outline || patch.draft, timings).filter((f) => shots.length || !opts.outline || f.where !== 'board'));
         // Preserve existing issues on older boards. A continuous shot can carry several complete lines, but only one camera run.
         const held = new Set((win.SCENES ?? []).flatMap((shot, i) => [contract().shotSentenceFinding(win, shot, i),
             contract().shotBoundaryFinding(win, shot, i)]).map(f => f && f.code + ' ' + f.where));
@@ -2478,7 +2482,7 @@ export function previewShotComposition(input) {
         }
         return card;
     });
-    return compositionPreview(win, sha256, input.sceneNo, draft);
+    return compositionPreview(win, sha256, input.sceneNo, draft, sceneVideoTiming(win, timingEpisode(scenesPath(input.path))));
 }
 const emptyStructure = () => ({ version: STRUCTURE_VERSION, sequences: [], scenes: [] });
 function readOutline(path) {
@@ -2512,7 +2516,7 @@ function writeOutline(path, sha256, win, structure, shots, language, opening, ho
     const takesLanguage = !!language && story?.language === undefined && !written;
     const editorial = { ...(opening ? { opening } : {}), ...(titlePlan ? { titlePlan } : {}) };
     const globals = story ? (takesLanguage || opening || titlePlan ? { STORY: { ...story, ...(takesLanguage ? { language } : {}), ...editorial } } : undefined) : {
-        STORY: { version: 'story-v2', authoring: 'story-first', ...(!written ? { sceneCameraVersion: 2, shotBoundaryVersion: 1, scenePlaceVersion: 1, pictureCoverageVersion: 1, scenarioContinuityVersion: 1, actionDecisionVersion: 1 } : {}), ...(speech ? { language: speech } : {}), ...editorial },
+        STORY: { version: 'story-v2', authoring: 'story-first', ...(!written ? { sceneCameraVersion: 2, shotBoundaryVersion: 1, scenePlaceVersion: 1, pictureCoverageVersion: 1, scenarioContinuityVersion: 1, actionDecisionVersion: 1, actionPolicyVersion: 1 } : {}), ...(speech ? { language: speech } : {}), ...editorial },
         ...(handoff?.FORMAT && win.FORMAT === undefined ? { FORMAT: handoff.FORMAT } : {}),
         ...(handoff?.PRODUCTION && win.PRODUCTION === undefined ? { PRODUCTION: handoff.PRODUCTION } : {}),
         // A type that applies clichés by default starts with an open record, so each write says it is undecided
@@ -4327,7 +4331,7 @@ export function shotImageRequest(args) {
     const card = cards[shotIndex(cards, args.id, 'shot_image')];
     const owner = win.STRUCTURE?.scenes.find(scene => scene.no === card.scene);
     if (owner)
-        checkShotRun(win, owner.no, card.id);
+        checkShotRun(win, owner.no, card.id, sceneVideoTiming(win, timingEpisode(scenesPath(args.path))));
     // Every phase needs an owner before drawing an exchange.
     const unshot = owner ? actionExchanges().missingShots(owner, cards.filter(member => member.scene === owner.no)) : [];
     if (unshot.length)
@@ -4381,7 +4385,7 @@ export function shotImageRequest(args) {
     const phase = actionExchanges().phaseOf(owner, card);
     if (phase && frame === 'start')
         request.warnings.push({ level: 'warn', code: 'action_phase_check', where: args.id,
-            what: `action_phase_check: ${args.id} is the ${phase.phase} of the exchange "${phase.exchange}". Before completing, compare the picture with: ${actionExchanges().IMAGE_WORDS[phase.phase]}` });
+            what: `action_phase_check: ${args.id} is the ${phase.phase} of the exchange "${phase.exchange}". Before completing, compare the picture with: ${actionExchanges().phaseWords(owner, phase.phase, 'image')}` });
     if (adoptRole === 'scene_start' || adoptRole === 'shot_reference') {
         const opening = pictureOpening(card, owner);
         const source = card.pictureSources?.[adoptRole];

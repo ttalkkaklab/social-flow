@@ -56,6 +56,7 @@ export function localSources(episode:string) {
     const kind = data.subarray(0,8).toString('hex') === '89504e470d0a1a0a' ? 'png'
       : data.subarray(0,3).toString('hex') === 'ffd8ff' ? 'jpg'
       : signature === 'RIFF' && type === 'WEBP' ? 'webp'
+      : data.toString('ascii',4,8)==='ftyp' && /^(isom|iso[2-9]|mp4[12]|avc1)$/.test(type) ? 'mp4'
       : signature === 'RIFF' && type === 'WAVE' ? 'wav' : 'unknown';
     const result = {path:relative(channel,path),sha256:hash(data),size:data.length,kind};
     seen.set(path,result);
@@ -65,13 +66,13 @@ export function localSources(episode:string) {
 }
 
 type Sources = ReturnType<typeof localSources>;
-type Role = 'start'|'end'|'guide'|'face'|'outfit'|'background'|'prop'|'voice'|'reference';
+type Role = 'start'|'end'|'guide'|'face'|'outfit'|'background'|'prop'|'voice'|'motion'|'reference';
 interface Input {
   role:Role; owner:string; slot:string; detail?:Row; problem?:string;
   source?:ReturnType<Sources['inspect']>; alias?:string;
 }
 
-export function flowInputs(files:Sources, board:Board) {
+export function flowInputs(files:Sources, board:Board, localBlocking=false) {
   const doc = object(board.SB_DOC);
   const cast = entries(files.optional('cast.json')?.characters);
   const people = entries(doc.characters), locations = entries(doc.locations), props = entries(doc.props);
@@ -79,6 +80,7 @@ export function flowInputs(files:Sources, board:Board) {
     if (!card.id) throw new Error('shot_id_required');
     const shotId = card.id;
     const inputs:Input[] = [];
+    const heights:{id:string;cm:number}[]=[];
     const v = object(card.visual), frames = object(v.frames);
     const guides = list(v.guideFrames).map(object);
     const opening = guides.find(g=>ids(g.triggers).includes('opening'));
@@ -91,7 +93,7 @@ export function flowInputs(files:Sources, board:Board) {
         const source = files.inspect(word(file));
         input.source = source;
         if (expected && source.sha256 !== expected) throw new Error('source_changed');
-        if (role === 'voice' ? source.kind !== 'wav' : !['png','jpg','webp'].includes(source.kind))
+        if (role === 'voice' ? source.kind !== 'wav' : role==='motion' ? source.kind!=='mp4' : !['png','jpg','webp'].includes(source.kind))
           throw new Error('source_format_unverified');
         if (role !== 'voice') input.alias = 'sf-' + source.sha256.slice(0,24);
       } catch (e) {
@@ -107,12 +109,19 @@ export function flowInputs(files:Sources, board:Board) {
     if (shotBoard && (frames.end || scene.frames?.end)) blockers.add('shot_end_unsupported');
     if (!shotBoard && (scene.frames?.end || frames.end))
       add('end',card.id,card.id+'.end',scene.frames?.end || frames.end);
+    // A written blocking cue can be local without a rendered pose. Never
+    // waive a declared file, a pinned digest or the opening composition.
+    const textOnly=new Set<string>();
     for (const [index,g] of guides.entries()) {
       if (g === opening || !g.required && !g.path) continue;
+      if(localBlocking && shotBoard && g.required && g.path===undefined && g.sha256===undefined && word(g.picture)) {
+        for(const id of ids(g.momentIds)) textOnly.add(id);
+        continue;
+      }
       add('guide',card.id,card.id+'-guide-'+(index+1)+'.image',g.path,g.sha256,
         {guideId:g.id,momentIds:g.momentIds,required:g.required});
     }
-    for (const m of card.moments ?? []) if (m.pictureNeed === 'required' &&
+    for (const m of card.moments ?? []) if (m.pictureNeed === 'required' && !textOnly.has(m.id) &&
       !inputs.some(input=>input.role==='guide' && ids(input.detail?.momentIds).includes(m.id))) blockers.add('moment_image_unbound');
     const explicit = list(v.characterInputs).map(object);
     const shown = guides.flatMap(g=>[...ids(g.visibleSubjects),...list(g.visibleRegions).map(r=>word(object(r).actor))]);
@@ -139,6 +148,15 @@ export function flowInputs(files:Sources, board:Board) {
             person.identitySha256 && person.identitySha256!==hash(Buffer.from(source))) blockers.add('identity_changed');
       } catch { blockers.add('identity_unverified'); }
       if (visible.has(id)) {
+        if (source && load('../../skills/storyboard/references/action-exchanges.js').staged(scene)) {
+          try {
+            const height=load('../../skills/_shared/character-identity.js').identityCharacter(source,{ready:false}).physical?.heightCm;
+            if (height?.status==='confirmed' && Number.isFinite(height.value) && height.value>0)
+              heights.push({id,cm:height.value});
+          } catch {
+            if (source.includes('"heightCm"')) blockers.add('height_unverified');
+          }
+        }
         if (person.voiceOnly) blockers.add('voice_only_visible');
         const selected = explicit.filter(p=>p.character===id);
         if (selected.length>1) blockers.add('look_ambiguous');
@@ -238,7 +256,11 @@ export function flowInputs(files:Sources, board:Board) {
     const linkedProps = props.filter(p=>!objects.has(word(p.id)) && ids(p.shotIds).includes(shotId)).map(p=>p.id);
     if (linkedProps.length) blockers.add('check_linked_props');
     if (!first.source) blockers.add('shot_image_required');
-    return {inputs,linkedProps};
+    const motion=[...(card.videoDirection?.motionReferencePaths ?? []),...(scene.videoDirection?.motionReferencePaths ?? [])];
+    if (shotBoard && scene.videoDirection?.motionReferencePaths?.length) blockers.add("motion_shot_required");
+    if (motion.length>1) blockers.add('motion_reference_count');
+    if (motion.length===1) add('motion',card.id,card.id+'.motion',motion[0]);
+    return {inputs,linkedProps,heights};
   };
 }
 
@@ -282,6 +304,14 @@ export function sheetInventory(files:Sources,board:Board) {
       for(const view of ['face','front','back']) {
         const panel=object(panels[view]);
         picture(id,view==='face'?'face':'outfit',id+'.'+view,panel.file,folder,panel.sha256);
+      }
+      const pair=files.optional(join(folder,'flow-turnaround.json'));
+      if(pair) {
+        const panels=['face','front','back'].map(view=>pictures.find(p=>p.owner===id && p.slot===id+'.'+view)?.source?.sha256);
+        if(pair.file==='flow-turnaround.png' && typeof pair.sha256==='string' && pair.sha256 &&
+          panels.every((hash,i)=>hash && hash===pair[['face','front','back'][i]] && hash!==pair.sha256))
+          picture(id,'outfit',id+'.turnaround',pair.file,folder,pair.sha256);
+        else issues.push({owner:id,slot:id+'.turnaround',problem:'turnaround_stale'});
       }
     } catch {issues.push({owner:id,slot:id,problem:'panel_registry_invalid'});}
     try {

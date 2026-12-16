@@ -422,6 +422,7 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   const guideCues = new Map<string, string[]>();
   const phaseNames: Record<string,string> = {opening:'opening',speaker:'speaker',angle:'new angle',
     action_start:'initial movement',reaction:'reaction',result:'result',continuity:'next pose'};
+  const localPoses=!!(direction.actionKind || (board.STORY as {actionPolicyVersion?:number})?.actionPolicyVersion);
   const orderedFrames = cards.flatMap((card, shotIndex) => {
     const frames = (card.visual as {guideFrames?:{path?:string;required?:boolean;cameraAnchor?:string;triggers:string[];momentIds?:string[];picture?:string}[]})?.guideFrames ?? [];
     return frames.map((frame,index) => ({...frame, path:continuous && index === 0 ? (card as Shot).referenceImage : frame.path,index,shotIndex,shotId:String(card.id)}));
@@ -445,6 +446,7 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   const usedIds = new Set([...references.keys(), ...cast.keys(), ...shots.map(shot => shot.id), ...guidePictures.map(pic => pic.id)]);
   const rank = (tags:string[]) => tags.some(t => ['speaker','angle','action_start','reaction','result'].includes(t)) ? 0 : 1;
   for (const frame of [...orderedFrames].sort((a,b) => Number(!!(b.required || b.cameraAnchor))-Number(!!(a.required || a.cameraAnchor)) || (continuous ? 0 : rank(a.triggers)-rank(b.triggers)) || a.index-b.index || a.shotIndex-b.shotIndex)) {
+    if(localPoses && !frame.triggers.includes('opening'))continue;
     const file = frameFiles.get(frame);
     if (!file) continue;
     const existing = boundPictures.get(identities.get(file));
@@ -481,6 +483,7 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
     const camera = rows.camera;
     if (!camera?.planned) return '';
     if (!camera.route) return cameraHold;
+    if(localPoses)return attributeWords('camera',camera);
     const anchors = orderedFrames.filter(frame => frame.shotIndex === index && frame.cameraAnchor);
     // A micro truck or handheld breath has no second composition to name.
     if (!anchors.length && camera.route.amplitude === 'micro') return attributeWords('camera',camera);
@@ -504,7 +507,7 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   const guideNotes = continuous ? cards.map((card,index) => orderedStates(card as Shot, id => {
     const frame = orderedFrames.find(row => row.shotIndex === index && row.momentIds?.includes(id));
     return frame && selectedGuides.get(frame);
-  })) : [...guideCues].map(([shotId,cues]) =>
+  },localPoses)) : [...guideCues].map(([shotId,cues]) =>
     'Shot ' + (timeline.shotIds.indexOf(shotId)+1) + ' follows these visual states in order: ' + cues.join(', ') + '.');
   const castVoices = [...cast.keys()].flatMap(id => voices.has(id) ? [voices.get(id)!] : []);
   const guidance = castVoices.map((speaker,i) => {
@@ -752,7 +755,8 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   const nativePrompt = withOpeningSoundCues(stored === undefined ? scoped :
     [scoped, ...added, ...(grouped ? [] : guideNotes.filter(note => !stored.includes(note)))].join('\n'), cards);
   const directed = continuous && !grouped ? completeShotDirection(cards[0] as Shot,nativePrompt) : nativePrompt;
-  const prompt = [directed, sourceSound].filter(Boolean).join('\n');
+  const pace=load('../../skills/storyboard/references/action-exchanges.js').actionLead({videoDirection:direction});
+  const prompt = [directed, pace && !directed.includes(pace)?pace:'', sourceSound].filter(Boolean).join('\n');
   if (!backgroundMusic) assertUnscoredPrompt(prompt,[...spoken]);
   if (stored !== undefined) {
     // The shared video planner binds visible cast after each adapter has assigned its final media slots.

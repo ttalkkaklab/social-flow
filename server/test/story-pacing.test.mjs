@@ -739,3 +739,12 @@ test('episode tools bind the cold read to the revision, keep notes private and r
   assert.ok(codes(await tool('scenario_check',{path,pacingTiming})).includes('pacing_measurement'));
   assert.equal((await tool('story_read',{episode})).pacing.status,'revise');
 });
+
+test('measured action compression is visible even if the overall runtime is unchanged',()=>{
+  const data=build({turn:2,answer:2},[change('turn'),change('answer')]);
+  const measurement={source:'cut',scenarioSha256:'s',durationSeconds:4,ends:{turn:0.5,answer:4}};
+  const check=()=>analysePacing(data,{measurement,scenarioSha256:'s'}).findings.filter(f=>f.code==='pacing_compression');
+  assert.deepEqual(check().map(f=>f.where),['pacing.turn']);
+  measurement.ends.turn=2;
+  assert.deepEqual(check(),[]);
+});
