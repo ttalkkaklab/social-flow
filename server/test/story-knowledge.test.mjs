@@ -181,6 +181,9 @@ test('the board must still perform the exchange in order with its listener and e
   board.SCENES.pop();
   board.STRUCTURE.scenes[0].pictureBeats.pop();
   data.beats.pop();
+  board.SCENES.push({id:'cutaway',type:'broll',after:0,visual:{action:'The guide enters 12:54.'}});
+  assert.ok(codes(report()).includes('knowledge_detail'));
+  board.SCENES.pop();
   const [cue,tell,reply]=board.SCENES;
   const insert={key:'turn',kind:'action',text:'The guide turns away.',character:'guide',knowledge:{stance:'ordinary'}};
   events(data).splice(1,0,insert);

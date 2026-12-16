@@ -48,7 +48,7 @@ function performed(board,events,needed,details,fail) {
   for (const row of visible) {
     if (!details.size || row.kind!=='action') continue;
     const card=board.SCENES[row.shot-1];
-    if (['cta','branding'].includes(card?.beat) || ['outro','branding','broll'].includes(card?.type)) continue;
+    if (card?.beat==='cta') continue;
     const id=card?.id;
     actions.set(id,(actions.get(id) ?? '')+'\n'+row.quote);
   }
