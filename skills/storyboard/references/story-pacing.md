@@ -291,6 +291,8 @@ it is the answer. A nonterminal local or major turn names its next consequence.
 Keep the closing discovery and the response. Do not stretch an episode to fill
 a target.
 
+Use [character evidence](story-knowledge.md) alongside timing. Mark who saw the offer and how it affected the wish. Include each actor’s actual sources in the event and in the independent handoff.
+
 This fragment uses existing keys. The setup is a spoken wish. The final action
 shows the child matching the lullaby and joining the singer. In the events,
 begin with action `offer` (“The lead offers her the microphone.”). Let `wish`

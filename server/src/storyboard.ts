@@ -10,7 +10,7 @@ import { GEMINI_IMAGE_SPECS, geminiAspectRatio } from './gemini-image.js';
 import { gptImageContract, mlxImageFamily } from './image-models.js';
 import { IDEOGRAM_COMPOSE_STEPS, IDEOGRAM_MAX_INPUTS } from './ideogram-local.js';
 import { assertCameraPrompt, requireSceneCameraReviews } from './scene-camera-review.js';
-import { authoringGuard, episodePacing, pacingReadSchema, readAuthoringStatus, requirePromptHandoff, workflowEpisode } from './production-workflow.js';
+import { authoringGuard, episodePerformance, pacingReadSchema, readAuthoringStatus, requirePromptHandoff, workflowEpisode } from './production-workflow.js';
 import { checkedAssetResearch, researchDirection } from './asset-research.js';
 import { imageContext } from './image-routing.js';
 import { readImageState } from './image-state.js';
@@ -944,8 +944,9 @@ export function readStoryboard(args: z.infer<typeof storyboardReadSchema>): Reco
     guideCoverage(board: Board, directory: string): unknown;
   }).guideCoverage(win, dirname(file));
   result.scenarioContinuity = scenarioContinuity(file, win);
-  const pacing = episodePacing(dirname(file),win);
+  const {pacing,knowledge} = episodePerformance(dirname(file),win);
   if (pacing) result.pacing = pacing;
+  if (knowledge) result.knowledge = knowledge;
   result.boundaryReview = boundaryReview(win, result.playback as Array<{ no: number }>, result.videoTiming, sceneTimings, dirname(file));
   if (args.includeTechniques !== false) result.techniqueCatalog = {
     version: techniqueContract().VERSION, entries: techniqueContract().entries, guides: techniqueContract().VALUES,
@@ -3275,6 +3276,9 @@ export const shotDialogueSchema = z.object({
       sentenceId: nonEmpty.optional().describe('Shared original sentence ID for consecutive fragments'),
       spokenSeconds: z.number().finite().positive().optional().describe('Measured or rehearsed delivery of these words, including internal pauses'),
       speaker: nonEmpty.describe('The character who speaks — a narrator is a character too'),
+      to: nonEmpty.optional().describe('Actual listener ID, self, audience or unidentified'),
+      audience: z.object({speaker:nonEmpty.optional(),listener:nonEmpty.optional()}).strict().nullable().optional()
+        .describe('Only labels apparent to the viewer at this moment. Null removes the labels.'),
       tts: nonEmpty.describe('The spoken line, in the video\'s language'),
       sub: z.string().optional().describe('The written notation when it differs from tts'),
       voiceoverKind: z.literal('inner_thought').nullable().optional().describe('Private thought in this character’s voice; null clears the designation'),
@@ -3416,8 +3420,21 @@ export function writeShotCharacters(args: z.infer<typeof shotCharactersSchema>):
 
 type DialogueLine = NonNullable<Shot['narration']>[number];
 
+type RequestedLines = z.infer<typeof shotDialogueSchema>['shots'][number]['lines'];
+
+// Authored events own their roles. On story-first shots without a separate
+// performance, store the same roles on the source line used by shotEvents.
+function assignRoles(target: StoryReference, request: RequestedLines[number]) {
+  if (request.to !== undefined) {
+    if (target.to !== request.to) delete target.audience;
+    target.to = request.to;
+  }
+  if (request.audience === null) delete target.audience;
+  else if (request.audience) target.audience = request.audience;
+}
+
 /** Keep direction and simultaneous actions with their lines while independent actions keep their slots. */
-function dialoguePerformance(shot: Shot, lines: DialogueLine[], notes: Finding[]): unknown {
+function dialoguePerformance(shot: Shot, lines: DialogueLine[], requests: RequestedLines, notes: Finding[]): unknown {
   const events = shot.performance;
   if (!Array.isArray(events) || !events.length) return events;
   const old = shot.narration ?? [];
@@ -3451,6 +3468,7 @@ function dialoguePerformance(shot: Shot, lines: DialogueLine[], notes: Finding[]
       if (prior.audience || prior.to) notes.push({level:'warn', code:'edit_speech_roles', where:String(shot.id),
         what:`edit_speech_roles: speaker or delivery changed on line ${line.id}. Recheck the addressee and record only the roles the audience can now recognize.`});
     }
+    assignRoles(cue,requests[i]);
     if (kind === 'dialogue' && !cue.to) cue.to = 'unidentified';
     pending.push(cue);
     if (prior) { bySlot.set(slots[slot++], pending); pending = []; }
@@ -3499,6 +3517,16 @@ export function writeShotDialogue(args: z.infer<typeof shotDialogueSchema>): App
       used.add(lineId);
       // A line revised by its id keeps its acting and audio binding; a changed text makes that audio stale.
       const updated: DialogueLine = { ...previous, id: lineId, speaker: line.speaker, delivery, tts: line.tts, sub: line.sub };
+      if (line.to && !['self','audience','unidentified'].includes(line.to)) {
+        if (!known.ids.has(line.to)) throw new Error('cast_unknown: listener ' + line.to + ' is not in the episode cast');
+        if (delivery === 'voiceover') throw new Error('shot_dialogue: a voiceover cannot address an in-world listener');
+      }
+      const authored = Array.isArray(shots[index].performance) && shots[index].performance.length > 0;
+      if (authored || previous?.speaker !== line.speaker || previous?.delivery !== delivery || previous?.voiceoverKind !== kind) {
+        delete updated.to;
+        delete updated.audience;
+      }
+      if (!authored) assignRoles(updated,line);
       if (line.sentenceId) Object.assign(updated,{sentenceId:line.sentenceId});
       else if (previous?.tts !== line.tts) delete updated.sentenceId;
       if (line.spokenSeconds) Object.assign(updated,{spokenSeconds:line.spokenSeconds});
@@ -3507,7 +3535,7 @@ export function writeShotDialogue(args: z.infer<typeof shotDialogueSchema>): App
       else delete updated.voiceoverKind;
       return updated;
     });
-    const performance = dialoguePerformance(shots[index], next, notes);
+    const performance = dialoguePerformance(shots[index], next, lines, notes);
     shots[index] = { ...shots[index], narration: next, ...(performance !== undefined ? {performance} : {}) };
     notes.push(...promptNotes(shots[index]));
   }
@@ -5020,6 +5048,7 @@ export interface CheckResult {
 }
 
 export interface ScenarioCheckResult {
+  knowledge?:Record<string,unknown>;
   pacing?:Record<string,unknown>;
   files: string[];
   violations: number;
@@ -5033,6 +5062,7 @@ export interface ScenarioCheckResult {
 }
 
 const scenarioCheckResultSchema = z.object({
+  knowledge:z.record(z.unknown()).optional(),
   pacing:z.record(z.unknown()).optional(),
   promiseCoverage: z.record(z.unknown()).optional(),
   files: z.array(z.string()),
@@ -5061,11 +5091,14 @@ export function checkScenario(
   if ('pacingTiming' in args) {
     const scenes = join(dirname(args.path),'scenes.js');
     const board = existsSync(scenes) ? readBoard(scenes).win : undefined;
-    const pacing = loadFromHere(join(REFERENCES_DIR,'story-pacing.js')).pacingReport(readFileSync(args.path,'utf8'),
+    const source = readFileSync(args.path,'utf8');
+    const pacing = loadFromHere(join(REFERENCES_DIR,'story-pacing.js')).pacingReport(source,
       {board:board?.SCENES?.length ? board : undefined,measurement:args.pacingTiming,reading:args.pacingTiming.pacingRead});
     if (!pacing) throw new Error('pacing_measurement: expected one scenario with a pacing plan');
-    const findings:ScenarioCheckResult['findings'] = pacing.findings;
-    return {files:[args.path],pacing,findings,violations:findings.filter(f=>f.level==='bad').length,
+    const knowledge = loadFromHere(join(REFERENCES_DIR,'story-knowledge.js')).knowledgeReport(source,
+      {board:board?.SCENES?.length ? board : undefined,authoring:true});
+    const findings:ScenarioCheckResult['findings'] = [...pacing.findings,...(knowledge?.findings ?? [])];
+    return {files:[args.path],pacing,...(knowledge && {knowledge}),findings,violations:findings.filter(f=>f.level==='bad').length,
       warnings:findings.filter(f=>f.level==='warn').length};
   }
   const prefix = 'throughEvent' in args;
@@ -5103,8 +5136,8 @@ export function checkStoryboard(args: z.infer<typeof storyboardCheckSchema>): Ch
   // One sentence standing as the same reason on several shots is a copy, whatever field it sits in.
   for (const copy of shotDirection().copiedReasons(win.SCENES ?? []))
     structure.push({ level: 'warn', where: 'reasons', what: `the same ${copy.field} stands on ${copy.shots.length} shots (${copy.shots.join(', ')}): "${copy.text.slice(0, 80)}"` });
-  const pacing = episodePacing(dirname(file),win);
-  for (const f of pacing?.findings ?? []) structure.push(args.draft ? {...f,level:'warn'} : f);
+  const {pacing,knowledge} = episodePerformance(dirname(file),win);
+  for (const f of [...(pacing?.findings ?? []),...(knowledge?.findings ?? [])]) structure.push(args.draft ? {...f,level:'warn'} : f);
   const edits = contract().sceneEditFindings(contract().sceneEditReview(win, undefined, placedJoinAudio(win,dirname(file))));
   structure.push(...edits.map(f => args.draft ? {...f, level:'warn' as const} : f));
   const argv = [CHECK_SCENES_FILE, file, '--json'];

@@ -74,9 +74,11 @@ function boardClock(data, board, groups, byKey, issue, measured = false, dir, vi
     if (s.id) owners.set(s.id,clocks.length);
     clocks.push({s,seconds:positive(seconds) ? seconds : 0,groups:[]});
   }
+  // A pacing estimate can allocate an untimed gesture within the remaining
+  // shot. A blind read or a knowledge check needs proof the cue survived.
   const retained = new Set();
   if ([...coverage.values()].some(row=>row.editedSpeech || row.editedAction))
-    for (const row of storyPerformance(board,{audienceOnly:true}))
+    for (const row of storyPerformance(board,{audienceOnly:true,estimateUntimedActions:true}))
       if (row.quote) retained.add(row.shot+':'+row.event);
   let last = -1;
   for (const group of groups) {
@@ -771,16 +773,20 @@ function pacingReport(source,options={}) {
 }
 
 // The standalone checker shares the same revision-bound read as story_read.
-function savedStoryReading(file,source) {
+function savedDecisionRead(file,source) {
   const path = require('node:path'), fs = require('node:fs');
   if (path.basename(file)!=='scenario.md') return;
   const dir = path.dirname(file), state = path.join(dir,'../.work/production-workflow.json');
   if (!fs.existsSync(state) || !fs.existsSync(file) || fs.readFileSync(file,'utf8')!==source) return;
   const saved = JSON.parse(fs.readFileSync(state,'utf8')).authoring;
-  if (!saved?.storyRead?.pacingRead) return;
+  if (!saved?.storyRead) return;
   const status = require('../../_shared/episode-authoring/index.js').episodeAuthoring(dir,{},saved);
   if (status.validatedRevisions.story && saved.storyRead.revision===status.validatedRevisions.story)
-    return saved.storyRead.pacingRead;
+    return saved.storyRead;
+}
+
+function savedStoryReading(file,source) {
+  return savedDecisionRead(file,source)?.pacingRead;
 }
 
 function hasPacing(source) {
@@ -797,4 +803,4 @@ function reviewViews({views,durationSeconds,source}) {
   return {source,pictures:report.pictures,findings:report.findings};
 }
 
-module.exports = {analysePacing,pacingReport,hasPacing,savedStoryReading,playbackSettings,reviewViews};
+module.exports = {analysePacing,pacingReport,hasPacing,savedStoryReading,savedDecisionRead,playbackSettings,reviewViews};

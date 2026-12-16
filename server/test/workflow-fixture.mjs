@@ -57,16 +57,31 @@ export function synopsisFixture(overrides = {}) {
     obstacle:['The other rider also needs a fare.','two riders',1],choice:['She sacrifices her ride.','she pays his',2],
     change:['The child can ride and she walks.','walks home',2]};
   option.reading = {revision:packet.revision,readerId:'fixture-reader',unresolved:[],cost:'walks home',
+    knowledge:{actor:'courier',beat:1,quote:'two riders',stance:'fact',access:'She sees the other rider.',
+      unknown:'Whether anyone else will offer a fare.'},
     stages:Object.fromEntries(Object.entries(answers).map(([key,[answer,quote,beat]]) => [key,{answer,quote,beat}]))};
   const ready = synopsisPlan.assessSynopsis(option);
   if (!ready.document) throw Error(JSON.stringify(ready.findings));
   const events = [{key:'fare',kind:'action',text:opening,basis:'invented'},
     {key:'gift',kind:'action',text:resolution,requires:['fare'],basis:'invented'}];
-  return {option,events,...ready};
+  const fiction = {kind:'fiction',cast:[{id:'courier'}],beats:[{item:'Fare',events:[
+    {...events[0],witnesses:['courier']},
+    {...events[1],character:'courier',knowledge:{stance:'fact',unknown:'Will anyone else help?',
+      evidence:[{source:'fare',via:'seen',quote:opening}]}},
+  ]}]};
+  return {option,events,fiction,...ready};
 }
 
 export function readFixture(revision) {
   const {option} = synopsisFixture();
   return {revision,readerId:'fixture-cold-reader',retelling:'The courier gives the child the fare and gives up her ride.',
     beatQuotes:option.beats.map(beat=>beat.quote),cost:'walks home',unresolved:[]};
+}
+
+export function fictionRead(revision,passage) {
+  const read = readFixture(revision);
+  const [cue,choice] = read.beatQuotes;
+  return {...read,knowledge:[{at:'gift',actor:'courier',quote:passage ?? choice,stance:'fact',
+    reason:'She sees the other rider.',unknown:'Will anyone help?',verdict:'supported',
+    evidence:[{source:'fare',via:'seen',quote:cue}]}]};
 }

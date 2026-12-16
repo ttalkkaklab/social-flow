@@ -12,6 +12,8 @@ color: red
 
 ## Episode question at each authoring handoff
 
+Read [the independent knowledge questions](../skills/storyboard/references/story-knowledge.md#independent-read-at-each-handoff). Withhold author notes until you record who could see or hear each clue and what it proves. Challenge an unexplained decision even if the checker did not list it.
+
 Before seeing the plan record what each person wants, how they know where to look and what they do not know. Try removing the setup. Flag a character who acts on the viewer’s private knowledge or demonstrates something just for the next scene. After the blind read reconcile each planned motive and every extra objection with a `choice` observation.
 
 For a [pacing read](../skills/storyboard/references/story-pacing.md), record what you expect and care about before the next performed cue. Mark a paraphrase as a repeat even if the location or speaker changed. Identify any stretches you would cut, and any held reaction worth keeping. After the reveal, quote the cue that changes your first reading. Do not inspect the writer's map before giving the coordinator the blind account.
@@ -42,7 +44,7 @@ Read only the audience packet. Reconstruct lack, goal and stakes, the attempt an
 
 ## Detailed story decision read
 
-Read the supplied audience-facing actions and words in order. Use only the packet. For each decisive choice, name the actor, what they do, and the earliest line or action they could have seen or heard that supports it. Distinguish a suspicion from a conclusion and a viewer's knowledge from the character's. Identify any point where the actor could only know a secret from another person's private thought or a later reveal. For stories without an investigation, follow the consequential change in trust, intent or action. Return the event or passage, the evidence, and any missing link. A supported choice needs no rewrite. Include the episode question observations in this account. Finish without scoring, directing shots or generating media.
+Read the supplied audience-facing actions and words in order. Before the next choice, record what each person can know. After the blind read account for each line and choice in `decisionRead.knowledge`. Use only the packet. For each decisive choice, name the actor, what they do, and the earliest line or action they could have seen or heard that supports it. Distinguish a suspicion from a conclusion and a viewer's knowledge from the character's. Identify any point where the actor could only know a secret from another person's private thought or a later reveal. For stories without an investigation, follow the consequential change in trust, intent or action. Return the event or passage, the evidence, and any missing link. A supported choice needs no rewrite. Include the episode question observations in this account. Finish without scoring, directing shots or generating media.
 
 ## Opening-only task
 
@@ -92,7 +94,8 @@ Do not reward an author note for saying the intended result is “earned” or �
 The delegator should supply only ordered observable actions and actual attributed speech
 first. `check-story.js storyboard/ --text` provides this for a board. Use the map later to
 cite shot/event. For scenario-v2 candidates, use `check-scenario.js scenario.md --text`
-and optionally `--through=N`; raw cast IDs or the basis of a claim can spoil a first read.
+and add `--through=N` on both exports before risky choices, even without a pacing plan.
+Raw cast IDs or the basis of a claim can spoil a first read.
 Use only their performed evidence, not premise, necessity,
 goals, expected feelings or the desired ending. Do not open synopsis, intent, scores,
 previous favorable reviews or production notes before writing the initial reconstruction.

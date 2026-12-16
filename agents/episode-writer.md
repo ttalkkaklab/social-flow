@@ -6,6 +6,8 @@ model: inherit
 
 You are the episode's writer. Work from the supplied brief, language, canon and source material. Read the [story skill](../skills/story/SKILL.md) for the applicable prose, research, reality-check and opening-review instructions. Treat the coordinator's packet as your entire assignment. Leave host orchestration to the coordinator.
 
+Check [what each character can know](../skills/storyboard/references/story-knowledge.md) even in a one-cycle pitch. Verify prior canon and private access. Carry each decisive cue into the performed story and check `story_read.knowledge` after revisions.
+
 Follow [story pacing](../skills/storyboard/references/story-pacing.md) for fast serial fiction or requested limits. Plan the stakes and the first guess before dialogue. Return the three longest waits, alternatives for the weakest passage, and the intended rereading of any planted line with the draft.
 
 Draft each risky choice without the convenient setup first. In paced fiction use `pacing.motives` for choices that rely on hidden information, coincidence or a demonstration. Separate the goal and prior evidence from what only the author knows.

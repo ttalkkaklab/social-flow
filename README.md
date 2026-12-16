@@ -29,6 +29,8 @@ The plugin has 39 skills. Four commands correspond to the episode review tabs.
 
 Before drafting a scene’s image or video prompts, use `scene_camera_review` to prepare its camera plan for a fresh reviewer and record the reviewed revision. Correct unresolved findings and obtain a fresh review after direction changes. See the [scene camera review procedure](skills/review-camera/SKILL.md#before-authoring-prompts).
 
+[Character knowledge](skills/storyboard/references/story-knowledge.md) follows a deciding character’s evidence from synopsis through performed dialogue and shots. A fresh reader checks what each participant could know before the next choice. The story and storyboard tools report missing transfers, inaccessible cues and conflicting accounts in `knowledge`.
+
 For fast serials, [story pacing](skills/storyboard/references/story-pacing.md) tracks three overlapping waits from the script to a measured cut. The writer sees estimates and subtext in the Story tab. A fresh reader checks the turns against performed evidence. Use `scenario_check` with `pacingTiming` for measured playback.
 
 New multi-cycle episodes connect each local answer to the next choice in `pacing.links`. A fresh reader checks those causes. The measured edit can include `pacingTiming.views` to find rapid changes of view hidden inside a storyboard shot.

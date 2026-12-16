@@ -23,7 +23,8 @@ function directorShot(shot) {
   const card = [shot.id, shot.type, shot.title, shot.scene, shot.sequence, shot.place, shot.locationId, shot.summary,
     shot.duration, shot.after, shot.transition, shot.transitionCue, shot.pictureBeat, direction,
     shot.performance, shot.narration?.map(line => [line.speaker, line.tts, line.text, line.delivery,
-      line.voiceoverKind, line.acting, ...(line.sentenceId || line.spokenSeconds ? [line.sentenceId,line.spokenSeconds] : [])]), visual.camera, visual.character, visual.characters, visual.bystanders,
+      line.voiceoverKind, line.acting, ...(line.to || line.audience ? [{to:line.to,audience:line.audience}] : []),
+      ...(line.sentenceId || line.spokenSeconds ? [line.sentenceId,line.spokenSeconds] : [])]), visual.camera, visual.character, visual.characters, visual.bystanders,
     visual.extras, visual.expression, visual.locationId, visual.frames?.mode, videoDesign?.look,
     shot.sound?.perspective, timing.framing, timing.transition, timing.transitionCue,
     timing.startFrame, timing.endFrame, timing.dialogueCues];
@@ -70,4 +71,15 @@ function boardDirection(board, {paced = false} = {}) {
       [{productionMode:board.PRODUCTION?.mode, supplied}] : [])];
 }
 
-module.exports = { boardDirection };
+// A trim can remove a witnessed clue even without a pacing plan. All readers
+// of the same board must check the same revision, including later episodes.
+function performanceRevision(dir,board,storyRevision,scenario) {
+  const timing = require('../../storyboard/references/story-pacing.js');
+  const paced = !!scenario && timing.hasPacing(scenario);
+  const evidence = !!scenario && require('../../storyboard/references/story-knowledge.js').hasKnowledge(scenario);
+  const playback = paced && board.SCENES?.length ? [timing.playbackSettings(dir)] : [];
+  const direction = boardDirection(board,{paced:paced || evidence});
+  return require('./revision.js').digest([storyRevision,direction,...playback]);
+}
+
+module.exports = { boardDirection, performanceRevision };

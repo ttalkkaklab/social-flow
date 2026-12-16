@@ -106,8 +106,9 @@ test('episode handoffs bind each role to reviewed sources and reject mixed or pr
     const initial = synopsisFixture();
     const plan = prefix ? synopsisFixture({text:prefix + ' ' + initial.option.text}) : initial;
     writeFileSync(join(dir,'synopsis.md'),plan.document);
-    const selected = {...scenario,synopsisRevision:plan.revision,synopsisBeatEvents:['fare','gift'],beats:[{events:narrated ? plan.events.map(e =>
-      ({...e,kind:'narration',character:'narrator',delivery:'voiceover'})) : plan.events}]};
+    const recorded=plan.events.map(e=>({...e,basis:'fact',claims:[1]}));
+    const selected = {...scenario,kind:'evidence',synopsisRevision:plan.revision,synopsisBeatEvents:['fare','gift'],
+      beats:[{events:narrated ? recorded.map(e=>({...e,kind:'narration',character:'narrator',delivery:'voiceover'})) : recorded}]};
     writeFileSync(join(dir,'scenario.md'),'---\nversion: scenario-v2\ndirection: D1\n---\n```scenario-json\n' + JSON.stringify(selected) + '\n```\n');
   }
   savePlan();

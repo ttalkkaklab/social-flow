@@ -74,7 +74,7 @@ function prepare(directory, request) {
     if (doc.name === 'synopsis.md' && !synopsisProse(doc.content))
       throw Error('synopsis.md needs a prose draft');
     if (doc.name === 'synopsis.md') {
-      const result = savedSynopsis(doc.content);
+      const result = savedSynopsis(doc.content,{archived:before.sha256 === afterSha256});
       if (result.presentation && !result.option.storyStages && before.sha256 !== afterSha256)
         throw Error('story_stages_required: check the submitted synopsis with the current five properties');
       if (result.option?.storyStages && !sameStoryStages(result.option.storyStages,plan))
