@@ -102782,7 +102782,7 @@ var require_action_exchanges = __commonJS({
       function actionLead(scene) {
         const d = scene?.videoDirection;
         if (!d || d.actionPace === "authored" || d.actionKind === "stillness" || !(d.actionPace === "continuous" || d.actionKind === "directed" || staged(scene))) return "";
-        return "Dynamic, fast-paced action in real time. Every blocked strike or parry immediately rebounds into the next attack with zero pause\u2014chain concrete limb, footwork, torso rotation, and full weapon follow-through mechanics continuously from contact into the next move, with no light tapping, no stick-like swatting, no slow-motion swings, and no mid-combat freezes.";
+        return "Dynamic, fast-paced action in real time. Every blocked strike or parry rebounds explosively into the next attack with zero pause\u2014chain committed footwork, full torso torque, heavy weapon momentum, and full follow-through arcs continuously from contact into the next move through the final frame.";
       }
       function paceConflict(scene, words) {
         if (!actionLead(scene)) return false;
@@ -102884,6 +102884,22 @@ var require_action_exchanges = __commonJS({
         if (staged(scene) === false) {
           const words = actionWords(directionTexts(scene, cards));
           if (words.length) lines.push(`Scene ${scene.no} is declared without staged action and describes ${quoted(words)}. Its impact and reaction reach the video model as words only.`);
+        }
+        if (actionLead(scene)) {
+          for (const card of cards.filter(main2)) {
+            const m2 = card.moments ?? [];
+            const dur = typeof card.duration === "number" && card.duration > 0 ? card.duration : 6;
+            const changes = new Set(
+              m2.map((item) => planned(scene).find((b) => b.key === item.beatKey)).filter((b) => b?.action?.phase === "change").map((b) => b.action.exchange)
+            ).size;
+            if (changes >= 2 && m2.length / dur > 1) {
+              lines.push(`action_density: shot ${card.id} packs ${m2.length} states across ${changes} contact exchanges into ${dur}s; split at an exchange boundary so each cut has room for acceleration and follow-through.`);
+            }
+            const tail = m2.at(-1)?.visible || card.shot?.videoDesign?.after || "";
+            if (tail && /\b(?:settles|rests|holds still|stands still|remains still)\b/i.test(tail) && !/\b(?:slid\w*|roll\w*|billow\w*|reel\w*|dripp?\w*|swirl\w*|lung\w*|charg\w*)\b/i.test(tail)) {
+              lines.push(`action_ending_static: shot ${card.id} ends with a static settle; phrase the final state progressively (e.g. "still sliding into guard as dust billows") to prevent a trailing freeze.`);
+            }
+          }
         }
         return lines;
       }
@@ -135717,6 +135733,7 @@ function cameraReviewPacket(episode, board, sceneNo) {
   const { record: record4 } = receiptAt(episode, sceneNo);
   const coverage2 = cameraCoverage(board, scene, cards);
   const pictures = registeredPictures(episode, scene, cards, nextOpening, nextScene);
+  const advice = [];
   for (const card of cards) {
     let previous;
     (card.visual?.guideFrames ?? []).forEach((guide, index) => {
@@ -135727,6 +135744,20 @@ function cameraReviewPacket(episode, board, sceneNo) {
       );
       previous = digest8;
     });
+    const cw = card.shot?.cameraWork;
+    if (cw) {
+      const moveText = [cw.cue, cw.path].filter(Boolean).join(" ");
+      const verbs = new Set([...moveText.matchAll(/\b(push\w*|dolly\w*|lunge\w*|jolt\w*|arc\w*|orbit\w*|sweep\w*|drop\w*|tilt\w*|pan\w*|crane\w*|whip\w*|zoom\w*)\b/gi)].map((m2) => m2[1].toLowerCase().slice(0, 4)));
+      if (verbs.size >= 4) advice.push(
+        `camera_move_overload: ${card.id} lists ${verbs.size} camera move verbs in cue/path; commit to one primary trajectory with a structured impact-shake accent.`
+      );
+    }
+    if (cw?.end && /\b(?:tight|close-up|closer|mcu|cu|near the dirt)\b/i.test(cw.end) && /\b(?:wide|full shot|establishing|ws|els|fs|ls)\b/i.test(`${card.shot?.size ?? ""} ${card.shot?.view ?? ""}`)) {
+      const hasEndAnchor = Boolean(card.visual?.frames?.end || card.visual?.guideFrames?.some((g) => g.cameraAnchor === "end" && g.path));
+      if (!hasEndAnchor) advice.push(
+        `camera_landing_unpinned: ${card.id} requests a tight landing in cameraWork.end without a bound End composition image.`
+      );
+    }
   }
   const revision2 = routingHash([directionRevision, pictures]);
   const newComposition = Object.keys(pictures).some((slot2) => slot2.includes("-composition-") && !record4?.pictures?.[slot2]);
@@ -135762,6 +135793,7 @@ function cameraReviewPacket(episode, board, sceneNo) {
     pictures,
     status,
     cameraCoverage: coverage2,
+    ...advice.length ? { advice } : {},
     sceneEdit: edit2,
     sceneEditFindings: edit2 ? contract3.sceneEditFindings([edit2]) : [],
     scene: {
@@ -157830,9 +157862,9 @@ function manifest(input2, binding, state) {
     if (promotedEnd && node.sha256 === promotedEnd.sha256) return "End";
     if (mode === "frames" && node.label !== "Start" && node.label !== "End") failures.add("unmapped_reference");
     return node.label;
-  }).join("").replace(/ {2,}/g, " ") ?? "";
+  }).join("").replace(/\[Storyboard camera\]\s*/g, "").replace(/\s*\[\/Storyboard camera\]/g, "").replace(/ {2,}/g, " ") ?? "";
   const hasEnd = mode === "frames" && items.length === 2 && items[1]?.uses.some((u) => u.role === "end");
-  if (embedded.length) text5 = (hasEnd ? "Animate directly from Start into End in one continuous real-time take. Keep the subjects, clothing, weapons and environment consistent with no extra figures.\n" : "Begin on the supplied Start frame and immediately break into dynamic real-time motion. Keep the subjects, clothing, weapons and environment consistent with no extra figures.\n") + text5;
+  if (embedded.length) text5 = (hasEnd ? "Animate directly from Start into End in one continuous real-time take. Only the existing subjects appear; keep their clothing, weapons, and environment unchanged.\n" : "Begin on the supplied Start frame and immediately break into dynamic real-time motion. Only the existing subjects appear; keep their clothing, weapons, and environment unchanged.\n") + text5;
   else if (hasEnd) text5 = "Animate directly from Start into End in one continuous real-time take.\n" + text5;
   if (mode === "ingredients" && prompt) {
     const body = prompt.nodes.map((node) => {
@@ -157843,9 +157875,9 @@ function manifest(input2, binding, state) {
       const ref = items.findIndex((a) => a.sha256 === node.sha256);
       if (ref < 0) failures.add("unmapped_reference");
       return items[ref] === motion ? "Video 1" : "Image " + (ref + 1);
-    }).join("").replace("Open on Start ", "Open on Image 1 ").replace(/ {2,}/g, " ");
+    }).join("").replace(/\[Storyboard camera\]\s*/g, "").replace(/\s*\[\/Storyboard camera\]/g, "").replace("Open on Start ", "Open on Image 1 ").replace(/ {2,}/g, " ");
     text5 = [
-      storyImages ? "Use Images 1 through " + storyImages.length + " as visual continuity anchors in one continuous real-time action take. Never freeze, stall, or hold a pose to match a still; drive fast, committed, overlapping momentum straight through every beat." : "Use Image 1 as the composition guide. Preserve the following references in attachment order.",
+      storyImages ? "Use Images 1 through " + storyImages.length + " as visual continuity anchors in one continuous real-time action take. Drive fast, committed, overlapping momentum continuously through every beat." : "Use Image 1 as the composition guide. Preserve the following references in attachment order.",
       ...labels,
       body
     ].join("\n");

@@ -242,6 +242,7 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number) 
   const {record} = receiptAt(episode,sceneNo);
   const coverage = cameraCoverage(board,scene,cards);
   const pictures = registeredPictures(episode,scene,cards,nextOpening,nextScene);
+  const advice:string[] = [];
   for (const card of cards) {
     let previous: string | null | undefined;
     (card.visual?.guideFrames ?? []).forEach((guide,index) => {
@@ -251,6 +252,18 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number) 
         'scene_camera_duplicate_picture: successive camera anchors use identical image bytes on ' + card.id + '.');
       previous = digest;
     });
+    const cw = card.shot?.cameraWork as {cue?:string; path?:string; end?:string} | undefined;
+    if (cw) {
+      const moveText = [cw.cue, cw.path].filter(Boolean).join(' ');
+      const verbs = new Set([...moveText.matchAll(/\b(push\w*|dolly\w*|lunge\w*|jolt\w*|arc\w*|orbit\w*|sweep\w*|drop\w*|tilt\w*|pan\w*|crane\w*|whip\w*|zoom\w*)\b/gi)].map(m => m[1].toLowerCase().slice(0, 4)));
+      if (verbs.size >= 4) advice.push(
+        `camera_move_overload: ${card.id} lists ${verbs.size} camera move verbs in cue/path; commit to one primary trajectory with a structured impact-shake accent.`);
+    }
+    if (cw?.end && /\b(?:tight|close-up|closer|mcu|cu|near the dirt)\b/i.test(cw.end) && /\b(?:wide|full shot|establishing|ws|els|fs|ls)\b/i.test(`${card.shot?.size ?? ''} ${card.shot?.view ?? ''}`)) {
+      const hasEndAnchor = Boolean((card.visual?.frames as {end?:string}|undefined)?.end || card.visual?.guideFrames?.some(g => g.cameraAnchor === 'end' && g.path));
+      if (!hasEndAnchor) advice.push(
+        `camera_landing_unpinned: ${card.id} requests a tight landing in cameraWork.end without a bound End composition image.`);
+    }
   }
   const revision = routingHash([directionRevision,pictures]);
   // A newly named composition changes the model's reference set. An ordinary
@@ -274,7 +287,7 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number) 
     design:s.shot?.videoDesign, guideFrames:s.visual?.guideFrames, opening:(s.visual?.frames as {start?:string}|undefined)?.start,
     transition:s.timeline?.transitionCue ?? s.transitionCue ?? s.timeline?.transition, edit:s.edit,
   }));
-  return {sceneNo, revision, directionRevision, pictures, status, cameraCoverage:coverage, sceneEdit:edit, sceneEditFindings:edit ? contract.sceneEditFindings([edit]) : [], scene:{place:scene?.place, event:scene?.event, turn:scene?.turn,
+  return {sceneNo, revision, directionRevision, pictures, status, cameraCoverage:coverage, ...(advice.length ? {advice} : {}), sceneEdit:edit, sceneEditFindings:edit ? contract.sceneEditFindings([edit]) : [], scene:{place:scene?.place, event:scene?.event, turn:scene?.turn,
     direction:scene?.directionDefaults, exit:scene?.exitTransition, pictures:scene?.pictureBeats,
     parts:scene ? [scene,...scene.parts ?? []].map(p=>({from:'from' in p ? p.from : shots[0].id,
       entryTransition:'from' in p ? p.entryTransition ?? {transition:'cut'} : undefined, camera:p.videoDirection?.camera, continuity:p.videoDirection?.referenceContinuity})) : []},

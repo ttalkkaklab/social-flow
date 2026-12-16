@@ -389,4 +389,8 @@ test('a micro move is worded for the model that reads it and a held or unset bea
   assert.match(bound, /^\[Storyboard camera\] Camera cue: She looks up\. The camera pushes in with small amplitude at slow speed toward Mina\. Final composition: the same framing with Mina about 6% larger\. \[\/Storyboard camera\]/);
   assert.doesNotThrow(() => checkStoredCamera(bound, scene(push), [card], false, 'h3'));
   assert.throws(() => checkStoredCamera(bound, scene(push), [card], false, 'seedance25'), /scene_camera_stale/);
+  const handheld = cameraMoveWords({movement:'handheld', cue:'When she turns', path:'Along the wall.', target:'red scarf', speed:'fast', amplitude:'large'});
+  assert.match(handheld, /handheld/);
+  assert.match(handheld, /red scarf/);
+  assert.match(handheld, /Along the wall/);
 });
