@@ -1,4 +1,5 @@
 import { episodeAuthoringTools, storyboardAliases } from './episode-authoring-tools.js';
+import { RESEARCH_ROUTES } from './tools-research.js';
 import { inspectSceneInputContract, SceneInputError } from './scene-video.js';
 import * as tiktok from './tiktok-client.js';
 import { upscaleCatalog, startUpscale, controlUpscale } from './video-upscale.js';
@@ -33,21 +34,17 @@ import { manageSpeech, speechManageSchema } from './speech.js';
 import { reviewActing, actingReviewSchema } from './acting-review.js';
 import { createThreadsDraft, submitThreadsReview, checkThreadsGate, checkThreadsEpisode, gateCall } from './threads-gate.js';
 import { z } from 'zod';
-import * as datago from './datago-client.js';
 import * as elevenlabs from './elevenlabs-client.js';
 import * as image from './image-client.js';
 import * as music from './music-client.js';
 import * as qwen3asr from './qwen3-asr-client.js';
 import * as suno from './suno-client.js';
-import * as naver from './naver-client.js';
 import { ensurePortrait, portraitAssetSchema, PortraitError } from './modelark-assets.js';
 import * as seedance from './seedance-client.js';
 import type { VendorResult } from './vendor-video.js';
 import { HOSTED_VIDEO_ROUTES } from './hosted-video-routes.js';
 import { generateMinimaxVideo, minimaxImg2VideoSchema, minimaxReferenceSchema } from './minimax-video.js';
 import { generateHeygenVideo, heygenImg2VideoSchema, heygenReferenceSchema } from './heygen-video.js';
-import * as serp from './serp-client.js';
-import * as stock from './stock-client.js';
 import * as sns from './sns-client.js';
 import * as zimage from './zimage-client.js';
 import * as ideogram from './ideogram-local.js';
@@ -326,146 +323,8 @@ function speechSyncReport(sync: import('./astra-video-client.js').AstraVideoResp
  * q/display/num/start.)
  */
 const searchQuery = z.string().min(1).max(300);
-const searchPage = z.number().int().min(1).max(5).optional();
 const countryCode = z.string().regex(/^[a-z]{2}$/i, 'must be a 2-letter country code, e.g. kr, us').optional();
 const langCode = z.string().min(2).max(7).optional();
-
-const serpWebSchema = z.object({
-  query: searchQuery,
-  gl: countryCode,
-  hl: langCode,
-  location: z.string().max(120).optional(),
-  // This engine returns a fixed 10 results per page (num is not passed through to
-  // Google — measured in practice). Accepting 20 would be a promise we can't keep,
-  // so the cap matches the actual page size
-  limit: z.number().int().min(1).max(10).optional(),
-  page: searchPage,
-  recency: z.enum(['hour', 'day', 'week', 'month', 'year']).optional(),
-});
-
-const serpNewsSchema = z.object({
-  query: searchQuery,
-  gl: countryCode,
-  hl: langCode,
-  limit: z.number().int().min(1).max(serp.SERP_NEWS_MAX_LIMIT).optional(),
-});
-
-const serpNaverSchema = z.object({
-  query: searchQuery,
-  where: z.enum(['web', 'news', 'image', 'video']).optional(),
-  page: searchPage,
-  sort: z.enum(['relevance', 'latest', 'oldest']).optional(),
-  period: z.enum(serp.SERP_NAVER_PERIODS).optional(),
-  limit: z.number().int().min(1).max(serp.SERP_NAVER_MAX_LIMIT).optional(),
-});
-
-const serpImageSchema = z.object({
-  query: searchQuery,
-  gl: countryCode,
-  hl: langCode,
-  limit: z.number().int().min(1).max(serp.SERP_IMAGE_MAX_LIMIT).optional(),
-  page: searchPage,
-  size: z.enum(serp.IMAGE_SIZES).optional(),
-  aspect: z.enum(serp.IMAGE_ASPECTS).optional(),
-  imageType: z.enum(serp.IMAGE_TYPES).optional(),
-  license: z.enum(serp.IMAGE_LICENSES).optional(),
-  color: z
-    .enum(['bw', 'trans', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink', 'white', 'gray', 'black', 'brown'])
-    .optional(),
-  safe: z.boolean().optional(),
-});
-
-const stockSearchSchema = z.object({
-  query: searchQuery,
-  media: z.enum(stock.STOCK_MEDIA).optional(),
-  providers: z.array(z.enum(stock.STOCK_PROVIDERS)).min(1).optional(),
-  orientation: z.enum(stock.STOCK_ORIENTATIONS).optional(),
-  limit: z.number().int().min(1).max(stock.STOCK_MAX_LIMIT).optional(),
-  minWidth: z.number().int().min(1).optional(),
-  minDuration: z.number().min(0).optional(),
-  maxDuration: z.number().min(0).optional(),
-  locale: langCode,
-});
-
-const serpTrendingSchema = z.object({
-  geo: countryCode,
-  hours: z.union([z.literal(4), z.literal(24), z.literal(48), z.literal(168)]).optional(),
-  categoryId: z.number().int().min(1).max(30).optional(),
-  onlyActive: z.boolean().optional(),
-  hl: langCode,
-  limit: z.number().int().min(1).max(serp.SERP_TRENDING_MAX_LIMIT).optional(),
-});
-
-const naverSearchSchema = z.object({
-  query: searchQuery,
-  type: z
-    .enum(naver.NAVER_SEARCH_TYPES as [string, ...string[]], {
-      // The retired-API notice has to live here to reach the model. The client's
-      // copy of the same notice never runs because zod cuts the call first —
-      // reading Naver's official docs and sending type:"book" is the most common
-      // miscall, so the moment it happens the model must learn why it's gone.
-      errorMap: () => ({
-        message:
-          `Available: ${naver.NAVER_SEARCH_TYPES.join(' | ')}. ` +
-          'book, doc, shop, and movie are APIs Naver has retired — they linger in the official docs ' +
-          'but calling them returns 404. Do not retry; use serp_web_search instead.',
-      }),
-    })
-    .optional(),
-  limit: z.number().int().min(1).max(30).optional(),
-  // page is a page, not an item offset — the client converts it as (page-1)*limit+1
-  // and rejects values that exceed the API's start cap of 1000 after conversion
-  // (which depends on limit)
-  page: z.number().int().min(1).max(1000).optional(),
-  sort: z.enum(naver.NAVER_SORTS as [string, ...string[]]).optional(),
-  imageSize: z.enum(naver.NAVER_IMAGE_FILTERS).optional(),
-});
-
-// ── data.go.kr (Korea open-data portal) schemas ──────────────────
-
-const datagoTypeSchema = z.enum(['API', 'FILE']);
-
-const datagoSearchSchema = z.object({
-  query: z.string().min(1).max(100),
-  type: datagoTypeSchema.optional(),
-  page: z.number().int().min(1).max(50).optional(),
-  limit: z.number().int().min(1).max(20).optional(),
-});
-
-const datagoDetailSchema = z.object({
-  publicDataPk: z.string().regex(/^\d+$/, 'publicDataPk is the numeric id from datago_search'),
-  type: datagoTypeSchema,
-});
-
-const datagoDownloadSchema = z.object({
-  publicDataPk: z.string().regex(/^\d+$/),
-  publicDataDetailPk: z.string().min(1).max(200),
-  saveDir: z
-    .string()
-    .regex(/^\//, 'saveDir must be an absolute path')
-    .optional(),
-});
-
-const datagoFileFetchSchema = z.object({
-  publicDataPk: z.string().regex(/^\d+$/),
-  uddi: z.string().min(1).max(200),
-  page: z.number().int().min(1).max(100_000).optional(),
-  limit: z.number().int().min(1).max(50).optional(),
-});
-
-const datagoApiCallSchema = z.object({
-  path: z
-    .string()
-    .min(1)
-    .max(300)
-    .regex(/^[\w.\-/]+$/, 'path is the segment after apis.data.go.kr/, e.g. 1360000/VilageFcstInfoService_2.0/getUltraSrtNcst'),
-  params: z
-    .record(z.union([z.string().max(500), z.number(), z.boolean()]))
-    .refine((p) => !Object.keys(p).some((k) => /^servicekey$/i.test(k)), {
-      message: 'serviceKey is injected by the server — do not pass it',
-    })
-    .optional(),
-});
 
 // ── SNS publish schemas ──────────────────────────────────────────
 
@@ -814,56 +673,7 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
     try { return text(JSON.stringify(manageProject(args), null, 2)); }
     catch (error) { return text(error instanceof Error ? error.message : 'Project setup failed', true); }
   },
-  serp_web_search: async (args) => {
-    const result = await serp.webSearch(parseArgs(serpWebSchema, args));
-    return text(result.text, result.isError);
-  },
-  serp_news_search: async (args) => {
-    const result = await serp.newsSearch(parseArgs(serpNewsSchema, args));
-    return text(result.text, result.isError);
-  },
-  serp_naver_search: async (args) => {
-    const result = await serp.naverSearch(parseArgs(serpNaverSchema, args));
-    return text(result.text, result.isError);
-  },
-  serp_image_search: async (args) => {
-    const result = await serp.imageSearch(parseArgs(serpImageSchema, args));
-    return text(result.text, result.isError);
-  },
-  serp_trending_now: async (args) => {
-    const result = await serp.trendingNow(parseArgs(serpTrendingSchema, args));
-    return text(result.text, result.isError);
-  },
-  stock_search: async (args) => {
-    const result = await stock.stockSearch(parseArgs(stockSearchSchema, args));
-    return text(result.text, result.isError);
-  },
-  naver_search: async (args) => {
-    const result = await naver.naverSearch(parseArgs(naverSearchSchema, args) as naver.NaverSearchInput);
-    return text(result.text, result.isError);
-  },
-
-  // ── data.go.kr (search/detail/download need no auth; fetch/api_call need a key + per-API use application) ──
-  datago_search: async (args) => {
-    const result = await datago.searchDatasets(parseArgs(datagoSearchSchema, args));
-    return text(result.text, result.isError);
-  },
-  datago_detail: async (args) => {
-    const result = await datago.datasetDetail(parseArgs(datagoDetailSchema, args));
-    return text(result.text, result.isError);
-  },
-  datago_file_download: async (args) => {
-    const result = await datago.downloadFile(parseArgs(datagoDownloadSchema, args));
-    return text(result.text, result.isError);
-  },
-  datago_file_fetch: async (args) => {
-    const result = await datago.fetchFileRows(parseArgs(datagoFileFetchSchema, args));
-    return text(result.text, result.isError);
-  },
-  datago_api_call: async (args) => {
-    const result = await datago.callOpenApi(parseArgs(datagoApiCallSchema, args));
-    return text(result.text, result.isError);
-  },
+  ...RESEARCH_ROUTES,
 
   // ── image generation (OpenAI GPT Image) — returns base64 image block + summary text ──
   gemini_image_text2img: args => generateGeminiImage(geminiImageSchema.parse(args)),
