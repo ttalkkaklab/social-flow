@@ -129,8 +129,7 @@ function retainedEvidence(event, edit, duration) {
     // An untimed action can leave a following line without an onset. Only
     // intact playback can establish that the whole line survived.
     if (!event || event.kind === 'action') return true;
-    return start === 0 && (edit.out == null || edit.out >= duration) &&
-      (event.audioSeconds ?? 0) <= (edit.out ?? duration ?? Infinity) + 1e-6;
+    return start === 0 && (edit.out == null || (duration > 0 && edit.out + 1e-6 >= duration));
   }
   return end > start && end <= (edit.out ?? Infinity) + 1e-6 &&
     (event.kind === 'action' || event.speechStartSeconds >= start - 1e-6);
@@ -155,7 +154,15 @@ function storyPerformance(win, { audienceOnly = false } = {}) {
     const edit = scenes[i].edit;
     const timed = audienceOnly && (at>0 || edit) ? performedMoments(win,scenes[i],raw) : [];
     const events = timed.flatMap(row=>row.events);
-    const kept = e => retainedEvidence(e,edit,scenes[i].duration);
+    let duration;
+    if (audienceOnly && edit?.out != null && all.some(({e},index)=>e.kind!=='action' && evidenceEnd(events[index])==null)) {
+      // Include every line and its pauses, even when the card understates the run.
+      const clock = typeof module === 'object' && module.exports ? require('./shot-moments.js') : root.SHOT_MOMENTS;
+      const scene = win.STRUCTURE?.scenes?.find(s=>s.no===scenes[i].scene);
+      try { duration = clock.timing(scenes[i],scene,win.STORY?.language).seconds; }
+      catch { /* An unresolved draft cannot establish full playback. */ }
+    }
+    const kept = e => retainedEvidence(e,edit,duration);
     const ordered = all.filter(({e},index)=>!audienceOnly || kept(events[index] ?? e));
     const onset = at>0 ? timed.find(row=>row.events.some(e=>kept(e) && evidenceEnd(e)>at)) : null;
     const delayed = timed.length && timed.at(-1).end!=null && !onset;

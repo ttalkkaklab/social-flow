@@ -573,6 +573,11 @@ test('trims cannot certify speech with an unknown onset or a passage inside an o
   assert.ok(!performance.storyPerformance(board,{audienceOnly:true}).some(e=>e.quote===event.text));
   card.edit.out=4;
   assert.equal(trimmed(),false);
+  card.duration=card.edit.out=2;
+  card.narration=['I never','said that.'].map(tts=>({speaker:'girl',sentenceId:'deny',tts,spokenSeconds:2}));
+  assert.equal(trimmed(),true);
+  card.duration=card.edit.out=4;
+  assert.equal(trimmed(),false);
   data.beats[0].events=[action('denial','She turns.')];
   card.narration=[];
   card.visual.action='She smiles. She turns.';

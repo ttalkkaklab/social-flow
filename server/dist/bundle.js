@@ -98517,7 +98517,7 @@ var require_story_performance = __commonJS({
         const start = edit2.in ?? 0;
         if (end == null) {
           if (!event || event.kind === "action") return true;
-          return start === 0 && (edit2.out == null || edit2.out >= duration5) && (event.audioSeconds ?? 0) <= (edit2.out ?? duration5 ?? Infinity) + 1e-6;
+          return start === 0 && (edit2.out == null || duration5 > 0 && edit2.out + 1e-6 >= duration5);
         }
         return end > start && end <= (edit2.out ?? Infinity) + 1e-6 && (event.kind === "action" || event.speechStartSeconds >= start - 1e-6);
       }
@@ -98537,7 +98537,16 @@ var require_story_performance = __commonJS({
           const edit2 = scenes[i2].edit;
           const timed = audienceOnly && (at2 > 0 || edit2) ? performedMoments(win, scenes[i2], raw) : [];
           const events = timed.flatMap((row) => row.events);
-          const kept = (e2) => retainedEvidence(e2, edit2, scenes[i2].duration);
+          let duration5;
+          if (audienceOnly && edit2?.out != null && all.some(({ e: e2 }, index) => e2.kind !== "action" && evidenceEnd(events[index]) == null)) {
+            const clock = typeof module === "object" && module.exports ? require_shot_moments() : root.SHOT_MOMENTS;
+            const scene = win.STRUCTURE?.scenes?.find((s2) => s2.no === scenes[i2].scene);
+            try {
+              duration5 = clock.timing(scenes[i2], scene, win.STORY?.language).seconds;
+            } catch {
+            }
+          }
+          const kept = (e2) => retainedEvidence(e2, edit2, duration5);
           const ordered2 = all.filter(({ e: e2 }, index) => !audienceOnly || kept(events[index] ?? e2));
           const onset = at2 > 0 ? timed.find((row) => row.events.some((e2) => kept(e2) && evidenceEnd(e2) > at2)) : null;
           const delayed = timed.length && timed.at(-1).end != null && !onset;
