@@ -511,6 +511,8 @@ function projectShotSheets(cards, scene, board, boardDir, selection, preview, na
       const source = originals[i], visual = source.visual ?? {};
       if (orderedSpeech(source).some(line => line.speaker === id && line.delivery === 'on_screen' && line.tts?.trim())) return true;
       const person = visual.characterInputs?.find(input => input.character === id);
+      // A measured landing can reveal this person after an empty or detail opening.
+      if (require('../storyboard/references/screen-layout.js').laterAppearance(source,id)) return true;
       if (detailOnly(source) || person?.visibility === 'hands_only' ||
         Array.isArray(visual.locationFrame?.headed) && !visual.locationFrame.headed.includes(id)) return false;
       return person || castIds(visual.character ?? visual.characters).includes(id) || castIds(visual.bystanders).includes(id);

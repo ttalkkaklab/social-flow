@@ -1,4 +1,5 @@
 import { readFileSync, statSync } from 'node:fs';
+import { MIMEType } from 'node:util';
 import { z } from 'zod';
 import { requireGeminiKey } from './config.js';
 import { imageMetadata } from './image-media.js';
@@ -56,10 +57,29 @@ export async function geminiRequest(resource: string, body?: string): Promise<Re
 }
 
 const geminiPart = z.object({ type:z.string(), mime_type:z.string().optional(), data:z.string().optional(), uri:z.string().optional() });
+// Check media-bearing fields before the transport schema drops extra metadata.
+function validImagePart(part:Record<string,unknown>) {
+  if (part.type !== 'image' && part.type !== 'text') return false;
+  const image = part.type === 'image';
+  const mime = image ? 'image/png' : 'text/plain';
+  for (const [key,value] of Object.entries(part)) {
+    const name = key.replaceAll('_','').toLowerCase();
+    if (name === 'mimetype') {
+      try { if (typeof value !== 'string' || new MIMEType(value).essence !== mime) return false; }
+      catch { return false; }
+    }
+    if (/^(inline|file|image|audio|video|media|binary|blob)(data|uri|url)?$/.test(name) ||
+        name === 'url' || name === 'uri' || (name === 'data' && (!image || key !== 'data'))) return false;
+  }
+  return image ? part.text === undefined : typeof part.text === 'string' && part.text.trim().length > 0;
+}
+const imageOutputPart = z.record(z.unknown()).refine(validImagePart, 'Unexpected Gemini image part').pipe(geminiPart);
 export function geminiOutput(result: Pick<Interaction, 'steps'>, type: 'video' | 'image') {
   // The request and intermediate thoughts can also contain media. Only model output is deliverable.
-  const parts = (result.steps ?? []).filter(step => step.type === 'model_output')
-    .flatMap(step => z.array(geminiPart).parse(step.content)).filter(item => item.type === type);
+  const schema = type === 'image' ? imageOutputPart : geminiPart;
+  const outputs = (result.steps ?? []).filter(step => step.type === 'model_output')
+    .flatMap(step => z.array(schema).parse(step.content));
+  const parts = outputs.filter(item => item.type === type);
   if (parts.length !== 1) throw new Error('Expected one Gemini ' + type + ' output, received ' + parts.length);
   return parts[0];
 }

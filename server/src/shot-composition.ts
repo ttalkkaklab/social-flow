@@ -48,14 +48,33 @@ export const boundaryBeforeSchema = z.object({
 
 export const guideHeading = 'Keep one uninterrupted shot. Follow these states in order without cuts: ';
 
+export function guideLayouts(card:Shot) {
+  const {screenLayouts} = reference('../../skills/storyboard/references/screen-layout.js') as {screenLayouts(c:Shot):string[]};
+  // An optional guide without a recorded picture has no verified sampling
+  // time at submission. Its authored action still travels in orderedStates.
+  return screenLayouts(card).slice(1).map((layout,i) => {
+    const row = card.visual?.guideFrames?.[i];
+    const moment = card.moments?.find(m => row?.momentIds?.includes(m.id));
+    return moment?.pictureNeed === 'optional' && !row?.path && !row?.cameraAnchor ? '' : layout;
+  });
+}
+
+function momentLayouts(card:Shot) {
+  const layouts = guideLayouts(card);
+  return new Map((card.visual?.guideFrames ?? []).flatMap((g,i) =>
+    layouts[i] && g.momentIds?.length ? [[g.momentIds[0], layouts[i]] as const] : []));
+}
+
 /** A performance cue survives even when it uses no picture and the author supplies a separate action. */
 export function orderedStates(card:Shot, labelFor?:(id:string)=>string|undefined) {
+  const layouts = momentLayouts(card);
   return guideHeading + (card.moments ?? []).map((moment,i) => {
     const label = labelFor?.(moment.id);
     if (labelFor && !label && ['opening','required'].includes(moment.pictureNeed))
       throw new Error('moment_image_unbound: ' + card.id + '/' + moment.id);
     const role = label && moment.referenceUse === 'pose' ? ' (pose only, keep the opening camera and setting)' : '';
-    return (i ? 'Then ' : 'Open on ') + (label ? label + role + ' ' : '') + moment.visible;
+    const layout = layouts.get(moment.id);
+    return (i ? 'Then ' : 'Open on ') + (label ? label + role + ' ' : '') + moment.visible + (layout ? ' ' + layout : '');
   }).join(' ');
 }
 
@@ -113,12 +132,15 @@ export function checkOrderedStates(card:Shot, prompt:string) {
   if (parts.length !== 2)
     throw new Error('moment_prompt_stale: keep one ordered performance in the submitted prompt for ' + card.id);
   let rest = parts[1];
+  const layouts = momentLayouts(card);
   for (const moment of card.moments ?? []) {
-    const visible = direction(moment.visible);
+    const visible = direction([moment.visible,layouts.get(moment.id)].filter(Boolean).join(' '));
     const offset = rest.indexOf(visible);
     if (offset < 0)
       throw new Error('moment_order: the video adapter lost or reordered ' + card.id + '/' + moment.id);
     rest = rest.slice(offset + visible.length);
+    if (/^\s*(?:Screen positions from left to right|Set landmarks):/.test(rest))
+      throw new Error('moment_prompt_stale: refresh the screen positions for ' + card.id + '/' + moment.id);
   }
   requireRevisedDirection(card,prompt);
 }
@@ -174,7 +196,9 @@ export function shotAssignment(board:Board, sceneNo:number, id?:string) {
   const {prompt:_draft,...direction} = scene.videoDirection ?? {};
   const lines:NonNullable<Shot['narration']> = reference('../../skills/storyboard/references/scene-direction.js').orderedSpeech(card);
   const {digest} = reference('../../skills/_shared/episode-authoring/revision.js') as {digest(value:unknown):string};
+  const layouts = guideLayouts(card);
   return digest({
+    ...(layouts.some(Boolean) ? {layouts} : {}),
     shot:card.shot, performance:card.performance, sound:card.sound, direction,
     defaults:scene.directionDefaults, exit:scene.exitTransition, music:scene.music,
     camera:card.visual?.camera, characters:card.visual?.character ?? card.visual?.characters,

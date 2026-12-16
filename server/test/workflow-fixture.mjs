@@ -25,7 +25,7 @@ export function reviewedFixture(episode, board, sceneNo) {
     });
   }
 }
-export const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXioAAAAASUVORK5CYII=', 'base64');
+export const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=', 'base64');
 export function setupProject(root, models = {}) {
   manageProject({ action: 'select', workspace: root, request: 'Use this fixture directory' });
   return manageProject({ action:'init', workspace:root, request:'Use these fixture choices', profileMarkdown:'---\nname: Fixture\nslug: c\n---\n# Fixture channel\n', settings:{

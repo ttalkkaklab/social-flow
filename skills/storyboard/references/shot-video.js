@@ -189,7 +189,8 @@ function shotCallView(board, sceneNo, shotId) {
   const named = [...castIds(card.visual?.character ?? card.visual?.characters), ...castIds(card.visual?.bystanders)];
   const arrivals = new Set(headed ? named.filter(id => !headed.has(id) &&
     (moments.measuredPortrait(card,id) === 'face' ||
-      moments.composed(board) && moments.entersLater(card,id) && !card.visual.characterInputs?.some(person =>
+      moments.composed(board) && (moments.entersLater(card,id) ||
+        require('./screen-layout.js').laterAppearance(card,id,true)) && !card.visual.characterInputs?.some(person =>
         person.character === id && ['hands_only','body_only'].includes(person.visibility)))) : []);
   const seenInTake = id => headed.has(id) || arrivals.has(id);
   const faceless = !!headed && !named.some(seenInTake);

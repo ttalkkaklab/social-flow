@@ -181,7 +181,10 @@ export function imagePlanSummary(plan) {
     const handoff = plan.execution === 'host_handoff' && plan.research?.length ? {
         prompt: args.prompt, researchImages: plan.research.flatMap(item => item.pictures.map(picture => picture.file)),
     } : undefined;
-    return { ...summary, ...(handoff ? { handoff } : {}), fields: Object.keys(args), review: 'not_reviewed' };
+    const requestedSize = plan.selection.engine === 'gemini-image' ? args.imageSize
+        : plan.execution === 'host_handoff' && typeof args.size === 'string' && /^\d{1,5}x\d{1,5}$/.test(args.size) ? args.size : undefined;
+    return { ...summary, ...(handoff ? { handoff } : {}), ...(requestedSize ? { requestedSize } : {}),
+        fields: Object.keys(args), review: 'not_reviewed' };
 }
 function imageExecutionResult(plan, status, receipt, output) {
     return { version: 1, status, outputPath: plan.outputFile ?? null, requestId: plan.requestId,
@@ -289,10 +292,17 @@ export async function executeImage(raw, dispatch) {
             return delivered;
         }
         const receipt = result.imageReceipt;
+        // A completed, ID-bearing response can omit its model. Keep pricing those
+        // requests at the selected rate, but never price an explicit mismatch.
+        const identified = receipt?.model === plan.selection.model ||
+            (receipt?.model === undefined && receipt?.requestId && receipt.modelOmitted);
+        const keepReservation = plan.selection.engine === 'gemini-image' &&
+            (!identified || (result.isError && !result.terminal));
         // Persist provider evidence even if file verification fails after a billed response.
         imageTransaction(directory, undefined, state => {
             Object.assign(state.jobs[plan.requestId], { usage: receipt?.usage, providerId: receipt?.requestId,
-                spentUsd: imageUsageUsd(plan.selection.model || '', receipt?.usage), updatedAt: new Date().toISOString() });
+                spentUsd: keepReservation ? undefined : imageUsageUsd(plan.selection.model || '', receipt?.usage),
+                updatedAt: new Date().toISOString() });
         });
         if (result.isError) {
             // An adapter that marks its failure terminal has nothing left running at the provider.
