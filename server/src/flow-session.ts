@@ -1,0 +1,427 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { spawn } from 'node:child_process';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { lock } from 'proper-lockfile';
+import { z } from 'zod';
+import { createRequire } from 'node:module';
+import { previousAttempts } from './video-routing.js';
+import { prepareFlow, sizeFlowFixture } from './flow-prepare.js';
+import { localSources, sheetInventory } from './flow-inputs.js';
+import { readBoard } from './storyboard.js';
+import { atomicJson, routingHash } from './routing-files.js';
+import { videoTransaction } from './video-state.js';
+import { completeVideo, inspectMedia } from './video-probe.js';
+
+const sha = (value:Buffer|string)=>createHash('sha256').update(value).digest('hex');
+const hex = z.string().regex(/^[a-f0-9]{64}$/);
+const uuid = z.string().uuid();
+const base = {episode:z.string().refine(path.isAbsolute)};
+const browser = {...base,spaceId:z.number().int().positive()};
+const bind = {...browser,name:z.string().trim().min(1).max(90),profileId:z.string().min(1).max(80),
+  confirmProject:z.literal(true)};
+const scope = {sceneNo:z.number().int().positive().optional(),part:z.string().min(1).optional()};
+const unit = {sceneNo:z.number().int().positive(),part:scope.part};
+const modes = {mode:z.enum(['frames','ingredients']).default('frames'),aspect:z.enum(['16:9','9:16']).default('16:9'),
+  seconds:z.number().int().min(3).max(15).default(4),resolution:z.enum(['360p','720p']).default('720p')};
+const requestId = z.string().regex(/^flow-[a-z0-9][a-z0-9_-]{0,58}$/);
+const request = {...browser,requestId};
+export const flowSessionSchema = z.discriminatedUnion('action',[
+  z.object({...bind,action:z.literal('create')}).strict(),
+  z.object({...bind,action:z.literal('bind')}).strict(),
+  z.object({...bind,action:z.literal('replace'),previousProject:uuid}).strict(),
+  z.object({...base,action:z.literal('status'),requestId:requestId.optional()}).strict(),
+  z.object({...base,action:z.literal('stop')}).strict(),
+  z.object({...base,action:z.literal('resume'),confirmProject:z.literal(true)}).strict(),
+  z.object({...browser,action:z.literal('inventory')}).strict(),
+  z.object({...base,action:z.literal('sheets')}).strict(),
+  z.object({...base,...scope,...modes,action:z.literal('diff')}).strict(),
+  z.object({...browser,...scope,...modes,action:z.literal('sync'),manifest:hex,rights:z.literal(true),sheets:z.boolean().optional(),
+    images:z.array(hex).min(1).max(100),pair:z.record(hex,uuid).optional()}).strict(),
+  z.object({...request,...unit,...modes,action:z.literal('draft'),manifest:hex,rights:z.literal(true),
+    compositionGuide:z.boolean().optional(),resumeDraft:z.boolean().optional()}).strict(),
+  z.object({...request,action:z.literal('generate'),planId:hex,confirmCharge:z.literal(true),confirmDirect:z.literal(true),
+    maxCredits:z.number().int().nonnegative().max(100000),maxTotalCredits:z.number().int().nonnegative().max(1000000)}).strict(),
+  z.object({...request,action:z.literal('observe')}).strict(),
+  z.object({...base,requestId,action:z.literal('close'),planId:hex,confirmFullCharge:z.literal(true)}).strict(),
+  z.object({...request,action:z.literal('download'),resultId:uuid}).strict(),
+]);
+// MCP clients expect one top-level object. Runtime validation is stricter per action.
+export const flowToolSchema=z.object(Object.assign({},...flowSessionSchema.options.map(o=>o.shape)))
+  .partial().extend({...base,action:z.enum(flowSessionSchema.options.map(o=>o.shape.action.value) as [string,...string[]])}).strict();
+type Input=z.infer<typeof flowSessionSchema>;
+type UnitInput=Extract<Input,{action:'diff'|'sync'|'draft'}>;
+type Binding={name:string;profileId:string;account:string;project:string};
+type Asset={name:string;sha256:string;path:string;id?:string;uses:{shot?:string;owner:string;slot:string;role:string}[]};
+type Job={requestId:string;episode:string;planId:string;manifest:string;bindingHash:string;
+  attempt?:{sceneNo:number;part?:string;sourceShotIds:string[];sourceBeatKeys:string[]};
+  source:Extract<Input,{action:'draft'}>;proof:{credits:number;before:string[];readback:string;expiresAt:number};
+  phase:'draft'|'dispatching'|'processing'|'unknown'|'candidate'|'completed'|'not_sent'|'closed';reason?:string;resultId?:string;createdAt:string;
+  output?:{file:string;sha256:string;duration:number;width:number;height:number;selectionPlanId:string}};
+type State={version:1;binding?:Binding;assets:Record<string,string>;jobs:Record<string,Job>};
+type Driver=(spaceId:number,profileId:string,payload:Record<string,unknown>)=>Promise<unknown>;
+const check:(value:unknown,issue:string)=>asserts value=(ok,issue)=>{if(!ok)throw new Error('flow_'+issue);};
+const result=z.object({state:z.enum(['processing','unknown','candidate','not_sent']),id:uuid.optional(),
+  reason:z.string().regex(/^flow_[a-z_]+$/).optional(),
+  progress:z.string().nullable().optional(),promptMatches:z.boolean().optional()}).strict();
+const stage = new URL('../../skills/generate-cut-videos/references/flow-live.mjs',import.meta.url).href;
+
+// No user-authored code, shell, URL or selector is executed. The plugin only
+// attaches to the agent's dedicated page on the requested Ego Lite profile.
+export const runEgo:Driver=(spaceId,profileId,job)=>new Promise((resolve,reject)=>{
+  const data=Buffer.from(JSON.stringify({spaceId,profileId,job})).toString('base64url');
+  const program=[
+    'const {spaceId,profileId,job}=JSON.parse(Buffer.from("'+data+'","base64url"));',
+    'const {drive}=await import('+JSON.stringify(stage)+');',
+    'const entry=(await listTaskSpaces()).find(e=>e.id===spaceId);',
+    'if(!entry||entry.ownership!=="agent"||entry.createdBy!=="agent"||entry.profileId!==profileId) throw new Error("flow_wrong_space");',
+    'const session=await taskSpace(spaceId);',
+    'if((await session.tabs()).length!==1||(await session.pages())[0]?.label!=="p1") throw new Error("flow_dedicated_tab_required");',
+    'const value=await drive(session.page("p1"),job);',
+    'console.log("FLOW_RESPONSE "+Buffer.from(JSON.stringify(value)).toString("base64url"));',
+  ].join('\n');
+  const child=spawn('ego-browser',['nodejs'],{stdio:['pipe','pipe','pipe'],timeout:180000});
+  let out='',err='';
+  child.stdout.on('data',s=>{out=(out+s).slice(-262144);});
+  child.stderr.on('data',s=>{err=(err+s).slice(-262144);});
+  child.on('error',()=>reject(new Error('flow_ego_unavailable')));
+  child.stdin.on('error',()=>reject(new Error('flow_ego_interrupted')));
+  child.on('close',code=>{
+    const match=/^FLOW_RESPONSE ([\w-]+)$/m.exec(out+'\n'+err);
+    if(code!==0 || !match) {
+      const reason=/\bflow_[a-z_]+\b/.exec(err+'\n'+out)?.[0];
+      return reject(new Error(reason || 'flow_ego_unconfirmed'));
+    }
+    try { resolve(JSON.parse(Buffer.from(match[1],'base64url').toString())); }
+    catch { reject(new Error('flow_response_invalid')); }
+  });
+  child.stdin.end(program);
+});
+
+function directory(root:string,...parts:string[]) {
+  let dir=root;
+  for(const part of parts) {
+    dir=path.join(dir,part);
+    try { fs.mkdirSync(dir,{mode:0o700}); }
+    catch(e) { if((e as NodeJS.ErrnoException).code!=='EEXIST')throw e; }
+    check(fs.lstatSync(dir).isDirectory() && fs.realpathSync.native(dir)===dir,'unsafe_directory');
+  }
+  return dir;
+}
+
+function sheetPlan(files:ReturnType<typeof localSources>,state:State) {
+  const file=path.join(files.directory,'scenes.js');
+  const {win,sha256:boardSha256}=readBoard(file,files.read(file));
+  const sheets=sheetInventory(files,win);
+  const map=new Map<string,Asset>();
+  for(const {alias,source,slot,role,owner} of sheets.pictures) {
+    if(!source || !alias)continue;
+    const {sha256,path,kind}=source;
+    const item=map.get(sha256) ?? {sha256,name:alias+'.'+kind,path,id:state.assets[sha256],uses:[]};
+    item.uses.push({slot,role,owner});
+    map.set(sha256,item);
+  }
+  const items=[...map.values()];
+  check(new Set(items.map(i=>i.name)).size===items.length,'alias_collision');
+  const binding=state.binding;
+  return {manifest:routingHash({episode:files.base,binding,boardSha256,sheets}),items,voices:sheets.voices,
+    issues:sheets.issues,destination:binding?{project:binding.project,name:binding.name}:null};
+}
+
+function manifest(input:UnitInput,binding:Binding,state:State) {
+  const {episode,sceneNo,part,mode,aspect,resolution,seconds}=input;
+  const report=prepareFlow({action:'inspect',episode,sceneNo,part});
+  const images=new Map<string,Asset>();
+  const failures=new Set<string>();
+  const voices:{owner:string;slot:string;sha256?:string;localOnly:true}[]=[];
+  for(const u of report.units) {
+    for(const code of u.blockers) failures.add(code);
+    for(const shot of 'shots' in u?u.shots:[u]) for(const a of shot.inputs) {
+      if(a.role==='voice') {
+        voices.push({owner:a.owner,slot:a.slot,sha256:a.source?.sha256,localOnly:true});
+        continue;
+      }
+      if(!a.source || !a.alias || a.problem) continue;
+      const {sha256,path:source,kind}=a.source;
+      const item=images.get(sha256) ?? {name:a.alias+'.'+kind,sha256,path:source,uses:[],id:state.assets[sha256]};
+      item.uses.push({owner:a.owner,shot:'shotId' in shot?shot.shotId!:u.shotIds[0],slot:a.slot,role:a.role});
+      images.set(sha256,item);
+    }
+  }
+  const items=[...images.values()],first=report.units[0];
+  const single=report.units.length===1 && !('shots' in first) ? first : undefined;
+  if(!single) failures.add('single_unit_required');
+  if(report.savedSpeechEngine!=='none') failures.add('native_speech_engine_required');
+  const clock=single?.length;
+  if(!clock || clock.handleSeconds===null) failures.add('duration_unverified');
+  else {
+    const grid={fps:24,min:72,max:360,step:24,offset:0};
+    if(sizeFlowFixture(clock.requestedSeconds,clock.handleSeconds,grid,[seconds]).seconds) {
+      failures.delete('shot_take_handle');
+      failures.delete('pilot_moving_transition');
+    } else failures.add('duration_too_short');
+  }
+  if(mode==='ingredients') failures.delete('exact_start_extra_inputs');
+  const prompt=single?.prompt;
+  const refs=items.map((a,i)=>({index:i+1,roles:a.uses.map(u=>u.slot),id:a.id}));
+  const labels=items.map((a,i)=>'Image '+(i+1)+' ('+a.uses.map(u=>u.role+' '+u.slot).join(', ')+')');
+  const spoken=single?.turns ?? [];
+  if(spoken.length) failures.add('pinned_voice_unsupported');
+  if(!items.length || !items[0].uses.some(u=>u.role==='start')) failures.add('start_missing');
+  if(mode==='frames') {
+    const end=items[1]?.uses.some(u=>u.role==='end');
+    if(end && items.length===2) failures.delete('pilot_end_unsupported');
+    if(items.length!==(end?2:1)) failures.add('frames_start_end_only');
+  }
+  if(items.some(a=>a.uses.some(u=>!/^[a-zA-Z0-9_.-]{1,160}$/.test(u.slot)))) failures.add('unsafe_slot');
+  let text=prompt?.rendered ?? '';
+  if(mode==='ingredients' && prompt) {
+    const body=prompt.nodes.map(node=>{
+      if(node.kind!=='mention')return node.text;
+      const ref=items.findIndex(a=>a.sha256===node.sha256);
+      if(ref<0) failures.add('unmapped_reference');
+      return 'Image '+(ref+1);
+    }).join('').replace('Open on Start ','Open on Image 1 ');
+    text=['Use Image 1 as the composition guide. Preserve the following references in attachment order.',
+      ...labels,body].join('\n');
+  }
+  const settings={mode,aspect,resolution,seconds,model:'Omni 1.2 Flash'};
+  const revision=routingHash({root:episode,binding,settings,source:report.inspectionSha256,text});
+  return {manifest:revision,boardSha256:report.boardSha256,items,refs,voices,settings,prompt:text,
+    sourceShotIds:first.sourceIds,sourceBeatKeys:first.beatKeys,
+    shotIds:first.shotIds,sceneNo:first.sceneNo,part:first.part,blockers:[...failures],turns:spoken,
+    destination:{project:binding.project,name:binding.name},consent:'Only selected images and the displayed prompt. Voice samples stay local.'};
+}
+
+type Plan=ReturnType<typeof manifest>;
+function verifyPlan(plan:Plan,source:Job['source']) {
+  check(plan.manifest===source.manifest,'manifest_changed');
+  check(!plan.blockers.length && plan.prompt.trim(), 'blocked: '+plan.blockers.join(', '));
+  check(source.mode==='frames'||source.compositionGuide===true,'composition_permission_required');
+  check(plan.items.every(i=>i.id && uuid.safeParse(i.id).success),'sync_required');
+}
+
+const active = (job:Job)=>['dispatching','processing','unknown','candidate'].includes(job.phase);
+const publicJob = (job:Job)=>({requestId:job.requestId,phase:job.phase,planId:job.planId,
+  credits:job.proof.credits,expiresAt:job.proof.expiresAt,resultId:job.resultId,output:job.output,
+  reason:job.reason,resendAllowed:false});
+
+export async function flowSession(raw:unknown,drive:Driver=runEgo) {
+  const input=flowSessionSchema.parse(raw);
+  const files=localSources(input.episode);
+  const episode=files.base;
+  input.episode=episode;
+  if(input.action==='sheets') {
+    const file=path.join(files.channel,'.work/google-flow/session.json');
+    const state=(files.optional(file) ?? {version:1,assets:{},jobs:{}}) as State;
+    return sheetPlan(files,state);
+  }
+  const root=directory(files.channel,'.work','google-flow');
+  const file=path.join(root,'session.json'),stop=path.join(root,'STOP');
+  if(input.action==='stop') {
+    if(!fs.existsSync(stop))fs.writeFileSync(stop,'stop\n',{mode:0o600,flag:'wx'});
+    return {stopped:true,remoteCancel:false};
+  }
+  const release=await lock(root,{lockfilePath:path.join(root,'session.guard'),stale:240000,update:10000,retries:0});
+  try {
+    const state=(files.optional(file) ?? {version:1,assets:{},jobs:{}}) as State;
+    check(state.version===1 && state.jobs && state.assets,'state_invalid');
+    const save=()=>atomicJson(file,state);
+    const jobs=Object.values(state.jobs);
+    const spent=jobs.filter(j=>j.phase!=='draft' && j.phase!=='not_sent').reduce((sum,j)=>sum+j.proof.credits,0);
+    if(input.action==='status')return {project:state.binding?.name,projectId:state.binding?.project,stopped:fs.existsSync(stop),
+      assets:Object.keys(state.assets).length,creditsCommitted:spent,jobs:jobs.filter(j=>j.episode===episode &&
+        (!input.requestId || input.requestId===j.requestId)).map(publicJob)};
+    if(input.action==='resume') {
+      if(fs.existsSync(stop))fs.unlinkSync(stop);
+      return {stopped:false};
+    }
+    check(!fs.existsSync(stop),'stopped');
+    if(input.action==='create'||input.action==='bind'||input.action==='replace') {
+      if(input.action==='replace')check(state.binding?.project===input.previousProject && !jobs.some(active),'replacement_blocked');
+      else check(!state.binding,'already_bound');
+      const {binding}=z.object({binding:z.object({name:z.literal(input.name),account:hex,project:uuid}).strict()}).strict()
+        .parse(await drive(input.spaceId,input.profileId,{action:input.action==='replace'?'bind':input.action,name:input.name,stop}));
+      state.binding={...binding,profileId:input.profileId};
+      state.assets={};
+      save();
+      return {name:binding.name,project:binding.project,bound:true};
+    }
+    const binding=state.binding;
+    check(binding,'binding_required');
+    if(input.action==='diff')return manifest(input,binding,state);
+    if(input.action==='close') {
+      const job=state.jobs[input.requestId];
+      check(job && job.episode===episode && job.planId===input.planId && active(job),'not_pending');
+      // Discard the local claim only. Keep the full quote and attempt forever.
+      job.phase='closed';save();
+      return {...publicJob(job),remoteCancel:false};
+    }
+    const call=(action:string,body:Record<string,unknown>={})=>drive(input.spaceId,binding.profileId,{...body,action,binding,stop});
+    if(input.action==='inventory')return call('inventory');
+    if(input.action==='sync'||input.action==='draft') {
+      check(!jobs.some(active),'pending_request');
+      if(input.action==='sync') {
+        check(!input.sheets || (!input.sceneNo && !input.part),'sheet_scope');
+        const plan=input.sheets?sheetPlan(files,state):manifest(input,binding,state);
+        check(plan.manifest===input.manifest,'manifest_changed');
+        check(new Set(input.images).size===input.images.length && input.images.every(id=>plan.items.some(i=>i.sha256===id)),'asset_scope');
+        const stageDir=directory(root,'staging');
+        const outcomes=[];
+        for (const item of plan.items.filter(i=>input.images.includes(i.sha256))) {
+          check(!fs.existsSync(stop),'stopped');
+          const local=files.locate(item.path,files.channel);
+          const bytes=fs.readFileSync(local);
+          check(sha(bytes)===item.sha256,'image_changed');
+          const target=path.join(stageDir,item.name);
+          if(!fs.existsSync(target))fs.writeFileSync(target,bytes,{flag:'wx',mode:0o600});
+          check(fs.lstatSync(target).isFile() && sha(fs.readFileSync(target))===item.sha256,'staging_changed');
+          try {
+            const media=await inspectMedia(target,'Flow image',true);
+            const [picture]=media.streams;
+            check(media.streams.length===1 && picture?.codec_type==='video' && picture.width && picture.height &&
+              ['mjpeg','png','webp'].includes(picture.codec_name) && Number(picture.nb_read_frames)===1,'image_invalid');
+            const {items}=z.object({items:z.array(z.object({id:uuid,sha256:z.literal(item.sha256),uploaded:z.boolean()})).length(1)})
+              .parse(await call('sync',{rights:true,items:[{name:item.name,id:item.id,sha256:item.sha256,file:target,pair:input.pair?.[item.sha256]}]}));
+            const paired=input.pair?.[item.sha256];
+            check((!item.id || items[0].id===item.id) && (!paired || items[0].id===paired) &&
+              !Object.entries(state.assets).some(([digest,id])=>digest!==item.sha256 && id===items[0].id),'remote_media_changed');
+            state.assets[item.sha256]=items[0].id;save();outcomes.push(items[0]);
+          } finally {fs.rmSync(target,{force:true});}
+        }
+        return {items:outcomes};
+      }
+      const plan=manifest(input,binding,state);
+      check(!state.jobs[input.requestId],'request_id_used');
+      verifyPlan(plan,input);
+      const proof=z.object({credits:z.number().int().nonnegative().safe(),before:z.array(z.union([uuid,hex])),readback:hex}).strict()
+        .parse(await call('draft',{...plan.settings,items:plan.items,prompt:plan.prompt,resume:input.resumeDraft}));
+      const now=Date.now();
+      // Use the board's resolved scope even when a single-shot scene needed no filter.
+      const attempt={sceneNo:plan.sceneNo,part:plan.part,sourceShotIds:plan.sourceShotIds,sourceBeatKeys:plan.sourceBeatKeys};
+      const draft={episode,requestId:input.requestId,manifest:plan.manifest,bindingHash:routingHash(binding),attempt,
+        source:input,proof:{...proof,expiresAt:now+15*60000},createdAt:new Date(now).toISOString()};
+      const job=state.jobs[input.requestId]={...draft,phase:'draft',planId:routingHash(draft)};
+      save();
+      return {...publicJob(job),settings:plan.settings,prompt:plan.prompt,refs:plan.refs};
+    }
+    const job=state.jobs[input.requestId];
+    check(job && job.episode===episode,'request_not_found');
+    if(['completed','closed','not_sent'].includes(job.phase)) {
+      if(input.action==='generate')check(input.planId===job.planId,'plan_conflict');
+      if(input.action==='download')check(input.resultId===job.resultId,'result_unconfirmed');
+      return publicJob(job);
+    }
+    check(job.bindingHash===routingHash(binding),'project_changed');
+    const {phase,planId,resultId,reason,output,...signed}=job;
+    check(job.source.episode===episode && job.source.requestId===job.requestId &&
+      routingHash(signed)===planId && hex.safeParse(planId).success,'plan_invalid');
+    const plan=manifest(job.source,binding,state);
+    const payload={...plan.settings,items:plan.items,prompt:plan.prompt,approved:job.proof,resultId:job.resultId};
+    if(input.action==='download') {
+      check(job.phase==='candidate' && job.resultId===input.resultId,'result_unconfirmed');
+      verifyPlan(plan,job.source);
+      const folder=directory(episode,'storyboard','videos','google-flow');
+      const target=path.join(folder,job.planId+'.mp4');
+      const incoming=path.join(folder,'.'+randomUUID()+'.mp4');
+      try {
+        if(!fs.existsSync(target)) {
+          const transfer=z.object({id:z.literal(job.resultId)}).strict().parse(await call('download',{...payload,file:incoming}));
+          check(transfer.id===job.resultId && fs.lstatSync(incoming).isFile(),'download_unconfirmed');
+          const digest=sha(fs.readFileSync(incoming));
+          await verifyMedia(plan,incoming);
+          check(!fs.existsSync(stop) && sha(fs.readFileSync(incoming))===digest,'transfer_changed');
+          verifyPlan(manifest(job.source,binding,state),job.source);
+          atomicJson(target+'.download.json',{id:job.resultId,planId:job.planId,sha256:digest});
+          fs.linkSync(incoming,target);
+        }
+        await registerFlowTake(job,plan,files,target);
+      } finally {fs.rmSync(incoming,{force:true});}
+      job.phase='completed';save();
+      return publicJob(job);
+    }
+    if(input.action==='generate') {
+      check(job.phase==='draft' && job.planId===input.planId && !jobs.some(active),'already_dispatched');
+      verifyPlan(plan,job.source);
+      check(Date.now()<job.proof.expiresAt,'approval_expired');
+      check(job.proof.credits<=input.maxCredits && spent+job.proof.credits<=input.maxTotalCredits,'budget_exceeded');
+      const {SCENE_VIDEO_ATTEMPT_LIMIT}=createRequire(import.meta.url)('../../skills/storyboard/references/production-mode.js');
+      videoTransaction(episode,state=>{
+        check(!state.jobs[job.requestId],'request_conflict');
+        const prior=Object.values(state.jobs).map(row=>{
+          check(hex.safeParse(row.planId).success,'prior_plan_invalid');
+          const record=files.optional(path.join(episode,'.work/video-routing/plans',row.planId+'.json'));
+          check(record && record.id===row.planId,'prior_plan_invalid');
+          return record;
+        });
+        const closed=jobs.filter(j=>j.episode===episode && j.phase==='closed')
+          .map(j=>j.attempt ?? {sceneNo:j.source.sceneNo,part:j.source.part ?? plan.part});
+        check(previousAttempts(plan,[...prior,...closed,...Object.values(state.copyAttempts ?? {})])<SCENE_VIDEO_ATTEMPT_LIMIT,'attempt_limit');
+      },'defer');
+      job.phase='dispatching';save();
+    } else check(active(job),'no_submission');
+    try {
+      const response=result.parse(await call(input.action,{...payload,...(input.action==='generate'?{maxCredits:input.maxCredits}:{})}));
+      if(response.state==='not_sent' && input.action==='generate') {
+        job.phase='not_sent';job.reason=response.reason;
+      } else if(response.state==='candidate' && response.id && response.promptMatches && (!job.resultId||response.id===job.resultId)) {
+        job.resultId=response.id;job.phase='candidate';
+      } else job.phase=response.state==='processing'?'processing':'unknown';
+      save();
+      return {...publicJob(job),progress:response.progress};
+    } catch (error) {
+      job.phase='unknown';save();
+      throw error;
+    }
+  } finally {await release();}
+}
+
+async function verifyMedia(plan:Plan,target:string) {
+  const media=await inspectMedia(target,'Google Flow',true);
+  const stream=completeVideo(media,'Google Flow');
+  const audio=media.streams.find(s=>s.codec_type==='audio');
+  const {width,height}=stream;
+  const duration=Number(stream.duration ?? media.format.duration);
+  check(width && height && Math.abs(width/height-(plan.settings.aspect==='16:9'?16/9:9/16))<.02 &&
+    Math.min(width,height)>=parseInt(plan.settings.resolution),'wrong_rendition');
+  check(Math.abs(duration-plan.settings.seconds)<.1 && audio && Number(audio.duration)>=duration-.15,'incomplete_sound_or_picture');
+  check(media.streams.filter(s=>s.codec_type==='video').length===1 && media.streams.filter(s=>s.codec_type==='audio').length===1 &&
+    Number(audio.nb_read_frames)>0 && Math.abs(Number(audio.duration)-duration)<.15,'stream_invalid');
+  return {duration,width,height};
+}
+
+async function registerFlowTake(job:Job,plan:Plan,files:ReturnType<typeof localSources>,target:string) {
+  const {episode,requestId,resultId}=job;
+  check(resultId && fs.lstatSync(target).isFile(),'media_missing');
+  const checksum=sha(fs.readFileSync(target));
+  const pending=files.optional(target+'.download.json');
+  check(pending?.sha256===checksum && pending.id===resultId && pending.planId===job.planId,'download_identity');
+  const {duration,width,height}=await verifyMedia(plan,target);
+  check(sha(fs.readFileSync(target))===checksum,'download_identity');
+  const inputs=Object.fromEntries(plan.items.map(i=>[files.locate(i.path,files.channel),i.sha256]));
+  check(Object.entries(inputs).every(([file,digest])=>sha(fs.readFileSync(file))===digest) &&
+    sha(fs.readFileSync(path.join(files.directory,'scenes.js')))===plan.boardSha256,'source_changed');
+  const args={model:plan.settings.model,prompt:plan.prompt,outputPath:path.dirname(target),filename:path.basename(target),
+    resolution:plan.settings.resolution,durationSeconds:plan.settings.seconds,generateAudio:true,width,height};
+  const tool='google_flow_video';
+  const body=JSON.parse(JSON.stringify({episode,requestId,sceneNo:plan.sceneNo,part:plan.part,
+    shotId:plan.shotIds[0],shotIds:plan.shotIds,sourceShotIds:plan.sourceShotIds,sourceBeatKeys:plan.sourceBeatKeys,selection:{engine:'google-flow',model:args.model,
+      operation:plan.settings.mode==='frames'?'image':'reference'},tool,args,inputs,purpose:'draft',
+    contextRevision:plan.boardSha256,flow:{project:plan.destination.project,resultId,approval:job.planId,
+      credits:job.proof.credits,sha256:checksum,readback:job.proof.readback,origin:'https://flow.google.com'},
+    quote:{basis:'flow_credits'},imageBindings:plan.items.map(i=>({id:i.id,path:files.locate(i.path,files.channel),role:i.uses[0].role}))}));
+  const id=routingHash(body);
+  const store=directory(episode,'.work','video-routing','plans');
+  const receipt={...body.flow,planId:id,requestId,videoPath:target,duration,width,height};
+  videoTransaction(episode,state=>{
+    const earlier=state.jobs[requestId];
+    check(!earlier || earlier.planId===id && earlier.status==='completed','request_conflict');
+    check(!Object.values(state.jobs).some(j=>j.tool===tool && j.providerId===resultId && j.requestId!==requestId),'duplicate_result');
+    atomicJson(target+'.flow.json',receipt);
+    atomicJson(path.join(store,id+'.json'),{id,...body});
+    const now=new Date().toISOString();
+    state.jobs[requestId]={tool,planId:id,requestId,providerId:resultId,shotId:plan.shotIds[0],
+      status:'completed',updatedAt:now,startedAt:job.createdAt,finishedAt:now,reserveUsd:0,result:receipt};
+  });
+  job.output={file:target,sha256:checksum,duration,width,height,selectionPlanId:id};
+}

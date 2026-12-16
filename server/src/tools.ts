@@ -4,6 +4,7 @@ import { sceneDefaultsSchema, sceneVideoDirectionSchema, shotCameraWorkInputSche
 import { TIKTOK_TOOLS } from './tiktok-tools.js';
 import { UPSCALE_TOOLS } from './video-upscale.js';
 import { localVoxSchema } from './local-voxcpm2.js';
+import { flowToolSchema } from './flow-session.js';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import type { z } from 'zod';
 import { fasth3OmniSchema } from './fasth3-omni.js';
@@ -5639,6 +5640,10 @@ TOOLS.push(
       engine: { type: 'string', enum: [...new Set(Object.values(VIDEO_ADAPTERS).map(adapter => adapter.engine))], description: 'Video engine as saved in models.video.engine, e.g. astra-genai.' },
       operation: { type: 'string', enum: [...new Set(Object.values(VIDEO_ADAPTERS).map(adapter => adapter.operation))], description: 'One operation of that engine, e.g. image. Needs engine.' } },
       additionalProperties: false }, annotations: { readOnlyHint: true, openWorldHint: false } },
+  { name:'flow_session',title:'Manage an explicitly approved Google Flow project and take',
+    description:'Only on explicit authorization for the direct Google Flow route. Use the user-selected Ego Lite profile and one dedicated agent space. Inspect sheets locally. Create, bind or replace one project per channel. Inventory, diff and sync approved hashes. Draft one shot, then generate once with confirmDirect, confirmCharge, planId, maxCredits and maxTotalCredits. Observe, download, status, stop or resume. Never retry an uncertain dispatch. Close only when the user accepts losing the full quote. Use video_status select_take on the returned selectionPlanId after review. Pinned speech is refused.',
+    inputSchema:zodToJsonSchema(flowToolSchema,{ $refStrategy:'none' }) as Tool['inputSchema'],
+    annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:false,openWorldHint:true} },
   { name:'flow_prepare',title:'Inspect a storyboard for Google Flow',
     description:'Preview Google Flow locally. Inspect one saved shot or part, a scene or all episode units. Reports ordered images, local voice pins, native lines, draft prompt, timing and blockers. No browser, upload, remote quote, approval, model change or generation. A preview cannot be executed.',
     inputSchema:{type:'object',additionalProperties:false,required:['action','episode'],properties:{

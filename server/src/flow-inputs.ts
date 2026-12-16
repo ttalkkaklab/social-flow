@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { closeSync, constants, fstatSync, openSync, readFileSync, realpathSync } from 'node:fs';
+import { closeSync, constants, fstatSync, openSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -151,8 +151,14 @@ export function flowInputs(files:Sources, board:Board) {
           const path = view==='face' ? object(input.face).path : input.bodyPath;
           const saved = word(record.file) && resolve(folder,word(record.file));
           const file = path || object(person.panels)[view] || saved;
-          if (!saved || !record.sha256) blockers.add('panel_unverified');
-          const row = add(view==='face'?'face':'outfit',id,id+'.'+view,file,record.sha256,
+          // Legacy sheets pin the registered filename without a stored digest.
+          // Freeze its current bytes and require the chosen panel to match.
+          let registered=record.sha256;
+          try {
+            if (!saved || !files.inspect(saved).path.startsWith('assets/characters/'+id+'/')) throw new Error();
+            registered ??= files.inspect(saved).sha256;
+          } catch { blockers.add('panel_unverified'); }
+          const row = add(view==='face'?'face':'outfit',id,id+'.'+view,file,registered,
             {view,visibility:input.visibility,identitySha256:source ? hash(Buffer.from(source)) : undefined});
           if (row.source && !row.source.path.startsWith('assets/characters/'+id+'/')) blockers.add('panel_owner_unverified');
         };
@@ -198,14 +204,22 @@ export function flowInputs(files:Sources, board:Board) {
     }
     const location = word(v.locationId);
     if (location) {
-      const places = locations.filter(p=>p.id===location), place = places[0] ?? {};
+      const places = locations.filter(p=>p.id===location);
+      let sharedFolder='';
+      if(!places.length && /^[a-z0-9_-]+$/i.test(location)) {
+        sharedFolder=join(files.channel,'assets/locations',location);
+        const shared=files.optional(join(sharedFolder,'background.json'));
+        if(shared && (!shared.id || shared.id===location)) places.push(shared);
+      }
+      const place = places[0] ?? {};
       const panels = object(place.panels);
       const view = word(v.locationView);
       const linked = refs.filter(r=>['background','location'].includes(word(r.role)));
-      const path = linked.length===1 ? linked[0].path : view ? panels[view] : place.imageUrl || place.referenceImage;
+      const panel = view ? panels[view] : place.imageUrl || place.referenceImage;
+      const path = linked.length===1 ? linked[0].path : sharedFolder && word(panel) ? resolve(sharedFolder,word(panel)) : panel;
       if (!linked.length && !view && path) blockers.add('location_view_unverified');
       if (places.length!==1 || !view && !linked.length && Object.keys(panels).length>1) blockers.add('location_view_unverified');
-      add('background',location,location+'.image',path,undefined,{view,lighting:place.lighting,views:Object.keys(panels)});
+      add('background',location,location+'.image',path,linked.length===1 ? linked[0].sha256 : undefined,{view,lighting:place.lighting,views:Object.keys(panels)});
     }
     const usage = list(v.propUsage).map(object);
     const objects = new Set([...ids(v.props),...usage.map(u=>word(u.propId)),...shown.filter(id=>props.some(p=>p.id===id))]);
@@ -226,4 +240,70 @@ export function flowInputs(files:Sources, board:Board) {
     if (!first.source) blockers.add('shot_image_required');
     return {inputs,linkedProps};
   };
+}
+
+// Enumerate only registered pictures. Never infer an upload from a directory
+// listing of media, a free-form prompt or a voice audition.
+export function sheetInventory(files:Sources,board:Board) {
+  const doc=object(board.SB_DOC);
+  const pictures:Input[]=[],issues:{owner:string;slot:string;problem:string}[]=[];
+  const voices:{owner:string;localOnly:true;sha256?:string;status:'pinned'|'pending'}[]=[];
+  function directories(group:string) {
+    const folder=join(files.channel,'assets',group);
+    try {
+      return readdirSync(files.locate(folder),{withFileTypes:true})
+        .filter(entry=>entry.isDirectory() && !entry.name.startsWith('.')).map(e=>e.name).sort();
+    } catch(e) {
+      if((e as NodeJS.ErrnoException).code!=='ENOENT')throw e;
+      return [];
+    }
+  }
+  function picture(owner:string,role:Role,slot:string,path:unknown,folder:string,expected?:unknown) {
+    if(!word(path)) return;
+    try {
+      const source=files.inspect(resolve(folder,word(path)));
+      if(folder!==files.directory && !source.path.startsWith(relative(files.channel,folder)+sep))
+        throw new Error('panel_owner_unverified');
+      if(!['png','jpg','webp'].includes(source.kind)) throw new Error('source_format_unverified');
+      if(expected && source.sha256!==expected)throw new Error('source_changed');
+      pictures.push({role,owner,slot,source,alias:'sf-'+source.sha256.slice(0,24)});
+    } catch(e) {
+      const code=(e as Error).message;
+      issues.push({owner,slot,problem:/^[a-z_]+$/.test(code)?code:'source_unreadable'});
+    }
+  }
+  for(const id of directories('characters')) {
+    const folder=join(files.channel,'assets/characters',id);
+    let source;
+    try {source=files.read(join(folder,'identity.md'));}
+    catch {issues.push({owner:id,slot:id,problem:'identity_unverified'});continue;}
+    try {
+      const panels=object(files.optional(join(folder,'panels.json'))?.panels);
+      for(const view of ['face','front','back']) {
+        const panel=object(panels[view]);
+        picture(id,view==='face'?'face':'outfit',id+'.'+view,panel.file,folder,panel.sha256);
+      }
+    } catch {issues.push({owner:id,slot:id,problem:'panel_registry_invalid'});}
+    try {
+      const settings=load('../../skills/_shared/character-voice.js').identityVoice(source);
+      const ref=load('../../skills/channel/references/character-sheet.js').selectedVoiceReference(source,settings,files.read).voiceReference;
+      const sample=files.inspect(ref.path);
+      if(sample.kind!=='wav'||sample.sha256!==ref.sha256)throw new Error();
+      voices.push({owner:id,sha256:sample.sha256,status:'pinned',localOnly:true});
+    } catch {voices.push({owner:id,status:'pending',localOnly:true});}
+  }
+  function place(id:string,record:Row,folder:string) {
+    for(const [view,file] of Object.entries(object(record.panels)))
+      picture(id,'background',id+'.'+view,file,folder);
+    picture(id,'background',id+'.image',record.imageUrl || record.referenceImage,folder);
+  }
+  for(const id of directories('locations')) {
+    const folder=join(files.channel,'assets/locations',id);
+    const record=files.optional(join(folder,'background.json'));
+    if(record && (!record.id || record.id===id))place(id,record,folder);
+    else if(record)issues.push({owner:id,slot:id,problem:'location_unverified'});
+  }
+  for(const row of entries(doc.locations))place(word(row.id),row,files.directory);
+  for(const row of entries(doc.props))picture(word(row.id),'prop',word(row.id)+'.image',row.imageUrl,files.directory);
+  return {pictures,voices,issues};
 }

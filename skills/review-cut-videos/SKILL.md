@@ -8,6 +8,8 @@ allowed-tools: ["Read", "Write", "Edit", "Bash", "Agent", "mcp__social-flow__pro
 
 # Review Cut Videos
 
+For a Google Flow take, verify the local Flow receipt, current input images and shot order before selection. Check the full clip for unintended voices, music, marks and missing action. Confirm the selected file plays in the storyboard. A credit quote cannot establish the final debit. Return an uncertain or missing result to [Google Flow with Ego Lite](../generate-cut-videos/SKILL.md#google-flow-with-ego-lite) for observation. Do not start another render.
+
 Runs only when the user asks for it (user directive 2026-10-31); no other step waits on it.
 Follow [the production order](../_shared/production-workflow.md).
 

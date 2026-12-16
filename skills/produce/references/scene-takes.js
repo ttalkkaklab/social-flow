@@ -36,7 +36,7 @@ function editedMusic(sources, candidates) {
 function selectedSceneTakes(board, shots, {strict=true}={}) {
   const episode=fs.realpathSync(path.dirname(path.resolve(board)));
   const file=path.join(episode,'.work/video-routing/state.json');
-  const {selectedTakes={},shotGroups}=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{};
+  const {selectedTakes={},shotGroups,jobs={}}=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{};
   const results=[];
   const report=fs.existsSync(path.join(board,'scenes.js')) ? require('../../storyboard/references/video-production.js').read(board) : undefined;
   // One take is pinned per generation unit (scene-parts.js sceneUnits): a part of a scene generated in parts, or a shot of a shot-video board.
@@ -59,6 +59,11 @@ function selectedSceneTakes(board, shots, {strict=true}={}) {
         JSON.stringify(c.shotIds)===JSON.stringify(pin.shotIds));
       if(historical && (!strict || !report.selectedPartVideos[key] || report.selectedPartVideos[key].status==='selected'))continue;
       throw new Error('scene_take_stale: scene membership changed for '+key);
+    }
+    if(jobs[pin.requestId]?.tool==='google_flow_video' || pin.clip?.startsWith('videos/google-flow/')) {
+      const verified=report?.selectedPartVideos[key];
+      if(verified?.status!=='selected' || verified.planId!==pin.planId || verified.sha256!==pin.sha256)
+        throw new Error('scene_take_stale: Flow receipt, board or input changed for '+key);
     }
     const source=fs.realpathSync(path.resolve(board,pin.clip));
     if(!source.startsWith(episode+path.sep) || fileDigest(source)!==pin.sha256)
@@ -87,6 +92,7 @@ function selectedSceneTakes(board, shots, {strict=true}={}) {
       const entry={...(index<0?{}:results[index]),sceneNo:Number(number),...(part?{part}:{}),shotIds:row.shotIds,
         clip:media.clip,source:fs.realpathSync(path.resolve(board,media.clip)),sha256:media.sha256,selection:row.selection,
         requestId:candidate?.requestId || row.sources[0]?.requestId || row.sources[0]?.generationId,
+        ...(candidate?.selection?.engine==='google-flow'?{flow:true}:{}),
         ...(row.planId?{planId:row.planId}:{}),...(row.delivery?{delivery:row.delivery}:{}),
         ...(candidate?{nativeSpeechShotIds:candidate.nativeSpeechShotIds,h3BackgroundMusic:candidate.h3BackgroundMusic}:{})};
       if(row.selection==='edit') entry.h3BackgroundMusic = editedMusic(row.sources, report.candidates);

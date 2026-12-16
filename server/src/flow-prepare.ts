@@ -55,7 +55,7 @@ function timing(card:Shot, scene:Scene, language:string|undefined, handle:number
     Math.max(minimum,unknown ? 0 : video.callSeconds(card,language,scene));
   const fixture = handle===undefined ? null : sizeFlowFixture(requested,handle,pilot,[4]);
   if (fixture && !fixture.seconds) blockers.add('shot_take_handle');
-  return {minimumSeconds:minimum, source:empty?'empty':clock.timing.source,
+  return {minimumSeconds:minimum,requestedSeconds:requested, source:empty?'empty':clock.timing.source,
     unknownAction:clock.unknownAction,unknownSpeech:clock.unknownSpeech,
     sourceFps:clock.timing.fps,handleSeconds:handle ?? null,
     pilot:unknown || !fixture ? null : fixture};
