@@ -32,7 +32,11 @@ function episodeAuthoring(dir, board = {}, saved = {}, {interactiveEvidence = fa
   const selectedPlan = reviewed?.option?.storyStages;
   const needsSynopsis = selectedPlan && !sameStoryStages(selectedPlan,storyStages);
   const storyRevision = draft && detail && !needsSynopsis ? digest([synopsis, scenario]) : null;
-  const boardRevision = board.SCENES?.length ? digest([storyRevision, boardDirection(board)]) : null;
+  // Editing changes the duration covered by a pacing exception. Preserve older boards' signatures.
+  const paced = !!scenario && require('../../storyboard/references/story-pacing.js').hasPacing(scenario);
+  const playback = paced && board.SCENES?.length ?
+    [require('../../storyboard/references/story-pacing.js').playbackSettings(dir)] : [];
+  const boardRevision = board.SCENES?.length ? digest([storyRevision, boardDirection(board,{paced}),...playback]) : null;
   const storyComplete = !!storyRevision && saved.story === storyRevision;
   const boardComplete = storyComplete && !!boardRevision && saved.storyboard === boardRevision;
   const tab = boardComplete ? 'prompt' : storyComplete ? 'storyboard' : 'story';

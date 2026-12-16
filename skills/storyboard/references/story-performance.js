@@ -34,10 +34,50 @@ function shotEvents(win, s) {
   const routing = typeof module === 'object' && module.exports ? require('./render-routing.js') : root.RENDER_ROUTING;
   const scene = win.STRUCTURE?.scenes?.find(row => row?.no === s.scene);
   const action = routing.performedShotAction(s,scene);
-  return (action ? [{ kind: 'action', text: action.trim() }] : []).concat(
-    (Array.isArray(s.narration) ? s.narration : []).map((n, g) => ({
-      // A visible face need not disclose the character's private identity.
-      kind: n?.delivery === 'voiceover' ? 'narration' : 'dialogue', group: g + 1, character: n?.speaker })));
+  const lines = Array.isArray(s.narration) ? s.narration : [];
+  const spoken = lines.map((n,g)=>({kind:n?.delivery==='voiceover' ? 'narration':'dialogue',group:g+1,character:n?.speaker}));
+  // A continuous shot can reveal an object after a line. Preserve the picture
+  // beat's place in the shot and never expose a later state in the first prefix.
+  if (Array.isArray(s.moments) && s.moments.length && !routing.suppliedFootage(s)) {
+    const rows = [], used = new Set();
+    const beats = new Map(scene?.pictureBeats?.map(b=>[b.key,b]));
+    const sentences = action.match(/[^.!?。！？]+[.!?。！？]*\s*/gu)?.map(cueText).filter(Boolean) || [];
+    const compact = x=>cueText(x).replace(/\s+/gu,'');
+    let next = 0, offset = 0;
+    for (const [i,m] of s.moments.entries()) {
+      const beat = beats.get(m?.beatKey);
+      // A visible-state description can paraphrase the actual action. Prefer
+      // the adapted passage or its corresponding sentence in the shot action.
+      const excerpts = Object.values(beat?.scenarioEvidence || {}).filter(x=>text(x) && action.includes(x));
+      const visible = cueText(m?.visible);
+      const passage = excerpts.at(-1) || (sentences.length===s.moments.length ? sentences[i] : visible);
+      const index = passage ? action.indexOf(passage,offset) : -1;
+      if (index>=0) {
+        rows.push({kind:'action',text:action.slice(offset,index+passage.length).trim()});
+        offset = index+passage.length;
+      } // A guide picture alone cannot add an action to the performed text.
+      const source = beat?.sourceSpeech;
+      if (!source || used.has(beat.key)) continue;
+      used.add(beat.key);
+      let actual = '', end = next;
+      const expected = compact(source.text);
+      while (end<lines.length && actual.length<expected.length) {
+        const line = lines[end];
+        if (line?.sentenceId && source.sentenceId && line.sentenceId!==source.sentenceId) break;
+        actual += compact(line?.tts);
+        end++;
+      }
+      if (actual===expected) {
+        rows.push(...spoken.slice(next,end));
+        next = end;
+      }
+    }
+    const rest = action.slice(offset).trim();
+    if (rest && !rows.some(e=>e.text===rest)) rows.push({kind:'action',text:rest});
+    if (rows.length && next===spoken.length) return rows;
+    if (used.size) return rows.concat(spoken.slice(next).map(e=>({...e,unplaced:true})));
+  }
+  return (action ? [{kind:'action',text:action.trim()}] : []).concat(spoken);
 }
 
 // A recorded clip or graphic can supersede a handwritten performance. A
@@ -52,6 +92,49 @@ function actionConflict(win, card, raw) {
   return !!action && action !== cueText(scripted);
 }
 
+// Use the existing shot clock. Unknown timings must never pull a later sound
+// forward through a blind prefix or turn an estimate into an observed edit.
+function performedMoments(win, card, raw = shotEvents(win,card)) {
+  const acting = typeof module === 'object' && module.exports ? require('../../_shared/scene-acting.js') : root.SCENE_ACTING;
+  if (!acting || !raw.length) return [];
+  const language = win.STORY?.language;
+  const fps = win.STRUCTURE?.scenes?.find(s=>s.no===card.scene)?.videoDirection?.fps ?? 24;
+  let timed;
+  try {
+    timed = acting.planScenePerformance({...card,performance:raw,timelineFps:fps},
+      n=>Math.max(n.spokenSeconds || 0,acting.estimateSpeech(n.tts,language)?.seconds || 0)).performance;
+  } catch { return []; } // The contract checker reports malformed drafts separately.
+  const moments = [];
+  for (const {j,moment} of orderedPerformance(raw)) {
+    if (moments.at(-1)?.moment!==moment) moments.push({moment,events:[],end:0});
+    const row = moments.at(-1);
+    row.events.push(timed[j]);
+    const end = timed[j]?.endSeconds;
+    row.end = end == null || row.end == null ? null : Math.max(row.end,end);
+  }
+  return moments;
+}
+
+// A visible change lands at its endpoint. A quote needs its whole spoken
+// interval, excluding the actor's lead-in, tail and any longer linked action.
+function evidenceEnd(event) {
+  return event?.kind === 'action' ? event.endSeconds : event?.speechEndSeconds;
+}
+
+function retainedEvidence(event, edit, duration) {
+  if (!edit) return true;
+  const end = evidenceEnd(event);
+  const start = edit.in ?? 0;
+  if (end == null) {
+    // An untimed action can leave a following line without an onset. Only
+    // intact playback can establish that the whole line survived.
+    if (!event || event.kind === 'action') return true;
+    return start === 0 && (edit.out == null || (duration > 0 && edit.out + 1e-6 >= duration));
+  }
+  return end > start && end <= (edit.out ?? Infinity) + 1e-6 &&
+    (event.kind === 'action' || event.speechStartSeconds >= start - 1e-6);
+}
+
 // Performance is ordered observable evidence. Intent/subtext is deliberately excluded.
 // Speech points at the production text instead of maintaining another script copy.
 function storyPerformance(win, { audienceOnly = false } = {}) {
@@ -64,9 +147,29 @@ function storyPerformance(win, { audienceOnly = false } = {}) {
     const transcriptGroups = (Array.isArray(win.STORY?.transcripts) ? win.STORY.transcripts : []).find(t => t?.shot === i + 1)?.groups;
     const expected = Math.max(scenes[i]?.narration?.length ?? 0,transcriptGroups?.length ?? 0);
     const groups = raw.filter(e => ['dialogue','narration'].includes(e?.kind)).map(e => e.group);
-    const ambiguousSpeech = groups.length !== expected || groups.some((group,index) =>
+    const ambiguousSpeech = raw.some(e=>e?.unplaced) || groups.length !== expected || groups.some((group,index) =>
       group !== index+1 || (!text(scenes[i].narration?.[index]?.tts) && !text(transcriptGroups?.[index]?.text)));
-    return orderedPerformance(raw).map(({e, j, together, unresolvedTiming}) => {
+    const all = orderedPerformance(raw);
+    const at = scenes[i].openingSound?.atSeconds ?? 0;
+    const edit = scenes[i].edit;
+    const timed = audienceOnly && (at>0 || edit) ? performedMoments(win,scenes[i],raw) : [];
+    const events = timed.flatMap(row=>row.events);
+    let duration;
+    if (audienceOnly && edit?.out != null && all.some(({e},index)=>e.kind!=='action' && evidenceEnd(events[index])==null)) {
+      // Include every line and its pauses, even when the card understates the run.
+      const clock = typeof module === 'object' && module.exports ? require('./shot-moments.js') : root.SHOT_MOMENTS;
+      const scene = win.STRUCTURE?.scenes?.find(s=>s.no===scenes[i].scene);
+      try { duration = clock.timing(scenes[i],scene,win.STORY?.language).seconds; }
+      catch { /* An unresolved draft cannot establish full playback. */ }
+    }
+    const kept = e => retainedEvidence(e,edit,duration);
+    const ordered = all.filter(({e},index)=>!audienceOnly || kept(events[index] ?? e));
+    const onset = at>0 ? timed.find(row=>row.events.some(e=>kept(e) && evidenceEnd(e)>at)) : null;
+    const delayed = timed.length && timed.at(-1).end!=null && !onset;
+    const soundMoment = at <= 0 ? ordered[0]?.moment : delayed ? undefined : onset?.moment ?? ordered.at(-1)?.moment;
+    const audible = audienceOnly && at >= (edit?.in ?? 0) && at < (edit?.out ?? Infinity) &&
+      cueText(scenes[i].openingSound?.description);
+    const rows = ordered.map(({e, j, together, unresolvedTiming, moment}, position) => {
       const s = scenes[i], validGroup = Number.isInteger(e?.group) && e.group > 0;
       const n = validGroup && Array.isArray(s.narration) ? s.narration[e.group - 1] : undefined;
       const transcript = validGroup && Array.isArray(transcriptGroups) ? transcriptGroups[e.group - 1] : undefined;
@@ -74,12 +177,20 @@ function storyPerformance(win, { audienceOnly = false } = {}) {
       const quote = e?.kind === 'action' ? (text(e.text) ? e.text : '')
         : ['dialogue', 'narration'].includes(e?.kind) ? speech.find(text) || '' : '';
       const visual = ['dialogue','narration'].includes(e?.kind) && cueText(e.videoDirection || n?.acting?.visual);
-      const unresolvedVisual = visual && !raw.some(action => action?.kind === 'action' && action.withGroup === e.group &&
+      const alreadyShown = win.STORY?.authoring === 'story-first' && !s.performance?.length &&
+        raw.some(action=>action.kind==='action' && cueText(action.text)===visual);
+      const unresolvedVisual = visual && !alreadyShown && !raw.some(action => action?.kind === 'action' && action.withGroup === e.group &&
         text(action.text) && [cueText(action.text), cueText(action.videoDirection)].includes(visual));
       if (audienceOnly) {
         // Even a file or cast ID can identify a disguised caller. Public labels apply to this instant only.
         if (unresolvedTiming) return { shot:i + 1, event:j + 1, kind:e?.kind, quote:'', unresolvedTiming:true };
-        return { shot: i + 1, event: j + 1, kind: e?.kind, quote, ...(together ? {together} : {}), ...(unresolvedVisual ? {unresolvedVisual:true} : {}),
+        // Give the reader only the sounds in this prefix. A shot-wide cue can
+        // disclose the reveal, so hold it until the final event of the shot.
+        const opening = moment === soundMoment && ordered[position-1]?.moment!==moment && audible;
+        const heard = j===all.at(-1)?.j && (timed.at(-1)?.end ?? 0)<=(edit?.out ?? Infinity)+1e-6 &&
+          cueText(s.sound?.diegetic);
+        const sounds = [...new Set([opening,heard].filter(Boolean))];
+        return { shot: i + 1, event: j + 1, kind: e?.kind, quote, ...(sounds.length ? {sounds} : {}), ...(together ? {together} : {}), ...(unresolvedVisual ? {unresolvedVisual:true} : {}),
           ...(ambiguousSpeech ? {ambiguousSpeech:true} : {}), ...(conflictingAction ? {conflictingAction:true} : {}),
           ...(text(e?.audience?.speaker) ? { character: e.audience.speaker } : {}),
           ...(text(e?.audience?.listener) ? { to: e.audience.listener } : {}),
@@ -94,6 +205,11 @@ function storyPerformance(win, { audienceOnly = false } = {}) {
         kind: e?.kind, character: e?.character,
         to: e?.to, group: e?.group, quote, ...(!quote ? {unresolved: true} : {}) };
     });
+    // When the edit ends between an audible onset and the next visible change,
+    // the audience still hears that cue. Keep it out of the earlier prefix.
+    if (audible && !ordered.some(row=>row.moment===soundMoment))
+      rows.push({shot:i+1,event:raw.length+1,kind:'sound',quote:audible});
+    return rows;
   });
 }
 
@@ -240,7 +356,7 @@ function checkPerformanceStory(win, { requireReview = false, hash } = {}) {
   }
   return errors;
 }
-const api = { orderedPerformance, shotEvents, storyPerformance, beatRange, sameMoment, matchesEventQuote, checkPerformanceStory };
+const api = { orderedPerformance, performedMoments, evidenceEnd, retainedEvidence, shotEvents, storyPerformance, beatRange, sameMoment, matchesEventQuote, checkPerformanceStory };
 if (typeof module === 'object' && module.exports) module.exports = api;
 else root.StoryPerformance = api;
 })(typeof window === 'object' ? window : globalThis);

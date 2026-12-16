@@ -1,4 +1,4 @@
-import { setupProject } from './workflow-fixture.mjs';
+import { png, setupProject } from './workflow-fixture.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
@@ -8,7 +8,6 @@ import path from 'node:path';
 import { planImage, imagePlanSummary, executeImage, imageStatus, routeLegacyImage } from '../dist/image-routing.js';
 import { imageTransaction } from '../dist/image-state.js';
 import { config } from '../dist/config.js';
-const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXioAAAAASUVORK5CYII=', 'base64');
 function fixture(t, image = { engine: 'zimage' }, auth) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'image-route-'));
   setupProject(dir, { image });
@@ -60,6 +59,7 @@ test('recognized sheet images require searched visual evidence and pass the obse
   assert.ok(front.args.prompt.includes(observed) && back.args.prompt.includes(observed));
   assert.equal(front.research[0].pictures[0].file, fs.realpathSync(path.join(dir, source.image)));
   const host = fixture(t, {engine:'host',host:'codex',model:'host-managed'});
+  assert.equal(imagePlanSummary(host.plan('prop',{size:'2048x2048'},{assetId:'cup'})).requestedSize,'2048x2048');
   const hostBoard = path.join(host.dir, 'storyboard');
   fs.appendFileSync(path.join(hostBoard, 'scenes.js'), ';window.SB_DOC=' + JSON.stringify({locations:[sheet]}));
   fs.writeFileSync(path.join(hostBoard, source.image), png);
@@ -335,6 +335,79 @@ test('direct H3 refresh recovers the approved render after a lost reply without 
   assert.ok(!fs.existsSync(wrong.outputFile));
 });
 
+test('a completed stateless Nano Banana response without an ID saves and settles exactly once', async t => {
+  const { ROUTES } = await import('../dist/handlers.js');
+  const model = 'gemini-nano-banana-3';
+  const f = fixture(t,{engine:'gemini-image',model},{reference:'Fixture',maxUsd:0.25});
+  const old = config.geminiApiKey;
+  config.geminiApiKey = 'fixture';
+  t.after(()=>{config.geminiApiKey=old;});
+  const plan = f.plan('no-id',{imageSize:'4K',aspectRatio:'16:9'},{reserveUsd:0.2});
+  assert.equal(imagePlanSummary(plan).requestedSize,'4K');
+  const usage = {total_input_tokens:344, total_output_tokens:3780, total_thought_tokens:1200,
+    output_tokens_by_modality:[{modality:'image',tokens:3780}]};
+  const post = t.mock.method(globalThis,'fetch',async (_,init)=>{
+    assert.equal(JSON.parse(init.body).store,false);
+    return Response.json({model,status:'completed',usage,steps:[
+      {type:'thought'}, {type:'model_output',content:[{type:'image',mime_type:'image/png',data:png.toString('base64')}]}]});
+  });
+  const execute = () => ROUTES.image_execute({directory:f.dir,planId:plan.id});
+  for (let i=0;i<2;i++) {
+    const {structuredContent:result} = await execute();
+    assert.equal(result.status,'completed');
+    assert.equal(result.requestId,'no-id');
+    assert.equal(result.providerId,null);
+    assert.deepEqual(result.usage,usage);
+  }
+  assert.deepEqual(fs.readFileSync(plan.outputFile),png);
+  assert.equal(post.mock.callCount(),1);
+  assert.equal(imageStatus({directory:f.dir,requestId:'no-id'}).spentUsd,0.122916);
+});
+
+test('a completed Gemini interaction with an ID and no model charges usage against the budget', async t=>{
+  const {ROUTES} = await import('../dist/handlers.js');
+  const f = fixture(t,{engine:'gemini-image',model:'gemini-nano-banana-3'},{reference:'Fixture',maxUsd:0.08});
+  const old = config.geminiApiKey;
+  config.geminiApiKey = 'fixture';
+  t.after(()=>{config.geminiApiKey=old;});
+  const usage = {total_input_tokens:10,total_output_tokens:1120,total_thought_tokens:5000,
+    output_tokens_by_modality:[{modality:'image',tokens:1120}]};
+  const post = t.mock.method(globalThis,'fetch',async ()=>Response.json({
+    id:'paid',status:'completed',usage,steps:[{type:'model_output',content:[{type:'image',data:png.toString('base64')}]}],
+  }));
+  const plan = f.plan('no-model',{},{reserveUsd:0.04});
+  const result = await ROUTES.image_execute({directory:f.dir,planId:plan.id});
+  assert.equal(result.structuredContent.status,'completed');
+  const job = imageStatus({directory:f.dir,requestId:'no-model'});
+  assert.equal(job.providerId,'paid');
+  assert.ok(Math.abs(job.spentUsd-0.071115)<1e-10);
+  await assert.rejects(f.run(f.plan('next',{},{reserveUsd:0.04}),()=>assert.fail()),/image_budget_exceeded/);
+  assert.equal(post.mock.callCount(),1);
+});
+
+test('Gemini model mismatch preserves usage and the approved reservation without pricing a different model', async t=>{
+  const {ROUTES} = await import('../dist/handlers.js');
+  const f = fixture(t,{engine:'gemini-image',model:'gemini-nano-banana-3'},{reference:'Fixture',maxUsd:0.20});
+  const old = config.geminiApiKey;
+  config.geminiApiKey = 'fixture';
+  t.after(()=>{config.geminiApiKey=old;});
+  const usage = {total_input_tokens:100,total_output_tokens:1120,total_thought_tokens:10,
+    output_tokens_by_modality:[{modality:'image',tokens:1120}]};
+  const post = t.mock.method(globalThis,'fetch',async ()=>Response.json({
+    model:'gemini-3-pro-image',status:'completed',usage,
+    steps:[{type:'model_output',content:[{type:'image',data:png.toString('base64')}]}],
+  }));
+  const plan = f.plan('mismatch',{},{reserveUsd:0.15});
+  const result = await ROUTES.image_execute({directory:f.dir,planId:plan.id});
+  assert.equal(result.structuredContent.status,'failed');
+  const job = imageStatus({directory:f.dir,requestId:'mismatch'});
+  assert.deepEqual(job.usage,usage);
+  assert.equal(job.spentUsd,undefined);
+  assert.equal(fs.existsSync(plan.outputFile),false);
+  await assert.rejects(f.run(f.plan('next',{},{reserveUsd:0.15}),()=>assert.fail()),/image_budget_exceeded/);
+  assert.equal(post.mock.callCount(),1);
+});
+
 test('Nano Banana uses saved models, hashes the ordered sources and settles only reported token usage', async t => {
   const { ROUTES } = await import('../dist/handlers.js');
   const { imageCall } = await import('../dist/storyboard.js');
@@ -380,4 +453,34 @@ test('Nano Banana uses saved models, hashes the ordered sources and settles only
   assert.ok(!JSON.stringify(first).includes(png.toString('base64')));
   const second = f.plan('next',{},{reserveUsd:0.2});
   await assert.rejects(f.run(second,()=>assert.fail()),/image_budget_exceeded/);
+});
+
+test('a saved local Ideogram selection plans 4-step snapback edits, composes sheet pictures at 12 and runs through image_execute', async t => {
+  const { ROUTES } = await import('../dist/handlers.js');
+  const { imageCall } = await import('../dist/storyboard.js');
+  const f = fixture(t, { engine: 'ideogram-local', model: 'ideogram-4.6-dev' });
+  const source = path.join(f.dir, 'input.png'), face = path.join(f.dir, 'face.png');
+  fs.writeFileSync(source, png); fs.writeFileSync(face, png);
+  const call = imageCall({ directory: f.dir, assetId: 'shot-1', inputs: [source, face], width: 1088, height: 1920, prompt: 'Two people at a table',
+    outDir: path.join(f.dir, 'storyboard'), stem: 'shot', what: 'fixture' });
+  assert.equal(call.tool, 'ideogram_local_edit');
+  assert.deepEqual([call.args.steps, call.args.snapback, call.args.refImagePaths], [12, false, [face]]);
+  const edit = f.plan('edit-1', { imagePath: source, prompt: 'Make the cup blue' }, { operation: 'edit' });
+  assert.deepEqual([edit.tool, edit.args.steps, edit.args.snapback, edit.args.model], ['ideogram_local_edit', 4, true, 'ideogram-4.6-dev']);
+  const text = f.plan('text-1');
+  assert.equal(text.args.steps, 10);
+  await assert.rejects(f.run(text, () => assert.fail('must not dispatch')), /image_provider_unconfigured: Ideogram/);
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'ideogram-bin-')), model = path.join(bin, 'model');
+  fs.mkdirSync(model);
+  fs.writeFileSync(path.join(model, 'model_index.json'), JSON.stringify({ _class_name: 'Ideogram46Pipeline' }));
+  fs.writeFileSync(path.join(bin, 'python'), `#!${process.execPath}
+const fs = require('node:fs'); const r = JSON.parse(fs.readFileSync(0, 'utf8'));
+fs.writeFileSync(r.output, Buffer.from(${JSON.stringify(png.toString('base64'))}, 'base64'));
+console.log(JSON.stringify({ width: 1, height: 1 }));`, { mode: 0o755 });
+  Object.assign(process.env, { IDEOGRAM46_PYTHON: path.join(bin, 'python'), IDEOGRAM46_MODEL_PATH: model });
+  t.after(() => { delete process.env.IDEOGRAM46_PYTHON; delete process.env.IDEOGRAM46_MODEL_PATH; fs.rmSync(bin, { recursive: true, force: true }); });
+  const done = await ROUTES.image_execute({ directory: f.dir, planId: edit.id });
+  assert.ok(!done.isError, JSON.stringify(done.content));
+  assert.equal(done.structuredContent.status, 'completed');
+  assert.ok(fs.existsSync(edit.outputFile));
 });

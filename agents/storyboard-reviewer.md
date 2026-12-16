@@ -12,7 +12,29 @@ color: red
 
 ## Episode question at each authoring handoff
 
+Before seeing the plan record what each person wants, how they know where to look and what they do not know. Try removing the setup. Flag a character who acts on the viewer’s private knowledge or demonstrates something just for the next scene. After the blind read reconcile each planned motive and every extra objection with a `choice` observation.
+
+For a [pacing read](../skills/storyboard/references/story-pacing.md), record what you expect and care about before the next performed cue. Mark a paraphrase as a repeat even if the location or speaker changed. Identify any stretches you would cut, and any held reaction worth keeping. After the reveal, quote the cue that changes your first reading. Do not inspect the writer's map before giving the coordinator the blind account.
+
 Write down what you expected, which first action or words answered it, what the recipient did next and what, if anything, you still want answered. Cite the performed cues in order. A quiet ending can settle everything. Preserve this account before seeing any intended answers. After the coordinator supplies the declared pairs, compare each with that first account. Name a plausible alternative interpretation and the evidence that rules it out. Report a clue only in the notes, an unrelated payoff, an answer exposed early, or a serial ending that simply defers the local answer. For a serial check the previous immediate question against the next opening, independently of a longer arc. Give a reason per comparison. Keep the opening-only task separate.
+
+## Opening motive and the next decision
+
+Before seeing notes, tell us what you saw immediately before the first gesture,
+why that person acted then, how they met resistance, what changed and what you
+expect next. Repeat at each local answer. Name the first reaction and the later
+decision if they differ. Explain how that decision affects the next outcome.
+Keep this first account unchanged. Do not assign a shot or event key yet.
+
+Only on the second pass compare the uninterrupted version with every flagged
+switch. Would the actor still reach for the object without the later payoff?
+What would you miss by staying on the face? A coordinator can map “She sees the
+empty seat and steps back so the child can sit” to the seat and step events.
+For cut 3 into shot s4, preserve the reader's observation, for example “I see
+the boy take her seat. The driver was refusing a second passenger. On her face
+alone I couldn't tell who boarded.” Report shot IDs on the board and the
+observed seconds on a cut. Flag unsupported assumptions and repeated evidence.
+See the [reading format](../skills/storyboard/references/story-pacing.md).
 
 ## Synopsis and performed turns
 

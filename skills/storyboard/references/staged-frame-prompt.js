@@ -43,14 +43,16 @@ function inOpening(figures = [], ids = [], viewer) {
 }
 
 function stagedFramePrompt({ figures = [], people = {}, viewer, extras = '', opening = '', objects = [], rules = '', build = '', place, style = [], quoted = false }) {
-  const inFrame = figures.filter(shown);
+  const obscured = figures.filter(figure => shown(figure) && figure.obscured);
+  const inFrame = figures.filter(figure => shown(figure) && !figure.obscured);
   const whole = inFrame.filter(figure => !figure.outside).sort((a, b) => a.across - b.across);
   const nearest = [...whole].sort((a, b) => a.depth - b.depth);
-  const depth = figure => whole.length < 2 ? '' : figure === nearest[0] ? ', nearest the camera' : figure === nearest.at(-1) ? ', farthest from the camera' : '';
+  const {depthLabel} = require('./screen-layout.js');
+  const depth = figure => ({nearest:', nearest the camera', farthest:', farthest from the camera'}[depthLabel(figure, nearest)] || '');
   const named = whole.filter(figure => people[figure.id]), partly = inFrame.filter(figure => figure.outside && people[figure.id]);
   const unnamed = inFrame.filter(figure => !people[figure.id]);
   // The person whose own view this is stands at the camera: not in the frame, and not missing from it.
-  const missing = Object.keys(people).filter(id => id !== viewer && !inFrame.some(figure => figure.id === id));
+  const missing = Object.keys(people).filter(id => id !== viewer && !figures.some(figure => figure.id === id && shown(figure)));
   const count = named.length + partly.length;
   const detail = !whole.length && partly.length > 0;
   const lines = [
@@ -60,6 +62,8 @@ function stagedFramePrompt({ figures = [], people = {}, viewer, extras = '', ope
     detail ? 'This is a close detail frame: no face is in it, and only the parts of each person that Image 1 shows are drawn.' : '',
     viewer ? `This is ${viewer}'s own view: their face is not seen, and a hand or sleeve of theirs in the frame takes its skin and clothing from ` +
       `${people[viewer]?.body ?? 'the first instant below'}.` : '',
+    obscured.length ? 'Keep the occlusions in Image 1. For ' + obscured.map(f => f.id).join(' and ') +
+      ', retain only the parts visible around the obstruction. Do not uncover a hidden face.' :
     count || unnamed.length ? `${NUMBERS[count] ?? count} named ${count === 1 ? 'person is' : 'people are'} in this frame` +
       (unnamed.length ? ` with ${NUMBERS[unnamed.length]?.toLowerCase() ?? unnamed.length} more described after them` : '') + ', and nobody else.'
       : viewer ? 'Nobody else is in this frame.' : 'Nobody is in this frame.',

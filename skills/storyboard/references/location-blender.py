@@ -218,6 +218,9 @@ def render_previz(actors, stage):
               for a in staging.get('actors', []) if a.get('via')}
     camera_keys = [dict(k, at=at_frame(k['at'])/(scene.frame_end-1))
                    for k in staging.get('camera', [])]
+    # A guide can fall between camera keys. Measure the exact frame we render below.
+    waypoints = {mark['guideFrame']: 1 + at_frame(mark['at']) for mark in job.get('waypoints', [])}
+    marks.update(waypoints.values())
     guides_at = {}
     for mark in job.get('guideSubjects', []):
         number = 1 + at_frame(mark['at'])
@@ -271,7 +274,7 @@ def render_previz(actors, stage):
             for focus in guides_at.get(frame, []):
                 stage.check_subject(focus, actors, job, 'guide frame '+str(frame))
         if staging and frame in marks:
-            stage.observe(actors, frame)
+            stage.observe(actors, frame, [i for i, at in waypoints.items() if at == frame])
         for root, head in actors.values():
             for data_path in ['location', 'rotation_euler']:
                 root.keyframe_insert(data_path=data_path, frame=frame)
@@ -304,8 +307,7 @@ def render_previz(actors, stage):
         ims.media_type = 'IMAGE'
     ims.file_format = 'PNG'
     ims.color_mode = 'RGB'
-    guides = [('guide-' + str(mark['guideFrame']), 1 + at_frame(mark['at']))
-              for mark in job.get('waypoints', [])]
+    guides = [('guide-' + str(i), at) for i, at in waypoints.items()]
     for name, frame in [('start', 1), ('middle', (scene.frame_end+1)//2), ('end', scene.frame_end), *guides]:
         scene.frame_set(frame)
         scene.render.filepath = os.path.join(out, name + '.png')

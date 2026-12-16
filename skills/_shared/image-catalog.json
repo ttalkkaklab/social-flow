@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": "2026-12-13",
+  "revision": "2026-12-16",
   "gemini": {
     "gemini-nano-banana-3": {
       "ratios": [
@@ -301,6 +301,39 @@
       ]
     },
     {
+      "tool": "ideogram_local_generate",
+      "engine": "ideogram-local",
+      "operation": "text",
+      "fields": [
+        "prompt",
+        "seed",
+        "model",
+        "outputPath",
+        "filename",
+        "width",
+        "height",
+        "steps"
+      ]
+    },
+    {
+      "tool": "ideogram_local_edit",
+      "engine": "ideogram-local",
+      "operation": "edit",
+      "fields": [
+        "prompt",
+        "seed",
+        "model",
+        "outputPath",
+        "filename",
+        "imagePath",
+        "refImagePaths",
+        "width",
+        "height",
+        "steps",
+        "snapback"
+      ]
+    },
+    {
       "tool": "mlx_image_generate",
       "engine": "mlx",
       "operation": "text",
@@ -447,6 +480,22 @@
       "editSize": "source"
     },
     "note": "Installed pack and backend determine availability. Unknown packs support basic text only until capabilities are registered; use image_plan."
+  },
+  "ideogramLocal": {
+    "engine": "ideogram-local",
+    "model": "ideogram-4.6-dev",
+    "operations": [
+      "text",
+      "edit"
+    ],
+    "referenceImages": 10,
+    "steps": {
+      "text": 10,
+      "localEdit": 4,
+      "compose": 12
+    },
+    "sizes": "256-2048 a side, multiples of 16",
+    "note": "Open weights on this Mac through the mflux MLX port; configure ~/.config/social-flow/ideogram46.json. One source edits at 4 steps with snapback; extra references at 12 without. Non-commercial licence below US$1M revenue. Use GPT Image 2 for readable text."
   },
   "host": {
     "execution": "host_handoff",

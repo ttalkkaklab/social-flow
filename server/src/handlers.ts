@@ -48,6 +48,7 @@ import * as serp from './serp-client.js';
 import * as stock from './stock-client.js';
 import * as sns from './sns-client.js';
 import * as zimage from './zimage-client.js';
+import * as ideogram from './ideogram-local.js';
 import * as blender from './blender-bridge.js';
 import * as storyboard from './storyboard.js';
 import * as mlx from './mlx-serve-client.js';
@@ -94,6 +95,14 @@ function seedancePreflightError(report: Record<string, unknown>): ToolResult {
 
 function text(message: string, isError = false): ToolResult {
   return { content: [{ type: 'text', text: message }], isError };
+}
+
+/** The worker has exited when this reports, so a failure leaves nothing running. */
+function ideogramResult(result: Awaited<ReturnType<typeof ideogram.generateIdeogramImage>>): ToolResult {
+  if (!result.success) return { ...text(`Ideogram 4.6 Dev (local) failed: ${result.error}`, true), terminal: true };
+  return text(`Image generated locally with Ideogram 4.6 Dev (MLX).\n\nFile: ${result.imagePath}\nSize: ${result.width}x${result.height}\n` +
+    `Steps: ${result.steps}\nSeed: ${result.seed}\nPictures sent: ${result.pictures}${result.pictures ? ` (snapback ${result.snapback ? 'on' : 'off'})` : ''}\n` +
+    `Generation time: ${result.elapsedSeconds}s`);
 }
 
 /** Generated-image response — base64 image block + summary text block. */
@@ -911,6 +920,9 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
         `Quantization: ${result.quantize}-bit\nGeneration time: ${result.elapsedSeconds}s`,
     );
   },
+
+  ideogram_local_generate: async (args) => ideogramResult(await ideogram.generateIdeogramImage(parseArgs(ideogram.ideogramGenerateSchema, args))),
+  ideogram_local_edit: async (args) => ideogramResult(await ideogram.generateIdeogramImage(parseArgs(ideogram.ideogramEditSchema, args))),
 
   mlx_image_generate: async (args) => {
     const request = parseArgs(mlx.mlxImageGenerateSchema, args);
@@ -1821,12 +1833,15 @@ ROUTES.character_panel = async args => {
   const request = characterPanelRequest(input);
   const plan = planImage({ directory: request.workspace, assetId: `${request.id}-${request.view}`, requestId: request.requestId, operation: request.operation,
     ...(request.tool ? { tool: request.tool } : {}), ...(input.reserveUsd !== undefined ? { reserveUsd: input.reserveUsd } : {}), args: request.args });
+  const dimensions: string[] = [];
   if (plan.execution === 'server') {
     const result = await executeImage({ directory: plan.directory, planId: plan.id }, dispatchImage);
     if (result.isError) return result;
+    const output = result.structuredContent?.output as {width:number; height:number} | undefined;
+    if (output) dimensions.push(`Saved panel: ${output.width}x${output.height} pixels.`);
     recordCharacterPanel(request);
-  }
-  const lines = [`${request.view} panel: ${request.file}`, 'Inputs, in order:', ...request.inputs.map((file, i) => `  Image ${i + 1}: ${file}`),
+  } else dimensions.push(`Requested size: ${request.args.size} pixels. Check the actual dimensions before registering the panel.`);
+  const lines = [`${request.view} panel: ${request.file}`, ...dimensions, 'Inputs, in order:', ...request.inputs.map((file, i) => `  Image ${i + 1}: ${file}`),
     '', 'Prompt:', request.prompt, ...(request.negativePrompt ? ['', 'Negative prompt:', request.negativePrompt] : []), ...(request.warnings.length ? ['', 'Warnings:', ...request.warnings.map((w) => '  ' + w)] : [])];
   if (plan.execution === 'host_handoff') lines.push('', `host_handoff: generate this picture with the selected host image tool from the inputs above, in order, save it to the panel path, then set panels.${request.view} in panels.json to ${JSON.stringify(request.panel)}.`);
   return text(lines.join('\n'));
