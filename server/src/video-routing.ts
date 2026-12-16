@@ -3022,7 +3022,8 @@ export async function videoStatus(raw: unknown): Promise<Record<string, unknown>
       const lines=turns.filter(l=>(!input.shotId || l.shotId===input.shotId) && (!input.lineId || l.lineId===input.lineId));
       if(!lines.length || input.lineId && lines.length!==1) throw new Error('Choose an unambiguous authored line or scene.');
       const expected=lines.map(l=>l.text).join(' ');
-      const lang=plan.voiceContinuity?.speakers.find(s=>s.speaker===lines[0].speaker)?.tts.language;
+      // A Flow take can have a local voice reference and no separate speech engine.
+      const lang=plan.voiceContinuity?.speakers.find(s=>s.speaker===lines[0].speaker)?.tts?.language;
       const comparison = compareTranscript(expected,input.transcript,String(lang??''));
       const covered = lines.map(line => turns.indexOf(line));
       videoTransaction(episode, state => {

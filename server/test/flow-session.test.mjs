@@ -311,6 +311,10 @@ test('native voice direction keeps the pinned source local and ties speech revie
   const plan=await call('diff',settings);
   assert.deepEqual(plan.blockers,[]);
   assert.match(plan.prompt,/inner_thought/);
+  assert.match(plan.prompt,/only to the visible speaker of each on-screen line/);
+  assert.match(plan.prompt,/Never lip-sync thoughts, narration or off-screen lines/);
+  assert.match(plan.prompt,/wordless facial reactions without mouthing dialogue/);
+  assert.doesNotMatch(plan.prompt,/Only an on-screen speaker moves their lips/);
   assert.doesNotMatch(plan.prompt,/voice\.wav|\{mina.voice\}/);
   assert.equal(plan.voices[0].localOnly,true);
   assert.equal(plan.items.length,1);
@@ -320,6 +324,9 @@ test('native voice direction keeps the pinned source local and ties speech revie
   const output=response.completed[0].output;
   const read=()=>readVideoProduction(episode).candidates[0];
   assert.equal(read().nativeSceneDialogue[0].text,'Wait.');
+  const observed=await videoStatus({episode,requestId,action:'compare_dialogue',lineId:'thought',
+    mediaSha256:output.sha256,transcript:'Wait.'});
+  assert.deepEqual([observed.insertions,observed.deletions,observed.substitutions],[0,0,0]);
   await videoStatus({episode,action:'select_take',requestId,planId:output.selectionPlanId,mediaSha256:output.sha256});
   assert.equal(takes.selectedNativeSpeech(dir,board).get(shot.id)?.source,output.file);
   const file=output.file+'.flow.json',original=fs.readFileSync(file);

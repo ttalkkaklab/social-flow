@@ -145735,7 +145735,7 @@ async function videoStatus(raw) {
       const lines = turns.filter((l) => (!input2.shotId || l.shotId === input2.shotId) && (!input2.lineId || l.lineId === input2.lineId));
       if (!lines.length || input2.lineId && lines.length !== 1) throw new Error("Choose an unambiguous authored line or scene.");
       const expected = lines.map((l) => l.text).join(" ");
-      const lang = plan2.voiceContinuity?.speakers.find((s2) => s2.speaker === lines[0].speaker)?.tts.language;
+      const lang = plan2.voiceContinuity?.speakers.find((s2) => s2.speaker === lines[0].speaker)?.tts?.language;
       const comparison = compareTranscript(expected, input2.transcript, String(lang ?? ""));
       const covered = lines.map((line) => turns.indexOf(line));
       videoTransaction(episode, (state2) => {
@@ -155253,7 +155253,7 @@ function manifest(input2, binding, state) {
       });
       text5 = [
         "Generate the entire soundtrack natively. Perform each quoted line once, in order, in its written language.",
-        "Only an on-screen speaker moves their lips. Keep thoughts, narration and off-screen lines off camera.",
+        "Match spoken mouth shapes only to the visible speaker of each on-screen line. Never lip-sync thoughts, narration or off-screen lines. Allow natural breathing and wordless facial reactions without mouthing dialogue.",
         ...directions3.map((d) => d.speaker + " voice: " + d.direction),
         "Delivery in order",
         ...lines,

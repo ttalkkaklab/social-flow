@@ -251,7 +251,7 @@ function manifest(input, binding, state) {
                 return [String(index + 1), t.speaker, t.kind, acting].filter(Boolean).join(' / ');
             });
             text = ['Generate the entire soundtrack natively. Perform each quoted line once, in order, in its written language.',
-                'Only an on-screen speaker moves their lips. Keep thoughts, narration and off-screen lines off camera.',
+                'Match spoken mouth shapes only to the visible speaker of each on-screen line. Never lip-sync thoughts, narration or off-screen lines. Allow natural breathing and wordless facial reactions without mouthing dialogue.',
                 ...directions.map(d => d.speaker + ' voice: ' + d.direction), 'Delivery in order', ...lines, text].join('\n');
         }
     }
