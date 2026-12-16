@@ -3,10 +3,12 @@ name: review-cut-videos
 description: >
   Reviews and improves actual cut playback; stops before final assembly. Use only when the user asks for a video review.
 argument-hint: "[episode-or-storyboard-path]"
-allowed-tools: ["Read", "Write", "Edit", "Bash", "Agent", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow", "mcp__social-flow__host_review", "mcp__plugin_social-flow_social-flow__host_review", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__scenario_check", "mcp__plugin_social-flow_social-flow__scenario_check"]
+allowed-tools: ["mcp__social-flow__action_inspect", "mcp__plugin_social-flow_social-flow__action_inspect", "mcp__social-flow__action_review", "mcp__plugin_social-flow_social-flow__action_review", "Read", "Write", "Edit", "Bash", "Agent", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow", "mcp__social-flow__host_review", "mcp__plugin_social-flow_social-flow__host_review", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__scenario_check", "mcp__plugin_social-flow_social-flow__scenario_check"]
 ---
 
 # Review Cut Videos
+
+For every channel and video model, [preserve the requested action](../storyboard/references/action-direction.md#preserve-the-requested-action). Run `action_inspect` on the episode and again on the resolved plan. Use `action_review` to verify signed evidence for protected stages. Hold on any issue. Keep previz local by default.
 
 On a [paced episode](../storyboard/references/story-pacing.md) collect first impressions before opening writer notes. After playback compare measured event ends with `scenario_check` using `pacingTiming`. Name the exact cut, include lost or premature evidence, and distinguish measured time from the reader's judgment.
 
@@ -28,6 +30,8 @@ For a delayed reveal, check the actual opening and the first frame or sound that
 the answer away. For an action and consequence, trace the initiating action to its
 visible result. Review action timing, physical contact, camera path, focus, prop state,
 identity and continuity. Name each defect by time and consequence, with the smallest repair.
+
+For a staged version 2 take, follow [motion references and playback](../storyboard/references/action-direction.md#motion-references-and-playback). Verify the exact clip with `action_review` at playback before selection. A caller report alone cannot approve a take. For the legacy report supply `actionReview` with the observed zero-based `startFrame`, `changeFrame`, `reactionFrame`, both `mutedPlayback` and `soundPlayback` true, and concrete observations for `initiator`, `counterpart`, `weight`, `scale`, `camera` and `sound`. Use `verdict: "pass"` only on an acceptable take. On a defect, report the frames and hold selection. Reviewing an alternate file requires new observations.
 
 For a fictional fight, apply the playback checks in [fight staging](../storyboard/references/action-direction.md#stage-a-fictional-fight). Compare the take with the actual input pictures at the opening, main pose change and final pose. Watch the last two seconds for the intended hold or continuing character motion. On the first pass, check whether the event and response read with the sound muted. Then listen for effects relative to the visible event and inspect both sides of each cut for direction, pose and state changes.
 

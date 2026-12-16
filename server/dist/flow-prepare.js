@@ -76,7 +76,7 @@ function turnsFor(card, scene, blockers) {
 }
 function checkMedia(card, scene, blockers) {
     for (const d of [scene.videoDirection, card.videoDirection]) {
-        if (d?.sourceVideoPath || d?.motionReferencePaths?.length)
+        if (d?.sourceVideoPath)
             blockers.add('motion_reference_unsupported');
         if (d?.audio)
             blockers.add('supplied_audio_unsupported');
@@ -90,7 +90,7 @@ function checkMedia(card, scene, blockers) {
 }
 // Keep authored words and quoted inscriptions separate from editor mentions.
 // These are review nodes only. A text label never proves a remote selection.
-function previewPrompt(card, scene, template, plan, inputs, turns, blockers) {
+function previewPrompt(card, scene, template, plan, inputs, turns, blockers, localBlocking = false) {
     if (!template.trim()) {
         blockers.add('prompt_required');
         return null;
@@ -114,7 +114,7 @@ function previewPrompt(card, scene, template, plan, inputs, turns, blockers) {
                         return 'Start';
                     const row = inputs.find(i => i.role === 'guide' && Array.isArray(i.detail?.momentIds) && i.detail.momentIds.includes(id));
                     return row && '{' + row.slot + '}';
-                });
+                }, localBlocking);
                 prompt += '\n' + states;
             }
             checkOrderedStates(card, prompt);
@@ -175,7 +175,7 @@ function previewPrompt(card, scene, template, plan, inputs, turns, blockers) {
     }
     return { template, nodes, rendered };
 }
-export function prepareFlow(args) {
+export function prepareFlow(args, localBlocking = false) {
     const query = inspect.parse(args);
     const files = localSources(query.episode);
     const file = join(files.directory, 'scenes.js');
@@ -194,7 +194,7 @@ export function prepareFlow(args) {
     const video = load('../../skills/storyboard/references/shot-video.js');
     const { suppliedFootage } = load('../../skills/storyboard/references/render-routing.js');
     const shotBoard = video.isShotVideo(board);
-    const inputsFor = flowInputs(files, board);
+    const inputsFor = flowInputs(files, board, localBlocking);
     const snapshot = files.optional(join(files.base, '.work/model-settings.json'));
     const savedSpeechEngine = snapshot?.config?.models?.speech?.engine ?? null;
     let plans = [];
@@ -241,7 +241,7 @@ export function prepareFlow(args) {
                     const turns = turnsFor(c, scene, issues);
                     const sources = inputsFor(c, scene, shotBoard, turns.map(t => t.speaker ?? ''), issues);
                     const camera = plans.find(p => p.sceneNo === scene.no && p.part === c.id);
-                    const prompt = shotBoard ? previewPrompt(c, scene, c.videoDirection?.prompt ?? '', camera, sources.inputs, turns, issues) : null;
+                    const prompt = shotBoard ? previewPrompt(c, scene, c.videoDirection?.prompt ?? '', camera, sources.inputs, turns, issues, localBlocking) : null;
                     let length = null;
                     try {
                         length = timing(c, scene, story?.language, edit.find(e => cards[e.card] === c)?.handle, true, issues);
@@ -267,7 +267,7 @@ export function prepareFlow(args) {
             }
             checkMedia(card, owner, blockers);
             const turns = turnsFor(card, owner, blockers);
-            const { inputs, linkedProps } = inputsFor(card, owner, shotBoard, turns.map(t => t.speaker ?? ''), blockers);
+            const { inputs, linkedProps, heights } = inputsFor(card, owner, shotBoard, turns.map(t => t.speaker ?? ''), blockers);
             const extra = inputs.some(i => !['start', 'end', 'voice'].includes(i.role));
             if (extra)
                 blockers.add('exact_start_extra_inputs');
@@ -292,7 +292,13 @@ export function prepareFlow(args) {
                 }
             }
             const plan = plans.find(p => p.sceneNo === scene.no && p.part === part);
-            const prompt = previewPrompt(card, owner, direction?.prompt ?? '', plan, inputs, turns, blockers);
+            const prompt = previewPrompt(card, owner, direction?.prompt ?? '', plan, inputs, turns, blockers, localBlocking);
+            if (prompt && heights.length > 1) {
+                const text = 'Standing heights on shared ground: ' + heights.map(h => h.id + ' ' + h.cm + ' cm').join(', ') +
+                    '. Preserve relative size through changes of pose and distance.\n';
+                prompt.nodes.unshift({ kind: 'text', text });
+                prompt.rendered = text + prompt.rendered;
+            }
             const detail = { ...base, openingRequirement: 'exact_start', operation: 'frames',
                 requiresIngredients: extra || !!turns.length, inputs, linkedProps, turns, length, prompt,
                 sound: { audioSource: card.sound?.audioSource, diegetic: card.sound?.diegetic, opening: card.openingSound },

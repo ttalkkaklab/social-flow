@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {randomUUID,createHash} from 'node:crypto';
+import {generateKeyPairSync,sign,randomUUID,createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -13,6 +13,27 @@ import {readVideoProduction} from '../dist/video-review.js';
 import takes from '../../skills/produce/references/scene-takes.js';
 import {verifyManifest} from '../../skills/produce/references/verify-build-plan.js';
 import {TOOLS} from '../dist/tools.js';
+
+import policy from '../../skills/storyboard/references/action-policy.js';
+
+function authority(t,episode,unit,assets) {
+  const root=fs.mkdtempSync(join(tmpdir(),'action-authority-'));
+  const {privateKey,publicKey}=generateKeyPairSync('ed25519');
+  fs.writeFileSync(join(root,'public.pem'),publicKey.export({type:'spki',format:'pem'}));
+  process.env.SOCIAL_FLOW_ACTION_AUTHORITY=root;
+  t.after(()=>{delete process.env.SOCIAL_FLOW_ACTION_AUTHORITY;fs.rmSync(root,{recursive:true,force:true})});
+  const {key,boardHash,folder}=policy.context(episode);
+  fs.mkdirSync(folder,{recursive:true});
+  const body={version:1,key,boardHash,expiresAt:Date.now()+60000,kind:'intent',revision:'1',source:'A boat moves.',locale:'en',
+    authors:['author'],intake:'director',units:[unit],actors:['boat'],assets:assets.map(({sha256,role})=>({sha256,role,origin:'fixture',revision:'1',parents:[]}))};
+  const issue=(kind,extra)=>{
+    const record={...body,kind,...extra};
+    const signature=sign(null,Buffer.from(policy.canonical(record)),privateKey).toString('base64');
+    fs.writeFileSync(join(folder,kind+'.json'),JSON.stringify({body:record,signature}));
+  };
+  issue('intent',{});
+  return {body,issue};
+}
 
 const spaceId=9, requestId='flow-first', scope={sceneNo:1,part:'s0001'}, request={spaceId,requestId};
 const hex='a'.repeat(64);
@@ -47,10 +68,11 @@ async function fixture(t) {
     calls.push(job.action);
     switch(job.action) {
       case 'balance':return {credits:31};
-      case 'character':return job.expected??{id:randomUUID(),key:randomUUID()};
+      case 'character':return {...(job.expected??{id:randomUUID(),key:randomUUID()}),
+        ...(job.body?{bodyKey:options.changed?randomUUID():job.expected?.bodyKey??randomUUID()}:{})};
       case 'bind':return {binding};
       case 'sync':return {items:job.items.map(item=>{
-        assert.match(item.name,/^sf-[0-9a-f]{24}\.png$/);
+        assert.match(item.name,/^sf-[0-9a-f]{24}\.(png|mp4)$/);
         const id=images.get(item.sha256)??randomUUID();
         assert.equal(item.id,images.get(item.sha256));
         images.set(item.sha256,id);
@@ -225,6 +247,50 @@ test('a channel sync uses registered views only, shares identical bytes and dete
   assert.deepEqual(await call('character',character),saved);
   assert.deepEqual((await call('sheets')).characters,[saved]);
   await assert.rejects(call('character',{...character,name:'Different'}),/character_name_conflict/);
+  const file='flow-turnaround.png',pair=join(person,'flow-turnaround.json');
+  const picture=execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s=16x8','-frames:v','1','-c:v','png','-f','image2pipe','-']);
+  fs.writeFileSync(join(person,file),picture);
+  const face=character.face,turnaround=createHash('sha256').update(picture).digest('hex');
+  const record={file,sha256:turnaround,face,front:face,back:face};
+  fs.writeFileSync(pair,JSON.stringify(record));
+  assert.ok((await call('sheets')).issues.some(i=>i.problem==='turnaround_stale'));
+  const registry=join(person,'panels.json'),original=fs.readFileSync(registry);
+  fs.writeFileSync(registry,JSON.stringify({panels:{...JSON.parse(original).panels,back:{file:'body.png'}}}));
+  const other=join(shared,'characters/other');
+  fs.mkdirSync(other);
+  fs.copyFileSync(join(person,'identity.md'),join(other,'identity.md'));
+  fs.copyFileSync(join(person,'face.png'),join(other,'face.png'));
+  fs.writeFileSync(join(other,'panels.json'),JSON.stringify({panels:{face:{file:'face.png'}}}));
+  const {manifest}=await call('sheets');
+  const dual={...character,manifest,turnaround};
+  await assert.rejects(call('character',dual),/character_turnaround_required/);
+  await call('sync',{...sync,manifest,images:[turnaround]});
+  await assert.rejects(call('character',{...dual,turnaround:face}),/character_turnaround_required/);
+  await assert.rejects(call('character',{...dual,owner:'other',name:'Other'}),/character_turnaround_required/);
+  const linked=await call('character',dual);
+  assert.equal(linked.id,saved.id);
+  assert.equal(linked.key,saved.key);
+  assert.ok(linked.bodyKey);
+  assert.deepEqual(await call('character',dual),linked);
+  options.changed=true;
+  await assert.rejects(call('character',dual),/character_changed/);
+  options.changed=false;
+  const revised=execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s=32x16','-frames:v','1','-c:v','png','-f','image2pipe','-']);
+  const digest=createHash('sha256').update(revised).digest('hex');
+  fs.writeFileSync(join(person,file),revised);
+  fs.writeFileSync(pair,JSON.stringify({...record,sha256:digest}));
+  const next={...dual,turnaround:digest,manifest:(await call('sheets')).manifest};
+  await call('sync',{...sync,manifest:next.manifest,images:[digest]});
+  await assert.rejects(call('character',next),/character_name_conflict/);
+  next.name='Mina 2';
+  const revision=await call('character',next);
+  assert.notEqual(revision.id,saved.id);
+  assert.equal(revision.turnaround,digest);
+  assert.deepEqual(await call('character',next),revision);
+  fs.writeFileSync(registry,original);
+  fs.unlinkSync(pair);
+  fs.rmSync(other,{recursive:true});
+  await assert.rejects(call('character',character),/character_turnaround_required/);
   const shotPlan=await call('diff',{...scope,mode:'ingredients'});
   assert.equal(shotPlan.items[0].id,uploaded.items[0].id);
   assert.ok(!shotPlan.blockers.includes('panel_unverified'));
@@ -368,4 +434,137 @@ test('Frames accepts only the exact set of sheet revisions incorporated into the
   await assert.rejects(call('sync',{...settings,spaceId,manifest:first.manifest,images:[first.items[0].sha256],rights:true}),/manifest_changed/);
   fs.appendFileSync(join(dir,'key.png'),'new');
   assert.ok((await call('diff',settings)).blockers.includes('opening_scope_mismatch'));
+});
+
+test('a silent movement guide needs Ingredients, exact duration and verified source bytes',async t=>{
+  const {call,shot,dir,write,episode,calls}=await fixture(t);
+  const file=join(dir,'move.mp4');
+  const render=d=>execFileSync('ffmpeg',['-v','error','-y','-f','lavfi','-i','color=s=128x72:r=24:d='+d,'-c:v','libx264',file]);
+  shot.videoDirection.motionReferencePaths=['move.mp4'];
+  write();
+  render(3);
+  const auto=await call('diff',scope);
+  assert.equal(auto.items.length,1);
+  assert.ok(auto.localMotion);
+  assert.doesNotMatch(auto.prompt,/Video 1/);
+  const explicit={...scope,motionApproval:auto.localMotion};
+  assert.ok((await call('diff',explicit)).blockers.includes('motion_ingredients_required'));
+  const settings={...explicit,mode:'ingredients'};
+  const sync=(plan,params)=>call('sync',{...params,spaceId,rights:true,manifest:plan.manifest,images:[plan.items.at(-1).sha256]});
+  const short=await call('diff',settings);
+  const permit=approval=>({sceneNo:1,part:'s0001',provider:'google-flow',sha256:approval,approved:true,independent:true,
+    expiresAt:Date.now()+60000,purpose:'motion',timing:'matched',silhouette:'clear',weight:'settles',camera:'hold',improvement:'clearer'});
+  const assets=plan=>plan.items.map(i=>({...i,role:i.name.endsWith('.mp4')?'motion':'appearance'}));
+  const {issue}=authority(t,episode,{sceneNo:1,classification:'ordinary',events:[],beats:['boat']},assets(short));
+  await assert.rejects(sync(short,settings),/proxy_unapproved/);
+  assert.equal(calls.includes('sync'),false);
+  issue('intent',{motion:permit(auto.localMotion)});
+  await assert.rejects(sync(short,settings),/motion_invalid/);
+  render(4);
+  await assert.rejects(sync(short,settings),/manifest_changed/);
+  const local=await call('diff',scope);
+  settings.motionApproval=local.localMotion;
+  const plan=await call('diff',settings);
+  issue('intent',{motion:permit(local.localMotion),assets:assets(plan).map(({role,sha256})=>({role,sha256,origin:'fixture',revision:'1',parents:[]}))});
+  assert.deepEqual(plan.blockers,[]);
+  assert.match(plan.prompt,/Video 1 supplies only timing/);
+  assert.equal((await sync(plan,settings)).items[0].uploaded,true);
+  const longer={...settings,seconds:12};
+  const changed=await call('diff',longer);
+  assert.ok(changed.blockers.includes('motion_duration_unverified'));
+  await assert.rejects(call('draft',{...longer,...request,rights:true,compositionGuide:true,manifest:changed.manifest}),/motion_duration_unverified/);
+});
+
+test('staged Flow keeps pose stills local and refuses self approval before upload or charge',async t=>{
+  const {call,shot,board,write,options,resultId,episode}=await fixture(t);
+  board.STRUCTURE.scenes[0].videoDirection.stagedAction=true;
+  board.STRUCTURE.scenes[0].pictureBeats=shot.moments.map((m,i)=>{
+    m.beatKey='beat'+i;
+    if(i)m.pictureNeed='required';
+    return {key:m.beatKey,opening:m.visible,summary:m.visible,setupId:'water',action:{exchange:'wave',phase:['start','change','reaction'][i]}};
+  });
+  Object.assign(shot,withMomentGuides(shot));
+  shot.visual.guideFrames.slice(1).forEach((g,i)=>{
+    g.path='phase'+i+'.png';
+    execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s=16x'+(8+i*2),'-frames:v','1',join(episode,'storyboard',g.path)]);
+  });
+  write();
+  const settings={...scope,mode:'ingredients'};
+  const plan=await call('diff',settings);
+  assert.deepEqual(plan.blockers,[]);
+  const storyImages=[...plan.items,...plan.localGuides].map(a=>a.sha256);
+  const illustrated=await call('diff',{...settings,noPreviz:true,storyImages});
+  assert.deepEqual(illustrated.items.map(a=>a.sha256),storyImages);
+  assert.match(illustrated.prompt,/Dynamic, fast-paced action/);
+  assert.match(illustrated.prompt,/Then Image 2/);
+  assert.ok((await call('diff',{...settings,noPreviz:true,storyImages:[...storyImages].reverse()})).blockers.includes('story_images_mismatch'));
+  shot.videoDirection.motionReferencePaths=['move.mp4'];
+  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s=128x72:r=24:d=4','-c:v','libx264',join(episode,'storyboard','move.mp4')]);
+  write();
+  const local=await call('diff',settings);
+  assert.equal(local.items.length,1);
+  assert.equal(local.localGuides.length,3);
+  assert.doesNotMatch(local.prompt,/Video 1/);
+  const explicit={...settings,motionApproval:local.localMotion};
+  const movie=await call('diff',explicit);
+  assert.ok((await call('diff',{...explicit,noPreviz:true})).blockers.includes('no_previz_conflict'));
+  assert.equal(movie.localGuides.length,2);
+  assert.equal(movie.items.length,2);
+  assert.match(movie.prompt,/Then Video 1/);
+  delete shot.videoDirection.motionReferencePaths;
+  write();
+  const plain=await call('diff',{...settings,noPreviz:true});
+  assert.equal(plain.localGuides.length,2);
+  assert.equal(plain.items.length,1);
+  assert.doesNotMatch(plain.prompt,/Video 1|Image 2/);
+  assert.match(plain.prompt,/A ripple reaches the shore/);
+  const guide=shot.visual.guideFrames[1];
+  const original=guide.path;
+  delete guide.path;
+  write();
+  assert.ok((await call('diff',settings)).blockers.includes('source_missing'));
+  const written=await call('diff',{...settings,noPreviz:true});
+  assert.deepEqual(written.blockers,[]);
+  assert.equal(written.items.length,1);
+  assert.match(written.prompt,/A ripple reaches the shore/);
+  guide.path=original;
+  write();
+  assert.equal(plan.action.issues[0].code,'intent_missing');
+  const spec={...settings,spaceId,manifest:plan.manifest,rights:true};
+  await assert.rejects(call('sync',{...spec,images:plan.items.map(i=>i.sha256)}),/intent_missing/);
+  const event={id:'wave',kind:'solo',beats:['beat0','beat1','beat2'],actors:['boat'],initiator:'boat',from:0,to:13,
+    original:'A boat moves.',channel:'picture',before:'rest',after:'A ripple reaches the shore.',emotion:'calm',camera:'Hold still.',
+    action:'It glides to the right.',rhythm:'glides',settle:'reaches the shore',goals:{boat:'move'},responses:{boat:'to the right'}};
+  authority(t,episode,{sceneNo:1,classification:'action',beats:event.beats,events:[event]},plan.items.map(a=>({...a,role:'appearance'})));
+  await call('sync',{...spec,images:plan.items.map(i=>i.sha256)});
+  const draft=await call('draft',{...spec,requestId,compositionGuide:true});
+  await assert.rejects(call('generate',{...request,planId:draft.planId,confirmDirect:true,confirmCharge:true,maxCredits:12,maxTotalCredits:12}),/review_unavailable/);
+  assert.equal((await call('status')).creditsCommitted,0);
+});
+
+test('a staged Flow draft carries confirmed standing scale and a new manifest for changed height',async t=>{
+  const {episode,dir,call,shot,board,write}=await fixture(t);
+  const people=['lead','partner'];
+  const person=(id,height)=>{
+    const folder=join(episode,'../../assets/characters',id);
+    fs.mkdirSync(folder,{recursive:true});
+    const confirmed=value=>({status:'confirmed',value});
+    const identity=Object.fromEntries(['gender','species','age','role','summary'].map(k=>[k,confirmed('recorded trait')]));
+    const character={schemaVersion:1,version:1,identity,physical:{heightCm:confirmed(height)}};
+    fs.writeFileSync(join(folder,'identity.md'),'\x60\x60\x60json\n'+JSON.stringify({character})+'\n\x60\x60\x60');
+    fs.copyFileSync(join(dir,'boat.png'),join(folder,'face.png'));
+    fs.writeFileSync(join(folder,'panels.json'),JSON.stringify({panels:{face:{file:'face.png'}}}));
+  };
+  person('lead',164);person('partner',213);
+  fs.writeFileSync(join(dir,'cast.json'),JSON.stringify({characters:people.map(id=>({id}))}));
+  shot.visual.characters=people;
+  board.STRUCTURE.scenes[0].videoDirection.stagedAction=true;
+  write();
+  const plan=await call('diff',scope);
+  assert.match(plan.prompt,/lead 164 cm, partner 213 cm/);
+  assert.ok(plan.blockers.includes('action_exchange_required'));
+  person('partner',224);
+  const changed=await call('diff',scope);
+  assert.match(changed.prompt,/partner 224 cm/);
+  assert.notEqual(changed.manifest,plan.manifest);
 });

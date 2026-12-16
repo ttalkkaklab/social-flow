@@ -2764,7 +2764,7 @@ test('adjacent H3 setups retain ordered pictures, voices and shot ownership in o
  Object.assign(f.board.PRODUCTION.videoAuthorization,{maxUsd:5,openingSpendUsd:4});
  const location={id:'hall',revision:1,continuityGroup:'entry',stateId:'morning',blocking:{axis:['hero','guest']}};
  delete card.edit;
- hall.boundaryBefore={kind:'setup_cut',reason:'The door closes behind the friends.'};
+ hall.boundaryBefore={kind:'setup_cut',reason:'The door closes behind the friends.',keepCutReason:'The portrait omits the friends crossing the threshold.'};
  hall.transitionCue='The two friends step through the door.';
  hall.shot.size='ws';
  f.board.STRUCTURE.scenes[0].pictureBeats.at(-1).setupId='exit';

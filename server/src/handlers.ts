@@ -15,6 +15,7 @@ import { IMAGE_ADAPTERS, imageCatalog, imageAdapterContracts } from './image-reg
 import { planImage, imagePlanSummary, executeImage, routeLegacyImage, imageStatus } from './image-routing.js';
 import { videoStatus } from './video-routing.js';
 import { prepareFlow } from './flow-prepare.js';
+import { inspectAction, requireActionRelease } from './action-review.js';
 import { flowSession } from './flow-session.js';
 import { previewVideoGroups, applyVideoGroups } from './camera-groups.js';
 import { planManagedVideo, executeVideo, routeLegacyVideo, approveVideo, videoPlanSchema } from './video-routing.js';
@@ -1383,7 +1384,8 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
     const input = parseArgs(youtubePublishSchema, args);
     return fromApi(
       await sns.publishYoutube({
-        videoFilePath: await h3UploadPath(input.videoFilePath, input.h3DeliveryLevel),
+        videoFilePath: requireActionRelease(await h3UploadPath(input.videoFilePath, input.h3DeliveryLevel),
+          [...(input.captionFilePath?[input.captionFilePath]:[]),...(input.captionTracks??[]).map(track=>track.filePath)]),
         title: input.title,
         description: input.caption,
         privacyStatus: input.privacyStatus,
@@ -1608,13 +1610,19 @@ ROUTES.video_catalog = async args => {
   const catalog = !engine ? videoCatalog() : engine === LOCAL_DESKTOP_ENGINE && !operation ? await localDesktopCatalog() : videoAdapterContracts(engine, operation);
   return text(JSON.stringify(catalog, null, 2));
 };
+ROUTES.action_inspect = async args => text(JSON.stringify(inspectAction(args)));
+ROUTES.action_review = async args => text(JSON.stringify(inspectAction(args,true)));
 ROUTES.flow_prepare = async args => text(JSON.stringify(prepareFlow(args)));
 ROUTES.flow_session = async args => text(JSON.stringify(await flowSession(args)));
 ROUTES.video_group_preview = async args => text(JSON.stringify(previewVideoGroups(args), null, 2));
 ROUTES.video_group_apply = async args => text(JSON.stringify(applyVideoGroups(args), null, 2));
 ROUTES.video_plan = async args => {
   const input = videoPlanSchema.parse(args);
-  try { return text(JSON.stringify(await planManagedVideo(input), null, 2)); }
+  try {
+    const plan=await planManagedVideo(input);
+    const action=inspectAction({episode:plan.episode,planId:plan.id});
+    return text(JSON.stringify(action.required?{...plan,action}:plan,null,2));
+  }
   catch (error) {
     const report = (error as {report?: Record<string, unknown>})?.report;
     if (report?.videoSubmitted === false) return seedancePreflightError({...report, executable:false, requestId:input.requestId});

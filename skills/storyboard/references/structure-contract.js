@@ -720,15 +720,53 @@
     });
   }
 
+  // Shot boards can arrive without a story-first marker or location sheets.
+  // Never assume an unknown location is continuous, or force a reverse angle to merge.
+  function continuityReviews(win, sceneNo, sceneTimings) {
+    if (!shotVideo().moments.composed(win)) return [];
+    const cards = win.SCENES || [];
+    const scenes = new Map((win.STRUCTURE?.scenes || []).map(s=>[s.no,s]));
+    return sceneBoundaries(win,sceneTimings).flatMap(join => {
+      const {left,right,exitTransition,sameTime,samePlace,timeContinues} = join;
+      if (sceneNo != null && left.no !== sceneNo && right.no !== sceneNo) return [];
+      if (join.reason || left.locationConflict || right.locationConflict || samePlace === false ||
+          sameTime === false && !timeContinues || exitTransition.transition !== 'cut') return [];
+      const pair = [cards[left.lastShot],cards[right.firstShot]];
+      if (!pair.every(s=>s?.moments?.length && shotVideo().isGeneratedShot(scenes.get(s.scene),s) &&
+          !shotVideo().moments.supplied(s))) return [];
+      const boundary = pair[1].boundaryBefore;
+      if (boundary?.kind === 'time_cut' || text(boundary?.keepCutReason)) return [];
+      const known = join.reviewCandidate;
+      if (!known && (left.shotIds.length !== 1 || right.shotIds.length !== 1)) return [];
+      const sameState = (pair[0].shot?.location?.endStateId ?? pair[0].shot?.location?.stateId);
+      if (sameState && pair[1].shot?.location?.stateId && sameState !== pair[1].shot.location.stateId) return [];
+      const lengths = pair.map(s=>shotVideo().moments.timing(s,scenes.get(s.scene),win.STORY?.language).seconds);
+      if (!lengths.every(n=>n>0)) return [{level:'warn',code:'shot_continuity_review',where:'scene ' + right.no,
+        what:'shot_continuity_review: rehearse ' + pair.map(s=>s.id).join(' and ') + ' before deciding on a cut.'}];
+      const combinedSeconds = Number((lengths[0]+lengths[1]).toFixed(9));
+      if (combinedSeconds > shotVideo().moments.joinLimit(pair,sceneTimings)) return [];
+      const merge = known && left.shotIds.length === 1 && right.shotIds.length === 1;
+      if (merge) return [{level:'bad',code:'shot_merge_candidate',where:'scene ' + right.no,
+        what:'shot_merge_candidate: ' + pair.map(s=>s.id).join(' → ') + ' (' + combinedSeconds +
+          's). Stage this exchange in one shot with one prompt. To retain the cut give boundaryBefore.keepCutReason on the incoming card.'}];
+      return [{level:'warn',code:'shot_continuity_review',where:'scene ' + right.no,
+        what:'shot_continuity_review: ' + pair.map(s=>s.id).join(' → ') + ' (' + combinedSeconds +
+          's). ' + (known ? '' : 'Verify place and elapsed time first. ') +
+          'Can one view show the action and its response? Compare a shared composition with the new evidence revealed by the cut. Keep a necessary reverse angle.'}];
+    });
+  }
+
   function sceneBoundaryFindings(win, sceneTimings) {
-    if (win.STORY?.authoring !== 'story-first') return [];
+    if (win.STORY?.authoring !== 'story-first') return continuityReviews(win,undefined,sceneTimings);
     // A merged scene is generated in parts under one call's ceiling. On a shot-video board every shot stays its own call.
     const shotCalls = shotVideo().isShotVideo(win);
-    return sceneBoundaries(win, sceneTimings).filter(join => join.reviewCandidate).map(join => ({
+    const reviews = continuityReviews(win,undefined,sceneTimings);
+    return reviews.concat(sceneBoundaries(win, sceneTimings).filter(join => join.reviewCandidate &&
+      !reviews.some(f=>f.where === 'scene ' + join.right.no)).map(join => ({
       level: 'warn', code: 'scene_boundary_review', where: 'scene ' + join.right.no, ...(shotCalls ? {} : {maxSeconds: join.maxSeconds}),
       what: `scene_boundary_review: scenes ${join.left.no} and ${join.right.no}. End: ${join.left.lastAction ?? 'unknown'} Opening: ${join.right.firstAction ?? 'unknown'} ` +
         `Combined duration: ${join.combinedSeconds === null ? 'unknown' : join.combinedSeconds + 's'}. Same place and continuous time: is this one event? If so, merge the scenes` +
-        (shotCalls ? '; each shot stays its own call.' : ' and generate a long one in parts.') }));
+        (shotCalls ? '; each shot stays its own call.' : ' and generate a long one in parts.') })));
   }
 
   function check(win, opts) {
@@ -1810,12 +1848,12 @@
     return {locationId, findings};
   }
 
-  function executionCheck(win, draftingCamera = false) {
+  function executionCheck(win, draftingCamera = false, sceneTimings) {
     const out = [], bad = (where, what) => out.push({level: 'bad', where, what});
     if (!win || !Array.isArray(win.SCENES)) return [{level:'bad',where:'board',what:'SCENES must be an array'}];
     const shots = win.SCENES, ids = new Map();
     if (shotVideo()?.moments?.composed(win)) for (const scene of win.STRUCTURE?.scenes ?? [])
-      out.push(...shotVideo().moments.sceneIssues(scene, shots.filter(s => s?.scene === scene.no), win.STORY.language));
+      out.push(...shotVideo().moments.sceneIssues(scene, shots.filter(s => s?.scene === scene.no), win.STORY.language,false,sceneTimings));
     if (!shots.length) bad('board', 'the board has no shots');
     shots.forEach((s, i) => {
       if (s?.transitionCue) {
@@ -2051,14 +2089,14 @@
     return Object.keys(now).filter(k => JSON.stringify(now[k]) !== JSON.stringify(basis[k]));
   }
   function guidedCheck(win, opts) {
-    const blockers = executionCheck(win);
+    const blockers = executionCheck(win,false,opts?.sceneTimings);
     if (blockers.length) return blockers;
     return blockers.concat(check(win, opts).map(f => ({...f, level: f.level === 'later' ? 'later' : 'warn'})));
   }
   const PRODUCTION_MODES = ['full_video','video_80','video_50','video_30','video_lt10','no_video'];
   const api = { VERSION, MOVING_JOIN_SECONDS, photoRoute, episodeTitle, COMPOSITION_SCHEMA, validateComposition, compositionNeeded, checkCompositions, compositionText, DEPTH_SCHEMA, validateDepth, depthNeeded, checkDepths, depthText, EYELINE_SCHEMA, validateEyeline, checkEyelines, eyelineNeeded, eyelineText, VOCAB: { SCALES: SIZES.slice(0, SIZES.indexOf('insert')), SIZES, ANGLES, TYPES, BEATS, INFO_TYPES, SHARE_TYPES, HOOK_TYPES, HOOK_FORMS, ARCS,
                                   RENDER_MODES, PRODUCTION_MODES, CHARGES_OPEN, CHARGES_CLOSE, TRANSITION_RE },
-                check, sequenceRanges, replayReferences, sceneGeography, sceneBoundaries, joinOwner, modelJoin, sceneExitPlan, boundPictureBeat, sceneEditReview, sceneEditFindings, sceneBoundaryFindings, timeMoves, timeDigest, actionLoad, shotCoverageSeconds, shotSpeakerFinding, shotBoundaryFinding, shotSentenceFinding, executionCheck, guidedCheck, castOf, outlineGaps, castGaps, iconGaps, imageGaps, shotImage, promptBasis, promptDrift, videoLines, sync, outline, slugOf, ownerOf };
+                check, sequenceRanges, replayReferences, sceneGeography, sceneBoundaries, joinOwner, modelJoin, sceneExitPlan, boundPictureBeat, sceneEditReview, sceneEditFindings, sceneBoundaryFindings, continuityReviews, timeMoves, timeDigest, actionLoad, shotCoverageSeconds, shotSpeakerFinding, shotBoundaryFinding, shotSentenceFinding, executionCheck, guidedCheck, castOf, outlineGaps, castGaps, iconGaps, imageGaps, shotImage, promptBasis, promptDrift, videoLines, sync, outline, slugOf, ownerOf };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.STRUCTURE_CONTRACT = api;
 })(typeof window === 'object' ? window : globalThis);

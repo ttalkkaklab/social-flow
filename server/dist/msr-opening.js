@@ -155,6 +155,8 @@ export const referenceContinuitySchema = z.object({
     }).strict()).min(1),
 }).strict().refine(value => value.groups.every((group, i) => !i || group.throughCard > value.groups[i - 1].throughCard), 'Reference continuity groups must end at increasing card numbers.');
 export const sceneVideoDirectionSchema = z.object({
+    actionPace: z.enum(['continuous', 'authored']).optional(),
+    actionKind: z.enum(['directed', 'collision', 'solo', 'sustained', 'noncontact', 'ensemble', 'stillness']).optional(),
     stagedAction: z.boolean().optional().describe('Set true for a fight, chase, sports play or other staged contact, and plan each exchange in pictureBeats as start, change and reaction with action {exchange, phase}. Version 2 keeps the phases on one shot with distinct required moment pictures when the camera continues within 14 seconds. Legacy boards give each phase its own shot and picture. Every new scene requires a decision. Set false when no contact is staged.'),
     referenceContinuity: referenceContinuitySchema.optional().describe('For scene-based gateway H3 requests, plan the endpoint compositions, visible bridge and story beats before shot images. Shot video keeps these on each shot.'),
     durationSeconds: z.number().finite().positive().optional().describe("Total generation time for this scene or part, across its ordered shots."),
@@ -187,7 +189,7 @@ export const sceneVideoDirectionSchema = z.object({
  * keys are named here because the server starts without the skills tree. Where the shot's people start
  * is not among them: shot_prompt records it against the start image (visual.video.openingPositions).
  */
-export const shotVideoDirectionSchema = sceneVideoDirectionSchema.pick({ prompt: true, emotion: true, sound: true }).partial().strict();
+export const shotVideoDirectionSchema = sceneVideoDirectionSchema.pick({ prompt: true, emotion: true, sound: true, motionReferencePaths: true }).partial().strict();
 /** Use the cast's spoken names in provider prose. Authored dialogue and the board's IDs stay intact. */
 export function sceneCastProse(prompt, positions, speakers) {
     const aliases = new Map();

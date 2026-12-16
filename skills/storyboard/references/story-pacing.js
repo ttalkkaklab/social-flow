@@ -540,6 +540,20 @@ function analysePacing(data,{board,measurement,scenarioSha256,reading,required=f
     if (board) elapsed = boardClock(data,board,groups,byKey,issue,false,dir,views);
   }
   if (findings.some(f=>f.level==='bad')) return finish();
+  // Compare actual exposure with rehearsal even when the board has distributed
+  // several events proportionally into a shorter take. Concurrent keys share time.
+  if (measurement || board) {
+    let previous = 0;
+    for (const group of groups) {
+      const available = group.end - previous;
+      // Speech already has onset and tail checks. A shorter pause alone loses no evidence.
+      const visual = Math.max(0,...group.keys.map(k=>byKey.get(k)?.kind === 'action' ? plan.estimates[k] : 0).filter(positive));
+      if (available + 1e-6 < visual)
+        issue('compression',group.keys[0],group.keys.join(' + ') + ' has ' + round(available) +
+          's against ' + round(visual) + 's rehearsed. Check the visible clue and response at playback speed before accepting a shorter cut.','warn');
+      previous = group.end;
+    }
+  }
   report.seconds = round(elapsed);
   report.timeline = groups.map(g=>({keys:g.keys,end:round(g.end),beat:g.beat,shots:g.shots}));
   const observations = new Map(), cited = new Set(), disputed = new Set();

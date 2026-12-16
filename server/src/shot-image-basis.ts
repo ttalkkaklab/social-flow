@@ -39,7 +39,7 @@ export function sceneImageDirection(win: Board, shot: Shot, frame: 'start' | 'en
   // An action card's picture is its phase of the exchange: the start, the contact itself or its result.
   // These words also enter the image basis, so a picture made before its phase reads as stale.
   const phase = frame === 'start' && actionPhase(shot,scene);
-  if (phase) words.push(load('../../skills/storyboard/references/action-exchanges.js').IMAGE_WORDS[phase.phase]);
+  if (phase) words.push(load('../../skills/storyboard/references/action-exchanges.js').phaseWords(scene,phase.phase,'image'));
   return words.join(' ');
 }
 export function actionPhase(shot:Shot, scene?:Scene) {

@@ -1,0 +1,15 @@
+# Action review in the local plugin
+
+The storyboard, prompt, generation and review skills share the same direction rules. The policy in `skills/storyboard/references/action-policy.js` checks managed video requests and Flow manifests. It recognizes declared action, known substitutions and action cues on versioned boards. Enrolled episodes require signed coverage of all scenes. Ordinary scenes outside enrolled productions can proceed without a signing host. Text detection can miss unmarked action. Direct calls outside managed routing do not inherit this check.
+
+## Inspect and verify
+
+Run `action_inspect` with the absolute episode directory and optionally a scene number or saved plan ID. Read the issues and request digest. For Flow use the action report returned by the session diff. A clean local draft does not authorize payment. Use `action_review` with the corresponding stage to verify existing records. The tools cannot create approvals.
+
+The operator runs `node tools/action-authority.mjs OPERATION EPISODE` with authenticated JSON on standard input. Set `SOCIAL_FLOW_ACTION_AUTHORITY` to a directory outside the episode with the Ed25519 public key in `public.pem`. Without an override the plugin looks for a provisioned public key under `~/.local/state/social-flow-installed/action-authority`. Give the plugin read access to records and revocations and exclusive slot creation in the attempts directory. Only the separate trusted host receives `SOCIAL_FLOW_REVIEW_HOST` with `private.pem`. The host must authenticate the producer, reviewer identities and their independence. Never put the private key in the plugin or episode.
+
+Run `init` once with fresh authority and host directories to create a key pair. Existing keys cannot be replaced. Use `intent` for the approved source, then `assign`, `seal` and `issue` for each independent reading. Seal the observed action, result and eight review dimensions before comparison. The issuer rejects edits to those observations. Use `revoke` with the signed body digest to invalidate a record. See `server/test/action-policy.test.mjs` for the record schema and a temporary key fixture. The fixture never authorizes production. Changed board bytes invalidate the records.
+
+## Limits
+
+The issuer is an operator utility. It does not provision a review service, identify readers or observe a real player. API approvals cover the managed plan and dollar reservation. They do not attest to every provider's internal transformation. For Flow, issue the prompt proof after draft readback. Use currency `FlowCredits`, per-attempt ceiling, exact credits, project and the draft readback digest. The channel lock serializes local writers. The driver compares the visible editor, account, project, settings, ordered chips, gallery, focus and price at activation in one browser task. It cannot lock other Google clients or attest to hidden remote state. Reconcile an ambiguous submission before any further attempt. Local selection and assembly check retained media. Release verification covers supported local uploads, not arbitrary remote URLs.
