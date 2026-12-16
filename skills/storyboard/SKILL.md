@@ -25,6 +25,8 @@ Follow [host evaluation](../_shared/host-review.md) for every requested review.
 
 # Storyboard: make the story understandable, then plan its images
 
+For fiction and adaptations, check [what each character can know](references/story-knowledge.md) before planning shots and after edits. Preserve every private cue, actual transfer and consequence. Get a fresh account of the board in `decisionRead.knowledge`.
+
 For fast serial fiction or an existing pacing plan, follow [story pacing](references/story-pacing.md). Read `storyboard_read.pacing` across scene boundaries. Check the actual shot and response behind each turn, compare the picture without its explanation, and bind the new blind read to this board revision. Return a weak premise or repeated line to the writer before directing it.
 
 Check the [choice review](references/story-pacing.md#test-the-choice-before-writing-the-setup) before staging. If a person only knows the general location, let the search narrow it. Remove any demonstration added solely to explain a later discovery.

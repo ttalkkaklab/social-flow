@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ROUTES } from '../dist/handlers.js';
 import { TOOLS } from '../dist/tools.js';
-import { reviewedFixture, setupProject, synopsisFixture, storyStages, readFixture } from './workflow-fixture.mjs';
+import { reviewedFixture, setupProject, synopsisFixture, storyStages, fictionRead } from './workflow-fixture.mjs';
 import { manageProject } from '../dist/project.js';
 import { readBoard } from '../dist/storyboard.js';
 import glossary from '../../skills/_shared/episode-authoring/glossary.js';
@@ -223,10 +223,13 @@ async function reviewedSequence(t) {
   mkdirSync(identity,{recursive:true});
   writeFileSync(join(identity,'identity.md'),'# Narrator');
   writeFileSync(join(dir,'cast.json'), JSON.stringify({characters:[{id:'narrator',voiceOnly:true,
-    source:'../../../assets/characters/narrator/identity.md'}]}));
+    source:'../../../assets/characters/narrator/identity.md'},{id:'courier',voiceOnly:true,
+    source:'../../../assets/characters/courier/identity.md'}]}));
+  mkdirSync(join(identity,'../courier'),{recursive:true});
+  writeFileSync(join(identity,'../courier/identity.md'),'# Courier');
   const plan = synopsisFixture(), action = plan.option.text;
   const scenario = {primaryHookType:plan.option.primaryHookType,synopsisRevision:plan.revision,synopsisBeatEvents:['fare','gift'],
-    cast:[],beats:[{item:'Fare',events:plan.events}]};
+    ...plan.fiction};
   const planned = await call('story_write',{episode,expectedStoryboardSha256:null,expectedStoryStagesSha256:null,storyStages});
   await call('story_write',{episode,expectedStoryboardSha256:null,expectedStoryStagesSha256:planned.files[0].afterSha256,
     synopsis:{content:plan.document,expectedSha256:null},
@@ -234,8 +237,8 @@ async function reviewedSequence(t) {
   assert.equal((await call('story_read',{episode})).synopsisPresentation,plan.presentation);
   const workflow = args => call('production_workflow',{episode,...args});
   const status = async () => (await workflow({action:'status'})).authoringStatus;
-  const complete = (authoringStage,expectedRevision) => workflow({action:'complete',authoringStage,expectedRevision,decisionRead:readFixture(expectedRevision)});
-  await assert.rejects(workflow({action:'complete',authoringStage:'story',expectedRevision:(await status()).storyRevision}),/story_read_required/);
+  const complete = (authoringStage,expectedRevision) => workflow({action:'complete',authoringStage,expectedRevision,decisionRead:fictionRead(expectedRevision)});
+  await assert.rejects(workflow({action:'complete',authoringStage:'story',expectedRevision:(await status()).storyRevision}),/knowledge_read/);
   await complete('story',(await status()).storyRevision);
   const board = async (name,args) => {
     const result = await ROUTES[name]({path:dir,...args});
@@ -312,7 +315,7 @@ test('Canonical storyboard routes hand a reviewed episode to the prompt writer',
   await board('shot_icons',{shots:[{id:'s0001',size:'cu',angle:'eye',frames:{mode:'first'},
     move:{id:'camera.static',reason:'Keep the key and the slot in view as the key drops.'}}]});
   await board('shot_prompt',{id:'s0001',action:'She quietly waits.'});
-  await assert.rejects(complete('storyboard',(await status()).boardRevision),/synopsis_beat_shot_required/);
+  await assert.rejects(complete('storyboard',(await status()).boardRevision),/knowledge_placement/);
   await board('shot_prompt',{id:'s0001',action});
   const changeExit = exitTransition => board('storyboard_apply',{draft:true,sceneExits:[{no:1,exitTransition}]});
   await changeExit({transition:'dissolve',reason:'The next room overlaps.'});

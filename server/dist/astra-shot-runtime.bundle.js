@@ -55756,7 +55756,18 @@ var pacingReadSchema = external_exports.object({
     reason: evidenceText
   }).strict()).optional()
 }).strict();
+var knowledgeReadSchema = external_exports.array(external_exports.object({
+  at: evidenceText,
+  actor: evidenceText,
+  quote: evidenceText,
+  stance: external_exports.enum(["ordinary", "fact", "hypothesis", "probe", "bluff", "test"]),
+  evidence: external_exports.array(external_exports.object({ source: evidenceText, via: external_exports.enum(["seen", "heard"]), quote: evidenceText }).strict()).optional(),
+  unknown: evidenceText.optional(),
+  reason: evidenceText,
+  verdict: external_exports.enum(["supported", "unclear", "unsupported"])
+}).strict()).describe("After the blind read, account for each knowledge check. Quote the full performance of this stage, including each source.");
 var decisionReadSchema = external_exports.object({
+  knowledge: knowledgeReadSchema.optional(),
   pacingRead: pacingReadSchema.optional(),
   promiseRead: promiseReadSchema.optional(),
   revision: external_exports.string().regex(/^[a-f0-9]{64}$/),
@@ -56958,6 +56969,8 @@ var shotDialogueSchema = external_exports.object({
       sentenceId: nonEmpty2.optional().describe("Shared original sentence ID for consecutive fragments"),
       spokenSeconds: external_exports.number().finite().positive().optional().describe("Measured or rehearsed delivery of these words, including internal pauses"),
       speaker: nonEmpty2.describe("The character who speaks \u2014 a narrator is a character too"),
+      to: nonEmpty2.optional().describe("Actual listener ID, self, audience or unidentified"),
+      audience: external_exports.object({ speaker: nonEmpty2.optional(), listener: nonEmpty2.optional() }).strict().nullable().optional().describe("Only labels apparent to the viewer at this moment. Null removes the labels."),
       tts: nonEmpty2.describe("The spoken line, in the video's language"),
       sub: external_exports.string().optional().describe("The written notation when it differs from tts"),
       voiceoverKind: external_exports.literal("inner_thought").nullable().optional().describe("Private thought in this character\u2019s voice; null clears the designation"),
@@ -57052,6 +57065,7 @@ var shotPromptSchema = external_exports.object({
   speakerBindings: external_exports.array(speakerBindingSchema).max(2).optional().describe('MSR speakers as seen in the start image, e.g. [{speaker:"hero",screenPosition:"left",description:"the man in black armor"}]; viewer coordinates, never reference order')
 }).strict();
 var scenarioCheckResultSchema = external_exports.object({
+  knowledge: external_exports.record(external_exports.unknown()).optional(),
   pacing: external_exports.record(external_exports.unknown()).optional(),
   promiseCoverage: external_exports.record(external_exports.unknown()).optional(),
   files: external_exports.array(external_exports.string()),

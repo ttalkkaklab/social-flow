@@ -98435,7 +98435,13 @@ var require_story_performance = __commonJS({
         const scene = win.STRUCTURE?.scenes?.find((row) => row?.no === s2.scene);
         const action2 = routing.performedShotAction(s2, scene);
         const lines = Array.isArray(s2.narration) ? s2.narration : [];
-        const spoken = lines.map((n, g) => ({ kind: n?.delivery === "voiceover" ? "narration" : "dialogue", group: g + 1, character: n?.speaker }));
+        const spoken = lines.map((n, g) => ({
+          kind: n?.delivery === "voiceover" ? "narration" : "dialogue",
+          group: g + 1,
+          character: n?.speaker,
+          ...text5(n?.to) ? { to: n.to } : {},
+          ...object8(n?.audience) ? { audience: n.audience } : {}
+        }));
         if (Array.isArray(s2.moments) && s2.moments.length && !routing.suppliedFootage(s2)) {
           const rows2 = [], used = /* @__PURE__ */ new Set();
           const beats = new Map(scene?.pictureBeats?.map((b) => [b.key, b]));
@@ -98516,12 +98522,11 @@ var require_story_performance = __commonJS({
         const end = evidenceEnd(event);
         const start = edit2.in ?? 0;
         if (end == null) {
-          if (!event || event.kind === "action") return true;
           return start === 0 && (edit2.out == null || duration5 > 0 && edit2.out + 1e-6 >= duration5);
         }
         return end > start && end <= (edit2.out ?? Infinity) + 1e-6 && (event.kind === "action" || event.speechStartSeconds >= start - 1e-6);
       }
-      function storyPerformance(win, { audienceOnly = false } = {}) {
+      function storyPerformance(win, { audienceOnly = false, estimateUntimedActions = false } = {}) {
         const scenes = Array.isArray(win.SCENES) ? win.SCENES : [];
         const direction = typeof module === "object" && module.exports ? require_shot_direction() : root.SHOT_DIRECTION;
         const order = direction.playbackEntries(scenes).filter((row) => !row.unscheduled && row.s.type !== "outro");
@@ -98538,7 +98543,7 @@ var require_story_performance = __commonJS({
           const timed = audienceOnly && (at2 > 0 || edit2) ? performedMoments(win, scenes[i2], raw) : [];
           const events = timed.flatMap((row) => row.events);
           let duration5;
-          if (audienceOnly && edit2?.out != null && all.some(({ e: e2 }, index) => e2.kind !== "action" && evidenceEnd(events[index]) == null)) {
+          if (audienceOnly && edit2?.out != null && all.some((_, index) => evidenceEnd(events[index]) == null)) {
             const clock = typeof module === "object" && module.exports ? require_shot_moments() : root.SHOT_MOMENTS;
             const scene = win.STRUCTURE?.scenes?.find((s2) => s2.no === scenes[i2].scene);
             try {
@@ -98546,7 +98551,7 @@ var require_story_performance = __commonJS({
             } catch {
             }
           }
-          const kept = (e2) => retainedEvidence(e2, edit2, duration5);
+          const kept = (e2) => estimateUntimedActions && e2?.kind === "action" && evidenceEnd(e2) == null || retainedEvidence(e2, edit2, duration5);
           const ordered2 = all.filter(({ e: e2 }, index) => !audienceOnly || kept(events[index] ?? e2));
           const onset = at2 > 0 ? timed.find((row) => row.events.some((e2) => kept(e2) && evidenceEnd(e2) > at2)) : null;
           const delayed = timed.length && timed.at(-1).end != null && !onset;
@@ -148301,7 +148306,18 @@ var pacingReadSchema = external_exports.object({
     reason: evidenceText
   }).strict()).optional()
 }).strict();
+var knowledgeReadSchema = external_exports.array(external_exports.object({
+  at: evidenceText,
+  actor: evidenceText,
+  quote: evidenceText,
+  stance: external_exports.enum(["ordinary", "fact", "hypothesis", "probe", "bluff", "test"]),
+  evidence: external_exports.array(external_exports.object({ source: evidenceText, via: external_exports.enum(["seen", "heard"]), quote: evidenceText }).strict()).optional(),
+  unknown: evidenceText.optional(),
+  reason: evidenceText,
+  verdict: external_exports.enum(["supported", "unclear", "unsupported"])
+}).strict()).describe("After the blind read, account for each knowledge check. Quote the full performance of this stage, including each source.");
 var decisionReadSchema = external_exports.object({
+  knowledge: knowledgeReadSchema.optional(),
   pacingRead: pacingReadSchema.optional(),
   promiseRead: promiseReadSchema.optional(),
   revision: external_exports.string().regex(/^[a-f0-9]{64}$/),
@@ -148374,20 +148390,27 @@ function authoringStatus(episode, state, board) {
     tracked: state.authoring !== void 0
   };
 }
-function episodePacing(dir, board) {
+function episodePerformance(dir, board) {
   const file3 = path31.join(dir, "scenario.md");
-  if (!fs20.existsSync(file3)) return;
-  const source3 = fs20.readFileSync(file3, "utf8");
-  if (!shared3("../../skills/storyboard/references/story-pacing.js").hasPacing(source3)) return;
   const { state } = readState(path31.dirname(dir));
+  if (!fs20.existsSync(file3)) return { archived: !state.authoring };
+  const source3 = fs20.readFileSync(file3, "utf8");
   const status = authoringStatus(path31.dirname(dir), state, board || {});
   const saved = board ? state.authoring?.storyboardRead : state.authoring?.storyRead;
   const revision2 = board ? status.validatedRevisions.storyboard : status.validatedRevisions.story;
-  return shared3("../../skills/storyboard/references/story-pacing.js").pacingReport(source3, {
-    dir,
-    board,
-    reading: saved?.revision === revision2 ? saved?.pacingRead : void 0
-  });
+  const reading = revision2 && saved?.revision === revision2 ? saved : void 0;
+  return {
+    archived: !state.authoring || !!status.validatedRevisions.story,
+    pacing: shared3("../../skills/storyboard/references/story-pacing.js").pacingReport(source3, {
+      dir,
+      board,
+      reading: reading?.pacingRead
+    }),
+    knowledge: shared3("../../skills/storyboard/references/story-knowledge.js").knowledgeReport(source3, {
+      board,
+      reading: reading?.knowledge
+    })
+  };
 }
 function readAuthoringStatus(episode, board) {
   return authoringStatus(episode, readState(episode).state, board);
@@ -148465,23 +148488,28 @@ function manageWorkflow(raw) {
           return content;
         };
         const synopsis = plans.savedSynopsis(readSource("synopsis.md"), { archived: name2 !== "story" || saved.story === revision2 });
-        const checkPacing = (scenario) => {
+        const checkPerformance = (scenario) => {
           const report = shared3("../../skills/storyboard/references/story-pacing.js").pacingReport(scenario, {
             dir,
             board: name2 === "storyboard" ? board : void 0,
             reading: input2.decisionRead?.pacingRead,
             required: true
           });
-          const problems = report?.findings.filter((f3) => f3.level === "bad");
+          const knowledge = shared3("../../skills/storyboard/references/story-knowledge.js").knowledgeReport(scenario, {
+            board: name2 === "storyboard" ? board : void 0,
+            reading: input2.decisionRead?.knowledge,
+            required: true
+          });
+          const problems = [...knowledge?.findings ?? [], ...report?.findings ?? []].filter((f3) => f3.level === "bad");
           if (problems?.length) throw Error(problems.slice(0, 6).map((f3) => f3.code + " " + f3.where + " " + f3.what).join(" / "));
         };
-        if (name2 === "story" && (saved.story !== revision2 || input2.decisionRead?.promiseRead || input2.decisionRead?.pacingRead)) {
+        if (name2 === "story" && (saved.story !== revision2 || input2.decisionRead)) {
           if (synopsis.findings.length) throw Error(synopsis.findings.map((f3) => f3.code + ": " + f3.what).join(" / "));
           if (!status.documentHashes["story-stages.json"]) throw Error("story_stages_required: save the five story properties before completing the story");
           const stageIssues = plans.storyStageFindings(JSON.parse(readSource("story-stages.json")));
           if (stageIssues.length) throw Error(stageIssues[0].code + ": " + stageIssues[0].what);
           const scenario = readSource("scenario.md");
-          checkPacing(scenario);
+          checkPerformance(scenario);
           const beats = plans.scenarioBeatKeys(synopsis, scenario);
           plans.requireDecisionRead(
             input2.decisionRead,
@@ -148521,8 +148549,8 @@ function manageWorkflow(raw) {
             const findings = shared3("../../skills/storyboard/references/scenario-speech.js").speechFindings(dialogue);
             throw new Error("scenario_speech_changed: " + findings.slice(0, 4).map((f3) => f3.where + " " + f3.what).join(" / ") + ". Read storyboard_read.scenarioContinuity.dialogue for the full comparison before completing this revision.");
           }
-          if (saved.storyboard !== revision2 || input2.decisionRead?.promiseRead || input2.decisionRead?.pacingRead) {
-            checkPacing(readSource("scenario.md"));
+          if (saved.storyboard !== revision2 || input2.decisionRead) {
+            checkPerformance(readSource("scenario.md"));
             if (!synopsis.presentation) throw Error("synopsis_plan_required: recheck the historical synopsis and story before handing off a newly directed board.");
             const beats = plans.scenarioBeatKeys(synopsis, readSource("scenario.md"));
             const coverage2 = continuity.beatCoverage;
@@ -150073,8 +150101,9 @@ function readStoryboard(args) {
   });
   result2.guideCoverage = loadFromHere2(join18(REFERENCES_DIR, "guide-frames.js")).guideCoverage(win, dirname11(file3));
   result2.scenarioContinuity = scenarioContinuity(file3, win);
-  const pacing = episodePacing(dirname11(file3), win);
+  const { pacing, knowledge } = episodePerformance(dirname11(file3), win);
   if (pacing) result2.pacing = pacing;
+  if (knowledge) result2.knowledge = knowledge;
   result2.boundaryReview = boundaryReview(win, result2.playback, result2.videoTiming, sceneTimings, dirname11(file3));
   if (args.includeTechniques !== false) result2.techniqueCatalog = {
     version: techniqueContract().VERSION,
@@ -152290,6 +152319,8 @@ var shotDialogueSchema = external_exports.object({
       sentenceId: nonEmpty2.optional().describe("Shared original sentence ID for consecutive fragments"),
       spokenSeconds: external_exports.number().finite().positive().optional().describe("Measured or rehearsed delivery of these words, including internal pauses"),
       speaker: nonEmpty2.describe("The character who speaks \u2014 a narrator is a character too"),
+      to: nonEmpty2.optional().describe("Actual listener ID, self, audience or unidentified"),
+      audience: external_exports.object({ speaker: nonEmpty2.optional(), listener: nonEmpty2.optional() }).strict().nullable().optional().describe("Only labels apparent to the viewer at this moment. Null removes the labels."),
       tts: nonEmpty2.describe("The spoken line, in the video's language"),
       sub: external_exports.string().optional().describe("The written notation when it differs from tts"),
       voiceoverKind: external_exports.literal("inner_thought").nullable().optional().describe("Private thought in this character\u2019s voice; null clears the designation"),
@@ -152421,7 +152452,15 @@ function writeShotCharacters(args) {
   const result2 = writeOutline(args.path, sha2563, win, st, shots);
   return { ...result2, findings: [...result2.findings, ...notes] };
 }
-function dialoguePerformance(shot, lines, notes) {
+function assignRoles(target, request2) {
+  if (request2.to !== void 0) {
+    if (target.to !== request2.to) delete target.audience;
+    target.to = request2.to;
+  }
+  if (request2.audience === null) delete target.audience;
+  else if (request2.audience) target.audience = request2.audience;
+}
+function dialoguePerformance(shot, lines, requests, notes) {
   const events = shot.performance;
   if (!Array.isArray(events) || !events.length) return events;
   const old = shot.narration ?? [];
@@ -152456,6 +152495,7 @@ function dialoguePerformance(shot, lines, notes) {
         what: `edit_speech_roles: speaker or delivery changed on line ${line.id}. Recheck the addressee and record only the roles the audience can now recognize.`
       });
     }
+    assignRoles(cue, requests[i2]);
     if (kind === "dialogue" && !cue.to) cue.to = "unidentified";
     pending2.push(cue);
     if (prior) {
@@ -152509,6 +152549,16 @@ function writeShotDialogue(args) {
       if (used.has(lineId)) throw new Error(`shot_dialogue: line id ${lineId} is already used`);
       used.add(lineId);
       const updated = { ...previous, id: lineId, speaker: line.speaker, delivery: delivery2, tts: line.tts, sub: line.sub };
+      if (line.to && !["self", "audience", "unidentified"].includes(line.to)) {
+        if (!known.ids.has(line.to)) throw new Error("cast_unknown: listener " + line.to + " is not in the episode cast");
+        if (delivery2 === "voiceover") throw new Error("shot_dialogue: a voiceover cannot address an in-world listener");
+      }
+      const authored = Array.isArray(shots[index].performance) && shots[index].performance.length > 0;
+      if (authored || previous?.speaker !== line.speaker || previous?.delivery !== delivery2 || previous?.voiceoverKind !== kind) {
+        delete updated.to;
+        delete updated.audience;
+      }
+      if (!authored) assignRoles(updated, line);
       if (line.sentenceId) Object.assign(updated, { sentenceId: line.sentenceId });
       else if (previous?.tts !== line.tts) delete updated.sentenceId;
       if (line.spokenSeconds) Object.assign(updated, { spokenSeconds: line.spokenSeconds });
@@ -152517,7 +152567,7 @@ function writeShotDialogue(args) {
       else delete updated.voiceoverKind;
       return updated;
     });
-    const performance2 = dialoguePerformance(shots[index], next, notes);
+    const performance2 = dialoguePerformance(shots[index], next, lines, notes);
     shots[index] = { ...shots[index], narration: next, ...performance2 !== void 0 ? { performance: performance2 } : {} };
     notes.push(...promptNotes(shots[index]));
   }
@@ -154012,6 +154062,7 @@ function writeShotPrompt(args) {
   return writeOutline(args.path, sha2563, win, structure, shots, void 0, void 0, void 0, void 0, void 0, args.expectedBoardRevision);
 }
 var scenarioCheckResultSchema = external_exports.object({
+  knowledge: external_exports.record(external_exports.unknown()).optional(),
   pacing: external_exports.record(external_exports.unknown()).optional(),
   promiseCoverage: external_exports.record(external_exports.unknown()).optional(),
   files: external_exports.array(external_exports.string()),
@@ -154034,15 +154085,21 @@ function checkScenario(args, checkFile = CHECK_SCENARIO_FILE) {
   if ("pacingTiming" in args) {
     const scenes = join18(dirname11(args.path), "scenes.js");
     const board = existsSync32(scenes) ? readBoard(scenes).win : void 0;
+    const source3 = readFileSync36(args.path, "utf8");
     const pacing = loadFromHere2(join18(REFERENCES_DIR, "story-pacing.js")).pacingReport(
-      readFileSync36(args.path, "utf8"),
+      source3,
       { board: board?.SCENES?.length ? board : void 0, measurement: args.pacingTiming, reading: args.pacingTiming.pacingRead }
     );
     if (!pacing) throw new Error("pacing_measurement: expected one scenario with a pacing plan");
-    const findings = pacing.findings;
+    const knowledge = loadFromHere2(join18(REFERENCES_DIR, "story-knowledge.js")).knowledgeReport(
+      source3,
+      { board: board?.SCENES?.length ? board : void 0, authoring: true }
+    );
+    const findings = [...pacing.findings, ...knowledge?.findings ?? []];
     return {
       files: [args.path],
       pacing,
+      ...knowledge && { knowledge },
       findings,
       violations: findings.filter((f3) => f3.level === "bad").length,
       warnings: findings.filter((f3) => f3.level === "warn").length
@@ -154085,8 +154142,8 @@ function checkStoryboard(args) {
   });
   for (const copy of shotDirection().copiedReasons(win.SCENES ?? []))
     structure.push({ level: "warn", where: "reasons", what: `the same ${copy.field} stands on ${copy.shots.length} shots (${copy.shots.join(", ")}): "${copy.text.slice(0, 80)}"` });
-  const pacing = episodePacing(dirname11(file3), win);
-  for (const f3 of pacing?.findings ?? []) structure.push(args.draft ? { ...f3, level: "warn" } : f3);
+  const { pacing, knowledge } = episodePerformance(dirname11(file3), win);
+  for (const f3 of [...pacing?.findings ?? [], ...knowledge?.findings ?? []]) structure.push(args.draft ? { ...f3, level: "warn" } : f3);
   const edits = contract2().sceneEditFindings(contract2().sceneEditReview(win, void 0, placedJoinAudio(win, dirname11(file3))));
   structure.push(...edits.map((f3) => args.draft ? { ...f3, level: "warn" } : f3));
   const argv = [CHECK_SCENES_FILE, file3, "--json"];
@@ -154271,11 +154328,12 @@ function readStory({ episode }) {
   const { prose, findings } = load18(join19(PLUGIN_ROOT, "skills/_shared/episode-authoring/story.js")).scenarioDocument(detail.content);
   const synopsis = readDocument(join19(dir, "synopsis.md"));
   const plans = load18(join19(PLUGIN_ROOT, "skills/_shared/episode-authoring/synopsis-plan.js"));
-  const preview2 = synopsis.content && plans.savedSynopsis(synopsis.content);
+  const { pacing, knowledge, archived } = episodePerformance(dir);
+  const preview2 = synopsis.content && plans.savedSynopsis(synopsis.content, { archived });
   const stageFile = readDocument(join19(dir, "story-stages.json"));
   const { episodeCoverage } = load18(join19(PLUGIN_ROOT, "skills/_shared/episode-authoring/story-promises.js"));
-  const pacing = episodePacing(dir);
   return {
+    ...knowledge && { knowledge },
     ...pacing && { pacing },
     ...synopsis.content || detail.content ? { promiseCoverage: episodeCoverage(dir, { synopsis: synopsis.content, scenario: detail.content }) } : {},
     ...plans.readStoryStages(stageFile.content),
@@ -154440,8 +154498,8 @@ function authoringTool(name2, title, description, schema2, run2) {
 }
 var episodeAuthoringTools = [
   authoringTool("shot_composition_preview", "Preview continuous shots", "Inspect an existing scene or preview its complete ordered draft without writing. Group visible moments by camera run up to 14 seconds. Send a ready proposalId and the same draft to storyboard_shot.", compositionPreviewSchema, previewShotComposition),
-  authoringTool("story_read", "Read episode story", "Read the five storyStages, episode synopsis, detailed story and their revision hashes. Read promiseCoverage for the question, performed evidence and open series questions. Show synopsisPresentation for a reviewed synopsis. Use synopsisFindings to repair a draft.", episodeSchema, readStory),
-  authoringTool("story_write", "Write episode story", "Before writing prose, save storyStages alone with expectedStoryStagesSha256 (null for a new plan). Then save the synopsis or detail against the returned stage file hash. For fast fiction include scenario-json.pacing. Resolve story_read.pacing findings with the writer before handoff. Use detail.lineEdit with 1-based beat and event positions, the current hashes and the replacement text.", storyWrite, writeStory),
+  authoringTool("story_read", "Read episode story", "Read the five storyStages, episode synopsis, detailed story and their revision hashes. Inspect knowledge for the evidence behind each character\u2019s decisions. Read promiseCoverage for the question, performed evidence and open series questions. Show synopsisPresentation for a reviewed synopsis. Use synopsisFindings to repair a draft.", episodeSchema, readStory),
+  authoringTool("story_write", "Write episode story", "Before writing prose, save storyStages alone with expectedStoryStagesSha256 (null for a new plan). Then save the synopsis or detail against the returned stage file hash. For fiction mark character access and uncertainty on performed events. Inspect story_read.knowledge. For fast fiction include scenario-json.pacing. Resolve story_read.pacing findings with the writer before handoff. Use detail.lineEdit with 1-based beat and event positions, the current hashes and the replacement text.", storyWrite, writeStory),
   authoringTool("scene_camera_review", "Review scene camera direction", "Prepare one scene for a fresh adversarial camera review or record its observations, alternative and decision against that scene revision. Cover all parts before authoring prompts.", cameraReview, reviewCamera),
   authoringTool("prompt_read", "Read episode prompts", "Read image drafts, video prompts and revisions. For videoPromptScope=shot (STORY.shotVideoVersion 1 or 2), videoPrompts lists one row per generated shot with its shot ID in part. Only scene_or_part boards share a prompt across a scene or part. Match sceneNo and part to videoCameraPlans for holds, cues, paths and landings. sceneCameraRanges gives inclusive storyboard shot numbers. cameraPromptIssue identifies missing or conflicting directions.", episodeSchema, readPrompts),
   authoringTool("prompt_write", "Write episode prompts", "Save image and video drafts against the reviewed board and refresh its existing review page. Copy sceneNo and part from prompt_read.videoPrompts. For videoPromptScope=shot every video prompt requires a shot ID in part (scene_shot_required). Save its opening image under shot_reference and later images by guideFrame. The Prompt tab shows generation text and history. A reviewWarning means the save succeeded and the display needs a refresh.", promptWrite, writePrompts),
@@ -162900,9 +162958,17 @@ var storyStagesProperty = {
   required: synopsisStages,
   properties: Object.fromEntries(story_stage_fields_default.map((field2) => [field2.key, { ...passageProperty, description: field2.en[1] }]))
 };
-var synopsisReading = { type: "object", additionalProperties: false, required: ["readerId", "revision", "stages", "cost", "unresolved"], properties: {
+var synopsisReading = { type: "object", additionalProperties: false, required: ["readerId", "revision", "stages", "cost", "knowledge", "unresolved"], properties: {
   readerId: passageProperty,
   revision: { type: "string", pattern: "^[a-f0-9]{64}$" },
+  knowledge: { type: "object", additionalProperties: false, required: ["actor", "beat", "quote", "access", "unknown", "stance"], properties: {
+    actor: passageProperty,
+    beat: { type: "integer", minimum: 1 },
+    quote: passageProperty,
+    access: passageProperty,
+    unknown: passageProperty,
+    stance: { type: "string", enum: ["fact", "hypothesis", "probe", "bluff", "test"] }
+  } },
   stages: { type: "object", additionalProperties: false, required: synopsisStages, properties: Object.fromEntries(synopsisStages.map((k) => [k, stageEvidence])) },
   promiseRead: zodToJsonSchema(promiseReadSchema, { $refStrategy: "none" }),
   cost: passageProperty,
@@ -166348,7 +166414,7 @@ Returns: a text block with the saved .wav path, model, duration, and generation 
     name: "production_workflow",
     title: "Record production stage progress",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-    description: "Record an episode's progress through the stages characters, text_storyboard, blender_composition, music_spotting, context_review, props, backgrounds, camera_review, image_storyboard, image_review, video and video_review. Production stages may complete independently. complete stores the hashes of the registered files. begin registers a stage's files; complete records them; rewind drops a stage's record. The story-v2 text_storyboard stage needs each shot\u2019s story and characters. The director handoff requires current Blender animatics covering all shots (blender_previz_required). Use authoringStage with complete or rewind for the ordered story \u2192 storyboard \u2192 prompts handoff. Read authoringStatus.nextRole, nextTask and validatedRevisions before handing work to the next agent. Complete each new authoring revision with its independent decisionRead (revision, readerId, retelling, one performed beatQuotes excerpt per synopsis turn, cost excerpt and unresolved findings). Translated shot actions also require independent adaptations comparisons against their sourceAction and shot passage from storyboard_read.scenarioContinuity.beatCoverage. A structured story with different spoken words, speakers or delivery on the board reports scenario_speech_changed. Local files only.",
+    description: "Record an episode's progress through the stages characters, text_storyboard, blender_composition, music_spotting, context_review, props, backgrounds, camera_review, image_storyboard, image_review, video and video_review. Production stages may complete independently. complete stores the hashes of the registered files. begin registers a stage's files; complete records them; rewind drops a stage's record. The story-v2 text_storyboard stage needs each shot\u2019s story and characters. The director handoff requires current Blender animatics covering all shots (blender_previz_required). Use authoringStage with complete or rewind for the ordered story \u2192 storyboard \u2192 prompts handoff. Read authoringStatus.nextRole, nextTask and validatedRevisions before handing work to the next agent. Supply decisionRead.knowledge from the independent read for all knowledge checks on this stage. Complete each new authoring revision with its independent decisionRead (revision, readerId, retelling, one performed beatQuotes excerpt per synopsis turn, cost excerpt and unresolved findings). Translated shot actions also require independent adaptations comparisons against their sourceAction and shot passage from storyboard_read.scenarioContinuity.beatCoverage. A structured story with different spoken words, speakers or delivery on the board reports scenario_speech_changed. Local files only.",
     inputSchema: { type: "object", additionalProperties: false, required: ["episode", "action"], properties: {
       episode: { type: "string", description: "Absolute episode directory." },
       action: { type: "string", description: "Inspect, register, finish or invalidate a stage.", enum: ["status", "begin", "complete", "rewind"] },
@@ -167332,7 +167398,7 @@ Returns revision, ordered matching lines with generationPlan and voice/audio has
 Use techniqueCatalog for selection guidance. Match shot.techniques:[{id,reason}] to camera, size and angle.
 
 Read videoPromptScope (shot or scene_or_part). Use prompt_read and prompt_write for generation text. Use it to inspect authoring.nextTask, nextRole and validatedRevisions. Before scenes.js exists, read production_workflow status. Use level=outline for edits or level=full for raw shots.
-Trace the opening question, payoff and optional cliffhanger in scenarioContinuity.promiseCoverage. Compare source speech in scenarioContinuity.dialogue, editorial ranges in sequenceGroups and shot bindings in pictureCoverage. Each dependency names its scenario evidence, picture, shot and written performance.
+Check character access in knowledge.checks. Trace the opening question, payoff and optional cliffhanger in scenarioContinuity.promiseCoverage. Compare source speech in scenarioContinuity.dialogue, editorial ranges in sequenceGroups and shot bindings in pictureCoverage. Each dependency names its scenario evidence, picture, shot and written performance.
 audienceSpotting lists scene decisions, reasons and missing or conflicting cues. A use plan may include perspective, shift and exit. Read level=shots for timing and music or catalog sources. Older scenes may be unrecorded.
 level=direction shows shot order, framing and lengths. sceneCameraRanges groups each move by part and shot range. Compare heldBeats (action, lines, framing, held.copiedReason) with movingBeats (move, cue, path, landing). sceneExits pairs departing and arriving pictures and sound with part joins, timing and source. Read sceneExitFindings before handoff.
 accentReview pairs action and dialogue with speed ramps and impact shakes. Compare with normal motion. Record cues in shot_icons.shots[].accents.
@@ -167695,6 +167761,13 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
             sentenceId: { type: "string", description: "Source sentence shared by fragments" },
             spokenSeconds: { type: "number", exclusiveMinimum: 0, description: "Measured or rehearsed delivery including internal pauses" },
             speaker: { type: "string", description: "Character id of the speaker" },
+            to: { type: "string", description: "Actual listener ID, self, audience or unidentified. Use an audible delivery for another character." },
+            audience: {
+              type: ["object", "null"],
+              additionalProperties: false,
+              properties: { speaker: passageProperty, listener: passageProperty },
+              description: "Speaker and listener labels recognizable now. Null clears both. Omit secret identities."
+            },
             tts: { type: "string", description: "The spoken line, in the video's language" },
             sub: { type: "string", description: "Written notation when it differs from tts" },
             voiceoverKind: { type: ["string", "null"], enum: ["inner_thought", null], description: "Private thought in the character voice. Implies voiceover delivery. Null clears the designation." },
@@ -168018,7 +168091,7 @@ Returns: counts (violations \xB7 warnings \xB7 deferred) and two lists \u2014 st
     name: "scenario_check",
     title: "Check synopsis options or a selected scenario",
     annotations: HINT.local,
-    description: `Use it to read the selected scenario.md up to a pivotal choice before planning shots. With throughEvent and path, see only the actions and audible lines available to a first-time viewer. File checks without throughEvent validate scenario structure, cast, research and event prerequisites. For fast fiction inspect pacing.turns, longest waits, nested windows and echoes. Use pacingTiming to compare a measured cut. Use authoring on new or rewritten files. For an inline candidate, check storyStages alone before drafting. Supply promises, the resulting prose, its hook ID and ordered beats (functions, name, quote, turn). Send only reviewPackets[direction].audienceText to a fresh reader, then resubmit reading with the revision, readerId, five stage answers with 1-based beat and quote, the quoted cost and unresolved findings. Compare promiseCoverage with the blind account and record reading.promiseRead. Show handoffs[direction].presentation and save its document. Do NOT use it to score the opening. Use story_opening_review for that. Returns: audienceText for a prefix, checked synopsis options, or file findings and violation counts.`,
+    description: `Use it to read the selected scenario.md up to a pivotal choice before planning shots. With throughEvent and path, see only the actions and audible lines available to a first-time viewer. File checks without throughEvent validate scenario structure, cast, research and event prerequisites. Inspect knowledge.checks and findings for each character. Classify dialogue and dependent choices with event.knowledge and cite actual witnesses or addressed speech. Require independent decisionRead.knowledge at handoff. For fast fiction inspect pacing.turns, longest waits, nested windows and echoes. Use pacingTiming to compare a measured cut. Use authoring on new or rewritten files. For an inline candidate, check storyStages alone before drafting. Supply promises, the resulting prose, its hook ID and ordered beats (functions, name, quote, turn). Send only reviewPackets[direction].audienceText to a fresh reader, then resubmit reading with the revision, readerId, five stage answers with 1-based beat and quote, the quoted cost, knowledge (actor, stance, prior beat and quote, access and unknown), and unresolved findings. Compare promiseCoverage with the blind account and record reading.promiseRead. Show handoffs[direction].presentation and save its document. Do NOT use it to score the opening. Use story_opening_review for that. Returns: audienceText for a prefix, checked synopsis options, or file findings and violation counts.`,
     inputSchema: {
       type: "object",
       additionalProperties: false,

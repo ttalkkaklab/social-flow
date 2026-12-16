@@ -58,7 +58,14 @@ export const pacingReadSchema = z.object({
     holds: z.array(z.object({ level: clockLevel, from: evidenceText.nullable(), to: evidenceText, at: evidenceText,
         quote: evidenceText, reason: evidenceText }).strict()).optional(),
 }).strict();
+const knowledgeReadSchema = z.array(z.object({
+    at: evidenceText, actor: evidenceText, quote: evidenceText,
+    stance: z.enum(['ordinary', 'fact', 'hypothesis', 'probe', 'bluff', 'test']),
+    evidence: z.array(z.object({ source: evidenceText, via: z.enum(['seen', 'heard']), quote: evidenceText }).strict()).optional(),
+    unknown: evidenceText.optional(), reason: evidenceText, verdict: z.enum(['supported', 'unclear', 'unsupported']),
+}).strict()).describe('After the blind read, account for each knowledge check. Quote the full performance of this stage, including each source.');
 export const decisionReadSchema = z.object({
+    knowledge: knowledgeReadSchema.optional(),
     pacingRead: pacingReadSchema.optional(),
     promiseRead: promiseReadSchema.optional(),
     revision: z.string().regex(/^[a-f0-9]{64}$/), readerId: z.string().min(1), retelling: z.string().min(1),
@@ -112,20 +119,25 @@ function authoringStatus(episode, state, board) {
         documentHashes: documentHashes, tracked: state.authoring !== undefined };
 }
 /** Use a reader's exceptions only on the exact script or board they reviewed. */
-export function episodePacing(dir, board) {
+export function episodePerformance(dir, board) {
     const file = path.join(dir, 'scenario.md');
-    if (!fs.existsSync(file))
-        return;
-    const source = fs.readFileSync(file, 'utf8');
-    if (!shared('../../skills/storyboard/references/story-pacing.js').hasPacing(source))
-        return;
     const { state } = readState(path.dirname(dir));
+    if (!fs.existsSync(file))
+        return { archived: !state.authoring };
+    const source = fs.readFileSync(file, 'utf8');
     const status = authoringStatus(path.dirname(dir), state, board || {});
     const saved = board ? state.authoring?.storyboardRead : state.authoring?.storyRead;
     const revision = board ? status.validatedRevisions.storyboard : status.validatedRevisions.story;
-    return shared('../../skills/storyboard/references/story-pacing.js').pacingReport(source, {
-        dir, board, reading: saved?.revision === revision ? saved?.pacingRead : undefined,
-    });
+    const reading = revision && saved?.revision === revision ? saved : undefined;
+    return {
+        archived: !state.authoring || !!status.validatedRevisions.story,
+        pacing: shared('../../skills/storyboard/references/story-pacing.js').pacingReport(source, {
+            dir, board, reading: reading?.pacingRead,
+        }),
+        knowledge: shared('../../skills/storyboard/references/story-knowledge.js').knowledgeReport(source, {
+            board, reading: reading?.knowledge,
+        }),
+    };
 }
 export function readAuthoringStatus(episode, board) {
     return authoringStatus(episode, readState(episode).state, board);
@@ -218,15 +230,18 @@ export function manageWorkflow(raw) {
                     return content;
                 };
                 const synopsis = plans.savedSynopsis(readSource('synopsis.md'), { archived: name !== 'story' || saved.story === revision });
-                const checkPacing = (scenario) => {
+                const checkPerformance = (scenario) => {
                     const report = shared('../../skills/storyboard/references/story-pacing.js').pacingReport(scenario, {
                         dir, board: name === 'storyboard' ? board : undefined, reading: input.decisionRead?.pacingRead, required: true,
                     });
-                    const problems = report?.findings.filter((f) => f.level === 'bad');
+                    const knowledge = shared('../../skills/storyboard/references/story-knowledge.js').knowledgeReport(scenario, {
+                        board: name === 'storyboard' ? board : undefined, reading: input.decisionRead?.knowledge, required: true,
+                    });
+                    const problems = [...(knowledge?.findings ?? []), ...(report?.findings ?? [])].filter(f => f.level === 'bad');
                     if (problems?.length)
                         throw Error(problems.slice(0, 6).map((f) => f.code + ' ' + f.where + ' ' + f.what).join(' / '));
                 };
-                if (name === 'story' && (saved.story !== revision || input.decisionRead?.promiseRead || input.decisionRead?.pacingRead)) {
+                if (name === 'story' && (saved.story !== revision || input.decisionRead)) {
                     if (synopsis.findings.length)
                         throw Error(synopsis.findings.map((f) => f.code + ': ' + f.what).join(' / '));
                     if (!status.documentHashes['story-stages.json'])
@@ -235,7 +250,7 @@ export function manageWorkflow(raw) {
                     if (stageIssues.length)
                         throw Error(stageIssues[0].code + ': ' + stageIssues[0].what);
                     const scenario = readSource('scenario.md');
-                    checkPacing(scenario);
+                    checkPerformance(scenario);
                     const beats = plans.scenarioBeatKeys(synopsis, scenario);
                     plans.requireDecisionRead(input.decisionRead, revision, beats.map((b) => [b.text]), beats.filter((b) => b.priceEvidence).map((b) => b.text));
                     saved.storyRead = input.decisionRead;
@@ -283,8 +298,8 @@ export function manageWorkflow(raw) {
                         throw new Error('scenario_speech_changed: ' + findings.slice(0, 4).map((f) => f.where + ' ' + f.what).join(' / ') +
                             '. Read storyboard_read.scenarioContinuity.dialogue for the full comparison before completing this revision.');
                     }
-                    if (saved.storyboard !== revision || input.decisionRead?.promiseRead || input.decisionRead?.pacingRead) {
-                        checkPacing(readSource('scenario.md'));
+                    if (saved.storyboard !== revision || input.decisionRead) {
+                        checkPerformance(readSource('scenario.md'));
                         if (!synopsis.presentation)
                             throw Error('synopsis_plan_required: recheck the historical synopsis and story before handing off a newly directed board.');
                         const beats = plans.scenarioBeatKeys(synopsis, readSource('scenario.md'));

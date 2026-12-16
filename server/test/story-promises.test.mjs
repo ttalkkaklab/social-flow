@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,symlinkSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {synopsisFixture,readFixture,setupProject,storyStages} from './workflow-fixture.mjs';
+import {synopsisFixture,fictionRead as readFixture,setupProject,storyStages} from './workflow-fixture.mjs';
 import {manageProject} from '../dist/project.js';
 import {ROUTES} from '../dist/handlers.js';
 import {TOOLS} from '../dist/tools.js';
@@ -39,6 +39,9 @@ function workspace(t) {
 }
 function save(dir,intent = plan, pairs = []) {
   const story = synopsisFixture({promises:intent});
+  story.events[0].witnesses=['courier'];
+  story.events[1].knowledge={stance:'fact',unknown:'Will anyone help?',
+    evidence:[{source:'fare',via:'seen',quote:story.events[0].text}]};
   const fixture = {primaryHookType:story.option.primaryHookType,synopsisRevision:story.revision,synopsisBeatEvents:['fare','gift'],
     kind:'fiction',expression:'visual',engine:'empathy',reveal:pairs.length?'held':'none',setups:pairs,
     cast:[{id:'courier',role:'lead',want:'ride',voice:'quiet',reason:'fare'}],
@@ -329,8 +332,11 @@ test('board completion never credits a CTA or a plant heard after its payoff',as
   const complete=async(stage,promiseRead,adaptation={})=>{
     const status=(await call('production_workflow',{episode,action:'status'})).authoringStatus;
     const revision=stage==='story' ? status.storyRevision : status.boardRevision;
+    const account=readFixture(revision,adaptation.beatQuotes?.[1]);
+    if (fixture.beats[0].events.length>1)
+      account.knowledge.push({at:'voice',actor:'courier',quote:line,stance:'ordinary',reason:'She counts her own fare.',verdict:'supported'});
     return (await call('production_workflow',{episode,action:'complete',authoringStage:stage,expectedRevision:revision,
-      decisionRead:{...readFixture(revision),promiseRead,...adaptation}})).promiseCoverage;
+      decisionRead:{...account,promiseRead,...adaptation}})).promiseCoverage;
   };
   const direct=async (reading,adaptation)=>{
     writeFileSync(join(dir,'scenes.js'),Object.entries(current).map(([k,v])=>'window.'+k+'='+JSON.stringify(v)+';').join('\n'));
@@ -338,9 +344,15 @@ test('board completion never credits a CTA or a plant heard after its payoff',as
   };
   await complete('story',read(['fare','gift']));
   const reading=read(['s0001','s0001']);
-  assert.equal((await direct(reading)).status,'needs_attention');
+  await assert.rejects(direct(reading),/knowledge_placement/);
   shot.beat='body';
   assert.equal((await direct(reading)).interpretation,'supported');
+  const approved=(await call('production_workflow',{episode,action:'status'})).authoringStatus;
+  assert.equal(approved.validatedRevisions.storyboard,approved.boardRevision);
+  shot.edit={in:1,out:2};
+  assert.notEqual(promises.episodeCoverage(dir,{board:current}).interpretation,'supported');
+  delete shot.edit;
+  assert.equal(promises.episodeCoverage(dir,{board:current}).interpretation,'supported');
   const objection=read(['fare','gift']);
   objection.comparisons[0].assessment='disputed';
   const resubmitted=await complete('story',objection);
@@ -365,7 +377,7 @@ test('board completion never credits a CTA or a plant heard after its payoff',as
   const line='I have one coin.';
   Object.assign(fixture,{expression:'mixed',premise:'Two riders have one fare.',viewerExperience:'Who gets to ride?',
     message:'Someone pays for each choice.',endingReason:'Walking home reveals her cost.'});
-  fixture.beats[0].events.push({kind:'dialogue',key:'voice',character:'courier',to:'audience',text:line,delivery:'on_screen',basis:'invented'});
+  fixture.beats[0].events.push({kind:'dialogue',key:'voice',character:'courier',to:'audience',knowledge:{stance:'ordinary'},text:line,delivery:'on_screen',basis:'invented'});
   fixture.setups=[{open:1,pay:2,openEvent:'voice',payEvent:'gift',detail:'One coin',reinterpretation:'It buys his ride.'}];
   writeFileSync(join(dir,'scenario.md'),scenario.replace(/\{"primaryHookType".*\}/,JSON.stringify(fixture)));
   await complete('story',read(['fare','gift']));
@@ -376,19 +388,17 @@ test('board completion never credits a CTA or a plant heard after its payoff',as
   shot.narration=[{speaker:'courier',delivery:'on_screen',tts:line}];
   reading.observations.push({at:'s0001',role:'setup',text:'One coin.',quote:line});
   reading.comparisons.push({subject:'plant:1',observations:[4,2],assessment:'supported',reason:'She pays the fare.'});
-  const late=await direct(reading);
-  assert.ok(late.findings.some(f=>f.code==='promise_shot_missing' && f.where==='plant:1'));
-  assert.notEqual(late.interpretation,'supported');
+  await assert.rejects(direct(reading),/knowledge_placement/);
   shot.performance=[{kind:'action',text:story.events[0].text},{kind:'dialogue',character:'courier',to:'audience',group:1},
     {kind:'action',text:story.events[1].text}];
   assert.equal((await direct(reading)).interpretation,'supported');
   for (const listener of ['unidentified','self','courier',undefined]) {
     shot.performance[1].to=listener;
-    assert.notEqual((await direct(reading)).interpretation,'supported');
+    await assert.rejects(direct(reading),/knowledge_placement/);
   }
   shot.performance[1].to='audience';
   shot.performance.push({...shot.performance[1],to:'courier'});
-  assert.notEqual((await direct(reading)).interpretation,'supported');
+  await assert.rejects(direct(reading),/knowledge_placement/);
   const cli=fileURLToPath(new URL('../../skills/storyboard/references/check-story.js',import.meta.url));
   assert.throws(()=>execFileSync(process.execPath,[cli,dir,'--text'],{stdio:'pipe'}),/each spoken group once/);
   shot.performance.pop();

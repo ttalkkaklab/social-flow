@@ -104,7 +104,7 @@ function assessSynopsis(option, {archived = false} = {}) {
   const promiseCoverage = promises.coverage({option,reading,revision});
   const packet = {revision, audienceText:manuscript.visible};
   if (!reading) {
-    fail('synopsis_read_required','reading','Give only the audience text to a fresh reader. Return its five answers and the price of the choice.');
+    fail('synopsis_read_required','reading','Give only the audience text to a fresh reader. Return five answers, the price of the choice and the actor’s evidence in reading.knowledge.');
     return {findings, packet, promiseCoverage};
   }
   if (!words(reading.readerId) || reading.revision !== revision || !Array.isArray(reading.unresolved) || reading.unresolved.length)
@@ -119,6 +119,20 @@ function assessSynopsis(option, {archived = false} = {}) {
     fail('synopsis_stage_evidence','reading.stages','Identify distinct answers and the initial and changed circumstances in the prose.');
   if (reading.stages?.lack && reading.stages?.change && reading.stages.lack.beat === reading.stages.change.beat)
     fail('synopsis_stage_evidence','reading.stages.change','Locate the initial lack and the change in distinct turns, in their viewing order.');
+  // Bind the reader's account to a cue available when the choice is made.
+  // Author notes and the explanation after the reveal cannot supply the cue.
+  const knowledge = reading.knowledge, decision = reading.stages?.choice;
+  if (!archived || knowledge !== undefined) {
+    const cue = beats[knowledge?.beat - 1]?.quote;
+    const {explanation} = require('../../storyboard/references/story-knowledge.js');
+    if (!Number.isInteger(knowledge?.beat) || !words(knowledge.actor) ||
+        !['fact','hypothesis','probe','bluff','test'].includes(knowledge.stance) ||
+        !explanation(knowledge.access) || !explanation(knowledge.unknown) || clean(knowledge.access) === clean(knowledge.unknown) ||
+        !cue || !cited(cue,knowledge.quote) || !decision || knowledge.beat > decision.beat ||
+        (knowledge.beat === decision.beat && (!words(decision.quote) ||
+          clean(cue).indexOf(clean(knowledge.quote))+clean(knowledge.quote).length > clean(cue).indexOf(clean(decision.quote)))))
+      fail('synopsis_knowledge','reading.knowledge','Identify the actor, certainty, an earlier visible cue, how it reached the actor and what is still unknown.');
+  }
   if (!beats.some(beat => cited(beat.quote,reading.cost)))
     fail('synopsis_cost','reading.cost','Quote the action or words in a beat that establish what the choice costs.');
   if (findings.length) return {findings, packet, promiseCoverage:promises.coverage({option,reading,revision,stale:true})};
@@ -210,6 +224,35 @@ function scenarioBeatKeys(synopsis, scenario) {
     const row = reading[stage], key = keys[row.beat-1];
     if (!cited(events.get(key).text,row.quote))
       throw Error('synopsis_' + stage + '_changed: preserve the selected ' + stage + ' excerpt in performed event ' + key + '.');
+  }
+  const knowledge = synopsis.option.reading.knowledge;
+  if (knowledge) {
+    const source = keys[knowledge.beat-1];
+    const raw = new Map(data.beats.flatMap(b=>Array.isArray(b?.events) ? b.events : []).filter(e=>e?.key).map(e=>[e.key,e]));
+    if (!['evidence','fiction','adapted'].includes(data.kind) ||
+        data.kind==='evidence' && [...raw.values()].some(e=>!['fact','interpretation'].includes(e.basis)))
+      throw Error('synopsis_knowledge_kind: declare fiction, adapted or evidence. Only sourced factual events can use the evidence exemption.');
+    const fiction = data.kind!=='evidence';
+    const acted = raw.get(choice);
+    if (fiction && (acted.character!==knowledge.actor || acted.knowledge?.stance!==knowledge.stance))
+      throw Error('synopsis_knowledge_actor: keep the deciding character and the degree of certainty in the selected synopsis.');
+    const needed = new Set();
+    const pending = new Set([choice]);
+    for (const key of pending) {
+      const causes = fiction ? raw.get(key)?.knowledge?.evidence : raw.get(key)?.requires;
+      if (!Array.isArray(causes)) continue;
+      for (const ref of causes) {
+        const cause = fiction ? ref?.source : ref;
+        if (!links.some(link=>link.effect===key && link.cause===cause)) continue;
+        pending.add(cause);
+        needed.add(cause);
+      }
+    }
+    // A compact beat can contain both the clue and the decision. Stage them
+    // as two ordered events and anchor the beat at the decision.
+    if (source===choice && !fiction) needed.add(source);
+    if (![...needed].some(key=>(source===choice || key===source) && cited(events.get(key).text,knowledge.quote)))
+      throw Error('synopsis_knowledge_changed: carry the cue for the choice into its performed prerequisites.');
   }
   const price = synopsis.option.reading.cost;
   const costKeys = keys.filter((key,i) => cited(synopsis.option.beats[i].quote,price) && cited(events.get(key).text,price));
