@@ -423,6 +423,21 @@ test('off-screen-only Seedance dialogue keeps the supplied voice outside the pic
  assert.throws(()=>planVideo(input),/scene_speech_route/);
 });
 
+test('an uncertain or closed Flow take consumes the last attempt on the gateway too', async t => {
+ const f=fixture(t,selection,{maxUsd:50});
+ const folder=path.resolve(f.episode,'../../.work/google-flow');
+ fs.mkdirSync(folder,{recursive:true});
+ const setPhase=phase=>fs.writeFileSync(path.join(folder,'session.json'),JSON.stringify({version:1,
+  jobs:{'flow-final':{episode:f.episode,phase,attempt:{sceneNo:1}}}}));
+ for(let i=1;i<=4;i++)await f.execute(f.plan('take-'+i),async()=>result);
+ for(const phase of ['dispatching','unknown','candidate','closed']) {
+  setPhase(phase);
+  await assert.rejects(f.execute(f.plan('after-'+phase),async()=>assert.fail('sixth attempt dispatched')),/video_attempt_limit/);
+ }
+ setPhase('not_sent');
+ await f.execute(f.plan('fifth'),async()=>result);
+});
+
 test('five attempts belong to the scene number across revisions and shot moves', async t => {
  const f = fixture(t, selection, { maxUsd: 50, maxAttempts: 1 });
  const first = f.plan('take-1');

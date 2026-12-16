@@ -63,7 +63,7 @@ export const flowToolSchema=z.object(Object.assign({},...flowSessionSchema.optio
 type Input=z.infer<typeof flowSessionSchema>;
 type UnitInput=Extract<Input,{action:'diff'|'sync'|'draft'}>;
 type Binding={name:string;profileId:string;account:string;project:string};
-type Asset={name:string;sha256:string;path:string;id?:string;uses:{shot?:string;owner:string;slot:string;role:string}[]};
+type Asset={name:string;sha256:string;path:string;id?:string;uses:{path:string;shot?:string;owner:string;slot:string;role:string}[]};
 type Job={requestId:string;episode:string;planId:string;manifest:string;bindingHash:string;
   attempt?:{sceneNo:number;part?:string;sourceShotIds:string[];sourceBeatKeys:string[]};
   source:Extract<Input,{action:'draft'}>;proof:{credits:number;before:string[];readback:string;expiresAt:number};
@@ -130,7 +130,7 @@ function sheetPlan(files:ReturnType<typeof localSources>,state:State) {
     if(!source || !alias)continue;
     const {sha256,path,kind}=source;
     const item=map.get(sha256) ?? {sha256,name:alias+'.'+kind,path,id:state.assets[sha256],uses:[]};
-    item.uses.push({slot,role,owner});
+    item.uses.push({slot,role,owner,path});
     map.set(sha256,item);
   }
   const items=[...map.values()];
@@ -156,7 +156,7 @@ function manifest(input:UnitInput,binding:Binding,state:State) {
       if(!a.source || !a.alias || a.problem) continue;
       const {sha256,path:source,kind}=a.source;
       const item=images.get(sha256) ?? {name:a.alias+'.'+kind,sha256,path:source,uses:[],id:state.assets[sha256]};
-      item.uses.push({owner:a.owner,shot:'shotId' in shot?shot.shotId!:u.shotIds[0],slot:a.slot,role:a.role});
+      item.uses.push({path:source,owner:a.owner,shot:'shotId' in shot?shot.shotId!:u.shotIds[0],slot:a.slot,role:a.role});
       images.set(sha256,item);
     }
   }
@@ -201,8 +201,11 @@ function manifest(input:UnitInput,binding:Binding,state:State) {
   if(items.some(a=>a.uses.some(u=>!/^[a-zA-Z0-9_.-]{1,160}$/.test(u.slot)))) failures.add('unsafe_slot');
   const voiceName=(node:{slot:string;sha256?:string})=>voices.find(v=>v.slot===node.slot &&
     v.sha256===node.sha256 && input.voiceDirections?.some(d=>d.speaker===v.owner))?.owner;
+  const renderText=(node:{kind:'text';text:string}|{kind:'line';turnId:string;text:string})=>
+    node.kind==='line' && input.voiceDirections
+      ? '[Line '+(spoken.findIndex(t=>t.id===node.turnId)+1)+'] '+node.text : node.text;
   let text=prompt?.nodes.map(node=>{
-    if(node.kind!=='mention')return node.text;
+    if(node.kind!=='mention')return renderText(node);
     const speaker=voiceName(node);
     if(speaker)return speaker;
     if(mode==='frames' && node.label!=='Start' && node.label!=='End')failures.add('unmapped_reference');
@@ -211,7 +214,7 @@ function manifest(input:UnitInput,binding:Binding,state:State) {
   if(embedded.length)text='Animate the supplied Start exactly. Keep its subjects, clothing and environment. No extra figures.\n'+text;
   if(mode==='ingredients' && prompt) {
     const body=prompt.nodes.map(node=>{
-      if(node.kind!=='mention')return node.text;
+      if(node.kind!=='mention')return renderText(node);
       const speaker=voiceName(node);
       if(speaker)return speaker;
       const ref=items.findIndex(a=>a.sha256===node.sha256);
@@ -236,7 +239,7 @@ function manifest(input:UnitInput,binding:Binding,state:State) {
         const acting=(t.acting as {direction?:string}|undefined)?.direction;
         return [String(index+1),t.speaker,t.kind,acting].filter(Boolean).join(' / ');
       });
-      text=['Generate the entire soundtrack natively. Perform each quoted line once, in order, in its written language.',
+      text=['Generate the entire soundtrack natively. Perform only numbered [Line N] dialogue once, in order, in its written language. Leave all other quoted text silent.',
         'Match spoken mouth shapes only to the visible speaker of each on-screen line. Never lip-sync thoughts, narration or off-screen lines. Allow natural breathing and wordless facial reactions without mouthing dialogue.',
         ...directions.map(d=>d.speaker+' voice: '+d.direction),'Delivery in order',...lines,text].join('\n');
     }
@@ -487,8 +490,9 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
         const closed=jobs.filter(j=>j.episode===episode && j.phase==='closed')
           .map(j=>j.attempt ?? {sceneNo:j.source.sceneNo,part:j.source.part ?? plan.part});
         check(previousAttempts(plan,[...prior,...closed,...Object.values(state.copyAttempts ?? {})])<SCENE_VIDEO_ATTEMPT_LIMIT,'attempt_limit');
+        // Publish the reservation before a gateway or retake can acquire the episode lock.
+        job.phase='dispatching';save();
       },'defer');
-      job.phase='dispatching';save();
     } else check(active(job),'no_submission');
     try {
       const response=result.parse(await call(input.action,{...payload,...(input.action==='generate'?{maxCredits:input.maxCredits}:{})}));
@@ -531,7 +535,9 @@ async function registerFlowTake(job:Job,plan:Plan,files:ReturnType<typeof localS
   check(pending?.sha256===checksum && pending.id===resultId && pending.planId===job.planId,'download_identity');
   const {duration,width,height}=await verifyMedia(plan,target);
   check(sha(fs.readFileSync(target))===checksum,'download_identity');
-  const inputs=Object.fromEntries([...plan.items,...plan.embedded].map(i=>[files.locate(i.path,files.channel),i.sha256]));
+  // One upload can represent different local files. Check each one on replay.
+  const inputs=Object.fromEntries([...plan.items,...plan.embedded].flatMap(i=>
+    i.uses.map(use=>[files.locate(use.path,files.channel),i.sha256])));
   const speakers=plan.voices.map(v=>{
     check(v.path && v.sha256,'voice_source_missing');
     const file=files.locate(v.path,files.channel);
@@ -546,7 +552,7 @@ async function registerFlowTake(job:Job,plan:Plan,files:ReturnType<typeof localS
   const body=JSON.parse(JSON.stringify({episode,requestId,sceneNo:plan.sceneNo,part:plan.part,
     shotId:plan.shotIds[0],shotIds:plan.shotIds,sourceShotIds:plan.sourceShotIds,sourceBeatKeys:plan.sourceBeatKeys,selection:{engine:'google-flow',model:args.model,
       operation:plan.settings.mode==='frames'?'image':'reference'},tool,args,inputs,purpose:'draft',
-    ...(plan.directions?{authoredTurns:plan.turns.map(t=>({shotId:plan.shotIds[0],lineId:t.id,speaker:t.speaker,
+    ...(plan.directions?{authoredTurns:plan.turns.map(t=>({shotId:plan.shotIds[0],lineId:t.syntheticId?undefined:t.id,speaker:t.speaker,
       delivery:t.delivery,voiceoverKind:t.kind!==t.delivery?t.kind:undefined,text:t.words,speechRevision:t.speechRevision})),
       voiceContinuity:{strategy:'model_generated',speakers,
         warnings:['Native voice directions do not guarantee a match to the local sample. Review the audio.']}}:{}),

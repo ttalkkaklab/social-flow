@@ -198,7 +198,7 @@ test('download verifies the original before import, preserves prior files and re
 });
 
 test('a channel sync uses registered views only, shares identical bytes and detects a replacement before upload',async t=>{
-  const {episode,dir,board,shot,write,call}=await fixture(t);
+  const {episode,dir,board,shot,write,call,options,resultId}=await fixture(t);
   const shared=join(episode,'../../assets'),person=join(shared,'characters/mina'),place=join(shared,'locations/dock');
   for(const folder of [person,place])fs.mkdirSync(folder,{recursive:true});
   fs.writeFileSync(join(person,'identity.md'),'# Mina');
@@ -209,7 +209,7 @@ test('a channel sync uses registered views only, shares identical bytes and dete
     fs.copyFileSync(join(dir,'boat.png'),file);
   fs.writeFileSync(join(person,'unregistered.png'),'never upload');
   board.SB_DOC={props:[{id:'buoy',imageUrl:'boat.png'}]};
-  shot.visual={characters:['mina'],props:['buoy'],locationId:'dock',locationView:'front'};
+  shot.visual={...shot.visual,characters:['mina'],props:['buoy'],locationId:'dock',locationView:'front'};
   write();
   const sheets=await call('sheets');
   assert.deepEqual(sheets.voices,[{owner:'mina',localOnly:true,status:'pending'}]);
@@ -229,7 +229,15 @@ test('a channel sync uses registered views only, shares identical bytes and dete
   assert.equal(shotPlan.items[0].id,uploaded.items[0].id);
   assert.ok(!shotPlan.blockers.includes('panel_unverified'));
   assert.equal(shotPlan.items[0].uses.find(u=>u.role==='background').owner,'dock');
+  options.submitted={state:'candidate',id:resultId,promptMatches:true};
+  const draft=await call('draft',{...scope,...request,mode:'ingredients',manifest:shotPlan.manifest,
+    rights:true,compositionGuide:true});
+  await call('generate',{...request,planId:draft.planId,confirmDirect:true,confirmCharge:true,maxCredits:12,maxTotalCredits:12});
+  const {output}=await call('download',{...request,resultId});
+  const select=()=>videoStatus({episode,requestId,action:'select_take',planId:output.selectionPlanId,mediaSha256:output.sha256});
+  await select();
   fs.writeFileSync(join(person,'face.png'),'bad panel');
+  await assert.rejects(select(),/scene_take_mismatch/);
   await assert.rejects(call('sync',sync),/manifest_changed/);
   assert.equal((await call('sheets')).issues[0].problem,'source_format_unverified');
   const old=(await call('status')).projectId;
@@ -299,8 +307,8 @@ test('native voice direction keeps the pinned source local and ties speech revie
   const person={id:'mina',voiceOnly:true,tts,voiceReference:{path:'../../../assets/characters/mina/voice.wav',sha256:sampleSha256,tts}};
   fs.writeFileSync(join(dir,'cast.json'),JSON.stringify({characters:[{id:'mina'}]}));
   board.SB_DOC={characters:[person]};
-  shot.narration=[{id:'thought',speaker:'mina',delivery:'voiceover',voiceoverKind:'inner_thought',tts:'Wait.'}];
-  shot.videoDirection.prompt='Mina private inner voice, lips still in the voice of {mina.voice}: "Wait."';
+  shot.narration=[{speaker:'mina',delivery:'voiceover',voiceoverKind:'inner_thought',tts:'Wait.'}];
+  shot.videoDirection.prompt='Mina private inner voice, lips still in the voice of {mina.voice}: "Wait." The sign reads "EXIT".';
   write();
   const direction={speaker:'mina',sampleSha256,direction:'Quiet low register.'};
   const settings={...scope,voiceDirections:[direction]};
@@ -311,6 +319,8 @@ test('native voice direction keeps the pinned source local and ties speech revie
   const plan=await call('diff',settings);
   assert.deepEqual(plan.blockers,[]);
   assert.match(plan.prompt,/inner_thought/);
+  assert.match(plan.prompt,/\[Line 1\] "Wait\." The sign reads "EXIT"/);
+  assert.match(plan.prompt,/Leave all other quoted text silent/);
   assert.match(plan.prompt,/only to the visible speaker of each on-screen line/);
   assert.match(plan.prompt,/Never lip-sync thoughts, narration or off-screen lines/);
   assert.match(plan.prompt,/wordless facial reactions without mouthing dialogue/);
@@ -324,7 +334,8 @@ test('native voice direction keeps the pinned source local and ties speech revie
   const output=response.completed[0].output;
   const read=()=>readVideoProduction(episode).candidates[0];
   assert.equal(read().nativeSceneDialogue[0].text,'Wait.');
-  const observed=await videoStatus({episode,requestId,action:'compare_dialogue',lineId:'thought',
+  assert.equal(read().nativeSceneDialogue[0].lineId,undefined);
+  const observed=await videoStatus({episode,requestId,action:'compare_dialogue',shotId:'s0001',
     mediaSha256:output.sha256,transcript:'Wait.'});
   assert.deepEqual([observed.insertions,observed.deletions,observed.substitutions],[0,0,0]);
   await videoStatus({episode,action:'select_take',requestId,planId:output.selectionPlanId,mediaSha256:output.sha256});

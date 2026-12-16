@@ -56,6 +56,7 @@ import { composeHiggsfieldScene } from './higgsfield-scene.js';
 import { executeHiggsfield, higgsfieldReceipt, quoteHiggsfield, saveHiggsfieldOutput, verifyHiggsfieldOutput } from './higgsfield-video.js';
 import { higgsfieldOptions, model as higgsfieldModel } from './higgsfield-contract.js';
 import { imagePixelHash, verifyImageFile } from './image-media.js';
+import { localSources } from './flow-inputs.js';
 const load = createRequire(import.meta.url);
 const shared = fileURLToPath(new URL('../../skills/_shared/video-selection.js', import.meta.url));
 function sceneProductionPrompt(direction, selection, operation) {
@@ -1878,7 +1879,29 @@ function takeTransactions(plan, context, auth) {
         return result;
     }, auth.openingSpendUsd), ownerAuth.openingSpendUsd);
 }
-function takeHistory(episode, state, root, owner) {
+// Flow publishes dispatching under the same episode lock. A downloaded take
+// moves into the normal job list before its channel entry says completed.
+function pendingFlowAttempts(root, owner, requestId) {
+    if (path.basename(path.dirname(root)) !== 'episodes')
+        return [];
+    const files = localSources(root);
+    const session = files.optional(path.join(files.channel, '.work/google-flow/session.json'));
+    if (!session)
+        return [];
+    const attempts = [];
+    const jobs = session.jobs;
+    for (const [id, job] of Object.entries(jobs)) {
+        if (job.episode !== files.base || ['draft', 'not_sent', 'completed'].includes(job.phase))
+            continue;
+        if (owner.jobs[id]?.tool === 'google_flow_video')
+            continue;
+        if (id === requestId)
+            throw new Error('request_id_conflict: Flow already dispatched this request');
+        attempts.push(job.attempt ?? job.source);
+    }
+    return attempts;
+}
+function takeHistory(episode, state, root, owner, requestId) {
     const jobs = new Map();
     const plans = new Map();
     const outputs = new Set();
@@ -1912,7 +1935,7 @@ function takeHistory(episode, state, root, owner) {
             outputs.add(path.resolve(String(plan.args.outputPath), String(plan.args.filename)));
             plans.set(job.planId, plan);
         }
-    return { outputs, jobs: [...jobs.values()], plans: [...plans.values()] };
+    return { outputs, jobs: [...jobs.values()], plans: [...plans.values(), ...pendingFlowAttempts(root, owner, requestId)] };
 }
 export function previousAttempts(plan, prior) {
     const parts = (p) => [p.part ?? 'A', ...p.sourceShotIds ?? []];
@@ -2894,7 +2917,7 @@ export async function executeVideo(raw, dispatch) {
                 throw new Error(`video_request_failed: ${existing.evidence || 'the provider rejected it'}; plan a new requestId to try again`);
             throw new Error(`video_request_pending: ${existing.status}; provider ID ${existing.providerId || 'unknown'}; do not resubmit`);
         }
-        const { jobs, plans: priorPlans, outputs } = takeHistory(episode, state, root, owner);
+        const { jobs, plans: priorPlans, outputs } = takeHistory(episode, state, root, owner, plan.requestId);
         const target = path.resolve(String(plan.args.outputPath), String(plan.args.filename));
         if (fs.existsSync(target) || outputs.has(target))
             throw new Error('video_output_conflict: use a unique filename for each candidate; preserve existing takes');
