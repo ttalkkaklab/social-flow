@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {mkdtempSync,rmSync,writeFileSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -21,6 +22,268 @@ const change = (at,level='cycle') => ({at,level,change:'The viewer now sees '+at
 const codes = report=>report.findings.map(f=>f.code);
 const build = (estimates,turns,profile='fast_serial_drama') => ({
   beats:Object.keys(estimates).map(key=>({events:[action(key,'The camera shows '+key)]})),pacing:{profile,estimates,turns},
+});
+
+test('a rapid chain needs an observed motive and the action caused by each answer',()=>{
+  const data=build({ask:2,fail:2,look:1,wait:12,walk:2,arrive:4},[change('fail'),change('look','micro'),change('arrive')]);
+  data.beats[1].events[0].requires=['ask'];
+  data.beats[2].events[0].requires=['fail'];
+  data.beats[4].events[0].requires=['look'];
+  data.beats[5].events[0].requires=['walk'];
+  const reading={observations:data.pacing.turns.map(t=>({at:t.at,level:t.level,reading:t.change,
+    quote:'The camera shows '+t.at,engagement:'invested',interest:'What will she do now?'}))};
+  const check=()=>analysePacing(data,{reading,required:true});
+  data.pacing.version=2;
+  assert.ok(codes(check()).includes('pacing_link'));
+  data.pacing.links=[{from:null,at:'ask',because:'She needs a ride.'},
+    {from:'fail',at:'walk',because:'She missed the coach and must go on foot.'}];
+  reading.links=data.pacing.links.map(({from,at})=>({from,at,quote:'The camera shows '+at,
+    cue:'The camera shows '+(from ?? at),reason:'I saw '+at,clarity:'clear'}));
+  reading.links[0].motive='She needs a ride.';
+  assert.ok(codes(check()).includes('pacing_connection'));
+  reading.links[1].reaction={at:'look',quote:'The camera shows look'};
+  assert.equal(check().status,'reviewed');
+  assert.equal(check().links[1].decisionWait,13);
+  assert.equal(check().links[1].wait,0);
+  assert.ok(codes(check()).includes('pacing_delay'));
+  const interest=reading.observations[0].interest;
+  reading.observations[0].interest='모르겠다.';
+  assert.ok(codes(check()).includes('pacing_reader_disagrees'));
+  reading.observations[0].interest=interest;
+  const firstReading=reading.observations[0].reading;
+  reading.observations[0].reading='모르겠다';
+  assert.equal(check().turns[0].supported,false);
+  assert.equal(check().turns[0].seen,'모르겠다');
+  reading.observations[0].reading='누가 배신자인지는 아직 모른다.';
+  assert.equal(check().status,'reviewed');
+  assert.equal(check().links[0].sharedChoice,true);
+  reading.observations[1].reading=reading.observations[0].reading;
+  reading.observations[1].difference='몰라요';
+  assert.equal(check().turns[1].supported,false);
+  reading.observations[1].reading=data.pacing.turns[1].change;
+  delete reading.observations[1].difference;
+  reading.observations[0].reading=firstReading;
+  reading.observations.push({at:'ask',quote:'The camera shows ask',level:'unclear',reading:'Why?'});
+  assert.ok(codes(check()).includes('pacing_connection'));
+  assert.deepEqual(check().links[0].contested,['ask']);
+  assert.deepEqual(check().links[1].inherited,['ask']);
+  assert.equal(check().links[1].confirmed,true);
+  reading.observations.pop();
+  reading.observations[1].level='unclear';
+  assert.ok(codes(check()).includes('pacing_connection'));
+  reading.observations[1].level='micro';
+  data.pacing.links[0].cueAt='ask';
+  data.pacing.links[0].at='fail';
+  Object.assign(reading.links[0],{at:'fail',cueAt:'ask',quote:'The camera shows fail'});
+  assert.equal(check().status,'reviewed');
+  delete data.pacing.links[0].cueAt;
+  data.pacing.links[0].at='ask';
+  Object.assign(reading.links[0],{at:'ask',quote:'The camera shows ask'});
+  assert.equal(check().links[1].reaction,'look');
+  data.beats[5].events[0].requires=[];
+  assert.ok(codes(check()).includes('pacing_cause'));
+  data.beats[5].events[0].requires=['walk'];
+  reading.links[0].reaction={at:'missing',quote:'No evidence'};
+  assert.ok(codes(check()).includes('pacing_connection'));
+  delete reading.links[0].reaction;
+  delete data.pacing.version;
+  assert.ok(codes(check()).includes('pacing_version'));
+  data.pacing.version=2;
+  data.beats[1].events[0].requires=[];
+  assert.ok(codes(check()).includes('pacing_opening'));
+  data.beats[1].events[0].requires=['ask','walk'];
+  assert.ok(codes(check()).includes('pacing_cause'));
+  data.beats[1].events[0].requires=['ask'];
+  data.beats[2].events[0].requires=['wait'];
+  data.beats[3].events[0].requires=['fail'];
+  assert.ok(codes(check()).includes('pacing_cause'));
+  data.beats[2].events[0].requires=['fail'];
+  data.pacing.links[0].at='fail';
+  assert.ok(codes(check()).includes('pacing_opening'));
+  data.pacing.links[0].at='ask';
+  data.beats[4].events[0].requires=[];
+  assert.ok(codes(check()).includes('pacing_cause'));
+  data.beats[4].events[0].requires=['look'];
+  reading.links[1].clarity='unclear';
+  assert.ok(codes(check()).includes('pacing_connection'));
+  reading.links[1].clarity='clear';
+  reading.links[0].quote='An invented motive';
+  assert.ok(codes(check()).includes('pacing_connection'));
+  data.pacing.links[1].at='ask';
+  assert.ok(codes(check()).includes('pacing_link'));
+});
+
+test('a separate opening cue keeps the first reaction across story, board and measured performance',()=>{
+  const keys=['knock','look','recognize','open','answer'];
+  const data=build(Object.fromEntries(keys.map(k=>[k,1])),[change('answer')]);
+  const cards=data.beats.map(({events:[e]},i)=>{
+    e.requires=i?[keys[i-1]]:[];
+    return {scene:1,id:'s'+i,pictureBeat:e.key,duration:2,visual:{action:e.text}};
+  });
+  const board={STORY:{authoring:'story-first'},SCENES:cards,STRUCTURE:{sequences:[{scenes:[1]}],
+    scenes:[{no:1,pictureBeats:keys.map(key=>({key,scenarioEvents:[key]}))}]}};
+  const link={from:null,cueAt:'knock',at:'open'};
+  Object.assign(data.pacing,{version:2,links:[{...link,because:'Her child is waiting outside.'}]});
+  const reading={links:[{...link,cue:'The camera shows knock',quote:'The camera shows open',
+    clarity:'clear',reason:'She sees the boy.',motive:'Bring him in.'}],observations:[{at:'answer',level:'cycle',
+    reading:'He comes inside.',quote:'The camera shows answer',engagement:'invested',interest:'Is he safe?'}]};
+  assert.ok(codes(analysePacing(data,{reading})).includes('pacing_connection'));
+  reading.links[0].reaction={at:'look',quote:'The camera shows look'};
+  const story=analysePacing(data,{reading});
+  assert.equal(story.status,'reviewed');
+  assert.deepEqual([story.links[0].wait,story.links[0].decisionWait],[0,2]);
+  assert.equal(story.motiveStatus,'unverified');
+  data.beats[3].events[0].character='parent';
+  const motive={at:'open',actor:'parent',source:'recognize',goal:'Bring him inside.',access:'She recognizes her child.',
+    unknown:'She does not know why he came back.',withoutSetup:'She would open to him without a second knock.'};
+  data.pacing.motives=[motive];
+  const decide=()=>analysePacing(data,{board,reading});
+  assert.ok(codes(decide()).includes('pacing_motive'));
+  const choice={source:'recognize',quote:'The camera shows recognize',goal:'Let her son in.',access:'She sees his face.',
+    unknown:'The reason he returned is still open.',withoutSetup:'She can let him in immediately.',verdict:'earned'};
+  reading.observations.push({at:'open',quote:'The camera shows open',level:'plant',reading:'He is welcome.',choice});
+  assert.equal(decide().motiveStatus,'reviewed');
+  for (const change of [{source:'answer'},{quote:'Only the audience saw him.'},{verdict:'forced'},
+    {withoutSetup:'모르겠다'},{access:'잘 모르겠습니다.'}]) {
+    reading.observations.at(-1).choice={...choice,...change};
+    assert.ok(codes(decide()).includes('pacing_motive'));
+  }
+  reading.observations.at(-1).choice=choice;
+  data.beats[2].events[0].character='parent';
+  const prior={...motive,at:'recognize',source:'look'};
+  reading.observations.push({at:'recognize',level:'plant',quote:'The camera shows recognize',reading:'His face was hidden.',
+    choice:{...choice,source:'look',quote:'The camera shows look',verdict:'forced'}});
+  for (const order of [[motive,prior],[prior,motive]]) {
+    data.pacing.motives=order;
+    assert.deepEqual(decide().motives.map(m=>m.earned),[false,false]);
+  }
+  reading.observations.pop();
+  for (const change of [{source:'answer'},{source:'knock'},{actor:'stranger'}]) {
+    data.pacing.motives=[{...motive,...change}];
+    assert.equal(analysePacing(data).status,'revise');
+  }
+  delete data.pacing.motives;
+  reading.observations.pop();
+  reading.observations.push({at:'recognize',quote:'The camera shows recognize',level:'unclear',reading:'Was it her child?'});
+  assert.ok(codes(analysePacing(data,{board,reading})).includes('pacing_connection'));
+  data.beats[3].events[0].requires.push('knock');
+  assert.ok(codes(analysePacing(data,{board,reading})).includes('pacing_connection'));
+  data.beats[3].events[0].requires=['look'];
+  assert.equal(analysePacing(data,{board,reading}).status,'reviewed');
+  data.beats[3].events[0].requires=['recognize'];
+  reading.observations.pop();
+  assert.equal(analysePacing(data,{board,reading}).status,'reviewed');
+  const concurrent=structuredClone(data);
+  const [cue]=concurrent.beats[0].events;
+  cue.withGroup=1;
+  concurrent.beats[0].events.push({kind:'dialogue',key:'voice',group:1,text:'It is me.',character:'child',requires:['knock']});
+  concurrent.beats[1].events[0].requires=['voice'];
+  assert.equal(analysePacing(concurrent,{reading}).links[0].reaction,'look');
+  concurrent.beats[3].events[0].requires=['voice'];
+  const immediate=structuredClone(reading);
+  delete immediate.links[0].reaction;
+  const heard=analysePacing(concurrent,{reading:immediate});
+  assert.equal(heard.links[0].reaction,'open');
+  assert.equal(heard.links[0].confirmed,true);
+  reading.pictures=[{cut:1,clarity:'unclear',reason:'The door hides the greeting.'}];
+  const isolated=analysePacing(data,{board,reading});
+  assert.equal(isolated.status,'revise');
+  assert.equal(isolated.pictures.bursts[0].objection,reading.pictures[0].reason);
+  delete reading.pictures;
+  const measurement={scenarioSha256:'match',source:'door',durationSeconds:5,ends:Object.fromEntries(keys.map((k,i)=>[k,i+1])),
+    spans:[{start:0,end:4}],views:['face','door','key','face','door','face'].map((view,i)=>({view,end:[.05,.3,.6,1,3.7,5][i]}))};
+  const measured=analysePacing(data,{board,measurement,scenarioSha256:'match'});
+  assert.equal(measured.pictures.bursts[0].views.length,6);
+  const boundary=[1/3,11/3,6,9,12];
+  const around=offset=>analysePacing(data,{board,scenarioSha256:'match',measurement:{source:'thirds',
+    scenarioSha256:'match',durationSeconds:12,ends:Object.fromEntries(keys.map((k,i)=>[k,boundary[i]])),
+    views:keys.map((view,i)=>({view,end:boundary[i]+(i===0?offset:i===1?-offset:0)}))}});
+  assert.equal(around(0).pictures.bursts.length,0);
+  assert.equal(around(-1/24).pictures.bursts.length,0);
+  assert.equal(around(1/24).pictures.bursts.length,1);
+  assert.ok(codes(analysePacing(data,{board,measurement,scenarioSha256:'match',reading})).includes('pacing_revision'));
+});
+
+test('scenario_check binds irregular cutaways and each independent observation to this edit',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'sf-views-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const path=join(dir,'scenario.md');
+  const data=build({reply:4},[change('reply')]);
+  data.pacing.version=2;
+  data.pacing.links=[{from:null,at:'reply',because:'He is the only one with a key.'}];
+  data.beats[0].events=[{key:'reply',kind:'dialogue',group:1,text:'I will open the door.'}];
+  const source='\x60\x60\x60scenario-json\n'+JSON.stringify(data)+'\n\x60\x60\x60\n';
+  writeFileSync(path,source);
+  const measurement={source:'cut',scenarioSha256:createHash('sha256').update(source).digest('hex'),
+    editSha256:'a'.repeat(64),durationSeconds:4,ends:{reply:4},
+    views:['face','door','face','token','face'].map((view,i)=>({view,end:[.2,1,2.7,3.5,4][i]}))};
+  const check=async()=>JSON.parse((await ROUTES.scenario_check({path,pacingTiming:measurement})).content[0].text).pacing;
+  const reading={readerId:'first',editRevision:(await check()).editRevision,
+    links:[{from:null,at:'reply',cue:'I will open',quote:'I will open the door.',
+      motive:'Let the child in.',clarity:'clear',reason:'He volunteers.'}],
+    observations:[{at:'reply',quote:'I will open the door.',level:'cycle',
+    reading:'He agrees.',interest:'Can he deliver?',engagement:'invested'}]};
+  assert.equal((await check()).status,'provisional');
+  assert.ok(codes(await check()).includes('pacing_attention'));
+  measurement.pacingRead=reading;
+  assert.deepEqual((await check()).pictures.bursts.map(b=>b.views),[['face','door','face','token','face']]);
+  assert.ok(codes(await check()).includes('pacing_attention'));
+  reading.pictures=[{cut:1,clarity:'clear',reason:'The child recognizes the owner.'}];
+  assert.equal((await check()).status,'revise');
+  reading.pictures[0].switches=measurement.views.slice(1).map(({view},i)=>({view,time:measurement.views[i].end,
+    cue:['The seal cracks','He looks up','The token drops','He recognizes it'][i],
+    change:'He notices '+view,withoutCut:'We could not see '+view,difference:i===3?'He knows who dropped it now.':undefined}));
+  assert.equal((await check()).status,'reviewed');
+  const evidence=reading.pictures[0].switches;
+  reading.pictures[0].switches=evidence.map((r,i)=>({...r,change:'새 단서 '+i,withoutCut:'단서를 놓친다',difference:undefined}));
+  assert.ok(codes(await check()).includes('pacing_attention'));
+  reading.pictures[0].switches=evidence.map(r=>({...r,cue:'A look',change:'A clue',withoutCut:'Missing'}));
+  assert.ok(codes(await check()).includes('pacing_attention'));
+  reading.pictures[0].switches.forEach((e,i)=>e.cue+=' '+i);
+  assert.ok(codes(await check()).includes('pacing_attention'));
+  reading.pictures[0].switches.forEach((e,i)=>Object.assign(e,{cue:'He looks up',change:'New clue '+i,
+    withoutCut:'Miss the clue',difference:'Different clue '+i}));
+  assert.ok(codes(await check()).includes('pacing_attention'));
+  reading.pictures[0].switches=evidence.map((row,i)=>({...row,cue:'모르겠다',change:'Change '+i,withoutCut:'몰라요'}));
+  assert.equal((await check()).status,'revise');
+  reading.pictures[0].switches=evidence;
+  const timed=structuredClone(evidence);
+  for (const i of [1,3]) Object.assign(timed[i],{cue:'Clock',change:'Time left '+(i===1?'10':'0')+' seconds',withoutCut:'Deadline'});
+  timed[3].difference='The child has missed the last bus.';
+  reading.pictures[0].switches=timed;
+  assert.equal((await check()).status,'reviewed');
+  reading.pictures[0].switches=evidence;
+  const time=evidence[0].time;
+  delete evidence[0].time;
+  assert.ok(codes(await check()).includes('pacing_attention'));
+  evidence[0].time=time;
+  measurement.views[1].view='other';
+  assert.ok(codes(await check()).includes('pacing_revision'));
+  measurement.views[1].view='door';
+  reading.pictures[0].clarity='unclear';
+  assert.equal((await check()).status,'revise');
+  delete measurement.pacingRead;
+  const original=measurement.views;
+  measurement.views=['face','door','face','token','face','door'].map((view,i)=>({view,end:[.05,.3,.6,1,3.7,4][i]}));
+  assert.equal((await check()).pictures.bursts[0].views.length,6);
+  measurement.views=[{view:'actor',end:.25},{view:'token',end:3.75},{view:'actor',end:4}];
+  assert.ok(codes(await check()).includes('pacing_attention'));
+  assert.equal(pacing.reviewViews(measurement).pictures.scope,'density_only');
+  measurement.views=original;
+  measurement.views.forEach(v=>v.view='continuous');
+  assert.equal((await check()).pictures.runs,5);
+  measurement.views.slice(1).forEach(v=>v.continuous=true);
+  assert.equal((await check()).pictures.runs,1);
+  assert.deepEqual((await check()).findings,[]);
+  measurement.views.pop();
+  assert.ok(codes(await check()).includes('pacing_views'));
+  measurement.views[1].end=.5;
+  assert.ok(codes(await check()).includes('pacing_views'));
+  delete measurement.views;
+  assert.equal((await check()).pictures.source,'unverified');
+  const legacy=build({a:2,b:2},[change('a'),change('b')]);
+  assert.equal(analysePacing(legacy,{scenarioSha256:'a',measurement:{source:'legacy',scenarioSha256:'a',
+    ends:{a:2,b:4},durationSeconds:4,views:[{view:'hold',end:4}]}}).connectionStatus,'unverified');
 });
 
 test('each clock crosses scenes, closes its own tier and includes the unresolved tail',()=>{
@@ -123,8 +386,26 @@ test('board clocks follow performed spans, inserted playback and trims and refus
     engagement:'invested',interest:'How will she return?'}],holds:[{level:'cycle',from:'exit',to:'exit',
       at:'exit',quote:cue,reason:'She remains in the frame as the bus leaves.'}]};
   const edit=analysePacing(data,{board,measurement,scenarioSha256:'match',reading});
-  assert.equal(edit.status,'reviewed',JSON.stringify(edit.findings));
+  assert.equal(edit.status,'provisional');
+  assert.equal(edit.pictures.source,'unverified');
   assert.equal(edit.windows.find(w=>w.level==='cycle' && w.partial).seconds,37);
+  measurement.views=[{view:'hold',end:65}];
+  const merged=analysePacing(data,{board,measurement,scenarioSha256:'match'});
+  assert.deepEqual(merged.pictures.comparison,{boardChanges:2,editChanges:0,scope:'counts',
+    differences:[{at:'exit',start:3,end:28,planned:['extra','s1'],entered:[]}]});
+  measurement.views=['face','door','face','token','face','door'].map((view,i)=>({view,end:[.1,.4,.7,1,2,65][i]}));
+  const split=analysePacing(data,{board,measurement,scenarioSha256:'match'});
+  assert.equal(split.pictures.comparison.editChanges,5);
+  assert.equal(split.pictures.comparison.differences[0].at,'start');
+  assert.equal(split.pictures.bursts[0].views.length,6);
+  measurement.views=[{view:'station',shot:'s1',end:3},{view:'clock',shot:'extra',end:7},{view:'boy',shot:'s0',end:65}];
+  const swapped=analysePacing(data,{board,measurement,scenarioSha256:'match'});
+  assert.equal(swapped.pictures.comparison.scope,'order');
+  assert.equal(swapped.pictures.comparison.differences.length,2);
+  measurement.views[0].shot='unknown';
+  const replaced=analysePacing(data,{board,measurement,scenarioSha256:'match'});
+  assert.equal(replaced.pictures.comparison.scope,'partial');
+  assert.deepEqual(replaced.pictures.comparison.unmapped,['unknown']);
   cards[1].visual.action='Completely changed ending.';
   assert.ok(codes(analysePacing(data,{board})).includes('pacing_placement'));
 });

@@ -5290,6 +5290,13 @@ Returns: counts (violations · warnings · deferred) and two lists — structure
                 pacingTiming: { type: 'object', additionalProperties: false, required: ['scenarioSha256', 'source', 'durationSeconds', 'ends'],
                     description: 'With path alone, recheck a named edit against scenario-json.pacing using measured end seconds per event. Concurrent events share one end. Read pacing.scenarioSha256 first.',
                     properties: { pacingRead: zodToJsonSchema(pacingReadSchema, { $refStrategy: 'none' }),
+                        editSha256: { type: 'string', pattern: '^[a-f0-9]{64}$' },
+                        spans: { type: 'array', description: 'Measured performances crossing several event boundaries, in seconds.',
+                            items: { type: 'object', additionalProperties: false, required: ['start', 'end'], properties: { start: { type: 'number', minimum: 0 }, end: { type: 'number', exclusiveMinimum: 0 } } } },
+                        views: { type: 'array', minItems: 1, description: 'Every actual edit in playback order, including inserts and same-angle jumps. Set continuous only for a split of an uninterrupted view. End is cumulative seconds.',
+                            items: { type: 'object', additionalProperties: false, required: ['view', 'end'], properties: {
+                                    view: { type: 'string', minLength: 1 }, end: { type: 'number', exclusiveMinimum: 0 }, shot: { type: 'string', minLength: 1 }, continuous: { type: 'boolean' }
+                                } } },
                         scenarioSha256: { type: 'string', pattern: '^[a-f0-9]{64}$' }, source: { type: 'string', minLength: 1 },
                         durationSeconds: { type: 'number', exclusiveMinimum: 0 }, ends: { type: 'object', additionalProperties: { type: 'number', exclusiveMinimum: 0 } } } },
                 throughEvent: { type: 'integer', minimum: 1, description: 'Audience-only read through this 1-based performance event in a single scenario.md, including simultaneous action. Use with path alone.' },

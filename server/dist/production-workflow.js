@@ -36,7 +36,17 @@ export const promiseReadSchema = z.object({
 }).strict();
 const clockLevel = z.enum(['micro', 'cycle', 'major']);
 export const pacingReadSchema = z.object({
+    readerId: evidenceText.optional(), editRevision: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+    links: z.array(z.object({ from: evidenceText.nullable(), at: evidenceText, quote: evidenceText,
+        cue: evidenceText, cueAt: evidenceText.optional(), motive: evidenceText.optional(), reaction: z.object({ at: evidenceText, quote: evidenceText }).strict().optional(),
+        clarity: z.enum(['clear', 'unclear', 'unrelated']), reason: evidenceText }).strict()).optional(),
+    pictures: z.array(z.object({ cut: z.number().int().positive(), clarity: z.enum(['clear', 'unclear']),
+        switches: z.array(z.object({ view: evidenceText, time: z.number().finite().nonnegative().optional(), cue: evidenceText,
+            change: evidenceText, withoutCut: evidenceText, difference: evidenceText.optional() }).strict()).optional(),
+        reason: evidenceText }).strict()).optional(),
     observations: z.array(z.object({ at: evidenceText, quote: evidenceText, reading: evidenceText,
+        choice: z.object({ source: evidenceText, quote: evidenceText, goal: evidenceText, access: evidenceText,
+            unknown: evidenceText, withoutSetup: evidenceText, verdict: z.enum(['earned', 'forced', 'unclear']) }).strict().optional(),
         level: z.enum(['micro', 'cycle', 'major', 'plant', 'repeat', 'unclear']), interest: evidenceText.optional(),
         engagement: z.enum(['invested', 'lost', 'unclear']).optional(),
         impression: z.enum(['open', 'exposed', 'unclear']).optional(),

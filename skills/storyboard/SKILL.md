@@ -27,6 +27,10 @@ Follow [host evaluation](../_shared/host-review.md) for every requested review.
 
 For fast serial fiction or an existing pacing plan, follow [story pacing](references/story-pacing.md). Read `storyboard_read.pacing` across scene boundaries. Check the actual shot and response behind each turn, compare the picture without its explanation, and bind the new blind read to this board revision. Return a weak premise or repeated line to the writer before directing it.
 
+Check the [choice review](references/story-pacing.md#test-the-choice-before-writing-the-setup) before staging. If a person only knows the general location, let the search narrow it. Remove any demonstration added solely to explain a later discovery.
+
+Read the opening and each adjacent pair of cycles without a shot list. Stage the motive, choice and response in a continuous view first. Keep a cut only when it reveals evidence the current view cannot show. Check `pacing.links` with the new reader and compare any `pacing.pictures.bursts` with the uncut action.
+
 Use the [episode authoring handoffs](../_shared/production-workflow.md#episode-authoring-handoffs). Start the director from the checked detailed story. An explicit `/storyboard` keeps its existing scope: use the [story skill](../story/SKILL.md) for requested prose or missing story work, then continue only as far as the request asks. For board edits, read with `storyboard_read`, apply scoped changes with `storyboard_apply`, and verify with `storyboard_check`. Refresh the offline detail after each requested episode handoff.
 
 Trace [the episode question](../story/synopsis-handoff.md#track-the-episode-question) through the performed setup, answer, response and any serial ending. Read `storyboard_read.scenarioContinuity.promiseCoverage` after direction. Fix missing actions and early reveals in their shots. Check the audience reading before showing the intended payoff.

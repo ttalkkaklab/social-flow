@@ -55669,10 +55669,45 @@ var promiseReadSchema = external_exports.object({
 }).strict();
 var clockLevel = external_exports.enum(["micro", "cycle", "major"]);
 var pacingReadSchema = external_exports.object({
+  readerId: evidenceText.optional(),
+  editRevision: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
+  links: external_exports.array(external_exports.object({
+    from: evidenceText.nullable(),
+    at: evidenceText,
+    quote: evidenceText,
+    cue: evidenceText,
+    cueAt: evidenceText.optional(),
+    motive: evidenceText.optional(),
+    reaction: external_exports.object({ at: evidenceText, quote: evidenceText }).strict().optional(),
+    clarity: external_exports.enum(["clear", "unclear", "unrelated"]),
+    reason: evidenceText
+  }).strict()).optional(),
+  pictures: external_exports.array(external_exports.object({
+    cut: external_exports.number().int().positive(),
+    clarity: external_exports.enum(["clear", "unclear"]),
+    switches: external_exports.array(external_exports.object({
+      view: evidenceText,
+      time: external_exports.number().finite().nonnegative().optional(),
+      cue: evidenceText,
+      change: evidenceText,
+      withoutCut: evidenceText,
+      difference: evidenceText.optional()
+    }).strict()).optional(),
+    reason: evidenceText
+  }).strict()).optional(),
   observations: external_exports.array(external_exports.object({
     at: evidenceText,
     quote: evidenceText,
     reading: evidenceText,
+    choice: external_exports.object({
+      source: evidenceText,
+      quote: evidenceText,
+      goal: evidenceText,
+      access: evidenceText,
+      unknown: evidenceText,
+      withoutSetup: evidenceText,
+      verdict: external_exports.enum(["earned", "forced", "unclear"])
+    }).strict().optional(),
     level: external_exports.enum(["micro", "cycle", "major", "plant", "repeat", "unclear"]),
     interest: evidenceText.optional(),
     engagement: external_exports.enum(["invested", "lost", "unclear"]).optional(),
@@ -56570,6 +56605,14 @@ var scenarioCheckSchema = external_exports.union([
     source: external_exports.string().trim().min(1),
     durationSeconds: external_exports.number().finite().positive(),
     ends: external_exports.record(external_exports.number().finite().positive()),
+    editSha256: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
+    spans: external_exports.array(external_exports.object({ start: external_exports.number().finite().nonnegative(), end: external_exports.number().finite().positive() }).strict()).optional(),
+    views: external_exports.array(external_exports.object({
+      view: external_exports.string().trim().min(1),
+      end: external_exports.number().finite().positive(),
+      shot: external_exports.string().trim().min(1).optional(),
+      continuous: external_exports.boolean().optional()
+    }).strict()).min(1).optional(),
     pacingRead: pacingReadSchema.optional()
   }).strict() }).strict(),
   external_exports.object({ storyStages: external_exports.record(external_exports.unknown()) }).strict(),

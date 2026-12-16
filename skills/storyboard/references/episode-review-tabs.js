@@ -106,7 +106,8 @@ function showPacing(story, report, cards, word) {
     }
   };
   if (report.policy) {
-    const kind = report.clock === 'rehearsal' ? word('각본 예상','Rehearsal') : word('연출 예상','Board estimate');
+    const kind = report.clock === 'measured' ? word('편집본 실측 · ','Measured edit · ')+report.source :
+      report.clock === 'rehearsal' ? word('각본 예상','Rehearsal') : word('연출 예상','Board estimate');
     const policy = report.policy;
     add(panel,'p',[kind,report.profile,report.seconds == null ? word('시간 미정','Unresolved') : secs(report.seconds),
       word('사건 목표 ','Local target ')+secs(policy.target)].join(' · '));
@@ -133,6 +134,67 @@ function showPacing(story, report, cards, word) {
     links(title,t.shots);
     add(section,'p',[t.question,t.stakes,t.change,t.answer,t.next].filter(Boolean).join(' → '));
     if (t.seen) add(section,'small',word('첫 독해 · ','First read · ')+[t.seen,t.interest].filter(Boolean).join(' · '));
+  }
+  if (report.motiveStatus==='unverified' && report.links?.length)
+    add(panel,'p',word('인물이 실제로 아는 정보와 다른 선택지는 아직 검토하지 않았습니다.', 'Character knowledge and alternatives have not been reviewed.'));
+  for (const row of report.motives || []) {
+    const section=add(panel,'section');
+    const heading=add(section,'h3',word('행동의 이유 · ','Motive · ')+row.at);
+    links(heading,row.shots);
+    add(section,'p',row.evidence+' → '+row.action);
+    add(section,'p',row.goal+' '+row.access+' '+row.unknown);
+    add(section,'p',word('설정을 빼면 · ','Remove the setup · ')+row.withoutSetup);
+    if (row.seen) add(section,'p',word('첫 독해 · ','First read · ')+
+      [row.seen.access,row.seen.unknown,row.seen.goal,row.seen.withoutSetup].join(' '));
+  }
+  for (const link of report.links || []) {
+    const section = add(panel,'section');
+    const heading = add(section,'h3',(link.from ?? word('첫 행동','Opening'))+' → '+link.at);
+    links(heading,link.shots);
+    if (link.cueAt!==link.at) add(section,'p',link.cue+' → '+link.choice);
+    else if (link.choice) add(section,'p',link.choice);
+    add(section,'p',link.because);
+    add(section,'small',word('다음 행동까지 ','Until the next action ')+secs(link.wait));
+    if (link.sharedChoice || link.confirmed===false)
+      add(section,'p',word('결정 시점은 첫 관객이 짚은 행동과 대조하세요.', 'Check the decision against the action the viewer identified.'));
+    else if (link.reaction && link.reaction!==link.at)
+      add(section,'p',link.reaction+' → '+link.at+' · '+word('결정까지 ','Until the decision ')+secs(link.decisionWait));
+    if (link.seen) add(section,'p',word('첫 독해 · ','First read · ')+link.seen);
+    if (link.contested?.length) add(section,'p',word('여기서 놓친 단서 · ','Disputed here · ')+link.contested.join(', '));
+    if (link.inherited?.length) add(section,'p',word('앞에서 놓친 단서 · ','Earlier dispute · ')+link.inherited.join(', '));
+    if (link.sharedChoice)
+      add(section,'p',word('누가 무엇을 선택했나요? 그 이유도 이 순간에 보이나요?', 'Who makes what choice? Is the reason visible in this same moment?'));
+  }
+  for (const row of report.unplanned || []) {
+    const section=add(panel,'section');
+    const heading=add(section,'h3',word('독자가 짚은 대목 · ','Reader observation · ')+row.at);
+    links(heading,row.shots);
+    add(section,'p',row.quote);
+    add(section,'p',row.reading);
+    if (row.level==='unclear')
+      add(section,'small',word('이 행동을 빼도 다음 선택을 이해할 수 있나요?', 'Can the viewer follow the next choice without this gesture?'));
+  }
+  const comparison=report.pictures?.comparison;
+  if (comparison) {
+    const section=add(panel,'section');
+    add(section,'h3',word('화면 전환 횟수','Changes of view'));
+    add(section,'p',word('스토리보드 ','Board ')+comparison.boardChanges+' · '+word('편집본 ','Edit ')+comparison.editChanges);
+    if (comparison.scope!=='order') add(section,'p',word('샷 번호가 없는 구간은 횟수만 비교했습니다.','Only counts are compared for unmapped views.'));
+    for (const row of comparison.differences) {
+      const heading=add(section,'h4',secs(row.start)+' – '+secs(row.end));
+      links(heading,row.planned);
+      if (row.shotIds) links(heading,row.shotIds.filter(Boolean));
+      add(section,'p',word('이 구간에서 새로 보인 화면 · ','Views entered · ')+(row.entered.join(' → ') || word('유지','Held')));
+    }
+  }
+  for (const row of report.pictures?.bursts || []) {
+    const section = add(panel,'section');
+    add(section,'h3',word('시선 이동','Changes of view')+' · '+secs(row.start)+' – '+secs(row.end));
+    add(section,'p',row.views.join(' → '));
+    if (row.reason) add(section,'small',row.reason);
+    if (row.objection) add(section,'p',row.objection);
+    for (const entry of row.evidence || [])
+      add(section,'p',[entry.view,entry.time!=null && secs(entry.time),entry.cue,entry.change,entry.withoutCut,entry.difference].filter(Boolean).join(' · '));
   }
   for (const p of report.performances || []) {
     const section = add(panel,'section');
@@ -218,6 +280,12 @@ function mountEpisodeStages({cards, byShot}) {
   prose(word('시놉시스','Synopsis'), data.synopsis, 'synopsis.md', word('시놉시스 초안을 기다리고 있습니다.','Awaiting the synopsis draft.'));
   showPromises(story,data.promiseCoverage,window.SCENES || [],word);
   showPacing(story,data.pacing,window.SCENES || [],word);
+  if (data.editOutdated) {
+    const warning = document.createElement('p');
+    warning.textContent = word('현재 각본과 편집 기록을 다시 대조하세요.','Refresh the edit timing for this scenario.');
+    story.append(warning);
+  }
+  showPacing(story,data.editPacing,window.SCENES || [],word);
   prose(word('스토리','Story'), data.scenario, 'scenario.md', word('상세 스토리를 기다리고 있습니다.','Awaiting the detailed story.'));
   const list = workflow.querySelector('.ep-tabs');
   list.setAttribute('aria-label',word('에피소드 제작 단계','Episode stages'));

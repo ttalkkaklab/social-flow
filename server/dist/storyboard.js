@@ -927,6 +927,10 @@ export const scenarioCheckSchema = z.union([
     z.object({ path: z.string().min(1), pacingTiming: z.object({
             scenarioSha256: z.string().regex(/^[0-9a-f]{64}$/), source: z.string().trim().min(1),
             durationSeconds: z.number().finite().positive(), ends: z.record(z.number().finite().positive()),
+            editSha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+            spans: z.array(z.object({ start: z.number().finite().nonnegative(), end: z.number().finite().positive() }).strict()).optional(),
+            views: z.array(z.object({ view: z.string().trim().min(1), end: z.number().finite().positive(),
+                shot: z.string().trim().min(1).optional(), continuous: z.boolean().optional() }).strict()).min(1).optional(),
             pacingRead: pacingReadSchema.optional(),
         }).strict() }).strict(),
     z.object({ storyStages: z.record(z.unknown()) }).strict(),

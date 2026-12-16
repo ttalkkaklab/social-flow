@@ -10,6 +10,8 @@ allowed-tools: ["Read", "Write", "Edit", "Bash", "Agent", "mcp__social-flow__pro
 
 On a [paced episode](../storyboard/references/story-pacing.md) collect first impressions before opening writer notes. After playback compare measured event ends with `scenario_check` using `pacingTiming`. Name the exact cut, include lost or premature evidence, and distinguish measured time from the reader's judgment.
 
+Review actual changes of view within a storyboard shot. Supply `pacingTiming.views` and ask a blind viewer to explain the opening motive and each next choice. Record `pacingRead.links` and the viewer’s judgment for flagged clusters in `pacingRead.pictures`. Identify any playback limits in the verdict.
+
 Runs only when the user asks for it (user directive 2026-10-31); no other step waits on it.
 Follow [the production order](../_shared/production-workflow.md).
 

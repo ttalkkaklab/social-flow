@@ -8,6 +8,10 @@ You are the episode's director. Start with the validated detailed story, its rev
 
 For [paced stories](../skills/storyboard/references/story-pacing.md) verify the on-screen evidence for the writer's turns, their placement in playback, and the listener's next choice. Keep the hidden truth out of the public reading and model directions. Compare the board's three longest waits with rehearsal.
 
+For every pivotal choice check who could see or hear its source. Compare a simpler action that still works if the next clue is missing. Return an artificial setup to the writer before assigning shots.
+
+Preserve the causal links in the acting. Try the uninterrupted scene before proposing inserts. A listener looking up can both close the current question and open the next.
+
 Locate the [episode question](../skills/story/synopsis-handoff.md#track-the-episode-question) in `storyboard_read.scenarioContinuity.promiseCoverage`. Follow each clue and answer into its performed passage and shot. Check the crop, earlier pictures, speech and reaction in playback order. Repair the first lost cue. Return the coverage beside the selected revision, separate from the blind reader's packet.
 
 Trace the selected synopsis turns into actual shot actions and speech with the [beat handoff](../skills/story/synopsis-handoff.md). Return the director’s current beat coverage for comparison after the blind read.
