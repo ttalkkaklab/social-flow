@@ -247,6 +247,7 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number) 
   const coverage = cameraCoverage(board,scene,cards);
   const pictures = registeredPictures(episode,scene,cards,nextOpening,nextScene);
   const advice:string[] = [];
+  if (notes.invalid) advice.push('observed_read_stale: recover the unreadable scene playback notes before marking the clip.');
   const moments = load('../../skills/storyboard/references/shot-moments.js');
   const views = load('../../skills/storyboard/references/shot-view.js');
   for (const card of cards) {
@@ -329,6 +330,7 @@ export function recordObservation(episode:string, board:Board, sceneNo:number, e
   input:z.infer<typeof observation>, boardSha256:string) {
   const directory = join(episode,'storyboard');
   const notes = playbackNotes().receipt(directory,sceneNo);
+  if (notes.invalid) throw new Error('observed_read_stale: recover the unreadable playback notes before replacing them.');
   if (cameraReviewPacket(episode,board,sceneNo).revision !== expectedRevision)
     throw new Error('camera_review_stale: prepare the current scene before recording a viewing interval.');
   const card = board.SCENES?.find(c=>c.scene===sceneNo && c.id===input.shotId);

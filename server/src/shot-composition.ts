@@ -85,7 +85,7 @@ export function landingIssues(card:Shot):Issue[] {
 
 type ReadNote = z.infer<typeof observedReadsSchema> & {basis:string};
 export const playbackNotes = () => reference('../../skills/storyboard/references/observed-reads.js') as {
-  receipt(directory:string,sceneNo:number):{file:string;hash:string|null;shots:Record<string,ReadNote>};
+  receipt(directory:string,sceneNo:number):{file:string;hash:string|null;shots:Record<string,ReadNote>;invalid?:boolean};
   basis(card:Shot):string;
   intervals(card:unknown,note:ReadNote|undefined,sha256:string):ReadNote['windows']|undefined;
   lost(card:Shot,windows:ReadNote['windows']):ReadNote['windows'];
@@ -482,7 +482,10 @@ export function compositionPreview(board: Board, boardSha256: string, sceneNo: n
   const contract = reference('../../skills/storyboard/references/structure-contract.js');
   const video = reference('../../skills/storyboard/references/shot-video.js');
   video.assertVersion(board);
-  const notes = current && directory ? playbackNotes().receipt(directory,sceneNo).shots : {};
+  const receipt = current && directory ? playbackNotes().receipt(directory,sceneNo) : undefined;
+  if (receipt?.invalid) issues.push({level:'warn',where:'scene '+sceneNo,code:'observed_read_stale',
+    what:'observed_read_stale: cannot read the scene playback notes. Recover the file before recording new observations.'});
+  const notes = receipt?.shots ?? {};
   if (current) for (const [index,card] of cards.entries()) {
     if (!video.isGeneratedShot(scene,card)) continue;
     issues.push(...landingIssues(card),...observedReadIssues(directory,card,notes[card.id ?? ''],issues));
