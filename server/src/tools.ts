@@ -21,7 +21,7 @@ import { DURATION_TOOLS } from './video-duration.js';
 import { sheetAssetSchema, stagingSchema } from './sheet-previz.js';
 import { characterFieldsProperty } from './character-manage.js';
 import { CHANNEL_SLUG_RE } from './config.js';
-import { momentsSchema, boundaryBeforeSchema } from './shot-composition.js';
+import { landingSchema, momentsSchema, boundaryBeforeSchema } from './shot-composition.js';
 import { storyMusicSchema, guideFramesSchema, openingSoundSchema, pictureBeatsSchema, titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, audienceEndForSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, sceneSchema, scenePatchSchema, sceneExitSchema, partEntrySchema, audienceEffectsSchema, sfxEntriesSchema, techniqueContract, cameraContract, motionThemeContract, motionGraphicTypes, stillCameraEffectList, shotViewContract, contract as storyboardContract } from './storyboard.js';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { MUSIC_GENERATION_MODES, MUSIC_SCALES } from './music-client.js';
@@ -980,7 +980,9 @@ const storyboardShotInput = {
         cutRole: enumInput(['insert','reaction','cutaway'], 'Editorial function of the shot'),
         angle: { type: 'string', description: 'Camera angle. Recommended vocabulary is in the directing skill.' },
         infoType: { type: 'string', description: 'Information carried by the shot; must agree with its purpose. Recommended vocabulary is in the directing skill.' },
-        feel: { type: 'string', description: 'What the viewer should feel before choosing framing and movement.' },
+        landing:zodToJsonSchema(landingSchema,{$refStrategy:'none'}),
+        info: { type: 'string', description: 'What the viewer learns from this shot and who notices it first.' },
+        feel: { type: 'string', description: 'What the viewer expects and how a visible cue changes that feeling. Set before choosing framing and movement.' },
         motionGraphic: {
           type: 'object', additionalProperties: true, required: ['version', 'type', 'evidence', 'style'],
           description: 'Motion design plan. Read motion-graphics.md, choose from intent and inputs, record why alternatives lose. Does not replace render mode or camera. Built-in SVG examples use motion_html; physical subjects retain mesh routes.',
@@ -4786,6 +4788,10 @@ Returns: the file written or not, counts, and findings (! violation · warning).
         proposalId:{type:'string',pattern:'^[a-f0-9]{64}$', description:'The approved composition preview for the same ordered shots and board hash.'},
         completeScene: {type:'integer', minimum:1, description:'Check grouped moments on v2. Earlier boards fill missing pictureBeats after binding existing shots.'},
         shots: { type: 'array', description: 'Shot stories in playback order', items: { type: 'object', additionalProperties: false, required: ['scene', 'summary'], properties: {
+          feel: {...storyboardShotInput.properties.shot.properties.feel,type:['string','null']},
+          info: {...storyboardShotInput.properties.shot.properties.info,type:['string','null']},
+          why: {type:['string','null'],description:'Why this crop shows the cue better than another size.'},
+          landing:zodToJsonSchema(landingSchema.nullable(),{$refStrategy:'none'}),
           cameraWork:zodToJsonSchema(shotCameraWorkInputSchema, {$refStrategy:'none'}),
           moments:zodToJsonSchema(momentsSchema, {$refStrategy:'none'}),
           boundaryBefore:zodToJsonSchema(boundaryBeforeSchema, {$refStrategy:'none'}),
@@ -4965,9 +4971,9 @@ Returns: the file written or not, counts, and findings (! violation · warning).
 
 For motion_html, use shots[].motionGraphic for each shot’s design. Choose the medium with storyboard_scene. Read shot-view.md and storyboard_read.techniqueCatalog for the visible subject, crop, viewpoint and reason.
 
-Set view with subject (visible evidence), reason, crop and mode. It writes visual.camera.view and shot.info. why is the size's reason and view.reason the viewpoint's; neither is copied into the other. The result names shots without a why and wide shots (els, ls, ws, fs) held with no reason; neither is refused. Subject and crop are English provider text. This view supersedes old opening framing, rear/pov flags and viewpoint/framing techniques in the image and video prompts. Left/right name the visible side of the subject; angle separately controls height. Set subjectId for a blocked actor or set object; ots also needs a different viewerId, pov only viewerId (what it sees stays in subject when no id stands for it). Built-set body inserts/ecu need target with the actual staged world point and vertical span; objects use their subjectId. Use storyboard_apply for blocking and closing camera endpoints.
+Set feel (viewer response) and info (discovery). Set view with subject, crop, mode and reason. Give why for size and view.reason for viewpoint. Missing reasons are advisory. Use landing for the final subject and crop. Subject and crop are English provider text. This view supersedes old opening framing, rear/pov flags and viewpoint/framing techniques in the image and video prompts. Left/right name the visible side of the subject; angle separately controls height. Set subjectId for a blocked actor or set object; ots also needs a different viewerId, pov only viewerId (what it sees stays in subject when no id stands for it). Built-set body inserts/ecu need target with the actual staged world point and vertical span; objects use their subjectId. Use storyboard_apply for blocking and closing camera endpoints.
 
-Size is distance (els … ecu). Record single/two/three/group in arrangement and insert/reaction/cutaway in cutRole. Set size and view.crop together when changing the crop. Person shots keep anatomical size boundaries even with a view; set view.subjectType to object or detail when the subject is a prop or body detail despite a character being in the cast. Explicit contradictory crop declarations fail image planning with shot_framing_conflict. Composition labels two/three/ots/pov/back/cutaway/reaction carry no crop; new boards use a distance with view. The technique catalogue gives use, avoid, specify, neighbouring-shot and vertical guidance; these are directing conventions, not measured emotional effects. On 9:16 the result includes the chosen values' vertical advice.
+Size is distance (els … ecu). Record single/two/three/group in arrangement and insert/reaction/cutaway in cutRole. Set size and view.crop together when changing the crop. Person shots keep anatomical size boundaries even with a view; set view.subjectType to object or detail when the subject is a prop or body detail despite a character being in the cast. Explicit contradictory crop declarations fail image planning with shot_framing_conflict. Composition labels two/three/ots/pov/back/cutaway/reaction carry no crop; new boards use a distance with view. The catalogue includes guidance for adjacent shots and vertical framing.
 
 Set move per shot on shotVideoVersion 1 or 2. Only scene-owned cameras use directionDefaults.cameraMoves. On still_camera, move is a still effect. Legacy shot moves synchronize visual.camera.movement. Route changes drop the old route's movement. A different move replaces its speed, extent, target, cue and landing. Reapplying the same move keeps the supplied details. Video moves take slow/steady/fast and an English target; rack focus takes English from/to subjects. accents lays camera.speed-ramp or camera.impact-shake over the move, each with the English moment it fires on; they reach the video prompt as one sentence each, and a hero landing is camera.static + angle ground + an impact shake on the landing. A new size without why drops the old why. A still hold is deliberate, not an unset move.
 
@@ -4985,12 +4991,15 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
           render: {...zodToJsonSchema(sceneSchema.shape.render.unwrap(), { $refStrategy: 'none' }), deprecated:true,
             description:'Legacy input. A conflicting scene decision is refused. Use storyboard_scene or storyboard_apply.scenes to change the route.'},
           motionGraphic: {anyOf:[storyboardShotInput.properties.shot.properties.motionGraphic, {type:'null'}], description:'For a motion_html scene, direct this shot with a type, viewer intent, evidence and ordered visible beats. Null clears this plan.'},
+          feel: {...storyboardShotInput.properties.shot.properties.feel,type:['string','null']},
+          info: {...storyboardShotInput.properties.shot.properties.info,type:['string','null']},
+          why: {type:['string','null'],description:'Why this crop shows the cue better than another size.'},
+          landing:zodToJsonSchema(landingSchema.nullable(),{$refStrategy:'none'}),
           size: enumInput(storyboardVocabulary?.SCALES, 'Optical shot size from extreme long shot to extreme close-up'),
           arrangement:{type:['string','null'],enum:['single','two','three','group',null]},
           cutRole:{type:['string','null'],enum:['insert','reaction','cutaway',null]},
           soundPerspective:{type:['string','null'],enum:['near','full',null],description:'Shot listening perspective, independent of optical depth. Null restores the scene default.'},
           optics:{type:['object','null'],additionalProperties:false,properties:{lensMm:{type:'number',exclusiveMinimum:0},fStop:{type:'number',exclusiveMinimum:0},focusDistanceM:{type:'number',exclusiveMinimum:0}}},
-          why: { type: 'string', description: 'Why this size for this shot. view.reason carries the viewpoint and height and is not copied here' },
           angle: enumInput(storyboardVocabulary?.ANGLES.filter(angle => angle !== 'over'), 'Camera height or tilt. Set over the shoulder in view.mode.'),
           view: shotViewInput,
           backgroundPlate: { type: ['string','null'], description: 'Local, camera-matched background image for this shot. Pass null to return to the location sheet.' },

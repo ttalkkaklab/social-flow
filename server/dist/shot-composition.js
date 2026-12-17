@@ -1,7 +1,10 @@
 import { createHash } from 'node:crypto';
+import { closeSync, openSync, readFileSync, readSync, realpathSync, statSync } from 'node:fs';
+import { join, sep } from 'node:path';
 import * as nodeModule from 'node:module';
 import { z } from 'zod';
-import { checkSpeechInstructions } from './prompt-language.js';
+import { checkSpeechInstructions, nonEnglishOutsideQuotes } from './prompt-language.js';
+import { landingExclusion } from './video-prompt.js';
 import { promptSpans } from './scene-prompt.js';
 import { shotCameraWorkSchema } from './msr-opening.js';
 // The installed bundle reports a missing skills tree at the tool boundary, not while booting.
@@ -9,12 +12,82 @@ const reference = nodeModule.createRequire(import.meta.url);
 export const shotComposition = () => reference('../../skills/storyboard/references/shot-moments.js');
 const id = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/);
 export const momentIdsSchema = z.array(id).length(1);
+const pictureWords = z.string().trim().min(1).refine(words => !nonEnglishOutsideQuotes(words), 'Use English picture direction.');
+export const landingSchema = z.object({
+    subject: pictureWords.describe('The person, detail or space the audience sees at the end.'),
+    crop: pictureWords.describe('Final shot size or visible bounds, including context that must stay in frame.'),
+}).strict();
+// Playback evidence belongs to one selected clip. Keep it off the performance and prompt clocks.
+export const observedReadsSchema = z.object({
+    mediaSha256: z.string().regex(/^[a-f0-9]{64}$/),
+    windows: z.array(z.object({
+        momentId: id, start: z.number().finite().nonnegative(), end: z.number().finite().positive(),
+    }).strict().refine(w => w.end > w.start, 'Use a positive interval on the untrimmed source.')).min(1),
+}).strict().describe('Observed readable intervals in seconds on the selected single-shot file, bound to its SHA-256. Recheck after replacing the take.');
+export function selectedSourceMatches(directory, card, expected) {
+    try {
+        const root = realpathSync(directory);
+        const manifest = realpathSync(join(root, 'selected-part-videos.json'));
+        if (!manifest.startsWith(root + sep))
+            return false;
+        const part = JSON.parse(readFileSync(manifest, 'utf8')).parts[card.scene + '-' + card.id];
+        if (part.status !== 'selected' || part.shotIds?.length !== 1 || part.shotIds[0] !== card.id)
+            return false;
+        const source = part.delivery?.clip ? part.delivery : part;
+        if (source.sha256 !== expected || !source.clip)
+            return false;
+        const file = realpathSync(join(root, source.clip));
+        if (!file.startsWith(root + sep) || !statSync(file).isFile())
+            return false;
+        const digest = createHash('sha256'), buffer = Buffer.allocUnsafe(256 * 1024);
+        const fd = openSync(file, 'r');
+        try {
+            let bytes;
+            while ((bytes = readSync(fd, buffer, 0, buffer.length, null)))
+                digest.update(buffer.subarray(0, bytes));
+            return digest.digest('hex') === expected;
+        }
+        finally {
+            closeSync(fd);
+        }
+    }
+    catch {
+        return false;
+    }
+}
+export function landingIssues(card) {
+    const work = card.shot?.cameraWork;
+    if (!work || !('end' in work) || !work.end)
+        return [];
+    const end = work.end;
+    const pictures = [card.shot?.landing?.subject, card.moments?.at(-1)?.visible,
+        ...(card.visual?.guideFrames ?? []).filter(g => g.cameraAnchor === 'end').map(g => g.picture)];
+    if (!pictures.some(picture => picture && landingExclusion(end, picture, true)))
+        return [];
+    const where = card.id ?? 'new shot';
+    return [{ level: 'bad', code: 'shot_landing_conflict', where,
+            what: 'shot_landing_conflict: ' + where + ' excludes a subject shown in the final moment or composition. Reconcile cameraWork.end and the final picture.' }];
+}
+export const playbackNotes = () => reference('../../skills/storyboard/references/observed-reads.js');
+export function observedReadIssues(directory, card, read) {
+    if (!directory || !read)
+        return [];
+    const where = card.id ?? 'new shot';
+    const windows = playbackNotes().intervals(card, read, read.mediaSha256);
+    if (!windows || !selectedSourceMatches(directory, card, read.mediaSha256))
+        return [{ level: 'warn', code: 'observed_read_stale', where, what: 'observed_read_stale: ' + where + ' recheck the selected clip, visible cue and current hash.' }];
+    return playbackNotes().lost(card, windows).map(({ momentId, start, end }) => ({
+        level: 'bad', code: 'observed_read_trim', where, momentId,
+        what: 'observed_read_trim: ' + where + ' needs ' + momentId + ' from ' + start + 's to ' + end + 's in the selected clip. Check the cut and the next shot.'
+    }));
+}
 export const momentSchema = z.object({
     id, beatKey: z.string().trim().min(1),
     atFrame: z.number().int().nonnegative().nullable().optional().describe('Optional Blender preview sample. Omit it for ordered descriptions. Never a model time constraint.'),
     visible: z.string().trim().min(1).describe('The visible action or physical rebound chain at this beat in English, in the same continuous view (for physical action, write concrete limb, footwork, weapon-rebound and follow-through mechanics connecting straight into the next beat rather than a static frozen pose).'),
     pictureNeed: z.enum(['opening', 'required', 'optional', 'none']),
     caption: z.string().trim().min(1).optional().describe('Short local-language description below this reference, in performance order.'),
+    requiresRead: z.boolean().optional().describe('Mark a decisive number, reveal or reaction whose readable interval must survive editing. Supply readWindow with it.'),
     readWindow: z.object({
         start: z.number().finite().nonnegative(), end: z.number().finite().positive()
     }).strict().refine(w => w.end > w.start, 'End the visible interval after its start.')
@@ -81,6 +154,9 @@ function missingShotDirections(card, prompt) {
         cues.push('Action: ' + design.action);
     if (design?.after && design.after !== design.action && missing(design.after))
         cues.push('End on ' + design.after);
+    const landing = card.shot?.landing;
+    if (landing && (missing(landing.subject) || missing(landing.crop)))
+        cues.push('Final composition: ' + landing.subject + ' — ' + landing.crop);
     return cues;
 }
 export function completeShotDirection(card, prompt) {
@@ -293,7 +369,7 @@ export function withMomentGuides(card) {
     }
     return { ...card, visual };
 }
-export function compositionPreview(board, boardSha256, sceneNo, draft, timings) {
+export function compositionPreview(board, boardSha256, sceneNo, draft, timings, directory) {
     const scene = board.STRUCTURE?.scenes.find(s => s.no === sceneNo);
     if (!scene)
         throw new Error('moment_missing: unknown scene ' + sceneNo);
@@ -305,10 +381,12 @@ export function compositionPreview(board, boardSha256, sceneNo, draft, timings) 
     const contract = reference('../../skills/storyboard/references/structure-contract.js');
     const video = reference('../../skills/storyboard/references/shot-video.js');
     video.assertVersion(board);
+    const notes = current && directory ? playbackNotes().receipt(directory, sceneNo).shots : {};
     if (current)
         for (const [index, card] of cards.entries()) {
             if (!video.isGeneratedShot(scene, card))
                 continue;
+            issues.push(...landingIssues(card), ...observedReadIssues(directory, card, notes[card.id ?? '']));
             const boundary = contract.shotBoundaryFinding(board, card, index, !!draft);
             const speaker = contract.shotSpeakerFinding(board, card, index);
             if (boundary)
@@ -340,6 +418,9 @@ export function compositionPreview(board, boardSha256, sceneNo, draft, timings) 
         }
         const poses = card.visual?.guideFrames?.filter(g => (g.required || g.cameraAnchor) && !g.triggers.includes('opening')).length ?? 0;
         return { sourceShotIds, momentIds: card.moments?.map(m => m.id) ?? ['opening'], seconds: time.seconds,
+            feel: card.shot?.feel, info: card.shot?.info, why: card.shot?.why, landing: card.shot?.landing, cameraWork: card.shot?.cameraWork,
+            opening: card.moments?.[0]?.visible, closing: card.moments?.at(-1)?.visible,
+            readWindows: card.moments?.filter(m => m.readWindow || m.requiresRead).map(m => ({ id: m.id, ...m.readWindow })),
             timingSource: time.source, frames: time.frames, fps: time.fps, editSeconds: time.edited,
             requiredImages: 1 + poses, change, boundaryBefore: card.boundaryBefore };
     });

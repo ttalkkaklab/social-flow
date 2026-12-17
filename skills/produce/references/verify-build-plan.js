@@ -90,6 +90,13 @@ function verifyManifest(work,board,scenes,format,{sourceBoard,videoWarningsAppro
       if(!fs.statSync(source).isFile())throw new Error('declared source is not a file');
       if(cols[2].includes('::')||cols[2].includes('|')||path.resolve(work,cols[2].replace(/^@/,''))!==source)throw new Error('segment media differs from the declared source');
       remember(source);
+      if (s.moments?.length && Number.isInteger(s.scene) && s.scene>0 && (!selected || selected.shotIds.length===1)) {
+        const notes=require('../../storyboard/references/observed-reads.js');
+        const note=notes.receipt(board,s.scene).shots[s.id];
+        const windows=notes.intervals(s,note,media[source]);
+        const cut=windows && notes.lost(s,windows)[0];
+        if (cut) throw new Error('observed_read_trim: keep '+s.id+'/'+cut.momentId+' from '+cut.start+'s to '+cut.end+'s before assembly.');
+      }
     }
   });
   return media;

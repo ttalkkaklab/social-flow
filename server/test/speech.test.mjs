@@ -109,6 +109,23 @@ test('a speechless replacement binds audible effects and reports missing or sile
  ff('ffmpeg',['-v','error','-i',withAudio,'-t','0.125',shorter]);
  assert.throws(()=>attach(shorter),/cannot cover edit.out/);
  assert.equal(read().SCENES[0].visual.video.clip,withAudio);
+ const before=read(),observed=read(),card=observed.SCENES[0];
+ delete card.edit;
+ delete card.sound.audioSource;
+ card.moments=[{id:'last',beatKey:'reveal',visible:'The clock stops.',pictureNeed:'opening'}];
+ card.scene=1;
+ const notes=require('../../skills/storyboard/references/observed-reads.js');
+ mkdirSync(join(dir,'.work/scene-camera-reviews'),{recursive:true});
+ writeFileSync(notes.receipt(target,1).file,JSON.stringify({[card.id]:{basis:notes.basis(card),
+   mediaSha256:createHash('sha256').update(readFileSync(withAudio)).digest('hex'),
+   windows:[{momentId:'last',start:0.2,end:0.25}]}}));
+ save(observed);
+ assert.match(attach(withAudio).plan.warnings.join(),/observed_read_preserved/);
+ assert.equal(read().SCENES[0].edit.out,0.25);
+ card.edit={out:0.2};
+ save(observed);
+ assert.throws(()=>attach(withAudio),/observed_read_trim/);
+ save(before);
  const exactFit=read();
  exactFit.SCENES[0].duration=0.25;
  delete exactFit.SCENES[0].edit;

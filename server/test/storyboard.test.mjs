@@ -3112,11 +3112,11 @@ describe('images and the video prompt follow the icon attributes', () => {
     const status = () => readStoryboard({ path: dir, level: 'shot' }).imageFraming.find(row => row.id === 's0001');
     assert.equal(status().status, 'current');
     assert.equal(status().visualReview, 'not_reviewed');
-    writeShotIcons({ path: dir, shots: [{ id: 's0001', size: 'cu', view: { ...view, crop: 'Full body, head to toe' } }] });
+    for (const crop of ['Full body, head to toe','ELS view. The crowd surrounds Mina.'])
+      assert.throws(() => writeShotIcons({path:dir,shots:[{id:'s0001',size:'cu',view:{...view,crop}}]}),/shot_framing_conflict/);
+    assert.equal(status().status, 'current');
+    writeShotIcons({ path: dir, shots: [{ id: 's0001', size:'cu', view: { ...view, crop: 'Face and shoulder tops fill the frame' } }] });
     assert.equal(status().status, 'stale');
-    reviewCamera(dir);
-    assert.throws(() => shotImageRequest(args), /shot_framing_conflict/);
-    writeShotIcons({ path: dir, shots: [{ id: 's0001', view: { ...view, crop: 'Face and shoulder tops fill the frame' } }] });
     reviewCamera(dir);
     assert.throws(() => shotImageRequest({ ...args, prompt: 'Wide shot of the room.' }), /shot_framing_conflict/);
     const editArgs = { ...args, editExisting: true, prompt: 'Make the coat blue.' };

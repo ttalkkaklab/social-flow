@@ -173,7 +173,8 @@ function previewPrompt(card, scene, template, plan, inputs, turns, blockers, loc
             blockers.add(code(e, 'prompt_moments_unverified'));
         }
     }
-    return { template, nodes, rendered };
+    const action = load('../../skills/storyboard/references/action-exchanges.js');
+    return { template, nodes, rendered, fastAction: !!action.actionLead(scene, [card]) };
 }
 export function prepareFlow(args, localBlocking = false) {
     const query = inspect.parse(args);

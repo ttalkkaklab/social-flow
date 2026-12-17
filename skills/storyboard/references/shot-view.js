@@ -80,13 +80,18 @@ function framingConflicts(size,view,scene='',noPerson=false) {
     [/\b(?:face only|only (?:the |[\w’'-]+ )?face|forehead to chin)\b/i,['cu','choker']],
   ];
   const person=(view?.subjectType||((noPerson||view?.target||['insert','ecu'].includes(chosen))?'detail':'person'))==='person';
-  const parts=[['view.crop',view?.crop||''],['scene',scene]];
+  const parts=[['view.crop',openingFraming(view?.crop || '')],['scene',scene]];
   const out=[];
   for(const [field,text] of parts)for(const sentence of text.split(/[.!?;]\s*/)){
     if(/\b(?:no|not|without|never|avoid)\b/i.test(sentence))continue;
     // In scene prose only a leading shot declaration is a second camera instruction.
     // "She examines a full-body portrait" must not be mistaken for a camera crop.
     if(field==='scene'&&!/^\s*(?:(?:a|an|the)\s+)?(?:extreme |medium |big |tight |wide |full |close[- ]up|head[- ]to[- ]toe|waist[- ]up|chest[- ]up)/i.test(sentence))continue;
+    const label=field==='view.crop' && sentence.match(/^\s*(els|ls|ws|fs|mfs|ms|mcu|cu|ecu|choker|insert)\s+(?:view|shot|framing|crop)\b/i);
+    if(label) {
+      const code=label[1].toLowerCase(), stated=aliases[code]||code;
+      if(stated!==chosen&&!(chosen==='insert'&&['cu','ecu'].includes(stated)))out.push(field+' says '+label[1]+' but shot.size is '+size);
+    }
     const shot=sentence.match(/\b(extreme (?:wide|long) shot|medium close[- ]up|medium (?:full|long) shot|extreme close[- ]up|(?:big|tight) close[- ]up|wide (?:(?:establishing|full[- ]figure) )?shot|long shot|full shot|medium shot|close[- ]up)\b/i);
     if(shot){
       const label=shot[1].toLowerCase().replace(/-/g,' ');

@@ -816,7 +816,7 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
     const nativePrompt = withOpeningSoundCues(stored === undefined ? scoped :
         [scoped, ...added, ...(grouped ? [] : guideNotes.filter(note => !stored.includes(note)))].join('\n'), cards);
     const directed = continuous && !grouped ? completeShotDirection(cards[0], nativePrompt) : nativePrompt;
-    const pace = load('../../skills/storyboard/references/action-exchanges.js').actionLead({ videoDirection: direction });
+    const pace = load('../../skills/storyboard/references/action-exchanges.js').actionLead({ ...owner, videoDirection: direction }, cards);
     const prompt = [directed, pace && !directed.includes(pace) ? pace : '', sourceSound].filter(Boolean).join('\n');
     if (!backgroundMusic)
         assertUnscoredPrompt(prompt, [...spoken]);

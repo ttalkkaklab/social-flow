@@ -8,8 +8,9 @@ import { pictureOpening, sceneImageDirection, startImageBasis } from './shot-ima
 import { placedJoinAudio } from './opening-review.js';
 import { checkForBackgroundPeople } from './background-action.js';
 import { actionQuotation, checkNativeTurns, onScreenInscription, quotedSegments } from './prompt-language.js';
+import { landingIssues, observedReadIssues, observedReadsSchema, playbackNotes, selectedSourceMatches } from './shot-composition.js';
 import { withoutShotClocks } from './scene-prompt.js';
-import { cameraDrift, cameraPromptSections, resolvedDirection, sceneCameraMoves, sceneTurnDirection } from './video-prompt.js';
+import { cameraDetailConflict, cameraDrift, cameraPromptSections, resolvedDirection, sceneCameraMoves, sceneTurnDirection } from './video-prompt.js';
 const load = createRequire(import.meta.url);
 const text = z.string().trim().min(1);
 const assessment = z.object({ shotIds: z.array(text).min(1), observation: text, alternative: text, reason: text,
@@ -58,7 +59,9 @@ export function cameraDirectionProblem(scene, card, words, incoming = false) {
         return;
     const stage = words.replace(/"[^"]*"|“[^”]*”|「[^」]*」/gu, ' ').trim();
     const directions = incoming ? stage.replace(/^(?:(?:hard |match )?cut (?:to|back to)|reverse (?:angle on|to))\s+/i, '') : stage;
-    const { cutsWithinMove } = load('../../skills/storyboard/references/scene-direction.js');
+    const { cutsWithinMove, cameraSetup } = load('../../skills/storyboard/references/scene-direction.js');
+    if (cameraDetailConflict(directions, cameraSetup(card, row)))
+        return 'scene_camera_conflict: ' + card.id + ' conflicts with the speed or subject at the landing.';
     if (cameraDrift(directions, row.value) === 'contradicted' || row.route &&
         (/(?:^|[.!?]\s*)(?:remain|stay) (?:fixed|locked|static)\b/i.test(directions) || cutsWithinMove(directions)))
         return 'scene_camera_conflict: ' + card.id + ' needs one setup following its scene camera plan. Put an edit at a shot boundary.';
@@ -238,6 +241,7 @@ export function cameraReviewPacket(episode, board, sceneNo) {
     const edit = edits.find((row) => row.scene === sceneNo);
     const nextOpening = edit?.incoming && board.SCENES?.find(shot => shot.scene === edit.nextScene && !['broll', 'outro'].includes(shot.type ?? ''));
     const nextScene = edit?.nextScene && board.STRUCTURE?.scenes.find(row => row.no === edit.nextScene);
+    const notes = playbackNotes().receipt(join(episode, 'storyboard'), sceneNo);
     const directionRevision = routingHash([boardDirection({ FORMAT: board.FORMAT, STRUCTURE: { scenes: scene ? [scene] : [] }, SCENES: cards }),
         ...(edit ? [edit] : []),
         ...(nextOpening ? [boardDirection({ SCENES: [nextOpening] }),
@@ -256,7 +260,23 @@ export function cameraReviewPacket(episode, board, sceneNo) {
     const coverage = cameraCoverage(board, scene, cards);
     const pictures = registeredPictures(episode, scene, cards, nextOpening, nextScene);
     const advice = [];
+    const moments = load('../../skills/storyboard/references/shot-moments.js');
+    const views = load('../../skills/storyboard/references/shot-view.js');
     for (const card of cards) {
+        if (scene && moments.composed(board) && card.moments?.length) {
+            const planned = moments.attentionIssues(scene, card, board.STORY.language);
+            for (const issue of [...planned, ...landingIssues(card), ...observedReadIssues(join(episode, 'storyboard'), card, notes.shots[card.id ?? ''])]) {
+                if (issue.level === 'bad')
+                    (coverage.routeProblems ??= []).push(issue.what);
+                else
+                    advice.push(issue.what);
+            }
+        }
+        if (card.shot?.size && card.visual?.camera?.view) {
+            const conflicts = views.framingConflicts(card.shot.size, card.visual.camera.view, '', views.withoutPeople(card));
+            if (conflicts.length)
+                advice.push('shot_framing_conflict: ' + card.id + ' ' + conflicts.join('. '));
+        }
         let previous;
         (card.visual?.guideFrames ?? []).forEach((guide, index) => {
             if (!guide.cameraAnchor)
@@ -273,13 +293,13 @@ export function cameraReviewPacket(episode, board, sceneNo) {
             if (verbs.size >= 4)
                 advice.push(`camera_move_overload: ${card.id} lists ${verbs.size} camera move verbs in cue/path; commit to one primary trajectory with a structured impact-shake accent.`);
         }
-        if (cw?.end && /\b(?:tight|close-up|closer|mcu|cu|near the dirt)\b/i.test(cw.end) && /\b(?:wide|full shot|establishing|ws|els|fs|ls)\b/i.test(`${card.shot?.size ?? ''} ${card.shot?.view ?? ''}`)) {
+        if (cw?.end && /\b(?:tight|close-up|closer|mcu|cu|near the dirt)\b/i.test(cw.end) && /\b(?:wide|full shot|establishing|ws|els|fs|ls)\b/i.test(`${card.shot?.size ?? ''} ${card.visual?.camera?.view?.crop ?? ''}`)) {
             const hasEndAnchor = Boolean(card.visual?.frames?.end || card.visual?.guideFrames?.some(g => g.cameraAnchor === 'end' && g.path));
             if (!hasEndAnchor)
                 advice.push(`camera_landing_unpinned: ${card.id} requests a tight landing in cameraWork.end without a bound End composition image.`);
         }
     }
-    const revision = routingHash([directionRevision, pictures]);
+    const revision = routingHash([directionRevision, pictures, ...(notes.hash ? [notes.hash] : [])]);
     // A newly named composition changes the model's reference set. An ordinary
     // first picture in an existing frame slot can still be completed after review.
     const newComposition = Object.keys(pictures).some(slot => slot.includes('-composition-') && !record?.pictures?.[slot]);
@@ -291,6 +311,8 @@ export function cameraReviewPacket(episode, board, sceneNo) {
     const shotCard = (card) => shotVideoRules.isShotVideo(board) ? shotVideoRules.callCard(card) : card;
     const shots = cards.map((s, i) => ({
         id: s.id ?? 'shot-' + (i + 1), action: s.summary ?? s.title, camera: s.visual?.camera, framing: s.shot?.size,
+        feel: s.shot?.feel, info: s.shot?.info, why: s.shot?.why, angle: s.shot?.angle, observedReads: notes.shots[s.id ?? ''],
+        arrangement: s.shot?.arrangement, cutRole: s.shot?.cutRole, landing: s.shot?.landing,
         // A reader sees what the take will read: on a shot-video board a shot's call takes its action from its states.
         ...(s.moments ? { moments: s.moments, boundaryBefore: s.boundaryBefore, duration: s.duration, edit: s.edit } : {}),
         techniques: s.shot?.techniques, performance: shotCard(s).performance, dialogue: s.narration?.map(n => [n.speaker, n.tts]),
@@ -302,14 +324,49 @@ export function cameraReviewPacket(episode, board, sceneNo) {
         transition: s.timeline?.transitionCue ?? s.transitionCue ?? s.timeline?.transition, edit: s.edit,
     }));
     return { sceneNo, revision, directionRevision, pictures, status, cameraCoverage: coverage, ...(advice.length ? { advice } : {}), sceneEdit: edit, sceneEditFindings: edit ? contract.sceneEditFindings([edit]) : [], scene: { place: scene?.place, event: scene?.event, turn: scene?.turn,
+            emotion: scene?.videoDirection?.emotion,
             direction: scene?.directionDefaults, exit: scene?.exitTransition, pictures: scene?.pictureBeats,
             parts: scene ? [scene, ...scene.parts ?? []].map(p => ({ from: 'from' in p ? p.from : shots[0].id,
                 entryTransition: 'from' in p ? p.entryTransition ?? { transition: 'cut' } : undefined, camera: p.videoDirection?.camera, continuity: p.videoDirection?.referenceContinuity })) : [] },
         shots, lastReview: record };
 }
+export const observation = z.object({
+    shotId: text, observedReads: observedReadsSchema.nullable().describe('Use null to clear the marks for this shot.'),
+}).strict();
+export function recordObservation(episode, board, sceneNo, expectedRevision, input, boardSha256) {
+    const directory = join(episode, 'storyboard');
+    const notes = playbackNotes().receipt(directory, sceneNo);
+    if (cameraReviewPacket(episode, board, sceneNo).revision !== expectedRevision)
+        throw new Error('camera_review_stale: prepare the current scene before recording a viewing interval.');
+    const card = board.SCENES?.find(c => c.scene === sceneNo && c.id === input.shotId);
+    if (!card?.moments?.length)
+        throw new Error('observed_read_moment: choose a shot with visible moments.');
+    const { shotId, observedReads } = input;
+    if (observedReads) {
+        const note = { ...observedReads, basis: playbackNotes().basis(card) };
+        if (!playbackNotes().intervals(card, note, observedReads.mediaSha256))
+            throw new Error('observed_read_moment: choose a current moment on ' + shotId);
+        if (!selectedSourceMatches(directory, card, observedReads.mediaSha256))
+            throw new Error('observed_read_stale: verify the selected single-shot clip before marking it.');
+        notes.shots[shotId] = note;
+    }
+    else
+        delete notes.shots[shotId];
+    mkdirSync(dirname(notes.file), { recursive: true });
+    const temporary = notes.file + '.' + randomUUID() + '.tmp';
+    try {
+        writeFileSync(temporary, JSON.stringify(notes.shots, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
+        replaceBoardFile(directory, temporary, notes.file, { [notes.file]: notes.hash, [join(directory, 'scenes.js')]: boardSha256 });
+    }
+    finally {
+        rmSync(temporary, { force: true });
+    }
+    return cameraReviewPacket(episode, board, sceneNo);
+}
 export function recordSceneCameraReview(episode, board, sceneNo, expectedRevision, input, expectedFileHash) {
     const review = cameraAssessment.parse(input);
     const previous = receiptAt(episode, sceneNo);
+    const notes = playbackNotes().receipt(join(episode, 'storyboard'), sceneNo);
     const packet = cameraReviewPacket(episode, board, sceneNo);
     if (packet.revision !== expectedRevision)
         throw new Error('camera_review_stale: prepare the current scene before recording its review');
@@ -317,6 +374,14 @@ export function recordSceneCameraReview(episode, board, sceneNo, expectedRevisio
     const assessed = new Set(review.assessments.flatMap(row => row.shotIds));
     if (assessed.size !== ids.size || [...ids].some(id => !assessed.has(id)))
         throw new Error('camera_review_coverage: cover exactly the shots in the prepared scene');
+    // A single approval for several different discoveries hides which cue the reviewer saw.
+    if (review.verdict === 'ready' && load('../../skills/storyboard/references/shot-moments.js').composed(board)) {
+        const intentions = new Map(packet.shots.map(s => [s.id, JSON.stringify([s.feel, s.info, s.landing])]));
+        for (const row of review.assessments) {
+            if (new Set(row.shotIds.map(id => intentions.get(id))).size > 1)
+                throw new Error('camera_review_intent: give separate observations and alternatives for different viewer intentions.');
+        }
+    }
     const { cameraCoverage: coverage } = packet;
     if (review.assessments.some(row => row.modelDiscretion && (!coverage.allowsModelDiscretion || row.shotIds.length !== 1 ||
         !coverage.unresolvedShotIds.includes(row.shotIds[0]))))
@@ -342,7 +407,7 @@ export function recordSceneCameraReview(episode, board, sceneNo, expectedRevisio
     const temporary = previous.file + '.' + randomUUID() + '.tmp';
     try {
         writeFileSync(temporary, JSON.stringify(record, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
-        replaceBoardFile(directory, temporary, previous.file, { ...observed, [previous.file]: previous.hash,
+        replaceBoardFile(directory, temporary, previous.file, { ...observed, [previous.file]: previous.hash, [notes.file]: notes.hash,
             [file]: expectedFileHash ?? createHash('sha256').update(readFileSync(file)).digest('hex') });
     }
     finally {
@@ -354,12 +419,14 @@ export function recordSceneCameraReview(episode, board, sceneNo, expectedRevisio
 export function requireSceneCameraReviews(episode, board, sceneNumbers, guards) {
     for (const sceneNo of new Set(sceneNumbers)) {
         const before = receiptAt(episode, sceneNo);
+        const notes = playbackNotes().receipt(join(episode, 'storyboard'), sceneNo);
         const { status } = cameraReviewPacket(episode, board, sceneNo);
         if (status !== 'ready')
             throw new Error('camera_review_required: scene ' + sceneNo + ' is ' + status +
                 '. Use scene_camera_review prepare, independently review the camera, resolve findings, and record the current scene before drafting prompts.');
         if (guards) {
             guards[before.file] = before.hash;
+            guards[notes.file] = notes.hash;
             for (const picture of Object.values(before.record?.pictures ?? {}))
                 guards[resolve(episode, 'storyboard', picture.path)] = picture.sha256;
         }

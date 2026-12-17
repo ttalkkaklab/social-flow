@@ -622,6 +622,9 @@
       if (text(value)) setup[key] = value;
     }
     if (Number.isFinite(details?.scale)) setup.scale = details.scale;
+    const landing = card.shot?.landing;
+    if (landing?.subject && landing.crop)
+      setup.landing = landing.subject+' — '+landing.crop;
     return setup;
   }
   function sceneCameraPlan(scene, groups) {

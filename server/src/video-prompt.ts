@@ -65,11 +65,12 @@ const microMoves: Record<string, [string, string, string]> = {
 };
 /** Where a move lands: the authored composition, or for a micro move the same framing at its scale. */
 export function cameraLanding(camera: Record<string, unknown>): string {
-  const end = text(camera.end);
-  if (end || text(camera.amplitude) !== 'micro') return end;
+  const end = [text(camera.end),text(camera.landing)].filter(Boolean).join(' ');
+  if (text(camera.end) || text(camera.amplitude) !== 'micro') return end;
   const target = text(camera.target) || 'the subject', scale = Number(camera.scale);
   const percent = Number.isFinite(scale) ? Math.round(Math.abs(scale - 1) * 100) : 0;
-  return percent ? 'the same framing with ' + target + ' about ' + percent + '% ' + (scale > 1 ? 'larger' : 'smaller') : 'the same framing on ' + target;
+  const framing = percent ? 'the same framing with ' + target + ' about ' + percent + '% ' + (scale > 1 ? 'larger' : 'smaller') : 'the same framing on ' + target;
+  return [framing,end].filter(Boolean).join('. ');
 }
 /** Mark a scene's micro moves with the amplitude words of the model that will read them. */
 export function withMicroWording<T extends {camera?: ResolvedAttribute}>(rows: T, wording?: string): T {
@@ -215,7 +216,10 @@ function cameraPredicates(prose: string): string[] {
     const camera = subject && !/\b(?:at|towards?|past|near|behind|to|from|of|for|with) (?:the |a )?$/i.test(start.slice(0, subject.index))
       ? start.slice(subject.index) : '';
     // A clause that names its subjects' movement toward each other ("circle each other") is theirs, never the camera's.
-    const instruction = start.split(/,\s*/).find(part => imperative.test(part) && !/^\S+ (?:each other|one another)\b/i.test(part));
+    // A gaze can have a second verb after a comma without changing the camera.
+    const bodyMotion = /^(?:(?:her|his|their|the|[\w’'-]+['’]s) )?(?:eyes|gaze|head|shoulders|hands|fingers)\b/i.test(start);
+    const instruction = start.split(/,\s*/).find(part => imperative.test(part) &&
+      !/^\S+ (?:each other|one another)\b/i.test(part) && !(bodyMotion && /^(?:then |slowly |steadily |quickly |gently )*(?:rise|follow|track|descend|slide)\b/i.test(part)));
     const predicate = imperative.test(start) ? start : camera || instruction;
     if (predicate && /^camera (?:watches|observes|shows|frames|sees|records|captures)\b/i.test(predicate)) continue;
     if (predicate) predicates.push(predicate.split(/\s+(?:while|as|so that|and)\s+(?=(?:he|she|they|it|his|her|their|the (?!lens\b|camera\b)|a |an )\b)/i)[0]);
@@ -293,7 +297,7 @@ export function cameraPromptSections(prompt: string, shotCount: number, includeS
 }
 
 export type ShotCameraSetup = {shotId?:string; movement:string|null; technique?:string; cue?:string; target?:string;
-  path?:string; end?:string; speed?:string; amplitude?:string; scale?:number; wording?:string};
+  path?:string; end?:string; landing?:string; speed?:string; amplitude?:string; scale?:number; wording?:string};
 
 // Only paired, standalone annotations belong to the storyboard writer.
 const boundCameraLine = /^[ \t]*\[Storyboard camera\] [^\r\n]* \[\/Storyboard camera\][ \t]*\r?$/m;
@@ -302,6 +306,36 @@ export function withoutOpeningCamera(section:string) {
   const body = section.trimStart();
   const match = boundCameraLine.exec(body);
   return match?.index === 0 ? body.slice(match[0].length).trimStart() : body;
+}
+
+// Compare camera clauses only. The actor can hurry during a slow push and the subject
+// can change during a reveal. Only a stated exclusion at the landing contradicts it.
+export function cameraDetailConflict(words:string, shot:ShotCameraSetup) {
+  const prose = words.replace(/"[^"]*"|“[^”]*”|「[^」]*」/gu,' ');
+  const speed = shot.amplitude==='micro' ? 'slow' : shot.speed;
+  if (speed==='slow' || speed==='fast') {
+    for (const instruction of cameraPredicates(prose)) {
+      if (cameraNegated.test(instruction) || !moveFamily(instruction)) continue;
+      const pace = /^(?:the )?(?:camera[: ]+)?(?:then )?(slowly|quickly|rapidly|fast)\b/i.exec(instruction);
+      if (pace && (pace[1].toLowerCase()==='slowly') !== (speed==='slow')) return 'speed';
+    }
+  }
+  return landingExclusion(prose,cameraLanding(shot));
+}
+
+export function landingExclusion(prose:string, landing:string, finalOnly=false) {
+  const wordsOf = (s:string) => ' '+s.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()+' ';
+  if (!landing) return;
+  const visible = landing.split(/[.,;!?]/).filter(s=>!/\b(?:out of (?:the )?frame|off[- ]?screen|not|no|without|exclude\w*|hidden|disappear\w*|leaves?)\b/i.test(s));
+  for (const line of prose.split(/[.!?\n]/)) {
+    if (!finalOnly && !/\b(?:end(?:s|ing)? (?:on|with|in)|final (?:composition|frame|view)|land(?:s|ing)? on|finish(?:es)? (?:on|with))\b/i.test(line)) continue;
+    for (const clause of line.split(/\b(?:with|keeping|keep|and|while)\b|[,:;]/i)) {
+      const match = /^\s*(?:the )?([a-z'-]+(?: [a-z'-]+){0,4}?)\s+(?:(?:is|stays?|remains?) )?(?:out of (?:the )?frame|off[- ]?screen)\b/i.exec(clause);
+      if (!match) continue;
+      const subject = wordsOf(match[1]);
+      if (visible.some(s=>wordsOf(s).includes(subject))) return 'landing';
+    }
+  }
 }
 
 /** Bind the current board setup inside its local shot paragraph, keeping the author's action and dialogue. */
@@ -317,6 +351,8 @@ export function bindDraftCamera(prompt:string, shots:ShotCameraSetup[]) {
     const body = withoutOpeningCamera(section);
     if (!shot.movement) return body;
     const movement = shot.technique && directions().movement(shot.technique) || shot.movement;
+    const conflict = cameraDetailConflict(body,shot) ?? cameraDetailConflict(preamble,shot);
+    if (conflict) throw new Error('scene_camera_conflict: '+shot.shotId+' contradicts the planned '+conflict+'.');
     if (cameraDrift(body,movement) === 'contradicted' || cameraDrift(preamble,movement) === 'contradicted')
       throw new Error('scene_camera_conflict: shot ' + (index+1) + ' (' + shot.shotId + ') calls for ' + movement + '.');
     const direction = [cameraMoveWords({...shot,movement}),cameraLanding(shot) && sentence('Final composition: ' + cameraLanding(shot))]
@@ -514,7 +550,7 @@ export function shotVisualDirection(shot: Record<string, unknown>, concise = fal
 }
 
 type ResolvedAttribute = { value: string; source: 'scene' | 'shot' | 'carry'; id?: string; speed?:string; planned?:boolean; reason?:string; wording?:string;
-  route?: {technique:string; cue:string; target:string; path?:string; end?:string; speed?:string; amplitude?:string; scale?:number} };
+  route?: {technique:string; cue:string; target:string; path?:string; end?:string; landing?:string; speed?:string; amplitude?:string; scale?:number} };
 type ResolvedRows = Record<string, ResolvedAttribute>;
 const directions = () => load('../../skills/storyboard/references/scene-direction.js') as {
   openingSoundWords(card:unknown):string;

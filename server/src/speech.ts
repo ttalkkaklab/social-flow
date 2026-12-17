@@ -1,3 +1,4 @@
+import { playbackNotes } from './shot-composition.js';
 import { usesGeneratedVoice } from './scene-prompt-profile.js';
 import { hasVideoSubjectReferences } from './video-image-inputs.js';
 import { assertSpeechRenderCapacity, selectedVideoTool } from './video-routing.js';
@@ -109,7 +110,8 @@ function syncProductionClip(scene: Record<string, unknown>, boardDir: string, vi
 
 // A source soundtrack uses the existing sync edit lane. Keep authored moving
 // joins, layered cuts and audio margins on their separate assembly audio.
-function bindGeneratedSoundtrack(scene: Record<string, unknown>, transition: string, nextTransition: string, clipSeconds: number | undefined) {
+function bindGeneratedSoundtrack(scene: Record<string, unknown>, transition: string, nextTransition: string,
+  clipSeconds: number | undefined, videoSha256:string, warnings:string[], directory:string) {
   const { carry } = nodeModule.createRequire(import.meta.url)('../../skills/produce/references/edit-plan.js') as { carry: RegExp };
   const edit = object(scene.edit);
   const visual = object(scene.visual);
@@ -117,7 +119,22 @@ function bindGeneratedSoundtrack(scene: Record<string, unknown>, transition: str
       scene.type === 'broll' || scene.type === 'outro' || carry.test(transition) || carry.test(nextTransition) ||
       (transition.startsWith('dip') && edit.pre !== 0)) return false;
   const start = Number(edit.in ?? 0);
-  const end = edit.out ?? (typeof scene.duration === 'number' ? start + scene.duration : clipSeconds);
+  let end = edit.out ?? (typeof scene.duration === 'number' ? start + scene.duration : clipSeconds);
+  if (Array.isArray(scene.moments) && scene.moments.length && typeof end === 'number') {
+    const read = typeof scene.scene === 'number' && typeof scene.id === 'string'
+      ? playbackNotes().receipt(directory,scene.scene).shots[scene.id] : undefined;
+    const windows = playbackNotes().intervals(scene,read,videoSha256) ?? [];
+    for (const w of windows) {
+      if (w.start < start-1e-6 || w.end > clipSeconds+0.001 || (edit.out !== undefined && w.end > Number(edit.out)+1e-6))
+        throw new Error('observed_read_trim: keep the visible interval for '+w.momentId+' in this clip.');
+      if (edit.out === undefined && w.end > Number(end)) {
+        end = w.end;
+        warnings.push('observed_read_preserved: extended the automatic cut to keep '+w.momentId+'. Check the next shot.');
+      }
+    }
+    if (!windows.length && edit.out === undefined && Number(end) < clipSeconds-0.001)
+      warnings.push('observed_read_unverified: check that the automatic cut keeps the last visible cue in this clip.');
+  }
   if (typeof end !== 'number' || !Number.isFinite(end) || end <= start || end > clipSeconds + 0.001) return false;
   if (edit.out === undefined && typeof scene.duration === 'number') scene.edit = { ...edit, out: end };
   scene.sound = { ...object(scene.sound), audioSource: 'video' };
@@ -551,7 +568,7 @@ export function manageSpeech(args: z.infer<typeof speechManageSchema>, options: 
           const next = scenes.slice(scenes.indexOf(scene) + 1).find(shot => shot.type !== 'broll' && shot.type !== 'outro');
           const exits = contract().sceneExitPlan(win).incoming;
           const transition = (shot: typeof scene | undefined) => shot ? String(exits.get(scenes.indexOf(shot))?.transition ?? shot.transition ?? 'cut') : '';
-          if (!bindGeneratedSoundtrack(scene, transition(scene), transition(next), boundSeconds))
+          if (!bindGeneratedSoundtrack(scene, transition(scene), transition(next), boundSeconds, videoSha256, plan.warnings, dirname(file)))
             plan.warnings.push('This edit does not use the clip as sync footage. Carry its sound into the separate assembly audio or add post effects and ambience.');
         } else if (status === 'silent' || status === 'missing') {
           const reason = status === 'missing' ? 'has no audio stream' : 'has a silent audio stream';

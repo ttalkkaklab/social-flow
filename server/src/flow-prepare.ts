@@ -153,7 +153,8 @@ function previewPrompt(card:Shot, scene:Scene, template:string, plan:CameraPlan|
     try { checkContinuousPrompt(rendered,script); checkOrderedStates(card,rendered); }
     catch (e) { blockers.add(code(e,'prompt_moments_unverified')); }
   }
-  return {template,nodes,rendered};
+  const action = load('../../skills/storyboard/references/action-exchanges.js');
+  return {template,nodes,rendered,fastAction:!!action.actionLead(scene,[card])};
 }
 
 export function prepareFlow(args:unknown, localBlocking=false) {

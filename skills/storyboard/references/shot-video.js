@@ -26,7 +26,7 @@ function assertVersion(board) {
 
 // Keys of a scene's videoDirection that every shot of the scene shares. Its other keys described one
 // whole-scene call.
-const SCENE_SHARED_KEYS = ['stagedAction', 'sound', 'dialogueVoice', 'fps'];
+const SCENE_SHARED_KEYS = ['stagedAction', 'actionPace', 'sound', 'dialogueVoice', 'fps'];
 // Keys of a scene's videoDirection that one model call needed. On a shot-video board the shot states each of these.
 const SCENE_CALL_KEYS = ['prompt', 'durationSeconds', 'h3Pacing', 'referenceContinuity', 'keyframes', 'oneTake', 'audio', 'sourceVideoPath', 'motionReferencePaths', 'action', 'camera'];
 // Keys a shot may state for its own call beside its card (card.videoDirection): the authored prompt, the
@@ -151,9 +151,11 @@ function shotCallDirection(scene, card, language) {
   const stated = hasAllStates(card), seconds = callSeconds(card, language, scene);
   // A call's opening sentence names what this shot shows; the scene's emotional arc covers shots it does not.
   const emotion = card.visual?.camera?.view?.subject ?? design.action;
+  const staged = card.moments && scene.pictureBeats?.some(b=>b.action) ? moments.phases(scene,card).length > 0 : undefined;
   return {
     ...Object.fromEntries(Object.entries(scene.videoDirection ?? {}).filter(([key]) => SCENE_SHARED_KEYS.includes(key))),
-    ...(card.moments ? {stagedAction:moments.phases(scene,card).length > 0} : {}),
+    ...(staged === undefined ? {} : {stagedAction:staged}),
+    ...(staged === false || scene.videoDirection?.actionKind === 'stillness' ? {actionPace:'authored'} : {}),
     ...(emotion ? {emotion} : {}),
     ...(stated ? {referenceContinuity:{opening:design.before, bridge:design.action, closing:design.after,
       groups:[{throughCard:1, action:design.action}]}} : {}),

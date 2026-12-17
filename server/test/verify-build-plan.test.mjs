@@ -103,6 +103,19 @@ test('card assembly honors the selected scene once across observed source interv
  writeFileSync(path.join(work,'segs.tsv'),shots.map((_,i)=>[i,0,source,'',''].join('\t')).join('\n'));
  assert.equal(verifyManifest(work,board,shots)[source],hash);
  const paired={...item,source:realpathSync(source),pairFrames:48,cutFrame:24};
+ const notes=require('../../skills/storyboard/references/observed-reads.js');
+ const card=shots[0];
+ card.moments=[{id:'end',beatKey:'time',visible:'The last digit.'}];
+ mkdirSync(path.join(work,'scene-camera-reviews'));
+ writeFileSync(notes.receipt(board,1).file,JSON.stringify({a:{basis:notes.basis(card),mediaSha256:hash,
+   windows:[{momentId:'end',start:1,end:1.2}]}}));
+ const single={pins:[{...item,source:realpathSync(source),shotIds:['a']}],videoWarningsApproved:true};
+ assert.throws(()=>verifyManifest(work,board,shots,undefined,single),/observed_read_trim/);
+ card.edit.out=1.2;
+ assert.equal(verifyManifest(work,board,shots,undefined,single)[source],hash);
+ card.edit.out=1;
+ card.moments[0].visible='A different cue.';
+ assert.equal(verifyManifest(work,board,shots,undefined,single)[source],hash);
  assert.equal(verifyManifest(work,board,shots,undefined,{pins:[paired]})[source],hash);
  assert.throws(()=>verifyManifest(work,board,shots,undefined,{pins:[{...paired,cutFrame:21}]}),/group_spans/);
  delete shots[0].sound;

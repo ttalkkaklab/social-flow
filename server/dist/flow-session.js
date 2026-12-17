@@ -274,7 +274,8 @@ function manifest(input, binding, state) {
     if (embedded.length)
         text = (hasEnd
             ? 'Animate directly from Start into End in one continuous real-time take. Only the existing subjects appear; keep their clothing, weapons, and environment unchanged.\n'
-            : 'Begin on the supplied Start frame and immediately break into dynamic real-time motion. Only the existing subjects appear; keep their clothing, weapons, and environment unchanged.\n') + text;
+            : prompt?.fastAction ? 'Begin on the supplied Start frame and immediately break into dynamic real-time motion. Only the existing subjects appear; keep their clothing, weapons, and environment unchanged.\n'
+                : 'Begin on the supplied Start frame. Preserve the subjects and setting and follow the timing of the described action.\n') + text;
     else if (hasEnd)
         text = 'Animate directly from Start into End in one continuous real-time take.\n' + text;
     if (mode === 'ingredients' && prompt) {
@@ -291,7 +292,9 @@ function manifest(input, binding, state) {
                 failures.add('unmapped_reference');
             return items[ref] === motion ? 'Video 1' : 'Image ' + (ref + 1);
         }).join('').replace(/\[Storyboard camera\]\s*/g, '').replace(/\s*\[\/Storyboard camera\]/g, '').replace('Open on Start ', 'Open on Image 1 ').replace(/ {2,}/g, ' ');
-        text = [storyImages ? 'Use Images 1 through ' + storyImages.length + ' as visual continuity anchors in one continuous real-time action take. Drive fast, committed, overlapping momentum continuously through every beat.' : 'Use Image 1 as the composition guide. Preserve the following references in attachment order.',
+        text = [storyImages ? 'Use Images 1 through ' + storyImages.length + (prompt.fastAction
+                ? ' as visual continuity anchors in one continuous real-time action take. Drive fast, committed, overlapping momentum continuously through every beat.'
+                : ' as visual continuity anchors in one continuous take. Follow the timing of the described action.') : 'Use Image 1 as the composition guide. Preserve the following references in attachment order.',
             ...labels, body].join('\n');
     }
     const directions = input.voiceDirections;

@@ -162,18 +162,32 @@ function directionTexts(scene, cards) {
  * What a board write may not introduce on a generated scene, as {code, what}. A scene that already
  * reads this way keeps writing and is reported: its pictures and takes may exist.
  */
-function actionLead(scene) {
+// A scene can interleave exchanges with an insert, a decision or a silent reaction.
+// Never apply a whole-call pace to a group that also contains a quiet setup.
+function actionLead(scene, cards = []) {
   const d=scene?.videoDirection;
+  if (planned(scene).length && cards.some(card => card.moments?.length && !moments().phases(scene,card).length)) return '';
   if(!d || d.actionPace==='authored' || d.actionKind==='stillness' ||
     !(d.actionPace==='continuous' || d.actionKind==='directed' || staged(scene))) return '';
   return 'Dynamic, fast-paced action in real time. Every blocked strike or parry rebounds explosively into the next attack with zero pause—chain committed footwork, full torso torque, heavy weapon momentum, and full follow-through arcs continuously from contact into the next move through the final frame.';
+}
+function bindPace(scene,cards,prompt) {
+  const pace = actionLead(scene,cards);
+  const original = actionLead({videoDirection:{stagedAction:true}}) + '\n';
+  if (!pace && prompt.startsWith(original)) return prompt.slice(original.length);
+  return pace && !prompt.includes(pace) ? pace+'\n'+prompt : prompt;
 }
 function paceConflict(scene,words) {
   if(!actionLead(scene))return false;
   return words.some(w=>/\b(?:a breath of silence|pause between (?:the )?(?:moves|exchanges)|hold (?:that |the )?(?:exact )?pose to the end|waits? (?:to be|for (?:the )?next move|for the)|slowly loses height|(?:slowly|gently|gradually)\s+(?:swings?|strikes?|slashes?|lifts?|raises?|lowers?|approaches?|moves?)|holds?\s+(?:the\s+|his\s+|her\s+|their\s+)?(?:axe|sword|blade|weapon)\s+overhead)\b|공방 사이에?\s*(?:한 호흡의 )?정적|끝까지 자세를 유지|천천히\s*(?:휘두르|내려치|베|공격|다가)|멈춰\s*서서\s*기다리/iu.test(prose(w)));
 }
 function sceneIssue(scene, cards, story) {
-  if(paceConflict(scene,directionTexts(scene,cards)))
+  const scoped = cards.filter(card => card.moments?.length);
+  const conflict = scoped.length && planned(scene).length ?
+    paceConflict(scene,[scene.videoDirection?.prompt ?? '']) || scoped.some(card => actionLead(scene,[card]) &&
+    paceConflict(scene,directionTexts({pictureBeats:planned(scene).filter(b=>moments().keys(card).includes(b.key))},[card]))) :
+    paceConflict(scene,directionTexts(scene,cards));
+  if(conflict)
     return {code:'action_pace_conflict',what:'Connect the visible responses without an inserted delay. Use authored pacing only for a deliberate timing instruction.'};
   if (!scene || scene.render?.mode && scene.render.mode !== 'generated_video') return;
   const issue = (code, detail) => ({code, what:`${code}: scene ${scene.no} ${detail}`});
@@ -312,7 +326,7 @@ function advice(scene, cards) {
   return lines;
 }
 
-const api = {actionLead,paceConflict,eventKinds,conflicts,prose,phaseWords, PHASES, IMAGE_WORDS, VIDEO_WORDS, exchanges, staged, actionWords, directionTexts, sceneIssue, undecided, orderProblem, introduced, phaseOf,
+const api = {actionLead,bindPace,paceConflict,eventKinds,conflicts,prose,phaseWords, PHASES, IMAGE_WORDS, VIDEO_WORDS, exchanges, staged, actionWords, directionTexts, sceneIssue, undecided, orderProblem, introduced, phaseOf,
   missingShots, spans, exchangeAt, safeStart, partProblem, coverage, advice};
 if (typeof module === 'object' && module.exports) module.exports = api;
 else root.ACTION_EXCHANGES = api;

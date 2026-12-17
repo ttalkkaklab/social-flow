@@ -1491,7 +1491,7 @@ function bindShotCharacters(plan: VideoPlan, context: Context): VideoPlan {
   const continuous = shotComposition().composed(context.board);
   const named = gateway && plan.args.model === 'minimax-h3';
   const single = guideCard(context.board as Board,(context.sceneMembers ?? [context.shot])[0] as Shot);
-  const pace=actionExchanges().actionLead(contextScene(context));
+  const pace=actionExchanges().actionLead(contextScene(context),context.sceneMembers ?? [context.shot]);
   if(pace && !prompt.includes(pace)) notes.add(pace);
   const guide = continuous && !named ? orderedStates(single) : undefined;
   const lettering = guide && hasVisualText(guide,orderedSpeech(context.sceneMembers?.[0] ?? context.shot).flatMap(line => line.tts ? [line.tts] : []));
@@ -1548,7 +1548,7 @@ const actionExchanges = () => load('../../skills/storyboard/references/action-ex
   orderProblem(scene: unknown, cards: unknown[]): string | undefined;
   safeStart(scene: unknown, cards: unknown[], index: number): number | undefined;
   exchangeAt(scene: unknown, cards: unknown[], index: number): string | undefined;
-  actionLead(scene:unknown):string;
+  actionLead(scene:unknown,cards:unknown[]):string;
   phaseWords(scene:unknown,phase:string,medium:string):string;
 };
 const contextScene = (context: Context) => (context.board as Board).STRUCTURE?.scenes?.find(scene => scene.no === context.sceneNo);

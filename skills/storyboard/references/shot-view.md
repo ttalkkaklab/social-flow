@@ -78,7 +78,8 @@ are valid when their content calls for them; no close-up limit applies.
 ## Save one opening view
 
 Use `shot_icons` to write size, angle and `view` together. It saves `view` at
-`visual.camera.view` and uses its subject as `shot.info`. `why` is the size's reason and
+`visual.camera.view`. Give `info` separately so the viewer's discovery survives an opening change.
+An empty `shot.info` falls back to the opening subject. `why` is the size's reason and
 `view.reason` the viewpoint's and height's. Neither is copied into the other: a shot written
 without `why` keeps none, and the result names it.
 
