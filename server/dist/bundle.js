@@ -96418,7 +96418,7 @@ var require_production_mode = __commonJS({
       function sceneProductionPrompt2(direction) {
         if (typeof direction?.prompt === "string") return direction.prompt;
       }
-      const SCENE_VIDEO_ATTEMPT_LIMIT = 5;
+      const SCENE_VIDEO_ATTEMPT_LIMIT = 10;
       const CHOICES = ["full_video", "video_80", "video_50", "video_30", "video_lt10", "no_video"];
       const CUT_TYPES = ["action", "reaction", "insert", "document", "map", "scenery"];
       const MODES = { full_video: "\uC804\uCCB4 \uC601\uC0C1", video_80: "80% \uC774\uC0C1 \uC601\uC0C1", video_50: "50% \uC774\uC0C1 \uC601\uC0C1", video_30: "30% \uC774\uC0C1 \uC601\uC0C1", video_lt10: "10% \uBBF8\uB9CC \uC601\uC0C1", no_video: "0% \uC601\uC0C1", hook_only: "\uD6C5\uB9CC \uC601\uC0C1 (\uAE30\uC874 \uC2B9\uC778)", stills_only: "\uC815\uC9C0 \uC804\uC6A9 (\uAE30\uC874 \uC2B9\uC778)", hybrid: "\uD63C\uD569 \uC81C\uC791 (\uAE30\uC874 \uC2B9\uC778)" };
@@ -101631,11 +101631,6 @@ var require_shot_moments = __commonJS({
             issue2("shot_path_discontinuous", "changes the camera on a held shot. Stage a continuous route or choose a cut.");
         }
         const ids2 = /* @__PURE__ */ new Set(), beats = /* @__PURE__ */ new Set(), source3 = /* @__PURE__ */ new Set(), states = /* @__PURE__ */ new Set();
-        const timedAction = card.moments.some((m2) => m2?.actionCue?.atSeconds !== void 0 || m2?.actionCue?.basisSeconds !== void 0);
-        const basis = card.moments[0]?.actionCue?.basisSeconds;
-        if (timedAction && (!Number.isFinite(basis) || basis <= 0 || !time3.seconds || Math.abs(time3.seconds - basis) > 1e-6))
-          issue2("action_cue_stale", "restage the action for the current shot length and set basisSeconds on the opening cue.");
-        let lastOnset = -1;
         let last = -1, previous;
         const rows2 = card.visual?.guideFrames ?? [];
         for (const [index, m2] of card.moments.entries()) {
@@ -101645,15 +101640,9 @@ var require_shot_moments = __commonJS({
             continue;
           }
           const cue = m2.actionCue;
-          if (timedAction) {
-            const at2 = cue?.atSeconds;
-            if (!Number.isFinite(at2) || (index === 0 ? at2 !== 0 : at2 <= lastOnset) || index && cue?.basisSeconds !== void 0)
-              issue2("action_cue_order", "start the first action at zero and give every later action an increasing onset. Put the duration basis only on the first.", m2.id);
-            else if (at2 >= basis)
-              issue2("action_cue_duration", "place the onset of " + m2.id + " before the shot ends.", m2.id);
-            lastOnset = at2;
-          }
-          if (cue && !timedAction && !text5(cue.response) && !text5(cue.consequence))
+          if (cue && (cue.atSeconds !== void 0 || cue.basisSeconds !== void 0))
+            issue2("action_cue_timed", "omit per-action timestamps (atSeconds/basisSeconds); express action speed through the total shot or scene duration.", m2.id);
+          if (cue && !text5(cue.response) && !text5(cue.consequence))
             issue2("action_cue_empty", "describe a response or lasting consequence, or omit the cue.", m2.id);
           if (pictureClock(m2.visible) || pictureClock(m2.caption) || pictureClock(cue?.response) || pictureClock(cue?.consequence))
             issue2("moment_clock", "describe the visible state in order and leave out picture times.", m2.id);
@@ -102957,7 +102946,7 @@ var require_action_exchanges = __commonJS({
                 lines.push("action_tempo_review: " + card.id + "/" + moment.id + " prescribes uniform speed. Check that the reaction and the next change of pace remain visible.");
               const cue = moment.actionCue;
               const window2 = moment.readWindow;
-              const span = cue?.atSeconds != null ? (m2[i2 + 1]?.actionCue?.atSeconds ?? dur) - cue.atSeconds : window2 ? window2.end - window2.start : 0;
+              const span = window2 ? window2.end - window2.start : 0;
               if (m2.length >= 3 && span >= 3 && span > dur / 3 && !cue?.response && !cue?.consequence)
                 lines.push("action_gap: " + card.id + "/" + moment.id + " spans " + Number(span.toFixed(3)) + "s. Check what changes for the other subject and what persists. Keep a deliberate hold if motivated.");
             }
@@ -102967,6 +102956,9 @@ var require_action_exchanges = __commonJS({
             ).size;
             if (changes >= 2 && m2.length / dur > 1) {
               lines.push(`action_density: shot ${card.id} packs ${m2.length} states across ${changes} contact exchanges into ${dur}s; split at an exchange boundary so each cut has room for acceleration and follow-through.`);
+            }
+            if (m2.length >= 2 && dur >= 8 && dur / m2.length > 2.2) {
+              lines.push(`action_pace_slow: shot ${card.id} stretches ${m2.length} states across ${dur}s; shorten the total duration (around 1\u20131.5s per fast beat) so the model does not slow down the action.`);
             }
             const tail = m2.at(-1)?.visible || card.shot?.videoDesign?.after || "";
             if (tail && /\b(?:settles|rests|holds still|stands still|remains still)\b/i.test(tail) && !/\b(?:slid\w*|roll\w*|billow\w*|reel\w*|dripp?\w*|swirl\w*|lung\w*|charg\w*)\b/i.test(tail)) {
@@ -134879,11 +134871,9 @@ var momentSchema = external_exports.object({
   beatKey: external_exports.string().trim().min(1),
   atFrame: external_exports.number().int().nonnegative().nullable().optional().describe("Optional Blender preview sample. Omit it for ordered descriptions. Never a model time constraint."),
   actionCue: external_exports.object({
-    basisSeconds: external_exports.number().finite().positive().optional().describe("Opening cue only. Set to the rehearsed shot duration when using atSeconds on every moment. Restage after a duration change."),
-    atSeconds: external_exports.number().finite().nonnegative().optional().describe("Approximate action onset in the untrimmed shot. Omit for relative order. This never schedules a picture."),
     response: external_exports.string().trim().min(1).optional().describe("Visible response while this event unfolds, including who notices the change."),
     consequence: external_exports.string().trim().min(1).optional().describe("Observable change that persists into the next event or the closing view.")
-  }).strict().optional().describe("For directed action, keep the cause in visible and its response and lasting result here. Write each event once."),
+  }).strict().optional().describe("For directed action, keep the cause in visible and its response and lasting result here. Omit per-action timestamps; reflect speed in the shot duration."),
   visible: external_exports.string().trim().min(1).describe("The visible action or physical rebound chain at this beat in English, in the same continuous view (for physical action, write concrete limb, footwork, weapon-rebound and follow-through mechanics connecting straight into the next beat rather than a static frozen pose)."),
   pictureNeed: external_exports.enum(["opening", "required", "optional", "none"]),
   caption: external_exports.string().trim().min(1).optional().describe("Short local-language description below this reference, in performance order."),
@@ -134922,9 +134912,8 @@ function performanceText(moment, layout) {
     if (cue && !parts.includes(cue)) parts.push(cue);
   return parts.join(" ");
 }
-function onset(moment) {
-  const at2 = moment.actionCue?.atSeconds;
-  return at2 == null ? "" : "Action at about " + at2 + "s.\n";
+function onset(_moment) {
+  return "";
 }
 function containsDirection(words, cue) {
   const target = cue.trim().replace(/\s+/g, " ");
@@ -148402,9 +148391,8 @@ async function executeVideo(raw, dispatch) {
     const numberedAttempt = approval?.extraAttempt === 7 ? 7 : approval?.attemptNumber;
     if (numberedAttempt !== void 0 && numberedAttempt !== ordinal)
       throw new Error(`video_attempt_limit: approved attempt ${numberedAttempt} differs from the next attempt ${ordinal}`);
-    const limit2 = SCENE_VIDEO_ATTEMPT_LIMIT + (approval?.extraAttempt === true ? 1 : 0);
-    if (numberedAttempt === void 0 && ordinal > limit2) {
-      throw new Error(`video_attempt_limit: scene ${takeKey(plan2.sceneNo, plan2.part)} has no approval for attempt ${ordinal}`);
+    if (ordinal > SCENE_VIDEO_ATTEMPT_LIMIT) {
+      throw new Error(`video_attempt_limit: scene ${takeKey(plan2.sceneNo, plan2.part)} reached the limit of ${SCENE_VIDEO_ATTEMPT_LIMIT} attempts`);
     }
     state.jobs[plan2.requestId] = {
       planId: id4,
@@ -158046,12 +158034,10 @@ function prepareFlow(args, localBlocking = false, legacy = false) {
       const issue2 = !legacy && actionDraftIssue(card, owner, direction?.prompt ?? "");
       if (issue2) blockers.add(issue2.split(":")[0]);
       const authoredAction = !legacy && !load19("../../skills/storyboard/references/action-exchanges.js").actionLead(owner, [card]);
-      const basis = card.moments?.[0]?.actionCue?.basisSeconds;
       const detail = {
         ...base2,
         ...authoredAction ? { authoredAction } : {},
         ...issue2 ? { actionDraftIssue: issue2 } : {},
-        ...basis ? { actionBasis: basis } : {},
         openingRequirement: "exact_start",
         operation: "frames",
         requiresIngredients: extra || !!turns.length,
@@ -158333,8 +158319,6 @@ function manifest(input2, binding, state, legacy = false) {
   const single = report.units.length === 1 && !("shots" in first) ? first : void 0;
   if (!single) failures.add("single_unit_required");
   if (report.savedSpeechEngine !== "none") failures.add("native_speech_engine_required");
-  if (single?.actionBasis && seconds2 > Math.max(3, Math.ceil(single.actionBasis + (single.length?.handleSeconds ?? 0) - 1e-6)))
-    failures.add("action_cue_stale");
   const clock = single?.length;
   if (!clock || clock.handleSeconds === null) failures.add("duration_unverified");
   else {
@@ -169208,7 +169192,7 @@ TOOLS.push(
   {
     name: "video_plan",
     title: "Plan a video with saved model settings",
-    description: "For an applied H3 camera pair use its group key as part once for both shots. Otherwise plan one generated scene with episode, sceneNo and requestId, or on a shot-video board (STORY.shotVideoVersion 1 or 2) one shot with part set to its shot id: that call carries the shot's own camera work, three states, start image and the cast it shows, and is refused until the shot states them (scene_shot_required, shot_camera_required, shot_action_required). Its length is planned from what the shot holds: its lines at the board language's rate, or a longer staged action the card states as duration, on the model's clip grid. Every generated shot needs a storyboard opening (shot_image_required). On version 2 keep the continuous run within 14 seconds. Inspect requiredPictures for ordered moment IDs, shot IDs, file hashes and adapter fields. Unsupported combinations report each unmapped shot, frame and input before a plan can be approved. The result contains member shotIds, image and voice bindings, a quote, the named promptTemplate of what the call renders and a plan ID for video_approve and video_execute. For a revision, compare changed prompt lines and reference slots in revisionComparison before generation. Name the previous request or exact plan, or use purpose revision to compare the selected take in this production store. For an unpaired shot the plan carries that one shot: revise its direction on the card (shot_icons, shot_prompt) and save an authored prompt with prompt_write and part set to the shot id; a scene there has no prompt, referenceContinuity or parts, and each shot has its own five attempts. On other boards a plan carries the whole scene. It compiles all member shots in playback order, including framing, actions, timed image roles, cut boundaries and one continuous audio track, and the first shot can use the scene opening. On shot_image_unbound, use splitBefore and shotGroups to author parts of the same scene and replan them. For gateway H3 edit shot directions and referenceContinuity. For routes accepting an authored prompt, edit story_scene.videoDirection.prompt. Keep all original shots in one request, including in a production copy. A scene generated in parts (story_scene parts) is planned once per part with part (A for the first); each part is one request over its own shots, with its own five attempts, and keeps the scene number. On the GenAI engine the call is one scene-mode request (POST /v1/generations, mode scene): the prompt keeps its {name} placeholders, the gateway numbers them, and /v1/generations/validate confirms the numbering, frames and cuts before the plan is saved (sceneValidation). promptGuidance carries the writing sentence for the selected model, its reference page and an advice entry for each count outside the range the vendor guide recommends; advice never refuses a plan. The planner uses the authored speech delivery, scene soundtrack, pinned voices and model-generated voice choice to select a supported operation. Voice and image capacity apply to the selected render. No generation.",
+    description: "For an applied H3 camera pair use its group key as part once for both shots. Otherwise plan one generated scene with episode, sceneNo and requestId, or on a shot-video board (STORY.shotVideoVersion 1 or 2) one shot with part set to its shot id: that call carries the shot's own camera work, three states, start image and the cast it shows, and is refused until the shot states them (scene_shot_required, shot_camera_required, shot_action_required). Its length is planned from what the shot holds: its lines at the board language's rate, or a longer staged action the card states as duration, on the model's clip grid. Every generated shot needs a storyboard opening (shot_image_required). On version 2 keep the continuous run within 14 seconds. Inspect requiredPictures for ordered moment IDs, shot IDs, file hashes and adapter fields. Unsupported combinations report each unmapped shot, frame and input before a plan can be approved. The result contains member shotIds, image and voice bindings, a quote, the named promptTemplate of what the call renders and a plan ID for video_approve and video_execute. For a revision, compare changed prompt lines and reference slots in revisionComparison before generation. Name the previous request or exact plan, or use purpose revision to compare the selected take in this production store. For an unpaired shot the plan carries that one shot: revise its direction on the card (shot_icons, shot_prompt) and save an authored prompt with prompt_write and part set to the shot id; a scene there has no prompt, referenceContinuity or parts, and each shot has its own ten attempts. On other boards a plan carries the whole scene. It compiles all member shots in playback order, including framing, actions, timed image roles, cut boundaries and one continuous audio track, and the first shot can use the scene opening. On shot_image_unbound, use splitBefore and shotGroups to author parts of the same scene and replan them. For gateway H3 edit shot directions and referenceContinuity. For routes accepting an authored prompt, edit story_scene.videoDirection.prompt. Keep all original shots in one request, including in a production copy. A scene generated in parts (story_scene parts) is planned once per part with part (A for the first); each part is one request over its own shots, with its own ten attempts, and keeps the scene number. On the GenAI engine the call is one scene-mode request (POST /v1/generations, mode scene): the prompt keeps its {name} placeholders, the gateway numbers them, and /v1/generations/validate confirms the numbering, frames and cuts before the plan is saved (sceneValidation). promptGuidance carries the writing sentence for the selected model, its reference page and an advice entry for each count outside the range the vendor guide recommends; advice never refuses a plan. The planner uses the authored speech delivery, scene soundtrack, pinned voices and model-generated voice choice to select a supported operation. Voice and image capacity apply to the selected render. No generation.",
     inputSchema: { ...videoContextSchema, properties: {
       ...videoContextSchema.properties,
       wholeScene: { type: "boolean", enum: [true], description: "Storyboard authoring mode. Requires one native request for the complete scene. Refuses a route that would split it." },
@@ -169244,7 +169228,7 @@ Do NOT call it without the user's answer to that question: it is the record of t
 Returns: the approval record (auto and approved plans).`,
     inputSchema: { type: "object", additionalProperties: false, properties: {
       episode: { type: "string", description: "Absolute episode directory used by video_plan." },
-      extraAttempt: { anyOf: [{ type: "boolean", enum: [true] }, { type: "integer", enum: [7] }], description: "Explicit exception for exactly one named plan. Use true for the sixth take or 7 for a separately authorized seventh take after six requests for that part." },
+      extraAttempt: { anyOf: [{ type: "boolean", enum: [true] }, { type: "integer", enum: [7] }], description: "Bind one named plan to an attempt within the ten-take limit. Use true with attemptNumber. Legacy value 7 selects the seventh take." },
       attemptNumber: { type: "integer", minimum: 1, description: "Use with extraAttempt:true only when the user explicitly approves this numbered take. It must match the next attempt for this part at dispatch." },
       planIds: { type: "array", minItems: 1, items: { type: "string", pattern: "^[a-f0-9]{64}$" }, description: "Plans the user approved after seeing each shot's prompt, images and cost" },
       auto: { type: "boolean", description: "true: the user approves every shot's video from now on; false: ask before each shot again" },

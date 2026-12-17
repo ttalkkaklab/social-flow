@@ -149,6 +149,12 @@ test('action_density and action_ending_static report dense exchanges and static 
    {id:'m1',beatKey:'b1',visible:'Clash.'},{id:'m2',beatKey:'b2',visible:'Still sliding forward.'},
  ]}];
  assert.deepEqual(action.advice(singleScene,falseHoldCard),[]);
+
+ const slowActionCard=[{id:'s0001',type:'points',duration:12,moments:[
+   {id:'m0',beatKey:'b0',visible:'Swing.'},{id:'m1',beatKey:'b1',visible:'Clash.'},
+   {id:'m2',beatKey:'b2',visible:'Still sliding forward.'},
+ ]}];
+ assert.ok(action.advice(singleScene,slowActionCard).some(line=>line.startsWith('action_pace_slow:')));
 });
 
 test('a long reaction deserves a staging note even without a static ending',()=>{
