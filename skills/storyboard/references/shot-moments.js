@@ -308,6 +308,11 @@ function cardIssues(scene, card, language, first) {
       issue('shot_path_discontinuous', 'changes the camera on a held shot. Stage a continuous route or choose a cut.');
   }
   const ids = new Set(), beats = new Set(), source = new Set(), states = new Set();
+  const timedAction = card.moments.some(m => m?.actionCue?.atSeconds !== undefined || m?.actionCue?.basisSeconds !== undefined);
+  const basis = card.moments[0]?.actionCue?.basisSeconds;
+  if (timedAction && (!Number.isFinite(basis) || basis <= 0 || !time.seconds || Math.abs(time.seconds - basis) > 1e-6))
+    issue('action_cue_stale', 'restage the action for the current shot length and set basisSeconds on the opening cue.');
+  let lastOnset = -1;
   let last = -1, previous;
   const rows = card.visual?.guideFrames ?? [];
   for (const [index, m] of card.moments.entries()) {
@@ -317,7 +322,18 @@ function cardIssues(scene, card, language, first) {
       issue('moment_invalid', 'give each moment its own ID, a known beat, a visible state and one opening at the start.',m?.id);
       continue;
     }
-    if (pictureClock(m.visible) || pictureClock(m.caption))
+    const cue = m.actionCue;
+    if (timedAction) {
+      const at = cue?.atSeconds;
+      if (!Number.isFinite(at) || (index === 0 ? at !== 0 : at <= lastOnset) || (index && cue?.basisSeconds !== undefined))
+        issue('action_cue_order', 'start the first action at zero and give every later action an increasing onset. Put the duration basis only on the first.',m.id);
+      else if (at >= basis)
+        issue('action_cue_duration','place the onset of ' + m.id + ' before the shot ends.',m.id);
+      lastOnset = at;
+    }
+    if (cue && !timedAction && !text(cue.response) && !text(cue.consequence))
+      issue('action_cue_empty', 'describe a response or lasting consequence, or omit the cue.',m.id);
+    if (pictureClock(m.visible) || pictureClock(m.caption) || pictureClock(cue?.response) || pictureClock(cue?.consequence))
       issue('moment_clock','describe the visible state in order and leave out picture times.',m.id);
     ids.add(m.id);
     const state = signature(m.visible);

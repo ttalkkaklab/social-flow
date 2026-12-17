@@ -717,3 +717,29 @@ test('the same action decision blocks preview and execution even on an alternate
   board.STORY.actionDecisionVersion=1;
   assert.equal(preview().status,'blocked');
 });
+
+test('action prose stays separate from speech, camera annotations and the compiled performance',async()=>{
+  const {checkActionDraft,actionDraftIssue,orderedStates,momentSchema}=await import('../dist/shot-composition.js');
+  const {scene,combine}=handoff(), shot=combine();
+  const [first,last]=shot.moments;
+  first.actionCue={basisSeconds:14,atSeconds:0,response:'He hesitates.'};
+  last.actionCue={atSeconds:10,consequence:'She lets go.'};
+  assert.deepEqual(momentSchema.parse(first).actionCue,first.actionCue);
+  shot.shot.videoDesign={action:'The exchange is hurried.',after:last.actionCue.consequence};
+  const draft='The exchange is hurried. She says "He hesitates."';
+  shot.narration=[{tts:'He hesitates.'}];
+  assert.doesNotThrow(()=>checkActionDraft(shot,scene,draft));
+  assert.throws(()=>checkActionDraft(shot,scene,'He hesitates.'),/action_repeated/);
+  assert.throws(()=>checkActionDraft(shot,scene,'The road is quiet.'),/shot_prompt_stale/);
+  assert.equal(actionDraftIssue(shot,scene,'[Storyboard camera] He hesitates. [/Storyboard camera]\n'+draft),undefined);
+  for (const competing of ['0–2s: Run.\n2–5s: Stop.','(0–2s) Run. (2–5s) Stop.', '0:00–0:02, Run.\n0:02–0:05, Stop.'])
+    assert.match(actionDraftIssue(shot,scene,competing),/action_timeline_conflict/);
+  const sequence=orderedStates(shot);
+  assert.doesNotMatch(sequence,/about 10s/);
+  const body=draft+'\n'+sequence;
+  checkOrderedStates(shot,body);
+  assert.throws(()=>checkOrderedStates(shot,body.replace(' He hesitates.','')),/moment_order/);
+  assert.throws(()=>checkOrderedStates(shot,body.replace('She lets go.','')),/moment_order/);
+  first.actionCue.response='He turns';
+  assert.equal(actionDraftIssue(shot,scene,'He turns toward the camera.'),undefined);
+});

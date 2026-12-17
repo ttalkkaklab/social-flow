@@ -98554,9 +98554,9 @@ var require_story_performance = __commonJS({
           }
           const kept = (e2) => estimateUntimedActions && e2?.kind === "action" && evidenceEnd(e2) == null || retainedEvidence(e2, edit2, duration5);
           const ordered2 = all.filter(({ e: e2 }, index) => !audienceOnly || kept(events[index] ?? e2));
-          const onset = at2 > 0 ? timed.find((row) => row.events.some((e2) => kept(e2) && evidenceEnd(e2) > at2)) : null;
-          const delayed = timed.length && timed.at(-1).end != null && !onset;
-          const soundMoment = at2 <= 0 ? ordered2[0]?.moment : delayed ? void 0 : onset?.moment ?? ordered2.at(-1)?.moment;
+          const onset2 = at2 > 0 ? timed.find((row) => row.events.some((e2) => kept(e2) && evidenceEnd(e2) > at2)) : null;
+          const delayed = timed.length && timed.at(-1).end != null && !onset2;
+          const soundMoment = at2 <= 0 ? ordered2[0]?.moment : delayed ? void 0 : onset2?.moment ?? ordered2.at(-1)?.moment;
           const audible = audienceOnly && at2 >= (edit2?.in ?? 0) && at2 < (edit2?.out ?? Infinity) && cueText(scenes[i2].openingSound?.description);
           const rows2 = ordered2.map(({ e: e2, j, together, unresolvedTiming, moment }, position) => {
             const s2 = scenes[i2], validGroup = Number.isInteger(e2?.group) && e2.group > 0;
@@ -101602,6 +101602,11 @@ var require_shot_moments = __commonJS({
             issue2("shot_path_discontinuous", "changes the camera on a held shot. Stage a continuous route or choose a cut.");
         }
         const ids2 = /* @__PURE__ */ new Set(), beats = /* @__PURE__ */ new Set(), source3 = /* @__PURE__ */ new Set(), states = /* @__PURE__ */ new Set();
+        const timedAction = card.moments.some((m2) => m2?.actionCue?.atSeconds !== void 0 || m2?.actionCue?.basisSeconds !== void 0);
+        const basis = card.moments[0]?.actionCue?.basisSeconds;
+        if (timedAction && (!Number.isFinite(basis) || basis <= 0 || !time3.seconds || Math.abs(time3.seconds - basis) > 1e-6))
+          issue2("action_cue_stale", "restage the action for the current shot length and set basisSeconds on the opening cue.");
+        let lastOnset = -1;
         let last = -1, previous;
         const rows2 = card.visual?.guideFrames ?? [];
         for (const [index, m2] of card.moments.entries()) {
@@ -101610,7 +101615,18 @@ var require_shot_moments = __commonJS({
             issue2("moment_invalid", "give each moment its own ID, a known beat, a visible state and one opening at the start.", m2?.id);
             continue;
           }
-          if (pictureClock(m2.visible) || pictureClock(m2.caption))
+          const cue = m2.actionCue;
+          if (timedAction) {
+            const at2 = cue?.atSeconds;
+            if (!Number.isFinite(at2) || (index === 0 ? at2 !== 0 : at2 <= lastOnset) || index && cue?.basisSeconds !== void 0)
+              issue2("action_cue_order", "start the first action at zero and give every later action an increasing onset. Put the duration basis only on the first.", m2.id);
+            else if (at2 >= basis)
+              issue2("action_cue_duration", "place the onset of " + m2.id + " before the shot ends.", m2.id);
+            lastOnset = at2;
+          }
+          if (cue && !timedAction && !text5(cue.response) && !text5(cue.consequence))
+            issue2("action_cue_empty", "describe a response or lasting consequence, or omit the cue.", m2.id);
+          if (pictureClock(m2.visible) || pictureClock(m2.caption) || pictureClock(cue?.response) || pictureClock(cue?.consequence))
             issue2("moment_clock", "describe the visible state in order and leave out picture times.", m2.id);
           ids2.add(m2.id);
           const state = signature(m2.visible);
@@ -102766,7 +102782,7 @@ var require_action_exchanges = __commonJS({
           ...[scene?.videoDirection, ...(scene?.parts ?? []).map((part) => part?.videoDirection)].flatMap((direction) => [direction?.emotion, direction?.action, direction?.sound, direction?.prompt, ...continuity(direction)]),
           ...cards.filter(main2).flatMap((card) => [
             card.videoDirection?.prompt,
-            ...(card.moments ?? []).map((m2) => m2?.visible),
+            ...(card.moments ?? []).flatMap((m2) => [m2?.visible, m2?.actionCue?.response, m2?.actionCue?.consequence]),
             card.shot?.videoDesign?.action,
             card.shot?.videoDesign?.before,
             card.shot?.videoDesign?.after,
@@ -102779,10 +102795,18 @@ var require_action_exchanges = __commonJS({
           ])
         ].filter((value2) => typeof value2 === "string" && value2.trim());
       }
+      const continuousLead = "Dynamic, fast-paced action in real time. Vary the rhythm with each change of balance. Carry the visible reaction and follow-through into the next movement, keeping changes in position and distance.";
       function actionLead(scene) {
         const d = scene?.videoDirection;
         if (!d || d.actionPace === "authored" || d.actionKind === "stillness" || !(d.actionPace === "continuous" || d.actionKind === "directed" || staged(scene))) return "";
-        return "Dynamic, fast-paced action in real time. Every blocked strike or parry rebounds explosively into the next attack with zero pause\u2014chain committed footwork, full torso torque, heavy weapon momentum, and full follow-through arcs continuously from contact into the next move through the final frame.";
+        return continuousLead;
+      }
+      const legacyLead = "Dynamic, fast-paced action in real time. Every blocked strike or parry rebounds explosively into the next attack with zero pause\u2014chain committed footwork, full torso torque, heavy weapon momentum, and full follow-through arcs continuously from contact into the next move through the final frame.";
+      function bindActionLead(scene, prompt, legacy = false, authored = false) {
+        const lead = authored ? "" : actionLead(scene);
+        if (legacy) return lead && !prompt.includes(legacyLead) ? legacyLead + "\n" + prompt : prompt;
+        const body = prompt.split("\n").filter((line) => line.trim() !== legacyLead && (lead || line.trim() !== continuousLead)).join("\n");
+        return lead && !body.includes(lead) ? lead + "\n" + body : body;
       }
       function paceConflict(scene, words) {
         if (!actionLead(scene)) return false;
@@ -102885,10 +102909,20 @@ var require_action_exchanges = __commonJS({
           const words = actionWords(directionTexts(scene, cards));
           if (words.length) lines.push(`Scene ${scene.no} is declared without staged action and describes ${quoted(words)}. Its impact and reaction reach the video model as words only.`);
         }
-        if (actionLead(scene)) {
+        if (actionLead(scene) || scene?.videoDirection?.actionPace === "authored") {
           for (const card of cards.filter(main2)) {
             const m2 = card.moments ?? [];
             const dur = typeof card.duration === "number" && card.duration > 0 ? card.duration : 6;
+            for (const [i2, moment] of m2.entries()) {
+              if (/\b(?:zero pause|at (?:top|maximum) speed throughout)\b/i.test(prose(moment.visible ?? "")))
+                lines.push("action_tempo_review: " + card.id + "/" + moment.id + " prescribes uniform speed. Check that the reaction and the next change of pace remain visible.");
+              const cue = moment.actionCue;
+              const window2 = moment.readWindow;
+              const span = cue?.atSeconds != null ? (m2[i2 + 1]?.actionCue?.atSeconds ?? dur) - cue.atSeconds : window2 ? window2.end - window2.start : 0;
+              if (m2.length >= 3 && span >= 3 && span > dur / 3 && !cue?.response && !cue?.consequence)
+                lines.push("action_gap: " + card.id + "/" + moment.id + " spans " + Number(span.toFixed(3)) + "s. Check what changes for the other subject and what persists. Keep a deliberate hold if motivated.");
+            }
+            if (!actionLead(scene)) continue;
             const changes = new Set(
               m2.map((item) => planned(scene).find((b) => b.key === item.beatKey)).filter((b) => b?.action?.phase === "change").map((b) => b.action.exchange)
             ).size;
@@ -102905,6 +102939,7 @@ var require_action_exchanges = __commonJS({
       }
       const api2 = {
         actionLead,
+        bindActionLead,
         paceConflict,
         eventKinds,
         conflicts,
@@ -109159,7 +109194,7 @@ var require_measure_motion = __commonJS({
     function summarize(frames2) {
       if (!frames2.length) return { samples: 0, seconds: 0, mean: 0, frozenShare: 1, longestStillSeconds: 0, onsetSeconds: null };
       const step = 1 / SAMPLE_FPS;
-      let sum = 0, frozen = 0, run2 = 0, longest = 0, onset = null;
+      let sum = 0, frozen = 0, run2 = 0, longest = 0, onset2 = null;
       for (const f3 of frames2) {
         sum += f3.diff;
         if (f3.diff < STILL_DIFF) {
@@ -109167,7 +109202,7 @@ var require_measure_motion = __commonJS({
           run2 += 1;
           longest = Math.max(longest, run2);
         } else run2 = 0;
-        if (onset === null && f3.diff >= MOVE_DIFF) onset = f3.time;
+        if (onset2 === null && f3.diff >= MOVE_DIFF) onset2 = f3.time;
       }
       return {
         samples: frames2.length,
@@ -109175,7 +109210,7 @@ var require_measure_motion = __commonJS({
         mean: round2(sum / frames2.length),
         frozenShare: round2(frozen / frames2.length),
         longestStillSeconds: round2(longest * step),
-        onsetSeconds: onset === null ? null : round2(onset)
+        onsetSeconds: onset2 === null ? null : round2(onset2)
       };
     }
     function measure(file3, window2) {
@@ -133964,6 +133999,12 @@ var momentSchema = external_exports.object({
   id,
   beatKey: external_exports.string().trim().min(1),
   atFrame: external_exports.number().int().nonnegative().nullable().optional().describe("Optional Blender preview sample. Omit it for ordered descriptions. Never a model time constraint."),
+  actionCue: external_exports.object({
+    basisSeconds: external_exports.number().finite().positive().optional().describe("Opening cue only. Set to the rehearsed shot duration when using atSeconds on every moment. Restage after a duration change."),
+    atSeconds: external_exports.number().finite().nonnegative().optional().describe("Approximate action onset in the untrimmed shot. Omit for relative order. This never schedules a picture."),
+    response: external_exports.string().trim().min(1).optional().describe("Visible response while this event unfolds, including who notices the change."),
+    consequence: external_exports.string().trim().min(1).optional().describe("Observable change that persists into the next event or the closing view.")
+  }).strict().optional().describe("For directed action, keep the cause in visible and its response and lasting result here. Write each event once."),
   visible: external_exports.string().trim().min(1).describe("The visible action or physical rebound chain at this beat in English, in the same continuous view (for physical action, write concrete limb, footwork, weapon-rebound and follow-through mechanics connecting straight into the next beat rather than a static frozen pose)."),
   pictureNeed: external_exports.enum(["opening", "required", "optional", "none"]),
   caption: external_exports.string().trim().min(1).optional().describe("Short local-language description below this reference, in performance order."),
@@ -133994,7 +134035,49 @@ function momentLayouts(card) {
   const layouts = guideLayouts(card);
   return new Map((card.visual?.guideFrames ?? []).flatMap((g, i2) => layouts[i2] && g.momentIds?.length ? [[g.momentIds[0], layouts[i2]]] : []));
 }
-function orderedStates(card, labelFor, localPoses = false) {
+function performanceText(moment, layout) {
+  const parts = [moment.visible];
+  if (layout) parts.push(layout);
+  for (const cue of [moment.actionCue?.response, moment.actionCue?.consequence])
+    if (cue && !parts.includes(cue)) parts.push(cue);
+  return parts.join(" ");
+}
+function onset(moment) {
+  const at2 = moment.actionCue?.atSeconds;
+  return at2 == null ? "" : "Action at about " + at2 + "s.\n";
+}
+function containsDirection(words, cue) {
+  const target = cue.trim().replace(/\s+/g, " ");
+  if (!target) return false;
+  let at2 = words.indexOf(target);
+  while (at2 >= 0) {
+    const before = words[at2 - 1], after = words[at2 + target.length];
+    if ((!before || !/[\p{L}\p{N}_]/u.test(before)) && (!after || /[.!?。！？]$/u.test(target) || /^[.!?。！？]/u.test(after))) return true;
+    at2 = words.indexOf(target, at2 + 1);
+  }
+  return false;
+}
+function actionDraftIssue(card, scene, draft) {
+  const moments = card.moments;
+  if (!moments?.length) return;
+  const structured = moments.some((m2) => m2.actionCue);
+  const d = scene.videoDirection;
+  if (!structured && !d?.stagedAction && !d?.actionPace && d?.actionKind !== "directed") return;
+  const script = (card.narration ?? []).map((line) => line.tts ?? "");
+  const prose = promptSpans(draft, script).map((p) => p.quoted ? " " : p.text).join("").replace(/^\s*\[Storyboard camera\].*\[\/Storyboard camera\]\s*$/gm, "").split(guideHeading)[0];
+  const ranges = prose.match(/(?:^|[.!?]\s+)[ \t]*(?:at )?[[(]?(?:\d+(?:\.\d+)?s?\s*[-–—]\s*\d+(?:\.\d+)?\s*(?:s|sec|seconds?)\b|\d+:\d\d\s*[-–—]\s*\d+:\d\d)(?:[\])]\s*|\s*[:,–—-])/gim);
+  if (ranges && ranges.length > 1)
+    return "action_timeline_conflict: " + card.id + " has a second timeline. Put action timing in moments[].actionCue and keep only camera, style, sound and dialogue in the draft.";
+  if (!structured) return;
+  const normalized2 = prose.replace(/\s+/g, " ").trim();
+  for (const m2 of moments) {
+    for (const cue of [m2.visible, m2.actionCue?.response, m2.actionCue?.consequence]) {
+      if (cue && containsDirection(normalized2, cue))
+        return "action_repeated: " + card.id + "/" + m2.id + " already supplies this direction. Remove the repeated sentence from the draft.";
+    }
+  }
+}
+function orderedStates(card, labelFor, localPoses = false, tempoHints = false) {
   const layouts = momentLayouts(card);
   return guideHeading + (card.moments ?? []).map((moment, i2) => {
     const label = labelFor?.(moment.id);
@@ -134002,7 +134085,7 @@ function orderedStates(card, labelFor, localPoses = false) {
       throw new Error("moment_image_unbound: " + card.id + "/" + moment.id);
     const role2 = label && moment.referenceUse === "pose" ? " (pose only, keep the opening camera and setting)" : "";
     const layout = layouts.get(moment.id);
-    return (i2 ? "Then " : "Open on ") + (label ? label + role2 + " " : "") + moment.visible + (layout ? " " + layout : "");
+    return (tempoHints ? onset(moment) : "") + (i2 ? "Then " : "Open on ") + (label ? label + role2 + " " : "") + performanceText(moment, layout);
   }).join(" ");
 }
 function directionText(card) {
@@ -134019,7 +134102,8 @@ function missingShotDirections(card, prompt) {
   const direction = directionText(card);
   const normalize2 = (text5) => direction(text5).trim().replace(/\s+/g, " ");
   const words = normalize2(prompt);
-  const missing = (cue) => cue && !words.includes(normalize2(cue));
+  const structured = card.moments?.some((m2) => m2.actionCue);
+  const missing = (cue) => cue && !(structured ? containsDirection(words, normalize2(cue)) : words.includes(normalize2(cue)));
   const cues = [];
   if (design?.action && design.action !== "Play the described actions in order." && missing(design.action))
     cues.push("Action: " + design.action);
@@ -134029,6 +134113,12 @@ function missingShotDirections(card, prompt) {
 }
 function completeShotDirection(card, prompt) {
   return [prompt, ...missingShotDirections(card, prompt)].join("\n");
+}
+function checkActionDraft(card, scene, prompt) {
+  const issue2 = actionDraftIssue(card, scene, prompt);
+  if (issue2) throw new Error(issue2);
+  if (card.moments?.some((m2) => m2.actionCue))
+    requireRevisedDirection(card, prompt + "\n" + orderedStates(card));
 }
 function requireRevisedDirection(card, prompt) {
   if (missingShotDirections(card, prompt).length)
@@ -134042,7 +134132,7 @@ function checkContinuousPrompt(prompt, script) {
     throw new Error("shot_setup_change: a single camera run cannot instruct the video model to cut to another shot.");
   checkSpeechInstructions(prose, script);
 }
-function checkOrderedStates(card, prompt) {
+function checkOrderedStates(card, prompt, tempoHints = false) {
   const direction = directionText(card);
   const parts = direction(prompt).split(guideHeading);
   if (parts.length !== 2)
@@ -134050,7 +134140,13 @@ function checkOrderedStates(card, prompt) {
   let rest = parts[1];
   const layouts = momentLayouts(card);
   for (const moment of card.moments ?? []) {
-    const visible = direction([moment.visible, layouts.get(moment.id)].filter(Boolean).join(" "));
+    const hint = tempoHints && onset(moment);
+    if (hint) {
+      const at2 = rest.indexOf(hint);
+      if (at2 < 0) throw new Error("action_cue_stale: missing onset for " + moment.id);
+      rest = rest.slice(at2 + hint.length);
+    }
+    const visible = direction(performanceText(moment, layouts.get(moment.id)));
     const offset = rest.indexOf(visible);
     if (offset < 0)
       throw new Error("moment_order: the video adapter lost or reordered " + card.id + "/" + moment.id);
@@ -134191,7 +134287,7 @@ function bindShotDraft(board, card, prior, before) {
   } else {
     const basis = shotAssignment(board, card.scene, card.id);
     if (prior?.videoDirection?.prompt && prior.scene && before && shotComposition().composed(before) && (prior.videoPromptBasis ?? shotAssignment(before, prior.scene, prior.id)) !== basis)
-      requireRevisedDirection(card, prompt);
+      requireRevisedDirection(card, card.moments.some((m2) => m2.actionCue) ? prompt + "\n" + orderedStates(card) : prompt);
     card.videoPromptBasis = basis;
   }
 }
@@ -138485,7 +138581,7 @@ import * as path18 from "node:path";
 // package.json
 var package_default = {
   name: "@zeans/social-flow-mcp-server",
-  version: "0.136.2",
+  version: "0.136.3",
   license: "Apache-2.0",
   description: "Built-in MCP server for the social-flow plugin \u2014 direct SNS publishing (Threads\xB7Instagram\xB7Facebook\xB7YouTube) + research search (5 SerpApi tools\xB7SNS issue scout\xB78 Naver Open API types) + image\xB7video\xB7voice\xB7music generation (OpenAI GPT Image\xB7Veo 3.1\xB7Seedance\xB7Gemini TTS\xB7ElevenLabs\xB7Lyria\xB7Suno) + optional on-device MLX Core / mlx-serve (mlx_*)",
   type: "module",
@@ -150210,10 +150306,10 @@ function promptHolder(before, after, sceneNo, part) {
   const holder = part && part !== "A" ? scene.parts?.[part.charCodeAt(0) - 66] : scene;
   return { scene, cards, holder, prior: holder && "from" in holder ? previous?.parts?.find((p) => p.from === holder.from) : previous };
 }
-function bindScenePrompt(scene, cards, plan2, prompt) {
+function bindScenePrompt(scene, cards, plan2, prompt, legacyPace = false) {
   if (plan2.issue) throw new Error(plan2.issue);
-  const pace = actionExchanges2().actionLead(scene);
-  const draft = pace && !prompt.includes(pace) ? pace + "\n" + prompt : prompt;
+  const authored = cards.some((c) => c.moments?.some((m2) => m2.actionCue));
+  const draft = actionExchanges2().bindActionLead(scene, prompt, legacyPace, authored);
   const bound = sceneVideoDirectionSchema.shape.prompt.unwrap().parse(bindDraftCamera(draft, plan2.shots));
   assertCameraPrompt(scene, cards, bound, plan2.part);
   if (cards.length === 1 && cards[0].moments?.length)
@@ -154687,12 +154783,20 @@ function readPrompts({ episode }) {
       ...(shot.visual?.guideFrames ?? []).flatMap((guide, i2) => guide.prompt ? [{ id: shot.id, guideFrame: i2 + 1, prompt: guide.prompt }] : [])
     ]),
     // One prompt per model call: a scene and its parts, or each shot of a shot-video board.
-    videoPrompts: videoPromptScope === "shot" ? videoCameraPlans.filter((plan2) => !grouped.has(plan2.part)).map((plan2) => ({
-      sceneNo: plan2.sceneNo,
-      part: plan2.part,
-      ...staleShotPrompt(win, plan2.sceneNo, plan2.part) ? { refreshRequired: true } : {},
-      prompt: promptHolder(win, win, plan2.sceneNo, plan2.part).holder?.videoDirection?.prompt ?? null
-    })) : videoScenes.flatMap((scene) => [
+    videoPrompts: videoPromptScope === "shot" ? videoCameraPlans.filter((plan2) => !grouped.has(plan2.part)).map((plan2) => {
+      const { cards, scene, holder } = promptHolder(win, win, plan2.sceneNo, plan2.part);
+      const prompt = holder?.videoDirection?.prompt ?? null;
+      const issue2 = cards[0] && actionDraftIssue(cards[0], scene, prompt ?? "");
+      const actionCues = cards[0]?.moments?.filter((m2) => m2.actionCue).map((m2) => ({ id: m2.id, visible: m2.visible, ...m2.actionCue }));
+      return {
+        sceneNo: plan2.sceneNo,
+        part: plan2.part,
+        ...issue2 ? { actionDraftIssue: issue2 } : {},
+        ...actionCues?.length ? { actionCues } : {},
+        ...staleShotPrompt(win, plan2.sceneNo, plan2.part) ? { refreshRequired: true } : {},
+        prompt
+      };
+    }) : videoScenes.flatMap((scene) => [
       { sceneNo: scene.no, prompt: scene.videoDirection?.prompt ?? null },
       ...(scene.parts ?? []).map((part, i2) => ({ sceneNo: scene.no, part: String.fromCharCode(66 + i2), prompt: part.videoDirection?.prompt ?? null }))
     ])
@@ -154725,11 +154829,12 @@ function writePrompts(input2) {
     if (shotOwned && (!part || !holder || !plan2)) throw new Error("scene_shot_required: on this board a video prompt belongs to one shot. Set part to the id of a generated shot of scene " + sceneNo + " (" + cameraParts.filter((row) => row.sceneNo === sceneNo).map((row) => row.part).join(", ") + ").");
     if (!holder || !plan2 || !shotOwned && part && !scene.parts?.length) throw new Error("Unknown scene part " + key);
     if (holder === scene && !scene.videoDirection) throw new Error("Set the scene video direction with storyboard_scene before its prompt");
+    if (shotOwned) checkActionDraft(cards[0], scene, prompt);
     const draft = bindScenePrompt(scene, cards, plan2, prompt);
     if (shotOwned && staleShotPrompt(win, sceneNo, part)) {
       if (draft === holder.videoDirection?.prompt)
         throw new Error("shot_prompt_stale: revise the draft to reflect the new direction for " + part);
-      requireRevisedDirection(cards[0], draft);
+      if (!cards[0].moments?.some((m2) => m2.actionCue)) requireRevisedDirection(cards[0], draft);
     }
     holder.videoDirection = { ...holder.videoDirection, prompt: draft };
     if (shotOwned) bindShotDraft(win, cards[0]);
@@ -157329,7 +157434,7 @@ function checkMedia(card, scene, blockers) {
   if (card.visual?.motionReferencePaths || card.visual?.sourceVideoPath || card.visual?.dance)
     blockers.add("motion_reference_unsupported");
 }
-function previewPrompt(card, scene, template, plan2, inputs2, turns, blockers, localBlocking = false) {
+function previewPrompt(card, scene, template, plan2, inputs2, turns, blockers, localBlocking = false, legacy = false) {
   if (!template.trim()) {
     blockers.add("prompt_required");
     return null;
@@ -157338,7 +157443,7 @@ function previewPrompt(card, scene, template, plan2, inputs2, turns, blockers, l
   const script = turns.map((t2) => t2.words);
   try {
     if (!plan2) throw new Error("camera_plan_unverified");
-    prompt = bindScenePrompt(scene, [card], plan2, template);
+    prompt = bindScenePrompt(scene, [card], plan2, template, legacy);
   } catch (e2) {
     blockers.add(code(e2, "prompt_camera_unverified"));
   }
@@ -157350,10 +157455,10 @@ function previewPrompt(card, scene, template, plan2, inputs2, turns, blockers, l
           if (moment?.pictureNeed === "opening") return "Start";
           const row = inputs2.find((i2) => i2.role === "guide" && Array.isArray(i2.detail?.momentIds) && i2.detail.momentIds.includes(id4));
           return row && "{" + row.slot + "}";
-        }, localBlocking);
+        }, localBlocking, true);
         prompt += "\n" + states;
       }
-      checkOrderedStates(card, prompt);
+      checkOrderedStates(card, prompt, true);
       checkContinuousPrompt(prompt, script);
     } catch (e2) {
       blockers.add(code(e2, "prompt_moments_unverified"));
@@ -157392,19 +157497,22 @@ function previewPrompt(card, scene, template, plan2, inputs2, turns, blockers, l
     text5(span.text.slice(offset));
   }
   if (nodes.some((n) => n.kind === "text" && !/^["“「]/.test(n.text) && /[{}]/.test(n.text))) blockers.add("placeholder_unresolved");
+  const startMentions = nodes.filter((n) => n.kind === "mention" && n.label === "Start").length;
+  if (!legacy && startMentions + Number(prompt.includes(guideHeading + "Open on Start ") || prompt.includes("\nOpen on Start ")) > 1)
+    blockers.add("start_duplicate");
   if (next !== turns.length) blockers.add("turn_missing");
   const rendered = nodes.map((n) => n.kind === "mention" ? n.label : n.text).join("");
   if (card.moments?.length) {
     try {
       checkContinuousPrompt(rendered, script);
-      checkOrderedStates(card, rendered);
+      checkOrderedStates(card, rendered, true);
     } catch (e2) {
       blockers.add(code(e2, "prompt_moments_unverified"));
     }
   }
   return { template, nodes, rendered };
 }
-function prepareFlow(args, localBlocking = false) {
+function prepareFlow(args, localBlocking = false, legacy = false) {
   const query = inspect.parse(args);
   const files3 = localSources(query.episode);
   const file3 = join22(files3.directory, "scenes.js");
@@ -157508,14 +157616,21 @@ function prepareFlow(args, localBlocking = false) {
         }
       }
       const plan2 = plans.find((p) => p.sceneNo === scene.no && p.part === part);
-      const prompt = previewPrompt(card, owner, direction?.prompt ?? "", plan2, inputs2, turns, blockers, localBlocking);
+      const prompt = previewPrompt(card, owner, direction?.prompt ?? "", plan2, inputs2, turns, blockers, localBlocking, legacy);
       if (prompt && heights.length > 1) {
         const text5 = "Scale reference: " + heights.map((h2) => h2.id + " " + h2.cm + " cm").join(", ") + ". Let perspective shift naturally with lunges, closing distance and posture.";
         prompt.nodes.push({ kind: "text", text: "\n" + text5 });
         prompt.rendered = prompt.rendered + "\n" + text5;
       }
+      const issue2 = !legacy && actionDraftIssue(card, owner, direction?.prompt ?? "");
+      if (issue2) blockers.add(issue2.split(":")[0]);
+      const authoredAction = !legacy && (owner.videoDirection?.actionPace === "authored" || card.moments?.some((m2) => m2.actionCue));
+      const basis = card.moments?.[0]?.actionCue?.basisSeconds;
       const detail = {
         ...base2,
+        ...authoredAction ? { authoredAction } : {},
+        ...issue2 ? { actionDraftIssue: issue2 } : {},
+        ...basis ? { actionBasis: basis } : {},
         openingRequirement: "exact_start",
         operation: "frames",
         requiresIngredients: extra || !!turns.length,
@@ -157761,9 +157876,9 @@ function sheetPlan(files3, state) {
     destination: binding ? { project: binding.project, name: binding.name } : null
   };
 }
-function manifest(input2, binding, state) {
+function manifest(input2, binding, state, legacy = false) {
   const { episode, sceneNo, part, mode, aspect: aspect3, resolution: resolution3, seconds: seconds2 } = input2;
-  const report = prepareFlow({ action: "inspect", episode, sceneNo, part }, input2.noPreviz === true && (mode === "ingredients" || mode === "frames"));
+  const report = prepareFlow({ action: "inspect", episode, sceneNo, part }, input2.noPreviz === true && (mode === "ingredients" || mode === "frames"), legacy);
   const images = /* @__PURE__ */ new Map();
   const failures = /* @__PURE__ */ new Set();
   const voices = [];
@@ -157797,6 +157912,8 @@ function manifest(input2, binding, state) {
   const single = report.units.length === 1 && !("shots" in first) ? first : void 0;
   if (!single) failures.add("single_unit_required");
   if (report.savedSpeechEngine !== "none") failures.add("native_speech_engine_required");
+  if (single?.actionBasis && seconds2 > Math.max(3, Math.ceil(single.actionBasis + (single.length?.handleSeconds ?? 0) - 1e-6)))
+    failures.add("action_cue_stale");
   const clock = single?.length;
   if (!clock || clock.handleSeconds === null) failures.add("duration_unverified");
   else {
@@ -157864,7 +157981,7 @@ function manifest(input2, binding, state) {
     return node.label;
   }).join("").replace(/\[Storyboard camera\]\s*/g, "").replace(/\s*\[\/Storyboard camera\]/g, "").replace(/ {2,}/g, " ") ?? "";
   const hasEnd = mode === "frames" && items.length === 2 && items[1]?.uses.some((u) => u.role === "end");
-  if (embedded.length) text5 = (hasEnd ? "Animate directly from Start into End in one continuous real-time take. Only the existing subjects appear; keep their clothing, weapons, and environment unchanged.\n" : "Begin on the supplied Start frame and immediately break into dynamic real-time motion. Only the existing subjects appear; keep their clothing, weapons, and environment unchanged.\n") + text5;
+  if (embedded.length) text5 = (hasEnd ? "Animate directly from Start into End in one continuous real-time take. Only the existing subjects appear; keep their clothing, weapons, and environment unchanged.\n" : single?.authoredAction ? "Begin on the supplied Start frame and follow the authored rhythm. Keep the existing subjects, clothing, props and environment unchanged.\n" : "Begin on the supplied Start frame and immediately break into dynamic real-time motion. Only the existing subjects appear; keep their clothing, weapons, and environment unchanged.\n") + text5;
   else if (hasEnd) text5 = "Animate directly from Start into End in one continuous real-time take.\n" + text5;
   if (mode === "ingredients" && prompt) {
     const body = prompt.nodes.map((node) => {
@@ -157876,8 +157993,9 @@ function manifest(input2, binding, state) {
       if (ref < 0) failures.add("unmapped_reference");
       return items[ref] === motion ? "Video 1" : "Image " + (ref + 1);
     }).join("").replace(/\[Storyboard camera\]\s*/g, "").replace(/\s*\[\/Storyboard camera\]/g, "").replace("Open on Start ", "Open on Image 1 ").replace(/ {2,}/g, " ");
+    const rhythm = legacy ? "Drive fast, committed, overlapping momentum continuously through every beat." : "Respect the authored rhythm and carry each visible change into the next beat.";
     text5 = [
-      storyImages ? "Use Images 1 through " + storyImages.length + " as visual continuity anchors in one continuous real-time action take. Drive fast, committed, overlapping momentum continuously through every beat." : "Use Image 1 as the composition guide. Preserve the following references in attachment order.",
+      storyImages ? "Use Images 1 through " + storyImages.length + " as visual continuity anchors in one continuous real-time action take. " + rhythm : "Use Image 1 as the composition guide. Preserve the following references in attachment order.",
       ...labels,
       body
     ].join("\n");
@@ -157923,6 +158041,7 @@ function manifest(input2, binding, state) {
     prompt: text5,
     sourceShotIds: first.sourceIds,
     sourceBeatKeys: first.beatKeys,
+    ...single?.actionDraftIssue ? { actionDraftIssue: single.actionDraftIssue } : {},
     shotIds: first.shotIds,
     sceneNo: first.sceneNo,
     part: first.part,
@@ -158174,7 +158293,10 @@ async function flowSession(raw, drive = runEgo) {
     check2(job.bindingHash === routingHash(binding), "project_changed");
     const { phase, planId, resultId, reason, output: output2, ...signed } = job;
     check2(job.source.episode === episode && job.source.requestId === job.requestId && routingHash(signed) === planId && hex.safeParse(planId).success, "plan_invalid");
-    const plan2 = manifest(job.source, binding, state);
+    const current = manifest(job.source, binding, state);
+    const legacy = (input2.action === "observe" || input2.action === "download") && current.manifest !== job.manifest;
+    const plan2 = legacy ? manifest(job.source, binding, state, true) : current;
+    if (legacy) check2(plan2.manifest === job.manifest, "manifest_changed");
     const payload = { ...plan2.settings, items: plan2.items, prompt: plan2.prompt, approved: job.proof, resultId: job.resultId };
     if (input2.action === "download") {
       check2(job.phase === "candidate" && job.resultId === input2.resultId, "result_unconfirmed");
@@ -158189,7 +158311,7 @@ async function flowSession(raw, drive = runEgo) {
           const digest8 = sha3(fs24.readFileSync(incoming));
           await verifyMedia(plan2, incoming);
           check2(!fs24.existsSync(stop) && sha3(fs24.readFileSync(incoming)) === digest8, "transfer_changed");
-          verifyPlan(manifest(job.source, binding, state), job.source);
+          verifyPlan(manifest(job.source, binding, state, legacy), job.source);
           atomicJson(target + ".download.json", { id: job.resultId, planId: job.planId, sha256: digest8 });
           fs24.linkSync(incoming, target);
         }
@@ -178408,7 +178530,7 @@ ROUTES.music_status = async (args) => args?.action === "resume" ? resumeMusic2(a
 // src/index.ts
 import { readFileSync as readFinalRequest } from "node:fs";
 var server = new Server(
-  { name: "social-flow", version: "0.136.2" },
+  { name: "social-flow", version: "0.136.3" },
   { capabilities: { tools: {} }, instructions: SERVER_INSTRUCTIONS }
 );
 server.setRequestHandler(ListToolsRequestSchema, async () => {

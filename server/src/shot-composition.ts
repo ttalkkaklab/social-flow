@@ -34,6 +34,12 @@ export const momentIdsSchema = z.array(id).length(1);
 export const momentSchema = z.object({
   id, beatKey:z.string().trim().min(1),
   atFrame:z.number().int().nonnegative().nullable().optional().describe('Optional Blender preview sample. Omit it for ordered descriptions. Never a model time constraint.'),
+  actionCue:z.object({
+    basisSeconds:z.number().finite().positive().optional().describe('Opening cue only. Set to the rehearsed shot duration when using atSeconds on every moment. Restage after a duration change.'),
+    atSeconds:z.number().finite().nonnegative().optional().describe('Approximate action onset in the untrimmed shot. Omit for relative order. This never schedules a picture.'),
+    response:z.string().trim().min(1).optional().describe('Visible response while this event unfolds, including who notices the change.'),
+    consequence:z.string().trim().min(1).optional().describe('Observable change that persists into the next event or the closing view.'),
+  }).strict().optional().describe('For directed action, keep the cause in visible and its response and lasting result here. Write each event once.'),
   visible:z.string().trim().min(1).describe('The visible action or physical rebound chain at this beat in English, in the same continuous view (for physical action, write concrete limb, footwork, weapon-rebound and follow-through mechanics connecting straight into the next beat rather than a static frozen pose).'),
   pictureNeed:z.enum(['opening','required','optional','none']),
   caption:z.string().trim().min(1).optional().describe('Short local-language description below this reference, in performance order.'),
@@ -70,8 +76,60 @@ function momentLayouts(card:Shot) {
     layouts[i] && g.momentIds?.length ? [[g.momentIds[0], layouts[i]] as const] : []));
 }
 
+type Moment = NonNullable<Shot['moments']>[number];
+
+function performanceText(moment:Moment, layout?:string) {
+  const parts = [moment.visible];
+  if (layout) parts.push(layout);
+  for (const cue of [moment.actionCue?.response,moment.actionCue?.consequence])
+    if (cue && !parts.includes(cue)) parts.push(cue);
+  return parts.join(' ');
+}
+
+function onset(moment:Moment) {
+  const at = moment.actionCue?.atSeconds;
+  return at == null ? '' : 'Action at about ' + at + 's.\n';
+}
+
+// An incomplete phrase inside another sentence does not establish the requested action.
+function containsDirection(words:string, cue:string) {
+  const target=cue.trim().replace(/\s+/g,' ');
+  if (!target) return false;
+  let at=words.indexOf(target);
+  while (at>=0) {
+    const before=words[at-1], after=words[at+target.length];
+    if ((!before || !/[\p{L}\p{N}_]/u.test(before)) &&
+        (!after || /[.!?。！？]$/u.test(target) || /^[.!?。！？]/u.test(after))) return true;
+    at=words.indexOf(target,at+1);
+  }
+  return false;
+}
+
+// Only inspect author prose. A script line, sign or camera annotation is not another timeline.
+export function actionDraftIssue(card:Shot, scene:Scene, draft:string) {
+  const moments=card.moments;
+  if (!moments?.length) return;
+  const structured=moments.some(m=>m.actionCue);
+  const d=scene.videoDirection;
+  if (!structured && !d?.stagedAction && !d?.actionPace && d?.actionKind!=='directed') return;
+  const script=(card.narration ?? []).map(line=>line.tts ?? '');
+  const prose=promptSpans(draft,script).map(p=>p.quoted?' ':p.text).join('')
+    .replace(/^\s*\[Storyboard camera\].*\[\/Storyboard camera\]\s*$/gm,'').split(guideHeading)[0];
+  const ranges=prose.match(/(?:^|[.!?]\s+)[ \t]*(?:at )?[[(]?(?:\d+(?:\.\d+)?s?\s*[-–—]\s*\d+(?:\.\d+)?\s*(?:s|sec|seconds?)\b|\d+:\d\d\s*[-–—]\s*\d+:\d\d)(?:[\])]\s*|\s*[:,–—-])/gim);
+  if (ranges && ranges.length>1)
+    return 'action_timeline_conflict: ' + card.id + ' has a second timeline. Put action timing in moments[].actionCue and keep only camera, style, sound and dialogue in the draft.';
+  if (!structured) return;
+  const normalized=prose.replace(/\s+/g,' ').trim();
+  for (const m of moments) {
+    for (const cue of [m.visible,m.actionCue?.response,m.actionCue?.consequence]) {
+      if (cue && containsDirection(normalized,cue))
+        return 'action_repeated: ' + card.id + '/' + m.id + ' already supplies this direction. Remove the repeated sentence from the draft.';
+    }
+  }
+}
+
 /** A performance cue survives even when it uses no picture and the author supplies a separate action. */
-export function orderedStates(card:Shot, labelFor?:(id:string)=>string|undefined, localPoses=false) {
+export function orderedStates(card:Shot, labelFor?:(id:string)=>string|undefined, localPoses=false, tempoHints=false) {
   const layouts = momentLayouts(card);
   return guideHeading + (card.moments ?? []).map((moment,i) => {
     const label = labelFor?.(moment.id);
@@ -79,7 +137,7 @@ export function orderedStates(card:Shot, labelFor?:(id:string)=>string|undefined
       throw new Error('moment_image_unbound: ' + card.id + '/' + moment.id);
     const role = label && moment.referenceUse === 'pose' ? ' (pose only, keep the opening camera and setting)' : '';
     const layout = layouts.get(moment.id);
-    return (i ? 'Then ' : 'Open on ') + (label ? label + role + ' ' : '') + moment.visible + (layout ? ' ' + layout : '');
+    return (tempoHints ? onset(moment) : '') + (i ? 'Then ' : 'Open on ') + (label ? label + role + ' ' : '') + performanceText(moment,layout);
   }).join(' ');
 }
 
@@ -102,7 +160,8 @@ function missingShotDirections(card:Shot, prompt:string) {
   const direction = directionText(card);
   const normalize = (text:string) => direction(text).trim().replace(/\s+/g,' ');
   const words = normalize(prompt);
-  const missing = (cue?:string) => cue && !words.includes(normalize(cue));
+  const structured=card.moments?.some(m=>m.actionCue);
+  const missing = (cue?:string) => cue && !(structured ? containsDirection(words,normalize(cue)) : words.includes(normalize(cue)));
   const cues:string[] = [];
   if (design?.action && design.action !== 'Play the described actions in order.' && missing(design.action))
     cues.push('Action: ' + design.action);
@@ -113,6 +172,15 @@ function missingShotDirections(card:Shot, prompt:string) {
 
 export function completeShotDirection(card:Shot, prompt:string) {
   return [prompt,...missingShotDirections(card,prompt)].join('\n');
+}
+
+// On a revised structured shot, the adapter supplies the approved action and ending.
+// Validate them against the combined text without asking the writer to repeat them.
+export function checkActionDraft(card:Shot, scene:Scene, prompt:string) {
+  const issue = actionDraftIssue(card,scene,prompt);
+  if (issue) throw new Error(issue);
+  if (card.moments?.some(m=>m.actionCue))
+    requireRevisedDirection(card,prompt+'\n'+orderedStates(card));
 }
 
 export function requireRevisedDirection(card:Shot, prompt:string) {
@@ -131,7 +199,7 @@ export function checkContinuousPrompt(prompt:string, script:readonly string[]) {
   checkSpeechInstructions(prose,script);
 }
 
-export function checkOrderedStates(card:Shot, prompt:string) {
+export function checkOrderedStates(card:Shot, prompt:string, tempoHints=false) {
   const direction = directionText(card);
   const parts = direction(prompt).split(guideHeading);
   if (parts.length !== 2)
@@ -139,7 +207,13 @@ export function checkOrderedStates(card:Shot, prompt:string) {
   let rest = parts[1];
   const layouts = momentLayouts(card);
   for (const moment of card.moments ?? []) {
-    const visible = direction([moment.visible,layouts.get(moment.id)].filter(Boolean).join(' '));
+    const hint = tempoHints && onset(moment);
+    if (hint) {
+      const at = rest.indexOf(hint);
+      if (at < 0) throw new Error('action_cue_stale: missing onset for ' + moment.id);
+      rest = rest.slice(at + hint.length);
+    }
+    const visible = direction(performanceText(moment,layouts.get(moment.id)));
     const offset = rest.indexOf(visible);
     if (offset < 0)
       throw new Error('moment_order: the video adapter lost or reordered ' + card.id + '/' + moment.id);
@@ -276,7 +350,7 @@ export function bindShotDraft(board:Board, card:Shot, prior?:Shot, before?:Board
     const basis = shotAssignment(board,card.scene,card.id);
     if (prior?.videoDirection?.prompt && prior.scene && before && shotComposition().composed(before) &&
         (prior.videoPromptBasis ?? shotAssignment(before,prior.scene,prior.id)) !== basis)
-      requireRevisedDirection(card,prompt);
+      requireRevisedDirection(card,card.moments.some(m=>m.actionCue) ? prompt+'\n'+orderedStates(card) : prompt);
     card.videoPromptBasis = basis;
   }
 }
