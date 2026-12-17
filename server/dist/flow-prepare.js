@@ -4,7 +4,7 @@ import { basename, isAbsolute, join } from 'node:path';
 import { z } from 'zod';
 import { flowInputs, localSources } from './flow-inputs.js';
 import { bindScenePrompt, boardCameraDirections, readBoard } from './storyboard.js';
-import { checkContinuousPrompt, checkOrderedStates, checkShotRun, guideHeading, orderedStates, shotComposition } from './shot-composition.js';
+import { actionDraftIssue, checkContinuousPrompt, checkOrderedStates, checkShotRun, guideHeading, orderedStates, shotComposition } from './shot-composition.js';
 import { promptSpans } from './scene-prompt.js';
 import { pictureInputs } from './video-registry.js';
 const load = createRequire(import.meta.url);
@@ -90,7 +90,7 @@ function checkMedia(card, scene, blockers) {
 }
 // Keep authored words and quoted inscriptions separate from editor mentions.
 // These are review nodes only. A text label never proves a remote selection.
-function previewPrompt(card, scene, template, plan, inputs, turns, blockers, localBlocking = false) {
+function previewPrompt(card, scene, template, plan, inputs, turns, blockers, localBlocking = false, legacy = false) {
     if (!template.trim()) {
         blockers.add('prompt_required');
         return null;
@@ -100,7 +100,7 @@ function previewPrompt(card, scene, template, plan, inputs, turns, blockers, loc
     try {
         if (!plan)
             throw new Error('camera_plan_unverified');
-        prompt = bindScenePrompt(scene, [card], plan, template);
+        prompt = bindScenePrompt(scene, [card], plan, template, legacy);
     }
     catch (e) {
         blockers.add(code(e, 'prompt_camera_unverified'));
@@ -114,10 +114,10 @@ function previewPrompt(card, scene, template, plan, inputs, turns, blockers, loc
                         return 'Start';
                     const row = inputs.find(i => i.role === 'guide' && Array.isArray(i.detail?.momentIds) && i.detail.momentIds.includes(id));
                     return row && '{' + row.slot + '}';
-                }, localBlocking);
+                }, localBlocking, true);
                 prompt += '\n' + states;
             }
-            checkOrderedStates(card, prompt);
+            checkOrderedStates(card, prompt, true);
             checkContinuousPrompt(prompt, script);
         }
         catch (e) {
@@ -161,13 +161,16 @@ function previewPrompt(card, scene, template, plan, inputs, turns, blockers, loc
     }
     if (nodes.some(n => n.kind === 'text' && !/^["“「]/.test(n.text) && /[{}]/.test(n.text)))
         blockers.add('placeholder_unresolved');
+    const startMentions = nodes.filter(n => n.kind === 'mention' && n.label === 'Start').length;
+    if (!legacy && startMentions + Number(prompt.includes(guideHeading + 'Open on Start ') || prompt.includes('\nOpen on Start ')) > 1)
+        blockers.add('start_duplicate');
     if (next !== turns.length)
         blockers.add('turn_missing');
     const rendered = nodes.map(n => n.kind === 'mention' ? n.label : n.text).join('');
     if (card.moments?.length) {
         try {
             checkContinuousPrompt(rendered, script);
-            checkOrderedStates(card, rendered);
+            checkOrderedStates(card, rendered, true);
         }
         catch (e) {
             blockers.add(code(e, 'prompt_moments_unverified'));
@@ -175,7 +178,7 @@ function previewPrompt(card, scene, template, plan, inputs, turns, blockers, loc
     }
     return { template, nodes, rendered };
 }
-export function prepareFlow(args, localBlocking = false) {
+export function prepareFlow(args, localBlocking = false, legacy = false) {
     const query = inspect.parse(args);
     const files = localSources(query.episode);
     const file = join(files.directory, 'scenes.js');
@@ -292,14 +295,19 @@ export function prepareFlow(args, localBlocking = false) {
                 }
             }
             const plan = plans.find(p => p.sceneNo === scene.no && p.part === part);
-            const prompt = previewPrompt(card, owner, direction?.prompt ?? '', plan, inputs, turns, blockers, localBlocking);
+            const prompt = previewPrompt(card, owner, direction?.prompt ?? '', plan, inputs, turns, blockers, localBlocking, legacy);
             if (prompt && heights.length > 1) {
                 const text = 'Scale reference: ' + heights.map(h => h.id + ' ' + h.cm + ' cm').join(', ') +
                     '. Let perspective shift naturally with lunges, closing distance and posture.';
                 prompt.nodes.push({ kind: 'text', text: '\n' + text });
                 prompt.rendered = prompt.rendered + '\n' + text;
             }
-            const detail = { ...base, openingRequirement: 'exact_start', operation: 'frames',
+            const issue = !legacy && actionDraftIssue(card, owner, direction?.prompt ?? '');
+            if (issue)
+                blockers.add(issue.split(':')[0]);
+            const authoredAction = !legacy && (owner.videoDirection?.actionPace === 'authored' || card.moments?.some(m => m.actionCue));
+            const basis = card.moments?.[0]?.actionCue?.basisSeconds;
+            const detail = { ...base, ...(authoredAction ? { authoredAction } : {}), ...(issue ? { actionDraftIssue: issue } : {}), ...(basis ? { actionBasis: basis } : {}), openingRequirement: 'exact_start', operation: 'frames',
                 requiresIngredients: extra || !!turns.length, inputs, linkedProps, turns, length, prompt,
                 sound: { audioSource: card.sound?.audioSource, diegetic: card.sound?.diegetic, opening: card.openingSound },
                 blockers: [...blockers] };

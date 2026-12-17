@@ -815,10 +815,10 @@ export function promptHolder(before:Board, after:Board, sceneNo:number, part?:st
   return {scene, cards, holder, prior:holder && 'from' in holder ? previous?.parts?.find(p => p.from === holder.from) : previous};
 }
 
-export function bindScenePrompt(scene:Scene, cards:Shot[], plan:CameraPart, prompt:string) {
+export function bindScenePrompt(scene:Scene, cards:Shot[], plan:CameraPart, prompt:string, legacyPace=false) {
   if (plan.issue) throw new Error(plan.issue);
-  const pace=actionExchanges().actionLead(scene);
-  const draft=pace && !prompt.includes(pace)?pace+'\n'+prompt:prompt;
+  const authored = cards.some(c=>c.moments?.some(m=>m.actionCue));
+  const draft=actionExchanges().bindActionLead(scene,prompt,legacyPace,authored);
   const bound = sceneVideoDirectionSchema.shape.prompt.unwrap().parse(bindDraftCamera(draft,plan.shots));
   assertCameraPrompt(scene,cards,bound,plan.part);
   if (cards.length === 1 && cards[0].moments?.length)
@@ -2731,7 +2731,7 @@ function scenarioContinuity(file: string, win: Board) {
 }
 
 const actionExchanges = () => loadFromHere(join(REFERENCES_DIR, 'action-exchanges.js')) as {
-  actionLead(scene:unknown):string;
+  bindActionLead(scene:unknown,prompt:string,legacy?:boolean,authored?:boolean):string;
   sceneIssue(scene: Scene, cards: Shot[], story?: unknown): {code: string; what: string; words?: string[]} | undefined;
   introduced(issue: {code: string} | undefined, before: {code: string} | undefined): boolean;
   advice(scene: Scene, cards: Shot[]): string[];

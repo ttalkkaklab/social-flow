@@ -87,7 +87,8 @@ test('parts and split hints keep an exchange whole', () => {
 test('continuous action carries movement across exchanges without adding a rest',()=>{
  const s=scene(strike);
  assert.match(action.actionLead(s),/Dynamic, fast-paced action/);
- assert.match(action.actionLead(s),/rebounds explosively/);
+ assert.match(action.actionLead(s),/visible reaction/);
+ assert.doesNotMatch(action.actionLead(s),/zero pause/);
  assert.match(action.actionLead(s),/follow-through/);
  assert.doesNotMatch(action.actionLead(s),/1\/2000s/);
  assert.doesNotMatch(action.actionLead(s),/\bno\b/i);
@@ -137,4 +138,23 @@ test('action_density and action_ending_static report dense exchanges and static 
    {id:'m1',beatKey:'b1',visible:'Clash.'},{id:'m2',beatKey:'b2',visible:'Still sliding forward.'},
  ]}];
  assert.deepEqual(action.advice(singleScene,falseHoldCard),[]);
+});
+
+test('a long reaction deserves a staging note even without a static ending',()=>{
+ const scene={no:1,videoDirection:{actionPace:'continuous'},pictureBeats:[]};
+ const card={type:'points',id:'race',duration:12,moments:[
+  {id:'a',visible:'They sprint.'},
+  {id:'b',visible:'One slips.',readWindow:{start:1.35,end:6.9}},
+  {id:'c',visible:'Both cross the line.'}]};
+ assert.ok(action.advice(scene,[card]).some(s=>s.includes('action_gap') && s.includes('5.55') && s.includes('race/b')));
+ card.moments[1].actionCue={response:'The other runner stumbles.',consequence:'Both change lanes.'};
+ assert.ok(!action.advice(scene,[card]).some(s=>s.includes('action_gap')));
+});
+
+test('authored pacing flags uniform speed in direction and preserves the text',()=>{
+ const scene={no:1,videoDirection:{actionPace:'authored'},pictureBeats:[]};
+ const moment={id:'b',visible:'Both sprint with zero pause.'};
+ const card={type:'points',id:'race',moments:[moment]};
+ assert.ok(action.advice(scene,[card]).some(s=>s.includes('action_tempo_review: race/b')));
+ assert.equal(moment.visible,'Both sprint with zero pause.');
 });
