@@ -1954,7 +1954,7 @@
         const where = 'shot ' + (i+1), cast = castOf(s), lines = Array.isArray(s.narration) ? s.narration : [];
         if (s.scene === undefined) bad(where, 'story_order: no scene — write the shot story with story_shot');
         if (!text(s.summary)) bad(where, 'story_order: no summary — write the shot story with story_shot');
-        if (!cast && (lines.length || hasIcons(s, st.scenes.find(sc => sc?.no === s.scene))))
+        if (!cast && (lines.length || hasIcons(s, st.scenes.find(sc => sc?.no === s.scene), win.STORY.shotVideoVersion === 2)))
           bad(where, 'story_order: ' + (lines.length ? 'lines' : 'icon attributes') + ' before characters — set the shot\'s characters with shot_characters');
         if (cast) lines.forEach(l => {
           if (l && l.delivery === 'on_screen' && l.speaker && cast.indexOf(l.speaker) === -1)
@@ -1965,10 +1965,12 @@
     return out;
   }
   /** An inherited scene route is already available before the cast and shot direction. */
-  function hasIcons(s, scene) {
+  function hasIcons(s, scene, continuous) {
     const p = s.shot || {};
     const localRender = scene?.render ? Object.keys(p.render || {}).some(key => !['mode','purpose','reason'].includes(key)) : p.render;
-    return !!(localRender || p.size || p.angle || p.depth || (Array.isArray(p.techniques) && p.techniques.length) || (s.visual && s.visual.frames));
+    // A continuous draft can commit its opening crop alongside the viewer cue before casting.
+    const plannedSize = continuous && s.moments?.length && text(p.feel) && text(p.info);
+    return !!(localRender || (p.size && !plannedSize) || p.angle || p.depth || (Array.isArray(p.techniques) && p.techniques.length) || (s.visual && s.visual.frames));
   }
   /** A shot's characters — visual.character, or a legacy visual.characters list; undefined until set. */
   function castOf(s) {

@@ -3951,6 +3951,8 @@ a matching camera guide to reuse one drawing for both purposes. A full move need
 start, any necessary via composition and end. Name the people and props in
 `visibleSubjects` and specify `visibleHands` or `visibleRegions` for critical details.
 
+Include `feel`, `info`, `size` and `why` with `cameraWork` on the draft. The preview returns the opening `size` and an `endSize` when the end guide specifies one. Set the final bounds separately in `landing.crop`. Recheck the opening after an intent change. Preserve an authored view by editing its size and crop together with `shot_icons`.
+
 Read the current board hash and call `shot_composition_preview` with `path`, `sceneNo`,
 `expectedSha256` and the complete ordered `draft` array. A `ready` result signs this
 version of the proposed shots. Save the same rows with `storyboard_shot` as `shots`

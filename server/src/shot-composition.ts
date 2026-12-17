@@ -1,3 +1,4 @@
+import { sizeAdvice } from './shot-size.js';
 import { createHash } from 'node:crypto';
 import { closeSync, openSync, readFileSync, readSync, realpathSync, statSync } from 'node:fs';
 import { join, sep } from 'node:path';
@@ -485,6 +486,7 @@ export function compositionPreview(board: Board, boardSha256: string, sceneNo: n
   const notes = current && directory ? playbackNotes().receipt(directory,sceneNo).shots : {};
   if (current) for (const [index,card] of cards.entries()) {
     if (!video.isGeneratedShot(scene,card)) continue;
+    for (const message of sizeAdvice(card)) issues.push({level:'warn',code:'shot_size_intent',where:card.id ?? 'new shot '+(index+1),what:message});
     issues.push(...landingIssues(card),...observedReadIssues(directory,card,notes[card.id ?? ''],issues));
     const boundary = contract.shotBoundaryFinding(board,card,index,!!draft);
     const speaker = contract.shotSpeakerFinding(board,card,index);
@@ -515,6 +517,7 @@ export function compositionPreview(board: Board, boardSha256: string, sceneNo: n
     }
     const poses = card.visual?.guideFrames?.filter(g => (g.required || g.cameraAnchor) && !g.triggers.includes('opening')).length ?? 0;
     return {sourceShotIds, momentIds:card.moments?.map(m => m.id) ?? ['opening'], seconds:time.seconds,
+      size:card.shot?.size, endSize:card.visual?.guideFrames?.find(g=>g.cameraAnchor==='end')?.framing?.size,
       feel:card.shot?.feel, info:card.shot?.info, why:card.shot?.why, landing:card.shot?.landing, cameraWork:card.shot?.cameraWork,
       opening:card.moments?.[0]?.visible, closing:card.moments?.at(-1)?.visible,
       readWindows:card.moments?.filter(m=>m.readWindow || m.requiresRead).map(m=>({id:m.id,...m.readWindow})),

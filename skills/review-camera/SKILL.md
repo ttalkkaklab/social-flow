@@ -38,6 +38,8 @@ For each shot, predict what a first-time viewer notices, who understands it firs
 
 Read the shot's `depth` and focus cue against the same intentions. Compare the planned sharp plane or planes with a plausible alternative. Check that a readable background does not give away a late discovery, that two co-dependent cues can both be read when needed, and that a focus pull gives its destination time to register. On a rack focus, compare the first sharp subject with the opening image and the final sharp subject with the landing. Playback review confirms whether the take actually kept or shifted focus at the planned cue.
 
+Check [the opening size](../storyboard/references/directing-grammar.md#choose-the-opening-size) against the same `feel` and `info` as the movement. Read `shot_size_intent` advice. Test whether one step wider would reveal a clue too soon or one step closer would lose a gesture. Check the actual end guide against the landing and the next opening. A held camera can change scale when the subject moves.
+
 Apply [scene attention](../storyboard/references/shot-view.md#plan-attention-across-the-scene).
 For a reveal, compare the saved path with an alternative bearing or lens height.
 Read the shot before and after it. Describe the first new face or piece of geography

@@ -254,7 +254,7 @@ test('a reviewed v2 proposal writes one shot for multiple story beats with no pe
   await board('storyboard_scene',{scenes:[{no:1,sequence:'q1',place:'Bus stop',time:'Morning',speakers:[],
     render:{mode:'generated_video',purpose:'live_action',reason:'See the same coin change hands.'},
     pictureBeats:[
-      {key:'fare',summary:'One bus fare, two riders;',opening:'A coin in an open hand.',scenarioEvents:['fare']},
+      {key:'fare',summary:'One bus fare, two riders;',opening:'A coin balances on a fingertip.',scenarioEvents:['fare']},
       {key:'gift',summary:'she pays his, walks home.',opening:'The child closes his hand.',scenarioEvents:['gift']}],
     summary:'She gives her fare to the child.',event:'The child takes the coin.',exitTransition:{transition:'end'}}]});
   const expectedSha256 = readBoard(dir).sha256;
@@ -266,7 +266,7 @@ test('a reviewed v2 proposal writes one shot for multiple story beats with no pe
     feel:'Anxious until the child closes his hand.',info:'He has the fare before the driver notices.',
     cameraWork:{technique:'camera.static',reason:'Both hands remain in view.'},
     boundaryBefore:{kind:'scene_start',reason:'Show both riders and the fare.'},
-    moments:[{id:'palm',beatKey:'fare',visible:'A coin in an open hand.',pictureNeed:'opening'},
+    moments:[{id:'palm',beatKey:'fare',visible:'A coin balances on a fingertip.',pictureNeed:'opening'},
       {id:'pass',beatKey:'fare',visible:'The coin lies between their palms.',pictureNeed:'required'},
       {id:'gift',beatKey:'gift',visible:'The child closes his hand.',pictureNeed:'required'}]}];
   const preview = draft => call('shot_composition_preview',{path:dir,sceneNo:1,expectedSha256,draft});
@@ -278,6 +278,18 @@ test('a reviewed v2 proposal writes one shot for multiple story beats with no pe
     assert.ok(cameraWork.anyOf.some(option=>option.properties.technique.const === 'camera.static'));
     assert.ok(cameraWork.anyOf.some(option=>option.properties.target && option.properties.path));
   }
+  for (const input of [schema,previewSchema]) assert.ok(input.size.enum.includes('ws'));
+  const fear = {...draft[0],feel:'공포',moments:[{...draft[0].moments[0],
+    visible:'Her face is in front of a figure in the doorway.'}, ...draft[0].moments.slice(1)]};
+  const danger = {...fear,info:'The audience sees the figure in the doorway first.'};
+  const wide = await preview([danger]);
+  assert.equal(wide.groups[0].size,'ws');
+  assert.match(wide.groups[0].why,/danger/);
+  const close = await preview([{...fear,info:'Read her face first.'}]);
+  assert.equal(close.groups[0].size,'cu');
+  assert.equal((await preview([{...fear,info:'The danger stays off-screen.'}])).groups[0].size,undefined);
+  assert.equal((await preview([{...danger,size:'ms',why:'Keep her gesture.'}])).groups[0].size,'ms');
+  await assert.rejects(confirm([{...danger,size:'cu'}],wide.proposalId),/shot_plan_stale/);
   const proposed = await preview(draft);
   assert.equal(proposed.status,'ready',JSON.stringify(proposed.findings));
   assert.equal(proposed.groups[0].frames,336);
@@ -301,6 +313,10 @@ test('a reviewed v2 proposal writes one shot for multiple story beats with no pe
   const prompts = await call('prompt_read',{episode});
   assert.deepEqual(prompts.videoPrompts,[{sceneNo:1,part:win.SCENES[0].id,prompt:null}]);
   assert.deepEqual(win.SCENES[0].moments,draft[0].moments);
+  assert.equal(win.SCENES[0].shot.size,proposed.groups[0].size);
+  assert.equal(win.SCENES[0].shot.size,'ecu');
+  assert.equal(win.SCENES[0].shot.why,proposed.groups[0].why);
+  assert.match(win.SCENES[0].shot.why,/anticipation/);
   assert.equal(win.SCENES[0].shot.feel,draft[0].feel);
   assert.equal(win.SCENES[0].shot.info,draft[0].info);
   assert.deepEqual(win.SCENES[0].visual.guideFrames.map(g=>g.momentIds),[['palm'],['pass'],['gift']]);
@@ -314,6 +330,8 @@ test('a reviewed v2 proposal writes one shot for multiple story beats with no pe
   await icons({size:'cu',angle:'eye',why:'Show his thumb hiding the coin.',landing,
     view:{mode:'front',subject:'Both hands',crop:'Close-up of both hands.',reason:'See the coin change hands.'}});
   const saved=readBoard(dir).win.SCENES[0];
+  assert.equal(saved.shot.size,'cu');
+  assert.equal(saved.shot.why,'Show his thumb hiding the coin.');
   assert.deepEqual(saved.shot.landing,landing);
   assert.equal(saved.shot.info,draft[0].info);
   assert.match(JSON.stringify((await call('prompt_read',{episode})).videoCameraPlans),/closed fist/);
