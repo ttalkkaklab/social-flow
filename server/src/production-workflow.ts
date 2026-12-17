@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { atomicJson, canonicalPath, replaceBoardFile } from './routing-files.js';
+import { sceneVideoTiming } from './video-routing.js';
 import { checkShotRun } from './shot-composition.js';
 import { sceneDurationFindings } from './video-routing.js';
 import { requireReadyProject } from './project.js';
@@ -59,7 +60,14 @@ export const pacingReadSchema = z.object({
   holds:z.array(z.object({level:clockLevel,from:evidenceText.nullable(),to:evidenceText,at:evidenceText,
     quote:evidenceText,reason:evidenceText}).strict()).optional(),
 }).strict();
+const knowledgeReadSchema = z.array(z.object({
+  at:evidenceText, actor:evidenceText, quote:evidenceText,
+  stance:z.enum(['ordinary','fact','hypothesis','probe','bluff','test']),
+  evidence:z.array(z.object({source:evidenceText,via:z.enum(['seen','heard']),quote:evidenceText}).strict()).optional(),
+  unknown:evidenceText.optional(), reason:evidenceText, verdict:z.enum(['supported','unclear','unsupported']),
+}).strict()).describe('After the blind read, account for each knowledge check. Quote the full performance of this stage, including each source.');
 export const decisionReadSchema = z.object({
+  knowledge:knowledgeReadSchema.optional(),
   pacingRead:pacingReadSchema.optional(),
   promiseRead:promiseReadSchema.optional(),
   revision:z.string().regex(/^[a-f0-9]{64}$/), readerId:z.string().min(1), retelling:z.string().min(1),
@@ -117,18 +125,24 @@ function authoringStatus(episode: string, state: State, board: object) {
 }
 
 /** Use a reader's exceptions only on the exact script or board they reviewed. */
-export function episodePacing(dir:string,board?:object) {
+export function episodePerformance(dir:string,board?:object) {
   const file = path.join(dir,'scenario.md');
-  if (!fs.existsSync(file)) return;
-  const source = fs.readFileSync(file,'utf8');
-  if (!shared('../../skills/storyboard/references/story-pacing.js').hasPacing(source)) return;
   const {state} = readState(path.dirname(dir));
+  if (!fs.existsSync(file)) return {archived:!state.authoring};
+  const source = fs.readFileSync(file,'utf8');
   const status = authoringStatus(path.dirname(dir),state,board || {});
   const saved = board ? state.authoring?.storyboardRead : state.authoring?.storyRead;
   const revision = board ? status.validatedRevisions.storyboard : status.validatedRevisions.story;
-  return shared('../../skills/storyboard/references/story-pacing.js').pacingReport(source,{
-    dir,board, reading:saved?.revision === revision ? saved?.pacingRead : undefined,
-  });
+  const reading = revision && saved?.revision === revision ? saved : undefined;
+  return {
+    archived:!state.authoring || !!status.validatedRevisions.story,
+    pacing:shared('../../skills/storyboard/references/story-pacing.js').pacingReport(source,{
+      dir,board,reading:reading?.pacingRead,
+    }),
+    knowledge:shared('../../skills/storyboard/references/story-knowledge.js').knowledgeReport(source,{
+      board,reading:reading?.knowledge,
+    }),
+  };
 }
 
 export function readAuthoringStatus(episode: string, board: object) {
@@ -203,21 +217,24 @@ export function manageWorkflow(raw: unknown) {
           return content;
         };
         const synopsis = plans.savedSynopsis(readSource('synopsis.md'), {archived:name !== 'story' || saved.story === revision});
-        const checkPacing = (scenario:string) => {
+        const checkPerformance = (scenario:string) => {
           const report = shared('../../skills/storyboard/references/story-pacing.js').pacingReport(scenario,{
             dir,board:name === 'storyboard' ? board : undefined,reading:input.decisionRead?.pacingRead,required:true,
           });
-          const problems = report?.findings.filter((f:{level:string})=>f.level==='bad');
+          const knowledge = shared('../../skills/storyboard/references/story-knowledge.js').knowledgeReport(scenario,{
+            board:name === 'storyboard' ? board : undefined,reading:input.decisionRead?.knowledge,required:true,
+          });
+          const problems = [...(knowledge?.findings ?? []),...(report?.findings ?? [])].filter(f=>f.level==='bad');
           if (problems?.length) throw Error(problems.slice(0,6).map((f:{code:string;where:string;what:string}) =>
             f.code+' '+f.where+' '+f.what).join(' / '));
         };
-        if (name === 'story' && (saved.story !== revision || input.decisionRead?.promiseRead || input.decisionRead?.pacingRead)) {
+        if (name === 'story' && (saved.story !== revision || input.decisionRead)) {
           if (synopsis.findings.length) throw Error(synopsis.findings.map((f:{code:string;what:string}) => f.code + ': ' + f.what).join(' / '));
           if (!status.documentHashes['story-stages.json']) throw Error('story_stages_required: save the five story properties before completing the story');
           const stageIssues = plans.storyStageFindings(JSON.parse(readSource('story-stages.json')));
           if (stageIssues.length) throw Error(stageIssues[0].code + ': ' + stageIssues[0].what);
           const scenario = readSource('scenario.md');
-          checkPacing(scenario);
+          checkPerformance(scenario);
           const beats = plans.scenarioBeatKeys(synopsis,scenario);
           plans.requireDecisionRead(input.decisionRead,revision,beats.map((b:{text:string}) => [b.text]),
             beats.filter((b:{priceEvidence:boolean}) => b.priceEvidence).map((b:{text:string})=>b.text));
@@ -240,9 +257,10 @@ export function manageWorkflow(raw: unknown) {
               ['motion_html','data_graph','character_html','object_html','editorial_html','stock_video'].includes(shot.shot?.render?.mode) && shot.summary?.trim();
             if (!directed) gaps.push('shot ' + shot.id + ' needs its framing or graphic direction');
           }
+          const timings = sceneVideoTiming(board,episode);
           for (const scene of board.STRUCTURE?.scenes ?? []) {
             const cards = shots.filter((shot:{scene?:number}) => shot.scene === scene.no);
-            checkShotRun(board,scene.no);
+            checkShotRun(board,scene.no,undefined,timings);
             gaps.push(...shared('../../skills/storyboard/references/scene-direction.js').cameraPlanProblems(scene,cards,true,(board.STORY?.sceneCameraVersion ?? 0) >= 1));
           }
           // A shot-video board is directed once every generated shot states its camera work.
@@ -258,8 +276,8 @@ export function manageWorkflow(raw: unknown) {
             throw new Error('scenario_speech_changed: ' + findings.slice(0, 4).map((f:{where:string;what:string}) => f.where + ' ' + f.what).join(' / ') +
               '. Read storyboard_read.scenarioContinuity.dialogue for the full comparison before completing this revision.');
           }
-          if (saved.storyboard !== revision || input.decisionRead?.promiseRead || input.decisionRead?.pacingRead) {
-            checkPacing(readSource('scenario.md'));
+          if (saved.storyboard !== revision || input.decisionRead) {
+            checkPerformance(readSource('scenario.md'));
             if (!synopsis.presentation) throw Error('synopsis_plan_required: recheck the historical synopsis and story before handing off a newly directed board.');
             const beats = plans.scenarioBeatKeys(synopsis,readSource('scenario.md'));
             const coverage = continuity.beatCoverage;

@@ -34759,6 +34759,8 @@ var referenceContinuitySchema = external_exports.object({
   "Reference continuity groups must end at increasing card numbers."
 );
 var sceneVideoDirectionSchema = external_exports.object({
+  actionPace: external_exports.enum(["continuous", "authored"]).optional(),
+  actionKind: external_exports.enum(["directed", "collision", "solo", "sustained", "noncontact", "ensemble", "stillness"]).optional(),
   stagedAction: external_exports.boolean().optional().describe("Set true for a fight, chase, sports play or other staged contact, and plan each exchange in pictureBeats as start, change and reaction with action {exchange, phase}. Version 2 keeps the phases on one shot with distinct required moment pictures when the camera continues within 14 seconds. Legacy boards give each phase its own shot and picture. Every new scene requires a decision. Set false when no contact is staged."),
   referenceContinuity: referenceContinuitySchema.optional().describe("For scene-based gateway H3 requests, plan the endpoint compositions, visible bridge and story beats before shot images. Shot video keeps these on each shot."),
   durationSeconds: external_exports.number().finite().positive().optional().describe("Total generation time for this scene or part, across its ordered shots."),
@@ -34786,7 +34788,7 @@ var sceneVideoDirectionSchema = external_exports.object({
   sound: sceneText.optional().describe("Room tone or sound from an essential action."),
   camera: sceneText.optional().describe("Scene camera rule on older boards. Use directionDefaults.cameraPolicy for new work.")
 }).strict();
-var shotVideoDirectionSchema = sceneVideoDirectionSchema.pick({ prompt: true, emotion: true, sound: true }).partial().strict();
+var shotVideoDirectionSchema = sceneVideoDirectionSchema.pick({ prompt: true, emotion: true, sound: true, motionReferencePaths: true }).partial().strict();
 function openingPrompt(prompt, positions = [], imageLabel = (index) => "Image " + index) {
   if (!positions.length) return prompt;
   const header = positions.map(({ character, images, position }) => {
@@ -34848,7 +34850,7 @@ import * as path3 from "node:path";
 // package.json
 var package_default = {
   name: "@zeans/social-flow-mcp-server",
-  version: "0.136.2",
+  version: "0.136.3",
   license: "Apache-2.0",
   description: "Built-in MCP server for the social-flow plugin \u2014 direct SNS publishing (Threads\xB7Instagram\xB7Facebook\xB7YouTube) + research search (5 SerpApi tools\xB7SNS issue scout\xB78 Naver Open API types) + image\xB7video\xB7voice\xB7music generation (OpenAI GPT Image\xB7Veo 3.1\xB7Seedance\xB7Gemini TTS\xB7ElevenLabs\xB7Lyria\xB7Suno) + optional on-device MLX Core / mlx-serve (mlx_*)",
   type: "module",

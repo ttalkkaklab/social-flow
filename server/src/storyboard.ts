@@ -1,4 +1,5 @@
-import { checkContinuousPrompt, bindShotDraft, boundaryBeforeSchema, checkSourceCoverage, sourceSpeechSchema, checkShotRun, shotComposition, compositionPreview, momentIdsSchema, momentsSchema, withMomentGuides } from './shot-composition.js';
+import { applyIntentSize } from './shot-size.js';
+import { landingSchema, checkContinuousPrompt, bindShotDraft, boundaryBeforeSchema, checkSourceCoverage, sourceSpeechSchema, checkShotRun, shotComposition, compositionPreview, momentIdsSchema, momentsSchema, withMomentGuides } from './shot-composition.js';
 import { backgroundAction } from './background-action.js';
 import { guideImageBasis, momentImageBasis, bystandersOf, imageDirections, sceneImageDirection, sceneRuleWords, pictureOpening, openingImageStale, startImageBasis, imageFramingStatus, productionEvents } from './shot-image-basis.js';
 import { canonicalPath, replaceBoardFile, withinDirectory } from './routing-files.js';
@@ -10,7 +11,7 @@ import { GEMINI_IMAGE_SPECS, geminiAspectRatio } from './gemini-image.js';
 import { gptImageContract, mlxImageFamily } from './image-models.js';
 import { IDEOGRAM_COMPOSE_STEPS, IDEOGRAM_MAX_INPUTS } from './ideogram-local.js';
 import { assertCameraPrompt, requireSceneCameraReviews } from './scene-camera-review.js';
-import { authoringGuard, episodePacing, pacingReadSchema, readAuthoringStatus, requirePromptHandoff, workflowEpisode } from './production-workflow.js';
+import { authoringGuard, episodePerformance, pacingReadSchema, readAuthoringStatus, requirePromptHandoff, workflowEpisode } from './production-workflow.js';
 import { checkedAssetResearch, researchDirection } from './asset-research.js';
 import { imageContext } from './image-routing.js';
 import { readImageState } from './image-state.js';
@@ -109,7 +110,7 @@ interface Contract {
   shotBoundaryFinding(win: Board, shot: Shot, index: number): Finding | undefined;
   shotSentenceFinding(win: Board, shot: Shot, index: number): Finding | undefined;
   shotSpeakerFinding(win: Board, shot: Shot, index: number): Finding | undefined;
-  executionCheck(win: Board, draftingCamera?: boolean): Finding[];
+  executionCheck(win: Board, draftingCamera?: boolean, timings?:SceneTimings): Finding[];
   guidedCheck(win: Board, opts?: { draft?: boolean; sceneTimings?: SceneTimings }): Finding[];
   castOf(shot: unknown): string[] | undefined;
   outlineGaps(win: Board): string[];
@@ -486,7 +487,9 @@ export const shotSchema = z
         backgroundAction: backgroundAction.optional(),
         cameraWork: shotCameraWorkSchema.optional().describe('On a shot-video board, the camera work of this one camera run, written with shot_icons move.'),
         feel: z.string().optional(),
+        landing: landingSchema.optional(),
         size: z.string().optional(),
+        autoSize: z.literal(true).optional(),
         angle: z.string().optional(),
         arrangement: arrangementSchema.optional(), cutRole: cutRoleSchema.optional(),
         why: z.string().optional(),
@@ -815,9 +818,11 @@ export function promptHolder(before:Board, after:Board, sceneNo:number, part?:st
   return {scene, cards, holder, prior:holder && 'from' in holder ? previous?.parts?.find(p => p.from === holder.from) : previous};
 }
 
-export function bindScenePrompt(scene:Scene, cards:Shot[], plan:CameraPart, prompt:string) {
+export function bindScenePrompt(scene:Scene, cards:Shot[], plan:CameraPart, prompt:string, legacyPace=false) {
   if (plan.issue) throw new Error(plan.issue);
-  const bound = sceneVideoDirectionSchema.shape.prompt.unwrap().parse(bindDraftCamera(prompt,plan.shots));
+  const authored = cards.some(c=>c.moments?.some(m=>m.actionCue));
+  const draft=actionExchanges().bindActionLead(scene,prompt,legacyPace,authored,cards);
+  const bound = sceneVideoDirectionSchema.shape.prompt.unwrap().parse(bindDraftCamera(draft,plan.shots));
   assertCameraPrompt(scene,cards,bound,plan.part);
   if (cards.length === 1 && cards[0].moments?.length)
     checkContinuousPrompt(bound,(cards[0].narration ?? []).map(line => line.tts ?? ''));
@@ -888,7 +893,7 @@ export function readStoryboard(args: z.infer<typeof storyboardReadSchema>): Reco
       return { shotId: shot.id, status: 'not_verified', reason: (error as Error).message };
     }
   });
-  if (shotComposition().composed(win)) result.shotCompositions = win.STRUCTURE?.scenes.map(scene => ({sceneNo:scene.no,...compositionPreview(win,sha256,scene.no)}));
+  if (shotComposition().composed(win)) result.shotCompositions = win.STRUCTURE?.scenes.map(scene => ({sceneNo:scene.no,...compositionPreview(win,sha256,scene.no,undefined,sceneTimings,dirname(file))}));
   const boundaryPreview = {...win, STORY:{...(win.STORY as object),shotBoundaryVersion:1}};
   const cameraDirection = loadFromHere(join(REFERENCES_DIR,'scene-direction.js'));
   const cameraAdvice: {code:string; sceneNo?:number; shots:string[]; what:string}[] = cameraDirection.cameraAdvice(win);
@@ -899,7 +904,7 @@ export function readStoryboard(args: z.infer<typeof storyboardReadSchema>): Reco
     // A shot-video board lists each shot's own camera work and the shots that state none yet.
     if (shotOwned) return {scene:scene.no, undirected:shotVideo().missingCameraWork(win, scene.no),
       advice:cameraAdvice.filter(row => row.sceneNo === scene.no), shots:members.map(shot => ({
-        shotId:shot.id, ...(shot.shot?.cameraWork ? {cameraWork:shot.shot.cameraWork, state:cameraDirection.cameraState(scene,shot)} : {}),
+        shotId:shot.id, size:shot.shot?.size, feel:shot.shot?.feel, info:shot.shot?.info, why:shot.shot?.why, landing:shot.shot?.landing, ...(shot.shot?.cameraWork ? {cameraWork:shot.shot.cameraWork, state:cameraDirection.cameraState(scene,shot)} : {}),
         ...(cameraDirection.cameraMeasure(shot) ? {measured:cameraDirection.cameraMeasure(shot)} : {}), anchors:shot.visual?.guideFrames?.flatMap((frame,i) =>
           frame.cameraAnchor ? [{guideFrame:i+1,role:frame.cameraAnchor,picture:frame.picture,path:frame.path}] : []) ?? [],
       })), findings:cameraDirection.cameraPlanProblems(scene,members,true,false)};
@@ -944,8 +949,9 @@ export function readStoryboard(args: z.infer<typeof storyboardReadSchema>): Reco
     guideCoverage(board: Board, directory: string): unknown;
   }).guideCoverage(win, dirname(file));
   result.scenarioContinuity = scenarioContinuity(file, win);
-  const pacing = episodePacing(dirname(file),win);
+  const {pacing,knowledge} = episodePerformance(dirname(file),win);
   if (pacing) result.pacing = pacing;
+  if (knowledge) result.knowledge = knowledge;
   result.boundaryReview = boundaryReview(win, result.playback as Array<{ no: number }>, result.videoTiming, sceneTimings, dirname(file));
   if (args.includeTechniques !== false) result.techniqueCatalog = {
     version: techniqueContract().VERSION, entries: techniqueContract().entries, guides: techniqueContract().VALUES,
@@ -1890,6 +1896,8 @@ export function applyPatch(win: Board, patch: StoryboardApplyArgs, opts: { outli
       findings.push({level:'bad', code:'shot_camera_work', where:String(shot.id),
         what:'shot_camera_work: ' + shot.id + ' states its own camera work, which belongs to a shot-video board. Raise this board with story_scene shotVideoVersion: 1, or direct the move in the scene\'s cameraMoves.'});
   }
+  if ((win.STORY as {actionPolicyVersion?:number})?.actionPolicyVersion === 1 && (next.STORY as {actionPolicyVersion?:number})?.actionPolicyVersion !== 1)
+    findings.push({level:'bad', code:'action_policy_version', where:'STORY', what:'Keep the independent action policy on this board.'});
   if ((win.STORY as {actionDecisionVersion?:number})?.actionDecisionVersion === 1 && (next.STORY as {actionDecisionVersion?:number})?.actionDecisionVersion !== 1)
     findings.push({level:'bad', code:'action_decision_version', where:'STORY', what:'Keep actionDecisionVersion on a board whose scenes state their stagedAction decision.'});
   // Reasoned holds, micro moves and unset beats change what an unlisted beat means, so a board opts in once.
@@ -1921,7 +1929,7 @@ export function applyPatch(win: Board, patch: StoryboardApplyArgs, opts: { outli
     findings.push(...contract().sceneBoundaryFindings(next, timings));
     // A write refuses only an unreadable board and the story order (user directive 2026-10-31); storyboard_check
     // runs every other rule on request. A story outline may hold sequences and scenes before its first shot story.
-    findings.push(...contract().executionCheck(next,opts.outline || patch.draft).filter((f) => shots.length || !opts.outline || f.where !== 'board'));
+    findings.push(...contract().executionCheck(next,opts.outline || patch.draft,timings).filter((f) => shots.length || !opts.outline || f.where !== 'board'));
     // Preserve existing issues on older boards. A continuous shot can carry several complete lines, but only one camera run.
     const held = new Set((win.SCENES ?? []).flatMap((shot,i) => [contract().shotSentenceFinding(win,shot,i),
       contract().shotBoundaryFinding(win,shot,i)]).map(f => f && f.code + ' ' + f.where));
@@ -2430,7 +2438,15 @@ export const storySceneSchema = z.object({
     charge: z.object({ open: z.enum(['+', '-']), close: z.enum(['+', '-', '++', '--']) }).strict().optional(),
   }).strict()),
 }).strict();
+const viewerIntent = {
+  size: tuple(V.SCALES).optional().describe('Choose the opening size from feel and info. Compare a wider context with a closer reaction. Preview may infer a missing size from the visible cue.'),
+  why: nonEmpty.nullable().optional().describe('Why this size shows the cue better than the alternative.'),
+  landing: landingSchema.nullable().optional(),
+  feel: nonEmpty.nullable().optional().describe('What the viewer expects and how the visible cue changes that feeling.'),
+  info: nonEmpty.nullable().optional().describe('What the viewer learns and who notices it first.'),
+};
 const storyCardSchema = z.object({
+    ...viewerIntent,
     cameraWork: shotCameraWorkInputSchema.optional().describe('For continuous shots, state camera.static with a reason, or one move with its cue, target, path, end, speed and reason.'),
     moments: momentsSchema.optional(), boundaryBefore: boundaryBeforeSchema.optional(),
     pictureBeat: nonEmpty.nullable().optional().describe('Legacy single picture key. For version 2 use moments[].beatKey on the shot that covers the run.'),
@@ -2457,16 +2473,40 @@ export const compositionPreviewSchema = z.object({
   draft:z.array(storyCardSchema).min(1).optional(),
 }).strict();
 
+// Preview and confirmation must hash exactly the same nested direction.
+function shotDirectionPatch(old:Shot|undefined, changes:Record<string,unknown>, moments:Shot['moments'], guides:NonNullable<Shot['visual']>['guideFrames']) {
+  const entries = Object.entries(changes).filter(([,value])=>value!==undefined);
+  if (!entries.length && !(old?.shot?.feel && (moments || guides))) return {};
+  const shot = {...old?.shot} as NonNullable<Shot['shot']>;
+  for (const [key,value] of entries) {
+    if (value === null) delete shot[key];
+    else shot[key] = value;
+  }
+  const opening = (moments ?? old?.moments)?.[0]?.visible;
+  const frames = guides ?? old?.visual?.guideFrames;
+  const view = old?.visual?.camera?.view as ShotView|undefined;
+  if (changes.size || changes.why !== undefined) delete shot.autoSize;
+  if (changes.size && changes.size !== old?.shot?.size && !changes.why) delete shot.why;
+  if (changes.size && view && shot.size) {
+    const views = shotViewContract();
+    const conflicts = views.framingConflicts(shot.size,view,'',views.withoutPeople(old));
+    if (conflicts.length) throw new Error('shot_framing_conflict: '+old?.id+' '+conflicts.join('. '));
+  }
+  if (opening && !view && !changes.size && changes.why !== null)
+    applyIntentSize(shot,old,opening,frames);
+  return {shot};
+}
+
 export function previewShotComposition(input:z.infer<typeof compositionPreviewSchema>) {
   const {win,sha256} = readBoard(input.path);
   if (sha256 !== input.expectedSha256) throw new Error('head_moved: reread storyboard');
-  const draft = input.draft?.map(({guideFrames, cameraWork, ...entry}) => {
+  const draft = input.draft?.map(({guideFrames, cameraWork, size, feel, info, why, landing, ...entry}) => {
     const key = entry.moments?.[0]?.beatKey;
     const old = win.SCENES?.find(c => entry.id ? c.id === entry.id :
       c.scene === entry.scene && !!key && shotComposition().keys(c).includes(key));
     if (entry.scene !== input.sceneNo || entry.id && old?.scene !== entry.scene)
       throw new Error('shot_composition_scope: preview the complete ordered shots of one scene');
-    const card = {type:'points', ...old, ...entry, ...(cameraWork ? {shot:{...old?.shot,cameraWork}} : {}),
+    const card = {type:'points', ...old, ...entry, ...shotDirectionPatch(old, {cameraWork,size,feel,info,why,landing},entry.moments,guideFrames),
       ...(guideFrames ? {visual:{...old?.visual,guideFrames}} : {})} as Shot;
     if (entry.duration === null) delete card.duration;
     if (entry.timeline) {
@@ -2476,7 +2516,7 @@ export function previewShotComposition(input:z.infer<typeof compositionPreviewSc
     }
     return card;
   });
-  return compositionPreview(win,sha256,input.sceneNo,draft);
+  return compositionPreview(win,sha256,input.sceneNo,draft,sceneVideoTiming(win,timingEpisode(scenesPath(input.path))),dirname(scenesPath(input.path)));
 }
 
 const emptyStructure = (): Structure => ({ version: STRUCTURE_VERSION, sequences: [], scenes: [] });
@@ -2510,7 +2550,7 @@ function writeOutline(path: string, sha256: string, win: Board, structure: Struc
   const takesLanguage = !!language && story?.language === undefined && !written;
   const editorial = { ...(opening ? { opening } : {}), ...(titlePlan ? { titlePlan } : {}) };
   const globals = story ? (takesLanguage || opening || titlePlan ? { STORY: { ...story, ...(takesLanguage ? { language } : {}), ...editorial } } : undefined) : {
-    STORY: { version: 'story-v2', authoring: 'story-first', ...(!written ? {sceneCameraVersion:2, shotBoundaryVersion:1, scenePlaceVersion:1, pictureCoverageVersion:1, scenarioContinuityVersion:1, actionDecisionVersion:1} : {}), ...(speech ? { language: speech } : {}), ...editorial },
+    STORY: { version: 'story-v2', authoring: 'story-first', ...(!written ? {sceneCameraVersion:2, shotBoundaryVersion:1, scenePlaceVersion:1, pictureCoverageVersion:1, scenarioContinuityVersion:1, actionDecisionVersion:1, actionPolicyVersion:1} : {}), ...(speech ? { language: speech } : {}), ...editorial },
     ...(handoff?.FORMAT && win.FORMAT === undefined ? { FORMAT: handoff.FORMAT } : {}),
     ...(handoff?.PRODUCTION && win.PRODUCTION === undefined ? { PRODUCTION: handoff.PRODUCTION } : {}),
     // A type that applies clichés by default starts with an open record, so each write says it is undecided
@@ -2726,13 +2766,14 @@ function scenarioContinuity(file: string, win: Board) {
 }
 
 const actionExchanges = () => loadFromHere(join(REFERENCES_DIR, 'action-exchanges.js')) as {
+  bindActionLead(scene:unknown,prompt:string,legacy?:boolean,authored?:boolean,cards?:Shot[]):string;
   sceneIssue(scene: Scene, cards: Shot[], story?: unknown): {code: string; what: string; words?: string[]} | undefined;
   introduced(issue: {code: string} | undefined, before: {code: string} | undefined): boolean;
   advice(scene: Scene, cards: Shot[]): string[];
   missingShots(scene: Scene, cards: Shot[]): string[];
   phaseOf(scene: Scene | undefined, card: Shot): {exchange: string; phase: 'start'|'change'|'reaction'; beat: string; opening: string} | undefined;
   coverage(scene: Scene, cards: Shot[]): Array<{exchange: string; phases: Array<{phase: string; beat: string; shotId: string | null; image: string | null}>}>;
-  IMAGE_WORDS: Record<string, string>;
+  phaseWords(scene:unknown,phase:string,medium:string):string;
 };
 
 function picturePlanAdvice(scene: Scene, win: Board): string[] {
@@ -2790,7 +2831,7 @@ export function writeStoryShots(args: z.infer<typeof storyShotSchema>): ApplyRes
     return picture ? {guideFrames:[{triggers:['opening'], picture}]} : undefined;
   };
   const origin = new Map<Shot, Shot>();
-  for (const { id, pictureBeat, guideFrames, transitionCue, cameraWork, ...entry } of args.shots) {
+  for (const { id, pictureBeat, guideFrames, transitionCue, cameraWork, size, feel, info, why, landing, ...entry } of args.shots) {
     if (!composed && (cameraWork || entry.moments || entry.boundaryBefore))
       throw new Error('shot_video_version: select shotVideoVersion 2 before writing camera runs with moments.');
     if (composed && pictureBeat) throw new Error('moment_invalid: use moments on a continuous shot.');
@@ -2809,7 +2850,7 @@ export function writeStoryShots(args: z.infer<typeof storyShotSchema>): ApplyRes
     if (id || index >= 0) {
       if (index < 0) throw new Error(`story_shot: no shot with id ${id} on this board`);
       const [old] = shots.splice(index, 1), revised = { ...old, ...story } as Shot;
-      if (cameraWork) revised.shot = {...old.shot,cameraWork};
+      Object.assign(revised,shotDirectionPatch(old,{cameraWork,size,feel,info,why,landing},entry.moments,guideFrames));
       if (story.duration === null) delete revised.duration;
       if (guideFrames) revised.visual = {...old.visual, guideFrames};
       if (pictureBeat && ['broll','outro'].includes(old.type))
@@ -2824,7 +2865,7 @@ export function writeStoryShots(args: z.infer<typeof storyShotSchema>): ApplyRes
       continue;
     }
     const visual = guideFrames ? {guideFrames} : plannedOpening(owner, pictureBeat);
-    shots.splice(endOf(story.scene), 0, withMomentGuides({ type: 'points', ...story, ...(cameraWork ? {shot:{cameraWork}} : {}), ...(pictureBeat ? {pictureBeat} : {}), ...(visual ? {visual} : {}) } as Shot));
+    shots.splice(endOf(story.scene), 0, withMomentGuides({ type: 'points', ...story, ...shotDirectionPatch(undefined,{cameraWork,size,feel,info,why,landing},entry.moments,guideFrames), ...(pictureBeat ? {pictureBeat} : {}), ...(visual ? {visual} : {}) } as Shot));
   }
   if (args.completeScene !== undefined) {
     const scene = st.scenes.find(row => row.no === args.completeScene);
@@ -3275,6 +3316,9 @@ export const shotDialogueSchema = z.object({
       sentenceId: nonEmpty.optional().describe('Shared original sentence ID for consecutive fragments'),
       spokenSeconds: z.number().finite().positive().optional().describe('Measured or rehearsed delivery of these words, including internal pauses'),
       speaker: nonEmpty.describe('The character who speaks — a narrator is a character too'),
+      to: nonEmpty.optional().describe('Actual listener ID, self, audience or unidentified'),
+      audience: z.object({speaker:nonEmpty.optional(),listener:nonEmpty.optional()}).strict().nullable().optional()
+        .describe('Only labels apparent to the viewer at this moment. Null removes the labels.'),
       tts: nonEmpty.describe('The spoken line, in the video\'s language'),
       sub: z.string().optional().describe('The written notation when it differs from tts'),
       voiceoverKind: z.literal('inner_thought').nullable().optional().describe('Private thought in this character’s voice; null clears the designation'),
@@ -3416,8 +3460,21 @@ export function writeShotCharacters(args: z.infer<typeof shotCharactersSchema>):
 
 type DialogueLine = NonNullable<Shot['narration']>[number];
 
+type RequestedLines = z.infer<typeof shotDialogueSchema>['shots'][number]['lines'];
+
+// Authored events own their roles. On story-first shots without a separate
+// performance, store the same roles on the source line used by shotEvents.
+function assignRoles(target: StoryReference, request: RequestedLines[number]) {
+  if (request.to !== undefined) {
+    if (target.to !== request.to) delete target.audience;
+    target.to = request.to;
+  }
+  if (request.audience === null) delete target.audience;
+  else if (request.audience) target.audience = request.audience;
+}
+
 /** Keep direction and simultaneous actions with their lines while independent actions keep their slots. */
-function dialoguePerformance(shot: Shot, lines: DialogueLine[], notes: Finding[]): unknown {
+function dialoguePerformance(shot: Shot, lines: DialogueLine[], requests: RequestedLines, notes: Finding[]): unknown {
   const events = shot.performance;
   if (!Array.isArray(events) || !events.length) return events;
   const old = shot.narration ?? [];
@@ -3451,6 +3508,7 @@ function dialoguePerformance(shot: Shot, lines: DialogueLine[], notes: Finding[]
       if (prior.audience || prior.to) notes.push({level:'warn', code:'edit_speech_roles', where:String(shot.id),
         what:`edit_speech_roles: speaker or delivery changed on line ${line.id}. Recheck the addressee and record only the roles the audience can now recognize.`});
     }
+    assignRoles(cue,requests[i]);
     if (kind === 'dialogue' && !cue.to) cue.to = 'unidentified';
     pending.push(cue);
     if (prior) { bySlot.set(slots[slot++], pending); pending = []; }
@@ -3499,6 +3557,16 @@ export function writeShotDialogue(args: z.infer<typeof shotDialogueSchema>): App
       used.add(lineId);
       // A line revised by its id keeps its acting and audio binding; a changed text makes that audio stale.
       const updated: DialogueLine = { ...previous, id: lineId, speaker: line.speaker, delivery, tts: line.tts, sub: line.sub };
+      if (line.to && !['self','audience','unidentified'].includes(line.to)) {
+        if (!known.ids.has(line.to)) throw new Error('cast_unknown: listener ' + line.to + ' is not in the episode cast');
+        if (delivery === 'voiceover') throw new Error('shot_dialogue: a voiceover cannot address an in-world listener');
+      }
+      const authored = Array.isArray(shots[index].performance) && shots[index].performance.length > 0;
+      if (authored || previous?.speaker !== line.speaker || previous?.delivery !== delivery || previous?.voiceoverKind !== kind) {
+        delete updated.to;
+        delete updated.audience;
+      }
+      if (!authored) assignRoles(updated,line);
       if (line.sentenceId) Object.assign(updated,{sentenceId:line.sentenceId});
       else if (previous?.tts !== line.tts) delete updated.sentenceId;
       if (line.spokenSeconds) Object.assign(updated,{spokenSeconds:line.spokenSeconds});
@@ -3507,7 +3575,7 @@ export function writeShotDialogue(args: z.infer<typeof shotDialogueSchema>): App
       else delete updated.voiceoverKind;
       return updated;
     });
-    const performance = dialoguePerformance(shots[index], next, notes);
+    const performance = dialoguePerformance(shots[index], next, lines, notes);
     shots[index] = { ...shots[index], narration: next, ...(performance !== undefined ? {performance} : {}) };
     notes.push(...promptNotes(shots[index]));
   }
@@ -3536,6 +3604,8 @@ export interface ShotView {
 }
 export const shotViewContract = () => loadFromHere(join(REFERENCES_DIR, 'shot-view.js')) as {
   SCHEMA: Record<string, unknown>; validate(view: unknown): string[]; instructions(view: unknown): string;
+  framingConflicts(size:string,view:ShotView,scene:string,noPerson:boolean):string[];
+  withoutPeople(card:unknown):boolean;
 };
 const shotViewSchema = z.custom<ShotView>().superRefine((view, ctx) => {
   const issues = shotViewContract().validate(view);
@@ -3552,9 +3622,8 @@ export const shotIconsSchema = z.object({
     id: shotIdSchema,
     render: sceneRenderSchema.optional().describe('Compatibility input for the owning scene'),
     motionGraphic: shotSchema.shape.shot.unwrap().shape.motionGraphic.unwrap().nullable().optional(),
-    size: tuple(V.SCALES).optional().describe('Optical scale of the opening crop'),
+    ...viewerIntent,
     arrangement: arrangementSchema.nullable().optional(), cutRole: cutRoleSchema.nullable().optional(),
-    why: nonEmpty.optional().describe('Why this size for this shot'),
     angle: tuple(V.ANGLES.filter(angle => angle !== 'over')).optional().describe('Camera angle. An over-the-shoulder viewpoint belongs in view.mode.'),
     optics:z.object({lensMm:z.number().positive().optional(), fStop:z.number().positive().optional(), focusDistanceM:z.number().positive().optional()}).strict().nullable().optional().describe('Measured or intended shot optics, only when specified'),
     soundPerspective:perspectiveSchema.nullable().optional(),
@@ -3614,7 +3683,7 @@ export function writeShotIcons(args: z.infer<typeof shotIconsSchema>): ApplyResu
   const notes: Finding[] = [], unreasoned: string[] = [];
   // A 9:16 board gets each chosen value's vertical note back as a warning — advice for the choice, never a refusal.
   const vertical = !/16x9/.test(String(win.FORMAT ?? ''));
-  for (const { id, render, motionGraphic, size, arrangement, cutRole, why, angle, view, backgroundView, backgroundPlate, optics, move: requestedMove, focus, accents, depth, soundPerspective, frames, next } of args.shots) {
+  for (const { id, render, motionGraphic, size, arrangement, cutRole, feel, info, why, landing, angle, view, backgroundView, backgroundPlate, optics, move: requestedMove, focus, accents, depth, soundPerspective, frames, next } of args.shots) {
     const index = shotIndex(shots, id, 'shot_icons');
     if (render && (shots[index].scene === undefined || !renderRouting().isDirectedCard(shots[index])))
       shots[index] = renderRouting().withSceneRender(shots[index], render);
@@ -3658,7 +3727,6 @@ export function writeShotIcons(args: z.infer<typeof shotIconsSchema>): ApplyResu
       if (optics === null) { delete camera.lensMm; delete camera.fStop; delete camera.focusDistanceM; }
       visual.camera = { ...camera, ...optics };
     }
-    if (why) plan.why = why;
     if (angle) plan.angle = angle;
     if (backgroundPlate !== undefined) {
       const camera = { ...(visual.camera as Record<string, unknown> | undefined) };
@@ -3676,7 +3744,21 @@ export function writeShotIcons(args: z.infer<typeof shotIconsSchema>): ApplyResu
       // The structured view replaces old opening prose and flags, not the closing camera.
       const { framing: _framing, rear: _rear, pov: _pov, ...camera } = (visual.camera ?? {}) as Record<string, unknown>;
       visual.camera = { ...camera, view };
-      plan.info = view.subject;
+      const previousSubject = (camera.view as ShotView|undefined)?.subject;
+      if (!plan.info || plan.info === previousSubject) plan.info = view.subject;
+    }
+    for (const [key,value] of Object.entries({feel,info,why,landing})) {
+      if (value === null) delete plan[key];
+      else if (value !== undefined) plan[key] = value;
+    }
+    const opening = (visual.camera as {view?:ShotView})?.view;
+    if (size || view || why !== undefined) delete plan.autoSize;
+    if (!size && !opening && why !== null && (feel !== undefined || info !== undefined))
+      applyIntentSize(plan,shots[index],shots[index].moments?.[0]?.visible,shots[index].visual?.guideFrames);
+    if ((size || view) && typeof plan.size === 'string' && opening) {
+      const views = shotViewContract();
+      const conflicts = views.framingConflicts(plan.size,opening,'',views.withoutPeople(shots[index]));
+      if (conflicts.length) throw new Error('shot_framing_conflict: ' + id + ' ' + conflicts.join('. '));
     }
     // why is the size's reason and view.reason the viewpoint's: neither is copied into the other.
     if ((size || view) && plan.size && !plan.why) unreasoned.push(id);
@@ -4183,7 +4265,7 @@ export function shotImageRequest(args: z.infer<typeof shotImageSchema>): ShotIma
   const cards = win.SCENES ?? [];
   const card = cards[shotIndex(cards,args.id,'shot_image')];
   const owner = win.STRUCTURE?.scenes.find(scene=>scene.no === card.scene);
-  if (owner) checkShotRun(win,owner.no,card.id);
+  if (owner) checkShotRun(win,owner.no,card.id,sceneVideoTiming(win,timingEpisode(scenesPath(args.path))));
   // Every phase needs an owner before drawing an exchange.
   const unshot = owner ? actionExchanges().missingShots(owner, cards.filter(member => member.scene === owner.no)) : [];
   if (unshot.length) throw new Error(`action_shot_missing: scene ${owner!.no} has no shot for ${unshot.join(', ')}. Add them with story_shot completeScene before drawing its pictures.`);
@@ -4230,7 +4312,7 @@ export function shotImageRequest(args: z.infer<typeof shotImageSchema>): ShotIma
   request.warnings.push(...continuity.findings.filter(f => !f.scenes.length || owner && f.scenes.includes(owner.no)));
   const phase = actionExchanges().phaseOf(owner, card);
   if (phase && frame === 'start') request.warnings.push({level:'warn', code:'action_phase_check', where:args.id,
-    what:`action_phase_check: ${args.id} is the ${phase.phase} of the exchange "${phase.exchange}". Before completing, compare the picture with: ${actionExchanges().IMAGE_WORDS[phase.phase]}`});
+    what:`action_phase_check: ${args.id} is the ${phase.phase} of the exchange "${phase.exchange}". Before completing, compare the picture with: ${actionExchanges().phaseWords(owner,phase.phase,'image')}`});
   if (adoptRole === 'scene_start' || adoptRole === 'shot_reference') {
     const opening = pictureOpening(card,owner);
     const source = card.pictureSources?.[adoptRole];
@@ -5020,6 +5102,7 @@ export interface CheckResult {
 }
 
 export interface ScenarioCheckResult {
+  knowledge?:Record<string,unknown>;
   pacing?:Record<string,unknown>;
   files: string[];
   violations: number;
@@ -5033,6 +5116,7 @@ export interface ScenarioCheckResult {
 }
 
 const scenarioCheckResultSchema = z.object({
+  knowledge:z.record(z.unknown()).optional(),
   pacing:z.record(z.unknown()).optional(),
   promiseCoverage: z.record(z.unknown()).optional(),
   files: z.array(z.string()),
@@ -5061,11 +5145,14 @@ export function checkScenario(
   if ('pacingTiming' in args) {
     const scenes = join(dirname(args.path),'scenes.js');
     const board = existsSync(scenes) ? readBoard(scenes).win : undefined;
-    const pacing = loadFromHere(join(REFERENCES_DIR,'story-pacing.js')).pacingReport(readFileSync(args.path,'utf8'),
+    const source = readFileSync(args.path,'utf8');
+    const pacing = loadFromHere(join(REFERENCES_DIR,'story-pacing.js')).pacingReport(source,
       {board:board?.SCENES?.length ? board : undefined,measurement:args.pacingTiming,reading:args.pacingTiming.pacingRead});
     if (!pacing) throw new Error('pacing_measurement: expected one scenario with a pacing plan');
-    const findings:ScenarioCheckResult['findings'] = pacing.findings;
-    return {files:[args.path],pacing,findings,violations:findings.filter(f=>f.level==='bad').length,
+    const knowledge = loadFromHere(join(REFERENCES_DIR,'story-knowledge.js')).knowledgeReport(source,
+      {board:board?.SCENES?.length ? board : undefined,authoring:true});
+    const findings:ScenarioCheckResult['findings'] = [...pacing.findings,...(knowledge?.findings ?? [])];
+    return {files:[args.path],pacing,...(knowledge && {knowledge}),findings,violations:findings.filter(f=>f.level==='bad').length,
       warnings:findings.filter(f=>f.level==='warn').length};
   }
   const prefix = 'throughEvent' in args;
@@ -5103,8 +5190,8 @@ export function checkStoryboard(args: z.infer<typeof storyboardCheckSchema>): Ch
   // One sentence standing as the same reason on several shots is a copy, whatever field it sits in.
   for (const copy of shotDirection().copiedReasons(win.SCENES ?? []))
     structure.push({ level: 'warn', where: 'reasons', what: `the same ${copy.field} stands on ${copy.shots.length} shots (${copy.shots.join(', ')}): "${copy.text.slice(0, 80)}"` });
-  const pacing = episodePacing(dirname(file),win);
-  for (const f of pacing?.findings ?? []) structure.push(args.draft ? {...f,level:'warn'} : f);
+  const {pacing,knowledge} = episodePerformance(dirname(file),win);
+  for (const f of [...(pacing?.findings ?? []),...(knowledge?.findings ?? [])]) structure.push(args.draft ? {...f,level:'warn'} : f);
   const edits = contract().sceneEditFindings(contract().sceneEditReview(win, undefined, placedJoinAudio(win,dirname(file))));
   structure.push(...edits.map(f => args.draft ? {...f, level:'warn' as const} : f));
   const argv = [CHECK_SCENES_FILE, file, '--json'];

@@ -35,7 +35,7 @@ export interface VideoState {
   copyAttempts?: Record<string, Pick<VideoJob,'requestId'|'reserveUsd'|'settledUsd'|'status'> & {
     store:string; target:string; sceneNo?:number; part?:string; sourceShotIds?:string[]; sourceBeatKeys?:string[];
   }>;
-  selectedTakes?:Record<string,{selectionKind?:'user';cutFrame?:number;pairFrames?:number;sceneNo:number;part?:string;shotIds:string[];requestId:string;planId:string;generationId?:string;clip:string;sha256:string;nativeSpeechShotIds?:string[];h3BackgroundMusic?:boolean}>; version: 1; openingSpendUsd?: number; jobs: Record<string, VideoJob> }
+  selectedTakes?:Record<string,{selectionKind?:'user';actionReview?:import('zod').z.infer<typeof import('./video-routing.js').actionReviewSchema>;cutFrame?:number;pairFrames?:number;sceneNo:number;part?:string;shotIds:string[];requestId:string;planId:string;generationId?:string;clip:string;sha256:string;nativeSpeechShotIds?:string[];h3BackgroundMusic?:boolean}>; version: 1; openingSpendUsd?: number; jobs: Record<string, VideoJob> }
 /** Import old video spend exactly once. Unknown historical costs require explicit reconciliation. */
 function historicalSpend(episode: string): number {
   const events = path.join(episode, '.work/events.jsonl');

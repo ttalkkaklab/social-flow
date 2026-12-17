@@ -74,9 +74,11 @@ function boardClock(data, board, groups, byKey, issue, measured = false, dir, vi
     if (s.id) owners.set(s.id,clocks.length);
     clocks.push({s,seconds:positive(seconds) ? seconds : 0,groups:[]});
   }
+  // A pacing estimate can allocate an untimed gesture within the remaining
+  // shot. A blind read or a knowledge check needs proof the cue survived.
   const retained = new Set();
   if ([...coverage.values()].some(row=>row.editedSpeech || row.editedAction))
-    for (const row of storyPerformance(board,{audienceOnly:true}))
+    for (const row of storyPerformance(board,{audienceOnly:true,estimateUntimedActions:true}))
       if (row.quote) retained.add(row.shot+':'+row.event);
   let last = -1;
   for (const group of groups) {
@@ -538,6 +540,20 @@ function analysePacing(data,{board,measurement,scenarioSha256,reading,required=f
     if (board) elapsed = boardClock(data,board,groups,byKey,issue,false,dir,views);
   }
   if (findings.some(f=>f.level==='bad')) return finish();
+  // Compare actual exposure with rehearsal even when the board has distributed
+  // several events proportionally into a shorter take. Concurrent keys share time.
+  if (measurement || board) {
+    let previous = 0;
+    for (const group of groups) {
+      const available = group.end - previous;
+      // Speech already has onset and tail checks. A shorter pause alone loses no evidence.
+      const visual = Math.max(0,...group.keys.map(k=>byKey.get(k)?.kind === 'action' ? plan.estimates[k] : 0).filter(positive));
+      if (available + 1e-6 < visual)
+        issue('compression',group.keys[0],group.keys.join(' + ') + ' has ' + round(available) +
+          's against ' + round(visual) + 's rehearsed. Check the visible clue and response at playback speed before accepting a shorter cut.','warn');
+      previous = group.end;
+    }
+  }
   report.seconds = round(elapsed);
   report.timeline = groups.map(g=>({keys:g.keys,end:round(g.end),beat:g.beat,shots:g.shots}));
   const observations = new Map(), cited = new Set(), disputed = new Set();
@@ -771,16 +787,20 @@ function pacingReport(source,options={}) {
 }
 
 // The standalone checker shares the same revision-bound read as story_read.
-function savedStoryReading(file,source) {
+function savedDecisionRead(file,source) {
   const path = require('node:path'), fs = require('node:fs');
   if (path.basename(file)!=='scenario.md') return;
   const dir = path.dirname(file), state = path.join(dir,'../.work/production-workflow.json');
   if (!fs.existsSync(state) || !fs.existsSync(file) || fs.readFileSync(file,'utf8')!==source) return;
   const saved = JSON.parse(fs.readFileSync(state,'utf8')).authoring;
-  if (!saved?.storyRead?.pacingRead) return;
+  if (!saved?.storyRead) return;
   const status = require('../../_shared/episode-authoring/index.js').episodeAuthoring(dir,{},saved);
   if (status.validatedRevisions.story && saved.storyRead.revision===status.validatedRevisions.story)
-    return saved.storyRead.pacingRead;
+    return saved.storyRead;
+}
+
+function savedStoryReading(file,source) {
+  return savedDecisionRead(file,source)?.pacingRead;
 }
 
 function hasPacing(source) {
@@ -797,4 +817,4 @@ function reviewViews({views,durationSeconds,source}) {
   return {source,pictures:report.pictures,findings:report.findings};
 }
 
-module.exports = {analysePacing,pacingReport,hasPacing,savedStoryReading,playbackSettings,reviewViews};
+module.exports = {analysePacing,pacingReport,hasPacing,savedStoryReading,savedDecisionRead,playbackSettings,reviewViews};

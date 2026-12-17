@@ -74,17 +74,29 @@ function verifyManifest(work,board,scenes,format,{sourceBoard,videoWarningsAppro
       }
       const reuse=s.visual?.reuse;
       if(reuse!==undefined && !videoWarningsApproved)production.validateReuseAsset(board,s,format);
-      const generated=s.visual?.video?.clip;
+      const selected=selectedByShot.get(s.id);
+      // Flow approvals cover the immutable source board. Project the verified
+      // selection into this build without writing a clip back into scenes.js.
+      const generated=selected?.flow ? selected.source : s.visual?.video?.clip;
       const declared=reuse?.clip||generated||s.visual?.renderedFile||s.visual?.clip;
       if(typeof declared!=='string'||!declared.trim())throw new Error('non-slide scene needs visual.video.clip, visual.renderedFile or visual.clip before assembly');
       const source=(generated||reuse) ? require('./check-production.js').assetPath(board,declared) : path.resolve(board,declared);
-      const selected=selectedByShot.get(s.id);
+      const flowDir=path.resolve(board,'videos','google-flow')+path.sep;
+      if(!selected?.flow && fs.realpathSync(source).startsWith(flowDir))
+        throw new Error('scene_take_mismatch: select a verified Flow take for '+s.id);
       if(selected && fs.realpathSync(source)!==selected.source &&
           !require('./scene-takes.js').isFinishedTake(selected.source,fs.realpathSync(source)))
         throw new Error('scene_take_mismatch: card '+s.id+' must use selected take '+selected.requestId);
       if(!fs.statSync(source).isFile())throw new Error('declared source is not a file');
       if(cols[2].includes('::')||cols[2].includes('|')||path.resolve(work,cols[2].replace(/^@/,''))!==source)throw new Error('segment media differs from the declared source');
       remember(source);
+      if (s.moments?.length && Number.isInteger(s.scene) && s.scene>0 && (!selected || selected.shotIds.length===1)) {
+        const notes=require('../../storyboard/references/observed-reads.js');
+        const note=notes.receipt(board,s.scene).shots[s.id];
+        const windows=notes.intervals(s,note,media[source]);
+        const cut=windows && notes.lost(s,windows)[0];
+        if (cut) throw new Error('observed_read_trim: keep '+s.id+'/'+cut.momentId+' from '+cut.start+'s to '+cut.end+'s before assembly.');
+      }
     }
   });
   return media;

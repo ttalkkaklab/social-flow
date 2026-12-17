@@ -35,7 +35,8 @@ function shotEvents(win, s) {
   const scene = win.STRUCTURE?.scenes?.find(row => row?.no === s.scene);
   const action = routing.performedShotAction(s,scene);
   const lines = Array.isArray(s.narration) ? s.narration : [];
-  const spoken = lines.map((n,g)=>({kind:n?.delivery==='voiceover' ? 'narration':'dialogue',group:g+1,character:n?.speaker}));
+  const spoken = lines.map((n,g)=>({kind:n?.delivery==='voiceover' ? 'narration':'dialogue',group:g+1,character:n?.speaker,
+    ...(text(n?.to) ? {to:n.to} : {}), ...(object(n?.audience) ? {audience:n.audience} : {})}));
   // A continuous shot can reveal an object after a line. Preserve the picture
   // beat's place in the shot and never expose a later state in the first prefix.
   if (Array.isArray(s.moments) && s.moments.length && !routing.suppliedFootage(s)) {
@@ -126,9 +127,8 @@ function retainedEvidence(event, edit, duration) {
   const end = evidenceEnd(event);
   const start = edit.in ?? 0;
   if (end == null) {
-    // An untimed action can leave a following line without an onset. Only
-    // intact playback can establish that the whole line survived.
-    if (!event || event.kind === 'action') return true;
+    // With no timing, a partial cut cannot establish that the cue survived.
+    // The following line may also lack an onset.
     return start === 0 && (edit.out == null || (duration > 0 && edit.out + 1e-6 >= duration));
   }
   return end > start && end <= (edit.out ?? Infinity) + 1e-6 &&
@@ -137,7 +137,7 @@ function retainedEvidence(event, edit, duration) {
 
 // Performance is ordered observable evidence. Intent/subtext is deliberately excluded.
 // Speech points at the production text instead of maintaining another script copy.
-function storyPerformance(win, { audienceOnly = false } = {}) {
+function storyPerformance(win, { audienceOnly = false, estimateUntimedActions = false } = {}) {
   const scenes = Array.isArray(win.SCENES) ? win.SCENES : [];
   const direction = typeof module === 'object' && module.exports ? require('./shot-direction.js') : root.SHOT_DIRECTION;
   const order = direction.playbackEntries(scenes).filter(row => !row.unscheduled && row.s.type !== 'outro');
@@ -155,14 +155,15 @@ function storyPerformance(win, { audienceOnly = false } = {}) {
     const timed = audienceOnly && (at>0 || edit) ? performedMoments(win,scenes[i],raw) : [];
     const events = timed.flatMap(row=>row.events);
     let duration;
-    if (audienceOnly && edit?.out != null && all.some(({e},index)=>e.kind!=='action' && evidenceEnd(events[index])==null)) {
+    if (audienceOnly && edit?.out != null && all.some((_,index)=>evidenceEnd(events[index])==null)) {
       // Include every line and its pauses, even when the card understates the run.
       const clock = typeof module === 'object' && module.exports ? require('./shot-moments.js') : root.SHOT_MOMENTS;
       const scene = win.STRUCTURE?.scenes?.find(s=>s.no===scenes[i].scene);
       try { duration = clock.timing(scenes[i],scene,win.STORY?.language).seconds; }
       catch { /* An unresolved draft cannot establish full playback. */ }
     }
-    const kept = e => retainedEvidence(e,edit,duration);
+    const kept = e => estimateUntimedActions && e?.kind==='action' && evidenceEnd(e)==null ||
+      retainedEvidence(e,edit,duration);
     const ordered = all.filter(({e},index)=>!audienceOnly || kept(events[index] ?? e));
     const onset = at>0 ? timed.find(row=>row.events.some(e=>kept(e) && evidenceEnd(e)>at)) : null;
     const delayed = timed.length && timed.at(-1).end!=null && !onset;

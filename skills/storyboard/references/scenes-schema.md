@@ -2133,6 +2133,8 @@ The shared geography lives in `directionDefaults.continuity`. A local prop or ac
 
 A scene can set `directionDefaults.depthPolicy` and `lensPolicy`. A photographic shot names its actual sharp subject in `depth.focus` for shallow focus or lists the sharp planes front to back in `depth.planes` for deep focus. Two people at the same distance can share a shallow plane. `reads` is an optional editorial count. Flat graphics can omit optical direction. A still-camera focus mask uses shallow focus.
 
+Choose the shot's depth from `feel`, `info` and the staged distances. For suspense where the viewer sees a threat before the character does, keep the character in the foreground and the doorway in the background readable together. For suspense where the discovery is shared, open with the character's eyes sharp and the doorway soft. Move focus to the doorway when the character turns at the latch click, then hold long enough to read what appeared. If an unoccupied chair carries the feeling of loss, keep it readable with the character. If a small reaction carries the feeling, let the surroundings soften. Put the concrete viewing reason in `depth.reason` and include the sharp subjects in the opening or landing image direction.
+
 Use `shot_icons.focus` for the initial subject, destination and trigger of a focus pull. `shot_icons.optics` can record focal length in millimetres, aperture as an f-number and focus distance in metres. Use `directionDefaults.soundPerspective` for the scene and `shot_icons.soundPerspective` for a shot adjustment, stored in `sound.perspective`. Legacy `depth.sound` is read as a listening choice.
 
 ### Axis crossings and 30° coverage
@@ -3948,6 +3950,8 @@ A camera anchor always describes the actual composition. Use `momentIds: ["pass"
 a matching camera guide to reuse one drawing for both purposes. A full move needs its
 start, any necessary via composition and end. Name the people and props in
 `visibleSubjects` and specify `visibleHands` or `visibleRegions` for critical details.
+
+Include `feel`, `info`, `size` and `why` with `cameraWork` on the draft. The preview returns the opening `size` and an `endSize` when the end guide specifies one. Set the final bounds separately in `landing.crop`. Recheck the opening after an intent change. Preserve an authored view by editing its size and crop together with `shot_icons`.
 
 Read the current board hash and call `shot_composition_preview` with `path`, `sceneNo`,
 `expectedSha256` and the complete ordered `draft` array. A `ready` result signs this

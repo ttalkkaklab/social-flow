@@ -1,7 +1,11 @@
+import { sizeAdvice } from './shot-size.js';
 import { createHash } from 'node:crypto';
+import { closeSync, openSync, readFileSync, readSync, realpathSync, statSync } from 'node:fs';
+import { join, sep } from 'node:path';
 import * as nodeModule from 'node:module';
 import { z } from 'zod';
-import { checkSpeechInstructions } from './prompt-language.js';
+import { checkSpeechInstructions, nonEnglishOutsideQuotes } from './prompt-language.js';
+import { landingExclusion } from './video-prompt.js';
 import { promptSpans } from './scene-prompt.js';
 import { shotCameraWorkSchema } from './msr-opening.js';
 import type { Board, Finding, Scene, Shot } from './storyboard.js';
@@ -17,7 +21,7 @@ export const shotComposition = () => reference('../../skills/storyboard/referenc
   composed(board:unknown):boolean;
   timing(card:Shot,scene?:Scene,language?:string):Time;
   samplePositions(card:Shot,frames:number|null):Map<number,number>;
-  sceneIssues(scene:Scene,cards:Shot[],language?:string,complete?:boolean):Issue[];
+  sceneIssues(scene:Scene,cards:Shot[],language?:string,complete?:boolean,timings?:RouteTimings):Issue[];
   keys(card:Shot):string[];
   sourceIds(card:Shot):string[];
   phases(scene:Scene,card:Shot):Phase[];
@@ -31,18 +35,102 @@ export const shotComposition = () => reference('../../skills/storyboard/referenc
 };
 const id = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/);
 export const momentIdsSchema = z.array(id).length(1);
+
+const pictureWords = z.string().trim().min(1).refine(words=>!nonEnglishOutsideQuotes(words),'Use English picture direction.');
+export const landingSchema = z.object({
+  subject:pictureWords.describe('The person, detail or space the audience sees at the end.'),
+  crop:pictureWords.describe('Final shot size or visible bounds, including context that must stay in frame.'),
+}).strict();
+
+// Playback evidence belongs to one selected clip. Keep it off the performance and prompt clocks.
+export const observedReadsSchema = z.object({
+  mediaSha256:z.string().regex(/^[a-f0-9]{64}$/),
+  windows:z.array(z.object({
+    momentId:id, start:z.number().finite().nonnegative(), end:z.number().finite().positive(),
+  }).strict().refine(w=>w.end>w.start,'Use a positive interval on the untrimmed source.')).min(1),
+}).strict().describe('Observed readable intervals in seconds on the selected single-shot file, bound to its SHA-256. Recheck after replacing the take.');
+
+export function selectedSourceMatches(directory:string, card:Shot, expected:string) {
+  try {
+    const root = realpathSync(directory);
+    const manifest = realpathSync(join(root,'selected-part-videos.json'));
+    if (!manifest.startsWith(root+sep)) return false;
+    const part = JSON.parse(readFileSync(manifest,'utf8')).parts[card.scene+'-'+card.id];
+    if (part.status !== 'selected' || part.shotIds?.length !== 1 || part.shotIds[0] !== card.id) return false;
+    if (part.selection==='edit' || part.finalEdit) return false;
+    const source = part;
+    if (source.sha256 !== expected || !source.clip) return false;
+    const file = realpathSync(join(root,source.clip));
+    if (!file.startsWith(root+sep) || !statSync(file).isFile()) return false;
+    const digest = createHash('sha256'), buffer = Buffer.allocUnsafe(256*1024);
+    const fd = openSync(file,'r');
+    try {
+      let bytes;
+      while ((bytes = readSync(fd,buffer,0,buffer.length,null))) digest.update(buffer.subarray(0,bytes));
+      return digest.digest('hex') === expected;
+    } finally { closeSync(fd); }
+  } catch { return false; }
+}
+
+export function landingIssues(card:Shot):Issue[] {
+  const work = card.shot?.cameraWork;
+  if (!work || !('end' in work) || !work.end) return [];
+  const end = work.end;
+  const pictures = [card.shot?.landing?.subject,
+    ...(card.visual?.guideFrames ?? []).filter(g=>g.cameraAnchor==='end').map(g=>g.picture)];
+  if (!pictures.some(picture=>picture && landingExclusion(end,picture,true))) return [];
+  const where = card.id ?? 'new shot';
+  return [{level:card.shot?.landing ? 'bad' : 'warn',code:'shot_landing_conflict',where,
+    what:'shot_landing_conflict: '+where+' excludes a subject shown in the final composition. Reconcile cameraWork.end and the final picture.'}];
+}
+
+type ReadNote = z.infer<typeof observedReadsSchema> & {basis:string};
+export const playbackNotes = () => reference('../../skills/storyboard/references/observed-reads.js') as {
+  receipt(directory:string,sceneNo:number):{file:string;hash:string|null;shots:Record<string,ReadNote>;invalid?:boolean};
+  basis(card:Shot):string;
+  intervals(card:unknown,note:ReadNote|undefined,sha256:string):ReadNote['windows']|undefined;
+  lost(card:Shot,windows:ReadNote['windows']):ReadNote['windows'];
+};
+export function observedReadIssues(directory:string|undefined, card:Shot, read:ReadNote|undefined, planned:Issue[]):Issue[] {
+  if (!directory || !read) return [];
+  const where = card.id ?? 'new shot';
+  const windows = playbackNotes().intervals(card,read,read.mediaSha256);
+  if (!windows || !selectedSourceMatches(directory,card,read.mediaSha256))
+    return [{level:'warn',code:'observed_read_stale',where,what:'observed_read_stale: '+where+' recheck the selected clip, visible cue and current hash.'}];
+  // A readable interval from this exact take supersedes its rehearsal timing for trim review.
+  for (const issue of planned) {
+    if (issue.where===where && issue.code==='moment_read_trim' && windows.some(w=>w.momentId===issue.momentId))
+      issue.level='warn';
+  }
+  return playbackNotes().lost(card,windows).map(({momentId,start,end})=>({
+    level:'bad',code:'observed_read_trim',where,momentId,
+    what:'observed_read_trim: '+where+' needs '+momentId+' from '+start+'s to '+end+'s in the selected clip. Check the cut and the next shot.'
+  }));
+}
 export const momentSchema = z.object({
   id, beatKey:z.string().trim().min(1),
   atFrame:z.number().int().nonnegative().nullable().optional().describe('Optional Blender preview sample. Omit it for ordered descriptions. Never a model time constraint.'),
-  visible:z.string().trim().min(1).describe('The visible state at this instant in English, in the same continuous view.'),
+  actionCue:z.object({
+    basisSeconds:z.number().finite().positive().optional().describe('Opening cue only. Set to the rehearsed shot duration when using atSeconds on every moment. Restage after a duration change.'),
+    atSeconds:z.number().finite().nonnegative().optional().describe('Approximate action onset in the untrimmed shot. Omit for relative order. This never schedules a picture.'),
+    response:z.string().trim().min(1).optional().describe('Visible response while this event unfolds, including who notices the change.'),
+    consequence:z.string().trim().min(1).optional().describe('Observable change that persists into the next event or the closing view.'),
+  }).strict().optional().describe('For directed action, keep the cause in visible and its response and lasting result here. Write each event once.'),
+  visible:z.string().trim().min(1).describe('The visible action or physical rebound chain at this beat in English, in the same continuous view (for physical action, write concrete limb, footwork, weapon-rebound and follow-through mechanics connecting straight into the next beat rather than a static frozen pose).'),
   pictureNeed:z.enum(['opening','required','optional','none']),
   caption:z.string().trim().min(1).optional().describe('Short local-language description below this reference, in performance order.'),
+  requiresRead:z.boolean().optional().describe('Mark a decisive number, reveal or reaction whose readable interval must survive editing. Supply readWindow with it.'),
+  readWindow:z.object({
+    start:z.number().finite().nonnegative(),end:z.number().finite().positive()
+  }).strict().refine(w=>w.end>w.start,'End the visible interval after its start.')
+    .optional().describe('Seconds in the untrimmed shot during which the audience must see this evidence. Editorial review only. Concurrent evidence may overlap.'),
   referenceUse:z.enum(['composition','pose']).optional().describe('Use pose for a body state from another angle. Only a composition can establish framing.'),
   sourceShotId:z.string().regex(/^s\d{4,}$/).optional(), sourceMomentId:id.optional(),
 }).strict();
 export const momentsSchema = z.array(momentSchema).min(1);
 export const boundaryBeforeSchema = z.object({
   kind:z.enum(['scene_start','setup_cut','time_cut','editorial_cut','duration_cut']),
+  keepCutReason:z.string().trim().min(1).optional().describe('For a short continuous exchange, name evidence a shared view would conceal or a production limit that requires this cut.'),
   reason:z.string().trim().min(1),
 }).strict();
 
@@ -65,16 +153,68 @@ function momentLayouts(card:Shot) {
     layouts[i] && g.momentIds?.length ? [[g.momentIds[0], layouts[i]] as const] : []));
 }
 
+type Moment = NonNullable<Shot['moments']>[number];
+
+function performanceText(moment:Moment, layout?:string) {
+  const parts = [moment.visible];
+  if (layout) parts.push(layout);
+  for (const cue of [moment.actionCue?.response,moment.actionCue?.consequence])
+    if (cue && !parts.includes(cue)) parts.push(cue);
+  return parts.join(' ');
+}
+
+function onset(moment:Moment) {
+  const at = moment.actionCue?.atSeconds;
+  return at == null ? '' : 'Action at about ' + at + 's.\n';
+}
+
+// An incomplete phrase inside another sentence does not establish the requested action.
+function containsDirection(words:string, cue:string) {
+  const target=cue.trim().replace(/\s+/g,' ');
+  if (!target) return false;
+  let at=words.indexOf(target);
+  while (at>=0) {
+    const before=words[at-1], after=words[at+target.length];
+    if ((!before || !/[\p{L}\p{N}_]/u.test(before)) &&
+        (!after || /[.!?。！？]$/u.test(target) || /^[.!?。！？]/u.test(after))) return true;
+    at=words.indexOf(target,at+1);
+  }
+  return false;
+}
+
+// Only inspect author prose. A script line, sign or camera annotation is not another timeline.
+export function actionDraftIssue(card:Shot, scene:Scene, draft:string) {
+  const moments=card.moments;
+  if (!moments?.length) return;
+  const structured=moments.some(m=>m.actionCue);
+  const d=scene.videoDirection;
+  if (!structured && !d?.stagedAction && !d?.actionPace && d?.actionKind!=='directed') return;
+  const script=(card.narration ?? []).map(line=>line.tts ?? '');
+  const prose=promptSpans(draft,script).map(p=>p.quoted?' ':p.text).join('')
+    .replace(/^\s*\[Storyboard camera\].*\[\/Storyboard camera\]\s*$/gm,'').split(guideHeading)[0];
+  const ranges=prose.match(/(?:^|[.!?]\s+)[ \t]*(?:at )?[[(]?(?:\d+(?:\.\d+)?s?\s*[-–—]\s*\d+(?:\.\d+)?\s*(?:s|sec|seconds?)\b|\d+:\d\d\s*[-–—]\s*\d+:\d\d)(?:[\])]\s*|\s*[:,–—-])/gim);
+  if (ranges && ranges.length>1)
+    return 'action_timeline_conflict: ' + card.id + ' has a second timeline. Put action timing in moments[].actionCue and keep only camera, style, sound and dialogue in the draft.';
+  if (!structured) return;
+  const normalized=prose.replace(/\s+/g,' ').trim();
+  for (const m of moments) {
+    for (const cue of [m.visible,m.actionCue?.response,m.actionCue?.consequence]) {
+      if (cue && containsDirection(normalized,cue))
+        return 'action_repeated: ' + card.id + '/' + m.id + ' already supplies this direction. Remove the repeated sentence from the draft.';
+    }
+  }
+}
+
 /** A performance cue survives even when it uses no picture and the author supplies a separate action. */
-export function orderedStates(card:Shot, labelFor?:(id:string)=>string|undefined) {
+export function orderedStates(card:Shot, labelFor?:(id:string)=>string|undefined, localPoses=false, tempoHints=false) {
   const layouts = momentLayouts(card);
   return guideHeading + (card.moments ?? []).map((moment,i) => {
     const label = labelFor?.(moment.id);
-    if (labelFor && !label && ['opening','required'].includes(moment.pictureNeed))
+    if (labelFor && !label && (moment.pictureNeed==='opening' || moment.pictureNeed==='required' && !localPoses))
       throw new Error('moment_image_unbound: ' + card.id + '/' + moment.id);
     const role = label && moment.referenceUse === 'pose' ? ' (pose only, keep the opening camera and setting)' : '';
     const layout = layouts.get(moment.id);
-    return (i ? 'Then ' : 'Open on ') + (label ? label + role + ' ' : '') + moment.visible + (layout ? ' ' + layout : '');
+    return (tempoHints ? onset(moment) : '') + (i ? 'Then ' : 'Open on ') + (label ? label + role + ' ' : '') + performanceText(moment,layout);
   }).join(' ');
 }
 
@@ -97,17 +237,30 @@ function missingShotDirections(card:Shot, prompt:string) {
   const direction = directionText(card);
   const normalize = (text:string) => direction(text).trim().replace(/\s+/g,' ');
   const words = normalize(prompt);
-  const missing = (cue?:string) => cue && !words.includes(normalize(cue));
+  const structured=card.moments?.some(m=>m.actionCue);
+  const missing = (cue?:string) => cue && !(structured ? containsDirection(words,normalize(cue)) : words.includes(normalize(cue)));
   const cues:string[] = [];
   if (design?.action && design.action !== 'Play the described actions in order.' && missing(design.action))
     cues.push('Action: ' + design.action);
   if (design?.after && design.after !== design.action && missing(design.after))
     cues.push('End on ' + design.after);
+  const landing = card.shot?.landing;
+  if (landing && (missing(landing.subject) || missing(landing.crop)))
+    cues.push('Final composition: '+landing.subject+' — '+landing.crop);
   return cues;
 }
 
 export function completeShotDirection(card:Shot, prompt:string) {
   return [prompt,...missingShotDirections(card,prompt)].join('\n');
+}
+
+// On a revised structured shot, the adapter supplies the approved action and ending.
+// Validate them against the combined text without asking the writer to repeat them.
+export function checkActionDraft(card:Shot, scene:Scene, prompt:string) {
+  const issue = actionDraftIssue(card,scene,prompt);
+  if (issue) throw new Error(issue);
+  if (card.moments?.some(m=>m.actionCue))
+    requireRevisedDirection(card,prompt+'\n'+orderedStates(card));
 }
 
 export function requireRevisedDirection(card:Shot, prompt:string) {
@@ -126,7 +279,7 @@ export function checkContinuousPrompt(prompt:string, script:readonly string[]) {
   checkSpeechInstructions(prose,script);
 }
 
-export function checkOrderedStates(card:Shot, prompt:string) {
+export function checkOrderedStates(card:Shot, prompt:string, tempoHints=false) {
   const direction = directionText(card);
   const parts = direction(prompt).split(guideHeading);
   if (parts.length !== 2)
@@ -134,7 +287,13 @@ export function checkOrderedStates(card:Shot, prompt:string) {
   let rest = parts[1];
   const layouts = momentLayouts(card);
   for (const moment of card.moments ?? []) {
-    const visible = direction([moment.visible,layouts.get(moment.id)].filter(Boolean).join(' '));
+    const hint = tempoHints && onset(moment);
+    if (hint) {
+      const at = rest.indexOf(hint);
+      if (at < 0) throw new Error('action_cue_stale: missing onset for ' + moment.id);
+      rest = rest.slice(at + hint.length);
+    }
+    const visible = direction(performanceText(moment,layouts.get(moment.id)));
     const offset = rest.indexOf(visible);
     if (offset < 0)
       throw new Error('moment_order: the video adapter lost or reordered ' + card.id + '/' + moment.id);
@@ -171,8 +330,18 @@ export function checkSourceCoverage(beats:SourceBeat[],ctx:z.RefinementCtx) {
 
 const storedSources = z.array(z.object({sourceSpeech:sourceSpeechSchema.optional()})).superRefine(checkSourceCoverage);
 
-function runIssues(scene:Scene,cards:Shot[],language?:string) {
-  const issues = shotComposition().sceneIssues(scene,cards,language,true);
+function runIssues(scene:Scene,cards:Shot[],story:Board["STORY"],timings?:RouteTimings) {
+  const issues = shotComposition().sceneIssues(scene,cards,(story as {language?:string})?.language,true,timings);
+  const exchanges=reference('../../skills/storyboard/references/action-exchanges.js');
+  const issue=exchanges.sceneIssue(scene,cards,story);
+  if (issue) issues.push({level:'bad',code:issue.code,where:'scene '+scene.no,what:issue.what});
+  if (exchanges.staged(scene)) {
+    for (const card of cards) {
+      if (!shotComposition().phases(scene,card).length || card.shot?.cameraWork?.technique!=='camera.static') continue;
+      issues.push({level:'warn',code:'action_camera_review',where:card.id ?? 'scene '+scene.no,
+        what:'Check the held view against a moving alternative. Verify both performances, relative size and the visible consequence without sound.'});
+    }
+  }
   const coverage = storedSources.safeParse(scene.pictureBeats ?? []);
   if (!coverage.success) for (const problem of coverage.error.issues)
     issues.push({level:'bad',code:'shot_source_speech_changed',where:'scene ' + scene.no,
@@ -261,12 +430,13 @@ export function bindShotDraft(board:Board, card:Shot, prior?:Shot, before?:Board
     const basis = shotAssignment(board,card.scene,card.id);
     if (prior?.videoDirection?.prompt && prior.scene && before && shotComposition().composed(before) &&
         (prior.videoPromptBasis ?? shotAssignment(before,prior.scene,prior.id)) !== basis)
-      requireRevisedDirection(card,prompt);
+      requireRevisedDirection(card,card.moments.some(m=>m.actionCue) ? prompt+'\n'+orderedStates(card) : prompt);
     card.videoPromptBasis = basis;
   }
 }
 
-export function checkShotRun(board: Board, sceneNo: number, shotId?:string) {
+type RouteTimings = ReturnType<typeof import('./video-routing.js').sceneVideoTiming>;
+export function checkShotRun(board: Board, sceneNo: number, shotId?:string, timings?:RouteTimings) {
   const load = nodeModule.createRequire(import.meta.url);
   load('../../skills/storyboard/references/shot-video.js').assertVersion(board);
   if (!shotComposition().composed(board)) return;
@@ -275,10 +445,11 @@ export function checkShotRun(board: Board, sceneNo: number, shotId?:string) {
   const cards = (board.SCENES ?? []).filter(c => c.scene === sceneNo);
   if (shotId && !cards.some(card=>card.id === shotId))
     throw new Error('scene_shot_required: choose a shot in scene ' + sceneNo);
-  const issues = runIssues(scene,cards,(board.STORY as {language?:string}).language);
+  const issues = runIssues(scene,cards,board.STORY,timings);
+  const contract = load('../../skills/storyboard/references/structure-contract.js');
+  issues.push(...contract.continuityReviews(board,sceneNo,timings));
   const blocking = issues.find(row => row.level === 'bad' || row.code === 'shot_time_unknown' && (!shotId || row.where === shotId));
   if (blocking) throw new Error(blocking.what);
-  const contract = load('../../skills/storyboard/references/structure-contract.js');
   for (const [index,card] of cards.entries()) {
     if (!card.moments || shotId && card.id !== shotId) continue;
     const problem = contract.shotBoundaryFinding(board,card,index) || contract.shotSpeakerFinding(board,card,index);
@@ -301,23 +472,37 @@ export function withMomentGuides(card:Shot):Shot {
   return {...card,visual};
 }
 
-export function compositionPreview(board: Board, boardSha256: string, sceneNo: number, draft?:Shot[]) {
+export function compositionPreview(board: Board, boardSha256: string, sceneNo: number, draft?:Shot[], timings?:RouteTimings, directory?:string) {
   const scene = board.STRUCTURE?.scenes.find(s => s.no === sceneNo);
   if (!scene) throw new Error('moment_missing: unknown scene ' + sceneNo);
   const language = (board.STORY as {language?:string})?.language;
   const stored = (board.SCENES ?? []).filter(c => c.scene === sceneNo && !['outro','broll'].includes(c.type));
   const cards = draft?.map(withMomentGuides) ?? stored;
   const current = shotComposition().composed(board);
-  const issues = current || draft ? runIssues(scene,cards,language) : [];
+  const issues = current || draft ? runIssues(scene,cards,board.STORY,timings) : [];
   const contract = reference('../../skills/storyboard/references/structure-contract.js');
   const video = reference('../../skills/storyboard/references/shot-video.js');
   video.assertVersion(board);
+  const receipt = current && directory ? playbackNotes().receipt(directory,sceneNo) : undefined;
+  if (receipt?.invalid) issues.push({level:'warn',where:'scene '+sceneNo,code:'observed_read_stale',
+    what:'observed_read_stale: cannot read the scene playback notes. Recover the file before recording new observations.'});
+  const notes = receipt?.shots ?? {};
   if (current) for (const [index,card] of cards.entries()) {
+    if (draft && (board.STORY as {authoring?:string})?.authoring==='story-first' && !contract.castOf(card) &&
+        card.shot?.size && (!card.shot.feel?.trim() || !card.shot.info?.trim()))
+      issues.push({level:'bad',code:'shot_size_intent',where:card.id ?? 'new shot '+(index+1),
+        what:'Supply feel and info when choosing a size before casting.'});
     if (!video.isGeneratedShot(scene,card)) continue;
+    for (const message of sizeAdvice(card)) issues.push({level:'warn',code:'shot_size_intent',where:card.id ?? 'new shot '+(index+1),what:message});
+    issues.push(...landingIssues(card),...observedReadIssues(directory,card,notes[card.id ?? ''],issues));
     const boundary = contract.shotBoundaryFinding(board,card,index,!!draft);
     const speaker = contract.shotSpeakerFinding(board,card,index);
     if (boundary) issues.push(boundary);
     if (speaker) issues.push(speaker);
+  }
+  if (current) {
+    const reviewed = draft ? {...board,SCENES:(board.SCENES ?? []).filter(s=>s.scene!==sceneNo).concat(cards)} : board;
+    issues.push(...contract.continuityReviews(reviewed,sceneNo,timings));
   }
   const findings = issues.map(row => ({code:row.code, message:row.what,
     scope:row.where === 'scene ' + sceneNo ? 'scene' : 'shot', shotId:row.where, momentId:row.momentId}));
@@ -339,6 +524,10 @@ export function compositionPreview(board: Board, boardSha256: string, sceneNo: n
     }
     const poses = card.visual?.guideFrames?.filter(g => (g.required || g.cameraAnchor) && !g.triggers.includes('opening')).length ?? 0;
     return {sourceShotIds, momentIds:card.moments?.map(m => m.id) ?? ['opening'], seconds:time.seconds,
+      size:card.shot?.size, endSize:card.visual?.guideFrames?.find(g=>g.cameraAnchor==='end')?.framing?.size,
+      feel:card.shot?.feel, info:card.shot?.info, why:card.shot?.why, landing:card.shot?.landing, cameraWork:card.shot?.cameraWork,
+      opening:card.moments?.[0]?.visible, closing:card.moments?.at(-1)?.visible,
+      readWindows:card.moments?.filter(m=>m.readWindow || m.requiresRead).map(m=>({id:m.id,...m.readWindow})),
       timingSource:time.source, frames:time.frames, fps:time.fps, editSeconds:time.edited,
       requiredImages:1 + poses, change, boundaryBefore:card.boundaryBefore};
   });

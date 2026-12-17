@@ -131,6 +131,7 @@ export function resolveToolGate(name, opts = {}) {
         const enabled = parseFlag(overrideRaw, toolOverrideVar(name));
         return {
             enabled,
+            source: 'override',
             reason: enabled
                 ? `${toolOverrideVar(name)}=${overrideRaw.trim()}`
                 : `${toolOverrideVar(name)}=${overrideRaw.trim()} (per-tool off)`,
@@ -142,26 +143,27 @@ export function resolveToolGate(name, opts = {}) {
         const enabled = parseFlag(flag.raw, `${FLAGS_VAR}:${flag.pattern}`);
         return {
             enabled,
+            source: 'flag',
             reason: `${FLAGS_VAR} ${flag.pattern}=${flag.raw.trim()}`,
         };
     }
     const allow = parsePatternList(read(env, ALLOW_VAR));
     const deny = parsePatternList(read(env, DENY_VAR));
     if (allow.length > 0 && !listMatches(name, allow)) {
-        return { enabled: false, reason: `${ALLOW_VAR} allowlist does not include ${name}` };
+        return { enabled: false, source: 'allowlist', reason: `${ALLOW_VAR} allowlist does not include ${name}` };
     }
     if (deny.length > 0 && listMatches(name, deny)) {
-        return { enabled: false, reason: `${DENY_VAR} matches ${name}` };
+        return { enabled: false, source: 'denylist', reason: `${DENY_VAR} matches ${name}` };
     }
     const jsonHit = jsonPatterns.find((pattern) => matchesJsonPattern(name, pattern));
     if (jsonHit !== undefined) {
         const where = jsonFile ? `${jsonFile}` : 'disabled-tools.json';
-        return { enabled: false, reason: `${where} matches ${jsonHit}` };
+        return { enabled: false, source: 'json', reason: `${where} matches ${jsonHit}` };
     }
     if (allow.length > 0) {
-        return { enabled: true, reason: `${ALLOW_VAR} allowlist` };
+        return { enabled: true, source: 'allowlist', reason: `${ALLOW_VAR} allowlist` };
     }
-    return { enabled: true, reason: 'default on' };
+    return { enabled: true, source: 'default', reason: 'default on' };
 }
 /** Unknown patterns go to stderr one line at a time — a typo does not kill the server. */
 export function warnUnknownPatterns(knownNames, env = process.env) {

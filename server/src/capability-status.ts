@@ -32,6 +32,7 @@ import { blenderBin, config, mfluxZImageBin, mlxServeConfigured, qwen3AsrBin, sn
 import { ideogramConfigured } from './ideogram-local.js';
 import { enabledPlatforms } from './sns-client.js';
 import { localDesktopConfigured } from './ltx-desktop-local.js';
+import { resolveToolProfile } from './tool-profiles.js';
 
 export interface ProviderStatus {
   provider: string;
@@ -68,6 +69,7 @@ export function capabilityStatus(): {
   capabilities: CapabilityStatus[];
   setupOffers: Array<{ env: string; unlocks: string[] }>;
   sns: { platforms: string[]; tokenDir: string };
+  toolProfile: { active: string; requested?: string; warning?: string };
 } {
   const gemini = has(config.geminiApiKey);
   const mlx = mlxServeConfigured();
@@ -208,16 +210,22 @@ export function capabilityStatus(): {
     });
   });
 
+  const profile = resolveToolProfile(process.env);
   return {
     capabilities,
     setupOffers: Array.from(offers, ([env, unlocks]) => ({ env, unlocks })),
     sns: { platforms: enabledPlatforms(), tokenDir: snsTokenDir },
+    toolProfile: {
+      active: profile.active,
+      ...(profile.requested ? { requested: profile.requested } : {}),
+      ...(profile.warning ? { warning: profile.warning } : {}),
+    },
   };
 }
 
 /** The same picture as a menu a person reads — "N of M configured", then what one key unlocks. */
 export function renderCapabilityStatus(): string {
-  const { capabilities, setupOffers, sns } = capabilityStatus();
+  const { capabilities, setupOffers, sns, toolProfile } = capabilityStatus();
   const lines: string[] = ['What this machine can do right now', ''];
   capabilities.forEach((c) => {
     lines.push(`  ${c.capability.padEnd(18)} ${c.configured}/${c.total} configured`);
@@ -229,6 +237,7 @@ export function renderCapabilityStatus(): string {
   lines.push('');
   lines.push(`  publishing         ${sns.platforms.length ? sns.platforms.join(', ') : 'none'}` +
              `  (credential files under ${sns.tokenDir})`);
+  lines.push(`  tool profile       ${toolProfile.active}${toolProfile.warning ? ` (${toolProfile.warning})` : ''}`);
   lines.push('');
   if (setupOffers.length) {
     lines.push('');

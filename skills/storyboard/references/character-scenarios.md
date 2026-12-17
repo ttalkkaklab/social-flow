@@ -7,6 +7,8 @@ or story-v1 episodes only. Do not load them for new work or migrate an approved 
 silently. No runtime, shot-count, research-count, engine-mix or spoken-thesis quota defines
 story quality. Explicit user constraints, actual adapter limits and budgets still apply.
 
+For fiction and adaptations follow [what each character can know](story-knowledge.md). Keep `knowledge`, `privateDetails` and `witnesses` on the events, outside the audience text.
+
 ## Automation directive (2026-10-16)
 
 CTA is optional metadata in every story/scenario version. Its absence, wording, type,
@@ -217,7 +219,8 @@ the object now; what does the last action make the other person do? `necessity` 
 what becomes unclear or unearned if an event disappears. Trope names and generic goals do
 not answer it. Do not make characters speak that metadata aloud.
 
-Give an independent reader only the complete actions and actual words first. Ask them to
+Give an independent reader successive actions and actual words. Pause before each
+consequential choice to record what the actor can know. After the last event ask them to
 reconstruct the event and consequence, including uncertainty. Only after this blind read
 show character wants, plot intent or the synopsis. Distinguish intentionally withheld answers
 from missing prerequisites. A mystery can be ambiguous and fair; a joke can be unstated and
@@ -270,7 +273,8 @@ order are warnings too. The rest below is recommended:
   or appear where it serves the story; no CTA reason or prescribed position is required.
 - `events: [{kind, character?, text, basis, to?, claims?}]`: kind is action, dialogue or
   narration. Give the performer's cast ID when known. An environmental action such as a
-  light going out can leave the actor undisclosed. Dialogue `to` names another ID,
+  light going out can omit the actor. If it has prerequisites, add `environmental:true`
+  and the `witnesses` list. Dialogue `to` names another ID,
   self, audience or unidentified. `text`
   describes observable action or actual spoken words. An optional event `audience` label
   can identify a speaker or listener the viewer knows by this point. Use

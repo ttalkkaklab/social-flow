@@ -61,6 +61,8 @@ const PLUGIN_MCP_PREFIX = 'mcp__plugin_social-flow_social-flow__';
  * new prose.
  */
 const SKILL_MAX_LINES = 1350;
+const CLAUDE_MAX_LINES = 260;
+const CLAUDE_MAX_BYTES = 22528;
 
 /**
  * References whose numbers come from outside and go stale: vendor prices, platform limits,
@@ -204,6 +206,13 @@ function proseFiles() {
   const agents = path.join(ROOT, 'agents');
   if (exists(agents)) {
     for (const entry of fs.readdirSync(agents)) files.push(path.join(agents, entry));
+  }
+  const directives = path.join(ROOT, 'docs', 'directives');
+  if (exists(directives)) {
+    for (const entry of fs.readdirSync(directives)) {
+      const abs = path.join(directives, entry);
+      if (fs.statSync(abs).isFile() && entry.endsWith('.md')) files.push(abs);
+    }
   }
   for (const doc of ['README.md', 'CLAUDE.md', 'AGENTS.md', '.github/workflows/check.yml']) {
     const abs = path.join(ROOT, doc);
@@ -426,6 +435,72 @@ const RULES = [
         if (n > SKILL_MAX_LINES) bad.push(`${s.rel}: ${n} lines`);
       }
       return { ok: bad.length === 0, detail: bad };
+    },
+  },
+  {
+    name: `CLAUDE.md within ${CLAUDE_MAX_LINES} lines and ${CLAUDE_MAX_BYTES} bytes`,
+    run() {
+      const abs = path.join(ROOT, 'CLAUDE.md');
+      if (!exists(abs)) return { ok: true, detail: [] };
+      const body = read(abs);
+      const lines = body.split('\n').length;
+      const bytes = Buffer.byteLength(body, 'utf8');
+      const bad = [];
+      if (lines > CLAUDE_MAX_LINES) bad.push(`CLAUDE.md: ${lines} lines > ${CLAUDE_MAX_LINES}`);
+      if (bytes > CLAUDE_MAX_BYTES) bad.push(`CLAUDE.md: ${bytes} bytes > ${CLAUDE_MAX_BYTES}`);
+      return { ok: bad.length === 0, detail: bad };
+    },
+  },
+  {
+    name: 'directive doc links and anchors resolve',
+    run() {
+      const anchorOf = (text) =>
+        text
+          .trim()
+          .toLowerCase()
+          .replace(/[`*[\]()（），,.:;/—·"'?!§<>&+|=%$#@~]/g, '')
+          .replace(/ /g, '-')
+          .replace(/-{2,}/g, '-')
+          .replace(/^-|-$/g, '');
+      const headingCache = new Map();
+      const headingsOf = (abs) => {
+        if (!headingCache.has(abs)) {
+          const text = read(abs);
+          headingCache.set(abs, new Set(Array.from(text.matchAll(/^#{1,6} (.+)$/gm), (m) => anchorOf(m[1]))));
+        }
+        return headingCache.get(abs);
+      };
+      const sources = [path.join(ROOT, 'CLAUDE.md'), path.join(ROOT, 'AGENTS.md')];
+      const directivesDir = path.join(ROOT, 'docs', 'directives');
+      if (exists(directivesDir)) {
+        for (const entry of fs.readdirSync(directivesDir)) {
+          if (entry.endsWith('.md')) sources.push(path.join(directivesDir, entry));
+        }
+      }
+      const bad = [];
+      for (const src of sources) {
+        if (!exists(src)) continue;
+        const rel = path.relative(ROOT, src);
+        const body = read(src);
+        for (const m of body.matchAll(/\]\(([^)\s]+)\)/g)) {
+          const target = m[1];
+          if (/^(?:https?:|mailto:|file:|#)/.test(target)) {
+            if (target.startsWith('#')) {
+              const frag = target.slice(1);
+              if (frag && !headingsOf(src).has(frag)) bad.push(`${rel}: #${frag} has no heading`);
+            }
+            continue;
+          }
+          const [filePart, frag] = target.split('#');
+          if (!filePart) continue;
+          const resolved = path.resolve(path.dirname(src), filePart);
+          if (!exists(resolved)) { bad.push(`${rel}: broken link ${target}`); continue; }
+          if (frag && fs.statSync(resolved).isFile() && resolved.endsWith('.md')) {
+            if (!headingsOf(resolved).has(frag)) bad.push(`${rel}: ${target} has no heading #${frag}`);
+          }
+        }
+      }
+      return { ok: bad.length === 0, detail: [...new Set(bad)] };
     },
   },
   {

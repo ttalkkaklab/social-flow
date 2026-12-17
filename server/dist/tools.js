@@ -1,9 +1,12 @@
 import { decisionReadSchema, pacingReadSchema, promisesSchema, promiseReadSchema } from './production-workflow.js';
 import { episodeAuthoringTools, storyboardAliases } from './episode-authoring-tools.js';
+import { RESEARCH_TOOLS } from './tools-research.js';
 import { sceneDefaultsSchema, sceneVideoDirectionSchema, shotCameraWorkInputSchema, shotTimelineSchema, transitionCueSchema } from './msr-opening.js';
 import { TIKTOK_TOOLS } from './tiktok-tools.js';
 import { UPSCALE_TOOLS } from './video-upscale.js';
 import { localVoxSchema } from './local-voxcpm2.js';
+import { actionReviewSchema } from './video-routing.js';
+import { flowToolSchema } from './flow-session.js';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import { fasth3OmniSchema } from './fasth3-omni.js';
 import { MUSIC_ADAPTERS } from './music-registry.js';
@@ -15,7 +18,7 @@ import { VIDEO_ADAPTERS } from './video-registry.js';
 import { DURATION_TOOLS } from './video-duration.js';
 import { sheetAssetSchema, stagingSchema } from './sheet-previz.js';
 import { characterFieldsProperty } from './character-manage.js';
-import { momentsSchema, boundaryBeforeSchema } from './shot-composition.js';
+import { landingSchema, momentsSchema, boundaryBeforeSchema } from './shot-composition.js';
 import { storyMusicSchema, guideFramesSchema, openingSoundSchema, pictureBeatsSchema, titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, audienceEndForSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, sceneSchema, scenePatchSchema, sceneExitSchema, partEntrySchema, audienceEffectsSchema, sfxEntriesSchema, techniqueContract, cameraContract, motionThemeContract, motionGraphicTypes, stillCameraEffectList, shotViewContract, contract as storyboardContract } from './storyboard.js';
 import { MUSIC_GENERATION_MODES, MUSIC_SCALES } from './music-client.js';
 import { storyCatharsisSchema, storyIntensitySchema } from './story-devices.js';
@@ -29,8 +32,12 @@ const stageEvidence = { type: 'object', additionalProperties: false, required: [
 const synopsisStages = stageFields.map(field => field.key);
 const storyStagesProperty = { type: 'object', additionalProperties: false, required: synopsisStages,
     properties: Object.fromEntries(stageFields.map(field => [field.key, { ...passageProperty, description: field.en[1] }])) };
-const synopsisReading = { type: 'object', additionalProperties: false, required: ['readerId', 'revision', 'stages', 'cost', 'unresolved'], properties: {
+const synopsisReading = { type: 'object', additionalProperties: false, required: ['readerId', 'revision', 'stages', 'cost', 'knowledge', 'unresolved'], properties: {
         readerId: passageProperty, revision: { type: 'string', pattern: '^[a-f0-9]{64}$' },
+        knowledge: { type: 'object', additionalProperties: false, required: ['actor', 'beat', 'quote', 'access', 'unknown', 'stance'], properties: {
+                actor: passageProperty, beat: { type: 'integer', minimum: 1 }, quote: passageProperty, access: passageProperty, unknown: passageProperty,
+                stance: { type: 'string', enum: ['fact', 'hypothesis', 'probe', 'bluff', 'test'] }
+            } },
         stages: { type: 'object', additionalProperties: false, required: synopsisStages, properties: Object.fromEntries(synopsisStages.map(k => [k, stageEvidence])) },
         promiseRead: zodToJsonSchema(promiseReadSchema, { $refStrategy: 'none' }),
         cost: passageProperty, unresolved: { type: 'array', items: passageProperty },
@@ -349,14 +356,6 @@ const SNS_CHANNEL_PROPERTY = {
     pattern: '^[a-z0-9][a-z0-9-]{0,63}$',
     description: 'Channel (brand) slug — the same kebab-case as data/<slug>/. When given, only the tokens in <SNS_TOKEN_DIR>/<slug>/ are used, and a missing directory returns an explicit error (no fallback to the default tokens — prevents posting to the wrong account). When omitted, the default (flat) tokens apply — always pass it if you operate channel directories.',
 };
-const SERP_QUOTA_LINE = 'One search = one SerpApi credit (free tier 250/month) — never repeat an identical search. For Korean-language research, consider naver_search first (Naver Open API, 25,000 calls/day — a much larger quota).';
-/**
- * Every search tool uses the same argument names — spelled out in the
- * descriptions too, so switching tools never means relearning the arguments.
- * Mapping to the backend APIs' q/display/num/start is the server's job.
- */
-const SEARCH_ARG_LINE = 'Shared search-tool arguments: query (search terms) · limit (result count) · page (page number). ' +
-    'When fewer results come back than the engine produced, the response note says so — the truncated range is unreachable by paging, so read the note when present.';
 /**
  * MCP behavior-hint presets (readOnly/destructive/idempotent/openWorld).
  *
@@ -718,7 +717,7 @@ const compositionInput = (() => {
 })();
 const depthInput = (() => {
     try {
-        return { type: 'object', additionalProperties: true, description: 'Optional depth and readable-plane plan. The skill guides artistic choices.' };
+        return { type: 'object', additionalProperties: true, description: 'Optical depth chosen from feel, info and the staged distances. Name the sharp subject (shallow) or list the simultaneously sharp planes front to back (deep). Use reason for the intended discovery or reaction.' };
     }
     catch {
         return { type: 'object', description: 'Depth contract unavailable: restore skills/storyboard/references/structure-contract.js' };
@@ -831,7 +830,9 @@ const storyboardShotInput = {
                 cutRole: enumInput(['insert', 'reaction', 'cutaway'], 'Editorial function of the shot'),
                 angle: { type: 'string', description: 'Camera angle. Recommended vocabulary is in the directing skill.' },
                 infoType: { type: 'string', description: 'Information carried by the shot; must agree with its purpose. Recommended vocabulary is in the directing skill.' },
-                feel: { type: 'string', description: 'What the viewer should feel before choosing framing and movement.' },
+                landing: zodToJsonSchema(landingSchema, { $refStrategy: 'none' }),
+                info: { type: 'string', description: 'What the viewer learns from this shot and who notices it first.' },
+                feel: { type: 'string', description: 'What the viewer expects and how a visible cue changes that feeling. Set before choosing framing and movement.' },
                 motionGraphic: {
                     type: 'object', additionalProperties: true, required: ['version', 'type', 'evidence', 'style'],
                     description: 'Motion design plan. Read motion-graphics.md, choose from intent and inputs, record why alternatives lose. Does not replace render mode or camera. Built-in SVG examples use motion_html; physical subjects retain mesh routes.',
@@ -1276,283 +1277,8 @@ Do NOT use for independent body posing or to read an arbitrary .blend — use bl
                 patch: { oneOf: [{ type: 'string' }, { type: 'object', additionalProperties: true }], description: 'Exported camera proposal file or object' }
             } }
     },
-    // ── Research & fact-checking ──────────────────────────────────────────
-    {
-        name: 'serp_web_search',
-        title: 'Google web search (SerpApi)',
-        annotations: HINT.read,
-        description: `Google web search (SerpApi) — for research and fact-checking before storyboard authoring. For non-Korean material set country/language with gl/hl; for general Korean material use gl=kr&hl=ko. The server returns only organic/answer_box/knowledge_graph/related_questions. ${SEARCH_ARG_LINE} ${SERP_QUOTA_LINE}`,
-        inputSchema: {
-            type: 'object',
-            properties: {
-                query: { type: 'string', description: 'Search terms (site:, filetype: and other operators supported)' },
-                gl: { type: 'string', description: 'Two-letter country code, e.g. kr, us, vn' },
-                hl: { type: 'string', description: 'Language code, e.g. ko, en, vi' },
-                location: { type: 'string', description: 'Locality the results should be based on (optional), e.g. Seoul, South Korea' },
-                limit: { type: 'number', description: 'Result count (default 10, max 10 — this engine fixes a page at 10 results). Need more? Raise page by 1. ' },
-                page: { type: 'number', description: 'Page number (1 to 5) — only when page 1 lacks the evidence' },
-                recency: {
-                    type: 'string',
-                    enum: ['hour', 'day', 'week', 'month', 'year'],
-                    description: 'Recency filter — month/year recommended when verifying time-sensitive values (prices, deadlines, effective dates)',
-                },
-            },
-            required: ['query'],
-        },
-    },
-    {
-        name: 'serp_news_search',
-        title: 'Google news search (SerpApi)',
-        annotations: HINT.read,
-        description: `Google news search (SerpApi) — for checking fresh developments, announcements, and rollouts. Use to cross-verify time-sensitive values (prices, deadlines, effective dates) before they go into content. This engine has no recency filter or sort parameter (they cannot be combined with a query) — to narrow by announcement date use serp_web_search recency, serp_naver_search period, or naver_search (sort=date). ${SEARCH_ARG_LINE} ${SERP_QUOTA_LINE}`,
-        inputSchema: {
-            type: 'object',
-            properties: {
-                query: { type: 'string', description: 'Search terms' },
-                gl: { type: 'string', description: 'Two-letter country code, e.g. kr, us' },
-                hl: { type: 'string', description: 'Language code, e.g. ko, en' },
-                limit: {
-                    type: 'number',
-                    description: 'Articles to return (default 10, max 20). This engine has no result-count parameter — the server trims the response, and a smaller value still bills as one search',
-                },
-            },
-            required: ['query'],
-        },
-    },
-    {
-        name: 'serp_naver_search',
-        title: 'Naver search (via SerpApi)',
-        annotations: HINT.read,
-        description: `Naver search (via SerpApi) — the fallback when naver_search (the official Open API) has no key or an exhausted quota, and the lane for **video search** and the period filter, which the official API lacks. where=web(default)|news|image|video. If the official API can run the same search, use naver_search first — its quota is two orders of magnitude larger. ${SEARCH_ARG_LINE} ${SERP_QUOTA_LINE}`,
-        inputSchema: {
-            type: 'object',
-            properties: {
-                query: { type: 'string', description: 'Search terms (NOT/OR/site: operators supported)' },
-                where: {
-                    type: 'string',
-                    enum: ['web', 'news', 'image', 'video'],
-                    description: 'web=web documents (default) | news | image | video (a type the official Open API lacks)',
-                },
-                page: { type: 'number', description: 'Page number (1 to 5)' },
-                sort: {
-                    type: 'string',
-                    enum: ['relevance', 'latest', 'oldest'],
-                    description: 'Sort order (default relevance). oldest is where=news only — an error on any other type',
-                },
-                period: {
-                    type: 'string',
-                    enum: ['1h', '1d', '1w', '1m', '3m', '6m', '1y'],
-                    description: 'Recency filter — narrow to a recent window when verifying time-sensitive values. The official Open API does not have this',
-                },
-                limit: { type: 'number', description: 'Results to return (default 10, max 50). How many arrive per call varies by where and query (measured: web 15 · news 10 · video 68 · image 48) — when more arrive than limit, the response note carries the truncated count and what to do' },
-            },
-            required: ['query'],
-        },
-    },
-    {
-        name: 'serp_image_search',
-        title: 'Google image search (SerpApi)',
-        annotations: HINT.read,
-        description: `Google image search (SerpApi) — for storyboard references and composition research, checking what products/places/people actually look like, and collecting visual grounding for image-generation prompts. Returns source URL, resolution, and origin. **If you are hunting material to place into content as-is, always set license** — unfiltered results are images with unverified copyright, and putting them in a post is infringement. For a picture of your own, generate it (image_plan → image_execute) — no rights issues — but when it shows a real document or object, look the real thing up here first and save what you viewed (prop-research.md). ${SEARCH_ARG_LINE} ${SERP_QUOTA_LINE}`,
-        inputSchema: {
-            type: 'object',
-            properties: {
-                query: { type: 'string', description: 'Search terms (site: and other operators supported)' },
-                gl: { type: 'string', description: 'Two-letter country code, e.g. kr, us' },
-                hl: { type: 'string', description: 'Language code, e.g. ko, en' },
-                limit: { type: 'number', description: 'Result count (default 20, max 50) — the engine returns 100 at a time, so a smaller value still bills as one search. **One page slot covers 100 items, so items 51-100 are unreachable in any combination** — if you need that range, narrow with filters (size/aspect/license) or the query' },
-                page: { type: 'number', description: 'Page number (1 to 5) — one slot covers 100 items, so page=2 begins at item 101 (51-100 are skipped). The position in results is this engine\'s global rank, unchanged' },
-                size: {
-                    type: 'string',
-                    enum: ['large', 'medium', 'icon', '2mp', '4mp', '8mp', '15mp'],
-                    description: 'Image size — for high-res short-form backgrounds, large or above is recommended',
-                },
-                aspect: {
-                    type: 'string',
-                    enum: ['square', 'tall', 'wide', 'panoramic'],
-                    description: 'Aspect ratio — use tall for 9:16 portrait-format references',
-                },
-                imageType: {
-                    type: 'string',
-                    enum: ['photo', 'clipart', 'lineart', 'animated', 'face'],
-                    description: 'Image kind (photo | clipart | lineart | animated=GIFs | face)',
-                },
-                license: {
-                    type: 'string',
-                    enum: ['free', 'commercial', 'modify', 'modify_commercial', 'creative_commons'],
-                    description: 'License scope — material going into posts needs commercial (commercial use allowed) or stronger; use modify_commercial if you will also edit it',
-                },
-                color: {
-                    type: 'string',
-                    enum: ['bw', 'trans', 'red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink', 'white', 'gray', 'black', 'brown'],
-                    description: 'Dominant color — trans=transparent background (logo/overlay material)',
-                },
-                safe: { type: 'boolean', description: 'Adult-content filter (default true=on)' },
-            },
-            required: ['query'],
-        },
-    },
-    {
-        name: 'stock_search',
-        title: 'Free stock search (Pexels · Pixabay · NASA · Commons)',
-        annotations: HINT.read,
-        description: 'Free, commercially usable photos and clips for a cut that needs the real thing — an actual place, era, event or live action — at zero generation cost. Searches Pexels and Pixabay (PEXELS_API_KEY / PIXABAY_API_KEY; a missing key skips that provider with a note), the NASA Image and Video Library and Wikimedia Commons (no key). Every item returns a ready `visual.license` block (provider, page url, license name and url, commercial/modify flags, attribution text, retrievedAt) — store it verbatim on the `visual.source: "stock"` cut; check-scenes.js warns when the license record is missing. Commons results are filtered to public domain, CC0 and plain CC BY (share-alike, non-commercial and no-derivatives files are dropped and counted) because an edited, monetized cut cannot carry those terms. This tool does not download: fetch `files[0].url` with curl into storyboard/footage/ (video, as footage/s<n>-<provider>-<id>.mp4) or storyboard/images/stock/ (photo); Commons video is WebM and needs an ffmpeg transcode. People, logos and brands in frame stay a separate rights question on every provider; NASA insignia and identifiable current astronauts are excluded from commercial use. English keywords work best on Pexels, Pixabay and NASA. Read-only; Pexels allows 200 requests/hour, Pixabay 100/minute.',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                query: { type: 'string', description: 'Search terms — a concrete subject in English ("1960s street tram", "rice paddy aerial"); Pixabay reads the first 100 characters' },
-                media: { type: 'string', enum: ['video', 'photo'], description: 'video (default) for a stock_video cut · photo for a still_camera source image' },
-                providers: {
-                    type: 'array',
-                    items: { type: 'string', enum: ['pexels', 'pixabay', 'nasa', 'commons'] },
-                    description: 'Which providers to ask (default all four). NASA for space, earth science and aviation history; Commons for archival and historical files',
-                },
-                orientation: { type: 'string', enum: ['portrait', 'landscape', 'square', 'any'], description: 'portrait for a 9:16 short, landscape for 16:9 long-form (default any). Applied after the call; NASA reports no dimensions' },
-                limit: { type: 'number', description: 'Items per provider (default 8, max 30; NASA pages 10 at a time)' },
-                minWidth: { type: 'number', description: 'Minimum pixel width — 1080 for a portrait short, 1920 for landscape' },
-                minDuration: { type: 'number', description: 'Video only — shortest clip in seconds to keep' },
-                maxDuration: { type: 'number', description: 'Video only — longest clip in seconds to keep (long archive reels are trimmed with visual.in)' },
-                locale: { type: 'string', description: 'Pexels locale (ko-KR, en-US) or a Pixabay two-letter lang; Commons and NASA ignore it' },
-            },
-            required: ['query'],
-        },
-    },
-    {
-        name: 'serp_trending_now',
-        title: 'Google trending searches (SerpApi)',
-        annotations: HINT.read,
-        description: 'Google Trends trending searches (SerpApi engine=google_trends_trending_now) — answers "what is rising in this country right now", with search volume and growth rate (read-only). For the SNS-issue section of topic-scout and timeliness calls in the grow-* loops. It reflects Google search, not SNS engagement, and searchVolume/increasePct are bucketed estimates from Google (2,000,000 · 1000%), so use them only to compare ranks. The engine takes no query — pick the country with geo and the window with hours; only four windows exist: 4, 24, 48, 168. This engine has no page. One call = one SerpApi credit (free tier 250/month) — do not repeat the same geo/hours within a session.',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                geo: { type: 'string', description: 'Two-letter country code (default KR). US for the United States, JP for Japan' },
-                hours: {
-                    type: 'number',
-                    enum: [4, 24, 48, 168],
-                    description: 'How many recent hours of trending to cover (default 24). Google\'s four fixed windows — 4 | 24 | 48 | 168 (7 days)',
-                },
-                categoryId: {
-                    type: 'number',
-                    description: 'Optional category narrowing. 3=Business and Finance · 4=Entertainment · 7=Health · 14=Politics · 16=Shopping · 17=Sports · 18=Technology · 19=Travel — all categories when omitted',
-                },
-                onlyActive: { type: 'boolean', description: 'true returns only queries still rising now (default false — everything that spiked at least once inside the window)' },
-                hl: { type: 'string', description: 'Language code, e.g. ko, en — affects only how category names are written' },
-                limit: { type: 'number', description: 'Result count (default 20, max 50). The engine returns hundreds at a time, so a smaller value still bills as one call' },
-            },
-        },
-    },
-    {
-        name: 'naver_search',
-        title: 'Naver search (official Open API)',
-        annotations: HINT.read,
-        description: `${SEARCH_ARG_LINE} ` +
-            'Naver Open API search (official, 25,000 free calls/day) — the first-line tool for Korean-language research. type picks one of 8: news | blog=blog reviews | web=web documents | cafe=cafe posts (real-user sentiment) | kin=JisikiN Q&A (questions people genuinely ask — strong for short-form topic mining) | image | encyc=encyclopedia (term definitions) | local=local businesses (address, coordinates, phone). For Korean trends, real-user reviews, and domestic news this beats Google on accuracy. The server strips the <b> highlights and returns only the evidence fields; local converts coordinates to latitude/longitude. ' +
-            '**Parameter constraints differ per type** — web/encyc do not support sorting (the server rejects a sort argument); local uses a sort=random|comment scheme with a 5-result cap and no paging; imageSize is type=image only. Book, shopping, academic, and movie search no longer exist — Naver shut them down (still in the official docs, but calling them returns 404) — fall back to serp_web_search if needed. For video search use serp_naver_search (where=video).',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                query: { type: 'string', description: 'Search terms' },
-                type: {
-                    type: 'string',
-                    enum: ['news', 'blog', 'web', 'cafe', 'kin', 'image', 'encyc', 'local'],
-                    description: 'news (default) | blog=blog reviews | web=web documents | cafe=cafe posts | kin=JisikiN questions | image | encyc=encyclopedia | local=local businesses',
-                },
-                limit: { type: 'number', description: 'Result count (default 10, max 30 — the API caps local at 5)' },
-                page: { type: 'number', description: 'Page number (from 1) — only when page 1 lacks the evidence. The big quota lets you page deeper than serp_* (1-5), but the API rejects anything where (page-1)×limit+1 exceeds 1,000. local has no paging' },
-                sort: {
-                    type: 'string',
-                    enum: ['sim', 'date', 'random', 'comment'],
-                    description: 'news/blog/cafe/kin/image: sim=by relevance (default) | date=newest first · local: random=by relevance | comment=most-reviewed first · web/encyc: no sorting',
-                },
-                imageSize: {
-                    type: 'string',
-                    enum: ['all', 'large', 'medium', 'small'],
-                    description: 'Image size filter (type=image only)',
-                },
-            },
-            required: ['query'],
-        },
-    },
-    // ── data.go.kr (Korea open-data portal) — official government data seeds ──────
-    {
-        name: 'datago_search',
-        title: 'data.go.kr dataset search',
-        annotations: HINT.read,
-        description: 'data.go.kr (Korea open-data portal) dataset search (no auth, no quota) — finds official statistics and status data from government agencies by keyword. As numeric grounding for content, this primary data beats re-quoting articles. Omitting type searches both open-API and file datasets. Pass the result\'s publicDataPk+type to datago_detail for the collection path (download identifier, endpoint). Agency-name + topic combinations work well as queries (e.g. "관광 통계", "소상공인 현황" — the portal is Korean-language).',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                query: { type: 'string', description: 'Search terms (topic words, plus the agency name when useful)' },
-                type: { type: 'string', enum: ['API', 'FILE'], description: 'API=open API | FILE=file dataset (CSV etc.) — both when omitted' },
-                page: { type: 'number', description: 'Page number (from 1)' },
-                limit: { type: 'number', description: 'Results per type (default 10, max 20)' },
-            },
-            required: ['query'],
-        },
-    },
-    {
-        name: 'datago_detail',
-        title: 'data.go.kr dataset detail',
-        annotations: HINT.read,
-        description: 'data.go.kr dataset detail lookup (no auth) — for FILE datasets it extracts the download identifier (publicDataDetailPk) and the odcloud API path; for API datasets, endpoint clues (Swagger, request URLs, usage-guide document links). The metadata (providing agency, modified date, update cadence, license scope) feeds source attribution and freshness judgment. Pass publicDataPk and type through from the datago_search response.',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                publicDataPk: { type: 'string', description: 'publicDataPk from the datago_search response (numeric string)' },
-                type: { type: 'string', enum: ['API', 'FILE'], description: 'type from the datago_search response' },
-            },
-            required: ['publicDataPk', 'type'],
-        },
-    },
-    {
-        name: 'datago_file_download',
-        title: 'data.go.kr file download',
-        annotations: HINT.generate,
-        description: 'data.go.kr raw file download (no auth) — saves the actual file (CSV etc.) locally and returns encoding detection plus a 6-row head preview (100MB cap). Use publicDataPk/publicDataDetailPk straight from the datago_detail response. The fastest file-collection path — usable immediately, no usage application (활용신청) needed. If the preview encoding is euc-kr, convert with iconv before Read. saveDir is best placed under the topic directory (data/<channel>/episodes/<topic>/storyboard/) — omitted, it saves to a temp directory.',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                publicDataPk: { type: 'string', description: 'publicDataPk from the datago_detail response' },
-                publicDataDetailPk: { type: 'string', description: 'publicDataDetailPk from the datago_detail response (the full uddi:… value, suffix included)' },
-                saveDir: { type: 'string', description: 'Absolute directory path to save into (omitted: social-flow-datago/ under the OS temp directory)' },
-            },
-            required: ['publicDataPk', 'publicDataDetailPk'],
-        },
-    },
-    {
-        name: 'datago_file_fetch',
-        title: 'data.go.kr file row fetch',
-        annotations: HINT.read,
-        description: 'Row-level fetch of a data.go.kr file dataset via the odcloud JSON API (auth key + **a usage application (활용신청) for this specific API is required**) — fetches only the pages you need instead of the whole file. Use instead of datago_file_download when you need a few rows of a large (tens of MB) dataset. Error -4 = the key has no usage application for this API — file one on the portal (auto-approved) and retry, or fall back to datago_file_download (no auth). publicDataPk/uddi are the components of datago_detail\'s odcloudPath.',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                publicDataPk: { type: 'string', description: 'publicDataPk from the datago_detail response' },
-                uddi: { type: 'string', description: 'publicDataDetailPk from the datago_detail response (the full uddi:… value)' },
-                page: { type: 'number', description: 'Page number (from 1)' },
-                limit: { type: 'number', description: 'Row count (default 10, max 50)' },
-            },
-            required: ['publicDataPk', 'uddi'],
-        },
-    },
-    {
-        name: 'datago_api_call',
-        title: 'data.go.kr standard open-API call',
-        annotations: HINT.read,
-        description: 'Calls a data.go.kr standard open API (apis.data.go.kr) (auth key + **a usage application (활용신청) for this specific API is required**) — assembles parameters and serviceKey onto the path and issues a GET. Check the path/parameter contract first in datago_detail\'s endpoint/requestUrls or the usage-guide docs — do not guess parameters and call repeatedly (it burns the daily traffic). Many of these APIs answer in XML — request JSON where the API supports a dataType/_type=JSON parameter. On auth rejection, check the usage application first.',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                path: { type: 'string', description: 'Path below apis.data.go.kr (e.g. 1360000/VilageFcstInfoService_2.0/getUltraSrtNcst)' },
-                params: {
-                    type: 'object',
-                    additionalProperties: { type: ['string', 'number', 'boolean'] },
-                    description: 'Query parameters (serviceKey is injected by the server — do not include it)',
-                },
-            },
-            required: ['path'],
-        },
-    },
+    // ── Research & fact-checking (co-located in tools-research.ts) ────────
+    ...RESEARCH_TOOLS,
     // ── Image generation (OpenAI GPT Image) ──
     {
         name: 'gpt_image_text2img',
@@ -3717,7 +3443,7 @@ Returns: a text block with the saved .wav path, model, duration, and generation 
         name: 'production_workflow',
         title: 'Record production stage progress',
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-        description: 'Record an episode\'s progress through the stages characters, text_storyboard, blender_composition, music_spotting, context_review, props, backgrounds, camera_review, image_storyboard, image_review, video and video_review. Production stages may complete independently. complete stores the hashes of the registered files. begin registers a stage\'s files; complete records them; rewind drops a stage\'s record. The story-v2 text_storyboard stage needs each shot’s story and characters. The director handoff requires current Blender animatics covering all shots (blender_previz_required). Use authoringStage with complete or rewind for the ordered story → storyboard → prompts handoff. Read authoringStatus.nextRole, nextTask and validatedRevisions before handing work to the next agent. Complete each new authoring revision with its independent decisionRead (revision, readerId, retelling, one performed beatQuotes excerpt per synopsis turn, cost excerpt and unresolved findings). Translated shot actions also require independent adaptations comparisons against their sourceAction and shot passage from storyboard_read.scenarioContinuity.beatCoverage. A structured story with different spoken words, speakers or delivery on the board reports scenario_speech_changed. Local files only.',
+        description: 'Record an episode\'s progress through the stages characters, text_storyboard, blender_composition, music_spotting, context_review, props, backgrounds, camera_review, image_storyboard, image_review, video and video_review. Production stages may complete independently. complete stores the hashes of the registered files. begin registers a stage\'s files; complete records them; rewind drops a stage\'s record. The story-v2 text_storyboard stage needs each shot’s story and characters. The director handoff requires current Blender animatics covering all shots (blender_previz_required). Use authoringStage with complete or rewind for the ordered story → storyboard → prompts handoff. Read authoringStatus.nextRole, nextTask and validatedRevisions before handing work to the next agent. Supply decisionRead.knowledge from the independent read for all knowledge checks on this stage. Complete each new authoring revision with its independent decisionRead (revision, readerId, retelling, one performed beatQuotes excerpt per synopsis turn, cost excerpt and unresolved findings). Translated shot actions also require independent adaptations comparisons against their sourceAction and shot passage from storyboard_read.scenarioContinuity.beatCoverage. A structured story with different spoken words, speakers or delivery on the board reports scenario_speech_changed. Local files only.',
         inputSchema: { type: 'object', additionalProperties: false, required: ['episode', 'action'], properties: {
                 episode: { type: 'string', description: 'Absolute episode directory.' },
                 action: { type: 'string', description: 'Inspect, register, finish or invalidate a stage.', enum: ['status', 'begin', 'complete', 'rewind'] },
@@ -4670,7 +4396,7 @@ Returns revision, ordered matching lines with generationPlan and voice/audio has
 Use techniqueCatalog for selection guidance. Match shot.techniques:[{id,reason}] to camera, size and angle.
 
 Read videoPromptScope (shot or scene_or_part). Use prompt_read and prompt_write for generation text. Use it to inspect authoring.nextTask, nextRole and validatedRevisions. Before scenes.js exists, read production_workflow status. Use level=outline for edits or level=full for raw shots.
-Trace the opening question, payoff and optional cliffhanger in scenarioContinuity.promiseCoverage. Compare source speech in scenarioContinuity.dialogue, editorial ranges in sequenceGroups and shot bindings in pictureCoverage. Each dependency names its scenario evidence, picture, shot and written performance.
+Check character access in knowledge.checks. Trace the opening question, payoff and optional cliffhanger in scenarioContinuity.promiseCoverage. Compare source speech in scenarioContinuity.dialogue, editorial ranges in sequenceGroups and shot bindings in pictureCoverage. Each dependency names its scenario evidence, picture, shot and written performance.
 audienceSpotting lists scene decisions, reasons and missing or conflicting cues. A use plan may include perspective, shift and exit. Read level=shots for timing and music or catalog sources. Older scenes may be unrecorded.
 level=direction shows shot order, framing and lengths. sceneCameraRanges groups each move by part and shot range. Compare heldBeats (action, lines, framing, held.copiedReason) with movingBeats (move, cue, path, landing). sceneExits pairs departing and arriving pictures and sound with part joins, timing and source. Read sceneExitFindings before handoff.
 accentReview pairs action and dialogue with speed ramps and impact shakes. Compare with normal motion. Record cues in shot_icons.shots[].accents.
@@ -4846,6 +4572,11 @@ Returns: the file written or not, counts, and findings (! violation · warning).
                 proposalId: { type: 'string', pattern: '^[a-f0-9]{64}$', description: 'The approved composition preview for the same ordered shots and board hash.' },
                 completeScene: { type: 'integer', minimum: 1, description: 'Check grouped moments on v2. Earlier boards fill missing pictureBeats after binding existing shots.' },
                 shots: { type: 'array', description: 'Shot stories in playback order', items: { type: 'object', additionalProperties: false, required: ['scene', 'summary'], properties: {
+                            size: enumInput(storyboardVocabulary?.SCALES, 'Choose the opening crop from feel and info. Keep the cue visible and explain the tradeoff in why.'),
+                            feel: { ...storyboardShotInput.properties.shot.properties.feel, type: ['string', 'null'] },
+                            info: { ...storyboardShotInput.properties.shot.properties.info, type: ['string', 'null'] },
+                            why: { type: ['string', 'null'], description: 'Why this crop shows the cue better than another size.' },
+                            landing: zodToJsonSchema(landingSchema.nullable(), { $refStrategy: 'none' }),
                             cameraWork: zodToJsonSchema(shotCameraWorkInputSchema, { $refStrategy: 'none' }),
                             moments: zodToJsonSchema(momentsSchema, { $refStrategy: 'none' }),
                             boundaryBefore: zodToJsonSchema(boundaryBeforeSchema, { $refStrategy: 'none' }),
@@ -5004,6 +4735,9 @@ Returns: the file written or not, counts, and findings (! violation · warning).
                                         sentenceId: { type: 'string', description: 'Source sentence shared by fragments' },
                                         spokenSeconds: { type: 'number', exclusiveMinimum: 0, description: 'Measured or rehearsed delivery including internal pauses' },
                                         speaker: { type: 'string', description: 'Character id of the speaker' },
+                                        to: { type: 'string', description: 'Actual listener ID, self, audience or unidentified. Use an audible delivery for another character.' },
+                                        audience: { type: ['object', 'null'], additionalProperties: false, properties: { speaker: passageProperty, listener: passageProperty },
+                                            description: 'Speaker and listener labels recognizable now. Null clears both. Omit secret identities.' },
                                         tts: { type: 'string', description: "The spoken line, in the video's language" },
                                         sub: { type: 'string', description: 'Written notation when it differs from tts' },
                                         voiceoverKind: { type: ['string', 'null'], enum: ['inner_thought', null], description: 'Private thought in the character voice. Implies voiceover delivery. Null clears the designation.' },
@@ -5022,9 +4756,11 @@ Returns: the file written or not, counts, and findings (! violation · warning).
 
 For motion_html, use shots[].motionGraphic for each shot’s design. Choose the medium with storyboard_scene. Read shot-view.md and storyboard_read.techniqueCatalog for the visible subject, crop, viewpoint and reason.
 
-Set view with subject (visible evidence), reason, crop and mode. It writes visual.camera.view and shot.info. why is the size's reason and view.reason the viewpoint's; neither is copied into the other. The result names shots without a why and wide shots (els, ls, ws, fs) held with no reason; neither is refused. Subject and crop are English provider text. This view supersedes old opening framing, rear/pov flags and viewpoint/framing techniques in the image and video prompts. Left/right name the visible side of the subject; angle separately controls height. Set subjectId for a blocked actor or set object; ots also needs a different viewerId, pov only viewerId (what it sees stays in subject when no id stands for it). Built-set body inserts/ecu need target with the actual staged world point and vertical span; objects use their subjectId. Use storyboard_apply for blocking and closing camera endpoints.
+Set feel (viewer response) and info (discovery). Set view with subject, crop, mode and reason. Give why for size and view.reason for viewpoint. Missing reasons are advisory. Use landing for the final subject and crop. Subject and crop are English provider text. This view supersedes old opening framing, rear/pov flags and viewpoint/framing techniques in the image and video prompts. Left/right name the visible side of the subject; angle separately controls height. Set subjectId for a blocked actor or set object; ots also needs a different viewerId, pov only viewerId (what it sees stays in subject when no id stands for it). Built-set body inserts/ecu need target with the actual staged world point and vertical span; objects use their subjectId. Use storyboard_apply for blocking and closing camera endpoints.
 
-Size is distance (els … ecu). Record single/two/three/group in arrangement and insert/reaction/cutaway in cutRole. Set size and view.crop together when changing the crop. Person shots keep anatomical size boundaries even with a view; set view.subjectType to object or detail when the subject is a prop or body detail despite a character being in the cast. Explicit contradictory crop declarations fail image planning with shot_framing_conflict. Composition labels two/three/ots/pov/back/cutaway/reaction carry no crop; new boards use a distance with view. The technique catalogue gives use, avoid, specify, neighbouring-shot and vertical guidance; these are directing conventions, not measured emotional effects. On 9:16 the result includes the chosen values' vertical advice.
+Use feel, info and staged distances to choose which subjects read together. For a rack focus, match depth.focus to focus.from and give focus.to and focus.on in English.
+
+Size is distance (els … ecu). Record single/two/three/group in arrangement and insert/reaction/cutaway in cutRole. Set size and view.crop together when changing the crop. Person shots keep anatomical size boundaries even with a view; set view.subjectType to object or detail when the subject is a prop or body detail despite a character being in the cast. Explicit contradictory crop declarations fail image planning with shot_framing_conflict. Composition labels two/three/ots/pov/back/cutaway/reaction carry no crop; new boards use a distance with view. The catalogue includes guidance for adjacent shots and vertical framing.
 
 Set move per shot on shotVideoVersion 1 or 2. Only scene-owned cameras use directionDefaults.cameraMoves. On still_camera, move is a still effect. Legacy shot moves synchronize visual.camera.movement. Route changes drop the old route's movement. A different move replaces its speed, extent, target, cue and landing. Reapplying the same move keeps the supplied details. Video moves take slow/steady/fast and an English target; rack focus takes English from/to subjects. accents lays camera.speed-ramp or camera.impact-shake over the move, each with the English moment it fires on; they reach the video prompt as one sentence each, and a hero landing is camera.static + angle ground + an impact shake on the landing. A new size without why drops the old why. A still hold is deliberate, not an unset move.
 
@@ -5042,12 +4778,15 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
                             render: { ...zodToJsonSchema(sceneSchema.shape.render.unwrap(), { $refStrategy: 'none' }), deprecated: true,
                                 description: 'Legacy input. A conflicting scene decision is refused. Use storyboard_scene or storyboard_apply.scenes to change the route.' },
                             motionGraphic: { anyOf: [storyboardShotInput.properties.shot.properties.motionGraphic, { type: 'null' }], description: 'For a motion_html scene, direct this shot with a type, viewer intent, evidence and ordered visible beats. Null clears this plan.' },
-                            size: enumInput(storyboardVocabulary?.SCALES, 'Optical shot size from extreme long shot to extreme close-up'),
+                            size: enumInput(storyboardVocabulary?.SCALES, 'Choose the opening crop from feel and info. Keep the cue visible and explain the tradeoff in why.'),
+                            feel: { ...storyboardShotInput.properties.shot.properties.feel, type: ['string', 'null'] },
+                            info: { ...storyboardShotInput.properties.shot.properties.info, type: ['string', 'null'] },
+                            why: { type: ['string', 'null'], description: 'Why this crop shows the cue better than another size.' },
+                            landing: zodToJsonSchema(landingSchema.nullable(), { $refStrategy: 'none' }),
                             arrangement: { type: ['string', 'null'], enum: ['single', 'two', 'three', 'group', null] },
                             cutRole: { type: ['string', 'null'], enum: ['insert', 'reaction', 'cutaway', null] },
                             soundPerspective: { type: ['string', 'null'], enum: ['near', 'full', null], description: 'Shot listening perspective, independent of optical depth. Null restores the scene default.' },
                             optics: { type: ['object', 'null'], additionalProperties: false, properties: { lensMm: { type: 'number', exclusiveMinimum: 0 }, fStop: { type: 'number', exclusiveMinimum: 0 }, focusDistanceM: { type: 'number', exclusiveMinimum: 0 } } },
-                            why: { type: 'string', description: 'Why this size for this shot. view.reason carries the viewpoint and height and is not copied here' },
                             angle: enumInput(storyboardVocabulary?.ANGLES.filter(angle => angle !== 'over'), 'Camera height or tilt. Set over the shoulder in view.mode.'),
                             view: shotViewInput,
                             backgroundPlate: { type: ['string', 'null'], description: 'Local, camera-matched background image for this shot. Pass null to return to the location sheet.' },
@@ -5297,7 +5036,7 @@ Returns: counts (violations · warnings · deferred) and two lists — structure
         name: 'scenario_check',
         title: 'Check synopsis options or a selected scenario',
         annotations: HINT.local,
-        description: `Use it to read the selected scenario.md up to a pivotal choice before planning shots. With throughEvent and path, see only the actions and audible lines available to a first-time viewer. File checks without throughEvent validate scenario structure, cast, research and event prerequisites. For fast fiction inspect pacing.turns, longest waits, nested windows and echoes. Use pacingTiming to compare a measured cut. Use authoring on new or rewritten files. For an inline candidate, check storyStages alone before drafting. Supply promises, the resulting prose, its hook ID and ordered beats (functions, name, quote, turn). Send only reviewPackets[direction].audienceText to a fresh reader, then resubmit reading with the revision, readerId, five stage answers with 1-based beat and quote, the quoted cost and unresolved findings. Compare promiseCoverage with the blind account and record reading.promiseRead. Show handoffs[direction].presentation and save its document. Do NOT use it to score the opening. Use story_opening_review for that. Returns: audienceText for a prefix, checked synopsis options, or file findings and violation counts.`,
+        description: `Use it to read the selected scenario.md up to a pivotal choice before planning shots. With throughEvent and path, see only the actions and audible lines available to a first-time viewer. File checks without throughEvent validate scenario structure, cast, research and event prerequisites. Inspect knowledge.checks and findings for each character. Classify dialogue and dependent choices with event.knowledge and cite actual witnesses or addressed speech. Require independent decisionRead.knowledge at handoff. For fast fiction inspect pacing.turns, longest waits, nested windows and echoes. Use pacingTiming to compare a measured cut. Use authoring on new or rewritten files. For an inline candidate, check storyStages alone before drafting. Supply promises, the resulting prose, its hook ID and ordered beats (functions, name, quote, turn). Send only reviewPackets[direction].audienceText to a fresh reader, then resubmit reading with the revision, readerId, five stage answers with 1-based beat and quote, the quoted cost, knowledge (actor, stance, prior beat and quote, access and unknown), and unresolved findings. Compare promiseCoverage with the blind account and record reading.promiseRead. Show handoffs[direction].presentation and save its document. Do NOT use it to score the opening. Use story_opening_review for that. Returns: audienceText for a prefix, checked synopsis options, or file findings and violation counts.`,
         inputSchema: {
             type: 'object', additionalProperties: false,
             properties: {
@@ -5421,7 +5160,17 @@ TOOLS.push({ name: 'video_catalog', title: 'Inspect installed video adapters', d
             engine: { type: 'string', enum: [...new Set(Object.values(VIDEO_ADAPTERS).map(adapter => adapter.engine))], description: 'Video engine as saved in models.video.engine, e.g. astra-genai.' },
             operation: { type: 'string', enum: [...new Set(Object.values(VIDEO_ADAPTERS).map(adapter => adapter.operation))], description: 'One operation of that engine, e.g. image. Needs engine.' }
         },
-        additionalProperties: false }, annotations: { readOnlyHint: true, openWorldHint: false } }, { name: 'video_group_preview', title: 'Preview adjacent H3 camera setups',
+        additionalProperties: false }, annotations: { readOnlyHint: true, openWorldHint: false } }, { name: 'flow_session', title: 'Manage an explicitly approved Google Flow project and take',
+    description: 'Only on explicit authorization for the direct Google Flow route. Use the user-selected Ego Lite profile and one dedicated agent space. Inspect sheets locally. Create, bind or replace one project per channel. Check balance. Sync approved picture and silent motion MP4 hashes with images. Motion requires Ingredients and matching duration. Register a named character from a synced face and optional turnaround (front and rear together), then diff and draft. Generate one take with confirmDirect, confirmCharge, planId, maxCredits and maxTotalCredits. Or batch approved entries with stable request IDs, manifests and caps. No purchases. Observe, download, status, stop or resume. Never retry an uncertain dispatch. Close only when the user accepts losing the full quote. Use video_status select_take on the returned selectionPlanId after review. Voice samples stay local. For native speech provide approved voiceDirections per speaker and sample hash. Exact voice matching is unavailable. Use openingContains only for verified sheet hashes already depicted in Start.',
+    inputSchema: zodToJsonSchema(flowToolSchema, { $refStrategy: 'none' }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } }, { name: 'flow_prepare', title: 'Inspect a storyboard for Google Flow',
+    description: 'Preview Google Flow locally. Inspect one saved shot or part, a scene or all episode units. Reports ordered images, local voice pins, native lines, draft prompt, timing and blockers. No browser, upload, remote quote, approval, model change or generation. A preview cannot be executed.',
+    inputSchema: { type: 'object', additionalProperties: false, required: ['action', 'episode'], properties: {
+            action: { type: 'string', enum: ['inspect'] },
+            episode: { type: 'string', description: 'Absolute episode directory under the channel episodes folder.' },
+            sceneNo: { type: 'integer', minimum: 1 },
+            part: { type: 'string', minLength: 1, description: 'Saved shot ID, part letter or applied group key. Requires sceneNo.' },
+        } }, annotations: { readOnlyHint: true, openWorldHint: false } }, { name: 'video_group_preview', title: 'Preview adjacent H3 camera setups',
     description: 'Compare paired and individual calls for a generated version 2 scene. Local adapter check, including any cached camera crops. No plan, upload or reservation. Check units, frames and findings. Only the returned parts apply after video_group_apply.',
     inputSchema: { type: 'object', additionalProperties: false, properties: groupProperties, required: ['episode', 'sceneNo'] },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } }, { name: 'video_group_apply', title: 'Save camera groups for one scene',
@@ -5463,6 +5212,7 @@ Returns: the approval record (auto and approved plans).`,
 TOOLS.push({ name: 'video_status', title: 'Read a saved video request receipt',
     description: 'Read a managed video receipt. Omit requestId with action:read for the episode candidate list, actual prompts, input changes, costs and local recovery instructions. Use compare_dialogue with mediaSha256 and an observed transcript (optional shotId and lineId) to record insertions, deletions and substitutions. A recorded mismatch prevents selecting those media bytes until a new observation covers the affected dialogue. Use check_voice to measure a completed reference-voice clip locally, including historical H3 takes. Use select_take with requestId, planId and mediaSha256 to keep a user-selected scene or part for playback and assembly across later generations. Verified upscales follow that choice. clear_take releases the selection and restores the default. Default action:read is local only. Use action:refresh after an interruption. For Higgsfield it checks the approved gateway quote, follows the original job and restores its verified output. ASTRA GenAI, Seedance, LTX, Veo and other supported adapters can also recover an existing delivery. action:reconcile closes a submission_unknown, interrupted or failed request as failed with the verified charge, freeing its concurrency slot, only after the caller supplies terminal/billing evidence and spentUsd. A request the provider rejected outright is already failed. Use after interruption; ambiguous requests keep their reservation until reconciled. Do not reconcile a request still running at the provider.',
     inputSchema: { type: 'object', additionalProperties: false, properties: { episode: { type: 'string', description: 'Absolute episode directory.' }, requestId: { type: 'string', description: 'Original logical request ID from video_plan.' },
+            actionReview: { ...zodToJsonSchema(actionReviewSchema, { $refStrategy: 'none' }), description: 'For staged action, record both playbacks, ordered zero-based frames and observations on this candidate before selection.' },
             cutFrame: { type: 'integer', minimum: 1, description: 'For a paired select_take, the observed zero-based first frame of the second view at 24 fps.' }, action: { type: 'string', enum: ['read', 'refresh', 'reconcile', 'check_voice', 'compare_dialogue', 'select_take', 'clear_take'], default: 'read', description: 'read is local only; refresh polls a supported provider job and can save its completed video; reconcile settles an unknown request from billing evidence.' }, transcript: { type: 'string', description: 'Observed transcript for compare_dialogue.' }, lineId: { type: 'string', description: 'Compare only this authored line.' }, shotId: { type: 'string', description: 'Compare dialogue on this shot.' }, planId: { type: 'string', description: 'For select_take and clear_take, the candidate plan ID.' }, mediaSha256: { type: 'string', description: 'For select_take, clear_take and compare_dialogue, the observed file SHA256.' }, executorStopped: { type: 'boolean', description: 'Required true to reconcile a submitting or submitted request: the executing process has exited and the provider job is terminal.' }, evidence: { type: 'string', description: 'For reconcile: the provider\'s terminal status and billing evidence reference.' }, spentUsd: { type: 'number', minimum: 0, description: 'For reconcile: verified total charge, including failed generation.' } }, required: ['episode'] },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true } });
 for (const [name, adapter] of Object.entries(IMAGE_ADAPTERS)) {

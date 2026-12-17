@@ -29,6 +29,8 @@ The plugin has 39 skills. Four commands correspond to the episode review tabs.
 
 Before drafting a scene’s image or video prompts, use `scene_camera_review` to prepare its camera plan for a fresh reviewer and record the reviewed revision. Correct unresolved findings and obtain a fresh review after direction changes. See the [scene camera review procedure](skills/review-camera/SKILL.md#before-authoring-prompts).
 
+[Character knowledge](skills/storyboard/references/story-knowledge.md) follows a deciding character’s evidence from synopsis through performed dialogue and shots. A fresh reader checks what each participant could know before the next choice. The story and storyboard tools report missing transfers, inaccessible cues and conflicting accounts in `knowledge`.
+
 For fast serials, [story pacing](skills/storyboard/references/story-pacing.md) tracks three overlapping waits from the script to a measured cut. The writer sees estimates and subtext in the Story tab. A fresh reader checks the turns against performed evidence. Use `scenario_check` with `pacingTiming` for measured playback.
 
 New multi-cycle episodes connect each local answer to the next choice in `pacing.links`. A fresh reader checks those causes. The measured edit can include `pacingTiming.views` to find rapid changes of view hidden inside a storyboard shot.
@@ -865,10 +867,10 @@ social-flow/
 ├── mcp.json                     #   its stdio server entry
 ├── manifest.json                # Claude Desktop extension (.mcpb) manifest — .mcpbignore picks the contents
 ├── .mcp.json                    # internal MCP server registration (social-flow)
-├── server/                      # internal MCP server (TypeScript, stdio) — 199 tools
+├── server/                      # internal MCP server (TypeScript, stdio) — 201 tools
 │   └── src/
 │       ├── index.ts             # entry (publish/insights tools exposed per credential file)
-│       ├── tools.ts             # tool definitions — 199 tools, including voice auditions and opt-in acting review
+│       ├── tools.ts             # tool definitions — 201 tools, including voice auditions and opt-in acting review
 │       ├── handlers.ts          # zod validation + routing
 │       ├── sns-client.ts        # Threads·IG·FB·YouTube publish/comments
 │       ├── serp-client.ts       # SerpApi (key masking + response slimming)
@@ -952,7 +954,7 @@ channel's tone, theme and pinned character voice IDs (the speech model itself is
 
 <a id="mcp-tools"></a>
 
-## MCP tool surface (199 tools)
+## MCP tool surface (201 tools)
 
 `project_manage`: options · status · init · update · episode. Local project setup
 with genre, models, style, ratio, format and SNS records; no generation or publishing.
@@ -985,6 +987,7 @@ platform gate and stay listed without tokens — the YouTube scout needs
 | Image generation | `mlx_image_generate` / `mlx_image_edit` | MLX Core / mlx-serve on loopback (**no vendor bill**. Optional local lane — initial image setup recommends ASTRA GenAI. Inspect actual Hangul. Model-specific edit/variation/alpha contracts apply. Fail closed if :11234 is down; this plugin never launches the app. `brew install --cask mlx-core`) |
 | Gemini images | `gemini_image_text2img` / `gemini_image_img2img` | Select `gemini-image` for Nano Banana 3, 2.1, 2, 2 Lite or Pro. Generate a PNG or edit from ordered inputs. Nano Banana 3 also offers transparency and upscaling to 8K. [Models, prices and API examples](docs/research/2026-12-13-gemini-media/). |
 | Image generation | `gpt_image_text2img` / `gpt_image_img2img` | OpenAI GPT Image (OPENAI_API_KEY — **saved selection takes precedence**: model-dependent sizes, up to 16 references, mask inpainting, usage receipts; GPT Image 2 transparent output is preview) |
+| Google Flow | `flow_prepare`, `flow_session` | Sync approved images, link characters and run approved shots with Ego Lite. Check live credits, review native audio and resume by request ID. [Workflow, evidence and limits](docs/blueprints/006-google-flow-video/implementation.md). |
 | Video routing | `video_catalog` / `video_group_preview` / `video_group_apply` / `video_plan` / `video_approve` / `video_execute` / `video_status` | Saved model selection, adapter validation, atomic episode budget reservations and durable request receipts. `video_catalog {engine, operation}` returns an engine's parameter schemas, shared names apart from an adapter's own, and a plan's `engine` and `model` are checked against the saved selection (the image and music catalogs and plans take the same). Each scene plan (or an explicitly selected shot) runs only after the user's yes (`video_approve`), or their approval of every shot (`auto:true`). [Routing contract](skills/_shared/video-routing.md). A spoken cut needs a voice lane — `reference` (`astra_genai_scene`, `astra_genai_msr`, `seedance_reference`, `fasth3_omni_reference`, `minimax_reference`, `heygen_reference` take a per-character voice sample) or `supplied` (the audio2video tools, `ltx_api_audio2video` included, animate a pinned TTS track); adapters with `voice.dialogue` set to `requires_model_generated_scene_voice` can speak with explicit permission to generate the voice. Gemini Developer API Veo previews, the legacy `omni` engine and Seedance 1.x left the plugin on 2026-10-31 because none takes a voice reference: a saved choice of one reports `migration_required`, and their existing clips stay reusable. |
 | Local video upscale | `video_upscale_catalog` / `video_upscale_start` / `video_upscale_job` | Adapter-based local Real-ESRGAN restoration or Lanczos resize, including 4K batches. Detached jobs expose progress/cancel/resume, preserve source frames and encoded audio, verify hashes and write per-clip receipts. No character settings, API calls or automatic downloads. Does not change storyboards or assemble the master; continue with produce when requested. [Setup and workflow](skills/upscale-video/SKILL.md). |
 | Character portrait library | `modelark_portrait_register` (skill `register-seedance-portrait`) | Registers or reuses the selected sheet image, saves its reviewed asset ID in identity.md and supplies it to Seedance. Requires BytePlus OpenAPI management credentials and the corresponding library entitlement. |
