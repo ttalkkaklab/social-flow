@@ -488,6 +488,10 @@ export function compositionPreview(board: Board, boardSha256: string, sceneNo: n
     what:'observed_read_stale: cannot read the scene playback notes. Recover the file before recording new observations.'});
   const notes = receipt?.shots ?? {};
   if (current) for (const [index,card] of cards.entries()) {
+    if (draft && (board.STORY as {authoring?:string})?.authoring==='story-first' && !contract.castOf(card) &&
+        card.shot?.size && (!card.shot.feel?.trim() || !card.shot.info?.trim()))
+      issues.push({level:'bad',code:'shot_size_intent',where:card.id ?? 'new shot '+(index+1),
+        what:'Supply feel and info when choosing a size before casting.'});
     if (!video.isGeneratedShot(scene,card)) continue;
     for (const message of sizeAdvice(card)) issues.push({level:'warn',code:'shot_size_intent',where:card.id ?? 'new shot '+(index+1),what:message});
     issues.push(...landingIssues(card),...observedReadIssues(directory,card,notes[card.id ?? ''],issues));

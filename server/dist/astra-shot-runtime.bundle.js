@@ -45953,7 +45953,7 @@ var rules = [
   },
   {
     intent: /설렘|친밀|사랑|신뢰|긴장|갈등|위험|\b(love|trust|intima\w*|tension|conflict|danger)\b/i,
-    cue: /두 사람|둘이|서로|마주|\b(both|together|each other|between them)\b/i,
+    cue: /두 사람|두 인물|둘이|\b(both (people|characters|riders|actors)|the pair|each other|between them)\b/i,
     size: "ms",
     why: "Hold both people and their gestures together so the audience can compare their reactions."
   },
@@ -56676,6 +56676,7 @@ var shotSchema = external_exports.object({
     feel: external_exports.string().optional(),
     landing: landingSchema.optional(),
     size: external_exports.string().optional(),
+    autoSize: external_exports.literal(true).optional(),
     angle: external_exports.string().optional(),
     arrangement: arrangementSchema.optional(),
     cutRole: cutRoleSchema.optional(),

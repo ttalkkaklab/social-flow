@@ -16,7 +16,7 @@ const rules = [
         size: 'mfs', why: 'Keep the change of stance and distance legible before isolating the reaction.' },
     { intent: fear, cue: /손끝|초침|동공|땀방울|\b(fingertip|second hand|pupil|bead of sweat)\b/i,
         size: 'ecu', why: 'Isolate the minute change that sustains anticipation. It would disappear in a wider view.' },
-    { intent: /설렘|친밀|사랑|신뢰|긴장|갈등|위험|\b(love|trust|intima\w*|tension|conflict|danger)\b/i, cue: /두 사람|둘이|서로|마주|\b(both|together|each other|between them)\b/i,
+    { intent: /설렘|친밀|사랑|신뢰|긴장|갈등|위험|\b(love|trust|intima\w*|tension|conflict|danger)\b/i, cue: /두 사람|두 인물|둘이|\b(both (people|characters|riders|actors)|the pair|each other|between them)\b/i,
         size: 'ms', why: 'Hold both people and their gestures together so the audience can compare their reactions.' },
     { intent: /안도|안심|설렘|망설|수치|죄책|\b(relief|relieved|hesitat\w*|shame|guilt|longing)\b/i, cue: /어깨|숨|호흡|고개|시선|\b(shoulders?|breath\w*|exhale\w*|gaze|head)\b/i,
         size: 'mcu', why: 'Read the expression and the release or hesitation in the upper body together. A tighter crop loses the posture.' },
@@ -43,11 +43,11 @@ export function sizeFromIntent(plan, opening = '') {
 const openingScale = (marks) => marks?.find(g => (g.cameraAnchor === 'start' || g.triggers.includes('opening')))?.framing?.size;
 // Once the author fixes a view, changing the crop requires a coordinated view edit.
 export function applyIntentSize(plan, old, opening, guides) {
-    const prior = old?.shot && sizeFromIntent(old.shot, old.moments?.[0]?.visible);
-    if (prior && prior.size === plan.size && prior.why === plan.why) {
+    if (plan.autoSize && old?.shot && plan.size === old.shot.size && plan.why === old.shot.why) {
         delete plan.size;
         delete plan.why;
     }
+    delete plan.autoSize;
     if (plan.size || !plan.feel || !plan.info)
         return;
     const pinned = openingScale(guides);
@@ -56,6 +56,8 @@ export function applyIntentSize(plan, old, opening, guides) {
         plan.size = pinned;
     if (choice && (!pinned || pinned === choice.size)) {
         plan.size = choice.size;
+        if (!pinned && !plan.why)
+            plan.autoSize = true;
         plan.why ??= choice.why;
     }
 }

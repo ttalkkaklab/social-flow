@@ -282,6 +282,9 @@ test('a reviewed v2 proposal writes one shot for multiple story beats with no pe
   const fear = {...draft[0],feel:'공포',moments:[{...draft[0].moments[0],
     visible:'Her face is in front of a figure in the doorway.'}, ...draft[0].moments.slice(1)]};
   const danger = {...fear,info:'The audience sees the figure in the doorway first.'};
+  const missingIntent = await preview([{...danger,size:'ws',info:null}]);
+  assert.equal(missingIntent.status,'blocked');
+  assert.ok(missingIntent.findings.some(f=>f.code==='shot_size_intent'));
   const wide = await preview([danger]);
   assert.equal(wide.groups[0].size,'ws');
   assert.match(wide.groups[0].why,/danger/);
@@ -327,6 +330,11 @@ test('a reviewed v2 proposal writes one shot for multiple story beats with no pe
   const observedReads={mediaSha256:'a'.repeat(64),windows:[{momentId:'gift',start:2,end:3}]};
   await board('shot_characters',{shots:[{id:win.SCENES[0].id,characters:[]}]});
   const icons = details=>board('shot_icons',{shots:[{id:win.SCENES[0].id,...details}]});
+  assert.equal(win.SCENES[0].shot.autoSize,true);
+  await icons({size:'ecu'});
+  await icons({feel:'Relief',info:'His shoulders relax.'});
+  assert.equal(readBoard(dir).win.SCENES[0].shot.size,'ecu');
+  await icons({feel:draft[0].feel,info:draft[0].info});
   await icons({size:'cu',angle:'eye',why:'Show his thumb hiding the coin.',landing,
     view:{mode:'front',subject:'Both hands',crop:'Close-up of both hands.',reason:'See the coin change hands.'}});
   const saved=readBoard(dir).win.SCENES[0];

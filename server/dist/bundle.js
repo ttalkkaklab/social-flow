@@ -133264,7 +133264,7 @@ var rules = [
   },
   {
     intent: /설렘|친밀|사랑|신뢰|긴장|갈등|위험|\b(love|trust|intima\w*|tension|conflict|danger)\b/i,
-    cue: /두 사람|둘이|서로|마주|\b(both|together|each other|between them)\b/i,
+    cue: /두 사람|두 인물|둘이|\b(both (people|characters|riders|actors)|the pair|each other|between them)\b/i,
     size: "ms",
     why: "Hold both people and their gestures together so the audience can compare their reactions."
   },
@@ -133295,17 +133295,18 @@ function sizeFromIntent(plan2, opening = "") {
 }
 var openingScale = (marks) => marks?.find((g) => g.cameraAnchor === "start" || g.triggers.includes("opening"))?.framing?.size;
 function applyIntentSize(plan2, old, opening, guides) {
-  const prior = old?.shot && sizeFromIntent(old.shot, old.moments?.[0]?.visible);
-  if (prior && prior.size === plan2.size && prior.why === plan2.why) {
+  if (plan2.autoSize && old?.shot && plan2.size === old.shot.size && plan2.why === old.shot.why) {
     delete plan2.size;
     delete plan2.why;
   }
+  delete plan2.autoSize;
   if (plan2.size || !plan2.feel || !plan2.info) return;
   const pinned = openingScale(guides);
   const choice2 = sizeFromIntent(plan2, opening);
   if (pinned) plan2.size = pinned;
   if (choice2 && (!pinned || pinned === choice2.size)) {
     plan2.size = choice2.size;
+    if (!pinned && !plan2.why) plan2.autoSize = true;
     plan2.why ??= choice2.why;
   }
 }
@@ -135225,6 +135226,13 @@ function compositionPreview(board, boardSha256, sceneNo, draft, timings, directo
   });
   const notes = receipt?.shots ?? {};
   if (current) for (const [index, card] of cards.entries()) {
+    if (draft && board.STORY?.authoring === "story-first" && !contract3.castOf(card) && card.shot?.size && (!card.shot.feel?.trim() || !card.shot.info?.trim()))
+      issues.push({
+        level: "bad",
+        code: "shot_size_intent",
+        where: card.id ?? "new shot " + (index + 1),
+        what: "Supply feel and info when choosing a size before casting."
+      });
     if (!video2.isGeneratedShot(scene, card)) continue;
     for (const message of sizeAdvice(card)) issues.push({ level: "warn", code: "shot_size_intent", where: card.id ?? "new shot " + (index + 1), what: message });
     issues.push(...landingIssues(card), ...observedReadIssues(directory4, card, notes[card.id ?? ""], issues));
@@ -150302,6 +150310,7 @@ var shotSchema = external_exports.object({
     feel: external_exports.string().optional(),
     landing: landingSchema.optional(),
     size: external_exports.string().optional(),
+    autoSize: external_exports.literal(true).optional(),
     angle: external_exports.string().optional(),
     arrangement: arrangementSchema.optional(),
     cutRole: cutRoleSchema.optional(),
@@ -152242,6 +152251,7 @@ function shotDirectionPatch(old, changes, moments, guides) {
   const opening = (moments ?? old?.moments)?.[0]?.visible;
   const frames2 = guides ?? old?.visual?.guideFrames;
   const view = old?.visual?.camera?.view;
+  if (changes.size || changes.why !== void 0) delete shot.autoSize;
   if (changes.size && changes.size !== old?.shot?.size && !changes.why) delete shot.why;
   if (changes.size && view && shot.size) {
     const views = shotViewContract();
@@ -153488,6 +153498,7 @@ function writeShotIcons(args) {
       else if (value2 !== void 0) plan2[key] = value2;
     }
     const opening = visual.camera?.view;
+    if (size2 || view || why !== void 0) delete plan2.autoSize;
     if (!size2 && !opening && why !== null && (feel !== void 0 || info !== void 0))
       applyIntentSize(plan2, shots[index], shots[index].moments?.[0]?.visible, shots[index].visual?.guideFrames);
     if ((size2 || view) && typeof plan2.size === "string" && opening) {

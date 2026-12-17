@@ -10,6 +10,7 @@ test('the visible cue determines which part of the same emotion needs the frame'
     ['Relief','Her shoulders drop.','mcu'], ['Tension','The second hand stops.','ecu'],
     ['Fear','Her face and the corridor.',undefined], ['Fear','The face remains hidden.',undefined],
   ]) assert.equal(sizeFromIntent({feel,info})?.size,expected,info);
+  assert.equal(sizeFromIntent({feel:'긴장',info:'두 손을 함께 잡는다'},'Both hands hold a coin.'),undefined);
   assert.equal(sizeFromIntent({feel:'Fear',info:'Her face changes.'},'A corridor.')?.size,undefined);
 });
 

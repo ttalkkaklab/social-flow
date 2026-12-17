@@ -489,6 +489,7 @@ export const shotSchema = z
         feel: z.string().optional(),
         landing: landingSchema.optional(),
         size: z.string().optional(),
+        autoSize: z.literal(true).optional(),
         angle: z.string().optional(),
         arrangement: arrangementSchema.optional(), cutRole: cutRoleSchema.optional(),
         why: z.string().optional(),
@@ -2484,6 +2485,7 @@ function shotDirectionPatch(old:Shot|undefined, changes:Record<string,unknown>, 
   const opening = (moments ?? old?.moments)?.[0]?.visible;
   const frames = guides ?? old?.visual?.guideFrames;
   const view = old?.visual?.camera?.view as ShotView|undefined;
+  if (changes.size || changes.why !== undefined) delete shot.autoSize;
   if (changes.size && changes.size !== old?.shot?.size && !changes.why) delete shot.why;
   if (changes.size && view && shot.size) {
     const views = shotViewContract();
@@ -3750,6 +3752,7 @@ export function writeShotIcons(args: z.infer<typeof shotIconsSchema>): ApplyResu
       else if (value !== undefined) plan[key] = value;
     }
     const opening = (visual.camera as {view?:ShotView})?.view;
+    if (size || view || why !== undefined) delete plan.autoSize;
     if (!size && !opening && why !== null && (feel !== undefined || info !== undefined))
       applyIntentSize(plan,shots[index],shots[index].moments?.[0]?.visible,shots[index].visual?.guideFrames);
     if ((size || view) && typeof plan.size === 'string' && opening) {
