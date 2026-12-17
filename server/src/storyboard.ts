@@ -1,3 +1,4 @@
+import { applyIntentSize } from './shot-size.js';
 import { landingSchema, checkContinuousPrompt, bindShotDraft, boundaryBeforeSchema, checkSourceCoverage, sourceSpeechSchema, checkShotRun, shotComposition, compositionPreview, momentIdsSchema, momentsSchema, withMomentGuides } from './shot-composition.js';
 import { backgroundAction } from './background-action.js';
 import { guideImageBasis, momentImageBasis, bystandersOf, imageDirections, sceneImageDirection, sceneRuleWords, pictureOpening, openingImageStale, startImageBasis, imageFramingStatus, productionEvents } from './shot-image-basis.js';
@@ -488,6 +489,7 @@ export const shotSchema = z
         feel: z.string().optional(),
         landing: landingSchema.optional(),
         size: z.string().optional(),
+        autoSize: z.literal(true).optional(),
         angle: z.string().optional(),
         arrangement: arrangementSchema.optional(), cutRole: cutRoleSchema.optional(),
         why: z.string().optional(),
@@ -902,7 +904,7 @@ export function readStoryboard(args: z.infer<typeof storyboardReadSchema>): Reco
     // A shot-video board lists each shot's own camera work and the shots that state none yet.
     if (shotOwned) return {scene:scene.no, undirected:shotVideo().missingCameraWork(win, scene.no),
       advice:cameraAdvice.filter(row => row.sceneNo === scene.no), shots:members.map(shot => ({
-        shotId:shot.id, feel:shot.shot?.feel, info:shot.shot?.info, why:shot.shot?.why, landing:shot.shot?.landing, ...(shot.shot?.cameraWork ? {cameraWork:shot.shot.cameraWork, state:cameraDirection.cameraState(scene,shot)} : {}),
+        shotId:shot.id, size:shot.shot?.size, feel:shot.shot?.feel, info:shot.shot?.info, why:shot.shot?.why, landing:shot.shot?.landing, ...(shot.shot?.cameraWork ? {cameraWork:shot.shot.cameraWork, state:cameraDirection.cameraState(scene,shot)} : {}),
         ...(cameraDirection.cameraMeasure(shot) ? {measured:cameraDirection.cameraMeasure(shot)} : {}), anchors:shot.visual?.guideFrames?.flatMap((frame,i) =>
           frame.cameraAnchor ? [{guideFrame:i+1,role:frame.cameraAnchor,picture:frame.picture,path:frame.path}] : []) ?? [],
       })), findings:cameraDirection.cameraPlanProblems(scene,members,true,false)};
@@ -2437,6 +2439,7 @@ export const storySceneSchema = z.object({
   }).strict()),
 }).strict();
 const viewerIntent = {
+  size: tuple(V.SCALES).optional().describe('Choose the opening size from feel and info. Compare a wider context with a closer reaction. Preview may infer a missing size from the visible cue.'),
   why: nonEmpty.nullable().optional().describe('Why this size shows the cue better than the alternative.'),
   landing: landingSchema.nullable().optional(),
   feel: nonEmpty.nullable().optional().describe('What the viewer expects and how the visible cue changes that feeling.'),
@@ -2471,27 +2474,39 @@ export const compositionPreviewSchema = z.object({
 }).strict();
 
 // Preview and confirmation must hash exactly the same nested direction.
-function shotDirectionPatch(old:Shot|undefined, changes:Record<string,unknown>) {
+function shotDirectionPatch(old:Shot|undefined, changes:Record<string,unknown>, moments:Shot['moments'], guides:NonNullable<Shot['visual']>['guideFrames']) {
   const entries = Object.entries(changes).filter(([,value])=>value!==undefined);
-  if (!entries.length) return {};
+  if (!entries.length && !(old?.shot?.feel && (moments || guides))) return {};
   const shot = {...old?.shot} as NonNullable<Shot['shot']>;
   for (const [key,value] of entries) {
     if (value === null) delete shot[key];
     else shot[key] = value;
   }
+  const opening = (moments ?? old?.moments)?.[0]?.visible;
+  const frames = guides ?? old?.visual?.guideFrames;
+  const view = old?.visual?.camera?.view as ShotView|undefined;
+  if (changes.size || changes.why !== undefined) delete shot.autoSize;
+  if (changes.size && changes.size !== old?.shot?.size && !changes.why) delete shot.why;
+  if (changes.size && view && shot.size) {
+    const views = shotViewContract();
+    const conflicts = views.framingConflicts(shot.size,view,'',views.withoutPeople(old));
+    if (conflicts.length) throw new Error('shot_framing_conflict: '+old?.id+' '+conflicts.join('. '));
+  }
+  if (opening && !view && !changes.size && changes.why !== null)
+    applyIntentSize(shot,old,opening,frames);
   return {shot};
 }
 
 export function previewShotComposition(input:z.infer<typeof compositionPreviewSchema>) {
   const {win,sha256} = readBoard(input.path);
   if (sha256 !== input.expectedSha256) throw new Error('head_moved: reread storyboard');
-  const draft = input.draft?.map(({guideFrames, cameraWork, feel, info, why, landing, ...entry}) => {
+  const draft = input.draft?.map(({guideFrames, cameraWork, size, feel, info, why, landing, ...entry}) => {
     const key = entry.moments?.[0]?.beatKey;
     const old = win.SCENES?.find(c => entry.id ? c.id === entry.id :
       c.scene === entry.scene && !!key && shotComposition().keys(c).includes(key));
     if (entry.scene !== input.sceneNo || entry.id && old?.scene !== entry.scene)
       throw new Error('shot_composition_scope: preview the complete ordered shots of one scene');
-    const card = {type:'points', ...old, ...entry, ...shotDirectionPatch(old, {cameraWork,feel,info,why,landing}),
+    const card = {type:'points', ...old, ...entry, ...shotDirectionPatch(old, {cameraWork,size,feel,info,why,landing},entry.moments,guideFrames),
       ...(guideFrames ? {visual:{...old?.visual,guideFrames}} : {})} as Shot;
     if (entry.duration === null) delete card.duration;
     if (entry.timeline) {
@@ -2816,7 +2831,7 @@ export function writeStoryShots(args: z.infer<typeof storyShotSchema>): ApplyRes
     return picture ? {guideFrames:[{triggers:['opening'], picture}]} : undefined;
   };
   const origin = new Map<Shot, Shot>();
-  for (const { id, pictureBeat, guideFrames, transitionCue, cameraWork, feel, info, why, landing, ...entry } of args.shots) {
+  for (const { id, pictureBeat, guideFrames, transitionCue, cameraWork, size, feel, info, why, landing, ...entry } of args.shots) {
     if (!composed && (cameraWork || entry.moments || entry.boundaryBefore))
       throw new Error('shot_video_version: select shotVideoVersion 2 before writing camera runs with moments.');
     if (composed && pictureBeat) throw new Error('moment_invalid: use moments on a continuous shot.');
@@ -2835,7 +2850,7 @@ export function writeStoryShots(args: z.infer<typeof storyShotSchema>): ApplyRes
     if (id || index >= 0) {
       if (index < 0) throw new Error(`story_shot: no shot with id ${id} on this board`);
       const [old] = shots.splice(index, 1), revised = { ...old, ...story } as Shot;
-      Object.assign(revised,shotDirectionPatch(old,{cameraWork,feel,info,why,landing}));
+      Object.assign(revised,shotDirectionPatch(old,{cameraWork,size,feel,info,why,landing},entry.moments,guideFrames));
       if (story.duration === null) delete revised.duration;
       if (guideFrames) revised.visual = {...old.visual, guideFrames};
       if (pictureBeat && ['broll','outro'].includes(old.type))
@@ -2850,7 +2865,7 @@ export function writeStoryShots(args: z.infer<typeof storyShotSchema>): ApplyRes
       continue;
     }
     const visual = guideFrames ? {guideFrames} : plannedOpening(owner, pictureBeat);
-    shots.splice(endOf(story.scene), 0, withMomentGuides({ type: 'points', ...story, ...shotDirectionPatch(undefined,{cameraWork,feel,info,why,landing}), ...(pictureBeat ? {pictureBeat} : {}), ...(visual ? {visual} : {}) } as Shot));
+    shots.splice(endOf(story.scene), 0, withMomentGuides({ type: 'points', ...story, ...shotDirectionPatch(undefined,{cameraWork,size,feel,info,why,landing},entry.moments,guideFrames), ...(pictureBeat ? {pictureBeat} : {}), ...(visual ? {visual} : {}) } as Shot));
   }
   if (args.completeScene !== undefined) {
     const scene = st.scenes.find(row => row.no === args.completeScene);
@@ -3608,7 +3623,6 @@ export const shotIconsSchema = z.object({
     render: sceneRenderSchema.optional().describe('Compatibility input for the owning scene'),
     motionGraphic: shotSchema.shape.shot.unwrap().shape.motionGraphic.unwrap().nullable().optional(),
     ...viewerIntent,
-    size: tuple(V.SCALES).optional().describe('Optical scale of the opening crop'),
     arrangement: arrangementSchema.nullable().optional(), cutRole: cutRoleSchema.nullable().optional(),
     angle: tuple(V.ANGLES.filter(angle => angle !== 'over')).optional().describe('Camera angle. An over-the-shoulder viewpoint belongs in view.mode.'),
     optics:z.object({lensMm:z.number().positive().optional(), fStop:z.number().positive().optional(), focusDistanceM:z.number().positive().optional()}).strict().nullable().optional().describe('Measured or intended shot optics, only when specified'),
@@ -3738,6 +3752,9 @@ export function writeShotIcons(args: z.infer<typeof shotIconsSchema>): ApplyResu
       else if (value !== undefined) plan[key] = value;
     }
     const opening = (visual.camera as {view?:ShotView})?.view;
+    if (size || view || why !== undefined) delete plan.autoSize;
+    if (!size && !opening && why !== null && (feel !== undefined || info !== undefined))
+      applyIntentSize(plan,shots[index],shots[index].moments?.[0]?.visible,shots[index].visual?.guideFrames);
     if ((size || view) && typeof plan.size === 'string' && opening) {
       const views = shotViewContract();
       const conflicts = views.framingConflicts(plan.size,opening,'',views.withoutPeople(shots[index]));

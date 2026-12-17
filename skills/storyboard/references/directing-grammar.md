@@ -254,14 +254,39 @@ Rules that come with the dial `[course]`:
 Apply [content-led opening views](shot-view.md) to save the selected subject, crop and
 viewpoint. This table supplies candidates, not shot counts or mandatory coverage.
 
-§5 picks the size from the feel; this table picks it from `shot.info` — the wide job (where ·
-how many · how far) and the close job (the face · the detail) are decided by what the viewer
-has to see, not by taste `[course]`. Read the two together: on the first shot of a scene the
-info wins (establish, then close); on the line that matters the feel wins; leaving either
-default means writing why on the shot — `shot.why`, one line. A scene that opens on the `mcu` hook still owes its
-wide — the `ls` comes before the first `insert`, or the viewer never learns where the hands
-are. `check-scenes.js` fails any shot but the outro with no
-`shot.size` after the story pass; the reviewer's camera mode reads the fit.
+#### Choose the opening size
+
+Read `feel` and `info` together in the language of the board. Name the first visible
+change that creates the viewer's response. Compare one wider composition and one
+closer one. Choose the crop that keeps the cue legible at delivery size and leaves
+the next discovery for its turn. Write the physical `size` and explain in `why` what
+the alternative would lose. Use the same cue to decide whether the camera holds or
+moves. Keep the opening, the last visible crop in `landing` and the next cut distinct.
+
+| Intended response | First cue | Opening choice | When to change it |
+|---|---|---|---|
+| Dread or suspense | A figure behind an unaware person | `ws` with both visible | Stay wide until the viewer notices. If the audience must share the surprise, withhold the figure. |
+| Fear or shock | Recognition on a face | `cu` | Keep the jaw and eyes. Move to `ecu` only if a tiny detail carries the turn. |
+| Grief or sympathy | A faltering expression | `mcu` or `cu` | Show the shoulders if the person folds. For absence, keep the empty seat in `ws`. |
+| Tenderness or trust | Two people lean together | `ms` two-shot | Move closer when one person's glance becomes the discovery. |
+| Anger or intimidation | One advances and the other retreats | `mfs` or `fs` | Stay on the retreat if that is where the danger registers. |
+| Hesitation, shame or relief | Eyes lower or shoulders drop | `mcu` | Widen to `ms` when a hand betrays the line. |
+| Joy, freedom or physical comedy | A leap, stumble or escape | `fs` | Show the outcome before cutting to a face. Use `cu` for a deadpan reply. |
+| Awe, isolation or helplessness | A person dwarfed by their surroundings | `els` | Start closer when the size difference is the reveal. |
+| Disgust, anticipation or resolve | One consequential detail | `ecu` | Establish its owner or cause first if the detail would be ambiguous. |
+
+These are directing options. A [study of close-up frequency](https://www.sciencedirect.com/science/article/pii/S0304422X20302175)
+found no simple increase in spontaneous mental-state attribution with more close-ups.
+[Body cues](https://pubmed.ncbi.nlm.nih.gov/23197536/) can distinguish intense joy from
+distress. Preserve the gesture when the face alone could mean either.
+
+For continuous shots, preview the whole run. An opening guide can pin the scale.
+If size is omitted, the tools can fill some unambiguous Korean or English descriptions.
+Read the returned size and reason. Supply a choice yourself for other languages,
+ambiguous cues or a deliberate exception. Use the end guide's `framing.size` for a
+known closing scale. A change within the run can come from actor blocking or camera
+travel. Explain which one makes the new crop possible. Check the previous and next
+shot for redundant emphasis or a clue shown too early.
 
 | What `info` has to show | Size | Why this size and not the next |
 |---|---|---|

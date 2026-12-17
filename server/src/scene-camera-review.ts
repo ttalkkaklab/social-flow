@@ -1,3 +1,4 @@
+import { sizeAdvice } from './shot-size.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -257,6 +258,7 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number) 
       advice.push('camera_depth_unset: '+card.id+' needs a sharp subject or planes that support its viewer response and discovery order.');
     }
     if (scene && moments.composed(board) && card.moments?.length) {
+      for (const message of sizeAdvice(card)) advice.push('shot_size_intent: '+card.id+' '+message);
       const planned = moments.attentionIssues(scene,card,(board.STORY as {language?:string}).language);
       const observed = observedReadIssues(join(episode,'storyboard'),card,notes.shots[card.id ?? ''],planned);
       for (const issue of [...planned,...landingIssues(card),...observed]) {

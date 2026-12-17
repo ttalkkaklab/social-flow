@@ -73416,18 +73416,18 @@ var require_util9 = __commonJS({
         return;
       if (typeof schema2 === "boolean")
         return;
-      const rules = self2.RULES.keywords;
+      const rules2 = self2.RULES.keywords;
       for (const key in schema2) {
-        if (!rules[key])
+        if (!rules2[key])
           checkStrictMode(it, `unknown keyword: "${key}"`);
       }
     }
     exports.checkUnknownRules = checkUnknownRules;
-    function schemaHasRules(schema2, rules) {
+    function schemaHasRules(schema2, rules2) {
       if (typeof schema2 == "boolean")
         return !schema2;
       for (const key in schema2)
-        if (rules[key])
+        if (rules2[key])
           return true;
       return false;
     }
@@ -74900,9 +74900,9 @@ var require_validate = __commonJS({
       }
     }
     function checkKeywordTypes(it, ts) {
-      const rules = it.self.RULES.all;
-      for (const keyword in rules) {
-        const rule = rules[keyword];
+      const rules2 = it.self.RULES.all;
+      for (const keyword in rules2) {
+        const rule = rules2[keyword];
         if (typeof rule == "object" && (0, applicability_1.shouldUseRule)(it.schema, rule)) {
           const { type } = rule.definition;
           if (type.length && !type.some((t2) => hasApplicableType(ts, t2))) {
@@ -76678,15 +76678,15 @@ var require_core = __commonJS({
         return errors.map((e2) => `${dataVar}${e2.instancePath} ${e2.message}`).reduce((text5, msg) => text5 + separator + msg);
       }
       $dataMetaSchema(metaSchema, keywordsJsonPointers) {
-        const rules = this.RULES.all;
+        const rules2 = this.RULES.all;
         metaSchema = JSON.parse(JSON.stringify(metaSchema));
         for (const jsonPointer of keywordsJsonPointers) {
           const segments = jsonPointer.split("/").slice(1);
           let keywords = metaSchema;
           for (const seg of segments)
             keywords = keywords[seg];
-          for (const key in rules) {
-            const rule = rules[key];
+          for (const key in rules2) {
+            const rule = rules2[key];
             if (typeof rule != "object")
               continue;
             const { $data } = rule.definition;
@@ -100788,7 +100788,7 @@ var require_structure_contract = __commonJS({
             const where = "shot " + (i2 + 1), cast = castOf(s2), lines = Array.isArray(s2.narration) ? s2.narration : [];
             if (s2.scene === void 0) bad(where, "story_order: no scene \u2014 write the shot story with story_shot");
             if (!text5(s2.summary)) bad(where, "story_order: no summary \u2014 write the shot story with story_shot");
-            if (!cast && (lines.length || hasIcons(s2, st.scenes.find((sc) => sc?.no === s2.scene))))
+            if (!cast && (lines.length || hasIcons(s2, st.scenes.find((sc) => sc?.no === s2.scene), win.STORY.shotVideoVersion === 2)))
               bad(where, "story_order: " + (lines.length ? "lines" : "icon attributes") + " before characters \u2014 set the shot's characters with shot_characters");
             if (cast) lines.forEach((l) => {
               if (l && l.delivery === "on_screen" && l.speaker && cast.indexOf(l.speaker) === -1)
@@ -100798,10 +100798,11 @@ var require_structure_contract = __commonJS({
         }
         return out;
       }
-      function hasIcons(s2, scene) {
+      function hasIcons(s2, scene, continuous) {
         const p = s2.shot || {};
         const localRender = scene?.render ? Object.keys(p.render || {}).some((key) => !["mode", "purpose", "reason"].includes(key)) : p.render;
-        return !!(localRender || p.size || p.angle || p.depth || Array.isArray(p.techniques) && p.techniques.length || s2.visual && s2.visual.frames);
+        const plannedSize = continuous && s2.moments?.length && text5(p.feel) && text5(p.info);
+        return !!(localRender || p.size && !plannedSize || p.angle || p.depth || Array.isArray(p.techniques) && p.techniques.length || s2.visual && s2.visual.frames);
       }
       function castOf(s2) {
         const v = s2 && s2.visual || {};
@@ -101894,7 +101895,7 @@ var require_shot_view = __commonJS({
       const aliases = { ws: "ls" }, chosen = aliases[size2] || size2;
       const known = ["els", "ls", "fs", "mfs", "ms", "mcu", "cu", "choker", "ecu", "insert"];
       if (!known.includes(chosen)) return [];
-      const rules = [
+      const rules2 = [
         [/\b(?:head[- ]to[- ]toe|full[- ]body)\b/i, ["els", "ls", "fs"]],
         [/\bwaist[- ]up\b/i, ["ms"]],
         [/\b(?:chest[- ]up|frame bottom at mid[- ]chest)\b/i, ["mcu"]],
@@ -101917,7 +101918,7 @@ var require_shot_view = __commonJS({
           const stated = label2.startsWith("extreme wide") || label2.startsWith("extreme long") ? "els" : label2 === "medium close up" ? "mcu" : /^medium (full|long)/.test(label2) ? "mfs" : label2 === "extreme close up" ? "ecu" : /^(big|tight) close up$/.test(label2) ? "choker" : /^(wide (?:(?:establishing|full[- ]figure) )?|long )shot$/.test(label2) ? "ls" : label2 === "full shot" ? "fs" : label2 === "medium shot" ? "ms" : "cu";
           if (stated !== chosen && !(chosen === "insert" && ["cu", "ecu"].includes(stated))) out.push(field2 + " says " + shot[1] + " but shot.size is " + size2);
         }
-        if (person) for (const [pattern, allowed] of rules) {
+        if (person) for (const [pattern, allowed] of rules2) {
           const match2 = sentence2.match(pattern);
           if (match2 && !allowed.includes(chosen)) out.push(field2 + " says " + match2[0] + " but shot.size is " + size2);
         }
@@ -103609,11 +103610,11 @@ var require_character_panels = __commonJS({
           }
         }
         const bodyView = views.get(character).find((view2) => view2 !== "face"), bodyPath = sheet.paths[bodyView];
-        const face = faceTaskId ? { taskId: faceTaskId, ...faceReviewPath ? { reviewPath: faceReviewPath } : {} } : sheet.paths.face ? { path: sheet.paths.face } : void 0;
+        const face2 = faceTaskId ? { taskId: faceTaskId, ...faceReviewPath ? { reviewPath: faceReviewPath } : {} } : sheet.paths.face ? { path: sheet.paths.face } : void 0;
         const voiceRequired = lines.some((line) => line.speaker === character && line.tts?.trim() && ["on_screen", "off_screen"].includes(line.delivery));
-        contracts.push({ character, ...visibility ? { visibility } : {}, ...face ? { face } : {}, ...bodyView ? { bodyView, bodyPath } : {}, voiceRequired });
+        contracts.push({ character, ...visibility ? { visibility } : {}, ...face2 ? { face: face2 } : {}, ...bodyView ? { bodyView, bodyPath } : {}, voiceRequired });
         const ref = { character, role: "character", use: "video" };
-        if (face?.path) faces.push({ ...ref, id: shot.id + "-" + character + "-face", path: face.path, purpose: character + " facial identity and hair." });
+        if (face2?.path) faces.push({ ...ref, id: shot.id + "-" + character + "-face", path: face2.path, purpose: character + " facial identity and hair." });
         if (!bodyView) continue;
         const fitting = sheet.entries[bodyView].wardrobe === "fitting";
         bodies.push({
@@ -103621,7 +103622,7 @@ var require_character_panels = __commonJS({
           id: shot.id + "-" + character + "-" + bodyView,
           path: bodyPath,
           ...fitting ? { wardrobe: "fitting" } : {},
-          purpose: character + " " + bodyView + " physique. " + (face ? "Show one complete person using the face reference. " : "") + (fitting ? "Use the scene wardrobe." : "Match the outfit unless the scene changes it.")
+          purpose: character + " " + bodyView + " physique. " + (face2 ? "Show one complete person using the face reference. " : "") + (fitting ? "Use the scene wardrobe." : "Match the outfit unless the scene changes it.")
         });
       }
       const pending2 = new Map([...faces, ...bodies].map((ref) => [path47.resolve(boardDir, ref.path), ref]));
@@ -103825,9 +103826,9 @@ var require_scene_cast = __commonJS({
           } catch (error2) {
             if (!error2.absentManifest) throw error2;
           }
-          const face = sheets.get(id4)?.face ?? actor3.panels?.face;
-          if (face && fs29.existsSync(canonical5(face))) {
-            declaredAll.push({ character: id4, path: face });
+          const face2 = sheets.get(id4)?.face ?? actor3.panels?.face;
+          if (face2 && fs29.existsSync(canonical5(face2))) {
+            declaredAll.push({ character: id4, path: face2 });
             reserved2.add(id4);
           } else if (!speakers.includes(id4)) unavailableActionFaces.push(id4);
         }
@@ -103875,7 +103876,7 @@ var require_scene_cast = __commonJS({
       const references = [];
       for (const character of identities) {
         const actor3 = actors.find((c) => c.id === character);
-        let face = sheets.get(character)?.face ?? actor3?.panels?.face;
+        let face2 = sheets.get(character)?.face ?? actor3?.panels?.face;
         const candidates = cards.flatMap((card) => [
           ...(card.timeline?.images ?? []).filter((p) => p.role === "face" && p.character === character),
           ...(card.visual?.references ?? []).filter((r2) => r2.role === "character" && ownerOf(r2, card) === character && !/-(?:front|back)$/.test(r2.id))
@@ -103887,14 +103888,14 @@ var require_scene_cast = __commonJS({
           if (custom3) throw new Error("scene_reference_owner: select one facial original for " + character);
           continue;
         }
-        if (custom3 && face && engine2 === "seedance" && canonical5(custom3.path) !== canonical5(face))
+        if (custom3 && face2 && engine2 === "seedance" && canonical5(custom3.path) !== canonical5(face2))
           throw new Error("scene_reference_owner: Seedance requires the registered face for " + character);
-        face = custom3?.path ?? face ?? candidates[0]?.path;
-        if (face && !conditioning && (ltx2 || scene.frames !== void 0 || custom3)) {
-          if (registeredOwner(face) && registeredOwner(face) !== character)
-            throw new Error("scene_reference_owner: " + character + " does not own " + face);
-          if (references.some((ref) => canonical5(ref.path) === canonical5(face))) throw new Error("scene_reference_owner: two speakers share one face path");
-          references.push({ id: "scene-" + scene.no + "-" + character + "-face", character, path: face, role: "character", scope: "scene", use: "video", purpose: character + " facial identity." });
+        face2 = custom3?.path ?? face2 ?? candidates[0]?.path;
+        if (face2 && !conditioning && (ltx2 || scene.frames !== void 0 || custom3)) {
+          if (registeredOwner(face2) && registeredOwner(face2) !== character)
+            throw new Error("scene_reference_owner: " + character + " does not own " + face2);
+          if (references.some((ref) => canonical5(ref.path) === canonical5(face2))) throw new Error("scene_reference_owner: two speakers share one face path");
+          references.push({ id: "scene-" + scene.no + "-" + character + "-face", character, path: face2, role: "character", scope: "scene", use: "video", purpose: character + " facial identity." });
         } else if (ltx2 && scene.speakers && !conditioning)
           throw new Error("character_panel_missing: scene " + scene.no + " speaker " + character + " needs a registered face");
       }
@@ -104181,16 +104182,16 @@ var require_scene_cast = __commonJS({
         const references = authored.flatMap((ref) => person(ref) ? ordered2.splice(0, 1) : [ref]);
         references.push(...ordered2);
         const contracts = (visual.characterInputs ?? []).filter((person2) => !replaced.has(person2.character));
-        for (const face of current.filter((ref) => ref.id.endsWith("-face"))) {
-          const person2 = (visual.characterInputs ?? []).find((input2) => input2.character === face.character);
+        for (const face2 of current.filter((ref) => ref.id.endsWith("-face"))) {
+          const person2 = (visual.characterInputs ?? []).find((input2) => input2.character === face2.character);
           if (!person2 && !seedance2) continue;
-          const body = current.find((ref) => ref.character === face.character && ref !== face);
+          const body = current.find((ref) => ref.character === face2.character && ref !== face2);
           contracts.push({
-            character: face.character,
-            face: { path: face.path },
+            character: face2.character,
+            face: { path: face2.path },
             ...person2?.visibility ? { visibility: person2.visibility } : {},
             ...body ? { bodyPath: body.path, bodyView: body.id.split("-").at(-1) } : {},
-            voiceRequired: person2?.voiceRequired ?? lines.some((line) => line.speaker === face.character && line.delivery !== "voiceover")
+            voiceRequired: person2?.voiceRequired ?? lines.some((line) => line.speaker === face2.character && line.delivery !== "voiceover")
           });
         }
         const positions = (rows2) => rows2?.map((row) => ({ ...row, images: references.filter((ref) => ref.use !== "image").flatMap((ref, i2) => ref.character === row.character ? [i2 + 1] : []) }));
@@ -111674,9 +111675,9 @@ var require_location_assets = __commonJS({
       return ids2.map((id4) => actors.find((a) => a.id === id4)).filter(Boolean).map((a) => {
         const [x2, y, z] = a.position, head = at2([x2, y, z + a.height * 0.91]), top = at2([x2, y, z + a.height]), feet = at2([x2, y, z]);
         if (!head) return { id: a.id, behind: true };
-        const face = [Math.sin(a.rotationZDeg * deg), -Math.cos(a.rotationZDeg * deg)], toward = norm([camera.position[0] - x2, camera.position[1] - y]);
-        const ahead = at2([x2 + 0.05 * face[0], y + 0.05 * face[1], z + a.height * 0.91]);
-        const turn = Math.acos(Math.max(-1, Math.min(1, dot(face, toward)))) / deg, side3 = ahead?.[0] > head[0] ? "screen-right" : "screen-left";
+        const face2 = [Math.sin(a.rotationZDeg * deg), -Math.cos(a.rotationZDeg * deg)], toward = norm([camera.position[0] - x2, camera.position[1] - y]);
+        const ahead = at2([x2 + 0.05 * face2[0], y + 0.05 * face2[1], z + a.height * 0.91]);
+        const turn = Math.acos(Math.max(-1, Math.min(1, dot(face2, toward)))) / deg, side3 = ahead?.[0] > head[0] ? "screen-right" : "screen-left";
         const body = turn < 30 ? "facing the camera" : turn < 65 ? `turned three-quarters toward the camera, facing ${side3}` : turn < 115 ? `in profile, facing ${side3}` : turn < 150 ? `turned three-quarters away from the camera, facing ${side3}` : "with the back to the camera";
         const where = head[0] < -0.6 ? "at the left edge" : head[0] < -0.2 ? "left of centre" : head[0] <= 0.2 ? "in the centre" : head[0] <= 0.6 ? "right of centre" : "at the right edge";
         const span = (clip2(top?.[1] ?? 1) - clip2(feet?.[1] ?? -1)) / 2, outside = Math.abs(head[0]) > 1.05 || Math.abs(head[1]) > 1.05;
@@ -133220,6 +133221,110 @@ function checkVoiceoverDirection(direction, lines, compiled = false) {
 // src/shot-image-basis.ts
 import { createHash as createHash11 } from "node:crypto";
 
+// src/shot-size.ts
+var fear = /공포|두려|불안|긴장|불길|무서|초조|\b(fear\w*|afraid|dread|terror|terrified|uneasy|unease|anxiety|anxious|suspense|tension|panic\w*)\b/i;
+var loss = /슬픔|슬프|상실|고독|외로|외롭|쓸쓸|절망|소외|연민|\b(grief|griev\w*|sad\w*|loss|lonel\w*|isolat\w*|despair|compassion)\b/i;
+var face = /얼굴|표정|눈물|눈빛|시선|입술|미소|\b(face|expression|gaze|eyes|tears?|lips?|smile)\b/i;
+var rules = [
+  {
+    intent: /경외|압도|무력|\b(awe|overwhelmed|powerless\w*)\b/i,
+    cue: /풍경|지평선|광활|거대|\b(vast|tiny|dwarfed|horizon|landscape)\b/i,
+    size: "els",
+    why: "Keep a human reference against the full expanse. A closer view loses the scale difference."
+  },
+  {
+    intent: loss,
+    cue: /빈자리|빈 의자|텅 빈|혼자|홀로|\b(alone|empty|vacant|apart)\b/i,
+    size: "ws",
+    why: "Let the audience discover the absence in the space around the person. A face alone hides it."
+  },
+  {
+    intent: fear,
+    cue: /배경|뒤편|뒤에서|뒷문|복도|\b(background|behind|doorway|corridor|hallway)\b/i,
+    size: "ws",
+    why: "Keep the possible danger and the unaware person visible together so the audience can notice it first."
+  },
+  {
+    intent: /웃음|코미디|민망|환희|기쁨|해방|\b(comedy|amusement|embarrass\w*|joy|triumph|freedom)\b/i,
+    cue: /전신|발걸음|넘어|달려|춤|\b(trips?|falls?|runs?|danc\w*|feet|whole body)\b/i,
+    size: "fs",
+    why: "Keep the feet and the outcome of the movement in view. A face crop loses the physical payoff."
+  },
+  {
+    intent: /분노|위압|대립|갈등|\b(anger|angry|rage|intimidat\w*|conflict)\b/i,
+    cue: /다가|물러|뒤로|걸음|\b(steps?|advances?|backs away|recoils?)\b/i,
+    size: "mfs",
+    why: "Keep the change of stance and distance legible before isolating the reaction."
+  },
+  {
+    intent: fear,
+    cue: /손끝|초침|동공|땀방울|\b(fingertip|second hand|pupil|bead of sweat)\b/i,
+    size: "ecu",
+    why: "Isolate the minute change that sustains anticipation. It would disappear in a wider view."
+  },
+  {
+    intent: /설렘|친밀|사랑|신뢰|긴장|갈등|위험|\b(love|trust|intima\w*|tension|conflict|danger)\b/i,
+    cue: /두 사람|두 인물|둘이|\b(both (people|characters|riders|actors)|the pair|each other|between them)\b/i,
+    size: "ms",
+    why: "Hold both people and their gestures together so the audience can compare their reactions."
+  },
+  {
+    intent: /안도|안심|설렘|망설|수치|죄책|\b(relief|relieved|hesitat\w*|shame|guilt|longing)\b/i,
+    cue: /어깨|숨|호흡|고개|시선|\b(shoulders?|breath\w*|exhale\w*|gaze|head)\b/i,
+    size: "mcu",
+    why: "Read the expression and the release or hesitation in the upper body together. A tighter crop loses the posture."
+  },
+  ...[fear, loss, /분노|사랑|충격|경악|결심|\b(anger|love|shock\w*|resolve|determination)\b/i].map((intent) => ({
+    intent,
+    cue: face,
+    size: "cu",
+    why: "Let the audience read the change in expression. A wider shot would make that reaction harder to see."
+  }))
+];
+function sizeFromIntent(plan2, opening = "") {
+  if (!plan2.feel || !plan2.info) return;
+  const cue = opening || plan2.info;
+  const excluded = /\b(no|not|never|without|hidden|unseen|off[- ]screen)\b|않|없|숨겨|화면 밖/i;
+  if ([plan2.feel, plan2.info, cue].some((s2) => excluded.test(s2))) return;
+  const relevant = rules.filter((rule) => rule.intent.test(plan2.feel));
+  const specified = relevant.filter((rule) => rule.cue.test(plan2.info));
+  const matches = (specified.length ? specified : relevant).filter((rule) => rule.cue.test(cue));
+  if (!matches.length || matches.some((m2) => m2.size !== matches[0].size)) return;
+  const { size: size2, why } = matches[0];
+  return { size: size2, why };
+}
+var openingScale = (marks) => marks?.find((g) => g.cameraAnchor === "start" || g.triggers.includes("opening"))?.framing?.size;
+function applyIntentSize(plan2, old, opening, guides) {
+  if (plan2.autoSize && old?.shot && plan2.size === old.shot.size && plan2.why === old.shot.why) {
+    delete plan2.size;
+    delete plan2.why;
+  }
+  delete plan2.autoSize;
+  if (plan2.size || !plan2.feel || !plan2.info) return;
+  const pinned = openingScale(guides);
+  const choice2 = sizeFromIntent(plan2, opening);
+  if (pinned) plan2.size = pinned;
+  if (choice2 && (!pinned || pinned === choice2.size)) {
+    plan2.size = choice2.size;
+    if (!pinned && !plan2.why) plan2.autoSize = true;
+    plan2.why ??= choice2.why;
+  }
+}
+function sizeAdvice(card) {
+  const p = card.shot;
+  if (!p?.feel || !p.info) return [];
+  const advice = [];
+  const marks = card.visual?.guideFrames ?? [];
+  const start = openingScale(marks);
+  const end = marks.find((g) => g.cameraAnchor === "end")?.framing?.size;
+  if (!p.size || !p.why) advice.push("Choose an opening size from feel and info. Explain in why what the alternative would hide or reveal too soon.");
+  if (start && p.size && (start === "ls" ? "ws" : start) !== (p.size === "ls" ? "ws" : p.size))
+    advice.push("Opening guide " + start + " differs from shot size " + p.size + ". Check the first visible cue.");
+  if (end && p.size && end !== p.size && p.cameraWork?.technique === "camera.static")
+    advice.push("Check that subject movement within the hold accounts for the change from " + p.size + " to " + end + ".");
+  return advice;
+}
+
 // src/shot-composition.ts
 import { createHash as createHash10 } from "node:crypto";
 import { closeSync as closeSync3, openSync as openSync3, readFileSync as readFileSync17, readSync as readSync2, realpathSync as realpathSync3, statSync as statSync9 } from "node:fs";
@@ -135121,7 +135226,15 @@ function compositionPreview(board, boardSha256, sceneNo, draft, timings, directo
   });
   const notes = receipt?.shots ?? {};
   if (current) for (const [index, card] of cards.entries()) {
+    if (draft && board.STORY?.authoring === "story-first" && !contract3.castOf(card) && card.shot?.size && (!card.shot.feel?.trim() || !card.shot.info?.trim()))
+      issues.push({
+        level: "bad",
+        code: "shot_size_intent",
+        where: card.id ?? "new shot " + (index + 1),
+        what: "Supply feel and info when choosing a size before casting."
+      });
     if (!video2.isGeneratedShot(scene, card)) continue;
+    for (const message of sizeAdvice(card)) issues.push({ level: "warn", code: "shot_size_intent", where: card.id ?? "new shot " + (index + 1), what: message });
     issues.push(...landingIssues(card), ...observedReadIssues(directory4, card, notes[card.id ?? ""], issues));
     const boundary = contract3.shotBoundaryFinding(board, card, index, !!draft);
     const speaker = contract3.shotSpeakerFinding(board, card, index);
@@ -135170,6 +135283,8 @@ function compositionPreview(board, boardSha256, sceneNo, draft, timings, directo
       sourceShotIds,
       momentIds: card.moments?.map((m2) => m2.id) ?? ["opening"],
       seconds: time3.seconds,
+      size: card.shot?.size,
+      endSize: card.visual?.guideFrames?.find((g) => g.cameraAnchor === "end")?.framing?.size,
       feel: card.shot?.feel,
       info: card.shot?.info,
       why: card.shot?.why,
@@ -136007,6 +136122,7 @@ function cameraReviewPacket(episode, board, sceneNo) {
       advice.push("camera_depth_unset: " + card.id + " needs a sharp subject or planes that support its viewer response and discovery order.");
     }
     if (scene && moments.composed(board) && card.moments?.length) {
+      for (const message of sizeAdvice(card)) advice.push("shot_size_intent: " + card.id + " " + message);
       const planned = moments.attentionIssues(scene, card, board.STORY.language);
       const observed = observedReadIssues(join16(episode, "storyboard"), card, notes.shots[card.id ?? ""], planned);
       for (const issue2 of [...planned, ...landingIssues(card), ...observed]) {
@@ -144504,28 +144620,28 @@ function seedanceBindings(episode, members, args, inputs2, images = [], voice, s
         bindings.push(binding);
       }
       if (person.face?.taskId) {
-        const face = person.face;
-        const file3 = face.reviewPath && path26.resolve(board, face.reviewPath);
+        const face2 = person.face;
+        const file3 = face2.reviewPath && path26.resolve(board, face2.reviewPath);
         const bytes = file3 && fs17.existsSync(file3) && fs17.readFileSync(file3);
         let review2;
         try {
           review2 = bytes && JSON.parse(bytes.toString());
         } catch {
         }
-        if (!bytes || review2?.providerJob !== face.taskId || review2.character !== character || review2.status !== "passed") {
-          const message = "character_face_review_required: " + shotId + " " + character + " needs a passed cast continuity review for " + face.taskId;
+        if (!bytes || review2?.providerJob !== face2.taskId || review2.character !== character || review2.status !== "passed") {
+          const message = "character_face_review_required: " + shotId + " " + character + " needs a passed cast continuity review for " + face2.taskId;
           throw Object.assign(new Error(message), { report: {
             stage: "character_inputs",
             code: "character_face_review_required",
             character,
             shotId,
             role: "face",
-            taskId: face.taskId,
+            taskId: face2.taskId,
             videoSubmitted: false,
             message
           } });
         }
-        const index = args.referenceVideoTaskIds.indexOf(face.taskId);
+        const index = args.referenceVideoTaskIds.indexOf(face2.taskId);
         if (index < 0) throw new Error("character_inputs_mismatch: missing original for " + character);
         bindings.push({
           shotId,
@@ -144533,7 +144649,7 @@ function seedanceBindings(episode, members, args, inputs2, images = [], voice, s
           role: "face",
           media: "Video",
           slot: videoOffset + index + 1,
-          taskId: face.taskId,
+          taskId: face2.taskId,
           reviewSha256: createHash24("sha256").update(bytes).digest("hex")
         });
       }
@@ -144562,11 +144678,11 @@ function seedanceBindings(episode, members, args, inputs2, images = [], voice, s
     if (bindings.some((b) => b.media === "Image" && b.slot === index + 1)) continue;
     const image2 = images.find((b) => b.parameter === "referenceImagePaths[" + index + "]" && b.path === file3) ?? images.find((b) => b.path === file3 && b.submitted);
     const portrait = portraitForImage(file3, output2, args.realFaceInput === true);
-    const face = sceneFaces.find((reference3) => reference3.path === file3 && reference3.character);
-    if (portrait && face?.character && path26.basename(path26.dirname(portrait.identityPath)) === face.character && portraitImage(portrait.identityPath, "face") === file3) {
+    const face2 = sceneFaces.find((reference3) => reference3.path === file3 && reference3.character);
+    if (portrait && face2?.character && path26.basename(path26.dirname(portrait.identityPath)) === face2.character && portraitImage(portrait.identityPath, "face") === file3) {
       bindings.push({
-        shotId: face.shotId,
-        character: face.character,
+        shotId: face2.shotId,
+        character: face2.character,
         role: "face",
         media: "Image",
         slot: index + 1,
@@ -146867,7 +146983,7 @@ function bindShotCharacters(plan2, context2) {
         const lead = introductions.get(turn) ?? "";
         const wrongVoice = slots.find((slot3) => slot3.key.endsWith(".voice") && slot3.key !== voice?.key && lead.includes(wire(slot3)) && (!voice || wire(slot3) !== wire(voice)));
         if (wrongVoice) throw new Error("scene_dialogue_speaker: " + shot + " assigns " + wrongVoice.key + " to " + actor3 + "\u2019s line");
-        const otherFace = slots.find((slot3) => slot3.key.split(".")[0] !== actor3 && slots.some((face) => /\.(face|sheet)$/.test(face.key) && face.label === slot3.label) && lead.includes(wire(slot3)));
+        const otherFace = slots.find((slot3) => slot3.key.split(".")[0] !== actor3 && slots.some((face2) => /\.(face|sheet)$/.test(face2.key) && face2.label === slot3.label) && lead.includes(wire(slot3)));
         if (otherFace && (!picture2 || !slots.some((slot3) => slot3.label === picture2.label && lead.includes(wire(slot3)))))
           throw new Error("scene_dialogue_speaker: " + shot + " names " + otherFace.key + " beside " + actor3 + "\u2019s line. Identify the speaking face.");
         if (picture2 && lead.includes(wire(picture2)) && (!voice || lead.includes(wire(voice)))) continue;
@@ -150194,6 +150310,7 @@ var shotSchema = external_exports.object({
     feel: external_exports.string().optional(),
     landing: landingSchema.optional(),
     size: external_exports.string().optional(),
+    autoSize: external_exports.literal(true).optional(),
     angle: external_exports.string().optional(),
     arrangement: arrangementSchema.optional(),
     cutRole: cutRoleSchema.optional(),
@@ -150656,6 +150773,7 @@ function readStoryboard(args) {
       advice: cameraAdvice.filter((row) => row.sceneNo === scene.no),
       shots: members.map((shot) => ({
         shotId: shot.id,
+        size: shot.shot?.size,
         feel: shot.shot?.feel,
         info: shot.shot?.info,
         why: shot.shot?.why,
@@ -152085,6 +152203,7 @@ var storySceneSchema = external_exports.object({
   }).strict())
 }).strict();
 var viewerIntent = {
+  size: tuple(V.SCALES).optional().describe("Choose the opening size from feel and info. Compare a wider context with a closer reaction. Preview may infer a missing size from the visible cue."),
   why: nonEmpty2.nullable().optional().describe("Why this size shows the cue better than the alternative."),
   landing: landingSchema.nullable().optional(),
   feel: nonEmpty2.nullable().optional().describe("What the viewer expects and how the visible cue changes that feeling."),
@@ -152121,20 +152240,32 @@ var compositionPreviewSchema = external_exports.object({
   expectedSha256: reviewedBoardSchema.unwrap(),
   draft: external_exports.array(storyCardSchema).min(1).optional()
 }).strict();
-function shotDirectionPatch(old, changes) {
+function shotDirectionPatch(old, changes, moments, guides) {
   const entries2 = Object.entries(changes).filter(([, value2]) => value2 !== void 0);
-  if (!entries2.length) return {};
+  if (!entries2.length && !(old?.shot?.feel && (moments || guides))) return {};
   const shot = { ...old?.shot };
   for (const [key, value2] of entries2) {
     if (value2 === null) delete shot[key];
     else shot[key] = value2;
   }
+  const opening = (moments ?? old?.moments)?.[0]?.visible;
+  const frames2 = guides ?? old?.visual?.guideFrames;
+  const view = old?.visual?.camera?.view;
+  if (changes.size || changes.why !== void 0) delete shot.autoSize;
+  if (changes.size && changes.size !== old?.shot?.size && !changes.why) delete shot.why;
+  if (changes.size && view && shot.size) {
+    const views = shotViewContract();
+    const conflicts = views.framingConflicts(shot.size, view, "", views.withoutPeople(old));
+    if (conflicts.length) throw new Error("shot_framing_conflict: " + old?.id + " " + conflicts.join(". "));
+  }
+  if (opening && !view && !changes.size && changes.why !== null)
+    applyIntentSize(shot, old, opening, frames2);
   return { shot };
 }
 function previewShotComposition(input2) {
   const { win, sha256: sha2563 } = readBoard(input2.path);
   if (sha2563 !== input2.expectedSha256) throw new Error("head_moved: reread storyboard");
-  const draft = input2.draft?.map(({ guideFrames, cameraWork, feel, info, why, landing, ...entry2 }) => {
+  const draft = input2.draft?.map(({ guideFrames, cameraWork, size: size2, feel, info, why, landing, ...entry2 }) => {
     const key = entry2.moments?.[0]?.beatKey;
     const old = win.SCENES?.find((c) => entry2.id ? c.id === entry2.id : c.scene === entry2.scene && !!key && shotComposition().keys(c).includes(key));
     if (entry2.scene !== input2.sceneNo || entry2.id && old?.scene !== entry2.scene)
@@ -152143,7 +152274,7 @@ function previewShotComposition(input2) {
       type: "points",
       ...old,
       ...entry2,
-      ...shotDirectionPatch(old, { cameraWork, feel, info, why, landing }),
+      ...shotDirectionPatch(old, { cameraWork, size: size2, feel, info, why, landing }, entry2.moments, guideFrames),
       ...guideFrames ? { visual: { ...old?.visual, guideFrames } } : {}
     };
     if (entry2.duration === null) delete card.duration;
@@ -152475,7 +152606,7 @@ function writeStoryShots(args) {
     return picture2 ? { guideFrames: [{ triggers: ["opening"], picture: picture2 }] } : void 0;
   };
   const origin = /* @__PURE__ */ new Map();
-  for (const { id: id4, pictureBeat, guideFrames, transitionCue, cameraWork, feel, info, why, landing, ...entry2 } of args.shots) {
+  for (const { id: id4, pictureBeat, guideFrames, transitionCue, cameraWork, size: size2, feel, info, why, landing, ...entry2 } of args.shots) {
     if (!composed && (cameraWork || entry2.moments || entry2.boundaryBefore))
       throw new Error("shot_video_version: select shotVideoVersion 2 before writing camera runs with moments.");
     if (composed && pictureBeat) throw new Error("moment_invalid: use moments on a continuous shot.");
@@ -152497,7 +152628,7 @@ function writeStoryShots(args) {
     if (id4 || index >= 0) {
       if (index < 0) throw new Error(`story_shot: no shot with id ${id4} on this board`);
       const [old] = shots.splice(index, 1), revised = { ...old, ...story };
-      Object.assign(revised, shotDirectionPatch(old, { cameraWork, feel, info, why, landing }));
+      Object.assign(revised, shotDirectionPatch(old, { cameraWork, size: size2, feel, info, why, landing }, entry2.moments, guideFrames));
       if (story.duration === null) delete revised.duration;
       if (guideFrames) revised.visual = { ...old.visual, guideFrames };
       if (pictureBeat && ["broll", "outro"].includes(old.type))
@@ -152512,7 +152643,7 @@ function writeStoryShots(args) {
       continue;
     }
     const visual = guideFrames ? { guideFrames } : plannedOpening(owner, pictureBeat);
-    shots.splice(endOf(story.scene), 0, withMomentGuides({ type: "points", ...story, ...shotDirectionPatch(void 0, { cameraWork, feel, info, why, landing }), ...pictureBeat ? { pictureBeat } : {}, ...visual ? { visual } : {} }));
+    shots.splice(endOf(story.scene), 0, withMomentGuides({ type: "points", ...story, ...shotDirectionPatch(void 0, { cameraWork, size: size2, feel, info, why, landing }, entry2.moments, guideFrames), ...pictureBeat ? { pictureBeat } : {}, ...visual ? { visual } : {} }));
   }
   if (args.completeScene !== void 0) {
     const scene = st.scenes.find((row) => row.no === args.completeScene);
@@ -153236,7 +153367,6 @@ var shotIconsSchema = external_exports.object({
     render: sceneRenderSchema.optional().describe("Compatibility input for the owning scene"),
     motionGraphic: shotSchema.shape.shot.unwrap().shape.motionGraphic.unwrap().nullable().optional(),
     ...viewerIntent,
-    size: tuple(V.SCALES).optional().describe("Optical scale of the opening crop"),
     arrangement: arrangementSchema.nullable().optional(),
     cutRole: cutRoleSchema.nullable().optional(),
     angle: tuple(V.ANGLES.filter((angle) => angle !== "over")).optional().describe("Camera angle. An over-the-shoulder viewpoint belongs in view.mode."),
@@ -153368,6 +153498,9 @@ function writeShotIcons(args) {
       else if (value2 !== void 0) plan2[key] = value2;
     }
     const opening = visual.camera?.view;
+    if (size2 || view || why !== void 0) delete plan2.autoSize;
+    if (!size2 && !opening && why !== null && (feel !== void 0 || info !== void 0))
+      applyIntentSize(plan2, shots[index], shots[index].moments?.[0]?.visible, shots[index].visual?.guideFrames);
     if ((size2 || view) && typeof plan2.size === "string" && opening) {
       const views = shotViewContract();
       const conflicts = views.framingConflicts(plan2.size, opening, "", views.withoutPeople(shots[index]));
@@ -153997,10 +154130,10 @@ function buildShotImageRequest(args, win) {
     const framing = args.reframe ? loadFromHere2(join19(REFERENCES_DIR, "assemble-bg-prompt.js")) : void 0;
     const staleBeat = args.role && beatImageStatus(shot, owner, args.role, source3) === "stale";
     const opening2 = pictureOpening(shot, owner);
-    const face = args.faceCharacter ? registeredFace(boardDir, args.faceCharacter) : void 0;
+    const face2 = args.faceCharacter ? registeredFace(boardDir, args.faceCharacter) : void 0;
     const prompt2 = [
       args.sourceCrop ? "Image 1 is already cropped to the required opening composition. Keep its exact frame boundaries and subject scale. Refine image detail and apply the opening action below without widening the view." : args.reframe ? "Reframe Image 1 to the following opening composition. Zoom and crop the subject to these boundaries; the input image supplies identity, clothing, place and light, not the crop or expression." : "Edit Image 1. Change only: " + args.prompt,
-      face ? `Image 2 is the registered face of ${args.faceCharacter}. Match that person's facial identity and hair. Image 1 sets the pose, expression, wardrobe, lighting, background and all other people.` : "",
+      face2 ? `Image 2 is the registered face of ${args.faceCharacter}. Match that person's facial identity and hair. Image 1 sets the pose, expression, wardrobe, lighting, background and all other people.` : "",
       staleBeat && opening2 && !args.reframe ? "Current story evidence for this opening: " + opening2 : "",
       framing ? framing.assemble({ ...framing.frameOptions(shot, "start"), scene: [imageContextWords, args.prompt].filter(Boolean).join(" "), noPerson: !cast.length }).prompt : "",
       args.reframe ? "Preserve the visible subject identity, clothing, environment and rendering style. Apply the authored opening state instead of copying a conflicting state from the input." : "Preserve all other visible details, identities, composition, lighting and rendering style unless the requested change requires otherwise.",
@@ -154010,7 +154143,7 @@ function buildShotImageRequest(args, win) {
     const call3 = imageCall({
       directory: episode,
       assetId: args.id,
-      inputs: face ? [input2, resolve11(boardDir, face)] : [input2],
+      inputs: face2 ? [input2, resolve11(boardDir, face2)] : [input2],
       prompt: prompt2,
       width: editWidth,
       height: editHeight,
@@ -154026,7 +154159,7 @@ function buildShotImageRequest(args, win) {
       episode,
       assetId: args.id,
       ...call3,
-      ...face ? { faceCharacter: args.faceCharacter } : {},
+      ...face2 ? { faceCharacter: args.faceCharacter } : {},
       originalInputs: [resolve11(boardDir, source3), ...call3.originalInputs],
       refs: visual.references ?? [],
       ...location2 ? { location: location2 } : {},
@@ -155152,7 +155285,7 @@ function authoringTool(name2, title, description, schema2, run2) {
   return { tool: tool2, call: (args) => run2(schema2.parse(args)) };
 }
 var episodeAuthoringTools = [
-  authoringTool("shot_composition_preview", "Preview continuous shots", "Inspect an existing scene or preview its complete ordered draft without writing. Group visible moments by camera run up to 14 seconds. Send a ready proposalId and the same draft to storyboard_shot.", compositionPreviewSchema, previewShotComposition),
+  authoringTool("shot_composition_preview", "Preview continuous shots", "Inspect an existing scene or preview its complete ordered draft without writing. Choose size and why from feel and info alongside cameraWork. Check the opening cue and landing in groups. Group visible moments by camera run up to 14 seconds. Send a ready proposalId and the same draft to storyboard_shot.", compositionPreviewSchema, previewShotComposition),
   authoringTool("story_read", "Read episode story", "Read the five storyStages, episode synopsis, detailed story and their revision hashes. Inspect knowledge for the evidence behind each character\u2019s decisions. Read promiseCoverage for the question, performed evidence and open series questions. Show synopsisPresentation for a reviewed synopsis. Use synopsisFindings to repair a draft.", episodeSchema, readStory),
   authoringTool("story_write", "Write episode story", "Before writing prose, save storyStages alone with expectedStoryStagesSha256 (null for a new plan). Then save the synopsis or detail against the returned stage file hash. For fiction mark character access and uncertainty on performed events. Inspect story_read.knowledge. For fast fiction include scenario-json.pacing. Resolve story_read.pacing findings with the writer before handoff. Use detail.lineEdit with 1-based beat and event positions, the current hashes and the replacement text.", storyWrite, writeStory),
   authoringTool("scene_camera_review", "Review scene camera direction", "Prepare one scene for independent camera review or record the decision against its revision. Give separate observations and alternatives for different viewer intentions. Cover all parts before authoring prompts. Use observe to save measured playback intervals without rewriting the board.", cameraReview, reviewCamera),
@@ -155169,7 +155302,7 @@ var episodeAuthoringTools = [
 var storyboardAliases = [
   { name: "storyboard_sequence", source: "story_sequence", description: "Create or revise the episode sequences and their story purposes. For a new generated board, next call storyboard_scene with shotVideoVersion: 2 and scenes: [] before adding shots. Keep the saved version on existing episodes." },
   { name: "storyboard_scene", source: "story_scene", description: 'After storyboard_sequence on a new generated board, call with shotVideoVersion: 2 and scenes: [] before adding shots. Then direct the scenes and their outgoing edits. Put cameraWork on each shot. For staged action set videoDirection.stagedAction and plan each exchange as start, change and reaction pictureBeats with action {exchange, phase}. Only on boards without shotVideoVersion, give each picture beat a camera state in directionDefaults: a full move in cameraMoves with technique, cue, target, physical path and end; a micro move (amplitude "micro", scale on a dolly) for a wordless realization or decision; a reasoned hold in cameraHolds; cameraRest locked or unset for the rest. Pass sceneCameraVersion: 2 to raise a version 1 board. Set scenes[].render with mode, purpose and a visible reason. Read sceneRenderFindings. Read the last action into the next opening picture and sound. Set exitTransition on the scene, entryTransition on an incoming part, and transitionCue on an incoming shot within a take. A reaction can cut directly. For a J-cut place the incoming line or storyboard_shot openingSound inside the lead and leave a moving outgoing reaction. Use a dissolve for a visual link, a black or white dip for a motivated break, or a directional effect with a clear landing. Give every effect except cut or end a reason. The final scene takes cut, end or a dip. Inspect storyboard_read level=direction for sceneExits and sceneExitFindings before handoff.' },
-  { name: "storyboard_shot", source: "story_shot", description: "On a v2 board group ordered moments on one continuous shot, including action references and dialogue up to 14 seconds. State boundaryBefore for real cuts. completeScene checks coverage. Legacy boards keep one opening per beat. Write guideFrames with cameraAnchor start, optional via, and end for its scene move. A guide card adds no cut, duration or repeated speech. Plan one opening image per shot. Write continuous action, reaction and outcome as video direction. Give a new camera setup its own shot and opening. For a native sound leading a J-cut, give openingSound its audible event and onset in seconds." }
+  { name: "storyboard_shot", source: "story_shot", description: "Use the same feel and info to choose opening size, why and cameraWork. On a v2 board group ordered moments on one continuous shot, including action references and dialogue up to 14 seconds. State boundaryBefore for real cuts. completeScene checks coverage. Legacy boards keep one opening per beat. Write guideFrames with cameraAnchor start, optional via, and end for its scene move. A guide card adds no cut, duration or repeated speech. Plan one opening image per shot. Write continuous action, reaction and outcome as video direction. Give a new camera setup its own shot and opening. For a native sound leading a J-cut, give openingSound its audible event and onset in seconds." }
 ];
 
 // src/datago-client.ts
@@ -158479,8 +158612,8 @@ async function flowSession(raw, drive = runEgo) {
       check2(!jobs.some(active), "pending_request");
       const sheets = sheetPlan(files3, state);
       check2(input2.manifest === sheets.manifest, "manifest_changed");
-      const face = sheets.items.find((i2) => i2.sha256 === input2.face && i2.uses.some((u) => u.role === "face" && u.owner === input2.owner));
-      check2(face?.id && uuid2.safeParse(face.id).success, "character_face_required");
+      const face2 = sheets.items.find((i2) => i2.sha256 === input2.face && i2.uses.some((u) => u.role === "face" && u.owner === input2.owner));
+      check2(face2?.id && uuid2.safeParse(face2.id).success, "character_face_required");
       const links = state.characters ??= {};
       const portrait = routingHash({ owner: input2.owner, face: input2.face });
       const original = links[portrait];
@@ -158495,11 +158628,11 @@ async function flowSession(raw, drive = runEgo) {
       const turnaround = input2.turnaround ?? saved?.turnaround;
       check2(!saved?.turnaround || saved.turnaround === turnaround, "character_changed");
       const body = turnaround && sheets.items.find((i2) => i2.sha256 === turnaround && i2.uses.some((u) => u.owner === input2.owner && u.role === "outfit" && u.slot === input2.owner + ".turnaround"));
-      check2(!turnaround || body && body.id !== face.id && uuid2.safeParse(body.id).success, "character_turnaround_required");
+      check2(!turnaround || body && body.id !== face2.id && uuid2.safeParse(body.id).success, "character_turnaround_required");
       check2(!expected?.bodyKey || body, "character_changed");
       const value2 = external_exports.object({ id: uuid2, key: uuid2, bodyKey: uuid2.optional() }).strict().parse(await call2("character", {
         name: input2.name,
-        item: { name: face.name, id: face.id },
+        item: { name: face2.name, id: face2.id },
         body: body && { name: body.name, id: body.id },
         expected: expected && { id: expected.id, key: expected.key, ...expected.bodyKey ? { bodyKey: expected.bodyKey } : {} }
       }));
@@ -168333,6 +168466,7 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
         proposalId: { type: "string", pattern: "^[a-f0-9]{64}$", description: "The approved composition preview for the same ordered shots and board hash." },
         completeScene: { type: "integer", minimum: 1, description: "Check grouped moments on v2. Earlier boards fill missing pictureBeats after binding existing shots." },
         shots: { type: "array", description: "Shot stories in playback order", items: { type: "object", additionalProperties: false, required: ["scene", "summary"], properties: {
+          size: enumInput(storyboardVocabulary?.SCALES, "Choose the opening crop from feel and info. Keep the cue visible and explain the tradeoff in why."),
           feel: { ...storyboardShotInput.properties.shot.properties.feel, type: ["string", "null"] },
           info: { ...storyboardShotInput.properties.shot.properties.info, type: ["string", "null"] },
           why: { type: ["string", "null"], description: "Why this crop shows the cue better than another size." },
@@ -168567,11 +168701,11 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
             description: "Legacy input. A conflicting scene decision is refused. Use storyboard_scene or storyboard_apply.scenes to change the route."
           },
           motionGraphic: { anyOf: [storyboardShotInput.properties.shot.properties.motionGraphic, { type: "null" }], description: "For a motion_html scene, direct this shot with a type, viewer intent, evidence and ordered visible beats. Null clears this plan." },
+          size: enumInput(storyboardVocabulary?.SCALES, "Choose the opening crop from feel and info. Keep the cue visible and explain the tradeoff in why."),
           feel: { ...storyboardShotInput.properties.shot.properties.feel, type: ["string", "null"] },
           info: { ...storyboardShotInput.properties.shot.properties.info, type: ["string", "null"] },
           why: { type: ["string", "null"], description: "Why this crop shows the cue better than another size." },
           landing: zodToJsonSchema(landingSchema.nullable(), { $refStrategy: "none" }),
-          size: enumInput(storyboardVocabulary?.SCALES, "Optical shot size from extreme long shot to extreme close-up"),
           arrangement: { type: ["string", "null"], enum: ["single", "two", "three", "group", null] },
           cutRole: { type: ["string", "null"], enum: ["insert", "reaction", "cutaway", null] },
           soundPerspective: { type: ["string", "null"], enum: ["near", "full", null], description: "Shot listening perspective, independent of optical depth. Null restores the scene default." },
