@@ -312,9 +312,6 @@
   .shot-nav[hidden], .shot-nav-row[hidden] { display: none; }
   .shot-nav-label { font-size: var(--t-cap); font-weight: 700; color: var(--faint); }
   .shot-nav-links { display: flex; gap: 4px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
-  .shot-nav-group { display: flex; gap: 4px; flex: none; }
-  .shot-nav-group + .shot-nav-group { border-inline-start: 1px solid var(--line); padding-inline-start: 8px; margin-inline-start: 4px; }
-  .shot-nav .shot-nav-part { color: var(--accent-ink); }
   .shot-nav a {
     display: inline-flex; align-items: center; justify-content: center;
     flex: none; min-width: 44px; min-height: 44px; padding: 4px 8px;
@@ -327,9 +324,57 @@
   }
   .shot-nav a[aria-current="location"] { box-shadow: inset 0 0 0 1px var(--accent); }
   .shot-nav a:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
-  .shot-nav a .size-ico { width: 22px; height: 22px; margin-inline-start: 4px; flex: none; }
-  .shot-nav a.outro-link { margin-inline-start: var(--s2); }
-  .shot-nav .outro-caption { color: var(--muted); font-size: var(--t-cap); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .shot-nav .cycle-index {grid-template-columns:4em minmax(0,1fr); min-height:44px}
+  .shot-nav .cycle-index[hidden] {display:none}
+  .cycle-list, .cycle-band, .cycle-shots, .cycle-production {scroll-margin-top:var(--shot-nav-offset, 134px)}
+  .production-shot-link {display:inline-block; padding:8px 12px; font-weight:600}
+  .cycle-meta a {white-space:nowrap}
+  .cycle-setup {margin:4px 0 14px; color:var(--muted); font-size:var(--t-aux)}
+  .cycle-setup > summary {padding:8px 2px; cursor:pointer}
+  .cycle-setup > summary .cycle-range {float:inline-end; font-variant-numeric:tabular-nums}
+  .cycle-production > summary {cursor:pointer; padding:16px; font-weight:650}
+  .cycle-band {background:var(--card); border:1px solid var(--line); border-radius:16px; margin:0 0 var(--s5); box-shadow:var(--shadow)}
+  .cycle-band > summary {display:flex; align-items:center; gap:12px; padding:18px 20px; cursor:pointer; list-style:none; flex-wrap:wrap}
+  .cycle-band > summary::-webkit-details-marker {display:none}
+  .cycle-band > summary strong {font-size:var(--t-scene); letter-spacing:-.02em; line-height:1.4; flex:1 1 12em; word-break:keep-all}
+  .cycle-band > summary::after {content:""; width:8px; height:8px; border:solid var(--muted); border-width:0 2px 2px 0; transform:rotate(-45deg)}
+  .cycle-band[open] > summary::after {transform:rotate(45deg)}
+  .cycle-number {color:var(--accent-ink); font-weight:750; font-variant-numeric:tabular-nums}
+  .cycle-range,.cycle-meta {font-size:var(--t-cap); color:var(--muted); font-variant-numeric:tabular-nums}
+  .cycle-phase {color:var(--accent-ink); background:var(--sunk); padding:3px 8px; border-radius:6px; font-size:var(--t-cap); font-weight:650}
+  .cycle-draft > summary {font-size:var(--t-aux); cursor:pointer; padding:8px 20px; color:var(--accent-ink)}
+  .cycle-overview {border-top:1px solid var(--hair); padding:16px 20px; display:grid; grid-template-columns:minmax(0,1.08fr) minmax(0,1fr); gap:24px; align-items:start}
+  .cycle-overview h3 {font-size:var(--t-aux); margin:0 0 10px; color:var(--text)}
+  .cycle-steps,.cycle-steps dd {margin:0}
+  .cycle-steps > div {position:relative; padding:0 0 13px 19px; overflow-wrap:anywhere}
+  .cycle-steps > div::before {content:""; position:absolute; top:7px; left:1px; width:8px; height:8px; border-radius:50%; background:var(--accent)}
+  .cycle-steps > div:not(:last-child)::after {content:""; position:absolute; top:18px; bottom:-4px; left:4px; border-left:1px solid var(--line)}
+  .cycle-steps dt {display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:var(--t-cap); color:var(--muted); font-weight:650}
+  .cycle-steps dt a,.cycle-meta a {padding:1px 5px; line-height:1.5; background:var(--sunk); border-radius:4px; font-weight:600; font-size:var(--t-cap)}
+  .cycle-steps dd,.cycle-flow a,.viewer-intent {font-size:var(--t-aux); line-height:1.55; word-break:keep-all; overflow-wrap:anywhere}
+  .cycle-flow a {display:grid; grid-template-columns:86px 1fr; align-items:center; gap:12px; padding:8px 0; border-top:1px solid var(--hair); color:var(--text)}
+  .cycle-flow a:hover,.cycle-flow a:focus-visible {background:var(--sunk)}
+  .cycle-flow img {width:100%; aspect-ratio:16/9; object-fit:contain; background:var(--sunk); border-radius:5px}
+  .cycle-flow b {display:block; color:var(--accent-ink); font-size:var(--t-cap)}
+  .cycle-flow a.no-image {grid-template-columns:1fr}
+  .cycle-next {display:inline-block; font-weight:650; font-size:var(--t-aux)}
+  .cycle-shots {padding:0 clamp(8px,1.5vw,20px) 10px}
+  .cycle-meta {display:flex; align-items:center; gap:8px; margin-inline-start:auto}
+  .cycle-evidence {display:flex; gap:6px; flex-wrap:wrap; margin-top:10px}
+  .cycle-evidence span {background:var(--sunk); color:var(--muted); font-size:var(--t-cap); padding:3px 7px; border-radius:5px}
+  .viewer-intent {display:grid; gap:4px; margin:12px 0}
+  .viewer-intent div {display:grid; grid-template-columns:6.1em 1fr; gap:8px}
+  .viewer-intent dt {font-weight:650; color:var(--accent-ink)}
+  .viewer-intent dd {margin:0}
+  .viewer-intent .missing,.cycle-issue {color:var(--warn-ink, var(--text))}
+  .scene-band-main .scene-feeling {font-size:var(--t-cap); color:var(--accent-ink); overflow-wrap:anywhere}
+  @container (max-width:720px) {
+    .cycle-overview {grid-template-columns:1fr; gap:14px; padding:12px}
+    .cycle-band > summary {gap:8px; padding:12px}
+    .cycle-band > summary strong {flex-basis:60%}
+    .viewer-intent div {grid-template-columns:1fr; gap:1px}
+    .cycle-flow a {grid-template-columns:68px 1fr}
+  }
   .review-outro, .review-outro [id^="shot-"] { scroll-margin-top: var(--shot-nav-offset, 24px); }
   .review-outro { margin-top: var(--s6); }
   .review-outro .shot-references { display: none; }
@@ -6832,6 +6877,17 @@ window.STORYBOARD_READY = (async function () {
     if (mus.drop) h += '<span class="scene-beat beat-music">' + esc(T.musicDrop) + "</span>";
     else if (Array.isArray(mus.silence) && mus.silence.length) h += '<span class="scene-beat beat-music">' + esc(T.musicSilence) + "</span>";
     h += '</div>';
+    if (s.type !== 'outro') {
+      var viewerKo = LANG === 'ko';
+      h += '<dl class="viewer-intent">' + [
+        [viewerKo ? '시청자 감정' : 'Viewer feeling', g.feel],
+        [viewerKo ? '새로운 정보' : 'Discovery', g.info]
+      ].map(function (row) {
+        var present = typeof row[1] === 'string' && row[1].trim();
+        return '<div><dt>' + row[0] + '</dt><dd' + (present ? '' : ' class="missing"') + '>' +
+          (present ? esc(row[1]) : (viewerKo ? '미작성' : 'Not set')) + '</dd></div>';
+      }).join('') + '</dl>';
+    }
     var directionAt = directionOrder.findIndex(function (o) { return o.i === i; });
     /* Shot direction icons in reading order: size, angle, camera move
        (plus focus, which adds to a move), depth, then the join into the next shot. Each code value
@@ -7661,115 +7717,17 @@ window.STORYBOARD_READY = window.STORYBOARD_READY.then(async function (promptRev
       document.body.appendChild(script);
     });
   }
-  // The rendered cards define the same scene and part membership as the players and notes.
-  const targets = Array.from(document.querySelectorAll('.review-shots .scene-band, .review-shots article.scene[id^="shot-"]'));
-  if (targets.length) {
-    const ko = document.documentElement.lang === 'ko';
-    const sceneLabel = ko ? '씬' : 'Scene', shotLabel = ko ? '샷' : 'Shot';
+  if (document.querySelector('.review-shots article.scene[id^="shot-"]')) {
     const nav = document.createElement('nav');
     nav.className = 'shot-nav';
-    nav.setAttribute('aria-label', ko ? '씬과 샷 바로가기' : 'Scene and shot navigation');
-    function row(label) {
-      const element = document.createElement('div'), caption = document.createElement('span'), list = document.createElement('div');
-      element.className = 'shot-nav-row'; caption.className = 'shot-nav-label'; caption.textContent = label;
-      list.className = 'shot-nav-links'; element.append(caption, list); nav.append(element);
-      return list;
-    }
-    function link(list, id, text, label) {
-      const a = document.createElement('a');
-      a.href = '#' + id; a.textContent = text; a.setAttribute('aria-label', label); a.title = label;
-      list.append(a); return a;
-    }
-    const scenes = new Map(), entries = [], hasScenes = targets.some(node => node.matches('.scene-band'));
-    const sceneList = hasScenes ? row(sceneLabel) : null;
-    let scene, group, partLink;
-    for (const node of targets) {
-      const isBand = node.matches('.scene-band');
-      const sceneNode = node.closest('[id^="scene-"]');
-      const sceneId = sceneNode?.id || '';
-      if (!scenes.has(sceneId)) {
-        const name = sceneId.slice(6);
-        const place = node.querySelector('.scene-band-kicker')?.textContent.trim();
-        const label = sceneId ? sceneLabel + ' ' + name : shotLabel;
-        const exit = sceneNode?.querySelector('.scene-exit[data-transition]');
-        const range = sceneNode?.matches('.scene-band') && sceneNode.querySelector('.scene-shot-range')?.textContent;
-        const sceneLink = sceneId ? link(sceneList, sceneId, name, [label, range, place, exit?.textContent].filter(Boolean).join(' · ')) : null;
-        if (exit) sceneLink.append(exit.querySelector('svg').cloneNode(true));
-        const list = row(shotLabel);
-        list.setAttribute('role','group'); list.setAttribute('aria-label', sceneId ? label + ' · ' + shotLabel : shotLabel);
-        scenes.set(sceneId, {list, link:sceneLink});
-      }
-      if (isBand || scene !== scenes.get(sceneId)) {
-        scene = scenes.get(sceneId); group = document.createElement('div'); group.className = 'shot-nav-group';
-        scene.list.append(group); partLink = null;
-        if (node.id.startsWith('part-')) {
-          const part = node.id.slice(5), title = node.querySelector('.scene-band-title')?.textContent.trim();
-          partLink = link(group, node.id, part, [sceneLabel + ' ' + part, title].filter(Boolean).join(' · '));
-          partLink.className = 'shot-nav-part';
-        }
-      }
-      const number = node.id.slice(5);
-      const shotLink = isBand ? null : link(group, node.id, number.padStart(2, '0'), shotLabel + ' ' + number);
-      entries.push({node, scene, partLink, shotLink});
-    }
-    const outro = document.querySelector('.review-shots .review-outro');
-    if (outro && sceneList) {
-      const title = outro.querySelector('h3').textContent;
-      const anchor = link(sceneList, outro.id, ko ? '끝인사' : 'Outro', title);
-      anchor.className = 'outro-link';
-      // Keep the second row in place so measuring the sticky bar cannot reselect the last shot.
-      const caption = row(ko ? '영상' : 'Video');
-      caption.classList.add('outro-caption');
-      caption.textContent = title;
-      const signoff = {link:anchor, list:caption};
-      scenes.set(outro.id, signoff);
-      entries.push({node:outro, scene:signoff});
-    }
-    let current, pending = false;
-    function mark(entry) {
-      if (current === entry) return;
-      for (const a of [current?.scene.link, current?.partLink, current?.shotLink]) a?.removeAttribute('aria-current');
-      if (current?.scene !== entry.scene) {
-        for (const item of scenes.values()) item.list.parentElement.hidden = item !== entry.scene;
-      }
-      current = entry;
-      for (const a of [entry.scene.link, entry.partLink, entry.shotLink]) if (a) a.setAttribute('aria-current', 'location');
-      // Bring the current numbers into their own strips without moving the page.
-      for (const a of [entry.scene.link, entry.shotLink || entry.partLink]) {
-        if (!a) continue;
-        const list = a.closest('.shot-nav-links'), item = a.getBoundingClientRect(), bounds = list.getBoundingClientRect();
-        if (item.left < bounds.left) list.scrollLeft += item.left - bounds.left;
-        else if (item.right > bounds.right) list.scrollLeft += item.right - bounds.right;
-      }
-    }
-    function updateCurrent() {
-      pending = false;
-      if (!nav.offsetHeight) return;
-      const edge = nav.getBoundingClientRect().bottom + 32;
-      let active = entries[0];
-      for (const entry of entries) {
-        if (entry.node.parentElement.closest('details:not([open])')) continue;
-        if (entry.node.getBoundingClientRect().top > edge) break;
-        active = entry;
-      }
-      mark(active);
-    }
-    function scheduleCurrent() {
-      if (!pending) { pending = true; requestAnimationFrame(updateCurrent); }
-    }
+    nav.setAttribute('aria-label', document.documentElement.lang === 'ko' ? '사이클과 샷 바로가기' : 'Cycle and shot navigation');
     function measureNav() {
       // A return link scrolls before ResizeObserver sees the storyboard tab again.
       if (!nav.offsetHeight) return;
       document.documentElement.style.setProperty('--shot-nav-offset', (nav.offsetHeight + 24) + 'px');
-      scheduleCurrent();
     }
     document.getElementById('app').prepend(nav);
-    mark(entries[0]); measureNav();
     new ResizeObserver(measureNav).observe(nav);
-    window.addEventListener('scroll', scheduleCurrent, {passive:true});
-    window.addEventListener('resize', measureNav);
-    document.addEventListener('toggle', scheduleCurrent, true);
-    nav.addEventListener('click', scheduleCurrent);
   }
   if (window.SCENES) mountEpisodeStages(promptReview);
   document.documentElement.dataset.reviewReady = 'true';

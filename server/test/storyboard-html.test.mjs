@@ -13,6 +13,47 @@ const { FONT_ASSETS } = require('../../skills/channel/references/review-fonts.js
 const review = require('../../skills/storyboard/references/video-production.js');
 const { storyboardHtml } = require('../../skills/storyboard/references/storyboard-html.js');
 
+test('the final shot stays reachable when there is no room to scroll it to the top', () => {
+  const script = readFileSync(new URL('../../skills/storyboard/references/episode-review-tabs.js',import.meta.url),'utf8');
+  const locate = runInNewContext(script.slice(script.indexOf('function cyclePosition('),
+    script.indexOf('function mountCycles(')) + '\ncyclePosition');
+  const mark = top => ({open:true,getBoundingClientRect:()=>({top})});
+  const entries = [0,500].map(y=>({group:mark(y),members:[{node:mark(y+50)},{node:mark(y+120)}]}));
+  assert.equal(locate(entries,90,false).shot,entries[0].members[0]);
+  assert.equal(locate(entries,90,true).shot,entries[1].members[1]);
+  entries[1].group.open = false;
+  assert.equal(locate(entries,90,true).shot,undefined);
+  const outro = {group:mark(660),members:[]};
+  entries.push(outro);
+  assert.equal(locate(entries,670,false).seen,outro);
+  assert.equal(locate(entries,670,false).shot,undefined);
+});
+
+test('cycle exports follow linked turns, ignore micro changes and flag stale shot membership', t => {
+  const {readCycles} = require('../../skills/storyboard/references/story-cycles.js');
+  const dir = mkdtempSync(join(tmpdir(),'story-cycles-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  assert.deepEqual(readCycles(dir,{}).missingIntent,[]);
+  const legacy = {SCENES:[{shot:{feel:'wait',info:'key'}},{shot:{}},{type:'outro'}]};
+  assert.deepEqual(readCycles(dir,legacy).missingIntent,['#shot-2']);
+  const board = {SCENES:['a','b','c'].map(id=>({id}))};
+  assert.deepEqual(readCycles(dir,board).missingIntent,['a','b','c']);
+  const turns = ['micro','cycle','major'].map((level,i)=>({level,question:'Now?',shots:[board.SCENES[i].id]}));
+  assert.deepEqual(readCycles(dir,board,{turns}).cycles.map(c=>c.shotIds),[['a','b'],['c']]);
+  turns[2].shots=['b'];
+  assert.equal(readCycles(dir,board,{turns}).cycles,undefined);
+  const step = {text:'A clue',shots:['a']};
+  const cycle = {id:'c1',actor:'A',title:'<one>',shotIds:['a','b','c'],goal:step,attempt:step,discovery:step,judgment:step,choice:step,consequence:step};
+  writeFileSync(join(dir,'story-cycles.json'),JSON.stringify({version:1,cycles:[cycle]}));
+  assert.deepEqual(readCycles(dir,board).missingIntent,['a','b','c']);
+  board.SCENES.reverse();
+  assert.match(readCycles(dir,board).issue,/cycle_order/);
+  board.SCENES = [{id:'a'},{id:'c'},{id:'b',type:'broll',after:0},{type:'outro'}];
+  assert.deepEqual(readCycles(dir,board).cycles[0].shotIds,['a','b','c']);
+  writeFileSync(join(dir,'story-cycles.json'),'{');
+  assert.ok(readCycles(dir,board).issue);
+});
+
 test('the scene heading shows the authored route or each distinct legacy route', () => {
   const template = readFileSync(new URL('../../skills/storyboard/references/storyboard-html-template.html',import.meta.url),'utf8');
   const code = template.slice(template.indexOf('  function sceneRenderHtml'),template.indexOf('  function sizeKey'));

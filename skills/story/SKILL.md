@@ -14,6 +14,8 @@ For new fast serial fiction or a requested cycle limit, apply [story pacing](../
 
 For pivotal choices, test the version without the setup first. Record what the person knows, how they learned it, what they just tried and what remains a guess in the [choice review](../storyboard/references/story-pacing.md#test-the-choice-before-writing-the-setup).
 
+Hand off each cycle’s goal, attempt against resistance, clue or surprise, change of judgment, choice and consequence. The director [links these to shots](../storyboard/references/storyboard-design.md#direct-every-board-as-episode--cycles--shots). Keep these planning notes out of the blind read.
+
 Start with the motive a first-time viewer can see. Write `pacing.links` before dividing the action into shots. Have a blind reader locate each answer and the choice it forces. A quicker cycle brings that choice forward while keeping the performance intact.
 
 Use the [episode authoring handoffs](../_shared/production-workflow.md#episode-authoring-handoffs) for a writer assignment. For a request to read an existing story, return the requested prose from `story_read`.

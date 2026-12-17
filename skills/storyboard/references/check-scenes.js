@@ -3130,12 +3130,21 @@ function main() {
   const draft = argv.indexOf('--draft') !== -1;
   const win = readScenes(scenesPath);
   const executionProblems = require('./structure-contract.js').executionCheck(win);
+  const cycleAdvice = [];
+  if (Array.isArray(win.SCENES) && win.SCENES.some(s => s && s.type !== 'outro')) {
+    const report = require('./story-cycles.js').readCycles(path.dirname(scenesPath),win);
+    const warn = (code,what) => cycleAdvice.push({level:'warn',where:'story-cycles.json',code,what});
+    if (report.draft) warn('cycle_draft','Map the shots to story cycles before director handoff.');
+    if (report.issue) warn('cycle_plan',report.issue);
+    if (report.missingIntent?.length) warn('cycle_viewer_intent','Supply shot.feel and shot.info on ' + report.missingIntent.join(', '));
+  }
   const promiseFindings = report => report.findings
     .filter(f => f.code !== 'promise_shot_missing' || win.SCENES?.length)
     .map(f => ({...f,what:f.code + ' · ' + f.what}));
   if (executionProblems.length) {
     const advice = promiseFindings(require('../../_shared/episode-authoring/story-promises.js')
       .episodeCoverage(path.dirname(scenesPath),{board:win}));
+    advice.push(...cycleAdvice);
     const result = { shots: Array.isArray(win.SCENES) ? win.SCENES.length : 0, draft,
       violations: executionProblems.length, warnings: advice.length, deferred: 0, findings: executionProblems.concat(advice) };
     process.stdout.write(argv.includes('--json') ? JSON.stringify(result, null, 2) + '\n'
@@ -3214,6 +3223,7 @@ function main() {
   if (fs.existsSync(scenarioPath)) {
     findings.push(...require('./check-scenario.js').checkAnchors(win, fs.readFileSync(scenarioPath, 'utf8'), spokenText));
   }
+  findings.push(...cycleAdvice);
   // Planning diagnostics inform the agent; runtime adapters validate actual execution inputs.
   // Fatal parse/address errors returned above are distinct from editorial completeness.
   findings = findings.map(f => ({ ...f, level: f.level === 'later' ? 'later' : 'warn' }));
