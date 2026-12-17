@@ -34,6 +34,27 @@ function board(t) {
   return { directory, scenes, request: documents => ({ expectedStoryboardSha256: sha(scenes), expectedStoryStagesSha256:sha(plan), documents }) };
 }
 
+test('a cycle owns each shot once across production boundaries and can reuse evidence', t => {
+  const {directory} = board(t);
+  const shots = ['a','b','c'].map((id,i) => ({id,scene:i ? 3 : 8,shot:{info:id,feel:'wait'}}));
+  const source = 'window.SCENES = ' + JSON.stringify([...shots,{id:'signoff',type:'outro'}]) + ';';
+  writeFileSync(path.join(directory,'scenes.js'),source);
+  const cycle = (id,shotIds) => ({id,shotIds,title:'The trip',actor:'Driver',
+    ...Object.fromEntries(['goal','attempt','discovery','judgment','choice','consequence'].map(key =>
+      [key,{text:key,shots:[shotIds[0]]}]))});
+  const plan = {version:1,cycles:[cycle('first',['a','b']),cycle('second',['c'])]};
+  const submit = () => prepare(directory,{expectedStoryboardSha256:sha(source),
+    documents:[{name:'story-cycles.json',expectedSha256:null,content:JSON.stringify(plan)}]});
+  assert.equal(submit().rows.length,1);
+  plan.cycles[0].choice.shots = ['c'];
+  assert.throws(submit,/cycle_evidence/);
+  plan.cycles[0].choice.shots = ['a','b'];
+  plan.cycles[1].shotIds.unshift('b');
+  assert.throws(submit,/cycle_order/);
+  plan.cycles.pop();
+  assert.throws(submit,/cycle_unassigned/);
+});
+
 function scenario(character = 'clerk', claim = 7) {
   const data = {
     kind: 'fiction', expression: 'visual', engine: 'curiosity', primaryHookType: 'in_medias_res', reveal: 'none',

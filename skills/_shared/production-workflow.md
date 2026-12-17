@@ -1,5 +1,7 @@
 # Production order
 
+Group every board by [story cycles](../storyboard/references/storyboard-design.md#direct-every-board-as-episode--cycles--shots). Hand off `story-cycles.json` with the shots. Production calls can cross a cycle boundary or cover only part of a cycle. Preserve shot ID order.
+
 Start a new generated storyboard in [shot video version 2](../storyboard/references/scenes-schema.md#continuous-shots). After `storyboard_sequence` send `storyboard_scene` with `shotVideoVersion: 2` and `scenes: []`. Then write the scene beats and preview their grouping with `shot_composition_preview` before `storyboard_shot`. Keep one camera run up to 14 seconds on one shot. Its acting guides carry ordered changes and its `part` for prompts, plans and generation is its shot ID. The scene still owns place, time, event and review. Apply the scene camera, scene prompt and part instructions below only on boards that retain those fields.
 As soon as a scene has its directed shots, run [compose-blender](../compose-blender/SKILL.md). Render and read its local Blender animatic before shot images: a contact sheet of each shot's opening, middle and closing frame, with a clip for each camera move. A scene or full-board render must cover the current shot order, cameras and blocking. A storyboard delivery includes the preview.
 
