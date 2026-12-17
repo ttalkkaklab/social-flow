@@ -32,7 +32,7 @@ const SCENE_CALL_KEYS = ['prompt', 'durationSeconds', 'h3Pacing', 'referenceCont
 // Keys a shot may state for its own call beside its card (card.videoDirection): the authored prompt, the
 // sentence the call opens on and a sound of this shot alone. The board schema (msr-opening.ts
 // shotVideoDirectionSchema) takes exactly these, and the call is sent no other.
-const SHOT_CALL_KEYS = ['prompt', 'emotion', 'sound'];
+const SHOT_CALL_KEYS = ['prompt', 'emotion', 'sound', 'motionReferencePaths'];
 // Camera rows a scene owned by picture beat. The scene keeps its policies in words; the shot states the camera.
 const CAMERA_ROWS = ['cameraMoves', 'cameraHolds', 'cameraRest', 'camera'];
 // The cut plan is the scene's. A shot call is sent that shot's own camera work.

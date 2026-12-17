@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ROUTES } from '../dist/handlers.js';
 import { TOOLS } from '../dist/tools.js';
-import { reviewedFixture, setupProject, synopsisFixture, storyStages, readFixture } from './workflow-fixture.mjs';
+import { reviewedFixture, setupProject, synopsisFixture, storyStages, fictionRead } from './workflow-fixture.mjs';
 import { manageProject } from '../dist/project.js';
 import { readBoard } from '../dist/storyboard.js';
 import glossary from '../../skills/_shared/episode-authoring/glossary.js';
@@ -223,10 +223,13 @@ async function reviewedSequence(t) {
   mkdirSync(identity,{recursive:true});
   writeFileSync(join(identity,'identity.md'),'# Narrator');
   writeFileSync(join(dir,'cast.json'), JSON.stringify({characters:[{id:'narrator',voiceOnly:true,
-    source:'../../../assets/characters/narrator/identity.md'}]}));
+    source:'../../../assets/characters/narrator/identity.md'},{id:'courier',voiceOnly:true,
+    source:'../../../assets/characters/courier/identity.md'}]}));
+  mkdirSync(join(identity,'../courier'),{recursive:true});
+  writeFileSync(join(identity,'../courier/identity.md'),'# Courier');
   const plan = synopsisFixture(), action = plan.option.text;
   const scenario = {primaryHookType:plan.option.primaryHookType,synopsisRevision:plan.revision,synopsisBeatEvents:['fare','gift'],
-    cast:[],beats:[{item:'Fare',events:plan.events}]};
+    ...plan.fiction};
   const planned = await call('story_write',{episode,expectedStoryboardSha256:null,expectedStoryStagesSha256:null,storyStages});
   await call('story_write',{episode,expectedStoryboardSha256:null,expectedStoryStagesSha256:planned.files[0].afterSha256,
     synopsis:{content:plan.document,expectedSha256:null},
@@ -234,8 +237,8 @@ async function reviewedSequence(t) {
   assert.equal((await call('story_read',{episode})).synopsisPresentation,plan.presentation);
   const workflow = args => call('production_workflow',{episode,...args});
   const status = async () => (await workflow({action:'status'})).authoringStatus;
-  const complete = (authoringStage,expectedRevision) => workflow({action:'complete',authoringStage,expectedRevision,decisionRead:readFixture(expectedRevision)});
-  await assert.rejects(workflow({action:'complete',authoringStage:'story',expectedRevision:(await status()).storyRevision}),/story_read_required/);
+  const complete = (authoringStage,expectedRevision) => workflow({action:'complete',authoringStage,expectedRevision,decisionRead:fictionRead(expectedRevision)});
+  await assert.rejects(workflow({action:'complete',authoringStage:'story',expectedRevision:(await status()).storyRevision}),/knowledge_read/);
   await complete('story',(await status()).storyRevision);
   const board = async (name,args) => {
     const result = await ROUTES[name]({path:dir,...args});
@@ -251,7 +254,7 @@ test('a reviewed v2 proposal writes one shot for multiple story beats with no pe
   await board('storyboard_scene',{scenes:[{no:1,sequence:'q1',place:'Bus stop',time:'Morning',speakers:[],
     render:{mode:'generated_video',purpose:'live_action',reason:'See the same coin change hands.'},
     pictureBeats:[
-      {key:'fare',summary:'One bus fare, two riders;',opening:'A coin in an open hand.',scenarioEvents:['fare']},
+      {key:'fare',summary:'One bus fare, two riders;',opening:'A coin balances on a fingertip.',scenarioEvents:['fare']},
       {key:'gift',summary:'she pays his, walks home.',opening:'The child closes his hand.',scenarioEvents:['gift']}],
     summary:'She gives her fare to the child.',event:'The child takes the coin.',exitTransition:{transition:'end'}}]});
   const expectedSha256 = readBoard(dir).sha256;
@@ -260,23 +263,41 @@ test('a reviewed v2 proposal writes one shot for multiple story beats with no pe
   assert.deepEqual(empty.videoPrompts,[]);
   assert.deepEqual(empty.videoCameraPlans,[]);
   const draft = [{scene:1,summary:'She gives him the coin and walks home.',place:'Bus stop',duration:14,
+    feel:'Anxious until the child closes his hand.',info:'He has the fare before the driver notices.',
     cameraWork:{technique:'camera.static',reason:'Both hands remain in view.'},
     boundaryBefore:{kind:'scene_start',reason:'Show both riders and the fare.'},
-    moments:[{id:'palm',beatKey:'fare',visible:'A coin in an open hand.',pictureNeed:'opening'},
+    moments:[{id:'palm',beatKey:'fare',visible:'A coin balances on a fingertip.',pictureNeed:'opening'},
       {id:'pass',beatKey:'fare',visible:'The coin lies between their palms.',pictureNeed:'required'},
       {id:'gift',beatKey:'gift',visible:'The child closes his hand.',pictureNeed:'required'}]}];
   const preview = draft => call('shot_composition_preview',{path:dir,sceneNo:1,expectedSha256,draft});
   const confirm = (shots,proposalId) => board('storyboard_shot',{shots,completeScene:1,expectedSha256,proposalId});
   const schema = TOOLS.find(tool => tool.name === 'storyboard_shot').inputSchema.properties.shots.items.properties;
-  assert.ok(schema.moments && schema.boundaryBefore);
+  assert.ok(schema.moments && schema.boundaryBefore && schema.feel && schema.info);
   const previewSchema = TOOLS.find(tool=>tool.name === 'shot_composition_preview').inputSchema.properties.draft.items.properties;
   for (const {cameraWork} of [schema,previewSchema]) {
     assert.ok(cameraWork.anyOf.some(option=>option.properties.technique.const === 'camera.static'));
     assert.ok(cameraWork.anyOf.some(option=>option.properties.target && option.properties.path));
   }
+  for (const input of [schema,previewSchema]) assert.ok(input.size.enum.includes('ws'));
+  const fear = {...draft[0],feel:'공포',moments:[{...draft[0].moments[0],
+    visible:'Her face is in front of a figure in the doorway.'}, ...draft[0].moments.slice(1)]};
+  const danger = {...fear,info:'The audience sees the figure in the doorway first.'};
+  const missingIntent = await preview([{...danger,size:'ws',info:null}]);
+  assert.equal(missingIntent.status,'blocked');
+  assert.ok(missingIntent.findings.some(f=>f.code==='shot_size_intent'));
+  const wide = await preview([danger]);
+  assert.equal(wide.groups[0].size,'ws');
+  assert.match(wide.groups[0].why,/danger/);
+  const close = await preview([{...fear,info:'Read her face first.'}]);
+  assert.equal(close.groups[0].size,'cu');
+  assert.equal((await preview([{...fear,info:'The danger stays off-screen.'}])).groups[0].size,undefined);
+  assert.equal((await preview([{...danger,size:'ms',why:'Keep her gesture.'}])).groups[0].size,'ms');
+  await assert.rejects(confirm([{...danger,size:'cu'}],wide.proposalId),/shot_plan_stale/);
   const proposed = await preview(draft);
   assert.equal(proposed.status,'ready',JSON.stringify(proposed.findings));
   assert.equal(proposed.groups[0].frames,336);
+  assert.equal(proposed.groups[0].feel,draft[0].feel);
+  await assert.rejects(confirm([{...draft[0],feel:'Fear.'}],proposed.proposalId),/shot_plan_stale/);
   assert.equal(proposed.groups[0].requiredImages,3);
   const longer = [{...draft[0],duration:337/24}];
   assert.equal((await preview(longer)).status,'blocked');
@@ -295,10 +316,52 @@ test('a reviewed v2 proposal writes one shot for multiple story beats with no pe
   const prompts = await call('prompt_read',{episode});
   assert.deepEqual(prompts.videoPrompts,[{sceneNo:1,part:win.SCENES[0].id,prompt:null}]);
   assert.deepEqual(win.SCENES[0].moments,draft[0].moments);
+  assert.equal(win.SCENES[0].shot.size,proposed.groups[0].size);
+  assert.equal(win.SCENES[0].shot.size,'ecu');
+  assert.equal(win.SCENES[0].shot.why,proposed.groups[0].why);
+  assert.match(win.SCENES[0].shot.why,/anticipation/);
+  assert.equal(win.SCENES[0].shot.feel,draft[0].feel);
+  assert.equal(win.SCENES[0].shot.info,draft[0].info);
   assert.deepEqual(win.SCENES[0].visual.guideFrames.map(g=>g.momentIds),[['palm'],['pass'],['gift']]);
   assert.equal(win.SCENES[0].shot.cameraWork.technique,'camera.static');
   await assert.rejects(confirm(draft,proposed.proposalId),/head_moved/);
   await assert.rejects(preview(draft),/head_moved/);
+  const landing={subject:'The closed fist',crop:'Both wrists still visible.'};
+  const observedReads={mediaSha256:'a'.repeat(64),windows:[{momentId:'gift',start:2,end:3}]};
+  await board('shot_characters',{shots:[{id:win.SCENES[0].id,characters:[]}]});
+  const icons = details=>board('shot_icons',{shots:[{id:win.SCENES[0].id,...details}]});
+  assert.equal(win.SCENES[0].shot.autoSize,true);
+  await icons({size:'ecu'});
+  await icons({feel:'Relief',info:'His shoulders relax.'});
+  assert.equal(readBoard(dir).win.SCENES[0].shot.size,'ecu');
+  await icons({feel:draft[0].feel,info:draft[0].info});
+  await icons({size:'cu',angle:'eye',why:'Show his thumb hiding the coin.',landing,
+    view:{mode:'front',subject:'Both hands',crop:'Close-up of both hands.',reason:'See the coin change hands.'}});
+  const saved=readBoard(dir).win.SCENES[0];
+  assert.equal(saved.shot.size,'cu');
+  assert.equal(saved.shot.why,'Show his thumb hiding the coin.');
+  assert.deepEqual(saved.shot.landing,landing);
+  assert.equal(saved.shot.info,draft[0].info);
+  assert.match(JSON.stringify((await call('prompt_read',{episode})).videoCameraPlans),/closed fist/);
+  const {createHash}=await import('node:crypto');
+  const clip='local.mp4', sha256=createHash('sha256').update('selected bytes').digest('hex');
+  writeFileSync(join(dir,clip),'selected bytes');
+  writeFileSync(join(dir,'selected-part-videos.json'),JSON.stringify({parts:{['1-'+saved.id]:{shotIds:[saved.id],status:'selected',clip,sha256}}}));
+  const before=readBoard(dir).sha256;
+  const packet=await call('scene_camera_review',{episode,sceneNo:1,action:'prepare'});
+  const observe=(read,expectedRevision=packet.revision)=>call('scene_camera_review',{episode,sceneNo:1,action:'observe',
+    expectedRevision,observation:{shotId:saved.id,observedReads:read}});
+  await assert.rejects(observe({...observedReads,windows:[{momentId:'gone',start:0,end:1}]}),/observed_read_moment/);
+  await assert.rejects(observe(observedReads),/observed_read_stale/);
+  const marked=await observe({...observedReads,mediaSha256:sha256});
+  assert.equal(marked.shots[0].observedReads.mediaSha256,sha256);
+  assert.notEqual(marked.revision,packet.revision);
+  await assert.rejects(observe(null),/camera_review_stale/);
+  assert.equal((await observe(null,marked.revision)).shots[0].observedReads,undefined);
+  assert.equal(readBoard(dir).sha256,before);
+  await icons({feel:null});
+  assert.equal(readBoard(dir).win.SCENES[0].shot.feel,undefined);
+  assert.equal(readBoard(dir).win.SCENES[0].observedReads,undefined);
 });
 
 test('Canonical storyboard routes hand a reviewed episode to the prompt writer', async t => {
@@ -312,7 +375,7 @@ test('Canonical storyboard routes hand a reviewed episode to the prompt writer',
   await board('shot_icons',{shots:[{id:'s0001',size:'cu',angle:'eye',frames:{mode:'first'},
     move:{id:'camera.static',reason:'Keep the key and the slot in view as the key drops.'}}]});
   await board('shot_prompt',{id:'s0001',action:'She quietly waits.'});
-  await assert.rejects(complete('storyboard',(await status()).boardRevision),/synopsis_beat_shot_required/);
+  await assert.rejects(complete('storyboard',(await status()).boardRevision),/knowledge_placement/);
   await board('shot_prompt',{id:'s0001',action});
   const changeExit = exitTransition => board('storyboard_apply',{draft:true,sceneExits:[{no:1,exitTransition}]});
   await changeExit({transition:'dissolve',reason:'The next room overlaps.'});

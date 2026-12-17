@@ -30,13 +30,13 @@ function handoff(file, { requireSpeech = true, voiceOnly = false } = {}) {
 }
 
 // Reuse the chosen audition's actual bytes, rather than an unrelated old voice.wav.
-function selectedVoiceReference(source, tts) {
+function selectedVoiceReference(source, tts, readAudition = file => fs.readFileSync(file, 'utf8')) {
   if (!tts) return {};
   const document = [...source.matchAll(/```json\s*\n([\s\S]*?)```/g)].map(m => JSON.parse(m[1])).find(v => v?.character);
   const selection = document?.voiceSelection;
   if (!selection?.auditionPath) return selection ? {voiceSelection: selection} : {};
   try {
-    const audition = JSON.parse(fs.readFileSync(selection.auditionPath, 'utf8'));
+    const audition = JSON.parse(readAudition(selection.auditionPath));
     const chosen = audition.candidates?.find(c => c.id === selection.candidateId);
     const registration = selection.registration;
     const registered = registration?.engine === 'astra-genai' && registration.model === chosen?.tts?.model &&

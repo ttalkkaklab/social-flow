@@ -65,7 +65,7 @@ export function compileSceneTimeline(raw: Record<string, unknown>[], scene: Part
   const {shotCoverageSeconds, modelJoin} = load('../../skills/storyboard/references/structure-contract.js') as {shotCoverageSeconds(card:Member, fps:number):number | undefined; modelJoin(card: Member):{transition:string; transitionCue?:string}};
   const members = raw as unknown as Member[];
   const actionExchanges = load('../../skills/storyboard/references/action-exchanges.js') as {
-    phaseOf(scene:unknown, card:unknown):{phase:string} | undefined; VIDEO_WORDS:Record<string,string>};
+    phaseOf(scene:unknown, card:unknown):{phase:string} | undefined; phaseWords(scene:unknown,phase:string,medium:string):string};
   const fps = scene.fps ?? 24;
   if (scene.oneTake && members.length !== 1) throw new Error('scene_one_take: an uninterrupted camera setup must have one shot');
   const shotIds = members.map(s => s.id);
@@ -193,7 +193,7 @@ export function compileSceneTimeline(raw: Record<string, unknown>[], scene: Part
     // An action card says which instant of its exchange its composition picture shows.
     const phase = actionExchanges.phaseOf((board as {STRUCTURE?:{scenes?:{no:number}[]}} | undefined)?.STRUCTURE?.scenes?.find(row => row.no === (raw[index] as {scene?:number}).scene), raw[index]);
     return { shotId, startFrame, endFrame, transition, framing, action,
-      ...(phase ? {phase:actionExchanges.VIDEO_WORDS[phase.phase]} : {}),
+      ...(phase ? {phase:actionExchanges.phaseWords({videoDirection:scene},phase.phase,'video')} : {}),
       ...(incoming.transitionCue ? {transitionCue:incoming.transitionCue} : {}),
       ...(concise && notes.end ? {closingState:notes.end} : {}),
       ...(positions?.length ? {openingPositions:positions} : {}), ...(blocking ? {blocking} : {}),
@@ -207,7 +207,8 @@ export function compileSceneTimeline(raw: Record<string, unknown>[], scene: Part
       members[0]?.timeline?.images?.some(pin => pin.role === 'start')));
   if (options.orderedGuides && !usesEndpoints) {
     const candidates = members.flatMap((member,index) => (member.visual?.guideFrames ?? []).flatMap((frame,order) => {
-      if (!frame.path) return [];
+      if (!frame.path || ((scene.actionKind || (board?.STORY as {actionPolicyVersion?:number})?.actionPolicyVersion) &&
+          !frame.triggers.includes('opening'))) return [];
       const file = path.resolve(episode,'storyboard',frame.path);
       return statSync(file,{throwIfNoEntry:false})?.isFile() ? [{member,index,order,frame,relativePath:frame.path,file:realpathSync(file)}] : [];
     }));
@@ -296,7 +297,8 @@ export function prepareSceneRequest<T>(
   const sharedSound = [scene.sound, common.soundPerspective && attributeWords('soundPerspective', common.soundPerspective)].filter(Boolean).join(' ');
   const directedScene = {...scene, sound:sharedSound};
   const staging = Object.entries(common).filter(([key]) => !['camera', 'cameraPolicy', 'soundPerspective'].includes(key)).map(([key,row]) => attributeWords(key,row)).filter(Boolean).join(' ');
-  const shared = [camera.instruction, staging].filter(Boolean).join(' ');
+  const pace=load('../../skills/storyboard/references/action-exchanges.js').actionLead({...owner,videoDirection:scene},members);
+  const shared = [camera.instruction, staging, pace].filter(Boolean).join(' ');
   const words = sceneTimelineWords(timeline, scene);
   const scopedDialogue = timeline.shots.some(s => s.dialogue?.length);
   const complete = scenePromptText(directedScene, shared, words, dialogue, scopedDialogue);

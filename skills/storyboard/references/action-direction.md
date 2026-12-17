@@ -2,6 +2,41 @@
 
 On a [version 2 board](scenes-schema.md#continuous-shots), one uninterrupted camera run up to and including 14 seconds is one shot and one video call. Name its move with `shot_icons` `move`. Bind the phases of an exchange to `moments[].beatKey`. Give each phase a distinct required picture. Show the pictures in order with descriptions. An actual change of setup or time starts another shot. On version 1 each phase has its own shot. Both versions keep camera work, length, positions, pictures and the optional prompt on the shot. Scene or part requests below apply only to boards without `STORY.shotVideoVersion`.
 
+## Preserve the requested action
+
+Use the same check on every channel, provider and retake. Start from the approved instruction. Record who acts, what changes, why it changes and what the viewer sees afterward. Keep the requested cause, roles and outcome through every rewrite. A mutual collision or an unexplained fall changes a directed event. Only stage a collision when the source calls for one.
+
+## Write the performance before the prompt
+
+1. Identify what each participant wants to keep, what changes their expectation and how the viewer can see the cost. Keep the private motive in the plan. Put the glance, posture, breath or loss of balance on screen. Use the approved tone. Deliberate comic timing, stillness and slow motion are valid choices.
+2. Inspect the Start image. Locate each person relative to one fixed landmark and read the movement already underway. Choose a camera path that keeps the other person's response visible. Preserve screen direction while letting distance and positions change.
+3. In each moment write the initiating change in `visible`. Put the other person's simultaneous, observable response in `actionCue.response` and the change still visible at the next beat in `actionCue.consequence`. Use only fields that add new information. The next moment begins from that changed state. Keep every approved story event and its original participants. For solo action the environment or object may supply the response.
+4. Compare similar moments side by side. If both end in the same stance, location and emotion, decide what actually changes the second time. Repeated flashes, sounds or adjectives cannot supply a missing event. A deliberate repeated gesture needs a story reason. A serious scene loses its stakes when a participant waits passively or resets after every surprise.
+5. Rehearse the whole shot at normal speed. Allow a shift in rhythm when someone notices, reacts and recovers. Carry movement through a change in direction with balance, clothing and surroundings. Align the native location sound with the visible changes. If the user extends the shot, rebuild the middle from the story. Never assign the spare seconds to one reaction or invent a new outcome. When the available action runs short, report that before rendering.
+6. For Google Flow use one ordered performance. Keep the moment list even with a single Start image. Supply optional approximate **action** timing with `actionCue.atSeconds` on every moment, beginning at zero, and `actionCue.basisSeconds` only on the first moment, equal to the rehearsed shot length before edit handles and Flow rounding. Rehearse the timing again if the requested take extends beyond that allowance. Use `actionPace: "authored"` for deliberate rhythm. Leave both timing fields out when the model should pace the action. Never derive these values from `readWindow`, Blender frames or the number of pictures. An onset is a suggestion to the model. It never pins a picture.
+
+For example, on a six-second shot a courier and a porter struggle to save a parcel. The following excerpt shows the action fields only. Keep the shot's actual IDs, picture roles and beat bindings.
+
+```json
+[
+  {"visible":"A parcel slips off the moving cart.","actionCue":{"basisSeconds":6,"atSeconds":0,"response":"The porter sees it tilt and stops smiling."}},
+  {"visible":"The courier lunges after the parcel.","actionCue":{"atSeconds":1.2,"response":"The porter catches the cart as it rolls away.","consequence":"The cart stops beside the arch, leaving the courier alone in the road."}},
+  {"visible":"The parcel lands in the courier's arms.","actionCue":{"atSeconds":4.8,"consequence":"The courier sinks under its weight and stays crouched as the porter exhales."}}
+]
+```
+
+In this example the short draft adds the rattle of wheels, a skid and a muffled thump. The compiler adds the three events exactly where the board places them. Keep the approved action and ending sentences in the moments. Do not paste another account of the same events into the draft.
+
+### Camera and motion
+- **Anchor on one shared opening image, not multi-still pose hopping**: Establish both fighters, their weapons, outfits and shared space in a single opening reference image (`Start` / `referenceImage`), keeping intermediate pose guides local (`noPreviz: true`) so the video model is driven by continuous motion text instead of freezing between static stills.
+- **Carry the reaction forward.** Preserve the established scale. Let the larger figure's movement take time to settle while the second figure starts reacting. Keep the effect of one event visible until another event changes it.
+- **Move for a reason.** Choose one move or an intentional hold. Keep enough ground visible to read a change of balance. A camera that perfectly tracks both people can hide their travel. Use background parallax or let the view catch up.
+- **Describe what moves.** Let the opening picture establish appearance. Put movement in the ordered moments and use the draft for additional visual or sound cues. Use a visible change in the surroundings to make travel legible.
+- **Start in the pictured state.** Never ask someone to enter a pose they already hold. Preserve identity and the current object state. Avoid theatrical resets between events.
+Respect an explicitly requested tempo, fixed view or noncontact event. Choose a camera path that reveals the cause and lands on the consequence. Check both silhouettes at the decisive moment. Keep a continuous setup together within the model limit and the 14-second board limit when one uninterrupted run is intended.
+
+Inspect the resolved request, including inherited text, reference order and native dialogue. Keep blocking video and pose guides local unless a signed exception identifies the exact motion file. Ask an independent reader what happened before showing the intended answer. Verify the retained playback at normal speed with and without sound. Hold submission or selection if the account differs from the source or evidence is missing.
+
 ## Contents
 
 - [Choose the event](#choose-the-event-before-the-technique)
@@ -284,7 +319,7 @@ check that the submitted shot describes one event.
 | Connect two targets quickly | whip pan | both endpoints, landing frame and motivated sound |
 | A hero drops into the fight | static, ground angle, impact shake on the landing | the fixed low frame the body falls into and the landing pose; the camera never follows the fall |
 | One decisive hit | speed ramp over the shot's move | the single moment that slows; everything before and after runs at normal speed |
-| A giant's steps, a crash | impact shake over a held frame | the event behind each jolt and the stillness between jolts |
+| A giant's steps, a crash | impact shake over a held frame | the visible event behind each jolt |
 | A blast or shockwave | blast pushback | the trigger action, the source and the wider ending frame with the aftermath |
 | Something thrown or fired | weapon cam | the projectile, what of it stays in frame, where it stops |
 | A chase through tight space | pass-through shot, or drone dive where the route drops | each opening in order and what the runner does instead; for a dive, the one point where level flight turns down |
@@ -370,3 +405,11 @@ tutorial that shows one Seedance 2.5 result per move; its claim that a move's na
 the camera is not adopted, and no other model was tested.
 
 For a revised action, write the moving subject, visible change and ordered body positions with `shot_prompt.motion`. For example, a skater starts beside the doorway, crosses the lit stripe and comes to rest against the rail. Use the last beat as the shot ending. Omit seconds for H3.
+
+## Motion references and playback
+
+Stage both participants in one coordinate system. Read their confirmed standing heights before building the set. Use articulated blocks at scale. Check foot placement and silhouettes from the shot camera and from the side. Show what each person notices and does before the change, how both react and how the next movement begins. Review a moving alternative to a locked view. Follow the event without concealing the moment that explains the response.
+
+For image-conditioned video, give each visible participant a consistent position and a concrete verb. Describe camera travel, changes in the surroundings and their order. Assign each reference a job. Keep proxy shapes out of the live-action appearance. Use [Google’s motion guidance](https://docs.cloud.google.com/gemini/platform/models/video/best-practice) and [Flow reference instructions](https://support.google.com/flow/answer/16353334). A single continuous camera path can cover multiple moments. Duration alone never proves that it works.
+
+Play the candidate at normal speed without sound. Find the first movement, the shared change and the visible reaction. Step through each boundary for separation, sliding, delayed response and changes in body size. Play with sound and check synchronization. Reject a missed interaction, inert counterpart, disappearing pose, unintended change of size, visible proxies or a camera that hides the event. Judge physical plausibility separately from whether the requested event happened, as in [VideoPhy-2](https://arxiv.org/abs/2503.06800).

@@ -1,0 +1,300 @@
+import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { basename, isAbsolute, join } from 'node:path';
+import { z } from 'zod';
+import { flowInputs, localSources } from './flow-inputs.js';
+import { bindScenePrompt, boardCameraDirections, readBoard, type Board, type Scene, type Shot } from './storyboard.js';
+import { actionDraftIssue, checkContinuousPrompt, checkOrderedStates, checkShotRun, guideHeading, orderedStates, shotComposition } from './shot-composition.js';
+import { promptSpans } from './scene-prompt.js';
+import { shotVisualDirection } from './video-prompt.js';
+import { pictureInputs } from './video-registry.js';
+import type { VideoState } from './video-state.js';
+
+const load = createRequire(import.meta.url);
+const inspect = z.object({
+  action:z.literal('inspect'), episode:z.string().min(1).refine(isAbsolute),
+  sceneNo:z.number().int().positive().optional(), part:z.string().trim().min(1).optional(),
+}).strict().refine(input=>!input.part || input.sceneNo!==undefined,'part requires sceneNo');
+type Unit = {key?:string; shotIds:string[]};
+type CameraPlan = ReturnType<typeof boardCameraDirections>['cameraParts'][number];
+type Inputs = ReturnType<ReturnType<typeof flowInputs>>['inputs'];
+type Line = NonNullable<Shot['narration']>[number];
+type Clock = {minimum:number; unknownSpeech:boolean; unknownAction:boolean; empty:boolean;
+  timing:{seconds:number|null; source:string; fps:number}};
+const code = (error:unknown, fallback:string) =>
+  /^([a-z][a-z_]+)(?:[: ]|$)/.exec((error as Error).message)?.[1] ?? fallback;
+const digest = (value:unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+
+// This grid describes the test fixture. It conveys no account capabilities.
+const pilot = {fps:24, min:96, max:96, step:24, offset:0};
+export function sizeFlowFixture(seconds:number, handle:number, grid:typeof pilot, allowed:number[], fps=30) {
+  const {durationFrames} = load('../../skills/produce/references/frame-clock.js');
+  const {takeSeconds} = load('../../skills/storyboard/references/shot-video.js');
+  const body = Math.max(0,Math.ceil(seconds*grid.fps-1e-6)), tail = Math.max(0,Math.ceil(handle*grid.fps-1e-6));
+  const editFrames = durationFrames(seconds,fps)+Math.floor(handle*fps+0.999999);
+  const rounded = takeSeconds((body+tail)/grid.fps,grid);
+  const duration = [...allowed].sort((a,b)=>a-b).find(s=>s>=rounded && s*grid.fps<=grid.max &&
+    takeSeconds(s,grid)===s && (s+0.00001>=editFrames/fps || s>(editFrames-1)/fps+0.00001));
+  return {bodyFrames:body, tailFrames:tail, editFrames, seconds:duration ?? null};
+}
+
+function timing(card:Shot, scene:Scene, language:string|undefined, handle:number|undefined,
+                shotBoard:boolean, blockers:Set<string>) {
+  const video = load('../../skills/storyboard/references/shot-video.js');
+  const clock:Clock = video.moments.timingEvidence(card,scene,language);
+  const authored = shotBoard ? 0 : scene.videoDirection?.durationSeconds ?? 0;
+  const minimum = Math.max(clock.minimum,authored,video.heldSeconds(card,language,scene));
+  const unknown = clock.unknownAction || clock.unknownSpeech || !clock.empty && !minimum;
+  const empty = clock.empty && !authored;
+  if (unknown) blockers.add('shot_time_unknown');
+  if (handle===undefined) blockers.add('edit_plan_unverified');
+  if (handle) blockers.add('pilot_moving_transition');
+  if (clock.timing.fps<=0 || !Number.isFinite(minimum) || minimum<0) throw new Error('shot_time_invalid');
+  const edit = card.edit as {in?:number;out?:number}|undefined;
+  if (edit?.in || edit?.out!==undefined) blockers.add('pilot_edit_unsupported');
+  const requested = empty ? pilot.min/pilot.fps :
+    Math.max(minimum,unknown ? 0 : video.callSeconds(card,language,scene));
+  const fixture = handle===undefined ? null : sizeFlowFixture(requested,handle,pilot,[4]);
+  if (fixture && !fixture.seconds) blockers.add('shot_take_handle');
+  return {minimumSeconds:minimum,requestedSeconds:requested, source:empty?'empty':clock.timing.source,
+    unknownAction:clock.unknownAction,unknownSpeech:clock.unknownSpeech,
+    sourceFps:clock.timing.fps,handleSeconds:handle ?? null,
+    pilot:unknown || !fixture ? null : fixture};
+}
+
+function turnsFor(card:Shot, scene:Scene, blockers:Set<string>) {
+  const {orderedSpeech} = load('../../skills/storyboard/references/scene-direction.js');
+  const lines:Line[] = orderedSpeech(card);
+  const turns = lines.filter(line=>line.tts?.trim()).map((line,i)=>({
+    id:line.id || card.id+'-turn-'+(i+1), ...(!line.id ? {syntheticId:true} : {}), speaker:line.speaker, words:line.tts!,
+    kind:line.voiceoverKind ?? line.delivery, delivery:line.delivery, acting:line.acting,
+    speechRevision:load('../../skills/_shared/speech-contract.js').speechRevision(line) as string,
+  }));
+  const locked = shotComposition().keys(card).map(key=>scene.pictureBeats?.find(b=>b.key===key)?.sourceSpeech?.text)
+    .filter(Boolean);
+  if (locked.length && locked.some(words=>!turns.some(line=>line.words===words))) blockers.add('source_speech_unresolved');
+  if (turns.length || locked.length) blockers.add('pinned_voice_unsupported');
+  if (turns.some(line=>!line.speaker)) blockers.add('speaker_unresolved');
+  if (new Set(turns.map(line=>line.id)).size!==turns.length) blockers.add('turn_id_ambiguous');
+  return turns;
+}
+
+function checkMedia(card:Shot, scene:Scene, blockers:Set<string>) {
+  for (const d of [scene.videoDirection,card.videoDirection] as Array<Partial<Scene['videoDirection']>>) {
+    if (d?.sourceVideoPath) blockers.add('motion_reference_unsupported');
+    if (d?.audio) blockers.add('supplied_audio_unsupported');
+  }
+  if (card.sound?.audioSource!=='video') blockers.add('native_sound_required');
+  if (scene.videoDirection?.keyframes?.length) blockers.add('timed_pin_unsupported');
+  if (card.visual?.motionReferencePaths || card.visual?.sourceVideoPath || card.visual?.dance)
+    blockers.add('motion_reference_unsupported');
+}
+
+// Keep authored words and quoted inscriptions separate from editor mentions.
+// These are review nodes only. A text label never proves a remote selection.
+function previewPrompt(card:Shot, scene:Scene, template:string, plan:CameraPlan|undefined, inputs:Inputs,
+                       turns:ReturnType<typeof turnsFor>, blockers:Set<string>, localBlocking=false, legacy=false) {
+  if (!template.trim()) { blockers.add('prompt_required'); return null; }
+  let prompt = template;
+  const script = turns.map(t=>t.words);
+  try {
+    if (!plan) throw new Error('camera_plan_unverified');
+    // Recovery must reproduce the exact previously signed prompt. New optics
+    // go through the same camera and spoken-turn checks as the authored text.
+    if (!legacy && (card.shot?.depth || card.shot?.techniques?.some(technique=>technique.id==='camera.rack-focus'))) {
+      const {depthWords,focusWords} = shotVisualDirection(card);
+      const optics = [depthWords,focusWords].filter(words=>words && !template.includes(words)).join(' ');
+      if (optics) prompt += '\n' + optics;
+    }
+    prompt = bindScenePrompt(scene,[card],plan,prompt,legacy);
+  } catch (e) { blockers.add(code(e,'prompt_camera_unverified')); }
+  if (card.moments?.length) {
+    try {
+      if (!prompt.includes(guideHeading)) {
+        const states = orderedStates(card,id=>{
+          const moment = card.moments?.find(m=>m.id===id);
+          if (moment?.pictureNeed==='opening') return 'Start';
+          const row = inputs.find(i=>i.role==='guide' && Array.isArray(i.detail?.momentIds) && i.detail.momentIds.includes(id));
+          return row && '{'+row.slot+'}';
+        },localBlocking,true);
+        prompt += '\n'+states;
+      }
+      checkOrderedStates(card,prompt,true);
+      checkContinuousPrompt(prompt,script);
+    } catch (e) { blockers.add(code(e,'prompt_moments_unverified')); }
+  }
+  const nodes:({kind:'text';text:string}|{kind:'line';turnId:string;text:string}|
+    {kind:'mention';slot:string;label:string;sha256?:string})[] = [];
+  const text = (value:string) => { if (value) nodes.push({kind:'text',text:value}); };
+  let next = 0;
+  for (const span of promptSpans(prompt,script)) {
+    if (span.quoted) {
+      const words = span.text.slice(1,-1);
+      if (turns[next]?.words===words) nodes.push({kind:'line',turnId:turns[next++].id,text:span.text});
+      else {
+        if (script.includes(words)) blockers.add('turn_order_mismatch');
+        text(span.text);
+      }
+      continue;
+    }
+    if (span.text.includes('@')) blockers.add('literal_mention');
+    let offset = 0;
+    for (const match of span.text.matchAll(/\{([^{}]+)\}/g)) {
+      text(span.text.slice(offset,match.index));
+      const rows = inputs.filter(row=>row.slot===match[1]);
+      if (rows.length!==1 || rows[0].problem) {
+        blockers.add(rows.length>1?'placeholder_ambiguous':'placeholder_unresolved');
+        text(match[0]);
+      } else {
+        const row = rows[0];
+        const label = row.role==='start'?'Start':row.role==='end'?'End':row.alias?'@'+row.alias:match[0];
+        nodes.push({kind:'mention',slot:row.slot,label,sha256:row.source?.sha256});
+      }
+      offset = match.index!+match[0].length;
+    }
+    text(span.text.slice(offset));
+  }
+  if (nodes.some(n=>n.kind==='text' && !/^["“「]/.test(n.text) && /[{}]/.test(n.text))) blockers.add('placeholder_unresolved');
+  const startMentions = nodes.filter(n=>n.kind==='mention' && n.label==='Start').length;
+  if (!legacy && startMentions + Number(prompt.includes(guideHeading + 'Open on Start ') || prompt.includes('\nOpen on Start ')) > 1)
+    blockers.add('start_duplicate');
+  if (next!==turns.length) blockers.add('turn_missing');
+  const rendered = nodes.map(n=>n.kind==='mention'?n.label:n.text).join('');
+  if (card.moments?.length) {
+    try { checkContinuousPrompt(rendered,script); checkOrderedStates(card,rendered,true); }
+    catch (e) { blockers.add(code(e,'prompt_moments_unverified')); }
+  }
+  return {template,nodes,rendered};
+}
+
+export function prepareFlow(args:unknown, localBlocking=false, legacy=false) {
+  const query = inspect.parse(args);
+  const files = localSources(query.episode);
+  const file = join(files.directory,'scenes.js');
+  const {win:board,sha256:boardSha256} = readBoard(file,files.read(file));
+  const story = board.STORY as {language?:string;shotVideoVersion?:number}|undefined;
+  const cards = board.SCENES!, scenes = board.STRUCTURE?.scenes ?? [];
+  if (!scenes.length || !cards.length) throw new Error('flow_board_empty: provide a storyboard with scenes and shots');
+  if (cards.some(c=>!c.id) || new Set(cards.map(c=>c.id)).size!==cards.length ||
+      new Set(scenes.map(s=>s.no)).size!==scenes.length) throw new Error('flow_unit_ambiguous');
+  const state = files.optional(join(files.base,'.work/video-routing/state.json')) as VideoState|undefined;
+  if (state && (state.version!==1 || !state.jobs || Array.isArray(state.jobs) || typeof state.jobs!=='object'))
+    throw new Error('flow_state_unsupported: cannot infer legacy units from this routing store');
+  const parts = load('../../skills/storyboard/references/scene-parts.js');
+  const video = load('../../skills/storyboard/references/shot-video.js');
+  const {suppliedFootage} = load('../../skills/storyboard/references/render-routing.js');
+  const shotBoard:boolean = video.isShotVideo(board);
+  const inputsFor = flowInputs(files,board,localBlocking);
+  const snapshot = files.optional(join(files.base,'.work/model-settings.json')) as
+    {config?:{models?:{speech?:{engine?:string}}}}|undefined;
+  const savedSpeechEngine = snapshot?.config?.models?.speech?.engine ?? null;
+  let plans:CameraPlan[] = [];
+  try { plans = boardCameraDirections(board).cameraParts; } catch { /* Report per affected prompt. */ }
+  let edit:{card:number;handle:number}[] = [];
+  try { edit = load('../../skills/produce/references/edit-plan.js').preview(board); } catch { /* Leave handles unknown. */ }
+  const units = [];
+  for (const scene of scenes) {
+    if (query.sceneNo!==undefined && query.sceneNo!==scene.no) continue;
+    const members = cards.filter(c=>c.scene===scene.no);
+    const grouping = state?.shotGroups?.[scene.no];
+    const groups:Unit[] = parts.sceneUnits(board,scene,members,grouping);
+    if (!groups.length) groups.push({shotIds:members.map(c=>c.id!)});
+    for (const {key:part,shotIds} of groups) {
+      if (query.part && part!==query.part && !shotIds.includes(query.part)) continue;
+      const blockers = new Set<string>();
+      const originals = members.filter(c=>shotIds.includes(c.id!));
+      const base = {sceneNo:scene.no,part,takeKey:parts.takeKey(scene.no,part) as string,shotIds,
+        sourceIds:originals.flatMap(c=>shotComposition().sourceIds(c)),beatKeys:originals.flatMap(c=>shotComposition().keys(c))};
+      if (grouping?.groups.some(g=>g.key===part)) blockers.add('h3_group_unsupported');
+      if (originals.length!==1) blockers.add(originals.length?'multiple_cards_unsupported':'shot_required');
+      const mode = (board.PRODUCTION as {mode?:string})?.mode;
+      if (['no_video','stills_only'].includes(mode ?? '') || originals.some(c=>!video.isGeneratedShot(scene,c) ||
+        suppliedFootage(c) || c.visual?.reuse)) blockers.add('no_video');
+      const card = originals[0];
+      if (originals.length!==1) {
+        // Preserve the production unit. Inspect its member sources without
+        // inventing a new prompt or changing any saved call boundaries.
+        const shots = originals.map(c=>{
+          const issues = new Set<string>();
+          checkMedia(c,scene,issues);
+          const turns = turnsFor(c,scene,issues);
+          const sources = inputsFor(c,scene,shotBoard,turns.map(t=>t.speaker ?? ''),issues);
+          const camera = plans.find(p=>p.sceneNo===scene.no && p.part===c.id);
+          const prompt = shotBoard ? previewPrompt(c,scene,c.videoDirection?.prompt ?? '',camera,sources.inputs,turns,issues,localBlocking) : null;
+          let length = null;
+          try { length = timing(c,scene,story?.language,edit.find(e=>cards[e.card]===c)?.handle,true,issues); }
+          catch (e) { issues.add(code(e,'performance_invalid')); }
+          return {shotId:c.id,...sources,turns,length,prompt,blockers:[...issues]};
+        });
+        units.push({...base,shots,blockers:[...blockers]});
+        continue;
+      }
+      let owner = scene;
+      if (part && !shotBoard) {
+        const view:Board = parts.partView(board,scene.no,part);
+        owner = view.STRUCTURE!.scenes.find(s=>s.no===scene.no)!;
+      }
+      const direction = shotBoard ? card.videoDirection : owner.videoDirection;
+      if (shotBoard) {
+        const problem = video.unstatedCall(card);
+        if (problem) blockers.add(problem.split(':')[0]);
+      }
+      checkMedia(card,owner,blockers);
+      const turns = turnsFor(card,owner,blockers);
+      const {inputs,linkedProps,heights} = inputsFor(card,owner,shotBoard,turns.map(t=>t.speaker ?? ''),blockers);
+      const extra = inputs.some(i=>!['start','end','voice'].includes(i.role));
+      if (extra) blockers.add('exact_start_extra_inputs');
+      if (inputs.some(i=>i.role==='end')) blockers.add('pilot_end_unsupported');
+      const handle = edit.find(e=>cards[e.card]===card)?.handle;
+      let length = null;
+      try { length = timing(card,owner,story?.language,handle,shotBoard,blockers); }
+      catch (e) { blockers.add(code(e,'performance_invalid')); }
+      if (story?.shotVideoVersion===2) {
+        try {
+          const validation = length?.source==='empty' && length.pilot?.seconds ?
+            {...board,SCENES:cards.map(c=>c===card?{...c,duration:length!.pilot!.seconds!}:c)} : board;
+          checkShotRun(validation,scene.no,card.id);
+        } catch (e) { blockers.add(code(e,'shot_run_invalid')); }
+      }
+      const plan = plans.find(p=>p.sceneNo===scene.no && p.part===part);
+      const prompt = previewPrompt(card,owner,direction?.prompt ?? '',plan,inputs,turns,blockers,localBlocking,legacy);
+      if (prompt && heights.length>1) {
+        const text='Scale reference: '+heights.map(h=>h.id+' '+h.cm+' cm').join(', ')+
+          '. Let perspective shift naturally with lunges, closing distance and posture.';
+        prompt.nodes.push({kind:'text',text:'\n'+text});
+        prompt.rendered=prompt.rendered+'\n'+text;
+      }
+      const issue = !legacy && actionDraftIssue(card,owner,direction?.prompt ?? '');
+      if (issue) blockers.add(issue.split(':')[0]);
+      const authoredAction = !legacy &&
+        !load('../../skills/storyboard/references/action-exchanges.js').actionLead(owner,[card]);
+      const basis = card.moments?.[0]?.actionCue?.basisSeconds;
+      const detail = {...base,...(authoredAction ? {authoredAction} : {}),...(issue ? {actionDraftIssue:issue} : {}),...(basis ? {actionBasis:basis} : {}),openingRequirement:'exact_start',operation:'frames',
+        requiresIngredients:extra || !!turns.length, inputs, linkedProps, turns, length, prompt,
+        sound:{audioSource:card.sound?.audioSource,diegetic:card.sound?.diegetic,opening:card.openingSound},
+        blockers:[...blockers]};
+      units.push({...detail,previewSha256:digest([boardSha256,detail])});
+    }
+  }
+  if (!units.length) throw new Error('flow_unit_unknown: choose a saved scene and part');
+  const aliases = new Map<string,{alias:string;sha256:string;uses:number}>();
+  for (const unit of units) for (const item of 'shots' in unit ? unit.shots : [unit]) {
+    for (const input of item.inputs) {
+      if (!input.alias || !input.source) continue;
+      const {sha256} = input.source;
+      const entry = aliases.get(input.alias) ?? {alias:input.alias,sha256,uses:0};
+      if (entry.sha256!==sha256) throw new Error('flow_alias_collision');
+      entry.uses++;
+      aliases.set(entry.alias,entry);
+    }
+  }
+  return {engine:'google-flow',action:'inspect',channel:basename(files.channel),boardSha256,
+    executable:false,videoSubmitted:false,quote:null,profile:null,
+    savedSpeechEngine,images:[...aliases.values()],inspectionSha256:digest([boardSha256,savedSpeechEngine,units]),
+    requiredSound:{audioSource:'video',speechEngine:'none'},
+    blockers:['policy_blocked','account_unqualified','rights_pending','editor_unverified','audio_instructions_unverified',
+      ...(savedSpeechEngine==='none'?[]:['speech_engine_unverified'])],
+    requires:['owner_route_exception','private_project_binding','transfer_consent','verified_price','generation_approval'],
+    pictureInputs:{frames:pictureInputs('google_flow_frames'),ingredients:pictureInputs('google_flow_ingredients')},
+    fixtureOnly:{operation:'frames',fps:pilot.fps,seconds:4,outputFps:30},units};
+}

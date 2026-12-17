@@ -45,6 +45,11 @@ function entersLater(card, id) {
 const wanted = m => ['opening','required'].includes(m.pictureNeed);
 
 function timing(card, scene, language) {
+  return timingEvidence(card, scene, language).timing;
+}
+
+// A conditional preview needs the known floor even when timing() cannot size a call.
+function timingEvidence(card, scene, language) {
   const fps = scene?.videoDirection?.fps ?? 24;
   const range = card.timeline;
   const timed = range ? (range.endFrame - range.startFrame) / fps : 0;
@@ -57,7 +62,8 @@ function timing(card, scene, language) {
     return span?.text ? [{tts:span.text}] : [];
   });
   const events = card.performance || [];
-  let unresolved = events.some(e => e.kind === 'action' && e.withGroup == null && e.durationSeconds == null);
+  const unknownAction = events.some(e => e.kind === 'action' && e.withGroup == null && e.durationSeconds == null);
+  let unknownSpeech = false;
   const clock = acting();
   const known = events.filter(e => e.kind !== 'action' || e.withGroup != null || e.durationSeconds != null);
   let rehearsed = 0;
@@ -70,19 +76,20 @@ function timing(card, scene, language) {
         if (line.spokenSeconds >= (speech?.seconds ?? 0)) rehearsed++;
         return Math.max(line.spokenSeconds,speech?.seconds ?? 0);
       }
-      if (!speech && text(line.tts)) unresolved = true;
+      if (!speech && text(line.tts)) unknownSpeech = true;
       return speech?.seconds;
     }, {minimum:true}).durationSeconds;
   const supplied = Math.max(timed,card.duration || 0);
   const minimum = Math.max(supplied,estimate ?? 0);
   // An incomplete run may already be too long. Otherwise ask for its total before planning.
-  const seconds = !supplied && unresolved && minimum <= LIMIT ? null : minimum || null;
+  const seconds = !supplied && (unknownAction || unknownSpeech) && minimum <= LIMIT ? null : minimum || null;
   const frames = seconds === null ? null : Math.ceil(seconds * fps - 1e-6);
   const source = !seconds ? 'unknown' : timed && seconds === timed ? 'timeline' :
     seconds === card.duration || !lines.length ? 'staging' :
     rehearsed === lines.length ? 'spoken_seconds' : rehearsed ? 'mixed_speech' : 'speech_estimate';
   const edit = card.edit, edited = Number.isFinite(edit?.out) ? edit.out - (edit.in ?? 0) : null;
-  return {seconds, frames, fps, source, edited};
+  return {timing:{seconds, frames, fps, source, edited}, minimum, unknownSpeech,
+    unknownAction:unknownAction && !supplied, empty:!range && card.duration == null && !events.length && !lines.length};
 }
 
 // Use the same normalized Blender samples for planning, staging and picture
@@ -243,6 +250,54 @@ function timedPictureDirection(words) {
     /\b(?:pictures?|images?|references?|guides?|poses?|keyframes?|frames?|timecodes?|timestamps?)\b|\b(?:s\d+-guide-\d+|f#\d+)\b|(?:참조|이미지|프레임)/iu.test(cue));
 }
 
+// Keep the same viewing evidence in composition preview and the independent camera review.
+function attentionIssues(scene, card, language, time = timing(card,scene,language)) {
+  const issues = [];
+  if (!card.moments?.length) return issues;
+  const issue = (code, detail, momentId, level = 'bad') => issues.push({code,level,where:card.id ?? 'new shot',
+    what:code + ': ' + (card.id ?? 'new shot') + ' ' + detail, ...(momentId ? {momentId} : {})});
+  const plan = card.shot || {}, work = plan.cameraWork;
+  const normalized = words => typeof words === 'string' ? words.normalize('NFC').toLowerCase().replace(/[\s\p{P}]+/gu,'') : '';
+  const feel = normalized(plan.feel);
+  if (!feel || [scene?.turn,scene?.event,card.summary,plan.info,card.visual?.camera?.view?.subject].some(line => normalized(line) === feel))
+    issue('viewer_intent_review','name the expectation and the visible cue that changes it for the audience.',undefined,'warn');
+  if (normalized(plan.info) && normalized(plan.info) === normalized(card.visual?.camera?.view?.subject))
+    issue('viewer_evidence_review','distinguish what the viewer learns from the opening subject.',undefined,'warn');
+  if (work && work.technique !== 'camera.static' && work.amplitude !== 'micro' && !work.speed)
+    issue('camera_speed_review','compare the pace of the move with the action, arrival and time to read the result.',undefined,'warn');
+  for (const m of card.moments) if (m?.requiresRead && !m.readWindow)
+    issue('moment_read_required','give '+m.id+' the source interval the viewer needs to read this cue.',m.id);
+  // A pose sample is not evidence that the audience saw it long enough.
+  // These intervals live on the original shot clock, before trimming.
+  const start = card.edit?.in ?? 0;
+  const duration = card.timeline ? (card.timeline.endFrame-card.timeline.startFrame)/time.fps :
+    card.duration ?? time.seconds;
+  const end = card.edit?.out ?? duration;
+  const windows = card.moments.filter(m => m?.readWindow !== undefined);
+  let lastStart = -1;
+  for (const m of windows) {
+    const w = m.readWindow;
+    if (!Number.isFinite(w?.start) || !Number.isFinite(w?.end) || w.start < 0 ||
+        w.start < lastStart || w.end <= w.start) {
+      issue('moment_read_window','give ' + m.id + ' a positive visible interval in viewing order.',m.id);
+      continue;
+    }
+    lastStart = w.start;
+    if ((w.end-w.start)*time.fps < 1-1e-6)
+      issue('moment_read_window','allow at least one complete frame for ' + m.id + ' and check readability at normal speed.',m.id);
+    if (duration != null && w.end > duration + 1e-6)
+      issue('moment_read_duration',m.id + ' needs the shot through ' + w.end + 's. Rehearse the action before shortening it.',m.id);
+    else if (w.start < start - 1e-6 || end != null && w.end > end + 1e-6)
+      issue('moment_read_trim','keep ' + m.id + ' visible from ' + w.start + 's to ' + w.end + 's in the source.',m.id);
+  }
+  // Two seconds per action is a review signal, never a minimum for an insert.
+  if (end != null && card.moments.length > 1 && windows.length < card.moments.length &&
+      end - start < 2 * card.moments.length)
+    issue('moment_read_review','rehearse ' + card.moments.length + ' states in ' +
+      Number((end-start).toFixed(3)) + 's. Mark the first readable clue, its change and the response with readWindow. Keep simultaneous cues together.',undefined,'warn');
+  return issues;
+}
+
 function cardIssues(scene, card, language, first) {
   const issues = [];
   const issue = (code, detail, momentId, level = 'bad') => issues.push({code,level,where:card.id ?? 'new shot',
@@ -264,6 +319,7 @@ function cardIssues(scene, card, language, first) {
   if (!time.seconds) issue('shot_time_unknown', 'stage the action or supply its lines before planning a take.',undefined,'warn');
   if (time.frames > time.fps * LIMIT || time.edited > LIMIT)
     issue('shot_over_14s', 'exceeds 14 seconds. Choose a natural cut after a complete thought or action.');
+  issues.push(...attentionIssues(scene,card,language,time));
   const cameras = card.shot?.location?.staging?.camera ?? [];
   if (card.shot?.cameraWork?.technique === 'camera.static') {
     const setups = new Set(keys(card).map(key => beatFor(scene,key)?.setupId).filter(Boolean));
@@ -273,6 +329,11 @@ function cardIssues(scene, card, language, first) {
       issue('shot_path_discontinuous', 'changes the camera on a held shot. Stage a continuous route or choose a cut.');
   }
   const ids = new Set(), beats = new Set(), source = new Set(), states = new Set();
+  const timedAction = card.moments.some(m => m?.actionCue?.atSeconds !== undefined || m?.actionCue?.basisSeconds !== undefined);
+  const basis = card.moments[0]?.actionCue?.basisSeconds;
+  if (timedAction && (!Number.isFinite(basis) || basis <= 0 || !time.seconds || Math.abs(time.seconds - basis) > 1e-6))
+    issue('action_cue_stale', 'restage the action for the current shot length and set basisSeconds on the opening cue.');
+  let lastOnset = -1;
   let last = -1, previous;
   const rows = card.visual?.guideFrames ?? [];
   for (const [index, m] of card.moments.entries()) {
@@ -282,7 +343,18 @@ function cardIssues(scene, card, language, first) {
       issue('moment_invalid', 'give each moment its own ID, a known beat, a visible state and one opening at the start.',m?.id);
       continue;
     }
-    if (pictureClock(m.visible) || pictureClock(m.caption))
+    const cue = m.actionCue;
+    if (timedAction) {
+      const at = cue?.atSeconds;
+      if (!Number.isFinite(at) || (index === 0 ? at !== 0 : at <= lastOnset) || (index && cue?.basisSeconds !== undefined))
+        issue('action_cue_order', 'start the first action at zero and give every later action an increasing onset. Put the duration basis only on the first.',m.id);
+      else if (at >= basis)
+        issue('action_cue_duration','place the onset of ' + m.id + ' before the shot ends.',m.id);
+      lastOnset = at;
+    }
+    if (cue && !timedAction && !text(cue.response) && !text(cue.consequence))
+      issue('action_cue_empty', 'describe a response or lasting consequence, or omit the cue.',m.id);
+    if (pictureClock(m.visible) || pictureClock(m.caption) || pictureClock(cue?.response) || pictureClock(cue?.consequence))
       issue('moment_clock','describe the visible state in order and leave out picture times.',m.id);
     ids.add(m.id);
     const state = signature(m.visible);
@@ -345,8 +417,21 @@ function cardIssues(scene, card, language, first) {
   return issues;
 }
 
+function supplied(card) {
+  const v = card.visual || {};
+  return v.reuse !== undefined || ['recording','screencast'].includes(v.source) ||
+    v.picture === 'recording' || (v.source === 'stock' && text(v.clip));
+}
+
+// A route can impose a shorter ceiling. Ignore other shots in the same scene.
+function joinLimit(pair,timings=[]) {
+  const rows = timings.filter(t=>pair.some(s=>s.scene===t.sceneNo && (!t.shotIds?.length || t.shotIds.includes(s.id))));
+  if (['engine','model','resolution','tool','fps'].some(k=>new Set(rows.map(t=>t[k]).filter(Boolean)).size>1)) return 0;
+  return Math.min(LIMIT,...rows.map(t=>t.maxSeconds).filter(n=>Number.isFinite(n) && n>0));
+}
+
 /** Read the stored scene, before the adapter detaches the other shots. */
-function sceneIssues(scene, cards, language, complete = false) {
+function sceneIssues(scene, cards, language, complete = false, timings) {
   const found = [], seen = new Set(), sources = new Set();
   const plan = scene?.pictureBeats ?? [], order = new Map(plan.map((b,i) => [b.key,i]));
   let last = -1, previous;
@@ -361,7 +446,11 @@ function sceneIssues(scene, cards, language, complete = false) {
     const issue = (code,what,level = 'bad') => found.push({code,level,where:card.id,
       what:code + ': ' + card.id + ' ' + what});
     const cut = card.boundaryBefore?.kind;
-    if (previous && (cut === 'duration_cut' || cut === 'setup_cut' && sameCamera(previous,card,scene))) {
+    const from = previous?.shot?.location, to = card.shot?.location;
+    const samePlace = from?.id && to?.id ? from.id === to.id &&
+      (from.endStateId ?? from.stateId) === to.stateId : text(scene.place) || text(scene.locationId);
+    if (previous && !supplied(previous) && !supplied(card) && !scene?.videoDirection?.stagedAction && (cut === 'duration_cut' || cut === 'setup_cut' &&
+        !text(card.boundaryBefore.keepCutReason) && (sameCamera(previous,card,scene) || samePlace))) {
       const left = timing(previous,scene,language), right = timing(card,scene,language);
       // Planning either side depends on the length of this whole run. The
       // unresolved card already has its own warning from cardIssues.
@@ -371,8 +460,9 @@ function sceneIssues(scene, cards, language, complete = false) {
           what:'shot_time_unknown: time ' + missing.id + ' before deciding whether to split it from ' + known.id + '.'});
       }
       // Compare the unrounded durations. Only a complete request is rounded to frames.
-      if (left.seconds && right.seconds && left.seconds + right.seconds <= LIMIT + 1e-9)
-        issue('shot_merge_candidate','the view continues from ' + previous.id + ' within 14 seconds. Group the moments or state the actual editorial or time cut.');
+      const ceiling = joinLimit([previous,card],timings);
+      if (left.seconds && right.seconds && left.seconds + right.seconds <= ceiling + 1e-9)
+        issue('shot_merge_candidate','stage the exchange from ' + previous.id + ' in one shot and one prompt within ' + ceiling + ' seconds. For a necessary cut give boundaryBefore.keepCutReason or mark the actual editorial or time cut.');
     }
     for (const key of keys(card)) {
       const at = order.get(key);
@@ -399,8 +489,8 @@ function sceneIssues(scene, cards, language, complete = false) {
   return found;
 }
 
-const api = {LIMIT, cuts, needs, composed, keys, beatFor, frameFor, pathFor, sourceIds, wanted, entersLater, guideShowsActor, measuredPortrait, performanceMoments,
-  timing, samplePositions, guides, phases, sameCamera, directionProse, pictureClock, timedPictureDirection, cardIssues, sceneIssues};
+const api = {LIMIT, cuts, needs, supplied, joinLimit, composed, keys, beatFor, frameFor, pathFor, sourceIds, wanted, entersLater, guideShowsActor, measuredPortrait, performanceMoments,
+  timing, timingEvidence, samplePositions, guides, phases, sameCamera, directionProse, pictureClock, timedPictureDirection, attentionIssues, cardIssues, sceneIssues};
 if (commonJS) module.exports = api;
 else root.SHOT_MOMENTS = api;
 })(typeof window === 'object' ? window : globalThis);

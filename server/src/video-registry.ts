@@ -75,6 +75,9 @@ const seedanceSlots = Object.entries(seedance.SEEDANCE_MODEL_SPECS).map(([model,
  * this one table; each number is the limit its adapter's schema enforces (video-registry.test.mjs compares them).
  */
 const PICTURE_INPUTS: Readonly<Record<string, Record<string, PictureInputs>>> = {
+  // Inspection only. These names have no executable adapter or qualified account capacity.
+  google_flow_frames: { '*': {start:'first_frame', slots:0, people:0} },
+  google_flow_ingredients: { '*': {start:'guide', slots:0, people:0} },
   gemini_omni_img2video: OPENING_ONLY, gemini_omni_reference: { '*': guided(OMNI_IMAGES) },
   seedance_img2video: OPENING_ONLY, minimax_img2video: OPENING_ONLY, heygen_img2video: OPENING_ONLY, veo_img2video: OPENING_ONLY,
   seedance_reference: { '*': guided(Math.min(...seedanceSlots.map(([, slots]) => slots))), ...Object.fromEntries(seedanceSlots.map(([model, slots]) => [model, guided(slots)])) },

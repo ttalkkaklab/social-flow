@@ -12,7 +12,7 @@ import performance from '../../skills/storyboard/references/story-performance.js
 import pacing from '../../skills/storyboard/references/story-pacing.js';
 import {ROUTES} from '../dist/handlers.js';
 import {manageProject} from '../dist/project.js';
-import {setupProject,synopsisFixture,readFixture} from './workflow-fixture.mjs';
+import {setupProject,synopsisFixture,fictionRead} from './workflow-fixture.mjs';
 import {manageWorkflow} from '../dist/production-workflow.js';
 
 const {analysePacing} = pacing;
@@ -671,7 +671,7 @@ test('episode tools bind the cold read to the revision, keep notes private and r
   const tool=async(name,args)=>JSON.parse((await ROUTES[name](args)).content[0].text);
   const plan=synopsisFixture(),turn=change('gift');
   const script={primaryHookType:'in_medias_res',synopsisRevision:plan.revision,synopsisBeatEvents:['fare','gift'],
-    beats:[{events:plan.events}],pacing:{profile:'fast_serial_drama',estimates:{fare:3,gift:29},turns:[turn],
+    ...plan.fiction,pacing:{profile:'fast_serial_drama',estimates:{fare:3,gift:29},turns:[turn],
       echoes:[{plant:'fare',payoff:'gift',first:'The courier has a seat.',truth:'hidden-answer',performance:'She steps back.'}]}};
   writeFileSync(join(dir,'synopsis.md'),plan.document);
   writeFileSync(join(dir,'story-stages.json'),JSON.stringify(plan.option.storyStages));
@@ -685,7 +685,7 @@ test('episode tools bind the cold read to the revision, keep notes private and r
   assert.deepEqual(Object.keys(first),['audienceText']);
   assert.doesNotMatch(first.audienceText,/hidden-answer|walks home/);
   const revision=manageWorkflow({episode,action:'status'}).authoringStatus.storyRevision;
-  const completion={episode,action:'complete',authoringStage:'story',expectedRevision:revision,decisionRead:readFixture(revision)};
+  const completion={episode,action:'complete',authoringStage:'story',expectedRevision:revision,decisionRead:fictionRead(revision)};
   await assert.rejects(tool('production_workflow',completion),/pacing_read/);
   const observations=plan.events.map((e,i)=>({at:e.key,quote:e.text,reading:i?'She walks.':'Both want to ride.',
     level:i?'cycle':'plant',engagement:'invested',impression:i?undefined:'open',interest:'Who will give up the seat?'}));
@@ -716,7 +716,7 @@ test('episode tools bind the cold read to the revision, keep notes private and r
   save();
   const boardRevision=manageWorkflow({episode,action:'status'}).authoringStatus.boardRevision;
   const handoff={episode,action:'complete',authoringStage:'storyboard',expectedRevision:boardRevision,
-    decisionRead:readFixture(boardRevision)};
+    decisionRead:fictionRead(boardRevision)};
   await assert.rejects(tool('production_workflow',handoff),/pacing_read/);
   handoff.decisionRead.pacingRead={observations};
   await tool('production_workflow',handoff);
@@ -738,4 +738,13 @@ test('episode tools bind the cold read to the revision, keep notes private and r
   writeFileSync(path,readFileSync(path,'utf8')+'\n');
   assert.ok(codes(await tool('scenario_check',{path,pacingTiming})).includes('pacing_measurement'));
   assert.equal((await tool('story_read',{episode})).pacing.status,'revise');
+});
+
+test('measured action compression is visible even if the overall runtime is unchanged',()=>{
+  const data=build({turn:2,answer:2},[change('turn'),change('answer')]);
+  const measurement={source:'cut',scenarioSha256:'s',durationSeconds:4,ends:{turn:0.5,answer:4}};
+  const check=()=>analysePacing(data,{measurement,scenarioSha256:'s'}).findings.filter(f=>f.code==='pacing_compression');
+  assert.deepEqual(check().map(f=>f.where),['pacing.turn']);
+  measurement.ends.turn=2;
+  assert.deepEqual(check(),[]);
 });

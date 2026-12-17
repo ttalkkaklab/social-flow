@@ -56,6 +56,7 @@ import { composeHiggsfieldScene } from './higgsfield-scene.js';
 import { executeHiggsfield, higgsfieldReceipt, quoteHiggsfield, saveHiggsfieldOutput, verifyHiggsfieldOutput } from './higgsfield-video.js';
 import { higgsfieldOptions, model as higgsfieldModel } from './higgsfield-contract.js';
 import { imagePixelHash, verifyImageFile } from './image-media.js';
+import { localSources } from './flow-inputs.js';
 const load = createRequire(import.meta.url);
 const shared = fileURLToPath(new URL('../../skills/_shared/video-selection.js', import.meta.url));
 function sceneProductionPrompt(direction, selection, operation) {
@@ -758,8 +759,9 @@ function resolvePlanContext(input, proposal) {
     const context = routingContext(input.episode, undefined, input.sceneNo, false, input.part, !proposal, proposal);
     if (shotComposition().composed(context.board)) {
         const board = context.storedBoard;
+        const timings = sceneVideoTiming(board, input.episode);
         for (const id of context.shotIds ?? [])
-            checkShotRun(board, input.sceneNo, id);
+            checkShotRun(board, input.sceneNo, id, timings);
         verifyMomentPictures(context, board, input.sceneNo);
     }
     const geography = load(structurePath).sceneGeography(context.board, input.sceneNo);
@@ -953,7 +955,7 @@ function assertSceneMembers(context, plan) {
         const original = evaluateWindowScript(fs.readFileSync(boardFile, 'utf8'), { filename: boardFile });
         if (shotComposition().composed(original) || shotComposition().composed(context.board)) {
             for (const id of plan.shotIds ?? []) {
-                checkShotRun(original, plan.sceneNo, id);
+                checkShotRun(original, plan.sceneNo, id, sceneVideoTiming(original, parent));
                 if (shotAssignment(original, plan.sceneNo, id) !== shotAssignment(context.storedBoard, plan.sceneNo, id))
                     throw new Error('scene_split_required: the production copy differs from the original performance of ' + id + '. Refresh its moments, pictures and spoken turns.');
             }
@@ -1265,6 +1267,8 @@ function requiredPictureInputs(plan, context) {
             ...(source.visual?.guideFrames ?? []).flatMap((guide, i) => {
                 if (continuous && guide.triggers.includes('opening'))
                     return [];
+                if (board.STORY?.actionPolicyVersion || owner?.videoDirection?.actionKind)
+                    return [];
                 if (structured && guide.cameraAnchor)
                     return [{ role: 'camera-' + guide.cameraAnchor + '-' + (i + 1), path: guide.path, derived: guide.derived }];
                 return requireOpenings && guide.required ? [{ role: 'guide-' + (i + 1), path: guide.path }] : [];
@@ -1533,6 +1537,9 @@ function bindShotCharacters(plan, context) {
     const continuous = shotComposition().composed(context.board);
     const named = gateway && plan.args.model === 'minimax-h3';
     const single = guideCard(context.board, (context.sceneMembers ?? [context.shot])[0]);
+    const pace = actionExchanges().actionLead(contextScene(context), context.sceneMembers ?? [context.shot]);
+    if (pace && !prompt.includes(pace))
+        notes.add(pace);
     const guide = continuous && !named ? orderedStates(single) : undefined;
     const lettering = guide && hasVisualText(guide, orderedSpeech(context.sceneMembers?.[0] ?? context.shot).flatMap(line => line.tts ? [line.tts] : []));
     const withGuide = (body) => {
@@ -1711,7 +1718,7 @@ function withActionReferenceCoverage(plan, context) {
             .flatMap(ref => typeof ref.id === 'string' && typeof ref.imagePath === 'string' && fs.existsSync(ref.imagePath) ? [{ id: ref.id, file: fs.realpathSync(ref.imagePath) }] : []);
         let cursor = 0;
         for (const row of phased) {
-            const words = actionExchanges().VIDEO_WORDS[row.phase], own = passage(row.shotNo);
+            const words = actionExchanges().phaseWords(scene, row.phase, 'video'), own = passage(row.shotNo);
             const at = own === undefined ? sent.indexOf(words, cursor) : own.includes(words) ? cursor : -1;
             if (at < 0)
                 throw new Error('action_phase_unstated: the video prompt does not say that ' + row.shotId + ' opens on the ' + row.phase +
@@ -1878,7 +1885,29 @@ function takeTransactions(plan, context, auth) {
         return result;
     }, auth.openingSpendUsd), ownerAuth.openingSpendUsd);
 }
-function takeHistory(episode, state, root, owner) {
+// Flow publishes dispatching under the same episode lock. A downloaded take
+// moves into the normal job list before its channel entry says completed.
+function pendingFlowAttempts(root, owner, requestId) {
+    if (path.basename(path.dirname(root)) !== 'episodes')
+        return [];
+    const files = localSources(root);
+    const session = files.optional(path.join(files.channel, '.work/google-flow/session.json'));
+    if (!session)
+        return [];
+    const attempts = [];
+    const jobs = session.jobs;
+    for (const [id, job] of Object.entries(jobs)) {
+        if (job.episode !== files.base || ['draft', 'not_sent', 'completed'].includes(job.phase))
+            continue;
+        if (owner.jobs[id]?.tool === 'google_flow_video')
+            continue;
+        if (id === requestId)
+            throw new Error('request_id_conflict: Flow already dispatched this request');
+        attempts.push(job.attempt ?? job.source);
+    }
+    return attempts;
+}
+function takeHistory(episode, state, root, owner, requestId) {
     const jobs = new Map();
     const plans = new Map();
     const outputs = new Set();
@@ -1912,7 +1941,7 @@ function takeHistory(episode, state, root, owner) {
             outputs.add(path.resolve(String(plan.args.outputPath), String(plan.args.filename)));
             plans.set(job.planId, plan);
         }
-    return { outputs, jobs: [...jobs.values()], plans: [...plans.values()] };
+    return { outputs, jobs: [...jobs.values()], plans: [...plans.values(), ...pendingFlowAttempts(root, owner, requestId)] };
 }
 export function previousAttempts(plan, prior) {
     const parts = (p) => [p.part ?? 'A', ...p.sourceShotIds ?? []];
@@ -2789,9 +2818,12 @@ function approvedContext(plan) {
     try {
         const context = routingContext(plan.episode, plan.shotId, plan.sceneNo, false, plan.part);
         // A neighboring cut can change while this shot's own request stays identical.
-        if (shotComposition().composed(context.board))
+        if (shotComposition().composed(context.board)) {
+            const board = context.storedBoard;
+            const timings = sceneVideoTiming(board, plan.episode);
             for (const id of context.shotIds ?? [])
-                checkShotRun(context.storedBoard, plan.sceneNo, id);
+                checkShotRun(board, plan.sceneNo, id, timings);
+        }
         assertSceneMembers(context, plan);
         return context;
     }
@@ -2894,7 +2926,7 @@ export async function executeVideo(raw, dispatch) {
                 throw new Error(`video_request_failed: ${existing.evidence || 'the provider rejected it'}; plan a new requestId to try again`);
             throw new Error(`video_request_pending: ${existing.status}; provider ID ${existing.providerId || 'unknown'}; do not resubmit`);
         }
-        const { jobs, plans: priorPlans, outputs } = takeHistory(episode, state, root, owner);
+        const { jobs, plans: priorPlans, outputs } = takeHistory(episode, state, root, owner, plan.requestId);
         const target = path.resolve(String(plan.args.outputPath), String(plan.args.filename));
         if (fs.existsSync(target) || outputs.has(target))
             throw new Error('video_output_conflict: use a unique filename for each candidate; preserve existing takes');
@@ -3081,10 +3113,17 @@ export async function routeLegacyVideo(tool, raw, dispatch) {
         return dispatchChannelAsset(tool, args, root, output, dispatch);
     throw new Error('video_context_required: supply the episode or a channel asset output');
 }
+// Observations belong to the decoded candidate, never to a future retake.
+const observation = z.string().trim().min(8).max(800);
+export const actionReviewSchema = z.object({
+    verdict: z.enum(['pass', 'revise']), mutedPlayback: z.literal(true), soundPlayback: z.literal(true),
+    startFrame: z.number().int().nonnegative(), changeFrame: z.number().int().nonnegative(), reactionFrame: z.number().int().nonnegative(),
+    initiator: observation, counterpart: observation, weight: observation, scale: observation, camera: observation, sound: observation,
+}).strict();
 /** Read persisted receipts; refresh polls an existing provider job; reconcile settles an unknown request from billing evidence. */
 export async function videoStatus(raw) {
     const input = z.object({ episode: z.string().min(1), requestId: idSchema.optional(), action: z.enum(['read', 'refresh', 'reconcile', 'check_voice', 'compare_dialogue', 'select_take', 'clear_take']).default('read'),
-        cutFrame: z.number().int().positive().optional(), transcript: z.string().max(16000).optional(), lineId: z.string().min(1).optional(), shotId: z.string().min(1).optional(),
+        actionReview: actionReviewSchema.optional(), cutFrame: z.number().int().positive().optional(), transcript: z.string().max(16000).optional(), lineId: z.string().min(1).optional(), shotId: z.string().min(1).optional(),
         planId: z.string().regex(/^[a-f0-9]{64}$/).optional(), mediaSha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
         executorStopped: z.boolean().optional(), evidence: z.string().min(1).optional(), spentUsd: z.number().finite().nonnegative().optional() }).strict().parse(raw);
     const episode = fs.realpathSync(input.episode);
@@ -3111,7 +3150,30 @@ export async function videoStatus(raw) {
             .find(c => c.planId === input.planId && c.requestId === requestId);
         if (!candidate?.sceneNo || !candidate.clip || candidate.historicalScene || candidate.status !== 'completed' || candidate.mediaSha256 !== input.mediaSha256)
             throw new Error('scene_take_mismatch: select a current scene and matching completed file.');
-        const selected = { selectionKind: 'user', ...(input.cutFrame ? { cutFrame: input.cutFrame } : {}), sceneNo: candidate.sceneNo, ...(candidate.part ? { part: candidate.part } : {}), shotIds: candidate.shotIds, requestId, planId: input.planId, clip: candidate.clip, sha256: input.mediaSha256, nativeSpeechShotIds: candidate.nativeSpeechShotIds ?? [],
+        const boardFile = path.join(episode, 'storyboard/scenes.js');
+        const board = load('../../skills/_shared/scenes-vm.js').evaluateWindowScript(fs.readFileSync(boardFile, 'utf8'), { filename: boardFile });
+        const scene = board.STRUCTURE?.scenes.find(s => s.no === candidate.sceneNo);
+        const exchanges = load('../../skills/storyboard/references/action-exchanges.js');
+        const members = (board.SCENES ?? []).filter(c => c.scene === candidate.sceneNo);
+        const review = input.actionReview;
+        if (scene && shotComposition().composed(board)) {
+            const issue = exchanges.sceneIssue(scene, members, board.STORY);
+            if (issue)
+                throw new Error(issue.what);
+        }
+        const useIntervals = ['solo', 'noncontact', 'sustained', 'ensemble', 'stillness'].includes(scene?.videoDirection?.actionKind ?? '');
+        if (review || !useIntervals && scene && exchanges.staged(scene) && shotComposition().composed(board)) {
+            if (!review || review.verdict !== 'pass')
+                throw new Error('action_playback_required: review the actual candidate muted and with sound before selection.');
+            const mediaPath = fs.realpathSync(path.resolve(episode, 'storyboard', candidate.clip));
+            if (!mediaPath.startsWith(episode + path.sep) || mediaHash(mediaPath) !== input.mediaSha256)
+                throw new Error('scene_take_mismatch');
+            const frames = Number(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-count_frames', '-show_entries',
+                'stream=nb_read_frames', '-of', 'csv=p=0', mediaPath], { encoding: 'utf8', timeout: 90000 }).trim());
+            if (!frames || !(review.startFrame < review.changeFrame && review.changeFrame < review.reactionFrame && review.reactionFrame < frames))
+                throw new Error('action_playback_frames: give ordered zero-based frames inside the take.');
+        }
+        const selected = { selectionKind: 'user', ...(review ? { actionReview: review } : {}), ...(input.cutFrame ? { cutFrame: input.cutFrame } : {}), sceneNo: candidate.sceneNo, ...(candidate.part ? { part: candidate.part } : {}), shotIds: candidate.shotIds, requestId, planId: input.planId, clip: candidate.clip, sha256: input.mediaSha256, nativeSpeechShotIds: candidate.nativeSpeechShotIds ?? [],
             ...(candidate.providerId ? { generationId: candidate.providerId } : {}),
             ...(candidate.h3BackgroundMusic === undefined ? {} : { h3BackgroundMusic: candidate.h3BackgroundMusic }) };
         videoTransaction(episode, state => {
@@ -3188,7 +3250,8 @@ export async function videoStatus(raw) {
             if (!lines.length || input.lineId && lines.length !== 1)
                 throw new Error('Choose an unambiguous authored line or scene.');
             const expected = lines.map(l => l.text).join(' ');
-            const lang = plan.voiceContinuity?.speakers.find(s => s.speaker === lines[0].speaker)?.tts.language;
+            // A Flow take can have a local voice reference and no separate speech engine.
+            const lang = plan.voiceContinuity?.speakers.find(s => s.speaker === lines[0].speaker)?.tts?.language;
             const comparison = compareTranscript(expected, input.transcript, String(lang ?? ''));
             const covered = lines.map(line => turns.indexOf(line));
             videoTransaction(episode, state => {

@@ -6,6 +6,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { CallToolRequestSchema, ErrorCode, ListToolsRequestSchema, McpError } from '@modelcontextprotocol/sdk/types.js';
 import { config, disabledToolPatterns, disabledToolsFile, listChannelDirs } from './config.js';
 import { describeToolGate, resolveToolGate, warnUnknownPatterns } from './tool-gate.js';
+import { isToolVisible, resolveToolProfile } from './tool-profiles.js';
 import { SERVER_INSTRUCTIONS, SNS_PLATFORM_BY_TOOL, TOOLS } from './tools.js';
 import { ROUTES } from './handlers.js';
 import { manageWorkflow } from './production-workflow.js';
@@ -19,7 +20,7 @@ import { reviewFinalSpeech } from './tts-final-quality.js';
 // package.json's version and every plugin manifest in skill-lint.js's MANIFESTS (it checks that they agree).
 // If the two drift, the version clients see stops matching the actual package, so bump this
 // line together with package.json (the contract test checks that the two agree).
-const server = new Server({ name: 'social-flow', version: '0.136.2' }, { capabilities: { tools: {} }, instructions: SERVER_INSTRUCTIONS });
+const server = new Server({ name: 'social-flow', version: '0.136.3' }, { capabilities: { tools: {} }, instructions: SERVER_INSTRUCTIONS });
 // Per-platform publish tools are exposed only for platforms that have a credential file
 // (default tokens ∪ channel directories) — this is evaluated per request, so adding a token
 // file takes effect without a server restart. Every handler stays registered, so calling a
@@ -30,12 +31,13 @@ const server = new Server({ name: 'social-flow', version: '0.136.2' }, { capabil
 server.setRequestHandler(ListToolsRequestSchema, async () => {
     const enabled = new Set(enabledPlatforms());
     const jsonPatterns = disabledToolPatterns();
+    const profile = resolveToolProfile(process.env);
     return {
         tools: TOOLS.filter((tool) => {
-            if (!resolveToolGate(tool.name, { jsonPatterns, jsonFile: disabledToolsFile }).enabled)
-                return false;
+            const hardGate = resolveToolGate(tool.name, { jsonPatterns, jsonFile: disabledToolsFile });
             const platform = SNS_PLATFORM_BY_TOOL[tool.name];
-            return platform === undefined || enabled.has(platform);
+            const snsAvailable = platform === undefined || enabled.has(platform);
+            return isToolVisible(tool.name, { hardGate, snsAvailable, profile: profile.active, env: process.env });
         }),
     };
 });
@@ -157,6 +159,9 @@ async function main() {
     const channelDirs = listChannelDirs();
     const jsonPatterns = disabledToolPatterns();
     const toolNames = TOOLS.map((tool) => tool.name);
+    const profile = resolveToolProfile(process.env);
+    if (profile.warning)
+        console.error(`[social-flow] ${profile.warning}`);
     for (const warning of warnUnknownPatterns(toolNames)) {
         console.error(`[social-flow] ${warning}`);
     }

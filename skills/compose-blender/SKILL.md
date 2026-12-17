@@ -11,6 +11,8 @@ allowed-tools: ["Read", "Write", "Edit", "Bash", "Agent", "mcp__social-flow__sho
 Read a supplied overhead view as [floor marks and landmarks](../storyboard/references/screen-layout.md). Check the projected positions from each actual camera, especially side and reverse angles.
 
 On a [version 2 board](../storyboard/references/scenes-schema.md#continuous-shots) read `shot.cameraWork` and ordered `moments`. Keep a tracking move together from the opening through any waypoints to its landing. Inspect the staged actor, prop, hand and head positions at each required composition. Only include an entrant in the frame once visible. A staging sample sets no deadline on the video model.
+Keep blocking footage and pose frames local by default. For staged action, use [measured articulated proxies](../storyboard/references/action-direction.md#motion-references-and-playback). Check the moving sequence as well as the stills. Preserve height, movement timing and the camera path. Omit facial details and textures during blocking.
+
 Start as soon as a storyboard scene has its directed shots, including on a storyboard-only request. Follow [sheet staging](../storyboard/references/sheet-staging.md) for the tool inputs.
 
 1. Read the shots in cut order, the scene camera moves and each shot’s size, angle, viewpoint, visible subjects, blocking, cue and landing. Reuse a Blender-built location or build a simple set from the planned landmarks with `renderer:"blender"`. Register the location ID on the board. Use the existing cast and prop sheets or measured proxies. These local inputs can precede finished artwork.

@@ -3,14 +3,18 @@ name: review-cut-videos
 description: >
   Reviews and improves actual cut playback; stops before final assembly. Use only when the user asks for a video review.
 argument-hint: "[episode-or-storyboard-path]"
-allowed-tools: ["Read", "Write", "Edit", "Bash", "Agent", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow", "mcp__social-flow__host_review", "mcp__plugin_social-flow_social-flow__host_review", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__scenario_check", "mcp__plugin_social-flow_social-flow__scenario_check"]
+allowed-tools: ["Read", "Write", "Edit", "Bash", "Agent", "mcp__social-flow__scene_camera_review", "mcp__plugin_social-flow_social-flow__scene_camera_review", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow", "mcp__social-flow__host_review", "mcp__plugin_social-flow_social-flow__host_review", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__scenario_check", "mcp__plugin_social-flow_social-flow__scenario_check"]
 ---
 
 # Review Cut Videos
 
+For every channel and video model, [preserve the requested action](../storyboard/references/action-direction.md#preserve-the-requested-action). Keep previz local by default.
+
 On a [paced episode](../storyboard/references/story-pacing.md) collect first impressions before opening writer notes. After playback compare measured event ends with `scenario_check` using `pacingTiming`. Name the exact cut, include lost or premature evidence, and distinguish measured time from the reader's judgment.
 
 Review actual changes of view within a storyboard shot. Supply `pacingTiming.views` and ask a blind viewer to explain the opening motive and each next choice. Record `pacingRead.links` and the viewer’s judgment for flagged clusters in `pacingRead.pictures`. Identify any playback limits in the verdict.
+
+For a Google Flow take, verify the local Flow receipt, current input images and shot order before selection. Check the full clip for unintended voices, music, marks and missing action. Confirm the selected file plays in the storyboard. A credit quote cannot establish the final debit. Return an uncertain or missing result to [Google Flow with Ego Lite](../generate-cut-videos/SKILL.md#google-flow-with-ego-lite) for observation. Do not start another render.
 
 Runs only when the user asks for it (user directive 2026-10-31); no other step waits on it.
 Follow [the production order](../_shared/production-workflow.md).
@@ -21,11 +25,17 @@ the outcome, and expected reveal. Ask what happened, who caused it and when the 
 could first tell. Record the visible or audible cue and its timestamp, including any
 ambiguity, before showing the plan.
 
+At normal speed, watch the edited shot and the next opening before stepping through the full source. Identify the first and last frames the audience needs for a decisive cue. If the cut loses the evidence, hold approval. Call `scene_camera_review` with `action: "prepare"`, then `action: "observe"`, the returned `expectedRevision` and `observation: {shotId, observedReads}` for the selected single-shot clip. The tool saves playback notes separately so the approved board stays intact. Set `mediaSha256` to the SHA-256 of that file and `windows` to entries with `momentId`, `start` and exclusive `end` in untrimmed source seconds. Review the new cut in context. Recheck the marks when replacing the take or changing the cue. Leave the planned duration and rehearsal windows intact. For grouped shots, uncertain timing or missing evidence, report what you saw and keep the decision open. Never infer an interval from the requested duration.
+
 On the second playback, compare that account with the reviewed images and direction plan.
 For a delayed reveal, check the actual opening and the first frame or sound that gives
 the answer away. For an action and consequence, trace the initiating action to its
 visible result. Review action timing, physical contact, camera path, focus, prop state,
 identity and continuity. Name each defect by time and consequence, with the smallest repair.
+
+For a staged version 2 take, follow [motion references and playback](../storyboard/references/action-direction.md#motion-references-and-playback). Supply `actionReview` with the observed zero-based `startFrame`, `changeFrame`, `reactionFrame`, both `mutedPlayback` and `soundPlayback` true, and concrete observations for `initiator`, `counterpart`, `weight`, `scale`, `camera` and `sound`. Use `verdict: "pass"` only on an acceptable take. For VFX shots, also inspect secondary light/shadow integration (cast light on faces, floor, and smoke rather than pasted-on glow), topology drift or boiling past 4 seconds, miniature scale illusions (shallow bokeh or fast debris on giant subjects), and garbled HUD/text. When a take has strong core combat motion but begins with a hesitant wind-up pose or ends with a post-impact freeze, trim the repeated opening wind-up and trailing freeze (`edit.in` / `edit.out`, cutting on active motion) instead of applying speed-up hacks. On a core choreography defect, report the frames and hold selection. Reviewing an alternate file requires new observations.
+
+Review competing performances with sound off first. Compare the start and end of each exchange against the same landmark. Record when the counterpart notices the change, whether the response carries into the next beat and any repeated reset. Explain a deliberate hold or comic pause using the story. Check native sound separately. Reaching the closing pose at the requested time alone does not establish a convincing performance.
 
 For a fictional fight, apply the playback checks in [fight staging](../storyboard/references/action-direction.md#stage-a-fictional-fight). Compare the take with the actual input pictures at the opening, main pose change and final pose. Watch the last two seconds for the intended hold or continuing character motion. On the first pass, check whether the event and response read with the sound muted. Then listen for effects relative to the visible event and inspect both sides of each cut for direction, pose and state changes.
 

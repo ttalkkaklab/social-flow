@@ -8,6 +8,8 @@ allowed-tools: ["mcp__social-flow__story_intensity_plan", "mcp__plugin_social-fl
 
 # Story · 스토리
 
+For any fiction pitch, cycle or rewrite, trace [what each character can know](../storyboard/references/story-knowledge.md) before drafting. Check who witnessed the cue, what they infer and what changes their next choice. Preserve the evidence in the synopsis and detailed story.
+
 For new fast serial fiction or a requested cycle limit, apply [story pacing](../storyboard/references/story-pacing.md) before locking dialogue. Compare a direct answer with a wish, a deflection and a silent choice. Carry the selected genre profile, performed turns and intended reinterpretations in `scenario-json.pacing`. Review the longest waits and supply the independent observations with the existing handoff.
 
 For pivotal choices, test the version without the setup first. Record what the person knows, how they learned it, what they just tried and what remains a guess in the [choice review](../storyboard/references/story-pacing.md#test-the-choice-before-writing-the-setup).

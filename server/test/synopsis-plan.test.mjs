@@ -80,9 +80,10 @@ test('a different sacrifice cannot inherit the selected synopsis revision', () =
   const selected = plan.savedSynopsis(document);
   const [opening,resolution] = selected.option.beats.map(row => row.quote);
   const detail = (first, last, anchors) => {
-    const contract = {primaryHookType:selected.option.primaryHookType, synopsisRevision:selected.revision,
-      synopsisBeatEvents:['fare','gift'], synopsisBeatAnchors:anchors, beats:[{events:[
-        {kind:'action',key:'fare',text:first},{kind:'action',key:'gift',requires:['fare'],text:last}]}]};
+    const contract = {...synopsisFixture().fiction,primaryHookType:selected.option.primaryHookType, synopsisRevision:selected.revision,
+      synopsisBeatEvents:['fare','gift'], synopsisBeatAnchors:anchors};
+    contract.beats[0].events[0].text=first;
+    contract.beats[0].events[1].text=last;
     return ['---','version: scenario-v2','direction: D1','---','```scenario-json',JSON.stringify(contract),'```'].join('\n');
   };
   assert.throws(() => plan.scenarioBeatKeys(selected,detail(opening,'A baker pawns his bicycle and walks home.',['One bus fare','walks home'])),
@@ -103,4 +104,33 @@ test('a translated shot needs the reader to compare the actual action and its pr
   for (const change of [{shotQuote:'The child gives it back.'},{sourceQuote:'A different action.'},{equivalent:false},{reason:''}]) {
     assert.throws(() => plan.requireAdaptationRead([row],[{...review,...change}]),/adaptation_mismatch/);
   }
+});
+
+test('the decision needs an earlier cue that reaches the same actor with the same certainty',()=>{
+  const {option,events,document,revision} = synopsisFixture();
+  const {knowledge} = option.reading;
+  for (const bad of [undefined,{...knowledge,beat:2,quote:'walks home'},{...knowledge,quote:'private notes'},
+    {...knowledge,unknown:knowledge.access},{...knowledge,access:'TBD'},{...knowledge,unknown:'unknown'},
+    {...knowledge,stance:'ordinary'}]) {
+    const result=plan.assessSynopsis({...option,reading:{...option.reading,knowledge:bad}});
+    assert.ok(result.findings.some(f=>f.code==='synopsis_knowledge'));
+  }
+  const archived={...option,reading:{...option.reading,knowledge:undefined}};
+  assert.ok(plan.assessSynopsis(archived,{archived:true}).presentation);
+  const chosen=plan.savedSynopsis(document);
+  const data={kind:'fiction',primaryHookType:option.primaryHookType,synopsisRevision:revision,
+    synopsisBeatEvents:['fare','gift'],beats:[{events}]};
+  const check=()=>plan.scenarioBeatKeys(chosen,['---','version: scenario-v2','direction: D1','---',
+    '```scenario-json',JSON.stringify(data),'```'].join('\n'));
+  const [cue,gift]=events;
+  assert.throws(check,/synopsis_knowledge_actor/);
+  cue.witnesses=['courier'];
+  gift.character='courier';
+  gift.knowledge={stance:'fact',unknown:knowledge.unknown,evidence:[{source:'fare',via:'seen',quote:cue.text}]};
+  assert.equal(check().length,2);
+  gift.knowledge.stance='hypothesis';
+  assert.throws(check,/synopsis_knowledge_actor/);
+  gift.knowledge.stance='fact';
+  gift.knowledge.evidence=[];
+  assert.throws(check,/synopsis_knowledge_changed/);
 });
