@@ -145,6 +145,19 @@ test('keep voice-only thoughts, distinguish owners sharing bytes and reject esca
   }
 });
 
+test('only current requests bind optics, once and before camera validation',t=>{
+  const {shot,args,save,run}=fixture(t);
+  shot.shot.depth={mode:'deep',planes:['the case','the door']};
+  const prompt=run().prompt.rendered;
+  assert.match(prompt,/Deep depth of field/);
+  assert.doesNotMatch(prepareFlow(args,false,true).units[0].prompt.rendered,/Deep depth of field/);
+  shot.videoDirection.prompt+=' '+prompt.match(/Deep depth of field[^.]+\./)[0];
+  save();
+  assert.equal(run().prompt.rendered.match(/Deep depth of field/g)?.length,1);
+  shot.shot.depth={mode:'shallow',focus:'the case. The camera quickly pushes in.'};
+  assert.ok(run().blockers.includes('scene_camera_conflict'));
+});
+
 test('a quiet insert in a staged scene keeps its own landing and timing in the Flow request', t=>{
   const {shot,scene,run}=fixture(t);
   scene.videoDirection.stagedAction=true;

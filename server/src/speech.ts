@@ -128,7 +128,8 @@ function bindGeneratedSoundtrack(scene: Record<string, unknown>, transition: str
       if (w.start < start-1e-6 || w.end > clipSeconds+0.001 || w.end > end+1e-6)
         throw new Error('observed_read_trim: keep the visible interval for '+w.momentId+' in this clip.');
     }
-    if (!windows.length && edit.out === undefined && Number(end) < clipSeconds-0.001)
+    if (!windows.length && scene.moments.some(m=>object(m).requiresRead || object(m).readWindow) &&
+        edit.out === undefined && end < clipSeconds-0.001)
       warnings.push('observed_read_unverified: check that the automatic cut keeps the last visible cue in this clip.');
   }
   if (typeof end !== 'number' || !Number.isFinite(end) || end <= start || end > clipSeconds + 0.001) return false;

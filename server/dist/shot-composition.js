@@ -465,7 +465,11 @@ export function compositionPreview(board, boardSha256, sceneNo, draft, timings, 
     const contract = reference('../../skills/storyboard/references/structure-contract.js');
     const video = reference('../../skills/storyboard/references/shot-video.js');
     video.assertVersion(board);
-    const notes = current && directory ? playbackNotes().receipt(directory, sceneNo).shots : {};
+    const receipt = current && directory ? playbackNotes().receipt(directory, sceneNo) : undefined;
+    if (receipt?.invalid)
+        issues.push({ level: 'warn', where: 'scene ' + sceneNo, code: 'observed_read_stale',
+            what: 'observed_read_stale: cannot read the scene playback notes. Recover the file before recording new observations.' });
+    const notes = receipt?.shots ?? {};
     if (current)
         for (const [index, card] of cards.entries()) {
             if (!video.isGeneratedShot(scene, card))

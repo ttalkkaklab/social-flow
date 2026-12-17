@@ -133587,7 +133587,7 @@ function cameraDetailConflict(words, shot, shared6 = false) {
 function landingExclusion(prose, landing, finalOnly = false) {
   const wordsOf = (s2) => " " + s2.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() + " ";
   if (!landing) return;
-  const visible = landing.split(/[.,;!?]/).filter((s2) => !/\b(?:out of (?:the )?frame|off[- ]?screen|not|no|without|exclude\w*|hidden|disappear\w*|exits?|leaves?)\b/i.test(s2));
+  const visible = landing.split(/[.,;!?]/).filter((s2) => !/\b(?:out of (?:the )?frame|off[- ]?screen|not|no|without|exclude\w*|hidden|disappear\w*|exits?|leaves?|gone|(?:has|have|had) left|left (?:the )?(?:room|shot|frame|scene)|left behind)\b/i.test(s2));
   for (const line of prose.split(/[.!?\n]/)) {
     if (!finalOnly && !/\b(?:end(?:s|ing)? (?:on|with|in)|final (?:composition|frame|view)|land(?:s|ing)? on|finish(?:es)? (?:on|with))\b/i.test(line)) continue;
     for (const clause of line.split(/\b(?:with|keeping|keep|and|while)\b|[,:;]/i)) {
@@ -135216,7 +135216,14 @@ function compositionPreview(board, boardSha256, sceneNo, draft, timings, directo
   const contract3 = reference("../../skills/storyboard/references/structure-contract.js");
   const video2 = reference("../../skills/storyboard/references/shot-video.js");
   video2.assertVersion(board);
-  const notes = current && directory4 ? playbackNotes().receipt(directory4, sceneNo).shots : {};
+  const receipt = current && directory4 ? playbackNotes().receipt(directory4, sceneNo) : void 0;
+  if (receipt?.invalid) issues.push({
+    level: "warn",
+    where: "scene " + sceneNo,
+    code: "observed_read_stale",
+    what: "observed_read_stale: cannot read the scene playback notes. Recover the file before recording new observations."
+  });
+  const notes = receipt?.shots ?? {};
   if (current) for (const [index, card] of cards.entries()) {
     if (!video2.isGeneratedShot(scene, card)) continue;
     for (const message of sizeAdvice(card)) issues.push({ level: "warn", code: "shot_size_intent", where: card.id ?? "new shot " + (index + 1), what: message });
@@ -136097,6 +136104,7 @@ function cameraReviewPacket(episode, board, sceneNo) {
   const coverage2 = cameraCoverage(board, scene, cards);
   const pictures = registeredPictures(episode, scene, cards, nextOpening, nextScene);
   const advice = [];
+  if (notes.invalid) advice.push("observed_read_stale: recover the unreadable scene playback notes before marking the clip.");
   const moments = load6("../../skills/storyboard/references/shot-moments.js");
   const views = load6("../../skills/storyboard/references/shot-view.js");
   for (const card of cards) {
@@ -136214,6 +136222,7 @@ var observation = external_exports.object({
 function recordObservation(episode, board, sceneNo, expectedRevision, input2, boardSha256) {
   const directory4 = join16(episode, "storyboard");
   const notes = playbackNotes().receipt(directory4, sceneNo);
+  if (notes.invalid) throw new Error("observed_read_stale: recover the unreadable playback notes before replacing them.");
   if (cameraReviewPacket(episode, board, sceneNo).revision !== expectedRevision)
     throw new Error("camera_review_stale: prepare the current scene before recording a viewing interval.");
   const card = board.SCENES?.find((c) => c.scene === sceneNo && c.id === input2.shotId);
@@ -157839,12 +157848,12 @@ function previewPrompt(card, scene, template, plan2, inputs2, turns, blockers, l
   const script = turns.map((t2) => t2.words);
   try {
     if (!plan2) throw new Error("camera_plan_unverified");
-    prompt = bindScenePrompt(scene, [card], plan2, template, legacy);
-    if (card.shot?.depth || card.shot?.techniques?.some((technique) => technique.id === "camera.rack-focus")) {
+    if (!legacy && (card.shot?.depth || card.shot?.techniques?.some((technique) => technique.id === "camera.rack-focus"))) {
       const { depthWords, focusWords } = shotVisualDirection(card);
-      const optics = [depthWords, focusWords].filter(Boolean).join(" ");
+      const optics = [depthWords, focusWords].filter((words) => words && !template.includes(words)).join(" ");
       if (optics) prompt += "\n" + optics;
     }
+    prompt = bindScenePrompt(scene, [card], plan2, prompt, legacy);
   } catch (e2) {
     blockers.add(code(e2, "prompt_camera_unverified"));
   }
@@ -171801,7 +171810,7 @@ function bindGeneratedSoundtrack(scene, transition, nextTransition, clipSeconds,
       if (w.start < start - 1e-6 || w.end > clipSeconds + 1e-3 || w.end > end + 1e-6)
         throw new Error("observed_read_trim: keep the visible interval for " + w.momentId + " in this clip.");
     }
-    if (!windows.length && edit2.out === void 0 && Number(end) < clipSeconds - 1e-3)
+    if (!windows.length && scene.moments.some((m2) => object7(m2).requiresRead || object7(m2).readWindow) && edit2.out === void 0 && end < clipSeconds - 1e-3)
       warnings.push("observed_read_unverified: check that the automatic cut keeps the last visible cue in this clip.");
   }
   if (typeof end !== "number" || !Number.isFinite(end) || end <= start || end > clipSeconds + 1e-3) return false;

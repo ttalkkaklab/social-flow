@@ -297,6 +297,9 @@ test('camera_move_overload and camera_landing_unpinned advise without blocking r
   card.moments[1].visible='The guard turns and exits through the door.';
   card.shot.cameraWork.end='The guard off-screen, Mira alone.';
   assert.doesNotMatch(prepare().cameraCoverage.routeProblems.join(),/shot_landing_conflict/);
+  card.shot.landing.subject='Mira, alone after the guard has gone';
+  card.shot.cameraWork.end='Mira alone, the guard out of frame.';
+  assert.doesNotMatch(prepare().cameraCoverage.routeProblems.join(),/shot_landing_conflict/);
   card.shot.cameraWork.end='The clerk out of frame.';
   card.shot.landing.subject="The clerk's hand";
   assert.doesNotMatch(prepare().cameraCoverage.routeProblems.join(),/shot_landing_conflict/);
@@ -361,4 +364,7 @@ test('the selected source has its own clock and a replacement invalidates its me
   assert.match(packet().cameraCoverage.routeProblems.join(),/moment_read_trim/);
   assert.match(packet().advice.join(),/observed_read_stale/);
   assert.ok(!preview().findings.some(f=>f.code==='observed_read_trim'));
+  writeFileSync(notes.receipt(directory,1).file,'null');
+  assert.match(packet().advice.join(),/observed_read_stale/);
+  assert.ok(preview().findings.some(f=>f.code==='observed_read_stale'));
 });

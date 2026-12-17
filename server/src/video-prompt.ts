@@ -326,7 +326,7 @@ export function cameraDetailConflict(words:string, shot:ShotCameraSetup, shared=
 export function landingExclusion(prose:string, landing:string, finalOnly=false) {
   const wordsOf = (s:string) => ' '+s.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()+' ';
   if (!landing) return;
-  const visible = landing.split(/[.,;!?]/).filter(s=>!/\b(?:out of (?:the )?frame|off[- ]?screen|not|no|without|exclude\w*|hidden|disappear\w*|exits?|leaves?)\b/i.test(s));
+  const visible = landing.split(/[.,;!?]/).filter(s=>!/\b(?:out of (?:the )?frame|off[- ]?screen|not|no|without|exclude\w*|hidden|disappear\w*|exits?|leaves?|gone|(?:has|have|had) left|left (?:the )?(?:room|shot|frame|scene)|left behind)\b/i.test(s));
   for (const line of prose.split(/[.!?\n]/)) {
     if (!finalOnly && !/\b(?:end(?:s|ing)? (?:on|with|in)|final (?:composition|frame|view)|land(?:s|ing)? on|finish(?:es)? (?:on|with))\b/i.test(line)) continue;
     for (const clause of line.split(/\b(?:with|keeping|keep|and|while)\b|[,:;]/i)) {

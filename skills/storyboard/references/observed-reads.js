@@ -13,7 +13,12 @@ function receipt(directory, sceneNo) {
     if (error.code === 'ENOENT') return {file,hash:null,shots:{}};
     throw error;
   }
-  return {file,hash:digest(raw),shots:JSON.parse(raw.toString('utf8'))};
+  const hash=digest(raw);
+  try {
+    const shots=JSON.parse(raw.toString('utf8'));
+    if (shots && typeof shots==='object' && !Array.isArray(shots)) return {file,hash,shots};
+  } catch { /* Report unreadable notes separately from missing notes. */ }
+  return {file,hash,shots:{},invalid:true};
 }
 function basis(card) {
   return digest(JSON.stringify([card.id,card.scene,card.moments?.map(m=>[m.id,m.beatKey,m.visible])]));

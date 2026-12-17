@@ -57332,7 +57332,7 @@ function bindGeneratedSoundtrack(scene, transition, nextTransition, clipSeconds,
       if (w.start < start - 1e-6 || w.end > clipSeconds + 1e-3 || w.end > end + 1e-6)
         throw new Error("observed_read_trim: keep the visible interval for " + w.momentId + " in this clip.");
     }
-    if (!windows.length && edit2.out === void 0 && Number(end) < clipSeconds - 1e-3)
+    if (!windows.length && scene.moments.some((m2) => object3(m2).requiresRead || object3(m2).readWindow) && edit2.out === void 0 && end < clipSeconds - 1e-3)
       warnings.push("observed_read_unverified: check that the automatic cut keeps the last visible cue in this clip.");
   }
   if (typeof end !== "number" || !Number.isFinite(end) || end <= start || end > clipSeconds + 1e-3) return false;

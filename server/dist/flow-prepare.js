@@ -101,13 +101,15 @@ function previewPrompt(card, scene, template, plan, inputs, turns, blockers, loc
     try {
         if (!plan)
             throw new Error('camera_plan_unverified');
-        prompt = bindScenePrompt(scene, [card], plan, template, legacy);
-        if (card.shot?.depth || card.shot?.techniques?.some(technique => technique.id === 'camera.rack-focus')) {
+        // Recovery must reproduce the exact previously signed prompt. New optics
+        // go through the same camera and spoken-turn checks as the authored text.
+        if (!legacy && (card.shot?.depth || card.shot?.techniques?.some(technique => technique.id === 'camera.rack-focus'))) {
             const { depthWords, focusWords } = shotVisualDirection(card);
-            const optics = [depthWords, focusWords].filter(Boolean).join(' ');
+            const optics = [depthWords, focusWords].filter(words => words && !template.includes(words)).join(' ');
             if (optics)
                 prompt += '\n' + optics;
         }
+        prompt = bindScenePrompt(scene, [card], plan, prompt, legacy);
     }
     catch (e) {
         blockers.add(code(e, 'prompt_camera_unverified'));
