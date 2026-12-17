@@ -467,7 +467,7 @@ test('staged Flow keeps pose stills local and supports storyImages and endFrame'
   const illustrated=await call('diff',{...settings,noPreviz:true,storyImages});
   assert.deepEqual(illustrated.items.map(a=>a.sha256),storyImages);
   assert.match(illustrated.prompt,/Dynamic, fast-paced action/);
-  assert.match(illustrated.prompt,/Drive fast, committed, overlapping momentum/);
+  assert.match(illustrated.prompt,/Respect the authored rhythm/);
   assert.doesNotMatch(illustrated.prompt,/\[\/?Storyboard camera\]/);
   assert.match(illustrated.prompt,/Image 2 \(continuity anchor\)/);
   assert.match(illustrated.prompt,/Then Image 2/);
@@ -543,4 +543,90 @@ test('a staged Flow draft carries confirmed standing scale and a new manifest fo
   const changed=await call('diff',scope);
   assert.match(changed.prompt,/partner 224 cm/);
   assert.notEqual(changed.manifest,plan.manifest);
+});
+
+test('Flow builds one performance from Start, with approximate action cues independent of editorial windows',async t=>{
+  const {call,shot,board,write}=await fixture(t);
+  const scene=board.STRUCTURE.scenes[0];
+  scene.videoDirection.actionPace='authored';
+  shot.duration=12;
+  shot.moments[0].actionCue={atSeconds:0,basisSeconds:12};
+  shot.moments[1].readWindow={start:1.35,end:6.9};
+  shot.moments[1].actionCue={atSeconds:3.5,response:'The rower leans back.',consequence:'The bow stays low.'};
+  shot.moments[2].actionCue={atSeconds:11};
+  const settings={...scope,mode:'frames',noPreviz:true,seconds:12};
+  const diff=()=>{write();return call('diff',settings);};
+  const original=await diff();
+  assert.deepEqual(original.blockers,[]);
+  assert.equal(original.items.length,1);
+  assert.match(original.prompt,/3\.5s[^]*It glides to the right\. The rower leans back\. The bow stays low\.[^]*11s[^]*A ripple reaches the shore\./);
+  assert.doesNotMatch(original.prompt,/1\.35|6\.9|Dynamic, fast-paced|zero pause/);
+  assert.equal(original.prompt.split('It glides to the right.').length,2);
+  shot.moments[1].actionCue.response='The rower looks up.';
+  assert.notEqual((await diff()).manifest,original.manifest);
+  shot.moments[2].actionCue.atSeconds=3;
+  assert.ok((await diff()).blockers.includes('action_cue_order'));
+  shot.moments[2].actionCue.atSeconds=12;
+  assert.ok((await diff()).blockers.includes('action_cue_duration'));
+  shot.moments[2].actionCue.atSeconds=11;
+  shot.videoDirection.prompt='0–4s: It moves.\n4–12s: It stops.';
+  assert.ok((await diff()).blockers.includes('action_timeline_conflict'));
+  shot.videoDirection.prompt='A 2–3 second pause. The clock reads "0-2s".';
+  assert.deepEqual((await diff()).blockers,[]);
+  shot.videoDirection.prompt='The rower looks up.';
+  assert.ok((await diff()).blockers.includes('action_repeated'));
+  shot.videoDirection.prompt='Lapping water.';
+  shot.moments[0].actionCue.basisSeconds=6;
+  assert.ok((await diff()).blockers.includes('action_cue_stale'));
+  shot.moments[0].actionCue.basisSeconds=12;
+  assert.ok((await call('diff',{...settings,seconds:13})).blockers.includes('action_cue_stale'));
+  delete shot.moments[1].actionCue;
+  assert.ok((await diff()).blockers.includes('action_cue_order'));
+  shot.videoDirection.prompt='0–4s: It moves.\n4–12s: It stops.';
+  delete shot.moments[0].actionCue;
+  delete shot.moments[2].actionCue;
+  scene.videoDirection.actionPace='continuous';
+  assert.ok((await diff()).blockers.includes('action_timeline_conflict'));
+});
+
+test('a structured shot owns its rhythm and permits a rounded Flow duration',async t=>{
+  const {call,shot,board,write}=await fixture(t);
+  shot.duration=5.5;
+  board.STRUCTURE.scenes[0].videoDirection.actionPace='continuous';
+  shot.moments[0].actionCue={atSeconds:0,basisSeconds:5.5};
+  shot.moments[1].actionCue={atSeconds:2};
+  shot.moments[2].actionCue={atSeconds:4};
+  write();
+  const plan=await call('diff',{...scope,seconds:6});
+  assert.deepEqual(plan.blockers,[]);
+  assert.doesNotMatch(plan.prompt,/fast-paced|zero pause/);
+  shot.videoDirection.prompt='Begin on {'+plan.items[0].uses[0].slot+'}.';
+  write();
+  assert.ok((await call('diff',{...scope,seconds:6})).blockers.includes('start_duplicate'));
+});
+
+test('a previously submitted Flow job recovers only the exact earlier manifest', async t=>{
+  const {call,shot,board,write,resultId}=await fixture(t);
+  const actions=(await import('../../skills/storyboard/references/action-exchanges.js')).default;
+  const original=actions.bindActionLead;
+  board.STRUCTURE.scenes[0].videoDirection.actionPace='continuous';
+  write();
+  try {
+    actions.bindActionLead=(s,p)=>original(s,p,true);
+    const plan=await call('diff',scope);
+    assert.match(plan.prompt,/zero pause/);
+    const settings={...scope,spaceId,rights:true,manifest:plan.manifest};
+    await call('sync',{...settings,images:plan.items.map(i=>i.sha256)});
+    const job=await call('draft',{...request,...settings});
+    await call('generate',{...request,planId:job.planId,confirmCharge:true,confirmDirect:true,maxCredits:12,maxTotalCredits:12});
+  } finally { actions.bindActionLead=original; }
+  assert.doesNotMatch((await call('diff',scope)).prompt,/zero pause/);
+  assert.equal((await call('observe',request)).phase,'candidate');
+  const text=shot.videoDirection.prompt;
+  shot.videoDirection.prompt='A different direction.';
+  write();
+  await assert.rejects(call('download',{...request,resultId}),/manifest_changed/);
+  shot.videoDirection.prompt=text;
+  write();
+  assert.equal((await call('download',{...request,resultId})).phase,'completed');
 });

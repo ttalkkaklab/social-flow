@@ -155,7 +155,7 @@ test('a quiet insert in a staged scene keeps its own landing and timing in the F
   shot.shot.landing={subject:'The brass latch',crop:'Close-up with both hinges visible.'};
   shot.videoDirection.prompt=action.actionLead(scene)+'\n'+shot.videoDirection.prompt;
   const unit=run();
-  assert.equal(unit.prompt.fastAction,false);
+  assert.equal(unit.authoredAction,true);
   assert.doesNotMatch(unit.prompt.rendered,/fast-paced|Relief after|courier has made/);
   assert.match(unit.prompt.rendered,/The brass latch.*both hinges/);
   shot.videoDirection.prompt+=' End on the empty lid with the latch out of frame.';

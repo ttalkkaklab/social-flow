@@ -267,6 +267,8 @@ findings before detailed shot work. Give the director the verified story and ass
 paths. Collect independent reviews from the read-only `storyboard-reviewer`.
 
 Save episode files under `data/<channel>/episodes/<topic>/`.
+Before choosing duration or camera movement, [write the performance](references/action-direction.md#write-the-performance-before-the-prompt). For staged interaction on a v2 board, use `moments[].actionCue` for the visible response and lasting consequence. If the shot grows longer, restage its events and update any authored timing. Do not lengthen a reaction just to fill the shot. For `action_gap` or `action_tempo_review`, read the flagged moment in context. Keep intentional holds and speed choices when the story calls for them.
+
 For a fight, chase, sports play or other staged contact, set `videoDirection.stagedAction: true` on the scene and plan each exchange in `pictureBeats` as a `start`, a `change` and a `reaction` beat with `action: {exchange, phase}`. On version 2, give each phase a distinct required picture in `moments` on the same shot when the camera continues within 14 seconds. Start a new shot at a real boundary. Legacy boards use a separate shot and opening picture for each phase. Set `videoDirection.stagedAction` to `false` for other scenes. Every new scene needs this decision. Read `storyboard_read.actionCoverage` for the shot and picture of every phase. Apply [fight staging](references/action-direction.md#stage-a-fictional-fight) when planning the action, reference pictures and camera.
 The review derives camera icons, cut connections and planned length bars from existing shot fields.
 For related cuts, use [shot continuity](references/shot-continuity.md): stage concrete

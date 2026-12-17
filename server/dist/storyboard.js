@@ -717,10 +717,11 @@ export function promptHolder(before, after, sceneNo, part) {
     const holder = part && part !== 'A' ? scene.parts?.[part.charCodeAt(0) - 66] : scene;
     return { scene, cards, holder, prior: holder && 'from' in holder ? previous?.parts?.find(p => p.from === holder.from) : previous };
 }
-export function bindScenePrompt(scene, cards, plan, prompt) {
+export function bindScenePrompt(scene, cards, plan, prompt, legacyPace = false) {
     if (plan.issue)
         throw new Error(plan.issue);
-    const draft = actionExchanges().bindPace(scene, cards, prompt);
+    const authored = cards.some(c => c.moments?.some(m => m.actionCue));
+    const draft = actionExchanges().bindActionLead(scene, prompt, legacyPace, authored, cards);
     const bound = sceneVideoDirectionSchema.shape.prompt.unwrap().parse(bindDraftCamera(draft, plan.shots));
     assertCameraPrompt(scene, cards, bound, plan.part);
     if (cards.length === 1 && cards[0].moments?.length)

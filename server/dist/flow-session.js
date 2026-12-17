@@ -134,9 +134,9 @@ function sheetPlan(files, state) {
     return { manifest: routingHash({ episode: files.base, binding, boardSha256, sheets }), items, characters: Object.values(state.characters ?? {}), voices: sheets.voices,
         issues: sheets.issues, destination: binding ? { project: binding.project, name: binding.name } : null };
 }
-function manifest(input, binding, state) {
+function manifest(input, binding, state, legacy = false) {
     const { episode, sceneNo, part, mode, aspect, resolution, seconds } = input;
-    const report = prepareFlow({ action: 'inspect', episode, sceneNo, part }, input.noPreviz === true && (mode === 'ingredients' || mode === 'frames'));
+    const report = prepareFlow({ action: 'inspect', episode, sceneNo, part }, input.noPreviz === true && (mode === 'ingredients' || mode === 'frames'), legacy);
     const images = new Map();
     const failures = new Set();
     const voices = [];
@@ -175,6 +175,8 @@ function manifest(input, binding, state) {
         failures.add('single_unit_required');
     if (report.savedSpeechEngine !== 'none')
         failures.add('native_speech_engine_required');
+    if (single?.actionBasis && seconds > Math.max(3, Math.ceil(single.actionBasis + (single.length?.handleSeconds ?? 0) - 1e-6)))
+        failures.add('action_cue_stale');
     const clock = single?.length;
     if (!clock || clock.handleSeconds === null)
         failures.add('duration_unverified');
@@ -274,8 +276,8 @@ function manifest(input, binding, state) {
     if (embedded.length)
         text = (hasEnd
             ? 'Animate directly from Start into End in one continuous real-time take. Only the existing subjects appear; keep their clothing, weapons, and environment unchanged.\n'
-            : prompt?.fastAction ? 'Begin on the supplied Start frame and immediately break into dynamic real-time motion. Only the existing subjects appear; keep their clothing, weapons, and environment unchanged.\n'
-                : 'Begin on the supplied Start frame. Preserve the subjects and setting and follow the timing of the described action.\n') + text;
+            : single?.authoredAction ? 'Begin on the supplied Start frame and follow the authored rhythm. Keep the existing subjects, clothing, props and environment unchanged.\n'
+                : 'Begin on the supplied Start frame and immediately break into dynamic real-time motion. Only the existing subjects appear; keep their clothing, weapons, and environment unchanged.\n') + text;
     else if (hasEnd)
         text = 'Animate directly from Start into End in one continuous real-time take.\n' + text;
     if (mode === 'ingredients' && prompt) {
@@ -292,9 +294,9 @@ function manifest(input, binding, state) {
                 failures.add('unmapped_reference');
             return items[ref] === motion ? 'Video 1' : 'Image ' + (ref + 1);
         }).join('').replace(/\[Storyboard camera\]\s*/g, '').replace(/\s*\[\/Storyboard camera\]/g, '').replace('Open on Start ', 'Open on Image 1 ').replace(/ {2,}/g, ' ');
-        text = [storyImages ? 'Use Images 1 through ' + storyImages.length + (prompt.fastAction
-                ? ' as visual continuity anchors in one continuous real-time action take. Drive fast, committed, overlapping momentum continuously through every beat.'
-                : ' as visual continuity anchors in one continuous take. Follow the timing of the described action.') : 'Use Image 1 as the composition guide. Preserve the following references in attachment order.',
+        const rhythm = legacy ? 'Drive fast, committed, overlapping momentum continuously through every beat.' :
+            'Respect the authored rhythm and carry each visible change into the next beat.';
+        text = [storyImages ? 'Use Images 1 through ' + storyImages.length + ' as visual continuity anchors in one continuous real-time action take. ' + rhythm : 'Use Image 1 as the composition guide. Preserve the following references in attachment order.',
             ...labels, body].join('\n');
     }
     const directions = input.voiceDirections;
@@ -323,6 +325,7 @@ function manifest(input, binding, state) {
     const revision = routingHash({ root: episode, binding, settings, ...(input.noPreviz ? { noPreviz: true } : {}), ...(endFrame ? { endFrame } : {}), source: report.inspectionSha256, text, ...(directions ? { directions } : {}), ...(embedded.length ? { openingContains: input.openingContains } : {}) });
     const plan = { ...(storyImages ? { storyImages } : {}), ...(endFrame ? { endFrame } : {}), manifest: revision, boardSha256: report.boardSha256, items, embedded, localGuides, refs, voices, settings, prompt: text,
         sourceShotIds: first.sourceIds, sourceBeatKeys: first.beatKeys,
+        ...(single?.actionDraftIssue ? { actionDraftIssue: single.actionDraftIssue } : {}),
         shotIds: first.shotIds, sceneNo: first.sceneNo, part: first.part, blockers: [...failures], turns: spoken,
         directions, destination: { project: binding.project, name: binding.name }, consent: directions ?
             'Send the approved images, voice descriptions and exact script. Samples stay local. Native speech may differ from the pinned voice.' : 'Only selected images and the displayed prompt. Voice samples stay local.' };
@@ -568,7 +571,13 @@ export async function flowSession(raw, drive = runEgo) {
         const { phase, planId, resultId, reason, output, ...signed } = job;
         check(job.source.episode === episode && job.source.requestId === job.requestId &&
             routingHash(signed) === planId && hex.safeParse(planId).success, 'plan_invalid');
-        const plan = manifest(job.source, binding, state);
+        // An in-flight job can predate action cues. Only recover its exact signed text.
+        // New submissions must always use the current compiler.
+        const current = manifest(job.source, binding, state);
+        const legacy = (input.action === 'observe' || input.action === 'download') && current.manifest !== job.manifest;
+        const plan = legacy ? manifest(job.source, binding, state, true) : current;
+        if (legacy)
+            check(plan.manifest === job.manifest, 'manifest_changed');
         const payload = { ...plan.settings, items: plan.items, prompt: plan.prompt, approved: job.proof, resultId: job.resultId };
         if (input.action === 'download') {
             check(job.phase === 'candidate' && job.resultId === input.resultId, 'result_unconfirmed');
@@ -583,7 +592,7 @@ export async function flowSession(raw, drive = runEgo) {
                     const digest = sha(fs.readFileSync(incoming));
                     await verifyMedia(plan, incoming);
                     check(!fs.existsSync(stop) && sha(fs.readFileSync(incoming)) === digest, 'transfer_changed');
-                    verifyPlan(manifest(job.source, binding, state), job.source);
+                    verifyPlan(manifest(job.source, binding, state, legacy), job.source);
                     atomicJson(target + '.download.json', { id: job.resultId, planId: job.planId, sha256: digest });
                     fs.linkSync(incoming, target);
                 }
