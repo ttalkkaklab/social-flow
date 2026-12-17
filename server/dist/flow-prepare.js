@@ -6,6 +6,7 @@ import { flowInputs, localSources } from './flow-inputs.js';
 import { bindScenePrompt, boardCameraDirections, readBoard } from './storyboard.js';
 import { actionDraftIssue, checkContinuousPrompt, checkOrderedStates, checkShotRun, guideHeading, orderedStates, shotComposition } from './shot-composition.js';
 import { promptSpans } from './scene-prompt.js';
+import { shotVisualDirection } from './video-prompt.js';
 import { pictureInputs } from './video-registry.js';
 const load = createRequire(import.meta.url);
 const inspect = z.object({
@@ -101,6 +102,12 @@ function previewPrompt(card, scene, template, plan, inputs, turns, blockers, loc
         if (!plan)
             throw new Error('camera_plan_unverified');
         prompt = bindScenePrompt(scene, [card], plan, template, legacy);
+        if (card.shot?.depth || card.shot?.techniques?.some(technique => technique.id === 'camera.rack-focus')) {
+            const { depthWords, focusWords } = shotVisualDirection(card);
+            const optics = [depthWords, focusWords].filter(Boolean).join(' ');
+            if (optics)
+                prompt += '\n' + optics;
+        }
     }
     catch (e) {
         blockers.add(code(e, 'prompt_camera_unverified'));

@@ -6,6 +6,7 @@ import { flowInputs, localSources } from './flow-inputs.js';
 import { bindScenePrompt, boardCameraDirections, readBoard, type Board, type Scene, type Shot } from './storyboard.js';
 import { actionDraftIssue, checkContinuousPrompt, checkOrderedStates, checkShotRun, guideHeading, orderedStates, shotComposition } from './shot-composition.js';
 import { promptSpans } from './scene-prompt.js';
+import { shotVisualDirection } from './video-prompt.js';
 import { pictureInputs } from './video-registry.js';
 import type { VideoState } from './video-state.js';
 
@@ -99,6 +100,11 @@ function previewPrompt(card:Shot, scene:Scene, template:string, plan:CameraPlan|
   try {
     if (!plan) throw new Error('camera_plan_unverified');
     prompt = bindScenePrompt(scene,[card],plan,template,legacy);
+    if (card.shot?.depth || card.shot?.techniques?.some(technique=>technique.id==='camera.rack-focus')) {
+      const {depthWords,focusWords} = shotVisualDirection(card);
+      const optics = [depthWords,focusWords].filter(Boolean).join(' ');
+      if (optics) prompt += '\n' + optics;
+    }
   } catch (e) { blockers.add(code(e,'prompt_camera_unverified')); }
   if (card.moments?.length) {
     try {

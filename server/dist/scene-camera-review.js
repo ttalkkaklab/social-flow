@@ -53,14 +53,14 @@ export function assertCameraPrompt(scene, cards, prompt, part = 'A') {
     assertCameraParagraphs(scene, members, prompt);
 }
 /** Compare the physical instructions that will reach each setup, before a provider assigns picture slots. */
-export function cameraDirectionProblem(scene, card, words, incoming = false) {
+export function cameraDirectionProblem(scene, card, words, incoming = false, shared = false) {
     const row = resolvedDirection(scene, [card]).shots[0].camera;
     if (!row?.planned || !words.trim())
         return;
     const stage = words.replace(/"[^"]*"|“[^”]*”|「[^」]*」/gu, ' ').trim();
     const directions = incoming ? stage.replace(/^(?:(?:hard |match )?cut (?:to|back to)|reverse (?:angle on|to))\s+/i, '') : stage;
     const { cutsWithinMove, cameraSetup } = load('../../skills/storyboard/references/scene-direction.js');
-    if (cameraDetailConflict(directions, cameraSetup(card, row)))
+    if (cameraDetailConflict(directions, cameraSetup(card, row), shared))
         return 'scene_camera_conflict: ' + card.id + ' conflicts with the speed or subject at the landing.';
     if (cameraDrift(directions, row.value) === 'contradicted' || row.route &&
         (/(?:^|[.!?]\s*)(?:remain|stay) (?:fixed|locked|static)\b/i.test(directions) || cutsWithinMove(directions)))
@@ -125,7 +125,7 @@ export function assertCameraParagraphs(scene, members, prompt) {
     for (const [i, words] of sections.entries()) {
         const card = members[i];
         const preamble = prompt.split(/^\s*(?:\[Shot \d+\]|Shot \d+:)/im)[0];
-        const problem = cameraDirectionProblem(scene, card, words, true) || (preamble !== prompt && cameraDirectionProblem(scene, card, preamble));
+        const problem = cameraDirectionProblem(scene, card, words, true) || (preamble !== prompt && cameraDirectionProblem(scene, card, preamble, false, members.length > 1));
         if (problem)
             throw new Error(problem);
         for (const token of words.matchAll(/\{([^{}]+)\.image\}/gu)) {
@@ -263,9 +263,15 @@ export function cameraReviewPacket(episode, board, sceneNo) {
     const moments = load('../../skills/storyboard/references/shot-moments.js');
     const views = load('../../skills/storyboard/references/shot-view.js');
     for (const card of cards) {
+        const depth = card.shot?.depth;
+        const mode = scene?.render?.mode ?? card.shot?.render?.mode;
+        if ((mode === 'generated_video' || mode === 'still_camera') && (card.shot?.feel || card.shot?.info) && !depth) {
+            advice.push('camera_depth_unset: ' + card.id + ' needs a sharp subject or planes that support its viewer response and discovery order.');
+        }
         if (scene && moments.composed(board) && card.moments?.length) {
             const planned = moments.attentionIssues(scene, card, board.STORY.language);
-            for (const issue of [...planned, ...landingIssues(card), ...observedReadIssues(join(episode, 'storyboard'), card, notes.shots[card.id ?? ''])]) {
+            const observed = observedReadIssues(join(episode, 'storyboard'), card, notes.shots[card.id ?? ''], planned);
+            for (const issue of [...planned, ...landingIssues(card), ...observed]) {
                 if (issue.level === 'bad')
                     (coverage.routeProblems ??= []).push(issue.what);
                 else
@@ -313,6 +319,7 @@ export function cameraReviewPacket(episode, board, sceneNo) {
         id: s.id ?? 'shot-' + (i + 1), action: s.summary ?? s.title, camera: s.visual?.camera, framing: s.shot?.size,
         feel: s.shot?.feel, info: s.shot?.info, why: s.shot?.why, angle: s.shot?.angle, observedReads: notes.shots[s.id ?? ''],
         arrangement: s.shot?.arrangement, cutRole: s.shot?.cutRole, landing: s.shot?.landing,
+        ...(s.shot?.depth ? { depth: s.shot.depth } : {}),
         // A reader sees what the take will read: on a shot-video board a shot's call takes its action from its states.
         ...(s.moments ? { moments: s.moments, boundaryBefore: s.boundaryBefore, duration: s.duration, edit: s.edit } : {}),
         techniques: s.shot?.techniques, performance: shotCard(s).performance, dialogue: s.narration?.map(n => [n.speaker, n.tts]),
@@ -376,7 +383,12 @@ export function recordSceneCameraReview(episode, board, sceneNo, expectedRevisio
         throw new Error('camera_review_coverage: cover exactly the shots in the prepared scene');
     // A single approval for several different discoveries hides which cue the reviewer saw.
     if (review.verdict === 'ready' && load('../../skills/storyboard/references/shot-moments.js').composed(board)) {
-        const intentions = new Map(packet.shots.map(s => [s.id, JSON.stringify([s.feel, s.info, s.landing])]));
+        const normalize = (value) => value?.normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' ').replace(/[.!?]+$/, '') || '';
+        const intentions = new Map(packet.shots.map(s => {
+            const info = normalize(s.info);
+            return [s.id, JSON.stringify([normalize(s.feel), info === normalize(s.camera?.view?.subject) ? '' : info,
+                    normalize(s.landing?.subject), normalize(s.landing?.crop)])];
+        }));
         for (const row of review.assessments) {
             if (new Set(row.shotIds.map(id => intentions.get(id))).size > 1)
                 throw new Error('camera_review_intent: give separate observations and alternatives for different viewer intentions.');

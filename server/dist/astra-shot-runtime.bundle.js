@@ -50190,7 +50190,8 @@ function shotVisualDirection(shot, concise = false) {
   const size = words.frameSizeWords(frame2.size, framingCamera, noPerson, frame2.cutRole) || !viewWords && frame2.crop || "", angle = words.ANGLE_WORDS[frame2.angle];
   const sizeWords = sentence(size || ""), angleWords = sentence(angle || "");
   const framing = sentence([concise ? size?.split(",")[0] : size, angle, ...directions().framingTerms(shot)].filter(Boolean).join(", "));
-  const depthWords = plan.depth ? sentence(contract2.depthText(plan.depth)) : "";
+  const depth = plan.depth ? contract2.depthText(plan.depth) : "";
+  const depthWords = sentence(depth && rack ? "Opening focus. " + depth : depth);
   const other = picked.filter((t2) => t2.entry && ["camera", "framing"].includes(t2.entry.category) && !t2.entry.fields.movement && !t2.entry.fields.focus && !t2.entry.fields.size && !t2.entry.fields.angle && !(viewWords && t2.entry.fields.viewpoint));
   const accentWords = other.map((t2) => sentence(t2.entry.fields.accent && t2.entry.prompt ? t2.entry.prompt.replace("{cue}", t2.on || t2.entry.fields.cue) : t2.entry.instruction));
   const openingView = [
@@ -57262,17 +57263,13 @@ function bindGeneratedSoundtrack(scene, transition, nextTransition, clipSeconds,
   const visual = object3(scene.visual);
   if (!clipSeconds || edit2.pre || edit2.post || visual.slide || visual.reuse !== void 0 || object3(visual.video).groupPlan || scene.type === "broll" || scene.type === "outro" || carry.test(transition) || carry.test(nextTransition) || transition.startsWith("dip") && edit2.pre !== 0) return false;
   const start = Number(edit2.in ?? 0);
-  let end = edit2.out ?? (typeof scene.duration === "number" ? start + scene.duration : clipSeconds);
+  const end = edit2.out ?? (typeof scene.duration === "number" ? start + scene.duration : clipSeconds);
   if (Array.isArray(scene.moments) && scene.moments.length && typeof end === "number") {
     const read = typeof scene.scene === "number" && typeof scene.id === "string" ? playbackNotes().receipt(directory, scene.scene).shots[scene.id] : void 0;
     const windows = playbackNotes().intervals(scene, read, videoSha256) ?? [];
     for (const w of windows) {
-      if (w.start < start - 1e-6 || w.end > clipSeconds + 1e-3 || edit2.out !== void 0 && w.end > Number(edit2.out) + 1e-6)
+      if (w.start < start - 1e-6 || w.end > clipSeconds + 1e-3 || w.end > end + 1e-6)
         throw new Error("observed_read_trim: keep the visible interval for " + w.momentId + " in this clip.");
-      if (edit2.out === void 0 && w.end > Number(end)) {
-        end = w.end;
-        warnings.push("observed_read_preserved: extended the automatic cut to keep " + w.momentId + ". Check the next shot.");
-      }
     }
     if (!windows.length && edit2.out === void 0 && Number(end) < clipSeconds - 1e-3)
       warnings.push("observed_read_unverified: check that the automatic cut keeps the last visible cue in this clip.");

@@ -102,18 +102,14 @@ function bindGeneratedSoundtrack(scene, transition, nextTransition, clipSeconds,
         (transition.startsWith('dip') && edit.pre !== 0))
         return false;
     const start = Number(edit.in ?? 0);
-    let end = edit.out ?? (typeof scene.duration === 'number' ? start + scene.duration : clipSeconds);
+    const end = edit.out ?? (typeof scene.duration === 'number' ? start + scene.duration : clipSeconds);
     if (Array.isArray(scene.moments) && scene.moments.length && typeof end === 'number') {
         const read = typeof scene.scene === 'number' && typeof scene.id === 'string'
             ? playbackNotes().receipt(directory, scene.scene).shots[scene.id] : undefined;
         const windows = playbackNotes().intervals(scene, read, videoSha256) ?? [];
         for (const w of windows) {
-            if (w.start < start - 1e-6 || w.end > clipSeconds + 0.001 || (edit.out !== undefined && w.end > Number(edit.out) + 1e-6))
+            if (w.start < start - 1e-6 || w.end > clipSeconds + 0.001 || w.end > end + 1e-6)
                 throw new Error('observed_read_trim: keep the visible interval for ' + w.momentId + ' in this clip.');
-            if (edit.out === undefined && w.end > Number(end)) {
-                end = w.end;
-                warnings.push('observed_read_preserved: extended the automatic cut to keep ' + w.momentId + '. Check the next shot.');
-            }
         }
         if (!windows.length && edit.out === undefined && Number(end) < clipSeconds - 0.001)
             warnings.push('observed_read_unverified: check that the automatic cut keeps the last visible cue in this clip.');

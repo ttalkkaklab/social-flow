@@ -25,6 +25,8 @@ function intervals(card, note, sha256) {
       Number.isFinite(w.start) && Number.isFinite(w.end) && w.start>=0 && w.end>w.start)) return note.windows;
 }
 function lost(card, windows) {
-  return windows.filter(w=>w.start < (card.edit?.in ?? 0)-1e-6 || w.end > (card.edit?.out ?? Infinity)+1e-6);
+  const start = card.edit?.in ?? 0;
+  const end = card.edit?.out ?? (Number.isFinite(card.duration) ? start+card.duration : undefined);
+  return windows.filter(w=>w.start < start-1e-6 || (end!==undefined && w.end > end+1e-6));
 }
 module.exports = {receipt,basis,intervals,lost};

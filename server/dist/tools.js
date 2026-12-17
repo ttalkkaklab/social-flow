@@ -717,7 +717,7 @@ const compositionInput = (() => {
 })();
 const depthInput = (() => {
     try {
-        return { type: 'object', additionalProperties: true, description: 'Optional depth and readable-plane plan. The skill guides artistic choices.' };
+        return { type: 'object', additionalProperties: true, description: 'Optical depth chosen from feel, info and the staged distances. Name the sharp subject (shallow) or list the simultaneously sharp planes front to back (deep). Use reason for the intended discovery or reaction.' };
     }
     catch {
         return { type: 'object', description: 'Depth contract unavailable: restore skills/storyboard/references/structure-contract.js' };
@@ -4756,6 +4756,8 @@ Returns: the file written or not, counts, and findings (! violation · warning).
 For motion_html, use shots[].motionGraphic for each shot’s design. Choose the medium with storyboard_scene. Read shot-view.md and storyboard_read.techniqueCatalog for the visible subject, crop, viewpoint and reason.
 
 Set feel (viewer response) and info (discovery). Set view with subject, crop, mode and reason. Give why for size and view.reason for viewpoint. Missing reasons are advisory. Use landing for the final subject and crop. Subject and crop are English provider text. This view supersedes old opening framing, rear/pov flags and viewpoint/framing techniques in the image and video prompts. Left/right name the visible side of the subject; angle separately controls height. Set subjectId for a blocked actor or set object; ots also needs a different viewerId, pov only viewerId (what it sees stays in subject when no id stands for it). Built-set body inserts/ecu need target with the actual staged world point and vertical span; objects use their subjectId. Use storyboard_apply for blocking and closing camera endpoints.
+
+Use feel, info and staged distances to choose which subjects read together. For a rack focus, match depth.focus to focus.from and give focus.to and focus.on in English.
 
 Size is distance (els … ecu). Record single/two/three/group in arrangement and insert/reaction/cutaway in cutRole. Set size and view.crop together when changing the crop. Person shots keep anatomical size boundaries even with a view; set view.subjectType to object or detail when the subject is a prop or body detail despite a character being in the cast. Explicit contradictory crop declarations fail image planning with shot_framing_conflict. Composition labels two/three/ots/pov/back/cutaway/reaction carry no crop; new boards use a distance with view. The catalogue includes guidance for adjacent shots and vertical framing.
 

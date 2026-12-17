@@ -174,6 +174,9 @@ test('compare a repeated move with its planned pace and visible landing',()=>{
   assert.throws(()=>bind('End on the empty palm with the coin out of frame.'),/scene_camera_conflict.*landing/);
   assert.doesNotThrow(()=>bind('She quickly pushes in the drawer. Start with the coin out of frame. End on the coin.'));
   assert.doesNotThrow(()=>bind('She says "The camera quickly pushes in."'));
+  assert.doesNotThrow(()=>bindDraftCamera('The camera quickly pushes in.',[{movement:'dolly in',speed:'slow',speedRamp:true}]));
+  assert.doesNotThrow(()=>bindDraftCamera('End on the hand with the coin out of frame.\n[Shot 1]\nShe looks down.\n[Shot 2]\nShe nods.',
+    [{movement:'static',end:'The coin in the palm.'},{movement:'static',end:'The empty hand.'}]));
 });
 
 test('cameraDrift names a hand-written prompt that drops or locks the board move', async () => {

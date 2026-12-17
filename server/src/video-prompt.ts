@@ -297,7 +297,7 @@ export function cameraPromptSections(prompt: string, shotCount: number, includeS
 }
 
 export type ShotCameraSetup = {shotId?:string; movement:string|null; technique?:string; cue?:string; target?:string;
-  path?:string; end?:string; landing?:string; speed?:string; amplitude?:string; scale?:number; wording?:string};
+  path?:string; end?:string; landing?:string; speed?:string; speedRamp?:boolean; amplitude?:string; scale?:number; wording?:string};
 
 // Only paired, standalone annotations belong to the storyboard writer.
 const boundCameraLine = /^[ \t]*\[Storyboard camera\] [^\r\n]* \[\/Storyboard camera\][ \t]*\r?$/m;
@@ -310,30 +310,31 @@ export function withoutOpeningCamera(section:string) {
 
 // Compare camera clauses only. The actor can hurry during a slow push and the subject
 // can change during a reveal. Only a stated exclusion at the landing contradicts it.
-export function cameraDetailConflict(words:string, shot:ShotCameraSetup) {
+export function cameraDetailConflict(words:string, shot:ShotCameraSetup, shared=false) {
   const prose = words.replace(/"[^"]*"|“[^”]*”|「[^」]*」/gu,' ');
   const speed = shot.amplitude==='micro' ? 'slow' : shot.speed;
-  if (speed==='slow' || speed==='fast') {
+  if (!shot.speedRamp && (speed==='slow' || speed==='fast')) {
     for (const instruction of cameraPredicates(prose)) {
       if (cameraNegated.test(instruction) || !moveFamily(instruction)) continue;
       const pace = /^(?:the )?(?:camera[: ]+)?(?:then )?(slowly|quickly|rapidly|fast)\b/i.exec(instruction);
       if (pace && (pace[1].toLowerCase()==='slowly') !== (speed==='slow')) return 'speed';
     }
   }
-  return landingExclusion(prose,cameraLanding(shot));
+  if (!shared) return landingExclusion(prose,cameraLanding(shot));
 }
 
 export function landingExclusion(prose:string, landing:string, finalOnly=false) {
   const wordsOf = (s:string) => ' '+s.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()+' ';
   if (!landing) return;
-  const visible = landing.split(/[.,;!?]/).filter(s=>!/\b(?:out of (?:the )?frame|off[- ]?screen|not|no|without|exclude\w*|hidden|disappear\w*|leaves?)\b/i.test(s));
+  const visible = landing.split(/[.,;!?]/).filter(s=>!/\b(?:out of (?:the )?frame|off[- ]?screen|not|no|without|exclude\w*|hidden|disappear\w*|exits?|leaves?)\b/i.test(s));
   for (const line of prose.split(/[.!?\n]/)) {
     if (!finalOnly && !/\b(?:end(?:s|ing)? (?:on|with|in)|final (?:composition|frame|view)|land(?:s|ing)? on|finish(?:es)? (?:on|with))\b/i.test(line)) continue;
     for (const clause of line.split(/\b(?:with|keeping|keep|and|while)\b|[,:;]/i)) {
       const match = /^\s*(?:the )?([a-z'-]+(?: [a-z'-]+){0,4}?)\s+(?:(?:is|stays?|remains?) )?(?:out of (?:the )?frame|off[- ]?screen)\b/i.exec(clause);
       if (!match) continue;
       const subject = wordsOf(match[1]);
-      if (visible.some(s=>wordsOf(s).includes(subject))) return 'landing';
+      // A visible hand or reflection can belong to somebody outside the frame.
+      if (visible.some(s=>wordsOf(s.replace(/\b[\w-]+['’]s\s+/gi,' ')).includes(subject))) return 'landing';
     }
   }
 }
@@ -351,7 +352,7 @@ export function bindDraftCamera(prompt:string, shots:ShotCameraSetup[]) {
     const body = withoutOpeningCamera(section);
     if (!shot.movement) return body;
     const movement = shot.technique && directions().movement(shot.technique) || shot.movement;
-    const conflict = cameraDetailConflict(body,shot) ?? cameraDetailConflict(preamble,shot);
+    const conflict = cameraDetailConflict(body,shot) ?? cameraDetailConflict(preamble,shot,shots.length>1);
     if (conflict) throw new Error('scene_camera_conflict: '+shot.shotId+' contradicts the planned '+conflict+'.');
     if (cameraDrift(body,movement) === 'contradicted' || cameraDrift(preamble,movement) === 'contradicted')
       throw new Error('scene_camera_conflict: shot ' + (index+1) + ' (' + shot.shotId + ') calls for ' + movement + '.');
@@ -535,7 +536,8 @@ export function shotVisualDirection(shot: Record<string, unknown>, concise = fal
   const size = words.frameSizeWords(frame.size, framingCamera, noPerson, frame.cutRole) || (!viewWords && frame.crop) || '', angle = words.ANGLE_WORDS[frame.angle];
   const sizeWords = sentence(size || ''), angleWords = sentence(angle || '');
   const framing = sentence([concise ? size?.split(',')[0] : size, angle, ...directions().framingTerms(shot)].filter(Boolean).join(', '));
-  const depthWords = plan.depth ? sentence(contract.depthText(plan.depth)) : '';
+  const depth = plan.depth ? contract.depthText(plan.depth) : '';
+  const depthWords = sentence(depth && rack ? 'Opening focus. ' + depth : depth);
   // Viewpoint and framing techniques were previously displayed as icons but omitted from shot_prompt.
   const other = picked.filter(t => t.entry && ['camera', 'framing'].includes(t.entry.category) &&
     !t.entry.fields.movement && !t.entry.fields.focus && !t.entry.fields.size && !t.entry.fields.angle && !(viewWords && t.entry.fields.viewpoint));

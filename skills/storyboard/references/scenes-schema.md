@@ -2133,6 +2133,8 @@ The shared geography lives in `directionDefaults.continuity`. A local prop or ac
 
 A scene can set `directionDefaults.depthPolicy` and `lensPolicy`. A photographic shot names its actual sharp subject in `depth.focus` for shallow focus or lists the sharp planes front to back in `depth.planes` for deep focus. Two people at the same distance can share a shallow plane. `reads` is an optional editorial count. Flat graphics can omit optical direction. A still-camera focus mask uses shallow focus.
 
+Choose the shot's depth from `feel`, `info` and the staged distances. For suspense where the viewer sees a threat before the character does, keep the character in the foreground and the doorway in the background readable together. For suspense where the discovery is shared, open with the character's eyes sharp and the doorway soft. Move focus to the doorway when the character turns at the latch click, then hold long enough to read what appeared. If an unoccupied chair carries the feeling of loss, keep it readable with the character. If a small reaction carries the feeling, let the surroundings soften. Put the concrete viewing reason in `depth.reason` and include the sharp subjects in the opening or landing image direction.
+
 Use `shot_icons.focus` for the initial subject, destination and trigger of a focus pull. `shot_icons.optics` can record focal length in millimetres, aperture as an f-number and focus distance in metres. Use `directionDefaults.soundPerspective` for the scene and `shot_icons.soundPerspective` for a shot adjustment, stored in `sound.perspective`. Legacy `depth.sound` is read as a listening choice.
 
 ### Axis crossings and 30° coverage

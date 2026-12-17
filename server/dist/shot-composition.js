@@ -33,7 +33,9 @@ export function selectedSourceMatches(directory, card, expected) {
         const part = JSON.parse(readFileSync(manifest, 'utf8')).parts[card.scene + '-' + card.id];
         if (part.status !== 'selected' || part.shotIds?.length !== 1 || part.shotIds[0] !== card.id)
             return false;
-        const source = part.delivery?.clip ? part.delivery : part;
+        if (part.selection === 'edit' || part.finalEdit)
+            return false;
+        const source = part;
         if (source.sha256 !== expected || !source.clip)
             return false;
         const file = realpathSync(join(root, source.clip));
@@ -60,22 +62,27 @@ export function landingIssues(card) {
     if (!work || !('end' in work) || !work.end)
         return [];
     const end = work.end;
-    const pictures = [card.shot?.landing?.subject, card.moments?.at(-1)?.visible,
+    const pictures = [card.shot?.landing?.subject,
         ...(card.visual?.guideFrames ?? []).filter(g => g.cameraAnchor === 'end').map(g => g.picture)];
     if (!pictures.some(picture => picture && landingExclusion(end, picture, true)))
         return [];
     const where = card.id ?? 'new shot';
-    return [{ level: 'bad', code: 'shot_landing_conflict', where,
-            what: 'shot_landing_conflict: ' + where + ' excludes a subject shown in the final moment or composition. Reconcile cameraWork.end and the final picture.' }];
+    return [{ level: card.shot?.landing ? 'bad' : 'warn', code: 'shot_landing_conflict', where,
+            what: 'shot_landing_conflict: ' + where + ' excludes a subject shown in the final composition. Reconcile cameraWork.end and the final picture.' }];
 }
 export const playbackNotes = () => reference('../../skills/storyboard/references/observed-reads.js');
-export function observedReadIssues(directory, card, read) {
+export function observedReadIssues(directory, card, read, planned) {
     if (!directory || !read)
         return [];
     const where = card.id ?? 'new shot';
     const windows = playbackNotes().intervals(card, read, read.mediaSha256);
     if (!windows || !selectedSourceMatches(directory, card, read.mediaSha256))
         return [{ level: 'warn', code: 'observed_read_stale', where, what: 'observed_read_stale: ' + where + ' recheck the selected clip, visible cue and current hash.' }];
+    // A readable interval from this exact take supersedes its rehearsal timing for trim review.
+    for (const issue of planned) {
+        if (issue.where === where && issue.code === 'moment_read_trim' && windows.some(w => w.momentId === issue.momentId))
+            issue.level = 'warn';
+    }
     return playbackNotes().lost(card, windows).map(({ momentId, start, end }) => ({
         level: 'bad', code: 'observed_read_trim', where, momentId,
         what: 'observed_read_trim: ' + where + ' needs ' + momentId + ' from ' + start + 's to ' + end + 's in the selected clip. Check the cut and the next shot.'
@@ -462,7 +469,7 @@ export function compositionPreview(board, boardSha256, sceneNo, draft, timings, 
         for (const [index, card] of cards.entries()) {
             if (!video.isGeneratedShot(scene, card))
                 continue;
-            issues.push(...landingIssues(card), ...observedReadIssues(directory, card, notes[card.id ?? '']));
+            issues.push(...landingIssues(card), ...observedReadIssues(directory, card, notes[card.id ?? ''], issues));
             const boundary = contract.shotBoundaryFinding(board, card, index, !!draft);
             const speaker = contract.shotSpeakerFinding(board, card, index);
             if (boundary)

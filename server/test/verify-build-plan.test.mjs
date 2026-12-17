@@ -111,6 +111,9 @@ test('card assembly honors the selected scene once across observed source interv
    windows:[{momentId:'end',start:1,end:1.2}]}}));
  const single={pins:[{...item,source:realpathSync(source),shotIds:['a']}],videoWarningsApproved:true};
  assert.throws(()=>verifyManifest(work,board,shots,undefined,single),/observed_read_trim/);
+ delete card.edit.out;
+ card.duration=1;
+ assert.throws(()=>verifyManifest(work,board,shots,undefined,single),/observed_read_trim/);
  card.edit.out=1.2;
  assert.equal(verifyManifest(work,board,shots,undefined,single)[source],hash);
  card.edit.out=1;

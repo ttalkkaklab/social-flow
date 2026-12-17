@@ -87,7 +87,7 @@ function framingConflicts(size,view,scene='',noPerson=false) {
     // In scene prose only a leading shot declaration is a second camera instruction.
     // "She examines a full-body portrait" must not be mistaken for a camera crop.
     if(field==='scene'&&!/^\s*(?:(?:a|an|the)\s+)?(?:extreme |medium |big |tight |wide |full |close[- ]up|head[- ]to[- ]toe|waist[- ]up|chest[- ]up)/i.test(sentence))continue;
-    const label=field==='view.crop' && sentence.match(/^\s*(els|ls|ws|fs|mfs|ms|mcu|cu|ecu|choker|insert)\s+(?:view|shot|framing|crop)\b/i);
+    const label=field==='view.crop' && sentence.match(/^\s*(els|ls|ws|fs|mfs|ms|mcu|cu|ecu|choker)\s+(?:view|shot|framing|crop)\b/i);
     if(label) {
       const code=label[1].toLowerCase(), stated=aliases[code]||code;
       if(stated!==chosen&&!(chosen==='insert'&&['cu','ecu'].includes(stated)))out.push(field+' says '+label[1]+' but shot.size is '+size);

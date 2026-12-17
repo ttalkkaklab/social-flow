@@ -96167,6 +96167,7 @@ var require_scene_direction = __commonJS({
           if (text5(value3)) setup[key] = value3;
         }
         if (Number.isFinite(details?.scale)) setup.scale = details.scale;
+        if (card.shot?.techniques?.some((t2) => t2.id === "camera.speed-ramp")) setup.speedRamp = true;
         const landing = card.shot?.landing;
         if (landing?.subject && landing.crop)
           setup.landing = landing.subject + " \u2014 " + landing.crop;
@@ -101179,7 +101180,7 @@ var require_shot_video = __commonJS({
         const version3 = board?.STORY?.shotVideoVersion;
         if (version3 !== void 0 && !isShotVideo(board)) throw new Error("shot_video_version: unsupported shot video version " + version3);
       }
-      const SCENE_SHARED_KEYS = ["stagedAction", "actionPace", "sound", "dialogueVoice", "fps"];
+      const SCENE_SHARED_KEYS = ["stagedAction", "sound", "dialogueVoice", "fps"];
       const SCENE_CALL_KEYS = ["prompt", "durationSeconds", "h3Pacing", "referenceContinuity", "keyframes", "oneTake", "audio", "sourceVideoPath", "motionReferencePaths", "action", "camera"];
       const SHOT_CALL_KEYS = ["prompt", "emotion", "sound", "motionReferencePaths"];
       const CAMERA_ROWS = ["cameraMoves", "cameraHolds", "cameraRest", "camera"];
@@ -101237,11 +101238,9 @@ var require_shot_video = __commonJS({
         const design = statedStates(card), own = card.videoDirection ?? {};
         const stated = hasAllStates(card), seconds2 = callSeconds(card, language, scene);
         const emotion = card.visual?.camera?.view?.subject ?? design.action;
-        const staged = card.moments && scene.pictureBeats?.some((b) => b.action) ? moments.phases(scene, card).length > 0 : void 0;
         return {
           ...Object.fromEntries(Object.entries(scene.videoDirection ?? {}).filter(([key]) => SCENE_SHARED_KEYS.includes(key))),
-          ...staged === void 0 ? {} : { stagedAction: staged },
-          ...staged === false || scene.videoDirection?.actionKind === "stillness" ? { actionPace: "authored" } : {},
+          ...card.moments ? { stagedAction: moments.phases(scene, card).length > 0 } : {},
           ...emotion ? { emotion } : {},
           ...stated ? { referenceContinuity: {
             opening: design.before,
@@ -101907,7 +101906,7 @@ var require_shot_view = __commonJS({
       for (const [field2, text5] of parts) for (const sentence2 of text5.split(/[.!?;]\s*/)) {
         if (/\b(?:no|not|without|never|avoid)\b/i.test(sentence2)) continue;
         if (field2 === "scene" && !/^\s*(?:(?:a|an|the)\s+)?(?:extreme |medium |big |tight |wide |full |close[- ]up|head[- ]to[- ]toe|waist[- ]up|chest[- ]up)/i.test(sentence2)) continue;
-        const label = field2 === "view.crop" && sentence2.match(/^\s*(els|ls|ws|fs|mfs|ms|mcu|cu|ecu|choker|insert)\s+(?:view|shot|framing|crop)\b/i);
+        const label = field2 === "view.crop" && sentence2.match(/^\s*(els|ls|ws|fs|mfs|ms|mcu|cu|ecu|choker)\s+(?:view|shot|framing|crop)\b/i);
         if (label) {
           const code2 = label[1].toLowerCase(), stated = aliases[code2] || code2;
           if (stated !== chosen && !(chosen === "insert" && ["cu", "ecu"].includes(stated))) out.push(field2 + " says " + label[1] + " but shot.size is " + size2);
@@ -133469,29 +133468,29 @@ function withoutOpeningCamera(section) {
   const match2 = boundCameraLine.exec(body);
   return match2?.index === 0 ? body.slice(match2[0].length).trimStart() : body;
 }
-function cameraDetailConflict(words, shot) {
+function cameraDetailConflict(words, shot, shared6 = false) {
   const prose = words.replace(/"[^"]*"|“[^”]*”|「[^」]*」/gu, " ");
   const speed = shot.amplitude === "micro" ? "slow" : shot.speed;
-  if (speed === "slow" || speed === "fast") {
+  if (!shot.speedRamp && (speed === "slow" || speed === "fast")) {
     for (const instruction of cameraPredicates(prose)) {
       if (cameraNegated.test(instruction) || !moveFamily(instruction)) continue;
       const pace = /^(?:the )?(?:camera[: ]+)?(?:then )?(slowly|quickly|rapidly|fast)\b/i.exec(instruction);
       if (pace && pace[1].toLowerCase() === "slowly" !== (speed === "slow")) return "speed";
     }
   }
-  return landingExclusion(prose, cameraLanding(shot));
+  if (!shared6) return landingExclusion(prose, cameraLanding(shot));
 }
 function landingExclusion(prose, landing, finalOnly = false) {
   const wordsOf = (s2) => " " + s2.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() + " ";
   if (!landing) return;
-  const visible = landing.split(/[.,;!?]/).filter((s2) => !/\b(?:out of (?:the )?frame|off[- ]?screen|not|no|without|exclude\w*|hidden|disappear\w*|leaves?)\b/i.test(s2));
+  const visible = landing.split(/[.,;!?]/).filter((s2) => !/\b(?:out of (?:the )?frame|off[- ]?screen|not|no|without|exclude\w*|hidden|disappear\w*|exits?|leaves?)\b/i.test(s2));
   for (const line of prose.split(/[.!?\n]/)) {
     if (!finalOnly && !/\b(?:end(?:s|ing)? (?:on|with|in)|final (?:composition|frame|view)|land(?:s|ing)? on|finish(?:es)? (?:on|with))\b/i.test(line)) continue;
     for (const clause of line.split(/\b(?:with|keeping|keep|and|while)\b|[,:;]/i)) {
       const match2 = /^\s*(?:the )?([a-z'-]+(?: [a-z'-]+){0,4}?)\s+(?:(?:is|stays?|remains?) )?(?:out of (?:the )?frame|off[- ]?screen)\b/i.exec(clause);
       if (!match2) continue;
       const subject2 = wordsOf(match2[1]);
-      if (visible.some((s2) => wordsOf(s2).includes(subject2))) return "landing";
+      if (visible.some((s2) => wordsOf(s2.replace(/\b[\w-]+['’]s\s+/gi, " ")).includes(subject2))) return "landing";
     }
   }
 }
@@ -133506,7 +133505,7 @@ function bindDraftCamera(prompt, shots) {
     const body = withoutOpeningCamera(section);
     if (!shot.movement) return body;
     const movement = shot.technique && directions().movement(shot.technique) || shot.movement;
-    const conflict = cameraDetailConflict(body, shot) ?? cameraDetailConflict(preamble, shot);
+    const conflict = cameraDetailConflict(body, shot) ?? cameraDetailConflict(preamble, shot, shots.length > 1);
     if (conflict) throw new Error("scene_camera_conflict: " + shot.shotId + " contradicts the planned " + conflict + ".");
     if (cameraDrift(body, movement) === "contradicted" || cameraDrift(preamble, movement) === "contradicted")
       throw new Error("scene_camera_conflict: shot " + (index + 1) + " (" + shot.shotId + ") calls for " + movement + ".");
@@ -133677,7 +133676,8 @@ function shotVisualDirection(shot, concise = false) {
   const size2 = words.frameSizeWords(frame2.size, framingCamera, noPerson, frame2.cutRole) || !viewWords && frame2.crop || "", angle = words.ANGLE_WORDS[frame2.angle];
   const sizeWords = sentence(size2 || ""), angleWords = sentence(angle || "");
   const framing = sentence([concise ? size2?.split(",")[0] : size2, angle, ...directions().framingTerms(shot)].filter(Boolean).join(", "));
-  const depthWords = plan2.depth ? sentence(contract3.depthText(plan2.depth)) : "";
+  const depth = plan2.depth ? contract3.depthText(plan2.depth) : "";
+  const depthWords = sentence(depth && rack ? "Opening focus. " + depth : depth);
   const other = picked.filter((t2) => t2.entry && ["camera", "framing"].includes(t2.entry.category) && !t2.entry.fields.movement && !t2.entry.fields.focus && !t2.entry.fields.size && !t2.entry.fields.angle && !(viewWords && t2.entry.fields.viewpoint));
   const accentWords = other.map((t2) => sentence(t2.entry.fields.accent && t2.entry.prompt ? t2.entry.prompt.replace("{cue}", t2.on || t2.entry.fields.cue) : t2.entry.instruction));
   const openingView = [
@@ -134715,7 +134715,8 @@ function selectedSourceMatches(directory4, card, expected) {
     if (!manifest3.startsWith(root + sep)) return false;
     const part = JSON.parse(readFileSync17(manifest3, "utf8")).parts[card.scene + "-" + card.id];
     if (part.status !== "selected" || part.shotIds?.length !== 1 || part.shotIds[0] !== card.id) return false;
-    const source3 = part.delivery?.clip ? part.delivery : part;
+    if (part.selection === "edit" || part.finalEdit) return false;
+    const source3 = part;
     if (source3.sha256 !== expected || !source3.clip) return false;
     const file3 = realpathSync3(join15(root, source3.clip));
     if (!file3.startsWith(root + sep) || !statSync9(file3).isFile()) return false;
@@ -134738,25 +134739,28 @@ function landingIssues(card) {
   const end = work.end;
   const pictures = [
     card.shot?.landing?.subject,
-    card.moments?.at(-1)?.visible,
     ...(card.visual?.guideFrames ?? []).filter((g) => g.cameraAnchor === "end").map((g) => g.picture)
   ];
   if (!pictures.some((picture2) => picture2 && landingExclusion(end, picture2, true))) return [];
   const where = card.id ?? "new shot";
   return [{
-    level: "bad",
+    level: card.shot?.landing ? "bad" : "warn",
     code: "shot_landing_conflict",
     where,
-    what: "shot_landing_conflict: " + where + " excludes a subject shown in the final moment or composition. Reconcile cameraWork.end and the final picture."
+    what: "shot_landing_conflict: " + where + " excludes a subject shown in the final composition. Reconcile cameraWork.end and the final picture."
   }];
 }
 var playbackNotes = () => reference("../../skills/storyboard/references/observed-reads.js");
-function observedReadIssues(directory4, card, read3) {
+function observedReadIssues(directory4, card, read3, planned) {
   if (!directory4 || !read3) return [];
   const where = card.id ?? "new shot";
   const windows = playbackNotes().intervals(card, read3, read3.mediaSha256);
   if (!windows || !selectedSourceMatches(directory4, card, read3.mediaSha256))
     return [{ level: "warn", code: "observed_read_stale", where, what: "observed_read_stale: " + where + " recheck the selected clip, visible cue and current hash." }];
+  for (const issue2 of planned) {
+    if (issue2.where === where && issue2.code === "moment_read_trim" && windows.some((w) => w.momentId === issue2.momentId))
+      issue2.level = "warn";
+  }
   return playbackNotes().lost(card, windows).map(({ momentId, start, end }) => ({
     level: "bad",
     code: "observed_read_trim",
@@ -135111,7 +135115,7 @@ function compositionPreview(board, boardSha256, sceneNo, draft, timings, directo
   const notes = current && directory4 ? playbackNotes().receipt(directory4, sceneNo).shots : {};
   if (current) for (const [index, card] of cards.entries()) {
     if (!video2.isGeneratedShot(scene, card)) continue;
-    issues.push(...landingIssues(card), ...observedReadIssues(directory4, card, notes[card.id ?? ""]));
+    issues.push(...landingIssues(card), ...observedReadIssues(directory4, card, notes[card.id ?? ""], issues));
     const boundary = contract3.shotBoundaryFinding(board, card, index, !!draft);
     const speaker = contract3.shotSpeakerFinding(board, card, index);
     if (boundary) issues.push(boundary);
@@ -135782,13 +135786,13 @@ function assertCameraPrompt(scene, cards, prompt, part = "A") {
   const members = ids2 ? cards.filter((card) => card.id && ids2.includes(card.id)) : cards;
   assertCameraParagraphs(scene, members, prompt);
 }
-function cameraDirectionProblem(scene, card, words, incoming = false) {
+function cameraDirectionProblem(scene, card, words, incoming = false, shared6 = false) {
   const row = resolvedDirection(scene, [card]).shots[0].camera;
   if (!row?.planned || !words.trim()) return;
   const stage3 = words.replace(/"[^"]*"|“[^”]*”|「[^」]*」/gu, " ").trim();
   const directions3 = incoming ? stage3.replace(/^(?:(?:hard |match )?cut (?:to|back to)|reverse (?:angle on|to))\s+/i, "") : stage3;
   const { cutsWithinMove, cameraSetup } = load6("../../skills/storyboard/references/scene-direction.js");
-  if (cameraDetailConflict(directions3, cameraSetup(card, row)))
+  if (cameraDetailConflict(directions3, cameraSetup(card, row), shared6))
     return "scene_camera_conflict: " + card.id + " conflicts with the speed or subject at the landing.";
   if (cameraDrift(directions3, row.value) === "contradicted" || row.route && (/(?:^|[.!?]\s*)(?:remain|stay) (?:fixed|locked|static)\b/i.test(directions3) || cutsWithinMove(directions3)))
     return "scene_camera_conflict: " + card.id + " needs one setup following its scene camera plan. Put an edit at a shot boundary.";
@@ -135861,7 +135865,7 @@ function assertCameraParagraphs(scene, members, prompt) {
   for (const [i2, words] of sections.entries()) {
     const card = members[i2];
     const preamble = prompt.split(/^\s*(?:\[Shot \d+\]|Shot \d+:)/im)[0];
-    const problem = cameraDirectionProblem(scene, card, words, true) || preamble !== prompt && cameraDirectionProblem(scene, card, preamble);
+    const problem = cameraDirectionProblem(scene, card, words, true) || preamble !== prompt && cameraDirectionProblem(scene, card, preamble, false, members.length > 1);
     if (problem) throw new Error(problem);
     for (const token of words.matchAll(/\{([^{}]+)\.image\}/gu)) {
       const source3 = members.find((other) => other.id !== card.id && other.visual?.guideFrames?.some((guide, index) => guide.cameraAnchor && token[1] === other.id + "-guide-" + (index + 1)));
@@ -135989,9 +135993,15 @@ function cameraReviewPacket(episode, board, sceneNo) {
   const moments = load6("../../skills/storyboard/references/shot-moments.js");
   const views = load6("../../skills/storyboard/references/shot-view.js");
   for (const card of cards) {
+    const depth = card.shot?.depth;
+    const mode = scene?.render?.mode ?? card.shot?.render?.mode;
+    if ((mode === "generated_video" || mode === "still_camera") && (card.shot?.feel || card.shot?.info) && !depth) {
+      advice.push("camera_depth_unset: " + card.id + " needs a sharp subject or planes that support its viewer response and discovery order.");
+    }
     if (scene && moments.composed(board) && card.moments?.length) {
       const planned = moments.attentionIssues(scene, card, board.STORY.language);
-      for (const issue2 of [...planned, ...landingIssues(card), ...observedReadIssues(join16(episode, "storyboard"), card, notes.shots[card.id ?? ""])]) {
+      const observed = observedReadIssues(join16(episode, "storyboard"), card, notes.shots[card.id ?? ""], planned);
+      for (const issue2 of [...planned, ...landingIssues(card), ...observed]) {
         if (issue2.level === "bad") (coverage2.routeProblems ??= []).push(issue2.what);
         else advice.push(issue2.what);
       }
@@ -136044,6 +136054,7 @@ function cameraReviewPacket(episode, board, sceneNo) {
     arrangement: s2.shot?.arrangement,
     cutRole: s2.shot?.cutRole,
     landing: s2.shot?.landing,
+    ...s2.shot?.depth ? { depth: s2.shot.depth } : {},
     // A reader sees what the take will read: on a shot-video board a shot's call takes its action from its states.
     ...s2.moments ? { moments: s2.moments, boundaryBefore: s2.boundaryBefore, duration: s2.duration, edit: s2.edit } : {},
     techniques: s2.shot?.techniques,
@@ -136129,7 +136140,16 @@ function recordSceneCameraReview(episode, board, sceneNo, expectedRevision, inpu
   if (assessed.size !== ids2.size || [...ids2].some((id4) => !assessed.has(id4)))
     throw new Error("camera_review_coverage: cover exactly the shots in the prepared scene");
   if (review2.verdict === "ready" && load6("../../skills/storyboard/references/shot-moments.js").composed(board)) {
-    const intentions = new Map(packet.shots.map((s2) => [s2.id, JSON.stringify([s2.feel, s2.info, s2.landing])]));
+    const normalize2 = (value2) => value2?.normalize("NFC").trim().toLowerCase().replace(/\s+/g, " ").replace(/[.!?]+$/, "") || "";
+    const intentions = new Map(packet.shots.map((s2) => {
+      const info = normalize2(s2.info);
+      return [s2.id, JSON.stringify([
+        normalize2(s2.feel),
+        info === normalize2(s2.camera?.view?.subject) ? "" : info,
+        normalize2(s2.landing?.subject),
+        normalize2(s2.landing?.crop)
+      ])];
+    }));
     for (const row of review2.assessments) {
       if (new Set(row.shotIds.map((id4) => intentions.get(id4))).size > 1)
         throw new Error("camera_review_intent: give separate observations and alternatives for different viewer intentions.");
@@ -155126,7 +155146,7 @@ var episodeAuthoringTools = [
   authoringTool("shot_composition_preview", "Preview continuous shots", "Inspect an existing scene or preview its complete ordered draft without writing. Group visible moments by camera run up to 14 seconds. Send a ready proposalId and the same draft to storyboard_shot.", compositionPreviewSchema, previewShotComposition),
   authoringTool("story_read", "Read episode story", "Read the five storyStages, episode synopsis, detailed story and their revision hashes. Inspect knowledge for the evidence behind each character\u2019s decisions. Read promiseCoverage for the question, performed evidence and open series questions. Show synopsisPresentation for a reviewed synopsis. Use synopsisFindings to repair a draft.", episodeSchema, readStory),
   authoringTool("story_write", "Write episode story", "Before writing prose, save storyStages alone with expectedStoryStagesSha256 (null for a new plan). Then save the synopsis or detail against the returned stage file hash. For fiction mark character access and uncertainty on performed events. Inspect story_read.knowledge. For fast fiction include scenario-json.pacing. Resolve story_read.pacing findings with the writer before handoff. Use detail.lineEdit with 1-based beat and event positions, the current hashes and the replacement text.", storyWrite, writeStory),
-  authoringTool("scene_camera_review", "Review scene camera direction", "Prepare one scene for independent camera review or record the decision against its revision. Give separate observations and alternatives for different viewer intentions. Cover all parts before authoring prompts.", cameraReview, reviewCamera),
+  authoringTool("scene_camera_review", "Review scene camera direction", "Prepare one scene for independent camera review or record the decision against its revision. Give separate observations and alternatives for different viewer intentions. Cover all parts before authoring prompts. Use observe to save measured playback intervals without rewriting the board.", cameraReview, reviewCamera),
   authoringTool("prompt_read", "Read episode prompts", "Read image drafts, video prompts and revisions. For videoPromptScope=shot (STORY.shotVideoVersion 1 or 2), videoPrompts lists one row per generated shot with its shot ID in part. Only scene_or_part boards share a prompt across a scene or part. Match sceneNo and part to videoCameraPlans for holds, cues, paths and landings. sceneCameraRanges gives inclusive storyboard shot numbers. cameraPromptIssue identifies missing or conflicting directions.", episodeSchema, readPrompts),
   authoringTool("prompt_write", "Write episode prompts", "Save image and video drafts against the reviewed board and refresh its existing review page. Copy sceneNo and part from prompt_read.videoPrompts. For videoPromptScope=shot every video prompt requires a shot ID in part (scene_shot_required). Save its opening image under shot_reference and later images by guideFrame. The Prompt tab shows generation text and history. A reviewWarning means the save succeeded and the display needs a refresh.", promptWrite, writePrompts),
   authoringTool(
@@ -157698,6 +157718,11 @@ function previewPrompt(card, scene, template, plan2, inputs2, turns, blockers, l
   try {
     if (!plan2) throw new Error("camera_plan_unverified");
     prompt = bindScenePrompt(scene, [card], plan2, template, legacy);
+    if (card.shot?.depth || card.shot?.techniques?.some((technique) => technique.id === "camera.rack-focus")) {
+      const { depthWords, focusWords } = shotVisualDirection(card);
+      const optics = [depthWords, focusWords].filter(Boolean).join(" ");
+      if (optics) prompt += "\n" + optics;
+    }
   } catch (e2) {
     blockers.add(code(e2, "prompt_camera_unverified"));
   }
@@ -164282,7 +164307,7 @@ var compositionInput = (() => {
 })();
 var depthInput = (() => {
   try {
-    return { type: "object", additionalProperties: true, description: "Optional depth and readable-plane plan. The skill guides artistic choices." };
+    return { type: "object", additionalProperties: true, description: "Optical depth chosen from feel, info and the staged distances. Name the sharp subject (shallow) or list the simultaneously sharp planes front to back (deep). Use reason for the intended discovery or reaction." };
   } catch {
     return { type: "object", description: "Depth contract unavailable: restore skills/storyboard/references/structure-contract.js" };
   }
@@ -168509,6 +168534,8 @@ For motion_html, use shots[].motionGraphic for each shot\u2019s design. Choose t
 
 Set feel (viewer response) and info (discovery). Set view with subject, crop, mode and reason. Give why for size and view.reason for viewpoint. Missing reasons are advisory. Use landing for the final subject and crop. Subject and crop are English provider text. This view supersedes old opening framing, rear/pov flags and viewpoint/framing techniques in the image and video prompts. Left/right name the visible side of the subject; angle separately controls height. Set subjectId for a blocked actor or set object; ots also needs a different viewerId, pov only viewerId (what it sees stays in subject when no id stands for it). Built-set body inserts/ecu need target with the actual staged world point and vertical span; objects use their subjectId. Use storyboard_apply for blocking and closing camera endpoints.
 
+Use feel, info and staged distances to choose which subjects read together. For a rack focus, match depth.focus to focus.from and give focus.to and focus.on in English.
+
 Size is distance (els \u2026 ecu). Record single/two/three/group in arrangement and insert/reaction/cutaway in cutRole. Set size and view.crop together when changing the crop. Person shots keep anatomical size boundaries even with a view; set view.subjectType to object or detail when the subject is a prop or body detail despite a character being in the cast. Explicit contradictory crop declarations fail image planning with shot_framing_conflict. Composition labels two/three/ots/pov/back/cutaway/reaction carry no crop; new boards use a distance with view. The catalogue includes guidance for adjacent shots and vertical framing.
 
 Set move per shot on shotVideoVersion 1 or 2. Only scene-owned cameras use directionDefaults.cameraMoves. On still_camera, move is a still effect. Legacy shot moves synchronize visual.camera.movement. Route changes drop the old route's movement. A different move replaces its speed, extent, target, cue and landing. Reapplying the same move keeps the supplied details. Video moves take slow/steady/fast and an English target; rack focus takes English from/to subjects. accents lays camera.speed-ramp or camera.impact-shake over the move, each with the English moment it fires on; they reach the video prompt as one sentence each, and a hero landing is camera.static + angle ground + an impact shake on the landing. A new size without why drops the old why. A still hold is deliberate, not an unset move.
@@ -171643,17 +171670,13 @@ function bindGeneratedSoundtrack(scene, transition, nextTransition, clipSeconds,
   const visual = object7(scene.visual);
   if (!clipSeconds || edit2.pre || edit2.post || visual.slide || visual.reuse !== void 0 || object7(visual.video).groupPlan || scene.type === "broll" || scene.type === "outro" || carry.test(transition) || carry.test(nextTransition) || transition.startsWith("dip") && edit2.pre !== 0) return false;
   const start = Number(edit2.in ?? 0);
-  let end = edit2.out ?? (typeof scene.duration === "number" ? start + scene.duration : clipSeconds);
+  const end = edit2.out ?? (typeof scene.duration === "number" ? start + scene.duration : clipSeconds);
   if (Array.isArray(scene.moments) && scene.moments.length && typeof end === "number") {
     const read3 = typeof scene.scene === "number" && typeof scene.id === "string" ? playbackNotes().receipt(directory4, scene.scene).shots[scene.id] : void 0;
     const windows = playbackNotes().intervals(scene, read3, videoSha256) ?? [];
     for (const w of windows) {
-      if (w.start < start - 1e-6 || w.end > clipSeconds + 1e-3 || edit2.out !== void 0 && w.end > Number(edit2.out) + 1e-6)
+      if (w.start < start - 1e-6 || w.end > clipSeconds + 1e-3 || w.end > end + 1e-6)
         throw new Error("observed_read_trim: keep the visible interval for " + w.momentId + " in this clip.");
-      if (edit2.out === void 0 && w.end > Number(end)) {
-        end = w.end;
-        warnings.push("observed_read_preserved: extended the automatic cut to keep " + w.momentId + ". Check the next shot.");
-      }
     }
     if (!windows.length && edit2.out === void 0 && Number(end) < clipSeconds - 1e-3)
       warnings.push("observed_read_unverified: check that the automatic cut keeps the last visible cue in this clip.");

@@ -120,8 +120,8 @@ test('a speechless replacement binds audible effects and reports missing or sile
    mediaSha256:createHash('sha256').update(readFileSync(withAudio)).digest('hex'),
    windows:[{momentId:'last',start:0.2,end:0.25}]}}));
  save(observed);
- assert.match(attach(withAudio).plan.warnings.join(),/observed_read_preserved/);
- assert.equal(read().SCENES[0].edit.out,0.25);
+ assert.throws(()=>attach(withAudio),/observed_read_trim/);
+ assert.equal(read().SCENES[0].edit,undefined);
  card.edit={out:0.2};
  save(observed);
  assert.throws(()=>attach(withAudio),/observed_read_trim/);
