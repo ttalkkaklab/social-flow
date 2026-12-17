@@ -833,10 +833,12 @@ export function bindScenePrompt(scene:Scene, cards:Shot[], plan:CameraPart, prom
 export function readStoryboard(args: z.infer<typeof storyboardReadSchema>): Record<string, unknown> {
   const { win, file, sha256 } = readBoard(args.path);
   const {sceneCameraRanges, videoPromptScope} = boardCameraDirections(win);
-  // The direction plan alone, small enough to read whole: no tree, catalogue or review context.
+  const {pacing,knowledge} = episodePerformance(dirname(file),win);
+  const storyCycles = loadFromHere(join(REFERENCES_DIR,'story-cycles.js')).readCycles(dirname(file),win,pacing);
+  // The direction plan omits the production tree, catalogue and review context.
   if (args.level === 'direction') {
     const sceneExits = contract().sceneEditReview(win, undefined, placedJoinAudio(win,dirname(file)));
-    return {file, sha256, format:String(win.FORMAT ?? 'shorts-9x16'), direction:shotDirection().facts(win), videoPromptScope, sceneCameraRanges, sceneExits, sceneExitFindings:contract().sceneEditFindings(sceneExits)};
+    return {file, sha256, storyCycles, format:String(win.FORMAT ?? 'shorts-9x16'), direction:shotDirection().facts(win), videoPromptScope, sceneCameraRanges, sceneExits, sceneExitFindings:contract().sceneEditFindings(sceneExits)};
   }
   const result = contract().outline(win, args.level);
   result.videoPromptScope = videoPromptScope;
@@ -949,7 +951,7 @@ export function readStoryboard(args: z.infer<typeof storyboardReadSchema>): Reco
     guideCoverage(board: Board, directory: string): unknown;
   }).guideCoverage(win, dirname(file));
   result.scenarioContinuity = scenarioContinuity(file, win);
-  const {pacing,knowledge} = episodePerformance(dirname(file),win);
+  result.storyCycles = storyCycles;
   if (pacing) result.pacing = pacing;
   if (knowledge) result.knowledge = knowledge;
   result.boundaryReview = boundaryReview(win, result.playback as Array<{ no: number }>, result.videoTiming, sceneTimings, dirname(file));

@@ -8,6 +8,33 @@ Edit only `<title>` and the marked `SB_DOC` metadata block. Scene data stays in
 
 The episode detail opens on Story, with the five story properties first, followed by the synopsis and detailed scenario. Storyboard shows the directed shots, frames, dialogue, playback and take status. Keep all image and video prompt text, including submitted requests and revision comparisons, in Prompt. On a shot-video board, give each shot its own prompt card and navigation link in playback order. Put its image drafts, guides and video request together and link back to that shot. Older boards that render a scene or part in one call keep the shared prompt on one card for that call. Glossary stays available from every stage and includes all supported visual styles. Floating review buttons follow Story → Storyboard → Prompts. Offline navigation remembers the reader’s place in the browser. The production workflow records authoring handoffs on disk. Older exports and local callers can load the shared authoring module through [episode-authoring.js](episode-authoring.js).
 
+## Direct every board as episode → cycles → shots
+
+Define a cycle by the choice that changes what can happen next. A location change or a model call never sets its boundary. For a factual piece, follow the presenter's question, competing explanations, observed result, revised judgment, decision and consequence. Keep the audience text free of the director's answers.
+
+Save `story-cycles.json` alongside `scenes.js` after assigning persistent shot IDs. Read `storyboard_read.storyCycles` before revising. Send the complete versioned document using the command below with the board's `sha256` and `storyCycles.sha256`. Recheck after every insertion, move, split or deletion. An example for a three-shot story follows.
+
+```json
+{"version":1,"cycles":[{
+  "id":"C01","title":"A light under the door","actor":"Mina","phase":"plan",
+  "shotIds":["s0001","s0002","s0003"],
+  "goal":{"text":"Get the letter back before her father wakes.","shots":["s0001"]},
+  "attempt":{"text":"She eases the key around in the lock.","shots":["s0001"]},
+  "discovery":{"text":"A strip of light appears under the door.","shots":["s0002"]},
+  "judgment":{"text":"Her hand stops. Someone is awake.","shots":["s0002"]},
+  "choice":{"text":"She slips the key into her pocket and knocks.","shots":["s0003"]},
+  "consequence":{"text":"Her father calls her by name.","shots":["s0003"]}
+}]}
+```
+
+Each cycle has a stable unique ID, title, actor and ordered shot IDs. Optional `phase` is `plan` or `edit`. Each of the six entries cites one or more shots in that cycle. A single shot can show several changes. Include each shot exactly once in playback order, including inserts at their playback position. Keep the channel outro separate. Inventory the visible or audible evidence before deciding a cycle works. Read the consequence into the next goal.
+
+`judgment` belongs to the character. Record what the audience should feel in each `shot.feel` and what they learn in `shot.info`. Carry both into shot size, movement, depth and the speed of the move. The viewer may fear a trap while the character feels relief.
+
+The review links each step to the live shot, with its own viewer intent and a return link. Older boards get provisional groups from supported pacing turns where possible. Missing evidence stays visibly unwritten. A stale file leaves the shots accessible in a draft group until the director repairs membership. Production notes, shared takes and old scene bookmarks remain in a disclosure. Keep existing sequence, scene and part IDs for media and prompt compatibility.
+
+## Refresh and revise
+
 Create or refresh the review with the bundled script:
 
 ```bash
@@ -20,7 +47,7 @@ When revising an existing board, apply the scene changes with `storyboard_apply`
 saved SHA with `storyboard_read`. For companion document edits, use the installed plugin's [document revision command](revise-story-documents.js)
 before refreshing the HTML. Run `node "$CLAUDE_PLUGIN_ROOT/skills/storyboard/references/revise-story-documents.js" "<episodeDir>/storyboard" request.json`.
 The request has an `expectedStoryboardSha256` and a `documents` array. Each entry takes a `name`
-(`story-stages.json`, `synopsis.md`, `scenario.md`, `storyboard.md`, `script.md` or `review-localization.json`), its current
+(`story-stages.json`, `story-cycles.json`, `synopsis.md`, `scenario.md`, `storyboard.md`, `script.md` or `review-localization.json`), its current
 `expectedSha256` (or `null` for a new document), and the full authored UTF-8 `content` as a string.
 Before scenes.js exists, use `expectedStoryboardSha256:null` for the synopsis and detailed scenario.
 Save the five properties in a separate write before submitting prose. Pass the stage file’s current SHA as `expectedStoryStagesSha256` for synopsis and scenario writes. When a writer saves a scenario, also pass `expectedSynopsisSha256` from the draft they read. A changed draft returns `head_moved` before any file is written. When saving both documents together, use the previous synopsis hash or `null` if it is new.
@@ -62,18 +89,18 @@ as missing; `SB_DOC.assetSheetNotes` supplies explicit not-applicable reasons. C
 
 The review uses a light Liquid Glass navigation layer, bundled Inter/Pretendard/
 regional Noto Sans, a 240px desktop navigation column and
-shot-first reading order. Below 1024px navigation moves above the document. Frames
+cycle and shot reading order. Below 1024px navigation moves above the document. Frames
 and dialogue precede camera details; checks and costs stay reachable from the audit
 shortcut. Print expands the review disclosures. Preserve all metadata, previews,
-checks and event handlers when changing layout. The sticky navigator links to each scene and shows its shots grouped by generation part. Selecting a scene, part or shot opens its card. Scrolling updates the current scene and shot.
+checks and event handlers when changing layout. The sticky navigator follows the current cycle and shows its shots. A link to a shot opens the cycle that owns it.
 
 Set `SB_DOC.reviewNumbering` to `"playback"` in the editable metadata when the review should follow viewing order. Scene badges, links, part letters and the Prompts tab then follow the cards from scene 1. Each heading shows its episode shot numbers. A shared channel outro has its own link after the last scene. Production tools still use the original scene number in `data-production-scene` and the stable shot ID in `data-shot-id`. Keep these keys for takes, notes and media. Without this setting the page retains its production numbering.
 
 To feature an edit of individually selected shot videos, save `SB_DOC.scenePlayback[sceneNo]` in scenes.js with the local `path`, its `sha256`, the ordered `shots` and their corresponding `sourceSha256` values. The scene can also show a `label` and `durationSeconds`. Export checks the file and each selection. After a shot changes, the scene falls back to its shot videos until the edit matches again.
 
-Render every generation part as a full scene card at the same level. Keep the scene number and append the part letter, such as `3A` and `3B`. A shot-video board (`STORY.shotVideoVersion`) has no parts: each scene is one card and each generated shot is its own call. Put the heading, video previews and tabs for settings, camera direction and audio inside one border. Show the selected final at its usual size on the left. Use its highest verified delivery. Until a final is available, show the latest playable take. The thumbnail strip on the right includes every recorded take for that part, newest first. Clicking either preview opens the same video dialog. Mark the final selection on its thumbnail. Show the actual playback width and height on the main preview, each thumbnail and the dialog. Include locally available H3 upscales in the strip when their receipts link them to a listed source. A historical whole-scene edit appears once in the first part's strip. For footage made outside the router, `SB_DOC.sceneTakeHistory` maps a scene or part key such as `"3-B"` to relative clip paths or records with `clip`, optional `label`, `createdAt`, `native` and original `shots`. Retain the shot IDs to keep archived takes on the correct card when a part boundary moves. A recorded completion or creation time takes precedence over the file modification time.
+Keep generation parts in the production disclosure and link back to the cycle’s shots. Keep the scene number and append the part letter, such as `3A` and `3B`. A shot-video board (`STORY.shotVideoVersion`) uses a separate call for each generated shot by default. Put the heading, video previews and tabs for settings, camera direction and audio inside one border. Show the selected final at its usual size on the left. Use its highest verified delivery. Until a final is available, show the latest playable take. The thumbnail strip on the right includes every recorded take for that part, newest first. Clicking either preview opens the same video dialog. Mark the final selection on its thumbnail. Show the actual playback width and height on the main preview, each thumbnail and the dialog. Include locally available H3 upscales in the strip when their receipts link them to a listed source. A historical whole-scene edit appears once in the first part's strip. For footage made outside the router, `SB_DOC.sceneTakeHistory` maps a scene or part key such as `"3-B"` to relative clip paths or records with `clip`, optional `label`, `createdAt`, `native` and original `shots`. Retain the shot IDs to keep archived takes on the correct card when a part boundary moves. A recorded completion or creation time takes precedence over the file modification time.
 
-Each card owns its cast, frames and shot list. For legacy calls use the boundaries in
+Keep the shot cards in their cycles, with links from the production notes. For legacy calls use the boundaries in
 `STRUCTURE.scenes[].parts` to match shots, takes and final video IDs to the shared text in Prompt.
 `video_status select_take` pins an individual take. For a confirmed edit made
 from multiple H3 originals, store its provenance on the matching
