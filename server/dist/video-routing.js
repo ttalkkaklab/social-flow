@@ -1537,7 +1537,7 @@ function bindShotCharacters(plan, context) {
     const continuous = shotComposition().composed(context.board);
     const named = gateway && plan.args.model === 'minimax-h3';
     const single = guideCard(context.board, (context.sceneMembers ?? [context.shot])[0]);
-    const pace = actionExchanges().actionLead(contextScene(context));
+    const pace = actionExchanges().actionLead(contextScene(context), context.sceneMembers ?? [context.shot]);
     if (pace && !prompt.includes(pace))
         notes.add(pace);
     const guide = continuous && !named ? orderedStates(single) : undefined;

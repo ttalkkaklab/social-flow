@@ -3,7 +3,7 @@ name: review-cut-videos
 description: >
   Reviews and improves actual cut playback; stops before final assembly. Use only when the user asks for a video review.
 argument-hint: "[episode-or-storyboard-path]"
-allowed-tools: ["Read", "Write", "Edit", "Bash", "Agent", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow", "mcp__social-flow__host_review", "mcp__plugin_social-flow_social-flow__host_review", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__scenario_check", "mcp__plugin_social-flow_social-flow__scenario_check"]
+allowed-tools: ["Read", "Write", "Edit", "Bash", "Agent", "mcp__social-flow__scene_camera_review", "mcp__plugin_social-flow_social-flow__scene_camera_review", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow", "mcp__social-flow__host_review", "mcp__plugin_social-flow_social-flow__host_review", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__scenario_check", "mcp__plugin_social-flow_social-flow__scenario_check"]
 ---
 
 # Review Cut Videos
@@ -24,6 +24,8 @@ viewing order. On the first playback, withhold the board, prompt, filenames that
 the outcome, and expected reveal. Ask what happened, who caused it and when the viewer
 could first tell. Record the visible or audible cue and its timestamp, including any
 ambiguity, before showing the plan.
+
+At normal speed, watch the edited shot and the next opening before stepping through the full source. Identify the first and last frames the audience needs for a decisive cue. If the cut loses the evidence, hold approval. Call `scene_camera_review` with `action: "prepare"`, then `action: "observe"`, the returned `expectedRevision` and `observation: {shotId, observedReads}` for the selected single-shot clip. The tool saves playback notes separately so the approved board stays intact. Set `mediaSha256` to the SHA-256 of that file and `windows` to entries with `momentId`, `start` and exclusive `end` in untrimmed source seconds. Review the new cut in context. Recheck the marks when replacing the take or changing the cue. Leave the planned duration and rehearsal windows intact. For grouped shots, uncertain timing or missing evidence, report what you saw and keep the decision open. Never infer an interval from the requested duration.
 
 On the second playback, compare that account with the reviewed images and direction plan.
 For a delayed reveal, check the actual opening and the first frame or sound that gives

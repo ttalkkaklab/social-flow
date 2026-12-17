@@ -87,6 +87,17 @@ test('parts and split hints keep an exchange whole', () => {
 test('continuous action carries movement across exchanges without adding a rest',()=>{
  const s=scene(strike);
  assert.match(action.actionLead(s),/Dynamic, fast-paced action/);
+ const insert = {moments:[{beatKey:'clock',visible:'A breath of silence separates the two exchanges.'}]};
+ const run = {moments:[{beatKey:strike[0].key}]};
+ assert.equal(action.actionLead(s,[insert]),'');
+ assert.equal(action.actionLead(s,[run,insert]),'');
+ assert.equal(action.actionLead(s,[run]),action.actionLead(s));
+ const first=action.bindActionLead(s,'A hand rises.',false,false,[run]);
+ assert.equal(action.bindActionLead(s,first,false,false,[insert]),'A hand rises.');
+ assert.equal(action.actionLead(scene([],{actionPace:'continuous'}),[insert]),action.actionLead(s));
+ assert.equal(action.actionLead(scene(strike,{stagedAction:true,actionPace:'authored'}),[run]),'');
+ assert.equal(action.sceneIssue(scene(strike,{stagedAction:true,prompt:'A breath of silence.'}),[run])?.code,'action_pace_conflict');
+ assert.notEqual(action.sceneIssue(s,[run,insert])?.code,'action_pace_conflict');
  assert.match(action.actionLead(s),/visible reaction/);
  assert.doesNotMatch(action.actionLead(s),/zero pause/);
  assert.match(action.actionLead(s),/follow-through/);

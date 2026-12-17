@@ -7,6 +7,15 @@ const { sceneUnits, partView, takeKey } = require('../../skills/storyboard/refer
 const { statedCameraWork } = require('../../skills/storyboard/references/scene-direction.js');
 const { shotVideoDirectionSchema, shotCameraWorkSchema } = await import('../dist/msr-opening.js');
 
+test('quiet v2 calls retain the stored direction shape used by plan and take hashes',()=>{
+  const card={id:'s0001',scene:1,duration:3,moments:[{id:'m',beatKey:'clock',visible:'The clock stops.'}]};
+  const direction=shotVideo.shotCallDirection({pictureBeats:[{key:'clock'}],videoDirection:{actionPace:'authored'}},card);
+  assert.equal(direction.stagedAction,false);
+  assert.equal('actionPace' in direction,false);
+  const views=require('../../skills/storyboard/references/shot-view.js');
+  assert.deepEqual(views.framingConflicts('ecu',{crop:'Insert shot of the key.'}),[]);
+});
+
 const line = (speaker, tts) => ({id:speaker + '-line', speaker, delivery:'on_screen', tts});
 function board({marked = true} = {}) {
   return {STORY:marked ? {shotVideoVersion:1} : {},

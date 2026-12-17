@@ -297,7 +297,7 @@ export function prepareSceneRequest<T>(
   const sharedSound = [scene.sound, common.soundPerspective && attributeWords('soundPerspective', common.soundPerspective)].filter(Boolean).join(' ');
   const directedScene = {...scene, sound:sharedSound};
   const staging = Object.entries(common).filter(([key]) => !['camera', 'cameraPolicy', 'soundPerspective'].includes(key)).map(([key,row]) => attributeWords(key,row)).filter(Boolean).join(' ');
-  const pace=load('../../skills/storyboard/references/action-exchanges.js').actionLead({videoDirection:scene});
+  const pace=load('../../skills/storyboard/references/action-exchanges.js').actionLead({...owner,videoDirection:scene},members);
   const shared = [camera.instruction, staging, pace].filter(Boolean).join(' ');
   const words = sceneTimelineWords(timeline, scene);
   const scopedDialogue = timeline.shots.some(s => s.dialogue?.length);

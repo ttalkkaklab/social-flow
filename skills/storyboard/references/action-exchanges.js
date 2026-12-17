@@ -159,16 +159,20 @@ function directionTexts(scene, cards) {
 }
 
 const continuousLead = 'Dynamic, fast-paced action in real time. Vary the rhythm with each change of balance. Carry the visible reaction and follow-through into the next movement, keeping changes in position and distance.';
-function actionLead(scene) {
+// A scene can interleave action exchanges and a quiet insert. A whole-call lead
+// would override the insert, or a shot's own authored action cues.
+function actionLead(scene, cards = []) {
+  if (cards.some(card => card.moments?.some(m=>m.actionCue))) return '';
   const d=scene?.videoDirection;
+  if (planned(scene).length && cards.some(card => card.moments?.length && !moments().phases(scene,card).length)) return '';
   if(!d || d.actionPace==='authored' || d.actionKind==='stillness' ||
     !(d.actionPace==='continuous' || d.actionKind==='directed' || staged(scene))) return '';
   return continuousLead;
 }
 // Only replace a standalone line emitted by a previous compiler.
 const legacyLead = 'Dynamic, fast-paced action in real time. Every blocked strike or parry rebounds explosively into the next attack with zero pause—chain committed footwork, full torso torque, heavy weapon momentum, and full follow-through arcs continuously from contact into the next move through the final frame.';
-function bindActionLead(scene, prompt, legacy=false, authored=false) {
-  const lead = authored ? '' : actionLead(scene);
+function bindActionLead(scene, prompt, legacy=false, authored=false, cards=[]) {
+  const lead = authored ? '' : actionLead(scene,legacy ? [] : cards);
   if (legacy) return lead && !prompt.includes(legacyLead) ? legacyLead + '\n' + prompt : prompt;
   const body = prompt.split('\n').filter(line => line.trim() !== legacyLead && (lead || line.trim() !== continuousLead)).join('\n');
   return lead && !body.includes(lead) ? lead + '\n' + body : body;
@@ -182,7 +186,12 @@ function paceConflict(scene,words) {
  * reads this way keeps writing and is reported: its pictures and takes may exist.
  */
 function sceneIssue(scene, cards, story) {
-  if(paceConflict(scene,directionTexts(scene,cards)))
+  const scoped = cards.filter(card => card.moments?.length);
+  const conflict = scoped.length && planned(scene).length ?
+    paceConflict(scene,[scene.videoDirection?.prompt ?? '']) || scoped.some(card => actionLead(scene,[card]) &&
+    paceConflict(scene,directionTexts({pictureBeats:planned(scene).filter(b=>moments().keys(card).includes(b.key))},[card]))) :
+    paceConflict(scene,directionTexts(scene,cards));
+  if(conflict)
     return {code:'action_pace_conflict',what:'Connect the visible responses without an inserted delay. Use authored pacing only for a deliberate timing instruction.'};
   if (!scene || scene.render?.mode && scene.render.mode !== 'generated_video') return;
   const issue = (code, detail) => ({code, what:`${code}: scene ${scene.no} ${detail}`});

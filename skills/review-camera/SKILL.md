@@ -34,6 +34,10 @@ against each speaking shot. Verify the mouth and voice of each speaker in playba
 On a version 2 board challenge a cut made solely for a new sentence, speaker or pose.
 Test a held or continuously moving view up to 14 seconds. Check eyelines and preserved lines.
 
+For each shot, predict what a first-time viewer notices, who understands it first and what they expect next. Compare that prediction with `feel`, `info` and the scene's emotional turn. Trace the opening subject and size, cue, target, pace, final subject and crop, time to read them and the following cut. Challenge the plan with a hold, a different subject or a different distance. Give separate observations for distinct discoveries. Return `needs_changes` when a generic or copied intention hides an unresolved choice, or when the plan reveals a clue early. Check the saved camera words against the plan even if the tool reports no conflict. Its checks cover only explicit contradictions.
+
+Read the shot's `depth` and focus cue against the same intentions. Compare the planned sharp plane or planes with a plausible alternative. Check that a readable background does not give away a late discovery, that two co-dependent cues can both be read when needed, and that a focus pull gives its destination time to register. On a rack focus, compare the first sharp subject with the opening image and the final sharp subject with the landing. Playback review confirms whether the take actually kept or shifted focus at the planned cue.
+
 Apply [scene attention](../storyboard/references/shot-view.md#plan-attention-across-the-scene).
 For a reveal, compare the saved path with an alternative bearing or lens height.
 Read the shot before and after it. Describe the first new face or piece of geography

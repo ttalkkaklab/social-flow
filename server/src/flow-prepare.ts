@@ -6,6 +6,7 @@ import { flowInputs, localSources } from './flow-inputs.js';
 import { bindScenePrompt, boardCameraDirections, readBoard, type Board, type Scene, type Shot } from './storyboard.js';
 import { actionDraftIssue, checkContinuousPrompt, checkOrderedStates, checkShotRun, guideHeading, orderedStates, shotComposition } from './shot-composition.js';
 import { promptSpans } from './scene-prompt.js';
+import { shotVisualDirection } from './video-prompt.js';
 import { pictureInputs } from './video-registry.js';
 import type { VideoState } from './video-state.js';
 
@@ -98,7 +99,14 @@ function previewPrompt(card:Shot, scene:Scene, template:string, plan:CameraPlan|
   const script = turns.map(t=>t.words);
   try {
     if (!plan) throw new Error('camera_plan_unverified');
-    prompt = bindScenePrompt(scene,[card],plan,template,legacy);
+    // Recovery must reproduce the exact previously signed prompt. New optics
+    // go through the same camera and spoken-turn checks as the authored text.
+    if (!legacy && (card.shot?.depth || card.shot?.techniques?.some(technique=>technique.id==='camera.rack-focus'))) {
+      const {depthWords,focusWords} = shotVisualDirection(card);
+      const optics = [depthWords,focusWords].filter(words=>words && !template.includes(words)).join(' ');
+      if (optics) prompt += '\n' + optics;
+    }
+    prompt = bindScenePrompt(scene,[card],plan,prompt,legacy);
   } catch (e) { blockers.add(code(e,'prompt_camera_unverified')); }
   if (card.moments?.length) {
     try {
@@ -258,7 +266,8 @@ export function prepareFlow(args:unknown, localBlocking=false, legacy=false) {
       }
       const issue = !legacy && actionDraftIssue(card,owner,direction?.prompt ?? '');
       if (issue) blockers.add(issue.split(':')[0]);
-      const authoredAction = !legacy && (owner.videoDirection?.actionPace==='authored' || card.moments?.some(m=>m.actionCue));
+      const authoredAction = !legacy &&
+        !load('../../skills/storyboard/references/action-exchanges.js').actionLead(owner,[card]);
       const basis = card.moments?.[0]?.actionCue?.basisSeconds;
       const detail = {...base,...(authoredAction ? {authoredAction} : {}),...(issue ? {actionDraftIssue:issue} : {}),...(basis ? {actionBasis:basis} : {}),openingRequirement:'exact_start',operation:'frames',
         requiresIngredients:extra || !!turns.length, inputs, linkedProps, turns, length, prompt,

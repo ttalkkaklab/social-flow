@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { compositionPreview } from '../dist/shot-composition.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { assertCameraPrompt, cameraReviewPacket, recordSceneCameraReview, requireSceneCameraReviews } from '../dist/scene-camera-review.js';
@@ -275,4 +277,94 @@ test('camera_move_overload and camera_landing_unpinned advise without blocking r
     assessments: [{ shotIds: ['clash'], observation: 'ok', alternative: 'static', reason: 'push fits beat' }]
   });
   assert.equal(receipt.verdict, 'ready');
+  const card=board.SCENES[0], prepare=()=>cameraReviewPacket(dir,board,1);
+  assert.ok(packet.advice.some(line=>line.startsWith('camera_speed_review:')));
+  card.shot.feel='Hit!';
+  assert.notEqual(prepare().directionRevision,packet.directionRevision);
+  assert.equal(prepare().status,'stale');
+  assert.ok(prepare().advice.some(line=>line.startsWith('viewer_intent_review:')));
+  card.shot.feel='Relief as the catcher reaches him.';
+  assert.equal(prepare().shots[0].feel,card.shot.feel);
+  assert.ok(!prepare().advice.some(line=>line.startsWith('viewer_intent_review:')));
+  card.moments[1].requiresRead=true;
+  assert.match(prepare().cameraCoverage.routeProblems.join(),/moment_read_required/);
+  card.moments[1].readWindow={start:4,end:5};
+  card.edit={out:4.5};
+  assert.match(prepare().cameraCoverage.routeProblems.join(),/moment_read_trim/);
+  card.shot.landing={subject:'The catcher',crop:'Close on both arms.'};
+  card.shot.cameraWork.end='A tight shot. The catcher stays out of frame.';
+  assert.match(prepare().cameraCoverage.routeProblems.join(),/shot_landing_conflict/);
+  card.moments[1].visible='The guard turns and exits through the door.';
+  card.shot.cameraWork.end='The guard off-screen, Mira alone.';
+  assert.doesNotMatch(prepare().cameraCoverage.routeProblems.join(),/shot_landing_conflict/);
+  card.shot.landing.subject='Mira, alone after the guard has gone';
+  card.shot.cameraWork.end='Mira alone, the guard out of frame.';
+  assert.doesNotMatch(prepare().cameraCoverage.routeProblems.join(),/shot_landing_conflict/);
+  card.shot.cameraWork.end='The clerk out of frame.';
+  card.shot.landing.subject="The clerk's hand";
+  assert.doesNotMatch(prepare().cameraCoverage.routeProblems.join(),/shot_landing_conflict/);
+  board.SCENES.push({...card,id:'other',shot:{...card.shot,feel:'Alarm as the runner slips.'}});
+  assert.throws(()=>recordSceneCameraReview(dir,board,1,prepare().revision,{
+    reviewer:'tester',independent:true,verdict:'ready',
+    assessments:[{shotIds:['clash','other'],observation:'A person.',alternative:'Static.',reason:'They fall.'}]
+  }),/camera_review_intent/);
+  board.SCENES=['clash','other'].map((id,i)=>{
+    const subject=i?'The clock':'The watch';
+    return {id,scene:1,type:'points',duration:3,shot:{info:subject,cameraWork:{technique:'camera.static',reason:'Read the time.'}},
+      visual:{camera:{view:{subject}}},moments:[{id:'opening',visible:subject,pictureNeed:'opening'}]};
+  });
+  const grouped=recordSceneCameraReview(dir,board,1,prepare().revision,{
+    reviewer:'tester',independent:true,verdict:'ready',
+    assessments:[{shotIds:['clash','other'],observation:'The hands agree.',alternative:'Follow the runner.',reason:'Both dials read noon.'}]
+  });
+  assert.equal(grouped.verdict,'ready');
+});
+
+test('the selected source has its own clock and a replacement invalidates its measured intervals',async t=>{
+  const episode=mkdtempSync(join(tmpdir(),'sf-observed-')), directory=join(episode,'storyboard');
+  t.after(()=>rmSync(episode,{recursive:true,force:true}));
+  mkdirSync(directory);
+  const scene={no:1,render:{mode:'generated_video'},pictureBeats:[{key:'alarm',setupId:'desk',opening:'A timer.',summary:'A timer stops.'}]};
+  const card={id:'s0001',scene:1,type:'points',duration:3.25,edit:{in:0,out:3.25},
+    boundaryBefore:{kind:'scene_start',reason:'Establish the timer.'},
+    shot:{cameraWork:{technique:'camera.static',reason:'The digits change in place.'}},
+    moments:[{id:'first',beatKey:'alarm',visible:'A timer.',pictureNeed:'opening'},
+      {id:'last',beatKey:'alarm',visible:'The timer stops.',pictureNeed:'required'}]};
+  const board={STORY:{shotVideoVersion:2},STRUCTURE:{scenes:[scene]},SCENES:[card]};
+  card.visual={guideFrames:card.moments.map((m,i)=>({id:m.id,picture:m.visible,momentIds:[m.id],
+    triggers:[i?'continuity':'opening'],required:true}))};
+  const clip='selected.mp4',bytes=Buffer.from('take 1'),sha256=createHash('sha256').update(bytes).digest('hex');
+  const {default:notes}=await import('../../skills/storyboard/references/observed-reads.js');
+  mkdirSync(join(episode,'.work/scene-camera-reviews'),{recursive:true});
+  writeFileSync(notes.receipt(directory,1).file,JSON.stringify({[card.id]:{
+    basis:notes.basis(card),mediaSha256:sha256,windows:[{momentId:'last',start:4.125,end:4.167}]}}));
+  writeFileSync(join(directory,'scenes.js'),'window.SCENES='+JSON.stringify(board.SCENES)+';');
+  writeFileSync(join(directory,clip),bytes);
+  writeFileSync(join(directory,'selected-part-videos.json'),JSON.stringify({parts:{'1-s0001':{shotIds:[card.id],status:'selected',clip,sha256}}}));
+  const packet=()=>cameraReviewPacket(episode,board,1);
+  const preview=()=>compositionPreview(board,'a'.repeat(64),1,undefined,undefined,directory);
+  assert.equal(preview().status,'blocked');
+  assert.ok(preview().findings.some(f=>f.code==='observed_read_trim'));
+  assert.match(packet().cameraCoverage.routeProblems.join(),/observed_read_trim/);
+  writeFileSync(join(directory,'selected-part-videos.json'),JSON.stringify({parts:{'1-s0001':{
+    shotIds:[card.id],status:'selected',clip,sha256,delivery:{clip:'finish.mp4',sha256:'b'.repeat(64)}}}}));
+  delete card.edit.out;
+  assert.match(packet().cameraCoverage.routeProblems.join(),/observed_read_trim/);
+  assert.ok(preview().findings.some(f=>f.code==='observed_read_trim'));
+  card.edit.out=4.167;
+  assert.equal(preview().status,'ready');
+  assert.ok(!preview().findings.some(f=>f.code==='observed_read_trim'));
+  assert.doesNotMatch((packet().cameraCoverage.routeProblems??[]).join(),/observed_read_trim/);
+  card.duration=6;
+  card.moments[1].readWindow={start:5,end:5.5};
+  assert.equal(preview().status,'ready');
+  assert.doesNotMatch((packet().cameraCoverage.routeProblems??[]).join(),/moment_read_trim/);
+  card.edit.out=3.25;
+  writeFileSync(join(directory,clip),'another take');
+  assert.match(packet().cameraCoverage.routeProblems.join(),/moment_read_trim/);
+  assert.match(packet().advice.join(),/observed_read_stale/);
+  assert.ok(!preview().findings.some(f=>f.code==='observed_read_trim'));
+  writeFileSync(notes.receipt(directory,1).file,'null');
+  assert.match(packet().advice.join(),/observed_read_stale/);
+  assert.ok(preview().findings.some(f=>f.code==='observed_read_stale'));
 });

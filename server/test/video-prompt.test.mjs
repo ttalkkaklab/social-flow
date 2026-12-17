@@ -168,6 +168,17 @@ test('a prompt over the limit lets design notes, acting fields and expressions g
   assert.equal((full.prompt.match(/Bo turns/g) || []).length, 1);
 });
 
+test('compare a repeated move with its planned pace and visible landing',()=>{
+  const bind = body => bindDraftCamera(body,[{shotId:'s0001',movement:'dolly in',speed:'slow',target:'a gold coin',end:'The gold coin fills the frame.'}]);
+  assert.throws(()=>bind('The camera quickly pushes in toward the coin.'),/scene_camera_conflict.*speed/);
+  assert.throws(()=>bind('End on the empty palm with the coin out of frame.'),/scene_camera_conflict.*landing/);
+  assert.doesNotThrow(()=>bind('She quickly pushes in the drawer. Start with the coin out of frame. End on the coin.'));
+  assert.doesNotThrow(()=>bind('She says "The camera quickly pushes in."'));
+  assert.doesNotThrow(()=>bindDraftCamera('The camera quickly pushes in.',[{movement:'dolly in',speed:'slow',speedRamp:true}]));
+  assert.doesNotThrow(()=>bindDraftCamera('End on the hand with the coin out of frame.\n[Shot 1]\nShe looks down.\n[Shot 2]\nShe nods.',
+    [{movement:'static',end:'The coin in the palm.'},{movement:'static',end:'The empty hand.'}]));
+});
+
 test('cameraDrift names a hand-written prompt that drops or locks the board move', async () => {
   assert.equal(cameraDrift('Camera: dolly in. Bo points.', 'dolly in'), null);
   assert.equal(cameraDrift('The camera slowly zooms in on the subject from a fixed position.', 'zoom in'), null);
@@ -175,6 +186,10 @@ test('cameraDrift names a hand-written prompt that drops or locks the board move
   assert.equal(cameraDrift('Keep close camera and clean image.', 'zoom in'), 'missing');
   assert.equal(cameraDrift('The camera does not move. Then the camera approaches the card.', 'dolly in'), null);
   assert.equal(cameraDrift('Static camera.', 'static'), null);
+  for (const phrase of ['Her eyes soften as she reads, then rise to meet his.', 'Her eyes soften, then slowly rise to meet his.',
+    'His shoulders drop, then rise with the breath.', 'Her eyes drop, then follow him out.'])
+    assert.equal(cameraDrift(phrase, 'static'), null);
+  assert.equal(cameraDrift('Her eyes soften, then the camera rises above the table.', 'static'), 'contradicted');
   assert.equal(cameraDrift('Follow directly from the preceding clause in the same voice and posture.', 'static'), null);
   assert.equal(cameraDrift('Follow the departing guest through the hall.', 'static'), 'contradicted');
   assert.equal(cameraDrift('The camera pans left.', 'pan right'), 'contradicted');

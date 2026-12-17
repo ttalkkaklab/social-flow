@@ -1,3 +1,4 @@
+import action from '../../skills/storyboard/references/action-exchanges.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -142,4 +143,34 @@ test('keep voice-only thoughts, distinguish owners sharing bytes and reject esca
     assert.equal(report.inputs[0].source,undefined);
     assert.ok(report.blockers.includes('shot_image_required'));
   }
+});
+
+test('only current requests bind optics, once and before camera validation',t=>{
+  const {shot,args,save,run}=fixture(t);
+  shot.shot.depth={mode:'deep',planes:['the case','the door']};
+  const prompt=run().prompt.rendered;
+  assert.match(prompt,/Deep depth of field/);
+  assert.doesNotMatch(prepareFlow(args,false,true).units[0].prompt.rendered,/Deep depth of field/);
+  shot.videoDirection.prompt+=' '+prompt.match(/Deep depth of field[^.]+\./)[0];
+  save();
+  assert.equal(run().prompt.rendered.match(/Deep depth of field/g)?.length,1);
+  shot.shot.depth={mode:'shallow',focus:'the case. The camera quickly pushes in.'};
+  assert.ok(run().blockers.includes('scene_camera_conflict'));
+});
+
+test('a quiet insert in a staged scene keeps its own landing and timing in the Flow request', t=>{
+  const {shot,scene,run}=fixture(t);
+  scene.videoDirection.stagedAction=true;
+  scene.videoDirection.actionPace='continuous';
+  scene.pictureBeats.push({key:'run',setupId:'road',action:{exchange:'race',phase:'start'},opening:'The runners start.',summary:'The race starts.'});
+  shot.shot.feel='Relief after the long wait.';
+  shot.shot.info='The courier has made it.';
+  shot.shot.landing={subject:'The brass latch',crop:'Close-up with both hinges visible.'};
+  shot.videoDirection.prompt=action.actionLead(scene)+'\n'+shot.videoDirection.prompt;
+  const unit=run();
+  assert.equal(unit.authoredAction,true);
+  assert.doesNotMatch(unit.prompt.rendered,/fast-paced|Relief after|courier has made/);
+  assert.match(unit.prompt.rendered,/The brass latch.*both hinges/);
+  shot.videoDirection.prompt+=' End on the empty lid with the latch out of frame.';
+  assert.ok(run().blockers.includes('scene_camera_conflict'));
 });

@@ -250,27 +250,23 @@ function timedPictureDirection(words) {
     /\b(?:pictures?|images?|references?|guides?|poses?|keyframes?|frames?|timecodes?|timestamps?)\b|\b(?:s\d+-guide-\d+|f#\d+)\b|(?:참조|이미지|프레임)/iu.test(cue));
 }
 
-function cardIssues(scene, card, language, first) {
+// Keep the same viewing evidence in composition preview and the independent camera review.
+function attentionIssues(scene, card, language, time = timing(card,scene,language)) {
   const issues = [];
+  if (!card.moments?.length) return issues;
   const issue = (code, detail, momentId, level = 'bad') => issues.push({code,level,where:card.id ?? 'new shot',
     what:code + ': ' + (card.id ?? 'new shot') + ' ' + detail, ...(momentId ? {momentId} : {})});
-  const design = card.shot?.videoDesign;
-  const promptSource = card.visual?.video?.promptSource;
-  if ([design?.before, design?.action, design?.after, card.timeline?.action, card.visual?.action,
-      promptSource?.before, promptSource?.action, promptSource?.after].some(words => timedPictureDirection(words)))
-    issue('moment_clock','describe the picture sequence without frame numbers or time offsets.');
-  const boundary = card.boundaryBefore;
-  if (!cuts.includes(boundary?.kind) || !text(boundary?.reason) ||
-      first !== undefined && first !== (boundary.kind === 'scene_start'))
-    issue('shot_cut_unexplained', 'state why this camera run begins here. Keep consecutive sentences and poses in the same shot.');
-  if (card.pictureBeat != null || !Array.isArray(card.moments) || !card.moments.length) {
-    issue('moment_missing', 'bind the ordered beats to moments on this shot.');
-    return issues;
-  }
-  const time = timing(card,scene,language);
-  if (!time.seconds) issue('shot_time_unknown', 'stage the action or supply its lines before planning a take.',undefined,'warn');
-  if (time.frames > time.fps * LIMIT || time.edited > LIMIT)
-    issue('shot_over_14s', 'exceeds 14 seconds. Choose a natural cut after a complete thought or action.');
+  const plan = card.shot || {}, work = plan.cameraWork;
+  const normalized = words => typeof words === 'string' ? words.normalize('NFC').toLowerCase().replace(/[\s\p{P}]+/gu,'') : '';
+  const feel = normalized(plan.feel);
+  if (!feel || [scene?.turn,scene?.event,card.summary,plan.info,card.visual?.camera?.view?.subject].some(line => normalized(line) === feel))
+    issue('viewer_intent_review','name the expectation and the visible cue that changes it for the audience.',undefined,'warn');
+  if (normalized(plan.info) && normalized(plan.info) === normalized(card.visual?.camera?.view?.subject))
+    issue('viewer_evidence_review','distinguish what the viewer learns from the opening subject.',undefined,'warn');
+  if (work && work.technique !== 'camera.static' && work.amplitude !== 'micro' && !work.speed)
+    issue('camera_speed_review','compare the pace of the move with the action, arrival and time to read the result.',undefined,'warn');
+  for (const m of card.moments) if (m?.requiresRead && !m.readWindow)
+    issue('moment_read_required','give '+m.id+' the source interval the viewer needs to read this cue.',m.id);
   // A pose sample is not evidence that the audience saw it long enough.
   // These intervals live on the original shot clock, before trimming.
   const start = card.edit?.in ?? 0;
@@ -299,6 +295,31 @@ function cardIssues(scene, card, language, first) {
       end - start < 2 * card.moments.length)
     issue('moment_read_review','rehearse ' + card.moments.length + ' states in ' +
       Number((end-start).toFixed(3)) + 's. Mark the first readable clue, its change and the response with readWindow. Keep simultaneous cues together.',undefined,'warn');
+  return issues;
+}
+
+function cardIssues(scene, card, language, first) {
+  const issues = [];
+  const issue = (code, detail, momentId, level = 'bad') => issues.push({code,level,where:card.id ?? 'new shot',
+    what:code + ': ' + (card.id ?? 'new shot') + ' ' + detail, ...(momentId ? {momentId} : {})});
+  const design = card.shot?.videoDesign;
+  const promptSource = card.visual?.video?.promptSource;
+  if ([design?.before, design?.action, design?.after, card.timeline?.action, card.visual?.action,
+      promptSource?.before, promptSource?.action, promptSource?.after].some(words => timedPictureDirection(words)))
+    issue('moment_clock','describe the picture sequence without frame numbers or time offsets.');
+  const boundary = card.boundaryBefore;
+  if (!cuts.includes(boundary?.kind) || !text(boundary?.reason) ||
+      first !== undefined && first !== (boundary.kind === 'scene_start'))
+    issue('shot_cut_unexplained', 'state why this camera run begins here. Keep consecutive sentences and poses in the same shot.');
+  if (card.pictureBeat != null || !Array.isArray(card.moments) || !card.moments.length) {
+    issue('moment_missing', 'bind the ordered beats to moments on this shot.');
+    return issues;
+  }
+  const time = timing(card,scene,language);
+  if (!time.seconds) issue('shot_time_unknown', 'stage the action or supply its lines before planning a take.',undefined,'warn');
+  if (time.frames > time.fps * LIMIT || time.edited > LIMIT)
+    issue('shot_over_14s', 'exceeds 14 seconds. Choose a natural cut after a complete thought or action.');
+  issues.push(...attentionIssues(scene,card,language,time));
   const cameras = card.shot?.location?.staging?.camera ?? [];
   if (card.shot?.cameraWork?.technique === 'camera.static') {
     const setups = new Set(keys(card).map(key => beatFor(scene,key)?.setupId).filter(Boolean));
@@ -469,7 +490,7 @@ function sceneIssues(scene, cards, language, complete = false, timings) {
 }
 
 const api = {LIMIT, cuts, needs, supplied, joinLimit, composed, keys, beatFor, frameFor, pathFor, sourceIds, wanted, entersLater, guideShowsActor, measuredPortrait, performanceMoments,
-  timing, timingEvidence, samplePositions, guides, phases, sameCamera, directionProse, pictureClock, timedPictureDirection, cardIssues, sceneIssues};
+  timing, timingEvidence, samplePositions, guides, phases, sameCamera, directionProse, pictureClock, timedPictureDirection, attentionIssues, cardIssues, sceneIssues};
 if (commonJS) module.exports = api;
 else root.SHOT_MOMENTS = api;
 })(typeof window === 'object' ? window : globalThis);

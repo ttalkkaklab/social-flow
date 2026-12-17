@@ -446,6 +446,29 @@ test('a silent movement guide needs Ingredients, exact duration and verified sou
   await assert.rejects(call('draft',{...longer,...request,rights:true,compositionGuide:true,manifest:changed.manifest}),/motion_duration_unverified/);
 });
 
+test('Flow binds the shot depth and focus cue to the outgoing prompt',async t=>{
+  const {call,shot,write}=await fixture(t);
+  shot.shot.feel='The viewer wonders where the ripple will land.';
+  shot.shot.info='The viewer discovers the shore as the boat turns.';
+  shot.shot.depth={mode:'shallow',focus:'the boat',reason:'Keep the shore soft until the boat turns'};
+  shot.shot.techniques=[{id:'camera.rack-focus',from:'the boat',to:'the shore',on:'the boat turns'}];
+  write();
+  const sharedDiscovery=await call('diff',scope);
+  assert.deepEqual(sharedDiscovery.blockers,[]);
+  assert.match(sharedDiscovery.prompt,/Opening focus\. Shallow depth of field: only the boat is sharp/);
+  assert.match(sharedDiscovery.prompt,/Rack focus from the boat to the shore, cued by the boat turns/);
+
+  shot.shot.info='The viewer sees the shore before the boat turns.';
+  shot.shot.depth={mode:'deep',planes:['the boat','the shore']};
+  shot.shot.techniques=[];
+  write();
+  const earlyDiscovery=await call('diff',scope);
+  assert.deepEqual(earlyDiscovery.blockers,[]);
+  assert.notEqual(earlyDiscovery.manifest,sharedDiscovery.manifest);
+  assert.match(earlyDiscovery.prompt,/Deep depth of field: sharp focus from the boat in the foreground to the shore in the background, all at once/);
+  assert.doesNotMatch(earlyDiscovery.prompt,/Shallow depth of field|Rack focus/);
+});
+
 test('staged Flow keeps pose stills local and supports storyImages and endFrame',async t=>{
   const {call,shot,board,write,options,resultId,episode}=await fixture(t);
   board.STRUCTURE.scenes[0].videoDirection.stagedAction=true;

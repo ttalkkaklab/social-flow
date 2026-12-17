@@ -263,6 +263,7 @@ test('a reviewed v2 proposal writes one shot for multiple story beats with no pe
   assert.deepEqual(empty.videoPrompts,[]);
   assert.deepEqual(empty.videoCameraPlans,[]);
   const draft = [{scene:1,summary:'She gives him the coin and walks home.',place:'Bus stop',duration:14,
+    feel:'Anxious until the child closes his hand.',info:'He has the fare before the driver notices.',
     cameraWork:{technique:'camera.static',reason:'Both hands remain in view.'},
     boundaryBefore:{kind:'scene_start',reason:'Show both riders and the fare.'},
     moments:[{id:'palm',beatKey:'fare',visible:'A coin in an open hand.',pictureNeed:'opening'},
@@ -271,7 +272,7 @@ test('a reviewed v2 proposal writes one shot for multiple story beats with no pe
   const preview = draft => call('shot_composition_preview',{path:dir,sceneNo:1,expectedSha256,draft});
   const confirm = (shots,proposalId) => board('storyboard_shot',{shots,completeScene:1,expectedSha256,proposalId});
   const schema = TOOLS.find(tool => tool.name === 'storyboard_shot').inputSchema.properties.shots.items.properties;
-  assert.ok(schema.moments && schema.boundaryBefore);
+  assert.ok(schema.moments && schema.boundaryBefore && schema.feel && schema.info);
   const previewSchema = TOOLS.find(tool=>tool.name === 'shot_composition_preview').inputSchema.properties.draft.items.properties;
   for (const {cameraWork} of [schema,previewSchema]) {
     assert.ok(cameraWork.anyOf.some(option=>option.properties.technique.const === 'camera.static'));
@@ -280,6 +281,8 @@ test('a reviewed v2 proposal writes one shot for multiple story beats with no pe
   const proposed = await preview(draft);
   assert.equal(proposed.status,'ready',JSON.stringify(proposed.findings));
   assert.equal(proposed.groups[0].frames,336);
+  assert.equal(proposed.groups[0].feel,draft[0].feel);
+  await assert.rejects(confirm([{...draft[0],feel:'Fear.'}],proposed.proposalId),/shot_plan_stale/);
   assert.equal(proposed.groups[0].requiredImages,3);
   const longer = [{...draft[0],duration:337/24}];
   assert.equal((await preview(longer)).status,'blocked');
@@ -298,10 +301,41 @@ test('a reviewed v2 proposal writes one shot for multiple story beats with no pe
   const prompts = await call('prompt_read',{episode});
   assert.deepEqual(prompts.videoPrompts,[{sceneNo:1,part:win.SCENES[0].id,prompt:null}]);
   assert.deepEqual(win.SCENES[0].moments,draft[0].moments);
+  assert.equal(win.SCENES[0].shot.feel,draft[0].feel);
+  assert.equal(win.SCENES[0].shot.info,draft[0].info);
   assert.deepEqual(win.SCENES[0].visual.guideFrames.map(g=>g.momentIds),[['palm'],['pass'],['gift']]);
   assert.equal(win.SCENES[0].shot.cameraWork.technique,'camera.static');
   await assert.rejects(confirm(draft,proposed.proposalId),/head_moved/);
   await assert.rejects(preview(draft),/head_moved/);
+  const landing={subject:'The closed fist',crop:'Both wrists still visible.'};
+  const observedReads={mediaSha256:'a'.repeat(64),windows:[{momentId:'gift',start:2,end:3}]};
+  await board('shot_characters',{shots:[{id:win.SCENES[0].id,characters:[]}]});
+  const icons = details=>board('shot_icons',{shots:[{id:win.SCENES[0].id,...details}]});
+  await icons({size:'cu',angle:'eye',why:'Show his thumb hiding the coin.',landing,
+    view:{mode:'front',subject:'Both hands',crop:'Close-up of both hands.',reason:'See the coin change hands.'}});
+  const saved=readBoard(dir).win.SCENES[0];
+  assert.deepEqual(saved.shot.landing,landing);
+  assert.equal(saved.shot.info,draft[0].info);
+  assert.match(JSON.stringify((await call('prompt_read',{episode})).videoCameraPlans),/closed fist/);
+  const {createHash}=await import('node:crypto');
+  const clip='local.mp4', sha256=createHash('sha256').update('selected bytes').digest('hex');
+  writeFileSync(join(dir,clip),'selected bytes');
+  writeFileSync(join(dir,'selected-part-videos.json'),JSON.stringify({parts:{['1-'+saved.id]:{shotIds:[saved.id],status:'selected',clip,sha256}}}));
+  const before=readBoard(dir).sha256;
+  const packet=await call('scene_camera_review',{episode,sceneNo:1,action:'prepare'});
+  const observe=(read,expectedRevision=packet.revision)=>call('scene_camera_review',{episode,sceneNo:1,action:'observe',
+    expectedRevision,observation:{shotId:saved.id,observedReads:read}});
+  await assert.rejects(observe({...observedReads,windows:[{momentId:'gone',start:0,end:1}]}),/observed_read_moment/);
+  await assert.rejects(observe(observedReads),/observed_read_stale/);
+  const marked=await observe({...observedReads,mediaSha256:sha256});
+  assert.equal(marked.shots[0].observedReads.mediaSha256,sha256);
+  assert.notEqual(marked.revision,packet.revision);
+  await assert.rejects(observe(null),/camera_review_stale/);
+  assert.equal((await observe(null,marked.revision)).shots[0].observedReads,undefined);
+  assert.equal(readBoard(dir).sha256,before);
+  await icons({feel:null});
+  assert.equal(readBoard(dir).win.SCENES[0].shot.feel,undefined);
+  assert.equal(readBoard(dir).win.SCENES[0].observedReads,undefined);
 });
 
 test('Canonical storyboard routes hand a reviewed episode to the prompt writer', async t => {
