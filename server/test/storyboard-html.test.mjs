@@ -125,7 +125,9 @@ test('a cycle keeps only the cited words and responses that survive the edit', t
   t.after(() => rmSync(dir,{recursive:true,force:true}));
   const cue = {kind:'dialogue',key:'order',character:'guard',to:'mina',text:'Run.'};
   const response = {kind:'action',key:'escape',text:'Mina runs.',requires:['order']};
-  writeFileSync(join(dir,'scenario.md'),'```scenario-json\n' + JSON.stringify({beats:[{events:[cue,response]}]}) + '\n```\n');
+  const save = () => writeFileSync(join(dir,'scenario.md'),'```scenario-json\n' +
+    JSON.stringify({beats:[{events:[cue,response]}]}) + '\n```\n');
+  save();
   const line = tts => ({tts,speaker:'guard',delivery:'off_screen',estimatedSeconds:1});
   const first = {id:'a',scene:1,duration:4,moments:[{beatKey:'order'}],
     narration:[line('Stay.'),line('Run.')],performance:[{...cue,group:1},{kind:'dialogue',character:'guard',to:'mina',group:2}]};
@@ -144,6 +146,13 @@ test('a cycle keeps only the cited words and responses that survive the edit', t
   assert.equal(state(),'check_read_window');
   delete first.edit;
   last.edit = {in:3,out:4};
+  assert.equal(state(),'check_read_window');
+  delete last.edit;
+  cue.text = 'Run now.';
+  save();
+  first.narration = [line('Run'),line('now.')];
+  assert.equal(state(),'planned');
+  first.edit = {out:1};
   assert.equal(state(),'check_read_window');
 });
 

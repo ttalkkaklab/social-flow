@@ -247,15 +247,14 @@ function spokenPositions(keys, events, owner, tokens, occupied) {
     if (!event || event.kind === 'action') continue;
     const target = words(event.text);
     const candidates = [];
-    // An unrelated, unkeyed line on the same shot cannot replace the cited
-    // speaker's words. An unkeyed continuation on the next shot is still valid.
+    // Start at the cited line. Its uninterrupted continuation may occupy
+    // unkeyed groups in this shot or the next one.
     const bound = tokens.some(token => token.index === owner && token.key === key);
     for (let start = 0; target.length && start + target.length <= tokens.length; start++) {
-      if (tokens[start].index !== owner) continue;
+      if (tokens[start].index !== owner || (bound && tokens[start].key !== key)) continue;
       if (target.every((word, i) => {
         const token = tokens[start + i];
         return !occupied.has(start + i) && token.word === word && (!token.key || token.key === key) &&
-          (!bound || token.index !== owner || token.key === key) &&
           token.card.scene === tokens[start].card.scene && token.card.type !== 'broll' &&
           (!i || token.playback <= tokens[start + i - 1].playback + 1) && matchesSpeech(event, token.line);
       }))
