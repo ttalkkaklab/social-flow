@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { createRequire } from 'node:module';
 import { previousAttempts } from './video-routing.js';
 import { prepareFlow, sizeFlowFixture } from './flow-prepare.js';
-import { localSources, sheetInventory } from './flow-inputs.js';
+import { entries as registryEntries, localSources, sheetInventory } from './flow-inputs.js';
 import { readBoard } from './storyboard.js';
 import { atomicJson, routingHash } from './routing-files.js';
 import { videoTransaction } from './video-state.js';
@@ -134,11 +134,13 @@ function sheetPlan(files, state) {
     return { manifest: routingHash({ episode: files.base, binding, boardSha256, sheets }), items, characters: Object.values(state.characters ?? {}), voices: sheets.voices,
         issues: sheets.issues, destination: binding ? { project: binding.project, name: binding.name } : null };
 }
-function manifest(input, binding, state, legacy = false) {
+function manifest(input, binding, state, replay) {
+    const legacy = replay === 'legacy';
     const { episode, sceneNo, part, mode, aspect, resolution, seconds } = input;
-    const report = prepareFlow({ action: 'inspect', episode, sceneNo, part }, input.noPreviz === true && (mode === 'ingredients' || mode === 'frames'), legacy);
+    const report = prepareFlow({ action: 'inspect', episode, sceneNo, part }, input.noPreviz === true && (mode === 'ingredients' || mode === 'frames'), legacy, !!replay);
     const images = new Map();
     const failures = new Set();
+    const references = new Map();
     const voices = [];
     for (const u of report.units) {
         for (const code of u.blockers)
@@ -151,6 +153,11 @@ function manifest(input, binding, state, legacy = false) {
                 }
                 if (!a.source || !a.alias || a.problem)
                     continue;
+                if (a.role === 'reference') {
+                    const role = String(a.detail?.role);
+                    if (['background', 'location', 'prop'].includes(role))
+                        references.set(a.slot, role === 'location' ? 'background' : role);
+                }
                 const { sha256, path: source, kind } = a.source;
                 const item = images.get(sha256) ?? { name: a.alias + '.' + kind, sha256, path: source, uses: [], id: state.assets[sha256] };
                 item.uses.push({ path: source, owner: a.owner, shot: 'shotId' in shot ? shot.shotId : u.shotIds[0], slot: a.slot, role: a.role });
@@ -158,6 +165,40 @@ function manifest(input, binding, state, legacy = false) {
             }
     }
     const all = [...images.values()], first = report.units[0];
+    // Registration applies even when Frames or story images omit the sheet from the prompt.
+    const registrations = all.flatMap(asset => asset.uses
+        .map(u => u.role === 'reference' ? { ...u, role: references.get(u.slot) ?? u.role } : u)
+        .filter(u => ['face', 'outfit', 'background', 'prop'].includes(u.role))
+        .map(({ owner, role, slot }) => ({ owner, role, slot, sha256: asset.sha256, id: asset.id })));
+    const offscreen = voices.filter(v => !registrations.some(r => r.owner === v.owner && r.role === 'face'));
+    if (offscreen.length) {
+        const files = localSources(episode);
+        const { win } = readBoard(path.join(files.directory, 'scenes.js'), files.read('scenes.js'));
+        const people = registryEntries(win.SB_DOC?.characters);
+        const cast = registryEntries(files.optional('cast.json')?.characters);
+        for (const { owner } of offscreen) {
+            if ((people.find(c => c.id === owner)?.voiceOnly ?? cast.find(c => c.id === owner)?.voiceOnly) === true)
+                continue;
+            const folder = path.join(files.channel, 'assets/characters', owner);
+            try {
+                const panels = files.optional(path.join(folder, 'panels.json'))?.panels;
+                const face = files.inspect(files.locate(panels?.face?.file ?? '', folder));
+                check(face.path.startsWith('assets/characters/' + owner + '/') && (!panels?.face?.sha256 || panels.face.sha256 === face.sha256), 'face_changed');
+                registrations.push({ owner, role: 'face', slot: owner + '.face', sha256: face.sha256, id: state.assets[face.sha256] });
+            }
+            catch {
+                failures.add('character_required:' + owner);
+            }
+        }
+    }
+    const required = registrations.map(r => {
+        const character = r.role === 'face' ? Object.values(state.characters ?? {}).find(c => c.owner === r.owner && c.face === r.sha256) : undefined;
+        if (!uuid.safeParse(r.id).success)
+            failures.add('registration_required:' + r.role + ':' + r.slot);
+        if (r.role === 'face' && !uuid.safeParse(character?.id).success)
+            failures.add('character_required:' + r.owner);
+        return { ...r, characterId: character?.id };
+    });
     let items = all;
     const embedded = [];
     if (input.openingContains) {
@@ -175,8 +216,6 @@ function manifest(input, binding, state, legacy = false) {
         failures.add('single_unit_required');
     if (report.savedSpeechEngine !== 'none')
         failures.add('native_speech_engine_required');
-    if (single?.actionBasis && seconds > Math.max(3, Math.ceil(single.actionBasis + (single.length?.handleSeconds ?? 0) - 1e-6)))
-        failures.add('action_cue_stale');
     const clock = single?.length;
     if (!clock || clock.handleSeconds === null)
         failures.add('duration_unverified');
@@ -323,7 +362,7 @@ function manifest(input, binding, state, legacy = false) {
     const refs = items.map((a, i) => ({ index: i + 1, roles: a.uses.map(u => u.slot), id: a.id }));
     const settings = { mode, aspect, resolution, seconds, model: 'Omni 1.2 Flash' };
     const revision = routingHash({ root: episode, binding, settings, ...(input.noPreviz ? { noPreviz: true } : {}), ...(endFrame ? { endFrame } : {}), source: report.inspectionSha256, text, ...(directions ? { directions } : {}), ...(embedded.length ? { openingContains: input.openingContains } : {}) });
-    const plan = { ...(storyImages ? { storyImages } : {}), ...(endFrame ? { endFrame } : {}), manifest: revision, boardSha256: report.boardSha256, items, embedded, localGuides, refs, voices, settings, prompt: text,
+    const plan = { registrations: required, ...(storyImages ? { storyImages } : {}), ...(endFrame ? { endFrame } : {}), manifest: revision, boardSha256: report.boardSha256, items, embedded, localGuides, refs, voices, settings, prompt: text,
         sourceShotIds: first.sourceIds, sourceBeatKeys: first.beatKeys,
         ...(single?.actionDraftIssue ? { actionDraftIssue: single.actionDraftIssue } : {}),
         shotIds: first.shotIds, sceneNo: first.sceneNo, part: first.part, blockers: [...failures], turns: spoken,
@@ -331,9 +370,26 @@ function manifest(input, binding, state, legacy = false) {
             'Send the approved images, voice descriptions and exact script. Samples stay local. Native speech may differ from the pinned voice.' : 'Only selected images and the displayed prompt. Voice samples stay local.' };
     return { ...plan, localMotion: clip && !motion ? clip.sha256 : undefined };
 }
-function verifyPlan(plan, source) {
+// A submitted request can predate registration checks or per-action timing removal.
+// Only observation and download may reconstruct its exact signed revision.
+function recoverPlan(source, binding, state, expected) {
+    const current = manifest(source, binding, state);
+    if (current.manifest === expected)
+        return current;
+    if (current.blockers.includes('action_cue_timed')) {
+        const timed = manifest(source, binding, state, 'timed');
+        if (timed.manifest === expected)
+            return timed;
+    }
+    return manifest(source, binding, state, 'legacy');
+}
+function planBlockers(plan, recover) {
+    return recover ? plan.blockers.filter(b => !b.startsWith('registration_required:') && !b.startsWith('character_required:')) : plan.blockers;
+}
+function verifyPlan(plan, source, recover = false) {
     check(plan.manifest === source.manifest, 'manifest_changed');
-    check(!plan.blockers.length && plan.prompt.trim(), 'blocked: ' + plan.blockers.join(', '));
+    const blockers = planBlockers(plan, recover);
+    check(!blockers.length && plan.prompt.trim(), 'blocked: ' + blockers.join(', '));
     check(source.mode === 'frames' || source.compositionGuide === true, 'composition_permission_required');
     check(plan.items.every(i => i.id && uuid.safeParse(i.id).success), 'sync_required');
 }
@@ -354,14 +410,16 @@ async function runBatch(input, drive, root, file) {
         check(state?.binding, 'binding_required');
         const seen = new Set();
         for (const entry of entries) {
-            const plan = manifest({ ...entry, episode, action: 'diff' }, state.binding, state);
-            check(plan.manifest === entry.manifest && !plan.blockers.length && plan.prompt.trim(), 'batch_manifest');
+            const prior = state.jobs[entry.requestId];
+            const recover = !!prior && (active(prior) || prior.phase === 'completed');
+            const source = { ...entry, episode, action: 'diff' };
+            const plan = recover ? recoverPlan(source, state.binding, state, entry.manifest) : manifest(source, state.binding, state);
+            check(plan.manifest === entry.manifest && !planBlockers(plan, recover).length && plan.prompt.trim(), 'batch_manifest');
             check(entry.mode === 'frames' || entry.compositionGuide, 'batch_consent');
             const key = JSON.stringify([plan.sceneNo, plan.part]);
             check(!seen.has(key) && !seen.has(entry.requestId), 'duplicate_batch_entry');
             seen.add(key);
             seen.add(entry.requestId);
-            const prior = state.jobs[entry.requestId];
             check(!prior || prior.episode === episode && prior.manifest === entry.manifest, 'request_conflict');
         }
         const until = Date.now() + input.waitSeconds * 1000;
@@ -571,17 +629,14 @@ export async function flowSession(raw, drive = runEgo) {
         const { phase, planId, resultId, reason, output, ...signed } = job;
         check(job.source.episode === episode && job.source.requestId === job.requestId &&
             routingHash(signed) === planId && hex.safeParse(planId).success, 'plan_invalid');
-        // An in-flight job can predate action cues. Only recover its exact signed text.
-        // New submissions must always use the current compiler.
-        const current = manifest(job.source, binding, state);
-        const legacy = (input.action === 'observe' || input.action === 'download') && current.manifest !== job.manifest;
-        const plan = legacy ? manifest(job.source, binding, state, true) : current;
-        if (legacy)
+        const recover = input.action === 'observe' || input.action === 'download';
+        const plan = recover ? recoverPlan(job.source, binding, state, job.manifest) : manifest(job.source, binding, state);
+        if (recover)
             check(plan.manifest === job.manifest, 'manifest_changed');
         const payload = { ...plan.settings, items: plan.items, prompt: plan.prompt, approved: job.proof, resultId: job.resultId };
         if (input.action === 'download') {
             check(job.phase === 'candidate' && job.resultId === input.resultId, 'result_unconfirmed');
-            verifyPlan(plan, job.source);
+            verifyPlan(plan, job.source, true);
             const folder = directory(episode, 'storyboard', 'videos', 'google-flow');
             const target = path.join(folder, job.planId + '.mp4');
             const incoming = path.join(folder, '.' + randomUUID() + '.mp4');
@@ -592,7 +647,7 @@ export async function flowSession(raw, drive = runEgo) {
                     const digest = sha(fs.readFileSync(incoming));
                     await verifyMedia(plan, incoming);
                     check(!fs.existsSync(stop) && sha(fs.readFileSync(incoming)) === digest, 'transfer_changed');
-                    verifyPlan(manifest(job.source, binding, state, legacy), job.source);
+                    verifyPlan(recoverPlan(job.source, binding, state, job.manifest), job.source, true);
                     atomicJson(target + '.download.json', { id: job.resultId, planId: job.planId, sha256: digest });
                     fs.linkSync(incoming, target);
                 }

@@ -13,6 +13,149 @@ const { FONT_ASSETS } = require('../../skills/channel/references/review-fonts.js
 const review = require('../../skills/storyboard/references/video-production.js');
 const { storyboardHtml } = require('../../skills/storyboard/references/storyboard-html.js');
 
+test('the final shot stays reachable when there is no room to scroll it to the top', () => {
+  const script = readFileSync(new URL('../../skills/storyboard/references/episode-review-tabs.js',import.meta.url),'utf8');
+  const locate = runInNewContext(script.slice(script.indexOf('function cyclePosition('),
+    script.indexOf('function mountCycles(')) + '\ncyclePosition');
+  const mark = top => ({open:true,getBoundingClientRect:()=>({top})});
+  const entries = [0,500].map(y=>({group:mark(y),members:[{node:mark(y+50)},{node:mark(y+120)}]}));
+  assert.equal(locate(entries,90,false).shot,entries[0].members[0]);
+  assert.equal(locate(entries,90,true).shot,entries[1].members[1]);
+  entries[1].group.open = false;
+  assert.equal(locate(entries,90,true).shot,undefined);
+  const outro = {group:mark(660),members:[]};
+  entries.push(outro);
+  assert.equal(locate(entries,670,false).seen,outro);
+  assert.equal(locate(entries,670,false).shot,undefined);
+});
+
+test('cycle exports follow linked turns, ignore micro changes and flag stale shot membership', t => {
+  const {readCycles} = require('../../skills/storyboard/references/story-cycles.js');
+  const dir = mkdtempSync(join(tmpdir(),'story-cycles-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  assert.deepEqual(readCycles(dir,{}).missingIntent,[]);
+  const legacy = {SCENES:[{shot:{feel:'wait',info:'key'}},{shot:{}},{type:'outro'}]};
+  assert.deepEqual(readCycles(dir,legacy).missingIntent,['#shot-2']);
+  const board = {SCENES:['a','b','c'].map(id=>({id}))};
+  assert.deepEqual(readCycles(dir,board).missingIntent,['a','b','c']);
+  const turns = ['micro','cycle','major'].map((level,i)=>({level,question:'Now?',shots:[board.SCENES[i].id]}));
+  assert.deepEqual(readCycles(dir,board,{turns}).cycles.map(c=>c.shotIds),[['a','b'],['c']]);
+  turns[2].shots=['b'];
+  assert.equal(readCycles(dir,board,{turns}).cycles,undefined);
+  const step = {text:'A clue',shots:['a']};
+  const cycle = {id:'c1',actor:'A',title:'<one>',shotIds:['a','b','c'],goal:step,attempt:step,discovery:step,judgment:step,choice:step,consequence:step};
+  writeFileSync(join(dir,'story-cycles.json'),JSON.stringify({version:1,cycles:[cycle]}));
+  assert.deepEqual(readCycles(dir,board).missingIntent,['a','b','c']);
+  board.SCENES.reverse();
+  assert.match(readCycles(dir,board).issue,/cycle_order/);
+  board.SCENES = [{id:'a'},{id:'c'},{id:'b',type:'broll',after:0},{type:'outro'}];
+  assert.deepEqual(readCycles(dir,board).cycles[0].shotIds,['a','b','c']);
+  writeFileSync(join(dir,'story-cycles.json'),'{');
+  assert.ok(readCycles(dir,board).issue);
+});
+
+test('cycle choices trace performed cues across cuts and flag missing or reversed evidence', t => {
+  const {readCycles} = require('../../skills/storyboard/references/story-cycles.js');
+  const dir = mkdtempSync(join(tmpdir(),'cycle-cues-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const cue = {kind:'action',key:'light',text:'A light appears.'};
+  const response = {kind:'action',key:'knock',text:'She knocks.',requires:['light']};
+  const events = [cue,response];
+  const scenario = () => writeFileSync(join(dir,'scenario.md'),
+    '```scenario-json\n' + JSON.stringify({beats:[{events}]}) + '\n```\n');
+  const board = {STRUCTURE:{sequences:[{scenes:[1]}],scenes:[{no:1,
+    pictureBeats:events.map(e=>({key:e.key,scenarioEvents:[e.key]}))}]},
+    SCENES:events.map((e,i)=>({id:'s'+i,scene:1,duration:4,performance:[{...e}],
+      moments:[{beatKey:e.key,readWindow:{start:1,end:2}}]}))};
+  const [first,last] = board.SCENES;
+  const cycles = events.map((e,i)=>{
+    const step = {text:e.text,shots:['s'+i]};
+    return {id:'c'+i,title:'The letter',actor:'Mina',shotIds:step.shots,goal:step,attempt:step,
+      discovery:step,judgment:step,choice:{...step,events:[e.key]},consequence:step};
+  });
+  const read = () => {
+    writeFileSync(join(dir,'story-cycles.json'),JSON.stringify({version:1,cycles}));
+    scenario();
+    return readCycles(dir,board);
+  };
+  const state = () => read().viewerLinks[0].state;
+  assert.equal(state(),'planned');
+  assert.deepEqual(read().choiceGaps.map(g=>g.key),['light']);
+  first.performance.unshift(null);
+  assert.equal(state(),'planned');
+  first.performance.shift();
+  last.edit = {out:1};
+  assert.equal(state(),'check_read_window');
+  delete last.edit;
+  response.requires = [];
+  assert.deepEqual(read().choiceGaps.map(g=>g.key),['light','knock']);
+  response.requires = ['light'];
+  cycles[1].choice.events = ['light'];
+  assert.match(read().issue,/cycle_evidence/);
+  cycles[1].choice.events = ['knock'];
+  first.edit = {in:1.5};
+  assert.equal(state(),'check_read_window');
+  first.edit = {in:0,out:1.9};
+  assert.equal(state(),'check_read_window');
+  delete first.edit;
+  first.visual = {video:{clip:'a.mp4'}};
+  assert.equal(state(),'verify_playback');
+  delete first.visual;
+  first.performance[0].text = 'The room is dark.';
+  assert.equal(state(),'check_action');
+  first.performance[0].text = cue.text;
+  first.moments.push(...last.moments);
+  first.performance.push(...last.performance);
+  board.SCENES.pop();
+  cycles.splice(0,1);
+  cycles[0].shotIds[0] = first.id;
+  assert.equal(state(),'check_read_window');
+  last.moments[0].readWindow = {start:2,end:3};
+  assert.equal(state(),'planned');
+  first.performance.reverse();
+  first.performance.unshift({...cue,key:'decoy'});
+  assert.equal(state(),'out_of_order');
+  first.performance.push({...response});
+  assert.match(read().issue,/cycle_evidence/);
+});
+
+test('a cycle keeps only the cited words and responses that survive the edit', t => {
+  const {readCycles} = require('../../skills/storyboard/references/story-cycles.js');
+  const dir = mkdtempSync(join(tmpdir(),'cycle-dialogue-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const cue = {kind:'dialogue',key:'order',character:'guard',to:'mina',text:'Run.'};
+  const response = {kind:'action',key:'escape',text:'Mina runs.',requires:['order']};
+  const save = () => writeFileSync(join(dir,'scenario.md'),'```scenario-json\n' +
+    JSON.stringify({beats:[{events:[cue,response]}]}) + '\n```\n');
+  save();
+  const line = tts => ({tts,speaker:'guard',delivery:'off_screen',estimatedSeconds:1});
+  const first = {id:'a',scene:1,duration:4,moments:[{beatKey:'order'}],
+    narration:[line('Stay.'),line('Run.')],performance:[{...cue,group:1},{kind:'dialogue',character:'guard',to:'mina',group:2}]};
+  const last = {id:'b',scene:1,duration:4,moments:[{beatKey:'escape'}],performance:[{...response,durationSeconds:1}]};
+  const board = {SCENES:[first,last],STRUCTURE:{sequences:[{scenes:[1]}],
+    scenes:[{no:1,pictureBeats:['order','escape'].map(key=>({key,scenarioEvents:[key]}))}]}};
+  const step = {text:'The order',shots:['a']};
+  const cycle = {id:'c',title:'Escape',actor:'Mina',shotIds:['a','b'],goal:step,attempt:step,
+    discovery:step,judgment:step,choice:{text:'Run away',shots:['b'],events:['escape']},consequence:step};
+  writeFileSync(join(dir,'story-cycles.json'),JSON.stringify({version:1,cycles:[cycle]}));
+  const state = () => readCycles(dir,board).viewerLinks[0].state;
+  assert.equal(state(),'check_speech');
+  first.narration.reverse();
+  assert.equal(state(),'planned');
+  first.edit = {in:2,out:3};
+  assert.equal(state(),'check_read_window');
+  delete first.edit;
+  last.edit = {in:3,out:4};
+  assert.equal(state(),'check_read_window');
+  delete last.edit;
+  cue.text = 'Run now.';
+  save();
+  first.narration = [line('Run'),line('now.')];
+  assert.equal(state(),'planned');
+  first.edit = {out:1};
+  assert.equal(state(),'check_read_window');
+});
+
 test('the scene heading shows the authored route or each distinct legacy route', () => {
   const template = readFileSync(new URL('../../skills/storyboard/references/storyboard-html-template.html',import.meta.url),'utf8');
   const code = template.slice(template.indexOf('  function sceneRenderHtml'),template.indexOf('  function sizeKey'));

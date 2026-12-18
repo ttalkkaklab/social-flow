@@ -117,6 +117,7 @@ function storyboardHtml(directory, check = false) {
     dir,board:directed ? win : undefined,reading:revision && reading?.revision===revision ? reading.pacingRead : undefined,
   });
   if (pacing) authoring.pacing = pacing;
+  if (directed) authoring.storyCycles = require('./story-cycles.js').readCycles(dir, win, pacing);
   // Keep an optional cut comparison separate from the authoring verdict.
   const editFile = path.resolve(dir,'../.work/pacing-timing.json');
   if (pacing && fs.existsSync(editFile)) {

@@ -114,7 +114,7 @@ shot's people start is what `shot_prompt` records against its start image
 (`visual.video.openingPositions`): a route that prints opening positions reads them there, and
 gateway H3 states the opening through the shot's opening state. On a staged action scene each phase's picture is compared with the other phases
 of its exchange across the scene's shots (`action_picture_duplicate`). Approval, the
-five attempts and the selected take are per shot (key `3-s0112`). What a model takes beside the prompt
+ten attempts and the selected take are per shot (key `3-s0112`). What a model takes beside the prompt
 is its adapter's fact in `video-registry.ts`: `pictureInputs` says how many pictures, how many of
 them may show a person and whether the start image is reproduced as the first frame or only guides
 the composition, and `video_catalog` and the review page read that one table.
@@ -351,7 +351,7 @@ Write one storyboard card per shot and compile one video request per scene, or p
 
 Declare everyone who speaks in the story scene. Submit one scene with `video_plan {episode,sceneNo,requestId}`; a shot-video board adds `part`, the shot id (2026-12-11). The planner chooses an operation from the saved model and the authored inputs.
 
-Allow up to five video generation attempts per scene in an episode, or per part of a scene generated in parts, or per shot on a shot-video board, including the first. Count managed jobs by their recorded `sceneNo` and `part`; takes of the whole scene count toward part A. Editing the scene's shots or prompt keeps its existing attempts. If the user explicitly grants one extra attempt, record the exception against that single plan with `video_approve.extraAttempt`. The ordinary limit and other plans keep their existing counts.
+Allow up to ten video generation attempts per scene in an episode, or per part of a scene generated in parts, or per shot on a shot-video board, including the first. Count managed jobs by their recorded `sceneNo` and `part`; takes of the whole scene count toward part A. Editing the scene's shots or prompt keeps its existing attempts. A numbered approval applies only to the matching attempt within the limit.
 
 Each generated shot needs a composition image before video planning. The scene opening can cover its first shot. For each later shot, attach `referenceImage` or a start image at the opening frame of its per-shot timeline. The selected operation determines which images the provider receives.
 
@@ -377,7 +377,7 @@ shot-video board has no parts: every shot is its own call (2026-12-11).
 The scene's own `videoDirection` and frames direct part A. A later part carries its own prompt,
 audio, `referenceContinuity`, `h3Pacing` and motion references on `parts[].videoDirection` and
 inherits the rest. `video_plan` `part` plans one part as one provider job over its shots, with
-timelines and keyframes counted from the part's first frame. Each part has its own five attempts
+timelines and keyframes counted from the part's first frame. Each part has its own ten attempts
 (takes of the whole scene count toward part A), approval and selected take (key `3-B`), and
 `storyboard_apply` `splitReferenceScenes` writes parts instead of renumbering scenes. A part opens
 on its first shot's composition picture and the previous part's closing state; the last frame of
@@ -413,3 +413,7 @@ refused as `video_revision_unchanged`; a new take, or a final from a draft, stil
 opening-position refusal asks where each person is in the opening picture and to write an
 off-screen start for anyone it does not show. These change no rendered take; none of the new
 prompts was rendered.
+
+## Total duration paces action, no per-action timestamps (owner directive, 2026-12-17)
+
+Across all video engines (Google Flow, Veo, gateway H3, LTX, Seedance), do not attach per-action timestamps (`actionCue.atSeconds`, `actionCue.basisSeconds`, or `0-2s:` ranges in prompt prose) to `moments[]`. Calculate the total clip duration and frame count directly from the number of action beats, kept slightly tight (~1–1.3 s per fast beat) so the motion stays snappy without slow-motion drag, while keeping camera work and single-weapon continuity explicit.
