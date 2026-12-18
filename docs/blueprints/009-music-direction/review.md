@@ -1,4 +1,4 @@
-# Independent adversarial review of 008
+# Independent adversarial review of 009
 
 Antigravity CLI 1.6.1 reviewed the supplied English design text in fresh conversations. Each request specified design-only review without tools or edits. The reviewer received the constraints of the current writer, brief builder and playback checks. It did not inspect the repository or hear a soundtrack. P0 means irreversible loss, P1 wrong music or invalid delivery, P2 recoverable ambiguity and P3 polish. Counts below are the reviewer's judgments before adjudication.
 

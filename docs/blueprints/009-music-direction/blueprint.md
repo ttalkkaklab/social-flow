@@ -1,4 +1,4 @@
-# 008 · Direct the score from the shot
+# 009 · Direct the score from the shot
 
 Design only · 2026-12-19 · scope: new Social Flow storyboards and explicit revisions.
 

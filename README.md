@@ -35,6 +35,8 @@ For fast serials, [story pacing](skills/storyboard/references/story-pacing.md) t
 
 New multi-cycle episodes connect each local answer to the next choice in `pacing.links`. A fresh reader checks those causes. The measured edit can include `pacingTiming.views` to find rapid changes of view hidden inside a storyboard shot.
 
+[Series character memory](skills/_shared/character-memory.md) supports historical reads, draft overlays and reviewed publication with `character_memory_read`, `character_memory_preview`, `character_memory_stage` and `character_memory_accept`.
+
 Each authored synopsis presents five evidence-backed stages, the ordered beat sheet and the [episode question](skills/story/synopsis-handoff.md#track-the-episode-question). Check the setup, payoff, response and optional serial cliffhanger in `story_read.promiseCoverage` and `storyboard_read.scenarioContinuity.promiseCoverage`. The offline Story tab links the cited shot actions and speech. A linked passage still needs the independent reader's interpretation. The [synopsis handoff](skills/story/synopsis-handoff.md) binds the selected turns to performed scenario events and storyboard shots.
 
 The installed story smoke check exercises the configured Codex server and a guarded dry-run edit. Run `node server/test/installed-story-smoke.mjs INSTALLED_PLUGIN [EPISODE]` from a development checkout with server dependencies. Detailed stories use keyed dialogue in prose and receive an independent read of the evidence behind pivotal choices before handoff.
@@ -867,10 +869,10 @@ social-flow/
 ├── mcp.json                     #   its stdio server entry
 ├── manifest.json                # Claude Desktop extension (.mcpb) manifest — .mcpbignore picks the contents
 ├── .mcp.json                    # internal MCP server registration (social-flow)
-├── server/                      # internal MCP server (TypeScript, stdio) — 201 tools
+├── server/                      # internal MCP server (TypeScript, stdio) — 205 tools
 │   └── src/
 │       ├── index.ts             # entry (publish/insights tools exposed per credential file)
-│       ├── tools.ts             # tool definitions — 201 tools, including voice auditions and opt-in acting review
+│       ├── tools.ts             # tool definitions — 205 tools, including voice auditions and opt-in acting review
 │       ├── handlers.ts          # zod validation + routing
 │       ├── sns-client.ts        # Threads·IG·FB·YouTube publish/comments
 │       ├── serp-client.ts       # SerpApi (key masking + response slimming)
@@ -954,7 +956,7 @@ channel's tone, theme and pinned character voice IDs (the speech model itself is
 
 <a id="mcp-tools"></a>
 
-## MCP tool surface (201 tools)
+## MCP tool surface (205 tools)
 
 `project_manage`: options · status · init · update · episode. Local project setup
 with genre, models, style, ratio, format and SNS records; no generation or publishing.

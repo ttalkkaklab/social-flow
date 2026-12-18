@@ -1,6 +1,6 @@
 # Worked cut · The visitor
 
-This synthetic example specifies intended behavior for [008](blueprint.md). All times are illustrative. The selected clip supplies the dialogue. Do not generate literal footsteps or dialogue in the score.
+This synthetic example specifies intended behavior for [009](blueprint.md). All times are illustrative. The selected clip supplies the dialogue. Do not generate literal footsteps or dialogue in the score.
 
 | Shot and time in cut | Director's feel | Director's info | Protected sound |
 | --- | --- | --- | --- |
