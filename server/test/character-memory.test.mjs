@@ -58,8 +58,11 @@ test('Draft isolation, stale acceptance, replay, and private prior evidence',asy
   assert.ok(check('bob',4).some(f=>f.code==='knowledge_prior'));
   assert.ok(check('alice',2).some(f=>f.code==='knowledge_prior'));
   assert.ok(check('alice',4,staged.memory).some(f=>f.code==='knowledge_history'));
+  assert.ok(check('alice',4,{...staged.memory,base:preview.head}).some(f=>f.code==='knowledge_history'));
   writeFileSync(sheet,'new');
   const replacement={...plan,expectedHead:preview.head,replaceFrom:'first'};
+  assert.equal((await call('preview',replacement)).head,preview.head);
+  replacement.entries[0].cast[0].refreshIdentity=true;
   await approve(replacement,await call('preview',replacement));
   const past=await call('read',{...base,holder:'alice',edition:preview.head});
   assert.equal(past.identity.source,'alice');
@@ -97,6 +100,8 @@ test('An unreviewed episode can only preview. Reject overhearing and bind export
   await assert.rejects(approve(draft,preview),/review_required/);
   writeFileSync(media,'second');
   await assert.rejects(approve(draft,preview),/review_stale/);
+  save({...line,causalAt:3});
+  await assert.rejects(call('preview',draft),/memory_event_time/);
   save({...line,delivery:'voiceover'});
   await assert.rejects(call('preview',draft),/memory_access/);
 });

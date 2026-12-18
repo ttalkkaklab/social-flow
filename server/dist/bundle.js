@@ -131180,15 +131180,21 @@ function replaceBoardFile(directory4, temporary, target, expected) {
   execFileSync7("python3", ["-c", [
     "import fcntl, hashlib, json, os, sys",
     "from pathlib import Path",
-    "directory, temporary, target, expected = sys.argv[1:]",
+    "directory, temporary, target = sys.argv[1:]",
+    "def checksum(file):",
+    "    if not file.exists(): return None",
+    "    h = hashlib.sha256()",
+    '    with file.open("rb") as source:',
+    '        for chunk in iter(lambda: source.read(1024*1024), b""): h.update(chunk)',
+    "    return h.hexdigest()",
     "lock = os.open(directory, os.O_RDONLY)",
     "fcntl.flock(lock, fcntl.LOCK_EX)",
-    "for name, digest in json.loads(expected).items():",
+    "for name, digest in json.load(sys.stdin).items():",
     "    file = Path(name)",
-    "    now = hashlib.sha256(file.read_bytes()).hexdigest() if file.exists() else None",
+    "    now = checksum(file)",
     '    if now != digest: sys.exit("head_moved: reread " + file.name)',
     "os.replace(temporary, target)"
-  ].join("\n"), directory4, temporary, target, JSON.stringify(expected)], { stdio: ["ignore", "pipe", "pipe"] });
+  ].join("\n"), directory4, temporary, target], { input: JSON.stringify(expected), stdio: ["pipe", "pipe", "pipe"] });
 }
 
 // src/astra-genai-image.ts
@@ -155051,7 +155057,7 @@ var entry2 = external_exports.object({
   start: tick,
   end: tick,
   baseline: external_exports.boolean().optional(),
-  cast: external_exports.array(external_exports.object({ actor: id3, persona: id3 }).strict()).min(1),
+  cast: external_exports.array(external_exports.object({ actor: id3, persona: id3, refreshIdentity: external_exports.literal(true).optional() }).strict()).min(1),
   changes: external_exports.array(change),
   cut: external_exports.object({ export: text4, clips: external_exports.array(external_exports.object({
     file: text4,
@@ -155089,7 +155095,7 @@ function readMemory(input2) {
   const result2 = query(ledger.history(input2.edition), input2);
   return input2.roleOnly ? result2 : { ...result2, head: ledger.head };
 }
-function mediaDigest(root, file3) {
+function mediaDigest(root, file3, sources) {
   const name2 = path34.resolve(root, file3);
   if (!withinDirectory(root, canonicalPath(name2)) || !fs23.lstatSync(name2).isFile() || !fs23.statSync(name2).size)
     throw Error("memory_media");
@@ -155097,13 +155103,14 @@ function mediaDigest(root, file3) {
   try {
     let n;
     while (n = fs23.readSync(fd, buffer, 0, buffer.length, null)) digest8.update(buffer.subarray(0, n));
-    return digest8.digest("hex");
+    return sources[name2] = digest8.digest("hex");
   } finally {
     fs23.closeSync(fd);
   }
 }
 function validateChanges(item, chain, events, scenario) {
   const active2 = /* @__PURE__ */ new Map();
+  const moments = /* @__PURE__ */ new Map();
   let last = item.start;
   for (const c of item.changes) {
     if (c.at < last || c.at > item.end) throw Error("memory_order");
@@ -155116,6 +155123,9 @@ function validateChanges(item, chain, events, scenario) {
       const cues = events.filter((e3) => e3.key === c.event);
       const e2 = cues[0];
       if (cues.length !== 1 || e2.text !== c.quote) throw Error("memory_evidence");
+      if (e2.causalAt !== void 0 && e2.causalAt !== c.at || moments.has(c.event) && moments.get(c.event) !== c.at)
+        throw Error("memory_event_time");
+      moments.set(c.event, c.at);
       if (c.holder && !(c.via === "seen" && e2.kind === "action" && Array.isArray(e2.witnesses) && e2.witnesses.includes(c.holder) || c.via === "heard" && e2.kind === "dialogue" && e2.to === c.holder && e2.character !== c.holder && !e2.private && e2.delivery !== "voiceover" && !e2.voiceoverKind && item.cast.some((s2) => s2.actor === e2.character))) throw Error("memory_access");
       if (c.via === "heard" && c.kind === "seen" || c.kind === "report" && c.via !== "heard") throw Error("memory_certainty");
     }
@@ -155138,6 +155148,7 @@ function prepare2(input2, staging = false) {
   if (input2.replaceFrom !== void 0 && (removed[0]?.episode !== input2.replaceFrom || removed.some((r2, i2) => !(staging && i2 >= input2.entries.length) && r2.episode !== path34.basename(input2.entries[i2]?.episode ?? "")))) throw Error("memory_incomplete_suffix");
   const objects = /* @__PURE__ */ new Map();
   const reasons = [];
+  const sources = { [ledger.headFile]: ledger.headHash };
   for (const item of input2.entries) {
     const root = fs23.realpathSync(item.episode), episode = path34.basename(root);
     if (channelFor(item.episode) !== channel || chain.some((r2) => r2.episode === episode)) throw Error("memory_episode");
@@ -155146,7 +155157,11 @@ function prepare2(input2, staging = false) {
     const dir = path34.join(root, "storyboard");
     const read3 = (file3) => {
       if (canonicalPath(file3) !== file3 || !withinDirectory(channel, file3) || !fs23.lstatSync(file3).isFile()) throw Error("memory_path");
-      return fs23.readFileSync(file3, "utf8");
+      const bytes2 = fs23.readFileSync(file3);
+      const digest8 = sha3(bytes2);
+      if (Object.hasOwn(sources, file3) && sources[file3] !== digest8) throw Error("memory_source_changed");
+      sources[file3] = digest8;
+      return bytes2.toString("utf8");
     };
     const scenario = read3(path34.join(dir, "scenario.md"));
     const cast = read3(path34.join(dir, "cast.json"));
@@ -155156,7 +155171,9 @@ function prepare2(input2, staging = false) {
       const row = actors.find((a) => a.id === s2.actor);
       const file3 = path34.join(channel, "assets", "characters", s2.actor, "identity.md");
       if (!row || path34.resolve(dir, row.source) !== file3) throw Error("memory_cast");
-      return { ...s2, source: read3(file3) };
+      const pinned = removed.find((r2) => r2.episode === episode)?.sheets.find((sheet) => sheet.actor === s2.actor);
+      const source3 = pinned && !s2.refreshIdentity ? pinned.source : read3(file3);
+      return { actor: s2.actor, persona: s2.persona, source: source3 };
     });
     if (item.baseline && scenario.includes("scenario-json")) {
       const legacy = load18("../../skills/storyboard/references/scenario-v2.js").readContract(scenario);
@@ -155171,7 +155188,15 @@ function prepare2(input2, staging = false) {
     if (!item.baseline) {
       const filename = path34.join(dir, "scenes.js");
       const board = fs23.existsSync(filename) ? load18("../../skills/_shared/scenes-vm.js").evaluateWindowScript(read3(filename), { filename }) : {};
+      const state = path34.join(root, ".work/production-workflow.json");
+      if (fs23.existsSync(state)) read3(state);
+      else sources[state] = null;
       const status = readAuthoringStatus(root, board);
+      for (const [name2, value2] of Object.entries(status.documentHashes)) {
+        const file3 = path34.join(dir, name2);
+        if (Object.hasOwn(sources, file3) && sources[file3] !== value2) throw Error("memory_source_changed");
+        sources[file3] = value2;
+      }
       revisions = status.validatedRevisions;
       if (!revisions.story || !revisions.storyboard) reasons.push(episode + ":review_required");
       if ((parent || data.memory) && (data.memory?.series !== input2.series || data.memory?.head !== parent))
@@ -155189,9 +155214,9 @@ function prepare2(input2, staging = false) {
       }
       if (!item.cut) reasons.push(episode + ":cut_required");
     }
-    const cut = item.cut && { export: mediaDigest(root, item.cut.export), clips: item.cut.clips.map((c) => {
+    const cut = item.cut && { export: mediaDigest(root, item.cut.export, sources), clips: item.cut.clips.map((c) => {
       if (c.trimOut <= c.trimIn) throw Error("memory_trim");
-      return { ...c, file: mediaDigest(root, c.file), audio: c.audio && mediaDigest(root, c.audio) };
+      return { ...c, file: mediaDigest(root, c.file, sources), audio: c.audio && mediaDigest(root, c.audio, sources) };
     }) };
     const record4 = {
       version: 1,
@@ -155213,7 +155238,7 @@ function prepare2(input2, staging = false) {
     chain.push({ ...record4, revision: revision2 });
   }
   const head = chain.at(-1).revision;
-  return { ledger, chain, objects, head, reasons, digest: sha3(JSON.stringify([input2.expectedHead, head])) };
+  return { ledger, chain, objects, head, reasons, sources, digest: sha3(JSON.stringify([input2.expectedHead, head])) };
 }
 function previewMemory(input2) {
   const { chain, digest: digest8, reasons, head } = prepare2(input2);
@@ -155222,10 +155247,19 @@ function previewMemory(input2) {
 function stageMemory(input2) {
   const { ledger, objects, head, reasons } = prepare2(input2, true);
   installObjects(ledger.root, objects);
-  return { memory: { series: input2.series, head, base: ledger.head }, reasons };
+  const receipt = {
+    series: input2.series,
+    head,
+    base: ledger.head,
+    replaceFrom: input2.replaceFrom ?? null,
+    episodes: input2.entries.map((e2) => path34.basename(e2.episode))
+  };
+  const stage3 = sha3(JSON.stringify(receipt));
+  atomicJson(path34.join(ledger.root, "stage-" + stage3 + ".json"), receipt);
+  return { memory: { series: input2.series, head, base: ledger.head, stage: stage3 }, reasons };
 }
 function acceptMemory(input2) {
-  const { ledger, objects, head, digest: digest8, reasons } = prepare2(input2);
+  const { ledger, objects, head, digest: digest8, reasons, sources } = prepare2(input2);
   if (digest8 !== input2.expectedDigest) throw Error("memory_review_stale");
   if (reasons.length) throw Error(reasons.join(", "));
   const root = ledger.root;
@@ -155233,7 +155267,7 @@ function acceptMemory(input2) {
   const pending2 = path34.join(root, randomUUID16() + ".tmp");
   try {
     atomicJson(pending2, { head, editions: [...ledger.editions, { head, digest: digest8, review: input2.review }] });
-    replaceBoardFile(root, pending2, ledger.headFile, { [ledger.headFile]: ledger.headHash });
+    replaceBoardFile(root, pending2, ledger.headFile, sources);
   } finally {
     fs23.rmSync(pending2, { force: true });
   }

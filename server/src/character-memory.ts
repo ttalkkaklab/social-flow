@@ -23,7 +23,7 @@ const change = z.object({
   text, event:text, quote:text, via:z.enum(['seen','heard','baseline','world']), unknown:text.optional()
 }).strict();
 const entry = z.object({episode:text,start:tick,end:tick,baseline:z.boolean().optional(),
-  cast:z.array(z.object({actor:id,persona:id}).strict()).min(1),
+  cast:z.array(z.object({actor:id,persona:id,refreshIdentity:z.literal(true).optional()}).strict()).min(1),
   changes:z.array(change),cut:z.object({export:text,clips:z.array(z.object({
     file:text,trimIn:z.number().nonnegative(),trimOut:z.number().positive(),mix:text,audio:text.optional()
   }).strict()).min(1)}).strict().optional()}).strict();
@@ -61,7 +61,8 @@ export function readMemory(input:z.infer<typeof memoryRead>) {
   return input.roleOnly ? result : {...result,head:ledger.head};
 }
 
-function mediaDigest(root:string,file:string) {
+type Sources = Record<string,string|null>;
+function mediaDigest(root:string,file:string,sources:Sources) {
   const name = path.resolve(root,file);
   if (!withinDirectory(root,canonicalPath(name)) || !fs.lstatSync(name).isFile() || !fs.statSync(name).size)
     throw Error('memory_media');
@@ -69,12 +70,13 @@ function mediaDigest(root:string,file:string) {
   try {
     let n;
     while ((n=fs.readSync(fd,buffer,0,buffer.length,null))) digest.update(buffer.subarray(0,n));
-    return digest.digest('hex');
+    return sources[name] = digest.digest('hex');
   } finally {fs.closeSync(fd);}
 }
 
 function validateChanges(item:Entry,chain:RecordData[],events:any[],scenario:string) {
   const active = new Map<string,Map<string,string>>();
+  const moments = new Map<string,number>();
   let last = item.start;
   for (const c of item.changes) {
     if (c.at<last || c.at>item.end) throw Error('memory_order');
@@ -88,6 +90,9 @@ function validateChanges(item:Entry,chain:RecordData[],events:any[],scenario:str
       const cues = events.filter(e=>e.key===c.event);
       const e = cues[0];
       if (cues.length!==1 || e.text!==c.quote) throw Error('memory_evidence');
+      if ((e.causalAt!==undefined && e.causalAt!==c.at) || (moments.has(c.event) && moments.get(c.event)!==c.at))
+        throw Error('memory_event_time');
+      moments.set(c.event,c.at);
       if (c.holder && !(c.via==='seen' && e.kind==='action' && Array.isArray(e.witnesses) && e.witnesses.includes(c.holder) ||
           c.via==='heard' && e.kind==='dialogue' && e.to===c.holder && e.character!==c.holder &&
           !e.private && e.delivery!=='voiceover' && !e.voiceoverKind && item.cast.some(s=>s.actor===e.character))) throw Error('memory_access');
@@ -114,6 +119,7 @@ function prepare(input:Preview,staging=false) {
       removed.some((r,i)=>!(staging && i>=input.entries.length) && r.episode!==path.basename(input.entries[i]?.episode ?? '')))) throw Error('memory_incomplete_suffix');
   const objects = new Map<string,string>();
   const reasons:string[] = [];
+  const sources:Sources = {[ledger.headFile]:ledger.headHash};
   for (const item of input.entries) {
     const root = fs.realpathSync(item.episode), episode = path.basename(root);
     if (channelFor(item.episode)!==channel || chain.some(r=>r.episode===episode)) throw Error('memory_episode');
@@ -122,7 +128,11 @@ function prepare(input:Preview,staging=false) {
     const dir = path.join(root,'storyboard');
     const read = (file:string) => {
       if (canonicalPath(file)!==file || !withinDirectory(channel,file) || !fs.lstatSync(file).isFile()) throw Error('memory_path');
-      return fs.readFileSync(file,'utf8');
+      const bytes = fs.readFileSync(file);
+      const digest = sha(bytes);
+      if (Object.hasOwn(sources,file) && sources[file]!==digest) throw Error('memory_source_changed');
+      sources[file] = digest;
+      return bytes.toString('utf8');
     };
     const scenario = read(path.join(dir,'scenario.md'));
     const cast = read(path.join(dir,'cast.json'));
@@ -132,7 +142,9 @@ function prepare(input:Preview,staging=false) {
       const row = actors.find((a:{id:string})=>a.id===s.actor);
       const file = path.join(channel,'assets','characters',s.actor,'identity.md');
       if (!row || path.resolve(dir,row.source)!==file) throw Error('memory_cast');
-      return {...s,source:read(file)};
+      const pinned = removed.find(r=>r.episode===episode)?.sheets.find(sheet=>sheet.actor===s.actor);
+      const source = pinned && !s.refreshIdentity ? pinned.source : read(file);
+      return {actor:s.actor,persona:s.persona,source};
     });
     if (item.baseline && scenario.includes('scenario-json')) {
       const legacy = load('../../skills/storyboard/references/scenario-v2.js').readContract(scenario);
@@ -147,7 +159,14 @@ function prepare(input:Preview,staging=false) {
     if (!item.baseline) {
       const filename = path.join(dir,'scenes.js');
       const board = fs.existsSync(filename) ? load('../../skills/_shared/scenes-vm.js').evaluateWindowScript(read(filename),{filename}) : {};
+      const state = path.join(root,'.work/production-workflow.json');
+      if (fs.existsSync(state)) read(state); else sources[state]=null;
       const status = readAuthoringStatus(root,board);
+      for (const [name,value] of Object.entries(status.documentHashes)) {
+        const file = path.join(dir,name);
+        if (Object.hasOwn(sources,file) && sources[file]!==value) throw Error('memory_source_changed');
+        sources[file]=value;
+      }
       revisions = status.validatedRevisions;
       if (!revisions.story || !revisions.storyboard) reasons.push(episode+':review_required');
       if ((parent || data.memory) && (data.memory?.series!==input.series || data.memory?.head!==parent))
@@ -167,9 +186,9 @@ function prepare(input:Preview,staging=false) {
       }
       if (!item.cut) reasons.push(episode+':cut_required');
     }
-    const cut = item.cut && {export:mediaDigest(root,item.cut.export),clips:item.cut.clips.map(c=>{
+    const cut = item.cut && {export:mediaDigest(root,item.cut.export,sources),clips:item.cut.clips.map(c=>{
       if (c.trimOut<=c.trimIn) throw Error('memory_trim');
-      return {...c,file:mediaDigest(root,c.file),audio:c.audio && mediaDigest(root,c.audio)};
+      return {...c,file:mediaDigest(root,c.file,sources),audio:c.audio && mediaDigest(root,c.audio,sources)};
     })};
     const record = {version:1,series:input.series,episode,parent,start:item.start,end:item.end,
       baseline:!!item.baseline,sheets,changes:item.changes,scenario,cast,revisions,cut};
@@ -178,7 +197,7 @@ function prepare(input:Preview,staging=false) {
     chain.push({...record,revision});
   }
   const head = chain.at(-1)!.revision;
-  return {ledger,chain,objects,head,reasons,digest:sha(JSON.stringify([input.expectedHead,head]))};
+  return {ledger,chain,objects,head,reasons,sources,digest:sha(JSON.stringify([input.expectedHead,head]))};
 }
 export function previewMemory(input:Preview) {
   const {chain,digest,reasons,head} = prepare(input);
@@ -189,11 +208,15 @@ export function previewMemory(input:Preview) {
 export function stageMemory(input:Preview) {
   const {ledger,objects,head,reasons} = prepare(input,true);
   installObjects(ledger.root,objects);
-  return {memory:{series:input.series,head,base:ledger.head},reasons};
+  const receipt = {series:input.series,head,base:ledger.head,replaceFrom:input.replaceFrom ?? null,
+    episodes:input.entries.map(e=>path.basename(e.episode))};
+  const stage = sha(JSON.stringify(receipt));
+  atomicJson(path.join(ledger.root,'stage-'+stage+'.json'),receipt);
+  return {memory:{series:input.series,head,base:ledger.head,stage},reasons};
 }
 
 export function acceptMemory(input:z.infer<typeof memoryAccept>) {
-  const {ledger,objects,head,digest,reasons} = prepare(input);
+  const {ledger,objects,head,digest,reasons,sources} = prepare(input);
   if (digest!==input.expectedDigest) throw Error('memory_review_stale');
   if (reasons.length) throw Error(reasons.join(', '));
   const root = ledger.root;
@@ -201,7 +224,7 @@ export function acceptMemory(input:z.infer<typeof memoryAccept>) {
   const pending = path.join(root,randomUUID()+'.tmp');
   try {
     atomicJson(pending,{head,editions:[...ledger.editions,{head,digest,review:input.review}]});
-    replaceBoardFile(root,pending,ledger.headFile,{[ledger.headFile]:ledger.headHash});
+    replaceBoardFile(root,pending,ledger.headFile,sources);
   } finally {fs.rmSync(pending,{force:true});}
   return {head,digest,accepted:true};
 }

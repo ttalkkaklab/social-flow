@@ -65,6 +65,18 @@ function priorResolver(directory, pin) {
   const chain = ledger.history();
   if (staged && pin.base!==ledger.head && !chain.some(r=>r.episode===path.basename(episode) && r.parent===pin.head))
     throw Error('memory_stale');
+  if (staged) {
+    if (typeof pin.stage!=='string' || !revision.test(pin.stage)) throw Error('memory_stage');
+    const file = path.join(ledger.root,'stage-'+pin.stage+'.json');
+    if (!fs.lstatSync(file).isFile()) throw Error('memory_stage');
+    const receipt = JSON.parse(fs.readFileSync(file,'utf8'));
+    if (digest(JSON.stringify(receipt))!==pin.stage || receipt.head!==pin.head ||
+        receipt.base!==pin.base || receipt.series!==pin.series) throw Error('memory_stage');
+    if (pin.base===ledger.head && receipt.replaceFrom) {
+      const next = chain[chain.findIndex(r=>r.episode===receipt.replaceFrom)+receipt.episodes.length];
+      if (next && next.episode!==path.basename(episode)) throw Error('memory_incomplete_suffix');
+    }
+  }
   const index = chain.findIndex(item=>item.episode===path.basename(episode));
   const prefix = staged ? ledger.history(pin.head) : index<0 ? chain : chain.slice(0,index);
   if (prefix.some(r=>r.episode===path.basename(episode)) || prefix.at(-1)?.revision!==pin.head) throw Error('memory_stale');

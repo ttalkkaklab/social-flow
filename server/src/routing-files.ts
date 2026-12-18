@@ -37,13 +37,19 @@ export function replaceBoardFile(directory: string, temporary: string, target: s
   execFileSync('python3', ['-c', [
     'import fcntl, hashlib, json, os, sys',
     'from pathlib import Path',
-    'directory, temporary, target, expected = sys.argv[1:]',
+    'directory, temporary, target = sys.argv[1:]',
+    'def checksum(file):',
+    '    if not file.exists(): return None',
+    '    h = hashlib.sha256()',
+    '    with file.open("rb") as source:',
+    '        for chunk in iter(lambda: source.read(1024*1024), b""): h.update(chunk)',
+    '    return h.hexdigest()',
     'lock = os.open(directory, os.O_RDONLY)',
     'fcntl.flock(lock, fcntl.LOCK_EX)',
-    'for name, digest in json.loads(expected).items():',
+    'for name, digest in json.load(sys.stdin).items():',
     '    file = Path(name)',
-    '    now = hashlib.sha256(file.read_bytes()).hexdigest() if file.exists() else None',
+    '    now = checksum(file)',
     '    if now != digest: sys.exit("head_moved: reread " + file.name)',
     'os.replace(temporary, target)',
-  ].join('\n'), directory, temporary, target, JSON.stringify(expected)], {stdio:['ignore','pipe','pipe']});
+  ].join('\n'), directory, temporary, target], {input:JSON.stringify(expected),stdio:['pipe','pipe','pipe']});
 }
