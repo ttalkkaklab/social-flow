@@ -337,6 +337,35 @@ function mountCycles(board, report, word) {
       }
       add(row,'dd','',step?.text || word('미작성','Not set'));
     }
+    for (const gap of report?.choiceGaps || []) {
+      if (gap.cycle !== cycle.id) continue;
+      const note = add(notes,'p','cycle-issue');
+      const ref = lookup.get(gap.id);
+      anchor(note,ref.node.id,word('샷 ','Shot ') + ref.no);
+      note.append(gap.key ? ' · ' + gap.key + word(' 앞에 어떤 단서가 필요한가요?', ' · Does this choice need an earlier cue?') :
+        word(' · 선택이 드러나는 대사나 행동을 연결해 주세요.', ' · Identify the line or action that carries the choice.'));
+    }
+    const cues = report?.viewerLinks?.filter(({from,to}) => cycle.shotIds.includes(to.id || from.id));
+    if (cues?.length) {
+      const panel = add(notes,'details','cycle-context');
+      const problems = cues.filter(c => !['planned','verify_playback'].includes(c.state));
+      panel.open = problems.length > 0;
+      add(panel,'summary','',word('관객이 본 단서와 다음 반응','Audience cues and responses') +
+        (problems.length ? word(' · 확인 필요 ',' · Check ') + problems.length : ''));
+      for (const {from,to,state} of cues) {
+        const row = add(panel,'p');
+        for (const end of [from,to]) {
+          if (end === to) row.append(' → ');
+          const ref = lookup.get(end.id);
+          if (ref) anchor(row,ref.node.id,word('샷 ','Shot ') + ref.no);
+          row.append(' ' + (end.text || end.key));
+        }
+        add(row,'small','',state === 'planned' ? word(' · 대본 기준',' · Script only') :
+          state === 'verify_playback' ? word(' · 영상에서 확인',' · Verify in playback') :
+          state === 'check_read_window' ? word(' · 단서가 보이는 시간 확인',' · Check cue timing') :
+          word(' · 연결 확인',' · Check link') + ' (' + state + ')');
+      }
+    }
     const next = cycles[i+1];
     if (next) anchor(notes,'cycle-' + next.id,word('다음 사이클 · ','Next cycle · ') + next.title + ' →').className = 'cycle-next';
     const flow = add(overview,'div','cycle-flow');
