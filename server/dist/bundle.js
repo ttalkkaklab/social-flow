@@ -150685,9 +150685,11 @@ function bindScenePrompt(scene, cards, plan2, prompt, legacyPace = false) {
 function readStoryboard(args) {
   const { win, file: file3, sha256: sha2563 } = readBoard(args.path);
   const { sceneCameraRanges, videoPromptScope } = boardCameraDirections(win);
+  const { pacing, knowledge } = episodePerformance(dirname11(file3), win);
+  const storyCycles = loadFromHere2(join19(REFERENCES_DIR, "story-cycles.js")).readCycles(dirname11(file3), win, pacing);
   if (args.level === "direction") {
     const sceneExits = contract2().sceneEditReview(win, void 0, placedJoinAudio(win, dirname11(file3)));
-    return { file: file3, sha256: sha2563, format: String(win.FORMAT ?? "shorts-9x16"), direction: shotDirection().facts(win), videoPromptScope, sceneCameraRanges, sceneExits, sceneExitFindings: contract2().sceneEditFindings(sceneExits) };
+    return { file: file3, sha256: sha2563, storyCycles, format: String(win.FORMAT ?? "shorts-9x16"), direction: shotDirection().facts(win), videoPromptScope, sceneCameraRanges, sceneExits, sceneExitFindings: contract2().sceneEditFindings(sceneExits) };
   }
   const result2 = contract2().outline(win, args.level);
   result2.videoPromptScope = videoPromptScope;
@@ -150833,7 +150835,7 @@ function readStoryboard(args) {
   });
   result2.guideCoverage = loadFromHere2(join19(REFERENCES_DIR, "guide-frames.js")).guideCoverage(win, dirname11(file3));
   result2.scenarioContinuity = scenarioContinuity(file3, win);
-  const { pacing, knowledge } = episodePerformance(dirname11(file3), win);
+  result2.storyCycles = storyCycles;
   if (pacing) result2.pacing = pacing;
   if (knowledge) result2.knowledge = knowledge;
   result2.boundaryReview = boundaryReview(win, result2.playback, result2.videoTiming, sceneTimings, dirname11(file3));
@@ -168308,18 +168310,16 @@ Returns revision, ordered matching lines with generationPlan and voice/audio has
   },
   {
     name: "storyboard_read",
-    title: "Read a storyboard as sequences \u2192 scenes \u2192 shots",
+    title: "Read storyboard cycles and shots",
     annotations: HINT.local,
-    description: `Read scenes.js by sequence, scene and shot with IDs, action, speech, assets and media plans.
-
-Use techniqueCatalog for selection guidance. Match shot.techniques:[{id,reason}] to camera, size and angle.
-
-Read videoPromptScope (shot or scene_or_part). Use prompt_read and prompt_write for generation text. Use it to inspect authoring.nextTask, nextRole and validatedRevisions. Before scenes.js exists, read production_workflow status. Use level=outline for edits or level=full for raw shots.
+    description: `Read storyCycles. Use it to trace shots to choices. Edit story-cycles.json with revise-story-documents.js and both SHAs.
+Match shot.techniques:[{id,reason}] to camera, size and angle using techniqueCatalog.
+Check videoPromptScope (shot or scene_or_part), authoring.nextTask, nextRole and validatedRevisions. Use prompt_read and prompt_write for generation text. Before scenes.js exists, read production_workflow status. Use level=outline for edits or level=full for raw shots.
 Check character access in knowledge.checks. Trace the opening question, payoff and optional cliffhanger in scenarioContinuity.promiseCoverage. Compare source speech in scenarioContinuity.dialogue, editorial ranges in sequenceGroups and shot bindings in pictureCoverage. Each dependency names its scenario evidence, picture, shot and written performance.
 audienceSpotting lists scene decisions, reasons and missing or conflicting cues. A use plan may include perspective, shift and exit. Read level=shots for timing and music or catalog sources. Older scenes may be unrecorded.
 level=direction shows shot order, framing and lengths. sceneCameraRanges groups each move by part and shot range. Compare heldBeats (action, lines, framing, held.copiedReason) with movingBeats (move, cue, path, landing). sceneExits pairs departing and arriving pictures and sound with part joins, timing and source. Read sceneExitFindings before handoff.
 accentReview pairs action and dialogue with speed ramps and impact shakes. Compare with normal motion. Record cues in shot_icons.shots[].accents.
-Do NOT use for validation. Run storyboard_check. Without window.STRUCTURE, read unplacedShots and add sequences and scenes.
+Do NOT validate here. Run storyboard_check. Without window.STRUCTURE, inspect unplacedShots.
 
 For inspection, the default includeContext:true adds reviewContext.story (STORY), production (PRODUCTION) and document (SB_DOC: characters, props, setting and recorded reviews). shotId adds selectedShot with the raw shot, scene and previous/next shot IDs while preserving the whole flow. Referenced asset paths are authored locators, not proof the files exist or have been viewed. inspection.mediaViewed is always false; evidenceStatus is not_verified. Read assets and run their contract checks before declaring continuity or a current review pass.
 
@@ -168330,7 +168330,7 @@ boundaryReview (shot-boundaries-v1) records playback joins, full performance, ca
 
 Includes videoTiming for generated shots: selected route, planned source coverage, frame grid, maximum seconds, and fits/split_required/timing_unknown/limits_unknown. This is not measured speech or output duration. boundaryReview.shots[].performanceTiming times a line nobody timed from its syllables in the board's language (STORY.language; speechRate "uncalibrated" outside Korean, whose rate alone was measured) and gives storedExcessSeconds: the seconds the stored duration holds beyond its lines and timed actions, which a native-speech clip (MSR) plays as silent acting around the line.
 
-Returns: JSON \u2014 { file, mediaBaseDirectory, sha256, version, format, shots, sequences[\u2026scenes[\u2026shots]], unplacedShots, splicedShots (broll \xB7 outro), playback (actual insertion order), unscheduledShots, propSheet?, inspection, runtime, imageFraming, boundaryReview, sceneVideoTiming, videoTiming, videoPromptScope, reviewContext?, selectedShot? }.`,
+Returns: JSON \u2014 { file, mediaBaseDirectory, sha256, version, format, shots, storyCycles, sequences[\u2026scenes[\u2026shots]], unplacedShots, splicedShots (broll \xB7 outro), playback (actual insertion order), unscheduledShots, propSheet?, inspection, runtime, imageFraming, boundaryReview, sceneVideoTiming, videoTiming, videoPromptScope, reviewContext?, selectedShot? }.`,
     inputSchema: {
       type: "object",
       properties: {

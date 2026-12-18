@@ -61,6 +61,8 @@ function readScenarioContinuity(directory, board) {
   const endpoint = key => {
     const pictures = (placements.get(key) ?? []).map(({scene, pictureBeat, opening, owners, spoken}) =>
       ({scene, pictureBeat, opening, shots:owners.map(({id, performance}) => ({id, performance})),
+        ...(spoken ? {speechPosition:spoken.firstPosition} : {}),
+        ...(spoken?.editedSpeech.length ? {editedSpeech:spoken.editedSpeech} : {}),
         ...(spoken?.shotIds.length > 1 ? {spokenShotIds:spoken.shotIds} : {})}));
     const event = events.get(key);
     return {key, kind:event?.kind ?? null, character:event?.character, to:event?.to, delivery:event?.delivery, text:event?.text ?? null, pictures};
@@ -122,7 +124,7 @@ function picturePlacements(board, events, warn) {
     if (!excerpts.has(shot)) excerpts.set(shot, []);
     const card = board.SCENES[shot - 1], raw = card.performance?.[event - 1];
     const line = kind === 'action' ? undefined : card.narration?.[group - 1];
-    const excerpt = {kind, ...(card.edit && kind === 'action' ? {event} : {}),
+    const excerpt = {kind, ...(raw?.key ? {key:raw.key} : {}), ...(card.edit && kind === 'action' ? {event} : {}),
       character:line?.speaker ?? character, to, delivery, voiceoverKind:line?.voiceoverKind,
       text:quote, together, unreliable:unresolvedTiming || ambiguousSpeech || conflictingAction || unresolvedVisual,
       conflictingSpeaker:character && line?.speaker && character !== line.speaker};
@@ -245,8 +247,11 @@ function spokenPositions(keys, events, owner, tokens, occupied) {
     if (!event || event.kind === 'action') continue;
     const target = words(event.text);
     const candidates = [];
+    // Start at the cited line. Its uninterrupted continuation may occupy
+    // unkeyed groups in this shot or the next one.
+    const bound = tokens.some(token => token.index === owner && token.key === key);
     for (let start = 0; target.length && start + target.length <= tokens.length; start++) {
-      if (tokens[start].index !== owner) continue;
+      if (tokens[start].index !== owner || (bound && tokens[start].key !== key)) continue;
       if (target.every((word, i) => {
         const token = tokens[start + i];
         return !occupied.has(start + i) && token.word === word && (!token.key || token.key === key) &&

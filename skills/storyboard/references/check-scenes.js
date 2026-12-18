@@ -3130,12 +3130,32 @@ function main() {
   const draft = argv.indexOf('--draft') !== -1;
   const win = readScenes(scenesPath);
   const executionProblems = require('./structure-contract.js').executionCheck(win);
+  const cycleAdvice = [];
+  if (Array.isArray(win.SCENES) && win.SCENES.some(s => s && s.type !== 'outro')) {
+    const report = require('./story-cycles.js').readCycles(path.dirname(scenesPath),win);
+    const warn = (code,what) => cycleAdvice.push({level:'warn',where:'story-cycles.json',code,what});
+    if (report.draft) warn('cycle_draft','Map the shots to story cycles before director handoff.');
+    if (report.issue) warn('cycle_plan',report.issue);
+    if (report.continuityStatus === 'unreadable')
+      warn('cycle_context',report.continuityIssue || 'Cannot trace the scenario cues for this cycle plan.');
+    for (const gap of report.choiceGaps || []) {
+      warn('cycle_choice',gap.cycle + ' · ' + gap.id + ' · ' + (gap.key || gap.state) +
+        '. Identify the performed choice and check whether it needs an earlier cue.');
+    }
+    for (const {from,to,state} of report.viewerLinks || []) {
+      if (state === 'planned' || state === 'verify_playback') continue;
+      warn('cycle_context',state + ' · ' + (from.id || '?') + ' ' + from.key + ' → ' +
+        (to.id || '?') + ' ' + to.key + '. Check what the audience sees or hears before the response.');
+    }
+    if (report.missingIntent?.length) warn('cycle_viewer_intent','Supply shot.feel and shot.info on ' + report.missingIntent.join(', '));
+  }
   const promiseFindings = report => report.findings
     .filter(f => f.code !== 'promise_shot_missing' || win.SCENES?.length)
     .map(f => ({...f,what:f.code + ' · ' + f.what}));
   if (executionProblems.length) {
     const advice = promiseFindings(require('../../_shared/episode-authoring/story-promises.js')
       .episodeCoverage(path.dirname(scenesPath),{board:win}));
+    advice.push(...cycleAdvice);
     const result = { shots: Array.isArray(win.SCENES) ? win.SCENES.length : 0, draft,
       violations: executionProblems.length, warnings: advice.length, deferred: 0, findings: executionProblems.concat(advice) };
     process.stdout.write(argv.includes('--json') ? JSON.stringify(result, null, 2) + '\n'
@@ -3214,6 +3234,7 @@ function main() {
   if (fs.existsSync(scenarioPath)) {
     findings.push(...require('./check-scenario.js').checkAnchors(win, fs.readFileSync(scenarioPath, 'utf8'), spokenText));
   }
+  findings.push(...cycleAdvice);
   // Planning diagnostics inform the agent; runtime adapters validate actual execution inputs.
   // Fatal parse/address errors returned above are distinct from editorial completeness.
   findings = findings.map(f => ({ ...f, level: f.level === 'later' ? 'later' : 'warn' }));

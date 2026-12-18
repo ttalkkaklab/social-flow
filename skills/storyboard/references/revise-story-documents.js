@@ -11,7 +11,7 @@ const { synopsisProse, tracksAuthoring } = require('../../_shared/episode-author
 const { validate } = require('./review-localization.js');
 const { version } = require('../../../.claude-plugin/plugin.json');
 
-const documents = new Set(['story-stages.json', 'synopsis.md', 'scenario.md', 'storyboard.md', 'script.md', 'review-localization.json']);
+const documents = new Set(['story-stages.json', 'synopsis.md', 'scenario.md', 'storyboard.md', 'script.md', 'review-localization.json', 'story-cycles.json']);
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const validHash = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 
@@ -95,6 +95,11 @@ function prepare(directory, request) {
       warnings.push(...checked.findings);
     }
     if (doc.name === 'review-localization.json') validate(JSON.parse(doc.content));
+    if (doc.name === 'story-cycles.json') {
+      const board = require('../../autoproduce/references/cost-preview.js').readScenes(path.join(directory,'scenes.js'));
+      const missing = require('./story-cycles.js').validateCycles(JSON.parse(doc.content), board);
+      if (missing.length) warnings.push({level:'warn', code:'cycle_viewer_intent', shots:missing});
+    }
     return {name:doc.name, file, beforeSha256:before.sha256, afterSha256, mode:before.mode, content:doc.content};
   });
   return {boardSha256, warnings, rows};

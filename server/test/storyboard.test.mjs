@@ -2998,13 +2998,15 @@ describe('images and the video prompt follow the icon attributes', () => {
     const copied = writeShotIcons({ path: dir, shots: ['s0001', 's0002', 's0003'].map((id) => ({ id, ...same })) });
     assert.ok(copied.written && copied.findings.some((f) => f.level === 'warn' && /shot\.why stands on 3 shots \(s0001, s0002, s0003\)/.test(f.what)));
   });
-  it('a finding repeated across shots prints once with its shots, and the direction read returns the plan alone', () => {
+  it('a finding repeated across shots prints once with its shots, and the direction read includes the cycle plan without the production tree', () => {
     const { dir } = pictureBoard(); icons(dir);
     const text = storyboardImages.renderFindings([{ level: 'warn', where: 'shot 1', what: 'w' }, { level: 'warn', where: 'shot 2', what: 'w' },
       { level: 'warn', where: 'shot 4', what: 'w' }, { level: 'bad', where: 'shot 2', what: 'w' }, { level: 'warn', where: 'scene 1', what: 'w' }]);
     assert.deepEqual(text.split('\n').map((line) => line.trim().replace(/\s+/g, ' ')), ['· shots 1–2, 4 w', '! shot 2 w', '· scene 1 w']);
     const read = readStoryboard({ path: dir, level: 'direction' });
-    assert.deepEqual(Object.keys(read), ['file', 'sha256', 'format', 'direction', 'videoPromptScope', 'sceneCameraRanges', 'sceneExits', 'sceneExitFindings']);
+    assert.deepEqual(Object.keys(read), ['file', 'sha256', 'storyCycles', 'format', 'direction', 'videoPromptScope', 'sceneCameraRanges', 'sceneExits', 'sceneExitFindings']);
+    assert.equal(read.storyCycles.draft, true);
+    assert.deepEqual(read.storyCycles, readStoryboard({path:dir,level:'outline'}).storyCycles);
     assert.equal(read.videoPromptScope, 'scene_or_part');
     assert.deepEqual([read.direction.shots, read.direction.sizes], [2, { ms: 1, mcu: 1 }]);
   });
