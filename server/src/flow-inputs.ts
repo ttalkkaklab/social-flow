@@ -11,7 +11,7 @@ const object = (value:unknown):Row => value && typeof value === 'object' && !Arr
 const list = (value:unknown):unknown[] => Array.isArray(value) ? value : [];
 const word = (value:unknown) => typeof value === 'string' ? value.trim() : '';
 const ids = (value:unknown) => (typeof value === 'string' ? [value] : list(value)).map(word).filter(Boolean);
-const entries = (source:unknown):Row[] => Array.isArray(source) ? source.map(object)
+export const entries = (source:unknown):Row[] => Array.isArray(source) ? source.map(object)
   : Object.entries(object(source)).map(([id,row]) => ({...object(row),id}));
 const hash = (bytes:Buffer) => createHash('sha256').update(bytes).digest('hex');
 const MAX_BYTES = 64 * 1024 * 1024;

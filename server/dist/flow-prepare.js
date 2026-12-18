@@ -91,7 +91,7 @@ function checkMedia(card, scene, blockers) {
 }
 // Keep authored words and quoted inscriptions separate from editor mentions.
 // These are review nodes only. A text label never proves a remote selection.
-function previewPrompt(card, scene, template, plan, inputs, turns, blockers, localBlocking = false, legacy = false) {
+function previewPrompt(card, scene, template, plan, inputs, turns, blockers, localBlocking = false, legacy = false, replayTiming = false) {
     if (!template.trim()) {
         blockers.add('prompt_required');
         return null;
@@ -123,10 +123,10 @@ function previewPrompt(card, scene, template, plan, inputs, turns, blockers, loc
                         return 'Start';
                     const row = inputs.find(i => i.role === 'guide' && Array.isArray(i.detail?.momentIds) && i.detail.momentIds.includes(id));
                     return row && '{' + row.slot + '}';
-                }, localBlocking, true);
+                }, localBlocking, replayTiming);
                 prompt += '\n' + states;
             }
-            checkOrderedStates(card, prompt, true);
+            checkOrderedStates(card, prompt, replayTiming);
             checkContinuousPrompt(prompt, script);
         }
         catch (e) {
@@ -179,7 +179,7 @@ function previewPrompt(card, scene, template, plan, inputs, turns, blockers, loc
     if (card.moments?.length) {
         try {
             checkContinuousPrompt(rendered, script);
-            checkOrderedStates(card, rendered, true);
+            checkOrderedStates(card, rendered, replayTiming);
         }
         catch (e) {
             blockers.add(code(e, 'prompt_moments_unverified'));
@@ -187,7 +187,7 @@ function previewPrompt(card, scene, template, plan, inputs, turns, blockers, loc
     }
     return { template, nodes, rendered };
 }
-export function prepareFlow(args, localBlocking = false, legacy = false) {
+export function prepareFlow(args, localBlocking = false, legacy = false, replayTiming = false) {
     const query = inspect.parse(args);
     const files = localSources(query.episode);
     const file = join(files.directory, 'scenes.js');
@@ -300,11 +300,14 @@ export function prepareFlow(args, localBlocking = false, legacy = false) {
                     checkShotRun(validation, scene.no, card.id);
                 }
                 catch (e) {
-                    blockers.add(code(e, 'shot_run_invalid'));
+                    const issue = code(e, 'shot_run_invalid');
+                    // The original inspection hash includes the entire unchanged board and every blocker.
+                    if (!replayTiming || issue !== 'action_cue_timed')
+                        blockers.add(issue);
                 }
             }
             const plan = plans.find(p => p.sceneNo === scene.no && p.part === part);
-            const prompt = previewPrompt(card, owner, direction?.prompt ?? '', plan, inputs, turns, blockers, localBlocking, legacy);
+            const prompt = previewPrompt(card, owner, direction?.prompt ?? '', plan, inputs, turns, blockers, localBlocking, legacy, replayTiming);
             if (prompt && heights.length > 1) {
                 const text = 'Scale reference: ' + heights.map(h => h.id + ' ' + h.cm + ' cm').join(', ') +
                     '. Let perspective shift naturally with lunges, closing distance and posture.';
@@ -316,7 +319,8 @@ export function prepareFlow(args, localBlocking = false, legacy = false) {
                 blockers.add(issue.split(':')[0]);
             const authoredAction = !legacy &&
                 !load('../../skills/storyboard/references/action-exchanges.js').actionLead(owner, [card]);
-            const detail = { ...base, ...(authoredAction ? { authoredAction } : {}), ...(issue ? { actionDraftIssue: issue } : {}), openingRequirement: 'exact_start', operation: 'frames',
+            const basis = replayTiming && card.moments?.[0]?.actionCue?.basisSeconds;
+            const detail = { ...base, ...(authoredAction ? { authoredAction } : {}), ...(issue ? { actionDraftIssue: issue } : {}), ...(basis ? { actionBasis: basis } : {}), openingRequirement: 'exact_start', operation: 'frames',
                 requiresIngredients: extra || !!turns.length, inputs, linkedProps, turns, length, prompt,
                 sound: { audioSource: card.sound?.audioSource, diegetic: card.sound?.diegetic, opening: card.openingSound },
                 blockers: [...blockers] };

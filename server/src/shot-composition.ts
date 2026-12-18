@@ -161,9 +161,10 @@ function performanceText(moment:Moment, layout?:string) {
   return parts.join(' ');
 }
 
-// Per-action timestamps are omitted; action speed is carried by the total shot duration.
-function onset(_moment:Moment) {
-  return '';
+// Only replay a timestamp when matching a previously submitted Flow request.
+function onset(moment:Moment) {
+  const at = (moment.actionCue as {atSeconds?:number}|undefined)?.atSeconds;
+  return at == null ? '' : 'Action at about ' + at + 's.\n';
 }
 
 // An incomplete phrase inside another sentence does not establish the requested action.

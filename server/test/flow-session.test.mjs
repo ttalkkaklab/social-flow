@@ -6,6 +6,7 @@ import * as fs from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {flowSession} from '../dist/flow-session.js';
+import {routingHash} from '../dist/routing-files.js';
 import {withMomentGuides} from '../dist/shot-composition.js';
 import {serializeBoard} from '../dist/storyboard.js';
 import {videoStatus} from '../dist/video-routing.js';
@@ -378,6 +379,10 @@ test('native voice direction keeps the pinned source local and ties speech revie
   await assert.rejects(call('batch',{spaceId,entries:[{...settings,requestId,manifest:offscreen.manifest,maxCredits:12}],
     confirmDirect:true,confirmCharge:true,rights:true,maxTotalCredits:12}),/batch_manifest/);
   person.voiceOnly=true;
+  board.SB_DOC.characters={mina:person};
+  write();
+  assert.deepEqual((await call('diff',settings)).blockers,[]);
+  board.SB_DOC.characters=[person];
   write();
   for(const patch of [{sampleSha256:hex},{speaker:'anna'}]) {
     const plan=await call('diff',{...scope,voiceDirections:[{...direction,...patch}]});
@@ -664,4 +669,44 @@ test('a previously submitted Flow job recovers only the exact earlier manifest',
   shot.videoDirection.prompt=text;
   write();
   assert.equal((await call('download',{...request,resultId})).phase,'completed');
+});
+
+test('a signed timed Flow take from 0.136.3 can be recovered but never resubmitted',async t=>{
+  const {episode,call,prepare,shot,board,write,calls}=await fixture(t);
+  const approval=await prepare();
+  await call('generate',approval);
+  board.STRUCTURE.scenes[0].videoDirection.actionPace='continuous';
+  shot.moments[0].actionCue={atSeconds:0,basisSeconds:4};
+  shot.moments[1].actionCue={atSeconds:1};
+  shot.moments[2].actionCue={atSeconds:3};
+  write();
+  const current=await call('diff',scope);
+  assert.ok(current.blockers.includes('action_cue_timed'));
+  assert.doesNotMatch(current.prompt,/Action at about/);
+  const file=join(episode,'../../.work/google-flow/session.json');
+  const state=JSON.parse(fs.readFileSync(file,'utf8'));
+  const job=state.jobs[requestId];
+  // The 0.136.3 compiler produced this inspection digest and prompt for the fixture above.
+  const text=`The camera holds a static frame.
+Hold still. No voices. Lapping water.
+Keep one uninterrupted shot. Follow these states in order without cuts: Action at about 0s.
+Open on Start One boat rests on water. Action at about 1s.
+Then It glides to the right. Action at about 3s.
+Then A ripple reaches the shore.`;
+  const manifest=routingHash({root:episode,binding:state.binding,settings:current.settings,
+    source:'4d10076e6a684d481336b2cbb0a07bc288805717601b0099cc92d7b87e42e54a',text});
+  job.source.manifest=job.manifest=manifest;
+  const {phase,planId,...signed}=job;
+  job.planId=routingHash(signed);
+  fs.writeFileSync(file,JSON.stringify(state));
+  const batch={entries:[{...scope,requestId,manifest,maxCredits:12}],spaceId,rights:true,
+    confirmDirect:true,confirmCharge:true,maxTotalCredits:12};
+  await assert.rejects(call('batch',{...batch,entries:[{...batch.entries[0],requestId:'flow-other'}]}),/batch_manifest/);
+  shot.moments[1].actionCue.atSeconds=2;
+  write();
+  await assert.rejects(call('observe',request),/manifest_changed/);
+  shot.moments[1].actionCue.atSeconds=1;
+  write();
+  assert.equal((await call('batch',batch)).completed[0].phase,'completed');
+  assert.equal(calls.filter(action=>action==='generate').length,1);
 });
