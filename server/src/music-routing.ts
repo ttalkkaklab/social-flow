@@ -125,6 +125,8 @@ export function planAceMusic(raw: unknown) {
       load(spottingHelper).selectedRecording(score,root);
       if (uses.some((p:{selection:string})=>p.selection !== 'auditioned'))
         return blocked('audition_required','Recheck selected bars against each current passage in story_music.');
+      if (uses.some((p:{timing:string})=>p.timing !== 'rendered'))
+        return blocked('render_required','Compare the selected edit against the rendered frame clock before reuse.');
       return {...aceMusicRoute,status:'reuse' as const,recording:score.recording,assetId:input.assetId};
     }
     const roles = score.identity.roles ?? [];

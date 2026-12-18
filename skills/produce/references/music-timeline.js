@@ -161,9 +161,16 @@ function renderedClock(plan, rows, fps, length, validOffset = seconds) {
 }
 
 function resolveTimeline(plan, rows, fps, length) {
-  const { anchorTime } = renderedClock(plan, rows, fps, length);
+  const { anchorTime, byCard } = renderedClock(plan, rows, fps, length);
   return plan.spans.map(span => {
     const start = anchorTime(span.start), end = anchorTime(span.end), duration = end - start;
+    if (span.auditionClock) {
+      const actual = [...byCard.entries()].filter(([,c])=>c.start < end-1e-5 && c.start+c.duration > start+1e-5);
+      if (actual.length !== span.auditionClock.length || actual.some(([index,c],i)=>{
+        const expected = span.auditionClock[i];
+        return plan.shots[index]?.id !== expected.shotId || Math.abs(c.duration-expected.durationSeconds)>0.001;
+      })) throw new Error(span.id+': edit clock differs from the audition. Recheck the selected bars.');
+    }
     const fadeIn = span.fadeInSeconds ?? 0, fadeOut = span.fadeOutSeconds ?? 0;
     if (duration <= 0 || fadeIn + fadeOut > duration + 1e-9) throw new Error(`Invalid span or overlapping fades: ${span.id}`);
     const errors = musicEnvelopeFindings(span.gain, duration);
@@ -206,6 +213,8 @@ function renderTimeline(plan, rows, fps, length, target, output, mix = {}) {
       const available = total - (span.sourceStartSeconds ?? 0);
       // A short accent can use the remaining tail when it covers the entire authored hit.
       if (available <= 0 || (span.sourceStartSeconds && available < Math.min(0.5, span.durationSeconds) - 0.001)) throw new Error(`${span.id}: sourceStartSeconds leaves ${Math.max(0, available).toFixed(2)}s of cue ${span.cue} (${total.toFixed(3)}s long) — start it earlier`);
+      if (span.auditionId && available < span.durationSeconds - 0.001)
+        throw new Error(span.id+': selected recording would loop after the edit');
       if (available < span.durationSeconds - 0.001)
         warnings.push(`${span.id}: cue ${span.cue} has ${available.toFixed(1)}s from its start point for a ${span.durationSeconds.toFixed(1)}s span, so it loops — prepare a longer cue or shorten the span`);
     }

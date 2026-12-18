@@ -1493,6 +1493,10 @@ describe('music is decided scene by scene', () => {
     assert.deepEqual(attached.recording,recording);
     assert.equal(writeStoryMusic({path:dir}).spotting.cues[0].source,'ace');
     const legacyBoard = readBoard(dir).win;
+    legacyBoard.SCENES[1].edit={post:0.2};
+    writeFileSync(join(dir,'scenes.js'),serializeBoard(legacyBoard));
+    const edits=writeStoryMusic({path:dir}).spotting.intentTrace.passages;
+    assert.deepEqual(edits.map(p=>p.selection),['unverified','auditioned']);
     legacyBoard.MUSIC.tension = {prompt:'Strings',reason:'An archived score'};
     writeFileSync(join(dir,'scenes.js'),serializeBoard(legacyBoard));
     assert.equal(writeStoryMusic({path:dir}).spotting.cues[0].source,'legacy_unknown');

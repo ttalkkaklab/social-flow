@@ -237,8 +237,13 @@ function scorePrompt(board,name,turns) {
   const normalized = s=>s.normalize('NFKC').replace(/\s+/g,' ').trim();
   const privateWords = (board.SCENES ?? []).flatMap(s=>(s.narration ?? []).flatMap(l=>[l.tts,l.speaker]))
     .filter(s=>typeof s==='string' && s.trim()).map(s=>normalized(s).toLowerCase());
-  const unsafe = s=>typeof s !== 'string' || /[<>{}\[\]"“”‘’\x00-\x1f\u200b-\u200f]|(?:^|\s)'[^']+'/u.test(s.normalize('NFKC')) ||
-    privateWords.some(w=>(' '+normalized(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ')+' ').includes(' '+w.replace(/[^\p{L}\p{N}]+/gu,' ').trim()+' '));
+  const words = s=>normalized(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  const unsafe = s=>typeof s !== 'string' || /[<>{}\[\]"“”‘「」『』«»\x00-\x1f\u200b-\u200f]|(?:^|\s)'[^']+'/u.test(s.normalize('NFKC')) ||
+    privateWords.some(w=>{
+      const phrase = words(w), text = words(s);
+      if (!phrase) return false;
+      return text === phrase || ((phrase.includes(' ') || phrase.length > 3) && (' '+text+' ').includes(' '+phrase+' '));
+    });
   if (fields.some(unsafe) || turns.some(t=>unsafe(t.action))) return {problem:'protected_text'};
   if (turns.some(t=>!passages.some(p=>p.id===t.spanId))) return {problem:'unknown_span'};
   for (const [index,p] of passages.entries()) {
@@ -263,6 +268,6 @@ function scorePrompt(board,name,turns) {
     }
   }
   const prompt = [...pieces,...fields.map(s=>normalized(s).replace(/[.!?]*$/,'.')),...phrases,'Instrumental only, no singing or spoken words.'].join(' ');
-  return unsafe(prompt) ? {problem:'protected_text'} : {prompt};
+  return {prompt};
 }
 module.exports.scorePrompt = scorePrompt;

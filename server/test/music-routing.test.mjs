@@ -159,7 +159,7 @@ test('public music tools hand new work to ACE regardless of the saved provider',
   assert.equal(pending.engine,'ace');
   assert.equal(pending.status,'pending');
   assert.equal(pending.prompt,'Two low notes closing in');
-  const shots=[{id:'s0001',scene:1,duration:4,shot:{feel:'apprehension',info:'viewer first'},narration:[{tts:'Where is the letter?'}]},
+  const shots=[{id:'s0001',scene:1,duration:4,shot:{feel:'apprehension',info:'viewer first'},narration:[{tts:'Where is the letter?'},{tts:'No!',speaker:'A'}]},
     {id:'s0002',scene:2,duration:4,shot:{feel:'relief',info:'shared'}}];
   const music={king:{identity:{roles:['leitmotif','ostinato'],motifSubject:'secret king'},direction:{instruments:'Low brass',tempo:'58 BPM'}},
     $timeline:[{id:'across',cue:'king',perspective:'child',audienceChange:'recognition',start:{shotId:'s0001',atSeconds:1},end:{shotId:'s0002',atSeconds:'end'}}]};

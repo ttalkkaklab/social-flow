@@ -11,7 +11,13 @@ const stable = value => Array.isArray(value) ? value.map(stable) :
   value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(k => [k,stable(value[k])])) : value;
 const hash = value => digest(JSON.stringify(stable(value)));
 
-function passageEvidence(board, directory, direction = []) {
+function channelDirection(directory) {
+  let root = directory;
+  while (!fs.existsSync(path.join(root,'.social-flow/models.json')) && root !== path.dirname(root)) root = path.dirname(root);
+  try { return require('./project-settings.js').manageProject({action:'status',workspace:root}).config?.production?.musicDirection ?? []; }
+  catch { return []; }
+}
+function passageEvidence(board, directory, direction = channelDirection(directory)) {
   const trace = intentTrace(board), files = {}, music = board.MUSIC ?? {};
   const spans = new Map((music.$timeline ?? []).map(s => [s.id,s]));
   const shots = new Map((board.SCENES ?? []).map(s => [s.id,s]));
@@ -23,18 +29,30 @@ function passageEvidence(board, directory, direction = []) {
     }
     return files[file];
   }
+  const state = path.resolve(directory,'../.work/video-routing/state.json');
+  let pins = [];
+  if (trace.passages.length) {
+    files[state] = null;
+    if (fs.existsSync(state)) {
+      const bytes = fs.readFileSync(state);
+      files[state] = digest(bytes);
+      pins = Object.values(JSON.parse(bytes).selectedTakes ?? {});
+    }
+  }
   for (const passage of trace.passages) {
     const cue = music[passage.cue], span = spans.get(passage.id);
     const cards = passage.rows.map(row => shots.get(row.shotId));
+    const selected = pins.filter(pin=>cards.some(s=>pin.shotIds?.includes(s.id) || (!pin.shotIds?.length && pin.sceneNo === s.scene)));
     const sources = cards.map(s => {
       const v = s.visual ?? {};
       return [v.video?.clip,v.reuse?.clip,v.clip,v.renderedFile,v.bg,v.frames?.start,
         ...(v.video?.groupPlan?.groups ?? []).map(g => g.clip),...(s.narration ?? []).map(l => l.audio?.path)]
         .filter(Boolean).map(name => [name,media(name)]);
     });
+    sources.push(selected.filter(pin=>pin.clip).map(pin=>[pin.clip,media(pin.clip)]));
     const intent = hash([direction,passage.rows.map(r=>[r.shotId,r.feel,r.info,r.dialogue,r.locationSound,r.effects]),
       span.perspective,span.audienceChange,span.trigger,span.reason]);
-    const realization = hash([cards.map(s => [s.duration,s.visual,s.narration,s.sound,s.productionPlan]),sources,span.start,span.end]);
+    const realization = hash([cards.map(s => [s.duration,s.edit,s.visual,s.narration,s.sound,s.productionPlan]),selected,sources,span.start,span.end]);
     const edit = hash([span,cue,music.$mix,cueBrief(board,passage.cue)?.prompt]);
     passage.basis = {intent,realization,edit};
     passage.evidenceId = hash([1,passage.id,passage.basis]);
@@ -51,6 +69,17 @@ function passageEvidence(board, directory, direction = []) {
               saved.heard && !passage.missingMedia) {
             passage.selection = 'auditioned';
             passage.audition = saved;
+            passage.timing = 'provisional';
+            const work = path.resolve(directory,'../.work');
+            const resolved = path.join(work,'work/music-timeline-resolved.json');
+            if (fs.existsSync(resolved)) {
+              const proof = JSON.parse(fs.readFileSync(resolved,'utf8'));
+              const item = proof.spans.find(s=>s.id===span.id);
+              if (item?.auditionId === passage.evidenceId &&
+                  proof.planSha256 === digest(fs.readFileSync(path.join(work,'music-timeline.json'))) &&
+                  proof.renderedClockSha256 === digest(fs.readFileSync(path.join(work,'work/edit-timeline.tsv'))))
+                passage.timing = 'rendered';
+            }
           }
         } catch { passage.selection = 'unverified'; }
       }

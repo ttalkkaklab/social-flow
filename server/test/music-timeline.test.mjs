@@ -27,6 +27,11 @@ test('anchors follow stable ids and actual frame counts; invalid plans do not re
   const plan = compileTimeline(music(), shots, () => '/cue.wav');
   assert.equal(resolveTimeline(plan, rows, 24, 6)[0].startSeconds, 1.25);
   assert.equal(resolveTimeline(plan, rows, 24, 6)[0].endSeconds, 5);
+  const verified = compileTimeline(music(),shots,()=>'/cue.wav');
+  verified.spans[0].auditionClock = shots.map(s=>({shotId:s.id,durationSeconds:2}));
+  assert.equal(resolveTimeline(verified,rows,24,6)[0].durationSeconds,3.75);
+  verified.spans[0].auditionClock[1].durationSeconds = 1.5;
+  assert.throws(()=>resolveTimeline(verified,rows,24,6),/differs from the audition/);
   const reordered = [shots[2], shots[1], shots[0]];
   const reverse = compileTimeline(music(), reordered, () => '/cue.wav');
   assert.throws(() => resolveTimeline(reverse, rows, 24, 6), /Invalid span/);

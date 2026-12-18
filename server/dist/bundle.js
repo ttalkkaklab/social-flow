@@ -170118,6 +170118,8 @@ function planAceMusic(raw) {
       load22(spottingHelper).selectedRecording(score5, root);
       if (uses.some((p) => p.selection !== "auditioned"))
         return blocked("audition_required", "Recheck selected bars against each current passage in story_music.");
+      if (uses.some((p) => p.timing !== "rendered"))
+        return blocked("render_required", "Compare the selected edit against the rendered frame clock before reuse.");
       return { ...aceMusicRoute, status: "reuse", recording: score5.recording, assetId: input2.assetId };
     }
     const roles = score5.identity.roles ?? [];
