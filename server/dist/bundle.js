@@ -134912,8 +134912,9 @@ function performanceText(moment, layout) {
     if (cue && !parts.includes(cue)) parts.push(cue);
   return parts.join(" ");
 }
-function onset(_moment) {
-  return "";
+function onset(moment) {
+  const at2 = moment.actionCue?.atSeconds;
+  return at2 == null ? "" : "Action at about " + at2 + "s.\n";
 }
 function containsDirection(words, cue) {
   const target = cue.trim().replace(/\s+/g, " ");
@@ -157840,7 +157841,7 @@ function checkMedia(card, scene, blockers) {
   if (card.visual?.motionReferencePaths || card.visual?.sourceVideoPath || card.visual?.dance)
     blockers.add("motion_reference_unsupported");
 }
-function previewPrompt(card, scene, template, plan2, inputs2, turns, blockers, localBlocking = false, legacy = false) {
+function previewPrompt(card, scene, template, plan2, inputs2, turns, blockers, localBlocking = false, legacy = false, replayTiming = false) {
   if (!template.trim()) {
     blockers.add("prompt_required");
     return null;
@@ -157866,10 +157867,10 @@ function previewPrompt(card, scene, template, plan2, inputs2, turns, blockers, l
           if (moment?.pictureNeed === "opening") return "Start";
           const row = inputs2.find((i2) => i2.role === "guide" && Array.isArray(i2.detail?.momentIds) && i2.detail.momentIds.includes(id4));
           return row && "{" + row.slot + "}";
-        }, localBlocking, true);
+        }, localBlocking, replayTiming);
         prompt += "\n" + states;
       }
-      checkOrderedStates(card, prompt, true);
+      checkOrderedStates(card, prompt, replayTiming);
       checkContinuousPrompt(prompt, script);
     } catch (e2) {
       blockers.add(code(e2, "prompt_moments_unverified"));
@@ -157916,14 +157917,14 @@ function previewPrompt(card, scene, template, plan2, inputs2, turns, blockers, l
   if (card.moments?.length) {
     try {
       checkContinuousPrompt(rendered, script);
-      checkOrderedStates(card, rendered, true);
+      checkOrderedStates(card, rendered, replayTiming);
     } catch (e2) {
       blockers.add(code(e2, "prompt_moments_unverified"));
     }
   }
   return { template, nodes, rendered };
 }
-function prepareFlow(args, localBlocking = false, legacy = false) {
+function prepareFlow(args, localBlocking = false, legacy = false, replayTiming = false) {
   const query = inspect.parse(args);
   const files3 = localSources(query.episode);
   const file3 = join23(files3.directory, "scenes.js");
@@ -158023,11 +158024,12 @@ function prepareFlow(args, localBlocking = false, legacy = false) {
           const validation = length?.source === "empty" && length.pilot?.seconds ? { ...board, SCENES: cards.map((c) => c === card ? { ...c, duration: length.pilot.seconds } : c) } : board;
           checkShotRun(validation, scene.no, card.id);
         } catch (e2) {
-          blockers.add(code(e2, "shot_run_invalid"));
+          const issue3 = code(e2, "shot_run_invalid");
+          if (!replayTiming || issue3 !== "action_cue_timed") blockers.add(issue3);
         }
       }
       const plan2 = plans.find((p) => p.sceneNo === scene.no && p.part === part);
-      const prompt = previewPrompt(card, owner, direction?.prompt ?? "", plan2, inputs2, turns, blockers, localBlocking, legacy);
+      const prompt = previewPrompt(card, owner, direction?.prompt ?? "", plan2, inputs2, turns, blockers, localBlocking, legacy, replayTiming);
       if (prompt && heights.length > 1) {
         const text5 = "Scale reference: " + heights.map((h2) => h2.id + " " + h2.cm + " cm").join(", ") + ". Let perspective shift naturally with lunges, closing distance and posture.";
         prompt.nodes.push({ kind: "text", text: "\n" + text5 });
@@ -158036,10 +158038,12 @@ function prepareFlow(args, localBlocking = false, legacy = false) {
       const issue2 = !legacy && actionDraftIssue(card, owner, direction?.prompt ?? "");
       if (issue2) blockers.add(issue2.split(":")[0]);
       const authoredAction = !legacy && !load19("../../skills/storyboard/references/action-exchanges.js").actionLead(owner, [card]);
+      const basis = replayTiming && card.moments?.[0]?.actionCue?.basisSeconds;
       const detail = {
         ...base2,
         ...authoredAction ? { authoredAction } : {},
         ...issue2 ? { actionDraftIssue: issue2 } : {},
+        ...basis ? { actionBasis: basis } : {},
         openingRequirement: "exact_start",
         operation: "frames",
         requiresIngredients: extra || !!turns.length,
@@ -158285,9 +158289,10 @@ function sheetPlan(files3, state) {
     destination: binding ? { project: binding.project, name: binding.name } : null
   };
 }
-function manifest(input2, binding, state, legacy = false) {
+function manifest(input2, binding, state, replay) {
+  const legacy = replay === "legacy";
   const { episode, sceneNo, part, mode, aspect: aspect3, resolution: resolution3, seconds: seconds2 } = input2;
-  const report = prepareFlow({ action: "inspect", episode, sceneNo, part }, input2.noPreviz === true && (mode === "ingredients" || mode === "frames"), legacy);
+  const report = prepareFlow({ action: "inspect", episode, sceneNo, part }, input2.noPreviz === true && (mode === "ingredients" || mode === "frames"), legacy, !!replay);
   const images = /* @__PURE__ */ new Map();
   const failures = /* @__PURE__ */ new Set();
   const references = /* @__PURE__ */ new Map();
@@ -158316,13 +158321,13 @@ function manifest(input2, binding, state, legacy = false) {
   if (offscreen.length) {
     const files3 = localSources(episode);
     const { win } = readBoard(path35.join(files3.directory, "scenes.js"), files3.read("scenes.js"));
-    const doc = win.SB_DOC;
-    const cast = files3.optional("cast.json")?.characters;
+    const people = entries(win.SB_DOC?.characters);
+    const cast = entries(files3.optional("cast.json")?.characters);
     for (const { owner } of offscreen) {
-      if (doc?.characters?.find((c) => c.id === owner)?.voiceOnly ?? cast?.find((c) => c.id === owner)?.voiceOnly) continue;
+      if ((people.find((c) => c.id === owner)?.voiceOnly ?? cast.find((c) => c.id === owner)?.voiceOnly) === true) continue;
       const folder = path35.join(files3.channel, "assets/characters", owner);
-      const panels = files3.optional(path35.join(folder, "panels.json"))?.panels;
       try {
+        const panels = files3.optional(path35.join(folder, "panels.json"))?.panels;
         const face2 = files3.inspect(files3.locate(panels?.face?.file ?? "", folder));
         check2(face2.path.startsWith("assets/characters/" + owner + "/") && (!panels?.face?.sha256 || panels.face.sha256 === face2.sha256), "face_changed");
         registrations.push({ owner, role: "face", slot: owner + ".face", sha256: face2.sha256, id: state.assets[face2.sha256] });
@@ -158492,9 +158497,21 @@ function manifest(input2, binding, state, legacy = false) {
   };
   return { ...plan2, localMotion: clip2 && !motion ? clip2.sha256 : void 0 };
 }
+function recoverPlan(source3, binding, state, expected) {
+  const current = manifest(source3, binding, state);
+  if (current.manifest === expected) return current;
+  if (current.blockers.includes("action_cue_timed")) {
+    const timed = manifest(source3, binding, state, "timed");
+    if (timed.manifest === expected) return timed;
+  }
+  return manifest(source3, binding, state, "legacy");
+}
+function planBlockers(plan2, recover2) {
+  return recover2 ? plan2.blockers.filter((b) => !b.startsWith("registration_required:") && !b.startsWith("character_required:")) : plan2.blockers;
+}
 function verifyPlan(plan2, source3, recover2 = false) {
   check2(plan2.manifest === source3.manifest, "manifest_changed");
-  const blockers = recover2 ? plan2.blockers.filter((b) => !b.startsWith("registration_required:") && !b.startsWith("character_required:")) : plan2.blockers;
+  const blockers = planBlockers(plan2, recover2);
   check2(!blockers.length && plan2.prompt.trim(), "blocked: " + blockers.join(", "));
   check2(source3.mode === "frames" || source3.compositionGuide === true, "composition_permission_required");
   check2(plan2.items.every((i2) => i2.id && uuid2.safeParse(i2.id).success), "sync_required");
@@ -158522,14 +158539,16 @@ async function runBatch(input2, drive, root, file3) {
     check2(state?.binding, "binding_required");
     const seen = /* @__PURE__ */ new Set();
     for (const entry2 of entries2) {
-      const plan2 = manifest({ ...entry2, episode, action: "diff" }, state.binding, state);
-      check2(plan2.manifest === entry2.manifest && !plan2.blockers.length && plan2.prompt.trim(), "batch_manifest");
+      const prior = state.jobs[entry2.requestId];
+      const recover2 = !!prior && (active(prior) || prior.phase === "completed");
+      const source3 = { ...entry2, episode, action: "diff" };
+      const plan2 = recover2 ? recoverPlan(source3, state.binding, state, entry2.manifest) : manifest(source3, state.binding, state);
+      check2(plan2.manifest === entry2.manifest && !planBlockers(plan2, recover2).length && plan2.prompt.trim(), "batch_manifest");
       check2(entry2.mode === "frames" || entry2.compositionGuide, "batch_consent");
       const key = JSON.stringify([plan2.sceneNo, plan2.part]);
       check2(!seen.has(key) && !seen.has(entry2.requestId), "duplicate_batch_entry");
       seen.add(key);
       seen.add(entry2.requestId);
-      const prior = state.jobs[entry2.requestId];
       check2(!prior || prior.episode === episode && prior.manifest === entry2.manifest, "request_conflict");
     }
     const until = Date.now() + input2.waitSeconds * 1e3;
@@ -158733,10 +158752,9 @@ async function flowSession(raw, drive = runEgo) {
     check2(job.bindingHash === routingHash(binding), "project_changed");
     const { phase, planId, resultId, reason, output: output2, ...signed } = job;
     check2(job.source.episode === episode && job.source.requestId === job.requestId && routingHash(signed) === planId && hex.safeParse(planId).success, "plan_invalid");
-    const current = manifest(job.source, binding, state);
-    const legacy = (input2.action === "observe" || input2.action === "download") && current.manifest !== job.manifest;
-    const plan2 = legacy ? manifest(job.source, binding, state, true) : current;
-    if (legacy) check2(plan2.manifest === job.manifest, "manifest_changed");
+    const recover2 = input2.action === "observe" || input2.action === "download";
+    const plan2 = recover2 ? recoverPlan(job.source, binding, state, job.manifest) : manifest(job.source, binding, state);
+    if (recover2) check2(plan2.manifest === job.manifest, "manifest_changed");
     const payload = { ...plan2.settings, items: plan2.items, prompt: plan2.prompt, approved: job.proof, resultId: job.resultId };
     if (input2.action === "download") {
       check2(job.phase === "candidate" && job.resultId === input2.resultId, "result_unconfirmed");
@@ -158751,7 +158769,7 @@ async function flowSession(raw, drive = runEgo) {
           const digest8 = sha3(fs24.readFileSync(incoming));
           await verifyMedia(plan2, incoming);
           check2(!fs24.existsSync(stop) && sha3(fs24.readFileSync(incoming)) === digest8, "transfer_changed");
-          verifyPlan(manifest(job.source, binding, state, legacy), job.source, true);
+          verifyPlan(recoverPlan(job.source, binding, state, job.manifest), job.source, true);
           atomicJson(target + ".download.json", { id: job.resultId, planId: job.planId, sha256: digest8 });
           fs24.linkSync(incoming, target);
         }
