@@ -18,9 +18,16 @@ export const MUSIC_TOOLS = [
                 model: { type: 'string', description: 'One exact model of that engine, e.g. lyria-3.5. Needs engine.' }
             } }, annotations: { readOnlyHint: true, openWorldHint: false } },
     { name: 'music_plan', title: 'Plan an ACE Music cue',
-        description: 'Prepare an ACE Music host handoff for a score, song or audience effect. It writes nothing and submits nothing, so it also reads a brief back. For a storyboard cue pass the episode directory and the cue name as assetId: the brief opens with the cue\'s roles (underscore, leitmotif, ostinato, stinger) and the direction recorded with story_music, and args.prompt adds to it. For a planned audience effect pass its sfx name or effect id: the brief is the description its plan recorded. Any other asset needs args.prompt, and the result notes that nothing on the board matched. Returns pending, the brief in prompt, the request ID and instructions for attaching the selected ACE download. A cue that already has its recording is returned with it, so a returning motif reuses those bars. If the service is unavailable keep the cue pending.',
+        description: 'Preview a storyboard score from story_music. Translate shot feel and discovery order into musical turns. Supply turns for every recurring passage and named section. Repeat the reviewed request with confirm equal to review. Only ready contains a new score prompt. Blocked and reuse never submit. Standalone songs require standalone scope outside an episode. No provider call or spend.',
         inputSchema: { type: 'object', additionalProperties: false, properties: { ...context,
-                args: { type: 'object', additionalProperties: false, properties: { prompt: { type: 'string', description: 'Musical brief, or words added to a storyboard cue\'s own brief.' }, lyrics: { type: 'string' }, seconds: { type: 'number', exclusiveMinimum: 0 } } },
+                scope: { type: 'string', enum: ['storyboard', 'standalone', 'effect'] },
+                confirm: { type: 'object', additionalProperties: false, required: ['promptSha256', 'evidenceSha256'], properties: { promptSha256: { type: 'string' }, evidenceSha256: { type: 'string' } } },
+                turns: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['spanId', 'shotId', 'atSeconds', 'action'], properties: {
+                            spanId: { type: 'string' }, shotId: { type: 'string' }, atSeconds: { type: 'number', minimum: 0, description: 'Seconds within this shot.' },
+                            action: { type: 'string', description: 'English musical change or hold, without story notes.' },
+                            use: { type: 'string', enum: ['statement', 'replay', 'variation'], description: 'First turn of a passage only.' }
+                        } } },
+                args: { type: 'object', additionalProperties: false, properties: { prompt: { type: 'string', description: 'Standalone or audience effect only.' }, lyrics: { type: 'string' }, seconds: { type: 'number', exclusiveMinimum: 0 } } },
             }, required: ['directory', 'assetId', 'requestId'] }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
     { name: 'music_execute', title: 'Recover a historical music result',
         description: 'Read a previously completed managed recording by plan ID. New songs and instrumentals use the external ACE handoff returned by music_plan.',

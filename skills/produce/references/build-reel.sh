@@ -1275,7 +1275,7 @@ awk -v d="$DRIFT" 'BEGIN{exit !(d<=0.002)}' || { say "✗ drift over the 2ms tol
 
 # ── 9.5) The music bed and explicit silent-film branch.
 # SILENT=1 is an explicit silent-film mix, not a loudness normalization target.
-rm -f work/music-timeline-resolved.json work/scored-primary.wav
+rm -f work/music-timeline-resolved.json work/scored-primary.wav work/music-passage-mix.json
 if [ "${SILENT:-0}" = "1" ]; then
   node "$HERE/silent-plan.js" "$STORYBOARD/scenes.js"
   [ "$OUTRO" = "0" ] || { say "SILENT=1 requires OUTRO=0"; exit 1; }
@@ -1629,6 +1629,9 @@ fi
 if [ "$MUSIC_COMPARE" = 1 ]; then
   if [ "${SILENT:-0}" = 1 ]; then
     cp work/mix.wav work/music-off.wav; cp work/mix.wav work/audience-on.wav
+  fi
+  if [ -f work/music-timeline-resolved.json ] && [ "${SILENT:-0}" != 1 ]; then
+    node "$HERE/music-timeline.js" --passage-mix "$STORYBOARD/scenes.js"
   fi
   node "$HERE/audience-mix.js" compare-music "$FPS" "$NT" "$STORYBOARD/scenes.js" "$FROM_SHOT" "$TO_SHOT"
 fi

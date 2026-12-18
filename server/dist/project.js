@@ -27,3 +27,16 @@ export function episodeHandoff(episode) {
         return undefined;
     }
 }
+/** The channel's saved music direction and music model, read from the workspace the board lives in. */
+export function projectMusic(boardDir) {
+    let root = boardDir;
+    while (!existsSync(join(root, '.social-flow/models.json')) && dirname(root) !== root)
+        root = dirname(root);
+    try {
+        const config = manageProject({ action: 'status', workspace: root }).config;
+        return { saved: !!config, direction: config?.production?.musicDirection ?? [], model: config?.models?.music };
+    }
+    catch {
+        return { saved: false, direction: [] };
+    }
+}

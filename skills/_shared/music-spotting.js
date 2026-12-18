@@ -4,6 +4,7 @@
 function spanRanges(board) {
   const shots = Array.isArray(board?.SCENES) ? board.SCENES : [];
   const spans = Array.isArray(board?.MUSIC?.$timeline) ? board.MUSIC.$timeline : [];
+  const {order} = compareSpans(shots);
   const at = id => shots.findIndex(shot => shot?.id === id);
   return spans.flatMap(span => {
     let first = at(span?.start?.shotId), last = at(span?.end?.shotId);
@@ -11,10 +12,40 @@ function spanRanges(board) {
     if (span.start.atSeconds === 'end') first++;
     if (span.end.atSeconds === 0) last--;
     return [{ cue: span.cue, first, last, span }];
-  }).sort((a, b) => a.first - b.first);
+  }).sort((a, b) => order(a.span,b.span));
 }
 
-// The score for a scene can start on an earlier card and continue across the cut.
+// Keep shot context local. Start/end anchors are half-open, including at a cut.
+function intentTrace(board) {
+  const shots = board.SCENES ?? [];
+  const rows = shots.map(card => ({
+    shotId:card.id, scene:card.scene, feel:card.shot?.feel || null, info:card.shot?.info || null,
+    missing:['feel','info'].filter(key => !card.shot?.[key]?.trim?.()),
+    dialogue:(Array.isArray(card.narration) ? card.narration : []).map(line => line?.tts).filter(Boolean),
+    locationSound:card.sound?.diegetic, effects:card.sound?.effects,
+    take:card.visual?.video?.clip ?? card.visual?.reuse?.clip ?? card.visual?.clip,
+  }));
+  const passages = spanRanges(board).map(({span,first,last}) => ({
+    id:span.id, cue:span.cue, perspective:span.perspective, audienceChange:span.audienceChange,
+    trigger:span.trigger, section:span.section, sourceStartSeconds:span.sourceStartSeconds ?? 0,
+    placement:anchorState(span), before:rows[first-1]?.shotId, after:rows[last+1]?.shotId,
+    rows:rows.slice(first,last+1).map((row,i) => ({
+      ...row, from:row.shotId === span.start.shotId ? span.start.atSeconds : 0,
+      to:row.shotId === span.end.shotId ? span.end.atSeconds : 'end',
+      action:i ? 'continue or vary within the same recording' : 'enter',
+    })),
+  }));
+  return { rows, passages, soundTiming:'Shot context only. Locate speech and effects in the selected take.' };
+}
+
+function compareSpans(shots) {
+  const index = new Map(shots.map((shot,i) => [shot.id,i]));
+  const edge = a => [index.get(a.shotId) + Number(a.atSeconds === 'end'), a.atSeconds === 'end' ? 0 : a.atSeconds];
+  const compare = (a,b) => edge(a)[0] - edge(b)[0] || edge(a)[1] - edge(b)[1];
+  return {compare, order:(a,b) => compare(a.start,b.start) || compare(a.end,b.end) ||
+    (a.id === b.id ? 0 : a.id < b.id ? -1 : 1)};
+}
+
 function sceneCueLookup(board) {
   const shots = Array.isArray(board?.SCENES) ? board.SCENES : [];
   const ranges = spanRanges(board);
@@ -103,8 +134,8 @@ function cueBrief(board, name) {
   const stop = text => /[.!?]$/.test(text.trim()) ? text.trim() : text.trim() + '.';
   // The bars each entrance names, once each, so one recording holds every return the story plays.
   const entrances = spanRanges(board).filter(range => range.cue === name);
-  const named = [...new Set(entrances.flatMap(range => typeof range.span.section === 'string' ? [range.span.section] : []))];
-  const sections = named.length ? [...(entrances.some(range => typeof range.span.section !== 'string') ? ['the opening bars'] : []), ...named] : [];
+  const sections = entrances.some(({span}) => span.section)
+    ? entrances.map(({span}) => span.section || 'the opening bars') : [];
   const prompt = [...Object.keys(ROLE_BRIEF).filter(role => roles.includes(role)).map(role => ROLE_BRIEF[role](cue)), source ? `Heard in the scene from ${source}.` : '',
     ...Object.entries(DIRECTION_LABELS).flatMap(([key, label]) => typeof cue.direction?.[key] === 'string' ? [`${label}: ${stop(cue.direction[key])}`] : []),
     sections.length ? `Sections of the one recording, in story order: ${sections.map((text, i) => `(${i + 1}) ${text.trim().replace(/[.!?]$/, '')}`).join('; ')}.` : '',
@@ -125,4 +156,118 @@ function audienceBrief(board, name) {
   return null;
 }
 
-module.exports = { sceneCueLookup, spanPlays, anchorState, selectedRecording, sceneMusicSources, sourceMusicDirection, cueBrief, audienceBrief };
+module.exports = { intentTrace, compareSpans, spanRanges, sceneCueLookup, spanPlays, anchorState, selectedRecording, sceneMusicSources, sourceMusicDirection, cueBrief, audienceBrief };
+
+// Simulate the complete edit before the board writer takes its revision lock.
+// Derive ownership from actual intervals, including on older hand-edited boards.
+function passageEdit(board, batch, legacySpots) {
+  const shots = board.SCENES ?? [];
+  const {compare,order} = compareSpans(shots);
+  const ranges = timeline => spanRanges({SCENES:shots, MUSIC:{$timeline:timeline}}).map(({span,first,last}) => ({
+    span, owners:[...new Set(shots.slice(first,last+1).map(card => card.scene))],
+  }));
+  const current = board.MUSIC?.$timeline ?? [];
+  const old = ranges(current);
+  if ((legacySpots?.length || batch) && (old.length !== current.length || new Set(current.map(s=>s.id)).size !== current.length))
+    throw new Error('story_music: resolve invalid existing anchors or duplicate IDs first');
+  const fail = message => { throw new Error('story_music: '+message); };
+  if (!batch) {
+    const changed = new Set();
+    for (const spot of legacySpots ?? []) {
+      for (const no of spot.scenes) {
+        if (changed.has(no) && (!spot.id || (legacySpots ?? []).some(other => !other.id && other.scenes.includes(no))))
+          fail('use replacePassages for multiple edits to one scene');
+        changed.add(no);
+      }
+      const hits = old.filter(r => r.owners.some(no => spot.scenes.includes(no)));
+      if (hits.some(r => r.owners.length > 1 || board.MUSIC[r.span.cue]?.recording) ||
+          (!spot.id && hits.length > 1)) fail('use replacePassages for shared, recorded or multiple spans');
+    }
+    return;
+  }
+  const {removeIds = [], upserts = [], dryDecisions = []} = batch;
+  const unique = ids => new Set(ids).size === ids.length;
+  const ids = [...removeIds,...upserts.map(s => s.id)];
+  if (!unique(ids) || !unique(dryDecisions.map(s => s.scene))) fail('duplicate passage or dry decision');
+  if (removeIds.some(id => !current.some(s => s.id === id))) fail('unknown removal');
+  const touched = new Set(dryDecisions.map(d => d.scene));
+  for (const row of old) if (ids.includes(row.span.id)) for (const no of row.owners) touched.add(no);
+  return {
+    keep:current.filter(s => !ids.includes(s.id)),
+    rebuild(scenes,timeline) {
+      timeline.sort(order);
+      const rows = ranges(timeline);
+      if (rows.length !== timeline.length) fail('unresolved passage anchors');
+      for (const [i,{span,owners}] of rows.entries()) {
+        if (!owners.length || compare(span.start,span.end) >= 0) fail('empty or reversed span '+span.id);
+        if (i && compare(rows[i-1].span.end,span.start) > 0) fail('overlapping passages '+rows[i-1].span.id+' and '+span.id);
+        const input = upserts.find(s => s.id === span.id);
+        if (!input) continue;
+        if (JSON.stringify(input.scenes) !== JSON.stringify(owners)) fail('declared scenes differ from passage '+span.id);
+        for (const no of owners) touched.add(no);
+      }
+      for (const no of touched) if (!scenes.some(s => s.no === no)) fail('unknown owner '+no);
+      return scenes.map(scene => {
+        if (!touched.has(scene.no)) return scene;
+        const dry = dryDecisions.find(d => d.scene === scene.no);
+        const owned = rows.filter(r => r.owners.includes(scene.no)).map(r => r.span);
+        if (dry && owned.length) fail('dry decision conflicts with music in scene '+scene.no);
+        if (dry) return {...scene,music:{decision:dry.decision,reason:dry.reason}};
+        if (!owned.length) fail('missing decision for emptied scene '+scene.no);
+        return {...scene,music:{decision:'score',reason:owned.map(s=>s.reason).join(' '),
+          span:owned[0].id,spans:owned.map(s=>s.id)}};
+      });
+    },
+  };
+}
+module.exports.passageEdit = passageEdit;
+
+// The author translates each turn into audible action. Local notes, names,
+// dialogue, prop labels and raw section descriptions never become instructions.
+function scorePrompt(board,name,turns) {
+  const cue = board.MUSIC[name];
+  const {roles = [], worldSource} = cue.identity;
+  const pieces = Object.keys(ROLE_BRIEF).filter(role=>roles.includes(role)).map(role =>
+    role === 'leitmotif' ? 'State a short recognizable motif. Preserve its rhythm and contour on each return.' : ROLE_BRIEF[role](cue));
+  if (worldSource) pieces.push('Source music heard within the scene.');
+  const fields = Object.keys(DIRECTION_LABELS).flatMap(key=>cue.direction?.[key] ? [cue.direction[key]] : []);
+  const passages = intentTrace(board).passages.filter(p=>p.cue === name);
+  const phrases = [];
+  const shots = new Map((board.SCENES ?? []).map(s=>[s.id,s]));
+  const normalized = s=>s.normalize('NFKC').replace(/\s+/g,' ').trim();
+  const privateWords = (board.SCENES ?? []).flatMap(s=>(s.narration ?? []).flatMap(l=>[l.tts,l.speaker]))
+    .filter(s=>typeof s==='string' && s.trim()).map(s=>normalized(s).toLowerCase());
+  const words = s=>normalized(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  const unsafe = s=>typeof s !== 'string' || /[<>{}\[\]"“”‘「」『』«»\x00-\x1f\u200b-\u200f]|(?:^|\s)'[^']+'/u.test(s.normalize('NFKC')) ||
+    privateWords.some(w=>{
+      const phrase = words(w), text = words(s);
+      if (!phrase) return false;
+      return text === phrase || ((phrase.includes(' ') || phrase.length > 3) && (' '+text+' ').includes(' '+phrase+' '));
+    });
+  if (fields.some(unsafe) || turns.some(t=>unsafe(t.action))) return {problem:'protected_text'};
+  if (turns.some(t=>!passages.some(p=>p.id===t.spanId))) return {problem:'unknown_span'};
+  for (const [index,p] of passages.entries()) {
+    const entries = [];
+    for (const t of turns.filter(t=>t.spanId===p.id)) {
+      const i = p.rows.findIndex(row=>row.shotId===t.shotId);
+      const row = p.rows[i];
+      const limit = shots.get(t.shotId)?.duration;
+      if (!row || (limit && row.to === 'end' && t.atSeconds >= limit) || t.atSeconds < row.from || (row.to !== 'end' && t.atSeconds >= row.to)) return {problem:'turn_outside_span'};
+      const elapsed = p.rows.slice(0,i).reduce((n,r)=>n+(shots.get(r.shotId)?.duration ?? NaN)-r.from,0)+t.atSeconds-row.from;
+      entries.push({i,t,elapsed});
+    }
+    entries.sort((a,b)=>a.i-b.i || a.t.atSeconds-b.t.atSeconds);
+    if ((p.section || passages.length > 1 || p.rows.length > 1) && !entries.length) return {problem:'describe_occurrence'};
+    if (entries.length) {
+      const use = entries[0].t.use ?? 'statement';
+      if ((index && !entries[0].t.use) || (!index && use !== 'statement') || entries.slice(1).some(e=>e.t.use)) return {problem:'invalid_return'};
+      const label = use === 'replay' ? 'Reuse existing bars without composing another section' :
+        use === 'variation' ? 'Vary the earlier phrase' : 'State the phrase';
+      const actions = entries.map(({t,elapsed})=> (Number.isFinite(elapsed) ? 'around '+Number(elapsed.toFixed(3))+' s into this passage' : 'next')+', '+normalized(t.action));
+      phrases.push(label+': '+actions.join('; ')+'.');
+    }
+  }
+  const prompt = [...pieces,...fields.map(s=>normalized(s).replace(/[.!?]*$/,'.')),...phrases,'Instrumental only, no singing or spoken words.'].join(' ');
+  return {prompt};
+}
+module.exports.scorePrompt = scorePrompt;

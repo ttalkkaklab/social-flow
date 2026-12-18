@@ -43,9 +43,9 @@ export function withinDirectory(root, file) {
     return relative === '' || (!relative.startsWith('..' + path.sep) && relative !== '..' && !path.isAbsolute(relative));
 }
 /** Board and document writers flock the storyboard directory for their final comparison and rename. */
-export function replaceBoardFile(directory, temporary, target, expected) {
+export function replaceBoardFile(directory, temporary, target, expected, evidence = []) {
     execFileSync('python3', ['-c', [
-            'import fcntl, hashlib, json, os, sys',
+            'import fcntl, hashlib, json, os, sys, tempfile',
             'from pathlib import Path',
             'directory, temporary, target = sys.argv[1:]',
             'def stamp(file):',
@@ -61,13 +61,20 @@ export function replaceBoardFile(directory, temporary, target, expected) {
             'lock = os.open(directory, os.O_RDONLY)',
             'fcntl.flock(lock, fcntl.LOCK_EX)',
             'observed = {}',
-            'for name, digest in json.load(sys.stdin).items():',
+            'expected, evidence = json.load(sys.stdin)',
+            'for name, digest in expected.items():',
             '    file = Path(name)',
             '    observed[file] = stamp(file)',
             '    now = checksum(file)',
             '    if now != digest: sys.exit("head_moved: reread " + file.name)',
+            'for entry in evidence:',
+            '    dest = Path(entry["file"])',
+            '    if dest.parent.resolve() != Path(directory).resolve() / ".music-history": sys.exit("invalid music history directory")',
+            '    with tempfile.NamedTemporaryFile(mode="w", dir=directory, delete=False) as out:',
+            '        json.dump(entry["data"],out)',
+            '    os.replace(out.name,dest)',
             'for file, original in observed.items():',
             '    if stamp(file) != original: sys.exit("head_moved: reread " + file.name)',
             'os.replace(temporary, target)',
-        ].join('\n'), directory, temporary, target], { input: JSON.stringify(expected), stdio: ['pipe', 'pipe', 'pipe'] });
+        ].join('\n'), directory, temporary, target], { input: JSON.stringify([expected, evidence]), stdio: ['pipe', 'pipe', 'pipe'] });
 }

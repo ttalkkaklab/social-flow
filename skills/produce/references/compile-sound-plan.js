@@ -158,6 +158,19 @@ function cueFile(name) {
 }
 
 const timelinePlan = hasTimeline ? compileTimeline(music, scenes, cueFile) : null;
+if (timelinePlan?.spans.some(s=>s.songId)) {
+  const {trace} = require('../../_shared/music-evidence.js').passageEvidence(win,path.dirname(source));
+  for (const item of timelinePlan.spans) {
+    if (!item.songId) continue;
+    const passage = trace.passages.find(p=>p.id===item.id);
+    if (passage?.selection !== 'auditioned') {
+      warn(item.id+': no current excerpt audition. Check source, timing and intended turn before reuse.');
+      continue;
+    }
+    item.auditionId = passage.evidenceId;
+    item.auditionClock = passage.audition.clock;
+  }
+}
 const bgm = [], drops = [], ambience = [], silence = [], musicGain = [];
 const audienceSpans = [];
 const audienceClock = audience.boardClock(win, path.dirname(source), channel);

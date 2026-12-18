@@ -57015,6 +57015,32 @@ var dramaticCue = external_exports.object({
   sourceScenes: external_exports.array(external_exports.number().int().positive()).nonempty().optional()
 }).strict().refine((v) => v.roles || v.worldSource, "Name a musical role or a source in the scene").refine((v) => !v.sourceScenes || v.worldSource, "Name the source that will play in these scenes").refine((v) => !v.roles?.includes("leitmotif") || !!v.motifSubject, "Name the person, threat or event represented by the motif");
 var musicAnchorSchema = external_exports.object({ shotId: shotIdSchema, atSeconds: external_exports.union([musicSeconds, external_exports.literal("end")]) }).strict();
+var musicSpotSchema = external_exports.object({
+  scenes: external_exports.array(external_exports.number().int().positive()).min(1).describe("One scene, or scenes that follow each other and share one unbroken span"),
+  decision: external_exports.enum(["score", "native", "none"]),
+  coverage: external_exports.literal("whole_scene").optional().describe("Explicitly sustain the cue through every selected scene"),
+  perspective: nonEmpty2.optional().describe("Whose experience the audience follows"),
+  audienceChange: nonEmpty2.optional().describe("What the viewer learns or feels, and when"),
+  reason: nonEmpty2.describe("Why music plays here, or why this scene stays without it"),
+  cue: nonEmpty2.optional(),
+  id: external_exports.string().regex(/^[a-zA-Z0-9_-]+$/).optional().describe("Stable beat name within a single scene"),
+  sync: external_exports.object({ shotId: shotIdSchema, atSeconds: musicSeconds, leadSeconds: musicSeconds, releaseSeconds: musicSeconds }).strict().optional().describe("Observed word or action in the edited shot, music lead before it, and fade duration from it"),
+  trigger: nonEmpty2.optional().describe("Visible action or exact spoken words used to measure the entrance and release"),
+  gain: external_exports.array(external_exports.object({ atSeconds: musicSeconds, gainDb: external_exports.number().finite().min(-60).max(12) }).strict()).optional(),
+  start: musicAnchorSchema.optional(),
+  end: musicAnchorSchema.optional(),
+  section: nonEmpty2.optional().describe('Which bars of the cue this entrance plays, in words, when it is not the opening: "the closing bars, where the figure resolves". The ACE brief orders the recording with these sections and the edit sets sourceStartSeconds from them once it exists'),
+  sourceStartSeconds: musicSeconds.optional(),
+  fadeInSeconds: musicSeconds.optional(),
+  fadeOutSeconds: musicSeconds.optional(),
+  gainDb: external_exports.number().finite().min(-60).max(12).optional()
+}).strict();
+var passageSchema = external_exports.object({
+  expectedBoardSha256: external_exports.string().regex(/^[a-f0-9]{64}$/),
+  removeIds: external_exports.array(nonEmpty2).optional(),
+  upserts: external_exports.array(musicSpotSchema.extend({ id: musicSpotSchema.shape.id.unwrap(), decision: external_exports.literal("score") })).optional(),
+  dryDecisions: external_exports.array(external_exports.object({ scene: external_exports.number().int().positive(), decision: external_exports.enum(["none", "native"]), reason: nonEmpty2 }).strict()).optional()
+}).strict();
 var storyMusicSchema = external_exports.object({
   path: outlinePath,
   cues: external_exports.array(external_exports.object({
@@ -57029,26 +57055,17 @@ var storyMusicSchema = external_exports.object({
     const sources = [cue.direction, cue.prompt, cue.asset].filter(Boolean).length;
     return sources === 1 && !!cue.reason && !(cue.asset && cue.recording) || sources === 0 && !!cue.recording;
   }, { message: "choose one cue source and reason, or attach a recording to an existing brief" })).optional(),
-  spots: external_exports.array(external_exports.object({
-    scenes: external_exports.array(external_exports.number().int().positive()).min(1).describe("One scene, or scenes that follow each other and share one unbroken span"),
-    decision: external_exports.enum(["score", "native", "none"]),
-    coverage: external_exports.literal("whole_scene").optional().describe("Explicitly sustain the cue through every selected scene"),
-    perspective: nonEmpty2.optional().describe("Whose experience the audience follows"),
-    audienceChange: nonEmpty2.optional().describe("What the viewer learns or feels, and when"),
-    reason: nonEmpty2.describe("Why music plays here, or why this scene stays without it"),
-    cue: nonEmpty2.optional(),
-    id: external_exports.string().regex(/^[a-zA-Z0-9_-]+$/).optional().describe("Stable beat name within a single scene"),
-    sync: external_exports.object({ shotId: shotIdSchema, atSeconds: musicSeconds, leadSeconds: musicSeconds, releaseSeconds: musicSeconds }).strict().optional().describe("Observed word or action in the edited shot, music lead before it, and fade duration from it"),
-    trigger: nonEmpty2.optional().describe("Visible action or exact spoken words used to measure the entrance and release"),
-    gain: external_exports.array(external_exports.object({ atSeconds: musicSeconds, gainDb: external_exports.number().finite().min(-60).max(12) }).strict()).optional(),
-    start: musicAnchorSchema.optional(),
-    end: musicAnchorSchema.optional(),
-    section: nonEmpty2.optional().describe('Which bars of the cue this entrance plays, in words, when it is not the opening: "the closing bars, where the figure resolves". The ACE brief orders the recording with these sections and the edit sets sourceStartSeconds from them once it exists'),
-    sourceStartSeconds: musicSeconds.optional(),
-    fadeInSeconds: musicSeconds.optional(),
-    fadeOutSeconds: musicSeconds.optional(),
-    gainDb: external_exports.number().finite().min(-60).max(12).optional()
-  }).strict()).optional()
+  spots: external_exports.array(musicSpotSchema).optional(),
+  auditions: external_exports.array(external_exports.object({
+    spanId: nonEmpty2,
+    songId: nonEmpty2,
+    sha256: external_exports.string().regex(/^[a-f0-9]{64}$/),
+    observedOffset: musicSeconds,
+    use: external_exports.enum(["statement", "replay", "variation"]),
+    clock: external_exports.array(external_exports.object({ shotId: shotIdSchema, durationSeconds: external_exports.number().positive().finite() }).strict()).nonempty(),
+    heard: nonEmpty2.describe("What you heard at the turn, including protected dialogue or effects")
+  }).strict()).optional().describe("Audition every selected excerpt, including zero. Give full edited shot lengths in playback order."),
+  replacePassages: passageSchema.optional().describe("One atomic edit by stable span ID. Cover every owner, including scenes shared by two cues. Use dryDecisions for emptied owners.")
 }).strict();
 var INVISIBLE = /[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\u115f\u1160\u3164\uffa0\u2800]|(?![\u200c\u200d])\p{Cf}/u;
 var clicheText = (max) => nonEmpty2.max(max).refine((text3) => !INVISIBLE.test(text3) && /[\p{L}\p{N}\p{P}\p{S}]/u.test(text3), { message: "plain text that shows: no control or invisible characters" });
