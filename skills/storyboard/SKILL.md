@@ -438,6 +438,8 @@ before moving to complete scenes. Carry the verified details and constraints int
 
 Keep the production records for existing tools. Use `storyboard_sequence` for purpose, question and payoff, `storyboard_scene` for place, time, event and summary, then `storyboard_shot` for each continuous view. Once the shots have IDs, save the [cycle plan](references/storyboard-design.md#direct-every-board-as-episode--cycles--shots) in `story-cycles.json`. Read back `storyboard_read.storyCycles` and follow the evidence for all six steps before handoff. Repair stale membership or missing viewer intent after edits.
 
+Before each decision or reaction, stop the audience-only read just before it happens. With prior episodes taken as known, what did the character see or hear that makes this move possible now? What could the viewer point to? Trace the exact action or line across the cut with `choice.events`, `viewerLinks` and `choiceGaps`. Hide cycle titles, shot intent, prompts and future explanations. Keep a delayed answer when the viewer can already ask the question. Restore any missing premise in the picture or dialogue, then read the changed passage into the next cycle.
+
 Show the cause, discovery or changed behavior in these summaries before choosing the cast. Avoid reducing every unit to
 "A says / B answers". Revisit boundaries after the lines are written. No
 image generation, speech recording or final prompt writing happens in this step.

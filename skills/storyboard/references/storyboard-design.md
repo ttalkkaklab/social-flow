@@ -22,12 +22,16 @@ Save `story-cycles.json` alongside `scenes.js` after assigning persistent shot I
   "attempt":{"text":"She eases the key around in the lock.","shots":["s0001"]},
   "discovery":{"text":"A strip of light appears under the door.","shots":["s0002"]},
   "judgment":{"text":"Her hand stops. Someone is awake.","shots":["s0002"]},
-  "choice":{"text":"She slips the key into her pocket and knocks.","shots":["s0003"]},
+  "choice":{"text":"She slips the key into her pocket and knocks.","shots":["s0003"],"events":["knock"]},
   "consequence":{"text":"Her father calls her by name.","shots":["s0003"]}
 }]}
 ```
 
 Each cycle has a stable unique ID, title, actor and ordered shot IDs. Optional `phase` is `plan` or `edit`. Each of the six entries cites one or more shots in that cycle. A single shot can show several changes. Include each shot exactly once in playback order, including inserts at their playback position. Keep the channel outro separate. Inventory the visible or audible evidence before deciding a cycle works. Read the consequence into the next goal.
+
+For a new choice, cite its exact `performance[].key` values in `events`. Any step can use this optional field. Each key must occur once among the cited shots and every cited shot must carry an event. In the example, bind `knock` to the performed action and give it `requires: ["light"]` in the scenario. Keep that link when the light and the knock fall in different cycles. Mark when the light is readable in the shot's `moments[].readWindow`, before she knocks. Leave an independent action independent. Older plans without event keys remain readable.
+
+Read `storyCycles.choiceGaps` for choices with no binding or no declared cue. Follow `viewerLinks` from each response back to the earlier words or visible action. They trace declared dependencies only. A planned window is an estimate. Check the selected edit at normal speed, including any sound that starts before a cut. If the cue is absent or late, change the action, line or edit and read it again. Keep the earlier version available separately.
 
 `judgment` belongs to the character. Record what the audience should feel in each `shot.feel` and what they learn in `shot.info`. Carry both into shot size, movement, depth and the speed of the move. The viewer may fear a trap while the character feels relief.
 
