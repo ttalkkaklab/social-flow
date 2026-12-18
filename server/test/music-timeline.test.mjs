@@ -49,7 +49,12 @@ test('real bed starts at source time zero inside a shot and keeps phase and gain
     ff(['-f', 'lavfi', '-i', 'sine=frequency=437.3:duration=8:sample_rate=48000', '-ac', '2', source]);
     const gain = [{ atSeconds: 0, gainDb: -12 }, { atSeconds: 3.75, gainDb: 0 }];
     const plan = compileTimeline(music({ gain, fadeOutSeconds: 0.2 }), shots, () => source);
-    renderTimeline(plan, rows, 24, 6, -30, output);
+    const report = renderTimeline(plan, rows, 24, 6, -30, output);
+    const {passageMix} = require(path.join(refs,'music-timeline.js'));
+    const windows=passageMix(plan,report,rows,source,output,[{narration:[{tts:'hello'}],sound:{audioSource:'video'}},{},{}]);
+    assert.deepEqual(windows.map(w=>w.gainTime),[0,0.75,2.75]);
+    assert.equal(windows[0].status,'composite_proxy');
+    assert.equal(windows[1].differenceLu,undefined);
     const result = pcm(output), original = pcm(source);
     assert.equal(result.length, 6 * 48000 * 4);
     assert.equal(rms(result, 0, 1.25), 0, 'no default bed before the anchor');

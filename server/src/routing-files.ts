@@ -33,9 +33,9 @@ export function withinDirectory(root: string, file: string): boolean {
 }
 
 /** Board and document writers flock the storyboard directory for their final comparison and rename. */
-export function replaceBoardFile(directory: string, temporary: string, target: string, expected: Record<string, string | null>): void {
+export function replaceBoardFile(directory: string, temporary: string, target: string, expected: Record<string, string | null>, evidence: Array<{file:string;data:unknown}> = []): void {
   execFileSync('python3', ['-c', [
-    'import fcntl, hashlib, json, os, sys',
+    'import fcntl, hashlib, json, os, sys, tempfile',
     'from pathlib import Path',
     'directory, temporary, target, expected = sys.argv[1:]',
     'lock = os.open(directory, os.O_RDONLY)',
@@ -44,6 +44,11 @@ export function replaceBoardFile(directory: string, temporary: string, target: s
     '    file = Path(name)',
     '    now = hashlib.sha256(file.read_bytes()).hexdigest() if file.exists() else None',
     '    if now != digest: sys.exit("head_moved: reread " + file.name)',
+    'for entry in json.load(sys.stdin):',
+    '    dest = Path(entry["file"])',
+    '    with tempfile.NamedTemporaryFile(mode="w", dir=directory, delete=False) as out:',
+    '        json.dump(entry["data"],out)',
+    '    os.replace(out.name,dest)',
     'os.replace(temporary, target)',
-  ].join('\n'), directory, temporary, target, JSON.stringify(expected)], {stdio:['ignore','pipe','pipe']});
+  ].join('\n'), directory, temporary, target, JSON.stringify(expected)], {input:JSON.stringify(evidence),stdio:['pipe','pipe','pipe']});
 }

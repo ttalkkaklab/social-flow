@@ -152,30 +152,35 @@ test('Stable Audio reserves zero and binds a relative inpainting source to its c
 test('public music tools hand new work to ACE regardless of the saved provider', async t => {
   const { ROUTES } = await import('../dist/handlers.js');
   const f = fixture(t);
-  const pending = JSON.parse((await ROUTES.music_plan({directory:f.dir,assetId:'pulse',requestId:'pulse-1',args:{prompt:'Two low notes closing in'}})).content[0].text);
+  const pending = JSON.parse((await ROUTES.music_plan({directory:path.dirname(f.dir),scope:'standalone',assetId:'pulse',requestId:'pulse-1',args:{prompt:'Two low notes closing in'}})).content[0].text);
   const options = (await ROUTES.music_list_options({})).content[0].text;
   assert.match(options,/connected ACE Music/);
   assert.doesNotMatch(options,/music_execute/);
   assert.equal(pending.engine,'ace');
   assert.equal(pending.status,'pending');
   assert.equal(pending.prompt,'Two low notes closing in');
-  // A storyboard cue opens the brief with its roles and direction; an unknown asset still needs words.
-  fs.appendFileSync(path.join(f.dir,'storyboard/scenes.js'), ';window.MUSIC=' + JSON.stringify({
-    king:{identity:{roles:['leitmotif','ostinato'],motifSubject:'the goblin king'},direction:{instruments:'Low brass',tempo:'58 BPM'},reason:'His tread returns'},
-    hand:{identity:{roles:['underscore','leitmotif'],motifSubject:'the offered hand'}},
-    sting:{identity:{roles:['stinger']},direction:{mood:'Shock'},recording:{songId:'so_1',file:'audio/sting.flac',sha256:'0'.repeat(64)}}}));
+  const shots=[{id:'s0001',scene:1,duration:4,shot:{feel:'apprehension',info:'viewer first'},narration:[{tts:'Where is the letter?'}]},
+    {id:'s0002',scene:2,duration:4,shot:{feel:'relief',info:'shared'}}];
+  const music={king:{identity:{roles:['leitmotif','ostinato'],motifSubject:'secret king'},direction:{instruments:'Low brass',tempo:'58 BPM'}},
+    $timeline:[{id:'across',cue:'king',perspective:'child',audienceChange:'recognition',start:{shotId:'s0001',atSeconds:1},end:{shotId:'s0002',atSeconds:'end'}}]};
+  const save=()=>fs.writeFileSync(path.join(f.dir,'storyboard/scenes.js'),'window.SCENES='+JSON.stringify(shots)+';window.MUSIC='+JSON.stringify(music));
+  save();
+  const turns=[{spanId:'across',shotId:'s0002',atSeconds:1,action:'Stop the pulse'}];
+  const plan=extra=>ROUTES.music_plan({directory:f.dir,assetId:'king',requestId:'k',turns,...extra}).then(r=>JSON.parse(r.content[0].text));
+  const first=await plan({});
+  assert.equal(first.status,'preview');
+  assert.equal(first.prompt,undefined);
+  const ready=await plan({confirm:first.review});
+  assert.equal(ready.status,'ready');
+  assert.match(ready.prompt,/around 4 s into this passage, Stop the pulse/);
+  assert.doesNotMatch(ready.prompt,/secret king|letter|apprehension/);
+  assert.equal((await plan({args:{prompt:'sing'}})).status,'blocked');
+  assert.equal((await plan({assetId:'typo',scope:'standalone',args:{prompt:'sing'}})).status,'blocked');
+  assert.equal((await plan({turns:[{...turns[0],action:'Where is the letter?'}]})).status,'blocked');
+  shots[0].shot.info='shared';
+  save();
+  assert.equal((await plan({confirm:first.review})).reason,'stale_review');
   const cue = id => ROUTES.music_plan({directory:f.dir,assetId:id,requestId:id+'-1'}).then(r => JSON.parse(r.content[0].text));
-  const king = await cue('king');
-  assert.deepEqual(king.roles,['leitmotif','ostinato']);
-  assert.match(king.prompt,/^Leitmotif for the goblin king: .* Ostinato: .* Instruments: Low brass\. Tempo: 58 BPM\. Instrumental, no voices\.$/);
-  // A bed that carries a motif states the motif first and does not also ban a lead line.
-  assert.match((await cue('hand')).prompt,/^Leitmotif for the offered hand: (?!.*no lead melody).* Underscore: /);
-  const sting = await cue('sting');
-  assert.equal(sting.recording.songId,'so_1');
-  assert.match(sting.instructions,/^This cue already has its selected recording \(so_1\)/);
-  await assert.rejects(cue('unknown'),/ace_prompt_required/);
-  const typed = JSON.parse((await ROUTES.music_plan({directory:f.dir,assetId:'unknown',requestId:'unknown-2',args:{prompt:'A low drone.'}})).content[0].text);
-  assert.equal(typed.roles,undefined); assert.ok(typed.note);
   // A planned audience effect is found by its sound name: its brief is the description its plan recorded.
   fs.appendFileSync(path.join(f.dir,'storyboard/scenes.js'), ';window.SCENES=' + JSON.stringify([{id:'s0001',sound:{effects:[{id:'dot',sfx:'dot-hit',audience:{source:'ace'},description:'One low hit.'}]}}]));
   const hit = await cue('dot-hit');
