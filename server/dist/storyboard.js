@@ -5324,7 +5324,7 @@ export function checkScenario(args, checkFile = CHECK_SCENARIO_FILE) {
         const pacing = loadFromHere(join(REFERENCES_DIR, 'story-pacing.js')).pacingReport(source, { board: board?.SCENES?.length ? board : undefined, measurement: args.pacingTiming, reading: args.pacingTiming.pacingRead });
         if (!pacing)
             throw new Error('pacing_measurement: expected one scenario with a pacing plan');
-        const knowledge = loadFromHere(join(REFERENCES_DIR, 'story-knowledge.js')).knowledgeReport(source, { board: board?.SCENES?.length ? board : undefined, authoring: true });
+        const knowledge = loadFromHere(join(REFERENCES_DIR, 'story-knowledge.js')).knowledgeReport(source, { directory: dirname(args.path), board: board?.SCENES?.length ? board : undefined, authoring: true });
         const findings = [...pacing.findings, ...(knowledge?.findings ?? [])];
         return { files: [args.path], pacing, ...(knowledge && { knowledge }), findings, violations: findings.filter(f => f.level === 'bad').length,
             warnings: findings.filter(f => f.level === 'warn').length };

@@ -55853,7 +55853,7 @@ var knowledgeReadSchema = external_exports.array(external_exports.object({
   actor: evidenceText,
   quote: evidenceText,
   stance: external_exports.enum(["ordinary", "fact", "hypothesis", "probe", "bluff", "test"]),
-  evidence: external_exports.array(external_exports.object({ source: evidenceText, via: external_exports.enum(["seen", "heard"]), quote: evidenceText }).strict()).optional(),
+  evidence: external_exports.array(external_exports.object({ source: evidenceText, via: external_exports.enum(["seen", "heard", "prior"]), quote: evidenceText }).strict()).optional(),
   unknown: evidenceText.optional(),
   reason: evidenceText,
   verdict: external_exports.enum(["supported", "unclear", "unsupported"])
