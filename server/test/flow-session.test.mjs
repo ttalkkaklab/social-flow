@@ -218,13 +218,22 @@ test('a channel sync uses registered views only, shares identical bytes and dete
   assert.deepEqual(sheets.items[0].uses.map(u=>u.role),['face','outfit','background','prop']);
   const sync={spaceId,sheets:true,manifest:sheets.manifest,images:[sheets.items[0].sha256],rights:true};
   await assert.rejects(call('sync',{...sync,sceneNo:1}),/sheet_scope/);
+  const unit={...scope,mode:'ingredients'};
+  const pending=await call('diff',unit);
+  assert.ok(pending.blockers.includes('registration_required:background:dock.image'));
+  assert.ok(pending.blockers.includes('registration_required:prop:buoy.image'));
   const uploaded=await call('sync',sync);
   assert.equal(uploaded.items[0].uploaded,true);
+  const registered=await call('diff',unit);
+  assert.ok(!registered.blockers.some(b=>b.startsWith('registration_required:')));
+  await assert.rejects(call('draft',{...unit,...request,manifest:registered.manifest,
+    rights:true,compositionGuide:true}),/character_required:mina/);
   const character={spaceId,face:sheets.items[0].sha256,manifest:sheets.manifest,name:'Mina',owner:'mina',rights:true};
   await assert.rejects(call('character',{...character,owner:'other'}),/character_face_required/);
   const saved=await call('character',character);
   assert.deepEqual(await call('character',character),saved);
   assert.deepEqual((await call('sheets')).characters,[saved]);
+  assert.equal((await call('diff',unit)).registrations.find(r=>r.role==='face').characterId,saved.id);
   await assert.rejects(call('character',{...character,name:'Different'}),/character_name_conflict/);
   const file='flow-turnaround.png',pair=join(person,'flow-turnaround.json');
   const picture=execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s=16x8','-frames:v','1','-c:v','png','-f','image2pipe','-']);
@@ -357,6 +366,19 @@ test('native voice direction keeps the pinned source local and ties speech revie
   write();
   const direction={speaker:'mina',sampleSha256,direction:'Quiet low register.'};
   const settings={...scope,voiceDirections:[direction]};
+  // A recurring character still needs a registered portrait when heard off camera.
+  person.voiceOnly=false;
+  write();
+  assert.ok((await call('diff',settings)).blockers.includes('character_required:mina'));
+  fs.copyFileSync(join(dir,'boat.png'),join(folder,'face.png'));
+  fs.writeFileSync(join(folder,'panels.json'),JSON.stringify({panels:{face:{file:'face.png'}}}));
+  const offscreen=await call('diff',settings);
+  assert.equal(offscreen.registrations[0].slot,'mina.face');
+  assert.ok(offscreen.blockers.includes('character_required:mina'));
+  await assert.rejects(call('batch',{spaceId,entries:[{...settings,requestId,manifest:offscreen.manifest,maxCredits:12}],
+    confirmDirect:true,confirmCharge:true,rights:true,maxTotalCredits:12}),/batch_manifest/);
+  person.voiceOnly=true;
+  write();
   for(const patch of [{sampleSha256:hex},{speaker:'anna'}]) {
     const plan=await call('diff',{...scope,voiceDirections:[{...direction,...patch}]});
     assert.ok(plan.blockers.includes('voice_direction_mismatch'));
@@ -396,7 +418,7 @@ test('native voice direction keeps the pinned source local and ties speech revie
 
 test('Frames accepts only the exact set of sheet revisions incorporated into the opening',async t=>{
   const {dir,call,shot,write,board}=await fixture(t);
-  fs.writeFileSync(join(dir,'key.png'),Buffer.concat([fs.readFileSync(join(dir,'boat.png')),Buffer.from('key')]));
+  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=red:s=16x16','-frames:v','1',join(dir,'key.png')]);
   board.SB_DOC={props:[{id:'key',imageUrl:'key.png'}]};
   shot.visual.props=['key'];
   write();
@@ -404,7 +426,10 @@ test('Frames accepts only the exact set of sheet revisions incorporated into the
   assert.ok(plain.blockers.includes('exact_start_extra_inputs'));
   const settings={...scope,openingContains:[plain.items[1].sha256]};
   const first=await call('diff',settings);
-  assert.deepEqual(first.blockers,[]);
+  assert.deepEqual(first.blockers,['registration_required:prop:key.image']);
+  const sheets=await call('sheets');
+  await call('sync',{spaceId,manifest:sheets.manifest,sheets:true,images:settings.openingContains,rights:true});
+  assert.deepEqual((await call('diff',settings)).blockers,[]);
   assert.equal(first.items.length,1);
   assert.equal(first.embedded[0].uses[0].owner,'key');
   const invalid=await call('diff',{...scope,openingContains:[plain.items[0].sha256]});

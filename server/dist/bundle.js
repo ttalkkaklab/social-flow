@@ -158302,6 +158302,7 @@ function manifest(input2, binding, state, legacy = false) {
   const report = prepareFlow({ action: "inspect", episode, sceneNo, part }, input2.noPreviz === true && (mode === "ingredients" || mode === "frames"), legacy);
   const images = /* @__PURE__ */ new Map();
   const failures = /* @__PURE__ */ new Set();
+  const references = /* @__PURE__ */ new Map();
   const voices = [];
   for (const u of report.units) {
     for (const code2 of u.blockers) failures.add(code2);
@@ -158311,6 +158312,10 @@ function manifest(input2, binding, state, legacy = false) {
         continue;
       }
       if (!a.source || !a.alias || a.problem) continue;
+      if (a.role === "reference") {
+        const role2 = String(a.detail?.role);
+        if (["background", "location", "prop"].includes(role2)) references.set(a.slot, role2 === "location" ? "background" : role2);
+      }
       const { sha256: sha2563, path: source3, kind } = a.source;
       const item = images.get(sha2563) ?? { name: a.alias + "." + kind, sha256: sha2563, path: source3, uses: [], id: state.assets[sha2563] };
       item.uses.push({ path: source3, owner: a.owner, shot: "shotId" in shot ? shot.shotId : u.shotIds[0], slot: a.slot, role: a.role });
@@ -158318,6 +158323,32 @@ function manifest(input2, binding, state, legacy = false) {
     }
   }
   const all = [...images.values()], first = report.units[0];
+  const registrations = all.flatMap((asset2) => asset2.uses.map((u) => u.role === "reference" ? { ...u, role: references.get(u.slot) ?? u.role } : u).filter((u) => ["face", "outfit", "background", "prop"].includes(u.role)).map(({ owner, role: role2, slot: slot2 }) => ({ owner, role: role2, slot: slot2, sha256: asset2.sha256, id: asset2.id })));
+  const offscreen = voices.filter((v) => !registrations.some((r2) => r2.owner === v.owner && r2.role === "face"));
+  if (offscreen.length) {
+    const files3 = localSources(episode);
+    const { win } = readBoard(path35.join(files3.directory, "scenes.js"), files3.read("scenes.js"));
+    const doc = win.SB_DOC;
+    const cast = files3.optional("cast.json")?.characters;
+    for (const { owner } of offscreen) {
+      if (doc?.characters?.find((c) => c.id === owner)?.voiceOnly ?? cast?.find((c) => c.id === owner)?.voiceOnly) continue;
+      const folder = path35.join(files3.channel, "assets/characters", owner);
+      const panels = files3.optional(path35.join(folder, "panels.json"))?.panels;
+      try {
+        const face2 = files3.inspect(files3.locate(panels?.face?.file ?? "", folder));
+        check2(face2.path.startsWith("assets/characters/" + owner + "/") && (!panels?.face?.sha256 || panels.face.sha256 === face2.sha256), "face_changed");
+        registrations.push({ owner, role: "face", slot: owner + ".face", sha256: face2.sha256, id: state.assets[face2.sha256] });
+      } catch {
+        failures.add("character_required:" + owner);
+      }
+    }
+  }
+  const required2 = registrations.map((r2) => {
+    const character = r2.role === "face" ? Object.values(state.characters ?? {}).find((c) => c.owner === r2.owner && c.face === r2.sha256) : void 0;
+    if (!uuid2.safeParse(r2.id).success) failures.add("registration_required:" + r2.role + ":" + r2.slot);
+    if (r2.role === "face" && !uuid2.safeParse(character?.id).success) failures.add("character_required:" + r2.owner);
+    return { ...r2, characterId: character?.id };
+  });
   let items = all;
   const embedded = [];
   if (input2.openingContains) {
@@ -158449,6 +158480,7 @@ function manifest(input2, binding, state, legacy = false) {
   const settings = { mode, aspect: aspect3, resolution: resolution3, seconds: seconds2, model: "Omni 1.2 Flash" };
   const revision2 = routingHash({ root: episode, binding, settings, ...input2.noPreviz ? { noPreviz: true } : {}, ...endFrame ? { endFrame } : {}, source: report.inspectionSha256, text: text5, ...directions3 ? { directions: directions3 } : {}, ...embedded.length ? { openingContains: input2.openingContains } : {} });
   const plan2 = {
+    registrations: required2,
     ...storyImages ? { storyImages } : {},
     ...endFrame ? { endFrame } : {},
     manifest: revision2,
@@ -158474,9 +158506,10 @@ function manifest(input2, binding, state, legacy = false) {
   };
   return { ...plan2, localMotion: clip2 && !motion ? clip2.sha256 : void 0 };
 }
-function verifyPlan(plan2, source3) {
+function verifyPlan(plan2, source3, recover2 = false) {
   check2(plan2.manifest === source3.manifest, "manifest_changed");
-  check2(!plan2.blockers.length && plan2.prompt.trim(), "blocked: " + plan2.blockers.join(", "));
+  const blockers = recover2 ? plan2.blockers.filter((b) => !b.startsWith("registration_required:") && !b.startsWith("character_required:")) : plan2.blockers;
+  check2(!blockers.length && plan2.prompt.trim(), "blocked: " + blockers.join(", "));
   check2(source3.mode === "frames" || source3.compositionGuide === true, "composition_permission_required");
   check2(plan2.items.every((i2) => i2.id && uuid2.safeParse(i2.id).success), "sync_required");
 }
@@ -158721,7 +158754,7 @@ async function flowSession(raw, drive = runEgo) {
     const payload = { ...plan2.settings, items: plan2.items, prompt: plan2.prompt, approved: job.proof, resultId: job.resultId };
     if (input2.action === "download") {
       check2(job.phase === "candidate" && job.resultId === input2.resultId, "result_unconfirmed");
-      verifyPlan(plan2, job.source);
+      verifyPlan(plan2, job.source, true);
       const folder = directory(episode, "storyboard", "videos", "google-flow");
       const target = path35.join(folder, job.planId + ".mp4");
       const incoming = path35.join(folder, "." + randomUUID18() + ".mp4");
@@ -158732,7 +158765,7 @@ async function flowSession(raw, drive = runEgo) {
           const digest8 = sha3(fs24.readFileSync(incoming));
           await verifyMedia(plan2, incoming);
           check2(!fs24.existsSync(stop) && sha3(fs24.readFileSync(incoming)) === digest8, "transfer_changed");
-          verifyPlan(manifest(job.source, binding, state, legacy), job.source);
+          verifyPlan(manifest(job.source, binding, state, legacy), job.source, true);
           atomicJson(target + ".download.json", { id: job.resultId, planId: job.planId, sha256: digest8 });
           fs24.linkSync(incoming, target);
         }
@@ -169170,7 +169203,7 @@ TOOLS.push(
   {
     name: "flow_session",
     title: "Manage an explicitly approved Google Flow project and take",
-    description: "Only on explicit authorization for the direct Google Flow route. Use the user-selected Ego Lite profile and one dedicated agent space. Inspect sheets locally. Create, bind or replace one project per channel. Check balance. Sync approved picture and silent motion MP4 hashes with images. Motion requires Ingredients and matching duration. Register a named character from a synced face and optional turnaround (front and rear together), then diff and draft. Generate one take with confirmDirect, confirmCharge, planId, maxCredits and maxTotalCredits. Or batch approved entries with stable request IDs, manifests and caps. No purchases. Observe, download, status, stop or resume. Never retry an uncertain dispatch. Close only when the user accepts losing the full quote. Use video_status select_take on the returned selectionPlanId after review. Voice samples stay local. For native speech provide approved voiceDirections per speaker and sample hash. Exact voice matching is unavailable. Use openingContains only for verified sheet hashes already depicted in Start.",
+    description: "Only on explicit authorization for the direct Google Flow route. Use the user-selected Ego Lite profile and one dedicated agent space. Inspect sheets locally. Create, bind or replace one project per channel. Check balance. Sync approved picture and silent motion MP4 hashes with images. Motion requires Ingredients and matching duration. Before drafting, check diff.registrations. Sync each required background, prop and character image, including embedded sheets. Register each named character with its synced face and optional turnaround. Repeat diff. Generate one take with confirmDirect, confirmCharge, planId, maxCredits and maxTotalCredits. Or batch approved entries with stable request IDs, manifests and caps. No purchases. Observe, download, status, stop or resume. Never retry an uncertain dispatch. Close only when the user accepts losing the full quote. Use video_status select_take on the returned selectionPlanId after review. Voice samples stay local. For native speech provide approved voiceDirections per speaker and sample hash. Exact voice matching is unavailable. Use openingContains only for verified sheet hashes already depicted in Start.",
     inputSchema: zodToJsonSchema(flowToolSchema, { $refStrategy: "none" }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }
   },

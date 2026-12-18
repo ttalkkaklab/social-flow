@@ -13,7 +13,7 @@ allowed-tools: ["mcp__social-flow__flow_session", "mcp__plugin_social-flow_socia
 
 For two-image Flow registration, save the approved full-length front and rear views side by side in `flow-turnaround.png` in the character folder. Record its basename in `file`, its SHA-256 in `sha256` and the current panel digests in `face`, `front` and `back` in the adjacent `flow-turnaround.json`. Rebuild and review the sheet if any source changes.
 
-For a Google Flow sheet review, call `flow_session` with `action: "sheets"` and an absolute episode directory. It combines this channel's registered face, outfit and shared background views with the episode's location and prop sheets. Review missing files and local voice pins. Keep the samples local. For a requested transfer or take, follow [Google Flow with Ego Lite](../generate-cut-videos/SKILL.md#google-flow-with-ego-lite). Do not change the channel's saved video route.
+Before using Google Flow, call `flow_session` with `action: "sheets"` and an absolute episode directory. It combines the channel's face, outfit and shared background views with the episode's location and prop sheets. Register the shot's named cast, background views and props in the bound Flow project before generation. Check the remote IDs against the current sheet revisions. Reuse the same character for an off-camera line and verify its assigned Flow voice. Keep pinned voice samples local. For the registration and generation steps, follow [Google Flow with Ego Lite](../generate-cut-videos/SKILL.md#google-flow-with-ego-lite). Do not change the channel's saved video route.
 
 When preparing sheets for Blender staging, register a reusable model for each
 visible recurring character with `location_manage sheet_asset`. Match the sheet's
