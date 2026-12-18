@@ -111,11 +111,9 @@ export const momentSchema = z.object({
   id, beatKey:z.string().trim().min(1),
   atFrame:z.number().int().nonnegative().nullable().optional().describe('Optional Blender preview sample. Omit it for ordered descriptions. Never a model time constraint.'),
   actionCue:z.object({
-    basisSeconds:z.number().finite().positive().optional().describe('Opening cue only. Set to the rehearsed shot duration when using atSeconds on every moment. Restage after a duration change.'),
-    atSeconds:z.number().finite().nonnegative().optional().describe('Approximate action onset in the untrimmed shot. Omit for relative order. This never schedules a picture.'),
     response:z.string().trim().min(1).optional().describe('Visible response while this event unfolds, including who notices the change.'),
     consequence:z.string().trim().min(1).optional().describe('Observable change that persists into the next event or the closing view.'),
-  }).strict().optional().describe('For directed action, keep the cause in visible and its response and lasting result here. Write each event once.'),
+  }).strict().optional().describe('For directed action, keep the cause in visible and its response and lasting result here. Omit per-action timestamps; reflect speed in the shot duration.'),
   visible:z.string().trim().min(1).describe('The visible action or physical rebound chain at this beat in English, in the same continuous view (for physical action, write concrete limb, footwork, weapon-rebound and follow-through mechanics connecting straight into the next beat rather than a static frozen pose).'),
   pictureNeed:z.enum(['opening','required','optional','none']),
   caption:z.string().trim().min(1).optional().describe('Short local-language description below this reference, in performance order.'),
@@ -163,9 +161,9 @@ function performanceText(moment:Moment, layout?:string) {
   return parts.join(' ');
 }
 
-function onset(moment:Moment) {
-  const at = moment.actionCue?.atSeconds;
-  return at == null ? '' : 'Action at about ' + at + 's.\n';
+// Per-action timestamps are omitted; action speed is carried by the total shot duration.
+function onset(_moment:Moment) {
+  return '';
 }
 
 // An incomplete phrase inside another sentence does not establish the requested action.

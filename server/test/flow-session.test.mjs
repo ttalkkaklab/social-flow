@@ -306,10 +306,10 @@ test('concurrent calls share one reservation and omitting the only shot ID never
   await call('sync',sync);
   options.submitted={state:'unknown'};
   const time=Date.now;
-  for(let i=0;i<=6;i++) {
+  for(let i=0;i<=11;i++) {
     const id='flow-race-'+i;
     const {planId}=await call('draft',{...draft,part:i%2?undefined:scope.part,requestId:id});
-    const approve={planId,spaceId,requestId:id,confirmDirect:true,confirmCharge:true,maxCredits:12,maxTotalCredits:120};
+    const approve={planId,spaceId,requestId:id,confirmDirect:true,confirmCharge:true,maxCredits:12,maxTotalCredits:132};
     if(i===0) {
       try {
         Date.now=()=>time()+16*60*1000;
@@ -317,7 +317,7 @@ test('concurrent calls share one reservation and omitting the only shot ID never
       } finally {Date.now=time;}
       continue;
     }
-    if(i===6) {
+    if(i===11) {
       await assert.rejects(call('generate',approve),/attempt_limit/);
       continue;
     }
@@ -326,7 +326,7 @@ test('concurrent calls share one reservation and omitting the only shot ID never
     assert.equal(calls.filter(a=>a==='generate').length,i);
     await call('close',{requestId:id,planId,confirmFullCharge:true});
   }
-  assert.equal((await call('status')).creditsCommitted,60);
+  assert.equal((await call('status')).creditsCommitted,120);
 });
 
 test('an approved batch resumes a pending ID and rejects duplicate entries and scope changes',async t=>{
@@ -593,30 +593,23 @@ test('a staged Flow draft carries confirmed standing scale and a new manifest fo
   assert.notEqual(changed.manifest,plan.manifest);
 });
 
-test('Flow builds one performance from Start, with approximate action cues independent of editorial windows',async t=>{
+test('Flow builds one performance from Start without per-action timestamps and keeps editorial windows separate',async t=>{
   const {call,shot,board,write}=await fixture(t);
   const scene=board.STRUCTURE.scenes[0];
   scene.videoDirection.actionPace='authored';
   shot.duration=12;
-  shot.moments[0].actionCue={atSeconds:0,basisSeconds:12};
   shot.moments[1].readWindow={start:1.35,end:6.9};
-  shot.moments[1].actionCue={atSeconds:3.5,response:'The rower leans back.',consequence:'The bow stays low.'};
-  shot.moments[2].actionCue={atSeconds:11};
+  shot.moments[1].actionCue={response:'The rower leans back.',consequence:'The bow stays low.'};
   const settings={...scope,mode:'frames',noPreviz:true,seconds:12};
   const diff=()=>{write();return call('diff',settings);};
   const original=await diff();
   assert.deepEqual(original.blockers,[]);
   assert.equal(original.items.length,1);
-  assert.match(original.prompt,/3\.5s[^]*It glides to the right\. The rower leans back\. The bow stays low\.[^]*11s[^]*A ripple reaches the shore\./);
-  assert.doesNotMatch(original.prompt,/1\.35|6\.9|Dynamic, fast-paced|zero pause/);
+  assert.match(original.prompt,/It glides to the right\. The rower leans back\. The bow stays low\.[^]*A ripple reaches the shore\./);
+  assert.doesNotMatch(original.prompt,/Action at about|1\.35|6\.9|Dynamic, fast-paced|zero pause/);
   assert.equal(original.prompt.split('It glides to the right.').length,2);
   shot.moments[1].actionCue.response='The rower looks up.';
   assert.notEqual((await diff()).manifest,original.manifest);
-  shot.moments[2].actionCue.atSeconds=3;
-  assert.ok((await diff()).blockers.includes('action_cue_order'));
-  shot.moments[2].actionCue.atSeconds=12;
-  assert.ok((await diff()).blockers.includes('action_cue_duration'));
-  shot.moments[2].actionCue.atSeconds=11;
   shot.videoDirection.prompt='0–4s: It moves.\n4–12s: It stops.';
   assert.ok((await diff()).blockers.includes('action_timeline_conflict'));
   shot.videoDirection.prompt='A 2–3 second pause. The clock reads "0-2s".';
@@ -624,15 +617,11 @@ test('Flow builds one performance from Start, with approximate action cues indep
   shot.videoDirection.prompt='The rower looks up.';
   assert.ok((await diff()).blockers.includes('action_repeated'));
   shot.videoDirection.prompt='Lapping water.';
-  shot.moments[0].actionCue.basisSeconds=6;
-  assert.ok((await diff()).blockers.includes('action_cue_stale'));
-  shot.moments[0].actionCue.basisSeconds=12;
-  assert.ok((await call('diff',{...settings,seconds:13})).blockers.includes('action_cue_stale'));
-  delete shot.moments[1].actionCue;
-  assert.ok((await diff()).blockers.includes('action_cue_order'));
-  shot.videoDirection.prompt='0–4s: It moves.\n4–12s: It stops.';
+  shot.moments[0].actionCue={atSeconds:0,basisSeconds:12};
+  assert.ok((await diff()).blockers.includes('action_cue_timed'));
   delete shot.moments[0].actionCue;
-  delete shot.moments[2].actionCue;
+  delete shot.moments[1].actionCue;
+  shot.videoDirection.prompt='0–4s: It moves.\n4–12s: It stops.';
   scene.videoDirection.actionPace='continuous';
   assert.ok((await diff()).blockers.includes('action_timeline_conflict'));
 });
@@ -641,13 +630,11 @@ test('a structured shot owns its rhythm and permits a rounded Flow duration',asy
   const {call,shot,board,write}=await fixture(t);
   shot.duration=5.5;
   board.STRUCTURE.scenes[0].videoDirection.actionPace='continuous';
-  shot.moments[0].actionCue={atSeconds:0,basisSeconds:5.5};
-  shot.moments[1].actionCue={atSeconds:2};
-  shot.moments[2].actionCue={atSeconds:4};
+  shot.moments[1].actionCue={response:'The rower braces.'};
   write();
   const plan=await call('diff',{...scope,seconds:6});
   assert.deepEqual(plan.blockers,[]);
-  assert.doesNotMatch(plan.prompt,/fast-paced|zero pause/);
+  assert.doesNotMatch(plan.prompt,/Action at about|fast-paced|zero pause/);
   shot.videoDirection.prompt='Begin on {'+plan.items[0].uses[0].slot+'}.';
   write();
   assert.ok((await call('diff',{...scope,seconds:6})).blockers.includes('start_duplicate'));

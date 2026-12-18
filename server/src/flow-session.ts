@@ -209,8 +209,6 @@ function manifest(input:UnitInput,binding:Binding,state:State,legacy=false) {
   const single=report.units.length===1 && !('shots' in first) ? first : undefined;
   if(!single) failures.add('single_unit_required');
   if(report.savedSpeechEngine!=='none') failures.add('native_speech_engine_required');
-  if(single?.actionBasis && seconds>Math.max(3, Math.ceil(single.actionBasis + (single.length?.handleSeconds ?? 0) - 1e-6)))
-    failures.add('action_cue_stale');
   const clock=single?.length;
   if(!clock || clock.handleSeconds===null) failures.add('duration_unverified');
   else {

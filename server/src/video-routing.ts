@@ -2800,15 +2800,14 @@ export async function executeVideo(raw: unknown, dispatch: VideoDispatch): Promi
     if (occupied.length >= auth.maxConcurrent) throw new Error('video_concurrency_limit: pending jobs include ambiguous submissions');
     const used = jobs.reduce((sum, job) => sum + (job.settledUsd ?? job.reserveUsd), owner.openingSpendUsd ?? 0);
     if (used + plan.quote.reserveUsd > auth.maxUsd + 1e-9) throw new Error('video_budget_exceeded');
-    // Five attempts per model call: a part counts its own. Takes of the whole scene count toward part A, as a split's first scene kept them.
+    // Each part counts its own attempts. Takes of the whole scene count toward part A, as a split's first scene kept them.
     const attempts = previousAttempts(plan, priorPlans);
     const ordinal = attempts + 1;
     const numberedAttempt = approval?.extraAttempt === 7 ? 7 : approval?.attemptNumber;
     if (numberedAttempt !== undefined && numberedAttempt !== ordinal)
       throw new Error(`video_attempt_limit: approved attempt ${numberedAttempt} differs from the next attempt ${ordinal}`);
-    const limit = SCENE_VIDEO_ATTEMPT_LIMIT + (approval?.extraAttempt === true ? 1 : 0);
-    if (numberedAttempt === undefined && ordinal > limit) {
-      throw new Error(`video_attempt_limit: scene ${takeKey(plan.sceneNo!, plan.part)} has no approval for attempt ${ordinal}`);
+    if (ordinal > SCENE_VIDEO_ATTEMPT_LIMIT) {
+      throw new Error(`video_attempt_limit: scene ${takeKey(plan.sceneNo!, plan.part)} reached the limit of ${SCENE_VIDEO_ATTEMPT_LIMIT} attempts`);
     }
     state.jobs[plan.requestId] = { planId: id, requestId: plan.requestId, shotId: plan.shotId, tool: plan.tool,
       status: 'submitting', reserveUsd: plan.quote.reserveUsd, startedAt: new Date().toISOString(), updatedAt: new Date().toISOString() };

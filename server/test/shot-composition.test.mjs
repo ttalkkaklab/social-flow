@@ -722,9 +722,10 @@ test('action prose stays separate from speech, camera annotations and the compil
   const {checkActionDraft,actionDraftIssue,orderedStates,momentSchema}=await import('../dist/shot-composition.js');
   const {scene,combine}=handoff(), shot=combine();
   const [first,last]=shot.moments;
-  first.actionCue={basisSeconds:14,atSeconds:0,response:'He hesitates.'};
-  last.actionCue={atSeconds:10,consequence:'She lets go.'};
+  first.actionCue={response:'He hesitates.'};
+  last.actionCue={consequence:'She lets go.'};
   assert.deepEqual(momentSchema.parse(first).actionCue,first.actionCue);
+  assert.throws(()=>momentSchema.parse({...first,actionCue:{basisSeconds:14,atSeconds:0,response:'He hesitates.'}}));
   shot.shot.videoDesign={action:'The exchange is hurried.',after:last.actionCue.consequence};
   const draft='The exchange is hurried. She says "He hesitates."';
   shot.narration=[{tts:'He hesitates.'}];

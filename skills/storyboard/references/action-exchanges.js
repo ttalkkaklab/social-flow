@@ -320,8 +320,7 @@ function advice(scene, cards) {
             ' prescribes uniform speed. Check that the reaction and the next change of pace remain visible.');
         const cue = moment.actionCue;
         const window = moment.readWindow;
-        const span = cue?.atSeconds != null ? (m[i+1]?.actionCue?.atSeconds ?? dur) - cue.atSeconds :
-          window ? window.end - window.start : 0;
+        const span = window ? window.end - window.start : 0;
         if (m.length >= 3 && span >= 3 && span > dur / 3 && !cue?.response && !cue?.consequence)
           lines.push('action_gap: ' + card.id + '/' + moment.id + ' spans ' + Number(span.toFixed(3)) +
             's. Check what changes for the other subject and what persists. Keep a deliberate hold if motivated.');
@@ -334,6 +333,9 @@ function advice(scene, cards) {
       ).size;
       if (changes >= 2 && m.length / dur > 1) {
         lines.push(`action_density: shot ${card.id} packs ${m.length} states across ${changes} contact exchanges into ${dur}s; split at an exchange boundary so each cut has room for acceleration and follow-through.`);
+      }
+      if (m.length >= 2 && dur >= 8 && dur / m.length > 2.2) {
+        lines.push(`action_pace_slow: shot ${card.id} stretches ${m.length} states across ${dur}s; shorten the total duration (around 1–1.5s per fast beat) so the model does not slow down the action.`);
       }
       const tail = m.at(-1)?.visible || card.shot?.videoDesign?.after || '';
       if (tail && /\b(?:settles|rests|holds still|stands still|remains still)\b/i.test(tail) && !/\b(?:slid\w*|roll\w*|billow\w*|reel\w*|dripp?\w*|swirl\w*|lung\w*|charg\w*)\b/i.test(tail)) {

@@ -13,15 +13,15 @@ Use the same check on every channel, provider and retake. Start from the approve
 3. In each moment write the initiating change in `visible`. Put the other person's simultaneous, observable response in `actionCue.response` and the change still visible at the next beat in `actionCue.consequence`. Use only fields that add new information. The next moment begins from that changed state. Keep every approved story event and its original participants. For solo action the environment or object may supply the response.
 4. Compare similar moments side by side. If both end in the same stance, location and emotion, decide what actually changes the second time. Repeated flashes, sounds or adjectives cannot supply a missing event. A deliberate repeated gesture needs a story reason. A serious scene loses its stakes when a participant waits passively or resets after every surprise.
 5. Rehearse the whole shot at normal speed. Allow a shift in rhythm when someone notices, reacts and recovers. Carry movement through a change in direction with balance, clothing and surroundings. Align the native location sound with the visible changes. If the user extends the shot, rebuild the middle from the story. Never assign the spare seconds to one reaction or invent a new outcome. When the available action runs short, report that before rendering.
-6. For Google Flow use one ordered performance. Keep the moment list even with a single Start image. Supply optional approximate **action** timing with `actionCue.atSeconds` on every moment, beginning at zero, and `actionCue.basisSeconds` only on the first moment, equal to the rehearsed shot length before edit handles and Flow rounding. Rehearse the timing again if the requested take extends beyond that allowance. Use `actionPace: "authored"` for deliberate rhythm. Leave both timing fields out when the model should pace the action. Never derive these values from `readWindow`, Blender frames or the number of pictures. An onset is a suggestion to the model. It never pins a picture.
+6. For Google Flow and gateway H3 use one ordered performance without per-action timestamps. Keep the moment list even with a single Start image. Omit `actionCue.atSeconds`, `actionCue.basisSeconds` and `0-2s:` ranges (`action_cue_timed`). Instead, reflect the desired action speed in the total generation duration (`duration`, `h3Pacing.seconds` or Flow `seconds` — roughly 1–1.5 s per fast combat beat rather than stretching a short exchange over 12+ s). Never derive model timing from `readWindow` or Blender frames.
 
 For example, on a six-second shot a courier and a porter struggle to save a parcel. The following excerpt shows the action fields only. Keep the shot's actual IDs, picture roles and beat bindings.
 
 ```json
 [
-  {"visible":"A parcel slips off the moving cart.","actionCue":{"basisSeconds":6,"atSeconds":0,"response":"The porter sees it tilt and stops smiling."}},
-  {"visible":"The courier lunges after the parcel.","actionCue":{"atSeconds":1.2,"response":"The porter catches the cart as it rolls away.","consequence":"The cart stops beside the arch, leaving the courier alone in the road."}},
-  {"visible":"The parcel lands in the courier's arms.","actionCue":{"atSeconds":4.8,"consequence":"The courier sinks under its weight and stays crouched as the porter exhales."}}
+  {"visible":"A parcel slips off the moving cart.","actionCue":{"response":"The porter sees it tilt and stops smiling."}},
+  {"visible":"The courier lunges after the parcel.","actionCue":{"response":"The porter catches the cart as it rolls away.","consequence":"The cart stops beside the arch, leaving the courier alone in the road."}},
+  {"visible":"The parcel lands in the courier's arms.","actionCue":{"consequence":"The courier sinks under its weight and stays crouched as the porter exhales."}}
 ]
 ```
 

@@ -268,8 +268,7 @@ export function prepareFlow(args:unknown, localBlocking=false, legacy=false) {
       if (issue) blockers.add(issue.split(':')[0]);
       const authoredAction = !legacy &&
         !load('../../skills/storyboard/references/action-exchanges.js').actionLead(owner,[card]);
-      const basis = card.moments?.[0]?.actionCue?.basisSeconds;
-      const detail = {...base,...(authoredAction ? {authoredAction} : {}),...(issue ? {actionDraftIssue:issue} : {}),...(basis ? {actionBasis:basis} : {}),openingRequirement:'exact_start',operation:'frames',
+      const detail = {...base,...(authoredAction ? {authoredAction} : {}),...(issue ? {actionDraftIssue:issue} : {}),openingRequirement:'exact_start',operation:'frames',
         requiresIngredients:extra || !!turns.length, inputs, linkedProps, turns, length, prompt,
         sound:{audioSource:card.sound?.audioSource,diegetic:card.sound?.diegetic,opening:card.openingSound},
         blockers:[...blockers]};

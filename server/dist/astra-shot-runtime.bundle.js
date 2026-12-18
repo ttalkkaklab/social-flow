@@ -50726,11 +50726,9 @@ var momentSchema = external_exports.object({
   beatKey: external_exports.string().trim().min(1),
   atFrame: external_exports.number().int().nonnegative().nullable().optional().describe("Optional Blender preview sample. Omit it for ordered descriptions. Never a model time constraint."),
   actionCue: external_exports.object({
-    basisSeconds: external_exports.number().finite().positive().optional().describe("Opening cue only. Set to the rehearsed shot duration when using atSeconds on every moment. Restage after a duration change."),
-    atSeconds: external_exports.number().finite().nonnegative().optional().describe("Approximate action onset in the untrimmed shot. Omit for relative order. This never schedules a picture."),
     response: external_exports.string().trim().min(1).optional().describe("Visible response while this event unfolds, including who notices the change."),
     consequence: external_exports.string().trim().min(1).optional().describe("Observable change that persists into the next event or the closing view.")
-  }).strict().optional().describe("For directed action, keep the cause in visible and its response and lasting result here. Write each event once."),
+  }).strict().optional().describe("For directed action, keep the cause in visible and its response and lasting result here. Omit per-action timestamps; reflect speed in the shot duration."),
   visible: external_exports.string().trim().min(1).describe("The visible action or physical rebound chain at this beat in English, in the same continuous view (for physical action, write concrete limb, footwork, weapon-rebound and follow-through mechanics connecting straight into the next beat rather than a static frozen pose)."),
   pictureNeed: external_exports.enum(["opening", "required", "optional", "none"]),
   caption: external_exports.string().trim().min(1).optional().describe("Short local-language description below this reference, in performance order."),
@@ -53483,7 +53481,7 @@ import * as path8 from "node:path";
 // package.json
 var package_default = {
   name: "@zeans/social-flow-mcp-server",
-  version: "0.136.3",
+  version: "0.136.4",
   license: "Apache-2.0",
   description: "Built-in MCP server for the social-flow plugin \u2014 direct SNS publishing (Threads\xB7Instagram\xB7Facebook\xB7YouTube) + research search (5 SerpApi tools\xB7SNS issue scout\xB78 Naver Open API types) + image\xB7video\xB7voice\xB7music generation (OpenAI GPT Image\xB7Veo 3.1\xB7Seedance\xB7Gemini TTS\xB7ElevenLabs\xB7Lyria\xB7Suno) + optional on-device MLX Core / mlx-serve (mlx_*)",
   type: "module",

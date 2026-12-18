@@ -108,8 +108,8 @@ test('quotes six choices with billed seconds, retry range and API rates, excludi
   assert.equal(q.options.video_80.clips, 12);
   assert.equal(q.options.no_video.firstPassUsd, 0);
   assert.equal(q.options.full_video.firstPassUsd, 5.7);
-  assert.equal(q.options.full_video.retryHighUsd, 28.5);
-  assert.equal(q.options.full_video.retryHighKrw, 39900);
+  assert.equal(q.options.full_video.retryHighUsd, 57);
+  assert.equal(q.options.full_video.retryHighKrw, 79800);
   assert.equal(q.exchangeRateIsAssumption, true);
   win.SCENES[0].duration = 1.5;
   assert.equal(quote(win).options.full_video.rows[0].seconds, 4);
@@ -246,7 +246,7 @@ test('approval is bound to actual plan and prices but recording a generated outp
 test('preflight retains budget checks without counting historical shot attempts', () => withBoard(({ board, work, save }) => {
   const win = fixture(); win.PRODUCTION.videoBudgetUsd = .5; approve(win); save(win);
   assert.match(check(board).errors.join(), /Retry-inclusive/);
-  win.PRODUCTION.videoBudgetUsd = 10; approve(win); save(win);
+  win.PRODUCTION.videoBudgetUsd = 20; approve(win); save(win);
   writeFileSync(path.join(work, 'cost-tally.tsv'), [1, 2, 3, 4, 5].map(n => `seedance.1-5-pro-silent.1080p\t5\tvideo:shot=1:attempt=${n}`).join('\n'));
   assert.deepEqual(production.check(board, { beforeCall: 1 }).errors, []);
   assert.deepEqual(production.check(board, { beforeCall: 2 }).errors, []);
@@ -363,7 +363,7 @@ test('explicit imports pass scene and production gates at zero generation cost, 
  assert.ok(mixedResult.warnings.some(message=>message.includes('same source image reference')));
  assert.equal(quote(mixed).options.hybrid.reusedClips,1);assert.equal(quote(mixed).options.hybrid.firstPassUsd,0);
  mixed.SCENES[1]=fixture(1).SCENES[0];mixed.SCENES[1].shot.render={mode:'generated_video',purpose:'live_action',motionEssential:true,reason:'Watch the buildings rise.',action:'Buildings rise.',whyNotStill:'The removal is continuous.'};
- assert.equal(quote(mixed).options.hybrid.clips,1);assert.equal(quote(mixed).options.hybrid.firstPassUsd,.38);assert.equal(quote(mixed).options.hybrid.retryHighUsd,1.9);
+ assert.equal(quote(mixed).options.hybrid.clips,1);assert.equal(quote(mixed).options.hybrid.firstPassUsd,.38);assert.equal(quote(mixed).options.hybrid.retryHighUsd,3.8);
  assert.equal(quote(mixed).options.hybrid.rows[0].shot,2);
  save(w);
  const s=w.SCENES[0],original=structuredClone(s);
@@ -390,7 +390,7 @@ test('generation output existence never discounts a new generation or its retrie
  const w=fixture(1);w.PRODUCTION.mode='hybrid';const before=quote(w);
  const video=path.join(work,'existing.mp4');writeFileSync(video,'already exists');w.SCENES[0].visual.video.clip=video;
  assert.deepEqual(quote(w),before);
- assert.equal(before.options.hybrid.firstPassUsd,.38);assert.equal(before.options.hybrid.retryHighUsd,1.9);
+ assert.equal(before.options.hybrid.firstPassUsd,.38);assert.equal(before.options.hybrid.retryHighUsd,3.8);
 }));
 test('the previz renderer and the video model are HITL choices recorded before any render or call', () => {
   const win = fixture();
