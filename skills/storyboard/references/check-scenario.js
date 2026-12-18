@@ -208,7 +208,7 @@ function checkPath(target, { authoring = false, source, synopsisSource, draft = 
       if (authoring && !['fiction','adapted','evidence'].includes(result.data.kind))
         findings.push({level:draft?'warn':'bad',code:'knowledge_kind',where:file,what:'Declare the scenario kind as fiction, adapted or evidence.'});
       const report = require('./story-knowledge.js').assessKnowledge(result.data,{
-        authoring,reading:saved?.knowledge,
+        directory,authoring,reading:saved?.knowledge,
       });
       if (files.length === 1) knowledge = report;
       for (const finding of report?.findings ?? []) findings.push({...finding,where:file+' '+finding.where,

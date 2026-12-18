@@ -76,7 +76,7 @@ function performed(board,events,needed,details,fail) {
   return map;
 }
 
-function assessKnowledge(data,{board,reading,required=false,authoring=false}={}) {
+function assessKnowledge(data,{directory,board,reading,required=false,authoring=false}={}) {
   if (!Array.isArray(data?.beats)) return;
   // Optional calls to action can disappear. Keep the beat numbers but do
   // not review those lines or let them establish a character's knowledge.
@@ -84,7 +84,7 @@ function assessKnowledge(data,{board,reading,required=false,authoring=false}={})
   const rows = beats.flatMap(b=>list(b?.events)).filter(e=>e && typeof e==='object');
   const motives = list(data.pacing?.motives);
   const named = rows.some(marked);
-  const modern = named || data.pacing?.version===2 || rows.some(e=>e.character && list(e.requires).length);
+  const modern = !!data.memory || named || data.pacing?.version===2 || rows.some(e=>e.character && list(e.requires).length);
   // Unmarked archives stay readable. Rewriting them or completing a new
   // revision requires evidence, even without a clock or an explicit motive.
   const strict = modern || authoring || required || reading!==undefined;
@@ -106,10 +106,15 @@ function assessKnowledge(data,{board,reading,required=false,authoring=false}={})
     fiction && (e.kind==='dialogue' || e.voiceoverKind==='inner_thought' ||
       usesDetail(e) || e.kind==='action' && list(e.requires).length &&
         (e.character || ['fiction','adapted'].includes(data.kind) && !environmental(e))));
-  if (!targets.length && !named && !reading?.length && !motives.length) return;
+  if (!data.memory && !targets.length && !named && !reading?.length && !motives.length) return;
   const findings=[], checks=[];
   const fail=(code,key,what)=>findings.push({level:strict?'bad':'warn',code:'knowledge_'+code,
     where:'knowledge.'+(key || 'events'),what});
+  let resolvePrior;
+  if (data.memory) {
+    try { resolvePrior = require('../../_shared/character-memory.js').priorResolver(directory,data.memory); }
+    catch (error) { fail('history',null,error.message); }
+  }
   const {events,issues}=scenarioPrerequisites(beats);
   for (const issue of issues) fail('order',null,issue);
   const raw = new Map(rows.map(e=>[e.key,e]));
@@ -165,11 +170,11 @@ function assessKnowledge(data,{board,reading,required=false,authoring=false}={})
       fail('required',key,'Classify what '+actor+' can know here. Use ordinary only for a line or action with no acquired premise.');
       continue;
     }
-    const refs=list(note.evidence);
+    const refs=list(note.evidence), prior=list(note.prior);
     const ordinary=note.stance==='ordinary';
-    if (ordinary ? note.evidence!==undefined || note.unknown!==undefined || decisions.has(key) ||
+    if (ordinary ? note.prior!==undefined || note.evidence!==undefined || note.unknown!==undefined || decisions.has(key) ||
         list(e.requires).some(k=>raw.get(k)?.witnesses!==undefined) :
-      !refs.length || !explanation(note.unknown))
+      (!refs.length && !prior.length) || !explanation(note.unknown))
       fail('basis',key,'For a knowledge-dependent event cite the earlier evidence and what the actor still cannot know.');
     // Each relay must contain the detail. An independently witnessed second
     // display also counts. The ordinary access and time checks apply to both.
@@ -186,6 +191,17 @@ function assessKnowledge(data,{board,reading,required=false,authoring=false}={})
     }
     const sources=new Set();
     let confirmed=false;
+    for (const ref of prior) {
+      try {
+        if (!resolvePrior) throw Error('Pin an approved memory edition.');
+        const claim=resolvePrior(actor,ref,e.causalAt);
+        const source=[claim.revision,claim.slot,claim.event].join(':');
+        if (sources.has(source)) throw Error('Duplicate prior claim.');
+        sources.add(source);
+        if (claim.kind==='seen' || claim.kind==='correction' && claim.via==='seen') confirmed=true;
+        check.evidence.push({source,via:'prior',quote:claim.text});
+      } catch (error) { fail('prior',key,error.message); }
+    }
     for (const ref of refs) {
       const prev=events.get(ref?.source), cue=raw.get(ref?.source);
       if (!prev || !text(ref?.source) || sources.has(ref.source) || prev.ambiguous || !list(e.requires).includes(ref.source) ||
@@ -213,7 +229,7 @@ function assessKnowledge(data,{board,reading,required=false,authoring=false}={})
       const citations=list(observed?.evidence);
       const supported=observed?.verdict==='supported' && observed.actor===actor && observed.stance===note.stance &&
         same(check.quote,observed.quote) && explanation(observed.reason) && (ordinary || explanation(observed.unknown)) &&
-        citations.length===refs.length && check.evidence.every(item=>citations.some(r=>
+        citations.length===refs.length+prior.length && check.evidence.every(item=>citations.some(r=>
           r?.source===item.source && r.via===item.via && same(r.quote,item.quote)));
       check.supported=supported;
       if (!supported) fail('read',key,'The independent account must identify the actor, certainty, full performed line or action and each accessible source. Repair disputed or missing evidence.');

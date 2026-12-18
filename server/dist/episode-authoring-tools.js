@@ -14,6 +14,7 @@ import { requireReadyProject } from './project.js';
 import { replaceBoardFile } from './routing-files.js';
 import { previewShotComposition, compositionPreviewSchema, bindScenePrompt, boardCameraDirections, episodeCameraWording, patchImageDrafts, PLUGIN_ROOT, promptHolder, readBoard, REFERENCES_DIR, serializeBoard, storyboardApplySchema } from './storyboard.js';
 import { bindShotDraft, checkActionDraft, actionDraftIssue, requireRevisedDirection, staleShotPrompt } from './shot-composition.js';
+import { memoryRead, memoryPreview, memoryAccept, readMemory, previewMemory, stageMemory, acceptMemory } from './character-memory.js';
 const load = nodeModule.createRequire(import.meta.url);
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const revision = z.string().regex(/^[a-f0-9]{64}$/);
@@ -255,13 +256,17 @@ function writePrompts(input) {
     return { written: true, sha256: hash(source), boardRevision: status.boardRevision, ...refreshAuthoringReview(dirname(dir)) };
 }
 function authoringTool(name, title, description, schema, run) {
-    const readOnly = name.endsWith('_read') || name === 'shot_composition_preview';
+    const readOnly = name === 'character_memory_preview' || name.endsWith('_read') || name === 'shot_composition_preview';
     const tool = { name, title, description,
         annotations: { readOnlyHint: readOnly, openWorldHint: false, ...(readOnly ? {} : { destructiveHint: false, idempotentHint: true }) },
         inputSchema: zodToJsonSchema(schema, { $refStrategy: 'none' }) };
     return { tool, call: (args) => run(schema.parse(args)) };
 }
 export const episodeAuthoringTools = [
+    authoringTool('character_memory_read', 'Read series memory', 'Read the approved head for an episode and series. Supply holder and roleOnly for actor-safe memories before an exclusive causal tick. Omit holder for world facts. Use edition for historical replay.', memoryRead, readMemory),
+    authoringTool('character_memory_preview', 'Preview memory changes', 'Replay ordered episode entries without saving. Pin expectedHead, null initially. Use replaceFrom with the full corrected suffix. Review claims and reasons before acceptance.', memoryPreview, previewMemory),
+    authoringTool('character_memory_stage', 'Stage draft history', 'Save an unpublished prefix for a dependent draft or historical correction. Copy the returned memory pin into the next scenario. Never advances the approved head.', memoryPreview, stageMemory),
+    authoringTool('character_memory_accept', 'Accept reviewed series history', 'Only after explicit editorial approval. Repeat the preview input with expectedDigest and independent review. Publishes the complete edition atomically.', memoryAccept, acceptMemory),
     authoringTool('shot_composition_preview', 'Preview continuous shots', 'Inspect an existing scene or preview its complete ordered draft without writing. Choose size and why from feel and info alongside cameraWork. Check the opening cue and landing in groups. Group visible moments by camera run up to 14 seconds. Send a ready proposalId and the same draft to storyboard_shot.', compositionPreviewSchema, previewShotComposition),
     authoringTool('story_read', 'Read episode story', 'Read the five storyStages, episode synopsis, detailed story and their revision hashes. Inspect knowledge for the evidence behind each character’s decisions. Read promiseCoverage for the question, performed evidence and open series questions. Show synopsisPresentation for a reviewed synopsis. Use synopsisFindings to repair a draft.', episodeSchema, readStory),
     authoringTool('story_write', 'Write episode story', 'Before writing prose, save storyStages alone with expectedStoryStagesSha256 (null for a new plan). Then save the synopsis or detail against the returned stage file hash. For fiction mark character access and uncertainty on performed events. Inspect story_read.knowledge. For fast fiction include scenario-json.pacing. Resolve story_read.pacing findings with the writer before handoff. Use detail.lineEdit with 1-based beat and event positions, the current hashes and the replacement text.', storyWrite, writeStory),
