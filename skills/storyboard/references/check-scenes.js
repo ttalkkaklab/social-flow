@@ -3136,6 +3136,17 @@ function main() {
     const warn = (code,what) => cycleAdvice.push({level:'warn',where:'story-cycles.json',code,what});
     if (report.draft) warn('cycle_draft','Map the shots to story cycles before director handoff.');
     if (report.issue) warn('cycle_plan',report.issue);
+    if (report.continuityStatus === 'unreadable')
+      warn('cycle_context',report.continuityIssue || 'Cannot trace the scenario cues for this cycle plan.');
+    for (const gap of report.choiceGaps || []) {
+      warn('cycle_choice',gap.cycle + ' · ' + gap.id + ' · ' + (gap.key || gap.state) +
+        '. Identify the performed choice and check whether it needs an earlier cue.');
+    }
+    for (const {from,to,state} of report.viewerLinks || []) {
+      if (state === 'planned' || state === 'verify_playback') continue;
+      warn('cycle_context',state + ' · ' + (from.id || '?') + ' ' + from.key + ' → ' +
+        (to.id || '?') + ' ' + to.key + '. Check what the audience sees or hears before the response.');
+    }
     if (report.missingIntent?.length) warn('cycle_viewer_intent','Supply shot.feel and shot.info on ' + report.missingIntent.join(', '));
   }
   const promiseFindings = report => report.findings

@@ -16,10 +16,68 @@ function missingIntent(board) {
       ? [text(s.id) ? s.id : '#shot-' + (i+1)] : []);
 }
 
+// A shot can carry several turns. Match the performed event, not just its container.
+function checkEvents(entry, shots, where) {
+  if (entry.events === undefined) return;
+  const keys = entry.events;
+  const count = (id, key) => shots.get(id)?.performance?.filter(e => e?.key === key).length || 0;
+  if (!Array.isArray(keys) || !keys.length || new Set(keys).size !== keys.length ||
+      !keys.every(key => text(key) && entry.shots.reduce((n,id) => n + count(id,key),0) === 1) ||
+      !entry.shots.every(id => keys.some(key => count(id,key))))
+    throw Error('cycle_evidence: ' + where + ' must cite distinct performance events covering its shots');
+}
+
+// Keep the declared scenario text separate from the delivered performance. A plan
+// can locate evidence for a reader, but cannot certify audience comprehension.
+function audienceLinks(directory, board, cycles) {
+  const shots = new Map(storyShots(board).map(s => [s.id,s]));
+  const {links,status} = require('./scenario-continuity.js').readScenarioContinuity(directory,board);
+  const {lost} = require('./observed-reads.js');
+  function locate(end) {
+    const picture = end.pictures[0];
+    const id = picture?.shots[0]?.id, shot = shots.get(id);
+    const moment = shot?.moments?.find(m => m.beatKey === picture.pictureBeat);
+    const rows = picture?.shots[0]?.performance || [];
+    const keyed = rows.some(row => row.key === end.key);
+    const candidates = rows.filter(row => (keyed ? row.key === end.key : !row.key) &&
+      !row.unreliable && row.kind === end.kind && row.text === end.text &&
+      (!end.character || !row.character || row.character === end.character));
+    const position = candidates.length === 1 ? rows.indexOf(candidates[0]) : -1;
+    return {id, key:end.key, kind:end.kind, text:end.text, moment, shot, position};
+  }
+  const attached = e => e.shot?.visual?.video?.clip || board.SB_DOC?.shotReviewClips?.[e.id] ||
+    board.SB_DOC?.scenePlayback?.[e.shot?.scene] || cycles.some(c => c.phase === 'edit' && c.shotIds.includes(e.id));
+  const summarize = ({id,key,kind,text}) => ({id,key,kind,text});
+  const viewerLinks = links.map(link => {
+    const a = locate(link.evidence), b = locate(link.response);
+    let state = link.status;
+    if (state === 'linked') {
+      const w = a.moment?.readWindow, response = b.moment?.readWindow;
+      if ([a,b].some(e => e.kind === 'action' && e.position < 0)) state = 'check_action';
+      else if (a.id === b.id && a.position >= 0 && b.position >= 0 && a.position > b.position) state = 'out_of_order';
+      else if (a.kind === 'action' && (!Number.isFinite(w?.start) || !Number.isFinite(w?.end) ||
+          w.start < 0 || w.end <= w.start || lost(a.shot,[w]).length ||
+          (a.id === b.id && (!Number.isFinite(response?.start) || w.start >= response.start)))) state = 'check_read_window';
+      else state = attached(a) || attached(b) ? 'verify_playback' : 'planned';
+    }
+    return {from:summarize(a), to:summarize(b), state};
+  });
+  // A director can omit the very dependency a viewer needs. Keep the absence
+  // visible even when every declared link is intact or the list is empty.
+  const choiceGaps = cycles.flatMap(c => c.choice.shots.flatMap(id => {
+    const events = c.choice.events?.filter(key => shots.get(id).performance.some(e => e.key === key));
+    if (!events) return [{cycle:c.id,id,state:'unbound_choice'}];
+    return events.filter(key => !viewerLinks.some(link => link.to.key === key && link.to.id === id))
+      .map(key => ({cycle:c.id,id,key,state:'no_declared_cue'}));
+  }));
+  return {viewerLinks, choiceGaps, continuityStatus:status};
+}
+
 function validateCycles(plan, board) {
   if (plan?.version !== 1 || !Array.isArray(plan.cycles) || !plan.cycles.length)
     throw Error('cycle_plan: supply version 1 and the ordered cycles');
   const shots = storyShots(board);
+  const byId = new Map(shots.map(s => [s.id,s]));
   const owners = new Set(), ids = new Set();
   let index = 0;
   for (const cycle of plan.cycles) {
@@ -40,6 +98,7 @@ function validateCycles(plan, board) {
       if (!text(entry?.text) || !Array.isArray(entry.shots) || !entry.shots.length ||
           new Set(entry.shots).size !== entry.shots.length || !entry.shots.every(id => cycle.shotIds.includes(id)))
         throw Error('cycle_evidence: ' + cycle.id + '.' + key + ' needs text and distinct shots in this cycle');
+      checkEvents(entry,byId,cycle.id + '.' + key);
     }
   }
   if (index !== shots.length) throw Error('cycle_unassigned: ' + shots[index].id);
@@ -83,7 +142,14 @@ function readCycles(directory, board, pacing) {
     const source = fs.readFileSync(file);
     sha256 = createHash('sha256').update(source).digest('hex');
     const plan = JSON.parse(source);
-    return {sha256, cycles:plan.cycles, missingIntent:validateCycles(plan, board)};
+    const report = {sha256, cycles:plan.cycles, missingIntent:validateCycles(plan, board)};
+    try {
+      Object.assign(report,audienceLinks(directory,board,plan.cycles));
+    } catch (error) {
+      report.continuityStatus = 'unreadable';
+      report.continuityIssue = error.message;
+    }
+    return report;
   } catch (error) {
     // An insert or move can temporarily invalidate the grouping. Keep the shots accessible.
     return {sha256, issue:error.message, missingIntent:missingIntent(board)};

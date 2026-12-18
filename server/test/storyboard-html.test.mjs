@@ -54,6 +54,65 @@ test('cycle exports follow linked turns, ignore micro changes and flag stale sho
   assert.ok(readCycles(dir,board).issue);
 });
 
+test('cycle choices trace performed cues across cuts and flag missing or reversed evidence', t => {
+  const {readCycles} = require('../../skills/storyboard/references/story-cycles.js');
+  const dir = mkdtempSync(join(tmpdir(),'cycle-cues-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const cue = {kind:'action',key:'light',text:'A light appears.'};
+  const response = {kind:'action',key:'knock',text:'She knocks.',requires:['light']};
+  const events = [cue,response];
+  const scenario = () => writeFileSync(join(dir,'scenario.md'),
+    '```scenario-json\n' + JSON.stringify({beats:[{events}]}) + '\n```\n');
+  const board = {STRUCTURE:{sequences:[{scenes:[1]}],scenes:[{no:1,
+    pictureBeats:events.map(e=>({key:e.key,scenarioEvents:[e.key]}))}]},
+    SCENES:events.map((e,i)=>({id:'s'+i,scene:1,duration:4,performance:[{...e}],
+      moments:[{beatKey:e.key,readWindow:{start:1,end:2}}]}))};
+  const [first,last] = board.SCENES;
+  const cycles = events.map((e,i)=>{
+    const step = {text:e.text,shots:['s'+i]};
+    return {id:'c'+i,title:'The letter',actor:'Mina',shotIds:step.shots,goal:step,attempt:step,
+      discovery:step,judgment:step,choice:{...step,events:[e.key]},consequence:step};
+  });
+  const read = () => {
+    writeFileSync(join(dir,'story-cycles.json'),JSON.stringify({version:1,cycles}));
+    scenario();
+    return readCycles(dir,board);
+  };
+  const state = () => read().viewerLinks[0].state;
+  assert.equal(state(),'planned');
+  assert.deepEqual(read().choiceGaps.map(g=>g.key),['light']);
+  response.requires = [];
+  assert.deepEqual(read().choiceGaps.map(g=>g.key),['light','knock']);
+  response.requires = ['light'];
+  cycles[1].choice.events = ['light'];
+  assert.match(read().issue,/cycle_evidence/);
+  cycles[1].choice.events = ['knock'];
+  first.edit = {in:1.5};
+  assert.equal(state(),'check_read_window');
+  first.edit = {in:0,out:1.9};
+  assert.equal(state(),'check_read_window');
+  delete first.edit;
+  first.visual = {video:{clip:'a.mp4'}};
+  assert.equal(state(),'verify_playback');
+  delete first.visual;
+  first.performance[0].text = 'The room is dark.';
+  assert.equal(state(),'check_action');
+  first.performance[0].text = cue.text;
+  first.moments.push(...last.moments);
+  first.performance.push(...last.performance);
+  board.SCENES.pop();
+  cycles.splice(0,1);
+  cycles[0].shotIds[0] = first.id;
+  assert.equal(state(),'check_read_window');
+  last.moments[0].readWindow = {start:2,end:3};
+  assert.equal(state(),'planned');
+  first.performance.reverse();
+  first.performance.unshift({...cue,key:'decoy'});
+  assert.equal(state(),'out_of_order');
+  first.performance.push({...response});
+  assert.match(read().issue,/cycle_evidence/);
+});
+
 test('the scene heading shows the authored route or each distinct legacy route', () => {
   const template = readFileSync(new URL('../../skills/storyboard/references/storyboard-html-template.html',import.meta.url),'utf8');
   const code = template.slice(template.indexOf('  function sceneRenderHtml'),template.indexOf('  function sizeKey'));

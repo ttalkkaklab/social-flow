@@ -122,7 +122,7 @@ function picturePlacements(board, events, warn) {
     if (!excerpts.has(shot)) excerpts.set(shot, []);
     const card = board.SCENES[shot - 1], raw = card.performance?.[event - 1];
     const line = kind === 'action' ? undefined : card.narration?.[group - 1];
-    const excerpt = {kind, ...(card.edit && kind === 'action' ? {event} : {}),
+    const excerpt = {kind, ...(raw?.key ? {key:raw.key} : {}), ...(card.edit && kind === 'action' ? {event} : {}),
       character:line?.speaker ?? character, to, delivery, voiceoverKind:line?.voiceoverKind,
       text:quote, together, unreliable:unresolvedTiming || ambiguousSpeech || conflictingAction || unresolvedVisual,
       conflictingSpeaker:character && line?.speaker && character !== line.speaker};
