@@ -301,7 +301,7 @@ approval; a selection copied from models.json records `kind:'standing'` with the
 path as reference. A plain `autoproduce:true` does not authorize a switch to full_video.
 Resumed legacy approvals retain hybrid; if a plan's written scope cannot cover the estimate,
 hold before spending and ask at the next human interaction. Never raise an unattended cap.
-Video generation allows five attempts per scene, including the first.
+Video generation allows ten attempts per scene, including the first.
 
 ## Evaluation scenarios
 

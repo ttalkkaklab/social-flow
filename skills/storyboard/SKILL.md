@@ -1,7 +1,7 @@
 ---
 name: storyboard
 description: >
-  Directs an episode into scenes and shots and delivers the checked storyboard.
+  Directs an episode into cycles and shots and delivers the checked storyboard.
   Use for 스토리보드, 촬영 대본, shot planning or board revisions. An explicit
   /storyboard also supports synopsis-only, scenario-only and combined story-to-board requests.
 argument-hint: "<channel> <topic or topic hint>"
@@ -432,14 +432,14 @@ unmotivated violence and a surprise with no prior cause do not revise the story.
 Finish the [reality check](references/synopsis-reality-check.md) on the written synopsis
 before moving to complete scenes. Carry the verified details and constraints into the scenario.
 
-## 3. Write complete scenes before cutting them into shots
+## 3. Plan each cycle before cutting it into shots
 
-**Story first, one layer at a time (user directive, 2026-10-31).** Once the scenario is
-settled, the first storyboard step writes only the story: `storyboard_sequence` (each sequence's
-title and purpose, and for story-led and claim-led work the `question` it holds open with the
-`payoff` scene that answers it or shows its proof) → `storyboard_scene` (place, time, event and a one- or two-sentence summary,
-inside its sequence, with optional `turn`, `charge` and `out`) → `storyboard_shot` (each shot as one sentence of story in its scene; a
-revised shot given another scene moves to the end of that scene). Group the moments of each continuous view.
+**Plan every board by cycle.** Start from the detailed story. Give each cycle a goal, conflict and attempt, clue or unexpected result, change of feeling and judgment, new choice and the event that choice causes. Check who can perceive the clue. A cycle may cross production boundaries, and several cycles can share one location. For each shot plan the viewer's `feel` and `info` before choosing camera work.
+
+Keep the production records for existing tools. Use `storyboard_sequence` for purpose, question and payoff, `storyboard_scene` for place, time, event and summary, then `storyboard_shot` for each continuous view. Once the shots have IDs, save the [cycle plan](references/storyboard-design.md#direct-every-board-as-episode--cycles--shots) in `story-cycles.json`. Read back `storyboard_read.storyCycles` and follow the evidence for all six steps before handoff. Repair stale membership or missing viewer intent after edits.
+
+Before each decision or reaction, stop the audience-only read just before it happens. With prior episodes taken as known, what did the character see or hear that makes this move possible now? What could the viewer point to? Trace the exact action or line across the cut with `choice.events`, `viewerLinks` and `choiceGaps`. Hide cycle titles, shot intent, prompts and future explanations. Keep a delayed answer when the viewer can already ask the question. Restore any missing premise in the picture or dialogue, then read the changed passage into the next cycle.
+
 Show the cause, discovery or changed behavior in these summaries before choosing the cast. Avoid reducing every unit to
 "A says / B answers". Revisit boundaries after the lines are written. No
 image generation, speech recording or final prompt writing happens in this step.
@@ -670,7 +670,7 @@ Repair the specific missing or contradictory event; do not merely rewrite the ex
 in author metadata. The [reviewer](../../agents/storyboard-reviewer.md) describes this order.
 A review is useful evidence, not a standing numerical gate.
 
-## 4. Cut and stage the scenes without losing their events
+## 4. Cut and stage the shots in each cycle
 
 Read and apply [content-led opening views](references/shot-view.md) for every picture shot:
 choose its visible evidence, crop, horizontal viewpoint and camera height from the story,

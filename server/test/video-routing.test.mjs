@@ -429,16 +429,16 @@ test('an uncertain or closed Flow take consumes the last attempt on the gateway 
  fs.mkdirSync(folder,{recursive:true});
  const setPhase=phase=>fs.writeFileSync(path.join(folder,'session.json'),JSON.stringify({version:1,
   jobs:{'flow-final':{episode:f.episode,phase,attempt:{sceneNo:1}}}}));
- for(let i=1;i<=4;i++)await f.execute(f.plan('take-'+i),async()=>result);
+ for(let i=1;i<=9;i++)await f.execute(f.plan('take-'+i),async()=>result);
  for(const phase of ['dispatching','unknown','candidate','closed']) {
   setPhase(phase);
-  await assert.rejects(f.execute(f.plan('after-'+phase),async()=>assert.fail('sixth attempt dispatched')),/video_attempt_limit/);
+  await assert.rejects(f.execute(f.plan('after-'+phase),async()=>assert.fail('eleventh attempt dispatched')),/video_attempt_limit/);
  }
  setPhase('not_sent');
- await f.execute(f.plan('fifth'),async()=>result);
+ await f.execute(f.plan('tenth'),async()=>result);
 });
 
-test('five attempts belong to the scene number across revisions and shot moves', async t => {
+test('ten attempts belong to the scene number across revisions and shot moves', async t => {
  const f = fixture(t, selection, { maxUsd: 50, maxAttempts: 1 });
  const first = f.plan('take-1');
  await f.execute(first, async () => ({ isError: true, terminal: true, content: [{ type: 'text', text: 'Provider failed' }] }));
@@ -460,17 +460,13 @@ test('five attempts belong to the scene number across revisions and shot moves',
  const [firstShot, secondShot] = f.board.SCENES;
  [firstShot.scene, secondShot.scene] = [2, 1];
  f.save();
- await assert.rejects(f.execute(f.plan('sixth', {}, secondShot.id), async () => assert.fail('sixth attempt dispatched')),
-  /video_attempt_limit: scene 1/);
  const sixth=f.plan('approved-sixth',{},secondShot.id);
  assert.throws(()=>approveVideo({episode:f.episode,auto:true,extraAttempt:true,request:'Approve all'}));
  approveVideo({episode:f.episode,planIds:[sixth.id],extraAttempt:7,request:'Only the seventh take'});
  await assert.rejects(f.execute(sixth,async()=>assert.fail('early seventh attempt dispatched')),/video_attempt_limit/);
- approveVideo({episode:f.episode,planIds:[sixth.id],extraAttempt:true,request:'Authorize one extra take of this scene'});
+ approveVideo({episode:f.episode,planIds:[sixth.id],request:'Approve this take'});
  await f.execute(sixth,async()=>result);
  const seventh=f.plan('seventh',{},secondShot.id);
- approveVideo({episode:f.episode,planIds:[seventh.id],extraAttempt:true,request:'One extra take'});
- await assert.rejects(f.execute(seventh,async()=>assert.fail('seventh attempt dispatched')),/video_attempt_limit/);
  assert.throws(()=>approveVideo({episode:f.episode,planIds:[seventh.id],attemptNumber:7,request:'Seven'}));
  approveVideo({episode:f.episode,planIds:[seventh.id],extraAttempt:true,attemptNumber:7,request:'Approve take seven'});
  const inFlight=f.execute(seventh,async()=>assert.fail('superseded approval dispatched'));
@@ -482,9 +478,14 @@ test('five attempts belong to the scene number across revisions and shot moves',
  approveVideo({episode:f.episode,planIds:[seventh.id],extraAttempt:7,request:'Permit this seventh take alone'});
  await f.execute(seventh,async()=>result);
  const eighth = f.plan('eighth',{},secondShot.id);
- await assert.rejects(f.execute(eighth,async()=>assert.fail('unapproved eighth attempt')),/video_attempt_limit/);
  approveVideo({episode:f.episode,planIds:[eighth.id],extraAttempt:true,attemptNumber:8,request:'Approve this eighth take'});
  await f.execute(eighth,async()=>result);
+ for (const n of [9,10]) await f.execute(f.plan('take-'+n,{},secondShot.id),async()=>result);
+ const over=f.plan('eleventh',{},secondShot.id);
+ for (const approval of [{},{extraAttempt:true},{extraAttempt:true,attemptNumber:11}]) {
+  approveVideo({episode:f.episode,planIds:[over.id],...approval,request:'Approve this plan'});
+  await assert.rejects(f.execute(over,async()=>assert.fail('eleventh attempt dispatched')),/video_attempt_limit: scene 1/);
+ }
  const early=f.plan('early-seventh',{},firstShot.id);
  approveVideo({episode:f.episode,planIds:[early.id],extraAttempt:7,request:'Only the seventh take'});
  await assert.rejects(f.execute(early,async()=>assert.fail('seventh approval dispatched another ordinal')),/video_attempt_limit/);
@@ -2704,20 +2705,20 @@ test('a v2 shot shares the last attempt across the original episode and its prod
  let calls=0;
  const submit=async()=>{calls++;return {isError:true,terminal:true,content:[{type:'text',text:'Rejected fixture'}]};};
  await f.execute(await make('first'),submit);
- for (const name of ['second','third','fourth']) {
-   const take=await copy.plan(name);
+ for (let n=2; n<=9; n++) {
+   const take=await copy.plan('copy-'+n);
    copy.approve(take);
    await copy.execute(take,submit);
  }
  // A completed production folder can be archived before the next rehearsal.
  const records=Object.values(f.state().copyAttempts);
- assert.equal(records.length,3);
+ assert.equal(records.length,8);
  assert.ok(records.every(job=>job.status==='failed' && job.settledUsd===0));
  fs.renameSync(copy.episode,copy.episode+'-archived');
  const last=await make('last'),alternative=await other.plan('alternative');
  other.approve(alternative);
  const attempts=await Promise.allSettled([f.execute(last,submit),other.execute(alternative,submit)]);
- assert.equal(calls,5);
+ assert.equal(calls,10);
  const denied=attempts.filter(row=>row.status==='rejected');
  assert.equal(denied.length,1);
  assert.match(denied[0].reason.message,/video_attempt_limit/);
@@ -2726,7 +2727,7 @@ test('a v2 shot shares the last attempt across the original episode and its prod
  fresh.approve(extra);
  await assert.rejects(fresh.execute(extra,submit),/video_attempt_limit/);
  await assert.rejects(f.execute(await make('another'),submit),/video_attempt_limit/);
- assert.equal(calls,5);
+ assert.equal(calls,10);
 });
 
 test('a continuous boundary checks its neighbor again before planning, approval and dispatch', async t => {
@@ -2895,8 +2896,8 @@ test('a v2 exchange preserves two voices across three turns, approval, an editor
    return {isError:true,terminal:true,content:[{type:'text',text:'Fixture response'}]};
  };
  await f.execute(plan,submit);
- for(let i=2;i<=5;i++) await f.execute(await make(i),submit);
- assert.equal(submitted,5);
+ for(let i=2;i<=10;i++) await f.execute(await make(i),submit);
+ assert.equal(submitted,10);
  const {sha256}=readBoard(dir);
  await assert.rejects(ROUTES.storyboard_apply({path:dir,expectedSha256:sha256,draft:true,
    shots:[{no:1,shot:{...card,id:'s0099'}}]}),/shot_id_changed/);
@@ -2920,8 +2921,8 @@ test('a v2 exchange preserves two voices across three turns, approval, an editor
  card.id='s0099';
  for(const [i,row] of card.visual.guideFrames.entries()) row.basis=momentImageBasis(card,card.moments[i].id);
  f.save();
- await assert.rejects(f.execute(await make(6),submit),/video_attempt_limit/);
- assert.equal(submitted,5);
+ await assert.rejects(f.execute(await make(11),submit),/video_attempt_limit/);
+ assert.equal(submitted,10);
 });
 
 test('a v2 run carries every unillustrated state through H3, LTX and Seedance even with a saved action', async t=>{
@@ -3423,14 +3424,14 @@ test('stored H3 dialogue binds each on-screen turn to its submitted face and voi
  assert.doesNotMatch(planVideo(input,false).sceneRequest.prompt,/bicycle bell|coin drops/);
 });
 
-test('each part of a scene spends its own five attempts and pins its own take key', async t => {
- const f=fixture(t,selection,{maxUsd:50});
+test('each part of a scene spends its own ten attempts and pins its own take key', async t => {
+ const f=fixture(t,selection,{maxUsd:150});
  for (const card of f.board.SCENES) card.scene=1;
  f.board.STRUCTURE={scenes:[{no:1,parts:[{from:'s2'}]}]};
  f.save();
  const plan=(requestId,part)=>planVideo({episode:f.episode,sceneNo:1,part,requestId,operation:'image',args:{durationSeconds:8}});
- for (let attempt=1; attempt<=5; attempt++) await f.execute(plan('a'+attempt,'A'),async()=>result);
- await assert.rejects(f.execute(plan('a6','A'),async()=>assert.fail('sixth attempt dispatched')),/video_attempt_limit: scene 1-A/);
+ for (let attempt=1; attempt<=10; attempt++) await f.execute(plan('a'+attempt,'A'),async()=>result);
+ await assert.rejects(f.execute(plan('a11','A'),async()=>assert.fail('eleventh attempt dispatched')),/video_attempt_limit: scene 1-A/);
  const b=plan('b1','B');
  assert.deepEqual([b.part,b.shotIds],['B',['s2']]);
  await f.execute(b,async()=>result);
@@ -3438,20 +3439,8 @@ test('each part of a scene spends its own five attempts and pins its own take ke
  approveVideo({episode:f.episode,planIds:[b.id],request:'Approve part B.'});
  const view=fs.readFileSync(path.join(f.episode,'storyboard/video-approvals.js'),'utf8');
  assert.match(view,/"1-B":\{"planId":"/);
- for (let attempt=2; attempt<=5; attempt++) await f.execute(plan('b'+attempt,'B'),async()=>result);
- for (const part of ['A','B']) {
-  const sixth=plan(part.toLowerCase()+'6',part);
-  approveVideo({episode:f.episode,planIds:[sixth.id],extraAttempt:true,request:'Permit this sixth take.'});
-  await f.execute(sixth,async()=>result);
- }
- const seventh=plan('b7','B');
- approveVideo({episode:f.episode,planIds:[seventh.id],extraAttempt:7,request:'Permit only the seventh request for 1B.'});
- const forbidden=async()=>assert.fail('Another request used the approval for b7');
- await assert.rejects(f.execute(plan('a7','A'),forbidden),/video_attempt_limit: scene 1-A/);
- await assert.rejects(f.execute(plan('another-b7','B'),forbidden),/video_attempt_limit: scene 1-B/);
- await f.execute(seventh,async()=>result);
- await f.execute(seventh,forbidden);
- await assert.rejects(f.execute(plan('b8','B'),forbidden),/video_attempt_limit: scene 1-B/);
+ for (let attempt=2; attempt<=10; attempt++) await f.execute(plan('b'+attempt,'B'),async()=>result);
+ await assert.rejects(f.execute(plan('b11','B'),async()=>assert.fail('eleventh attempt dispatched')),/video_attempt_limit: scene 1-B/);
 });
 
 test('a scene longer than one call keeps its number and plans one request per part', async t => {

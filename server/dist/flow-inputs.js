@@ -8,7 +8,7 @@ const object = (value) => value && typeof value === 'object' && !Array.isArray(v
 const list = (value) => Array.isArray(value) ? value : [];
 const word = (value) => typeof value === 'string' ? value.trim() : '';
 const ids = (value) => (typeof value === 'string' ? [value] : list(value)).map(word).filter(Boolean);
-const entries = (source) => Array.isArray(source) ? source.map(object)
+export const entries = (source) => Array.isArray(source) ? source.map(object)
     : Object.entries(object(source)).map(([id, row]) => ({ ...object(row), id }));
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const MAX_BYTES = 64 * 1024 * 1024;

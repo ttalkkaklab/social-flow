@@ -74,7 +74,7 @@
   function sceneProductionPrompt(direction) {
     if (typeof direction?.prompt === 'string') return direction.prompt;
   }
-  const SCENE_VIDEO_ATTEMPT_LIMIT = 5;
+  const SCENE_VIDEO_ATTEMPT_LIMIT = 10;
   const CHOICES = ['full_video', 'video_80', 'video_50', 'video_30', 'video_lt10', 'no_video'];
   const CUT_TYPES = ['action', 'reaction', 'insert', 'document', 'map', 'scenery'];
   const MODES = { full_video: '전체 영상', video_80: '80% 이상 영상', video_50: '50% 이상 영상', video_30: '30% 이상 영상', video_lt10: '10% 미만 영상', no_video: '0% 영상', hook_only: '훅만 영상 (기존 승인)', stills_only: '정지 전용 (기존 승인)', hybrid: '혼합 제작 (기존 승인)' };

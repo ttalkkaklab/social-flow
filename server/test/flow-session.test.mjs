@@ -6,6 +6,7 @@ import * as fs from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {flowSession} from '../dist/flow-session.js';
+import {routingHash} from '../dist/routing-files.js';
 import {withMomentGuides} from '../dist/shot-composition.js';
 import {serializeBoard} from '../dist/storyboard.js';
 import {videoStatus} from '../dist/video-routing.js';
@@ -218,13 +219,22 @@ test('a channel sync uses registered views only, shares identical bytes and dete
   assert.deepEqual(sheets.items[0].uses.map(u=>u.role),['face','outfit','background','prop']);
   const sync={spaceId,sheets:true,manifest:sheets.manifest,images:[sheets.items[0].sha256],rights:true};
   await assert.rejects(call('sync',{...sync,sceneNo:1}),/sheet_scope/);
+  const unit={...scope,mode:'ingredients'};
+  const pending=await call('diff',unit);
+  assert.ok(pending.blockers.includes('registration_required:background:dock.image'));
+  assert.ok(pending.blockers.includes('registration_required:prop:buoy.image'));
   const uploaded=await call('sync',sync);
   assert.equal(uploaded.items[0].uploaded,true);
+  const registered=await call('diff',unit);
+  assert.ok(!registered.blockers.some(b=>b.startsWith('registration_required:')));
+  await assert.rejects(call('draft',{...unit,...request,manifest:registered.manifest,
+    rights:true,compositionGuide:true}),/character_required:mina/);
   const character={spaceId,face:sheets.items[0].sha256,manifest:sheets.manifest,name:'Mina',owner:'mina',rights:true};
   await assert.rejects(call('character',{...character,owner:'other'}),/character_face_required/);
   const saved=await call('character',character);
   assert.deepEqual(await call('character',character),saved);
   assert.deepEqual((await call('sheets')).characters,[saved]);
+  assert.equal((await call('diff',unit)).registrations.find(r=>r.role==='face').characterId,saved.id);
   await assert.rejects(call('character',{...character,name:'Different'}),/character_name_conflict/);
   const file='flow-turnaround.png',pair=join(person,'flow-turnaround.json');
   const picture=execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s=16x8','-frames:v','1','-c:v','png','-f','image2pipe','-']);
@@ -297,10 +307,10 @@ test('concurrent calls share one reservation and omitting the only shot ID never
   await call('sync',sync);
   options.submitted={state:'unknown'};
   const time=Date.now;
-  for(let i=0;i<=6;i++) {
+  for(let i=0;i<=11;i++) {
     const id='flow-race-'+i;
     const {planId}=await call('draft',{...draft,part:i%2?undefined:scope.part,requestId:id});
-    const approve={planId,spaceId,requestId:id,confirmDirect:true,confirmCharge:true,maxCredits:12,maxTotalCredits:120};
+    const approve={planId,spaceId,requestId:id,confirmDirect:true,confirmCharge:true,maxCredits:12,maxTotalCredits:132};
     if(i===0) {
       try {
         Date.now=()=>time()+16*60*1000;
@@ -308,7 +318,7 @@ test('concurrent calls share one reservation and omitting the only shot ID never
       } finally {Date.now=time;}
       continue;
     }
-    if(i===6) {
+    if(i===11) {
       await assert.rejects(call('generate',approve),/attempt_limit/);
       continue;
     }
@@ -317,7 +327,7 @@ test('concurrent calls share one reservation and omitting the only shot ID never
     assert.equal(calls.filter(a=>a==='generate').length,i);
     await call('close',{requestId:id,planId,confirmFullCharge:true});
   }
-  assert.equal((await call('status')).creditsCommitted,60);
+  assert.equal((await call('status')).creditsCommitted,120);
 });
 
 test('an approved batch resumes a pending ID and rejects duplicate entries and scope changes',async t=>{
@@ -357,6 +367,23 @@ test('native voice direction keeps the pinned source local and ties speech revie
   write();
   const direction={speaker:'mina',sampleSha256,direction:'Quiet low register.'};
   const settings={...scope,voiceDirections:[direction]};
+  // A recurring character still needs a registered portrait when heard off camera.
+  person.voiceOnly=false;
+  write();
+  assert.ok((await call('diff',settings)).blockers.includes('character_required:mina'));
+  fs.copyFileSync(join(dir,'boat.png'),join(folder,'face.png'));
+  fs.writeFileSync(join(folder,'panels.json'),JSON.stringify({panels:{face:{file:'face.png'}}}));
+  const offscreen=await call('diff',settings);
+  assert.equal(offscreen.registrations[0].slot,'mina.face');
+  assert.ok(offscreen.blockers.includes('character_required:mina'));
+  await assert.rejects(call('batch',{spaceId,entries:[{...settings,requestId,manifest:offscreen.manifest,maxCredits:12}],
+    confirmDirect:true,confirmCharge:true,rights:true,maxTotalCredits:12}),/batch_manifest/);
+  person.voiceOnly=true;
+  board.SB_DOC.characters={mina:person};
+  write();
+  assert.deepEqual((await call('diff',settings)).blockers,[]);
+  board.SB_DOC.characters=[person];
+  write();
   for(const patch of [{sampleSha256:hex},{speaker:'anna'}]) {
     const plan=await call('diff',{...scope,voiceDirections:[{...direction,...patch}]});
     assert.ok(plan.blockers.includes('voice_direction_mismatch'));
@@ -396,7 +423,7 @@ test('native voice direction keeps the pinned source local and ties speech revie
 
 test('Frames accepts only the exact set of sheet revisions incorporated into the opening',async t=>{
   const {dir,call,shot,write,board}=await fixture(t);
-  fs.writeFileSync(join(dir,'key.png'),Buffer.concat([fs.readFileSync(join(dir,'boat.png')),Buffer.from('key')]));
+  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=red:s=16x16','-frames:v','1',join(dir,'key.png')]);
   board.SB_DOC={props:[{id:'key',imageUrl:'key.png'}]};
   shot.visual.props=['key'];
   write();
@@ -404,7 +431,10 @@ test('Frames accepts only the exact set of sheet revisions incorporated into the
   assert.ok(plain.blockers.includes('exact_start_extra_inputs'));
   const settings={...scope,openingContains:[plain.items[1].sha256]};
   const first=await call('diff',settings);
-  assert.deepEqual(first.blockers,[]);
+  assert.deepEqual(first.blockers,['registration_required:prop:key.image']);
+  const sheets=await call('sheets');
+  await call('sync',{spaceId,manifest:sheets.manifest,sheets:true,images:settings.openingContains,rights:true});
+  assert.deepEqual((await call('diff',settings)).blockers,[]);
   assert.equal(first.items.length,1);
   assert.equal(first.embedded[0].uses[0].owner,'key');
   const invalid=await call('diff',{...scope,openingContains:[plain.items[0].sha256]});
@@ -568,30 +598,23 @@ test('a staged Flow draft carries confirmed standing scale and a new manifest fo
   assert.notEqual(changed.manifest,plan.manifest);
 });
 
-test('Flow builds one performance from Start, with approximate action cues independent of editorial windows',async t=>{
+test('Flow builds one performance from Start without per-action timestamps and keeps editorial windows separate',async t=>{
   const {call,shot,board,write}=await fixture(t);
   const scene=board.STRUCTURE.scenes[0];
   scene.videoDirection.actionPace='authored';
   shot.duration=12;
-  shot.moments[0].actionCue={atSeconds:0,basisSeconds:12};
   shot.moments[1].readWindow={start:1.35,end:6.9};
-  shot.moments[1].actionCue={atSeconds:3.5,response:'The rower leans back.',consequence:'The bow stays low.'};
-  shot.moments[2].actionCue={atSeconds:11};
+  shot.moments[1].actionCue={response:'The rower leans back.',consequence:'The bow stays low.'};
   const settings={...scope,mode:'frames',noPreviz:true,seconds:12};
   const diff=()=>{write();return call('diff',settings);};
   const original=await diff();
   assert.deepEqual(original.blockers,[]);
   assert.equal(original.items.length,1);
-  assert.match(original.prompt,/3\.5s[^]*It glides to the right\. The rower leans back\. The bow stays low\.[^]*11s[^]*A ripple reaches the shore\./);
-  assert.doesNotMatch(original.prompt,/1\.35|6\.9|Dynamic, fast-paced|zero pause/);
+  assert.match(original.prompt,/It glides to the right\. The rower leans back\. The bow stays low\.[^]*A ripple reaches the shore\./);
+  assert.doesNotMatch(original.prompt,/Action at about|1\.35|6\.9|Dynamic, fast-paced|zero pause/);
   assert.equal(original.prompt.split('It glides to the right.').length,2);
   shot.moments[1].actionCue.response='The rower looks up.';
   assert.notEqual((await diff()).manifest,original.manifest);
-  shot.moments[2].actionCue.atSeconds=3;
-  assert.ok((await diff()).blockers.includes('action_cue_order'));
-  shot.moments[2].actionCue.atSeconds=12;
-  assert.ok((await diff()).blockers.includes('action_cue_duration'));
-  shot.moments[2].actionCue.atSeconds=11;
   shot.videoDirection.prompt='0–4s: It moves.\n4–12s: It stops.';
   assert.ok((await diff()).blockers.includes('action_timeline_conflict'));
   shot.videoDirection.prompt='A 2–3 second pause. The clock reads "0-2s".';
@@ -599,15 +622,11 @@ test('Flow builds one performance from Start, with approximate action cues indep
   shot.videoDirection.prompt='The rower looks up.';
   assert.ok((await diff()).blockers.includes('action_repeated'));
   shot.videoDirection.prompt='Lapping water.';
-  shot.moments[0].actionCue.basisSeconds=6;
-  assert.ok((await diff()).blockers.includes('action_cue_stale'));
-  shot.moments[0].actionCue.basisSeconds=12;
-  assert.ok((await call('diff',{...settings,seconds:13})).blockers.includes('action_cue_stale'));
-  delete shot.moments[1].actionCue;
-  assert.ok((await diff()).blockers.includes('action_cue_order'));
-  shot.videoDirection.prompt='0–4s: It moves.\n4–12s: It stops.';
+  shot.moments[0].actionCue={atSeconds:0,basisSeconds:12};
+  assert.ok((await diff()).blockers.includes('action_cue_timed'));
   delete shot.moments[0].actionCue;
-  delete shot.moments[2].actionCue;
+  delete shot.moments[1].actionCue;
+  shot.videoDirection.prompt='0–4s: It moves.\n4–12s: It stops.';
   scene.videoDirection.actionPace='continuous';
   assert.ok((await diff()).blockers.includes('action_timeline_conflict'));
 });
@@ -616,13 +635,11 @@ test('a structured shot owns its rhythm and permits a rounded Flow duration',asy
   const {call,shot,board,write}=await fixture(t);
   shot.duration=5.5;
   board.STRUCTURE.scenes[0].videoDirection.actionPace='continuous';
-  shot.moments[0].actionCue={atSeconds:0,basisSeconds:5.5};
-  shot.moments[1].actionCue={atSeconds:2};
-  shot.moments[2].actionCue={atSeconds:4};
+  shot.moments[1].actionCue={response:'The rower braces.'};
   write();
   const plan=await call('diff',{...scope,seconds:6});
   assert.deepEqual(plan.blockers,[]);
-  assert.doesNotMatch(plan.prompt,/fast-paced|zero pause/);
+  assert.doesNotMatch(plan.prompt,/Action at about|fast-paced|zero pause/);
   shot.videoDirection.prompt='Begin on {'+plan.items[0].uses[0].slot+'}.';
   write();
   assert.ok((await call('diff',{...scope,seconds:6})).blockers.includes('start_duplicate'));
@@ -652,4 +669,44 @@ test('a previously submitted Flow job recovers only the exact earlier manifest',
   shot.videoDirection.prompt=text;
   write();
   assert.equal((await call('download',{...request,resultId})).phase,'completed');
+});
+
+test('a signed timed Flow take from 0.136.3 can be recovered but never resubmitted',async t=>{
+  const {episode,call,prepare,shot,board,write,calls}=await fixture(t);
+  const approval=await prepare();
+  await call('generate',approval);
+  board.STRUCTURE.scenes[0].videoDirection.actionPace='continuous';
+  shot.moments[0].actionCue={atSeconds:0,basisSeconds:4};
+  shot.moments[1].actionCue={atSeconds:1};
+  shot.moments[2].actionCue={atSeconds:3};
+  write();
+  const current=await call('diff',scope);
+  assert.ok(current.blockers.includes('action_cue_timed'));
+  assert.doesNotMatch(current.prompt,/Action at about/);
+  const file=join(episode,'../../.work/google-flow/session.json');
+  const state=JSON.parse(fs.readFileSync(file,'utf8'));
+  const job=state.jobs[requestId];
+  // The 0.136.3 compiler produced this inspection digest and prompt for the fixture above.
+  const text=`The camera holds a static frame.
+Hold still. No voices. Lapping water.
+Keep one uninterrupted shot. Follow these states in order without cuts: Action at about 0s.
+Open on Start One boat rests on water. Action at about 1s.
+Then It glides to the right. Action at about 3s.
+Then A ripple reaches the shore.`;
+  const manifest=routingHash({root:episode,binding:state.binding,settings:current.settings,
+    source:'4d10076e6a684d481336b2cbb0a07bc288805717601b0099cc92d7b87e42e54a',text});
+  job.source.manifest=job.manifest=manifest;
+  const {phase,planId,...signed}=job;
+  job.planId=routingHash(signed);
+  fs.writeFileSync(file,JSON.stringify(state));
+  const batch={entries:[{...scope,requestId,manifest,maxCredits:12}],spaceId,rights:true,
+    confirmDirect:true,confirmCharge:true,maxTotalCredits:12};
+  await assert.rejects(call('batch',{...batch,entries:[{...batch.entries[0],requestId:'flow-other'}]}),/batch_manifest/);
+  shot.moments[1].actionCue.atSeconds=2;
+  write();
+  await assert.rejects(call('observe',request),/manifest_changed/);
+  shot.moments[1].actionCue.atSeconds=1;
+  write();
+  assert.equal((await call('batch',batch)).completed[0].phase,'completed');
+  assert.equal(calls.filter(action=>action==='generate').length,1);
 });
