@@ -81,6 +81,12 @@ test('cycle choices trace performed cues across cuts and flag missing or reverse
   const state = () => read().viewerLinks[0].state;
   assert.equal(state(),'planned');
   assert.deepEqual(read().choiceGaps.map(g=>g.key),['light']);
+  first.performance.unshift(null);
+  assert.equal(state(),'planned');
+  first.performance.shift();
+  last.edit = {out:1};
+  assert.equal(state(),'check_read_window');
+  delete last.edit;
   response.requires = [];
   assert.deepEqual(read().choiceGaps.map(g=>g.key),['light','knock']);
   response.requires = ['light'];
@@ -111,6 +117,34 @@ test('cycle choices trace performed cues across cuts and flag missing or reverse
   assert.equal(state(),'out_of_order');
   first.performance.push({...response});
   assert.match(read().issue,/cycle_evidence/);
+});
+
+test('a cycle keeps only the cited words and responses that survive the edit', t => {
+  const {readCycles} = require('../../skills/storyboard/references/story-cycles.js');
+  const dir = mkdtempSync(join(tmpdir(),'cycle-dialogue-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const cue = {kind:'dialogue',key:'order',character:'guard',to:'mina',text:'Run.'};
+  const response = {kind:'action',key:'escape',text:'Mina runs.',requires:['order']};
+  writeFileSync(join(dir,'scenario.md'),'```scenario-json\n' + JSON.stringify({beats:[{events:[cue,response]}]}) + '\n```\n');
+  const line = tts => ({tts,speaker:'guard',delivery:'off_screen',estimatedSeconds:1});
+  const first = {id:'a',scene:1,duration:4,moments:[{beatKey:'order'}],
+    narration:[line('Stay.'),line('Run.')],performance:[{...cue,group:1},{kind:'dialogue',character:'guard',to:'mina',group:2}]};
+  const last = {id:'b',scene:1,duration:4,moments:[{beatKey:'escape'}],performance:[{...response,durationSeconds:1}]};
+  const board = {SCENES:[first,last],STRUCTURE:{sequences:[{scenes:[1]}],
+    scenes:[{no:1,pictureBeats:['order','escape'].map(key=>({key,scenarioEvents:[key]}))}]}};
+  const step = {text:'The order',shots:['a']};
+  const cycle = {id:'c',title:'Escape',actor:'Mina',shotIds:['a','b'],goal:step,attempt:step,
+    discovery:step,judgment:step,choice:{text:'Run away',shots:['b'],events:['escape']},consequence:step};
+  writeFileSync(join(dir,'story-cycles.json'),JSON.stringify({version:1,cycles:[cycle]}));
+  const state = () => readCycles(dir,board).viewerLinks[0].state;
+  assert.equal(state(),'check_speech');
+  first.narration.reverse();
+  assert.equal(state(),'planned');
+  first.edit = {in:2,out:3};
+  assert.equal(state(),'check_read_window');
+  delete first.edit;
+  last.edit = {in:3,out:4};
+  assert.equal(state(),'check_read_window');
 });
 
 test('the scene heading shows the authored route or each distinct legacy route', () => {

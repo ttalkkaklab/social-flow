@@ -33,6 +33,9 @@ function audienceLinks(directory, board, cycles) {
   const shots = new Map(storyShots(board).map(s => [s.id,s]));
   const {links,status} = require('./scenario-continuity.js').readScenarioContinuity(directory,board);
   const {lost} = require('./observed-reads.js');
+  const retained = new Set(require('./story-performance.js').storyPerformance(board,{audienceOnly:true})
+    .filter(row => row.quote).map(row => row.shot + '/' + row.event));
+  const shotNumbers = new Map(board.SCENES.map((s,i) => [s.id,i+1]));
   function locate(end) {
     const picture = end.pictures[0];
     const id = picture?.shots[0]?.id, shot = shots.get(id);
@@ -42,8 +45,11 @@ function audienceLinks(directory, board, cycles) {
     const candidates = rows.filter(row => (keyed ? row.key === end.key : !row.key) &&
       !row.unreliable && row.kind === end.kind && row.text === end.text &&
       (!end.character || !row.character || row.character === end.character));
-    const position = candidates.length === 1 ? rows.indexOf(candidates[0]) : -1;
-    return {id, key:end.key, kind:end.kind, text:end.text, moment, shot, position};
+    const position = picture?.speechPosition ?? (candidates.length === 1 ? rows.indexOf(candidates[0]) : -1);
+    const event = rows[position]?.event;
+    const trimmed = event && !retained.has(shotNumbers.get(id) + '/' + event) ||
+      picture?.editedSpeech?.some(row => !retained.has(row.shot + '/' + row.event));
+    return {id, key:end.key, kind:end.kind, text:end.text, moment, shot, position, trimmed};
   }
   const attached = e => e.shot?.visual?.video?.clip || board.SB_DOC?.shotReviewClips?.[e.id] ||
     board.SB_DOC?.scenePlayback?.[e.shot?.scene] || cycles.some(c => c.phase === 'edit' && c.shotIds.includes(e.id));
@@ -55,6 +61,7 @@ function audienceLinks(directory, board, cycles) {
       const w = a.moment?.readWindow, response = b.moment?.readWindow;
       if ([a,b].some(e => e.kind === 'action' && e.position < 0)) state = 'check_action';
       else if (a.id === b.id && a.position >= 0 && b.position >= 0 && a.position > b.position) state = 'out_of_order';
+      else if (a.trimmed || b.trimmed || (response && lost(b.shot,[response]).length)) state = 'check_read_window';
       else if (a.kind === 'action' && (!Number.isFinite(w?.start) || !Number.isFinite(w?.end) ||
           w.start < 0 || w.end <= w.start || lost(a.shot,[w]).length ||
           (a.id === b.id && (!Number.isFinite(response?.start) || w.start >= response.start)))) state = 'check_read_window';
@@ -65,7 +72,7 @@ function audienceLinks(directory, board, cycles) {
   // A director can omit the very dependency a viewer needs. Keep the absence
   // visible even when every declared link is intact or the list is empty.
   const choiceGaps = cycles.flatMap(c => c.choice.shots.flatMap(id => {
-    const events = c.choice.events?.filter(key => shots.get(id).performance.some(e => e.key === key));
+    const events = c.choice.events?.filter(key => shots.get(id).performance.some(e => e?.key === key));
     if (!events) return [{cycle:c.id,id,state:'unbound_choice'}];
     return events.filter(key => !viewerLinks.some(link => link.to.key === key && link.to.id === id))
       .map(key => ({cycle:c.id,id,key,state:'no_declared_cue'}));

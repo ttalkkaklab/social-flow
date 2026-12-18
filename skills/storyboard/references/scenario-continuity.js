@@ -61,6 +61,8 @@ function readScenarioContinuity(directory, board) {
   const endpoint = key => {
     const pictures = (placements.get(key) ?? []).map(({scene, pictureBeat, opening, owners, spoken}) =>
       ({scene, pictureBeat, opening, shots:owners.map(({id, performance}) => ({id, performance})),
+        ...(spoken ? {speechPosition:spoken.firstPosition} : {}),
+        ...(spoken?.editedSpeech.length ? {editedSpeech:spoken.editedSpeech} : {}),
         ...(spoken?.shotIds.length > 1 ? {spokenShotIds:spoken.shotIds} : {})}));
     const event = events.get(key);
     return {key, kind:event?.kind ?? null, character:event?.character, to:event?.to, delivery:event?.delivery, text:event?.text ?? null, pictures};
@@ -245,11 +247,15 @@ function spokenPositions(keys, events, owner, tokens, occupied) {
     if (!event || event.kind === 'action') continue;
     const target = words(event.text);
     const candidates = [];
+    // An unrelated, unkeyed line on the same shot cannot replace the cited
+    // speaker's words. An unkeyed continuation on the next shot is still valid.
+    const bound = tokens.some(token => token.index === owner && token.key === key);
     for (let start = 0; target.length && start + target.length <= tokens.length; start++) {
       if (tokens[start].index !== owner) continue;
       if (target.every((word, i) => {
         const token = tokens[start + i];
         return !occupied.has(start + i) && token.word === word && (!token.key || token.key === key) &&
+          (!bound || token.index !== owner || token.key === key) &&
           token.card.scene === tokens[start].card.scene && token.card.type !== 'broll' &&
           (!i || token.playback <= tokens[start + i - 1].playback + 1) && matchesSpeech(event, token.line);
       }))
