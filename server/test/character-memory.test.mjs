@@ -5,6 +5,7 @@ import {tmpdir} from 'node:os';
 import {join,dirname} from 'node:path';
 import {manageProject} from '../dist/project.js';
 import {setupProject} from './workflow-fixture.mjs';
+import {readAuthoringStatus} from '../dist/production-workflow.js';
 import {ROUTES} from '../dist/handlers.js';
 import {assessKnowledge} from '../../skills/storyboard/references/story-knowledge.js';
 
@@ -37,7 +38,7 @@ function fixture(t) {
 }
 
 test('Draft isolation, stale acceptance, replay, and private prior evidence',async t=>{
-  const {base,plan,first,second,channel,key}=fixture(t);
+  const {base,plan,second,channel,key}=fixture(t);
   const preview=await call('preview',plan);
   const staged=await call('stage',plan);
   assert.equal((await call('read',base)).head,null);
@@ -104,4 +105,18 @@ test('An unreviewed episode can only preview. Reject overhearing and bind export
   await assert.rejects(call('preview',draft),/memory_event_time/);
   save({...line,delivery:'voiceover'});
   await assert.rejects(call('preview',draft),/memory_access/);
+
+  // Simulate the story and storyboard receipts for a reviewed final cut.
+  save(line);
+  writeFileSync(file,'Alice listens.\n'+readFileSync(file,'utf8'));
+  const board = {SCENES:[{scene:1,cut:1}]};
+  writeFileSync(join(first,'storyboard/scenes.js'),'window.SCENES = '+JSON.stringify(board.SCENES)+';');
+  writeFileSync(join(first,'storyboard/synopsis.md'),'Alice finds a key.');
+  const {storyRevision:story,boardRevision:storyboard}=readAuthoringStatus(first,board);
+  assert.ok(story && storyboard);
+  writeFileSync(join(first,'.work/production-workflow.json'),JSON.stringify({authoring:{story,storyboard}}));
+  const ready=await call('preview',draft);
+  assert.deepEqual(ready.reasons,[]);
+  await approve(draft,ready);
+  assert.equal((await call('read',{episode:first,series:plan.series,holder:'alice'})).claims[0].kind,'report');
 });

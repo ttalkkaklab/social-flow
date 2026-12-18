@@ -131181,6 +131181,10 @@ function replaceBoardFile(directory4, temporary, target, expected) {
     "import fcntl, hashlib, json, os, sys",
     "from pathlib import Path",
     "directory, temporary, target = sys.argv[1:]",
+    "def stamp(file):",
+    "    try: s = file.stat()",
+    "    except FileNotFoundError: return None",
+    "    return (s.st_dev,s.st_ino,s.st_size,s.st_mtime_ns,s.st_ctime_ns)",
     "def checksum(file):",
     "    if not file.exists(): return None",
     "    h = hashlib.sha256()",
@@ -131189,10 +131193,14 @@ function replaceBoardFile(directory4, temporary, target, expected) {
     "    return h.hexdigest()",
     "lock = os.open(directory, os.O_RDONLY)",
     "fcntl.flock(lock, fcntl.LOCK_EX)",
+    "observed = {}",
     "for name, digest in json.load(sys.stdin).items():",
     "    file = Path(name)",
+    "    observed[file] = stamp(file)",
     "    now = checksum(file)",
     '    if now != digest: sys.exit("head_moved: reread " + file.name)',
+    "for file, original in observed.items():",
+    '    if stamp(file) != original: sys.exit("head_moved: reread " + file.name)',
     "os.replace(temporary, target)"
   ].join("\n"), directory4, temporary, target], { input: JSON.stringify(expected), stdio: ["pipe", "pipe", "pipe"] });
 }
