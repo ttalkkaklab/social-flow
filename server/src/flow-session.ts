@@ -70,7 +70,7 @@ type UnitInput=Extract<Input,{action:'diff'|'sync'|'draft'}>;
 type Binding={name:string;profileId:string;account:string;project:string};
 type Asset={name:string;sha256:string;path:string;id?:string;uses:{path:string;shot?:string;owner:string;slot:string;role:string}[]};
 type Job={requestId:string;episode:string;planId:string;manifest:string;bindingHash:string;
-  attempt?:{sceneNo:number;part?:string;sourceShotIds:string[];sourceBeatKeys:string[]};
+  attempt?:{sceneNo:number;part?:string;shotIds?:string[];sourceShotIds:string[];sourceBeatKeys:string[]};
   source:Extract<Input,{action:'draft'}>;proof:{credits:number;before:string[];readback:string;expiresAt:number};
   phase:'draft'|'dispatching'|'processing'|'unknown'|'candidate'|'completed'|'not_sent'|'closed';reason?:string;resultId?:string;createdAt:string;
   output?:{file:string;sha256:string;duration:number;width:number;height:number;selectionPlanId:string}};
@@ -620,6 +620,17 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
     check(state.version===1 && state.jobs && state.assets,'state_invalid');
     const save=()=>atomicJson(file,state);
     const jobs=Object.values(state.jobs);
+    // Keep ledger writes and each editor transaction under the channel lock.
+    // A remote render occupies its editor and the shots in its signed scope.
+    const pending=jobs.filter(active);
+    const occupied=pending.some(j=>'spaceId' in input && j.source.spaceId===input.spaceId);
+    const overlaps=(plan:Plan)=>pending.some(j=>{
+      if(j.episode!==episode)return false;
+      const a=j.attempt;
+      if(!a?.shotIds?.length)return !j.source.sceneNo || j.source.sceneNo===plan.sceneNo;
+      const ids=new Set([...a.shotIds,...a.sourceShotIds]);
+      return [...plan.shotIds,...plan.sourceShotIds].some(id=>ids.has(id));
+    });
     const spent=jobs.filter(j=>j.phase!=='draft' && j.phase!=='not_sent').reduce((sum,j)=>sum+j.proof.credits,0);
     if(input.action==='status') {
       const pendingCharacters=castRequirements(files,state).filter(c=>!c.registered).map(c=>c.owner);
@@ -656,7 +667,7 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
     }
     const call=(action:string,body:Record<string,unknown>={})=>drive(input.spaceId,binding.profileId,{...body,action,binding,stop});
     if(input.action==='character') {
-      check(!jobs.some(active),'pending_request');
+      check(!occupied && !pending.some(j=>j.episode===episode),'pending_request');
       const sheets=sheetPlan(files,state);
       check(input.manifest===sheets.manifest,'manifest_changed');
       const face=sheets.items.find(i=>i.sha256===input.face && i.uses.some(u=>u.role==='face' && u.owner===input.owner));
@@ -689,7 +700,7 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
     if(input.action==='balance')return z.object({credits:z.number().int().safe().nonnegative()}).strict().parse(await call('balance'));
     if(input.action==='inventory')return call('inventory');
     if(input.action==='sync'||input.action==='draft') {
-      check(!jobs.some(active),'pending_request');
+      check(!occupied,'pending_request');
       if(input.action==='sync') {
         check(!input.sheets || (!input.sceneNo && !input.part),'sheet_scope');
         const plan=input.sheets?sheetPlan(files,state):manifest(input,binding,state);
@@ -734,6 +745,7 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
       }
       const plan=manifest(input,binding,state);
       check(!state.jobs[input.requestId],'request_id_used');
+      check(!overlaps(plan),'pending_request');
       verifyPlan(plan,input);
       const requiredCharacters=[...new Set(plan.registrations.filter(r=>r.role==='face' && r.characterName).map(r=>r.characterName!))];
       const proof=z.object({credits:z.number().int().nonnegative().safe(),before:z.array(z.union([uuid,hex])),readback:hex}).strict()
@@ -741,7 +753,7 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
           ...(requiredCharacters.length?{requiredCharacters}:{})}));
       const now=Date.now();
       // Use the board's resolved scope even when a single-shot scene needed no filter.
-      const attempt={sceneNo:plan.sceneNo,part:plan.part,sourceShotIds:plan.sourceShotIds,sourceBeatKeys:plan.sourceBeatKeys};
+      const attempt={sceneNo:plan.sceneNo,part:plan.part,shotIds:plan.shotIds,sourceShotIds:plan.sourceShotIds,sourceBeatKeys:plan.sourceBeatKeys};
       const draft={episode,requestId:input.requestId,manifest:plan.manifest,bindingHash:routingHash(binding),attempt,
         source:input,proof:{...proof,expiresAt:now+15*60000},createdAt:new Date(now).toISOString()};
       const job=state.jobs[input.requestId]={...draft,phase:'draft',planId:routingHash(draft)};
@@ -765,7 +777,7 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
     const requiredCharacters=input.action==='generate'
       ? [...new Set(plan.registrations.filter(r=>r.role==='face' && r.characterName).map(r=>r.characterName!))]
       : [];
-    const payload={...plan.settings,items:plan.items,characters:plan.characters,prompt:plan.prompt,approved:job.proof,resultId:job.resultId,
+    const payload={...plan.settings,sharedGrid:true,items:plan.items,characters:plan.characters,prompt:plan.prompt,approved:job.proof,resultId:job.resultId,
       ...(requiredCharacters.length?{requiredCharacters}:{}),
       ...(input.action==='generate' && plan.evidenceGuard ? {evidenceGuard:plan.evidenceGuard} : {})};
     if(input.action==='download') {
@@ -791,7 +803,7 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
       return publicJob(job);
     }
     if(input.action==='generate') {
-      check(job.phase==='draft' && job.planId===input.planId && !jobs.some(active),'already_dispatched');
+      check(job.phase==='draft' && job.planId===input.planId && !occupied && !overlaps(plan),'already_dispatched');
       verifyPlan(plan,job.source);
       check(Date.now()<job.proof.expiresAt,'approval_expired');
       check(job.proof.credits<=input.maxCredits && spent+job.proof.credits<=input.maxTotalCredits,'budget_exceeded');
@@ -817,6 +829,7 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
       if(response.state==='not_sent' && input.action==='generate') {
         job.phase='not_sent';job.reason=response.reason;
       } else if(response.state==='candidate' && response.id && response.promptMatches && (!job.resultId||response.id===job.resultId)) {
+        check(!jobs.some(other=>other!==job && other.resultId===response.id),'duplicate_result');
         job.resultId=response.id;job.phase='candidate';delete job.reason;
       } else {
         job.phase=response.state==='processing'?'processing':'unknown';
