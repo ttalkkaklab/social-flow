@@ -758,3 +758,55 @@ test('action prose stays separate from speech, camera annotations and the compil
   first.actionCue.response='He turns';
   assert.equal(actionDraftIssue(shot,scene,'He turns toward the camera.'),undefined);
 });
+
+test('advisory shift and insert hints preserve warn severity without blocking ready or changing proposalId, and justified short cuts pass', () => {
+  const { board, cards, scene } = handoff();
+  const baseBoard = {
+    ...board,
+    SCENES: [
+      withMomentGuides({
+        ...cards[0],
+        duration: 4,
+        shot: {
+          ...cards[0].shot,
+          feel: '설렘에서 충격',
+          info: '팔찌가 사라진 손목을 본다',
+          size: 'mfs',
+          why: 'Establish the hallway.',
+          cameraWork: { technique: 'camera.static', reason: 'Hold on hallway.' },
+        },
+      }),
+      withMomentGuides({
+        ...cards[1],
+        duration: 4,
+        boundaryBefore: { kind: 'editorial_cut', reason: 'Cut to wrist insert showing the missing bracelet.' },
+        shot: {
+          ...cards[1].shot,
+          feel: '충격',
+          info: '팔찌가 풀린 손목',
+          size: 'cu',
+          cutRole: 'insert',
+          why: 'Make the clasp readable.',
+          cameraWork: { technique: 'camera.static', reason: 'Hold on clasp.' },
+        },
+        visual: { camera: { view: { mode: 'front', subject: 'Wrist and missing bracelet', crop: 'Tight CU on wrist and clasp', reason: 'Show bracelet.' } } },
+      }),
+    ],
+  };
+  const sha = 'a'.repeat(64);
+  const res = compositionPreview(baseBoard, sha, scene.no);
+  assert.equal(res.status, 'ready');
+  assert.ok(res.proposalId);
+  const shiftFinding = res.findings.find(f => f.code === 'emotion_shift_cut_review');
+  const insertFinding = res.findings.find(f => f.code === 'insert_cut_review');
+  assert.equal(shiftFinding?.level, 'warn');
+  assert.equal(insertFinding?.level, 'warn');
+  assert.ok(!res.findings.some(f => f.code === 'shot_merge_candidate'));
+
+  // A justified setup_cut with keepCutReason for a short reaction cut also passes without shot_merge_candidate.
+  baseBoard.SCENES[1].boundaryBefore = { kind: 'setup_cut', reason: 'Reaction setup.', keepCutReason: 'Holding wide hides the wrist detail.' };
+  baseBoard.SCENES[1].shot.cutRole = 'reaction';
+  const setupRes = compositionPreview(baseBoard, sha, scene.no);
+  assert.equal(setupRes.status, 'ready');
+  assert.ok(!setupRes.findings.some(f => f.code === 'shot_merge_candidate'));
+});

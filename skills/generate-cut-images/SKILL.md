@@ -20,7 +20,7 @@ In the Google Flow editor, keep the composition image first and select registere
 For a full camera move, draw the shot’s `guideFrames` marked `cameraAnchor` using `shot_image.guideFrame` in viewing order. Inspect both endpoints and every authored waypoint. A waypoint shares the shot’s action and dialogue.
 
 
-Before an implementer drafts a prompt or a planner composes one, check the scene’s current receipt with `scene_camera_review`. Follow the [camera review procedure](../review-camera/SKILL.md#before-authoring-prompts) for a missing, stale or unresolved review.
+Before an implementer drafts a prompt or a planner composes one, check the scene’s current receipt with `scene_camera_review`. Follow the [camera review procedure](../review-camera/SKILL.md#before-authoring-prompts) for a missing, stale or unresolved review. Route every storyboard shot image, guide, endpoint and edit through `shot_image` so current viewer intent and a `ready` camera review are revalidated before issuing or reissuing a handoff (`image_execute` blocks pending handoffs if the review is later revoked or staled). For manual Ego Lite clicks, re-verify the current `ready` camera review immediately before pressing Generate, since the server governs handoff issuance and adoption rather than direct manual browser clicks.
 
 When this request needs new image prompt text, dispatch a fresh episode implementer through the [episode authoring handoffs](../_shared/production-workflow.md#episode-authoring-handoffs). Pass the completed board, frame roles and selected shots. Read the saved drafts with `prompt_read` for the selected shots and frame roles. Omit the explicit `prompt` on the authorized `shot_image` call to use that draft. An implementation packet can cover the full requested batch.
 
@@ -33,7 +33,7 @@ Before any shot image, including edits and guide frames, obtain the current [Ble
 state as the preview. Keep the approved panels for identity, outfit and prop
 appearance. After changing the staging, refresh the preview before comparing the cut.
 
-Start each storyboard image or edit with `shot_image`. A staged opening always takes its current Blender PNG as Image 1. Use the ordered handoff even on a direct editor route. In Codex use Google Flow via Ego Lite after character registration. Verify Nano Banana, 2K, aspect and the actual references. Save the downloaded original at the reserved path. Complete `shot_image` with `usedReferenceImages` in attachment order. A generic image plan or a manually linked file cannot establish this chain.
+Start each storyboard image or edit with `shot_image`. A staged opening always takes its current Blender PNG as Image 1. Use the ordered handoff even on a direct editor route. In Codex use Google Flow via Ego Lite after character registration. Verify the selected Nano Banana model, requested tier (default 2K for Nano Banana 3), aspect and actual references. For a confirmed limit follow the [API quote and consent steps](../_shared/image-routing.md#gemini-images). Save the downloaded original at the reserved path. Complete `shot_image` with `usedReferenceImages` in attachment order. A generic image plan or a manually linked file cannot establish this chain.
 
 For portrait shots inspect both side edges on the actual image. Check that each protected figure keeps the five percent margin from the staged guide. If the picture moves a subject outside the crop, correct the image before signing the video Start.
 

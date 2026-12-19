@@ -14,6 +14,21 @@ const click = (page,target,label)=>page.click(target,{label});
 const esc = page=>page.keyboard.press('Escape');
 const same = (a,b)=>JSON.stringify(a)===JSON.stringify(b);
 
+function verifyEvidence(job) {
+  const guard = job?.evidenceGuard;
+  if (!guard || typeof guard !== 'object') return true;
+  for (const [file, expected] of Object.entries(guard)) {
+    if (expected === null) {
+      if (existsSync(file)) return false;
+    } else {
+      if (!existsSync(file)) return false;
+      try { if (sha(readFileSync(file)) !== expected) return false; }
+      catch { return false; }
+    }
+  }
+  return true;
+}
+
 async function identity(page) {
   const state = await page.evaluate(()=>{
     const account = [...document.querySelectorAll('a[aria-label*="@"]')].filter(a=>a.getClientRects().length && a.ariaLabel.includes('Google'));
@@ -290,7 +305,7 @@ async function guardedClick(page,job,proof) {
   const guard={account,name:job.binding.name,project:job.binding.project,credits:proof.credits,
     expiresAt:job.approved.expiresAt,expected:proof.editor,model:proof.model,chosen:proof.chosen};
   const revision=await page.evaluate(editorBoundary,guard);
-  if(!revision || existsSync(job.stop) || !same((await grid(page)).map(t=>t.id),proof.before)) return false;
+  if(!revision || existsSync(job.stop) || !verifyEvidence(job) || !same((await grid(page)).map(t=>t.id),proof.before)) return false;
   return page.evaluate(editorBoundary,{...guard,revision});
 }
 
@@ -408,9 +423,7 @@ export async function insertCast(page,job) {
 
 export function verifyCast(job,draft) {
   const cast=job.characters ?? [];
-  const reviewed=job.mode==='frames' && job.reviewedStart && job.items?.[0]?.sha256===job.reviewedStart &&
-    job.items[0].uses?.some(u=>u.role==='start');
-  check(!cast.length || job.mode==='ingredients' || reviewed,'character_ingredients_required');
+  check(!cast.length || job.mode==='ingredients','character_ingredients_required');
   check(cast.length<=3,'character_limit_exceeded');
   check(new Set(cast.map(c=>c.id)).size===cast.length &&
     same(draft.mentions ?? [],cast.map(({id,name})=>({id,name}))) &&
@@ -495,12 +508,17 @@ async function balance(page,job) {
 }
 
 export async function drive(page,job) {
+  if((job.action==='draft'||job.action==='generate') && job.characters?.length)
+    check(job.mode==='ingredients','character_ingredients_required');
   const binding=await enter(page,job);
   if(binding) return binding;
   if(job.action==='balance')return balance(page,job);
   if(job.action==='character')return character(page,job);
   if(job.action==='inventory') return {items:(await grid(page)).filter(r=>/^sf-[\da-f]{24}\.(png|jpg|webp)$/.test(r.name) || r.type==='video' && /^sf-[\da-f]{24}(?:\.mp4)?$/.test(r.name) && key.test(r.id))};
-  if(job.action==='sync') return sync(page,job);
+  if(job.action==='sync') {
+    check(verifyEvidence(job),'review_changed');
+    return sync(page,job);
+  }
   if(job.action==='draft') return prepareEditor(page,job,!job.resume);
   if(job.action==='generate') {
     let proof;
@@ -511,13 +529,17 @@ export async function drive(page,job) {
       check(job.approved.readback===proof.readback && proof.credits===job.approved.credits &&
         proof.credits<=job.maxCredits && Date.now()<job.approved.expiresAt,'quote_changed');
       check(!existsSync(job.stop),'stopped');
+      check(verifyEvidence(job),'review_changed');
     } catch (error) {
       // A failure before the only click is distinguishable from a lost reply.
       return {state:'not_sent',reason:/^flow_[a-z_]+$/.test(error.message)?error.message:'flow_preflight_failed'};
     }
     if(job.protectedAction || job.characters?.length) {
-      if(!await guardedClick(page,job,proof)) return {state:'not_sent',reason:'flow_revision_changed'};
-    } else await click(page,button('생성 시작'),'Generate one approved Flow video');
+      if(!await guardedClick(page,job,proof)) return {state:'not_sent',reason:verifyEvidence(job)?'flow_revision_changed':'flow_review_changed'};
+    } else {
+      if(!verifyEvidence(job)) return {state:'not_sent',reason:'flow_review_changed'};
+      await click(page,button('생성 시작'),'Generate one approved Flow video');
+    }
     await page.waitForFunction(count=>document.querySelectorAll('flow-grid-tile-container').length>count,
       proof.before.length,{timeout:20000}).catch(()=>{});
     return observe(page,job);
@@ -531,6 +553,13 @@ export async function drive(page,job) {
 // possible insertion into the original sequence. The detail page must still
 // match the full prompt, ordered reference images, account and project.
 export function insertedTile(before,current) {
+  // A new first tile can expose another row at the bottom of the virtual grid.
+  // Require the entire previous sequence unchanged, then verify result history in detail.
+  if(before.length && current.length>before.length+1 && current[0].type==='video' &&
+      current[0].id && !before.includes(current[0].id) &&
+      before.every((id,i)=>id && current[i+1].id===id) &&
+      current.slice(before.length+1).every(row=>row.id && row.id!==current[0].id && !row.progress && row.type!=='pending'))
+    return 0;
   if(current.length!==before.length+1) return -1;
   const remaining=new Map();
   for(const id of before) remaining.set(id,(remaining.get(id)??0)+1);

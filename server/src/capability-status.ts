@@ -118,7 +118,7 @@ export function capabilityStatus(): {
         { provider: 'ideogram-local (Ideogram 4.6 Dev, mflux MLX)', configured: ideogramConfigured(), needs: '~/.config/social-flow/ideogram46.json with python and model paths',
           note: 'ideogram_local_generate · ideogram_local_edit — open weights on this Mac; non-commercial licence below US$1M revenue' },
         { provider: 'gemini-image', configured: has(config.geminiApiKey), needs: 'GEMINI_API_KEY or GOOGLE_API_KEY',
-          note: 'Nano Banana generation and editing via the paid Gemini Interactions API.' },
+          note: 'Nano Banana starts in Google Flow via Ego Lite. This key only enables the separately approved paid Gemini API fallback.' },
         { provider: 'gpt-image (OpenAI)', configured: has(config.openaiApiKey), needs: 'OPENAI_API_KEY',
           note: 'gpt_image_text2img · gpt_image_img2img — API generation/editing; inspect Korean text in actual results' },
         { provider: 'mlx-serve (local, MLX Core)', configured: mlx, needs: 'MLX Core.app or mlx-serve on PATH',

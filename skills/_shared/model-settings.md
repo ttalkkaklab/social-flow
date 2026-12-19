@@ -156,7 +156,7 @@ prices. A configured credential does not guarantee a successful generation.
    lead to that setup, never a silent local substitution. Gateway pricing must be
    verified, not described as free. Offer host/GPT Image or local MLX/mflux only as
    explicit alternatives; do not ask a separate local Z-Image setup question by default.
-   For a Gemini selection read `image_catalog {engine:"gemini-image"}`. Nano Banana 3 uses `{"engine":"gemini-image","model":"gemini-nano-banana-3"}`. [Image limits and pricing](image-routing.md#gemini-images)
+   For Nano Banana read `image_catalog {engine:"gemini-image"}`. Save e.g. `{"engine":"gemini-image","model":"gemini-nano-banana-3","imageSize":"2K"}`. Use Google Flow in Ego Lite first. The paid API needs a separate quote and consent after a confirmed limit or missing feature. [Image limits and pricing](image-routing.md#gemini-images)
    Explain reference editing, readable text, cost and quality controls. Images that
    display or preserve readable text require `gpt-image-2` under the scoped exception
    above. Reuse saved choices; this recommendation does not migrate existing projects.

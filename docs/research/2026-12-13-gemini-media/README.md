@@ -2,7 +2,7 @@
 
 Google released Nano Banana 3 on 8 December. On 10 December it deprecated Omni 1.1 and announced routing to 1.2. Pin the current IDs so a saved plan identifies its model and rate. See the [Gemini API changelog](https://aistudio.google.com/docs/changelog).
 
-A read-only check of Google's `GET /v1beta/models` returned all six IDs below. The ASTRA production gateway's `/v1/models` did not list them. These adapters are explicit, direct Google API selections. They preserve current workspace selections, the Vertex AI Veo 3.1 adapter and the migration check for retired `omni` snapshots. A model listing confirms discovery only. We tested serialization, receipts and recovery with simulated responses. We did not measure generation quality, latency or a live bill.
+A read-only check of Google's `GET /v1beta/models` returned all six IDs below. The ASTRA production gateway's `/v1/models` did not list them. The adapters use direct Google API requests. As of December 19, image selection starts with a browser handoff and reserves the direct adapter for an approved fallback. They preserve current workspace selections, the Vertex AI Veo 3.1 adapter and the migration check for retired `omni` snapshots. A model listing confirms discovery only. We tested serialization, receipts and recovery with simulated responses. We did not measure generation quality, latency or a live bill.
 
 ## Choosing a model
 
@@ -28,9 +28,15 @@ The server reads `GEMINI_API_KEY` or `GOOGLE_API_KEY` from its environment. Use 
 
 Lite uses a conservative single-source limit and its default size. For 2.1 at 4K, the model's pricing section gives 3,780 tokens. The general image generation table lists a lower figure. The budget uses the model's higher figure. For 3, 8K costs $0.3402 for output alone. See [image settings and token counts](https://aistudio.google.com/docs/image-generation).
 
+## Flow and API billing, rechecked December 19
+
+[Flow image quotas](https://support.google.com/flow/answer/16729550?hl=en&co=GENIE.Platform%3DDesktop) cover browser generation and downloads. Ultra currently allows up to 200 daily 4K upscales at zero Flow credits. Nano Banana 3 starts with a native 1K or 2K image. The 8K download requires a native 2K original.
+
+The [Gemini API bill](https://aistudio.google.com/docs/billing) is separate. Eligible Cloud credits can offset the bill. The [Nano Banana 3 Standard rate](https://aistudio.google.com/docs/models/gemini-nano-banana-3#pricing) gives $0.1134 for 3,780 output tokens at 4K. Input and thinking add cost. At 16:9, the API's 4K tier is 5440×3060. The browser's download and the API's native generation are distinct operations.
+
 ## Image request
 
-`image_plan` maps `text` to `gemini_image_text2img` and `edit` to `gemini_image_img2img`. Pass a total `reserveUsd` that covers the image, prompt, reference inputs and thinking. After authorization, `image_execute` submits the plan. Calls use one JSON POST to `https://generativelanguage.googleapis.com/v1beta/interactions` with `x-goog-api-key` and `Api-Revision: 2026-05-20`. Here is an example of the [image request format](https://aistudio.google.com/docs/image-generation).
+`image_plan` maps `text` to `gemini_image_text2img` and `edit` to `gemini_image_img2img`. Both start with a [Flow handoff](../../../skills/_shared/image-routing.md#gemini-images). After a confirmed limit, `image_execute` with `flowLimit` quotes the fallback. Only a separate call with `apiApproval` submits the paid request. Calls use one JSON POST to `https://generativelanguage.googleapis.com/v1beta/interactions` with `x-goog-api-key` and `Api-Revision: 2026-05-20`. Here is an example of the [image request format](https://aistudio.google.com/docs/image-generation).
 
 ```json
 {

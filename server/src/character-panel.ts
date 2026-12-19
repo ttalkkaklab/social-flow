@@ -8,7 +8,8 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { z } from 'zod';
-import { imageCall } from './storyboard.js';
+import { imageCall } from './image-routing.js';
+import { IMAGE_TIERS } from './gemini-image.js';
 
 const load = createRequire(import.meta.url);
 const shared = (file: string) => load(`../../skills/${file}`);
@@ -16,7 +17,8 @@ const shared = (file: string) => load(`../../skills/${file}`);
 export const characterPanelSchema = z.object({
   identityPath: z.string().min(1).describe('<channel>/assets/characters/<id>/identity.md'),
   view: z.enum(['face', 'front', 'back']),
-  imageSize: z.enum(['1K', '2K']).optional(),
+  imageSize: z.enum(IMAGE_TIERS).optional(),
+  size: z.string().regex(/^[1-9]\d{2,4}x[1-9]\d{2,4}$/).optional(),
   wardrobe: z.enum(['fitting', 'character']).optional().describe('Body panels only. Use character for an integral or explicitly requested costume. The back matches its registered front by default.'),
   references: z.array(z.string().min(1)).max(4).optional()
     .describe('Pictures to edit from, in order; default: none for face, the face panel for front, the front panel for back'),
@@ -80,11 +82,14 @@ export function characterPanelRequest(raw: unknown) {
   const limit = PROMPT_LIMIT[engine] ?? Infinity;
   const prompt = [compose(), args.negativePrompt ? `Exclude: ${args.negativePrompt}.` : ''].filter(Boolean).join(' ');
   if (prompt.length > limit) throw new Error(`image_prompt_too_long: ${prompt.length} characters exceeds ${limit}; shorten redundant sheet wording while preserving identity, outfit and style`);
-  const [width, height] = FRAMING[args.view].size;
+  const [w,h] = FRAMING[args.view].size;
+  const [width,height] = args.size ? args.size.split('x').map(Number) : [w,h];
+  if (args.size && engine !== 'gemini-image' && width*h !== height*w)
+    throw new Error('character_panel_aspect: use 1:1 for the face and 2:3 for body panels');
   const negativePrompt = [NEGATIVE[args.view], args.negativePrompt].filter(Boolean).join(', ');
-  const scale = engine === 'host' && args.imageSize === '2K' ? 2 : 1;
-  const call = imageCall({ directory: workspace, assetId: `${id}-${args.view}`, inputs: references, prompt, negativePrompt, width:width*scale, height:height*scale, outDir: folder, stem: `${id}-${args.view}`, what: 'this panel' });
-  if (engine === 'gemini-image' && args.imageSize) call.args.imageSize = args.imageSize;
+  const call = imageCall({ directory: workspace, assetId: `${id}-${args.view}`, inputs: references, prompt, negativePrompt, width, height, size:args.size, imageSize:args.imageSize, outDir: folder, stem: `${id}-${args.view}`, what: 'this panel' });
+  if (engine === 'gemini-image' && call.args.aspectRatio !== (args.view === 'face' ? '1:1' : '2:3'))
+    throw new Error('character_panel_aspect: use imageSize to retain the panel framing');
   const warnings = [...(call.negativeSent ? [] : ['no tested negative-prompt setting for this model; exclusions must be expressed in the main prompt']),...words.skipped.map((field) => `${field} is not English and stays out of the prompt — write it in English on the sheet`),
     // The head stays out of the body panels, so its size against the body reaches a shot only as the sheet's head count.
     ...(headsTall(character) ? [] : ['head_count_missing: the sheet has no head count, so nothing sizes this character\'s head against its body when a shot joins the face panel to the headless panels — write it in physical.proportions with character_manage, e.g. "7.5 heads tall"']),

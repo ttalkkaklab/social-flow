@@ -1,8 +1,17 @@
 {
   "version": 1,
-  "revision": "2026-12-16",
+  "revision": "2026-12-19",
+  "geminiRouting": {
+    "first": "google-flow",
+    "browser": "Ego Lite",
+    "fallback": "Gemini Interactions API",
+    "approval": "Use image_execute with flowLimit to quote, then apiApproval after explicit consent.",
+    "sizes": "The Gemini tiers below apply to the API. In Flow check native generation and download options separately."
+  },
   "gemini": {
     "gemini-nano-banana-3": {
+      "flowName": "Nano Banana 3",
+      "flowDefault": "2K",
       "ratios": [
         "1:1",
         "2:3",
@@ -61,9 +70,11 @@
         "1K": 1120,
         "2K": 1680,
         "4K": 3780
-      }
+      },
+      "flowName": "Nano Banana 2.1"
     },
     "gemini-3.1-flash-image": {
+      "flowName": "Nano Banana 2",
       "ratios": [
         "1:1",
         "2:3",
@@ -94,6 +105,7 @@
       }
     },
     "gemini-3.1-flash-lite-image": {
+      "flowName": "Nano Banana 2 Lite",
       "ratios": [
         "1:1",
         "2:3",
@@ -117,6 +129,7 @@
       }
     },
     "gemini-3-pro-image": {
+      "flowName": "Nano Banana Pro",
       "ratios": [
         "1:1",
         "2:3",
@@ -395,7 +408,7 @@
     ],
     "referenceImages": 7,
     "fixedSteps": 6,
-    "editSize": "source",
+    "editSize": "source or explicit size on common generation",
     "availability": "Check astra_genai_catalog kind common for the image scene in the gateway catalog."
   },
   "gptModels": [

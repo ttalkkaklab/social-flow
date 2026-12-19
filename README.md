@@ -107,7 +107,7 @@ The episode keeps its model snapshot in `.work/model-settings.json`. Find the ma
 | --- | --- |
 | Setup and planning | Node.js 20+, a local host and the bundled server. Use a host with fresh subagents for episode writing, direction and prompts. |
 | Directed board and assembly | Blender for the storyboard animatic. FFmpeg with FFprobe, Python 3 and Chrome for the video build and headless capture. [3D staging](skills/compose-blender/SKILL.md) |
-| Browser tasks | Ego Lite on macOS for Google Flow, browser-assisted account setup and TikTok cover verification. A signed-in profile and available credits are required for Flow generation. |
+| Browser tasks | Ego Lite on macOS for Google Flow, browser-assisted account setup and TikTok cover verification. Sign in and check the daily image quota or video credit quote. [Nano Banana starts in Flow](skills/_shared/image-routing.md#gemini-images). A paid API fallback needs a separate quote and explicit consent. |
 | Media and publishing | Access to the selected services and the intended channel. Use `capability_status` in the running session and verify the relevant model catalog or account before spending or uploading. |
 
 ### Environment variables & credentials

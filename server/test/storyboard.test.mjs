@@ -1809,6 +1809,40 @@ describe('icon attributes come after every shot\'s characters', () => {
     const denied=applyStoryboard({path:empty,draft:true,shotsById:[{id:bare.id,shot:{...bare,visual:{expression:{mina:'Smile.'}}}}]});
     assert.ok(!denied.written && denied.findings.some(f=>f.code==='viewer_intent_required'));
   });
+  it('warns on emotional direction regression and copied camera setups across adjacent shots without false positives on reverse OTS',()=>{
+    const dir=storyBoard();
+    writeShotCharacters({path:dir,shots:[{id:'s0001',characters:['mina']},{id:'s0002',characters:['mina']}]});
+    const shots=()=>readBoard(dir).win.SCENES;
+    // Raise to shotVideoVersion 1 so each shot owns its own cameraWork.
+    assert.ok(writeStoryScenes(storySceneSchema.parse({path:dir,shotVideoVersion:1,scenes:[]})).written);
+    // Set distinct feel/info first, then direct both shots with distinct expressive staging.
+    assert.ok(applyStoryboard({path:dir,draft:true,shotsById:[
+      {id:'s0001',shot:{...shots()[0],shot:{...shots()[0].shot,feel:'설렘',info:'복도 끝에서 상대를 발견한다'}}},
+      {id:'s0002',shot:{...shots()[1],shot:{...shots()[1].shot,feel:'모찌의 서운함',info:'서운한 표정으로 고개를 떨군다'}}},
+    ]}).written);
+    const directed=applyStoryboard({path:dir,draft:true,shotsById:[
+      {id:'s0001',shot:{...shots()[0],shot:{...shots()[0].shot,size:'mfs',angle:'eye',depth:{mode:'deep',planes:['hallway']},cameraWork:{technique:'camera.static',reason:'Hold hallway.'}}}},
+      {id:'s0002',shot:{...shots()[1],shot:{...shots()[1].shot,size:'mcu',angle:'high',depth:{mode:'shallow',focus:'Mochi eyes'},techniques:[{id:'camera.rack-focus',reason:'Shift focus',from:'Mochi eyes',to:'the bracelet'}],cameraWork:{technique:'camera.dolly-out',cue:'She looks down.',target:'Mochi face',path:'Pull back slowly.',end:'Mochi alone.'}}}},
+    ]});
+    assert.equal(directed.written,true,JSON.stringify(directed.findings));
+    // Flatten s0002 to copy s0001's camera while keeping feel/info unchanged -> emits both regression and copied-setup warnings (non-blocking).
+    const flattened=applyStoryboard({path:dir,draft:true,shotsById:[
+      {id:'s0002',shot:{...shots()[1],shot:{...shots()[1].shot,size:'mfs',angle:'eye',depth:{mode:'shallow',focus:'the door'},techniques:[],cameraWork:{technique:'camera.static',reason:'Keep eyeline.'}}}},
+    ]});
+    assert.equal(flattened.written,true,JSON.stringify(flattened.findings));
+    const reg=flattened.findings.find(f=>f.code==='direction_emotion_regression' && f.where==='s0002');
+    assert.ok(reg && reg.level==='warn');
+    assert.match(reg.what,/size widened.*angle flattened.*movement flattened.*focus target changed.*rack-focus removed/);
+    assert.ok(flattened.findings.some(f=>f.code==='camera_setup_copied' && f.where==='s0002' && f.level==='warn'));
+
+    // Symmetrical reverse OTS (different subjectId/viewerId) does NOT trigger camera_setup_copied.
+    const reverseOts=applyStoryboard({path:dir,draft:true,shotsById:[
+      {id:'s0001',shot:{...shots()[0],shot:{...shots()[0].shot,size:'mcu',angle:'eye',cameraWork:{technique:'camera.static',reason:'A listens.'}},visual:{...shots()[0].visual,camera:{view:{mode:'ots',subjectId:'a',viewerId:'b',subject:'A',crop:'MCU on A',reason:'Show A.'}}}}},
+      {id:'s0002',shot:{...shots()[1],shot:{...shots()[1].shot,size:'mcu',angle:'eye',cameraWork:{technique:'camera.static',reason:'B replies.'}},visual:{...shots()[1].visual,camera:{view:{mode:'ots',subjectId:'b',viewerId:'a',subject:'B',crop:'MCU on B',reason:'Show B.'}}}}},
+    ]});
+    assert.equal(reverseOts.written,true,JSON.stringify(reverseOts.findings));
+    assert.ok(!reverseOts.findings.some(f=>f.code==='camera_setup_copied'));
+  });
   it('stores the route on the scene and applies it to existing and later shots', () => {
     const dir = storyBoard();
     const scene = {sequence:'q1', no:1, place:'숲', time:'낮', event:'e', summary:'씬', exitTransition:{transition:'end'}};
@@ -2158,6 +2192,30 @@ describe('images and the video prompt follow the icon attributes', () => {
     reviewCamera(dir);
     return result;
   };
+  it('allows writing the first video prompt on a reviewed azimuth shot and stales the review afterward', async () => {
+    const { cameraReviewPacket } = await import('../dist/scene-camera-review.js');
+    const { dir } = pictureBoard();
+    const episode = dirname(dir);
+    icons(dir);
+    writeStoryScenes(storySceneSchema.parse({ path: dir, shotVideoVersion: 1, scenes: [] }));
+    writeShotIcons({ path: dir, shots: [
+      { id: 's0001', move: { id: 'camera.static', reason: 'Hold on Mina.' } },
+      { id: 's0002', move: { id: 'camera.static', reason: 'Hold on reply.' } },
+    ] });
+    const b1 = readBoard(dir);
+    assert.ok(applyStoryboard({ path: dir, draft: true, expectedSha256: b1.sha256, shotsById: [
+      { id: 's0001', shot: { ...b1.win.SCENES[0], shot: { ...b1.win.SCENES[0].shot, coverage: { azimuth: 120, viewDescription: 'Mina at screen left.', angleReason: 'Keep eye line.' } } } },
+    ] }).written);
+    reviewCamera(dir);
+    const before = readBoard(dir);
+    assert.equal(cameraReviewPacket(episode, before.win, 1).status, 'ready');
+    const applied = applyStoryboard({ path: dir, draft: true, expectedSha256: before.sha256, shotsById: [
+      { id: 's0001', shot: { ...before.win.SCENES[0], videoDirection: { prompt: 'Mina stands still facing screen right.' } } },
+    ] });
+    assert.equal(applied.written, true);
+    const after = readBoard(dir);
+    assert.equal(cameraReviewPacket(episode, after.win, 1).status, 'stale');
+  });
   it('on a shot-video board a picture waits for the camera work of its scene', () => {
     const {dir} = pictureBoard();
     icons(dir);
@@ -3277,6 +3335,59 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.equal(fixed.args.size, '1536x1024');
     assert.ok(fixed.warnings.some(f => /image_aspect_mismatch/.test(f.what)));
   });
+  it('keeps the Nano Banana tier across a Flow shot, an API quote and an edit', async () => {
+    const {dir} = pictureBoard(); icons(dir);
+    chooseEpisodeImage(dir,{engine:'gemini-image',model:'gemini-nano-banana-3',imageSize:'4K'},'Fixture: 4K shots');
+    const args = {path:dir,id:'s0001',frame:'start',prompt:'Mina waits.'};
+    assert.equal(shotImageRequest({...args,size:'6120x10880'}).args.imageSize,'8K');
+    assert.throws(()=>shotImageRequest({...args,size:'1080x1920'}),/image_size_unsupported/);
+    const {structuredContent:plan} = await ROUTES.shot_image(args);
+    assert.equal(plan.requestedSize,'4K');
+    assert.equal(plan.handoff.aspectRatio,'9:16');
+    const limit={reason:'upscale_limit',evidence:'Daily 4K upscale limit reached',reserveUsd:0.20};
+    const base={directory:plan.directory,planId:plan.id};
+    await assert.rejects(ROUTES.image_execute({...base,flowLimit:limit}),/upscale_source_required/);
+    const original=join(dir,'original.png');
+    execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s=1530x2720','-frames:v','1',original]);
+    const {structuredContent:quote} = await ROUTES.image_execute({...base,flowLimit:{...limit,upscaleSource:original}});
+    assert.equal(quote.operation,'upscale');
+    assert.equal(quote.sourceHash,createHash('sha256').update(readFileSync(original)).digest('hex'));
+    assert.equal(quote.outputUsd,0.1134);
+    const complete = {path:dir,id:args.id,action:'complete',requestId:plan.requestId,usedReferenceImages:plan.handoff.referenceImages};
+    writeFileSync(plan.outputFile,png);
+    await assert.rejects(ROUTES.shot_image(complete),/image_resolution_mismatch/);
+    execFileSync('ffmpeg',['-y','-v','error','-f','lavfi','-i','color=s=3060x5440','-frames:v','1',plan.outputFile]);
+    assert.ok(!(await ROUTES.shot_image(complete)).isError);
+    assert.equal(shotImageRequest({...args,editExisting:true,imageSize:'2K'}).args.imageSize,'2K');
+  });
+  it('refuses a paid fallback after the selected face changed but its previous file remains', async () => {
+    const {root,dir} = pictureBoard(); icons(dir);
+    chooseEpisodeImage(dir,{engine:'gemini-image',model:'gemini-nano-banana-3'},'Fixture: check the selected panel');
+    const {structuredContent:plan} = await ROUTES.shot_image({path:dir,id:'s0002',frame:'start',prompt:'Mina waits.'});
+    const base = {directory:plan.directory,planId:plan.id};
+    const {structuredContent:quote} = await ROUTES.image_execute({...base,flowLimit:{
+      reason:'generation_limit',evidence:'Daily limit reached',reserveUsd:0.20}});
+    const folder = join(root,'data/c/assets/characters/mina');
+    const file = join(folder,'panels.json');
+    const data = JSON.parse(readFileSync(file,'utf8'));
+    writeFileSync(join(folder,'new-face.png'),png);
+    data.panels.face.file = 'new-face.png';
+    writeFileSync(file,JSON.stringify(data));
+    await assert.rejects(ROUTES.image_execute({...base,apiApproval:{
+      quoteId:quote.quoteId,confirmCharge:true,reference:'Fixture approval'}}),/shot_image_request_stale/);
+  });
+  it('accepts the exact portrait canvas requested from a host at 2K', () => {
+    const {dir} = pictureBoard(); icons(dir);
+    const args = {path:dir,id:'s0001',frame:'start',prompt:'Mina waits.',imageSize:'2K'};
+    const request = shotImageRequest(args);
+    storyboardImages.deferShotImage(args,request);
+    const complete = {path:dir,id:args.id,frame:'start',action:'complete',requestId:request.requestId,usedReferenceImages:request.inputs};
+    const save = size => execFileSync('ffmpeg',['-y','-v','error','-f','lavfi','-i','color=s='+size+',format=rgb24','-frames:v','1',request.file]);
+    save('2720x1530');
+    assert.throws(()=>storyboardImages.completeShotImage(complete),/image_resolution_mismatch/);
+    save(request.args.size);
+    assert.equal(storyboardImages.completeShotImage(complete).written,true);
+  });
   it('adopts host requests saved before attachment reporting was introduced', () => {
     const { dir } = pictureBoard(); icons(dir);
     const args = { path: dir, id: 's0001', frame: 'start', prompt: 'Mina waits.' };
@@ -3628,9 +3739,12 @@ describe('images and the video prompt follow the icon attributes', () => {
     const end = make(dir, 's0002', 'end', { props: ['watch'] });
     assert.deepEqual([prop(end).path, /condition cracked/.test(prop(end).purpose)], ['places/watch-cracked.png', true]);
     // An error on another shot leaves this one's state alone.
+    // Adding a prop to s0001 stales scene 1's camera review (P1-3), so re-review before requesting the next shot image.
     const other = readBoard(dir);
     applyStoryboard({ path: dir, draft: true, expectedSha256: other.sha256, shotsById: [{ id: 's0001', shot: { ...other.win.SCENES[0],
       visual: { ...other.win.SCENES[0].visual, props: [...other.win.SCENES[0].visual.props, 'watch'] } } }] });
+    assert.throws(() => shotImageRequest({ path: dir, id: 's0002', frame: 'start', prompt: 'p', location: 'room' }), /camera_review_required.*stale/);
+    reviewCamera(dir);
     const unaffected = shotImageRequest({ path: dir, id: 's0002', frame: 'start', prompt: 'p', location: 'room' });
     assert.deepEqual([prop(unaffected).path, unaffected.warnings.some((w) => /ledger/.test(w.what))], ['places/watch-intact.png', false]);
     // An error on this prop is reported and it still goes in, by its unconditioned picture and without a state.

@@ -15,22 +15,51 @@ const [banana3, banana21, flash, lite, pro] = GEMINI_IMAGE_MODELS;
 const ratios = ['1:1','2:3','3:2','3:4','4:3','4:5','5:4','9:16','16:9','21:9'] as const;
 const wide = [...ratios,'1:4','4:1','1:8','8:1'] as const;
 interface ImageSpec {
+  flowName:string; flowDefault?:string;
   ratios: readonly string[]; referenceImages: number; rates: GeminiRates;
   outputTokens: Record<string,number>; background?: boolean; upscale?: boolean;
 }
 const banana = { ratios:wide, referenceImages:14, rates:{input:1.5, text:7.5, media:30}, outputTokens:{'1K':1120,'2K':1680,'4K':3780} };
 export const GEMINI_IMAGE_SPECS: Record<string,ImageSpec> = {
-  [banana3]: {...banana, outputTokens:{...banana.outputTokens, '8K':11340}, background:true, upscale:true},
-  [banana21]: banana,
-  [flash]: {ratios:wide, referenceImages:14, rates:{input:0.5, text:3, media:60}, outputTokens:{'512px':747,'1K':1120,'2K':1680,'4K':2520}},
+  [banana3]: {flowName:'Nano Banana 3', flowDefault:'2K', ...banana, outputTokens:{...banana.outputTokens, '8K':11340}, background:true, upscale:true},
+  [banana21]: {...banana, flowName:'Nano Banana 2.1'},
+  [flash]: {flowName:'Nano Banana 2', ratios:wide, referenceImages:14, rates:{input:0.5, text:3, media:60}, outputTokens:{'512px':747,'1K':1120,'2K':1680,'4K':2520}},
   // The Lite adapter limits edits to one source. Google recommends other models for fusion.
-  [lite]: {ratios, referenceImages:1, rates:{input:0.25, text:1.5, media:30}, outputTokens:{'1K':1120}},
-  [pro]: {ratios, referenceImages:14, rates:{input:2, text:12, media:120}, outputTokens:{'1K':1120,'2K':1120,'4K':2000}},
+  [lite]: {flowName:'Nano Banana 2 Lite', ratios, referenceImages:1, rates:{input:0.25, text:1.5, media:30}, outputTokens:{'1K':1120}},
+  [pro]: {flowName:'Nano Banana Pro', ratios, referenceImages:14, rates:{input:2, text:12, media:120}, outputTokens:{'1K':1120,'2K':1120,'4K':2000}},
 };
+
+export function defaultImageTier(model:string) {
+  return GEMINI_IMAGE_SPECS[model].flowDefault ?? '1K';
+}
+export const IMAGE_TIERS = ['512px','1K','2K','4K','8K'] as const;
+// Google defines tiers by area. Store portrait dimensions once and transpose for landscape.
+// https://aistudio.google.com/docs/image-generation#aspect-ratios-and-image-size
+const standard: Record<string,string> = {
+  '1:1':'1024x1024', '1:4':'512x2048', '1:8':'384x3072', '2:3':'848x1264',
+  '3:4':'896x1200', '4:5':'928x1152', '9:16':'768x1376', '9:21':'672x1584',
+};
+const bananaPixels: Record<string,string[]> = {
+  '1:1':['1024x1024','2048x2048'], '1:4':['512x2048','1024x4096'], '1:8':['352x2816','704x5632'],
+  '2:3':['832x1248','1664x2496'], '3:4':['864x1152','1752x2336'], '4:5':['895x1120','1817x2272'],
+  '9:16':['756x1344','1530x2720'], '9:21':['640x1493','1312x3061'],
+};
+export function geminiPixels(model:string, ratio:string, tier:string): string | undefined {
+  const spec = GEMINI_IMAGE_SPECS[model];
+  if (!spec?.ratios.includes(ratio) || !Object.hasOwn(spec.outputTokens,tier) || model === lite) return;
+  // The published 512px 21:9 row conflicts with its aspect. Verify the actual tier and aspect instead.
+  if (ratio === '21:9' && tier === '512px') return;
+  const [w,h] = ratio.split(':').map(Number);
+  const key = [Math.min(w,h),Math.max(w,h)].join(':');
+  const scale = tier === '512px' ? 0.5 : parseInt(tier);
+  const base = model === banana3 ? bananaPixels[key][scale === 1 ? 0 : 1] : standard[key];
+  const sides = base.split('x').map(n => Number(n) * (model === banana3 && scale > 1 ? scale/2 : scale));
+  return (w > h ? sides.reverse() : sides).join('x');
+}
 
 const geminiImageFields = {
   model:z.enum(GEMINI_IMAGE_MODELS).default(banana3),
-  imageSize:z.enum(['512px','1K','2K','4K','8K']).default('1K'),
+  imageSize:z.enum(IMAGE_TIERS).default('1K'),
   aspectRatio:z.enum(wide).optional(), background:z.enum(['auto','transparent','opaque']).optional(),
   outputPath:z.string().optional(), filename:bareFilenameSchema('image').refine(name => /\.png$/i.test(name), 'Use a PNG filename').optional(),
 };

@@ -1,6 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash,randomUUID} from 'node:crypto';
+import {mkdtempSync,rmSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {verifyCast,drive,restoreMotionTile,insertedTile,sharedCandidates} from '../../skills/generate-cut-videos/references/flow-live.mjs';
 
 test('observation can see progress without a video ID but never guesses between results or across a changed gallery',async()=>{
@@ -162,6 +165,9 @@ test('conditional activation rejects stale text, changed price, gallery and lost
 
 test('a repeated Flow title requires an unambiguous insertion, even after earlier duplicates',()=>{
   const find=(old,now)=>insertedTile([...old],[...now].map(id=>({type:'video',id})));
+  assert.equal(find('abc','xabcde'),0);
+  assert.equal(find('abc','xacbde'),-1);
+  assert.equal(find('abc','xabcx'),-1);
   assert.equal(find('abc','cabc'),0);
   assert.equal(find('cabc','cabac'),3);
   assert.equal(find('abc','abbc'),-1);
@@ -203,7 +209,7 @@ test('prepareEditor rejects when a required registered character tile is missing
   assert.equal(proof.credits,12);
 });
 
-test('visible characters require active materials and exact ordered entity tags',()=>{
+test('visible characters require active materials and exact ordered entity tags',async ()=>{
   const characters=['Mina','Lee'].map(name=>({name,id:randomUUID()}));
   const job={characters,mode:'ingredients'};
   const draft={mentions:characters.map(({id,name})=>({id,name})),portraits:['a','b']};
@@ -213,8 +219,9 @@ test('visible characters require active materials and exact ordered entity tags'
     assert.throws(()=>verifyCast(job,{...draft,...change}),/character_attachment_changed/);
   assert.throws(()=>verifyCast({...job,mode:'frames'},draft),/character_ingredients_required/);
   const framed={...job,mode:'frames',reviewedStart:'digest',items:[{sha256:'digest',uses:[{role:'start'}]}]};
-  verifyCast(framed,draft);
-  assert.throws(()=>verifyCast(framed,{...draft,mentions:[]}),/character_attachment_changed/);
+  assert.throws(()=>verifyCast(framed,draft),/character_ingredients_required/);
+  for(const action of ['draft','generate'])
+    await assert.rejects(drive(null,{...framed,action}),/character_ingredients_required/);
   assert.throws(()=>verifyCast({...framed,reviewedStart:'stale'},draft),/character_ingredients_required/);
   assert.throws(()=>verifyCast({...job,characters:[...characters,...characters]},draft),/character_limit_exceeded/);
 });
@@ -226,4 +233,71 @@ test('shared galleries exclude earlier videos and concurrent uploads and reject 
   assert.deepEqual(sharedCandidates(before,rows),[0,2]);
   assert.equal(sharedCandidates(before,rows.slice(0,-1)),null);
   assert.equal(sharedCandidates(before,[video('old'),...rows]),null);
+});
+
+test('revoking a camera review during browser preparation stops generation with zero Generate clicks', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'flow-live-guard-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const receiptFile = join(dir, '1.json');
+  const initialReceipt = JSON.stringify({ verdict: 'ready' });
+  writeFileSync(receiptFile, initialReceipt);
+  const receiptSha = createHash('sha256').update(initialReceipt).digest('hex');
+
+  const project = randomUUID(), account = 'test@example.invalid', name = 'QA', mediaId = randomUUID();
+  const binding = { project, name, account: createHash('sha256').update(account).digest('hex') };
+  const identity = { origin: 'https://flow.google.com', project, account, name };
+  const draftState = { text: 'Hold still.', chips: [mediaId], agent: 'false', end: true, ready: true, summary: '4초' };
+  const options = { chosen: [['동영상'], ['프레임'], ['16:9'], ['720p'], ['x1']], model: 'Omni 1.2 Flash', credits: 12, seconds: 4, summary: '4초' };
+  const tiles = [{ name: 'sf-0123456789abcdef01234567.png', id: mediaId, type: 'image', progress: null }];
+  const readback = createHash('sha256').update(JSON.stringify({
+    quote: options, draft: draftState, before: [mediaId],
+  })).digest('hex');
+
+  const clicks = [];
+  let step = 0;
+  const replies = [
+    identity, // enter
+    identity, // balance verify
+    ['50'], // balance credits
+    true, // backdrop close
+    identity, // balance post-verify
+    false, false, false, // ensureEditor
+    draftState, // initial composition
+    'false', // return-silent-videos
+    true, // hasModeRadios
+    options, // options state
+    draftState, // post-options composition
+    identity, // verify
+    tiles, // grid
+  ];
+  const result = await drive({
+    url: async () => identity.origin + '/project/' + project,
+    evaluate: async () => {
+      step++;
+      // Simulate an independent reviewer revoking the camera review mid-preparation!
+      if (step === 10) writeFileSync(receiptFile, JSON.stringify({ verdict: 'needs_changes' }));
+      return replies.shift();
+    },
+    click: async selector => { clicks.push(selector); },
+    waitForFunction: async () => {},
+    waitForSelector: async () => {},
+    mouse: { click: async () => {} },
+    keyboard: { press: async () => {} },
+  }, {
+    action: 'generate',
+    binding,
+    stop: '/does-not-exist/STOP',
+    mode: 'frames',
+    aspect: '16:9',
+    resolution: '720p',
+    seconds: 4,
+    model: 'Omni 1.2 Flash',
+    prompt: 'Hold still.',
+    items: [{ id: mediaId, name: 'sf-0123456789abcdef01234567.png' }],
+    approved: { credits: 12, readback, before: [mediaId], expiresAt: Date.now() + 60000 },
+    maxCredits: 12,
+    evidenceGuard: { [receiptFile]: receiptSha },
+  });
+  assert.deepEqual(result, { state: 'not_sent', reason: 'flow_review_changed' });
+  assert.equal(clicks.some(c => c.includes('생성 시작')), false);
 });
