@@ -7,9 +7,10 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync,
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { prepareFlow, sizeFlowFixture } from '../dist/flow-prepare.js';
+import { cameraReviewPacket, recordSceneCameraReview } from '../dist/scene-camera-review.js';
 import { shotAssignment, withMomentGuides } from '../dist/shot-composition.js';
 import { guideImageBasis, sceneImageDirection, startImageBasis } from '../dist/shot-image-basis.js';
-import { serializeBoard } from '../dist/storyboard.js';
+import { readBoard, serializeBoard } from '../dist/storyboard.js';
 import { ROUTES } from '../dist/handlers.js';
 import { TOOLS } from '../dist/tools.js';
 import { isBillableTool } from '../dist/usage-ledger.js';
@@ -255,4 +256,48 @@ test('Flow checks reference framing and includes the horizontal bearing in the a
   assert.ok(!result.blockers.includes('shot_reference_angle_conflict'));
   shot.videoDirection.prompt+=' From 34 degrees nearer his front. From 34 degrees closer to profile.';
   assert.ok(run().blockers.includes('shot_azimuth_conflict'));
+});
+
+test('prepareFlow reports camera review readiness outside hashed digests and confines evidence reads to the channel', t=>{
+  const {dir,root,episode,board,shot,save,args}=fixture(t);
+  save();
+  const missing=prepareFlow(args);
+  assert.ok(missing.blockers.includes('camera_review_required'));
+  assert.equal(missing.cameraReviews[0].status,'missing');
+  // Camera review status stays outside the signed inspection digest so historical recovery hashes stay intact.
+  const loadedBoard=readBoard(join(dir,'scenes.js')).win;
+  const packet=cameraReviewPacket(episode,loadedBoard,1);
+  recordSceneCameraReview(episode,loadedBoard,1,packet.revision,{
+    reviewer:'Second director',independent:true,verdict:'ready',
+    assessments:[{shotIds:['s0001'],observation:'Latch fills frame.',alternative:'Wider table view.',reason:'Keep latch readable.'}],
+  });
+  const ready=prepareFlow(args);
+  assert.ok(!ready.blockers.includes('camera_review_required'));
+  assert.equal(ready.cameraReviews[0].status,'ready');
+  assert.equal(ready.inspectionSha256,missing.inspectionSha256);
+  assert.equal(ready.units[0].previewSha256,missing.units[0].previewSha256);
+
+  // Editing camera direction stales the review and re-raises camera_review_required.
+  shot.shot.angle='high';
+  save();
+  const stale=prepareFlow(args);
+  assert.ok(stale.blockers.includes('camera_review_required'));
+  assert.equal(stale.cameraReviews[0].status,'stale');
+
+  // Corrupt JSON receipt reports invalid instead of crashing inspection.
+  writeFileSync(join(episode,'.work/scene-camera-reviews/1.json'),'{not valid json');
+  const invalid=prepareFlow(args);
+  assert.ok(invalid.blockers.includes('camera_review_required'));
+  assert.equal(invalid.cameraReviews[0].status,'invalid');
+
+  // Symlinked picture outside channel is caught by confined readiness check (even after removing the corrupt receipt).
+  rmSync(join(episode,'.work/scene-camera-reviews/1.json'));
+  writeFileSync(join(root,'escaped.png'),image);
+  symlinkSync(join(root,'escaped.png'),join(dir,'escaped-pic.png'));
+  shot.visual.frames={end:'escaped-pic.png'};
+  save();
+  const escaped=prepareFlow(args);
+  assert.ok(escaped.blockers.includes('camera_review_required'));
+  assert.equal(escaped.cameraReviews[0].status,'invalid');
+  assert.match(escaped.cameraReviews[0].reason ?? '',/outside_channel/);
 });

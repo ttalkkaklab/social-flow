@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { createRequire } from 'node:module';
 import { previousAttempts } from './video-routing.js';
 import { prepareFlow, sizeFlowFixture } from './flow-prepare.js';
+import { evaluateSceneCameraReadiness, type SceneCameraReadiness } from './scene-camera-review.js';
 import { episodeCast, localSources, sheetInventory } from './flow-inputs.js';
 import { readImageMetadata } from './image-media.js';
 import { stagedPreview, stagedPictureBasis, stagedGuide, stagedPictureKey } from './shot-image-basis.js';
@@ -219,12 +220,15 @@ function checkStagedImages(card:Shot, board:Board, files:ReturnType<typeof local
   return reviewed;
 }
 
-function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'previousPrompt'|'registrationOnly'|'previousCast'|'timed'|'legacy') {
+function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'previousPrompt'|'registrationOnly'|'previousCast'|'timed'|'legacy',skipEligibility=!!replay) {
   const legacy=replay==='legacy';
   const {episode,sceneNo,part,mode,resolution,seconds}=input;
   const previous=!!replay && replay!=='preI2v';
+  const files=localSources(episode);
+  const loaded=readBoard(path.join(files.directory,'scenes.js'),files.read('scenes.js'));
+  const win=loaded.win;
   const report=prepareFlow({action:'inspect',episode,sceneNo,part},input.noPreviz===true,
-    legacy,replay==='timed'||legacy,previous && replay!=='previousPrompt' && replay!=='registrationOnly',previous,!!replay);
+    legacy,replay==='timed'||legacy,previous && replay!=='previousPrompt' && replay!=='registrationOnly',previous,!!replay || skipEligibility,loaded);
   const images=new Map<string,Asset>();
   const failures=new Set<string>();
   const visible=new Set<string>();
@@ -256,8 +260,6 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
     .map(u=>u.role==='reference' ? {...u,role:references.get(u.slot)??u.role} : u)
     .filter(u=>['face','outfit','background','prop'].includes(u.role))
     .map(({owner,role,slot})=>({owner,role,slot,sha256:asset.sha256,id:asset.id})));
-  const files=localSources(episode);
-  const {win}=readBoard(path.join(files.directory,'scenes.js'),files.read('scenes.js'));
   if(report.units.length>1 || first.shotIds.length>1) {
     const ids=new Set(report.units.flatMap(u=>u.shotIds));
     if(!replay && win.SCENES?.some(c=>ids.has(c.id!) && (stagedPreview(c) || c.visual?.stagedPictures ||
@@ -461,11 +463,35 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
   const refs=items.map((a,i)=>({index:i+1,roles:a.uses.map(u=>u.slot),id:a.id}));
   const settings={mode,aspect,resolution,seconds,model:'Omni 1.2 Flash',...(reviewedStart?{reviewedStart}:{})};
   const revision=routingHash({root:episode,binding,settings,...cast,...(input.noPreviz?{noPreviz:true}:{}),...(endFrame?{endFrame}:{}),source:report.inspectionSha256,text,...(directions?{directions}:{}),...(embedded.length?{openingContains:input.openingContains}:{})});
+  // Evaluate current camera-review eligibility outside the hashed manifest payload so
+  // historical paid-job recovery stays exact while every new shot sync/draft/generate/batch enforces ready reviews.
+  const cameraReviews: Array<Omit<SceneCameraReadiness, 'evidenceFiles'>> = [];
+  const evidenceGuard: Record<string, string | null> = {};
+  if (!skipEligibility) {
+    evidenceGuard[path.join(files.directory, 'scenes.js')] = loaded.sha256;
+    const reviewScenes = new Set<number>();
+    for (const u of report.units) reviewScenes.add(u.sceneNo);
+    for (const asset of all) {
+      for (const use of asset.uses) {
+        const ownerCard = win.SCENES?.find(c => c.id === use.shot);
+        if (ownerCard?.scene !== undefined) reviewScenes.add(ownerCard.scene);
+      }
+    }
+    for (const no of reviewScenes) {
+      const readiness = evaluateSceneCameraReadiness(files.base, win, no, files.channel);
+      const { evidenceFiles, ...summary } = readiness;
+      cameraReviews.push(summary);
+      Object.assign(evidenceGuard, evidenceFiles);
+      if (readiness.status !== 'ready') failures.add('camera_review_required');
+    }
+  }
   const plan={registrations:required,characters,characterRefs,visibleOwners:[...visible],...(storyImages?{storyImages}:{}),...(endFrame?{endFrame}:{}),manifest:revision,boardSha256:report.boardSha256,items,embedded,localGuides,refs,voices,settings,prompt:text,
     ...(failures.has('character_ingredients_required') ? {modeAdvice:
       'Flow /animate disables character references. With approval switch to /video. Run diff with mode: ingredients and omit openingContains and endFrame. Set compositionGuide: true only on draft or a batch entry. The first frame is not pinned.'} : {}),
     sourceShotIds:first.sourceIds,sourceBeatKeys:first.beatKeys,
     ...(single?.actionDraftIssue?{actionDraftIssue:single.actionDraftIssue}:{}),
+    ...(cameraReviews.length?{cameraReviews}:{}),
+    ...(Object.keys(evidenceGuard).length?{evidenceGuard}:{}),
     shotIds:first.shotIds,sceneNo:first.sceneNo,part:first.part,blockers:[...failures],turns:spoken,
     directions,destination:{project:binding.project,name:binding.name},consent:directions?
       'Send the approved images, voice descriptions and exact script. Samples stay local. Native speech may differ from the pinned voice.':'Only selected images and the displayed prompt. Voice samples stay local.'};
@@ -476,21 +502,30 @@ type Plan=ReturnType<typeof manifest>;
 // A submitted request can predate registration checks or per-action timing removal.
 // Only observation and download may reconstruct its exact signed revision.
 function recoverPlan(source:UnitInput,binding:Binding,state:State,expected:string) {
-  const current=manifest(source,binding,state);
+  const current=manifest(source,binding,state,undefined,true);
   if (current.manifest===expected) return current;
-  const preI2v=manifest(source,binding,state,'preI2v');
+  const preI2v=manifest(source,binding,state,'preI2v',true);
   if(preI2v.manifest===expected)return preI2v;
-  const oldPrompt=manifest(source,binding,state,'previousPrompt');
+  const oldPrompt=manifest(source,binding,state,'previousPrompt',true);
   if (oldPrompt.manifest===expected) return oldPrompt;
-  const registrationOnly=manifest(source,binding,state,'registrationOnly');
+  const registrationOnly=manifest(source,binding,state,'registrationOnly',true);
   if(registrationOnly.manifest===expected)return registrationOnly;
-  const previous=manifest(source,binding,state,'previousCast');
+  const previous=manifest(source,binding,state,'previousCast',true);
   if (previous.manifest===expected) return previous;
   if (previous.blockers.includes('action_cue_timed')) {
-    const timed=manifest(source,binding,state,'timed');
+    const timed=manifest(source,binding,state,'timed',true);
     if (timed.manifest===expected) return timed;
   }
-  return manifest(source,binding,state,'legacy');
+  return manifest(source,binding,state,'legacy',true);
+}
+function checkEvidenceGuard(guard?:Record<string,string|null>) {
+  if (!guard) return;
+  for (const [file, expected] of Object.entries(guard)) {
+    if (expected === null) check(!fs.existsSync(file), 'review_changed');
+    else {
+      check(fs.existsSync(file) && sha(fs.readFileSync(file)) === expected, 'review_changed');
+    }
+  }
 }
 function planBlockers(plan:Plan,recover:boolean) {
   return recover ? plan.blockers.filter(b=>b!=='character_ingredients_required' && !b.startsWith('registration_required:') && !b.startsWith('character_required:')) : plan.blockers;
@@ -659,8 +694,9 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
         const plan=input.sheets?sheetPlan(files,state):manifest(input,binding,state);
         check(plan.manifest===input.manifest,'manifest_changed');
         if(!input.sheets) {
-          const missing=(plan as Plan).blockers.filter(b=>b.startsWith('character_') || b.startsWith('staged_'));
+          const missing=(plan as Plan).blockers.filter(b=>b==='camera_review_required' || b==='no_video' || b.startsWith('character_') || b.startsWith('staged_'));
           check(!missing.length,'blocked: '+missing.join(', '));
+          checkEvidenceGuard((plan as Plan).evidenceGuard);
         }
         check(new Set(input.images).size===input.images.length && input.images.every(id=>plan.items.some(i=>i.sha256===id)),'asset_scope');
         const stageDir=directory(root,'staging');
@@ -685,7 +721,7 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
             } else check(media.streams.length===1 && picture?.codec_type==='video' && picture.width && picture.height &&
               ['mjpeg','png','webp'].includes(picture.codec_name) && Number(picture.nb_read_frames)===1,'image_invalid');
             const {items}=z.object({items:z.array(z.object({id:uuid,sha256:z.literal(item.sha256),uploaded:z.boolean()})).length(1)})
-              .parse(await call('sync',{rights:true,items:[{name:item.name,id:item.id,sha256:item.sha256,file:target,pair:input.pair?.[item.sha256]}]}));
+              .parse(await call('sync',{rights:true,...(!input.sheets && (plan as Plan).evidenceGuard ? {evidenceGuard:(plan as Plan).evidenceGuard} : {}),items:[{name:item.name,id:item.id,sha256:item.sha256,file:target,pair:input.pair?.[item.sha256]}]}));
             const paired=input.pair?.[item.sha256];
             check((!item.id || items[0].id===item.id) && (!paired || items[0].id===paired) &&
               !Object.entries(state.assets).some(([digest,id])=>digest!==item.sha256 && id===items[0].id),'remote_media_changed');
@@ -729,7 +765,8 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
       ? [...new Set(plan.registrations.filter(r=>r.role==='face' && r.characterName).map(r=>r.characterName!))]
       : [];
     const payload={...plan.settings,items:plan.items,characters:plan.characters,prompt:plan.prompt,approved:job.proof,resultId:job.resultId,
-      ...(requiredCharacters.length?{requiredCharacters}:{})};
+      ...(requiredCharacters.length?{requiredCharacters}:{}),
+      ...(input.action==='generate' && plan.evidenceGuard ? {evidenceGuard:plan.evidenceGuard} : {})};
     if(input.action==='download') {
       check(job.phase==='candidate' && job.resultId===input.resultId,'result_unconfirmed');
       verifyPlan(plan,job.source,true);
@@ -769,6 +806,7 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
         const closed=jobs.filter(j=>j.episode===episode && j.phase==='closed')
           .map(j=>j.attempt ?? {sceneNo:j.source.sceneNo,part:j.source.part ?? plan.part});
         check(previousAttempts(plan,[...prior,...closed,...Object.values(state.copyAttempts ?? {})])<(input.approvedAttemptLimit ?? SCENE_VIDEO_ATTEMPT_LIMIT),'attempt_limit');
+        checkEvidenceGuard(plan.evidenceGuard);
         // Publish the reservation before a gateway or retake can acquire the episode lock.
         job.phase='dispatching';save();
       },'defer');

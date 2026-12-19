@@ -609,3 +609,57 @@ console.log(JSON.stringify({ width: 1, height: 1 }));`, { mode: 0o755 });
   assert.equal(done.structuredContent.status, 'completed');
   assert.ok(fs.existsSync(edit.outputFile));
 });
+
+test('P0-1: unstaged managed shots require shot_image and revoking camera review blocks reusing a pending Flow handoff', async t => {
+  const { createRequire } = await import('node:module');
+  t.mock.method(createRequire(import.meta.url)('../../skills/storyboard/references/location-assets.js'), 'requireStoryboardPreviz', () => {});
+  const { ROUTES } = await import('../dist/handlers.js');
+  const { readBoard } = await import('../dist/storyboard.js');
+  const { cameraReviewPacket, recordSceneCameraReview } = await import('../dist/scene-camera-review.js');
+  const { intentKey } = await import('../dist/viewer-intent.js');
+  const f = fixture(t, { engine: 'gemini-image', model: 'gemini-nano-banana-3', imageSize: '2K' });
+  const ep = path.join(f.dir, 'data/c/episodes/e1');
+  const boardDir = path.join(ep, 'storyboard');
+  fs.mkdirSync(boardDir, { recursive: true });
+  const scene = { no: 1, render: { mode: 'generated_video' } };
+  const shot = {
+    id: 's0001', scene: 1, type: 'points', summary: 'Mina opens the door.',
+    shot: { feel: 'Dread', info: 'The lock is broken.', size: 'mcu', angle: 'eye', cameraWork: { technique: 'camera.static', reason: 'Hold on lock.' } },
+    visual: {},
+  };
+  shot.shot.directedFor = shot.shot.intentKey = intentKey(shot, scene);
+  const boardSource =
+    'window.PRODUCTION = ' + JSON.stringify(f.board) + ';\n' +
+    'window.STORY = { authoring: "story-first", shotVideoVersion: 1, language: "en" };\n' +
+    'window.STRUCTURE = { version: 1, sequences: [{ id: "q1", title: "Open", purpose: "Start", scenes: [1] }], scenes: ' + JSON.stringify([scene]) + ' };\n' +
+    'window.SCENES = ' + JSON.stringify([shot]) + ';\n';
+  fs.writeFileSync(path.join(boardDir, 'scenes.js'), boardSource);
+
+  // Counterexample B: unstaged managed shot or storyboard/images target cannot bypass shot_image via generic image_plan.
+  assert.throws(() => planImage({ directory: ep, assetId: 's0001', requestId: 'a', operation: 'text', args: { prompt: 'lock' } }), /shot_image_required/);
+  assert.throws(() => planImage({ directory: ep, assetId: 'custom', requestId: 'b', operation: 'text', args: { prompt: 'lock', outputPath: path.join(ep, 'storyboard/images'), filename: 'custom.png' } }), /shot_image_required/);
+
+  // Without a ready camera review, shot_image refuses.
+  await assert.rejects(ROUTES.shot_image({ path: boardDir, id: 's0001', frame: 'start', prompt: 'Close view of broken lock.' }), /camera_review_required/);
+
+  // Counterexample A: obtain a ready camera review and Flow handoff via shot_image, then revoke the review to needs_changes.
+  const reviewBoard = readBoard(boardDir).win;
+  const initialPacket = cameraReviewPacket(ep, reviewBoard, 1);
+  recordSceneCameraReview(ep, reviewBoard, 1, initialPacket.revision, {
+    reviewer: 'Independent QA', independent: true, verdict: 'ready',
+    assessments: [{ shotIds: ['s0001'], observation: 'Lock visible.', alternative: 'Wider door.', reason: 'Focus on latch.' }],
+  });
+  const shotRes = await ROUTES.shot_image({ path: boardDir, id: 's0001', frame: 'start', prompt: 'Close view of broken lock.' });
+  const planId = shotRes.content[0].text.match(/"planId":"([a-f0-9]{64})"/)?.[1];
+  assert.ok(planId, shotRes.content[0].text);
+  const beforeRevoke = await ROUTES.image_execute({ directory: ep, planId });
+  assert.equal(beforeRevoke.structuredContent?.status, 'flow_handoff');
+
+  // Revoke camera review to needs_changes without changing the board.
+  const revokedPacket = cameraReviewPacket(ep, reviewBoard, 1);
+  recordSceneCameraReview(ep, reviewBoard, 1, revokedPacket.revision, {
+    reviewer: 'Independent QA', independent: true, verdict: 'needs_changes',
+    assessments: [{ shotIds: ['s0001'], observation: 'Angle hides latch.', alternative: 'Low angle.', reason: 'Re-stage first.' }],
+  });
+  await assert.rejects(ROUTES.image_execute({ directory: ep, planId }), /camera_review_required/);
+});

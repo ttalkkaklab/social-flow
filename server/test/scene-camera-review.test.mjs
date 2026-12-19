@@ -389,3 +389,67 @@ test('camera review advises when a photographic shot states viewer intent withou
   assert.doesNotMatch((withAngle.advice ?? []).join('\n'),/camera_angle_unset/);
   assert.equal(withAngle.status,'stale');
 });
+
+test('camera review preserves approved baseline across multi-step flattening, catches guide/prop edits, and handles omitted render mode', t => {
+  const episode=mkdtempSync(join(tmpdir(),'sf-cam-reg-')), directory=join(episode,'storyboard');
+  t.after(()=>rmSync(episode,{recursive:true,force:true}));
+  mkdirSync(directory);
+  // Omitted render.mode defaults to generated_video: angle/depth advice still fires.
+  const s1={id:'s0001',scene:1,type:'points',shot:{feel:'설렘에서 충격',info:'팔찌가 사라진 손목을 본다',size:'mfs',angle:'eye',depth:{mode:'deep',planes:['hero','door']},
+    cameraWork:{technique:'camera.static',reason:'Establish hallway.'}},visual:{guideFrames:[{triggers:['opening'],picture:'Mina stands in the hall.',framing:{size:'mfs'}}]}};
+  const s2={id:'s0002',scene:1,type:'points',shot:{feel:'모찌의 서운함',info:'서운한 표정으로 고개를 떨군다',size:'mcu',angle:'high',depth:{mode:'shallow',focus:'Mochi eyes'},
+    cameraWork:{technique:'camera.dolly-out',cue:'She looks down.',target:'Mochi face',path:'Pull back slowly.',end:'Mochi alone.'}},
+    visual:{props:['bracelet'],guideFrames:[
+      {cameraAnchor:'start',triggers:['opening'],picture:'Mochi looks down.',visibleHands:['mochi'],framing:{size:'mcu'}},
+      {cameraAnchor:'end',triggers:['result'],picture:'Mochi stands alone.',framing:{size:'ms'}},
+    ]}};
+  const board={STORY:{shotVideoVersion:1},STRUCTURE:{scenes:[{no:1}]},SCENES:[s1,s2]};
+  const save=()=>writeFileSync(join(directory,'scenes.js'),'window.SCENES='+JSON.stringify(board.SCENES)+';');
+  save();
+  const initial=cameraReviewPacket(episode,board,1);
+  assert.match(initial.advice.join('\n'),/emotion_shift_cut_review: s0001/);
+  assert.match(initial.advice.join('\n'),/insert_cut_review: s0001/);
+  assert.ok(initial.shots[1].directingHint?.size === 'mcu');
+  recordSceneCameraReview(episode,board,1,initial.revision,{
+    reviewer:'Second director',independent:true,verdict:'ready',
+    assessments:[
+      {shotIds:['s0001'],observation:'Hallway setup.',alternative:'Add bracelet insert.',reason:'Keep establish first.'},
+      {shotIds:['s0002'],observation:'High MCU dolly-out emphasizes hurt.',alternative:'Eye level static.',reason:'Preserve emotional weight.'},
+    ],
+  });
+  assert.equal(cameraReviewPacket(episode,board,1).status,'ready');
+
+  // P1-3: Editing guide framing (without imageDirection), visibleHands, or visual.props stales the ready receipt.
+  s2.visual.guideFrames[0].framing.size='ecu';
+  assert.equal(cameraReviewPacket(episode,board,1).status,'stale');
+  s2.visual.guideFrames[0].framing.size='mcu';
+  assert.equal(cameraReviewPacket(episode,board,1).status,'ready');
+  s2.visual.guideFrames[0].visibleHands=[];
+  assert.equal(cameraReviewPacket(episode,board,1).status,'stale');
+  s2.visual.guideFrames[0].visibleHands=['mochi'];
+  s2.visual.props=['bracelet','note'];
+  assert.equal(cameraReviewPacket(episode,board,1).status,'stale');
+  s2.visual.props=['bracelet'];
+  assert.equal(cameraReviewPacket(episode,board,1).status,'ready');
+
+  // Multi-step flattening across intermediate needs_changes review still compares against last approved baseline!
+  s2.shot.size='ms';
+  save();
+  const mid=cameraReviewPacket(episode,board,1);
+  recordSceneCameraReview(episode,board,1,mid.revision,{
+    reviewer:'Second director',independent:true,verdict:'needs_changes',
+    assessments:[
+      {shotIds:['s0001'],observation:'Unchanged.',alternative:'Hold.',reason:'OK.'},
+      {shotIds:['s0002'],observation:'Widened to MS.',alternative:'Restore MCU.',reason:'Expression weakened.'},
+    ],
+  });
+  s2.shot.size='mfs';
+  s2.shot.angle='eye';
+  s2.shot.cameraWork={technique:'camera.static',reason:'Match shot 1.'};
+  save();
+  const flattened=cameraReviewPacket(episode,board,1);
+  assert.equal(flattened.status,'stale');
+  assert.match(flattened.advice.join('\n'),/camera_emotion_regression: s0002.*size widened \(mcu -> mfs\).*angle flattened \(high -> eye\).*movement flattened/);
+  assert.match(flattened.advice.join('\n'),/camera_setup_repeated_review: s0001 and s0002/);
+  assert.ok(flattened.directionChanges?.s0002?.regressions.length >= 3);
+});

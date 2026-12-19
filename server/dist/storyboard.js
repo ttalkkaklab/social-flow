@@ -1,4 +1,4 @@
-import { saveIntents, requireDirection, missingDirections, intentMessage } from './viewer-intent.js';
+import { saveIntents, requireDirection, missingDirections, intentMessage, directionRegressionWarnings } from './viewer-intent.js';
 import { readMusicMetadata } from './music-media.js';
 import { applyIntentSize } from './shot-size.js';
 import { landingSchema, checkContinuousPrompt, bindShotDraft, boundaryBeforeSchema, checkSourceCoverage, sourceSpeechSchema, checkShotRun, shotComposition, compositionPreview, momentIdsSchema, momentsSchema, withMomentGuides } from './shot-composition.js';
@@ -1885,6 +1885,8 @@ export function applyPatch(win, patch, opts = {}) {
         findings.push({ level: 'bad', where: 'STORY', what: 'story_order: STORY.authoring "story-first" stays on a board started with story_sequence' });
     findings.push(...validateShots(shots));
     findings.push(...saveIntents(win, next));
+    if (!findings.some(f => f.level === 'bad'))
+        findings.push(...directionRegressionWarnings(win, next));
     if (opts.referenceDirectory && !findings.some(f => f.level === 'bad')) {
         const { splitReferenceScenes } = loadFromHere(join(REFERENCES_DIR, 'split-reference-scenes.js'));
         findings.push(...splitReferenceScenes(next, win, opts.referenceDirectory, patch.splitReferenceScenes));
@@ -2307,7 +2309,27 @@ export function applyStoryboard(args, opts = {}) {
         if (promptScenes.some(n => typeof n !== 'number'))
             throw new Error('camera_review_scene_missing: place the prompt target in a scene');
         // Completing an already prepared image adopts its result and the exact earlier prompt.
-        requireSceneCameraReviews(episode, opts.completingShotImage ? win : next, promptScenes, editing.files);
+        // For azimuth shots writing only prompt text on a reviewed directed board, validate the
+        // pre-prompt directed state so saving the draft does not deadlock; the saved board then
+        // becomes stale and requires re-review before generation.
+        const priorById = new Map((win.SCENES ?? []).map(c => [c.id, c]));
+        const reviewBoard = opts.completingShotImage ? win : {
+            ...next,
+            SCENES: (next.SCENES ?? []).map(card => {
+                if (card.shot?.coverage?.azimuth === undefined || !promptScenes.includes(card.scene))
+                    return card;
+                const prevPrompt = priorById.get(card.id)?.videoDirection?.prompt;
+                if (card.videoDirection?.prompt === prevPrompt)
+                    return card;
+                const vd = { ...card.videoDirection };
+                if (prevPrompt === undefined)
+                    delete vd.prompt;
+                else
+                    vd.prompt = prevPrompt;
+                return { ...card, videoDirection: vd };
+            }),
+        };
+        requireSceneCameraReviews(episode, reviewBoard, promptScenes, editing.files);
     }
     if (promptScenes.length) {
         const { cameraParts } = boardCameraDirections(next, episodeCameraWording(episode));
@@ -5064,6 +5086,16 @@ export function verifyShotImageInputs(path, id, request, win = readOutline(path)
     for (const [file, hash] of Object.entries(request.inputHashes ?? {})) {
         if (!existsSync(file) || createHash('sha256').update(readFileSync(file)).digest('hex') !== hash)
             throw new Error('shot_image_input_changed: a reference changed after generation was requested');
+    }
+    const card = (win.SCENES ?? []).find(c => c.id === id);
+    if (card) {
+        requireDirection(win, [card]);
+        const episode = workflowEpisode(dirname(scenesPath(path)));
+        if (episode) {
+            if (card.scene === undefined)
+                throw new Error('camera_review_scene_missing: place shot ' + id + ' in a scene');
+            requireSceneCameraReviews(episode, win, [card.scene]);
+        }
     }
 }
 /** Record only a decoded output whose planned inputs still match the board. */

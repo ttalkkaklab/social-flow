@@ -4,10 +4,25 @@ type Plan = NonNullable<Shot['shot']>;
 type Scale = NonNullable<NonNullable<NonNullable<Shot['visual']>['guideFrames']>[number]['framing']>['size'];
 type Choice = {size:Scale; why:string};
 type Rule = Choice & {intent:RegExp; cue:RegExp};
+export type DirectingHint = {
+  size: Scale;
+  angleHint: string;
+  moveHint: string;
+  depthHint: string;
+  why: string;
+};
+
+const SCALE_RANK: Record<string, number> = {
+  els: 0, ls: 1, ws: 1, fs: 2, mfs: 3, ms: 4, mcu: 5, cu: 6, choker: 7, ecu: 8,
+};
+const WIDE_SCALES = new Set(['els', 'ls', 'ws', 'fs', 'mfs']);
+const TIGHT_SCALES = new Set(['cu', 'choker', 'ecu']);
+
+const stripQuotes = (s: string) => s.replace(/"[^"\n]*"|“[^”\n]*”|「[^」\n]*」|『[^』\n]*』|'[^'\n]*'/gu, ' ');
 
 // The author reads the full scene in any language. These conservative defaults cover
 // missing opening decisions only. Never infer the opening from the last picture.
-const fear = /공포|두려|불안|긴장|불길|무서|초조|\b(fear\w*|afraid|dread|terror|terrified|uneasy|unease|anxiety|anxious|suspense|tension|panic\w*)\b/i;
+const fear = /공포|두려|불안|긴장|불길|무서|초조|\b(fear(?:ful|ing|s)?|afraid|dread|terror|terrified|uneasy|unease|anxiety|anxious|suspense|tension|panic\w*)\b/i;
 const loss = /슬픔|슬프|상실|고독|외로|외롭|쓸쓸|절망|소외|연민|\b(grief|griev\w*|sad\w*|loss|lonel\w*|isolat\w*|despair|compassion)\b/i;
 const face = /얼굴|표정|눈물|눈빛|시선|입술|미소|\b(face|expression|gaze|eyes|tears?|lips?|smile)\b/i;
 const rules: Rule[] = [
@@ -31,19 +46,152 @@ const rules: Rule[] = [
     size:'cu' as const, why:'Let the audience read the change in expression. A wider shot would make that reaction harder to see.'})),
 ];
 
+const excludedCue = /\b(no|not|never|without|hidden|unseen|off[- ]screen|out of frame|outside the frame)\b|않|없|숨겨|화면 밖|프레임 밖/i;
+
 export function sizeFromIntent(plan:Plan, opening = ''):Choice|undefined {
   if (!plan.feel || !plan.info) return;
   // Avoid guessing from a negated cue or a future reveal. Prefer the actual opening
   // when the information line describes a change later in the same camera run.
   const cue = opening || plan.info;
-  const excluded = /\b(no|not|never|without|hidden|unseen|off[- ]screen)\b|않|없|숨겨|화면 밖/i;
-  if ([plan.feel,plan.info,cue].some(s=>excluded.test(s))) return;
+  if ([plan.feel,plan.info,cue].some(s=>excludedCue.test(stripQuotes(s)))) return;
   const relevant = rules.filter(rule=>rule.intent.test(plan.feel!));
   const specified = relevant.filter(rule=>rule.cue.test(plan.info!));
   const matches = (specified.length ? specified : relevant).filter(rule=>rule.cue.test(cue));
   if (!matches.length || matches.some(m=>m.size!==matches[0].size)) return;
   const {size,why} = matches[0];
   return {size,why};
+}
+
+// Broader contextual guidance for advisory review only. Never overwrites author choices.
+interface AdvisoryRule extends DirectingHint {
+  intent: RegExp;
+  cue?: RegExp;
+}
+const hurt = /서운|섭섭|실망|억울|상처|아쉬|미련|쓸쓸|의문|\b(hurt|disappoint\w*|wistful|pout\w*|resent\w*|doubt\w*)\b/i;
+const shy = /수줍|부끄|쑥스|고백|설렘|설레|두근|다정|애틋|\b(shy\w*|bashful|blush\w*|confess\w*|tender\w*|flutter\w*)\b/i;
+const discovery = /발견|깨달|알아차|충격|놀라|경악|당황|오해|반대 방향|\b(discover\w*|realiz\w*|shock\w*|startl\w*|misunderstand\w*|opposite direction)\b/i;
+const pursuit = /초조|조급|다급|뒤따|따라가|쫓|\b(urgent|hurr\w*|follow\w*|chas\w*|anxious)\b/i;
+const spatialCue = /반대 방향|방향|거리|복도|길|공간|멀어|멀리|빈자리|빈 의자|배경|뒤편|전경|\b(opposite direction|direction|distance|corridor|street|hallway|space|empty|apart|behind|background|across)\b/i;
+
+const advisoryRules: AdvisoryRule[] = [
+  {
+    intent: /경외|압도|무력|\b(awe|overwhelmed|powerless\w*)\b/i,
+    cue: /풍경|지평선|광활|거대|\b(vast|tiny|dwarfed|horizon|landscape)\b/i,
+    size: 'els',
+    angleHint: 'eye or slight low/high to accentuate the surrounding scale',
+    moveHint: 'hold or slow drift so the expanse registers',
+    depthHint: 'deep focus across figure and environment',
+    why: 'Keep a human reference against the full expanse so scale carries the emotion.',
+  },
+  {
+    intent: loss,
+    cue: /빈자리|빈 의자|텅 빈|혼자|홀로|\b(alone|empty|vacant|apart)\b/i,
+    size: 'ws',
+    angleHint: 'eye or high angle to expose surrounding emptiness',
+    moveHint: 'static hold or slow pull-out to widen the void',
+    depthHint: 'deep focus so the empty space reads clearly',
+    why: 'Show the empty space around the person; a tight crop hides the absence.',
+  },
+  {
+    intent: discovery,
+    cue: spatialCue,
+    size: 'ws',
+    angleHint: 'eye or elevated angle that clarifies spatial orientation',
+    moveHint: 'static hold or pan/track that connects subject and spatial cue',
+    depthHint: 'deep focus across both the observer and the spatial evidence',
+    why: 'Keep the spatial relationship and direction legible before tightening onto a reaction.',
+  },
+  {
+    intent: pursuit,
+    cue: /뒤따|따라가|쫓|발걸음|달려|복도|길|\b(follow\w*|chas\w*|hurr\w*|steps?|runs?|corridor|street)\b/i,
+    size: 'mfs',
+    angleHint: 'eye or slight low angle following travel direction',
+    moveHint: 'tracking or handheld follow matching the pace',
+    depthHint: 'medium-deep focus keeping the gap between target and pursuer readable',
+    why: 'Keep stride, posture and closing distance legible; a static wide shot flattens urgency.',
+  },
+  {
+    intent: /설렘|친밀|사랑|신뢰|갈등|위험|\b(love|trust|intima\w*|conflict|danger)\b/i,
+    cue: /두 사람|두 인물|둘이|\b(both (people|characters|riders|actors)|the pair|each other|between them)\b/i,
+    size: 'ms',
+    angleHint: 'eye level for balanced relational footing',
+    moveHint: 'static hold or subtle micro-move keeping both reactions readable',
+    depthHint: 'medium-deep focus holding both faces sharp',
+    why: 'Hold both people and their shared space together so the audience can compare reactions.',
+  },
+  {
+    intent: /안도|안심|오해|망설|수치|죄책|\b(relief|relieved|misunderstand\w*|hesitat\w*|shame|guilt|longing)\b/i,
+    size: 'mcu',
+    angleHint: 'eye level (or subtle high angle for vulnerability)',
+    moveHint: 'static hold or gentle micro dolly-in on the emotional release',
+    depthHint: 'shallow focus isolating face and shoulders from background clutter',
+    why: 'Keep expression and upper-body posture together so hesitation or relief reads clearly.',
+  },
+  {
+    intent: shy,
+    size: 'mcu',
+    angleHint: 'eye level at an intimate distance (avoid detached wide framing)',
+    moveHint: 'static hold or slow micro push-in as the line lands',
+    depthHint: 'shallow focus keeping eyes and mouth sharp while softening background',
+    why: 'Shyness and confession depend on subtle eye, mouth and shoulder cues lost in medium-full or wide crops.',
+  },
+  {
+    intent: hurt,
+    size: 'mcu',
+    angleHint: 'eye or subtle high angle to convey vulnerability/isolation',
+    moveHint: 'static hold or gentle dolly-in/dolly-out matching emotional withdrawal',
+    depthHint: 'shallow focus isolating the expression while keeping context softly legible',
+    why: 'Disappointment, hurt and doubt live in facial expression and posture; a wider crop dilutes them.',
+  },
+  {
+    intent: /충격|경악|분노|결심|\b(shock\w*|startl\w*|anger|angry|resolve|determination)\b/i,
+    size: 'cu',
+    angleHint: 'eye, subtle low (resolve/anger) or high/dutch (shock/disorientation)',
+    moveHint: 'crisp static impact or motivated push-in onto the turning reaction',
+    depthHint: 'shallow focus locking attention onto eyes and brow',
+    why: 'Sharp emotional turns need a tight frame so the facial shift registers immediately.',
+  },
+  {
+    intent: fear,
+    size: 'cu',
+    angleHint: 'eye, high or subtle dutch angle supporting tension',
+    moveHint: 'static tension hold or slow creeping dolly-in',
+    depthHint: 'shallow focus (or rack focus when revealing a threat plane)',
+    why: 'Keep facial tension readable unless a background threat explicitly requires wider staging.',
+  },
+  {
+    intent: loss,
+    size: 'mcu',
+    angleHint: 'eye or subtle high angle supporting empathy',
+    moveHint: 'held frame or slow pull-back',
+    depthHint: 'shallow focus keeping expression legible',
+    why: 'Keep facial grief legible unless surrounding emptiness is the primary visual cue.',
+  },
+];
+
+export function directingFromIntent(plan: Plan | undefined, opening = ''): DirectingHint | undefined {
+  if (!plan?.feel || !plan.info) return;
+  const exact = sizeFromIntent(plan, opening);
+  const feelText = stripQuotes(plan.feel);
+  const infoText = stripQuotes(plan.info);
+  const cueText = stripQuotes(opening || plan.info);
+  if (excludedCue.test(feelText)) return;
+  const base = advisoryRules.find(rule => rule.intent.test(feelText) && (!rule.cue || rule.cue.test(infoText) || rule.cue.test(cueText)));
+  if (exact) {
+    const matched = advisoryRules.find(rule => rule.size === exact.size && rule.intent.test(feelText))
+      ?? advisoryRules.find(rule => rule.size === exact.size);
+    return {
+      size: exact.size,
+      angleHint: matched?.angleHint ?? 'choose angle from power/vulnerability and visual evidence',
+      moveHint: matched?.moveHint ?? 'hold when performance carries the beat, or motivate a single move on the cue',
+      depthHint: matched?.depthHint ?? (TIGHT_SCALES.has(exact.size) || exact.size === 'mcu'
+        ? 'shallow focus isolating the primary cue' : 'deep focus preserving spatial relationships'),
+      why: exact.why,
+    };
+  }
+  if (!base) return;
+  const { size, angleHint, moveHint, depthHint, why } = base;
+  return { size, angleHint, moveHint, depthHint, why };
 }
 
 type Guides = NonNullable<Shot['visual']>['guideFrames'];
@@ -68,6 +216,154 @@ export function applyIntentSize(plan:Plan, old:Shot|undefined, opening:string|un
   }
 }
 
+// Emotion families used strictly to detect contrasting emotional shifts inside a single shot.
+const EMOTION_POLES: Array<[string, RegExp]> = [
+  ['warm', /설렘|설레|기대|기쁨|환희|행복|안도|안심|수줍|따뜻|희망|미소|hy vọng|hào hứng|\b(excit\w*|expect\w*|anticipat\w*|joy\w*|happy|happiness|relief|relieved|warm\w*|hope|hopeful|shy\w*|tender\w*|vui)\b/iu],
+  ['shock', /충격|경악|놀라|당황|얼어붙|배신|절망|공포|두려|불안|초조|긴장|호러|공황|hoảng sợ|lo lắng|sốc|\b(shock\w*|stun\w*|startl\w*|panic\w*|dread|fear(?:ful|ing|s)?|terror|anxious|anxiety|alarm\w*)\b/iu],
+  ['hurt', /서운|섭섭|실망|슬픔|슬프|상처|분노|화남|억울|오해|의문|배신감|thất vọng|buồn|\b(hurt|disappoint\w*|sad\w*|grief|anger|angry|rage|misunderstand\w*|doubt\w*|betray\w*)\b/iu],
+];
+const NEGATED_SHIFT = /\b(never|no|not|without)\s+(?:comes?|arrives?|turns?|shifts?|becomes?|happens?)\b|오지\s*않|바뀌지\s*않|변하지\s*않/iu;
+const PIVOT_REVERSAL = /반전|급변|전환|무너지|얼어붙|\b(turns?\s+(?:into|to)|shifts?\s+(?:into|to)|gives?\s+way\s+to|breaks?\s+into|snaps?\s+into)\b/iu;
+
+function polesIn(text: string): string[] {
+  const clean = stripQuotes(text);
+  return EMOTION_POLES.filter(([, re]) => re.test(clean)).map(([name]) => name);
+}
+
+function hasEmotionalShift(feel: string): boolean {
+  const clean = stripQuotes(feel);
+  if (!clean.trim() || NEGATED_SHIFT.test(clean)) return false;
+  // Explicit arrow/from-to transition where BOTH sides carry distinct emotional poles.
+  const arrowMatch = clean.match(/(.+?)(?:→|->|에서\s+|에서(?=\S)|\bto\b|\bsang\b)(.+)/iu);
+  if (arrowMatch) {
+    const left = arrowMatch[1].replace(/^\s*(?:from|từ)\s+/iu, '');
+    const right = arrowMatch[2];
+    const leftPoles = polesIn(left);
+    const rightPoles = polesIn(right);
+    if (leftPoles.length && rightPoles.length && rightPoles.some(p => !leftPoles.includes(p))) return true;
+  }
+  const allPoles = polesIn(clean);
+  if (allPoles.length >= 2 && (PIVOT_REVERSAL.test(clean) || /→|->|\bfrom\b.+\bto\b|\btừ\b.+\bsang\b/iu.test(clean))) {
+    return true;
+  }
+  return false;
+}
+
+export function emotionShiftAdvice(card: Shot, isV2 = false): string[] {
+  const p = card.shot;
+  if (!p?.feel) return [];
+  const advice: string[] = [];
+  const shiftInFeel = hasEmotionalShift(p.feel);
+  const momentTexts = (card.moments ?? []).map(m => [m.visible, m.actionCue?.response, m.actionCue?.consequence].filter(Boolean).join(' '));
+  const firstPoles = momentTexts.length >= 2 ? polesIn(momentTexts[0]) : [];
+  const laterPoles = momentTexts.length >= 2 ? polesIn(momentTexts.slice(1).join(' ')) : [];
+  const shiftInMoments = firstPoles.length > 0 && laterPoles.some(pole => !firstPoles.includes(pole));
+  if (!shiftInFeel && !shiftInMoments) return advice;
+  const isWide = !p.size || WIDE_SCALES.has(p.size);
+  const isStatic = !p.cameraWork || p.cameraWork.technique === 'camera.static';
+  const marks = card.visual?.guideFrames ?? [];
+  const endSize = marks.find(g => g.cameraAnchor === 'end')?.framing?.size;
+  const tightLanding = Boolean(
+    (endSize && (TIGHT_SCALES.has(endSize) || endSize === 'mcu')) ||
+    (p.landing?.crop && /\b(cu|mcu|ecu|close[- ]?up|choker)\b/i.test(p.landing.crop)),
+  );
+  if (p.cutRole === 'reaction' || (!isWide && (!isStatic || tightLanding))) return advice;
+  const contractNote = isV2
+    ? ' On v2 boards, preserve a justified short cut with boundaryBefore.kind "editorial_cut" or "setup_cut" plus a specific keepCutReason, restaged via shot_composition_preview without duplicating beats or lines (save new shot feel/info first).'
+    : '';
+  advice.push(
+    `Emotional shift detected in "${p.feel}" while staged as ${p.size ?? 'unspecified'}/${p.cameraWork?.technique ?? 'unspecified'}. ` +
+    'Evaluate splitting a reaction cut (cutRole: "reaction") or motivating a camera move/reframe so the turning expression reads clearly.' + contractNote,
+  );
+  return advice;
+}
+
+interface DetailSpec {
+  label: string;
+  detect: RegExp;
+  covered: RegExp;
+}
+// Use compound/word-safe patterns: avoid bare "손" (matches "손님") and bare "watch" (verb).
+const NARRATIVE_DETAILS: DetailSpec[] = [
+  { label: 'bracelet', detect: /팔찌|\bbracelets?\b/i, covered: /팔찌|\bbracelets?\b/i },
+  { label: 'wrist', detect: /손목|\bwrists?\b/i, covered: /손목|팔찌|\b(wrists?|bracelets?)\b/i },
+  { label: 'ring/necklace', detect: /반지|목걸이|\b(rings?|necklaces?|pendants?)\b/i, covered: /반지|목걸이|\b(rings?|necklaces?|pendants?)\b/i },
+  { label: 'hand/fingers', detect: /손가락|손끝|손등|손바닥|두\s*손|한\s*손|손을|손이|손에|손의|손으로|\b(fingertips?|fingers?|palms?|knuckles?|hands?)\b/i,
+    covered: /손가락|손끝|손등|손바닥|손목|손|\b(fingertips?|fingers?|palms?|knuckles?|hands?|wrists?)\b/i },
+  { label: 'lips', detect: /입술|\blips?\b/i, covered: /입술|입가|\b(lips?|mouth)\b/i },
+  { label: 'tears/eyes', detect: /눈물|동공|눈가|\b(tears?|pupils?)\b/i, covered: /눈물|동공|눈가|눈빛|눈|\b(tears?|pupils?|eyes?)\b/i },
+  { label: 'note/letter', detect: /쪽지|메모|편지|\b(notes?|letters?|envelopes?)\b/i, covered: /쪽지|메모|편지|\b(notes?|letters?|envelopes?)\b/i },
+  { label: 'phone/screen', detect: /휴대폰\s*화면|스마트폰\s*화면|핸드폰\s*화면|문자\s*화면|\b(phone\s*screen|text\s*message|screen\s*display)\b/i,
+    covered: /화면|휴대폰|스마트폰|핸드폰|문자|\b(screen|phone|message|display)\b/i },
+  { label: 'key', detect: /열쇠|\bkeys?\b/i, covered: /열쇠|\bkeys?\b/i },
+  { label: 'wristwatch/clock', detect: /손목시계|시계\s*바늘|초침|\b(wristwatches?|pocket\s*watches?|second\s*hand|clock\s*face)\b/i,
+    covered: /시계|초침|\b(watches?|clocks?|second\s*hand)\b/i },
+];
+
+function detailCoveredByFraming(card: Shot, spec: DetailSpec): boolean {
+  const p = card.shot;
+  const view = card.visual?.camera?.view as { subject?: string; crop?: string; subjectType?: string } | undefined;
+  const marks = card.visual?.guideFrames ?? [];
+  const viewText = [view?.subject, view?.crop].filter(Boolean).join(' ');
+  const evidenceText = marks.map(g => [
+    g.picture,
+    (g.imageDirection as { evidence?: string } | undefined)?.evidence,
+  ].filter(Boolean).join(' ')).join(' ');
+  const landingText = [p?.landing?.subject, p?.landing?.crop].filter(Boolean).join(' ');
+
+  // Explicit insert role covers the detail when its view/evidence names that detail (or no competing subject is specified).
+  if (p?.cutRole === 'insert') {
+    const explicit = [viewText, evidenceText, landingText].filter(Boolean).join(' ');
+    return !explicit || spec.covered.test(explicit);
+  }
+  // A tight shot (cu/choker/ecu) covers the detail ONLY when the detail itself is framed in view/evidence (not e.g. lips ECU for a bracelet).
+  if (p?.size && TIGHT_SCALES.has(p.size)) {
+    if (view?.subjectType && ['object', 'detail'].includes(view.subjectType) && spec.covered.test(viewText)) return true;
+    if (spec.covered.test(viewText)) return true;
+    if (!viewText && spec.covered.test(evidenceText)) return true;
+  }
+  // A tight guideFrame or landing covers the detail only when it explicitly names THAT detail tightly AND respects readable intervals.
+  const tightGuideCovers = marks.some(g => {
+    const gSize = g.framing?.size;
+    if (!gSize || !TIGHT_SCALES.has(gSize)) return false;
+    const text = [g.picture, (g.imageDirection as { evidence?: string } | undefined)?.evidence].filter(Boolean).join(' ');
+    if (!spec.covered.test(text)) return false;
+    const linked = (card.moments ?? []).filter(m => g.momentIds?.includes(m.id));
+    if (linked.some(m => m.requiresRead && !m.readWindow)) return false;
+    return true;
+  });
+  if (tightGuideCovers) return true;
+  if (p?.landing && /\b(cu|ecu|choker|close[- ]?up|insert)\b/i.test(p.landing.crop ?? '') && spec.covered.test(landingText)) {
+    return true;
+  }
+  return false;
+}
+
+export function insertDetailAdvice(card: Shot, isV2 = false): string[] {
+  const p = card.shot;
+  const searchPool = [
+    p?.info,
+    ...(card.moments ?? []).flatMap(m => [m.visible, m.actionCue?.response, m.actionCue?.consequence]),
+    ...(card.visual?.guideFrames ?? []).map(g => (g.imageDirection as { evidence?: string } | undefined)?.evidence),
+    ...(Array.isArray(card.visual?.props) ? card.visual.props : []),
+  ].filter((v): v is string => typeof v === 'string' && v.trim().length > 0).join(' ');
+  if (!searchPool) return [];
+  const missing: string[] = [];
+  for (const spec of NARRATIVE_DETAILS) {
+    if (!spec.detect.test(searchPool)) continue;
+    if (detailCoveredByFraming(card, spec)) continue;
+    missing.push(spec.label);
+  }
+  if (!missing.length) return [];
+  const contractNote = isV2
+    ? ' On v2 boards, preserve a justified short insert with boundaryBefore.kind "editorial_cut" or "setup_cut" plus keepCutReason, restaged via shot_composition_preview without duplicating beats or lines (save new shot feel/info first).'
+    : '';
+  return [
+    `Narrative detail (${missing.join(', ')}) appears in info/moments/props, but ${p?.size ?? 'current'} framing does not isolate it clearly. ` +
+    'Evaluate a dedicated insert cut (cutRole: "insert", tight cu/ecu) or foreground framing with readable timing.' + contractNote,
+  ];
+}
+
 export function sizeAdvice(card:Shot):string[] {
   const p = card.shot;
   if (!p?.feel || !p.info) return [];
@@ -80,5 +376,22 @@ export function sizeAdvice(card:Shot):string[] {
     advice.push('Opening guide '+start+' differs from shot size '+p.size+'. Check the first visible cue.');
   if (end && p.size && end!==p.size && p.cameraWork?.technique==='camera.static')
     advice.push('Check that subject movement within the hold accounts for the change from '+p.size+' to '+end+'.');
+  if (p.size && Object.hasOwn(SCALE_RANK, p.size)) {
+    const opening = card.moments?.[0]?.visible ?? '';
+    const hint = directingFromIntent(p, opening);
+    if (hint && Object.hasOwn(SCALE_RANK, hint.size)) {
+      const actualRank = SCALE_RANK[p.size];
+      const hintRank = SCALE_RANK[hint.size];
+      const endRank = end && Object.hasOwn(SCALE_RANK, end) ? SCALE_RANK[end] : undefined;
+      const bridgedByEnd = endRank !== undefined && Math.abs(endRank - hintRank) <= 1;
+      if (Math.abs(actualRank - hintRank) >= 2 && !bridgedByEnd) {
+        const dir = actualRank < hintRank ? 'wider' : 'closer';
+        advice.push(
+          `Shot size ${p.size} is ${dir} than feel/info suggests (${hint.size}). ` +
+          `Confirm why ${p.size} keeps the cue legible, or align size (${hint.size}), angle (${hint.angleHint}), movement (${hint.moveHint}) and depth (${hint.depthHint}) together.`,
+        );
+      }
+    }
+  }
   return advice;
 }

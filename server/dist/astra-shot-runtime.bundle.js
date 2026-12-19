@@ -45938,7 +45938,7 @@ function atomicJson(file2, value) {
 var loadIntentContract = createRequire(import.meta.url);
 
 // src/shot-size.ts
-var fear = /공포|두려|불안|긴장|불길|무서|초조|\b(fear\w*|afraid|dread|terror|terrified|uneasy|unease|anxiety|anxious|suspense|tension|panic\w*)\b/i;
+var fear = /공포|두려|불안|긴장|불길|무서|초조|\b(fear(?:ful|ing|s)?|afraid|dread|terror|terrified|uneasy|unease|anxiety|anxious|suspense|tension|panic\w*)\b/i;
 var loss = /슬픔|슬프|상실|고독|외로|외롭|쓸쓸|절망|소외|연민|\b(grief|griev\w*|sad\w*|loss|lonel\w*|isolat\w*|despair|compassion)\b/i;
 var face = /얼굴|표정|눈물|눈빛|시선|입술|미소|\b(face|expression|gaze|eyes|tears?|lips?|smile)\b/i;
 var rules = [
@@ -51270,15 +51270,38 @@ var cameraAssessment = external_exports.object({
   corrections: text2.optional().describe("How the current scene resolves the previous open review.")
 }).strict();
 var pictureEvidence = external_exports.record(external_exports.object({ path: text2, sha256: external_exports.string().nullable() }));
+var shotDirectionSnapshotSchema = external_exports.object({
+  feel: external_exports.string().optional(),
+  info: external_exports.string().optional(),
+  size: external_exports.string().optional(),
+  angle: external_exports.string(),
+  cameraTechnique: external_exports.string().optional(),
+  cameraTarget: external_exports.string().optional(),
+  cameraPath: external_exports.string().optional(),
+  cameraEnd: external_exports.string().optional(),
+  depthMode: external_exports.string().optional(),
+  focusTarget: external_exports.string().optional(),
+  rackFocus: external_exports.string().optional(),
+  viewMode: external_exports.string().optional(),
+  viewSubject: external_exports.string().optional(),
+  viewSubjectId: external_exports.string().optional(),
+  viewViewerId: external_exports.string().optional(),
+  azimuth: external_exports.number().optional(),
+  landing: external_exports.string().optional(),
+  cutRole: external_exports.string().optional()
+}).strict();
 var receiptSchema = cameraAssessment.extend({
   directionRevision: external_exports.string().optional(),
   pictures: pictureEvidence.optional(),
+  shotDirections: external_exports.record(shotDirectionSnapshotSchema).optional(),
+  approvedBaseline: external_exports.record(shotDirectionSnapshotSchema).optional(),
   version: external_exports.literal(1),
   sceneNo: external_exports.number().int().positive(),
   revision: external_exports.string().regex(/^[a-f0-9]{64}$/),
   reviewedAt: external_exports.string(),
   correctedRevision: external_exports.string().regex(/^[a-f0-9]{64}$/).optional()
 });
+var MAX_EVIDENCE_BYTES = 64 * 1024 * 1024;
 var observation = external_exports.object({
   shotId: text2,
   observedReads: observedReadsSchema.nullable().describe("Use null to clear the marks for this shot.")
