@@ -227,7 +227,7 @@ function cameraPredicates(prose: string): string[] {
   return predicates;
 }
 
-export function sceneVoiceDirection(acting?: {vocal?: string; direction?: string; tags?: string[]}, spoken?:string, legacy = false, requireEnglish = false) {
+export function sceneVoiceDirection(acting?: {vocal?: string; direction?: string; tags?: string[]}, spoken?:string, legacy = false, requireEnglish = false, localized = false) {
   const cues = legacy ? [acting?.vocal || acting?.direction] : [acting?.direction, acting?.vocal];
   const seen = new Set<string>();
   return [...cues, ...(acting?.tags || [])].filter((v):v is string => !!v)
@@ -235,7 +235,7 @@ export function sceneVoiceDirection(acting?: {vocal?: string; direction?: string
     .filter(cue => {
       const key = cue.toLowerCase().replace(/[.!?\s]+$/, '');
       if (!key || seen.has(key)) return false;
-      if (nonEnglishOutsideQuotes(cue)) {
+      if (!localized && nonEnglishOutsideQuotes(cue)) {
         if (requireEnglish) throw new Error('video_prompt_language: translate the delivery cue "' + cue + '" into English and preserve the spoken line.');
         return false;
       }
@@ -247,9 +247,9 @@ export function sceneVoiceDirection(acting?: {vocal?: string; direction?: string
 // beside this occurrence of the line, including on a localized board.
 export function sceneTurnDirection(acting?: {
   vocal?:string; direction?:string; tags?:string[]; visual?:string; leadInSeconds?:number; tailOutSeconds?:number
-}, spoken?:string) {
-  const voice = sceneVoiceDirection(acting,spoken,false,true);
-  const visual = sceneVoiceDirection({direction:acting?.visual},spoken,false,true);
+}, spoken?:string, localized=false) {
+  const voice = sceneVoiceDirection(acting,spoken,false,true,localized);
+  const visual = sceneVoiceDirection({direction:acting?.visual},spoken,false,true,localized);
   return [acting?.leadInSeconds && 'Pause before speaking.',visual && visual !== voice && visual,voice,
     acting?.tailOutSeconds && 'Let the reaction play after the line.'].filter(Boolean).join(' ');
 }
@@ -652,7 +652,7 @@ export function sceneShotNotes(card: Record<string,unknown>, concise = false, pr
 }
 /** What a sentence of a shot's picture direction is, so a scene over its model's prompt cap can let the optional ones go. */
 export type VisualPartKind = 'framing' | 'view' | 'focus' | 'depth' | 'accent' | 'camera' | 'design' | 'space' | 'settle' | 'expression' | 'end';
-export function shotVisualParts(shot: Record<string,unknown>, rows:ResolvedRows, common:ResolvedRows, end:string, framing?:string, concise = false) {
+export function shotVisualParts(shot: Record<string,unknown>, rows:ResolvedRows, common:ResolvedRows, end:string, framing?:string, concise = false, localized=false) {
   const dir = shotVisualDirection(shot, concise), visual = object(shot.visual), camera = object(visual.camera);
   const expression = expressionWords(shot);
   // Keep an authored opening once if the timeline and structured view describe the identical crop.
@@ -669,7 +669,7 @@ export function shotVisualParts(shot: Record<string,unknown>, rows:ResolvedRows,
     {kind:'end', text:end && sentence('End on ' + end)}];
   const seen = new Set<string>();
   return parts.filter((part): part is {kind: VisualPartKind; text: string} => typeof part.text === 'string' && Boolean(part.text) &&
-    !nonEnglishOutsideQuotes(part.text) && !seen.has(part.text) && Boolean(seen.add(part.text)));
+    (localized || !nonEnglishOutsideQuotes(part.text)) && !seen.has(part.text) && Boolean(seen.add(part.text)));
 }
 export function shotVisualWords(shot: Record<string,unknown>, rows:ResolvedRows, common:ResolvedRows, end:string, framing?:string, concise = false) {
   return shotVisualParts(shot, rows, common, end, framing, concise).map(part => part.text).join(' ');

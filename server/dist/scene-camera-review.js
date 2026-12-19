@@ -45,13 +45,13 @@ function receiptAt(episode, sceneNo) {
 /** Keep the director's setups and locked turns intact when a saved prompt is replaced. */
 /** A scene whose camera the board directs: scene rows keyed to its picture beats, or on a shot-video board each shot's own camera work. */
 const directsCamera = (scene, cards) => Array.isArray(scene.directionDefaults?.cameraMoves) || cards.some(card => card.shot?.cameraWork);
-export function assertCameraPrompt(scene, cards, prompt, part = 'A') {
+export function assertCameraPrompt(scene, cards, prompt, part = 'A', localized = false) {
     if (!directsCamera(scene, cards))
         return;
     const groups = load('../../skills/storyboard/references/scene-parts.js').sceneParts(scene, cards);
     const ids = groups.find(group => group.letter === part)?.shotIds;
     const members = ids ? cards.filter(card => card.id && ids.includes(card.id)) : cards;
-    assertCameraParagraphs(scene, members, prompt);
+    assertCameraParagraphs(scene, members, prompt, localized);
 }
 /** Compare the physical instructions that will reach each setup, before a provider assigns picture slots. */
 export function cameraDirectionProblem(scene, card, words, incoming = false, shared = false) {
@@ -99,7 +99,7 @@ export function takeCameraProblems(scene, members, direction) {
     }
     return [...new Set(issues)];
 }
-export function assertCameraParagraphs(scene, members, prompt) {
+export function assertCameraParagraphs(scene, members, prompt, localized = false) {
     if (!directsCamera(scene, members))
         return;
     const sections = cameraPromptSections(prompt, members.length, false, true);
@@ -111,7 +111,7 @@ export function assertCameraParagraphs(scene, members, prompt) {
     const script = lines.flat();
     if (members.some(card => card.moments?.length) && /\{[\w-]+\.voice\} guides speaker|in the voice of \{[\w-]+\.voice\}/i.test(prompt)) {
         checkNativeTurns(prompt, turns.flat().map(line => ({ ...line,
-            actingCue: withoutShotClocks(sceneTurnDirection(line.acting, line.tts), script).trim()
+            actingCue: withoutShotClocks(sceneTurnDirection(line.acting, line.tts, localized), script).trim()
         })));
     }
     function spokenWords(words) {

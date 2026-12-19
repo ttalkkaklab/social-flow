@@ -1,3 +1,4 @@
+import {intentKey} from '../dist/viewer-intent.js';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {execFileSync} from 'node:child_process';
@@ -383,7 +384,8 @@ test('board completion never credits a CTA or a plant heard after its payoff',as
   await complete('story',read(['fare','gift']));
   current.STRUCTURE.scenes[0].pictureBeats[0].scenarioEvents=['fare','voice','gift'];
   shot.visual={characters:['courier']};
-  shot.shot={size:'medium'};
+  shot.shot={size:'medium',feel:'Anxiety',info:'There is only one fare.'};
+  shot.shot.directedFor=shot.shot.intentKey=intentKey(shot);
   current.STRUCTURE.scenes[0].render={mode:'generated_video',purpose:'live_action',reason:'A courier speaks.'};
   shot.narration=[{speaker:'courier',delivery:'on_screen',tts:line}];
   reading.observations.push({at:'s0001',role:'setup',text:'One coin.',quote:line});

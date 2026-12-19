@@ -169,11 +169,11 @@ function sheetPlan(files:ReturnType<typeof localSources>,state:State) {
     issues:sheets.issues,destination:binding?{project:binding.project,name:binding.name}:null};
 }
 
-function manifest(input:UnitInput,binding:Binding,state:State,replay?:'registrationOnly'|'previousCast'|'timed'|'legacy') {
+function manifest(input:UnitInput,binding:Binding,state:State,replay?:'previousPrompt'|'registrationOnly'|'previousCast'|'timed'|'legacy') {
   const legacy=replay==='legacy';
   const {episode,sceneNo,part,mode,aspect,resolution,seconds}=input;
   const report=prepareFlow({action:'inspect',episode,sceneNo,part},input.noPreviz===true && (mode==='ingredients' || mode==='frames'),
-    legacy,replay==='timed'||legacy,!!replay && replay!=='registrationOnly');
+    legacy,replay==='timed'||legacy,!!replay && replay!=='previousPrompt' && replay!=='registrationOnly',!!replay);
   const images=new Map<string,Asset>();
   const failures=new Set<string>();
   const visible=new Set<string>();
@@ -182,7 +182,7 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'registrat
   for(const u of report.units) {
     for(const code of u.blockers) failures.add(code);
     for(const shot of 'shots' in u?u.shots:[u]) for(const a of shot.inputs) {
-      if(a.role==='face' && !replay)visible.add(a.owner);
+      if(a.role==='face' && (!replay || replay==='previousPrompt'))visible.add(a.owner);
       if(a.role==='voice') {
         voices.push({owner:a.owner,slot:a.slot,sha256:a.source?.sha256,path:a.source?.path,localOnly:true});
         continue;
@@ -338,7 +338,7 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'registrat
   const hasEnd=mode==='frames' && items.length===2 && items[1]?.uses.some(u=>u.role==='end');
   if(embedded.length)text=(hasEnd
     ? 'Animate directly from Start into End in one continuous real-time take. Only the existing subjects appear; keep their clothing, weapons, and environment unchanged.\n'
-    : single?.authoredAction ? 'Begin on the supplied Start frame and follow the authored rhythm. Keep the existing subjects, clothing, props and environment unchanged.\n'
+    : !replay || single?.authoredAction ? 'Begin on the supplied Start frame and follow the authored rhythm. Keep the existing subjects, clothing, props and environment unchanged.\n'
     : 'Begin on the supplied Start frame and immediately break into dynamic real-time motion. Only the existing subjects appear; keep their clothing, weapons, and environment unchanged.\n')+text;
   else if(hasEnd)text='Animate directly from Start into End in one continuous real-time take.\n'+text;
   if(mode==='ingredients' && prompt) {
@@ -370,7 +370,8 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'registrat
     else {
       failures.delete('pinned_voice_unsupported');
       const lines=spoken.map((t,index)=>{
-        const acting=(t.acting as {direction?:string}|undefined)?.direction;
+        const acting=replay ? (t.acting as {direction?:string}|undefined)?.direction :
+          t.deliveryCue && !text.includes(t.deliveryCue+'\n') ? t.deliveryCue : undefined;
         return [String(index+1),t.speaker,t.kind,acting].filter(Boolean).join(' / ');
       });
       text=['Generate the entire soundtrack natively. Perform only numbered [Line N] dialogue once, in order, in its written language. Leave all other quoted text silent.',
@@ -398,6 +399,8 @@ type Plan=ReturnType<typeof manifest>;
 function recoverPlan(source:UnitInput,binding:Binding,state:State,expected:string) {
   const current=manifest(source,binding,state);
   if (current.manifest===expected) return current;
+  const oldPrompt=manifest(source,binding,state,'previousPrompt');
+  if (oldPrompt.manifest===expected) return oldPrompt;
   const registrationOnly=manifest(source,binding,state,'registrationOnly');
   if(registrationOnly.manifest===expected)return registrationOnly;
   const previous=manifest(source,binding,state,'previousCast');

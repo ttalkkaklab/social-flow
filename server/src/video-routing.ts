@@ -1,3 +1,4 @@
+import {requireDirection} from './viewer-intent.js';
 import type { Board, Finding, Shot } from './storyboard.js';
 import { backgroundAdvice } from './background-action.js';
 import { checkContinuousPrompt, checkOrderedStates, checkShotRun, completeShotDirection, guideHeading, guideLayouts, orderedStates, shotAssignment, shotComposition, staleShotPrompt } from './shot-composition.js';
@@ -869,6 +870,8 @@ function resolvePlanContext(input: PlanInput, proposal?:unknown) {
   if (!proposal) requirePromptHandoff(input.episode);
   // A micro dolly's second composition is cropped from its shot picture here, so every adapter below binds it like a drawn anchor.
   const context = routingContext(input.episode, undefined, input.sceneNo, false, input.part, !proposal, proposal);
+  const saved=context.storedBoard as Board;
+  requireDirection(saved,(saved.SCENES ?? []).filter(c=>c.scene===input.sceneNo && (!context.shotIds?.length || context.shotIds.includes(c.id!))));
   if (shotComposition().composed(context.board)) {
     const board = context.storedBoard as Board;
     const timings = sceneVideoTiming(board,input.episode);
@@ -2928,6 +2931,8 @@ function approvedContext(plan: VideoPlan) {
   if (retired) throw new Error('video_plan_stale: this plan used the retired ' + retired + ' rendering. Plan the scene again; it is sent as one scene-mode request');
   try {
     const context = routingContext(plan.episode, plan.shotId, plan.sceneNo, false, plan.part);
+    const saved=context.storedBoard as Board;
+    requireDirection(saved,(saved.SCENES ?? []).filter(c=>c.scene===plan.sceneNo && (!context.shotIds?.length || context.shotIds.includes(c.id!))));
     // A neighboring cut can change while this shot's own request stays identical.
     if (shotComposition().composed(context.board)) {
       const board = context.storedBoard as Board;

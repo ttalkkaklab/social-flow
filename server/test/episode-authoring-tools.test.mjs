@@ -257,7 +257,6 @@ test('a reviewed v2 proposal writes one shot for multiple story beats with no pe
       {key:'fare',summary:'One bus fare, two riders;',opening:'A coin balances on a fingertip.',scenarioEvents:['fare']},
       {key:'gift',summary:'she pays his, walks home.',opening:'The child closes his hand.',scenarioEvents:['gift']}],
     summary:'She gives her fare to the child.',event:'The child takes the coin.',exitTransition:{transition:'end'}}]});
-  const expectedSha256 = readBoard(dir).sha256;
   const empty = await call('prompt_read',{episode});
   assert.equal(empty.videoPromptScope,'shot');
   assert.deepEqual(empty.videoPrompts,[]);
@@ -269,6 +268,11 @@ test('a reviewed v2 proposal writes one shot for multiple story beats with no pe
     moments:[{id:'palm',beatKey:'fare',visible:'A coin balances on a fingertip.',pictureNeed:'opening'},
       {id:'pass',beatKey:'fare',visible:'The coin lies between their palms.',pictureNeed:'required'},
       {id:'gift',beatKey:'gift',visible:'The child closes his hand.',pictureNeed:'required'}]}];
+  const {scene,summary,feel,info}=draft[0];
+  await assert.rejects(board('storyboard_shot',{shots:draft}),/viewer_intent_required/);
+  await board('storyboard_shot',{shots:[{scene,summary,feel,info,place:'Bus stop'}]});
+  let expectedSha256=readBoard(dir).sha256;
+  draft[0].id=readBoard(dir).win.SCENES[0].id;
   const preview = draft => call('shot_composition_preview',{path:dir,sceneNo:1,expectedSha256,draft});
   const confirm = (shots,proposalId) => board('storyboard_shot',{shots,completeScene:1,expectedSha256,proposalId});
   const schema = TOOLS.find(tool => tool.name === 'storyboard_shot').inputSchema.properties.shots.items.properties;
@@ -285,14 +289,24 @@ test('a reviewed v2 proposal writes one shot for multiple story beats with no pe
   const missingIntent = await preview([{...danger,size:'ws',info:null}]);
   assert.equal(missingIntent.status,'blocked');
   assert.ok(missingIntent.findings.some(f=>f.code==='shot_size_intent'));
+  const choose=async ({id,scene,summary,feel,info})=>{
+    await board('storyboard_shot',{shots:[{id,scene,summary,feel,info,place:'Bus stop'}]});
+    expectedSha256=readBoard(dir).sha256;
+  };
+  assert.equal((await preview([danger])).status,'blocked');
+  await choose(danger);
   const wide = await preview([danger]);
   assert.equal(wide.groups[0].size,'ws');
   assert.match(wide.groups[0].why,/danger/);
+  await choose({...fear,info:'Read her face first.'});
   const close = await preview([{...fear,info:'Read her face first.'}]);
   assert.equal(close.groups[0].size,'cu');
+  await choose({...fear,info:'The danger stays off-screen.'});
   assert.equal((await preview([{...fear,info:'The danger stays off-screen.'}])).groups[0].size,undefined);
+  await choose(danger);
   assert.equal((await preview([{...danger,size:'ms',why:'Keep her gesture.'}])).groups[0].size,'ms');
   await assert.rejects(confirm([{...danger,size:'cu'}],wide.proposalId),/shot_plan_stale/);
+  await choose(draft[0]);
   const proposed = await preview(draft);
   assert.equal(proposed.status,'ready',JSON.stringify(proposed.findings));
   assert.equal(proposed.groups[0].frames,336);
@@ -359,8 +373,8 @@ test('a reviewed v2 proposal writes one shot for multiple story beats with no pe
   await assert.rejects(observe(null),/camera_review_stale/);
   assert.equal((await observe(null,marked.revision)).shots[0].observedReads,undefined);
   assert.equal(readBoard(dir).sha256,before);
-  await icons({feel:null});
-  assert.equal(readBoard(dir).win.SCENES[0].shot.feel,undefined);
+  await assert.rejects(icons({feel:null}),/viewer_intent_required/);
+  assert.equal(readBoard(dir).win.SCENES[0].shot.feel,draft[0].feel);
   assert.equal(readBoard(dir).win.SCENES[0].observedReads,undefined);
 });
 
@@ -370,7 +384,7 @@ test('Canonical storyboard routes hand a reviewed episode to the prompt writer',
     pictureBeats:[{key:'fare',summary:action,opening:'A coin in an open hand.',scenarioEvents:['fare','gift']}],
     summary:'The key drops.',event:'The key drops through the slot.',directionDefaults:{cameraMoves:[]},exitTransition:{transition:'end'},
     videoDirection:{stagedAction:false,openingPositions:[],emotion:'The missing key suggests a visitor.'}}]});
-  await board('storyboard_shot',{shots:[{scene:1,pictureBeat:'fare',place:'Post office',summary:'The key drops through the mail slot.'}]});
+  await board('storyboard_shot',{shots:[{scene:1,pictureBeat:'fare',place:'Post office',summary:'The key drops through the mail slot.',feel:'Unease',info:'Someone has access to the key.'}]});
   await board('shot_characters',{shots:[{id:'s0001',characters:[]}]});
   await board('shot_icons',{shots:[{id:'s0001',size:'cu',angle:'eye',frames:{mode:'first'},
     move:{id:'camera.static',reason:'Keep the key and the slot in view as the key drops.'}}]});
@@ -401,8 +415,8 @@ test('Canonical storyboard routes hand a reviewed episode to the prompt writer',
   await changeExit({transition:'cut'});
   await board('storyboard_scene',{scenes:[{no:2,sequence:'q1',place:'Street',time:'Morning',event:'A visitor arrives.',
     summary:'A visitor arrives.',speakers:[],exitTransition:{transition:'end'}}]});
-  await board('storyboard_shot',{shots:[{scene:2,place:'Street',summary:'The courier approaches.'},
-    {scene:2,place:'Street',summary:'The visitor turns.'}]});
+  await board('storyboard_shot',{shots:[{scene:2,place:'Street',summary:'The courier approaches.',feel:'Anticipation',info:'The courier is early.'},
+    {scene:2,place:'Street',summary:'The visitor turns.',feel:'Doubt',info:'The visitor recognizes him.'}]});
   await board('shot_characters',{shots:[{id:'s0002',characters:[]},{id:'s0003',characters:[]}]});
   const prepare = async () => call('scene_camera_review',{episode,sceneNo:1,action:'prepare'});
   reviewedFixture(episode,readBoard(dir).win,1);
@@ -419,7 +433,7 @@ test('Canonical storyboard routes hand a reviewed episode to the prompt writer',
   const inherited = await prepare();
   assert.equal(inherited.status,'stale');
   assert.equal(inherited.sceneEdit.incoming.direction.cameraPolicy.value,'Hold at wheel height.');
-  const guide = picture => board('storyboard_shot',{shots:[{id:'s0002',scene:2,summary:'The courier approaches.',
+  const guide = picture => board('storyboard_shot',{shots:[{id:'s0002',scene:2,summary:'The courier approaches.',feel:'Anticipation',info:'The courier is early.',
     guideFrames:[{triggers:['opening'],picture}]}]});
   await guide('The courier waits on the left of the frame.');
   reviewedFixture(episode,readBoard(dir).win,1);
@@ -430,7 +444,7 @@ test('Canonical storyboard routes hand a reviewed episode to the prompt writer',
   await changeExit({transition:'jcut',reason:'Hear the bell over the falling key.'});
   const readEdit = () => call('storyboard_read',{path:dir,level:'direction'});
   assert.ok((await readEdit()).sceneExitFindings.some(f=>f.code==='jcut_audio_missing'));
-  await board('storyboard_shot',{shots:[{id:'s0002',scene:2,summary:'The courier approaches.',
+  await board('storyboard_shot',{shots:[{id:'s0002',scene:2,summary:'The courier approaches.',feel:'Anticipation',info:'The courier is early.',
     openingSound:{description:'A bicycle bell rings.',atSeconds:.08}}]});
   assert.equal((await readEdit()).sceneExitFindings.some(f=>f.code==='jcut_audio_missing'),false);
   assert.equal((await readEdit()).sceneExits[0].incoming.openingSound.atSeconds,.08);

@@ -1,3 +1,4 @@
+import {intentKey} from '../dist/viewer-intent.js';
 import action from '../../skills/storyboard/references/action-exchanges.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -32,6 +33,9 @@ function fixture(t) {
     boundaryBefore:{kind:'scene_start',reason:'Establish the case.'},
     moments:states.map((visible,i)=>({id:'m'+i,beatKey:'case',visible,pictureNeed:i?'none':'opening'})),
     videoDirection:{prompt:'Hold a tight insert. One soft click.'}});
+  shot.shot.feel='Suspense';
+  shot.shot.info='The first small movement gives away the outcome.';
+  shot.shot.directedFor=shot.shot.intentKey=intentKey(shot,scene);
   const board = {STORY:{shotVideoVersion:2,language:'en'},STRUCTURE:{scenes:[scene]},SCENES:[shot]};
   writeFileSync(join(dir,'start.png'),image);
   const save = ()=>writeFileSync(file,serializeBoard(board));
@@ -190,6 +194,19 @@ test('prepareFlow reports required non-voiceOnly episode cast for Flow character
   assert.deepEqual(report.requiredCharacters,[{owner:'mina',slot:'mina.face',face:sha(image)}]);
   assert.ok(report.blockers.includes('character_registration_required'));
   assert.ok(report.requires.includes('character_registration'));
+});
+
+test('a conflicting opening crop blocks Flow and localized turn cues survive inspection',t=>{
+  const {shot,run}=fixture(t);
+  shot.shot.size='ms';
+  shot.videoDirection.prompt='Chest up, hold on the sailor.';
+  assert.ok(run().blockers.includes('shot_framing_conflict'));
+  shot.videoDirection.prompt='Mina speaks in the voice of {mina.voice}: "Đợi nhé."';
+  shot.narration=[{speaker:'mina',tts:'Đợi nhé.',delivery:'on_screen',acting:{direction:'작게 속삭인다.',visual:'She lowers her eyes.'}}];
+  const unit=run();
+  assert.ok(!unit.blockers.includes('video_prompt_language'));
+  assert.match(unit.prompt.rendered,/She lowers her eyes. 작게 속삭인다.\nMina speaks/);
+  assert.equal(unit.prompt.rendered.split('Đợi nhé.').length,2);
 });
 
 test('prepareFlow blocks stale angle-dependent opening, guide and prompt evidence while legacy replay stays recoverable', t=>{

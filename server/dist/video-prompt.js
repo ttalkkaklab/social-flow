@@ -205,7 +205,7 @@ function cameraPredicates(prose) {
     }
     return predicates;
 }
-export function sceneVoiceDirection(acting, spoken, legacy = false, requireEnglish = false) {
+export function sceneVoiceDirection(acting, spoken, legacy = false, requireEnglish = false, localized = false) {
     const cues = legacy ? [acting?.vocal || acting?.direction] : [acting?.direction, acting?.vocal];
     const seen = new Set();
     return [...cues, ...(acting?.tags || [])].filter((v) => !!v)
@@ -214,7 +214,7 @@ export function sceneVoiceDirection(acting, spoken, legacy = false, requireEngli
         const key = cue.toLowerCase().replace(/[.!?\s]+$/, '');
         if (!key || seen.has(key))
             return false;
-        if (nonEnglishOutsideQuotes(cue)) {
+        if (!localized && nonEnglishOutsideQuotes(cue)) {
             if (requireEnglish)
                 throw new Error('video_prompt_language: translate the delivery cue "' + cue + '" into English and preserve the spoken line.');
             return false;
@@ -225,9 +225,9 @@ export function sceneVoiceDirection(acting, spoken, legacy = false, requireEngli
 }
 // A speaker can return later in the same take. Put their gesture and pauses
 // beside this occurrence of the line, including on a localized board.
-export function sceneTurnDirection(acting, spoken) {
-    const voice = sceneVoiceDirection(acting, spoken, false, true);
-    const visual = sceneVoiceDirection({ direction: acting?.visual }, spoken, false, true);
+export function sceneTurnDirection(acting, spoken, localized = false) {
+    const voice = sceneVoiceDirection(acting, spoken, false, true, localized);
+    const visual = sceneVoiceDirection({ direction: acting?.visual }, spoken, false, true, localized);
     return [acting?.leadInSeconds && 'Pause before speaking.', visual && visual !== voice && visual, voice,
         acting?.tailOutSeconds && 'Let the reaction play after the line.'].filter(Boolean).join(' ');
 }
@@ -640,7 +640,7 @@ export function sceneShotNotes(card, concise = false, productionOnly = false, un
     return { action: actions.join(' ') || notes.fallback.map(english).find(Boolean) || '', sound: english(notes.sound), blocking,
         end, beats: [...notes.beats, ...notes.motion].map(english).filter(Boolean) };
 }
-export function shotVisualParts(shot, rows, common, end, framing, concise = false) {
+export function shotVisualParts(shot, rows, common, end, framing, concise = false, localized = false) {
     const dir = shotVisualDirection(shot, concise), visual = object(shot.visual), camera = object(visual.camera);
     const expression = expressionWords(shot);
     // Keep an authored opening once if the timeline and structured view describe the identical crop.
@@ -657,7 +657,7 @@ export function shotVisualParts(shot, rows, common, end, framing, concise = fals
         { kind: 'end', text: end && sentence('End on ' + end) }];
     const seen = new Set();
     return parts.filter((part) => typeof part.text === 'string' && Boolean(part.text) &&
-        !nonEnglishOutsideQuotes(part.text) && !seen.has(part.text) && Boolean(seen.add(part.text)));
+        (localized || !nonEnglishOutsideQuotes(part.text)) && !seen.has(part.text) && Boolean(seen.add(part.text)));
 }
 export function shotVisualWords(shot, rows, common, end, framing, concise = false) {
     return shotVisualParts(shot, rows, common, end, framing, concise).map(part => part.text).join(' ');

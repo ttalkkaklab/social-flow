@@ -1,3 +1,4 @@
+import {intentKey,intentMessage} from './viewer-intent.js';
 import { sizeAdvice } from './shot-size.js';
 import { createHash } from 'node:crypto';
 import { closeSync, openSync, readFileSync, readSync, realpathSync, statSync } from 'node:fs';
@@ -508,6 +509,12 @@ export function compositionPreview(board: Board, boardSha256: string, sceneNo: n
       issues.push({level:'bad',code:'shot_size_intent',where:card.id ?? 'new shot '+(index+1),
         what:'Supply feel and info when choosing a size before casting.'});
     if (!video.isGeneratedShot(scene,card)) continue;
+    if (draft) {
+      const prior=stored.find(s=>s.id===card.id);
+      const key=intentKey(card,scene);
+      if (!key || !prior || prior.shot?.intentKey!==key || intentKey(prior,scene)!==key)
+        issues.push({level:'bad',code:'viewer_intent_required',where:card.id ?? 'new shot',what:intentMessage});
+    }
     for (const message of sizeAdvice(card)) issues.push({level:'warn',code:'shot_size_intent',where:card.id ?? 'new shot '+(index+1),what:message});
     issues.push(...landingIssues(card),...observedReadIssues(directory,card,notes[card.id ?? ''],issues));
     const boundary = contract.shotBoundaryFinding(board,card,index,!!draft);
@@ -561,5 +568,6 @@ export function compositionPreview(board: Board, boardSha256: string, sceneNo: n
     findings.some(f => ['shot_time_unknown','shot_path_discontinuous','shot_camera_required'].includes(f.code ?? '')) ? 'needs_direction' : 'ready';
   const proposalId = status === 'ready' ? createHash('sha256').update(JSON.stringify(
     [2,boardSha256,sceneNo,groups,cards])).digest('hex') : null;
-  return {status,proposalId,boardSha256,groups,findings};
+  const missingIntent=issues.some(issue=>issue.code==='viewer_intent_required');
+  return {status,proposalId,boardSha256,groups:missingIntent?[]:groups,findings};
 }
