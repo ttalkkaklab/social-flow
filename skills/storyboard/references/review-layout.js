@@ -24,14 +24,27 @@
   channel.textContent = doc.channelName || doc.channel || '';
   sidebar.appendChild(channel);
   var nav = document.createElement('nav'); nav.setAttribute('aria-label', words('탐색', 'Navigation'));
+  var sbGroup = document.createElement('div'); sbGroup.className = 'review-nav-group';
+  var sbLink = document.createElement('a');
+  sbLink.href = '../../../storyboards/index.html';
+  sbLink.textContent = words('스토리보드', 'Storyboards');
+  sbLink.setAttribute('aria-current', 'page');
+  sbGroup.appendChild(sbLink);
+  var subNav = document.createElement('div'); subNav.className = 'review-subnav';
+  var novelLink = document.createElement('a');
+  novelLink.className = 'review-sublink';
+  novelLink.href = '../../../storyboards/novels/index.html';
+  novelLink.textContent = words('소설', 'Novels');
+  subNav.appendChild(novelLink);
+  sbGroup.appendChild(subNav);
+  nav.appendChild(sbGroup);
   [
-    ['../../../storyboards/index.html', words('스토리보드', 'Storyboards')],
     ['../../../assets/characters/index.html', words('캐릭터 시트', 'Character sheets')],
     ['../../../assets/props/index.html', words('소품 시트', 'Prop sheets')],
     ['../../../assets/locations/index.html', words('배경 시트', 'Background sheets')]
-  ].forEach(function (entry, i) {
+  ].forEach(function (entry) {
     var a = document.createElement('a'); a.href = entry[0]; a.textContent = entry[1];
-    if (!i) a.setAttribute('aria-current', 'page'); nav.appendChild(a);
+    nav.appendChild(a);
   });
   sidebar.appendChild(nav);
   var footer = document.createElement('footer'); footer.textContent = words('로컬 라이브러리', 'Local library'); sidebar.appendChild(footer);

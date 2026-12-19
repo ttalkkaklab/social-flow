@@ -4,7 +4,7 @@
 // Static, offline views of the existing channel data. Reads local files only.
 const fs = require('node:fs');
 const path = require('node:path');
-const { listChannels, listStoryboards, listCharacters, characterDetail, insideReal } = require('./serve.js');
+const { listChannels, listStoryboards, listNovels, listCharacters, characterDetail, insideReal } = require('./serve.js');
 const locations = require('../../storyboard/references/location-assets.js');
 const LOCATION_ASSETS = path.join(__dirname, '../../storyboard/references');
 const MARKER = '<!-- social-flow:review-library:v1 -->';
@@ -72,13 +72,32 @@ function panels(character) {
 }
 function shell({ file, channelDir, channel, title, section, body }) {
   const assets = path.join(channelDir, 'assets', 'review');
-  const nav = [['storyboards', '스토리보드', 'Storyboards', path.join(channelDir, 'storyboards', 'index.html')],
+  const sbTarget = path.join(channelDir, 'storyboards', 'index.html');
+  const novelTarget = path.join(channelDir, 'storyboards', 'novels', 'index.html');
+  const otherNav = [
     ['characters', '캐릭터 시트', 'Character sheets', path.join(channelDir, 'assets', 'characters', 'index.html')],
     ['props', '소품 시트', 'Prop sheets', path.join(channelDir, 'assets', 'props', 'index.html')],
-    ['locations', '배경 시트', 'Background sheets', path.join(channelDir, 'assets', 'locations', 'index.html')]];
+    ['locations', '배경 시트', 'Background sheets', path.join(channelDir, 'assets', 'locations', 'index.html')],
+  ];
+  const sbNav = `<div class="review-nav-group"><a href="${rel(file, sbTarget)}"${section === 'storyboards' ? ' aria-current="page"' : ''}>${t('스토리보드', 'Storyboards')}</a><div class="review-subnav"><a class="review-sublink" href="${rel(file, novelTarget)}"${section === 'novels' ? ' aria-current="page"' : ''}>${t('소설', 'Novels')}</a></div></div>`;
+  const navHtml = sbNav + otherNav.map(([key, ko, en, target]) => `<a href="${rel(file, target)}"${key === section ? ' aria-current="page"' : ''}>${t(ko, en)}</a>`).join('');
   return `<!doctype html>\n${MARKER}\n<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)} · ${esc(channel)}</title><link rel="stylesheet" href="${rel(file, path.join(assets, 'review.css'))}"></head><body class="review-page">
-<a class="review-skip" href="#review-content">${t("본문으로", "Skip to content")}</a><aside class="review-sidebar"><a class="review-brand" href="${rel(file, path.join(channelDir, 'index.html'))}"><img src="${rel(file, path.join(assets, 'ttalkkak-story.svg'))}" width="167" height="50" alt="딸깍스토리 / Ttalkkak Story"></a><div class="review-channel">${esc(channel)}</div><nav aria-label="Navigation">${nav.map(([key, ko, en, target]) => `<a href="${rel(file, target)}"${key === section ? ' aria-current="page"' : ''}>${t(ko, en)}</a>`).join('')}</nav><footer>${t('로컬 라이브러리', 'Local library')}</footer></aside>
+<a class="review-skip" href="#review-content">${t("본문으로", "Skip to content")}</a><aside class="review-sidebar"><a class="review-brand" href="${rel(file, path.join(channelDir, 'index.html'))}"><img src="${rel(file, path.join(assets, 'ttalkkak-story.svg'))}" width="167" height="50" alt="딸깍스토리 / Ttalkkak Story"></a><div class="review-channel">${esc(channel)}</div><nav aria-label="Navigation">${navHtml}</nav><footer>${t('로컬 라이브러리', 'Local library')}</footer></aside>
 <main class="review-main" id="review-content" tabindex="-1"><select class="review-language" data-language aria-label="Language"><option value="ko">한국어</option><option value="en">English</option></select>${body}</main><script src="${rel(file, path.join(assets, 'review.js'))}"></script></body></html>\n`;
+}
+
+function renderNovelProseHtml(markdown) {
+  return String(markdown || '')
+    .replace(/^\uFEFF/, '')
+    .replace(/\r\n?/g, '\n')
+    .split(/\n{2,}/)
+    .map(block => block.trim())
+    .filter(Boolean)
+    .map(block => {
+      if (/^(?:---+|\*\*\*+|___+)$/.test(block)) return '<hr>';
+      return `<p>${esc(block).replace(/\n/g, '<br>')}</p>`;
+    })
+    .join('\n');
 }
 function heading(title, description) { return `<header class="review-header"><h1>${title}</h1><p>${description}</p></header>`; }
 function field(name, value) { return `<div class="review-field"><dt>${name}</dt><dd>${esc(value || '—')}</dd></div>`; }
@@ -223,6 +242,7 @@ function exportChannel(channelDirectory, { check = false, onlyBoard, refreshShel
   if (!channel) throw new Error('Not a channel: ' + dir);
   const chars = listCharacters(root, slug);
   const boards = listStoryboards(root, slug, onlyBoard);
+  const novels = listNovels(root, slug);
   const outputs = new Map();
   const boardAliases = new Map();
   let managedShell;
@@ -302,7 +322,7 @@ function exportChannel(channelDirectory, { check = false, onlyBoard, refreshShel
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, outputs.get(file));
     }
-    return { checkScope: 'template freshness and media diagnostics; visual identity and framing require inspection', visualReview: 'not_reviewed', changed, warnings, contentWarnings, structuralWarnings, characters: chars.length, episodes: channel.storyboards };
+    return { checkScope: 'template freshness and media diagnostics; visual identity and framing require inspection', visualReview: 'not_reviewed', changed, warnings, contentWarnings, structuralWarnings, characters: chars.length, episodes: channel.storyboards, novels: novels.length };
   }
   if (onlyBoard !== undefined) {
     if (!boards.some(board => board.topic === onlyBoard) || path.basename(onlyBoard) !== onlyBoard)
@@ -510,6 +530,52 @@ function exportChannel(channelDirectory, { check = false, onlyBoard, refreshShel
   ].map(([id, ko, en, count]) => `<a href="#${id}" data-format-choice="${id}"${id === 'all' ? ' aria-current="true"' : ''}>${t(ko, en)} (${count})</a>`).join('');
   const formatNav = `<nav class="review-format-nav" aria-label="영상 형식 / Video format">${formatLinks}</nav>`;
   render(boardIndex, 'Storyboards', 'storyboards', heading(t('스토리보드', 'Storyboards'), `${boards.length} ${t('편의 에피소드', 'episodes')}`) + formatNav + searchBox().replace('</div>', filter + '</div>') + `<div class="review-grid review-catalog">${cards}</div><div data-no-results${boards.length ? ' hidden' : ''}>${empty(boards.length ? '검색 조건에 맞는 에피소드가 없습니다.' : '등록된 에피소드가 없습니다.', boards.length ? 'No episodes match your search.' : 'No episodes yet.')}</div>`);
+
+  // Storyboard submenu: Novels catalog + per-novel offline reader views (no raw /files/<channel>/novels/ links).
+  const novelIndex = path.join(dir, 'storyboards', 'novels', 'index.html');
+  let novelCards = '';
+  for (const novel of novels) {
+    const bookDir = path.join(dir, 'novels', novel.slug);
+    const bookFile = path.join(bookDir, 'book.json');
+    const rawBook = read(dir, bookFile);
+    if (!rawBook) continue;
+    let doc;
+    try { doc = JSON.parse(rawBook); } catch { continue; }
+    const detailFile = path.join(dir, 'storyboards', 'novels', novel.slug, 'index.html');
+    const coverRel = doc.cover?.serialPath || doc.cover?.ebookPath || doc.cover?.masterPath || doc.cover?.squarePath || null;
+    let copiedCover = null;
+    if (coverRel && !path.isAbsolute(coverRel) && !coverRel.includes('..')) {
+      const srcCover = path.join(bookDir, coverRel);
+      const ext = path.extname(srcCover).toLowerCase();
+      if (regular(dir, srcCover) && ['.jpg', '.jpeg', '.png', '.webp'].includes(ext)) {
+        copiedCover = path.join(dir, 'storyboards', 'novels', novel.slug, 'cover' + ext);
+        put(copiedCover, fs.readFileSync(srcCover));
+      }
+    }
+    const targetsHtml = (doc.targets || []).map(p => `<span class="novel-pill">${esc(p)}</span>`).join('');
+    const chapters = [...(doc.chapters || [])].sort((a, b) => (a.order || 0) - (b.order || 0));
+    const chapterBlocks = chapters.map((ch, idx) => {
+      const chPath = ch.file && !path.isAbsolute(ch.file) && !ch.file.includes('..') ? path.join(bookDir, ch.file) : null;
+      const bodyText = chPath ? read(dir, chPath) : '';
+      const charsNoSpaces = ch.metrics?.charsNoSpaces || 0;
+      const words = ch.metrics?.words || 0;
+      const noteHtml = ch.authorNote ? `<div class="novel-chapter-note"><strong>${t('작가의 말', "Author's note")}</strong><br>${esc(ch.authorNote)}</div>` : '';
+      return `<details class="ds-card novel-chapter"${idx === 0 ? ' open' : ''}><summary><span>${esc(ch.order || idx + 1)}. ${esc(ch.title || 'Untitled')}</span><span class="novel-chapter-meta">${charsNoSpaces.toLocaleString()} ${t('자(공백제외)', 'chars')} · ${words.toLocaleString()} ${t('단어', 'words')}</span></summary><div class="novel-chapter-body">${bodyText ? renderNovelProseHtml(bodyText) : `<p>${t('본문 파일이 없습니다.', 'Chapter body missing.')}</p>`}${noteHtml}</div></details>`;
+    }).join('');
+    const releaseSummary = doc.latestReleaseId
+      ? `<p>${t('최신 패키지 릴리스', 'Latest release bundle')}: <code>${esc(doc.latestReleaseId)}</code></p>`
+      : `<p>${t('아직 빌드된 EPUB/배포 패키지가 없습니다. /novel로 패키징하세요.', 'No release package built yet. Run novel_package.')}</p>`;
+    const detailBody = `<article class="novel-detail"><a class="review-crumb" href="${rel(detailFile, novelIndex)}">← ${t('소설 목록', 'Novels')}</a>`
+      + `<section class="ds-card novel-hero">${copiedCover ? image(detailFile, copiedCover, novel.title, true) : empty('표지 없음', 'No cover')}<div><h1>${esc(novel.title)}</h1>`
+      + `${doc.metadata?.subtitle ? `<p>${esc(doc.metadata.subtitle)}</p>` : ''}`
+      + `<div class="novel-pills"><span class="novel-pill">${esc(novel.language)}</span><span class="novel-pill">${chapters.length} ${t('화', 'chapters')}</span><span class="novel-pill">${novel.totalCharsNoSpaces.toLocaleString()} ${t('자', 'chars')}</span>${targetsHtml}</div>`
+      + `${doc.metadata?.synopsis ? `<p class="novel-synopsis">${esc(doc.metadata.synopsis)}</p>` : ''}`
+      + `${releaseSummary}</div></section>`
+      + `<section><h2>${t('회차 원고', 'Chapters')}</h2>${chapterBlocks || empty('등록된 회차가 없습니다.', 'No chapters yet.')}</section></article>`;
+    render(detailFile, novel.title, 'novels', detailBody);
+    novelCards += `<article class="review-card ds-card" data-card data-search="${esc((novel.title + ' ' + novel.slug + ' ' + (novel.targets || []).join(' ')).toLocaleLowerCase())}"><a href="${rel(novelIndex, detailFile)}">${copiedCover ? image(novelIndex, copiedCover, novel.title, true) : empty('표지 없음', 'No cover')}<div class="review-card-body"><h2>${esc(novel.title)}</h2><p>${esc(novel.slug)} · ${esc(novel.language)}</p><div class="novel-pills">${targetsHtml}</div><div class="review-status"><span>${chapters.length} ${t('화', 'ch')}</span><span>${novel.totalCharsNoSpaces.toLocaleString()} ${t('자', 'chars')}</span></div></div></a></article>`;
+  }
+  render(novelIndex, 'Novels', 'novels', heading(t('소설', 'Novels'), `${novels.length} ${t('권의 소설', 'novels')} · ${t('스토리보드 에피소드 합본 및 출시 관리', 'Compiled from storyboard episodes')}`) + searchBox() + `<div class="review-grid review-catalog">${novelCards}</div><div data-no-results${novels.length ? ' hidden' : ''}>${empty(novels.length ? '검색 조건에 맞는 소설이 없습니다.' : '등록된 소설이 없습니다. /social-flow:novel 로 에피소드를 묶어보세요.', novels.length ? 'No novels match your search.' : 'No novels yet. Compile episodes with /social-flow:novel.')}</div>`);
   const home = path.join(dir, 'index.html');
   const latest = boards.find(board => outputs.has(path.join(dir, 'storyboards', board.topic, 'index.html')));
   let featured = '';

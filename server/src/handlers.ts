@@ -1,4 +1,5 @@
 import { episodeAuthoringTools, storyboardAliases } from './episode-authoring-tools.js';
+import { NOVEL_ROUTES } from './novel.js';
 import { RESEARCH_ROUTES } from './tools-research.js';
 import { inspectSceneInputContract, SceneInputError } from './scene-video.js';
 import * as tiktok from './tiktok-client.js';
@@ -1699,3 +1700,5 @@ ROUTES.music_catalog = async args => {
 ROUTES.music_plan = async args => text(JSON.stringify(planAceMusic(args), null, 2));
 ROUTES.music_execute = args => executeMusic(args, dispatchMusic, true);
 ROUTES.music_status = async args => (args as { action?: unknown })?.action === 'resume' ? resumeMusic(args) : text(JSON.stringify(musicStatus(args), null, 2));
+
+Object.assign(ROUTES, NOVEL_ROUTES);

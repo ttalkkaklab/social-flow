@@ -77,6 +77,9 @@ const VOLATILE = [
   'skills/produce/references/video-model-selection.md',
   'skills/platform-guide/references/platform-playbook.md',
   'skills/platform-guide/references/safezone-landscape.md',
+  'skills/publish-novel/references/korea-platforms.md',
+  'skills/publish-novel/references/global-platforms.md',
+  'skills/publish-novel/references/amazon-kdp.md',
 ];
 
 const MANIFESTS = [

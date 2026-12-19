@@ -3,6 +3,7 @@ import { episodeAuthoringTools, storyboardAliases } from './episode-authoring-to
 import { RESEARCH_TOOLS } from './tools-research.js';
 import { sceneDefaultsSchema, sceneVideoDirectionSchema, shotCameraWorkInputSchema, shotTimelineSchema, transitionCueSchema } from './msr-opening.js';
 import { TIKTOK_TOOLS } from './tiktok-tools.js';
+import { NOVEL_TOOLS } from './novel.js';
 import { UPSCALE_TOOLS } from './video-upscale.js';
 import { localVoxSchema } from './local-voxcpm2.js';
 import { actionReviewSchema } from './video-routing.js';
@@ -5293,3 +5294,4 @@ for (const tool of TOOLS) {
 }
 TOOLS.push(...UPSCALE_TOOLS);
 TOOLS.push(...TIKTOK_TOOLS);
+TOOLS.push(...NOVEL_TOOLS);
