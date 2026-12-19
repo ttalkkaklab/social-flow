@@ -227,8 +227,9 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
   const files=localSources(episode);
   const loaded=readBoard(path.join(files.directory,'scenes.js'),files.read('scenes.js'));
   const win=loaded.win;
+  // Recover current jobs with the same input filters used at dispatch, even after review receipts expire.
   const report=prepareFlow({action:'inspect',episode,sceneNo,part},input.noPreviz===true,
-    legacy,replay==='timed'||legacy,previous && replay!=='previousPrompt' && replay!=='registrationOnly',previous,!!replay || skipEligibility,loaded);
+    legacy,replay==='timed'||legacy,previous && replay!=='previousPrompt' && replay!=='registrationOnly',previous,!!replay,loaded,skipEligibility);
   const images=new Map<string,Asset>();
   const failures=new Set<string>();
   const visible=new Set<string>();

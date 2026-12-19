@@ -206,7 +206,7 @@ function previewPrompt(card:Shot, scene:Scene, template:string, plan:CameraPlan|
   return {template,nodes,rendered,...(!previousPrompt && card.shot?.coverage?.referenceUse==='continuity'?{continuityOnly:true}:{})};
 }
 
-export function prepareFlow(args:unknown, localBlocking=false, legacy=false, replayTiming=false, previousCast=false, previousPrompt=legacy || replayTiming || previousCast, replay=false, preloaded?:{win:Board; sha256:string}) {
+export function prepareFlow(args:unknown, localBlocking=false, legacy=false, replayTiming=false, previousCast=false, previousPrompt=legacy || replayTiming || previousCast, replay=false, preloaded?:{win:Board; sha256:string}, skipCameraReview=replay) {
   const query = inspect.parse(args);
   const files = localSources(query.episode);
   const file = join(files.directory,'scenes.js');
@@ -337,7 +337,7 @@ export function prepareFlow(args:unknown, localBlocking=false, legacy=false, rep
   }
   const requiredCharacters = episodeCast(files, board);
   const cameraReviews: Array<Omit<SceneCameraReadiness, 'evidenceFiles'>> = [];
-  if (!replay) {
+  if (!skipCameraReview) {
     const mode = (board.PRODUCTION as {mode?:string})?.mode;
     const reviewScenes = new Set<number>();
     if (!['no_video', 'stills_only'].includes(mode ?? '')) {

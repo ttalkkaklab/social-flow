@@ -1035,6 +1035,8 @@ test('Flow enforces ready camera review on new shot sync, draft, generate and ba
 
   // 4. Revise & re-approve, draft/submit, then delete/corrupt the camera review receipt — observe & download STILL recover cleanly!
   shot.shot.angle='eye';
+  // A local preview stays out of both the submitted and recovered input lists.
+  shot.videoDirection.motionReferencePaths=['previz/shot.mp4'];
   writeOnly();
   review('ready','Set explicit eye-level angle and restored approved camera review.');
   const revisedPlan=await call('diff',scope);

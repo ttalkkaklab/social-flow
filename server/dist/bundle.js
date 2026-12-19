@@ -169146,7 +169146,7 @@ function novelChapterWrite(raw) {
       if (idx < 0) throw new Error(`novel_chapter_not_found: ${input2.chapterId}`);
       const target = fresh.chapters[idx];
       const onDisk = readChapterBody(ctx, relDir, target);
-      if (onDisk && input2.expectedSha256 && onDisk.actualSha256 !== input2.expectedSha256) {
+      if (onDisk && onDisk.actualSha256 !== (input2.expectedSha256 ?? target.bodySha256)) {
         throw new Error(`novel_chapter_sha_conflict: chapter on disk was modified (actual ${onDisk.actualSha256})`);
       }
       const absFile2 = assertSafeManagedPath(ctx.workspace, `${relDir}/${target.file}`, "file", { mustExist: false });
@@ -170185,7 +170185,7 @@ function previewPrompt(card, scene, template, plan2, inputs2, turns, blockers, l
   }
   return { template, nodes, rendered, ...!previousPrompt && card.shot?.coverage?.referenceUse === "continuity" ? { continuityOnly: true } : {} };
 }
-function prepareFlow(args, localBlocking = false, legacy = false, replayTiming = false, previousCast = false, previousPrompt = legacy || replayTiming || previousCast, replay = false, preloaded) {
+function prepareFlow(args, localBlocking = false, legacy = false, replayTiming = false, previousCast = false, previousPrompt = legacy || replayTiming || previousCast, replay = false, preloaded, skipCameraReview = replay) {
   const query2 = inspect.parse(args);
   const files3 = localSources(query2.episode);
   const file3 = join27(files3.directory, "scenes.js");
@@ -170337,7 +170337,7 @@ function prepareFlow(args, localBlocking = false, legacy = false, replayTiming =
   }
   const requiredCharacters2 = episodeCast(files3, board);
   const cameraReviews = [];
-  if (!replay) {
+  if (!skipCameraReview) {
     const mode = board.PRODUCTION?.mode;
     const reviewScenes = /* @__PURE__ */ new Set();
     if (!["no_video", "stills_only"].includes(mode ?? "")) {
@@ -170671,8 +170671,9 @@ function manifest(input2, binding, state, replay, skipEligibility = !!replay) {
     replay === "timed" || legacy,
     previous && replay !== "previousPrompt" && replay !== "registrationOnly",
     previous,
-    !!replay || skipEligibility,
-    loaded
+    !!replay,
+    loaded,
+    skipEligibility
   );
   const images = /* @__PURE__ */ new Map();
   const failures = /* @__PURE__ */ new Set();

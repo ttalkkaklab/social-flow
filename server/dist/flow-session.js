@@ -229,7 +229,8 @@ function manifest(input, binding, state, replay, skipEligibility = !!replay) {
     const files = localSources(episode);
     const loaded = readBoard(path.join(files.directory, 'scenes.js'), files.read('scenes.js'));
     const win = loaded.win;
-    const report = prepareFlow({ action: 'inspect', episode, sceneNo, part }, input.noPreviz === true, legacy, replay === 'timed' || legacy, previous && replay !== 'previousPrompt' && replay !== 'registrationOnly', previous, !!replay || skipEligibility, loaded);
+    // Recover current jobs with the same input filters used at dispatch, even after review receipts expire.
+    const report = prepareFlow({ action: 'inspect', episode, sceneNo, part }, input.noPreviz === true, legacy, replay === 'timed' || legacy, previous && replay !== 'previousPrompt' && replay !== 'registrationOnly', previous, !!replay, loaded, skipEligibility);
     const images = new Map();
     const failures = new Set();
     const visible = new Set();
