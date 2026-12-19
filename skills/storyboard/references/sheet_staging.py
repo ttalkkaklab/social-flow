@@ -4,6 +4,7 @@ import math
 import os
 
 import bpy
+import numpy as np
 from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Euler, Matrix, Vector
 
@@ -165,7 +166,7 @@ class SheetStage:
             root.name = 'sheet-prop-' + prop['id']
             self.props[prop['id']] = (root, Vector(model['recipe']['grip']), prop['keys'])
 
-    def apply(self, actors, t, pose, frame=None):
+    def select_pose(self, t, frame=None):
         # A different posed mesh can share a path and hand targets with the opening rig.
         for aid, (marks, variants) in self.poses.items():
             selected = next(key['version'] for key in reversed(marks) if key['at'] <= t + 1e-9)
@@ -176,6 +177,9 @@ class SheetStage:
                     if frame is not None:
                         for attr in ('hide_render', 'hide_viewport'):
                             mesh.keyframe_insert(data_path=attr, frame=frame)
+
+    def apply(self, actors, t, pose, frame=None):
+        self.select_pose(t, frame)
         for target, keys, _, _ in self.hands:
             target.location = sample(keys, t, ['position'])['position']
             if frame is not None:
@@ -376,6 +380,62 @@ class SheetStage:
         self.samples.append({'frame':frame,'camera':camera,'subjects':subjects,'wristErrorMetres':reach,
                              'landmarks':landmarks, 'guides':guides})
 
+    def fit_portrait(self, actors, policy):
+        """Measure the animated meshes before rendering any still or clip."""
+        scene = bpy.context.scene
+        render = scene.render
+        cam = scene.camera
+        meshes = {a['id']: [o for o in actors[a['id']][0].children_recursive if o.type == 'MESH']
+                  for a in policy['actors']}
+        limit = 1 - 2 * policy['margin']
+        scale, lenses, worst = 1., [], None
+        for frame in range(1, scene.frame_end + 1):
+            scene.frame_set(frame)
+            graph = bpy.context.evaluated_depsgraph_get()
+            c = cam.evaluated_get(graph)
+            lenses.append(c.data.lens)
+            matrix = c.calc_matrix_camera(graph, x=render.resolution_x, y=render.resolution_y,
+                                          scale_x=render.pixel_aspect_x, scale_y=render.pixel_aspect_y)
+            projection = matrix @ c.matrix_world.inverted()
+            for actor in policy['actors']:
+                aid = actor['id']
+                peak = 0.
+                for obj in meshes[aid]:
+                    if obj.hide_render:
+                        continue
+                    model = obj.evaluated_get(graph)
+                    vertices = model.data.vertices
+                    if not vertices:
+                        continue
+                    xyz = np.empty(len(vertices)*3, dtype=np.float32)
+                    vertices.foreach_get('co', xyz)
+                    transform = np.array(projection @ model.matrix_world)
+                    points = xyz.reshape(-1, 3) @ transform[:, :3].T + transform[:, 3]
+                    depth = points[:, 3:]
+                    if not np.isfinite(points).all() or depth.min() <= c.data.clip_start or depth.max() >= c.data.clip_end:
+                        raise ValueError(f'blender_camera_direction: {aid} crosses a clipping plane at frame {frame}. Move the camera or restage the actor.')
+                    # Keep vertical crops for waist and chest shots. A wider
+                    # lens can reveal more of the body, so include its full width.
+                    extent = np.abs(points[:, :2 if actor['fullBody'] else 1] / depth)
+                    peak = max(peak, float(extent.max()))
+                if not peak:
+                    raise ValueError(f'blender_camera_direction: missing projected mesh for {aid} at frame {frame}.')
+                if scale * peak > limit:
+                    scale = limit / peak
+                    worst = {'actor': aid, 'frame': frame, 'extent': peak}
+        if scale < .67 or min(lenses)*scale < 10:
+            raise ValueError(f"blender_camera_direction: {worst['actor']} needs too much widening at frame {worst['frame']}. Recenter the camera, move back or mark a deliberate sideCropReason.")
+        # Every frame has a lens key. Changing just the active lens would be
+        # undone by the next frame_set. One factor preserves the zoom ratio.
+        if scale < 1:
+            for frame, lens in enumerate(lenses, 1):
+                cam.data.lens = lens * scale
+                cam.data.keyframe_insert(data_path='lens', frame=frame)
+        self.portrait_fit = {**policy, 'scale': scale, 'limitingSample': worst, 'frames': len(lenses)}
+
     def report(self, out):
         with open(os.path.join(out,'staging.json'),'w',encoding='utf-8') as stream:
-            json.dump({'contacts':self.contacts, 'samples':self.samples}, stream)
+            report = {'contacts':self.contacts, 'samples':self.samples}
+            if hasattr(self, 'portrait_fit'):
+                report['portraitFit'] = self.portrait_fit
+            json.dump(report, stream)

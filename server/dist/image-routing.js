@@ -102,11 +102,17 @@ function bindSelection(tool, input, selection) {
     }
     return args;
 }
-export function planImage(raw) {
+export function planImage(raw, shot) {
     gate('image_plan');
     const input = imagePlanSchema.parse(raw);
     requireReadyProject(input.directory);
     const context = imageContext(input.directory, input.assetId);
+    const names = [input.assetId, input.requestId, input.args.filename, input.args.savePath]
+        .filter((s) => typeof s === 'string').map(s => path.basename(s).match(/^(s[0-9]{4,})(?:$|[-_.])/i)?.[1]?.toLowerCase());
+    if (context.stagedShots?.some(id => names.includes(id)) &&
+        (!shot || input.assetId !== shot.assetId || input.requestId !== shot.requestId ||
+            context.directory !== fs.realpathSync(shot.episode) || routingHash(input.args) !== routingHash(shot.args)))
+        throw new Error('shot_image_required: compose this staged shot with shot_image and its Blender guide');
     const { selection } = context;
     assertSelection('image', selection, input);
     let tool = input.tool;
@@ -229,7 +235,7 @@ function deliverMlxImage(plan) {
     });
     return result;
 }
-export async function executeImage(raw, dispatch) {
+export async function executeImage(raw, dispatch, shot) {
     gate('image_execute');
     const input = imageExecuteSchema.parse(raw);
     requireReadyProject(input.directory);
@@ -257,7 +263,7 @@ export async function executeImage(raw, dispatch) {
     const context = imageContext(directory, plan.assetId);
     if (context.revision !== plan.contextRevision)
         throw new Error('image_plan_stale: selection or authorization changed');
-    const fresh = planImage({ directory, assetId: plan.assetId, requestId: plan.requestId, tool: plan.tool, args: plan.sourceArgs, reserveUsd: plan.quote.reserveUsd });
+    const fresh = planImage({ directory, assetId: plan.assetId, requestId: plan.requestId, tool: plan.tool, args: plan.sourceArgs, reserveUsd: plan.quote.reserveUsd }, shot);
     if (fresh.id !== id)
         throw new Error('image_plan_stale: inputs or contract changed');
     environment(plan.tool);

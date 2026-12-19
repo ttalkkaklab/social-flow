@@ -35,6 +35,7 @@ const cameraKey = z.union([
 ]);
 const handPath = z.object({ side, keys: keys(z.object({ at, position: xyz }).strict()) }).strict();
 const actor = z.object({ id, version,
+    sideCropReason: z.string().trim().min(1).optional().describe('Why this actor may cross a portrait edge, such as a deliberate exit or a foreground shoulder. Other actors keep their margins.'),
     poses: z.array(z.object({ at: z.number().positive().max(1), version }).strict()).max(32).optional()
         .describe('Change to another measured pose sheet for this actor at each marked fraction. Keep a single camera and floor path.'),
     hands: z.array(handPath).max(2).optional(),

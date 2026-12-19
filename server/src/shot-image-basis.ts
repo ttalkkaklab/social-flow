@@ -97,6 +97,34 @@ function pictureBasis(card:Shot,guide:GuideFrame|undefined,state:Record<string,u
     regions:guide?.visibleRegions, framing:guide?.framing})).digest('hex');
 }
 
+type Guide = {path:string;sha256:string};
+type Preview = {
+  start:Guide; middle:Guide; end:Guide; waypoints?:Record<number,Guide>;
+  fingerprint:string; evidenceKey:string; layoutKey:string; sha256?:string;
+  contact?:{portraitFit?:{actors:{id:string}[]}};
+};
+export function stagedPreview(card:Shot) {
+  return card.visual?.stagingPreview as Preview | undefined;
+}
+
+export function stagedPictureKey(card:Shot, frame:string, guideFrame?:number) {
+  if (!guideFrame) return frame;
+  const mark=card.visual?.guideFrames?.[guideFrame-1];
+  return isOpening(mark) ? 'start' : mark?.cameraAnchor==='end' ? 'end' : 'guide-'+guideFrame;
+}
+
+export function stagedGuide(preview:Preview, key:string) {
+  return key==='start' ? preview.start : key==='end' ? preview.end : preview.waypoints?.[Number(key.slice(6))] ?? preview.start;
+}
+
+// Keep guide bytes separate from generated pixels. The reviewer attests to
+// visual quality later, against the digest of the actual video input.
+export function stagedPictureBasis(card:Shot, win:Board, key:string) {
+  const row = key==='end' ? card.visual?.guideFrames?.find(g=>g.cameraAnchor==='end') :
+    key.startsWith('guide-') ? card.visual?.guideFrames?.[Number(key.slice(6))-1] : undefined;
+  return row ? guideImageBasis(card,row,win) : startImageBasis(card,win.FORMAT,sceneImageDirection(win,card));
+}
+
 export function openingImageStale(win: Board, card: Shot, image: string) {
   const scene = win.STRUCTURE?.scenes.find(row => row.no === card.scene);
   const source = Object.values(card.pictureSources ?? {}).find(pin => pin.image === image);

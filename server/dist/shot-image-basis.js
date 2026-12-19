@@ -87,6 +87,25 @@ function pictureBasis(card, guide, state, board) {
         anchor: guide?.cameraAnchor, subjects: guide?.visibleSubjects, hands: guide?.visibleHands,
         regions: guide?.visibleRegions, framing: guide?.framing })).digest('hex');
 }
+export function stagedPreview(card) {
+    return card.visual?.stagingPreview;
+}
+export function stagedPictureKey(card, frame, guideFrame) {
+    if (!guideFrame)
+        return frame;
+    const mark = card.visual?.guideFrames?.[guideFrame - 1];
+    return isOpening(mark) ? 'start' : mark?.cameraAnchor === 'end' ? 'end' : 'guide-' + guideFrame;
+}
+export function stagedGuide(preview, key) {
+    return key === 'start' ? preview.start : key === 'end' ? preview.end : preview.waypoints?.[Number(key.slice(6))] ?? preview.start;
+}
+// Keep guide bytes separate from generated pixels. The reviewer attests to
+// visual quality later, against the digest of the actual video input.
+export function stagedPictureBasis(card, win, key) {
+    const row = key === 'end' ? card.visual?.guideFrames?.find(g => g.cameraAnchor === 'end') :
+        key.startsWith('guide-') ? card.visual?.guideFrames?.[Number(key.slice(6)) - 1] : undefined;
+    return row ? guideImageBasis(card, row, win) : startImageBasis(card, win.FORMAT, sceneImageDirection(win, card));
+}
 export function openingImageStale(win, card, image) {
     const scene = win.STRUCTURE?.scenes.find(row => row.no === card.scene);
     const source = Object.values(card.pictureSources ?? {}).find(pin => pin.image === image);

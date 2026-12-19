@@ -113747,6 +113747,13 @@ var require_location_assets = __commonJS({
         fullBody: !detail && ["fs", "ws", "ls", "els"].includes(frame2) && cast.includes(id5)
       }));
     }
+    function portraitFit(ctx) {
+      const { s: s2, b, camera } = ctx;
+      if (camera.width >= camera.height || ["cu", "choker", "ecu", "reaction", "insert"].includes(s2.shot.size) || s2.shot.cutRole === "insert" || ["detail", "object"].includes(s2.visual?.camera?.view?.subjectType)) return;
+      const opening = s2.visual?.guideFrames?.find((g) => g.cameraAnchor === "start" || g.triggers?.includes("opening"));
+      const actors = openingSubjects(s2).filter(({ id: id5, detail }) => !detail && b.blocking?.actors?.some((a) => a.id === id5) && (!opening?.visibleSubjects || opening.visibleSubjects.includes(id5)) && !b.staging.actors.find((a) => a.id === id5)?.sideCropReason?.trim()).map(({ id: id5, fullBody }) => ({ id: id5, fullBody }));
+      if (actors.length) return { margin: 0.05, actors };
+    }
     function guideFraming(guide, ids2, regions, focus) {
       if (!guide) return;
       if (guide.framing) return guide.framing;
@@ -113870,6 +113877,7 @@ var require_location_assets = __commonJS({
       return digest8({
         ...ctx.b.staging ? {
           staging: ctx.b.staging,
+          portraitFit: portraitFit(ctx),
           openingSubjects: openingSubjects(ctx.s),
           guideSubjects: guideSubjects(ctx),
           action: [
@@ -114080,7 +114088,7 @@ var require_location_assets = __commonJS({
         return ctx.s.visual.stagingPreview;
       }
       const clip2 = needsClip(ctx, clips);
-      const subjects = { openingSubjects: openingSubjects(ctx.s), guideSubjects: guideSubjects(ctx), landmarks: layout.landmarks(ctx) };
+      const subjects = { portraitFit: portraitFit(ctx), openingSubjects: openingSubjects(ctx.s), guideSubjects: guideSubjects(ctx), landmarks: layout.landmarks(ctx) };
       const { camera: keys4, cameraInterpolation, actors, props, pins } = ctx.b.staging;
       const renderKey = digest8({
         version: RENDER_VERSION2,
@@ -114590,6 +114598,12 @@ var require_location_assets = __commonJS({
         const guideImage = anchor === "start" || anchor === "end" ? guide[anchor] : anchor === "via" || pose ? guide.waypoints?.[guideFrame] : void 0;
         if ((anchor || pose) && !guideImage) throw new Error("blender_previz_required: missing camera guide " + guideFrame + " for " + s2.id);
         for (const frame3 of [guide.start, guide.end, ...guideImage ? [guideImage] : []]) if (fileHash2(safe(dir, frame3.path)) !== frame3.sha256) throw new Error("Staged guide changed; render a fresh preview");
+        const fit = guide.contact?.portraitFit;
+        if (portraitFit(ctx)) {
+          if (!fit || !guide.evidenceKey || !(fit.scale >= 0.67 && fit.scale <= 1)) throw new Error("blender_previz_required: restage the portrait camera for " + s2.id);
+          ctx.camera.lensMm *= fit.scale;
+          ctx.camera.end.lensMm *= fit.scale;
+        }
         const screens = layout.projections(s2);
         const conflicts = screens[guideFrame ?? 0]?.conflicts;
         if (conflicts?.length) warnings.push("guide_subject_mismatch: " + s2.id + " " + (guideFrame ? "guide " + guideFrame : "opening") + " shows " + conflicts.join(", ") + " outside the selected subjects. Check the camera crop and visibleSubjects before generating.");
@@ -114956,7 +114970,7 @@ var require_location_assets = __commonJS({
     function detailFilename(topic, id5) {
       return digest8([topic, id5]).slice(0, 24) + ".html";
     }
-    module.exports = { stageAnimatic, requireStoryboardPreviz, reviewAnimatics, detailFilename, panelMatch, screenPeople, screenPlacement, angleCameras, shotCamera, shotViewpoint, shotFrame, locationPrompt, digest: digest8, fileHash: fileHash2, load: load29, build, sheet, sheetView, context: context2, signature, plan: plan2, bind: bind2, render, previz, renderJob, approve, references, receipt, reviewResult, applyCamera, check: check3, preview: preview2, run: run2, saveBoard };
+    module.exports = { renderEvidence, stageAnimatic, requireStoryboardPreviz, reviewAnimatics, detailFilename, panelMatch, screenPeople, screenPlacement, angleCameras, shotCamera, shotViewpoint, shotFrame, locationPrompt, digest: digest8, fileHash: fileHash2, load: load29, build, sheet, sheetView, context: context2, signature, plan: plan2, bind: bind2, render, previz, renderJob, approve, references, receipt, reviewResult, applyCamera, check: check3, preview: preview2, run: run2, saveBoard };
     if (__require.main === module) run2(read3(process.argv[2])).then((r2) => console.log(JSON.stringify(r2, null, 2))).catch((e2) => {
       console.error(e2.message);
       process.exitCode = 1;
@@ -138468,6 +138482,21 @@ function pictureBasis(card, guide, state, board) {
     framing: guide?.framing
   })).digest("hex");
 }
+function stagedPreview(card) {
+  return card.visual?.stagingPreview;
+}
+function stagedPictureKey(card, frame2, guideFrame) {
+  if (!guideFrame) return frame2;
+  const mark = card.visual?.guideFrames?.[guideFrame - 1];
+  return isOpening(mark) ? "start" : mark?.cameraAnchor === "end" ? "end" : "guide-" + guideFrame;
+}
+function stagedGuide(preview2, key) {
+  return key === "start" ? preview2.start : key === "end" ? preview2.end : preview2.waypoints?.[Number(key.slice(6))] ?? preview2.start;
+}
+function stagedPictureBasis(card, win, key) {
+  const row = key === "end" ? card.visual?.guideFrames?.find((g) => g.cameraAnchor === "end") : key.startsWith("guide-") ? card.visual?.guideFrames?.[Number(key.slice(6)) - 1] : void 0;
+  return row ? guideImageBasis(card, row, win) : startImageBasis(card, win.FORMAT, sceneImageDirection(win, card));
+}
 function openingImageStale(win, card, image2) {
   const scene = win.STRUCTURE?.scenes.find((row) => row.no === card.scene);
   const source3 = Object.values(card.pictureSources ?? {}).find((pin) => pin.image === image2);
@@ -145164,7 +145193,7 @@ import * as path19 from "node:path";
 // package.json
 var package_default = {
   name: "@zeans/social-flow-mcp-server",
-  version: "0.136.6",
+  version: "0.136.7",
   license: "Apache-2.0",
   description: "Bundled MCP server for Social Flow. Manage channels, write stories, direct shots, review generated media and publish to YouTube, TikTok, Instagram, Facebook Pages and Threads.",
   type: "module",
@@ -157457,11 +157486,14 @@ function bindSelection2(tool2, input2, selection) {
   }
   return args;
 }
-function planImage(raw) {
+function planImage(raw, shot) {
   gate("image_plan");
   const input2 = imagePlanSchema.parse(raw);
   requireReadyProject(input2.directory);
   const context2 = imageContext(input2.directory, input2.assetId);
+  const names = [input2.assetId, input2.requestId, input2.args.filename, input2.args.savePath].filter((s2) => typeof s2 === "string").map((s2) => path34.basename(s2).match(/^(s[0-9]{4,})(?:$|[-_.])/i)?.[1]?.toLowerCase());
+  if (context2.stagedShots?.some((id5) => names.includes(id5)) && (!shot || input2.assetId !== shot.assetId || input2.requestId !== shot.requestId || context2.directory !== fs22.realpathSync(shot.episode) || routingHash(input2.args) !== routingHash(shot.args)))
+    throw new Error("shot_image_required: compose this staged shot with shot_image and its Blender guide");
   const { selection } = context2;
   assertSelection("image", selection, input2);
   let tool2 = input2.tool;
@@ -157606,7 +157638,7 @@ function deliverMlxImage(plan2) {
   });
   return result2;
 }
-async function executeImage(raw, dispatch) {
+async function executeImage(raw, dispatch, shot) {
   gate("image_execute");
   const input2 = imageExecuteSchema.parse(raw);
   requireReadyProject(input2.directory);
@@ -157629,7 +157661,7 @@ async function executeImage(raw, dispatch) {
   }
   const context2 = imageContext(directory4, plan2.assetId);
   if (context2.revision !== plan2.contextRevision) throw new Error("image_plan_stale: selection or authorization changed");
-  const fresh = planImage({ directory: directory4, assetId: plan2.assetId, requestId: plan2.requestId, tool: plan2.tool, args: plan2.sourceArgs, reserveUsd: plan2.quote.reserveUsd });
+  const fresh = planImage({ directory: directory4, assetId: plan2.assetId, requestId: plan2.requestId, tool: plan2.tool, args: plan2.sourceArgs, reserveUsd: plan2.quote.reserveUsd }, shot);
   if (fresh.id !== id5) throw new Error("image_plan_stale: inputs or contract changed");
   environment(plan2.tool);
   if (context2.authorization === void 0 && plan2.quote.reserveUsd > 0)
@@ -161970,6 +162002,13 @@ function shotImageRequest(args) {
     ...args.guideFrame ? { guideFrame: args.guideFrame } : {},
     ...adoptRole ? { sceneImageRole: adoptRole, sceneNo: card.scene } : {}
   };
+  const preview2 = stagedPreview(card);
+  if (preview2) {
+    const key = stagedPictureKey(card, frame2, args.guideFrame);
+    const expected = stagedGuide(preview2, key);
+    if (!expected || request2.inputs[0] !== resolve11(dirname11(scenesPath(args.path)), expected.path))
+      throw new Error("shot_image_guide_required: attach the current Blender camera image first");
+  }
   if (owner) for (const what of picturePlanAdvice(owner, win))
     request2.warnings.push({ level: "warn", code: "picture_coverage", where: `scene ${owner.no}`, what });
   const continuity = scenarioContinuity(scenesPath(args.path), win);
@@ -162088,9 +162127,12 @@ function buildShotImageRequest(args, win) {
     const staleBeat = args.role && beatImageStatus(shot, owner, args.role, source3) === "stale";
     const opening2 = pictureOpening(shot, owner);
     const face2 = args.faceCharacter ? registeredFace(boardDir, args.faceCharacter) : void 0;
+    const guide2 = stagedPreview(shot)?.[args.frame];
+    const sourceLabel = guide2 ? "Image 2" : "Image 1";
     const prompt2 = [
-      args.sourceCrop ? "Image 1 is already cropped to the required opening composition. Keep its exact frame boundaries and subject scale. Refine image detail and apply the opening action below without widening the view." : args.reframe ? "Reframe Image 1 to the following opening composition. Zoom and crop the subject to these boundaries; the input image supplies identity, clothing, place and light, not the crop or expression." : "Edit Image 1. Change only: " + args.prompt,
-      face2 ? `Image 2 is the registered face of ${args.faceCharacter}. Match that person's facial identity and hair. Image 1 sets the pose, expression, wardrobe, lighting, background and all other people.` : "",
+      guide2 ? "Image 1 sets the camera, frame edges and staged positions. Keep these boundaries in the edited picture." : "",
+      args.sourceCrop ? sourceLabel + " is already cropped to the required opening composition. Keep its exact frame boundaries and subject scale. Refine image detail and apply the opening action below without widening the view." : args.reframe ? "Reframe " + sourceLabel + " to the following opening composition. Zoom and crop the subject to these boundaries; the input image supplies identity, clothing, place and light, not the crop or expression." : "Edit " + sourceLabel + ". Change only: " + args.prompt,
+      face2 ? `Image ${guide2 ? 3 : 2} is the registered face of ${args.faceCharacter}. Match that person's facial identity and hair. ${sourceLabel} sets the pose, expression, wardrobe, lighting, background and all other people.` : "",
       staleBeat && opening2 && !args.reframe ? "Current story evidence for this opening: " + opening2 : "",
       framing ? framing.assemble({ ...framing.frameOptions(shot, "start"), scene: [imageContextWords, args.prompt].filter(Boolean).join(" "), noPerson: !cast.length }).prompt : "",
       args.reframe ? "Preserve the visible subject identity, clothing, environment and rendering style. Apply the authored opening state instead of copying a conflicting state from the input." : "Preserve all other visible details, identities, composition, lighting and rendering style unless the requested change requires otherwise.",
@@ -162100,7 +162142,7 @@ function buildShotImageRequest(args, win) {
     const call3 = imageCall({
       directory: episode,
       assetId: args.id,
-      inputs: face2 ? [input2, resolve11(boardDir, face2)] : [input2],
+      inputs: [...guide2 ? [resolve11(boardDir, guide2.path)] : [], input2, ...face2 ? [resolve11(boardDir, face2)] : []],
       prompt: prompt2,
       width: editWidth,
       height: editHeight,
@@ -162203,6 +162245,7 @@ function buildShotImageRequest(args, win) {
       warnings.push({ level: "warn", where: args.id, what: `scene_composition_reference_missing: make and inspect the opening for ${otherShot.id} before composing its following shots; this request uses the authored staging and available location reference` });
     }
   }
+  const openingLabel = staged && frames2.start ? "Image 2" : "Image 1";
   const lens = set ? `${set.camera.lensMm} mm lens` : "", dutch = plan2.angle === "dutch", guide = set?.renderer === "threejs";
   const composition = set && (args.frame === "start" || set.endCamera) ? [{
     id: `${args.id}-set`,
@@ -162257,7 +162300,7 @@ function buildShotImageRequest(args, win) {
     warnings.push({ level: "warn", where: args.id, what: "reverse_same_background_panel: observers swap but the background panel stays the same; describe or supply the landmarks visible behind the new subject" });
   const sameSide = Boolean(anchor && otherShot && !reverse && !composition.length && samePanel && imageDirections(win, otherShot)?.axis?.value === imageDirections(win, shot)?.axis?.value);
   const mainAnchor = sameSide ? anchor : void 0;
-  const head = args.frame === "end" && frames2.start ? [{ path: frames2.start, purpose: args.role === "scene_end" && !closingSource ? "the opening picture of this scene" : "the opening composition of this shot" }, ...composition] : composition.length ? composition : mainAnchor ? [mainAnchor] : look;
+  const head = args.frame === "end" && frames2.start ? [...staged ? composition : [], { path: frames2.start, purpose: args.role === "scene_end" && !closingSource ? "the opening picture of this scene" : "the opening composition of this shot" }, ...staged ? [] : composition] : composition.length ? composition : mainAnchor ? [mainAnchor] : look;
   const anchorPath = anchor ? resolve11(boardDir, anchor.path) : void 0;
   const supplementalAnchor = anchor && !mainAnchor && !head.some((ref) => resolve11(boardDir, ref.path) === anchorPath) ? [anchor] : [];
   const matches = codexShot ? continuityPictures(win, shot, boardDir, args.guideFrame, args.matchShot) : [];
@@ -162347,7 +162390,7 @@ function buildShotImageRequest(args, win) {
     where: args.id,
     what: `head_count_missing: ${heads.missing.join(", ")} ${heads.missing.length > 1 ? "have" : "has"} no head count on the sheet, so nothing sizes the face panel's head against the headless body \u2014 write it in physical.proportions with character_manage, e.g. "7.5 heads tall"`
   });
-  const lock3 = ambiguousReverse ? "Reverse the camera to look past the new observer toward the named subject. The opening image and location sheet supply room materials and continuity only. Compose the background from the current camera and the landmarks in the shot direction." : mainAnchor ? `Keep ${at2(mainAnchor)}'s physical arrangement and the seating or standing positions that continue into this shot. Reframe them with the authored camera, crop and eyelines. Keep off-screen people out and use this shot\u2019s own opening action and prop state.` : independentEnd ? composition.length ? "Follow the closing camera, framing and final positions in the set render." : "Compose the closing view from the final action, camera direction and scene lighting." : !set ? selected && args.frame === "start" ? `Preserve the selected background's ${plate ? "camera-matched" : backgroundView} directional geography and the spatial relationships of visible landmarks. The authored crop, camera height and subject viewpoint control the output; do not copy the background sheet's wide framing. Landmarks outside that crop stay outside the frame. The character sheets supply appearance and identity only; their panel poses do not constrain this shot.` : view ? `The location and character sheets supply appearance and identity only. Recompose them to the authored ${args.frame === "end" ? "closing" : "opening"} crop and viewpoint; the sheet pose and camera do not constrain this shot.` : "" : args.frame === "end" ? composition.length ? `Use ${at2(composition[0])}'s closing camera, lens, framing and final object and figure positions. Image 1 supplies the look and every identity; its opening camera does not constrain this closing view.` : `Image 1 supplies the opening appearance and identities. Follow the closing camera direction below while preserving the set's world layout.` : `Keep Image 1's camera position, ${lens}${dutch ? "" : ", horizon"} and world layout, and keep every object${set.blocked ? " and figure" : ""} at its world position in Image 1.${set.blocked ? " Its coloured figures mark position, facing and height only; their head size and build are placeholders." : ""} ${guide ? `Image 1 is already framed to the authored crop: keep its framing, headroom and each person's place on screen.${set.placement ? ` ${set.placement}` : ""} ` : "The authored composition below controls the final crop, headroom and subject screen placement. "}${guide ? `Image 1 is a layout guide, not a look: paint its grey blocks as the real place and each figure as the person it marks, and continue the place into the dark area past the set's edge.` : `Paint its plain unpainted surfaces as the real place, and continue the place into any flat dark area past the set's edge.`}` + (dutch && set.camera.rollDeg ? " Preserve the camera roll shown in Image 1." : dutch ? " Image 1 is level; tilt the whole picture to the dutch angle described below." : "") + (look.some((ref) => ordered2.includes(ref)) ? guide ? ` Take the place's materials, colours, light and fixed details from ${at2(look[0])}; its own camera and framing do not apply.` : ` Take only materials, colours and light from ${at2(look[0])}.` : "");
+  const lock3 = ambiguousReverse ? "Reverse the camera to look past the new observer toward the named subject. The opening image and location sheet supply room materials and continuity only. Compose the background from the current camera and the landmarks in the shot direction." : mainAnchor ? `Keep ${at2(mainAnchor)}'s physical arrangement and the seating or standing positions that continue into this shot. Reframe them with the authored camera, crop and eyelines. Keep off-screen people out and use this shot\u2019s own opening action and prop state.` : independentEnd ? composition.length ? "Follow the closing camera, framing and final positions in the set render." : "Compose the closing view from the final action, camera direction and scene lighting." : !set ? selected && args.frame === "start" ? `Preserve the selected background's ${plate ? "camera-matched" : backgroundView} directional geography and the spatial relationships of visible landmarks. The authored crop, camera height and subject viewpoint control the output; do not copy the background sheet's wide framing. Landmarks outside that crop stay outside the frame. The character sheets supply appearance and identity only; their panel poses do not constrain this shot.` : view ? `The location and character sheets supply appearance and identity only. Recompose them to the authored ${args.frame === "end" ? "closing" : "opening"} crop and viewpoint; the sheet pose and camera do not constrain this shot.` : "" : args.frame === "end" ? composition.length ? `Use ${at2(composition[0])}'s closing camera, lens, framing and final object and figure positions. ${openingLabel} supplies the look and every identity. Its opening camera leaves this closing view free.` : `Image 1 supplies the opening appearance and identities. Follow the closing camera direction below while preserving the set's world layout.` : `Keep Image 1's camera position, ${lens}${dutch ? "" : ", horizon"} and world layout, and keep every object${set.blocked ? " and figure" : ""} at its world position in Image 1.${set.blocked ? " Its coloured figures mark position, facing and height only; their head size and build are placeholders." : ""} ${guide ? `Image 1 is already framed to the authored crop: keep its framing, headroom and each person's place on screen.${set.placement ? ` ${set.placement}` : ""} ` : "The authored composition below controls the final crop, headroom and subject screen placement. "}${guide ? `Image 1 is a layout guide, not a look: paint its grey blocks as the real place and each figure as the person it marks, and continue the place into the dark area past the set's edge.` : `Paint its plain unpainted surfaces as the real place, and continue the place into any flat dark area past the set's edge.`}` + (dutch && set.camera.rollDeg ? " Preserve the camera roll shown in Image 1." : dutch ? " Image 1 is level; tilt the whole picture to the dutch angle described below." : "") + (look.some((ref) => ordered2.includes(ref)) ? guide ? ` Take the place's materials, colours, light and fixed details from ${at2(look[0])}; its own camera and framing do not apply.` : ` Take only materials, colours and light from ${at2(look[0])}.` : "");
   const overStagedFrame = stagedOpening;
   const painted = !overStagedFrame ? void 0 : loadFromHere2(join19(REFERENCES_DIR, "staged-frame-prompt.js")).stagedFramePrompt({
     figures: set.figures.map((f3) => f3.gaze && !figures.includes(String(f3.gaze)) ? { ...f3, gaze: void 0 } : f3),
@@ -162382,9 +162425,11 @@ function buildShotImageRequest(args, win) {
     what: `staged_cast_outside: the card of ${args.id} names ${absent.join(", ")}, whom its staged frame shows neither as it opens nor as it closes \u2014 rebind the shot or take them off the card`
   });
   const sheet = packTail ? `Image ${CODEX_IMAGE_REFERENCE_LIMIT} is a reference sheet. Read the individual panels by row and column. The final output is one unified shot image.` : "";
+  const protectedActors = stagedPreview(shot)?.contact?.portraitFit?.actors.map((a) => a.id).filter((id5) => figures.includes(id5));
   const placement = [
     first ? bearingWords(shot.shot?.coverage) : "",
     sheet,
+    first && protectedActors?.length ? "Keep the visible outlines of " + protectedActors.join(" and ") + " at least five percent of the picture width inside both side edges, as in Image 1." : "",
     args.frame === "start" && composition.length && (first || set?.guideImage) ? measured.imageText ?? set?.screenLayout : "",
     placementWords(measured, figures)
   ].filter(Boolean).join(" ");
@@ -162403,7 +162448,7 @@ function buildShotImageRequest(args, win) {
     extras && subjectsAtMark?.length !== 0 ? `Unnamed people in the frame, drawn without a reference: ${extras.replace(/[.\s]+$/, "")}.` : "",
     view ? "Character panels identify the subject; include only the body regions named by the crop. A face reference does not require a face in the output." : "",
     figures.length ? `The face panels give identity only; each expression and gaze comes from the ${args.guideFrame ? "guide" : args.frame === "end" ? "closing" : "opening"} moment described below.` : "",
-    independentEnd ? "Show the final visible state of this scene, including the camera landing and final focus." : args.role === "scene_end" ? `Image 1 is the ${closingSource ? "final shot\u2019s opening composition" : "scene opening"}. Keep continuity of place and light as the final shot reaches its closing state.` : args.frame === "end" ? "This is the last frame of the shot that opens on Image 1: keep its place, light and every identity, applying the planned action, camera landing and final focus." : "",
+    independentEnd ? "Show the final visible state of this scene, including the camera landing and final focus." : args.role === "scene_end" ? `${openingLabel} is the ${closingSource ? "final shot\u2019s opening composition" : "scene opening"}. Keep continuity of place and light as the final shot reaches its closing state.` : args.frame === "end" ? `This is the last frame of the shot that opens on ${openingLabel}. Keep its place, light and every identity, applying the planned action, camera landing and final focus.` : "",
     ...propPictures.unseen,
     body.charAt(0).toUpperCase() + body.slice(1),
     worn ? `Expressions in this frame: ${worn}.` : "",
@@ -162553,7 +162598,7 @@ function guideCheck(boardDir, file3, frame2, id5) {
 }
 function recordShotImage(args, request2) {
   if (!existsSync33(request2.file)) throw new Error("shot_image_output_missing: generate and save the requested output before completing");
-  verifyImageFile(request2.file);
+  const output2 = verifyImageFile(request2.file);
   const { win, st, sha256: sha2565 } = readOutline(args.path);
   if (request2.sourceBasis && request2.sourceBasis !== shotImageSourceBasis(args.path, args.id, request2, win))
     throw new Error("shot_image_request_stale: the shot or asset plan changed after generation was requested; keep the output and plan a new request");
@@ -162568,6 +162613,29 @@ function recordShotImage(args, request2) {
   const rel = relative2(dirname11(scenesPath(args.path)), request2.file);
   const frames2 = { ...visual.frames, [args.frame]: rel };
   const notes = [...request2.warnings];
+  const preview2 = stagedPreview(shots[index]);
+  if (preview2) {
+    const key = stagedPictureKey(shots[index], request2.sceneImageRole === "scene_end" ? "end" : request2.sceneImageRole ? "start" : args.frame, request2.guideFrame);
+    const guide = stagedGuide(preview2, key);
+    if (!guide || request2.inputs[0] !== resolve11(dirname11(scenesPath(args.path)), guide.path) || request2.inputHashes?.[request2.inputs[0]] !== guide.sha256)
+      throw new Error("shot_image_guide_required: replan from the current Blender guide");
+    if ([preview2.start, preview2.middle, preview2.end, ...Object.values(preview2.waypoints ?? {})].some((g) => g?.sha256 === output2.sha256))
+      throw new Error("shot_image_proxy: save the finished image instead of the Blender reference");
+    const card = { ...shots[index], visual: {
+      ...visual,
+      ...request2.location ? { locationId: request2.location } : {},
+      ...request2.bystanders ? { bystanders: request2.bystanders } : {},
+      ...!request2.sceneImageRole && !request2.guideFrame && args.frame === "start" ? { props: request2.props } : {}
+    } };
+    visual.stagedPictures = { ...visual.stagedPictures, [key]: {
+      shotId: args.id,
+      guide: guide.sha256,
+      fingerprint: preview2.fingerprint,
+      image: output2.sha256,
+      basis: stagedPictureBasis(card, win, key)
+    } };
+    shots[index] = { ...shots[index], visual };
+  }
   if (request2.guideFrame) {
     const guideFrames = shots[index].visual?.guideFrames?.slice();
     const target = request2.guideFrame - 1;
@@ -169303,6 +169371,7 @@ var bind = {
 var scope = { sceneNo: external_exports.number().int().positive().optional(), part: external_exports.string().min(1).optional() };
 var unit = { sceneNo: external_exports.number().int().positive(), part: scope.part };
 var modes = {
+  reviewedStart: hex.optional().describe("SHA-256 of the finished opening after comparing its crop, cast and blocking with the Blender guide. Repeat it for sync and draft."),
   storyImages: external_exports.array(hex).min(2).max(5).optional(),
   endFrame: hex.optional(),
   motionApproval: hex.optional(),
@@ -169314,7 +169383,7 @@ var modes = {
     direction: external_exports.string().trim().min(4).max(360).regex(/^[^@"“”\r\n]+$/)
   }).strict()).min(1).max(12).optional(),
   mode: external_exports.enum(["frames", "ingredients"]).default("frames"),
-  aspect: external_exports.enum(["16:9", "9:16"]).default("16:9"),
+  aspect: external_exports.enum(["16:9", "9:16"]).optional(),
   seconds: external_exports.number().int().min(3).max(15).default(4),
   resolution: external_exports.enum(["360p", "720p"]).default("720p")
 };
@@ -169507,16 +169576,57 @@ function sheetPlan(files3, state) {
     destination: binding ? { project: binding.project, name: binding.name } : null
   };
 }
+function checkStagedImages(card, board, files3, items, input2, aspect3, failures) {
+  const preview2 = stagedPreview(card);
+  const pictures = card.visual?.stagedPictures;
+  const staging = card.shot?.location?.staging;
+  if (!staging && !preview2 && !pictures) return;
+  const load29 = createRequire33(import.meta.url);
+  const layout = load29("../../skills/storyboard/references/screen-layout.js");
+  const locations = load29("../../skills/storyboard/references/location-assets.js");
+  if (!staging || !preview2?.start || !preview2.evidenceKey || locations.renderEvidence(preview2) !== preview2.evidenceKey || layout.layoutKey(card, preview2) !== preview2.layoutKey) {
+    failures.add("staged_preview_stale");
+    return;
+  }
+  const raw = new Set([preview2.start, preview2.middle, preview2.end, ...Object.values(preview2.waypoints ?? {})].map((g) => g?.sha256));
+  let reviewed;
+  for (const item of items) {
+    if (raw.has(item.sha256) || item.sha256 === preview2.sha256) failures.add("staged_proxy_input");
+    for (const use of item.uses) {
+      if (use.role !== "start" && use.role !== "end" && use.role !== "guide") continue;
+      const index = Number(use.slot.match(/-guide-([0-9]+)\.image$/)?.[1]);
+      const key = use.role === "guide" ? stagedPictureKey(card, "start", index) : use.role;
+      const pin = pictures?.[key], guide = stagedGuide(preview2, key);
+      try {
+        if (!pin || !guide || pin.shotId !== card.id || pin.fingerprint !== preview2.fingerprint || pin.guide !== guide.sha256 || files3.inspect(guide.path).sha256 !== pin.guide || pin.image !== item.sha256 || pin.basis !== stagedPictureBasis(card, board, key))
+          failures.add("staged_picture_required");
+        const image2 = readImageMetadata(files3.locate(item.path, files3.channel));
+        if (image2.sha256 !== item.sha256 || Math.abs(image2.width / image2.height / (aspect3 === "9:16" ? 9 / 16 : 16 / 9) - 1) > 0.01)
+          failures.add("staged_aspect_mismatch");
+      } catch {
+        failures.add("staged_picture_required");
+      }
+      if (use.role === "end" && input2.endFrame !== item.sha256) failures.add("staged_end_review_required");
+      if (use.role === "start") {
+        if (input2.reviewedStart !== item.sha256) failures.add("staged_start_review_required");
+        else reviewed = item.sha256;
+      }
+    }
+  }
+  if (!reviewed || [...failures].some((code2) => code2.startsWith("staged_"))) return;
+  return reviewed;
+}
 function manifest(input2, binding, state, replay) {
   const legacy = replay === "legacy";
-  const { episode, sceneNo, part, mode, aspect: aspect3, resolution: resolution3, seconds: seconds2 } = input2;
+  const { episode, sceneNo, part, mode, resolution: resolution3, seconds: seconds2 } = input2;
+  const previous = !!replay && replay !== "preI2v";
   const report = prepareFlow(
     { action: "inspect", episode, sceneNo, part },
-    input2.noPreviz === true && (mode === "ingredients" || mode === "frames"),
+    input2.noPreviz === true,
     legacy,
     replay === "timed" || legacy,
-    !!replay && replay !== "previousPrompt" && replay !== "registrationOnly",
-    !!replay
+    previous && replay !== "previousPrompt" && replay !== "registrationOnly",
+    previous
   );
   const images = /* @__PURE__ */ new Map();
   const failures = /* @__PURE__ */ new Set();
@@ -169526,7 +169636,7 @@ function manifest(input2, binding, state, replay) {
   for (const u of report.units) {
     for (const code2 of u.blockers) failures.add(code2);
     for (const shot of "shots" in u ? u.shots : [u]) for (const a of shot.inputs) {
-      if (a.role === "face" && (!replay || replay === "previousPrompt")) visible2.add(a.owner);
+      if (a.role === "face" && (!previous || replay === "previousPrompt")) visible2.add(a.owner);
       if (a.role === "voice") {
         voices.push({ owner: a.owner, slot: a.slot, sha256: a.source?.sha256, path: a.source?.path, localOnly: true });
         continue;
@@ -169546,6 +169656,14 @@ function manifest(input2, binding, state, replay) {
   const registrations = all.flatMap((asset2) => asset2.uses.map((u) => u.role === "reference" ? { ...u, role: references.get(u.slot) ?? u.role } : u).filter((u) => ["face", "outfit", "background", "prop"].includes(u.role)).map(({ owner, role: role2, slot: slot2 }) => ({ owner, role: role2, slot: slot2, sha256: asset2.sha256, id: asset2.id })));
   const files3 = localSources(episode);
   const { win } = readBoard(path39.join(files3.directory, "scenes.js"), files3.read("scenes.js"));
+  if (report.units.length > 1 || first.shotIds.length > 1) {
+    const ids2 = new Set(report.units.flatMap((u) => u.shotIds));
+    if (!replay && win.SCENES?.some((c) => ids2.has(c.id) && (stagedPreview(c) || c.visual?.stagedPictures || c.shot?.location?.staging))) failures.add("staged_single_unit_required");
+  }
+  const episodeAspect = win.FORMAT ? /16x9/.test(String(win.FORMAT)) ? "16:9" : "9:16" : void 0;
+  const aspect3 = input2.aspect ?? (replay ? "16:9" : episodeAspect ?? "16:9");
+  if (!replay && episodeAspect && aspect3 !== episodeAspect) failures.add("staged_aspect_mismatch");
+  const card = first.shotIds.length === 1 && win.SCENES?.find((s2) => s2.id === first.shotIds[0]);
   const castEntries = episodeCast(files3, win, voices.map((v) => v.owner));
   const problemOwners = new Set(castEntries.filter((e2) => e2.problem).map((e2) => e2.owner));
   const turnaroundByOwner = /* @__PURE__ */ new Map();
@@ -169577,7 +169695,6 @@ function manifest(input2, binding, state, replay) {
     }
     return [{ owner, id: row.characterId, name: row.characterName, face: row.sha256 }];
   });
-  if (visible2.size && mode !== "ingredients") failures.add("character_ingredients_required");
   if (visible2.size > 3) failures.add("character_limit_exceeded");
   if (new Set(characters.map((c) => c.id)).size !== characters.length) failures.add("character_id_conflict");
   const characterRefs2 = visible2.size && mode === "ingredients" ? all.filter((a) => a.uses.every((u) => u.role === "face")) : [];
@@ -169625,8 +169742,8 @@ function manifest(input2, binding, state, replay) {
   }
   let promotedEnd;
   if (endFrame) {
-    const candidate2 = items.find((a) => a.sha256 === endFrame && a.uses.every((u) => u.role === "guide") && a.uses.length === 1);
-    if (mode !== "frames" || !input2.noPreviz || clip2 || storyImages || !candidate2)
+    const candidate2 = items.find((a) => a.sha256 === endFrame && a.uses.length === 1 && (a.uses[0].role === "guide" || !replay && card && stagedPreview(card) && a.uses[0].role === "end"));
+    if (mode !== "frames" || !input2.noPreviz && (replay || !card || !stagedPreview(card)) || clip2 || storyImages || !candidate2)
       failures.add("end_frame_mismatch");
     else promotedEnd = { ...candidate2, uses: candidate2.uses.map((u) => ({ ...u, role: "end" })) };
   }
@@ -169639,6 +169756,18 @@ function manifest(input2, binding, state, replay) {
   if (motion?.id && state.motionSeconds?.[motion.sha256] !== seconds2) failures.add("motion_duration_unverified");
   if (motion && mode !== "ingredients") failures.add("motion_ingredients_required");
   if (motion && items.at(-1) !== motion) failures.add("motion_order");
+  const reviewedStart = !replay && card ? checkStagedImages(card, win, files3, items, input2, aspect3, failures) : void 0;
+  if (!replay && input2.reviewedStart && !reviewedStart) failures.add("staged_review_mismatch");
+  if (!replay && card && stagedPreview(card) && !reviewedStart) failures.add("staged_start_review_required");
+  if (visible2.size && mode === "frames") {
+    if (!card || !stagedPreview(card) || replay) failures.add("character_ingredients_required");
+    else if (reviewedStart) {
+      const { entersLater } = createRequire33(import.meta.url)("../../skills/storyboard/references/shot-moments.js");
+      const selected = card.visual?.guideFrames?.find((g) => g.cameraAnchor === "start" || g.triggers?.includes("opening"))?.visibleSubjects;
+      if ([...visible2].some((id5) => entersLater(card, id5) || selected && !selected.includes(id5)))
+        failures.add("character_not_in_start");
+    }
+  }
   const labels = items.map((a, i2) => {
     if (a === motion) return "Video 1 supplies only timing, camera path and body movement. Replace the proxies with the live-action subjects in the images.";
     if (storyImages) return "Image " + (i2 + 1) + " (" + (a.uses.some((u) => u.role === "start") ? "opening" : "continuity anchor") + ")";
@@ -169662,11 +169791,15 @@ function manifest(input2, binding, state, replay) {
     if (speaker) return speaker;
     if (localGuides.some((a) => a.sha256 === node.sha256)) return "";
     if (promotedEnd && node.sha256 === promotedEnd.sha256) return "End";
+    if (reviewedStart && mode === "frames") {
+      const ref = embedded.find((a) => a.sha256 === node.sha256)?.uses.find((u) => u.slot === node.slot);
+      if (ref) return ref.owner;
+    }
     if (mode === "frames" && node.label !== "Start" && node.label !== "End") failures.add("unmapped_reference");
     return node.label;
   }).join("").replace(/\[Storyboard camera\]\s*/g, "").replace(/\s*\[\/Storyboard camera\]/g, "").replace(/ {2,}/g, " ") ?? "";
   const hasEnd = mode === "frames" && items.length === 2 && items[1]?.uses.some((u) => u.role === "end");
-  if (embedded.length) text6 = (hasEnd ? "Animate directly from Start into End in one continuous real-time take. Only the existing subjects appear; keep their clothing, weapons, and environment unchanged.\n" : !replay || single?.authoredAction ? "Begin on the supplied Start frame and follow the authored rhythm. Keep the existing subjects, clothing, props and environment unchanged.\n" : "Begin on the supplied Start frame and immediately break into dynamic real-time motion. Only the existing subjects appear; keep their clothing, weapons, and environment unchanged.\n") + text6;
+  if (embedded.length) text6 = (hasEnd ? "Animate directly from Start into End in one continuous real-time take. Only the existing subjects appear; keep their clothing, weapons, and environment unchanged.\n" : !previous || single?.authoredAction ? "Begin on the supplied Start frame and follow the authored rhythm. Keep the existing subjects, clothing, props and environment unchanged.\n" : "Begin on the supplied Start frame and immediately break into dynamic real-time motion. Only the existing subjects appear; keep their clothing, weapons, and environment unchanged.\n") + text6;
   else if (hasEnd) text6 = "Animate directly from Start into End in one continuous real-time take.\n" + text6;
   if (mode === "ingredients" && prompt) {
     const body = prompt.nodes.map((node) => {
@@ -169698,7 +169831,7 @@ function manifest(input2, binding, state, replay) {
     else {
       failures.delete("pinned_voice_unsupported");
       const lines = spoken.map((t2, index) => {
-        const acting = replay ? t2.acting?.direction : t2.deliveryCue && !text6.includes(t2.deliveryCue + "\n") ? t2.deliveryCue : void 0;
+        const acting = previous ? t2.acting?.direction : t2.deliveryCue && !text6.includes(t2.deliveryCue + "\n") ? t2.deliveryCue : void 0;
         return [String(index + 1), t2.speaker, t2.kind, acting].filter(Boolean).join(" / ");
       });
       text6 = [
@@ -169714,7 +169847,7 @@ function manifest(input2, binding, state, replay) {
   const cast = characters.length ? { characters } : {};
   if (characters.length) text6 = characters.map((c) => c.name + " (" + c.owner + ")").join(" ") + " " + text6;
   const refs = items.map((a, i2) => ({ index: i2 + 1, roles: a.uses.map((u) => u.slot), id: a.id }));
-  const settings = { mode, aspect: aspect3, resolution: resolution3, seconds: seconds2, model: "Omni 1.2 Flash" };
+  const settings = { mode, aspect: aspect3, resolution: resolution3, seconds: seconds2, model: "Omni 1.2 Flash", ...reviewedStart ? { reviewedStart } : {} };
   const revision2 = routingHash({ root: episode, binding, settings, ...cast, ...input2.noPreviz ? { noPreviz: true } : {}, ...endFrame ? { endFrame } : {}, source: report.inspectionSha256, text: text6, ...directions3 ? { directions: directions3 } : {}, ...embedded.length ? { openingContains: input2.openingContains } : {} });
   const plan2 = {
     registrations: required2,
@@ -169749,6 +169882,8 @@ function manifest(input2, binding, state, replay) {
 function recoverPlan(source3, binding, state, expected) {
   const current = manifest(source3, binding, state);
   if (current.manifest === expected) return current;
+  const preI2v = manifest(source3, binding, state, "preI2v");
+  if (preI2v.manifest === expected) return preI2v;
   const oldPrompt = manifest(source3, binding, state, "previousPrompt");
   if (oldPrompt.manifest === expected) return oldPrompt;
   const registrationOnly = manifest(source3, binding, state, "registrationOnly");
@@ -169949,7 +170084,7 @@ async function flowSession(raw, drive = runEgo) {
         const plan4 = input2.sheets ? sheetPlan(files3, state) : manifest(input2, binding, state);
         check2(plan4.manifest === input2.manifest, "manifest_changed");
         if (!input2.sheets) {
-          const missing = plan4.blockers.filter((b) => b.startsWith("character_"));
+          const missing = plan4.blockers.filter((b) => b.startsWith("character_") || b.startsWith("staged_"));
           check2(!missing.length, "blocked: " + missing.join(", "));
         }
         check2(new Set(input2.images).size === input2.images.length && input2.images.every((id5) => plan4.items.some((i2) => i2.sha256 === id5)), "asset_scope");
@@ -170186,6 +170321,7 @@ async function registerFlowTake(job, plan2, files3, target) {
       resultId,
       approval: job.planId,
       ...plan2.characters.length ? { characters: plan2.characters } : {},
+      ...plan2.settings.reviewedStart ? { reviewedStart: plan2.settings.reviewedStart } : {},
       ...plan2.storyImages ? { storyImages: plan2.storyImages } : {},
       ...plan2.endFrame ? { endFrame: plan2.endFrame } : {},
       ...plan2.embedded.length && !plan2.storyImages ? { openingContains: plan2.embedded.map((a) => a.sha256) } : {},
@@ -170733,6 +170869,7 @@ var handPath = external_exports.object({ side: side2, keys: keys3(external_expor
 var actor2 = external_exports.object({
   id: id4,
   version: version2,
+  sideCropReason: external_exports.string().trim().min(1).optional().describe("Why this actor may cross a portrait edge, such as a deliberate exit or a foreground shoulder. Other actors keep their margins."),
   poses: external_exports.array(external_exports.object({ at: external_exports.number().positive().max(1), version: version2 }).strict()).max(32).optional().describe("Change to another measured pose sheet for this actor at each marked fraction. Keep a single camera and floor path."),
   hands: external_exports.array(handPath).max(2).optional(),
   via: external_exports.array(external_exports.object({
@@ -180090,7 +180227,7 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
 
 Use it after shot_icons for every new storyboard image, including Codex host images. Compose with the cast panels, props and place. Set the axis in story_scene. The first shot guides later layouts. Each shot sets its own crop, cast, gaze and action.
 
-For a targeted edit use editExisting:true. To correct a likeness, pass faceCharacter: Image 1 sets the scene and wardrobe, Image 2 the registered face. Other edits use Image 1 alone. preserve names details to keep. Size defaults to the saved frame. Omit location and props.
+For a targeted edit use editExisting:true. On staged shots Image 1 is always the Blender guide, followed by the saved picture. With faceCharacter the registered face follows the picture. preserve names details to keep. Size defaults to the saved frame. Omit location and props.
 To correct a generated start image's crop, set editExisting:true and reframe:true. The saved size, crop and viewpoint are recompiled with prompt as the opening action/correction; dimensions default to the current delivery aspect. Reframe is only for frame:start and never certifies pixels or clears stale evidence.
 If reframing fails, sourceCrop prepares an inspected rectangle as a reference. It must fit the source and match output aspect (image_crop_bounds/image_crop_aspect). Describe action rather than another zoom.
 
@@ -180513,7 +180650,7 @@ TOOLS.push(
   {
     name: "flow_session",
     title: "Manage an explicitly approved Google Flow project and take",
-    description: "Only on explicit authorization for the direct Google Flow route. Use the user-selected Ego Lite profile and one dedicated agent space. Character registration is mandatory first: after bind or create, inspect sheets (requiredCharacters and pendingCharacters), sync each non-voiceOnly episode character face (and current turnaround when present) with sheets:true, and register every required character with character before any Flow image generation, shot sync, draft, video generation, batch, or direct editor work. Shot sync, draft, generate and batch refuse while any episode character is unregistered, even on characterless shots or Frames mode. Inspect sheets locally. Create, bind or replace one project per channel. Check balance. Sync approved picture and silent motion MP4 hashes with images. Motion requires Ingredients and matching duration. Check diff.registrations and sync any missing background or prop sheets before drafting. Repeat diff. Generate one take with confirmDirect, confirmCharge, planId, maxCredits and maxTotalCredits. Or batch approved entries with stable request IDs, manifests and caps. No purchases. Observe, download, status, stop or resume. Never retry an uncertain dispatch. Close only when the user accepts losing the full quote. Use video_status select_take on the returned selectionPlanId after review. Voice samples stay local. For native speech provide approved voiceDirections per speaker and sample hash. Exact voice matching is unavailable. For visible characters require Ingredients and compositionGuide:true. Check diff.characters against every visible actor. Split shots above three. The driver selects registered character entities and verifies IDs and active materials before charging. Frames and openingContains are for shots without visible cast.",
+    description: "Only on explicit authorization for the direct Google Flow route. Use the user-selected Ego Lite profile and one dedicated agent space. Character registration is mandatory first: after bind or create, inspect sheets (requiredCharacters and pendingCharacters), sync each non-voiceOnly episode character face (and current turnaround when present) with sheets:true, and register every required character with character before any Flow image generation, shot sync, draft, video generation, batch, or direct editor work. Shot sync, draft, generate and batch refuse while any episode character is unregistered, even on characterless shots or Frames mode. Inspect sheets locally. Create, bind or replace one project per channel. Check balance. Sync approved picture and silent motion MP4 hashes with images. Motion requires Ingredients and matching duration. Check diff.registrations and sync any missing background or prop sheets before drafting. Repeat diff. Generate one take with confirmDirect, confirmCharge, planId, maxCredits and maxTotalCredits. Or batch approved entries with stable request IDs, manifests and caps. No purchases. Observe, download, status, stop or resume. Never retry an uncertain dispatch. Close only when the user accepts losing the full quote. Use video_status select_take on the returned selectionPlanId after review. Voice samples stay local. For native speech provide approved voiceDirections per speaker and sample hash. Exact voice matching is unavailable. Default to Frames with the finished shot_image Start. On staged shots pass reviewedStart after visual review, openingContains for all included sheets and noPreviz:true. Only explicit Ingredients uses compositionGuide:true. Check diff.characters against every visible actor. Split shots above three. The driver selects registered character entities and verifies IDs and active materials before charging. Stop if the editor cannot keep both the registered Characters and the exact Start.",
     inputSchema: zodToJsonSchema(flowToolSchema, { $refStrategy: "none" }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }
   },
@@ -190376,9 +190513,9 @@ ROUTES.shot_image = async (args) => {
     ...request2.tool ? { tool: request2.tool } : {},
     ...input2.reserveUsd !== void 0 ? { reserveUsd: input2.reserveUsd } : {},
     args: request2.args
-  });
+  }, request2);
   if (plan2.execution === "server") {
-    const result2 = await executeImage({ directory: plan2.directory, planId: plan2.id }, dispatchImage);
+    const result2 = await executeImage({ directory: plan2.directory, planId: plan2.id }, dispatchImage, request2);
     if (result2.isError) return result2;
   }
   if (plan2.execution === "host_handoff") deferShotImage(input2, request2);
@@ -190395,7 +190532,7 @@ ROUTES.shot_image = async (args) => {
     request2.prompt
   ];
   if (plan2.execution === "host_handoff" && request2.warnings.length) lines.push("", "Warnings:", ...request2.warnings.map((w) => `${w.level}: ${w.where}: ${w.what}`));
-  if (plan2.execution === "host_handoff") lines.push("", 'host_handoff: generate this picture with the selected host image tool from the inputs above, in order, and save it to the image path. Then call shot_image with action:"complete", the same path/id/' + (input2.guideFrame ? "guideFrame" : "frame") + ' and requestId:"' + request2.requestId + '"; report the ordered file paths actually attached to the host image call as usedReferenceImages. For Codex use the referenced_image_paths argument from that call. Omit prompt and generation options.');
+  if (plan2.execution === "host_handoff") lines.push("", 'host_handoff: generate this picture with the selected host image tool from the inputs above, in order, and save it to the image path. Then call shot_image with action:"complete", the same path/id/' + (input2.guideFrame ? "guideFrame" : "frame") + ' and requestId:"' + request2.requestId + '"; report the ordered file paths actually attached to the host image call as usedReferenceImages. For Google Flow use Ego Lite, verify Nano Banana at 2K with the board aspect, and inspect the downloaded original against the first guide. Omit prompt and generation options.');
   return text5(lines.join("\n"), r2?.findings.some((f3) => f3.level === "bad") ?? false);
 };
 var musicDispatch = Object.fromEntries(Object.keys(MUSIC_ADAPTERS).map((name2) => [name2, ROUTES[name2]]));
@@ -190415,7 +190552,7 @@ Object.assign(ROUTES, NOVEL_ROUTES);
 // src/index.ts
 import { readFileSync as readFinalRequest } from "node:fs";
 var server = new Server(
-  { name: "social-flow", version: "0.136.6" },
+  { name: "social-flow", version: "0.136.7" },
   { capabilities: { tools: {} }, instructions: SERVER_INSTRUCTIONS }
 );
 server.setRequestHandler(ListToolsRequestSchema, async () => {

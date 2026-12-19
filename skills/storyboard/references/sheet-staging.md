@@ -3,8 +3,30 @@
 Use the bundled `location_manage` tool. The storyboard animatic is a local, silent
 camera and blocking study: stills for a held camera, a clip for a camera that moves.
 Render it as soon as the scene has directed shots, before any shot image.
-Keep the approved sheet panels for identity and appearance. A rendered camera move
-can guide a later model take; inspect the take to see which movement it kept.
+Keep the approved sheet panels for identity and appearance. For I2V the camera move
+stays local. Send the opening PNG to the image model first. Start video from the
+reviewed production image.
+
+## Contents
+
+- [Portrait edges](#portrait-edges)
+- [Build the sheets](#build-the-sheets)
+- [Choose the shot before writing coordinates](#choose-the-shot-before-writing-coordinates)
+- [Bind and play](#bind-and-play)
+
+## Portrait edges
+
+For numeric cameras and `fromShot`, Blender measures the evaluated meshes at
+every frame. The opening cast keeps five percent clearance on each side. Full
+shots also keep top and bottom clearance. Close-ups and inserts keep their
+authored crop. An over-the-shoulder view protects the subject and leaves the
+observer free to cross the edge.
+
+When a person must exit or a shoulder must cross an edge, put the reason in
+that actor's `staging.actors[].sideCropReason`. Inspect the other people as usual.
+Read `contact.portraitFit` for the protected actors, limiting frame and shared
+lens scale. If the correction needs a lens below 10 mm or more than 33 percent
+widening by focal length, recenter, move back or restage and render again.
 
 A shot-video board (`STORY.shotVideoVersion`) has no parts: each scene gets one contact sheet, and a shot's share of the reel is its own `duration`.
 

@@ -580,7 +580,7 @@ test('every shot gets a clip only where the saved video route takes a motion ref
 });
 
 test('sheet rigs, a wrist handover and marked set cameras survive a two-shot storyboard animatic',
-  {skip:!fs.existsSync(blenderBin),timeout:180000},async()=>{
+  {skip:!fs.existsSync(blenderBin),timeout:300000},async()=>{
     const {manageLocation}=await import('../dist/location.js');
     const parent=process.env.SOCIAL_FLOW_LOCATION_TEST_OUTPUT||os.tmpdir();
     fs.mkdirSync(parent,{recursive:true});
@@ -835,11 +835,39 @@ test('sheet rigs, a wrist handover and marked set cameras survive a two-shot sto
       const together=await manageLocation({action:'animatic',board,sceneNo:1});
       const pairOpening=together.shots[1].contact.samples[0].subjects;
       assert.ok(pairOpening.giver.inFrame&&pairOpening.receiver.inFrame);
-      // A room plate, the staged frame and two pairs of portraits force reference packing.
-      const withPlate=readScenes(board);
-      fs.writeFileSync(path.join(directory,'room.png'),png);
-      withPlate.SB_DOC.locations[0].panels={front:'room.png'};
-      L.saveBoard(board,withPlate);
+      assert.equal(together.shots[1].contact.portraitFit,undefined);
+      const withLandscape=readScenes(board),portrait=structuredClone(pair);
+      portrait.FORMAT='shorts-9x16';
+      const vertical=portrait.SCENES[1],scene=portrait.STRUCTURE.scenes[0];
+      portrait.SCENES=[vertical];
+      delete scene.parts;
+      delete scene.directionDefaults;
+      scene.videoDirection={durationSeconds:1,emotion:'Suspense.',openingPositions:[]};
+      vertical.shot.feel='Apprehension';
+      vertical.shot.info='Both hands are on the case.';
+      vertical.shot.directedFor=vertical.shot.intentKey=intentKey(vertical);
+      vertical.shot.location.camera={...m.cameras.wide,width:360,height:640};
+      vertical.shot.location.mustShow=[];
+      vertical.shot.location.staging.camera=[{at:0,fromShot:true}];
+      const auto=L.context(portrait,0,directory).camera;
+      vertical.shot.location.staging.camera=[key(0,auto.position,auto.target,auto.lensMm*1.52)];
+      L.saveBoard(board,portrait);
+      const adjusted=await manageLocation({action:'animatic',board,sceneNo:1});
+      const {portraitFit:fit,samples:measurements}=adjusted.shots[0].contact;
+      assert.deepEqual(fit.actors.map(a=>a.id),['giver','receiver']);
+      assert.ok(fit.scale<1 && fit.scale>=.67,JSON.stringify(fit));
+      assert.ok(Math.abs(fit.scale*fit.limitingSample.extent-.9)<1e-5);
+      assert.equal(fit.frames,24);
+      const staged=readScenes(board),preview=staged.SCENES[0].visual.stagingPreview;
+      const frame=L.shotFrame(staged,0,directory,{manifest:vertical.shot.location.manifest,cast:['giver','receiver'],width:360,height:640});
+      assert.ok(measurements.every(s=>Math.abs(s.camera.lensMm-frame.camera.lensMm)<.001));
+      vertical.shot.location.staging.camera=[{at:0,fromShot:true}];
+      vertical.shot.location.staging.actors[0].sideCropReason='Foreground shoulder crosses the edge.';
+      L.saveBoard(board,portrait);
+      const cropped=await manageLocation({action:'animatic',board,sceneNo:1});
+      assert.deepEqual(cropped.shots[0].contact.portraitFit.actors.map(a=>a.id),['receiver']);
+      assert.notEqual(cropped.shots[0].firstFrame,preview.start.path);
+      L.saveBoard(board,staged);
       for(const id of twoShot.visual.character){
         const folder=path.join(dir,'assets','characters',id),panels={};
         fs.mkdirSync(folder,{recursive:true});
@@ -850,6 +878,23 @@ test('sheet rigs, a wrist handover and marked set cameras survive a two-shot sto
         }
         fs.writeFileSync(path.join(folder,'panels.json'),JSON.stringify({panels}));
       }
+      const shotArgs={path:directory,id:vertical.id,frame:'start',prompt:'Two people exchange the case.'};
+      const planned=shotImageRequest(shotArgs);
+      assert.equal(planned.inputs[0],path.resolve(directory,preview.start.path));
+      assert.match(planned.prompt,/five percent/);
+      fs.copyFileSync(planned.inputs[0],planned.file);
+      assert.throws(()=>recordShotImage(shotArgs,planned),/shot_image_proxy/);
+      execFileSync('ffmpeg',['-v','error','-y','-f','lavfi','-i','testsrc=s=360x640','-frames:v','1',planned.file]);
+      const recorded=recordShotImage(shotArgs,planned);
+      assert.ok(recorded.written,JSON.stringify(recorded.findings.filter(f=>f.level==='bad')));
+      const pin=readScenes(board).SCENES[0].visual.stagedPictures.start;
+      assert.deepEqual([pin.guide,pin.image],[preview.start.sha256,L.fileHash(planned.file)]);
+      L.saveBoard(board,withLandscape);
+      // A room plate, the staged frame and two pairs of portraits force reference packing.
+      const withPlate=readScenes(board);
+      fs.writeFileSync(path.join(directory,'room.png'),png);
+      withPlate.SB_DOC.locations[0].panels={front:'room.png'};
+      L.saveBoard(board,withPlate);
       const togetherPrompt=shotImageRequest({path:directory,id:twoShot.id,frame:'start',prompt:'Two people exchange the case.'}).prompt;
       assert.match(togetherPrompt,/Image 5 is a reference sheet/);
       assert.match(togetherPrompt,/Screen positions from left to right: giver .*facing right.*receiver .*facing left/);

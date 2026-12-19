@@ -27,6 +27,17 @@ function output(args) {
   return { content: [{ type: 'text', text: 'ok' }] };
 }
 
+test('generic image calls cannot replace shot_image for a staged shot or a pending plan',async t=>{
+  const f=fixture(t);
+  const prior=f.plan('s0001-start-v1',{}, {assetId:'s0001'});
+  fs.appendFileSync(path.join(f.dir,'storyboard/scenes.js'),';window.SCENES=[{id:"s0001",shot:{location:{staging:{}}}}]');
+  assert.throws(()=>f.plan('a',{}, {assetId:'s0001'}),/shot_image_required/);
+  assert.throws(()=>f.plan('s0001-shot_reference-v2'),/shot_image_required/);
+  assert.throws(()=>f.plan('b',{filename:'s0001-opening.png'}),/shot_image_required/);
+  await assert.rejects(f.run(prior,()=>assert.fail('dispatched')),/shot_image_required/);
+  assert.doesNotThrow(()=>f.plan('room-front'));
+});
+
 test('recognized sheet images require searched visual evidence and pass the observations to the selected engine', async t => {
   const f = fixture(t), dir = path.join(f.dir, 'storyboard');
   const sheet = { id: 'shop', layout: 'A neon sign above the doorway.', research: 'none' };

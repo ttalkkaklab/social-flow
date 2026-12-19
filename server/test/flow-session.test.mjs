@@ -1,3 +1,6 @@
+import {stagedPictureBasis} from '../dist/shot-image-basis.js';
+import layout from '../../skills/storyboard/references/screen-layout.js';
+import locations from '../../skills/storyboard/references/location-assets.js';
 import {shotVisualParts,sceneTurnDirection,resolvedDirection} from '../dist/video-prompt.js';
 import {intentKey} from '../dist/viewer-intent.js';
 import {test} from 'node:test';
@@ -429,6 +432,53 @@ test('native voice direction keeps the pinned source local and ties speech revie
   assert.ok((await call('diff',settings)).blockers.length);
 });
 
+function stagePicture({dir,board,shot,write}){
+  const digest=file=>createHash('sha256').update(fs.readFileSync(join(dir,file))).digest('hex');
+  fs.copyFileSync(join(dir,'boat.png'),join(dir,'guide.png'));
+  execFileSync('ffmpeg',['-v','error','-y','-f','lavfi','-i','color=red:s=36x64','-frames:v','1',join(dir,'boat.png')]);
+  board.FORMAT='shorts-9x16';
+  shot.shot.render=board.STRUCTURE.scenes[0].render;
+  shot.shot.location={staging:{camera:[{at:0,fromShot:true}]}};
+  const guide={path:'guide.png',sha256:digest('guide.png')};
+  const preview=shot.visual.stagingPreview={start:guide,end:guide,middle:guide,frames:96,fingerprint:hex};
+  preview.evidenceKey=locations.renderEvidence(preview);
+  preview.layoutKey=layout.layoutKey(shot,preview);
+  const pin={shotId:shot.id,guide:guide.sha256,fingerprint:hex,image:digest('boat.png'),basis:stagedPictureBasis(shot,board,'start')};
+  shot.visual.stagedPictures={start:pin};
+  write();
+  return pin;
+}
+
+test('staged Flow uses the reviewed portrait as Start and rejects substitutions before upload',async t=>{
+  const f=await fixture(t),{dir,call,shot,write}=f;
+  const pin=stagePicture(f),settings={...scope,reviewedStart:pin.image};
+  const unreviewed=await call('diff',scope);
+  assert.equal(unreviewed.settings.aspect,'9:16');
+  assert.ok(unreviewed.blockers.includes('staged_start_review_required'));
+  await assert.rejects(call('sync',{...scope,spaceId,rights:true,manifest:unreviewed.manifest,images:[pin.image]}),/staged_start_review_required/);
+  const plan=await call('diff',settings);
+  assert.deepEqual(plan.blockers,[]);
+  assert.deepEqual(plan.items.map(a=>a.sha256),[pin.image]);
+  assert.equal(plan.settings.mode,'frames');
+  assert.notEqual(unreviewed.manifest,plan.manifest);
+  assert.ok((await call('diff',{...settings,aspect:'16:9'})).blockers.includes('staged_aspect_mismatch'));
+  await call('sync',{...settings,spaceId,rights:true,manifest:plan.manifest,images:[pin.image]});
+  assert.equal((await call('draft',{...settings,...request,rights:true,manifest:plan.manifest})).phase,'draft');
+  delete shot.visual.stagedPictures;
+  write();
+  assert.ok((await call('diff',{...settings,mode:'ingredients'})).blockers.includes('staged_picture_required'));
+  shot.visual.stagedPictures={start:pin};
+  shot.shot.location.staging.camera[0].rollDeg=5;
+  write();
+  assert.ok((await call('diff',settings)).blockers.includes('staged_preview_stale'));
+  delete shot.shot.location.staging.camera[0].rollDeg;
+  write();
+  fs.copyFileSync(join(dir,'guide.png'),join(dir,'boat.png'));
+  const swapped=await call('diff',{...scope,reviewedStart:pin.guide});
+  assert.ok(swapped.blockers.includes('staged_proxy_input') && swapped.blockers.includes('staged_aspect_mismatch'));
+  assert.ok(swapped.blockers.includes('staged_picture_required'));
+});
+
 test('Frames accepts only the exact set of sheet revisions incorporated into the opening',async t=>{
   const {dir,call,shot,write,board}=await fixture(t);
   execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=red:s=16x16','-frames:v','1',join(dir,'key.png')]);
@@ -771,7 +821,7 @@ Then A ripple reaches the shore.`;
 });
 
 test('every non-voiceOnly episode character must be registered before shot sync, draft, generate or batch, even on a characterless shot',async t=>{
-  const {episode,dir,call,shot,write,options}=await fixture(t);
+  const f=await fixture(t),{episode,dir,call,shot,write,options}=f;
   const person=join(episode,'../../assets/characters/mina');
   fs.mkdirSync(person,{recursive:true});
   fs.writeFileSync(join(person,'identity.md'),'# Mina');
@@ -842,6 +892,11 @@ test('every non-voiceOnly episode character must be registered before shot sync,
   assert.deepEqual(options.draftCast,detailed.characters);
   await call('generate',{...next,planId:approved.planId,confirmCharge:true,confirmDirect:true,maxCredits:12,maxTotalCredits:12});
   assert.deepEqual(options.generateCast,detailed.characters);
+  const pin=stagePicture(f);
+  const start=await call('diff',{...scope,openingContains:[faceSha],reviewedStart:pin.image});
+  assert.deepEqual(start.blockers,[]);
+  assert.deepEqual(start.characters,detailed.characters);
+  assert.deepEqual(start.items.map(a=>a.sha256),[pin.image]);
 });
 
 test('Flow parity preserves the regular camera and expression clauses and rejects changed intent',async t=>{

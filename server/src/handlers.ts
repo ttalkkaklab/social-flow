@@ -1674,9 +1674,9 @@ ROUTES.shot_image = async args => {
   }
   const request = storyboard.shotImageRequest(input);
   const plan = planImage({ directory: request.episode, assetId: request.assetId, requestId: request.requestId, operation: request.operation,
-    ...(request.tool ? { tool: request.tool } : {}), ...(input.reserveUsd !== undefined ? { reserveUsd: input.reserveUsd } : {}), args: request.args });
+    ...(request.tool ? { tool: request.tool } : {}), ...(input.reserveUsd !== undefined ? { reserveUsd: input.reserveUsd } : {}), args: request.args }, request);
   if (plan.execution === 'server') {
-    const result = await executeImage({ directory: plan.directory, planId: plan.id }, dispatchImage);
+    const result = await executeImage({ directory: plan.directory, planId: plan.id }, dispatchImage, request);
     if (result.isError) return result;
   }
   if (plan.execution === 'host_handoff') storyboard.deferShotImage(input, request);
@@ -1685,7 +1685,7 @@ ROUTES.shot_image = async args => {
   const lines = [r ? storyboard.renderApply(r) : `Pending host request: ${request.requestId}; active frames are unchanged.`, '', `${target} image: ${request.file}`, 'Inputs, in order:',
     ...request.inputs.map((file, i) => `  Image ${i + 1}: ${file}`), '', 'Prompt:', request.prompt];
   if (plan.execution === 'host_handoff' && request.warnings.length) lines.push('', 'Warnings:', ...request.warnings.map(w => `${w.level}: ${w.where}: ${w.what}`));
-  if (plan.execution === 'host_handoff') lines.push('', 'host_handoff: generate this picture with the selected host image tool from the inputs above, in order, and save it to the image path. Then call shot_image with action:"complete", the same path/id/' + (input.guideFrame ? 'guideFrame' : 'frame') + ' and requestId:"' + request.requestId + '"; report the ordered file paths actually attached to the host image call as usedReferenceImages. For Codex use the referenced_image_paths argument from that call. Omit prompt and generation options.');
+  if (plan.execution === 'host_handoff') lines.push('', 'host_handoff: generate this picture with the selected host image tool from the inputs above, in order, and save it to the image path. Then call shot_image with action:"complete", the same path/id/' + (input.guideFrame ? 'guideFrame' : 'frame') + ' and requestId:"' + request.requestId + '"; report the ordered file paths actually attached to the host image call as usedReferenceImages. For Google Flow use Ego Lite, verify Nano Banana at 2K with the board aspect, and inspect the downloaded original against the first guide. Omit prompt and generation options.');
   return text(lines.join('\n'), r?.findings.some((f) => f.level === 'bad') ?? false);
 };
 

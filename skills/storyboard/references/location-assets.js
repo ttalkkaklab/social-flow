@@ -139,6 +139,18 @@ function openingSubjects(s){
     fullBody:!detail&&['fs','ws','ls','els'].includes(frame)&&cast.includes(id)
   }));
 }
+// A portrait must contain the width of the people the opening promises.
+// An observer's shoulder, an insert or a face detail can run out of frame.
+function portraitFit(ctx){
+  const {s,b,camera}=ctx;
+  if(camera.width>=camera.height || ['cu','choker','ecu','reaction','insert'].includes(s.shot.size) ||
+    s.shot.cutRole==='insert' || ['detail','object'].includes(s.visual?.camera?.view?.subjectType))return;
+  const opening=s.visual?.guideFrames?.find(g=>g.cameraAnchor==='start'||g.triggers?.includes('opening'));
+  const actors=openingSubjects(s).filter(({id,detail})=>!detail && b.blocking?.actors?.some(a=>a.id===id)
+    && (!opening?.visibleSubjects || opening.visibleSubjects.includes(id))
+    && !b.staging.actors.find(a=>a.id===id)?.sideCropReason?.trim()).map(({id,fullBody})=>({id,fullBody}));
+  if(actors.length)return {margin:.05,actors};
+}
 // A shot may change scale mid-move. Its opening size cannot describe every marked composition.
 function guideFraming(guide,ids,regions,focus){
   if(!guide)return;
@@ -252,7 +264,7 @@ function guideSubjects(ctx){
   if(!guides.some(g=>g.cameraAnchor==='end') && (route || b.staging.camera.length>1))mark(1,null,route?.end||b.staging.landing,route?.target);
   return guideMarks;
 }
-function signature(ctx){return digest({...(ctx.b.staging?{staging:ctx.b.staging,openingSubjects:openingSubjects(ctx.s),
+function signature(ctx){return digest({...(ctx.b.staging?{staging:ctx.b.staging,portraitFit:portraitFit(ctx),openingSubjects:openingSubjects(ctx.s),
   guideSubjects:guideSubjects(ctx),
   action:[ctx.s.summary,ctx.s.timeline?.action,ctx.s.visual?.action,ctx.s.performance,
     ctx.s.shot?.videoDesign?.before,ctx.s.shot?.videoDesign?.action,ctx.s.shot?.videoDesign?.after,
@@ -383,7 +395,7 @@ function stagingClip(win,index,dir,frames,fps,clips){
     return ctx.s.visual.stagingPreview;
   }
   const clip=needsClip(ctx,clips);
-  const subjects={openingSubjects:openingSubjects(ctx.s),guideSubjects:guideSubjects(ctx),landmarks:layout.landmarks(ctx)};
+  const subjects={portraitFit:portraitFit(ctx),openingSubjects:openingSubjects(ctx.s),guideSubjects:guideSubjects(ctx),landmarks:layout.landmarks(ctx)};
   // What Blender draws from, by content. The card's words, cue and landing are in the fingerprint and not here.
   const {camera:keys,cameraInterpolation,actors,props,pins}=ctx.b.staging;
   const renderKey=digest({version:RENDER_VERSION,staging:{keys,cameraInterpolation,actors,props,pins:pins.map(({kind,id,version,sha256})=>[kind,id,version,sha256])},
@@ -840,6 +852,13 @@ function shotFrame(win,index,dir,{manifest,guideFrame,cast=[],size,angle,width,h
     const guideImage=anchor==='start'||anchor==='end'?guide[anchor]:anchor==='via'||pose?guide.waypoints?.[guideFrame]:undefined;
     if((anchor||pose)&&!guideImage)throw new Error('blender_previz_required: missing camera guide '+guideFrame+' for '+s.id);
     for(const frame of [guide.start,guide.end,...(guideImage?[guideImage]:[])])if(fileHash(safe(dir,frame.path))!==frame.sha256)throw new Error('Staged guide changed; render a fresh preview');
+    // Read the lens Blender actually used, including the common portrait adjustment.
+    const fit=guide.contact?.portraitFit;
+    if(portraitFit(ctx)){
+      if(!fit || !guide.evidenceKey || !(fit.scale>=.67 && fit.scale<=1))throw new Error('blender_previz_required: restage the portrait camera for '+s.id);
+      ctx.camera.lensMm*=fit.scale;
+      ctx.camera.end.lensMm*=fit.scale;
+    }
     const screens=layout.projections(s);
     const conflicts=screens[guideFrame ?? 0]?.conflicts;
     if(conflicts?.length)warnings.push('guide_subject_mismatch: '+s.id+' '+(guideFrame?'guide '+guideFrame:'opening')+
@@ -1081,5 +1100,5 @@ async function run(args,buildProxy){
   return result;
 }
 function detailFilename(topic,id){return digest([topic,id]).slice(0,24)+'.html';}
-module.exports={stageAnimatic,requireStoryboardPreviz,reviewAnimatics,detailFilename,panelMatch,screenPeople,screenPlacement,angleCameras,shotCamera,shotViewpoint,shotFrame,locationPrompt,digest,fileHash,load,build,sheet,sheetView,context,signature,plan,bind,render,previz,renderJob,approve,references,receipt,reviewResult,applyCamera,check,preview,run,saveBoard};
+module.exports={renderEvidence,stageAnimatic,requireStoryboardPreviz,reviewAnimatics,detailFilename,panelMatch,screenPeople,screenPlacement,angleCameras,shotCamera,shotViewpoint,shotFrame,locationPrompt,digest,fileHash,load,build,sheet,sheetView,context,signature,plan,bind,render,previz,renderJob,approve,references,receipt,reviewResult,applyCamera,check,preview,run,saveBoard};
 if(require.main===module)run(read(process.argv[2])).then(r=>console.log(JSON.stringify(r,null,2))).catch(e=>{console.error(e.message);process.exitCode=1;});
