@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { imageMarkBasis, isOpening, openingMark } from './shot-image-direction.js';
+import { routingHash } from './routing-files.js';
 import { shotComposition } from './shot-composition.js';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -86,6 +87,32 @@ function pictureBasis(card, guide, state, board) {
         bystanders: bystandersOf(card), background: visual?.locationId, props: visual?.props,
         anchor: guide?.cameraAnchor, subjects: guide?.visibleSubjects, hands: guide?.visibleHands,
         regions: guide?.visibleRegions, framing: guide?.framing })).digest('hex');
+}
+export function stagedPreview(card) {
+    return card.visual?.stagingPreview;
+}
+export function stagedPictureKey(card, frame, guideFrame) {
+    if (!guideFrame)
+        return frame;
+    const mark = card.visual?.guideFrames?.[guideFrame - 1];
+    return isOpening(mark) ? 'start' : mark?.cameraAnchor === 'end' ? 'end' : 'guide-' + guideFrame;
+}
+export function stagedGuide(preview, key) {
+    return key === 'start' ? preview.start : key === 'end' ? preview.end : preview.waypoints?.[Number(key.slice(6))] ?? preview.start;
+}
+// Keep guide bytes separate from generated pixels. The reviewer attests to
+// visual quality later, against the digest of the actual video input.
+export function stagedPictureBasis(card, win, key) {
+    const row = key === 'end' ? card.visual?.guideFrames?.find(g => g.cameraAnchor === 'end') :
+        key.startsWith('guide-') ? card.visual?.guideFrames?.[Number(key.slice(6)) - 1] : undefined;
+    const scene = win.STRUCTURE?.scenes.find(s => s.no === card.scene);
+    // A scene-level move (including micro.scale) can change the opening lens
+    // even when every authored shot key and the saved guide remain unchanged.
+    const basis = row ? guideImageBasis(card, row, win) : startImageBasis(card, win.FORMAT, sceneImageDirection(win, card));
+    return routingHash({ basis, format: win.FORMAT, scene: card.scene, beat: card.pictureBeat,
+        direction: scene?.directionDefaults, location: scene?.locationId,
+        framing: card.timeline?.framing, characters: card.visual?.characterInputs,
+        selection: card.visual?.guideFrames?.map(g => g.visibleSubjects) });
 }
 export function openingImageStale(win, card, image) {
     const scene = win.STRUCTURE?.scenes.find(row => row.no === card.scene);

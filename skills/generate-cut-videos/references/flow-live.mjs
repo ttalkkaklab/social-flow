@@ -408,7 +408,9 @@ export async function insertCast(page,job) {
 
 export function verifyCast(job,draft) {
   const cast=job.characters ?? [];
-  check(!cast.length || job.mode==='ingredients','character_ingredients_required');
+  const reviewed=job.mode==='frames' && job.reviewedStart && job.items?.[0]?.sha256===job.reviewedStart &&
+    job.items[0].uses?.some(u=>u.role==='start');
+  check(!cast.length || job.mode==='ingredients' || reviewed,'character_ingredients_required');
   check(cast.length<=3,'character_limit_exceeded');
   check(new Set(cast.map(c=>c.id)).size===cast.length &&
     same(draft.mentions ?? [],cast.map(({id,name})=>({id,name}))) &&

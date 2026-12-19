@@ -35,7 +35,7 @@ In this example the short draft adds the rattle of wheels, a skid and a muffled 
 - **Start in the pictured state.** Never ask someone to enter a pose they already hold. Preserve identity and the current object state. Avoid theatrical resets between events.
 Respect an explicitly requested tempo, fixed view or noncontact event. Choose a camera path that reveals the cause and lands on the consequence. Check both silhouettes at the decisive moment. Keep a continuous setup together within the model limit and the 14-second board limit when one uninterrupted run is intended.
 
-Inspect the resolved request, including inherited text, reference order and native dialogue. Keep blocking video and pose guides local unless a signed exception identifies the exact motion file. Ask an independent reader what happened before showing the intended answer. Verify the retained playback at normal speed with and without sound. Hold submission or selection if the account differs from the source or evidence is missing.
+Inspect the resolved request, including inherited text, reference order and native dialogue. Render preview movies only when the user explicitly requests local playback. Never send a preview movie to a video model. Ask an independent reader what happened before showing the intended answer. Verify the retained playback at normal speed with and without sound. Hold submission or selection if the account differs from the source or evidence is missing.
 
 ## Contents
 
@@ -95,8 +95,8 @@ explain a choice. Scene state does not rewrite the baseline character identity.
    compositions for blocking and camera, and a motion clip for timing or movement
    on routes that support it. Make the references agree on identity, wardrobe,
    light and geography. For overlapping characters, location changes or difficult
-   camera movement, consider a simple 3D previsualization of positions and camera.
-   Assign the clip only the role it demonstrates. For an edit of a specific source MP4 on gateway H3, set `videoDirection.sourceVideoPath`. The source guides the performance throughout that edit. Other reference routes can take `motionReferencePaths` for camera movement and timing. On a picture-only route, draw the needed pose from the clip into the composition.
+   camera movement, inspect the staged Blender stills.
+   Use only explicitly supplied footage for motion references. For an edit of a specific source MP4 on gateway H3, set `videoDirection.sourceVideoPath`. The source guides the performance throughout that edit. Other reference routes can take `motionReferencePaths` for camera movement and timing. On a picture-only route, draw the needed pose from the clip into the composition.
 4. Use the same shot fields on every model. In `shot_prompt`, describe the initial
    pose and positions in `start`, the visible change and camera cue in `action`,
    the resulting pose or continuing motion in `end`, and the sound at its visible
@@ -155,7 +155,7 @@ Use these cases to check the workflow:
 | Case | Expected evidence |
 | --- | --- |
 | The two-robot example on gateway H3 | The compiled prompt has both starting positions, the flash and the retreat, then the look back. The plan uses one scene duration and untimed composition guides. |
-| A location change with a previs clip | The next view re-establishes the characters against a landmark. The plan identifies the clip's motion or camera role if the selected route can send it. |
+| A location change | The next view re-establishes the characters against a landmark. Check the staging sheet and describe the move in words. |
 | A returned take swaps the characters at a cut | Review names the first affected cut, proposes a repair for the affected interval and checks the adjoining cut after repair. |
 
 ### Tracking a story beat
@@ -328,7 +328,7 @@ check that the submitted shot describes one event.
 
 The action rows name what a planner asks for, not what a model guarantees. A `first_last` frame
 plan pins the landing of a crash zoom, a blast pushback, a drone dive or a hero landing with its
-end image. A previz steers a path only on an adapter that takes a reference clip. Speed ramp and
+end image. Describe the path in the video prompt. Speed ramp and
 impact shake reach the model as prompt sentences alone, so inspect the clip. When a relay one-take
 does not come back in one piece, split it into shots and join them with a `whip:` transition,
 which is an edit operation and not the camera's whip pan.

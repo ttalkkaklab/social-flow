@@ -68,11 +68,9 @@ voice reference; their existing clips stay reusable through `visual.reuse`.
 - For authored effects, [model-aware effects](video-sound.md) overrides the silent defaults below. Preserve the source soundtrack only when selected; pinned external speech uses post effects.
 - **A motion background without source-audio intent (`visual.video`)** — the builder lays
   down the video track only and **throws the clip's sound away**, so it is generated with
-  `generateAudio: false`. On Seedance that is `seedance_reference` (an optional previz as
-  `referenceVideoPaths`, the still as `Image 1`, `requiredSeconds` = the length that scene
-  actually uses, clamped to the model floor · the 2.x grade and resolution on the individual
-  cut) (storyboard blender-previz.md §6, previz optional), or `seedance_img2video` with a
-  `frame_and_prompt` previz and no reference arrays.
+  `generateAudio: false` for silent backgrounds only. Use the finished image as Start
+  on `seedance_img2video`. Keep preview movies local. Set `requiredSeconds` to the
+  actual scene length, clamped to the model floor.
   Different cuts may use different models and resolutions.
   For complex-motion, reference, or fixed-voice cuts, apply video-model-selection §Seedance
   per-cut selection and use the resolved forecast generation arguments; never reset an
@@ -199,9 +197,8 @@ generated cover. These three are generated only when the episode has that kind o
   ceiling)**: animate that scene's `visual.bg` PNG and save it as
   **`.work/motion/motion-i<scene index>.mp4`**.
   **The saved video model makes it with its audio off** (`generateAudio: false` · `requiredSeconds`
-  = the length that scene uses · the saved grade and resolution in `PRODUCTION.videoModel`; on
-  `seedance_reference` an optional previz clip rides as the reference, on image-to-video, a host
-  tool or ASTRA the previz is `frame_and_prompt` advice). Without the saved model's key the cut waits
+  = the length that scene uses · the saved grade and resolution in `PRODUCTION.videoModel`).
+  Use the finished image for I2V. Without the saved model's key the cut waits
   for it. On a generation request, pass the current scene to `video_plan` and review its motion, closing state and audio settings before approval.
   When native sound goes unused in the build (§6's assembly lays down the video track only), the audio
   instruction is optional. **Make exactly what the storyboard has** — the selected ratio band and

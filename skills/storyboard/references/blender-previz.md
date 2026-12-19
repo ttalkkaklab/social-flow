@@ -1,4 +1,4 @@
-# 3D previz — camera, blocking and body timing as numbers, before any video call
+# Local 3D preview movies on request
 
 For recurring spaces and cross-shot blocking on a Blender project, use the shared location
 workflow first (storyboard SKILL.md §4, [location-assets.md](location-assets.md)).
@@ -8,20 +8,11 @@ location source images. It avoids independently rebuilding the room for each cut
 The bridge below remains the articulated acting path; its output should be compared
 with the bound location references. A standalone clip does not certify cross-shot geography.
 
-**A `generated_video` cut may be pre-rendered in 3D first** — the previz is optional (owner
-decision 2026-10-18): a Blender previz through the bridge tools below, or a three.js previz
-through `previz-template.html` (§6.5) where Blender is not installed. It helps most when the
-video model takes a reference clip (Seedance 2.x `reference_video`); on a host video tool that takes no clip
-(`frame_and_prompt`) it shapes the still and the numbers in the
-prompt as advice (§6.7). No checker refuses a generated cut without `visual.video.previz`.
-Imported clips (`visual.reuse`), stock
-footage, recordings and the outro carry none, and neither do b-roll (`type:"broll"`) and speech
-clips (`visual.clip`): the reference route is a motion-background (`visual.video`) route. The renderer comes from
-`.social-flow/models.json` `production.previzRenderer` (`PRODUCTION.previz`,
-`selection.kind:'standing'`); when nothing is saved the author picks one and records it as an
-assistant decision. The video model is the saved directory selection (`PRODUCTION.videoModel`,
-production-mode.md §Renderer and video model); every rendered shot's `previz.renderer` matches
-the recorded renderer. Each cut may select its own `video.model` and resolution under the recorded plan.
+Render preview movies only when the user explicitly requests local playback. Never send a preview movie to a video model.
+
+Use [sheet staging](sheet-staging.md) for all normal storyboard work. The contact sheet
+and the image model's composition PNGs require no movie. A saved renderer only selects
+how to produce a requested preview. The bridge steps below apply to that request.
 
 Seven MCP tools drive the Blender installed on this machine the way the Higgsfield Bridge
 drives it for ChatGPT, without a relay, an add-on or a GUI: `blender_scene_read`,
@@ -33,9 +24,8 @@ Workbench previz well under a minute.
 
 The point of a previz is what a prompt cannot hold. "Low angle beside the wheel" is 15° to
 one model and 30° to another; a storyboard has two axes and no depth. A previz says the
-camera is at (1.5, -2.5, 0.6), looks at (0.3, -0.3, 1.2), 35 mm, and gets there by frame 72
-— and a video model that takes a reference clip follows those numbers instead of guessing —
-Seedance 2.x does, through `seedance_reference`'s `referenceVideoPaths` (§6).
+camera is at (1.5, -2.5, 0.6), looks at (0.3, -0.3, 1.2), uses 35 mm and arrives at frame 72.
+Check these numbers locally and describe the movement in the video prompt.
 Since 0.66.0 a person in the previz is a jointed mannequin, so a cut whose content is the
 body — a dance, a fall, a gesture — carries its timing the same way: which count the arm
 goes up, when the knee bends, how far the lean goes.
@@ -47,10 +37,8 @@ goes up, when the knee bends, how far the lean goes.
 - [3. What each tool does](#3-what-each-tool-does)
 - [4. Posing a person by channel](#4-posing-a-person-by-channel)
 - [5. Motion capture onto the mannequin](#5-motion-capture-onto-the-mannequin)
-- [6. Hand-off to generation — the previz is Video 1](#6-hand-off-to-generation)
-  - [6.5 The three.js previz](#65-the-threejs-previz)
-  - [6.6 The first frame becomes the still](#66-the-first-frame-becomes-the-still)
-  - [6.7 A host video tool that takes no clip](#67-a-host-video-tool-that-takes-no-clip)
+- [6. Local review](#6-local-review)
+  - [The three.js previz](#the-threejs-previz)
 - [7. Traps](#7-traps)
 
 ## 1. Conversation shape
@@ -73,7 +61,7 @@ goes up, when the knee bends, how far the lean goes.
    head ended up, so the next call can be a correction in numbers.
 6. **Render and look.** `blender_render_previz` writes an H.264 mp4 plus first, middle and
    last frame PNGs; the stills carry the frame number, camera and lens stamped in the corner
-   and the mp4 stays clean, because the mp4 is what generation receives (§6). Open the
+   and the MP4 stays clean for local playback. Open the
    stills. Then iterate.
 
 Iterate in numbers, never in adverbs. "More dynamic" means nothing to a coordinate; "camera
@@ -207,155 +195,19 @@ What the mannequin loses: fingers, the face, the twist of a limb about its own l
 cylinder has none to show), and a source hand or foot whose end site has no length (that
 bone holds its rest pose relative to the parent — the reply lists it under unmatched).
 
-## 6. Hand-off to generation
+## 6. Local review
 
-The previz clip goes to the video model as a reference video. Seedance 2.x takes one
-(`role: reference_video`), and its 2.5 prompt guide documents exactly this use under the
-name **3D clay-model reference**: a coarse, textureless render supplies camera movement, shot
-rhythm, subject trajectory and blocking, and the model renders it in the target look. The
-plugin wires it as `seedance_reference` → `referenceVideoPaths`. A host video tool takes no
-clip (§6.7).
+After an explicit request, keep the clip and its hash in the local review record.
+The storyboard can retain `visual.video.previz` with `handoff: "local"`. Older
+handoff values carry no permission to attach a movie. Do not copy a preview
+into a motion reference, source edit, continuation, URL or uploaded asset.
 
-What travels on which channel is still split, and nothing is asked of a channel that cannot
-carry it:
+For image generation, pass the shot's current staged PNG as the first composition
+reference. Compare the finished image at the episode aspect with the intended
+framing. Use that reviewed image as Start. Describe the action and camera in
+words. Compare playback with the opening and landing and check the frame edges.
 
-| channel | carries |
-|---|---|
-| **previz clip** (`Video 1`) | camera path, lens, timing, where each subject stands and how large it is in frame, what passes what, in which order — and, for a person, the body's timing |
-| **source still** (`Image 1`) | the composition in the chosen visual style — "Image 1 is the first frame" |
-| **character sheets** (`Image 2…`) | face, clothing, props, every look-related fact |
-| **prompt** | the acting the mannequin cannot show, the environment, materials and lighting, and which coloured model is which character |
-
-One vendor rule shapes the whole hand-off: first-frame mode and the reference lane are
-**mutually exclusive**, so a previz cut cannot also pin `first_frame`. The still rides as a
-reference image instead, which the vendor says lands "similar, not identical". That is the
-trade: exact camera and timing from the clip, a close first frame from the still.
-
-### 6.1 Rendering the clip for the model
-
-- **Frame-aligned duration matching the selected model.** For integer-second models,
-  use the supported billed length (2.0: 4–15 s). Frame-count models may use fractional
-  seconds, such as LTX 145 frames / 24 fps. Render that exact positive frame count —
-  `frameEnd = round(fps × seconds)`
-  — and the route refuses a mismatch. Practitioners keep a previz-guided move to 3–8 s and
-  one camera move per shot. One idea per move: the camera moves or the subject moves, both
-  only when the cut needs both — a 12 s clip with a dolly, a walk and a pan made the model pick
-  a random part each take, a 6 s dolly alone landed every time
-  (https://github.com/ttalkkaklab/social-flow/tree/1eabc4fb598b99135fe39a1a2be1f7dbe07fd5a9/docs/research/2026-09-11-previz-mandatory §7.5–7.6).
-- **Hold in, hold out.** A travelling move (pan, tilt, truck, pedestal, crane, dolly, zoom,
-  dolly zoom) keys the opening camera twice — frame 1 and about half a second in — and the
-  closing camera twice — about half a second before the end and the last frame — so the clip
-  opens held on `framing` and closes held on `end` (L13–L14). When using this keyed motion as a reference, include its handles in the authored path. Keys interpolate linearly, so without the second key the
-  move starts on frame 1 and the cut attaches to nothing on either side. A `dolly zoom` also
-  keys `lensMm` on the camera keys (this lane only; the three.js template holds one lens).
-- **24 fps.** The vendor takes 24–60 and outputs 24; rendering at 24 makes frame n of the
-  previz frame n of the result, which is what the QA overlay compares. Set it in
-  `blender_scene_build` (`fps: 24`).
-- **Format resolution.** 1080×1920 or 1920×1080 pass the vendor's pixel window
-  (407,696–8,295,044 a frame); so does 720×1280.
-  Set both `width` and `height` on `blender_scene_build` or `blender_render_previz`
-  from the approved episode format (shorts-9x16: 1080×1920; youtube-long-16x9: 1920×1080),
-  using an explicit shot render ratio when supplied. The bridge does not read `window.FORMAT`: omitted
-  dimensions preserve the .blend resolution (a fresh scene defaults to 1080×1920).
-  Check the returned width/height before uploading and calling the video model.
-- **Workbench, no stamp on the clip, no gizmos.** The mp4 is never stamped (only the stills
-  are); nothing else may be in frame either — no grid, camera cone, trajectory line or
-  coordinate axis. The vendor lists those as distractions.
-- **One flat colour per actor, everything else grey.** `blender_scene_build` proxies take
-  `color`. The prompt then binds "the red model in Video 1" to a character image, the way
-  the vendor's own example does. Simple primitives beat detailed models for the reference.
-- **Keep the mannequin faceless.** On the Seedance reference route the mannequin carries
-  timing and blocking. Supply a visible character's likeness separately from its sheet,
-  in its own reference slot. A photoreal sheet portrait needs an active ModelArk asset.
-  See [portrait registration](../../register-seedance-portrait/SKILL.md).
-
-### 6.2 What the storyboard stores
-
-On the motion-background record (scenes-schema §motion background):
-
-```js
-video: {
-  engine: "seedance", modelPurpose: "previz",
-  modelReason: "The camera orbits the cart while the load shifts — timing has to land on the sentence",
-  realFaceInput: false, resolution: "1080p",
-  referenceImagePaths: ["images/scene-4.png", "../../assets/characters/porter/body.png"],  // [0] is visual.bg
-  previz: {
-    renderer: "blender",                 // or "threejs" (§6.5)
-    clip: "previz/s4.mp4", blend: "previz/s4.blend",
-    firstFrame: "previz/s4-f0001.png",   // frame 1, rendered clean (stamp:false) — the composition the still is edited from (§6.6)
-    sha256: "<64 hex>", fps: 24, seconds: 5,
-    camera: { movement: "arc shot" },    // the move the clip performs — must equal visual.camera.movement
-    handoff: "reference_video",          // implied on the API lane; frame_and_prompt on a host tool (§6.7)
-    actors: [{ color: "red", is: "the porter", image: 2 }]   // optional — the colour bindings §6.3 writes
-  },
-  prompt: "…"   // §6.3
-}
-```
-
-`check-scenes.js` flags the record when the renderer is not `blender` or `threejs`, the clip
-is not a local mp4, the first frame is not a local png, the hash is missing, duration violates the adapter contract (integer seconds for existing adapters;
-ASTRA/LTX accepts a declared `numFrames` / `frameRate` duration), the fps is outside 24–60, `camera.movement` is absent or differs from
-`visual.camera.movement`, `referenceImagePaths[0]` is not the source still, an end frame is
-declared, or the prompt lacks the bindings in §6.3. A `generated_video` cut with a
-`visual.video` slot and no `previz` at all gets advice only, after the draft pass: the previz is optional.
-`seedance-route.js` routes it to `seedance_reference` on 2.0 (2.5 when a fixed voice or more
-than nine images ride along) and prices it on the `…-video` rows: the vendor bills **input
-plus output seconds**, at a lower per-token rate, so a 5 s cut with a 5 s previz bills 10 s
-(2.0 1080p ≈ $2.28, against $1.87 without the clip). The approval page shows the previz next
-to the source still, and the hash is part of the approved quote — re-rendering the previz
-after approval means approving again.
-
-### 6.3 The prompt
-
-Written from the vendor's clay-model template, in this order:
-
-1. `Image 1 is the first frame.`
-2. `Use Video 1, a 3D clay-model previz, as the only reference for camera movement, shot
-   rhythm, shot-size changes, subject positions, motion trajectory and blocking; strictly
-   keep its camera path, pacing and order of actions.`
-3. `Do not reference its visual content.` (The clay replacement goes into the positive
-   lock in 7: every surface is rendered in the episode's style and the figures are the
-   characters from the images — a "no grey clay, no mannequins" tail is an exclusion the
-   prompt gate rejects.)
-4. The colour bindings: `The red model in Video 1 is the porter from Image 2.`
-5. The scene, materials, lighting and the episode's visual style, written in full — the
-   clip carries no look, so an unmentioned surface is the model's guess.
-6. The acting in general terms (what the hand touches, where the eyes go, the weight in the
-   landing). When the mannequin's motion is hand-keyed and stiff, say the clip supplies
-   *camera and positions* and describe the performance in words.
-7. The usual close: one of each character in frame, no subtitles, no logo, and the
-   consistency lock every Seedance prompt ends on.
-
-On 2.0 write shot labels, never timestamps; 2.5 takes integer-second timestamps and Korean.
-The two negative sentences in 2–3 are the vendor's exact wording and are the only exclusions
-the prompt gate lets through on this route; anything else goes into the positive lock.
-`spatial-prompts.js` writes 1–4 itself from `previz.actors` when the cut is on the reference
-route, ahead of the camera span, so a full-video board never types them by hand.
-
-**The text must not fight the clip.** The camera span in the prompt is written from the four
-`visual.camera` slots, and the clip performs `previz.camera.movement`; the checker flags the
-two disagreeing, because a prompt that says `static camera` under a clip that pushes in
-produces a shake, not a choice. Keep the style adjectives few — past three, the model drops the
-movement for the look — and when a retake drifts, change one thing at a time so the cause is
-known (https://github.com/ttalkkaklab/social-flow/tree/1eabc4fb598b99135fe39a1a2be1f7dbe07fd5a9/docs/research/2026-09-11-blender-to-video-ai-handoff).
-
-### 6.4 The call and the check
-
-`seedance_reference` takes the clip as `referenceVideoPaths`, probes it with ffprobe (length,
-fps, pixels) before anything is published, then serves it to the vendor — through
-`MEDIA_UPLOAD_URL` when the operator has media hosting, otherwise through a cloudflared quick
-tunnel for the life of the task — and releases it when the task settles. The vendor takes
-video by public URL only; base64 is refused.
-
-Every 2.x take is a fresh draw (no seed), so check the result against the previz before
-accepting it: a contact sheet of both clips at 0, 25, 50, 75 and 100 %, and an edge overlay
-of the result on the previz silhouettes, catches a drifted camera, a missing actor or a
-late beat. When timing slips on the reference route, the tighter lock is 2.5's edit task type
-(`omni_reference_task_type: edit`, aspect and length locked to the input clip) — not wired
-here yet, and its prompt must replace every grey surface, since edit keeps what it is not
-told to change.
-
-### 6.5 The three.js previz
+### The three.js previz
 
 The same plan renders without Blender: `previz-template.html` is a page on `previz-runtime.js`
 (three.js, flat Lambert shading, a grey floor, one flat colour per actor, no shadows, no
@@ -392,35 +244,12 @@ shasum -a 256 storyboard/previz/s4.mp4
 
 `--previz` renders one clip for the whole cut at 24 fps with no grain and none of the slide
 rules (the page has one reveal group whatever the narration count); a 5 s spec captures exactly
-120 frames (fps × seconds, t = 0 … 119/24 s), the length the Blender lane renders and the
-vendor bills. Measured 2026-09-11: 1080×1920, 121 frames in 9 s on an M4 before the count was
+120 frames (fps × seconds, t = 0 … 119/24 s). Measured 2026-09-11, the render took
+9 s at 1080×1920 for 121 frames on an M4 before the count was
 pinned to fps × seconds. Record `renderer: "threejs"`. What this lane
 cannot do: a jointed body — a dance, a fall, a gesture whose count is the joke needs the Blender
 mannequin (§4–§5). Open `r0.png` and a late frame before storing the clip, the way §1 step 6
 opens the Blender stills.
-
-### 6.6 The first frame becomes the still
-
-The source still of a previz cut is edited from the previz's first frame, not designed from the
-prompt alone. The frame is a **clean** still — `blender_render_previz` with `stamp:false` for the
-frame-1 PNG (the stamped stills are for your own read; a frame number and lens burned into the
-corner would be kept as composition), and the three.js lane's `r0.png` is clean already: `spatial-prompts.js` puts `previz.firstFrame` first in `sourceImageArgs` and adds
-the composition lock to `sourcePrompt` — keep the camera, the framing and where every subject
-stands and how large it is, render every surface in the episode style. The image tool gets
-that frame as a reference (host `image_edit`, Codex `image_gen` with the frame shown first,
-`gpt_image_img2img` on the API lane; produce still-generation.md §1), so the composition the
-clip starts on is the composition the still has, and "Image 1 is the first frame" is close to
-true rather than hoped for. The approval page shows the frame beside the clip.
-
-### 6.7 A host video tool that takes no clip
-
-Under `PRODUCTION.videoProvider:"host"` the slot is `engine:"host"` and the host tool takes a
-still and a prompt, no reference video. A previz is optional here as everywhere; when one is
-rendered it is stored with `handoff:"frame_and_prompt"` (implied on that lane): the still is edited
-from `firstFrame` (§6.6), the prompt's camera span is the previz's move (the checker flags a
-`camera.movement` that differs from the slot), and the playback review compares the result with the
-previz the same way (§6.4). None of the Seedance fields apply on that lane, and the route does
-not bill previz seconds there.
 
 ## 7. Traps
 

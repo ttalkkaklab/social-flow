@@ -27,7 +27,7 @@ import { GenaiImageOutputError, recoverGenaiImage, buildGenaiImageBody, genaiIma
 
 const load = createRequire(import.meta.url);
 interface Selection { engine: string; model?: string; quality?: string; host?: string }
-interface Context { sheets: SheetAsset[]; sheetDirectory: string; directory: string; assetId: string; selection: Selection; source: string; revision: string; authorization?: unknown }
+interface Context { stagedShots?: string[]; sheets: SheetAsset[]; sheetDirectory: string; directory: string; assetId: string; selection: Selection; source: string; revision: string; authorization?: unknown }
 const selectionHelper = fileURLToPath(new URL('../../skills/_shared/image-selection.js', import.meta.url));
 export const imageContext = (directory: string, assetId: string): Context =>
   (load(selectionHelper) as { readImageContext(directory: string, assetId: string): Context }).readImageContext(directory, assetId);
@@ -99,11 +99,20 @@ function bindSelection(tool: string, input: Record<string, unknown>, selection: 
   }
   return args;
 }
-export function planImage(raw: unknown): ImagePlan {
+// Only the shot_image handler holds the request compiled against the current
+// board. No client flag or choice of adapter can stand in for that request.
+type ShotRequest = Pick<import('./storyboard.js').ShotImageRequest,'assetId'|'episode'|'requestId'|'args'>;
+export function planImage(raw: unknown, shot?: ShotRequest): ImagePlan {
   gate('image_plan');
   const input = imagePlanSchema.parse(raw);
   requireReadyProject(input.directory);
   const context = imageContext(input.directory, input.assetId);
+  const names = [input.assetId, input.requestId, input.args.filename, input.args.savePath]
+    .filter((s): s is string => typeof s === 'string').map(s => path.basename(s).match(/^(s[0-9]{4,})(?:$|[-_.])/i)?.[1]?.toLowerCase());
+  if (context.stagedShots?.some(id => names.includes(id)) &&
+      (!shot || input.assetId !== shot.assetId || input.requestId !== shot.requestId ||
+       context.directory !== fs.realpathSync(shot.episode) || routingHash(input.args) !== routingHash(shot.args)))
+    throw new Error('shot_image_required: compose this staged shot with shot_image and its Blender guide');
   const { selection } = context;
   assertSelection('image', selection, input);
   let tool = input.tool;
@@ -207,7 +216,7 @@ function deliverMlxImage(plan: ImagePlan) {
   return result;
 }
 export type ImageDispatch = (tool: string, args: Record<string, unknown>) => Promise<ToolResult>;
-export async function executeImage(raw: unknown, dispatch: ImageDispatch): Promise<ToolResult> {
+export async function executeImage(raw: unknown, dispatch: ImageDispatch, shot?: ShotRequest): Promise<ToolResult> {
   gate('image_execute');
   const input = imageExecuteSchema.parse(raw);
   requireReadyProject(input.directory);
@@ -230,7 +239,7 @@ export async function executeImage(raw: unknown, dispatch: ImageDispatch): Promi
   }
   const context = imageContext(directory, plan.assetId);
   if (context.revision !== plan.contextRevision) throw new Error('image_plan_stale: selection or authorization changed');
-  const fresh = planImage({ directory, assetId: plan.assetId, requestId: plan.requestId, tool: plan.tool, args: plan.sourceArgs, reserveUsd: plan.quote.reserveUsd });
+  const fresh = planImage({ directory, assetId: plan.assetId, requestId: plan.requestId, tool: plan.tool, args: plan.sourceArgs, reserveUsd: plan.quote.reserveUsd }, shot);
   if (fresh.id !== id) throw new Error('image_plan_stale: inputs or contract changed');
   environment(plan.tool);
   if (context.authorization === undefined && plan.quote.reserveUsd > 0)

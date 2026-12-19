@@ -40,6 +40,8 @@ test('malformed trajectories, mismatched slots, and stale previz bindings fail',
  assert.ok(checkScene(s).some(e=>/stale/.test(e)));
  s.visual.camera={...s.visual.camera,...mode.droneSlots(s.visual.camera)};
  assert.ok(checkScene(s).some(e=>/trajectoryBinding/.test(e)));
+ delete s.visual.video.previz;
+ assert.deepEqual(checkScene(s),[]);
 });
 test('banked camera seeks are deterministic and cinematic stays level',()=>{
  const {p}=planned(), camera=new THREE.PerspectiveCamera();

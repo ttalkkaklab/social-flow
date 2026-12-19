@@ -212,5 +212,9 @@ test('visible characters require active materials and exact ordered entity tags'
     {mentions:[draft.mentions[0],null]},{portraits:['a','b','c']},{mentions:[draft.mentions[0],{id:randomUUID(),name:'Lee'}]}])
     assert.throws(()=>verifyCast(job,{...draft,...change}),/character_attachment_changed/);
   assert.throws(()=>verifyCast({...job,mode:'frames'},draft),/character_ingredients_required/);
+  const framed={...job,mode:'frames',reviewedStart:'digest',items:[{sha256:'digest',uses:[{role:'start'}]}]};
+  verifyCast(framed,draft);
+  assert.throws(()=>verifyCast(framed,{...draft,mentions:[]}),/character_attachment_changed/);
+  assert.throws(()=>verifyCast({...framed,reviewedStart:'stale'},draft),/character_ingredients_required/);
   assert.throws(()=>verifyCast({...job,characters:[...characters,...characters]},draft),/character_limit_exceeded/);
 });

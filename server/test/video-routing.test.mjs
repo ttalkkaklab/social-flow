@@ -5668,6 +5668,12 @@ test('the same authored names take picture and audio tags on the H3 reference la
  const reordered = planVideo(options);
  assert.match(reordered.args.prompt,/Follow <Video 2>. Match <Audio 2>/);
  assert.equal(reordered.args.referenceVideoPaths[1],motion);
+ const originalDoc=f.board.SB_DOC;
+ f.board.SB_DOC={...originalDoc,stagingAnimatics:{1:{clip:'animatic/old.mp4',sha256:reordered.inputs[motion]}}};
+ f.save();
+ assert.throws(()=>planVideo(options,false),/previz_local_only/);
+ f.board.SB_DOC=originalDoc;
+ f.save();
  for (const direction of ['Track {dolly.motion} and its {motion-with-audio.soundtrack}.',
    'Track {dolly.motion} and  its {motion-with-audio.soundtrack}.',
    'Track {motion-with-audio.soundtrack} AND ITS {dolly.motion}.']) {

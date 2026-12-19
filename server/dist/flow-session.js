@@ -8,6 +8,8 @@ import { createRequire } from 'node:module';
 import { previousAttempts } from './video-routing.js';
 import { prepareFlow, sizeFlowFixture } from './flow-prepare.js';
 import { episodeCast, localSources, sheetInventory } from './flow-inputs.js';
+import { readImageMetadata } from './image-media.js';
+import { stagedPreview, stagedPictureBasis, stagedGuide, stagedPictureKey } from './shot-image-basis.js';
 import { readBoard } from './storyboard.js';
 import { atomicJson, routingHash } from './routing-files.js';
 import { videoTransaction } from './video-state.js';
@@ -21,10 +23,11 @@ const bind = { ...browser, name: z.string().trim().min(1).max(90), profileId: z.
     confirmProject: z.literal(true) };
 const scope = { sceneNo: z.number().int().positive().optional(), part: z.string().min(1).optional() };
 const unit = { sceneNo: z.number().int().positive(), part: scope.part };
-const modes = { storyImages: z.array(hex).min(2).max(5).optional(), endFrame: hex.optional(), motionApproval: hex.optional(), noPreviz: z.literal(true).optional(), openingContains: z.array(hex).min(1).max(50).optional(), voiceDirections: z.array(z.object({
+const modes = { reviewedStart: hex.optional().describe('SHA-256 of the finished opening after comparing its crop, cast and blocking with the Blender guide. Repeat it for sync and draft.'),
+    storyImages: z.array(hex).min(2).max(5).optional(), endFrame: hex.optional(), motionApproval: hex.optional(), noPreviz: z.literal(true).optional(), openingContains: z.array(hex).min(1).max(50).optional(), voiceDirections: z.array(z.object({
         speaker: z.string().regex(/^[a-z0-9-]+$/), sampleSha256: hex,
         direction: z.string().trim().min(4).max(360).regex(/^[^@"“”\r\n]+$/)
-    }).strict()).min(1).max(12).optional(), mode: z.enum(['frames', 'ingredients']).default('frames'), aspect: z.enum(['16:9', '9:16']).default('16:9'),
+    }).strict()).min(1).max(12).optional(), mode: z.enum(['frames', 'ingredients']).default('frames'), aspect: z.enum(['16:9', '9:16']).optional(),
     seconds: z.number().int().min(3).max(15).default(4), resolution: z.enum(['360p', '720p']).default('720p') };
 const requestId = z.string().regex(/^flow-[a-z0-9][a-z0-9_-]{0,58}$/);
 const request = { ...browser, requestId };
@@ -163,10 +166,65 @@ function sheetPlan(files, state) {
         requiredCharacters, pendingCharacters, voices: sheets.voices,
         issues: sheets.issues, destination: binding ? { project: binding.project, name: binding.name } : null };
 }
+// A staged picture has two independent witnesses. shot_image records what
+// it composed from, and the reviewer selects the exact finished pixels.
+function checkStagedImages(card, board, files, items, input, aspect, failures) {
+    const preview = stagedPreview(card);
+    const pictures = card.visual?.stagedPictures;
+    const staging = card.shot?.location?.staging;
+    if (!staging && !preview && !pictures)
+        return;
+    const load = createRequire(import.meta.url);
+    const layout = load('../../skills/storyboard/references/screen-layout.js');
+    const locations = load('../../skills/storyboard/references/location-assets.js');
+    if (!staging || !preview?.start || !preview.evidenceKey || locations.renderEvidence(preview) !== preview.evidenceKey ||
+        layout.layoutKey(card, preview) !== preview.layoutKey) {
+        failures.add('staged_preview_stale');
+        return;
+    }
+    const raw = new Set([preview.start, preview.middle, preview.end, ...Object.values(preview.waypoints ?? {})].map(g => g?.sha256));
+    let reviewed;
+    for (const item of items) {
+        if (raw.has(item.sha256) || item.sha256 === preview.sha256)
+            failures.add('staged_proxy_input');
+        for (const use of item.uses) {
+            if (use.role !== 'start' && use.role !== 'end' && use.role !== 'guide')
+                continue;
+            const index = Number(use.slot.match(/-guide-([0-9]+)\.image$/)?.[1]);
+            // Promotion to End changes the editor slot, not the origin of the still.
+            const key = index ? stagedPictureKey(card, 'start', index) : use.role;
+            const pin = pictures?.[key], guide = stagedGuide(preview, key);
+            try {
+                if (!pin || !guide || pin.shotId !== card.id || pin.fingerprint !== preview.fingerprint ||
+                    pin.guide !== guide.sha256 || files.inspect(guide.path).sha256 !== pin.guide ||
+                    pin.image !== item.sha256 || pin.basis !== stagedPictureBasis(card, board, key))
+                    failures.add('staged_picture_required');
+                const image = readImageMetadata(files.locate(item.path, files.channel));
+                if (image.sha256 !== item.sha256 || Math.abs(image.width / image.height / (aspect === '9:16' ? 9 / 16 : 16 / 9) - 1) > .01)
+                    failures.add('staged_aspect_mismatch');
+            }
+            catch {
+                failures.add('staged_picture_required');
+            }
+            if (use.role === 'end' && input.endFrame !== item.sha256)
+                failures.add('staged_end_review_required');
+            if (use.role === 'start') {
+                if (input.reviewedStart !== item.sha256)
+                    failures.add('staged_start_review_required');
+                else
+                    reviewed = item.sha256;
+            }
+        }
+    }
+    if (!reviewed || [...failures].some(code => code.startsWith('staged_')))
+        return;
+    return reviewed;
+}
 function manifest(input, binding, state, replay) {
     const legacy = replay === 'legacy';
-    const { episode, sceneNo, part, mode, aspect, resolution, seconds } = input;
-    const report = prepareFlow({ action: 'inspect', episode, sceneNo, part }, input.noPreviz === true && (mode === 'ingredients' || mode === 'frames'), legacy, replay === 'timed' || legacy, !!replay && replay !== 'previousPrompt' && replay !== 'registrationOnly', !!replay);
+    const { episode, sceneNo, part, mode, resolution, seconds } = input;
+    const previous = !!replay && replay !== 'preI2v';
+    const report = prepareFlow({ action: 'inspect', episode, sceneNo, part }, input.noPreviz === true, legacy, replay === 'timed' || legacy, previous && replay !== 'previousPrompt' && replay !== 'registrationOnly', previous, !!replay);
     const images = new Map();
     const failures = new Set();
     const visible = new Set();
@@ -177,7 +235,7 @@ function manifest(input, binding, state, replay) {
             failures.add(code);
         for (const shot of 'shots' in u ? u.shots : [u])
             for (const a of shot.inputs) {
-                if (a.role === 'face' && (!replay || replay === 'previousPrompt'))
+                if (a.role === 'face' && (!previous || replay === 'previousPrompt'))
                     visible.add(a.owner);
                 if (a.role === 'voice') {
                     voices.push({ owner: a.owner, slot: a.slot, sha256: a.source?.sha256, path: a.source?.path, localOnly: true });
@@ -205,6 +263,17 @@ function manifest(input, binding, state, replay) {
         .map(({ owner, role, slot }) => ({ owner, role, slot, sha256: asset.sha256, id: asset.id })));
     const files = localSources(episode);
     const { win } = readBoard(path.join(files.directory, 'scenes.js'), files.read('scenes.js'));
+    if (report.units.length > 1 || first.shotIds.length > 1) {
+        const ids = new Set(report.units.flatMap(u => u.shotIds));
+        if (!replay && win.SCENES?.some(c => ids.has(c.id) && (stagedPreview(c) || c.visual?.stagedPictures ||
+            c.shot?.location?.staging)))
+            failures.add('staged_single_unit_required');
+    }
+    const episodeAspect = win.FORMAT ? (/16x9/.test(String(win.FORMAT)) ? '16:9' : '9:16') : undefined;
+    const aspect = input.aspect ?? (replay ? '16:9' : episodeAspect ?? '16:9');
+    if (!replay && episodeAspect && aspect !== episodeAspect)
+        failures.add('staged_aspect_mismatch');
+    const card = first.shotIds.length === 1 && win.SCENES?.find(s => s.id === first.shotIds[0]);
     const castEntries = episodeCast(files, win, voices.map(v => v.owner));
     const problemOwners = new Set(castEntries.filter(e => e.problem).map(e => e.owner));
     const turnaroundByOwner = new Map();
@@ -241,8 +310,6 @@ function manifest(input, binding, state, replay) {
         }
         return [{ owner, id: row.characterId, name: row.characterName, face: row.sha256 }];
     });
-    if (visible.size && mode !== 'ingredients')
-        failures.add('character_ingredients_required');
     if (visible.size > 3)
         failures.add('character_limit_exceeded');
     if (new Set(characters.map(c => c.id)).size !== characters.length)
@@ -305,17 +372,21 @@ function manifest(input, binding, state, replay) {
     }
     let promotedEnd;
     if (endFrame) {
-        const candidate = items.find(a => a.sha256 === endFrame && a.uses.every(u => u.role === 'guide') && a.uses.length === 1);
-        if (mode !== 'frames' || !input.noPreviz || clip || storyImages || !candidate)
+        const candidate = items.find(a => a.sha256 === endFrame && a.uses.length === 1 &&
+            (a.uses[0].role === 'guide' || !replay && card && stagedPreview(card) && a.uses[0].role === 'end'));
+        if (mode !== 'frames' || (!input.noPreviz && (replay || !card || !stagedPreview(card))) || clip || storyImages || !candidate)
             failures.add('end_frame_mismatch');
         else
             promotedEnd = { ...candidate, uses: candidate.uses.map(u => ({ ...u, role: 'end' })) };
     }
     const localGuides = items.filter(a => (!storyImages && a.uses.every(u => u.role === 'guide') && (!promotedEnd || a.sha256 !== endFrame)) || a === clip && !motion);
-    if (clip && !motion && /\bVideo 1\b|\bproxies\b/i.test(single?.prompt?.nodes.map(n => n.kind === 'text' ? n.text : '').join(' ') ?? ''))
+    const promptWords = single?.prompt?.nodes.map(n => n.kind === 'text' ? n.text : '').join(' ') ?? '';
+    const proxyPrompt = createRequire(import.meta.url)('../../skills/_shared/video-selection.js').proxyPrompt;
+    if (replay ? clip && !motion && /\bVideo 1\b|\bproxies\b/i.test(promptWords)
+        : proxyPrompt(promptWords) || !motion && /\bVideo\s*1\b/i.test(promptWords))
         failures.add('proxy_prompt');
     items = items.filter(a => !localGuides.includes(a)).map(a => promotedEnd && a.sha256 === endFrame ? promotedEnd : a);
-    if (mode === 'ingredients' || (embedded.length || localGuides.length) && items.every(a => a.uses.every(u => ['start', 'end'].includes(u.role))))
+    if (mode === 'ingredients' || (embedded.length || localGuides.length || promotedEnd && !replay) && items.every(a => a.uses.every(u => ['start', 'end'].includes(u.role))))
         failures.delete('exact_start_extra_inputs');
     if (motion && items.length > 6)
         failures.add('motion_history_limit');
@@ -325,9 +396,26 @@ function manifest(input, binding, state, replay) {
         failures.add('motion_ingredients_required');
     if (motion && items.at(-1) !== motion)
         failures.add('motion_order');
+    const reviewedStart = !replay && card ? checkStagedImages(card, win, files, items, input, aspect, failures) : undefined;
+    if (!replay && input.reviewedStart && !reviewedStart)
+        failures.add('staged_review_mismatch');
+    if (!replay && card && stagedPreview(card) && !reviewedStart)
+        failures.add('staged_start_review_required');
+    if (visible.size && mode === 'frames') {
+        if (!card || !stagedPreview(card) || replay)
+            failures.add('character_ingredients_required');
+        else if (reviewedStart) {
+            const { entersLater, guideShowsActor } = createRequire(import.meta.url)('../../skills/storyboard/references/shot-moments.js');
+            const opening = card.visual?.guideFrames?.find(g => g.cameraAnchor === 'start' || g.triggers?.includes('opening'));
+            if ([...visible].some(id => entersLater(card, id) || opening?.visibleSubjects && !guideShowsActor(opening, id)))
+                failures.add('character_not_in_start');
+        }
+    }
     const labels = items.map((a, i) => {
         if (a === motion)
-            return 'Video 1 supplies only timing, camera path and body movement. Replace the proxies with the live-action subjects in the images.';
+            return replay
+                ? 'Video 1 supplies only timing, camera path and body movement. Replace the proxies with the live-action subjects in the images.'
+                : 'Video 1 supplies only timing, camera path and body movement. Keep the subjects from the finished pictures.';
         if (storyImages)
             return 'Image ' + (i + 1) + ' (' + (a.uses.some(u => u.role === 'start') ? 'opening' : 'continuity anchor') + ')';
         if (i === 0 && continuity)
@@ -362,6 +450,11 @@ function manifest(input, binding, state, replay) {
             return '';
         if (promotedEnd && node.sha256 === promotedEnd.sha256)
             return 'End';
+        if (reviewedStart && mode === 'frames') {
+            const ref = embedded.find(a => a.sha256 === node.sha256)?.uses.find(u => u.slot === node.slot);
+            if (ref)
+                return ref.owner;
+        }
         if (mode === 'frames' && node.label !== 'Start' && node.label !== 'End')
             failures.add('unmapped_reference');
         return node.label;
@@ -370,7 +463,7 @@ function manifest(input, binding, state, replay) {
     if (embedded.length)
         text = (hasEnd
             ? 'Animate directly from Start into End in one continuous real-time take. Only the existing subjects appear; keep their clothing, weapons, and environment unchanged.\n'
-            : !replay || single?.authoredAction ? 'Begin on the supplied Start frame and follow the authored rhythm. Keep the existing subjects, clothing, props and environment unchanged.\n'
+            : !previous || single?.authoredAction ? 'Begin on the supplied Start frame and follow the authored rhythm. Keep the existing subjects, clothing, props and environment unchanged.\n'
                 : 'Begin on the supplied Start frame and immediately break into dynamic real-time motion. Only the existing subjects appear; keep their clothing, weapons, and environment unchanged.\n') + text;
     else if (hasEnd)
         text = 'Animate directly from Start into End in one continuous real-time take.\n' + text;
@@ -409,7 +502,7 @@ function manifest(input, binding, state, replay) {
         else {
             failures.delete('pinned_voice_unsupported');
             const lines = spoken.map((t, index) => {
-                const acting = replay ? t.acting?.direction :
+                const acting = previous ? t.acting?.direction :
                     t.deliveryCue && !text.includes(t.deliveryCue + '\n') ? t.deliveryCue : undefined;
                 return [String(index + 1), t.speaker, t.kind, acting].filter(Boolean).join(' / ');
             });
@@ -422,7 +515,7 @@ function manifest(input, binding, state, replay) {
     if (characters.length)
         text = characters.map(c => c.name + ' (' + c.owner + ')').join(' ') + ' ' + text;
     const refs = items.map((a, i) => ({ index: i + 1, roles: a.uses.map(u => u.slot), id: a.id }));
-    const settings = { mode, aspect, resolution, seconds, model: 'Omni 1.2 Flash' };
+    const settings = { mode, aspect, resolution, seconds, model: 'Omni 1.2 Flash', ...(reviewedStart ? { reviewedStart } : {}) };
     const revision = routingHash({ root: episode, binding, settings, ...cast, ...(input.noPreviz ? { noPreviz: true } : {}), ...(endFrame ? { endFrame } : {}), source: report.inspectionSha256, text, ...(directions ? { directions } : {}), ...(embedded.length ? { openingContains: input.openingContains } : {}) });
     const plan = { registrations: required, characters, characterRefs, visibleOwners: [...visible], ...(storyImages ? { storyImages } : {}), ...(endFrame ? { endFrame } : {}), manifest: revision, boardSha256: report.boardSha256, items, embedded, localGuides, refs, voices, settings, prompt: text,
         sourceShotIds: first.sourceIds, sourceBeatKeys: first.beatKeys,
@@ -438,6 +531,9 @@ function recoverPlan(source, binding, state, expected) {
     const current = manifest(source, binding, state);
     if (current.manifest === expected)
         return current;
+    const preI2v = manifest(source, binding, state, 'preI2v');
+    if (preI2v.manifest === expected)
+        return preI2v;
     const oldPrompt = manifest(source, binding, state, 'previousPrompt');
     if (oldPrompt.manifest === expected)
         return oldPrompt;
@@ -637,7 +733,7 @@ export async function flowSession(raw, drive = runEgo) {
                 const plan = input.sheets ? sheetPlan(files, state) : manifest(input, binding, state);
                 check(plan.manifest === input.manifest, 'manifest_changed');
                 if (!input.sheets) {
-                    const missing = plan.blockers.filter(b => b.startsWith('character_'));
+                    const missing = plan.blockers.filter(b => b.startsWith('character_') || b.startsWith('staged_'));
                     check(!missing.length, 'blocked: ' + missing.join(', '));
                 }
                 check(new Set(input.images).size === input.images.length && input.images.every(id => plan.items.some(i => i.sha256 === id)), 'asset_scope');
@@ -840,6 +936,7 @@ async function registerFlowTake(job, plan, files, target) {
                 warnings: ['Native voice directions do not guarantee a match to the local sample. Review the audio.'] } } : {}),
         contextRevision: plan.boardSha256, flow: { project: plan.destination.project, resultId, approval: job.planId,
             ...(plan.characters.length ? { characters: plan.characters } : {}),
+            ...(plan.settings.reviewedStart ? { reviewedStart: plan.settings.reviewedStart } : {}),
             ...(plan.storyImages ? { storyImages: plan.storyImages } : {}),
             ...(plan.endFrame ? { endFrame: plan.endFrame } : {}),
             ...(plan.embedded.length && !plan.storyImages ? { openingContains: plan.embedded.map(a => a.sha256) } : {}),

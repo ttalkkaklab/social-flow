@@ -18,7 +18,7 @@ const PREVIZ_PROMPT='Image 1 is the first frame. Use Video 1, a 3D clay-model pr
 const video=()=>({type:'cover',duration:5,shot:{infoType:'other',render:{mode:'generated_video',purpose:'live_action',reason:'The flowing fabric carries the mood.',motionEssential:true,action:'Wind lifts the fabric while the actor turns.',whyNotStill:'The changing silhouette requires continuous natural motion.'}},
  visual:{bg:'images/scene-1.png',camera:{movement:'arc shot',speed:'slow',framing:'medium',end:'the gate'},why:'Continuous cloth and body motion.',
   video:{engine:'seedance',modelPurpose:'previz',modelReason:'The orbit lands on the sentence',realFaceInput:false,referenceImagePaths:['images/scene-1.png','characters/porter/body.png'],previz:previzRecord(),prompt:PREVIZ_PROMPT}}});
-test('a previz clip is bound by hash, rendered at whole seconds, and named in the prompt',()=>{
+test('a local preview retains its review metadata independently of video inputs',()=>{
  const checkPreviz=(scene,options={})=>{const advice=[];return routing.checkPreviz(scene,{...options,advice}).concat(advice);};
  const good=video;
  assert.deepEqual(checkScene(good()),[]);
@@ -39,12 +39,6 @@ test('a previz clip is bound by hash, rendered at whole seconds, and named in th
   [s=>{s.visual.video.previz.seconds=4.5},/whole number/],
   [s=>{s.visual.video.previz.fps=61},/24–60/],
   [s=>{s.visual.video.previz.fps=23.976},/24–60/],
-  [s=>{s.visual.video.modelPurpose='reference'},/modelPurpose:"previz"/],
-  [s=>{s.visual.video.referenceImagePaths=['characters/porter/body.png']},/referenceImagePaths\[0\]/],
-  [s=>{s.visual.video.lastImagePath='images/scene-1-end.png'},/no end frame/],
-  [s=>{s.visual.video.prompt=s.visual.video.prompt.replace('Video 1, a','the clip, a').replace('in Video 1','in the clip')},/"Video 1"/],
-  [s=>{s.visual.video.prompt=s.visual.video.prompt.replace('Image 1 is the first frame. ','')},/first frame/],
-  [s=>{s.visual.video.prompt=s.visual.video.prompt.replace('Do not reference its visual content. ','')},/visual content/],
   [s=>{s.shot.render.mode='still_camera'},/generated_video cut/],
  ];
  for(const [edit,pattern] of edits){const s=good();edit(s);assert.match(checkPreviz(s).join(),pattern)}

@@ -33,7 +33,9 @@ Before any shot image, including edits and guide frames, obtain the current [Ble
 state as the preview. Keep the approved panels for identity, outfit and prop
 appearance. After changing the staging, refresh the preview before comparing the cut.
 
-Start each requested storyboard image, including an inserted shot or a likeness correction, with `shot_image`. For a host model, use its image tool after receiving the handoff.
+Start each storyboard image or edit with `shot_image`. A staged opening always takes its current Blender PNG as Image 1. Use the ordered handoff even on a direct editor route. In Codex use Google Flow via Ego Lite after character registration. Verify Nano Banana, 2K, aspect and the actual references. Save the downloaded original at the reserved path. Complete `shot_image` with `usedReferenceImages` in attachment order. A generic image plan or a manually linked file cannot establish this chain.
+
+For portrait shots inspect both side edges on the actual image. Check that each protected figure keeps the five percent margin from the staged guide. If the picture moves a subject outside the crop, correct the image before signing the video Start.
 
 For dialogue images, apply [dialogue coverage](../storyboard/references/dialogue-coverage.md).
 In an over-the-shoulder shot, keep the speaking face readable beyond the silent listener. In a two-shot, stage one person speaking and the other reacting. Inspect the actual image, including portrait crops, before

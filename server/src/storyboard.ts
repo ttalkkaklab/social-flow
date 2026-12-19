@@ -3,7 +3,7 @@ import { readMusicMetadata } from './music-media.js';
 import { applyIntentSize } from './shot-size.js';
 import { landingSchema, checkContinuousPrompt, bindShotDraft, boundaryBeforeSchema, checkSourceCoverage, sourceSpeechSchema, checkShotRun, shotComposition, compositionPreview, momentIdsSchema, momentsSchema, withMomentGuides } from './shot-composition.js';
 import { backgroundAction } from './background-action.js';
-import { guideImageBasis, bystandersOf, imageDirections, sceneImageDirection, sceneRuleWords, pictureOpening, openingImageStale, startImageBasis, imageFramingStatus, productionEvents } from './shot-image-basis.js';
+import { stagedPreview, stagedGuide, stagedPictureBasis, stagedPictureKey, guideImageBasis, bystandersOf, imageDirections, sceneImageDirection, sceneRuleWords, pictureOpening, openingImageStale, startImageBasis, imageFramingStatus, productionEvents } from './shot-image-basis.js';
 import { canonicalPath, replaceBoardFile, withinDirectory } from './routing-files.js';
 import { openingPositionsSchema, sceneDefaultsSchema, sceneVideoDirectionSchema, shotCameraWorkInputSchema, shotCameraWorkSchema, shotVideoDirectionSchema, shotTimelineSchema, transitionCueSchema, type SceneDefaults } from './msr-opening.js';
 import { readShotVideoTiming, sceneDurationFindings, sceneVideoTiming } from './video-routing.js';
@@ -4378,6 +4378,13 @@ export function shotImageRequest(args: z.infer<typeof shotImageSchema>): ShotIma
   const request: ShotImageRequest = {...buildShotImageRequest({...args, frame, role, prompt},win), stagingVersion: 4,
     ...(args.guideFrame ? {guideFrame:args.guideFrame} : {}),
     ...(adoptRole ? {sceneImageRole:adoptRole,sceneNo:card.scene} : {})};
+  const preview = stagedPreview(card);
+  if (preview) {
+    const key = stagedPictureKey(card,frame,args.guideFrame);
+    const expected = stagedGuide(preview,key);
+    if (!expected || request.inputs[0] !== resolve(dirname(scenesPath(args.path)),expected.path))
+      throw new Error('shot_image_guide_required: attach the current Blender camera image first');
+  }
   if (owner) for (const what of picturePlanAdvice(owner, win))
     request.warnings.push({level:'warn', code:'picture_coverage', where:`scene ${owner.no}`, what});
   const continuity = scenarioContinuity(scenesPath(args.path), win);
@@ -4505,14 +4512,17 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
     const staleBeat = args.role && beatImageStatus(shot,owner,args.role,source) === 'stale';
     const opening = pictureOpening(shot,owner);
     const face = args.faceCharacter ? registeredFace(boardDir, args.faceCharacter) : undefined;
-    const prompt = [args.sourceCrop ? 'Image 1 is already cropped to the required opening composition. Keep its exact frame boundaries and subject scale. Refine image detail and apply the opening action below without widening the view.'
-      : args.reframe ? 'Reframe Image 1 to the following opening composition. Zoom and crop the subject to these boundaries; the input image supplies identity, clothing, place and light, not the crop or expression.' : 'Edit Image 1. Change only: ' + args.prompt,
-      face ? `Image 2 is the registered face of ${args.faceCharacter}. Match that person's facial identity and hair. Image 1 sets the pose, expression, wardrobe, lighting, background and all other people.` : '',
+    const guide = stagedPreview(shot)?.[args.frame];
+    const sourceLabel = guide ? 'Image 2' : 'Image 1';
+    const prompt = [guide ? 'Image 1 sets the camera, frame edges and staged positions. Keep these boundaries in the edited picture.' : '',
+      args.sourceCrop ? sourceLabel + ' is already cropped to the required opening composition. Keep its exact frame boundaries and subject scale. Refine image detail and apply the opening action below without widening the view.'
+      : args.reframe ? 'Reframe ' + sourceLabel + ' to the following opening composition. Zoom and crop the subject to these boundaries; the input image supplies identity, clothing, place and light, not the crop or expression.' : 'Edit ' + sourceLabel + '. Change only: ' + args.prompt,
+      face ? `Image ${guide ? 3 : 2} is the registered face of ${args.faceCharacter}. Match that person's facial identity and hair. ${sourceLabel} sets the pose, expression, wardrobe, lighting, background and all other people.` : '',
       staleBeat && opening && !args.reframe ? 'Current story evidence for this opening: ' + opening : '',
       framing ? framing.assemble({ ...framing.frameOptions(shot, 'start'), scene: [imageContextWords,args.prompt].filter(Boolean).join(' '), noPerson: !cast.length }).prompt : '',
       args.reframe ? 'Preserve the visible subject identity, clothing, environment and rendering style. Apply the authored opening state instead of copying a conflicting state from the input.' : 'Preserve all other visible details, identities, composition, lighting and rendering style unless the requested change requires otherwise.',
       args.preserve ? 'Preserve explicitly: ' + args.preserve : '', research].filter(Boolean).join('\n');
-    const call = imageCall({ directory: episode, assetId: args.id, inputs: face ? [input, resolve(boardDir, face)] : [input], prompt,
+    const call = imageCall({ directory: episode, assetId: args.id, inputs: [...(guide ? [resolve(boardDir, guide.path)] : []), input, ...(face ? [resolve(boardDir, face)] : [])], prompt,
       width: editWidth, height: editHeight, outDir: join(boardDir, 'images'), stem: `${args.id}-${args.role ?? args.frame}`, what: 'this frame edit' });
     const warnings: Finding[] = [];
     if (staleBeat || imageFramingStatus(shot, win).status === 'stale') warnings.push({ level: 'warn', where: args.id, what: 'image_framing_stale: this edit inherits an image made from older shot inputs; normal generation rebuilds all current references and framing' });
@@ -4590,6 +4600,7 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
       warnings.push({ level: 'warn', where: args.id, what: `scene_composition_reference_missing: make and inspect the opening for ${otherShot.id} before composing its following shots; this request uses the authored staging and available location reference` });
     }
   }
+  const openingLabel = staged && frames.start ? 'Image 2' : 'Image 1';
   const lens = set ? `${set.camera.lensMm} mm lens` : '', dutch = plan.angle === 'dutch', guide = set?.renderer === 'threejs';
   const composition: ImageRef[] = set && (args.frame === 'start' || set.endCamera) ? [{ id: `${args.id}-set`, path: (set.guideImage ?? set[args.frame]).path, role: 'composition', use: 'image',
     purpose: args.frame === 'end' ? `${guide ? 'a composition guide of ' : ''}the ${set.name} set from the closing camera (${set.endCamera!.lensMm} mm lens), where every object${set.blocked ? ' and figure' : ''} stands when it ends`
@@ -4649,7 +4660,7 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
     imageDirections(win, otherShot)?.axis?.value === imageDirections(win, shot)?.axis?.value);
   const mainAnchor = sameSide ? anchor : undefined;
   const head = args.frame === 'end' && frames.start
-    ? [{path:frames.start, purpose:args.role === 'scene_end' && !closingSource ? 'the opening picture of this scene' : 'the opening composition of this shot'}, ...composition]
+    ? [...(staged ? composition : []), {path:frames.start, purpose:args.role === 'scene_end' && !closingSource ? 'the opening picture of this scene' : 'the opening composition of this shot'}, ...(staged ? [] : composition)]
     : composition.length ? composition : mainAnchor ? [mainAnchor] : look;
   const anchorPath = anchor ? resolve(boardDir, anchor.path) : undefined;
   const supplementalAnchor = anchor && !mainAnchor && !head.some(ref => resolve(boardDir, ref.path) === anchorPath) ? [anchor] : [];
@@ -4751,7 +4762,7 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
     : 'Compose the closing view from the final action, camera direction and scene lighting.') : !set ? (selected && args.frame === 'start'
     ? `Preserve the selected background's ${plate ? 'camera-matched' : backgroundView} directional geography and the spatial relationships of visible landmarks. The authored crop, camera height and subject viewpoint control the output; do not copy the background sheet's wide framing. Landmarks outside that crop stay outside the frame. The character sheets supply appearance and identity only; their panel poses do not constrain this shot.`
     : view ? `The location and character sheets supply appearance and identity only. Recompose them to the authored ${args.frame === 'end' ? 'closing' : 'opening'} crop and viewpoint; the sheet pose and camera do not constrain this shot.` : '') : args.frame === 'end'
-    ? composition.length ? `Use ${at(composition[0])}'s closing camera, lens, framing and final object and figure positions. Image 1 supplies the look and every identity; its opening camera does not constrain this closing view.`
+    ? composition.length ? `Use ${at(composition[0])}'s closing camera, lens, framing and final object and figure positions. ${openingLabel} supplies the look and every identity. Its opening camera leaves this closing view free.`
       : `Image 1 supplies the opening appearance and identities. Follow the closing camera direction below while preserving the set's world layout.`
     : `Keep Image 1's camera position, ${lens}${dutch ? '' : ', horizon'} and world layout, and keep every object${set.blocked ? ' and figure' : ''} at its world position in Image 1.${set.blocked ? ' Its coloured figures mark position, facing and height only; their head size and build are placeholders.' : ''} ${guide
       ? `Image 1 is already framed to the authored crop: keep its framing, headroom and each person's place on screen.${set.placement ? ` ${set.placement}` : ''} `
@@ -4786,7 +4797,9 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
   if (absent.length) warnings.push({ level: 'warn', code: 'staged_cast_outside', where: args.id,
     what: `staged_cast_outside: the card of ${args.id} names ${absent.join(', ')}, whom its staged frame shows neither as it opens nor as it closes — rebind the shot or take them off the card` });
   const sheet = packTail ? `Image ${CODEX_IMAGE_REFERENCE_LIMIT} is a reference sheet. Read the individual panels by row and column. The final output is one unified shot image.` : '';
+  const protectedActors = stagedPreview(shot)?.contact?.portraitFit?.actors.map(a=>a.id).filter(id=>figures.includes(id));
   const placement = [first ? bearingWords(shot.shot?.coverage) : '',sheet,
+    first && protectedActors?.length ? 'Keep the visible outlines of '+protectedActors.join(' and ')+' at least five percent of the picture width inside both side edges, as in Image 1.' : '',
     args.frame==='start' && composition.length && (first || set?.guideImage) ? measured.imageText ?? set?.screenLayout : '',
     placementWords(measured,figures)].filter(Boolean).join(' ');
   const cameraWords = painted ? imagePrompts.assemble({...instant,tail:'',scene:'',noPerson:!figures.length && !extras}).prompt : '';
@@ -4798,8 +4811,8 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
     view ? 'Character panels identify the subject; include only the body regions named by the crop. A face reference does not require a face in the output.' : '',
     figures.length ? `The face panels give identity only; each expression and gaze comes from the ${args.guideFrame ? 'guide' : args.frame === 'end' ? 'closing' : 'opening'} moment described below.` : '',
     independentEnd ? 'Show the final visible state of this scene, including the camera landing and final focus.' :
-    args.role === 'scene_end' ? `Image 1 is the ${closingSource ? 'final shot’s opening composition' : 'scene opening'}. Keep continuity of place and light as the final shot reaches its closing state.` :
-    args.frame === 'end' ? 'This is the last frame of the shot that opens on Image 1: keep its place, light and every identity, applying the planned action, camera landing and final focus.' : '',
+    args.role === 'scene_end' ? `${openingLabel} is the ${closingSource ? 'final shot’s opening composition' : 'scene opening'}. Keep continuity of place and light as the final shot reaches its closing state.` :
+    args.frame === 'end' ? `This is the last frame of the shot that opens on ${openingLabel}. Keep its place, light and every identity, applying the planned action, camera landing and final focus.` : '',
     ...propPictures.unseen, body.charAt(0).toUpperCase() + body.slice(1),
     worn ? `Expressions in this frame: ${worn}.` : '',
     first && view ? `Final frame boundaries: ${view.crop}.` : ''].filter(Boolean).join(' ');
@@ -4932,7 +4945,7 @@ function guideCheck(boardDir: string, file: string, frame: Record<string, unknow
 /** Record only a decoded output whose planned inputs still match the board. */
 export function recordShotImage(args: z.infer<typeof shotImageSchema>, request: ShotImageRequest): ApplyResult {
   if (!existsSync(request.file)) throw new Error('shot_image_output_missing: generate and save the requested output before completing');
-  verifyImageFile(request.file);
+  const output = verifyImageFile(request.file);
   const { win, st, sha256 } = readOutline(args.path);
   if (request.sourceBasis && request.sourceBasis !== shotImageSourceBasis(args.path, args.id, request, win))
     throw new Error('shot_image_request_stale: the shot or asset plan changed after generation was requested; keep the output and plan a new request');
@@ -4947,6 +4960,23 @@ export function recordShotImage(args: z.infer<typeof shotImageSchema>, request: 
   const rel = relative(dirname(scenesPath(args.path)), request.file);
   const frames: Record<string, unknown> = { ...(visual.frames as object | undefined), [args.frame]: rel };
   const notes: Finding[] = [...request.warnings];
+  const preview = stagedPreview(shots[index]);
+  if (preview) {
+    const key = stagedPictureKey(shots[index],request.sceneImageRole === 'scene_end' ? 'end' :
+      request.sceneImageRole ? 'start' : args.frame, request.guideFrame);
+    const guide = stagedGuide(preview,key);
+    if (!guide || request.inputs[0] !== resolve(dirname(scenesPath(args.path)),guide.path) ||
+        request.inputHashes?.[request.inputs[0]] !== guide.sha256)
+      throw new Error('shot_image_guide_required: replan from the current Blender guide');
+    if ([preview.start,preview.middle,preview.end,...Object.values(preview.waypoints ?? {})].some(g=>g?.sha256===output.sha256))
+      throw new Error('shot_image_proxy: save the finished image instead of the Blender reference');
+    const card = {...shots[index],visual:{...visual,...(request.location ? {locationId:request.location} : {}),
+      ...(request.bystanders ? {bystanders:request.bystanders} : {}),
+      ...(!request.sceneImageRole && !request.guideFrame && args.frame==='start' ? {props:request.props} : {})}} as Shot;
+    visual.stagedPictures = {...(visual.stagedPictures as object),[key]:{shotId:args.id,guide:guide.sha256,
+      fingerprint:preview.fingerprint,image:output.sha256,basis:stagedPictureBasis(card,win,key)}};
+    shots[index] = {...shots[index],visual};
+  }
   if (request.guideFrame) {
     const guideFrames = shots[index].visual?.guideFrames?.slice();
     const target = request.guideFrame - 1;

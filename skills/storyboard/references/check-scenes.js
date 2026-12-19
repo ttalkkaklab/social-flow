@@ -2814,7 +2814,7 @@ function selftest() {
        tree.sequences.length === 2 && tree.sequences[1].scenes[0].shots[0].no === 2 && tree.sequences[1].scenes[0].slug === '부엌 / 밤');
   }
 
-  // ── every generated_video cut pre-renders in 3D first (blender-previz.md §6, user directive 2026-09-11) ──
+  // Historical previews remain readable as local review records.
   const previzRecord = { renderer: 'blender', clip: 'previz/s2.mp4', firstFrame: 'previz/s2-f0001.png', sha256: 'b'.repeat(64),
     fps: 24, seconds: 6, camera: { movement: 'dolly in' } };
   const videoCut = (video) => Object.assign({}, goodShot, {
@@ -2822,13 +2822,11 @@ function selftest() {
       motionEssential: true, action: 'cloth lifts', whyNotStill: 'the change is continuous' } }),
     visual: { bg: 'images/scene-2.png', why: 'continuous motion', audio: 'wind',
       camera: { movement: 'dolly in', speed: 'slow', framing: 'medium', end: 'the gate' }, video } });
-  ok('a generated_video cut without a previz is advisory after the draft',
-     has(advice(run([cover, videoCut({ prompt: SEEDANCE_PROMPT }), goodShot, ctaShot])), /previz can guide camera and blocking/));
-  ok('the previz waits for the camera pass (--draft)',
-     !has(bads(run([cover, videoCut({ prompt: SEEDANCE_PROMPT }), goodShot, ctaShot], null, { draft: true })), /pre-renders/));
-  ok('a previz on the host lane needs handoff frame_and_prompt and nothing Seedance asks for',
-     !has(bads(run([cover, videoCut({ engine: 'host', prompt: SEEDANCE_PROMPT, previz: Object.assign({}, previzRecord, { handoff: 'frame_and_prompt' }) }), goodShot, ctaShot])), /previz/) &&
-     has(bads(run([cover, videoCut({ engine: 'host', prompt: SEEDANCE_PROMPT, previz: Object.assign({}, previzRecord, { handoff: 'reference_video' }) }), goodShot, ctaShot])), /takes no reference clip/));
+  ok('a generated shot needs no preview movie',
+     !has(advice(run([cover, videoCut({ prompt: SEEDANCE_PROMPT }), goodShot, ctaShot])), /previz/));
+  for (const handoff of ['local','frame_and_prompt','reference_video'])
+    ok('accept local preview metadata '+handoff,
+       !has(bads(run([cover, videoCut({ engine: 'host', prompt: SEEDANCE_PROMPT, previz: { ...previzRecord, handoff } }), goodShot, ctaShot])), /previz/));
   ok('a previz whose move contradicts the camera slot is a violation',
      has(bads(run([cover, videoCut({ engine: 'host', prompt: SEEDANCE_PROMPT, previz: Object.assign({}, previzRecord, { camera: { movement: 'arc shot' } }) }), goodShot, ctaShot])), /contradicts visual\.camera\.movement/));
   ok('a previz without a renderer or a first frame is a violation',

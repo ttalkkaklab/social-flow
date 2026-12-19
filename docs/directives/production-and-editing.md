@@ -241,20 +241,11 @@ The builder reruns source-plan checks and records its version and input hashes b
 
 ## 3D previz for generated cuts (user directive 2026-09-11; optional since 2026-10-18)
 
-A `generated_video` cut may render its camera and blocking in 3D before the video call — a
-Blender previz through the `blender_*` bridge, or a three.js previz through
-`skills/storyboard/references/previz-template.html` — at the cut's billed length, 24 fps, grey
-proxies with one flat colour per actor and nothing else in frame. The render is stored as
-`visual.video.previz` (`renderer`, `clip`, `firstFrame`, `sha256`, `fps`, `seconds`,
-`camera.movement`); no checker refuses a generated cut without it. A previz helps camera and
-blocking when the model takes a reference clip (Seedance 2.x `reference_video`: the previz as
-`Video 1`, the source still as `Image 1`); for a `frame_and_prompt` adapter it only shapes the
-still and the prompt and is advice. When a previz exists, the source still is edited from its
-first frame, and its move and the shot's `visual.camera.movement` must agree; a prompt that
-fights the clip drifts. Imported clips (`visual.reuse`), stock footage, recordings and the outro
-carry none, and neither do b-roll and speech clips. The renderer is the
-saved `production.previzRenderer` (`PRODUCTION.previz`); when none is saved, the author picks one
-and records it as an assistant decision — no renderer or model question is asked. Episode video
+**User directive 2026-12-19**. Render preview movies only when the user explicitly requests local playback. Never send a preview movie to a video model.
+The storyboard uses Blender staging PNGs and contact sheets for every shot.
+Use the composition PNG for image generation and the reviewed finished image for I2V.
+A saved renderer, an earlier preview or a supported motion input grants no permission
+to render or attach a preview. Episode video
 runs through `video_catalog → video_plan → video_approve → video_execute`; a direct adapter call on a configured
 episode needs `videoContext`. Contract: `skills/storyboard/references/blender-previz.md` §6 and
 `production-mode.md`.

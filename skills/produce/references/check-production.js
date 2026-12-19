@@ -12,7 +12,6 @@ function assetPath(storyboard, file) {
   return path.resolve(file.startsWith('.work/') ? path.dirname(storyboard) : storyboard, file);
 }
 function hashFile(storyboard, file) { return digest(fs.readFileSync(assetPath(storyboard, file))); }
-function previzOnDisk(storyboard, previz) { return Boolean(previz && typeof previz.clip === 'string' && previz.clip.trim() && fs.existsSync(assetPath(storyboard, previz.clip))); }
 function shotDigest(win, index) {
   return digest(mode.signature({ ...win, SCENES: [win.SCENES[index]] }));
 }
@@ -87,12 +86,9 @@ function accepted(win, index, storyboard, review) {
   }
   if (mode.reused(scene)) return review && review.planDigest === shotDigest(win, index) &&
     review.videoSha256 === scene.visual.reuse.sha256 && review.videoSha256 === hashFile(storyboard, videoFile(scene));
-  // A previz is optional (2026-10-18): a declared clip that is not on disk is reported as a warning by check(), not a stale review.
-  const previz = scene.visual.video.previz;
   return review && review.planDigest === shotDigest(win, index) &&
     review.sourceSha256 === hashFile(storyboard, scene.visual.bg) &&
     (!framePlan(scene).end || review.endSha256 === hashFile(storyboard, framePlan(scene).end)) &&
-    (!previzOnDisk(storyboard, previz) || previz.sha256 === hashFile(storyboard, previz.clip)) &&
     review.videoSha256 === hashFile(storyboard, scene.visual.video.clip);
 }
 function motionReviewErrors(scene, review) {
@@ -290,7 +286,7 @@ function check(storyboard, { requireSelection = false, ready = false, beforeCall
         return;
       }
       if (matches.length !== 1) warn('one current video review is required for quality certification; quality remains unverified.');
-      if (scene.visual?.video?.previz && !previzOnDisk(storyboard, scene.visual.video.previz)) warn('previz file missing; previz is optional');
+
       try {
         if (!accepted(win, index, storyboard, review)) warn('review is stale; inspect the current image, clip and shot plan');
         const probe = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries',

@@ -25,7 +25,7 @@ async function plan(target, { shotId, tool, args = {}, audioPath, performanceSec
   const resolved = runtime.resolveVideoDuration(tool, { ...args, requiredSeconds: coverage.requiredSeconds });
   return { shotId, tool, coverage, timing: resolved.timing, quote: runtime.priceOf(tool, resolved.args), arguments: resolved.args,
     warnings: audioPath ? [] : ['Audio has not been measured. Replan with the composed audio before submission.'],
-    instructions: 'Refresh the previz and cost quote with requestedSeconds, retain the selected model/resolution, then submit these arguments with the authored media and prompt. Probe the generated file before accepting it.' };
+    instructions: 'Refresh the cost quote with requestedSeconds, retain the selected model/resolution, then submit these arguments with the authored media and prompt. Probe the generated file before accepting it.' };
 }
 module.exports = { plan };
 if (require.main === module) {

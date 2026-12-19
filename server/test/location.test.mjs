@@ -428,6 +428,29 @@ test('shot_image refuses even a single shot without a Blender animatic',()=>{
   }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
 
+test('a measured portrait protects the speaker while an observer, hand insert and horizontal shot keep their crops',()=>{
+  const view={mode:'front',subjectType:'person',subjectId:'A',target:{point:[0,0,1.4],span:.8}};
+  const s={shot:{size:'mcu'},visual:{camera:{view},character:['A','B'],characterInputs:[{character:'A',visibility:'face_visible'}]}};
+  const ctx={s,b:{blocking:blocking(),staging:{actors:[]}},camera:{width:360,height:640}};
+  assert.deepEqual(L.portraitFit(ctx).actors,[{id:'A',fullBody:false}]);
+  s.visual.characterInputs[0].visibility='hands_only';
+  assert.equal(L.portraitFit(ctx),undefined);
+  delete s.visual.characterInputs;
+  s.visual.guideFrames=[{cameraAnchor:'start',visibleSubjects:['A']}];
+  s.shot.size='ms';
+  assert.deepEqual(L.portraitFit(ctx).actors,[{id:'A',fullBody:false}]);
+  s.visual.locationFrame={headed:['A']};
+  s.shot.size='fs';
+  assert.deepEqual(L.portraitFit(ctx).actors,[{id:'A',fullBody:true}]);
+  delete s.visual.guideFrames;
+  delete view.target;
+  view.mode='ots';view.viewerId='B';
+  s.visual.characterInputs=[{character:'A',visibility:'face_visible'}];
+  assert.deepEqual(L.portraitFit(ctx).actors.map(a=>a.id),['A']);
+  ctx.camera={width:640,height:360};
+  assert.equal(L.portraitFit(ctx),undefined);
+});
+
 test('a staged opening follows the shot size and angle, and its keys must perform its scene move',()=>fixture(f=>{
   const shot=f.win.SCENES[0], scene={no:1,directionDefaults:{cameraMoves:[]}};
   f.win.STRUCTURE={scenes:[scene]};
@@ -562,25 +585,15 @@ test('a shot-video shot previews at the take its call renders', () => {
   assert.ok(frames()[1]<frames()[2]&&frames()[2]<60);
 });
 
-test('every shot gets a clip only where the saved video route takes a motion reference clip',()=>{
+test('the current request alone enables local review movies',()=>{
   const {clipMode}=require('../../skills/storyboard/references/sheet-previz.js');
-  const episode=fs.mkdtempSync(path.join(os.tmpdir(),'clip-mode-')),board=path.join(episode,'storyboard');
-  try {
-    fs.mkdirSync(path.join(episode,'.work'));
-    const route=video=>{
-      fs.writeFileSync(path.join(episode,'.work','model-settings.json'),JSON.stringify({config:{models:{video}}}));
-      return clipMode(board);
-    };
-    assert.equal(clipMode(board),'moves');
-    assert.equal(route({engine:'astra-genai',operation:'image',model:'minimax-h3'}),'moves');
-    assert.equal(route({engine:'seedance',operation:'reference'}),'all');
-    assert.equal(route({engine:'mlx',operation:'reference'}),'all');
-    assert.equal(clipMode(board,'moves'),'moves');
-  } finally {fs.rmSync(episode,{recursive:true,force:true});}
+  assert.equal(clipMode('.'),'none');
+  for(const mode of ['none','moves','all'])assert.equal(clipMode('.',mode),mode);
+  assert.throws(()=>clipMode('.','auto'),/clips must/);
 });
 
 test('sheet rigs, a wrist handover and marked set cameras survive a two-shot storyboard animatic',
-  {skip:!fs.existsSync(blenderBin),timeout:180000},async()=>{
+  {skip:!fs.existsSync(blenderBin),timeout:300000},async()=>{
     const {manageLocation}=await import('../dist/location.js');
     const parent=process.env.SOCIAL_FLOW_LOCATION_TEST_OUTPUT||os.tmpdir();
     fs.mkdirSync(parent,{recursive:true});
@@ -642,7 +655,7 @@ test('sheet rigs, a wrist handover and marked set cameras survive a two-shot sto
       const ask=()=>shotImageRequest({path:path.dirname(board),id:'s0001',frame:'start',prompt:'Two figures exchange the case.'});
       assert.throws(ask,/blender_previz_required/);
       // A moving camera renders its clip. The held shot is staged as stills, and each part gets a contact sheet.
-      const stills=await manageLocation({action:'animatic',board,sceneNo:1});
+      const stills=await manageLocation({action:'animatic',board,sceneNo:1,clips:'moves'});
       assert.equal(stills.clips,'moves');
       assert.equal(stills.clip,undefined);
       assert.deepEqual(stills.shots.map(r=>!!r.clip),[true,false]);
@@ -761,12 +774,13 @@ test('sheet rigs, a wrist handover and marked set cameras survive a two-shot sto
       const partsBoard=structuredClone(saved),extraShot=structuredClone(partsBoard.SCENES[0]);
       extraShot.id='s0099';partsBoard.SCENES.splice(1,0,extraShot);
       const {reviewPartClips}=require('../../skills/storyboard/references/sheet-previz.js');
-      const review=()=>reviewPartClips(partsBoard,directory,[{scope:'1',clip:'combined.mp4'}],false)[0].parts;
+      const review=(render=false)=>reviewPartClips(partsBoard,directory,[{scope:'1',clip:'combined.mp4'}],false,render)[0].parts;
       const heldPart=structuredClone(saved);
       delete heldPart.SCENES[1].visual.stagingPreview.clip;
       assert.deepEqual(reviewPartClips(heldPart,directory,[{scope:'1',sheets:[{ids:['s0001'],path:'a.png'},{ids:['s0002'],path:'b.png'}]}],false)[0].parts,
         [{ids:['s0001'],clip:rec.clip},{ids:['s0002'],sheet:'b.png',still:saved.SCENES[1].visual.stagingPreview.start.path,moves:[]}]);
-      const [firstPart,secondPart]=review();
+      assert.equal(review()[0].clip,undefined);
+      const [firstPart,secondPart]=review(true);
       assert.deepEqual(firstPart.ids,['s0001','s0099']);
       assert.deepEqual(secondPart.ids,['s0002']);
       const metadata=file=>JSON.parse(execFileSync('ffprobe',['-v','error','-select_streams','v:0',
@@ -835,11 +849,47 @@ test('sheet rigs, a wrist handover and marked set cameras survive a two-shot sto
       const together=await manageLocation({action:'animatic',board,sceneNo:1});
       const pairOpening=together.shots[1].contact.samples[0].subjects;
       assert.ok(pairOpening.giver.inFrame&&pairOpening.receiver.inFrame);
-      // A room plate, the staged frame and two pairs of portraits force reference packing.
-      const withPlate=readScenes(board);
-      fs.writeFileSync(path.join(directory,'room.png'),png);
-      withPlate.SB_DOC.locations[0].panels={front:'room.png'};
-      L.saveBoard(board,withPlate);
+      assert.equal(together.shots[1].contact.portraitFit,undefined);
+      const withLandscape=readScenes(board),portrait=structuredClone(pair);
+      portrait.FORMAT='shorts-9x16';
+      const vertical=portrait.SCENES[1],scene=portrait.STRUCTURE.scenes[0];
+      portrait.SCENES=[vertical];
+      delete scene.parts;
+      delete scene.directionDefaults;
+      scene.videoDirection={durationSeconds:1,emotion:'Suspense.',openingPositions:[]};
+      vertical.shot.feel='Apprehension';
+      vertical.shot.info='Both hands are on the case.';
+      vertical.shot.directedFor=vertical.shot.intentKey=intentKey(vertical);
+      vertical.shot.location.camera={...m.cameras.wide,width:360,height:640};
+      vertical.shot.location.mustShow=[];
+      vertical.shot.location.staging.camera=[{at:0,fromShot:true}];
+      const auto=L.context(portrait,0,directory).camera;
+      const moveBoard=structuredClone(portrait), moving=moveBoard.SCENES[0];
+      moveBoard.STRUCTURE.scenes[0].directionDefaults={cameraMoves:[{pictureBeat:moving.pictureBeat,
+        technique:'camera.dolly-in',cue:'The handoff.',target:'the case',amplitude:'micro',scale:1.04}]};
+      L.saveBoard(board,moveBoard);
+      const moveResult=await manageLocation({action:'animatic',board,sceneNo:1,clips:'moves'});
+      assert.ok(moveResult.clip && moveResult.shots[0].clip);
+      const defaultResult=await manageLocation({action:'animatic',board,sceneNo:1});
+      assert.ok(defaultResult.shots[0].reused && !defaultResult.clip && !defaultResult.shots[0].clip);
+      vertical.shot.location.staging.camera=[key(0,auto.position,auto.target,auto.lensMm*1.52)];
+      L.saveBoard(board,portrait);
+      const adjusted=await manageLocation({action:'animatic',board,sceneNo:1});
+      const {portraitFit:fit,samples:measurements}=adjusted.shots[0].contact;
+      assert.deepEqual(fit.actors.map(a=>a.id),['giver','receiver']);
+      assert.ok(fit.scale<1 && fit.scale>=.67,JSON.stringify(fit));
+      assert.ok(Math.abs(fit.scale*fit.limitingSample.extent-.9)<1e-5);
+      assert.equal(fit.frames,24);
+      const staged=readScenes(board),preview=staged.SCENES[0].visual.stagingPreview;
+      const frame=L.shotFrame(staged,0,directory,{manifest:vertical.shot.location.manifest,cast:['giver','receiver'],width:360,height:640});
+      assert.ok(measurements.every(s=>Math.abs(s.camera.lensMm-frame.camera.lensMm)<.001));
+      vertical.shot.location.staging.camera=[{at:0,fromShot:true}];
+      vertical.shot.location.staging.actors[0].sideCropReason='Foreground shoulder crosses the edge.';
+      L.saveBoard(board,portrait);
+      const cropped=await manageLocation({action:'animatic',board,sceneNo:1});
+      assert.deepEqual(cropped.shots[0].contact.portraitFit.actors.map(a=>a.id),['receiver']);
+      assert.notEqual(cropped.shots[0].firstFrame,preview.start.path);
+      L.saveBoard(board,staged);
       for(const id of twoShot.visual.character){
         const folder=path.join(dir,'assets','characters',id),panels={};
         fs.mkdirSync(folder,{recursive:true});
@@ -850,6 +900,23 @@ test('sheet rigs, a wrist handover and marked set cameras survive a two-shot sto
         }
         fs.writeFileSync(path.join(folder,'panels.json'),JSON.stringify({panels}));
       }
+      const shotArgs={path:directory,id:vertical.id,frame:'start',prompt:'Two people exchange the case.'};
+      const planned=shotImageRequest(shotArgs);
+      assert.equal(planned.inputs[0],path.resolve(directory,preview.start.path));
+      assert.match(planned.prompt,/five percent/);
+      fs.copyFileSync(planned.inputs[0],planned.file);
+      assert.throws(()=>recordShotImage(shotArgs,planned),/shot_image_proxy/);
+      execFileSync('ffmpeg',['-v','error','-y','-f','lavfi','-i','testsrc=s=360x640','-frames:v','1',planned.file]);
+      const recorded=recordShotImage(shotArgs,planned);
+      assert.ok(recorded.written,JSON.stringify(recorded.findings.filter(f=>f.level==='bad')));
+      const pin=readScenes(board).SCENES[0].visual.stagedPictures.start;
+      assert.deepEqual([pin.guide,pin.image],[preview.start.sha256,L.fileHash(planned.file)]);
+      L.saveBoard(board,withLandscape);
+      // A room plate, the staged frame and two pairs of portraits force reference packing.
+      const withPlate=readScenes(board);
+      fs.writeFileSync(path.join(directory,'room.png'),png);
+      withPlate.SB_DOC.locations[0].panels={front:'room.png'};
+      L.saveBoard(board,withPlate);
       const togetherPrompt=shotImageRequest({path:directory,id:twoShot.id,frame:'start',prompt:'Two people exchange the case.'}).prompt;
       assert.match(togetherPrompt,/Image 5 is a reference sheet/);
       assert.match(togetherPrompt,/Screen positions from left to right: giver .*facing right.*receiver .*facing left/);
@@ -979,7 +1046,8 @@ test('sheet rigs, a wrist handover and marked set cameras survive a two-shot sto
       L.saveBoard(board,saved);
       const clipBytes=fs.readFileSync(result.clip);
       fs.appendFileSync(result.clip,'changed');
-      assert.throws(ask,/blender_previz_required/);
+      assert.doesNotThrow(ask);
+      assert.equal(L.reviewAnimatics(saved,directory).length,0);
       fs.writeFileSync(result.clip,clipBytes);
       assert.doesNotThrow(ask);
       // A reel and its shot previews written before contact sheets and render keys stay current.
@@ -993,6 +1061,9 @@ test('sheet rigs, a wrist handover and marked set cameras survive a two-shot sto
       L.saveBoard(board,reworded);
       assert.throws(ask,/blender_previz_required/);
       const restaged=await manageLocation({action:'animatic',board,sceneNo:1});
+      assert.equal(restaged.clips,'none');
+      assert.equal(restaged.clip,undefined);
+      assert.ok(restaged.shots.every(r=>!r.clip));
       assert.deepEqual(restaged.shots.map(r=>r.reused),[true,true]);
       assert.equal(restaged.shots[1].firstFrame,saved.SCENES[1].visual.stagingPreview.start.path);
       assert.doesNotThrow(ask);

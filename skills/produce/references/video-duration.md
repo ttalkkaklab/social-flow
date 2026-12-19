@@ -20,7 +20,7 @@ retake tools keep their own length inputs.
    warning. Re-run after changing dialogue, speed, source trim or the following transition.
    For ASTRA, `prepare-astra-shot.js` also reads the speech performance and optimizes frames.
 3. Keep the selected model and resolution. Use the returned exact arguments, add the authored
-   prompt/media, and refresh the previz and cost quote to the requested duration. Do not copy
+   prompt/media, and refresh the cost quote to the requested duration. Do not copy
    an old 193-frame count or a generic 8-second example. Never send `requiredSeconds` together
    with `durationSeconds`, `frames`, `numFrames`, `autoDuration` or `audioMaxDuration`.
    The planner returns `quote.key` and `quote.quantity` for the exact resolved request; use
@@ -55,5 +55,5 @@ shortest covering request. Surplus length is not headroom there; the model plays
 acting around the line.
 
 Storyboard forecasts use authored durations before speech exists. Final requests must be
-replanned from measured media. Seedance storyboard/previz plans keep their whole-second
+replanned from measured media. Seedance storyboard plans keep their whole-second
 contract.

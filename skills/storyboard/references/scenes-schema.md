@@ -1296,8 +1296,7 @@ cheapest loss first:
    sentence's measured length plus its gap (the last sentence + 0.45 s POST) — not the
    `ceil(chars / 4.5) + 1` estimate the board was written with. The builder does not
    time-stretch: a clip shorter than its window freezes on the last frame, so the window is a
-   hard floor and anything above it is money for nothing. On a previz cut the previz is
-   rendered at that same billed length.
+   hard floor and anything above it is money for nothing.
 2. **Reprise before regenerate.** A beat that returns to a place already shown reuses that
    shot's clip (`visual.reuse` — the field check-scenes and cost-preview read); a reused shot
    is a copied file, so `cost-preview.js` drops it from the forecast and the fingerprint.
@@ -2524,33 +2523,22 @@ not a reason to lengthen the storyboard. Read current limits from `video_catalog
 ### Motion background (`visual.video`) — a scene background from image to video
 
 **Seedance model selection** — store `modelPurpose` (`standard`, `complex-motion`,
-`reference`, `fixed-voice`, or `previz` when a previz clip rides as the reference video),
+`reference` or `fixed-voice`),
 `modelReason`, `realFaceInput`, optional exact `model`, and
 `resolution` beside the clip prompt; `modelReason` is optional. A motion background chooses its
-model per cut and may carry a previz; 2.x can send it as `reference_video`. `PRODUCTION.videoModel` records the default or `model:"mixed"`. Reference panels select 2.0 (2.5 above
+model per cut. `PRODUCTION.videoModel` records the default or `model:"mixed"`. Reference panels select 2.0 (2.5 above
 nine images); fixed reference voice selects 2.5 on b-roll/speaking slots only. Reference paths are `referenceImagePaths` and
 `referenceAudioPaths`, relative to this storyboard directory or absolute. A source still
 alone stays on image-to-video. The full contract is produce `video-model-selection.md`
 §Seedance per-cut selection. Check-scenes validates it and cost-preview returns the exact
 resolved generation settings.
 
-**The previz — optional on a generated cut** (owner decision 2026-10-18) — `previz: { renderer,
-clip, firstFrame, sha256, fps, seconds, camera: { movement }, handoff?, actors?, blend? }`: a
-Blender (`renderer:"blender"`) or three.js (`"threejs"`) previz rendered at the billed length
-(whole seconds, 24 fps, clean mp4, one flat colour per actor). It helps camera and blocking when
-the model takes a reference clip — Seedance 2.x with `modelPurpose: "previz"`,
-`handoff: "reference_video"`: the clip rides as `Video 1` and `referenceImagePaths[0]` must be
-the source still (`Image 1 is the first frame`); no end frame, since the reference lane cannot
-carry `last_frame`; the prompt binds both and closes the clay read with `Do not reference its
-visual content`, and the vendor bills the previz seconds alongside the output seconds. On a
-host video tool (`engine: "host"`, `handoff: "frame_and_prompt"`) it is advice only: the still and the
-prompt carry what the previz worked out. `camera.movement` is the move the clip performs and
-must equal `visual.camera.movement`; `firstFrame` is frame 1, the composition the source still is
-edited from. `check-scenes.js` advises on a `generated_video` cut without one and never refuses
-it; the renderer comes from `production.previzRenderer` in `.social-flow/models.json`, and when
-none is saved the author picks one and records it as an assistant decision. B-roll and speech
-clips carry none. Contract, both renderers and the prompt skeleton:
-`blender-previz.md` §6. Example of an eligible action hook (no previz):
+Render preview movies only when the user explicitly requests local playback. Never send a preview movie to a video model.
+A local `visual.video.previz` record keeps the renderer, clip, first frame, SHA-256,
+fps, seconds and camera movement. Use `handoff: "local"`. Legacy records remain
+readable. See [local review](blender-previz.md#6-local-review).
+
+The following action hook uses a finished opening image.
 
 ```js
 video: {
@@ -2560,9 +2548,6 @@ video: {
   prompt: "…", clip: ".work/motion/motion-i0.mp4"
 }
 ```
-
-With a previz on a 2.x grade the same slot adds `modelPurpose: "previz"` and the `previz` record
-above.
 
 Use the same fields in `visual` for b-roll and `visual.clip` for speaking clips.
 For a photoreal face on Seedance 2.x, link the character's sheet panel and set
