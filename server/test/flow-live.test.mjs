@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash,randomUUID} from 'node:crypto';
-import {verifyCast,drive,restoreMotionTile,insertedTile} from '../../skills/generate-cut-videos/references/flow-live.mjs';
+import {verifyCast,drive,restoreMotionTile,insertedTile,sharedCandidates} from '../../skills/generate-cut-videos/references/flow-live.mjs';
 
 test('observation can see progress without a video ID but never guesses between results or across a changed gallery',async()=>{
   const project=randomUUID(),original=randomUUID(),name='QA',account='test@example.invalid';
@@ -217,4 +217,13 @@ test('visible characters require active materials and exact ordered entity tags'
   assert.throws(()=>verifyCast(framed,{...draft,mentions:[]}),/character_attachment_changed/);
   assert.throws(()=>verifyCast({...framed,reviewedStart:'stale'},draft),/character_ingredients_required/);
   assert.throws(()=>verifyCast({...job,characters:[...characters,...characters]},draft),/character_limit_exceeded/);
+});
+
+test('shared galleries exclude earlier videos and concurrent uploads and reject ambiguous history',()=>{
+  const video=id=>({type:'video',id});
+  const before=['old'];
+  const rows=[video('first'),{type:'image',id:'upload'},video('other'),video('old')];
+  assert.deepEqual(sharedCandidates(before,rows),[0,2]);
+  assert.equal(sharedCandidates(before,rows.slice(0,-1)),null);
+  assert.equal(sharedCandidates(before,[video('old'),...rows]),null);
 });

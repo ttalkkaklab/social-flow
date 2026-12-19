@@ -51,7 +51,7 @@ async function fixture(t) {
   const calls=[],images=new Map();
   const options={submitted:{state:'processing'},match:true,broken:false};
   const drive=async(space,profile,job)=>{
-    assert.equal(space,spaceId);
+    assert.equal(space,options.space??spaceId);
     assert.equal(profile,'Test');
     calls.push(job.action);
     switch(job.action) {
@@ -89,7 +89,7 @@ async function fixture(t) {
     const job=await call('draft',draft);
     return {...request,planId:job.planId,confirmCharge:true,confirmDirect:true,maxCredits:12,maxTotalCredits:12};
   };
-  return {episode,dir,call,options,calls,board,shot,write,prepare,sync,draft,resultId};
+  return {episode,dir,call,drive,options,calls,board,shot,write,prepare,sync,draft,resultId};
 }
 
 test('only the approved scope, image revisions, quote and explicit generation pass the channel gate',async t=>{
@@ -964,4 +964,52 @@ test('Flow parity preserves the regular camera and expression clauses and reject
   assert.ok(stale.blockers.includes('viewer_intent_required'));
   await assert.rejects(call('draft',{...scope,...request,manifest:stale.manifest,rights:true,confirmDirect:true}));
   assert.ok(!calls.includes('generate') && !calls.includes('draft'));
+});
+
+test('separate Flow episodes can render concurrently without sharing a page, budget or result',async t=>{
+  const {call,drive,episode,prepare,sync,draft,options}=await fixture(t);
+  const second=join(episode,'..','second');
+  fs.cpSync(episode,second,{recursive:true});
+  const approval=await prepare();
+  assert.equal((await call('generate',approval)).phase,'processing');
+  await assert.rejects(call('sync',sync),/pending_request/);
+  const other=(action,body)=>flowSession({...body,episode:second,action},drive);
+  const plan=await other('diff',scope);
+  const fresh={...sync,manifest:plan.manifest};
+  await assert.rejects(other('sync',fresh),/pending_request/);
+  options.space=spaceId+1;
+  await other('sync',{...fresh,spaceId:options.space});
+  const req={requestId:'flow-second',spaceId:options.space};
+  const d=await other('draft',{...draft,...req,manifest:plan.manifest});
+  const send={...approval,...req,planId:d.planId};
+  await assert.rejects(other('generate',send),/budget_exceeded/);
+  assert.equal((await other('generate',{...send,maxTotalCredits:24})).phase,'processing');
+  assert.equal((await other('observe',req)).phase,'candidate');
+  options.space=spaceId;
+  await assert.rejects(call('observe',request),/duplicate_result/);
+  assert.equal((await call('status')).creditsCommitted,24);
+});
+
+test('parallel editors can render distinct shots of one episode while another take of the same shot waits',async t=>{
+  const {call,board,shot,write,options}=await fixture(t);
+  const next=structuredClone(shot);
+  next.scene=2;
+  next.id='s0002';
+  const scene={...structuredClone(board.STRUCTURE.scenes[0]),no:2};
+  next.shot.directedFor=next.shot.intentKey=intentKey(next,scene);
+  board.STRUCTURE.scenes.push(scene);
+  board.SCENES.push(next);
+  write();
+  for(const n of [1,2]){
+    const unit={sceneNo:n,part:'s000'+n};
+    options.space=spaceId+n;
+    const plan=await call('diff',unit);
+    const args={...unit,spaceId:options.space,manifest:plan.manifest,rights:true};
+    await call('sync',{...args,images:plan.items.map(i=>i.sha256)});
+    const req={spaceId:options.space,requestId:'flow-take-'+n};
+    const job=await call('draft',{...args,...req});
+    assert.equal((await call('generate',{...req,planId:job.planId,confirmCharge:true,
+      confirmDirect:true,maxCredits:12,maxTotalCredits:24})).phase,'processing');
+    await assert.rejects(call('draft',{...args,spaceId:spaceId+3,requestId:'flow-other-'+n}),/pending_request/);
+  }
 });
