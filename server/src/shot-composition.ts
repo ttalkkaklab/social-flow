@@ -1,5 +1,5 @@
 import {intentKey,intentMessage} from './viewer-intent.js';
-import { sizeAdvice } from './shot-size.js';
+import { emotionShiftAdvice, insertDetailAdvice, sizeAdvice } from './shot-size.js';
 import { createHash } from 'node:crypto';
 import { closeSync, openSync, readFileSync, readSync, realpathSync, statSync } from 'node:fs';
 import { join, sep } from 'node:path';
@@ -519,6 +519,8 @@ export function compositionPreview(board: Board, boardSha256: string, sceneNo: n
         issues.push({level:'bad',code:'viewer_intent_required',where:card.id ?? 'new shot',what:intentMessage});
     }
     for (const message of sizeAdvice(card)) issues.push({level:'warn',code:'shot_size_intent',where:card.id ?? 'new shot '+(index+1),what:message});
+    for (const message of emotionShiftAdvice(card, current)) issues.push({level:'warn',code:'emotion_shift_cut_review',where:card.id ?? 'new shot '+(index+1),what:message});
+    for (const message of insertDetailAdvice(card, current)) issues.push({level:'warn',code:'insert_cut_review',where:card.id ?? 'new shot '+(index+1),what:message});
     issues.push(...landingIssues(card),...observedReadIssues(directory,card,notes[card.id ?? ''],issues));
     const boundary = contract.shotBoundaryFinding(board,card,index,!!draft);
     const speaker = contract.shotSpeakerFinding(board,card,index);
@@ -529,7 +531,7 @@ export function compositionPreview(board: Board, boardSha256: string, sceneNo: n
     const reviewed = draft ? {...board,SCENES:(board.SCENES ?? []).filter(s=>s.scene!==sceneNo).concat(cards)} : board;
     issues.push(...contract.continuityReviews(reviewed,sceneNo,timings));
   }
-  const findings = issues.map(row => ({code:row.code, message:row.what,
+  const findings = issues.map(row => ({code:row.code, level:row.level, message:row.what,
     scope:row.where === 'scene ' + sceneNo ? 'scene' : 'shot', shotId:row.where, momentId:row.momentId}));
   const groups = cards.map((card,index) => {
     const time = shotComposition().timing(card,scene,language);
@@ -538,13 +540,13 @@ export function compositionPreview(board: Board, boardSha256: string, sceneNo: n
     const sourceCards = sourceShotIds.map(id => stored.find(s => s.id === id)).filter((s):s is Shot => !!s);
     const change = sources.length > 1 ? 'restage' : !card.id && !sourceCards.length ? 'create' : 'keep';
     if (draft && sourceCards.length > 1 && sourceCards.slice(1).some((s,i) => !shotComposition().sameCamera(sourceCards[i],s,scene))) {
-      findings.push({code:'shot_path_discontinuous',shotId:card.id ?? 'new shot',momentId:undefined,
+      findings.push({code:'shot_path_discontinuous',level:'warn',shotId:card.id ?? 'new shot',momentId:undefined,
         message:'Restage these camera positions as one run before merging the shots.',scope:'join'});
     }
     if (!current && !draft && index && shotComposition().sameCamera(cards[index-1],card,scene)) {
       const left = shotComposition().timing(cards[index-1],scene,language);
       if (left.seconds && time.seconds && left.seconds + time.seconds <= 14)
-        findings.push({code:'shot_merge_candidate',shotId:card.id!,momentId:undefined,scope:'join',
+        findings.push({code:'shot_merge_candidate',level:'warn',shotId:card.id!,momentId:undefined,scope:'join',
           message:'Review this join with ' + cards[index-1].id + '. Keep any intentional cut.'});
     }
     const poses = card.visual?.guideFrames?.filter(g => (g.required || g.cameraAnchor) && !g.triggers.includes('opening')).length ?? 0;
@@ -559,12 +561,12 @@ export function compositionPreview(board: Board, boardSha256: string, sceneNo: n
   if (draft && current) {
     const kept = cards.map(c => c.id).filter(Boolean);
     if (stored.some((c,i) => c.id !== kept[i] || c.id !== cards[i]?.id) || new Set(kept).size !== kept.length)
-      findings.push({code:'shot_composition_scope',scope:'scene',shotId:'scene ' + sceneNo,momentId:undefined,
+      findings.push({code:'shot_composition_scope',level:'bad',scope:'scene',shotId:'scene ' + sceneNo,momentId:undefined,
         message:'A draft updates the existing shots in order. Use a reviewed restage for changed shot boundaries.'});
   }
   if (current || draft) for (const card of cards) {
     if (video.isGeneratedShot(scene,card) && !shotCameraWorkSchema.safeParse(card.shot?.cameraWork).success)
-      findings.push({code:'shot_camera_required',scope:'shot',shotId:card.id ?? 'new shot',momentId:undefined,
+      findings.push({code:'shot_camera_required',level:'warn',scope:'shot',shotId:card.id ?? 'new shot',momentId:undefined,
         message:'Choose a held camera or a continuous move before confirming this run.'});
   }
   const status = issues.some(f => f.level === 'bad') || findings.some(f => f.code === 'shot_composition_scope') ? 'blocked' : !current || !groups.length ||

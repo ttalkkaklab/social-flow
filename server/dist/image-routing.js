@@ -145,11 +145,27 @@ export function planImage(raw, shot) {
     requireReadyProject(input.directory);
     const context = imageContext(input.directory, input.assetId);
     const names = [input.assetId, input.requestId, input.args.filename, input.args.savePath]
-        .filter((s) => typeof s === 'string').map(s => path.basename(s).match(/^(s[0-9]{4,})(?:$|[-_.])/i)?.[1]?.toLowerCase());
-    if (context.stagedShots?.some(id => names.includes(id)) &&
+        .filter((s) => typeof s === 'string')
+        .flatMap(s => {
+        const base = path.basename(s);
+        const prefixed = base.match(/^(s[0-9]{4,})(?:$|[-_.])/i)?.[1]?.toLowerCase();
+        const stem = path.basename(s, path.extname(s)).toLowerCase();
+        return prefixed ? [prefixed, stem] : [stem];
+    });
+    const requiredShotIds = new Set([...(context.stagedShots ?? []), ...(context.managedShots ?? [])].map(id => id.toLowerCase()));
+    const rawDestDir = typeof input.args.savePath === 'string'
+        ? path.dirname(path.resolve(context.directory, input.args.savePath))
+        : typeof input.args.outputPath === 'string'
+            ? path.resolve(context.directory, input.args.outputPath)
+            : undefined;
+    const destDir = rawDestDir ? canonicalPath(rawDestDir) : undefined;
+    const shotDirs = [canonicalPath(path.resolve(context.directory, 'storyboard/images')), canonicalPath(path.resolve(context.directory, 'storyboard/frames'))];
+    const intoShotDir = Boolean(context.managedShots?.length && destDir && !context.sheets.length &&
+        shotDirs.some(dir => destDir === dir || destDir.startsWith(dir + path.sep)));
+    if ((names.some(id => requiredShotIds.has(id)) || intoShotDir) &&
         (!shot || input.assetId !== shot.assetId || input.requestId !== shot.requestId ||
             context.directory !== fs.realpathSync(shot.episode) || routingHash(input.args) !== routingHash(shot.args)))
-        throw new Error('shot_image_required: compose this staged shot with shot_image and its Blender guide');
+        throw new Error('shot_image_required: compose storyboard shot images through shot_image so intent, camera review and guides are verified');
     const { selection } = context;
     assertSelection('image', selection, input);
     let tool = input.tool;
