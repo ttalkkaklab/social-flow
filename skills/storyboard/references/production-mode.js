@@ -16,6 +16,8 @@
     if (model.startsWith('gemini-omni-')) return 'gemini-omni';
     if (model.startsWith('veo-')) return 'veo';
     if (model.startsWith('muse-video-')) return 'muse';
+    if (model === 'happywan') return 'wan';
+    if (model.startsWith('kling-')) return 'kling';
     if (/^ltx-2-5-(pro|fast)$/.test(model)) return 'ltx-api';
   }
   function resolveVideoChoice(production, shot, snapshotVideo) {

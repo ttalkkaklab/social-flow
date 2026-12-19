@@ -41,6 +41,9 @@ import { resolveVideoDuration } from './video-duration.js';
 import { VEO_MODELS, veoPriceKey } from './veo-video.js';
 import { ltxApiTier, ltxApiAudioSeconds } from './ltx-api-video.js';
 import { MUSE_DEFAULT_MODEL, museModelSpec, musePriceKeys } from './muse-video.js';
+import { WAN_DEFAULT_MODEL, wanModelSpec } from './wan-video.js';
+import { KLING_DEFAULT_MODEL, KLING_VOICE_CREATE_PRICE_KEY, klingModelSpec } from './kling-video.js';
+import { appendJsonlIdempotent } from './routing-files.js';
 /**
  * The marker that says "this is an episode directory".
  *
@@ -115,6 +118,24 @@ export function recordUsage(outputPath, event) {
         console.error(`[social-flow] could not write the usage ledger (${file}): ` +
             (error instanceof Error ? error.message : String(error)));
         return null;
+    }
+}
+/**
+ * Appends one event to `<episode>/.work/events.jsonl` idempotently under `<work>/events.jsonl.lock`.
+ * Concurrent completion + refresh or crash-recovery calls with the same `ledgerKey` write at most once.
+ */
+export function recordUsageIdempotent(outputPath, event) {
+    const episodeDir = findEpisodeDir(outputPath);
+    if (!episodeDir)
+        return { written: false, file: null };
+    const file = path.join(episodeDir, '.work', 'events.jsonl');
+    try {
+        return appendJsonlIdempotent(file, event);
+    }
+    catch (error) {
+        console.error(`[social-flow] could not write the usage ledger (${file}): ` +
+            (error instanceof Error ? error.message : String(error)));
+        return { written: false, file: null };
     }
 }
 /* ── Tool call → price key ────────────────────────────────────────────────────
@@ -246,6 +267,78 @@ export function priceOf(tool, args = {}) {
         }
         catch {
             return { key: null, quantity: null, note: `unmapped muse model: ${model}` };
+        }
+    }
+    if (tool === 'kling_voice_register') {
+        return { key: KLING_VOICE_CREATE_PRICE_KEY, quantity: 1, note: 'Kling voice creation via fal.ai ($0 on cache hit)' };
+    }
+    if (tool.startsWith('wan_')) {
+        const model = str(args.model, WAN_DEFAULT_MODEL);
+        try {
+            const spec = wanModelSpec(model);
+            const resolution = str(args.resolution, spec.defaultResolution);
+            const pair = spec.priceKeys[resolution];
+            if (!pair)
+                return { key: null, quantity: null, note: `unmapped wan resolution: ${model} ${resolution}` };
+            const outSeconds = tool === 'wan_edit'
+                ? probeSeconds(str(args.sourceVideoPath, ''))
+                : num(args.durationSeconds, spec.defaultDurationSeconds);
+            if (outSeconds === null)
+                return { key: pair.output, quantity: null, note: 'source video length unreadable' };
+            const videos = [
+                ...(typeof args.sourceVideoPath === 'string' ? [args.sourceVideoPath] : []),
+                ...(Array.isArray(args.referenceVideoPaths) ? args.referenceVideoPaths : []),
+            ].filter((v) => typeof v === 'string');
+            if (!videos.length)
+                return { key: pair.output, quantity: outSeconds, note: 'HappyWan output seconds' };
+            let inputSeconds = 0;
+            for (const file of videos) {
+                const s = probeSeconds(file);
+                if (s === null)
+                    return { key: pair.output, quantity: outSeconds, note: 'HappyWan output seconds; input video duration unreadable' };
+                inputSeconds += s;
+            }
+            return { key: pair.output, quantity: +(outSeconds + inputSeconds).toFixed(6), note: `HappyWan ${outSeconds}s output + ${inputSeconds.toFixed(2)}s input video` };
+        }
+        catch {
+            return { key: null, quantity: null, note: `unmapped wan model: ${model}` };
+        }
+    }
+    if (tool.startsWith('kling_')) {
+        const defaultModel = tool === 'kling_draft_upgrade' ? 'kling-4.5-preview' : KLING_DEFAULT_MODEL;
+        const model = str(args.model, defaultModel);
+        try {
+            const spec = klingModelSpec(model);
+            if (tool === 'kling_draft_upgrade') {
+                const secs = typeof args.durationSeconds === 'number' && Number.isFinite(args.durationSeconds) ? args.durationSeconds : null;
+                return { key: spec.draftUpgradePriceKey ?? null, quantity: secs, note: 'Kling 4.5 draft-to-video 1080p upgrade' };
+            }
+            const resolution = str(args.resolution, spec.defaultResolution);
+            const tier = spec.priceKeys[resolution];
+            if (!tier)
+                return { key: null, quantity: null, note: `unmapped kling resolution: ${model} ${resolution}` };
+            const multi = Array.isArray(args.multiPrompt) ? args.multiPrompt : null;
+            const outSeconds = multi?.length
+                ? multi.reduce((sum, s) => sum + num(s?.duration, 5), 0)
+                : num(args.durationSeconds, spec.defaultDurationSeconds);
+            const videos = [
+                ...(Array.isArray(args.referenceVideoPaths) ? args.referenceVideoPaths : []),
+                ...(Array.isArray(args.elements) ? args.elements.map(e => e?.videoPath) : []),
+            ].filter((v) => typeof v === 'string');
+            if (tool === 'kling_reference' && videos.length > 0 && tier.r2v) {
+                let inputSeconds = 0;
+                for (const file of videos) {
+                    const s = probeSeconds(file);
+                    if (s === null)
+                        return { key: tier.r2v, quantity: Math.max(2 * outSeconds, outSeconds), note: 'Kling R2V billed seconds (input duration unreadable)' };
+                    inputSeconds += s;
+                }
+                return { key: tier.r2v, quantity: +Math.max(outSeconds + inputSeconds, 2 * outSeconds).toFixed(6), note: 'Kling video-input R2V billed seconds' };
+            }
+            return { key: tier.base, quantity: outSeconds, note: args.hdr === true ? 'Kling output seconds (HDR surcharge settled separately)' : 'Kling output seconds' };
+        }
+        catch {
+            return { key: null, quantity: null, note: `unmapped kling model: ${model}` };
         }
     }
     if (tool.startsWith('seedance_')) {
@@ -413,7 +506,7 @@ export function isBillableTool(tool) {
         return false;
     return ((tool.startsWith('astra_genai_') && !['astra_genai_video_status', 'astra_genai_catalog', 'astra_genai_jobs', 'astra_genai_desktop_status'].includes(tool)) ||
         tool.startsWith('seedance_') ||
-        /^(gemini_image|gemini_omni|veo|ltx_api|ltx_desktop|minimax|heygen|muse)_/.test(tool) ||
+        /^(gemini_image|gemini_omni|veo|ltx_api|ltx_desktop|minimax|heygen|muse|wan|kling)_/.test(tool) ||
         tool.startsWith('gpt_image_') ||
         tool.startsWith('tts_') ||
         tool.startsWith('sfx_') ||

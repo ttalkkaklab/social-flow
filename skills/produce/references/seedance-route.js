@@ -49,8 +49,8 @@ function scenePlan(scene, production) {
   // shot and never a default: a call costs wall clock instead of money and renders one job at a
   // time, so a board only asks for it where nobody is waiting. Like `host` it takes none of the
   // Seedance planning fields.
-  const engine = settings.engine || (settings.model?.startsWith('veo-') ? 'veo' : settings.model?.startsWith('muse-video-') ? 'muse' : 'seedance');
-  if (['gemini-omni', 'veo', 'ltx-api', 'ltx-desktop-local', 'higgsfield', 'muse'].includes(engine)) return forecastHostedVideo({ scene, settings, engine, kind });
+  const engine = settings.engine || (settings.model?.startsWith('veo-') ? 'veo' : settings.model?.startsWith('muse-video-') ? 'muse' : settings.model === 'happywan' ? 'wan' : settings.model?.startsWith('kling-') ? 'kling' : 'seedance');
+  if (['gemini-omni', 'veo', 'ltx-api', 'ltx-desktop-local', 'higgsfield', 'muse', 'wan', 'kling'].includes(engine)) return forecastHostedVideo({ scene, settings, engine, kind });
   if (!['seedance', 'host', 'astra'].includes(engine)) throw new Error('unknown video engine: ' + engine);
   if (engine !== 'seedance') {
     const refs = Array.isArray(v.references) ? v.references.filter(ref => ['video', 'both'].includes(ref.use)) : [];

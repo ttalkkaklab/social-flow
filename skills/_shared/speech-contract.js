@@ -181,41 +181,61 @@ function assertVideoSpeechProvenance(videoPath, sha256, plan = {}, index) {
   const fs = require('node:fs');
   const path = require('node:path');
   const digest = file => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
-  if (plan.provider === 'muse' && plan.mode === 'native') {
+  if (['muse', 'wan', 'kling'].includes(plan.provider) && plan.mode === 'native') {
     sha256 ??= digest(videoPath);
     const episodeRoot = plan.boardDir ? path.resolve(plan.boardDir, '..') : undefined;
     const stateFile = episodeRoot && path.join(episodeRoot, '.work/video-routing/state.json');
+    const stable = v => Array.isArray(v) ? v.map(stable) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)).map(([k, val]) => [k, stable(val)])) : v;
+    const planHash = v => createHash('sha256').update(JSON.stringify(stable(v))).digest('hex');
+    const allowedTools = plan.provider === 'muse' ? ['muse_reference', 'muse_extend']
+      : plan.provider === 'wan' ? ['wan_reference']
+      : ['kling_reference'];
     let verified = false;
     if (stateFile && fs.existsSync(stateFile)) {
       try {
         const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
         for (const job of Object.values(state.jobs ?? {})) {
-          if (job.status !== 'completed' || !String(job.tool ?? '').startsWith('muse_')) continue;
+          if (job.status !== 'completed' || !String(job.tool ?? '').startsWith(plan.provider + '_')) continue;
           const first = job.result?.content?.[0];
           const parsed = first?.type === 'text' ? JSON.parse(first.text) : undefined;
           const metaSha = parsed?.meta?.outputSha256 ?? parsed?.meta?.sha256;
-          if (metaSha !== sha256) continue;
+          if (!metaSha || metaSha !== sha256) continue;
           if (job.tool === 'muse_audio2video') {
             throw new Error('muse_audio2video_episode_forbidden: standalone supplied-audio Muse clip cannot acquire a native episode speech binding');
           }
-          if (!['muse_reference', 'muse_extend'].includes(job.tool)) {
-            throw new Error('speech_video_source_mismatch: native Muse episode speech requires muse_reference or muse_extend');
+          if (job.tool === 'wan_extend') {
+            throw new Error('wan_extend_speech_unsupported: HappyWan extend-video clip cannot acquire a native episode speech binding');
           }
+          if (job.tool === 'wan_edit') {
+            throw new Error('wan_edit_speech_unsupported: HappyWan edit-video clip cannot acquire a native episode speech binding');
+          }
+          if (!allowedTools.includes(job.tool)) {
+            throw new Error(`speech_video_source_mismatch: native ${plan.provider} episode speech requires ${allowedTools.join(' or ')}`);
+          }
+          if (!job.providerId || parsed?.providerId !== job.providerId) continue;
           const planFile = path.join(episodeRoot, '.work/video-routing/plans', job.planId + '.json');
           if (!fs.existsSync(planFile)) continue;
           const savedPlan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
-          if (savedPlan.selection?.engine === 'muse' && (!plan.model || savedPlan.selection?.model === plan.model) &&
-              savedPlan.musePrepared?.promptSha256 && (!parsed?.meta?.promptSha256 || parsed.meta.promptSha256 === savedPlan.musePrepared.promptSha256)) {
+          const { id: savedId, ...savedBody } = savedPlan;
+          if (!savedId || savedId !== job.planId || planHash(savedBody) !== savedId) continue;
+          const prepared = savedPlan.musePrepared ?? savedPlan.wanPrepared ?? savedPlan.klingPrepared;
+          const expectedPromptSha = prepared?.promptSha256;
+          const expectedMultiSha = prepared?.multiPromptSha256;
+          const gotPromptSha = parsed?.meta?.promptSha256;
+          const gotMultiSha = parsed?.meta?.multiPromptSha256;
+          const promptOk = (Boolean(expectedPromptSha) && gotPromptSha === expectedPromptSha)
+            || (Boolean(expectedMultiSha) && gotMultiSha === expectedMultiSha);
+          if (savedPlan.selection?.engine === plan.provider && (!plan.model || savedPlan.selection?.model === plan.model) && promptOk) {
             verified = true;
             break;
           }
         }
       } catch (err) {
-        if (err instanceof Error && /^(?:muse_audio2video_episode_forbidden|speech_video_source_mismatch):/.test(err.message)) throw err;
+        if (err instanceof Error && /^(?:muse_audio2video_episode_forbidden|wan_extend_speech_unsupported|wan_edit_speech_unsupported|speech_video_source_mismatch):/.test(err.message)) throw err;
       }
     }
     if (!verified) {
-      throw new Error('speech_video_source_mismatch: native Meta Muse episode speech requires a verified muse_reference or muse_extend receipt matching these video bytes');
+      throw new Error(`speech_video_source_mismatch: native ${plan.provider} episode speech requires a verified ${allowedTools.join(' or ')} receipt with signed plan digest and promptSha256 matching these video bytes`);
     }
   }
   let driver;

@@ -869,10 +869,10 @@ social-flow/
 ├── mcp.json                     #   its stdio server entry
 ├── manifest.json                # Claude Desktop extension (.mcpb) manifest — .mcpbignore picks the contents
 ├── .mcp.json                    # internal MCP server registration (social-flow)
-├── server/                      # internal MCP server (TypeScript, stdio) — 210 tools
+├── server/                      # internal MCP server (TypeScript, stdio) — 220 tools
 │   └── src/
 │       ├── index.ts             # entry (publish/insights tools exposed per credential file)
-│       ├── tools.ts             # tool definitions — 210 tools, including voice auditions and opt-in acting review
+│       ├── tools.ts             # tool definitions — 220 tools, including voice auditions and opt-in acting review
 │       ├── handlers.ts          # zod validation + routing
 │       ├── sns-client.ts        # Threads·IG·FB·YouTube publish/comments
 │       ├── serp-client.ts       # SerpApi (key masking + response slimming)
@@ -956,7 +956,7 @@ channel's tone, theme and pinned character voice IDs (the speech model itself is
 
 <a id="mcp-tools"></a>
 
-## MCP tool surface (210 tools)
+## MCP tool surface (220 tools)
 
 `project_manage`: options · status · init · update · episode. Local project setup
 with genre, models, style, ratio, format and SNS records; no generation or publishing.
@@ -999,6 +999,8 @@ platform gate and stay listed without tokens — the YouTube scout needs
 | Gemini Omni | `gemini_omni_text2video` / `gemini_omni_img2video` / `gemini_omni_reference` | Select `gemini-omni` for Omni 1.2 Flash. Channel assets can use text alone. Episodes use frames or up to six guide images. Speech requires explicit consent to a generated voice. [Video setup](skills/_shared/video-routing.md#gemini-omni-12-flash). |
 | Google Cloud Veo | `veo_text2video` / `veo_img2video` / `veo_reference` / `veo_extend` | Veo 3.1 Standard, Fast and Lite in us-central1. Supports native scene sound and external narration. [Model setup and examples](skills/_shared/video-routing.md#ltx-and-google-cloud-veo). |
 | Meta Muse Video 2 | `muse_text2video` / `muse_img2video` / `muse_reference` / `muse_audio2video` / `muse_extend` | Official Meta Model API v1 (`muse-video-2.0`, `META_MODEL_API_KEY`). 4–30 s 720p 24 fps MP4 with native audio, up to 20 ordered images (`@ImageN`), 5 videos (`@VideoN`) and 5 voice samples (`@AudioN`), plus `muse_extend` continuation. `muse_audio2video` is standalone/channel-asset only and blocked on episode boards. [Prompt guide](skills/generate-cut-videos/references/prompt-muse.md) · [Blueprint](docs/blueprints/010-muse-video-2/blueprint.md). |
+| Alibaba HappyWan (fal.ai) | `wan_text2video` / `wan_img2video` / `wan_reference` / `wan_edit` / `wan_extend` | fal.ai Queue API (`happywan`, `FAL_KEY`). 2–45 s MP4 at 480p/720p/1080p with optional native audio (`audio`), up to 50 images (`Image N`), 10 videos (`Video N`, 24–60 fps, ≤ 45 s combined), and 10 WAV/MP3 voice/audio clips (`Audio N`, ≤ 15 MB, ≤ 45 s combined). `wan_edit` and `wan_extend` bind `sourceVideoPath` as `Video 1` and extra videos as `Video 2..10`. [Prompt guide](skills/generate-cut-videos/references/prompt-wan.md) · [Blueprint](docs/blueprints/011-hosted-video-muse-kling-wan/blueprint.md). |
+| Kuaishou Kling 4.0 / 4.5 (fal.ai) | `kling_text2video` / `kling_img2video` / `kling_reference` / `kling_draft_upgrade` / `kling_voice_register` | fal.ai Queue API (`kling-4.0`, `kling-4.5-preview`, `FAL_KEY`). Kling 4.0: 3–30 s at 720p/1080p/4k with optional HDR, `multiPrompt`, up to 7 Elements (`@Element1..7`, ≤ 3 video Elements), 10 frames/images (including ≤ 8 middle frames), 5 videos (`@Video1..5`, ≤ 30 s combined), and 3 pre-registered voice IDs (`@Voice1..3` or bound on Elements via `kling_voice_register`, `$0.007`/creation). Kling 4.5 Preview: 3–45 s 480p Draft / 1080p plus `kling_draft_upgrade` (`{ draft_id }`, 14-day window). [Prompt guide](skills/generate-cut-videos/references/prompt-kling.md) · [Blueprint](docs/blueprints/011-hosted-video-muse-kling-wan/blueprint.md). |
 | Higgsfield storyboard video | `higgsfield_scene` via `video_plan` / `video_approve` / `video_execute` / `video_status` | Seedance 2.5, Flash and MAGI 2. The remote GenAI gateway uploads storyboard assets, quotes the complete scene in workspace credits and submits the approved provider quote once. [Settings and recovery](skills/_shared/video-routing.md#higgsfield-storyboard-scenes) |
 | Local LTX Desktop | `ltx_desktop_text2video` / `ltx_desktop_img2video` / `ltx_desktop_audio2video` | Select `ltx-desktop-local` for the machine running the plugin. Query `video_catalog {engine:"ltx-desktop-local"}` for downloaded models, then use the normal episode video workflow. [Setup](skills/_shared/model-settings.md#first-setup-video-type-then-media-models) |
 | Hosted video vendors | `ltx_api_img2video` / `ltx_api_audio2video` / `minimax_img2video` / `minimax_reference` / `heygen_img2video` / `heygen_reference` | One common layer (`vendor-video.ts`: one paid submit, a durable job ID, polling, download) with an adapter per vendor. Save `{engine:"ltx-api"\|"minimax"\|"heygen", model, resolution, operation}` and episodes plan with `video_plan` as usual: silent shots take the image lane, spoken shots the `reference` lane (MiniMax H3, HeyGen Video 1: the cast's panels, the start image as the last picture and the speaker's voice sample) or LTX audio-to-video (the pinned TTS track). Neither MiniMax nor HeyGen can pin a first frame beside voice samples. Keys: `LTX_API_KEY`, `MINIMAX_API_KEY`, `HEYGEN_API_KEY`. [API schemas](https://github.com/ttalkkaklab/social-flow/blob/1eabc4fb598b99135fe39a1a2be1f7dbe07fd5a9/docs/research/2026-11-18-video-model-api-schemas/README.md) |
@@ -1133,6 +1135,9 @@ works.
 | `LTX_API_KEY` | ltx_api_* | — | LTX API bearer key for hosted image-to-video and audio-to-video. |
 | `META_MODEL_API_KEY` | muse_* | — | Meta Model API bearer key for `muse-video-2.0` (`https://api.meta.ai/v1`). |
 | `META_MODEL_BASE_URL` | muse_* | `https://api.meta.ai/v1` | Optional base URL override for the Meta Model API v1 endpoint. |
+| `FAL_KEY` | wan_*, kling_*, kling_voice_register | — | fal.ai API key (`Authorization: Key <key>`) for Alibaba HappyWan and Kuaishou Kling 4.0 / 4.5. |
+| `FAL_QUEUE_BASE_URL` | wan_*, kling_*, kling_voice_register | `https://queue.fal.run` | Optional HTTPS override for fal.ai queue submission and 2-segment status/result polling. |
+| `FAL_REST_BASE_URL` | wan_*, kling_*, kling_voice_register | `https://rest.fal.ai` | Optional HTTPS override for fal.ai CDN storage upload initiation (`fal-cdn-v3`). |
 | `ARK_API_KEY` | seedance_* | — | BytePlus ModelArk API key (ai.byteplus.com/ark — Dreamina Seedance 2.x video. The models require **an account balance over $30 or a resource pack** to activate. The LTX lanes work without this key) |
 | `SUNO_API_KEY` | suno_* | — | sunoapi.org API key (https://sunoapi.org/api-key — third-party REST, not Gemini and not an official Suno Inc. API). Unset, `music_*(Lyria)` still works |
 | `SUNO_BASE_URL` | | `https://api.sunoapi.org` | Same-spec self-host or regional mirror. Other vendors use different auth/paths — do not point this there |

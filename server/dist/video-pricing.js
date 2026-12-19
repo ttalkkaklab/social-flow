@@ -7,6 +7,8 @@ import { priceOf } from './usage-ledger.js';
 import { SEEDANCE_MODEL_SPECS } from './seedance-client.js';
 import { MINIMAX_MODELS } from './minimax-video.js';
 import { prepareMuseRequest } from './muse-video.js';
+import { prepareWanRequest } from './wan-video.js';
+import { prepareKlingRequest } from './kling-video.js';
 const PRICE_FILE = fileURLToPath(new URL('../../skills/autoproduce/references/prices.tsv', import.meta.url));
 const TOKEN_RATES = {
     'dreamina-seedance-2-5-260628': [10.7, 6.4, 11.7, 7, 4.7, 2.9],
@@ -23,14 +25,20 @@ export function priceRateUsd(key) {
         throw new Error('Price unverified; no automatic zero-cost fallback: ' + key);
     return Number(row[2]);
 }
-export function quoteVideo(tool, args, museCtx) {
+export function quoteVideo(tool, args, providerCtx) {
     const prices = readFileSync(PRICE_FILE, 'utf8');
-    // Adding Gemini or Muse rates must not invalidate existing approvals for other providers.
+    // Adding Gemini, Muse, Wan or Kling rates must not invalidate existing approvals for other providers.
     const omni = tool.startsWith('gemini_omni_');
     const muse = tool.startsWith('muse_');
+    const wan = tool.startsWith('wan_');
+    const kling = tool.startsWith('kling_');
     let applicable = omni ? prices : prices.replace(/^(?:image\.gemini-|omni\.1\.2-flash\.)[^\n]*\n/gm, '');
     if (!muse)
         applicable = applicable.replace(/^muse\.[^\n]*\n/gm, '');
+    if (!wan)
+        applicable = applicable.replace(/^wan\.[^\n]*(?:\n|$)/gm, '');
+    if (!kling)
+        applicable = applicable.replace(/^kling\.[^\n]*(?:\n|$)/gm, '');
     const revision = createHash('sha256').update(applicable + JSON.stringify(TOKEN_RATES)).digest('hex');
     if (tool === 'higgsfield_scene' || tool.startsWith('astra_genai_')) {
         if (typeof args.reserveUsd !== 'number' || !Number.isFinite(args.reserveUsd) || args.reserveUsd < 0)
@@ -64,7 +72,7 @@ export function quoteVideo(tool, args, museCtx) {
                 throw new Error('Price unverified; no automatic zero-cost fallback');
             return { usd: Number(row[2]), grade: row[3], note: row[4] };
         };
-        const prepared = prepareMuseRequest(tool, args, museCtx);
+        const prepared = prepareMuseRequest(tool, args, providerCtx);
         const outRate = rate(prepared.billingInputs.outputPriceKey);
         const inRate = rate(prepared.billingInputs.inputPriceKey);
         const outUsd = prepared.billingInputs.outputSeconds * outRate.usd;
@@ -73,12 +81,65 @@ export function quoteVideo(tool, args, museCtx) {
             ? prepared.billingInputs.measuredInputVideoSeconds * inRate.usd : inReserved;
         const estimatedUsd = roundUp(Math.round((outUsd + inMeasured) * 1e9) / 1e9);
         const reserveUsd = roundUp(Math.round((outUsd + inReserved) * 1e9) / 1e9);
+        const components = [
+            { key: prepared.billingInputs.outputPriceKey, quantity: prepared.billingInputs.outputSeconds, unitUsd: outRate.usd },
+            ...(prepared.billingInputs.reservedInputVideoSeconds > 0
+                ? [{ key: prepared.billingInputs.inputPriceKey, quantity: prepared.billingInputs.measuredInputVideoSeconds ?? prepared.billingInputs.reservedInputVideoSeconds, unitUsd: inRate.usd }]
+                : []),
+        ];
         const inputNote = prepared.billingInputs.reservedInputVideoSeconds > 0
             ? `; input video ${prepared.billingInputs.measuredInputVideoSeconds === null ? 'conservative ceiling ' : ''}${prepared.billingInputs.reservedInputVideoSeconds} s × $${inRate.usd}/s`
             : '';
         return {
-            estimatedUsd, reserveUsd, revision,
+            estimatedUsd, reserveUsd, components, revision,
             basis: `${prepared.billingInputs.outputPriceKey}; ${outRate.grade}; ${prepared.billingInputs.outputSeconds} s × $${outRate.usd}/s${inputNote}`,
+        };
+    }
+    if (wan) {
+        const rate = (key) => {
+            const row = prices.split('\n').find(line => line.startsWith(key + '\t'))?.split('\t');
+            if (!row || !['official', 'derived', 'measured'].includes(row[3]) || !Number.isFinite(Number(row[2])))
+                throw new Error('Price unverified; no automatic zero-cost fallback: ' + key);
+            return { usd: Number(row[2]), grade: row[3], note: row[4] };
+        };
+        const prepared = prepareWanRequest(tool, args, providerCtx);
+        const outRate = rate(prepared.billingInputs.outputPriceKey);
+        const inRate = rate(prepared.billingInputs.inputPriceKey);
+        const components = [
+            { key: prepared.billingInputs.outputPriceKey, quantity: prepared.billingInputs.outputSeconds, unitUsd: outRate.usd },
+            ...(prepared.billingInputs.measuredInputVideoSeconds > 0
+                ? [{ key: prepared.billingInputs.inputPriceKey, quantity: prepared.billingInputs.measuredInputVideoSeconds, unitUsd: inRate.usd }]
+                : []),
+        ];
+        const rawUsd = components.reduce((sum, c) => sum + c.quantity * c.unitUsd, 0);
+        const estimatedUsd = roundUp(Math.round(rawUsd * 1e9) / 1e9);
+        const inputNote = prepared.billingInputs.measuredInputVideoSeconds > 0
+            ? `; input video ${prepared.billingInputs.measuredInputVideoSeconds.toFixed(2)} s × $${inRate.usd}/s`
+            : '';
+        return {
+            estimatedUsd, reserveUsd: estimatedUsd, components, revision,
+            basis: `${prepared.billingInputs.outputPriceKey}; ${outRate.grade}; ${prepared.billingInputs.outputSeconds} s × $${outRate.usd}/s${inputNote}`,
+        };
+    }
+    if (kling) {
+        const rate = (key) => {
+            const row = prices.split('\n').find(line => line.startsWith(key + '\t'))?.split('\t');
+            if (!row || !['official', 'derived', 'measured'].includes(row[3]) || !Number.isFinite(Number(row[2])))
+                throw new Error('Price unverified; no automatic zero-cost fallback: ' + key);
+            return { usd: Number(row[2]), grade: row[3], note: row[4] };
+        };
+        const prepared = prepareKlingRequest(tool, args, providerCtx);
+        const components = prepared.billingInputs.components.map(c => ({
+            key: c.key,
+            quantity: c.quantity,
+            unitUsd: rate(c.key).usd,
+        }));
+        const rawUsd = components.reduce((sum, c) => sum + c.quantity * c.unitUsd, 0);
+        const estimatedUsd = roundUp(Math.round(rawUsd * 1e9) / 1e9);
+        const desc = components.map(c => `${c.key} (${c.quantity} s × $${c.unitUsd}/s)`).join(' + ');
+        return {
+            estimatedUsd, reserveUsd: estimatedUsd, components, revision,
+            basis: `Kling fal.ai official; ${desc}`,
         };
     }
     const price = priceOf(tool, args);

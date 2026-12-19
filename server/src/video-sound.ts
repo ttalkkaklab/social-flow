@@ -41,18 +41,24 @@ const schemas: Record<string, z.ZodTypeAny> = {
 export function prepareVideoSound(tool: string, input: Record<string, unknown>, sound: Record<string, unknown> = {}) {
   const schema = schemas[tool];
   if (!schema) throw new Error('Unsupported sound adapter: ' + tool);
-  z.string().min(1).parse(input.prompt);
+  const optionalPrompt = tool === 'kling_img2video' || tool === 'kling_draft_upgrade';
+  const hasMultiPrompt = Array.isArray(input.multiPrompt) && input.multiPrompt.length > 0;
+  if (!optionalPrompt && !hasMultiPrompt) z.string().min(1).parse(input.prompt);
+  else if (input.prompt !== undefined) z.string().min(1).parse(input.prompt);
+  const promptCorpus = hasMultiPrompt
+    ? (input.multiPrompt as Array<{ prompt?: unknown }>).map(s => String(s?.prompt ?? '')).join('\n')
+    : String(input.prompt ?? '');
   const effects = z.array(effectSchema).parse(sound.effects ?? []);
   for (const effect of effects) if (effect.audience && effect.description &&
-      String(input.prompt).toLowerCase().includes(effect.description.toLowerCase()))
+      promptCorpus.toLowerCase().includes(effect.description.toLowerCase()))
     throw new Error('audience_delivery_conflict: remove the post cue description from the video prompt');
   const ids = effects.flatMap(effect => effect.id ? [effect.id] : []);
   if (new Set(ids).size !== ids.length) throw new Error('Effect ids must be unique within the shot');
   if (sound.audioSource !== undefined && !['video', 'speech'].includes(String(sound.audioSource)))
     throw new Error('sound.audioSource must be video or speech');
   const fixedInput = ['astra_audio2video', 'astra_genai_audio2video', 'astra_genai_desktop_audio2video', 'ltx_api_audio2video', 'ltx_desktop_audio2video', 'muse_audio2video'].includes(tool);
-  // MSR dialogue lives only in MSR's own soundtrack; a TTS speech lane would replace it.
-  if ((HOSTED_VIDEO_ROUTES[tool]?.engine === 'gemini-omni' || ['astra_genai_msr', 'minimax_reference', 'heygen_reference', 'muse_reference', 'muse_extend'].includes(tool)) && sound.audioSource === 'speech') throw new Error(`${tool} keeps its own spoken soundtrack; sound.audioSource speech is not allowed`);
+  // Native-speech adapters keep their own spoken soundtrack; a TTS speech lane would replace it.
+  if ((HOSTED_VIDEO_ROUTES[tool]?.engine === 'gemini-omni' || ['astra_genai_msr', 'minimax_reference', 'heygen_reference', 'muse_reference', 'muse_extend', 'wan_reference', 'kling_reference'].includes(tool)) && sound.audioSource === 'speech') throw new Error(`${tool} keeps its own spoken soundtrack; sound.audioSource speech is not allowed`);
   let nativeAudio = !fixedInput && (tool !== 'astra_genai_desktop_keyframes' || input.audio === true);
   if (tool.startsWith('seedance_')) {
     const model = input.model ?? seedance.DEFAULT_SEEDANCE_MODEL;
@@ -85,7 +91,7 @@ export function prepareVideoSound(tool: string, input: Record<string, unknown>, 
   const conditioned = resolved.filter(effect => effect.delivery === 'input');
   if (sound.audioSource === 'video' && (input.generateAudio === false || (!nativeAudio && !fixedInput)))
     throw new Error('audioSource=video conflicts with a silent output; select speech/post or enable supported audio');
-  if (native.length && /Audio:\s*silent\b/i.test(String(input.prompt)))
+  if (native.length && /Audio:\s*silent\b/i.test(promptCorpus))
     throw new Error('Native SFX conflict with Audio: silent in the prompt; revise the authored sound direction');
   const args = { ...input };
   // The genai audio-to-video soundtrack is always the supplied audio; it has no generateAudio switch.
@@ -93,11 +99,22 @@ export function prepareVideoSound(tool: string, input: Record<string, unknown>, 
     if (input.generateAudio === false) throw new Error('Cannot discard the requested input soundtrack');
     if (!tool.startsWith('astra_genai_desktop_')) args.generateAudio = true;
   }
+  const appendClause = (clause: string) => {
+    if (hasMultiPrompt && !args.prompt) {
+      const shots = (args.multiPrompt as Array<{ prompt: string; duration?: number }>).map(s => ({ ...s }));
+      const last = shots[shots.length - 1];
+      if (!last.prompt.includes(clause)) last.prompt = `${last.prompt}\n${clause}`;
+      args.multiPrompt = shots;
+      return;
+    }
+    const existing = String(args.prompt ?? '');
+    if (!existing.includes(clause)) args.prompt = existing ? `${existing}\n${clause}` : clause;
+  };
   const clauses = native.map(effect => `${effect.trigger}: ${effect.description}.`);
   const nativePrompt = `Audio: ${clauses.join(' ')} Only diegetic scene sounds.`;
-  if (clauses.length && !String(input.prompt).includes(nativePrompt)) args.prompt = `${input.prompt}\n${nativePrompt}`;
+  if (clauses.length && !promptCorpus.includes(nativePrompt)) appendClause(nativePrompt);
   const inputPrompt = `The supplied non-speech sounds come from these actions, not mouths: ${conditioned.map(effect => `${effect.trigger}: ${effect.description}`).join('; ')}.`;
-  if (conditioned.length && !String(args.prompt).includes(inputPrompt)) args.prompt = `${args.prompt}\n${inputPrompt}`;
+  if (conditioned.length && !promptCorpus.includes(inputPrompt)) appendClause(inputPrompt);
   const parsed = schema.parse(args);
   // Catch caller mistakes even for Zod object schemas that normally strip unknown fields.
   const unknown = Object.keys(args).filter(key => !(key in parsed));
@@ -108,6 +125,6 @@ export function prepareVideoSound(tool: string, input: Record<string, unknown>, 
     warnings.push('Audience effects need an asset and an observed shot-relative atSeconds before assembly.');
   if (native.length) warnings.push('Native audio is a mixed soundtrack. Do not overlay a second dialogue track; inspect missing or unwanted effects before acceptance.');
   return { tool, arguments: parsed, sound: { ...sound, ...(audioSource ? { audioSource } : {}), effects: resolved },
-    capabilities: { nativeAudio, inputAudio: fixedInput ? 'conditioned_reencoded' : ['seedance_reference', 'fasth3_omni_reference', 'astra_genai_msr', 'minimax_reference', 'heygen_reference', 'muse_reference', 'muse_extend'].includes(tool) ? 'reference' : 'none' },
+    capabilities: { nativeAudio, inputAudio: fixedInput ? 'conditioned_reencoded' : ['seedance_reference', 'fasth3_omni_reference', 'astra_genai_msr', 'minimax_reference', 'heygen_reference', 'muse_reference', 'muse_extend', 'wan_reference', 'kling_reference'].includes(tool) ? 'reference' : 'none' },
     warnings, review: 'not_reviewed', generated: false };
 }

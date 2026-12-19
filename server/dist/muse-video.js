@@ -645,7 +645,7 @@ export async function buildMuseWireBody(prepared, upload) {
     const up = async (entry) => {
         const actualSha = createHash('sha256').update(readFileSync(entry.path)).digest('hex');
         if (actualSha !== entry.sha256) {
-            throw new Error(`muse_input_changed_after_approval: ${basename(entry.path)} changed after validation (expected ${entry.sha256.slice(0, 12)}, got ${actualSha.slice(0, 12)})`);
+            throw new Error(`input_changed_after_approval: ${basename(entry.path)} changed after validation (expected ${entry.sha256.slice(0, 12)}, got ${actualSha.slice(0, 12)})`);
         }
         const id = await upload(entry);
         uploadedFileIds.push(id);
@@ -779,16 +779,41 @@ async function cleanupUploadedFiles(fileIds) {
         catch { /* Best-effort cleanup; files also carry mandatory 24 h expires_after. */ }
     }
 }
+export function museApprovedDigests(prepared) {
+    const map = new Map();
+    const all = [
+        ...prepared.manifest.images,
+        ...prepared.manifest.videos,
+        ...prepared.manifest.audios,
+        ...(prepared.manifest.previousVideo?.kind === 'file' ? [prepared.manifest.previousVideo] : []),
+    ];
+    for (const item of all)
+        map.set(item.path, item.sha256);
+    return map;
+}
 export async function generateMuseVideo(tool, rawArgs, ctx = {}) {
-    const effectiveCtx = { ...videoEvents.getStore()?.museContext, ...ctx };
+    const store = videoEvents.getStore();
+    const effectiveCtx = { ...store?.museContext, ...ctx };
     if (!config.metaModelApiKey)
         return { success: false, error: 'META_MODEL_API_KEY is not set', terminal: true };
+    const approval = store?.approvedExecution;
     let prepared;
-    try {
-        prepared = prepareMuseRequest(tool, rawArgs, effectiveCtx);
+    if (approval?.requireApproved) {
+        if (!approval.bundle?.prepared) {
+            return { success: false, error: 'approval_bundle_required: managed Meta Muse execution requires a signed prepared bundle', terminal: true };
+        }
+        if (approval.bundle.accountFingerprint && approval.bundle.accountFingerprint !== museProjectFingerprint()) {
+            return { success: false, error: 'account_scope_changed: META_MODEL_API_KEY or base URL changed after plan approval', terminal: true };
+        }
+        prepared = approval.bundle.prepared;
     }
-    catch (error) {
-        return { success: false, error: error instanceof Error ? error.message : String(error), terminal: true };
+    else {
+        try {
+            prepared = prepareMuseRequest(tool, rawArgs, effectiveCtx);
+        }
+        catch (error) {
+            return { success: false, error: error instanceof Error ? error.message : String(error), terminal: true };
+        }
     }
     // Uploads happen before runVendorJob().submit(): any upload failure closes without video spend.
     let wire;

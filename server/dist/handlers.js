@@ -41,6 +41,7 @@ import * as suno from './suno-client.js';
 import { ensurePortrait, portraitAssetSchema, PortraitError } from './modelark-assets.js';
 import * as seedance from './seedance-client.js';
 import { HOSTED_VIDEO_ROUTES } from './hosted-video-routes.js';
+import { registerKlingVoice } from './kling-video.js';
 import { generateMinimaxVideo, minimaxImg2VideoSchema, minimaxReferenceSchema } from './minimax-video.js';
 import { generateHeygenVideo, heygenImg2VideoSchema, heygenReferenceSchema } from './heygen-video.js';
 import * as sns from './sns-client.js';
@@ -1491,6 +1492,7 @@ for (const name of Object.keys(VIDEO_ADAPTERS)) {
 /** A catalog call names nothing for the whole list, or an engine (and one narrowing field) for that engine's parameter schemas. */
 const catalogQuery = (field) => z.object({ engine: z.string().min(1).optional(), [field]: z.string().min(1).optional() }).strict()
     .refine(query => query.engine !== undefined || query[field] === undefined, { message: 'catalog_engine_required: name the engine with ' + field });
+ROUTES.kling_voice_register = async (args) => text(JSON.stringify(await registerKlingVoice((args ?? {})), null, 2));
 ROUTES.video_catalog = async (args) => {
     const { engine, operation } = catalogQuery('operation').parse(args ?? {});
     // The Desktop application answers for itself when only its engine is named; its adapters' parameters need the operation too.

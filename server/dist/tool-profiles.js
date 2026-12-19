@@ -110,6 +110,9 @@ export function resolveToolProfile(env = process.env) {
 }
 /** Provider-specific availability predicate used under profile="auto" (no network I/O). */
 export function isAutoAvailable(name, env = process.env) {
+    // Kling voice registration is a G1_core utility but requires FAL_KEY, so gate it before the G1_core early return.
+    if (name === 'kling_voice_register')
+        return hasEnv(env, 'FAL_KEY');
     const group = classifyTool(name);
     if (group === 'G1_core' || group === 'G2_platform_sns' || group === 'G5b_tts_compat' || group === 'G7_legacy_aliases') {
         return true;
@@ -146,6 +149,8 @@ export function isAutoAvailable(name, env = process.env) {
         return hasEnv(env, 'HEYGEN_API_KEY');
     if (name.startsWith('muse_'))
         return hasEnv(env, 'META_MODEL_API_KEY');
+    if (name.startsWith('wan_') || name.startsWith('kling_'))
+        return hasEnv(env, 'FAL_KEY');
     if (name === 'higgsfield_scene')
         return hasAstraGenaiLaneKey('base', env);
     if (name.startsWith('astra_genai_desktop_'))

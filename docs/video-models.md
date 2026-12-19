@@ -36,6 +36,8 @@ operation and the plugin does not expose it; "—" means the vendor does not off
 | [`gemini-omni`](research/2026-12-13-gemini-media/README.md#video-request-and-recovery) | `gemini_omni_text2video` (channel assets) | `gemini_omni_img2video` | — | `gemini_omni_reference` | edit, extend and video references vendor only |
 | [`veo`](#google-cloud-vertex-ai-veo) | `veo_text2video` | `veo_img2video` | — | `veo_reference` | `veo_extend` |
 | [`muse`](blueprints/010-muse-video-2/blueprint.md) | `muse_text2video` | `muse_img2video` | `muse_audio2video` (standalone/channel assets only) | `muse_reference` | `muse_extend` |
+| [`wan`](blueprints/011-hosted-video-muse-kling-wan/blueprint.md) | `wan_text2video` | `wan_img2video` | — | `wan_reference` | `wan_extend` · `wan_edit` (non-speaking/standalone) |
+| [`kling`](blueprints/011-hosted-video-muse-kling-wan/blueprint.md) | `kling_text2video` | `kling_img2video` | — | `kling_reference` (`kling-4.0` + `kling_voice_register`) | `kling_draft_upgrade` (`kling-4.5-preview`) |
 | [`astra`](#legacy-astra-self-hosted-ltx-server) (legacy) | `astra_text2video` | `astra_img2video` | `astra_audio2video` | `astra_ic_lora` (one ingredients sheet) | `astra_keyframe_video`, `astra_ic_lora`, `astra_video_retake` |
 
 `mlx_video_generate` is a deprecated alias of `ltx_video_generate`.
@@ -57,6 +59,8 @@ field that ties a picture or a voice to a person; the prompt text does it.
 | `gemini_omni_reference` | 6 | 0 | 0 | 6 | prompt and image order | generated from prompt | generated voice only | — | opening guide counts toward six | `Image N` |
 | `veo_reference` | 3 asset images of one subject, or 1 style image | 0 | 0 | 3 | one subject per request | none: the model voices from the prompt | model-generated voice only | — | no | none (prose) |
 | `muse_reference` / `muse_extend` | 20 (recommended ≤ 10 distinct subjects) | 5 (≤ 30 s combined with `previous_video`) | 5 | 30 | prompt compact tags (`@ImageN`) | prompt (`@AudioN`) | 5 | 10–12 s recommended (model uses first 30 s) | opening guide counts toward 20 (prompt-guided, not pixel-locked) | `@ImageN`, `@VideoN`, `@AudioN`; `the previous video` for `previous_video` |
+| `wan_reference` / `wan_edit` | 50 | 10 (`wan_edit`: `Video 1` source + 9 extra, ≤ 45 s combined) | 10 (WAV/MP3 ≤ 15 MB, ≤ 45 s combined; `wan_edit` standalone only) | 70 | indexed (`Image N`) | prompt (`Audio N`) | 10 | 2–45 s per clip (≤ 45 s total) | opening guide counts toward 50; `wan_edit` anchors on `Video 1` | `Image 1..50`, `Video 1..10`, `Audio 1..10` |
+| `kling_reference` (`kling-4.0`) | 10 frames+refs (`start` + ≤ 8 `middle` + `end` + `image_urls`) + 7 Elements (frontal + ≤ 3 ref views each) | 5 (`video_urls`) + ≤ 3 video Elements (≤ 30 s combined) | 3 pre-registered `voice_id`s (Element `voice_id` + `voice_ids`) | — | `@Element1..7` and `@Image1..10` | Element `voice_id` or `@Voice1..3` (`kling_voice_register`) | 3 | 5–30 s solo sample (registered via `kling_voice_register`) | pinned `start_image_url`, optional `middle_image_urls` (≤ 8) and `end_image_url` | `@Element1..7`, `@Image1..10`, `@Video1..5`, `@Voice1..3` |
 | `astra_ic_lora` ingredients (legacy) | 1 sheet | — | 0 | 1 | one composite sheet | none | — | — | plugin sends none | none |
 | Desktop Ingredients IC-LoRA | 1–10 (vendor only) | — | — | — | reference sheet | none | — | — | — | `Reference sheet: … Generated video: …` |
 

@@ -22,7 +22,7 @@ function historicalSpend(episode) {
         const event = JSON.parse(line);
         if (['astra_genai_text2img', 'astra_genai_edit', 'astra_genai_image_generate', 'astra_genai_image_edit', 'astra_genai_catalog', 'astra_genai_jobs', 'astra_genai_desktop_status'].includes(event.tool))
             continue;
-        if (!/^(gemini_omni_|veo_|seedance_|omni_|mlx_video|ltx_video|ltx_api_|ltx_desktop_|minimax_|heygen_|muse_|fasth3_omni_|astra_)/.test(event.tool || ''))
+        if (!/^(gemini_omni_|veo_|seedance_|omni_|mlx_video|ltx_video|ltx_api_|ltx_desktop_|minimax_|heygen_|muse_|wan_|kling_|fasth3_omni_|astra_)/.test(event.tool || ''))
             continue;
         const components = Array.isArray(event.components) && event.components.length ? event.components : [{ key: event.key, quantity: event.quantity }];
         for (const part of components) {
@@ -39,7 +39,7 @@ function historicalSpend(episode) {
             if (!line.trim() || line.trimStart().startsWith('#'))
                 continue;
             const [key, quantity] = line.split('\t');
-            if (!/^(veo\.|seedance\.|omni\.|muse\.|video\.)/.test(key))
+            if (!/^(veo\.|seedance\.|omni\.|muse\.|wan\.|kling\.|video\.)/.test(key))
                 continue;
             const amount = Number(quantity);
             if (!quantity?.trim() || !Number.isFinite(amount) || amount < 0)

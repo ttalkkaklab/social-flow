@@ -78,6 +78,7 @@ import {
   VALID_SEEDANCE_RESOLUTIONS,
 } from './seedance-client.js';
 import { HOSTED_VIDEO_ROUTES } from './hosted-video-routes.js';
+import { klingVoiceRegisterSchema } from './kling-video.js';
 import { minimaxImg2VideoSchema, minimaxReferenceSchema } from './minimax-video.js';
 import { heygenImg2VideoSchema, heygenReferenceSchema } from './heygen-video.js';
 import {
@@ -5313,7 +5314,7 @@ TOOLS.push({ name: 'fasth3_omni_reference', title: 'Generate local MiniMax H3 RE
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } });
 // Hosted vendors through the common layer (vendor-video.ts); episode calls go through video_plan.
 const vendorTool = (name: string, title: string, description: string, schema: z.ZodTypeAny): Tool => ({ name, title,
-  description: description + (name.startsWith('gemini_omni_') ? ' Gemini bills input and output tokens.' : name.startsWith('ltx_desktop_') ? ' Runs on the local GPU.' : name.startsWith('muse_') ? ' Billed by Meta per generated output second and per input video second ($0.08/s each; audio and reference images included).' : ' Billed by the vendor per output second (audio-to-video: per input audio second).') + ' Returns the local MP4 path and job ID; failures say whether a job may still be running. Do NOT resubmit a request whose job may still be running; inspect video_status first. Production output still needs playback review.',
+  description: description + (name.startsWith('gemini_omni_') ? ' Gemini bills input and output tokens.' : name.startsWith('ltx_desktop_') ? ' Runs on the local GPU.' : name.startsWith('muse_') ? ' Billed by Meta per generated output second and per input video second ($0.08/s each; audio and reference images included).' : name.startsWith('wan_') ? ' Billed via fal.ai per generated output second and input video second (480p $0.05/s, 720p $0.10/s, 1080p $0.20/s).' : name.startsWith('kling_') ? ' Billed via fal.ai per Kling 4.0/4.5 output second (with R2V/HDR or 1080p draft-upgrade pricing as applicable).' : ' Billed by the vendor per output second (audio-to-video: per input audio second).') + ' Returns the local MP4 path and job ID; failures say whether a job may still be running. Do NOT resubmit a request whose job may still be running; inspect video_status first. Production output still needs playback review.',
   inputSchema: zodToJsonSchema(schema, { $refStrategy: 'none' }) as Tool['inputSchema'],
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: !name.startsWith('ltx_desktop_') } });
 TOOLS.push(
@@ -5376,16 +5377,20 @@ for (const tool of TOOLS) {
     tool.description = `Video generation requires a selected, ready project. Episode video goes through video_plan → video_execute; direct calls need videoContext (episode, sceneNo, requestId), except channel assets under data/<channel>/assets/, which must still match the saved model. ${tool.description}`;
     tool.inputSchema.properties = { ...tool.inputSchema.properties,
       videoContext: { ...videoContextSchema, description: 'Production context. Required for configured episodes; applies saved selection, spending authorization, concurrency and duplicate-submission protection.' },
-      ...(tool.name.startsWith('muse_') ? {
+      ...((tool.name.startsWith('muse_') || tool.name.startsWith('wan_') || tool.name.startsWith('kling_')) ? {
         assetContext: {
           type: 'object' as const, additionalProperties: false, required: ['requestId'],
           properties: { requestId: { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$', description: 'Stable logical request ID for standalone/channel-asset durability and recovery.' } },
-          description: 'Required for standalone/channel-asset Muse calls outside an episode. Claims the canonical output target atomically and prevents duplicate paid submissions.',
+          description: 'Required for standalone/channel-asset Muse, Wan, or Kling calls outside an episode. Claims the canonical output target atomically and prevents duplicate paid submissions.',
         },
       } : {}) };
   }
 }
 TOOLS.push(
+  { name: 'kling_voice_register', title: 'Register a Kling voice ID',
+    description: 'Explicitly register or reuse a cached Kling voice_id via fal.ai (FAL_KEY, $0.007 per creation; $0 on cache hit). Validates 5–30 s solo voice sample, binds characterId pin or standaloneVoice:true, stores durably under canonical episode or channel assets .work/kling-voices.json, and supports action:reconcile for ambiguous submissions.',
+    inputSchema: zodToJsonSchema(klingVoiceRegisterSchema, { $refStrategy: 'none' }) as Tool['inputSchema'],
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true } },
   { name: 'video_catalog', title: 'Inspect installed video adapters', description: 'List installed video adapter contracts. Name an engine, and an operation to narrow it, for those adapters with their parameters as JSON Schema: parameters.common holds the names that mean the same across video adapters and parameters.options the adapter\'s own. A row whose model family has a prompt reference page names it as promptReference. Engine ltx-desktop-local alone queries downloaded offerings and supported settings directly from the local Desktop application. Every mode is read-only.',
     inputSchema: { type: 'object', properties: {
       engine: { type: 'string', enum: [...new Set(Object.values(VIDEO_ADAPTERS).map(adapter => adapter.engine))], description: 'Video engine as saved in models.video.engine, e.g. astra-genai.' },

@@ -5,7 +5,8 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { VIDEO_ADAPTERS, VENDOR_REFERENCE_TOOLS, requiredCharacters, referenceLabel } from './video-registry.js';
+import { VIDEO_ADAPTERS, VENDOR_REFERENCE_TOOLS, nativeAllDeliveries, requiredCharacters, referenceLabel } from './video-registry.js';
+import { lookupRegisteredKlingVoice } from './kling-video.js';
 import { nonEnglishOutsideQuotes } from './prompt-language.js';
 import { sceneVoiceDirection } from './video-prompt.js';
 import { z } from 'zod';
@@ -40,6 +41,29 @@ interface VoiceContext {
   /** Whether the GenAI gateway's MSR backend accepts per-subject voice samples. */
   msrVoice?: boolean;
 }
+export interface KlingVoiceSpeakerBinding {
+  speaker: string;
+  sampleSha256: string;
+  voiceId: string;
+  credentialScope: string;
+  bindingKind: 'element' | 'voice_id';
+  elementIndex?: number;
+  voiceIndex?: number;
+  panelSha256s: string[];
+}
+export interface KlingVoiceTurnBinding {
+  shotId: string;
+  lineId?: string;
+  speaker: string;
+  delivery: string;
+  voiceoverKind?: string;
+  text: string;
+  promptTag: string;
+}
+export interface KlingVoiceBindings {
+  speakers: KlingVoiceSpeakerBinding[];
+  orderedTurns: KlingVoiceTurnBinding[];
+}
 export interface SpeakerVoice {
   speaker: string;
   name: string;
@@ -50,6 +74,10 @@ export interface SpeakerVoice {
   reviewReference?: {path: string; sha256: string};
   voiceRevision?: string;
   audioIndex?: number;
+  elementIndex?: number;
+  voiceIndex?: number;
+  voiceId?: string;
+  credentialScope?: string;
   imageIndices?: number[];
   screenBinding?: z.infer<typeof speakerBindingSchema>;
 }
@@ -58,6 +86,7 @@ export interface VoiceContinuity {
   strategy: 'external_tts' | 'supplied_audio' | 'reference_voice' | 'model_generated';
   revision: string;
   speakers: SpeakerVoice[];
+  klingVoiceBindings?: KlingVoiceBindings;
   nativeTurns?: {speaker:string;lineId:string;delivery:string;text:string}[];
   warnings: string[];
   review: { voiceIdentity: 'not_reviewed'; dialogue: 'not_reviewed'; speakerAssignment: 'not_reviewed'; lipSync: 'not_reviewed' };
@@ -175,6 +204,9 @@ export function prepareVideoVoice(tool: string, input: Record<string, unknown>, 
   // The hosted reference lanes speak the shot's dialogue from the prompt as MSR does (reference-frame prompts carry no lines).
   const vendor = VENDOR_REFERENCE_TOOLS.includes(tool);
   const museVoice = tool === 'muse_reference' || tool === 'muse_extend';
+  const wanVoice = tool === 'wan_reference';
+  const klingVoice = tool === 'kling_reference' && String(args.model ?? 'kling-4.0') === 'kling-4.0';
+  const allDeliveriesNative = nativeAllDeliveries(tool, typeof args.model === 'string' ? args.model : undefined);
   // MSR renders authored physical dialogue into its own soundtrack; a pinned sample, when the
   // gateway takes one, sets the timbre (user directive 2026-10-31). A cut without dialogue is fine.
   if (msr) {
@@ -187,32 +219,41 @@ export function prepareVideoVoice(tool: string, input: Record<string, unknown>, 
   const visual = object(context.shot.visual);
   const seedanceDialogue = tool === 'seedance_reference' && lines.some(line => ['on_screen', 'off_screen'].includes(String(line.delivery)));
   const nativeSlot = seedanceDialogue || Boolean(visual.clip) || context.shot.type === 'broll';
-  // FastH3, HeyGen and Muse always render a soundtrack; MiniMax does unless generateAudio is false.
-  const audible = msr || ((tool !== 'astra_genai_desktop_keyframes' || args.audio === true) && (tool === 'fasth3_omni_reference' || tool.startsWith('heygen_') || tool.startsWith('muse_') ||
-    (tool.startsWith('astra_') || tool.startsWith('minimax_') ? args.generateAudio !== false : args.generateAudio === true)));
+  // FastH3, HeyGen, Muse, and Kling render native audio; MiniMax and Wan do unless generateAudio is false.
+  const audible = msr || ((tool !== 'astra_genai_desktop_keyframes' || args.audio === true) && (tool === 'fasth3_omni_reference' || tool.startsWith('heygen_') || tool.startsWith('muse_') || tool.startsWith('kling_') ||
+    (tool.startsWith('astra_') || tool.startsWith('minimax_') || tool.startsWith('wan_') ? args.generateAudio !== false : args.generateAudio === true)));
   const lane = msr ? 'reference' : VIDEO_ADAPTERS[tool]?.voice ?? 'none';
   const supplied = lane === 'supplied';
   const onScreen = lines.some(line => line.delivery === 'on_screen');
   const sceneDialogue = context.sceneDirection && lines.some(line => line.delivery === 'on_screen' || line.delivery === 'off_screen');
-  const nativeAudioRequested = !supplied && audible && (msr || vendor || museVoice || nativeSlot || onScreen || Boolean(sceneDialogue));
-  const native = nativeAudioRequested && (museVoice || lines.some(line => line.delivery !== 'voiceover'));
+  const nativeAudioRequested = !supplied && audible && (msr || vendor || allDeliveriesNative || nativeSlot || onScreen || Boolean(sceneDialogue));
+  const native = nativeAudioRequested && (allDeliveriesNative || lines.some(line => line.delivery !== 'voiceover'));
   // Voice gate (owner directive 2026-10-31): a character the viewer hears or sees speak needs a voice
   // lane. An adapter without one renders only cuts whose lines are external TTS over a non-speaking picture.
   if (!context.modelVoice && lane === 'none' && (nativeAudioRequested || onScreen))
     throw new Error(`voice_lane_required: ${tool} cannot keep a character's voice. Render this spoken cut with a reference adapter ` +
-      `(astra_genai_msr, seedance_reference, fasth3_omni_reference, minimax_reference, heygen_reference, muse_reference, muse_extend) or an audio2video adapter${onScreen ? '' : ', or set generateAudio:false and keep the lines as TTS voiceover'}.`);
+      `(astra_genai_msr, seedance_reference, fasth3_omni_reference, minimax_reference, heygen_reference, muse_reference, muse_extend, wan_reference, kling_reference) or an audio2video adapter${onScreen ? '' : ', or set generateAudio:false and keep the lines as TTS voiceover'}.`);
   const reference = native && lane === 'reference';
   const strategy = context.modelVoice ? 'model_generated' : supplied ? 'supplied_audio' : reference ? 'reference_voice' : 'external_tts';
   const warnings: string[] = [];
   const speakers: SpeakerVoice[] = [];
   const physicalLines = lines.filter(line => line.delivery !== 'voiceover');
-  const nativeLines = museVoice ? lines : msr || vendor || nativeSlot || sceneDialogue ? physicalLines : physicalLines.filter(line => line.delivery === 'on_screen');
+  const nativeLines = allDeliveriesNative ? lines : msr || vendor || nativeSlot || sceneDialogue ? physicalLines : physicalLines.filter(line => line.delivery === 'on_screen');
   const ids = [...new Set((native ? nativeLines : lines).map(line => text(line.speaker) || text(doc.narratorCharacterId)))];
   const prompt: string[] = [];
   const audioOffset = tool === 'fasth3_omni_reference' && Array.isArray(args.referenceVideoPaths)
     ? fasth3VideoAudioCount(args.referenceVideoPaths.map(file => path.resolve(context.episode, String(file)))) : 0;
   const audioPaths = Array.isArray(args.referenceAudioPaths) ? args.referenceAudioPaths.map(value => realpathSync(path.resolve(context.episode, String(value)))) : [];
   const imagePaths = Array.isArray(args.referenceImagePaths) ? args.referenceImagePaths.map(value => realpathSync(path.resolve(context.episode, String(value)))) : [];
+  const klingElements: Array<Record<string, unknown>> = klingVoice && Array.isArray(args.elements)
+    ? (args.elements as Array<Record<string, unknown>>).map(el => ({ ...el }))
+    : [];
+  const klingVoiceIds: string[] = klingVoice && Array.isArray(args.voiceIds)
+    ? (args.voiceIds as string[]).map(String)
+    : [];
+  const klingSpeakerBindings: KlingVoiceSpeakerBinding[] = [];
+  const usedKlingVoiceOwners = new Map<string, string>();
+  const channelAssetsDir = path.resolve(context.episode, '..', '..', 'assets');
   const msrRefs = msr && Array.isArray(args.references) ? args.references.map(ref => ({ ...object(ref) })) : [];
   const msrAudio: string[] = [];
   const screenBindings = msr ? z.array(speakerBindingSchema).max(2).parse(object(visual.video).speakerBindings ?? []) : [];
@@ -271,6 +312,62 @@ export function prepareVideoVoice(tool: string, input: Record<string, unknown>, 
         const seconds = sampleSeconds(speaker.reference!.path);
         if (seconds !== undefined && seconds > 10) throw new Error(id + ': MSR voice samples must be at most 10 seconds');
         if (seconds !== undefined && seconds > 5) warnings.push(`${id}: the voice sample runs ${seconds.toFixed(1)} s; MSR conditions on the first 5 seconds and cuts the rest.`);
+      }
+    } else if (reference && klingVoice) {
+      speaker.reference = voiceReference(character, context, warnings);
+      if (!speaker.reference) {
+        throw new Error(`kling_voice_registration_required: ${id} needs a pinned voice sample registered with kling_voice_register before kling_reference planning`);
+      }
+      const registered = lookupRegisteredKlingVoice(speaker.reference.sha256, {
+        episodeDir: context.episode,
+        channelAssetsDir: existsSync(channelAssetsDir) ? channelAssetsDir : undefined,
+      });
+      if (!registered) {
+        throw new Error(`kling_voice_registration_required: register ${id}'s voice sample (${path.basename(speaker.reference.path)}) explicitly with kling_voice_register before kling_reference planning`);
+      }
+      const prevOwner = usedKlingVoiceOwners.get(registered.voiceId);
+      if (prevOwner && prevOwner !== id) {
+        throw new Error(`kling_voice_duplicate: speakers "${prevOwner}" and "${id}" share the same Kling voice_id ${registered.voiceId}`);
+      }
+      usedKlingVoiceOwners.set(registered.voiceId, id);
+      speaker.voiceId = registered.voiceId;
+      speaker.credentialScope = registered.credentialScope;
+      const owned = object(character.voiceReference).imagePaths;
+      const ownedPaths = Array.isArray(owned) ? owned.map(value => realpathSync(path.resolve(context.episode, 'storyboard', String(value)))) : [];
+      const elementIdx = klingElements.findIndex(el => {
+        if (typeof el.label === 'string' && el.label === id) return true;
+        const frontal = typeof el.frontalImagePath === 'string' ? realpathSync(path.resolve(context.episode, el.frontalImagePath)) : '';
+        return Boolean(frontal && ownedPaths.includes(frontal));
+      });
+      if (elementIdx >= 0) {
+        klingElements[elementIdx].voiceId = registered.voiceId;
+        speaker.elementIndex = elementIdx + 1;
+        const panelFiles = [
+          ...(typeof klingElements[elementIdx].frontalImagePath === 'string' ? [String(klingElements[elementIdx].frontalImagePath)] : []),
+          ...(Array.isArray(klingElements[elementIdx].referenceImagePaths) ? (klingElements[elementIdx].referenceImagePaths as string[]) : []),
+        ];
+        klingSpeakerBindings.push({
+          speaker: id,
+          sampleSha256: speaker.reference.sha256,
+          voiceId: registered.voiceId,
+          credentialScope: registered.credentialScope,
+          bindingKind: 'element',
+          elementIndex: speaker.elementIndex,
+          panelSha256s: panelFiles.map(f => fileHash(realpathSync(path.resolve(context.episode, f)))),
+        });
+      } else {
+        let vIdx = klingVoiceIds.indexOf(registered.voiceId);
+        if (vIdx < 0) { vIdx = klingVoiceIds.length; klingVoiceIds.push(registered.voiceId); }
+        speaker.voiceIndex = vIdx + 1;
+        klingSpeakerBindings.push({
+          speaker: id,
+          sampleSha256: speaker.reference.sha256,
+          voiceId: registered.voiceId,
+          credentialScope: registered.credentialScope,
+          bindingKind: 'voice_id',
+          voiceIndex: speaker.voiceIndex,
+          panelSha256s: [],
+        });
       }
     } else if (reference) {
       speaker.reference = voiceReference(character, context, warnings);
@@ -362,6 +459,22 @@ export function prepareVideoVoice(tool: string, input: Record<string, unknown>, 
         const subject = image ? `${label} from ${img(image)}` : label;
         return `${subject} speaks${audio ? ` with the voice of ${aud(audio)}` : ''} and says, "${text(line.tts)}"`;
       }
+      if (wanVoice) {
+        if (line.delivery !== 'on_screen') {
+          const delivery = line.delivery === 'off_screen' ? 'off screen' : 'in voiceover';
+          return `${label} speaks ${delivery}${audio ? ` with the voice of ${aud(audio)}` : ''} and says, "${text(line.tts)}". Keep visible mouths closed during this line.`;
+        }
+        const subject = image ? `${label} from ${img(image)}` : label;
+        return `${subject} speaks${audio ? ` with the voice of ${aud(audio)}` : ''} and says, "${text(line.tts)}"`;
+      }
+      if (klingVoice) {
+        const tag = speaker?.elementIndex ? `@Element${speaker.elementIndex}` : speaker?.voiceIndex ? `@Voice${speaker.voiceIndex}` : label;
+        if (line.delivery !== 'on_screen') {
+          const delivery = line.delivery === 'off_screen' ? 'off screen' : 'in voiceover';
+          return `${label} speaks ${delivery} with ${tag} and says, "${text(line.tts)}". Keep visible mouths closed during this line.`;
+        }
+        return `${label} (${tag}) speaks and says, "${text(line.tts)}"`;
+      }
       if (context.sceneDirection) {
         const owner = context.sceneDirection.openingPositions.find(p => p.character === id);
         const imageSlot = image ?? owner?.images[0];
@@ -393,9 +506,17 @@ export function prepareVideoVoice(tool: string, input: Record<string, unknown>, 
     const spoken = object(context.board.STORY).language;
     if (typeof spoken === 'string' ? !/^en\b/i.test(spoken) : lines.some(line => /[^\P{L}A-Za-z]/u.test(text(line.tts)))) warnings.push('MSR training captions were English; speech in another language and cross-language voice are not established (arXiv 2609.18393).');
     if (speakers.some(speaker => speaker.audioIndex)) warnings.push('Reference voice is imitation, not preservation of the original WAV or exact speech timing.');
+  } else if (reference && klingVoice) {
+    if (klingElements.length) args.elements = klingElements;
+    if (klingVoiceIds.length) args.voiceIds = klingVoiceIds;
+    turnScript();
+    if (klingSpeakerBindings.length > 3) {
+      throw new Error(`kling_voice_limit_exceeded: Kling 4.0 supports at most 3 speakers/voices per clip (got ${klingSpeakerBindings.length})`);
+    }
+    warnings.push('Kling 4.0 reference voice is imitation from registered voice_id; review playback for speaker identity and lip sync.');
   } else if (reference) {
     args.referenceAudioPaths = audioPaths;
-    if (vendor || museVoice || tool === 'seedance_reference' || tool === 'fasth3_omni_reference' || context.bindSceneTurns) turnScript();
+    if (vendor || museVoice || wanVoice || tool === 'seedance_reference' || tool === 'fasth3_omni_reference' || context.bindSceneTurns) turnScript();
     const mapped = new Set(speakers.map(speaker => speaker.audioIndex));
     if (audioPaths.some((_, i) => !mapped.has(i + 1 + audioOffset))) warnings.push('Some supplied audio references have no character mapping; retain their existing role (for example music) explicitly in the prompt.');
     if (speakers.some(speaker => speaker.reference)) {
@@ -426,6 +547,26 @@ export function prepareVideoVoice(tool: string, input: Record<string, unknown>, 
   if (prompt.length && typeof args.prompt === 'string') args.prompt += (msr ? '\n\n' : '\n\nVoice continuity guidance:\n') + prompt.join('\n');
   if(strategy==='reference_voice') warnings.push(...sampleOverlapWarnings(speakers,nativeLines));
   const voiceContinuity=continuityRecord(strategy,speakers,warnings,{lines,performance:context.shot.performance});
+  if (klingVoice && klingSpeakerBindings.length) {
+    const bySpeaker = new Map(speakers.map(s => [s.speaker, s]));
+    voiceContinuity.klingVoiceBindings = {
+      speakers: klingSpeakerBindings,
+      orderedTurns: nativeLines.map(line => {
+        const sp = text(line.speaker) || text(doc.narratorCharacterId);
+        const s = bySpeaker.get(sp);
+        const promptTag = s?.elementIndex ? `@Element${s.elementIndex}` : s?.voiceIndex ? `@Voice${s.voiceIndex}` : sp;
+        return {
+          shotId: text(context.shot.id),
+          ...(text(line.id) ? { lineId: text(line.id) } : {}),
+          speaker: sp,
+          delivery: text(line.delivery),
+          ...(typeof line.voiceoverKind === 'string' ? { voiceoverKind: line.voiceoverKind } : {}),
+          text: text(line.tts),
+          promptTag,
+        };
+      }),
+    };
+  }
   if (supplied || native && (strategy==='reference_voice' || strategy==='model_generated')) {
     voiceContinuity.nativeTurns=(supplied ? lines : nativeLines).map(line=>({speaker:text(line.speaker) || text(doc.narratorCharacterId),
       lineId:text(line.id),delivery:text(line.delivery),text:text(line.tts)}));

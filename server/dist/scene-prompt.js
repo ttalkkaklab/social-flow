@@ -158,8 +158,8 @@ function mapNonEmailSpans(text, fn) {
     }
     return out + (at < text.length ? fn(text.slice(at)) : '');
 }
-/** Shared literal-reference detector covering spaced dialects and Muse's compact @Image1/@Audio1/@Video1 dialect. */
-export const LITERAL_REFERENCE_TOKEN = /(?<![\p{L}\p{N}_@])(?:<(?:Picture|Audio|Video) \d+>|(?:reference )?(?:Image|Audio|Video) \d+|@(?:Image|Audio|Video) ?\d+)(?![\p{L}\p{N}_]|\.\d)/giu;
+/** Shared literal-reference detector covering spaced dialects, Muse's @Image1/@Audio1/@Video1, and Kling's @Element1/@Voice1/@image_1. */
+export const LITERAL_REFERENCE_TOKEN = /(?<![\p{L}\p{N}_@])(?:<(?:Picture|Audio|Video) \d+>|(?:reference )?(?:Image|Audio|Video) \d+|@(?:Element|Image|Audio|Video|Voice) ?\d+|@image_[12])(?![\p{L}\p{N}_]|\.\d)/giu;
 /** The text outside and inside quotation marks, in order. */
 export const promptSpans = (text, lines) => {
     const parts = [];
@@ -219,9 +219,14 @@ export function scenePromptSlots(style, images = [], voices = [], media = []) {
         if (rows.length === 1 && rows[0].role !== 'image' && !unlabeled.has(word(owner) + '.image'))
             slots.push({ key: word(owner) + '.image', label: rows[0].label });
     }
-    for (const voice of voices)
-        if (voice.audioIndex)
+    for (const voice of voices) {
+        if (voice.elementIndex)
+            slots.push({ key: word(voice.speaker) + '.element', label: formatReferenceLabel(style, 'element', voice.elementIndex) });
+        if (voice.voiceIndex)
+            slots.push({ key: word(voice.speaker) + '.voice', label: formatReferenceLabel(style, 'voice', voice.voiceIndex) });
+        else if (voice.audioIndex)
             slots.push({ key: word(voice.speaker) + '.voice', label: formatReferenceLabel(style, 'audio', voice.audioIndex) });
+    }
     for (const item of media)
         slots.push({ key: word(item.name) + '.' + item.role,
             label: formatReferenceLabel(style, item.role === 'motion' ? 'video' : 'audio', item.index) });

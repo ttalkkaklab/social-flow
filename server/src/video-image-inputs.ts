@@ -231,14 +231,16 @@ export function prepareVideoImages(tool: string, input: Record<string, unknown>,
   }
   const frameMode = frames.mode !== 'reference';
   const genaiPins = tool === 'astra_genai_img2video' || tool === 'astra_genai_audio2video';
+  const klingMiddleFrames = (tool === 'kling_img2video' || tool === 'kling_reference') && String(input.model ?? 'kling-4.0') === 'kling-4.0';
   const fps = Number(input.fps ?? input.frameRate ?? 24);
-  const keyframes = members && members.length > 1 ? sceneTimedImages(members, fps, genaiPins)
-    : timedImages(visual.frames ?? {}, shot.duration, fps, genaiPins);
-  if (keyframes !== undefined && (!Array.isArray(keyframes) || !keyframes.length || keyframes.length > (frames.end ? 6 : 7) || (frames.mode !== 'first_last' && !(genaiPins && frames.mode === 'first'))))
-    throw new Error('image_plan_invalid: intermediate frames require first_last and 1..6 entries');
+  const keyframes = members && members.length > 1 ? sceneTimedImages(members, fps, genaiPins || klingMiddleFrames)
+    : timedImages(visual.frames ?? {}, shot.duration, fps, genaiPins || klingMiddleFrames);
+  const maxMiddle = klingMiddleFrames ? 8 : (frames.end ? 6 : 7);
+  if (keyframes !== undefined && (!Array.isArray(keyframes) || !keyframes.length || keyframes.length > maxMiddle || (frames.mode !== 'first_last' && !((genaiPins || klingMiddleFrames) && (frames.mode === 'first' || (klingMiddleFrames && frames.mode === 'reference'))))))
+    throw new Error(`image_plan_invalid: intermediate frames require 1..${maxMiddle} entries`);
   const host = tool === 'host_external';
-  if (!host && videoRefs.length && frameMode && tool !== 'astra_genai_img2video') throw new Error('image_plan_unsupported: this adapter cannot combine pinned start/end frames with additional video references; retain references with use:image or explicitly replan mode:reference');
-  if (!host && keyframes && tool !== 'astra_keyframe_video' && !genaiPins) throw new Error('image_plan_unsupported: this adapter cannot accept intermediate frames');
+  if (!host && videoRefs.length && frameMode && tool !== 'astra_genai_img2video' && tool !== 'kling_reference') throw new Error('image_plan_unsupported: this adapter cannot combine pinned start/end frames with additional video references; retain references with use:image or explicitly replan mode:reference');
+  if (!host && keyframes && tool !== 'astra_keyframe_video' && !genaiPins && !klingMiddleFrames) throw new Error('image_plan_unsupported: this adapter cannot accept intermediate frames');
   const args = { ...(host ? input : resolveVideoDuration(tool, input).args) };
   const assigned = new Set<string>();
   const bindings: ImageBinding[] = [];
@@ -298,7 +300,15 @@ export function prepareVideoImages(tool: string, input: Record<string, unknown>,
     }
     const start = takesOpeningGuide(tool) && frames.start ? bind('start', frames.start, 'start', 'video', 'Opening picture', true) : undefined;
     if (msr) put('references', [...paths.map((file, i) => msrReference(file, sent[i].role)), ...(start ? [{ imagePath: start, background: true }] : [])]);
-    else {
+    else if (tool === 'kling_reference') {
+      // Kling 4.0 reference-to-video pins start/middle/end frames alongside separate referenceImagePaths (sum <= 10) and Elements (<= 7).
+      if (start) put('sourceImagePath', start);
+      if (frames.end) put('lastImagePath', bind('end', frames.end, 'end', 'video', 'Ending picture', true));
+      if (keyframes?.length) {
+        put('middleImagePaths', keyframes.map((frame, i) => bind('middle-' + (i + 1), frame.image, 'keyframe', 'video', frame.state, true)));
+      }
+      if (paths.length) put('referenceImagePaths', paths);
+    } else {
       // A caller may repeat the authored prefix. Only the cast resolver may append the remaining panels.
       const caller = args.referenceImagePaths;
       if (tool === 'seedance_reference' && Array.isArray(caller) && caller.length < paths.length &&
@@ -311,6 +321,10 @@ export function prepareVideoImages(tool: string, input: Record<string, unknown>,
     if ((vendor || tool.startsWith('muse_')) && start && args.ratio === undefined) {
       const opening = bindings[bindings.length - 1];
       args.ratio = nearestRatio(opening.width, opening.height);
+    }
+    if ((tool === 'wan_reference' || tool === 'kling_reference') && start && args.aspectRatio === undefined) {
+      const opening = bindings.find(b => b.id === 'start') ?? bindings[bindings.length - 1];
+      args.aspectRatio = nearestRatio(opening.width, opening.height);
     }
     if (msr && sent.length > 4) throw new Error('msr_subject_limit: at most four subject images plus one background');
     if (vendor) {
@@ -382,7 +396,9 @@ export function prepareVideoImages(tool: string, input: Record<string, unknown>,
       assigned.add(fields[1]);
       if (gatewayFrames) { assigned.add('lastFramePath'); assigned.add('lastFrameUri'); }
     }
-    if (keyframes) {
+    if (keyframes && klingMiddleFrames) {
+      put('middleImagePaths', keyframes.map((frame, i) => bind('middle-' + (i + 1), frame.image, 'keyframe', 'video', frame.state, true)));
+    } else if (keyframes) {
       const fps = Number(args.fps ?? 24);
       const pins = keyframes.map((frame, i) => {
         if (!Number.isFinite(frame.atSeconds) || frame.atSeconds <= 0 || (typeof shot.duration === 'number' && frame.atSeconds >= shot.duration) || !frame.state?.trim())
@@ -394,6 +410,10 @@ export function prepareVideoImages(tool: string, input: Record<string, unknown>,
       if (pins.some((pin, i) => pin.frameIdx <= (i ? pins[i - 1].frameIdx : 0)))
         throw new Error('image_plan_invalid: intermediate frame indices must increase after the opening frame');
       put('keyframes', pins);
+    }
+    if (tool === 'kling_reference' && videoRefs.length) {
+      const paths = videoRefs.map(ref => bind(ref.id, ref.path, ref.role, ref.use, ref.purpose, true));
+      put('referenceImagePaths', paths);
     }
     if (tool === 'astra_genai_img2video' && videoRefs.length) {
       const ordered = [...videoRefs].sort((a, b) => Number(a.role === 'background') - Number(b.role === 'background'));
@@ -422,7 +442,7 @@ export function prepareVideoImages(tool: string, input: Record<string, unknown>,
     }
     args.openingPositions = positions;
   }
-  for (const key of ['sourceImagePath', 'lastImagePath', 'firstFramePath', 'lastFramePath', 'imagePath', 'imageUri', 'lastFrameUri', 'firstFrameImagePath', 'lastFrameImagePath', 'referenceImagePaths', 'references', 'keyframes', 'images']) {
+  for (const key of ['sourceImagePath', 'lastImagePath', 'middleImagePaths', 'firstFramePath', 'lastFramePath', 'imagePath', 'imageUri', 'lastFrameUri', 'firstFrameImagePath', 'lastFrameImagePath', 'referenceImagePaths', 'references', 'keyframes', 'images']) {
     if (input[key] !== undefined && !assigned.has(key)) throw new Error('image_plan_mismatch: unplanned ' + key);
   }
   for (const ref of references.filter(item => item.use === 'image')) bind(ref.id, ref.path, ref.role, ref.use, ref.purpose, false);

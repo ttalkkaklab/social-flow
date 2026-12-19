@@ -1,4 +1,5 @@
 import * as fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
@@ -41,6 +42,77 @@ export function canonicalPath(file) {
 export function withinDirectory(root, file) {
     const relative = path.relative(root, file);
     return relative === '' || (!relative.startsWith('..' + path.sep) && relative !== '..' && !path.isAbsolute(relative));
+}
+function staleFileLock(lock) {
+    try {
+        if (Date.now() - fs.statSync(lock).mtimeMs > 60_000)
+            return true;
+        const [pid, host] = fs.readFileSync(lock, 'utf8').split('@');
+        if (host !== os.hostname() || !/^\d+$/.test(pid))
+            return false;
+        try {
+            process.kill(Number(pid), 0);
+            return false;
+        }
+        catch (error) {
+            return error.code === 'ESRCH';
+        }
+    }
+    catch {
+        return false;
+    }
+}
+/** Exclusive short cross-process lock; recovers dead-PID or >60s stale lock files. */
+export function withFileLock(lockFile, busyCode, fn) {
+    fs.mkdirSync(path.dirname(lockFile), { recursive: true });
+    let fd;
+    try {
+        fd = fs.openSync(lockFile, 'wx', 0o600);
+    }
+    catch {
+        if (!staleFileLock(lockFile))
+            throw new Error(`${busyCode}: another transaction holds the lock; retry this local operation`);
+        fs.rmSync(lockFile, { force: true });
+        try {
+            fd = fs.openSync(lockFile, 'wx', 0o600);
+        }
+        catch {
+            throw new Error(`${busyCode}: another transaction holds the lock; retry this local operation`);
+        }
+    }
+    fs.writeSync(fd, `${process.pid}@${os.hostname()}`);
+    try {
+        return fn();
+    }
+    finally {
+        try {
+            fs.closeSync(fd);
+        }
+        catch { /* ignore */ }
+        try {
+            fs.unlinkSync(lockFile);
+        }
+        catch { /* ignore */ }
+    }
+}
+/** Serialized idempotent JSONL append keyed by `ledgerKey` under `<file>.lock`. */
+export function appendJsonlIdempotent(file, entry) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    return withFileLock(`${file}.lock`, 'usage_ledger_busy', () => {
+        if (fs.existsSync(file)) {
+            const lines = fs.readFileSync(file, 'utf8').split('\n').filter(Boolean);
+            for (const line of lines) {
+                try {
+                    const parsed = JSON.parse(line);
+                    if (parsed.ledgerKey === entry.ledgerKey)
+                        return { written: false, file };
+                }
+                catch { /* tolerate trailing partial line */ }
+            }
+        }
+        fs.appendFileSync(file, JSON.stringify(entry) + '\n', { encoding: 'utf8', flag: 'a' });
+        return { written: true, file };
+    });
 }
 /** Board and document writers flock the storyboard directory for their final comparison and rename. */
 export function replaceBoardFile(directory, temporary, target, expected, evidence = []) {
