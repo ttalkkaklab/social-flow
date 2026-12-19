@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
 import { replaceBoardFile, routingHash } from './routing-files.js';
+import {imageProjection} from './shot-image-direction.js';
 import { pictureOpening, sceneImageDirection, startImageBasis } from './shot-image-basis.js';
 import { placedJoinAudio } from './opening-review.js';
 import type { Board, Scene, Shot } from './storyboard.js';
@@ -309,6 +310,9 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number) 
     coverage:s.shot?.coverage, authoredPrompt:s.videoDirection?.prompt,
     feel:s.shot?.feel, info:s.shot?.info, why:s.shot?.why, angle:s.shot?.angle, observedReads:notes.shots[s.id ?? ''],
     arrangement:s.shot?.arrangement, cutRole:s.shot?.cutRole, landing:s.shot?.landing,
+    cast:contract.castOf(s), bystanders:s.visual?.bystanders, expressions:s.visual?.expression,
+    imageMarks:s.visual?.guideFrames?.map((row,i)=>({guideFrame:i+1,picture:row.picture,
+      direction:row.imageDirection, ...imageProjection(s,row)})),
     ...(s.shot?.depth ? {depth:s.shot.depth} : {}),
     // A reader sees what the take will read: on a shot-video board a shot's call takes its action from its states.
     ...(s.moments ? {moments:s.moments, boundaryBefore:s.boundaryBefore, duration:s.duration, edit:s.edit} : {}),

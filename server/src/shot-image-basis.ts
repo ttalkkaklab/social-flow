@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import {imageMarkBasis, isOpening, openingMark} from './shot-image-direction.js';
 import { shotComposition } from './shot-composition.js';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -86,6 +87,9 @@ function pictureBasis(card:Shot,guide:GuideFrame|undefined,state:Record<string,u
     if (sample != null && sample > 0 && sample < 1) state.sample = sample;
   }
   return createHash('sha256').update(JSON.stringify({...state,
+    ...(guide?.imageDirection ? {mark:imageMarkBasis(card,guide),extras:visual?.extras,
+    ...(isOpening(guide) ? {expression:visual?.expression,depth:shot?.depth,optics:visual?.camera,techniques:shot?.techniques} :
+      guide?.cameraAnchor==='end' ? {landing:shot?.landing,techniques:shot?.techniques} : {})} : {}),
     camera:shot?.cameraWork, location:shot?.location, angle:shot?.angle, size:shot?.size, azimuth:shot?.coverage?.azimuth, viewDescription:shot?.coverage?.viewDescription,
     cast:load('../../skills/storyboard/references/structure-contract.js').castOf(card),
     bystanders:bystandersOf(card), background:visual?.locationId, props:visual?.props,
@@ -103,15 +107,22 @@ export function openingImageStale(win: Board, card: Shot, image: string) {
 
 export function startImageBasis(shot: Shot, format: unknown, imageContextWords: string): string {
   const plan = shot.shot ?? {}, visual = (shot.visual ?? {}) as Record<string, unknown>;
-  return createHash('sha256').update(JSON.stringify({ format, ...(imageContextWords ? {sceneStaging:imageContextWords} : {}), size: plan.size, arrangement: plan.arrangement, cutRole: plan.cutRole, angle: plan.angle, azimuth:plan.coverage?.azimuth, viewDescription:plan.coverage?.viewDescription,
+  const start=openingMark(shot);
+  // Only a new mark opts into instant-specific hashing. Existing boards already have intent keys.
+  const owned=!!start?.imageDirection && !!shot.moments?.length;
+  return createHash('sha256').update(JSON.stringify({ format,
+    ...(start?.imageDirection ? {mark:imageMarkBasis(shot),cameraWork:plan.cameraWork,feel:plan.feel,info:plan.info} : {}), ...(imageContextWords ? {sceneStaging:imageContextWords} : {}), size: plan.size, arrangement: plan.arrangement, cutRole: plan.cutRole, angle: plan.angle, azimuth:plan.coverage?.azimuth, viewDescription:plan.coverage?.viewDescription,
     space: plan.space, composition: plan.composition, eyeline: plan.eyeline, depth: plan.depth,
     techniques: plan.techniques, render: plan.render, camera: visual.camera,
     cast: load('../../skills/storyboard/references/structure-contract.js').castOf(shot), location: visual.locationId, locationBinding: plan.location, props: visual.props,
     // Joined only when set, so a basis recorded before they existed still matches.
     ...(bystandersOf(shot).length ? { bystanders: bystandersOf(shot) } : {}), ...(visual.extras ? { extras: visual.extras } : {}),
-    action: visual.action, videoDesign: plan.videoDesign, ...(visual.expression ? { expression: visual.expression } : {}),
-    performance: productionEvents(shot.performance),
-    acting: shot.narration?.map(line => (line.acting as { visual?: unknown } | undefined)?.visual),
+    ...(owned ? {instant:shot.moments?.[0]?.visible,before:(plan.videoDesign as {before?:string}|undefined)?.before} : {action: visual.action, videoDesign: plan.videoDesign}),
+    ...(visual.expression ? { expression: visual.expression } : {}),
+    ...(owned ? {} : {
+      performance: productionEvents(shot.performance),
+      acting: shot.narration?.map(line => (line.acting as { visual?: unknown } | undefined)?.visual),
+    }),
   })).digest('hex');
 }
 export function imageFramingStatus(shot: Shot, win: Board, boardDir?: string) {

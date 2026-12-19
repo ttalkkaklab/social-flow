@@ -13,6 +13,10 @@ allowed-tools: ["mcp__social-flow__flow_session", "mcp__plugin_social-flow_socia
 
 Use the [camera and furniture checks](../storyboard/references/screen-layout.md) for a shared set. Recompute screen order, depth, body direction and visible landmarks at every angle. Keep an overhead map in planning by default.
 
+Read each [mark’s visible evidence and acting](../storyboard/references/screen-layout.md#direct-what-the-viewer-notices-at-each-mark) against the intended viewer response. Inspect the matching Blender PNG and the prompt together. Resolve `guide_subject_mismatch` by changing the subject list or staging. Correct `shot_expression_quoted` at the source when revising the board. Verify even a silent listener. Never borrow a later expression to fill an opening.
+
+In the Google Flow editor, keep the composition image first and select registered Characters for identity. Preserve the compiled direction when adapting attachment labels to the actual editor inputs. Verify the active character IDs, image order, prompt, model, aspect and resolution before submission. After download compare the original against the guide for crop, camera side, spacing, focus and hands. A visible grip point alone cannot verify a grasp.
+
 For a full camera move, draw the shot’s `guideFrames` marked `cameraAnchor` using `shot_image.guideFrame` in viewing order. Inspect both endpoints and every authored waypoint. A waypoint shares the shot’s action and dialogue.
 
 

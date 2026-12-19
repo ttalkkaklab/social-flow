@@ -32,7 +32,7 @@ description: >
   assistant: "I'll run brand-reviewer in intro mode to extract frames and collect P0 findings and the score."
   <commentary>An intro-video evaluation request — judge with intro mode's P0s, per-axis rubric, and the INTRO_REVIEW tail.</commentary>
   </example>
-tools: Read, Grep, Glob, Bash
+tools: [Read, Grep, Glob, Bash]
 color: red
 ---
 
