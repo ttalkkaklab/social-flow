@@ -271,6 +271,9 @@ export function cameraReviewPacket(episode, board, sceneNo) {
         if ((mode === 'generated_video' || mode === 'still_camera') && (card.shot?.feel || card.shot?.info) && !depth) {
             advice.push('camera_depth_unset: ' + card.id + ' needs a sharp subject or planes that support its viewer response and discovery order.');
         }
+        if ((mode === 'generated_video' || mode === 'still_camera') && (card.shot?.feel || card.shot?.info) && !card.shot?.angle) {
+            advice.push('camera_angle_unset: ' + card.id + ' needs an authored camera angle (eye, low, high, dutch, overhead or ground) that serves its viewer response and discovery order.');
+        }
         if (scene && moments.composed(board) && card.moments?.length) {
             for (const message of sizeAdvice(card))
                 advice.push('shot_size_intent: ' + card.id + ' ' + message);

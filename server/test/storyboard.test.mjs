@@ -3440,6 +3440,16 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.ok(shot.findings.includes('reverse_same_background_panel'));
     const reviewed = [{shotId:shot.id,basis:shot.basis}];
     assert.equal(checkComposition({...select,reviewed}).shots[0].review,'evidence_current');
+    // Changing only angle invalidates that shot and its immediate playback successor, not unrelated later shots.
+    const allReviewed = checkComposition({path:dir}).shots.map(row => ({shotId:row.id,basis:row.basis}));
+    assert.equal(allReviewed.length,2);
+    writeShotIcons({path:dir,shots:[{id:'s0001',angle:'high'}]});
+    const afterAngle = checkComposition({path:dir,reviewed:allReviewed}).shots;
+    assert.equal(afterAngle[0].direction.angle,'high');
+    assert.equal(afterAngle[0].review,'stale');
+    assert.equal(afterAngle[1].review,'stale');
+    writeShotIcons({path:dir,shots:[{id:'s0001',angle:'eye'}]});
+    assert.equal(checkComposition({...select,reviewed}).shots[0].review,'evidence_current');
     writeFileSync(first.file,'changed opening');
     assert.equal(checkComposition({...select,reviewed}).shots[0].review,'stale');
     writeShotIcons({path:dir,shots:[{id:'s0002',view:overShoulder('mina','guest')}]});

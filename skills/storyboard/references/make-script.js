@@ -172,7 +172,8 @@ const SIZE_KR = { els: "익스트림 롱(완전 풀)", ls: "롱·와이드", ws:
                   two: "투샷", three: "쓰리샷", ots: "어깨 너머", pov: "1인칭 시점", back: "뒷모습", cutaway: "컷어웨이", reaction: "리액션" };
 const ANGLE_KR = { eye: "아이레벨 — 카메라를 상대 눈높이에", high: "하이 앵글(부감) — 상대 눈보다 위에서 내려다본다",
                    low: "로우 앵글(앙각) — 상대 눈보다 아래에서 올려다본다", overhead: "탑샷 — 바로 위에서 수직으로",
-                   dutch: "더치 — 수평을 기울인다(이유를 샷에 적었을 때만, 회차에 한 번)" };
+                   ground: "그라운드 레벨 — 지면 바로 위에서 낮게",
+                   dutch: "더치 — 수평을 기울인다(장면의 불균형이 필요할 때, 이유를 샷에 적는다)" };
 const shotLine = s => {
   const sh = s.shot || {}, frame = direction.framing(s), rows = selected.get(s) || {};
   const camera = {...s.visual?.camera};
