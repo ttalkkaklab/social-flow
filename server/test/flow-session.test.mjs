@@ -315,10 +315,10 @@ test('concurrent calls share one reservation and omitting the only shot ID never
   await call('sync',sync);
   options.submitted={state:'unknown'};
   const time=Date.now;
-  for(let i=0;i<=11;i++) {
+  for(let i=0;i<=21;i++) {
     const id='flow-race-'+i;
     const {planId}=await call('draft',{...draft,part:i%2?undefined:scope.part,requestId:id});
-    const approve={planId,spaceId,requestId:id,confirmDirect:true,confirmCharge:true,maxCredits:12,maxTotalCredits:132};
+    const approve={planId,spaceId,requestId:id,confirmDirect:true,confirmCharge:true,maxCredits:12,maxTotalCredits:252};
     if(i===0) {
       try {
         Date.now=()=>time()+16*60*1000;
@@ -326,7 +326,9 @@ test('concurrent calls share one reservation and omitting the only shot ID never
       } finally {Date.now=time;}
       continue;
     }
-    if(i===11) {
+    if(i===11)await assert.rejects(call('generate',approve),/attempt_limit/);
+    if(i>10)approve.approvedAttemptLimit=20;
+    if(i===21) {
       await assert.rejects(call('generate',approve),/attempt_limit/);
       continue;
     }
@@ -335,7 +337,7 @@ test('concurrent calls share one reservation and omitting the only shot ID never
     assert.equal(calls.filter(a=>a==='generate').length,i);
     await call('close',{requestId:id,planId,confirmFullCharge:true});
   }
-  assert.equal((await call('status')).creditsCommitted,120);
+  assert.equal((await call('status')).creditsCommitted,240);
 });
 
 test('an approved batch resumes a pending ID and rejects duplicate entries and scope changes',async t=>{
@@ -935,9 +937,16 @@ test('every non-voiceOnly episode character must be registered before shot sync,
   assert.deepEqual(options.draftCast,detailed.characters);
   await call('generate',{...next,planId:approved.planId,confirmCharge:true,confirmDirect:true,maxCredits:12,maxTotalCredits:12});
   assert.deepEqual(options.generateCast,detailed.characters);
+  await call('close',{requestId:next.requestId,planId:approved.planId,confirmFullCharge:true});
   const pin=stagePicture(f);
   const start=await call('diff',{...scope,openingContains:[faceSha],reviewedStart:pin.image});
-  assert.deepEqual(start.blockers,[]);
+  assert.deepEqual(start.blockers,['character_ingredients_required']);
+  assert.match(start.modeAdvice,/\/video.*compositionGuide.*not pinned/);
+  await assert.rejects(call('sync',{...scope,spaceId,rights:true,openingContains:[faceSha],
+    reviewedStart:pin.image,manifest:start.manifest,images:[pin.image]}),/character_ingredients_required/);
+  const reference=await call('diff',{...settings,reviewedStart:pin.image});
+  assert.deepEqual(reference.blockers,[]);
+  assert.deepEqual(reference.characters,detailed.characters);
   assert.deepEqual(start.characters,detailed.characters);
   assert.deepEqual(start.items.map(a=>a.sha256),[pin.image]);
 });
