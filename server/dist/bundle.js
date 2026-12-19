@@ -104179,7 +104179,7 @@ var require_shot_view = __commonJS({
       if (!checked(view)) return "";
       return "Opening attention: " + view.subject + ". Opening crop: " + view.crop + ". Opening viewpoint: " + WORDS[view.mode] + (view.viewerId ? " (observer " + view.viewerId + (view.subjectId ? ", looking toward " + view.subjectId : "") + ")" : "") + ".";
     }
-    function openingFraming(timeline) {
+    function openingFraming2(timeline) {
       const opening = [];
       for (const sentence2 of timeline.split(/[.!?;]\s*/)) {
         const [first, later] = sentence2.split(/\b(?:then|before (?:the camera|we) (?:pull|zoom|move|push)|ending on|settling on)\b/i, 2);
@@ -104200,7 +104200,7 @@ var require_shot_view = __commonJS({
         [/\b(?:face only|only (?:the |[\w’'-]+ )?face|forehead to chin)\b/i, ["cu", "choker"]]
       ];
       const person = (view?.subjectType || (noPerson || view?.target || ["insert", "ecu"].includes(chosen) ? "detail" : "person")) === "person";
-      const parts = [["view.crop", openingFraming(view?.crop || "")], ["scene", scene]];
+      const parts = [["view.crop", openingFraming2(view?.crop || "")], ["scene", scene]];
       const out = [];
       for (const [field2, text6] of parts) for (const sentence2 of text6.split(/[.!?;]\s*/)) {
         if (/\b(?:no|not|without|never|avoid)\b/i.test(sentence2)) continue;
@@ -104238,7 +104238,7 @@ var require_shot_view = __commonJS({
     function subjectKind(view, size2, noPerson, cutRole) {
       return view?.subjectType || (noPerson ? "object" : view?.target || cutRole === "insert" || ["insert", "ecu"].includes(size2) ? "detail" : "person");
     }
-    module.exports = { openingFraming, detailOnly, withoutPeople, subjectKind, BEARINGS, MODES, SCHEMA, validate: validate2, checked, instructions, framingConflicts };
+    module.exports = { openingFraming: openingFraming2, detailOnly, withoutPeople, subjectKind, BEARINGS, MODES, SCHEMA, validate: validate2, checked, instructions, framingConflicts };
   }
 });
 
@@ -137886,12 +137886,22 @@ function staleShotPrompt(board, sceneNo, id5) {
   const shot = board.SCENES?.find((card) => card.scene === sceneNo && card.id === id5);
   return !!(shot?.videoDirection?.prompt && shot.videoPromptBasis && shot.videoPromptBasis !== shotAssignment(board, sceneNo, id5));
 }
+var openingFraming = (card) => JSON.stringify([
+  card.shot?.size,
+  card.shot?.angle,
+  card.shot?.arrangement,
+  card.shot?.cutRole,
+  card.shot?.depth,
+  card.visual?.camera?.view,
+  card.visual?.camera?.backgroundView
+]);
 function bindShotDraft(board, card, prior, before) {
   if (!shotComposition().composed(board)) return;
   if (prior?.moments?.length && card.moments?.length && card.visual) {
     const first = card.moments[0], old = prior.moments[0];
+    const framingChanged = openingFraming(card) !== openingFraming(prior);
     const drafts = card.visual.imagePromptDrafts;
-    if (drafts && (first.id !== old.id || first.visible !== old.visible)) {
+    if (drafts && (first.id !== old.id || first.visible !== old.visible || framingChanged)) {
       const current = { ...drafts };
       for (const role2 of ["start", "shot_reference"])
         if (current[role2] === prior.visual?.imagePromptDrafts?.[role2]) delete current[role2];
@@ -137899,11 +137909,21 @@ function bindShotDraft(board, card, prior, before) {
     }
     if (card.visual.guideFrames?.some((row) => row.prompt)) {
       const guideFrames = card.visual.guideFrames.map((row) => {
+        if (!row.prompt) return row;
         const id5 = row.momentIds?.[0];
-        if (!row.prompt || !id5) return row;
+        if (!id5) {
+          if (!framingChanged) return row;
+          const previous2 = prior.visual?.guideFrames?.find((g) => row.id && g.id === row.id || row.cameraAnchor && g.cameraAnchor === row.cameraAnchor);
+          if (!previous2 || previous2.prompt !== row.prompt) return row;
+          const updated2 = { ...row };
+          delete updated2.prompt;
+          return updated2;
+        }
         const moment = card.moments?.find((m2) => m2.id === id5);
         const previous = prior.visual?.guideFrames?.find((g) => g.momentIds?.includes(id5) || g.id && g.id === row.id);
-        if (!moment || !previous || previous.prompt !== row.prompt || prior.moments?.some((m2) => m2.id === id5 && m2.visible === moment.visible)) return row;
+        const unchangedVisible = !!moment && prior.moments?.some((m2) => m2.id === id5 && m2.visible === moment.visible);
+        const unchangedFraming = !framingChanged || moment?.referenceUse === "pose";
+        if (!moment || !previous || previous.prompt !== row.prompt || unchangedVisible && unchangedFraming) return row;
         const updated = { ...row, picture: moment.visible };
         delete updated.prompt;
         return updated;
@@ -138035,6 +138055,7 @@ function compositionPreview(board, boardSha256, sceneNo, draft, timings, directo
       momentIds: card.moments?.map((m2) => m2.id) ?? ["opening"],
       seconds: time3.seconds,
       size: card.shot?.size,
+      angle: card.shot?.angle,
       endSize: card.visual?.guideFrames?.find((g) => g.cameraAnchor === "end")?.framing?.size,
       feel: card.shot?.feel,
       info: card.shot?.info,
@@ -138871,6 +138892,9 @@ function cameraReviewPacket(episode, board, sceneNo) {
     const mode = scene?.render?.mode ?? card.shot?.render?.mode;
     if ((mode === "generated_video" || mode === "still_camera") && (card.shot?.feel || card.shot?.info) && !depth) {
       advice.push("camera_depth_unset: " + card.id + " needs a sharp subject or planes that support its viewer response and discovery order.");
+    }
+    if ((mode === "generated_video" || mode === "still_camera") && (card.shot?.feel || card.shot?.info) && !card.shot?.angle) {
+      advice.push("camera_angle_unset: " + card.id + " needs an authored camera angle (eye, low, high, dutch, overhead or ground) that serves its viewer response and discovery order.");
     }
     if (scene && moments.composed(board) && card.moments?.length) {
       for (const message of sizeAdvice(card)) advice.push("shot_size_intent: " + card.id + " " + message);
@@ -151726,7 +151750,15 @@ function localSources(episode) {
   }
   return { directory: directory4, base: base3, channel, read: read3, optional: optional2, inspect: inspect2, locate: locate2 };
 }
-function flowInputs(files3, board, localBlocking = false, previousCast = false) {
+function staleGuideBasis(card, guide, board) {
+  if (typeof guide.basis !== "string" || !guide.basis) return false;
+  try {
+    return guide.basis !== guideImageBasis(card, guide, board);
+  } catch {
+    return true;
+  }
+}
+function flowInputs(files3, board, localBlocking = false, previousCast = false, legacy = false) {
   const doc = object6(board.SB_DOC);
   const cast = entries(files3.optional("cast.json")?.characters);
   const people = entries(doc.characters), locations = entries(doc.locations), props = entries(doc.props);
@@ -151759,6 +151791,8 @@ function flowInputs(files3, board, localBlocking = false, previousCast = false) 
     }
     const start = shotBoard ? card.referenceImage : scene.frames?.start || frames2.start || card.referenceImage;
     const first = add("start", card.id, card.id + ".image", start, opening?.sha256, { momentIds: opening?.momentIds });
+    if (!legacy && word2(start) && openingImageStale(board, card, word2(start))) blockers.add("shot_image_stale");
+    if (!legacy && opening && staleGuideBasis(card, opening, board)) blockers.add("moment_image_stale");
     if (opening?.path && opening.path !== start) blockers.add("opening_conflict");
     if (shotBoard && (frames2.end || scene.frames?.end)) blockers.add("shot_end_unsupported");
     if (!shotBoard && (scene.frames?.end || frames2.end))
@@ -151778,6 +151812,7 @@ function flowInputs(files3, board, localBlocking = false, previousCast = false) 
         g.sha256,
         { guideId: g.id, momentIds: g.momentIds, required: g.required }
       );
+      if (!legacy && staleGuideBasis(card, g, board)) blockers.add("moment_image_stale");
     }
     for (const m2 of card.moments ?? []) if (m2.pictureNeed === "required" && !textOnly.has(m2.id) && !inputs2.some((input2) => input2.role === "guide" && ids(input2.detail?.momentIds).includes(m2.id))) blockers.add("moment_image_unbound");
     const explicit = list(v.characterInputs).map(object6);
@@ -165824,7 +165859,7 @@ function prepareFlow(args, localBlocking = false, legacy = false, replayTiming =
   const video2 = load20("../../skills/storyboard/references/shot-video.js");
   const { suppliedFootage } = load20("../../skills/storyboard/references/render-routing.js");
   const shotBoard = video2.isShotVideo(board);
-  const inputsFor = flowInputs(files3, board, localBlocking, previousCast);
+  const inputsFor = flowInputs(files3, board, localBlocking, previousCast, legacy);
   const snapshot2 = files3.optional(join23(files3.base, ".work/model-settings.json"));
   const savedSpeechEngine = snapshot2?.config?.models?.speech?.engine ?? null;
   let plans = [];
@@ -165868,7 +165903,8 @@ function prepareFlow(args, localBlocking = false, legacy = false, replayTiming =
           const turns2 = turnsFor(c, scene, issues);
           const sources = inputsFor(c, scene, shotBoard, turns2.map((t2) => t2.speaker ?? ""), issues);
           const camera = plans.find((p) => p.sceneNo === scene.no && p.part === c.id);
-          const prompt2 = shotBoard ? previewPrompt(c, scene, c.videoDirection?.prompt ?? "", camera, sources.inputs, turns2, issues, localBlocking) : null;
+          if (!legacy && shotBoard && staleShotPrompt(board, scene.no, c.id)) issues.add("shot_prompt_stale");
+          const prompt2 = shotBoard ? previewPrompt(c, scene, c.videoDirection?.prompt ?? "", camera, sources.inputs, turns2, issues, localBlocking, legacy, replayTiming) : null;
           let length2 = null;
           try {
             length2 = timing2(c, scene, story?.language, edit2.find((e2) => cards[e2.card] === c)?.handle, true, issues);
@@ -165889,6 +165925,7 @@ function prepareFlow(args, localBlocking = false, legacy = false, replayTiming =
       if (shotBoard) {
         const problem = video2.unstatedCall(card);
         if (problem) blockers.add(problem.split(":")[0]);
+        if (!legacy && staleShotPrompt(board, scene.no, card.id)) blockers.add("shot_prompt_stale");
       }
       checkMedia(card, owner, blockers);
       const turns = turnsFor(card, owner, blockers);
