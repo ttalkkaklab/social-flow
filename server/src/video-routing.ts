@@ -1556,12 +1556,18 @@ function bindShotCharacters(plan: VideoPlan, context: Context): VideoPlan {
   const directions = [...notes].join('\n');
   const bound = withGuide(!notes.size ? prompt : boundary < 0 ? directions + '\n' + prompt
     : prompt.slice(0,boundary) + '\n' + directions + prompt.slice(boundary));
-  const rendered = labels ? resolveScenePlaceholders(bound,labels) : bound;
+  // The Muse receipt must identify the prompt with its final cast and camera directions.
+  const muse = plan.musePrepared && bound !== prompt
+    ? prepareMuseRequest(plan.tool,{...plan.args,prompt:bound},{isEpisode:true,resolveReceipt:resolveEpisodeMuseReceipt(context.episode)})
+    : undefined;
+  const finalPrompt = muse?.finalPrompt ?? bound;
+  const rendered = labels ? resolveScenePlaceholders(finalPrompt,labels) : finalPrompt;
   const limit = gateway ? genaiScenePromptLimit(String(plan.args.model))
     : plan.tool === 'higgsfield_scene' ? 20000 : videoPromptLimit(plan.tool);
   if (limit && [...rendered].length > limit)
     throw new Error('scene_prompt_too_long: shorten the scene directions to leave room for the shot speaker and picture bindings');
-  const updated = {...plan,args:{...plan.args,prompt:bound},
+  const updated = {...plan,args:{...plan.args,prompt:finalPrompt},
+    ...(muse && plan.musePrepared ? {musePrepared:{...plan.musePrepared,finalPrompt,promptSha256:muse.promptSha256}} : {}),
     ...(omissions.length ? {directionWarnings:[...plan.directionWarnings ?? [],...omissions]} : {}),
     ...(plan.promptTemplate && guide ? {promptTemplate:withGuide(plan.promptTemplate)} : {}),
     ...(notes.size ? {promptHeader:boundary < 0 ? directions : bound.slice(0,bound.indexOf('\n\n'))} : {}),

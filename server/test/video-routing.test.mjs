@@ -6991,7 +6991,10 @@ test('Muse recovers the approved prompt with an interrupted native take', async 
   const f = await pinnedSpeakerScene(t, 'reference', ['hero'],
     {engine:'muse',model:'muse-video-2.0',resolution:'720p'}, [96], 4, {engine:'none'});
   const dir = path.join(f.episode,'storyboard');
-  fs.copyFileSync(path.join(dir,'hero.png'),path.join(dir,'opening.png'));
+  const picture = fs.readFileSync(path.join(dir,'hero.png'));
+  const sheet = 'sheet-'+digest(picture)+'.png';
+  fs.writeFileSync(path.join(dir,sheet),picture);
+  f.board.STRUCTURE.scenes[0].frames.start = sheet;
   f.board.FORMAT = 'shorts-9x16';
   const card = f.board.SCENES[0];
   Object.assign(card.narration[0], {delivery:'voiceover',voiceoverKind:'inner_thought',tts:'Stay calm.'});
@@ -7002,6 +7005,9 @@ test('Muse recovers the approved prompt with an interrupted native take', async 
   const request = {episode:f.episode, requestId:'muse-recovery'};
   const plan = planVideo({...request, sceneNo:1});
   assert.equal(plan.tool, 'muse_reference');
+  assert.match(plan.args.prompt,/Never draw the panel layout/);
+  assert.equal(plan.musePrepared.finalPrompt,plan.args.prompt);
+  assert.equal(plan.musePrepared.promptSha256,digest(plan.args.prompt));
   const preview = prompt => planVideo({...request,sceneNo:1,prompt},false);
   assert.match(preview(plan.promptTemplate).args.prompt,/Stay calm/);
   assert.throws(() => preview(plan.promptTemplate.replace(/“Stay calm\.”|"Stay calm\."/,'')),/scene_dialogue_mismatch/);

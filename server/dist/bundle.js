@@ -148777,13 +148777,16 @@ function bindShotCharacters(plan2, context2) {
   const boundary = prompt.startsWith("Opening frame,") ? prompt.indexOf("\n\n") : -1;
   const directions3 = [...notes].join("\n");
   const bound = withGuide(!notes.size ? prompt : boundary < 0 ? directions3 + "\n" + prompt : prompt.slice(0, boundary) + "\n" + directions3 + prompt.slice(boundary));
-  const rendered = labels ? resolveScenePrompt2(bound, labels) : bound;
+  const muse3 = plan2.musePrepared && bound !== prompt ? prepareMuseRequest(plan2.tool, { ...plan2.args, prompt: bound }, { isEpisode: true, resolveReceipt: resolveEpisodeMuseReceipt(context2.episode) }) : void 0;
+  const finalPrompt = muse3?.finalPrompt ?? bound;
+  const rendered = labels ? resolveScenePrompt2(finalPrompt, labels) : finalPrompt;
   const limit2 = gateway2 ? genaiScenePromptLimit(String(plan2.args.model)) : plan2.tool === "higgsfield_scene" ? 2e4 : videoPromptLimit(plan2.tool);
   if (limit2 && [...rendered].length > limit2)
     throw new Error("scene_prompt_too_long: shorten the scene directions to leave room for the shot speaker and picture bindings");
   const updated = {
     ...plan2,
-    args: { ...plan2.args, prompt: bound },
+    args: { ...plan2.args, prompt: finalPrompt },
+    ...muse3 && plan2.musePrepared ? { musePrepared: { ...plan2.musePrepared, finalPrompt, promptSha256: muse3.promptSha256 } } : {},
     ...omissions.length ? { directionWarnings: [...plan2.directionWarnings ?? [], ...omissions] } : {},
     ...plan2.promptTemplate && guide ? { promptTemplate: withGuide(plan2.promptTemplate) } : {},
     ...notes.size ? { promptHeader: boundary < 0 ? directions3 : bound.slice(0, bound.indexOf("\n\n")) } : {},
