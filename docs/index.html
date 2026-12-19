@@ -519,7 +519,7 @@ OPENAI_API_KEY=
 </tr>
 <tr>
 <td>A Flow submission is uncertain</td>
-<td>Use <code>flow_session</code> with <code>status</code> and <code>observe</code> on the original request. Keep its ID and credit limit. A local stop cannot cancel a remote job.</td>
+<td>Use <code>flow_session</code> with <code>status</code> and <code>observe</code> on the original request. Keep its ID and credit limit. For a request submitted before the registration change, use <code>observe</code> and <code>download</code> with the original board and inputs. Recovery must match the submitted request. A new draft still needs the full cast registered. A local stop cannot cancel a remote job.</td>
 </tr>
 <tr>
 <td>A downloaded clip does not play on the board</td>

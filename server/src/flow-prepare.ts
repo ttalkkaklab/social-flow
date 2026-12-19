@@ -167,7 +167,7 @@ function previewPrompt(card:Shot, scene:Scene, template:string, plan:CameraPlan|
   return {template,nodes,rendered};
 }
 
-export function prepareFlow(args:unknown, localBlocking=false, legacy=false, replayTiming=false) {
+export function prepareFlow(args:unknown, localBlocking=false, legacy=false, replayTiming=false, previousCast=false) {
   const query = inspect.parse(args);
   const files = localSources(query.episode);
   const file = join(files.directory,'scenes.js');
@@ -184,7 +184,7 @@ export function prepareFlow(args:unknown, localBlocking=false, legacy=false, rep
   const video = load('../../skills/storyboard/references/shot-video.js');
   const {suppliedFootage} = load('../../skills/storyboard/references/render-routing.js');
   const shotBoard:boolean = video.isShotVideo(board);
-  const inputsFor = flowInputs(files,board,localBlocking);
+  const inputsFor = flowInputs(files,board,localBlocking,previousCast);
   const snapshot = files.optional(join(files.base,'.work/model-settings.json')) as
     {config?:{models?:{speech?:{engine?:string}}}}|undefined;
   const savedSpeechEngine = snapshot?.config?.models?.speech?.engine ?? null;

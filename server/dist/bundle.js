@@ -147080,7 +147080,7 @@ function localSources(episode) {
   }
   return { directory: directory4, base: base3, channel, read: read3, optional: optional2, inspect: inspect2, locate: locate2 };
 }
-function flowInputs(files3, board, localBlocking = false) {
+function flowInputs(files3, board, localBlocking = false, previousCast = false) {
   const doc = object6(board.SB_DOC);
   const cast = entries(files3.optional("cast.json")?.characters);
   const people = entries(doc.characters), locations = entries(doc.locations), props = entries(doc.props);
@@ -147135,13 +147135,18 @@ function flowInputs(files3, board, localBlocking = false) {
     }
     for (const m2 of card.moments ?? []) if (m2.pictureNeed === "required" && !textOnly.has(m2.id) && !inputs2.some((input2) => input2.role === "guide" && ids(input2.detail?.momentIds).includes(m2.id))) blockers.add("moment_image_unbound");
     const explicit = list(v.characterInputs).map(object6);
-    const shown = guides.flatMap((g) => [...ids(g.visibleSubjects), ...ids(g.visibleHands), ...list(g.visibleRegions).map((r2) => word2(object6(r2).actor))]);
-    const charRefs = list(v.references).map(object6).filter((r2) => r2.role === "character").map((r2) => word2(r2.character));
+    const readCast2 = previousCast ? ids : castIds;
+    const shown = guides.flatMap((g) => [
+      ...ids(g.visibleSubjects),
+      ...previousCast ? [] : ids(g.visibleHands),
+      ...list(g.visibleRegions).map((r2) => word2(object6(r2).actor))
+    ]);
+    const charRefs = (previousCast ? refs : list(v.references).map(object6)).filter((r2) => r2.role === "character").map((r2) => word2(r2.character));
     const visible = new Set([
-      ...castIds(v.character),
-      ...castIds(v.characters),
-      ...castIds(v.bystanders),
-      ...ids(object6(v.locationFrame).headed),
+      ...readCast2(v.character),
+      ...readCast2(v.characters),
+      ...readCast2(v.bystanders),
+      ...previousCast ? [] : ids(object6(v.locationFrame).headed),
       ...ids(card.characters).filter((id5) => !people.some((p) => p.id === id5 && p.voiceOnly)),
       ...(card.narration ?? []).filter((line) => line.delivery === "on_screen").map((line) => word2(line.speaker)),
       ...explicit.map((r2) => word2(r2.character)),
@@ -160578,7 +160583,7 @@ function previewPrompt(card, scene, template, plan2, inputs2, turns, blockers, l
   }
   return { template, nodes, rendered };
 }
-function prepareFlow(args, localBlocking = false, legacy = false, replayTiming = false) {
+function prepareFlow(args, localBlocking = false, legacy = false, replayTiming = false, previousCast = false) {
   const query2 = inspect.parse(args);
   const files3 = localSources(query2.episode);
   const file3 = join23(files3.directory, "scenes.js");
@@ -160594,7 +160599,7 @@ function prepareFlow(args, localBlocking = false, legacy = false, replayTiming =
   const video2 = load20("../../skills/storyboard/references/shot-video.js");
   const { suppliedFootage } = load20("../../skills/storyboard/references/render-routing.js");
   const shotBoard = video2.isShotVideo(board);
-  const inputsFor = flowInputs(files3, board, localBlocking);
+  const inputsFor = flowInputs(files3, board, localBlocking, previousCast);
   const snapshot2 = files3.optional(join23(files3.base, ".work/model-settings.json"));
   const savedSpeechEngine = snapshot2?.config?.models?.speech?.engine ?? null;
   let plans = [];
@@ -160984,7 +160989,13 @@ function sheetPlan(files3, state) {
 function manifest(input2, binding, state, replay) {
   const legacy = replay === "legacy";
   const { episode, sceneNo, part, mode, aspect: aspect3, resolution: resolution3, seconds: seconds2 } = input2;
-  const report = prepareFlow({ action: "inspect", episode, sceneNo, part }, input2.noPreviz === true && (mode === "ingredients" || mode === "frames"), legacy, !!replay);
+  const report = prepareFlow(
+    { action: "inspect", episode, sceneNo, part },
+    input2.noPreviz === true && (mode === "ingredients" || mode === "frames"),
+    legacy,
+    replay === "timed" || legacy,
+    !!replay
+  );
   const images = /* @__PURE__ */ new Map();
   const failures = /* @__PURE__ */ new Set();
   const references = /* @__PURE__ */ new Map();
@@ -161192,7 +161203,9 @@ function manifest(input2, binding, state, replay) {
 function recoverPlan(source3, binding, state, expected) {
   const current = manifest(source3, binding, state);
   if (current.manifest === expected) return current;
-  if (current.blockers.includes("action_cue_timed")) {
+  const previous = manifest(source3, binding, state, "previousCast");
+  if (previous.manifest === expected) return previous;
+  if (previous.blockers.includes("action_cue_timed")) {
     const timed = manifest(source3, binding, state, "timed");
     if (timed.manifest === expected) return timed;
   }

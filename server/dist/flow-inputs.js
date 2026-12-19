@@ -73,7 +73,7 @@ export function localSources(episode) {
     }
     return { directory, base, channel, read, optional, inspect, locate };
 }
-export function flowInputs(files, board, localBlocking = false) {
+export function flowInputs(files, board, localBlocking = false, previousCast = false) {
     const doc = object(board.SB_DOC);
     const cast = entries(files.optional('cast.json')?.characters);
     const people = entries(doc.characters), locations = entries(doc.locations), props = entries(doc.props);
@@ -135,10 +135,13 @@ export function flowInputs(files, board, localBlocking = false) {
                 !inputs.some(input => input.role === 'guide' && ids(input.detail?.momentIds).includes(m.id)))
                 blockers.add('moment_image_unbound');
         const explicit = list(v.characterInputs).map(object);
-        const shown = guides.flatMap(g => [...ids(g.visibleSubjects), ...ids(g.visibleHands), ...list(g.visibleRegions).map(r => word(object(r).actor))]);
-        const charRefs = list(v.references).map(object).filter(r => r.role === 'character').map(r => word(r.character));
-        const visible = new Set([...castIds(v.character), ...castIds(v.characters), ...castIds(v.bystanders),
-            ...ids(object(v.locationFrame).headed),
+        // Reconstruct the original attachment list only for an existing receipt.
+        const readCast = previousCast ? ids : castIds;
+        const shown = guides.flatMap(g => [...ids(g.visibleSubjects), ...(previousCast ? [] : ids(g.visibleHands)),
+            ...list(g.visibleRegions).map(r => word(object(r).actor))]);
+        const charRefs = (previousCast ? refs : list(v.references).map(object)).filter(r => r.role === 'character').map(r => word(r.character));
+        const visible = new Set([...readCast(v.character), ...readCast(v.characters), ...readCast(v.bystanders),
+            ...(previousCast ? [] : ids(object(v.locationFrame).headed)),
             ...ids(card.characters).filter(id => !people.some(p => p.id === id && p.voiceOnly)),
             ...(card.narration ?? []).filter(line => line.delivery === 'on_screen').map(line => word(line.speaker)),
             ...explicit.map(r => word(r.character)),
