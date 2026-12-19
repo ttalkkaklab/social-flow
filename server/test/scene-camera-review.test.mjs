@@ -368,3 +368,24 @@ test('the selected source has its own clock and a replacement invalidates its me
   assert.match(packet().advice.join(),/observed_read_stale/);
   assert.ok(preview().findings.some(f=>f.code==='observed_read_stale'));
 });
+
+test('camera review advises when a photographic shot states viewer intent without an angle, without blocking ready', t => {
+  const episode=mkdtempSync(join(tmpdir(),'sf-angle-advice-')), directory=join(episode,'storyboard');
+  t.after(()=>rmSync(episode,{recursive:true,force:true}));
+  mkdirSync(directory);
+  const scene={no:1,render:{mode:'generated_video'}};
+  const card={id:'s0001',scene:1,type:'points',shot:{feel:'Quiet dread.',info:'The latch slips.',depth:{mode:'shallow',focus:'the latch'},cameraWork:{technique:'camera.static',reason:'Watch the latch.'}}};
+  const board={STORY:{shotVideoVersion:1},STRUCTURE:{scenes:[scene]},SCENES:[card]};
+  writeFileSync(join(directory,'scenes.js'),'window.SCENES='+JSON.stringify(board.SCENES)+';');
+  const first=cameraReviewPacket(episode,board,1);
+  assert.match(first.advice.join('\n'),/camera_angle_unset: s0001/);
+  const recorded=recordSceneCameraReview(episode,board,1,first.revision,{
+    reviewer:'Second director',independent:true,verdict:'ready',
+    assessments:[{shotIds:['s0001'],observation:'The latch sits at table level.',alternative:'Drop to low angle.',reason:'Keep eye level before the turn.'}],
+  });
+  assert.equal(recorded.verdict,'ready');
+  card.shot.angle='eye';
+  const withAngle=cameraReviewPacket(episode,board,1);
+  assert.doesNotMatch((withAngle.advice ?? []).join('\n'),/camera_angle_unset/);
+  assert.equal(withAngle.status,'stale');
+});

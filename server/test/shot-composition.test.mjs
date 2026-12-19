@@ -160,8 +160,10 @@ test('use the performance clock for sequential and concurrent actions, pauses an
 });
 
 test('a replacement card discards copied words and keeps a revised image draft', () => {
-  const {board,combine}=handoff();
+  const {board,combine,preview}=handoff();
   const card=combine();
+  card.shot.angle='eye';
+  assert.equal(preview().groups[0].angle,'eye');
   card.visual.imagePromptDrafts={start:'A coin.',shot_reference:'Old opening.'};
   card.visual.guideFrames[1].prompt='The hand closes.';
   const changed=structuredClone(card);
@@ -174,6 +176,18 @@ test('a replacement card discards copied words and keeps a revised image draft',
   assert.equal(changed.visual.guideFrames[1].prompt,undefined);
   assert.deepEqual(changed.visual.imagePromptDrafts,{start:'A note on the table.'});
   assert.equal(card.visual.guideFrames[1].prompt,'The hand closes.');
+
+  // An angle-only change clears unchanged opening and composition-guide prompts, keeping revised text and pose-only refs.
+  const anglePrior=structuredClone(card);
+  anglePrior.moments[1].referenceUse='pose';
+  anglePrior.visual.guideFrames.push({id:'end-mark',cameraAnchor:'end',triggers:['camera'],picture:'Wider view.',prompt:'Old end framing.'});
+  const angleChanged=structuredClone(anglePrior);
+  angleChanged.shot.angle='high';
+  angleChanged.visual.imagePromptDrafts.start='High-angle coin.';
+  bindShotDraft(board,angleChanged,anglePrior);
+  assert.deepEqual(angleChanged.visual.imagePromptDrafts,{start:'High-angle coin.'});
+  assert.equal(angleChanged.visual.guideFrames[1].prompt,'The hand closes.');
+  assert.equal(angleChanged.visual.guideFrames[2].prompt,undefined);
 });
 
 test('a fragmented turn preserves source spacing and punctuation at every join', () => {

@@ -4,7 +4,7 @@ import { basename, isAbsolute, join } from 'node:path';
 import { z } from 'zod';
 import { episodeCast, flowInputs, localSources } from './flow-inputs.js';
 import { bindScenePrompt, boardCameraDirections, readBoard, type Board, type Scene, type Shot } from './storyboard.js';
-import { actionDraftIssue, checkContinuousPrompt, checkOrderedStates, checkShotRun, guideHeading, orderedStates, shotComposition } from './shot-composition.js';
+import { actionDraftIssue, checkContinuousPrompt, checkOrderedStates, checkShotRun, guideHeading, orderedStates, shotComposition, staleShotPrompt } from './shot-composition.js';
 import { promptSpans } from './scene-prompt.js';
 import { shotVisualDirection } from './video-prompt.js';
 import { pictureInputs } from './video-registry.js';
@@ -184,7 +184,7 @@ export function prepareFlow(args:unknown, localBlocking=false, legacy=false, rep
   const video = load('../../skills/storyboard/references/shot-video.js');
   const {suppliedFootage} = load('../../skills/storyboard/references/render-routing.js');
   const shotBoard:boolean = video.isShotVideo(board);
-  const inputsFor = flowInputs(files,board,localBlocking,previousCast);
+  const inputsFor = flowInputs(files,board,localBlocking,previousCast,legacy);
   const snapshot = files.optional(join(files.base,'.work/model-settings.json')) as
     {config?:{models?:{speech?:{engine?:string}}}}|undefined;
   const savedSpeechEngine = snapshot?.config?.models?.speech?.engine ?? null;
@@ -220,7 +220,8 @@ export function prepareFlow(args:unknown, localBlocking=false, legacy=false, rep
           const turns = turnsFor(c,scene,issues);
           const sources = inputsFor(c,scene,shotBoard,turns.map(t=>t.speaker ?? ''),issues);
           const camera = plans.find(p=>p.sceneNo===scene.no && p.part===c.id);
-          const prompt = shotBoard ? previewPrompt(c,scene,c.videoDirection?.prompt ?? '',camera,sources.inputs,turns,issues,localBlocking) : null;
+          if (!legacy && shotBoard && staleShotPrompt(board,scene.no,c.id)) issues.add('shot_prompt_stale');
+          const prompt = shotBoard ? previewPrompt(c,scene,c.videoDirection?.prompt ?? '',camera,sources.inputs,turns,issues,localBlocking,legacy,replayTiming) : null;
           let length = null;
           try { length = timing(c,scene,story?.language,edit.find(e=>cards[e.card]===c)?.handle,true,issues); }
           catch (e) { issues.add(code(e,'performance_invalid')); }
@@ -238,6 +239,7 @@ export function prepareFlow(args:unknown, localBlocking=false, legacy=false, rep
       if (shotBoard) {
         const problem = video.unstatedCall(card);
         if (problem) blockers.add(problem.split(':')[0]);
+        if (!legacy && staleShotPrompt(board,scene.no,card.id)) blockers.add('shot_prompt_stale');
       }
       checkMedia(card,owner,blockers);
       const turns = turnsFor(card,owner,blockers);
