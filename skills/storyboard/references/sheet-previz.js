@@ -387,14 +387,14 @@ function contactSheet(dir, rows, dest) {
 function reviewPartClips(win,dir,reels,check,render=false) {
   return reels.map(reel=>{
     const record=win.SB_DOC.stagingAnimatics[reel.scope];
-    const mode=record.clips ?? 'moves';
+    const requested=record.clips==='moves' ? new Set(record.shots.filter(row=>row.clip).map(row=>row.shotId)) : null;
     const groups=shotGroups(win,record.sceneNo,record.seconds);
     const folder=path.dirname(reel.clip||reel.sheets[0].path);
     const parts=groups.map(({scene,partIndex,shots})=>{
       const ids=shots.map(s=>s.id);
       const sources=shots.map(s=>{
         const preview=s.visual.stagingPreview;
-        return mode==='none' || mode==='moves' && !cameraMoving(s.shot.location.staging.camera)
+        return record.clips==='none' || requested && !requested.has(s.id)
           ? {start:preview.start} : preview;
       });
       if(!sources.every(source=>source.clip)){
@@ -446,7 +446,7 @@ function assemble(win, dir, args, render) {
       const preview=render(s,frames,fps,clips);
       ranges.push({shotId:s.id,startFrame,frames,firstFrame:preview.start.path,middleFrame:preview.middle.path,lastFrame:preview.end.path,
         cue:s.shot.location.staging.cue,landing:s.shot.location.staging.landing,
-        fingerprint:preview.fingerprint,...(preview.clip && (clips==='all'||clips==='moves' && cameraMoving(s.shot.location.staging.camera))?{clip:preview.clip}:{}),reused:before===preview.start.path,contact:preview.contact});
+        fingerprint:preview.fingerprint,...(clips!=='none' && preview.clip?{clip:preview.clip}:{}),reused:before===preview.start.path,contact:preview.contact});
       startFrame+=frames;
     }
     const row=id=>{const r=ranges.find(range=>range.shotId===id);return [r.firstFrame,r.middleFrame,r.lastFrame];};
@@ -472,7 +472,7 @@ function assemble(win, dir, args, render) {
     win.SB_DOC.stagingAnimatics={...win.SB_DOC.stagingAnimatics,[scope]:{
       ...(report.clip?{clip:path.relative(dir,report.clip),sha256:report.sha256}:{}),sheets,
       fps,sceneNo:args.sceneNo,seconds:args.seconds,clips,
-      shots:ranges.map(({shotId,frames,fingerprint})=>({shotId,frames,fingerprint}))}};
+      shots:ranges.map(({shotId,frames,fingerprint,clip})=>({shotId,frames,fingerprint,...(clip?{clip}:{})}))}};
     if(clips!=='none'){
       const record=win.SB_DOC.stagingAnimatics[scope];
       const [review]=reviewPartClips(win,dir,[{scope,...record}],false,true);

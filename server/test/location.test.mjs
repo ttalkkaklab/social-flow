@@ -435,9 +435,17 @@ test('a measured portrait protects the speaker while an observer, hand insert an
   assert.deepEqual(L.portraitFit(ctx).actors,[{id:'A',fullBody:false}]);
   s.visual.characterInputs[0].visibility='hands_only';
   assert.equal(L.portraitFit(ctx),undefined);
+  delete s.visual.characterInputs;
+  s.visual.guideFrames=[{cameraAnchor:'start',visibleSubjects:['A']}];
+  s.shot.size='ms';
+  assert.deepEqual(L.portraitFit(ctx).actors,[{id:'A',fullBody:false}]);
+  s.visual.locationFrame={headed:['A']};
+  s.shot.size='fs';
+  assert.deepEqual(L.portraitFit(ctx).actors,[{id:'A',fullBody:true}]);
+  delete s.visual.guideFrames;
   delete view.target;
   view.mode='ots';view.viewerId='B';
-  s.visual.characterInputs[0].visibility='face_visible';
+  s.visual.characterInputs=[{character:'A',visibility:'face_visible'}];
   assert.deepEqual(L.portraitFit(ctx).actors.map(a=>a.id),['A']);
   ctx.camera={width:640,height:360};
   assert.equal(L.portraitFit(ctx),undefined);
@@ -856,6 +864,14 @@ test('sheet rigs, a wrist handover and marked set cameras survive a two-shot sto
       vertical.shot.location.mustShow=[];
       vertical.shot.location.staging.camera=[{at:0,fromShot:true}];
       const auto=L.context(portrait,0,directory).camera;
+      const moveBoard=structuredClone(portrait), moving=moveBoard.SCENES[0];
+      moveBoard.STRUCTURE.scenes[0].directionDefaults={cameraMoves:[{pictureBeat:moving.pictureBeat,
+        technique:'camera.dolly-in',cue:'The handoff.',target:'the case',amplitude:'micro',scale:1.04}]};
+      L.saveBoard(board,moveBoard);
+      const moveResult=await manageLocation({action:'animatic',board,sceneNo:1,clips:'moves'});
+      assert.ok(moveResult.clip && moveResult.shots[0].clip);
+      const defaultResult=await manageLocation({action:'animatic',board,sceneNo:1});
+      assert.ok(defaultResult.shots[0].reused && !defaultResult.clip && !defaultResult.shots[0].clip);
       vertical.shot.location.staging.camera=[key(0,auto.position,auto.target,auto.lensMm*1.52)];
       L.saveBoard(board,portrait);
       const adjusted=await manageLocation({action:'animatic',board,sceneNo:1});

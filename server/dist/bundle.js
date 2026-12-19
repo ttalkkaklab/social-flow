@@ -112941,14 +112941,14 @@ var require_sheet_previz = __commonJS({
     function reviewPartClips(win, dir, reels, check3, render = false) {
       return reels.map((reel) => {
         const record4 = win.SB_DOC.stagingAnimatics[reel.scope];
-        const mode = record4.clips ?? "moves";
+        const requested = record4.clips === "moves" ? new Set(record4.shots.filter((row) => row.clip).map((row) => row.shotId)) : null;
         const groups = shotGroups(win, record4.sceneNo, record4.seconds);
         const folder = path51.dirname(reel.clip || reel.sheets[0].path);
         const parts = groups.map(({ scene, partIndex, shots }) => {
           const ids2 = shots.map((s2) => s2.id);
           const sources2 = shots.map((s2) => {
             const preview2 = s2.visual.stagingPreview;
-            return mode === "none" || mode === "moves" && !cameraMoving(s2.shot.location.staging.camera) ? { start: preview2.start } : preview2;
+            return record4.clips === "none" || requested && !requested.has(s2.id) ? { start: preview2.start } : preview2;
           });
           if (!sources2.every((source3) => source3.clip)) {
             const sheet = reel.sheets?.find((item) => JSON.stringify(item.ids) === JSON.stringify(ids2));
@@ -113011,7 +113011,7 @@ var require_sheet_previz = __commonJS({
             cue: s2.shot.location.staging.cue,
             landing: s2.shot.location.staging.landing,
             fingerprint: preview2.fingerprint,
-            ...preview2.clip && (clips === "all" || clips === "moves" && cameraMoving(s2.shot.location.staging.camera)) ? { clip: preview2.clip } : {},
+            ...clips !== "none" && preview2.clip ? { clip: preview2.clip } : {},
             reused: before === preview2.start.path,
             contact: preview2.contact
           });
@@ -113046,7 +113046,7 @@ var require_sheet_previz = __commonJS({
           sceneNo: args.sceneNo,
           seconds: args.seconds,
           clips,
-          shots: ranges.map(({ shotId, frames: frames2, fingerprint }) => ({ shotId, frames: frames2, fingerprint }))
+          shots: ranges.map(({ shotId, frames: frames2, fingerprint, clip: clip2 }) => ({ shotId, frames: frames2, fingerprint, ...clip2 ? { clip: clip2 } : {} }))
         } };
         if (clips !== "none") {
           const record4 = win.SB_DOC.stagingAnimatics[scope2];
@@ -113736,12 +113736,13 @@ var require_location_assets = __commonJS({
     function portraitFit(ctx) {
       const { s: s2, b, camera } = ctx;
       if (camera.width >= camera.height || ["cu", "choker", "ecu", "reaction", "insert"].includes(s2.shot.size) || s2.shot.cutRole === "insert") return;
-      const { guideShowsActor, measuredPortrait } = require_shot_moments();
+      if (require_shot_view().detailOnly(s2)) return;
+      const { guideShowsActor } = require_shot_moments();
       const view = s2.visual?.camera?.view;
-      const portrait = measuredPortrait(s2, view?.subjectId) === "face";
-      if (!portrait && ["detail", "object", "space"].includes(view?.subjectType)) return;
+      const span = COMPOSED[s2.shot.size] || s2.shot.size;
+      const full = ["fs", "ws", "ls", "els"].includes(span);
       const opening = s2.visual?.guideFrames?.find((g) => g.cameraAnchor === "start" || g.triggers?.includes("opening"));
-      const actors = openingSubjects(s2).filter(({ id: id5, detail }) => (!detail || portrait && id5 === view.subjectId) && b.blocking?.actors?.some((a) => a.id === id5) && (!opening?.visibleSubjects || guideShowsActor(opening, id5)) && !b.staging.actors.find((a) => a.id === id5)?.sideCropReason?.trim()).map(({ id: id5, fullBody }) => ({ id: id5, fullBody }));
+      const actors = openingSubjects(s2).filter(({ id: id5 }) => b.blocking?.actors?.some((a) => a.id === id5) && (!opening?.visibleSubjects || guideShowsActor(opening, id5)) && !s2.visual?.characterInputs?.some((a) => a.character === id5 && (a.visibility === "hands_only" || view?.target && a.visibility === "body_only")) && !b.staging.actors.find((a) => a.id === id5)?.sideCropReason?.trim()).map(({ id: id5, fullBody }) => ({ id: id5, fullBody: fullBody || full && id5 === view?.subjectId }));
       if (actors.length) return { margin: 0.05, actors };
     }
     function guideFraming(guide, ids2, regions, focus) {
@@ -114071,17 +114072,18 @@ var require_location_assets = __commonJS({
       const camera = { ...ctx.camera, width: 2 * Math.max(1, Math.round(ctx.camera.width * scale / 2)), height: 2 * Math.max(1, Math.round(ctx.camera.height * scale / 2)) };
       const measured = require_scene_direction().measureCameraKeys(ctx.b.staging.camera);
       const withMeasure = (record4) => measured ? { ...record4, camera: measured } : record4;
+      const clip2 = needsClip(ctx, clips);
+      const forReport = (record4) => clip2 || !record4.clip ? record4 : { ...record4, clip: void 0, sha256: void 0 };
       const old = ctx.s.visual?.stagingPreview;
-      if (old?.clip && !needsClip(ctx, clips) && !fs32.existsSync(safe(dir, old.clip))) {
+      if (old?.clip && !clip2 && !fs32.existsSync(safe(dir, old.clip))) {
         delete old.clip;
         delete old.sha256;
       }
       const measuredLayout = old?.layoutKey && old.evidenceKey === renderEvidence(old) && old.layoutKey === layout.layoutKey(ctx.s, old);
       if (measuredLayout && currentPreview(ctx, dir, fingerprint, frames2, fps2, clips)) {
         if (measured && JSON.stringify(ctx.s.visual.stagingPreview.camera) !== JSON.stringify(measured)) ctx.s.visual.stagingPreview = withMeasure(ctx.s.visual.stagingPreview);
-        return ctx.s.visual.stagingPreview;
+        return forReport(ctx.s.visual.stagingPreview);
       }
-      const clip2 = needsClip(ctx, clips);
       const subjects = { portraitFit: portraitFit(ctx), openingSubjects: openingSubjects(ctx.s), guideSubjects: guideSubjects(ctx), landmarks: layout.landmarks(ctx) };
       const { camera: keys4, cameraInterpolation, actors, props, pins } = ctx.b.staging;
       const keyFor = (clip3) => digest8({
@@ -114107,7 +114109,7 @@ var require_location_assets = __commonJS({
         ctx.s.visual.stagingPreview = record4;
         const location2 = keep2(ctx.s.visual.location);
         ctx.s.visual.location = { ...location2, frames: { ...location2.frames, start: record4.start, end: record4.end } };
-        return record4;
+        return forReport(record4);
       }
       const relative6 = "locations/" + ctx.s.id + "-stage-" + crypto2.randomBytes(8).toString("hex"), output2 = safe(dir, relative6);
       try {

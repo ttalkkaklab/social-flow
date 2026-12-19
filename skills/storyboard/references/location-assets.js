@@ -145,14 +145,17 @@ function portraitFit(ctx){
   const {s,b,camera}=ctx;
   if(camera.width>=camera.height || ['cu','choker','ecu','reaction','insert'].includes(s.shot.size) ||
     s.shot.cutRole==='insert')return;
-  const {guideShowsActor,measuredPortrait}=require('./shot-moments.js');
+  if(require('./shot-view.js').detailOnly(s))return;
+  const {guideShowsActor}=require('./shot-moments.js');
   const view=s.visual?.camera?.view;
-  const portrait=measuredPortrait(s,view?.subjectId)==='face';
-  if(!portrait && ['detail','object','space'].includes(view?.subjectType))return;
+  const span=COMPOSED[s.shot.size]||s.shot.size;
+  const full=['fs','ws','ls','els'].includes(span);
   const opening=s.visual?.guideFrames?.find(g=>g.cameraAnchor==='start'||g.triggers?.includes('opening'));
-  const actors=openingSubjects(s).filter(({id,detail})=>(!detail || portrait && id===view.subjectId) && b.blocking?.actors?.some(a=>a.id===id)
+  const actors=openingSubjects(s).filter(({id})=>b.blocking?.actors?.some(a=>a.id===id)
     && (!opening?.visibleSubjects || guideShowsActor(opening,id))
-    && !b.staging.actors.find(a=>a.id===id)?.sideCropReason?.trim()).map(({id,fullBody})=>({id,fullBody}));
+    && !s.visual?.characterInputs?.some(a=>a.character===id && (a.visibility==='hands_only' || view?.target && a.visibility==='body_only'))
+    && !b.staging.actors.find(a=>a.id===id)?.sideCropReason?.trim())
+    .map(({id,fullBody})=>({id,fullBody:fullBody || (full && id===view?.subjectId)}));
   if(actors.length)return {margin:.05,actors};
 }
 // A shot may change scale mid-move. Its opening size cannot describe every marked composition.
@@ -392,17 +395,19 @@ function stagingClip(win,index,dir,frames,fps,clips){
   // Size change, travel and turn of the staged camera, read by the review page and the route-shape report.
   const measured=require('./scene-direction.js').measureCameraKeys(ctx.b.staging.camera);
   const withMeasure=record=>measured?{...record,camera:measured}:record;
+  // Only resolved keys include fromShot poses and scene-level micro moves.
+  const clip=needsClip(ctx,clips);
+  const forReport=record=>clip || !record.clip ? record : {...record,clip:undefined,sha256:undefined};
   const old=ctx.s.visual?.stagingPreview;
-  if(old?.clip && !needsClip(ctx,clips) && !fs.existsSync(safe(dir,old.clip))){
+  if(old?.clip && !clip && !fs.existsSync(safe(dir,old.clip))){
     delete old.clip;
     delete old.sha256;
   }
   const measuredLayout=old?.layoutKey && old.evidenceKey===renderEvidence(old) && old.layoutKey===layout.layoutKey(ctx.s,old);
   if(measuredLayout && currentPreview(ctx,dir,fingerprint,frames,fps,clips)){
     if(measured&&JSON.stringify(ctx.s.visual.stagingPreview.camera)!==JSON.stringify(measured))ctx.s.visual.stagingPreview=withMeasure(ctx.s.visual.stagingPreview);
-    return ctx.s.visual.stagingPreview;
+    return forReport(ctx.s.visual.stagingPreview);
   }
-  const clip=needsClip(ctx,clips);
   const subjects={portraitFit:portraitFit(ctx),openingSubjects:openingSubjects(ctx.s),guideSubjects:guideSubjects(ctx),landmarks:layout.landmarks(ctx)};
   // What Blender draws from, by content. The card's words, cue and landing are in the fingerprint and not here.
   const {camera:keys,cameraInterpolation,actors,props,pins}=ctx.b.staging;
@@ -419,7 +424,7 @@ function stagingClip(win,index,dir,frames,fps,clips){
     ctx.s.visual.stagingPreview=record;
     const location=keep(ctx.s.visual.location);
     ctx.s.visual.location={...location,frames:{...location.frames,start:record.start,end:record.end}};
-    return record;
+    return forReport(record);
   }
   const relative='locations/'+ctx.s.id+'-stage-'+crypto.randomBytes(8).toString('hex'), output=safe(dir,relative);
   try {

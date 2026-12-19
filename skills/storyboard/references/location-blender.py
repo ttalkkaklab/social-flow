@@ -296,7 +296,7 @@ def render_previz(actors, stage):
     scene.frame_set(1)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, 'previz.blend'))
     ims = scene.render.image_settings
-    # A held camera is read from its stills. The clip is rendered for a camera move or a motion reference.
+    # Only explicit requests for local playback enable a movie.
     if job.get('clip', False):
         if hasattr(ims, 'media_type'):
             ims.media_type = 'VIDEO'
