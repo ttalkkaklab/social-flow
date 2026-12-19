@@ -1,3 +1,5 @@
+import {shotVisualParts,sceneTurnDirection,resolvedDirection} from '../dist/video-prompt.js';
+import {intentKey} from '../dist/viewer-intent.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID,createHash} from 'node:crypto';
@@ -36,6 +38,9 @@ async function fixture(t) {
     videoDirection:{prompt:'Hold still. No voices. Lapping water.'}});
   const scene={no:1,render:{mode:'generated_video'},videoDirection:{fps:24},
     pictureBeats:[{key:'boat',setupId:'water',opening:states[0],summary:'The boat moves.'}]};
+  shot.shot.feel='Suspense';
+  shot.shot.info='The first small movement gives away the outcome.';
+  shot.shot.directedFor=shot.shot.intentKey=intentKey(shot,scene);
   const board={STORY:{shotVideoVersion:2,language:'en'},STRUCTURE:{scenes:[scene]},SCENES:[shot]};
   const write=()=>fs.writeFileSync(join(dir,'scenes.js'),serializeBoard(board));
   write();
@@ -58,8 +63,8 @@ async function fixture(t) {
         images.set(item.sha256,id);
         return {sha256:item.sha256,id,uploaded:!item.id};
       })};
-      case 'draft':return {credits:12,before:[...images.values()],readback:hex};
-      case 'generate':if(options.lost)throw new Error('interrupted'); return options.submitted;
+      case 'draft':options.draftCast=job.characters;return {credits:12,before:[...images.values()],readback:hex};
+      case 'generate':options.generateCast=job.characters;if(options.lost)throw new Error('interrupted'); return options.submitted;
       case 'observe':return {state:'candidate',id:resultId,promptMatches:options.match};
       case 'download':{
         if(options.broken)fs.writeFileSync(job.file,'truncated');
@@ -362,7 +367,8 @@ test('native voice direction keeps the pinned source local and ties speech revie
   const person={id:'mina',voiceOnly:true,tts,voiceReference:{path:'../../../assets/characters/mina/voice.wav',sha256:sampleSha256,tts}};
   fs.writeFileSync(join(dir,'cast.json'),JSON.stringify({characters:[{id:'mina'}]}));
   board.SB_DOC={characters:[person]};
-  shot.narration=[{speaker:'mina',delivery:'voiceover',voiceoverKind:'inner_thought',tts:'Wait.'}];
+  const acting={direction:'Very softly.',visual:'Blink once.',vocal:'A dry whisper.',tags:['breathy'],leadInSeconds:0.2,tailOutSeconds:0.4};
+  shot.narration=[{speaker:'mina',delivery:'voiceover',voiceoverKind:'inner_thought',tts:'Wait.',acting}];
   shot.videoDirection.prompt='Mina private inner voice, lips still in the voice of {mina.voice}: "Wait." The sign reads "EXIT".';
   write();
   const direction={speaker:'mina',sampleSha256,direction:'Quiet low register.'};
@@ -391,6 +397,8 @@ test('native voice direction keeps the pinned source local and ties speech revie
   const plan=await call('diff',settings);
   assert.deepEqual(plan.blockers,[]);
   assert.match(plan.prompt,/inner_thought/);
+  assert.ok(plan.prompt.includes(sceneTurnDirection(acting,'Wait.')));
+  assert.equal(plan.prompt.match(/"Wait\."/g).length,1);
   assert.match(plan.prompt,/\[Line 1\] "Wait\." The sign reads "EXIT"/);
   assert.match(plan.prompt,/Leave all other quoted text silent/);
   assert.match(plan.prompt,/only to the visible speaker of each on-screen line/);
@@ -482,6 +490,7 @@ test('Flow binds the shot depth and focus cue to the outgoing prompt',async t=>{
   shot.shot.info='The viewer discovers the shore as the boat turns.';
   shot.shot.depth={mode:'shallow',focus:'the boat',reason:'Keep the shore soft until the boat turns'};
   shot.shot.techniques=[{id:'camera.rack-focus',from:'the boat',to:'the shore',on:'the boat turns'}];
+  shot.shot.directedFor=shot.shot.intentKey=intentKey(shot);
   write();
   const sharedDiscovery=await call('diff',scope);
   assert.deepEqual(sharedDiscovery.blockers,[]);
@@ -491,6 +500,7 @@ test('Flow binds the shot depth and focus cue to the outgoing prompt',async t=>{
   shot.shot.info='The viewer sees the shore before the boat turns.';
   shot.shot.depth={mode:'deep',planes:['the boat','the shore']};
   shot.shot.techniques=[];
+  shot.shot.directedFor=shot.shot.intentKey=intentKey(shot);
   write();
   const earlyDiscovery=await call('diff',scope);
   assert.deepEqual(earlyDiscovery.blockers,[]);
@@ -596,6 +606,14 @@ test('a staged Flow draft carries confirmed standing scale and a new manifest fo
   const changed=await call('diff',scope);
   assert.match(changed.prompt,/partner 224 cm/);
   assert.notEqual(changed.manifest,plan.manifest);
+  people.push('third','fourth');
+  person('third',169);
+  person('fourth',172);
+  shot.visual.characters=people;
+  write();
+  const crowded=await call('diff',{...scope,mode:'ingredients'});
+  assert.equal(crowded.visibleOwners.length,4);
+  assert.ok(crowded.blockers.includes('character_limit_exceeded'));
 });
 
 test('Flow builds one performance from Start without per-action timestamps and keeps editorial windows separate',async t=>{
@@ -684,6 +702,8 @@ test('a Frames job submitted before episode registration can finish without a se
   fs.writeFileSync(join(dir,'cast.json'),JSON.stringify({characters:[{id:'mina'}]}));
   shot.visual.character=[{id:'mina'}];
   write();
+  for (const key of ['feel','info','intentKey','directedFor']) delete shot.shot[key];
+  write();
   // 0.136.4 included the object-form cast in the board but omitted its face from the shot inputs.
   const file=join(episode,'../../.work/google-flow/session.json');
   const state=JSON.parse(fs.readFileSync(file,'utf8'));
@@ -712,6 +732,8 @@ test('a signed timed Flow take from 0.136.3 can be recovered but never resubmitt
   const {episode,call,prepare,shot,board,write,calls}=await fixture(t);
   const approval=await prepare();
   await call('generate',approval);
+  for (const key of ['feel','info','intentKey','directedFor']) delete shot.shot[key];
+  write();
   board.STRUCTURE.scenes[0].videoDirection.actionPace='continuous';
   shot.moments[0].actionCue={atSeconds:0,basisSeconds:4};
   shot.moments[1].actionCue={atSeconds:1};
@@ -749,7 +771,7 @@ Then A ripple reaches the shore.`;
 });
 
 test('every non-voiceOnly episode character must be registered before shot sync, draft, generate or batch, even on a characterless shot',async t=>{
-  const {episode,dir,call,shot,write}=await fixture(t);
+  const {episode,dir,call,shot,write,options}=await fixture(t);
   const person=join(episode,'../../assets/characters/mina');
   fs.mkdirSync(person,{recursive:true});
   fs.writeFileSync(join(person,'identity.md'),'# Mina');
@@ -778,6 +800,7 @@ test('every non-voiceOnly episode character must be registered before shot sync,
   assert.deepEqual((await call('status')).pendingCharacters,[]);
   const ready=await call('diff',scope);
   assert.deepEqual(ready.blockers,[]);
+  assert.deepEqual(ready.characters,[]);
   assert.equal(ready.registrations.find(r=>r.owner==='mina').characterName,registered.name);
   assert.equal((await call('sync',{spaceId,...scope,rights:true,manifest:ready.manifest,images:ready.items.map(i=>i.sha256)})).items[0].uploaded,false);
   const job=await call('draft',{...scope,...request,rights:true,manifest:ready.manifest});
@@ -796,9 +819,51 @@ test('every non-voiceOnly episode character must be registered before shot sync,
   await call('sync',{spaceId,sheets:true,manifest:updatedSheets.manifest,images:[turnaroundSha],rights:true});
   await call('character',{spaceId,manifest:updatedSheets.manifest,rights:true,owner:'mina',face:faceSha,turnaround:turnaroundSha,name:'Mina'});
   assert.deepEqual((await call('diff',scope)).blockers,[]);
+  const originalVisual=shot.visual;
   // Verify object visual.character, locationFrame.headed, and image-only character references are recognized.
   shot.visual={character:[{id:'mina'}],locationFrame:{headed:['mina']},references:[{id:'ref-mina',role:'character',character:'mina',use:'image',path:'boat.png'}]};
   write();
   const detailed=await call('diff',{...scope,mode:'ingredients'});
+  assert.deepEqual(detailed.characters,[{owner:'mina',id:registered.id,name:'Mina',face:faceSha}]);
+  assert.match(detailed.prompt,/^Mina \(mina\) /);
+  const frames=await call('diff',{...scope,openingContains:[faceSha]});
+  assert.ok(frames.blockers.includes('character_ingredients_required'));
+  await assert.rejects(call('sync',{spaceId,...scope,openingContains:[faceSha],manifest:frames.manifest,
+    rights:true,images:[faceSha]}),/character_ingredients_required/);
   assert.equal(detailed.registrations.some(r=>r.owner==='mina' && r.role==='face' && r.characterId===registered.id),true);
+
+  shot.visual={...originalVisual,character:['mina']};
+  write();
+  const settings={...scope,mode:'ingredients'};
+  const current=await call('diff',settings);
+  assert.deepEqual(current.blockers,[]);
+  const next={spaceId,requestId:'flow-with-actor'};
+  const approved=await call('draft',{...settings,...next,rights:true,compositionGuide:true,manifest:current.manifest});
+  assert.deepEqual(options.draftCast,detailed.characters);
+  await call('generate',{...next,planId:approved.planId,confirmCharge:true,confirmDirect:true,maxCredits:12,maxTotalCredits:12});
+  assert.deepEqual(options.generateCast,detailed.characters);
+});
+
+test('Flow parity preserves the regular camera and expression clauses and rejects changed intent',async t=>{
+  const {call,shot,board,write,calls}=await fixture(t);
+  Object.assign(shot.shot,{size:'mcu',angle:'eye',depth:{mode:'shallow',focus:'the sailor'}});
+  shot.visual.expression={mina:'A hesitant smile.'};
+  shot.visual.camera={framing:'Keep the sailor at screen left.'};
+  write();
+  const coverage=resolvedDirection(board.STRUCTURE.scenes[0],[shot]);
+  const expected=shotVisualParts(shot,coverage.shots[0],{},'').filter(p=>p.kind!=='camera');
+  for (const mode of ['frames','ingredients']) {
+    const plan=await call('diff',{...scope,mode});
+    assert.match(plan.prompt,/Medium close-up.*at eye level/);
+    assert.match(plan.prompt,/A hesitant smile/);
+    assert.match(plan.prompt,/Keep the sailor at screen left/);
+    for (const part of expected) assert.equal(plan.prompt.split(part.text).length,2,part.text);
+    assert.equal(plan.prompt.match(/Shallow depth of field/g)?.length,1);
+  }
+  shot.shot.feel='Dread';
+  write();
+  const stale=await call('diff',scope);
+  assert.ok(stale.blockers.includes('viewer_intent_required'));
+  await assert.rejects(call('draft',{...scope,...request,manifest:stale.manifest,rights:true,confirmDirect:true}));
+  assert.ok(!calls.includes('generate') && !calls.includes('draft'));
 });

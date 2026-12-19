@@ -230,3 +230,21 @@ heygen.reference.768p	second	0.06	official	heygen-video-1 reference_to_video 768
 
 # Seedance escalation — conservative list price; no expiring promotions (verified 2026-09-05).
 seedance.2-5.1080p	second	0.569	derived	dreamina-seedance-2-5-260628 — reference/voice escalation; list price
+wan.happywan.480p	second	0.05	official	fal.ai alibaba/happy-wan 480p output second (2026-12-19)
+wan.happywan.480p.input	second	0.05	official	fal.ai alibaba/happy-wan 480p input video second (2026-12-19)
+wan.happywan.720p	second	0.10	official	fal.ai alibaba/happy-wan 720p output second (2026-12-19)
+wan.happywan.720p.input	second	0.10	official	fal.ai alibaba/happy-wan 720p input video second (2026-12-19)
+wan.happywan.1080p	second	0.20	official	fal.ai alibaba/happy-wan 1080p output second (2026-12-19)
+wan.happywan.1080p.input	second	0.20	official	fal.ai alibaba/happy-wan 1080p input video second (2026-12-19)
+kling.v4.720p	second	0.157	official	fal.ai kling/v4 720p base output second (2026-12-19)
+kling.v4.1080p	second	0.235	official	fal.ai kling/v4 1080p base output second (2026-12-19)
+kling.v4.4k	second	0.549	official	fal.ai kling/v4 4k base output second (2026-12-19)
+kling.v4.r2v.720p	second	0.094	official	fal.ai kling/v4 720p video-input R2V per billed second (2026-12-19)
+kling.v4.r2v.1080p	second	0.141	official	fal.ai kling/v4 1080p video-input R2V per billed second (2026-12-19)
+kling.v4.r2v.4k	second	0.329	official	fal.ai kling/v4 4k video-input R2V per billed second (2026-12-19)
+kling.v4.hdr.1080p	second	0.047	official	fal.ai kling/v4 1080p HDR surcharge per output second (2026-12-19)
+kling.v4.hdr.4k	second	0.078	official	fal.ai kling/v4 4k HDR surcharge per output second (2026-12-19)
+kling.v45.480p	second	0.049	official	fal.ai kling/v4.5-preview 480p Draft output second (2026-12-19)
+kling.v45.1080p	second	0.197	official	fal.ai kling/v4.5-preview 1080p output second (2026-12-19)
+kling.v45.draft_upgrade.1080p	second	0.197	official	fal.ai kling/v4.5-preview draft-to-video 1080p upgrade second (2026-12-19)
+kling.voice.create	call	0.007	official	fal.ai fal-ai/kling-video/create-voice per voice creation (2026-12-19)

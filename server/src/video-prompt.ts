@@ -227,7 +227,7 @@ function cameraPredicates(prose: string): string[] {
   return predicates;
 }
 
-export function sceneVoiceDirection(acting?: {vocal?: string; direction?: string; tags?: string[]}, spoken?:string, legacy = false, requireEnglish = false) {
+export function sceneVoiceDirection(acting?: {vocal?: string; direction?: string; tags?: string[]}, spoken?:string, legacy = false, requireEnglish = false, localized = false) {
   const cues = legacy ? [acting?.vocal || acting?.direction] : [acting?.direction, acting?.vocal];
   const seen = new Set<string>();
   return [...cues, ...(acting?.tags || [])].filter((v):v is string => !!v)
@@ -235,7 +235,7 @@ export function sceneVoiceDirection(acting?: {vocal?: string; direction?: string
     .filter(cue => {
       const key = cue.toLowerCase().replace(/[.!?\s]+$/, '');
       if (!key || seen.has(key)) return false;
-      if (nonEnglishOutsideQuotes(cue)) {
+      if (!localized && nonEnglishOutsideQuotes(cue)) {
         if (requireEnglish) throw new Error('video_prompt_language: translate the delivery cue "' + cue + '" into English and preserve the spoken line.');
         return false;
       }
@@ -247,9 +247,9 @@ export function sceneVoiceDirection(acting?: {vocal?: string; direction?: string
 // beside this occurrence of the line, including on a localized board.
 export function sceneTurnDirection(acting?: {
   vocal?:string; direction?:string; tags?:string[]; visual?:string; leadInSeconds?:number; tailOutSeconds?:number
-}, spoken?:string) {
-  const voice = sceneVoiceDirection(acting,spoken,false,true);
-  const visual = sceneVoiceDirection({direction:acting?.visual},spoken,false,true);
+}, spoken?:string, localized=false) {
+  const voice = sceneVoiceDirection(acting,spoken,false,true,localized);
+  const visual = sceneVoiceDirection({direction:acting?.visual},spoken,false,true,localized);
   return [acting?.leadInSeconds && 'Pause before speaking.',visual && visual !== voice && visual,voice,
     acting?.tailOutSeconds && 'Let the reaction play after the line.'].filter(Boolean).join(' ');
 }
@@ -505,6 +505,34 @@ export function cameraPathUnconfirmed(paragraph: string, camera: Record<string, 
   return anchors.some(words => !words.some(word => evidence.has(word)));
 }
 
+export function bearingWords(value:unknown) {
+  const view=object(value);
+  const a=view.azimuth;
+  if (typeof a!=='number') return '';
+  if (!Number.isFinite(a) || a<0 || a>180) throw new Error('shot_azimuth_invalid: use 0 to 180 degrees');
+  const description=text(view.viewDescription);
+  const position=a===90?'broadside to the action axis':
+    Math.abs(90-a)+' degrees off broadside toward the '+(a<90?'screen-right':'screen-left')+' end of the axis';
+  return 'Horizontal camera bearing '+a+' degrees, '+position+'. '+(description ? sentence(description) : 'Stay on the established side.');
+}
+
+export function checkBearing(value:unknown, prose:string) {
+  const view=object(value);
+  const continuity=view.referenceUse==='continuity';
+  if (continuity && (!text(view.viewDescription) || typeof view.azimuth!=='number' || !text(view.angleReason)))
+    return 'shot_view_required';
+  if (!continuity && typeof view.referenceAzimuth==='number' && view.azimuth!==view.referenceAzimuth)
+    return 'shot_reference_angle_conflict';
+  if (continuity && /\b(?:open on|continue (?:directly )?from|match (?:the )?(?:composition of )?|preserve (?:the )?framing of )\s*(?:image 1|start)\b/i.test(prose))
+    return 'shot_reference_angle_conflict';
+  const words=prose+' '+text(view.viewDescription);
+  const nearer=String.raw`\b(?:nearer|closer to|towards?) (?:the |his |her |both |a )?`;
+  if (new RegExp(nearer+'front','i').test(words) && new RegExp(nearer+'profile','i').test(words))
+    return 'shot_azimuth_conflict';
+  for (const match of words.matchAll(/\b(?:horizontal (?:camera )?bearing|azimuth)\s*(?:of |: *)?(\d+(?:\.\d+)?)/gi))
+    if (typeof view.azimuth==='number' && Number(match[1])!==view.azimuth) return 'shot_azimuth_conflict';
+}
+
 export function shotVisualDirection(shot: Record<string, unknown>, concise = false) {
   const plan = object(shot.shot), camera = object(object(shot.visual).camera);
   const words = load('../../skills/storyboard/references/assemble-bg-prompt.js') as { frameSizeWords(size:string, camera:unknown, noPerson:boolean, cutRole:string):string; ANGLE_WORDS: Record<string, string> };
@@ -543,7 +571,7 @@ export function shotVisualDirection(shot: Record<string, unknown>, concise = fal
   const other = picked.filter(t => t.entry && ['camera', 'framing'].includes(t.entry.category) &&
     !t.entry.fields.movement && !t.entry.fields.focus && !t.entry.fields.size && !t.entry.fields.angle && !(viewWords && t.entry.fields.viewpoint));
   const accentWords = other.map(t => sentence(t.entry.fields.accent && t.entry.prompt ? t.entry.prompt.replace('{cue}', t.on || t.entry.fields.cue) : t.entry.instruction));
-  const openingView = [viewWords || (text(camera.framing) ? sentence(concise ? text(camera.framing) : `Opening composition: ${text(camera.framing)}`) : ''),
+  const openingView = [bearingWords(plan.coverage), viewWords || (text(camera.framing) ? sentence(concise ? text(camera.framing) : `Opening composition: ${text(camera.framing)}`) : ''),
     directions().opticsWords(camera), text(object(plan.space).layout), text(object(plan.space).facing),
     contract.compositionText(plan.composition), contract.eyelineText(plan.eyeline),
     !viewWords && camera.rear && !other.some(t => t.entry.fields.viewpoint === 'rear') ? 'View the subject from behind.' : '',
@@ -652,7 +680,7 @@ export function sceneShotNotes(card: Record<string,unknown>, concise = false, pr
 }
 /** What a sentence of a shot's picture direction is, so a scene over its model's prompt cap can let the optional ones go. */
 export type VisualPartKind = 'framing' | 'view' | 'focus' | 'depth' | 'accent' | 'camera' | 'design' | 'space' | 'settle' | 'expression' | 'end';
-export function shotVisualParts(shot: Record<string,unknown>, rows:ResolvedRows, common:ResolvedRows, end:string, framing?:string, concise = false) {
+export function shotVisualParts(shot: Record<string,unknown>, rows:ResolvedRows, common:ResolvedRows, end:string, framing?:string, concise = false, localized=false) {
   const dir = shotVisualDirection(shot, concise), visual = object(shot.visual), camera = object(visual.camera);
   const expression = expressionWords(shot);
   // Keep an authored opening once if the timeline and structured view describe the identical crop.
@@ -669,7 +697,7 @@ export function shotVisualParts(shot: Record<string,unknown>, rows:ResolvedRows,
     {kind:'end', text:end && sentence('End on ' + end)}];
   const seen = new Set<string>();
   return parts.filter((part): part is {kind: VisualPartKind; text: string} => typeof part.text === 'string' && Boolean(part.text) &&
-    !nonEnglishOutsideQuotes(part.text) && !seen.has(part.text) && Boolean(seen.add(part.text)));
+    (localized || !nonEnglishOutsideQuotes(part.text)) && !seen.has(part.text) && Boolean(seen.add(part.text)));
 }
 export function shotVisualWords(shot: Record<string,unknown>, rows:ResolvedRows, common:ResolvedRows, end:string, framing?:string, concise = false) {
   return shotVisualParts(shot, rows, common, end, framing, concise).map(part => part.text).join(' ');

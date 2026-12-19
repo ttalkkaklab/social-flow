@@ -43,12 +43,12 @@ function receiptAt(episode:string, sceneNo:number) {
 /** A scene whose camera the board directs: scene rows keyed to its picture beats, or on a shot-video board each shot's own camera work. */
 const directsCamera = (scene:Scene, cards:Shot[]) => Array.isArray(scene.directionDefaults?.cameraMoves) || cards.some(card => card.shot?.cameraWork);
 
-export function assertCameraPrompt(scene:Scene, cards:Shot[], prompt:string, part = 'A') {
+export function assertCameraPrompt(scene:Scene, cards:Shot[], prompt:string, part = 'A', localized=false) {
   if (!directsCamera(scene,cards)) return;
   const groups = load('../../skills/storyboard/references/scene-parts.js').sceneParts(scene,cards) as {letter:string; shotIds:string[]}[];
   const ids = groups.find(group => group.letter === part)?.shotIds;
   const members = ids ? cards.filter(card => card.id && ids.includes(card.id)) : cards;
-  assertCameraParagraphs(scene,members,prompt);
+  assertCameraParagraphs(scene,members,prompt,localized);
 }
 
 /** Compare the physical instructions that will reach each setup, before a provider assigns picture slots. */
@@ -94,7 +94,7 @@ export function takeCameraProblems(scene:Scene, members:Shot[], direction?:Parti
   return [...new Set(issues)];
 }
 
-export function assertCameraParagraphs(scene:Scene, members:Shot[], prompt:string) {
+export function assertCameraParagraphs(scene:Scene, members:Shot[], prompt:string, localized=false) {
   if (!directsCamera(scene,members)) return;
   const sections = cameraPromptSections(prompt,members.length,false,true);
   if (!sections) throw new Error('scene_camera_scope: write one numbered shot paragraph per setup in this part. Keep waypoints within that paragraph.');
@@ -104,7 +104,7 @@ export function assertCameraParagraphs(scene:Scene, members:Shot[], prompt:strin
   const script = lines.flat();
   if (members.some(card => card.moments?.length) && /\{[\w-]+\.voice\} guides speaker|in the voice of \{[\w-]+\.voice\}/i.test(prompt)) {
     checkNativeTurns(prompt,turns.flat().map(line => ({...line,
-      actingCue:withoutShotClocks(sceneTurnDirection(line.acting as Parameters<typeof sceneTurnDirection>[0],line.tts),script).trim()
+      actingCue:withoutShotClocks(sceneTurnDirection(line.acting as Parameters<typeof sceneTurnDirection>[0],line.tts,localized),script).trim()
     })));
   }
   function spokenWords(words:string) {
@@ -238,7 +238,7 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number) 
     // that differs from the plan, such as a picture of an earlier plan, changes the revision.
     cards.map(s => {
       const opening = s.pictureSources?.shot_reference?.opening;
-      return [s.edit,s.visual?.camera,opening === pictureOpening(s,scene) ? undefined : opening];
+      return [s.edit,s.visual?.camera,...(s.shot?.coverage?.azimuth!==undefined ? [s.shot.coverage,s.videoDirection?.prompt] : []),opening === pictureOpening(s,scene) ? undefined : opening];
     }),
     ...(scene ? [scene,...scene.parts ?? []].flatMap((part,i) => {
       const end = part.videoDirection?.referenceContinuity?.closingReference;
@@ -256,6 +256,9 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number) 
     const mode = scene?.render?.mode ?? card.shot?.render?.mode;
     if ((mode === 'generated_video' || mode === 'still_camera') && (card.shot?.feel || card.shot?.info) && !depth) {
       advice.push('camera_depth_unset: '+card.id+' needs a sharp subject or planes that support its viewer response and discovery order.');
+    }
+    if ((mode === 'generated_video' || mode === 'still_camera') && (card.shot?.feel || card.shot?.info) && !card.shot?.angle) {
+      advice.push('camera_angle_unset: '+card.id+' needs an authored camera angle (eye, low, high, dutch, overhead or ground) that serves its viewer response and discovery order.');
     }
     if (scene && moments.composed(board) && card.moments?.length) {
       for (const message of sizeAdvice(card)) advice.push('shot_size_intent: '+card.id+' '+message);
@@ -303,6 +306,7 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number) 
   const shotCard = (card:Shot) => shotVideoRules.isShotVideo(board) ? shotVideoRules.callCard(card) : card;
   const shots = cards.map((s,i) => ({
     id:s.id ?? 'shot-' + (i+1), action:s.summary ?? s.title, camera:s.visual?.camera, framing:s.shot?.size,
+    coverage:s.shot?.coverage, authoredPrompt:s.videoDirection?.prompt,
     feel:s.shot?.feel, info:s.shot?.info, why:s.shot?.why, angle:s.shot?.angle, observedReads:notes.shots[s.id ?? ''],
     arrangement:s.shot?.arrangement, cutRole:s.shot?.cutRole, landing:s.shot?.landing,
     ...(s.shot?.depth ? {depth:s.shot.depth} : {}),

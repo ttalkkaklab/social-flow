@@ -26,8 +26,8 @@ practitioner or theorist, no measurement), **measured** (published measurement),
 practice** (practitioner reports, unsourced).
 
 Rules 8–10 and the additions inside §3 · §4 · §5 · §7 come from a screenwriting lecture the
-user pointed at (AInspire, "망하는 시나리오 vs 터지는 시나리오", 2026-07-10 — Breaking Bad ·
-나의 아저씨 · Signal read as one grammar; transcript from a local Qwen3-ASR run, 2026-08-29).
+user pointed at (AInspire, "Failing Scenarios vs. Breakout Scenarios", 2026-07-10 — *Breaking Bad* ·
+*My Mister* · *Signal* read as one grammar; transcript from a local Qwen3-ASR run, 2026-08-29).
 Their grade: craft canon where the lecture cites Aristotle and Hitchcock, field practice for
 its readings of the three dramas. One thing holds the whole list up: **the frame stays fixed
 and only the content moves.** Breaking Bad ran the same cold-open format for 62 episodes, and
@@ -36,7 +36,7 @@ count once per episode — one `dutch`, one `drop`, one dissolve — a device on
 device against a frame that doesn't change.
 
 **§13 comes from a different kind of source** — a working screenwriter describing her own
-procedure rather than a critic reading finished work. 김은숙 said the same two things in 2011
+procedure rather than a critic reading finished work. Kim Eun-sook said the same two things in 2011
 and in 2023, and the twelve years between the two statements are the only evidence behind
 them; there is no measurement, and none of her method was calibrated on a 60-second video. It
 sits last because it is the layer the other twelve leave open — they say what has to be in the
@@ -62,9 +62,9 @@ episode, and it says in what order to write it and how far off the obvious to pl
 
 ## 1. The connective test — every cut is a "but" or a "therefore"
 
-Between any two adjacent scenes, say the link out loud. **"그래서" (therefore)** — the
-previous scene forces this one. **"그런데" (but)** — this one blocks or reverses what the
-previous one built. **"그리고" (and then)** — a list, not a story; the beat order can be
+Between any two adjacent scenes, say the link out loud. **"Therefore"** — the
+previous scene forces this one. **"But"** — this one blocks or reverses what the
+previous one built. **"And then"** — a list, not a story; the beat order can be
 shuffled and nothing breaks, which means nothing was holding it together.
 
 Source: Trey Parker and Matt Stone's writers-room rule (NYU, 2011) — beats joined by "and
@@ -140,8 +140,8 @@ recontextualize earlier scenes without contradicting them. Craft canon.
   inside the drum says "this drum is not set dressing" before anything happens. Spend it on
   the plant, not the payoff — it's the one legitimate reason for an object-level `low` or
   `dutch` outside a person shot — and a `dutch` spent here still counts against the one-dutch ration.
-- **Names and rules can be plants.** 나의 아저씨 hid the drama's question in the protagonist's
-  name (지안 = 至安, reaching peace); Signal locked the detective's death into the device's
+- **Names and rules can be plants.** *My Mister* hid the drama's question in the protagonist's
+  name (Ji-an = 至安, reaching peace); *Signal* locked the detective's death into the device's
   rule (the radio opens at 23:23, the minute he died). A plant carried by a name, a time or a
   constraint pays off without a shot — the viewer re-reads it the moment the fact lands.
 - **Serialized: scatter the fragments, answer once.** Breaking Bad's season-2 cold opens showed
@@ -187,7 +187,7 @@ curiosity — the hook has to sit close enough that the answer feels reachable. 
 - **The gap can be a picture.** Breaking Bad's cold open — a man in underpants and a gas mask
   driving an RV with bodies in the back, not a word — is a `gap` hook with no sentence: three
   things that don't belong together in one frame, and the viewer's head asks the one question
-  (어쩌다 여기까지 왔지?). On a story arc, when the cover's first frame can carry the
+  ("How did he end up here?"). On a story arc, when the cover's first frame can carry the
   incongruity, let the picture open the loop and keep segment ① for the promise; a narration
   line that explains what's odd about the frame spends the gap. Lecture reading, field practice.
 - **Bookkeeping** (guidance, not a count the checker holds): a short informational episode
@@ -227,10 +227,10 @@ curiosity — the hook has to sit close enough that the answer feels reachable. 
   curve; the report's own §6 asks for re-verification on the next episodes.
 - **The hand-over happens inside the sentence** (own-channel production guide, 2026-08 —
   field practice). The narration line that pays a gap opens the next one in the same
-  sentence, not in the next scene's first line: "케블라는 강철보다 5배 강했어요. 근데 정작
-  만든 본인은 쓸모없다고 생각했죠." pays *how strong* and opens *why worthless* in one
-  breath. The joints are the spoken connectives — 근데 · 문제는 · 그런데 여기서 · 정작 ·
-  알고 보니 · 이유는 — one at the end of a scene's last segment, where §1 reads the seam:
+  sentence, not in the next scene's first line: "Kevlar was five times stronger than steel —
+  yet its own inventor thought it was useless" pays *how strong* and opens *why worthless* in one
+  breath. The joints are spoken connectives — "but", "the catch is", "here's the twist",
+  "ironically", "it turned out", "the reason is" — one at the end of a scene's last segment, where §1 reads the seam:
   the "but/therefore" between scenes lands hardest said out loud by the narration itself.
   A last segment that merely states an answer is a closed door, and the swipe happens in
   the silence after it.
@@ -241,10 +241,10 @@ curiosity — the hook has to sit close enough that the answer feels reachable. 
   mini-hook is a narration sentence, and it's the chapter's own catch job.
 - **Short-form re-hooks ride the cut** (measured on one reference short, 85 s, 2026-08-29 —
   https://github.com/ttalkkaklab/social-flow/tree/1eabc4fb598b99135fe39a1a2be1f7dbe07fd5a9/docs/research/2026-08-29-one-world-word-cue). The piece opens a new question every 13–15 s,
-  and those are the only places its picture cuts: 「그럼 대체 왜 저걸 입고 들어가는 걸까요?」
-  at 13 s, 「근데 진짜 재앙은 따로 있습니다」 at 33 s, 「그럼 납으로 만들면 되지 않을까요?」
-  at 48 s (the viewer's own objection, asked for them), 「결국 인류는 막는 걸 포기합니다」 at
-  63 s (the turn). Each re-hook is one sentence and the next sentence starts paying it;
+  and those are the only places its picture cuts: "Then why on earth would anyone wear that
+  inside?" at 13 s, "But the real disaster is something else" at 33 s, "Couldn't they just make
+  it out of lead?" at 48 s (the viewer's own objection, asked for them), "In the end, humanity
+  gives up trying to stop it" at 63 s (the turn). Each re-hook is one sentence and the next sentence starts paying it;
   between them the body runs on §1 seams with no cut. This fits the bookkeeping above — the
   sub-loop is re-opened three times, but each is paid before the next opens, so at no point
   is more than one hanging. What the ledger caps is open loops, not questions asked.
@@ -312,7 +312,7 @@ frame, so the end is where they are won or thrown away.
   and it's why the drop lands on the turn and not on the result — storyboard.html warns when a
   story arc's drop sits anywhere else. Lecture reading, field practice.
 - **The signature line lands once.** "I am the one who knocks" is said once in a season;
-  나의 아저씨's "아무것도 아니야" is said early as one man's self-defense and at the end as the
+  *My Mister*'s "It's nothing" is said early as one man's self-defense and at the end as the
   sentence that saves the other person — the same words, the meaning turned over. Power comes
   from spacing, not frequency: one quotable line per episode, at the turn or the last beat,
   and the other scenes' titles don't rephrase it (scene mode reads the rephrasing as
@@ -329,7 +329,7 @@ frame, so the end is where they are won or thrown away.
 
 ## 8. Restraint sets the price of the burst
 
-나의 아저씨 has almost no crying in it. The camera holds the protagonist's blank face for three
+*My Mister* has almost no crying in it. The camera holds the protagonist's blank face for three
 seconds at a time; she endures once, twice, three times; then the one release isn't tears — she
 runs, half a city, and the held-back charge comes out as motion. The amount held back is what
 the release is worth: three holds make one burst land, and a burst after no hold is just
@@ -373,8 +373,8 @@ author knows it or not. Craft canon (*Poetics*).
 - **Turns are plural.** The lecture's 25 · 50 · 75 % rule: a piece changes direction at each
   quarter, not once. On a 60 s story short those are the seam from setup into build (the goal
   meets its first obstacle), the double-hit turn, and the payoff's own reversal (what it became
-  isn't what anyone was making). §1's connective at those three seams should read "그런데" — a
-  quarter mark that reads "그래서" is a turn that didn't turn.
+  isn't what anyone was making). §1's connective at those three seams should read "but" — a
+  quarter mark that reads "therefore" is a turn that didn't turn.
 - **The lecture's fold of the three-act into five minutes**, kept here as a reading aid — the
   proportions the schema sets for our short story arc (setup under a fifth, turn around
   two-thirds, payoff the last quarter) stay the source of truth. 0–5 %: the unjust situation,
@@ -393,7 +393,7 @@ rewrites the present. Everything else is autopsy, profiling and office politics,
 realism is what the one device buys. None of the three rules is ever explained: the first call
 says "dig there and you'll find a body", the profiler digs that night, bones come up —
 prophecy, act, confirmation, and the audience has accepted the rule without a line of
-exposition. The lecture's verdict: **the moment you write an explainer character (설명충),
+exposition. The lecture's verdict: **the moment you write an explainer character,
 you've proven you couldn't write the script.** Craft canon (show, don't tell, in its sharpest
 form); the readings are field practice.
 
@@ -424,7 +424,7 @@ broke. Telling it in that order is the named anti-pattern of informational long-
 **chronological trap**): the strongest moment sits minutes deep behind context nobody asked
 for yet, and the seams read "and then", which §1 already bans one cut at a time. This rule
 bans it at the storyline level: lay the episode out as an **investigation of one question**,
-and settle which investigation shape 전개 #1 rides inside before any scene exists — in the
+and settle which investigation shape Development #1 rides inside before any scene exists — in the
 scenario itself on story-v2 (no approval step), at the §2.5 question on legacy story-v1 boards. Survey with graded sources:
 [long-form story structure study](https://github.com/ttalkkaklab/social-flow/tree/1eabc4fb598b99135fe39a1a2be1f7dbe07fd5a9/docs/research/2026-08-29-longform-storyline).
 Our own retention report (2026-08-26, n=4) points the same way — the mystery-shaped subject
@@ -452,8 +452,8 @@ Four rules hold whatever shape gets picked:
 - **The false-answer beat.** When the material has an answer most viewers would guess first,
   the body's first beat sets that answer up and takes it apart with evidence. Presenting only
   the correct explanation leaves viewers **more confident in what they already believed**
-  (Muller 2008 — measured, the strongest-backed beat in this file). "요금 폭탄인가? →
-  아니었다, 98%는 캐시 재사용" is the shape.
+  (Muller 2008 — measured, the strongest-backed beat in this file). "A surprise bill? →
+  No, 98% was cache reuse" is the shape.
 - **Context is a bridge, not a block.** Installs, definitions, backstory — deliver them in
   short bridges at the moment the investigation needs them, and push the heaviest ones past
   the midpoint (attention past the middle tolerates longer explanation; the front does not —
@@ -473,7 +473,7 @@ Six named body shapes — the §2.5 menu (field practice; beat lists from the st
 
 The structure names the body's beat pattern; the playback contract stays `arc`
 (scenes-schema §playback order). The arc is storyboard §2.3's call — unfinished-sentence
-material is `story`, the rest `answer-first` — and the shape lays 전개 #1 out inside whichever
+material is `story`, the rest `answer-first` — and the shape lays Development #1 out inside whichever
 arc; on `story` a problem stack's root cause is the turn.
 
 Checks the pass runs (§10's spirit — verified, not explained):
@@ -499,7 +499,7 @@ rose while the intention to keep watching did not ([story interest](story-intere
 (2016, **measured** on 1,327 Gutenberg novels — the transfer to a 60 s short is our bet) found
 six arc shapes and that the most-downloaded ones all dip before they lift: Icarus, Oedipus,
 and two "man in a hole" arcs back to back. A straight climb was the least popular shape. The
-user's own reading of the v4 draft — "밋밋하다" — was this: a hook that only asked, a body that
+user's own reading of the v4 draft — "flat" — was this: a hook that only asked, a body that
 stayed at one level, an end that summarized.
 
 - **Read `shot.feel` as a curve with a sign.** §2 already refuses three identical feels; this
@@ -514,9 +514,9 @@ stayed at one level, an end that summarized.
 - **Stakes before the question — the first line names what is lost.** A curiosity hook asks;
   a stakes hook puts the loss on the table and lets the viewer hold it while the ordinary
   scene runs (§4's bomb). Losses weigh about twice what gains do (Kahneman & Tversky 1979,
-  **measured**; the same 2× in the Korean Shorts hook guides is field practice) — "이 항아리가
-  썩었으면, 이 집은 봄까지 채소를 한 입도 못 먹어요" stops a thumb harder than "김치는
-  맛있으라고 만든 게 아니에요", and the second sentence is still true inside the first.
+  **measured**; the same 2× in Korean Shorts hook guides is field practice) — "If this jar
+  spoiled, this family won't eat a single bite of vegetables until spring" stops a thumb harder than
+  "Kimchi wasn't made to taste good", and the second sentence is still true inside the first.
   Two lanes: on **answer-first** the loss is the viewer's own (`hookType:"fear"`, guardrails
   ①–③ unchanged — the door is a step they can take). On a **story arc** the loss belongs to
   the character, and it rides §4's "the viewer knows first" lane: the door is paid inside the
@@ -524,10 +524,10 @@ stayed at one level, an end that summarized.
   `shot.info` so copy mode reads a narrative stake, not an unanswered threat.
 - **High-arousal feelings for both poles are a tool, not a requirement** (story-quality.md overrides the older must). Berger & Milkman (2012, **measured** on
   NYT sharing, not video): awe, anger and anxiety travel; sadness — deactivating — does not.
-  So the low is dread or anger ("열기 전까진 아무도 몰라요, 해마다요"), not melancholy, and the
-  high is awe or relief ("안 상했어요 — 익었더라고요"), not "nice". The Korean short-drama
-  recipe is the same list from the practice side — conflict inside 1–3 s, then 억울·분노·
-  긴장, then the hint of a turn, then cut at the most curious moment (field practice). A body
+  So the low is dread or anger ("Nobody knows until they open it — every single year"), not melancholy, and the
+  high is awe or relief ("It didn't spoil — it fermented"), not "nice". The Korean short-drama
+  recipe is the same list from the practice side — conflict inside 1–3 s, then injustice, anger,
+  and tension, then the hint of a turn, then cut at the most curious moment (field practice). A body
   resting on a low-arousal feeling is where the swipe lives, whatever its sign.
 - **Deliver the ending before considering an ask.** Read [story-quality.md](story-quality.md).
   On both formats, resolve the opening with specific evidence, action or a demonstrated
@@ -537,16 +537,16 @@ stayed at one level, an end that summarized.
   An ask stays optional, and so does naming a forwardable thing in `shot.share` — an ask requests
   behaviour from the viewer, while a forwardable thing is one sentence, figure or verdict they can
   pass on as-is; when the episode has one, write it plainly. Asking to be shared is an ask, not a trigger.
-- **Write the hook and the last line first.** 윤수영 (first-generation short-form writer):
+- **Write the hook and the last line first.** Yoon Soo-young (first-generation short-form writer):
   two or three lines of hook and ending, then everything in between — and what makes a scene
-  land is 의외성, not description (field practice). The v4→v5 rewrite was exactly this: the
+  land is surprise, not description (field practice). The v4→v5 rewrite was exactly this: the
   loss line and the callback line were written before any body scene was touched, and the
   body then only had to descend between them. **The place for those lines is the scenario**
   (the `scenario-v2` candidate on new work, with no approval step; the §2.2 page on legacy
   story-v1 boards) — before a shot exists, because §4 is where a sentence can first be written
   down, and §4 asks for forty-odd values a shot at once (ep07's nine shots carry 449 between
-  them), so a rule about writing order can't live there. The 훅's first spoken sentence, the
-  마무리 resolution and any chosen CTA are items on that page, and the sign of the feel
+  them), so a rule about writing order can't live there. The hook's first spoken sentence, the
+  closing resolution and any chosen CTA are items on that page, and the sign of the feel
   curve sits on every item's header. Those settled lines go across verbatim; everything else
   §4's story pass rewrites into the board in its own words, and §7 is where the sentences
   are read. What the scenario settles is the shape — this stake, this callback, this
@@ -567,7 +567,7 @@ Prompts the pass reads itself against (§10's spirit; review prompts, not stops)
   the maximum sits on the turn or the result.
 - On informational episodes the cover's first spoken sentence names a loss or a stake before it
   names a question; drama and visual comedy may open on action instead.
-- The 마무리 pays the promise with specific content and names the one thing a viewer would
+- The closing pays the promise with specific content and names the one thing a viewer would
   forward. CTA is optional and follows the answer. No line in the episode contains a
   subscribe or like ask, and the forwardable line is never an ask to send it on.
 - Every feel is earned by a development. Quiet discovery, sadness and a pause can work;
@@ -575,28 +575,28 @@ Prompts the pass reads itself against (§10's spirit; review prompts, not stops)
 
 ## 13. Cut points first, then half a step
 
-김은숙 (파리의 연인 2004 · 시크릿 가든 2010 · 태양의 후예 2016 · 도깨비 2016 · 미스터 션샤인
-2018 · 더 글로리 2022 · 다 이루어질지니 2025) stated her method twice, twelve years apart, and
+Kim Eun-sook (*Lovers in Paris* 2004 · *Secret Garden* 2010 · *Descendants of the Sun* 2016 · *Goblin* 2016 · *Mr. Sunshine*
+2018 · *The Glory* 2022 · *Genie, Make a Wish* 2025) stated her method twice, twelve years apart, and
 the two accounts agree almost word for word. Two moves. **The cut points are fixed before the
 content**, and the content that fills each gap is the cliché **moved exactly half a step**. The
-tie-breaker under both is stated as flatly in 2011 ("드라마는 예술이 아니라 한 시간짜리
-엔터테인먼트다") as in 2023 ("재미와 의미 중 하나를 택해야 한다면 단연 드라마는 재미가
-먼저다") — when a scene can be true or interesting and not both, the rules above already chose
+tie-breaker under both is stated as flatly in 2011 ("Drama is not art; it is one-hour
+entertainment") as in 2023 ("If you have to pick between fun and meaning, drama puts fun
+first") — when a scene can be true or interesting and not both, the rules above already chose
 truth, and this one says the remaining freedom goes to interest. Craft canon (a named
 practitioner's stated method; no measurement behind any of it, and none of it was calibrated on
 short-form). Survey with sources:
 [study of Kim Eun-sook’s screenwriting](https://github.com/ttalkkaklab/social-flow/tree/1eabc4fb598b99135fe39a1a2be1f7dbe07fd5a9/docs/research/2026-09-04-kim-eunsook-craft).
 
-> "저는 1회부터 20회까지 각 편당 엔딩지점만 잡고, 인상적인 장면 10개 정도만 미리 만들어 놓고
-> 스토리를 만들어요." — 『방송작가』 2011년 2월호
+> "From episode 1 to 20, I lock down only the ending point of each episode and about ten memorable
+> scenes in advance, and then build the story around them." — *Broadcast Writer*, Feb 2011
 
 - **Write each drip's out-line before its body.** §12 already puts the hook and the last line
   first; this extends the same order to every segment. Before writing a drip's `narration`,
   write the sentence it goes out on — the one that makes the next drip necessary — and only then
-  fill the middle. §1's connective is the test: an out-line that doesn't force a "그런데" or a
-  "그래서" into the next shot is a pause, not a cut point. On long-form the same move lands on
+  fill the middle. §1's connective is the test: an out-line that doesn't force a "but" or a
+  "therefore" into the next shot is a pause, not a cut point. On long-form the same move lands on
   the chapter seam. This is what stops the middle of an episode from being written forward until
-  it runs out of things to say, which is the shape a "and then" chain arrives in.
+  it runs out of things to say, which is the shape an "and then" chain arrives in.
 - **Name the set pieces before the joins.** Ten scenes fixed in advance carried a 20-episode
   series; on a 4–12 shot short that scales to **two or three shots you can name as moments**
   before anything else is designed. Write them as what the viewer feels there in `shot.feel`,
@@ -605,32 +605,32 @@ short-form). Survey with sources:
   from inside is that you cannot say which shot is the one.
 - **List several ways the moment could go, then pick** — as many as the decision needs; five is
   her habit, not a quota. Her definition of character is
-  procedural — "사건에 부딪혔을 때, 사건을 해결해 나가는 방식" — so the work at a named moment is
+  procedural — "how a person resolves an incident when they run into one" — so the work at a named moment is
   enumeration, not invention. Write down five things that could happen there before writing the
   `shot.info`/`narration` pair. The first one to arrive is the one the viewer also thought of;
   five exists to get past it. (Her own worked example: cream on the woman's lip — tease her, wipe
-  it off, pretend not to see, kiss her. The fourth became 시크릿 가든's most-parodied scene.)
+  it off, pretend not to see, kiss her. The fourth became *Secret Garden*'s most-parodied scene.)
 - **Half a step, not a whole one.** This is the pick criterion, and she words it the same way
-  across twelve years — "시청자들이 상상할 수 있는 것보다 반 보 더 앞서서" (2011), "한보 말고
-  반보만 신선하게 써라" (2023). Keep the familiar material and move one property of it: the
-  재벌 who reads books, the school-violence revenge staged as a game of 바둑. A whole step buys
+  across twelve years — "half a step ahead of what viewers can imagine" (2011), "write half a
+  step fresher, not a full step" (2023). Keep the familiar material and move one property of it: the
+  chaebol heir who reads books, the school-violence revenge staged as a game of Go. A whole step buys
   nothing — a new world, an unexplained term, a premise that needs setup before it lands — and
-  her own filmography carries the counter-example (더 킹, 2020: opened at 11%, bottomed in the
+  her own filmography carries the counter-example (*The King: Eternal Monarch*, 2020: opened at 11%, bottomed in the
   6% range and closed at 8.1%, with critics naming "who is who" confusion in the parallel world
-  as the cause — 국민일보·PD저널). On our surface a
+  as the cause — Kookmin Ilbo · PD Journal). On our surface a
   whole step is the shot whose picture the narration has to explain, and the fix is never more
   narration — it is moving the staging back half a step toward what the viewer already knows.
-- **The heavier the material, the lighter the handling** — "끔찍한 신일수록 깜찍하게 써라". The
+- **The heavier the material, the lighter the handling** — "the grimmer the scene, the cuter you write it". The
   half step applied to register rather than content: the fact stays, the way it is handled moves
   one notch off what the fact implies. This does not fight §12's high-arousal rule — the dread
   stays dread in `shot.feel`, while the sentence carrying it doesn't also perform gravity. A
-  heavy fact narrated heavily raises the entry barrier twice, and 더 글로리's first episode is
-  her worked case of paying that barrier deliberately rather than by accident ("폭력의 수위가
-  높을수록 진입 장벽이 높아진다는 것을 알았기에 감독님과 고민을 많이 했다").
+  heavy fact narrated heavily raises the entry barrier twice, and *The Glory*'s first episode is
+  her worked case of paying that barrier deliberately rather than by accident ("We knew the higher
+  the level of violence, the higher the entry barrier, so the director and I thought long and hard about it").
 
 **One thing here is not portable, and no checker will stop you.** Her signature lines are
-literary register by her own account — "저는 드라마는 일반인들이 쓰지 않는 화법을 쓰는 것이라고
-생각했거든요. 그래서 좀 문어체적인 그런 대사가 나와요". The rule that blocks that register,
+literary register by her own account — "I thought drama should use speech patterns ordinary people
+don't use, so my dialogue comes out somewhat literary". The rule that blocks that register,
 `korean-style` D9, is deliberately **off on the `narration` surface** — it scopes to threads and
 captions, because narration is dialogue already bound to the 8–25-character schema — so a
 literary line reaches the video with the machine silent. What does run on narration at full
@@ -640,42 +640,42 @@ mirrored antithesis. The rest of the register passes.
 
 So this one is a hand rule. **Take the spacing, not the register** — §7 already carries the
 spacing (one quotable line an episode, unrepeated) and that is the whole of what transfers. A
-sentence written to sound like 김은숙 is either a D10 hit the vocabulary read (§4.5) reports or
+sentence written to sound like Kim Eun-sook is either a D10 hit the vocabulary read (§4.5) reports or
 something only a person rereading the narration will catch, and there is no third outcome where
 the checker saves it.
 
 **Two failure modes she owns, because both are ours too.**
 
 - **A memorable sentence is not a memorable moment.** She conceded the charge herself at the
-  도깨비 press conference — "'서사 없이 대사발만 있다'는 지적 … 명백한 제 잘못" — and named the
+  *Goblin* press conference — "the criticism that there is only flashy dialogue with no narrative … clearly my fault" — and named the
   episode it broke on. The check is mechanical: for each shot named as a set piece, say what
   *happens* in it. A set piece whose entire content is a good sentence is §2's flat stretch in
   better clothes, and it survives a narration read because the sentence itself is fine.
 - **An ending must not cancel what it charged for.** Three of her endings drew the same
-  complaint and each one took something back — 파리의 연인 revealed the story had been a
-  character's novel, 태양의 후예 undid a fatal wound at no cost, 시크릿 가든 swapped the tragedy
-  it had designed for a happy ending she herself then rated "20부가 재미없었어요". The one
-  ending critics called complete, 미스터 션샤인, paid its bill in full. On our surface the same
-  move is a 마무리 that tells the viewer the episode was less than it seemed: "사실 확실한 건
-  아닙니다", "결국 별거 아니었죠", a frame reveal. Uncertainty belongs in the body where the
+  complaint and each one took something back — *Lovers in Paris* revealed the story had been a
+  character's novel, *Descendants of the Sun* undid a fatal wound at no cost, *Secret Garden* swapped the tragedy
+  it had designed for a happy ending she herself then rated "Episode 20 wasn't fun". The one
+  ending critics called complete, *Mr. Sunshine*, paid its bill in full. On our surface the same
+  move is a closing that tells the viewer the episode was less than it seemed: "Actually, nothing
+  is certain", "In the end, it wasn't a big deal", a frame reveal. Uncertainty belongs in the body where the
   viewer can still do something with it — §10 already says a rule is verified, not asserted — and
   the last beat hands over what the episode earned. This is scenario-mode P0-14.
 
 Checks the pass runs (§10's spirit):
 
-- Every drip's last sentence was written before its body, and reads as a "그런데" or a "그래서"
+- Every drip's last sentence was written before its body, and reads as a "but" or a "therefore"
   into the next shot.
 - Two or three shots are nameable as the episode's moments, and each has an event under it, not
   only a sentence.
 - No shot needs its narration to explain what its picture is.
-- The 마무리 takes nothing back from what the body charged the viewer for.
+- The closing takes nothing back from what the body charged the viewer for.
 
 ## 14. The person short — one person, one turn, a cut per sentence
 
 A shape, not a new rule: the seven history shorts channels surveyed on 2026-09-10 hold §7,
 §9 and §11 more strictly than the ordinary board does, and the whole shape fits in one
 declaration. The first sentence is a scene already under way — no name, no year, no result
-(§11's cold open with the date removed). The body is 원인 → 막힘 → 한 방, one person and one
+(§11's cold open with the date removed). The body is cause → obstacle → single decisive blow, one person and one
 stroke (§9's double hit on the payoff shot, `sound.drop` on it — §7). The close is one
 picture after the blow, and when the record is disputed the last line shows the dispute
 instead of picking a side. The screen changes with every sentence; the master stays clean, with
@@ -701,7 +701,7 @@ retention measurement behind it.
 - Long-form re-hook cadence, pattern interrupts, loop endings — practitioner guides
   (retention-editing blogs, 2025–2026). Field practice, unsourced measurements.
 - Stand-up structure guides (setup/punchline, rule of three) — practitioner playbooks. Craft canon.
-- AInspire, ["망하는 시나리오 vs 터지는 시나리오, 딱 '이것'이 다릅니다"](https://youtu.be/L89Z8oOiZuk)
+- AInspire, ["망하는 시나리오 vs 터지는 시나리오, 딱 '이것'이 다릅니다" ("Failing Scenarios vs. Breakout Scenarios")](https://youtu.be/L89Z8oOiZuk)
   (YouTube, 2026-07-10, 16 min; transcript from a local Qwen3-ASR run on 2026-08-29) — the
   three dramas read as six shared moves (result first · the viewer knows first · plant
   trivially and pay off from the same angle · ration the line · music out at the peak · fixed
@@ -714,24 +714,24 @@ retention measurement behind it.
 - Reagan, Mitchell, Kiley, Danforth & Dodds, ["The emotional arcs of stories are dominated by six basic shapes"](https://link.springer.com/article/10.1140/epjds/s13688-016-0093-1) (EPJ Data Science 5:31, 2016) — six arcs on 1,327 Gutenberg novels; the most-downloaded dip before they lift (§12). Measured on novels, not short-form.
 - Berger & Milkman, ["What Makes Online Content Viral?"](https://journals.sagepub.com/doi/10.1509/jmr.10.0353) (J. Marketing Research, 2012) — high-arousal emotions (awe, anger, anxiety) share more, sadness less (§12). Measured on NYT articles.
 - Kahneman & Tversky, "Prospect Theory: An Analysis of Decision under Risk" (Econometrica, 1979) — loss aversion, the ~2× (§12). Measured.
-- [Alphacut, "유튜브 쇼츠 조회수 안 나오는 진짜 이유 — 후킹 전략 5가지"](https://alphacut.video/blog/shorts-hooking-strategy) · [피카클립, "숏드라마가 터지는 이유"](https://fikad.boo/blog/183059) — loss-first hooks, the short-drama beat recipe (§12). Field practice, unsourced.
-- [레이디경향, 스토리피아 랩 인터뷰 ③ — 윤수영](https://lady.khan.co.kr/culture/article/202410310700011) (2024-10) — hook and ending first, 의외성 (§12). Field practice.
+- [Alphacut, "유튜브 쇼츠 조회수 안 나오는 진짜 이유 — 후킹 전략 5가지" ("5 Hooking Strategies for YouTube Shorts")](https://alphacut.video/blog/shorts-hooking-strategy) · [PikaClip, "숏드라마가 터지는 이유" ("Why Short Dramas Break Out")](https://fikad.boo/blog/183059) — loss-first hooks, the short-drama beat recipe (§12). Field practice, unsourced.
+- [Lady Kyunghyang, Storypia Lab interview ③ — Yoon Soo-young](https://lady.khan.co.kr/culture/article/202410310700011) (2024-10) — hook and ending first, surprise (§12). Field practice.
 - Short-form CTA practitioner guides ([Zebracat](https://www.zebracat.ai/post/best-youtube-shorts-call-to-actions), [The Indie Practice](https://www.theindiepractice.com/blog/short-form-video-call-to-actions-cta-ideas)) — one CTA, tied to the message, no stacked asks (§12). Field practice.
 - Collected and graded in [short-form payoff study](https://github.com/ttalkkaklab/social-flow/tree/1eabc4fb598b99135fe39a1a2be1f7dbe07fd5a9/docs/research/2026-08-30-shortform-catharsis).
-- 김은숙 interview, 『방송작가』 2011년 2월호 — "신데렐라 이야기의 종결자 <시크릿가든> 김은숙
-  작가" (김주영 책임편집위원, `ktrwawebzine.kr/common/pdf/2011/2011-02.pdf`) — the endings-first
+- Kim Eun-sook interview, *Broadcast Writer* (『방송작가』), Feb 2011 — "신데렐라 이야기의 종결자 <시크릿가든> 김은숙
+  작가" (chief editor Kim Joo-young, `ktrwawebzine.kr/common/pdf/2011/2011-02.pdf`) — the endings-first
   grid, the ten set pieces, the five options, the half step, character as a way of solving,
-  the literary register, her own verdict on the 시크릿 가든 finale (§13). Craft canon.
-- [씨네21, 올해의 작가 김은숙 인터뷰 ①](https://cine21.com/news/view/?mag_id=104078) ·
-  [②](https://cine21.com/news/view/?mag_id=104079) (2023) — "한보 말고 반보만", "끔찍한 신일수록
-  깜찍하게", holding the viewer first and letting them see the story afterwards, 재미 before 의미,
-  the 더 글로리 opening, the 시크릿 가든 ending she changed (§13). Craft canon.
-- [조이뉴스24, 도깨비 제작발표회](https://www.joynews24.com/view/992623) (2016) — her own
+  the literary register, her own verdict on the *Secret Garden* finale (§13). Craft canon.
+- [Cine21, Writer of the Year Kim Eun-sook interview ①](https://cine21.com/news/view/?mag_id=104078) ·
+  [②](https://cine21.com/news/view/?mag_id=104079) (2023) — "half a step, not a full step", "the grimmer the scene,
+  the cuter you write it", holding the viewer first and letting them see the story afterwards, fun before meaning,
+  the *The Glory* opening, the *Secret Garden* ending she changed (§13). Craft canon.
+- [JoyNews24, *Goblin* press conference](https://www.joynews24.com/view/992623) (2016) — her own
   concession that strong lines had been standing in for narrative (§13). Craft canon.
-- [경향신문, 김은숙 드라마는 왜 유독 결말에 관심이 쏠릴까](https://www.khan.co.kr/article/201701171141001)
-  (2017, 윤석진·정덕현) · [서울신문, 황당 엔딩 BEST3](https://www.seoul.co.kr/news/entertainment/broadcastN/2016/04/18/20160418500298)
-  (2016) · [PD저널](https://www.pdjournal.com/news/articleView.html?idxno=71429) ·
-  [국민일보](https://www.kmib.co.kr/article/view.asp?arcid=0014688869) (더 킹, 2020) — the
+- [Kyunghyang Shinmun, "Why Kim Eun-sook's dramas draw so much attention to their endings"](https://www.khan.co.kr/article/201701171141001)
+  (2017, Yoon Seok-jin · Jung Deok-hyun) · [Seoul Shinmun, "Top 3 Absurd Endings"](https://www.seoul.co.kr/news/entertainment/broadcastN/2016/04/18/20160418500298)
+  (2016) · [PD Journal](https://www.pdjournal.com/news/articleView.html?idxno=71429) ·
+  [Kookmin Ilbo](https://www.kmib.co.kr/article/view.asp?arcid=0014688869) (*The King: Eternal Monarch*, 2020) — the
   endings that took something back, and the whole-step premise that lost its audience (§13).
   Field practice.
 - Collected and graded in [study of Kim Eun-sook’s screenwriting](https://github.com/ttalkkaklab/social-flow/tree/1eabc4fb598b99135fe39a1a2be1f7dbe07fd5a9/docs/research/2026-09-04-kim-eunsook-craft).

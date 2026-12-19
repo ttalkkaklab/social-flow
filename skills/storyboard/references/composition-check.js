@@ -55,7 +55,7 @@ function prepare(win, dir, options = {}) {
       .some(row => win.SCENES[row.no - 1]?.scene === shot.scene);
     const end = asset(last && owner?.frames?.end || frame.end);
     const direction = {view: camera.view, panel: camera.backgroundView || 'front', framing: camera.framing,
-      size: plan.size, composition: plan.composition || plan.arrangement, space: plan.space, eyeline: plan.eyeline,
+      size: plan.size, angle: plan.angle, composition: plan.composition || plan.arrangement, space: plan.space, eyeline: plan.eyeline,
       camera, framingDirection: shot.timeline?.framing, timedAction: shot.timeline?.action,
       axis: owner?.directionDefaults?.axis, continuity: owner?.directionDefaults?.continuity,
       blocking: plan.location?.blocking, lineCrossing: plan.lineCrossing, cut: shot.timeline?.transition || shot.transition,

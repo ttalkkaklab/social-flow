@@ -4,13 +4,16 @@
   function language(value) {
     if (typeof value !== 'string') return '';
     var tag = value.trim().replace(/_/g, '-').toLowerCase();
+    if (!/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/.test(tag)) return '';
     if (/^zh-(hant|tw|hk|mo)(-|$)/.test(tag)) return 'zh-Hant';
     if (/^zh($|-hans|-cn|-sg)/.test(tag)) return 'zh-Hans';
-    var base = tag.split('-')[0];
-    return ['ko', 'en', 'ja', 'vi', 'de', 'fr', 'es'].includes(base) ? base : '';
+    return tag.split('-')[0];
+  }
+  function isRtl(lang) {
+    return /^(ar|he|fa|ur)(-|$)/i.test(String(lang || ''));
   }
   function contentLanguage(doc, scene, index) {
-    var explicit = language((doc.shotLanguages || {})[index + 1]) || language(doc.contentLanguage);
+    var explicit = language((doc.shotLanguages || {})[index + 1]) || language(doc.contentLanguage) || language(root.STORY && root.STORY.language);
     if (explicit) return explicit;
     var text = scene ? JSON.stringify([scene.title, scene.text, scene.narration]) : String(doc.displayTitle || '');
     if (/[\u3040-\u30ff]/.test(text)) return 'ja';
@@ -46,17 +49,20 @@
   function apply(doc, scenes) {
     function mark(host, lang) {
       if (!host) return;
+      var rtl = isRtl(lang);
       host.querySelectorAll('.scene-title, .speech-text, .speech-subtitle, .speech-reason, .speech-meta b, .capline, .shot-info, .shot-feel').forEach(function (node) {
         node.lang = lang;
+        if (rtl) node.dir = 'rtl';
       });
     }
     var title = root.document.querySelector('.doc-title');
-    if (title) title.lang = contentLanguage(doc);
+    var docLang = contentLanguage(doc);
+    if (title) { title.lang = docLang; if (isRtl(docLang)) title.dir = 'rtl'; }
     scenes.forEach(function (scene, index) {
       mark(root.document.getElementById('shot-' + (index + 1)), contentLanguage(doc, scene, index));
     });
   }
-  var api = { language: language, contentLanguage: contentLanguage, family: family, prepare: prepare, apply: apply };
+  var api = { language: language, isRtl: isRtl, contentLanguage: contentLanguage, family: family, prepare: prepare, apply: apply };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ReviewTypography = api;
 })(typeof window !== 'undefined' ? window : globalThis);

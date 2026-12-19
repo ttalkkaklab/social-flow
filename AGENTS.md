@@ -19,6 +19,10 @@ non-`voiceOnly` episode character in the bound Flow project first via `flow_sess
 (`sheets` → `sync {sheets: true}` → `character`). Follow the
 [Google Flow character registration directive](docs/directives/character-and-assets.md#google-flow-character-registration-before-any-flow-work-user-directive-2026-12-19).
 
+## Codex image routing
+
+Generate and edit images in Google Flow through Ego Lite. Default to Nano Banana at 2K. Verify the selected model and output resolution. If unavailable, report the limitation and ask before switching tools or resolution. This overrides older image routing instructions, including host defaults and readable text rules.
+
 ## Contribution language
 
 Write repository contributions and GitHub communication in English, including
@@ -90,7 +94,7 @@ is stale. Verify recovery with an actual requested image and its local receipt.
 
 ## Images containing text
 
-For every new image generation or edit that must display or preserve readable text,
+Outside Codex, for every new image generation or edit that must display or preserve readable text,
 use **GPT Image 2 (`gpt-image-2`)**. This owner directive (2026-10-18) overrides saved
 image defaults and the host-first lane above. Verify the host model or use the
 plugin GPT Image adapter; never assume `host-managed` identifies GPT Image 2.
@@ -135,11 +139,11 @@ Anything under `data/` is a local artifact and never gets committed. `server/dis
 is a build artifact that **must** be committed, because marketplace installs never
 run `npm install`.
 
-## 워크트리 경로 — 사용자 지침, 2026-10-10
+## Worktree path — user directive, 2026-10-10
 
-- 새 워크트리는 이 저장소의 기본 체크아웃 루트 아래 `.worktree/<이름>/`에 만든다.
-- 연결된 워크트리에서 작업 중이면 `git worktree list --porcelain`의 첫 `worktree` 경로를 기본 루트로 사용한다. 현재 디렉토리 아래에 다시 중첩하지 않는다.
-- `.worktrees/`, 저장소 옆 디렉토리, 공용 워크트리 폴더를 생성 경로로 쓰지 않는다. ASTRA와 다른 도구의 기본 경로보다 이 사용자 지침을 우선한다.
-- `.gitignore`에 `/.worktree/`를 등록한다. 이 워크스페이스에서는 `git wt-add <이름> <새-브랜치> [기준-브랜치]`로 생성할 수 있다.
-- 별칭이 없으면 기본 루트에서 `git worktree add -b <새-브랜치> .worktree/<이름> <기준-브랜치>`를 실행한다. 기존 브랜치 정책을 따른다.
-- 머지 여부와 미커밋 변경을 확인한 뒤 `git worktree remove`로 정리한다. 미완료 작업과 로컬 자료는 보존하고 경로 이동에는 `git worktree move`를 쓴다.
+- Create new worktrees under `.worktree/<name>/` inside this repository's primary checkout root.
+- When working from a linked worktree, use the first `worktree` path from `git worktree list --porcelain` as the primary root. Do not nest another worktree inside the current directory.
+- Do not create worktrees in `.worktrees/`, sibling directories next to the repository, or shared worktree folders. This directive takes precedence over ASTRA and other tool defaults.
+- Keep `/.worktree/` in `.gitignore`. In this workspace, you can create a worktree with `git wt-add <name> <new-branch> [base-branch]`.
+- If the alias is unavailable, run `git worktree add -b <new-branch> .worktree/<name> <base-branch>` from the primary root, following the existing branch policy.
+- Verify merge status and uncommitted changes before cleaning up with `git worktree remove`. Preserve unfinished work and local data, and use `git worktree move` when relocating a worktree.

@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import fs from 'node:fs';
 import { scenePromptProfile, sceneWritingGuide, referenceLabel, promptGuidance, referenceAdvice } from '../dist/scene-prompt-profile.js';
+import { prepareVideoSound } from '../dist/video-sound.js';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 import { SceneEditGrammar } from '../dist/scene-edit-grammar.js';
 import { sceneTimelineWords, sceneTransitionWarnings, scenePromptSlots, resolveScenePrompt, assertSceneDialogue } from '../dist/scene-prompt.js';
 
@@ -137,4 +140,38 @@ test('Meta Muse compact tags (@Image1..20) mask emails and round-trip without ma
   assert.equal(resolved.prompt, 'Email a_@Image1.com; @Image1 talks to @Image10 using @Audio1.');
   const guidance = promptGuidance('muse_reference', 'muse-video-2.0');
   assert.ok(fs.existsSync(new URL('../../' + guidance.reference, import.meta.url)));
+});
+
+test('Kling compact tags, voiceoverKind speechRevision invalidation, and video-sound multiPrompt preservation', () => {
+  assert.equal(referenceLabel('kling_reference', 'element', 1, 'kling-4.0'), '@Element1');
+  assert.equal(referenceLabel('kling_reference', 'voice', 2, 'kling-4.0'), '@Voice2');
+  assert.equal(referenceLabel('wan_reference', 'image', 3, 'happywan'), 'Image 3');
+  const slots = scenePromptSlots('kling_compact', [{ owner: 'bg', role: 'image', number: 1 }], [
+    { speaker: 'hero', elementIndex: 1 },
+    { speaker: 'narrator', voiceIndex: 1 },
+  ]);
+  const resolved = resolveScenePrompt('{hero.element} stands before {bg.image} as {narrator.voice} speaks.', slots);
+  assert.equal(resolved.issues.filter(i => i.level === 'error').length, 0);
+  assert.equal(resolved.prompt, '@Element1 stands before @Image1 as @Voice1 speaks.');
+  assert.ok(fs.existsSync(new URL('../../' + promptGuidance('wan_reference', 'happywan').reference, import.meta.url)));
+  assert.ok(fs.existsSync(new URL('../../' + promptGuidance('kling_reference', 'kling-4.0').reference, import.meta.url)));
+
+  // voiceoverKind invalidates speechRevision when set, while leaving lines without voiceoverKind untouched
+  const { speechRevisionPayload } = require('../../skills/_shared/scene-acting.js');
+  const plain = speechRevisionPayload({ tts: 'Hi', sub: 'Hi', speaker: 'hero', delivery: 'voiceover' }, undefined);
+  assert.equal('voiceoverKind' in plain, false);
+  const thought = speechRevisionPayload({ tts: 'Hi', sub: 'Hi', speaker: 'hero', delivery: 'voiceover', voiceoverKind: 'inner_thought' }, undefined);
+  const narr = speechRevisionPayload({ tts: 'Hi', sub: 'Hi', speaker: 'hero', delivery: 'voiceover', voiceoverKind: 'narration' }, undefined);
+  assert.notEqual(JSON.stringify(thought), JSON.stringify(narr));
+
+  // video-sound appends native SFX onto final multiPrompt shot without injecting top-level prompt!
+  const soundPlan = prepareVideoSound('kling_text2video', {
+    model: 'kling-4.0',
+    multiPrompt: [{ prompt: 'Shot 1 opens on a rain-slick alley.', duration: 3 }, { prompt: 'Shot 2 closes on the umbrella.', duration: 3 }],
+    durationSeconds: 6,
+  }, { effects: [{ id: 'rain', delivery: 'native', trigger: 'umbrella opens', description: 'crisp rain pattering on fabric' }] });
+  assert.equal('prompt' in soundPlan.arguments, false);
+  assert.match(soundPlan.arguments.multiPrompt[1].prompt, /crisp rain pattering/);
+  assert.throws(() => prepareVideoSound('kling_reference', { prompt: 'Hello' }, { audioSource: 'speech' }), /sound\.audioSource speech is not allowed/);
+  assert.throws(() => prepareVideoSound('wan_reference', { prompt: 'Hello' }, { audioSource: 'speech' }), /sound\.audioSource speech is not allowed/);
 });

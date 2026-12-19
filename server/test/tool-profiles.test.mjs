@@ -26,10 +26,10 @@ describe('tool profiles partition & counts', () => {
       counts[group] = (counts[group] ?? 0) + 1;
     }
     assert.deepEqual(counts, {
-      G1_core: 105,
+      G1_core: 106,
       G2_platform_sns: 17,
       G3_image_adapters: 13,
-      G4a_video_adapters: 45,
+      G4a_video_adapters: 54,
       G4b_video_ops: 7,
       G5a_tts_direct: 8,
       G5b_tts_compat: 1,
@@ -135,6 +135,14 @@ describe('auto profile provider availability predicates', () => {
       assert.equal(isAutoAvailable(tool, { MODEL_API_KEY: 'wrong-key' }), false, tool);
       assert.equal(isAutoAvailable(tool, { META_MODEL_API_KEY: 'LLM_ok' }), true, tool);
     }
+    // Alibaba HappyWan & Kuaishou Kling tools (including G1_core kling_voice_register) follow FAL_KEY only
+    for (const tool of [
+      'wan_text2video', 'wan_img2video', 'wan_reference', 'wan_edit', 'wan_extend',
+      'kling_text2video', 'kling_img2video', 'kling_reference', 'kling_draft_upgrade', 'kling_voice_register',
+    ]) {
+      assert.equal(isAutoAvailable(tool, {}), false, tool);
+      assert.equal(isAutoAvailable(tool, { FAL_KEY: 'fal-ok' }), true, tool);
+    }
   });
 });
 
@@ -152,8 +160,8 @@ describe('installed bundle subprocess profile verification', () => {
 
     const { tools } = await client.listTools();
     const zeroCredFullCount = TOOLS.length - Object.keys(SNS_PLATFORM_BY_TOOL).length;
-    assert.equal(zeroCredFullCount, 193);
-    assert.equal(tools.length, 112);
+    assert.equal(zeroCredFullCount, 203);
+    assert.equal(tools.length, 113);
     assert.equal(tools.some((x) => x.name === 'seedance_text2video'), false);
     assert.equal(tools.some((x) => x.name === 'video_plan'), true);
 

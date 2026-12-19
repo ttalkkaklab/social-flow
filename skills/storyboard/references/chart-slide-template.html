@@ -1,8 +1,8 @@
 <!doctype html>
-<html class="studio"><meta charset="utf-8">
+<html lang="en" class="studio"><meta charset="utf-8">
 <style>
 :root{--grow:1000ms;--plate:400ms;--ease-mask:cubic-bezier(.4,0,.2,1);--ease:cubic-bezier(.05,.7,.1,1)}
-*{box-sizing:border-box}html,body{margin:0;overflow:hidden}body{font-family:'Pretendard Variable','Pretendard','Apple SD Gothic Neo','Noto Sans KR',sans-serif}
+*{box-sizing:border-box}html,body{margin:0;overflow:hidden}body{font-family:'Inter','Pretendard Variable','Pretendard','Noto Sans JP','Noto Sans SC','Noto Sans TC','Apple SD Gothic Neo','Noto Sans KR',system-ui,sans-serif}
 .studio-plate{position:absolute;inset:0;background:var(--paper)}
 #stage{position:absolute;left:var(--x);top:var(--top);width:var(--width);height:var(--height);color:var(--ink)}
 #eyebrow{font-size:34px;font-weight:600;letter-spacing:.02em;color:var(--muted)}
@@ -31,6 +31,8 @@
 <script>
 // Only change this index. Chart design and motion are shared; content stays in scenes.js.
 const SLIDE_SHOT = 1;
+const _storyLang = (window.STORY && window.STORY.language) || 'en';
+if (document.documentElement) { document.documentElement.lang = _storyLang; if (/^(ar|he|fa|ur)(-|$)/i.test(_storyLang)) document.documentElement.dir = 'rtl'; }
 const S=window.SCENES[SLIDE_SHOT-1],D=S.shot.render.data,wide=window.FORMAT==='youtube-long-16x9';
 const W=wide?1920:1080,H=wide?1080:1920,x=wide?96:176,zoneTop=wide?96:190,zoneBottom=wide?285:570;
 const staged=!!D.reveal;

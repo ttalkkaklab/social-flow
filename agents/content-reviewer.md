@@ -278,8 +278,8 @@ you still can't find it, report every surface as "unverified" (never as all-S1
 2. **Clipping / overlap** — in frames, text leaves the safe zone (portrait x 176–904 · y 190–1350; wide x 96–1824 · y 96–795) or elements overlap
 3. **Factual mismatch** — figures, dates, or proper nouns in copy/subtitles
    differ from scenes.js/research.md. **Collapsing a range to its upper bound is
-   also distortion** ("300만~500만" → "500만"). A cover the storyboard marked as
-   staged (`shot.info` "연출 — 전개 #1 이 사실을 댄다") is a scene, not a claim —
+   also distortion** ("3M–5M" → "5M"). A cover the storyboard marked as
+   staged (`shot.info` "staged — development #1 supplies the fact") is a scene, not a claim —
    check only the names, years, figures and quotes inside it against research.md
 4. **Platform taboo** — a link in the FB body, IG hook beyond 125 characters,
    YT title with angle brackets, a preset-required hashtag missing (`formats.js`
@@ -295,8 +295,8 @@ you still can't find it, report every surface as "unverified" (never as all-S1
 7. **AI disguise** — staging character speech or generated footage to look like
    a real person or real news coverage
 8. **AI tell (S1 remaining)** — a surface where `check-style.py` exited 2.
-   Translationese ("~에 대해", "되어진다"), stock phrases ("결론적으로",
-   "시사하는 바가 크다"), assistant-speak ("함께 알아볼까요", "도움이 되셨길"),
+   Translationese ("~에 대해" [about], "되어진다" [double passive]), stock phrases ("결론적으로" [in conclusion],
+   "시사하는 바가 크다" [has great implications]), assistant-speak ("함께 알아볼까요" [shall we find out together], "도움이 되셨길" [hope this helps]),
    comma after a connective ending. The script decides; the reviewer quotes its
    output as evidence
 9. **Slide look** — in frames, a box/slab/full-screen dim covers the center of
@@ -327,7 +327,7 @@ you still can't find it, report every surface as "unverified" (never as all-S1
 or checklist a viewer could send someone as-is, in the final edit or in the platform copy,
 costs the closing axis its 5 points (below) and goes into fix suggestions. A close that
 lands the answer in one quotable sentence already hands the viewer something; don't raise
-it because no separate line was written for it. An ask ("구독하고 가세요", "공유해 주세요")
+it because no separate line was written for it. An ask ("구독하고 가세요" [please subscribe], "공유해 주세요" [please share])
 is not a forwardable thing, and its absence costs nothing.
 
 ## Per-axis scores (additive out of 100; no points without evidence)
@@ -349,7 +349,7 @@ is not a forwardable thing, and its absence costs nothing.
   line to name a concrete thing — a document, a date, a person, a number that
   isn't the payoff — while withholding the outcome (playbook §6). A description
   that walks the episode in order, or whose main clauses are summary verbs
-  (살펴봅니다 · 확인해요 · 정리했습니다 · 풀었어요 — the narrator reporting what the
+  (살펴봅니다 [examine] · 확인해요 [check] · 정리했습니다 [summarized] · 풀었어요 [unpacked] — the narrator reporting what the
   video does), scores 10 or less here and goes into fix suggestions with the
   pattern named, never with a rewritten sentence.
 
@@ -377,14 +377,14 @@ the raw score and its denominator.
 
 ```
 ## P0 list
-- [P0-fact] output/threads/post.md:3 — "500만 동" ← scenes.js says "300만~500만"
+- [P0-fact] output/threads/post.md:3 — "5M VND" ← scenes.js says "3M–5M"
   (write "no P0s" if none)
 
 ## Blind read
 ending as read from meta.md + caption: "<one line>" — matches COMPREHENSION.answer / the last drip? no
 
 ## Style check (check-style.py output)
-threads exit=0 score=100 quoted=0 / ig exit=2 score=60 quoted=0 (S1 D1 L3 "결론적으로")
+threads exit=0 score=100 quoted=0 / ig exit=2 score=60 quoted=0 (S1 D1 L3 "결론적으로" [in conclusion])
 / fb exit=1 score=100 quoted=2 (decree text quoted verbatim — confirmed at research.md:12) / yt …
 / meta exit=1 (summary-voice ×1)
 

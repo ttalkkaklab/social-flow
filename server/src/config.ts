@@ -77,6 +77,10 @@ export const config = {
   heygenApiKey: process.env.HEYGEN_API_KEY || '',
   metaModelApiKey: process.env.META_MODEL_API_KEY || '',
   metaModelBaseUrl: (process.env.META_MODEL_BASE_URL || 'https://api.meta.ai/v1').replace(/\/+$/, ''),
+  /** fal.ai Queue API key (required by wan_* and kling_* tools, plus kling_voice_register) */
+  falApiKey: process.env.FAL_KEY || '',
+  falQueueBaseUrl: (process.env.FAL_QUEUE_BASE_URL || 'https://queue.fal.run').replace(/\/+$/, ''),
+  falRestBaseUrl: (process.env.FAL_REST_BASE_URL || 'https://rest.fal.ai').replace(/\/+$/, ''),
   /**
    * Suno API key (required by the suno_* music tools) — https://sunoapi.org/api-key
    *

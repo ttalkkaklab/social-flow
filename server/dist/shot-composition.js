@@ -1,3 +1,4 @@
+import { intentKey, intentMessage } from './viewer-intent.js';
 import { sizeAdvice } from './shot-size.js';
 import { createHash } from 'node:crypto';
 import { closeSync, openSync, readFileSync, readSync, realpathSync, statSync } from 'node:fs';
@@ -121,6 +122,9 @@ export function guideLayouts(card) {
     return screenLayouts(card).slice(1).map((layout, i) => {
         const row = card.visual?.guideFrames?.[i];
         const moment = card.moments?.find(m => row?.momentIds?.includes(m.id));
+        // Preserve blocking, but a prior camera cannot describe the new face orientation.
+        if (card.shot?.coverage?.viewDescription && layout)
+            layout = layout.replace(/, (?:turned toward camera|in profile|turned away from camera) facing (left|right)/g, ', facing $1');
         return moment?.pictureNeed === 'optional' && !row?.path && !row?.cameraAnchor ? '' : layout;
     });
 }
@@ -362,6 +366,10 @@ export function staleShotPrompt(board, sceneNo, id) {
     return !!(shot?.videoDirection?.prompt && shot.videoPromptBasis &&
         shot.videoPromptBasis !== shotAssignment(board, sceneNo, id));
 }
+const openingFraming = (card) => JSON.stringify([
+    card.shot?.size, card.shot?.angle, card.shot?.arrangement, card.shot?.cutRole,
+    card.shot?.depth, card.visual?.camera?.view, card.visual?.camera?.backgroundView,
+]);
 export function bindShotDraft(board, card, prior, before) {
     if (!shotComposition().composed(board))
         return;
@@ -369,8 +377,9 @@ export function bindShotDraft(board, card, prior, before) {
     // alongside an inherited draft. Only keep wording written for this state.
     if (prior?.moments?.length && card.moments?.length && card.visual) {
         const first = card.moments[0], old = prior.moments[0];
+        const framingChanged = openingFraming(card) !== openingFraming(prior);
         const drafts = card.visual.imagePromptDrafts;
-        if (drafts && (first.id !== old.id || first.visible !== old.visible)) {
+        if (drafts && (first.id !== old.id || first.visible !== old.visible || framingChanged)) {
             const current = { ...drafts };
             for (const role of ['start', 'shot_reference'])
                 if (current[role] === prior.visual?.imagePromptDrafts?.[role])
@@ -379,13 +388,24 @@ export function bindShotDraft(board, card, prior, before) {
         }
         if (card.visual.guideFrames?.some(row => row.prompt)) {
             const guideFrames = card.visual.guideFrames.map(row => {
-                const id = row.momentIds?.[0];
-                if (!row.prompt || !id)
+                if (!row.prompt)
                     return row;
+                const id = row.momentIds?.[0];
+                if (!id) {
+                    if (!framingChanged)
+                        return row;
+                    const previous = prior.visual?.guideFrames?.find(g => row.id && g.id === row.id || row.cameraAnchor && g.cameraAnchor === row.cameraAnchor);
+                    if (!previous || previous.prompt !== row.prompt)
+                        return row;
+                    const updated = { ...row };
+                    delete updated.prompt;
+                    return updated;
+                }
                 const moment = card.moments?.find(m => m.id === id);
                 const previous = prior.visual?.guideFrames?.find(g => g.momentIds?.includes(id) || g.id && g.id === row.id);
-                if (!moment || !previous || previous.prompt !== row.prompt ||
-                    prior.moments?.some(m => m.id === id && m.visible === moment.visible))
+                const unchangedVisible = !!moment && prior.moments?.some(m => m.id === id && m.visible === moment.visible);
+                const unchangedFraming = !framingChanged || moment?.referenceUse === 'pose';
+                if (!moment || !previous || previous.prompt !== row.prompt || (unchangedVisible && unchangedFraming))
                     return row;
                 const updated = { ...row, picture: moment.visible };
                 delete updated.prompt;
@@ -477,6 +497,12 @@ export function compositionPreview(board, boardSha256, sceneNo, draft, timings, 
                     what: 'Supply feel and info when choosing a size before casting.' });
             if (!video.isGeneratedShot(scene, card))
                 continue;
+            if (draft) {
+                const prior = stored.find(s => s.id === card.id);
+                const key = intentKey(card, scene);
+                if (!key || !prior || prior.shot?.intentKey !== key || intentKey(prior, scene) !== key)
+                    issues.push({ level: 'bad', code: 'viewer_intent_required', where: card.id ?? 'new shot', what: intentMessage });
+            }
             for (const message of sizeAdvice(card))
                 issues.push({ level: 'warn', code: 'shot_size_intent', where: card.id ?? 'new shot ' + (index + 1), what: message });
             issues.push(...landingIssues(card), ...observedReadIssues(directory, card, notes[card.id ?? ''], issues));
@@ -511,7 +537,7 @@ export function compositionPreview(board, boardSha256, sceneNo, draft, timings, 
         }
         const poses = card.visual?.guideFrames?.filter(g => (g.required || g.cameraAnchor) && !g.triggers.includes('opening')).length ?? 0;
         return { sourceShotIds, momentIds: card.moments?.map(m => m.id) ?? ['opening'], seconds: time.seconds,
-            size: card.shot?.size, endSize: card.visual?.guideFrames?.find(g => g.cameraAnchor === 'end')?.framing?.size,
+            size: card.shot?.size, angle: card.shot?.angle, endSize: card.visual?.guideFrames?.find(g => g.cameraAnchor === 'end')?.framing?.size,
             feel: card.shot?.feel, info: card.shot?.info, why: card.shot?.why, landing: card.shot?.landing, cameraWork: card.shot?.cameraWork,
             opening: card.moments?.[0]?.visible, closing: card.moments?.at(-1)?.visible,
             readWindows: card.moments?.filter(m => m.readWindow || m.requiresRead).map(m => ({ id: m.id, ...m.readWindow })),
@@ -533,5 +559,6 @@ export function compositionPreview(board, boardSha256, sceneNo, draft, timings, 
     const status = issues.some(f => f.level === 'bad') || findings.some(f => f.code === 'shot_composition_scope') ? 'blocked' : !current || !groups.length ||
         findings.some(f => ['shot_time_unknown', 'shot_path_discontinuous', 'shot_camera_required'].includes(f.code ?? '')) ? 'needs_direction' : 'ready';
     const proposalId = status === 'ready' ? createHash('sha256').update(JSON.stringify([2, boardSha256, sceneNo, groups, cards])).digest('hex') : null;
-    return { status, proposalId, boardSha256, groups, findings };
+    const missingIntent = issues.some(issue => issue.code === 'viewer_intent_required');
+    return { status, proposalId, boardSha256, groups: missingIntent ? [] : groups, findings };
 }

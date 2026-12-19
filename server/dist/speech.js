@@ -324,7 +324,7 @@ export function manageSpeech(args, options = {}) {
             if (speechRevision(line, character(line.speaker)) !== prior) {
                 const video = object(object(scene.visual).video);
                 const binding = object(video.speechBinding);
-                const nativeAllTake = binding.mode === 'native' && ['gemini-omni', 'muse'].includes(String(binding.provider));
+                const nativeAllTake = binding.mode === 'native' && ['gemini-omni', 'muse', 'wan', 'kling'].includes(String(binding.provider));
                 const changedRoute = !nativeAllTake && speechContract().invalidateVoiceoverChange(scene, priorLines);
                 invalidated = { audio: oldAudio || null, video: nativeAllTake || changedRoute || Object.keys(video).length && (line.delivery === 'on_screen' || oldDelivery === 'on_screen' || Object.hasOwn(args.patch, 'acting')) || ['audio_conditioned', 'post_lipsync'].includes(String(binding.mode)) ? video : null, edit: true };
                 delete line.audio;
@@ -394,6 +394,10 @@ export function manageSpeech(args, options = {}) {
         speechContract().assertNoPostLipSync({ tool: args.tool, capabilities: args.capabilities });
         if (args.tool === 'muse_audio2video')
             throw new Error('muse_audio2video_episode_forbidden: episode speech must use native muse_reference or muse_extend, never supplied audio copying');
+        if (args.tool === 'wan_extend')
+            throw new Error('wan_extend_speech_unsupported: HappyWan extend-video has no voice/audio inputs; use wan_reference for spoken cuts');
+        if (args.tool === 'wan_edit')
+            throw new Error('wan_edit_speech_unsupported: episode speech must use wan_reference; wan_edit is for non-speaking V2V edits or standalone use');
         if (args.tool && !Object.hasOwn(VIDEO_ADAPTERS, args.tool))
             throw new Error('video_tool_unknown: ' + args.tool);
         const scene = scenes.find(item => item.id === args.shotId);
@@ -684,5 +688,5 @@ export function manageSpeech(args, options = {}) {
         return { shotId: scene.id, lineId: line.id, ...result, generation, arguments: generation,
             ttsPlan: { generator: result.generator, generation: result.generation, speechContext } };
     }) : undefined;
-    return { revision: hash(readFileSync(file)), changed, invalidated, plan, timing, ...(soundtrack ? { soundtrack } : {}), ...(clearedTrim ? { clearedTrim } : {}), ...(voiceWarnings.length ? { voiceWarnings } : {}), ...(audioPlans ? { audioPlans } : {}), lines: selected.map(({ scene, index, line }) => ({ shot: index + 1, shotId: scene.id, ...line, characterName: character(line.speaker)?.name, voice: character(line.speaker)?.tts, generationPlan: inspectionAudioPlan(line, character(line.speaker), { boardDir: dirname(file), board: win }), audioProvenanceStatus: (line.delivery !== 'voiceover' || ['gemini-omni', 'muse'].includes(String(object(object(object(scene.visual).video).speechBinding).provider))) && object(object(scene.visual).video).speechStatus !== 'stale' && object(object(object(scene.visual).video).speechBinding).mode === 'native' ? 'native_speech' : audioProvenanceStatus(line, character(line.speaker)), speechRevision: speechRevision(line, character(line.speaker)), audioCurrent: currentAudio(line, character(line.speaker)) })) };
+    return { revision: hash(readFileSync(file)), changed, invalidated, plan, timing, ...(soundtrack ? { soundtrack } : {}), ...(clearedTrim ? { clearedTrim } : {}), ...(voiceWarnings.length ? { voiceWarnings } : {}), ...(audioPlans ? { audioPlans } : {}), lines: selected.map(({ scene, index, line }) => ({ shot: index + 1, shotId: scene.id, ...line, characterName: character(line.speaker)?.name, voice: character(line.speaker)?.tts, generationPlan: inspectionAudioPlan(line, character(line.speaker), { boardDir: dirname(file), board: win }), audioProvenanceStatus: (line.delivery !== 'voiceover' || ['gemini-omni', 'muse', 'wan', 'kling'].includes(String(object(object(object(scene.visual).video).speechBinding).provider))) && object(object(scene.visual).video).speechStatus !== 'stale' && object(object(object(scene.visual).video).speechBinding).mode === 'native' ? 'native_speech' : audioProvenanceStatus(line, character(line.speaker)), speechRevision: speechRevision(line, character(line.speaker)), audioCurrent: currentAudio(line, character(line.speaker)) })) };
 }

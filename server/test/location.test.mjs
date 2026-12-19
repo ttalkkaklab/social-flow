@@ -1,3 +1,4 @@
+import {intentKey} from '../dist/viewer-intent.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -375,6 +376,10 @@ test('without Blender a set builds, frames the shot with a three.js guide, sends
     const board=path.join(dir,'storyboard');fs.mkdirSync(board);
     execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','testsrc=s=1280x720','-frames:v','1',path.join(board,'front.png')]);
     const win={FORMAT:'youtube-long-16x9',SCENES:[{id:'s0001',type:'points',scene:1,summary:'Mina waits in the workshop.',shot:{size:'ws',angle:'eye',render:{mode:'generated_video'}},visual:{character:[],locationId:'workshop',frames:{mode:'first_frame'}}}]};
+    const plan=win.SCENES[0].shot;
+    plan.feel='Unease';
+    plan.info='Mina is alone in the workshop.';
+    plan.directedFor=plan.intentKey=intentKey(win.SCENES[0]);
     L.bind(win,0,board,{manifest:built.manifest,stateId:'day',cameraId:Object.keys(m.cameras)[0],blocking:{actors:[{id:'mina',height:1.6,color:'#d0342c',start:{position:[0.4,-0.9,0],rotationZDeg:0}}]}});
     assert.throws(()=>L.render(win,0,board),/location_blender_required/);
     const sb={locations:[{id:'workshop',manifest:path.relative(board,built.manifest),panels:{front:'front.png'}}]};

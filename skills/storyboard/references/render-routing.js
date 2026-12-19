@@ -240,7 +240,10 @@
    if(ref.path!==undefined&&(typeof ref.path!=='string'||/^[a-z][a-z0-9+.-]*:|^[/\\]{2}|[\x00-\x1f]/i.test(ref.path)))bad('entry '+i+' must use a local image path');
   });
   if(v.frames?.keyframes!==undefined){
-   if(!Array.isArray(v.frames.keyframes)||!v.frames.keyframes.length||v.frames.keyframes.length>6||v.frames.mode!=='first_last')bad('keyframes need first_last with 1..6 intermediate states');
+   const settings=v.video||(typeof v.clip==='object'?v.clip:{});
+   const klingMiddle=settings.engine==='kling' || settings.model==='kling-4.0';
+   const maxKeyframes=klingMiddle?8:6;
+   if(!Array.isArray(v.frames.keyframes)||!v.frames.keyframes.length||v.frames.keyframes.length>maxKeyframes||(!klingMiddle&&v.frames.mode!=='first_last'))bad(`keyframes need ${klingMiddle?'1..8':'first_last with 1..6'} intermediate states`);
    else v.frames.keyframes.forEach((key,i)=>{
     if(!key||typeof key!=='object'||!Number.isFinite(key.atSeconds)||key.atSeconds<=0||!text(key.state)||(!draft&&!text(key.image)))bad('keyframe '+i+' needs time, state and image');
    });

@@ -122,6 +122,22 @@ function validateModels(models, partial = false, allowRetired = false) {
       if (choice.resolution && !spec.resolutions.includes(choice.resolution)) throw new Error('Unsupported Meta Muse resolution for ' + choice.model);
       if (choice.operation && !spec.operations.includes(choice.operation)) throw new Error('Unsupported Meta Muse operation for ' + choice.model);
     }
+    if (kind === 'video' && choice.engine === 'wan') {
+      const wanAdapter = VIDEO_ADAPTERS.find(a => a.engine === 'wan');
+      const modelConstraints = wanAdapter?.modelConstraints ?? {};
+      if (!Object.hasOwn(modelConstraints, choice.model)) throw new Error('Unknown Wan model; consult video_catalog');
+      const spec = modelConstraints[choice.model];
+      if (choice.resolution && !spec.resolutions.includes(choice.resolution)) throw new Error('Unsupported Wan resolution for ' + choice.model);
+      if (choice.operation && !spec.operations.includes(choice.operation)) throw new Error('Unsupported Wan operation for ' + choice.model);
+    }
+    if (kind === 'video' && choice.engine === 'kling') {
+      const klingAdapter = VIDEO_ADAPTERS.find(a => a.engine === 'kling');
+      const modelConstraints = klingAdapter?.modelConstraints ?? {};
+      if (!Object.hasOwn(modelConstraints, choice.model)) throw new Error('Unknown Kling model; consult video_catalog');
+      const spec = modelConstraints[choice.model];
+      if (choice.resolution && !spec.resolutions.includes(choice.resolution)) throw new Error('Unsupported Kling resolution for ' + choice.model);
+      if (choice.operation && !spec.operations.includes(choice.operation)) throw new Error('Unsupported Kling operation for ' + choice.model);
+    }
     if (kind === 'video' && retiredVideo(choice) && !retired) throw new Error(`${choice.model} cannot keep a character's voice; choose Seedance 2.x or an LTX engine`);
     if (kind === 'image' && retiredImage(choice) && !retired) throw new Error(`${choice.model} reached its shutdown date; choose a current image model from image_catalog`);
     for (const [key, value] of Object.entries(choice)) {
@@ -152,8 +168,10 @@ function validateModels(models, partial = false, allowRetired = false) {
     }
     if (kind === 'video' && choice.operation !== undefined) {
       const keyframes = choice.operation === 'keyframe' && ['astra','astra-genai-desktop'].includes(choice.engine);
-      const extend = choice.operation === 'extend' && ['veo','muse'].includes(choice.engine);
-      if (!keyframes && !extend && !['text','image','audio','reference'].includes(choice.operation))
+      const extend = choice.operation === 'extend' && ['veo','muse','wan'].includes(choice.engine);
+      const edit = choice.operation === 'edit' && choice.engine === 'wan';
+      const draftUpgrade = choice.operation === 'draft_upgrade' && choice.engine === 'kling';
+      if (!keyframes && !extend && !edit && !draftUpgrade && !['text','image','audio','reference'].includes(choice.operation))
         throw new Error('video.operation must be supported by this engine');
     }
     if (kind === 'music' && choice.engine !== 'mlx') {

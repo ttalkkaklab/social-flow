@@ -21,6 +21,7 @@
       "promptReference": "skills/generate-cut-videos/references/prompt-seedance.md",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "none",
         "dialogue": "refused",
@@ -262,6 +263,7 @@
       "promptReference": "skills/generate-cut-videos/references/prompt-seedance.md",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "none",
         "dialogue": "requires_model_generated_scene_voice",
@@ -518,6 +520,7 @@
           "dreamina-seedance-2-0-fast-260128": 3,
           "dreamina-seedance-2-0-mini-260615": 3
         },
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "reference",
         "dialogue": "allowed",
@@ -791,6 +794,7 @@
       "sceneWritingGuide": "Establish the opening and describe the ordered action, dialogue, transitions and final state in one scene.",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "none",
         "dialogue": "refused",
@@ -838,6 +842,7 @@
       "sceneWritingGuide": "Establish the opening and describe the ordered action, dialogue, transitions and final state in one scene.",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "none",
         "dialogue": "refused",
@@ -886,6 +891,7 @@
       "sceneWritingGuide": "Use the supplied performance as the scene clock. Direct visible reactions and mouth movement against the recording and its pauses.",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "supplied",
         "dialogue": "allowed",
@@ -942,6 +948,7 @@
       "sceneWritingGuide": "Establish the opening and describe the ordered action, dialogue, transitions and final state in one scene.",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "none",
         "dialogue": "refused",
@@ -986,6 +993,7 @@
       "sceneWritingGuide": "Establish the opening and describe the ordered action, dialogue, transitions and final state in one scene.",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "none",
         "dialogue": "refused",
@@ -1031,6 +1039,7 @@
       "sceneWritingGuide": "Establish the opening and describe the ordered action, dialogue, transitions and final state in one scene.",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "none",
         "dialogue": "refused",
@@ -1080,6 +1089,7 @@
       "sceneWritingGuide": "Write one present-tense scene. Establish blocking, then describe each change of view and the visible state at the cut.",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "none",
         "dialogue": "refused",
@@ -1134,6 +1144,7 @@
       "promptReference": "skills/generate-cut-videos/references/prompt-ltx-msr.md",
       "voice": {
         "maxPinnedVoicesPerRender": 2,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "conditional_reference",
         "dialogue": "requires_subject_references",
@@ -1221,6 +1232,7 @@
       "sceneWritingGuide": "Use the supplied performance as the scene clock. Direct visible reactions and mouth movement against the recording and its pauses.",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "supplied",
         "dialogue": "allowed",
@@ -1280,6 +1292,7 @@
           "ltx-2.5-22b-distilled": 2,
           "minimax-h3": 2
         },
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "conditional_reference",
         "dialogue": "requires_subject_references",
@@ -1357,6 +1370,7 @@
       "promptReference": "skills/generate-cut-videos/references/prompt-ltx-msr.md",
       "voice": {
         "maxPinnedVoicesPerRender": 2,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "reference",
         "dialogue": "allowed",
@@ -1417,6 +1431,7 @@
       "sceneWritingGuide": "Establish the opening and describe the ordered action, dialogue, transitions and final state in one scene.",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "none",
         "dialogue": "refused",
@@ -1468,6 +1483,7 @@
       "sceneWritingGuide": "Establish the opening and describe the ordered action, dialogue, transitions and final state in one scene.",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "none",
         "dialogue": "refused",
@@ -1521,6 +1537,7 @@
       "sceneWritingGuide": "Establish the opening and describe the ordered action, dialogue, transitions and final state in one scene.",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "none",
         "dialogue": "refused",
@@ -1568,6 +1585,7 @@
       "sceneWritingGuide": "Use the supplied performance as the scene clock. Direct visible reactions and mouth movement against the recording and its pauses.",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "supplied",
         "dialogue": "allowed",
@@ -1623,6 +1641,7 @@
       "sceneWritingGuide": "Establish the opening and describe the ordered action, dialogue, transitions and final state in one scene.",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "none",
         "dialogue": "refused",
@@ -1672,6 +1691,7 @@
       "sceneWritingGuide": "Establish the opening and describe the ordered action, dialogue, transitions and final state in one scene.",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "none",
         "dialogue": "refused",
@@ -1713,6 +1733,7 @@
       "sceneWritingGuide": "Write one present-tense scene. Establish blocking, then describe each change of view and the visible state at the cut.",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "none",
         "dialogue": "refused",
@@ -1766,6 +1787,7 @@
       "promptReference": "skills/generate-cut-videos/references/prompt-h3.md",
       "voice": {
         "maxPinnedVoicesPerRender": 3,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "reference",
         "dialogue": "allowed",
@@ -1830,6 +1852,7 @@
       "sceneWritingGuide": "Establish the opening and describe the ordered action, dialogue, transitions and final state in one scene.",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "none",
         "dialogue": "refused",
@@ -1889,6 +1912,7 @@
           "seedance_2_5_flash": 5,
           "magi_2": 5
         },
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "reference",
         "dialogue": "requires_model_generated_scene_voice",
@@ -1957,6 +1981,7 @@
       "sceneWritingGuide": "Write one present-tense scene. Establish blocking, then describe each change of view and the visible state at the cut.",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "none",
         "dialogue": "refused",
@@ -2000,6 +2025,7 @@
       "sceneWritingGuide": "Write one present-tense scene. Establish blocking, then describe each change of view and the visible state at the cut.",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "none",
         "dialogue": "refused",
@@ -2045,6 +2071,7 @@
       "sceneWritingGuide": "Use the supplied performance as the scene clock. Direct visible reactions and mouth movement against the recording and its pauses.",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "supplied",
         "dialogue": "allowed",
@@ -2089,6 +2116,7 @@
       "sceneWritingGuide": "Write one present-tense scene. Establish blocking, then describe each change of view and the visible state at the cut.",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "none",
         "dialogue": "refused",
@@ -2287,6 +2315,7 @@
       "sceneWritingGuide": "Use the supplied performance as the scene clock. Direct visible reactions and mouth movement against the recording and its pauses.",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "supplied",
         "dialogue": "allowed",
@@ -2485,6 +2514,7 @@
       "promptReference": "skills/generate-cut-videos/references/prompt-gemini-omni.md",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "none",
         "dialogue": "requires_model_generated_scene_voice",
@@ -2577,6 +2607,7 @@
       "promptReference": "skills/generate-cut-videos/references/prompt-gemini-omni.md",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "none",
         "dialogue": "requires_model_generated_scene_voice",
@@ -2677,6 +2708,7 @@
       "promptReference": "skills/generate-cut-videos/references/prompt-gemini-omni.md",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "none",
         "dialogue": "requires_model_generated_scene_voice",
@@ -2775,6 +2807,7 @@
       "sceneWritingGuide": "Open with the framing and subject. Use action cues for changes of view, a speaker attribution for every line and a separate sound direction. Reuse the approved voice description when generated speech is allowed.",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "none",
         "dialogue": "requires_model_generated_scene_voice",
@@ -2902,6 +2935,7 @@
       "sceneWritingGuide": "Open with the framing and subject. Use action cues for changes of view, a speaker attribution for every line and a separate sound direction. Reuse the approved voice description when generated speech is allowed.",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "none",
         "dialogue": "requires_model_generated_scene_voice",
@@ -3037,6 +3071,7 @@
       "sceneWritingGuide": "Open with the framing and subject. Use action cues for changes of view, a speaker attribution for every line and a separate sound direction. Reuse the approved voice description when generated speech is allowed.",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "none",
         "dialogue": "requires_model_generated_scene_voice",
@@ -3183,6 +3218,7 @@
       "sceneWritingGuide": "Open with the framing and subject. Use action cues for changes of view, a speaker attribution for every line and a separate sound direction. Reuse the approved voice description when generated speech is allowed.",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "none",
         "dialogue": "refused",
@@ -3311,6 +3347,7 @@
       "promptReference": "skills/generate-cut-videos/references/prompt-muse.md",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "none",
         "dialogue": "refused",
@@ -3413,6 +3450,7 @@
       "promptReference": "skills/generate-cut-videos/references/prompt-muse.md",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "none",
         "dialogue": "refused",
@@ -3528,6 +3566,7 @@
         "maxPinnedVoicesPerRender": {
           "muse-video-2.0": 5
         },
+        "nativeAllDeliveries": true,
         "postLipSync": false,
         "lane": "reference",
         "dialogue": "allowed",
@@ -3642,6 +3681,7 @@
       "sceneWritingGuide": "Use the supplied performance as the scene clock. Direct visible reactions and mouth movement against the recording and its pauses.",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "supplied",
         "dialogue": "allowed",
@@ -3759,6 +3799,7 @@
         "maxPinnedVoicesPerRender": {
           "muse-video-2.0": 5
         },
+        "nativeAllDeliveries": true,
         "postLipSync": false,
         "lane": "reference",
         "dialogue": "allowed",
@@ -3857,6 +3898,1693 @@
       }
     },
     {
+      "tool": "wan_text2video",
+      "engine": "wan",
+      "deployment": "fal-queue-v1",
+      "operation": "text",
+      "sceneInputs": {
+        "fpsField": null,
+        "frameAccurateCuts": false,
+        "timedImages": false,
+        "shotScopedReferences": false,
+        "frameAddressedNativeDialogue": false,
+        "openingImage": false,
+        "endingImage": false,
+        "sceneAudio": false
+      },
+      "sceneCutTiming": "action_beats",
+      "sceneWritingGuide": "Identify each subject with Image N, motion/source clips with Video N (on wan_edit and wan_extend, sourceVideoPath is Video 1 and extra videos start at Video 2), and voice references with Audio N. Place dialogue in quotes attributed to its speaker and describe diegetic sound or silence.",
+      "promptReference": "skills/generate-cut-videos/references/prompt-wan.md",
+      "voice": {
+        "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
+        "postLipSync": false,
+        "lane": "none",
+        "dialogue": "refused",
+        "voiceReference": "unsupported",
+        "suppliedSpeech": "unsupported",
+        "exactAudioPreservation": false,
+        "review": "not_reviewed"
+      },
+      "fields": [
+        "model",
+        "prompt",
+        "resolution",
+        "generateAudio",
+        "outputPath",
+        "filename",
+        "durationSeconds",
+        "aspectRatio"
+      ],
+      "modelConstraints": {
+        "happywan": {
+          "appId": "alibaba/happy-wan",
+          "endpoints": {
+            "text": "alibaba/happy-wan/text-to-video",
+            "image": "alibaba/happy-wan/image-to-video",
+            "reference": "alibaba/happy-wan/reference-to-video",
+            "edit": "alibaba/happy-wan/edit-video",
+            "extend": "alibaba/happy-wan/extend-video"
+          },
+          "operations": [
+            "text",
+            "image",
+            "reference",
+            "edit",
+            "extend"
+          ],
+          "resolutions": [
+            "480p",
+            "720p",
+            "1080p"
+          ],
+          "defaultResolution": "720p",
+          "aspectRatios": [
+            "adaptive",
+            "21:9",
+            "16:9",
+            "4:3",
+            "1:1",
+            "3:4",
+            "9:16"
+          ],
+          "defaultAspectRatio": "16:9",
+          "durationRange": [
+            2,
+            45
+          ],
+          "defaultDurationSeconds": 5,
+          "maxPromptChars": 25000,
+          "maxReferenceImages": 50,
+          "maxReferenceVideos": 10,
+          "maxEditExtendExtraVideos": 9,
+          "maxReferenceAudios": 10,
+          "maxInputVideoSecondsTotal": 45,
+          "minInputVideoSeconds": 2,
+          "maxInputVideoBytes": 90000000,
+          "videoFpsRange": [
+            24,
+            60
+          ],
+          "maxAudioSecondsTotal": 45,
+          "minAudioSeconds": 2,
+          "maxAudioBytes": 15000000,
+          "allowedAudioExtensions": [
+            ".wav",
+            ".mp3"
+          ],
+          "audioToggle": true,
+          "voiceLimits": {
+            "text": 0,
+            "image": 0,
+            "reference": 10,
+            "edit": 10,
+            "extend": 0
+          },
+          "nativeAllDeliveries": true,
+          "priceKeys": {
+            "480p": {
+              "output": "wan.happywan.480p",
+              "inputVideo": "wan.happywan.480p.input"
+            },
+            "720p": {
+              "output": "wan.happywan.720p",
+              "inputVideo": "wan.happywan.720p.input"
+            },
+            "1080p": {
+              "output": "wan.happywan.1080p",
+              "inputVideo": "wan.happywan.1080p.input"
+            }
+          }
+        }
+      }
+    },
+    {
+      "tool": "wan_img2video",
+      "engine": "wan",
+      "deployment": "fal-queue-v1",
+      "operation": "image",
+      "sceneInputs": {
+        "fpsField": null,
+        "frameAccurateCuts": false,
+        "timedImages": false,
+        "shotScopedReferences": false,
+        "frameAddressedNativeDialogue": false,
+        "openingImage": true,
+        "endingImage": true,
+        "sceneAudio": false
+      },
+      "sceneCutTiming": "action_beats",
+      "sceneWritingGuide": "Identify each subject with Image N, motion/source clips with Video N (on wan_edit and wan_extend, sourceVideoPath is Video 1 and extra videos start at Video 2), and voice references with Audio N. Place dialogue in quotes attributed to its speaker and describe diegetic sound or silence.",
+      "promptReference": "skills/generate-cut-videos/references/prompt-wan.md",
+      "voice": {
+        "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
+        "postLipSync": false,
+        "lane": "none",
+        "dialogue": "refused",
+        "voiceReference": "unsupported",
+        "suppliedSpeech": "unsupported",
+        "exactAudioPreservation": false,
+        "review": "not_reviewed"
+      },
+      "pictureInputs": {
+        "*": {
+          "start": "first_frame",
+          "end": "last_frame",
+          "slots": 2
+        },
+        "happywan": {
+          "start": "first_frame",
+          "end": "last_frame",
+          "slots": 2
+        }
+      },
+      "fields": [
+        "model",
+        "prompt",
+        "resolution",
+        "generateAudio",
+        "outputPath",
+        "filename",
+        "sourceImagePath",
+        "lastImagePath",
+        "durationSeconds",
+        "aspectRatio"
+      ],
+      "modelConstraints": {
+        "happywan": {
+          "appId": "alibaba/happy-wan",
+          "endpoints": {
+            "text": "alibaba/happy-wan/text-to-video",
+            "image": "alibaba/happy-wan/image-to-video",
+            "reference": "alibaba/happy-wan/reference-to-video",
+            "edit": "alibaba/happy-wan/edit-video",
+            "extend": "alibaba/happy-wan/extend-video"
+          },
+          "operations": [
+            "text",
+            "image",
+            "reference",
+            "edit",
+            "extend"
+          ],
+          "resolutions": [
+            "480p",
+            "720p",
+            "1080p"
+          ],
+          "defaultResolution": "720p",
+          "aspectRatios": [
+            "adaptive",
+            "21:9",
+            "16:9",
+            "4:3",
+            "1:1",
+            "3:4",
+            "9:16"
+          ],
+          "defaultAspectRatio": "16:9",
+          "durationRange": [
+            2,
+            45
+          ],
+          "defaultDurationSeconds": 5,
+          "maxPromptChars": 25000,
+          "maxReferenceImages": 50,
+          "maxReferenceVideos": 10,
+          "maxEditExtendExtraVideos": 9,
+          "maxReferenceAudios": 10,
+          "maxInputVideoSecondsTotal": 45,
+          "minInputVideoSeconds": 2,
+          "maxInputVideoBytes": 90000000,
+          "videoFpsRange": [
+            24,
+            60
+          ],
+          "maxAudioSecondsTotal": 45,
+          "minAudioSeconds": 2,
+          "maxAudioBytes": 15000000,
+          "allowedAudioExtensions": [
+            ".wav",
+            ".mp3"
+          ],
+          "audioToggle": true,
+          "voiceLimits": {
+            "text": 0,
+            "image": 0,
+            "reference": 10,
+            "edit": 10,
+            "extend": 0
+          },
+          "nativeAllDeliveries": true,
+          "priceKeys": {
+            "480p": {
+              "output": "wan.happywan.480p",
+              "inputVideo": "wan.happywan.480p.input"
+            },
+            "720p": {
+              "output": "wan.happywan.720p",
+              "inputVideo": "wan.happywan.720p.input"
+            },
+            "1080p": {
+              "output": "wan.happywan.1080p",
+              "inputVideo": "wan.happywan.1080p.input"
+            }
+          }
+        }
+      }
+    },
+    {
+      "tool": "wan_reference",
+      "engine": "wan",
+      "deployment": "fal-queue-v1",
+      "operation": "reference",
+      "sceneInputs": {
+        "fpsField": null,
+        "frameAccurateCuts": false,
+        "timedImages": false,
+        "shotScopedReferences": false,
+        "frameAddressedNativeDialogue": false,
+        "openingImage": false,
+        "endingImage": false,
+        "sceneAudio": false
+      },
+      "sceneCutTiming": "action_beats",
+      "sceneWritingGuide": "Identify each subject with Image N, motion/source clips with Video N (on wan_edit and wan_extend, sourceVideoPath is Video 1 and extra videos start at Video 2), and voice references with Audio N. Place dialogue in quotes attributed to its speaker and describe diegetic sound or silence.",
+      "promptReference": "skills/generate-cut-videos/references/prompt-wan.md",
+      "voice": {
+        "maxPinnedVoicesPerRender": {
+          "happywan": 10
+        },
+        "nativeAllDeliveries": true,
+        "postLipSync": false,
+        "lane": "reference",
+        "dialogue": "allowed",
+        "voiceReference": "supported",
+        "suppliedSpeech": "unsupported",
+        "exactAudioPreservation": false,
+        "review": "not_reviewed"
+      },
+      "pictureInputs": {
+        "*": {
+          "start": "guide",
+          "slots": 50
+        },
+        "happywan": {
+          "start": "guide",
+          "slots": 50
+        }
+      },
+      "fields": [
+        "model",
+        "prompt",
+        "resolution",
+        "generateAudio",
+        "outputPath",
+        "filename",
+        "referenceImagePaths",
+        "referenceVideoPaths",
+        "referenceAudioPaths",
+        "durationSeconds",
+        "aspectRatio"
+      ],
+      "modelConstraints": {
+        "happywan": {
+          "appId": "alibaba/happy-wan",
+          "endpoints": {
+            "text": "alibaba/happy-wan/text-to-video",
+            "image": "alibaba/happy-wan/image-to-video",
+            "reference": "alibaba/happy-wan/reference-to-video",
+            "edit": "alibaba/happy-wan/edit-video",
+            "extend": "alibaba/happy-wan/extend-video"
+          },
+          "operations": [
+            "text",
+            "image",
+            "reference",
+            "edit",
+            "extend"
+          ],
+          "resolutions": [
+            "480p",
+            "720p",
+            "1080p"
+          ],
+          "defaultResolution": "720p",
+          "aspectRatios": [
+            "adaptive",
+            "21:9",
+            "16:9",
+            "4:3",
+            "1:1",
+            "3:4",
+            "9:16"
+          ],
+          "defaultAspectRatio": "16:9",
+          "durationRange": [
+            2,
+            45
+          ],
+          "defaultDurationSeconds": 5,
+          "maxPromptChars": 25000,
+          "maxReferenceImages": 50,
+          "maxReferenceVideos": 10,
+          "maxEditExtendExtraVideos": 9,
+          "maxReferenceAudios": 10,
+          "maxInputVideoSecondsTotal": 45,
+          "minInputVideoSeconds": 2,
+          "maxInputVideoBytes": 90000000,
+          "videoFpsRange": [
+            24,
+            60
+          ],
+          "maxAudioSecondsTotal": 45,
+          "minAudioSeconds": 2,
+          "maxAudioBytes": 15000000,
+          "allowedAudioExtensions": [
+            ".wav",
+            ".mp3"
+          ],
+          "audioToggle": true,
+          "voiceLimits": {
+            "text": 0,
+            "image": 0,
+            "reference": 10,
+            "edit": 10,
+            "extend": 0
+          },
+          "nativeAllDeliveries": true,
+          "priceKeys": {
+            "480p": {
+              "output": "wan.happywan.480p",
+              "inputVideo": "wan.happywan.480p.input"
+            },
+            "720p": {
+              "output": "wan.happywan.720p",
+              "inputVideo": "wan.happywan.720p.input"
+            },
+            "1080p": {
+              "output": "wan.happywan.1080p",
+              "inputVideo": "wan.happywan.1080p.input"
+            }
+          }
+        }
+      }
+    },
+    {
+      "tool": "wan_edit",
+      "engine": "wan",
+      "deployment": "fal-queue-v1",
+      "operation": "edit",
+      "sceneInputs": {
+        "fpsField": null,
+        "frameAccurateCuts": false,
+        "timedImages": false,
+        "shotScopedReferences": false,
+        "frameAddressedNativeDialogue": false,
+        "openingImage": false,
+        "endingImage": false,
+        "sceneAudio": false
+      },
+      "sceneCutTiming": "action_beats",
+      "sceneWritingGuide": "Identify each subject with Image N, motion/source clips with Video N (on wan_edit and wan_extend, sourceVideoPath is Video 1 and extra videos start at Video 2), and voice references with Audio N. Place dialogue in quotes attributed to its speaker and describe diegetic sound or silence.",
+      "promptReference": "skills/generate-cut-videos/references/prompt-wan.md",
+      "voice": {
+        "maxPinnedVoicesPerRender": {
+          "happywan": 10
+        },
+        "nativeAllDeliveries": false,
+        "postLipSync": false,
+        "lane": "reference",
+        "dialogue": "allowed",
+        "voiceReference": "supported",
+        "suppliedSpeech": "unsupported",
+        "exactAudioPreservation": false,
+        "review": "not_reviewed"
+      },
+      "pictureInputs": {
+        "*": {
+          "start": "guide",
+          "slots": 50
+        },
+        "happywan": {
+          "start": "guide",
+          "slots": 50
+        }
+      },
+      "fields": [
+        "model",
+        "prompt",
+        "resolution",
+        "generateAudio",
+        "outputPath",
+        "filename",
+        "sourceVideoPath",
+        "referenceImagePaths",
+        "referenceVideoPaths",
+        "referenceAudioPaths"
+      ],
+      "modelConstraints": {
+        "happywan": {
+          "appId": "alibaba/happy-wan",
+          "endpoints": {
+            "text": "alibaba/happy-wan/text-to-video",
+            "image": "alibaba/happy-wan/image-to-video",
+            "reference": "alibaba/happy-wan/reference-to-video",
+            "edit": "alibaba/happy-wan/edit-video",
+            "extend": "alibaba/happy-wan/extend-video"
+          },
+          "operations": [
+            "text",
+            "image",
+            "reference",
+            "edit",
+            "extend"
+          ],
+          "resolutions": [
+            "480p",
+            "720p",
+            "1080p"
+          ],
+          "defaultResolution": "720p",
+          "aspectRatios": [
+            "adaptive",
+            "21:9",
+            "16:9",
+            "4:3",
+            "1:1",
+            "3:4",
+            "9:16"
+          ],
+          "defaultAspectRatio": "16:9",
+          "durationRange": [
+            2,
+            45
+          ],
+          "defaultDurationSeconds": 5,
+          "maxPromptChars": 25000,
+          "maxReferenceImages": 50,
+          "maxReferenceVideos": 10,
+          "maxEditExtendExtraVideos": 9,
+          "maxReferenceAudios": 10,
+          "maxInputVideoSecondsTotal": 45,
+          "minInputVideoSeconds": 2,
+          "maxInputVideoBytes": 90000000,
+          "videoFpsRange": [
+            24,
+            60
+          ],
+          "maxAudioSecondsTotal": 45,
+          "minAudioSeconds": 2,
+          "maxAudioBytes": 15000000,
+          "allowedAudioExtensions": [
+            ".wav",
+            ".mp3"
+          ],
+          "audioToggle": true,
+          "voiceLimits": {
+            "text": 0,
+            "image": 0,
+            "reference": 10,
+            "edit": 10,
+            "extend": 0
+          },
+          "nativeAllDeliveries": true,
+          "priceKeys": {
+            "480p": {
+              "output": "wan.happywan.480p",
+              "inputVideo": "wan.happywan.480p.input"
+            },
+            "720p": {
+              "output": "wan.happywan.720p",
+              "inputVideo": "wan.happywan.720p.input"
+            },
+            "1080p": {
+              "output": "wan.happywan.1080p",
+              "inputVideo": "wan.happywan.1080p.input"
+            }
+          }
+        }
+      }
+    },
+    {
+      "tool": "wan_extend",
+      "engine": "wan",
+      "deployment": "fal-queue-v1",
+      "operation": "extend",
+      "sceneInputs": {
+        "fpsField": null,
+        "frameAccurateCuts": false,
+        "timedImages": false,
+        "shotScopedReferences": false,
+        "frameAddressedNativeDialogue": false,
+        "openingImage": false,
+        "endingImage": false,
+        "sceneAudio": false
+      },
+      "sceneCutTiming": "action_beats",
+      "sceneWritingGuide": "Identify each subject with Image N, motion/source clips with Video N (on wan_edit and wan_extend, sourceVideoPath is Video 1 and extra videos start at Video 2), and voice references with Audio N. Place dialogue in quotes attributed to its speaker and describe diegetic sound or silence.",
+      "promptReference": "skills/generate-cut-videos/references/prompt-wan.md",
+      "voice": {
+        "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
+        "postLipSync": false,
+        "lane": "none",
+        "dialogue": "refused",
+        "voiceReference": "unsupported",
+        "suppliedSpeech": "unsupported",
+        "exactAudioPreservation": false,
+        "review": "not_reviewed"
+      },
+      "fields": [
+        "model",
+        "prompt",
+        "resolution",
+        "generateAudio",
+        "outputPath",
+        "filename",
+        "sourceVideoPath",
+        "referenceVideoPaths",
+        "durationSeconds"
+      ],
+      "modelConstraints": {
+        "happywan": {
+          "appId": "alibaba/happy-wan",
+          "endpoints": {
+            "text": "alibaba/happy-wan/text-to-video",
+            "image": "alibaba/happy-wan/image-to-video",
+            "reference": "alibaba/happy-wan/reference-to-video",
+            "edit": "alibaba/happy-wan/edit-video",
+            "extend": "alibaba/happy-wan/extend-video"
+          },
+          "operations": [
+            "text",
+            "image",
+            "reference",
+            "edit",
+            "extend"
+          ],
+          "resolutions": [
+            "480p",
+            "720p",
+            "1080p"
+          ],
+          "defaultResolution": "720p",
+          "aspectRatios": [
+            "adaptive",
+            "21:9",
+            "16:9",
+            "4:3",
+            "1:1",
+            "3:4",
+            "9:16"
+          ],
+          "defaultAspectRatio": "16:9",
+          "durationRange": [
+            2,
+            45
+          ],
+          "defaultDurationSeconds": 5,
+          "maxPromptChars": 25000,
+          "maxReferenceImages": 50,
+          "maxReferenceVideos": 10,
+          "maxEditExtendExtraVideos": 9,
+          "maxReferenceAudios": 10,
+          "maxInputVideoSecondsTotal": 45,
+          "minInputVideoSeconds": 2,
+          "maxInputVideoBytes": 90000000,
+          "videoFpsRange": [
+            24,
+            60
+          ],
+          "maxAudioSecondsTotal": 45,
+          "minAudioSeconds": 2,
+          "maxAudioBytes": 15000000,
+          "allowedAudioExtensions": [
+            ".wav",
+            ".mp3"
+          ],
+          "audioToggle": true,
+          "voiceLimits": {
+            "text": 0,
+            "image": 0,
+            "reference": 10,
+            "edit": 10,
+            "extend": 0
+          },
+          "nativeAllDeliveries": true,
+          "priceKeys": {
+            "480p": {
+              "output": "wan.happywan.480p",
+              "inputVideo": "wan.happywan.480p.input"
+            },
+            "720p": {
+              "output": "wan.happywan.720p",
+              "inputVideo": "wan.happywan.720p.input"
+            },
+            "1080p": {
+              "output": "wan.happywan.1080p",
+              "inputVideo": "wan.happywan.1080p.input"
+            }
+          }
+        }
+      }
+    },
+    {
+      "tool": "kling_text2video",
+      "engine": "kling",
+      "deployment": "fal-queue-v1",
+      "operation": "text",
+      "sceneInputs": {
+        "fpsField": null,
+        "frameAccurateCuts": false,
+        "timedImages": false,
+        "shotScopedReferences": false,
+        "frameAddressedNativeDialogue": false,
+        "openingImage": false,
+        "endingImage": false,
+        "sceneAudio": false
+      },
+      "sceneCutTiming": "action_beats",
+      "sceneWritingGuide": "Reference cast/object Elements as @Element1..7, additional images as @Image1..10, reference videos as @Video1..5, and unseen/voiceover voices as @Voice1..3 (visible speakers bind voice_id onto their @ElementN). Keep prompt and multiPrompt mutually exclusive.",
+      "promptReference": "skills/generate-cut-videos/references/prompt-kling.md",
+      "voice": {
+        "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
+        "postLipSync": false,
+        "lane": "none",
+        "dialogue": "refused",
+        "voiceReference": "unsupported",
+        "suppliedSpeech": "unsupported",
+        "exactAudioPreservation": false,
+        "review": "not_reviewed"
+      },
+      "fields": [
+        "model",
+        "prompt",
+        "multiPrompt",
+        "durationSeconds",
+        "resolution",
+        "aspectRatio",
+        "hdr",
+        "outputPath",
+        "filename"
+      ],
+      "modelConstraints": {
+        "kling-4.0": {
+          "appId": "kling/v4",
+          "endpoints": {
+            "text": "kling/v4/text-to-video",
+            "image": "kling/v4/image-to-video",
+            "reference": "kling/v4/reference-to-video"
+          },
+          "operations": [
+            "text",
+            "image",
+            "reference"
+          ],
+          "resolutions": [
+            "720p",
+            "1080p",
+            "4k"
+          ],
+          "defaultResolution": "720p",
+          "hdrResolutions": [
+            "1080p",
+            "4k"
+          ],
+          "r2vResolutions": [
+            "720p",
+            "1080p",
+            "4k"
+          ],
+          "textAspectRatios": [
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "3:4",
+            "21:9"
+          ],
+          "referenceAspectRatios": [
+            "auto",
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "3:4",
+            "21:9"
+          ],
+          "defaultAspectRatio": "16:9",
+          "durationRange": [
+            3,
+            30
+          ],
+          "defaultDurationSeconds": 5,
+          "maxPromptChars": 26000,
+          "supportsMultiPrompt": true,
+          "multiPrompt": {
+            "maxShotPromptChars": 512,
+            "shotDurationRange": [
+              1,
+              30
+            ],
+            "defaultShotDuration": 5
+          },
+          "maxMiddleFrames": 8,
+          "maxTotalImages": 10,
+          "maxElements": 7,
+          "maxElementRefImages": 3,
+          "maxVideoElements": 3,
+          "elementVideoDurationRange": [
+            3,
+            8.05
+          ],
+          "maxReferenceVideos": 5,
+          "minReferenceVideoSeconds": 3,
+          "maxCombinedVideoSeconds": 30,
+          "maxVoices": 3,
+          "voiceReference": true,
+          "nativeAllDeliveries": true,
+          "voiceLimits": {
+            "text": 0,
+            "image": 0,
+            "reference": 3,
+            "draft_upgrade": 0
+          },
+          "imageBounds": {
+            "minPx": 300,
+            "maxBytes": 30000000,
+            "ratioRange": [
+              0.4,
+              2.5
+            ]
+          },
+          "videoBounds": {
+            "minPx": 700,
+            "maxPx": 4553,
+            "fpsRange": [
+              23.9,
+              60.05
+            ],
+            "maxBytes": 90000000
+          },
+          "priceKeys": {
+            "720p": {
+              "base": "kling.v4.720p",
+              "r2v": "kling.v4.r2v.720p"
+            },
+            "1080p": {
+              "base": "kling.v4.1080p",
+              "r2v": "kling.v4.r2v.1080p",
+              "hdr": "kling.v4.hdr.1080p"
+            },
+            "4k": {
+              "base": "kling.v4.4k",
+              "r2v": "kling.v4.r2v.4k",
+              "hdr": "kling.v4.hdr.4k"
+            }
+          }
+        },
+        "kling-4.5-preview": {
+          "appId": "kling/v4.5-preview",
+          "endpoints": {
+            "text": "kling/v4.5-preview/text-to-video",
+            "image": "kling/v4.5-preview/image-to-video",
+            "draft_upgrade": "kling/v4.5-preview/draft-to-video"
+          },
+          "operations": [
+            "text",
+            "image",
+            "draft_upgrade"
+          ],
+          "resolutions": [
+            "480p",
+            "1080p"
+          ],
+          "defaultResolution": "1080p",
+          "hdrResolutions": [],
+          "r2vResolutions": [],
+          "textAspectRatios": [
+            "auto",
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "3:4",
+            "21:9"
+          ],
+          "referenceAspectRatios": [],
+          "defaultAspectRatio": "16:9",
+          "durationRange": [
+            3,
+            45
+          ],
+          "defaultDurationSeconds": 10,
+          "maxPromptChars": 52000,
+          "weightedPromptCap": {
+            "englishLimit": 52000,
+            "otherLimit": 22000
+          },
+          "supportsMultiPrompt": false,
+          "maxMiddleFrames": 0,
+          "maxTotalImages": 2,
+          "maxElements": 0,
+          "maxElementRefImages": 0,
+          "maxVideoElements": 0,
+          "elementVideoDurationRange": [
+            3,
+            8.05
+          ],
+          "maxReferenceVideos": 0,
+          "minReferenceVideoSeconds": 3,
+          "maxCombinedVideoSeconds": 0,
+          "maxVoices": 0,
+          "voiceReference": false,
+          "nativeAllDeliveries": false,
+          "voiceLimits": {
+            "text": 0,
+            "image": 0,
+            "reference": 0,
+            "draft_upgrade": 0
+          },
+          "imageBounds": {
+            "minPx": 300,
+            "maxBytes": 30000000,
+            "ratioRange": [
+              0.4,
+              2.5
+            ]
+          },
+          "videoBounds": {
+            "minPx": 700,
+            "maxPx": 4553,
+            "fpsRange": [
+              23.9,
+              60.05
+            ],
+            "maxBytes": 90000000
+          },
+          "priceKeys": {
+            "480p": {
+              "base": "kling.v45.480p"
+            },
+            "1080p": {
+              "base": "kling.v45.1080p"
+            }
+          },
+          "draftUpgradePriceKey": "kling.v45.draft_upgrade.1080p"
+        }
+      }
+    },
+    {
+      "tool": "kling_img2video",
+      "engine": "kling",
+      "deployment": "fal-queue-v1",
+      "operation": "image",
+      "sceneInputs": {
+        "fpsField": null,
+        "frameAccurateCuts": false,
+        "timedImages": false,
+        "shotScopedReferences": false,
+        "frameAddressedNativeDialogue": false,
+        "openingImage": true,
+        "endingImage": true,
+        "sceneAudio": false
+      },
+      "sceneCutTiming": "action_beats",
+      "sceneWritingGuide": "Reference cast/object Elements as @Element1..7, additional images as @Image1..10, reference videos as @Video1..5, and unseen/voiceover voices as @Voice1..3 (visible speakers bind voice_id onto their @ElementN). Keep prompt and multiPrompt mutually exclusive.",
+      "promptReference": "skills/generate-cut-videos/references/prompt-kling.md",
+      "voice": {
+        "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
+        "postLipSync": false,
+        "lane": "none",
+        "dialogue": "refused",
+        "voiceReference": "unsupported",
+        "suppliedSpeech": "unsupported",
+        "exactAudioPreservation": false,
+        "review": "not_reviewed"
+      },
+      "pictureInputs": {
+        "*": {
+          "start": "first_frame",
+          "end": "last_frame",
+          "middleFrames": 8,
+          "slots": 10
+        },
+        "kling-4.0": {
+          "start": "first_frame",
+          "end": "last_frame",
+          "middleFrames": 8,
+          "slots": 10
+        },
+        "kling-4.5-preview": {
+          "start": "first_frame",
+          "end": "last_frame",
+          "slots": 2
+        }
+      },
+      "fields": [
+        "model",
+        "sourceImagePath",
+        "middleImagePaths",
+        "lastImagePath",
+        "prompt",
+        "multiPrompt",
+        "durationSeconds",
+        "resolution",
+        "hdr",
+        "outputPath",
+        "filename"
+      ],
+      "modelConstraints": {
+        "kling-4.0": {
+          "appId": "kling/v4",
+          "endpoints": {
+            "text": "kling/v4/text-to-video",
+            "image": "kling/v4/image-to-video",
+            "reference": "kling/v4/reference-to-video"
+          },
+          "operations": [
+            "text",
+            "image",
+            "reference"
+          ],
+          "resolutions": [
+            "720p",
+            "1080p",
+            "4k"
+          ],
+          "defaultResolution": "720p",
+          "hdrResolutions": [
+            "1080p",
+            "4k"
+          ],
+          "r2vResolutions": [
+            "720p",
+            "1080p",
+            "4k"
+          ],
+          "textAspectRatios": [
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "3:4",
+            "21:9"
+          ],
+          "referenceAspectRatios": [
+            "auto",
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "3:4",
+            "21:9"
+          ],
+          "defaultAspectRatio": "16:9",
+          "durationRange": [
+            3,
+            30
+          ],
+          "defaultDurationSeconds": 5,
+          "maxPromptChars": 26000,
+          "supportsMultiPrompt": true,
+          "multiPrompt": {
+            "maxShotPromptChars": 512,
+            "shotDurationRange": [
+              1,
+              30
+            ],
+            "defaultShotDuration": 5
+          },
+          "maxMiddleFrames": 8,
+          "maxTotalImages": 10,
+          "maxElements": 7,
+          "maxElementRefImages": 3,
+          "maxVideoElements": 3,
+          "elementVideoDurationRange": [
+            3,
+            8.05
+          ],
+          "maxReferenceVideos": 5,
+          "minReferenceVideoSeconds": 3,
+          "maxCombinedVideoSeconds": 30,
+          "maxVoices": 3,
+          "voiceReference": true,
+          "nativeAllDeliveries": true,
+          "voiceLimits": {
+            "text": 0,
+            "image": 0,
+            "reference": 3,
+            "draft_upgrade": 0
+          },
+          "imageBounds": {
+            "minPx": 300,
+            "maxBytes": 30000000,
+            "ratioRange": [
+              0.4,
+              2.5
+            ]
+          },
+          "videoBounds": {
+            "minPx": 700,
+            "maxPx": 4553,
+            "fpsRange": [
+              23.9,
+              60.05
+            ],
+            "maxBytes": 90000000
+          },
+          "priceKeys": {
+            "720p": {
+              "base": "kling.v4.720p",
+              "r2v": "kling.v4.r2v.720p"
+            },
+            "1080p": {
+              "base": "kling.v4.1080p",
+              "r2v": "kling.v4.r2v.1080p",
+              "hdr": "kling.v4.hdr.1080p"
+            },
+            "4k": {
+              "base": "kling.v4.4k",
+              "r2v": "kling.v4.r2v.4k",
+              "hdr": "kling.v4.hdr.4k"
+            }
+          }
+        },
+        "kling-4.5-preview": {
+          "appId": "kling/v4.5-preview",
+          "endpoints": {
+            "text": "kling/v4.5-preview/text-to-video",
+            "image": "kling/v4.5-preview/image-to-video",
+            "draft_upgrade": "kling/v4.5-preview/draft-to-video"
+          },
+          "operations": [
+            "text",
+            "image",
+            "draft_upgrade"
+          ],
+          "resolutions": [
+            "480p",
+            "1080p"
+          ],
+          "defaultResolution": "1080p",
+          "hdrResolutions": [],
+          "r2vResolutions": [],
+          "textAspectRatios": [
+            "auto",
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "3:4",
+            "21:9"
+          ],
+          "referenceAspectRatios": [],
+          "defaultAspectRatio": "16:9",
+          "durationRange": [
+            3,
+            45
+          ],
+          "defaultDurationSeconds": 10,
+          "maxPromptChars": 52000,
+          "weightedPromptCap": {
+            "englishLimit": 52000,
+            "otherLimit": 22000
+          },
+          "supportsMultiPrompt": false,
+          "maxMiddleFrames": 0,
+          "maxTotalImages": 2,
+          "maxElements": 0,
+          "maxElementRefImages": 0,
+          "maxVideoElements": 0,
+          "elementVideoDurationRange": [
+            3,
+            8.05
+          ],
+          "maxReferenceVideos": 0,
+          "minReferenceVideoSeconds": 3,
+          "maxCombinedVideoSeconds": 0,
+          "maxVoices": 0,
+          "voiceReference": false,
+          "nativeAllDeliveries": false,
+          "voiceLimits": {
+            "text": 0,
+            "image": 0,
+            "reference": 0,
+            "draft_upgrade": 0
+          },
+          "imageBounds": {
+            "minPx": 300,
+            "maxBytes": 30000000,
+            "ratioRange": [
+              0.4,
+              2.5
+            ]
+          },
+          "videoBounds": {
+            "minPx": 700,
+            "maxPx": 4553,
+            "fpsRange": [
+              23.9,
+              60.05
+            ],
+            "maxBytes": 90000000
+          },
+          "priceKeys": {
+            "480p": {
+              "base": "kling.v45.480p"
+            },
+            "1080p": {
+              "base": "kling.v45.1080p"
+            }
+          },
+          "draftUpgradePriceKey": "kling.v45.draft_upgrade.1080p"
+        }
+      }
+    },
+    {
+      "tool": "kling_reference",
+      "engine": "kling",
+      "deployment": "fal-queue-v1",
+      "operation": "reference",
+      "sceneInputs": {
+        "fpsField": null,
+        "frameAccurateCuts": false,
+        "timedImages": false,
+        "shotScopedReferences": false,
+        "frameAddressedNativeDialogue": false,
+        "openingImage": true,
+        "endingImage": true,
+        "sceneAudio": false
+      },
+      "sceneCutTiming": "action_beats",
+      "sceneWritingGuide": "Reference cast/object Elements as @Element1..7, additional images as @Image1..10, reference videos as @Video1..5, and unseen/voiceover voices as @Voice1..3 (visible speakers bind voice_id onto their @ElementN). Keep prompt and multiPrompt mutually exclusive.",
+      "promptReference": "skills/generate-cut-videos/references/prompt-kling.md",
+      "voice": {
+        "maxPinnedVoicesPerRender": {
+          "kling-4.0": 3,
+          "kling-4.5-preview": 0
+        },
+        "nativeAllDeliveries": true,
+        "postLipSync": false,
+        "lane": "reference",
+        "dialogue": "allowed",
+        "voiceReference": "supported",
+        "suppliedSpeech": "unsupported",
+        "exactAudioPreservation": false,
+        "review": "not_reviewed"
+      },
+      "pictureInputs": {
+        "*": {
+          "start": "first_frame",
+          "end": "last_frame",
+          "middleFrames": 8,
+          "slots": 10,
+          "elements": 7,
+          "videoElements": 3
+        },
+        "kling-4.0": {
+          "start": "first_frame",
+          "end": "last_frame",
+          "middleFrames": 8,
+          "slots": 10,
+          "elements": 7,
+          "videoElements": 3
+        }
+      },
+      "fields": [
+        "model",
+        "prompt",
+        "multiPrompt",
+        "sourceImagePath",
+        "middleImagePaths",
+        "lastImagePath",
+        "referenceImagePaths",
+        "referenceVideoPaths",
+        "elements",
+        "voiceIds",
+        "keepAudio",
+        "durationSeconds",
+        "resolution",
+        "aspectRatio",
+        "hdr",
+        "outputPath",
+        "filename"
+      ],
+      "modelConstraints": {
+        "kling-4.0": {
+          "appId": "kling/v4",
+          "endpoints": {
+            "text": "kling/v4/text-to-video",
+            "image": "kling/v4/image-to-video",
+            "reference": "kling/v4/reference-to-video"
+          },
+          "operations": [
+            "text",
+            "image",
+            "reference"
+          ],
+          "resolutions": [
+            "720p",
+            "1080p",
+            "4k"
+          ],
+          "defaultResolution": "720p",
+          "hdrResolutions": [
+            "1080p",
+            "4k"
+          ],
+          "r2vResolutions": [
+            "720p",
+            "1080p",
+            "4k"
+          ],
+          "textAspectRatios": [
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "3:4",
+            "21:9"
+          ],
+          "referenceAspectRatios": [
+            "auto",
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "3:4",
+            "21:9"
+          ],
+          "defaultAspectRatio": "16:9",
+          "durationRange": [
+            3,
+            30
+          ],
+          "defaultDurationSeconds": 5,
+          "maxPromptChars": 26000,
+          "supportsMultiPrompt": true,
+          "multiPrompt": {
+            "maxShotPromptChars": 512,
+            "shotDurationRange": [
+              1,
+              30
+            ],
+            "defaultShotDuration": 5
+          },
+          "maxMiddleFrames": 8,
+          "maxTotalImages": 10,
+          "maxElements": 7,
+          "maxElementRefImages": 3,
+          "maxVideoElements": 3,
+          "elementVideoDurationRange": [
+            3,
+            8.05
+          ],
+          "maxReferenceVideos": 5,
+          "minReferenceVideoSeconds": 3,
+          "maxCombinedVideoSeconds": 30,
+          "maxVoices": 3,
+          "voiceReference": true,
+          "nativeAllDeliveries": true,
+          "voiceLimits": {
+            "text": 0,
+            "image": 0,
+            "reference": 3,
+            "draft_upgrade": 0
+          },
+          "imageBounds": {
+            "minPx": 300,
+            "maxBytes": 30000000,
+            "ratioRange": [
+              0.4,
+              2.5
+            ]
+          },
+          "videoBounds": {
+            "minPx": 700,
+            "maxPx": 4553,
+            "fpsRange": [
+              23.9,
+              60.05
+            ],
+            "maxBytes": 90000000
+          },
+          "priceKeys": {
+            "720p": {
+              "base": "kling.v4.720p",
+              "r2v": "kling.v4.r2v.720p"
+            },
+            "1080p": {
+              "base": "kling.v4.1080p",
+              "r2v": "kling.v4.r2v.1080p",
+              "hdr": "kling.v4.hdr.1080p"
+            },
+            "4k": {
+              "base": "kling.v4.4k",
+              "r2v": "kling.v4.r2v.4k",
+              "hdr": "kling.v4.hdr.4k"
+            }
+          }
+        },
+        "kling-4.5-preview": {
+          "appId": "kling/v4.5-preview",
+          "endpoints": {
+            "text": "kling/v4.5-preview/text-to-video",
+            "image": "kling/v4.5-preview/image-to-video",
+            "draft_upgrade": "kling/v4.5-preview/draft-to-video"
+          },
+          "operations": [
+            "text",
+            "image",
+            "draft_upgrade"
+          ],
+          "resolutions": [
+            "480p",
+            "1080p"
+          ],
+          "defaultResolution": "1080p",
+          "hdrResolutions": [],
+          "r2vResolutions": [],
+          "textAspectRatios": [
+            "auto",
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "3:4",
+            "21:9"
+          ],
+          "referenceAspectRatios": [],
+          "defaultAspectRatio": "16:9",
+          "durationRange": [
+            3,
+            45
+          ],
+          "defaultDurationSeconds": 10,
+          "maxPromptChars": 52000,
+          "weightedPromptCap": {
+            "englishLimit": 52000,
+            "otherLimit": 22000
+          },
+          "supportsMultiPrompt": false,
+          "maxMiddleFrames": 0,
+          "maxTotalImages": 2,
+          "maxElements": 0,
+          "maxElementRefImages": 0,
+          "maxVideoElements": 0,
+          "elementVideoDurationRange": [
+            3,
+            8.05
+          ],
+          "maxReferenceVideos": 0,
+          "minReferenceVideoSeconds": 3,
+          "maxCombinedVideoSeconds": 0,
+          "maxVoices": 0,
+          "voiceReference": false,
+          "nativeAllDeliveries": false,
+          "voiceLimits": {
+            "text": 0,
+            "image": 0,
+            "reference": 0,
+            "draft_upgrade": 0
+          },
+          "imageBounds": {
+            "minPx": 300,
+            "maxBytes": 30000000,
+            "ratioRange": [
+              0.4,
+              2.5
+            ]
+          },
+          "videoBounds": {
+            "minPx": 700,
+            "maxPx": 4553,
+            "fpsRange": [
+              23.9,
+              60.05
+            ],
+            "maxBytes": 90000000
+          },
+          "priceKeys": {
+            "480p": {
+              "base": "kling.v45.480p"
+            },
+            "1080p": {
+              "base": "kling.v45.1080p"
+            }
+          },
+          "draftUpgradePriceKey": "kling.v45.draft_upgrade.1080p"
+        }
+      }
+    },
+    {
+      "tool": "kling_draft_upgrade",
+      "engine": "kling",
+      "deployment": "fal-queue-v1",
+      "operation": "draft_upgrade",
+      "sceneInputs": {
+        "fpsField": null,
+        "frameAccurateCuts": false,
+        "timedImages": false,
+        "shotScopedReferences": false,
+        "frameAddressedNativeDialogue": false,
+        "openingImage": false,
+        "endingImage": false,
+        "sceneAudio": false
+      },
+      "sceneCutTiming": "action_beats",
+      "sceneWritingGuide": "Reference cast/object Elements as @Element1..7, additional images as @Image1..10, reference videos as @Video1..5, and unseen/voiceover voices as @Voice1..3 (visible speakers bind voice_id onto their @ElementN). Keep prompt and multiPrompt mutually exclusive.",
+      "promptReference": "skills/generate-cut-videos/references/prompt-kling.md",
+      "voice": {
+        "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
+        "postLipSync": false,
+        "lane": "none",
+        "dialogue": "refused",
+        "voiceReference": "unsupported",
+        "suppliedSpeech": "unsupported",
+        "exactAudioPreservation": false,
+        "review": "not_reviewed"
+      },
+      "fields": [
+        "model",
+        "draftId",
+        "outputPath",
+        "filename"
+      ],
+      "modelConstraints": {
+        "kling-4.0": {
+          "appId": "kling/v4",
+          "endpoints": {
+            "text": "kling/v4/text-to-video",
+            "image": "kling/v4/image-to-video",
+            "reference": "kling/v4/reference-to-video"
+          },
+          "operations": [
+            "text",
+            "image",
+            "reference"
+          ],
+          "resolutions": [
+            "720p",
+            "1080p",
+            "4k"
+          ],
+          "defaultResolution": "720p",
+          "hdrResolutions": [
+            "1080p",
+            "4k"
+          ],
+          "r2vResolutions": [
+            "720p",
+            "1080p",
+            "4k"
+          ],
+          "textAspectRatios": [
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "3:4",
+            "21:9"
+          ],
+          "referenceAspectRatios": [
+            "auto",
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "3:4",
+            "21:9"
+          ],
+          "defaultAspectRatio": "16:9",
+          "durationRange": [
+            3,
+            30
+          ],
+          "defaultDurationSeconds": 5,
+          "maxPromptChars": 26000,
+          "supportsMultiPrompt": true,
+          "multiPrompt": {
+            "maxShotPromptChars": 512,
+            "shotDurationRange": [
+              1,
+              30
+            ],
+            "defaultShotDuration": 5
+          },
+          "maxMiddleFrames": 8,
+          "maxTotalImages": 10,
+          "maxElements": 7,
+          "maxElementRefImages": 3,
+          "maxVideoElements": 3,
+          "elementVideoDurationRange": [
+            3,
+            8.05
+          ],
+          "maxReferenceVideos": 5,
+          "minReferenceVideoSeconds": 3,
+          "maxCombinedVideoSeconds": 30,
+          "maxVoices": 3,
+          "voiceReference": true,
+          "nativeAllDeliveries": true,
+          "voiceLimits": {
+            "text": 0,
+            "image": 0,
+            "reference": 3,
+            "draft_upgrade": 0
+          },
+          "imageBounds": {
+            "minPx": 300,
+            "maxBytes": 30000000,
+            "ratioRange": [
+              0.4,
+              2.5
+            ]
+          },
+          "videoBounds": {
+            "minPx": 700,
+            "maxPx": 4553,
+            "fpsRange": [
+              23.9,
+              60.05
+            ],
+            "maxBytes": 90000000
+          },
+          "priceKeys": {
+            "720p": {
+              "base": "kling.v4.720p",
+              "r2v": "kling.v4.r2v.720p"
+            },
+            "1080p": {
+              "base": "kling.v4.1080p",
+              "r2v": "kling.v4.r2v.1080p",
+              "hdr": "kling.v4.hdr.1080p"
+            },
+            "4k": {
+              "base": "kling.v4.4k",
+              "r2v": "kling.v4.r2v.4k",
+              "hdr": "kling.v4.hdr.4k"
+            }
+          }
+        },
+        "kling-4.5-preview": {
+          "appId": "kling/v4.5-preview",
+          "endpoints": {
+            "text": "kling/v4.5-preview/text-to-video",
+            "image": "kling/v4.5-preview/image-to-video",
+            "draft_upgrade": "kling/v4.5-preview/draft-to-video"
+          },
+          "operations": [
+            "text",
+            "image",
+            "draft_upgrade"
+          ],
+          "resolutions": [
+            "480p",
+            "1080p"
+          ],
+          "defaultResolution": "1080p",
+          "hdrResolutions": [],
+          "r2vResolutions": [],
+          "textAspectRatios": [
+            "auto",
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:3",
+            "3:4",
+            "21:9"
+          ],
+          "referenceAspectRatios": [],
+          "defaultAspectRatio": "16:9",
+          "durationRange": [
+            3,
+            45
+          ],
+          "defaultDurationSeconds": 10,
+          "maxPromptChars": 52000,
+          "weightedPromptCap": {
+            "englishLimit": 52000,
+            "otherLimit": 22000
+          },
+          "supportsMultiPrompt": false,
+          "maxMiddleFrames": 0,
+          "maxTotalImages": 2,
+          "maxElements": 0,
+          "maxElementRefImages": 0,
+          "maxVideoElements": 0,
+          "elementVideoDurationRange": [
+            3,
+            8.05
+          ],
+          "maxReferenceVideos": 0,
+          "minReferenceVideoSeconds": 3,
+          "maxCombinedVideoSeconds": 0,
+          "maxVoices": 0,
+          "voiceReference": false,
+          "nativeAllDeliveries": false,
+          "voiceLimits": {
+            "text": 0,
+            "image": 0,
+            "reference": 0,
+            "draft_upgrade": 0
+          },
+          "imageBounds": {
+            "minPx": 300,
+            "maxBytes": 30000000,
+            "ratioRange": [
+              0.4,
+              2.5
+            ]
+          },
+          "videoBounds": {
+            "minPx": 700,
+            "maxPx": 4553,
+            "fpsRange": [
+              23.9,
+              60.05
+            ],
+            "maxBytes": 90000000
+          },
+          "priceKeys": {
+            "480p": {
+              "base": "kling.v45.480p"
+            },
+            "1080p": {
+              "base": "kling.v45.1080p"
+            }
+          },
+          "draftUpgradePriceKey": "kling.v45.draft_upgrade.1080p"
+        }
+      }
+    },
+    {
       "tool": "minimax_img2video",
       "engine": "minimax",
       "deployment": "minimax-open-platform-v2",
@@ -3876,6 +5604,7 @@
       "promptReference": "skills/generate-cut-videos/references/prompt-h3.md",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "none",
         "dialogue": "refused",
@@ -3931,6 +5660,7 @@
       "promptReference": "skills/generate-cut-videos/references/prompt-h3.md",
       "voice": {
         "maxPinnedVoicesPerRender": 3,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "reference",
         "dialogue": "allowed",
@@ -3986,6 +5716,7 @@
       "sceneWritingGuide": "Use a contained location and action. Anchor each speaking face and voice, describe restrained camera movement and place dialogue next to the speaker.",
       "voice": {
         "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "none",
         "dialogue": "refused",
@@ -4037,6 +5768,7 @@
       "sceneWritingGuide": "Use a contained location and action. Anchor each speaking face and voice, describe restrained camera movement and place dialogue next to the speaker.",
       "voice": {
         "maxPinnedVoicesPerRender": 3,
+        "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "reference",
         "dialogue": "allowed",

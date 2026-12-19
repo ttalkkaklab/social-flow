@@ -39,9 +39,13 @@ function directionSupport(voice, acting) {
   const supported=!stylePrompt || (['astra-genai','mlx-audio'].includes(voice?.engine) && stylePrompt.length<=2000) || (voice?.engine==='gemini' && (!gemini38 || stylePrompt.length<=500));
   return {stylePrompt,supported,warnings:supported?[]:[gemini38?'Resolved acting exceeds the Gemini 3.8 turn style limit of 500 characters; shorten it before generation.':`The selected ${voice?.engine} adapter cannot carry free-text acting direction; review delivery or explicitly choose a capable adapter.`]};
 }
-// Omit absent acting to retain revisions of existing episodes byte-for-byte.
+// Omit absent acting and voiceoverKind to retain revisions of existing episodes byte-for-byte.
 function speechRevisionPayload(line, voice) {
-  return {tts:line.tts,sub:line.sub,speaker:line.speaker,delivery:line.delivery,voice,...(line.acting!=null?{acting:line.acting}:{})};
+  return {
+    tts:line.tts, sub:line.sub, speaker:line.speaker, delivery:line.delivery, voice,
+    ...(line.voiceoverKind !== undefined ? {voiceoverKind:line.voiceoverKind} : {}),
+    ...(line.acting!=null?{acting:line.acting}:{}),
+  };
 }
 // A native-speech line has no audio to measure before its clip exists. Fitted on 150 MSR clips
 // that had room to spare (2026-11-16): 4.5 Hangul syllables a second, 0.35 s for each pause

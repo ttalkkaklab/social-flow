@@ -103,7 +103,7 @@ fi
 for ((i = 0; i < N; i++)); do
   CDIM=$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0:s=x "${CLIPS[i]}")
   if [ "$CDIM" != "$VDIM" ]; then
-    say "⚠ $(basename "${CLIPS[i]}") 가 ${CDIM} — 본편 ${VDIM} 과 다르다. concat 은 에러 없이 붙이고 그 구간만 다른 화면비가 된다"
+    say "⚠ $(basename "${CLIPS[i]}") is ${CDIM} — differs from main reel ${VDIM}. concat will join without error and only that segment will have a different aspect ratio"
     DIMBAD=1
   fi
 done

@@ -1,3 +1,4 @@
+import { saveIntents, requireDirection, missingDirections, intentMessage } from './viewer-intent.js';
 import { readMusicMetadata } from './music-media.js';
 import { applyIntentSize } from './shot-size.js';
 import { landingSchema, checkContinuousPrompt, bindShotDraft, boundaryBeforeSchema, checkSourceCoverage, sourceSpeechSchema, checkShotRun, shotComposition, compositionPreview, momentIdsSchema, momentsSchema, withMomentGuides } from './shot-composition.js';
@@ -18,7 +19,7 @@ import { imageContext } from './image-routing.js';
 import { readImageState } from './image-state.js';
 import { nonEnglishOutsideQuotes } from './prompt-language.js';
 import { speakerBindingSchema } from './video-voice.js';
-import { bindDraftCamera, microSetup, resolvedDirection, expressionWords } from './video-prompt.js';
+import { bearingWords, shotVisualDirection, bindDraftCamera, microSetup, resolvedDirection, expressionWords } from './video-prompt.js';
 import { microCameraWording } from './scene-prompt-profile.js';
 import { microGuide } from './camera-guide.js';
 import { hookFactorsContract, hookFactorsSchema, openingWitnessSchema, placedJoinAudio, readOpeningReviewSummary } from './opening-review.js';
@@ -233,13 +234,13 @@ export const sceneSchema = z
     referenceSplitFrom: z.number().int().positive().optional().describe('Original scene number of a GenAI character-reference split'),
     locationId: nonEmpty.optional(),
     place: z.string().optional().describe('One place — the slugline location'),
-    time: z.string().optional().describe('One continuous stretch of time — 낮 · 밤 · 새벽 · 10년 뒤'),
+    time: z.string().optional().describe('One continuous stretch of time — day · night · dawn · 10 years later'),
     timeCue: nonEmpty.optional().describe('What the viewer sees or hears that tells them the time moved since the scene before'),
     event: z.string().optional().describe('The one thing that happens in this scene'),
     charge: z.record(z.unknown()).optional(),
     turn: z.string().optional().describe('What flipped between the open and the close'),
     summary: z.string().optional().describe("The scene's story in one sentence; the storyboard scene header shows it"),
-    out: nonEmpty.optional().describe('The sentence the scene goes out on — the one that forces a 그런데 or 그래서 into the next scene'),
+    out: nonEmpty.optional().describe('The sentence the scene goes out on — the one that forces a "but" or "therefore" into the next scene'),
     music: z.object({ decision: z.enum(['score', 'native', 'none']), reason: nonEmpty, span: nonEmpty.optional(), spans: z.array(nonEmpty).optional() }).strict().optional()
         .describe('The music decision story_music records: score (with its $timeline span id), native H3 music or none, and why'),
     speakers: sceneSpeakersSchema.optional(),
@@ -273,7 +274,11 @@ export const structureSchema = z
 })
     .strict();
 const coverageSchema = z.object({
-    azimuth: z.number().finite().optional().describe('Horizontal camera bearing, 0–180° inside the selected side of the axis'),
+    viewDescription: nonEmpty.optional().describe('English camera placement, foreground and readable faces for the intended viewer response'),
+    angleReason: nonEmpty.optional().describe('Why this viewpoint serves shot.feel and reveals shot.info'),
+    referenceUse: z.enum(['composition', 'continuity']).optional().describe('Use continuity for wardrobe and setting when the reference comes from a different setup'),
+    referenceAzimuth: z.number().min(0).max(180).optional(),
+    azimuth: z.number().min(0).max(180).optional().describe('Horizontal camera bearing, 0–180° inside the selected side of the axis'),
     action: z.string().trim().min(1).optional().describe('Visible action that carries this cut when no 30° or two-step change is used'),
 }).passthrough();
 const lineCrossingSchema = z.object({
@@ -372,6 +377,7 @@ export const shotSchema = z
         techniques: techniqueSelectionSchema.optional(),
         backgroundAction: backgroundAction.optional(),
         cameraWork: shotCameraWorkSchema.optional().describe('On a shot-video board, the camera work of this one camera run, written with shot_icons move.'),
+        intentKey: z.string().optional(), directedFor: z.string().optional(),
         feel: z.string().optional(),
         landing: landingSchema.optional(),
         size: z.string().optional(),
@@ -720,13 +726,13 @@ export function promptHolder(before, after, sceneNo, part) {
     const holder = part && part !== 'A' ? scene.parts?.[part.charCodeAt(0) - 66] : scene;
     return { scene, cards, holder, prior: holder && 'from' in holder ? previous?.parts?.find(p => p.from === holder.from) : previous };
 }
-export function bindScenePrompt(scene, cards, plan, prompt, legacyPace = false) {
+export function bindScenePrompt(scene, cards, plan, prompt, legacyPace = false, localized = false) {
     if (plan.issue)
         throw new Error(plan.issue);
     const authored = cards.some(c => c.moments?.some(m => m.actionCue));
     const draft = actionExchanges().bindActionLead(scene, prompt, legacyPace, authored, cards);
     const bound = sceneVideoDirectionSchema.shape.prompt.unwrap().parse(bindDraftCamera(draft, plan.shots));
-    assertCameraPrompt(scene, cards, bound, plan.part);
+    assertCameraPrompt(scene, cards, bound, plan.part, localized);
     if (cards.length === 1 && cards[0].moments?.length)
         checkContinuousPrompt(bound, (cards[0].narration ?? []).map(line => line.tts ?? ''));
     return bound;
@@ -1876,6 +1882,7 @@ export function applyPatch(win, patch, opts = {}) {
     if (win.STORY?.authoring === 'story-first' && next.STORY?.authoring !== 'story-first')
         findings.push({ level: 'bad', where: 'STORY', what: 'story_order: STORY.authoring "story-first" stays on a board started with story_sequence' });
     findings.push(...validateShots(shots));
+    findings.push(...saveIntents(win, next));
     if (opts.referenceDirectory && !findings.some(f => f.level === 'bad')) {
         const { splitReferenceScenes } = loadFromHere(join(REFERENCES_DIR, 'split-reference-scenes.js'));
         findings.push(...splitReferenceScenes(next, win, opts.referenceDirectory, patch.splitReferenceScenes));
@@ -2507,7 +2514,7 @@ function shotDirectionPatch(old, changes, moments, guides) {
         if (conflicts.length)
             throw new Error('shot_framing_conflict: ' + old?.id + ' ' + conflicts.join('. '));
     }
-    if (opening && !view && !changes.size && changes.why !== null)
+    if (opening && !view && !changes.size && changes.why !== null && (moments || guides))
         applyIntentSize(shot, old, opening, frames);
     return { shot };
 }
@@ -3899,7 +3906,7 @@ export function writeShotIcons(args) {
             const { framing: _framing, rear: _rear, pov: _pov, ...camera } = (visual.camera ?? {});
             visual.camera = { ...camera, view };
             const previousSubject = camera.view?.subject;
-            if (!plan.info || plan.info === previousSubject)
+            if (!plan.intentKey && (!plan.info || plan.info === previousSubject))
                 plan.info = view.subject;
         }
         for (const [key, value] of Object.entries({ feel, info, why, landing })) {
@@ -3911,7 +3918,7 @@ export function writeShotIcons(args) {
         const opening = visual.camera?.view;
         if (size || view || why !== undefined)
             delete plan.autoSize;
-        if (!size && !opening && why !== null && (feel !== undefined || info !== undefined))
+        if (!size && !opening && why !== null && feel === shots[index].shot?.feel && info === shots[index].shot?.info && feel && info)
             applyIntentSize(plan, shots[index], shots[index].moments?.[0]?.visible, shots[index].visual?.guideFrames);
         if ((size || view) && typeof plan.size === 'string' && opening) {
             const views = shotViewContract();
@@ -4457,6 +4464,7 @@ export function shotImageRequest(args) {
     locationContract().requireStoryboardPreviz(win, dirname(scenesPath(args.path)), card.scene);
     if (args.guideFrame && (args.role || args.frame === 'end' || args.editExisting || args.reframe || args.sourceCrop || args.faceCharacter || args.preserve))
         throw new Error('shot_image_guide_scope: select a guideFrame by itself to compose a version from the current references');
+    requireDirection(win, [card]);
     const guide = args.guideFrame ? card.visual?.guideFrames?.[args.guideFrame - 1] : undefined;
     if (args.guideFrame && !guide)
         throw new Error('shot_image_guide_missing: select a planned guideFrame on this shot');
@@ -4931,10 +4939,13 @@ function buildShotImageRequest(args, win) {
     // Packed references bypass the painted opening. Retain the selected camera's
     // own projection in both forms and never use opening positions at a waypoint.
     const screenLayout = args.frame === 'start' && composition.length && (!args.guideFrame || set?.guideImage) ? set?.screenLayout : '';
-    const prompt = painted ? [painted.prompt, set?.setLandmarks].filter(Boolean).join(' ') : [args.guideFrame ? 'Compose the selected storyboard guide. Use its described instant, viewpoint, crop and pose.'
+    const openingView = args.frame === 'start' && !args.guideFrame && shot.shot?.coverage?.azimuth !== undefined
+        ? shotVisualDirection(shot) : undefined;
+    const placement = openingView ? [openingView.framing, bearingWords(shot.shot?.coverage), openingView.depthWords].filter(Boolean).join(' ') : '';
+    const prompt = painted ? [placement, painted.prompt, set?.setLandmarks].filter(Boolean).join(' ') : [args.guideFrame ? 'Compose the selected storyboard guide. Use its described instant, viewpoint, crop and pose.'
             : args.frame === 'start' && view ? `Create one opening image with this required crop: ${view.crop}.` : ordered.length ? 'Compose one picture from these images.' : '', roles, args.guideFrame ? '' : lock,
         packTail ? `Image ${CODEX_IMAGE_REFERENCE_LIMIT} is a reference sheet. Read the individual panels by row and column. The final output is one unified shot image.` : '',
-        layoutWords, screenLayout, research, heightSentence(win, figures), heads.text, ...outfits,
+        placement, layoutWords, screenLayout, research, heightSentence(win, figures), heads.text, ...outfits,
         drawnSeen.length ? `Also in this frame, without a line: ${drawnSeen.join(' and ')}, ${ordered.some((ref) => ref.role === 'bystander') ? 'drawn from the reference images that name them' : 'drawn as described below'} and placed as the description below says.` : '',
         extras && subjectsAtMark?.length !== 0 ? `Unnamed people in the frame, drawn without a reference: ${extras.replace(/[.\s]+$/, '')}.` : '',
         view ? 'Character panels identify the subject; include only the body regions named by the crop. A face reference does not require a face in the output.' : '',
@@ -5428,6 +5439,8 @@ export function checkStoryboard(args) {
         seen.add(key);
         return true;
     });
+    for (const shot of missingDirections(win, win.SCENES ?? []))
+        structure.push({ level: args.draft ? 'warn' : 'bad', where: String(shot.id), code: 'viewer_intent_required', what: intentMessage });
     // One sentence standing as the same reason on several shots is a copy, whatever field it sits in.
     for (const copy of shotDirection().copiedReasons(win.SCENES ?? []))
         structure.push({ level: 'warn', where: 'reasons', what: `the same ${copy.field} stands on ${copy.shots.length} shots (${copy.shots.join(', ')}): "${copy.text.slice(0, 80)}"` });

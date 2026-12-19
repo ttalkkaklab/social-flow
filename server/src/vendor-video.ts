@@ -48,6 +48,7 @@ export type VendorPoll = { state: 'running' } | { state: 'failed'; error: string
   | { state: 'done'; bytes: Buffer; meta?: Record<string, unknown> };
 export interface VendorJob {
   vendor: string;
+  appId?: string;
   submit(): Promise<string>;
   poll(id: string): Promise<VendorPoll>;
   outputPath: string;
@@ -74,7 +75,7 @@ export async function runVendorJob(job: VendorJob): Promise<VendorResult> {
     return { success: false, error: `${job.vendor} submission failed: ${error instanceof Error ? error.message : String(error)}`,
       terminal: error instanceof VendorHttpError && error.terminal };
   }
-  recordVideoSubmission(id);
+  recordVideoSubmission(id, job.appId ? { appId: job.appId } : undefined);
   const maxPolls = job.maxPolls ?? 180, interval = job.intervalMs ?? 10_000;
   let retried = false;
   for (let poll = 1; poll <= maxPolls; poll += 1) {

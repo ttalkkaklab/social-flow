@@ -1,3 +1,4 @@
+import {intentKey} from '../dist/viewer-intent.js';
 import action from '../../skills/storyboard/references/action-exchanges.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,7 +7,8 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync,
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { prepareFlow, sizeFlowFixture } from '../dist/flow-prepare.js';
-import { withMomentGuides } from '../dist/shot-composition.js';
+import { shotAssignment, withMomentGuides } from '../dist/shot-composition.js';
+import { guideImageBasis, sceneImageDirection, startImageBasis } from '../dist/shot-image-basis.js';
 import { serializeBoard } from '../dist/storyboard.js';
 import { ROUTES } from '../dist/handlers.js';
 import { TOOLS } from '../dist/tools.js';
@@ -31,6 +33,9 @@ function fixture(t) {
     boundaryBefore:{kind:'scene_start',reason:'Establish the case.'},
     moments:states.map((visible,i)=>({id:'m'+i,beatKey:'case',visible,pictureNeed:i?'none':'opening'})),
     videoDirection:{prompt:'Hold a tight insert. One soft click.'}});
+  shot.shot.feel='Suspense';
+  shot.shot.info='The first small movement gives away the outcome.';
+  shot.shot.directedFor=shot.shot.intentKey=intentKey(shot,scene);
   const board = {STORY:{shotVideoVersion:2,language:'en'},STRUCTURE:{scenes:[scene]},SCENES:[shot]};
   writeFileSync(join(dir,'start.png'),image);
   const save = ()=>writeFileSync(file,serializeBoard(board));
@@ -189,4 +194,65 @@ test('prepareFlow reports required non-voiceOnly episode cast for Flow character
   assert.deepEqual(report.requiredCharacters,[{owner:'mina',slot:'mina.face',face:sha(image)}]);
   assert.ok(report.blockers.includes('character_registration_required'));
   assert.ok(report.requires.includes('character_registration'));
+});
+
+test('a conflicting opening crop blocks Flow and localized turn cues survive inspection',t=>{
+  const {shot,run}=fixture(t);
+  shot.shot.size='ms';
+  shot.videoDirection.prompt='Chest up, hold on the sailor.';
+  assert.ok(run().blockers.includes('shot_framing_conflict'));
+  shot.videoDirection.prompt='Mina speaks in the voice of {mina.voice}: "Đợi nhé."';
+  shot.narration=[{speaker:'mina',tts:'Đợi nhé.',delivery:'on_screen',acting:{direction:'작게 속삭인다.',visual:'She lowers her eyes.'}}];
+  const unit=run();
+  assert.ok(!unit.blockers.includes('video_prompt_language'));
+  assert.match(unit.prompt.rendered,/She lowers her eyes. 작게 속삭인다.\nMina speaks/);
+  assert.equal(unit.prompt.rendered.split('Đợi nhé.').length,2);
+});
+
+test('prepareFlow blocks stale angle-dependent opening, guide and prompt evidence while legacy replay stays recoverable', t=>{
+  const {dir,shot,board,args,save,run} = fixture(t);
+  board.FORMAT='9x16';
+  shot.shot.render={mode:'generated_video'};
+  shot.shot.angle='eye';
+  shot.moments[1].pictureNeed='required';
+  writeFileSync(join(dir,'guide.png'),image);
+  const openingGuide=shot.visual.guideFrames[0];
+  openingGuide.path='start.png';
+  openingGuide.sha256=sha(image);
+  const midGuide={id:'m1',momentIds:['m1'],triggers:['continuity'],picture:shot.moments[1].visible,required:true,path:'guide.png',sha256:sha(image)};
+  shot.visual.guideFrames.push(midGuide);
+  openingGuide.basis=guideImageBasis(shot,openingGuide,board);
+  midGuide.basis=guideImageBasis(shot,midGuide,board);
+  shot.pictureSources={shot_reference:{image:'start.png',opening:shot.moments[0].visible,basis:startImageBasis(shot,board.FORMAT,sceneImageDirection(board,shot))}};
+  shot.videoPromptBasis=shotAssignment(board,1,'s0001');
+  const fresh=run();
+  for (const b of ['shot_image_stale','moment_image_stale','shot_prompt_stale'])
+    assert.ok(!fresh.blockers.includes(b),b);
+
+  // Change only angle with unchanged image bytes and unchanged saved prompt.
+  shot.shot.angle='high';
+  save();
+  const stale=prepareFlow(args).units[0];
+  assert.ok(stale.blockers.includes('shot_image_stale'));
+  assert.ok(stale.blockers.includes('moment_image_stale'));
+  assert.ok(stale.blockers.includes('shot_prompt_stale'));
+
+  // Historical recovery (legacy=true) does not inject these blockers into older signed manifests.
+  const recovered=prepareFlow(args,false,true,true,true).units[0];
+  for (const b of ['shot_image_stale','moment_image_stale','shot_prompt_stale'])
+    assert.ok(!recovered.blockers.includes(b),b);
+});
+
+test('Flow checks reference framing and includes the horizontal bearing in the actual draft', t=>{
+  const {shot,run}=fixture(t);
+  shot.shot.coverage={azimuth:145,referenceAzimuth:35,referenceUse:'composition',
+    viewDescription:'Look across the latch.',angleReason:'Reveal the gap.'};
+  assert.ok(run().blockers.includes('shot_reference_angle_conflict'));
+  shot.shot.coverage.referenceUse='continuity';
+  const result=run();
+  assert.equal(result.prompt.continuityOnly,true);
+  assert.match(result.prompt.rendered,/Horizontal camera bearing 145 degrees/);
+  assert.ok(!result.blockers.includes('shot_reference_angle_conflict'));
+  shot.videoDirection.prompt+=' From 34 degrees nearer his front. From 34 degrees closer to profile.';
+  assert.ok(run().blockers.includes('shot_azimuth_conflict'));
 });

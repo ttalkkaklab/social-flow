@@ -91,7 +91,7 @@ All 81 dated owner/user directives previously stored inline in `CLAUDE.md` (119.
 | 1308 | Branch strategy | `keep_in_root` | [CLAUDE.md](../../CLAUDE.md#branch-strategy) |
 | 1318 | Commits and secrets | `keep_in_root` | [CLAUDE.md](../../CLAUDE.md#commits-and-secrets) |
 | 1332 | Multi-session caution | `keep_in_root` | [CLAUDE.md](../../CLAUDE.md#multi-session-caution) |
-| 1338 | 워크트리 경로 | `keep_in_root` | [CLAUDE.md](../../CLAUDE.md#워크트리-경로) |
+| 1338 | Worktree path | `keep_in_root` | [CLAUDE.md](../../CLAUDE.md#worktree-path) |
 | 1342 | Scene video generation — owner directive, 2026-11-21 | `moved_tracked` | [storyboard-and-shot-video.md](storyboard-and-shot-video.md#scene-video-generation-owner-directive-2026-11-21) |
 | 1346 | Scene production — owner directive, 2026-11-23 | `moved_tracked` | [storyboard-and-shot-video.md](storyboard-and-shot-video.md#scene-production-owner-directive-2026-11-23) |
 | 1361 | Scenes by story, parts by model call (user directive, 2026-12-03) | `moved_tracked` | [storyboard-and-shot-video.md](storyboard-and-shot-video.md#scenes-by-story-parts-by-model-call-user-directive-2026-12-03) |

@@ -2,11 +2,11 @@
 export interface ScenePromptProfile {
   writer?: SceneWriter;
   cutTiming: 'cut_order' | 'action_beats';
-  referenceLabels: 'indexed' | 'at_indexed' | 'at_compact' | 'picture_audio_tags' | 'reference_indexed';
+  referenceLabels: 'indexed' | 'at_indexed' | 'at_compact' | 'kling_compact' | 'picture_audio_tags' | 'reference_indexed';
   allowsGeneratedVoice: boolean;
 }
 
-type SceneWriter = 'ltx' | 'msr' | 'recorded' | 'hostedH3' | 'fastH3' | 'gatewayH3' | 'veo' | 'omni' | 'seedance' | 'heygen' | 'muse';
+type SceneWriter = 'ltx' | 'msr' | 'recorded' | 'hostedH3' | 'fastH3' | 'gatewayH3' | 'veo' | 'omni' | 'seedance' | 'heygen' | 'muse' | 'wan' | 'kling';
 
 const authoring: Record<SceneWriter, string> = {
   ltx: 'Write one present-tense scene. Establish blocking, then describe each change of view and the visible state at the cut.',
@@ -20,6 +20,8 @@ const authoring: Record<SceneWriter, string> = {
   seedance: 'Give each numbered asset a role. Advance the scene in action beats and describe what changes at each transition. Use the reference labels of the selected model version.',
   heygen: 'Use a contained location and action. Anchor each speaking face and voice, describe restrained camera movement and place dialogue next to the speaker.',
   muse: 'Introduce each subject with Name from @ImageN and bind each speaker with Name from @ImageN speaks with the voice of @AudioM and says, "…". Omit vocal timbre adjectives when an @AudioM sample is attached. End with a brief References list; refer to previous_video as "the previous video".',
+  wan: 'Identify each subject with Image N, motion/source clips with Video N (on wan_edit and wan_extend, sourceVideoPath is Video 1 and extra videos start at Video 2), and voice references with Audio N. Place dialogue in quotes attributed to its speaker and describe diegetic sound or silence.',
+  kling: 'Reference cast/object Elements as @Element1..7, additional images as @Image1..10, reference videos as @Video1..5, and unseen/voiceover voices as @Voice1..3 (visible speakers bind voice_id onto their @ElementN). Keep prompt and multiPrompt mutually exclusive.',
 };
 
 export function sceneWritingGuide(profile: Readonly<ScenePromptProfile>): string {
@@ -45,7 +47,7 @@ export interface ReferenceCounts { people?: number; assets?: number; voices?: nu
 
 const PAGES = 'skills/generate-cut-videos/references/';
 const pages: Partial<Record<SceneWriter, string>> = {
-  omni: 'prompt-gemini-omni.md', hostedH3: 'prompt-h3.md', fastH3: 'prompt-h3.md', gatewayH3: 'prompt-h3.md', msr: 'prompt-ltx-msr.md', seedance: 'prompt-seedance.md', muse: 'prompt-muse.md',
+  omni: 'prompt-gemini-omni.md', hostedH3: 'prompt-h3.md', fastH3: 'prompt-h3.md', gatewayH3: 'prompt-h3.md', msr: 'prompt-ltx-msr.md', seedance: 'prompt-seedance.md', muse: 'prompt-muse.md', wan: 'prompt-wan.md', kling: 'prompt-kling.md',
 };
 // Figures and their sources: docs/research/2026-11-25-reference-limits.
 const seedance20: RecommendedRanges = {people: 4, assets: 5, source: 'Dreamina Seedance 2.0 series prompt guide'};
@@ -108,6 +110,8 @@ const veo = {...ordered, writer: 'veo', cutTiming: 'action_beats', allowsGenerat
 const omni = {...ordered, writer:'omni', cutTiming:'action_beats', allowsGeneratedVoice:true} as const;
 const seedance = {...ordered, writer: 'seedance', cutTiming: 'action_beats'} as const;
 const muse = {...ordered, writer: 'muse', cutTiming: 'action_beats', referenceLabels: 'at_compact'} as const;
+const wan = {...ordered, writer: 'wan', cutTiming: 'action_beats', referenceLabels: 'indexed'} as const;
+const kling = {...ordered, writer: 'kling', cutTiming: 'action_beats', referenceLabels: 'kling_compact'} as const;
 const pictureTags = {...seedance, referenceLabels: 'picture_audio_tags'} as const;
 
 const operations: Readonly<Partial<Record<string, ScenePromptProfile>>> = {
@@ -117,6 +121,15 @@ const operations: Readonly<Partial<Record<string, ScenePromptProfile>>> = {
   muse_reference: muse,
   muse_audio2video: {...muse, writer: 'recorded'},
   muse_extend: muse,
+  wan_text2video: wan,
+  wan_img2video: wan,
+  wan_reference: wan,
+  wan_edit: wan,
+  wan_extend: wan,
+  kling_text2video: kling,
+  kling_img2video: kling,
+  kling_reference: kling,
+  kling_draft_upgrade: kling,
   gemini_omni_text2video: omni,
   gemini_omni_img2video: omni,
   gemini_omni_reference: omni,
@@ -161,14 +174,19 @@ export function usesGeneratedVoice(tool: string | undefined, dialogueVoice: unkn
   return dialogueVoice === 'model_generated' && scenePromptProfile(tool).allowsGeneratedVoice;
 }
 
-export function referenceLabel(tool: string, kind: 'image' | 'audio', index: number, model?: unknown): string {
+export function referenceLabel(tool: string, kind: 'image' | 'audio' | 'video' | 'element' | 'voice', index: number, model?: unknown): string {
   return formatReferenceLabel(scenePromptProfile(tool, model).referenceLabels, kind, index);
 }
 
-export function formatReferenceLabel(style: ScenePromptProfile['referenceLabels'], kind: 'image' | 'audio' | 'video', index: number): string {
-  const label = kind[0].toUpperCase() + kind.slice(1);
-  if (style === 'picture_audio_tags') return '<' + (kind === 'image' ? 'Picture' : label) + ' ' + index + '>';
-  if (style === 'reference_indexed') return 'reference ' + kind + ' ' + index;
+export function formatReferenceLabel(style: ScenePromptProfile['referenceLabels'], kind: 'image' | 'audio' | 'video' | 'element' | 'voice', index: number): string {
+  if (style === 'kling_compact') {
+    const mapped = kind === 'audio' ? 'Voice' : kind[0].toUpperCase() + kind.slice(1);
+    return '@' + mapped + index;
+  }
+  const normalized = kind === 'voice' ? 'audio' : kind === 'element' ? 'image' : kind;
+  const label = normalized[0].toUpperCase() + normalized.slice(1);
+  if (style === 'picture_audio_tags') return '<' + (normalized === 'image' ? 'Picture' : label) + ' ' + index + '>';
+  if (style === 'reference_indexed') return 'reference ' + normalized + ' ' + index;
   if (style === 'at_compact') return '@' + label + index;
   return (style === 'at_indexed' ? '@' : '') + label + ' ' + index;
 }

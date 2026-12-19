@@ -1,19 +1,19 @@
-# 4. 발견과 반전
+# 4. Discovery and Twists
 
-관객과 인물이 동시에 알게 할 때는 단서를 알아볼 수 있는 순간에 소리를 맞춘다. 관객이 먼저 알아야 한다면 앞선 장면의 음을 되살리고, 뒤늦게 이해한 인물과 함께하게 하려면 반응까지 기다린다. [〈기묘한 이야기〉 제목 공개 해설][stranger] · [기대와 다른 화음 실험][expectancy]
+When the audience and character should realize something together, lock the sound to the moment the clue is legible. If the audience should get there first, recall a tone from an earlier scene; if they should ride with a delayed realization, wait for the reaction. [*Stranger Things* title-reveal breakdown][stranger] · [Harmonic expectancy experiment][expectancy]
 
-| 번호 | 상황 | 관객에게 들려줄 소리 | 넣고 뺄 자리 |
+| # | Situation | Sound for the audience | Entry and exit |
 |---:|---|---|---|
-| 031 | 흩어진 단서 두 개가 같은 사건을 가리킨다 | 앞서 따로 들려준 두 음을 처음으로 한꺼번에 울린다 | 두 단서를 나란히 볼 수 있는 컷에 맞추고 설명 대사가 시작하면 잔향을 걷는다. |
-| 032 | 처음 보는 문서에서 결정적인 한 줄을 찾아낸다 | 얇고 또렷한 고음 한 점 | 문서가 나타날 때는 비운다. 눈이 그 줄에 멎거나 읽을 시간이 지난 뒤 한 번만 찍는다. |
-| 033 | 관객이 먼저 반전을 깨닫고 인물의 반응을 기다린다 | 첫 장면의 독특한 두 음 중 첫 음 | 단서가 보일 때 첫 음, 인물이 뒤늦게 같은 곳을 볼 때 두 번째 음을 들려준다. |
-| 034 | 한 문장 끝의 마지막 단어가 모든 뜻을 바꾼다 | 시작이 또렷하고 꼬리가 짧은 저음 | 마지막 자음까지 들린 직후에 붙인다. 상대의 첫 반응 전에 울림이 끝나게 한다. |
-| 035 | 전혀 관계없던 두 사람이 같은 편이었다 | 따로 쓰던 두 신호를 같은 박자로 재배열한다 | 두 사람을 처음 한 화면에 잡는 컷에서 교차시키고 나란히 움직일 때 박자를 맞춘다. |
-| 036 | 심각하게 쫓던 단서가 사소한 오해로 드러난다 | 부풀던 음을 얇고 짧은 한 음으로 접는다 | 해답 직전까지 무게를 싣고 평범한 물건의 정체가 보이는 컷에서 크기와 길이를 줄인다. |
-| 037 | 같은 장면을 다시 보니 가해자와 피해자가 바뀐다 | 첫 장면에서 쓰던 세 음을 반대 순서로 연주한다 | 같은 구도가 다시 나올 때 시작한다. 새로운 행동이 드러나는 순간에 뒤집힌 마지막 음이 온다. |
-| 038 | 숫자 하나가 우연처럼 보이다가 패턴이 된다 | 숫자마다 같은 짧은 음을 한 번씩 더해 규칙을 만든다 | 첫 숫자는 단음, 둘째는 두 음, 다음 숫자를 관객이 예측할 자리에서만 세 음을 완성한다. |
-| 039 | 오래 숨긴 정체를 당사자가 스스로 밝힌다 | 정체를 암시하던 흐릿한 음에서 필터를 천천히 연다 | 남이 추측할 때까지는 흐리게 둔다. 당사자가 인정하고 고개를 들 때 같은 음색을 또렷이 드러낸다. |
-| 040 | 첫 번째 반전 뒤에 더 큰 진실이 있다 | 짧은 강세 하나와 그보다 낮고 오래 가는 두 번째 강세 | 첫 공개의 울림은 짧게 닫고 두 번째 사실이 눈에 들어온 뒤에만 더 긴 음을 준다. |
+| 031 | Two scattered clues point to the same event | Two tones previously heard separately, sounded together for the first time | Land on the shot where both clues appear side by side, and drop the tail once explanatory dialogue starts. |
+| 032 | Spotting the crucial line in a new document | One thin, crisp high note | Leave the document's appearance dry. Tap it once when the eyes stop on that line or after enough time to read it. |
+| 033 | The audience spots the twist first and waits for the character | First note of a distinct two-note cue from the opening scene | Play the first note when the clue appears, and the second when the character finally looks at the same spot. |
+| 034 | The last word of a sentence flips its entire meaning | Crisp low hit with a short tail | Land right after the final consonant, and let the decay finish before the listener's first reaction. |
+| 035 | Two seemingly unrelated people are on the same side | Their separate motifs rearranged onto the same beat | Interleave them on the first shot that puts both in frame, and lock the rhythm as they move together. |
+| 036 | A grim clue turns out to be a trivial misunderstanding | Swelling tone that collapses into one thin, short note | Build weight right up to the answer, then shrink both volume and length on the cut revealing the ordinary object. |
+| 037 | Replaying a scene reverses who was the aggressor and who was the victim | Three notes from the first scene played in reverse order | Start when the matching framing returns. Land the reversed final note on the beat the new action becomes clear. |
+| 038 | A random number turns into a pattern | One short note added per number to build a rule | Single note on the first number, two on the second, and complete the three-note figure only where the audience can predict the next number. |
+| 039 | A character finally reveals a long-hidden identity themselves | Muffled identity motif whose filter slowly opens | Keep it muffled while others guess. Open the same timbre into full clarity as the character admits it and looks up. |
+| 040 | A bigger truth sits behind the first twist | Short accent followed by a lower, longer second accent | Close the first reveal's decay quickly; give the longer tone only after the second fact registers visually. |
 
 [stranger]: https://songexploder.net/transcripts/stranger-things-transcript.pdf
 [expectancy]: https://doi.org/10.1162/jocn.2006.18.8.1380
