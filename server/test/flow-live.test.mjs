@@ -144,3 +144,37 @@ test('a repeated Flow title requires an unambiguous insertion, even after earlie
   assert.equal(find('abc','cacb'),-1);
   assert.equal(find('abc','acdd'),-1);
 });
+
+test('prepareEditor rejects when a required registered character tile is missing from the live project',async()=>{
+  const {prepareEditor}=await import('../../skills/generate-cut-videos/references/flow-live.mjs');
+  const project=randomUUID(),account='owner@example.invalid',name='QA',mediaId=randomUUID();
+  const binding={project,name,account:createHash('sha256').update(account).digest('hex')};
+  const identity={origin:'https://flow.google.com',project,account,name};
+  const job={binding,stop:'/does-not-exist/STOP',mode:'frames',aspect:'16:9',resolution:'720p',seconds:4,
+    model:'Omni 1.2 Flash',prompt:'Hold still.',items:[{id:mediaId,name:'sf-0123456789abcdef01234567.png'}],
+    requiredCharacters:['Mina']};
+  const run=async tiles=>{
+    const replies=[
+      false,false,false, // ensureEditor checks
+      {text:'Hold still.',chips:[mediaId],agent:'false',end:true,ready:true,summary:'4초'}, // initial composition
+      'false', // return-silent-videos
+      true, // hasModeRadios
+      {chosen:[['동영상'],['프레임'],['16:9'],['720p'],['x1']],model:'Omni 1.2 Flash',credits:12,seconds:4,summary:'4초'}, // options state
+      {text:'Hold still.',chips:[mediaId],agent:'false',end:true,ready:true,summary:'4초'}, // draft composition
+      identity, // verify
+      tiles, // grid
+    ];
+    return prepareEditor({
+      evaluate:async()=>replies.shift(),
+      click:async()=>{},
+      waitForSelector:async()=>{},
+      keyboard:{press:async()=>{}},
+    },job,false);
+  };
+  await assert.rejects(run([{name:'sf-0123456789abcdef01234567.png',id:mediaId,type:'image',progress:null}]),/flow_character_missing/);
+  const proof=await run([
+    {name:'Mina',id:null,type:'character',progress:null},
+    {name:'sf-0123456789abcdef01234567.png',id:mediaId,type:'image',progress:null},
+  ]);
+  assert.equal(proof.credits,12);
+});
