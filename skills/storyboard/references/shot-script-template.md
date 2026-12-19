@@ -39,7 +39,7 @@ This document is the source of truth for the structure that render has to produc
   of truth for what each field means, and `bg`/`bgPrompt`/image generation all drop out.
 - **A screencast splice** (`source: "screencast"`, scenes-schema §screencast splice) is recorded
   the same way and printed into the same block, with two differences the render adds: a
-  **쓸 구간** line when the scene names an `at` window, and a **말** line saying the shot's voice
+  **Clip window** line when the scene names an `at` window, and a **Voice** line saying the shot's voice
   is TTS — the user records the screen and doesn't have to speak. A screencast scene with
   `sync: true` drops that line and behaves like a filmed scene.
 - The `narration` segments aren't a TTS script but **the sentences to speak** — `tts` = the
@@ -81,7 +81,7 @@ This document is the source of truth for the structure that render has to produc
   short. Which one is written in the
   scenes.js cover `hookType`, and since the shooting script is the surface where the user says
   that sentence out loud, it carries the same stimulus verbatim. Sentences starting with
-  "~해 봤습니다" or "오늘은 ~ 보여 드릴게요" don't go in the script — finding out after recording
+  "I tried …" or "Today I'll show you …" don't go in the script — finding out after recording
   means refilming the first scene.
 - **Slide scenes** (`visual.slide`, scenes-schema §slide scenes) have nothing to film — they
   go into the script as voice-only recordings, and the screen entry shows the slide's `plan`.
@@ -108,7 +108,7 @@ target: 8–15 min          # the channel's band for short-form (unset, the pres
 generated: <YYYY-MM-DD>
 ---
 
-# 촬영 대본 — <cover title>
+# Shooting script — <cover title>
 
 ## What to film today (at a glance)
 
@@ -120,7 +120,7 @@ generated: <YYYY-MM-DD>
 > Save every file under `data/<channel>/episodes/<topic>/footage/` **under exactly these
 > names**. A different name means the edit can't find that scene.
 
-## 촬영 수칙 (read once before you start recording)
+## Shooting rules (read once before you start recording)
 
 - **Film landscape** — long-form is 16:9. A portrait clip loses most of the frame and the
   builder stops before the first ffmpeg. Finding out after filming everything means refilming.
@@ -140,37 +140,37 @@ generated: <YYYY-MM-DD>
 
 ## S#2. terminal / day
 
-### 샷 4 — does the install really work (result · 목표 ~40초)
+### Shot 4 — does the install really work (result · target ~40s)
 
-**저장할 파일**: `footage/s2-install.mp4`
-**화면**: an empty terminal window — close any tab showing account names or tokens beforehand
-**행동**: type the install command slowly and wait until the whole result is out
-**느낌**: relief — it really is that short          ← `shot.feel`, written before the dials
-**사이즈·앵글**: 바스트(미디엄 클로즈업) · 아이레벨 — 카메라를 상대 눈높이에   ← `shot.size` and `shot.angle`
-**자리**: 카메라 기준 — person on the left third · faces camera-right · 선: A left, B right  ← `shot.space` when written
-**소리**: 목소리 깨끗하게, 공간음은 뒤로            ← the authored shot or scene sound perspective
-**이 샷이 전하는 것**: that one command line finishes the install
-**대사**:
+**Save as**: `footage/s2-install.mp4`
+**Screen**: an empty terminal window — close any tab showing account names or tokens beforehand
+**Action**: type the install command slowly and wait until the whole result is out
+**Feel**: relief — it really is that short          ← `shot.feel`, written before the dials
+**Size & angle**: bust (medium close-up) · eye level — camera at the subject's eye height   ← `shot.size` and `shot.angle`
+**Space**: camera-relative — person on the left third · faces camera-right · line: A left, B right  ← `shot.space` when written
+**Sound**: clean voice, room tone behind            ← the authored shot or scene sound perspective
+**What this shot delivers**: that one command line finishes the install
+**Lines**:
 1. <the sentence to say — in the order of the scenes.js narration segments>
 2. <...>
 
-**끝나면**: stop recording → save under the filename above
+**When done**: stop recording → save under the filename above
 
-### 샷 5 — ...
+### Shot 5 — ...
 ```
 
 - Each shot shows its intent, crop, viewpoint, arrangement and editorial role as recorded. Lens, aperture and focus distance come from the shot optics. The listening perspective comes from the shot or its scene. When `shot.space` is
-  written it also prints **자리** (camera-frame layout, facing, the 180° line), and when
-  `visual.camera` is written it prints **카메라** — the move as the instruction for a phone
+  written it also prints **Space** (camera-frame layout, facing, the 180° line), and when
+  `visual.camera` is written it prints **Camera** — the move as the instruction for a phone
   (pan: torso not wrist, 3 s held on each end, a five count for 90°; dolly: walk, pre-focus at
   the arrival; tilt up: the time it takes is the size; dolly zoom: walk and zoom the other way,
-  the person's size fixed) — and **시작 → 끝** from `framing` and `end`. The standing notes at the top
-  ("카메라를 들기 전에") carry the rules the person filming has to hold: check the crop and lens, don't
+  the person's size fixed) — and **Start → End** from `framing` and `end`. The standing notes at the top
+  ("Before picking up the camera") carry the rules the person filming has to hold: check the crop and lens, don't
   cut at a joint, eye level means the subject's eyes, the 180° line when two people are on
   screen, 30°/two sizes/cut on action when re-filming the same subject, one mic position per
   sitting, 3 s of stillness before and after any camera move, pan from the waist, pre-focus
   before a walk-in. The source of truth is `directing-grammar.md` §2–§3, §3.5, §4 and §7; the renderer prints them.
-- **When the board wrote `shot.share`, that forwardable line is one of the closing shot's 대사
+- **When the board wrote `shot.share`, that forwardable line is one of the closing shot's Lines
   sentences.** The field names which one — the sentence, figure or verdict a viewer can pass on
   as-is — so it is said exactly as scripted, under the same rule as the figures and proper nouns. It
   has to survive being repeated with none of the video attached, and it is never a request to
@@ -180,14 +180,14 @@ generated: <YYYY-MM-DD>
 - **Line number = narration segment order** — don't write new sentences, carry them over from
   scenes.js (no maintaining two copies: scenes.js is the SoT, script.md is the render).
 - For a **shot filmed in silence**, write `(don't speak — narration goes on later)` in the lines
-  slot and put only what you operate under **행동**.
+  slot and put only what you operate under **Action**.
 - A **voice-only shot** (a generated or slide scene on an all-live-voice episode) saves to
   `voice/s<shot number>.wav`, and its screen entry says outright that there's nothing to film.
   Put a rule in the note at the top of the script: **record it in the same spot, on the same
   mic, in the same sitting as the filmed shots** — move seats and the tone jumps, and you hear
   the join in the edit. Say there too that the half-beat pause between sentences is the
   reference point for the on-screen transitions (reveals).
-- The whole-episode lane adds a "recording done: say '녹화 끝' and stop" note after the last
+- The whole-episode lane adds a "recording done: say 'end recording' and stop" note after the last
   scene. The mixed lane ends at each shot, so it doesn't need that note.
 
 ## Traps
@@ -199,7 +199,7 @@ generated: <YYYY-MM-DD>
   already passed cross-checking, so the script is the reference).
 - **When a short-form shot goes over 20 seconds** the edit report warns — splitting the shot at
   the script stage is cheaper than refilming. Long-form filmed scenes have no such cap.
-- **Don't put personal information on screen** — spell out in the **화면** item that screens
+- **Don't put personal information on screen** — spell out in the **Screen** item that screens
   showing account names, emails, or tokens are to be avoided at the script stage (ingest §4
   detects them, but avoiding them up front is better).
 - **The user doesn't change the filenames** — the name the storyboard set is paired with the

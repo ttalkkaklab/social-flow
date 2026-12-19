@@ -78,6 +78,7 @@ import {
   VALID_SEEDANCE_RESOLUTIONS,
 } from './seedance-client.js';
 import { HOSTED_VIDEO_ROUTES } from './hosted-video-routes.js';
+import { klingVoiceRegisterSchema } from './kling-video.js';
 import { minimaxImg2VideoSchema, minimaxReferenceSchema } from './minimax-video.js';
 import { heygenImg2VideoSchema, heygenReferenceSchema } from './heygen-video.js';
 import {
@@ -1319,9 +1320,9 @@ Returns {identityPath,id,version,created,missing:{basics,images,voice,headCount}
 Do NOT use for voices, images or episode cast handoffs (character-sheet.js compiles those). Refuses a legacy identity.md without a structured JSON block.`,
     inputSchema: { type: 'object', additionalProperties: false, required: ['identityPath', 'name', 'gender', 'species', 'age', 'role', 'summary', 'heightCm'], properties: {
       identityPath: { type: 'string', description: 'Absolute <channel>/assets/characters/<kebab-id>/identity.md; created when missing.' },
-      name: { type: 'string', minLength: 1, maxLength: 200, description: 'Display name written as the # heading, e.g. 이도윤.' },
-      ...Object.fromEntries([['gender', 'Gender, e.g. 남성, 여성 or 무성 로봇'], ['species', 'Species or type, e.g. 인간'], ['age', 'Age or age band, e.g. 20대 후반'],
-        ['role', 'Role in the channel, e.g. 주인공'], ['summary', 'One-line summary']].map(([key, description]) => [key, { description: description + '; {status:"pending",reason} while undecided.', anyOf: [
+      name: { type: 'string', minLength: 1, maxLength: 200, description: 'Display name written as the # heading, e.g. Doyun Lee.' },
+      ...Object.fromEntries([['gender', 'Gender, e.g. male, female, or genderless robot'], ['species', 'Species or type, e.g. human'], ['age', 'Age or age band, e.g. late 20s'],
+        ['role', 'Role in the channel, e.g. protagonist'], ['summary', 'One-line summary']].map(([key, description]) => [key, { description: description + '; {status:"pending",reason} while undecided.', anyOf: [
         { type: 'string', minLength: 1, maxLength: 2000, description: 'Confirmed value' }, CHARACTER_PENDING] }])),
       heightCm: { description: 'Height in cm, e.g. 178; {status:"pending",reason} while undecided.', anyOf: [{ type: 'number', exclusiveMinimum: 0, description: 'Confirmed height in cm' }, CHARACTER_PENDING] },
       fields: characterFieldsProperty(),
@@ -5313,7 +5314,7 @@ TOOLS.push({ name: 'fasth3_omni_reference', title: 'Generate local MiniMax H3 RE
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } });
 // Hosted vendors through the common layer (vendor-video.ts); episode calls go through video_plan.
 const vendorTool = (name: string, title: string, description: string, schema: z.ZodTypeAny): Tool => ({ name, title,
-  description: description + (name.startsWith('gemini_omni_') ? ' Gemini bills input and output tokens.' : name.startsWith('ltx_desktop_') ? ' Runs on the local GPU.' : name.startsWith('muse_') ? ' Billed by Meta per generated output second and per input video second ($0.08/s each; audio and reference images included).' : ' Billed by the vendor per output second (audio-to-video: per input audio second).') + ' Returns the local MP4 path and job ID; failures say whether a job may still be running. Do NOT resubmit a request whose job may still be running; inspect video_status first. Production output still needs playback review.',
+  description: description + (name.startsWith('gemini_omni_') ? ' Gemini bills input and output tokens.' : name.startsWith('ltx_desktop_') ? ' Runs on the local GPU.' : name.startsWith('muse_') ? ' Billed by Meta per generated output second and per input video second ($0.08/s each; audio and reference images included).' : name.startsWith('wan_') ? ' Billed via fal.ai per generated output second and input video second (480p $0.05/s, 720p $0.10/s, 1080p $0.20/s).' : name.startsWith('kling_') ? ' Billed via fal.ai per Kling 4.0/4.5 output second (with R2V/HDR or 1080p draft-upgrade pricing as applicable).' : ' Billed by the vendor per output second (audio-to-video: per input audio second).') + ' Returns the local MP4 path and job ID; failures say whether a job may still be running. Do NOT resubmit a request whose job may still be running; inspect video_status first. Production output still needs playback review.',
   inputSchema: zodToJsonSchema(schema, { $refStrategy: 'none' }) as Tool['inputSchema'],
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: !name.startsWith('ltx_desktop_') } });
 TOOLS.push(
@@ -5376,23 +5377,27 @@ for (const tool of TOOLS) {
     tool.description = `Video generation requires a selected, ready project. Episode video goes through video_plan → video_execute; direct calls need videoContext (episode, sceneNo, requestId), except channel assets under data/<channel>/assets/, which must still match the saved model. ${tool.description}`;
     tool.inputSchema.properties = { ...tool.inputSchema.properties,
       videoContext: { ...videoContextSchema, description: 'Production context. Required for configured episodes; applies saved selection, spending authorization, concurrency and duplicate-submission protection.' },
-      ...(tool.name.startsWith('muse_') ? {
+      ...((tool.name.startsWith('muse_') || tool.name.startsWith('wan_') || tool.name.startsWith('kling_')) ? {
         assetContext: {
           type: 'object' as const, additionalProperties: false, required: ['requestId'],
           properties: { requestId: { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$', description: 'Stable logical request ID for standalone/channel-asset durability and recovery.' } },
-          description: 'Required for standalone/channel-asset Muse calls outside an episode. Claims the canonical output target atomically and prevents duplicate paid submissions.',
+          description: 'Required for standalone/channel-asset Muse, Wan, or Kling calls outside an episode. Claims the canonical output target atomically and prevents duplicate paid submissions.',
         },
       } : {}) };
   }
 }
 TOOLS.push(
+  { name: 'kling_voice_register', title: 'Register a Kling voice ID',
+    description: 'Explicitly register or reuse a cached Kling voice_id via fal.ai (FAL_KEY, $0.007 per creation; $0 on cache hit). Validates 5–30 s solo voice sample, binds characterId pin or standaloneVoice:true, stores durably under canonical episode or channel assets .work/kling-voices.json, and supports action:reconcile for ambiguous submissions.',
+    inputSchema: zodToJsonSchema(klingVoiceRegisterSchema, { $refStrategy: 'none' }) as Tool['inputSchema'],
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true } },
   { name: 'video_catalog', title: 'Inspect installed video adapters', description: 'List installed video adapter contracts. Name an engine, and an operation to narrow it, for those adapters with their parameters as JSON Schema: parameters.common holds the names that mean the same across video adapters and parameters.options the adapter\'s own. A row whose model family has a prompt reference page names it as promptReference. Engine ltx-desktop-local alone queries downloaded offerings and supported settings directly from the local Desktop application. Every mode is read-only.',
     inputSchema: { type: 'object', properties: {
       engine: { type: 'string', enum: [...new Set(Object.values(VIDEO_ADAPTERS).map(adapter => adapter.engine))], description: 'Video engine as saved in models.video.engine, e.g. astra-genai.' },
       operation: { type: 'string', enum: [...new Set(Object.values(VIDEO_ADAPTERS).map(adapter => adapter.operation))], description: 'One operation of that engine, e.g. image. Needs engine.' } },
       additionalProperties: false }, annotations: { readOnlyHint: true, openWorldHint: false } },
   { name:'flow_session',title:'Manage an explicitly approved Google Flow project and take',
-    description:'Only on explicit authorization for the direct Google Flow route. Use the user-selected Ego Lite profile and one dedicated agent space. Character registration is mandatory first: after bind or create, inspect sheets (requiredCharacters and pendingCharacters), sync each non-voiceOnly episode character face (and current turnaround when present) with sheets:true, and register every required character with character before any Flow image generation, shot sync, draft, video generation, batch, or direct editor work. Shot sync, draft, generate and batch refuse while any episode character is unregistered, even on characterless shots or Frames mode. Inspect sheets locally. Create, bind or replace one project per channel. Check balance. Sync approved picture and silent motion MP4 hashes with images. Motion requires Ingredients and matching duration. Check diff.registrations and sync any missing background or prop sheets before drafting. Repeat diff. Generate one take with confirmDirect, confirmCharge, planId, maxCredits and maxTotalCredits. Or batch approved entries with stable request IDs, manifests and caps. No purchases. Observe, download, status, stop or resume. Never retry an uncertain dispatch. Close only when the user accepts losing the full quote. Use video_status select_take on the returned selectionPlanId after review. Voice samples stay local. For native speech provide approved voiceDirections per speaker and sample hash. Exact voice matching is unavailable. Use openingContains only for verified sheet hashes already depicted in Start.',
+    description:'Only on explicit authorization for the direct Google Flow route. Use the user-selected Ego Lite profile and one dedicated agent space. Character registration is mandatory first: after bind or create, inspect sheets (requiredCharacters and pendingCharacters), sync each non-voiceOnly episode character face (and current turnaround when present) with sheets:true, and register every required character with character before any Flow image generation, shot sync, draft, video generation, batch, or direct editor work. Shot sync, draft, generate and batch refuse while any episode character is unregistered, even on characterless shots or Frames mode. Inspect sheets locally. Create, bind or replace one project per channel. Check balance. Sync approved picture and silent motion MP4 hashes with images. Motion requires Ingredients and matching duration. Check diff.registrations and sync any missing background or prop sheets before drafting. Repeat diff. Generate one take with confirmDirect, confirmCharge, planId, maxCredits and maxTotalCredits. Or batch approved entries with stable request IDs, manifests and caps. No purchases. Observe, download, status, stop or resume. Never retry an uncertain dispatch. Close only when the user accepts losing the full quote. Use video_status select_take on the returned selectionPlanId after review. Voice samples stay local. For native speech provide approved voiceDirections per speaker and sample hash. Exact voice matching is unavailable. For visible characters require Ingredients and compositionGuide:true. Check diff.characters against every visible actor. Split shots above three. The driver selects registered character entities and verifies IDs and active materials before charging. Frames and openingContains are for shots without visible cast.',
     inputSchema:zodToJsonSchema(flowToolSchema,{ $refStrategy:'none' }) as Tool['inputSchema'],
     annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:false,openWorldHint:true} },
   { name:'flow_prepare',title:'Inspect a storyboard for Google Flow',

@@ -122,7 +122,7 @@ export function characterFieldsProperty() {
     const { GROUPS, REQUIRED } = loaded;
     const state = { type: 'object', additionalProperties: false, required: ['status', 'reason'], description: 'Unresolved (pending) or inapplicable field with its reason', properties: {
             status: { type: 'string', enum: ['pending', 'not_applicable'], description: 'pending = not decided yet; not_applicable = does not apply to this character' },
-            reason: { type: 'string', minLength: 1, maxLength: 2000, description: 'Why, e.g. 따로 정한 과거가 없다.' }
+            reason: { type: 'string', minLength: 1, maxLength: 2000, description: 'Why, e.g. No established backstory.' }
         } };
     const remove = { type: 'null', description: 'null removes the field' };
     const kinds = {

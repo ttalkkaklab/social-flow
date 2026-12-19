@@ -26,8 +26,9 @@ This prerequisite applies across the entire episode cast, even on shots that sho
 screen (establishing shots, inserts) or modes that omit sheets from attachments (Frames,
 `openingContains`, `storyImages`). Voice-only cast (`voiceOnly: true`) are exempt. `flow_session`
 enforces this gate on shot `sync`, `draft`, `generate`, and `batch`, and the live driver verifies
-that every required character tile is still present in the bound project before drafting or
-clicking Generate.
+that every required character is still present in the bound project before approval and generation.
+
+For each shot, compare the visible cast in the board and opening with `diff.visibleOwners` and `diff.characters`. Correct missing or extra people on the board before proceeding. For visible cast use Ingredients (`/video`, `mode: "ingredients"`, `compositionGuide: true`). Split shots with more than three visible characters, including teachers and bystanders. Keep off-screen speakers out of the visible cast. Never drop an actor to fit the limit. The driver selects each registered Character via @ and checks the ordered entity IDs, names and active character materials before charging. A typed name, voice asset, portrait, Start frame or `storyImages` cannot substitute for that selection. Stop on any mismatch. Submit videos only with `flow_session`, including batches. Never bypass a refusal with a direct editor click.
 
 ## Character sheet voice samples (owner directive, 2026-12-01)
 

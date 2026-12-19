@@ -1809,8 +1809,8 @@ window.SB_DOC = {
   topic: "{{topic slug}}",
   displayTitle: "{{topic display name — e.g. Building a social page, part 1 · profile image}}",
   series: "{{series label, or an empty string — e.g. Building a social page (1/3)}}",
-  // Authored language (independent of the English/Korean UI). Optional shotLanguages: { "1": "ja" }.
-  contentLanguage: "ko",
+  // Authored language (independent of the UI picker; leave empty to inherit STORY.language). Optional shotLanguages: { "1": "ja" }.
+  contentLanguage: "",
   status: "draft",                       // draft | approved | produced | published — kept in sync with the storyboard.md frontmatter
   created: "{{YYYY-MM-DD}}",
   outro: { seconds: 9, note: "shared outro — assets/outro/default.mp4" },   // null if there is none
@@ -1835,24 +1835,24 @@ window.SB_DOC = {
   scenario: null,
   // scenario: {
   //   direction: "D1", message: "M1",
-  //   wow_type: "반전",
-  //   wow_belief: "기어는 힘을 세게 해 준다",
-  //   wow_truth: "힘을 만드는 장치는 없다, 힘과 회전수를 맞바꿀 뿐 (#4)",
-  //   wow_lands: "전개 #2",
+  //   wow_type: "reversal",
+  //   wow_belief: "Gears make your legs stronger",
+  //   wow_truth: "No mechanism creates force; it only trades force for speed (#4)",
+  //   wow_lands: "Beat #2",
   //   engine_primary: "curiosity", engine_secondary: "none", reveal: "held",
   //   anchors: {
-  //     hook_first: "같은 다리로 똑같이 밟는데 시속 16km 차이가 납니다.",
-  //     closing_line: "기어는 힘을 주지 않는다, 어디에 쓸지를 정할 뿐이다.",
-  //     forwardable: "뒤 톱니 4개 차이가 시속 16km",
-  //     cta: "없음"
+  //     hook_first: "Same legs, same pedal effort, yet a 16 km/h difference.",
+  //     closing_line: "Gears don't add power; they decide where to spend it.",
+  //     forwardable: "Four rear teeth make a 16 km/h difference",
+  //     cta: "none"
   //   },
   //   items: [
-  //     { name: "주제", feel: 0, shots: [1] },
-  //     { name: "훅", feel: -2, shots: [1] },
-  //     { name: "전개 #1", feel: -3, shots: [2, 3] },
-  //     { name: "전개 #2", feel: 3, shots: [4, 5] },
-  //     { name: "전개 #3", feel: 1, shots: [6] },
-  //     { name: "마무리", feel: 2, shots: [7] },
+  //     { name: "Topic", feel: 0, shots: [1] },
+  //     { name: "Hook", feel: -2, shots: [1] },
+  //     { name: "Beat #1", feel: -3, shots: [2, 3] },
+  //     { name: "Beat #2", feel: 3, shots: [4, 5] },
+  //     { name: "Beat #3", feel: 1, shots: [6] },
+  //     { name: "Closing", feel: 2, shots: [7] },
   //     { name: "CTA", feel: 1, shots: [8] }
   //   ]
   // },
@@ -2805,7 +2805,8 @@ window.STORYBOARD_READY = (async function () {
     T[k] = Object.assign({}, STRINGS.en[k], (STRINGS[LANG] || {})[k]);
   });
   document.documentElement.lang = LANG;
-  var fontFailures = await window.ReviewTypography.prepare(DOC, SCENES, [CONTENT.language]);
+  var ACTIVE_CONTENT_LANG = CONTENT.language || (window.STORY && window.STORY.language) || DOC.contentLanguage || "";
+  var fontFailures = await window.ReviewTypography.prepare(DOC, SCENES, ACTIVE_CONTENT_LANG ? [ACTIVE_CONTENT_LANG] : []);
 
   /* ── Author-language heuristics ──
      These read scenes.js, which is written in the channel's language — not the reviewer's — so
@@ -6283,7 +6284,7 @@ window.STORYBOARD_READY = (async function () {
     h += '<aside class="story-language" aria-label="Story language"><label for="story-language">🌐 <span>' +
       (LANG === 'ko' ? '이야기·대사' : 'Story & dialogue') + '</span></label>' +
       '<select id="story-language" aria-label="Story and dialogue language">' + CONTENT.languages.map(function (code) {
-        return '<option value="' + code + '"' + (code === CONTENT.language ? ' selected' : '') + '>' + esc(CONTENT.labels[code] || code) + '</option>';
+        return '<option value="' + code + '"' + (code === CONTENT.language ? ' selected' : '') + '>' + esc((CONTENT.label ? CONTENT.label(code) : CONTENT.labels[code]) || code) + '</option>';
       }).join('') + '</select><small>' + CONTENT.translated + '/' + CONTENT.total +
       (LANG === 'ko' ? ' 번역 · 미번역은 원문' : ' translated · missing text uses source') + '</small></aside>';
   }
@@ -7679,9 +7680,15 @@ window.STORYBOARD_READY = (async function () {
 
 
   window.ReviewTypography.apply(DOC, SCENES);
-  if (CONTENT.language) app.querySelectorAll('.speech-text, .speech-subtitle, .shot-story, .scene-band-synopsis, .beat-notes li, .seq-title, .seq-purpose, .seq-question, .doc-title').forEach(function (node) {
-    node.setAttribute('lang', CONTENT.language);
-  });
+  // The selected review language wins, then the board's recorded story language.
+  var markLang = CONTENT.language || (window.STORY && window.STORY.language) || DOC.contentLanguage || "";
+  if (markLang) {
+    var markRtl = /^(ar|he|fa|ur)(-|$)/i.test(markLang);
+    app.querySelectorAll('.speech-text, .speech-subtitle, .shot-story, .scene-band-synopsis, .beat-notes li, .seq-title, .seq-purpose, .seq-question, .doc-title').forEach(function (node) {
+      node.setAttribute('lang', markLang);
+      if (markRtl) node.setAttribute('dir', 'rtl');
+    });
+  }
   if (fontFailures.length) {
     var notice = document.createElement('p');
     notice.className = 'review-font-warning'; notice.setAttribute('role', 'status');
@@ -7690,7 +7697,7 @@ window.STORYBOARD_READY = (async function () {
   }
   var who = DOC.channelName || DOC.channel || THEME.brand || "";
   document.title = (visibleTitle || "Storyboard") + (who ? " — Storyboard · " + who : " — Storyboard");
-  return {cards: promptCards, byShot: SHOT_VIDEO_BOARD || !hasSceneField};
+  return {cards: promptCards, byShot: SHOT_VIDEO_BOARD || !hasSceneField, content: CONTENT, storyLang: ACTIVE_CONTENT_LANG};
 })();
 </script>
 <link rel="stylesheet" href="./location-review.css">

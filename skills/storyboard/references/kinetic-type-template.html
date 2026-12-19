@@ -1,48 +1,49 @@
 <!doctype html>
-<html lang="ko">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>키네틱 타이포 씬</title>
+<title>Kinetic Type Scene</title>
 <!--
-  social-flow 키네틱 타이포 렌더러 — 숏폼 1080×1920 · 롱폼 1920×1080 (window.FORMAT 이 고른다).
-  scenes-schema §키네틱 타이포 · produce SKILL §3.6 · slide-design.md 가 이 파일의 사용 계약이다.
+  social-flow kinetic type renderer — shorts 1080×1920 · long-form 1920×1080 (selected by window.FORMAT).
+  scenes-schema §Kinetic Type · produce SKILL §3.6 · slide-design.md define the usage contract.
 
-  ■ 이 레인이 맡는 자리
-      말 자체가 화면인 컷 — 한 마디가 문장에 맞춰 들어오고, 다음 마디가 그 위에 얹힌다.
-      숫자와 구조가 움직이는 자리는 모션 슬라이드다(§모션 슬라이드). 여기는 낱말이 주인공이다.
-      **자막을 그대로 옮겨 적지 않는다** — 자막 띠가 이미 그 문장을 읽고 있다. 화면에 앉는 것은
-      그 문장에서 남는 한 마디(title·bullets·labels)다.
+  ■ When to use this lane
+      Cuts where the words themselves are the screen — one phrase enters with the line, and the next
+      stacks on top of it. Moving numbers and structures belong to motion slides (§Motion Slide);
+      here, words are the subject.
+      **Do not copy captions verbatim** — the subtitle strip already reads the full sentence.
+      Put only the takeaway phrase on screen (title, bullets, labels).
 
-  ■ 사용법 (produce §3.6 — 승인 뒤에): 모션 슬라이드와 같다.
-      1. storyboard/slides/s<샷번호>-<slug>.html 로 복사하고 SLIDE_SHOT 을 그 샷번호로 바꾼다.
-      2. renderKinetic() 하나만 그 씬의 말로 다시 쓴다. 문장의 대상이 물건이면
-         h.art 또는 h.disk 로 그 물건이 먼저 들어오게 한다 — 큰 마디만 있는 화면은 예외다.
-      3. 글자는 전부 scenes.js 에서 온다(S.title·S.bullets·S.visual.slide.labels).
-         여기 새 한국어 문자열 리터럴을 쓰지 않는다 — check-slide.js 가 기계로 잡는다.
+  ■ Usage (produce §3.6 — after approval): same as motion slides.
+      1. Copy to storyboard/slides/s<shot-number>-<slug>.html and set SLIDE_SHOT to that number.
+      2. Rewrite only renderKinetic() for the scene's phrasing. If the sentence refers to an object,
+         bring it in first with h.art or h.disk — screens with only a headline phrase are the exception.
+      3. All text comes from scenes.js (S.title, S.bullets, S.visual.slide.labels).
+         Do not write new literal text strings here — check-slide.js catches them mechanically.
 
-  ■ 상태 규칙·결정성 계약·존은 모션 슬라이드와 한 글자도 다르지 않다
-      (그룹 k 의 클립 = 0..k-1 은 쉬는 상태, k 가 t=0 부터 움직이고 끝나면 쉬는 상태에서 얼어붙는다.
-       움직임은 CSS @keyframes · data-count · __paint 페인터 · seek 하는 <video> 넷 중 하나,
-       transition·시계·난수·타이머·원격 URL 금지, 등장 운동은 2.6초 안 — 지속 층(.sv)만
-       렌더러가 --segs 로 넘긴 세그먼트 길이까지 늘어난다.)
-      세 템플릿이 같은 seek 런타임 블록을 갖고 format-lint.js 가 세 벌을 대조한다.
+  ■ State rules, determinism contract, and safe zone are identical to motion slides
+      (clip for group k = groups 0..k-1 resting, group k runs from t=0 and freezes on its resting frame.
+       Motion comes from one of four sources: CSS @keyframes, data-count, __paint painters, or seeked <video>.
+       No transitions, clocks, RNG, timers, or remote URLs. Entrance motion finishes within 2.6s —
+       only the sustained layer (.sv) stretches to the segment duration passed via --segs.)
+      All three templates share the same seek runtime block, verified by format-lint.js.
 
-  ■ 이 레인만의 제약 (slide-design.md §7)
-      - 한 화면에 큰 마디는 하나. 나머지는 그보다 작게, 최대 네 줄까지.
-      - 한 줄은 다섯 낱말 안. 넘으면 그건 자막이지 화면이 아니다.
-      - 효과는 한 컷에 한 종류. 기본은 mask(줄 상자 밑에서 올라오는 마스크 라이즈)이고
-        drop(위에서 내려앉음)·wipe(왼쪽에서 드러남)가 대안이다. 한 슬라이드에서 섞지 않는다.
-        words:true 는 같은 mask 를 낱말 단위로 --wstagger 간격 스태거한 것이라 한 종류로 본다.
-      - 낱말이 회전하거나 튀지 않는다. 들어오고 멈춘다 — 다만 sv:"settle" 을 달면
-        문장 내내 조금씩 내려앉는다(지속 층, §5). 낱말 하나가 화면 전부인 컷은
-        cls:"max"(빅 쿼트)로 키우고, 이전 마디는 dim:true 로 내려앉힌다.
-      - 평결·이름표는 h.band — 액센트 띠가 와이프로 열리고 글자가 --lead 늦게 올라온다(한 이벤트).
-      - 파라미터 없이 연 미리보기(전체 쉬는 상태)는 마지막 그룹까지 dim 이 적용돼
-        보인다 — 실제 영상의 끝 프레임에는 없는 상태다. 버그가 아니다.
+  ■ Constraints specific to this lane (slide-design.md §7)
+      - One primary phrase per screen. Supporting lines stay smaller, four lines max.
+      - Keep each line within five words; longer lines read as subtitles, not a slide.
+      - One entrance effect per cut. Default is mask (mask rise from below the line box);
+        drop (settle from above) and wipe (left-to-right reveal) are alternatives. Never mix them on one slide.
+        words:true is the word-staggered form of mask (--wstagger) and counts as the same effect.
+      - Words do not rotate or bounce. They enter and stop — add sv:"settle" for a gentle settle
+        across the line (sustained layer, §5). When a single phrase fills the screen, enlarge it with
+        cls:"max" (big quote) and dim earlier phrases with dim:true.
+      - Use h.band for verdicts and nameplates — the accent band wipes open and text rises --lead later (one event).
+      - A bare preview without query params (all resting) shows the last group dimmed too; that state
+        never occurs on the final video frame — not a bug.
 
-  ■ 디자인 계약은 slide-design.md 가 정본이다 — 바탕 플레이트(키 라이트·비네트 PNG 오버레이),
-      종이색 글자 + 액센트 한 점, 각진 플레이트, 폰에서 보이는 선 굵기, 방송 위계의 글자 크기.
-      그레인은 render-motion-slide.mjs 가 인코딩 때 얹는다(--grain).
+  ■ slide-design.md is the design source of truth — background plate (key light + vignette PNG overlay),
+      paper text + single accent, square-cornered plates, phone-legible strokes, broadcast type scale.
+      Film grain is added by render-motion-slide.mjs at encode time (--grain).
 -->
 <style>
   :root{
@@ -53,7 +54,7 @@
     --panel:color-mix(in srgb,var(--ink) 84%,var(--paper));
     --w:1080px; --h:1920px; --zone-x:176px; --zone-top:190px; --zone-bottom:570px;
     --fs-kicker:34px; --fs-title:76px; --fs-hero:260px; --fs-label:54px; --fs-desc:44px; --fs-foot:28px;
-    /* 낱말 크기 — 이 레인의 주인공. hero 는 한 화면에 하나. max 는 한 줄짜리 평결·훅에만 */
+    /* Word sizes — the focus of this lane. One hero per screen; max is for single-line verdicts or hooks. */
     --fs-word:124px; --fs-word2:68px; --fs-word-max:176px;
     --hair:3px; --rule:6px; --band:10px; --bar-h:44px;
     --ease:cubic-bezier(.05,.7,.1,1);
@@ -73,11 +74,11 @@
   *{margin:0;padding:0;box-sizing:border-box}
   html,body{width:var(--w);height:var(--h);overflow:hidden}
   body{
-    font-family:"Pretendard Variable","Pretendard","Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+    font-family:"Inter","Pretendard Variable","Pretendard","Noto Sans JP","Noto Sans SC","Noto Sans TC","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;
     background:var(--ink); color:var(--paper); position:relative;
     -webkit-font-smoothing:antialiased; font-variant-numeric:tabular-nums lining-nums;
   }
-  /* 바탕 층 — 모션 슬라이드와 같은 플레이트 PNG(키 라이트 + 비네트, 잉크 색 무관 알파 오버레이). */
+  /* Background layer — same plate PNG as motion slide (key light + vignette, ink-agnostic alpha overlay). */
   body::before{content:""; position:absolute; inset:0; z-index:0;
     background:url('data:image/png;base64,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') center / 100% 100% no-repeat}
   html.wide body::before{background-image:url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGsAAAA8CAYAAABhNERDAAAEe0lEQVR42u2ZzW6jMBDHx4m777Dv/1A9pVKlVjm0h0gpTcDYs5c667gY/DW2aRnJwmBCYH7znzGGIeJf+G9YqV9izGc/9hzXsbnjs+OMsW/HeKADMOAmclmp/6lhQc+2C4xUnz/FDQiN8QD51oBYGnITQTOVAs00mJLDUyHmGtuUlQAKC8OJmUysSn08csaS4hgqOBROT80UWFNZqeBSoFJHdPMplidEWM40mQoOK4MuEhw8U6rClTk3Z4AWmQmmKqsWOArwSAA+O1iea3kE8izl1ACDFVSFsbBSIw8bAVdjkpJVVXMpMAQWZVrMBSpX+mtSVXMTDIq0SAUuJbVRvOeRqKqUsijBlahBTaiKWlmpjisNComCMouqKJSVqi5qmJSgyBXKM/1BKXWVhJIrSLOoikpZVDWtZfUgtaqWlJXzhikgtVKPokGFqIpSWdTOoADaNKiSymodHsWEAnKCSlFWjpfM0vBygypSp6iURfFOVgseGahYVZVQFoVDaqumCqic71ktpsfSaY8UVKqycsFpQX3Ng/JRFuXySsn6tnpQuZSVq35RTP9LzOiKgPJVVs36RelspAy+3KByKiu3wmpByhJgFKBClUVdw2rVuVWAAgDgwzBEA0HEoAebOR+nxqxjd+dM9G/jiAh2325Kqdv2q6FSCqSUIKWEcRxBCAFCCOj7Hq7XK1wuFzifz+x0OuHb2xu8vr7C4XCAx8dHOB6PQG385eVlMkB8wGgnOZwHiMis/UmnmucZDS3nsglHo9Fn2vFSSr1F7XwpJdMQdBNCwDiOOAwDCCFY3/cwDMMdHN26rsOu66DrOvj4+GC6f7lcQCkFJYwfDgfmqxxjH+eALEW1T7Q7ov+uaSimIqzGxnFEG5IBCoQQTAihgcEwDJOt73um+0IIFEKAlBJKGn96emKegGABEHoCMhWCrrSEiMxOUROw2IySvinqazsFj9kwvxrqvnkNrfLSxp+fn3ceykIrlU1tmQnFAe6WtjS4GTWhAY+51GXWGqUUM8DdKU4phSY8e9xq+prMVK++t1rGj8fjzjWhMG6MecBaSn9oAzXhTNUjh+KcwPSY7WAHWK9mBlht4+/v7zvPejU3kQitWehTu4w+LtU0A+IiZKuPruuZz9KC8dPptAucXMCCyjAC3i0gbEctKBEdcF2qRdeY655aMn4+n/ch71J4X8i8t1PA9PU8al2QMmN+Y99ni8Y/Pz/3Hi+/uKSyGGguFXrs4xLcqeNmcDjup2nj1+t173Oij8Ji4Pmmz4XaiD71c267BuPDMASlwZCa5loiithioGInYUxNktZkXAjBA1SFvsB8FOdwKi443AfK7DLYWo2P47gPTYGea4aLoHwdOwdtDtRPAHQHS0rJU1bWY9LkUg30BOy9/5NgPYR+u4kBGHtsDuJPh/MNllIq5gNkKLBoh4ce/9GwEJHnevjYlJn6218DSyn1QA0p9Ny5L8q/GhYiPuS6WEz0b4qpBGsDQgwLAP5khLBRWbuyNmtAWZttsDbbYG2wNito/wB1vdhkkiBOIgAAAABJRU5ErkJggg==')}
@@ -101,17 +102,17 @@
   .rv.fx-grow{animation-name:grow; animation-duration:var(--grow); animation-timing-function:var(--ease-mask); transform-origin:left center}
   .rv.fx-draw{animation-name:draw; animation-duration:var(--draw); animation-timing-function:var(--ease-mask)}
   .rv.fx-draw.down{animation-name:draw-down}
-  /* 낱말이 위에서 내려앉는다 — 대안 등장. 페이드와 짧은 낙하를 같이 쓴다. */
+  /* Word drops from above — alternative entrance combining fade and a short fall. */
   .rv.fx-drop{animation-name:fade, drop; animation-duration:var(--fade), var(--drop);
               animation-timing-function:linear, var(--ease)}
-  /* 왼쪽에서 오른쪽으로 드러난다 — 마스크만, 읽는 방향. 긴 마디에 쓴다. */
+  /* Reveals left to right — mask only, matching reading direction. Use for longer phrases. */
   .rv.fx-wipe{animation-name:reveal; animation-duration:var(--wipe); animation-timing-function:var(--ease-mask)}
   .rv.fx-travel{animation-name:fade, travel; animation-duration:var(--fade), var(--rise);
                 animation-timing-function:linear, var(--ease)}
   .rv.fx-press{animation-name:fade, press; animation-duration:var(--fade), var(--rise);
                animation-timing-function:linear, var(--ease)}
   .rv.from-left{--ox:calc(var(--travel-x) * -1)}
-  /* 마스크 라이즈 — 이 레인의 기본 등장. 글자가 자기 줄 상자 밑에서 올라온다. */
+  /* Mask rise — default entrance for this lane. Text rises from below its line box. */
   .rv.fx-mask{clip-path:inset(-.06em 0 -.1em 0)}
   .rv.fx-mask > .mk, .rv.fx-mask > .dw > .mk, .rv.fx-mask > .dw > .svw > .mk, .rv.fx-mask > .svw > .mk{
     animation:mask-rise var(--rise) var(--ease) both paused;
@@ -126,18 +127,18 @@
   .w > .mk{display:block; animation:mask-rise var(--rise) var(--ease) both paused;
     animation-delay:var(--wd, calc(var(--j,0) * var(--wstagger) + var(--lead-in,0ms)));
     animation-duration:var(--wr, var(--rise))}
-  /* 말이 먼저 드러나고, 그 위로 취소선이 자란다. */
+  /* Phrase reveals first, then the strikethrough grows across it. */
   .cross .bar.rv.fx-grow{animation-delay:calc(var(--rise) + var(--lead-in,0ms))}
-  /* ── 지속 층 (slide-design.md §5) — 렌더러가 --seg-d(세그먼트 길이)를 넣으면 .sv 의
-        의미 운동이 문장 끝까지 늘어난다. 이 레인의 기본 지속은 sv:"settle" — 들어온
-        낱말이 문장 내내 조금씩 내려앉는다. 글자 리빌 자체(.fx-mask·wipe)는 늘리지 않는다. */
+  /* ── Sustained layer (slide-design.md §5) — when the renderer sets --seg-d (segment duration),
+        semantic motion on .sv stretches to the end of the line. Default sustain here is sv:"settle" —
+        entered words settle slightly through the line. Text reveals (.fx-mask, wipe) do not stretch. */
   .rv.sv.fx-grow{animation-duration:var(--sv-d,var(--grow))}
   .rv.sv.fx-draw{animation-duration:var(--sv-d,var(--draw))}
   .rv.sv.fx-in{animation-duration:var(--sv-d,var(--rise))}
   .svw{display:block; transform-origin:center;
        animation:svsettle var(--seg-d,2600ms) var(--ease) both paused}
   @keyframes svsettle{from{transform:scale(1.045)}to{transform:scale(1)}}
-  .dw{display:block}                                /* 포커스 시프트 래퍼 — opacity 는 런타임이 적는다 */
+  .dw{display:block}                                /* Focus-shift wrapper — opacity is written by runtime */
   .mk{display:block}
   @keyframes appear{from{opacity:0}to{opacity:1}}
   @keyframes fade{from{opacity:0}to{opacity:1}}
@@ -152,7 +153,7 @@
   @keyframes mask-rise{from{transform:translateY(112%)}to{transform:none}}
   @keyframes pop{0%{opacity:0;transform:scale(.94)}55%{opacity:1;transform:scale(1.03)}100%{opacity:1;transform:none}}
 
-  /* 키커 = 태그 플레이트. 액센트 면 위 잉크 글자, 각진 모서리. */
+  /* Kicker = tag plate. Ink text on accent fill, square corners. */
   .kicker{display:inline-flex; align-self:flex-start; align-items:center;
           font-size:var(--fs-kicker); font-weight:700; letter-spacing:.03em; line-height:1;
           color:var(--ink); background:var(--accent); padding:.42em .7em .38em}
@@ -161,18 +162,18 @@
   strong{font-weight:800; color:var(--accent)}
   mark{background:var(--accent); color:var(--ink); padding:0 .12em; box-decoration-break:clone}
 
-  /* 큰 마디 — 한 화면에 하나. 줄바꿈은 낱말 단위로만 끊긴다 */
+  /* Primary phrase — one per screen. Wraps only at word boundaries. */
   .word{font-size:var(--fs-word); font-weight:900; letter-spacing:-.03em; line-height:1.08;
         text-wrap:balance; word-break:keep-all}
-  .word.max{font-size:var(--fs-word-max)}           /* 빅 쿼트 — 한 줄짜리 평결·훅이 화면 전부일 때 */
+  .word.max{font-size:var(--fs-word-max)}           /* Big quote — when a single-line verdict or hook fills the screen */
   .word2{font-size:var(--fs-word2); font-weight:700; letter-spacing:-.02em; line-height:1.2;
          word-break:keep-all}
   .sub{font-size:var(--fs-desc); color:var(--muted); margin-top:-8px; word-break:keep-all}
-  /* 지워지는 말 — 취소선은 그려지는 규칙선이라 seek 로 세울 수 있다 */
+  /* Struck phrase — strikethrough is a drawn rule so __seek can position it deterministically. */
   .cross{position:relative; display:inline-block; color:var(--muted)}
   .cross .bar{position:absolute; left:-.04em; right:-.04em; top:52%; height:var(--band); background:var(--accent)}
   .rule{height:var(--hair); background:var(--line)}
-  /* 밴드 — 존 폭 액센트 띠 위 큰 글자. 평결·이름표. tone = accent|paper|panel */
+  /* Band — large text on a zone-width accent bar. Verdict or nameplate. tone = accent|paper|panel */
   .band{display:block; padding:.34em .6em .3em; font-size:var(--fs-word2); font-weight:800;
         letter-spacing:-.02em; line-height:1.18; word-break:keep-all}
   .band.accent{background:var(--accent); color:var(--ink)}
@@ -194,8 +195,10 @@
 <div class="stage" id="stage"></div>
 <script src="../scenes.js"></script>
 <script>
-// ✎ 이 슬라이드의 샷 번호 — SCENES 배열 순번(1부터). 파일명 s<번호> 와 같다.
+// ✎ Shot number for this slide — 1-based index in SCENES. Matches filename s<number>.
 const SLIDE_SHOT = 0;
+/* The authored story language drives lang/dir so glyph shaping, hyphenation and line breaks follow the episode, not Korean. */
+(function(){var l=(window.STORY&&window.STORY.language)||'';if(l){document.documentElement.lang=l;if(/^(ar|he|fa|ur)(-|$)/i.test(l))document.documentElement.dir='rtl';}})();
 
 (function () {
   const FORMAT = window.FORMAT || "shorts-9x16";
@@ -213,9 +216,9 @@ const SLIDE_SHOT = 0;
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const em = s => esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/==(.+?)==/g, "<mark>$1</mark>");
   const labels = (S.visual && S.visual.slide && S.visual.slide.labels) || [];
-  /* 리빌 래퍼 — fx = mask|drop|wipe|plate|pop|in|fade|rise|travel|press|none, lead = --lead 의 배수.
-     sv:"settle" 은 느린 정착 래퍼(.svw)를, dim:true 는 포커스 시프트 래퍼(.dw)를 씌운다.
-     sv:true 는 이 요소의 의미 운동(grow·draw)을 세그먼트 길이로 늘린다. */
+  /* Reveal wrapper — fx = mask|drop|wipe|plate|pop|in|fade|rise|travel|press|none, lead = multiples of --lead.
+     sv:"settle" adds the slow-settle wrapper (.svw), dim:true adds the focus-shift wrapper (.dw),
+     and sv:true stretches semantic motion (grow, draw) to segment duration. */
   const rv = (rg, html, o = {}) => {
     let inner = html;
     if (o.fx === "mask") inner = '<div class="mk">' + inner + "</div>";
@@ -233,28 +236,28 @@ const SLIDE_SHOT = 0;
   const tag = (rg, text, o = {}) =>
     rv(rg, '<span class="kicker' + (o.plain ? " plain" : "") + '">' + em(text) + "</span>",
        { fx: o.plain ? "in" : "pop", i: o.i || 0, lead: o.lead, dim: o.dim });
-  /* 낱말 스태거 마크업 — 한 마디를 낱말마다 .w 로 감싸고 --j 로 순번을 준다 */
+  /* Word-stagger markup — wraps each word in .w with index --j. */
   const splitWords = text => String(text || "").split(/\s+/).filter(Boolean)
     .map((w, j) => '<span class="w" style="--j:' + j + '"><span class="mk">' + em(w) + "</span></span>").join("");
-  /* 큰 마디 — 그룹 rg 에서 들어온다. fx 는 mask(기본)·drop·wipe, 한 슬라이드에 한 종류만.
-     words:true 는 낱말 스태거(mask 의 낱말판). cls:"max" 는 빅 쿼트 크기, sv:"settle" 은 문장 내내
-     내려앉는 지속, dim:true 는 다음 그룹이 들어올 때 muted 로 내려앉는다. */
+  /* Primary phrase — enters in group rg. fx is mask (default), drop, or wipe (one per slide).
+     words:true staggers by word (word-level mask). cls:"max" uses big-quote size; sv:"settle"
+     settles through the line; dim:true dims to muted when the next group enters. */
   const word = (rg, text, o = {}) => o.words
     ? rv(rg, '<div class="word' + (o.cls === "max" ? " max" : "") + '">' + splitWords(text) + "</div>",
          { fx: "none", i: o.i || 0, lead: o.lead, sv: o.sv, dim: o.dim })
     : rv(rg, '<div class="word' + (o.cls === "max" ? " max" : "") + '">' + em(text) + "</div>",
          { fx: o.fx || "mask", i: o.i || 0, lead: o.lead, sv: o.sv, dim: o.dim });
-  /* 작은 마디 — 큰 마디를 받는 줄 */
+  /* Supporting phrase — follows the primary phrase. */
   const line = (rg, text, o = {}) =>
     rv(rg, '<div class="word2">' + em(text) + "</div>", { fx: o.fx || "mask", i: o.i || 0, lead: o.lead, sv: o.sv, dim: o.dim });
   const sub = (rg, text, o = {}) =>
     rv(rg, '<div class="sub">' + em(text) + "</div>", { fx: o.fx || "mask", i: o.i || 0, lead: o.lead == null ? 1 : o.lead, dim: o.dim });
-  /* 지워지는 말 — 말이 먼저 있고 그 위로 선이 그어진다(선만 같은 그룹 안에서 자란다) */
+  /* Struck phrase — text appears first, then the bar grows across it within the same group. */
   const cross = (rg, text, o = {}) =>
     rv(rg, '<div class="word2"><span class="cross">' + em(text) +
         '<span class="bar rv fx-grow" data-rg="' + rg + '"></span></span></div>',
        { fx: o.fx || "mask", i: o.i || 0, lead: o.lead });
-  /* 밴드 — 액센트 띠가 와이프로 열리고 글자가 --lead 늦게 올라온다(한 이벤트). 평결·이름표. */
+  /* Band — accent bar wipes open and text rises --lead later (one event). Verdict or nameplate. */
   const band = (rg, text, o = {}) =>
     rv(rg, '<div class="band ' + (o.tone || "accent") + (o.big ? " big" : "") + '"><span class="mk"><span>' + em(text) + "</span></span></div>",
        { fx: "plate", i: o.i || 0, lead: o.lead, dim: o.dim, cls: o.cls });
@@ -279,9 +282,9 @@ const SLIDE_SHOT = 0;
   const foot = (rg, text, o = {}) => rv(rg, '<div class="foot">' + em(text) + "</div>", { fx: "fade", i: o.i || 0, lead: o.lead });
   const h = { esc, em, rv, stage: stageCls, tag, word, line, sub, cross, band, rule, disk, art, foot, arts, labels, L: i => esc(labels[i] || "") };
 
-  /* ✎ 이 함수만 씬의 말로 다시 쓴다 ──────────────────────────────
-     기본형: 그룹 1 = 키커 태그 → (그림) → 제목이 마스크 라이즈로 앉고, 불릿이 한 그룹씩 얹힌다.
-     앞 마디는 dim 으로 내려앉아 방금 들어온 마디가 밝다. 글자 소스는 S(title·bullets)와 h.labels 뿐이다. */
+  /* ✎ Rewrite only this function for the scene's phrasing ──────────────
+     Default: group 1 = kicker tag → (optional art) → title enters with mask rise, then one bullet per group.
+     Earlier phrases dim down so the newest phrase stays bright. Text comes only from S (title, bullets) and h.labels. */
   function renderKinetic(S, h) {
     let out = "";
     if (h.labels.length) out += h.tag(1, h.L(0));
@@ -298,11 +301,11 @@ const SLIDE_SHOT = 0;
 
   stage.innerHTML = renderKinetic(S, h);
 
-  /* SEEK-RUNTIME-BEGIN — 아래는 건드리지 않는다. 저작 화면 템플릿 세 벌(모션 슬라이드·
-     키네틱 타이포·캐릭터 연기)이 같은 블록을 갖고, format-lint.js 가 세 벌을 대조한다.
-     한 벌만 고치면 린트가 잡는다 — 고칠 일이 있으면 세 벌을 같이 고친다. */
-  /* 이징 — CSS 의 --ease(cubic-bezier(.05,.7,.1,1), Material emphasized-decelerate)와 같은 곡선.
-     out 은 Newton–Raphson 으로 그 베지어를 샘플한다. 카운트업과 페인터가 CSS 와 같은 성질로 앉는다. */
+  /* SEEK-RUNTIME-BEGIN — Do not modify below. All three authored-screen templates
+     (motion slide, kinetic type, character act) share this exact block, and format-lint.js
+     compares all three. Changing only one fails lint — update all three together. */
+  /* Easing — matches CSS --ease (cubic-bezier(.05,.7,.1,1), Material emphasized-decelerate).
+     out samples that bezier via Newton–Raphson so count-ups and painters settle like CSS. */
   const bezier = (x1, y1, x2, y2) => {
     const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx;
     const cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
@@ -328,12 +331,13 @@ const SLIDE_SHOT = 0;
   };
   const clamp01 = x => Math.min(Math.max(x, 0), 1);
   const easeOut = EASES.out;
-  /* 카운터 전용 곡선 — 등장 곡선(0.05,0.7,0.1,1)은 앞이 너무 가팔라 마지막 정수 단이 시간의
-     43% 에서 앉는다(45 는 3.1초 문장의 1.33초에 멈춰 나머지가 정지 화면이었다 — 실측).
-     2차 감속은 45 를 89%, 241 을 95% 에 앉혀 문장이 끝날 때까지 숫자가 돈다. */
+  /* Counter curve — the entrance curve (0.05,0.7,0.1,1) is too steep at the start, so the
+     final integer lands at 43% of duration (45 stopped at 1.33s in a 3.1s line, leaving the
+     rest frozen — measured). Quadratic ease-out lands 45 at 89% and 241 at 95%, keeping
+     numbers moving through the end of the line. */
   const easeCount = x => 1 - (1 - x) * (1 - x);
   window.__ease = (name, x) => (EASES[name] || EASES.out)(clamp01(x));
-  /* __interp(x, [in0,in1], [out0,out1], ease) — 구간을 구간으로 옮긴다. 범위 밖은 끝값으로 잘린다. */
+  /* __interp(x, [in0,in1], [out0,out1], ease) — maps one range onto another, clamping outside bounds. */
   window.__interp = function (x, inR, outR, ease) {
     const p = inR[1] === inR[0] ? 0 : (x - inR[0]) / (inR[1] - inR[0]);
     return outR[0] + (outR[1] - outR[0]) * window.__ease(ease || "out", p);
@@ -342,28 +346,28 @@ const SLIDE_SHOT = 0;
   const HOLD = cssMs("--hold"), COUNT = cssMs("--count");
   const fmt = (v, dec) => (dec > 0 ? v.toFixed(dec) : Math.round(v).toString()).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   const owner = a => a.effect && a.effect.target && a.effect.target.closest("[data-rg]");
-  /* 애니메이션의 끝 시각 — iteration-count·delay 를 다 넣은 계산값 (무한이면 Infinity) */
+  /* Animation end time — computed with iteration-count and delay (Infinity if infinite). */
   const endOf = a => a.effect.getComputedTiming().endTime;
-  /* 카운터의 시작 시차 — 여는 사슬이면 그룹 요소의 data-lead(--lead 의 배수)만큼 뒤에 세기 시작한다.
-     CSS 애니메이션의 --lead-in 과 같은 값이라 사슬의 다른 요소와 어긋나지 않는다. computed style 로
-     읽지 않는 이유: var() 가 치환된 뒤라 배수를 되짚을 수 없다. */
+  /* Counter start stagger — in an opening chain, counting starts after data-lead (multiples of --lead).
+     Matches CSS --lead-in so counters stay aligned with other chain items. Not read from computed style
+     because var() is already resolved and the multiplier can no longer be recovered. */
   const LEAD = cssMs("--lead");
   const counters = [...document.querySelectorAll("[data-count]")].map(el => {
     const g = el.closest("[data-rg]");
     const c = { el, rg: +g.dataset.rg, to: +el.dataset.count, from: +el.dataset.from || 0,
       dec: +el.dataset.dec || 0, dur: +el.dataset.dur || COUNT, lead: (+g.dataset.lead || 0) * LEAD };
-    /* 상자의 본은 더 긴 쪽의 최종 문자열이다 — 쉼표 자리까지 그대로 본떠야 999 → 1,000 을 넘는
-       순간에도 상자 폭이 안 변한다(정폭 셀 .6em 과 쉼표 셀 .28em 이 다르기 때문) */
+    /* Box template uses the longer formatted endpoint — copying comma slots keeps the box width
+       fixed across 999 → 1,000 (digit cells are .6em while comma cells are .28em). */
     const a = fmt(c.to, c.dec), b = fmt(c.from, c.dec);
     c.tpl = a.length >= b.length ? a : b;
     return c;
   });
-  /* ── 시트 물체 — [data-sheet] 요소(h.object · rendered-object.md)의 프레임 번호를 (g, t) 로 세운다.
-     data-sheet-ranges="1:0-11 2:11-38" 는 그룹마다 도는 프레임 구간이고 경계 프레임을 이웃과 나눠
-     갖는다. 구간이 없는 그룹에서는 직전 구간의 끝 프레임에 선다. 길이는 카운터처럼 --count 가
-     기본이고 __setSegs 가 세그먼트 길이로 늘린다 — 물체의 변화는 정의상 문장이 말하는 값이라
-     지속 층이다. 페인터가 아니라 런타임이 모는 이유: 한 배경을 그룹 넷이 쓰므로 그룹별 페인터는
-     마지막에 도는 것이 앞 그룹의 번호를 덮어쓴다 — (g, t) 를 함께 받아야 한다. */
+  /* ── Sheet objects — sets frame index of [data-sheet] elements (h.object · rendered-object.md) from (g, t).
+     data-sheet-ranges="1:0-11 2:11-38" gives each group's frame range, sharing boundary frames with neighbors.
+     Groups without a range hold the previous range's end frame. Duration defaults to --count like counters and
+     __setSegs stretches it to segment length — object change is the value the sentence speaks, so it belongs
+     to the sustained layer. Driven by runtime rather than painters because four groups share one element and
+     per-group painters would overwrite earlier groups — it needs (g, t) together. */
   const sprites = [...document.querySelectorAll("[data-sheet]")].map(el => {
     const cell = (el.dataset.sheetCell || "0 0").split(/\s+/).map(Number);
     const ranges = {};
@@ -383,7 +387,7 @@ const SLIDE_SHOT = 0;
     }
     return frame;
   };
-  /* 숫자 → 고정폭 셀. 본(tpl)의 앞자리를 빈 셀로 따라 그려 상자가 첫 프레임부터 같은 크기다 */
+  /* Digits → fixed-width cells. Leading empty cells match the template (tpl) so box width is fixed from frame 0. */
   const cellOf = ch => /[0-9]/.test(ch) ? "<i>" + ch + "</i>" : '<i class="s">' + ch + "</i>";
   const cells = (s, tpl) => {
     const pad = Math.max(0, tpl.length - s.length);
@@ -393,10 +397,10 @@ const SLIDE_SHOT = 0;
     return out;
   };
 
-  /* ── 지속 층 — 렌더러가 __setSegs 로 나레이션 세그먼트 길이(ms)를 넘긴다. 그룹 요소의
-     --seg-d 에 들어가 CSS 의 animation-duration:var(--seg-d,…) 가 읽고, .sv 안의 카운트업은
-     dur 자체가 늘어난다(시차만큼 뺀다). 값이 (g, t) 밖에서 오지만 렌더 시작 때 한 번 정해지는
-     상수라 같은 (g, t) 는 여전히 같은 그림이다. */
+  /* ── Sustained layer — the renderer passes narration segment durations (ms) via __setSegs.
+     Sets --seg-d on group elements for CSS animation-duration:var(--seg-d,…), and stretches
+     count-ups inside .sv (minus lead stagger). Even though values come from outside (g, t),
+     they are fixed once at render start, so the same (g, t) still produces the same image. */
   const meshes = [];
   let meshSegs = {};
   window.__setSegs = function (map) {
@@ -445,35 +449,35 @@ const SLIDE_SHOT = 0;
     return {applied,groups};
   };
 
-  /* ── 포커스 시프트 — .dim 그룹은 다음 그룹이 들어오는 동안 muted 급으로 내려앉는다.
-     애니메이션이 아니라 __seek 이 (g, t) 만으로 계산해 인라인 opacity 로 적는다 — 대상이
-     .dw 래퍼(rv 헬퍼가 만든다)라 rv 자신의 fade 애니메이션과 부딪히지 않는다. 파라미터
-     없이 연 미리보기(전체 쉬는 상태)는 마지막 그룹까지 내려앉아 보이는데, 실제 영상의
-     끝 프레임(클립 N)에는 없는 상태다 — 버그가 아니다. */
+  /* ── Focus shift — .dim groups drop to muted opacity while the next group enters.
+     Computed directly by __seek from (g, t) as inline opacity rather than a CSS animation —
+     targets the .dw wrapper (created by rv) so it does not collide with rv's own fade animation.
+     A bare preview without query params (all resting) shows the last group dimmed too; that state
+     never occurs on the final video frame (clip N) — not a bug. */
   const DIM_TO = 0.55, DIM_MS = 480;
   const dimTargets = [...document.querySelectorAll(".rv.dim")].map(el => ({
     el: el.querySelector(":scope > .dw") || el, rg: +el.dataset.rg }));
 
-  /* ── 페인터 — 캔버스·SVG 처럼 CSS 키프레임으로 그릴 수 없는 그림을 시각 t 의 함수로 그린다.
-     카운트업이 이미 이 모양이고(counters 는 t 를 받아 숫자를 다시 쓴다) 페인터는 그 일반형이다.
-     등록  __paint(rg, durMs, fn) — fn(tMs) 는 그룹 rg 의 로컬 시각을 받아 그 시각의 그림을 그린다.
-     계약  fn 은 t 말고 아무것도 읽지 않는다. 시계·난수·이전 호출의 상태를 읽으면 같은 (g, t) 가
-           다른 픽셀을 내고 결정성이 깨진다. 렌더러는 프레임을 순서대로 찍지 않는다(--sheet 는
-           중간과 끝만 찍는다) — fn(500) 이 fn(0) 뒤에 온다고 가정하면 안 된다.
-     쓰는 자리  회전·궤적·입자처럼 키프레임으로 못 세우는 도해. 글자·막대·카운트업은 CSS 로 둔다. */
+  /* ── Painters — draws canvas/SVG graphics that CSS keyframes cannot express as a function of time t.
+     Count-ups already work this way (counters rewrite digits from t); painters are the general form.
+     Register: __paint(rg, durMs, fn) — fn(tMs) draws group rg at local time tMs.
+     Contract: fn must read only t. Reading clocks, RNG, or prior call state breaks determinism for
+               the same (g, t). The renderer does not capture frames in order (--sheet captures mid
+               and end only) — never assume fn(500) runs after fn(0).
+     Use for: rotations, orbits, particles, and other non-keyframe diagrams. Keep text, bars, and count-ups in CSS. */
   const painters = [];
-  /* __seek 이 캡처 중에 만난 '그룹 밖 애니메이션'의 누적 수. 페인터가 [data-rg] 바깥에 노드를
-     붙이거나 중간 t 에만 존재하는 노드를 만들면 __meta() 의 한 번짜리 표본에는 안 잡힌다 —
-     렌더러가 캡처를 마친 뒤 __meta().stray 를 다시 읽어 이 값으로 exit 1 한다. */
+  /* Cumulative count of out-of-group animations seen by __seek during capture. If a painter mounts
+     nodes outside [data-rg] or creates nodes only at intermediate t, a single __meta() sample misses
+     them — the renderer re-reads __meta().stray after capture and exits 1 if non-zero. */
   let strayHits = 0;
   window.__paint = function (rg, durMs, fn) {
     painters.push({ rg: +rg, dur: Math.max(0, +durMs || 0), fn: fn });
   };
 
-  /* ── 비디오 — 그룹의 로컬 시각으로 currentTime 을 세우고 seeked 를 기다린다. data-rg 는 요소가
-     직접 들고(조상 상속이 아니다), data-vfrom(ms, 기본 0)이 클립 안 시작점, data-vdur(ms)이 그룹
-     안에서 재생할 길이다. 둘 다 밀리초다. autoplay·loop·재생 중인 영상은 벽시계로 도는 길이라
-     __meta 가 stray 로 잡는다. */
+  /* ── Video — sets currentTime to the group's local time and waits for seeked. data-rg must sit
+     directly on the <video> (not inherited); data-vfrom (ms, default 0) is the clip start offset
+     and data-vdur (ms) is the playback span within the group. Both are milliseconds. autoplay,
+     loop, or playing videos advance on wall-clock time and are flagged as stray by __meta. */
   const videos = () => [...document.querySelectorAll("video")];
   const seekVideo = (v, tMs) => new Promise(res => {
     /* +20ms — a seek that lands exactly on a source frame boundary shows the previous frame (24fps
@@ -486,8 +490,8 @@ const SLIDE_SHOT = 0;
     v.currentTime = want;
   });
 
-  /* CSS 배경 이미지 — document.images 에 안 잡히므로 따로 훑는다. 경로가 틀리면 그 자리만 빈 채로
-     렌더가 끝까지 돌던 구멍이다(리뷰 medium 8). data: URL 은 파일이 아니라 건너뛴다. */
+  /* CSS background images — not in document.images, so scan separately. A broken path previously
+     rendered an empty slot without failing (review medium 8). Skip data: URLs since they are inline. */
   const bgBroken = [];
   const bgUrls = () => {
     const out = new Set();
@@ -495,17 +499,17 @@ const SLIDE_SHOT = 0;
       for (const pseudo of [null, "::before", "::after"]) {
         const bg = getComputedStyle(el, pseudo).backgroundImage;
         if (!bg || bg === "none") continue;
-        /* data: URL 은 파일이 아니라 통째로 걷어낸다 — 그레인 타일 SVG 안의 url(%23g) 는 문서 안 참조다 */
+        /* Strip data: URLs entirely — inline SVG grain tiles contain document-internal url(%23g) refs. */
         const files = bg.replace(/url\(\s*(["'])data:(?:\\.|(?!\1)[^\\])*\1\s*\)/gi, "");
         for (const m of files.matchAll(/url\(\s*["']?([^"')]+)/g)) out.add(m[1]);
       }
     return [...out];
   };
 
-  /* 첫 프레임을 찍기 전에 렌더러가 한 번 부른다 — 폰트·이미지 디코드·비디오 첫 프레임이 다 서야
-     같은 (g, t) 가 같은 픽셀이다. 이미지는 로드만으로는 부족하고 decode() 까지 끝나야 한다.
-     못 읽는 소재는 여기서 기다리지 않고 통과시킨다 — 오타 난 src 하나가 렌더러를 30초 매달아
-     놓는 대신, __meta().broken 이 그 파일을 이름과 함께 렌더러에 넘겨 exit 1 로 세운다. */
+  /* Called once by the renderer before the first capture — fonts, image decode, and video first
+     frames must finish so the same (g, t) yields the same pixels. Load alone is not enough for
+     images; decode() must resolve. Broken assets resolve instead of hanging — rather than stalling
+     the renderer for 30s on a typoed src, __meta().broken reports the filenames and exits 1. */
   let meshLoading;
   const readyMeshes = () => meshLoading || (meshLoading = Promise.all(
     [...document.querySelectorAll("[data-mesh]")].map(async el => {
@@ -527,8 +531,8 @@ const SLIDE_SHOT = 0;
         v.addEventListener("error", res, { once: true });
       });
     });
-    /* decode() 까지 기다린다 — 큰 시트(6840×4800)는 로드 뒤 디코드가 늦어 폰트만 기다리면 첫
-       캡처가 물체 없는 무대를 찍었다(2026-09-04 실측). decode 의 거절이 곧 못 읽은 파일이다. */
+    /* Wait for decode() — large sprite sheets (6840×4800) decode slowly after load; waiting only
+       for fonts captured an empty stage on frame 0 (2026-09-04 measured). Rejection means broken. */
     const bgs = bgUrls().map(u => new Promise(res => {
       const im = new Image();
       im.src = u;
@@ -538,10 +542,10 @@ const SLIDE_SHOT = 0;
   };
 
   window.__seek = function (tMs, g) {
-    /* 카운터와 페인터가 먼저다 — 둘 다 innerHTML 로 DOM 을 다시 만들고, 새로 붙은 노드에 CSS
-       애니메이션이 걸려 있으면 그 순간 벽시계로 돌기 시작한다. 애니메이션 스냅샷을 이 뒤로
-       미뤄야 그것까지 pause 된다. 순서를 되돌리면 짧은 애니메이션에서 재렌더가 갈라진다
-       (실측: 90ms 슬라이드인에서 81프레임 중 13프레임이 두 렌더 사이에 달랐다). */
+    /* Counters and painters run first — both rebuild DOM via innerHTML, and any newly mounted node
+       with a CSS animation starts running on wall-clock time immediately. Taking the animation
+       snapshot afterwards pauses those too. Reversing this order splits re-renders on short
+       animations (measured: 13 of 81 frames differed between runs on a 90ms slide-in). */
     if (!groundSynced) syncGround();
     for (const m of meshes) m.draw(g, tMs);
     for (const c of counters) {
@@ -560,8 +564,8 @@ const SLIDE_SHOT = 0;
     const anims = document.getAnimations();
     for (const a of anims) {
       const o = owner(a);
-      /* 그룹 밖 애니메이션도 일단 세운다 — 벽시계로 두면 캡처 지연이 그대로 프레임에 새어
-         같은 (g, t) 가 다른 픽셀을 낸다(실측 PSNR 22.3dB). 세워 둔 뒤 세어서 렌더러가 알린다. */
+      /* Pause out-of-group animations too — leaving them on wall-clock leaks capture latency into
+         pixels (measured PSNR 22.3dB). Pause them, count them, and let the renderer fail. */
       if (!o) { strayHits++; a.pause(); a.currentTime = 0; continue; }
       const r = +o.dataset.rg, end = endOf(a);
       a.pause();
@@ -571,13 +575,14 @@ const SLIDE_SHOT = 0;
       const r = +v.dataset.rg, d = +v.dataset.vdur || 0;
       return seekVideo(v, r < g ? d : r === g ? Math.min(Math.max(tMs, 0), d) : 0);
     });
-    /* transform·opacity 애니메이션은 컴포지터 스레드에서 돌아 pause()·currentTime 이 비동기로
-       반영된다 — ready 를 기다리지 않고 찍으면 같은 (g, t) 가 서브픽셀만큼 다른 프레임을 낸다
-       (실측 PSNR 79dB 차이). 렌더러는 이 프라미스를 기다린 뒤 캡처한다. */
+    /* transform and opacity animations run on the compositor thread, so pause() and currentTime
+       apply asynchronously — capturing without awaiting ready causes sub-pixel drift for the same
+       (g, t) (measured 79dB PSNR difference). The renderer awaits this promise before capturing. */
     return Promise.all([...anims.map(a => a.ready), ...media]).then(() => true);
   };
-  /* 그룹마다 콘텐츠가 움직이는 길이. data-ground(스튜디오 무대의 드리프트)는 세지 않는다 — 바탕만
-     밀리는 그룹은 "아무것도 안 움직이는 그룹" 이라 렌더러가 잡아야 한다. __seek 은 그래도 세운다(owner 가 있다). */
+  /* Content motion duration per group. Ignores data-ground (studio stage drift) — a group where
+     only the background drifts has no content motion and must be caught by the renderer.
+     __seek still positions it (it has an owner). */
   const groupDurs = function () {
     const dur = {};
     for (const a of document.getAnimations()) { const o = owner(a); if (!o || o.dataset.ground !== undefined) continue;
@@ -590,9 +595,9 @@ const SLIDE_SHOT = 0;
       const r = +v.dataset.rg; dur[r] = Math.max(dur[r] || 0, +v.dataset.vdur || 0); }
     return dur;
   };
-  /* 무대 드리프트의 길이는 그 그룹의 클립 길이다(--ground-d). 세그먼트 길이로 두면 콘텐츠가 짧은
-     그룹에서 클립이 드리프트 중간에 끝나고 다음 컷 첫 프레임이 끝 자세라 무대가 튄다(리뷰 실측) —
-     클립을 넘어가는 운동은 없다. __setSegs 뒤와 첫 __seek·__groups 에서 맞춘다. */
+  /* Stage drift duration equals that group's clip duration (--ground-d). Using segment length
+     cuts the clip mid-drift on short groups, making the stage jump on the next cut's first frame
+     (review measured) — no motion may outlast its clip. Synced after __setSegs and on first __seek/__groups. */
   let groundSynced = false;
   const syncGround = function () {
     const dur = groupDurs();
@@ -610,14 +615,14 @@ const SLIDE_SHOT = 0;
     for (let r = 0; r <= n; r++) out.push({ rg: r, dur: r === 0 ? 0 : Math.round((dur[r] || 0) + HOLD) });
     return out;
   };
-  /* 렌더러가 계약을 검사하는 데 쓴다 — 그룹 밖에서 도는 것(stray)은 벽시계를 타고 결정성을 깨고
-     무한 반복(infinite)은 클립이 끝나지 않는다. 둘 다 렌더러가 exit 1 로 막는다. 비디오는 data-rg
-     가 없거나 autoplay·loop 가 붙어 있으면 stray 다 — seek 가 아니라 재생으로 움직인다는 뜻이다. */
+  /* Used by the renderer for contract checks — out-of-group animations (stray) run on wall-clock
+     and break determinism; infinite animations never end. The renderer exits 1 on either. A video
+     without data-rg or with autoplay/loop/playing is stray (driven by playback rather than seek). */
   window.__meta = function () {
     const all = document.getAnimations();
     const strayVideo = videos().filter(v => v.dataset.rg === undefined || v.autoplay || v.loop || !v.paused).length;
-    /* 못 읽은 소재 — 오타 난 경로, 디코더가 없는 코덱(HEVC), 빈 파일. __ready() 뒤에 읽어야
-       뜻이 있다. 이름을 그대로 넘겨 렌더러가 어느 파일인지 말할 수 있게 한다. */
+    /* Unreadable assets — typoed paths, unsupported codecs (HEVC), empty files. Meaningful only
+       after __ready(). Returns raw names so the renderer can report which file failed. */
     const broken = videos().filter(v => v.error || (v.dataset.rg !== undefined && !v.getAttribute("src") && !v.currentSrc))
       .map(v => v.getAttribute("src") || "(video[data-rg] with no src)")
       .concat([...document.images].filter(i => !i.naturalWidth).map(i => i.getAttribute("src") || "(no src)"))
@@ -630,9 +635,9 @@ const SLIDE_SHOT = 0;
   window.__size = () => ({ w: parseInt(getComputedStyle(root).getPropertyValue("--w"), 10),
                            h: parseInt(getComputedStyle(root).getPropertyValue("--h"), 10) });
 
-  /* URL 이 가리키는 상태로 세운다. 렌더러는 이걸 거치지 않고 __seek 을 직접 부르지만, 사람이
-     브라우저로 슬라이드를 열어 볼 때는 이 한 줄이 첫 화면을 정한다. 페인터를 뒤에서 등록한
-     저작 코드는 등록을 마치고 __boot() 을 한 번 더 불러 첫 화면을 다시 세운다. */
+  /* Sets initial state from URL params. The renderer calls __seek directly instead, but when a
+     human opens the slide in a browser this sets the first frame. Authoring code that registers
+     painters after SEEK-RUNTIME calls __boot() once more to refresh the initial frame. */
   window.__boot = function () {
     const qs = new URLSearchParams(location.search);
     const N = window.__groups().length - 1;

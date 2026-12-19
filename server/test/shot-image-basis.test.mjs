@@ -10,3 +10,8 @@ test('the card a writer is about to save reads the scene direction of the board 
   // recordShotImage records the basis from the copy; video_plan checks it against the card in the list.
   assert.equal(startImageBasis(saved, board.FORMAT, sceneImageDirection(board, saved)), startImageBasis(card, board.FORMAT, sceneImageDirection(board, card)));
 });
+
+test('a horizontal camera change invalidates a prior opening even at the same crop and height',()=>{
+  const basis=azimuth=>startImageBasis({shot:{size:'mcu',angle:'eye',coverage:{azimuth}}},'9x16','');
+  assert.notEqual(basis(35),basis(145));
+});

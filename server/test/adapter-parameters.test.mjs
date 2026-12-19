@@ -27,7 +27,7 @@ test('a catalog call names an engine for its parameter schemas and nothing for t
     assert.deepEqual(await read(name, {}), JSON.parse(JSON.stringify(list)), name);
   // A model family with a reference page names it on each of its rows, in the list and in an engine's answer.
   const paged = videoCatalog().adapters.filter(row => row.promptReference);
-  assert.deepEqual(paged.map(row => row.tool).sort(), ['astra_genai_img2video','astra_genai_msr','astra_genai_scene','fasth3_omni_reference','gemini_omni_img2video','gemini_omni_reference','gemini_omni_text2video','higgsfield_scene','minimax_img2video','minimax_reference','muse_extend','muse_img2video','muse_reference','muse_text2video','seedance_img2video','seedance_reference','seedance_text2video']);
+  assert.deepEqual(paged.map(row => row.tool).sort(), ['astra_genai_img2video','astra_genai_msr','astra_genai_scene','fasth3_omni_reference','gemini_omni_img2video','gemini_omni_reference','gemini_omni_text2video','higgsfield_scene','kling_draft_upgrade','kling_img2video','kling_reference','kling_text2video','minimax_img2video','minimax_reference','muse_extend','muse_img2video','muse_reference','muse_text2video','seedance_img2video','seedance_reference','seedance_text2video','wan_edit','wan_extend','wan_img2video','wan_reference','wan_text2video']);
   for (const row of paged) assert.ok(fs.existsSync(new URL('../../' + row.promptReference, import.meta.url)), row.tool);
   assert.equal((await read('video_catalog', { engine: 'seedance', operation: 'reference' })).adapters[0].promptReference, 'skills/generate-cut-videos/references/prompt-seedance.md');
   const banana = await read('image_catalog', { engine:'gemini-image', operation:'edit' });

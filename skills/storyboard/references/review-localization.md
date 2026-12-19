@@ -34,11 +34,20 @@ Untimed lines are timed from syllables in English, Chinese, Japanese, Spanish, F
 German, Vietnamese and Korean. Only the Korean rate was fitted on made clips; the others
 read `speechRate:"uncalibrated"` and run slow on purpose. Another language is still
 written and voiced, with line timing estimated at a generic rate or left unknown. Whether a TTS or
-video model speaks a language well is not checked here: listen to the first clip. The
-Korean style rules (`korean-style.md`) apply to Korean text only.
+video model speaks a language well is not checked here: listen to the first clip. The Korean style rules (`korean-style.md`) apply to Korean text only. Other languages have no
+style gate yet; read the copy aloud in that language before approval.
+
+Every generated artifact follows the story language, not the plugin's language: the shooting
+script (`make-script.js` writes Korean for `ko` and English headings for every other language,
+with the lines left as authored), slide and chart pages (their `<html lang>` and text direction
+come from `STORY.language`, right-to-left for Arabic, Hebrew, Persian and Urdu), and the review
+page's content markup. Leave `SB_DOC.contentLanguage` empty unless a board mixes languages; it
+inherits `STORY.language`.
 
 For each requested review language, translate the scenario, sequence/scene summaries,
-shot titles and summaries, and dialogue. Include the authored scene sound directions
+shot titles and summaries, and dialogue. Also translate the Story tab: each answer in
+`story-stages.json` and each paragraph and heading of `synopsis.md` and `scenario.md`
+(one entry per paragraph, keyed by its exact text without the leading `#` marks). Include the authored scene sound directions
 in `audienceSound.reason`, `perspective`, `shift` and `exit`. Preserve relationships, speaker, addressee,
 inner thoughts and the point where a secret becomes known. Technical IDs, media paths,
 timestamps, prompts and generation receipts are not translations.

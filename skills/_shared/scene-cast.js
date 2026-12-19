@@ -116,6 +116,59 @@ function sceneSpeechRoute(scene, cards, selection, planning = true) {
     const allSpeakers = [...new Set(lines.map(line => line.speaker).filter(Boolean))];
     return { speakers: allSpeakers, operation, mode: lines.length ? 'reference' : 'picture', external: false };
   }
+  if (selection.engine === 'wan') {
+    const lines = cards.flatMap(orderedSpeech).filter(line => line.tts?.trim());
+    const hasContinuation = Boolean(direction.continuation || cards.some(card => card.visual?.video?.continuation));
+    const hasSourceVideo = Boolean(direction.sourceVideoPath || cards.some(card => card.visual?.video?.sourceVideoPath));
+    if (lines.length > 0 && (hasContinuation || selection.operation === 'extend'))
+      throw new Error('wan_extend_speech_unsupported: HappyWan extend-video has no voice/audio inputs; use wan_reference for spoken cuts');
+    if (lines.length > 0 && (hasSourceVideo || selection.operation === 'edit'))
+      throw new Error('wan_edit_speech_unsupported: episode speech must use wan_reference; wan_edit is for non-speaking V2V edits or standalone use');
+    if (lines.length > 0 && cards.some(card => card.sound?.audioSource === 'speech'))
+      throw new Error('wan_reference keeps its own spoken soundtrack; sound.audioSource speech is not allowed');
+    const first = cards[0];
+    const opening = scene.frames?.start || first?.timeline?.images?.find(pin => pin.role === 'start')?.path ||
+      first?.visual?.frames?.start || first?.visual?.bg;
+    const hasMotionRefs = Boolean(direction.motionReferencePaths?.length || cards.some(card => card.visual?.video?.motionReferencePaths?.length));
+    const references = hasMotionRefs || scene.speakerReferences?.length || lines.length > 0 || cards.some(card =>
+      card.referenceImage && card.referenceImage !== opening ||
+      card.visual?.guideFrames?.some(frame => (frame.required || frame.cameraAnchor) && frame.path && frame.path !== opening) ||
+      card.visual?.frames?.mode === 'reference' || card.visual?.characterInputs?.length ||
+      card.visual?.references?.some(ref => ['both','video'].includes(ref.use)) ||
+      card.timeline?.images?.some(pin => ['face','outfit','prop','location'].includes(pin.role)) ||
+      (scene.shotUnit || direction.stagedAction) && castIds(card.visual?.character ?? card.visual?.characters).length);
+    const operation = hasContinuation || selection.operation === 'extend' ? 'extend'
+      : hasSourceVideo || selection.operation === 'edit' ? 'edit'
+      : selection.operation === 'reference' || references ? 'reference'
+      : selection.operation ?? (opening ? 'image' : 'text');
+    const allSpeakers = [...new Set(lines.map(line => line.speaker).filter(Boolean))];
+    return { speakers: allSpeakers, operation, mode: lines.length ? 'reference' : 'picture', external: false };
+  }
+  if (selection.engine === 'kling') {
+    const lines = cards.flatMap(orderedSpeech).filter(line => line.tts?.trim());
+    const model = selection.model || 'kling-4.0';
+    const is45 = model === 'kling-4.5-preview';
+    if (lines.length > 0 && is45)
+      throw new Error('voice_lane_required: kling-4.5-preview has no voice reference lane; select kling-4.0 reference-to-video for spoken cuts');
+    if (lines.length > 0 && cards.some(card => card.sound?.audioSource === 'speech'))
+      throw new Error('kling_reference keeps its own spoken soundtrack; sound.audioSource speech is not allowed');
+    const first = cards[0];
+    const opening = scene.frames?.start || first?.timeline?.images?.find(pin => pin.role === 'start')?.path ||
+      first?.visual?.frames?.start || first?.visual?.bg;
+    const hasMotionRefs = Boolean(direction.motionReferencePaths?.length || cards.some(card => card.visual?.video?.motionReferencePaths?.length));
+    const references = !is45 && (hasMotionRefs || scene.speakerReferences?.length || lines.length > 0 || cards.some(card =>
+      card.referenceImage && card.referenceImage !== opening ||
+      card.visual?.guideFrames?.some(frame => (frame.required || frame.cameraAnchor) && frame.path && frame.path !== opening) ||
+      card.visual?.frames?.mode === 'reference' || card.visual?.characterInputs?.length ||
+      card.visual?.references?.some(ref => ['both','video'].includes(ref.use)) ||
+      card.timeline?.images?.some(pin => ['face','outfit','prop','location'].includes(pin.role)) ||
+      (scene.shotUnit || direction.stagedAction) && castIds(card.visual?.character ?? card.visual?.characters).length));
+    const operation = selection.operation === 'draft_upgrade' ? 'draft_upgrade'
+      : !is45 && (selection.operation === 'reference' || references) ? 'reference'
+      : selection.operation ?? (opening ? 'image' : 'text');
+    const allSpeakers = [...new Set(lines.map(line => line.speaker).filter(Boolean))];
+    return { speakers: allSpeakers, operation, mode: lines.length ? 'reference' : 'picture', external: false };
+  }
   if (track && !visible) throw new Error('scene_speech_route: an external voice or a non-speaking picture uses a mix track');
   if (track && generated) throw new Error('scene_speech_route: choose recorded audio or generated dialogue for this render');
   const mode = track ? 'conditioned' : !speakers.length ? 'picture' : generated ? 'generated'
@@ -147,15 +200,15 @@ function assertRenderVoiceCapacity({tool, model, scene, cards, route, generateAu
       require('../storyboard/references/production-mode.js').videoSlot(card)?.generateAudio === false)))
     throw new Error('scene_dialogue_audio_required: the selected native dialogue render requires its original soundtrack');
   if (route.mode !== 'reference') return;
+  const entry = require('./video-catalog.json').adapters.find(adapter => adapter.tool === tool);
   if (limit === undefined) {
-    const entry = require('./video-catalog.json').adapters.find(adapter => adapter.tool === tool);
     const capacity = entry?.voice.maxPinnedVoicesPerRender;
     limit = typeof capacity === 'number' ? capacity : capacity?.[model];
   }
   if (!limit || ['astra_genai_img2video','astra_genai_msr','astra_genai_scene'].includes(tool) && model !== 'ltx-2.5-22b-distilled' && !(tool === 'astra_genai_scene' && model === 'minimax-h3'))
     throw new Error('scene_speech_references: the selected model cannot bind the required character voice samples');
   // One render binds the whole scene's voices. A clip the retired per-shot route made rendered each card apart (perCard).
-  const allDeliveries = typeof tool === 'string' && tool.startsWith('muse_');
+  const allDeliveries = entry?.voice?.nativeAllDeliveries === true;
   for (const group of perCard ? cards.map(card => [card]) : [cards]) {
     const voices = new Set(group.flatMap(orderedSpeech).filter(line => line.tts?.trim() && (allDeliveries || line.delivery !== 'voiceover')).map(line => line.speaker));
     if (voices.size <= limit) continue;
@@ -205,7 +258,7 @@ function projectSceneCast(scene, cards, board, boardDir, engine, audioRoute = fa
   const sheets = new Map();
   const unavailableActionFaces = [];
   const facePanel = id => require('../channel/references/character-panels.js').sheetPanels(boardDir,[id],new Map([[id,['face']]])).get(id);
-  const multiSubject = ['gemini-omni','seedance','mlx','minimax','heygen'].includes(engine) && operation === 'reference' ||
+  const multiSubject = ['gemini-omni','seedance','mlx','minimax','heygen','wan','kling'].includes(engine) && operation === 'reference' ||
     engine === 'muse' && ['reference','extend'].includes(operation);
   const frameOnly = engine === 'higgsfield' && model === 'magi_2' && pinnedMagiFrames(scene, cards);
   // A shot planned as its own call (shot-video.js shotCallView) references the people that shot shows, as a staged action scene does.
@@ -454,9 +507,9 @@ function requiredCharacters(shot) {
 function projectShotSheets(cards, scene, board, boardDir, selection, preview, nativeSpeech) {
   const {engine, model, operation} = selection;
   const gateway = engine === 'astra-genai' && ['minimax-h3','ltx-2.5-22b-distilled'].includes(model);
-  const guidedOp = operation === 'reference' || engine === 'muse' && operation === 'extend';
+  const guidedOp = operation === 'reference' || engine === 'muse' && operation === 'extend' || engine === 'wan' && operation === 'edit';
   if (operation === 'audio' || !gateway && !guidedOp ||
-      !gateway && !['seedance','mlx','minimax','heygen','veo','gemini-omni','higgsfield','host','astra-genai','muse'].includes(engine)) return;
+      !gateway && !['seedance','mlx','minimax','heygen','veo','gemini-omni','higgsfield','host','astra-genai','muse','wan','kling'].includes(engine)) return;
   const {videoPanels, canonicalReferences, generatedPanel, detailOnly} = require('../channel/references/character-panels.js');
   const {voiceOnly, canonical, ownerOf} = referenceOwners(board, boardDir);
   const lines = cards.flatMap(orderedSpeech).filter(line => line.tts?.trim());

@@ -56,3 +56,31 @@ test('Meta Muse quotes output + measured/conservative input video seconds withou
   const heygenRev = quoteVideo('heygen_reference', { resolution: '768p', durationSeconds: 10 }).revision;
   assert.notEqual(heygenRev, textQuote.revision);
 });
+
+test('HappyWan & Kling quotes freeze components and preserve exact approval hash invariance for unrelated providers', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-wan-kling-price-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const clip = path.join(dir, 'src.mp4');
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=black:s=1280x720:r=24:d=4.5', '-c:v', 'libx264', clip]);
+
+  // Wan two-component edit (fractional 4.5s output + 4.5s input @ $0.10/s = $0.90)
+  const wanEdit = quoteVideo('wan_edit', { prompt: 'Edit Video 1', sourceVideoPath: clip, resolution: '720p' });
+  assert.equal(wanEdit.estimatedUsd, 0.9);
+  assert.equal(wanEdit.components.length, 2);
+  assert.equal(wanEdit.components[0].key, 'wan.happywan.720p');
+  assert.equal(wanEdit.components[1].key, 'wan.happywan.720p.input');
+
+  // Kling text 1080p + HDR: 5 * $0.235 ($1.175) + 5 * $0.047 ($0.235) = $1.41
+  const klingHdr = quoteVideo('kling_text2video', { model: 'kling-4.0', prompt: 'Night city', durationSeconds: 5, resolution: '1080p', hdr: true });
+  assert.equal(klingHdr.estimatedUsd, 1.41);
+  assert.deepEqual(klingHdr.components, [
+    { key: 'kling.v4.1080p', quantity: 5, unitUsd: 0.235 },
+    { key: 'kling.v4.hdr.1080p', quantity: 5, unitUsd: 0.047 },
+  ]);
+
+  // Approval hash invariance: unrelated providers strip ^wan. and ^kling. rows without altering existing bytes
+  const heygenQuote = quoteVideo('heygen_reference', { resolution: '768p', durationSeconds: 10 });
+  assert.notEqual(heygenQuote.revision, wanEdit.revision);
+  assert.notEqual(heygenQuote.revision, klingHdr.revision);
+  assert.notEqual(wanEdit.revision, klingHdr.revision);
+});

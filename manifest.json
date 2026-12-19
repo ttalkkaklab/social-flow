@@ -44,7 +44,8 @@
         "LTX_API_KEY": "${user_config.ltx_api_key}",
         "LTX_DESKTOP_API_KEY": "${user_config.ltx_desktop_api_key}",
         "LTX_DESKTOP_BASE_URL": "${user_config.ltx_desktop_base_url}",
-        "META_MODEL_API_KEY": "${user_config.meta_model_api_key}"
+        "META_MODEL_API_KEY": "${user_config.meta_model_api_key}",
+        "FAL_KEY": "${user_config.fal_key}"
       }
     }
   },
@@ -65,6 +66,12 @@
       "type": "string",
       "title": "Meta Model API key",
       "description": "Meta Muse Video 2 (muse_*) generation, reference and continuation.",
+      "sensitive": true
+    },
+    "fal_key": {
+      "type": "string",
+      "title": "fal.ai API key",
+      "description": "Alibaba HappyWan (wan_*) and Kuaishou Kling 4.0 / 4.5 (kling_*, kling_voice_register) via fal.ai Queue API.",
       "sensitive": true
     },
     "ark_api_key": {

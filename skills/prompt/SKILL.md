@@ -6,7 +6,7 @@ argument-hint: "[episode] [shot, scene or part] [image or video]"
 allowed-tools: ["mcp__social-flow__scene_camera_review", "mcp__plugin_social-flow_social-flow__scene_camera_review", "Read", "Agent", "mcp__social-flow__prompt_read", "mcp__plugin_social-flow_social-flow__prompt_read", "mcp__social-flow__prompt_write", "mcp__plugin_social-flow_social-flow__prompt_write", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow"]
 ---
 
-# Prompt · 프롬프트
+# Prompt
 
 For every channel and video model, [preserve the requested action](../storyboard/references/action-direction.md#preserve-the-requested-action). Before writing action prose, [plan the performance](../storyboard/references/action-direction.md#write-the-performance-before-the-prompt). Check each participant's goal, visible response, change in position and what carries into the next moment. Return missing events or a changed duration to the storyboard author before drafting. Keep previz local by default.
 

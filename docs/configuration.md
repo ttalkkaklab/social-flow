@@ -25,6 +25,7 @@ Configure only the services you select. Recheck model availability with `video_c
 | Service | Server settings |
 | --- | --- |
 | Meta Muse Video 2 | `META_MODEL_API_KEY` and optional `META_MODEL_BASE_URL` (default `https://api.meta.ai/v1`). [Supported operations](video-models.md#meta-muse-video-2) |
+| Alibaba HappyWan & Kuaishou Kling 4.0 / 4.5 (fal.ai) | `FAL_KEY` and optional `FAL_QUEUE_BASE_URL` (`https://queue.fal.run`) / `FAL_REST_BASE_URL` (`https://rest.fal.ai`). [Blueprint](blueprints/011-hosted-video-muse-kling-wan/blueprint.md) |
 | Gemini images and Omni video | `GEMINI_API_KEY` or `GOOGLE_API_KEY` |
 | Vertex AI Veo | `GOOGLE_CLOUD_PROJECT` and Application Default Credentials. The server also reads `GOOGLE_APPLICATION_CREDENTIALS` or a short-lived `GOOGLE_OAUTH_ACCESS_TOKEN`. |
 | Seedance, MiniMax and HeyGen | `ARK_API_KEY`, `MINIMAX_API_KEY` or `HEYGEN_API_KEY` for the respective provider. Check portrait rights before [Seedance registration](../skills/register-seedance-portrait/SKILL.md). |
@@ -55,6 +56,7 @@ Use one `NAME=value` line per setting. For example, fill in only the services yo
 ```text
 ELEVENLABS_API_KEY=
 META_MODEL_API_KEY=
+FAL_KEY=
 OPENAI_API_KEY=
 ```
 

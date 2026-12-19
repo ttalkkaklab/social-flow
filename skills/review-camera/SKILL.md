@@ -40,6 +40,8 @@ Read the shot's `depth` and focus cue against the same intentions. Compare the p
 
 Check [the opening size](../storyboard/references/directing-grammar.md#choose-the-opening-size) against the same `feel` and `info` as the movement. Read `shot_size_intent` advice. Test whether one step wider would reveal a clue too soon or one step closer would lose a gesture. Check the actual end guide against the landing and the next opening. A held camera can change scale when the subject moves.
 
+Check the shot's `angle` (`eye`, `low`, `high`, `dutch`, `overhead`, `ground`) and any `camera_angle_unset` advice against the same `feel`, `info` and `view.reason`. Ask what viewers see from this height or horizon tilt that they would miss at the subject's eye level, and compare an eye-level or opposite-height alternative. Check how focal length, shot size, lighting and background information interact with the height, keep direct-to-camera speech at eye level unless a written reason justifies departing, and confirm that angle changes serve story contrast rather than unmotivated cycling.
+
 Apply [scene attention](../storyboard/references/shot-view.md#plan-attention-across-the-scene).
 For a reveal, compare the saved path with an alternative bearing or lens height.
 Read the shot before and after it. Describe the first new face or piece of geography
@@ -64,3 +66,5 @@ coverage of causal events; do not equate a camera technique name with executable
 
 Use an independent reviewer with fresh context. The author updates generated moves with `storyboard_scene`, sets framing and render options with `shot_icons`, and repairs guide compositions, blocking and eyelines with `storyboard_apply`. The reviewer then checks the entire affected sequence.
 If a missing event changes the story, fix the story layer first. Stop before image generation.
+
+For each change of viewpoint, choose the face or action the audience needs to read from the saved feel and info. Record the reason in shot.coverage.angleReason and describe the visible face and foreground in viewDescription. Measure azimuth within one side of the action axis, from the screen-right end (0 degrees) through broadside (90) to the screen-left end (180). Keep shot.angle for elevation. Inspect the opening image independently and record referenceAzimuth when known. A different setup requires a new opening or referenceUse continuity in Ingredients mode. Compare the exact flow_session diff prompt and attachments to this plan before submission. Reject contradictory face directions or a prior setup treated as the new composition.

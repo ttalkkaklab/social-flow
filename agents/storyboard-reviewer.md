@@ -242,6 +242,9 @@ Reject invented historical evidence as a repair for an abstract or uncertain sta
 - Does the motion plan perform the story's event, rather than substitute generic head turns
   and camera pushes? Can the chosen medium render the planned exchange?
 - Has each shot deliberately chosen framing, angle, focus and movement for its beat?
+  Challenge what the selected camera height or horizon tilt reveals or conceals compared
+  with eye level, and verify that non-eye angles carry their motivation in `view.reason`
+  and align with focal length, lighting and background information.
   Compare static reasons against the actual action; flag copied hold rationales and
   missed reveals or attention shifts, including paraphrased boilerplate and arbitrary
   move cycling that produce no lexical warnings. Reconstruct opening → action cue →

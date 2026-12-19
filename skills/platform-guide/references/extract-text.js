@@ -63,7 +63,7 @@ for (const s of scenes) {
       if (b && b.t) out.push(strip(b.t));
       if (b && b.d) out.push(strip(b.d));
     }
-    // 슬라이드 씬의 도형 라벨 — 화면에 그대로 나가는 글자다 (scenes-schema §슬라이드 씬)
+    // Slide scene shape labels — rendered directly on screen (scenes-schema §slide scenes)
     const sl = s.visual && s.visual.slide;
     for (const t of (sl && sl.labels) || []) {
       if (t) out.push(strip(t));

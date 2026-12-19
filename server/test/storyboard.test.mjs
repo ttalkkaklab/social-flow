@@ -108,6 +108,12 @@ const board = () => [
 ];
 const comprehension = { mode: 'informational', question: '무엇이 달라졌나요?', answer: '한 가지가 달라졌어요.', takeaway: '한 가지만 기억하면 돼요.', branches: [], terms: [] };
 
+function timedShots({path,shots}) {
+  writeStoryShots({path,shots:shots.map(({scene,place,summary})=>({scene,place,summary,feel:'Anticipation',info:summary}))});
+  const cards=readBoard(path).win.SCENES;
+  return writeStoryShots({path,shots:shots.map((shot,i)=>({...shot,id:cards[i].id}))});
+}
+
 describe('beat references through public shot edits', () => {
   it('keeps ranges attached to moved events and concurrent actions and flags a removed or ambiguous boundary', () => {
     const dir = tmp();
@@ -354,7 +360,7 @@ describe('beat references through public shot edits', () => {
     const dir = tmp(), read = () => readBoard(dir).win;
     writeStorySequences({path:dir,primaryHookType:'in_medias_res',sequences:[{id:'q1',title:'The gate',purpose:'Identify the signer.'}]});
     writeStoryScenes({path:dir,scenes:[{sequence:'q1',no:1,place:'Gate',time:'Dusk',event:'The guard checks a signature.',summary:'The form changes hands.'}]});
-    writeStoryShots({path:dir,shots:[{scene:1,place:'Gate', summary:'A guard signs the release.'},{scene:1,place:'Gate', summary:'A witness waits.'}]});
+    writeStoryShots({path:dir,shots:[{scene:1,place:'Gate', summary:'A guard signs the release.',feel:'Doubt',info:'The guard hesitates.'},{scene:1,place:'Gate', summary:'A witness waits.',feel:'Suspense',info:'Someone saw the signature.'}]});
     castFile(dir,['guard']);
     writeShotCharacters({path:dir,shots:['s0001','s0002'].map(id => ({id,characters:['guard']}))});
     // Archived multi-sentence boards still support group remapping during migration.
@@ -1001,7 +1007,7 @@ describe('story first, then characters and lines', () => {
     // A new story-first board starts at 2, and a beat no list names still locks.
     write({ cameraMoves: [] });
     assert.equal(version(), 2);
-    writeStoryShots({ path: dir, shots: pictureBeats.map(beat => ({ scene: 1, place: 'Room', summary: beat.key, pictureBeat: beat.key })) });
+    writeStoryShots({ path: dir, shots: pictureBeats.map(beat => ({ scene: 1, place: 'Room', summary: beat.key, pictureBeat: beat.key,feel:'Anticipation',info:beat.key })) });
     const plans = () => readStoryboard(storyboardReadSchema.parse({ path: dir }));
     assert.deepEqual(plans().sceneCameraPlans[0].shots.map(shot => shot.state), ['locked', 'locked', 'locked']);
     assert.equal(plans().sceneCameraPlans[0].rest, 'locked');
@@ -1066,7 +1072,7 @@ describe('story first, then characters and lines', () => {
     assert.ok(cued.board.some((line) => /each names its cue$/.test(line)));
     writeStoryScenes({ path: dir, scenes: [{ sequence: 'q1', no: 2, place: '숲', time: '낮', timeCue: null, event: 'e', summary: '씬 2' }] });
     assert.equal('timeCue' in readBoard(dir).win.STRUCTURE.scenes[1], false);
-    writeStoryShots({ path: dir, shots: [{ scene: 2, place:'숲', summary: 'b' }, { scene: 1, place:'숲', summary: 'a1' }, { scene: 1, place:'숲', summary: 'a2' }] });
+    writeStoryShots({ path: dir, shots: [{ scene: 2, place:'숲', summary: 'b',feel:'Fear',info:'A train departs.' }, { scene: 1, place:'숲', summary: 'a1',feel:'Hope',info:'The path is clear.' }, { scene: 1, place:'숲', summary: 'a2' }] });
     const { win } = readBoard(dir);
     assert.equal(win.STORY.version, 'story-v2');
     assert.deepEqual(win.SCENES.map((s) => s.summary), ['a1', 'a2', 'b']);
@@ -1083,7 +1089,7 @@ describe('story first, then characters and lines', () => {
     writeStoryShots({ path: dir, shots: [{ id: 's0001', scene: 2, place:'숲', summary: 'a1 moved' }] });
     assert.deepEqual(readBoard(dir).win.SCENES.map((s) => [s.id, s.scene]), [['s0002', 1], ['s0003', 2], ['s0001', 2]]);
     // s0001 looks at s0003 (position 2); a shot added to scene 1 pushes s0003 to position 3.
-    applyStoryboard({ path: dir, draft: true, shotsById: [{ id: 's0001', shot: { ...readBoard(dir).win.SCENES[2], shot: { eyeline: { matchShot: 2 } } } }] });
+    applyStoryboard({ path: dir, draft: true, shotsById: [{ id: 's0001', shot: { ...readBoard(dir).win.SCENES[2], shot: { ...readBoard(dir).win.SCENES[2].shot, eyeline: { matchShot: 2 } } } }] });
     writeStoryShots({ path: dir, shots: [{ scene: 1, place:'숲', summary: 'a3' }] });
     const moved = readBoard(dir).win.SCENES;
     const [whole, range] = readBoard(dir).win.STORY.beats;
@@ -1097,7 +1103,7 @@ describe('story first, then characters and lines', () => {
     writeStorySequences({path:dir,primaryHookType:'in_medias_res',sequences:[{id:'q1',title:'The handover',purpose:'Unlock the door'},{id:'q2',title:'Inside',purpose:'Find the room'}]});
     writeStoryScenes({path:dir,scenes:[scene,{...scene,no:2},{...scene,no:3,sequence:'q2'}]});
     const timeline=(start,end)=>({startFrame:start,endFrame:end,transition:start?'hard_cut':'open',framing:'Medium shot.',action:'Turn the key.'});
-    writeStoryShots({path:dir,shots:[{scene:1,place:'Workshop', summary:'Lift the key.',timeline:timeline(0,24)},
+    timedShots({path:dir,shots:[{scene:1,place:'Workshop', summary:'Lift the key.',timeline:timeline(0,24)},
       {scene:1,place:'Workshop', summary:'Turn the key.',timeline:timeline(24,60)},{scene:2,place:'Workshop', summary:'Walk inside.'},{scene:3,place:'Workshop', summary:'Cross the hall.'}]});
     applyStoryboard({path:dir,draft:true,globals:{SB_DOC:{audioNotes:{2:'The door closes.',3:'A distant echo.'}}}});
     const specs=[{...scene,videoDirection:{stagedAction:false,emotion:'Expectant.',openingPositions:[],prompt:'Lift the key.'}},
@@ -1196,7 +1202,7 @@ describe('story first, then characters and lines', () => {
     const cards = [0,1,2,3,4].map(i => ({scene:1, place:'Office',summary:'A member considers the vote.', timeline:{
       startFrame:i*24, endFrame:(i+1)*24, transition:i ? 'hard_cut' : 'open', framing:'Medium shot.', action:'A hand rises.',
       images:[{role:'start',path:i ? `view-${i}.png` : 'opening.png',frame:i*24}]} }));
-    writeStoryShots(storyShotSchema.parse({path:dir,shots:cards}));
+    timedShots(storyShotSchema.parse({path:dir,shots:cards}));
     const ids = readBoard(dir).win.SCENES.map(card => card.id);
     writeShotCharacters({path:dir,shots:ids.map((id,i) => ({id,characters:[actors[i % actors.length]]}))});
     writeShotDialogue({path:dir,shots:speakers.map((speaker,i) => ({id:ids[i],lines:[{speaker,tts:'Aye.'}]}))});
@@ -1227,7 +1233,7 @@ describe('story first, then characters and lines', () => {
     const timeline = (start, picture, people) => ({startFrame:start,endFrame:start+(start<48?24:48),transition:start?'hard_cut':'open',
       framing:'Medium shot.',action:'The key changes hands.',openingPositions:people.map(character=>({character,images:[],position:'Beside the door.'})),
       images:[{role:'start',frame:start,path:picture}]});
-    writeStoryShots({path:dir,shots:[{scene:1,place:'Hall', summary:'Ada hands Bo the key.',timeline:timeline(0,'first.png',['ada','bo'])},
+    timedShots({path:dir,shots:[{scene:1,place:'Hall', summary:'Ada hands Bo the key.',timeline:timeline(0,'first.png',['ada','bo'])},
       {scene:1,place:'Hall', summary:'Bo takes the key.',timeline:timeline(24,'first.png',['ada','bo'])},
       {scene:1,place:'Hall', summary:'Bo hands Cy the key.',timeline:timeline(48,'second.png',['bo','cy'])},{scene:2,place:'Hall', summary:'The gate opens.'}]});
     const archive = readBoard(dir);
@@ -1770,10 +1776,39 @@ describe('icon attributes come after every shot\'s characters', () => {
     delete prior.win.STORY.sceneCameraVersion;
     writeFileSync(prior.file,serializeBoard(prior.win,prior.header));
     writeStoryScenes({ path: dir, scenes: (secondScene ? [1, 2] : [1]).map(no => ({ sequence: 'q1', no, place: '숲', time: '낮', event: 'e', summary: '씬' })) });
-    writeStoryShots({ path: dir, shots: [{ scene: 1, place:'숲', summary: 'a' }, { scene: secondScene ? 2 : 1, place:'숲', summary: 'b' }] });
+    writeStoryShots({ path: dir, shots: [{ scene: 1, place:'숲', summary: 'a',feel:'Anxiety',info:'The trail ends here.' }, { scene: secondScene ? 2 : 1, place:'숲', summary: 'b',feel:'Relief',info:'The exit comes into sight.' }] });
     castFile(dir, ['mina']);
     return dir;
   };
+  it('requires a saved viewer expectation before directing a shot or its scene, including raw patches',()=>{
+    const dir=storyBoard();
+    const current=()=>readBoard(dir).win.SCENES[0];
+    const change=(patch)=>applyStoryboard({path:dir,draft:true,shotsById:[{id:'s0001',shot:patch}]});
+    const direct=patch=>change({...current(),shot:{...current().shot,...patch}});
+    const initial=readBoard(dir).sha256;
+    for (const feel of ['   ','TBD',current().shot.info])
+      assert.equal(direct({feel}).written,false);
+    assert.equal(direct({feel:'Relief',angle:'high'}).written,false);
+    assert.equal(readBoard(dir).sha256,initial);
+    writeShotCharacters({path:dir,shots:[{id:'s0001',characters:[]},{id:'s0002',characters:[]}]});
+    assert.ok(direct({angle:'eye',size:'cu'}).written);
+    assert.ok(current().shot.directedFor);
+    assert.ok(direct({feel:'Relief'}).written);
+    assert.equal(current().shot.directedFor,undefined);
+    assert.ok(direct({directedFor:current().shot.intentKey}).written);
+    assert.equal(current().shot.directedFor,undefined);
+    assert.ok(direct({angle:'high'}).written);
+    assert.equal(current().shot.directedFor,current().shot.intentKey);
+    const empty=tmp();
+    writeStorySequences({path:empty,primaryHookType:'in_medias_res',sequences:[{id:'q1',title:'Gate',purpose:'Leave.'}]});
+    const scene={sequence:'q1',no:1,place:'Gate',time:'Day',summary:'A visitor arrives.',event:'The bell rings.'};
+    assert.equal(writeStoryScenes({path:empty,scenes:[{...scene,directionDefaults:{cameraPolicy:'Hold still.'}}]}).written,false);
+    writeStoryScenes({path:empty,scenes:[scene]});
+    writeStoryShots({path:empty,shots:[{scene:1,place:'Gate',summary:scene.summary}]});
+    const bare=readBoard(empty).win.SCENES[0];
+    const denied=applyStoryboard({path:empty,draft:true,shotsById:[{id:bare.id,shot:{...bare,visual:{expression:{mina:'Smile.'}}}}]});
+    assert.ok(!denied.written && denied.findings.some(f=>f.code==='viewer_intent_required'));
+  });
   it('stores the route on the scene and applies it to existing and later shots', () => {
     const dir = storyBoard();
     const scene = {sequence:'q1', no:1, place:'숲', time:'낮', event:'e', summary:'씬', exitTransition:{transition:'end'}};
@@ -1992,7 +2027,7 @@ describe('icon attributes come after every shot\'s characters', () => {
     const dir = storyBoard();
     const shot = readBoard(dir).win.SCENES[0];
     const bad = (path, patch) => applyStoryboard({ path, draft: true, dryRun: true, ...patch }).findings.filter((f) => f.level === 'bad').map((f) => f.what).join();
-    assert.match(bad(dir, { shotsById: [{ id: 's0001', shot: { ...shot, shot: { size: 'ms' } } }] }), /story_order: icon attributes before characters/);
+    assert.match(bad(dir, { shotsById: [{ id: 's0001', shot: { ...shot, shot: { ...shot.shot, size: 'ms' } } }] }), /story_order: icon attributes before characters/);
     assert.match(bad(dir, { globals: { STORY: { version: 'story-v2' } } }), /story_order: STORY.authoring/);
     const legacy = tmp();
     applyStoryboard(storyboardApplySchema.parse({ path: legacy, set: { structure: structure([scene(1)]), shots: [{ type: 'points', scene: 1, shot: { size: 'ms' } }] }, globals: { STORY: { version: 'story-v2', primaryHookType: 'in_medias_res' } } }));
@@ -2095,9 +2130,11 @@ describe('images and the video prompt follow the icon attributes', () => {
     const archive = readBoard(dir);
     delete archive.win.STORY.sceneCameraVersion;
     writeFileSync(archive.file,serializeBoard(archive.win,archive.header));
-    writeStoryScenes({ path: dir, scenes: [{ sequence: 'q1', no: 1, place: 'Room', time: '밤', event: 'e', summary: '씬',
-      directionDefaults:{cameraPolicy:'Hold a fixed frame unless the shot specifies movement.'} }] });
-    writeStoryShots({ path: dir, shots: [{ scene: 1, place:'Room', summary: 'a' }, { scene: 1, place:'Room', summary: 'b' }] });
+    const room={sequence:'q1',no:1,place:'Room',time:'밤',event:'e',summary:'씬'};
+    writeStoryScenes({path:dir,scenes:[room]});
+    writeStoryShots({path:dir,shots:[{scene:1,place:'Room',summary:'a',feel:'Suspense',info:'Mina hears the latch.'},
+      {scene:1,place:'Room',summary:'b',feel:'Relief',info:'Mina knows the visitor.'}]});
+    writeStoryScenes({path:dir,scenes:[{...room,directionDefaults:{cameraPolicy:'Hold a fixed frame unless the shot specifies movement.'}}]});
     applyStoryboard({ path: dir, draft: true, expectedSha256: readBoard(dir).sha256, globals: { SB_DOC: { locations: [{ id: 'room', name: '방', imageUrl: 'places/room.png' }],
       props: [{ id: 'key', name: '열쇠', imageUrl: 'places/key.png' }] } } });
     writeShotCharacters({ path: dir, shots: [{ id: 's0001', characters: ['mina'] }, { id: 's0002', characters: ['mina'] }] });
@@ -2223,6 +2260,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.deepEqual(revised[3].narration, original.win.SCENES[1].narration);
     assert.deepEqual(revised.slice(1,3).map(s => s.summary), pictureBeats.slice(1,3).map(b => b.summary));
     complete([]); assert.deepEqual(readBoard(dir).win.SCENES.map(s => s.id), ids);
+    writeStoryShots({path:dir,shots:readBoard(dir).win.SCENES.filter(c=>!c.shot?.feel).map(({id,scene,summary})=>({id,scene,summary,feel:'Anticipation',info:summary}))});
     writeShotCharacters({path:dir, shots:[{id:'s0003',characters:[]},{id:'s0004',characters:[]}]});
     writeShotIcons({path:dir,shots:['s0003','s0004'].map(id => ({id, size:'ms',angle:'eye',frames:{mode:'first_last',reason:'changes',endState:'A shadow crosses the stone.'}}))});
     const req = make(dir, 's0003');
@@ -2278,6 +2316,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.deepEqual(coverage.exchanges[0].phases.map(row => [row.phase, row.shotId]), [['start','s0001'],['change','s0003'],['reaction','s0002']]);
     // A part cannot start between the blow and its result.
     assert.throws(() => plan({...staged, pictureBeats:strike, parts:[{from:'s0002'}]}), /scene_part_action_split: s0002/);
+    writeStoryShots({path:dir,shots:readBoard(dir).win.SCENES.filter(c=>!c.shot?.feel).map(({id,scene,summary})=>({id,scene,summary,feel:'Anticipation',info:summary}))});
     writeShotCharacters({path:dir, shots:[{id:'s0003', characters:['mina']}]});
     writeShotIcons({path:dir, shots:[{id:'s0003', size:'cu', angle:'eye', frames:{mode:'reference', reason:'r'}}]});
     const request = make(dir, 's0003');
@@ -2339,6 +2378,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.equal(link.evidence.pictures[0].shots[0].id, 's0003');
     assert.equal(link.response.pictures[0].shots[0].id, 's0002');
     assert.ok(link.response.pictures[0].shots[0].performance.some(e => e.text === events[1].text));
+    writeStoryShots({path:dir,shots:readBoard(dir).win.SCENES.filter(c=>!c.shot?.feel).map(({id,scene,summary})=>({id,scene,summary,feel:'Anticipation',info:summary}))});
     writeShotCharacters({path:dir, shots:[{id:'s0003', characters:[]}]});
     writeShotIcons({path:dir, shots:[{id:'s0003', size:'cu', angle:'eye', frames:{mode:'reference', reason:'The ring in hand'}}]});
     reviewCamera(dir);
@@ -2414,6 +2454,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     const next = {...scene,no:2,time:'Noon',speakers:[],pictureBeats:[{key:'empty',summary:'Empty.',opening:'The shelf is empty.'}]};
     await route('story_scene',{scenes:[next]}); await route('story_shot',{completeScene:2,shots:[]});
     const id = readBoard(dir).win.SCENES.at(-1).id;
+    await route('story_shot',{shots:[{id,scene:2,summary:'Empty.',feel:'Loss',info:'The shelf is bare.'}]});
     await route('story_shot',{shots:[{id,scene:2,summary:'Empty.',pictureBeat:'empty',referenceImage:relative(dir,first.file)}]});
     assert.deepEqual(read().crossSceneSharedPictures[0].cards.map(card=>card.shotId),['s0001',id]);
   });
@@ -3053,7 +3094,7 @@ describe('images and the video prompt follow the icon attributes', () => {
       heldWide({ size: 'cu', move: { id: 'camera.static' } })], [1, 0, 0]);
     assert.equal(readBoard(dir).win.SCENES[0].shot.size, 'cu');
     // The same sentence as one kind of reason on three shots is reported with its shots, not refused.
-    writeStoryShots({ path: dir, shots: [{ scene: 1, place:'Room', summary: 'c' }] });
+    writeStoryShots({ path: dir, shots: [{ scene: 1, place:'Room', summary: 'c',feel:'Relief',info:'Mina smiles.' }] });
     writeShotCharacters({ path: dir, shots: [{ id: 's0003', characters: [] }] });
     const same = { size: 'cu', why: 'Her face carries the beat' };
     const copied = writeShotIcons({ path: dir, shots: ['s0001', 's0002', 's0003'].map((id) => ({ id, ...same })) });
@@ -3439,6 +3480,16 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.equal(shot.incoming.id,'s0001');
     assert.ok(shot.findings.includes('reverse_same_background_panel'));
     const reviewed = [{shotId:shot.id,basis:shot.basis}];
+    assert.equal(checkComposition({...select,reviewed}).shots[0].review,'evidence_current');
+    // Changing only angle invalidates that shot and its immediate playback successor, not unrelated later shots.
+    const allReviewed = checkComposition({path:dir}).shots.map(row => ({shotId:row.id,basis:row.basis}));
+    assert.equal(allReviewed.length,2);
+    writeShotIcons({path:dir,shots:[{id:'s0001',angle:'high'}]});
+    const afterAngle = checkComposition({path:dir,reviewed:allReviewed}).shots;
+    assert.equal(afterAngle[0].direction.angle,'high');
+    assert.equal(afterAngle[0].review,'stale');
+    assert.equal(afterAngle[1].review,'stale');
+    writeShotIcons({path:dir,shots:[{id:'s0001',angle:'eye'}]});
     assert.equal(checkComposition({...select,reviewed}).shots[0].review,'evidence_current');
     writeFileSync(first.file,'changed opening');
     assert.equal(checkComposition({...select,reviewed}).shots[0].review,'stale');

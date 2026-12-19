@@ -1853,7 +1853,7 @@
     if (!win || !Array.isArray(win.SCENES)) return [{level:'bad',where:'board',what:'SCENES must be an array'}];
     const shots = win.SCENES, ids = new Map();
     if (shotVideo()?.moments?.composed(win)) for (const scene of win.STRUCTURE?.scenes ?? [])
-      out.push(...shotVideo().moments.sceneIssues(scene, shots.filter(s => s?.scene === scene.no), win.STORY.language,false,sceneTimings));
+      out.push(...shotVideo().moments.sceneIssues(scene, shots.filter(s => s?.scene === scene.no && !(draftingCamera && s.shot?.intentKey && !s.shot.directedFor && !s.moments && !s.boundaryBefore)), win.STORY.language,false,sceneTimings));
     if (!shots.length) bad('board', 'the board has no shots');
     shots.forEach((s, i) => {
       if (s?.transitionCue) {

@@ -420,7 +420,9 @@ function assemble(opts) {
   const techniques = require('./film-techniques.js');
   const selected = (opts.techniques || []).filter(t => {
     const e = techniques.byId[t.id];
-    return !((size || view) && e?.category === 'framing') && !(view && e?.fields.viewpoint);
+    return !((size || view) && e?.category === 'framing') &&
+      !(view && e?.fields.viewpoint) &&
+      !(opts.angle && e?.fields.angle && e.fields.angle !== opts.angle);
   });
   parts.push(...(opts.framingTerms || []).map(term => term + '.'));
   const optics = require('./scene-direction.js').opticsWords(opts.camera);
@@ -524,6 +526,12 @@ function selftest() {
   eq("high joins", assemble({ size: "ls", angle: "high", tail: "" }).prompt, SIZE_WORDS.ls + ", seen from above.");
   eq("overhead joins", assemble({ size: "ls", angle: "overhead", tail: "" }).prompt, SIZE_WORDS.ls + ", from straight overhead.");
   eq("low joins", assemble({ size: "fs", angle: "low", tail: "" }).prompt, SIZE_WORDS.fs + ", from a low angle, looking up.");
+  const conflictingAngle = assemble({ size: "ms", angle: "high", techniques: [{ id: "camera.low", reason: "old" }], tail: "" });
+  ok("conflicting angle technique does not emit opposite direction",
+    conflictingAngle.prompt.includes("seen from above") && !/looking upward/i.test(conflictingAngle.prompt));
+  const matchingAngle = assemble({ size: "ms", angle: "high", techniques: [{ id: "camera.high", reason: "floor" }], tail: "" });
+  ok("matching angle technique still contributes its framing guidance",
+    matchingAngle.prompt.includes("seen from above") && /looking down/i.test(matchingAngle.prompt));
   ok("layout is camera-framed", a.prompt.includes("person on the left third"));
   ok("facing is the visible result", a.prompt.includes("faces camera-right"));
   ok("scene follows space", /From the camera:.*a Korean woman/.test(a.prompt));

@@ -22,15 +22,17 @@ async function prepare(board, shotId, tool, request, apply = false) {
   const spoken = (scene.narration || []).filter(line => (line.tts || '').trim());
   const owner = win.STRUCTURE?.scenes?.find(item => item.no === scene.scene);
   const omni = runtime.VIDEO_ADAPTERS[tool]?.engine === 'gemini-omni';
-  const muse = runtime.VIDEO_ADAPTERS[tool]?.engine === 'muse';
+  const nativeHostedAll = runtime.VIDEO_ADAPTERS[tool]?.engine === 'muse'
+    || tool === 'wan_reference'
+    || tool === 'kling_reference';
   const generatedVoice = (omni || spoken.some(line => line.delivery !== 'voiceover')) &&
     runtime.usesGeneratedVoice(tool, owner?.videoDirection?.dialogueVoice);
   if (omni && spoken.length && (!generatedVoice || sound.audioSource === 'speech'))
     throw new Error('voice_lane_required: Gemini Omni needs model_generated delivery and native video sound');
-  if (muse && spoken.length && sound.audioSource === 'speech')
-    throw new Error('voice_lane_required: Meta Muse uses native video sound for episode speech');
-  if (sound.audioSource === undefined && (spoken.length || muse)) {
-    sound.audioSource = muse || generatedVoice || ['astra_genai_msr', ...runtime.VENDOR_REFERENCE_TOOLS].includes(tool) ? 'video' : 'speech';
+  if (nativeHostedAll && spoken.length && sound.audioSource === 'speech')
+    throw new Error(`voice_lane_required: ${tool} uses native video sound for episode speech`);
+  if (sound.audioSource === undefined && (spoken.length || nativeHostedAll)) {
+    sound.audioSource = nativeHostedAll || generatedVoice || ['astra_genai_msr', ...runtime.VENDOR_REFERENCE_TOOLS].includes(tool) ? 'video' : 'speech';
   }
   const plan = runtime.prepareVideoSound(tool, request, sound);
   if (apply) {

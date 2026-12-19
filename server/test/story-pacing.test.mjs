@@ -1,3 +1,4 @@
+import {intentKey} from '../dist/viewer-intent.js';
 import {test} from 'node:test';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
@@ -712,6 +713,10 @@ test('episode tools bind the cold read to the revision, keep notes private and r
       exitTransition:{transition:'end'}}]},
     SCENES:[{id:'s0001',scene:1,type:'points',summary:plan.option.text,pictureBeat:'fare',shot:{size:'cu',angle:'eye'},duration:10,
       visual:{character:[],action:plan.option.text}}]};
+  const camera=board.SCENES[0].shot;
+  camera.feel='Apprehension';
+  camera.info='The courier gives away her fare.';
+  camera.directedFor=camera.intentKey=intentKey(board.SCENES[0]);
   const save=()=>writeFileSync(join(dir,'scenes.js'),Object.entries(board).map(([key,v])=>'window.'+key+'='+JSON.stringify(v)+';').join('\n'));
   save();
   const boardRevision=manageWorkflow({episode,action:'status'}).authoringStatus.boardRevision;

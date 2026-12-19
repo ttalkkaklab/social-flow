@@ -12,14 +12,31 @@ const digest = value => crypto.createHash('sha256').update(value).digest('hex');
 function pricedRows(scenes, production) {
   const rows = cost.forecastRows(cost.videoSlots(scenes, production));
   const priced = rows.filter(row => !row.liveQuoteRequired);
+  const tsvLines = priced.flatMap(r => {
+    if (Array.isArray(r.components) && r.components.length) {
+      return r.components.map(c => [c.key, c.qty, r.memo].join('\t'));
+    }
+    return [[r.key, r.qty, r.memo].join('\t')];
+  });
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'production-cost-'));
   try {
     const file = path.join(dir, 'quote.tsv');
-    fs.writeFileSync(file, priced.map(r => [r.key, r.qty, r.memo].join('\t')).join('\n') + '\n');
-    const report = priced.length ? cost.runReport(file) : { exit: 0, total: 0, items: [], unresolved: [] };
+    fs.writeFileSync(file, tsvLines.join('\n') + (tsvLines.length ? '\n' : ''));
+    const report = tsvLines.length ? cost.runReport(file) : { exit: 0, total: 0, items: [], unresolved: [] };
     if (report.exit) throw new Error('Price unavailable: ' + report.unresolved.join('; '));
     return { totalUsd: report.total, rows: rows.map(r => {
       if (r.liveQuoteRequired) return {shot:r.slot.shot,sceneNo:r.slot.sceneNo,seconds:r.qty,key:null,unitUsd:null,usd:null,generation:r.slot.plan};
+      if (Array.isArray(r.components) && r.components.length) {
+        const pricedComponents = r.components.map(c => {
+          const item = report.items.find(i => i.key === c.key);
+          return { key: c.key, qty: c.qty, unitUsd: item.unitUsd, usd: +(item.unitUsd * c.qty).toFixed(6) };
+        });
+        const totalRowUsd = +pricedComponents.reduce((sum, c) => sum + c.usd, 0).toFixed(6);
+        return {
+          shot: r.slot.shot, seconds: r.qty, key: r.key, unitUsd: pricedComponents[0].unitUsd,
+          usd: totalRowUsd, components: pricedComponents, generation: r.slot.plan || null,
+        };
+      }
       const item = report.items.find(i => i.key === r.key);
       return { shot: r.slot.shot, seconds: r.qty, key: r.key, unitUsd: item.unitUsd,
         usd: +(item.unitUsd * r.qty).toFixed(6), generation: r.slot.plan || null };
@@ -76,9 +93,11 @@ function buildQuote(win, { krwPerUsd, legacy, attempts }) {
     if (pendingCreditScenes.length) Object.assign(options[key], {pendingCreditScenes, knownUsdSubtotal:estimate.totalUsd,
       firstPassUsd:null,retryLowUsd:null,retryHighUsd:null,firstPassKrw:null,retryLowKrw:null,retryHighKrw:null});
   }
-  const hostedEngines = new Set(Object.values(options).flatMap(option => option.rows.map(row => row.generation?.engine)).filter(engine => ['gemini-omni', 'veo', 'ltx-api', 'ltx-desktop-local', 'higgsfield', 'muse'].includes(engine)));
+  const hostedEngines = new Set(Object.values(options).flatMap(option => option.rows.map(row => row.generation?.engine)).filter(engine => ['gemini-omni', 'veo', 'ltx-api', 'ltx-desktop-local', 'higgsfield', 'muse', 'wan', 'kling'].includes(engine)));
   const rawPrices = fs.readFileSync(PRICES, 'utf8');
-  const applicablePrices = hostedEngines.has('muse') ? rawPrices : rawPrices.replace(/^muse\.[^\n]*\n/gm, '');
+  let applicablePrices = hostedEngines.has('muse') ? rawPrices : rawPrices.replace(/^muse\.[^\n]*\n/gm, '');
+  if (!hostedEngines.has('wan')) applicablePrices = applicablePrices.replace(/^wan\.[^\n]*(?:\n|$)/gm, '');
+  if (!hostedEngines.has('kling')) applicablePrices = applicablePrices.replace(/^kling\.[^\n]*(?:\n|$)/gm, '');
   const result = { version: 1, selected: p.mode || null, videoProvider: hostVideo ? 'host' : astraVideo ? 'astra' : 'api', planSignature: mode.signature(win),
     priceDigest: digest(applicablePrices), krwPerUsd, exchangeRateIsAssumption: true,
     scope: 'Video API generation only; images, narration, music, editing, tax and payment fees excluded.',
@@ -86,7 +105,7 @@ function buildQuote(win, { krwPerUsd, legacy, attempts }) {
     vendorSource: 'https://docs.byteplus.com/docs/ModelArk/1099320', options };
   if (hostedEngines.size) {
     result.videoProvider = hostedEngines.size === 1 ? [...hostedEngines][0] : 'mixed';
-    result.vendorSource = [...hostedEngines].map(engine => engine === 'higgsfield' ? 'Higgsfield MCP estimate_video_cost via video_plan' : engine === 'gemini-omni' ? 'https://aistudio.google.com/docs/models/gemini-omni-flash' : engine === 'veo' ? 'https://cloud.google.com/model-garden/pricing' : engine === 'muse' ? 'https://dev.meta.ai/docs/pricing-rate-limits' : engine === 'ltx-desktop-local' ? 'Local Desktop GPU' : 'https://docs.ltx.io/pricing').join(' ');
+    result.vendorSource = [...hostedEngines].map(engine => engine === 'higgsfield' ? 'Higgsfield MCP estimate_video_cost via video_plan' : engine === 'gemini-omni' ? 'https://aistudio.google.com/docs/models/gemini-omni-flash' : engine === 'veo' ? 'https://cloud.google.com/model-garden/pricing' : engine === 'muse' ? 'https://dev.meta.ai/docs/pricing-rate-limits' : engine === 'wan' ? 'https://fal.ai/models/alibaba/happy-wan' : engine === 'kling' ? 'https://fal.ai/models/kling/v4' : engine === 'ltx-desktop-local' ? 'Local Desktop GPU' : 'https://docs.ltx.io/pricing').join(' ');
   }
   result.quoteFingerprint = digest(JSON.stringify(result));
   return result;

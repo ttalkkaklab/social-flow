@@ -71,7 +71,7 @@ export async function runVendorJob(job) {
         return { success: false, error: `${job.vendor} submission failed: ${error instanceof Error ? error.message : String(error)}`,
             terminal: error instanceof VendorHttpError && error.terminal };
     }
-    recordVideoSubmission(id);
+    recordVideoSubmission(id, job.appId ? { appId: job.appId } : undefined);
     const maxPolls = job.maxPolls ?? 180, interval = job.intervalMs ?? 10_000;
     let retried = false;
     for (let poll = 1; poll <= maxPolls; poll += 1) {

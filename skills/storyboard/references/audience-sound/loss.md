@@ -1,19 +1,19 @@
-# 9. 외로움과 상실, 그리움
+# 9. Loneliness, Loss, and Longing
 
-무엇이 사라졌는지 관객이 이미 아는 장면에는 그 빈자리를 쓸 수 있다. 앞에서 두 음을 짝지어 들려줬다면 한 음만 돌아와도 관객은 다른 음을 기다린다. 선행 장면이 없으면 처음부터 한 음을 부드럽게 울린 뒤 다음 대사로 넘기는 편이 명료하다. [Ansani 등의 영상 실험][ansani] · [여섯 가지 음악 단서의 청취 실험][cues]
+When the audience already knows what's missing, you can play the empty space itself. If two notes were paired earlier, bringing back just one makes the viewer wait for its partner. Without a prior setup, a single soft note leading into the next line reads more clearly. [Ansani et al. film experiment][ansani] · [Six musical cues listening experiment][cues]
 
-| 번호 | 상황 | 관객에게 들려줄 소리 | 넣고 뺄 자리 |
+| # | Situation | Sound for the audience | Entry and exit |
 |---:|---|---|---|
-| 081 | 늘 함께하던 사람이 처음으로 그 자리에 없다 | 둘이 있을 때 쓰던 두 음 중 첫 음만 연주한다 | 빈자리를 처음 보여줄 때 한 번 울리고 둘째 음이 올 시간만큼 움직임을 그대로 본다. |
-| 082 | 떠나는 사람은 씩씩한데 지켜보는 사람이 무너진다 | 시작 부분이 거의 없이 천천히 번지는 낮은 울림 | 작별 인사에는 붙이지 않는다. 떠난 뒤 남은 사람에게 컷이 돌아왔을 때 소리가 비로소 번지게 한다. |
-| 083 | 한때 즐거웠던 사진을 지금은 혼자 본다 | 이전의 밝은 장식을 느리게 늘려 한 음씩 멀리 띄운다 | 사진이 나타날 때보다 다음 사진으로 넘기기를 주저하는 순간에 첫 음을 둔다. |
-| 084 | 사람들 한복판에서 자신만 소외된다 | 넓게 퍼지던 관객용 합성음이 가운데의 가는 단음으로 좁아진다 | 단체 컷에서 시작해 소외된 사람이 웃음을 거둘 때 폭을 줄인다. |
-| 085 | 울지 않으려고 버티다 사소한 계기에 무너진다 | 곧게 버티던 음의 높이가 처음으로 내려앉는다 | 큰 사건 때는 일정하게 버틴다. 표정이 무너지는 자그마한 계기에서 한 번만 음정을 내린다. |
-| 086 | 이별 뒤에도 둘만의 습관이 먼저 나온다 | 익숙한 짧은 신호가 시작됐다가 중간에서 멎는다 | 인물이 무심코 두 사람 몫을 준비할 때 시작하고 스스로 눈치채는 동작에서 반으로 자른다. |
-| 087 | 이미 지나갔지만 다른 선택을 상상한다 | 현재의 단음 아래 한 번만 피었다 사라지는 다른 끝음 | 다른 가능성을 떠올린 표정에서만 갈림길처럼 한 음을 더한다. 현실로 돌아오면 원음만 들린다. |
-| 088 | 울음 뒤에 감정이 다 빠져나간다 | 배음이 하나씩 사라지는 길고 옅은 합성음 | 울음의 꼭대기를 받치지 않는다. 가라앉고 나서 위쪽 울림부터 걷어 앙상한 끝을 들려준다. |
-| 089 | 애도하는 와중에 행복했던 기억이 뜻밖에 떠오른다 | 슬픈 장면에서 잠시 돌아오는 또렷하고 따뜻한 두 음 | 사진을 보기 시작할 때는 비워 두고 실제로 미소가 스치는 순간에만 원래 음색을 복원한다. |
-| 090 | 다시 만나지 못할 사람에게 마지막 인사를 건넨다 | 끝에 잔향이 길게 열리는 여린 단음 | 인사말의 마지막 음절을 비운 뒤 울린다. 다음 장면으로 넘어가도 잔향만 이어 시간을 건넌다. |
+| 081 | Someone who was always there is absent for the first time | First note only of the two-note motif used when both were together | Play it once on the first shot of the empty spot, and hold on the action for the beat where the second note would have landed. |
+| 082 | The person leaving stays brave while the one left behind breaks | Low resonance swelling slowly with almost no attack | Leave the goodbye dry. Let the sound spread only when the cut returns to the person left behind. |
+| 083 | Looking alone at a photo from a happier time | Earlier bright flourish stretched slowly into spaced-out single notes | Skip the photo's entrance; place the first note on the beat they hesitate before turning to the next one. |
+| 084 | Feeling isolated in the middle of a crowd | Wide audience synth narrowing into a thin centered single tone | Start on the group shot and pull the stereo width in as the isolated person's smile drops. |
+| 085 | Holding back tears until a small trigger breaks the dam | Steady held note whose pitch sinks for the first time | Hold the pitch straight through the big blow. Drop it once on the tiny detail that cracks their composure. |
+| 086 | Old shared habits surface after a breakup | Familiar short cue that starts and stops halfway | Enter as they absentmindedly set out two of something, and cut it in half the moment they catch themselves. |
+| 087 | Imagining a different choice after it's too late | Alternate ending note blooming once beneath the current single tone | Add the fork-in-the-road note only on the face picturing the other path. Return to the lone original tone when reality resumes. |
+| 088 | Completely drained after crying | Long, pale synth tone whose overtones peel away one by one | Don't prop up the peak of the crying. Once it subsides, strip the upper harmonics down to a bare, thin tail. |
+| 089 | A happy memory surfaces unexpectedly during grief | Two clear, warm notes returning briefly in a sad scene | Leave the start of looking at the photos dry, and restore the original timbre only on the beat a real smile crosses their face. |
+| 090 | Saying goodbye to someone they won't see again | Soft single note whose tail opens into a long reverb | Leave the last syllable of the farewell dry, then sound the note. Carry only the tail across the cut into the next scene to bridge time. |
 
 [ansani]: https://www.frontiersin.org/journals/psychology/articles/10.3389/fpsyg.2020.02242/full
 [cues]: https://www.frontiersin.org/journals/psychology/articles/10.3389/fpsyg.2013.00487/full

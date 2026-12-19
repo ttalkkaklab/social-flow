@@ -76,6 +76,8 @@ export function capabilityStatus() {
                     note: 'heygen_img2video (silent cuts, first frame pinned) · heygen_reference (panels, start image, voice sample; first frame not pinned)' },
                 { provider: 'muse (Meta Muse Video 2)', configured: has(config.metaModelApiKey), needs: 'META_MODEL_API_KEY',
                     note: 'muse_text2video · muse_img2video · muse_reference (up to 20 images, 5 videos, 5 voices) · muse_extend (continuation) · muse_audio2video (standalone soundtrack copy only). 720p 24 fps, native audio always on.' },
+                { provider: 'fal (Wan / Kling)', configured: has(config.falApiKey), needs: 'FAL_KEY',
+                    note: 'wan_text2video · wan_img2video · wan_reference (up to 50 images, 10 videos, 10 WAV/MP3 voices) · wan_edit · wan_extend (HappyWan 480p/720p/1080p); kling_text2video · kling_img2video · kling_reference (Kling 4.0 Elements + up to 3 registered voice IDs via kling_voice_register) · kling_draft_upgrade (Kling 4.5 480p → 1080p).' },
                 { provider: 'mlx-serve (local, MLX Core)', configured: mlx, needs: 'MLX Core.app or mlx-serve on PATH',
                     note: 'ltx_video_generate · fasth3_omni_reference (MiniMax H3 REF2VA or FastH3 Omni) — 24fps rgb8 muxed to mp4, RAM-capped; not the default path' },
                 { provider: 'ltx-desktop-local', configured: localDesktopConfigured(), needs: 'Running LTX Desktop and LTX_DESKTOP_API_KEY',

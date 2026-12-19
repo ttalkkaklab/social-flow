@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { adapterParameters } from '../dist/adapter-parameters.js';
-import { VIDEO_ADAPTERS, acceptsGuidedReferences, clipFrames, pictureInputs, sceneRouteTool, speechVideoCapabilities, videoCatalog, voiceReferenceLimit } from '../dist/video-registry.js';
+import { VIDEO_ADAPTERS, acceptsGuidedReferences, clipFrames, nativeAllDeliveries, pictureInputs, sceneRouteTool, speechVideoCapabilities, videoCatalog, voiceReferenceLimit } from '../dist/video-registry.js';
+import { DURATION_TOOLS } from '../dist/video-duration.js';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 
 test('the picture inputs a model is said to take are the limits its adapter enforces', () => {
   const limit = (tool, field) => {
@@ -47,4 +50,33 @@ test('Meta Muse derives per-model picture inputs, voice limits, guided reference
   assert.equal(extCaps.nativeSpeech, true);
   assert.equal(extCaps.nativeVoiceover, true);
   assert.throws(() => speechVideoCapabilities('muse', 'muse-unknown-9.0', 'reference'), /video_engine_unsupported/);
+});
+
+test('HappyWan and Kling derive pictureInputs, nativeAllDeliveries, DURATION_TOOLS, and voice capacity limits from constraints', () => {
+  assert.deepEqual(pictureInputs('wan_reference', 'happywan'), { start: 'guide', slots: 50 });
+  assert.deepEqual(pictureInputs('kling_reference', 'kling-4.0'), {
+    start: 'first_frame', end: 'last_frame', middleFrames: 8, slots: 10, elements: 7, videoElements: 3,
+  });
+  assert.equal(nativeAllDeliveries('wan_reference', 'happywan'), true);
+  assert.equal(nativeAllDeliveries('wan_extend', 'happywan'), false);
+  assert.equal(nativeAllDeliveries('kling_reference', 'kling-4.0'), true);
+  assert.equal(nativeAllDeliveries('kling_reference', 'kling-4.5-preview'), false);
+  assert.equal(DURATION_TOOLS.includes('wan_extend'), true);
+  assert.equal(DURATION_TOOLS.includes('wan_edit'), false);
+  assert.equal(DURATION_TOOLS.includes('kling_draft_upgrade'), false);
+  assert.equal(speechVideoCapabilities('wan', 'happywan', 'reference').nativeVoiceover, true);
+  assert.equal(speechVideoCapabilities('kling', 'kling-4.0', 'reference').nativeVoiceover, true);
+  assert.equal(speechVideoCapabilities('kling', 'kling-4.5-preview', 'text').nativeSpeech, false);
+  assert.throws(() => speechVideoCapabilities('wan', 'happywan-prime', 'reference'), /video_engine_unsupported/);
+
+  // Kling 3-voice limit rejects 4 voiceover speakers via voice.nativeAllDeliveries!
+  const { assertRenderVoiceCapacity } = require('../../skills/_shared/scene-cast.js');
+  const fourSpeakers = [{
+    id: 's1',
+    narration: ['a', 'b', 'c', 'd'].map(speaker => ({ speaker, delivery: 'voiceover', tts: `Line from ${speaker}` })),
+  }];
+  assert.throws(
+    () => assertRenderVoiceCapacity({ tool: 'kling_reference', model: 'kling-4.0', scene: { no: 1 }, cards: fourSpeakers, route: { mode: 'reference' } }),
+    /scene_render_voice_limit/,
+  );
 });
