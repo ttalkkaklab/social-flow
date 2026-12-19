@@ -1,21 +1,8 @@
 # Video model call reference
 
-This page records how social-flow calls each video model, model by model and operation by operation.
-For every engine it gives the plugin's adapter input, the request the adapter sends, and the vendor's
-own specification. It covers text-to-video, image-to-video, audio-to-video and reference generation,
-and it pays particular attention to character consistency: how a face and a voice reach the model and
-how many references one request can carry.
+Use this reference to compare adapter inputs and reference limits. For a storyboard, start with [rendering a shot](shot-production.md). Direct Google Flow uses `flow_prepare` and `flow_session` outside the adapter catalog. The operations below include standalone and historical uses. For new episode speech, use native video audio and keep separate speech at `none`.
 
-The facts were collected on 2026-11-25 from the plugin source at `f4fb5359` plus the adapter changes
-listed under [Changes made with this survey](#changes-made-with-this-survey), from vendor pages fetched
-that day, and from read-only calls to the services that were reachable. Each engine section has its own
-numbered source list; `[n]` refers to that section's list. A value no source confirmed is marked
-`unverified`.
-
-The plugin's own schema is authoritative for what a call accepts. `video_catalog {engine, operation}`
-returns each adapter's parameters as JSON Schema, read from the adapter's zod schema, and
-`video_plan` reports the limits it applied. Where this page and the code disagree, the code wins and
-this page is out of date.
+The original vendor survey used source revision `f4fb5359` on 2026-11-25. Its [changes](#changes-made-with-this-survey) and numbered sources describe that snapshot. Later entries such as Meta Muse describe the plugin implementation. Use `video_catalog` with the engine and operation for the installed schema and `video_plan` for the limits on a specific request.
 
 ## Engines and operations
 
@@ -24,7 +11,7 @@ operation and the plugin does not expose it; "—" means the vendor does not off
 
 | Engine | Text-to-video | Image-to-video | Audio-to-video | Reference (characters) | Other operations |
 | --- | --- | --- | --- | --- | --- |
-| [`astra-genai`](#astra-genai-gateway-ltx-25-and-licon-msr) LTX-2.5 and MSR | `astra_genai_text2video` | `astra_genai_img2video` | `astra_genai_audio2video` (dev) | `astra_genai_msr`; `astra_genai_img2video` with `references` | scene (`astra_genai_scene`, one `/v1/generations` request per storyboard scene); retake, extend, HDR, reframe, upscale vendor only |
+| [`astra-genai`](#astra-genai-gateway-ltx-25-and-licon-msr) LTX-2.5, MSR and MiniMax H3 | `astra_genai_text2video` | `astra_genai_img2video` | `astra_genai_audio2video` (dev) | `astra_genai_msr`; `astra_genai_img2video` with `references` | scene (`astra_genai_scene`, one `/v1/generations` request per planned unit); `astra_genai_h3_upscale` for selected H3 takes |
 | [`astra-genai-desktop`](#ltx-desktop) | `astra_genai_desktop_text2video` | `astra_genai_desktop_img2video` | `astra_genai_desktop_audio2video` | vendor only (Ingredients IC-LoRA) | `astra_genai_desktop_keyframes`, `_extend`, `_retake` |
 | [`ltx-desktop-local`](#ltx-desktop) | `ltx_desktop_text2video` | `ltx_desktop_img2video` | `ltx_desktop_audio2video` | vendor only (Ingredients IC-LoRA) | — |
 | [`ltx-api`](#hosted-ltx-api) | vendor only | `ltx_api_img2video` | `ltx_api_audio2video` | — | retake, extend, HDR, reframe, upscale vendor only |
@@ -33,11 +20,35 @@ operation and the plugin does not expose it; "—" means the vendor does not off
 | [`seedance`](#seedance-byteplus-modelark) | `seedance_text2video` | `seedance_img2video` | — | `seedance_reference` | edit, extend (`seedance_reference`, 2.5); draft vendor only |
 | [`minimax`](#minimax-hosted-video-minimax-open-platform) | vendor only | `minimax_img2video` | — | `minimax_reference` | Context-IR, 2K regeneration vendor only |
 | [`heygen`](#heygen) | vendor only | `heygen_img2video` | other HeyGen products, vendor only | `heygen_reference` | — |
-| [`gemini-omni`](research/2026-12-13-gemini-media/README.md#video-request-and-recovery) | `gemini_omni_text2video` (channel assets) | `gemini_omni_img2video` | — | `gemini_omni_reference` | edit, extend and video references vendor only |
+| [`gemini-omni`](#gemini-omni) | `gemini_omni_text2video` (channel assets) | `gemini_omni_img2video` | — | `gemini_omni_reference` | edit, extend and video references vendor only |
 | [`veo`](#google-cloud-vertex-ai-veo) | `veo_text2video` | `veo_img2video` | — | `veo_reference` | `veo_extend` |
+| [`higgsfield`](#higgsfield-scenes) | — | — | — | `higgsfield_scene` | Check the gateway workspace and separate credit quote |
+| [`muse`](#meta-muse-video-2) | `muse_text2video` | `muse_img2video` | `muse_audio2video` (standalone/channel assets only) | `muse_reference` | `muse_extend` |
 | [`astra`](#legacy-astra-self-hosted-ltx-server) (legacy) | `astra_text2video` | `astra_img2video` | `astra_audio2video` | `astra_ic_lora` (one ingredients sheet) | `astra_keyframe_video`, `astra_ic_lora`, `astra_video_retake` |
 
 `mlx_video_generate` is a deprecated alias of `ltx_video_generate`.
+
+## Gemini Omni
+
+Choose `gemini-omni` and `gemini-omni-1.2-flash` with `GEMINI_API_KEY` or `GOOGLE_API_KEY`. An episode uses an opening image with an optional end, or up to six references including the opening guide. Text-only generation is for channel assets. The adapter uses 24 fps and 3–15 whole seconds, up to 10 seconds with both endpoints. A speaking shot needs approval for a model-generated voice because Omni cannot take a pinned sample. [Prompt guide](../skills/generate-cut-videos/references/prompt-gemini-omni.md) · [Recovery](research/2026-12-13-gemini-media/README.md#video-request-and-recovery)
+
+## Higgsfield scenes
+
+For `higgsfield`, inspect `video_catalog` with operation `reference`. The linked workspace requires `ASTRA_GENAI_API_KEY` and the remote gateway at `https://genai.astravision.co.kr`. Leave `ASTRA_GENAI_URL` unset for this default or set it to that origin. The adapter refuses local gateways. Check the model, confirmed media and workspace credit quote in `video_plan`. The USD reservation and provider credits use different units. Approve the exact plan before execution. After a timeout, use `video_status` with `refresh` and the original request ID to check whether the quote was claimed. [Quote and recovery rules](../skills/_shared/video-routing.md#higgsfield-storyboard-scenes)
+
+## Meta Muse Video 2
+
+For an explicit Muse request, choose `muse` with model `muse-video-2.0` and `720p`. The [adapter](../server/src/muse-video.ts) accepts whole durations of 4–30 seconds at 24 fps. Board timing still applies. A 14-second continuous shot fits both limits. Configure `META_MODEL_API_KEY` in the server environment.
+
+| Operation | When to use it |
+| --- | --- |
+| `text` | Generate from a description without references. |
+| `image` | Guide a non-speaking opening with one picture. Inspect the result because the first frame can differ. |
+| `reference` | Use up to 20 ordered images, five reference videos and five voice samples. Link each speaker to the appropriate `@Image1` and `@Audio1` slots in the prompt. |
+| `extend` | Continue a matching 24 fps clip. Include the previous video in the 30-second combined video input budget. Reattach recurring faces and voices. |
+| `audio` | Supply a complete soundtrack for standalone or channel assets only. Episode boards exclude this operation. |
+
+Muse generates audio. Specify silence or no music where needed. Keep the voice reference distinct from the exact line the model should perform. [Prompt examples](../skills/generate-cut-videos/references/prompt-muse.md)
 
 ## Character consistency at a glance
 
@@ -46,6 +57,8 @@ field that ties a picture or a voice to a person; the prompt text does it.
 
 | Lane | Images | Videos | Audio | Total | Identity binding | Voice binding | Speakers per render (plugin) | Voice sample length | First frame with references | Prompt labels the plugin writes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `astra_genai_scene` with `minimax-h3` | 9 including shot guides, at most 2 character pictures | Source edit only | 2 | Check the plan | Cast IDs | Cast voice pins | 2 | See plan | Opening guide | `<Picture N>`, `<Audio N>` |
+| `higgsfield_scene` | 30 for Standard, 10 for Flash or MAGI 2 | 10 or 5 | 10 or 5 | Check the quote | Confirmed media roles | Ordered references | See selected model | See plan | Depends on mode | See the quoted prompt |
 | `astra_genai_msr` | 4 subjects + 1 background | 0 | 2 | 7 | slot order; background always last | `references[i].audio_uri` on subject 1 or 2 | 2 | model uses the first 5 s; gateway takes ≤ 10 s | no frame pins on MSR; allowed on `astra_genai_img2video` (distilled) | `Image N`, `Audio N (Image N): "…"` |
 | `seedance_reference` 2.5 | 30 | 10 | 10 | 50 | prompt; portraits by `asset://` | prompt | 10 (plugin reading of clip count) | 2–30 s per clip, 30 s total | no | `@Image N`, `@Video N`, `@Audio N` |
 | `seedance_reference` 2.5 Flash | 10 | 5 | 5 | 20 | prompt; portraits by `asset://` | prompt | 5 | 2–30 s per clip, 30 s total | no | `@Image N`, `@Video N`, `@Audio N` |
@@ -55,6 +68,7 @@ field that ties a picture or a voice to a person; the prompt text does it.
 | `fasth3_omni_reference` | 9 | 3 | 3 | 12 | position in `ref_images` | prompt | 3 | 2–15 s per clip, 15 s per type (plugin) | server accepts both; plugin sends no frames | `<Picture N>`, `<Video N>`, `<Audio N>`; video soundtracks take audio numbers first |
 | `gemini_omni_reference` | 6 | 0 | 0 | 6 | prompt and image order | generated from prompt | generated voice only | — | opening guide counts toward six | `Image N` |
 | `veo_reference` | 3 asset images of one subject, or 1 style image | 0 | 0 | 3 | one subject per request | none: the model voices from the prompt | model-generated voice only | — | no | none (prose) |
+| `muse_reference` / `muse_extend` | 20 (recommended ≤ 10 distinct subjects) | 5 (≤ 30 s combined with `previous_video`) | 5 | 30 | prompt compact tags (`@ImageN`) | prompt (`@AudioN`) | 5 | 10–12 s recommended (model uses first 30 s) | opening guide counts toward 20 (prompt-guided, not pixel-locked) | `@ImageN`, `@VideoN`, `@AudioN`; `the previous video` for `previous_video` |
 | `astra_ic_lora` ingredients (legacy) | 1 sheet | — | 0 | 1 | one composite sheet | none | — | — | plugin sends none | none |
 | Desktop Ingredients IC-LoRA | 1–10 (vendor only) | — | — | — | reference sheet | none | — | — | — | `Reference sheet: … Generated video: …` |
 
@@ -106,7 +120,7 @@ operation:"reference", resolution:"1024x576"}` (`576x1024` for 9:16; `1280x736` 
 | `ltx-2.5-22b-distilled` | yes | T2V, I2V, I2V with MSR references, scene mode. Render records seen on 2026-11-25 [13]. The 8-step distilled schedule runs with CFG 1 [6]. |
 | `ltx-2.5-22b-dev` | yes | T2V, I2V and A2V, run guided. Listed only [13]. |
 | `ltx-msr` | yes, no model field (`astra_genai_msr`) | Server-selected MSR deployment. Listed only [13]. |
-| `minimax-h3` | no | Gateway scene mode and `/v1/ltx/h3` [12]. Render records seen on 2026-11-25: 2 succeeded, 3 failed [13]. |
+| `minimax-h3` | yes | Scene mode via `astra_genai_scene`. Request an upscale of a selected take with its gateway receipt. |
 | `ltx-2-3-fast/pro`, `ltx-2-5-fast/pro` | no (here) | Hosted-only models; this gateway answers 422 [12]. The hosted LTX API is its own family. |
 
 The render records are one token's job history, about 24 hours long. A finished job says
@@ -147,8 +161,8 @@ references.
 | Audio-to-video (supplied track) | yes, dev only on this backend | `astra_genai_audio2video` |
 | Reference (MSR) | yes | `astra_genai_msr`; `astra_genai_img2video` with `references` |
 | Scene (`/v1/generations` `mode:"scene"`) | yes | `video_plan` on a storyboard scene (`astra_genai_scene`) |
-| MiniMax H3 (`/v1/ltx/h3`, scene `minimax-h3`) | yes | not exposed |
-| Retake, extend, HDR, reframe, upscale | yes | not exposed |
+| MiniMax H3 | yes | `astra_genai_scene` and `astra_genai_h3_upscale` |
+| Retake, extend, HDR, reframe | yes | See the separate Desktop operations for retake and extend. |
 
 #### Text-to-video
 
@@ -297,7 +311,13 @@ references.
     values before submission.
   - Known model issue: environmental sound needs background music in the voice sample [3].
 
-#### Scene
+#### MiniMax H3 scene and upscale
+
+Choose `astra-genai` with model `minimax-h3`. For an individual shot, use its shot ID as `part`. For a requested pair of adjacent setups, inspect `video_group_preview` and apply the proposed pair with `video_group_apply`, `expectedRevision` set to the returned `revision` and the selected `proposalId`. Plan the saved part once and check the cut between the two setups. [Camera groups](../skills/generate-cut-videos/SKILL.md#paired-camera-setups)
+
+The [scene adapter](../server/src/genai-scene.ts) counts cast, reference and shot pictures together. It accepts up to nine pictures and two voice pins. Inspect the six-step 544p draft before selecting a take. For an explicit upscale or upload request, `astra_genai_h3_upscale` uses the approved take's gateway receipt. Level 1 produces 1088p and level 2 continues to 4K. [Tool definitions](../server/src/astra-genai-tools.ts)
+
+#### LTX scene
 
 - **Plugin input:** a storyboard scene planned with `video_plan {episode, sceneNo, requestId}` on a
   distilled selection; the plan's tool is `astra_genai_scene`
@@ -327,9 +347,9 @@ references.
   - The opening picture is reproduced; a later shot's picture only guides, and the model paces
     the cuts.
 - **How the plugin fits a board to it** (user's choices, 2026-11-25):
-  - The people the scene's shots reference become one cast with the sheet panel rule for that
-    many (one: face, front, back; two: each face, then each front; three or four: one face each).
-    More than four is refused (`scene_cast_exceeded`).
+  - Across the scene, reference at most two characters (`scene_cast_exceeded`) and use
+    at most two character pictures in total (`scene_character_image_limit`). Give speakers
+    priority. Object references can fill the remaining slots up to four subject pictures.
   - An ending or timed picture inside a shot, and a panel the cast leaves out, are not sent; the
     plan names them (`scene_picture_omitted`, `scene_reference_omitted`).
   - A prompt over the cap is composed again with fewer optional words, step by step; the plan
@@ -338,7 +358,7 @@ references.
   - A scene on `ltx-2.5-22b-dev`, one driven by a supplied soundtrack and a line pinned to a frame
     are refused at planning.
 
-#### Gateway offers, plugin does not expose
+#### Gateway API survey
 
 - **H3 scene profile** of `/v1/generations` `mode:"scene"` [12]: `<Picture N>` / `<Audio N>`, an
   8000-character prompt, 24 fps, frames `17k+5` from 124 to 345, 3 voices of up to 15 s at 32 kHz (the plugin binds 2 per scene),
@@ -360,8 +380,8 @@ references.
 ### Gaps and differences
 
 - Vendor offers, plugin does not expose:
-  - `minimax-h3` (both routes)
-  - retake, extend, HDR, reframe and upscale on this gateway
+  - Direct `/v1/ltx/h3` tasks outside the common generation API
+  - Generic retake, extend, HDR and reframe on this gateway
 - Mismatches still open:
   - The MSR prompt cap reads 5000 in the plugin schemas and in the live `/v1/models` `ltx-msr`
     row, but 2000 on the deployed backend [13]. On the direct tools the gateway refuses a longer

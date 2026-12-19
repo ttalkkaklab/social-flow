@@ -2,6 +2,20 @@
 
 Skills describe the workflow. The bundled Model Context Protocol (MCP) server exposes the tools that perform individual operations. To discover the schemas available in a session, use the host's tool list. Credential files and tool flags can change which tools it returns. The repository README groups the tools by task. [Tool inventory](../README.md#mcp-tools)
 
+## Which tools appear
+
+The [server](../server/src/index.ts) checks tool flags, platform credential files and the [visibility profile](configuration.md#tool-visibility) for each list request. Seventeen tools depend on a platform credential file. A file in any channel can make a tool visible. Check the intended channel with `sns_account_check` before using it.
+
+| Platform | Credential-dependent names |
+| --- | --- |
+| Threads | `threads_publish`, `threads_draft_create`, `threads_review_submit`, `threads_insights`, `threads_search` |
+| Instagram | `instagram_publish`, `instagram_insights` |
+| Facebook | `facebook_publish`, `facebook_captions`, `facebook_comment` |
+| YouTube | `youtube_publish`, `youtube_insights` |
+| TikTok | `tiktok_creator_info`, `tiktok_upload`, `tiktok_publish`, `tiktok_status`, `tiktok_videos` |
+
+For project setup, call `project_manage` with `options` to inspect choices. Use `status` with the user's absolute workspace path. For a new or moved workspace, use `select` with their actual directory choice before `init`. Use `update` with the current revision to change defaults and `episode` to create or resume a snapshot. [CLI and JSON example](../skills/project-init/references/settings.md)
+
 ## Behavior annotations
 
 The shared presets in `server/src/tools.ts` describe what a call can change. Set the fields for the actual operation. A tool that combines several actions may describe its behavior separately.

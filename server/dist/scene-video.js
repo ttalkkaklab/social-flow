@@ -15,7 +15,8 @@ export { sceneTimelineWords } from './scene-prompt.js';
 import { verifyImageFile } from './image-media.js';
 import { HOSTED_VIDEO_ROUTES } from './hosted-video-routes.js';
 import { astraGenaiBaseUrl, requestGenai } from './astra-genai-client.js';
-import { takesOpeningGuide, FRAME_FIELDS, requiredCharacters, sceneInputCapabilities, VIDEO_ADAPTERS } from './video-registry.js';
+import { takesOpeningGuide, acceptsGuidedReferences, FRAME_FIELDS, requiredCharacters, sceneInputCapabilities, VIDEO_ADAPTERS } from './video-registry.js';
+import { museModelSpec } from './muse-video.js';
 import { currentSceneVoice } from './video-voice.js';
 const load = createRequire(import.meta.url);
 const temporal = (image) => ['start', 'keyframe', 'end'].includes(image.role) && !image.reference;
@@ -170,10 +171,10 @@ export function compileSceneTimeline(raw, scene, episode, board, coverage = scen
             if (lines.filter(line => line.id === cue.lineId).length !== 1)
                 throw new Error('scene_dialogue_timing: ' + shotId + ' needs one spoken line with id ' + cue.lineId);
         }
-        const dialogue = lines.filter(line => line.delivery !== 'voiceover').map(line => {
+        const dialogue = lines.filter(line => options.nativeAllDeliveries || line.delivery !== 'voiceover').map(line => {
             const frame = timeline?.dialogueCues?.find(c => c.lineId === line.id)?.frame;
             const warnings = [];
-            const nativeVoice = line.delivery !== 'voiceover' && (!scene.audio || scene.audio.mode === 'mix') && scene.dialogueVoice !== 'model_generated';
+            const nativeVoice = (options.nativeAllDeliveries || line.delivery !== 'voiceover') && (!scene.audio || scene.audio.mode === 'mix') && scene.dialogueVoice !== 'model_generated';
             const voice = nativeVoice && currentSceneVoice(board, path.join(episode, 'storyboard'), raw[index], line.speaker, warnings);
             const direction = sceneVoiceDirection(line.acting, line.tts);
             return { lineId: line.id, speaker: line.speaker, delivery: line.delivery, text: line.tts,
@@ -305,19 +306,21 @@ export function prepareSceneRequest(sceneNo, members, scene, episode, dialogue, 
     const cards = members;
     const authored = cards.flatMap(card => card.narration ?? []);
     const sharedPicture = [request.sceneDirection, scene.openingPositions];
-    checkVoiceoverDirection(sharedPicture, authored);
-    const canonical = (value) => value?.normalize('NFKC').toLowerCase().replace(/[’‘]/gu, "'").replace(/[\p{P}\s]+/gu, '');
-    for (const { dialogue: turns, ...shot } of timeline.shots) {
-        // A physical turn can deliberately repeat the preceding thought. Only its
-        // own interval may carry those words as dialogue or physical acting.
-        const spoken = new Set(turns?.map(turn => canonical(turn.text)));
-        const privateLines = authored.filter(line => line.delivery === 'voiceover' && !spoken.has(canonical(line.tts)));
-        const picture = [shot, turns?.map(turn => turn.direction), timeline.images.filter(image => image.shotId === shot.shotId),
-            timeline.audio?.cues?.filter(cue => cue.frame >= shot.startFrame && cue.frame < shot.endFrame)];
-        checkVoiceoverDirection(picture, privateLines);
-        const lines = cards.find(card => card.id === shot.shotId)?.narration ?? [];
-        if (!turns?.length && lines.some(line => line.voiceoverKind === 'inner_thought'))
-            checkVoiceoverDirection([sharedPicture, picture], lines, true);
+    if (!options.nativeAllDeliveries) {
+        checkVoiceoverDirection(sharedPicture, authored);
+        const canonical = (value) => value?.normalize('NFKC').toLowerCase().replace(/[’‘]/gu, "'").replace(/[\p{P}\s]+/gu, '');
+        for (const { dialogue: turns, ...shot } of timeline.shots) {
+            // A physical turn can deliberately repeat the preceding thought. Only its
+            // own interval may carry those words as dialogue or physical acting.
+            const spoken = new Set(turns?.map(turn => canonical(turn.text)));
+            const privateLines = authored.filter(line => line.delivery === 'voiceover' && !spoken.has(canonical(line.tts)));
+            const picture = [shot, turns?.map(turn => turn.direction), timeline.images.filter(image => image.shotId === shot.shotId),
+                timeline.audio?.cues?.filter(cue => cue.frame >= shot.startFrame && cue.frame < shot.endFrame)];
+            checkVoiceoverDirection(picture, privateLines);
+            const lines = cards.find(card => card.id === shot.shotId)?.narration ?? [];
+            if (!turns?.length && lines.some(line => line.voiceoverKind === 'inner_thought'))
+                checkVoiceoverDirection([sharedPicture, picture], lines, true);
+        }
     }
     // The image and voice binders add reference labels around this timeline after planning.
     const bindSceneTurns = (prompt, turns, describeDelivery = true) => {
@@ -468,13 +471,13 @@ export function mapSceneInputs(request, tool, model, missing = [], resolution) {
     for (const p of refs) {
         if (request.sceneMode)
             continue;
-        if (p.reference?.scope === 'shot_guide' && takesOpeningGuide(tool) && tool !== 'astra_genai_msr' && (request.shots.length === 1 || request.modelPacedCuts))
+        if (p.reference?.scope === 'shot_guide' && (takesOpeningGuide(tool) || acceptsGuidedReferences(tool)) && tool !== 'astra_genai_msr' && (request.shots.length === 1 || request.modelPacedCuts))
             continue;
         if (request.shots.length > 1 && !caps.shotScopedReferences && p.reference?.scope !== 'scene') {
             missing.push({ input: 'reference', shotId: p.shotId, frame: p.frame, path: p.path, role: p.role, reason: 'Subject/reference slots apply across the whole generation' });
             continue;
         }
-        if (p.frame === 0 && (assets || takesOpeningGuide(tool) && (p.strength ?? 1) === 1))
+        if (p.frame === 0 && (assets || (takesOpeningGuide(tool) || acceptsGuidedReferences(tool)) && (p.strength ?? 1) === 1))
             continue;
         if (tool === 'astra_genai_img2video' && model === 'ltx-2.5-22b-distilled' && p.frame === 0)
             continue;
@@ -528,12 +531,20 @@ export function bindSceneAdapter(request, tool, model, shot, input, episode, res
     const { pins, refs, caps } = mapSceneInputs(request, tool, model, [], resolution);
     const args = {};
     const sceneSeconds = request.frameCount / request.fps;
+    const museSpec = tool.startsWith('muse_') ? museModelSpec(model) : undefined;
+    const museRenderSeconds = museSpec ? Math.max(museSpec.durationRange[0], Math.ceil(sceneSeconds - 1e-9)) : undefined;
     const renderFrames = tool === 'fasth3_omni_reference'
-        ? fasth3RenderFrames(request.frameCount) : request.frameCount;
+        ? fasth3RenderFrames(request.frameCount)
+        : museRenderSeconds !== undefined ? museRenderSeconds * request.fps : request.frameCount;
     if (tool === 'astra_genai_msr' || tool === 'fasth3_omni_reference')
         args.numFrames = renderFrames;
+    if (museRenderSeconds !== undefined && input.durationSeconds === undefined && input.requiredSeconds === undefined) {
+        args.durationSeconds = museRenderSeconds;
+    }
     for (const field of ['duration', 'durationSeconds', 'requiredSeconds']) {
         if (tool.startsWith('seedance_') && field === 'durationSeconds' && input[field] === -1)
+            continue;
+        if (museRenderSeconds !== undefined && field === 'durationSeconds' && input[field] === museRenderSeconds)
             continue;
         if (input[field] !== undefined && input[field] !== sceneSeconds)
             throw new Error('scene_video_timing: ' + field + ' differs from the authored scene duration');

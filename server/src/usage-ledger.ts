@@ -41,6 +41,7 @@ import { DEFAULT_MLX_MUSIC_SECONDS, MLX_VIDEO_FPS } from './mlx-serve-client.js'
 import { resolveVideoDuration } from './video-duration.js';
 import { VEO_MODELS, veoPriceKey } from './veo-video.js';
 import { ltxApiTier, ltxApiAudioSeconds } from './ltx-api-video.js';
+import { MUSE_DEFAULT_MODEL, museModelSpec, musePriceKeys } from './muse-video.js';
 
 /** One recorded call. `key`/`quantity` are the cost-ledger coordinates when they are knowable. */
 export interface UsageEvent {
@@ -52,6 +53,10 @@ export interface UsageEvent {
   key: string | null;
   /** Amount in that key's unit (prices.tsv `unit` column). null alongside a null key. */
   quantity: number | null;
+  /** Optional multi-component breakdown (e.g. output + input video seconds) for settlement. */
+  components?: Array<{ key: string; quantity: number; unitUsd?: number }>;
+  requestId?: string;
+  providerId?: string;
   note?: string;
   detail?: Record<string, string | number | boolean>;
 }
@@ -226,6 +231,36 @@ export function priceOf(
       note: 'output seconds; input images past the free allowance are reserved separately' };
   if (tool.startsWith('heygen_'))
     return { key: `heygen.${tool === 'heygen_reference' ? 'reference' : 'image'}.${str(args.resolution, '768p')}`, quantity: num(args.durationSeconds, 5) };
+  if (tool.startsWith('muse_')) {
+    const model = str(args.model, MUSE_DEFAULT_MODEL);
+    try {
+      const spec = museModelSpec(model);
+      const keys = musePriceKeys(model);
+      const outSeconds = tool === 'muse_audio2video' && args.durationSeconds === undefined
+        ? (() => { const s = probeSeconds(str(args.audioPath, '')); return s === null ? null : Math.max(spec.durationRange[0], Math.ceil(s)); })()
+        : num(args.durationSeconds, spec.defaultDurationSeconds);
+      if (outSeconds === null) return { key: keys.output, quantity: null, note: 'audio length unreadable' };
+      const videos = [
+        ...(Array.isArray(args.referenceVideoPaths) ? (args.referenceVideoPaths as unknown[]) : []),
+        ...(typeof args.sourceVideoPath === 'string' ? [args.sourceVideoPath] : []),
+      ].filter((v): v is string => typeof v === 'string');
+      if (!videos.length && typeof args.previousVideoId !== 'string') {
+        return { key: keys.output, quantity: outSeconds, note: 'Meta Muse output seconds' };
+      }
+      if (typeof args.previousVideoId === 'string') {
+        return { key: keys.output, quantity: outSeconds, note: 'Meta Muse output seconds; remote previousVideoId input billed separately on settlement' };
+      }
+      let inputSeconds = 0;
+      for (const file of videos) {
+        const s = probeSeconds(file);
+        if (s === null) return { key: keys.output, quantity: outSeconds, note: 'Meta Muse output seconds; input video duration unreadable' };
+        inputSeconds += s;
+      }
+      return { key: keys.output, quantity: +(outSeconds + inputSeconds).toFixed(6), note: `Meta Muse ${outSeconds}s output + ${inputSeconds.toFixed(2)}s input video (same $0.08/s rate)` };
+    } catch {
+      return { key: null, quantity: null, note: `unmapped muse model: ${model}` };
+    }
+  }
   if (tool.startsWith('seedance_')) {
     const model = str(args.model, 'dreamina-seedance-2-0-260128');
     const resolution = str(args.resolution, '720p');
@@ -387,7 +422,7 @@ export function isBillableTool(tool: string): boolean {
   return (
     (tool.startsWith('astra_genai_') && !['astra_genai_video_status','astra_genai_catalog','astra_genai_jobs','astra_genai_desktop_status'].includes(tool)) ||
     tool.startsWith('seedance_') ||
-    /^(gemini_image|gemini_omni|veo|ltx_api|ltx_desktop|minimax|heygen)_/.test(tool) ||
+    /^(gemini_image|gemini_omni|veo|ltx_api|ltx_desktop|minimax|heygen|muse)_/.test(tool) ||
     tool.startsWith('gpt_image_') ||
     tool.startsWith('tts_') ||
     tool.startsWith('sfx_') ||

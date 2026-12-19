@@ -3292,6 +3292,571 @@
       }
     },
     {
+      "tool": "muse_text2video",
+      "engine": "muse",
+      "deployment": "meta-model-api-v1",
+      "operation": "text",
+      "sceneInputs": {
+        "fpsField": null,
+        "frameAccurateCuts": false,
+        "timedImages": false,
+        "shotScopedReferences": false,
+        "frameAddressedNativeDialogue": false,
+        "openingImage": false,
+        "endingImage": false,
+        "sceneAudio": false
+      },
+      "sceneCutTiming": "action_beats",
+      "sceneWritingGuide": "Introduce each subject with Name from @ImageN and bind each speaker with Name from @ImageN speaks with the voice of @AudioM and says, \"…\". Omit vocal timbre adjectives when an @AudioM sample is attached. End with a brief References list; refer to previous_video as \"the previous video\".",
+      "promptReference": "skills/generate-cut-videos/references/prompt-muse.md",
+      "voice": {
+        "maxPinnedVoicesPerRender": 0,
+        "postLipSync": false,
+        "lane": "none",
+        "dialogue": "refused",
+        "voiceReference": "unsupported",
+        "suppliedSpeech": "unsupported",
+        "exactAudioPreservation": false,
+        "review": "not_reviewed"
+      },
+      "fields": [
+        "model",
+        "prompt",
+        "resolution",
+        "ratio",
+        "generateAudio",
+        "safetyIdentifier",
+        "outputPath",
+        "filename",
+        "durationSeconds"
+      ],
+      "modelConstraints": {
+        "muse-video-2.0": {
+          "resolutions": [
+            "720p"
+          ],
+          "defaultResolution": "720p",
+          "sizesByResolution": {
+            "720p": {
+              "16:9": "1280x720",
+              "9:16": "720x1280",
+              "4:3": "960x720",
+              "3:4": "720x960",
+              "1:1": "720x720",
+              "21:9": "1680x720"
+            }
+          },
+          "operations": [
+            "text",
+            "image",
+            "reference",
+            "audio",
+            "extend"
+          ],
+          "ratios": [
+            "16:9",
+            "9:16",
+            "4:3",
+            "3:4",
+            "1:1",
+            "21:9"
+          ],
+          "defaultRatio": "16:9",
+          "durationRange": [
+            4,
+            30
+          ],
+          "defaultDurationSeconds": 10,
+          "fps": 24,
+          "maxPromptChars": 32000,
+          "maxReferenceImages": 20,
+          "maxReferenceVideos": 5,
+          "maxReferenceAudios": 5,
+          "maxInputVideoSeconds": 30,
+          "minInputVideoSeconds": 4,
+          "maxPreviousVideoSecondsExclusive": 65,
+          "maxImageBytes": 50000000,
+          "maxAudioTotalBytes": 134217728,
+          "maxVideoFileBytes": 201326592,
+          "maxVideoTotalBytes": 671088640,
+          "nativeAudio": true,
+          "audioToggle": false,
+          "voiceReference": true,
+          "soundtrackCopy": true,
+          "extend": true,
+          "firstFramePinned": false,
+          "nativeAllDeliveries": true,
+          "priceKeys": {
+            "output": "muse.video-2.0.720p",
+            "inputVideo": "muse.video-2.0.720p.input"
+          }
+        }
+      }
+    },
+    {
+      "tool": "muse_img2video",
+      "engine": "muse",
+      "deployment": "meta-model-api-v1",
+      "operation": "image",
+      "sceneInputs": {
+        "fpsField": null,
+        "frameAccurateCuts": false,
+        "timedImages": false,
+        "shotScopedReferences": false,
+        "frameAddressedNativeDialogue": false,
+        "openingImage": true,
+        "endingImage": false,
+        "sceneAudio": false
+      },
+      "sceneCutTiming": "action_beats",
+      "sceneWritingGuide": "Introduce each subject with Name from @ImageN and bind each speaker with Name from @ImageN speaks with the voice of @AudioM and says, \"…\". Omit vocal timbre adjectives when an @AudioM sample is attached. End with a brief References list; refer to previous_video as \"the previous video\".",
+      "promptReference": "skills/generate-cut-videos/references/prompt-muse.md",
+      "voice": {
+        "maxPinnedVoicesPerRender": 0,
+        "postLipSync": false,
+        "lane": "none",
+        "dialogue": "refused",
+        "voiceReference": "unsupported",
+        "suppliedSpeech": "unsupported",
+        "exactAudioPreservation": false,
+        "review": "not_reviewed"
+      },
+      "pictureInputs": {
+        "*": {
+          "start": "guide",
+          "slots": 1
+        },
+        "muse-video-2.0": {
+          "start": "guide",
+          "slots": 1
+        }
+      },
+      "fields": [
+        "model",
+        "prompt",
+        "resolution",
+        "ratio",
+        "generateAudio",
+        "safetyIdentifier",
+        "outputPath",
+        "filename",
+        "durationSeconds",
+        "sourceImagePath"
+      ],
+      "modelConstraints": {
+        "muse-video-2.0": {
+          "resolutions": [
+            "720p"
+          ],
+          "defaultResolution": "720p",
+          "sizesByResolution": {
+            "720p": {
+              "16:9": "1280x720",
+              "9:16": "720x1280",
+              "4:3": "960x720",
+              "3:4": "720x960",
+              "1:1": "720x720",
+              "21:9": "1680x720"
+            }
+          },
+          "operations": [
+            "text",
+            "image",
+            "reference",
+            "audio",
+            "extend"
+          ],
+          "ratios": [
+            "16:9",
+            "9:16",
+            "4:3",
+            "3:4",
+            "1:1",
+            "21:9"
+          ],
+          "defaultRatio": "16:9",
+          "durationRange": [
+            4,
+            30
+          ],
+          "defaultDurationSeconds": 10,
+          "fps": 24,
+          "maxPromptChars": 32000,
+          "maxReferenceImages": 20,
+          "maxReferenceVideos": 5,
+          "maxReferenceAudios": 5,
+          "maxInputVideoSeconds": 30,
+          "minInputVideoSeconds": 4,
+          "maxPreviousVideoSecondsExclusive": 65,
+          "maxImageBytes": 50000000,
+          "maxAudioTotalBytes": 134217728,
+          "maxVideoFileBytes": 201326592,
+          "maxVideoTotalBytes": 671088640,
+          "nativeAudio": true,
+          "audioToggle": false,
+          "voiceReference": true,
+          "soundtrackCopy": true,
+          "extend": true,
+          "firstFramePinned": false,
+          "nativeAllDeliveries": true,
+          "priceKeys": {
+            "output": "muse.video-2.0.720p",
+            "inputVideo": "muse.video-2.0.720p.input"
+          }
+        }
+      }
+    },
+    {
+      "tool": "muse_reference",
+      "engine": "muse",
+      "deployment": "meta-model-api-v1",
+      "operation": "reference",
+      "sceneInputs": {
+        "fpsField": null,
+        "frameAccurateCuts": false,
+        "timedImages": false,
+        "shotScopedReferences": false,
+        "frameAddressedNativeDialogue": false,
+        "openingImage": false,
+        "endingImage": false,
+        "sceneAudio": false
+      },
+      "sceneCutTiming": "action_beats",
+      "sceneWritingGuide": "Introduce each subject with Name from @ImageN and bind each speaker with Name from @ImageN speaks with the voice of @AudioM and says, \"…\". Omit vocal timbre adjectives when an @AudioM sample is attached. End with a brief References list; refer to previous_video as \"the previous video\".",
+      "promptReference": "skills/generate-cut-videos/references/prompt-muse.md",
+      "voice": {
+        "maxPinnedVoicesPerRender": {
+          "muse-video-2.0": 5
+        },
+        "postLipSync": false,
+        "lane": "reference",
+        "dialogue": "allowed",
+        "voiceReference": "supported",
+        "suppliedSpeech": "unsupported",
+        "exactAudioPreservation": false,
+        "review": "not_reviewed"
+      },
+      "pictureInputs": {
+        "*": {
+          "start": "guide",
+          "slots": 20
+        },
+        "muse-video-2.0": {
+          "start": "guide",
+          "slots": 20
+        }
+      },
+      "fields": [
+        "model",
+        "prompt",
+        "resolution",
+        "ratio",
+        "generateAudio",
+        "safetyIdentifier",
+        "outputPath",
+        "filename",
+        "durationSeconds",
+        "referenceImagePaths",
+        "referenceAudioPaths",
+        "referenceVideoPaths"
+      ],
+      "modelConstraints": {
+        "muse-video-2.0": {
+          "resolutions": [
+            "720p"
+          ],
+          "defaultResolution": "720p",
+          "sizesByResolution": {
+            "720p": {
+              "16:9": "1280x720",
+              "9:16": "720x1280",
+              "4:3": "960x720",
+              "3:4": "720x960",
+              "1:1": "720x720",
+              "21:9": "1680x720"
+            }
+          },
+          "operations": [
+            "text",
+            "image",
+            "reference",
+            "audio",
+            "extend"
+          ],
+          "ratios": [
+            "16:9",
+            "9:16",
+            "4:3",
+            "3:4",
+            "1:1",
+            "21:9"
+          ],
+          "defaultRatio": "16:9",
+          "durationRange": [
+            4,
+            30
+          ],
+          "defaultDurationSeconds": 10,
+          "fps": 24,
+          "maxPromptChars": 32000,
+          "maxReferenceImages": 20,
+          "maxReferenceVideos": 5,
+          "maxReferenceAudios": 5,
+          "maxInputVideoSeconds": 30,
+          "minInputVideoSeconds": 4,
+          "maxPreviousVideoSecondsExclusive": 65,
+          "maxImageBytes": 50000000,
+          "maxAudioTotalBytes": 134217728,
+          "maxVideoFileBytes": 201326592,
+          "maxVideoTotalBytes": 671088640,
+          "nativeAudio": true,
+          "audioToggle": false,
+          "voiceReference": true,
+          "soundtrackCopy": true,
+          "extend": true,
+          "firstFramePinned": false,
+          "nativeAllDeliveries": true,
+          "priceKeys": {
+            "output": "muse.video-2.0.720p",
+            "inputVideo": "muse.video-2.0.720p.input"
+          }
+        }
+      }
+    },
+    {
+      "tool": "muse_audio2video",
+      "engine": "muse",
+      "deployment": "meta-model-api-v1",
+      "operation": "audio",
+      "sceneInputs": {
+        "fpsField": null,
+        "frameAccurateCuts": false,
+        "timedImages": false,
+        "shotScopedReferences": false,
+        "frameAddressedNativeDialogue": false,
+        "openingImage": false,
+        "endingImage": false,
+        "sceneAudio": true
+      },
+      "sceneCutTiming": "action_beats",
+      "sceneWritingGuide": "Use the supplied performance as the scene clock. Direct visible reactions and mouth movement against the recording and its pauses.",
+      "voice": {
+        "maxPinnedVoicesPerRender": 0,
+        "postLipSync": false,
+        "lane": "supplied",
+        "dialogue": "allowed",
+        "voiceReference": "unsupported",
+        "suppliedSpeech": "audio_conditioned_reencoded",
+        "exactAudioPreservation": false,
+        "review": "not_reviewed"
+      },
+      "pictureInputs": {
+        "*": {
+          "start": "guide",
+          "slots": 20
+        },
+        "muse-video-2.0": {
+          "start": "guide",
+          "slots": 20
+        }
+      },
+      "fields": [
+        "model",
+        "prompt",
+        "resolution",
+        "ratio",
+        "generateAudio",
+        "safetyIdentifier",
+        "outputPath",
+        "filename",
+        "durationSeconds",
+        "audioPath",
+        "referenceImagePaths",
+        "standaloneAudioAuthorized"
+      ],
+      "modelConstraints": {
+        "muse-video-2.0": {
+          "resolutions": [
+            "720p"
+          ],
+          "defaultResolution": "720p",
+          "sizesByResolution": {
+            "720p": {
+              "16:9": "1280x720",
+              "9:16": "720x1280",
+              "4:3": "960x720",
+              "3:4": "720x960",
+              "1:1": "720x720",
+              "21:9": "1680x720"
+            }
+          },
+          "operations": [
+            "text",
+            "image",
+            "reference",
+            "audio",
+            "extend"
+          ],
+          "ratios": [
+            "16:9",
+            "9:16",
+            "4:3",
+            "3:4",
+            "1:1",
+            "21:9"
+          ],
+          "defaultRatio": "16:9",
+          "durationRange": [
+            4,
+            30
+          ],
+          "defaultDurationSeconds": 10,
+          "fps": 24,
+          "maxPromptChars": 32000,
+          "maxReferenceImages": 20,
+          "maxReferenceVideos": 5,
+          "maxReferenceAudios": 5,
+          "maxInputVideoSeconds": 30,
+          "minInputVideoSeconds": 4,
+          "maxPreviousVideoSecondsExclusive": 65,
+          "maxImageBytes": 50000000,
+          "maxAudioTotalBytes": 134217728,
+          "maxVideoFileBytes": 201326592,
+          "maxVideoTotalBytes": 671088640,
+          "nativeAudio": true,
+          "audioToggle": false,
+          "voiceReference": true,
+          "soundtrackCopy": true,
+          "extend": true,
+          "firstFramePinned": false,
+          "nativeAllDeliveries": true,
+          "priceKeys": {
+            "output": "muse.video-2.0.720p",
+            "inputVideo": "muse.video-2.0.720p.input"
+          }
+        }
+      }
+    },
+    {
+      "tool": "muse_extend",
+      "engine": "muse",
+      "deployment": "meta-model-api-v1",
+      "operation": "extend",
+      "sceneInputs": {
+        "fpsField": null,
+        "frameAccurateCuts": false,
+        "timedImages": false,
+        "shotScopedReferences": false,
+        "frameAddressedNativeDialogue": false,
+        "openingImage": false,
+        "endingImage": false,
+        "sceneAudio": false
+      },
+      "sceneCutTiming": "action_beats",
+      "sceneWritingGuide": "Introduce each subject with Name from @ImageN and bind each speaker with Name from @ImageN speaks with the voice of @AudioM and says, \"…\". Omit vocal timbre adjectives when an @AudioM sample is attached. End with a brief References list; refer to previous_video as \"the previous video\".",
+      "promptReference": "skills/generate-cut-videos/references/prompt-muse.md",
+      "voice": {
+        "maxPinnedVoicesPerRender": {
+          "muse-video-2.0": 5
+        },
+        "postLipSync": false,
+        "lane": "reference",
+        "dialogue": "allowed",
+        "voiceReference": "supported",
+        "suppliedSpeech": "unsupported",
+        "exactAudioPreservation": false,
+        "review": "not_reviewed"
+      },
+      "pictureInputs": {
+        "*": {
+          "start": "guide",
+          "slots": 20
+        },
+        "muse-video-2.0": {
+          "start": "guide",
+          "slots": 20
+        }
+      },
+      "fields": [
+        "model",
+        "prompt",
+        "resolution",
+        "ratio",
+        "generateAudio",
+        "safetyIdentifier",
+        "outputPath",
+        "filename",
+        "durationSeconds",
+        "sourceVideoPath",
+        "previousVideoId",
+        "referenceImagePaths",
+        "referenceAudioPaths",
+        "referenceVideoPaths"
+      ],
+      "modelConstraints": {
+        "muse-video-2.0": {
+          "resolutions": [
+            "720p"
+          ],
+          "defaultResolution": "720p",
+          "sizesByResolution": {
+            "720p": {
+              "16:9": "1280x720",
+              "9:16": "720x1280",
+              "4:3": "960x720",
+              "3:4": "720x960",
+              "1:1": "720x720",
+              "21:9": "1680x720"
+            }
+          },
+          "operations": [
+            "text",
+            "image",
+            "reference",
+            "audio",
+            "extend"
+          ],
+          "ratios": [
+            "16:9",
+            "9:16",
+            "4:3",
+            "3:4",
+            "1:1",
+            "21:9"
+          ],
+          "defaultRatio": "16:9",
+          "durationRange": [
+            4,
+            30
+          ],
+          "defaultDurationSeconds": 10,
+          "fps": 24,
+          "maxPromptChars": 32000,
+          "maxReferenceImages": 20,
+          "maxReferenceVideos": 5,
+          "maxReferenceAudios": 5,
+          "maxInputVideoSeconds": 30,
+          "minInputVideoSeconds": 4,
+          "maxPreviousVideoSecondsExclusive": 65,
+          "maxImageBytes": 50000000,
+          "maxAudioTotalBytes": 134217728,
+          "maxVideoFileBytes": 201326592,
+          "maxVideoTotalBytes": 671088640,
+          "nativeAudio": true,
+          "audioToggle": false,
+          "voiceReference": true,
+          "soundtrackCopy": true,
+          "extend": true,
+          "firstFramePinned": false,
+          "nativeAllDeliveries": true,
+          "priceKeys": {
+            "output": "muse.video-2.0.720p",
+            "inputVideo": "muse.video-2.0.720p.input"
+          }
+        }
+      }
+    },
+    {
       "tool": "minimax_img2video",
       "engine": "minimax",
       "deployment": "minimax-open-platform-v2",

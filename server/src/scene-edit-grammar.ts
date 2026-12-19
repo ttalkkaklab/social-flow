@@ -119,6 +119,8 @@ export class SceneEditGrammar {
     if (delivery && offScreen !== (delivery === 'off_screen')) return false;
     // An address can name the listener. A relative clause cannot introduce a second speaker.
     cue = cue.replace(/\s*\((?:Ⓢ|on screen|off screen)(?:,\s*(?:Ⓢ|on screen|off screen))*\)$/iu,'')
+      .replace(/^Ⓢ\s+from\s+Ⓢ\s+/iu,'Ⓢ ')
+      .replace(/\s+speaks\s+(?:with|in)\s+the\s+voice\s+(?:of|from)\s+Ⓢ\s+and\s+/iu,' ')
       .replace(/,?\s+(?:using|with)\s+Ⓢ$/iu,'').replace(/\s+to\s+Ⓛ$/iu,'')
       .replace(/^Ⓢ\s+(?:looks?|glances?|turns?)\s+(?:at|to|towards?)\s+Ⓛ\s+and\s+/iu,'Ⓢ ')
       .replace(new RegExp('^Ⓢ waits?(?: (?:by|at|near|beside) ' + noun + ')? and ','iu'),'Ⓢ ');

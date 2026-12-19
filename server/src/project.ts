@@ -28,3 +28,13 @@ export function episodeHandoff(episode: string): Handoff | undefined {
   const project = loadFromHere(helper) as { handoff(snapshot: unknown): Handoff };
   try { return project.handoff({ ...JSON.parse(readFileSync(file, 'utf8')), file }); } catch { return undefined; }
 }
+
+/** The channel's saved music direction and music model, read from the workspace the board lives in. */
+export function projectMusic(boardDir: string): { saved: boolean; direction: string[]; model?: unknown } {
+  let root = boardDir;
+  while (!existsSync(join(root, '.social-flow/models.json')) && dirname(root) !== root) root = dirname(root);
+  try {
+    const config = manageProject({ action: 'status', workspace: root }).config as { production?: { musicDirection?: string[] }; models?: { music?: unknown } } | undefined;
+    return { saved: !!config, direction: config?.production?.musicDirection ?? [], model: config?.models?.music };
+  } catch { return { saved: false, direction: [] }; }
+}

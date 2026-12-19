@@ -16,6 +16,8 @@
         "LTX_DESKTOP_BASE_URL": "${LTX_DESKTOP_BASE_URL:-}",
         "LTX_DESKTOP_API_KEY": "${LTX_DESKTOP_API_KEY:-}",
         "LTX_API_KEY": "${LTX_API_KEY:-}",
+        "META_MODEL_API_KEY": "${META_MODEL_API_KEY:-}",
+        "META_MODEL_BASE_URL": "${META_MODEL_BASE_URL:-}",
         "GEMINI_API_KEY": "${GEMINI_API_KEY:-}",
         "GOOGLE_API_KEY": "${GOOGLE_API_KEY:-}",
         "OPENAI_API_KEY": "${OPENAI_API_KEY:-}",

@@ -93,6 +93,29 @@ function sceneSpeechRoute(scene, cards, selection, planning = true) {
     const operation = selection.operation ?? (references ? 'reference' : opening ? 'image' : 'text');
     return {speakers:[...new Set(lines.map(line => line.speaker))], operation, mode:lines.length ? 'generated' : 'picture', external:false};
   }
+  if (selection.engine === 'muse') {
+    const lines = cards.flatMap(orderedSpeech).filter(line => line.tts?.trim());
+    if (selection.operation === 'audio' || direction.audio || cards.some(card => card.sound?.audioSource === 'speech'))
+      throw new Error('muse_audio2video_episode_forbidden: episode speech must use native muse_reference or muse_extend, never supplied audio copying');
+    const first = cards[0];
+    const opening = scene.frames?.start || first?.timeline?.images?.find(pin => pin.role === 'start')?.path ||
+      first?.visual?.frames?.start || first?.visual?.bg;
+    const hasContinuation = Boolean(direction.continuation || cards.some(card => card.visual?.video?.continuation));
+    const hasMotionRefs = Boolean(direction.motionReferencePaths?.length || cards.some(card => card.visual?.video?.motionReferencePaths?.length));
+    const references = hasMotionRefs || scene.speakerReferences?.length || lines.length > 0 || cards.some(card =>
+      card.referenceImage && card.referenceImage !== opening ||
+      card.visual?.guideFrames?.some(frame => (frame.required || frame.cameraAnchor) && frame.path && frame.path !== opening) ||
+      card.visual?.frames?.mode === 'reference' || card.visual?.characterInputs?.length ||
+      card.visual?.references?.some(ref => ['both','video'].includes(ref.use)) ||
+      card.timeline?.images?.some(pin => ['face','outfit','prop','location'].includes(pin.role)) ||
+      (scene.shotUnit || direction.stagedAction) && castIds(card.visual?.character ?? card.visual?.characters).length);
+    // Precedence: continuation (extend) > spoken/motion/multi-image references (reference) > opening image > text.
+    const operation = hasContinuation || selection.operation === 'extend' ? 'extend'
+      : selection.operation === 'reference' || references ? 'reference'
+      : selection.operation ?? (opening ? 'image' : 'text');
+    const allSpeakers = [...new Set(lines.map(line => line.speaker).filter(Boolean))];
+    return { speakers: allSpeakers, operation, mode: lines.length ? 'reference' : 'picture', external: false };
+  }
   if (track && !visible) throw new Error('scene_speech_route: an external voice or a non-speaking picture uses a mix track');
   if (track && generated) throw new Error('scene_speech_route: choose recorded audio or generated dialogue for this render');
   const mode = track ? 'conditioned' : !speakers.length ? 'picture' : generated ? 'generated'
@@ -132,8 +155,9 @@ function assertRenderVoiceCapacity({tool, model, scene, cards, route, generateAu
   if (!limit || ['astra_genai_img2video','astra_genai_msr','astra_genai_scene'].includes(tool) && model !== 'ltx-2.5-22b-distilled' && !(tool === 'astra_genai_scene' && model === 'minimax-h3'))
     throw new Error('scene_speech_references: the selected model cannot bind the required character voice samples');
   // One render binds the whole scene's voices. A clip the retired per-shot route made rendered each card apart (perCard).
+  const allDeliveries = typeof tool === 'string' && tool.startsWith('muse_');
   for (const group of perCard ? cards.map(card => [card]) : [cards]) {
-    const voices = new Set(group.flatMap(orderedSpeech).filter(line => line.tts?.trim() && line.delivery !== 'voiceover').map(line => line.speaker));
+    const voices = new Set(group.flatMap(orderedSpeech).filter(line => line.tts?.trim() && (allDeliveries || line.delivery !== 'voiceover')).map(line => line.speaker));
     if (voices.size <= limit) continue;
     const label = group.length === 1 || scene?.no === undefined ? group[0].id : 'scene ' + scene.no;
     throw new Error('scene_render_voice_limit: ' + label + ' needs ' + voices.size + ' pinned voices; ' + tool +
@@ -181,7 +205,8 @@ function projectSceneCast(scene, cards, board, boardDir, engine, audioRoute = fa
   const sheets = new Map();
   const unavailableActionFaces = [];
   const facePanel = id => require('../channel/references/character-panels.js').sheetPanels(boardDir,[id],new Map([[id,['face']]])).get(id);
-  const multiSubject = ['gemini-omni','seedance','mlx','minimax','heygen'].includes(engine) && operation === 'reference';
+  const multiSubject = ['gemini-omni','seedance','mlx','minimax','heygen'].includes(engine) && operation === 'reference' ||
+    engine === 'muse' && ['reference','extend'].includes(operation);
   const frameOnly = engine === 'higgsfield' && model === 'magi_2' && pinnedMagiFrames(scene, cards);
   // A shot planned as its own call (shot-video.js shotCallView) references the people that shot shows, as a staged action scene does.
   const namesVisibleCast = scene.videoDirection?.stagedAction || scene.shotUnit;
@@ -429,8 +454,9 @@ function requiredCharacters(shot) {
 function projectShotSheets(cards, scene, board, boardDir, selection, preview, nativeSpeech) {
   const {engine, model, operation} = selection;
   const gateway = engine === 'astra-genai' && ['minimax-h3','ltx-2.5-22b-distilled'].includes(model);
-  if (operation === 'audio' || !gateway && operation !== 'reference' ||
-      !gateway && !['seedance','mlx','minimax','heygen','veo','gemini-omni','higgsfield','host','astra-genai'].includes(engine)) return;
+  const guidedOp = operation === 'reference' || engine === 'muse' && operation === 'extend';
+  if (operation === 'audio' || !gateway && !guidedOp ||
+      !gateway && !['seedance','mlx','minimax','heygen','veo','gemini-omni','higgsfield','host','astra-genai','muse'].includes(engine)) return;
   const {videoPanels, canonicalReferences, generatedPanel, detailOnly} = require('../channel/references/character-panels.js');
   const {voiceOnly, canonical, ownerOf} = referenceOwners(board, boardDir);
   const lines = cards.flatMap(orderedSpeech).filter(line => line.tts?.trim());
@@ -452,8 +478,11 @@ function projectShotSheets(cards, scene, board, boardDir, selection, preview, na
   const seedance = engine === 'seedance';
   // Native H3 also consumes a cast slot for each unseen voice paired with the opening.
   const unseen = gateway && nativeSpeech ? new Set(speakers.filter(id => voiceOnly.has(id))).size : 0;
-  const adapter = require('./video-catalog.json').adapters.find(row => row.engine === engine && row.operation === 'reference' &&
-    (engine !== 'astra-genai' || row.tool === (gateway && scene ? 'astra_genai_scene' : 'astra_genai_msr')));
+  const catalogAdapters = require('./video-catalog.json').adapters;
+  const adapter = catalogAdapters.find(row => row.engine === engine && row.operation === operation &&
+    (engine !== 'astra-genai' || row.tool === (gateway && scene ? 'astra_genai_scene' : 'astra_genai_msr')))
+    ?? catalogAdapters.find(row => row.engine === engine && row.operation === 'reference' &&
+      (engine !== 'astra-genai' || row.tool === (gateway && scene ? 'astra_genai_scene' : 'astra_genai_msr')));
   const limits = adapter?.pictureInputs?.[model] ?? adapter?.pictureInputs?.['*'];
   const subjects = cards.flatMap(card => (card.visual?.references ?? []).filter(ref => ref.use !== 'image' && !personRoles.has(ref.role)));
   const otherSlots = new Set(subjects.map(ref => canonical(ref.path))).size;
@@ -468,7 +497,7 @@ function projectShotSheets(cards, scene, board, boardDir, selection, preview, na
   const guides = cards.flatMap(card => (card.visual?.guideFrames ?? []).filter(frame =>
     frame.path && (frame.required || frame.cameraAnchor)).map(frame => canonical(frame.path)));
   const reserved = seedance ? compositions.length : new Set(compositions).size;
-  const slots = limits?.slots ?? adapter?.modelConstraints?.[model]?.imageLimit ?? 9;
+  const slots = limits?.slots ?? adapter?.modelConstraints?.[model]?.maxReferenceImages ?? adapter?.modelConstraints?.[model]?.imageLimit ?? 9;
   const shared = slots - otherSlots - (engine === 'veo' ? 0 : reserved);
   const available = engine === 'astra-genai' && (!scene || model !== 'minimax-h3')
     ? 4 - new Set(subjects.filter(ref => !['location','background'].includes(ref.role)).map(ref => canonical(ref.path))).size

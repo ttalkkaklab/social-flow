@@ -22,16 +22,20 @@ import { resolveToolGate } from './tool-gate.js';
 import { framesForSeconds } from './astra-video-client.js';
 import { assessVideoDuration, DURATION_TOOLS, resolveVideoDuration } from './video-duration.js';
 import { OMNI_MODEL, OMNI_IMAGES } from './gemini-omni.js';
-import { takesOpeningGuide, voiceReferenceLimit, FRAME_FIELDS, VIDEO_ADAPTERS, VENDOR_REFERENCE_TOOLS, sceneRouteTool, type CharacterVideoInput, requiredCharacters, parseVideoArgs, videoPromptLimit } from './video-registry.js';
+import { takesOpeningGuide, acceptsGuidedReferences, voiceReferenceLimit, FRAME_FIELDS, VIDEO_ADAPTERS, VENDOR_REFERENCE_TOOLS, sceneRouteTool, type CharacterVideoInput, requiredCharacters, parseVideoArgs, videoPromptLimit } from './video-registry.js';
 import { ltxApiAudioSeconds } from './ltx-api-video.js';
 import { HOSTED_VIDEO_ROUTES } from './hosted-video-routes.js';
+import {
+  MUSE_CONSTRAINTS, MUSE_DEFAULT_MODEL, museModelSpec, museProjectFingerprint, pollMuse, prepareMuseRequest, verifyMuseVideo,
+  type PreparedMuseRequest, type VerifiedMuseVideoReceipt,
+} from './muse-video.js';
 import { buildMinimaxBody, minimaxImg2VideoSchema, minimaxReferenceSchema } from './minimax-video.js';
 import { checkHeygenInputs, heygenImg2VideoSchema, heygenReferenceSchema } from './heygen-video.js';
 import { checkSeedanceReferenceTasks, seedanceReferenceSchema, pollSeedanceTask, probeVideo, verifySeedanceVideo, SEEDANCE_MODEL_SPECS, DEFAULT_SEEDANCE_MODEL, type SeedanceModel } from './seedance-client.js';
 import { verifyOmniVideo } from './gemini-omni.js';
 import { saveVendorOutput } from './vendor-video.js';
 import { resolveOutputFile } from './media-utils.js';
-import { quoteVideo, type VideoQuote } from './video-pricing.js';
+import { priceRateUsd, quoteVideo, type VideoQuote } from './video-pricing.js';
 import { atomicJson, videoTransaction, type VideoState } from './video-state.js';
 import { checkRegisteredBindings, seedanceBindings, type SeedanceBinding } from './seedance-bindings.js';
 import { priceOf, recordUsage } from './usage-ledger.js';
@@ -366,6 +370,17 @@ export interface VideoPlan {
   h3BackgroundMusic?: boolean;
   viewingIntent?: ReturnType<typeof composeH3Scene>['viewingIntent'];
   higgsfieldQuote?: HiggsfieldQuote;
+  musePrepared?: {
+    finalPrompt: string;
+    promptSha256: string;
+    targetSize: string;
+    durationSeconds: number;
+    billingInputs: PreparedMuseRequest['billingInputs'];
+    manifest: PreparedMuseRequest['manifest'];
+  };
+  renderedFrames?: number;
+  deliveredFrames?: number;
+  continuation?: { sourceVideoPath?: string; previousVideoId?: string };
   wholeScene?: true;
   promptProfile?: Readonly<ScenePromptProfile>;
   /** The selected model's writing sentence and reference page, with a finding for each count outside the range its vendor recommends. */
@@ -457,6 +472,14 @@ function requireSupportedSelection(selection: Selection): void {
     throw new Error('model_selection_mismatch: Google Cloud Veo requires the veo engine');
   if (selection.engine === 'veo' && !Object.hasOwn(HOSTED_VIDEO_ROUTES.veo_img2video.modelConstraints, selection.model ?? ''))
     throw new Error('video_engine_unsupported: select a current Google Cloud Veo model from video_catalog. Gemini Developer API Veo previews are retired.');
+  if (selection.engine === 'muse') {
+    const model = selection.model ?? MUSE_DEFAULT_MODEL;
+    if (!Object.hasOwn(MUSE_CONSTRAINTS, model))
+      throw new Error(`video_engine_unsupported: unknown Meta Muse model "${model}"; choose a model from video_catalog`);
+    const spec = MUSE_CONSTRAINTS[model];
+    if (selection.resolution && !spec.resolutions.includes(selection.resolution))
+      throw new Error(`video_engine_unsupported: ${model} supports resolutions ${spec.resolutions.join(', ')}, not ${selection.resolution}`);
+  }
   const retired = selection.engine !== 'host' && !Object.values(VIDEO_ADAPTERS).some(a => a.engine === selection.engine) ||
     selection.engine === 'seedance' && Boolean(selection.model) && !Object.hasOwn(SEEDANCE_MODEL_SPECS, selection.model!);
   if (retired) throw new Error(`video_engine_unsupported: ${selection.engine}${selection.model ? ' ' + selection.model : ''} cannot keep a character's voice ` +
@@ -723,6 +746,22 @@ async function checkCompletedMedia(plan:VideoPlan, jobId?:string) {
     catch { throw new Error('video_output_unverified: run video_status with action refresh to recover the existing Seedance job'); }
     return;
   }
+  if (plan.selection.engine === 'muse' && jobId) {
+    const target = resolveOutputFile(String(plan.args.outputPath), String(plan.args.filename), 'video');
+    const job = await videoStatus({episode:plan.episode,requestId:plan.requestId});
+    const result = (job.result as ToolResult | undefined)?.content[0];
+    const receipt = result?.type === 'text' ? JSON.parse(result.text) : undefined;
+    const expectedSha = receipt?.meta?.outputSha256 ?? receipt?.meta?.sha256;
+    if (receipt?.providerId !== jobId || !expectedSha || expectedSha !== mediaHash(target))
+      throw new Error('video_output_unverified: run video_status with action refresh to recover the existing Meta Muse job');
+    const spec = museModelSpec(String(plan.args.model ?? MUSE_DEFAULT_MODEL));
+    const expectedSize = plan.musePrepared?.targetSize
+      ?? spec.sizesByResolution[String(plan.args.resolution ?? spec.defaultResolution)]?.[String(plan.args.ratio ?? spec.defaultRatio) as keyof typeof spec.sizesByResolution[string]]
+      ?? '1280x720';
+    const expectedDuration = plan.musePrepared?.durationSeconds ?? Number(plan.args.durationSeconds ?? spec.defaultDurationSeconds);
+    await verifyMuseVideo(target, { size: expectedSize, durationSeconds: expectedDuration, fps: spec.fps, nativeAudio: spec.nativeAudio });
+    return;
+  }
   const expected = planOutputContract(plan);
   if (!expected) return;
   const target = resolveOutputFile(String(plan.args.outputPath), String(plan.args.filename), 'video');
@@ -803,6 +842,8 @@ function resolvePlanContext(input: PlanInput, proposal?:unknown) {
     throw new Error('model_selection_mismatch: tool does not match selected engine');
   if (input.tool && input.operation && input.tool !== sceneVideoTool(context.selection, input.operation))
     throw new Error('Tool and operation disagree');
+  if (input.tool === 'muse_audio2video' || context.selection.engine === 'muse' && (input.operation === 'audio' || context.speechRoute?.operation === 'audio'))
+    throw new Error('muse_audio2video_episode_forbidden: episode speech must use native muse_reference or muse_extend, never supplied audio copying');
   const route = context.speechRoute!;
   // A scene on the GenAI engine is one scene-mode request (user directive 2026-11-25). It is composed as one LTX MSR render,
   // the prompt the gateway's scene mode compiles to, and handed to the scene adapter at the end of planning.
@@ -1466,18 +1507,23 @@ function bindShotCharacters(plan: VideoPlan, context: Context): VideoPlan {
       if (!detail && !cropped.has(actor) && (!onCamera.length || !speaksNatively) && !speech.some(line => line.speaker === actor && line.delivery !== 'on_screen')) {
         notes.add('Shot ' + (index+1) + ' appearance: ' + identity + '.');
       }
+      const leadHasRef = (text: string, ref: string) => {
+        if (!ref) return false;
+        const escaped = ref.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        return new RegExp(`(?<![\\p{L}\\p{N}_@])${escaped}(?![\\p{L}\\p{N}_]|\\.\\d)`, 'u').test(text);
+      };
       for (const turn of onCamera) {
         if (!speaksNatively) continue;
         const lead = introductions.get(turn) ?? '';
         const wrongVoice = slots.find(slot => slot.key.endsWith('.voice') && slot.key !== voice?.key &&
-          lead.includes(wire(slot)) && (!voice || wire(slot) !== wire(voice)));
+          leadHasRef(lead, wire(slot)) && (!voice || wire(slot) !== wire(voice)));
         if (wrongVoice) throw new Error('scene_dialogue_speaker: ' + shot + ' assigns ' + wrongVoice.key + ' to ' + actor + '’s line');
         const otherFace = slots.find(slot => slot.key.split('.')[0] !== actor &&
-          slots.some(face => /\.(face|sheet)$/.test(face.key) && face.label === slot.label) && lead.includes(wire(slot)));
+          slots.some(face => /\.(face|sheet)$/.test(face.key) && face.label === slot.label) && leadHasRef(lead, wire(slot)));
 
-        if (otherFace && (!picture || !slots.some(slot => slot.label === picture.label && lead.includes(wire(slot)))))
+        if (otherFace && (!picture || !slots.some(slot => slot.label === picture.label && leadHasRef(lead, wire(slot)))))
           throw new Error('scene_dialogue_speaker: ' + shot + ' names ' + otherFace.key + ' beside ' + actor + '’s line. Identify the speaking face.');
-        if (picture && lead.includes(wire(picture)) && (!voice || lead.includes(wire(voice)))) continue;
+        if (picture && leadHasRef(lead, wire(picture)) && (!voice || leadHasRef(lead, wire(voice)))) continue;
         notes.add('In shot ' + (index+1) + (solo ? ', only ' : ', ') + identity +
           (solo ? ' speaks' : ' speaks in their own turns') + (voice ? ' using ' + wire(voice) : '') + '.');
       }
@@ -1510,12 +1556,18 @@ function bindShotCharacters(plan: VideoPlan, context: Context): VideoPlan {
   const directions = [...notes].join('\n');
   const bound = withGuide(!notes.size ? prompt : boundary < 0 ? directions + '\n' + prompt
     : prompt.slice(0,boundary) + '\n' + directions + prompt.slice(boundary));
-  const rendered = labels ? resolveScenePlaceholders(bound,labels) : bound;
+  // The Muse receipt must identify the prompt with its final cast and camera directions.
+  const muse = plan.musePrepared && bound !== prompt
+    ? prepareMuseRequest(plan.tool,{...plan.args,prompt:bound},{isEpisode:true,resolveReceipt:resolveEpisodeMuseReceipt(context.episode)})
+    : undefined;
+  const finalPrompt = muse?.finalPrompt ?? bound;
+  const rendered = labels ? resolveScenePlaceholders(finalPrompt,labels) : finalPrompt;
   const limit = gateway ? genaiScenePromptLimit(String(plan.args.model))
     : plan.tool === 'higgsfield_scene' ? 20000 : videoPromptLimit(plan.tool);
   if (limit && [...rendered].length > limit)
     throw new Error('scene_prompt_too_long: shorten the scene directions to leave room for the shot speaker and picture bindings');
-  const updated = {...plan,args:{...plan.args,prompt:bound},
+  const updated = {...plan,args:{...plan.args,prompt:finalPrompt},
+    ...(muse && plan.musePrepared ? {musePrepared:{...plan.musePrepared,finalPrompt,promptSha256:muse.promptSha256}} : {}),
     ...(omissions.length ? {directionWarnings:[...plan.directionWarnings ?? [],...omissions]} : {}),
     ...(plan.promptTemplate && guide ? {promptTemplate:withGuide(plan.promptTemplate)} : {}),
     ...(notes.size ? {promptHeader:boundary < 0 ? directions : bound.slice(0,bound.indexOf('\n\n'))} : {}),
@@ -2017,22 +2069,39 @@ function buildVideoPlan(input: PlanInput, {context, tool, sceneTool}: ReturnType
   // from the catalogue and must never receive this accounting field on the wire.
   if (context.selection.engine === 'astra-genai' && input.maxCostUsd !== undefined && input.args.reserveUsd === undefined)
     input = { ...input, args: { ...input.args, reserveUsd: input.maxCostUsd } };
-  const quoteFor = (tool: string, args: Record<string, unknown>) => {
-    const quote = quoteVideo(tool, args);
+  const quoteFor = (tool: string, args: Record<string, unknown>, museCtx?: Parameters<typeof quoteVideo>[2]) => {
+    const quote = quoteVideo(tool, args, museCtx);
     if (input.maxCostUsd !== undefined && quote.reserveUsd > input.maxCostUsd)
       throw new Error('video_quote_exceeded: selected adapter requires $' + quote.reserveUsd + ', request maximum is $' + input.maxCostUsd);
     return quote;
   };
   const scene = context.sceneDirection && sceneVideoDirectionSchema.parse(context.sceneDirection);
   if (context.sceneOwnsFrames) {
-    const media = ['references','images','keyframes','imagePath','imageUri','lastFramePath','lastFrameUri','sourceImagePath','lastImagePath','firstFramePath','firstFrameImagePath','lastFrameImagePath','referenceImagePaths','referenceImageUrls','referenceVideoTaskIds','referenceVideoUrls','referenceVideoPaths','referenceAudioPaths'];
+    const media = ['references','images','keyframes','imagePath','imageUri','lastFramePath','lastFrameUri','sourceImagePath','lastImagePath','firstFramePath','firstFrameImagePath','lastFrameImagePath','referenceImagePaths','referenceImageUrls','referenceVideoTaskIds','referenceVideoUrls','referenceVideoPaths','referenceAudioPaths','previousVideoId'];
     const override = media.find(key => Object.hasOwn(input.args, key));
     if (override) throw new Error('scene_image_scope: author ' + override + ' on the storyboard before planning this scene');
   }
-  const take = { ...shotLineage(context), speechRoute:context.speechRoute!, ...(input.maxCostUsd !== undefined ? {maxCostUsd:input.maxCostUsd} : {}), sceneNo: input.sceneNo, ...(input.part ? {part:input.part} : {}), shotIds: context.shotIds, ...(scene ? {sceneDurationSeconds:Number(context.shot.duration)} : {}), ...(input.purpose ? { purpose: input.purpose } : {}), ...(input.basedOnRequestId ? { basedOnRequestId: input.basedOnRequestId } : {}), ...(input.changeNote ? { changeNote: input.changeNote } : {}) };
+  const shotContinuation = (context.shot.visual as { video?: { continuation?: { sourceVideoPath?: string; previousVideoId?: string } } } | undefined)?.video?.continuation;
+  const continuation = scene?.continuation ?? shotContinuation;
+  if (continuation) {
+    if (tool !== 'muse_extend')
+      throw new Error('scene_inputs_unsupported: continuation requires muse_extend');
+    if (input.args.sourceVideoPath !== undefined || input.args.previousVideoId !== undefined)
+      throw new Error('scene_image_scope: declare continuation once on the storyboard');
+    if ('sourceVideoPath' in continuation && continuation.sourceVideoPath) {
+      const resolved = fs.realpathSync(path.resolve(context.episode, 'storyboard', continuation.sourceVideoPath));
+      input = { ...input, args: { ...input.args, sourceVideoPath: resolved } };
+    } else if ('previousVideoId' in continuation && continuation.previousVideoId) {
+      input = { ...input, args: { ...input.args, previousVideoId: continuation.previousVideoId } };
+    }
+  }
+  const take = { ...shotLineage(context), speechRoute:context.speechRoute!, ...(continuation ? {continuation} : {}), ...(input.maxCostUsd !== undefined ? {maxCostUsd:input.maxCostUsd} : {}), sceneNo: input.sceneNo, ...(input.part ? {part:input.part} : {}), shotIds: context.shotIds, ...(scene ? {sceneDurationSeconds:Number(context.shot.duration)} : {}), ...(input.purpose ? { purpose: input.purpose } : {}), ...(input.basedOnRequestId ? { basedOnRequestId: input.basedOnRequestId } : {}), ...(input.changeNote ? { changeNote: input.changeNote } : {}) };
   const { selection } = context;
+  const maxMotionRefs = tool.startsWith('muse_') ? museModelSpec(selection.model).maxReferenceVideos : 3;
+  if (scene?.motionReferencePaths && scene.motionReferencePaths.length > maxMotionRefs)
+    throw new Error(`scene_inputs_unsupported: ${tool} accepts at most ${maxMotionRefs} motion reference videos`);
   const motionReferences = scene?.motionReferencePaths?.map(file => {
-    if (tool !== 'fasth3_omni_reference' && tool !== 'seedance_reference')
+    if (!['fasth3_omni_reference', 'seedance_reference', 'muse_reference', 'muse_extend'].includes(tool))
       throw new Error('scene_inputs_unsupported: this operation cannot submit a motion reference video');
     const resolved = fs.realpathSync(path.resolve(context.episode, 'storyboard', file));
     return {path:resolved, sha256:createHash('sha256').update(fs.readFileSync(resolved)).digest('hex')};
@@ -2081,14 +2150,15 @@ function buildVideoPlan(input: PlanInput, {context, tool, sceneTool}: ReturnType
   }
   if (tool === 'astra_genai_msr' && (!lines.length || lines.some(line => line.delivery === 'voiceover')))
     throw new Error('msr_speech_route: silent and voiceover/inner-thought shots use image2video with external timed TTS for voiceover; split mixed deliveries first');
+  const museNativeAll = (tool === 'muse_reference' || tool === 'muse_extend') && museModelSpec(selection.model).nativeAllDeliveries;
   // One render carries either a native performance or an external voiceover track, so a cut that mixes them is split first.
-  if ((scene || sceneTool) && lines.some(l => l.delivery === 'voiceover') && lines.some(l => l.delivery !== 'voiceover'))
+  if (!museNativeAll && (scene || sceneTool) && lines.some(l => l.delivery === 'voiceover') && lines.some(l => l.delivery !== 'voiceover'))
     throw new Error('scene_video_mixed_delivery: keep voiceover on its external track and separate it from native dialogue');
   // A silent hosted reference call uses its subject pictures without any voice sample.
   if (tool && VENDOR_REFERENCE_TOOLS.includes(tool) && lines.some(line => line.delivery === 'voiceover'))
     throw new Error(`reference_speech_route: ${tool} cannot bind a voiceover to a visible speaker`);
   const visual = context.shot.visual as { frames?: { mode?: string; start?: string }; references?: Array<Record<string, unknown>>; video?: { prompt?: unknown; promptSource?: VideoPromptSource } } | undefined;
-  const silentPicture = !lines.some(line => line.delivery === 'on_screen' || line.delivery === 'off_screen');
+  const silentPicture = museNativeAll ? lines.length === 0 : !lines.some(line => line.delivery === 'on_screen' || line.delivery === 'off_screen');
   const supportsAudioToggle = tool === 'astra_genai_img2video' || tool === 'minimax_img2video' || tool === 'seedance_img2video' && SEEDANCE_MODEL_SPECS[(selection.model ?? DEFAULT_SEEDANCE_MODEL) as SeedanceModel]?.audio || Boolean(tool && HOSTED_VIDEO_ROUTES[tool]?.soundtrack);
   // Voiceover pictures use their own timed speech track.
   const sound = context.shot.sound as { audioSource?: string } | undefined;
@@ -2136,7 +2206,7 @@ function buildVideoPlan(input: PlanInput, {context, tool, sceneTool}: ReturnType
     (member.timeline as {images?: {role:string}[]} | undefined)?.images?.some(p => ['face','outfit'].includes(p.role)));
   const subjectReferences = Boolean(timedSubject || hasVideoSubjectReferences(shot));
   const imageWithReferences = tool === 'astra_genai_img2video' && (subjectReferences || hasSubjectInput(input.args.references));
-  const bindDialogueSeparately = (imageWithReferences || tool === 'seedance_reference' || tool === 'fasth3_omni_reference') && !silentPicture && input.args.generateAudio !== false;
+  const bindDialogueSeparately = (imageWithReferences || tool === 'seedance_reference' || tool === 'fasth3_omni_reference' || tool === 'muse_reference' || tool === 'muse_extend') && !silentPicture && input.args.generateAudio !== false;
   const silentSuffix = silentPicture
     ? `No speech or vocalization. All visible mouths stay closed; ${includeEffects
       ? 'include natural ambience for the location and sound effects from the visible actions.'
@@ -2158,19 +2228,22 @@ function buildVideoPlan(input: PlanInput, {context, tool, sceneTool}: ReturnType
   if (input.args.prompt !== undefined && (scene || input.args.prompt !== video?.prompt))
     throw new Error('scene_video_prompt: edit story_scene.videoDirection and the authored dialogue to revise the scene');
   const members = context.sceneMembers ?? [];
-  const bindTurns = Boolean(bindDialogueSeparately || tool === 'astra_genai_msr' || tool && VENDOR_REFERENCE_TOOLS.includes(tool));
+  const bindTurns = Boolean(bindDialogueSeparately || tool === 'astra_genai_msr' || tool === 'muse_reference' || tool === 'muse_extend' || tool && VENDOR_REFERENCE_TOOLS.includes(tool));
   const bindOpening = tool === 'astra_genai_msr' || tool === 'astra_genai_img2video' && subjectReferences;
-  const guideMode = tool && takesOpeningGuide(tool) && tool !== 'astra_genai_msr' ? 'composition' :
+  const guideMode = tool && (takesOpeningGuide(tool) || acceptsGuidedReferences(tool)) && tool !== 'astra_genai_msr' ? 'composition' :
     tool === 'astra_genai_img2video' && selection.model === 'ltx-2.5-22b-distilled' && members.length === 1 ? 'background' : undefined;
+  const museMaxImages = tool.startsWith('muse_') ? museModelSpec(selection.model).maxReferenceImages : undefined;
   const guideLimit = tool === 'seedance_reference'
     ? SEEDANCE_MODEL_SPECS[(selection.model ?? DEFAULT_SEEDANCE_MODEL) as SeedanceModel]?.referenceImages[1]
-    : tool === 'gemini_omni_reference' ? OMNI_IMAGES : guideMode === 'composition' ? 9 : undefined;
+    : tool === 'gemini_omni_reference' ? OMNI_IMAGES : museMaxImages ?? (guideMode === 'composition' ? 9 : undefined);
   const prepared = scene && context.timed ? prepareSceneRequest(context.sceneNo!, members, scene, context.episode, lines,
     { bindDialogue:bindTurns, bindOpening, suffix:silentSuffix, guideMode, guideLimit,
       orderedGuides:tool === 'seedance_reference' && guideLimit ? {adapter:'seedance',limit:guideLimit} :
-        tool === 'gemini_omni_reference' ? {adapter:'gemini-omni',limit:OMNI_IMAGES} : undefined, sceneMode:Boolean(sceneTool), fitStep,
+        tool === 'gemini_omni_reference' ? {adapter:'gemini-omni',limit:OMNI_IMAGES} :
+        (tool === 'muse_reference' || tool === 'muse_extend') && museMaxImages ? {adapter:'muse',limit:museMaxImages} : undefined,
+      sceneMode:Boolean(sceneTool), fitStep, nativeAllDeliveries: museNativeAll,
       profile:promptProfile, cameraWording:microCameraWording(tool, selection.model),
-      namedReferencesOnly:tool === 'seedance_reference' || Boolean(tool && HOSTED_VIDEO_ROUTES[tool]?.subjectAssets) }, request => {
+      namedReferencesOnly:tool === 'seedance_reference' || tool === 'muse_reference' || tool === 'muse_extend' || Boolean(tool && HOSTED_VIDEO_ROUTES[tool]?.subjectAssets) }, request => {
       try { return bindSceneAdapter(request, tool ?? 'host_external', selection.model, shot, input.args, context.episode, selection.resolution); }
       catch (error) {
         // The scene is composed as one LTX MSR render; a refusal names the adapter the plan is for.
@@ -2253,6 +2326,8 @@ function buildVideoPlan(input: PlanInput, {context, tool, sceneTool}: ReturnType
 
   if (selection.engine === 'seedance' && bound.ratio === undefined && context.board.FORMAT === 'shorts-9x16' &&
       (tool === 'seedance_text2video' || tool === 'seedance_reference' && bound.omniReferenceTaskType === 'reference'))
+    bound.ratio = '9:16';
+  if (selection.engine === 'muse' && bound.ratio === undefined && context.board.FORMAT === 'shorts-9x16')
     bound.ratio = '9:16';
   if (['veo','gemini-omni',LOCAL_DESKTOP_ENGINE].includes(selection.engine) && bound.aspectRatio === undefined && context.board.FORMAT === 'shorts-9x16') bound.aspectRatio = '9:16';
   const durationPlan = shotVideoTiming(context, tool, bound);
@@ -2411,7 +2486,8 @@ function buildVideoPlan(input: PlanInput, {context, tool, sceneTool}: ReturnType
     const sceneCast = new Map((voice.voiceContinuity?.speakers ?? []).map(person => [person.speaker,person.name]));
     for (const id of [...(scene?.openingPositions ?? []).map(row => row.character), ...cast.map(person => person.character)])
       if (!sceneCast.has(id)) sceneCast.set(id,names[id] || id);
-    assertSceneDialogue(scenePromptTemplate(validationText(resolved.body), promptSlots, '', script).promptTemplate, lines.filter(line => line.delivery !== 'voiceover'),
+    assertSceneDialogue(scenePromptTemplate(validationText(resolved.body), promptSlots, '', script).promptTemplate,
+      museNativeAll ? lines : lines.filter(line => line.delivery !== 'voiceover'),
       Array.from(sceneCast,([speaker,name]) => ({speaker,name})), scenePromptTemplate(validationText(composed),promptSlots,'',script).promptTemplate,
       ['reference_voice','model_generated'].includes(voice.voiceContinuity?.strategy ?? ''), false, shotComposition().composed(context.board));
     promptIssues = resolved.issues;
@@ -2449,8 +2525,11 @@ function buildVideoPlan(input: PlanInput, {context, tool, sceneTool}: ReturnType
   if (sceneRequest && !sceneRequest.audio && !adaptiveDuration) {
     const frames = typeof args.numFrames === 'number' ? args.numFrames : typeof args.durationSeconds === 'number'
       ? Math.round(args.durationSeconds * sceneRequest.fps) : typeof args.duration === 'number' ? Math.round(args.duration * sceneRequest.fps) : undefined;
+    const museSpec = tool.startsWith('muse_') ? museModelSpec(selection.model) : undefined;
     const renderFrames = tool === 'fasth3_omni_reference' ? fasth3RenderFrames(sceneRequest.frameCount)
-      : sceneTool ? genaiSceneFrames(sceneRequest.frameCount) : sceneRequest.frameCount;
+      : sceneTool ? genaiSceneFrames(sceneRequest.frameCount)
+      : museSpec ? Math.max(museSpec.durationRange[0], Math.ceil(sceneRequest.frameCount / sceneRequest.fps - 1e-9)) * sceneRequest.fps
+      : sceneRequest.frameCount;
     if (frames !== undefined && frames !== renderFrames)
       throw new Error('scene_video_timing: adapter ends at frame ' + (frames - 1) + ', storyboard ends at ' + (sceneRequest.frameCount - 1));
   }
@@ -2520,11 +2599,26 @@ function buildVideoPlan(input: PlanInput, {context, tool, sceneTool}: ReturnType
     if (issue) throw new Error('image_plan_unsupported: ' + issue);
   }
   for (const binding of images.imageBindings ?? []) inputs[binding.path] = binding.sha256;
+  const museCtx = selection.engine === 'muse' ? { isEpisode: true, resolveReceipt: resolveEpisodeMuseReceipt(context.episode) } : undefined;
+  let musePrepared: PreparedMuseRequest | undefined;
+  if (selection.engine === 'muse') {
+    musePrepared = prepareMuseRequest(planTool, args, museCtx);
+    args.prompt = musePrepared.finalPrompt;
+    args.durationSeconds = musePrepared.durationSeconds;
+    args.ratio = musePrepared.ratio;
+    args.resolution = musePrepared.resolution;
+    for (const entry of [...musePrepared.manifest.images, ...musePrepared.manifest.audios, ...musePrepared.manifest.videos]) {
+      inputs[entry.path] = entry.sha256;
+    }
+    if (musePrepared.manifest.previousVideo?.kind === 'file') {
+      inputs[musePrepared.manifest.previousVideo.path] = musePrepared.manifest.previousVideo.sha256;
+    }
+  }
   if (tool === 'fasth3_omni_reference') buildFasth3Body(fasth3OmniSchema.parse(args));
   if (tool === 'astra_genai_msr') buildGenaiMsrBody(genaiMsrSchema.parse(args));
   if (tool === 'astra_genai_audio2video') buildGenaiAudioBody(genaiAudioToVideoSchema.parse(args));
   // Vendor bodies are built once here so file types, sizes and sample lengths fail before money is reserved.
-  HOSTED_VIDEO_ROUTES[tool]?.preflight(args);
+  if (selection.engine !== 'muse') HOSTED_VIDEO_ROUTES[tool]?.preflight(args);
   if (tool === 'minimax_img2video') buildMinimaxBody(minimaxImg2VideoSchema.parse(args));
   if (tool === 'minimax_reference') buildMinimaxBody(minimaxReferenceSchema.parse(args));
   if (tool === 'heygen_img2video') checkHeygenInputs(heygenImg2VideoSchema.parse(args));
@@ -2555,19 +2649,26 @@ function buildVideoPlan(input: PlanInput, {context, tool, sceneTool}: ReturnType
       throw new Error('scene_speech_references: bind distinct pinned character voice samples to their speakers in the submitted request');
     verifyDistinctSamples(voices.map(v => ({speaker:v!.speaker, path:v!.reference!.path})));
   }
-  const quote = quoteFor(planTool, args);
-  const body = { ...take, ...(context.authoredTurns?.length ? {authoredTurns:context.authoredTurns} : {}), ...(motionReferences ? {motionReferences} : {}), ...(input.wholeScene ? {wholeScene:true as const} : {}), ...(tool === 'fasth3_omni_reference' && sceneRequest ? {mlxDeployment:{endpoint:mlxServeUrl(), renderFrames:Number(args.numFrames), deliveryFrames:sceneRequest.frameCount}} : {}), ...(characterBindings ? {characterBindings} : {}), ...(cast.length ? {characterInputs:cast} : {}), ...(sceneRequest ? { sceneRequest: { ...sceneRequest, prompt:sceneTool ? resolveScenePlaceholders(String(args.prompt), sceneLabels(genaiSceneSchema.parse(args))) : String(args.prompt) } } : {}),
+  const quote = quoteFor(planTool, args, museCtx);
+  const museRenderedFrames = musePrepared ? musePrepared.durationSeconds * museModelSpec(musePrepared.model).fps : undefined;
+  const museDeliveredFrames = musePrepared && sceneRequest ? sceneRequest.frameCount : undefined;
+  const body = { ...take, ...(context.authoredTurns?.length ? {authoredTurns:context.authoredTurns} : {}), ...(motionReferences ? {motionReferences} : {}), ...(input.wholeScene ? {wholeScene:true as const} : {}), ...(tool === 'fasth3_omni_reference' && sceneRequest ? {mlxDeployment:{endpoint:mlxServeUrl(), renderFrames:Number(args.numFrames), deliveryFrames:sceneRequest.frameCount}} : {}), ...(musePrepared ? {musePrepared:{finalPrompt:musePrepared.finalPrompt, promptSha256:musePrepared.promptSha256, targetSize:musePrepared.targetSize, durationSeconds:musePrepared.durationSeconds, billingInputs:musePrepared.billingInputs, manifest:musePrepared.manifest}, ...(museRenderedFrames ? {renderedFrames:museRenderedFrames} : {}), ...(museDeliveredFrames ? {deliveredFrames:museDeliveredFrames} : {})} : {}), ...(characterBindings ? {characterBindings} : {}), ...(cast.length ? {characterInputs:cast} : {}), ...(sceneRequest ? { sceneRequest: { ...sceneRequest, prompt:sceneTool ? resolveScenePlaceholders(String(args.prompt), sceneLabels(genaiSceneSchema.parse(args))) : String(args.prompt) } } : {}),
     ...(authored ? {authoredPrompt:input.prompt, ...(promptIssues!.length ? {promptIssues} : {})} : {}),
     version: 1 as const, episode: context.episode, shotId: context.shotId, requestId: input.requestId, tool: planTool, args,
     ...(imageBindings ? {imageBindings} : {}),
-    sourceArgs: selection.engine === 'seedance' || motionReferences ? sourceArgs : input.args, durationPlan, ...(selection.engine === 'veo' ? { providerProject: config.googleCloudProject } : {}), ...(speechFit ? { speechFit } : {}), ...direction, ...(voice.voiceContinuity ? { voiceContinuity: voice.voiceContinuity } : {}),
+    sourceArgs: selection.engine === 'seedance' || motionReferences || continuation ? sourceArgs : input.args, durationPlan, ...(selection.engine === 'veo' ? { providerProject: config.googleCloudProject } : {}), ...(speechFit ? { speechFit } : {}), ...direction, ...(voice.voiceContinuity ? { voiceContinuity: voice.voiceContinuity } : {}),
     selection, source: context.source, contextRevision: context.revision, inputs, quote, execution: 'server' as const };
   // A recommended range is said beside the plan, outside the body an approval signs: it never refuses and never changes a plan id.
   const guidance = promptGuidance(planTool, selection.model);
   const sent = (field: string) => Array.isArray(args[field]) ? (args[field] as unknown[]).length : 0;
+  const museDistinctSubjects = musePrepared
+    ? new Set((imageBindings ?? []).filter(b => b.submitted && !['background', 'location', 'composition'].includes(String(b.role ?? '')) && b.id !== 'start')
+      .map(b => (b as ImageBinding & { character?: string }).character || b.id || b.path)).size
+    : undefined;
   const advice = referenceAdvice(guidance.recommended, {
     // A person is a cast member the request shows in a picture or a video; a voice alone is not counted as one.
-    ...(characterBindings ? {people:new Set(characterBindings.flatMap(binding => binding.media !== 'Audio' && binding.character ? [binding.character] : [])).size} : {}),
+    ...(characterBindings ? {people:new Set(characterBindings.flatMap(binding => binding.media !== 'Audio' && binding.character ? [binding.character] : [])).size}
+      : museDistinctSubjects !== undefined ? {people: museDistinctSubjects} : {}),
     assets: ['referenceImagePaths','referenceAudioPaths','referenceVideoPaths','referenceVideoTaskIds','referenceVideoUrls'].reduce((count, field) => count + sent(field), 0),
     voices: (voice.voiceContinuity?.speakers ?? []).filter(speaker => speaker.audioIndex).length,
     voiceSeconds: guidance.recommended?.voiceSeconds ? (voice.voiceContinuity?.speakers ?? []).flatMap(speaker => {
@@ -2742,6 +2843,99 @@ function requirePlanApproval(plan: VideoPlan) {
   return approvals.plans[plan.id];
 }
 
+function resolveEpisodeMuseReceipt(episode: string): (videoId: string) => VerifiedMuseVideoReceipt | null {
+  return (videoId: string) => {
+    const stateFile = path.join(episode, '.work/video-routing/state.json');
+    if (!fs.existsSync(stateFile)) return null;
+    try {
+      const state = JSON.parse(fs.readFileSync(stateFile, 'utf8')) as VideoState;
+      for (const job of Object.values(state.jobs ?? {})) {
+        if (job.status !== 'completed' || job.providerId !== videoId || !job.tool?.startsWith('muse_')) continue;
+        const textBlock = (job.result as ToolResult | undefined)?.content?.[0];
+        const parsed = textBlock?.type === 'text' ? JSON.parse(textBlock.text) : undefined;
+        const meta = parsed?.meta as Record<string, unknown> | undefined;
+        const durationSeconds = Number(meta?.seconds ?? meta?.durationSeconds);
+        const size = typeof meta?.size === 'string' ? meta.size : undefined;
+        const model = typeof meta?.model === 'string' ? meta.model : undefined;
+        const outputSha256 = typeof meta?.outputSha256 === 'string' ? meta.outputSha256 : undefined;
+        const projectFingerprint = typeof meta?.projectFingerprint === 'string' ? meta.projectFingerprint : undefined;
+        if (!size || !model || !outputSha256 || !projectFingerprint || !Number.isFinite(durationSeconds)) continue;
+        return {
+          providerId: videoId,
+          engine: 'muse',
+          model,
+          projectFingerprint,
+          status: 'completed',
+          durationSeconds,
+          size,
+          fps: museModelSpec(model).fps,
+          receiptDigest: createHash('sha256').update(JSON.stringify({ providerId: videoId, model, size, durationSeconds, outputSha256, projectFingerprint })).digest('hex'),
+        };
+      }
+    } catch { /* Unreadable state never fabricates a receipt. */ }
+    return null;
+  };
+}
+
+function resolveAssetMuseReceipt(assetsDir: string): (videoId: string) => VerifiedMuseVideoReceipt | null {
+  return (videoId: string) => {
+    const dir = path.join(assetsDir, '.work/asset-requests');
+    if (!fs.existsSync(dir)) return null;
+    try {
+      for (const name of fs.readdirSync(dir)) {
+        if (!name.endsWith('.json')) continue;
+        const claim = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')) as Record<string, unknown>;
+        if (claim.phase !== 'completed' || claim.providerId !== videoId || !String(claim.tool ?? '').startsWith('muse_')) continue;
+        const expected = claim.expectedVerification as { size?: string; durationSeconds?: number; fps?: number } | undefined;
+        const model = typeof claim.model === 'string' ? claim.model : undefined;
+        const outputSha256 = typeof claim.outputSha256 === 'string' ? claim.outputSha256 : undefined;
+        const projectFingerprint = typeof claim.projectFingerprint === 'string' ? claim.projectFingerprint : undefined;
+        if (!expected?.size || !expected.durationSeconds || !model || !outputSha256 || !projectFingerprint) continue;
+        return {
+          providerId: videoId,
+          engine: 'muse',
+          model,
+          projectFingerprint,
+          status: 'completed',
+          durationSeconds: expected.durationSeconds,
+          size: expected.size,
+          fps: expected.fps ?? museModelSpec(model).fps,
+          receiptDigest: createHash('sha256').update(JSON.stringify({ providerId: videoId, model, size: expected.size, durationSeconds: expected.durationSeconds, outputSha256, projectFingerprint })).digest('hex'),
+        };
+      }
+    } catch { /* Unreadable claim never fabricates a receipt. */ }
+    return null;
+  };
+}
+
+function settleMuseJob(
+  job: { settledUsd?: number; billingComponents?: Array<{ key: string; quantity: number; unitUsd: number }>; settlementStatus?: 'settled' | 'pending_input_reconciliation' | 'reconciled' },
+  billingInputs: PreparedMuseRequest['billingInputs'] | undefined,
+  meta: Record<string, unknown> | undefined,
+) {
+  if (!billingInputs) return;
+  const rawSeconds = meta?.seconds ?? meta?.durationSeconds ?? billingInputs.outputSeconds;
+  const outputSeconds = Number(rawSeconds);
+  if (!Number.isInteger(outputSeconds) || outputSeconds <= 0) return;
+  const outRate = priceRateUsd(billingInputs.outputPriceKey);
+  const inRate = priceRateUsd(billingInputs.inputPriceKey);
+  const measuredIn = billingInputs.measuredInputVideoSeconds;
+  if (measuredIn === null) {
+    job.settlementStatus = 'pending_input_reconciliation';
+    return;
+  }
+  const components: Array<{ key: string; quantity: number; unitUsd: number }> = [
+    { key: billingInputs.outputPriceKey, quantity: outputSeconds, unitUsd: outRate },
+  ];
+  if (measuredIn > 0) {
+    components.push({ key: billingInputs.inputPriceKey, quantity: measuredIn, unitUsd: inRate });
+  }
+  const totalUsd = Math.ceil(Math.round(components.reduce((sum, c) => sum + c.quantity * c.unitUsd, 0) * 1e9) / 1e9 * 1e6) / 1e6;
+  job.billingComponents = components;
+  job.settledUsd = totalUsd;
+  job.settlementStatus = 'settled';
+}
+
 export async function executeVideo(raw: unknown, dispatch: VideoDispatch): Promise<ToolResult> {
   const request = videoExecuteSchema.parse(raw), episode = fs.realpathSync(request.episode);
   requireReadyProject(episode, { allowVideoSnapshot: true });
@@ -2829,9 +3023,13 @@ export async function executeVideo(raw: unknown, dispatch: VideoDispatch): Promi
   });
   const startedAt = Date.now();
   let ok = false, seedancePreflightBlocked = false;
+  let museCompletedMeta: Record<string, unknown> | undefined;
+  let completedProviderId: string | undefined;
+  let completedComponents: Array<{ key: string; quantity: number; unitUsd: number }> | undefined;
   try {
     const result = await videoEvents.run({
       characterBindings:plan.characterBindings,
+      ...(plan.selection.engine === 'muse' ? { museContext: { isEpisode: true, resolveReceipt: resolveEpisodeMuseReceipt(episode) } } : {}),
       castVerified: plan.characterBindings ? () => {
         fs.rmSync(blockedPlanFile(episode, plan.requestId), {force:true});
         update({characterBindings:plan.characterBindings});
@@ -2839,7 +3037,9 @@ export async function executeVideo(raw: unknown, dispatch: VideoDispatch): Promi
       submitted: providerId => videoTransaction(episode, state => {
         const job = state.jobs[plan.requestId];
         job.providerIds = [...new Set([...(job.providerIds ?? []), providerId])];
-        job.providerId = providerId; job.status = 'submitted'; job.updatedAt = new Date().toISOString();
+        job.providerId = providerId;
+        if (job.acceptedAt === undefined) job.acceptedAt = Date.now();
+        job.status = 'submitted'; job.updatedAt = new Date().toISOString();
       }),
       usage: tokens => {
         if (!Number.isFinite(tokens) || tokens < 0) throw new Error('Invalid provider usage');
@@ -2867,6 +3067,12 @@ export async function executeVideo(raw: unknown, dispatch: VideoDispatch): Promi
       settle(true, durationError, rejected);
       return rejected;
     }
+    if (plan.selection.engine === 'muse') {
+      try {
+        const first = result.content?.[0];
+        if (first?.type === 'text') museCompletedMeta = (JSON.parse(first.text) as { meta?: Record<string, unknown> }).meta;
+      } catch { /* non-JSON test mock */ }
+    }
     recordVoiceCheck(plan);
     transact(state => {
       const job = state.jobs[plan.requestId];
@@ -2874,6 +3080,9 @@ export async function executeVideo(raw: unknown, dispatch: VideoDispatch): Promi
       job.status = 'completed'; job.result = result; job.updatedAt = new Date().toISOString(); job.finishedAt = job.updatedAt;
       if (job.tokens !== undefined && plan.quote.tokenRate !== undefined) job.settledUsd = job.tokens * plan.quote.tokenRate / 1e6;
       if (plan.selection.engine === 'gemini-omni' && typeof result.usageUsd === 'number') job.settledUsd = result.usageUsd;
+      if (plan.selection.engine === 'muse') settleMuseJob(job, plan.musePrepared?.billingInputs, museCompletedMeta);
+      completedProviderId = job.providerId;
+      completedComponents = job.billingComponents;
       // Unmetered success retains its reservation, explicitly an estimate, never fabricated usage.
     });
     ok = true;
@@ -2886,8 +3095,241 @@ export async function executeVideo(raw: unknown, dispatch: VideoDispatch): Promi
     const price = priceOf(plan.tool, plan.args);
     recordUsage(String(plan.args.outputPath), { ts: new Date().toISOString(), tool: plan.tool, ok,
       ms: Date.now() - startedAt, ...price, ...(seedancePreflightBlocked ? {quantity:0} : {}),
+      ...(completedComponents ? { components: completedComponents } : {}),
+      requestId: plan.requestId, ...(completedProviderId ? { providerId: completedProviderId } : {}),
       note: 'Managed routing estimate; authoritative reservations and provider tokens: .work/video-routing/state.json',
       detail: { requestId: plan.requestId, planId: plan.id, reserveUsd: plan.quote.reserveUsd } });
+  }
+}
+
+interface AssetRequestClaim {
+  requestId: string;
+  tool: string;
+  model: string;
+  argsDigest: string;
+  targetFile: string;
+  targetKey: string;
+  expectedVerification: { size: string; durationSeconds: number; fps: number; promptSha256: string; nativeAudio: boolean };
+  billingInputs: PreparedMuseRequest['billingInputs'];
+  phase: 'submitting' | 'running' | 'completed' | 'failed';
+  createdAt: string;
+  updatedAt: string;
+  providerId?: string;
+  acceptedAt?: number;
+  outputSha256?: string;
+  projectFingerprint?: string;
+  settledUsd?: number;
+  billingComponents?: Array<{ key: string; quantity: number; unitUsd: number }>;
+  settlementStatus?: 'settled' | 'pending_input_reconciliation' | 'reconciled';
+  evidence?: string;
+  result?: ToolResult;
+}
+
+const assetContextSchema = z.object({ requestId: idSchema }).strict();
+
+function assetTargetKey(targetFile: string): string {
+  const dir = canonical(path.dirname(targetFile));
+  const normalizedBase = path.basename(targetFile).normalize('NFC').toLowerCase();
+  return createHash('sha256').update(path.join(dir, normalizedBase)).digest('hex');
+}
+
+function assertNoCaseAliasOnDisk(targetFile: string): void {
+  const dir = path.dirname(targetFile);
+  if (!fs.existsSync(dir)) return;
+  const base = path.basename(targetFile);
+  const fold = base.normalize('NFC').toLowerCase();
+  for (const entry of fs.readdirSync(dir)) {
+    if (entry.normalize('NFC').toLowerCase() === fold && entry !== base) {
+      throw new Error(`asset_target_conflict: existing file "${entry}" collides with "${base}" on case-insensitive filesystems`);
+    }
+  }
+}
+
+async function dispatchMuseChannelAsset(
+  tool: string,
+  rawArgs: Record<string, unknown>,
+  selection: Selection,
+  assets: string,
+  output: string,
+  dispatch: VideoDispatch,
+): Promise<ToolResult> {
+  const { assetContext, ...rest } = rawArgs;
+  if (assetContext === undefined) {
+    throw new Error('asset_request_id_required: supply assetContext: { requestId } for standalone/channel-asset Meta Muse calls');
+  }
+  const { requestId } = assetContextSchema.parse(assetContext);
+  const bound: Record<string, unknown> = { ...bindSelection(tool, rest, selection), outputPath: output };
+  if (typeof bound.filename !== 'string' || !bound.filename.trim()) {
+    throw new Error('asset_filename_required: supply an explicit filename for Meta Muse channel assets');
+  }
+  const resolveReceipt = resolveAssetMuseReceipt(assets);
+  const prepared = prepareMuseRequest(tool, bound, { isEpisode: false, resolveReceipt });
+  bound.prompt = prepared.finalPrompt;
+  bound.durationSeconds = prepared.durationSeconds;
+  bound.ratio = prepared.ratio;
+  bound.resolution = prepared.resolution;
+  const targetFile = resolveOutputFile(output, String(bound.filename), 'video');
+  const targetKey = assetTargetKey(targetFile);
+  const spec = museModelSpec(prepared.model);
+  const argsDigest = hash({
+    tool, model: prepared.model, promptSha256: prepared.promptSha256,
+    durationSeconds: prepared.durationSeconds, ratio: prepared.ratio, resolution: prepared.resolution,
+    targetFile, manifest: prepared.manifest,
+  });
+  const reqDir = path.join(assets, '.work/asset-requests');
+  const targetDir = path.join(assets, '.work/asset-targets');
+  fs.mkdirSync(reqDir, { recursive: true });
+  fs.mkdirSync(targetDir, { recursive: true });
+  const reqFile = path.join(reqDir, requestId + '.json');
+  const targetLockFile = path.join(targetDir, targetKey + '.json');
+  const expectedVerification = {
+    size: prepared.targetSize, durationSeconds: prepared.durationSeconds,
+    fps: spec.fps, promptSha256: prepared.promptSha256, nativeAudio: spec.nativeAudio,
+  };
+  const nowIso = new Date().toISOString();
+  const initialClaim: AssetRequestClaim = {
+    requestId, tool, model: prepared.model, argsDigest, targetFile, targetKey,
+    expectedVerification, billingInputs: prepared.billingInputs,
+    phase: 'submitting', createdAt: nowIso, updatedAt: nowIso,
+  };
+
+  let existingClaim: AssetRequestClaim | undefined;
+  try {
+    fs.writeFileSync(reqFile, JSON.stringify(initialClaim, null, 2), { flag: 'wx', mode: 0o600 });
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+    existingClaim = JSON.parse(fs.readFileSync(reqFile, 'utf8')) as AssetRequestClaim;
+    if (existingClaim.argsDigest !== argsDigest || existingClaim.targetFile !== targetFile) {
+      throw new Error(`asset_request_conflict: requestId "${requestId}" already belongs to a different request or output target`);
+    }
+    if (existingClaim.phase === 'submitting') {
+      throw new Error(`asset_submission_ambiguous: requestId "${requestId}" has an unresolved submission without providerId; inspect or reconcile before retrying`);
+    }
+    if (existingClaim.phase === 'failed') {
+      throw new Error(`video_request_failed: ${existingClaim.evidence || 'previous Meta Muse attempt failed'}; use a new requestId`);
+    }
+    if (existingClaim.phase === 'completed') {
+      const okFile = fs.existsSync(targetFile) && existingClaim.outputSha256 && mediaHash(targetFile) === existingClaim.outputSha256;
+      if (okFile) {
+        try {
+          await verifyMuseVideo(targetFile, existingClaim.expectedVerification);
+          if (existingClaim.result) return existingClaim.result;
+        } catch { /* Fall through to re-download from providerId below. */ }
+      }
+      if (!existingClaim.providerId) throw new Error('video_output_unverified: completed channel asset missing providerId');
+      const observed = await pollMuse(existingClaim.providerId, { acceptedAt: existingClaim.acceptedAt, expectedModel: existingClaim.model });
+      if (observed.state !== 'done') throw new Error('video_output_unverified: provider cannot re-deliver completed Muse output');
+      const outputRes = await saveVendorOutput(observed, targetFile, existingClaim.providerId, f => verifyMuseVideo(f, existingClaim!.expectedVerification));
+      if (!outputRes.success) throw new Error(outputRes.error);
+      const recoveredResult: ToolResult = { content: [{ type: 'text', text: JSON.stringify(outputRes) }] };
+      existingClaim.outputSha256 = mediaHash(targetFile);
+      existingClaim.result = recoveredResult;
+      existingClaim.updatedAt = new Date().toISOString();
+      atomicJson(reqFile, existingClaim);
+      return recoveredResult;
+    }
+    if (existingClaim.phase === 'running') {
+      if (!existingClaim.providerId) throw new Error(`asset_submission_ambiguous: running requestId "${requestId}" is missing providerId`);
+      const observed = await pollMuse(existingClaim.providerId, { acceptedAt: existingClaim.acceptedAt, expectedModel: existingClaim.model });
+      if (observed.state === 'running') {
+        throw new Error(`video_request_pending: Meta Muse job ${existingClaim.providerId} is still running; poll via video_status action:refresh`);
+      }
+      if (observed.state === 'failed') {
+        existingClaim.phase = 'failed';
+        existingClaim.evidence = observed.error;
+        existingClaim.updatedAt = new Date().toISOString();
+        atomicJson(reqFile, existingClaim);
+        throw new Error(`video_request_failed: ${observed.error}`);
+      }
+      const outputRes = await saveVendorOutput(observed, targetFile, existingClaim.providerId, f => verifyMuseVideo(f, existingClaim!.expectedVerification));
+      if (!outputRes.success) throw new Error(outputRes.error);
+      const resumedResult: ToolResult = { content: [{ type: 'text', text: JSON.stringify(outputRes) }] };
+      existingClaim.phase = 'completed';
+      existingClaim.outputSha256 = mediaHash(targetFile);
+      existingClaim.projectFingerprint = museProjectFingerprint();
+      existingClaim.result = resumedResult;
+      settleMuseJob(existingClaim, existingClaim.billingInputs, observed.meta);
+      existingClaim.updatedAt = new Date().toISOString();
+      atomicJson(reqFile, existingClaim);
+      return resumedResult;
+    }
+  }
+
+  // Fresh requestId: now atomically claim the filesystem-equivalent output target lock.
+  try {
+    assertNoCaseAliasOnDisk(targetFile);
+    if (fs.existsSync(targetFile)) {
+      throw new Error(`asset_target_conflict: output target "${path.basename(targetFile)}" already exists`);
+    }
+    fs.writeFileSync(targetLockFile, JSON.stringify({ requestId, targetFile, targetKey, createdAt: nowIso }, null, 2), { flag: 'wx', mode: 0o600 });
+  } catch (err) {
+    // Release the newly created request claim since nothing was uploaded or submitted.
+    fs.rmSync(reqFile, { force: true });
+    if ((err as NodeJS.ErrnoException).code === 'EEXIST') {
+      throw new Error(`asset_target_conflict: output target "${path.basename(targetFile)}" (or a case alias) is already owned by another request`);
+    }
+    throw err;
+  }
+
+  const logFile = path.join(assets, '.work/video-requests.jsonl');
+  const startedAt = Date.now();
+  let ok = false;
+  let providerId: string | undefined;
+  try {
+    const result = await videoEvents.run({
+      museContext: { isEpisode: false, resolveReceipt },
+      submitted(id) {
+        providerId = id;
+        const current = JSON.parse(fs.readFileSync(reqFile, 'utf8')) as AssetRequestClaim;
+        current.phase = 'running';
+        current.providerId = id;
+        if (current.acceptedAt === undefined) current.acceptedAt = Date.now();
+        current.updatedAt = new Date().toISOString();
+        atomicJson(reqFile, current);
+        fs.mkdirSync(path.dirname(logFile), { recursive: true });
+        fs.appendFileSync(logFile, JSON.stringify({
+          ts: current.updatedAt, kind: 'channel_asset_submission', tool, requestId, providerId: id, outputPath: output, filename: bound.filename, selection,
+        }) + '\n');
+      },
+      usage() {},
+    }, () => dispatch(tool, bound));
+    ok = !result.isError;
+    const current = JSON.parse(fs.readFileSync(reqFile, 'utf8')) as AssetRequestClaim;
+    current.updatedAt = new Date().toISOString();
+    if (result.isError) {
+      if (result.terminal === true) {
+        current.phase = 'failed';
+        current.evidence = result.content.map(item => item.type === 'text' ? item.text : '').join('\n').slice(0, 1000);
+        if (!current.providerId) {
+          current.settledUsd = 0;
+          fs.rmSync(targetLockFile, { force: true });
+        }
+      }
+      atomicJson(reqFile, current);
+      return result;
+    }
+    let meta: Record<string, unknown> | undefined;
+    try {
+      const first = result.content?.[0];
+      if (first?.type === 'text') meta = (JSON.parse(first.text) as { meta?: Record<string, unknown> }).meta;
+    } catch { /* non-JSON test mock */ }
+    current.phase = 'completed';
+    if (fs.existsSync(targetFile)) current.outputSha256 = mediaHash(targetFile);
+    current.projectFingerprint = museProjectFingerprint();
+    current.result = result;
+    settleMuseJob(current, current.billingInputs, meta);
+    atomicJson(reqFile, current);
+    return result;
+  } finally {
+    try {
+      fs.mkdirSync(path.dirname(logFile), { recursive: true });
+      fs.appendFileSync(logFile, JSON.stringify({
+        ts: new Date().toISOString(), kind: 'channel_asset', tool, requestId, ok, ms: Date.now() - startedAt,
+        ...priceOf(tool, bound), outputPath: output, providerId, selection, source: 'workspace_settings',
+      }) + '\n');
+    } catch (error) {
+      console.error('[social-flow] could not write the channel-asset video record: ' + (error instanceof Error ? error.message : String(error)));
+    }
   }
 }
 
@@ -2901,8 +3343,11 @@ async function dispatchChannelAsset(tool: string, args: Record<string, unknown>,
   const selection = read.config?.models?.video;
   if (!selection) throw new Error(`project_setup_required: ${read.status}; save .social-flow/models.json before generating channel assets`);
   requireSupportedSelection(selection);
-  const bound:Record<string,unknown> = { ...bindSelection(tool, args, selection), outputPath: output };
   const assets = path.join(root, ...path.relative(root, output).split(path.sep).slice(0, 3));
+  if (tool.startsWith('muse_')) {
+    return dispatchMuseChannelAsset(tool, args, selection, assets, output, dispatch);
+  }
+  const bound:Record<string,unknown> = { ...bindSelection(tool, args, selection), outputPath: output };
   const file = path.join(assets, '.work/video-requests.jsonl');
   let providerId:string | undefined;
   const startedAt = Date.now();
@@ -3039,6 +3484,62 @@ export async function videoStatus(raw: unknown): Promise<Record<string, unknown>
     return {selected};
   }
   const file = path.join(episode, '.work/video-routing/state.json');
+  const assetReqFile = path.join(episode, '.work/asset-requests', requestId + '.json');
+  if (!fs.existsSync(file) && fs.existsSync(assetReqFile)) {
+    const claim = JSON.parse(fs.readFileSync(assetReqFile, 'utf8')) as AssetRequestClaim;
+    if (input.action === 'reconcile') {
+      if (!input.evidence || input.spentUsd === undefined) throw new Error('video_reconciliation_requires_billing_evidence');
+      if (claim.phase === 'completed' && claim.settlementStatus === 'pending_input_reconciliation') {
+        claim.settledUsd = input.spentUsd;
+        claim.settlementStatus = 'reconciled';
+        claim.evidence = input.evidence;
+        claim.updatedAt = new Date().toISOString();
+        atomicJson(assetReqFile, claim);
+        return { ...claim, status: 'completed' };
+      }
+      if (claim.phase === 'completed') throw new Error('video_reconciliation_requires_unknown_terminal_request');
+      if (['submitting', 'running'].includes(claim.phase) && input.executorStopped !== true)
+        throw new Error('video_reconciliation_requires_executor_stopped: confirm the executing process has exited and the provider job is terminal');
+      claim.phase = 'failed';
+      claim.settledUsd = input.spentUsd;
+      claim.evidence = input.evidence;
+      claim.updatedAt = new Date().toISOString();
+      atomicJson(assetReqFile, claim);
+      return { ...claim, status: 'failed' };
+    }
+    if (input.action === 'refresh') {
+      if (claim.phase === 'failed') throw new Error('video_request_failed: nothing to recover; plan a new requestId');
+      if (!claim.providerId) return { ...claim, status: claim.phase, recovery: 'No provider job ID is recorded. Reconcile with the provider before retrying.' };
+      if (claim.phase === 'completed') {
+        const okFile = fs.existsSync(claim.targetFile) && claim.outputSha256 && mediaHash(claim.targetFile) === claim.outputSha256;
+        if (okFile) {
+          try { await verifyMuseVideo(claim.targetFile, claim.expectedVerification); return { ...claim, status: 'completed' }; }
+          catch { /* Recover from providerId below. */ }
+        }
+      }
+      checkVideoEnvironment(claim.tool);
+      const observed = await pollMuse(claim.providerId, { acceptedAt: claim.acceptedAt, expectedModel: claim.model });
+      if (observed.state === 'running') return { ...claim, status: 'running', providerStatus: 'running' };
+      if (observed.state === 'failed') {
+        claim.phase = 'failed';
+        claim.evidence = observed.error;
+        claim.updatedAt = new Date().toISOString();
+        atomicJson(assetReqFile, claim);
+        return { ...claim, status: 'failed' };
+      }
+      const outputRes = await saveVendorOutput(observed, claim.targetFile, claim.providerId, f => verifyMuseVideo(f, claim.expectedVerification));
+      if (!outputRes.success) return { ...claim, status: claim.phase, recovery: outputRes.error };
+      claim.phase = 'completed';
+      claim.outputSha256 = mediaHash(claim.targetFile);
+      claim.projectFingerprint = museProjectFingerprint();
+      claim.result = { content: [{ type: 'text', text: JSON.stringify(outputRes) }] };
+      settleMuseJob(claim, claim.billingInputs, observed.meta);
+      claim.updatedAt = new Date().toISOString();
+      atomicJson(assetReqFile, claim);
+      return { ...claim, status: 'completed' };
+    }
+    return { ...claim, status: claim.phase };
+  }
   const blocked = blockedPlanFile(episode, requestId);
   const unsubmitted = () => fs.existsSync(blocked) ? { requestId, status:'blocked', ...JSON.parse(fs.readFileSync(blocked,'utf8')) }
     : {requestId,status:'not_started'};
@@ -3048,6 +3549,11 @@ export async function videoStatus(raw: unknown): Promise<Record<string, unknown>
     if (!input.evidence || input.spentUsd === undefined) throw new Error('video_reconciliation_requires_billing_evidence');
     videoTransaction(episode, current => {
       const job = Object.hasOwn(current.jobs, requestId) ? current.jobs[requestId] : undefined;
+      if (job && job.status === 'completed' && job.settlementStatus === 'pending_input_reconciliation') {
+        // Accounting-only reconciliation settles unverified remote input video spend without changing delivery status.
+        Object.assign(job, { settledUsd: input.spentUsd, settlementStatus: 'reconciled', evidence: input.evidence, updatedAt: new Date().toISOString() });
+        return;
+      }
       if (!job || job.status === 'completed') throw new Error('video_reconciliation_requires_unknown_terminal_request');
       if (['reserved', 'submitting', 'submitted'].includes(job.status) && input.executorStopped !== true)
         throw new Error('video_reconciliation_requires_executor_stopped: confirm the executing process has exited and the provider job is terminal');
@@ -3100,8 +3606,9 @@ export async function videoStatus(raw: unknown): Promise<Record<string, unknown>
     if (job.status === 'failed') throw new Error('video_request_failed: nothing to recover; plan a new requestId');
     const seedance = job.tool.startsWith('seedance_');
     const omni = job.tool.startsWith('gemini_omni_');
+    const muse = job.tool.startsWith('muse_');
     const localH3 = job.tool === 'fasth3_omni_reference';
-    if (job.status === 'completed' && !seedance && !omni && !localH3 && job.tool !== 'higgsfield_scene' && !['astra_genai_msr','astra_genai_img2video','astra_genai_audio2video','astra_genai_scene'].includes(job.tool)) return job;
+    if (job.status === 'completed' && !seedance && !omni && !muse && !localH3 && job.tool !== 'higgsfield_scene' && !['astra_genai_msr','astra_genai_img2video','astra_genai_audio2video','astra_genai_scene'].includes(job.tool)) return job;
     const hosted = HOSTED_VIDEO_ROUTES[job.tool];
     if (!hosted && !seedance && !localH3 && !job.tool.startsWith('astra_genai_desktop_') && !['astra_genai_text2video', 'astra_genai_img2video', 'astra_genai_audio2video', 'astra_genai_msr', 'astra_genai_scene'].includes(job.tool)) throw new Error('video_refresh_unsupported: use provider-specific recovery');
     const plan: VideoPlan = JSON.parse(fs.readFileSync(path.join(episode, '.work/video-routing/plans', job.planId + '.json'), 'utf8'));
@@ -3145,14 +3652,14 @@ export async function videoStatus(raw: unknown): Promise<Record<string, unknown>
       })}));
     }
     if (job.status === 'completed') {
-      if (!seedance && !omni) { await checkCompletedMedia(plan,job.providerId); const check=recordVoiceCheck(plan); refreshVideoReview(episode); return {...job,voiceReferenceCheck:check}; }
+      if (!seedance && !omni && !muse) { await checkCompletedMedia(plan,job.providerId); const check=recordVoiceCheck(plan); refreshVideoReview(episode); return {...job,voiceReferenceCheck:check}; }
       try { await checkCompletedMedia(plan,job.providerId); const voiceReferenceCheck=recordVoiceCheck(plan); refreshVideoReview(episode); return {...job,voiceReferenceCheck}; }
       catch {
         videoTransaction(episode, current => {
           const item = current.jobs[requestId];
           if (item.status === 'completed') {
             item.status = 'submission_unknown';
-            item.evidence = 'Saved ' + (omni ? 'Gemini Omni' : 'Seedance') + ' video is missing or unreadable; recover using its provider ID';
+            item.evidence = 'Saved ' + (omni ? 'Gemini Omni' : muse ? 'Meta Muse' : 'Seedance') + ' video is missing or unreadable; recover using its provider ID';
             delete item.finishedAt;
           }
         });
@@ -3162,7 +3669,7 @@ export async function videoStatus(raw: unknown): Promise<Record<string, unknown>
     checkVideoEnvironment(plan.tool);
     if (hosted || seedance) {
       if (!job.providerId) return { ...job, recovery: 'No provider job ID is recorded. Reconcile with the provider before retrying.' };
-      const observed = seedance ? await pollSeedanceTask(job.providerId) : await hosted.poll(plan.args, job.providerId);
+      const observed = seedance ? await pollSeedanceTask(job.providerId) : await hosted.poll(plan.args, job.providerId, { acceptedAt: job.acceptedAt });
       if (observed.state === 'running') return { ...job, providerStatus: 'running' };
       const target = resolveOutputFile(String(plan.args.outputPath), String(plan.args.filename), 'video');
       if (seedance) {
@@ -3175,8 +3682,14 @@ export async function videoStatus(raw: unknown): Promise<Record<string, unknown>
           });
         }
       }
-      const output = observed.state === 'done' ? await saveVendorOutput(observed, target, job.providerId, seedance ? verifySeedanceVideo : omni ? verifyOmniVideo : undefined) : null;
+      const verifier = seedance ? verifySeedanceVideo
+        : omni ? verifyOmniVideo
+        : hosted?.verify ? (file: string) => hosted.verify!(file, plan.args)
+        : undefined;
+      const output = observed.state === 'done' ? await saveVendorOutput(observed, target, job.providerId, verifier) : null;
       if (output && !output.success) return { ...await videoStatus({episode, requestId}), recovery: output.error };
+      if (output?.success && muse && plan.musePrepared)
+        output.meta = {...output.meta, promptSha256:plan.musePrepared.promptSha256};
       const durationError = output && await adaptiveSeedanceOutputError(plan);
       if (output && !durationError) recordVoiceCheck(plan);
       videoTransaction(episode, current => {
@@ -3185,6 +3698,8 @@ export async function videoStatus(raw: unknown): Promise<Record<string, unknown>
         const now = new Date().toISOString();
         if (plan.selection.engine === 'gemini-omni' && observed.state === 'done' && typeof observed.meta?.usageUsd === 'number')
           item.settledUsd = observed.meta.usageUsd;
+        if (plan.selection.engine === 'muse' && observed.state === 'done')
+          settleMuseJob(item, plan.musePrepared?.billingInputs, observed.meta);
         Object.assign(item, { updatedAt: now, finishedAt: now }, observed.state === 'failed' || durationError
           ? { status: 'failed', evidence: observed.state === 'failed' ? observed.error : durationError }
           : { status: 'completed', result: { content: [{ type: 'text', text: JSON.stringify(output) }] } });

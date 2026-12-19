@@ -74,6 +74,8 @@ export function capabilityStatus() {
                     note: 'minimax_img2video (silent cuts) · minimax_reference (character panels, start image and voice sample; first frame not pinned)' },
                 { provider: 'heygen (HeyGen Video 1)', configured: has(config.heygenApiKey), needs: 'HEYGEN_API_KEY',
                     note: 'heygen_img2video (silent cuts, first frame pinned) · heygen_reference (panels, start image, voice sample; first frame not pinned)' },
+                { provider: 'muse (Meta Muse Video 2)', configured: has(config.metaModelApiKey), needs: 'META_MODEL_API_KEY',
+                    note: 'muse_text2video · muse_img2video · muse_reference (up to 20 images, 5 videos, 5 voices) · muse_extend (continuation) · muse_audio2video (standalone soundtrack copy only). 720p 24 fps, native audio always on.' },
                 { provider: 'mlx-serve (local, MLX Core)', configured: mlx, needs: 'MLX Core.app or mlx-serve on PATH',
                     note: 'ltx_video_generate · fasth3_omni_reference (MiniMax H3 REF2VA or FastH3 Omni) — 24fps rgb8 muxed to mp4, RAM-capped; not the default path' },
                 { provider: 'ltx-desktop-local', configured: localDesktopConfigured(), needs: 'Running LTX Desktop and LTX_DESKTOP_API_KEY',

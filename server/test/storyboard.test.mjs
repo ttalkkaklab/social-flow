@@ -1414,11 +1414,11 @@ describe('music is decided scene by scene', () => {
 
     const r = writeStoryMusic(storyMusicSchema.parse({ path: dir, cues: [tension], spots: [
       { scenes: [1], decision: 'none', reason: '대사만 듣게 한다' },
-      { scenes: [2, 3], decision: 'score', coverage: 'whole_scene', perspective: 'listener', audienceChange: 'The listener recognizes the letter', cue: 'tension', reason: '오해가 풀릴 때까지', sourceStartSeconds: 4, gainDb: -2 }] }));
+      { scenes: [2, 3], decision: 'score', coverage: 'whole_scene', perspective: 'listener', audienceChange: 'The listener recognizes the letter', cue: 'tension', reason: '오해가 풀릴 때까지', gainDb: -2 }] }));
     assert.equal(r.written, true);
     const { win } = readBoard(dir);
     assert.deepEqual(win.MUSIC.$timeline, [{ id: 'scene-2-3', cue: 'tension', perspective:'listener', audienceChange:'The listener recognizes the letter', coverage:'whole_scene', reason:'오해가 풀릴 때까지', start: { shotId: 's0002', atSeconds: 0 }, end: { shotId: 's0004', atSeconds: 'end' },
-      sourceStartSeconds: 4, fadeInSeconds: 0.5, fadeOutSeconds: 1, gain: [{ atSeconds: 0, gainDb: -2 }] }]);
+      fadeInSeconds: 0.5, fadeOutSeconds: 1, gain: [{ atSeconds: 0, gainDb: -2 }] }]);
     assert.deepEqual(win.STRUCTURE.scenes.map((s) => s.music), [{ decision: 'none', reason: '대사만 듣게 한다' },
       { decision: 'score', reason: '오해가 풀릴 때까지', span: 'scene-2-3' }, { decision: 'score', reason: '오해가 풀릴 때까지', span: 'scene-2-3' }]);
     assert.equal(win.MUSIC.tension.prompt, undefined);
@@ -1429,10 +1429,13 @@ describe('music is decided scene by scene', () => {
     // The report carries the words music_plan hands to ACE: the role first, then the recorded direction.
     assert.match(aceBrief, /^Ostinato: .*Instruments: Low strings\. Tempo: 76 BPM\./);
 
-    // Spotting one scene of a shared span again takes the span away and reopens the other scene.
-    const again = writeStoryMusic({ path: dir, spots: [{ scenes: [2], decision: 'none', reason: '침묵이 답이다' }] });
+    assert.throws(()=>writeStoryMusic({ path:dir,spots:[{scenes:[2],decision:'none',reason:'silence'}] }),/replacePassages/);
+    assert.equal(readBoard(dir).sha256,r.spotting.boardSha256);
+    assert.deepEqual(r.spotting.intentTrace.passages[0].rows.map(x=>x.shotId),['s0002','s0003','s0004']);
+    const again = writeStoryMusic({path:dir,replacePassages:{expectedBoardSha256:r.spotting.boardSha256,
+      removeIds:['scene-2-3'],dryDecisions:[2,3].map(scene=>({scene,decision:'none',reason:'silent'}))}});
     assert.deepEqual(readBoard(dir).win.MUSIC.$timeline, []);
-    assert.deepEqual(again.spotting.undecided, [3]);
+    assert.deepEqual(again.spotting.undecided, []);
     const native = writeStoryMusic(storyMusicSchema.parse({ path: dir, spots: [{ scenes: [3], decision: 'native', reason: 'Carry the music in the H3 take.' }] }));
     assert.deepEqual(native.spotting.scenes.find(scene => scene.scene === 3).decision, 'native');
     assert.deepEqual(native.spotting.undecided, []);
@@ -1441,7 +1444,10 @@ describe('music is decided scene by scene', () => {
   });
 
   it('places suspense from the viewer perspective and reuses the returning threat', () => {
-    const dir = outline(), identity = {roles:['leitmotif','ostinato'], motifSubject:'The unseen shark'};
+    const root = tmp(), dir = join(root,'storyboard');
+    mkdirSync(dir);
+    outline(dir);
+    const identity = {roles:['leitmotif','ostinato'], motifSubject:'The unseen shark'};
     const cue = {...tension,identity};
     const spot = {scenes:[2],decision:'score',cue:'tension',reason:'Let the audience anticipate the threat',
       perspective:'The viewer sees the empty water',audienceChange:'Only the viewer expects an attack'};
@@ -1471,15 +1477,42 @@ describe('music is decided scene by scene', () => {
     assert.deepEqual(board.MUSIC.$timeline.map(s=>s.cue),['tension','tension']);
     assert.equal(board.MUSIC.$timeline[0].perspective,spot.perspective);
     assert.equal(board.MUSIC.$timeline[0].start.atSeconds,0.2);
-    writeFileSync(join(dir,'approved.wav'),'selected audio');
-    const recording={songId:'so_theme',file:'approved.wav',sha256:createHash('sha256').update('selected audio').digest('hex')};
-    writeStoryMusic(storyMusicSchema.parse({path:dir,cues:[{name:'tension',recording}]}));
+    execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','sine=duration=9',join(dir,'approved.wav')]);
+    const recording={songId:'so_theme',file:'approved.wav',sha256:createHash('sha256').update(readFileSync(join(dir,'approved.wav'))).digest('hex')};
+    const attach = auditions => writeStoryMusic(storyMusicSchema.parse({path:dir,cues:[{name:'tension',recording}],
+      replacePassages:{expectedBoardSha256:returned.spotting.boardSha256},auditions}));
+    assert.throws(()=>attach([]),/audition/);
+    const uses=returned.spotting.intentTrace.passages.map((p,i)=>({
+      spanId:p.id,observedOffset:0,sha256:recording.sha256,songId:recording.songId,heard:'The pulse holds.',
+      use:i?'replay':'statement',clock:p.rows.map(({shotId})=>({shotId,durationSeconds:4}))
+    }));
+    assert.throws(()=>attach([uses[0],{...uses[1],use:'variation'}]),/different bars/);
+    const selected=attach(uses);
+    assert.deepEqual(selected.spotting.intentTrace.passages.map(p=>p.selection),['auditioned','auditioned']);
+    const work = join(root,'.work'), render = join(work,'work');
+    mkdirSync(render,{recursive:true});
+    const spans = selected.spotting.intentTrace.passages.map(p=>({id:p.id,auditionId:p.evidenceId,auditionClock:p.audition.clock}));
+    const renderPlan = JSON.stringify({spans}), edit = '1\t4\n2\t4';
+    const sha = text => createHash('sha256').update(text).digest('hex');
+    writeFileSync(join(work,'music-timeline.json'),renderPlan);
+    writeFileSync(join(render,'edit-timeline.tsv'),edit);
+    writeFileSync(join(render,'music-timeline-resolved.json'),JSON.stringify({spans,planSha256:sha(renderPlan),renderedClockSha256:sha(edit)}));
+    const timing = () => writeStoryMusic({path:dir}).spotting.intentTrace.passages.map(p=>p.timing);
+    assert.deepEqual(timing(),['rendered','rendered']);
+    uses[1].clock[0].durationSeconds = 5;
+    writeStoryMusic(storyMusicSchema.parse({path:dir,replacePassages:{expectedBoardSha256:readBoard(dir).sha256},auditions:uses}));
+    assert.deepEqual(timing(),['rendered','provisional']);
+    assert.throws(()=>writeStoryMusic({path:dir,cues:[cue]}),/protected/);
     const attached = readBoard(dir).win.MUSIC.tension;
     assert.deepEqual(attached.identity,identity);
     assert.deepEqual(attached.direction,tension.direction);
     assert.deepEqual(attached.recording,recording);
     assert.equal(writeStoryMusic({path:dir}).spotting.cues[0].source,'ace');
     const legacyBoard = readBoard(dir).win;
+    legacyBoard.SCENES[1].edit={post:0.2};
+    writeFileSync(join(dir,'scenes.js'),serializeBoard(legacyBoard));
+    const edits=writeStoryMusic({path:dir}).spotting.intentTrace.passages;
+    assert.deepEqual(edits.map(p=>p.selection),['unverified','auditioned']);
     legacyBoard.MUSIC.tension = {prompt:'Strings',reason:'An archived score'};
     writeFileSync(join(dir,'scenes.js'),serializeBoard(legacyBoard));
     assert.equal(writeStoryMusic({path:dir}).spotting.cues[0].source,'legacy_unknown');
@@ -1506,8 +1539,36 @@ describe('music is decided scene by scene', () => {
     const placed=readBoard(dir).win.MUSIC.$timeline.find(row=>row.id==='beat-2-entrance');
     assert.deepEqual([placed.start,placed.end,placed.fadeOutSeconds],[point(1.4),point(2.9),0.5]);
     assert.throws(()=>write([{...synced,sync:{...synced.sync,atSeconds:0.25}}]),/crosses a cut/);
-    write([{scenes:[2],decision:'none',reason:'Let the dialogue carry this scene'}]);
+    assert.throws(()=>write([{scenes:[2],decision:'none',reason:'Dry'}]),/replacePassages/);
+    writeStoryMusic({path:dir,replacePassages:{expectedBoardSha256:readBoard(dir).sha256,
+      removeIds:['beat-2-entrance','beat-2-reply'],dryDecisions:[{scene:2,decision:'none',reason:'Dry'}]}});
     assert.deepEqual(readBoard(dir).win.MUSIC.$timeline,[]);
+    writeStoryMusic(storyMusicSchema.parse({path:dir,replacePassages:{
+      expectedBoardSha256:readBoard(dir).sha256,upserts:[synced]}}));
+    const [passage]=readBoard(dir).win.MUSIC.$timeline;
+    assert.deepEqual([passage.id,passage.start,passage.end],['entrance',point(1.4),point(2.9)]);
+  });
+
+  it('retains both cross-scene owners and refuses stale or conflicting partial updates',()=>{
+    const dir=outline(), point=(shotId,atSeconds)=>({shotId,atSeconds});
+    const x={id:'X',scenes:[1,2],decision:'score',cue:'tension',perspective:'listener',audienceChange:'Danger',
+      trigger:'Latch',reason:'Warn early',start:point('s0001',1),end:point('s0002',2)};
+    const y={...x,id:'Y',scenes:[2,3],reason:'Release',start:point('s0002',3),end:point('s0004',1)};
+    const apply=(edit,cues)=>writeStoryMusic(storyMusicSchema.parse({path:dir,cues,
+      replacePassages:{expectedBoardSha256:readBoard(dir).sha256,...edit}}));
+    const before=readBoard(dir).sha256;
+    apply({upserts:[y,x]},[tension]);
+    const now=readBoard(dir);
+    assert.deepEqual(now.win.STRUCTURE.scenes.map(s=>s.music.spans),[['X'],['X','Y'],['Y']]);
+    assert.throws(()=>apply({expectedBoardSha256:before,removeIds:['X']}),/head_moved/);
+    assert.throws(()=>apply({removeIds:['X']}),/emptied/);
+    assert.throws(()=>apply({dryDecisions:[{scene:2,decision:'none',reason:'dry'}]}),/conflicts/);
+    assert.throws(()=>apply({upserts:[{...y,start:point('s0002',1)}]}),/overlap/);
+    assert.equal(readBoard(dir).sha256,now.sha256);
+    apply({removeIds:['X'],dryDecisions:[{scene:1,decision:'none',reason:'dry'}]});
+    const updated=readBoard(dir).win;
+    assert.equal(updated.STRUCTURE.scenes[1].music.reason,'Release');
+    assert.deepEqual(updated.MUSIC.$timeline,[now.win.MUSIC.$timeline[1]]);
   });
 
   it('refuses a cue nobody defined, scenes that do not follow each other and an anchor outside the scene', () => {

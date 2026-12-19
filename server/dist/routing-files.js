@@ -43,17 +43,38 @@ export function withinDirectory(root, file) {
     return relative === '' || (!relative.startsWith('..' + path.sep) && relative !== '..' && !path.isAbsolute(relative));
 }
 /** Board and document writers flock the storyboard directory for their final comparison and rename. */
-export function replaceBoardFile(directory, temporary, target, expected) {
+export function replaceBoardFile(directory, temporary, target, expected, evidence = []) {
     execFileSync('python3', ['-c', [
-            'import fcntl, hashlib, json, os, sys',
+            'import fcntl, hashlib, json, os, sys, tempfile',
             'from pathlib import Path',
-            'directory, temporary, target, expected = sys.argv[1:]',
+            'directory, temporary, target = sys.argv[1:]',
+            'def stamp(file):',
+            '    try: s = file.stat()',
+            '    except FileNotFoundError: return None',
+            '    return (s.st_dev,s.st_ino,s.st_size,s.st_mtime_ns,s.st_ctime_ns)',
+            'def checksum(file):',
+            '    if not file.exists(): return None',
+            '    h = hashlib.sha256()',
+            '    with file.open("rb") as source:',
+            '        for chunk in iter(lambda: source.read(1024*1024), b""): h.update(chunk)',
+            '    return h.hexdigest()',
             'lock = os.open(directory, os.O_RDONLY)',
             'fcntl.flock(lock, fcntl.LOCK_EX)',
-            'for name, digest in json.loads(expected).items():',
+            'observed = {}',
+            'expected, evidence = json.load(sys.stdin)',
+            'for name, digest in expected.items():',
             '    file = Path(name)',
-            '    now = hashlib.sha256(file.read_bytes()).hexdigest() if file.exists() else None',
+            '    observed[file] = stamp(file)',
+            '    now = checksum(file)',
             '    if now != digest: sys.exit("head_moved: reread " + file.name)',
+            'for entry in evidence:',
+            '    dest = Path(entry["file"])',
+            '    if dest.parent.resolve() != Path(directory).resolve() / ".music-history": sys.exit("invalid music history directory")',
+            '    with tempfile.NamedTemporaryFile(mode="w", dir=directory, delete=False) as out:',
+            '        json.dump(entry["data"],out)',
+            '    os.replace(out.name,dest)',
+            'for file, original in observed.items():',
+            '    if stamp(file) != original: sys.exit("head_moved: reread " + file.name)',
             'os.replace(temporary, target)',
-        ].join('\n'), directory, temporary, target, JSON.stringify(expected)], { stdio: ['ignore', 'pipe', 'pipe'] });
+        ].join('\n'), directory, temporary, target], { input: JSON.stringify([expected, evidence]), stdio: ['pipe', 'pipe', 'pipe'] });
 }

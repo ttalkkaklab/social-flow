@@ -31,3 +31,28 @@ test('Seedance Flash and standard 4K reserve adaptive clips at the full duration
     assert.equal(auto.reserveUsd, quoteVideo('seedance_reference',{...args,durationSeconds:30}).reserveUsd);
   }
 });
+
+test('Meta Muse quotes output + measured/conservative input video seconds without altering non-Muse price revisions', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-muse-price-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const clip = path.join(dir, 'prev.mp4');
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=black:s=1280x720:r=24:d=5', '-f', 'lavfi', '-i', 'sine=d=5', '-c:v', 'libx264', '-c:a', 'aac', '-shortest', clip]);
+
+  const textQuote = quoteVideo('muse_text2video', { prompt: 'Harbor light.', durationSeconds: 5 });
+  assert.equal(textQuote.estimatedUsd, 0.4);
+  assert.equal(textQuote.reserveUsd, 0.4);
+
+  const localExtend = quoteVideo('muse_extend', { prompt: 'Continue the previous video.', sourceVideoPath: clip, durationSeconds: 5 });
+  assert.equal(localExtend.estimatedUsd, 0.8);
+  assert.equal(localExtend.reserveUsd, 0.8);
+
+  const unverifiedExtend = quoteVideo('muse_extend', { prompt: 'Continue the previous video.', previousVideoId: 'vid_remote_unverified', durationSeconds: 5 });
+  assert.equal(unverifiedExtend.reserveUsd, 2.8); // 5s output ($0.40) + 30s ceiling ($2.40)
+  assert.equal(unverifiedExtend.estimatedUsd, 2.8);
+
+  // Only Muse rows are removed from earlier approvals. A separate source comment would change them.
+  const sheet = fs.readFileSync(new URL('../../skills/autoproduce/references/prices.tsv',import.meta.url),'utf8');
+  for (const row of sheet.split('\n').filter(row => /\bMuse\b/i.test(row))) assert.match(row,/^muse\./);
+  const heygenRev = quoteVideo('heygen_reference', { resolution: '768p', durationSeconds: 10 }).revision;
+  assert.notEqual(heygenRev, textQuote.revision);
+});

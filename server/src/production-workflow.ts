@@ -63,7 +63,7 @@ export const pacingReadSchema = z.object({
 const knowledgeReadSchema = z.array(z.object({
   at:evidenceText, actor:evidenceText, quote:evidenceText,
   stance:z.enum(['ordinary','fact','hypothesis','probe','bluff','test']),
-  evidence:z.array(z.object({source:evidenceText,via:z.enum(['seen','heard']),quote:evidenceText}).strict()).optional(),
+  evidence:z.array(z.object({source:evidenceText,via:z.enum(['seen','heard','prior']),quote:evidenceText}).strict()).optional(),
   unknown:evidenceText.optional(), reason:evidenceText, verdict:z.enum(['supported','unclear','unsupported']),
 }).strict()).describe('After the blind read, account for each knowledge check. Quote the full performance of this stage, including each source.');
 export const decisionReadSchema = z.object({
@@ -140,7 +140,7 @@ export function episodePerformance(dir:string,board?:object) {
       dir,board,reading:reading?.pacingRead,
     }),
     knowledge:shared('../../skills/storyboard/references/story-knowledge.js').knowledgeReport(source,{
-      board,reading:reading?.knowledge,
+      directory:dir,board,reading:reading?.knowledge,
     }),
   };
 }
@@ -222,7 +222,7 @@ export function manageWorkflow(raw: unknown) {
             dir,board:name === 'storyboard' ? board : undefined,reading:input.decisionRead?.pacingRead,required:true,
           });
           const knowledge = shared('../../skills/storyboard/references/story-knowledge.js').knowledgeReport(scenario,{
-            board:name === 'storyboard' ? board : undefined,reading:input.decisionRead?.knowledge,required:true,
+            directory:dir,board:name === 'storyboard' ? board : undefined,reading:input.decisionRead?.knowledge,required:true,
           });
           const problems = [...(knowledge?.findings ?? []),...(report?.findings ?? [])].filter(f=>f.level==='bad');
           if (problems?.length) throw Error(problems.slice(0,6).map((f:{code:string;where:string;what:string}) =>

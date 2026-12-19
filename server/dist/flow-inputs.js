@@ -8,6 +8,8 @@ const object = (value) => value && typeof value === 'object' && !Array.isArray(v
 const list = (value) => Array.isArray(value) ? value : [];
 const word = (value) => typeof value === 'string' ? value.trim() : '';
 const ids = (value) => (typeof value === 'string' ? [value] : list(value)).map(word).filter(Boolean);
+const castIds = (value) => (typeof value === 'string' ? [value] : list(value))
+    .map(entry => typeof entry === 'string' ? word(entry) : word(object(entry).id)).filter(Boolean);
 export const entries = (source) => Array.isArray(source) ? source.map(object)
     : Object.entries(object(source)).map(([id, row]) => ({ ...object(row), id }));
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -71,7 +73,7 @@ export function localSources(episode) {
     }
     return { directory, base, channel, read, optional, inspect, locate };
 }
-export function flowInputs(files, board, localBlocking = false) {
+export function flowInputs(files, board, localBlocking = false, previousCast = false) {
     const doc = object(board.SB_DOC);
     const cast = entries(files.optional('cast.json')?.characters);
     const people = entries(doc.characters), locations = entries(doc.locations), props = entries(doc.props);
@@ -133,13 +135,18 @@ export function flowInputs(files, board, localBlocking = false) {
                 !inputs.some(input => input.role === 'guide' && ids(input.detail?.momentIds).includes(m.id)))
                 blockers.add('moment_image_unbound');
         const explicit = list(v.characterInputs).map(object);
-        const shown = guides.flatMap(g => [...ids(g.visibleSubjects), ...list(g.visibleRegions).map(r => word(object(r).actor))]);
-        const visible = new Set([...ids(v.character), ...ids(v.characters), ...ids(v.bystanders),
+        // Reconstruct the original attachment list only for an existing receipt.
+        const readCast = previousCast ? ids : castIds;
+        const shown = guides.flatMap(g => [...ids(g.visibleSubjects), ...(previousCast ? [] : ids(g.visibleHands)),
+            ...list(g.visibleRegions).map(r => word(object(r).actor))]);
+        const charRefs = (previousCast ? refs : list(v.references).map(object)).filter(r => r.role === 'character').map(r => word(r.character));
+        const visible = new Set([...readCast(v.character), ...readCast(v.characters), ...readCast(v.bystanders),
+            ...(previousCast ? [] : ids(object(v.locationFrame).headed)),
             ...ids(card.characters).filter(id => !people.some(p => p.id === id && p.voiceOnly)),
             ...(card.narration ?? []).filter(line => line.delivery === 'on_screen').map(line => word(line.speaker)),
             ...explicit.map(r => word(r.character)),
             ...shown.filter(id => people.some(p => p.id === id) || cast.some(p => p.id === id)),
-            ...refs.filter(r => r.role === 'character').map(r => word(r.character))].filter(Boolean));
+            ...charRefs].filter(Boolean));
         const voiceIds = new Set(speakers.filter(Boolean));
         for (const id of new Set([...visible, ...voiceIds])) {
             if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) {
@@ -412,4 +419,106 @@ export function sheetInventory(files, board) {
     for (const row of entries(doc.props))
         picture(word(row.id), 'prop', word(row.id) + '.image', row.imageUrl, files.directory);
     return { pictures, voices, issues };
+}
+// Every non-voiceOnly character in the episode cast must be registered in Google Flow
+// before any shot sync, image work, draft, video generation or batch.
+export function episodeCast(files, board, extraOwners = []) {
+    const doc = object(board.SB_DOC);
+    const cast = entries(files.optional('cast.json')?.characters);
+    const people = entries(doc.characters);
+    const known = new Set([...cast.map(c => word(c.id)), ...people.map(c => word(c.id))].filter(Boolean));
+    const owners = new Set(known);
+    for (const scene of board.STRUCTURE?.scenes ?? []) {
+        for (const id of ids(scene.speakers))
+            owners.add(id);
+        for (const ref of list(scene.speakerReferences).map(object)) {
+            const id = word(ref.character);
+            if (id)
+                owners.add(id);
+        }
+    }
+    for (const card of board.SCENES ?? []) {
+        const v = object(card.visual);
+        const guides = list(v.guideFrames).map(object);
+        const shown = guides.flatMap(g => [...ids(g.visibleSubjects), ...ids(g.visibleHands), ...list(g.visibleRegions).map(r => word(object(r).actor))]);
+        for (const id of [
+            ...castIds(v.character), ...castIds(v.characters), ...castIds(v.bystanders),
+            ...ids(object(v.locationFrame).headed),
+            ...ids(card.characters),
+            ...(card.narration ?? []).map(line => word(line.speaker)),
+            ...list(v.characterInputs).map(r => word(object(r).character)),
+            ...list(v.references).map(object).filter(r => r.role === 'character').map(r => word(r.character)),
+            ...shown.filter(id => known.has(id)),
+        ])
+            if (id)
+                owners.add(id);
+    }
+    for (const id of extraOwners)
+        if (word(id))
+            owners.add(word(id));
+    const result = [];
+    for (const owner of owners) {
+        if ((people.find(c => c.id === owner)?.voiceOnly ?? cast.find(c => c.id === owner)?.voiceOnly) === true)
+            continue;
+        const slot = owner + '.face';
+        if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(owner)) {
+            result.push({ owner, slot, problem: 'invalid_character_id' });
+            continue;
+        }
+        const folder = join(files.channel, 'assets/characters', owner);
+        let face;
+        let panels;
+        try {
+            panels = object(files.optional(join(folder, 'panels.json'))?.panels);
+            const faceRec = object(panels.face);
+            face = files.inspect(files.locate(word(faceRec.file), folder));
+            if (!face.path.startsWith('assets/characters/' + owner + '/') ||
+                !['png', 'jpg', 'webp'].includes(face.kind) ||
+                (word(faceRec.sha256) && faceRec.sha256 !== face.sha256)) {
+                result.push({ owner, slot, problem: 'face_changed' });
+                continue;
+            }
+        }
+        catch {
+            result.push({ owner, slot, problem: 'face_missing' });
+            continue;
+        }
+        let turnaround;
+        let problem;
+        try {
+            const pair = files.optional(join(folder, 'flow-turnaround.json'));
+            if (pair) {
+                const viewHash = (view) => {
+                    const rec = object(panels[view]);
+                    const file = word(rec.file);
+                    if (!file)
+                        return undefined;
+                    const inspected = files.inspect(files.locate(file, folder));
+                    if (!inspected.path.startsWith('assets/characters/' + owner + '/') ||
+                        !['png', 'jpg', 'webp'].includes(inspected.kind) ||
+                        (word(rec.sha256) && rec.sha256 !== inspected.sha256))
+                        return undefined;
+                    return inspected.sha256;
+                };
+                const hashes = [face.sha256, viewHash('front'), viewHash('back')];
+                if (pair.file === 'flow-turnaround.png' && typeof pair.sha256 === 'string' && pair.sha256 &&
+                    hashes.every((h, i) => h && h === pair[['face', 'front', 'back'][i]] && h !== pair.sha256)) {
+                    const sheet = files.inspect(files.locate(pair.file, folder));
+                    if (sheet.path.startsWith('assets/characters/' + owner + '/') &&
+                        ['png', 'jpg', 'webp'].includes(sheet.kind) && sheet.sha256 === pair.sha256) {
+                        turnaround = sheet.sha256;
+                    }
+                    else
+                        problem = 'turnaround_stale';
+                }
+                else
+                    problem = 'turnaround_stale';
+            }
+        }
+        catch {
+            problem = 'turnaround_stale';
+        }
+        result.push({ owner, slot, face: face.sha256, ...(turnaround ? { turnaround } : {}), ...(problem ? { problem } : {}) });
+    }
+    return result;
 }

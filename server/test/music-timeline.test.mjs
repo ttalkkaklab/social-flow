@@ -27,6 +27,11 @@ test('anchors follow stable ids and actual frame counts; invalid plans do not re
   const plan = compileTimeline(music(), shots, () => '/cue.wav');
   assert.equal(resolveTimeline(plan, rows, 24, 6)[0].startSeconds, 1.25);
   assert.equal(resolveTimeline(plan, rows, 24, 6)[0].endSeconds, 5);
+  const verified = compileTimeline(music(),shots,()=>'/cue.wav');
+  verified.spans[0].auditionClock = shots.map(s=>({shotId:s.id,durationSeconds:2}));
+  assert.equal(resolveTimeline(verified,rows,24,6)[0].durationSeconds,3.75);
+  verified.spans[0].auditionClock[1].durationSeconds = 1.5;
+  assert.throws(()=>resolveTimeline(verified,rows,24,6),/differs from the audition/);
   const reordered = [shots[2], shots[1], shots[0]];
   const reverse = compileTimeline(music(), reordered, () => '/cue.wav');
   assert.throws(() => resolveTimeline(reverse, rows, 24, 6), /Invalid span/);
@@ -49,7 +54,12 @@ test('real bed starts at source time zero inside a shot and keeps phase and gain
     ff(['-f', 'lavfi', '-i', 'sine=frequency=437.3:duration=8:sample_rate=48000', '-ac', '2', source]);
     const gain = [{ atSeconds: 0, gainDb: -12 }, { atSeconds: 3.75, gainDb: 0 }];
     const plan = compileTimeline(music({ gain, fadeOutSeconds: 0.2 }), shots, () => source);
-    renderTimeline(plan, rows, 24, 6, -30, output);
+    const report = renderTimeline(plan, rows, 24, 6, -30, output);
+    const {passageMix} = require(path.join(refs,'music-timeline.js'));
+    const windows=passageMix(plan,report,rows,source,output,[{narration:[{tts:'hello'}],sound:{audioSource:'video'}},{},{}]);
+    assert.deepEqual(windows.map(w=>w.gainTime),[0,0.75,2.75]);
+    assert.equal(windows[0].status,'composite_proxy');
+    assert.equal(windows[1].differenceLu,undefined);
     const result = pcm(output), original = pcm(source);
     assert.equal(result.length, 6 * 48000 * 4);
     assert.equal(rms(result, 0, 1.25), 0, 'no default bed before the anchor');

@@ -40,6 +40,8 @@ omni.1.2-flash.360p	second	0.023172	derived	Gemini Omni video output only, 1931 
 omni.1.2-flash.720p	second	0.069504	derived	Gemini Omni video output only, 5792 tokens/s at $12/M (2026-12-13)
 omni.1.2-flash.1080p	second	0.104256	derived	Gemini Omni video output only, 8688 tokens/s at $12/M (2026-12-13)
 omni.1.2-flash.4k	second	0.208512	derived	Gemini Omni video output only, 17376 tokens/s at $12/M (2026-12-13)
+muse.video-2.0.720p	second	0.08	official	Meta Model API muse-video-2.0; output seconds, audio and reference images included (dev.meta.ai/docs/pricing-rate-limits, 2026-12-19)
+muse.video-2.0.720p.input	second	0.08	official	Meta Model API muse-video-2.0; input video seconds (reference_videos and previous_video)
 # Google Cloud Veo at cloud.google.com/model-garden/pricing (2026-11-21); separate from historical Gemini API prices.
 veo.vertex.standard.720p.audio	second	0.40	official	Google Cloud Veo 3.1; generated seconds
 veo.vertex.standard.720p.silent	second	0.20	official	Google Cloud Veo 3.1; generated seconds
