@@ -19,6 +19,10 @@ non-`voiceOnly` episode character in the bound Flow project first via `flow_sess
 (`sheets` → `sync {sheets: true}` → `character`). Follow the
 [Google Flow character registration directive](docs/directives/character-and-assets.md#google-flow-character-registration-before-any-flow-work-user-directive-2026-12-19).
 
+## Codex image routing
+
+Generate and edit images in Google Flow through Ego Lite. Default to Nano Banana at 2K. Verify the selected model and output resolution. If unavailable, report the limitation and ask before switching tools or resolution. This overrides older image routing instructions, including host defaults and readable text rules.
+
 ## Contribution language
 
 Write repository contributions and GitHub communication in English, including
@@ -90,7 +94,7 @@ is stale. Verify recovery with an actual requested image and its local receipt.
 
 ## Images containing text
 
-For every new image generation or edit that must display or preserve readable text,
+Outside Codex, for every new image generation or edit that must display or preserve readable text,
 use **GPT Image 2 (`gpt-image-2`)**. This owner directive (2026-10-18) overrides saved
 image defaults and the host-first lane above. Verify the host model or use the
 plugin GPT Image adapter; never assume `host-managed` identifies GPT Image 2.

@@ -1,3 +1,4 @@
+import {intentKey,managed} from '../dist/viewer-intent.js';
 import { prepareVideoImages } from '../dist/video-image-inputs.js';
 import { bindDraftCamera } from '../dist/video-prompt.js';
 import { setupProject, png, reviewedFixture } from './workflow-fixture.mjs';
@@ -84,6 +85,12 @@ function fixture(t, video = selection, auth = {}, speech = {engine:'gemini',mode
  const save = () => {
    for (const [index, card] of board.SCENES.entries()) card.scene ??= index + 1;
    board.STRUCTURE ??= {scenes:[{no:1},{no:2}]};
+   if (managed(board)) for (const card of board.SCENES) {
+     const plan=card.shot ??= {};
+     plan.feel ??='Anticipation';
+     plan.info ??=card.summary || card.moments?.[0]?.visible || 'The next visitor is approaching.';
+     plan.directedFor=plan.intentKey=intentKey(card);
+   }
    fs.writeFileSync(path.join(episode,'storyboard/scenes.js'),Object.entries(board).map(([k,v])=>'window.'+k+'='+JSON.stringify(v)+';').join('\n'));
    reviewedFixture(episode, board);
  };

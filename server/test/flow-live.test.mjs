@@ -55,9 +55,9 @@ test('the unsaved character form must belong to the bound account and project be
   const form={origin,path:'/project/'+project+'/character',account};
   const proof={...form,path:form.path+'/'+randomUUID(),single:true,key:randomUUID()};
   const clicks=[];
-  async function open(changes) {
+  async function open(changes,mediaMenu=false) {
     clicks.length=0;
-    const replies=[identity,[item],[item],identity,true,{...form,...changes},proof,
+    const replies=[identity,[item],[item],identity,mediaMenu,true,{...form,...changes},proof,
       {...proof,title:job.name,alias:job.name},identity];
     return drive({url:async()=>origin+'/project/'+project,evaluate:async()=>replies.shift(),
       waitForFunction:async()=>{},waitForSelector:async()=>{},press:async()=>{},fill:async()=>{},
@@ -68,7 +68,10 @@ test('the unsaved character form must belong to the bound account and project be
     await assert.rejects(open(changes),/flow_character_form_changed/);
     assert.equal(clicks.some(c=>c.includes(item.name)),false);
   }
-  assert.deepEqual(await open({}),{id:proof.path.split('/').at(-1),key:proof.key});
+  for(const mediaMenu of [false,true]) {
+    assert.deepEqual(await open({},mediaMenu),{id:proof.path.split('/').at(-1),key:proof.key});
+    assert.ok(clicks.some(c=>c.includes(mediaMenu?'캐릭터 만들기':'신규 캐릭터')));
+  }
   assert.equal(clicks.filter(c=>c.includes(item.name)).length,1);
 });
 

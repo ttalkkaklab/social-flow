@@ -1,3 +1,4 @@
+import { requireDirection } from './viewer-intent.js';
 import * as fs from 'node:fs';
 import path from 'node:path';
 // Namespace import: the bundle banner already declares a top-level `createRequire`.
@@ -291,6 +292,7 @@ export function manageWorkflow(raw) {
                             ' with shot_icons move before completing the storyboard. A held frame is camera.static with its reason.');
                     if (!shots.length || gaps.length)
                         throw new Error('story_outline_required: ' + (gaps.join('; ') || 'direct at least one shot'));
+                    requireDirection(board, shots);
                     const continuity = shared('../../skills/storyboard/references/scenario-continuity.js').readScenarioContinuity(dir, board);
                     const { dialogue } = continuity;
                     if (continuity.status === 'unreadable')

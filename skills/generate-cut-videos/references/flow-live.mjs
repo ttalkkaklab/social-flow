@@ -148,6 +148,7 @@ async function sync(page,job) {
     check(sha(readFileSync(item.file))===item.sha256,'image_changed');
     const hasMediaMenu=await page.evaluate(()=>!!document.querySelector('button[aria-label="미디어 메뉴 추가"]'));
     await click(page,button(hasMediaMenu?'미디어 메뉴 추가':'프롬프트 상자에 소재 추가'),'Open project upload menu');
+    if(!hasMediaMenu)await click(page,'loc=role:tab[name*="업로드"]','Select uploads in the asset picker');
     const waiting=page.waitForFileChooser({timeout:10000});
     await click(page,hasMediaMenu?'loc=role:menuitem[name*="업로드"]':'loc=role:button[name*="미디어 업로드"]','Choose approved project image');
     const chooser=await waiting;
@@ -170,6 +171,8 @@ async function sync(page,job) {
     await verify(page,job);
     const id=await matches(page,item,job);
     check(id,'upload_unconfirmed');
+    if(!hasMediaMenu && await page.evaluate(()=>[...document.querySelectorAll("button")].some(b=>b.getClientRects().length && b.innerText.includes("미디어 업로드"))))
+      await page.keyboard.press('Escape');
     result.push({sha256:item.sha256,id,uploaded:true});
   }
   return {items:result};
@@ -566,8 +569,9 @@ async function character(page,job) {
     await page.waitForSelector(tile,{timeout:10000});
     await click(page,tile,'Inspect linked Flow character');
   } else {
-    await click(page,button('미디어 메뉴 추가'),'Open project media menu');
-    await click(page,'loc=role:menuitem[name*="캐릭터 만들기"]','Create original Flow character');
+    const hasMediaMenu=await page.evaluate(()=>!!document.querySelector('button[aria-label="미디어 메뉴 추가"]'));
+    await click(page,button(hasMediaMenu?'미디어 메뉴 추가':'캐릭터'),'Open character creation menu');
+    await click(page,hasMediaMenu?'loc=role:menuitem[name*="캐릭터 만들기"]':'text=신규 캐릭터','Create original Flow character');
     await pick(item);
   }
   await page.waitForSelector(title,{timeout:18000});

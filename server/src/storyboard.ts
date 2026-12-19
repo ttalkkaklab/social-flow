@@ -1,3 +1,4 @@
+import {saveIntents,requireDirection,missingDirections,intentMessage} from './viewer-intent.js';
 import { readMusicMetadata } from './music-media.js';
 import { applyIntentSize } from './shot-size.js';
 import { landingSchema, checkContinuousPrompt, bindShotDraft, boundaryBeforeSchema, checkSourceCoverage, sourceSpeechSchema, checkShotRun, shotComposition, compositionPreview, momentIdsSchema, momentsSchema, withMomentGuides } from './shot-composition.js';
@@ -487,6 +488,7 @@ export const shotSchema = z
         techniques: techniqueSelectionSchema.optional(),
         backgroundAction: backgroundAction.optional(),
         cameraWork: shotCameraWorkSchema.optional().describe('On a shot-video board, the camera work of this one camera run, written with shot_icons move.'),
+        intentKey:z.string().optional(),directedFor:z.string().optional(),
         feel: z.string().optional(),
         landing: landingSchema.optional(),
         size: z.string().optional(),
@@ -819,12 +821,12 @@ export function promptHolder(before:Board, after:Board, sceneNo:number, part?:st
   return {scene, cards, holder, prior:holder && 'from' in holder ? previous?.parts?.find(p => p.from === holder.from) : previous};
 }
 
-export function bindScenePrompt(scene:Scene, cards:Shot[], plan:CameraPart, prompt:string, legacyPace=false) {
+export function bindScenePrompt(scene:Scene, cards:Shot[], plan:CameraPart, prompt:string, legacyPace=false, localized=false) {
   if (plan.issue) throw new Error(plan.issue);
   const authored = cards.some(c=>c.moments?.some(m=>m.actionCue));
   const draft=actionExchanges().bindActionLead(scene,prompt,legacyPace,authored,cards);
   const bound = sceneVideoDirectionSchema.shape.prompt.unwrap().parse(bindDraftCamera(draft,plan.shots));
-  assertCameraPrompt(scene,cards,bound,plan.part);
+  assertCameraPrompt(scene,cards,bound,plan.part,localized);
   if (cards.length === 1 && cards[0].moments?.length)
     checkContinuousPrompt(bound,(cards[0].narration ?? []).map(line => line.tts ?? ''));
   return bound;
@@ -1918,6 +1920,7 @@ export function applyPatch(win: Board, patch: StoryboardApplyArgs, opts: { outli
   if ((win.STORY as { authoring?: unknown } | undefined)?.authoring === 'story-first' && (next.STORY as { authoring?: unknown } | undefined)?.authoring !== 'story-first')
     findings.push({ level: 'bad', where: 'STORY', what: 'story_order: STORY.authoring "story-first" stays on a board started with story_sequence' });
   findings.push(...validateShots(shots));
+  findings.push(...saveIntents(win,next));
   if (opts.referenceDirectory && !findings.some(f => f.level === 'bad')) {
     const {splitReferenceScenes} = loadFromHere(join(REFERENCES_DIR, 'split-reference-scenes.js')) as {
       splitReferenceScenes(board: Board, previous: Board, dir: string, includeExisting?: boolean): Finding[];
@@ -2502,7 +2505,7 @@ function shotDirectionPatch(old:Shot|undefined, changes:Record<string,unknown>, 
     const conflicts = views.framingConflicts(shot.size,view,'',views.withoutPeople(old));
     if (conflicts.length) throw new Error('shot_framing_conflict: '+old?.id+' '+conflicts.join('. '));
   }
-  if (opening && !view && !changes.size && changes.why !== null)
+  if (opening && !view && !changes.size && changes.why !== null && (moments || guides))
     applyIntentSize(shot,old,opening,frames);
   return {shot};
 }
@@ -3800,7 +3803,7 @@ export function writeShotIcons(args: z.infer<typeof shotIconsSchema>): ApplyResu
       const { framing: _framing, rear: _rear, pov: _pov, ...camera } = (visual.camera ?? {}) as Record<string, unknown>;
       visual.camera = { ...camera, view };
       const previousSubject = (camera.view as ShotView|undefined)?.subject;
-      if (!plan.info || plan.info === previousSubject) plan.info = view.subject;
+      if (!plan.intentKey && (!plan.info || plan.info === previousSubject)) plan.info = view.subject;
     }
     for (const [key,value] of Object.entries({feel,info,why,landing})) {
       if (value === null) delete plan[key];
@@ -3808,7 +3811,7 @@ export function writeShotIcons(args: z.infer<typeof shotIconsSchema>): ApplyResu
     }
     const opening = (visual.camera as {view?:ShotView})?.view;
     if (size || view || why !== undefined) delete plan.autoSize;
-    if (!size && !opening && why !== null && (feel !== undefined || info !== undefined))
+    if (!size && !opening && why !== null && feel === shots[index].shot?.feel && info === shots[index].shot?.info && feel && info)
       applyIntentSize(plan,shots[index],shots[index].moments?.[0]?.visible,shots[index].visual?.guideFrames);
     if ((size || view) && typeof plan.size === 'string' && opening) {
       const views = shotViewContract();
@@ -4327,6 +4330,7 @@ export function shotImageRequest(args: z.infer<typeof shotImageSchema>): ShotIma
   locationContract().requireStoryboardPreviz(win,dirname(scenesPath(args.path)),card.scene);
   if (args.guideFrame && (args.role || args.frame === 'end' || args.editExisting || args.reframe || args.sourceCrop || args.faceCharacter || args.preserve))
     throw new Error('shot_image_guide_scope: select a guideFrame by itself to compose a version from the current references');
+  requireDirection(win,[card]);
   const guide = args.guideFrame ? card.visual?.guideFrames?.[args.guideFrame - 1] : undefined;
   if (args.guideFrame && !guide) throw new Error('shot_image_guide_missing: select a planned guideFrame on this shot');
   // A scene that plans one call names its own opening and ending. On a shot-video board the picture of a generated shot is its own start image.
@@ -5242,6 +5246,8 @@ export function checkStoryboard(args: z.infer<typeof storyboardCheckSchema>): Ch
     seen.add(key);
     return true;
   });
+  for (const shot of missingDirections(win,win.SCENES ?? []))
+    structure.push({level:args.draft?'warn':'bad',where:String(shot.id),code:'viewer_intent_required',what:intentMessage});
   // One sentence standing as the same reason on several shots is a copy, whatever field it sits in.
   for (const copy of shotDirection().copiedReasons(win.SCENES ?? []))
     structure.push({ level: 'warn', where: 'reasons', what: `the same ${copy.field} stands on ${copy.shots.length} shots (${copy.shots.join(', ')}): "${copy.text.slice(0, 80)}"` });
