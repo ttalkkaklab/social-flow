@@ -512,7 +512,7 @@ function manifest(input, binding, state, replay) {
     const settings = { mode, aspect, resolution, seconds, model: 'Omni 1.2 Flash', ...(reviewedStart ? { reviewedStart } : {}) };
     const revision = routingHash({ root: episode, binding, settings, ...cast, ...(input.noPreviz ? { noPreviz: true } : {}), ...(endFrame ? { endFrame } : {}), source: report.inspectionSha256, text, ...(directions ? { directions } : {}), ...(embedded.length ? { openingContains: input.openingContains } : {}) });
     const plan = { registrations: required, characters, characterRefs, visibleOwners: [...visible], ...(storyImages ? { storyImages } : {}), ...(endFrame ? { endFrame } : {}), manifest: revision, boardSha256: report.boardSha256, items, embedded, localGuides, refs, voices, settings, prompt: text,
-        ...(failures.has('character_ingredients_required') ? { modeAdvice: 'Flow /animate disables character references. With approval use /video (mode: ingredients, compositionGuide: true). Omit openingContains and endFrame, then refresh diff. The first frame is not pinned.' } : {}),
+        ...(failures.has('character_ingredients_required') ? { modeAdvice: 'Flow /animate disables character references. With approval switch to /video. Run diff with mode: ingredients and omit openingContains and endFrame. Set compositionGuide: true only on draft or a batch entry. The first frame is not pinned.' } : {}),
         sourceShotIds: first.sourceIds, sourceBeatKeys: first.beatKeys,
         ...(single?.actionDraftIssue ? { actionDraftIssue: single.actionDraftIssue } : {}),
         shotIds: first.shotIds, sceneNo: first.sceneNo, part: first.part, blockers: [...failures], turns: spoken,

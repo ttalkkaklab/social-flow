@@ -170264,7 +170264,7 @@ function manifest(input2, binding, state, replay) {
     voices,
     settings,
     prompt: text6,
-    ...failures.has("character_ingredients_required") ? { modeAdvice: "Flow /animate disables character references. With approval use /video (mode: ingredients, compositionGuide: true). Omit openingContains and endFrame, then refresh diff. The first frame is not pinned." } : {},
+    ...failures.has("character_ingredients_required") ? { modeAdvice: "Flow /animate disables character references. With approval switch to /video. Run diff with mode: ingredients and omit openingContains and endFrame. Set compositionGuide: true only on draft or a batch entry. The first frame is not pinned." } : {},
     sourceShotIds: first.sourceIds,
     sourceBeatKeys: first.beatKeys,
     ...single?.actionDraftIssue ? { actionDraftIssue: single.actionDraftIssue } : {},
