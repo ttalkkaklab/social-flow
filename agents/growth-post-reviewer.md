@@ -24,7 +24,7 @@ description: >
   assistant: "I'll have the growth-post-reviewer agent judge all three in one pass."
   <commentary>Multiple drafts on the same surface go in one delegation, judged as a batch.</commentary>
   </example>
-tools: Read, Grep, Glob, Bash
+tools: [Read, Grep, Glob, Bash]
 color: red
 ---
 
