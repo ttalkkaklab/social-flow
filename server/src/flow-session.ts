@@ -7,8 +7,8 @@ import { z } from 'zod';
 import { createRequire } from 'node:module';
 import { previousAttempts } from './video-routing.js';
 import { prepareFlow, sizeFlowFixture } from './flow-prepare.js';
-import { entries as registryEntries, localSources, sheetInventory } from './flow-inputs.js';
-import { readBoard } from './storyboard.js';
+import { episodeCast, localSources, sheetInventory } from './flow-inputs.js';
+import { readBoard, type Board } from './storyboard.js';
 import { atomicJson, routingHash } from './routing-files.js';
 import { videoTransaction } from './video-state.js';
 import { completeVideo, inspectMedia } from './video-probe.js';
@@ -121,6 +121,32 @@ function directory(root:string,...parts:string[]) {
   return dir;
 }
 
+function castRequirements(files:ReturnType<typeof localSources>,state:State,board?:Board) {
+  let win=board;
+  if(!win) {
+    const file=path.join(files.directory,'scenes.js');
+    if(!fs.existsSync(file))return [];
+    win=readBoard(file,files.read(file)).win;
+  }
+  return episodeCast(files,win).map(entry=>{
+    const faceSynced=Boolean(entry.face && uuid.safeParse(state.assets[entry.face]).success);
+    const turnaroundSynced=entry.turnaround ? Boolean(uuid.safeParse(state.assets[entry.turnaround]).success) : undefined;
+    const character=!entry.problem && entry.face
+      ? Object.values(state.characters??{}).find(c=>c.owner===entry.owner && c.face===entry.face &&
+          (!entry.turnaround || c.turnaround===entry.turnaround))
+      : undefined;
+    const registered=Boolean(character && uuid.safeParse(character.id).success);
+    return {
+      owner:entry.owner,slot:entry.slot,
+      ...(entry.face?{face:entry.face}:{}),faceSynced,
+      ...(entry.turnaround?{turnaround:entry.turnaround,turnaroundSynced}:{}),
+      registered,
+      ...(character?{characterId:character.id,characterName:character.name}:{}),
+      ...(entry.problem?{problem:entry.problem}:{}),
+    };
+  });
+}
+
 function sheetPlan(files:ReturnType<typeof localSources>,state:State) {
   const file=path.join(files.directory,'scenes.js');
   const {win,sha256:boardSha256}=readBoard(file,files.read(file));
@@ -136,7 +162,10 @@ function sheetPlan(files:ReturnType<typeof localSources>,state:State) {
   const items=[...map.values()];
   check(new Set(items.map(i=>i.name)).size===items.length,'alias_collision');
   const binding=state.binding;
-  return {manifest:routingHash({episode:files.base,binding,boardSha256,sheets}),items,characters:Object.values(state.characters??{}),voices:sheets.voices,
+  const requiredCharacters=castRequirements(files,state,win);
+  const pendingCharacters=requiredCharacters.filter(c=>!c.registered).map(c=>c.owner);
+  return {manifest:routingHash({episode:files.base,binding,boardSha256,sheets}),items,characters:Object.values(state.characters??{}),
+    requiredCharacters,pendingCharacters,voices:sheets.voices,
     issues:sheets.issues,destination:binding?{project:binding.project,name:binding.name}:null};
 }
 
@@ -167,33 +196,37 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'timed'|'l
     }
   }
   const all=[...images.values()],first=report.units[0];
-  // Registration applies even when Frames or story images omit the sheet from the prompt.
+  // Registration applies across the whole episode cast, even when a shot shows no character
+  // or Frames / story images omit the sheet from the prompt.
   const registrations = all.flatMap(asset=>asset.uses
     .map(u=>u.role==='reference' ? {...u,role:references.get(u.slot)??u.role} : u)
     .filter(u=>['face','outfit','background','prop'].includes(u.role))
     .map(({owner,role,slot})=>({owner,role,slot,sha256:asset.sha256,id:asset.id})));
-  const offscreen=voices.filter(v=>!registrations.some(r=>r.owner===v.owner && r.role==='face'));
-  if(offscreen.length) {
-    const files=localSources(episode);
-    const {win}=readBoard(path.join(files.directory,'scenes.js'),files.read('scenes.js'));
-    const people=registryEntries((win.SB_DOC as {characters?:unknown}|undefined)?.characters);
-    const cast=registryEntries(files.optional('cast.json')?.characters);
-    for(const {owner} of offscreen) {
-      if((people.find(c=>c.id===owner)?.voiceOnly ?? cast.find(c=>c.id===owner)?.voiceOnly)===true) continue;
-      const folder=path.join(files.channel,'assets/characters',owner);
-      try {
-        const panels=files.optional(path.join(folder,'panels.json'))?.panels as {face?:{file?:string;sha256?:string}}|undefined;
-        const face=files.inspect(files.locate(panels?.face?.file??'',folder));
-        check(face.path.startsWith('assets/characters/'+owner+'/') && (!panels?.face?.sha256 || panels.face.sha256===face.sha256),'face_changed');
-        registrations.push({owner,role:'face',slot:owner+'.face',sha256:face.sha256,id:state.assets[face.sha256]});
-      } catch { failures.add('character_required:'+owner); }
+  const files=localSources(episode);
+  const {win}=readBoard(path.join(files.directory,'scenes.js'),files.read('scenes.js'));
+  const castEntries=episodeCast(files,win,voices.map(v=>v.owner));
+  const problemOwners=new Set(castEntries.filter(e=>e.problem).map(e=>e.owner));
+  const turnaroundByOwner=new Map<string,string>();
+  for(const entry of castEntries) {
+    if(entry.problem) {
+      failures.add('character_required:'+entry.owner);
+      continue;
+    }
+    if(entry.face && !registrations.some(r=>r.owner===entry.owner && r.role==='face'))
+      registrations.push({owner:entry.owner,role:'face',slot:entry.slot,sha256:entry.face,id:state.assets[entry.face]});
+    if(entry.turnaround) {
+      turnaroundByOwner.set(entry.owner,entry.turnaround);
+      if(!registrations.some(r=>r.owner===entry.owner && r.slot===entry.owner+'.turnaround'))
+        registrations.push({owner:entry.owner,role:'outfit',slot:entry.owner+'.turnaround',sha256:entry.turnaround,id:state.assets[entry.turnaround]});
     }
   }
   const required=registrations.map(r=>{
-    const character=r.role==='face' ? Object.values(state.characters??{}).find(c=>c.owner===r.owner && c.face===r.sha256) : undefined;
+    const turnaround=r.role==='face' ? turnaroundByOwner.get(r.owner) : undefined;
+    const character=r.role==='face' && !problemOwners.has(r.owner) ? Object.values(state.characters??{}).find(c=>c.owner===r.owner && c.face===r.sha256 &&
+      (!turnaround || c.turnaround===turnaround)) : undefined;
     if(!uuid.safeParse(r.id).success) failures.add('registration_required:'+r.role+':'+r.slot);
     if(r.role==='face' && !uuid.safeParse(character?.id).success) failures.add('character_required:'+r.owner);
-    return {...r,characterId:character?.id};
+    return {...r,characterId:character?.id,...(character?{characterName:character.name}:{})};
   });
   let items=all;
   const embedded:Asset[]=[];
@@ -442,9 +475,13 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
     const save=()=>atomicJson(file,state);
     const jobs=Object.values(state.jobs);
     const spent=jobs.filter(j=>j.phase!=='draft' && j.phase!=='not_sent').reduce((sum,j)=>sum+j.proof.credits,0);
-    if(input.action==='status')return {project:state.binding?.name,projectId:state.binding?.project,stopped:fs.existsSync(stop),
-      assets:Object.keys(state.assets).length,creditsCommitted:spent,jobs:jobs.filter(j=>j.episode===episode &&
-        (!input.requestId || input.requestId===j.requestId)).map(publicJob)};
+    if(input.action==='status') {
+      const pendingCharacters=castRequirements(files,state).filter(c=>!c.registered).map(c=>c.owner);
+      return {project:state.binding?.name,projectId:state.binding?.project,stopped:fs.existsSync(stop),
+        assets:Object.keys(state.assets).length,characters:Object.keys(state.characters??{}).length,pendingCharacters,
+        creditsCommitted:spent,jobs:jobs.filter(j=>j.episode===episode &&
+          (!input.requestId || input.requestId===j.requestId)).map(publicJob)};
+    }
     if(input.action==='resume') {
       if(fs.existsSync(stop))fs.unlinkSync(stop);
       return {stopped:false};
@@ -458,7 +495,8 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
       state.binding={...binding,profileId:input.profileId};
       state.assets={};state.characters={};state.motionSeconds={};
       save();
-      return {name:binding.name,project:binding.project,bound:true};
+      const pendingCharacters=castRequirements(files,state).filter(c=>!c.registered).map(c=>c.owner);
+      return {name:binding.name,project:binding.project,bound:true,pendingCharacters};
     }
     const binding=state.binding;
     check(binding,'binding_required');
@@ -510,6 +548,10 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
         check(!input.sheets || (!input.sceneNo && !input.part),'sheet_scope');
         const plan=input.sheets?sheetPlan(files,state):manifest(input,binding,state);
         check(plan.manifest===input.manifest,'manifest_changed');
+        if(!input.sheets) {
+          const missing=(plan as Plan).blockers.filter(b=>b.startsWith('character_required:'));
+          check(!missing.length,'blocked: '+missing.join(', '));
+        }
         check(new Set(input.images).size===input.images.length && input.images.every(id=>plan.items.some(i=>i.sha256===id)),'asset_scope');
         const stageDir=directory(root,'staging');
         const outcomes=[];
@@ -546,8 +588,10 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
       const plan=manifest(input,binding,state);
       check(!state.jobs[input.requestId],'request_id_used');
       verifyPlan(plan,input);
+      const requiredCharacters=[...new Set(plan.registrations.filter(r=>r.role==='face' && r.characterName).map(r=>r.characterName!))];
       const proof=z.object({credits:z.number().int().nonnegative().safe(),before:z.array(z.union([uuid,hex])),readback:hex}).strict()
-        .parse(await call('draft',{...plan.settings,items:plan.items,prompt:plan.prompt,resume:input.resumeDraft}));
+        .parse(await call('draft',{...plan.settings,items:plan.items,prompt:plan.prompt,resume:input.resumeDraft,
+          ...(requiredCharacters.length?{requiredCharacters}:{})}));
       const now=Date.now();
       // Use the board's resolved scope even when a single-shot scene needed no filter.
       const attempt={sceneNo:plan.sceneNo,part:plan.part,sourceShotIds:plan.sourceShotIds,sourceBeatKeys:plan.sourceBeatKeys};
@@ -571,7 +615,11 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
     const recover=input.action==='observe' || input.action==='download';
     const plan=recover ? recoverPlan(job.source,binding,state,job.manifest) : manifest(job.source,binding,state);
     if (recover) check(plan.manifest===job.manifest,'manifest_changed');
-    const payload={...plan.settings,items:plan.items,prompt:plan.prompt,approved:job.proof,resultId:job.resultId};
+    const requiredCharacters=input.action==='generate'
+      ? [...new Set(plan.registrations.filter(r=>r.role==='face' && r.characterName).map(r=>r.characterName!))]
+      : [];
+    const payload={...plan.settings,items:plan.items,prompt:plan.prompt,approved:job.proof,resultId:job.resultId,
+      ...(requiredCharacters.length?{requiredCharacters}:{})};
     if(input.action==='download') {
       check(job.phase==='candidate' && job.resultId===input.resultId,'result_unconfirmed');
       verifyPlan(plan,job.source,true);

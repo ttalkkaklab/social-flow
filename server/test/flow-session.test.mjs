@@ -710,3 +710,58 @@ Then A ripple reaches the shore.`;
   assert.equal((await call('batch',batch)).completed[0].phase,'completed');
   assert.equal(calls.filter(action=>action==='generate').length,1);
 });
+
+test('every non-voiceOnly episode character must be registered before shot sync, draft, generate or batch, even on a characterless shot',async t=>{
+  const {episode,dir,call,shot,write}=await fixture(t);
+  const person=join(episode,'../../assets/characters/mina');
+  fs.mkdirSync(person,{recursive:true});
+  fs.writeFileSync(join(person,'identity.md'),'# Mina');
+  fs.copyFileSync(join(dir,'boat.png'),join(person,'face.png'));
+  fs.copyFileSync(join(dir,'boat.png'),join(person,'body.png'));
+  fs.writeFileSync(join(person,'panels.json'),JSON.stringify({panels:{face:{file:'face.png'},front:{file:'body.png'},back:{file:'body.png'}}}));
+  fs.writeFileSync(join(dir,'cast.json'),JSON.stringify({characters:[{id:'mina'}]}));
+  // Shot 1 shows only the boat (no visual.character), yet episode cast requires Mina first.
+  write();
+  const initialSheets=await call('sheets');
+  assert.deepEqual(initialSheets.pendingCharacters,['mina']);
+  assert.equal(initialSheets.requiredCharacters[0].registered,false);
+  assert.deepEqual((await call('status')).pendingCharacters,['mina']);
+  const blocked=await call('diff',scope);
+  assert.equal(blocked.items.length,1);
+  assert.ok(blocked.blockers.includes('character_required:mina'));
+  assert.ok(blocked.blockers.includes('registration_required:face:mina.face'));
+  await assert.rejects(call('sync',{spaceId,...scope,rights:true,manifest:blocked.manifest,images:blocked.items.map(i=>i.sha256)}),/character_required:mina/);
+  await assert.rejects(call('draft',{...scope,...request,rights:true,manifest:blocked.manifest}),/character_required:mina/);
+  await assert.rejects(call('batch',{spaceId,entries:[{...scope,requestId,manifest:blocked.manifest,maxCredits:12}],
+    rights:true,confirmCharge:true,confirmDirect:true,maxTotalCredits:12}),/batch_manifest/);
+  const faceSha=initialSheets.requiredCharacters[0].face;
+  await call('sync',{spaceId,sheets:true,manifest:initialSheets.manifest,images:[faceSha],rights:true});
+  const registered=await call('character',{spaceId,manifest:initialSheets.manifest,rights:true,owner:'mina',face:faceSha,name:'Mina'});
+  assert.deepEqual((await call('sheets')).pendingCharacters,[]);
+  assert.deepEqual((await call('status')).pendingCharacters,[]);
+  const ready=await call('diff',scope);
+  assert.deepEqual(ready.blockers,[]);
+  assert.equal(ready.registrations.find(r=>r.owner==='mina').characterName,registered.name);
+  assert.equal((await call('sync',{spaceId,...scope,rights:true,manifest:ready.manifest,images:ready.items.map(i=>i.sha256)})).items[0].uploaded,false);
+  const job=await call('draft',{...scope,...request,rights:true,manifest:ready.manifest});
+  assert.equal(job.phase,'draft');
+  // Adding a valid turnaround sheet requires upgrading the Flow character before new shot work.
+  const turnaroundImg=execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s=16x8','-frames:v','1','-c:v','png','-f','image2pipe','-']);
+  fs.writeFileSync(join(person,'flow-turnaround.png'),turnaroundImg);
+  const turnaroundSha=createHash('sha256').update(turnaroundImg).digest('hex');
+  fs.writeFileSync(join(person,'flow-turnaround.json'),JSON.stringify({file:'flow-turnaround.png',sha256:turnaroundSha,face:faceSha,front:faceSha,back:faceSha}));
+  const needsBody=await call('diff',scope);
+  assert.ok(needsBody.blockers.includes('character_required:mina'));
+  assert.ok(needsBody.blockers.includes('registration_required:outfit:mina.turnaround'));
+  await assert.rejects(call('sync',{spaceId,...scope,rights:true,manifest:needsBody.manifest,images:needsBody.items.map(i=>i.sha256)}),/character_required:mina/);
+  const updatedSheets=await call('sheets');
+  assert.deepEqual(updatedSheets.pendingCharacters,['mina']);
+  await call('sync',{spaceId,sheets:true,manifest:updatedSheets.manifest,images:[turnaroundSha],rights:true});
+  await call('character',{spaceId,manifest:updatedSheets.manifest,rights:true,owner:'mina',face:faceSha,turnaround:turnaroundSha,name:'Mina'});
+  assert.deepEqual((await call('diff',scope)).blockers,[]);
+  // Verify object visual.character, locationFrame.headed, and image-only character references are recognized.
+  shot.visual={character:[{id:'mina'}],locationFrame:{headed:['mina']},references:[{id:'ref-mina',role:'character',character:'mina',use:'image',path:'boat.png'}]};
+  write();
+  const detailed=await call('diff',{...scope,mode:'ingredients'});
+  assert.equal(detailed.registrations.some(r=>r.owner==='mina' && r.role==='face' && r.characterId===registered.id),true);
+});

@@ -101759,7 +101759,7 @@ var require_shot_video = __commonJS({
       const CAMERA_ROWS = ["cameraMoves", "cameraHolds", "cameraRest", "camera"];
       const SCENE_ONLY_DEFAULTS = ["cameraPolicy", ...CAMERA_ROWS];
       const CALL_STATES = ["before", "action", "after"];
-      const castIds = (value2) => [].concat(value2 || []).map((person) => typeof person === "string" ? person : person?.id).filter(Boolean);
+      const castIds2 = (value2) => [].concat(value2 || []).map((person) => typeof person === "string" ? person : person?.id).filter(Boolean);
       const startImage = (card) => typeof card?.referenceImage === "string" && card.referenceImage.trim() ? card.referenceImage : void 0;
       const openingPositions = (card) => card?.timeline?.openingPositions ?? card?.visual?.video?.openingPositions;
       const isGeneratedShot = (scene, card) => !["broll", "outro"].includes(card?.type) && (scene?.render?.mode ?? card?.shot?.render?.mode ?? "generated_video") === "generated_video";
@@ -101843,14 +101843,14 @@ var require_shot_video = __commonJS({
           card.shot = { ...card.shot, videoDesign: { ...card.shot?.videoDesign, ...statedStates(card) } };
         }
         const headed = Array.isArray(card.visual?.locationFrame?.headed) ? new Set(card.visual.locationFrame.headed) : void 0;
-        const named = [...castIds(card.visual?.character ?? card.visual?.characters), ...castIds(card.visual?.bystanders)];
+        const named = [...castIds2(card.visual?.character ?? card.visual?.characters), ...castIds2(card.visual?.bystanders)];
         const arrivals = new Set(headed ? named.filter((id5) => !headed.has(id5) && (moments.measuredPortrait(card, id5) === "face" || moments.composed(board) && (moments.entersLater(card, id5) || require_screen_layout().laterAppearance(card, id5, true)) && !card.visual.characterInputs?.some((person) => person.character === id5 && ["hands_only", "body_only"].includes(person.visibility)))) : []);
         const seenInTake = (id5) => headed.has(id5) || arrivals.has(id5);
         const faceless = !!headed && !named.some(seenInTake);
         if (headed) {
           const seenSpeaking = new Set(orderedSpeech(card).filter((line) => line.delivery === "on_screen").map((line) => line.speaker));
           const kept = (id5) => seenInTake(id5) || seenSpeaking.has(id5);
-          card.visual = { ...card.visual, character: castIds(card.visual.character ?? card.visual.characters).filter(kept), bystanders: castIds(card.visual.bystanders).filter(kept) };
+          card.visual = { ...card.visual, character: castIds2(card.visual.character ?? card.visual.characters).filter(kept), bystanders: castIds2(card.visual.bystanders).filter(kept) };
           delete card.visual.characters;
           if (arrivals.size) {
             const first = card.visual.guideFrames?.[0];
@@ -101859,7 +101859,7 @@ var require_shot_video = __commonJS({
           }
         }
         const { parts: _parts, frames: _frames, ...view } = structuredClone(scene);
-        const principals = castIds(cards[index].visual?.character ?? cards[index].visual?.characters);
+        const principals = castIds2(cards[index].visual?.character ?? cards[index].visual?.characters);
         const hands = (card.visual?.characterInputs ?? []).filter((person) => person.visibility === "hands_only").map((person) => person.character);
         const cropped = [.../* @__PURE__ */ new Set([...headed ? principals.filter((id5) => !card.visual.character.includes(id5)) : [], ...hands])];
         if (cropped.length) view.croppedPrincipals = cropped;
@@ -101869,7 +101869,7 @@ var require_shot_video = __commonJS({
           if (view.exitTransition) view.exitTransition = { transition: "cut" };
         }
         const speakers = [...new Set(orderedSpeech(card).filter((line) => line.tts?.trim()).map((line) => line.speaker).filter(Boolean))];
-        const shown = /* @__PURE__ */ new Set([...speakers, ...castIds(card.visual?.character ?? card.visual?.characters), ...castIds(card.visual?.bystanders)]);
+        const shown = /* @__PURE__ */ new Set([...speakers, ...castIds2(card.visual?.character ?? card.visual?.characters), ...castIds2(card.visual?.bystanders)]);
         if (scene.speakers) view.speakers = speakers;
         if (scene.speakerReferences) view.speakerReferences = scene.speakerReferences.filter((ref) => shown.has(ref.character) || cropped.includes(ref.character));
         if (view.directionDefaults)
@@ -103583,7 +103583,7 @@ var require_scene_references = __commonJS({
     var { orderedSpeech } = require_scene_direction();
     var { maxReferencedCharacters: MAX_SCENE_CHARACTERS, maxCharacterImages: MAX_SCENE_CHARACTER_IMAGES } = require_genai_scene_limits();
     var personRoles = /* @__PURE__ */ new Set(["character", "face", "outfit", "bystander"]);
-    var castIds = (value2) => [].concat(value2 || []).map((person) => typeof person === "string" ? person : person.id);
+    var castIds2 = (value2) => [].concat(value2 || []).map((person) => typeof person === "string" ? person : person.id);
     var unique = (ids2) => [...new Set(ids2.filter(Boolean))];
     function referenceOwners(board, boardDir) {
       const registry2 = board.SB_DOC?.characters ?? [];
@@ -103650,7 +103650,7 @@ var require_scene_references = __commonJS({
         message
       };
     }
-    module.exports = { MAX_SCENE_CHARACTERS, MAX_SCENE_CHARACTER_IMAGES, castIds, personRoles, referenceOwners, sceneReferenceGroups, referenceConflict };
+    module.exports = { MAX_SCENE_CHARACTERS, MAX_SCENE_CHARACTER_IMAGES, castIds: castIds2, personRoles, referenceOwners, sceneReferenceGroups, referenceConflict };
   }
 });
 
@@ -103800,13 +103800,13 @@ var require_character_panels = __commonJS({
       }
       return findings;
     }
-    function episodeCast(boardDir) {
+    function episodeCast2(boardDir) {
       const castFile = path48.join(boardDir, "cast.json");
       if (!fs30.existsSync(castFile)) return [];
       const value2 = JSON.parse(fs30.readFileSync(castFile, "utf8")).characters;
       return Array.isArray(value2) ? value2 : Object.entries(value2 || {}).map(([id5, entry3]) => ({ ...entry3, id: id5 }));
     }
-    function readPanelSheets(boardDir, ids2, requiredViews, cast = episodeCast(boardDir), optionalBody = false) {
+    function readPanelSheets(boardDir, ids2, requiredViews, cast = episodeCast2(boardDir), optionalBody = false) {
       return new Map(ids2.map((id5) => {
         const entry3 = cast.find((c) => c.id === id5);
         let folder;
@@ -103852,7 +103852,7 @@ var require_character_panels = __commonJS({
       return new Map([...readPanelSheets(boardDir, ids2, views)].map(([id5, sheet]) => [id5, sheet.paths]));
     }
     function videoPanels(boardDir, ids2) {
-      return readPanelSheets(boardDir, ids2, void 0, episodeCast(boardDir), true);
+      return readPanelSheets(boardDir, ids2, void 0, episodeCast2(boardDir), true);
     }
     var sheetViews = ["face", "front", "back"];
     function compositePath(boardDir, id5, { folder, paths: paths3 }, preview2) {
@@ -104089,7 +104089,7 @@ var require_character_panels = __commonJS({
       if (seedance2) {
         const people = lines.filter((line) => line.delivery === "on_screen" && line.tts?.trim()).map((line) => line.speaker);
         if (view?.subjectId && !view.subjectType) {
-          registry2 = episodeCast(boardDir);
+          registry2 = episodeCast2(boardDir);
           const named = Array.isArray(characters) ? characters.some((c) => c.id === view.subjectId) : Object.hasOwn(characters ?? {}, view.subjectId);
           if (named || registry2.some((c) => c.id === view.subjectId)) people.push(view.subjectId);
         }
@@ -104266,7 +104266,7 @@ var require_scene_cast = __commonJS({
           ...(scene.videoDirection?.openingPositions ?? []).map((row) => row.character)
         ]);
         for (const card of cards) {
-          for (const id5 of [...castIds(card.visual?.character ?? card.visual?.characters), ...castIds(card.visual?.bystanders)]) staged.add(id5);
+          for (const id5 of [...castIds2(card.visual?.character ?? card.visual?.characters), ...castIds2(card.visual?.bystanders)]) staged.add(id5);
           for (const item of [...card.timeline?.images ?? [], ...card.timeline?.openingPositions ?? [], ...card.visual?.video?.openingPositions ?? [], ...card.visual?.references ?? [], ...card.visual?.characterInputs ?? []])
             if (item.character) staged.add(item.character);
         }
@@ -104307,7 +104307,7 @@ var require_scene_cast = __commonJS({
         const first = cards[0], last = cards.at(-1);
         const opening = scene.frames?.start || first?.timeline?.images?.find((pin) => pin.role === "start")?.path || first?.visual?.frames?.start || first?.visual?.bg;
         const ending = scene.frames?.end || last?.timeline?.images?.find((pin) => pin.role === "end")?.path || last?.visual?.frames?.end;
-        const references = scene.speakerReferences?.length || visible || cards.some((card) => card.referenceImage && card.referenceImage !== opening || card.visual?.guideFrames?.some((frame2) => (frame2.required || frame2.cameraAnchor) && frame2.path && frame2.path !== opening && frame2.path !== ending) || card.visual?.frames?.mode === "reference" || card.visual?.characterInputs?.length || card.visual?.references?.some((ref) => ["both", "video"].includes(ref.use)) || card.timeline?.images?.some((pin) => ["face", "outfit", "prop", "location"].includes(pin.role)) || (scene.shotUnit || direction.stagedAction) && castIds(card.visual?.character ?? card.visual?.characters).length);
+        const references = scene.speakerReferences?.length || visible || cards.some((card) => card.referenceImage && card.referenceImage !== opening || card.visual?.guideFrames?.some((frame2) => (frame2.required || frame2.cameraAnchor) && frame2.path && frame2.path !== opening && frame2.path !== ending) || card.visual?.frames?.mode === "reference" || card.visual?.characterInputs?.length || card.visual?.references?.some((ref) => ["both", "video"].includes(ref.use)) || card.timeline?.images?.some((pin) => ["face", "outfit", "prop", "location"].includes(pin.role)) || (scene.shotUnit || direction.stagedAction) && castIds2(card.visual?.character ?? card.visual?.characters).length);
         const operation2 = selection.operation ?? (references ? "reference" : opening ? "image" : "text");
         return { speakers: [...new Set(lines.map((line) => line.speaker))], operation: operation2, mode: lines.length ? "generated" : "picture", external: false };
       }
@@ -104319,7 +104319,7 @@ var require_scene_cast = __commonJS({
         const opening = scene.frames?.start || first?.timeline?.images?.find((pin) => pin.role === "start")?.path || first?.visual?.frames?.start || first?.visual?.bg;
         const hasContinuation = Boolean(direction.continuation || cards.some((card) => card.visual?.video?.continuation));
         const hasMotionRefs = Boolean(direction.motionReferencePaths?.length || cards.some((card) => card.visual?.video?.motionReferencePaths?.length));
-        const references = hasMotionRefs || scene.speakerReferences?.length || lines.length > 0 || cards.some((card) => card.referenceImage && card.referenceImage !== opening || card.visual?.guideFrames?.some((frame2) => (frame2.required || frame2.cameraAnchor) && frame2.path && frame2.path !== opening) || card.visual?.frames?.mode === "reference" || card.visual?.characterInputs?.length || card.visual?.references?.some((ref) => ["both", "video"].includes(ref.use)) || card.timeline?.images?.some((pin) => ["face", "outfit", "prop", "location"].includes(pin.role)) || (scene.shotUnit || direction.stagedAction) && castIds(card.visual?.character ?? card.visual?.characters).length);
+        const references = hasMotionRefs || scene.speakerReferences?.length || lines.length > 0 || cards.some((card) => card.referenceImage && card.referenceImage !== opening || card.visual?.guideFrames?.some((frame2) => (frame2.required || frame2.cameraAnchor) && frame2.path && frame2.path !== opening) || card.visual?.frames?.mode === "reference" || card.visual?.characterInputs?.length || card.visual?.references?.some((ref) => ["both", "video"].includes(ref.use)) || card.timeline?.images?.some((pin) => ["face", "outfit", "prop", "location"].includes(pin.role)) || (scene.shotUnit || direction.stagedAction) && castIds2(card.visual?.character ?? card.visual?.characters).length);
         const operation2 = hasContinuation || selection.operation === "extend" ? "extend" : selection.operation === "reference" || references ? "reference" : selection.operation ?? (opening ? "image" : "text");
         const allSpeakers = [...new Set(lines.map((line) => line.speaker).filter(Boolean))];
         return { speakers: allSpeakers, operation: operation2, mode: lines.length ? "reference" : "picture", external: false };
@@ -104330,7 +104330,7 @@ var require_scene_cast = __commonJS({
       let operation = "image";
       if (mode === "conditioned") operation = "audio";
       else if (mode === "reference") operation = distilled && selection.operation !== "reference" ? "image" : "reference";
-      else if (mode === "picture" && selection.operation === "reference" && ["seedance", "mlx", "minimax", "heygen", "veo"].includes(selection.engine) && !scene.frames?.end && cards.some((card) => (castIds(card.visual?.character ?? card.visual?.characters).length || scene.croppedPrincipals?.length || card.visual?.characterInputs?.some((person) => person.character)) && (card.visual.frames?.mode === "reference" || scene.shotUnit && selection.engine !== "veo"))) operation = "reference";
+      else if (mode === "picture" && selection.operation === "reference" && ["seedance", "mlx", "minimax", "heygen", "veo"].includes(selection.engine) && !scene.frames?.end && cards.some((card) => (castIds2(card.visual?.character ?? card.visual?.characters).length || scene.croppedPrincipals?.length || card.visual?.characterInputs?.some((person) => person.character)) && (card.visual.frames?.mode === "reference" || scene.shotUnit && selection.engine !== "veo"))) operation = "reference";
       else if (mode === "picture" && direction.stagedAction && (selection.engine === "seedance" && !selection.operation || selection.operation === "reference" && ["seedance", "mlx", "minimax", "heygen", "veo"].includes(selection.engine))) operation = "reference";
       else if (mode === "generated" && selection.engine === "veo" && selection.operation === "reference") operation = "reference";
       if (selection.engine === "higgsfield" && mode !== "conditioned") operation = "reference";
@@ -104361,7 +104361,7 @@ var require_scene_cast = __commonJS({
         throw new Error("scene_render_voice_limit: " + label + " needs " + voices.size + " pinned voices; " + tool2 + " accepts " + limit2 + " per render. " + (scene?.videoDirection?.oneTake || cards.length === 1 ? "The authored one-take has no cut for a split." : "Split at an authored cut or revise this shot."));
       }
     }
-    var { castIds, personRoles, referenceOwners, sceneReferenceGroups, referenceConflict, MAX_SCENE_CHARACTER_IMAGES } = require_scene_references();
+    var { castIds: castIds2, personRoles, referenceOwners, sceneReferenceGroups, referenceConflict, MAX_SCENE_CHARACTER_IMAGES } = require_scene_references();
     var hostedPrincipalLimit = (engine2) => ["minimax", "heygen"].includes(engine2) ? 2 : Infinity;
     function hasPortraitFallback(error2, explicit, canonical5) {
       if (error2.absentManifest) return true;
@@ -104390,7 +104390,7 @@ var require_scene_cast = __commonJS({
       const namesVisibleCast = scene.videoDirection?.stagedAction || scene.shotUnit;
       if (namesVisibleCast && !audioRoute && !frameOnly && (ltx2 || engine2 === "higgsfield" || multiSubject)) {
         const leads = /* @__PURE__ */ new Set([
-          ...cards.flatMap((card) => castIds(card.visual?.character ?? card.visual?.characters)),
+          ...cards.flatMap((card) => castIds2(card.visual?.character ?? card.visual?.characters)),
           ...scene.croppedPrincipals ?? []
         ]);
         const reserved2 = /* @__PURE__ */ new Set([...speakers, ...declaredAll.map((ref) => ref.character)]);
@@ -104504,7 +104504,7 @@ var require_scene_cast = __commonJS({
       } else sceneCastIds = [];
       if (scene.referenceSplitFrom && ltx2 && scene.videoDirection && cards[0]) {
         const first = cards[0], needed = /* @__PURE__ */ new Set([
-          ...castIds(first.visual?.character ?? first.visual?.characters),
+          ...castIds2(first.visual?.character ?? first.visual?.characters),
           ...orderedSpeech(first).filter((line) => line.delivery === "on_screen" && line.tts?.trim()).map((line) => line.speaker)
         ]);
         const missing = [...needed].filter((id5) => !scene.videoDirection.openingPositions?.some((row) => row.character === id5));
@@ -104516,7 +104516,7 @@ var require_scene_cast = __commonJS({
       const members = cards.map((card, index) => {
         const visual = card.visual || {};
         const castSpecified = visual.character !== void 0 || visual.characters !== void 0;
-        const original = castIds(visual.character ?? visual.characters);
+        const original = castIds2(visual.character ?? visual.characters);
         const active2 = [...new Set(orderedSpeech(card).filter((line) => line.tts?.trim() && line.delivery !== "voiceover").map((line) => line.speaker))];
         const shotMarks = [...card.timeline?.openingPositions ?? [], ...visual.video?.openingPositions ?? []];
         const hasShotBlocking = castSpecified && shotMarks.length > 0;
@@ -104525,7 +104525,7 @@ var require_scene_cast = __commonJS({
         const localIds = /* @__PURE__ */ new Set([
           ...active2,
           ...visibleRefs,
-          ...castIds(visual.bystanders),
+          ...castIds2(visual.bystanders),
           ...shotMarks.filter((row) => row.images?.length || !hasShotBlocking && declaredRefs.some((ref) => ref.character === row.character)).map((row) => row.character),
           ...inheritedMarks.filter((row) => row.images?.length || declaredRefs.some((ref) => ref.character === row.character)).map((row) => row.character),
           ...(visual.characterInputs ?? []).map((input2) => input2.character),
@@ -104639,7 +104639,7 @@ var require_scene_cast = __commonJS({
       const lines = cards.flatMap(orderedSpeech).filter((line) => line.tts?.trim());
       const speakers = lines.filter((line) => nativeSpeech || line.delivery === "on_screen").map((line) => line.speaker);
       const outside = new Set(lines.filter((line) => line.delivery !== "on_screen").map((line) => line.speaker));
-      const named = new Set(cards.flatMap((card) => castIds(card.visual?.character ?? card.visual?.characters)));
+      const named = new Set(cards.flatMap((card) => castIds2(card.visual?.character ?? card.visual?.characters)));
       const originals = cards.map((card) => board.SCENES?.find((row) => row.id === card.id) ?? card);
       const cropped = [...scene?.croppedPrincipals ?? [], ...originals.flatMap((card) => (card.visual?.characterInputs ?? []).filter((input2) => input2.visibility === "hands_only").map((input2) => input2.character))];
       const selected = (scene?.speakerReferences ?? []).map((ref) => ref.character);
@@ -104705,7 +104705,7 @@ var require_scene_cast = __commonJS({
           const person = visual.characterInputs?.find((input2) => input2.character === id5);
           if (require_screen_layout().laterAppearance(source3, id5)) return true;
           if (detailOnly(source3) || person?.visibility === "hands_only" || Array.isArray(visual.locationFrame?.headed) && !visual.locationFrame.headed.includes(id5)) return false;
-          return person || castIds(visual.character ?? visual.characters).includes(id5) || castIds(visual.bystanders).includes(id5);
+          return person || castIds2(visual.character ?? visual.characters).includes(id5) || castIds2(visual.bystanders).includes(id5);
         });
         const identityOnly = !appearances.length && (cropped.includes(id5) || outside.has(id5) || named.has(id5));
         const pictures = canonicalReferences(boardDir, key, [id5], "video", {
@@ -107997,7 +107997,7 @@ var require_scene_parts = __commonJS({
         if (split) problems.push(split);
         return problems;
       }
-      const castIds = (value2) => [].concat(value2 || []).map((person) => typeof person === "string" ? person : person?.id).filter(Boolean);
+      const castIds2 = (value2) => [].concat(value2 || []).map((person) => typeof person === "string" ? person : person?.id).filter(Boolean);
       function localTimeline(timeline, offset, first) {
         if (!timeline) return;
         const shift = (rows2) => rows2.map((row) => ({ ...row, frame: row.frame - offset }));
@@ -108074,7 +108074,7 @@ var require_scene_parts = __commonJS({
           if (scene.videoDirection) {
             const dir = { ...scene.videoDirection };
             const marks = index ? first.timeline?.openingPositions ?? first.visual?.video?.openingPositions ?? [] : dir.openingPositions;
-            const staged = /* @__PURE__ */ new Set([...group.characters, ...castIds(first.visual?.bystanders)]);
+            const staged = /* @__PURE__ */ new Set([...group.characters, ...castIds2(first.visual?.bystanders)]);
             dir.openingPositions = (marks ?? []).filter((row) => staged.has(row.character));
             const interior = [];
             for (const pin of dir.keyframes ?? []) {
@@ -108120,7 +108120,7 @@ var require_scene_parts = __commonJS({
         const groups = parts.map((part) => {
           const members2 = copies.filter((card) => part.shotIds.includes(card.id));
           const speakers = members2.flatMap(orderedSpeech).filter((line) => line.tts?.trim()).map((line) => line.speaker);
-          const seen = members2.flatMap((card) => castIds(card.visual?.character ?? card.visual?.characters));
+          const seen = members2.flatMap((card) => castIds2(card.visual?.character ?? card.visual?.characters));
           return { shotIds: part.shotIds, characters: [...new Set([...speakers, ...seen].filter(Boolean))] };
         });
         const { parts: _parts, ...whole } = scene;
@@ -146793,12 +146793,12 @@ function composeHiggsfieldScene(episode, board, cards, direction, options) {
       throw new Error(
         "scene_split_required: keep each numbered shot of the approved scene in the Higgsfield prompt"
       );
-    const castIds = /* @__PURE__ */ new Set([
+    const castIds2 = /* @__PURE__ */ new Set([
       ...speakers.keys(),
       ...direction.openingPositions.map((row) => row.character),
       ...cards.flatMap((card) => requiredCharacters(card).map((person) => person.character))
     ]);
-    const promptCast = [...castIds].map((speaker) => ({
+    const promptCast = [...castIds2].map((speaker) => ({
       speaker,
       name: speakers.get(speaker)?.name || String(actors.find((person) => person.id === speaker)?.name || speaker)
     }));
@@ -147030,6 +147030,7 @@ var object6 = (value2) => value2 && typeof value2 === "object" && !Array.isArray
 var list = (value2) => Array.isArray(value2) ? value2 : [];
 var word2 = (value2) => typeof value2 === "string" ? value2.trim() : "";
 var ids = (value2) => (typeof value2 === "string" ? [value2] : list(value2)).map(word2).filter(Boolean);
+var castIds = (value2) => (typeof value2 === "string" ? [value2] : list(value2)).map((entry3) => typeof entry3 === "string" ? word2(entry3) : word2(object6(entry3).id)).filter(Boolean);
 var entries = (source3) => Array.isArray(source3) ? source3.map(object6) : Object.entries(object6(source3)).map(([id5, row]) => ({ ...object6(row), id: id5 }));
 var hash3 = (bytes) => createHash28("sha256").update(bytes).digest("hex");
 var MAX_BYTES = 64 * 1024 * 1024;
@@ -147134,16 +147135,18 @@ function flowInputs(files3, board, localBlocking = false) {
     }
     for (const m2 of card.moments ?? []) if (m2.pictureNeed === "required" && !textOnly.has(m2.id) && !inputs2.some((input2) => input2.role === "guide" && ids(input2.detail?.momentIds).includes(m2.id))) blockers.add("moment_image_unbound");
     const explicit = list(v.characterInputs).map(object6);
-    const shown = guides.flatMap((g) => [...ids(g.visibleSubjects), ...list(g.visibleRegions).map((r2) => word2(object6(r2).actor))]);
+    const shown = guides.flatMap((g) => [...ids(g.visibleSubjects), ...ids(g.visibleHands), ...list(g.visibleRegions).map((r2) => word2(object6(r2).actor))]);
+    const charRefs = list(v.references).map(object6).filter((r2) => r2.role === "character").map((r2) => word2(r2.character));
     const visible = new Set([
-      ...ids(v.character),
-      ...ids(v.characters),
-      ...ids(v.bystanders),
+      ...castIds(v.character),
+      ...castIds(v.characters),
+      ...castIds(v.bystanders),
+      ...ids(object6(v.locationFrame).headed),
       ...ids(card.characters).filter((id5) => !people.some((p) => p.id === id5 && p.voiceOnly)),
       ...(card.narration ?? []).filter((line) => line.delivery === "on_screen").map((line) => word2(line.speaker)),
       ...explicit.map((r2) => word2(r2.character)),
       ...shown.filter((id5) => people.some((p) => p.id === id5) || cast.some((p) => p.id === id5)),
-      ...refs.filter((r2) => r2.role === "character").map((r2) => word2(r2.character))
+      ...charRefs
     ].filter(Boolean));
     const voiceIds = new Set(speakers.filter(Boolean));
     for (const id5 of /* @__PURE__ */ new Set([...visible, ...voiceIds])) {
@@ -147371,6 +147374,87 @@ function sheetInventory(files3, board) {
   for (const row of entries(doc.locations)) place(word2(row.id), row, files3.directory);
   for (const row of entries(doc.props)) picture2(word2(row.id), "prop", word2(row.id) + ".image", row.imageUrl, files3.directory);
   return { pictures, voices, issues };
+}
+function episodeCast(files3, board, extraOwners = []) {
+  const doc = object6(board.SB_DOC);
+  const cast = entries(files3.optional("cast.json")?.characters);
+  const people = entries(doc.characters);
+  const known = new Set([...cast.map((c) => word2(c.id)), ...people.map((c) => word2(c.id))].filter(Boolean));
+  const owners = new Set(known);
+  for (const scene of board.STRUCTURE?.scenes ?? []) {
+    for (const id5 of ids(scene.speakers)) owners.add(id5);
+    for (const ref of list(scene.speakerReferences).map(object6)) {
+      const id5 = word2(ref.character);
+      if (id5) owners.add(id5);
+    }
+  }
+  for (const card of board.SCENES ?? []) {
+    const v = object6(card.visual);
+    const guides = list(v.guideFrames).map(object6);
+    const shown = guides.flatMap((g) => [...ids(g.visibleSubjects), ...ids(g.visibleHands), ...list(g.visibleRegions).map((r2) => word2(object6(r2).actor))]);
+    for (const id5 of [
+      ...castIds(v.character),
+      ...castIds(v.characters),
+      ...castIds(v.bystanders),
+      ...ids(object6(v.locationFrame).headed),
+      ...ids(card.characters),
+      ...(card.narration ?? []).map((line) => word2(line.speaker)),
+      ...list(v.characterInputs).map((r2) => word2(object6(r2).character)),
+      ...list(v.references).map(object6).filter((r2) => r2.role === "character").map((r2) => word2(r2.character)),
+      ...shown.filter((id6) => known.has(id6))
+    ]) if (id5) owners.add(id5);
+  }
+  for (const id5 of extraOwners) if (word2(id5)) owners.add(word2(id5));
+  const result2 = [];
+  for (const owner of owners) {
+    if ((people.find((c) => c.id === owner)?.voiceOnly ?? cast.find((c) => c.id === owner)?.voiceOnly) === true) continue;
+    const slot2 = owner + ".face";
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(owner)) {
+      result2.push({ owner, slot: slot2, problem: "invalid_character_id" });
+      continue;
+    }
+    const folder = join18(files3.channel, "assets/characters", owner);
+    let face2;
+    let panels;
+    try {
+      panels = object6(files3.optional(join18(folder, "panels.json"))?.panels);
+      const faceRec = object6(panels.face);
+      face2 = files3.inspect(files3.locate(word2(faceRec.file), folder));
+      if (!face2.path.startsWith("assets/characters/" + owner + "/") || !["png", "jpg", "webp"].includes(face2.kind) || word2(faceRec.sha256) && faceRec.sha256 !== face2.sha256) {
+        result2.push({ owner, slot: slot2, problem: "face_changed" });
+        continue;
+      }
+    } catch {
+      result2.push({ owner, slot: slot2, problem: "face_missing" });
+      continue;
+    }
+    let turnaround;
+    let problem;
+    try {
+      const pair = files3.optional(join18(folder, "flow-turnaround.json"));
+      if (pair) {
+        const viewHash = (view) => {
+          const rec = object6(panels[view]);
+          const file3 = word2(rec.file);
+          if (!file3) return void 0;
+          const inspected = files3.inspect(files3.locate(file3, folder));
+          if (!inspected.path.startsWith("assets/characters/" + owner + "/") || !["png", "jpg", "webp"].includes(inspected.kind) || word2(rec.sha256) && rec.sha256 !== inspected.sha256) return void 0;
+          return inspected.sha256;
+        };
+        const hashes = [face2.sha256, viewHash("front"), viewHash("back")];
+        if (pair.file === "flow-turnaround.png" && typeof pair.sha256 === "string" && pair.sha256 && hashes.every((h2, i2) => h2 && h2 === pair[["face", "front", "back"][i2]] && h2 !== pair.sha256)) {
+          const sheet = files3.inspect(files3.locate(pair.file, folder));
+          if (sheet.path.startsWith("assets/characters/" + owner + "/") && ["png", "jpg", "webp"].includes(sheet.kind) && sheet.sha256 === pair.sha256) {
+            turnaround = sheet.sha256;
+          } else problem = "turnaround_stale";
+        } else problem = "turnaround_stale";
+      }
+    } catch {
+      problem = "turnaround_stale";
+    }
+    result2.push({ owner, slot: slot2, face: face2.sha256, ...turnaround ? { turnaround } : {}, ...problem ? { problem } : {} });
+  }
+  return result2;
 }
 
 // src/video-routing.ts
@@ -148635,7 +148719,7 @@ function planPictureFiles(plan2) {
   return files3;
 }
 function bindShotCharacters(plan2, context2) {
-  const { castIds } = load15("../../skills/_shared/scene-references.js");
+  const { castIds: castIds2 } = load15("../../skills/_shared/scene-references.js");
   const { orderedSpeech } = load15("../../skills/storyboard/references/scene-direction.js");
   const originals = context2.board.SCENES;
   const files3 = planPictureFiles(plan2);
@@ -148681,8 +148765,8 @@ function bindShotCharacters(plan2, context2) {
     }
     const turns = speech.filter((line) => line.delivery === "on_screen" && line.speaker && line.tts?.trim());
     const cast = [
-      ...castIds(visual?.character ?? visual?.characters),
-      ...castIds(visual?.bystanders),
+      ...castIds2(visual?.character ?? visual?.characters),
+      ...castIds2(visual?.bystanders),
       ...requiredCharacters(card).map((person) => person.character)
     ];
     const marks = plan2.sceneRequest?.shots[index]?.openingPositions ?? (index === 0 ? context2.sceneDirection?.openingPositions : void 0);
@@ -160640,6 +160724,7 @@ function prepareFlow(args, localBlocking = false, legacy = false, replayTiming =
       aliases.set(entry3.alias, entry3);
     }
   }
+  const requiredCharacters2 = episodeCast(files3, board);
   return {
     engine: "google-flow",
     action: "inspect",
@@ -160651,6 +160736,7 @@ function prepareFlow(args, localBlocking = false, legacy = false, replayTiming =
     profile: null,
     savedSpeechEngine,
     images: [...aliases.values()],
+    requiredCharacters: requiredCharacters2,
     inspectionSha256: digest4([boardSha256, savedSpeechEngine, units]),
     requiredSound: { audioSource: "video", speechEngine: "none" },
     blockers: [
@@ -160659,9 +160745,17 @@ function prepareFlow(args, localBlocking = false, legacy = false, replayTiming =
       "rights_pending",
       "editor_unverified",
       "audio_instructions_unverified",
-      ...savedSpeechEngine === "none" ? [] : ["speech_engine_unverified"]
+      ...savedSpeechEngine === "none" ? [] : ["speech_engine_unverified"],
+      ...requiredCharacters2.length ? ["character_registration_required"] : []
     ],
-    requires: ["owner_route_exception", "private_project_binding", "transfer_consent", "verified_price", "generation_approval"],
+    requires: [
+      "owner_route_exception",
+      "private_project_binding",
+      ...requiredCharacters2.length ? ["character_registration"] : [],
+      "transfer_consent",
+      "verified_price",
+      "generation_approval"
+    ],
     pictureInputs: { frames: pictureInputs("google_flow_frames"), ingredients: pictureInputs("google_flow_ingredients") },
     fixtureOnly: { operation: "frames", fps: pilot.fps, seconds: 4, outputFps: 30 },
     units
@@ -160835,6 +160929,30 @@ function directory(root, ...parts) {
   }
   return dir;
 }
+function castRequirements(files3, state, board) {
+  let win = board;
+  if (!win) {
+    const file3 = path36.join(files3.directory, "scenes.js");
+    if (!fs25.existsSync(file3)) return [];
+    win = readBoard(file3, files3.read(file3)).win;
+  }
+  return episodeCast(files3, win).map((entry3) => {
+    const faceSynced = Boolean(entry3.face && uuid2.safeParse(state.assets[entry3.face]).success);
+    const turnaroundSynced = entry3.turnaround ? Boolean(uuid2.safeParse(state.assets[entry3.turnaround]).success) : void 0;
+    const character = !entry3.problem && entry3.face ? Object.values(state.characters ?? {}).find((c) => c.owner === entry3.owner && c.face === entry3.face && (!entry3.turnaround || c.turnaround === entry3.turnaround)) : void 0;
+    const registered = Boolean(character && uuid2.safeParse(character.id).success);
+    return {
+      owner: entry3.owner,
+      slot: entry3.slot,
+      ...entry3.face ? { face: entry3.face } : {},
+      faceSynced,
+      ...entry3.turnaround ? { turnaround: entry3.turnaround, turnaroundSynced } : {},
+      registered,
+      ...character ? { characterId: character.id, characterName: character.name } : {},
+      ...entry3.problem ? { problem: entry3.problem } : {}
+    };
+  });
+}
 function sheetPlan(files3, state) {
   const file3 = path36.join(files3.directory, "scenes.js");
   const { win, sha256: boardSha256 } = readBoard(file3, files3.read(file3));
@@ -160850,10 +160968,14 @@ function sheetPlan(files3, state) {
   const items = [...map.values()];
   check2(new Set(items.map((i2) => i2.name)).size === items.length, "alias_collision");
   const binding = state.binding;
+  const requiredCharacters2 = castRequirements(files3, state, win);
+  const pendingCharacters = requiredCharacters2.filter((c) => !c.registered).map((c) => c.owner);
   return {
     manifest: routingHash({ episode: files3.base, binding, boardSha256, sheets }),
     items,
     characters: Object.values(state.characters ?? {}),
+    requiredCharacters: requiredCharacters2,
+    pendingCharacters,
     voices: sheets.voices,
     issues: sheets.issues,
     destination: binding ? { project: binding.project, name: binding.name } : null
@@ -160887,30 +161009,30 @@ function manifest(input2, binding, state, replay) {
   }
   const all = [...images.values()], first = report.units[0];
   const registrations = all.flatMap((asset2) => asset2.uses.map((u) => u.role === "reference" ? { ...u, role: references.get(u.slot) ?? u.role } : u).filter((u) => ["face", "outfit", "background", "prop"].includes(u.role)).map(({ owner, role: role2, slot: slot2 }) => ({ owner, role: role2, slot: slot2, sha256: asset2.sha256, id: asset2.id })));
-  const offscreen = voices.filter((v) => !registrations.some((r2) => r2.owner === v.owner && r2.role === "face"));
-  if (offscreen.length) {
-    const files3 = localSources(episode);
-    const { win } = readBoard(path36.join(files3.directory, "scenes.js"), files3.read("scenes.js"));
-    const people = entries(win.SB_DOC?.characters);
-    const cast = entries(files3.optional("cast.json")?.characters);
-    for (const { owner } of offscreen) {
-      if ((people.find((c) => c.id === owner)?.voiceOnly ?? cast.find((c) => c.id === owner)?.voiceOnly) === true) continue;
-      const folder = path36.join(files3.channel, "assets/characters", owner);
-      try {
-        const panels = files3.optional(path36.join(folder, "panels.json"))?.panels;
-        const face2 = files3.inspect(files3.locate(panels?.face?.file ?? "", folder));
-        check2(face2.path.startsWith("assets/characters/" + owner + "/") && (!panels?.face?.sha256 || panels.face.sha256 === face2.sha256), "face_changed");
-        registrations.push({ owner, role: "face", slot: owner + ".face", sha256: face2.sha256, id: state.assets[face2.sha256] });
-      } catch {
-        failures.add("character_required:" + owner);
-      }
+  const files3 = localSources(episode);
+  const { win } = readBoard(path36.join(files3.directory, "scenes.js"), files3.read("scenes.js"));
+  const castEntries = episodeCast(files3, win, voices.map((v) => v.owner));
+  const problemOwners = new Set(castEntries.filter((e2) => e2.problem).map((e2) => e2.owner));
+  const turnaroundByOwner = /* @__PURE__ */ new Map();
+  for (const entry3 of castEntries) {
+    if (entry3.problem) {
+      failures.add("character_required:" + entry3.owner);
+      continue;
+    }
+    if (entry3.face && !registrations.some((r2) => r2.owner === entry3.owner && r2.role === "face"))
+      registrations.push({ owner: entry3.owner, role: "face", slot: entry3.slot, sha256: entry3.face, id: state.assets[entry3.face] });
+    if (entry3.turnaround) {
+      turnaroundByOwner.set(entry3.owner, entry3.turnaround);
+      if (!registrations.some((r2) => r2.owner === entry3.owner && r2.slot === entry3.owner + ".turnaround"))
+        registrations.push({ owner: entry3.owner, role: "outfit", slot: entry3.owner + ".turnaround", sha256: entry3.turnaround, id: state.assets[entry3.turnaround] });
     }
   }
   const required2 = registrations.map((r2) => {
-    const character = r2.role === "face" ? Object.values(state.characters ?? {}).find((c) => c.owner === r2.owner && c.face === r2.sha256) : void 0;
+    const turnaround = r2.role === "face" ? turnaroundByOwner.get(r2.owner) : void 0;
+    const character = r2.role === "face" && !problemOwners.has(r2.owner) ? Object.values(state.characters ?? {}).find((c) => c.owner === r2.owner && c.face === r2.sha256 && (!turnaround || c.turnaround === turnaround)) : void 0;
     if (!uuid2.safeParse(r2.id).success) failures.add("registration_required:" + r2.role + ":" + r2.slot);
     if (r2.role === "face" && !uuid2.safeParse(character?.id).success) failures.add("character_required:" + r2.owner);
-    return { ...r2, characterId: character?.id };
+    return { ...r2, characterId: character?.id, ...character ? { characterName: character.name } : {} };
   });
   let items = all;
   const embedded = [];
@@ -161181,14 +161303,19 @@ async function flowSession(raw, drive = runEgo) {
     const save3 = () => atomicJson(file3, state);
     const jobs = Object.values(state.jobs);
     const spent = jobs.filter((j) => j.phase !== "draft" && j.phase !== "not_sent").reduce((sum, j) => sum + j.proof.credits, 0);
-    if (input2.action === "status") return {
-      project: state.binding?.name,
-      projectId: state.binding?.project,
-      stopped: fs25.existsSync(stop),
-      assets: Object.keys(state.assets).length,
-      creditsCommitted: spent,
-      jobs: jobs.filter((j) => j.episode === episode && (!input2.requestId || input2.requestId === j.requestId)).map(publicJob)
-    };
+    if (input2.action === "status") {
+      const pendingCharacters = castRequirements(files3, state).filter((c) => !c.registered).map((c) => c.owner);
+      return {
+        project: state.binding?.name,
+        projectId: state.binding?.project,
+        stopped: fs25.existsSync(stop),
+        assets: Object.keys(state.assets).length,
+        characters: Object.keys(state.characters ?? {}).length,
+        pendingCharacters,
+        creditsCommitted: spent,
+        jobs: jobs.filter((j) => j.episode === episode && (!input2.requestId || input2.requestId === j.requestId)).map(publicJob)
+      };
+    }
     if (input2.action === "resume") {
       if (fs25.existsSync(stop)) fs25.unlinkSync(stop);
       return { stopped: false };
@@ -161203,7 +161330,8 @@ async function flowSession(raw, drive = runEgo) {
       state.characters = {};
       state.motionSeconds = {};
       save3();
-      return { name: binding2.name, project: binding2.project, bound: true };
+      const pendingCharacters = castRequirements(files3, state).filter((c) => !c.registered).map((c) => c.owner);
+      return { name: binding2.name, project: binding2.project, bound: true, pendingCharacters };
     }
     const binding = state.binding;
     check2(binding, "binding_required");
@@ -161257,6 +161385,10 @@ async function flowSession(raw, drive = runEgo) {
         check2(!input2.sheets || !input2.sceneNo && !input2.part, "sheet_scope");
         const plan4 = input2.sheets ? sheetPlan(files3, state) : manifest(input2, binding, state);
         check2(plan4.manifest === input2.manifest, "manifest_changed");
+        if (!input2.sheets) {
+          const missing = plan4.blockers.filter((b) => b.startsWith("character_required:"));
+          check2(!missing.length, "blocked: " + missing.join(", "));
+        }
         check2(new Set(input2.images).size === input2.images.length && input2.images.every((id5) => plan4.items.some((i2) => i2.sha256 === id5)), "asset_scope");
         const stageDir = directory(root, "staging");
         const outcomes = [];
@@ -161295,7 +161427,14 @@ async function flowSession(raw, drive = runEgo) {
       const plan3 = manifest(input2, binding, state);
       check2(!state.jobs[input2.requestId], "request_id_used");
       verifyPlan(plan3, input2);
-      const proof = external_exports.object({ credits: external_exports.number().int().nonnegative().safe(), before: external_exports.array(external_exports.union([uuid2, hex])), readback: hex }).strict().parse(await call2("draft", { ...plan3.settings, items: plan3.items, prompt: plan3.prompt, resume: input2.resumeDraft }));
+      const requiredCharacters3 = [...new Set(plan3.registrations.filter((r2) => r2.role === "face" && r2.characterName).map((r2) => r2.characterName))];
+      const proof = external_exports.object({ credits: external_exports.number().int().nonnegative().safe(), before: external_exports.array(external_exports.union([uuid2, hex])), readback: hex }).strict().parse(await call2("draft", {
+        ...plan3.settings,
+        items: plan3.items,
+        prompt: plan3.prompt,
+        resume: input2.resumeDraft,
+        ...requiredCharacters3.length ? { requiredCharacters: requiredCharacters3 } : {}
+      }));
       const now = Date.now();
       const attempt = { sceneNo: plan3.sceneNo, part: plan3.part, sourceShotIds: plan3.sourceShotIds, sourceBeatKeys: plan3.sourceBeatKeys };
       const draft = {
@@ -161325,7 +161464,15 @@ async function flowSession(raw, drive = runEgo) {
     const recover2 = input2.action === "observe" || input2.action === "download";
     const plan2 = recover2 ? recoverPlan(job.source, binding, state, job.manifest) : manifest(job.source, binding, state);
     if (recover2) check2(plan2.manifest === job.manifest, "manifest_changed");
-    const payload = { ...plan2.settings, items: plan2.items, prompt: plan2.prompt, approved: job.proof, resultId: job.resultId };
+    const requiredCharacters2 = input2.action === "generate" ? [...new Set(plan2.registrations.filter((r2) => r2.role === "face" && r2.characterName).map((r2) => r2.characterName))] : [];
+    const payload = {
+      ...plan2.settings,
+      items: plan2.items,
+      prompt: plan2.prompt,
+      approved: job.proof,
+      resultId: job.resultId,
+      ...requiredCharacters2.length ? { requiredCharacters: requiredCharacters2 } : {}
+    };
     if (input2.action === "download") {
       check2(job.phase === "candidate" && job.resultId === input2.resultId, "result_unconfirmed");
       verifyPlan(plan2, job.source, true);
@@ -171793,14 +171940,14 @@ TOOLS.push(
   {
     name: "flow_session",
     title: "Manage an explicitly approved Google Flow project and take",
-    description: "Only on explicit authorization for the direct Google Flow route. Use the user-selected Ego Lite profile and one dedicated agent space. Inspect sheets locally. Create, bind or replace one project per channel. Check balance. Sync approved picture and silent motion MP4 hashes with images. Motion requires Ingredients and matching duration. Before drafting, check diff.registrations. Sync each required background, prop and character image, including embedded sheets. Register each named character with its synced face and optional turnaround. Repeat diff. Generate one take with confirmDirect, confirmCharge, planId, maxCredits and maxTotalCredits. Or batch approved entries with stable request IDs, manifests and caps. No purchases. Observe, download, status, stop or resume. Never retry an uncertain dispatch. Close only when the user accepts losing the full quote. Use video_status select_take on the returned selectionPlanId after review. Voice samples stay local. For native speech provide approved voiceDirections per speaker and sample hash. Exact voice matching is unavailable. Use openingContains only for verified sheet hashes already depicted in Start.",
+    description: "Only on explicit authorization for the direct Google Flow route. Use the user-selected Ego Lite profile and one dedicated agent space. Character registration is mandatory first: after bind or create, inspect sheets (requiredCharacters and pendingCharacters), sync each non-voiceOnly episode character face (and current turnaround when present) with sheets:true, and register every required character with character before any Flow image generation, shot sync, draft, video generation, batch, or direct editor work. Shot sync, draft, generate and batch refuse while any episode character is unregistered, even on characterless shots or Frames mode. Inspect sheets locally. Create, bind or replace one project per channel. Check balance. Sync approved picture and silent motion MP4 hashes with images. Motion requires Ingredients and matching duration. Check diff.registrations and sync any missing background or prop sheets before drafting. Repeat diff. Generate one take with confirmDirect, confirmCharge, planId, maxCredits and maxTotalCredits. Or batch approved entries with stable request IDs, manifests and caps. No purchases. Observe, download, status, stop or resume. Never retry an uncertain dispatch. Close only when the user accepts losing the full quote. Use video_status select_take on the returned selectionPlanId after review. Voice samples stay local. For native speech provide approved voiceDirections per speaker and sample hash. Exact voice matching is unavailable. Use openingContains only for verified sheet hashes already depicted in Start.",
     inputSchema: zodToJsonSchema(flowToolSchema, { $refStrategy: "none" }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }
   },
   {
     name: "flow_prepare",
     title: "Inspect a storyboard for Google Flow",
-    description: "Preview Google Flow locally. Inspect one saved shot or part, a scene or all episode units. Reports ordered images, local voice pins, native lines, draft prompt, timing and blockers. No browser, upload, remote quote, approval, model change or generation. A preview cannot be executed.",
+    description: "Preview Google Flow locally. Inspect one saved shot or part, a scene or all episode units. Reports ordered images, requiredCharacters that must be registered in Flow first, local voice pins, native lines, draft prompt, timing and blockers. No browser, upload, remote quote, approval, model change or generation. A preview cannot be executed.",
     inputSchema: { type: "object", additionalProperties: false, required: ["action", "episode"], properties: {
       action: { type: "string", enum: ["inspect"] },
       episode: { type: "string", description: "Absolute episode directory under the channel episodes folder." },

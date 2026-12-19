@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { basename, isAbsolute, join } from 'node:path';
 import { z } from 'zod';
-import { flowInputs, localSources } from './flow-inputs.js';
+import { episodeCast, flowInputs, localSources } from './flow-inputs.js';
 import { bindScenePrompt, boardCameraDirections, readBoard } from './storyboard.js';
 import { actionDraftIssue, checkContinuousPrompt, checkOrderedStates, checkShotRun, guideHeading, orderedStates, shotComposition } from './shot-composition.js';
 import { promptSpans } from './scene-prompt.js';
@@ -343,13 +343,17 @@ export function prepareFlow(args, localBlocking = false, legacy = false, replayT
                 aliases.set(entry.alias, entry);
             }
         }
+    const requiredCharacters = episodeCast(files, board);
     return { engine: 'google-flow', action: 'inspect', channel: basename(files.channel), boardSha256,
         executable: false, videoSubmitted: false, quote: null, profile: null,
-        savedSpeechEngine, images: [...aliases.values()], inspectionSha256: digest([boardSha256, savedSpeechEngine, units]),
+        savedSpeechEngine, images: [...aliases.values()], requiredCharacters, inspectionSha256: digest([boardSha256, savedSpeechEngine, units]),
         requiredSound: { audioSource: 'video', speechEngine: 'none' },
         blockers: ['policy_blocked', 'account_unqualified', 'rights_pending', 'editor_unverified', 'audio_instructions_unverified',
-            ...(savedSpeechEngine === 'none' ? [] : ['speech_engine_unverified'])],
-        requires: ['owner_route_exception', 'private_project_binding', 'transfer_consent', 'verified_price', 'generation_approval'],
+            ...(savedSpeechEngine === 'none' ? [] : ['speech_engine_unverified']),
+            ...(requiredCharacters.length ? ['character_registration_required'] : [])],
+        requires: ['owner_route_exception', 'private_project_binding',
+            ...(requiredCharacters.length ? ['character_registration'] : []),
+            'transfer_consent', 'verified_price', 'generation_approval'],
         pictureInputs: { frames: pictureInputs('google_flow_frames'), ingredients: pictureInputs('google_flow_ingredients') },
         fixtureOnly: { operation: 'frames', fps: pilot.fps, seconds: 4, outputFps: 30 }, units };
 }
