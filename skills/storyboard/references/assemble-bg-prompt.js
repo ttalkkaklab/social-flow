@@ -341,6 +341,40 @@ function frameOptions(scene, frame = 'start') {
         .filter(clause => !/^(?:faces?|facing|view(?:ed)? from|seen from) (?:the )?(?:camera|front|back|behind)[.!;]?$/i.test(clause.trim())).join(' ') } : {}) };
 }
 
+// The image sees one instant of a continuous move. Keep the route, later subject
+// and emotional explanation in the camera review.
+function imageOptions(card, mark, focus, lensMm) {
+  const start = !mark || mark.cameraAnchor === 'start' || mark.triggers?.includes('opening');
+  const end = mark?.cameraAnchor === 'end';
+  const options = start ? frameOptions(card) : {omitFraming:true, camera:{}};
+  const row = mark || card.visual?.guideFrames?.find(g=>g.triggers?.includes('opening') || g.cameraAnchor==='start');
+  const plan = require('./scene-direction.js').plannedCamera(undefined,card);
+  const camera = {...options.camera};
+  if (lensMm) camera.lensMm = lensMm;
+  if (start && plan) {
+    camera.movement = plan.value;
+    camera.speed = plan.route?.amplitude==='micro' ? 'very slight' : plan.speed;
+    delete camera.target;
+  }
+  const rack = require('./film-techniques.js').selected(card).find(t=>t.entry?.fields.focus==='rack');
+  if (rack) {
+    options.techniques = options.techniques?.filter(t=>t.id!==rack.id);
+    if (end && rack.to) focus ??= rack.to;
+  }
+  if (focus) options.depth = Array.isArray(focus) ? {mode:'deep',planes:focus} : {mode:'shallow',focus};
+  if (options.depth) {
+    const {reason, ...depth} = options.depth;
+    options.depth = depth;
+  }
+  const framing = row?.framing;
+  const crop = framing && [framing.subjectId, framing.position, framing.size].filter(Boolean).join(' ');
+  const bounds = !start && end && card.shot?.landing?.crop;
+  const terms = [...(options.framingTerms || [])];
+  if (crop) terms.push('Frame at this instant: '+crop);
+  if (bounds) terms.push('Landing crop: '+bounds);
+  return {...options,camera,framingTerms:terms};
+}
+
 function cameraSourceInstructions(opts) {
   const cam = opts.camera || {}, end = opts.frame === 'end', parts = [];
   const view = require('./shot-view.js').checked(cam.view);
@@ -844,4 +878,4 @@ function main(argv) {
 
 if (require.main === module) main(process.argv.slice(2));
 
-module.exports = { assemble, frameSizeWords, frameOptions, clipAssemble, styleSentences, bannedHits, negDirectiveHits, timingHits, hangulHits, lockMissing, spaceSentence, SIZE_WORDS, SIZE_WORDS_OBJECT, ANGLE_WORDS, BANNED, NEG_RE, NEG_OK };
+module.exports = { assemble, frameSizeWords, frameOptions, imageOptions, clipAssemble, styleSentences, bannedHits, negDirectiveHits, timingHits, hangulHits, lockMissing, spaceSentence, SIZE_WORDS, SIZE_WORDS_OBJECT, ANGLE_WORDS, BANNED, NEG_RE, NEG_OK };

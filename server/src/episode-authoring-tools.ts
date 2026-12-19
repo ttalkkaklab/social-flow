@@ -186,6 +186,10 @@ function writePrompts(input: z.infer<typeof promptWrite>) {
   const {status, files} = authoringGuard(dirname(dir), win);
   if (status.tracked && status.stage !== 'prompts') throw new Error('authoring_out_of_order: complete the directed storyboard before writing prompts');
   if (input.expectedBoardRevision !== status.boardRevision) throw new Error('head_moved: reread the directed storyboard');
+  const reviewBoard: Board = {
+    ...win,
+    SCENES: (win.SCENES ?? []).map(c => ({ ...c, ...(c.videoDirection ? { videoDirection: { ...c.videoDirection } } : {}) })),
+  };
   const scenes = win.STRUCTURE?.scenes ?? [];
   const shotOwned = shotVideo().isShotVideo(win);
   patchImageDrafts(win.SCENES ?? [], scenes, input.imagePromptDrafts ?? [], shotOwned);
@@ -221,7 +225,9 @@ function writePrompts(input: z.infer<typeof promptWrite>) {
     if (shot?.scene === undefined) throw new Error('camera_review_scene_missing: place shot ' + draft.id + ' in a scene');
     reviewedScenes.push(shot.scene);
   }
-  requireSceneCameraReviews(input.episode,win,reviewedScenes,files);
+  // Check camera review against the persisted directed board before the newly written prompt text.
+  // For azimuth shots, writing the prompt makes the newly saved board stale until re-reviewed.
+  requireSceneCameraReviews(input.episode,reviewBoard,reviewedScenes,files);
   const source = serializeBoard(win, header);
   const temporary = file + '.' + randomUUID() + '.tmp';
   // The editorial revision includes story text on legacy boards too. Compare every source under the document lock.

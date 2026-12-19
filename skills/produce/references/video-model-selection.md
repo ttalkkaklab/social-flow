@@ -277,11 +277,8 @@ price.
 
 Each generated cut may choose its own supported model and resolution (user directive
 2026-09-13). `PRODUCTION.videoModel` records the episode default or `model: 'mixed'`;
-it does not constrain every cut to one model. A 3D previz is optional. On `seedance_img2video`
-use `frame_and_prompt`: edit the source still from the previz first frame and carry the camera
-and blocking in the prompt. Omit reference image/audio arrays; the ordinary image-to-video route
-takes `visual.bg`. On `seedance_reference`, `reference_video` sends the previz clip and bills
-input plus output seconds.
+it does not constrain every cut to one model. Use the finished `visual.bg` picture as
+the opening on `seedance_img2video`. Keep all Blender movies local.
 Model input limits, supported resolutions, price rows and approved budgets still apply.
 
 Store the selection fields beside the prompt: `visual.video` for motion backgrounds,
@@ -291,7 +288,7 @@ Store the selection fields beside the prompt: `visual.video` for motion backgrou
 | Field | Contract |
 |---|---|
 | `engine` | `seedance` for this route; other cuts take the saved engine |
-| `modelPurpose` | `standard` (default), `complex-motion`, `reference`, `fixed-voice`, or `previz` (the 3D previz clip as `Video 1` — storyboard `blender-previz.md` §6; every generated_video cut on the Seedance route) |
+| `modelPurpose` | `standard` (default), `complex-motion`, `reference` or `fixed-voice` |
 | `modelReason` | Optional explanation of the action or reference requirement |
 | `realFaceInput` | Set true when the shot includes a portrait. Use sheet images for faces and reviewed asset URIs for portrait videos. Ordinary props, fitting panels and motion references keep their original roles |
 | `referenceImagePaths` | Planned character/product panel paths, in prompt reference order; one source frame is not a reference set |
@@ -299,13 +296,13 @@ Store the selection fields beside the prompt: `visual.video` for motion backgrou
 | `referenceVideoPaths`, `referenceVideoUrls` | Local storyboard paths and public URLs or library assets. Inputs count toward the video rate. |
 | `referenceVideoTaskIds` | Eligible completed same-account Seedance originals. Each receives a video slot after local videos and URLs and counts toward the video-input price. Bind the actor’s `faceTaskId` and `faceReviewPath` to a passed cast continuity review when that original supplies the face. |
 | `omniReferenceTaskType` | 2.5 and Flash accept `auto`, `reference`, `edit`, or `extend`. Editing keeps the input duration. |
-| `previz` | `{ renderer, clip, firstFrame, sha256, fps, seconds, camera: { movement }, handoff?, actors?, blend? }` with `modelPurpose:"previz"` — the clip rendered at the billed length, `referenceImagePaths[0]` the source still, no end frame; billed as input + output seconds on the `…-video` price rows. On `engine:"host"` the same record carries `handoff:"frame_and_prompt"` and none of the Seedance fields |
+| `previz` | Local review metadata only. It contributes no video input or billed seconds. |
 | `model` | Optional exact model ID; omit to use the purpose-based selection. An explicit override must pass the same capability checks |
 | `resolution` | The saved resolution for this model (720p allowed, CLAUDE.md 2026-09-12); the final canvas scales the source |
 
 For a photoreal portrait, keep its authored framing and register the corresponding character sheet. A managed face reference needs an active registration on the selected account before approval. Read the returned stage and asset status before retrying.
 
-Use each Seedance row’s `generation` object to review the forecast. Call `video_plan` with the episode, scene number and request ID. The managed planner reads the prompt, selected model, character panels, voice samples and previz from the storyboard. Compare its actual image, video and audio slots to the authored direction before approval. Set `maxCostUsd` when the user has specified a cap. Set the duration from the complete scene clock.
+Use each Seedance row’s `generation` object to review the forecast. Call `video_plan` with the episode, scene number and request ID. The managed planner reads the prompt, selected model, character panels, and voice samples from the storyboard. Compare its actual image, video and audio slots to the authored direction before approval. Set `maxCostUsd` when the user has specified a cap. Set the duration from the complete scene clock.
 
 The forecast bills the model's minimum duration and rounds fractional used seconds up;
 a 3-second scene therefore pays for 4 seconds. It rejects overlong scenes. Changing
@@ -328,7 +325,7 @@ Reference/voice requirements cannot be dropped just to fit the cap.
 | **A character speaks on screen**, timbre from a pinned sample | `astra_genai_msr` (at most two referenced characters; sample optional) · `seedance_reference` on 2.x with `generateAudio:true` · `fasth3_omni_reference` locally. `video_plan` maps pinned samples to their actual reference indices ([voice-continuity.md](voice-continuity.md)) |
 | **The finished TTS WAV must drive the mouth** | `astra_genai_audio2video` · `astra_audio2video` · `astra_genai_desktop_audio2video` (the supplied lane) |
 | **A non-speaking cut** — narration over the picture, mood, place | Any adapter: `astra_genai_img2video`, `seedance_img2video`, `astra_img2video` … (b-roll carries no narration — produce rule 9) |
-| **Motion background** (`visual.video` — the builder discards the sound) | The saved model with `generateAudio: false`; on Seedance, `seedance_reference` with an optional previz as `referenceVideoPaths` (§Seedance per-cut selection) or `seedance_img2video` with a `frame_and_prompt` previz |
+| **Motion background** (`visual.video`) | Use the finished shot picture and the saved model. Keep all dialogue in the native soundtrack. |
 | **b-roll slot** (produce absolute rule 9 uses the clip's own sound) | The saved model with its audio on; a b-roll whose characters speak takes the voice-lane rows above |
 | Source contains a **live-action person** | LTX can use the source image. With Seedance 2.x, use a reviewed portrait in the person's verified ModelArk group. For an original photoreal fictional character, use the virtual portrait library. |
 | You must **reproduce the composition** of a source picture | First/last frames (`sourceImagePath`+`lastImagePath`), not reference images. References carry look and style, not composition |

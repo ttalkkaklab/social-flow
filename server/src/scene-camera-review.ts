@@ -1,10 +1,12 @@
-import { sizeAdvice } from './shot-size.js';
+import { directingFromIntent, emotionShiftAdvice, insertDetailAdvice, sizeAdvice } from './shot-size.js';
+import { compareShotDirection, effectiveShotDirection, sameCameraSetup, sameIntentMeaning, validIntentMeaning, type ShotDirectionSnapshot } from './viewer-intent.js';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, fstatSync, mkdirSync, openSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { z } from 'zod';
 import { replaceBoardFile, routingHash } from './routing-files.js';
+import {imageProjection} from './shot-image-direction.js';
 import { pictureOpening, sceneImageDirection, startImageBasis } from './shot-image-basis.js';
 import { placedJoinAudio } from './opening-review.js';
 import type { Board, Scene, Shot } from './storyboard.js';
@@ -24,16 +26,56 @@ export const cameraAssessment = z.object({
 }).strict();
 type Review = z.infer<typeof cameraAssessment>;
 const pictureEvidence = z.record(z.object({path:text, sha256:z.string().nullable()}));
+const shotDirectionSnapshotSchema = z.object({
+  feel: z.string().optional(),
+  info: z.string().optional(),
+  size: z.string().optional(),
+  angle: z.string(),
+  cameraTechnique: z.string().optional(),
+  cameraTarget: z.string().optional(),
+  cameraPath: z.string().optional(),
+  cameraEnd: z.string().optional(),
+  depthMode: z.string().optional(),
+  focusTarget: z.string().optional(),
+  rackFocus: z.string().optional(),
+  viewMode: z.string().optional(),
+  viewSubject: z.string().optional(),
+  viewSubjectId: z.string().optional(),
+  viewViewerId: z.string().optional(),
+  azimuth: z.number().optional(),
+  landing: z.string().optional(),
+  cutRole: z.string().optional(),
+}).strict();
 const receiptSchema = cameraAssessment.extend({
   directionRevision:z.string().optional(), pictures:pictureEvidence.optional(),
+  shotDirections:z.record(shotDirectionSnapshotSchema).optional(),
+  approvedBaseline:z.record(shotDirectionSnapshotSchema).optional(),
   version:z.literal(1), sceneNo:z.number().int().positive(), revision:z.string().regex(/^[a-f0-9]{64}$/), reviewedAt:z.string(),
   correctedRevision:z.string().regex(/^[a-f0-9]{64}$/).optional(),
 });
-function receiptAt(episode:string, sceneNo:number) {
+const MAX_EVIDENCE_BYTES = 64 * 1024 * 1024;
+function readBoundedBytes(file:string, confineRoot?:string): Buffer | null {
+  if (confineRoot) {
+    const root = realpathSync.native(confineRoot);
+    let real: string;
+    try { real = realpathSync.native(file); }
+    catch (err) { if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null; throw err; }
+    if (!real.startsWith(root + sep)) throw new Error('camera_review_evidence_outside_channel: ' + file);
+    const fd = openSync(real, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    try {
+      const st = fstatSync(fd);
+      if (!st.isFile() || st.size > MAX_EVIDENCE_BYTES) throw new Error('camera_review_evidence_invalid: ' + file);
+      return readFileSync(fd);
+    } finally { closeSync(fd); }
+  }
+  const st = statSync(file, {throwIfNoEntry:false});
+  if (!st?.isFile()) return null;
+  return readFileSync(file);
+}
+function receiptAt(episode:string, sceneNo:number, confineRoot?:string) {
   const file = join(episode,'.work','scene-camera-reviews',sceneNo + '.json');
-  let raw:Buffer;
-  try { raw = readFileSync(file); }
-  catch (err) { if ((err as NodeJS.ErrnoException).code === 'ENOENT') return {file,hash:null,record:null}; throw err; }
+  const raw = readBoundedBytes(file, confineRoot);
+  if (raw === null) return {file,hash:null,record:null};
   const record = receiptSchema.parse(JSON.parse(raw.toString('utf8')));
   if (record.sceneNo !== sceneNo) throw new Error('camera_review_invalid: unexpected scene in ' + file);
   return {file,hash:createHash('sha256').update(raw).digest('hex'),record};
@@ -174,15 +216,16 @@ function missingCameraDecisions(coverage:ReturnType<typeof cameraCoverage>, revi
 
 // Bind the compositions a reviewer could inspect. Newly generated pictures can fill empty
 // slots; replacing or removing an already reviewed picture requires another review.
-function registeredPictures(episode:string, scene:Scene|undefined, cards:Shot[], nextOpening?:Shot, nextScene?:Scene) {
+function registeredPictures(episode:string, scene:Scene|undefined, cards:Shot[], nextOpening?:Shot, nextScene?:Scene, confineRoot?:string) {
   const pictures:z.infer<typeof pictureEvidence> = {};
   const digests = new Map<string,string|null>();
   function add(slot:string, path:unknown) {
     if (typeof path !== 'string' || !path) return;
+    if (confineRoot && /^(?:[a-z]+:|\/\/)/i.test(path)) throw new Error('camera_review_evidence_outside_channel: ' + path);
     const file = resolve(episode,'storyboard',path);
     if (!digests.has(file)) {
-      const stat = statSync(file,{throwIfNoEntry:false});
-      digests.set(file,stat?.isFile() ? createHash('sha256').update(readFileSync(file)).digest('hex') : null);
+      const bytes = readBoundedBytes(file, confineRoot);
+      digests.set(file, bytes ? createHash('sha256').update(bytes).digest('hex') : null);
     }
     pictures[slot] = {path,sha256:digests.get(file)!};
   }
@@ -219,7 +262,15 @@ function registeredPictures(episode:string, scene:Scene|undefined, cards:Shot[],
   return pictures;
 }
 
-export function cameraReviewPacket(episode:string, board:Board, sceneNo:number) {
+function sceneDirectionSnapshots(scene:Scene|undefined, cards:Shot[]): Record<string, ShotDirectionSnapshot> {
+  const entries: Record<string, ShotDirectionSnapshot> = {};
+  cards.forEach((card, i) => {
+    entries[card.id ?? 'shot-' + (i + 1)] = effectiveShotDirection(scene, card);
+  });
+  return entries;
+}
+
+export function cameraReviewPacket(episode:string, board:Board, sceneNo:number, confineRoot?:string) {
   const scene = board.STRUCTURE?.scenes?.find(s => s.no === sceneNo);
   const cards = (board.SCENES ?? []).filter(s => s.scene === sceneNo);
   if (!cards.length) throw new Error('camera_review_scene_missing: no shots in scene ' + sceneNo);
@@ -244,24 +295,52 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number) 
       const end = part.videoDirection?.referenceContinuity?.closingReference;
       return end ? [[i,end]] : [];
     }) : [])]);
-  const {record} = receiptAt(episode,sceneNo);
+  const {record} = receiptAt(episode,sceneNo,confineRoot);
   const coverage = cameraCoverage(board,scene,cards);
-  const pictures = registeredPictures(episode,scene,cards,nextOpening,nextScene);
+  const pictures = registeredPictures(episode,scene,cards,nextOpening,nextScene,confineRoot);
   const advice:string[] = [];
   if (notes.invalid) advice.push('observed_read_stale: recover the unreadable scene playback notes before marking the clip.');
   const moments = load('../../skills/storyboard/references/shot-moments.js');
   const views = load('../../skills/storyboard/references/shot-view.js');
-  for (const card of cards) {
+  const isV2 = moments.composed(board) as boolean;
+  const currentDirections = sceneDirectionSnapshots(scene, cards);
+  const baseline = record?.approvedBaseline ?? record?.shotDirections;
+  const directionChanges: Record<string, { changes: string[]; regressions: string[] }> = {};
+  for (const [idx, card] of cards.entries()) {
+    const id = card.id ?? 'shot-' + (idx + 1);
     const depth = card.shot?.depth;
-    const mode = scene?.render?.mode ?? card.shot?.render?.mode;
-    if ((mode === 'generated_video' || mode === 'still_camera') && (card.shot?.feel || card.shot?.info) && !depth) {
-      advice.push('camera_depth_unset: '+card.id+' needs a sharp subject or planes that support its viewer response and discovery order.');
+    const mode = scene?.render?.mode ?? card.shot?.render?.mode ?? 'generated_video';
+    const photographic = !['broll', 'outro'].includes(card.type ?? '') && (mode === 'generated_video' || mode === 'still_camera');
+    if (photographic && (card.shot?.feel || card.shot?.info) && !depth) {
+      advice.push('camera_depth_unset: '+id+' needs a sharp subject or planes that support its viewer response and discovery order.');
     }
-    if ((mode === 'generated_video' || mode === 'still_camera') && (card.shot?.feel || card.shot?.info) && !card.shot?.angle) {
-      advice.push('camera_angle_unset: '+card.id+' needs an authored camera angle (eye, low, high, dutch, overhead or ground) that serves its viewer response and discovery order.');
+    if (photographic && (card.shot?.feel || card.shot?.info) && !card.shot?.angle) {
+      advice.push('camera_angle_unset: '+id+' needs an authored camera angle (eye, low, high, dutch, overhead or ground) that serves its viewer response and discovery order.');
     }
-    if (scene && moments.composed(board) && card.moments?.length) {
-      for (const message of sizeAdvice(card)) advice.push('shot_size_intent: '+card.id+' '+message);
+    if (photographic && (card.shot?.feel || card.shot?.info)) {
+      for (const message of sizeAdvice(card)) advice.push('shot_size_intent: '+id+' '+message);
+      for (const message of emotionShiftAdvice(card, isV2)) advice.push('emotion_shift_cut_review: '+id+' '+message);
+      for (const message of insertDetailAdvice(card, isV2)) advice.push('insert_cut_review: '+id+' '+message);
+    }
+    if (baseline?.[id]) {
+      const diff = compareShotDirection(baseline[id], currentDirections[id]);
+      if (diff.changes.length) {
+        directionChanges[id] = diff;
+        if (sameIntentMeaning(baseline[id], currentDirections[id]) && diff.regressions.length) {
+          advice.push(`camera_emotion_regression: ${id} changed direction while feel/info stayed unchanged (${diff.regressions.join('; ')}). Confirm emotional staging was not flattened.`);
+        }
+      }
+    }
+    if (idx > 0 && photographic) {
+      const prevId = cards[idx - 1].id ?? 'shot-' + idx;
+      const prevSnap = currentDirections[prevId];
+      const currSnap = currentDirections[id];
+      if (prevSnap && currSnap && validIntentMeaning(prevSnap) && validIntentMeaning(currSnap) &&
+          !sameIntentMeaning(prevSnap, currSnap) && sameCameraSetup(prevSnap, currSnap)) {
+        advice.push(`camera_setup_repeated_review: ${prevId} and ${id} have distinct feel/info but share identical camera staging (${currSnap.size}, ${currSnap.angle}, ${currSnap.cameraTechnique ?? 'static'}). Verify continuity edits did not erase emotional contrast.`);
+      }
+    }
+    if (scene && isV2 && card.moments?.length) {
       const planned = moments.attentionIssues(scene,card,(board.STORY as {language?:string}).language);
       const observed = observedReadIssues(join(episode,'storyboard'),card,notes.shots[card.id ?? ''],planned);
       for (const issue of [...planned,...landingIssues(card),...observed]) {
@@ -304,11 +383,17 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number) 
   const status = !record ? 'missing' : stale ? 'stale' : record.verdict;
   const shotVideoRules = load('../../skills/storyboard/references/shot-video.js') as {isShotVideo(board:unknown):boolean; callCard(card:unknown):unknown};
   const shotCard = (card:Shot) => shotVideoRules.isShotVideo(board) ? shotVideoRules.callCard(card) : card;
-  const shots = cards.map((s,i) => ({
+  const shots = cards.map((s,i) => {
+    const hint = directingFromIntent(s.shot, s.moments?.[0]?.visible);
+    return {
     id:s.id ?? 'shot-' + (i+1), action:s.summary ?? s.title, camera:s.visual?.camera, framing:s.shot?.size,
     coverage:s.shot?.coverage, authoredPrompt:s.videoDirection?.prompt,
     feel:s.shot?.feel, info:s.shot?.info, why:s.shot?.why, angle:s.shot?.angle, observedReads:notes.shots[s.id ?? ''],
+    ...(hint ? {directingHint:hint} : {}),
     arrangement:s.shot?.arrangement, cutRole:s.shot?.cutRole, landing:s.shot?.landing,
+    cast:contract.castOf(s), bystanders:s.visual?.bystanders, expressions:s.visual?.expression,
+    imageMarks:s.visual?.guideFrames?.map((row,i)=>({guideFrame:i+1,picture:row.picture,
+      direction:row.imageDirection, ...imageProjection(s,row)})),
     ...(s.shot?.depth ? {depth:s.shot.depth} : {}),
     // A reader sees what the take will read: on a shot-video board a shot's call takes its action from its states.
     ...(s.moments ? {moments:s.moments, boundaryBefore:s.boundaryBefore, duration:s.duration, edit:s.edit} : {}),
@@ -319,8 +404,11 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number) 
     ...(s.shot?.cameraWork ? {cameraWork:s.shot.cameraWork} : {}), ...(s.duration ? {seconds:s.duration} : {}),
     design:s.shot?.videoDesign, guideFrames:s.visual?.guideFrames, opening:(s.visual?.frames as {start?:string}|undefined)?.start,
     transition:s.timeline?.transitionCue ?? s.transitionCue ?? s.timeline?.transition, edit:s.edit,
-  }));
-  return {sceneNo, revision, directionRevision, pictures, status, cameraCoverage:coverage, ...(advice.length ? {advice} : {}), sceneEdit:edit, sceneEditFindings:edit ? contract.sceneEditFindings([edit]) : [], scene:{place:scene?.place, event:scene?.event, turn:scene?.turn,
+  };});
+  return {sceneNo, revision, directionRevision, pictures, status, cameraCoverage:coverage,
+    ...(advice.length ? {advice} : {}),
+    ...(Object.keys(directionChanges).length ? {directionChanges} : {}),
+    sceneEdit:edit, sceneEditFindings:edit ? contract.sceneEditFindings([edit]) : [], scene:{place:scene?.place, event:scene?.event, turn:scene?.turn,
     emotion:scene?.videoDirection?.emotion,
     direction:scene?.directionDefaults, exit:scene?.exitTransition, pictures:scene?.pictureBeats,
     parts:scene ? [scene,...scene.parts ?? []].map(p=>({from:'from' in p ? p.from : shots[0].id,
@@ -398,8 +486,18 @@ export function recordSceneCameraReview(episode:string, board:Board, sceneNo:num
   const resolves = review.verdict === 'ready' && previous.record?.verdict === 'needs_changes';
   if (resolves && !review.corrections)
     throw new Error('camera_review_resolution_required: describe the correction verified against the previous findings');
-  const record = {version:1,sceneNo,revision:packet.revision,directionRevision:packet.directionRevision,pictures:packet.pictures,reviewedAt:new Date().toISOString(),...review,
-    ...(resolves ? {correctedRevision:previous.record!.revision} : {})};
+  const sceneObj = board.STRUCTURE?.scenes?.find(s => s.no === sceneNo);
+  const sceneCards = (board.SCENES ?? []).filter(s => s.scene === sceneNo);
+  const shotDirections = sceneDirectionSnapshots(sceneObj, sceneCards);
+  const approvedBaseline = review.verdict === 'ready'
+    ? shotDirections
+    : previous.record?.approvedBaseline ?? (previous.record?.verdict === 'ready' ? previous.record.shotDirections : undefined);
+  const record = receiptSchema.parse({
+    version:1,sceneNo,revision:packet.revision,directionRevision:packet.directionRevision,pictures:packet.pictures,
+    shotDirections, ...(approvedBaseline ? {approvedBaseline} : {}),
+    reviewedAt:new Date().toISOString(),...review,
+    ...(resolves ? {correctedRevision:previous.record!.revision} : {}),
+  });
   const directory = join(episode,'storyboard'), file = join(directory,'scenes.js');
   const observed = Object.fromEntries(Object.values(packet.pictures).map(p => [resolve(directory,p.path),p.sha256]));
   mkdirSync(dirname(previous.file),{recursive:true});
@@ -410,6 +508,38 @@ export function recordSceneCameraReview(episode:string, board:Board, sceneNo:num
       [file]:expectedFileHash ?? createHash('sha256').update(readFileSync(file)).digest('hex')});
   } finally { rmSync(temporary,{force:true}); }
   return record;
+}
+
+export interface SceneCameraReadiness {
+  sceneNo: number;
+  status: 'ready' | 'missing' | 'stale' | 'needs_changes' | 'invalid';
+  revision: string | null;
+  reason?: string;
+  evidenceFiles: Record<string, string | null>;
+}
+
+/** Confined, bounded readiness check for production gates (never crashes recovery or escapes channel). */
+export function evaluateSceneCameraReadiness(episode:string, board:Board, sceneNo:number, confineRoot?:string): SceneCameraReadiness {
+  const receiptFile = join(episode,'.work','scene-camera-reviews',sceneNo + '.json');
+  const evidenceFiles: Record<string, string | null> = {};
+  try {
+    const before = receiptAt(episode, sceneNo, confineRoot);
+    const notes = playbackNotes().receipt(join(episode,'storyboard'), sceneNo);
+    const packet = cameraReviewPacket(episode, board, sceneNo, confineRoot);
+    evidenceFiles[before.file] = before.hash;
+    evidenceFiles[notes.file] = notes.hash;
+    const scenesFile = join(episode,'storyboard','scenes.js');
+    const scenesBytes = readBoundedBytes(scenesFile, confineRoot);
+    evidenceFiles[scenesFile] = scenesBytes ? createHash('sha256').update(scenesBytes).digest('hex') : null;
+    for (const picture of Object.values(before.record?.pictures ?? {})) {
+      const picPath = resolve(episode,'storyboard',picture.path);
+      evidenceFiles[picPath] = picture.sha256;
+    }
+    return {sceneNo, status: packet.status as SceneCameraReadiness['status'], revision: packet.revision, evidenceFiles};
+  } catch (error) {
+    evidenceFiles[receiptFile] = null;
+    return {sceneNo, status: 'invalid', revision: null, reason: (error as Error).message, evidenceFiles};
+  }
 }
 
 /** Check the same receipt again under the board writer's compare-and-replace lock. */

@@ -137,38 +137,27 @@ test('the astra lane routes to our LTX box, takes no Seedance field, and an unkn
     /only applies to Seedance/);
 });
 
-test('a previz cut rides the reference route as Video 1 and bills input + output seconds', () => {
-  const previz = { renderer: 'blender', clip: 'previz/s4.mp4', firstFrame: 'previz/s4-f0001.png', sha256: 'a'.repeat(64), fps: 24, seconds: 5, camera: { movement: 'arc shot' } };
-  const base = { engine: 'seedance', modelPurpose: 'previz', modelReason: 'The orbit must end on the sentence',
-    realFaceInput: false, referenceImagePaths: ['images/scene-4.png', 'characters/porter/body.png'], previz };
-  const shot = { type: 'cover', duration: 5, visual: { bg: 'images/scene-4.png', video: { prompt: 'x', ...base } } };
-  const plan = scenePlan(shot);
-  assert.equal(plan.tool, 'seedance_reference');
-  assert.equal(plan.model, 'dreamina-seedance-2-0-260128');
-  assert.deepEqual(plan.referenceVideoPaths, ['previz/s4.mp4']);
-  assert.equal(plan.priceKey, 'seedance.2-0-video.1080p');
-  assert.equal(plan.billedSeconds, 10);
-  assert.equal(priceOf('seedance_reference', { model: plan.model, resolution: plan.resolution, durationSeconds: plan.durationSeconds,
-    referenceVideoUrls: ['https://host/previz.mp4'] }).key, plan.priceKey);
-  // The clip is rendered at the billed length — a 4.2 s cut bills 5 s, so a 5 s previz fits and a 4 s one is refused.
-  assert.equal(scenePlan({ ...shot, duration: 4.2 }).billedSeconds, 10);
-  assert.throws(() => scenePlan({ ...shot, visual: { ...shot.visual, video: { ...shot.visual.video, previz: { ...previz, seconds: 4 } } } }), /must equal the billed length/);
-  // Image 1 is the source still; the reference lane carries no end frame; the field needs its purpose.
-  assert.throws(() => scenePlan({ ...shot, visual: { ...shot.visual, video: { ...shot.visual.video, referenceImagePaths: ['characters/porter/body.png'] } } }), /referenceImagePaths\[0\]/);
-  assert.throws(() => scenePlan({ ...shot, visual: { ...shot.visual, video: { ...shot.visual.video, lastImagePath: 'images/scene-4-end.png' } } }), /no end frame/);
-  assert.throws(() => scenePlan({ ...shot, visual: { ...shot.visual, video: { ...shot.visual.video, modelPurpose: 'reference' } } }), /modelPurpose:"previz"/);
-  assert.throws(() => scenePlan({ ...shot, visual: { ...shot.visual, video: { ...shot.visual.video, previz: { ...previz, fps: 23.976 } } } }), /24–60/);
-  for (const clip of ['/abs/s4.mp4', '../s4.mp4', 'previz/../../x.mp4'])
-    assert.throws(() => scenePlan({ ...shot, visual: { ...shot.visual, video: { ...shot.visual.video, previz: { ...previz, clip } } } }), /no absolute path, no \.\./);
-  // More than nine reference images escalates to 2.5, whose with-video rows are priced too.
-  const many = scenePlan({ ...shot, visual: { ...shot.visual, video: { ...shot.visual.video,
-    referenceImagePaths: ['images/scene-4.png', ...Array(10).fill('characters/porter/body.png')] } } });
-  assert.equal(many.model, 'dreamina-seedance-2-5-260628');
-  assert.equal(many.priceKey, 'seedance.2-5-video.1080p');
-  assert.equal(many.billedSeconds, 10);
-  // A previz belongs to a motion background only — the checkers and the approval page read visual.video.previz.
-  assert.throws(() => scenePlan({ type: 'quote', duration: 6, visual: { bg: 'images/scene-4.png', clip: { ...base, prompt: 'x',
-    previz: { ...previz, seconds: 6 } } } }), /motion-background/);
+test('a local preview never supplies Video 1 or changes the video price', () => {
+  const previz = { renderer: 'blender', clip: 'previz/s4.mp4', firstFrame: 'previz/s4-f0001.png', handoff:'reference_video', seconds: 5 };
+  const video = { engine:'seedance', modelPurpose:'previz', realFaceInput:false, prompt:'Follow the porter.' };
+  const plan = extra => scenePlan({type:'cover',duration:5,visual:{bg:'images/scene-4.png',video:{...video,...extra}}});
+  assert.deepEqual(plan({previz}),plan({}));
+  assert.throws(()=>plan({previz,referenceVideoPaths:[previz.clip]}),/previz_local_only/);
+  const {assertGenerationMedia}=require('../../skills/_shared/video-selection.js');
+  const board={SB_DOC:{stagingAnimatics:{1:{parts:[{clip:'review.mp4',sha256:'partHash'}]}}}};
+  assert.throws(()=>assertGenerationMedia(board,'/board',{video:'/board/review.mp4'}),/previz_local_only/);
+  assert.throws(()=>assertGenerationMedia(board,'/board',{}, {'/board/copy.mp4':'partHash'}),/previz_local_only/);
+  assert.throws(()=>assertGenerationMedia(board,'/board',{prompt:'Use Video 1, a 3D clay-model previz.'}),/previz_local_only/);
+  assert.doesNotThrow(()=>assertGenerationMedia(board,'/board',{sourceVideoPath:'footage/animatic-interview.mp4'}));
+  assert.equal(plan({previz}).tool,'seedance_img2video');
+  const stills=plan({previz,referenceImagePaths:['characters/porter/body.png']});
+  assert.equal(stills.tool,'seedance_reference');
+  assert.equal(stills.referenceVideoPaths,undefined);
+  assert.equal(stills.priceKey,'seedance.2-0.1080p');
+  assert.equal(stills.billedSeconds,undefined);
+  const footage=plan({previz,referenceVideoPaths:['footage/walk.mp4']});
+  assert.deepEqual(footage.referenceVideoPaths,['footage/walk.mp4']);
+  assert.equal(footage.priceKey,'seedance.2-0-video.1080p');
 });
 
 test('the episode cost comparison prices hosted LTX and Veo from the saved selection and shot overrides', () => {

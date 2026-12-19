@@ -673,14 +673,9 @@ the price.
   model come from `.social-flow/models.json` (`production.previzRenderer`, `models.video`),
   recorded as `PRODUCTION.previz` / `PRODUCTION.videoModel` with `selection.kind: "standing"`;
   the growth plan's `autoproduce:` `previz_renderer` / `video_model` fields are optional
-  overrides. A previz is optional (2026-10-18): useful when the model takes a reference clip,
-  advice otherwise, and no checker refuses a cut without one. `hook_video` stays off unless
-  the channel policy enables it, and the opening is then a still with a camera move. When a
-  generated hook is planned: optionally render the three.js previz (`previz-template.html` →
-  `render-motion-slide.mjs --previz`), edit the cover still from its first frame, and call
-  `seedance_reference` with the previz as `referenceVideoPaths`, the scene request compiled by `video_plan`, `generateAudio: false`, the cover's `duration` (4–8 s; input plus output seconds are
-  billed on the `…-video` rows — 2.0 mini 720p ≈ $0.54 for a 6 s cut, 2.0 1080p ≈ $2.74). The
-  builder keeps only the video track and composes the narration separately, without subtitle overlays. No `ARK_API_KEY` means no hook video.
+  overrides. `hook_video` stays off unless the channel policy enables it.
+  Use the finished cover image for a generated hook. Never generate or upload
+  preview movies during unattended production. Save the chosen result to
   `.work/motion/motion-i0.mp4`. This is the one slot the baseline pays for
   (cost-tiers §economy baseline).
 - **Opening b-roll (only when escalated)** — an existing clip, including a Veo clip an old

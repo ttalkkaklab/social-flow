@@ -9,6 +9,7 @@ const generated = (scene:Scene|undefined, card:Shot):boolean =>
   loadIntentContract('../../skills/storyboard/references/shot-video.js').isGeneratedShot(scene,card) &&
   !loadIntentContract('../../skills/storyboard/references/render-routing.js').suppliedFootage(card);
 const clean = (value:unknown) => typeof value==='string' ? value.normalize('NFC').toLowerCase().replace(/[\s\p{P}]+/gu,'') : '';
+const trimText = (value:unknown):string|undefined => typeof value==='string' && value.trim() ? value.trim() : undefined;
 const usable = (s:string) => !!s && !/^(?:tbd|todo|none|null|na|미정|없음|placeholder|unknown|test|\d+)$/.test(s);
 export function intentKey(card:Shot,scene?:Scene) {
   const {feel,info}=card.shot ?? {};
@@ -87,4 +88,219 @@ export function saveIntents(before:Board,after:Board) {
   }
   if (!errors.length) for (const [card,plan] of changes) card.shot=plan;
   return errors;
+}
+
+// ── Shared effective-direction projection & emotional regression detection ──
+
+export interface ShotDirectionSnapshot {
+  feel?: string;
+  info?: string;
+  size?: string;
+  angle: string;
+  cameraTechnique?: string;
+  cameraTarget?: string;
+  cameraPath?: string;
+  cameraEnd?: string;
+  depthMode?: string;
+  focusTarget?: string;
+  rackFocus?: string;
+  viewMode?: string;
+  viewSubject?: string;
+  viewSubjectId?: string;
+  viewViewerId?: string;
+  azimuth?: number;
+  landing?: string;
+  cutRole?: string;
+}
+
+const SCALE_ORDER: Record<string, number> = {
+  els: 0, ls: 1, ws: 1, fs: 2, mfs: 3, ms: 4, mcu: 5, cu: 6, choker: 7, ecu: 8,
+};
+const EXPRESSIVE_ANGLES = new Set(['high', 'low', 'dutch', 'overhead', 'ground']);
+const isStaticCamera = (technique?: string) => !technique ||
+  technique === 'camera.static' || /^(?:static|fixed|locked(?:[- ]off)?|hold)$/i.test(technique.trim());
+
+export function effectiveShotDirection(scene: Scene | undefined, card: Shot): ShotDirectionSnapshot {
+  const dir = loadIntentContract('../../skills/storyboard/references/scene-direction.js') as {
+    framing(c: Shot): { size: string; angle: string; viewpoint: string; cutRole: string };
+    plannedCamera(s: Scene | undefined, c: Shot): { id?: string; value?: string; route?: { target?: string; path?: string; end?: string } } | undefined;
+  };
+  const plan = card.shot;
+  const frame = dir.framing(card);
+  const stillCamera = (plan?.render?.mode === 'still_camera' ? plan.render.camera : undefined) as { effect?: string } | undefined;
+  const planned = dir.plannedCamera(scene, card);
+  const rawMove = stillCamera?.effect
+    ?? planned?.id
+    ?? (plan?.cameraWork as { technique?: string } | undefined)?.technique
+    ?? trimText((card.visual?.camera as { movement?: string } | undefined)?.movement);
+  const route = planned?.route ?? (plan?.cameraWork as { target?: string; path?: string; end?: string } | undefined);
+  const depth = plan?.depth as { mode?: string; focus?: string; planes?: string[] } | undefined;
+  const focusParts = [
+    trimText(depth?.focus),
+    ...(Array.isArray(depth?.planes) ? depth.planes.map(trimText).filter((p): p is string => Boolean(p)) : []),
+  ].filter((v): v is string => Boolean(v));
+  const rack = (plan?.techniques ?? []).find(t => t.id === 'camera.rack-focus') as { from?: string; to?: string } | undefined;
+  const rackFocus = rack ? [trimText(rack.from), trimText(rack.to)].filter(Boolean).join(' -> ') || 'rack-focus' : undefined;
+  const view = card.visual?.camera?.view as { mode?: string; subject?: string; subjectId?: string; viewerId?: string } | undefined;
+  const landing = plan?.landing ? [trimText(plan.landing.subject), trimText(plan.landing.crop)].filter(Boolean).join(' / ') || undefined : undefined;
+  const snapshot: ShotDirectionSnapshot = {
+    ...(trimText(plan?.feel) ? { feel: trimText(plan?.feel) } : {}),
+    ...(trimText(plan?.info) ? { info: trimText(plan?.info) } : {}),
+    ...(trimText(frame.size || plan?.size) ? { size: trimText(frame.size || plan?.size) } : {}),
+    angle: trimText(frame.angle || plan?.angle) ?? 'unset',
+    ...(trimText(rawMove) ? { cameraTechnique: trimText(rawMove) } : {}),
+    ...(trimText(route?.target) ? { cameraTarget: trimText(route?.target) } : {}),
+    ...(trimText(route?.path) ? { cameraPath: trimText(route?.path) } : {}),
+    ...(trimText(route?.end) ? { cameraEnd: trimText(route?.end) } : {}),
+    ...(trimText(depth?.mode) ? { depthMode: trimText(depth?.mode) } : {}),
+    ...(focusParts.length ? { focusTarget: focusParts.join(' | ') } : {}),
+    ...(rackFocus ? { rackFocus } : {}),
+    ...(trimText(view?.mode || frame.viewpoint) ? { viewMode: trimText(view?.mode || frame.viewpoint) } : {}),
+    ...(trimText(view?.subject) ? { viewSubject: trimText(view?.subject) } : {}),
+    ...(trimText(view?.subjectId) ? { viewSubjectId: trimText(view?.subjectId) } : {}),
+    ...(trimText(view?.viewerId) ? { viewViewerId: trimText(view?.viewerId) } : {}),
+    ...(typeof plan?.coverage?.azimuth === 'number' ? { azimuth: plan.coverage.azimuth } : {}),
+    ...(landing ? { landing } : {}),
+    ...(trimText(frame.cutRole || plan?.cutRole) ? { cutRole: trimText(frame.cutRole || plan?.cutRole) } : {}),
+  };
+  return snapshot;
+}
+
+export function validIntentMeaning(snap: ShotDirectionSnapshot): boolean {
+  return usable(clean(snap.feel)) && usable(clean(snap.info));
+}
+
+export function sameIntentMeaning(a: ShotDirectionSnapshot, b: ShotDirectionSnapshot): boolean {
+  if (!validIntentMeaning(a) || !validIntentMeaning(b)) return false;
+  return clean(a.feel) === clean(b.feel) && clean(a.info) === clean(b.info);
+}
+
+export function sameCameraSetup(a: ShotDirectionSnapshot, b: ShotDirectionSnapshot): boolean {
+  if (!a.size || !b.size || a.size !== b.size) return false;
+  if (a.angle !== b.angle) return false;
+  if (clean(a.cameraTechnique) !== clean(b.cameraTechnique)) return false;
+  // Symmetrical reverse OTS (different subjectId/viewerId) or distinct viewpoints are NOT copied setups.
+  if (clean(a.viewMode) !== clean(b.viewMode)) return false;
+  if ((a.viewSubjectId || b.viewSubjectId) && a.viewSubjectId !== b.viewSubjectId) return false;
+  if ((a.viewViewerId || b.viewViewerId) && a.viewViewerId !== b.viewViewerId) return false;
+  if (a.azimuth !== undefined && b.azimuth !== undefined && a.azimuth !== b.azimuth) return false;
+  return true;
+}
+
+export function compareShotDirection(before: ShotDirectionSnapshot, after: ShotDirectionSnapshot): {
+  changes: string[];
+  regressions: string[];
+} {
+  const changes: string[] = [];
+  const regressions: string[] = [];
+  if (before.size !== after.size) {
+    changes.push(`size: ${before.size ?? 'unset'} -> ${after.size ?? 'unset'}`);
+    const prevRank = before.size ? SCALE_ORDER[before.size] : undefined;
+    const nextRank = after.size ? SCALE_ORDER[after.size] : undefined;
+    if (prevRank !== undefined && nextRank !== undefined && prevRank >= SCALE_ORDER.mcu && nextRank < prevRank) {
+      regressions.push(`size widened (${before.size} -> ${after.size})`);
+    }
+  }
+  if (before.angle !== after.angle) {
+    changes.push(`angle: ${before.angle} -> ${after.angle}`);
+    if (EXPRESSIVE_ANGLES.has(before.angle) && (after.angle === 'eye' || after.angle === 'unset')) {
+      regressions.push(`angle flattened (${before.angle} -> ${after.angle})`);
+    }
+  }
+  if (clean(before.cameraTechnique) !== clean(after.cameraTechnique)) {
+    changes.push(`camera: ${before.cameraTechnique ?? 'unset'} -> ${after.cameraTechnique ?? 'unset'}`);
+    if (!isStaticCamera(before.cameraTechnique) && isStaticCamera(after.cameraTechnique)) {
+      regressions.push(`movement flattened (${before.cameraTechnique} -> ${after.cameraTechnique ?? 'static'})`);
+    }
+  } else if (!isStaticCamera(before.cameraTechnique)) {
+    if (clean(before.cameraTarget) !== clean(after.cameraTarget) && before.cameraTarget) {
+      changes.push(`camera target: ${before.cameraTarget} -> ${after.cameraTarget ?? 'unset'}`);
+      regressions.push(`camera target changed (${before.cameraTarget} -> ${after.cameraTarget ?? 'unset'})`);
+    }
+    if (clean(before.cameraEnd) !== clean(after.cameraEnd) && before.cameraEnd) {
+      changes.push(`camera end: ${before.cameraEnd} -> ${after.cameraEnd ?? 'unset'}`);
+    }
+  }
+  if (before.depthMode !== after.depthMode) {
+    changes.push(`depth: ${before.depthMode ?? 'unset'} -> ${after.depthMode ?? 'unset'}`);
+  }
+  if (clean(before.focusTarget) !== clean(after.focusTarget) && before.focusTarget) {
+    changes.push(`focus: ${before.focusTarget} -> ${after.focusTarget ?? 'unset'}`);
+    regressions.push(`focus target changed (${before.focusTarget} -> ${after.focusTarget ?? 'unset'})`);
+  }
+  if (before.rackFocus && !after.rackFocus) {
+    changes.push(`rack-focus removed (${before.rackFocus})`);
+    regressions.push(`rack-focus removed (${before.rackFocus})`);
+  }
+  if (clean(before.viewMode) !== clean(after.viewMode)) {
+    changes.push(`view: ${before.viewMode ?? 'unset'} -> ${after.viewMode ?? 'unset'}`);
+  }
+  if (before.cutRole !== after.cutRole) {
+    changes.push(`cutRole: ${before.cutRole ?? 'none'} -> ${after.cutRole ?? 'none'}`);
+  }
+  return { changes, regressions };
+}
+
+export function directionRegressionWarnings(before: Board, after: Board): Array<{
+  level: 'warn';
+  code: string;
+  where: string;
+  what: string;
+}> {
+  const warnings: Array<{ level: 'warn'; code: string; where: string; what: string }> = [];
+  const oldScenes = new Map((before.STRUCTURE?.scenes ?? []).map(s => [s.no, s]));
+  const priorCards = new Map((before.SCENES ?? []).map(c => [c.id, c]));
+  const changedShotIds = new Set<string>();
+  const currentSnaps = new Map<string, ShotDirectionSnapshot>();
+
+  for (const scene of after.STRUCTURE?.scenes ?? []) {
+    const oldScene = oldScenes.get(scene.no);
+    const cards = (after.SCENES ?? []).filter(c => c.scene === scene.no && generated(scene, c));
+    for (const card of cards) {
+      if (!card.id) continue;
+      const now = effectiveShotDirection(scene, card);
+      currentSnaps.set(card.id, now);
+      const old = priorCards.get(card.id);
+      if (!old) continue;
+      const prev = effectiveShotDirection(oldScene ?? oldScenes.get(old.scene ?? -1), old);
+      const { changes, regressions } = compareShotDirection(prev, now);
+      if (changes.length) changedShotIds.add(card.id);
+      if (sameIntentMeaning(prev, now) && regressions.length) {
+        warnings.push({
+          level: 'warn',
+          code: 'direction_emotion_regression',
+          where: card.id,
+          what: `direction_emotion_regression: ${card.id} changed direction while feel/info stayed unchanged (${regressions.join('; ')}). Verify emotional staging was not flattened while fixing continuity and re-run scene_camera_review.`,
+        });
+      }
+    }
+    // Detect newly converged setups between adjacent shots with distinct viewer intent (whichever neighbor changed).
+    for (let i = 1; i < cards.length; i++) {
+      const left = cards[i - 1], right = cards[i];
+      if (!left.id || !right.id) continue;
+      if (!changedShotIds.has(left.id) && !changedShotIds.has(right.id)) continue;
+      const leftSnap = currentSnaps.get(left.id)!;
+      const rightSnap = currentSnaps.get(right.id)!;
+      if (!validIntentMeaning(leftSnap) || !validIntentMeaning(rightSnap)) continue;
+      if (sameIntentMeaning(leftSnap, rightSnap)) continue;
+      if (!sameCameraSetup(leftSnap, rightSnap)) continue;
+      const oldLeft = priorCards.get(left.id), oldRight = priorCards.get(right.id);
+      const wasSameBefore = Boolean(
+        oldLeft && oldRight &&
+        sameCameraSetup(
+          effectiveShotDirection(oldScenes.get(oldLeft.scene ?? -1), oldLeft),
+          effectiveShotDirection(oldScenes.get(oldRight.scene ?? -1), oldRight),
+        ),
+      );
+      if (!wasSameBefore) {
+        warnings.push({
+          level: 'warn',
+          code: 'camera_setup_copied',
+          where: right.id,
+          what: `camera_setup_copied: ${left.id} and ${right.id} have distinct feel/info but now share the exact same camera setup (${rightSnap.size}, ${rightSnap.angle}, ${rightSnap.cameraTechnique ?? 'static'}). Confirm continuity edits did not erase emotional staging.`,
+        });
+      }
+    }
+  }
+  return warnings;
 }

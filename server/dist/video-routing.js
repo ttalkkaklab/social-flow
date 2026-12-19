@@ -998,6 +998,9 @@ function withBoardAdvice(plan, context, sceneNo) {
                 'Direct what fills the take in the shot\'s action and closing state. The take is kept whole: choose the cut with the card\'s edit.in and edit.out after watching it.' });
     return advice.length && plan.promptGuidance ? { ...plan, promptGuidance: { ...plan.promptGuidance, advice: [...plan.promptGuidance.advice, ...advice] } } : plan;
 }
+function checkGenerationMedia(plan, context) {
+    load(shared).assertGenerationMedia(context.storedBoard ?? context.board, path.join(plan.episode, 'storyboard'), plan.args, plan.inputs);
+}
 /** Only the complete request derived from this storyboard revision can enter production. */
 function storyboardPlan(input, resolved, historical = false) {
     const { context } = resolved;
@@ -1141,6 +1144,8 @@ function buildFittedPlan(input, resolved, persist, historical = false) {
     for (let step = 0;; step++) {
         try {
             let plan = buildVideoPlan(input, resolved, persist, step);
+            if (!historical)
+                checkGenerationMedia(plan, resolved.context);
             plan = bindShotCharacters(plan, resolved.context);
             plan = requiredPictureInputs(plan, resolved.context);
             plan = withGuideFrameInputs(plan, resolved.context);
@@ -2239,7 +2244,7 @@ function buildVideoPlan(input, { context, tool, sceneTool }, persist, fitStep = 
         throw new Error('character_face_source_unsupported: the selected adapter cannot use a Seedance original for facial identity');
     if (selection.engine === 'seedance') {
         const { seedanceMedia } = load(shared);
-        const media = seedanceMedia(context.shot, context.sceneMembers);
+        const media = seedanceMedia(context.shot, context.sceneMembers, context.storedBoard ?? context.board, path.join(context.episode, 'storyboard'));
         if (input.args.realFaceInput === false && (media.realFaceInput === true || cast.some(person => person.face) && media.realFaceInput !== false))
             throw new Error('character_inputs_mismatch: the request cannot disable the storyboard portrait declaration');
         for (const key of ['referenceVideoPaths', 'referenceAudioPaths']) {
@@ -3387,6 +3392,7 @@ export async function executeVideo(raw, dispatch) {
         }
     }
     const context = approvedContext(plan);
+    checkGenerationMedia(plan, context);
     if (!plan.speechRoute || hash(plan.speechRoute) !== hash(context.speechRoute) || context.revision !== plan.contextRevision)
         throw new Error('video_plan_stale: the shot\'s frames, prompt, lines, selection or authorization changed');
     if (plan.selection.engine === 'astra-genai')
@@ -4063,6 +4069,7 @@ export async function routeLegacyVideo(tool, raw, dispatch) {
         throw new Error('video_tool_disabled: ' + gate.reason);
     const { videoContext, ...args } = z.record(z.unknown()).parse(raw);
     assertNoPostLipSync(args);
+    load(shared).assertGenerationMedia({}, '.', args);
     if (args.omniReferenceTaskType === 'edit' && [args.referenceAudioPaths, args.referenceAudioUrls].some(value => Array.isArray(value) && value.length))
         throw new Error('post_lipsync_forbidden: an audio-guided edit of existing footage cannot supply scene dialogue');
     if (videoContext !== undefined) {

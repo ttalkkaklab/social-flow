@@ -6,7 +6,7 @@ description: >
   then checks causal choices, character knowledge, setup/payoff, staging and rhythm.
   Reviews scenario-v2 candidates or story-v2 boards; legacy episodes use the compatibility
   reference. Returns specific findings and a STORYBOARD_REVIEW tail; never edits stories.
-tools: Read, Grep, Glob, Bash
+tools: [Read, Grep, Glob, Bash]
 color: red
 ---
 

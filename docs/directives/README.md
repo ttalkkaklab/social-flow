@@ -10,7 +10,7 @@ All 81 dated owner/user directives previously stored inline in `CLAUDE.md` (119.
 - [media-routing-and-local-genai.md](media-routing-and-local-genai.md) — project setup, model selection, GPT Image 2 text rule, local GenAI routing, speech & music spotting
 - [production-and-editing.md](production-and-editing.md) — production order, nothing drawn over video, 3D objects, visual direction, Korean style ban
 - [publishing-and-live.md](publishing-and-live.md) — unnumbered uploads, TikTok private cover flow, Character LIVE
-- [channel-overrides.md](channel-overrides.md) — tracked channel-specific overrides (`isekai-minimap`)
+- [channel-overrides.md](channel-overrides.md) — tracked channel-specific overrides (`ears-up-club`, `isekai-minimap`)
 
 ## 81-Section Migration Ledger
 

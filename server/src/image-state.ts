@@ -2,12 +2,14 @@ import * as fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import { atomicJson } from './routing-files.js';
+import { apiApprovalSchema } from './flow-image.js';
 import { IMAGE_ADAPTERS } from './image-registry.js';
 
 const money = z.number().finite().nonnegative();
 export const imageJobSchema = z.object({
   outputFile: z.string(), planId: z.string(), requestId: z.string(), assetId: z.string(), tool: z.string(),
   status: z.enum(['submitting', 'submission_unknown', 'completed', 'failed']),
+  apiApproval: apiApprovalSchema.optional(),
   ownerPid: z.number().int().positive().optional(), ownerHost: z.string().optional(),
   reserveUsd: money, spentUsd: money.optional(), usage: z.unknown().optional(), providerId: z.string().optional(),
   result: z.record(z.unknown()).optional(), output: z.record(z.unknown()).optional(),

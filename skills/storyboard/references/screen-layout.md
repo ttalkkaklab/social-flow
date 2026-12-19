@@ -1,5 +1,52 @@
 # Keep people and furniture in place as the camera moves
 
+## Contents
+
+- [Direct what the viewer notices at each mark](#direct-what-the-viewer-notices-at-each-mark)
+- [Read the floor first](#read-the-floor-first)
+- [Recompute the picture for every camera](#recompute-the-picture-for-every-camera)
+- [Reveal one person at a time](#reveal-one-person-at-a-time)
+- [What the comparisons support](#what-the-comparisons-support)
+
+## Direct what the viewer notices at each mark
+
+Read the shot's `feel` and `info` together with the previous shot's last visible
+action. Decide what proves the feeling in this image. Write that visible detail
+in English in `guideFrames[].imageDirection.evidence`. A discovery that belongs
+to a later mark stays there. Leave the private reason on the board. For example,
+a listener may suppress a smile while the audience fears for the speaker.
+
+On the opening, `visual.expression` gives each person's initial behavior.
+Use `imageDirection.expression` for a mark-specific decision. Use the exact
+cast IDs, including silent listeners. A string describes a visible cue, `hold`
+continues the last specified cue and `null` clears it. A later picture with
+no cue makes no claim about the opening face. Keep a hand gesture or a body
+turn in the moment's visible action even when the face is hidden. Use
+`visibleRegions` for the face or eyes that must remain legible. Keep a person
+who appears only later out of the opening and its focus description.
+
+```json
+{
+  "imageDirection": {
+    "evidence": "The listener's fingers tighten as the key touches the table.",
+    "focus": ["the fingers and brass key", "the listener's eyes"],
+    "expression": {"listener": "Jaw tight, eyes fixed on the key.", "speaker": "hold"}
+  }
+}
+```
+
+When you specify `visibleSubjects`, list the people, prop IDs and set landmarks
+you want called out at that mark. Include a held prop even when the actor is
+already listed. The measured pitch follows the rendered camera's optical axis.
+Positive pitch looks up. The reported depth is distance along that axis.
+Inspect the guide for occlusion, the extent of each prop and hand contact.
+
+Use a single focus string for a sharp subject against soft surroundings or
+two to three planes ordered near to far. The opening uses the shot depth or
+the first target of a focus pull by default. Set focus on a waypoint where
+it changes. Check the actual camera at the landing. A cue for an entire
+shot can describe its result too soon even when it passes syntax checks.
+
 ## Read the floor first
 
 Use an overhead photograph or a plan to mark feet, furniture, sightlines and

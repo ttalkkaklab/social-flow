@@ -66,7 +66,15 @@ function readImageContext(directory, assetId) {
     sheets.push({ ...JSON.parse(fs.readFileSync(sharedFile, 'utf8')), id: sharedId });
     sheetDirectory = root;
   }
+  const stagedShots = (board.SCENES ?? []).filter(s => s?.shot?.location?.staging || s?.visual?.stagingPreview)
+    .map(s => s.id).filter(id => /^s[0-9]{4,}$/.test(id));
+  const managedBoard = Boolean(board.STORY?.shotVideoVersion || board.STORY?.authoring === 'story-first');
+  const managedShots = (board.SCENES ?? [])
+    .filter(s => s?.id && !['broll', 'outro'].includes(s.type) && (managedBoard || /^s[0-9]{4,}$/.test(s.id)))
+    .map(s => String(s.id).toLowerCase());
   return { directory: root, assetId, selection, source, authorization, sheets, sheetDirectory,
+    ...(stagedShots.length ? { stagedShots } : {}),
+    ...(managedShots.length ? { managedShots } : {}),
     revision: hash({ selection, source, snapshotRevision, authorization, overrides }) };
 }
 module.exports = { readImageContext, findImageWorkspace };

@@ -9,7 +9,7 @@ export function imageQuote(engine: string, model: string | undefined, reserveUsd
     const outputUsd = spec.outputTokens[imageSize] * spec.rates.media / 1e6;
     if (reserveUsd === undefined || !Number.isFinite(reserveUsd) || reserveUsd < outputUsd)
       throw new Error('image_quote_required: reserveUsd must cover the Gemini output estimate of $' + outputUsd + ' plus input and thinking tokens');
-    return {reserveUsd, outputUsd, rates:spec.rates, revision:'2026-12-13', basis:'Caller estimate including input, thinking and image output. Standard USD per million tokens.'};
+    return {reserveUsd, outputUsd, rates:spec.rates, revision:'2026-12-19', basis:'Caller estimate including input, thinking and image output. Standard USD per million tokens.'};
   }
   if (['astra-genai', 'astra-genai-native'].includes(engine)) {
     if (reserveUsd === undefined || !Number.isFinite(reserveUsd) || reserveUsd < 0)

@@ -178,23 +178,9 @@ examples are in [chart-design.md](chart-design.md).
 
 ## A previz can guide a generated video cut
 
-A `generated_video` cut with a `visual.video` slot may pre-render its camera and blocking in
-3D first — a Blender previz through the `blender_*` bridge or a three.js previz through
-`previz-template.html` — rendered at the cut's billed length, 24 fps, and stored as
-`visual.video.previz` with `renderer`, `clip`, `firstFrame`, `sha256`, `fps`, `seconds` and
-`camera.movement`. The previz is optional (owner decision 2026-10-18): it helps when the model
-takes a reference clip (Seedance 2.x `reference_video`); on a host video tool it is
-advice only. `checkScene` advises when a cut has none after the draft pass. When a record
-exists, `checkPreviz` flags a renderer other than `blender`/`threejs`, a clip that is not a
-local mp4 rendered at whole seconds and 24–60 fps, a first frame that is not a local png, a
-missing hash, a `camera.movement` that differs from `visual.camera.movement`, and — on the
-Seedance route (`handoff:"reference_video"`, `modelPurpose:"previz"`) — a `referenceImagePaths[0]`
-that is not the source still, an end frame, or a prompt that does not bind `Video 1` and
-`Image 1` and close the clay read with "Do not reference its visual content". On `engine:"host"`
-the handoff is `frame_and_prompt`: the still is edited from the first frame and the prompt
-carries the move. Imported clips (`visual.reuse`) carry none. The renderer comes from the saved
-`production.previzRenderer`; both renderers, the first-frame still and the prompt skeleton are
-in [blender-previz.md](blender-previz.md) §6.
+Render preview movies only when the user explicitly requests local playback. Never send a preview movie to a video model.
+Review the move locally. Use the Blender guide for the image and the reviewed
+finished picture as Start. See [local review](blender-previz.md#6-local-review).
 
 ## Start and end frame planning
 
@@ -206,34 +192,9 @@ opening/closing, assembly, removal or another visible state change must be contr
 `endState` before generating images. Use `first` for a mood shot or subtle ambient motion with
 no required destination. The decision is per shot, independent of hybrid/full-video choice —
 with a route-specific constraint: reference-video handoffs do not pin temporal endpoints.
-For new structured plans, use `mode:"reference"` and list the opening image as a video
-reference when needed. A frame-and-prompt previz may still use first_last if its adapter
-supports an ending frame. See [shot image inputs](scenes-schema.md#shot-image-inputs) for
-explicit start paths, extra reference roles/uses, workflow inventory and provider mapping.
-The example below is a legacy reference-video record; new boards use the structured fields.
-
-```js
-visual: {
-  bg: 'images/s1-start.png',
-  frames: {
-    mode: 'first',
-    reason: 'The camera ends close to the closed book — the previz\'s last frame is that destination.'
-  },
-  camera: { framing: 'medium on the closed book', movement: 'dolly in', speed: 'slow', end: 'the closed book' },
-  video: { engine: 'seedance', model: 'dreamina-seedance-2-0-260128', modelPurpose: 'previz',
-    modelReason: 'the previz carries the camera', realFaceInput: false,
-    resolution: '1080p', generateAudio: false, referenceImagePaths: ['images/s1-start.png'],
-    previz: { renderer: 'threejs', clip: 'previz/s1.mp4', firstFrame: 'previz/s1-f0001.png',
-      sha256: '<64 hex>', fps: 24, seconds: 5, camera: { movement: 'dolly in' } },
-    prompt: 'Image 1 is the first frame. Use Video 1, a 3D clay-model previz, as the only reference for camera movement… Do not reference its visual content. …' }
-}
-```
-
-The previz block is optional (§A previz can guide a generated video cut); the model is the
-saved directory selection in `PRODUCTION.videoModel` (model-settings.md). Note the
-end frame: a reference-video previz cut cannot carry `first_last` — the reference route takes no `last_frame` —
-so on a previz cut `frames.mode` is `first` and the destination is the previz's own last frame.
-
+Use the finished opening with `first` or a reviewed pair with `first_last` when the
+adapter supports an ending frame. See [shot image inputs](scenes-schema.md#shot-image-inputs)
+for explicit paths, extra reference roles and provider mapping.
 `visual.bg` is the start image. `visual.frames.end` is the end image; the Seedance router
 forwards it as `lastImagePath`. Do not maintain a second divergent end path. Legacy
 `visual.video.lastImagePath` still works; if both exist they must match. Before calling the
@@ -251,7 +212,7 @@ Do not convert a continuity failure into a passing review because both stills lo
 ## Per-cut model choices (2026-09-13)
 
 The episode model and resolution are defaults, not equality constraints on cuts.
-Seedance 2.x can send the previz as `reference_video`. A cut naming Gemini Developer API Veo previews, the legacy `omni` engine or
+Keep preview movies local. A cut naming Gemini Developer API Veo previews, the legacy `omni` engine or
 Seedance 1.x fails as `video_engine_unsupported`. Keep previz asset and camera checks.
 
 ## Drone spatial reveal

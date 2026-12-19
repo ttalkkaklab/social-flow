@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { basename, isAbsolute, join } from 'node:path';
 import { z } from 'zod';
 import { episodeCast, flowInputs, localSources } from './flow-inputs.js';
+import { evaluateSceneCameraReadiness, type SceneCameraReadiness } from './scene-camera-review.js';
 import { bindScenePrompt, boardCameraDirections, readBoard, type Board, type Scene, type Shot } from './storyboard.js';
 import { actionDraftIssue, checkContinuousPrompt, checkOrderedStates, checkShotRun, guideHeading, orderedStates, shotComposition, staleShotPrompt } from './shot-composition.js';
 import { nativeVoiceLabel, quotedSegments } from './prompt-language.js';
@@ -205,11 +206,11 @@ function previewPrompt(card:Shot, scene:Scene, template:string, plan:CameraPlan|
   return {template,nodes,rendered,...(!previousPrompt && card.shot?.coverage?.referenceUse==='continuity'?{continuityOnly:true}:{})};
 }
 
-export function prepareFlow(args:unknown, localBlocking=false, legacy=false, replayTiming=false, previousCast=false, previousPrompt=legacy || replayTiming || previousCast) {
+export function prepareFlow(args:unknown, localBlocking=false, legacy=false, replayTiming=false, previousCast=false, previousPrompt=legacy || replayTiming || previousCast, replay=false, preloaded?:{win:Board; sha256:string}, skipCameraReview=replay) {
   const query = inspect.parse(args);
   const files = localSources(query.episode);
   const file = join(files.directory,'scenes.js');
-  const {win:board,sha256:boardSha256} = readBoard(file,files.read(file));
+  const {win:board,sha256:boardSha256} = preloaded ?? readBoard(file,files.read(file));
   const story = board.STORY as {language?:string;shotVideoVersion?:number}|undefined;
   const cards = board.SCENES!, scenes = board.STRUCTURE?.scenes ?? [];
   if (!scenes.length || !cards.length) throw new Error('flow_board_empty: provide a storyboard with scenes and shots');
@@ -222,7 +223,7 @@ export function prepareFlow(args:unknown, localBlocking=false, legacy=false, rep
   const video = load('../../skills/storyboard/references/shot-video.js');
   const {suppliedFootage} = load('../../skills/storyboard/references/render-routing.js');
   const shotBoard:boolean = video.isShotVideo(board);
-  const inputsFor = flowInputs(files,board,localBlocking,previousCast,legacy);
+  const inputsFor = flowInputs(files,board,localBlocking,previousCast,legacy,replay);
   const snapshot = files.optional(join(files.base,'.work/model-settings.json')) as
     {config?:{models?:{speech?:{engine?:string}}}}|undefined;
   const savedSpeechEngine = snapshot?.config?.models?.speech?.engine ?? null;
@@ -335,15 +336,36 @@ export function prepareFlow(args:unknown, localBlocking=false, legacy=false, rep
     }
   }
   const requiredCharacters = episodeCast(files, board);
+  const cameraReviews: Array<Omit<SceneCameraReadiness, 'evidenceFiles'>> = [];
+  if (!skipCameraReview) {
+    const mode = (board.PRODUCTION as {mode?:string})?.mode;
+    const reviewScenes = new Set<number>();
+    if (!['no_video', 'stills_only'].includes(mode ?? '')) {
+      for (const unit of units) {
+        const scene = scenes.find(s => s.no === unit.sceneNo);
+        const members = cards.filter(c => unit.shotIds.includes(c.id!));
+        if (members.some(c => video.isGeneratedShot(scene, c) && !suppliedFootage(c) && !c.visual?.reuse))
+          reviewScenes.add(unit.sceneNo);
+      }
+    }
+    for (const sceneNo of reviewScenes) {
+      const { evidenceFiles: _evidence, ...summary } = evaluateSceneCameraReadiness(files.base, board, sceneNo, files.channel);
+      cameraReviews.push(summary);
+    }
+  }
+  const cameraReviewRequired = cameraReviews.some(r => r.status !== 'ready');
   return {engine:'google-flow',action:'inspect',channel:basename(files.channel),boardSha256,
     executable:false,videoSubmitted:false,quote:null,profile:null,
     savedSpeechEngine,images:[...aliases.values()],requiredCharacters,inspectionSha256:digest([boardSha256,savedSpeechEngine,units]),
+    ...(cameraReviews.length ? {cameraReviews} : {}),
     requiredSound:{audioSource:'video',speechEngine:'none'},
     blockers:['policy_blocked','account_unqualified','rights_pending','editor_unverified','audio_instructions_unverified',
       ...(savedSpeechEngine==='none'?[]:['speech_engine_unverified']),
-      ...(requiredCharacters.length?['character_registration_required']:[])],
+      ...(requiredCharacters.length?['character_registration_required']:[]),
+      ...(cameraReviewRequired?['camera_review_required']:[])],
     requires:['owner_route_exception','private_project_binding',
       ...(requiredCharacters.length?['character_registration']:[]),
+      ...(cameraReviewRequired?['camera_review']:[]),
       'transfer_consent','verified_price','generation_approval'],
     pictureInputs:{frames:pictureInputs('google_flow_frames'),ingredients:pictureInputs('google_flow_ingredients')},
     fixtureOnly:{operation:'frames',fps:pilot.fps,seconds:4,outputFps:30},units};

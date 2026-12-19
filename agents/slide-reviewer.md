@@ -27,7 +27,7 @@ description: >
   assistant: "I'll render the sheet frames and run an adversarial evaluation with the slide-reviewer agent."
   <commentary>A design-quality verdict on a slide — get the score and fix directives from slide-reviewer's rubric.</commentary>
   </example>
-tools: Read, Grep, Glob, Bash
+tools: [Read, Grep, Glob, Bash]
 color: yellow
 ---
 

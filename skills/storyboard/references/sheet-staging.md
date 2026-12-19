@@ -3,8 +3,30 @@
 Use the bundled `location_manage` tool. The storyboard animatic is a local, silent
 camera and blocking study: stills for a held camera, a clip for a camera that moves.
 Render it as soon as the scene has directed shots, before any shot image.
-Keep the approved sheet panels for identity and appearance. A rendered camera move
-can guide a later model take; inspect the take to see which movement it kept.
+Keep the approved sheet panels for identity and appearance. For I2V the camera move
+stays local. Send the opening PNG to the image model first. Start video from the
+reviewed production image.
+
+## Contents
+
+- [Portrait edges](#portrait-edges)
+- [Build the sheets](#build-the-sheets)
+- [Choose the shot before writing coordinates](#choose-the-shot-before-writing-coordinates)
+- [Bind and play](#bind-and-play)
+
+## Portrait edges
+
+For numeric cameras and `fromShot`, Blender measures the evaluated meshes at
+every frame. The opening cast keeps five percent clearance on each side. Full
+shots also keep top and bottom clearance. Close-ups and inserts keep their
+authored crop. An over-the-shoulder view protects the subject and leaves the
+observer free to cross the edge.
+
+When a person must exit or a shoulder must cross an edge, put the reason in
+that actor's `staging.actors[].sideCropReason`. Inspect the other people as usual.
+Read `contact.portraitFit` for the protected actors, limiting frame and shared
+lens scale. If the correction needs a lens below 10 mm or more than 33 percent
+widening by focal length, recenter, move back or restage and render again.
 
 A shot-video board (`STORY.shotVideoVersion`) has no parts: each scene gets one contact sheet, and a shot's share of the reel is its own `duration`.
 
@@ -81,7 +103,7 @@ marks with measurements from the actual location. A single camera key at 0 holds
 multiple camera keys span 0 to 1. Give each `cameraAnchor:"via"` guide its own
 interior key in storyboard order. If the move has extra marks, put the one-based
 `guideFrame` number on each guide's key. The start, via and end guide image
-requests use the corresponding rendered PNG. On a guide row, `visibleSubjects` lists the actor, prop or landmark IDs that must be visible at that instant. An empty list describes an intentionally empty composition. For hand actions, `visibleHands` takes the actor ID and side for each required wrist. For body or facial details, `visibleRegions` takes an actor ID, the pictured region and an optional `center` flag. When the camera changes scale, use `framing` to set the subject ID, shot size and optional screen position at the guide. Older guides resolve subjects from the picture, the staged handover at that instant, the camera route's target or the opening composition. Check the specified detail, exits and reveals at their marked instant. The review page plays each part from zero using the MP4 for its exact shot list. Preview fractions describe the shot's progression;
+requests use the corresponding rendered PNG. On a guide row, `visibleSubjects` lists the actor, prop or landmark IDs that must be visible at that instant. An empty list describes an intentionally empty composition. For hand actions, `visibleHands` takes the actor ID and side for each required wrist. For body or facial details, `visibleRegions` takes an actor ID, the pictured region and an optional `center` flag. When the camera changes scale, use `framing` to set the subject ID, shot size and optional screen position at the guide. Older guides resolve subjects from the picture, the staged handover at that instant, the camera route's target or the opening composition. Check the specified detail, exits and reveals at their marked instant. When requested, the review page plays each part from zero using the MP4 for its exact shot list. Preview fractions describe the shot's progression;
 the authored board keeps its scene or part length and its action-based cut cues.
 
 ```json
@@ -120,21 +142,21 @@ with no saved duration, pass `seconds` as its preview length. The renderer leave
 episode video settings and dialogue alone.
 
 The result's `sheets` holds one contact sheet per scene or part: a row per shot in cut
-order with its opening, middle and closing frame. A held camera renders those stills
-alone. A shot whose camera travels, turns, zooms or rolls also renders its clip. With
-`"clips":"all"` every shot renders a clip and the result adds the reel MP4; that is the
-default when the episode's saved video route takes a motion reference clip, and a reel
-rendered that way keeps it on the next render. A shot whose set, camera keys, blocking,
+order with its opening, middle and closing frame. Omit `clips` or set it to `"none"`.
+Camera moves, saved models and earlier renders never enable video.
+Only if the user requests local playback, use `"moves"` for moving cameras or
+`"all"` for all shots and the reel. Keep every MP4 local.
+A shot whose set, camera keys, blocking,
 sheet versions, staged subjects and preview frames are unchanged keeps its frames
 (`reused` on its row), so rewording a card restages it without Blender.
 
-Open the returned `reviewPage`. Each scene or part shows its video and, beside it at the
-same size, its Blender previz: the contact sheet with a button for each moving camera's
-clip, or the reel when every shot has a clip. Each tile shows its own pending state until
+Open the returned `reviewPage`. Each scene or part shows its contact sheet beside
+the video. Requested movies appear as individual moves or a reel.
+Each tile shows its own pending state until
 the corresponding media exists. If an existing review page cannot be refreshed, the tool
 returns the sheets and its HTML export warning.
 
-Read the sheet through the exchange and the cut, and play each move. Inspect the opening, landing and
+Read the sheet through the exchange and the cut, and compare the motion samples. Inspect the opening, landing and
 intermediate mark where the prop should first be visible. For each shot the result
 includes the observed camera position, rotation and focal length at sampled frames, endpoint PNGs and any clip (relative to the board), the transfer
 `gapMetres`, screen coordinates with bottom-left origin, centre-ray `blockedBy`

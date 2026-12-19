@@ -1,3 +1,6 @@
+import {guideImageBasis,stagedPictureBasis} from '../dist/shot-image-basis.js';
+import layout from '../../skills/storyboard/references/screen-layout.js';
+import locations from '../../skills/storyboard/references/location-assets.js';
 import {shotVisualParts,sceneTurnDirection,resolvedDirection} from '../dist/video-prompt.js';
 import {intentKey} from '../dist/viewer-intent.js';
 import {test} from 'node:test';
@@ -8,9 +11,10 @@ import * as fs from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {flowSession} from '../dist/flow-session.js';
+import {cameraReviewPacket,recordSceneCameraReview} from '../dist/scene-camera-review.js';
 import {routingHash} from '../dist/routing-files.js';
 import {withMomentGuides} from '../dist/shot-composition.js';
-import {serializeBoard} from '../dist/storyboard.js';
+import {readBoard,serializeBoard} from '../dist/storyboard.js';
 import {videoStatus} from '../dist/video-routing.js';
 import {readVideoProduction} from '../dist/video-review.js';
 import takes from '../../skills/produce/references/scene-takes.js';
@@ -42,13 +46,28 @@ async function fixture(t) {
   shot.shot.info='The first small movement gives away the outcome.';
   shot.shot.directedFor=shot.shot.intentKey=intentKey(shot,scene);
   const board={STORY:{shotVideoVersion:2,language:'en'},STRUCTURE:{scenes:[scene]},SCENES:[shot]};
-  const write=()=>fs.writeFileSync(join(dir,'scenes.js'),serializeBoard(board));
+  const writeOnly=()=>fs.writeFileSync(join(dir,'scenes.js'),serializeBoard(board));
+  const review=(verdict='ready',corrections)=>{
+    const loaded=readBoard(join(dir,'scenes.js')).win;
+    for (const s of loaded.STRUCTURE?.scenes ?? []) {
+      const members=(loaded.SCENES ?? []).filter(c=>c.scene===s.no);
+      if (!members.length) continue;
+      const packet=cameraReviewPacket(episode,loaded,s.no);
+      const needsFix=verdict==='ready' && packet.lastReview?.verdict==='needs_changes';
+      recordSceneCameraReview(episode,loaded,s.no,packet.revision,{
+        reviewer:'Independent QA',independent:true,verdict,
+        assessments:members.map(c=>({shotIds:[c.id],observation:'Verified '+c.id,alternative:'Alternative angle.',reason:'Intent matched.'})),
+        ...(needsFix?{corrections:corrections??'Resolved findings.'}:{}),
+      });
+    }
+  };
+  const write=()=>{writeOnly();try{review('ready');}catch{}};
   write();
   const resultId=randomUUID(),binding={project:randomUUID(),name:'Private QA',account:hex};
   const calls=[],images=new Map();
   const options={submitted:{state:'processing'},match:true,broken:false};
   const drive=async(space,profile,job)=>{
-    assert.equal(space,spaceId);
+    assert.equal(space,options.space??spaceId);
     assert.equal(profile,'Test');
     calls.push(job.action);
     switch(job.action) {
@@ -86,7 +105,7 @@ async function fixture(t) {
     const job=await call('draft',draft);
     return {...request,planId:job.planId,confirmCharge:true,confirmDirect:true,maxCredits:12,maxTotalCredits:12};
   };
-  return {episode,dir,call,options,calls,board,shot,write,prepare,sync,draft,resultId};
+  return {episode,dir,call,drive,options,calls,board,shot,write,writeOnly,review,prepare,sync,draft,resultId};
 }
 
 test('only the approved scope, image revisions, quote and explicit generation pass the channel gate',async t=>{
@@ -312,10 +331,10 @@ test('concurrent calls share one reservation and omitting the only shot ID never
   await call('sync',sync);
   options.submitted={state:'unknown'};
   const time=Date.now;
-  for(let i=0;i<=11;i++) {
+  for(let i=0;i<=21;i++) {
     const id='flow-race-'+i;
     const {planId}=await call('draft',{...draft,part:i%2?undefined:scope.part,requestId:id});
-    const approve={planId,spaceId,requestId:id,confirmDirect:true,confirmCharge:true,maxCredits:12,maxTotalCredits:132};
+    const approve={planId,spaceId,requestId:id,confirmDirect:true,confirmCharge:true,maxCredits:12,maxTotalCredits:252};
     if(i===0) {
       try {
         Date.now=()=>time()+16*60*1000;
@@ -323,7 +342,9 @@ test('concurrent calls share one reservation and omitting the only shot ID never
       } finally {Date.now=time;}
       continue;
     }
-    if(i===11) {
+    if(i===11)await assert.rejects(call('generate',approve),/attempt_limit/);
+    if(i>10)approve.approvedAttemptLimit=20;
+    if(i===21) {
       await assert.rejects(call('generate',approve),/attempt_limit/);
       continue;
     }
@@ -332,7 +353,7 @@ test('concurrent calls share one reservation and omitting the only shot ID never
     assert.equal(calls.filter(a=>a==='generate').length,i);
     await call('close',{requestId:id,planId,confirmFullCharge:true});
   }
-  assert.equal((await call('status')).creditsCommitted,120);
+  assert.equal((await call('status')).creditsCommitted,240);
 });
 
 test('an approved batch resumes a pending ID and rejects duplicate entries and scope changes',async t=>{
@@ -429,6 +450,83 @@ test('native voice direction keeps the pinned source local and ties speech revie
   assert.ok((await call('diff',settings)).blockers.length);
 });
 
+function stagePicture({dir,board,shot,write}){
+  const digest=file=>createHash('sha256').update(fs.readFileSync(join(dir,file))).digest('hex');
+  fs.copyFileSync(join(dir,'boat.png'),join(dir,'guide.png'));
+  execFileSync('ffmpeg',['-v','error','-y','-f','lavfi','-i','color=red:s=36x64','-frames:v','1',join(dir,'boat.png')]);
+  board.FORMAT='shorts-9x16';
+  shot.shot.render=board.STRUCTURE.scenes[0].render;
+  shot.shot.location={staging:{camera:[{at:0,fromShot:true}]}};
+  const guide={path:'guide.png',sha256:digest('guide.png')};
+  const preview=shot.visual.stagingPreview={start:guide,end:guide,middle:guide,frames:96,fingerprint:hex};
+  preview.evidenceKey=locations.renderEvidence(preview);
+  preview.layoutKey=layout.layoutKey(shot,preview);
+  const pin={shotId:shot.id,guide:guide.sha256,fingerprint:hex,image:digest('boat.png'),basis:stagedPictureBasis(shot,board,'start')};
+  shot.visual.stagedPictures={start:pin};
+  write();
+  return pin;
+}
+
+test('staged Flow uses the reviewed portrait as Start and rejects substitutions before upload',async t=>{
+  const f=await fixture(t),{dir,call,shot,write}=f;
+  const pin=stagePicture(f),settings={...scope,reviewedStart:pin.image};
+  const unreviewed=await call('diff',scope);
+  assert.equal(unreviewed.settings.aspect,'9:16');
+  assert.ok(unreviewed.blockers.includes('staged_start_review_required'));
+  await assert.rejects(call('sync',{...scope,spaceId,rights:true,manifest:unreviewed.manifest,images:[pin.image]}),/staged_start_review_required/);
+  const plan=await call('diff',settings);
+  assert.deepEqual(plan.blockers,[]);
+  assert.deepEqual(plan.items.map(a=>a.sha256),[pin.image]);
+  assert.equal(plan.settings.mode,'frames');
+  assert.notEqual(unreviewed.manifest,plan.manifest);
+  assert.ok((await call('diff',{...settings,aspect:'16:9'})).blockers.includes('staged_aspect_mismatch'));
+  await call('sync',{...settings,spaceId,rights:true,manifest:plan.manifest,images:[pin.image]});
+  assert.equal((await call('draft',{...settings,...request,rights:true,manifest:plan.manifest})).phase,'draft');
+  f.board.STRUCTURE.scenes[0].directionDefaults={cameraMoves:[{technique:'camera.dolly-in',amplitude:'micro',scale:1.08}]};
+  write();
+  assert.ok((await call('diff',settings)).blockers.includes('staged_picture_required'));
+  delete f.board.STRUCTURE.scenes[0].directionDefaults;
+  delete shot.visual.stagedPictures;
+  write();
+  assert.ok((await call('diff',{...settings,mode:'ingredients'})).blockers.includes('staged_picture_required'));
+  shot.visual.stagedPictures={start:pin};
+  shot.shot.location.staging.camera[0].rollDeg=5;
+  write();
+  assert.ok((await call('diff',settings)).blockers.includes('staged_preview_stale'));
+  delete shot.shot.location.staging.camera[0].rollDeg;
+  write();
+  fs.copyFileSync(join(dir,'guide.png'),join(dir,'boat.png'));
+  const swapped=await call('diff',{...scope,reviewedStart:pin.guide});
+  assert.ok(swapped.blockers.includes('staged_proxy_input') && swapped.blockers.includes('staged_aspect_mismatch'));
+  assert.ok(swapped.blockers.includes('staged_picture_required'));
+});
+
+test('a staged moment promoted to End keeps its own guide and requires the finished picture',async t=>{
+  const f=await fixture(t),{dir,call,board,shot,write}=f;
+  shot.moments[2].pictureNeed='required';
+  Object.assign(shot,withMomentGuides(shot));
+  const row=shot.visual.guideFrames.at(-1);
+  row.path='arrival.png';
+  const start=stagePicture(f),preview=shot.visual.stagingPreview;
+  const n=shot.visual.guideFrames.length,key='guide-'+n;
+  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=blue:s=36x64','-frames:v','1',join(dir,row.path)]);
+  const image=locations.fileHash(join(dir,row.path));
+  preview.waypoints={[n]:preview.start};
+  preview.layoutKey=layout.layoutKey(shot,preview);
+  preview.evidenceKey=locations.renderEvidence(preview);
+  const basis=stagedPictureBasis(shot,board,key);
+  Object.assign(row,{basis:guideImageBasis(shot,row,board),sha256:image});
+  shot.visual.stagedPictures[key]={...start,image,basis};
+  write();
+  const settings={...scope,reviewedStart:start.image,endFrame:image};
+  const planned=await call('diff',settings);
+  assert.deepEqual(planned.blockers,[]);
+  assert.deepEqual(planned.items.map(i=>i.uses[0].role),['start','end']);
+  delete shot.visual.stagedPictures[key];
+  write();
+  assert.ok((await call('diff',settings)).blockers.includes('staged_picture_required'));
+});
+
 test('Frames accepts only the exact set of sheet revisions incorporated into the opening',async t=>{
   const {dir,call,shot,write,board}=await fixture(t);
   execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=red:s=16x16','-frames:v','1',join(dir,'key.png')]);
@@ -474,6 +572,19 @@ test('a silent movement guide needs Ingredients, exact duration and verified sou
   await assert.rejects(sync(short,settings),/manifest_changed/);
   const local=await call('diff',scope);
   settings.motionApproval=local.localMotion;
+  // A renamed preview remains local even with a matching historical approval.
+  shot.visual.video={previz:{clip:'previz/shot.mp4',sha256:local.localMotion,handoff:'reference_video'}};
+  write();
+  const held=await call('diff',settings);
+  assert.ok(held.blockers.includes('proxy_unapproved'));
+  assert.equal(held.items.length,1);
+  assert.doesNotMatch(held.prompt,/Video 1/);
+  shot.videoDirection.motionReferencePaths=['previz/shot.mp4'];
+  write();
+  assert.deepEqual((await call('diff',scope)).blockers,[]);
+  delete shot.visual.video;
+  shot.videoDirection.motionReferencePaths=['move.mp4'];
+  write();
   const plan=await call('diff',settings);
   assert.deepEqual(plan.blockers,[]);
   assert.match(plan.prompt,/Video 1 supplies only timing/);
@@ -771,7 +882,7 @@ Then A ripple reaches the shore.`;
 });
 
 test('every non-voiceOnly episode character must be registered before shot sync, draft, generate or batch, even on a characterless shot',async t=>{
-  const {episode,dir,call,shot,write,options}=await fixture(t);
+  const f=await fixture(t),{episode,dir,call,shot,write,options}=f;
   const person=join(episode,'../../assets/characters/mina');
   fs.mkdirSync(person,{recursive:true});
   fs.writeFileSync(join(person,'identity.md'),'# Mina');
@@ -842,6 +953,18 @@ test('every non-voiceOnly episode character must be registered before shot sync,
   assert.deepEqual(options.draftCast,detailed.characters);
   await call('generate',{...next,planId:approved.planId,confirmCharge:true,confirmDirect:true,maxCredits:12,maxTotalCredits:12});
   assert.deepEqual(options.generateCast,detailed.characters);
+  await call('close',{requestId:next.requestId,planId:approved.planId,confirmFullCharge:true});
+  const pin=stagePicture(f);
+  const start=await call('diff',{...scope,openingContains:[faceSha],reviewedStart:pin.image});
+  assert.deepEqual(start.blockers,['character_ingredients_required']);
+  assert.match(start.modeAdvice,/\/video.*compositionGuide.*not pinned/);
+  await assert.rejects(call('sync',{...scope,spaceId,rights:true,openingContains:[faceSha],
+    reviewedStart:pin.image,manifest:start.manifest,images:[pin.image]}),/character_ingredients_required/);
+  const reference=await call('diff',{...settings,reviewedStart:pin.image});
+  assert.deepEqual(reference.blockers,[]);
+  assert.deepEqual(reference.characters,detailed.characters);
+  assert.deepEqual(start.characters,detailed.characters);
+  assert.deepEqual(start.items.map(a=>a.sha256),[pin.image]);
 });
 
 test('Flow parity preserves the regular camera and expression clauses and rejects changed intent',async t=>{
@@ -864,6 +987,150 @@ test('Flow parity preserves the regular camera and expression clauses and reject
   write();
   const stale=await call('diff',scope);
   assert.ok(stale.blockers.includes('viewer_intent_required'));
-  await assert.rejects(call('draft',{...scope,...request,manifest:stale.manifest,rights:true,confirmDirect:true}));
+  await assert.rejects(call('draft',{...scope,...request,manifest:stale.manifest,rights:true}),/viewer_intent_required/);
   assert.ok(!calls.includes('generate') && !calls.includes('draft'));
+});
+
+test('indistinguishable Flow results cannot compete across episodes or editors',async t=>{
+  const {call,drive,episode,prepare,sync,draft,options}=await fixture(t);
+  const second=join(episode,'..','copy');
+  fs.cpSync(episode,second,{recursive:true});
+  const other=(action,body)=>flowSession({...body,episode:second,action},drive);
+  const approval=await prepare();
+  options.space=spaceId+1;
+  const {manifest}=await other('diff',scope);
+  await other('sync',{...sync,spaceId:options.space,manifest});
+  const req={requestId:'flow-copy',spaceId:options.space};
+  const copy=await other('draft',{...draft,...req,manifest});
+  options.space=spaceId;
+  await call('generate',approval);
+  options.space=req.spaceId;
+  await assert.rejects(other('generate',{...approval,...req,planId:copy.planId,maxTotalCredits:24}),/already_dispatched/);
+  await assert.rejects(other('draft',{...draft,spaceId:options.space,requestId:'flow-copy-2',manifest}),/pending_request/);
+  assert.equal((await call('status')).creditsCommitted,12);
+});
+
+test('separate Flow episodes can render concurrently without sharing a page, budget or result',async t=>{
+  const {call,drive,episode,prepare,sync,draft,options,shot,write}=await fixture(t);
+  const second=join(episode,'..','second');
+  const original=shot.videoDirection.prompt;
+  shot.videoDirection.prompt='Hold still in blue light. No voices. Lapping water.';
+  write();
+  fs.cpSync(episode,second,{recursive:true});
+  shot.videoDirection.prompt=original;
+  write();
+  const approval=await prepare();
+  assert.equal((await call('generate',approval)).phase,'processing');
+  await assert.rejects(call('sync',sync),/pending_request/);
+  const other=(action,body)=>flowSession({...body,episode:second,action},drive);
+  const plan=await other('diff',scope);
+  const fresh={...sync,manifest:plan.manifest};
+  await assert.rejects(other('sync',fresh),/pending_request/);
+  options.space=spaceId+1;
+  await other('sync',{...fresh,spaceId:options.space});
+  const req={requestId:'flow-second',spaceId:options.space};
+  const d=await other('draft',{...draft,...req,manifest:plan.manifest});
+  const send={...approval,...req,planId:d.planId};
+  await assert.rejects(other('generate',send),/budget_exceeded/);
+  assert.equal((await other('generate',{...send,maxTotalCredits:24})).phase,'processing');
+  assert.equal((await other('observe',req)).phase,'candidate');
+  options.space=spaceId;
+  await assert.rejects(call('observe',request),/duplicate_result/);
+  assert.equal((await call('status')).creditsCommitted,24);
+});
+
+test('parallel editors can render distinct shots of one episode while another take of the same shot waits',async t=>{
+  const {call,board,shot,write,options}=await fixture(t);
+  const next=structuredClone(shot);
+  next.scene=2;
+  next.id='s0002';
+  const scene={...structuredClone(board.STRUCTURE.scenes[0]),no:2};
+  next.videoDirection.prompt='Hold still at dusk. No voices. Lapping water.';
+  next.shot.directedFor=next.shot.intentKey=intentKey(next,scene);
+  board.STRUCTURE.scenes.push(scene);
+  board.SCENES.push(next);
+  write();
+  for(const n of [1,2]){
+    const unit={sceneNo:n,part:'s000'+n};
+    options.space=spaceId+n;
+    const plan=await call('diff',unit);
+    const args={...unit,spaceId:options.space,manifest:plan.manifest,rights:true};
+    await call('sync',{...args,images:plan.items.map(i=>i.sha256)});
+    const req={spaceId:options.space,requestId:'flow-take-'+n};
+    const job=await call('draft',{...args,...req});
+    assert.equal((await call('generate',{...req,planId:job.planId,confirmCharge:true,
+      confirmDirect:true,maxCredits:12,maxTotalCredits:24})).phase,'processing');
+    await assert.rejects(call('draft',{...args,spaceId:spaceId+3,requestId:'flow-other-'+n}),/pending_request/);
+  }
+});
+
+test('Flow enforces ready camera review on new shot sync, draft, generate and batch while keeping sheet registration and paid recovery intact',async t=>{
+  const {episode,dir,call,shot,board,writeOnly,review,prepare,sync,draft,calls,resultId}=await fixture(t);
+
+  // 1. Editing direction without re-reviewing makes the camera review stale and blocks diff/sync/draft/batch.
+  shot.shot.angle='high';
+  writeOnly();
+  const stale=await call('diff',scope);
+  assert.ok(stale.blockers.includes('camera_review_required'));
+  assert.equal(stale.cameraReviews[0].status,'stale');
+  await assert.rejects(call('sync',{...scope,spaceId,rights:true,manifest:stale.manifest,images:stale.items.map(i=>i.sha256)}),/camera_review_required/);
+  await assert.rejects(call('draft',{...scope,...request,rights:true,manifest:stale.manifest}),/camera_review_required/);
+  await assert.rejects(call('batch',{spaceId,rights:true,maxTotalCredits:12,confirmCharge:true,confirmDirect:true,
+    entries:[{...scope,requestId,manifest:stale.manifest,maxCredits:12}]}),/batch_manifest/);
+
+  // 2. Character sheet registration (sync {sheets:true}) remains exempt from scene camera review.
+  const charDir=join(dir,'../../../assets/characters/mina');
+  fs.mkdirSync(charDir,{recursive:true});
+  fs.writeFileSync(join(charDir,'identity.md'),'# Mina');
+  fs.copyFileSync(join(dir,'boat.png'),join(charDir,'face.png'));
+  fs.writeFileSync(join(charDir,'panels.json'),JSON.stringify({panels:{face:{file:'face.png'}}}));
+  fs.writeFileSync(join(dir,'cast.json'),JSON.stringify({characters:[{id:'mina'}]}));
+  board.SB_DOC={characters:[{id:'mina'}]};
+  writeOnly();
+  const sheets=await call('sheets');
+  assert.equal(sheets.pendingCharacters.includes('mina'),true);
+  const syncedSheets=await call('sync',{spaceId,sheets:true,manifest:sheets.manifest,rights:true,images:[sheets.items[0].sha256]});
+  assert.equal(syncedSheets.items.length,1);
+  // Restore clean board without unregistered character for video submission tests.
+  delete board.SB_DOC;
+  fs.rmSync(join(dir,'cast.json'));
+  delete shot.shot.angle;
+  writeOnly();
+  review('ready');
+
+  // 3. Revoking review between draft and generate blocks generate with zero remote generate calls.
+  const readyPlan=await call('diff',scope);
+  assert.deepEqual(readyPlan.blockers,[]);
+  const approval=await prepare();
+  review('needs_changes');
+  await assert.rejects(call('generate',approval),/camera_review_required/);
+  assert.equal(calls.includes('generate'),false);
+
+  // 4. Revise & re-approve, draft/submit, then delete/corrupt the camera review receipt — observe & download STILL recover cleanly!
+  shot.shot.angle='eye';
+  // A local preview stays out of both the submitted and recovered input lists.
+  shot.videoDirection.motionReferencePaths=['previz/shot.mp4'];
+  writeOnly();
+  review('ready','Set explicit eye-level angle and restored approved camera review.');
+  const revisedPlan=await call('diff',scope);
+  assert.deepEqual(revisedPlan.blockers,[]);
+  const r2={spaceId,requestId:'flow-recovered'};
+  await call('sync',{...scope,spaceId,rights:true,manifest:revisedPlan.manifest,images:revisedPlan.items.map(i=>i.sha256)});
+  const job2=await call('draft',{...scope,...r2,rights:true,manifest:revisedPlan.manifest});
+  await call('generate',{...r2,planId:job2.planId,confirmCharge:true,confirmDirect:true,maxCredits:12,maxTotalCredits:12});
+  const receiptPath=join(episode,'.work/scene-camera-reviews/1.json');
+  fs.unlinkSync(receiptPath);
+  const observed=await call('observe',r2);
+  assert.equal(observed.phase,'candidate');
+  assert.equal(observed.resultId,resultId);
+  fs.writeFileSync(receiptPath,'{corrupt');
+  const downloaded=await call('download',{...r2,resultId});
+  assert.equal(downloaded.phase,'completed');
+
+  // 5. P1-1: no_video / stills_only shot assets cannot bypass shot sync.
+  board.PRODUCTION={mode:'stills_only'};
+  writeOnly();
+  const noVid=await call('diff',scope);
+  assert.ok(noVid.blockers.includes('no_video'));
+  await assert.rejects(call('sync',{...scope,spaceId,rights:true,manifest:noVid.manifest,images:noVid.items.map(i=>i.sha256)}),/no_video/);
 });

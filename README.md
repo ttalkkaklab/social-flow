@@ -52,15 +52,50 @@ Episode authoring needs a host that can start fresh writer, director and prompt 
 
 ## Quickstart
 
-Try a short called **Window Light**. Use these requests one at a time in either host. Claude Code also accepts the commands in the table below.
+**Plan the whole episode, then make one story cycle at a time.** A cycle follows a character from a goal to a decision and its result. It can span several shots. For example, a potter wants to show the pattern on a cup. Tilting it fails to clear the glare, so the potter moves it into softer light. Now we can see the pattern.
+
+Try these requests one at a time in Claude Code or Codex. Replace the potter and cup with your own idea, or let Social Flow suggest the subject.
+
+**Set up once** in the folder you opened during [installation](#install).
 
 > Set up this folder as a Social Flow project for the channel field-notes. Make English portrait explainers. Leave publishing accounts disconnected. Use native video speech and no new music. Ask me for the remaining choices and show the project status.
 
 Wait for `ready`. Setup saves workspace defaults in `.social-flow/models.json` and the channel profile in `data/field-notes/profile.md`. You can change the defaults later without rewriting existing episodes.
 
-> For field-notes, draft the synopsis of window-light. A potter moves a cup out of direct sunlight so the viewer can see the glaze. Stop at the synopsis. Do not generate media.
+### Plan your first episode
 
-Read the ending. Can you see what changed on the cup? Once the story works, ask for the next step.
+**1. Ask for three story ideas.**
+
+> For field-notes, pitch three different stories about a potter and a cup for episode 1, window-light. Give me a short synopsis of each, including the ending. Stop there. No images or video yet.
+
+**2. Pick a story and prepare the cast.** Replace “2” with your choice. Character images and voice samples may cost credits. Check the [requirements](#requirements) before continuing.
+
+> I choose synopsis 2. Complete the character sheets for this episode, reusing any existing characters. Write the full story with actions and exact dialogue. List the locations and props. Ask before uploading files or spending credits.
+
+**3. Review the episode outline and the first cycle.**
+
+> Storyboard the whole episode. Give me a one-line summary of each cycle, then show me cycle 1 shot by shot. Include the acting, dialogue, camera work and what viewers should feel and learn. Stop before generating shot images.
+
+### Make one cycle at a time
+
+**4. Revise the shots and check the images.** Give specific feedback, such as “Let us see the glare before the potter moves the cup.” Once the [storyboard](#local-storyboards) looks right, ask for the pictures.
+
+> Prepare any missing background and prop sheets for the approved storyboard. Generate shot images for this cycle only and show them in order. Check that the potter, cup and room match across shots. Hold off on video.
+
+**5. Make the video once the images look right.**
+
+> For this cycle only, show me the video prompts, spoken lines and cost. Wait for my approval. Then generate the approved shots with native audio and play them in order with sound.
+
+**6. Choose which take to keep for each shot.** If there's another cycle, ask to see it.
+
+> Show me the next cycle. Does its opening match the footage we just chose? Check the action, dialogue and prop positions. Show me the plan before generating anything.
+
+Repeat **4–6** for each remaining cycle. Reuse the sheets and [check each transition](docs/making-an-episode.md#review-one-cycle-at-a-time). After the last cycle, ask for the finished video.
+
+> Assemble the selected takes, check the edits and sound, and show me the finished episode for review. Do not publish it.
+
+<details>
+<summary>Claude Code slash commands for individual tasks</summary>
 
 | In Claude Code | What to expect |
 | --- | --- |
@@ -71,6 +106,8 @@ Read the ending. Can you see what changed on the cup? Once the story works, ask 
 | `/social-flow:prompt field-notes window-light — Draft the video prompt for the first shot only.` | Review the camera, ordered references and sound before a render. |
 | `/social-flow:produce field-notes window-light` | Build from the approved board. Check the proposed shots and costs before authorizing generation. |
 | `/social-flow:publish field-notes window-light youtube` | After [account setup](docs/publishing.md), review the destination, media, copy and visibility. YouTube uploads start private. |
+
+</details>
 
 **Stop wherever you like.** To run planning and production together, request [autoproduce](skills/autoproduce/SKILL.md) with a complete project and explicit spending limits. Publishing needs its own authorization or an approved standing plan.
 
@@ -107,7 +144,7 @@ The episode keeps its model snapshot in `.work/model-settings.json`. Find the ma
 | --- | --- |
 | Setup and planning | Node.js 20+, a local host and the bundled server. Use a host with fresh subagents for episode writing, direction and prompts. |
 | Directed board and assembly | Blender for the storyboard animatic. FFmpeg with FFprobe, Python 3 and Chrome for the video build and headless capture. [3D staging](skills/compose-blender/SKILL.md) |
-| Browser tasks | Ego Lite on macOS for Google Flow, browser-assisted account setup and TikTok cover verification. A signed-in profile and available credits are required for Flow generation. |
+| Browser tasks | Ego Lite on macOS for Google Flow, browser-assisted account setup and TikTok cover verification. Sign in and check the daily image quota or video credit quote. [Nano Banana starts in Flow](skills/_shared/image-routing.md#gemini-images). A paid API fallback needs a separate quote and explicit consent. |
 | Media and publishing | Access to the selected services and the intended channel. Use `capability_status` in the running session and verify the relevant model catalog or account before spending or uploading. |
 
 ### Environment variables & credentials
@@ -116,23 +153,23 @@ Keep keys outside the content folder. Set them in the server environment or the 
 
 ## Skills
 
-The plugin ships 39 skills. The links open the instructions and accepted arguments for each one.
+The plugin ships 41 skills. The links open the instructions and accepted arguments for each one.
 
 | Task | Skills |
 | --- | --- |
 | Workspace and channel | [project-init](skills/project-init/SKILL.md) · [channel](skills/channel/SKILL.md) · [branding](skills/branding/SKILL.md) · [intro](skills/intro/SKILL.md) · [platform-guide](skills/platform-guide/SKILL.md) |
 | Source material | [topic-scout](skills/topic-scout/SKILL.md) · [datago](skills/datago/SKILL.md) · [ingest](skills/ingest/SKILL.md) |
-| Writing and direction | [story](skills/story/SKILL.md) · [story-intensity](skills/story-intensity/SKILL.md) · [story-catharsis](skills/story-catharsis/SKILL.md) · [storyboard](skills/storyboard/SKILL.md) · [compose-blender](skills/compose-blender/SKILL.md) · [prompt](skills/prompt/SKILL.md) · [glossary](skills/glossary/SKILL.md) |
+| Writing and direction | [story](skills/story/SKILL.md) · [story-intensity](skills/story-intensity/SKILL.md) · [story-catharsis](skills/story-catharsis/SKILL.md) · [storyboard](skills/storyboard/SKILL.md) · [compose-blender](skills/compose-blender/SKILL.md) · [prompt](skills/prompt/SKILL.md) · [glossary](skills/glossary/SKILL.md) · [novel](skills/novel/SKILL.md) |
 | Production | [generate-cut-images](skills/generate-cut-images/SKILL.md) · [generate-cut-videos](skills/generate-cut-videos/SKILL.md) · [generate-cover](skills/generate-cover/SKILL.md) · [produce](skills/produce/SKILL.md) · [autoproduce](skills/autoproduce/SKILL.md) · [edit-speech](skills/edit-speech/SKILL.md) · [upscale-video](skills/upscale-video/SKILL.md) · [register-seedance-portrait](skills/register-seedance-portrait/SKILL.md) |
 | Review | [inspect-content](skills/inspect-content/SKILL.md) · [review-context](skills/review-context/SKILL.md) · [review-camera](skills/review-camera/SKILL.md) · [review-composition](skills/review-composition/SKILL.md) · [review-cut-images](skills/review-cut-images/SKILL.md) · [review-cut-videos](skills/review-cut-videos/SKILL.md) |
-| Accounts and delivery | [setup-youtube](skills/setup-youtube/SKILL.md) · [setup-tiktok](skills/setup-tiktok/SKILL.md) · [setup-instagram](skills/setup-instagram/SKILL.md) · [setup-threads](skills/setup-threads/SKILL.md) · [publish](skills/publish/SKILL.md) · [live-character](skills/live-character/SKILL.md) |
+| Accounts and delivery | [setup-youtube](skills/setup-youtube/SKILL.md) · [setup-tiktok](skills/setup-tiktok/SKILL.md) · [setup-instagram](skills/setup-instagram/SKILL.md) · [setup-threads](skills/setup-threads/SKILL.md) · [publish](skills/publish/SKILL.md) · [publish-novel](skills/publish-novel/SKILL.md) · [live-character](skills/live-character/SKILL.md) |
 | Performance and growth | [review-recent](skills/review-recent/SKILL.md) · [grow-youtube](skills/grow-youtube/SKILL.md) · [grow-instagram](skills/grow-instagram/SKILL.md) · [grow-threads](skills/grow-threads/SKILL.md) |
 
 <a id="mcp-tools"></a>
 
 ## MCP tool surface
 
-On a new workspace, the setup skill calls `project_manage` with `select` before `init`. The bundled Model Context Protocol server defines **220 tools**. The host's `tools/list` response reflects available platform credentials, the tool profile and disabled tools. A listed adapter can still need credentials or refuse a request under the current production rules. Use `SOCIAL_FLOW_TOOL_PROFILE` to adjust discovery. See [tool contracts](docs/tool-contracts.md), [definitions](server/src/tools.ts) and [handlers](server/src/handlers.ts).
+On a new workspace, the setup skill calls `project_manage` with `select` before `init`. The bundled Model Context Protocol server defines **226 tools**. The host's `tools/list` response reflects available platform credentials, the tool profile and disabled tools. A listed adapter can still need credentials or refuse a request under the current production rules. Use `SOCIAL_FLOW_TOOL_PROFILE` to adjust discovery. See [tool contracts](docs/tool-contracts.md), [definitions](server/src/tools.ts) and [handlers](server/src/handlers.ts).
 
 <details>
 <summary>All tool names by task</summary>
@@ -145,6 +182,7 @@ On a new workspace, the setup skill calls `project_manage` with `select` before 
 | Cast and locations | `character_manage` · `character_panel` · `character_voice_audition` · `location_manage` |
 | Series memory | `character_memory_read` · `character_memory_preview` · `character_memory_stage` · `character_memory_accept` |
 | Story and opening | `story_read` · `story_write` · `story_intensity_plan` · `story_catharsis_plan` · `story_cliche` · `scenario_check` · `story_opening_review` · `glossary_read` |
+| Novel compilation and release | `novel_source_collect` · `novel_manage` · `novel_chapter_write` · `novel_check` · `novel_package` · `novel_release` |
 | Storyboard | `storyboard_sequence` · `storyboard_scene` · `storyboard_shot` · `storyboard_read` · `storyboard_apply` · `storyboard_check` · `story_sequence` · `story_scene` · `story_shot` |
 | Shot direction | `shot_composition_preview` · `shot_characters` · `shot_dialogue` · `shot_icons` · `shot_image` · `shot_prompt` · `composition_check` · `scene_camera_review` · `prompt_read` · `prompt_write` |
 | Blender and 3D | `mlx_3d_generate` · `blender_scene_read` · `blender_scene_build` · `blender_camera_set` · `blender_object_animate` · `blender_pose_key` · `blender_motion_import` · `blender_render_previz` |

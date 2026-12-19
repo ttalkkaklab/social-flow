@@ -77,7 +77,7 @@ The output directory must be new, so a preparation never replaces an approved re
 arguments and `previzCamera`. `previz.html` and its offline runtime are ready to render.
 This command only prepares files; it does not render, generate assets or record approval.
 
-For **three.js**, use the existing renderer:
+Only when the user requests local playback, render with one of the following tools. For **three.js**, use the existing renderer.
 
 ```bash
 node skills/produce/references/render-motion-slide.mjs \
@@ -92,17 +92,12 @@ Render using `blender_render_previz`. Both routes use the same sampled trajector
 `rollDeg` rotates the camera around its local Z axis after aiming. Camera keys are baked
 at up to 480 intervals so they fit the bridge's 500-key limit.
 
-Copy `camera-plan.json.camera` into `visual.camera`. Record the actual rendered clip,
-first frame, byte hash, fps, seconds and renderer in `visual.video.previz` as usual.
-Set its `camera` to `camera-plan.json.previzCamera`, which includes `trajectoryBinding`.
-This binding detects a changed plan; it is not evidence that the clip follows it.
-Do not attach that binding to an older clip. Rebuild after a path, lens, variant or proxy
-change, update the source image from the new first frame, and refresh the quote/approval.
+Copy `camera-plan.json.camera` into `visual.camera`. For a requested local movie, record
+its first frame, byte hash, fps, seconds and renderer in `visual.video.previz`.
+Use `camera-plan.json.previzCamera` to identify the trajectory revision.
 
-Generate the source still from the actual previz first frame using the selected episode
-look. Assemble the video prompt with `spatial-prompts.js`. The selected model's existing
-reference_video or frame_and_prompt handoff applies; prompt-only handoff cannot guarantee
-exact path adherence. No automatic switch to another model, provider or paid retry.
+Generate the shot image from its staged composition. Describe the trajectory in the
+video prompt. Keep the preview local and verify the path on the finished video.
 
 ## Review
 
@@ -110,7 +105,7 @@ The storyboard shows the sampled path from above, numbered landmarks, time, heig
 bank and endpoint beside the existing source-image/previz panels. The diagram is a plan,
 never an overlay on the final video. Propellers are not part of this first preset.
 
-Inspect the whole previz and generated clip, including random seeks and bends:
+Inspect the whole generated clip and any requested local preview. Check random seeks and bends.
 
 - The route exposes the planned landmark; near and far objects show changing parallax.
 - Turns and banking stay continuous, without flips, collisions or unexplained cuts.
