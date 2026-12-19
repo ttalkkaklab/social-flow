@@ -251,7 +251,7 @@ export function cameraReviewPacket(episode, board, sceneNo) {
         // that differs from the plan, such as a picture of an earlier plan, changes the revision.
         cards.map(s => {
             const opening = s.pictureSources?.shot_reference?.opening;
-            return [s.edit, s.visual?.camera, opening === pictureOpening(s, scene) ? undefined : opening];
+            return [s.edit, s.visual?.camera, ...(s.shot?.coverage?.azimuth !== undefined ? [s.shot.coverage, s.videoDirection?.prompt] : []), opening === pictureOpening(s, scene) ? undefined : opening];
         }),
         ...(scene ? [scene, ...scene.parts ?? []].flatMap((part, i) => {
             const end = part.videoDirection?.referenceContinuity?.closingReference;
@@ -325,6 +325,7 @@ export function cameraReviewPacket(episode, board, sceneNo) {
     const shotCard = (card) => shotVideoRules.isShotVideo(board) ? shotVideoRules.callCard(card) : card;
     const shots = cards.map((s, i) => ({
         id: s.id ?? 'shot-' + (i + 1), action: s.summary ?? s.title, camera: s.visual?.camera, framing: s.shot?.size,
+        coverage: s.shot?.coverage, authoredPrompt: s.videoDirection?.prompt,
         feel: s.shot?.feel, info: s.shot?.info, why: s.shot?.why, angle: s.shot?.angle, observedReads: notes.shots[s.id ?? ''],
         arrangement: s.shot?.arrangement, cutRole: s.shot?.cutRole, landing: s.shot?.landing,
         ...(s.shot?.depth ? { depth: s.shot.depth } : {}),

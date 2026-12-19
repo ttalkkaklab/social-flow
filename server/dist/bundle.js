@@ -136539,6 +136539,31 @@ function cameraPathUnconfirmed(paragraph, camera) {
   const evidence = new Set(routeWords([route2, ...states, ...parallax].join(" ")));
   return anchors.some((words) => !words.some((word3) => evidence.has(word3)));
 }
+function bearingWords(value2) {
+  const view = object3(value2);
+  const a = view.azimuth;
+  if (typeof a !== "number") return "";
+  if (!Number.isFinite(a) || a < 0 || a > 180) throw new Error("shot_azimuth_invalid: use 0 to 180 degrees");
+  const description = text(view.viewDescription);
+  const position = a === 90 ? "broadside to the action axis" : Math.abs(90 - a) + " degrees off broadside toward the " + (a < 90 ? "screen-right" : "screen-left") + " end of the axis";
+  return "Horizontal camera bearing " + a + " degrees, " + position + ". " + (description ? sentence(description) : "Stay on the established side.");
+}
+function checkBearing(value2, prose) {
+  const view = object3(value2);
+  const continuity = view.referenceUse === "continuity";
+  if (continuity && (!text(view.viewDescription) || typeof view.azimuth !== "number" || !text(view.angleReason)))
+    return "shot_view_required";
+  if (!continuity && typeof view.referenceAzimuth === "number" && view.azimuth !== view.referenceAzimuth)
+    return "shot_reference_angle_conflict";
+  if (continuity && /\b(?:open on|continue (?:directly )?from|match (?:the )?(?:composition of )?|preserve (?:the )?framing of )\s*(?:image 1|start)\b/i.test(prose))
+    return "shot_reference_angle_conflict";
+  const words = prose + " " + text(view.viewDescription);
+  const nearer = String.raw`\b(?:nearer|closer to|towards?) (?:the |his |her |both |a )?`;
+  if (new RegExp(nearer + "front", "i").test(words) && new RegExp(nearer + "profile", "i").test(words))
+    return "shot_azimuth_conflict";
+  for (const match2 of words.matchAll(/\b(?:horizontal (?:camera )?bearing|azimuth)\s*(?:of |: *)?(\d+(?:\.\d+)?)/gi))
+    if (typeof view.azimuth === "number" && Number(match2[1]) !== view.azimuth) return "shot_azimuth_conflict";
+}
 function shotVisualDirection(shot, concise = false) {
   const plan2 = object3(shot.shot), camera = object3(object3(shot.visual).camera);
   const words = load3("../../skills/storyboard/references/assemble-bg-prompt.js");
@@ -136576,6 +136601,7 @@ function shotVisualDirection(shot, concise = false) {
   const other = picked.filter((t2) => t2.entry && ["camera", "framing"].includes(t2.entry.category) && !t2.entry.fields.movement && !t2.entry.fields.focus && !t2.entry.fields.size && !t2.entry.fields.angle && !(viewWords && t2.entry.fields.viewpoint));
   const accentWords = other.map((t2) => sentence(t2.entry.fields.accent && t2.entry.prompt ? t2.entry.prompt.replace("{cue}", t2.on || t2.entry.fields.cue) : t2.entry.instruction));
   const openingView = [
+    bearingWords(plan2.coverage),
     viewWords || (text(camera.framing) ? sentence(concise ? text(camera.framing) : `Opening composition: ${text(camera.framing)}`) : ""),
     directions().opticsWords(camera),
     text(object3(plan2.space).layout),
@@ -137758,6 +137784,8 @@ function guideLayouts(card) {
   return screenLayouts(card).slice(1).map((layout, i2) => {
     const row = card.visual?.guideFrames?.[i2];
     const moment = card.moments?.find((m2) => row?.momentIds?.includes(m2.id));
+    if (card.shot?.coverage?.viewDescription && layout)
+      layout = layout.replace(/, (?:turned toward camera|in profile|turned away from camera) facing (left|right)/g, ", facing $1");
     return moment?.pictureNeed === "optional" && !row?.path && !row?.cameraAnchor ? "" : layout;
   });
 }
@@ -138275,6 +138303,8 @@ function pictureBasis(card, guide, state, board) {
     location: shot?.location,
     angle: shot?.angle,
     size: shot?.size,
+    azimuth: shot?.coverage?.azimuth,
+    viewDescription: shot?.coverage?.viewDescription,
     cast: load5("../../skills/storyboard/references/structure-contract.js").castOf(card),
     bystanders: bystandersOf(card),
     background: visual?.locationId,
@@ -138301,6 +138331,8 @@ function startImageBasis(shot, format, imageContextWords) {
     arrangement: plan2.arrangement,
     cutRole: plan2.cutRole,
     angle: plan2.angle,
+    azimuth: plan2.coverage?.azimuth,
+    viewDescription: plan2.coverage?.viewDescription,
     space: plan2.space,
     composition: plan2.composition,
     eyeline: plan2.eyeline,
@@ -138979,7 +139011,7 @@ function cameraReviewPacket(episode, board, sceneNo) {
     // that differs from the plan, such as a picture of an earlier plan, changes the revision.
     cards.map((s2) => {
       const opening = s2.pictureSources?.shot_reference?.opening;
-      return [s2.edit, s2.visual?.camera, opening === pictureOpening(s2, scene) ? void 0 : opening];
+      return [s2.edit, s2.visual?.camera, ...s2.shot?.coverage?.azimuth !== void 0 ? [s2.shot.coverage, s2.videoDirection?.prompt] : [], opening === pictureOpening(s2, scene) ? void 0 : opening];
     }),
     ...scene ? [scene, ...scene.parts ?? []].flatMap((part, i2) => {
       const end = part.videoDirection?.referenceContinuity?.closingReference;
@@ -139051,6 +139083,8 @@ function cameraReviewPacket(episode, board, sceneNo) {
     action: s2.summary ?? s2.title,
     camera: s2.visual?.camera,
     framing: s2.shot?.size,
+    coverage: s2.shot?.coverage,
+    authoredPrompt: s2.videoDirection?.prompt,
     feel: s2.shot?.feel,
     info: s2.shot?.info,
     why: s2.shot?.why,
@@ -157886,7 +157920,11 @@ var structureSchema = external_exports.object({
   scenes: external_exports.array(sceneSchema)
 }).strict();
 var coverageSchema = external_exports.object({
-  azimuth: external_exports.number().finite().optional().describe("Horizontal camera bearing, 0\u2013180\xB0 inside the selected side of the axis"),
+  viewDescription: nonEmpty2.optional().describe("English camera placement, foreground and readable faces for the intended viewer response"),
+  angleReason: nonEmpty2.optional().describe("Why this viewpoint serves shot.feel and reveals shot.info"),
+  referenceUse: external_exports.enum(["composition", "continuity"]).optional().describe("Use continuity for wardrobe and setting when the reference comes from a different setup"),
+  referenceAzimuth: external_exports.number().min(0).max(180).optional(),
+  azimuth: external_exports.number().min(0).max(180).optional().describe("Horizontal camera bearing, 0\u2013180\xB0 inside the selected side of the axis"),
   action: external_exports.string().trim().min(1).optional().describe("Visible action that carries this cut when no 30\xB0 or two-step change is used")
 }).passthrough();
 var lineCrossingSchema = external_exports.object({
@@ -162167,11 +162205,14 @@ function buildShotImageRequest(args, win) {
     what: `staged_cast_outside: the card of ${args.id} names ${absent.join(", ")}, whom its staged frame shows neither as it opens nor as it closes \u2014 rebind the shot or take them off the card`
   });
   const screenLayout = args.frame === "start" && composition.length && (!args.guideFrame || set?.guideImage) ? set?.screenLayout : "";
-  const prompt = painted ? [painted.prompt, set?.setLandmarks].filter(Boolean).join(" ") : [
+  const openingView = args.frame === "start" && !args.guideFrame && shot.shot?.coverage?.azimuth !== void 0 ? shotVisualDirection(shot) : void 0;
+  const placement = openingView ? [openingView.framing, bearingWords(shot.shot?.coverage), openingView.depthWords].filter(Boolean).join(" ") : "";
+  const prompt = painted ? [placement, painted.prompt, set?.setLandmarks].filter(Boolean).join(" ") : [
     args.guideFrame ? "Compose the selected storyboard guide. Use its described instant, viewpoint, crop and pose." : args.frame === "start" && view ? `Create one opening image with this required crop: ${view.crop}.` : ordered2.length ? "Compose one picture from these images." : "",
     roles,
     args.guideFrame ? "" : lock3,
     packTail ? `Image ${CODEX_IMAGE_REFERENCE_LIMIT} is a reference sheet. Read the individual panels by row and column. The final output is one unified shot image.` : "",
+    placement,
     layoutWords,
     screenLayout,
     research,
@@ -165992,7 +166033,11 @@ function previewPrompt(card, scene, template, plan2, inputs2, turns, blockers, l
       blockers.add(code(e2, "prompt_moments_unverified"));
     }
   }
-  return { template, nodes, rendered };
+  if (!previousPrompt) {
+    const issue2 = checkBearing(card.shot?.coverage, promptSpans(prompt.replace(guideHeading + "Open on Start ", guideHeading), script).filter((s2) => !s2.quoted).map((s2) => s2.text).join(" "));
+    if (issue2) blockers.add(issue2);
+  }
+  return { template, nodes, rendered, ...!previousPrompt && card.shot?.coverage?.referenceUse === "continuity" ? { continuityOnly: true } : {} };
 }
 function prepareFlow(args, localBlocking = false, legacy = false, replayTiming = false, previousCast = false, previousPrompt = legacy || replayTiming || previousCast) {
   const query2 = inspect.parse(args);
@@ -166500,6 +166545,8 @@ function manifest(input2, binding, state, replay) {
     } else failures.add("duration_too_short");
   }
   const prompt = single?.prompt;
+  const continuity = prompt?.continuityOnly;
+  if (continuity && (mode !== "ingredients" || input2.storyImages || input2.endFrame)) failures.add("shot_reference_angle_conflict");
   const clip2 = items.find((a) => a.uses.some((u) => u.role === "motion"));
   const motion = clip2 && input2.motionApproval === clip2.sha256 && !input2.noPreviz ? clip2 : void 0;
   if (input2.motionApproval && !motion) failures.add("proxy_unapproved");
@@ -166534,6 +166581,7 @@ function manifest(input2, binding, state, replay) {
   const labels = items.map((a, i2) => {
     if (a === motion) return "Video 1 supplies only timing, camera path and body movement. Replace the proxies with the live-action subjects in the images.";
     if (storyImages) return "Image " + (i2 + 1) + " (" + (a.uses.some((u) => u.role === "start") ? "opening" : "continuity anchor") + ")";
+    if (i2 === 0 && continuity) return "Image 1 (continuity only)";
     return "Image " + (i2 + 1) + " (" + a.uses.map((u) => u.role + " " + u.slot).join(", ") + ")";
   });
   const spoken = single?.turns ?? [];
@@ -166570,10 +166618,10 @@ function manifest(input2, binding, state, replay) {
       const ref = items.findIndex((a) => a.sha256 === node.sha256);
       if (ref < 0) failures.add("unmapped_reference");
       return items[ref] === motion ? "Video 1" : "Image " + (ref + 1);
-    }).join("").replace(/\[Storyboard camera\]\s*/g, "").replace(/\s*\[\/Storyboard camera\]/g, "").replace("Open on Start ", "Open on Image 1 ").replace(/ {2,}/g, " ");
+    }).join("").replace(/\[Storyboard camera\]\s*/g, "").replace(/\s*\[\/Storyboard camera\]/g, "").replace("Open on Start ", continuity ? "Opening action: " : "Open on Image 1 ").replace(/ {2,}/g, " ");
     const rhythm = legacy ? "Drive fast, committed, overlapping momentum continuously through every beat." : "Respect the authored rhythm and carry each visible change into the next beat.";
     text6 = [
-      storyImages ? "Use Images 1 through " + storyImages.length + " as visual continuity anchors in one continuous real-time action take. " + rhythm : "Use Image 1 as the composition guide. Preserve the following references in attachment order.",
+      storyImages ? "Use Images 1 through " + storyImages.length + " as visual continuity anchors in one continuous real-time action take. " + rhythm : continuity ? "Use Image 1 for identity, wardrobe and setting only. Establish the specified new camera position independently of the reference framing." : "Use Image 1 as the composition guide. Preserve the following references in attachment order.",
       ...labels,
       body
     ].join("\n");

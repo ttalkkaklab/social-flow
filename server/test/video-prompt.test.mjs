@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { attributeWords, checkStoredCamera, bindDraftCamera, cameraDrift, cameraPathUnconfirmed, cameraPromptSections, cameraMoveUnknown, cameraMoveWords, resolvedDirection, sceneCameraMoves, shotVisualWords, withMicroWording, compileVideoPrompt, sceneCameraDirection } from '../dist/video-prompt.js';
+import { bearingWords, checkBearing, attributeWords, checkStoredCamera, bindDraftCamera, cameraDrift, cameraPathUnconfirmed, cameraPromptSections, cameraMoveUnknown, cameraMoveWords, resolvedDirection, sceneCameraMoves, shotVisualWords, withMicroWording, compileVideoPrompt, sceneCameraDirection } from '../dist/video-prompt.js';
 import { microCameraWording } from '../dist/scene-prompt-profile.js';
 
 test('a directed dolly zoom couples travel with opposite lens movement', () => {
@@ -408,4 +408,15 @@ test('a micro move is worded for the model that reads it and a held or unset bea
   assert.match(handheld, /handheld/);
   assert.match(handheld, /red scarf/);
   assert.match(handheld, /Along the wall/);
+});
+
+test('horizontal bearing and reference roles distinguish a reverse from a repeated setup', () => {
+  const view={azimuth:145,referenceAzimuth:35,referenceUse:'continuity',angleReason:'Reveal her hesitation',viewDescription:'Read her eyes over his shoulder.'};
+  assert.match(bearingWords(view),/145 degrees.*screen-left.*her eyes/);
+  assert.match(bearingWords({azimuth:0}),/0 degrees.*screen-right/);
+  assert.equal(checkBearing(view,'Only wardrobe carries over.'),undefined);
+  assert.equal(checkBearing(view,'Continue directly from Image 1.'),'shot_reference_angle_conflict');
+  assert.equal(checkBearing({...view,referenceUse:'composition'},''),'shot_reference_angle_conflict');
+  assert.equal(checkBearing(view,'From thirty four degrees nearer his front. From 34 degrees closer to profile.'),'shot_azimuth_conflict');
+  assert.equal(checkBearing(view,'Horizontal camera bearing 35 degrees'),'shot_azimuth_conflict');
 });

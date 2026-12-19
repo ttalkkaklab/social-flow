@@ -8,7 +8,7 @@ import { actionDraftIssue, checkContinuousPrompt, checkOrderedStates, checkShotR
 import { nativeVoiceLabel, quotedSegments } from './prompt-language.js';
 import { promptSpans, withoutShotClocks } from './scene-prompt.js';
 import { readyIntent } from './viewer-intent.js';
-import { attributeWords, withOpeningSoundCues, shotVisualDirection, shotVisualParts, resolvedDirection, sceneShotNotes, sceneTurnDirection } from './video-prompt.js';
+import { checkBearing, attributeWords, withOpeningSoundCues, shotVisualDirection, shotVisualParts, resolvedDirection, sceneShotNotes, sceneTurnDirection } from './video-prompt.js';
 import { pictureInputs } from './video-registry.js';
 const load = createRequire(import.meta.url);
 const inspect = z.object({
@@ -221,7 +221,12 @@ function previewPrompt(card, scene, template, plan, inputs, turns, blockers, loc
             blockers.add(code(e, 'prompt_moments_unverified'));
         }
     }
-    return { template, nodes, rendered };
+    if (!previousPrompt) {
+        const issue = checkBearing(card.shot?.coverage, promptSpans(prompt.replace(guideHeading + 'Open on Start ', guideHeading), script).filter(s => !s.quoted).map(s => s.text).join(' '));
+        if (issue)
+            blockers.add(issue);
+    }
+    return { template, nodes, rendered, ...(!previousPrompt && card.shot?.coverage?.referenceUse === 'continuity' ? { continuityOnly: true } : {}) };
 }
 export function prepareFlow(args, localBlocking = false, legacy = false, replayTiming = false, previousCast = false, previousPrompt = legacy || replayTiming || previousCast) {
     const query = inspect.parse(args);

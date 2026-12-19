@@ -242,3 +242,17 @@ test('prepareFlow blocks stale angle-dependent opening, guide and prompt evidenc
   for (const b of ['shot_image_stale','moment_image_stale','shot_prompt_stale'])
     assert.ok(!recovered.blockers.includes(b),b);
 });
+
+test('Flow checks reference framing and includes the horizontal bearing in the actual draft', t=>{
+  const {shot,run}=fixture(t);
+  shot.shot.coverage={azimuth:145,referenceAzimuth:35,referenceUse:'composition',
+    viewDescription:'Look across the latch.',angleReason:'Reveal the gap.'};
+  assert.ok(run().blockers.includes('shot_reference_angle_conflict'));
+  shot.shot.coverage.referenceUse='continuity';
+  const result=run();
+  assert.equal(result.prompt.continuityOnly,true);
+  assert.match(result.prompt.rendered,/Horizontal camera bearing 145 degrees/);
+  assert.ok(!result.blockers.includes('shot_reference_angle_conflict'));
+  shot.videoDirection.prompt+=' From 34 degrees nearer his front. From 34 degrees closer to profile.';
+  assert.ok(run().blockers.includes('shot_azimuth_conflict'));
+});

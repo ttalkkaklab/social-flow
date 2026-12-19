@@ -373,13 +373,16 @@ export async function insertCast(page,job) {
       const matches=all.filter(e=>e.innerText.trim()===name+'\n캐릭터');
       if(matches.length!==1)return null;
       const item=matches[0];
-      return {index:all.indexOf(item),src:item.querySelector('img')?.src.split('=')[0]};
+      return {src:item.querySelector('img')?.src.split('=')[0]};
     },name);
     check(pick?.src,'character_ambiguous');
     await verify(page,job);
-    const selected=await page.evaluate(({index,src,name,project})=>{
+    const selected=await page.evaluate(({src,name,project})=>{
       if(document.querySelector('[aria-label="프로젝트 선택"]')?.innerText.trim()!==project)return false;
-      const item=document.querySelectorAll('flow-add-menu-asset-item')[index];
+      // Search completion can reorder tiles between inspection and selection.
+      const matches=[...document.querySelectorAll('flow-add-menu-asset-item')].filter(t=>t.innerText.trim()===name+'\n캐릭터');
+      if(matches.length!==1)return false;
+      const item=matches[0];
       if(item?.innerText.trim()!==name+'\n캐릭터' || item.querySelector('img')?.src.split('=')[0]!==src)return false;
       item.querySelector('.asset-title').click();
       return true;
@@ -565,15 +568,19 @@ async function observe(page,job) {
   const refs=await page.evaluate(items=>items.map(({id,name})=>[...document.querySelectorAll('img[data-media-id],flow-video-tile img.thumbnail')].find(img=>
     img.dataset.mediaId===id || name.endsWith('.mp4') && img.closest('flow-grid-tile-container')?.ariaLabel.replace(/\.mp4$/,'')===name.slice(0,-4))?.src),job.items.map(({id,name})=>({id,name})));
   check(selector && refs.length && refs.every(Boolean),'references_missing');
+  const portraits=await page.evaluate(names=>names.map(name=>{
+    const rows=[...document.querySelectorAll('flow-grid-tile-container')].filter(t=>t.ariaLabel===name && t.querySelector('flow-character-tile'));
+    return rows.length===1?rows[0].querySelector('flow-character-tile img')?.src.split('=')[0]:null;
+  }),(job.characters??[]).map(c=>c.name));
   await click(page,selector,'Check Flow output history');
   try {
-    const id=await detail(page,job,refs);
+    const id=await detail(page,job,refs,portraits);
     if(!id || job.resultId && job.resultId!==id) return unknown;
     if(job.action==='download') {
       await click(page,button('미디어 다운로드'),'Check Flow original sizes');
       const target='loc=role:menuitem[name="'+job.resolution+' 원본 크기"]';
       await page.waitForSelector(target,{timeout:5000});
-      check(!existsSync(job.stop) && await detail(page,job,refs)===id,'result_changed');
+      check(!existsSync(job.stop) && await detail(page,job,refs,portraits)===id,'result_changed');
       const pending=page.waitForEvent('download',{timeout:90000}).catch(()=>null);
       await click(page,target,'Download original Flow video');
       const file=await pending;
@@ -592,21 +599,28 @@ async function observe(page,job) {
   }
 }
 
-async function detail(page,job,refs) {
+async function detail(page,job,refs,portraits) {
   const history='[aria-label="기록"] .prompt-text';
   await page.waitForSelector(history,{timeout:15000});
-  const proof=await page.evaluate(({history,prompt,refs,characters})=>{
+  const proof=await page.evaluate(({history,prompt,refs,characters,names,portraits})=>{
     const account=[...document.querySelectorAll('a[aria-label*="@"]')].filter(a=>a.ariaLabel.includes('Google'));
     const prompts=[...document.querySelectorAll(history)];
     const chips=[...document.querySelectorAll('[aria-label="기록"] img.chip-image')]
       .filter(img=>!img.closest('flow-character-ingredient-chip'));
     const ids=[...document.querySelectorAll(history+' .mention-chip')].map(e=>e.dataset.entityId);
-    return {cast:JSON.stringify(ids)===JSON.stringify(characters),
+    const tags=[...document.querySelectorAll(history+' .reference-chip')].map(t=>t.textContent);
+    const faces=[...document.querySelectorAll('[aria-label="기록"] flow-character-ingredient-chip img')].map(i=>i.src.split('=')[0]);
+    // Some history views replace editor entity IDs with ordered tags and portraits.
+    // Never substitute labels when an ID is present but mismatched.
+    const match=ids.length===0 && portraits.length===characters.length && portraits.every(Boolean) &&
+      new Set(portraits).size===characters.length && JSON.stringify(names)===JSON.stringify(tags) &&
+      JSON.stringify(faces)===JSON.stringify(portraits);
+    return {cast:JSON.stringify(ids)===JSON.stringify(characters) || match,
       account:account.length===1 && account[0].ariaLabel.match(/[^\s()<>]+@[^\s()<>]+/)?.[0],
       exact:prompts.length===1 && prompts[0].textContent===prompt,
       images:chips.length===refs.length && chips.every((img,i)=>img.src===refs[i]),
       origin:location.origin,path:location.pathname};
-  },{history,prompt:job.prompt,refs,characters:(job.characters??[]).map(c=>c.id)});
+  },{history,prompt:job.prompt,refs,portraits,names:(job.characters??[]).map(c=>c.name),characters:(job.characters??[]).map(c=>c.id)});
   const [,section,project,view,id,...extra]=proof.path.split('/');
   check(proof.origin===home && section==='project' && project===job.binding.project && view==='edit' &&
     !extra.length && key.test(id) && proof.account && sha(proof.account.toLowerCase())===job.binding.account,'result_scope');

@@ -50246,6 +50246,15 @@ var oppositeSides = {
   forward: "backward",
   backward: "forward"
 };
+function bearingWords(value) {
+  const view = object(value);
+  const a = view.azimuth;
+  if (typeof a !== "number") return "";
+  if (!Number.isFinite(a) || a < 0 || a > 180) throw new Error("shot_azimuth_invalid: use 0 to 180 degrees");
+  const description = text(view.viewDescription);
+  const position = a === 90 ? "broadside to the action axis" : Math.abs(90 - a) + " degrees off broadside toward the " + (a < 90 ? "screen-right" : "screen-left") + " end of the axis";
+  return "Horizontal camera bearing " + a + " degrees, " + position + ". " + (description ? sentence(description) : "Stay on the established side.");
+}
 function shotVisualDirection(shot, concise = false) {
   const plan = object(shot.shot), camera = object(object(shot.visual).camera);
   const words = load2("../../skills/storyboard/references/assemble-bg-prompt.js");
@@ -50283,6 +50292,7 @@ function shotVisualDirection(shot, concise = false) {
   const other = picked.filter((t2) => t2.entry && ["camera", "framing"].includes(t2.entry.category) && !t2.entry.fields.movement && !t2.entry.fields.focus && !t2.entry.fields.size && !t2.entry.fields.angle && !(viewWords && t2.entry.fields.viewpoint));
   const accentWords = other.map((t2) => sentence(t2.entry.fields.accent && t2.entry.prompt ? t2.entry.prompt.replace("{cue}", t2.on || t2.entry.fields.cue) : t2.entry.instruction));
   const openingView = [
+    bearingWords(plan.coverage),
     viewWords || (text(camera.framing) ? sentence(concise ? text(camera.framing) : `Opening composition: ${text(camera.framing)}`) : ""),
     directions().opticsWords(camera),
     text(object(plan.space).layout),
@@ -59591,7 +59601,11 @@ var structureSchema = external_exports.object({
   scenes: external_exports.array(sceneSchema)
 }).strict();
 var coverageSchema = external_exports.object({
-  azimuth: external_exports.number().finite().optional().describe("Horizontal camera bearing, 0\u2013180\xB0 inside the selected side of the axis"),
+  viewDescription: nonEmpty2.optional().describe("English camera placement, foreground and readable faces for the intended viewer response"),
+  angleReason: nonEmpty2.optional().describe("Why this viewpoint serves shot.feel and reveals shot.info"),
+  referenceUse: external_exports.enum(["composition", "continuity"]).optional().describe("Use continuity for wardrobe and setting when the reference comes from a different setup"),
+  referenceAzimuth: external_exports.number().min(0).max(180).optional(),
+  azimuth: external_exports.number().min(0).max(180).optional().describe("Horizontal camera bearing, 0\u2013180\xB0 inside the selected side of the axis"),
   action: external_exports.string().trim().min(1).optional().describe("Visible action that carries this cut when no 30\xB0 or two-step change is used")
 }).passthrough();
 var lineCrossingSchema = external_exports.object({
