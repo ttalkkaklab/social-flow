@@ -4,7 +4,19 @@
 
 ## Contents
 
+- [Ears Up Club Google Flow video default (user directive, 2026-12-19)](#ears-up-club-google-flow-video-default-user-directive-2026-12-19)
 - [Isekai Minimap channel branding (owner directive, 2026-12-06)](#isekai-minimap-channel-branding-owner-directive-2026-12-06)
+
+## Ears Up Club Google Flow video default (user directive, 2026-12-19)
+
+For `ears-up-club` (쫑긋클럽 · `/Volumes/data/story/ears-up-club`), generate all future
+videos through **Google Flow** in Ego Lite using the **상진(딸깍)** profile (`Profile 3`)
+and the bound channel project **쫑긋클럽** (`https://flow.google.com/project/e4bfa9c6-e617-4261-bfba-9978ad8b7c5c`).
+This supersedes earlier remote GenAI H3 and H3 V2V video defaults for this channel.
+Follow the channel's `.work/google-flow/session.json`, `.work/google-flow/characters.json`,
+`.social-flow/models.json`, and `AGENTS.md`, keep episode speech set to `none` so Flow
+native audio and the registered Flow character voices drive dialogue, and keep ACE Music
+as the sole music generator.
 
 ## Isekai Minimap channel branding (owner directive, 2026-12-06)
 

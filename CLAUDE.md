@@ -14,7 +14,7 @@ Read the domain directive file for the stage you are working on before making ed
 | Project setup, model routing, GPT Image 2, local GenAI, music/prompts | [docs/directives/media-routing-and-local-genai.md](docs/directives/media-routing-and-local-genai.md) |
 | Production order, no marks over video, 3D slides, Korean style ban | [docs/directives/production-and-editing.md](docs/directives/production-and-editing.md) |
 | Uploads, TikTok private cover, Character LIVE | [docs/directives/publishing-and-live.md](docs/directives/publishing-and-live.md) |
-| Channel-specific branding overrides (`isekai-minimap`) | [docs/directives/channel-overrides.md](docs/directives/channel-overrides.md) |
+| Channel-specific overrides (`ears-up-club`, `isekai-minimap`) | [docs/directives/channel-overrides.md](docs/directives/channel-overrides.md) |
 
 ## Standing Content & Asset Rules (Summary)
 
