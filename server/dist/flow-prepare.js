@@ -187,7 +187,7 @@ function previewPrompt(card, scene, template, plan, inputs, turns, blockers, loc
     }
     return { template, nodes, rendered };
 }
-export function prepareFlow(args, localBlocking = false, legacy = false, replayTiming = false) {
+export function prepareFlow(args, localBlocking = false, legacy = false, replayTiming = false, previousCast = false) {
     const query = inspect.parse(args);
     const files = localSources(query.episode);
     const file = join(files.directory, 'scenes.js');
@@ -206,7 +206,7 @@ export function prepareFlow(args, localBlocking = false, legacy = false, replayT
     const video = load('../../skills/storyboard/references/shot-video.js');
     const { suppliedFootage } = load('../../skills/storyboard/references/render-routing.js');
     const shotBoard = video.isShotVideo(board);
-    const inputsFor = flowInputs(files, board, localBlocking);
+    const inputsFor = flowInputs(files, board, localBlocking, previousCast);
     const snapshot = files.optional(join(files.base, '.work/model-settings.json'));
     const savedSpeechEngine = snapshot?.config?.models?.speech?.engine ?? null;
     let plans = [];

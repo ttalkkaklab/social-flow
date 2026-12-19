@@ -671,6 +671,43 @@ test('a previously submitted Flow job recovers only the exact earlier manifest',
   assert.equal((await call('download',{...request,resultId})).phase,'completed');
 });
 
+test('a Frames job submitted before episode registration can finish without a second generation', async t=>{
+  const {episode,dir,call,shot,write,prepare,calls,resultId}=await fixture(t);
+  const {settings,prompt}=await call('diff',scope);
+  await call('generate',await prepare());
+  const person=join(episode,'../../assets/characters/mina');
+  fs.mkdirSync(person,{recursive:true});
+  fs.writeFileSync(join(person,'identity.md'),'# Mina');
+  fs.copyFileSync(join(dir,'boat.png'),join(person,'face.png'));
+  fs.copyFileSync(join(dir,'boat.png'),join(person,'body.png'));
+  fs.writeFileSync(join(person,'panels.json'),JSON.stringify({panels:{face:{file:'face.png'},front:{file:'body.png'},back:{file:'body.png'}}}));
+  fs.writeFileSync(join(dir,'cast.json'),JSON.stringify({characters:[{id:'mina'}]}));
+  shot.visual.character=[{id:'mina'}];
+  write();
+  // 0.136.4 included the object-form cast in the board but omitted its face from the shot inputs.
+  const file=join(episode,'../../.work/google-flow/session.json');
+  const state=JSON.parse(fs.readFileSync(file,'utf8'));
+  const job=state.jobs[requestId];
+  const source='79f55b0a358db1a0292ffc2910bacbf5fbaf9b91764ef27bb7d98e1c252a6224';
+  const manifest=routingHash({root:episode,binding:state.binding,settings,source,text:prompt});
+  job.source.manifest=job.manifest=manifest;
+  const {phase,planId,...signed}=job;
+  job.planId=routingHash(signed);
+  fs.writeFileSync(file,JSON.stringify(state));
+  const current=await call('diff',scope);
+  assert.notEqual(current.manifest,manifest);
+  assert.ok(current.blockers.includes('character_required:mina'));
+  assert.equal((await call('observe',request)).phase,'candidate');
+  shot.visual.character=[{id:'other'}];
+  write();
+  await assert.rejects(call('download',{...request,resultId}),/manifest_changed/);
+  shot.visual.character=[{id:'mina'}];
+  write();
+  assert.equal((await call('download',{...request,resultId})).phase,'completed');
+  assert.equal(calls.filter(action=>action==='generate').length,1);
+  await assert.rejects(call('draft',{...scope,spaceId,requestId:'flow-next',rights:true,manifest:current.manifest}),/character_required:mina/);
+});
+
 test('a signed timed Flow take from 0.136.3 can be recovered but never resubmitted',async t=>{
   const {episode,call,prepare,shot,board,write,calls}=await fixture(t);
   const approval=await prepare();

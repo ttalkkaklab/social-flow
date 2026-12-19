@@ -140549,9 +140549,9 @@ import * as path18 from "node:path";
 // package.json
 var package_default = {
   name: "@zeans/social-flow-mcp-server",
-  version: "0.136.4",
+  version: "0.136.5",
   license: "Apache-2.0",
-  description: "Built-in MCP server for the social-flow plugin \u2014 direct SNS publishing (Threads\xB7Instagram\xB7Facebook\xB7YouTube) + research search (5 SerpApi tools\xB7SNS issue scout\xB78 Naver Open API types) + image\xB7video\xB7voice\xB7music generation (OpenAI GPT Image\xB7Veo 3.1\xB7Seedance\xB7Gemini TTS\xB7ElevenLabs\xB7Lyria\xB7Suno) + optional on-device MLX Core / mlx-serve (mlx_*)",
+  description: "Bundled MCP server for Social Flow. Manage channels, write stories, direct shots, review generated media and publish to YouTube, TikTok, Instagram, Facebook Pages and Threads.",
   type: "module",
   main: "dist/index.js",
   engines: {
@@ -147080,7 +147080,7 @@ function localSources(episode) {
   }
   return { directory: directory4, base: base3, channel, read: read3, optional: optional2, inspect: inspect2, locate: locate2 };
 }
-function flowInputs(files3, board, localBlocking = false) {
+function flowInputs(files3, board, localBlocking = false, previousCast = false) {
   const doc = object6(board.SB_DOC);
   const cast = entries(files3.optional("cast.json")?.characters);
   const people = entries(doc.characters), locations = entries(doc.locations), props = entries(doc.props);
@@ -147135,13 +147135,18 @@ function flowInputs(files3, board, localBlocking = false) {
     }
     for (const m2 of card.moments ?? []) if (m2.pictureNeed === "required" && !textOnly.has(m2.id) && !inputs2.some((input2) => input2.role === "guide" && ids(input2.detail?.momentIds).includes(m2.id))) blockers.add("moment_image_unbound");
     const explicit = list(v.characterInputs).map(object6);
-    const shown = guides.flatMap((g) => [...ids(g.visibleSubjects), ...ids(g.visibleHands), ...list(g.visibleRegions).map((r2) => word2(object6(r2).actor))]);
-    const charRefs = list(v.references).map(object6).filter((r2) => r2.role === "character").map((r2) => word2(r2.character));
+    const readCast2 = previousCast ? ids : castIds;
+    const shown = guides.flatMap((g) => [
+      ...ids(g.visibleSubjects),
+      ...previousCast ? [] : ids(g.visibleHands),
+      ...list(g.visibleRegions).map((r2) => word2(object6(r2).actor))
+    ]);
+    const charRefs = (previousCast ? refs : list(v.references).map(object6)).filter((r2) => r2.role === "character").map((r2) => word2(r2.character));
     const visible = new Set([
-      ...castIds(v.character),
-      ...castIds(v.characters),
-      ...castIds(v.bystanders),
-      ...ids(object6(v.locationFrame).headed),
+      ...readCast2(v.character),
+      ...readCast2(v.characters),
+      ...readCast2(v.bystanders),
+      ...previousCast ? [] : ids(object6(v.locationFrame).headed),
       ...ids(card.characters).filter((id5) => !people.some((p) => p.id === id5 && p.voiceOnly)),
       ...(card.narration ?? []).filter((line) => line.delivery === "on_screen").map((line) => word2(line.speaker)),
       ...explicit.map((r2) => word2(r2.character)),
@@ -148861,13 +148866,16 @@ function bindShotCharacters(plan2, context2) {
   const boundary = prompt.startsWith("Opening frame,") ? prompt.indexOf("\n\n") : -1;
   const directions3 = [...notes].join("\n");
   const bound = withGuide(!notes.size ? prompt : boundary < 0 ? directions3 + "\n" + prompt : prompt.slice(0, boundary) + "\n" + directions3 + prompt.slice(boundary));
-  const rendered = labels ? resolveScenePrompt2(bound, labels) : bound;
+  const muse3 = plan2.musePrepared && bound !== prompt ? prepareMuseRequest(plan2.tool, { ...plan2.args, prompt: bound }, { isEpisode: true, resolveReceipt: resolveEpisodeMuseReceipt(context2.episode) }) : void 0;
+  const finalPrompt = muse3?.finalPrompt ?? bound;
+  const rendered = labels ? resolveScenePrompt2(finalPrompt, labels) : finalPrompt;
   const limit2 = gateway2 ? genaiScenePromptLimit(String(plan2.args.model)) : plan2.tool === "higgsfield_scene" ? 2e4 : videoPromptLimit(plan2.tool);
   if (limit2 && [...rendered].length > limit2)
     throw new Error("scene_prompt_too_long: shorten the scene directions to leave room for the shot speaker and picture bindings");
   const updated = {
     ...plan2,
-    args: { ...plan2.args, prompt: bound },
+    args: { ...plan2.args, prompt: finalPrompt },
+    ...muse3 && plan2.musePrepared ? { musePrepared: { ...plan2.musePrepared, finalPrompt, promptSha256: muse3.promptSha256 } } : {},
     ...omissions.length ? { directionWarnings: [...plan2.directionWarnings ?? [], ...omissions] } : {},
     ...plan2.promptTemplate && guide ? { promptTemplate: withGuide(plan2.promptTemplate) } : {},
     ...notes.size ? { promptHeader: boundary < 0 ? directions3 : bound.slice(0, bound.indexOf("\n\n")) } : {},
@@ -149863,7 +149871,7 @@ function buildVideoPlan(input2, { context: context2, tool: tool2, sceneTool }, p
       if (!sceneCast.has(id5)) sceneCast.set(id5, names[id5] || id5);
     assertSceneDialogue(
       scenePromptTemplate(validationText(resolved.body), promptSlots, "", script).promptTemplate,
-      lines.filter((line) => line.delivery !== "voiceover"),
+      museNativeAll ? lines : lines.filter((line) => line.delivery !== "voiceover"),
       Array.from(sceneCast, ([speaker, name2]) => ({ speaker, name: name2 })),
       scenePromptTemplate(validationText(composed2), promptSlots, "", script).promptTemplate,
       ["reference_voice", "model_generated"].includes(voice.voiceContinuity?.strategy ?? ""),
@@ -151163,6 +151171,8 @@ async function videoStatus(raw) {
       const verifier = seedance2 ? verifySeedanceVideo : omni3 ? verifyOmniVideo : hosted?.verify ? (file4) => hosted.verify(file4, plan2.args) : void 0;
       const output2 = observed.state === "done" ? await saveVendorOutput(observed, target, job.providerId, verifier) : null;
       if (output2 && !output2.success) return { ...await videoStatus({ episode, requestId: requestId3 }), recovery: output2.error };
+      if (output2?.success && muse3 && plan2.musePrepared)
+        output2.meta = { ...output2.meta, promptSha256: plan2.musePrepared.promptSha256 };
       const durationError = output2 && await adaptiveSeedanceOutputError(plan2);
       if (output2 && !durationError) recordVoiceCheck(plan2);
       videoTransaction(episode, (current) => {
@@ -155128,7 +155138,7 @@ function writeStoryMusic(args) {
     let start = spot.start, end = spot.end, fadeOut = spot.fadeOutSeconds, fadeIn = spot.fadeInSeconds;
     if (spot.sync) {
       const { shotId, atSeconds, leadSeconds, releaseSeconds } = spot.sync;
-      if (!named || start || end || fadeOut !== void 0 || atSeconds < leadSeconds || leadSeconds + releaseSeconds === 0)
+      if (!spot.id || spot.scenes.length !== 1 || start || end || fadeOut !== void 0 || atSeconds < leadSeconds || leadSeconds + releaseSeconds === 0)
         throw new Error("story_music: sync needs a named beat and a measured instant; use explicit anchors when the entrance crosses a cut");
       start = { shotId, atSeconds: Number((atSeconds - leadSeconds).toFixed(3)) };
       end = { shotId, atSeconds: Number((atSeconds + releaseSeconds).toFixed(3)) };
@@ -160573,7 +160583,7 @@ function previewPrompt(card, scene, template, plan2, inputs2, turns, blockers, l
   }
   return { template, nodes, rendered };
 }
-function prepareFlow(args, localBlocking = false, legacy = false, replayTiming = false) {
+function prepareFlow(args, localBlocking = false, legacy = false, replayTiming = false, previousCast = false) {
   const query2 = inspect.parse(args);
   const files3 = localSources(query2.episode);
   const file3 = join23(files3.directory, "scenes.js");
@@ -160589,7 +160599,7 @@ function prepareFlow(args, localBlocking = false, legacy = false, replayTiming =
   const video2 = load20("../../skills/storyboard/references/shot-video.js");
   const { suppliedFootage } = load20("../../skills/storyboard/references/render-routing.js");
   const shotBoard = video2.isShotVideo(board);
-  const inputsFor = flowInputs(files3, board, localBlocking);
+  const inputsFor = flowInputs(files3, board, localBlocking, previousCast);
   const snapshot2 = files3.optional(join23(files3.base, ".work/model-settings.json"));
   const savedSpeechEngine = snapshot2?.config?.models?.speech?.engine ?? null;
   let plans = [];
@@ -160979,7 +160989,13 @@ function sheetPlan(files3, state) {
 function manifest(input2, binding, state, replay) {
   const legacy = replay === "legacy";
   const { episode, sceneNo, part, mode, aspect: aspect3, resolution: resolution3, seconds: seconds2 } = input2;
-  const report = prepareFlow({ action: "inspect", episode, sceneNo, part }, input2.noPreviz === true && (mode === "ingredients" || mode === "frames"), legacy, !!replay);
+  const report = prepareFlow(
+    { action: "inspect", episode, sceneNo, part },
+    input2.noPreviz === true && (mode === "ingredients" || mode === "frames"),
+    legacy,
+    replay === "timed" || legacy,
+    !!replay
+  );
   const images = /* @__PURE__ */ new Map();
   const failures = /* @__PURE__ */ new Set();
   const references = /* @__PURE__ */ new Map();
@@ -161187,7 +161203,9 @@ function manifest(input2, binding, state, replay) {
 function recoverPlan(source3, binding, state, expected) {
   const current = manifest(source3, binding, state);
   if (current.manifest === expected) return current;
-  if (current.blockers.includes("action_cue_timed")) {
+  const previous = manifest(source3, binding, state, "previousCast");
+  if (previous.manifest === expected) return previous;
+  if (previous.blockers.includes("action_cue_timed")) {
     const timed = manifest(source3, binding, state, "timed");
     if (timed.manifest === expected) return timed;
   }
@@ -181822,7 +181840,7 @@ ROUTES.music_status = async (args) => args?.action === "resume" ? resumeMusic2(a
 // src/index.ts
 import { readFileSync as readFinalRequest } from "node:fs";
 var server = new Server(
-  { name: "social-flow", version: "0.136.4" },
+  { name: "social-flow", version: "0.136.5" },
   { capabilities: { tools: {} }, instructions: SERVER_INSTRUCTIONS }
 );
 server.setRequestHandler(ListToolsRequestSchema, async () => {

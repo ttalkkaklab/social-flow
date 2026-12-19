@@ -166,7 +166,7 @@ function sheetPlan(files, state) {
 function manifest(input, binding, state, replay) {
     const legacy = replay === 'legacy';
     const { episode, sceneNo, part, mode, aspect, resolution, seconds } = input;
-    const report = prepareFlow({ action: 'inspect', episode, sceneNo, part }, input.noPreviz === true && (mode === 'ingredients' || mode === 'frames'), legacy, !!replay);
+    const report = prepareFlow({ action: 'inspect', episode, sceneNo, part }, input.noPreviz === true && (mode === 'ingredients' || mode === 'frames'), legacy, replay === 'timed' || legacy, !!replay);
     const images = new Map();
     const failures = new Set();
     const references = new Map();
@@ -405,7 +405,10 @@ function recoverPlan(source, binding, state, expected) {
     const current = manifest(source, binding, state);
     if (current.manifest === expected)
         return current;
-    if (current.blockers.includes('action_cue_timed')) {
+    const previous = manifest(source, binding, state, 'previousCast');
+    if (previous.manifest === expected)
+        return previous;
+    if (previous.blockers.includes('action_cue_timed')) {
         const timed = manifest(source, binding, state, 'timed');
         if (timed.manifest === expected)
             return timed;

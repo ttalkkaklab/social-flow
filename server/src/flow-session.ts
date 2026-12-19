@@ -169,10 +169,11 @@ function sheetPlan(files:ReturnType<typeof localSources>,state:State) {
     issues:sheets.issues,destination:binding?{project:binding.project,name:binding.name}:null};
 }
 
-function manifest(input:UnitInput,binding:Binding,state:State,replay?:'timed'|'legacy') {
+function manifest(input:UnitInput,binding:Binding,state:State,replay?:'previousCast'|'timed'|'legacy') {
   const legacy=replay==='legacy';
   const {episode,sceneNo,part,mode,aspect,resolution,seconds}=input;
-  const report=prepareFlow({action:'inspect',episode,sceneNo,part},input.noPreviz===true && (mode==='ingredients' || mode==='frames'),legacy,!!replay);
+  const report=prepareFlow({action:'inspect',episode,sceneNo,part},input.noPreviz===true && (mode==='ingredients' || mode==='frames'),
+    legacy,replay==='timed'||legacy,!!replay);
   const images=new Map<string,Asset>();
   const failures=new Set<string>();
   const references=new Map<string,string>();
@@ -376,7 +377,9 @@ type Plan=ReturnType<typeof manifest>;
 function recoverPlan(source:UnitInput,binding:Binding,state:State,expected:string) {
   const current=manifest(source,binding,state);
   if (current.manifest===expected) return current;
-  if (current.blockers.includes('action_cue_timed')) {
+  const previous=manifest(source,binding,state,'previousCast');
+  if (previous.manifest===expected) return previous;
+  if (previous.blockers.includes('action_cue_timed')) {
     const timed=manifest(source,binding,state,'timed');
     if (timed.manifest===expected) return timed;
   }

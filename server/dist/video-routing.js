@@ -1595,12 +1595,18 @@ function bindShotCharacters(plan, context) {
     const directions = [...notes].join('\n');
     const bound = withGuide(!notes.size ? prompt : boundary < 0 ? directions + '\n' + prompt
         : prompt.slice(0, boundary) + '\n' + directions + prompt.slice(boundary));
-    const rendered = labels ? resolveScenePlaceholders(bound, labels) : bound;
+    // The Muse receipt must identify the prompt with its final cast and camera directions.
+    const muse = plan.musePrepared && bound !== prompt
+        ? prepareMuseRequest(plan.tool, { ...plan.args, prompt: bound }, { isEpisode: true, resolveReceipt: resolveEpisodeMuseReceipt(context.episode) })
+        : undefined;
+    const finalPrompt = muse?.finalPrompt ?? bound;
+    const rendered = labels ? resolveScenePlaceholders(finalPrompt, labels) : finalPrompt;
     const limit = gateway ? genaiScenePromptLimit(String(plan.args.model))
         : plan.tool === 'higgsfield_scene' ? 20000 : videoPromptLimit(plan.tool);
     if (limit && [...rendered].length > limit)
         throw new Error('scene_prompt_too_long: shorten the scene directions to leave room for the shot speaker and picture bindings');
-    const updated = { ...plan, args: { ...plan.args, prompt: bound },
+    const updated = { ...plan, args: { ...plan.args, prompt: finalPrompt },
+        ...(muse && plan.musePrepared ? { musePrepared: { ...plan.musePrepared, finalPrompt, promptSha256: muse.promptSha256 } } : {}),
         ...(omissions.length ? { directionWarnings: [...plan.directionWarnings ?? [], ...omissions] } : {}),
         ...(plan.promptTemplate && guide ? { promptTemplate: withGuide(plan.promptTemplate) } : {}),
         ...(notes.size ? { promptHeader: boundary < 0 ? directions : bound.slice(0, bound.indexOf('\n\n')) } : {}),
@@ -2571,7 +2577,7 @@ function buildVideoPlan(input, { context, tool, sceneTool }, persist, fitStep = 
         for (const id of [...(scene?.openingPositions ?? []).map(row => row.character), ...cast.map(person => person.character)])
             if (!sceneCast.has(id))
                 sceneCast.set(id, names[id] || id);
-        assertSceneDialogue(scenePromptTemplate(validationText(resolved.body), promptSlots, '', script).promptTemplate, lines.filter(line => line.delivery !== 'voiceover'), Array.from(sceneCast, ([speaker, name]) => ({ speaker, name })), scenePromptTemplate(validationText(composed), promptSlots, '', script).promptTemplate, ['reference_voice', 'model_generated'].includes(voice.voiceContinuity?.strategy ?? ''), false, shotComposition().composed(context.board));
+        assertSceneDialogue(scenePromptTemplate(validationText(resolved.body), promptSlots, '', script).promptTemplate, museNativeAll ? lines : lines.filter(line => line.delivery !== 'voiceover'), Array.from(sceneCast, ([speaker, name]) => ({ speaker, name })), scenePromptTemplate(validationText(composed), promptSlots, '', script).promptTemplate, ['reference_voice', 'model_generated'].includes(voice.voiceContinuity?.strategy ?? ''), false, shotComposition().composed(context.board));
         promptIssues = resolved.issues;
         // The adapter validates the author's text as it would its own, then the header is put ahead of it below.
         const roles = (imageBindings ?? []).filter(ref => ref.submitted).flatMap((ref, index) => {
@@ -3874,6 +3880,8 @@ export async function videoStatus(raw) {
             const output = observed.state === 'done' ? await saveVendorOutput(observed, target, job.providerId, verifier) : null;
             if (output && !output.success)
                 return { ...await videoStatus({ episode, requestId }), recovery: output.error };
+            if (output?.success && muse && plan.musePrepared)
+                output.meta = { ...output.meta, promptSha256: plan.musePrepared.promptSha256 };
             const durationError = output && await adaptiveSeedanceOutputError(plan);
             if (output && !durationError)
                 recordVoiceCheck(plan);
