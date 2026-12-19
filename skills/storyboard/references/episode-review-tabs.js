@@ -461,7 +461,7 @@ function mountCycles(board, report, word) {
   schedule();
 }
 
-function mountEpisodeStages({cards, byShot}) {
+function mountEpisodeStages({cards, byShot, content, storyLang}) {
   const board = document.getElementById('app');
   const workflow = document.createElement('section');
   board.before(workflow);
@@ -471,6 +471,14 @@ function mountEpisodeStages({cards, byShot}) {
   const story = workflow.querySelector('#ep-story'), prompts = workflow.querySelector('#ep-prompts');
   const data = window.EPISODE_AUTHORING || {};
   const word = (ko,en) => document.documentElement.lang === 'ko' ? ko : en;
+  const localize = s => content && typeof content.text === 'function' ? content.text(s) : s;
+  const activeLang = storyLang || (content && content.language) || (window.STORY && window.STORY.language) || '';
+  const activeRtl = /^(ar|he|fa|ur)(-|$)/i.test(activeLang);
+  function tagContent(node) {
+    if (activeLang) node.setAttribute('lang', activeLang);
+    if (activeRtl) node.setAttribute('dir', 'rtl');
+    return node;
+  }
   const kicker = heading.querySelector('.doc-kicker');
   if (kicker?.textContent.includes('{{')) kicker.remove();
   const channel = document.querySelector('.review-sidebar .review-channel');
@@ -493,7 +501,9 @@ function mountEpisodeStages({cards, byShot}) {
         if (!line) continue;
         const h = /^(#{1,6})\s+/.exec(line);
         const node = document.createElement(h ? 'h' + Math.min(6,h[1].length+2) : 'p');
-        node.textContent = h ? line.slice(h[0].length) : line;
+        const raw = h ? line.slice(h[0].length) : line;
+        node.textContent = text ? localize(raw) : raw;
+        if (text) tagContent(node);
         section.append(node);
       }
     }
@@ -519,7 +529,9 @@ function mountEpisodeStages({cards, byShot}) {
     prompt.className = 'ep-stage-question';
     prompt.textContent = question + ' · ' + purpose;
     const answer = document.createElement('p');
-    answer.textContent = data.storyStages?.[field.key] || word('미작성', 'Awaiting the writer');
+    const stageVal = data.storyStages?.[field.key];
+    answer.textContent = stageVal ? localize(stageVal) : word('미작성', 'Awaiting the writer');
+    if (stageVal) tagContent(answer);
     row.append(name, prompt, answer);
     rows.append(row);
   }

@@ -1320,9 +1320,9 @@ Returns {identityPath,id,version,created,missing:{basics,images,voice,headCount}
 Do NOT use for voices, images or episode cast handoffs (character-sheet.js compiles those). Refuses a legacy identity.md without a structured JSON block.`,
     inputSchema: { type: 'object', additionalProperties: false, required: ['identityPath', 'name', 'gender', 'species', 'age', 'role', 'summary', 'heightCm'], properties: {
       identityPath: { type: 'string', description: 'Absolute <channel>/assets/characters/<kebab-id>/identity.md; created when missing.' },
-      name: { type: 'string', minLength: 1, maxLength: 200, description: 'Display name written as the # heading, e.g. 이도윤.' },
-      ...Object.fromEntries([['gender', 'Gender, e.g. 남성, 여성 or 무성 로봇'], ['species', 'Species or type, e.g. 인간'], ['age', 'Age or age band, e.g. 20대 후반'],
-        ['role', 'Role in the channel, e.g. 주인공'], ['summary', 'One-line summary']].map(([key, description]) => [key, { description: description + '; {status:"pending",reason} while undecided.', anyOf: [
+      name: { type: 'string', minLength: 1, maxLength: 200, description: 'Display name written as the # heading, e.g. Doyun Lee.' },
+      ...Object.fromEntries([['gender', 'Gender, e.g. male, female, or genderless robot'], ['species', 'Species or type, e.g. human'], ['age', 'Age or age band, e.g. late 20s'],
+        ['role', 'Role in the channel, e.g. protagonist'], ['summary', 'One-line summary']].map(([key, description]) => [key, { description: description + '; {status:"pending",reason} while undecided.', anyOf: [
         { type: 'string', minLength: 1, maxLength: 2000, description: 'Confirmed value' }, CHARACTER_PENDING] }])),
       heightCm: { description: 'Height in cm, e.g. 178; {status:"pending",reason} while undecided.', anyOf: [{ type: 'number', exclusiveMinimum: 0, description: 'Confirmed height in cm' }, CHARACTER_PENDING] },
       fields: characterFieldsProperty(),

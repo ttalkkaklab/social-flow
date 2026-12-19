@@ -269,15 +269,15 @@ must map 1:1 to an entry here.
 | ★1 | <figure·deadline·effective date> | <URL> | <URL> | naver_search | <YYYY-MM-DD> | source excerpt: "…" |
 | 2 | <context the lines lean on> | <URL> | <named source> | WebSearch | <YYYY-MM-DD> | |
 
-## Wow                                          # three or more gaps a viewer would say 진짜? at (SKILL §2.1, scenario-stage §The wow first) — decided before any message. The 믿는 것 half is something the profile §1 viewer actually believes; the 실제로는 half is on Verified rows and never ends on 모른다.
+## Wow                                          # three or more gaps that make a viewer say "Really?" (SKILL §2.1, scenario-stage §The wow first) — decided before any message. The Belief half is something the profile §1 viewer actually believes; the Reality half is on Verified rows and never ends on "we don't know".
 
-| # | 믿는 것 — what the viewer walks in believing | 실제로는 — what the evidence shows | Type | On claims | → M# |
+| # | Belief — what the viewer walks in believing | Reality — what the evidence shows | Type | On claims | → M# |
 |---|---|---|---|---|---|
-| W1 | <the belief, in the viewer's words> | <the reversal, said plainly> | 반전 | 1, 3 | → M1 |
-| W2 | <a different belief> | <a figure that should not be possible> | 숫자 | 2 | → M2 |
-| W3 | <…> | <…> | 숨은 원인 | 3 | → M3 |
+| W1 | <the belief, in the viewer's words> | <the reversal, said plainly> | 반전 (reversal) | 1, 3 | → M1 |
+| W2 | <a different belief> | <a figure that should not be possible> | 숫자 (number) | 2 | → M2 |
+| W3 | <…> | <…> | 숨은 원인 (hidden cause) | 3 | → M3 |
 
-## Messages                                     # three things a viewer living now takes away (SKILL §2.1) — each the so-what of one wow, decided before any direction. A sentence true with the names gone: what leads to what, present tense, no figure, no name (scenario-stage §The message). None is what happened, and none is a report of ignorance ("X는 알 수 없다").
+## Messages                                     # three things a viewer living now takes away (SKILL §2.1) — each the so-what of one wow, decided before any direction. A sentence true with the names gone: what leads to what, present tense, no figure, no name (scenario-stage §The message). None is what happened, and none is a report of ignorance ("nobody knows X").
 
 | # | Wow | Message — what the viewer understands, reconsiders or can do after this | Why it reaches them today | On claims | Status |
 |---|---|---|---|---|---|
@@ -287,9 +287,9 @@ must map 1:1 to an entry here.
 
 ## Directions                                   # three different episodes this topic could be — one topic cut from each message (SKILL §2.1). None marked chosen until §2.2 picks one.
 
-| # | Message | 주제 · the question this episode answers | Hook form | Engine | Hero / stake | Already verified | Still to research | Score | Status |
+| # | Message | Topic · the question this episode answers | Hook form | Engine | Hero / stake | Already verified | Still to research | Score | Status |
 |---|---|---|---|---|---|---|---|---|---|
-| D1 | M1 | <one sentence — the subject that delivers M1; never "…는 아직 모른다"> | gap | curiosity | <a stat · a person · a mechanism> | 1 | <what the second pass still owes> | 96 | chosen |
+| D1 | M1 | <one sentence — the subject that delivers M1; never "we still don't know…"> | gap | curiosity | <a stat · a person · a mechanism> | 1 | <what the second pass still owes> | 96 | chosen |
 | D2 | M2 | <one sentence — a different episode, not a rephrase> | number | fear | <…> | 2 | <…> | 95 | not used |
 | D3 | M3 | <one sentence> | identify | comedy | <…> | 3 | <…> | 91 | not used |
 
@@ -299,7 +299,7 @@ Chosen: D1 (<YYYY-MM-DD>) — <one line why, including the engine>
 
 | Claim # | Counter-evidence search | What came back | Freshness search (≤1y) | Still current? |
 |---|---|---|---|---|
-| 1 | "<X> 아니다 / 논란 / 바뀜" | <nothing contradicting / a correction — and what was done> | period:1y news | yes · <as-of date> |
+| 1 | "<X> false / controversy / changed" | <nothing contradicting / a correction — and what was done> | period:1y news | yes · <as-of date> |
 
 ## Failed verification → excluded
 

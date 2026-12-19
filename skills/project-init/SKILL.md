@@ -33,7 +33,7 @@ episode work, continue to that skill after setup without asking for the same cho
 
 1. Establish the project directory first. Use the directory the user named in the request,
    selected earlier, or identified by asking to work on a specific existing episode.
-   Otherwise ask “이 프로젝트를 어느 폴더에 저장할까요?” and wait for the answer before
+   Otherwise ask the user (in their language) which folder this project should be stored in, and wait for the answer before
    creating files or collecting model choices. An arbitrary current directory is insufficient.
    Call `project_manage status` on the selected absolute path if it exists. If it is new,
    or `missing` includes `workspace`, use `project_manage select` with the path and the user's

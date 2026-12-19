@@ -37,26 +37,26 @@ sets `length_max_seconds: 60` in its profile so the band matches the shape, and
   §11's cold open, held strictly: `hookType` is `fear`, `curiosity` or `empathy`, never
   `spoiler`, and `hookForm` is `gap`, `identify`, `secret` or `paradox` — `payoff` states the
   result and `number` leads with the figure, and the checker refuses both on a person short.
-  A span or an age in the first sentence ("300년째 서 있는 성벽", "500년이 흘렀어요") is scene
+  A span or an age in the first sentence ("300년째 서 있는 성벽" — "a wall standing for 300 years"; "500년이 흘렀어요" — "500 years have passed") is scene
   texture and passes; a calendar year, a century or a dated day does not.
-- **One person, one turn.** The 전개 items are 원인 → 막힘 → 한 방: 전개 #1 is what set the
-  person moving, 전개 #2 is the wall they hit, 전개 #3 is the one stroke that changed the
+- **One person, one turn.** The development items are cause → obstacle → single blow: development #1 is what set the
+  person moving, development #2 is the wall they hit, development #3 is the one stroke that changed the
   outcome — scenario-craft §9's double hit, on the `drip` shot `STORY.payoff` points at, with
   `sound.drop: true` on it (§7: the music goes out at the peak). One name is spoken in the
   episode; everyone else is a role — "the captain", "his brother". A second named person
   with their own arc is a second episode — the reviewer's read holds this one (§5).
-- **Close on one scene, and say the message over it.** 마무리 is one picture and one sentence
+- **Close on one scene, and say the message over it.** The closing is one picture and one sentence
   after the blow — where the person was the next morning, what was found in the pocket, the
   door that stayed shut — and the sentence over that picture is the message: `STORY.thesis`,
   the research.md M# line in the narration's words, true with the person's name gone (scenario-
   stage §The message). Not a summary, not a moral, not a list of what happened afterwards, not
   the blow said again, and not the picture described in words — the picture does that. The
-  2026-09-11 김만덕 board closed on "못 건너던 바다를 건넌 여자가 열린 문으로 걸어 나가요", which is
+  2026-09-11 Kim Man-deok board closed on "못 건너던 바다를 건넌 여자가 열린 문으로 걸어 나가요" ("The woman who crossed the forbidden sea walks out through an open door"), which is
   the picture and the payoff again, and the viewer left with nothing to carry. `STORY.ending`
   is a different group from `STORY.payoff`; the checker also requires the thesis to be heard at
   or after the payoff and refuses one that names the person. When the record is disputed — two chronicles, a
   legend against a ledger — the last sentence says so and shows the two sides in one line:
-  "기록 두 개가 서로 다르게 적어 놨거든요". That is the natural `cta: "question"`, and
+  "Two chronicles record it differently" (e.g., "기록 두 개가 서로 다르게 적어 놨거든요"). That is the natural `cta: "question"`, and
   `shot.share` carries the disputed point in one forwardable sentence; a certain record
   closes with `cta: "none"` and the scene.
 - **Every sentence lands a fact or a move.** 30–60 s at one sentence a shot is 7–12
@@ -81,7 +81,7 @@ sets `length_max_seconds: 60` in its profile so the band matches the shape, and
   something this plugin builds.
 - **The voice tells it, it does not read it.** The register is the one korean-style D9
   keeps for spoken surfaces — a person telling the story across a table, in the channel's
-  politeness level. A sentence that ends in 「-ㄴ다」 is a caption, not a voice.
+  politeness level. A sentence that ends in the plain written ending 「-ㄴ다」 is a caption, not a voice.
 - **The music sits low and goes out on the blow.** A single bed under the whole episode,
   `sound.drop: true` on the payoff shot; the drop is the only music event. No swell at the
   end, no sting on the reveal.
@@ -100,7 +100,7 @@ sets `length_max_seconds: 60` in its profile so the band matches the shape, and
 window.STORY = {
   version: "story-v1", kind: "evidence",
   // …the ordinary contract (story-quality.md)…
-  person: { name: "이순신", aliases: ["이 장군"] }   // declares the person short
+  person: { name: "Yi Sun-sin", aliases: ["Admiral Yi"] }   // declares the person short
 };
 ```
 
@@ -111,24 +111,24 @@ window.STORY = {
 3. The cover is not `hookType:"spoiler"`, `hookForm:"payoff"` or `hookForm:"number"`.
 4. `STORY.payoff` and `STORY.ending` are different groups — the closing scene follows the blow.
 5. Every narrated shot speaks one group, and that group is one sentence — a sentence closes
-   on a period, or on `?`/`!` unless the mark ends an embedded question ("사실일까? 궁금했어요")
+   on a period, or on `?`/`!` unless the mark ends an embedded question ("사실일까? 궁금했어요" — "Could it be true? I wondered")
    or is followed by its attribution, a reporting verb or the thought it sits in ("무슨 일이야?
-   하고 중얼거렸어요", "괜찮아? 물었어요", "사실일까요? 싶었어요"); an ellipsis pause never closes. "무슨 일이야? 아무도 몰랐어요" is two
+   하고 중얼거렸어요" — "What's going on? he muttered"; "괜찮아? 물었어요" — "Are you okay? she asked"; "사실일까요? 싶었어요" — "Could it be true? I thought"); an ellipsis pause never closes. "무슨 일이야? 아무도 몰랐어요" ("What's going on? Nobody knew") is two
    sentences and two pictures, in any register.
 
 Two things the checks cannot tell apart, so pick around them: an alias that is also inside
-an ordinary word ("만수" inside 만수국) flags the opening and colours that word in the subtitle
-(`SUB_ACCENT_WORDS` matches the same way) — choose the fuller name; and a
+an ordinary word ("만수" inside 만수국, marigold) flags the opening and colours that word in the subtitle
+(`SUB_ACCENT_WORDS` matches the same way) — choose the fuller name; and for Korean copy, a
 span is read two ways and no other, and only on a three-digit number: a marker
 (째·동안·넘게·만에·간·이상·가까이·가량·남짓 — "300년째", "500년 동안", "100년 넘게 버틴 성벽"), or a particle
 (이·을·를·은·는·만·이나) with a finite past span verb a year cannot be the subject of ("500년이
-흘렀어요", "100년이 넘었어요" — 흘렀·넘었·버텼·견뎠·기다렸·이어졌). Four digits before 년 are always
-a year, so an age past 999 years is spelled out ("천 년 묵은 탑"). Everything else reads as a
+흘렀어요", "100년이 넘었어요" — 흘렀·넘었·버텼·견뎠·기다렸·이어졌). Four digits before 년 (year) are always
+a year, so an age past 999 years is spelled out ("천 년 묵은 탑" — "a thousand-year-old tower"). Everything else reads as a
 year, including an age before a noun ("100년 묵은 성벽", "918년 넘은 탑", "300년을 버틴 성벽" —
 the same words a year would use) and 되다·지나다 in any form ("200년이 됐어요", "100년이 지났어요").
-Write those as "100년 넘게 버틴 성벽", "300년째", "100년이 흘렀어요". After a `?` or `!`, what keeps the sentence whole is the next
+Write those as "100년 넘게 버틴 성벽", "300년째", "100년이 흘렀어요". After a `?` or `!`, what keeps a Korean sentence whole is the next
 word: 하고·라고·이라고·라며·하며·라는·이라는, a reporting verb (물었·되물었·중얼거렸·소리쳤·
-소리 질렀·외쳤·말했·되뇌었) or 싶·궁금. A subject in between ("정말 갈 거니? 그가 물었어요")
+소리 질렀·외쳤·말했·되뇌었) or 싶·궁금. A subject in between ("정말 갈 거니? 그가 물었어요" — "Are you really going? he asked")
 splits the shot — add 하고, or move the subject in front of the quote.
 
 [person-short-fixture.js](person-short-fixture.js) is an explicitly fictional board that

@@ -157852,13 +157852,13 @@ var sceneSchema = external_exports.object({
   referenceSplitFrom: external_exports.number().int().positive().optional().describe("Original scene number of a GenAI character-reference split"),
   locationId: nonEmpty2.optional(),
   place: external_exports.string().optional().describe("One place \u2014 the slugline location"),
-  time: external_exports.string().optional().describe("One continuous stretch of time \u2014 \uB0AE \xB7 \uBC24 \xB7 \uC0C8\uBCBD \xB7 10\uB144 \uB4A4"),
+  time: external_exports.string().optional().describe("One continuous stretch of time \u2014 day \xB7 night \xB7 dawn \xB7 10 years later"),
   timeCue: nonEmpty2.optional().describe("What the viewer sees or hears that tells them the time moved since the scene before"),
   event: external_exports.string().optional().describe("The one thing that happens in this scene"),
   charge: external_exports.record(external_exports.unknown()).optional(),
   turn: external_exports.string().optional().describe("What flipped between the open and the close"),
   summary: external_exports.string().optional().describe("The scene's story in one sentence; the storyboard scene header shows it"),
-  out: nonEmpty2.optional().describe("The sentence the scene goes out on \u2014 the one that forces a \uADF8\uB7F0\uB370 or \uADF8\uB798\uC11C into the next scene"),
+  out: nonEmpty2.optional().describe('The sentence the scene goes out on \u2014 the one that forces a "but" or "therefore" into the next scene'),
   music: external_exports.object({ decision: external_exports.enum(["score", "native", "none"]), reason: nonEmpty2, span: nonEmpty2.optional(), spans: external_exports.array(nonEmpty2).optional() }).strict().optional().describe("The music decision story_music records: score (with its $timeline span id), native H3 music or none, and why"),
   speakers: sceneSpeakersSchema.optional(),
   speakerReferences: sceneSpeakerReferencesSchema.optional(),
@@ -167758,7 +167758,7 @@ function characterFieldsProperty() {
   const { GROUPS, REQUIRED } = loaded;
   const state = { type: "object", additionalProperties: false, required: ["status", "reason"], description: "Unresolved (pending) or inapplicable field with its reason", properties: {
     status: { type: "string", enum: ["pending", "not_applicable"], description: "pending = not decided yet; not_applicable = does not apply to this character" },
-    reason: { type: "string", minLength: 1, maxLength: 2e3, description: "Why, e.g. \uB530\uB85C \uC815\uD55C \uACFC\uAC70\uAC00 \uC5C6\uB2E4." }
+    reason: { type: "string", minLength: 1, maxLength: 2e3, description: "Why, e.g. No established backstory." }
   } };
   const remove = { type: "null", description: "null removes the field" };
   const kinds = {
@@ -173169,12 +173169,12 @@ Returns {identityPath,id,version,created,missing:{basics,images,voice,headCount}
 Do NOT use for voices, images or episode cast handoffs (character-sheet.js compiles those). Refuses a legacy identity.md without a structured JSON block.`,
     inputSchema: { type: "object", additionalProperties: false, required: ["identityPath", "name", "gender", "species", "age", "role", "summary", "heightCm"], properties: {
       identityPath: { type: "string", description: "Absolute <channel>/assets/characters/<kebab-id>/identity.md; created when missing." },
-      name: { type: "string", minLength: 1, maxLength: 200, description: "Display name written as the # heading, e.g. \uC774\uB3C4\uC724." },
+      name: { type: "string", minLength: 1, maxLength: 200, description: "Display name written as the # heading, e.g. Doyun Lee." },
       ...Object.fromEntries([
-        ["gender", "Gender, e.g. \uB0A8\uC131, \uC5EC\uC131 or \uBB34\uC131 \uB85C\uBD07"],
-        ["species", "Species or type, e.g. \uC778\uAC04"],
-        ["age", "Age or age band, e.g. 20\uB300 \uD6C4\uBC18"],
-        ["role", "Role in the channel, e.g. \uC8FC\uC778\uACF5"],
+        ["gender", "Gender, e.g. male, female, or genderless robot"],
+        ["species", "Species or type, e.g. human"],
+        ["age", "Age or age band, e.g. late 20s"],
+        ["role", "Role in the channel, e.g. protagonist"],
         ["summary", "One-line summary"]
       ].map(([key, description]) => [key, { description: description + '; {status:"pending",reason} while undecided.', anyOf: [
         { type: "string", minLength: 1, maxLength: 2e3, description: "Confirmed value" },
@@ -179020,7 +179020,7 @@ function save(file3, value2) {
   renameSync12(temporary, file3);
 }
 function preview(audition) {
-  return `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Voice audition</title><style>body{font:18px system-ui;max-width:800px;margin:40px auto;padding:24px;color:#17212b;background:#f5f3ee}article{padding:24px;margin:20px 0;background:white;border:1px solid #d8d4cc;border-radius:12px}audio{width:100%}small{color:#52616b}</style><h1>\uC74C\uC131 \uD6C4\uBCF4 3\uAC1C</h1><p>\uAC19\uC740 \uB300\uC0AC\uB97C \uB4E3\uACE0 \uC6D0\uD558\uB294 \uD6C4\uBCF4 \uBC88\uD638\uB97C \uB300\uD654\uCC3D\uC5D0\uC11C \uC120\uD0DD\uD558\uC138\uC694. \uC120\uD0DD \uC804\uC5D0\uB294 \uCE90\uB9AD\uD130 \uC74C\uC131\uC744 \uD655\uC815\uD558\uC9C0 \uC54A\uC2B5\uB2C8\uB2E4.</p><blockquote>${escape3(audition.sampleText)}</blockquote>${audition.candidates.map((c) => `<article><h2>${c.id}. ${escape3(c.label)}</h2><p>${escape3(c.reason)}</p><audio controls preload="metadata" src="candidate-${c.id}.wav"></audio><small>${escape3(c.tts.engine)} \xB7 ${escape3(c.tts.model || "")} \xB7 ${escape3(c.tts.voiceId)}</small></article>`).join("")}</html>`;
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Voice audition</title><style>body{font:18px system-ui;max-width:800px;margin:40px auto;padding:24px;color:#17212b;background:#f5f3ee}article{padding:24px;margin:20px 0;background:white;border:1px solid #d8d4cc;border-radius:12px}audio{width:100%}small{color:#52616b}</style><h1>${audition.candidates.length} voice candidates</h1><p>Listen to the same line and choose your preferred candidate number in chat. The character voice is not locked until you select one.</p><blockquote>${escape3(audition.sampleText)}</blockquote>${audition.candidates.map((c) => `<article><h2>${c.id}. ${escape3(c.label)}</h2><p>${escape3(c.reason)}</p><audio controls preload="metadata" src="candidate-${c.id}.wav"></audio><small>${escape3(c.tts.engine)} \xB7 ${escape3(c.tts.model || "")} \xB7 ${escape3(c.tts.voiceId)}</small></article>`).join("")}</html>`;
 }
 async function manageVoiceAudition(args) {
   args = voiceAuditionSchema.parse(args);
@@ -183761,7 +183761,7 @@ function renderFeedbackHtml(report) {
   const whenLabel = `${when.getFullYear()}-${String(when.getMonth() + 1).padStart(2, "0")}-${String(when.getDate()).padStart(2, "0")} ${String(when.getHours()).padStart(2, "0")}:${String(when.getMinutes()).padStart(2, "0")}`;
   const channel = report.channel ?? "default token";
   return `<!DOCTYPE html>
-<html lang="ko">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">

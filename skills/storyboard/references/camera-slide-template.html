@@ -1,10 +1,12 @@
-<!doctype html><html><meta charset="utf-8">
+<!doctype html><html lang="en"><meta charset="utf-8">
 <style>*{box-sizing:border-box}html,body{margin:0;overflow:hidden;background:#182323}canvas{display:block}</style>
 <canvas id="photo" data-rg="1"></canvas>
 <script src="../scenes.js"></script><script src="assets/still-camera.js"></script>
 <script>
 // Set only the shot index. The image and focus regions come from scenes.js.
 const SLIDE_SHOT = 1;
+const _storyLang = (window.STORY && window.STORY.language) || 'en';
+if (document.documentElement) { document.documentElement.lang = _storyLang; if (/^(ar|he|fa|ur)(-|$)/i.test(_storyLang)) document.documentElement.dir = 'rtl'; }
 const S=window.SCENES[SLIDE_SHOT-1],R=S.shot.render,C=R.camera;
 const canvas=document.getElementById('photo');
 const wide=window.FORMAT==='youtube-long-16x9',W=wide?1920:1080,H=wide?1080:1920;

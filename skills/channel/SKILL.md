@@ -182,14 +182,14 @@ reused in two or more episodes; single-episode artifacts go in the topic's `.wor
 ## serve procedure
 
 `references/serve.js` serves the offline library over HTTP on this machine. The root
-lists channels; each channel has **스토리보드 · 캐릭터** in the left nav. The current
+lists channels; each channel has **Storyboards · Characters** in the left nav. The current
 library follows the static layout described below.
 
 The previous browser remains at `/legacy`. Its storyboard list is a card per episode —
 cover (the first scene's image as scenes.js names it), title, frontmatter status, the stage
 `episode-state.js` derives, format, image count and blockers — grouped by playlist tabs:
-전체 · one tab per distinct `series:` frontmatter line (the same line pundago's site reads;
-a ` (n/m)` tail becomes the card's episode marker) · 재생목록없음 for episodes without
+All · one tab per distinct `series:` frontmatter line (the same line pundago's site reads;
+a ` (n/m)` tail becomes the card's episode marker) · Unlisted for episodes without
 one. The legacy browser at `/legacy` opens the episode's own `storyboard.html` in place (it only references
 `./scenes.js`, `images/` and `../../../assets/characters/…`, so it renders the same as
 from file://). The character list shows every panel image in

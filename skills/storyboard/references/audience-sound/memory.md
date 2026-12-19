@@ -1,19 +1,19 @@
-# 10. 기억과 혼란, 비현실감
+# 10. Memory, Confusion, and Unreality
 
-추상음 하나를 현재의 기준으로 먼저 익혀 두면 음색을 흐리거나 순서를 뒤집는 것만으로 기억의 층을 바꿀 수 있다. 합성음의 필터와 왜곡을 바꾸는 실제 시연, 조율을 의도적으로 어긋나게 한 드라마 사례를 참고했다. [The Solos 효과음 시연][ableton] · [〈스마일〉 작곡가 인터뷰][smile] · [〈석세션〉 작곡가 인터뷰][succession]
+Establish one abstract tone as "the present," and blurring its timbre or reversing its order is enough to shift layers of memory. Drawn from synth filter/distortion walkthroughs and drama scores built on deliberate detuning. [The Solos SFX walkthrough][ableton] · [*Smile* composer interview][smile] · [*Succession* composer interview][succession]
 
-| 번호 | 상황 | 관객에게 들려줄 소리 | 넣고 뺄 자리 |
+| # | Situation | Sound for the audience | Entry and exit |
 |---:|---|---|---|
-| 091 | 얼굴을 보기도 전에 오래된 기억이 밀려온다 | 익숙한 신호의 잔향을 역재생해 원래 첫 음으로 모은다 | 현재의 얼굴에서 거꾸로 부풀리기 시작해 과거의 첫 화면에서 원음을 짧게 들려준다. |
-| 092 | 분명 본 장면인데 기억 속 한 부분이 틀리다 | 같은 세 음을 되풀이하되 둘째 음의 높이만 바꾼다 | 같은 구도로 돌아왔을 때 처음 속도를 지킨다. 달라진 부분을 보며 변형된 음을 듣게 한다. |
-| 093 | 사실처럼 보였던 장면이 상상이었음을 깨닫는다 | 넓은 잔향이 급격히 접혀 마른 단음이 된다 | 상상 속에서는 울림을 넓히고 현실의 첫 고정된 표정에서 잔향만 끊는다. |
-| 094 | 기억이 군데군데 비어 있다 | 한 지속음에서 불규칙한 길이로 조각을 도려낸다 | 기억이 이어지는 부분에서는 음도 잇고 인물이 끝내 떠올리지 못하는 순간에서만 일부를 비운다. |
-| 095 | 한 인물이 상반된 두 결말을 상상한다 | 똑같은 첫 음에 서로 다른 길이와 높이의 꼬리 | 두 상상 모두 같은 음으로 출발한다. 결말이 달라지는 프레임부터 한쪽을 올리고 다른 쪽을 내린다. |
-| 096 | 주변이 현실인데 자신만 그곳에서 떨어진 듯하다 | 또렷한 중심음 뒤로 본래보다 긴 합성 잔향 | 얼굴이 굳을 때 중심음을 작게 접고 잔향만 늘린다. 누군가와 눈이 맞으면 마른 음으로 돌아온다. |
-| 097 | 여러 생각이 한꺼번에 몰려 판단하지 못한다 | 서로 다른 간격으로 반짝이는 짧은 합성음 세 층 | 고민거리마다 한 층씩 붙이고 인물이 한 가지를 택하는 순간 선택한 층만 또렷하게 둔다. |
-| 098 | 같은 순간을 계속 되살리며 빠져나오지 못한다 | 끝까지 못 가고 처음으로 감기는 짧은 음 조각 | 같은 기억의 바로 앞에서 번번이 되감는다. 새로운 사실을 받아들였을 때 처음으로 끝까지 재생한다. |
-| 099 | 좋은 기억에 섞인 불편한 조각이 뒤늦게 드러난다 | 부드러운 음 속 아주 짧은 부분만 거칠게 뭉갠다 | 기억 전체의 온기는 유지한다. 다시 보니 뜻이 달라지는 표정 하나에서만 질감을 찌그러뜨린다. |
-| 100 | 꿈에서 깬 줄 알았는데 여전히 꿈속이다 | 익숙한 현실 신호를 재현한 뒤 꼬리만 갑자기 위로 휜다 | 깨어나는 컷에서는 원래 모습으로 들려준다. 현실이라 믿게 둔 뒤 불가능한 디테일에서 꼬리를 바꾼다. |
+| 091 | An old memory rushes in before the face is even shown | Reversed reverb tail of a familiar cue pulling into its original attack | Start the backward swell on the present-day face, and land briefly on the dry original note on the first frame of the past. |
+| 092 | A remembered scene has one detail wrong | Same three notes repeated with only the second pitch altered | Keep the original tempo when the same framing returns so the altered note hits as the changed detail registers. |
+| 093 | Realizing a vivid scene was only imagined | Wide reverb collapsing abruptly into a dry single note | Keep the space wide inside the fantasy, and snap the reverb off on the first still face back in reality. |
+| 094 | Gaps missing in a memory | Sustained tone with irregular slices cut out | Keep the tone continuous where memory holds, and carve gaps only where the character comes up blank. |
+| 095 | Picturing two opposite outcomes | Identical opening note with two tails of different length and pitch | Start both versions on the same note. Bend one up and the other down from the frame where the outcomes diverge. |
+| 096 | Feeling detached while everything around stays real | Clear center tone trailing a longer-than-natural synthetic reverb | Pull back the center tone and stretch the tail as their face goes distant. Snap back to dry when someone catches their eye. |
+| 097 | Too many thoughts colliding to make a decision | Three layers of short glinting synth notes at different intervals | Add one layer per worry; when they commit to one option, leave only that layer clear. |
+| 098 | Stuck replaying the same moment | Short phrase that rewinds to the start before finishing | Rewind right before the same memory beat each time. Let it play all the way through only when they accept a new fact. |
+| 099 | An uncomfortable detail surfaces inside a fond memory | Warm tone with a tiny slice coarsely crushed | Keep the warmth across the memory as a whole, distorting the texture only on the single expression whose meaning flips on a second look. |
+| 100 | Thinking they woke up, still inside the dream | Familiar "reality" cue whose tail suddenly bends upward | Play it straight on the wake-up cut to sell the return to reality, then warp the tail on the impossible detail. |
 
 [ableton]: https://www.ableton.com/en/blog/learn-how-to-make-high-impact-sounds-for-movies-and-trailers/
 [succession]: https://www.npr.org/transcripts/1178008172

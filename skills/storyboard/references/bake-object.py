@@ -1,60 +1,64 @@
 #!/usr/bin/env python3
-"""bake-object.py — 슬라이드에 세울 물체를 SDF 레이마처로 굽는다 (rendered-object.md).
+"""bake-object.py — bake a 3D slide object with an SDF raymarcher (rendered-object.md).
 
   python3 bake-object.py --shape disc --out slides/assets/s5-obj \
       --keys "-21,26,0 -17,22,0 -10,19,45 -4,16.5,241 -1,16,241" --frames "1:11 2:27 3:19 4:14"
-  python3 bake-object.py --shape disc --preview -10 45        # 한 프레임만 미리 본다
+  python3 bake-object.py --shape disc --preview -10 45        # render a single preview frame
 
-물체는 벡터로 그리지 않고 광선을 쏴서 렌더한다. 점광원 하나(왼쪽 위 — 슬라이드의 스튜디오 판과
-같은 리그), 부드러운 그림자, 자국마다 생기는 자체 그늘, 구운 점토의 결, 손으로 빚어 완전한 원이
-아닌 테두리. 바닥이 아니라 벽에 걸리고, 그림자는 뒤 벽에 떨어져 알파로만 나가므로 무대 PNG 위에
-그대로 얹힌다 — 바닥 원근을 맞출 필요가 없다.
+The object is raymarched rather than drawn as vectors: a single point light (top-left,
+matching the slide studio plate rig), soft shadows, self-shadowed stamps, fired-clay grain,
+and a hand-shaped imperfect rim. It hangs on a wall rather than sitting on a floor, and its
+wall shadow exports as alpha only so it composites straight onto the stage PNG without
+matching floor perspective.
 
-  --keys    키프레임 N+1 개 — 시작 상태 하나 + 그룹마다 끝 상태 하나. 각 키는 "각도,기울기,자국수"
-            (도·도·개). 프레임 사이는 부드럽게(각도·기울기) 또는 선형으로(자국 수) 잇는다.
-  --frames  그룹마다 새 프레임 수 "g:n …". 경계 프레임은 이웃 그룹이 나눠 가지므로 그룹 1 이
-            0..11, 그룹 2 가 11..38 이 된다 — 이어 붙는 자리가 안 튄다.
-  --out     <out>.png 시트 · <out>.js 사이드카(window.SLIDE_OBJECTS) · <out>-preview.png(끝 프레임).
-            시트는 png 다 — check-slide.js 가 webp 를 확장자로 막는다(움직이는 webp 와 못 가른다).
-  --signs   나선 위 자국의 총수(기본 241). 키의 자국 수는 이 안이다.
+  --keys    N+1 keyframes — one starting state plus one end state per group. Each key is
+            "angle,tilt,signs" (deg, deg, count). Frames interpolate smoothly (angle/tilt)
+            or linearly (sign count).
+  --frames  New frame count per group as "g:n ...". Adjacent groups share boundary frames,
+            so group 1 is 0..11 and group 2 is 11..38 — no seam jump between groups.
+  --out     Writes <out>.png sheet, <out>.js sidecar (window.SLIDE_OBJECTS), and
+            <out>-preview.png (final frame). Sheet format is PNG because check-slide.js
+            blocks webp by extension (indistinguishable from animated webp).
+  --signs   Total stamps along the spiral (default 241). Key sign counts stay within this.
 
-굽는 속도는 셀 760×600·2배 슈퍼샘플에서 프레임당 5~6초(M4). 72 프레임이면 7분, 회차당 0원.
-형상은 지금 disc 하나다(둥근 기둥). 새 형상은 SHAPES 에 sdf 함수 하나를 더한다 — 조명·카메라·
-그림자·시트·사이드카는 그대로 쓴다. 의존은 numpy·Pillow 뿐이다.
+Baking a 760x600 cell at 2x supersampling takes ~5-6s/frame on M4 (~7 min for 72 frames,
+zero API cost). Only `disc` (rounded cylinder) is built in; add new shapes by registering
+an SDF function in SHAPES — lighting, camera, shadows, sheet, and sidecar stay the same.
+Depends only on numpy and Pillow.
 """
 import argparse, json, math, os, sys, time
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-# ── 셀 배치 (슬라이드 캔버스 픽셀) ────────────────────────────────
-CELL_W, CELL_H = 760, 600           # 폭은 가장 누운 키(기울기 26°)의 벽 그림자까지 — 실측 잉크 x 731, 630 이면 그림자가 직선으로 잘린다
-CX, CY = 275.0, 245.0            # 셀 안 물체 중심
-DISC_PX = 230.0                  # 원반 반지름(픽셀)
+# ── Cell layout (slide canvas pixels) ────────────────────────────
+CELL_W, CELL_H = 760, 600           # Wide enough for the wall shadow at max tilt (26°): measured ink x=731; 630 clips the shadow straight
+CX, CY = 275.0, 245.0               # Object center within the cell
+DISC_PX = 230.0                     # Disc radius in pixels
 CAM_D = 6.0
 FOCAL = DISC_PX * CAM_D
 
-# ── 형상 ───────────────────────────────────────────────────────
-R, HZ, RR = 1.0, 0.101, 0.032    # 반지름 · 반두께 · 모서리 반지름
+# ── Geometry ─────────────────────────────────────────────────────
+R, HZ, RR = 1.0, 0.101, 0.032       # Radius, half-thickness, edge bevel radius
 WALL_Z = -0.44
 
 def _n(v):
     v = np.asarray(v, np.float64); return v / np.linalg.norm(v)
 
-# 키 라이트는 방향광이 아니라 점광원이다. 평평한 얼굴에 방향광을 쏘면 면 전체가 같은 밝기라
-# 렌더가 납작해진다 — 거리 감쇠가 얼굴을 가로지르며 모델링을 만든다.
+# Key light is a point light, not directional. A directional light on a flat face shades
+# the whole surface uniformly; distance falloff creates modeling across the face.
 LAMP = np.array([-2.35, 2.55, 3.35])
 LAMP_D0 = float(np.linalg.norm(LAMP))
 FILL = _n([0.62, -0.34, 0.52])
-ALBEDO = np.array([0.556, 0.238, 0.108])       # 구운 점토
+ALBEDO = np.array([0.556, 0.238, 0.108])       # Fired terracotta clay
 KEY_C = np.array([1.000, 0.940, 0.852])
 FILL_C = np.array([0.38, 0.49, 0.66])
 AMB_C = np.array([0.24, 0.30, 0.42])
 KEY_I, FILL_I, AMB_I, RIM_I = 0.86, 0.16, 0.14, 0.17
 SPEC_I, SPEC_P = 0.075, 18.0
-SHADOW_RGB = np.array([0.0008, 0.0016, 0.0034], np.float32) * 255.0   # 선형 공간 — sRGB 로 적으면 감마 뒤에 회청색 타원이 된다
+SHADOW_RGB = np.array([0.0008, 0.0016, 0.0034], np.float32) * 255.0   # Linear space — sRGB values turn into a gray-blue oval after gamma
 SHADOW_A = 0.78
 
-# ── 자국 지도 ──────────────────────────────────────────────────
+# ── Stamp map ────────────────────────────────────────────────────
 TN = 1024
 TURNS = 5.4
 R_OUT, R_IN = 0.93, 0.20
@@ -62,7 +66,7 @@ SIGN_R = 0.036
 DEPTH = 0.017
 
 def spiral_points(n):
-    """바깥 테두리에서 안으로 감기는 나선 위에 n 개를 같은 간격으로 놓는다."""
+    """Place n evenly spaced points along an inward spiral from the outer rim."""
     phimax = 2 * math.pi * TURNS
     phi = np.linspace(0, phimax, 4000)
     rr = R_OUT + (R_IN - R_OUT) * (phi / phimax)
@@ -77,7 +81,7 @@ def spiral_points(n):
     return px, py, tang, (x, y)
 
 def motif_shapes(rng, k):
-    """도장 45종 — 원시 도형 둘셋으로 만든 자국. 글자로 읽히면 안 되고 찍힌 것으로 읽혀야 한다."""
+    """45 stamp motifs built from 2-3 primitives — should read as impressed marks, not text."""
     out = []
     kind = k % 9
     if kind == 0:   out += [("e", 0, -.25, .52, .40), ("e", 0, .40, .30, .30)]
@@ -94,7 +98,7 @@ def motif_shapes(rng, k):
     return out
 
 def build_face(signs, seed=7):
-    """자국 높이 지도 HT(월드 단위, 음수 = 파인 자국)와 순서 지도 ORD(1..signs)를 만든다."""
+    """Build stamp height map HT (world units, negative = recessed) and order map ORD (1..signs)."""
     SS = 2
     N = TN * SS
     ink = Image.new("L", (N, N), 0); dr = ImageDraw.Draw(ink)
@@ -105,7 +109,7 @@ def build_face(signs, seed=7):
         return ((x / R + 1) * 0.5 * (TN * s), (1 - (y / R + 1) * 0.5) * (TN * s))
 
     px, py, tang, curve = spiral_points(signs)
-    # 나선 홈 — 자국 사이를 잇는 얕은 골. 자국 하나마다 한 토막이라 자국과 같이 나타난다.
+    # Spiral groove — shallow channel linking stamps, one segment per stamp so it reveals together.
     cx, cy = curve
     seg = np.linspace(0, len(cx) - 1, signs + 1).astype(int)
     for i in range(signs):
@@ -141,7 +145,7 @@ def build_face(signs, seed=7):
     ink = ink.resize((TN, TN), Image.LANCZOS)
     HT = np.asarray(ink, np.float32) / 255.0
     ORD = np.asarray(order, np.int32)
-    # 결 — 구운 점토는 완전히 매끈하지 않다. 이 한 겹이 없으면 플라스틱으로 읽힌다.
+    # Clay grain — fired clay is never perfectly smooth; without this layer it reads like plastic.
     g = rng.standard_normal((TN, TN)).astype(np.float32)
     g = np.asarray(Image.fromarray(((g * 0.16 + 0.5).clip(0, 1) * 255).astype(np.uint8))
                    .filter(ImageFilter.GaussianBlur(1.1)), np.float32) / 255.0 - 0.5
@@ -152,7 +156,7 @@ def build_face(signs, seed=7):
     return HT, ORD, GR.astype(np.float32)
 
 def face_maps(HT, ORD, GR, k, ldir2, lz):
-    """자국 k 개까지만 남기고(흐리기 전에 — 아직 안 찍힌 이웃이 번지지 않게) 높이·법선·자체 그늘을 만든다."""
+    """Keep only the first k stamps (masked before blur so unstamped neighbors do not bleed) and compute height, normals, and self-occlusion."""
     m = (ORD > 0) & (ORD <= max(k, 0))
     h = HT * m
     h = np.asarray(Image.fromarray((h * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(2.0)), np.float32) / 255.0
@@ -169,9 +173,9 @@ def face_maps(HT, ORD, GR, k, ldir2, lz):
     occ = np.clip(occ / (DEPTH * 0.6), 0, 1)
     return hw, gx, gy, occ
 
-# ── SDF — 형상마다 함수 하나. 새 형상은 여기 더한다. ─────────────
+# ── SDF — one function per shape; add new shapes here ────────────
 def sdf_disc(p):
-    """둥근 기둥. 손으로 빚은 테두리 — 세 주파수의 흔들림이 완전한 원을 깬다."""
+    """Rounded cylinder with a hand-shaped rim (three wobble frequencies break a perfect circle)."""
     ang = np.arctan2(p[..., 1], p[..., 0])
     wob = 0.0090 * np.sin(3.1 * ang + 1.2) + 0.0052 * np.sin(7.7 * ang) + 0.0031 * np.sin(13.3 * ang + 2.0)
     dxy = np.hypot(p[..., 0], p[..., 1]) - (R - RR + wob)
@@ -191,7 +195,7 @@ def rot_matrix(theta, tilt):
     return M, M.T
 
 def sphere_range(ro, rd, rad=1.06):
-    """경계 구 — 안 스치는 광선은 아예 건너뛴다."""
+    """Bounding sphere — skip rays that miss the object completely."""
     b = np.einsum('...i,...i', ro, rd)
     c = np.einsum('...i,...i', ro, ro) - rad * rad
     disc = b * b - c
@@ -233,7 +237,7 @@ def soft_shadow(sdf, p, ld, W2O, steps=40, k=9.0):
     return res
 
 def render(sdf, theta, tilt, k, HT, ORD, GR, ss=2):
-    """프레임 하나 — RGBA uint8 (CELL_H, CELL_W, 4). 물체는 불투명, 벽 그림자는 알파만."""
+    """Render one frame as RGBA uint8 (CELL_H, CELL_W, 4): opaque object, alpha-only wall shadow."""
     O2W, W2O = rot_matrix(theta, tilt)
     w, h = CELL_W * ss, CELL_H * ss
     j, i = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32), indexing='xy')
@@ -288,11 +292,11 @@ def render(sdf, theta, tilt, k, HT, ORD, GR, ss=2):
         sh = np.minimum(sh, 1.0 - 0.88 * tex)
         ndf = np.maximum(np.einsum('ij,j->i', n, FILL), 0)
         vdir = -rd[hit]
-        # 가장자리에서만 차가운 빛 한 줄 — 어두운 벽에서 물체를 떼어 놓는다
+        # Cool rim highlight along the silhouette — separates the object from the dark wall
         ndr = (1.0 - np.maximum(np.einsum('ij,ij->i', n, vdir), 0)) ** 3.4
         hv = LD + vdir; hv /= np.linalg.norm(hv, axis=-1, keepdims=True)
         spe = np.maximum(np.einsum('ij,ij->i', n, hv), 0) ** SPEC_P
-        cav = np.clip(1.0 + dep / (DEPTH * 1.35), 0.42, 1.0)      # 파인 자리는 빛을 덜 받는다
+        cav = np.clip(1.0 + dep / (DEPTH * 1.35), 0.42, 1.0)      # Recessed grooves receive less ambient light
         alb = ALBEDO * (1.0 + 0.17 * mot)[:, None]
         col = (alb * (KEY_C * (KEY_I * ndl * sh)[:, None] + FILL_C * (FILL_I * ndf)[:, None] + AMB_C * (AMB_I * cav)[:, None])
                + KEY_C * (SPEC_I * spe * sh)[:, None] + np.array([.82, .88, 1.0]) * (RIM_I * ndr)[:, None])
@@ -318,7 +322,7 @@ def render(sdf, theta, tilt, k, HT, ORD, GR, ss=2):
     out[..., :3] = np.clip(out[..., :3], 0, 1) ** (1 / 2.2)
     return (np.clip(out, 0, 1) * 255).astype(np.uint8)
 
-# ── 타임라인 ───────────────────────────────────────────────────
+# ── Timeline ─────────────────────────────────────────────────────
 def parse_keys(s):
     keys = []
     for tok in s.split():
@@ -331,19 +335,19 @@ def parse_frames(s):
     for tok in s.split():
         g, n = tok.split(":")
         if int(g) in out:
-            sys.exit(f"--frames 에 그룹 {g} 가 두 번 있다")
+            sys.exit(f"duplicate group {g} in --frames")
         out[int(g)] = int(n)
     return out
 
 def timeline(keys, frames):
-    """(각도, 기울기, 자국 수) 프레임 목록과 그룹별 구간. 각도·기울기는 smoothstep, 자국 수는 선형."""
+    """Return per-frame (angle, tilt, sign count) arrays and group ranges. Smoothstep for angle/tilt, linear for sign count."""
     groups = sorted(frames)
     if groups[0] < 1:
-        sys.exit(f"--frames 의 그룹 번호는 1 이상이다: {groups}")   # 상한은 check-scenes 가 나레이션 수로 본다 — 첫 구간 전·구간 사이 그룹은 런타임이 첫/직전 프레임으로 세운다
+        sys.exit(f"--frames group numbers must be >= 1: {groups}")   # Upper bound is checked by check-scenes against narration count; runtime holds the first/previous frame for gaps
     if any(frames[g] < 1 for g in groups):
-        sys.exit("--frames 의 프레임 수는 1 이상이다")
+        sys.exit("--frames counts must be >= 1")
     if len(keys) != len(groups) + 1:
-        sys.exit(f"--keys 는 {len(groups) + 1}개(시작 + 그룹마다 하나)여야 하는데 {len(keys)}개다")
+        sys.exit(f"--keys needs {len(groups) + 1} entries (start + one per group), got {len(keys)}")
     ranges, start = {}, 0
     for g in groups:
         ranges[g] = [start, start + frames[g]]
@@ -361,7 +365,7 @@ def timeline(keys, frames):
     return ([math.radians(v) for v in th], [math.radians(v) for v in ti], [int(round(v)) for v in ks], n, ranges)
 
 def preview_png(frame, path):
-    """끝 프레임을 잉크 바탕에 얹어 저장한다 — 시트를 열어 보지 않고도 물체를 본다."""
+    """Composite the final frame onto an ink background so the object can be inspected without opening the sheet."""
     bg = Image.new("RGBA", (CELL_W, CELL_H), (0x13, 0x22, 0x38, 255))
     fr = Image.fromarray(frame, "RGBA")
     bg.alpha_composite(fr)
@@ -370,16 +374,16 @@ def preview_png(frame, path):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--shape", default="disc", choices=sorted(SHAPES))
-    ap.add_argument("--keys", help='"각도,기울기,자국수 …" — 시작 하나 + 그룹마다 하나')
-    ap.add_argument("--frames", help='"1:11 2:27 …" — 그룹마다 새 프레임 수')
+    ap.add_argument("--keys", help='"angle,tilt,signs ..." — start state plus one per group')
+    ap.add_argument("--frames", help='"1:11 2:27 ..." — new frame count per group')
     ap.add_argument("--signs", type=int, default=241)
     ap.add_argument("--cols", type=int, default=9)
-    ap.add_argument("--ss", type=int, default=2, help="슈퍼샘플 배율")
-    ap.add_argument("--out", default="obj", help="확장자 없는 출력 경로 — <out>.png · <out>.js · <out>-preview.png")
-    ap.add_argument("--preview", type=float, nargs=2, metavar=("DEG", "K"), help="한 프레임만 굽는다(각도, 자국 수)")
-    ap.add_argument("--tilt", type=float, default=16.0, help="--preview 의 기울기(도)")
+    ap.add_argument("--ss", type=int, default=2, help="supersampling factor")
+    ap.add_argument("--out", default="obj", help="output path without extension — writes <out>.png, <out>.js, <out>-preview.png")
+    ap.add_argument("--preview", type=float, nargs=2, metavar=("DEG", "K"), help="render a single preview frame (angle, sign count)")
+    ap.add_argument("--tilt", type=float, default=16.0, help="tilt in degrees for --preview")
     a = ap.parse_args()
-    os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)   # --preview 도 여기로 쓴다
+    os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)   # --preview writes here too
 
     sdf = SHAPES[a.shape]
     HT, ORD, GR = build_face(a.signs)
@@ -390,15 +394,15 @@ def main():
         print("preview →", a.out + "-preview.png")
         return
     if not a.keys or not a.frames:
-        sys.exit("--keys 와 --frames 가 필요하다 (또는 --preview)")
+        sys.exit("--keys and --frames are required (or use --preview)")
 
     ths, tis, ks, n, ranges = timeline(parse_keys(a.keys), parse_frames(a.frames))
     if max(ks) > a.signs:
-        sys.exit(f"키의 자국 수 {max(ks)} 가 --signs {a.signs} 를 넘는다")
+        sys.exit(f"key sign count {max(ks)} exceeds --signs {a.signs}")
     cols = a.cols
     rows = (n + cols - 1) // cols
     sheet = Image.new("RGBA", (cols * CELL_W, rows * CELL_H), (0, 0, 0, 0))
-    ink = [CELL_W, CELL_H, 0, 0]            # 잉크(알파 > 8) 상자 — 프레임 전체의 합
+    ink = [CELL_W, CELL_H, 0, 0]            # Union ink bounding box (alpha > 8) across all frames
     t0 = time.time()
     last = None
     for i in range(n):
@@ -414,19 +418,19 @@ def main():
     preview_png(last, a.out + "-preview.png")
     ident = os.path.basename(a.out)
     out_abs = os.path.abspath(a.out)
-    # 시트 경로는 슬라이드 HTML 기준이다 — 슬라이드는 사이드카 디렉토리(assets/)의 한 단계 위에 산다
+    # Sheet path is relative to the slide HTML, which lives one level above the sidecar directory (assets/)
     rel_file = os.path.join(os.path.basename(os.path.dirname(out_abs)), ident + ".png")
     meta = {"file": rel_file, "shape": a.shape, "cell": [CELL_W, CELL_H], "cols": cols, "n": n,
             "ranges": {str(g): r for g, r in ranges.items()}, "ink": ink,
             "keys": a.keys, "frames": a.frames, "signs": a.signs}
     with open(a.out + ".js", "w", encoding="utf-8") as f:
-        f.write("// bake-object.py 가 쓴 사이드카 — 손으로 고치지 않는다. 슬라이드가 <script src> 로 읽고 h.object(rg, id) 가 쓴다.\n")
+        f.write("// Sidecar written by bake-object.py — do not edit by hand. Loaded by the slide via <script src> and read by h.object(rg, id).\n")
         f.write("window.SLIDE_OBJECTS = Object.assign(window.SLIDE_OBJECTS || {}, " + json.dumps({ident: meta}, ensure_ascii=False) + ");\n")
     print("sheet", sheet.size, os.path.getsize(a.out + ".png"), "bytes →", a.out + ".png")
-    print("ink bbox (셀 안 픽셀)", ink)
-    print("슬라이드에 넣을 두 줄:")
-    print(f'  <script src="{os.path.join(os.path.basename(os.path.dirname(out_abs)), ident + ".js")}"></script>   (scenes.js 다음)')
-    print(f'  h.object(1, "{ident}", {{ x: {728 - ink[2]}, y: 0, slot: true }})   (x 는 세로 존 728px 기준 — x+{ink[0]} ≥ 0, x+{ink[2]} ≤ 존 폭)')
+    print("ink bbox (cell px)", ink)
+    print("Add these two lines to your slide:")
+    print(f'  <script src="{os.path.join(os.path.basename(os.path.dirname(out_abs)), ident + ".js")}"></script>   (after scenes.js)')
+    print(f'  h.object(1, "{ident}", {{ x: {728 - ink[2]}, y: 0, slot: true }})   (x for 728px vertical zone — keep x+{ink[0]} >= 0 and x+{ink[2]} <= zone width)')
 
 if __name__ == "__main__":
     main()

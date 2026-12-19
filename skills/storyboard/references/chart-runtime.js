@@ -221,7 +221,8 @@
         if(!first)out+=t(cx,cy+12,percent(current)+'%',centerSize,C.ink,'middle',750,p);
       }
     }else if(data.chart==='map'){
-      const missing=data.locale==='en'?'No data':'자료 없음',areaKey=data.locale==='en'?'Area ∝ value':'원의 넓이 ∝ 값';
+      const isKo=String(data.locale||'').toLowerCase().startsWith('ko');
+      const missing=isKo?'자료 없음':'No data',areaKey=isKo?'원의 넓이 ∝ 값':'Area ∝ value';
       const m=data.map,mapH=height-215,geo=mapGeometry(m.geojson,width,mapH,32),max=Math.max(...v.map(d=>d.value||0))||1;
       const byRegion=new Map(v.map((d,i)=>[d.regionId,{...d,index:i}]));
       const shade=value=>mix(C.line,C.accent,value/max);
