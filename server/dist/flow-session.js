@@ -166,9 +166,10 @@ function sheetPlan(files, state) {
 function manifest(input, binding, state, replay) {
     const legacy = replay === 'legacy';
     const { episode, sceneNo, part, mode, aspect, resolution, seconds } = input;
-    const report = prepareFlow({ action: 'inspect', episode, sceneNo, part }, input.noPreviz === true && (mode === 'ingredients' || mode === 'frames'), legacy, replay === 'timed' || legacy, !!replay);
+    const report = prepareFlow({ action: 'inspect', episode, sceneNo, part }, input.noPreviz === true && (mode === 'ingredients' || mode === 'frames'), legacy, replay === 'timed' || legacy, !!replay && replay !== 'registrationOnly');
     const images = new Map();
     const failures = new Set();
+    const visible = new Set();
     const references = new Map();
     const voices = [];
     for (const u of report.units) {
@@ -176,6 +177,8 @@ function manifest(input, binding, state, replay) {
             failures.add(code);
         for (const shot of 'shots' in u ? u.shots : [u])
             for (const a of shot.inputs) {
+                if (a.role === 'face' && !replay)
+                    visible.add(a.owner);
                 if (a.role === 'voice') {
                     voices.push({ owner: a.owner, slot: a.slot, sha256: a.source?.sha256, path: a.source?.path, localOnly: true });
                     continue;
@@ -228,7 +231,25 @@ function manifest(input, binding, state, replay) {
             failures.add('character_required:' + r.owner);
         return { ...r, characterId: character?.id, ...(character ? { characterName: character.name } : {}) };
     });
-    let items = all;
+    // Bind shot identities before any deduplication or removal of embedded sheets.
+    // The episode registration list also includes people absent from this shot.
+    const characters = [...visible].flatMap(owner => {
+        const row = required.find(r => r.role === 'face' && r.owner === owner);
+        if (!row?.characterId || !row.characterName) {
+            failures.add('character_required:' + owner);
+            return [];
+        }
+        return [{ owner, id: row.characterId, name: row.characterName, face: row.sha256 }];
+    });
+    if (visible.size && mode !== 'ingredients')
+        failures.add('character_ingredients_required');
+    if (visible.size > 3)
+        failures.add('character_limit_exceeded');
+    if (new Set(characters.map(c => c.id)).size !== characters.length)
+        failures.add('character_id_conflict');
+    const characterRefs = visible.size && mode === 'ingredients'
+        ? all.filter(a => a.uses.every(u => u.role === 'face')) : [];
+    let items = all.filter(a => !characterRefs.includes(a));
     const embedded = [];
     if (input.openingContains) {
         const included = input.openingContains;
@@ -357,6 +378,9 @@ function manifest(input, binding, state, replay) {
                 return speaker;
             if (localGuides.some(a => a.sha256 === node.sha256))
                 return motion ? 'Video 1' : '';
+            const person = characters.find(c => c.owner + '.face' === node.slot && c.face === node.sha256);
+            if (person)
+                return person.owner;
             const ref = items.findIndex(a => a.sha256 === node.sha256);
             if (ref < 0)
                 failures.add('unmapped_reference');
@@ -388,10 +412,13 @@ function manifest(input, binding, state, replay) {
                 ...directions.map(d => d.speaker + ' voice: ' + d.direction), 'Delivery in order', ...lines, text].join('\n');
         }
     }
+    const cast = characters.length ? { characters } : {};
+    if (characters.length)
+        text = characters.map(c => c.name + ' (' + c.owner + ')').join(' ') + ' ' + text;
     const refs = items.map((a, i) => ({ index: i + 1, roles: a.uses.map(u => u.slot), id: a.id }));
     const settings = { mode, aspect, resolution, seconds, model: 'Omni 1.2 Flash' };
-    const revision = routingHash({ root: episode, binding, settings, ...(input.noPreviz ? { noPreviz: true } : {}), ...(endFrame ? { endFrame } : {}), source: report.inspectionSha256, text, ...(directions ? { directions } : {}), ...(embedded.length ? { openingContains: input.openingContains } : {}) });
-    const plan = { registrations: required, ...(storyImages ? { storyImages } : {}), ...(endFrame ? { endFrame } : {}), manifest: revision, boardSha256: report.boardSha256, items, embedded, localGuides, refs, voices, settings, prompt: text,
+    const revision = routingHash({ root: episode, binding, settings, ...cast, ...(input.noPreviz ? { noPreviz: true } : {}), ...(endFrame ? { endFrame } : {}), source: report.inspectionSha256, text, ...(directions ? { directions } : {}), ...(embedded.length ? { openingContains: input.openingContains } : {}) });
+    const plan = { registrations: required, characters, characterRefs, visibleOwners: [...visible], ...(storyImages ? { storyImages } : {}), ...(endFrame ? { endFrame } : {}), manifest: revision, boardSha256: report.boardSha256, items, embedded, localGuides, refs, voices, settings, prompt: text,
         sourceShotIds: first.sourceIds, sourceBeatKeys: first.beatKeys,
         ...(single?.actionDraftIssue ? { actionDraftIssue: single.actionDraftIssue } : {}),
         shotIds: first.shotIds, sceneNo: first.sceneNo, part: first.part, blockers: [...failures], turns: spoken,
@@ -405,6 +432,9 @@ function recoverPlan(source, binding, state, expected) {
     const current = manifest(source, binding, state);
     if (current.manifest === expected)
         return current;
+    const registrationOnly = manifest(source, binding, state, 'registrationOnly');
+    if (registrationOnly.manifest === expected)
+        return registrationOnly;
     const previous = manifest(source, binding, state, 'previousCast');
     if (previous.manifest === expected)
         return previous;
@@ -598,7 +628,7 @@ export async function flowSession(raw, drive = runEgo) {
                 const plan = input.sheets ? sheetPlan(files, state) : manifest(input, binding, state);
                 check(plan.manifest === input.manifest, 'manifest_changed');
                 if (!input.sheets) {
-                    const missing = plan.blockers.filter(b => b.startsWith('character_required:'));
+                    const missing = plan.blockers.filter(b => b.startsWith('character_'));
                     check(!missing.length, 'blocked: ' + missing.join(', '));
                 }
                 check(new Set(input.images).size === input.images.length && input.images.every(id => plan.items.some(i => i.sha256 === id)), 'asset_scope');
@@ -647,7 +677,7 @@ export async function flowSession(raw, drive = runEgo) {
             verifyPlan(plan, input);
             const requiredCharacters = [...new Set(plan.registrations.filter(r => r.role === 'face' && r.characterName).map(r => r.characterName))];
             const proof = z.object({ credits: z.number().int().nonnegative().safe(), before: z.array(z.union([uuid, hex])), readback: hex }).strict()
-                .parse(await call('draft', { ...plan.settings, items: plan.items, prompt: plan.prompt, resume: input.resumeDraft,
+                .parse(await call('draft', { ...plan.settings, items: plan.items, characters: plan.characters, prompt: plan.prompt, resume: input.resumeDraft,
                 ...(requiredCharacters.length ? { requiredCharacters } : {}) }));
             const now = Date.now();
             // Use the board's resolved scope even when a single-shot scene needed no filter.
@@ -656,7 +686,7 @@ export async function flowSession(raw, drive = runEgo) {
                 source: input, proof: { ...proof, expiresAt: now + 15 * 60000 }, createdAt: new Date(now).toISOString() };
             const job = state.jobs[input.requestId] = { ...draft, phase: 'draft', planId: routingHash(draft) };
             save();
-            return { ...publicJob(job), settings: plan.settings, prompt: plan.prompt, refs: plan.refs };
+            return { ...publicJob(job), settings: plan.settings, characters: plan.characters, prompt: plan.prompt, refs: plan.refs };
         }
         const job = state.jobs[input.requestId];
         check(job && job.episode === episode, 'request_not_found');
@@ -678,7 +708,7 @@ export async function flowSession(raw, drive = runEgo) {
         const requiredCharacters = input.action === 'generate'
             ? [...new Set(plan.registrations.filter(r => r.role === 'face' && r.characterName).map(r => r.characterName))]
             : [];
-        const payload = { ...plan.settings, items: plan.items, prompt: plan.prompt, approved: job.proof, resultId: job.resultId,
+        const payload = { ...plan.settings, items: plan.items, characters: plan.characters, prompt: plan.prompt, approved: job.proof, resultId: job.resultId,
             ...(requiredCharacters.length ? { requiredCharacters } : {}) };
         if (input.action === 'download') {
             check(job.phase === 'candidate' && job.resultId === input.resultId, 'result_unconfirmed');
@@ -780,7 +810,7 @@ async function registerFlowTake(job, plan, files, target) {
     const { duration, width, height } = await verifyMedia(plan, target);
     check(sha(fs.readFileSync(target)) === checksum, 'download_identity');
     // One upload can represent different local files. Check each one on replay.
-    const inputs = Object.fromEntries([...plan.items, ...plan.embedded, ...plan.localGuides].flatMap(i => i.uses.map(use => [files.locate(use.path, files.channel), i.sha256])));
+    const inputs = Object.fromEntries([...plan.items, ...plan.characterRefs, ...plan.embedded, ...plan.localGuides].flatMap(i => i.uses.map(use => [files.locate(use.path, files.channel), i.sha256])));
     const speakers = plan.voices.map(v => {
         check(v.path && v.sha256, 'voice_source_missing');
         const file = files.locate(v.path, files.channel);
@@ -800,6 +830,7 @@ async function registerFlowTake(job, plan, files, target) {
             voiceContinuity: { strategy: 'model_generated', speakers,
                 warnings: ['Native voice directions do not guarantee a match to the local sample. Review the audio.'] } } : {}),
         contextRevision: plan.boardSha256, flow: { project: plan.destination.project, resultId, approval: job.planId,
+            ...(plan.characters.length ? { characters: plan.characters } : {}),
             ...(plan.storyImages ? { storyImages: plan.storyImages } : {}),
             ...(plan.endFrame ? { endFrame: plan.endFrame } : {}),
             ...(plan.embedded.length && !plan.storyImages ? { openingContains: plan.embedded.map(a => a.sha256) } : {}),

@@ -228,12 +228,24 @@ async function options(page,job,edit) {
 export function editorBoundary(guard) {
     const boxes=[...document.querySelectorAll('[contenteditable=true][role=textbox]')].filter(el=>el.getClientRects().length);
     const media=[...document.querySelectorAll('flow-grid-tile-container img[data-media-id],flow-video-tile img.thumbnail')];
-    const chips=[...document.querySelectorAll('button.chip-container')].map(el=>{
+    const ingredients=[...document.querySelectorAll('button.chip-container')];
+    const isCharacter=el=>!!el.closest('flow-character-ingredient-chip');
+    const portraits=ingredients.filter(isCharacter).map(el=>{
+      const img=el.querySelector('img');
+      return !el.disabled && !el.querySelector('.inactive') && !el.innerText.includes('error') &&
+        el.ariaBusy!=='true' && img?.naturalWidth ? img.src.split('=')[0] : null;
+    });
+    const mentions=boxes.length===1 ? [...boxes[0].querySelectorAll('.mention-chip')].map(el=>
+      el.classList.contains('mention-chip-invalid') || el.dataset.referenceType!=='entity' ||
+      !el.dataset.entityId || el.dataset.entityId!==el.dataset.mentionId ? null :
+      {id:el.dataset.entityId,name:el.innerText}) : [];
+    const chips=ingredients.filter(el=>!isCharacter(el)).map(el=>{
       const img=el.querySelector('img');
       const owners=media.filter(i=>i.src===img?.src);
       return owners.length===1 && img.naturalWidth && el.ariaBusy!=='true'?(owners[0].dataset.mediaId || owners[0].closest('flow-grid-tile-container')?.ariaLabel.replace(/\.mp4$/,'')):null;
     });
     const state={text:boxes.length===1?[...boxes[0].children].map(p=>p.innerText).join('\n').replace(/\r/g,'').trim():null,
+      ...(portraits.length || mentions.length ? {portraits,mentions} : {}),
       chips,agent:document.querySelector('button[aria-label="Flow 에이전트"]')?.getAttribute('aria-pressed') ?? (document.querySelector('button[aria-label="명령어 삭제"]')?'false':null),
       end:[...document.querySelectorAll('button')].some(b=>b.innerText==='종료'),
       ready:!!document.querySelector('button[aria-label="생성 시작"]:not(:disabled)'),
@@ -338,11 +350,91 @@ async function attach(page,job,item) {
   },{id:item.id,name:motion?item.name:null},{timeout:10000});
 }
 
+// Selecting a Character result inserts both a structured entity and a material.
+// Typing a name or attaching a portrait alone does neither.
+export async function insertCast(page,job) {
+  let suffix=job.prompt;
+  for(const {name,owner,id} of job.characters ?? []) {
+    const prefix=name+' ('+owner+')';
+    check(suffix.startsWith(prefix),'character_prompt_changed');
+    const query='input[placeholder="애셋 검색"]';
+    await page.keyboard.insertText('@');
+    await page.waitForSelector(query,{timeout:5000});
+    // Flow remembers the last tab, including Uploads used by attach.
+    await click(page,'loc=role:tab[name*="전체"]','Show typed asset results');
+    await page.fill(query,name);
+    await page.waitForFunction(name=>[...document.querySelectorAll('flow-add-menu-asset-item')]
+      .some(e=>e.innerText.trim()===name+'\n캐릭터'),name,{timeout:8000}).catch(()=>fail('character_missing'));
+    const pick=await page.evaluate(name=>{
+      const all=[...document.querySelectorAll('flow-add-menu-asset-item')];
+      const matches=all.filter(e=>e.innerText.trim()===name+'\n캐릭터');
+      if(matches.length!==1)return null;
+      const item=matches[0];
+      return {index:all.indexOf(item),src:item.querySelector('img')?.src.split('=')[0]};
+    },name);
+    check(pick?.src,'character_ambiguous');
+    await verify(page,job);
+    const selected=await page.evaluate(({index,src,name,project})=>{
+      if(document.querySelector('[aria-label="프로젝트 선택"]')?.innerText.trim()!==project)return false;
+      const item=document.querySelectorAll('flow-add-menu-asset-item')[index];
+      if(item?.innerText.trim()!==name+'\n캐릭터' || item.querySelector('img')?.src.split('=')[0]!==src)return false;
+      item.querySelector('.asset-title').click();
+      return true;
+    },{...pick,name,project:job.binding.name});
+    check(selected,'character_changed');
+    const confirm='loc=role:button[name="프롬프트에 추가"]';
+    if(await page.evaluate(()=>!!document.querySelector('input[placeholder="애셋 검색"]')))
+      await click(page,confirm,'Attach registered character');
+    await page.waitForFunction(({id,src})=>{
+      const tag=[...document.querySelectorAll('[contenteditable=true] .mention-chip')].at(-1);
+      const img=[...document.querySelectorAll('flow-character-ingredient-chip img')].at(-1);
+      return tag?.dataset.entityId===id && img?.naturalWidth && img.src.split('=')[0]===src;
+    },{id,src:pick.src},{timeout:6000}).catch(()=>fail('character_attachment_changed'));
+    check(await page.evaluate(s=>document.activeElement?.matches(s),editor),'editor_focus_lost');
+    suffix=suffix.slice(prefix.length);
+    const separator=suffix[0];
+    check(separator===' ' || separator==='\n','character_prompt_changed');
+    await page.keyboard.insertText('('+owner+')'+separator);
+    suffix=suffix.slice(1);
+  }
+  await page.keyboard.insertText(suffix);
+}
+
+export function verifyCast(job,draft) {
+  const cast=job.characters ?? [];
+  check(!cast.length || job.mode==='ingredients','character_ingredients_required');
+  check(cast.length<=3,'character_limit_exceeded');
+  check(new Set(cast.map(c=>c.id)).size===cast.length &&
+    same(draft.mentions ?? [],cast.map(({id,name})=>({id,name}))) &&
+    (draft.portraits?.length ?? 0)===cast.length && !draft.portraits?.some(src=>!src),
+    'character_attachment_changed');
+}
+
+// The gallery is virtualized. Attached characters disappear from the picker,
+// so verify remaining episode registrations in its project Characters tab.
+export async function checkProjectCast(page,job,tiles) {
+  const present=new Set(tiles.filter(t=>t.type==='character').map(t=>t.name));
+  for(const c of job.characters ?? [])present.add(c.name);
+  const missing=(job.requiredCharacters ?? []).filter(name=>!present.has(name));
+  if(!missing.length)return;
+  await click(page,button('프롬프트 상자에 소재 추가'),'Check project characters');
+  try {
+    await click(page,'loc=role:tab[name*="캐릭터"]','Check registered characters');
+    await page.waitForFunction(({project,missing})=>{
+      const names=[...document.querySelectorAll('flow-add-menu-asset-item .asset-title')].map(e=>e.innerText.trim());
+      return document.querySelector('[aria-label="프로젝트 선택"]')?.innerText.trim()===project &&
+        !!document.querySelector('[role=tab][aria-selected=true]')?.innerText.includes('캐릭터') &&
+        missing.every(name=>names.filter(n=>n===name).length===1);
+    },{project:job.binding.name,missing},{timeout:6000});
+  } catch {fail('character_missing');}
+  finally {await esc(page);}
+}
+
 export async function prepareEditor(page,job,edit) {
   await ensureEditor(page,job);
   const initial=await composition(page);
   check(initial.agent==='false','agent_enabled');
-  if (edit) check(initial.text==='' && !initial.chips.length,'existing_draft');
+  if (edit) check(initial.text==='' && !initial.chips.length && !initial.portraits?.length,'existing_draft');
   const motion=job.items.find(i=>i.name.endsWith('.mp4'));
   if(edit && motion)check(await matches(page,motion,job)===motion.id,'motion_unverified');
   if (edit) {
@@ -351,27 +443,25 @@ export async function prepareEditor(page,job,edit) {
     await verify(page,job);
     await page.focus(editor);
     check(await page.evaluate(s=>document.activeElement?.matches(s),editor),'editor_focus_lost');
-    await page.keyboard.insertText(job.prompt);
+    await insertCast(page,job);
   }
   const quote=await options(page,job,false);
   const draft=await composition(page);
+  verifyCast(job,draft);
   check(draft.text===job.prompt && draft.agent==='false' && draft.ready && draft.summary===quote.summary,'prompt_changed');
   check(same(draft.chips,job.items.map(i=>i===motion?i.name.slice(0,-4):i.id)) && (job.mode!=='frames'||draft.end===(job.items.length===1)),'attachments_changed');
   await verify(page,job);
   if(motion) {
-    const src=await page.evaluate(()=>[...document.querySelectorAll('button.chip-container img')].at(-1)?.src);
+    const src=await page.evaluate(()=>[...document.querySelectorAll('button.chip-container img')].filter(i=>!i.closest('flow-character-ingredient-chip')).at(-1)?.src);
     check(src,'motion_unverified');
     draft.motionThumbnail=sha(src);
   }
   const tiles=await grid(page);
-  if(job.requiredCharacters?.length) {
-    const present=new Set(tiles.filter(t=>t.type==='character').map(t=>t.name));
-    check(job.requiredCharacters.every(name=>present.has(name)),'character_missing');
-  }
+  await checkProjectCast(page,job,tiles);
   const before=tiles.map(t=>t.id);
   check(before.every(id=>key.test(id)||/^[a-f0-9]{64}$/.test(id)),'busy_project');
   const {motionThumbnail,...editorState}=draft;
-  return {...(job.protectedAction?{editor:editorState,model:quote.model,chosen:quote.chosen}:{}),credits:quote.credits,before,readback:sha(JSON.stringify({quote,draft,before}))};
+  return {...(job.protectedAction || (job.action==='generate' && job.characters?.length)?{editor:editorState,model:quote.model,chosen:quote.chosen}:{}),credits:quote.credits,before,readback:sha(JSON.stringify({quote,draft,before}))};
 }
 
 async function balance(page,job) {
@@ -417,7 +507,7 @@ export async function drive(page,job) {
       // A failure before the only click is distinguishable from a lost reply.
       return {state:'not_sent',reason:/^flow_[a-z_]+$/.test(error.message)?error.message:'flow_preflight_failed'};
     }
-    if(job.protectedAction) {
+    if(job.protectedAction || job.characters?.length) {
       if(!await guardedClick(page,job,proof)) return {state:'not_sent',reason:'flow_revision_changed'};
     } else await click(page,button('생성 시작'),'Generate one approved Flow video');
     await page.waitForFunction(count=>document.querySelectorAll('flow-grid-tile-container').length>count,
@@ -502,18 +592,22 @@ async function observe(page,job) {
 async function detail(page,job,refs) {
   const history='[aria-label="기록"] .prompt-text';
   await page.waitForSelector(history,{timeout:15000});
-  const proof=await page.evaluate(({history,prompt,refs})=>{
+  const proof=await page.evaluate(({history,prompt,refs,characters})=>{
     const account=[...document.querySelectorAll('a[aria-label*="@"]')].filter(a=>a.ariaLabel.includes('Google'));
     const prompts=[...document.querySelectorAll(history)];
-    const chips=[...document.querySelectorAll('[aria-label="기록"] img.chip-image')];
-    return {account:account.length===1 && account[0].ariaLabel.match(/[^\s()<>]+@[^\s()<>]+/)?.[0],
+    const chips=[...document.querySelectorAll('[aria-label="기록"] img.chip-image')]
+      .filter(img=>!img.closest('flow-character-ingredient-chip'));
+    const ids=[...document.querySelectorAll(history+' .mention-chip')].map(e=>e.dataset.entityId);
+    return {cast:JSON.stringify(ids)===JSON.stringify(characters),
+      account:account.length===1 && account[0].ariaLabel.match(/[^\s()<>]+@[^\s()<>]+/)?.[0],
       exact:prompts.length===1 && prompts[0].textContent===prompt,
       images:chips.length===refs.length && chips.every((img,i)=>img.src===refs[i]),
       origin:location.origin,path:location.pathname};
-  },{history,prompt:job.prompt,refs});
+  },{history,prompt:job.prompt,refs,characters:(job.characters??[]).map(c=>c.id)});
   const [,section,project,view,id,...extra]=proof.path.split('/');
   check(proof.origin===home && section==='project' && project===job.binding.project && view==='edit' &&
     !extra.length && key.test(id) && proof.account && sha(proof.account.toLowerCase())===job.binding.account,'result_scope');
+  if(job.characters?.length)check(proof.cast,'result_characters');
   check(proof.exact,'result_prompt');
   check(proof.images,'result_images');
   return id;
