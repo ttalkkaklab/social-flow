@@ -13,6 +13,12 @@ For outfit previews and shots that show a character's body, follow the
 For every channel, generate the first voice sample on a new character sheet with
 ElevenLabs `eleven_v4`. Follow the [character sheet voice instructions](docs/directives/character-and-assets.md#character-sheet-voice-samples-owner-directive-2026-12-01).
 
+Before any Google Flow work on an episode — including shot image generation, shot sync,
+drafts, video generation, batches, or direct Flow editor prompting — register every
+non-`voiceOnly` episode character in the bound Flow project first via `flow_session`
+(`sheets` → `sync {sheets: true}` → `character`). Follow the
+[Google Flow character registration directive](docs/directives/character-and-assets.md#google-flow-character-registration-before-any-flow-work-user-directive-2026-12-19).
+
 ## Contribution language
 
 Write repository contributions and GitHub communication in English, including

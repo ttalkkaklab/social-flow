@@ -363,7 +363,12 @@ export async function prepareEditor(page,job,edit) {
     check(src,'motion_unverified');
     draft.motionThumbnail=sha(src);
   }
-  const before=(await grid(page)).map(t=>t.id);
+  const tiles=await grid(page);
+  if(job.requiredCharacters?.length) {
+    const present=new Set(tiles.filter(t=>t.type==='character').map(t=>t.name));
+    check(job.requiredCharacters.every(name=>present.has(name)),'character_missing');
+  }
+  const before=tiles.map(t=>t.id);
   check(before.every(id=>key.test(id)||/^[a-f0-9]{64}$/.test(id)),'busy_project');
   const {motionThumbnail,...editorState}=draft;
   return {...(job.protectedAction?{editor:editorState,model:quote.model,chosen:quote.chosen}:{}),credits:quote.credits,before,readback:sha(JSON.stringify({quote,draft,before}))};

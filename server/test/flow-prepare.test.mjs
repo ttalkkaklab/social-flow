@@ -174,3 +174,19 @@ test('a quiet insert in a staged scene keeps its own landing and timing in the F
   shot.videoDirection.prompt+=' End on the empty lid with the latch out of frame.';
   assert.ok(run().blockers.includes('scene_camera_conflict'));
 });
+
+test('prepareFlow reports required non-voiceOnly episode cast for Flow character registration', t=>{
+  const {dir,channel,board,save,args} = fixture(t);
+  const folder = join(channel,'assets/characters/mina');
+  mkdirSync(folder,{recursive:true});
+  writeFileSync(join(folder,'identity.md'),'# Mina');
+  writeFileSync(join(folder,'face.png'),image);
+  writeFileSync(join(folder,'panels.json'),JSON.stringify({panels:{face:{file:'face.png'}}}));
+  writeFileSync(join(dir,'cast.json'),JSON.stringify({characters:[{id:'mina'},{id:'narrator',voiceOnly:true}]}));
+  board.SB_DOC = {characters:[{id:'mina'},{id:'narrator',voiceOnly:true}]};
+  save();
+  const report = prepareFlow(args);
+  assert.deepEqual(report.requiredCharacters,[{owner:'mina',slot:'mina.face',face:sha(image)}]);
+  assert.ok(report.blockers.includes('character_registration_required'));
+  assert.ok(report.requires.includes('character_registration'));
+});
