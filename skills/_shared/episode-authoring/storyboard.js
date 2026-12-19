@@ -33,7 +33,9 @@ function directorShot(shot) {
   const performance = {
     openingSound: shot.openingSound || undefined,
     ...(shot.moments ? {moments:require('../../storyboard/references/shot-moments.js').performanceMoments(shot), boundaryBefore:shot.boundaryBefore} : {}),
-    guideFrames: visual.guideFrames?.map(({triggers, picture, required, cameraAnchor}) => ({triggers, picture, required, ...(cameraAnchor ? {cameraAnchor} : {})})),
+    guideFrames: visual.guideFrames?.map(({triggers, picture, required, cameraAnchor, imageDirection, visibleSubjects, visibleRegions, visibleHands, framing, momentIds}) =>
+      ({triggers, picture, required, ...(cameraAnchor ? {cameraAnchor} : {}),
+        ...(imageDirection ? {imageDirection, visibleSubjects, visibleRegions, visibleHands, framing, momentIds} : {})})),
     action: timing.action, visualAction: visual.action, opening: videoDesign?.before,
     designAction: videoDesign?.action, motion: videoDesign?.motion, closing: videoDesign?.after,
     endState: visual.frames?.endState, diegeticSound: shot.sound?.diegetic,

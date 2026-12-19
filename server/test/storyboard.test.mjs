@@ -2722,6 +2722,9 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.equal(win.SCENES[0].visual.imagePromptDrafts?.start,undefined);
     assert.equal(win.SCENES[0].visual.imagePromptDrafts?.shot_reference,undefined);
     win.SCENES[0].visual.guideFrames[1].prompt='Keep the wood grain visible.';
+    win.SCENES[0].visual.expression={'"mina"':'Lips pressed tight.'};
+    win.SCENES[0].visual.guideFrames[0].imageDirection={evidence:'A glint under the latch.',focus:'brass pin'};
+    win.SCENES[0].visual.guideFrames[1].imageDirection={expression:{mina:'One eye closes.'},focus:'wood grain'};
     writeFileSync(join(dir,'scenes.js'),serializeBoard(win));
     const draw = (momentId,extra={}) => {
       reviewCamera(dir);
@@ -2735,10 +2738,16 @@ describe('images and the video prompt follow the icon attributes', () => {
     };
     const opening=draw('m0',{location:'room'});
     assert.match(opening.prompt,/Mina reaches for the brass latch/);
-    assert.doesNotMatch(opening.prompt,/wrong key/);
+    assert.doesNotMatch(opening.prompt,/wrong key|One eye closes/);
+    assert.match(opening.prompt,/glint under the latch/);
+    assert.match(opening.prompt,/brass pin/);
+    assert.match(opening.prompt,/Lips pressed tight/);
     const first=adopted('m0',opening);
     const direct=draw(undefined,{location:'room',guideFrame:1});
     const args={path:dir,id,frame:'start',guideFrame:1};
+    assert.match(direct.prompt,/glint under the latch/);
+    assert.match(direct.prompt,/brass pin/);
+    assert.match(direct.prompt,/Lips pressed tight/);
     storyboardImages.deferShotImage(args,direct);
     writeFileSync(direct.file,png);
     const saved=storyboardImages.completeShotImage({...args,action:'complete',requestId:direct.requestId,usedReferenceImages:direct.inputs});
@@ -2754,6 +2763,8 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.throws(()=>draw('m1',{matchShot:id}),/shot_image_match_missing/);
     assert.match(request.prompt,/Mina grips the latch/);
     assert.match(request.prompt,/Keep the wood grain visible/);
+    assert.match(request.prompt,/One eye closes/);
+    assert.doesNotMatch(request.prompt,/Lips pressed tight|brass pin|glint under/);
     assert.doesNotMatch(request.prompt,/rusty bolt/);
     const specific=draw('m1',{prompt:'Show the reflection.'});
     assert.match(specific.prompt,/Mina grips the latch/);

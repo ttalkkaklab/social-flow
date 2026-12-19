@@ -69,14 +69,45 @@ function selection(row, sample) {
     ...(row.visibleRegions ?? []).map(r => r.actor), ...(row.framing ? [row.framing.subjectId] : [])])];
 }
 
+// Blender looks along camera-local -Z. Transform that axis with the sampled
+// world quaternion [w,x,y,z]. Positive elevation looks above the horizon.
+function elevation(q) {
+  if (!Array.isArray(q) || q.length !== 4 || !q.every(Number.isFinite)) return;
+  const [w,x,y,z] = q;
+  const length = w*w + x*x + y*y + z*z;
+  if (!length) return;
+  const up = 2*(x*x + y*y)/length - 1;
+  return Math.asin(Math.min(1, Math.max(-1, up))) * 180/Math.PI;
+}
+
 function projected(card, row, sample) {
   const selected = sample && selection(row, sample);
   const conflicts = selected && (card.shot.location.blocking?.actors ?? [])
     .filter(({id}) => !selected.includes(id) && visible(sample?.subjects?.[id])).map(a => a.id);
-  return {...describe(card, row, sample, selected), selected, conflicts};
+  const layout = describe(card, row, sample, selected);
+  // Screen coordinates and optical-axis depth come from this Blender sample.
+  // A prop grip proves one point only, never the extent of the prop or hand contact.
+  const anchors = [];
+  function add(id, point, kind) {
+    if (!safeId(id) || !visible(point)) return;
+    const [x,y] = point.xy;
+    anchors.push({id,kind,x,y:1-y,depth:point.depth});
+  }
+  for (const p of layout.people ?? []) add(p.id, sample.subjects[p.id], 'head');
+  for (const p of card.shot.location.staging.props ?? [])
+    if (!selected || selected.includes(p.id))
+      add(p.id, sample?.subjects?.[p.id], 'grip');
+  for (const id of new Set(row?.visibleSubjects ?? card.shot.location.mustShow ?? []))
+    add(id, sample?.landmarks?.[id], 'centre');
+  const positions = anchors.sort((a,b)=>a.depth-b.depth);
+  // Video continuity can mention the entire set. A still names only its selected landmarks.
+  const imageText = row?.visibleSubjects ? describe(card, row, sample, selected, row.visibleSubjects).text : layout.text;
+  return {...layout, imageText, selected, conflicts, anchors:positions, lensMm:sample?.camera?.lensMm,
+    pitchDeg:elevation(sample?.camera?.rotationQuaternion),
+    hidden:Object.entries(sample?.subjects ?? {}).filter(([,p])=>!visible(p) || p.turn>=115).map(([id])=>id)};
 }
 
-function describe(card, row, sample, selected) {
+function describe(card, row, sample, selected, landmarks) {
   if (!sample) return {};
   const detailMark = row?.visibleHands?.length || row?.visibleRegions?.some(r => !['head','face'].includes(r.part));
   const partial = detailMark && !row.visibleSubjects?.length && !row.framing;
@@ -108,7 +139,7 @@ function describe(card, row, sample, selected) {
     const depth = depthLabel(p, order);
     return p.id + ' (' + [side(p.xy[0]), depth, body(p)].filter(Boolean).join(', ') + ')';
   });
-  const anchors = [...new Set([...(card.shot.location.mustShow ?? []), ...(row?.visibleSubjects ?? [])])].flatMap(id => {
+  const anchors = [...new Set(landmarks ?? [...(card.shot.location.mustShow ?? []), ...(row?.visibleSubjects ?? [])])].flatMap(id => {
     const pt = sample.landmarks?.[id];
     return safeId(id) && visible(pt) ? [{...pt,id}] : [];
   }).sort(across);
@@ -135,7 +166,7 @@ function projections(card) {
       !samples.every(p => Number.isInteger(p?.frame) && p.frame > 0 && p.frame <= preview.frames)) return [];
   const first = samples.find(p => p.frame === 1);
   const rows = card.visual.guideFrames ?? [];
-  const opening = rows.find(row => row.triggers?.includes('opening'));
+  const opening = rows.find(row => row.triggers?.includes('opening') || row.cameraAnchor === 'start');
   return [{...projected(card, opening, first), heads:first?.subjects}, ...rows.map((row,i) => {
     const moment = card.moments?.find(m => row.momentIds?.includes(m.id));
     const point = row.cameraAnchor === 'start' || row.triggers?.includes('opening') ? first :
