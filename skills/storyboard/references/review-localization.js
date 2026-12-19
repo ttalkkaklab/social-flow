@@ -3,7 +3,22 @@
 // Exact source text is the revision key. Changed copy falls back to the new source;
 // translations never replace scenes.js or feed a production compiler.
 (function (root) {
-  const labels = { vi: 'Tiếng Việt', ko: '한국어', en: 'English', zh: '中文', 'zh-Hans': '简体中文', 'zh-Hant': '繁體中文', ja: '日本語', es: 'Español', fr: 'Français', de: 'Deutsch' };
+  const labels = {
+    vi: 'Tiếng Việt', ko: '한국어', en: 'English', zh: '中文', 'zh-Hans': '简体中文', 'zh-Hant': '繁體中文',
+    ja: '日本語', es: 'Español', fr: 'Français', de: 'Deutsch', pt: 'Português', it: 'Italiano',
+    ru: 'Русский', ar: 'العربية', hi: 'हिन्दी', id: 'Bahasa Indonesia', th: 'ไทย', tr: 'Türkçe',
+    pl: 'Polski', nl: 'Nederlands', uk: 'Українська', he: 'עברית', sv: 'Svenska',
+  };
+  function label(code) {
+    if (labels[code]) return labels[code];
+    try {
+      if (typeof Intl === 'object' && Intl.DisplayNames) {
+        const name = new Intl.DisplayNames([code], { type: 'language' }).of(code);
+        if (name) return name;
+      }
+    } catch { /* fall back to code */ }
+    return code;
+  }
   function validate(bundle) {
     if (!bundle || bundle.version !== 1 || !Array.isArray(bundle.languages) || !Array.isArray(bundle.entries) ||
         typeof bundle.sourceLanguage !== 'string' || !bundle.languages.includes(bundle.sourceLanguage) ||
@@ -24,7 +39,7 @@
     const data = bundle ? validate(bundle) : { languages: [], entries: [], sourceLanguage: '' };
     const language = data.languages.includes(requested) ? requested : data.sourceLanguage;
     const entries = new Map(data.entries.map(entry => [entry.source, entry.translations]));
-    return { language, languages: data.languages, labels,
+    return { language, languages: data.languages, labels, label,
       translated: data.entries.filter(entry => entry.translations[language]).length,
       total: data.entries.length,
       text(value) {
@@ -33,7 +48,7 @@
       },
     };
   }
-  const api = { validate, reader, labels };
+  const api = { validate, reader, labels, label };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.ReviewLocalization = api;
 })(typeof window === 'object' ? window : globalThis);

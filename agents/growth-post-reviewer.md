@@ -111,9 +111,9 @@ addressed or justified.
    delve · leverage · robust · seamless · comprehensive · crucial · foster · testament
    · landscape, "It's not X, it's Y" — and the human-style axis is scored on that
    reading. **exit 3** isn't a pass either: say "style unverified")
-2. **Engagement begging** *(P0)* — "좋아요 눌러" / "댓글 YES" / "팔로우하면"-type asks
+2. **Engagement begging** *(P0)* — "좋아요 눌러" ("hit like") / "댓글 YES" ("comment YES") / "팔로우하면" ("if you follow")-type asks
    (like/comment/follow bait — Meta explicitly suppresses its reach). **A breakout push
-   gets no exemption** — "공유해 주세요" is the same ask on the same list. What a push
+   gets no exemption** — "공유해 주세요" ("please share") is the same ask on the same list. What a push
    carries instead is the thing worth forwarding: one fact, verdict, line or checklist the
    reader can pass on as-is. That is not an ask, so it never fires this P0
 3. **Promotion, links, steering to our posts** *(P0)* — in search_reply, any
@@ -129,7 +129,7 @@ addressed or justified.
    written without reading the post, this is it; it goes out only once it answers
    the actual comment
 8. **AI-tell structure** *(finding)* — the layer the machine check can't catch: overused
-   antithesis ("X가 아니라 Y다"), habitual three-item lists, preachy closers,
+   antithesis ("X가 아니라 Y다" — "not X, but Y"), habitual three-item lists, preachy closers,
    every sentence read out at the same length, over-tidied paragraph structure.
    Weigh it by how many structural signals reinforce one another — matching
    paragraph boxes plus repeated endings, or matching bullets plus a generic
@@ -159,7 +159,7 @@ addressed or justified.
     so a reader meets our context before they meet a reason to care. Quote the
     complete first sentence in the finding. Style and scene scores don't
     compensate: read the opening before scoring the rest (playbook §New-post
-    style, 여는 자리)
+    style, opening slot)
 
 ## Per-axis scores (additive out of 100; no points without evidence)
 
@@ -181,7 +181,7 @@ addressed or justified.
   assertion, leaves something specific to answer 10 / contribution — at least
   one real piece of information, experience, or concrete tip 10 / hook not
   spent — doesn't give the whole conclusion away and doesn't append an empty
-  question ("여러분 생각은?") 5
+  question ("여러분 생각은?" — "what do you think?") 5
 
   On a `post` or `post_chain` written to open conversation, the second and third
   items are read against one test: **does someone else hold the answer.** A
@@ -230,7 +230,7 @@ GROWTH_POST_REVIEW: draft=N score=NN p0=N verdict=PASS|FAIL
 
 Before the axes, quote the four beats from the draft — the reader's situation,
 one concrete case, the turn, and what is handed over (playbook §New-post style,
-글의 뼈대). A beat you cannot quote is a missing beat: say `missing` and write a
+post skeleton). A beat you cannot quote is a missing beat: say `missing` and write a
 fix directive for it. A missing beat 1 is finding 12; a missing beat 3 means the
 topic has no turn in it, so the directive is a different topic, not a rewrite.
 

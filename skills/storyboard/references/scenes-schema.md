@@ -177,14 +177,14 @@ episode compressible to one question, one answer, and one thing the viewer shoul
 ```js
 window.COMPREHENSION = {
   mode: "informational",                    // informational | narrative
-  question: "군은 왜 발표를 바꿨을까요?",
-  answer: "기밀 풍선 임무를 숨기려고 날씨 기구라고 설명했어요.",
-  takeaway: "설명 번복이 오래된 불신을 키웠어요.",
+  question: "Why did the military change its statement?",
+  answer: "To hide a classified balloon mission, they called it a weather balloon.",
+  takeaway: "Reversing the explanation fueled decades of distrust.",
   branches: [],                              // cross-scene supporting questions only
   terms: [
     {
-      term: "레이더 반사판",
-      plain: "레이더 신호를 되돌리는 금속 구조물", // exact wording spoken in firstShot
+      term: "radar reflector",
+      plain: "a metal structure that bounces radar signals back", // exact wording spoken in firstShot
       firstShot: 3
     }
   ]
@@ -206,12 +206,12 @@ window.COMPREHENSION = {
   adding it here.
   - **`plain` explains the term in this audience's language** (korean-style §Eye level).
     Keep its exact meaning. An explanation that requires another unfamiliar concept may
-    need revision, but adult vocabulary is not a defect. Never change "금속 구조물" to
-    "쇠판" without evidence that the object is an iron plate; the latter adds material and
+    need revision, but adult vocabulary is not a defect. Never change "metal structure" to
+    "iron plate" without evidence that the object is an iron plate; the latter adds material and
     shape claims. The checker reads `plain` as narration because it is spoken.
 
-  - **A figure nobody can picture gets the same treatment as a term** — 1조 원, 20제곱킬로미터,
-    0.3초. It is not declared here (this array holds words), but the comparison is spoken in the
+  - **A figure nobody can picture gets the same treatment as a term** — 1 trillion won, 20 square kilometers,
+    0.3 seconds. It is not declared here (this array holds words), but the comparison is spoken in the
     same shot: put it beside the figure, and never round the figure to make the comparison
     tidy.
 - `check-scenes.js` treats a missing block, an over-budget branch or term list, a wrong first
@@ -303,20 +303,20 @@ window.STRUCTURE = {
   version: "structure-v1",
   sequences: [{
     id: "q1",
-    title: "버즈 실사용기",                 // the heading the approval page draws
-    purpose: "혼자 하던 일을 셋에게 나눈 리더가 셋을 한 팀으로 만든다",   // one purpose, written as the tension it carries
-    question: "29명이 왜 3명이 됐나",       // the question this stretch holds open (optional)
+    title: "Real-world Buzz review",                 // the heading the approval page draws
+    purpose: "A leader who splits solo work among three turns them into one team",   // one purpose, written as the tension it carries
+    question: "Why did 29 become 3?",       // the question this stretch holds open (optional)
     payoff: 5,                             // the scene where its answer completes — a later scene, never the first
     scenes: [1, 2, 3, 4, 5, 6]             // scene numbers in playback order
   }],
   scenes: [{
     no: 1,
-    place: "로봇들의 사무실", time: "낮",     // one place, one continuous stretch of time — the slugline
-    event: "리더가 셋을 소집한다",           // the one thing that happens — one subject, one verb
+    place: "robots' office", time: "day",     // one place, one continuous stretch of time — the slugline
+    event: "The leader summons the three",           // the one thing that happens — one subject, one verb
     charge: { open: "-", close: "+" },     // the value at the open and at the close
-    turn: "혼자 감당하던 일이 셋으로 갈라진다",   // what flipped, in other words than the event
-    summary: "리더가 혼자 지던 일을 셋에게 나누고, 셋이 처음 한자리에 모인다",   // the scene's story in one or two sentences; the scene header shows it
-    out: "그런데 셋이 같은 기억을 갖고 있을까요"  // the last sentence the scene's last shot says, verbatim
+    turn: "solo burden → split among three",   // what flipped, in other words than the event
+    summary: "The leader splits solo work among three, and the three meet in one room for the first time",   // the scene's story in one or two sentences; the scene header shows it
+    out: "Wait — do all three even share the same memory?"  // the last sentence the scene's last shot says, verbatim
   }]
 };
 ```
@@ -336,19 +336,19 @@ answer to each.
    the value has turned and a second event begins in the same place. A new slide, a new chart,
    a new subject, a new tip on a list, a new number, a new shot — none of these is a scene.
    Two scenes back to back on the same slugline are one scene unless `event` and `turn` show the
-   second turn. `place` is the place a shot actually shows — 거실, not 집 안: an umbrella that
+   second turn. `place` is the place a shot actually shows — "living room", not "inside the house": an umbrella that
    covers other scenes' places cannot tell whether the place changed.
 2. **An explanation screen is a shot inside the scene of the story it explains.** A
    `data_graph`, `object_html`, `editorial_html` or slide shot points at the scene whose event
    it explains — the graph of ground temperature belongs to the scene whose lines say the
-   temperature, the cost bar to the counter scene — and `place` stays the story's place. Never write a `place` like "땅속 단면
-   도해", "스튜디오 타임라인 그래픽" or "설명 스튜디오". A stretch that is only explanation (a
+   temperature, the cost bar to the counter scene — and `place` stays the story's place. Never write a `place` like "underground cross-section
+   diagram", "studio timeline graphic" or "explainer studio". A stretch that is only explanation (a
    long-form sequence on where a rule came from) is anchored to a real place its facts live in —
    the label on the shelf, the lab bench, the counter, the archive — and its diagrams are shots
    of that scene. That anchor is for a stretch with no story place of its own; it is never a
-   licence to carve a sub-place out of the story's place ("마당 땅속" under "마당") — a place is
+   licence to carve a sub-place out of the story's place ("under the yard" under "yard") — a place is
    what a picture shot shows, and a diagram shows none. A studio is a place only when the whole board lives there (a hosted explainer
-   with no location at all): then `place: "스튜디오", time: "지금"` once, scenes break by rule
+   with no location at all): then `place: "studio", time: "now"` once, scenes break by rule
    1's third reason only, and the years the narration walks through are the content of a
    scene, not its `time`. Spanning two scenes means shots of both scenes say a part of the
    fact; a fact only one scene's lines say belongs to that scene. When the diagram's last
@@ -360,15 +360,15 @@ answer to each.
    against the other shots' lines, never against the diagram's own line; a screen whose facts
    touch neither the event nor the turn belongs to another scene however the neighbours
    phrase their lines.
-3. **A repeated action is one scene, and `time` may be a span.** "밤마다 글자를 그린다" over
-   three winters, "2주 동안 써 본다" — one event, one turn, one scene, `time: "1443년 겨울, 밤마다"`
-   or `"2주 동안"`. It becomes two scenes when a second event with its own turn starts (the
+3. **A repeated action is one scene, and `time` may be a span.** "Draws letters every night" over
+   three winters, "tests it for two weeks" — one event, one turn, one scene, `time: "winter 1443, every night"`
+   or `"over two weeks"`. It becomes two scenes when a second event with its own turn starts (the
    morning the memorial arrives). `time` is the depicted time; a retrospective voice-over
-   ("2주 써 보니…") does not move it. A span needs a shot that draws it — a montage, three
+   ("after two weeks of using it…") does not move it. A span needs a shot that draws it — a montage, three
    tries, a date card; when no shot shows the repetition, the shots are one moment and belong
    to that moment's scene. A scene cut for a time break shows the time in its first shot's
    `space.layout` (a lamp, a dark window, a clock) — and a scene whose time says time has
-   passed ("2주 후") shows that too (a date card, dust, a changed object); a transition effect
+   passed ("two weeks later") shows that too (a date card, dust, a changed object); a transition effect
    or a retrospective line is not evidence of time. On a story-first board the scene names
    that evidence in `timeCue` (what the viewer sees or hears; never text drawn over video), and
    a move in time without one is reported at every board write.
@@ -383,58 +383,58 @@ answer to each.
    and its result are split into two scenes, the second scene's `open` is the sign of its own
    first shot's feel; when the whole descent already sits in the previous scene, that was one
    scene. On a comedy the value a scene measures is the laugh: the water-jet scene closes on +
-   because the viewer laughs, and its last shot's feel says so (웃음 — 결국 사달이 났다) even
-   though the line says "뜨거워요".
-5. **`event` is one subject and one verb, something that happens on screen.** 리더가 셋을
-   소집한다 · 최만리가 상소를 올린다 · 딸깍맨이 버튼을 누른다. Not what the viewer learns
-   ("원리가 드러난다", "…라는 걸 알게 된다", "…을 설명한다", "…을 확인한다", "…을 비교한다") and not two actions chained with
-   -고 · -며 · -다가 · -아서/-어서 (개봉해 손잡이를 쥐고 밀어본다 is three) — the second action is
+   because the viewer laughs, and its last shot's feel says so ("laughter — it finally blew up") even
+   though the line says "It's hot!".
+5. **`event` is one subject and one verb, something that happens on screen.** The leader summons
+   the three · Choe Man-ri submits his petition · Clickman presses the button. Not what the viewer learns
+   ("the principle is revealed", "learns that…", "explains…", "confirms…", "compares…") and not two actions chained together
+   ("unboxes it, grabs the handle, and pushes it" is three) — the second action is
    the next scene when the value turned there, a shot of this scene when it did not. On a list
-   scene the event is the first action that opens it (화자가 물을 따른다), not the sum of
-   its items — a count (세 가지·다섯 가지) never sits in an event; the other items are shots. A
+   scene the event is the first action that opens it ("the speaker pours water"), not the sum of
+   its items — a count ("three ways" · "five tips") never sits in an event; the other items are shots. A
    confrontation is one event when one party acts and the other's reply drives the turn — the
    turn is the value that reply moves, never the reply itself.
-6. **`turn` names the value that flipped, in other words than the event, written as 앞 → 뒤.**
-   모른다 → 안다, 불안 → 안심, 혼자 → 셋, 의심 → 확신. One subject's value on one axis — read
-   the poles as X → not-X; 감춘 밤 → 완성한 밤 is two axes, a speaker change (최만리의 의심,
-   세종의 뜻) is not a flip, and the first pole of a scene that repeats its event (경고 → 무시
-   under "로봇이 말린다") is the event again. A prose turn ("의심이 확신으로 바뀐다", "고집을
-   꺾지 않는다") cannot be checked pole by pole, so the checker asks for the arrow. The first
+6. **`turn` names the value that flipped, in other words than the event, written as `before → after`.**
+   "doesn't know → knows", "unease → relief", "alone → three", "doubt → conviction". One subject's value on one axis — read
+   the poles as X → not-X; "hidden night → completed night" is two axes, a speaker change ("Choe Man-ri's doubt,
+   Sejong's will") is not a flip, and the first pole of a scene that repeats its event ("warning → ignored"
+   under "the robot tries to stop him") is the event again. A prose turn ("doubt turns into conviction", "refuses to
+   back down") cannot be checked pole by pole, so the checker asks for the arrow. The first
    pole lives in the scene's opening shots and the second in its closing shots — a turn found
-   the other way round is read backwards. Two poles of the same sign (안도 → 통쾌, 허탈함 →
-   의아함) are a deepening, not a turn, and a number is not a pole (의아함 → 10원). A scene
+   the other way round is read backwards. Two poles of the same sign ("relief → delight", "emptiness →
+   puzzlement") are a deepening, not a turn, and a number is not a pole ("puzzlement → 10 won"). A scene
    whose charge deepens (`+` → `++`) still names a turn on some axis that flipped inside it
-   (아직 못 믿는다 → 눈으로 봤다); when nothing flipped, the scene is the previous scene's
+   ("still skeptical → saw it firsthand"); when nothing flipped, the scene is the previous scene's
    shots. On a list every tip honestly runs lack → relief; there the swings differ in size,
    not direction (`-` → `+`, `-` → `++`, `+` → `++`), the biggest relief where the payoff lands — never a `+` open pasted on a scene whose first line says the lack, which is P0-5
    and worse than a metronome. The feel
    lexicon the checker reads is a convenience, not a vocabulary: a feeling it does not know
-   (고통, 설움) gets no verdict and no warning, so write the story's word, never the lexicon's. A turn that repeats the event with a number filled in, or ends on "드러난다·밝혀진다",
+   (e.g. grief, sorrow) gets no verdict and no warning, so write the story's word, never the lexicon's. A turn that repeats the event with a number filled in, or ends on "is revealed / comes to light",
    has not said what changed. Both poles are said by this scene's own lines, in the words the
-   lines use (그냥 찬 흙 → 온도를 지키는 흙, not 심드렁함 → 감탄) — the `feel` column echoes a
+   lines use ("just cold soil → soil that holds temperature", not "indifference → awe") — the `feel` column echoes a
    pole, it does not replace it; a pole that flipped in the previous scene is not this scene's
    turn, a turn no line speaks is a turn the viewer never gets, and two feel heads copied into
-   the turn are not a turn. A first pole the opening line denies as it names it ("그냥 숫자가
-   아니라…") was never the open. Write each pole in the inflected form the line actually uses
-   (몰라요 → 알아요, not 모른다 → 안다 under a line that says 몰라요) — the checker matches
-   characters, not stems. The examples here are shapes, not a word list: 안전 → 위험 is as good
-   as 안전 → 사고 when the line says 위험해요. The poles sit in the lines before the out, never
+   the turn are not a turn. A first pole the opening line denies as it names it ("not just a number…")
+   was never the open. Write each pole in the inflected form the line actually uses
+   (e.g. in Korean, `몰라요 → 알아요`, not `모른다 → 안다` under a line that says `몰라요`) — the checker matches
+   characters, not stems. The examples here are shapes, not a word list: "safe → danger" is as good
+   as "safe → accident" when the line says "danger". The poles sit in the lines before the out, never
    in the out itself — the out is the bridge, and a pole shoved into it pushes the real line
-   ("으악!") out of its place. `charge.open` is the value the scene's first
+   ("Whoa!") out of its place. `charge.open` is the value the scene's first
    shot says and feels, never the reverse of the last scene's close written to make a swing;
-   On a confrontation the turn is the value the reply changes, not the reply itself (안전 →
-   사고, not 말릴 수 있다 → 못 말린다 under "로봇이 말린다").
+   On a confrontation the turn is the value the reply changes, not the reply itself ("safe →
+   accident", not "can stop him → can't stop him" under "the robot tries to stop him").
    `charge.close` is the value the last shot says and feels — a scene that ends on the harm
-   ("몸이 말라 있거든요") has closed on −, whatever the card says. The `out` is the bridge and
+   ("your body is dehydrated") has closed on −, whatever the card says. The `out` is the bridge and
    is not read for the close: the close is the last shot's `feel` and the lines before its
    out, so a scene may close on + and still go out on a question.
 7. **`out` is spoken.** It is the last sentence of the scene's last shot, written here verbatim,
-   the line that forces a 그런데 or 그래서 into the next scene (scenario-craft §13). Not a
+   the line that forces a "but" or "therefore" into the next scene (scenario-craft §13). Not a
    planning note, not a summary the narration then says differently. Write it first, then
    write the shot that ends on it. The out does not count as the shot's one new thing (rule 10)
    — it is the bridge into the next scene, and a short shot that says only the out is often
    the cleanest way to carry it. On a list the out still calls the next item — a scene that
-   opens on "두 번째는" was not called; end the previous scene on the line that makes the next
+   opens on "Second," was not called; end the previous scene on the line that makes the next
    number necessary. In the CTA scene the answer and the hand-back are two shots — the answer
    shot is a `drip`, the hand-back shot is the `beat:"cta"` shot, it carries `share`, and a shot
    may sit between them; when `share` and the last out are different sentences, the share is
@@ -443,18 +443,18 @@ answer to each.
    the cover, and that spoken echo is exempt from rule 10's repeat, while the hand-back shot's
    `info` still names what this shot adds (the changed meaning), not the cover's. A callback —
    a character repeating an earlier shot's info so that the repetition is itself the event
-   ("청소 모드라고 말씀드렸잖아요") — is a line of the scene whose event or turn it carries, not
+   ("I told you it was cleaning mode") — is a line of the scene whose event or turn it carries, not
    a repeat. On a story-v1 board `COMPREHENSION.takeaway` is a line a shot says, as a rule
    in the last scene; on a story-v2 board the thesis need not be spoken — a silent action can
    deliver the close (§Character performance).
 8. **`question` is the one the sequence's later scenes pay, and a shot asks it out loud.** A
    question only the structure holds is not open — the viewer never hears it. Out loud means a
-   line is a question — "…까요", "…나요", "얼마나 다를까 싶어서" — not the statement paraphrased;
+   line is a question ("why…?", "how much difference does it make?") — not the statement paraphrased;
    it need not be the question verbatim, and reciting it word for word in the cover is not
-   better than raising it. A question that asks two things ("왜 눈을 상하면서 몰래 지었을까요")
+   better than raising it. A question that asks two things ("Why did he build it in secret while ruining his eyes?")
    is two questions, and the sequence pays one — the other half is another sequence's question
    or a shot's info. The line that opens the question sits in a scene before the payoff; a
-   question the last shot throws to the viewer ("여러분 사무실에도 이런 버튼 있나요") is
+   question the last shot throws to the viewer ("Does your office have a button like this?") is
    `shot.share`, not the sequence question. On a short the one sequence's question is the
    episode's — `COMPREHENSION.question` in the same words or nearly. On long-form the episode's
    question belongs to the sequence whose scene completes its answer, in the same words; the
@@ -494,8 +494,8 @@ answer to each.
 
 | Field | Why it exists |
 |---|---|
-| `sequence.title` | The heading of this stretch, not the episode title — every scene it binds has to sit under it; a title that names the first scene's place and time ("세종이 밤마다 서재에서 한 일") does not cover the court and the courtyard |
-| `sequence.purpose` | Frank Daniel's sequence approach: a sequence is a mini-movie with its own tension and resolution. One purpose binds its scenes, written as the tension it carries ("셋을 한 팀으로 만든다"), not as a delivery ("…을 순서대로 보여 준다"), with one main verb ("반대를 딛고 세상에 낸다" is two — the 딛고 is a scene); when the purpose changes the sequence does. A sequence has two or more scenes — a single scene is a scene of its neighbour's sequence. A short is one sequence; a story short may be two; long-form 2–5. A chapter is a label for the time bar and is not a sequence; sequences and chapters need not coincide |
+| `sequence.title` | The heading of this stretch, not the episode title — every scene it binds has to sit under it; a title that names the first scene's place and time ("What Sejong did in his study every night") does not cover the court and the courtyard |
+| `sequence.purpose` | Frank Daniel's sequence approach: a sequence is a mini-movie with its own tension and resolution. One purpose binds its scenes, written as the tension it carries ("turns the three into one team"), not as a delivery ("shows … in order"), with one main verb ("overcomes opposition and publishes it" is two — overcoming is a scene); when the purpose changes the sequence does. A sequence has two or more scenes — a single scene is a scene of its neighbour's sequence. A short is one sequence; a story short may be two; long-form 2–5. A chapter is a label for the time bar and is not a sequence; sequences and chapters need not coincide |
 | `sequence.question` · `payoff` | The curiosity ledger (scenario-craft §5) at sequence size — the question the stretch holds open and the later scene that completes its answer (rule 8) |
 | `scene.place` · `time` | The slugline. Breaks only on rule 1's three reasons; a slide, a diagram, a chart or a new subject is not a new place (rule 2), a repeated action is one scene and `time` may be a span (rule 3) |
 | `scene.event` | One subject, one verb, on screen (rule 5). Two events in one place and time are two scenes only when the value turned between them (rule 4) |
@@ -527,7 +527,7 @@ a one-shot scene, a scene whose picture shots have no wide or no close, a scene 
 picture shot beside explanation screens, three close-ups in one scene, five or more scenes in
 a short, fewer than eight on a long-form; (10) a repeated or near-repeated `shot.info` anywhere
 on the board, an info an earlier shot already said out loud, a line that says again an earlier
-info, an info that shares nothing with its own lines and is not staged ("연출 —"), an info that
+info, an info that shares nothing with its own lines and is not staged (legacy `"연출 —"` prefix), an info that
 ends on a delivery verb, a question and a statement in one shot, a measured value on a
 generated_video shot, a `space.line` that changes inside a scene, a scene with a gaze or two
 peopled picture shots and no `space.line`, and three shots in a row on one `feel`. A board
@@ -545,13 +545,13 @@ window.CLICHES = {
   // none: "one quiet exchange carries the episode; a device would crowd it",   // instead of uses, when the episode uses none
   uses: [
     { id: 45,                      // catalogue number (`cliches.js show 45`); absent for a cliché outside the catalogue
-      name: "돈봉투·물 끼얹는 남주 어머니",   // in the story language
+      name: "Cash-envelope / water-splashing mother",   // in the story language
       layer: "scene", need: "obstacle",
       scenes: [3],                 // STRUCTURE scene numbers it sits on; absent until they are written
-      shift: "봉투를 건네받는 쪽이 어머니다",  // the one thing this episode changes; absent when it is played as it is
+      shift: "The mother is the one handed the envelope",  // the one thing this episode changes; absent when it is played as it is
       basis: "default" },          // why it is in the story: "default" (the episode's type) or "user" (the user's pick)
-    { id: 228, name: "츤데레·갭 모에 남주", layer: "character", need: "closeness", character: "jun", basis: "default" },
-    { id: 9, name: "가짜 연애·계약 연애·계약 결혼", layer: "device", need: "bind", offered: true }   // recommended, not in the story yet
+    { id: 228, name: "Tsundere / gap-moe male lead", layer: "character", need: "closeness", character: "jun", basis: "default" },
+    { id: 9, name: "Fake dating / contract marriage", layer: "device", need: "bind", offered: true }   // recommended, not in the story yet
   ]
 };
 ```
@@ -660,7 +660,7 @@ more often than a non-narrative one. Grade: practitioner blogs —
 | **stop** | `hook` | `hook` | 0–3 s: big title, a strong first frame, movement already in it — no logo, no intro sting, no greeting. answer-first already puts the result in the first second; story: the moment of failure, close, no hint of how it ended, and the short-form first-second floor does not apply to it | a first frame the thumb slides past; a story cover that names the ending |
 | **hold** | `hooking` | `hooking` · `body` · `turn` | keep the promise visible and the answer withheld — through the first 60 s, story through the turn (setup lean, tension climbing setup → build → peak), something changing on screen every 2–4 s | unpacking the answer; drifting from what the cover threw; a setup that dawdles |
 | **satisfy** | `result` · `body` | `result` | pay the promise the cover made — answer-first: the result, then how; story: the payoff, the first time the answer is on screen | a hook the body can't keep |
-| **act** | `cta` | `cta` | after the answer, open one loop outward — a judgment call the comments will argue over, a rewatch pointer, a share-worthy single fact (`shot.share` names it), plus the next concrete thing; story: the frame that loops back to the cover (scenario-craft §5 loop ending) plus a callback and the 마무리 question (scenario-craft §12) | a vague subscribe ask; the same judgment question verbatim every episode |
+| **act** | `cta` | `cta` | after the answer, open one loop outward — a judgment call the comments will argue over, a rewatch pointer, a share-worthy single fact (`shot.share` names it), plus the next concrete thing; story: the frame that loops back to the cover (scenario-craft §5 loop ending) plus a callback and the closing question (scenario-craft §12) | a vague subscribe ask; the same judgment question verbatim every episode |
 
 And in between, **every visual change resets attention for a few more seconds** — high-performing
 Shorts change something on screen every 2–4 s (user-relayed, 2026-08-23 — field-practice grade,
@@ -694,7 +694,7 @@ different on purpose — the cover is the moment, the result is what it became �
 cta's frame that points back at the cover.
 
 Left unwritten, the renderer reads it this way. `type:"cover"` → hook, `type:"outro"` → cta
-(long-form only — on a short the last narrated shot is the close), `sequence` opening with `풀기`·
+(long-form only — on a short the last narrated shot is the close), and legacy Korean `sequence` prefixes: `풀기`·
 `호기심`·`단계` → drip, `결과` → result, `기획`·`방법`·`내용` → body, `문제`·`후킹` → hooking,
 `전환`·`반전` → turn. `check-scenes.js` and `storyboard.html` report a short that is missing
 drip or a `beat:"cta"` close, that opens on hooking/result/body/turn, or that dumps
@@ -712,7 +712,7 @@ planted in.
 ```js
 arc: "answer-first"               // long-form cover only — answer-first (default) | story. Ignored on a short
 beat: "drip"                      // short: hook | drip | cta. long-form: hook | hooking | result | body | turn (story only) | cta
-sequence: "풀기 1"                 // sequence head. Used with beat, the document groups them into one block
+sequence: "Drip 1"                 // sequence head. Used with beat, the document groups them into one block
 ```
 
 ## Production mode — `window.PRODUCTION`
@@ -995,7 +995,7 @@ and `camera-slide-template.html`; its image and effect parameters come from scen
 | Field | Required | Description |
 |---|---|---|
 | `id` | assigned by `storyboard_apply` | Stable shot identity such as `s0007`. Preserve it; do not change it by hand. Address edits by it — `storyboard_apply` `shotsById` · `insertShots.afterId` · `removeShotIds` — rather than by position, which shifts with every insert |
-| `summary` | recommended | One sentence: the story this shot tells. The storyboard's 스토리 tab shows it; without it the tab reads "스토리 없음" |
+| `summary` | recommended | One sentence: the story this shot tells. The storyboard's Story tab shows it; without it the tab reads "No story" |
 | `type` | ✅ | `cover` \| `points` \| `quote` \| `broll` \| `outro` — the role (`hooking` is also accepted as a type, but write `beat: "hooking"` on a `points`/`quote` shot instead, §hooking) |
 | `narration` | ✅ (except `broll`, `outro`) | Segment array `[{tts, sub}, ...]` — one sentence = one segment = one reveal |
 | `visual` | ✅ | The visual plan object (below) |
@@ -1141,8 +1141,8 @@ model's voice inputs. Older shot-boundary boards require one speaker and sentenc
 
 ```js
 SCENES: [
-  { id: "s0001", narration: [{ id: "d-fee", speaker: "mina", delivery: "on_screen", tts: "사천칠백만 동이 기준입니다.", sub: "4,700만 동이 기준입니다." }] },
-  { id: "s0002", narration: [{ id: "d-fine", speaker: "narrator", delivery: "voiceover", tts: "안 내면 과태료가 붙습니다.", sub: "안 내면 과태료가 붙습니다." }] }
+  { id: "s0001", narration: [{ id: "d-fee", speaker: "mina", delivery: "on_screen", tts: "Forty-seven million dong is the threshold.", sub: "47,000,000 dong is the threshold." }] },
+  { id: "s0002", narration: [{ id: "d-fine", speaker: "narrator", delivery: "voiceover", tts: "Miss it and a fine applies.", sub: "Miss it and a fine applies." }] }
 ]
 ```
 
@@ -1192,23 +1192,23 @@ Every scene's on-screen title is written as **what the viewer blurts out inwardl
 casual-register exclamation, question, or piece of hearsay.
 
 ```
-원하던 색이 아닌데 ㅠㅠ  /  같은 염색약인데 왜 달라?  /  얼룩 없어지는 데 2년이래
+That's not the color I wanted :(  /  Same dye, so why is it different?  /  They say the stain takes 2 years to fade
 ```
 
-An explanatory statement ("같은 염색약도 사람마다 다르다") isn't title material — captions and
+An explanatory statement ("Even the same hair dye turns out differently per person") isn't title material — captions and
 narration carry that information. How the three surfaces divide the work:
 
 | Surface | Register | Role |
 |---|---|---|
-| title | **spoken casual** (exclamation, question, `-대`, `-더라`, `-았어`; ㅠㅠ allowed) | Throws the emotion or question |
+| title | **spoken casual** (exclamation, question; in Korean: `-대`, `-더라`, `-았어`, `ㅠㅠ` allowed) | Throws the emotion or question |
 | caption (bullets) | written style allowed | One line of information |
 | narration | **polite explanation** | Answers the question the screen threw |
 
-- Now that the title is a spoken surface it follows D9 — don't close it with newspaper-style
+- Now that the title is a spoken surface it follows D9 — in Korean, don't close it with newspaper-style
   `-ㄴ다/-는다`.
 - **Check for homophone traps** — a phrase standing alone on screen has no surrounding context,
-  so it gets read first as a different word that sounds the same. Two measured cases:
-  `얹힌대` (read as 체했대) and the hearsay ending `-는 거래` (read as 매매 去來). Before writing,
+  so it gets read first as a different word that sounds the same. Two measured Korean cases:
+  `얹힌대` (read as `체했대`, "upset stomach") and the hearsay ending `-는 거래` (read as `매매 去來`, "trade"). Before writing,
   say it aloud once and ask "reading only these characters, what does it look like"; if it
   catches, switch to a realization form (`-는 거였어?`) or a witnessed form (`-더라`).
 - The character cap (16 displayed) and the topic-word rule are unchanged.
@@ -1400,10 +1400,10 @@ zooming the whole photo, ambient drift, subtitle animation and reveal swaps rema
   arc: "answer-first",                      // long-form only — answer-first (default) | story. Omit on a short (§playback order)
   hookType: "fear",                         // opening strategy — fear | empathy | curiosity | spoiler (§the four opening strategies)
   hookForm: "gap",                          // how the first line is built — paradox | gap | payoff | identify | number | secret (§the six hook forms)
-  kicker: "베트남 생활 · 행정",              // top series label (rg0)
-  title: "임시거주 신고, 안 하면 **과태료**",  // within 16 chars + topic word required (rg1) — the title rides that strategy too
-  stat: "500만₫",                           // hero stat (rg2)
-  statLabel: "미신고 과태료 상한",            // qualifier within 18 chars
+  kicker: "Living in Vietnam · Admin",              // top series label (rg0)
+  title: "Skip residence filing and pay a **fine**",  // within 16 chars + topic word required (rg1) — the title rides that strategy too
+  stat: "5M ₫",                           // hero stat (rg2)
+  statLabel: "Max fine for not filing",            // qualifier within 18 chars
   narration: [ {tts,sub}, {tts,sub} ],      // 2 segments — ① the hook ② the hero stat
   visual: {
     picture: "ai-video", overlay: "none",   // example only when the scene selects generated_video — nothing is drawn over the clip
@@ -1420,7 +1420,7 @@ zooming the whole photo, ambient drift, subtitle animation and reveal swaps rema
   every single day". Solutions and methods belong to the drips (short) or the hooking and
   body scenes (long-form). The kind of
   stimulus is whichever of §the four opening strategies is written in `hookType` — the
-  "안 하면 과태료" in the example above is fear (`fear`).
+  "skip it and pay a fine" in the example above is fear (`fear`).
 - hookType: the strategy this episode's opening rides — one of `fear` · `empathy` ·
   `curiosity` · `spoiler` (showing the ending). Written on the cover shot only.
   Without it `storyboard.html` warns. The four are a menu for choosing the opening on purpose,
@@ -1475,8 +1475,8 @@ one of the four opening strategies below.
 **Don't open with the speaker reporting their own situation** — a first sentence announcing the
 speaker's actions or plans ("I tried ~", "I'm going to ~", "today I'll introduce ~") gives no
 reason to stay after hearing it. The same content keeps the
-contract with the word order flipped — "클로드 코드로 홈페이지를 만들어 봤습니다" →
-"순서 하나 바꿨더니 홈페이지가 달라졌습니다". A story-v2 character telling another character
+contract with the word order flipped — "I built a homepage with Claude Code" →
+"Changing one step transformed the homepage". A story-v2 character telling another character
 their own situation is dialogue, not a report (storyboard-reviewer.md).
 
 Evidence: the 2026 Reels skip-rate benchmark averages 25–35%, and even educational content sits
@@ -1496,15 +1496,15 @@ itself. All four are open on a short.
 
 | `hookType` | Strategy | What it hooks | Segment ① example |
 |---|---|---|---|
-| `fear` | fear | A loss or risk the viewer may **already** be carrying — it makes them stop and check | "당신 영상, 알고리즘한테 이미 버림받았을 수도 있습니다" |
-| `empathy` | empathy | A problem scene the viewer lives — "that's me" | "대부분 이거 반대로 하고 있어요" |
-| `curiosity` | curiosity | A twist, a figure, unresolved tension — something you want to know is visible but not yet filled in | "서버 임대료가 0원이었습니다" |
-| `spoiler` | showing the ending | Shows the finished thing or the result first and promises how it got there — the default for build content | "순서만 바꾸면 결과가 달라집니다" (the first frame is the finished screen) |
+| `fear` | fear | A loss or risk the viewer may **already** be carrying — it makes them stop and check | "The algorithm may have already buried your video" |
+| `empathy` | empathy | A problem scene the viewer lives — "that's me" | "Most people are doing this backwards" |
+| `curiosity` | curiosity | A twist, a figure, unresolved tension — something you want to know is visible but not yet filled in | "Server rent was $0" |
+| `spoiler` | showing the ending | Shows the finished thing or the result first and promises how it got there — the default for build content | "Change one order and the result changes" (the first frame is the finished screen) |
 
 - **The title carries the same stimulus.** The cover `title` fits the topic word and this
   stimulus into 16 characters, with the spoken-hook rule (§title is a spoken hook) unchanged —
-  "임시거주 신고, 안 하면 과태료" (fear), "하루가 왜 늘 피곤하지" (empathy), "서버비가 0원이라고?"
-  (curiosity), "순서 하나에 홈페이지가 달라졌어" (showing the ending). The platform title (the
+  "Skip filing, pay a fine" (fear), "Why am I always tired?" (empathy), "$0 server bill?"
+  (curiosity), "One step changed the site" (showing the ending). The platform title (the
   YouTube title, the IG first line) continues the strategy too (platform-playbook §1 ②, §6).
   Continuity applies to the stimulus, not to the outcome — playbook §2 governs the title and
   description whatever the cover's hookType is. A `spoiler` cover states the result on screen;
@@ -1524,7 +1524,7 @@ itself. All four are open on a short.
   it on a story arc takes a written reason on the cover, and the reviewer reads it as a strategy
   that doesn't serve the arc (a correction directive — the strategy P0 stays "none of the four").
 - **Fear gets three guardrails.** ① The threat either has evidence in research.md or is hedged
-  to a possibility, as in the example above ("~일 수도") — an unhedged assertion is an
+  to a possibility, as in the example above ("may have…") — an unhedged assertion is an
   unverified assertion (P0). ② The drips (short) or the body (long-form) answer that threat —
   the first drip, or hooking on long-form, catches it and the later shots unpack it, **and
   the answer is a step the viewer can actually take**: the Witte &
@@ -1536,8 +1536,8 @@ itself. All four are open on a short.
   YouTube Intro metric (did the first 30 seconds match the title and thumbnail's promise).
   ③ The register is one of telling someone about a loss — not a scaring tone, and the polite
   register and spoken-surface rules (§title is a spoken hook, korean-style D9) hold.
-  **On a story arc the loss can be the character's** — "이 항아리가 썩었으면, 이 집은 봄까지 채소를
-  한 입도 못 먹어요" — riding §4's "the viewer knows first" lane: guardrail ② is then paid inside
+  **On a story arc the loss can be the character's** — "If this jar spoiled, this family won't eat
+  a single bite of vegetables until spring" — riding §4's "the viewer knows first" lane: guardrail ② is then paid inside
   the story (turn and result), not as a step for the viewer, and the cover's `shot.info` says so
   (scenario-craft §12, stakes before the question).
 - **Mapping from the old names** — the previous contract's three segment-① forms (promise,
@@ -1647,10 +1647,10 @@ as `quote` when it's a character asking a question. Either way, write `beat: "ho
 
      | Form | Strategy | Example |
      |---|---|---|
-     | problem·harm | empathy | "이 동네 첫 카페 개업이야! … 순식간에 카페거리가 돼버렸네." |
-     | loss·risk | fear | "첫날 조회수가 두 자리에서 멈춘 적 있죠. 그게 그 신호예요." |
-     | unresolved tension | curiosity | "반응이 없을 것 같은 영상이면, 너희들 결정은 뭐야?" |
-     | resolve·criteria | declaration — the strategy continues the cover's | "주변 상가 오픈 정보를 미리 알 수 있게 서비스를 만들어야겠어." |
+     | problem·harm | empathy | "First café in the neighborhood! … And overnight it became a whole café street." |
+     | loss·risk | fear | "Ever seen day-one views stall in double digits? That's the signal." |
+     | unresolved tension | curiosity | "If a video looks like it's going to flop, what's your call?" |
+     | resolve·criteria | declaration — the strategy continues the cover's | "I'm building a service so you can spot new nearby shop openings ahead of time." |
 
      The angle matches the cover title — a problem a stranger already feels, not a method or a
      tool (platform-playbook §1 ②). In an episode opened with showing the ending (`spoiler`),
@@ -1669,13 +1669,13 @@ as `quote` when it's a character asking a question. Either way, write `beat: "ho
   "today we'll look at ~" trailer, tool definitions, background explanation. "Don't tell them
   what they'll see — show it." **The speaker-report-opening P0 applies to both the cover's
   segment ① and hooking's first segment.** That said, a character speaking their own situation
-  in first person ("내가 밤을 새서 영상을 만들었어") is a problem scene, not a report — it passes
+  in first person ("I stayed up all night making this video") is a problem scene, not a report — it passes
   when the reason to stay is in that sentence.
 - **The screen talks too** — either the problem scene (the before) or holding the cover still.
   A build can leave the cover's result screen up while the sound hooks the why; an informational
   piece draws the problem situation. `title` is usually left empty — if you write one, it's a
   spoken hook (§title is a spoken hook).
-- **Renderer inference** — a `sequence` opening with `문제` or `후킹` reads as hooking. Write
+- **Renderer inference** — a legacy Korean `sequence` opening with `문제` or `후킹` reads as hooking. Write
   `beat` anyway — inference is for old files. On long-form `storyboard.html` warns when there's
   no hooking shot or the shot after the cover isn't hooking. On a short those beats are
   violations.
@@ -1688,12 +1688,12 @@ as `quote` when it's a character asking a question. Either way, write `beat: "ho
   scene: 1,
   sceneSlug: "reporting desk / day",
   shot: { feel: "relief — I can still make it in time", size: "ls", angle: "eye", info: "that the deadline moved to the day of arrival" },
-  title: "7월 24일부터 **이렇게** 바뀝니다",   // fixed at 60px, top (rg1) — "" when absent (see §on-screen text only when needed below)
+  title: "Here's what **changes** on July 24",   // fixed at 60px, top (rg1) — "" when absent (see §on-screen text only when needed below)
   bullets: [                                  // one at a time on screen (caption swap). 0 is normal too
-    { t: "도착 즉시 신고", d: "종전 24시간 → 도착 당일로" },
-    { t: "온라인 제출 허용", d: "앱·포털 어디서든" }
+    { t: "File on arrival", d: "Was 24 hours → now same day" },
+    { t: "Online filing open", d: "App or portal, anywhere" }
   ],
-  footnote: "출처: 공안부 시행령 NN/2026",      // shown throughout alongside the title (rg1) — "" when absent
+  footnote: "Source: Ministry Decree NN/2026",      // shown throughout alongside the title (rg1) — "" when absent
   narration: [ … ],                            // segment count varies per shot (1–3)
   visual: { picture: "still", overlay: "html", bg: "images/scene-2.png", bgPrompt: "…" }
 }
@@ -1723,9 +1723,9 @@ When you **do** use on-screen text:
 | Place | Why it's needed |
 |---|---|
 | Cover | The place to catch someone scrolling soundlessly — it has to read inside the first second, before a word is heard. The hook, the topic word, and the figure have to be there as text |
-| Numbers, proper nouns, deadlines | Values that slip past the ear. Things to confirm with the eye, like `4,700만₫` or `7월 24일` |
+| Numbers, proper nouns, deadlines | Values that slip past the ear. Things to confirm with the eye, like `47M ₫` or `July 24` |
 | Order and step numbers | Marking which step you're on in an episode that runs through several |
-| Information the sound doesn't carry | Sources, qualifiers, term definitions the narration doesn't say (`적대적 평가 = 스스로 채점`) |
+| Information the sound doesn't carry | Sources, qualifiers, term definitions the narration doesn't say (`adversarial review = self-grading`) |
 | Text meant to be copied | Commands, prompts, addresses. Anything where one wrong character breaks it |
 
 When **not** to — a caption that shortens a narration sentence and moves it to the screen. The
@@ -1746,9 +1746,9 @@ voice already says it.
 ```js
 {
   type: "quote",
-  speaker: "민지",
-  role: "3년차 주재원 · AI",       // marking AI renders with emphasis — never hide an AI byline
-  text: "저도 작년에 놓쳐서 벌금 냈어요.",
+  speaker: "Minji",
+  role: "3-year expat · AI",       // marking AI renders with emphasis — never hide an AI byline
+  text: "I missed it last year and got fined too.",
   narration: [ {tts,sub}, {tts,sub} ],   // 2 segments — both use the same overlay
   visual: {
     picture: "ai-video", overlay: "html",  // no clip means picture:"still" — a still quotation card
@@ -1769,9 +1769,9 @@ voice already says it.
 
 ```js
 narration: [
-  { tts: "삼십 개만 남았어요", sub: "30개만 남았어요", claim: 2 },
-  { tts: "여든두 조각으로 갈라졌고요", sub: "82조각으로 갈라졌고", claim: [3, 7] },
-  { tts: "이게 왜 놀라운 거냐면요", sub: "이게 왜 놀라운 거냐면" }   // no figure, no claim
+  { tts: "Only thirty were left", sub: "Only 30 were left", claim: 2 },
+  { tts: "Split into eighty-two fragments", sub: "Split into 82 fragments", claim: [3, 7] },
+  { tts: "Here is why that matters", sub: "Here is why that matters" }   // no figure, no claim
 ]
 ```
 
@@ -2427,7 +2427,7 @@ starting points, not standards or guaranteed attenuation depths.
 **Reversal places are a short's budget of two.** A shot with `drop: true`, or one carrying any
 `silence` window, is one reversal place, and `check-scenes.js` reports a third **on a short**.
 Long-form carries no reversal ceiling — the KB sentence this comes from is about shorts
-("같은 쇼츠에서 두 번 이상은 피한다"), and a 10-minute episode has room for more (decision 2026-10-02). The unit is the
+("avoid more than two in the same Short"), and a 10-minute episode has room for more (decision 2026-10-02). The unit is the
 shot, so a card that both drops the bed and empties a window still counts once. Impacts are not
 counted — `sound.effects` holds every effect and nothing marks which one is the reversal — so
 "two drops and six impacts" passes this check and meets the one-per-10s density warning instead.
@@ -2749,15 +2749,15 @@ opening and the other sits where a run of still cuts is dragging.
 ### outro — a brand close with a next value (reference only)
 
 ```js
-{ type: "outro", title: "다음엔 로그인 붙여요", sub: "완성 과정, 다음 편에서 이어집니다" }
+{ type: "outro", title: "Next up: adding login", sub: "The build continues in the next episode" }
 ```
 
 - **Don't put it in the main manifest** — the build splices the shared
   `data/<channel>/assets/outro/default.mp4` (or `outro/youtube.mp4` · `outro/instagram.mp4` when
   per-platform). `resolve-asset.py` looks through the catalog, the default path, and the old
   `assets/outro.mp4`. This scene renders only when the outro is first created (build-outro.sh).
-- Don't default to wording that asks only for channel behavior, like `"매주 올립니다"` or
-  `"구독해 주세요"`. For a serial, say the result they'll get in the next episode; for a one-off,
+- Don't default to wording that asks only for channel behavior, like `"New videos every week"` or
+  `"Please subscribe"`. For a serial, say the result they'll get in the next episode; for a one-off,
   say one line of channel value about continuing to solve the same problem. If the shared outro
   video has fixed wording, promise the next result in the main body's last narration instead.
 - **The outro never carries the share trigger.** When a board writes `shot.share`, it lives on
@@ -2783,7 +2783,7 @@ hand-written seconds are guaranteed to be off.
 ```js
 {
   type: "points",
-  chapter: "환율 확인하는 세 가지 방법",   // the chapter opens at this shot
+  chapter: "Three ways to check exchange rates",   // the chapter opens at this shot
   scene: 3, sceneSlug: "how-to-check",
   // …
 }
@@ -2799,9 +2799,9 @@ hand-written seconds are guaranteed to be off.
   1.0 default, since §7.5 divides every timestamp by that factor and YouTube won't take a gap
   under 10s on the shipped file. If
   fewer than 3 remain after folding, the builder skips making `chapters.txt`.
-- **Don't copy `title`.** `title` is the spoken hook that appears on screen ("이거 왜 이래?"),
-  while the chapter is the search phrase stamped into the description ("환율 확인하는 세 가지
-  방법"). Different registers.
+- **Don't copy `title`.** `title` is the spoken hook that appears on screen ("Wait, why is it doing that?"),
+  while the chapter is the search phrase stamped into the description ("Three ways to check exchange
+  rates"). Different registers.
 - **Each chapter opens with its own one-line mini-hook** — a narration sentence on why this
   chapter matters, before its content starts; and around the 50–70% mark of the episode one
   deliberate re-hook resets the room (a question to the viewer, a tease of the part people
@@ -2848,8 +2848,8 @@ in one episode.
 |---|---|---|
 | `source` | ✅ | `"recording"` — this one field is what decides a filmed scene |
 | `clip` | ✅ | `footage/s<scene number>-<slug>.mp4` — **the storyboard sets the filename** (below) |
-| `shot` | ✅ | One line on what's visible on screen. Becomes the **화면** item in `script.md` |
-| `action` | ✅ | What the user does. Becomes the **행동** item in `script.md` |
+| `shot` | ✅ | One line on what's visible on screen. Becomes the **Screen** item in `script.md` |
+| `action` | ✅ | What the user does. Becomes the **Action** item in `script.md` |
 | `takeSec` | optional | Target filming length in seconds. Falls back to `duration` |
 
 **People don't pick the filename.** The storyboard sets `footage/s<scene number>-<English slug of
@@ -2857,7 +2857,7 @@ sceneSlug>.mp4`, writes it into `clip`, and prints it as-is into `script.md`. Th
 save the filmed file under that name, and produce doesn't have to hunt for files.
 
 **A filmed shot carries `shot.feel`·`size`·`angle` like any other** — they are what `script.md`
-prints as 느낌 · 사이즈(거리) · 앵글(기준 높이) · 소리 per shot, so the person holding the camera
+prints as Feel · Size (distance) · Angle (reference height) · Sound per shot, so the person holding the camera
 knows how far to stand, where the camera sits against the subject's eyes, and whether the room or
 the voice leads the sound. `visual.shot` says what is on screen; `shot.size`·`angle` say how it is
 framed. The distances, the joint rule, the 180° line and the 30° rule for re-filming are
@@ -2928,8 +2928,8 @@ footage under licenses that allow a monetized, edited cut, and a supplied file c
 to generate. The sources, their terms and the traps are surveyed in
 [stock media sources](../../../docs/stock-media.md);
 `stock_search` covers Pexels, Pixabay, the NASA library and Wikimedia Commons and returns the
-license record below with every item. Korean public material (공공누리 제1유형 on e뮤지엄,
-e영상역사관, 포토코리아; 공유마당's expired and donated works) is found by hand from that survey
+license record below with every item. Korean public material (KOGL Type 1 on eMuseum,
+e-Video History Archive, Photo Korea; Gongu Madang's expired and donated works) is found by hand from that survey
 and recorded the same way.
 
 ```js
@@ -2965,12 +2965,12 @@ The license record — `render-routing.js checkLicense` reads it on every `sourc
 
 | Key | What |
 |---|---|
-| `provider` | `pexels` · `pixabay` · `nasa` · `commons` · `kogl` (공공누리) · `gongu` (공유마당) · another short id |
+| `provider` | `pexels` · `pixabay` · `nasa` · `commons` · `kogl` (Korea Open Government License) · `gongu` (Gongu Madang) · another short id |
 | `url` | The item page where the license is shown |
-| `license` · `licenseUrl` | The license by name and a link to its text — `Pexels License`, `CC0`, `CC BY 4.0`, `공공누리 제1유형` |
+| `license` · `licenseUrl` | The license by name and a link to its text — `Pexels License`, `CC0`, `CC BY 4.0`, `KOGL Type 1` (`공공누리 제1유형`) |
 | `commercial` · `modify` | Both `true`, or the cut is refused: a monetized short is commercial use, and trimming, grading and subtitles are modifications |
 | `shareAlike` | Never `true` — share-alike terms would spread to the edited cut |
-| `attributionRequired` · `attribution` | `true` with the credit text when the license asks for it (CC BY, 공공누리, Videvo attribution); `false` on Pexels, Pixabay, CC0 and US government works, where a credit is still welcome |
+| `attributionRequired` · `attribution` | `true` with the credit text when the license asks for it (CC BY, KOGL, Videvo attribution); `false` on Pexels, Pixabay, CC0 and US government works, where a credit is still welcome |
 | `author` · `authorUrl` | Who made it — goes into the credit |
 | `retrievedAt` | The download date, ISO — the terms that applied when the file was taken |
 | `note` | Provider caveats the tool attaches (no insignia, brands in frame, WebM) — read, not enforced |
@@ -2984,7 +2984,7 @@ Rules that follow from the route:
   A clip whose own sound is the point is the user's recording, not a stock cut.
 - **Nothing is drawn over it** — the no-marks rule covers every moving picture, a stock clip included. A subtitle file is a separate sidecar made only on request.
 - **Credits go into the platform text.** Every `attributionRequired: true` record is listed
-  under a 출처 line at the end of the YouTube description and of the Instagram and Facebook
+  under a Sources/Credits line at the end of the YouTube description and of the Instagram and Facebook
   captions; produce §6 collects them. Pexels, Pixabay and government works get the same line
   when a name is known — it costs one line.
 - **People, logos and brands in frame are a separate question** on every provider: no
@@ -3043,8 +3043,8 @@ still TTS, the card is still an ordinary card, and only the picture comes from a
 | `at` | optional | `"<start>-<end>"` in seconds **on the source file's clock**, for when one long recording covers several scenes. Left out, the whole file is the cut — which is what one-file-per-shot recording gives, and what script.md asks the user for |
 | `focus` | recommended | `"x:y:w:h"` in source pixels. Without it the whole frame is fitted, and a 1920-wide screen in a 1080-wide canvas is a 1.78× shrink sitting in a band a third of the height — legible for one beat, not for a card anyone has to read |
 | `sync` | optional | `true` puts the card on the live-voice lane (the recording's own sound, `sync=1` in cards.tsv, subtitles from the transcript). Omitted, the recording is muted and TTS narration covers the card |
-| `shot` (inside `visual`) | ✅ | one line on what is visible on screen — the **화면** item in script.md |
-| `action` | ✅ | what the user does while recording — the **행동** item in script.md |
+| `shot` (inside `visual`) | ✅ | one line on what is visible on screen — the **Screen** item in script.md |
+| `action` | ✅ | what the user does while recording — the **Action** item in script.md |
 
 - **The clip plays once and must cover the edit.** Match the `at` window to the measured
   narration, margins and any outgoing live handle. The builder rejects short sources instead
@@ -3103,7 +3103,7 @@ slide.**
   type: "points",
   scene: 8, sceneSlug: "the workroom / day",
   beat: "body",
-  title: "세 폴더가 전부야",
+  title: "Three folders — that's all",
   duration: 18,
   narration: [ /* segments — 1:1 with the slide's reveal groups */ ],
   visual: {
@@ -3225,7 +3225,7 @@ slide: {
     { group: 2, driver: "type", before: "one statement",         after: "a signal line reaching the reversal" },
     { group: 3, driver: "type", before: "two dates apart",       after: "both dates locked in one contrast" } ] },
   plan: "① the July 8 statement enters · ② a signal line crosses to the reversal · ③ both dates lock into one contrast",
-  labels: ["1947년 7월 8일", "비행 원반", "날씨 기구"]
+  labels: ["July 8, 1947", "Flying disc", "Weather balloon"]
 }
 ```
 
@@ -3273,10 +3273,10 @@ motion costs comprehension. So the lane is deliberately narrow — beats, not am
 {
   type: "points",
   scene: 5, sceneSlug: "the gear count", beat: "body",
-  title: "톱니가 몇 개나 됐을까",
+  title: "How many gears did it have?",
   duration: 11,
   narration: [ /* 3 segments — 1:1 with the slide's reveal groups */ ],
-  bullets: [{ t: "큰 조각 하나", d: "27개" }, { t: "남은 조각 전부", d: "30개" }],
+  bullets: [{ t: "One large fragment", d: "27 gears" }, { t: "All remaining fragments", d: "30 gears" }],
   visual: {
     picture: "slide", overlay: "none",
     slide: {
@@ -3295,7 +3295,7 @@ motion costs comprehension. So the lane is deliberately narrow — beats, not am
         { group: 2, primitive: "bar-grow" },
         { group: 3, primitive: "bar-grow" }
       ],
-      labels: ["톱니바퀴 개수", "큰 조각 하나", "Freeth et al., Nature 2006"]
+      labels: ["Gear count", "One large fragment", "Freeth et al., Nature 2006"]
     }
   }
 }
@@ -3397,17 +3397,17 @@ on it.
 {
   type: "points",
   scene: 4, sceneSlug: "the verdict", beat: "turn",
-  title: "**한 줄**이면 끝이야",
+  title: "Just **one line**",
   duration: 10,
   narration: [ /* 3 segments — 1:1 with the phrases */ ],
-  bullets: [{ t: "설정 파일 없음", d: "기본값이 정답이라" }, { t: "지우기도 한 줄", d: "" }],
+  bullets: [{ t: "No config file", d: "Defaults already work" }, { t: "One line to uninstall", d: "" }],
   visual: {
     picture: "slide", overlay: "none",
     slide: {
       file: "slides/s4-one-line.html",
       kind: "kinetic", motion: true,
-      plan: "① 제목이 큰 마디로 내려앉고 ② 설정 파일 없음 ③ 지우기도 한 줄이 얹힌다",
-      labels: ["설치"]
+      plan: "① the title drops in as the hero phrase · ② 'No config file' lands · ③ 'One line to uninstall' stacks underneath",
+      labels: ["Install"]
     }
   }
 }
@@ -3447,18 +3447,18 @@ the claim.
 {
   type: "points",
   scene: 6, sceneSlug: "why it got stuck", beat: "body",
-  title: "여기서 한 번 막혀요",
+  title: "Everyone gets stuck right here",
   duration: 12,
   narration: [ /* 3 segments — 1:1 with acts */ ],
-  bullets: [{ t: "이유는 따로 있었다", d: "설정이 아니라 순서였다" }],
+  bullets: [{ t: "The real cause was elsewhere", d: "Not settings — the order" }],
   visual: {
     picture: "slide", overlay: "none",
     slide: {
       file: "slides/s6-stuck.html",
       kind: "character", motion: true,
       acts: ["enter", "think", "cheer"],     // one per segment — the vocabulary is fixed
-      plan: "① 들어와 서고 ② 턱에 손을 대고 생각하고 ③ 두 팔을 들어 뛴다",
-      labels: ["막히는 자리"]
+      plan: "① enters and stands · ② hand on chin thinking · ③ jumps with both arms up",
+      labels: ["Sticking point"]
     }
   }
 }
@@ -3520,7 +3520,7 @@ strip says no violations.
       opens on a different stimulus is the same as not writing it (§the four opening strategies).
       All four are open on a short. On long-form, hooking continues the same stimulus
 - [ ] **Every scene title is a spoken hook** — something a person blurts out (casual-register
-      exclamation, question, hearsay), not an explanatory statement, a `-하기` nominalization, or
+      exclamation, question, hearsay), not an explanatory statement, a Korean `-하기` nominalization, or
       newspaper-style `-ㄴ다` (§title is a spoken hook)
 - [ ] **`window.FORMAT` matches this episode's format** — omitted or `"shorts-9x16"` for
       short-form, `"youtube-long-16x9"` for long-form. Leaving it out gets a long-form script

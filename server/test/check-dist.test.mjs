@@ -34,7 +34,7 @@ test('dist freshness diagnoses the committed bundle after a clean rebuild', t =>
   assert.equal(result.status, 1);
   assert.match(result.stderr, /HEAD .*node_modules\/\.\.\/=2, \/Volumes=1, \/Users=1/);
   assert.match(result.stderr, /Working tree .*node_modules\/\.\.\/=0, \/Volumes=0, \/Users=0/);
-  assert.match(result.stderr, /워크트리 안에서 npm ci 뒤 다시 빌드/);
+  assert.match(result.stderr, /Run npm ci inside the worktree and rebuild/);
 });
 
 test('dist freshness diagnoses paths introduced by the local build', t => {
@@ -43,7 +43,7 @@ test('dist freshness diagnoses paths introduced by the local build', t => {
   const result = f.run();
   assert.equal(result.status, 1);
   assert.match(result.stderr, /Working tree .*\/Users=1/);
-  assert.match(result.stderr, /워크트리 안에서 npm ci 뒤 다시 빌드/);
+  assert.match(result.stderr, /Run npm ci inside the worktree and rebuild/);
 });
 
 test('ordinary staged drift fails with zero counts and no symlink hint', t => {
@@ -53,7 +53,7 @@ test('ordinary staged drift fails with zero counts and no symlink hint', t => {
   const result = f.run();
   assert.equal(result.status, 1);
   assert.match(result.stderr, /HEAD .*\/Users=0/);
-  assert.doesNotMatch(result.stderr, /워크트리 안에서/);
+  assert.doesNotMatch(result.stderr, /Run npm ci inside the worktree/);
 });
 
 test('untracked dist output fails freshness', t => {
@@ -70,5 +70,5 @@ test('a missing bundle still fails and preserves committed path evidence', t => 
   const result = f.run();
   assert.equal(result.status, 1);
   assert.match(result.stderr, /Working tree .*unable to read/);
-  assert.match(result.stderr, /워크트리 안에서 npm ci 뒤 다시 빌드/);
+  assert.match(result.stderr, /Run npm ci inside the worktree and rebuild/);
 });
