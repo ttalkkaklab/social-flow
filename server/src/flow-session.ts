@@ -32,10 +32,11 @@ const modes = {reviewedStart:hex.optional().describe('SHA-256 of the finished op
   seconds:z.number().int().min(3).max(15).default(4),resolution:z.enum(['360p','720p']).default('720p')};
 const requestId = z.string().regex(/^flow-[a-z0-9][a-z0-9_-]{0,58}$/);
 const request = {...browser,requestId};
+const approvedAttemptLimit=z.literal(20).optional().describe('Only with explicit user approval for twenty attempts per shot. Applies to generate or all entries of batch. Credit caps still apply.');
 const batchEntry=z.object({...unit,...modes,requestId,manifest:hex,compositionGuide:z.boolean().optional(),
   maxCredits:z.number().int().nonnegative().max(100000)}).strict();
 export const flowSessionSchema = z.discriminatedUnion('action',[
-  z.object({...browser,action:z.literal('batch'),entries:z.array(batchEntry).min(1).max(40),rights:z.literal(true),
+  z.object({...browser,action:z.literal('batch'),approvedAttemptLimit,entries:z.array(batchEntry).min(1).max(40),rights:z.literal(true),
     maxTotalCredits:z.number().int().nonnegative().max(1000000),confirmCharge:z.literal(true),confirmDirect:z.literal(true),
     waitSeconds:z.number().int().nonnegative().max(1800).default(0)}).strict(),
   z.object({...bind,action:z.literal('create')}).strict(),
@@ -54,7 +55,7 @@ export const flowSessionSchema = z.discriminatedUnion('action',[
     images:z.array(hex).min(1).max(100),pair:z.record(hex,uuid).optional()}).strict(),
   z.object({...request,...unit,...modes,action:z.literal('draft'),manifest:hex,rights:z.literal(true),
     compositionGuide:z.boolean().optional(),resumeDraft:z.boolean().optional()}).strict(),
-  z.object({...request,action:z.literal('generate'),planId:hex,confirmCharge:z.literal(true),confirmDirect:z.literal(true),
+  z.object({...request,action:z.literal('generate'),approvedAttemptLimit,planId:hex,confirmCharge:z.literal(true),confirmDirect:z.literal(true),
     maxCredits:z.number().int().nonnegative().max(100000),maxTotalCredits:z.number().int().nonnegative().max(1000000)}).strict(),
   z.object({...request,action:z.literal('observe')}).strict(),
   z.object({...base,requestId,action:z.literal('close'),planId:hex,confirmFullCharge:z.literal(true)}).strict(),
@@ -374,15 +375,8 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
   const reviewedStart=!replay && card ? checkStagedImages(card,win,files,items,input,aspect,failures) : undefined;
   if(!replay && input.reviewedStart && !reviewedStart)failures.add('staged_review_mismatch');
   if(!replay && card && stagedPreview(card) && !reviewedStart)failures.add('staged_start_review_required');
-  if(visible.size && mode==='frames') {
-    if(!card || !stagedPreview(card) || replay)failures.add('character_ingredients_required');
-    else if(reviewedStart) {
-      const {entersLater,guideShowsActor}=createRequire(import.meta.url)('../../skills/storyboard/references/shot-moments.js');
-      const opening=card.visual?.guideFrames?.find(g=>g.cameraAnchor==='start'||g.triggers?.includes('opening'));
-      if([...visible].some(id=>entersLater(card,id) || opening?.visibleSubjects && !guideShowsActor(opening,id)))
-        failures.add('character_not_in_start');
-    }
-  }
+  // Omni's /animate invalidates entity mentions even when Start contains the whole cast.
+  if(visible.size && mode==='frames') failures.add('character_ingredients_required');
   const labels=items.map((a,i)=>{
     if(a===motion)return replay
       ? 'Video 1 supplies only timing, camera path and body movement. Replace the proxies with the live-action subjects in the images.'
@@ -468,6 +462,8 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
   const settings={mode,aspect,resolution,seconds,model:'Omni 1.2 Flash',...(reviewedStart?{reviewedStart}:{})};
   const revision=routingHash({root:episode,binding,settings,...cast,...(input.noPreviz?{noPreviz:true}:{}),...(endFrame?{endFrame}:{}),source:report.inspectionSha256,text,...(directions?{directions}:{}),...(embedded.length?{openingContains:input.openingContains}:{})});
   const plan={registrations:required,characters,characterRefs,visibleOwners:[...visible],...(storyImages?{storyImages}:{}),...(endFrame?{endFrame}:{}),manifest:revision,boardSha256:report.boardSha256,items,embedded,localGuides,refs,voices,settings,prompt:text,
+    ...(failures.has('character_ingredients_required') ? {modeAdvice:
+      'Flow /animate disables character references. With approval use /video (mode: ingredients, compositionGuide: true). Omit openingContains and endFrame, then refresh diff. The first frame is not pinned.'} : {}),
     sourceShotIds:first.sourceIds,sourceBeatKeys:first.beatKeys,
     ...(single?.actionDraftIssue?{actionDraftIssue:single.actionDraftIssue}:{}),
     shotIds:first.shotIds,sceneNo:first.sceneNo,part:first.part,blockers:[...failures],turns:spoken,
@@ -497,7 +493,7 @@ function recoverPlan(source:UnitInput,binding:Binding,state:State,expected:strin
   return manifest(source,binding,state,'legacy');
 }
 function planBlockers(plan:Plan,recover:boolean) {
-  return recover ? plan.blockers.filter(b=>!b.startsWith('registration_required:') && !b.startsWith('character_required:')) : plan.blockers;
+  return recover ? plan.blockers.filter(b=>b!=='character_ingredients_required' && !b.startsWith('registration_required:') && !b.startsWith('character_required:')) : plan.blockers;
 }
 function verifyPlan(plan:Plan,source:Job['source'],recover=false) {
   check(plan.manifest===source.manifest,'manifest_changed');
@@ -550,7 +546,7 @@ async function runBatch(input:Extract<Input,{action:'batch'}>,drive:Driver,root:
         await step('sync',{...scope,images,rights:true});
         job=await step('draft',{...scope,...request,compositionGuide,rights:true});
       }
-      if(job.phase==='draft')job=await step('generate',{...request,planId:job.planId,maxCredits,maxTotalCredits,
+      if(job.phase==='draft')job=await step('generate',{...request,planId:job.planId,maxCredits,maxTotalCredits,approvedAttemptLimit:input.approvedAttemptLimit,
         confirmCharge:true,confirmDirect:true});
       else if(['processing','unknown','dispatching'].includes(job.phase))job=await step('observe',request);
       while(job.phase==='processing' && Date.now()<until) {
@@ -772,7 +768,7 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
         });
         const closed=jobs.filter(j=>j.episode===episode && j.phase==='closed')
           .map(j=>j.attempt ?? {sceneNo:j.source.sceneNo,part:j.source.part ?? plan.part});
-        check(previousAttempts(plan,[...prior,...closed,...Object.values(state.copyAttempts ?? {})])<SCENE_VIDEO_ATTEMPT_LIMIT,'attempt_limit');
+        check(previousAttempts(plan,[...prior,...closed,...Object.values(state.copyAttempts ?? {})])<(input.approvedAttemptLimit ?? SCENE_VIDEO_ATTEMPT_LIMIT),'attempt_limit');
         // Publish the reservation before a gateway or retake can acquire the episode lock.
         job.phase='dispatching';save();
       },'defer');

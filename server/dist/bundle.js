@@ -169790,6 +169790,7 @@ var modes = {
 };
 var requestId = external_exports.string().regex(/^flow-[a-z0-9][a-z0-9_-]{0,58}$/);
 var request = { ...browser, requestId };
+var approvedAttemptLimit = external_exports.literal(20).optional().describe("Only with explicit user approval for twenty attempts per shot. Applies to generate or all entries of batch. Credit caps still apply.");
 var batchEntry = external_exports.object({
   ...unit,
   ...modes,
@@ -169802,6 +169803,7 @@ var flowSessionSchema = external_exports.discriminatedUnion("action", [
   external_exports.object({
     ...browser,
     action: external_exports.literal("batch"),
+    approvedAttemptLimit,
     entries: external_exports.array(batchEntry).min(1).max(40),
     rights: external_exports.literal(true),
     maxTotalCredits: external_exports.number().int().nonnegative().max(1e6),
@@ -169854,6 +169856,7 @@ var flowSessionSchema = external_exports.discriminatedUnion("action", [
   external_exports.object({
     ...request,
     action: external_exports.literal("generate"),
+    approvedAttemptLimit,
     planId: hex,
     confirmCharge: external_exports.literal(true),
     confirmDirect: external_exports.literal(true),
@@ -170163,15 +170166,7 @@ function manifest(input2, binding, state, replay) {
   const reviewedStart = !replay && card ? checkStagedImages(card, win, files3, items, input2, aspect3, failures) : void 0;
   if (!replay && input2.reviewedStart && !reviewedStart) failures.add("staged_review_mismatch");
   if (!replay && card && stagedPreview(card) && !reviewedStart) failures.add("staged_start_review_required");
-  if (visible2.size && mode === "frames") {
-    if (!card || !stagedPreview(card) || replay) failures.add("character_ingredients_required");
-    else if (reviewedStart) {
-      const { entersLater, guideShowsActor } = createRequire33(import.meta.url)("../../skills/storyboard/references/shot-moments.js");
-      const opening = card.visual?.guideFrames?.find((g) => g.cameraAnchor === "start" || g.triggers?.includes("opening"));
-      if ([...visible2].some((id5) => entersLater(card, id5) || opening?.visibleSubjects && !guideShowsActor(opening, id5)))
-        failures.add("character_not_in_start");
-    }
-  }
+  if (visible2.size && mode === "frames") failures.add("character_ingredients_required");
   const labels = items.map((a, i2) => {
     if (a === motion) return replay ? "Video 1 supplies only timing, camera path and body movement. Replace the proxies with the live-action subjects in the images." : "Video 1 supplies only timing, camera path and body movement. Keep the subjects from the finished pictures.";
     if (storyImages) return "Image " + (i2 + 1) + " (" + (a.uses.some((u) => u.role === "start") ? "opening" : "continuity anchor") + ")";
@@ -170269,6 +170264,7 @@ function manifest(input2, binding, state, replay) {
     voices,
     settings,
     prompt: text6,
+    ...failures.has("character_ingredients_required") ? { modeAdvice: "Flow /animate disables character references. With approval use /video (mode: ingredients, compositionGuide: true). Omit openingContains and endFrame, then refresh diff. The first frame is not pinned." } : {},
     sourceShotIds: first.sourceIds,
     sourceBeatKeys: first.beatKeys,
     ...single?.actionDraftIssue ? { actionDraftIssue: single.actionDraftIssue } : {},
@@ -170301,7 +170297,7 @@ function recoverPlan(source3, binding, state, expected) {
   return manifest(source3, binding, state, "legacy");
 }
 function planBlockers(plan2, recover2) {
-  return recover2 ? plan2.blockers.filter((b) => !b.startsWith("registration_required:") && !b.startsWith("character_required:")) : plan2.blockers;
+  return recover2 ? plan2.blockers.filter((b) => b !== "character_ingredients_required" && !b.startsWith("registration_required:") && !b.startsWith("character_required:")) : plan2.blockers;
 }
 function verifyPlan(plan2, source3, recover2 = false) {
   check2(plan2.manifest === source3.manifest, "manifest_changed");
@@ -170364,6 +170360,7 @@ async function runBatch(input2, drive, root, file3) {
         planId: job.planId,
         maxCredits,
         maxTotalCredits,
+        approvedAttemptLimit: input2.approvedAttemptLimit,
         confirmCharge: true,
         confirmDirect: true
       });
@@ -170617,7 +170614,7 @@ async function flowSession(raw, drive = runEgo) {
           return record4;
         });
         const closed = jobs.filter((j) => j.episode === episode && j.phase === "closed").map((j) => j.attempt ?? { sceneNo: j.source.sceneNo, part: j.source.part ?? plan2.part });
-        check2(previousAttempts(plan2, [...prior, ...closed, ...Object.values(state2.copyAttempts ?? {})]) < SCENE_VIDEO_ATTEMPT_LIMIT, "attempt_limit");
+        check2(previousAttempts(plan2, [...prior, ...closed, ...Object.values(state2.copyAttempts ?? {})]) < (input2.approvedAttemptLimit ?? SCENE_VIDEO_ATTEMPT_LIMIT), "attempt_limit");
         job.phase = "dispatching";
         save3();
       }, "defer");
@@ -181058,7 +181055,7 @@ TOOLS.push(
   {
     name: "flow_session",
     title: "Manage an explicitly approved Google Flow project and take",
-    description: "Only on explicit authorization for the direct Google Flow route. Use the user-selected Ego Lite profile and one dedicated agent space. Character registration is mandatory first: after bind or create, inspect sheets (requiredCharacters and pendingCharacters), sync each non-voiceOnly episode character face (and current turnaround when present) with sheets:true, and register every required character with character before any Flow image generation, shot sync, draft, video generation, batch, or direct editor work. Shot sync, draft, generate and batch refuse while any episode character is unregistered, even on characterless shots or Frames mode. Inspect sheets locally. Create, bind or replace one project per channel. Check balance. Sync approved pictures. Keep all previz movies local. Only explicitly supplied non-previz footage can use motionApproval with Ingredients and matching duration. Check diff.registrations and sync any missing background or prop sheets before drafting. Repeat diff. Generate one take with confirmDirect, confirmCharge, planId, maxCredits and maxTotalCredits. Or batch approved entries with stable request IDs, manifests and caps. No purchases. Observe, download, status, stop or resume. Never retry an uncertain dispatch. Close only when the user accepts losing the full quote. Use video_status select_take on the returned selectionPlanId after review. Voice samples stay local. For native speech provide approved voiceDirections per speaker and sample hash. Exact voice matching is unavailable. Default to Frames with the finished shot_image Start. On staged shots pass reviewedStart after visual review, openingContains for all included sheets and noPreviz:true. Only explicit Ingredients uses compositionGuide:true. Check diff.characters against every visible actor. Split shots above three. The driver selects registered character entities and verifies IDs and active materials before charging. Stop if the editor cannot keep both the registered Characters and the exact Start.",
+    description: "Only on explicit authorization for the direct Google Flow route. Use the user-selected Ego Lite profile and one dedicated agent space. Character registration is mandatory first: after bind or create, inspect sheets (requiredCharacters and pendingCharacters), sync each non-voiceOnly episode character face (and current turnaround when present) with sheets:true, and register every required character with character before any Flow image generation, shot sync, draft, video generation, batch, or direct editor work. Shot sync, draft, generate and batch refuse while any episode character is unregistered, even on characterless shots or Frames mode. Inspect sheets locally. Create, bind or replace one project per channel. Check balance. Sync approved pictures. Keep all previz movies local. Only explicitly supplied non-previz footage can use motionApproval with Ingredients and matching duration. Check diff.registrations and sync any missing background or prop sheets before drafting. Repeat diff. Generate one take with confirmDirect, confirmCharge, planId, maxCredits and maxTotalCredits. Or batch approved entries with stable request IDs, manifests and caps. No purchases. Observe, download, status, stop or resume. Never retry an uncertain dispatch. Close only when the user accepts losing the full quote. Use video_status select_take on the returned selectionPlanId after review. Voice samples stay local. For native speech provide approved voiceDirections per speaker and sample hash. Exact voice matching is unavailable. For visible cast use /video (mode: ingredients) with explicit compositionGuide:true approval. The opening guides composition without pinning the first frame. Frames (/animate) disables registered characters. Reserve it for empty-cast shots. Use openingContains only in Frames. Pass reviewedStart and noPreviz:true for staged shots. Verify diff.characters and active materials before charging. Split shots above three visible actors.",
     inputSchema: zodToJsonSchema(flowToolSchema, { $refStrategy: "none" }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }
   },

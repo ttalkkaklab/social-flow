@@ -408,9 +408,7 @@ export async function insertCast(page,job) {
 
 export function verifyCast(job,draft) {
   const cast=job.characters ?? [];
-  const reviewed=job.mode==='frames' && job.reviewedStart && job.items?.[0]?.sha256===job.reviewedStart &&
-    job.items[0].uses?.some(u=>u.role==='start');
-  check(!cast.length || job.mode==='ingredients' || reviewed,'character_ingredients_required');
+  check(!cast.length || job.mode==='ingredients','character_ingredients_required');
   check(cast.length<=3,'character_limit_exceeded');
   check(new Set(cast.map(c=>c.id)).size===cast.length &&
     same(draft.mentions ?? [],cast.map(({id,name})=>({id,name}))) &&
@@ -495,6 +493,8 @@ async function balance(page,job) {
 }
 
 export async function drive(page,job) {
+  if((job.action==='draft'||job.action==='generate') && job.characters?.length)
+    check(job.mode==='ingredients','character_ingredients_required');
   const binding=await enter(page,job);
   if(binding) return binding;
   if(job.action==='balance')return balance(page,job);
@@ -531,6 +531,13 @@ export async function drive(page,job) {
 // possible insertion into the original sequence. The detail page must still
 // match the full prompt, ordered reference images, account and project.
 export function insertedTile(before,current) {
+  // A new first tile can expose another row at the bottom of the virtual grid.
+  // Require the entire previous sequence unchanged, then verify result history in detail.
+  if(before.length && current.length>before.length+1 && current[0].type==='video' &&
+      current[0].id && !before.includes(current[0].id) &&
+      before.every((id,i)=>id && current[i+1].id===id) &&
+      current.slice(before.length+1).every(row=>row.id && row.id!==current[0].id && !row.progress && row.type!=='pending'))
+    return 0;
   if(current.length!==before.length+1) return -1;
   const remaining=new Map();
   for(const id of before) remaining.set(id,(remaining.get(id)??0)+1);
