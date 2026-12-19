@@ -77,7 +77,7 @@ function pictureBasis(card, guide, state, board) {
             state.sample = sample;
     }
     return createHash('sha256').update(JSON.stringify({ ...state,
-        camera: shot?.cameraWork, location: shot?.location, angle: shot?.angle, size: shot?.size,
+        camera: shot?.cameraWork, location: shot?.location, angle: shot?.angle, size: shot?.size, azimuth: shot?.coverage?.azimuth, viewDescription: shot?.coverage?.viewDescription,
         cast: load('../../skills/storyboard/references/structure-contract.js').castOf(card),
         bystanders: bystandersOf(card), background: visual?.locationId, props: visual?.props,
         anchor: guide?.cameraAnchor, subjects: guide?.visibleSubjects, hands: guide?.visibleHands,
@@ -93,7 +93,7 @@ export function openingImageStale(win, card, image) {
 }
 export function startImageBasis(shot, format, imageContextWords) {
     const plan = shot.shot ?? {}, visual = (shot.visual ?? {});
-    return createHash('sha256').update(JSON.stringify({ format, ...(imageContextWords ? { sceneStaging: imageContextWords } : {}), size: plan.size, arrangement: plan.arrangement, cutRole: plan.cutRole, angle: plan.angle,
+    return createHash('sha256').update(JSON.stringify({ format, ...(imageContextWords ? { sceneStaging: imageContextWords } : {}), size: plan.size, arrangement: plan.arrangement, cutRole: plan.cutRole, angle: plan.angle, azimuth: plan.coverage?.azimuth, viewDescription: plan.coverage?.viewDescription,
         space: plan.space, composition: plan.composition, eyeline: plan.eyeline, depth: plan.depth,
         techniques: plan.techniques, render: plan.render, camera: visual.camera,
         cast: load('../../skills/storyboard/references/structure-contract.js').castOf(shot), location: visual.locationId, locationBinding: plan.location, props: visual.props,

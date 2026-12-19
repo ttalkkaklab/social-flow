@@ -279,6 +279,9 @@ function manifest(input, binding, state, replay) {
             failures.add('duration_too_short');
     }
     const prompt = single?.prompt;
+    const continuity = prompt?.continuityOnly;
+    if (continuity && (mode !== 'ingredients' || input.storyImages || input.endFrame))
+        failures.add('shot_reference_angle_conflict');
     const clip = items.find(a => a.uses.some(u => u.role === 'motion'));
     const motion = clip && input.motionApproval === clip.sha256 && !input.noPreviz ? clip : undefined;
     if (input.motionApproval && !motion)
@@ -327,6 +330,8 @@ function manifest(input, binding, state, replay) {
             return 'Video 1 supplies only timing, camera path and body movement. Replace the proxies with the live-action subjects in the images.';
         if (storyImages)
             return 'Image ' + (i + 1) + ' (' + (a.uses.some(u => u.role === 'start') ? 'opening' : 'continuity anchor') + ')';
+        if (i === 0 && continuity)
+            return 'Image 1 (continuity only)';
         return 'Image ' + (i + 1) + ' (' + a.uses.map(u => u.role + ' ' + u.slot).join(', ') + ')';
     });
     const spoken = single?.turns ?? [];
@@ -385,10 +390,10 @@ function manifest(input, binding, state, replay) {
             if (ref < 0)
                 failures.add('unmapped_reference');
             return items[ref] === motion ? 'Video 1' : 'Image ' + (ref + 1);
-        }).join('').replace(/\[Storyboard camera\]\s*/g, '').replace(/\s*\[\/Storyboard camera\]/g, '').replace('Open on Start ', 'Open on Image 1 ').replace(/ {2,}/g, ' ');
+        }).join('').replace(/\[Storyboard camera\]\s*/g, '').replace(/\s*\[\/Storyboard camera\]/g, '').replace('Open on Start ', continuity ? 'Opening action: ' : 'Open on Image 1 ').replace(/ {2,}/g, ' ');
         const rhythm = legacy ? 'Drive fast, committed, overlapping momentum continuously through every beat.' :
             'Respect the authored rhythm and carry each visible change into the next beat.';
-        text = [storyImages ? 'Use Images 1 through ' + storyImages.length + ' as visual continuity anchors in one continuous real-time action take. ' + rhythm : 'Use Image 1 as the composition guide. Preserve the following references in attachment order.',
+        text = [storyImages ? 'Use Images 1 through ' + storyImages.length + ' as visual continuity anchors in one continuous real-time action take. ' + rhythm : continuity ? 'Use Image 1 for identity, wardrobe and setting only. Establish the specified new camera position independently of the reference framing.' : 'Use Image 1 as the composition guide. Preserve the following references in attachment order.',
             ...labels, body].join('\n');
     }
     const directions = input.voiceDirections;

@@ -122,6 +122,9 @@ export function guideLayouts(card) {
     return screenLayouts(card).slice(1).map((layout, i) => {
         const row = card.visual?.guideFrames?.[i];
         const moment = card.moments?.find(m => row?.momentIds?.includes(m.id));
+        // Preserve blocking, but a prior camera cannot describe the new face orientation.
+        if (card.shot?.coverage?.viewDescription && layout)
+            layout = layout.replace(/, (?:turned toward camera|in profile|turned away from camera) facing (left|right)/g, ', facing $1');
         return moment?.pictureNeed === 'optional' && !row?.path && !row?.cameraAnchor ? '' : layout;
     });
 }

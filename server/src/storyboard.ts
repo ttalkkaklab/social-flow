@@ -19,7 +19,7 @@ import { imageContext } from './image-routing.js';
 import { readImageState } from './image-state.js';
 import { nonEnglishOutsideQuotes } from './prompt-language.js';
 import { speakerBindingSchema } from './video-voice.js';
-import { bindDraftCamera, microSetup, resolvedDirection, expressionWords, type ShotCameraSetup } from './video-prompt.js';
+import { bearingWords, shotVisualDirection, bindDraftCamera, microSetup, resolvedDirection, expressionWords, type ShotCameraSetup } from './video-prompt.js';
 import { microCameraWording } from './scene-prompt-profile.js';
 import { microGuide } from './camera-guide.js';
 import { hookFactorsContract, hookFactorsSchema, openingWitnessSchema, placedJoinAudio, readOpeningReviewSummary, type HookPractice } from './opening-review.js';
@@ -378,7 +378,11 @@ export const structureSchema = z
 export type Structure = z.infer<typeof structureSchema>;
 
 const coverageSchema = z.object({
-  azimuth: z.number().finite().optional().describe('Horizontal camera bearing, 0–180° inside the selected side of the axis'),
+  viewDescription: nonEmpty.optional().describe('English camera placement, foreground and readable faces for the intended viewer response'),
+  angleReason: nonEmpty.optional().describe('Why this viewpoint serves shot.feel and reveals shot.info'),
+  referenceUse: z.enum(['composition','continuity']).optional().describe('Use continuity for wardrobe and setting when the reference comes from a different setup'),
+  referenceAzimuth: z.number().min(0).max(180).optional(),
+  azimuth: z.number().min(0).max(180).optional().describe('Horizontal camera bearing, 0–180° inside the selected side of the axis'),
   action: z.string().trim().min(1).optional().describe('Visible action that carries this cut when no 30° or two-step change is used'),
 }).passthrough();
 
@@ -4762,10 +4766,13 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
   // Packed references bypass the painted opening. Retain the selected camera's
   // own projection in both forms and never use opening positions at a waypoint.
   const screenLayout = args.frame === 'start' && composition.length && (!args.guideFrame || set?.guideImage) ? set?.screenLayout : '';
-  const prompt = painted ? [painted.prompt, set?.setLandmarks].filter(Boolean).join(' ') : [args.guideFrame ? 'Compose the selected storyboard guide. Use its described instant, viewpoint, crop and pose.'
+  const openingView = args.frame === 'start' && !args.guideFrame && shot.shot?.coverage?.azimuth!==undefined
+    ? shotVisualDirection(shot) : undefined;
+  const placement = openingView ? [openingView.framing,bearingWords(shot.shot?.coverage),openingView.depthWords].filter(Boolean).join(' ') : '';
+  const prompt = painted ? [placement,painted.prompt, set?.setLandmarks].filter(Boolean).join(' ') : [args.guideFrame ? 'Compose the selected storyboard guide. Use its described instant, viewpoint, crop and pose.'
     : args.frame === 'start' && view ? `Create one opening image with this required crop: ${view.crop}.` : ordered.length ? 'Compose one picture from these images.' : '', roles, args.guideFrame ? '' : lock,
     packTail ? `Image ${CODEX_IMAGE_REFERENCE_LIMIT} is a reference sheet. Read the individual panels by row and column. The final output is one unified shot image.` : '',
-    layoutWords, screenLayout, research, heightSentence(win, figures), heads.text, ...outfits,
+    placement, layoutWords, screenLayout, research, heightSentence(win, figures), heads.text, ...outfits,
     drawnSeen.length ? `Also in this frame, without a line: ${drawnSeen.join(' and ')}, ${ordered.some((ref) => (ref as ImageRef).role === 'bystander') ? 'drawn from the reference images that name them' : 'drawn as described below'} and placed as the description below says.` : '',
     extras && subjectsAtMark?.length !== 0 ? `Unnamed people in the frame, drawn without a reference: ${extras.replace(/[.\s]+$/, '')}.` : '',
     view ? 'Character panels identify the subject; include only the body regions named by the crop. A face reference does not require a face in the output.' : '',

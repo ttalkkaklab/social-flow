@@ -505,6 +505,34 @@ export function cameraPathUnconfirmed(paragraph: string, camera: Record<string, 
   return anchors.some(words => !words.some(word => evidence.has(word)));
 }
 
+export function bearingWords(value:unknown) {
+  const view=object(value);
+  const a=view.azimuth;
+  if (typeof a!=='number') return '';
+  if (!Number.isFinite(a) || a<0 || a>180) throw new Error('shot_azimuth_invalid: use 0 to 180 degrees');
+  const description=text(view.viewDescription);
+  const position=a===90?'broadside to the action axis':
+    Math.abs(90-a)+' degrees off broadside toward the '+(a<90?'screen-right':'screen-left')+' end of the axis';
+  return 'Horizontal camera bearing '+a+' degrees, '+position+'. '+(description ? sentence(description) : 'Stay on the established side.');
+}
+
+export function checkBearing(value:unknown, prose:string) {
+  const view=object(value);
+  const continuity=view.referenceUse==='continuity';
+  if (continuity && (!text(view.viewDescription) || typeof view.azimuth!=='number' || !text(view.angleReason)))
+    return 'shot_view_required';
+  if (!continuity && typeof view.referenceAzimuth==='number' && view.azimuth!==view.referenceAzimuth)
+    return 'shot_reference_angle_conflict';
+  if (continuity && /\b(?:open on|continue (?:directly )?from|match (?:the )?(?:composition of )?|preserve (?:the )?framing of )\s*(?:image 1|start)\b/i.test(prose))
+    return 'shot_reference_angle_conflict';
+  const words=prose+' '+text(view.viewDescription);
+  const nearer=String.raw`\b(?:nearer|closer to|towards?) (?:the |his |her |both |a )?`;
+  if (new RegExp(nearer+'front','i').test(words) && new RegExp(nearer+'profile','i').test(words))
+    return 'shot_azimuth_conflict';
+  for (const match of words.matchAll(/\b(?:horizontal (?:camera )?bearing|azimuth)\s*(?:of |: *)?(\d+(?:\.\d+)?)/gi))
+    if (typeof view.azimuth==='number' && Number(match[1])!==view.azimuth) return 'shot_azimuth_conflict';
+}
+
 export function shotVisualDirection(shot: Record<string, unknown>, concise = false) {
   const plan = object(shot.shot), camera = object(object(shot.visual).camera);
   const words = load('../../skills/storyboard/references/assemble-bg-prompt.js') as { frameSizeWords(size:string, camera:unknown, noPerson:boolean, cutRole:string):string; ANGLE_WORDS: Record<string, string> };
@@ -543,7 +571,7 @@ export function shotVisualDirection(shot: Record<string, unknown>, concise = fal
   const other = picked.filter(t => t.entry && ['camera', 'framing'].includes(t.entry.category) &&
     !t.entry.fields.movement && !t.entry.fields.focus && !t.entry.fields.size && !t.entry.fields.angle && !(viewWords && t.entry.fields.viewpoint));
   const accentWords = other.map(t => sentence(t.entry.fields.accent && t.entry.prompt ? t.entry.prompt.replace('{cue}', t.on || t.entry.fields.cue) : t.entry.instruction));
-  const openingView = [viewWords || (text(camera.framing) ? sentence(concise ? text(camera.framing) : `Opening composition: ${text(camera.framing)}`) : ''),
+  const openingView = [bearingWords(plan.coverage), viewWords || (text(camera.framing) ? sentence(concise ? text(camera.framing) : `Opening composition: ${text(camera.framing)}`) : ''),
     directions().opticsWords(camera), text(object(plan.space).layout), text(object(plan.space).facing),
     contract.compositionText(plan.composition), contract.eyelineText(plan.eyeline),
     !viewWords && camera.rear && !other.some(t => t.entry.fields.viewpoint === 'rear') ? 'View the subject from behind.' : '',
