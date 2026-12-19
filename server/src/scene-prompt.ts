@@ -164,7 +164,7 @@ export interface PromptSlot { key: string; label: string }
 export interface PromptIssue { level: 'error' | 'warning'; code: string; detail: string }
 /** One submitted picture: its place in the request's numbered reference list, when it has one, and whose it is. */
 export interface PromptImage { number?: number; owner?: string; role?: string; id?: string; shotId?: string; guide?: boolean }
-interface SlotVoice { speaker: string; audioIndex?: number }
+interface SlotVoice { speaker: string; audioIndex?: number; elementIndex?: number; voiceIndex?: number }
 
 const TOKEN = /\{[^{}\n]*\}/g;
 const NAME = /^\{([\p{L}\p{N}_-]+)\.([\p{L}\p{N}_-]+)\}$/u;
@@ -182,8 +182,8 @@ function mapNonEmailSpans(text: string, fn: (segment: string) => string): string
   }
   return out + (at < text.length ? fn(text.slice(at)) : '');
 }
-/** Shared literal-reference detector covering spaced dialects and Muse's compact @Image1/@Audio1/@Video1 dialect. */
-export const LITERAL_REFERENCE_TOKEN = /(?<![\p{L}\p{N}_@])(?:<(?:Picture|Audio|Video) \d+>|(?:reference )?(?:Image|Audio|Video) \d+|@(?:Image|Audio|Video) ?\d+)(?![\p{L}\p{N}_]|\.\d)/giu;
+/** Shared literal-reference detector covering spaced dialects, Muse's @Image1/@Audio1/@Video1, and Kling's @Element1/@Voice1/@image_1. */
+export const LITERAL_REFERENCE_TOKEN = /(?<![\p{L}\p{N}_@])(?:<(?:Picture|Audio|Video) \d+>|(?:reference )?(?:Image|Audio|Video) \d+|@(?:Element|Image|Audio|Video|Voice) ?\d+|@image_[12])(?![\p{L}\p{N}_]|\.\d)/giu;
 /** The text outside and inside quotation marks, in order. */
 export const promptSpans = (text: string, lines?: readonly string[]) => {
   const parts: {text: string; quoted: boolean}[] = [];
@@ -238,7 +238,11 @@ export function scenePromptSlots(style: ScenePromptProfile['referenceLabels'], i
     // The short name is unambiguous only for a single picture, and it never takes the name of a shot's own picture.
     if (rows.length === 1 && rows[0].role !== 'image' && !unlabeled.has(word(owner) + '.image')) slots.push({key: word(owner) + '.image', label: rows[0].label});
   }
-  for (const voice of voices) if (voice.audioIndex) slots.push({key: word(voice.speaker) + '.voice', label: formatReferenceLabel(style, 'audio', voice.audioIndex)});
+  for (const voice of voices) {
+    if (voice.elementIndex) slots.push({key: word(voice.speaker) + '.element', label: formatReferenceLabel(style, 'element', voice.elementIndex)});
+    if (voice.voiceIndex) slots.push({key: word(voice.speaker) + '.voice', label: formatReferenceLabel(style, 'voice', voice.voiceIndex)});
+    else if (voice.audioIndex) slots.push({key: word(voice.speaker) + '.voice', label: formatReferenceLabel(style, 'audio', voice.audioIndex)});
+  }
   for (const item of media) slots.push({key: word(item.name) + '.' + item.role,
     label: formatReferenceLabel(style, item.role === 'motion' ? 'video' : 'audio', item.index)});
   const keys = new Map<string, string>();

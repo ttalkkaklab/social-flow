@@ -134,10 +134,13 @@ prices. A configured credential does not guarantee a successful generation.
    exists ([GenAI MSR](astra-genai.md#msr-and-v2-video)); a speaker without a sample is
    voiced from the prompt.
    **Hosted video models.** Check `video_catalog` with the chosen engine and operation.
-   MiniMax H3 (`minimax`, `MINIMAX_API_KEY`), HeyGen Video 1 (`heygen`, `HEYGEN_API_KEY`)
-   and Meta Muse Video 2 (`muse`, `META_MODEL_API_KEY`) have reference operations.
-   For an explicit Muse selection, see [setup JSON](../project-init/references/settings.md)
-   and [prompt examples](../generate-cut-videos/references/prompt-muse.md).
+   MiniMax H3 (`minimax`, `MINIMAX_API_KEY`), HeyGen Video 1 (`heygen`, `HEYGEN_API_KEY`),
+   Meta Muse Video 2 (`muse`, `META_MODEL_API_KEY`), Alibaba HappyWan (`wan`, `FAL_KEY`)
+   and Kuaishou Kling 4.0 / 4.5 (`kling`, `FAL_KEY`) have reference operations.
+   For explicit selections, see [setup JSON](../project-init/references/settings.md),
+   [Muse prompts](../generate-cut-videos/references/prompt-muse.md),
+   [Wan prompts](../generate-cut-videos/references/prompt-wan.md) and
+   [Kling prompts](../generate-cut-videos/references/prompt-kling.md).
    The hosted LTX API (`ltx-api`, `LTX_API_KEY`) cannot accept a voice sample.
    Use only an operation that can perform the requested speech natively.
    For direct Google Flow requests, keep the supported project video selection and

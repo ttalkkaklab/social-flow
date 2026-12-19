@@ -15,6 +15,8 @@ import { GENAI_SCENE_MODELS, genaiSceneSchema, H3_FRAMES, H3_SCENE_PICTURES, LTX
 import { OMNI_IMAGES, OMNI_MODEL } from './gemini-omni.js';
 import { VEO_CONSTRAINTS } from './veo-video.js';
 import { MUSE_CONSTRAINTS, musePictureInputs } from './muse-video.js';
+import { WAN_CONSTRAINTS, wanPictureInputs } from './wan-video.js';
+import { KLING_CONSTRAINTS, klingPictureInputs } from './kling-video.js';
 import sceneLimits from '../../skills/_shared/genai-scene-limits.json' with { type: 'json' };
 export { referenceLabel } from './scene-prompt-profile.js';
 import { heygenImg2VideoSchema, heygenReferenceSchema } from './heygen-video.js';
@@ -67,7 +69,15 @@ export interface VideoAdapter {
  * the clip opens on it (`first_frame`), it is one of the reference pictures and uses a slot (`guide`),
  * or it is not sent (`none`). `people` limits how many of the slots show a person.
  */
-export interface PictureInputs { start: 'first_frame' | 'guide' | 'none'; slots: number; people?: number }
+export interface PictureInputs {
+  start: 'first_frame' | 'guide' | 'none';
+  end?: 'last_frame';
+  middleFrames?: number;
+  slots: number;
+  people?: number;
+  elements?: number;
+  videoElements?: number;
+}
 const guided = (slots: number, people?: number): PictureInputs => ({ start: 'guide', slots, ...(people ? { people } : {}) });
 const OPENING_ONLY: Record<string, PictureInputs> = { '*': { start: 'first_frame', slots: 0 } };
 const seedanceSlots = Object.entries(seedance.SEEDANCE_MODEL_SPECS).map(([model, spec]) => [model, spec.referenceImages[1]] as const);
@@ -97,6 +107,23 @@ const PICTURE_INPUTS: Readonly<Record<string, Record<string, PictureInputs>>> = 
   muse_reference: { '*': guided(Math.min(...Object.values(MUSE_CONSTRAINTS).map(spec => spec.maxReferenceImages))), ...Object.fromEntries(Object.keys(MUSE_CONSTRAINTS).map(model => [model, musePictureInputs(model, 'reference')])) },
   muse_audio2video: { '*': guided(Math.min(...Object.values(MUSE_CONSTRAINTS).map(spec => spec.maxReferenceImages))), ...Object.fromEntries(Object.keys(MUSE_CONSTRAINTS).map(model => [model, musePictureInputs(model, 'audio')])) },
   muse_extend: { '*': guided(Math.min(...Object.values(MUSE_CONSTRAINTS).map(spec => spec.maxReferenceImages))), ...Object.fromEntries(Object.keys(MUSE_CONSTRAINTS).map(model => [model, musePictureInputs(model, 'extend')])) },
+  wan_img2video: { '*': wanPictureInputs('happywan', 'image')!, ...Object.fromEntries(Object.keys(WAN_CONSTRAINTS).map(model => [model, wanPictureInputs(model, 'image')!])) },
+  wan_reference: { '*': wanPictureInputs('happywan', 'reference')!, ...Object.fromEntries(Object.keys(WAN_CONSTRAINTS).map(model => [model, wanPictureInputs(model, 'reference')!])) },
+  wan_edit: { '*': wanPictureInputs('happywan', 'edit')!, ...Object.fromEntries(Object.keys(WAN_CONSTRAINTS).map(model => [model, wanPictureInputs(model, 'edit')!])) },
+  kling_img2video: {
+    '*': klingPictureInputs('kling-4.0', 'image')!,
+    ...Object.fromEntries(Object.keys(KLING_CONSTRAINTS).flatMap(model => {
+      const pic = klingPictureInputs(model, 'image');
+      return pic ? [[model, pic]] : [];
+    })),
+  },
+  kling_reference: {
+    '*': klingPictureInputs('kling-4.0', 'reference')!,
+    ...Object.fromEntries(Object.keys(KLING_CONSTRAINTS).flatMap(model => {
+      const pic = klingPictureInputs(model, 'reference');
+      return pic ? [[model, pic]] : [];
+    })),
+  },
 };
 /**
  * The clip lengths one request renders, in frames: `offset + step·k`, never fewer than `min`. An adapter with no
@@ -288,12 +315,30 @@ export function videoAdapterContracts(engine: string, operation?: string) {
   return adapterContracts('video', videoCatalog().adapters.filter(row => row.engine === engine && (!operation || row.operation === operation)),
     VIDEO_ADAPTERS, { engine, operation });
 }
+/** True when this adapter natively renders all dialogue deliveries (including off-screen/voiceover/thought) in its own soundtrack. */
+export function nativeAllDeliveries(tool: string, model?: string): boolean {
+  if (tool === 'muse_reference' || tool === 'muse_extend') {
+    const m = model ?? 'muse-video-2.0';
+    return Boolean(MUSE_CONSTRAINTS[m]?.nativeAllDeliveries);
+  }
+  if (tool === 'wan_reference') {
+    const m = model ?? 'happywan';
+    return Boolean(WAN_CONSTRAINTS[m]?.nativeAllDeliveries);
+  }
+  if (tool === 'kling_reference') {
+    const m = model ?? 'kling-4.0';
+    return Boolean(KLING_CONSTRAINTS[m]?.nativeAllDeliveries);
+  }
+  return false;
+}
+
 /** Operation-specific contracts, separate from exact supplied-speech synchronization. */
 export function videoVoiceCapabilities(tool: string) {
   const adapter = VIDEO_ADAPTERS[tool];
   if (!adapter) throw new Error('Unsupported video tool: ' + tool);
   return {
     maxPinnedVoicesPerRender: typeof adapter.pinnedVoices === 'object' ? adapter.pinnedVoices : voiceReferenceLimit(tool),
+    nativeAllDeliveries: nativeAllDeliveries(tool),
     postLipSync: false,
     lane: adapter.voiceOnSubjects ? 'conditional_reference' : adapter.voice,
     dialogue: scenePromptProfile(tool).allowsGeneratedVoice ? 'requires_model_generated_scene_voice' : adapter.voiceOnSubjects ? 'requires_subject_references' : adapter.voice === 'none' ? 'refused' : 'allowed',
@@ -304,6 +349,29 @@ export function videoVoiceCapabilities(tool: string) {
   };
 }
 export function speechVideoCapabilities(provider: string, model: string, operation?: string, subjectReferences = false, generatedVoice = false) {
+  if (provider === 'wan') {
+    const spec = Object.hasOwn(WAN_CONSTRAINTS, model) ? WAN_CONSTRAINTS[model] : undefined;
+    if (!spec || (operation && !spec.operations.includes(operation as never)))
+      throw new Error(`video_engine_unsupported: ${provider} ${model} (${operation ?? 'default'}) is unsupported; choose a video model again with project_manage`);
+    if (operation === 'reference' && spec.voiceLimits.reference > 0)
+      return { provider, model, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, nativeVoiceover: spec.nativeAllDeliveries,
+        evidence: 'HappyWan reference-to-video speaks authored dialogue natively with pinned Audio N WAV/MP3 voice references across all deliveries; requires playback review' };
+    if (operation === 'edit')
+      return { provider, model, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: false, nativeVoiceover: false,
+        evidence: 'HappyWan edit-video is restricted to non-speaking V2V edits or standalone use; episode speech must use wan_reference' };
+    return { provider, model, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: false, nativeVoiceover: false,
+      evidence: 'HappyWan text/image/extend operations carry no episode character voice input; select wan_reference for spoken shots' };
+  }
+  if (provider === 'kling') {
+    const spec = Object.hasOwn(KLING_CONSTRAINTS, model) ? KLING_CONSTRAINTS[model] : undefined;
+    if (!spec || (operation && !spec.operations.includes(operation as never)))
+      throw new Error(`video_engine_unsupported: ${provider} ${model} (${operation ?? 'default'}) is unsupported; choose a video model again with project_manage`);
+    if (operation === 'reference' && spec.voiceReference && spec.voiceLimits.reference > 0)
+      return { provider, model, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, nativeVoiceover: spec.nativeAllDeliveries,
+        evidence: 'Kling 4.0 reference-to-video speaks authored dialogue natively with up to 3 pre-registered Kling voice IDs across all deliveries; requires playback review' };
+    return { provider, model, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: false, nativeVoiceover: false,
+      evidence: `${model} ${operation ?? 'default'} carries no character voice reference; select kling-4.0 reference-to-video for spoken shots` };
+  }
   if (provider === 'muse') {
     const spec = Object.hasOwn(MUSE_CONSTRAINTS, model) ? MUSE_CONSTRAINTS[model] : undefined;
     if (!spec || (operation && !spec.operations.includes(operation as never)))

@@ -721,3 +721,40 @@ test('Meta Muse forecasts per unit, invalidates approval signature on continuati
   writeFileSync(path.join(work, 'cost-tally.tsv'), 'muse.video-2.0.720p\t40\tvideo:shot=1:attempt=1\n');
   assert.match(check(board, { beforeCall: 1 }).errors.join(), /Actual video spend/);
 }));
+
+test('Wan & Kling multi-component forecasts keep single-clip counts, preserve unrelated quoteFingerprints, and count actual spend', () => withBoard(({ board, work, save }) => {
+  // Single-clip multi-component Kling 4.0 R2V + HDR forecast:
+  // 5s 1080p + 10s input video + HDR => max(5+10, 10)=15 * $0.141 ($2.115) + 5 * $0.047 ($0.235) = $2.350, STILL 1 clip & 5 generatedSeconds!
+  const klingWin = fixture(1);
+  klingWin.PRODUCTION.modelSettings = { models: { video: { engine: 'kling', model: 'kling-4.0', resolution: '1080p', operation: 'reference' } } };
+  klingWin.SCENES[0].visual.video = {
+    engine: 'kling', model: 'kling-4.0', resolution: '1080p', operation: 'reference',
+    prompt: 'Follow @Video1', motionReferencePaths: ['ref.mp4'], inputVideoSeconds: 10, hdr: true,
+  };
+  klingWin.SCENES[0].duration = 5;
+  const kq = quote(klingWin);
+  assert.equal(kq.videoProvider, 'kling');
+  assert.equal(kq.options.full_video.clips, 1);
+  assert.equal(kq.options.full_video.generatedSeconds, 5);
+  assert.equal(kq.options.full_video.firstPassUsd, 2.35);
+
+  // Wan forecast with input video second component stays 1 clip & 5 generatedSeconds ($0.50 + $0.50 = $1.00)
+  const wanWin = fixture(1);
+  wanWin.PRODUCTION.modelSettings = { models: { video: { engine: 'wan', model: 'happywan', resolution: '720p', operation: 'reference' } } };
+  wanWin.SCENES[0].visual.video = {
+    engine: 'wan', model: 'happywan', resolution: '720p', operation: 'reference',
+    prompt: 'Follow Video 1', motionReferencePaths: ['ref.mp4'], inputVideoSeconds: 5,
+  };
+  wanWin.SCENES[0].duration = 5;
+  const wq = quote(wanWin);
+  assert.equal(wq.videoProvider, 'wan');
+  assert.equal(wq.options.full_video.clips, 1);
+  assert.equal(wq.options.full_video.generatedSeconds, 5);
+  assert.equal(wq.options.full_video.firstPassUsd, 1.0);
+
+  // Actual Kling & Wan spend counts toward video budget
+  wanWin.PRODUCTION.videoBudgetUsd = 2.0;
+  approve(wanWin); save(wanWin);
+  writeFileSync(path.join(work, 'cost-tally.tsv'), 'wan.happywan.720p\t15\tvideo:shot=1\nkling.v4.1080p\t10\tvideo:shot=2\n');
+  assert.match(check(board, { beforeCall: 1 }).errors.join(), /Actual video spend/);
+}));

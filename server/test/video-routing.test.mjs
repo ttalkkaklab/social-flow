@@ -7035,3 +7035,99 @@ test('Muse recovers the approved prompt with an interrupted native take', async 
   const routes = require('../../skills/produce/references/prepare-source-audio.js').checkAssemblyRoutes(f.board,dir);
   assert.equal(routes.nativeSceneSpeech.get('s1').sha256, digest(bytes));
 });
+
+test('Wan & Kling transactional channel-asset store stages via hard-link, releases target lock on failure/reconcile, and blocks case aliases', async t => {
+  const workspace = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'sf-wan-kling-asset-')));
+  t.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
+  setupProject(workspace, { video: { engine: 'wan', model: 'happywan', resolution: '720p' } });
+  const outputPath = path.join(workspace, 'data/c/assets');
+  fs.mkdirSync(outputPath, { recursive: true });
+
+  // Terminal failure releases target lock so a new requestId can reuse the filename cleanly
+  const failDispatch = async () => ({ isError: true, terminal: true, content: [{ type: 'text', text: 'Pre-POST validation failed' }] });
+  const failed = await routeLegacyVideo('wan_text2video', {
+    outputPath, filename: 'bumper.mp4', prompt: 'Ocean spray.', durationSeconds: 5,
+    assetContext: { requestId: 'wan-fail-1' },
+  }, failDispatch);
+  assert.equal(failed.isError, true);
+  const stateAfterFail = JSON.parse(fs.readFileSync(path.join(outputPath, '.work/asset-state.json'), 'utf8'));
+  assert.equal(stateAfterFail.requests['wan-fail-1'].phase, 'failed');
+  assert.equal(Object.keys(stateAfterFail.targets).length, 0);
+
+  // Subsequent requestId claims bumper.mp4, renders to staging, and publishes atomically
+  let calls = 0;
+  const okDispatch = async (_tool, args) => {
+    calls += 1;
+    assert.match(args.filename, /\.staging\.mp4$/);
+    const staging = path.join(args.outputPath, args.filename);
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=navy:s=1280x720:r=24:d=5',
+      '-f', 'lavfi', '-i', 'sine=frequency=440:duration=5', '-c:v', 'libx264', '-c:a', 'aac', '-shortest', staging]);
+    const sha = digest(fs.readFileSync(staging));
+    recordVideoSubmission('fal_wan_1', { appId: 'alibaba/happy-wan' });
+    return { content: [{ type: 'text', text: JSON.stringify({ success: true, providerId: 'fal_wan_1', videoPath: staging, meta: { duration: 5, outputSha256: sha, model: 'happywan' } }) }] };
+  };
+  const ok = await routeLegacyVideo('wan_text2video', {
+    outputPath, filename: 'bumper.mp4', prompt: 'Ocean spray.', durationSeconds: 5,
+    assetContext: { requestId: 'wan-ok-1' },
+  }, okDispatch);
+  assert.equal(ok.isError, undefined);
+  assert.equal(calls, 1);
+  assert.equal(fs.existsSync(path.join(outputPath, 'bumper.mp4')), true);
+
+  // APFS case-alias conflict blocked
+  await assert.rejects(
+    routeLegacyVideo('wan_text2video', {
+      outputPath, filename: 'Bumper.mp4', prompt: 'Other.', durationSeconds: 5,
+      assetContext: { requestId: 'wan-alias-2' },
+    }, okDispatch),
+    /asset_target_conflict/,
+  );
+
+  // Idempotent replay reuses verified bumper.mp4 without calling dispatch again
+  const replay = await routeLegacyVideo('wan_text2video', {
+    outputPath, filename: 'bumper.mp4', prompt: 'Ocean spray.', durationSeconds: 5,
+    assetContext: { requestId: 'wan-ok-1' },
+  }, okDispatch);
+  assert.equal(replay.isError, undefined);
+  assert.equal(calls, 1);
+
+  // video_status read reports settled Wan cost ($0.50 = 5s * $0.10/s) and appId
+  const status = await videoStatus({ episode: outputPath, requestId: 'wan-ok-1' });
+  assert.equal(status.status, 'completed');
+  assert.equal(status.appId, 'alibaba/happy-wan');
+  assert.equal(status.settledUsd, 0.5);
+});
+
+test('Wan & Kling sceneSpeechRoute enforces native voice routing and refuses unsupported spoken operations', () => {
+  const { sceneSpeechRoute } = createRequire(import.meta.url)('../../skills/_shared/scene-cast.js');
+  const wanSel = { engine: 'wan', model: 'happywan', resolution: '720p' };
+  const kling40 = { engine: 'kling', model: 'kling-4.0', resolution: '720p' };
+  const kling45 = { engine: 'kling', model: 'kling-4.5-preview', resolution: '1080p' };
+  const spokenCard = [{ id: 's0001', narration: [{ id: 'l1', speaker: 'mina', delivery: 'voiceover', voiceoverKind: 'inner_thought', tts: 'Hold still.' }] }];
+
+  // Wan spoken cut routes natively on wan_reference across all deliveries
+  const wSpoken = sceneSpeechRoute({ no: 1, videoDirection: {} }, spokenCard, wanSel);
+  assert.equal(wSpoken.operation, 'reference');
+  assert.equal(wSpoken.mode, 'reference');
+  assert.deepEqual(wSpoken.speakers, ['mina']);
+
+  // Spoken wan_extend & wan_edit refused
+  assert.throws(
+    () => sceneSpeechRoute({ no: 1, videoDirection: { continuation: { sourceVideoPath: 'prev.mp4' } } }, spokenCard, wanSel),
+    /wan_extend_speech_unsupported/,
+  );
+  assert.throws(
+    () => sceneSpeechRoute({ no: 1, videoDirection: { sourceVideoPath: 'prev.mp4' } }, spokenCard, wanSel),
+    /wan_edit_speech_unsupported/,
+  );
+
+  // Kling 4.0 spoken cut routes natively on kling_reference; Kling 4.5 refuses spoken cuts
+  const kSpoken = sceneSpeechRoute({ no: 1, videoDirection: {} }, spokenCard, kling40);
+  assert.equal(kSpoken.operation, 'reference');
+  assert.equal(kSpoken.mode, 'reference');
+  assert.deepEqual(kSpoken.speakers, ['mina']);
+  assert.throws(
+    () => sceneSpeechRoute({ no: 1, videoDirection: {} }, spokenCard, kling45),
+    /voice_lane_required/,
+  );
+});

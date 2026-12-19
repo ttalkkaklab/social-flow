@@ -6,6 +6,8 @@ import { buildOmniBody, generateOmni, OMNI_CONSTRAINTS, omniImageSchema, omniRef
 import { geminiJson } from './gemini-media.js';
 import { buildVeoBody, generateVeo, pollVeo, VEO_CONSTRAINTS, veoSubjectIssue, veoExtendSchema, veoImageSchema, veoReferenceSchema, veoTextSchema } from './veo-video.js';
 import { MUSE_CONSTRAINTS, MUSE_DEFAULT_MODEL, generateMuseVideo, museAudioSchema, museExtendSchema, museImageSchema, museModelSpec, museReferenceSchema, museSeconds, museTextSchema, museVoiceLimit, pollMuse, prepareMuseRequest, verifyMuseVideo, } from './muse-video.js';
+import { WAN_CONSTRAINTS, WAN_DEFAULT_MODEL, generateWanVideo, pollWan, prepareWanRequest, verifyWanVideo, wanEditSchema, wanExtendSchema, wanImageSchema, wanModelSpec, wanReferenceSchema, wanSeconds, wanTextSchema, wanVoiceLimit, } from './wan-video.js';
+import { KLING_CONSTRAINTS, KLING_DEFAULT_MODEL, generateKlingVideo, klingDraftUpgradeSchema, klingImageSchema, klingModelSpec, klingReferenceSchema, klingSeconds, klingTextSchema, klingVoiceLimit, pollKling, prepareKlingRequest, verifyKlingVideo, } from './kling-video.js';
 import { DESKTOP_SECONDS, LOCAL_DESKTOP_ENGINE, generateLocalDesktop, localAudioSchema, localDesktopConfigured, localImageSchema, localTextSchema, pollLocalDesktop, validateDesktopFiles } from './ltx-desktop-local.js';
 function inputs(schema, build, generate) {
     return { schema, preflight: (args) => { build(schema.parse(args)); }, generate: (args) => generate(schema.parse(args)) };
@@ -53,6 +55,44 @@ const museRoute = (tool, schema) => ({
     prepare: (args, ctx) => prepareMuseRequest(tool, args, ctx),
     preflight: (args) => { prepareMuseRequest(tool, args); },
     generate: (args) => generateMuseVideo(tool, schema.parse(args)),
+});
+const wan = {
+    engine: 'wan', deployment: 'fal-queue-v1', configured: () => Boolean(config.falApiKey),
+    modelConstraints: WAN_CONSTRAINTS, soundtrack: true,
+    seconds: (args) => wanSeconds(String(args.model ?? WAN_DEFAULT_MODEL)),
+    poll: (args, id, ctx) => pollWan(String(args.model ?? WAN_DEFAULT_MODEL), id, { acceptedAt: ctx?.acceptedAt, appId: ctx?.appId }),
+    verify: (file, args) => {
+        const model = String(args.model ?? WAN_DEFAULT_MODEL);
+        const spec = wanModelSpec(model);
+        const durationSeconds = Number(args.durationSeconds ?? spec.defaultDurationSeconds);
+        return verifyWanVideo(file, { durationSeconds, requireAudio: args.generateAudio !== false });
+    },
+};
+const wanRoute = (tool, schema) => ({
+    schema,
+    prepare: (args, ctx) => prepareWanRequest(tool, args, ctx),
+    preflight: (args) => { prepareWanRequest(tool, args); },
+    generate: (args) => generateWanVideo(tool, schema.parse(args)),
+});
+const kling = {
+    engine: 'kling', deployment: 'fal-queue-v1', configured: () => Boolean(config.falApiKey),
+    modelConstraints: KLING_CONSTRAINTS,
+    seconds: (args) => klingSeconds(String(args.model ?? KLING_DEFAULT_MODEL)),
+    poll: (args, id, ctx) => pollKling(String(args.model ?? KLING_DEFAULT_MODEL), id, { acceptedAt: ctx?.acceptedAt, appId: ctx?.appId }),
+    verify: async (file, args) => {
+        const model = String(args.model ?? KLING_DEFAULT_MODEL);
+        const spec = klingModelSpec(model);
+        const durationSeconds = Number(args.durationSeconds ?? spec.defaultDurationSeconds);
+        const requireAudio = Boolean((Array.isArray(args.voiceIds) && args.voiceIds.length > 0)
+            || (Array.isArray(args.elements) && args.elements.some(e => Boolean(e.voiceId))));
+        await verifyKlingVideo(file, { durationSeconds, requireAudio });
+    },
+};
+const klingRoute = (tool, schema) => ({
+    schema,
+    prepare: (args, ctx) => prepareKlingRequest(tool, args, ctx),
+    preflight: (args) => { prepareKlingRequest(tool, args); },
+    generate: (args) => generateKlingVideo(tool, schema.parse(args)),
 });
 export const HOSTED_VIDEO_ROUTES = {
     higgsfield_scene: {
@@ -119,4 +159,42 @@ export const HOSTED_VIDEO_ROUTES = {
         pinnedVoices: Object.fromEntries(Object.keys(MUSE_CONSTRAINTS).map(model => [model, museVoiceLimit(model, 'extend')])),
         title: 'Continue a video clip with Meta Muse Video 2',
         description: 'Continue from a local 24 fps 720p MP4/MOV or verified Meta video_id (previous_video) with recurring character sheets and speaker voices. Returns only the new segment.' },
+    wan_text2video: { ...wan, ...wanRoute('wan_text2video', wanTextSchema), operation: 'text', voice: 'none',
+        title: 'Generate a HappyWan video from text',
+        description: 'Alibaba HappyWan via fal.ai Queue API (FAL_KEY). 2–45 s MP4 at 480p/720p/1080p with optional native audio.' },
+    wan_img2video: { ...wan, ...wanRoute('wan_img2video', wanImageSchema), operation: 'image', voice: 'none',
+        frames: ['sourceImagePath', 'lastImagePath'],
+        title: 'Animate frames with HappyWan',
+        description: 'Alibaba HappyWan via fal.ai Queue API (FAL_KEY). Animate a start frame and optional end frame for 2–45 s.' },
+    wan_reference: { ...wan, ...wanRoute('wan_reference', wanReferenceSchema), operation: 'reference', voice: 'reference',
+        guidedReferences: true,
+        pinnedVoices: Object.fromEntries(Object.keys(WAN_CONSTRAINTS).map(model => [model, wanVoiceLimit(model, 'reference')])),
+        title: 'Generate a HappyWan video from references',
+        description: 'Alibaba HappyWan via fal.ai Queue API (FAL_KEY). Up to 50 images, 10 videos, and 10 WAV/MP3 voice/audio clips with native audio.' },
+    wan_edit: { ...wan, ...wanRoute('wan_edit', wanEditSchema), operation: 'edit', voice: 'reference',
+        guidedReferences: true, excludeRequiredSeconds: true,
+        pinnedVoices: Object.fromEntries(Object.keys(WAN_CONSTRAINTS).map(model => [model, wanVoiceLimit(model, 'edit')])),
+        title: 'Edit a video with HappyWan',
+        description: 'Alibaba HappyWan V2V edit via fal.ai (FAL_KEY). sourceVideoPath is Video 1; extra videos start at Video 2. Output follows source length. Non-speaking/standalone only.' },
+    wan_extend: { ...wan, ...wanRoute('wan_extend', wanExtendSchema), operation: 'extend', voice: 'none',
+        title: 'Extend a video with HappyWan',
+        description: 'Alibaba HappyWan video extension via fal.ai (FAL_KEY). sourceVideoPath is Video 1 plus up to 9 extra videos (Video 2..10); 2–45 s output, no image/audio slots.' },
+    kling_text2video: { ...kling, ...klingRoute('kling_text2video', klingTextSchema), operation: 'text', voice: 'none',
+        title: 'Generate a Kling video from text',
+        description: 'Kuaishou Kling 4.0 / 4.5 Preview via fal.ai Queue API (FAL_KEY). 3–30 s (4.0, 720p/1080p/4k, HDR/multi-shot) or 3–45 s (4.5, 480p Draft/1080p).' },
+    kling_img2video: { ...kling, ...klingRoute('kling_img2video', klingImageSchema), operation: 'image', voice: 'none',
+        frames: ['sourceImagePath', 'lastImagePath'],
+        title: 'Animate frames with Kling',
+        description: 'Kuaishou Kling 4.0 / 4.5 Preview I2V via fal.ai (FAL_KEY). Optional prompt; Kling 4.0 supports up to 8 middle keyframes and HDR.' },
+    kling_reference: { ...kling, ...klingRoute('kling_reference', klingReferenceSchema), operation: 'reference', voice: 'reference',
+        guidedReferences: true,
+        frames: ['sourceImagePath', 'lastImagePath'],
+        pinnedVoices: Object.fromEntries(Object.keys(KLING_CONSTRAINTS).map(model => [model, klingVoiceLimit(model, 'reference')])),
+        title: 'Generate a Kling 4.0 video from references',
+        description: 'Kuaishou Kling 4.0 reference-to-video via fal.ai (FAL_KEY). Up to 7 Elements, 10 frames/images, 5 videos, and 3 pre-registered Kling voice IDs.' },
+    kling_draft_upgrade: { ...kling, ...klingRoute('kling_draft_upgrade', klingDraftUpgradeSchema), operation: 'draft_upgrade', voice: 'none',
+        excludeRequiredSeconds: true,
+        seconds: undefined,
+        title: 'Upgrade a Kling 4.5 480p draft to 1080p',
+        description: 'Kuaishou Kling 4.5 Preview draft-to-video via fal.ai (FAL_KEY). Upgrades a verified 480p draft_id within 14 days to 1080p.' },
 };

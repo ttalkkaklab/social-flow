@@ -10,13 +10,15 @@ const authoring = {
     seedance: 'Give each numbered asset a role. Advance the scene in action beats and describe what changes at each transition. Use the reference labels of the selected model version.',
     heygen: 'Use a contained location and action. Anchor each speaking face and voice, describe restrained camera movement and place dialogue next to the speaker.',
     muse: 'Introduce each subject with Name from @ImageN and bind each speaker with Name from @ImageN speaks with the voice of @AudioM and says, "…". Omit vocal timbre adjectives when an @AudioM sample is attached. End with a brief References list; refer to previous_video as "the previous video".',
+    wan: 'Identify each subject with Image N, motion/source clips with Video N (on wan_edit and wan_extend, sourceVideoPath is Video 1 and extra videos start at Video 2), and voice references with Audio N. Place dialogue in quotes attributed to its speaker and describe diegetic sound or silence.',
+    kling: 'Reference cast/object Elements as @Element1..7, additional images as @Image1..10, reference videos as @Video1..5, and unseen/voiceover voices as @Voice1..3 (visible speakers bind voice_id onto their @ElementN). Keep prompt and multiPrompt mutually exclusive.',
 };
 export function sceneWritingGuide(profile) {
     return profile.writer ? authoring[profile.writer] : 'Establish the opening and describe the ordered action, dialogue, transitions and final state in one scene.';
 }
 const PAGES = 'skills/generate-cut-videos/references/';
 const pages = {
-    omni: 'prompt-gemini-omni.md', hostedH3: 'prompt-h3.md', fastH3: 'prompt-h3.md', gatewayH3: 'prompt-h3.md', msr: 'prompt-ltx-msr.md', seedance: 'prompt-seedance.md', muse: 'prompt-muse.md',
+    omni: 'prompt-gemini-omni.md', hostedH3: 'prompt-h3.md', fastH3: 'prompt-h3.md', gatewayH3: 'prompt-h3.md', msr: 'prompt-ltx-msr.md', seedance: 'prompt-seedance.md', muse: 'prompt-muse.md', wan: 'prompt-wan.md', kling: 'prompt-kling.md',
 };
 // Figures and their sources: docs/research/2026-11-25-reference-limits.
 const seedance20 = { people: 4, assets: 5, source: 'Dreamina Seedance 2.0 series prompt guide' };
@@ -77,6 +79,8 @@ const veo = { ...ordered, writer: 'veo', cutTiming: 'action_beats', allowsGenera
 const omni = { ...ordered, writer: 'omni', cutTiming: 'action_beats', allowsGeneratedVoice: true };
 const seedance = { ...ordered, writer: 'seedance', cutTiming: 'action_beats' };
 const muse = { ...ordered, writer: 'muse', cutTiming: 'action_beats', referenceLabels: 'at_compact' };
+const wan = { ...ordered, writer: 'wan', cutTiming: 'action_beats', referenceLabels: 'indexed' };
+const kling = { ...ordered, writer: 'kling', cutTiming: 'action_beats', referenceLabels: 'kling_compact' };
 const pictureTags = { ...seedance, referenceLabels: 'picture_audio_tags' };
 const operations = {
     higgsfield_scene: { ...seedance, referenceLabels: 'at_indexed', allowsGeneratedVoice: true },
@@ -85,6 +89,15 @@ const operations = {
     muse_reference: muse,
     muse_audio2video: { ...muse, writer: 'recorded' },
     muse_extend: muse,
+    wan_text2video: wan,
+    wan_img2video: wan,
+    wan_reference: wan,
+    wan_edit: wan,
+    wan_extend: wan,
+    kling_text2video: kling,
+    kling_img2video: kling,
+    kling_reference: kling,
+    kling_draft_upgrade: kling,
     gemini_omni_text2video: omni,
     gemini_omni_img2video: omni,
     gemini_omni_reference: omni,
@@ -131,11 +144,16 @@ export function referenceLabel(tool, kind, index, model) {
     return formatReferenceLabel(scenePromptProfile(tool, model).referenceLabels, kind, index);
 }
 export function formatReferenceLabel(style, kind, index) {
-    const label = kind[0].toUpperCase() + kind.slice(1);
+    if (style === 'kling_compact') {
+        const mapped = kind === 'audio' ? 'Voice' : kind[0].toUpperCase() + kind.slice(1);
+        return '@' + mapped + index;
+    }
+    const normalized = kind === 'voice' ? 'audio' : kind === 'element' ? 'image' : kind;
+    const label = normalized[0].toUpperCase() + normalized.slice(1);
     if (style === 'picture_audio_tags')
-        return '<' + (kind === 'image' ? 'Picture' : label) + ' ' + index + '>';
+        return '<' + (normalized === 'image' ? 'Picture' : label) + ' ' + index + '>';
     if (style === 'reference_indexed')
-        return 'reference ' + kind + ' ' + index;
+        return 'reference ' + normalized + ' ' + index;
     if (style === 'at_compact')
         return '@' + label + index;
     return (style === 'at_indexed' ? '@' : '') + label + ' ' + index;

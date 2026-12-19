@@ -20,6 +20,8 @@ import { HOSTED_VIDEO_ROUTES } from './hosted-video-routes.js';
 import { astraGenaiBaseUrl, requestGenai } from './astra-genai-client.js';
 import { takesOpeningGuide, acceptsGuidedReferences, FRAME_FIELDS, requiredCharacters, sceneInputCapabilities, VIDEO_ADAPTERS } from './video-registry.js';
 import { museModelSpec } from './muse-video.js';
+import { wanModelSpec } from './wan-video.js';
+import { klingModelSpec } from './kling-video.js';
 import { currentSceneVoice } from './video-voice.js';
 
 const load = createRequire(import.meta.url);
@@ -55,11 +57,11 @@ export function sceneCoverage(members: Record<string,unknown>[], scene: Partial<
 
 interface TimelineOptions {
   namedReferencesOnly?:boolean; guideMode?:'composition'|'background'; guideLimit?:number;
-  orderedGuides?:{limit:number; adapter:'seedance'|'higgsfield'|'gemini-omni'|'muse'}; referenceOnlyGuides?:boolean;
+  orderedGuides?:{limit:number; adapter:'seedance'|'higgsfield'|'gemini-omni'|'muse'|'wan'|'kling'}; referenceOnlyGuides?:boolean;
   concise?:boolean; bindSingleShotDialogue?:boolean; untimedH3?:boolean;
   /** Amplitude words of the selected model for a micro camera move. */
   cameraWording?:string;
-  /** Native-all-deliveries models (Muse) speak voiceover, narration, and inner-thought lines directly. */
+  /** Native-all-deliveries models (Muse, Wan, Kling 4.0) speak voiceover, narration, and inner-thought lines directly. */
   nativeAllDeliveries?:boolean;
 }
 export function compileSceneTimeline(raw: Record<string, unknown>[], scene: Partial<SceneVideoDirection>, episode: string, board?: Record<string, unknown>, coverage = sceneCoverage(raw, scene, board), options: TimelineOptions = {}) {
@@ -521,17 +523,20 @@ export function bindSceneAdapter(request: SceneRequest, tool: string, model: str
   const args: Record<string,unknown> = {};
   const sceneSeconds = request.frameCount / request.fps;
   const museSpec = tool.startsWith('muse_') ? museModelSpec(model) : undefined;
-  const museRenderSeconds = museSpec ? Math.max(museSpec.durationRange[0], Math.ceil(sceneSeconds - 1e-9)) : undefined;
+  const wanSpec = tool.startsWith('wan_') && tool !== 'wan_edit' ? wanModelSpec(model) : undefined;
+  const klingSpec = tool.startsWith('kling_') && tool !== 'kling_draft_upgrade' ? klingModelSpec(model) : undefined;
+  const integerDurationSpec = museSpec ?? wanSpec ?? klingSpec;
+  const integerRenderSeconds = integerDurationSpec ? Math.max(integerDurationSpec.durationRange[0], Math.ceil(sceneSeconds - 1e-9)) : undefined;
   const renderFrames = tool === 'fasth3_omni_reference'
     ? fasth3RenderFrames(request.frameCount)
-    : museRenderSeconds !== undefined ? museRenderSeconds * request.fps : request.frameCount;
+    : integerRenderSeconds !== undefined ? integerRenderSeconds * request.fps : request.frameCount;
   if (tool === 'astra_genai_msr' || tool === 'fasth3_omni_reference') args.numFrames = renderFrames;
-  if (museRenderSeconds !== undefined && input.durationSeconds === undefined && input.requiredSeconds === undefined) {
-    args.durationSeconds = museRenderSeconds;
+  if (integerRenderSeconds !== undefined && input.durationSeconds === undefined && input.requiredSeconds === undefined) {
+    args.durationSeconds = integerRenderSeconds;
   }
   for (const field of ['duration','durationSeconds','requiredSeconds']) {
     if (tool.startsWith('seedance_') && field === 'durationSeconds' && input[field] === -1) continue;
-    if (museRenderSeconds !== undefined && field === 'durationSeconds' && input[field] === museRenderSeconds) continue;
+    if (integerRenderSeconds !== undefined && field === 'durationSeconds' && input[field] === integerRenderSeconds) continue;
     if (input[field] !== undefined && input[field] !== sceneSeconds)
       throw new Error('scene_video_timing: ' + field + ' differs from the authored scene duration');
   }

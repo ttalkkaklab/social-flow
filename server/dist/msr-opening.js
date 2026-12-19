@@ -167,7 +167,7 @@ export const sceneVideoDirectionSchema = z.object({
     h3Pacing: h3PacingSchema.optional().describe('Set seconds once for the H3 scene or part. Attach shot pictures and describe actions in order. H3 chooses when to change views.'),
     sourceVideoPath: z.string().trim().min(1).optional().describe('Explicit source MP4 to edit on gateway H3. A motion guide alone keeps the selected scene operation.'),
     continuation: sceneContinuationSchema.optional(),
-    motionReferencePaths: z.array(z.string().trim().min(1)).min(1).max(5).optional().describe('Local clips for camera movement and timing on a compatible reference route (up to 3 on FastH3/Seedance, up to 5 on Muse). Paths are relative to the storyboard. An embedded soundtrack can consume a FastH3 audio slot.'),
+    motionReferencePaths: z.array(z.string().trim().min(1)).min(1).max(10).optional().describe('Local clips for camera movement and timing on a compatible reference route (up to 3 on FastH3/Seedance, 5 on Muse/Kling, 9 on Wan edit/extend, 10 on Wan reference). Paths are relative to the storyboard. An embedded soundtrack can consume a FastH3 audio slot.'),
     prompt: z.string().min(1).max(32000).refine(text => !!text.trim(), 'Enter the complete scene prompt')
         .optional().describe('One production prompt covering every shot in this scene, in storyboard order.'),
     promptDrafts: scenePromptDrafts.optional().describe('Archived drafts on older boards. The video request is compiled from current attributes.'),
@@ -194,7 +194,7 @@ export const sceneVideoDirectionSchema = z.object({
  * keys are named here because the server starts without the skills tree. Where the shot's people start
  * is not among them: shot_prompt records it against the start image (visual.video.openingPositions).
  */
-export const shotVideoDirectionSchema = sceneVideoDirectionSchema.pick({ prompt: true, emotion: true, sound: true, motionReferencePaths: true, continuation: true }).partial().strict();
+export const shotVideoDirectionSchema = sceneVideoDirectionSchema.pick({ prompt: true, emotion: true, sound: true, sourceVideoPath: true, motionReferencePaths: true, continuation: true }).partial().strict();
 /** Use the cast's spoken names in provider prose. Authored dialogue and the board's IDs stay intact. */
 export function sceneCastProse(prompt, positions, speakers) {
     const aliases = new Map();

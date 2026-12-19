@@ -372,6 +372,7 @@ function forecastRows(slots) {
     return {
       key: route.key,
       qty,
+      ...(Array.isArray(plan?.components) && plan.components.length ? { components: plan.components } : {}),
       memo: 'forecast: shot ' + slot.shot + ' ' + slot.label + ' — ' + route.why,
       slot,
       route
@@ -423,7 +424,7 @@ function usd(n) { return '$' + n.toFixed(2); }
    is `!!` and exit 1 — storyboard §5 fits the board first (scenes-schema §Channel true-motion policy,
    "Fitting the board to videoBudgetUsd", has the ladder) and asks the user only for a number that fits. */
 const VIDEO_BUDGET_DEFAULT_USD = 10;
-const VIDEO_FAMILIES = ['seedance', 'veo', 'omni', 'muse']; // veo · omni: spend on earlier ledgers still counts
+const VIDEO_FAMILIES = ['seedance', 'veo', 'omni', 'muse', 'wan', 'kling']; // veo · omni: spend on earlier ledgers still counts
 
 function findProfile(startDir) {
   let dir = startDir;

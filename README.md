@@ -132,7 +132,7 @@ The plugin ships 39 skills. The links open the instructions and accepted argumen
 
 ## MCP tool surface
 
-On a new workspace, the setup skill calls `project_manage` with `select` before `init`. The bundled Model Context Protocol server defines **210 tools**. The host's `tools/list` response reflects available platform credentials, the tool profile and disabled tools. A listed adapter can still need credentials or refuse a request under the current production rules. Use `SOCIAL_FLOW_TOOL_PROFILE` to adjust discovery. See [tool contracts](docs/tool-contracts.md), [definitions](server/src/tools.ts) and [handlers](server/src/handlers.ts).
+On a new workspace, the setup skill calls `project_manage` with `select` before `init`. The bundled Model Context Protocol server defines **220 tools**. The host's `tools/list` response reflects available platform credentials, the tool profile and disabled tools. A listed adapter can still need credentials or refuse a request under the current production rules. Use `SOCIAL_FLOW_TOOL_PROFILE` to adjust discovery. See [tool contracts](docs/tool-contracts.md), [definitions](server/src/tools.ts) and [handlers](server/src/handlers.ts).
 
 <details>
 <summary>All tool names by task</summary>
@@ -156,6 +156,8 @@ On a new workspace, the setup skill calls `project_manage` with `select` before 
 | Local video and Higgsfield | `ltx_video_generate` · `mlx_video_generate` · `fasth3_omni_reference` · `higgsfield_scene` |
 | Gemini and Veo | `gemini_omni_text2video` · `gemini_omni_img2video` · `gemini_omni_reference` · `veo_text2video` · `veo_img2video` · `veo_reference` · `veo_extend` |
 | Meta Muse | `muse_text2video` · `muse_img2video` · `muse_reference` · `muse_audio2video` · `muse_extend` |
+| Alibaba HappyWan (fal.ai) | `wan_text2video` · `wan_img2video` · `wan_reference` · `wan_edit` · `wan_extend` |
+| Kuaishou Kling 4.0 / 4.5 (fal.ai) | `kling_text2video` · `kling_img2video` · `kling_reference` · `kling_draft_upgrade` · `kling_voice_register` |
 | Seedance, MiniMax and HeyGen | `modelark_portrait_register` · `seedance_text2video` · `seedance_img2video` · `seedance_reference` · `minimax_img2video` · `minimax_reference` · `heygen_img2video` · `heygen_reference` |
 | Legacy ASTRA video | `astra_text2video` · `astra_img2video` · `astra_keyframe_video` · `astra_audio2video` · `astra_ic_lora` · `astra_video_upscale` · `astra_video_retake` · `astra_video_capabilities` · `astra_video_list_uploads` · `astra_video_delete_upload` |
 | Speech, acting and transcription | `speech_manage` · `acting_review` · `tts_catalog` · `tts_plan` · `tts_execute` · `tts_status` · `tts_route` · `tts_review_acting` · `tts_review_final` · `stt_local_transcribe` |
