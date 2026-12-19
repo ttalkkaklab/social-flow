@@ -8,7 +8,7 @@ allowed-tools: ["Read", "Write", "Edit", "Bash", "Agent", "mcp__social-flow__sce
 
 # Review Cut Videos
 
-For every channel and video model, [preserve the requested action](../storyboard/references/action-direction.md#preserve-the-requested-action). Keep previz local by default.
+For every channel and video model, [preserve the requested action](../storyboard/references/action-direction.md#preserve-the-requested-action). Render preview movies only when the user explicitly requests local playback. Never send a preview movie to a video model.
 
 On a [paced episode](../storyboard/references/story-pacing.md) collect first impressions before opening writer notes. After playback compare measured event ends with `scenario_check` using `pacingTiming`. Name the exact cut, include lost or premature evidence, and distinguish measured time from the reader's judgment.
 

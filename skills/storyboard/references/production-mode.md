@@ -151,10 +151,7 @@ If approval is missing, wait. A timeout, silence or a cheaper estimate is not a 
 
 ### Renderer and video model come from the saved settings
 
-A generated cut may be pre-rendered in 3D (blender-previz.md §6); the previz is optional. It
-carries camera and blocking to a model that takes a reference clip (Seedance 2.x
-`reference_video`); on a host video tool (`frame_and_prompt`) it shapes the still and the prompt as
-advice. No checker refuses a generated cut without one.
+Render preview movies only when the user explicitly requests local playback. Never send a preview movie to a video model.
 
 **Which renderer.** Reuse `.social-flow/models.json` `production.previzRenderer`, which the
 project handoff already copies into `PRODUCTION.previz = { renderer, selection }` with
@@ -180,8 +177,7 @@ or use `model: 'mixed'` to describe a per-cut choice. Each cut's `visual.video.m
 `resolution` control its route and cost; they may differ across the episode. For example,
 the first three cuts may use Seedance 2.5 and the rest Seedance 2.0 Fast. `modelReason` is
 optional. Gemini Developer API Veo previews, the legacy `omni` engine and Seedance 1.x left the plugin on 2026-10-31 because none takes a
-voice reference; a cut naming one fails as `video_engine_unsupported`. A 2.x previz may go as
-`reference_video`. Actual model capabilities and price rows still apply.
+voice reference. A cut naming one fails as `video_engine_unsupported`. Actual model capabilities and price rows still apply.
 Under `videoProvider:'host'`, the record is `{ model: 'host' }` or absent.
 Changes to cut models or resolutions change the quote fingerprint; retain the budget and
 approval checks. A recorded choice covering the mixed plan needs no extra model-selection question.

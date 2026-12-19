@@ -14,7 +14,7 @@ import { readImageMetadata, verifyImageFile } from './image-media.js';
 export const GENAI_H3_IMAGE_MODEL = 'minimax-h3-image';
 const LEGACY_H3_IMAGE_MODEL = 'h3-image';
 const NATIVE_IMAGE_ROUTE = '/v1/images/generations';
-const H3_REFERENCE_LIMIT = 7;
+export const H3_REFERENCE_LIMIT = 7;
 
 export const nativeImageSchema = z.object({
   model: z.string().trim().min(1).max(200), prompt: z.string().trim().min(1).max(16000),

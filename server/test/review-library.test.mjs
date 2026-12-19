@@ -221,3 +221,51 @@ test('a channel-shared background lists before episode sheets with its own panel
     assert.match(html, /src="\.\.\/beach\/back\.png"/);
   } finally { f.clean(); }
 });
+
+test('exports Storyboard -> Novels submenu, catalog, and self-contained offline novel detail views', () => {
+  const f = fixture();
+  try {
+    f.write('novels/dawn-book/book.json', JSON.stringify({
+      schemaVersion: 1,
+      bookId: '00000000-0000-4000-8000-000000000001',
+      slug: 'dawn-book',
+      revision: 1,
+      metadata: { title: '새벽의 소설', subtitle: '합본 1권', author: '작가', language: 'ko', synopsis: '에피소드 합본 시놉시스.' },
+      chapters: [{
+        chapterId: '00000000-0000-4000-8000-000000000002',
+        order: 1,
+        file: 'chapters/c1.md',
+        title: '1화. 시작',
+        authorNote: '작가의 말 테스트',
+        metrics: { charsNoSpaces: 3400, words: 820 },
+      }],
+      targets: ['epub-generic', 'novelpia'],
+      cover: { serialPath: 'cover/serial.png' },
+      latestReleaseId: 'r1-test',
+      updatedAt: '2026-12-19T00:00:00Z',
+    }));
+    f.write('novels/dawn-book/chapters/c1.md', '첫 문단 <script>alert(1)</script>\n\n둘째 문단.');
+    f.write('novels/dawn-book/cover/serial.png', 'png-bytes');
+
+    const result = exportChannel(f.dir);
+    assert.equal(result.novels, 1);
+
+    const sbIndex = readFileSync(join(f.dir, 'storyboards/index.html'), 'utf8');
+    assert.ok(sbIndex.includes('class="review-subnav"'));
+    assert.ok(sbIndex.includes('href="novels/index.html"'));
+
+    const novelIndex = readFileSync(join(f.dir, 'storyboards/novels/index.html'), 'utf8');
+    assert.ok(novelIndex.includes('새벽의 소설'));
+    assert.ok(novelIndex.includes('href="dawn-book/index.html"'));
+    assert.ok(novelIndex.includes('src="dawn-book/cover.png"'));
+    assert.ok(!novelIndex.includes('/files/'));
+
+    const detail = readFileSync(join(f.dir, 'storyboards/novels/dawn-book/index.html'), 'utf8');
+    assert.ok(detail.includes('1화. 시작'));
+    assert.ok(detail.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+    assert.ok(!detail.includes('<script>alert(1)'));
+    assert.ok(detail.includes('작가의 말 테스트'));
+    assert.ok(detail.includes('r1-test'));
+    assert.ok(existsSync(join(f.dir, 'storyboards/novels/dawn-book/cover.png')));
+  } finally { f.clean(); }
+});

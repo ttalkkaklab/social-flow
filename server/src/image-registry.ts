@@ -9,8 +9,8 @@ import { IDEOGRAM_COMPOSE_STEPS, IDEOGRAM_EDIT_STEPS, IDEOGRAM_MAX_INPUTS, IDEOG
 import { GPT_IMAGE_MODELS, GPT_IMAGE_CONTRACTS, assertImageModelAvailable, validateMlxImageOperation } from './image-models.js';
 import { validateImageBase64 } from './image-media.js';
 import { adapterContracts } from './adapter-parameters.js';
-
-interface ImageAdapter { engine: string; operation: 'text' | 'edit'; schema: z.ZodTypeAny }
+import type { COMPOSITIONS } from './image-composition.js';
+interface ImageAdapter { engine: Exclude<keyof typeof COMPOSITIONS,'host'>; operation: 'text' | 'edit'; schema: z.ZodTypeAny }
 export const IMAGE_ADAPTERS: Readonly<Record<string, ImageAdapter>> = Object.freeze({
   astra_genai_image_generate: { engine: 'astra-genai-native', operation: 'text', schema: nativeImageSchema },
   astra_genai_image_edit: { engine: 'astra-genai-native', operation: 'edit', schema: nativeImageEditSchema },
@@ -26,6 +26,10 @@ export const IMAGE_ADAPTERS: Readonly<Record<string, ImageAdapter>> = Object.fre
   mlx_image_generate: { engine: 'mlx', operation: 'text', schema: mlxImageGenerateSchema },
   mlx_image_edit: { engine: 'mlx', operation: 'edit', schema: mlxImageEditSchema },
 });
+export function imageTool(engine: string, operation?: string) {
+  return Object.keys(IMAGE_ADAPTERS).find(name => IMAGE_ADAPTERS[name].engine === engine &&
+    IMAGE_ADAPTERS[name].operation === (operation === 'variation' ? 'text' : operation));
+}
 function fields(schema: z.ZodTypeAny): string[] {
   if (schema instanceof z.ZodEffects) return fields(schema.innerType());
   return schema instanceof z.ZodObject ? Object.keys(schema.shape) : [];
@@ -61,14 +65,17 @@ export function parseImageArgs(tool: string, input: Record<string, unknown>): Re
 export function imageAdapterContracts(engine: string, operation?: string) {
   const catalog = adapterContracts('image', imageCatalog().adapters.filter(row => row.engine === engine && (!operation || row.operation === operation)),
     IMAGE_ADAPTERS, { engine, operation });
-  return engine === 'gemini-image' ? { ...catalog, gemini:GEMINI_IMAGE_SPECS } : catalog;
+  return engine === 'gemini-image' ? { ...catalog, gemini:GEMINI_IMAGE_SPECS, routing:geminiRouting } : catalog;
 }
+const geminiRouting = { first:'google-flow', browser:'Ego Lite', fallback:'Gemini Interactions API',
+  approval:'Use image_execute with flowLimit to quote, then apiApproval after explicit consent.',
+  sizes:'The Gemini tiers below apply to the API. In Flow check native generation and download options separately.' };
 export function imageCatalog() {
-  return { version: 1, revision: '2026-12-16', gemini: GEMINI_IMAGE_SPECS,
+  return { version: 1, revision: '2026-12-19', geminiRouting, gemini: GEMINI_IMAGE_SPECS,
     adapters: Object.entries(IMAGE_ADAPTERS).map(([tool, entry]) => ({ tool, engine: entry.engine, operation: entry.operation, fields: fields(entry.schema) })),
     genai: { edits: ['img2img', 'inpaint'], sourceImages: 1, steps: [1, 12], promptExtend: 'Optional shared-LLM rewrite; failures use the original prompt. Keep false for precise reference instructions.', note: 'Use GPT Image 2 for readable text. No multi-image fusion.' },
     nativeH3Image: { engine: 'astra-genai-native', model: GENAI_H3_IMAGE_MODEL, profile: GENAI_H3_IMAGE_MODEL, protocol: 'common-generation',
-      operations: ['text', 'edit'], referenceImages: 7, fixedSteps: 6, editSize: 'source',
+      operations: ['text', 'edit'], referenceImages: 7, fixedSteps: 6, editSize: 'source or explicit size on common generation',
       availability: 'Check astra_genai_catalog kind common for the image scene in the gateway catalog.' },
     gptModels: GPT_IMAGE_MODELS, gptContracts: GPT_IMAGE_CONTRACTS,
     mlx: { families: ['flux-klein', 'krea', 'mage', 'mage-edit', 'qwen-2.1', 'h3-image'],
@@ -82,5 +89,6 @@ export function imageCatalog() {
   };
 }
 export function isManagedImageCall(tool: string, args: unknown): boolean {
-  return Object.hasOwn(IMAGE_ADAPTERS, tool) && !!args && typeof args === 'object' && 'imageContext' in args;
+  return Object.hasOwn(IMAGE_ADAPTERS,tool) && (IMAGE_ADAPTERS[tool].engine === 'gemini-image' ||
+    (!!args && typeof args === 'object' && 'imageContext' in args));
 }

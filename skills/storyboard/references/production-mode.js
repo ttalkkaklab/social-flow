@@ -185,7 +185,7 @@
         required: ['coordinateSpace', 'seconds', 'lensMm', 'keys'],
         properties: {
           coordinateSpace: { type: 'string', enum: ['local-meters'], description: 'Blender-compatible local coordinates, Z up.' },
-          seconds: { type: 'integer', minimum: 2, maximum: 30, description: 'Whole billed duration. Must match the selected model duration and the previz.' },
+          seconds: { type: 'integer', minimum: 2, maximum: 30, description: 'Whole billed duration. Must match the selected model duration.' },
           lensMm: { type: 'number', minimum: 12, maximum: 50, description: 'Fixed focal length for the flight, in millimetres.' },
           keys: {
             type: 'array', minItems: 2, maxItems: 32,
@@ -321,8 +321,8 @@
       for(const k of CAMERA_SLOTS) if(c[k]!==slots[k]) e.push('drone visual.camera.'+k+' is stale; regenerate it from the trajectory');
       if (!draft) {
         const p=scene.visual?.video?.previz;
-        if (p?.camera?.trajectoryBinding!==droneBinding(c)) e.push('drone previz trajectoryBinding is missing or stale; rebuild the previz');
-        if (p?.seconds!==c.trajectory.seconds) e.push('drone previz seconds differ from trajectory.seconds');
+        if (p && p.camera?.trajectoryBinding!==droneBinding(c)) e.push('drone previz trajectoryBinding is missing or stale; rebuild the previz');
+        if (p && p.seconds!==c.trajectory.seconds) e.push('drone previz seconds differ from trajectory.seconds');
         if (Number.isFinite(scene.duration) && scene.duration>c.trajectory.seconds) e.push('drone clip is shorter than its scene');
       }
     }
@@ -729,8 +729,7 @@
       // spatial-prompts.js assembles every source and motion prompt from these six fields.
       for (const key of ['reference', 'world', 'materials', 'palette', 'lighting', 'camera'])
         if (!text(p.style?.[key])) advice.push('PRODUCTION.style.' + key + ' is required once a generated cut exists');
-      if (!p.previz) advice.push('A 3D previz can help plan camera and blocking; when using one, copy the saved previzRenderer from .social-flow/models.json or record the author\'s pick.');
-      else if (!PREVIZ_RENDERERS[p.previz.renderer]) errors.push('Unsupported PRODUCTION.previz.renderer (blender | threejs)');
+      if (p.previz && !PREVIZ_RENDERERS[p.previz.renderer]) errors.push('Unsupported PRODUCTION.previz.renderer (blender | threejs)');
       else if (p.previz && !selectionRecorded(p.previz.selection)) advice.push('Record where the previz renderer came from in PRODUCTION.previz.selection (standing from models.json, or an assistant decision when nothing was saved)');
       const vm = p.videoModel;
       if (p.videoProvider === 'host') {

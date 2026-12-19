@@ -94,7 +94,7 @@ end is complete, not a partial patch. Copy the closing pose into the next cut's 
 `endStateId` supplies the closing set state, for example an opened door; omitted holds
 `stateId`. The start/end renders use their respective actors and set states.
 
-For motion, call `location_manage` with `action:"previz"`, `board`, `shotId`, the billed
+Only for local playback requested by the user, call `location_manage` with `action:"previz"`, `board`, `shotId`, the billed
 `seconds` and optional `fps` (24 by default). It reopens the same immutable set and renders
 the bound camera path, actor root movement and head gaze into a clean silent H.264 clip,
 start/middle/end PNGs and a local working `.blend`. Translation, body rotation and camera
@@ -107,8 +107,7 @@ frames (at most 3000); ordinary video routes use whole seconds, while ASTRA matc
 
 The operation writes both `visual.location` and `visual.video.previz` with a shared
 `locationBinding` fingerprint; its first frame is the location source reference itself.
-Camera, blocking or endpoint-state changes invalidate that binding. Rebuild the location
-previz after changes before requesting generated images. The prompt assembler prioritizes
+Camera, blocking or endpoint-state changes invalidate that binding. Refresh the staging sheet after changes before requesting generated images. The prompt assembler prioritizes
 the location composition and maps coloured proxies to the cast appearance references.
 Legacy independent previz stays available with `spatialWarnings`; compare its camera and
 blocking or rebuild from the shared set. No adapter claims exact spatial compliance:

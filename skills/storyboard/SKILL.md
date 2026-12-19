@@ -27,7 +27,7 @@ Follow [host evaluation](../_shared/host-review.md) for every requested review.
 
 For serialized fiction, [load character memory](../_shared/character-memory.md) before drafting or changing what a character knows. Check the approved prefix and each role separately. Preview changes after the cut. Only explicit editorial approval of the reviewed edition permits character_memory_accept.
 
-For every channel and video model, [preserve the requested action](references/action-direction.md#preserve-the-requested-action). Keep previz local by default.
+For every channel and video model, [preserve the requested action](references/action-direction.md#preserve-the-requested-action). Render preview movies only when the user explicitly requests local playback. Never send a preview movie to a video model.
 
 For fiction and adaptations, check [what each character can know](references/story-knowledge.md) before planning shots and after edits. Preserve every private cue, actual transfer and consequence. Get a fresh account of the board in `decisionRead.knowledge`.
 
@@ -100,6 +100,8 @@ the lines. Hold the board to these before detail work and again before delivery:
 Put the micro move on a wordless realization or decision, at most one in a scene. Hold a shot with a spoken line, words to read on screen, or a composition the story returns to. In `cameraPolicy` write an edit as "cut to" and keep travel verbs such as move, descend and open wide for a listed move (`camera_policy_motion_words`).
 
 **Save viewer intent before direction.** Write the story and its scene facts first. In a separate `storyboard_shot` call save each generated shot with only scene, place, summary, `feel` (what the viewer expects and what changes that feeling) and `info` (what they learn, from which cue and before or after whom). Read the saved IDs and board hash. Use those IDs in the next composition preview and write. Save any change to feel or info alone, then reconsider framing and performance before making new media. On an old board, save intent first and direct the shot again. Keep the emotional charge that the scene needs. Compare a hold and a move. Explain in `why` which opening size makes the cue legible without giving away the next beat. Choose `size` and `why` alongside `cameraWork` in the v2 draft using [the opening cue and viewer response](references/directing-grammar.md#choose-the-opening-size), and plan what camera height (`angle`) serves that same `feel` and `info` ([angle grammar](references/directing-grammar.md#3-angle-the-seat-you-give-the-audience)). Compare the preview's `groups[].size` (and any existing `groups[].angle`) with the closing crop and the next shot. Resolve any `shot_size_intent` advice before saving. At `shot_icons`, commit `angle` alongside the opening subject and crop, explaining any non-eye height in `view.reason` and reconciling conflicting angle technique selections. Revise size, angle and reasons together if staging changes the choice. Give `landing.subject` and `landing.crop` in English for the last visible composition. Reconcile them with the final moment and the end guide. For a move, specify the trigger, target, route, arrival and speed relative to the action. For a hold, describe the change inside the frame. Check the cut into the next shot.
+
+For each opening and guide, [direct the visible evidence, focus and acting at this instant](references/screen-layout.md#direct-what-the-viewer-notices-at-each-mark). Write `guideFrames[].imageDirection` when the shot has several discoveries, a change of expression or a focus shift. Review the projected people, prop grips and set landmarks at that camera before handing off.
 
 **Choose depth with the same viewer intent.** For each photographic shot, use the visible cue in `feel`, the discovery order in `info` and the staged distances to choose `shot_icons.depth`. Name what reads simultaneously at the start, what stays soft and what the viewer must read at the end. Use one sharp plane when the viewer should stay on a reaction or share a character's limited knowledge. Keep several named planes sharp when the viewer must compare actions, read the space or notice the background first. Two subjects at the same distance can share a shallow plane. A fixed camera can still change focus. If an action or sound changes what the viewer should notice, keep the opening plane in `depth.focus` and name the starting subject, destination and cue in `shot_icons.focus`. Use `depth.reason` to explain the choice in English. Recheck it after changes to blocking, `feel` or `info`. See [depth of field](references/scenes-schema.md#depth-of-field-shotdepth-l11) for examples.
 
@@ -260,7 +262,7 @@ which wait for the user's pick ([cliché use](references/cliche-use.md#6-recomme
 in that case wait for their answer. For an unattended run, save the same preview in
 `scenario.md` and include it in the run report. Do not invent a user approval.
 
-Deliver the shared storyboard HTML with its Blender animatic (contact sheets, and clips for moving cameras) on storyboard requests.
+Deliver the shared storyboard HTML and Blender contact sheets. Render preview movies only when the user explicitly requests local playback. Never send a preview movie to a video model.
 Read [storyboard design](references/storyboard-design.md), generate with
 `node "$CLAUDE_PLUGIN_ROOT/skills/storyboard/references/storyboard-html.js" "<episodeDir>/storyboard"`
 after changes. Use `--episode-only` for a single existing episode. Repeat with `--check` to check template and library freshness. Inspect the episode detail from its library link. Storyboard shows directed shots, pictures, dialogue and playback. Keep image and video prompts, including take wording and revisions, in Prompt. Check that a prompt links back to the right shot. Explicit text-only or scenario-only requests stop at that scope.
@@ -766,7 +768,7 @@ source image when the shot needs to show its handoff.
 
 For recurring places, dialogue, entrances, travel or prop handoffs, plan one shared set.
 Build the Blender set with [location assets](references/location-assets.md) and compose each shot from its own camera.
-The saved previz renderer applies only to optional animated video references.
+A saved renderer sets how to render a requested local preview.
 Bind each shot's camera and complete actor start/end blocking, including off-camera actors,
 body facing and gaze. Within a `continuityGroup`, carry the previous cut's end state into the
 next start; explain time skips with `continuityBreak` and axis crossings with `lineCrossing`.
@@ -776,9 +778,9 @@ and name it in `storyboard_scene.timeCue`.
 For each directed scene, use [sheet staging](references/sheet-staging.md)
 before shot images. Read available sheet versions, select the camera cue and landing,
 stage actor routes, wrists and prop transfers, then render the scene or board with
-`location_manage animatic`. Read each cut on the contact sheet and play each camera move. For requested
-static compositions use `render`. The optional production motion reference uses
-`previz` on the same Blender set. Camera, actor or endpoint changes invalidate those
+`location_manage animatic`. Read the opening, middle and landing across each cut on the sheet.
+For static compositions use `render`. Reserve `previz` for explicit local playback requests.
+Camera, actor or endpoint changes invalidate those
 references. Continuity findings guide corrections without a new approval gate; record only
 actual image reviews. Local spatial renders make no paid calls.
 After a location render, read `references.spatial` and inspect `spatialPaths` for spatial
@@ -807,7 +809,7 @@ character sheet panels are the default exception (see the schema).
 
 The storyboard plans source/end states, references, blocking and motion; produce builds
 and inspects them. Missing images are pending, never visually approved. Read
-[blender-previz.md](references/blender-previz.md) when planning a generated cut's previz
+[blender-previz.md](references/blender-previz.md) only for a requested local preview
 and [shot speech](../produce/references/shot-speech.md) for line IDs, speaker/delivery and acting.
 Preserve the complete character handoff, including any selected `voiceReference`.
 Follow [voice continuity](../produce/references/voice-continuity.md) when planning

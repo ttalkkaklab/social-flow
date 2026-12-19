@@ -363,7 +363,7 @@ export function priceOf(tool, args = {}) {
             return { key, quantity: seconds };
         // tokens = (input + output seconds) × w × h × fps / 1024 — the input clips count. Their
         // length is read off the files; a URL or a missing ffprobe falls back to one output length
-        // per clip, the previz lane's own contract (the clip is rendered at the billed length).
+        // per supplied clip until actual usage is known.
         let input = 0;
         const unread = [];
         for (const video of videos) {

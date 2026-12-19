@@ -82,7 +82,16 @@ function staleGuideBasis(card:Shot, guide:Row, board:Board) {
   catch { return true; }
 }
 
-export function flowInputs(files:Sources, board:Board, localBlocking=false, previousCast=false, legacy=false) {
+export function flowInputs(files:Sources, board:Board, localBlocking=false, previousCast=false, legacy=false, replay=false) {
+  const review = load('../../skills/_shared/video-selection.js').reviewMovies(board,files.directory);
+  const footage = (file:string) => {
+    if (replay) return true;
+    if (review(file)) return false;
+    try {
+      const source=files.inspect(file);
+      return !review(resolve(files.channel,source.path),source.sha256);
+    } catch { return true; } // add() reports unreadable supplied footage.
+  };
   const doc = object(board.SB_DOC);
   const cast = entries(files.optional('cast.json')?.characters);
   const people = entries(doc.characters), locations = entries(doc.locations), props = entries(doc.props);
@@ -274,8 +283,9 @@ export function flowInputs(files:Sources, board:Board, localBlocking=false, prev
     const linkedProps = props.filter(p=>!objects.has(word(p.id)) && ids(p.shotIds).includes(shotId)).map(p=>p.id);
     if (linkedProps.length) blockers.add('check_linked_props');
     if (!first.source) blockers.add('shot_image_required');
-    const motion=[...(card.videoDirection?.motionReferencePaths ?? []),...(scene.videoDirection?.motionReferencePaths ?? [])];
-    if (shotBoard && scene.videoDirection?.motionReferencePaths?.length) blockers.add("motion_shot_required");
+    const shared=(scene.videoDirection?.motionReferencePaths ?? []).filter(footage);
+    const motion=[...(card.videoDirection?.motionReferencePaths ?? []).filter(footage),...shared];
+    if (shotBoard && shared.length) blockers.add("motion_shot_required");
     if (motion.length>1) blockers.add('motion_reference_count');
     if (motion.length===1) add('motion',card.id,card.id+'.motion',motion[0]);
     return {inputs,linkedProps,heights};

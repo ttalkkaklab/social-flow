@@ -209,6 +209,7 @@ function listChannels(root) {
         // The same predicate the two list routes apply — otherwise the badge counts an
         // episode the page will not show.
         storyboards: listedStoryboardTopics(dir).length,
+        novels: listNovels(root, slug).length,
         // Through the lister, not a directory count — it also drops a character dir with
         // neither an identity sheet nor an image, and the badge has to match the page.
         characters: listCharacters(root, slug).length,
@@ -373,6 +374,48 @@ function characterDetail(root, slug, id) {
   return Object.assign({}, entry, { identityText: identity });
 }
 
+function listNovels(root, slug) {
+  const dir = channelDir(root, slug);
+  const novelsRoot = path.join(dir, 'novels');
+  if (!isDir(novelsRoot) || !insideReal(dir, novelsRoot)) return [];
+  return listDirs(novelsRoot)
+    .filter((bookSlug) => SLUG_RE.test(bookSlug))
+    .map((bookSlug) => {
+      const bookDir = path.join(novelsRoot, bookSlug);
+      const bookFile = path.join(bookDir, 'book.json');
+      const raw = readInside(dir, bookFile);
+      if (!raw) return null;
+      let doc;
+      try { doc = JSON.parse(raw); } catch (e) { return null; }
+      if (!doc || doc.schemaVersion !== 1 || doc.slug !== bookSlug) return null;
+      const chapters = Array.isArray(doc.chapters) ? doc.chapters : [];
+      const totalCharsNoSpaces = chapters.reduce((sum, c) => sum + ((c && c.metrics && c.metrics.charsNoSpaces) || 0), 0);
+      const totalWords = chapters.reduce((sum, c) => sum + ((c && c.metrics && c.metrics.words) || 0), 0);
+      const exportedPage = path.join(dir, 'storyboards', 'novels', bookSlug, 'index.html');
+      return {
+        slug: bookSlug,
+        bookId: doc.bookId || null,
+        title: (doc.metadata && doc.metadata.title) || bookSlug,
+        subtitle: (doc.metadata && doc.metadata.subtitle) || null,
+        author: (doc.metadata && doc.metadata.author) || null,
+        language: (doc.metadata && doc.metadata.language) || 'ko',
+        genre: (doc.metadata && doc.metadata.genre) || null,
+        revision: doc.revision || 1,
+        chapters: chapters.length,
+        totalCharsNoSpaces,
+        totalWords,
+        targets: Array.isArray(doc.targets) ? doc.targets : [],
+        latestReleaseId: doc.latestReleaseId || null,
+        updatedAt: doc.updatedAt || null,
+        reviewHref: isFile(exportedPage) && insideReal(dir, exportedPage)
+          ? '/files/' + encodeURIComponent(slug) + '/storyboards/novels/' + encodeURIComponent(bookSlug) + '/index.html'
+          : null,
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')) || a.slug.localeCompare(b.slug));
+}
+
 /* ── static files ────────────────────────────────────────────────────────── */
 
 /** /files/<slug>/<rest> → absolute path inside <root>/<slug>, or null. Every segment is
@@ -387,6 +430,8 @@ function safeResolve(root, urlPath) {
   if (!SLUG_RE.test(slug)) return null;
   const rest = decoded.slice(1);
   if (rest.some((seg) => !seg || seg.startsWith('.') || seg.includes('/') || seg.includes('\\') || seg.includes('\0'))) return null;
+  // Never serve raw unpublished novel manuscripts, ledgers, or packages over /files/.
+  if (rest[0] === 'novels') return null;
   const base = path.resolve(root, slug);
   const target = path.resolve(base, ...rest);
   if (target !== base && !target.startsWith(base + path.sep)) return null;
@@ -396,6 +441,8 @@ function safeResolve(root, urlPath) {
   try { realBase = fs.realpathSync(base); realTarget = fs.realpathSync(target); }
   catch (e) { return e.code === 'ENOENT' ? target : null; }
   if (realTarget !== realBase && !realTarget.startsWith(realBase + path.sep)) return null;
+  const realNovels = path.join(realBase, 'novels');
+  if (realTarget === realNovels || realTarget.startsWith(realNovels + path.sep)) return null;
   return target;
 }
 
@@ -470,6 +517,7 @@ const SHELL = String.raw`<!DOCTYPE html>
   .layout { display:grid; grid-template-columns:200px 1fr; min-height:calc(100vh - 52px); }
   nav { background:var(--panel); border-right:1px solid var(--line); padding:16px 0; }
   nav a { display:block; padding:9px 20px; color:var(--ink); text-decoration:none; }
+  nav a.sub { padding:7px 20px 7px 34px; font-size:13px; color:var(--mute); }
   nav a.on { background:#eef4ff; color:var(--accent); font-weight:600; border-right:2px solid var(--accent); }
   nav a .n { float:right; color:var(--mute); font-size:12px; }
   main { padding:20px 24px; min-width:0; }
@@ -587,12 +635,15 @@ const SHELL = String.raw`<!DOCTYPE html>
 
   var STRINGS = {
     en: {
-      loading: 'Loading…', storyboards: 'Storyboards', characters: 'Characters',
+      loading: 'Loading…', storyboards: 'Storyboards', novels: 'Novels', characters: 'Characters',
       all: 'All', noPlaylist: 'No playlist', list: 'List', openNewTab: 'Open in new tab',
       episodes: function (n) { return n + (n === 1 ? ' episode' : ' episodes'); },
+      books: function (n) { return n + (n === 1 ? ' novel' : ' novels'); },
+      chapters: function (n) { return n + (n === 1 ? ' chapter' : ' chapters'); },
       cast: function (n) { return n + (n === 1 ? ' character' : ' characters'); },
       images: function (n) { return n + (n === 1 ? ' image' : ' images'); },
       noStoryboards: function (slug) { return 'No storyboards yet — /social-flow:storyboard ' + slug + ' <topic>'; },
+      noNovels: function (slug) { return 'No novels yet — /social-flow:novel ' + slug + ' <book>'; },
       noneInPlaylist: 'No episodes in this playlist yet',
       storyboardNotFound: function (id) { return 'Storyboard ' + id + ' not found'; },
       noCharacters: function (slug) { return 'No characters registered — data/' + slug + '/assets/characters/&lt;id&gt;/identity.md'; },
@@ -608,12 +659,15 @@ const SHELL = String.raw`<!DOCTYPE html>
                produced: 'produced', published: 'published', broken: 'broken' }
     },
     ko: {
-      loading: '불러오는 중…', storyboards: '스토리보드', characters: '캐릭터',
+      loading: '불러오는 중…', storyboards: '스토리보드', novels: '소설', characters: '캐릭터',
       all: '전체', noPlaylist: '재생목록없음', list: '목록', openNewTab: '새 창에서 열기',
       episodes: function (n) { return n + '편'; },
+      books: function (n) { return n + '권'; },
+      chapters: function (n) { return n + '화'; },
       cast: function (n) { return n + '명'; },
       images: function (n) { return '그림 ' + n + '장'; },
       noStoryboards: function (slug) { return '아직 스토리보드가 없어요 — /social-flow:storyboard ' + slug + ' <주제>'; },
+      noNovels: function (slug) { return '아직 소설이 없어요 — /social-flow:novel ' + slug + ' <작품>'; },
       noneInPlaylist: '이 재생목록엔 아직 회차가 없어요',
       storyboardNotFound: function (id) { return id + ' 스토리보드를 못 찾았어요'; },
       noCharacters: function (slug) { return '등록된 캐릭터가 없어요 — data/' + slug + '/assets/characters/&lt;id&gt;/identity.md'; },
@@ -649,7 +703,7 @@ const SHELL = String.raw`<!DOCTYPE html>
   // English backs every key, so an untranslated entry shows an English word, not undefined.
   var T = Object.assign({}, STRINGS.en, STRINGS[LANG] || {});
   var STAGE = T.stage;
-  var SECTIONS = [['storyboards', T.storyboards], ['characters', T.characters]];
+  var SECTIONS = [['storyboards', T.storyboards, false], ['novels', T.novels, true], ['characters', T.characters, false]];
   document.documentElement.lang = LANG;
   var channels = [];
   var sel = document.getElementById('channel');
@@ -677,8 +731,26 @@ const SHELL = String.raw`<!DOCTYPE html>
   function renderNav(ch, section) {
     nav.innerHTML = SECTIONS.map(function (s) {
       var n = ch ? ch[s[0]] : '';
-      return '<a href="#/' + esc(ch ? ch.slug : '') + '/' + s[0] + '" class="' + (section === s[0] ? 'on' : '') + '">' + s[1] + '<span class="n">' + esc(n) + '</span></a>';
+      var cls = (s[2] ? 'sub ' : '') + (section === s[0] ? 'on' : '');
+      return '<a href="#/' + esc(ch ? ch.slug : '') + '/' + s[0] + '" class="' + cls.trim() + '">' + s[1] + '<span class="n">' + esc(n) + '</span></a>';
     }).join('');
+  }
+
+  function renderNovels(r, ch) {
+    main.className = '';
+    return api('/api/channels/' + r.slug + '/novels').then(function (rows) {
+      var h = '<h1>' + esc(T.novels) + ' <small>' + esc(ch.name) + ' · ' + esc(T.books(rows.length)) + '</small></h1>';
+      if (!rows.length) { main.innerHTML = h + '<div class="empty">' + esc(T.noNovels(r.slug)) + '</div>'; return; }
+      h += '<div class="grid">';
+      rows.forEach(function (b) {
+        var tag = b.reviewHref ? 'a' : 'div';
+        h += '<' + tag + ' class="card"' + (b.reviewHref ? ' href="' + esc(b.reviewHref) + '"' : '') + '>' +
+          '<div class="body"><div class="name">' + esc(b.title) + '</div><div class="id">' + esc(b.slug) + ' · ' + esc(b.language) + '</div>' +
+          '<div class="badges">' + b.targets.map(function (t) { return '<span class="badge">' + esc(t) + '</span>'; }).join('') + '</div>' +
+          '<div class="meta">' + esc(T.chapters(b.chapters)) + (b.latestReleaseId ? ' · ' + esc(b.latestReleaseId) : '') + '</div></div></' + tag + '>';
+      });
+      main.innerHTML = h + '</div>';
+    });
   }
 
   function renderStoryboards(r, ch) {
@@ -842,7 +914,7 @@ const SHELL = String.raw`<!DOCTYPE html>
     sel.value = ch.slug;
     meta.textContent = (ch.status ? ch.status + ' · ' : '') + 'data/' + ch.slug + (ch.profile ? '' : ' · ' + T.noProfile);
     renderNav(ch, r.section);
-    var p = r.section === 'characters' ? renderCharacters(r, ch) : renderStoryboards(r, ch);
+    var p = r.section === 'characters' ? renderCharacters(r, ch) : r.section === 'novels' ? renderNovels(r, ch) : renderStoryboards(r, ch);
     if (p) p.catch(function (e) { main.className = ''; main.innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; });
   }
 
@@ -906,13 +978,17 @@ function route(root, req, res) {
     }
     if (urlPath === '/api/channels') return sendJson(res, 200, listChannels(root));
 
-    const m = urlPath.match(/^\/api\/channels\/([^/]+)\/(storyboards|characters)(?:\/([^/]+))?$/);
+    const m = urlPath.match(/^\/api\/channels\/([^/]+)\/(storyboards|novels|characters)(?:\/([^/]+))?$/);
     if (m) {
       const slug = m[1];
       if (!SLUG_RE.test(slug) || !isDir(channelDir(root, slug))) return sendJson(res, 404, { error: 'no such channel: ' + slug });
       if (m[2] === 'storyboards') {
         if (m[3]) return sendJson(res, 404, { error: 'storyboards has no item route — open /files/…/storyboard.html' });
         return sendJson(res, 200, listStoryboards(root, slug));
+      }
+      if (m[2] === 'novels') {
+        if (m[3]) return sendJson(res, 404, { error: 'novels raw item route unavailable — open offline review view' });
+        return sendJson(res, 200, listNovels(root, slug));
       }
       if (!m[3]) return sendJson(res, 200, listCharacters(root, slug));
       let id;
@@ -974,6 +1050,18 @@ function selftest() {
   w('alpha/episodes/20260101-one/output/cover/cover-9x16.jpg', 'x');
   w('alpha/episodes/20260102-two/storyboard/storyboard.md', '---\nstatus: draft\nseries: 시리즈 A (2/3)\n---\n# 둘째\n');
   w('alpha/episodes/no-storyboard/.work/x', 'x');
+  w('alpha/novels/first-book/book.json', JSON.stringify({
+    schemaVersion: 1,
+    bookId: '00000000-0000-4000-8000-000000000001',
+    slug: 'first-book',
+    revision: 1,
+    metadata: { title: '첫 소설', author: '알파', language: 'ko', genre: '판타지' },
+    chapters: [{ chapterId: '00000000-0000-4000-8000-000000000002', order: 1, metrics: { charsNoSpaces: 3200, words: 800 } }],
+    targets: ['epub-generic', 'novelpia'],
+    latestReleaseId: null,
+    updatedAt: '2026-12-19T00:00:00Z',
+  }));
+  w('alpha/novels/first-book/chapters/ch-1.md', '비공개 초고 본문');
   w('beta/assets/characters/rob/identity.md', '# 롭\n\n그림 없는 캐릭터.\n');
   w('Bad_Name/profile.md', '---\nname: nope\n---\n');
   w('stray.png', 'x');
@@ -1036,6 +1124,10 @@ function selftest() {
       ok('relative climb to a character panel resolves', (await raw(server, '/files/alpha/episodes/20260101-one/storyboard/../../../assets/characters/hero/face.png')).status === 200);
       ok('dot directories are refused', (await raw(server, '/files/alpha/episodes/20260101-one/storyboard/images/.v1-discarded/scene-1.png')).status === 404);
       ok('.work/ is refused', (await raw(server, '/files/alpha/episodes/no-storyboard/.work/x')).status === 404);
+      ok('unpublished novels/ tree is refused over /files/', (await raw(server, '/files/alpha/novels/first-book/book.json')).status === 404
+        && (await raw(server, '/files/alpha/novels/first-book/chapters/ch-1.md')).status === 404);
+      const nv = await json(server, '/api/channels/alpha/novels');
+      ok('novels metadata API lists compiled books', nv.status === 200 && nv.body.length === 1 && nv.body[0].slug === 'first-book' && nv.body[0].chapters === 1);
       ok('traversal out of the channel is refused', (await raw(server, '/files/alpha/../stray.png')).status === 404
         && (await raw(server, '/files/alpha/%2e%2e/stray.png')).status === 404
         && (await raw(server, '/files/alpha/..%2fstray.png')).status === 404);
@@ -1136,4 +1228,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { listChannels, listStoryboards, listCharacters, characterDetail, insideReal };
+module.exports = { listChannels, listStoryboards, listNovels, listCharacters, characterDetail, insideReal };

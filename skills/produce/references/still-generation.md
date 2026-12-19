@@ -99,22 +99,12 @@ reduced detail or a rough sketch as a substitute for a quality setting. Video ge
 and upscaling do not guarantee correction of source-image defects. Apply the existing
 image checks. This preference does not change the separately billed API table below.
 
-**A generated-video cut's still is edited from its previz first frame** (user directive
-2026-09-11, storyboard blender-previz.md §6.6). `spatial-prompts.js --shot N` returns
-`previzFirstFrame` and puts it first in `sourceImageArgs.referenced_image_paths`, ahead of the
-style-pack image, with the composition lock already in `sourcePrompt`. Hand that frame to the
-tool as the reference — Grok `image_edit` (`image` = the frame), Codex `image_gen` after
-`view_image` on the frame, `gpt_image_img2img` on the API lane — so the camera, framing and
-subject positions of the clip's frame 1 are the still's. A still designed from the prompt
-alone and a previz that starts elsewhere hand the video model two different first frames.
-
-For a bound persistent location, prepare shared set/camera/actor blocking before image
-generation (storyboard §4b). `location_manage` action `previz` writes the location reference
-and previz first frame together. The source assembler puts that location composition first,
-deduplicates the shared image and assigns cast sheets to appearance only. Read returned
-`spatialWarnings` when a legacy standalone previz is also attached; compare or rebuild it
-from the shared plan. End-frame prompts use the closing actor and set state, not the opening
-one. These references guide the model; inspect actual generated images for layout and gaze.
+For each staged shot, use `location_manage` action `animatic` with the default
+`clips:"none"`. Read the opening, middle and landing. Pass the current Blender
+composition PNG first to `shot_image` and use cast sheets for appearance.
+Use the closing actor and set state for an end image. Verify the generated image's
+layout, subject edges and gaze before using it as Start or End.
+A preview movie is only for local playback when requested by the user.
 
 ### The API table (Claude Code, or `imageProvider:"api"`)
 

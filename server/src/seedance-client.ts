@@ -10,8 +10,7 @@ import { recordVideoSubmission, recordVideoTokens, videoEvents } from './video-e
  *   it takes no reference audio, so it cannot keep a character's voice.
  * - Text-to-Video, Image-to-Video (first frame · first+last frame), reference images,
  *   reference audio (a clip's voice timbre or dialogue content, `role: reference_audio`)
- *   and reference video (camera, blocking and motion timing from a clip such as the
- *   Blender previz, `role: reference_video`; public URL or ModelArk asset, see media-publish.ts)
+ *   and explicitly supplied footage (`role: reference_video`; public URL or ModelArk asset, see media-publish.ts)
  * - 7 aspect ratios (9:16 included) · fixed 24fps · duration 4~30s (varies per model)
  * - Generation is async — POST creates a task, GET polls it, then the mp4 is downloaded
  *
@@ -95,8 +94,7 @@ export interface SeedanceModelSpec {
   referenceAudio: SeedanceReferenceAudioSpec;
   /**
    * Reference video (the same omni lane — API reference 1520757, checked 2026-09-11). The
-   * model takes camera movement, blocking, motion timing and, when asked, style from it;
-   * this pipeline's use is the Blender previz clip.
+   * model takes camera movement, blocking, motion timing and, when asked, style from supplied footage.
    */
   referenceVideos: SeedanceReferenceVideoSpec;
   /** Whether simultaneous audio generation (generate_audio) is supported. false means silent-only */
@@ -801,7 +799,7 @@ async function checkReferenceVideos(filePaths: string[], spec: SeedanceReference
       throw new Error(`Reference video ${name} is ${facts.seconds.toFixed(1)}s — ${model} accepts ${minSeconds}~${maxSeconds}s per clip.`);
     }
     if (facts.fps < minFps || facts.fps > maxFps) {
-      throw new Error(`Reference video ${name} is ${facts.fps.toFixed(3)} fps — the vendor takes ${minFps}~${maxFps} fps (render the previz at 24 or 30).`);
+      throw new Error(`Reference video ${name} is ${facts.fps.toFixed(3)} fps — the vendor takes ${minFps}~${maxFps} fps.`);
     }
     const pixels = facts.width * facts.height;
     if (pixels < minPixels || pixels > maxPixels) {

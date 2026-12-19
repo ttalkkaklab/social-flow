@@ -2,7 +2,7 @@
  * Public URLs for local files, for the one vendor input that takes no base64.
  *
  * ModelArk reads a reference video from a public URL or an asset:// id only (API reference
- * 1520757), and this pipeline's previz clips are local files. Two ways to get a URL, tried
+ * 1520757), and the supplied footage can be a local file. Two ways to get a URL, tried
  * in this order:
  *
  * 1. **Media hosting** — the operator's own endpoint, the same contract as

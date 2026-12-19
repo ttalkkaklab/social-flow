@@ -258,21 +258,10 @@
   if(v.frames?.mode==='first'&&!draft&&!text(framePlan(scene).start))bad('first mode needs a start image');
   return errors;
  }
- /* The previz lane (blender-previz.md §6). Every generated_video cut pre-renders its camera and
-    blocking in 3D first (user directive 2026-09-11): a Blender or three.js clip rendered at the cut
-    length rides the Seedance reference route as Video 1 with the source still as Image 1, or — on a
-    host video tool that takes no clip — shapes the still (edited from the previz's first frame) and
-    the prompt. The clip's bytes are bound by hash so the approved camera and timing are what the
-    vendor receives, and the clip and the camera slot must agree: a prompt that fights the clip drifts. */
+ // Previous handoff names are accepted only to read local review records.
  const PREVIZ_RENDERERS=['blender','threejs'];
- const PREVIZ_HANDOFFS=['reference_video','frame_and_prompt'];
- // A storyboard-relative file: no scheme, no absolute path, no .. segment — the clip is served to the vendor and hashed from here.
+ const PREVIZ_HANDOFFS=['local','reference_video','frame_and_prompt'];
  const localFile=(s,ext)=>text(s)&&ext.test(s)&&!/^[a-z][a-z0-9+.-]*:/i.test(s)&&!/^[\/\\]/.test(s)&&!/(^|[\/\\])\.\.([\/\\]|$)/.test(s);
- function previzHandoff(scene){
-  const v=scene.visual||{},video=v.video||{},p=video.previz||{};
-  const engine=video.engine||v.engine||'seedance';
-  return p.handoff||(engine==='host'?'frame_and_prompt':'reference_video');
- }
  function checkPreviz(scene,{draft=false,production=null,advice=[]}={}){
   const v=scene.visual||{},video=v.video,p=video&&video.previz,errors=[];
   if(p===undefined)return errors;
@@ -296,25 +285,7 @@
   const move=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
   if(!text(p.camera?.movement))bad('camera.movement records the move the clip performs, in the vocabulary of visual.camera.movement');
   else if(text(v.camera?.movement)&&move(v.camera.movement)!==move(p.camera.movement))bad('camera.movement "'+p.camera.movement+'" contradicts visual.camera.movement "'+v.camera.movement+'" — the prompt is written from the slot and would fight the clip; change the clip or the slot');
-  const engine=video.engine||v.engine||'seedance',handoff=previzHandoff(scene);
-  if(!PREVIZ_HANDOFFS.includes(handoff))bad('handoff must be reference_video (Seedance 2.x, the clip as Video 1) or frame_and_prompt (a host video tool that takes no clip)');
-  if(engine==='host'){
-   if(handoff!=='frame_and_prompt')bad('the host video tool takes no reference clip — handoff:"frame_and_prompt": the still is edited from firstFrame and the prompt carries the previz camera');
-   return errors;
-  }
-  if(handoff==='frame_and_prompt')return errors;
-  if(engine!=='seedance')bad('the previz travels on the Seedance reference route — set engine:"seedance"');
-  if(video.modelPurpose!=='previz')bad('set modelPurpose:"previz"');
-  const refs=video.referenceImagePaths;
-  if(!Array.isArray(refs)||!refs.length||refs[0]!==v.bg)bad('referenceImagePaths[0] must be the source still (visual.bg) — "Image 1 is the first frame"');
-  if(framePlan(scene).end)bad('no end frame — the reference route cannot carry last_frame');
-  if(!draft){
-   const prompt=String(video.prompt||'');
-   if(!/\bvideo\s*1\b/i.test(prompt))advice.push('the prompt binds the clip as "Video 1" (2.5: "@Video 1")');
-   if(!/\bimage\s*1\b.{0,40}first frame|first frame.{0,40}\bimage\s*1\b/i.test(prompt))advice.push('the prompt says "Image 1 is the first frame"');
-   if(!/camera (movement|path|motion)|blocking|trajectory/i.test(prompt))advice.push('the prompt says what Video 1 supplies — camera movement, shot rhythm, subject trajectory, blocking');
-   if(!/(do not|don't|never) reference (its|the) visual content/i.test(prompt))advice.push('the prompt closes the clay read with "Do not reference its visual content"');
-  }
+  if(p.handoff!==undefined && !PREVIZ_HANDOFFS.includes(p.handoff))bad('handoff must be local');
   return errors;
  }
  function checkScene(scene,{draft=false,production=null,format=root.FORMAT,advice=[]}={}){
@@ -419,7 +390,6 @@ if(r.mode==='data_graph'||(fullVideo&&CHARTS[r.purpose])){
    }
    if(r.mode==='generated_video'&&(!generated||slide))bad('generated video needs a video handoff without a slide');
    if(r.mode==='generated_video'&&!fullVideo&&!text(v.why))warn('visual.why can describe why video conveys the cut');
-   if(r.mode==='generated_video'&&v.video&&v.reuse===undefined&&v.video.previz===undefined)warn('A Blender or three.js previz can guide camera and blocking; record visual.video.previz when supplying that reference to the model');
    if(r.mode==='editorial_html'&&(generated||!slide||slide.kind!=='diagram'||slide.motion!==true||slide.treatment!=='editorial'||slide.subject?.kind!=='type'||slide.object))bad('editorial quote/verdict needs a text subject on an editorial motion diagram');
    if(r.mode==='data_graph'&&slide?.chartRenderer!=='svg-v1')bad('data graphs require chartRenderer svg-v1 and the shared chart template');
   }
@@ -557,7 +527,7 @@ if(r.mode==='data_graph'||(fullVideo&&CHARTS[r.purpose])){
   if((!long&&textCount>2)||(long&&total>0&&textSeconds/total>0.2))errors.push('text-led slides dominate: at most 2 per short, or 20% of generated duration in long-form; use source images, acted processes or actual charts where the content calls for them');
   advice.push(...errors); return [];
  }
- const api={withSceneRender,sceneRenderShots,isDirectedCard,suppliedFootage,performedShotAction,sceneVideoIssue,directorRenderFindings,PURPOSES,ALTERNATIVES,LABELS,STILL_CAMERA_EFFECTS,CHARTS,PREVIZ_RENDERERS,PREVIZ_HANDOFFS,IMAGE_ROLES,IMAGE_USES,referenceConstraints,hasStructuredImages,imageReferences,checkImageReferences,recommend,modesFor,checkLicense,exempt,framePlan,checkFrames,checkPreviz,previzHandoff,checkScene,checkData,checkMap,checkEpisode};
+ const api={withSceneRender,sceneRenderShots,isDirectedCard,suppliedFootage,performedShotAction,sceneVideoIssue,directorRenderFindings,PURPOSES,ALTERNATIVES,LABELS,STILL_CAMERA_EFFECTS,CHARTS,PREVIZ_RENDERERS,PREVIZ_HANDOFFS,IMAGE_ROLES,IMAGE_USES,referenceConstraints,hasStructuredImages,imageReferences,checkImageReferences,recommend,modesFor,checkLicense,exempt,framePlan,checkFrames,checkPreviz,checkScene,checkData,checkMap,checkEpisode};
 
  if(typeof module==='object'&&module.exports)module.exports=api;else root.RENDER_ROUTING=api;
 })(typeof window==='object'?window:globalThis);

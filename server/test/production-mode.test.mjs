@@ -396,7 +396,7 @@ test('the previz renderer and the video model are HITL choices recorded before a
   const win = fixture();
   assert.deepEqual(mode.check(win, { requireApproval: true }), []);
   const without = key => { const w = fixture(); delete w.PRODUCTION[key]; return mode.check(w).join(); };
-  assert.match(without('previz'), /3D previz can help/);
+  assert.doesNotMatch(without('previz'), /previz/);
   assert.match(without('videoModel'), /Copy the saved video selection into PRODUCTION.videoModel/);
   const w = fixture(); delete w.PRODUCTION.previz.selection; assert.match(mode.check(w).join(), /Record where the previz renderer came from/);
   w.PRODUCTION.previz = { renderer: 'maya', selection: { kind: 'user', reference: 'x' } }; assert.match(mode.check(w).join(), /Unsupported PRODUCTION.previz.renderer/);
@@ -422,7 +422,8 @@ test('the previz renderer and the video model are HITL choices recorded before a
     previz: { renderer: 'threejs', clip: 'previz/s1.mp4', firstFrame: 'previz/s1-f0001.png', sha256: 'e'.repeat(64), fps: 24, seconds: 5, camera: { movement: 'static' } } });
   mini.SCENES[0].visual.video.prompt = assemble(mini, 0, '/board').motionPrompt;
   assert.deepEqual(checkScene(mini.SCENES[0], { production: mini.PRODUCTION }), []);
-  assert.equal(scenePlan(mini.SCENES[0]).priceKey, 'seedance.2-0-mini-video.720p');
+  assert.doesNotMatch(mini.SCENES[0].visual.video.prompt,/Video 1|clay-model/);
+  assert.equal(scenePlan(mini.SCENES[0]).priceKey, 'seedance.2-0-mini.720p');
   // Every model the table offers has a with-video price row on the route (drift guard).
   const { PRICED } = require('../../skills/produce/references/seedance-route.js');
   for (const [m, spec] of Object.entries(mode.VIDEO_MODELS)) for (const res of spec.resolutions)
@@ -435,7 +436,7 @@ test('the previz renderer and the video model are HITL choices recorded before a
   assert.ok(table.rows.every(row => !row.error), JSON.stringify(table.rows));
   const rows = Object.fromEntries(table.rows.map(x => [x.model + '@' + x.resolution, x]));
   assert.ok(rows['dreamina-seedance-2-0-260128@1080p'].firstPassUsd > rows['dreamina-seedance-2-0-mini-260615@720p'].firstPassUsd);
-  assert.equal(rows['dreamina-seedance-2-0-260128@1080p'].firstPassUsd, +(3 * 10 * 0.228).toFixed(2));
+  assert.equal(rows['dreamina-seedance-2-0-260128@1080p'].firstPassUsd, +(3 * 5 * 0.374).toFixed(2));
   assert.match(text(table), /Seedance 2\.0 mini 720p/);
   assert.match(text(options(host)), /videoProvider host/);
   // No mode yet → a clear error, not a TypeError; a hybrid board with no cut yet is marked provisional (review M7).
@@ -483,7 +484,7 @@ test('three 2.5 hook cuts can mix with 2.0 mini body cuts and retain per-cut pri
     assert.deepEqual(checkScene(win.SCENES[i], { production: win.PRODUCTION }), []);
     const plan = scenePlan(win.SCENES[i]);
     assert.equal(plan.tool, 'seedance_reference');
-    assert.equal(plan.priceKey, i < 3 ? 'seedance.2-5-video.1080p' : 'seedance.2-0-mini-video.720p');
+    assert.equal(plan.priceKey, i < 3 ? 'seedance.2-5.1080p' : 'seedance.2-0-mini.720p');
   }
   approve(win);
   assert.deepEqual(mode.check(win, { requireApproval: true }), []);

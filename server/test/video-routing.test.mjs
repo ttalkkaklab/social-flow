@@ -5668,6 +5668,12 @@ test('the same authored names take picture and audio tags on the H3 reference la
  const reordered = planVideo(options);
  assert.match(reordered.args.prompt,/Follow <Video 2>. Match <Audio 2>/);
  assert.equal(reordered.args.referenceVideoPaths[1],motion);
+ const originalDoc=f.board.SB_DOC;
+ f.board.SB_DOC={...originalDoc,stagingAnimatics:{1:{clip:'animatic/old.mp4',sha256:reordered.inputs[motion]}}};
+ f.save();
+ assert.throws(()=>planVideo(options,false),/previz_local_only/);
+ f.board.SB_DOC=originalDoc;
+ f.save();
  for (const direction of ['Track {dolly.motion} and its {motion-with-audio.soundtrack}.',
    'Track {dolly.motion} and  its {motion-with-audio.soundtrack}.',
    'Track {motion-with-audio.soundtrack} AND ITS {dolly.motion}.']) {
@@ -6846,6 +6852,8 @@ test('a Blender pullback carries one, two, then three people into the marked pic
       videoDesign:{action:'Three friends stay in place as the camera reveals them.'}}};
   card.visual.guideFrames=shotComposition().guides(card).map((g,i)=>({...g,cameraAnchor:['start','via','end'][i],
     visibleSubjects:[...cast.slice(0,i+1),...(i===2?['shelf']:[])]}));
+  card.visual.guideFrames[0].imageDirection={evidence:'A crease above her brow.',focus:'her eyes',expression:{maya:'Lips pursed.'}};
+  card.visual.guideFrames[1].imageDirection={expression:{maya:'Jaw slack.'}};
   Object.assign(f.board,{FORMAT:'youtube-long-16x9',STORY:{shotVideoVersion:2,shotBoundaryVersion:1,language:'en'},
     SB_DOC:{locations:[{id:spec.id,name:'Workshop'}],characters:cast.map(id=>({id}))},SCENES:[card],STRUCTURE:{scenes:[scene]}});
   f.save();
@@ -6862,6 +6870,20 @@ test('a Blender pullback carries one, two, then three people into the marked pic
     const request=shotImageRequest({path:dir,id:card.id,frame:'start',guideFrame:i+1});
     const words=request.prompt.match(/Screen positions from left to right: [^.]+\./)?.[0];
     assert.ok(words,request.prompt);
+    if(i===0){
+      const direct=shotImageRequest({path:dir,id:card.id,frame:'start'});
+      for(const shot of [request,direct]){
+        assert.match(shot.prompt,/Lips pursed/);
+        assert.match(shot.prompt,/35 mm lens/);
+        assert.match(shot.prompt,/her eyes/);
+        assert.match(shot.prompt,/crease above her brow/);
+        assert.doesNotMatch(shot.prompt,/Jaw slack|Toni appears|Leo comes/);
+        assert.equal(shot.refs.find(ref=>ref.role==='composition').path,preview.start.path);
+      }
+    } else if(i===1) {
+      assert.match(request.prompt,/Jaw slack/);
+      assert.doesNotMatch(request.prompt,/Lips pursed|crease above her brow/);
+    }
     for(const [j,id] of cast.entries()){
       assert.equal(words.includes(id+' ('),j<=i,words);
       assert.equal(request.refs.some(r=>r.role==='character' && r.id.includes('-'+id+'-')),j<=i);

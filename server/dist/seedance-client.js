@@ -10,8 +10,7 @@ import { recordVideoSubmission, recordVideoTokens, videoEvents } from './video-e
  *   it takes no reference audio, so it cannot keep a character's voice.
  * - Text-to-Video, Image-to-Video (first frame · first+last frame), reference images,
  *   reference audio (a clip's voice timbre or dialogue content, `role: reference_audio`)
- *   and reference video (camera, blocking and motion timing from a clip such as the
- *   Blender previz, `role: reference_video`; public URL or ModelArk asset, see media-publish.ts)
+ *   and explicitly supplied footage (`role: reference_video`; public URL or ModelArk asset, see media-publish.ts)
  * - 7 aspect ratios (9:16 included) · fixed 24fps · duration 4~30s (varies per model)
  * - Generation is async — POST creates a task, GET polls it, then the mp4 is downloaded
  *
@@ -629,7 +628,7 @@ async function checkReferenceVideos(filePaths, spec, model, edit) {
             throw new Error(`Reference video ${name} is ${facts.seconds.toFixed(1)}s — ${model} accepts ${minSeconds}~${maxSeconds}s per clip.`);
         }
         if (facts.fps < minFps || facts.fps > maxFps) {
-            throw new Error(`Reference video ${name} is ${facts.fps.toFixed(3)} fps — the vendor takes ${minFps}~${maxFps} fps (render the previz at 24 or 30).`);
+            throw new Error(`Reference video ${name} is ${facts.fps.toFixed(3)} fps — the vendor takes ${minFps}~${maxFps} fps.`);
         }
         const pixels = facts.width * facts.height;
         if (pixels < minPixels || pixels > maxPixels) {

@@ -29,7 +29,7 @@ description: >
   assistant: "First I'll run an adversarial check with the content-reviewer agent."
   <commentary>A review the user asked for — collect the findings with content-reviewer; the publish skill handles the publishing authorization itself.</commentary>
   </example>
-tools: Read, Grep, Glob, Bash
+tools: [Read, Grep, Glob, Bash]
 color: red
 ---
 

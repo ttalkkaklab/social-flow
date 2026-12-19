@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { imageMarkBasis, isOpening, openingMark } from './shot-image-direction.js';
+import { routingHash } from './routing-files.js';
 import { shotComposition } from './shot-composition.js';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -77,11 +79,40 @@ function pictureBasis(card, guide, state, board) {
             state.sample = sample;
     }
     return createHash('sha256').update(JSON.stringify({ ...state,
+        ...(guide?.imageDirection ? { mark: imageMarkBasis(card, guide), extras: visual?.extras,
+            ...(isOpening(guide) ? { expression: visual?.expression, depth: shot?.depth, optics: visual?.camera, techniques: shot?.techniques } :
+                guide?.cameraAnchor === 'end' ? { landing: shot?.landing, techniques: shot?.techniques } : {}) } : {}),
         camera: shot?.cameraWork, location: shot?.location, angle: shot?.angle, size: shot?.size, azimuth: shot?.coverage?.azimuth, viewDescription: shot?.coverage?.viewDescription,
         cast: load('../../skills/storyboard/references/structure-contract.js').castOf(card),
         bystanders: bystandersOf(card), background: visual?.locationId, props: visual?.props,
         anchor: guide?.cameraAnchor, subjects: guide?.visibleSubjects, hands: guide?.visibleHands,
         regions: guide?.visibleRegions, framing: guide?.framing })).digest('hex');
+}
+export function stagedPreview(card) {
+    return card.visual?.stagingPreview;
+}
+export function stagedPictureKey(card, frame, guideFrame) {
+    if (!guideFrame)
+        return frame;
+    const mark = card.visual?.guideFrames?.[guideFrame - 1];
+    return isOpening(mark) ? 'start' : mark?.cameraAnchor === 'end' ? 'end' : 'guide-' + guideFrame;
+}
+export function stagedGuide(preview, key) {
+    return key === 'start' ? preview.start : key === 'end' ? preview.end : preview.waypoints?.[Number(key.slice(6))] ?? preview.start;
+}
+// Keep guide bytes separate from generated pixels. The reviewer attests to
+// visual quality later, against the digest of the actual video input.
+export function stagedPictureBasis(card, win, key) {
+    const row = key === 'end' ? card.visual?.guideFrames?.find(g => g.cameraAnchor === 'end') :
+        key.startsWith('guide-') ? card.visual?.guideFrames?.[Number(key.slice(6)) - 1] : undefined;
+    const scene = win.STRUCTURE?.scenes.find(s => s.no === card.scene);
+    // A scene-level move (including micro.scale) can change the opening lens
+    // even when every authored shot key and the saved guide remain unchanged.
+    const basis = row ? guideImageBasis(card, row, win) : startImageBasis(card, win.FORMAT, sceneImageDirection(win, card));
+    return routingHash({ basis, format: win.FORMAT, scene: card.scene, beat: card.pictureBeat,
+        direction: scene?.directionDefaults, location: scene?.locationId,
+        framing: card.timeline?.framing, characters: card.visual?.characterInputs,
+        selection: card.visual?.guideFrames?.map(g => g.visibleSubjects) });
 }
 export function openingImageStale(win, card, image) {
     const scene = win.STRUCTURE?.scenes.find(row => row.no === card.scene);
@@ -93,15 +124,22 @@ export function openingImageStale(win, card, image) {
 }
 export function startImageBasis(shot, format, imageContextWords) {
     const plan = shot.shot ?? {}, visual = (shot.visual ?? {});
-    return createHash('sha256').update(JSON.stringify({ format, ...(imageContextWords ? { sceneStaging: imageContextWords } : {}), size: plan.size, arrangement: plan.arrangement, cutRole: plan.cutRole, angle: plan.angle, azimuth: plan.coverage?.azimuth, viewDescription: plan.coverage?.viewDescription,
+    const start = openingMark(shot);
+    // Only a new mark opts into instant-specific hashing. Existing boards already have intent keys.
+    const owned = !!start?.imageDirection && !!shot.moments?.length;
+    return createHash('sha256').update(JSON.stringify({ format,
+        ...(start?.imageDirection ? { mark: imageMarkBasis(shot), cameraWork: plan.cameraWork, feel: plan.feel, info: plan.info } : {}), ...(imageContextWords ? { sceneStaging: imageContextWords } : {}), size: plan.size, arrangement: plan.arrangement, cutRole: plan.cutRole, angle: plan.angle, azimuth: plan.coverage?.azimuth, viewDescription: plan.coverage?.viewDescription,
         space: plan.space, composition: plan.composition, eyeline: plan.eyeline, depth: plan.depth,
         techniques: plan.techniques, render: plan.render, camera: visual.camera,
         cast: load('../../skills/storyboard/references/structure-contract.js').castOf(shot), location: visual.locationId, locationBinding: plan.location, props: visual.props,
         // Joined only when set, so a basis recorded before they existed still matches.
         ...(bystandersOf(shot).length ? { bystanders: bystandersOf(shot) } : {}), ...(visual.extras ? { extras: visual.extras } : {}),
-        action: visual.action, videoDesign: plan.videoDesign, ...(visual.expression ? { expression: visual.expression } : {}),
-        performance: productionEvents(shot.performance),
-        acting: shot.narration?.map(line => line.acting?.visual),
+        ...(owned ? { instant: shot.moments?.[0]?.visible, before: plan.videoDesign?.before } : { action: visual.action, videoDesign: plan.videoDesign }),
+        ...(visual.expression ? { expression: visual.expression } : {}),
+        ...(owned ? {} : {
+            performance: productionEvents(shot.performance),
+            acting: shot.narration?.map(line => line.acting?.visual),
+        }),
     })).digest('hex');
 }
 export function imageFramingStatus(shot, win, boardDir) {

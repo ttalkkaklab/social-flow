@@ -236,6 +236,15 @@ def render_previz(actors, stage):
             crop = mark['framing']
             focuses.append({'id': crop['subjectId'], 'crop': crop, 'bodySpan': crop['bodySpan'],
                             'fullBody': crop['size'] in ('fs','ls','ws','els')})
+    def inspect_frame(frame):
+        if frame == 1:
+            for focus in job.get('openingSubjects', []):
+                stage.check_subject(focus, actors, job, 'opening')
+        for focus in guides_at.get(frame, []):
+            stage.check_subject(focus, actors, job, 'guide frame '+str(frame))
+        if frame in marks:
+            stage.observe(actors, frame, [i for i, at in waypoints.items() if at == frame])
+
     # Sample the target point each frame so gaze and camera aiming share the path.
     for frame in range(1, scene.frame_end + 1):
         scene.frame_set(frame)
@@ -268,26 +277,27 @@ def render_previz(actors, stage):
         place_actors(actors, current, end_state if t == 1 else start_state)
         if staging:
             stage.apply(actors, t, current, frame)
-            if frame == 1:
-                for focus in job.get('openingSubjects', []):
-                    stage.check_subject(focus, actors, job, 'opening')
-            for focus in guides_at.get(frame, []):
-                stage.check_subject(focus, actors, job, 'guide frame '+str(frame))
-        if staging and frame in marks:
-            stage.observe(actors, frame, [i for i, at in waypoints.items() if at == frame])
+            if not job.get('portraitFit'):
+                inspect_frame(frame)
         for root, head in actors.values():
             for data_path in ['location', 'rotation_euler']:
                 root.keyframe_insert(data_path=data_path, frame=frame)
             head.keyframe_insert(data_path='rotation_quaternion', frame=frame)
     linear_keys()
     if staging:
+        if job.get('portraitFit'):
+            stage.fit_portrait(actors, job['portraitFit'])
+            for frame in sorted(marks | set(guides_at)):
+                scene.frame_set(frame)
+                stage.select_pose((frame-1) / max(1, scene.frame_end-1))
+                inspect_frame(frame)
         stage.report(out)
     scene['locationFingerprint'] = job['fingerprint']
     scene.frame_set(1)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, 'previz.blend'))
     ims = scene.render.image_settings
-    # A held camera is read from its stills. The clip is rendered for a camera move or a motion reference.
-    if job.get('clip', True):
+    # Only explicit requests for local playback enable a movie.
+    if job.get('clip', False):
         if hasattr(ims, 'media_type'):
             ims.media_type = 'VIDEO'
         ims.file_format = 'FFMPEG'
