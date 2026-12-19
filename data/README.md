@@ -17,7 +17,10 @@ data/
     ├── index.html                   # generated offline library home
     ├── storyboards/                 # generated review views, not production inputs
     │   ├── index.html               # all episodes
+    │   ├── novels/                  # Storyboard submenu — generated offline novel catalog & reader
     │   └── <topic>/index.html       # same renderer, relative links to canonical episode data
+    ├── novels/                      # compiled channel novels (never served raw over /files/)
+    │   └── <book slug>/             #   book.json · bible.md · chapters/ · cover/ · dist/<release-id>/ · publish-log.md
     ├── profile.md                   # channel profile (tone·voice·theme·platform SoT)
     ├── assets/                      # channel-shared assets — only what two or more episodes reuse
     │   ├── catalog.md               #   kind+id → path (resolve-asset.py reads this)
