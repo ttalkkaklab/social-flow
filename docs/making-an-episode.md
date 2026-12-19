@@ -1,8 +1,16 @@
 # Making an episode
 
-This walkthrough continues [Window Light](getting-started.md). Use the same channel (`field-notes`) and episode (`window-light`) to resume. In Claude Code you can run the commands below. In Codex ask for the same result in ordinary language.
+This walkthrough continues [Window Light](getting-started.md). Use the same channel (`field-notes`) and episode (`window-light`) to resume. Both hosts accept the requests in plain language. The slash commands are for Claude Code.
+
+Plan the whole episode first. Once you have a storyboard, [review one cycle at a time](#review-one-cycle-at-a-time).
 
 ## From synopsis to story
+
+If you want options before committing to the first idea, ask for three different endings or three entirely different stories.
+
+> Pitch three short synopses for episode 1 of field-notes. Show what the potter wants, what gets in the way, what they choose and what changes. Include each ending and wait for my pick.
+
+Choose a synopsis and ask for the character sheets and full story. For example, if you chose the second pitch, say “Use synopsis 2 for window-light. Complete the character sheets, write the actions and dialogue, and list the locations and props. Ask before spending credits or uploading files.” If you already have a selected synopsis, you can expand it directly.
 
 ```text
 /social-flow:story field-notes window-light — Expand the selected synopsis.
@@ -25,13 +33,33 @@ New generated boards use shot-video version 2. A scene describes a place, time a
 
 To check a term, try `/social-flow:glossary match cut`. For a single prompt, ask `/social-flow:prompt field-notes window-light — Draft the first shot’s video prompt only.` The shot composition preview (`shot_composition_preview`) helps the director check how the action fits in one camera run before committing the shots.
 
+## Review one cycle at a time
+
+Open the **Storyboard** tab and expand **Cycle 01**. Follow the shot links beside each step. Can you tell why the potter moves the cup just from what you see and hear? If the answer is only in the notes, fix the shots before generating images.
+
+**Revise the plan.** Describe what you missed and where. For example, if the move seems arbitrary, try this request.
+
+> In cycle 1, show the reflection moving across the glaze as the potter tilts the cup. Let the potter notice the softer light by the window before moving. Show me the revised shots first.
+
+**Review the pictures.** After approving the board, prepare the background and prop sheets. Reuse them across cycles. For [Google Flow](shot-production.md#google-flow), register everyone who appears on screen in the episode before starting any shot work.
+
+> Show me the studio from both directions and the cup's prop sheet. Then generate only this cycle's shot images. Check which hand holds the cup, where the handle points and which side the light comes from. Stop before video.
+
+**Watch the takes.** Check the references, exact dialogue, delivery and price for the listed shots. Once you approve the plan, request video for those shots only. Play the clips with sound and [choose a take](shot-production.md#check-the-take-against-the-edit) for each shot.
+
+**Check the transition.** Use **Next cycle** on the board or ask in the same conversation.
+
+> Show me the next cycle. Compare its opening with the last frame and sound of the previous cycle's selected take. What did the potter just learn, and how does that explain the next action? Flag any mismatch before making new images.
+
+Repeat the picture and video reviews for each cycle. After the last one, ask to assemble the selected takes and [play the finished episode](#find-the-files) before publishing.
+
 ## Produce and review
 
 ```text
 /social-flow:produce field-notes window-light
 ```
 
-Production starts from an approved board. The assistant prepares prop and location sheets, then the shot images. An independent camera check covers the current scene before prompt writing. Inspect the prompt, references, sound and estimate before approving video. You can ask for one prompt or one shot at a time. [Rendering and choosing a take](shot-production.md)
+Use this command for the whole approved board. To work on a smaller selection, name the cycle or shot IDs in your request. The assistant prepares prop and location sheets, then the shot images. An independent camera check covers the current scene before prompt writing. Inspect the prompt, references, sound and estimate before approving video. [Rendering and choosing a take](shot-production.md)
 
 For every spoken line, give the video model the speaker, exact words and delivery. This includes off-camera dialogue, narration and inner thoughts. Check that only the visible speaker moves their lips. A revised line requires a new take with native audio. Keep the original until you select the replacement.
 

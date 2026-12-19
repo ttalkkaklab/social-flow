@@ -52,15 +52,50 @@ Episode authoring needs a host that can start fresh writer, director and prompt 
 
 ## Quickstart
 
-Try a short called **Window Light**. Use these requests one at a time in either host. Claude Code also accepts the commands in the table below.
+**Plan the whole episode, then make one story cycle at a time.** A cycle follows a character from a goal to a decision and its result. It can span several shots. For example, a potter wants to show the pattern on a cup. Tilting it fails to clear the glare, so the potter moves it into softer light. Now we can see the pattern.
+
+Try these requests one at a time in Claude Code or Codex. Replace the potter and cup with your own idea, or let Social Flow suggest the subject.
+
+**Set up once** in the folder you opened during [installation](#install).
 
 > Set up this folder as a Social Flow project for the channel field-notes. Make English portrait explainers. Leave publishing accounts disconnected. Use native video speech and no new music. Ask me for the remaining choices and show the project status.
 
 Wait for `ready`. Setup saves workspace defaults in `.social-flow/models.json` and the channel profile in `data/field-notes/profile.md`. You can change the defaults later without rewriting existing episodes.
 
-> For field-notes, draft the synopsis of window-light. A potter moves a cup out of direct sunlight so the viewer can see the glaze. Stop at the synopsis. Do not generate media.
+### Plan your first episode
 
-Read the ending. Can you see what changed on the cup? Once the story works, ask for the next step.
+**1. Ask for three story ideas.**
+
+> For field-notes, pitch three different stories about a potter and a cup for episode 1, window-light. Give me a short synopsis of each, including the ending. Stop there. No images or video yet.
+
+**2. Pick a story and prepare the cast.** Replace “2” with your choice. Character images and voice samples may cost credits. Check the [requirements](#requirements) before continuing.
+
+> I choose synopsis 2. Complete the character sheets for this episode, reusing any existing characters. Write the full story with actions and exact dialogue. List the locations and props. Ask before uploading files or spending credits.
+
+**3. Review the episode outline and the first cycle.**
+
+> Storyboard the whole episode. Give me a one-line summary of each cycle, then show me cycle 1 shot by shot. Include the acting, dialogue, camera work and what viewers should feel and learn. Stop before generating shot images.
+
+### Make one cycle at a time
+
+**4. Revise the shots and check the images.** Give specific feedback, such as “Let us see the glare before the potter moves the cup.” Once the [storyboard](#local-storyboards) looks right, ask for the pictures.
+
+> Prepare any missing background and prop sheets for the approved storyboard. Generate shot images for this cycle only and show them in order. Check that the potter, cup and room match across shots. Hold off on video.
+
+**5. Make the video once the images look right.**
+
+> For this cycle only, show me the video prompts, spoken lines and cost. Wait for my approval. Then generate the approved shots with native audio and play them in order with sound.
+
+**6. Choose which take to keep for each shot.** If there's another cycle, ask to see it.
+
+> Show me the next cycle. Does its opening match the footage we just chose? Check the action, dialogue and prop positions. Show me the plan before generating anything.
+
+Repeat **4–6** for each remaining cycle. Reuse the sheets and [check each transition](docs/making-an-episode.md#review-one-cycle-at-a-time). After the last cycle, ask for the finished video.
+
+> Assemble the selected takes, check the edits and sound, and show me the finished episode for review. Do not publish it.
+
+<details>
+<summary>Claude Code slash commands for individual tasks</summary>
 
 | In Claude Code | What to expect |
 | --- | --- |
@@ -71,6 +106,8 @@ Read the ending. Can you see what changed on the cup? Once the story works, ask 
 | `/social-flow:prompt field-notes window-light — Draft the video prompt for the first shot only.` | Review the camera, ordered references and sound before a render. |
 | `/social-flow:produce field-notes window-light` | Build from the approved board. Check the proposed shots and costs before authorizing generation. |
 | `/social-flow:publish field-notes window-light youtube` | After [account setup](docs/publishing.md), review the destination, media, copy and visibility. YouTube uploads start private. |
+
+</details>
 
 **Stop wherever you like.** To run planning and production together, request [autoproduce](skills/autoproduce/SKILL.md) with a complete project and explicit spending limits. Publishing needs its own authorization or an approved standing plan.
 

@@ -55,6 +55,10 @@
 <td><a href="#making-an-episode">Making an episode</a></td>
 </tr>
 <tr>
+<td>Revise the shots, check the images and watch the video before moving on</td>
+<td><a href="#making-an-episode-review-one-cycle-at-a-time">Review one cycle at a time</a></td>
+</tr>
+<tr>
 <td>Render a shot in Google Flow or use a selected model such as Meta Muse Video 2</td>
 <td><a href="#shot-production">Rendering and choosing a take</a></td>
 </tr>
@@ -215,6 +219,10 @@ claude --plugin-dir &quot;$HOME/src/social-flow&quot;
 <td><code>META_MODEL_API_KEY</code> and optional <code>META_MODEL_BASE_URL</code> (default <code>https://api.meta.ai/v1</code>). <a href="#video-models-meta-muse-video-2">Supported operations</a></td>
 </tr>
 <tr>
+<td>Alibaba HappyWan &amp; Kuaishou Kling 4.0 / 4.5 (fal.ai)</td>
+<td><code>FAL_KEY</code> and optional <code>FAL_QUEUE_BASE_URL</code> (<code>https://queue.fal.run</code>) / <code>FAL_REST_BASE_URL</code> (<code>https://rest.fal.ai</code>). <a href="https://github.com/ttalkkaklab/social-flow/blob/main/docs/blueprints/011-hosted-video-muse-kling-wan/blueprint.md">Blueprint</a></td>
+</tr>
+<tr>
 <td>Gemini images and Omni video</td>
 <td><code>GEMINI_API_KEY</code> or <code>GOOGLE_API_KEY</code></td>
 </tr>
@@ -264,6 +272,7 @@ chmod 600 ~/.config/social-flow/.env
 <p>Use one <code>NAME=value</code> line per setting. For example, fill in only the services you use in the private file.</p>
 <pre><code class="language-text">ELEVENLABS_API_KEY=
 META_MODEL_API_KEY=
+FAL_KEY=
 OPENAI_API_KEY=
 </code></pre>
 <p>Check which names your host forwards in <a href="https://github.com/ttalkkaklab/social-flow/blob/main/codex.mcp.json">Codex</a> or <a href="https://github.com/ttalkkaklab/social-flow/blob/main/.mcp.json">Claude Code</a>. For keys outside that list, such as <code>MINIMAX_API_KEY</code> and <code>HEYGEN_API_KEY</code>, use the private file. Set <code>SNS_TOKEN_DIR</code> in the host environment if you move that file. The server needs the directory before reading its contents. The repository's older environment template includes retired providers. Use this chapter for current settings. New requests through legacy music adapters return <code>ace_music_required</code>.</p>
@@ -278,8 +287,14 @@ OPENAI_API_KEY=
 <p>For assembly, install FFmpeg (including FFprobe), Python 3 and Google Chrome for headless capture. Install Blender for the directed storyboard preview. Local transcription and local image or video models have their own runtime requirements. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/README.md#requirements">Requirements</a> · <a href="#mlx-ltx-2.5">Local LTX runbook</a></p>
 </article>
 <article id="making-an-episode"><h1>Making an episode</h1>
-<p>This walkthrough continues <a href="#getting-started">Window Light</a>. Use the same channel (<code>field-notes</code>) and episode (<code>window-light</code>) to resume. In Claude Code you can run the commands below. In Codex ask for the same result in ordinary language.</p>
+<p>This walkthrough continues <a href="#getting-started">Window Light</a>. Use the same channel (<code>field-notes</code>) and episode (<code>window-light</code>) to resume. Both hosts accept the requests in plain language. The slash commands are for Claude Code.</p>
+<p>Plan the whole episode first. Once you have a storyboard, <a href="#making-an-episode-review-one-cycle-at-a-time">review one cycle at a time</a>.</p>
 <h2 id="making-an-episode-from-synopsis-to-story">From synopsis to story</h2>
+<p>If you want options before committing to the first idea, ask for three different endings or three entirely different stories.</p>
+<blockquote>
+<p>Pitch three short synopses for episode 1 of field-notes. Show what the potter wants, what gets in the way, what they choose and what changes. Include each ending and wait for my pick.</p>
+</blockquote>
+<p>Choose a synopsis and ask for the character sheets and full story. For example, if you chose the second pitch, say “Use synopsis 2 for window-light. Complete the character sheets, write the actions and dialogue, and list the locations and props. Ask before spending credits or uploading files.” If you already have a selected synopsis, you can expand it directly.</p>
 <pre><code class="language-text">/social-flow:story field-notes window-light — Expand the selected synopsis.
 </code></pre>
 <p>The writer starts with what the character lacks, wants, faces, chooses and changes. Read the detailed story in viewing order. Look for a visible reason to move the cup and a final view that proves the difference. The independent reader checks whether the actions and dialogue support those choices. You can stop here.</p>
@@ -294,10 +309,26 @@ OPENAI_API_KEY=
 </ol>
 <p>New generated boards use shot-video version 2. A scene describes a place, time and event. A shot holds one continuous camera run up to 14 seconds, including replies or a reframe that stays in the same view. The opening image and ordered guides show what changes. A story cycle can span several shots. Model calls follow the saved shot or group boundaries.</p>
 <p>To check a term, try <code>/social-flow:glossary match cut</code>. For a single prompt, ask <code>/social-flow:prompt field-notes window-light — Draft the first shot’s video prompt only.</code> The shot composition preview (<code>shot_composition_preview</code>) helps the director check how the action fits in one camera run before committing the shots.</p>
+<h2 id="making-an-episode-review-one-cycle-at-a-time">Review one cycle at a time</h2>
+<p>Open the <strong>Storyboard</strong> tab and expand <strong>Cycle 01</strong>. Follow the shot links beside each step. Can you tell why the potter moves the cup just from what you see and hear? If the answer is only in the notes, fix the shots before generating images.</p>
+<p><strong>Revise the plan.</strong> Describe what you missed and where. For example, if the move seems arbitrary, try this request.</p>
+<blockquote>
+<p>In cycle 1, show the reflection moving across the glaze as the potter tilts the cup. Let the potter notice the softer light by the window before moving. Show me the revised shots first.</p>
+</blockquote>
+<p><strong>Review the pictures.</strong> After approving the board, prepare the background and prop sheets. Reuse them across cycles. For <a href="#shot-production-google-flow">Google Flow</a>, register everyone who appears on screen in the episode before starting any shot work.</p>
+<blockquote>
+<p>Show me the studio from both directions and the cup's prop sheet. Then generate only this cycle's shot images. Check which hand holds the cup, where the handle points and which side the light comes from. Stop before video.</p>
+</blockquote>
+<p><strong>Watch the takes.</strong> Check the references, exact dialogue, delivery and price for the listed shots. Once you approve the plan, request video for those shots only. Play the clips with sound and <a href="#shot-production-check-the-take-against-the-edit">choose a take</a> for each shot.</p>
+<p><strong>Check the transition.</strong> Use <strong>Next cycle</strong> on the board or ask in the same conversation.</p>
+<blockquote>
+<p>Show me the next cycle. Compare its opening with the last frame and sound of the previous cycle's selected take. What did the potter just learn, and how does that explain the next action? Flag any mismatch before making new images.</p>
+</blockquote>
+<p>Repeat the picture and video reviews for each cycle. After the last one, ask to assemble the selected takes and <a href="#making-an-episode-find-the-files">play the finished episode</a> before publishing.</p>
 <h2 id="making-an-episode-produce-and-review">Produce and review</h2>
 <pre><code class="language-text">/social-flow:produce field-notes window-light
 </code></pre>
-<p>Production starts from an approved board. The assistant prepares prop and location sheets, then the shot images. An independent camera check covers the current scene before prompt writing. Inspect the prompt, references, sound and estimate before approving video. You can ask for one prompt or one shot at a time. <a href="#shot-production">Rendering and choosing a take</a></p>
+<p>Use this command for the whole approved board. To work on a smaller selection, name the cycle or shot IDs in your request. The assistant prepares prop and location sheets, then the shot images. An independent camera check covers the current scene before prompt writing. Inspect the prompt, references, sound and estimate before approving video. <a href="#shot-production">Rendering and choosing a take</a></p>
 <p>For every spoken line, give the video model the speaker, exact words and delivery. This includes off-camera dialogue, narration and inner thoughts. Check that only the visible speaker moves their lips. A revised line requires a new take with native audio. Keep the original until you select the replacement.</p>
 <h2 id="making-an-episode-score-the-edit">Score the edit</h2>
 <blockquote>
@@ -696,6 +727,22 @@ operation and the plugin does not expose it; "—" means the vendor does not off
 <td><code>muse_extend</code></td>
 </tr>
 <tr>
+<td><a href="https://github.com/ttalkkaklab/social-flow/blob/main/docs/blueprints/011-hosted-video-muse-kling-wan/blueprint.md"><code>wan</code></a></td>
+<td><code>wan_text2video</code></td>
+<td><code>wan_img2video</code></td>
+<td>—</td>
+<td><code>wan_reference</code></td>
+<td><code>wan_extend</code> · <code>wan_edit</code> (non-speaking/standalone)</td>
+</tr>
+<tr>
+<td><a href="https://github.com/ttalkkaklab/social-flow/blob/main/docs/blueprints/011-hosted-video-muse-kling-wan/blueprint.md"><code>kling</code></a></td>
+<td><code>kling_text2video</code></td>
+<td><code>kling_img2video</code></td>
+<td>—</td>
+<td><code>kling_reference</code> (<code>kling-4.0</code> + <code>kling_voice_register</code>)</td>
+<td><code>kling_draft_upgrade</code> (<code>kling-4.5-preview</code>)</td>
+</tr>
+<tr>
 <td><a href="#video-models-legacy-astra-self-hosted-ltx-server"><code>astra</code></a> (legacy)</td>
 <td><code>astra_text2video</code></td>
 <td><code>astra_img2video</code></td>
@@ -743,6 +790,8 @@ operation and the plugin does not expose it; "—" means the vendor does not off
 </tbody>
 </table></div>
 <p>Muse generates audio. Specify silence or no music where needed. Keep the voice reference distinct from the exact line the model should perform. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/generate-cut-videos/references/prompt-muse.md">Prompt examples</a></p>
+<h2 id="video-models-alibaba-happywan-and-kuaishou-kling-40-45-falai">Alibaba HappyWan and Kuaishou Kling 4.0 / 4.5 (fal.ai)</h2>
+<p>HappyWan (<code>engine: "wan"</code>, <code>happywan</code>) and Kling (<code>engine: "kling"</code>, <code>kling-4.0</code>, <code>kling-4.5-preview</code>) run over the fal.ai Queue API (<code>FAL_KEY</code>). Both render native speech in <code>reference</code> mode (Kling 4.0 registers solo speaker voices once through <code>kling_voice_register</code>; <code>kling-4.5-preview</code> is text/image only). <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/generate-cut-videos/references/prompt-wan.md">HappyWan prompt guide</a> · <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/generate-cut-videos/references/prompt-kling.md">Kling prompt guide</a> · <a href="https://github.com/ttalkkaklab/social-flow/blob/main/docs/blueprints/011-hosted-video-muse-kling-wan/blueprint.md">Blueprint</a></p>
 <h2 id="video-models-character-consistency-at-a-glance">Character consistency at a glance</h2>
 <p>How each reference lane carries a character. Counts are per request. "Prompt" means the vendor has no
 field that ties a picture or a voice to a person; the prompt text does it.</p>
@@ -918,6 +967,32 @@ field that ties a picture or a voice to a person; the prompt text does it.</p>
 <td>10–12 s recommended (model uses first 30 s)</td>
 <td>opening guide counts toward 20 (prompt-guided, not pixel-locked)</td>
 <td><code>@ImageN</code>, <code>@VideoN</code>, <code>@AudioN</code>; <code>the previous video</code> for <code>previous_video</code></td>
+</tr>
+<tr>
+<td><code>wan_reference</code> / <code>wan_edit</code></td>
+<td>50</td>
+<td>10 (<code>wan_edit</code>: <code>Video 1</code> source + 9 extra, ≤ 45 s combined)</td>
+<td>10 (WAV/MP3 ≤ 15 MB, ≤ 45 s combined; <code>wan_edit</code> standalone only)</td>
+<td>70</td>
+<td>indexed (<code>Image N</code>)</td>
+<td>prompt (<code>Audio N</code>)</td>
+<td>10</td>
+<td>2–45 s per clip (≤ 45 s total)</td>
+<td>opening guide counts toward 50; <code>wan_edit</code> anchors on <code>Video 1</code></td>
+<td><code>Image 1..50</code>, <code>Video 1..10</code>, <code>Audio 1..10</code></td>
+</tr>
+<tr>
+<td><code>kling_reference</code> (<code>kling-4.0</code>)</td>
+<td>10 frames+refs (<code>start</code> + ≤ 8 <code>middle</code> + <code>end</code> + <code>image_urls</code>) + 7 Elements (frontal + ≤ 3 ref views each)</td>
+<td>5 (<code>video_urls</code>) + ≤ 3 video Elements (≤ 30 s combined)</td>
+<td>3 pre-registered <code>voice_id</code>s (Element <code>voice_id</code> + <code>voice_ids</code>)</td>
+<td>—</td>
+<td><code>@Element1..7</code> and <code>@Image1..10</code></td>
+<td>Element <code>voice_id</code> or <code>@Voice1..3</code> (<code>kling_voice_register</code>)</td>
+<td>3</td>
+<td>5–30 s solo sample (registered via <code>kling_voice_register</code>)</td>
+<td>pinned <code>start_image_url</code>, optional <code>middle_image_urls</code> (≤ 8) and <code>end_image_url</code></td>
+<td><code>@Element1..7</code>, <code>@Image1..10</code>, <code>@Video1..5</code>, <code>@Voice1..3</code></td>
 </tr>
 <tr>
 <td><code>astra_ic_lora</code> ingredients (legacy)</td>
