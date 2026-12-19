@@ -5,26 +5,25 @@ body:
   - type: markdown
     attributes:
       value: |
-        Most setup problems come down to one of three things: a missing local
-        dependency (ffmpeg, whisper.cpp, mflux), a key that isn't in the shell the
-        session was started from, or a credential-gated tool that isn't listed yet.
-        The fields below cover all three, so filling them in usually gets an answer
-        in one round instead of three.
+        Try `project_manage` with action `options` in a fresh session. Mention
+        whether the two formats appear. For missing tools, include the active
+        tool profile and the affected provider. Remove private paths and account
+        identifiers from any output you share.
 
   - type: input
     id: version
     attributes:
       label: Plugin version
-      description: The `version` in `.claude-plugin/plugin.json`
-      placeholder: "0.24.0"
+      description: Use the installed plugin version or MCP server version.
+      placeholder: "x.y.z"
     validations:
       required: true
 
   - type: input
     id: environment
     attributes:
-      label: OS and Claude Code version
-      placeholder: "macOS 15.2 (Apple Silicon) · Claude Code 2.1.4"
+      label: Operating system, host and host version
+      placeholder: "macOS on Apple Silicon, Codex CLI or Claude Code, version and install method"
     validations:
       required: true
 
@@ -34,8 +33,10 @@ body:
       label: Where it goes wrong
       options:
         - Installing the plugin / loading the marketplace
-        - MCP tools missing from /mcp
+        - MCP connection or tool discovery
         - A skill (channel, storyboard, produce, publish, grow-*, setup-*)
+        - Google Flow project, registration or download
+        - Video plan, generation or take selection
         - Video build (ffmpeg / capture)
         - Publishing to a platform
         - Something else
@@ -54,13 +55,15 @@ body:
   - type: checkboxes
     id: keys
     attributes:
-      label: Which keys are set in the shell you started Claude Code from
+      label: Which credentials can the running MCP server see?
       description: |
-        Names only — **never paste key values.** A session carries the environment it
-        was started with, so a key exported after launch isn't visible to it.
+        Select names only. Never paste key values. Check `capability_status` in the affected session.
       options:
         - label: OPENAI_API_KEY
         - label: GEMINI_API_KEY (or GOOGLE_API_KEY)
+        - label: ELEVENLABS_API_KEY
+        - label: META_MODEL_API_KEY
+        - label: ASTRA_GENAI_API_KEY or a media-specific gateway key
         - label: ARK_API_KEY
         - label: SERPAPI_API_KEY
         - label: NAVER_CLIENT_ID / NAVER_CLIENT_SECRET
@@ -70,10 +73,9 @@ body:
   - type: textarea
     id: account_check
     attributes:
-      label: Output of sns_account_check (only if this is about publishing)
+      label: Redacted account status (publishing issues only)
       description: |
-        It reports token status without printing token values, so its output is safe
-        to paste. Skip this field if your issue isn't about publishing.
+        Summarize the result of `sns_account_check`. Omit handles, account IDs, tokens and local paths.
       render: shell
 
   - type: checkboxes

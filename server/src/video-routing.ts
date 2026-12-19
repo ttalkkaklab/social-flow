@@ -2480,7 +2480,8 @@ function buildVideoPlan(input: PlanInput, {context, tool, sceneTool}: ReturnType
     const sceneCast = new Map((voice.voiceContinuity?.speakers ?? []).map(person => [person.speaker,person.name]));
     for (const id of [...(scene?.openingPositions ?? []).map(row => row.character), ...cast.map(person => person.character)])
       if (!sceneCast.has(id)) sceneCast.set(id,names[id] || id);
-    assertSceneDialogue(scenePromptTemplate(validationText(resolved.body), promptSlots, '', script).promptTemplate, lines.filter(line => line.delivery !== 'voiceover'),
+    assertSceneDialogue(scenePromptTemplate(validationText(resolved.body), promptSlots, '', script).promptTemplate,
+      museNativeAll ? lines : lines.filter(line => line.delivery !== 'voiceover'),
       Array.from(sceneCast,([speaker,name]) => ({speaker,name})), scenePromptTemplate(validationText(composed),promptSlots,'',script).promptTemplate,
       ['reference_voice','model_generated'].includes(voice.voiceContinuity?.strategy ?? ''), false, shotComposition().composed(context.board));
     promptIssues = resolved.issues;
@@ -3681,6 +3682,8 @@ export async function videoStatus(raw: unknown): Promise<Record<string, unknown>
         : undefined;
       const output = observed.state === 'done' ? await saveVendorOutput(observed, target, job.providerId, verifier) : null;
       if (output && !output.success) return { ...await videoStatus({episode, requestId}), recovery: output.error };
+      if (output?.success && muse && plan.musePrepared)
+        output.meta = {...output.meta, promptSha256:plan.musePrepared.promptSha256};
       const durationError = output && await adaptiveSeedanceOutputError(plan);
       if (output && !durationError) recordVoiceCheck(plan);
       videoTransaction(episode, current => {

@@ -2,8 +2,8 @@
   "manifest_version": "0.3",
   "name": "social-flow",
   "display_name": "Social Flow",
-  "version": "0.136.4",
-  "description": "The social-flow MCP tools for the Claude Desktop chat \u2014 research search, image, video, voice and music generation, and SNS publishing. A desktop extension carries no skills; the full pipeline installs as a plugin in Cowork.",
+  "version": "0.136.5",
+  "description": "Social Flow tools for Claude Desktop chat. Manage channels, plan storyboards, inspect media and publish approved posts. Install the Cowork plugin for the guided workflows.",
   "author": {
     "name": "Zeans",
     "email": "ttalkkakman@gmail.com",
@@ -20,7 +20,11 @@
     "youtube",
     "video",
     "tts",
-    "publishing"
+    "publishing",
+    "tiktok",
+    "long-form-video",
+    "storyboard",
+    "mcp"
   ],
   "server": {
     "type": "node",
@@ -48,13 +52,13 @@
     "openai_api_key": {
       "type": "string",
       "title": "OpenAI API key",
-      "description": "gpt_image_* \u2014 covers and any frame with text on it. Empty keeps the on-device image engine.",
+      "description": "GPT Image 2 for images that need readable text.",
       "sensitive": true
     },
     "gemini_api_key": {
       "type": "string",
       "title": "Gemini API key",
-      "description": "Gemini narration and music.",
+      "description": "Gemini image and Omni video adapters.",
       "sensitive": true
     },
     "meta_model_api_key": {
@@ -78,7 +82,7 @@
     "sns_token_dir": {
       "type": "directory",
       "title": "Credentials directory",
-      "description": "SNS token files, plus a .env file with every other variable (README \u00a7 Environment variables). The server fills any key left empty here from that file.",
+      "description": "SNS token files, plus a .env file with every other variable (README § Environment variables). The server fills any key left empty here from that file.",
       "default": "${HOME}/.config/social-flow"
     },
     "google_cloud_project": {

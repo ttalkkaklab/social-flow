@@ -1,6 +1,6 @@
 {
   "name": "social-flow",
-  "description": "social-flow 마켓플레이스 — 채널 기반 쇼트폼·롱폼 콘텐츠 파이프라인 플러그인(내부 MCP 서버 포함)을 설치합니다.",
+  "description": "Install Social Flow for video planning, production and publishing with a bundled MCP server.",
   "owner": {
     "name": "Zeans",
     "email": "ttalkkakman@gmail.com"
@@ -8,7 +8,7 @@
   "plugins": [
     {
       "name": "social-flow",
-      "description": "채널 기반 쇼트폼·롱폼 콘텐츠 파이프라인 — data/[채널]/episodes/[주제]/storyboard 에 이미지 포함 스토리보드를 저작·승인하고, output 에 플랫폼별(Threads·Instagram·Facebook·YouTube) 텍스트·영상 콘텐츠를 제작해 HITL 승인 후 직접 게시하는 플러그인 (내부 MCP 서버: SNS 게시 + SerpApi·Naver 검색 + 공공데이터포털 수집 + 이미지·영상 생성)",
+      "description": "Plan short videos and long-form episodes with recurring characters. Review storyboards, render shots with native dialogue, score the edit and publish approved posts to YouTube, TikTok, Instagram, Facebook Pages and Threads.",
       "category": "productivity",
       "source": "./",
       "homepage": "https://github.com/ttalkkaklab/social-flow",
@@ -26,7 +26,9 @@
         "video",
         "tts",
         "publishing",
-        "mcp"
+        "mcp",
+        "tiktok",
+        "long-form-video"
       ]
     }
   ]

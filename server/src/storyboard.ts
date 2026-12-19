@@ -3069,7 +3069,7 @@ export function writeStoryMusic(args: z.infer<typeof storyMusicSchema>): ApplyRe
     let start = spot.start, end = spot.end, fadeOut = spot.fadeOutSeconds, fadeIn = spot.fadeInSeconds;
     if (spot.sync) {
       const {shotId, atSeconds, leadSeconds, releaseSeconds} = spot.sync;
-      if (!named || start || end || fadeOut !== undefined || atSeconds < leadSeconds || leadSeconds + releaseSeconds === 0)
+      if (!spot.id || spot.scenes.length !== 1 || start || end || fadeOut !== undefined || atSeconds < leadSeconds || leadSeconds + releaseSeconds === 0)
         throw new Error('story_music: sync needs a named beat and a measured instant; use explicit anchors when the entrance crosses a cut');
       start = {shotId,atSeconds:Number((atSeconds - leadSeconds).toFixed(3))};
       end = {shotId,atSeconds:Number((atSeconds + releaseSeconds).toFixed(3))};

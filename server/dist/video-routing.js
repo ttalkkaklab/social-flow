@@ -2571,7 +2571,7 @@ function buildVideoPlan(input, { context, tool, sceneTool }, persist, fitStep = 
         for (const id of [...(scene?.openingPositions ?? []).map(row => row.character), ...cast.map(person => person.character)])
             if (!sceneCast.has(id))
                 sceneCast.set(id, names[id] || id);
-        assertSceneDialogue(scenePromptTemplate(validationText(resolved.body), promptSlots, '', script).promptTemplate, lines.filter(line => line.delivery !== 'voiceover'), Array.from(sceneCast, ([speaker, name]) => ({ speaker, name })), scenePromptTemplate(validationText(composed), promptSlots, '', script).promptTemplate, ['reference_voice', 'model_generated'].includes(voice.voiceContinuity?.strategy ?? ''), false, shotComposition().composed(context.board));
+        assertSceneDialogue(scenePromptTemplate(validationText(resolved.body), promptSlots, '', script).promptTemplate, museNativeAll ? lines : lines.filter(line => line.delivery !== 'voiceover'), Array.from(sceneCast, ([speaker, name]) => ({ speaker, name })), scenePromptTemplate(validationText(composed), promptSlots, '', script).promptTemplate, ['reference_voice', 'model_generated'].includes(voice.voiceContinuity?.strategy ?? ''), false, shotComposition().composed(context.board));
         promptIssues = resolved.issues;
         // The adapter validates the author's text as it would its own, then the header is put ahead of it below.
         const roles = (imageBindings ?? []).filter(ref => ref.submitted).flatMap((ref, index) => {
@@ -3874,6 +3874,8 @@ export async function videoStatus(raw) {
             const output = observed.state === 'done' ? await saveVendorOutput(observed, target, job.providerId, verifier) : null;
             if (output && !output.success)
                 return { ...await videoStatus({ episode, requestId }), recovery: output.error };
+            if (output?.success && muse && plan.musePrepared)
+                output.meta = { ...output.meta, promptSha256: plan.musePrepared.promptSha256 };
             const durationError = output && await adaptiveSeedanceOutputError(plan);
             if (output && !durationError)
                 recordVoiceCheck(plan);

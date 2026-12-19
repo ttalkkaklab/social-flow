@@ -1,7 +1,7 @@
 {
   "name": "social-flow",
-  "version": "0.136.4",
-  "description": "Plan, produce, review, and publish channel-based social videos. Storyboard plans dialogue and stops for approval; produce builds approved episodes; autoproduce runs both unattended. Includes reusable characters, voice settings, media generation, research, and publishing tools in one bundled MCP server.",
+  "version": "0.136.5",
+  "description": "Plan short videos and long-form episodes with recurring characters. Review storyboards, render shots with native dialogue, score the edit and publish approved posts to YouTube, TikTok, Instagram, Facebook Pages and Threads.",
   "author": {
     "name": "Zeans",
     "email": "ttalkkakman@gmail.com"
@@ -21,12 +21,12 @@
     "tts",
     "veo",
     "seedance",
-    "lyria",
-    "suno",
     "music",
     "publishing",
     "opendata",
     "data.go.kr",
-    "mcp"
+    "mcp",
+    "tiktok",
+    "long-form-video"
   ]
 }

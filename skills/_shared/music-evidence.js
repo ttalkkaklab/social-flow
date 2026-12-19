@@ -75,7 +75,8 @@ function passageEvidence(board, directory, direction = channelDirection(director
             if (fs.existsSync(resolved)) {
               const proof = JSON.parse(fs.readFileSync(resolved,'utf8'));
               const item = proof.spans.find(s=>s.id===span.id);
-              if (item?.auditionId === passage.evidenceId &&
+              if (item?.auditionId === passage.evidenceId && Array.isArray(saved.clock) &&
+                  Array.isArray(item.auditionClock) && hash(item.auditionClock) === hash(saved.clock) &&
                   proof.planSha256 === digest(fs.readFileSync(path.join(work,'music-timeline.json'))) &&
                   proof.renderedClockSha256 === digest(fs.readFileSync(path.join(work,'work/edit-timeline.tsv'))))
                 passage.timing = 'rendered';
