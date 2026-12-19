@@ -35,7 +35,7 @@ To check a term, try `/social-flow:glossary match cut`. For a single prompt, ask
 
 ## Review one cycle at a time
 
-Open the **Storyboard** tab and expand **Cycle 01**. Follow the shot links beside each step. Can you tell why the potter moves the cup just from what you see and hear? If the answer is only in the notes, fix the shots before generating images.
+Open the **Storyboard** tab and find **Cycle 01**. Follow the shot links beside each step. Can you tell why the potter moves the cup just from what you see and hear? If the answer is only in the notes, fix the shots before generating images.
 
 **Revise the plan.** Describe what you missed and where. For example, if the move seems arbitrary, try this request.
 
