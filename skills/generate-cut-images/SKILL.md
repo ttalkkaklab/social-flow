@@ -33,7 +33,7 @@ Before any shot image, including edits and guide frames, obtain the current [Ble
 state as the preview. Keep the approved panels for identity, outfit and prop
 appearance. After changing the staging, refresh the preview before comparing the cut.
 
-Start each storyboard image or edit with `shot_image`. A staged opening always takes its current Blender PNG as Image 1. Use the ordered handoff even on a direct editor route. In Codex use Google Flow via Ego Lite after character registration. Verify Nano Banana, 2K, aspect and the actual references. Save the downloaded original at the reserved path. Complete `shot_image` with `usedReferenceImages` in attachment order. A generic image plan or a manually linked file cannot establish this chain.
+Start each storyboard image or edit with `shot_image`. A staged opening always takes its current Blender PNG as Image 1. Use the ordered handoff even on a direct editor route. In Codex use Google Flow via Ego Lite after character registration. Verify the selected Nano Banana model, requested tier (default 2K for Nano Banana 3), aspect and actual references. For a confirmed limit follow the [API quote and consent steps](../_shared/image-routing.md#gemini-images). Save the downloaded original at the reserved path. Complete `shot_image` with `usedReferenceImages` in attachment order. A generic image plan or a manually linked file cannot establish this chain.
 
 For portrait shots inspect both side edges on the actual image. Check that each protected figure keeps the five percent margin from the staged guide. If the picture moves a subject outside the crop, correct the image before signing the video Start.
 

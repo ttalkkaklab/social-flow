@@ -40,7 +40,7 @@ function retiredChoice(kind, choice) {
 const FIELDS = {
   video: ['engine', 'model', 'resolution', 'host', 'operation'],
   speech: ['engine', 'model'],
-  image: ['engine', 'model', 'quality', 'host'],
+  image: ['engine', 'model', 'quality', 'host', 'imageSize'],
   music: ['engine', 'model'],
 };
 
@@ -155,6 +155,11 @@ function validateModels(models, partial = false, allowRetired = false) {
     if (kind === 'image') {
       if (choice.engine === 'gemini-image' && !Object.hasOwn(require('./image-catalog.json').gemini, choice.model))
         throw new Error('Unsupported Gemini image model; consult image_catalog');
+      if (choice.imageSize !== undefined) {
+        const sizes = choice.engine === 'gemini-image' ? Object.keys(require('./image-catalog.json').gemini[choice.model].outputTokens)
+          : choice.engine === 'host' ? ['1K','2K','4K','8K'] : [];
+        if (!sizes.includes(choice.imageSize)) throw new Error('Unsupported imageSize for ' + choice.engine + ' ' + (choice.model || ''));
+      }
       if (choice.engine === 'gpt-image') {
         const catalog = require('./image-catalog.json');
         if (!catalog.gptModels.includes(choice.model)) throw new Error('Unsupported image model; consult image_catalog');

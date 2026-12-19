@@ -346,13 +346,121 @@ test('direct H3 refresh recovers the approved render after a lost reply without 
   assert.ok(!fs.existsSync(wrong.outputFile));
 });
 
+const limit = {reason:'generation_limit',evidence:'Daily generation limit reached'};
+async function approveApi(plan,reserveUsd) {
+  const input = {directory:plan.directory,planId:plan.id};
+  const response = await executeImage({...input,flowLimit:{...limit,reserveUsd}},()=>assert.fail());
+  assert.equal(response.structuredContent.status,'awaiting_api_approval');
+  return {...input,apiApproval:{quoteId:response.structuredContent.quoteId,confirmCharge:true,reference:'User approval for '+plan.requestId}};
+}
+
+test('Flow always precedes API billing, including legacy tools. Quotes bind one request and do not authorize another',async t=>{
+  const model = 'gemini-nano-banana-3';
+  const f = fixture(t,{engine:'gemini-image',model,imageSize:'4K'},{reference:'Fixture',maxUsd:1});
+  const plan=f.plan('four',{aspectRatio:'16:9'},{reserveUsd:1});
+  const summary=imagePlanSummary(plan);
+  assert.equal(summary.execution,'host_handoff');
+  assert.equal(summary.quote.reserveUsd,0);
+  assert.equal(summary.handoff.native,'2K');
+  assert.equal(summary.handoff.download,'4K');
+  assert.equal(summary.handoff.apiFallback.apiPixels,'5440x3060');
+  assert.equal(summary.handoff.apiFallback.outputUsd,0.1134);
+  assert.equal((await f.run(plan,()=>assert.fail())).structuredContent.status,'flow_handoff');
+  const legacy=await routeLegacyImage('gemini_image_text2img',{imageContext:{directory:f.dir,assetId:'cup',requestId:'cup'},prompt:'Cup'},()=>assert.fail());
+  assert.equal(legacy.structuredContent.status,'flow_handoff');
+  await assert.rejects(routeLegacyImage('gemini_image_text2img',{prompt:'Cup'},()=>assert.fail()),/context_required/);
+  const input={directory:f.dir,planId:plan.id};
+  await assert.rejects(executeImage({...input,flowLimit:{...limit,reserveUsd:0.08}},()=>assert.fail()),/quote_required/);
+  await assert.rejects(approveApi(plan,0.113401),/quote_required/);
+  const approval=await approveApi(plan,0.2);
+  await assert.rejects(executeImage({...approval,flowLimit:{...limit,reserveUsd:0.2}},()=>assert.fail()),/approval_scope/);
+  await assert.rejects(executeImage({...approval,planId:f.plan('other').id},()=>assert.fail()),/quote_mismatch/);
+  await assert.rejects(executeImage({...input,apiApproval:{...approval.apiApproval,confirmCharge:false}},()=>assert.fail()));
+  assert.equal(imageStatus({directory:f.dir,requestId:'four'}).status,'not_started');
+  fs.mkdirSync(path.dirname(plan.outputFile),{recursive:true});
+  fs.writeFileSync(plan.outputFile,png);
+  await assert.rejects(executeImage(approval,()=>assert.fail()),/output_exists/);
+});
+
+test('expired consent, changed boards and unresolved sibling jobs stop paid dispatch',async t=>{
+  const f=fixture(t,{engine:'gemini-image',model:'gemini-nano-banana-3'},{reference:'Fixture',maxUsd:1,maxConcurrent:4});
+  const old=config.geminiApiKey;
+  config.geminiApiKey='fixture';
+  t.after(()=>{config.geminiApiKey=old;});
+  const stale=await approveApi(f.plan('old'),0.2);
+  fs.appendFileSync(path.join(f.dir,'storyboard/scenes.js'),'\n// newer storyboard revision');
+  await assert.rejects(executeImage(stale,()=>assert.fail()),/image_plan_stale/);
+  const now=Date.now();
+  t.mock.timers.enable({apis:['Date'],now});
+  const expired=await approveApi(f.plan('expire'),0.2);
+  t.mock.timers.tick(16*60_000);
+  await assert.rejects(executeImage(expired,()=>assert.fail()),/image_api_quote_expired/);
+  const first=await approveApi(f.plan('first'),0.2);
+  const second=await approveApi(f.plan('second'),0.2);
+  const lost=await executeImage(first,async()=>{throw new Error('lost connection')});
+  assert.equal(lost.structuredContent.status,'submission_unknown');
+  assert.throws(()=>f.plan('third'),/image_asset_pending/);
+  await assert.rejects(executeImage(second,()=>assert.fail()),/image_asset_pending/);
+  const reconcile={directory:f.dir,action:'reconcile',requestId:'first',evidence:'Operator inspected the lost synchronous call'};
+  assert.throws(()=>imageStatus({...reconcile,retainReservation:true}),/requires_stopped/);
+  const retained=imageStatus({...reconcile,executorStopped:true,retainReservation:true});
+  assert.equal(retained.spentUsd,undefined);
+  assert.equal(retained.reserveUsd,0.2);
+  assert.equal(imageStatus({...reconcile,spentUsd:0.05}).spentUsd,0.05);
+  const episode=path.join(f.dir,'data/c/episodes/e');
+  fs.mkdirSync(episode,{recursive:true});
+  const sibling=planImage({directory:episode,assetId:'cup',requestId:'sibling',operation:'text',args:{prompt:'A cup'}});
+  const cross=await approveApi(sibling,0.2);
+  cross.apiApproval.reference=first.apiApproval.reference;
+  await assert.rejects(executeImage(cross,()=>assert.fail()),/image_api_consent_reused/);
+  second.apiApproval.reference=first.apiApproval.reference;
+  await assert.rejects(executeImage(second,()=>assert.fail()),/image_api_consent_reused/);
+});
+
+test('a Flow upscale quote pins the exact download and can only send an upscale',async t=>{
+  const model='gemini-nano-banana-3';
+  const f=fixture(t,{engine:'gemini-image',model,imageSize:'4K'});
+  const old=config.geminiApiKey;
+  config.geminiApiKey='fixture';
+  t.after(()=>{config.geminiApiKey=old;});
+  const plan=f.plan('upscale',{aspectRatio:'1:1'});
+  const original=path.join(f.dir,'original.png');
+  const make=color=>execFileSync('ffmpeg',['-y','-v','error','-f','lavfi','-i','color=c='+color+':s=2048x2048','-frames:v','1',original]);
+  make('red');
+  const base={directory:f.dir,planId:plan.id};
+  const {structuredContent:quote}=await executeImage({...base,flowLimit:{reason:'upscale_limit',upscaleSource:original,
+    evidence:'4K limit reached',reserveUsd:0.2}},()=>assert.fail());
+  assert.equal(quote.operation,'upscale');
+  const approved={...base,apiApproval:{quoteId:quote.quoteId,reference:'Approve this upscale',confirmCharge:true}};
+  make('blue');
+  await assert.rejects(executeImage(approved,()=>assert.fail()),/quote_stale/);
+  make('red');
+  const {ROUTES}=await import('../dist/handlers.js');
+  const post=t.mock.method(globalThis,'fetch',async (_,init)=>{
+    const body=JSON.parse(init.body);
+    assert.equal(body.generation_config.image_config.task,'upscale');
+    assert.equal(body.response_format.image_size,'4K');
+    assert.equal(body.input.length,1);
+    assert.equal(body.input[0].data,fs.readFileSync(original).toString('base64'));
+    return Response.json({model,status:'completed',steps:[{type:'model_output',content:[body.input[0]]}]});
+  });
+  const mismatch=await ROUTES.image_execute(approved);
+  assert.equal(mismatch.structuredContent.status,'failed');
+  assert.match(mismatch.structuredContent.error,/image_resolution_mismatch/);
+  assert.ok(fs.existsSync(plan.outputFile));
+  assert.equal(imageStatus({directory:f.dir,requestId:plan.requestId}).tool,'gemini_image_img2img');
+  await assert.rejects(ROUTES.image_execute(approved),/image_request_pending/);
+  assert.equal(post.mock.callCount(),1);
+});
+
 test('a completed stateless Nano Banana response without an ID saves and settles exactly once', async t => {
   const { ROUTES } = await import('../dist/handlers.js');
   const model = 'gemini-nano-banana-3';
-  const f = fixture(t,{engine:'gemini-image',model},{reference:'Fixture',maxUsd:0.25});
+  const f = fixture(t,{engine:'gemini-image',model});
   const old = config.geminiApiKey;
   config.geminiApiKey = 'fixture';
   t.after(()=>{config.geminiApiKey=old;});
+  const rendered = execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s=5440x3060','-frames:v','1','-f','image2pipe','-vcodec','png','-']);
   const plan = f.plan('no-id',{imageSize:'4K',aspectRatio:'16:9'},{reserveUsd:0.2});
   assert.equal(imagePlanSummary(plan).requestedSize,'4K');
   const usage = {total_input_tokens:344, total_output_tokens:3780, total_thought_tokens:1200,
@@ -360,9 +468,10 @@ test('a completed stateless Nano Banana response without an ID saves and settles
   const post = t.mock.method(globalThis,'fetch',async (_,init)=>{
     assert.equal(JSON.parse(init.body).store,false);
     return Response.json({model,status:'completed',usage,steps:[
-      {type:'thought'}, {type:'model_output',content:[{type:'image',mime_type:'image/png',data:png.toString('base64')}]}]});
+      {type:'thought'}, {type:'model_output',content:[{type:'image',mime_type:'image/png',data:rendered.toString('base64')}]}]});
   });
-  const execute = () => ROUTES.image_execute({directory:f.dir,planId:plan.id});
+  const approval = await approveApi(plan,0.20);
+  const execute = () => ROUTES.image_execute(approval);
   for (let i=0;i<2;i++) {
     const {structuredContent:result} = await execute();
     assert.equal(result.status,'completed');
@@ -370,9 +479,11 @@ test('a completed stateless Nano Banana response without an ID saves and settles
     assert.equal(result.providerId,null);
     assert.deepEqual(result.usage,usage);
   }
-  assert.deepEqual(fs.readFileSync(plan.outputFile),png);
+  assert.deepEqual(fs.readFileSync(plan.outputFile),rendered);
   assert.equal(post.mock.callCount(),1);
-  assert.equal(imageStatus({directory:f.dir,requestId:'no-id'}).spentUsd,0.122916);
+  const job = imageStatus({directory:f.dir,requestId:'no-id'});
+  assert.equal(job.spentUsd,0.122916);
+  assert.deepEqual(job.apiApproval,approval.apiApproval);
 });
 
 test('a completed Gemini interaction with an ID and no model charges usage against the budget', async t=>{
@@ -381,18 +492,19 @@ test('a completed Gemini interaction with an ID and no model charges usage again
   const old = config.geminiApiKey;
   config.geminiApiKey = 'fixture';
   t.after(()=>{config.geminiApiKey=old;});
+  const rendered = execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s=1024x1024','-frames:v','1','-f','image2pipe','-vcodec','png','-']);
   const usage = {total_input_tokens:10,total_output_tokens:1120,total_thought_tokens:5000,
     output_tokens_by_modality:[{modality:'image',tokens:1120}]};
   const post = t.mock.method(globalThis,'fetch',async ()=>Response.json({
-    id:'paid',status:'completed',usage,steps:[{type:'model_output',content:[{type:'image',data:png.toString('base64')}]}],
+    id:'paid',status:'completed',usage,steps:[{type:'model_output',content:[{type:'image',data:rendered.toString('base64')}]}],
   }));
-  const plan = f.plan('no-model',{},{reserveUsd:0.04});
-  const result = await ROUTES.image_execute({directory:f.dir,planId:plan.id});
+  const plan = f.plan('no-model',{imageSize:'1K'},{reserveUsd:0.04});
+  const result = await ROUTES.image_execute(await approveApi(plan,0.04));
   assert.equal(result.structuredContent.status,'completed');
   const job = imageStatus({directory:f.dir,requestId:'no-model'});
   assert.equal(job.providerId,'paid');
   assert.ok(Math.abs(job.spentUsd-0.071115)<1e-10);
-  await assert.rejects(f.run(f.plan('next',{},{reserveUsd:0.04}),()=>assert.fail()),/image_budget_exceeded/);
+  await assert.rejects(executeImage(await approveApi(f.plan('next',{imageSize:'1K'}),0.04),()=>assert.fail()),/image_budget_exceeded/);
   assert.equal(post.mock.callCount(),1);
 });
 
@@ -409,13 +521,13 @@ test('Gemini model mismatch preserves usage and the approved reservation without
     steps:[{type:'model_output',content:[{type:'image',data:png.toString('base64')}]}],
   }));
   const plan = f.plan('mismatch',{},{reserveUsd:0.15});
-  const result = await ROUTES.image_execute({directory:f.dir,planId:plan.id});
+  const result = await ROUTES.image_execute(await approveApi(plan,0.15));
   assert.equal(result.structuredContent.status,'failed');
   const job = imageStatus({directory:f.dir,requestId:'mismatch'});
   assert.deepEqual(job.usage,usage);
   assert.equal(job.spentUsd,undefined);
   assert.equal(fs.existsSync(plan.outputFile),false);
-  await assert.rejects(f.run(f.plan('next',{},{reserveUsd:0.15}),()=>assert.fail()),/image_budget_exceeded/);
+  await assert.rejects(executeImage(await approveApi(f.plan('next',{imageSize:'1K'}),0.15),()=>assert.fail()),/image_budget_exceeded/);
   assert.equal(post.mock.callCount(),1);
 });
 
@@ -431,11 +543,12 @@ test('Nano Banana uses saved models, hashes the ordered sources and settles only
     outDir:path.join(f.dir,'storyboard'),stem:'cup',what:'fixture'});
   assert.equal(call.args.aspectRatio,'9:16');
   assert.equal(call.tool,'gemini_image_img2img');
-  assert.throws(()=>f.plan('zero',{}, {reserveUsd:0}),/image_quote_required/);
+  assert.equal(f.plan('zero',{}, {reserveUsd:0}).quote.reserveUsd,0);
   assert.throws(()=>f.plan('wrong',{model:'gemini-nano-banana-2.1'},{reserveUsd:1}),/image_selection_mismatch/);
   const make = id => f.plan(id,{...call.args, imageSize:'4K', background:'transparent'},{operation:'edit',reserveUsd:0.2});
+  const rendered = execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s=3060x5440','-frames:v','1','-f','image2pipe','-vcodec','png','-']);
   const plan = make('first');
-  assert.equal(plan.quote.outputUsd,0.1134);
+  assert.equal(plan.flow.apiFallback.outputUsd,0.1134);
   assert.deepEqual(Object.keys(plan.inputs).map(file=>path.basename(file)),['input.png','second.png']);
   const old = config.geminiApiKey;
   config.geminiApiKey = 'fixture';
@@ -451,19 +564,20 @@ test('Nano Banana uses saved models, hashes the ordered sources and settles only
     assert.deepEqual(body.response_format,{type:'image', mime_type:'image/png', aspect_ratio:'9:16', image_size:'4K',background:'transparent'});
     return Response.json({id:'paid-image', model,status:'completed',steps:[
       {type:'user_input',content:body.input},{type:'thought',content:[{type:'image',data:'bad'}]},
-      {type:'model_output',content:[{type:'image',mime_type:'image/png',data:png.toString('base64')}]}],
+      {type:'model_output',content:[{type:'image',mime_type:'image/png',data:rendered.toString('base64')}]}],
       usage:{total_input_tokens:100,total_output_tokens:3780,output_tokens_by_modality:[{modality:'image',tokens:3780}],total_thought_tokens:100}});
   });
-  const execute = () => ROUTES.image_execute({directory:f.dir,planId:plan.id});
+  const approval = await approveApi(plan,0.20);
+  const execute = () => ROUTES.image_execute(approval);
   const first = await execute();
   assert.equal(first.structuredContent.status,'completed',JSON.stringify(first.content));
   assert.equal((await execute()).structuredContent.providerId,'paid-image');
   assert.equal(calls,1);
-  assert.deepEqual(fs.readFileSync(plan.outputFile),png);
+  assert.deepEqual(fs.readFileSync(plan.outputFile),rendered);
   assert.equal(imageStatus({directory:f.dir,requestId:'first'}).spentUsd,0.1143);
   assert.ok(!JSON.stringify(first).includes(png.toString('base64')));
   const second = f.plan('next',{},{reserveUsd:0.2});
-  await assert.rejects(f.run(second,()=>assert.fail()),/image_budget_exceeded/);
+  await assert.rejects(executeImage(await approveApi(second,0.20),()=>assert.fail()),/image_budget_exceeded/);
 });
 
 test('a saved local Ideogram selection plans 4-step snapback edits, composes sheet pictures at 12 and runs through image_execute', async t => {

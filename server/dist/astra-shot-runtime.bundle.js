@@ -2329,12 +2329,12 @@ var require_common2 = __commonJS({
       createDebug.skips = [];
       createDebug.formatters = {};
       function selectColor(namespace) {
-        let hash2 = 0;
+        let hash3 = 0;
         for (let i2 = 0; i2 < namespace.length; i2++) {
-          hash2 = (hash2 << 5) - hash2 + namespace.charCodeAt(i2);
-          hash2 |= 0;
+          hash3 = (hash3 << 5) - hash3 + namespace.charCodeAt(i2);
+          hash3 |= 0;
         }
-        return createDebug.colors[Math.abs(hash2) % createDebug.colors.length];
+        return createDebug.colors[Math.abs(hash3) % createDebug.colors.length];
       }
       createDebug.selectColor = selectColor;
       function createDebug(namespace) {
@@ -9129,8 +9129,8 @@ var init_get_search = __esm({
         return parsedURL.search;
       }
       const lastOffset = parsedURL.href.length - 1;
-      const hash2 = parsedURL.hash || (parsedURL.href[lastOffset] === "#" ? "#" : "");
-      return parsedURL.href[lastOffset - hash2.length] === "?" ? "?" : "";
+      const hash3 = parsedURL.hash || (parsedURL.href[lastOffset] === "#" ? "#" : "");
+      return parsedURL.href[lastOffset - hash3.length] === "?" ? "?" : "";
     };
   }
 });
@@ -33905,7 +33905,7 @@ var require_snapshot_recorder = __commonJS({
           return;
         }
         const request = formatRequestKey(requestOpts, this.#headerFilters, this.matchOptions);
-        const hash2 = createRequestHash(request);
+        const hash3 = createRequestHash(request);
         const normalizedHeaders = normalizeHeaders(response.headers);
         const responseData = {
           statusCode: response.statusCode,
@@ -33913,16 +33913,16 @@ var require_snapshot_recorder = __commonJS({
           body: Buffer.isBuffer(response.body) ? response.body.toString("base64") : Buffer.from(String(response.body || "")).toString("base64"),
           trailers: response.trailers
         };
-        if (this.#snapshots.size >= this.#maxSnapshots && !this.#snapshots.has(hash2)) {
+        if (this.#snapshots.size >= this.#maxSnapshots && !this.#snapshots.has(hash3)) {
           const oldestKey = this.#snapshots.keys().next().value;
           this.#snapshots.delete(oldestKey);
         }
-        const existingSnapshot = this.#snapshots.get(hash2);
+        const existingSnapshot = this.#snapshots.get(hash3);
         if (existingSnapshot && existingSnapshot.responses) {
           existingSnapshot.responses.push(responseData);
           existingSnapshot.timestamp = (/* @__PURE__ */ new Date()).toISOString();
         } else {
-          this.#snapshots.set(hash2, {
+          this.#snapshots.set(hash3, {
             request,
             responses: [responseData],
             // Always store as array for consistency
@@ -33958,8 +33958,8 @@ var require_snapshot_recorder = __commonJS({
           return void 0;
         }
         const request = formatRequestKey(requestOpts, this.#headerFilters, this.matchOptions);
-        const hash2 = createRequestHash(request);
-        const snapshot = this.#snapshots.get(hash2);
+        const hash3 = createRequestHash(request);
+        const snapshot = this.#snapshots.get(hash3);
         if (!snapshot) return void 0;
         const currentCallCount = snapshot.callCount || 0;
         const responseIndex = Math.min(currentCallCount, snapshot.responses.length - 1);
@@ -33984,8 +33984,8 @@ var require_snapshot_recorder = __commonJS({
           const parsed = JSON.parse(data);
           if (Array.isArray(parsed)) {
             this.#snapshots.clear();
-            for (const { hash: hash2, snapshot } of parsed) {
-              this.#snapshots.set(hash2, snapshot);
+            for (const { hash: hash3, snapshot } of parsed) {
+              this.#snapshots.set(hash3, snapshot);
             }
           } else {
             this.#snapshots = new Map(Object.entries(parsed));
@@ -34011,8 +34011,8 @@ var require_snapshot_recorder = __commonJS({
         }
         const resolvedPath = resolve7(path13);
         await mkdir(dirname8(resolvedPath), { recursive: true });
-        const data = Array.from(this.#snapshots.entries()).map(([hash2, snapshot]) => ({
-          hash: hash2,
+        const data = Array.from(this.#snapshots.entries()).map(([hash3, snapshot]) => ({
+          hash: hash3,
           snapshot
         }));
         await writeFile(resolvedPath, JSON.stringify(data, null, 2), { flush: true });
@@ -34054,8 +34054,8 @@ var require_snapshot_recorder = __commonJS({
        */
       deleteSnapshot(requestOpts) {
         const request = formatRequestKey(requestOpts, this.#headerFilters, this.matchOptions);
-        const hash2 = createRequestHash(request);
-        return this.#snapshots.delete(hash2);
+        const hash3 = createRequestHash(request);
+        return this.#snapshots.delete(hash3);
       }
       /**
        * Gets information about a specific snapshot
@@ -34064,11 +34064,11 @@ var require_snapshot_recorder = __commonJS({
        */
       getSnapshotInfo(requestOpts) {
         const request = formatRequestKey(requestOpts, this.#headerFilters, this.matchOptions);
-        const hash2 = createRequestHash(request);
-        const snapshot = this.#snapshots.get(hash2);
+        const hash3 = createRequestHash(request);
+        const snapshot = this.#snapshots.get(hash3);
         if (!snapshot) return null;
         return {
-          hash: hash2,
+          hash: hash3,
           request: snapshot.request,
           responseCount: snapshot.responses ? snapshot.responses.length : snapshot.response ? 1 : 0,
           // .response for legacy snapshots
@@ -34084,8 +34084,8 @@ var require_snapshot_recorder = __commonJS({
       replaceSnapshots(snapshotData) {
         this.#snapshots.clear();
         if (Array.isArray(snapshotData)) {
-          for (const { hash: hash2, snapshot } of snapshotData) {
-            this.#snapshots.set(hash2, snapshot);
+          for (const { hash: hash3, snapshot } of snapshotData) {
+            this.#snapshots.set(hash3, snapshot);
           }
         } else if (snapshotData && typeof snapshotData === "object") {
           this.#snapshots = new Map(Object.entries(snapshotData));
@@ -56300,7 +56300,7 @@ import * as path9 from "node:path";
 // package.json
 var package_default = {
   name: "@zeans/social-flow-mcp-server",
-  version: "0.136.7",
+  version: "0.136.8",
   license: "Apache-2.0",
   description: "Bundled MCP server for Social Flow. Manage channels, write stories, direct shots, review generated media and publish to YouTube, TikTok, Instagram, Facebook Pages and Threads.",
   type: "module",
@@ -59007,16 +59007,17 @@ var ratios3 = ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", 
 var wide = [...ratios3, "1:4", "4:1", "1:8", "8:1"];
 var banana = { ratios: wide, referenceImages: 14, rates: { input: 1.5, text: 7.5, media: 30 }, outputTokens: { "1K": 1120, "2K": 1680, "4K": 3780 } };
 var GEMINI_IMAGE_SPECS = {
-  [banana3]: { ...banana, outputTokens: { ...banana.outputTokens, "8K": 11340 }, background: true, upscale: true },
-  [banana21]: banana,
-  [flash]: { ratios: wide, referenceImages: 14, rates: { input: 0.5, text: 3, media: 60 }, outputTokens: { "512px": 747, "1K": 1120, "2K": 1680, "4K": 2520 } },
+  [banana3]: { flowName: "Nano Banana 3", flowDefault: "2K", ...banana, outputTokens: { ...banana.outputTokens, "8K": 11340 }, background: true, upscale: true },
+  [banana21]: { ...banana, flowName: "Nano Banana 2.1" },
+  [flash]: { flowName: "Nano Banana 2", ratios: wide, referenceImages: 14, rates: { input: 0.5, text: 3, media: 60 }, outputTokens: { "512px": 747, "1K": 1120, "2K": 1680, "4K": 2520 } },
   // The Lite adapter limits edits to one source. Google recommends other models for fusion.
-  [lite2]: { ratios: ratios3, referenceImages: 1, rates: { input: 0.25, text: 1.5, media: 30 }, outputTokens: { "1K": 1120 } },
-  [pro]: { ratios: ratios3, referenceImages: 14, rates: { input: 2, text: 12, media: 120 }, outputTokens: { "1K": 1120, "2K": 1120, "4K": 2e3 } }
+  [lite2]: { flowName: "Nano Banana 2 Lite", ratios: ratios3, referenceImages: 1, rates: { input: 0.25, text: 1.5, media: 30 }, outputTokens: { "1K": 1120 } },
+  [pro]: { flowName: "Nano Banana Pro", ratios: ratios3, referenceImages: 14, rates: { input: 2, text: 12, media: 120 }, outputTokens: { "1K": 1120, "2K": 1120, "4K": 2e3 } }
 };
+var IMAGE_TIERS = ["512px", "1K", "2K", "4K", "8K"];
 var geminiImageFields = {
   model: external_exports.enum(GEMINI_IMAGE_MODELS).default(banana3),
-  imageSize: external_exports.enum(["512px", "1K", "2K", "4K", "8K"]).default("1K"),
+  imageSize: external_exports.enum(IMAGE_TIERS).default("1K"),
   aspectRatio: external_exports.enum(wide).optional(),
   background: external_exports.enum(["auto", "transparent", "opaque"]).optional(),
   outputPath: external_exports.string().optional(),
@@ -59048,42 +59049,19 @@ var geminiImageSchema = geminiTextFields.superRefine(checkGeminiImage);
 var geminiEditSchema = geminiEditFields.superRefine(checkGeminiImage);
 var imageId = external_exports.string().regex(/\S/).optional();
 
-// src/ideogram-local.ts
-import { homedir as homedir2 } from "node:os";
-import { isAbsolute, join as join6 } from "node:path";
-var IDEOGRAM_MODEL = "ideogram-4.6-dev";
-var IDEOGRAM_TEXT_STEPS = 10;
-var IDEOGRAM_EDIT_STEPS = 4;
-var IDEOGRAM_COMPOSE_STEPS = 12;
-var IDEOGRAM_MAX_INPUTS = 10;
-var side = external_exports.number().int().min(256).max(2048).refine((v) => v % 16 === 0, "width/height must be a multiple of 16 (9:16 is 1088x1920)");
-var steps = external_exports.number().int().min(1).max(50);
-var common7 = {
-  prompt: external_exports.string().min(1).max(32e3),
-  seed: external_exports.number().int().min(0).max(2 ** 31 - 1).optional(),
-  model: external_exports.literal(IDEOGRAM_MODEL).optional(),
-  outputPath: external_exports.string().optional(),
-  filename: bareFilenameSchema("image").optional()
-};
-var ideogramGenerateSchema = external_exports.object({
-  ...common7,
-  width: side.default(1024),
-  height: side.default(1024),
-  steps: steps.default(IDEOGRAM_TEXT_STEPS)
-});
-var ideogramEditSchema = external_exports.object({
-  ...common7,
-  imagePath: external_exports.string().min(1),
-  refImagePaths: external_exports.array(external_exports.string().min(1)).max(IDEOGRAM_MAX_INPUTS - 1).optional(),
-  width: side.optional(),
-  height: side.optional(),
-  steps: steps.optional(),
-  snapback: external_exports.boolean().optional()
-}).refine((args) => args.width === void 0 === (args.height === void 0), "Pass width and height together, or neither to keep the first picture's size").transform((args) => {
-  const local3 = !args.refImagePaths?.length;
-  return { ...args, steps: args.steps ?? (local3 ? IDEOGRAM_EDIT_STEPS : IDEOGRAM_COMPOSE_STEPS), snapback: args.snapback ?? local3 };
-});
-var CONFIG = join6(homedir2(), ".config/social-flow/ideogram46.json");
+// src/flow-image.ts
+var hash = external_exports.string().regex(/^[a-f0-9]{64}$/);
+var flowLimitSchema = external_exports.object({
+  reason: external_exports.enum(["generation_limit", "upscale_limit", "unsupported_feature"]),
+  evidence: external_exports.string().trim().min(1).max(1e3).describe("Observed Flow quota message or confirmed missing feature. Never infer from a timeout, login or pending job."),
+  upscaleSource: external_exports.string().min(1).optional().describe("When Flow generated an original but cannot upscale it, supply that downloaded file in the plan directory."),
+  reserveUsd: external_exports.number().finite().positive().describe("Proposed reservation for one API request including input and thinking.")
+}).strict();
+var apiApprovalSchema = external_exports.object({
+  quoteId: hash,
+  confirmCharge: external_exports.literal(true),
+  reference: external_exports.string().trim().min(1).max(500).describe("Reference to explicit user consent after showing this quote.")
+}).strict();
 
 // src/astra-genai-image.ts
 var genaiImageSchema = external_exports.object({
@@ -59180,9 +59158,42 @@ var h3JobSchema = generationSchema.extend({
   usage: external_exports.unknown()
 });
 
-// src/image-routing.ts
-import { createRequire as createRequire23 } from "node:module";
-import { fileURLToPath as fileURLToPath6 } from "node:url";
+// src/ideogram-local.ts
+import { homedir as homedir2 } from "node:os";
+import { isAbsolute, join as join6 } from "node:path";
+var IDEOGRAM_MODEL = "ideogram-4.6-dev";
+var IDEOGRAM_TEXT_STEPS = 10;
+var IDEOGRAM_EDIT_STEPS = 4;
+var IDEOGRAM_COMPOSE_STEPS = 12;
+var IDEOGRAM_MAX_INPUTS = 10;
+var side = external_exports.number().int().min(256).max(2048).refine((v) => v % 16 === 0, "width/height must be a multiple of 16 (9:16 is 1088x1920)");
+var steps = external_exports.number().int().min(1).max(50);
+var common7 = {
+  prompt: external_exports.string().min(1).max(32e3),
+  seed: external_exports.number().int().min(0).max(2 ** 31 - 1).optional(),
+  model: external_exports.literal(IDEOGRAM_MODEL).optional(),
+  outputPath: external_exports.string().optional(),
+  filename: bareFilenameSchema("image").optional()
+};
+var ideogramGenerateSchema = external_exports.object({
+  ...common7,
+  width: side.default(1024),
+  height: side.default(1024),
+  steps: steps.default(IDEOGRAM_TEXT_STEPS)
+});
+var ideogramEditSchema = external_exports.object({
+  ...common7,
+  imagePath: external_exports.string().min(1),
+  refImagePaths: external_exports.array(external_exports.string().min(1)).max(IDEOGRAM_MAX_INPUTS - 1).optional(),
+  width: side.optional(),
+  height: side.optional(),
+  steps: steps.optional(),
+  snapback: external_exports.boolean().optional()
+}).refine((args) => args.width === void 0 === (args.height === void 0), "Pass width and height together, or neither to keep the first picture's size").transform((args) => {
+  const local3 = !args.refImagePaths?.length;
+  return { ...args, steps: args.steps ?? (local3 ? IDEOGRAM_EDIT_STEPS : IDEOGRAM_COMPOSE_STEPS), snapback: args.snapback ?? local3 };
+});
+var CONFIG = join6(homedir2(), ".config/social-flow/ideogram46.json");
 
 // src/image-client.ts
 var VALID_GPT_IMAGE_MODELS = GPT_IMAGE_MODELS;
@@ -59344,6 +59355,7 @@ var imageJobSchema = external_exports.object({
   assetId: external_exports.string(),
   tool: external_exports.string(),
   status: external_exports.enum(["submitting", "submission_unknown", "completed", "failed"]),
+  apiApproval: apiApprovalSchema.optional(),
   ownerPid: external_exports.number().int().positive().optional(),
   ownerHost: external_exports.string().optional(),
   reserveUsd: money,
@@ -59358,6 +59370,8 @@ var imageJobSchema = external_exports.object({
 var stateSchema2 = external_exports.object({ version: external_exports.literal(1), openingSpendUsd: money, jobs: external_exports.record(imageJobSchema) }).strict();
 
 // src/image-routing.ts
+import { createRequire as createRequire23 } from "node:module";
+import { fileURLToPath as fileURLToPath6 } from "node:url";
 var load18 = createRequire23(import.meta.url);
 var selectionHelper = fileURLToPath6(new URL("../../skills/_shared/image-selection.js", import.meta.url));
 var idSchema2 = external_exports.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/);
@@ -59372,7 +59386,12 @@ var imagePlanSchema = external_exports.object({
   reserveUsd: external_exports.number().finite().nonnegative().optional(),
   args: external_exports.record(external_exports.unknown()).default({})
 }).strict();
-var imageExecuteSchema = external_exports.object({ directory: external_exports.string().min(1), planId: external_exports.string().regex(/^[a-f0-9]{64}$/) }).strict();
+var imageExecuteSchema = external_exports.object({
+  directory: external_exports.string().min(1),
+  planId: external_exports.string().regex(/^[a-f0-9]{64}$/),
+  flowLimit: flowLimitSchema.optional(),
+  apiApproval: apiApprovalSchema.optional()
+}).strict();
 var authorizationSchema = external_exports.object({
   reference: external_exports.string().min(1),
   maxUsd: external_exports.number().finite().nonnegative(),
@@ -59385,7 +59404,7 @@ var authorizationSchema = external_exports.object({
 import { createHash as createHash10, randomUUID as randomUUID6 } from "node:crypto";
 import { existsSync as existsSync7, mkdirSync as mkdirSync3, readFileSync as readFileSync13, renameSync as renameSync3, statSync as statSync11, unlinkSync as unlinkSync2, writeFileSync as writeFileSync6 } from "node:fs";
 import * as nodeModule5 from "node:module";
-import { basename as basename10, dirname as dirname6, join as join7, relative, resolve as resolve5 } from "node:path";
+import { basename as basename10, dirname as dirname6, isAbsolute as isAbsolute2, join as join7, relative, resolve as resolve5 } from "node:path";
 import { fileURLToPath as fileURLToPath7 } from "node:url";
 var PLUGIN_ROOT = resolve5(dirname6(fileURLToPath7(import.meta.url)), "..", "..");
 var REFERENCES_DIR = join7(PLUGIN_ROOT, "skills", "storyboard", "references");
@@ -60214,7 +60233,8 @@ var shotImageSchema = external_exports.object({
   role: external_exports.enum(["shot_reference", "scene_start", "scene_end"]).optional(),
   bystanders: external_exports.array(nonEmpty2).refine((ids) => new Set(ids).size === ids.length, "List each person once").optional().describe("Additional visible cast IDs for this opening image only; each contributes their sheet to image composition."),
   props: external_exports.array(nonEmpty2).optional().describe("SB_DOC.props ids seen in the frame; an earlier call's choice stays when omitted"),
-  size: external_exports.string().regex(/^\d{3,4}x\d{3,4}$/).optional().describe("Output WIDTHxHEIGHT; default 1536x864 for 16:9, 864x1536 for 9:16. Fixed-size GPT models keep their supported preset with a framing warning."),
+  imageSize: external_exports.enum(IMAGE_TIERS).optional(),
+  size: external_exports.string().regex(/^[1-9]\d{2,4}x[1-9]\d{2,4}$/).optional().describe("Output WIDTHxHEIGHT; default 1536x864 for 16:9, 864x1536 for 9:16. Fixed-size GPT models keep their supported preset with a framing warning."),
   reserveUsd: external_exports.number().finite().nonnegative().optional()
 }).strict();
 var shotPromptSchema = external_exports.object({
@@ -60336,7 +60356,7 @@ var speechManageSchema = external_exports.object({
   generation: external_exports.object({ generator: external_exports.string().min(1), voiceSettings: external_exports.record(external_exports.unknown()), text: external_exports.string().min(1), language: external_exports.string().min(1).optional(), receiptPath: external_exports.string().min(1).optional() }).strict().optional(),
   capabilities: external_exports.object({ provider: external_exports.string().min(1), model: external_exports.string().min(1), audioConditioning: external_exports.boolean(), lipSync: external_exports.boolean(), postLipSync: external_exports.boolean(), nativeSpeech: external_exports.boolean().optional(), nativeVoiceover: external_exports.boolean().optional(), evidence: external_exports.string().min(1) }).strict().optional()
 }).strict();
-var hash = (s2) => createHash11("sha256").update(s2).digest("hex");
+var hash2 = (s2) => createHash11("sha256").update(s2).digest("hex");
 var object3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : {};
 var speechContract = () => nodeModule7.createRequire(import.meta.url)("../../skills/_shared/speech-contract.js");
 var videoSeconds = (file2) => Number(execFileSync10(
@@ -60394,7 +60414,7 @@ function bindGeneratedSoundtrack(scene, transition, nextTransition, clipSeconds,
   return true;
 }
 function speechRevision(line, character) {
-  return hash(JSON.stringify(actingContract().speechRevisionPayload(line, character?.tts)));
+  return hash2(JSON.stringify(actingContract().speechRevisionPayload(line, character?.tts)));
 }
 function currentAudio(line, character) {
   try {
@@ -60405,7 +60425,7 @@ function currentAudio(line, character) {
       line,
       { required: character?.tts?.engine === "mlx-audio", referenceSha256: character?.voiceReference?.sha256 }
     );
-    return !!line.audio && line.audio.revision === speechRevision(line, character) && line.audio.generation?.text === line.tts && voiceContract().generationVoiceErrors(character?.tts, line.audio.generation, line).length === 0 && existsSync8(line.audio.path) && hash(readFileSync14(line.audio.path)) === line.audio.sha256;
+    return !!line.audio && line.audio.revision === speechRevision(line, character) && line.audio.generation?.text === line.tts && voiceContract().generationVoiceErrors(character?.tts, line.audio.generation, line).length === 0 && existsSync8(line.audio.path) && hash2(readFileSync14(line.audio.path)) === line.audio.sha256;
   } catch {
     return false;
   }
@@ -60440,7 +60460,7 @@ function audioProvenanceStatus(line, character) {
   const voice = character?.tts;
   const historical = ["supertonic", "mlx"].includes(String(voice?.engine)) || voice?.engine === "elevenlabs" && ["eleven_v3", "eleven_v3_conversational", "eleven_multilingual_v2", "eleven_flash_v2_5", "eleven_turbo_v2_5"].includes(String(voice?.model));
   try {
-    if (historical && line.audio.revision === speechRevision(line, character) && line.audio.generation?.text === line.tts && hash(readFileSync14(line.audio.path)) === line.audio.sha256) return "preserved_historical_recording_unverified";
+    if (historical && line.audio.revision === speechRevision(line, character) && line.audio.generation?.text === line.tts && hash2(readFileSync14(line.audio.path)) === line.audio.sha256) return "preserved_historical_recording_unverified";
   } catch {
   }
   return "stale_or_missing";
@@ -60491,8 +60511,8 @@ function speechVideoPlan(input, capabilities, sceneNo) {
     ...mode === "native" && timeline.timing === "needs_audio_duration" ? { timing: "model_timed" } : {},
     warnings,
     promptLength,
-    reuseContextRevision: hash(JSON.stringify(reuseContext)),
-    performanceRevision: hash(JSON.stringify(performancePayload)),
+    reuseContextRevision: hash2(JSON.stringify(reuseContext)),
+    performanceRevision: hash2(JSON.stringify(performancePayload)),
     videoPrompt,
     textPolicy: "no_visible_text",
     boundary: sceneNo === void 0 ? "one_shot_per_generation" : "one_scene_per_generation",
@@ -60510,7 +60530,7 @@ function manageSpeech(args, options = {}) {
   args = speechManageSchema.parse(args);
   const { file: file2, win, header } = readBoard(args.path);
   const before = readFileSync14(file2, "utf8");
-  const revision = hash(before);
+  const revision = hash2(before);
   const mutates = ["prepare", "update", "attach_audio", "attach_video", "retime"].includes(args.action);
   if (mutates && args.expectedRevision !== revision) throw new Error("Read speech first and supply its current expectedRevision; the storyboard may have changed");
   function checkSpeakers(targets) {
@@ -60610,7 +60630,7 @@ function manageSpeech(args, options = {}) {
         { required: ["astra-genai", "mlx-audio"].includes(String(voice?.engine)), referenceSha256: actor?.voiceReference?.sha256 }
       );
       const priorAudio = line.audio;
-      const audioHash = hash(bytes), lineRevision = speechRevision(line, character(line.speaker));
+      const audioHash = hash2(bytes), lineRevision = speechRevision(line, character(line.speaker));
       const video = object3(object3(scene.visual).video), binding = object3(video.speechBinding);
       const boundAudio = Array.isArray(binding.audio) ? binding.audio.map(object3).find((a) => a.lineId === line.id) : void 0;
       if (priorAudio?.sha256 !== audioHash || priorAudio?.revision !== lineRevision || boundAudio && (boundAudio.sha256 !== audioHash || boundAudio.revision !== lineRevision)) {
@@ -60728,7 +60748,7 @@ function manageSpeech(args, options = {}) {
       const videoPath = resolve6(dirname7(file2), args.videoPath);
       const bytes = readFileSync14(videoPath);
       if (!bytes.length) throw new Error("Video file is empty");
-      const videoSha256 = hash(bytes);
+      const videoSha256 = hash2(bytes);
       const receipts = speechContract().episodeVideoReceipts(scenes, dirname7(file2), videoPath);
       const recordedDriver = speechContract().assertVideoSpeechProvenance(videoPath, videoSha256, { ...plan, sourceShot: scene, boardDir: dirname7(file2), board: win }, receipts);
       const renderedScene = receipts.sceneRenders.get(videoPath);
@@ -60738,7 +60758,7 @@ function manageSpeech(args, options = {}) {
         if (!binding.videoSha256 && !speechContract().hasPostLipSync(binding)) continue;
         const source = binding.videoPath ?? video2.clip ?? video2.src;
         const original = typeof source === "string" ? resolve6(dirname7(file2), source) : void 0;
-        const matches = binding.videoSha256 ? binding.videoSha256 === videoSha256 : original && (original === videoPath || existsSync8(original) && hash(readFileSync14(original)) === videoSha256);
+        const matches = binding.videoSha256 ? binding.videoSha256 === videoSha256 : original && (original === videoPath || existsSync8(original) && hash2(readFileSync14(original)) === videoSha256);
         if (!matches) continue;
         speechContract().assertNoPostLipSync(binding);
         const other = renderedShot && renderedScene?.shots.find((shot) => shot.shot_id === card.id);
@@ -60762,7 +60782,7 @@ function manageSpeech(args, options = {}) {
       }
       const audio = selected.map(({ line }) => {
         if (native) return { lineId: line.id, revision: speechRevision(line, character(line.speaker)) };
-        if (!line.audio || line.audio.revision !== speechRevision(line, character(line.speaker)) || hash(readFileSync14(line.audio.path)) !== line.audio.sha256) throw new Error("Generate and attach current speech before binding video");
+        if (!line.audio || line.audio.revision !== speechRevision(line, character(line.speaker)) || hash2(readFileSync14(line.audio.path)) !== line.audio.sha256) throw new Error("Generate and attach current speech before binding video");
         const errors = voiceContract().generationVoiceErrors(character(line.speaker)?.tts, line.audio.generation, line);
         if (line.audio.generation.text !== line.tts || errors.length) throw new Error("Speech generation evidence changed: " + errors.join("; "));
         return { lineId: line.id, sha256: line.audio.sha256, revision: line.audio.revision };
@@ -60928,7 +60948,7 @@ function manageSpeech(args, options = {}) {
     const backup = join8(work, revision + ".js");
     if (!existsSync8(backup)) writeFileSync7(backup, before);
     const nextSource = serializeBoard(win, header);
-    if (hash(readFileSync14(file2)) !== revision) throw new Error("Storyboard changed during speech edit");
+    if (hash2(readFileSync14(file2)) !== revision) throw new Error("Storyboard changed during speech edit");
     const tmp = file2 + "." + randomUUID7() + ".tmp";
     writeFileSync7(tmp, nextSource);
     renameSync4(tmp, file2);
@@ -60949,7 +60969,7 @@ function manageSpeech(args, options = {}) {
       ttsPlan: { generator: result.generator, generation: result.generation, speechContext }
     };
   }) : void 0;
-  return { revision: hash(readFileSync14(file2)), changed, invalidated, plan, timing: timing2, ...soundtrack ? { soundtrack } : {}, ...clearedTrim ? { clearedTrim } : {}, ...voiceWarnings.length ? { voiceWarnings } : {}, ...audioPlans ? { audioPlans } : {}, lines: selected.map(({ scene, index, line }) => ({ shot: index + 1, shotId: scene.id, ...line, characterName: character(line.speaker)?.name, voice: character(line.speaker)?.tts, generationPlan: inspectionAudioPlan(line, character(line.speaker), { boardDir: dirname7(file2), board: win }), audioProvenanceStatus: (line.delivery !== "voiceover" || ["gemini-omni", "muse", "wan", "kling"].includes(String(object3(object3(object3(scene.visual).video).speechBinding).provider))) && object3(object3(scene.visual).video).speechStatus !== "stale" && object3(object3(object3(scene.visual).video).speechBinding).mode === "native" ? "native_speech" : audioProvenanceStatus(line, character(line.speaker)), speechRevision: speechRevision(line, character(line.speaker)), audioCurrent: currentAudio(line, character(line.speaker)) })) };
+  return { revision: hash2(readFileSync14(file2)), changed, invalidated, plan, timing: timing2, ...soundtrack ? { soundtrack } : {}, ...clearedTrim ? { clearedTrim } : {}, ...voiceWarnings.length ? { voiceWarnings } : {}, ...audioPlans ? { audioPlans } : {}, lines: selected.map(({ scene, index, line }) => ({ shot: index + 1, shotId: scene.id, ...line, characterName: character(line.speaker)?.name, voice: character(line.speaker)?.tts, generationPlan: inspectionAudioPlan(line, character(line.speaker), { boardDir: dirname7(file2), board: win }), audioProvenanceStatus: (line.delivery !== "voiceover" || ["gemini-omni", "muse", "wan", "kling"].includes(String(object3(object3(object3(scene.visual).video).speechBinding).provider))) && object3(object3(scene.visual).video).speechStatus !== "stale" && object3(object3(object3(scene.visual).video).speechBinding).mode === "native" ? "native_speech" : audioProvenanceStatus(line, character(line.speaker)), speechRevision: speechRevision(line, character(line.speaker)), audioCurrent: currentAudio(line, character(line.speaker)) })) };
 }
 
 // src/video-sound.ts
