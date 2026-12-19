@@ -386,7 +386,7 @@ OPENAI_API_KEY=
 </table></div>
 </article>
 <article id="shot-production"><h1>Rendering and choosing a take</h1>
-<p>Start with a directed board, an inspected opening image and a specific shot ID. Ask for a preview before sending assets or spending credits.</p>
+<p>Start with a directed board and a specific shot ID. Inspect any existing opening image. Ask for a preview before sending assets or spending credits.</p>
 <blockquote>
 <p>Inspect the first shot of field-notes / window-light for Google Flow. Show the destination, missing registrations, reference order, spoken lines and blockers. Stop before uploading or generating anything.</p>
 </blockquote>
@@ -394,9 +394,10 @@ OPENAI_API_KEY=
 <h2 id="shot-production-google-flow">Google Flow</h2>
 <p>Use this workflow for a direct Google Flow request. It needs Ego Lite on macOS and a signed-in Google profile. The editor driver targets the Korean desktop interface. Flow is a separate browser workflow. The project still needs a supported saved video selection. <code>google-flow</code> is a receipt identifier and is absent from the list of project video engines.</p>
 <ol>
-<li><strong>Inspect locally.</strong> Ask for <code>flow_prepare</code> with action <code>inspect</code>, the absolute episode directory, <code>sceneNo</code> and the shot ID as <code>part</code>. Check the opening, ordered action, dialogue and native sound. Review any blockers before using the browser. Leave the separate speech engine at <code>none</code>.</li>
+<li><strong>Inspect locally.</strong> Ask for <code>flow_prepare</code> with action <code>inspect</code>, the absolute episode directory, <code>sceneNo</code> and the shot ID as <code>part</code>. Check the required cast, ordered action, dialogue and native sound. Local inspection lists prerequisites. Only the bound project can tell you which characters still need registration. Leave the separate speech engine at <code>none</code>.</li>
 <li><strong>Confirm the destination.</strong> Authorize the specific private Flow project and profile. The assistant uses <code>flow_session</code> to bind an existing project or create one, then checks the balance. A local preview gives no permission to send files.</li>
-<li><strong>Check registration.</strong> Inspect <code>sheets</code> and the shot's <code>diff.registrations</code>. Verify every character, background view and prop used in the shot, even if the opening already shows them. Reuse matching entries. Approve the exact images you have rights to upload, sync missing sheets and register named characters. Confirm returning speakers and assigned voices, including off-camera speech. Repeat <code>diff</code> after changes.</li>
+<li><strong>Register the episode cast first.</strong> Run <code>flow_session</code> with <code>sheets</code>. The IDs in <code>pendingCharacters</code> are the unregistered members of <code>requiredCharacters</code>. Check their entries for problems such as <code>turnaround_stale</code>. Reuse matching registrations. For each missing character, approve the exact files you have rights to upload. Run <code>sync</code> with <code>sheets: true</code> for the face and current <code>flow-turnaround.png</code> when present. Use <code>character</code> to register the character. Check <code>sheets</code> again until <code>pendingCharacters</code> is empty. Only roles marked <code>voiceOnly: true</code> are exempt.</li>
+<li><strong>Check the shot.</strong> Complete cast registration before any Flow shot image generation, direct editor prompt, shot upload, draft, video generation or batch. This includes empty establishing shots, Frames and openings that already show the cast. Inspect the opening and the shot's <code>diff.registrations</code>. Check each background view and prop, sync approved missing sheets and repeat <code>diff</code>. Confirm the assigned voices of returning speakers, including off-camera lines.</li>
 <li><strong>Choose the inputs.</strong> Frames uses an opening and can take an approved end frame. Ingredients treats the opening as a composition guide. Inspect the actual attachments, aspect ratio, duration, resolution and final prompt. Keep action in order and set the total duration without adding timestamps to each movement.</li>
 <li><strong>Approve the cost.</strong> Inspect the draft and credit quote. Confirm direct generation, the per-request limit and the channel total. Generate once with the same request ID. A batch needs an approved list and limits. It stops on a failed or uncertain request.</li>
 <li><strong>Download and select.</strong> Observe the result, download the original and play it with sound. Check the visible speaker, exact words, timing and the last action. Choose a take explicitly and replay it on the storyboard.</li>
@@ -507,6 +508,10 @@ OPENAI_API_KEY=
 <tr>
 <td>Google Flow is missing from the video catalog</td>
 <td>Ask for <a href="#shot-production-google-flow">direct Google Flow</a> by name. Run <code>flow_prepare</code> with <code>inspect</code> before opening the editor. Keep a valid project model in the saved configuration.</td>
+</tr>
+<tr>
+<td>Flow asks for a character who never appears in this shot</td>
+<td>Registration covers the episode. A local <code>flow_prepare</code> inspection lists the required cast even after registration. In the bound project, check <code>flow_session</code> with <code>sheets</code>. Resolve any sheet problems and confirm <code>pendingCharacters</code> is empty. If the editor no longer shows a required tile, recheck the project and registration before continuing. <a href="#shot-production-google-flow">Registration steps</a></td>
 </tr>
 <tr>
 <td>Flow reports missing assets or a voice mismatch</td>
