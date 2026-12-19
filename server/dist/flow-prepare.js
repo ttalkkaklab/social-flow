@@ -229,7 +229,7 @@ function previewPrompt(card, scene, template, plan, inputs, turns, blockers, loc
     }
     return { template, nodes, rendered, ...(!previousPrompt && card.shot?.coverage?.referenceUse === 'continuity' ? { continuityOnly: true } : {}) };
 }
-export function prepareFlow(args, localBlocking = false, legacy = false, replayTiming = false, previousCast = false, previousPrompt = legacy || replayTiming || previousCast, replay = false, preloaded) {
+export function prepareFlow(args, localBlocking = false, legacy = false, replayTiming = false, previousCast = false, previousPrompt = legacy || replayTiming || previousCast, replay = false, preloaded, skipCameraReview = replay) {
     const query = inspect.parse(args);
     const files = localSources(query.episode);
     const file = join(files.directory, 'scenes.js');
@@ -393,7 +393,7 @@ export function prepareFlow(args, localBlocking = false, legacy = false, replayT
         }
     const requiredCharacters = episodeCast(files, board);
     const cameraReviews = [];
-    if (!replay) {
+    if (!skipCameraReview) {
         const mode = board.PRODUCTION?.mode;
         const reviewScenes = new Set();
         if (!['no_video', 'stills_only'].includes(mode ?? '')) {

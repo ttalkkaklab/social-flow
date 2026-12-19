@@ -788,7 +788,7 @@ export function novelChapterWrite(raw: unknown): Record<string, unknown> {
       if (idx < 0) throw new Error(`novel_chapter_not_found: ${input.chapterId}`);
       const target = fresh.chapters[idx];
       const onDisk = readChapterBody(ctx, relDir, target);
-      if (onDisk && input.expectedSha256 && onDisk.actualSha256 !== input.expectedSha256) {
+      if (onDisk && onDisk.actualSha256 !== (input.expectedSha256 ?? target.bodySha256)) {
         throw new Error(`novel_chapter_sha_conflict: chapter on disk was modified (actual ${onDisk.actualSha256})`);
       }
       const absFile = assertSafeManagedPath(ctx.workspace, `${relDir}/${target.file}`, 'file', { mustExist: false });

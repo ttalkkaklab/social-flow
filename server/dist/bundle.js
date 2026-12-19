@@ -34829,13 +34829,13 @@ function match(...matchers) {
         })
       }, raw];
     }
-    const resultKey = matcher.key || (options === null || options === void 0 ? void 0 : options.resultKey);
+    const resultKey2 = matcher.key || (options === null || options === void 0 ? void 0 : options.resultKey);
     let data;
     const headersField = matcher.hdrs ? { headers: unpackHeaders(response.headers) } : null;
     if ("err" in matcher) {
       data = Object.assign(Object.assign(Object.assign({}, options === null || options === void 0 ? void 0 : options.extraFields), headersField), isPlainObject$1(raw) ? raw : null);
-    } else if (resultKey) {
-      data = Object.assign(Object.assign(Object.assign({}, options === null || options === void 0 ? void 0 : options.extraFields), headersField), { [resultKey]: raw });
+    } else if (resultKey2) {
+      data = Object.assign(Object.assign(Object.assign({}, options === null || options === void 0 ? void 0 : options.extraFields), headersField), { [resultKey2]: raw });
     } else if (matcher.hdrs) {
       data = Object.assign(Object.assign(Object.assign({}, options === null || options === void 0 ? void 0 : options.extraFields), headersField), isPlainObject$1(raw) ? raw : null);
     } else {
@@ -145837,7 +145837,7 @@ import * as path19 from "node:path";
 // package.json
 var package_default = {
   name: "@zeans/social-flow-mcp-server",
-  version: "0.136.8",
+  version: "0.136.9",
   license: "Apache-2.0",
   description: "Bundled MCP server for Social Flow. Manage channels, write stories, direct shots, review generated media and publish to YouTube, TikTok, Instagram, Facebook Pages and Threads.",
   type: "module",
@@ -169146,7 +169146,7 @@ function novelChapterWrite(raw) {
       if (idx < 0) throw new Error(`novel_chapter_not_found: ${input2.chapterId}`);
       const target = fresh.chapters[idx];
       const onDisk = readChapterBody(ctx, relDir, target);
-      if (onDisk && input2.expectedSha256 && onDisk.actualSha256 !== input2.expectedSha256) {
+      if (onDisk && onDisk.actualSha256 !== (input2.expectedSha256 ?? target.bodySha256)) {
         throw new Error(`novel_chapter_sha_conflict: chapter on disk was modified (actual ${onDisk.actualSha256})`);
       }
       const absFile2 = assertSafeManagedPath(ctx.workspace, `${relDir}/${target.file}`, "file", { mustExist: false });
@@ -170185,7 +170185,7 @@ function previewPrompt(card, scene, template, plan2, inputs2, turns, blockers, l
   }
   return { template, nodes, rendered, ...!previousPrompt && card.shot?.coverage?.referenceUse === "continuity" ? { continuityOnly: true } : {} };
 }
-function prepareFlow(args, localBlocking = false, legacy = false, replayTiming = false, previousCast = false, previousPrompt = legacy || replayTiming || previousCast, replay = false, preloaded) {
+function prepareFlow(args, localBlocking = false, legacy = false, replayTiming = false, previousCast = false, previousPrompt = legacy || replayTiming || previousCast, replay = false, preloaded, skipCameraReview = replay) {
   const query2 = inspect.parse(args);
   const files3 = localSources(query2.episode);
   const file3 = join27(files3.directory, "scenes.js");
@@ -170337,7 +170337,7 @@ function prepareFlow(args, localBlocking = false, legacy = false, replayTiming =
   }
   const requiredCharacters2 = episodeCast(files3, board);
   const cameraReviews = [];
-  if (!replay) {
+  if (!skipCameraReview) {
     const mode = board.PRODUCTION?.mode;
     const reviewScenes = /* @__PURE__ */ new Set();
     if (!["no_video", "stills_only"].includes(mode ?? "")) {
@@ -170671,8 +170671,9 @@ function manifest(input2, binding, state, replay, skipEligibility = !!replay) {
     replay === "timed" || legacy,
     previous && replay !== "previousPrompt" && replay !== "registrationOnly",
     previous,
-    !!replay || skipEligibility,
-    loaded
+    !!replay,
+    loaded,
+    skipEligibility
   );
   const images = /* @__PURE__ */ new Map();
   const failures = /* @__PURE__ */ new Set();
@@ -170940,6 +170941,7 @@ function manifest(input2, binding, state, replay, skipEligibility = !!replay) {
   };
   return { ...plan2, localMotion: clip2 && !motion ? clip2.sha256 : void 0 };
 }
+var resultKey = (plan2) => routingHash({ prompt: plan2.prompt, items: plan2.items.map((i2) => i2.id), characters: plan2.characters.map((c) => c.id) });
 function recoverPlan(source3, binding, state, expected) {
   const current = manifest(source3, binding, state, void 0, true);
   if (current.manifest === expected) return current;
@@ -171074,6 +171076,7 @@ async function flowSession(raw, drive = runEgo) {
     const pending2 = jobs.filter(active);
     const occupied = pending2.some((j) => "spaceId" in input2 && j.source.spaceId === input2.spaceId);
     const overlaps = (plan3) => pending2.some((j) => {
+      if (!j.resultKey || j.resultKey === resultKey(plan3)) return true;
       if (j.episode !== episode) return false;
       const a = j.attempt;
       if (!a?.shotIds?.length) return !j.source.sceneNo || j.source.sceneNo === plan3.sceneNo;
@@ -171224,6 +171227,7 @@ async function flowSession(raw, drive = runEgo) {
         manifest: plan3.manifest,
         bindingHash: routingHash(binding),
         attempt,
+        resultKey: resultKey(plan3),
         source: input2,
         proof: { ...proof, expiresAt: now + 15 * 6e4 },
         createdAt: new Date(now).toISOString()
@@ -171285,6 +171289,7 @@ async function flowSession(raw, drive = runEgo) {
     if (input2.action === "generate") {
       check2(job.phase === "draft" && job.planId === input2.planId && !occupied && !overlaps(plan2), "already_dispatched");
       verifyPlan(plan2, job.source);
+      check2(!job.resultKey || job.resultKey === resultKey(plan2), "manifest_changed");
       check2(Date.now() < job.proof.expiresAt, "approval_expired");
       check2(job.proof.credits <= input2.maxCredits && spent + job.proof.credits <= input2.maxTotalCredits, "budget_exceeded");
       const { SCENE_VIDEO_ATTEMPT_LIMIT } = createRequire33(import.meta.url)("../../skills/storyboard/references/production-mode.js");
@@ -191659,7 +191664,7 @@ Object.assign(ROUTES, NOVEL_ROUTES);
 // src/index.ts
 import { readFileSync as readFinalRequest } from "node:fs";
 var server = new Server(
-  { name: "social-flow", version: "0.136.8" },
+  { name: "social-flow", version: "0.136.9" },
   { capabilities: { tools: {} }, instructions: SERVER_INSTRUCTIONS }
 );
 server.setRequestHandler(ListToolsRequestSchema, async () => {

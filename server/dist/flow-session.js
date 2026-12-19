@@ -229,7 +229,8 @@ function manifest(input, binding, state, replay, skipEligibility = !!replay) {
     const files = localSources(episode);
     const loaded = readBoard(path.join(files.directory, 'scenes.js'), files.read('scenes.js'));
     const win = loaded.win;
-    const report = prepareFlow({ action: 'inspect', episode, sceneNo, part }, input.noPreviz === true, legacy, replay === 'timed' || legacy, previous && replay !== 'previousPrompt' && replay !== 'registrationOnly', previous, !!replay || skipEligibility, loaded);
+    // Recover current jobs with the same input filters used at dispatch, even after review receipts expire.
+    const report = prepareFlow({ action: 'inspect', episode, sceneNo, part }, input.noPreviz === true, legacy, replay === 'timed' || legacy, previous && replay !== 'previousPrompt' && replay !== 'registrationOnly', previous, !!replay, loaded, skipEligibility);
     const images = new Map();
     const failures = new Set();
     const visible = new Set();
@@ -549,6 +550,8 @@ function manifest(input, binding, state, replay, skipEligibility = !!replay) {
             'Send the approved images, voice descriptions and exact script. Samples stay local. Native speech may differ from the pinned voice.' : 'Only selected images and the displayed prompt. Voice samples stay local.' };
     return { ...plan, localMotion: clip && !motion ? clip.sha256 : undefined };
 }
+// Flow history identifies a result by its prompt and ordered references, not by episode or editor.
+const resultKey = (plan) => routingHash({ prompt: plan.prompt, items: plan.items.map(i => i.id), characters: plan.characters.map(c => c.id) });
 // A submitted request can predate registration checks or per-action timing removal.
 // Only observation and download may reconstruct its exact signed revision.
 function recoverPlan(source, binding, state, expected) {
@@ -689,6 +692,9 @@ export async function flowSession(raw, drive = runEgo) {
         const pending = jobs.filter(active);
         const occupied = pending.some(j => 'spaceId' in input && j.source.spaceId === input.spaceId);
         const overlaps = (plan) => pending.some(j => {
+            // Older active jobs have no history key. Wait until their result is settled.
+            if (!j.resultKey || j.resultKey === resultKey(plan))
+                return true;
             if (j.episode !== episode)
                 return false;
             const a = j.attempt;
@@ -837,7 +843,7 @@ export async function flowSession(raw, drive = runEgo) {
             const now = Date.now();
             // Use the board's resolved scope even when a single-shot scene needed no filter.
             const attempt = { sceneNo: plan.sceneNo, part: plan.part, shotIds: plan.shotIds, sourceShotIds: plan.sourceShotIds, sourceBeatKeys: plan.sourceBeatKeys };
-            const draft = { episode, requestId: input.requestId, manifest: plan.manifest, bindingHash: routingHash(binding), attempt,
+            const draft = { episode, requestId: input.requestId, manifest: plan.manifest, bindingHash: routingHash(binding), attempt, resultKey: resultKey(plan),
                 source: input, proof: { ...proof, expiresAt: now + 15 * 60000 }, createdAt: new Date(now).toISOString() };
             const job = state.jobs[input.requestId] = { ...draft, phase: 'draft', planId: routingHash(draft) };
             save();
@@ -895,6 +901,7 @@ export async function flowSession(raw, drive = runEgo) {
         if (input.action === 'generate') {
             check(job.phase === 'draft' && job.planId === input.planId && !occupied && !overlaps(plan), 'already_dispatched');
             verifyPlan(plan, job.source);
+            check(!job.resultKey || job.resultKey === resultKey(plan), 'manifest_changed');
             check(Date.now() < job.proof.expiresAt, 'approval_expired');
             check(job.proof.credits <= input.maxCredits && spent + job.proof.credits <= input.maxTotalCredits, 'budget_exceeded');
             const { SCENE_VIDEO_ATTEMPT_LIMIT } = createRequire(import.meta.url)('../../skills/storyboard/references/production-mode.js');

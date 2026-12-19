@@ -109,6 +109,10 @@ describe('novel lifecycle, checks, immutable packaging, and crash-safe release',
       // Simulate manual user edit on disk — subsequent write with old sha MUST fail.
       const chAbs = join(f.root, 'data/demo/novels/dawn-chronicle', ch1.chapter.file);
       writeFileSync(chAbs, '사용자가 직접 고친 문장.\n');
+      const deletion = { action: 'delete', workspace: f.root, book: 'dawn-chronicle', expectedBookRevision: 3, chapterId: chId };
+      for (const options of [{}, { expectedSha256: null }]) {
+        assert.throws(() => novelChapterWrite({ ...deletion, ...options }), /novel_chapter_sha_conflict/);
+      }
       assert.throws(
         () =>
           novelChapterWrite({
