@@ -991,10 +991,34 @@ test('Flow parity preserves the regular camera and expression clauses and reject
   assert.ok(!calls.includes('generate') && !calls.includes('draft'));
 });
 
-test('separate Flow episodes can render concurrently without sharing a page, budget or result',async t=>{
+test('indistinguishable Flow results cannot compete across episodes or editors',async t=>{
   const {call,drive,episode,prepare,sync,draft,options}=await fixture(t);
-  const second=join(episode,'..','second');
+  const second=join(episode,'..','copy');
   fs.cpSync(episode,second,{recursive:true});
+  const other=(action,body)=>flowSession({...body,episode:second,action},drive);
+  const approval=await prepare();
+  options.space=spaceId+1;
+  const {manifest}=await other('diff',scope);
+  await other('sync',{...sync,spaceId:options.space,manifest});
+  const req={requestId:'flow-copy',spaceId:options.space};
+  const copy=await other('draft',{...draft,...req,manifest});
+  options.space=spaceId;
+  await call('generate',approval);
+  options.space=req.spaceId;
+  await assert.rejects(other('generate',{...approval,...req,planId:copy.planId,maxTotalCredits:24}),/already_dispatched/);
+  await assert.rejects(other('draft',{...draft,spaceId:options.space,requestId:'flow-copy-2',manifest}),/pending_request/);
+  assert.equal((await call('status')).creditsCommitted,12);
+});
+
+test('separate Flow episodes can render concurrently without sharing a page, budget or result',async t=>{
+  const {call,drive,episode,prepare,sync,draft,options,shot,write}=await fixture(t);
+  const second=join(episode,'..','second');
+  const original=shot.videoDirection.prompt;
+  shot.videoDirection.prompt='Hold still in blue light. No voices. Lapping water.';
+  write();
+  fs.cpSync(episode,second,{recursive:true});
+  shot.videoDirection.prompt=original;
+  write();
   const approval=await prepare();
   assert.equal((await call('generate',approval)).phase,'processing');
   await assert.rejects(call('sync',sync),/pending_request/);
@@ -1021,6 +1045,7 @@ test('parallel editors can render distinct shots of one episode while another ta
   next.scene=2;
   next.id='s0002';
   const scene={...structuredClone(board.STRUCTURE.scenes[0]),no:2};
+  next.videoDirection.prompt='Hold still at dusk. No voices. Lapping water.';
   next.shot.directedFor=next.shot.intentKey=intentKey(next,scene);
   board.STRUCTURE.scenes.push(scene);
   board.SCENES.push(next);

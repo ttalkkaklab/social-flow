@@ -69,7 +69,7 @@ type Input=z.infer<typeof flowSessionSchema>;
 type UnitInput=Extract<Input,{action:'diff'|'sync'|'draft'}>;
 type Binding={name:string;profileId:string;account:string;project:string};
 type Asset={name:string;sha256:string;path:string;id?:string;uses:{path:string;shot?:string;owner:string;slot:string;role:string}[]};
-type Job={requestId:string;episode:string;planId:string;manifest:string;bindingHash:string;
+type Job={requestId:string;episode:string;planId:string;manifest:string;bindingHash:string;resultKey?:string;
   attempt?:{sceneNo:number;part?:string;shotIds?:string[];sourceShotIds:string[];sourceBeatKeys:string[]};
   source:Extract<Input,{action:'draft'}>;proof:{credits:number;before:string[];readback:string;expiresAt:number};
   phase:'draft'|'dispatching'|'processing'|'unknown'|'candidate'|'completed'|'not_sent'|'closed';reason?:string;resultId?:string;createdAt:string;
@@ -500,6 +500,8 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
 }
 
 type Plan=ReturnType<typeof manifest>;
+// Flow history identifies a result by its prompt and ordered references, not by episode or editor.
+const resultKey=(plan:Plan)=>routingHash({prompt:plan.prompt,items:plan.items.map(i=>i.id),characters:plan.characters.map(c=>c.id)});
 // A submitted request can predate registration checks or per-action timing removal.
 // Only observation and download may reconstruct its exact signed revision.
 function recoverPlan(source:UnitInput,binding:Binding,state:State,expected:string) {
@@ -625,6 +627,8 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
     const pending=jobs.filter(active);
     const occupied=pending.some(j=>'spaceId' in input && j.source.spaceId===input.spaceId);
     const overlaps=(plan:Plan)=>pending.some(j=>{
+      // Older active jobs have no history key. Wait until their result is settled.
+      if(!j.resultKey || j.resultKey===resultKey(plan))return true;
       if(j.episode!==episode)return false;
       const a=j.attempt;
       if(!a?.shotIds?.length)return !j.source.sceneNo || j.source.sceneNo===plan.sceneNo;
@@ -754,7 +758,7 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
       const now=Date.now();
       // Use the board's resolved scope even when a single-shot scene needed no filter.
       const attempt={sceneNo:plan.sceneNo,part:plan.part,shotIds:plan.shotIds,sourceShotIds:plan.sourceShotIds,sourceBeatKeys:plan.sourceBeatKeys};
-      const draft={episode,requestId:input.requestId,manifest:plan.manifest,bindingHash:routingHash(binding),attempt,
+      const draft={episode,requestId:input.requestId,manifest:plan.manifest,bindingHash:routingHash(binding),attempt,resultKey:resultKey(plan),
         source:input,proof:{...proof,expiresAt:now+15*60000},createdAt:new Date(now).toISOString()};
       const job=state.jobs[input.requestId]={...draft,phase:'draft',planId:routingHash(draft)};
       save();
@@ -805,6 +809,7 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
     if(input.action==='generate') {
       check(job.phase==='draft' && job.planId===input.planId && !occupied && !overlaps(plan),'already_dispatched');
       verifyPlan(plan,job.source);
+      check(!job.resultKey || job.resultKey===resultKey(plan),'manifest_changed');
       check(Date.now()<job.proof.expiresAt,'approval_expired');
       check(job.proof.credits<=input.maxCredits && spent+job.proof.credits<=input.maxTotalCredits,'budget_exceeded');
       const {SCENE_VIDEO_ATTEMPT_LIMIT}=createRequire(import.meta.url)('../../skills/storyboard/references/production-mode.js');
