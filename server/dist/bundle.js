@@ -166256,15 +166256,17 @@ function manifest(input2, binding, state, replay) {
     input2.noPreviz === true && (mode === "ingredients" || mode === "frames"),
     legacy,
     replay === "timed" || legacy,
-    !!replay
+    !!replay && replay !== "registrationOnly"
   );
   const images = /* @__PURE__ */ new Map();
   const failures = /* @__PURE__ */ new Set();
+  const visible = /* @__PURE__ */ new Set();
   const references = /* @__PURE__ */ new Map();
   const voices = [];
   for (const u of report.units) {
     for (const code2 of u.blockers) failures.add(code2);
     for (const shot of "shots" in u ? u.shots : [u]) for (const a of shot.inputs) {
+      if (a.role === "face" && !replay) visible.add(a.owner);
       if (a.role === "voice") {
         voices.push({ owner: a.owner, slot: a.slot, sha256: a.source?.sha256, path: a.source?.path, localOnly: true });
         continue;
@@ -166307,7 +166309,19 @@ function manifest(input2, binding, state, replay) {
     if (r2.role === "face" && !uuid2.safeParse(character?.id).success) failures.add("character_required:" + r2.owner);
     return { ...r2, characterId: character?.id, ...character ? { characterName: character.name } : {} };
   });
-  let items = all;
+  const characters = [...visible].flatMap((owner) => {
+    const row = required2.find((r2) => r2.role === "face" && r2.owner === owner);
+    if (!row?.characterId || !row.characterName) {
+      failures.add("character_required:" + owner);
+      return [];
+    }
+    return [{ owner, id: row.characterId, name: row.characterName, face: row.sha256 }];
+  });
+  if (visible.size && mode !== "ingredients") failures.add("character_ingredients_required");
+  if (visible.size > 3) failures.add("character_limit_exceeded");
+  if (new Set(characters.map((c) => c.id)).size !== characters.length) failures.add("character_id_conflict");
+  const characterRefs2 = visible.size && mode === "ingredients" ? all.filter((a) => a.uses.every((u) => u.role === "face")) : [];
+  let items = all.filter((a) => !characterRefs2.includes(a));
   const embedded = [];
   if (input2.openingContains) {
     const included = input2.openingContains;
@@ -166397,6 +166411,8 @@ function manifest(input2, binding, state, replay) {
       const speaker = voiceName(node);
       if (speaker) return speaker;
       if (localGuides.some((a) => a.sha256 === node.sha256)) return motion ? "Video 1" : "";
+      const person = characters.find((c) => c.owner + ".face" === node.slot && c.face === node.sha256);
+      if (person) return person.owner;
       const ref = items.findIndex((a) => a.sha256 === node.sha256);
       if (ref < 0) failures.add("unmapped_reference");
       return items[ref] === motion ? "Video 1" : "Image " + (ref + 1);
@@ -166432,11 +166448,16 @@ function manifest(input2, binding, state, replay) {
       ].join("\n");
     }
   }
+  const cast = characters.length ? { characters } : {};
+  if (characters.length) text6 = characters.map((c) => c.name + " (" + c.owner + ")").join(" ") + " " + text6;
   const refs = items.map((a, i2) => ({ index: i2 + 1, roles: a.uses.map((u) => u.slot), id: a.id }));
   const settings = { mode, aspect: aspect3, resolution: resolution3, seconds: seconds2, model: "Omni 1.2 Flash" };
-  const revision2 = routingHash({ root: episode, binding, settings, ...input2.noPreviz ? { noPreviz: true } : {}, ...endFrame ? { endFrame } : {}, source: report.inspectionSha256, text: text6, ...directions3 ? { directions: directions3 } : {}, ...embedded.length ? { openingContains: input2.openingContains } : {} });
+  const revision2 = routingHash({ root: episode, binding, settings, ...cast, ...input2.noPreviz ? { noPreviz: true } : {}, ...endFrame ? { endFrame } : {}, source: report.inspectionSha256, text: text6, ...directions3 ? { directions: directions3 } : {}, ...embedded.length ? { openingContains: input2.openingContains } : {} });
   const plan2 = {
     registrations: required2,
+    characters,
+    characterRefs: characterRefs2,
+    visibleOwners: [...visible],
     ...storyImages ? { storyImages } : {},
     ...endFrame ? { endFrame } : {},
     manifest: revision2,
@@ -166465,6 +166486,8 @@ function manifest(input2, binding, state, replay) {
 function recoverPlan(source3, binding, state, expected) {
   const current = manifest(source3, binding, state);
   if (current.manifest === expected) return current;
+  const registrationOnly = manifest(source3, binding, state, "registrationOnly");
+  if (registrationOnly.manifest === expected) return registrationOnly;
   const previous = manifest(source3, binding, state, "previousCast");
   if (previous.manifest === expected) return previous;
   if (previous.blockers.includes("action_cue_timed")) {
@@ -166661,7 +166684,7 @@ async function flowSession(raw, drive = runEgo) {
         const plan4 = input2.sheets ? sheetPlan(files3, state) : manifest(input2, binding, state);
         check2(plan4.manifest === input2.manifest, "manifest_changed");
         if (!input2.sheets) {
-          const missing = plan4.blockers.filter((b) => b.startsWith("character_required:"));
+          const missing = plan4.blockers.filter((b) => b.startsWith("character_"));
           check2(!missing.length, "blocked: " + missing.join(", "));
         }
         check2(new Set(input2.images).size === input2.images.length && input2.images.every((id5) => plan4.items.some((i2) => i2.sha256 === id5)), "asset_scope");
@@ -166706,6 +166729,7 @@ async function flowSession(raw, drive = runEgo) {
       const proof = external_exports.object({ credits: external_exports.number().int().nonnegative().safe(), before: external_exports.array(external_exports.union([uuid2, hex])), readback: hex }).strict().parse(await call2("draft", {
         ...plan3.settings,
         items: plan3.items,
+        characters: plan3.characters,
         prompt: plan3.prompt,
         resume: input2.resumeDraft,
         ...requiredCharacters3.length ? { requiredCharacters: requiredCharacters3 } : {}
@@ -166724,7 +166748,7 @@ async function flowSession(raw, drive = runEgo) {
       };
       const job2 = state.jobs[input2.requestId] = { ...draft, phase: "draft", planId: routingHash(draft) };
       save3();
-      return { ...publicJob(job2), settings: plan3.settings, prompt: plan3.prompt, refs: plan3.refs };
+      return { ...publicJob(job2), settings: plan3.settings, characters: plan3.characters, prompt: plan3.prompt, refs: plan3.refs };
     }
     const job = state.jobs[input2.requestId];
     check2(job && job.episode === episode, "request_not_found");
@@ -166743,6 +166767,7 @@ async function flowSession(raw, drive = runEgo) {
     const payload = {
       ...plan2.settings,
       items: plan2.items,
+      characters: plan2.characters,
       prompt: plan2.prompt,
       approved: job.proof,
       resultId: job.resultId,
@@ -166836,7 +166861,7 @@ async function registerFlowTake(job, plan2, files3, target) {
   check2(pending2?.sha256 === checksum && pending2.id === resultId && pending2.planId === job.planId, "download_identity");
   const { duration: duration5, width, height } = await verifyMedia(plan2, target);
   check2(sha4(fs25.readFileSync(target)) === checksum, "download_identity");
-  const inputs2 = Object.fromEntries([...plan2.items, ...plan2.embedded, ...plan2.localGuides].flatMap((i2) => i2.uses.map((use) => [files3.locate(use.path, files3.channel), i2.sha256])));
+  const inputs2 = Object.fromEntries([...plan2.items, ...plan2.characterRefs, ...plan2.embedded, ...plan2.localGuides].flatMap((i2) => i2.uses.map((use) => [files3.locate(use.path, files3.channel), i2.sha256])));
   const speakers = plan2.voices.map((v) => {
     check2(v.path && v.sha256, "voice_source_missing");
     const file3 = files3.locate(v.path, files3.channel);
@@ -166895,6 +166920,7 @@ async function registerFlowTake(job, plan2, files3, target) {
       project: plan2.destination.project,
       resultId,
       approval: job.planId,
+      ...plan2.characters.length ? { characters: plan2.characters } : {},
       ...plan2.storyImages ? { storyImages: plan2.storyImages } : {},
       ...plan2.endFrame ? { endFrame: plan2.endFrame } : {},
       ...plan2.embedded.length && !plan2.storyImages ? { openingContains: plan2.embedded.map((a) => a.sha256) } : {},
@@ -177222,7 +177248,7 @@ TOOLS.push(
   {
     name: "flow_session",
     title: "Manage an explicitly approved Google Flow project and take",
-    description: "Only on explicit authorization for the direct Google Flow route. Use the user-selected Ego Lite profile and one dedicated agent space. Character registration is mandatory first: after bind or create, inspect sheets (requiredCharacters and pendingCharacters), sync each non-voiceOnly episode character face (and current turnaround when present) with sheets:true, and register every required character with character before any Flow image generation, shot sync, draft, video generation, batch, or direct editor work. Shot sync, draft, generate and batch refuse while any episode character is unregistered, even on characterless shots or Frames mode. Inspect sheets locally. Create, bind or replace one project per channel. Check balance. Sync approved picture and silent motion MP4 hashes with images. Motion requires Ingredients and matching duration. Check diff.registrations and sync any missing background or prop sheets before drafting. Repeat diff. Generate one take with confirmDirect, confirmCharge, planId, maxCredits and maxTotalCredits. Or batch approved entries with stable request IDs, manifests and caps. No purchases. Observe, download, status, stop or resume. Never retry an uncertain dispatch. Close only when the user accepts losing the full quote. Use video_status select_take on the returned selectionPlanId after review. Voice samples stay local. For native speech provide approved voiceDirections per speaker and sample hash. Exact voice matching is unavailable. Use openingContains only for verified sheet hashes already depicted in Start.",
+    description: "Only on explicit authorization for the direct Google Flow route. Use the user-selected Ego Lite profile and one dedicated agent space. Character registration is mandatory first: after bind or create, inspect sheets (requiredCharacters and pendingCharacters), sync each non-voiceOnly episode character face (and current turnaround when present) with sheets:true, and register every required character with character before any Flow image generation, shot sync, draft, video generation, batch, or direct editor work. Shot sync, draft, generate and batch refuse while any episode character is unregistered, even on characterless shots or Frames mode. Inspect sheets locally. Create, bind or replace one project per channel. Check balance. Sync approved picture and silent motion MP4 hashes with images. Motion requires Ingredients and matching duration. Check diff.registrations and sync any missing background or prop sheets before drafting. Repeat diff. Generate one take with confirmDirect, confirmCharge, planId, maxCredits and maxTotalCredits. Or batch approved entries with stable request IDs, manifests and caps. No purchases. Observe, download, status, stop or resume. Never retry an uncertain dispatch. Close only when the user accepts losing the full quote. Use video_status select_take on the returned selectionPlanId after review. Voice samples stay local. For native speech provide approved voiceDirections per speaker and sample hash. Exact voice matching is unavailable. For visible characters require Ingredients and compositionGuide:true. Check diff.characters against every visible actor. Split shots above three. The driver selects registered character entities and verifies IDs and active materials before charging. Frames and openingContains are for shots without visible cast.",
     inputSchema: zodToJsonSchema(flowToolSchema, { $refStrategy: "none" }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }
   },

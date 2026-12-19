@@ -58,8 +58,8 @@ async function fixture(t) {
         images.set(item.sha256,id);
         return {sha256:item.sha256,id,uploaded:!item.id};
       })};
-      case 'draft':return {credits:12,before:[...images.values()],readback:hex};
-      case 'generate':if(options.lost)throw new Error('interrupted'); return options.submitted;
+      case 'draft':options.draftCast=job.characters;return {credits:12,before:[...images.values()],readback:hex};
+      case 'generate':options.generateCast=job.characters;if(options.lost)throw new Error('interrupted'); return options.submitted;
       case 'observe':return {state:'candidate',id:resultId,promptMatches:options.match};
       case 'download':{
         if(options.broken)fs.writeFileSync(job.file,'truncated');
@@ -596,6 +596,14 @@ test('a staged Flow draft carries confirmed standing scale and a new manifest fo
   const changed=await call('diff',scope);
   assert.match(changed.prompt,/partner 224 cm/);
   assert.notEqual(changed.manifest,plan.manifest);
+  people.push('third','fourth');
+  person('third',169);
+  person('fourth',172);
+  shot.visual.characters=people;
+  write();
+  const crowded=await call('diff',{...scope,mode:'ingredients'});
+  assert.equal(crowded.visibleOwners.length,4);
+  assert.ok(crowded.blockers.includes('character_limit_exceeded'));
 });
 
 test('Flow builds one performance from Start without per-action timestamps and keeps editorial windows separate',async t=>{
@@ -749,7 +757,7 @@ Then A ripple reaches the shore.`;
 });
 
 test('every non-voiceOnly episode character must be registered before shot sync, draft, generate or batch, even on a characterless shot',async t=>{
-  const {episode,dir,call,shot,write}=await fixture(t);
+  const {episode,dir,call,shot,write,options}=await fixture(t);
   const person=join(episode,'../../assets/characters/mina');
   fs.mkdirSync(person,{recursive:true});
   fs.writeFileSync(join(person,'identity.md'),'# Mina');
@@ -778,6 +786,7 @@ test('every non-voiceOnly episode character must be registered before shot sync,
   assert.deepEqual((await call('status')).pendingCharacters,[]);
   const ready=await call('diff',scope);
   assert.deepEqual(ready.blockers,[]);
+  assert.deepEqual(ready.characters,[]);
   assert.equal(ready.registrations.find(r=>r.owner==='mina').characterName,registered.name);
   assert.equal((await call('sync',{spaceId,...scope,rights:true,manifest:ready.manifest,images:ready.items.map(i=>i.sha256)})).items[0].uploaded,false);
   const job=await call('draft',{...scope,...request,rights:true,manifest:ready.manifest});
@@ -796,9 +805,27 @@ test('every non-voiceOnly episode character must be registered before shot sync,
   await call('sync',{spaceId,sheets:true,manifest:updatedSheets.manifest,images:[turnaroundSha],rights:true});
   await call('character',{spaceId,manifest:updatedSheets.manifest,rights:true,owner:'mina',face:faceSha,turnaround:turnaroundSha,name:'Mina'});
   assert.deepEqual((await call('diff',scope)).blockers,[]);
+  const originalVisual=shot.visual;
   // Verify object visual.character, locationFrame.headed, and image-only character references are recognized.
   shot.visual={character:[{id:'mina'}],locationFrame:{headed:['mina']},references:[{id:'ref-mina',role:'character',character:'mina',use:'image',path:'boat.png'}]};
   write();
   const detailed=await call('diff',{...scope,mode:'ingredients'});
+  assert.deepEqual(detailed.characters,[{owner:'mina',id:registered.id,name:'Mina',face:faceSha}]);
+  assert.match(detailed.prompt,/^Mina \(mina\) /);
+  const frames=await call('diff',{...scope,openingContains:[faceSha]});
+  assert.ok(frames.blockers.includes('character_ingredients_required'));
+  await assert.rejects(call('sync',{spaceId,...scope,openingContains:[faceSha],manifest:frames.manifest,
+    rights:true,images:[faceSha]}),/character_ingredients_required/);
   assert.equal(detailed.registrations.some(r=>r.owner==='mina' && r.role==='face' && r.characterId===registered.id),true);
+
+  shot.visual={...originalVisual,character:['mina']};
+  write();
+  const settings={...scope,mode:'ingredients'};
+  const current=await call('diff',settings);
+  assert.deepEqual(current.blockers,[]);
+  const next={spaceId,requestId:'flow-with-actor'};
+  const approved=await call('draft',{...settings,...next,rights:true,compositionGuide:true,manifest:current.manifest});
+  assert.deepEqual(options.draftCast,detailed.characters);
+  await call('generate',{...next,planId:approved.planId,confirmCharge:true,confirmDirect:true,maxCredits:12,maxTotalCredits:12});
+  assert.deepEqual(options.generateCast,detailed.characters);
 });
