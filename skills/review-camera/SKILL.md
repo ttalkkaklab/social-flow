@@ -40,6 +40,8 @@ Read the shot's `depth` and focus cue against the same intentions. Compare the p
 
 Check [the opening size](../storyboard/references/directing-grammar.md#choose-the-opening-size) against the same `feel` and `info` as the movement. Read `shot_size_intent` advice. Test whether one step wider would reveal a clue too soon or one step closer would lose a gesture. Check the actual end guide against the landing and the next opening. A held camera can change scale when the subject moves.
 
+Check the shot's `angle` (`eye`, `low`, `high`, `dutch`, `overhead`, `ground`) and any `camera_angle_unset` advice against the same `feel`, `info` and `view.reason`. Ask what viewers see from this height or horizon tilt that they would miss at the subject's eye level, and compare an eye-level or opposite-height alternative. Check how focal length, shot size, lighting and background information interact with the height, keep direct-to-camera speech at eye level unless a written reason justifies departing, and confirm that angle changes serve story contrast rather than unmotivated cycling.
+
 Apply [scene attention](../storyboard/references/shot-view.md#plan-attention-across-the-scene).
 For a reveal, compare the saved path with an alternative bearing or lens height.
 Read the shot before and after it. Describe the first new face or piece of geography

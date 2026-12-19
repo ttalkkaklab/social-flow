@@ -389,14 +389,20 @@ export function staleShotPrompt(board:Board, sceneNo:number, id?:string) {
     shot.videoPromptBasis !== shotAssignment(board,sceneNo,id));
 }
 
+const openingFraming = (card:Shot) => JSON.stringify([
+  card.shot?.size, card.shot?.angle, card.shot?.arrangement, card.shot?.cutRole,
+  card.shot?.depth, card.visual?.camera?.view, card.visual?.camera?.backgroundView,
+]);
+
 export function bindShotDraft(board:Board, card:Shot, prior?:Shot, before?:Board) {
   if (!shotComposition().composed(board)) return;
   // A complete card replacement can already contain the new picture words
   // alongside an inherited draft. Only keep wording written for this state.
   if (prior?.moments?.length && card.moments?.length && card.visual) {
     const first = card.moments[0], old = prior.moments[0];
+    const framingChanged = openingFraming(card) !== openingFraming(prior);
     const drafts = card.visual.imagePromptDrafts;
-    if (drafts && (first.id !== old.id || first.visible !== old.visible)) {
+    if (drafts && (first.id !== old.id || first.visible !== old.visible || framingChanged)) {
       const current = {...drafts};
       for (const role of ['start','shot_reference'] as const)
         if (current[role] === prior.visual?.imagePromptDrafts?.[role]) delete current[role];
@@ -404,12 +410,22 @@ export function bindShotDraft(board:Board, card:Shot, prior?:Shot, before?:Board
     }
     if (card.visual.guideFrames?.some(row => row.prompt)) {
       const guideFrames = card.visual.guideFrames.map(row => {
+        if (!row.prompt) return row;
         const id = row.momentIds?.[0];
-        if (!row.prompt || !id) return row;
+        if (!id) {
+          if (!framingChanged) return row;
+          const previous = prior.visual?.guideFrames?.find(g =>
+            row.id && g.id === row.id || row.cameraAnchor && g.cameraAnchor === row.cameraAnchor);
+          if (!previous || previous.prompt !== row.prompt) return row;
+          const updated = {...row};
+          delete updated.prompt;
+          return updated;
+        }
         const moment = card.moments?.find(m => m.id === id);
         const previous = prior.visual?.guideFrames?.find(g => g.momentIds?.includes(id) || g.id && g.id === row.id);
-        if (!moment || !previous || previous.prompt !== row.prompt ||
-            prior.moments?.some(m => m.id === id && m.visible === moment.visible)) return row;
+        const unchangedVisible = !!moment && prior.moments?.some(m => m.id === id && m.visible === moment.visible);
+        const unchangedFraming = !framingChanged || moment?.referenceUse === 'pose';
+        if (!moment || !previous || previous.prompt !== row.prompt || (unchangedVisible && unchangedFraming)) return row;
         const updated = {...row,picture:moment.visible};
         delete updated.prompt;
         return updated;
@@ -530,7 +546,7 @@ export function compositionPreview(board: Board, boardSha256: string, sceneNo: n
     }
     const poses = card.visual?.guideFrames?.filter(g => (g.required || g.cameraAnchor) && !g.triggers.includes('opening')).length ?? 0;
     return {sourceShotIds, momentIds:card.moments?.map(m => m.id) ?? ['opening'], seconds:time.seconds,
-      size:card.shot?.size, endSize:card.visual?.guideFrames?.find(g=>g.cameraAnchor==='end')?.framing?.size,
+      size:card.shot?.size, angle:card.shot?.angle, endSize:card.visual?.guideFrames?.find(g=>g.cameraAnchor==='end')?.framing?.size,
       feel:card.shot?.feel, info:card.shot?.info, why:card.shot?.why, landing:card.shot?.landing, cameraWork:card.shot?.cameraWork,
       opening:card.moments?.[0]?.visible, closing:card.moments?.at(-1)?.visible,
       readWindows:card.moments?.filter(m=>m.readWindow || m.requiresRead).map(m=>({id:m.id,...m.readWindow})),

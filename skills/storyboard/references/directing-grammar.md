@@ -324,8 +324,9 @@ same tripod height becomes a high angle.
 | `eye` | 아이레벨 | the conversation seat; **the most trusted height for someone speaking to camera** | `[study]` eye level vs low p=.007 in 15 s talking-head clips; vs high only a trend (p=.082) |
 | `high` | 부감 · 하이 | the camera above the eyes looking down — the subject shrinks and the **surroundings come in** (the small room, the crowd, the alley with no exit). Powerless · isolated · watched, when the cuts around it say so | `[study]` high→eye→low: bigger, stronger, bolder on all five scales, p<.001 — likability does not move; only when the pictures ran in story order (Sevenants & d'Ydewalle 2006, no effect in random order), and a higher camera raised a TV speaker's competence (McCain et al. 1977) |
 | `low` | 앙각 · 로우 | the camera below the eyes looking up — the **comparators disappear** (sky, ceiling), the subject grows. Imposing · hero · dangerous for a person the story already gives power. Pairs with a wide lens (phone 0.5×) | same study; a face talking to camera is trusted most at eye level (below it p=.007, above it p=.082 — Baranowski & Hecht 2018) |
+| `ground` | 그라운드 레벨 | the lens sits just above the local floor or ground plane — footsteps, fallen objects, approaching momentum, or looming walls and architecture from floor height | `[course]` |
 | `overhead` | 탑샷 · 버즈아이 | straight down, 90° — people become pieces on a map. Summary · fate · the whole situation in one frame | `[course]` |
-| `dutch` | 더치 · canted | the horizon itself tilted (5–20° by convention, no fixed value). Something is wrong · drugged · lied to | `[course]` |
+| `dutch` | 더치 · canted | the horizon itself tilted (illustrative convention ~5–20° for subtle unease, steeper for severe disorientation; no fixed value). Something is wrong · drugged · lied to | `[course]` |
 
 Rules `[course]` unless marked:
 
@@ -333,10 +334,20 @@ Rules `[course]` unless marked:
   information is in the frame** — high brings the surroundings in and that is what makes the
   person small; low removes the comparators and that is what makes them big. Know the
   mechanism and the exceptions follow: a high-angle subject who fills the frame alone does not
-  read weak.
+  read weak, a high/overhead view can signal tactical control or surveillance mastery, and a
+  low angle beneath a heavy ceiling traps the subject instead of empowering them.
+- **Focal length, shot size and lighting multiply or flip the angle's meaning.** Low angle +
+  wide lens + low-key shadow/ceiling reads menacing or grotesque, whereas low angle + longer
+  lens or open sky + warm rim light reads heroic or hopeful. High angle + close-up pushes
+  visceral empathy for internal collapse, whereas high angle + wide shot creates detached
+  isolation or cosmic insignificance. Low height pointed level (Ozu's tatami framing, child
+  eye level) builds egalitarian intimacy rather than dominance.
 - **An angle speaks when it changes, not when it sits.** Eye level for the scene, then high at
   the moment the person breaks — the audience reads "broke" off the screen. A scene that is
   high-angle from start to end says nothing.
+- **Record non-eye camera height rationale in `visual.camera.view.reason`.** Keep `shot.why`
+  for the opening size tradeoff and `view.reason` for why this viewpoint and camera height
+  reveal a relationship eye level would miss ([shot-view.md](shot-view.md#plan-attention-across-the-scene)).
 - **Dutch needs a story-specific reason.** Use a tilted horizon when imbalance serves
   this beat. Reconsider repeated tilts that add no information; no episode count limit applies.
 - **Hook cuts and speech clips stay at eye level** unless the storyboard writes a reason —
@@ -345,8 +356,11 @@ Rules `[course]` unless marked:
 - **Design the vertical first and the angle follows** — who is above and who is below in the
   space decides the camera height on its own (the Parasite staircase, the toilet as the
   highest point in a flooded room). Don't pick "low angle here" as decoration.
+- **Watch extreme low angles on 9:16 portrait close-ups.** Close phone distances exaggerate
+  jaw/chin distortion on steep upward tilts; prefer moderate upward pitch or step back to a
+  wider/longer composition when facial dignity or trust matters.
 - Put the angle's words into the picture prompt too (`bgPrompt`: "eye level", "seen from
-  above", "low angle, looking up") — the still is where the height actually gets drawn.
+  above", "low angle, looking up", "from ground level, the lens just above the floor") — the still is where the height actually gets drawn.
   `assemble-bg-prompt.js` writes those words for you; don't type a competing height into the
   scene sentence.
 
@@ -636,8 +650,15 @@ scene that needs a held view uses an authored hold rather than alternating effec
 | realisation · awakening (각성·깨달음) | `mcu`/`cu` | `eye` | `dolly in` | `in` + `focus` at the subject | action-led | the bed drops (`sound.drop`), then the line | |
 | loss · letting go (상실) | `ms`/`ls` | `eye` | `dolly out` | `out` | action-led | space rising, no speech | |
 | unease · something is wrong (불안·불길) | `ms`/`mcu` | `dutch` (with a scene-specific reason) or `eye` | `handheld` | `hold` + `drift` | action-led | room tone, an off sound | use the tilt only where imbalance serves the scene |
-| imposing · hero · dangerous (위압·영웅) | `fs`/`ms` | `low` (+ wide lens) | `static` or slow `dolly in` | slow `in` — the low angle is drawn in the still | action-led | low end forward | `[study]`: bigger and stronger, **not** better liked |
-| powerless · isolated · watched (무력·고립·감시) | `ls`/`ms` | `high` | `static` or slow `dolly out` | `out` | action-led | the surroundings' sound | a subject filling a high-angle frame alone doesn't read weak |
+| imposing · hero · dangerous (위압·영웅) | `fs`/`ms` | `low` (open sky/warm rim for hero; wide lens/shadow/ceiling for threat) | `static` or slow `dolly in` | slow `in` — the low angle is drawn in the still | action-led | low end forward | `[study]`: bigger and stronger, **not** better liked |
+| hope · triumph · empowerment (희망·승리) | `mfs`/`fs` | `eye` → `low` (against bright horizon or open sky) | slow `crane up` or slow `dolly in` | slow `in` or rising `tilt` | action-led | open space, subtle lift | avoid harsh under-lighting or cramped ceilings that turn optimism into menace |
+| awe · wonder · sublimity (경외·숭고) | `els`/`ls` (small figure + scale landmark) | `low` or wide `high` / child-height `eye` | `static` or sweeping `dolly out` | slow `out` | action-led | expansive ambience | open natural/architectural beauty flips smallness from defeat into wonder |
+| powerless · isolated · watched (무력·고립·감시) | `ls`/`ms` | `high` | `static` or slow `dolly out` | `out` | action-led | the surroundings' sound | a subject filling a high-angle frame alone doesn't read weak; high + `cu` evokes internal collapse, high + `ws` creates detached isolation |
+| shame · guilt · humiliation (수치·죄책·굴욕) | shame `cu`/`mcu` · humiliation `ws` with onlookers | shame `eye` or `high` · guilt subtle `dutch` · humiliation `high` vs `low` reverse | `static` (shame/humiliation) or subtle `handheld` (guilt) | `hold` | action-led | room tone or onlookers | distinguish private hiding (shame), tilted conscience (guilt) and public exposure (humiliation) |
+| burnout · numbness · resignation (무감각·체념) | `ms`/`mcu` | flat `eye` (slightly `high` for defeat, slightly `low` for dignified closure) | `static` | `hold` | action-led | flat room tone | camera motion breaks stillness and reads as anxiety rather than acceptance |
+| relief · catharsis (안도·해소) | tight → `ms`/`ws` | `dutch` → `eye` or `high` → `eye` | shaky/tight → smooth `static` or `dolly out` | `out` | action-led | tension drops, breath audible | catharsis comes from the angle and motion release after prior confinement |
+| deadpan comedy · awkwardness (데드팬 코미디) | `ws`/`fs` | flat `eye` (or `overhead` tableau) | `static` | `hold` | action-led | awkward silence | resist cutting away or adding handheld energy; let rigid framing hold the absurdity |
+| ground momentum · looming arrival (지면·다가옴) | `fs`/`mfs` | `ground` | `static` or low `tracking` | `hold` or `pan` | action-led | footsteps, floor impact | keep floor landmarks clear; on split-level sets ground follows the local support surface |
 | fate · the whole picture in one frame (운명·요약) | `ls`/`els` | `overhead` | `static` | slow `out`, or `hold` + `drift` | action-led | space | |
 | shock · alone in it · the world backs away (충격·고립) | `mcu` | `eye` | `dolly zoom in` | `punch` | action-led | the surroundings drop out, one hit, then only the person's own sound (*Jaws*: the beach noise leaves, Brody stays) | either direction; needs depth cues behind the person (`shot.depth` deep) and a subject who stands still |
 | cornered · no way out (궁지·압박) | `mcu` | `eye` | `dolly zoom out` | slow `in`, `focus` on the person | action-led | the room closes in — a low drone rises | use only when the perspective change serves this beat |
@@ -774,8 +795,8 @@ below are what the script's standing notes carry `[course]`.
 |---|---|---|
 | `shot.feel` | every shot | storyboard.html (the feel line · missing-feel warning), script.md (the `느낌` line), reviewer camera mode (on request only, 0.50.0 — does the technique serve it), image mode (does the picture show it) |
 | `shot.size` | every shot (`check-scenes.js` fails any shot but the outro without one after the story pass) | storyboard.html badge · script.md (the `사이즈·앵글` line — size with its distance — and the `소리` line that follows the size) · `bgPrompt` (the size words) · `visual.camera.framing` on generated shots · reviewer camera mode (does the size show what `info` needs — §2.1 — plus the reveal order) |
-| `shot.why` | when `size`/`angle` leave their row, or a composition tag needs its distance | storyboard.html (beside the badges) · reviewer camera mode (a written reason is a departure, not a finding) |
-| `shot.angle` | every shot (default `eye`) | storyboard.html badge · script.md (the same `사이즈·앵글` line — angle with the eye-height baseline) · `bgPrompt` ("eye level" / "seen from above" / "low angle") · reviewer camera mode (angle as a motivated viewpoint) |
+| `shot.why` | when explaining the opening `size` tradeoff (what a wider or closer crop would lose) | storyboard.html (beside the badges) · reviewer camera mode (kept separate from viewpoint/height rationale) |
+| `shot.angle` | every picture shot (`eye`, `low`, `high`, `dutch`, `overhead`, `ground`; default `eye`) | storyboard.html badge · script.md (the same `사이즈·앵글` line — angle with the eye-height baseline) · `bgPrompt` ("eye level" / "seen from above" / "low angle" / "ground level") · `composition-check` evidence · reviewer camera mode (angle as a motivated viewpoint; explain non-eye height in `visual.camera.view.reason`) |
 | `shot.space` | generated stills (filmed shots when two people, or a person and what they look at, share the scene) | `assemble-bg-prompt.js` (the spatial prefix of `bgPrompt`) · storyboard.html (the space line · missing-layout warning) · script.md (the `자리` line) · reviewer camera mode (banned language, missing layout/facing) · image mode (does the PNG match layout and facing) |
 | `visual.camera` | generated shots | produce (assembles the prompt, adds nothing) · reviewer camera mode (slots, vendor words, one move, `end`) |
 | `duration` | generated clips · filmed shots | measured speech, action, reaction and edit handles; the cut-length table is a starting guide |

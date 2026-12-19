@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash,randomUUID} from 'node:crypto';
-import {drive,restoreMotionTile,insertedTile} from '../../skills/generate-cut-videos/references/flow-live.mjs';
+import {verifyCast,drive,restoreMotionTile,insertedTile} from '../../skills/generate-cut-videos/references/flow-live.mjs';
 
 test('observation can see progress without a video ID but never guesses between results or across a changed gallery',async()=>{
   const project=randomUUID(),original=randomUUID(),name='QA',account='test@example.invalid';
@@ -117,9 +117,10 @@ test('conditional activation rejects stale text, changed price, gallery and lost
   const button={click(){clicks++;}};
   const account={ariaLabel:'Google (user@example.invalid)',getClientRects:()=>[1]};
   let clicks=0, text='Reviewed', focused=true, tiles=[];
+  let tags=[], materials=[], inactive=false;
   const doc={hasFocus:()=>focused,body:{innerText:'생성 시 42 크레딧'},
-    querySelectorAll:q=>q.includes('contenteditable')?[{getClientRects:()=>[1],children:[{innerText:text}]}]:
-      q.includes('생성 시작')?[button]:q.includes('@')?[account]:q==='flow-grid-tile-container'?tiles:[],
+    querySelectorAll:q=>q.includes('contenteditable')?[{getClientRects:()=>[1],querySelectorAll:()=>tags,children:[{innerText:text}]}]:
+      q.includes('생성 시작')?[button]:q.includes('@')?[account]:q==='flow-grid-tile-container'?tiles:q==='button.chip-container'?materials:[],
     querySelector:q=>q.includes('수정 가능한')?{value:'Film'}:q.includes('생성 시작')?button:null};
   for(const [key,value] of Object.entries({document:doc,location:{origin:'https://flow.google.com',pathname:'/project/one'}})){
     const old=Object.getOwnPropertyDescriptor(globalThis,key);
@@ -135,8 +136,28 @@ test('conditional activation rejects stale text, changed price, gallery and lost
   text='Reviewed';assert.equal(editorBoundary({...guard,credits:41}),false);
   focused=false;assert.equal(editorBoundary(guard),false);
   focused=true;tiles=[{ariaLabel:'extra',querySelector:()=>null}];assert.equal(editorBoundary(guard),false);
+  tiles=[];
+  tags=[{innerText:'Reviewed',classList:{contains:()=>false},dataset:{entityId:'other',mentionId:'other',referenceType:'entity'}}];
+  assert.equal(editorBoundary(guard),false);
   assert.equal(clicks,0);
-  tiles=[];assert.equal(editorBoundary(guard),true);assert.equal(clicks,1);
+  materials=[{closest:()=>true,innerText:'',querySelector:q=>q==='img'?{src:'portrait',naturalWidth:32}:inactive}];
+  const castGuard={...guard,expected:editorBoundary(null),revision:null};
+  castGuard.revision=editorBoundary(castGuard);
+  assert.equal(typeof castGuard.revision,'string');
+  inactive=true;
+  assert.equal(editorBoundary(castGuard),false);
+  inactive=false;
+  tags[0].dataset.referenceType='voice';
+  assert.equal(editorBoundary(castGuard),false);
+  tags[0].dataset.referenceType='entity';
+  tags[0].dataset.entityId=tags[0].dataset.mentionId='replaced';
+  assert.equal(editorBoundary(castGuard),false);
+  tags=[];
+  assert.equal(editorBoundary(castGuard),false);
+  assert.equal(clicks,0);
+  materials=[];
+  assert.equal(editorBoundary(guard),true);
+  assert.equal(clicks,1);
 });
 
 test('a repeated Flow title requires an unambiguous insertion, even after earlier duplicates',()=>{
@@ -180,4 +201,16 @@ test('prepareEditor rejects when a required registered character tile is missing
     {name:'sf-0123456789abcdef01234567.png',id:mediaId,type:'image',progress:null},
   ]);
   assert.equal(proof.credits,12);
+});
+
+test('visible characters require active materials and exact ordered entity tags',()=>{
+  const characters=['Mina','Lee'].map(name=>({name,id:randomUUID()}));
+  const job={characters,mode:'ingredients'};
+  const draft={mentions:characters.map(({id,name})=>({id,name})),portraits:['a','b']};
+  verifyCast(job,draft);
+  for(const change of [{mentions:[]},{mentions:[...draft.mentions].reverse()},{portraits:['a',null]},
+    {mentions:[draft.mentions[0],null]},{portraits:['a','b','c']},{mentions:[draft.mentions[0],{id:randomUUID(),name:'Lee'}]}])
+    assert.throws(()=>verifyCast(job,{...draft,...change}),/character_attachment_changed/);
+  assert.throws(()=>verifyCast({...job,mode:'frames'},draft),/character_ingredients_required/);
+  assert.throws(()=>verifyCast({...job,characters:[...characters,...characters]},draft),/character_limit_exceeded/);
 });

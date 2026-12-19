@@ -3,6 +3,7 @@ import { closeSync, constants, fstatSync, openSync, readFileSync, readdirSync, r
 import { createRequire } from 'node:module';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
+import { guideImageBasis, openingImageStale } from './shot-image-basis.js';
 const load = createRequire(import.meta.url);
 const object = (value) => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
 const list = (value) => Array.isArray(value) ? value : [];
@@ -73,7 +74,17 @@ export function localSources(episode) {
     }
     return { directory, base, channel, read, optional, inspect, locate };
 }
-export function flowInputs(files, board, localBlocking = false, previousCast = false) {
+function staleGuideBasis(card, guide, board) {
+    if (typeof guide.basis !== 'string' || !guide.basis)
+        return false;
+    try {
+        return guide.basis !== guideImageBasis(card, guide, board);
+    }
+    catch {
+        return true;
+    }
+}
+export function flowInputs(files, board, localBlocking = false, previousCast = false, legacy = false) {
     const doc = object(board.SB_DOC);
     const cast = entries(files.optional('cast.json')?.characters);
     const people = entries(doc.characters), locations = entries(doc.locations), props = entries(doc.props);
@@ -111,6 +122,10 @@ export function flowInputs(files, board, localBlocking = false, previousCast = f
         }
         const start = shotBoard ? card.referenceImage : scene.frames?.start || frames.start || card.referenceImage;
         const first = add('start', card.id, card.id + '.image', start, opening?.sha256, { momentIds: opening?.momentIds });
+        if (!legacy && word(start) && openingImageStale(board, card, word(start)))
+            blockers.add('shot_image_stale');
+        if (!legacy && opening && staleGuideBasis(card, opening, board))
+            blockers.add('moment_image_stale');
         if (opening?.path && opening.path !== start)
             blockers.add('opening_conflict');
         if (shotBoard && (frames.end || scene.frames?.end))
@@ -129,6 +144,8 @@ export function flowInputs(files, board, localBlocking = false, previousCast = f
                 continue;
             }
             add('guide', card.id, card.id + '-guide-' + (index + 1) + '.image', g.path, g.sha256, { guideId: g.id, momentIds: g.momentIds, required: g.required });
+            if (!legacy && staleGuideBasis(card, g, board))
+                blockers.add('moment_image_stale');
         }
         for (const m of card.moments ?? [])
             if (m.pictureNeed === 'required' && !textOnly.has(m.id) &&
