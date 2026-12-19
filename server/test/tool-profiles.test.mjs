@@ -29,7 +29,7 @@ describe('tool profiles partition & counts', () => {
       G1_core: 105,
       G2_platform_sns: 17,
       G3_image_adapters: 13,
-      G4a_video_adapters: 40,
+      G4a_video_adapters: 45,
       G4b_video_ops: 7,
       G5a_tts_direct: 8,
       G5b_tts_compat: 1,
@@ -129,6 +129,12 @@ describe('auto profile provider availability predicates', () => {
     // Historical refused music adapters stay hidden under auto; suno aux follows SUNO_API_KEY
     assert.equal(isAutoAvailable('suno_generate', { SUNO_API_KEY: 's-k' }), false);
     assert.equal(isAutoAvailable('suno_credits', { SUNO_API_KEY: 's-k' }), true);
+    // Meta Muse Video 2 tools follow META_MODEL_API_KEY only (no generic MODEL_API_KEY fallback)
+    for (const tool of ['muse_text2video', 'muse_img2video', 'muse_reference', 'muse_audio2video', 'muse_extend']) {
+      assert.equal(isAutoAvailable(tool, {}), false, tool);
+      assert.equal(isAutoAvailable(tool, { MODEL_API_KEY: 'wrong-key' }), false, tool);
+      assert.equal(isAutoAvailable(tool, { META_MODEL_API_KEY: 'LLM_ok' }), true, tool);
+    }
   });
 });
 
@@ -146,7 +152,7 @@ describe('installed bundle subprocess profile verification', () => {
 
     const { tools } = await client.listTools();
     const zeroCredFullCount = TOOLS.length - Object.keys(SNS_PLATFORM_BY_TOOL).length;
-    assert.equal(zeroCredFullCount, 188);
+    assert.equal(zeroCredFullCount, 193);
     assert.equal(tools.length, 112);
     assert.equal(tools.some((x) => x.name === 'seedance_text2video'), false);
     assert.equal(tools.some((x) => x.name === 'video_plan'), true);

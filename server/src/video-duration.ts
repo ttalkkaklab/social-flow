@@ -17,7 +17,7 @@ export const DURATION_TOOLS = [
   'seedance_text2video', 'seedance_img2video', 'seedance_reference',
   'astra_text2video', 'astra_img2video', 'astra_keyframe_video', 'astra_audio2video',
   'astra_genai_msr', 'mlx_video_generate', 'ltx_video_generate', 'fasth3_omni_reference',
-  ...Object.keys(HOSTED_VIDEO_ROUTES).filter(tool => HOSTED_VIDEO_ROUTES[tool].seconds), 'minimax_img2video', 'minimax_reference', 'heygen_img2video', 'heygen_reference',
+  ...Object.keys(HOSTED_VIDEO_ROUTES).filter(tool => HOSTED_VIDEO_ROUTES[tool].seconds && !HOSTED_VIDEO_ROUTES[tool].excludeRequiredSeconds), 'minimax_img2video', 'minimax_reference', 'heygen_img2video', 'heygen_reference',
 ] as const;
 
 /** Adapter-owned duration constraints; unknown deployments need discovery, never a guessed cap. */

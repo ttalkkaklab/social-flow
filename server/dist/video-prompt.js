@@ -250,6 +250,7 @@ export function scenePromptText(scene, camera, timeline, lines, bindTurns, profi
             case 'omni':
             case 'veo':
             case 'heygen':
+            case 'muse':
                 return [camera, scene.action, scene.emotion, oneTake, ...beats, scene.sound && 'Sound: ' + scene.sound];
             case 'ltx':
                 return [camera, scene.emotion, scene.action, oneTake, ...beats, scene.sound];

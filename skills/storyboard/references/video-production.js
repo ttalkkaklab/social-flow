@@ -441,13 +441,23 @@ function read(directory, board, {verifyInputs=true} = {}) {
       result.meta?.model===args.model && result.meta.sha256===mediaSha256 &&
       result.meta.promptSha256===require('node:crypto').createHash('sha256').update(args.prompt).digest('hex'));
   }
+  let museSpeech=false;
+  if (clip && job?.providerId && plan.selection?.engine==='muse' && ['muse_reference','muse_extend'].includes(plan.tool) &&
+      plan.authoredTurns?.length && typeof args.prompt==='string') {
+    let result;
+    try { result=JSON.parse(job.result?.content?.[0]?.text); } catch { /* No verifiable hosted receipt. */ }
+    const metaSha=result?.meta?.outputSha256 ?? result?.meta?.sha256;
+    museSpeech=Boolean(result?.success && result.providerId===job.providerId && result.videoPath===output &&
+      metaSha===mediaSha256 &&
+      result.meta?.promptSha256===require('node:crypto').createHash('sha256').update(args.prompt).digest('hex'));
+  }
   const flowSpeech=flow && clip && !receiptMismatch && args.generateAudio && plan.authoredTurns?.length;
-  const submittedPrompt=omniSpeech || flowSpeech ? args.prompt : submittedText(submitted);
+  const submittedPrompt=omniSpeech || museSpeech || flowSpeech ? args.prompt : submittedText(submitted);
   const selected=!receiptMismatch && (pin ? pinned : attachedToCards);
   const dialogue=require('../../_shared/voice-transcript.js').plannedDialogue(plan,boardMatches ? shot : undefined);
   // The selected file, provider job and submitted request must all agree before
   // assembly can use these lines in place of per-line recordings.
-  const nativeSceneSpeech=omniSpeech || flowSpeech || plan.tool==='astra_genai_scene' && args.model==='minimax-h3' &&
+  const nativeSceneSpeech=omniSpeech || museSpeech || flowSpeech || plan.tool==='astra_genai_scene' && args.model==='minimax-h3' &&
     receipt?.model===args.model && submitted?.model===args.model && submitted.mode===receipt.operation &&
     receipt.baseUrl==='https://genai.astravision.co.kr' && receipt.status==='completed' &&
     receipt.videoPath && local(receipt.videoPath,source.root)===clip && submittedPrompt &&
@@ -484,7 +494,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
    ...(nativeSceneSpeech && dialogue.length ? {nativeSceneDialogue:dialogue.map(({shotId,lineId,speaker,delivery,voiceoverKind,text,speechRevision})=>
      ({shotId,lineId,speaker,delivery,voiceoverKind,text,speechRevision}))} : {}),
    nativeSpeechShotIds:[...new Set(dialogue.filter(l=>args.model==='minimax-h3'
-     ? legacyVoices.some(v=>v.speaker===l.speaker) : omniSpeech || flowSpeech || !flow && l.delivery!=='voiceover' && ['reference_voice','model_generated'].includes(plan.voiceContinuity?.strategy)).map(l=>l.shotId))],
+     ? legacyVoices.some(v=>v.speaker===l.speaker) : omniSpeech || museSpeech || flowSpeech || !flow && l.delivery!=='voiceover' && ['reference_voice','model_generated'].includes(plan.voiceContinuity?.strategy)).map(l=>l.shotId))],
    ...(plan.viewingIntent ? {viewingIntent:{...plan.viewingIntent,shots:plan.viewingIntent.shots.map(row=>{
      const shot=plan.sceneRequest?.shots?.find(shot=>shot.shotId===row.shotId);
      return {...row,...(shot?.transitionCue?{transitionCue:shot.transitionCue}:{}),

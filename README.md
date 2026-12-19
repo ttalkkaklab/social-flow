@@ -869,10 +869,10 @@ social-flow/
 ├── mcp.json                     #   its stdio server entry
 ├── manifest.json                # Claude Desktop extension (.mcpb) manifest — .mcpbignore picks the contents
 ├── .mcp.json                    # internal MCP server registration (social-flow)
-├── server/                      # internal MCP server (TypeScript, stdio) — 205 tools
+├── server/                      # internal MCP server (TypeScript, stdio) — 210 tools
 │   └── src/
 │       ├── index.ts             # entry (publish/insights tools exposed per credential file)
-│       ├── tools.ts             # tool definitions — 205 tools, including voice auditions and opt-in acting review
+│       ├── tools.ts             # tool definitions — 210 tools, including voice auditions and opt-in acting review
 │       ├── handlers.ts          # zod validation + routing
 │       ├── sns-client.ts        # Threads·IG·FB·YouTube publish/comments
 │       ├── serp-client.ts       # SerpApi (key masking + response slimming)
@@ -956,7 +956,7 @@ channel's tone, theme and pinned character voice IDs (the speech model itself is
 
 <a id="mcp-tools"></a>
 
-## MCP tool surface (205 tools)
+## MCP tool surface (210 tools)
 
 `project_manage`: options · status · init · update · episode. Local project setup
 with genre, models, style, ratio, format and SNS records; no generation or publishing.
@@ -998,6 +998,7 @@ platform gate and stay listed without tokens — the YouTube scout needs
 | Video references | `fasth3_omni_reference` | MiniMax H3 REF2VA (30 steps by default) and FastH3 Omni (8 steps) on MLX-Serve. Both generate video with sound from image, video and audio references. [Setup and adapter contract](docs/fasth3-omni.md) |
 | Gemini Omni | `gemini_omni_text2video` / `gemini_omni_img2video` / `gemini_omni_reference` | Select `gemini-omni` for Omni 1.2 Flash. Channel assets can use text alone. Episodes use frames or up to six guide images. Speech requires explicit consent to a generated voice. [Video setup](skills/_shared/video-routing.md#gemini-omni-12-flash). |
 | Google Cloud Veo | `veo_text2video` / `veo_img2video` / `veo_reference` / `veo_extend` | Veo 3.1 Standard, Fast and Lite in us-central1. Supports native scene sound and external narration. [Model setup and examples](skills/_shared/video-routing.md#ltx-and-google-cloud-veo). |
+| Meta Muse Video 2 | `muse_text2video` / `muse_img2video` / `muse_reference` / `muse_audio2video` / `muse_extend` | Official Meta Model API v1 (`muse-video-2.0`, `META_MODEL_API_KEY`). 4–30 s 720p 24 fps MP4 with native audio, up to 20 ordered images (`@ImageN`), 5 videos (`@VideoN`) and 5 voice samples (`@AudioN`), plus `muse_extend` continuation. `muse_audio2video` is standalone/channel-asset only and blocked on episode boards. [Prompt guide](skills/generate-cut-videos/references/prompt-muse.md) · [Blueprint](docs/blueprints/010-muse-video-2/blueprint.md). |
 | Higgsfield storyboard video | `higgsfield_scene` via `video_plan` / `video_approve` / `video_execute` / `video_status` | Seedance 2.5, Flash and MAGI 2. The remote GenAI gateway uploads storyboard assets, quotes the complete scene in workspace credits and submits the approved provider quote once. [Settings and recovery](skills/_shared/video-routing.md#higgsfield-storyboard-scenes) |
 | Local LTX Desktop | `ltx_desktop_text2video` / `ltx_desktop_img2video` / `ltx_desktop_audio2video` | Select `ltx-desktop-local` for the machine running the plugin. Query `video_catalog {engine:"ltx-desktop-local"}` for downloaded models, then use the normal episode video workflow. [Setup](skills/_shared/model-settings.md#first-setup-video-type-then-media-models) |
 | Hosted video vendors | `ltx_api_img2video` / `ltx_api_audio2video` / `minimax_img2video` / `minimax_reference` / `heygen_img2video` / `heygen_reference` | One common layer (`vendor-video.ts`: one paid submit, a durable job ID, polling, download) with an adapter per vendor. Save `{engine:"ltx-api"\|"minimax"\|"heygen", model, resolution, operation}` and episodes plan with `video_plan` as usual: silent shots take the image lane, spoken shots the `reference` lane (MiniMax H3, HeyGen Video 1: the cast's panels, the start image as the last picture and the speaker's voice sample) or LTX audio-to-video (the pinned TTS track). Neither MiniMax nor HeyGen can pin a first frame beside voice samples. Keys: `LTX_API_KEY`, `MINIMAX_API_KEY`, `HEYGEN_API_KEY`. [API schemas](https://github.com/ttalkkaklab/social-flow/blob/1eabc4fb598b99135fe39a1a2be1f7dbe07fd5a9/docs/research/2026-11-18-video-model-api-schemas/README.md) |
@@ -1130,6 +1131,8 @@ works.
 | `GOOGLE_APPLICATION_CREDENTIALS` | veo_* | ADC discovery | Optional path to a Google credential configuration on the server machine. A short-lived `GOOGLE_OAUTH_ACCESS_TOKEN` takes precedence when supplied. |
 | `LTX_DESKTOP_API_KEY` / `LTX_DESKTOP_BASE_URL` | ltx_desktop_* | `http://127.0.0.1:41954` | Native Desktop backend bearer and optional loopback origin. |
 | `LTX_API_KEY` | ltx_api_* | — | LTX API bearer key for hosted image-to-video and audio-to-video. |
+| `META_MODEL_API_KEY` | muse_* | — | Meta Model API bearer key for `muse-video-2.0` (`https://api.meta.ai/v1`). |
+| `META_MODEL_BASE_URL` | muse_* | `https://api.meta.ai/v1` | Optional base URL override for the Meta Model API v1 endpoint. |
 | `ARK_API_KEY` | seedance_* | — | BytePlus ModelArk API key (ai.byteplus.com/ark — Dreamina Seedance 2.x video. The models require **an account balance over $30 or a resource pack** to activate. The LTX lanes work without this key) |
 | `SUNO_API_KEY` | suno_* | — | sunoapi.org API key (https://sunoapi.org/api-key — third-party REST, not Gemini and not an official Suno Inc. API). Unset, `music_*(Lyria)` still works |
 | `SUNO_BASE_URL` | | `https://api.sunoapi.org` | Same-spec self-host or regional mirror. Other vendors use different auth/paths — do not point this there |

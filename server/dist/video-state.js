@@ -22,13 +22,16 @@ function historicalSpend(episode) {
         const event = JSON.parse(line);
         if (['astra_genai_text2img', 'astra_genai_edit', 'astra_genai_image_generate', 'astra_genai_image_edit', 'astra_genai_catalog', 'astra_genai_jobs', 'astra_genai_desktop_status'].includes(event.tool))
             continue;
-        if (!/^(gemini_omni_|veo_|seedance_|omni_|mlx_video|ltx_video|ltx_api_|ltx_desktop_|minimax_|heygen_|fasth3_omni_|astra_)/.test(event.tool || ''))
+        if (!/^(gemini_omni_|veo_|seedance_|omni_|mlx_video|ltx_video|ltx_api_|ltx_desktop_|minimax_|heygen_|muse_|fasth3_omni_|astra_)/.test(event.tool || ''))
             continue;
-        const price = prices.get(event.key);
-        if (typeof event.quantity !== 'number' || !Number.isFinite(event.quantity) || event.quantity < 0 || price === undefined || !Number.isFinite(price))
-            throw new Error('Historical video spend is unknown; reconcile before new spending');
-        total += price * event.quantity;
-        quantities.set(event.key, (quantities.get(event.key) ?? 0) + event.quantity);
+        const components = Array.isArray(event.components) && event.components.length ? event.components : [{ key: event.key, quantity: event.quantity }];
+        for (const part of components) {
+            const price = prices.get(part.key);
+            if (typeof part.quantity !== 'number' || !Number.isFinite(part.quantity) || part.quantity < 0 || price === undefined || !Number.isFinite(price))
+                throw new Error('Historical video spend is unknown; reconcile before new spending');
+            total += price * part.quantity;
+            quantities.set(part.key, (quantities.get(part.key) ?? 0) + part.quantity);
+        }
     }
     if (fs.existsSync(tally)) {
         const tallied = new Map();
@@ -36,7 +39,7 @@ function historicalSpend(episode) {
             if (!line.trim() || line.trimStart().startsWith('#'))
                 continue;
             const [key, quantity] = line.split('\t');
-            if (!/^(veo\.|seedance\.|omni\.|video\.)/.test(key))
+            if (!/^(veo\.|seedance\.|omni\.|muse\.|video\.)/.test(key))
                 continue;
             const amount = Number(quantity);
             if (!quantity?.trim() || !Number.isFinite(amount) || amount < 0)

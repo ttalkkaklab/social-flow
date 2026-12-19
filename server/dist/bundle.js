@@ -48,9 +48,9 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
-// node_modules/graceful-fs/polyfills.js
+// ../../../server/node_modules/graceful-fs/polyfills.js
 var require_polyfills = __commonJS({
-  "node_modules/graceful-fs/polyfills.js"(exports, module) {
+  "../../../server/node_modules/graceful-fs/polyfills.js"(exports, module) {
     var constants8 = __require("constants");
     var origCwd = process.cwd;
     var cwd = null;
@@ -336,9 +336,9 @@ var require_polyfills = __commonJS({
   }
 });
 
-// node_modules/graceful-fs/legacy-streams.js
+// ../../../server/node_modules/graceful-fs/legacy-streams.js
 var require_legacy_streams = __commonJS({
-  "node_modules/graceful-fs/legacy-streams.js"(exports, module) {
+  "../../../server/node_modules/graceful-fs/legacy-streams.js"(exports, module) {
     var Stream5 = __require("stream").Stream;
     module.exports = legacy;
     function legacy(fs30) {
@@ -432,9 +432,9 @@ var require_legacy_streams = __commonJS({
   }
 });
 
-// node_modules/graceful-fs/clone.js
+// ../../../server/node_modules/graceful-fs/clone.js
 var require_clone = __commonJS({
-  "node_modules/graceful-fs/clone.js"(exports, module) {
+  "../../../server/node_modules/graceful-fs/clone.js"(exports, module) {
     "use strict";
     module.exports = clone3;
     var getPrototypeOf = Object.getPrototypeOf || function(obj2) {
@@ -455,9 +455,9 @@ var require_clone = __commonJS({
   }
 });
 
-// node_modules/graceful-fs/graceful-fs.js
+// ../../../server/node_modules/graceful-fs/graceful-fs.js
 var require_graceful_fs = __commonJS({
-  "node_modules/graceful-fs/graceful-fs.js"(exports, module) {
+  "../../../server/node_modules/graceful-fs/graceful-fs.js"(exports, module) {
     var fs30 = __require("fs");
     var polyfills = require_polyfills();
     var legacy = require_legacy_streams();
@@ -825,9 +825,9 @@ var require_graceful_fs = __commonJS({
   }
 });
 
-// node_modules/proper-lockfile/node_modules/retry/lib/retry_operation.js
+// ../../../server/node_modules/proper-lockfile/node_modules/retry/lib/retry_operation.js
 var require_retry_operation = __commonJS({
-  "node_modules/proper-lockfile/node_modules/retry/lib/retry_operation.js"(exports, module) {
+  "../../../server/node_modules/proper-lockfile/node_modules/retry/lib/retry_operation.js"(exports, module) {
     function RetryOperation(timeouts, options) {
       if (typeof options === "boolean") {
         options = { forever: options };
@@ -956,9 +956,9 @@ var require_retry_operation = __commonJS({
   }
 });
 
-// node_modules/proper-lockfile/node_modules/retry/lib/retry.js
+// ../../../server/node_modules/proper-lockfile/node_modules/retry/lib/retry.js
 var require_retry = __commonJS({
-  "node_modules/proper-lockfile/node_modules/retry/lib/retry.js"(exports) {
+  "../../../server/node_modules/proper-lockfile/node_modules/retry/lib/retry.js"(exports) {
     var RetryOperation = require_retry_operation();
     exports.operation = function(options) {
       var timeouts = exports.timeouts(options);
@@ -1042,16 +1042,16 @@ var require_retry = __commonJS({
   }
 });
 
-// node_modules/proper-lockfile/node_modules/retry/index.js
+// ../../../server/node_modules/proper-lockfile/node_modules/retry/index.js
 var require_retry2 = __commonJS({
-  "node_modules/proper-lockfile/node_modules/retry/index.js"(exports, module) {
+  "../../../server/node_modules/proper-lockfile/node_modules/retry/index.js"(exports, module) {
     module.exports = require_retry();
   }
 });
 
-// node_modules/signal-exit/signals.js
+// ../../../server/node_modules/signal-exit/signals.js
 var require_signals = __commonJS({
-  "node_modules/signal-exit/signals.js"(exports, module) {
+  "../../../server/node_modules/signal-exit/signals.js"(exports, module) {
     module.exports = [
       "SIGABRT",
       "SIGALRM",
@@ -1086,9 +1086,9 @@ var require_signals = __commonJS({
   }
 });
 
-// node_modules/signal-exit/index.js
+// ../../../server/node_modules/signal-exit/index.js
 var require_signal_exit = __commonJS({
-  "node_modules/signal-exit/index.js"(exports, module) {
+  "../../../server/node_modules/signal-exit/index.js"(exports, module) {
     var process3 = global.process;
     var processOk = function(process4) {
       return process4 && typeof process4 === "object" && typeof process4.removeListener === "function" && typeof process4.emit === "function" && typeof process4.reallyExit === "function" && typeof process4.listeners === "function" && typeof process4.kill === "function" && typeof process4.pid === "number" && typeof process4.on === "function";
@@ -1245,9 +1245,9 @@ var require_signal_exit = __commonJS({
   }
 });
 
-// node_modules/proper-lockfile/lib/mtime-precision.js
+// ../../../server/node_modules/proper-lockfile/lib/mtime-precision.js
 var require_mtime_precision = __commonJS({
-  "node_modules/proper-lockfile/lib/mtime-precision.js"(exports, module) {
+  "../../../server/node_modules/proper-lockfile/lib/mtime-precision.js"(exports, module) {
     "use strict";
     var cacheSymbol = /* @__PURE__ */ Symbol();
     function probe5(file3, fs30, callback) {
@@ -1287,9 +1287,9 @@ var require_mtime_precision = __commonJS({
   }
 });
 
-// node_modules/proper-lockfile/lib/lockfile.js
+// ../../../server/node_modules/proper-lockfile/lib/lockfile.js
 var require_lockfile = __commonJS({
-  "node_modules/proper-lockfile/lib/lockfile.js"(exports, module) {
+  "../../../server/node_modules/proper-lockfile/lib/lockfile.js"(exports, module) {
     "use strict";
     var path48 = __require("path");
     var fs30 = require_graceful_fs();
@@ -1524,9 +1524,9 @@ var require_lockfile = __commonJS({
   }
 });
 
-// node_modules/proper-lockfile/lib/adapter.js
+// ../../../server/node_modules/proper-lockfile/lib/adapter.js
 var require_adapter = __commonJS({
-  "node_modules/proper-lockfile/lib/adapter.js"(exports, module) {
+  "../../../server/node_modules/proper-lockfile/lib/adapter.js"(exports, module) {
     "use strict";
     var fs30 = require_graceful_fs();
     function createSyncFs(fs31) {
@@ -1589,9 +1589,9 @@ var require_adapter = __commonJS({
   }
 });
 
-// node_modules/proper-lockfile/index.js
+// ../../../server/node_modules/proper-lockfile/index.js
 var require_proper_lockfile = __commonJS({
-  "node_modules/proper-lockfile/index.js"(exports, module) {
+  "../../../server/node_modules/proper-lockfile/index.js"(exports, module) {
     "use strict";
     var lockfile3 = require_lockfile();
     var { toPromise, toSync, toSyncOptions } = require_adapter();
@@ -1625,9 +1625,9 @@ var require_proper_lockfile = __commonJS({
   }
 });
 
-// node_modules/retry/lib/retry_operation.js
+// ../../../server/node_modules/retry/lib/retry_operation.js
 var require_retry_operation2 = __commonJS({
-  "node_modules/retry/lib/retry_operation.js"(exports, module) {
+  "../../../server/node_modules/retry/lib/retry_operation.js"(exports, module) {
     function RetryOperation(timeouts, options) {
       if (typeof options === "boolean") {
         options = { forever: options };
@@ -1760,9 +1760,9 @@ var require_retry_operation2 = __commonJS({
   }
 });
 
-// node_modules/retry/lib/retry.js
+// ../../../server/node_modules/retry/lib/retry.js
 var require_retry3 = __commonJS({
-  "node_modules/retry/lib/retry.js"(exports) {
+  "../../../server/node_modules/retry/lib/retry.js"(exports) {
     var RetryOperation = require_retry_operation2();
     exports.operation = function(options) {
       var timeouts = exports.timeouts(options);
@@ -1846,16 +1846,16 @@ var require_retry3 = __commonJS({
   }
 });
 
-// node_modules/retry/index.js
+// ../../../server/node_modules/retry/index.js
 var require_retry4 = __commonJS({
-  "node_modules/retry/index.js"(exports, module) {
+  "../../../server/node_modules/retry/index.js"(exports, module) {
     module.exports = require_retry3();
   }
 });
 
-// node_modules/p-retry/index.js
+// ../../../server/node_modules/p-retry/index.js
 var require_p_retry = __commonJS({
-  "node_modules/p-retry/index.js"(exports, module) {
+  "../../../server/node_modules/p-retry/index.js"(exports, module) {
     "use strict";
     var retry2 = require_retry4();
     var networkErrorMsgs = [
@@ -1932,9 +1932,9 @@ var require_p_retry = __commonJS({
   }
 });
 
-// node_modules/extend/index.js
+// ../../../server/node_modules/extend/index.js
 var require_extend = __commonJS({
-  "node_modules/extend/index.js"(exports, module) {
+  "../../../server/node_modules/extend/index.js"(exports, module) {
     "use strict";
     var hasOwn3 = Object.prototype.hasOwnProperty;
     var toStr = Object.prototype.toString;
@@ -2023,9 +2023,9 @@ var require_extend = __commonJS({
   }
 });
 
-// node_modules/gaxios/package.json
+// ../../../server/node_modules/gaxios/package.json
 var require_package = __commonJS({
-  "node_modules/gaxios/package.json"(exports, module) {
+  "../../../server/node_modules/gaxios/package.json"(exports, module) {
     module.exports = {
       name: "gaxios",
       version: "7.3.0",
@@ -2134,18 +2134,18 @@ var require_package = __commonJS({
   }
 });
 
-// node_modules/gaxios/build/cjs/src/util.cjs
+// ../../../server/node_modules/gaxios/build/cjs/src/util.cjs
 var require_util = __commonJS({
-  "node_modules/gaxios/build/cjs/src/util.cjs"(exports, module) {
+  "../../../server/node_modules/gaxios/build/cjs/src/util.cjs"(exports, module) {
     "use strict";
     var pkg = require_package();
     module.exports = { pkg };
   }
 });
 
-// node_modules/gaxios/build/cjs/src/common.js
+// ../../../server/node_modules/gaxios/build/cjs/src/common.js
 var require_common = __commonJS({
-  "node_modules/gaxios/build/cjs/src/common.js"(exports) {
+  "../../../server/node_modules/gaxios/build/cjs/src/common.js"(exports) {
     "use strict";
     var __importDefault = exports && exports.__importDefault || function(mod) {
       return mod && mod.__esModule ? mod : { "default": mod };
@@ -2385,9 +2385,9 @@ var require_common = __commonJS({
   }
 });
 
-// node_modules/gaxios/build/cjs/src/retry.js
+// ../../../server/node_modules/gaxios/build/cjs/src/retry.js
 var require_retry5 = __commonJS({
-  "node_modules/gaxios/build/cjs/src/retry.js"(exports) {
+  "../../../server/node_modules/gaxios/build/cjs/src/retry.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.getRetryConfig = getRetryConfig;
@@ -2490,9 +2490,9 @@ var require_retry5 = __commonJS({
   }
 });
 
-// node_modules/gaxios/build/cjs/src/interceptor.js
+// ../../../server/node_modules/gaxios/build/cjs/src/interceptor.js
 var require_interceptor = __commonJS({
-  "node_modules/gaxios/build/cjs/src/interceptor.js"(exports) {
+  "../../../server/node_modules/gaxios/build/cjs/src/interceptor.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.GaxiosInterceptorManager = void 0;
@@ -2502,9 +2502,9 @@ var require_interceptor = __commonJS({
   }
 });
 
-// node_modules/ms/index.js
+// ../../../server/node_modules/ms/index.js
 var require_ms = __commonJS({
-  "node_modules/ms/index.js"(exports, module) {
+  "../../../server/node_modules/ms/index.js"(exports, module) {
     var s2 = 1e3;
     var m2 = s2 * 60;
     var h2 = m2 * 60;
@@ -2618,9 +2618,9 @@ var require_ms = __commonJS({
   }
 });
 
-// node_modules/debug/src/common.js
+// ../../../server/node_modules/debug/src/common.js
 var require_common2 = __commonJS({
-  "node_modules/debug/src/common.js"(exports, module) {
+  "../../../server/node_modules/debug/src/common.js"(exports, module) {
     function setup(env2) {
       createDebug.debug = createDebug;
       createDebug.default = createDebug;
@@ -2795,9 +2795,9 @@ var require_common2 = __commonJS({
   }
 });
 
-// node_modules/debug/src/browser.js
+// ../../../server/node_modules/debug/src/browser.js
 var require_browser = __commonJS({
-  "node_modules/debug/src/browser.js"(exports, module) {
+  "../../../server/node_modules/debug/src/browser.js"(exports, module) {
     exports.formatArgs = formatArgs;
     exports.save = save3;
     exports.load = load27;
@@ -2965,9 +2965,9 @@ var require_browser = __commonJS({
   }
 });
 
-// node_modules/debug/src/node.js
+// ../../../server/node_modules/debug/src/node.js
 var require_node = __commonJS({
-  "node_modules/debug/src/node.js"(exports, module) {
+  "../../../server/node_modules/debug/src/node.js"(exports, module) {
     var tty = __require("tty");
     var util2 = __require("util");
     exports.init = init;
@@ -3139,9 +3139,9 @@ var require_node = __commonJS({
   }
 });
 
-// node_modules/debug/src/index.js
+// ../../../server/node_modules/debug/src/index.js
 var require_src = __commonJS({
-  "node_modules/debug/src/index.js"(exports, module) {
+  "../../../server/node_modules/debug/src/index.js"(exports, module) {
     if (typeof process === "undefined" || process.type === "renderer" || process.browser === true || process.__nwjs) {
       module.exports = require_browser();
     } else {
@@ -3150,9 +3150,9 @@ var require_src = __commonJS({
   }
 });
 
-// node_modules/agent-base/dist/helpers.js
+// ../../../server/node_modules/agent-base/dist/helpers.js
 var require_helpers = __commonJS({
-  "node_modules/agent-base/dist/helpers.js"(exports) {
+  "../../../server/node_modules/agent-base/dist/helpers.js"(exports) {
     "use strict";
     var __createBinding = exports && exports.__createBinding || (Object.create ? (function(o, m2, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -3220,9 +3220,9 @@ var require_helpers = __commonJS({
   }
 });
 
-// node_modules/agent-base/dist/index.js
+// ../../../server/node_modules/agent-base/dist/index.js
 var require_dist = __commonJS({
-  "node_modules/agent-base/dist/index.js"(exports) {
+  "../../../server/node_modules/agent-base/dist/index.js"(exports) {
     "use strict";
     var __createBinding = exports && exports.__createBinding || (Object.create ? (function(o, m2, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -3376,9 +3376,9 @@ var require_dist = __commonJS({
   }
 });
 
-// node_modules/https-proxy-agent/dist/parse-proxy-response.js
+// ../../../server/node_modules/https-proxy-agent/dist/parse-proxy-response.js
 var require_parse_proxy_response = __commonJS({
-  "node_modules/https-proxy-agent/dist/parse-proxy-response.js"(exports) {
+  "../../../server/node_modules/https-proxy-agent/dist/parse-proxy-response.js"(exports) {
     "use strict";
     var __importDefault = exports && exports.__importDefault || function(mod) {
       return mod && mod.__esModule ? mod : { "default": mod };
@@ -3472,9 +3472,9 @@ var require_parse_proxy_response = __commonJS({
   }
 });
 
-// node_modules/https-proxy-agent/dist/index.js
+// ../../../server/node_modules/https-proxy-agent/dist/index.js
 var require_dist2 = __commonJS({
-  "node_modules/https-proxy-agent/dist/index.js"(exports) {
+  "../../../server/node_modules/https-proxy-agent/dist/index.js"(exports) {
     "use strict";
     var __createBinding = exports && exports.__createBinding || (Object.create ? (function(o, m2, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -3622,7 +3622,7 @@ var require_dist2 = __commonJS({
   }
 });
 
-// node_modules/data-uri-to-buffer/dist/index.js
+// ../../../server/node_modules/data-uri-to-buffer/dist/index.js
 function dataUriToBuffer(uri) {
   if (!/^data:/i.test(uri)) {
     throw new TypeError('`uri` does not appear to be a Data URI (must begin with "data:")');
@@ -3661,14 +3661,14 @@ function dataUriToBuffer(uri) {
 }
 var dist_default;
 var init_dist = __esm({
-  "node_modules/data-uri-to-buffer/dist/index.js"() {
+  "../../../server/node_modules/data-uri-to-buffer/dist/index.js"() {
     dist_default = dataUriToBuffer;
   }
 });
 
-// node_modules/web-streams-polyfill/dist/ponyfill.es2018.js
+// ../../../server/node_modules/web-streams-polyfill/dist/ponyfill.es2018.js
 var require_ponyfill_es2018 = __commonJS({
-  "node_modules/web-streams-polyfill/dist/ponyfill.es2018.js"(exports, module) {
+  "../../../server/node_modules/web-streams-polyfill/dist/ponyfill.es2018.js"(exports, module) {
     (function(global2, factory) {
       typeof exports === "object" && typeof module !== "undefined" ? factory(exports) : typeof define === "function" && define.amd ? define(["exports"], factory) : (global2 = typeof globalThis !== "undefined" ? globalThis : global2 || self, factory(global2.WebStreamsPolyfill = {}));
     })(exports, (function(exports2) {
@@ -7941,9 +7941,9 @@ var require_ponyfill_es2018 = __commonJS({
   }
 });
 
-// node_modules/fetch-blob/streams.cjs
+// ../../../server/node_modules/fetch-blob/streams.cjs
 var require_streams = __commonJS({
-  "node_modules/fetch-blob/streams.cjs"() {
+  "../../../server/node_modules/fetch-blob/streams.cjs"() {
     var POOL_SIZE2 = 65536;
     if (!globalThis.ReadableStream) {
       try {
@@ -7987,7 +7987,7 @@ var require_streams = __commonJS({
   }
 });
 
-// node_modules/fetch-blob/index.js
+// ../../../server/node_modules/fetch-blob/index.js
 async function* toIterator(parts, clone3 = true) {
   for (const part of parts) {
     if ("stream" in part) {
@@ -8024,7 +8024,7 @@ async function* toIterator(parts, clone3 = true) {
 }
 var import_streams, POOL_SIZE, _Blob, Blob3, fetch_blob_default;
 var init_fetch_blob = __esm({
-  "node_modules/fetch-blob/index.js"() {
+  "../../../server/node_modules/fetch-blob/index.js"() {
     import_streams = __toESM(require_streams(), 1);
     POOL_SIZE = 65536;
     _Blob = class Blob2 {
@@ -8191,10 +8191,10 @@ var init_fetch_blob = __esm({
   }
 });
 
-// node_modules/fetch-blob/file.js
+// ../../../server/node_modules/fetch-blob/file.js
 var _File, File3, file_default;
 var init_file = __esm({
-  "node_modules/fetch-blob/file.js"() {
+  "../../../server/node_modules/fetch-blob/file.js"() {
     init_fetch_blob();
     _File = class File2 extends fetch_blob_default {
       #lastModified = 0;
@@ -8235,7 +8235,7 @@ var init_file = __esm({
   }
 });
 
-// node_modules/formdata-polyfill/esm.min.js
+// ../../../server/node_modules/formdata-polyfill/esm.min.js
 function formDataToBlob(F2, B = fetch_blob_default) {
   var b = `${r()}${r()}`.replace(/\./g, "").slice(-28).padStart(32, "-"), c = [], p = `--${b}\r
 Content-Disposition: form-data; name="`;
@@ -8251,7 +8251,7 @@ Content-Type: ${v.type || "application/octet-stream"}\r
 }
 var t, i, h, r, m, f, e, x, FormData2;
 var init_esm_min = __esm({
-  "node_modules/formdata-polyfill/esm.min.js"() {
+  "../../../server/node_modules/formdata-polyfill/esm.min.js"() {
     init_fetch_blob();
     init_file();
     ({ toStringTag: t, iterator: i, hasInstance: h } = Symbol);
@@ -8332,10 +8332,10 @@ var init_esm_min = __esm({
   }
 });
 
-// node_modules/node-fetch/src/errors/base.js
+// ../../../server/node_modules/node-fetch/src/errors/base.js
 var FetchBaseError;
 var init_base = __esm({
-  "node_modules/node-fetch/src/errors/base.js"() {
+  "../../../server/node_modules/node-fetch/src/errors/base.js"() {
     FetchBaseError = class extends Error {
       constructor(message, type) {
         super(message);
@@ -8352,10 +8352,10 @@ var init_base = __esm({
   }
 });
 
-// node_modules/node-fetch/src/errors/fetch-error.js
+// ../../../server/node_modules/node-fetch/src/errors/fetch-error.js
 var FetchError;
 var init_fetch_error = __esm({
-  "node_modules/node-fetch/src/errors/fetch-error.js"() {
+  "../../../server/node_modules/node-fetch/src/errors/fetch-error.js"() {
     init_base();
     FetchError = class extends FetchBaseError {
       /**
@@ -8374,10 +8374,10 @@ var init_fetch_error = __esm({
   }
 });
 
-// node_modules/node-fetch/src/utils/is.js
+// ../../../server/node_modules/node-fetch/src/utils/is.js
 var NAME, isURLSearchParameters, isBlob, isAbortSignal, isDomainOrSubdomain, isSameProtocol;
 var init_is = __esm({
-  "node_modules/node-fetch/src/utils/is.js"() {
+  "../../../server/node_modules/node-fetch/src/utils/is.js"() {
     NAME = Symbol.toStringTag;
     isURLSearchParameters = (object8) => {
       return typeof object8 === "object" && typeof object8.append === "function" && typeof object8.delete === "function" && typeof object8.get === "function" && typeof object8.getAll === "function" && typeof object8.has === "function" && typeof object8.set === "function" && typeof object8.sort === "function" && object8[NAME] === "URLSearchParams";
@@ -8401,9 +8401,9 @@ var init_is = __esm({
   }
 });
 
-// node_modules/node-domexception/index.js
+// ../../../server/node_modules/node-domexception/index.js
 var require_node_domexception = __commonJS({
-  "node_modules/node-domexception/index.js"(exports, module) {
+  "../../../server/node_modules/node-domexception/index.js"(exports, module) {
     if (!globalThis.DOMException) {
       try {
         const { MessageChannel } = __require("worker_threads"), port = new MessageChannel().port1, ab = new ArrayBuffer();
@@ -8416,12 +8416,12 @@ var require_node_domexception = __commonJS({
   }
 });
 
-// node_modules/fetch-blob/from.js
+// ../../../server/node_modules/fetch-blob/from.js
 import { statSync as statSync2, createReadStream, promises as fs2 } from "node:fs";
 import { basename as basename2 } from "node:path";
 var import_node_domexception, stat, blobFromSync, blobFrom, fileFrom, fileFromSync, fromBlob, fromFile, BlobDataItem;
 var init_from = __esm({
-  "node_modules/fetch-blob/from.js"() {
+  "../../../server/node_modules/fetch-blob/from.js"() {
     import_node_domexception = __toESM(require_node_domexception(), 1);
     init_file();
     init_fetch_blob();
@@ -8480,7 +8480,7 @@ var init_from = __esm({
   }
 });
 
-// node_modules/node-fetch/src/utils/multipart-parser.js
+// ../../../server/node_modules/node-fetch/src/utils/multipart-parser.js
 var multipart_parser_exports = {};
 __export(multipart_parser_exports, {
   toFormData: () => toFormData
@@ -8574,7 +8574,7 @@ async function toFormData(Body2, ct) {
 }
 var s, S, f2, F, LF, CR, SPACE, HYPHEN, COLON, A, Z, lower, noop, MultipartParser;
 var init_multipart_parser = __esm({
-  "node_modules/node-fetch/src/utils/multipart-parser.js"() {
+  "../../../server/node_modules/node-fetch/src/utils/multipart-parser.js"() {
     init_from();
     init_esm_min();
     s = 0;
@@ -8842,7 +8842,7 @@ var init_multipart_parser = __esm({
   }
 });
 
-// node_modules/node-fetch/src/body.js
+// ../../../server/node_modules/node-fetch/src/body.js
 import Stream, { PassThrough } from "node:stream";
 import { types, deprecate, promisify } from "node:util";
 import { Buffer as Buffer2 } from "node:buffer";
@@ -8892,7 +8892,7 @@ async function consumeBody(data) {
 }
 var pipeline, INTERNALS, Body, clone, getNonSpecFormDataBoundary, extractContentType, getTotalBytes, writeToStream;
 var init_body = __esm({
-  "node_modules/node-fetch/src/body.js"() {
+  "../../../server/node_modules/node-fetch/src/body.js"() {
     init_fetch_blob();
     init_esm_min();
     init_fetch_error();
@@ -9100,7 +9100,7 @@ var init_body = __esm({
   }
 });
 
-// node_modules/node-fetch/src/headers.js
+// ../../../server/node_modules/node-fetch/src/headers.js
 import { types as types2 } from "node:util";
 import http from "node:http";
 function fromRawHeaders(headers2 = []) {
@@ -9123,7 +9123,7 @@ function fromRawHeaders(headers2 = []) {
 }
 var validateHeaderName, validateHeaderValue, Headers2;
 var init_headers = __esm({
-  "node_modules/node-fetch/src/headers.js"() {
+  "../../../server/node_modules/node-fetch/src/headers.js"() {
     validateHeaderName = typeof http.validateHeaderName === "function" ? http.validateHeaderName : (name2) => {
       if (!/^[\^`\-\w!#$%&'*+.|~]+$/.test(name2)) {
         const error2 = new TypeError(`Header name must be a valid HTTP token [${name2}]`);
@@ -9291,10 +9291,10 @@ var init_headers = __esm({
   }
 });
 
-// node_modules/node-fetch/src/utils/is-redirect.js
+// ../../../server/node_modules/node-fetch/src/utils/is-redirect.js
 var redirectStatus, isRedirect;
 var init_is_redirect = __esm({
-  "node_modules/node-fetch/src/utils/is-redirect.js"() {
+  "../../../server/node_modules/node-fetch/src/utils/is-redirect.js"() {
     redirectStatus = /* @__PURE__ */ new Set([301, 302, 303, 307, 308]);
     isRedirect = (code2) => {
       return redirectStatus.has(code2);
@@ -9302,10 +9302,10 @@ var init_is_redirect = __esm({
   }
 });
 
-// node_modules/node-fetch/src/response.js
+// ../../../server/node_modules/node-fetch/src/response.js
 var INTERNALS2, Response2;
 var init_response = __esm({
-  "node_modules/node-fetch/src/response.js"() {
+  "../../../server/node_modules/node-fetch/src/response.js"() {
     init_headers();
     init_body();
     init_is_redirect();
@@ -9428,10 +9428,10 @@ var init_response = __esm({
   }
 });
 
-// node_modules/node-fetch/src/utils/get-search.js
+// ../../../server/node_modules/node-fetch/src/utils/get-search.js
 var getSearch;
 var init_get_search = __esm({
-  "node_modules/node-fetch/src/utils/get-search.js"() {
+  "../../../server/node_modules/node-fetch/src/utils/get-search.js"() {
     getSearch = (parsedURL) => {
       if (parsedURL.search) {
         return parsedURL.search;
@@ -9443,7 +9443,7 @@ var init_get_search = __esm({
   }
 });
 
-// node_modules/node-fetch/src/utils/referrer.js
+// ../../../server/node_modules/node-fetch/src/utils/referrer.js
 import { isIP } from "node:net";
 function stripURLForUseAsAReferrer(url, originOnly = false) {
   if (url == null) {
@@ -9572,7 +9572,7 @@ function parseReferrerPolicyFromHeader(headers2) {
 }
 var ReferrerPolicy, DEFAULT_REFERRER_POLICY;
 var init_referrer = __esm({
-  "node_modules/node-fetch/src/utils/referrer.js"() {
+  "../../../server/node_modules/node-fetch/src/utils/referrer.js"() {
     ReferrerPolicy = /* @__PURE__ */ new Set([
       "",
       "no-referrer",
@@ -9588,12 +9588,12 @@ var init_referrer = __esm({
   }
 });
 
-// node_modules/node-fetch/src/request.js
+// ../../../server/node_modules/node-fetch/src/request.js
 import { format as formatUrl } from "node:url";
 import { deprecate as deprecate2 } from "node:util";
 var INTERNALS3, isRequest, doBadDataWarn, Request2, getNodeRequestOptions;
 var init_request = __esm({
-  "node_modules/node-fetch/src/request.js"() {
+  "../../../server/node_modules/node-fetch/src/request.js"() {
     init_headers();
     init_body();
     init_is();
@@ -9793,10 +9793,10 @@ var init_request = __esm({
   }
 });
 
-// node_modules/node-fetch/src/errors/abort-error.js
+// ../../../server/node_modules/node-fetch/src/errors/abort-error.js
 var AbortError;
 var init_abort_error = __esm({
-  "node_modules/node-fetch/src/errors/abort-error.js"() {
+  "../../../server/node_modules/node-fetch/src/errors/abort-error.js"() {
     init_base();
     AbortError = class extends FetchBaseError {
       constructor(message, type = "aborted") {
@@ -9806,7 +9806,7 @@ var init_abort_error = __esm({
   }
 });
 
-// node_modules/node-fetch/src/index.js
+// ../../../server/node_modules/node-fetch/src/index.js
 var src_exports = {};
 __export(src_exports, {
   AbortError: () => AbortError,
@@ -10092,7 +10092,7 @@ function fixResponseChunkedTransferBadEnding(request2, errorCallback) {
 }
 var supportedSchemas;
 var init_src = __esm({
-  "node_modules/node-fetch/src/index.js"() {
+  "../../../server/node_modules/node-fetch/src/index.js"() {
     init_dist();
     init_body();
     init_response();
@@ -10109,9 +10109,9 @@ var init_src = __esm({
   }
 });
 
-// node_modules/gaxios/build/cjs/src/gaxios.js
+// ../../../server/node_modules/gaxios/build/cjs/src/gaxios.js
 var require_gaxios = __commonJS({
-  "node_modules/gaxios/build/cjs/src/gaxios.js"(exports) {
+  "../../../server/node_modules/gaxios/build/cjs/src/gaxios.js"(exports) {
     "use strict";
     var __importDefault = exports && exports.__importDefault || function(mod) {
       return mod && mod.__esModule ? mod : { "default": mod };
@@ -10583,9 +10583,9 @@ Content-Type: ${partContentType}\r
   }
 });
 
-// node_modules/gaxios/build/cjs/src/index.js
+// ../../../server/node_modules/gaxios/build/cjs/src/index.js
 var require_src2 = __commonJS({
-  "node_modules/gaxios/build/cjs/src/index.js"(exports) {
+  "../../../server/node_modules/gaxios/build/cjs/src/index.js"(exports) {
     "use strict";
     var __createBinding = exports && exports.__createBinding || (Object.create ? (function(o, m2, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -10622,9 +10622,9 @@ var require_src2 = __commonJS({
   }
 });
 
-// node_modules/bignumber.js/bignumber.js
+// ../../../server/node_modules/bignumber.js/bignumber.js
 var require_bignumber = __commonJS({
-  "node_modules/bignumber.js/bignumber.js"(exports, module) {
+  "../../../server/node_modules/bignumber.js/bignumber.js"(exports, module) {
     (function(globalObject) {
       "use strict";
       var BigNumber, isNumeric = /^-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i, mathceil = Math.ceil, mathfloor = Math.floor, bignumberError = "[BigNumber Error] ", tooManyDigits = bignumberError + "Number primitive has more than 15 significant digits: ", BASE2 = 1e14, LOG_BASE = 14, MAX_SAFE_INTEGER = 9007199254740991, POWS_TEN = [1, 10, 100, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13], SQRT_BASE = 1e7, MAX = 1e9;
@@ -11973,9 +11973,9 @@ var require_bignumber = __commonJS({
   }
 });
 
-// node_modules/json-bigint/lib/stringify.js
+// ../../../server/node_modules/json-bigint/lib/stringify.js
 var require_stringify = __commonJS({
-  "node_modules/json-bigint/lib/stringify.js"(exports, module) {
+  "../../../server/node_modules/json-bigint/lib/stringify.js"(exports, module) {
     var BigNumber = require_bignumber();
     var JSON2 = module.exports;
     (function() {
@@ -12085,9 +12085,9 @@ var require_stringify = __commonJS({
   }
 });
 
-// node_modules/json-bigint/lib/parse.js
+// ../../../server/node_modules/json-bigint/lib/parse.js
 var require_parse = __commonJS({
-  "node_modules/json-bigint/lib/parse.js"(exports, module) {
+  "../../../server/node_modules/json-bigint/lib/parse.js"(exports, module) {
     var BigNumber = null;
     var suspectProtoRx = /(?:_|\\u005[Ff])(?:_|\\u005[Ff])(?:p|\\u0070)(?:r|\\u0072)(?:o|\\u006[Ff])(?:t|\\u0074)(?:o|\\u006[Ff])(?:_|\\u005[Ff])(?:_|\\u005[Ff])/;
     var suspectConstructorRx = /(?:c|\\u0063)(?:o|\\u006[Ff])(?:n|\\u006[Ee])(?:s|\\u0073)(?:t|\\u0074)(?:r|\\u0072)(?:u|\\u0075)(?:c|\\u0063)(?:t|\\u0074)(?:o|\\u006[Ff])(?:r|\\u0072)/;
@@ -12366,9 +12366,9 @@ var require_parse = __commonJS({
   }
 });
 
-// node_modules/json-bigint/index.js
+// ../../../server/node_modules/json-bigint/index.js
 var require_json_bigint = __commonJS({
-  "node_modules/json-bigint/index.js"(exports, module) {
+  "../../../server/node_modules/json-bigint/index.js"(exports, module) {
     var json_stringify = require_stringify().stringify;
     var json_parse = require_parse();
     module.exports = function(options) {
@@ -12382,9 +12382,9 @@ var require_json_bigint = __commonJS({
   }
 });
 
-// node_modules/gcp-metadata/build/src/gcp-residency.js
+// ../../../server/node_modules/gcp-metadata/build/src/gcp-residency.js
 var require_gcp_residency = __commonJS({
-  "node_modules/gcp-metadata/build/src/gcp-residency.js"(exports) {
+  "../../../server/node_modules/gcp-metadata/build/src/gcp-residency.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.GCE_LINUX_BIOS_PATHS = void 0;
@@ -12437,9 +12437,9 @@ var require_gcp_residency = __commonJS({
   }
 });
 
-// node_modules/google-logging-utils/build/src/colours.js
+// ../../../server/node_modules/google-logging-utils/build/src/colours.js
 var require_colours = __commonJS({
-  "node_modules/google-logging-utils/build/src/colours.js"(exports) {
+  "../../../server/node_modules/google-logging-utils/build/src/colours.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.Colours = void 0;
@@ -12498,9 +12498,9 @@ var require_colours = __commonJS({
   }
 });
 
-// node_modules/google-logging-utils/build/src/logging-utils.js
+// ../../../server/node_modules/google-logging-utils/build/src/logging-utils.js
 var require_logging_utils = __commonJS({
-  "node_modules/google-logging-utils/build/src/logging-utils.js"(exports) {
+  "../../../server/node_modules/google-logging-utils/build/src/logging-utils.js"(exports) {
     "use strict";
     var __createBinding = exports && exports.__createBinding || (Object.create ? (function(o, m2, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -12787,9 +12787,9 @@ var require_logging_utils = __commonJS({
   }
 });
 
-// node_modules/google-logging-utils/build/src/index.js
+// ../../../server/node_modules/google-logging-utils/build/src/index.js
 var require_src3 = __commonJS({
-  "node_modules/google-logging-utils/build/src/index.js"(exports) {
+  "../../../server/node_modules/google-logging-utils/build/src/index.js"(exports) {
     "use strict";
     var __createBinding = exports && exports.__createBinding || (Object.create ? (function(o, m2, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -12812,9 +12812,9 @@ var require_src3 = __commonJS({
   }
 });
 
-// node_modules/gcp-metadata/build/src/index.js
+// ../../../server/node_modules/gcp-metadata/build/src/index.js
 var require_src4 = __commonJS({
-  "node_modules/gcp-metadata/build/src/index.js"(exports) {
+  "../../../server/node_modules/gcp-metadata/build/src/index.js"(exports) {
     "use strict";
     var __createBinding = exports && exports.__createBinding || (Object.create ? (function(o, m2, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -13068,9 +13068,9 @@ var require_src4 = __commonJS({
   }
 });
 
-// node_modules/base64-js/index.js
+// ../../../server/node_modules/base64-js/index.js
 var require_base64_js = __commonJS({
-  "node_modules/base64-js/index.js"(exports) {
+  "../../../server/node_modules/base64-js/index.js"(exports) {
     "use strict";
     exports.byteLength = byteLength;
     exports.toByteArray = toByteArray;
@@ -13169,9 +13169,9 @@ var require_base64_js = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/crypto/shared.js
+// ../../../server/node_modules/google-auth-library/build/src/crypto/shared.js
 var require_shared = __commonJS({
-  "node_modules/google-auth-library/build/src/crypto/shared.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/crypto/shared.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.fromArrayBufferToHex = fromArrayBufferToHex;
@@ -13184,9 +13184,9 @@ var require_shared = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/crypto/browser/crypto.js
+// ../../../server/node_modules/google-auth-library/build/src/crypto/browser/crypto.js
 var require_crypto = __commonJS({
-  "node_modules/google-auth-library/build/src/crypto/browser/crypto.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/crypto/browser/crypto.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.BrowserCrypto = void 0;
@@ -13280,9 +13280,9 @@ var require_crypto = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/crypto/node/crypto.js
+// ../../../server/node_modules/google-auth-library/build/src/crypto/node/crypto.js
 var require_crypto2 = __commonJS({
-  "node_modules/google-auth-library/build/src/crypto/node/crypto.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/crypto/node/crypto.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.NodeCrypto = void 0;
@@ -13349,9 +13349,9 @@ var require_crypto2 = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/crypto/crypto.js
+// ../../../server/node_modules/google-auth-library/build/src/crypto/crypto.js
 var require_crypto3 = __commonJS({
-  "node_modules/google-auth-library/build/src/crypto/crypto.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/crypto/crypto.js"(exports) {
     "use strict";
     var __createBinding = exports && exports.__createBinding || (Object.create ? (function(o, m2, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -13387,9 +13387,9 @@ var require_crypto3 = __commonJS({
   }
 });
 
-// node_modules/safe-buffer/index.js
+// ../../../server/node_modules/safe-buffer/index.js
 var require_safe_buffer = __commonJS({
-  "node_modules/safe-buffer/index.js"(exports, module) {
+  "../../../server/node_modules/safe-buffer/index.js"(exports, module) {
     var buffer = __require("buffer");
     var Buffer4 = buffer.Buffer;
     function copyProps(src, dst) {
@@ -13445,9 +13445,9 @@ var require_safe_buffer = __commonJS({
   }
 });
 
-// node_modules/ecdsa-sig-formatter/src/param-bytes-for-alg.js
+// ../../../server/node_modules/ecdsa-sig-formatter/src/param-bytes-for-alg.js
 var require_param_bytes_for_alg = __commonJS({
-  "node_modules/ecdsa-sig-formatter/src/param-bytes-for-alg.js"(exports, module) {
+  "../../../server/node_modules/ecdsa-sig-formatter/src/param-bytes-for-alg.js"(exports, module) {
     "use strict";
     function getParamSize(keySize) {
       var result2 = (keySize / 8 | 0) + (keySize % 8 === 0 ? 0 : 1);
@@ -13469,9 +13469,9 @@ var require_param_bytes_for_alg = __commonJS({
   }
 });
 
-// node_modules/ecdsa-sig-formatter/src/ecdsa-sig-formatter.js
+// ../../../server/node_modules/ecdsa-sig-formatter/src/ecdsa-sig-formatter.js
 var require_ecdsa_sig_formatter = __commonJS({
-  "node_modules/ecdsa-sig-formatter/src/ecdsa-sig-formatter.js"(exports, module) {
+  "../../../server/node_modules/ecdsa-sig-formatter/src/ecdsa-sig-formatter.js"(exports, module) {
     "use strict";
     var Buffer4 = require_safe_buffer().Buffer;
     var getParamBytesForAlg = require_param_bytes_for_alg();
@@ -13609,9 +13609,9 @@ var require_ecdsa_sig_formatter = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/util.js
+// ../../../server/node_modules/google-auth-library/build/src/util.js
 var require_util2 = __commonJS({
-  "node_modules/google-auth-library/build/src/util.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/util.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.LRUCache = void 0;
@@ -13724,9 +13724,9 @@ var require_util2 = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/package.json
+// ../../../server/node_modules/google-auth-library/package.json
 var require_package2 = __commonJS({
-  "node_modules/google-auth-library/package.json"(exports, module) {
+  "../../../server/node_modules/google-auth-library/package.json"(exports, module) {
     module.exports = {
       name: "google-auth-library",
       version: "10.9.1",
@@ -13820,9 +13820,9 @@ var require_package2 = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/shared.cjs
+// ../../../server/node_modules/google-auth-library/build/src/shared.cjs
 var require_shared2 = __commonJS({
-  "node_modules/google-auth-library/build/src/shared.cjs"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/shared.cjs"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.USER_AGENT = exports.PRODUCT_NAME = exports.pkg = void 0;
@@ -13835,9 +13835,9 @@ var require_shared2 = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/auth/authclient.js
+// ../../../server/node_modules/google-auth-library/build/src/auth/authclient.js
 var require_authclient = __commonJS({
-  "node_modules/google-auth-library/build/src/auth/authclient.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/auth/authclient.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.AuthClient = exports.DEFAULT_EAGER_REFRESH_THRESHOLD_MILLIS = exports.DEFAULT_UNIVERSE = void 0;
@@ -14070,9 +14070,9 @@ var require_authclient = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/auth/loginticket.js
+// ../../../server/node_modules/google-auth-library/build/src/auth/loginticket.js
 var require_loginticket = __commonJS({
-  "node_modules/google-auth-library/build/src/auth/loginticket.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/auth/loginticket.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.LoginTicket = void 0;
@@ -14122,9 +14122,9 @@ var require_loginticket = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/auth/oauth2client.js
+// ../../../server/node_modules/google-auth-library/build/src/auth/oauth2client.js
 var require_oauth2client = __commonJS({
-  "node_modules/google-auth-library/build/src/auth/oauth2client.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/auth/oauth2client.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.OAuth2Client = exports.ClientAuthentication = exports.CertificateFormat = exports.CodeChallengeMethod = void 0;
@@ -14803,9 +14803,9 @@ var require_oauth2client = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/auth/computeclient.js
+// ../../../server/node_modules/google-auth-library/build/src/auth/computeclient.js
 var require_computeclient = __commonJS({
-  "node_modules/google-auth-library/build/src/auth/computeclient.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/auth/computeclient.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.Compute = void 0;
@@ -14895,9 +14895,9 @@ var require_computeclient = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/auth/idtokenclient.js
+// ../../../server/node_modules/google-auth-library/build/src/auth/idtokenclient.js
 var require_idtokenclient = __commonJS({
-  "node_modules/google-auth-library/build/src/auth/idtokenclient.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/auth/idtokenclient.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.IdTokenClient = void 0;
@@ -14941,9 +14941,9 @@ var require_idtokenclient = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/auth/envDetect.js
+// ../../../server/node_modules/google-auth-library/build/src/auth/envDetect.js
 var require_envDetect = __commonJS({
-  "node_modules/google-auth-library/build/src/auth/envDetect.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/auth/envDetect.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.GCPEnv = void 0;
@@ -15018,9 +15018,9 @@ var require_envDetect = __commonJS({
   }
 });
 
-// node_modules/jws/lib/data-stream.js
+// ../../../server/node_modules/jws/lib/data-stream.js
 var require_data_stream = __commonJS({
-  "node_modules/jws/lib/data-stream.js"(exports, module) {
+  "../../../server/node_modules/jws/lib/data-stream.js"(exports, module) {
     var Buffer4 = require_safe_buffer().Buffer;
     var Stream5 = __require("stream");
     var util2 = __require("util");
@@ -15066,9 +15066,9 @@ var require_data_stream = __commonJS({
   }
 });
 
-// node_modules/buffer-equal-constant-time/index.js
+// ../../../server/node_modules/buffer-equal-constant-time/index.js
 var require_buffer_equal_constant_time = __commonJS({
-  "node_modules/buffer-equal-constant-time/index.js"(exports, module) {
+  "../../../server/node_modules/buffer-equal-constant-time/index.js"(exports, module) {
     "use strict";
     var Buffer4 = __require("buffer").Buffer;
     var SlowBuffer = __require("buffer").SlowBuffer;
@@ -15100,9 +15100,9 @@ var require_buffer_equal_constant_time = __commonJS({
   }
 });
 
-// node_modules/jwa/index.js
+// ../../../server/node_modules/jwa/index.js
 var require_jwa = __commonJS({
-  "node_modules/jwa/index.js"(exports, module) {
+  "../../../server/node_modules/jwa/index.js"(exports, module) {
     var Buffer4 = require_safe_buffer().Buffer;
     var crypto2 = __require("crypto");
     var formatEcdsa = require_ecdsa_sig_formatter();
@@ -15324,9 +15324,9 @@ var require_jwa = __commonJS({
   }
 });
 
-// node_modules/jws/lib/tostring.js
+// ../../../server/node_modules/jws/lib/tostring.js
 var require_tostring = __commonJS({
-  "node_modules/jws/lib/tostring.js"(exports, module) {
+  "../../../server/node_modules/jws/lib/tostring.js"(exports, module) {
     var Buffer4 = __require("buffer").Buffer;
     module.exports = function toString(obj2) {
       if (typeof obj2 === "string")
@@ -15338,9 +15338,9 @@ var require_tostring = __commonJS({
   }
 });
 
-// node_modules/jws/lib/sign-stream.js
+// ../../../server/node_modules/jws/lib/sign-stream.js
 var require_sign_stream = __commonJS({
-  "node_modules/jws/lib/sign-stream.js"(exports, module) {
+  "../../../server/node_modules/jws/lib/sign-stream.js"(exports, module) {
     var Buffer4 = require_safe_buffer().Buffer;
     var DataStream = require_data_stream();
     var jwa = require_jwa();
@@ -15413,9 +15413,9 @@ var require_sign_stream = __commonJS({
   }
 });
 
-// node_modules/jws/lib/verify-stream.js
+// ../../../server/node_modules/jws/lib/verify-stream.js
 var require_verify_stream = __commonJS({
-  "node_modules/jws/lib/verify-stream.js"(exports, module) {
+  "../../../server/node_modules/jws/lib/verify-stream.js"(exports, module) {
     var Buffer4 = require_safe_buffer().Buffer;
     var DataStream = require_data_stream();
     var jwa = require_jwa();
@@ -15528,9 +15528,9 @@ var require_verify_stream = __commonJS({
   }
 });
 
-// node_modules/jws/index.js
+// ../../../server/node_modules/jws/index.js
 var require_jws = __commonJS({
-  "node_modules/jws/index.js"(exports) {
+  "../../../server/node_modules/jws/index.js"(exports) {
     var SignStream = require_sign_stream();
     var VerifyStream = require_verify_stream();
     var ALGORITHMS = [
@@ -15561,9 +15561,9 @@ var require_jws = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/gtoken/jwsSign.js
+// ../../../server/node_modules/google-auth-library/build/src/gtoken/jwsSign.js
 var require_jwsSign = __commonJS({
-  "node_modules/google-auth-library/build/src/gtoken/jwsSign.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/gtoken/jwsSign.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.buildPayloadForJwsSign = buildPayloadForJwsSign;
@@ -15595,9 +15595,9 @@ var require_jwsSign = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/gtoken/getToken.js
+// ../../../server/node_modules/google-auth-library/build/src/gtoken/getToken.js
 var require_getToken = __commonJS({
-  "node_modules/google-auth-library/build/src/gtoken/getToken.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/gtoken/getToken.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.getToken = getToken;
@@ -15639,9 +15639,9 @@ var require_getToken = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/gtoken/errorWithCode.js
+// ../../../server/node_modules/google-auth-library/build/src/gtoken/errorWithCode.js
 var require_errorWithCode = __commonJS({
-  "node_modules/google-auth-library/build/src/gtoken/errorWithCode.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/gtoken/errorWithCode.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.ErrorWithCode = void 0;
@@ -15656,9 +15656,9 @@ var require_errorWithCode = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/gtoken/getCredentials.js
+// ../../../server/node_modules/google-auth-library/build/src/gtoken/getCredentials.js
 var require_getCredentials = __commonJS({
-  "node_modules/google-auth-library/build/src/gtoken/getCredentials.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/gtoken/getCredentials.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.getCredentials = getCredentials;
@@ -15757,9 +15757,9 @@ var require_getCredentials = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/gtoken/tokenHandler.js
+// ../../../server/node_modules/google-auth-library/build/src/gtoken/tokenHandler.js
 var require_tokenHandler = __commonJS({
-  "node_modules/google-auth-library/build/src/gtoken/tokenHandler.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/gtoken/tokenHandler.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.TokenHandler = void 0;
@@ -15848,9 +15848,9 @@ var require_tokenHandler = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/gtoken/revokeToken.js
+// ../../../server/node_modules/google-auth-library/build/src/gtoken/revokeToken.js
 var require_revokeToken = __commonJS({
-  "node_modules/google-auth-library/build/src/gtoken/revokeToken.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/gtoken/revokeToken.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.revokeToken = revokeToken;
@@ -15866,9 +15866,9 @@ var require_revokeToken = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/gtoken/googleToken.js
+// ../../../server/node_modules/google-auth-library/build/src/gtoken/googleToken.js
 var require_googleToken = __commonJS({
-  "node_modules/google-auth-library/build/src/gtoken/googleToken.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/gtoken/googleToken.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.GoogleToken = void 0;
@@ -15972,9 +15972,9 @@ var require_googleToken = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/auth/jwtaccess.js
+// ../../../server/node_modules/google-auth-library/build/src/auth/jwtaccess.js
 var require_jwtaccess = __commonJS({
-  "node_modules/google-auth-library/build/src/auth/jwtaccess.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/auth/jwtaccess.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.JWTAccess = void 0;
@@ -16142,9 +16142,9 @@ var require_jwtaccess = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/auth/jwtclient.js
+// ../../../server/node_modules/google-auth-library/build/src/auth/jwtclient.js
 var require_jwtclient = __commonJS({
-  "node_modules/google-auth-library/build/src/auth/jwtclient.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/auth/jwtclient.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.JWT = void 0;
@@ -16414,9 +16414,9 @@ var require_jwtclient = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/auth/refreshclient.js
+// ../../../server/node_modules/google-auth-library/build/src/auth/refreshclient.js
 var require_refreshclient = __commonJS({
-  "node_modules/google-auth-library/build/src/auth/refreshclient.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/auth/refreshclient.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.UserRefreshClient = exports.USER_REFRESH_ACCOUNT_TYPE = void 0;
@@ -16542,9 +16542,9 @@ var require_refreshclient = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/auth/impersonated.js
+// ../../../server/node_modules/google-auth-library/build/src/auth/impersonated.js
 var require_impersonated = __commonJS({
-  "node_modules/google-auth-library/build/src/auth/impersonated.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/auth/impersonated.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.Impersonated = exports.IMPERSONATED_ACCOUNT_TYPE = void 0;
@@ -16721,9 +16721,9 @@ var require_impersonated = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/auth/oauth2common.js
+// ../../../server/node_modules/google-auth-library/build/src/auth/oauth2common.js
 var require_oauth2common = __commonJS({
-  "node_modules/google-auth-library/build/src/auth/oauth2common.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/auth/oauth2common.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.OAuthClientAuthHandler = void 0;
@@ -16869,9 +16869,9 @@ var require_oauth2common = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/auth/stscredentials.js
+// ../../../server/node_modules/google-auth-library/build/src/auth/stscredentials.js
 var require_stscredentials = __commonJS({
-  "node_modules/google-auth-library/build/src/auth/stscredentials.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/auth/stscredentials.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.StsCredentials = void 0;
@@ -16957,9 +16957,9 @@ var require_stscredentials = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/auth/baseexternalclient.js
+// ../../../server/node_modules/google-auth-library/build/src/auth/baseexternalclient.js
 var require_baseexternalclient = __commonJS({
-  "node_modules/google-auth-library/build/src/auth/baseexternalclient.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/auth/baseexternalclient.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.BaseExternalAccountClient = exports.CLOUD_RESOURCE_MANAGER = exports.EXTERNAL_ACCOUNT_TYPE = exports.EXPIRATION_TIME_OFFSET = void 0;
@@ -17336,9 +17336,9 @@ var require_baseexternalclient = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/auth/filesubjecttokensupplier.js
+// ../../../server/node_modules/google-auth-library/build/src/auth/filesubjecttokensupplier.js
 var require_filesubjecttokensupplier = __commonJS({
-  "node_modules/google-auth-library/build/src/auth/filesubjecttokensupplier.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/auth/filesubjecttokensupplier.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.FileSubjectTokenSupplier = void 0;
@@ -17401,9 +17401,9 @@ var require_filesubjecttokensupplier = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/auth/urlsubjecttokensupplier.js
+// ../../../server/node_modules/google-auth-library/build/src/auth/urlsubjecttokensupplier.js
 var require_urlsubjecttokensupplier = __commonJS({
-  "node_modules/google-auth-library/build/src/auth/urlsubjecttokensupplier.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/auth/urlsubjecttokensupplier.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.UrlSubjectTokenSupplier = void 0;
@@ -17459,9 +17459,9 @@ var require_urlsubjecttokensupplier = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/auth/certificatesubjecttokensupplier.js
+// ../../../server/node_modules/google-auth-library/build/src/auth/certificatesubjecttokensupplier.js
 var require_certificatesubjecttokensupplier = __commonJS({
-  "node_modules/google-auth-library/build/src/auth/certificatesubjecttokensupplier.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/auth/certificatesubjecttokensupplier.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.CertificateSubjectTokenSupplier = exports.InvalidConfigurationError = exports.CertificateSourceUnavailableError = exports.CERTIFICATE_CONFIGURATION_ENV_VARIABLE = void 0;
@@ -17643,9 +17643,9 @@ var require_certificatesubjecttokensupplier = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/auth/identitypoolclient.js
+// ../../../server/node_modules/google-auth-library/build/src/auth/identitypoolclient.js
 var require_identitypoolclient = __commonJS({
-  "node_modules/google-auth-library/build/src/auth/identitypoolclient.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/auth/identitypoolclient.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.IdentityPoolClient = void 0;
@@ -17755,9 +17755,9 @@ var require_identitypoolclient = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/auth/awsrequestsigner.js
+// ../../../server/node_modules/google-auth-library/build/src/auth/awsrequestsigner.js
 var require_awsrequestsigner = __commonJS({
-  "node_modules/google-auth-library/build/src/auth/awsrequestsigner.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/auth/awsrequestsigner.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.AwsRequestSigner = void 0;
@@ -17905,9 +17905,9 @@ ${credentialScope}
   }
 });
 
-// node_modules/google-auth-library/build/src/auth/defaultawssecuritycredentialssupplier.js
+// ../../../server/node_modules/google-auth-library/build/src/auth/defaultawssecuritycredentialssupplier.js
 var require_defaultawssecuritycredentialssupplier = __commonJS({
-  "node_modules/google-auth-library/build/src/auth/defaultawssecuritycredentialssupplier.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/auth/defaultawssecuritycredentialssupplier.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.DefaultAwsSecurityCredentialsSupplier = void 0;
@@ -18060,9 +18060,9 @@ var require_defaultawssecuritycredentialssupplier = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/auth/awsclient.js
+// ../../../server/node_modules/google-auth-library/build/src/auth/awsclient.js
 var require_awsclient = __commonJS({
-  "node_modules/google-auth-library/build/src/auth/awsclient.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/auth/awsclient.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.AwsClient = void 0;
@@ -18174,9 +18174,9 @@ var require_awsclient = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/auth/executable-response.js
+// ../../../server/node_modules/google-auth-library/build/src/auth/executable-response.js
 var require_executable_response = __commonJS({
-  "node_modules/google-auth-library/build/src/auth/executable-response.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/auth/executable-response.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.InvalidSubjectTokenError = exports.InvalidMessageFieldError = exports.InvalidCodeFieldError = exports.InvalidTokenTypeFieldError = exports.InvalidExpirationTimeFieldError = exports.InvalidSuccessFieldError = exports.InvalidVersionFieldError = exports.ExecutableResponseError = exports.ExecutableResponse = void 0;
@@ -18305,9 +18305,9 @@ var require_executable_response = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/auth/pluggable-auth-handler.js
+// ../../../server/node_modules/google-auth-library/build/src/auth/pluggable-auth-handler.js
 var require_pluggable_auth_handler = __commonJS({
-  "node_modules/google-auth-library/build/src/auth/pluggable-auth-handler.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/auth/pluggable-auth-handler.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.PluggableAuthHandler = exports.ExecutableError = void 0;
@@ -18446,9 +18446,9 @@ var require_pluggable_auth_handler = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/auth/pluggable-auth-client.js
+// ../../../server/node_modules/google-auth-library/build/src/auth/pluggable-auth-client.js
 var require_pluggable_auth_client = __commonJS({
-  "node_modules/google-auth-library/build/src/auth/pluggable-auth-client.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/auth/pluggable-auth-client.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.PluggableAuthClient = exports.ExecutableError = void 0;
@@ -18573,9 +18573,9 @@ var require_pluggable_auth_client = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/auth/externalclient.js
+// ../../../server/node_modules/google-auth-library/build/src/auth/externalclient.js
 var require_externalclient = __commonJS({
-  "node_modules/google-auth-library/build/src/auth/externalclient.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/auth/externalclient.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.ExternalAccountClient = void 0;
@@ -18622,9 +18622,9 @@ var require_externalclient = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/auth/externalAccountAuthorizedUserClient.js
+// ../../../server/node_modules/google-auth-library/build/src/auth/externalAccountAuthorizedUserClient.js
 var require_externalAccountAuthorizedUserClient = __commonJS({
-  "node_modules/google-auth-library/build/src/auth/externalAccountAuthorizedUserClient.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/auth/externalAccountAuthorizedUserClient.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.ExternalAccountAuthorizedUserClient = exports.EXTERNAL_ACCOUNT_AUTHORIZED_USER_TYPE = void 0;
@@ -18809,9 +18809,9 @@ var require_externalAccountAuthorizedUserClient = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/auth/gdchclient.js
+// ../../../server/node_modules/google-auth-library/build/src/auth/gdchclient.js
 var require_gdchclient = __commonJS({
-  "node_modules/google-auth-library/build/src/auth/gdchclient.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/auth/gdchclient.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.GdchClient = exports.GDCH_SERVICE_ACCOUNT_TYPE = void 0;
@@ -19092,9 +19092,9 @@ var require_gdchclient = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/auth/googleauth.js
+// ../../../server/node_modules/google-auth-library/build/src/auth/googleauth.js
 var require_googleauth = __commonJS({
-  "node_modules/google-auth-library/build/src/auth/googleauth.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/auth/googleauth.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.GoogleAuth = exports.GoogleAuthExceptionMessages = void 0;
@@ -19900,9 +19900,9 @@ var require_googleauth = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/auth/iam.js
+// ../../../server/node_modules/google-auth-library/build/src/auth/iam.js
 var require_iam = __commonJS({
-  "node_modules/google-auth-library/build/src/auth/iam.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/auth/iam.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.IAMAuth = void 0;
@@ -19936,9 +19936,9 @@ var require_iam = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/auth/downscopedclient.js
+// ../../../server/node_modules/google-auth-library/build/src/auth/downscopedclient.js
 var require_downscopedclient = __commonJS({
-  "node_modules/google-auth-library/build/src/auth/downscopedclient.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/auth/downscopedclient.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.DownscopedClient = exports.EXPIRATION_TIME_OFFSET = exports.MAX_ACCESS_BOUNDARY_RULES_COUNT = void 0;
@@ -20121,9 +20121,9 @@ var require_downscopedclient = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/auth/passthrough.js
+// ../../../server/node_modules/google-auth-library/build/src/auth/passthrough.js
 var require_passthrough = __commonJS({
-  "node_modules/google-auth-library/build/src/auth/passthrough.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/auth/passthrough.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.PassThroughClient = void 0;
@@ -20166,9 +20166,9 @@ var require_passthrough = __commonJS({
   }
 });
 
-// node_modules/google-auth-library/build/src/index.js
+// ../../../server/node_modules/google-auth-library/build/src/index.js
 var require_src5 = __commonJS({
-  "node_modules/google-auth-library/build/src/index.js"(exports) {
+  "../../../server/node_modules/google-auth-library/build/src/index.js"(exports) {
     "use strict";
     var __createBinding = exports && exports.__createBinding || (Object.create ? (function(o, m2, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -20302,9 +20302,9 @@ var require_src5 = __commonJS({
   }
 });
 
-// node_modules/ws/lib/constants.js
+// ../../../server/node_modules/ws/lib/constants.js
 var require_constants = __commonJS({
-  "node_modules/ws/lib/constants.js"(exports, module) {
+  "../../../server/node_modules/ws/lib/constants.js"(exports, module) {
     "use strict";
     var BINARY_TYPES = ["nodebuffer", "arraybuffer", "fragments"];
     var hasBlob = typeof Blob !== "undefined";
@@ -20325,9 +20325,9 @@ var require_constants = __commonJS({
   }
 });
 
-// node_modules/ws/lib/buffer-util.js
+// ../../../server/node_modules/ws/lib/buffer-util.js
 var require_buffer_util = __commonJS({
-  "node_modules/ws/lib/buffer-util.js"(exports, module) {
+  "../../../server/node_modules/ws/lib/buffer-util.js"(exports, module) {
     "use strict";
     var { EMPTY_BUFFER } = require_constants();
     var FastBuffer = Buffer[Symbol.species];
@@ -20400,9 +20400,9 @@ var require_buffer_util = __commonJS({
   }
 });
 
-// node_modules/ws/lib/limiter.js
+// ../../../server/node_modules/ws/lib/limiter.js
 var require_limiter = __commonJS({
-  "node_modules/ws/lib/limiter.js"(exports, module) {
+  "../../../server/node_modules/ws/lib/limiter.js"(exports, module) {
     "use strict";
     var kDone = /* @__PURE__ */ Symbol("kDone");
     var kRun = /* @__PURE__ */ Symbol("kRun");
@@ -20450,9 +20450,9 @@ var require_limiter = __commonJS({
   }
 });
 
-// node_modules/ws/lib/permessage-deflate.js
+// ../../../server/node_modules/ws/lib/permessage-deflate.js
 var require_permessage_deflate = __commonJS({
-  "node_modules/ws/lib/permessage-deflate.js"(exports, module) {
+  "../../../server/node_modules/ws/lib/permessage-deflate.js"(exports, module) {
     "use strict";
     var zlib3 = __require("zlib");
     var bufferUtil = require_buffer_util();
@@ -20833,9 +20833,9 @@ var require_permessage_deflate = __commonJS({
   }
 });
 
-// node_modules/ws/lib/validation.js
+// ../../../server/node_modules/ws/lib/validation.js
 var require_validation = __commonJS({
-  "node_modules/ws/lib/validation.js"(exports, module) {
+  "../../../server/node_modules/ws/lib/validation.js"(exports, module) {
     "use strict";
     var { isUtf8 } = __require("buffer");
     var { hasBlob } = require_constants();
@@ -21034,9 +21034,9 @@ var require_validation = __commonJS({
   }
 });
 
-// node_modules/ws/lib/receiver.js
+// ../../../server/node_modules/ws/lib/receiver.js
 var require_receiver = __commonJS({
-  "node_modules/ws/lib/receiver.js"(exports, module) {
+  "../../../server/node_modules/ws/lib/receiver.js"(exports, module) {
     "use strict";
     var { Writable } = __require("stream");
     var PerMessageDeflate2 = require_permessage_deflate();
@@ -21657,9 +21657,9 @@ var require_receiver = __commonJS({
   }
 });
 
-// node_modules/ws/lib/sender.js
+// ../../../server/node_modules/ws/lib/sender.js
 var require_sender = __commonJS({
-  "node_modules/ws/lib/sender.js"(exports, module) {
+  "../../../server/node_modules/ws/lib/sender.js"(exports, module) {
     "use strict";
     var { Duplex } = __require("stream");
     var { randomFillSync } = __require("crypto");
@@ -22150,9 +22150,9 @@ var require_sender = __commonJS({
   }
 });
 
-// node_modules/ws/lib/event-target.js
+// ../../../server/node_modules/ws/lib/event-target.js
 var require_event_target = __commonJS({
-  "node_modules/ws/lib/event-target.js"(exports, module) {
+  "../../../server/node_modules/ws/lib/event-target.js"(exports, module) {
     "use strict";
     var { kForOnEventAttribute, kListener } = require_constants();
     var kCode = /* @__PURE__ */ Symbol("kCode");
@@ -22379,9 +22379,9 @@ var require_event_target = __commonJS({
   }
 });
 
-// node_modules/ws/lib/extension.js
+// ../../../server/node_modules/ws/lib/extension.js
 var require_extension = __commonJS({
-  "node_modules/ws/lib/extension.js"(exports, module) {
+  "../../../server/node_modules/ws/lib/extension.js"(exports, module) {
     "use strict";
     var { tokenChars } = require_validation();
     function push(dest, name2, elem) {
@@ -22532,16 +22532,16 @@ var require_extension = __commonJS({
   }
 });
 
-// node_modules/ws/lib/websocket.js
+// ../../../server/node_modules/ws/lib/websocket.js
 var require_websocket = __commonJS({
-  "node_modules/ws/lib/websocket.js"(exports, module) {
+  "../../../server/node_modules/ws/lib/websocket.js"(exports, module) {
     "use strict";
     var EventEmitter = __require("events");
     var https2 = __require("https");
     var http4 = __require("http");
     var net = __require("net");
     var tls = __require("tls");
-    var { randomBytes: randomBytes3, createHash: createHash50 } = __require("crypto");
+    var { randomBytes: randomBytes3, createHash: createHash51 } = __require("crypto");
     var { Duplex, Readable: Readable2 } = __require("stream");
     var { URL: URL2 } = __require("url");
     var PerMessageDeflate2 = require_permessage_deflate();
@@ -23209,7 +23209,7 @@ var require_websocket = __commonJS({
           abortHandshake(websocket, socket, "Invalid Upgrade header");
           return;
         }
-        const digest8 = createHash50("sha1").update(key + GUID).digest("base64");
+        const digest8 = createHash51("sha1").update(key + GUID).digest("base64");
         if (res2.headers["sec-websocket-accept"] !== digest8) {
           abortHandshake(websocket, socket, "Invalid Sec-WebSocket-Accept header");
           return;
@@ -23428,9 +23428,9 @@ var require_websocket = __commonJS({
   }
 });
 
-// node_modules/ws/lib/stream.js
+// ../../../server/node_modules/ws/lib/stream.js
 var require_stream = __commonJS({
-  "node_modules/ws/lib/stream.js"(exports, module) {
+  "../../../server/node_modules/ws/lib/stream.js"(exports, module) {
     "use strict";
     var WebSocket2 = require_websocket();
     var { Duplex } = __require("stream");
@@ -23526,9 +23526,9 @@ var require_stream = __commonJS({
   }
 });
 
-// node_modules/ws/lib/subprotocol.js
+// ../../../server/node_modules/ws/lib/subprotocol.js
 var require_subprotocol = __commonJS({
-  "node_modules/ws/lib/subprotocol.js"(exports, module) {
+  "../../../server/node_modules/ws/lib/subprotocol.js"(exports, module) {
     "use strict";
     var { tokenChars } = require_validation();
     function parse4(header) {
@@ -23571,14 +23571,14 @@ var require_subprotocol = __commonJS({
   }
 });
 
-// node_modules/ws/lib/websocket-server.js
+// ../../../server/node_modules/ws/lib/websocket-server.js
 var require_websocket_server = __commonJS({
-  "node_modules/ws/lib/websocket-server.js"(exports, module) {
+  "../../../server/node_modules/ws/lib/websocket-server.js"(exports, module) {
     "use strict";
     var EventEmitter = __require("events");
     var http4 = __require("http");
     var { Duplex } = __require("stream");
-    var { createHash: createHash50 } = __require("crypto");
+    var { createHash: createHash51 } = __require("crypto");
     var extension2 = require_extension();
     var PerMessageDeflate2 = require_permessage_deflate();
     var subprotocol2 = require_subprotocol();
@@ -23885,7 +23885,7 @@ var require_websocket_server = __commonJS({
           );
         }
         if (this._state > RUNNING) return abortHandshake(socket, 503);
-        const digest8 = createHash50("sha1").update(key + GUID).digest("base64");
+        const digest8 = createHash51("sha1").update(key + GUID).digest("base64");
         const headers2 = [
           "HTTP/1.1 101 Switching Protocols",
           "Upgrade: websocket",
@@ -23972,10 +23972,10 @@ var require_websocket_server = __commonJS({
   }
 });
 
-// node_modules/ws/wrapper.mjs
+// ../../../server/node_modules/ws/wrapper.mjs
 var import_stream, import_extension, import_permessage_deflate, import_receiver, import_sender, import_subprotocol, import_websocket, import_websocket_server;
 var init_wrapper = __esm({
-  "node_modules/ws/wrapper.mjs"() {
+  "../../../server/node_modules/ws/wrapper.mjs"() {
     import_stream = __toESM(require_stream(), 1);
     import_extension = __toESM(require_extension(), 1);
     import_permessage_deflate = __toESM(require_permessage_deflate(), 1);
@@ -23987,7 +23987,7 @@ var init_wrapper = __esm({
   }
 });
 
-// node_modules/@google/genai/dist/node/index.mjs
+// ../../../server/node_modules/@google/genai/dist/node/index.mjs
 var node_exports = {};
 __export(node_exports, {
   ActivityHandling: () => ActivityHandling,
@@ -38851,7 +38851,7 @@ function getApiKeyFromEnv() {
 }
 var import_p_retry, import_google_auth_library, _defaultBaseGeminiUrl, _defaultBaseVertexUrl, BaseModule, Outcome, Language, FunctionResponseScheduling, Type, AuthType, HttpElementLocation, ApiSpec, Environment, SafetyPolicy, PhishBlockThreshold, Behavior, DynamicRetrievalConfigMode, ThinkingLevel, PersonGeneration, ProminentPeople, HarmCategory, HarmBlockMethod, HarmBlockThreshold, FunctionCallingConfigMode, FinishReason, HarmProbability, HarmSeverity, UrlRetrievalStatus, BlockedReason, TrafficType, MediaModality, ModelStage, MediaResolution, Modality, Delivery, AspectRatio, ImageSize, TuningMode, AdapterSize, ResponseParseType, MatchOperation, ReinforcementTuningThinkingLevel, JobState, TuningJobState, AggregationMetric, PairwiseChoice, VideoOrientation, TuningSpeed, TuningTask, DocumentState, ServiceTier, MediaProcessing, PartMediaResolutionLevel, ToolType, ResourceScope, FeatureSelectionPreference, EmbeddingApiType, SafetyFilterLevel, ImagePromptLanguage, MaskReferenceMode, ControlReferenceType, SubjectReferenceType, EditMode, SegmentMode, VideoGenerationReferenceType, VideoGenerationMaskMode, VideoCompressionQuality, ImageResizeMode, TuningMethod, FileState, FileSource, TurnCompleteReason, InteractionStatus, VadSignalType, VoiceActivityType, StartSensitivity, EndSensitivity, ActivityHandling, TurnCoverage, AudioTranscriptionConfigMode, Scale, MusicGenerationMode, LiveMusicPlaybackControl, ToolResponse, FunctionResponseFileData, FunctionResponseBlob, FunctionResponsePart, FunctionResponse, HttpResponse, GenerateContentResponsePromptFeedback, GenerateContentResponseUsageMetadata, GenerateContentResponse, EmbedContentResponse, GenerateImagesResponse, EditImageResponse, UpscaleImageResponse, RecontextImageResponse, SegmentImageResponse, ListModelsResponse, DeleteModelResponse, AudioResponseFormat, ImageResponseFormat, TextResponseFormat, VideoResponseFormat, ResponseFormat, CountTokensResponse, ComputeTokensResponse, GenerateVideosResponse, GenerateVideosOperation, ReinforcementTuningParseResponseConfig, ReinforcementTuningAutoraterScorerParsedResponseConversionScorer, EvaluateDatasetResponse, ListTuningJobsResponse, CancelTuningJobResponse, ValidateRewardResponse, DeleteCachedContentResponse, ListCachedContentsResponse, ListDocumentsResponse, ListFileSearchStoresResponse, UploadToFileSearchStoreResumableResponse, ImportFileResponse, ImportFileOperation, ListFilesResponse, CreateFileResponse, DeleteFileResponse, RegisterFilesResponse, InlinedResponse, SingleEmbedContentResponse, InlinedEmbedContentResponse, ListBatchJobsResponse, ReplayResponse, RawReferenceImage, MaskReferenceImage, ControlReferenceImage, StyleReferenceImage, SubjectReferenceImage, ContentReferenceImage, LiveServerMessage, LiveClientToolResponse, LiveSendToolResponseParameters, LiveMusicServerMessage, UploadToFileSearchStoreResponse, UploadToFileSearchStoreOperation, PagedItem, Pager, Batches, Caches, Chats, Chat, ApiError, Files$1, CONTENT_TYPE_HEADER, SERVER_TIMEOUT_HEADER, USER_AGENT_HEADER, GOOGLE_API_CLIENT_HEADER, SDK_VERSION, LIBRARY_LABEL, VERTEX_AI_API_DEFAULT_VERSION, GOOGLE_AI_API_DEFAULT_VERSION, MULTI_REGIONAL_LOCATIONS, DEFAULT_RETRY_ATTEMPTS, DEFAULT_RETRY_INITIAL_DELAY, DEFAULT_RETRY_MAX_DELAY, DEFAULT_RETRY_EXP_BASE, DEFAULT_RETRY_JITTER, DEFAULT_RETRY_HTTP_STATUS_CODES, ApiClient, MCP_LABEL, hasMcpToolUsageFromMcpToTool, McpCallableTool, LiveMusic, LiveMusicSession, FUNCTION_RESPONSE_REQUIRES_ID, Live, defaultLiveSendClientContentParamerters, Session, DEFAULT_MAX_REMOTE_CALLS, Models, Operations, Tokens, Documents, FileSearchStores, envMemo, GoogleGenAISecurityProvider, GoogleGenAIAuthHook, HTTPClientError, UnexpectedClientError, InvalidRequestError, RequestAbortedError, RequestTimeoutError, ConnectionError, GoogleGenAiError, GeminiNextGenAPIClientError, APIError, APIUserAbortError, APIConnectionError, APIConnectionTimeoutError, BadRequestError, AuthenticationError, PermissionDeniedError, NotFoundError, ConflictError, UnprocessableEntityError, RateLimitError, InternalServerError, SDKHooks, hasOwn, ServerList, SDK_METADATA, encodeForm, encodeSimple, encodeFormQuery, DEFAULT_FETCHER, HTTPClient, mediaParamSeparator, codeRangeRE$1, defaultBackoff, PermanentError, TemporaryError, codeRangeRE, gt, webWorkerLike, isBrowserLike, ClientSDK, jsonLikeContentTypeRE, jsonlLikeContentTypeRE, GoogleGenAiDefaultError, Stream3, CR2, LF2, BOUNDARIES, MAX_BOUNDARY_LEN, DEFAULT_CONTENT_TYPES, headerValRE, SecurityErrorCode, SecurityError, _a, APIPromise, Agents, Files2, Environments, CancelInteractionByIdServerError, CancelInteractionByIdClientError, CreateInteractionServerError, CreateInteractionClientError, DeleteInteractionServerError, DeleteInteractionClientError, GetInteractionByIdServerError, GetInteractionByIdClientError, Interactions, Triggers, Webhooks, GoogleGenAI$1, LEGACY_LYRIA_MODELS, GeminiNextGenInteractions, GeminiNextGenAgents, GeminiNextGenWebhooks, GeminiNextGenTriggers, GeminiNextGenEnvironmentFiles, GeminiNextGenEnvironments, GOOGLE_API_KEY_HEADER, REQUIRED_VERTEX_AI_SCOPE, NodeAuth, NodeDownloader, NodeWebSocketFactory, NodeWebSocket, Tunings, MAX_CHUNK_SIZE, MAX_RETRY_COUNT, INITIAL_RETRY_DELAY_MS, DELAY_MULTIPLIER, X_GOOG_UPLOAD_STATUS_HEADER_FIELD, NodeUploader, NodeFiles, LANGUAGE_LABEL_PREFIX, GoogleGenAI2;
 var init_node = __esm({
-  "node_modules/@google/genai/dist/node/index.mjs"() {
+  "../../../server/node_modules/@google/genai/dist/node/index.mjs"() {
     import_p_retry = __toESM(require_p_retry(), 1);
     import_google_auth_library = __toESM(require_src5(), 1);
     init_wrapper();
@@ -46514,9 +46514,9 @@ var init_node = __esm({
   }
 });
 
-// node_modules/undici/lib/core/symbols.js
+// ../../../server/node_modules/undici/lib/core/symbols.js
 var require_symbols = __commonJS({
-  "node_modules/undici/lib/core/symbols.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/core/symbols.js"(exports, module) {
     "use strict";
     module.exports = {
       kClose: /* @__PURE__ */ Symbol("close"),
@@ -46594,9 +46594,9 @@ var require_symbols = __commonJS({
   }
 });
 
-// node_modules/undici/lib/util/timers.js
+// ../../../server/node_modules/undici/lib/util/timers.js
 var require_timers = __commonJS({
-  "node_modules/undici/lib/util/timers.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/util/timers.js"(exports, module) {
     "use strict";
     var fastNow = 0;
     var RESOLUTION_MS = 1e3;
@@ -46823,9 +46823,9 @@ var require_timers = __commonJS({
   }
 });
 
-// node_modules/undici/lib/core/errors.js
+// ../../../server/node_modules/undici/lib/core/errors.js
 var require_errors = __commonJS({
-  "node_modules/undici/lib/core/errors.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/core/errors.js"(exports, module) {
     "use strict";
     var kUndiciError = /* @__PURE__ */ Symbol.for("undici.error.UND_ERR");
     var UndiciError = class extends Error {
@@ -47232,9 +47232,9 @@ var require_errors = __commonJS({
   }
 });
 
-// node_modules/undici/lib/core/constants.js
+// ../../../server/node_modules/undici/lib/core/constants.js
 var require_constants2 = __commonJS({
-  "node_modules/undici/lib/core/constants.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/core/constants.js"(exports, module) {
     "use strict";
     var wellknownHeaderNames = (
       /** @type {const} */
@@ -47360,9 +47360,9 @@ var require_constants2 = __commonJS({
   }
 });
 
-// node_modules/undici/lib/core/tree.js
+// ../../../server/node_modules/undici/lib/core/tree.js
 var require_tree = __commonJS({
-  "node_modules/undici/lib/core/tree.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/core/tree.js"(exports, module) {
     "use strict";
     var {
       wellknownHeaderNames,
@@ -47502,9 +47502,9 @@ var require_tree = __commonJS({
   }
 });
 
-// node_modules/undici/lib/core/util.js
+// ../../../server/node_modules/undici/lib/core/util.js
 var require_util3 = __commonJS({
-  "node_modules/undici/lib/core/util.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/core/util.js"(exports, module) {
     "use strict";
     var assert2 = __require("node:assert");
     var { kDestroyed, kBodyUsed, kListeners, kBody } = require_symbols();
@@ -48323,9 +48323,9 @@ var require_util3 = __commonJS({
   }
 });
 
-// node_modules/undici/lib/util/stats.js
+// ../../../server/node_modules/undici/lib/util/stats.js
 var require_stats = __commonJS({
-  "node_modules/undici/lib/util/stats.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/util/stats.js"(exports, module) {
     "use strict";
     var {
       kConnected,
@@ -48357,9 +48357,9 @@ var require_stats = __commonJS({
   }
 });
 
-// node_modules/undici/lib/core/diagnostics.js
+// ../../../server/node_modules/undici/lib/core/diagnostics.js
 var require_diagnostics = __commonJS({
-  "node_modules/undici/lib/core/diagnostics.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/core/diagnostics.js"(exports, module) {
     "use strict";
     var diagnosticsChannel = __require("node:diagnostics_channel");
     var util2 = __require("node:util");
@@ -48574,9 +48574,9 @@ var require_diagnostics = __commonJS({
   }
 });
 
-// node_modules/undici/lib/core/request.js
+// ../../../server/node_modules/undici/lib/core/request.js
 var require_request = __commonJS({
-  "node_modules/undici/lib/core/request.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/core/request.js"(exports, module) {
     "use strict";
     var {
       InvalidArgumentError,
@@ -48953,9 +48953,9 @@ var require_request = __commonJS({
   }
 });
 
-// node_modules/undici/lib/handler/wrap-handler.js
+// ../../../server/node_modules/undici/lib/handler/wrap-handler.js
 var require_wrap_handler = __commonJS({
-  "node_modules/undici/lib/handler/wrap-handler.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/handler/wrap-handler.js"(exports, module) {
     "use strict";
     var { InvalidArgumentError } = require_errors();
     module.exports = class WrapHandler {
@@ -49036,9 +49036,9 @@ var require_wrap_handler = __commonJS({
   }
 });
 
-// node_modules/undici/lib/dispatcher/dispatcher.js
+// ../../../server/node_modules/undici/lib/dispatcher/dispatcher.js
 var require_dispatcher = __commonJS({
-  "node_modules/undici/lib/dispatcher/dispatcher.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/dispatcher/dispatcher.js"(exports, module) {
     "use strict";
     var EventEmitter = __require("node:events");
     var WrapHandler = require_wrap_handler();
@@ -49078,9 +49078,9 @@ var require_dispatcher = __commonJS({
   }
 });
 
-// node_modules/undici/lib/handler/unwrap-handler.js
+// ../../../server/node_modules/undici/lib/handler/unwrap-handler.js
 var require_unwrap_handler = __commonJS({
-  "node_modules/undici/lib/handler/unwrap-handler.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/handler/unwrap-handler.js"(exports, module) {
     "use strict";
     var { parseHeaders } = require_util3();
     var { InvalidArgumentError } = require_errors();
@@ -49166,9 +49166,9 @@ var require_unwrap_handler = __commonJS({
   }
 });
 
-// node_modules/undici/lib/dispatcher/dispatcher-base.js
+// ../../../server/node_modules/undici/lib/dispatcher/dispatcher-base.js
 var require_dispatcher_base = __commonJS({
-  "node_modules/undici/lib/dispatcher/dispatcher-base.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/dispatcher/dispatcher-base.js"(exports, module) {
     "use strict";
     var Dispatcher = require_dispatcher();
     var UnwrapHandler = require_unwrap_handler();
@@ -49318,9 +49318,9 @@ var require_dispatcher_base = __commonJS({
   }
 });
 
-// node_modules/undici/lib/core/connect.js
+// ../../../server/node_modules/undici/lib/core/connect.js
 var require_connect = __commonJS({
-  "node_modules/undici/lib/core/connect.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/core/connect.js"(exports, module) {
     "use strict";
     var net = __require("node:net");
     var assert2 = __require("node:assert");
@@ -49444,9 +49444,9 @@ var require_connect = __commonJS({
   }
 });
 
-// node_modules/undici/lib/llhttp/utils.js
+// ../../../server/node_modules/undici/lib/llhttp/utils.js
 var require_utils = __commonJS({
-  "node_modules/undici/lib/llhttp/utils.js"(exports) {
+  "../../../server/node_modules/undici/lib/llhttp/utils.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.enumToMap = enumToMap;
@@ -49460,9 +49460,9 @@ var require_utils = __commonJS({
   }
 });
 
-// node_modules/undici/lib/llhttp/constants.js
+// ../../../server/node_modules/undici/lib/llhttp/constants.js
 var require_constants3 = __commonJS({
-  "node_modules/undici/lib/llhttp/constants.js"(exports) {
+  "../../../server/node_modules/undici/lib/llhttp/constants.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.SPECIAL_HEADERS = exports.MINOR = exports.MAJOR = exports.HTAB_SP_VCHAR_OBS_TEXT = exports.QUOTED_STRING = exports.CONNECTION_TOKEN_CHARS = exports.HEADER_CHARS = exports.TOKEN = exports.HEX = exports.URL_CHAR = exports.USERINFO_CHARS = exports.MARK = exports.ALPHANUM = exports.NUM = exports.HEX_MAP = exports.NUM_MAP = exports.ALPHA = exports.STATUSES_HTTP = exports.H_METHOD_MAP = exports.METHOD_MAP = exports.METHODS_RTSP = exports.METHODS_ICE = exports.METHODS_HTTP = exports.HEADER_STATE = exports.FINISH = exports.STATUSES = exports.METHODS = exports.LENIENT_FLAGS = exports.FLAGS = exports.TYPE = exports.ERROR = void 0;
@@ -50083,9 +50083,9 @@ var require_constants3 = __commonJS({
   }
 });
 
-// node_modules/undici/lib/llhttp/llhttp-wasm.js
+// ../../../server/node_modules/undici/lib/llhttp/llhttp-wasm.js
 var require_llhttp_wasm = __commonJS({
-  "node_modules/undici/lib/llhttp/llhttp-wasm.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/llhttp/llhttp-wasm.js"(exports, module) {
     "use strict";
     var { Buffer: Buffer4 } = __require("node:buffer");
     var wasmBase64 = "AGFzbQEAAAABJwdgAX8Bf2ADf39/AX9gAn9/AGABfwBgBH9/f38Bf2AAAGADf39/AALLAQgDZW52GHdhc21fb25faGVhZGVyc19jb21wbGV0ZQAEA2VudhV3YXNtX29uX21lc3NhZ2VfYmVnaW4AAANlbnYLd2FzbV9vbl91cmwAAQNlbnYOd2FzbV9vbl9zdGF0dXMAAQNlbnYUd2FzbV9vbl9oZWFkZXJfZmllbGQAAQNlbnYUd2FzbV9vbl9oZWFkZXJfdmFsdWUAAQNlbnYMd2FzbV9vbl9ib2R5AAEDZW52GHdhc21fb25fbWVzc2FnZV9jb21wbGV0ZQAAAzU0BQYAAAMAAAAAAAADAQMAAwMDAAACAAAAAAICAgICAgICAgIBAQEBAQEBAQEBAwAAAwAAAAQFAXABExMFAwEAAgYIAX8BQcDZBAsHxQcoBm1lbW9yeQIAC19pbml0aWFsaXplAAgZX19pbmRpcmVjdF9mdW5jdGlvbl90YWJsZQEAC2xsaHR0cF9pbml0AAkYbGxodHRwX3Nob3VsZF9rZWVwX2FsaXZlADcMbGxodHRwX2FsbG9jAAsGbWFsbG9jADkLbGxodHRwX2ZyZWUADARmcmVlAAwPbGxodHRwX2dldF90eXBlAA0VbGxodHRwX2dldF9odHRwX21ham9yAA4VbGxodHRwX2dldF9odHRwX21pbm9yAA8RbGxodHRwX2dldF9tZXRob2QAEBZsbGh0dHBfZ2V0X3N0YXR1c19jb2RlABESbGxodHRwX2dldF91cGdyYWRlABIMbGxodHRwX3Jlc2V0ABMObGxodHRwX2V4ZWN1dGUAFBRsbGh0dHBfc2V0dGluZ3NfaW5pdAAVDWxsaHR0cF9maW5pc2gAFgxsbGh0dHBfcGF1c2UAFw1sbGh0dHBfcmVzdW1lABgbbGxodHRwX3Jlc3VtZV9hZnRlcl91cGdyYWRlABkQbGxodHRwX2dldF9lcnJubwAaF2xsaHR0cF9nZXRfZXJyb3JfcmVhc29uABsXbGxodHRwX3NldF9lcnJvcl9yZWFzb24AHBRsbGh0dHBfZ2V0X2Vycm9yX3BvcwAdEWxsaHR0cF9lcnJub19uYW1lAB4SbGxodHRwX21ldGhvZF9uYW1lAB8SbGxodHRwX3N0YXR1c19uYW1lACAabGxodHRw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AXRrQT5qIQILIAEgAjYCHCABQgA3AhAgAkECdEH01wBqIQACQEHI1QAoAgAiA0EBIAJ0IgdxRQRAIAAgATYCAEHI1QAgAyAHcjYCACABIAA2AhggASABNgIIIAEgATYCDAwBCyAEQRkgAkEBdmtBACACQR9HG3QhAiAAKAIAIQACQANAIAAiAygCBEF4cSAERg0BIAJBHXYhACACQQF0IQIgAyAAQQRxakEQaiIHKAIAIgANAAsgByABNgIAIAEgAzYCGCABIAE2AgwgASABNgIIDAELIAMoAggiACABNgIMIAMgATYCCCABQQA2AhggASADNgIMIAEgADYCCAtB5NUAQeTVACgCAEEBayIAQX8gABs2AgALCwcAIAAtACgLBwAgAC0AKgsHACAALQArCwcAIAAtACkLBwAgAC8BNAsHACAALQAwC0ABBH8gACgCGCEBIAAvAS4hAiAALQAoIQMgACgCOCEEIAAQOCAAIAQ2AjggACADOgAoIAAgAjsBLiAAIAE2AhgL5YUCAgd/A34gASACaiEEAkAgACIDKAIMIgANACADKAIEBEAgAyABNgIECyMAQRBrIgkkAAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAn8CQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkAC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C0HjAQwHC0HXAQwGC0HYAQwFC0HZAQwEC0HaAQwDC0HbAQwCC0HdAQwBC0HcAQshAgNAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQCADAn8CQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAn8CQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAn8CQAJAAkACQAJAAkACQAJ/AkACQAJAAn8CQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAIAMCfwJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACfwJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkAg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ogKiAqICogKiAqICogKiAqICogKiAqICogIAogILIAQgAUEBaiIBRw0AC0HJACECDOwCCyABQQFqIQEgA0Evai0AAEEBcQ2lAiADQQA2AhwgAyABNgIUIANBlxA2AhAgA0EKNgIMQQAhAgzrAgsgASAERwRAA0AgAS0AAEEgRw0VIAQgAUEBaiIBRw0AC0H4ACECDOsCC0H4ACECDOoCCyADQQI6ACgMOAtBACECIANBADYCHCADQb8LNgIQIANBAjYCDCADIAFBAWo2AhQM6AILQQAhAgzOAgtBDSECDM0CC0ETIQIMzAILQRUhAgzLAgtBFiECDMoCC0EYIQIMyQILQRkhAgzIAgtBGiECDMcCC0EbIQIMxgILQRwhAgzFAgtBHSECDMQCC0EeIQIMwwILQR8hAgzCAgtBICECDMECC0EiIQIMwAILQSMhAgy/AgtBJSECDL4CC0HlACECDL0CCyADQT02AhwgAyABNgIUIAMgADYCDEEAIQIM1QILIANBGzYCHCADIAE2AhQgA0GkHDYCECADQRU2AgxBACECDNQCCyADQSA2AhwgAyABNgIUIANBmBo2AhAgA0EVNgIMQQAhAgzTAgsgA0ETNgIcIAMgATYCFCADQZgaNgIQIANBFTYCDEEAIQIM0gILIANBCzYCHCADIAE2AhQgA0GYGjYCECADQRU2AgxBACECDNECCyADQRA2AhwgAyABNgIUIANBmBo2AhAgA0EVNgIMQQAhAgzQAgsgA0EgNgIcIAMgATYCFCADQaQcNgIQIANBFTYCDEEAIQIMzwILIANBCzYCHCADIAE2AhQgA0GkHDYCECADQRU2AgxBACECDM4CCyADQQw2AhwgAyABNgIUIANBpBw2AhAgA0EVNgIMQQAhAgzNAgtBACECIANBADYCHCADIAE2AhQgA0HdDjYCECADQRI2AgwMzAILAkADQAJAIAEtAABBCmsOBAACAgACCyAEIAFBAWoiAUcNAAtB/QEhAgzMAgsCQAJAIAMtADZBAUcNAEEAIQACQCADKAI4IgJFDQAgAigCYCICRQ0AIAMgAhEAACEACyAARQ0AIABBFUcNASADQfwBNgIcIAMgATYCFCADQdwZNgIQIANBFTYCDEEAIQIMzQILQdwBIQIMswILIANBADYCHCADIAE2AhQgA0H5CzYCECADQR82AgxBACECDMsCCwJAAkAgAy0AKEEBaw4CBAEAC0HbASECDLICC0HUASECDLECCyADQQI6ADFBACEAAkAgAygCOCICRQ0AIAIoAgAiAkUNACADIAIRAAAhAAsgAEUEQEHdASECDLECCyAAQRVHBEAgA0EANgIcIAMgATYCFCADQbQMNgIQIANBEDYCDEEAIQIMygILIANB+wE2AhwgAyABNgIUIANBgRo2AhAgA0EVNgIMQQAhAgzJAgsgASAERgRAQfoBIQIMyQILIAEtAABByABGDQEgA0EBOgAoC0HAASECDK4CC0HaASECDK0CCyABIARHBEAgA0EMNgIIIAMgATYCBEHZASECDK0CC0H5ASECDMUCCyABIARGBEBB+AEhAgzFAgsgAS0AAEHIAEcNBCABQQFqIQFB2AEhAgyrAgsgASAERgRAQfcBIQIMxAILAkACQCABLQAAQcUAaw4QAAUFBQUFBQUFBQUFBQUFAQULIAFBAWohAUHWASECDKsCCyABQQFqIQFB1wEhAgyqAgtB9gEhAiABIARGDcICIAMoAgAiACAEIAFraiEFIAEgAGtBAmohBgJAA0AgAS0AACAAQbrVAGotAABHDQMgAEECRg0BIABBAWohACAEIAFBAWoiAUcNAAsgAyAFNgIADMMCCyADKAIEIQAgA0IANwMAIAMgACAGQQFqIgEQLiIARQRAQeMBIQIMqgILIANB9QE2AhwgAyABNgIUIAMgADYCDEEAIQIMwgILQfQBIQIgASAERg3BAiADKAIAIgAgBCABa2ohBSABIABrQQFqIQYCQANAIAEtAAAgAEG41QBqLQAARw0CIABBAUYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAzCAgsgA0GBBDsBKCADKAIEIQAgA0IANwMAIAMgACAGQQFqIgEQLiIADQMMAgsgA0EANgIAC0EAIQIgA0EANgIcIAMgATYCFCADQeUfNgIQIANBCDYCDAy/AgtB1QEhAgylAgsgA0HzATYCHCADIAE2AhQgAyAANgIMQQAhAgy9AgtBACEAAkAgAygCOCICRQ0AIAIoAkAiAkUNACADIAIRAAAhAAsgAEUNbiAAQRVHBEAgA0EANgIcIAMgATYCFCADQYIPNgIQIANBIDYCDEEAIQIMvQILIANBjwE2AhwgAyABNgIUIANB7Bs2AhAgA0EVNgIMQQAhAgy8AgsgASAERwRAIANBDTYCCCADIAE2AgRB0wEhAgyjAgtB8gEhAgy7AgsgASAERgRAQfEBIQIMuwILAkACQAJAIAEtAABByABrDgsAAQgICAgICAgIAggLIAFBAWohAUHQASECDKMCCyABQQFqIQFB0QEhAgyiAgsgAUEBaiEBQdIBIQIMoQILQfABIQIgASAERg25AiADKAIAIgAgBCABa2ohBiABIABrQQJqIQUDQCABLQAAIABBtdUAai0AAEcNBCAAQQJGDQMgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAY2AgAMuQILQe8BIQIgASAERg24AiADKAIAIgAgBCABa2ohBiABIABrQQFqIQUDQCABLQAAIABBs9UAai0AAEcNAyAAQQFGDQIgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAY2AgAMuAILQe4BIQIgASAERg23AiADKAIAIgAgBCABa2ohBiABIABrQQJqIQUDQCABLQAAIABBsNUAai0AAEcNAiAAQQJGDQEgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAY2AgAMtwILIAMoAgQhACADQgA3AwAgAyAAIAVBAWoiARArIgBFDQIgA0HsATYCHCADIAE2AhQgAyAANgIMQQAhAgy2AgsgA0EANgIACyADKAIEIQAgA0EANgIEIAMgACABECsiAEUNnAIgA0HtATYCHCADIAE2AhQgAyAANgIMQQAhAgy0AgtBzwEhAgyaAgtBACEAAkAgAygCOCICRQ0AIAIoAjQiAkUNACADIAIRAAAhAAsCQCAABEAgAEEVRg0BIANBADYCHCADIAE2AhQgA0HqDTYCECADQSY2AgxBACECDLQCC0HOASECDJoCCyADQesBNgIcIAMgATYCFCADQYAbNgIQIANBFTYCDEEAIQIMsgILIAEgBEYEQEHrASECDLICCyABLQAAQS9GBEAgAUEBaiEBDAELIANBADYCHCADIAE2AhQgA0GyODYCECADQQg2AgxBACECDLECC0HNASECDJcCCyABIARHBEAgA0EONgIIIAMgATYCBEHMASECDJcCC0HqASECDK8CCyABIARGBEBB6QEhAgyvAgsgAS0AAEEwayIAQf8BcUEKSQRAIAMgADoAKiABQQFqIQFBywEhAgyWAgsgAygCBCEAIANBADYCBCADIAAgARAvIgBFDZcCIANB6AE2AhwgAyABNgIUIAMgADYCDEEAIQIMrgILIAEgBEYEQEHnASECDK4CCwJAIAEtAABBLkYEQCABQQFqIQEMAQsgAygCBCEAIANBADYCBCADIAAgARAvIgBFDZgCIANB5gE2AhwgAyABNgIUIAMgADYCDEEAIQIMrgILQcoBIQIMlAILIAEgBEYEQEHlASECDK0CC0EAIQBBASEFQQEhB0EAIQICQAJAAkACQAJAAn8CQAJAAkACQAJAAkACQCABLQAAQTBrDgoKCQABAgMEBQYICwtBAgwGC0EDDAULQQQMBAtBBQwDC0EGDAILQQcMAQtBCAshAkEAIQVBACEHDAILQQkhAkEBIQBBACEFQQAhBwwBC0EAIQVBASECCyADIAI6ACsgAUEBaiEBAkACQCADLQAuQRBxDQACQAJAAkAgAy0AKg4DAQACBAsgB0UNAwwCCyAADQEMAgsgBUUNAQsgAygCBCEAIANBADYCBCADIAAgARAvIgBFDQIgA0HiATYCHCADIAE2AhQgAyAANgIMQQAhAgyvAgsgAygCBCEAIANBADYCBCADIAAgARAvIgBFDZoCIANB4wE2AhwgAyABNgIUIAMgADYCDEEAIQIMrgILIAMoAgQhACADQQA2AgQgAyAAIAEQLyIARQ2YAiADQeQBNgIcIAMgATYCFCADIAA2AgwMrQILQckBIQIMkwILQQAhAAJAIAMoAjgiAkUNACACKAJEIgJFDQAgAyACEQAAIQALAkAgAARAIABBFUYNASADQQA2AhwgAyABNgIUIANBpA02AhAgA0EhNgIMQQAhAgytAgtByAEhAgyTAgsgA0HhATYCHCADIAE2AhQgA0HQGjYCECADQRU2AgxBACECDKsCCyABIARGBEBB4QEhAgyrAgsCQCABLQAAQSBGBEAgA0EAOwE0IAFBAWohAQwBCyADQQA2AhwgAyABNgIUIANBmRE2AhAgA0EJNgIMQQAhAgyrAgtBxwEhAgyRAgsgASAERgRAQeABIQIMqgILAkAgAS0AAEEwa0H/AXEiAkEKSQRAIAFBAWohAQJAIAMvATQiAEGZM0sNACADIABBCmwiADsBNCAAQf7/A3EgAkH//wNzSw0AIAMgACACajsBNAwCC0EAIQIgA0EANgIcIAMgATYCFCADQZUeNgIQIANBDTYCDAyrAgsgA0EANgIcIAMgATYCFCADQZUeNgIQIANBDTYCDEEAIQIMqgILQcYBIQIMkAILIAEgBEYEQEHfASECDKkCCwJAIAEtAABBMGtB/wFxIgJBCkkEQCABQQFqIQECQCADLwE0IgBBmTNLDQAgAyAAQQpsIgA7ATQgAEH+/wNxIAJB//8Dc0sNACADIAAgAmo7ATQMAgtBACECIANBADYCHCADIAE2AhQgA0GVHjYCECADQQ02AgwMqgILIANBADYCHCADIAE2AhQgA0GVHjYCECADQQ02AgxBACECDKkCC0HFASECDI8CCyABIARGBEBB3gEhAgyoAgsCQCABLQAAQTBrQf8BcSICQQpJBEAgAUEBaiEBAkAgAy8BNCIAQZkzSw0AIAMgAEEKbCIAOwE0IABB/v8DcSACQf//A3NLDQAgAyAAIAJqOwE0DAILQQAhAiADQQA2AhwgAyABNgIUIANBlR42AhAgA0ENNgIMDKkCCyADQQA2AhwgAyABNgIUIANBlR42AhAgA0ENNgIMQQAhAgyoAgtBxAEhAgyOAgsgASAERgRAQd0BIQIMpwILAkACQAJAAkAgAS0AAEEKaw4XAgMDAAMDAwMDAwMDAwMDAwMDAwMDAwEDCyABQQFqDAULIAFBAWohAUHDASECDI8CCyABQQFqIQEgA0Evai0AAEEBcQ0IIANBADYCHCADIAE2AhQgA0GNCzYCECADQQ02AgxBACECDKcCCyADQQA2AhwgAyABNgIUIANBjQs2AhAgA0ENNgIMQQAhAgymAgsgASAERwRAIANBDzYCCCADIAE2AgRBASECDI0CC0HcASECDKUCCwJAAkADQAJAIAEtAABBCmsOBAIAAAMACyAEIAFBAWoiAUcNAAtB2wEhAgymAgsgAygCBCEAIANBADYCBCADIAAgARAtIgBFBEAgAUEBaiEBDAQLIANB2gE2AhwgAyAANgIMIAMgAUEBajYCFEEAIQIMpQILIAMoAgQhACADQQA2AgQgAyAAIAEQLSIADQEgAUEBagshAUHBASECDIoCCyADQdkBNgIcIAMgADYCDCADIAFBAWo2AhRBACECDKICC0HCASECDIgCCyADQS9qLQAAQQFxDQEgA0EANgIcIAMgATYCFCADQeQcNgIQIANBGTYCDEEAIQIMoAILIAEgBEYEQEHZASEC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IAFBAWohAUGeASECDOQBCyABQQFqIQFBnwEhAgzjAQtBtwEhAiABIARGDfsBIAMoAgAiACAEIAFraiEFIAEgAGtBA2ohBgJAA0AgAS0AACAAQezUAGotAABHDSggAEEDRg0BIABBAWohACAEIAFBAWoiAUcNAAsgAyAFNgIADPwBCyADQQA2AgAgBkEBaiEBQQ0MKAtBtgEhAiABIARGDfoBIAMoAgAiACAEIAFraiEFIAEgAGtBAmohBgJAA0AgAS0AACAAQaHVAGotAABHDScgAEECRg0BIABBAWohACAEIAFBAWoiAUcNAAsgAyAFNgIADPsBCyADQQA2AgAgBkEBaiEBQQwMJwtBtQEhAiABIARGDfkBIAMoAgAiACAEIAFraiEFIAEgAGtBAWohBgJAA0AgAS0AACAAQerUAGotAABHDSYgAEEBRg0BIABBAWohACAEIAFBAWoiAUcNAAsgAyAFNgIADPoBCyADQQA2AgAgBkEBaiEBQQMMJgtBtAEhAiABIARGDfgBIAMoAgAiACAEIAFraiEFIAEgAGtBAWohBgJAA0AgAS0AACAAQejUAGotAABHDSUgAEEBRg0BIABBAWohACAEIAFBAWoiAUcNAAsgAyAFNgIADPkBCyADQQA2AgAgBkEBaiEBQSYMJQsgASAERgRAQbMBIQIM+AELAkACQCABLQAAQdQAaw4CAAEnCyABQQFqIQFBmQEhAgzfAQsgAUEBaiEBQZoBIQIM3gELQbIBIQIgASAERg32ASADKAIAIgAgBCABa2ohBSABIABrQQFqIQYCQANAIAEtAAAgAEHm1ABqLQAARw0jIABBAUYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAz3AQsgA0EANgIAIAZBAWohAUEnDCMLQbEBIQIgASAERg31ASADKAIAIgAgBCABa2ohBSABIABrQQFqIQYCQANAIAEtAAAgAEHk1ABqLQAARw0iIABBAUYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAz2AQsgA0EANgIAIAZBAWohAUEcDCILQbABIQIgASAERg30ASADKAIAIgAgBCABa2ohBSABIABrQQVqIQYCQANAIAEtAAAgAEHe1ABqLQAARw0hIABBBUYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAz1AQsgA0EANgIAIAZBAWohAUEGDCELQa8BIQIgASAERg3zASADKAIAIgAgBCABa2ohBSABIABrQQRqIQYCQANAIAEtAAAgAEHZ1ABqLQAARw0gIABBBEYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAz0AQsgA0EANgIAIAZBAWohAUEZDCALIAEgBEYEQEGuASECDPMBCwJAAkACQAJAIAEtAABBLWsOIwAkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJAEkJCQkJAIkJCQDJAsgAUEBaiEBQY4BIQIM3AELIAFBAWohAUGPASECDNsBCyABQQFqIQFBlAEhAgzaAQsgAUEBaiEBQZUBIQIM2QELQa0BIQIgASAERg3xASADKAIAIgAgBCABa2ohBSABIABrQQFqIQYCQANAIAEtAAAgAEHX1ABqLQAARw0eIABBAUYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAzyAQsgA0EANgIAIAZBAWohAUELDB4LIAEgBEYEQEGsASECDPEBCwJAAkAgAS0AAEHBAGsOAwAgASALIAFBAWohAUGQASECDNgBCyABQQFqIQFBkwEhAgzXAQsgASAERgRAQasBIQIM8AELAkACQCABLQAAQcEAaw4PAB8fHx8fHx8fHx8fHx8BHwsgAUEBaiEBQZEBIQIM1wELIAFBAWohAUGSASECDNYBCyABIARGBEBBqgEhAgzvAQsgAS0AAEHMAEcNHCABQQFqIQFBCgwbC0GpASECIAEgBEYN7QEgAygCACIAIAQgAWtqIQUgASAAa0EFaiEGAkADQCABLQAAIABB0dQAai0AAEcNGiAAQQVGDQEgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAU2AgAM7gELIANBADYCACAGQQFqIQFBHgwaC0GoASECIAEgBEYN7AEgAygCACIAIAQgAWtqIQUgASAAa0EGaiEGAkADQCABLQAAIABBytQAai0AAEcNGSAAQQZGDQEgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAU2AgAM7QELIANBADYCACAGQQFqIQFBFQwZC0GnASECIAEgBEYN6wEgAygCACIAIAQgAWtqIQUgASAAa0ECaiEGAkADQCABLQAAIABBx9QAai0AAEcNGCAAQQJGDQEgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAU2AgAM7AELIANBADYCACAGQQFqIQFBFwwYC0GmASECIAEgBEYN6gEgAygCACIAIAQgAWtqIQUgASAAa0EFaiEGAkADQCABLQAAIABBwdQAai0AAEcNFyAAQQVGDQEgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAU2AgAM6wELIANBADYCACAGQQFqIQFBGAwXCyABIARGBEBBpQEhAgzqAQsCQAJAIAEtAABByQBrDgcAGRkZGRkBGQsgAUEBaiEBQYsBIQIM0QELIAFBAWohAUGMASECDNABC0GkASECIAEgBEYN6AEgAygCACIAIAQgAWtqIQUgASAAa0EBaiEGAkADQCABLQAAIABBptUAai0AAEcNFSAAQQFGDQEgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAU2AgAM6QELIANBADYCACAGQQFqIQFBCQwVC0GjASECIAEgBEYN5wEgAygCACIAIAQgAWtqIQUgASAAa0EBaiEGAkADQCABLQAAIABBpNUAai0AAEcNFCAAQQFGDQEgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAU2AgAM6AELIANBADYCACAGQQFqIQFBHwwUC0GiASECIAEgBEYN5gEgAygCACIAIAQgAWtqIQUgASAAa0ECaiEGAkADQCABLQAAIABBvtQAai0AAEcNEyAAQQJGDQEgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAU2AgAM5wELIANBADYCACAGQQFqIQFBAgwTC0GhASECIAEgBEYN5QEgAygCACIAIAQgAWtqIQUgASAAa0EBaiEGA0AgAS0AACAAQbzUAGotAABHDREgAEEBRg0CIABBAWohACAEIAFBAWoiAUcNAAsgAyAFNgIADOUBCyABIARGBEBBoAEhAgzlAQtBASABLQAAQd8ARw0RGiABQQFqIQFBhwEhAgzLAQsgA0EANgIAIAZBAWohAUGIASECDMoBC0GfASECIAEgBEYN4gEgAygCACIAIAQgAWtqIQUgASAAa0EIaiEGAkADQCABLQAAIABBhNUAai0AAEcNDyAAQQhGDQEgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAU2AgAM4wELIANBADYCACAGQQFqIQFBKQwPC0GeASECIAEgBEYN4QEgAygCACIAIAQgAWtqIQUgASAAa0EDaiEGAkADQCABLQAAIABBuNQAai0AAEcNDiAAQQNGDQEgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAU2AgAM4gELIANBADYCACAGQQFqIQFBLQwOCyABIARGBEBBnQEhAgzhAQsgAS0AAEHFAEcNDiABQQFqIQFBhAEhAgzHAQsgASAERgRAQZwBIQIM4AELAkACQCABLQAAQcwAaw4IAA8PDw8PDwEPCyABQQFqIQFBggEhAgzHAQsgAUEBaiEBQYMBIQIMxgELQZsBIQIgASAERg3eASADKAIAIgAgBCABa2ohBSABIABrQQRqIQYCQANAIAEtAAAgAEGz1ABqLQAARw0LIABBBEYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAzfAQsgA0EANgIAIAZBAWohAUEjDAsLQZoBIQIgASAERg3dASADKAIAIgAgBCABa2ohBSABIABrQQJqIQYCQANAIAEtAAAgAEGw1ABqLQAARw0KIABBAkYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAzeAQsgA0EANgIAIAZBAWohAUEADAoLIAEgBEYEQEGZASECDN0BCwJAAkAgAS0AAEHIAGsOCAAMDAwMDAwBDAsgAUEBaiEBQf0AIQIMxAELIAFBAWohAUGAASECDMMBCyABIARGBEBBmAEhAgzcAQsCQAJAIAEtAABBzgBrDgMACwELCyABQQFqIQFB/gAhAgzDAQsgAUEBaiEBQf8AIQIMwgELIAEgBEYEQEGXASECDNsBCyABLQAAQdkARw0IIAFBAWohAUEIDAcLQZYBIQIgASAERg3ZASADKAIAIgAgBCABa2ohBSABIABrQQNqIQYCQANAIAEtAAAgAEGs1ABqLQAARw0GIABBA0YNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAzaAQsgA0EANgIAIAZBAWohAUEFDAYLQZUBIQIgASAERg3YASADKAIAIgAgBCABa2ohBSABIABrQQVqIQYCQANAIAEtAAAgAEGm1ABqLQAARw0FIABBBUYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAzZAQsgA0EANgIAIAZBAWohAUEWDAULQZQBIQIgASAERg3XASADKAIAIgAgBCABa2ohBSABIABrQQJqIQYCQANAIAEtAAAgAEGh1QBqLQAARw0EIABBAkYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAzYAQsgA0EANgIAIAZBAWohAUEQDAQLIAEgBEYEQEGTASECDNcBCwJAAkAgAS0AAEHDAGsODAAGBgYGBgYGBgYGAQYLIAFBAWohAUH5ACECDL4BCyABQQFqIQFB+gAhAgy9AQtBkgEhAiABIARGDdUBIAMoAgAiACAEIAFraiEFIAEgAGtBBWohBgJAA0AgAS0AACAAQaDUAGotAABHDQIgAEEFRg0BIABBAWohACAEIAFBAWoiAUcNAAsgAyAFNgIADNYBCyADQQA2AgAgBkEBaiEBQSQMAgsgA0EANgIADAILIAEgBEYEQEGRASECDNQBCyABLQAAQcwARw0BIAFBAWohAUETCzoAKSADKAIEIQAgA0EANgIEIAMgACABEC4iAA0CDAELQQAhAiADQQA2AhwgAyABNgIUIANB/h82AhAgA0EGNgIMDNEBC0H4ACECDLcBCyADQZABNgIcIAMgATYCFCADIAA2AgxBACECDM8BC0EAIQACQCADKAI4IgJFDQAgAigCQCICRQ0AIAMgAhEAACEACyAARQ0AIABBFUYNASADQQA2AhwgAyABNgIUIANBgg82AhAgA0EgNgIMQQAhAgzOAQtB9wAhAgy0AQsgA0GPATYCHCADIAE2AhQgA0HsGzYCECADQRU2AgxBACECDMwBCyABIARGBEBBjwEhAgzMAQsCQCABLQAAQSBGBEAgAUEBaiEBDAELIANBADYCHCADIAE2AhQgA0GbHzYCECADQQY2AgxBACECDMwBC0ECIQIMsgELA0AgAS0AAEEgRw0CIAQgAUEBaiIBRw0AC0GOASECDMoBCyABIARGBEBBjQEhAgzKAQsCQCABLQAAQQlrDgRKAABKAAtB9QAhAgywAQsgAy0AKUEFRgRAQfYAIQIMsAELQfQAIQIMrwELIAEgBEYEQEGMASECDMgBCyADQRA2AgggAyABNgIEDAoLIAEgBEYEQEGLASECDMcBCwJAIAEtAABBCWsOBEcAAEcAC0HzACECDK0BCyABIARHBEAgA0EQNgIIIAMgATYCBEHxACECDK0BC0GKASECDMUBCwJAIAEgBEcEQANAIAEtAABBoNAAai0AACIAQQNHBEACQCAAQQFrDgJJAAQLQfAAIQIMrwELIAQgAUEBaiIBRw0AC0GIASEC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BCABQQFqIgFHDQALQfsAIQIMpwELIAMoAgQhACADQQA2AgQgAyAAIAEQLCIARQ0DIANB2wA2AhwgAyABNgIUIAMgADYCDEEAIQIMpgELIAMoAgQhACADQQA2AgQgAyAAIAEQLCIARQ0DIANB3QA2AhwgAyABNgIUIAMgADYCDEEAIQIMpQELIAMoAgQhACADQQA2AgQgAyAAIAEQLCIARQ0DIANB+gA2AhwgAyABNgIUIAMgADYCDEEAIQIMpAELIANBADYCHCADIAE2AhQgA0G8CjYCECADQQc2AgxBACECDKMBC0HPACECDIkBC0HRACECDIgBC0HnACECDIcBCyABIARGBEBB+gAhAgygAQsCQCABLQAAQQlrDgQgAAAgAAsgAUEBaiEBQeYAIQIMhgELIAEgBEYEQEH5ACECDJ8BCwJAIAEtAABBCWsOBB8AAB8AC0EAIQACQCADKAI4IgJFDQAgAigCOCICRQ0AIAMgAhEAACEACyAARQRAQeIBIQIMhgELIABBFUcEQCADQQA2AhwgAyABNgIUIANByQ02AhAgA0EaNgIMQQAhAgyfAQsgA0H4ADYCHCADIAE2AhQgA0HqGjYCECADQRU2AgxBACECDJ4BCyABIARHBEAgA0ENNgIIIAMgATYCBEHkACECDIUBC0H3ACECDJ0BCyABIARGBEBB9gAhAgydAQsCQAJAAkAgAS0AAEHIAGsOCwABCwsLCwsLCwsCCwsgAUEBaiEBQd0AIQIMhQELIAFBAWohAUHgACECDIQBCyABQQFqIQFB4wAhAgyDAQtB9QAhAiABIARGDZsBIAMoAgAiACAEIAFraiEFIAEgAGtBAmohBgJAA0AgAS0AACAAQbXVAGotAABHDQggAEECRg0BIABBAWohACAEIAFBAWoiAUcNAAsgAyAFNgIADJwBCyADKAIEIQAgA0IANwMAIAMgACAGQQFqIgEQKyIABEAgA0H0ADYCHCADIAE2AhQgAyAANgIMQQAhAgycAQtB4gAhAgyCAQtBACEAAkAgAygCOCICRQ0AIAIoAjQiAkUNACADIAIRAAAhAAsCQCAABEAgAEEVRg0BIANBADYCHCADIAE2AhQgA0HqDTYCECADQSY2AgxBACECDJwBC0HhACECDIIBCyADQfMANgIcIAMgATYCFCADQYAbNgIQIANBFTYCDEEAIQIMmgELIAMtACkiAEEja0ELSQ0JAkAgAEEGSw0AQQEgAHRBygBxRQ0ADAoLQQAhAiADQQA2AhwgAyABNgIUIANB7Qk2AhAgA0EINgIMDJkBC0HyACECIAEgBEYNmAEgAygCACIAIAQgAWtqIQUgASAAa0EBaiEGAkADQCABLQAAIABBs9UAai0AAEcNBSAAQQFGDQEgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAU2AgAMmQELIAMoAgQhACADQgA3AwAgAyAAIAZBAWoiARArIgAEQCADQfEANgIcIAMgATYCFCADIAA2AgxBACECDJkBC0HfACECDH8LQQAhAAJAIAMoAjgiAkUNACACKAI0IgJFDQAgAyACEQAAIQALAkAgAARAIABBFUYNASADQQA2AhwgAyABNgIUIANB6g02AhAgA0EmNgIMQQAhAgyZAQtB3gAhAgx/CyADQfAANgIcIAMgATYCFCADQYAbNgIQIANBFTYCDEEAIQIMlwELIAMtAClBIUYNBiADQQA2AhwgAyABNgIUIANBkQo2AhAgA0EINgIMQQAhAgyWAQtB7wAhAiABIARGDZUBIAMoAgAiACAEIAFraiEFIAEgAGtBAmohBgJAA0AgAS0AACAAQbDVAGotAABHDQIgAEECRg0BIABBAWohACAEIAFBAWoiAUcNAAsgAyAFNgIADJYBCyADKAIEIQAgA0IANwMAIAMgACAGQQFqIgEQKyIARQ0CIANB7QA2AhwgAyABNgIUIAMgADYCDEEAIQIMlQELIANBADYCAAsgAygCBCEAIANBADYCBCADIAAgARArIgBFDYABIANB7gA2AhwgAyABNgIUIAMgADYCDEEAIQIMkwELQdwAIQIMeQtBACEAAkAgAygCOCICRQ0AIAIoAjQiAkUNACADIAIRAAAhAAsCQCAABEAgAEEVRg0BIANBADYCHCADIAE2AhQgA0HqDTYCECADQSY2AgxBACECDJMBC0HbACECDHkLIANB7AA2AhwgAyABNgIUIANBgBs2AhAgA0EVNgIMQQAhAgyRAQsgAy0AKSIAQSNJDQAgAEEuRg0AIANBADYCHCADIAE2AhQgA0HJCTYCECADQQg2AgxBACECDJABC0HaACECDHYLIAEgBEYEQEHrACECDI8BCwJAIAEtAABBL0YEQCABQQFqIQEMAQsgA0EANgIcIAMgATYCFCADQbI4NgIQIANBCDYCDEEAIQIMjwELQdkAIQIMdQsgASAERwRAIANBDjYCCCADIAE2AgRB2AAhAgx1C0HqACECDI0BCyABIARGBEBB6QAhAgyNAQsgAS0AAEEwayIAQf8BcUEKSQRAIAMgADoAKiABQQFqIQFB1wAhAgx0CyADKAIEIQAgA0EANgIEIAMgACABEC8iAEUNeiADQegANgIcIAMgATYCFCADIAA2AgxBACECDIwBCyABIARGBEBB5wAhAgyMAQsCQCABLQAAQS5GBEAgAUEBaiEBDAELIAMoAgQhACADQQA2AgQgAyAAIAEQLyIARQ17IANB5gA2AhwgAyABNgIUIAMgADYCDEEAIQIMjAELQdYAIQIMcgsgASAERgRAQeUAIQIMiwELQQAhAEEBIQVBASEHQQAhAgJAAkACQAJAAkACfwJAAkACQAJAAkACQAJAIAEtAABBMGsOCgoJAAECAwQFBggLC0ECDAYLQQMMBQtBBAwEC0EFDAMLQQYMAgtBBwwBC0EICyECQQAhBUEAIQcMAgtBCSECQQEhAEEAIQVBACEHDAELQQAhBUEBIQILIAMgAjoAKyABQQFqIQECQAJAIAMtAC5BEHENAAJAAkACQCADLQAqDgMBAAIECyAHRQ0DDAILIAANAQwCCyAFRQ0BCyADKAIEIQAgA0EANgIEIAMgACABEC8iAEUNAiADQeIANgIcIAMgATYCFCADIAA2AgxBACECDI0BCyADKAIEIQAgA0EANgIEIAMgACABEC8iAEUNfSADQeMANgIcIAMgATYCFCADIAA2AgxBACECDIwBCyADKAIEIQAgA0EANgIEIAMgACABEC8iAEUNeyADQeQANgIcIAMgATYCFCADIAA2AgwMiwELQdQAIQIMcQsgAy0AKUEiRg2GAUHTACECDHALQQAhAAJAIAMoAjgiAkUNACACKAJEIgJFDQAgAyACEQAAIQALIABFBEBB1QAhAgxwCyAAQRVHBEAgA0EANgIcIAMgATYCFCADQaQNNgIQIANBITYCDEEAIQIMiQELIANB4QA2AhwgAyABNgIUIANB0Bo2AhAgA0EVNgIMQQAhAgyIAQsgASAERgRAQeAAIQIMiAELAkACQAJAAkACQCABLQAAQQprDgQBBAQABAsgAUEBaiEBDAELIAFBAWohASADQS9qLQAAQQFxRQ0BC0HSACECDHALIANBADYCHCADIAE2AhQgA0G2ETYCECADQQk2AgxBACECDIgBCyADQQA2AhwgAyABNgIUIANBthE2AhAgA0EJNgIMQQAhAgyHAQsgASAERgRAQd8AIQIMhwELIAEtAABBCkYEQCABQQFqIQEMCQsgAy0ALkHAAHENCCADQQA2AhwgAyABNgIUIANBthE2AhAgA0ECNgIMQQAhAgyGAQsgASAERgRAQd0AIQIMhgELIAEtAAAiAkENRgRAIAFBAWohAUHQACECDG0LIAEhACACQQlrDgQFAQEFAQsgBCABIgBGBEBB3AAhAgyFAQsgAC0AAEEKRw0AIABBAWoMAgtBACECIANBADYCHCADIAA2AhQgA0HKLTYCECADQQc2AgwMgwELIAEgBEYEQEHbACECDIMBCwJAIAEtAABBCWsOBAMAAAMACyABQQFqCyEBQc4AIQIMaAsgASAERgRAQdoAIQIMgQELIAEtAABBCWsOBAABAQABC0EAIQIgA0EANgIcIANBmhI2AhAgA0EHNgIMIAMgAUEBajYCFAx/CyADQYASOwEqQQAhAAJAIAMoAjgiAkUNACACKAI4IgJFDQAgAyACEQAAIQALIABFDQAgAEEVRw0BIANB2QA2AhwgAyABNgIUIANB6ho2AhAgA0EVNgIMQQAhAgx+C0HNACECDGQLIANBADYCHCADIAE2AhQgA0HJDTYCECADQRo2AgxBACECDHwLIAEgBEYEQEHZACECDHwLIAEtAABBIEcNPSABQQFqIQEgAy0ALkEBcQ09IANBADYCHCADIAE2AhQgA0HCHDYCECADQR42AgxBACECDHsLIAEgBEYEQEHYACECDHsLAkACQAJAAkACQCABLQAAIgBBCmsOBAIDAwABCyABQQFqIQFBLCECDGULIABBOkcNASADQQA2AhwgAyABNgIUIANB5xE2AhAgA0EKNgIMQQAhAgx9CyABQQFqIQEgA0Evai0AAEEBcUUNcyADLQAyQYABcUUEQCADQTJqIQIgAxA1QQAhAAJAIAMoAjgiBkUNACAGKAIoIgZFDQAgAyAGEQAAIQALAkACQCAADhZNTEsBAQEBAQEBAQEBAQEBAQEBAQEAAQsgA0EpNgIcIAMgATYCFCADQawZNgIQIANBFTYCDEEAIQIMfgsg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c3BvbnNlIHN0YXR1cwBFeHBlY3RlZCBMRiBhZnRlciBoZWFkZXJzAEludmFsaWQgY2hhcmFjdGVyIGluIGNodW5rIGV4dGVuc2lvbnMAVXNlciBjYWxsYmFjayBlcnJvcgBgb25fcmVzZXRgIGNhbGxiYWNrIGVycm9yAGBvbl9jaHVua19oZWFkZXJgIGNhbGxiYWNrIGVycm9yAGBvbl9tZXNzYWdlX2JlZ2luYCBjYWxsYmFjayBlcnJvcgBgb25fY2h1bmtfZXh0ZW5zaW9uX3ZhbHVlYCBjYWxsYmFjayBlcnJvcgBgb25fc3RhdHVzX2NvbXBsZXRlYCBjYWxsYmFjayBlcnJvcgBgb25fdmVyc2lvbl9jb21wbGV0ZWAgY2FsbGJhY2sgZXJyb3IAYG9uX3VybF9jb21wbGV0ZWAgY2FsbGJhY2sgZXJyb3IAYG9uX3Byb3RvY29sX2NvbXBsZXRlYCBjYWxsYmFjayBlcnJvcgBgb25fY2h1bmtfY29tcGxldGVgIGNhbGxiYWNrIGVycm9yAGBvbl9oZWFkZXJfdmFsdWVfY29tcGxldGVgIGNhbGxiYWNrIGVycm9yAGBvbl9tZXNzYWdlX2NvbXBsZXRlYCBjYWxsYmFjayBlcnJvcgBgb25fbWV0aG9kX2NvbXBsZXRlYCBjYWxsYmFjayBlcnJvcgBgb25faGVhZGVyX2ZpZWxkX2NvbXBsZXRlYCBjYWxsYmFjayBlcnJvcgBgb25fY2h1bmtfZXh0ZW5zaW9uX25hbWVgIGNhbGxiYWNrIGVycm9yAFVuZXhwZWN0ZWQgY2hhciBpbiB1cmwgc2VydmVyAEludmFsaWQgaGVhZGVyIHZhbHVlIGNoYXIASW52YWxpZCBoZWFkZXIgZmllbGQgY2hhcgBTcGFuIGNhbGxiYWNrIGVycm9yIGluIG9uX3ZlcnNpb24ASW52YWxpZCBtaW5vciB2ZXJzaW9uAEludmFsaWQgbWFqb3IgdmVyc2lvbgBFeHBlY3RlZCBzcGFjZSBhZnRlciB2ZXJzaW9uAEV4cGVjdGVkIENSTEYgYWZ0ZXIgdmVyc2lvbgBJbnZhbGlkIEhUVFAgdmVyc2lvbgBJbnZhbGlkIGhlYWRlciB0b2tlbgBTcGFuIGNhbGxiYWNrIGVycm9yIGluIG9uX3VybABJbnZhbGlkIGNoYXJhY3RlcnMgaW4gdXJsAFVuZXhwZWN0ZWQgc3RhcnQgY2hhciBpbiB1cmwARG91YmxlIEAgaW4gdXJsAFNwYW4gY2FsbGJhY2sgZXJyb3IgaW4gb25fcHJvdG9jb2wARW1wdHkgQ29udGVudC1MZW5ndGgASW52YWxpZCBjaGFyYWN0ZXIgaW4gQ29udGVudC1MZW5ndGgAVHJhbnNmZXItRW5jb2RpbmcgY2FuJ3QgYmUgcHJlc2VudCB3aXRoIENvbnRlbnQtTGVuZ3RoAER1cGxpY2F0ZSBDb250ZW50LUxlbmd0aABJbnZhbGlkIGNoYXIgaW4gdXJsIHBhdGgAQ29udGVudC1MZW5ndGggY2FuJ3QgYmUgcHJlc2VudCB3aXRoIFRyYW5zZmVyLUVuY29kaW5nAE1pc3NpbmcgZXhwZWN0ZWQgQ1IgYWZ0ZXIgY2h1bmsgc2l6ZQBFeHBlY3RlZCBMRiBhZnRlciBjaHVuayBzaXplAEludmFsaWQgY2hhcmFjdGVyIGluIGNodW5rIHNpemUAU3BhbiBjYWxsYmFjayBlcnJvciBpbiBvbl9oZWFkZXJfdmFsdWUAU3BhbiBjYWxsYmFjayBlcnJvciBpbiBvbl9jaHVua19leHRlbnNpb25fdmFsdWUASW52YWxpZCBjaGFyYWN0ZXIgaW4gY2h1bmsgZXh0ZW5zaW9ucyB2YWx1ZQBVbmV4cGVjdGVkIHdoaXRlc3BhY2UgYWZ0ZXIgaGVhZGVyIHZhbHVlAE1pc3NpbmcgZXhwZWN0ZWQgQ1IgYWZ0ZXIgaGVhZGVyIHZhbHVlAE1pc3NpbmcgZXhwZWN0ZWQgTEYgYWZ0ZXIgaGVhZGVyIHZhbHVlAEludmFsaWQgYFRyYW5zZmVyLUVuY29kaW5nYCBoZWFkZXIgdmFsdWUATWlzc2luZyBleHBlY3RlZCBDUiBhZnRlciBjaHVuayBleHRlbnNpb24gdmFsdWUASW52YWxpZCBjaGFyYWN0ZXIgaW4gY2h1bmsgZXh0ZW5zaW9ucyBxdW90ZSB2YWx1ZQBJbnZhbGlkIHF1b3RlZC1wYWlyIGluIGNodW5rIGV4dGVuc2lvbnMgcXVvdGVkIHZhbHVlAEludmFsaWQgY2hhcmFjdGVyIGluIGNodW5rIGV4dGVuc2lvbnMgcXVvdGVkIHZhbHVlAFBhdXNlZCBieSBvbl9oZWFkZXJzX2NvbXBsZXRlAEludmFsaWQgRU9GIHN0YXRlAG9uX3Jlc2V0IHBhdXNlAG9uX2NodW5rX2hlYWRlciBwYXVzZQBvbl9tZXNzYWdlX2JlZ2luIHBhdXNlAG9uX2NodW5rX2V4dGVuc2lvbl92YWx1ZSBwYXVzZQBvbl9zdGF0dXNfY29tcGxldGUgcGF1c2UAb25fdmVyc2lvbl9jb21wbGV0ZSBwYXVzZQBvbl91cmxfY29tcGxldGUgcGF1c2UAb25fcHJvdG9jb2xfY29tcGxldGUgcGF1c2UAb25fY2h1bmtfY29tcGxldGUgcGF1c2UAb25faGVhZGVyX3ZhbHVlX2NvbXBsZXRlIHBhdXNlAG9uX21lc3NhZ2VfY29tcGxldGUgcGF1c2UAb25fbWV0aG9kX2NvbXBsZXRlIHBhdXNlAG9uX2hlYWRlcl9maWVsZF9jb21wbGV0ZSBwYXVzZQBvbl9jaHVua19leHRlbnNpb25fbmFtZSBwYXVzZQBVbmV4cGVjdGVkIHNwYWNlIGFmdGVyIHN0YXJ0IGxpbmUATWlzc2luZyBleHBlY3RlZCBDUiBhZnRlciByZXNwb25zZSBsaW5lAFNwYW4gY2FsbGJhY2sgZXJyb3IgaW4gb25fY2h1bmtfZXh0ZW5zaW9uX25hbWUASW52YWxpZCBjaGFyYWN0ZXIgaW4gY2h1bmsgZXh0ZW5zaW9ucyBuYW1lAE1pc3NpbmcgZXhwZWN0ZWQgQ1IgYWZ0ZXIgY2h1bmsgZXh0ZW5zaW9uIG5hbWUASW52YWxpZCBzdGF0dXMgY29kZQBQYXVzZSBvbiBDT05ORUNUL1VwZ3JhZGUAUGF1c2Ugb24gUFJJL1VwZ3JhZGUARXhwZWN0ZWQgSFRUUC8yIENvbm5lY3Rpb24gUHJlZmFjZQBTcGFuIGNhbGxiYWNrIGVycm9yIGluIG9uX21ldGhvZABFeHBlY3RlZCBzcGFjZSBhZnRlciBtZXRob2QAU3BhbiBjYWxsYmFjayBlcnJvciBpbiBvbl9oZWFkZXJfZmllbGQAUGF1c2VkAEludmFsaWQgd29yZCBlbmNvdW50ZXJlZABJbnZhbGlkIG1ldGhvZCBlbmNvdW50ZXJlZABNaXNzaW5nIGV4cGVjdGVkIENSIGFmdGVyIGNodW5rIGRhdGEARXhwZWN0ZWQgTEYgYWZ0ZXIgY2h1bmsgZGF0YQBVbmV4cGVjdGVkIGNoYXIgaW4gdXJsIHNjaGVtYQBSZXF1ZXN0IGhhcyBpbnZhbGlkIGBUcmFuc2Zlci1FbmNvZGluZ2AARGF0YSBhZnRlciBgQ29ubmVjdGlvbjogY2xvc2VgAFNXSVRDSF9QUk9YWQBVU0VfUFJPWFkATUtBQ1RJVklUWQBVTlBST0NFU1NBQkxFX0VOVElUWQBRVUVSWQBDT1BZAE1PVkVEX1BFUk1BTkVOVExZAFRPT19FQVJMWQBOT1RJRlkARkFJTEVEX0RFUEVOREVOQ1kAQkFEX0dBVEVXQVkAUExBWQBQVVQAQ0hFQ0tPVVQAR0FURVdBWV9USU1FT1VUAFJFUVVFU1RfVElNRU9VVABORVRXT1JLX0NPTk5FQ1RfVElNRU9VVABDT05ORUNUSU9OX1RJTUVPVVQATE9HSU5fVElNRU9VVABORVRXT1JLX1JFQURfVElNRU9VVABQT1NUAE1JU0RJUkVDVEVEX1JFUVVFU1QAQ0xJRU5UX0NMT1NFRF9SRVFVRVNUAENMSUVOVF9DTE9TRURfTE9BRF9CQUxBTkNFRF9SRVFVRVNUAEJBRF9SRVFVRVNUAEhUVFBfUkVRVUVTVF9TRU5UX1RPX0hUVFBTX1BPUlQAUkVQT1JUAElNX0FfVEVBUE9UAFJFU0VUX0NPTlRFTlQATk9fQ09OVEVOVABQQVJUSUFMX0NPTlRFTlQASFBFX0lOVkFMSURfQ09OU1RBTlQASFBFX0NCX1JFU0VUAEdFVABIUEVfU1RSSUNUAENPTkZMSUNUAFRFTVBPUkFSWV9SRURJUkVDVABQRVJNQU5FTlRfUkVESVJFQ1QAQ09OTkVDVABNVUxUSV9TVEFUVVMASFBFX0lOVkFMSURfU1RBVFVTAFRPT19NQU5ZX1JFUVVFU1RTAEVBUkxZX0hJTlRTAFVOQVZBSUxBQkxFX0ZPUl9MRUdBTF9SRUFTT05TAE9QVElPTlMAU1dJVENISU5HX1BST1RPQ09MUwBWQVJJQU5UX0FMU09fTkVHT1RJQVRFUwBNVUxUSVBMRV9DSE9JQ0VTAElOVEVSTkFMX1NFUlZFUl9FUlJPUgBXRUJfU0VSVkVSX1VOS05PV05fRVJST1IAUkFJTEdVTl9FUlJPUgBJREVOVElUWV9QUk9WSURFUl9BVVRIRU5USUNBVElPTl9FUlJPUgBTU0xfQ0VSVElGSUNBVEVfRVJST1IASU5WQUxJRF9YX0ZPUldBUkRFRF9GT1IAU0VUX1BBUkFNRVRFUgBHRVRfUEFSQU1FVEVSAEhQRV9VU0VSAFNFRV9PVEhFUgBIUEVfQ0JfQ0hVTktfSEVBREVSAEV4cGVjdGVkIExGIGFmdGVyIENSAE1LQ0FMRU5EQVIAU0VUVVAAV0VCX1NFUlZFUl9JU19ET1dOAFRFQVJET1dOAEhQRV9DTE9TRURfQ09OTkVDVElPTgBIRVVSSVNUSUNfRVhQSVJBVElPTgBESVNDT05ORUNURURfT1BFUkFUSU9OAE5PTl9BVVRIT1JJVEFUSVZFX0lORk9STUFUSU9OAEhQRV9JTlZBTElEX1ZFUlNJT04ASFBFX0NCX01FU1NBR0VfQkVHSU4AU0lURV9JU19GUk9aRU4ASFBFX0lOVkFMSURfSEVBREVSX1RPS0VOAElOVkFMSURfVE9LRU4ARk9SQklEREVOAEVOSEFOQ0VfWU9VUl9DQUxNAEhQRV9JTlZBTElEX1VSTABCTE9DS0VEX0JZX1BBUkVOVEFMX0NPTlRST0wATUtDT0wAQUNMAEhQRV9JTlRFUk5BTABSRVFVRVNUX0hFQURFUl9GSUVMRFNfVE9PX0xBUkdFX1VOT0ZGSUNJQUwASFBFX09LAFVOTElOSwBVTkxPQ0sAUFJJAFJFVFJZX1dJVEgASFBFX0lOVkFMSURfQ09OVEVOVF9MRU5HVEgASFBFX1VORVhQRUNURURfQ09OVEVOVF9MRU5HVEgARkxVU0gAUFJPUFBBVENIAE0tU0VBUkNIAFVSSV9UT09fTE9ORwBQUk9DRVNTSU5HAE1JU0NFTExBTkVPVVNfUEVSU0lTVEVOVF9XQVJOSU5HAE1JU0NFTExBTkVPVVNfV0FSTklORwBIUEVfSU5WQUxJRF9UUkFOU0ZFUl9FTkNPRElORwBFeHBlY3RlZCBDUkxGAEhQRV9JTlZBTElEX0NIVU5LX1NJWkUATU9WRQBDT05USU5VRQBIUEVfQ0JfU1RBVFVTX0NPTVBMRVRFAEhQRV9DQl9IRUFERVJTX0NPTVBMRVRFAEhQRV9DQl9WRVJTSU9OX0NPTVBMRVRFAEhQRV9DQl9VUkxfQ09NUExFVEUASFBFX0NCX1BST1RPQ09MX0NPTVBMRVRFAEhQRV9DQl9DSFVOS19DT01QTEVURQBIUEVfQ0JfSEVBREVSX1ZBTFVFX0NPTVBMRVRFAEhQRV9DQl9DSFVOS19FWFRFTlNJT05fVkFMVUVfQ09NUExFVEUASFBFX0NCX0NIVU5LX0VYVEVOU0lPTl9OQU1FX0NPTVBMRVRFAEhQRV9DQl9NRVNTQUdFX0NPTVBMRVRFAEhQRV9DQl9NRVRIT0RfQ09NUExFVEUASFBFX0NCX0hFQURFUl9GSUVMRF9DT01QTEVURQBERUxFVEUASFBFX0lOVkFMSURfRU9GX1NUQVRFAElOVkFMSURfU1NMX0NFUlRJRklDQVRFAFBBVVNFAE5PX1JFU1BPTlNFAFVOU1VQUE9SVEVEX01FRElBX1RZUEUAR09ORQBOT1RfQUNDRVBUQUJMRQBTRVJWSUNFX1VOQVZBSUxBQkxFAFJBTkdFX05PVF9TQVRJU0ZJQUJMRQBPUklHSU5fSVNfVU5SRUFDSEFCTEUAUkVTUE9OU0VfSVNfU1RBTEUAUFVSR0UATUVSR0UAUkVRVUVTVF9IRUFERVJfRklFTERTX1RPT19MQVJHRQBSRVFVRVNUX0hFQURFUl9UT09fTEFSR0UAUEFZTE9BRF9UT09fTEFSR0UASU5TVUZGSUNJRU5UX1NUT1JBR0UASFBFX1BBVVNFRF9VUEdSQURFAEhQRV9QQVVTRURfSDJfVVBHUkFERQBTT1VSQ0UAQU5OT1VOQ0UAVFJBQ0UASFBFX1VORVhQRUNURURfU1BBQ0UAREVTQ1JJQkUAVU5TVUJTQ1JJQkUAUkVDT1JEAEhQRV9JTlZBTElEX01FVEhPRABOT1RfRk9VTkQAUFJPUEZJTkQAVU5CSU5EAFJFQklORABVTkFVVEhPUklaRUQATUVUSE9EX05PVF9BTExPV0VEAEhUVFBfVkVSU0lPTl9OT1RfU1VQUE9SVEVEAEFMUkVBRFlfUkVQT1JURUQAQUNDRVBURUQATk9UX0lNUExFTUVOVEVEAExPT1BfREVURUNURUQASFBFX0NSX0VYUEVDVEVEAEhQRV9MRl9FWFBFQ1RFRABDUkVBVEVEAElNX1VTRUQASFBFX1BBVVNFRABUSU1FT1VUX09DQ1VSRUQAUEFZTUVOVF9SRVFVSVJFRABQUkVDT05ESVRJT05fUkVRVUlSRUQAUFJPWFlfQVVUSEVOVElDQVRJT05fUkVRVUlSRUQATkVUV09SS19BVVRIRU5USUNBVElPTl9SRVFVSVJFRABMRU5HVEhfUkVRVUlSRUQAU1NMX0NFUlRJRklDQVRFX1JFUVVJUkVEAFVQR1JBREVfUkVRVUlSRUQAUEFHRV9FWFBJUkVEAFBSRUNPTkRJVElPTl9GQUlMRUQARVhQRUNUQVRJT05fRkFJTEVEAFJFVkFMSURBVElPTl9GQUlMRUQAU1NMX0hBTkRTSEFLRV9GQUlMRUQATE9DS0VEAFRSQU5TRk9STUFUSU9OX0FQUExJRUQATk9UX01PRElGSUVEAE5PVF9FWFRFTkRFRABCQU5EV0lEVEhfTElNSVRfRVhDRUVERUQAU0lURV9JU19PVkVSTE9BREVEAEhFQUQARXhwZWN0ZWQgSFRUUC8sIFJUU1AvIG9yIElDRS8A5xUAAK8VAACkEgAAkhoAACYWAACeFAAA2xkAAHkVAAB+EgAA/hQAADYVAAALFgAA2BYAAPMSAABCGAAArBYAABIVAAAUFwAA7xcAAEgUAABxFwAAshoAAGsZAAB+GQAANRQAAIIaAABEFwAA/RYAAB4YAACHFwAAqhkAAJMSAAAHGAAALBcAAMoXAACkFwAA5xUAAOcVAABYFwAAOxgAAKASAAAtHAAAwxEAAEgRAADeEgAAQhMAAKQZAAD9EAAA9xUAAKUVAADvFgAA+BkAAEoWAABWFgAA9RUAAAoaAAAIGgAAARoAAKsVAABCEgAA1xAAAEwRAAAFGQAAVBYAAB4RAADKGQAAyBkAAE4WAAD/GAAAcRQAAPAVAADuFQAAlBkAAPwVAAC/GQAAmxkAAHwUAABDEQAAcBgAAJUUAAAnFAAAGRQAANUSAADUGQAARBYAAPcQAEG5OwsBAQBB0DsL4AEBAQIBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEDAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQBBuj0LBAEAAAIAQdE9C14DBAMDAwMDAAADAwADAwADAwMDAwMDAwMDAAUAAAAAAAMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAAAAAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMAAwADAEG6PwsEAQAAAgBB0T8LXgMAAwMDAwMAAAMDAAMDAAMDAwMDAwMDAwMABAAFAAAAAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMAAAADAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwADAAMAQbDBAAsNbG9zZWVlcC1hbGl2ZQBBycEACwEBAEHgwQAL4AEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQBBycMACwEBAEHgwwAL5wEBAQEBAQEBAQEBAQECAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAWNodW5rZWQAQfHFAAteAQABAQEBAQAAAQEAAQEAAQEBAQEBAQEBAQAAAAAAAAABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQAAAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAAEAAQBB0McACyFlY3Rpb25lbnQtbGVuZ3Rob25yb3h5LWNvbm5lY3Rpb24AQYDIAAsgcmFuc2Zlci1lbmNvZGluZ3BncmFkZQ0KDQpTTQ0KDQoAQanIAAsFAQIAAQMAQcDIAAtfBAUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUAQanKAAsFAQIAAQMAQcDKAAtfBAUFBgUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUAQanMAAsEAQAAAQBBwcwAC14CAgACAgICAgICAgICAgICAgICAgICAgICAgICAgIAAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAEGpzgALBQECAAEDAEHAzgALXwQFAAAFBQUFBQUFBQUFBQYFBQUFBQUFBQUFBQUABQAHCAUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQAFAAUABQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUAAAAFAEGp0AALBQEBAAEBAEHA0AALAQEAQdrQAAtBAgAAAAAAAAMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAAAAAAAAAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMAQanSAAsFAQEAAQEAQcDSAAsBAQBBytIACwYCAAAAAAIAQeHSAAs6AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMAAAAAAAADAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwBBoNQAC50BTk9VTkNFRUNLT1VUTkVDVEVURUNSSUJFTFVTSEVURUFEU0VBUkNIUkdFQ1RJVklUWUxFTkRBUlZFT1RJRllQVElPTlNDSFNFQVlTVEFUQ0hHRVVFUllPUkRJUkVDVE9SVFJDSFBBUkFNRVRFUlVSQ0VCU0NSSUJFQVJET1dOQUNFSU5ETktDS1VCU0NSSUJFVFRQQ0VUU1BBRFRQLw==";
@@ -50098,9 +50098,9 @@ var require_llhttp_wasm = __commonJS({
   }
 });
 
-// node_modules/undici/lib/llhttp/llhttp_simd-wasm.js
+// ../../../server/node_modules/undici/lib/llhttp/llhttp_simd-wasm.js
 var require_llhttp_simd_wasm = __commonJS({
-  "node_modules/undici/lib/llhttp/llhttp_simd-wasm.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/llhttp/llhttp_simd-wasm.js"(exports, module) {
     "use strict";
     var { Buffer: Buffer4 } = __require("node:buffer");
     var wasmBase64 = "AGFzbQEAAAABJwdgAX8Bf2ADf39/AX9gAn9/AGABfwBgBH9/f38Bf2AAAGADf39/AALLAQgDZW52GHdhc21fb25faGVhZGVyc19jb21wbGV0ZQAEA2VudhV3YXNtX29uX21lc3NhZ2VfYmVnaW4AAANlbnYLd2FzbV9vbl91cmwAAQNlbnYOd2FzbV9vbl9zdGF0dXMAAQNlbnYUd2FzbV9vbl9oZWFkZXJfZmllbGQAAQNlbnYUd2FzbV9vbl9oZWFkZXJfdmFsdWUAAQNlbnYMd2FzbV9vbl9ib2R5AAEDZW52GHdhc21fb25fbWVzc2FnZV9jb21wbGV0ZQAAAzU0BQYAAAMAAAAAAAADAQMAAwMDAAACAAAAAAICAgICAgICAgIBAQEBAQEBAQEBAwAAAwAAAAQFAXABExMFAwEAAgYIAX8BQcDZBAsHxQcoBm1lbW9yeQIAC19pbml0aWFsaXplAAgZX19pbmRpcmVjdF9mdW5jdGlvbl90YWJsZQEAC2xsaHR0cF9pbml0AAkYbGxodHRwX3Nob3VsZF9rZWVwX2FsaXZlADcMbGxodHRwX2FsbG9jAAsGbWFsbG9jADkLbGxodHRwX2ZyZWUADARmcmVlAAwPbGxodHRwX2dldF90eXBlAA0VbGxodHRwX2dldF9odHRwX21ham9yAA4VbGxodHRwX2dldF9odHRwX21pbm9yAA8RbGxodHRwX2dldF9tZXRob2QAEBZsbGh0dHBfZ2V0X3N0YXR1c19jb2RlABESbGxodHRwX2dldF91cGdyYWRlABIMbGxodHRwX3Jlc2V0ABMObGxodHRwX2V4ZWN1dGUAFBRsbGh0dHBfc2V0dGluZ3NfaW5pdAAVDWxsaHR0cF9maW5pc2gAFgxsbGh0dHBfcGF1c2UAFw1sbGh0dHBfcmVzdW1lABgbbGxodHRwX3Jlc3VtZV9hZnRlcl91cGdyYWRlABkQbGxodHRwX2dldF9lcnJubwAaF2xsaHR0cF9nZXRfZXJyb3JfcmVhc29uABsXbGxodHRwX3NldF9lcnJvcl9yZWFzb24AHBRsbGh0dHBfZ2V0X2Vycm9yX3BvcwAdEWxsaHR0cF9lcnJub19uYW1lAB4SbGxodHRwX21ldGhvZF9uYW1lAB8SbGxodHRwX3N0YXR1c19uYW1lACAabGxodHRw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AXRrQT5qIQILIAEgAjYCHCABQgA3AhAgAkECdEH01wBqIQACQEHI1QAoAgAiA0EBIAJ0IgdxRQRAIAAgATYCAEHI1QAgAyAHcjYCACABIAA2AhggASABNgIIIAEgATYCDAwBCyAEQRkgAkEBdmtBACACQR9HG3QhAiAAKAIAIQACQANAIAAiAygCBEF4cSAERg0BIAJBHXYhACACQQF0IQIgAyAAQQRxakEQaiIHKAIAIgANAAsgByABNgIAIAEgAzYCGCABIAE2AgwgASABNgIIDAELIAMoAggiACABNgIMIAMgATYCCCABQQA2AhggASADNgIMIAEgADYCCAtB5NUAQeTVACgCAEEBayIAQX8gABs2AgALCwcAIAAtACgLBwAgAC0AKgsHACAALQArCwcAIAAtACkLBwAgAC8BNAsHACAALQAwC0ABBH8gACgCGCEBIAAvAS4hAiAALQAoIQMgACgCOCEEIAAQOCAAIAQ2AjggACADOgAoIAAgAjsBLiAAIAE2AhgLhocCAwd/A34BeyABIAJqIQQCQCAAIgMoAgwiAA0AIAMoAgQEQCADIAE2AgQLIwBBEGsiCSQAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACfwJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkAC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DAgLQeMBDAcLQdcBDAYLQdgBDAULQdkBDAQLQdoBDAMLQdsBDAILQd0BDAELQdwBCyECA0ACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAIAMCfwJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACfwJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACfwJAAkACQAJAAkACQAJAAn8CQAJAAkACfwJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkAgAwJ/AkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJ/AkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkAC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A0EXNgIcIAMgADYCDCADIAFBAWo2AhQM+AILIABBFUYNI0EAIQIgA0EANgIcIAMgATYCFCADQdYMNgIQIANBIzYCDAz3AgsgAygCBCEAQQAhAiADQQA2AgQgAyAAIAEQNCIARQRAIAFBAWohAQwdCyADQRk2AhwgAyAANgIMIAMgAUEBajYCFAz2AgsgAygCBCEAQQAhAiADQQA2AgQgAyAAIAEQNCIARQRAIAFBAWohAQzvAgsgA0EaNgIcIAMgADYCDCADIAFBAWo2AhQM9QILIABBFUYNH0EAIQIgA0EANgIcIAMgATYCFCADQdAPNgIQIANBIjYCDAz0AgsgAygCBCEAIANBADYCBCADIAAgARAzIgBFBEAgAUEBaiEBDBsLIANBHDYCHCADIAA2AgwgAyABQQFqNgIUQQAhAgzzAgsgAygCBCEAIANBADYCBCADIAAgARAzIgBFBEAgAUEBaiEBDOsCCyADQR02AhwgAyAANgIMIAMgAUEBajYCFEEAIQIM8gILIABBO0cNASABQQFqIQELQSYhAgzXAgtBACECIANBADYCHCADIAE2AhQgA0GfFTYCECADQQw2AgwM7wILIAEgBEcEQANAIAEtAABBIEcNhAIgBCABQQFqIgFHDQALQSwhAgzvAgtBLCECDO4CCyABIARGBEBBNCECDO4CCwJAAkADQAJAIAEtAABBCmsOBAIAAAMACyAEIAFBAWoiAUcNAAtBNCECDO8CCyADKAIEIQAgA0EANgIEIAMgACABEDEiAEUNnwIgA0EyNgIcIAMgATYCFCADIAA2AgxBACECDO4CCyADKAIEIQAgA0EANgIEIAMgACABEDEiAEUEQCABQQFqIQEMnwILIANBMjYCHCADIAA2AgwgAyABQQFqNgIUQQAhAgztAgsgASAERwRAAkADQCABLQAAQTBrIgBB/wFxQQpPBEBBOiECDNcCCyADKQMgIgtCmbPmzJmz5swZVg0BIAMgC0IKfiIKNwMgIAogAK1C/wGDIgtCf4VWDQEgAyAKIAt8NwMgIAQgAUEBaiIBRw0AC0HAACECDO4CCyADKAIEIQAgA0EANgIEIAMgACABQQFqIgEQMSIADRcM4gILQcAAIQIM7AILIAEgBEYEQEHJACECDOwCCwJAA0ACQCABLQAAQQlrDhgAAqICogKpAqICogKiAqICogKiAqICogKiAqICogKiAqICogKiAqICogKiAgCiAgsgBCABQQFqIgFHDQALQckAIQIM7AILIAFBAWohASADQS9qLQAAQQFxDaUCIANBADYCHCADIAE2AhQgA0GXEDYCECADQQo2AgxBACECDOsCCyABIARHBEADQCABLQAAQSBHDRUgBCABQQFqIgFHDQALQfgAIQIM6wILQfgAIQIM6gILIANBAjoAKAw4C0EAIQIgA0EANgIcIANBvws2AhAgA0ECNgIMIAMgAUEBajYCFAzoAgtBACECDM4CC0ENIQIMzQILQRMhAgzMAgtBFSECDMsCC0EWIQIMygILQRghAgzJAgtBGSECDMgCC0EaIQIMxwILQRshAgzGAgtBHCECDMUCC0EdIQIMxAILQR4hAgzDAgtBHyECDMICC0EgIQIMwQILQSIhAgzAAgtBIyECDL8CC0ElIQIMvgILQeUAIQIMvQILIANBPTYCHCADIAE2AhQgAyAANgIMQQAhAgzVAgsgA0EbNgIcIAMgATYCFCADQaQcNgIQIANBFTYCDEEAIQIM1AILIANBIDYCHCADIAE2AhQgA0GYGjYCECADQRU2AgxBACECDNMCCyADQRM2AhwgAyABNgIUIANBmBo2AhAgA0EVNgIMQQAhAgzSAgsgA0ELNgIcIAMgATYCFCADQZgaNgIQIANBFTYCDEEAIQIM0QILIANBEDYCHCADIAE2AhQgA0GYGjYCECADQRU2AgxBACECDNACCyADQSA2AhwgAyABNgIUIANBpBw2AhAgA0EVNgIMQQAhAgzPAgsgA0ELNgIcIAMgATYCFCADQaQcNgIQIANBFTYCDEEAIQIMzgILIANBDDYCHCADIAE2AhQgA0GkHDYCECADQRU2AgxBACECDM0CC0EAIQIgA0EANgIcIAMgATYCFCADQd0ONgIQIANBEjYCDAzMAgsCQANAAkAgAS0AAEEKaw4EAAICAAILIAQgAUEBaiIBRw0AC0H9ASECDMwCCwJAAkAgAy0ANkEBRw0AQQAhAAJAIAMoAjgiAkUNACACKAJgIgJFDQAgAyACEQAAIQALIABFDQAgAEEVRw0BIANB/AE2AhwgAyABNgIUIANB3Bk2AhAgA0EVNgIMQQAhAgzNAgtB3AEhAgyzAgsgA0EANgIcIAMgATYCFCADQfkLNgIQIANBHzYCDEEAIQIMywILAkACQCADLQAoQQFrDgIEAQALQdsBIQIMsgILQdQBIQIMsQILIANBAjoAMUEAIQACQCADKAI4IgJFDQAgAigCACICRQ0AIAMgAhEAACEACyAARQRAQd0BIQIMsQILIABBFUcEQCADQQA2AhwgAyABNgIUIANBtAw2AhAgA0EQNgIMQQAhAgzKAgsgA0H7ATYCHCADIAE2AhQgA0GBGjYCECADQRU2AgxBACECDMkCCyABIARGBEBB+gEhAgzJAgsgAS0AAEHIAEYNASADQQE6ACgLQcABIQIMrgILQdoBIQIMrQILIAEgBEcEQCADQQw2AgggAyABNgIEQdkBIQIMrQILQfkBIQIMxQILIAEgBEYEQEH4ASECDMUCCyABLQAAQcgARw0EIAFBAWohAUHYASECDKsCCyABIARGBEBB9wEhAgzEAgsCQAJAIAEtAABBxQBrDhAABQUFBQUFBQUFBQUFBQUBBQsgAUEBaiEBQdYBIQIMqwILIAFBAWohAUHXASECDKoCC0H2ASECIAEgBEYNwgIgAygCACIAIAQgAWtqIQUgASAAa0ECaiEGAkADQCABLQAAIABButUAai0AAEcNAyAAQQJGDQEgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAU2AgAMwwILIAMoAgQhACADQgA3AwAgAyAAIAZBAWoiARAuIgBFBEBB4wEhAgyqAgsgA0H1ATYCHCADIAE2AhQgAyAANgIMQQAhAgzCAgtB9AEhAiABIARGDcECIAMoAgAiACAEIAFraiEFIAEgAGtBAWohBgJAA0AgAS0AACAAQbjVAGotAABHDQIgAEEBRg0BIABBAWohACAEIAFBAWoiAUcNAAsgAyAFNgIADMICCyADQYEEOwEoIAMoAgQhACADQgA3AwAgAyAAIAZBAWoiARAuIgANAwwCCyADQQA2AgALQQAhAiADQQA2AhwgAyABNgIUIANB5R82AhAgA0EINgIMDL8CC0HVASECDKUCCyADQfMBNgIcIAMgATYCFCADIAA2AgxBACECDL0CC0EAIQACQCADKAI4IgJFDQAgAigCQCICRQ0AIAMgAhEAACEACyAARQ1uIABBFUcEQCADQQA2AhwgAyABNgIUIANBgg82AhAgA0EgNgIMQQAhAgy9AgsgA0GPATYCHCADIAE2AhQgA0HsGzYCECADQRU2AgxBACECDLwCCyABIARHBEAgA0ENNgIIIAMgATYCBEHTASECDKMCC0HyASECDLsCCyABIARGBEBB8QEhAgy7AgsCQAJAAkAgAS0AAEHIAGsOCwABCAgICAgICAgCCAsgAUEBaiEBQdABIQIMowILIAFBAWohAUHRASECDKICCyABQQFqIQFB0gEhAgyhAgtB8AEhAiABIARGDbkCIAMoAgAiACAEIAFraiEGIAEgAGtBAmohBQNAIAEtAAAgAEG11QBqLQAARw0EIABBAkYNAyAAQQFqIQAgBCABQQFqIgFHDQALIAMgBjYCAAy5AgtB7wEhAiABIARGDbgCIAMoAgAiACAEIAFraiEGIAEgAGtBAWohBQNAIAEtAAAgAEGz1QBqLQAARw0DIABBAUYNAiAAQQFqIQAgBCABQQFqIgFHDQALIAMgBjYCAAy4AgtB7gEhAiABIARGDbcCIAMoAgAiACAEIAFraiEGIAEgAGtBAmohBQNAIAEtAAAgAEGw1QBqLQAARw0CIABBAkYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBjYCAAy3AgsgAygCBCEAIANCADcDACADIAAgBUEBaiIBECsiAEUNAiADQewBNgIcIAMgATYCFCADIAA2AgxBACECDLYCCyADQQA2AgALIAMoAgQhACADQQA2AgQgAyAAIAEQKyIARQ2cAiADQe0BNgIcIAMgATYCFCADIAA2AgxBACECDLQCC0HPASECDJoCC0EAIQACQCADKAI4IgJFDQAgAigCNCICRQ0AIAMgAhEAACEACwJAIAAEQCAAQRVGDQEgA0EANgIcIAMgATYCFCADQeoNNgIQIANBJjYCDEEAIQIMtAILQc4BIQIMmgILIANB6wE2AhwgAyABNgIUIANBgBs2AhAgA0EVNgIMQQAhAgyyAgsgASAERgRAQesBIQIMsgILIAEtAABBL0YEQCABQQFqIQEMAQsgA0EANgIcIAMgATYCFCADQbI4NgIQIANBCDYCDEEAIQIMsQILQc0BIQIMlwILIAEgBEcEQCADQQ42AgggAyABNgIEQcwBIQIMlwILQeoBIQIMrwILIAEgBEYEQEHpASECDK8CCyABLQAAQTBrIgBB/wFxQQpJBEAgAyAAOgAqIAFBAWohAUHLASECDJYCCyADKAIEIQAgA0EANgIEIAMgACABEC8iAEUNlwIgA0HoATYCHCADIAE2AhQgAyAANgIMQQAhAgyuAgsgASAERgRAQecBIQIMrgILAkAgAS0AAEEuRgRAIAFBAWohAQwBCyADKAIEIQAgA0EANgIEIAMgACABEC8iAEUNmAIgA0HmATYCHCADIAE2AhQgAyAANgIMQQAhAgyuAgtBygEhAgyUAgsgASAERgRAQeUBIQIMrQILQQAhAEEBIQVBASEHQQAhAgJAAkACQAJAAkACfwJAAkACQAJAAkACQAJAIAEtAABBMGsOCgoJAAECAwQFBggLC0ECDAYLQQMMBQtBBAwEC0EFDAMLQQYMAgtBBwwBC0EICyECQQAhBUEAIQcMAgtBCSECQQEhAEEAIQVBACEHDAELQQAhBUEBIQILIAMgAjoAKyABQQFqIQECQAJAIAMtAC5BEHENAAJAAkACQCADLQAqDgMBAAIECyAHRQ0DDAILIAANAQwCCyAFRQ0BCyADKAIEIQAgA0EANgIEIAMgACABEC8iAEUNAiADQeIBNgIcIAMgATYCFCADIAA2AgxBACECDK8CCyADKAIEIQAgA0EANgIEIAMgACABEC8iAEUNmgIgA0HjATYCHCADIAE2AhQgAyAANgIMQQAhAgyuAgsgAygCBCEAIANBADYCBCADIAAgARAvIgBFDZgCIANB5AE2AhwgAyABNgIUIAMgADYCDAytAgtByQEhAgyTAgtBACEAAkAgAygCOCICRQ0AIAIoAkQiAkUNACADIAIRAAAhAAsCQCAABEAgAEEVRg0BIANBADYCHCADIAE2AhQgA0GkDTYCECADQSE2AgxBACECDK0CC0HIASECDJMCCyADQeEBNgIcIAMgATYCFCADQdAaNgIQIANBFTYCDEEAIQIMqwILIAEgBEYEQEHhASECDKsCCwJAIAEtAABBIEYEQCADQQA7ATQgAUEBaiEBDAELIANBADYCHCADIAE2AhQgA0GZETYCECADQQk2AgxBACECDKsCC0HHASECDJECCyABIARGBEBB4AEhAgyqAgsCQCABLQAAQTBrQf8BcSICQQpJBEAgAUEBaiEBAkAgAy8BNCIAQZkzSw0AIAMgAEEKbCIAOwE0IABB/v8DcSACQf//A3NLDQAgAyAAIAJqOwE0DAILQQAhAiADQQA2AhwgAyABNgIUIANBlR42AhAgA0ENNgIMDKsCCyADQQA2AhwgAyABNgIUIANBlR42AhAgA0ENNgIMQQAhAgyqAgtBxgEhAgyQAgsgASAERgRAQd8BIQIMqQILAkAgAS0AAEEwa0H/AXEiAkEKSQRAIAFBAWohAQJAIAMvATQiAEGZM0sNACADIABBCmwiADsBNCAAQf7/A3EgAkH//wNzSw0AIAMgACACajsBNAwCC0EAIQIgA0EANgIcIAMgATYCFCADQZUeNgIQIANBDTYCDAyqAgsgA0EANgIcIAMgATYCFCADQZUeNgIQIANBDTYCDEEAIQIMqQILQcUBIQIMjwILIAEgBEYEQEHeASECDKgCCwJAIAEtAABBMGtB/wFxIgJBCkkEQCABQQFqIQECQCADLwE0IgBBmTNLDQAgAyAAQQpsIgA7ATQgAEH+/wNxIAJB//8Dc0sNACADIAAgAmo7ATQMAgtBACECIANBADYCHCADIAE2AhQgA0GVHjYCECADQQ02AgwMqQILIANBADYCHCADIAE2AhQgA0GVHjYCECADQQ02AgxBACECDKgCC0HEASECDI4CCyABIARGBEBB3QEhAgynAgsCQAJAAkACQCABLQAAQQprDhcCAwMAAwMDAwMDAwMDAwMDAwMDAwMDAQMLIAFBAWoMBQsgAUEBaiEBQcMBIQIMjwILIAFBAWohASADQS9qLQAAQQFxDQggA0EANgIcIAMgATYCFCADQY0LNgIQIANBDTYCDEEAIQIMpwILIANBADYCHCADIAE2AhQgA0GNCzYCECADQQ02AgxBACECDKYCCyABIARHBEAgA0EPNgIIIAMgATYCBEEBIQIMjQILQdwBIQIMpQILAkACQANAAkAgAS0AAEEKaw4EAgAAAwALIAQgAUEBaiIBRw0AC0HbASECDKYCCyADKAIEIQAgA0EANgIEIAMgACABEC0iAEUEQCABQQFqIQEMBAsgA0HaATYCHCADIAA2AgwgAyABQQFqNgIUQQAhAgylAgsgAygCBCEAIANBADYCBCADIAAgARAtIgANASABQQFqCyEBQcEBIQIMigILIANB2QE2AhwgAyAANgIMIAMgAUEBajYCFEEAIQIMogILQcIBIQIMiAILIANBL2otAABBAXENASADQQA2AhwgAyABNgIUIANB5Bw2AhAgA0EZNgIMQQAhAgygAgsgASAERgRAQdkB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CyADIAU2AgAMkAILIANBADYCACAGQQFqIQFBGgw8C0HKASECIAEgBEYNjgIgAygCACIAIAQgAWtqIQUgASAAa0EDaiEGAkADQCABLQAAIABBjdUAai0AAEcNOyAAQQNGDQEgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAU2AgAMjwILIANBADYCACAGQQFqIQFBIQw7CyABIARGBEBByQEhAgyOAgsCQAJAIAEtAABBwQBrDhQAPT09PT09PT09PT09PT09PT09AT0LIAFBAWohAUGtASECDPUBCyABQQFqIQFBsAEhAgz0AQsgASAERgRAQcgBIQIMjQILAkACQCABLQAAQdUAaw4LADw8PDw8PDw8PAE8CyABQQFqIQFBrgEhAgz0AQsgAUEBaiEBQa8BIQIM8wELQccBIQIgASAERg2LAiADKAIAIgAgBCABa2ohBSABIABrQQhqIQYCQANAIAEtAAAgAEGE1QBqLQAARw04IABBCEYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAyMAgsgA0EANgIAIAZBAWohAUEqDDgLIAEgBEYEQEHGASECDIsCCyABLQAAQdAARw04IAFBAWohAUElDDcLQcUBIQIgASAERg2JAiADKAIAIgAgBCABa2ohBSABIABrQQJqIQYCQANAIAEtAAAgAEGB1QBqLQAARw02IABBAkYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAyKAgsgA0EANgIAIAZBAWohAUEODDYLIAEgBEYEQEHEASECDIkCCyABLQAAQcUARw02IAFBAWohAUGrASECDO8BCyABIARGBEBBwwEhAgyIAgsCQAJAAkACQCABLQAAQcIAaw4PAAECOTk5OTk5OTk5OTkDOQsgAUEBaiEBQacBIQIM8QELIAFBAWohAUGoASECDPABCyABQQFqIQFBqQEhAgzvAQsgAUEBaiEBQaoBIQIM7gELQcIBIQIgASAERg2GAiADKAIAIgAgBCABa2ohBSABIABrQQJqIQYCQANAIAEtAAAgAEH+1ABqLQAARw0zIABBAkYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAyHAgsgA0EANgIAIAZBAWohAUEUDDMLQcEBIQIgASAERg2FAiADKAIAIgAgBCABa2ohBSABIABrQQRqIQYCQANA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BTYCAAzsAQsgA0EANgIAIAZBAWohAUEXDBgLQaYBIQIgASAERg3qASADKAIAIgAgBCABa2ohBSABIABrQQVqIQYCQANAIAEtAAAgAEHB1ABqLQAARw0XIABBBUYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAzrAQsgA0EANgIAIAZBAWohAUEYDBcLIAEgBEYEQEGlASECDOoBCwJAAkAgAS0AAEHJAGsOBwAZGRkZGQEZCyABQQFqIQFBiwEhAgzRAQsgAUEBaiEBQYwBIQIM0AELQaQBIQIgASAERg3oASADKAIAIgAgBCABa2ohBSABIABrQQFqIQYCQANAIAEtAAAgAEGm1QBqLQAARw0VIABBAUYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAzpAQsgA0EANgIAIAZBAWohAUEJDBULQaMBIQIgASAERg3nASADKAIAIgAgBCABa2ohBSABIABrQQFqIQYCQANAIAEtAAAgAEGk1QBqLQAARw0UIABBAUYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAzoAQsgA0EANgIAIAZBAWohAUEfDBQLQaIBIQIgASAERg3mASADKAIAIgAgBCABa2ohBSABIABrQQJqIQYCQANAIAEtAAAgAEG+1ABqLQAARw0TIABBAkYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAznAQsgA0EANgIAIAZBAWohAUECDBMLQaEBIQIgASAERg3lASADKAIAIgAgBCABa2ohBSABIABrQQFqIQYDQCABLQAAIABBvNQAai0AAEcNESAAQQFGDQIgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAU2AgAM5QELIAEgBEYEQEGgASECDOUBC0EBIAEtAABB3wBHDREaIAFBAWohAUGHASECDMsBCyADQQA2AgAgBkEBaiEBQYgBIQIMygELQZ8BIQIgASAERg3iASADKAIAIgAgBCABa2ohBSABIABrQQhqIQYCQANAIAEtAAAgAEGE1QBqLQAARw0PIABBCEYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAzjAQsgA0EANgIAIAZBAWohAUEpDA8LQZ4BIQIgASAERg3hASADKAIAIgAgBCABa2ohBSABIABrQQNqIQYCQANAIAEtAAAgAEG41ABqLQAARw0OIABBA0YNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAziAQsgA0EANgIAIAZBAWohAUEtDA4LIAEgBEYEQEGdASECDOEBCyABLQAAQcUARw0OIAFBAWohAUGEASECDMcBCyABIARGBEBBnAEhAgzgAQsCQAJAIAEtAABBzABrDggADw8PDw8PAQ8LIAFBAWohAUGCASECDMcBCyABQQFqIQFBgwEhAgzGAQtBmwEhAiABIARGDd4BIAMoAgAiACAEIAFraiEFIAEgAGtBBGohBgJAA0AgAS0AACAAQbPUAGotAABHDQsgAEEERg0BIABBAWohACAEIAFBAWoiAUcNAAsgAyAFNgIADN8BCyADQQA2AgAgBkEBaiEBQSMMCwtBmgEhAiABIARGDd0BIAMoAgAiACAEIAFraiEFIAEgAGtBAmohBgJAA0AgAS0AACAAQbDUAGotAABHDQogAEECRg0BIABBAWohACAEIAFBAWoiAUcNAAsgAyAFNgIADN4BCyADQQA2AgAgBkEBaiEBQQAMCgsgASAERgRAQZkBIQIM3QELAkACQCABLQAAQcgAaw4IAAwMDAwMDAEMCyABQQFqIQFB/QAhAgzEAQsgAUEBaiEBQYABIQIMwwELIAEgBEYEQEGYASECDNwBCwJAAkAgAS0AAEHOAGsOAwALAQsLIAFBAWohAUH+ACECDMMBCyABQQFqIQFB/wAhAgzCAQsgASAERgRAQZcBIQIM2wELIAEtAABB2QBHDQggAUEBaiEBQQgMBwtBlgEhAiABIARGDdkBIAMoAgAiACAEIAFraiEFIAEgAGtBA2ohBgJAA0AgAS0AACAAQazUAGotAABHDQYgAEEDRg0BIABBAWohACAEIAFBAWoiAUcNAAsgAyAFNgIADNoBCyADQQA2AgAgBkEBaiEBQQUMBgtBlQEhAiABIARGDdgBIAMoAgAiACAEIAFraiEFIAEgAGtBBWohBgJAA0AgAS0AACAAQabUAGotAABHDQUgAEEFRg0BIABBAWohACAEIAFBAWoiAUcNAAsgAyAFNgIADNkBCyADQQA2AgAgBkEBaiEBQRYMBQtBlAEhAiABIARGDdcBIAMoAgAiACAEIAFraiEFIAEgAGtBAmohBgJAA0AgAS0AACAAQaHVAGotAABHDQQgAEECRg0BIABBAWohACAEIAFBAWoiAUcNAAsgAyAFNgIADNgBCyADQQA2AgAgBkEBaiEBQRAMBAsgASAERgRAQZMBIQIM1wELAkACQCABLQAAQcMAaw4MAAYGBgYGBgYGBgYBBgsgAUEBaiEBQfkAIQIMvgELIAFBAWohAUH6ACECDL0BC0GSASECIAEgBEYN1QEgAygCACIAIAQgAWtqIQUgASAAa0EFaiEGAkADQCABLQAAIABBoNQAai0AAEcNAiAAQQVGDQEgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAU2AgAM1gELIANBADYCACAGQQFqIQFBJAwCCyADQQA2AgAMAgsgASAERgRAQZEBIQIM1AELIAEtAABBzABHDQEgAUEBaiEBQRMLOgApIAMoAgQhACADQQA2AgQgAyAAIAEQLiIADQIMAQtBACECIANBADYCHCADIAE2AhQgA0H+HzYCECADQQY2AgwM0QELQfgAIQIMtwELIANBkAE2AhwgAyABNgIUIAMgADYCDEEAIQIMzwELQQAhAAJAIAMoAjgiAkUNACACKAJAIgJFDQAgAyACEQAAIQALIABFDQAgAEEVRg0BIANBADYCHCADIAE2AhQgA0GCDzYCECADQSA2AgxBACECDM4BC0H3ACECDLQBCyADQY8BNgIcIAMgATYCFCADQewbNgIQIANBFTYCDEEAIQIMzAELIAEgBEYEQEGPASECDMwBCwJAIAEtAABBIEYEQCABQQFqIQEMAQsgA0EANgIcIAMgATYCFCADQZsfNgIQIANBBjYCDEEAIQIMzAELQQIhAgyyAQsDQCABLQAAQSBHDQIgBCABQQFqIgFHDQALQY4BIQIMygELIAEgBEYEQEGNASECDMoBCwJAIAEtAABBCWsOBEoAAEoAC0H1ACECDLABCyADLQApQQVGBEBB9gAhAgywAQtB9AAhAgyvAQsgASAERgRAQYwBIQIMyAELIANBEDYCCCADIAE2AgQMCgsgASAERgRAQYsBIQIMxwELAkAgAS0AAEEJaw4ERwAARwALQfMAIQIMrQELIAEgBEcEQCADQRA2AgggAyABNgIEQfEAIQIMrQELQYoBIQIMxQELAkAgASAERwRAA0AgAS0AAEGg0ABqLQAAIgBBA0cEQAJAIABBAWsOAkkABAtB8AAhAgyvAQsgBCABQQFqIgFHDQALQYgBIQIMxgELQYgBIQIMxQELIANBADYCHCADIAE2AhQgA0HbIDYCECADQQc2AgxBACECDMQBCyABIARGBEBBiQEhAgzEAQsCQAJAAkAgAS0AAEGg0gBqLQAAQQFrDgNGAgABC0HyACECDKwBCyADQQA2AhwgAyABNgIUIANBtBI2AhAgA0EHNgIMQQAhAgzEAQtB6gAhAgyqAQsgASAERwRAIAFBAWohAUHvACECDKoBC0GHASECDMIBCyAEIAEiAEYEQEGGASECDMIBCyAALQAAIgFBL0YEQCAAQQFqIQFB7gAhAgypAQsgAUEJayICQRdLDQEgACEBQQEgAnRBm4CABHENQQwBCyAEIAEiAEYEQEGFASECDMEBCyAALQAAQS9HDQAgAEEBaiEBDAMLQQAhAiADQQA2AhwgAyAANgIUIANB2yA2AhAgA0EHNgIMDL8BCwJAAkACQAJAAkADQCABLQAAQaDOAGotAAAiAEEFRwRAAkACQCAAQQFrDghHBQYHCAAEAQgLQesAIQIMrQELIAFBAWohAUHtACECDKwBCyAEIAFBAWoiAUcNAAtBhAEhAgzDAQsgAUEBagwUCyADKAIEIQAgA0EANgIEIAMgACABECwiAEUNHiADQdsANgIcIAMgATYCFCADIAA2AgxBACECDMEBCyADKAIEIQAgA0EANgIEIAMgACABECwiAEUNHiADQd0ANgIcIAMgATYCFCADIAA2AgxBACECDMABCyADKAIEIQAgA0EANgIEIAMgACABECwiAEUNHiADQfoANgIcIAMgATYCFCADIAA2AgxBACECDL8BCyADQQA2AhwgAyABNgIUIANB+Q82AhAgA0EHNgIMQQAhAgy+AQsgASAERgRAQYMBIQIMvgELAkAgAS0AAEGgzgBqLQAAQQFrDgg+BAUGAAgCAwcLIAFBAWohAQtBAyECDKMBCyABQQFqDA0LQQAhAiADQQA2AhwgA0HREjYCECADQQc2AgwgAyABQQFqNgIUDLoBCyADKAIEIQAgA0EANgIEIAMgACABECwiAEUNFiADQdsANgIcIAMgATYCFCADIAA2AgxBACECDLkBCyADKAIEIQAgA0EANgIEIAMgACABECwiAEUNFiADQd0ANgIcIAMgATYCFCADIAA2AgxBACECDLgBCyADKAIEIQAgA0EANgIEIAMgACABECwiAEUNFiADQfoANgIcIAMgATYCFCADIAA2AgxBACECDLcBCyADQQA2AhwgAyABNgIUIANB+Q82AhAgA0EHNgIMQQAhAgy2AQtB7AAhAgycAQsgASAERgRAQYIBIQIMtQELIAFBAWoMAgsgASAERgRAQYEBIQIMtAELIAFBAWoMAQsgASAERg0BIAFBAWoLIQFBBCECDJgBC0GAASECDLABCwNAIAEtAABBoMwAai0AACIAQQJHBEAgAEEBRwRAQekAIQIMmQELDDELIAQgAUEBaiIBRw0AC0H/ACECDK8BCyABIARGBEBB/gAhAgyvAQsCQCABLQAAQQlrDjcvAwYvBAYGBgYGBgYGBgYGBgYGBgYGBgUGBgIGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYABgsgAUEBagshAUEFIQIMlAELIAFBAWoMBgsgAygCBCEAIANBADYCBCADIAAgARAsIgBFDQggA0HbADYCHCADIAE2AhQgAyAANgIMQQAhAgyrAQsgAygCBCEAIANBADYCBCADIAAgARAsIgBFDQggA0HdADYCHCADIAE2AhQgAyAANgIMQQAhAgyqAQsgAygCBCEAIANBADYCBCADIAAgARAsIgBFDQggA0H6ADYCHCADIAE2AhQgAyAANgIMQQAhAgypAQsgA0EANgIcIAMgATYCFCADQY0UNgIQIANBBzYCDEEAIQIMqAELAkACQAJAAkADQCABLQAAQaDKAGotAAAiAEEFRwRAAkAgAEEBaw4GLgMEBQYABgtB6AAhAgyUAQsgBCABQQFqIgFHDQALQf0AIQIMqwELIAMoAgQhACADQQA2AgQgAyAAIAEQLCIARQ0HIANB2wA2AhwgAyABNgIUIAMgADYCDEEAIQIMqgELIAMoAgQhACADQQA2AgQgAyAAIAEQLCIARQ0HIANB3QA2AhwgAyABNgIUIAMgADYCDEEAIQIMqQELIAMoAgQhACADQQA2AgQgAyAAIAEQLCIARQ0HIANB+gA2AhwgAyABNgIUIAMgADYCDEEAIQIMqAELIANBADYCHCADIAE2AhQgA0HkCDYCECADQQc2AgxBACECDKcBCyABIARGDQEgAUEBagshAUEGIQIMjAELQfwAIQIMpAELAkACQAJAAkADQCABLQAAQaDIAGotAAAiAEEFRwRAIABBAWsOBCkCAwQFCyAEIAFBAWoiAUcNAAtB+wAhAgynAQsgAygCBCEAIANBADYCBCADIAAgARAsIgBFDQMgA0HbADYCHCADIAE2AhQgAyAANgIMQQAhAgymAQsgAygCBCEAIANBADYCBCADIAAgARAsIgBFDQMgA0HdADYCHCADIAE2AhQgAyAANgIMQQAhAgylAQsgAygCBCEAIANBADYCBCADIAAgARAsIgBFDQMgA0H6ADYCHCADIAE2AhQgAyAANgIMQQAhAgykAQsgA0EANgIcIAMgATYCFCADQbwKNgIQIANBBzYCDEEAIQIMowELQc8AIQIMiQELQdEAIQIMiAELQecAIQIMhwELIAEgBEYEQEH6ACECDKABCwJAIAEtAABBCWsOBCAAACAACyABQQFqIQFB5gAhAgyGAQsgASAERgRAQfkAIQIMnwELAkAgAS0AAEEJaw4EHwAAHwALQQAhAAJAIAMoAjgiAkUNACACKAI4IgJFDQAgAyACEQAAIQALIABFBEBB4gEhAgyGAQsgAEEVRwRAIANBADYCHCADIAE2AhQgA0HJDTYCECADQRo2AgxBACECDJ8BCyADQfgANgIcIAMgATYCFCADQeoaNgIQIANBFTYCDEEAIQIMngELIAEgBEcEQCADQQ02AgggAyABNgIEQeQAIQIMhQELQfcAIQIMnQELIAEgBEYEQEH2ACECDJ0BCwJAAkACQCABLQAAQcgAaw4LAAELCwsLCwsLCwILCyABQQFqIQFB3QAhAgyFAQsgAUEBaiEBQeAAIQIMhAELIAFBAWohAUHjACECDIMBC0H1ACECIAEgBEYNmwEgAygCACIAIAQgAWtqIQUgASAAa0ECaiEGAkADQCABLQAAIABBtdUAai0AAEcNCCAAQQJGDQEgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAU2AgAMnAELIAMoAgQhACADQgA3AwAgAyAAIAZBAWoiARArIgAEQCADQfQANgIcIAMgATYCFCADIAA2AgxBACECDJwBC0HiACECDIIBC0EAIQACQCADKAI4IgJFDQAgAigCNCICRQ0AIAMgAhEAACEACwJAIAAEQCAAQRVGDQEgA0EANgIcIAMgATYCFCADQeoNNgIQIANBJjYCDEEAIQIMnAELQeEAIQIMggELIANB8wA2AhwgAyABNgIUIANBgBs2AhAgA0EVNgIMQQAhAgyaAQsgAy0AKSIAQSNrQQtJDQkCQCAAQQZLDQBBASAAdEHKAHFFDQAMCgtBACECIANBADYCHCADIAE2AhQgA0HtCTYCECADQQg2AgwMmQELQfIAIQIgASAERg2YASADKAIAIgAgBCABa2ohBSABIABrQQFqIQYCQANAIAEtAAAgAEGz1QBqLQAARw0FIABBAUYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAyZAQsgAygCBCEAIANCADcDACADIAAgBkEBaiIBECsiAARAIANB8QA2AhwgAyABNgIUIAMgADYCDEEAIQIMmQELQd8AIQIMfwtBACEAAkAgAygCOCICRQ0AIAIoAjQiAkUNACADIAIRAAAhAAsCQCAABEAgAEEVRg0BIANBADYCHCADIAE2AhQgA0HqDTYCECADQSY2AgxBACECDJkBC0HeACECDH8LIANB8AA2AhwgAyABNgIUIANBgBs2AhAgA0EVNgIMQQAhAgyXAQsgAy0AKUEhRg0GIANBADYCHCADIAE2AhQgA0GRCjYCECADQQg2AgxBACECDJYBC0HvACECIAEgBEYNlQEgAygCACIAIAQgAWtqIQUgASAAa0ECaiEGAkADQCABLQAAIABBsNUAai0AAEcNAiAAQQJGDQEgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAU2AgAMlgELIAMoAgQhACADQgA3AwAgAyAAIAZBAWoiARArIgBFDQIgA0HtADYCHCADIAE2AhQgAyAANgIMQQAhAgyVAQsgA0EANgIACyADKAIEIQAgA0EANgIEIAMgACABECsiAEUNgAEgA0HuADYCHCADIAE2AhQgAyAANgIMQQAhAgyTAQtB3AAhAgx5C0EAIQACQCADKAI4IgJFDQAgAigCNCICRQ0AIAMgAhEAACEACwJAIAAEQCAAQRVGDQEgA0EANgIcIAMgATYCFCADQeoNNgIQIANBJjYCDEEAIQIMkwELQdsAIQIMeQsgA0HsADYCHCADIAE2AhQgA0GAGzYCECADQRU2AgxBACECDJEBCyADLQApIgBBI0kNACAAQS5GDQAgA0EANgIcIAMgATYCFCADQckJNgIQIANBCDYCDEEAIQIMkAELQdoAIQIMdgsgASAERgRAQesAIQIMjwELAkAgAS0AAEEvRgRAIAFBAWohAQwBCyAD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ciBIVFRQL3gueCByZXF1ZXN0AEludmFsaWQgbWV0aG9kIGZvciBSVFNQL3gueCByZXF1ZXN0AEV4cGVjdGVkIFNPVVJDRSBtZXRob2QgZm9yIElDRS94LnggcmVxdWVzdABJbnZhbGlkIGNoYXIgaW4gdXJsIGZyYWdtZW50IHN0YXJ0AEV4cGVjdGVkIGRvdABTcGFuIGNhbGxiYWNrIGVycm9yIGluIG9uX3N0YXR1cwBJbnZhbGlkIHJlc3BvbnNlIHN0YXR1cwBFeHBlY3RlZCBMRiBhZnRlciBoZWFkZXJzAEludmFsaWQgY2hhcmFjdGVyIGluIGNodW5rIGV4dGVuc2lvbnMAVXNlciBjYWxsYmFjayBlcnJvcgBgb25fcmVzZXRgIGNhbGxiYWNrIGVycm9yAGBvbl9jaHVua19oZWFkZXJgIGNhbGxiYWNrIGVycm9yAGBvbl9tZXNzYWdlX2JlZ2luYCBjYWxsYmFjayBlcnJvcgBgb25fY2h1bmtfZXh0ZW5zaW9uX3ZhbHVlYCBjYWxsYmFjayBlcnJvcgBgb25fc3RhdHVzX2NvbXBsZXRlYCBjYWxsYmFjayBlcnJvcgBgb25fdmVyc2lvbl9jb21wbGV0ZWAgY2FsbGJhY2sgZXJyb3IAYG9uX3VybF9jb21wbGV0ZWAgY2FsbGJhY2sgZXJyb3IAYG9uX3Byb3RvY29sX2NvbXBsZXRlYCBjYWxsYmFjayBlcnJvcgBgb25fY2h1bmtfY29tcGxldGVgIGNhbGxiYWNrIGVycm9yAGBvbl9oZWFkZXJfdmFsdWVfY29tcGxldGVgIGNhbGxiYWNrIGVycm9yAGBvbl9tZXNzYWdlX2NvbXBsZXRlYCBjYWxsYmFjayBlcnJvcgBgb25fbWV0aG9kX2NvbXBsZXRlYCBjYWxsYmFjayBlcnJvcgBgb25faGVhZGVyX2ZpZWxkX2NvbXBsZXRlYCBjYWxsYmFjayBlcnJvcgBgb25fY2h1bmtfZXh0ZW5zaW9uX25hbWVgIGNhbGxiYWNrIGVycm9yAFVuZXhwZWN0ZWQgY2hhciBpbiB1cmwgc2VydmVyAEludmFsaWQgaGVhZGVyIHZhbHVlIGNoYXIASW52YWxpZCBoZWFkZXIgZmllbGQgY2hhcgBTcGFuIGNhbGxiYWNrIGVycm9yIGluIG9uX3ZlcnNpb24ASW52YWxpZCBtaW5vciB2ZXJzaW9uAEludmFsaWQgbWFqb3IgdmVyc2lvbgBFeHBlY3RlZCBzcGFjZSBhZnRlciB2ZXJzaW9uAEV4cGVjdGVkIENSTEYgYWZ0ZXIgdmVyc2lvbgBJbnZhbGlkIEhUVFAgdmVyc2lvbgBJbnZhbGlkIGhlYWRlciB0b2tlbgBTcGFuIGNhbGxiYWNrIGVycm9yIGluIG9uX3VybABJbnZhbGlkIGNoYXJhY3RlcnMgaW4gdXJsAFVuZXhwZWN0ZWQgc3RhcnQgY2hhciBpbiB1cmwARG91YmxlIEAgaW4gdXJsAFNwYW4gY2FsbGJhY2sgZXJyb3IgaW4gb25fcHJvdG9jb2wARW1wdHkgQ29udGVudC1MZW5ndGgASW52YWxpZCBjaGFyYWN0ZXIgaW4gQ29udGVudC1MZW5ndGgAVHJhbnNmZXItRW5jb2RpbmcgY2FuJ3QgYmUgcHJlc2VudCB3aXRoIENvbnRlbnQtTGVuZ3RoAER1cGxpY2F0ZSBDb250ZW50LUxlbmd0aABJbnZhbGlkIGNoYXIgaW4gdXJsIHBhdGgAQ29udGVudC1MZW5ndGggY2FuJ3QgYmUgcHJlc2VudCB3aXRoIFRyYW5zZmVyLUVuY29kaW5nAE1pc3NpbmcgZXhwZWN0ZWQgQ1IgYWZ0ZXIgY2h1bmsgc2l6ZQBFeHBlY3RlZCBMRiBhZnRlciBjaHVuayBzaXplAEludmFsaWQgY2hhcmFjdGVyIGluIGNodW5rIHNpemUAU3BhbiBjYWxsYmFjayBlcnJvciBpbiBvbl9oZWFkZXJfdmFsdWUAU3BhbiBjYWxsYmFjayBlcnJvciBpbiBvbl9jaHVua19leHRlbnNpb25fdmFsdWUASW52YWxpZCBjaGFyYWN0ZXIgaW4gY2h1bmsgZXh0ZW5zaW9ucyB2YWx1ZQBVbmV4cGVjdGVkIHdoaXRlc3BhY2UgYWZ0ZXIgaGVhZGVyIHZhbHVlAE1pc3NpbmcgZXhwZWN0ZWQgQ1IgYWZ0ZXIgaGVhZGVyIHZhbHVlAE1pc3NpbmcgZXhwZWN0ZWQgTEYgYWZ0ZXIgaGVhZGVyIHZhbHVlAEludmFsaWQgYFRyYW5zZmVyLUVuY29kaW5nYCBoZWFkZXIgdmFsdWUATWlzc2luZyBleHBlY3RlZCBDUiBhZnRlciBjaHVuayBleHRlbnNpb24gdmFsdWUASW52YWxpZCBjaGFyYWN0ZXIgaW4gY2h1bmsgZXh0ZW5zaW9ucyBxdW90ZSB2YWx1ZQBJbnZhbGlkIHF1b3RlZC1wYWlyIGluIGNodW5rIGV4dGVuc2lvbnMgcXVvdGVkIHZhbHVlAEludmFsaWQgY2hhcmFjdGVyIGluIGNodW5rIGV4dGVuc2lvbnMgcXVvdGVkIHZhbHVlAFBhdXNlZCBieSBvbl9oZWFkZXJzX2NvbXBsZXRlAEludmFsaWQgRU9GIHN0YXRlAG9uX3Jlc2V0IHBhdXNlAG9uX2NodW5rX2hlYWRlciBwYXVzZQBvbl9tZXNzYWdlX2JlZ2luIHBhdXNlAG9uX2NodW5rX2V4dGVuc2lvbl92YWx1ZSBwYXVzZQBvbl9zdGF0dXNfY29tcGxldGUgcGF1c2UAb25fdmVyc2lvbl9jb21wbGV0ZSBwYXVzZQBvbl91cmxfY29tcGxldGUgcGF1c2UAb25fcHJvdG9jb2xfY29tcGxldGUgcGF1c2UAb25fY2h1bmtfY29tcGxldGUgcGF1c2UAb25faGVhZGVyX3ZhbHVlX2NvbXBsZXRlIHBhdXNlAG9uX21lc3NhZ2VfY29tcGxldGUgcGF1c2UAb25fbWV0aG9kX2NvbXBsZXRlIHBhdXNlAG9uX2hlYWRlcl9maWVsZF9jb21wbGV0ZSBwYXVzZQBvbl9jaHVua19leHRlbnNpb25fbmFtZSBwYXVzZQBVbmV4cGVjdGVkIHNwYWNlIGFmdGVyIHN0YXJ0IGxpbmUATWlzc2luZyBleHBlY3RlZCBDUiBhZnRlciByZXNwb25zZSBsaW5lAFNwYW4gY2FsbGJhY2sgZXJyb3IgaW4gb25fY2h1bmtfZXh0ZW5zaW9uX25hbWUASW52YWxpZCBjaGFyYWN0ZXIgaW4gY2h1bmsgZXh0ZW5zaW9ucyBuYW1lAE1pc3NpbmcgZXhwZWN0ZWQgQ1IgYWZ0ZXIgY2h1bmsgZXh0ZW5zaW9uIG5hbWUASW52YWxpZCBzdGF0dXMgY29kZQBQYXVzZSBvbiBDT05ORUNUL1VwZ3JhZGUAUGF1c2Ugb24gUFJJL1VwZ3JhZGUARXhwZWN0ZWQgSFRUUC8yIENvbm5lY3Rpb24gUHJlZmFjZQBTcGFuIGNhbGxiYWNrIGVycm9yIGluIG9uX21ldGhvZABFeHBlY3RlZCBzcGFjZSBhZnRlciBtZXRob2QAU3BhbiBjYWxsYmFjayBlcnJvciBpbiBvbl9oZWFkZXJfZmllbGQAUGF1c2VkAEludmFsaWQgd29yZCBlbmNvdW50ZXJlZABJbnZhbGlkIG1ldGhvZCBlbmNvdW50ZXJlZABNaXNzaW5nIGV4cGVjdGVkIENSIGFmdGVyIGNodW5rIGRhdGEARXhwZWN0ZWQgTEYgYWZ0ZXIgY2h1bmsgZGF0YQBVbmV4cGVjdGVkIGNoYXIgaW4gdXJsIHNjaGVtYQBSZXF1ZXN0IGhhcyBpbnZhbGlkIGBUcmFuc2Zlci1FbmNvZGluZ2AARGF0YSBhZnRlciBgQ29ubmVjdGlvbjogY2xvc2VgAFNXSVRDSF9QUk9YWQBVU0VfUFJPWFkATUtBQ1RJVklUWQBVTlBST0NFU1NBQkxFX0VOVElUWQBRVUVSWQBDT1BZAE1PVkVEX1BFUk1BTkVOVExZAFRPT19FQVJMWQBOT1RJRlkARkFJTEVEX0RFUEVOREVOQ1kAQkFEX0dBVEVXQVkAUExBWQBQVVQAQ0hFQ0tPVVQAR0FURVdBWV9USU1FT1VUAFJFUVVFU1RfVElNRU9VVABORVRXT1JLX0NPTk5FQ1RfVElNRU9VVABDT05ORUNUSU9OX1RJTUVPVVQATE9HSU5fVElNRU9VVABORVRXT1JLX1JFQURfVElNRU9VVABQT1NUAE1JU0RJUkVDVEVEX1JFUVVFU1QAQ0xJRU5UX0NMT1NFRF9SRVFVRVNUAENMSUVOVF9DTE9TRURfTE9BRF9CQUxBTkNFRF9SRVFVRVNUAEJBRF9SRVFVRVNUAEhUVFBfUkVRVUVTVF9TRU5UX1RPX0hUVFBTX1BPUlQAUkVQT1JUAElNX0FfVEVBUE9UAFJFU0VUX0NPTlRFTlQATk9fQ09OVEVOVABQQVJUSUFMX0NPTlRFTlQASFBFX0lOVkFMSURfQ09OU1RBTlQASFBFX0NCX1JFU0VUAEdFVABIUEVfU1RSSUNUAENPTkZMSUNUAFRFTVBPUkFSWV9SRURJUkVDVABQRVJNQU5FTlRfUkVESVJFQ1QAQ09OTkVDVABNVUxUSV9TVEFUVVMASFBFX0lOVkFMSURfU1RBVFVTAFRPT19NQU5ZX1JFUVVFU1RTAEVBUkxZX0hJTlRTAFVOQVZBSUxBQkxFX0ZPUl9MRUdBTF9SRUFTT05TAE9QVElPTlMAU1dJVENISU5HX1BST1RPQ09MUwBWQVJJQU5UX0FMU09fTkVHT1RJQVRFUwBNVUxUSVBMRV9DSE9JQ0VTAElOVEVSTkFMX1NFUlZFUl9FUlJPUgBXRUJfU0VSVkVSX1VOS05PV05fRVJST1IAUkFJTEdVTl9FUlJPUgBJREVOVElUWV9QUk9WSURFUl9BVVRIRU5USUNBVElPTl9FUlJPUgBTU0xfQ0VSVElGSUNBVEVfRVJST1IASU5WQUxJRF9YX0ZPUldBUkRFRF9GT1IAU0VUX1BBUkFNRVRFUgBHRVRfUEFSQU1FVEVSAEhQRV9VU0VSAFNFRV9PVEhFUgBIUEVfQ0JfQ0hVTktfSEVBREVSAEV4cGVjdGVkIExGIGFmdGVyIENSAE1LQ0FMRU5EQVIAU0VUVVAAV0VCX1NFUlZFUl9JU19ET1dOAFRFQVJET1dOAEhQRV9DTE9TRURfQ09OTkVDVElPTgBIRVVSSVNUSUNfRVhQSVJBVElPTgBESVNDT05ORUNURURfT1BFUkFUSU9OAE5PTl9BVVRIT1JJVEFUSVZFX0lORk9STUFUSU9OAEhQRV9JTlZBTElEX1ZFUlNJT04ASFBFX0NCX01FU1NBR0VfQkVHSU4AU0lURV9JU19GUk9aRU4ASFBFX0lOVkFMSURfSEVBREVSX1RPS0VOAElOVkFMSURfVE9LRU4ARk9SQklEREVOAEVOSEFOQ0VfWU9VUl9DQUxNAEhQRV9JTlZBTElEX1VSTABCTE9DS0VEX0JZX1BBUkVOVEFMX0NPTlRST0wATUtDT0wAQUNMAEhQRV9JTlRFUk5BTABSRVFVRVNUX0hFQURFUl9GSUVMRFNfVE9PX0xBUkdFX1VOT0ZGSUNJQUwASFBFX09LAFVOTElOSwBVTkxPQ0sAUFJJAFJFVFJZX1dJVEgASFBFX0lOVkFMSURfQ09OVEVOVF9MRU5HVEgASFBFX1VORVhQRUNURURfQ09OVEVOVF9MRU5HVEgARkxVU0gAUFJPUFBBVENIAE0tU0VBUkNIAFVSSV9UT09fTE9ORwBQUk9DRVNTSU5HAE1JU0NFTExBTkVPVVNfUEVSU0lTVEVOVF9XQVJOSU5HAE1JU0NFTExBTkVPVVNfV0FSTklORwBIUEVfSU5WQUxJRF9UUkFOU0ZFUl9FTkNPRElORwBFeHBlY3RlZCBDUkxGAEhQRV9JTlZBTElEX0NIVU5LX1NJWkUATU9WRQBDT05USU5VRQBIUEVfQ0JfU1RBVFVTX0NPTVBMRVRFAEhQRV9DQl9IRUFERVJTX0NPTVBMRVRFAEhQRV9DQl9WRVJTSU9OX0NPTVBMRVRFAEhQRV9DQl9VUkxfQ09NUExFVEUASFBFX0NCX1BST1RPQ09MX0NPTVBMRVRFAEhQRV9DQl9DSFVOS19DT01QTEVURQBIUEVfQ0JfSEVBREVSX1ZBTFVFX0NPTVBMRVRFAEhQRV9DQl9DSFVOS19FWFRFTlNJT05fVkFMVUVfQ09NUExFVEUASFBFX0NCX0NIVU5LX0VYVEVOU0lPTl9OQU1FX0NPTVBMRVRFAEhQRV9DQl9NRVNTQUdFX0NPTVBMRVRFAEhQRV9DQl9NRVRIT0RfQ09NUExFVEUASFBFX0NCX0hFQURFUl9GSUVMRF9DT01QTEVURQBERUxFVEUASFBFX0lOVkFMSURfRU9GX1NUQVRFAElOVkFMSURfU1NMX0NFUlRJRklDQVRFAFBBVVNFAE5PX1JFU1BPTlNFAFVOU1VQUE9SVEVEX01FRElBX1RZUEUAR09ORQBOT1RfQUNDRVBUQUJMRQBTRVJWSUNFX1VOQVZBSUxBQkxFAFJBTkdFX05PVF9TQVRJU0ZJQUJMRQBPUklHSU5fSVNfVU5SRUFDSEFCTEUAUkVTUE9OU0VfSVNfU1RBTEUAUFVSR0UATUVSR0UAUkVRVUVTVF9IRUFERVJfRklFTERTX1RPT19MQVJHRQBSRVFVRVNUX0hFQURFUl9UT09fTEFSR0UAUEFZTE9BRF9UT09fTEFSR0UASU5TVUZGSUNJRU5UX1NUT1JBR0UASFBFX1BBVVNFRF9VUEdSQURFAEhQRV9QQVVTRURfSDJfVVBHUkFERQBTT1VSQ0UAQU5OT1VOQ0UAVFJBQ0UASFBFX1VORVhQRUNURURfU1BBQ0UAREVTQ1JJQkUAVU5TVUJTQ1JJQkUAUkVDT1JEAEhQRV9JTlZBTElEX01FVEhPRABOT1RfRk9VTkQAUFJPUEZJTkQAVU5CSU5EAFJFQklORABVTkFVVEhPUklaRUQATUVUSE9EX05PVF9BTExPV0VEAEhUVFBfVkVSU0lPTl9OT1RfU1VQUE9SVEVEAEFMUkVBRFlfUkVQT1JURUQAQUNDRVBURUQATk9UX0lNUExFTUVOVEVEAExPT1BfREVURUNURUQASFBFX0NSX0VYUEVDVEVEAEhQRV9MRl9FWFBFQ1RFRABDUkVBVEVEAElNX1VTRUQASFBFX1BBVVNFRABUSU1FT1VUX09DQ1VSRUQAUEFZTUVOVF9SRVFVSVJFRABQUkVDT05ESVRJT05fUkVRVUlSRUQAUFJPWFlfQVVUSEVOVElDQVRJT05fUkVRVUlSRUQATkVUV09SS19BVVRIRU5USUNBVElPTl9SRVFVSVJFRABMRU5HVEhfUkVRVUlSRUQAU1NMX0NFUlRJRklDQVRFX1JFUVVJUkVEAFVQR1JBREVfUkVRVUlSRUQAUEFHRV9FWFBJUkVEAFBSRUNPTkRJVElPTl9GQUlMRUQARVhQRUNUQVRJT05fRkFJTEVEAFJFVkFMSURBVElPTl9GQUlMRUQAU1NMX0hBTkRTSEFLRV9GQUlMRUQATE9DS0VEAFRSQU5TRk9STUFUSU9OX0FQUExJRUQATk9UX01PRElGSUVEAE5PVF9FWFRFTkRFRABCQU5EV0lEVEhfTElNSVRfRVhDRUVERUQAU0lURV9JU19PVkVSTE9BREVEAEhFQUQARXhwZWN0ZWQgSFRUUC8sIFJUU1AvIG9yIElDRS8A5xUAAK8VAACkEgAAkhoAACYWAACeFAAA2xkAAHkVAAB+EgAA/hQAADYVAAALFgAA2BYAAPMSAABCGAAArBYAABIVAAAUFwAA7xcAAEgUAABxFwAAshoAAGsZAAB+GQAANRQAAIIaAABEFwAA/RYAAB4YAACHFwAAqhkAAJMSAAAHGAAALBcAAMoXAACkFwAA5xUAAOcVAABYFwAAOxgAAKASAAAtHAAAwxEAAEgRAADeEgAAQhMAAKQZAAD9EAAA9xUAAKUVAADvFgAA+BkAAEoWAABWFgAA9RUAAAoaAAAIGgAAARoAAKsVAABCEgAA1xAAAEwRAAAFGQAAVBYAAB4RAADKGQAAyBkAAE4WAAD/GAAAcRQAAPAVAADuFQAAlBkAAPwVAAC/GQAAmxkAAHwUAABDEQAAcBgAAJUUAAAnFAAAGRQAANUSAADUGQAARBYAAPcQAEG5OwsBAQBB0DsL4AEBAQIBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEDAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQBBuj0LBAEAAAIAQdE9C14DBAMDAwMDAAADAwADAwADAwMDAwMDAwMDAAUAAAAAAAMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAAAAAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMAAwADAEG6PwsEAQAAAgBB0T8LXgMAAwMDAwMAAAMDAAMDAAMDAwMDAwMDAwMABAAFAAAAAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMAAAADAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwADAAMAQbDBAAsNbG9zZWVlcC1hbGl2ZQBBycEACwEBAEHgwQAL4AEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQBBycMACwEBAEHgwwAL5wEBAQEBAQEBAQEBAQECAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAWNodW5rZWQAQfHFAAteAQABAQEBAQAAAQEAAQEAAQEBAQEBAQEBAQAAAAAAAAABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQAAAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAAEAAQBB0McACyFlY3Rpb25lbnQtbGVuZ3Rob25yb3h5LWNvbm5lY3Rpb24AQYDIAAsgcmFuc2Zlci1lbmNvZGluZ3BncmFkZQ0KDQpTTQ0KDQoAQanIAAsFAQIAAQMAQcDIAAtfBAUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUAQanKAAsFAQIAAQMAQcDKAAtfBAUFBgUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUAQanMAAsEAQAAAQBBwcwAC14CAgACAgICAgICAgICAgICAgICAgICAgICAgICAgIAAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAEGpzgALBQECAAEDAEHAzgALXwQFAAAFBQUFBQUFBQUFBQYFBQUFBQUFBQUFBQUABQAHCAUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQAFAAUABQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUAAAAFAEGp0AALBQEBAAEBAEHA0AALAQEAQdrQAAtBAgAAAAAAAAMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAAAAAAAAAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMAQanSAAsFAQEAAQEAQcDSAAsBAQBBytIACwYCAAAAAAIAQeHSAAs6AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMAAAAAAAADAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwBBoNQAC50BTk9VTkNFRUNLT1VUTkVDVEVURUNSSUJFTFVTSEVURUFEU0VBUkNIUkdFQ1RJVklUWUxFTkRBUlZFT1RJRllQVElPTlNDSFNFQVlTVEFUQ0hHRVVFUllPUkRJUkVDVE9SVFJDSFBBUkFNRVRFUlVSQ0VCU0NSSUJFQVJET1dOQUNFSU5ETktDS1VCU0NSSUJFVFRQQ0VUU1BBRFRQLw==";
@@ -50113,9 +50113,9 @@ var require_llhttp_simd_wasm = __commonJS({
   }
 });
 
-// node_modules/undici/lib/web/fetch/constants.js
+// ../../../server/node_modules/undici/lib/web/fetch/constants.js
 var require_constants4 = __commonJS({
-  "node_modules/undici/lib/web/fetch/constants.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/web/fetch/constants.js"(exports, module) {
     "use strict";
     var corsSafeListedMethods = (
       /** @type {const} */
@@ -50337,9 +50337,9 @@ var require_constants4 = __commonJS({
   }
 });
 
-// node_modules/undici/lib/web/fetch/global.js
+// ../../../server/node_modules/undici/lib/web/fetch/global.js
 var require_global = __commonJS({
-  "node_modules/undici/lib/web/fetch/global.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/web/fetch/global.js"(exports, module) {
     "use strict";
     var globalOrigin = /* @__PURE__ */ Symbol.for("undici.globalOrigin.1");
     function getGlobalOrigin() {
@@ -50373,9 +50373,9 @@ var require_global = __commonJS({
   }
 });
 
-// node_modules/undici/lib/encoding/index.js
+// ../../../server/node_modules/undici/lib/encoding/index.js
 var require_encoding = __commonJS({
-  "node_modules/undici/lib/encoding/index.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/encoding/index.js"(exports, module) {
     "use strict";
     var textDecoder = new TextDecoder();
     function utf8DecodeBytes(buffer) {
@@ -50394,9 +50394,9 @@ var require_encoding = __commonJS({
   }
 });
 
-// node_modules/undici/lib/web/infra/index.js
+// ../../../server/node_modules/undici/lib/web/infra/index.js
 var require_infra = __commonJS({
-  "node_modules/undici/lib/web/infra/index.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/web/infra/index.js"(exports, module) {
     "use strict";
     var assert2 = __require("node:assert");
     var { utf8DecodeBytes } = require_encoding();
@@ -50507,9 +50507,9 @@ var require_infra = __commonJS({
   }
 });
 
-// node_modules/undici/lib/web/fetch/data-url.js
+// ../../../server/node_modules/undici/lib/web/fetch/data-url.js
 var require_data_url = __commonJS({
-  "node_modules/undici/lib/web/fetch/data-url.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/web/fetch/data-url.js"(exports, module) {
     "use strict";
     var assert2 = __require("node:assert");
     var { forgivingBase64, collectASequenceOfCodePoints, collectASequenceOfCodePointsFast, isomorphicDecode, removeASCIIWhitespace, removeChars } = require_infra();
@@ -50786,9 +50786,9 @@ var require_data_url = __commonJS({
   }
 });
 
-// node_modules/undici/lib/util/runtime-features.js
+// ../../../server/node_modules/undici/lib/util/runtime-features.js
 var require_runtime_features = __commonJS({
-  "node_modules/undici/lib/util/runtime-features.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/util/runtime-features.js"(exports, module) {
     "use strict";
     var lazyLoaders = {
       __proto__: null,
@@ -50888,9 +50888,9 @@ var require_runtime_features = __commonJS({
   }
 });
 
-// node_modules/undici/lib/web/webidl/index.js
+// ../../../server/node_modules/undici/lib/web/webidl/index.js
 var require_webidl = __commonJS({
-  "node_modules/undici/lib/web/webidl/index.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/web/webidl/index.js"(exports, module) {
     "use strict";
     var assert2 = __require("node:assert");
     var { types: types4, inspect: inspect2 } = __require("node:util");
@@ -51490,9 +51490,9 @@ var require_webidl = __commonJS({
   }
 });
 
-// node_modules/undici/lib/web/fetch/util.js
+// ../../../server/node_modules/undici/lib/web/fetch/util.js
 var require_util4 = __commonJS({
-  "node_modules/undici/lib/web/fetch/util.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/web/fetch/util.js"(exports, module) {
     "use strict";
     var { Transform } = __require("node:stream");
     var zlib3 = __require("node:zlib");
@@ -52257,9 +52257,9 @@ var require_util4 = __commonJS({
   }
 });
 
-// node_modules/undici/lib/web/fetch/formdata.js
+// ../../../server/node_modules/undici/lib/web/fetch/formdata.js
 var require_formdata = __commonJS({
-  "node_modules/undici/lib/web/fetch/formdata.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/web/fetch/formdata.js"(exports, module) {
     "use strict";
     var { iteratorMixin } = require_util4();
     var { kEnumerableProperty } = require_util3();
@@ -52419,9 +52419,9 @@ var require_formdata = __commonJS({
   }
 });
 
-// node_modules/undici/lib/web/fetch/formdata-parser.js
+// ../../../server/node_modules/undici/lib/web/fetch/formdata-parser.js
 var require_formdata_parser = __commonJS({
-  "node_modules/undici/lib/web/fetch/formdata-parser.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/web/fetch/formdata-parser.js"(exports, module) {
     "use strict";
     var { bufferToLowerCasedHeaderName } = require_util3();
     var { HTTP_TOKEN_CODEPOINTS } = require_data_url();
@@ -52749,9 +52749,9 @@ var require_formdata_parser = __commonJS({
   }
 });
 
-// node_modules/undici/lib/util/promise.js
+// ../../../server/node_modules/undici/lib/util/promise.js
 var require_promise = __commonJS({
-  "node_modules/undici/lib/util/promise.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/util/promise.js"(exports, module) {
     "use strict";
     function createDeferredPromise() {
       let res2;
@@ -52768,9 +52768,9 @@ var require_promise = __commonJS({
   }
 });
 
-// node_modules/undici/lib/web/fetch/body.js
+// ../../../server/node_modules/undici/lib/web/fetch/body.js
 var require_body = __commonJS({
-  "node_modules/undici/lib/web/fetch/body.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/web/fetch/body.js"(exports, module) {
     "use strict";
     var util2 = require_util3();
     var {
@@ -53051,9 +53051,9 @@ Content-Type: ${value2.type || "application/octet-stream"}\r
   }
 });
 
-// node_modules/undici/lib/dispatcher/client-h1.js
+// ../../../server/node_modules/undici/lib/dispatcher/client-h1.js
 var require_client_h1 = __commonJS({
-  "node_modules/undici/lib/dispatcher/client-h1.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/dispatcher/client-h1.js"(exports, module) {
     "use strict";
     var assert2 = __require("node:assert");
     var util2 = require_util3();
@@ -54319,9 +54319,9 @@ ${len.toString(16)}\r
   }
 });
 
-// node_modules/undici/lib/dispatcher/client-h2.js
+// ../../../server/node_modules/undici/lib/dispatcher/client-h2.js
 var require_client_h2 = __commonJS({
-  "node_modules/undici/lib/dispatcher/client-h2.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/dispatcher/client-h2.js"(exports, module) {
     "use strict";
     var assert2 = __require("node:assert");
     var { pipeline: pipeline2 } = __require("node:stream");
@@ -55077,9 +55077,9 @@ var require_client_h2 = __commonJS({
   }
 });
 
-// node_modules/undici/lib/dispatcher/client.js
+// ../../../server/node_modules/undici/lib/dispatcher/client.js
 var require_client = __commonJS({
-  "node_modules/undici/lib/dispatcher/client.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/dispatcher/client.js"(exports, module) {
     "use strict";
     var assert2 = __require("node:assert");
     var net = __require("node:net");
@@ -55608,9 +55608,9 @@ var require_client = __commonJS({
   }
 });
 
-// node_modules/undici/lib/dispatcher/fixed-queue.js
+// ../../../server/node_modules/undici/lib/dispatcher/fixed-queue.js
 var require_fixed_queue = __commonJS({
-  "node_modules/undici/lib/dispatcher/fixed-queue.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/dispatcher/fixed-queue.js"(exports, module) {
     "use strict";
     var kSize = 2048;
     var kMask = kSize - 1;
@@ -55679,9 +55679,9 @@ var require_fixed_queue = __commonJS({
   }
 });
 
-// node_modules/undici/lib/dispatcher/pool-base.js
+// ../../../server/node_modules/undici/lib/dispatcher/pool-base.js
 var require_pool_base = __commonJS({
-  "node_modules/undici/lib/dispatcher/pool-base.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/dispatcher/pool-base.js"(exports, module) {
     "use strict";
     var { PoolStats } = require_stats();
     var DispatcherBase = require_dispatcher_base();
@@ -55855,9 +55855,9 @@ var require_pool_base = __commonJS({
   }
 });
 
-// node_modules/undici/lib/dispatcher/pool.js
+// ../../../server/node_modules/undici/lib/dispatcher/pool.js
 var require_pool = __commonJS({
-  "node_modules/undici/lib/dispatcher/pool.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/dispatcher/pool.js"(exports, module) {
     "use strict";
     var {
       PoolBase,
@@ -55957,9 +55957,9 @@ var require_pool = __commonJS({
   }
 });
 
-// node_modules/undici/lib/dispatcher/balanced-pool.js
+// ../../../server/node_modules/undici/lib/dispatcher/balanced-pool.js
 var require_balanced_pool = __commonJS({
-  "node_modules/undici/lib/dispatcher/balanced-pool.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/dispatcher/balanced-pool.js"(exports, module) {
     "use strict";
     var {
       BalancedPoolMissingUpstreamError,
@@ -56107,9 +56107,9 @@ var require_balanced_pool = __commonJS({
   }
 });
 
-// node_modules/undici/lib/dispatcher/round-robin-pool.js
+// ../../../server/node_modules/undici/lib/dispatcher/round-robin-pool.js
 var require_round_robin_pool = __commonJS({
-  "node_modules/undici/lib/dispatcher/round-robin-pool.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/dispatcher/round-robin-pool.js"(exports, module) {
     "use strict";
     var {
       PoolBase,
@@ -56224,9 +56224,9 @@ var require_round_robin_pool = __commonJS({
   }
 });
 
-// node_modules/undici/lib/dispatcher/agent.js
+// ../../../server/node_modules/undici/lib/dispatcher/agent.js
 var require_agent = __commonJS({
-  "node_modules/undici/lib/dispatcher/agent.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/dispatcher/agent.js"(exports, module) {
     "use strict";
     var { InvalidArgumentError, MaxOriginsReachedError } = require_errors();
     var { kClients, kRunning, kClose, kDestroy, kDispatch, kUrl } = require_symbols();
@@ -56357,9 +56357,9 @@ var require_agent = __commonJS({
   }
 });
 
-// node_modules/undici/lib/core/socks5-utils.js
+// ../../../server/node_modules/undici/lib/core/socks5-utils.js
 var require_socks5_utils = __commonJS({
-  "node_modules/undici/lib/core/socks5-utils.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/core/socks5-utils.js"(exports, module) {
     "use strict";
     var { Buffer: Buffer4 } = __require("node:buffer");
     var net = __require("node:net");
@@ -56518,9 +56518,9 @@ var require_socks5_utils = __commonJS({
   }
 });
 
-// node_modules/undici/lib/core/socks5-client.js
+// ../../../server/node_modules/undici/lib/core/socks5-client.js
 var require_socks5_client = __commonJS({
-  "node_modules/undici/lib/core/socks5-client.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/core/socks5-client.js"(exports, module) {
     "use strict";
     var { EventEmitter } = __require("node:events");
     var { Buffer: Buffer4 } = __require("node:buffer");
@@ -56851,9 +56851,9 @@ var require_socks5_client = __commonJS({
   }
 });
 
-// node_modules/undici/lib/dispatcher/socks5-proxy-agent.js
+// ../../../server/node_modules/undici/lib/dispatcher/socks5-proxy-agent.js
 var require_socks5_proxy_agent = __commonJS({
-  "node_modules/undici/lib/dispatcher/socks5-proxy-agent.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/dispatcher/socks5-proxy-agent.js"(exports, module) {
     "use strict";
     var { URL: URL2 } = __require("node:url");
     var tls;
@@ -57054,9 +57054,9 @@ var require_socks5_proxy_agent = __commonJS({
   }
 });
 
-// node_modules/undici/lib/dispatcher/proxy-agent.js
+// ../../../server/node_modules/undici/lib/dispatcher/proxy-agent.js
 var require_proxy_agent = __commonJS({
-  "node_modules/undici/lib/dispatcher/proxy-agent.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/dispatcher/proxy-agent.js"(exports, module) {
     "use strict";
     var { kProxy, kClose, kDestroy, kDispatch } = require_symbols();
     var Agent4 = require_agent();
@@ -57311,9 +57311,9 @@ var require_proxy_agent = __commonJS({
   }
 });
 
-// node_modules/undici/lib/dispatcher/env-http-proxy-agent.js
+// ../../../server/node_modules/undici/lib/dispatcher/env-http-proxy-agent.js
 var require_env_http_proxy_agent = __commonJS({
-  "node_modules/undici/lib/dispatcher/env-http-proxy-agent.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/dispatcher/env-http-proxy-agent.js"(exports, module) {
     "use strict";
     var DispatcherBase = require_dispatcher_base();
     var { kClose, kDestroy, kClosed, kDestroyed, kDispatch, kNoProxyAgent, kHttpProxyAgent, kHttpsProxyAgent } = require_symbols();
@@ -57434,9 +57434,9 @@ var require_env_http_proxy_agent = __commonJS({
   }
 });
 
-// node_modules/undici/lib/handler/retry-handler.js
+// ../../../server/node_modules/undici/lib/handler/retry-handler.js
 var require_retry_handler = __commonJS({
-  "node_modules/undici/lib/handler/retry-handler.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/handler/retry-handler.js"(exports, module) {
     "use strict";
     var assert2 = __require("node:assert");
     var { kRetryHandlerDefaultRetry } = require_symbols();
@@ -57788,9 +57788,9 @@ var require_retry_handler = __commonJS({
   }
 });
 
-// node_modules/undici/lib/dispatcher/retry-agent.js
+// ../../../server/node_modules/undici/lib/dispatcher/retry-agent.js
 var require_retry_agent = __commonJS({
-  "node_modules/undici/lib/dispatcher/retry-agent.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/dispatcher/retry-agent.js"(exports, module) {
     "use strict";
     var Dispatcher = require_dispatcher();
     var RetryHandler = require_retry_handler();
@@ -57823,9 +57823,9 @@ var require_retry_agent = __commonJS({
   }
 });
 
-// node_modules/undici/lib/dispatcher/h2c-client.js
+// ../../../server/node_modules/undici/lib/dispatcher/h2c-client.js
 var require_h2c_client = __commonJS({
-  "node_modules/undici/lib/dispatcher/h2c-client.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/dispatcher/h2c-client.js"(exports, module) {
     "use strict";
     var { InvalidArgumentError } = require_errors();
     var Client = require_client();
@@ -57866,9 +57866,9 @@ var require_h2c_client = __commonJS({
   }
 });
 
-// node_modules/undici/lib/api/readable.js
+// ../../../server/node_modules/undici/lib/api/readable.js
 var require_readable = __commonJS({
-  "node_modules/undici/lib/api/readable.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/api/readable.js"(exports, module) {
     "use strict";
     var assert2 = __require("node:assert");
     var { Readable: Readable2 } = __require("node:stream");
@@ -58268,9 +58268,9 @@ var require_readable = __commonJS({
   }
 });
 
-// node_modules/undici/lib/api/api-request.js
+// ../../../server/node_modules/undici/lib/api/api-request.js
 var require_api_request = __commonJS({
-  "node_modules/undici/lib/api/api-request.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/api/api-request.js"(exports, module) {
     "use strict";
     var assert2 = __require("node:assert");
     var { AsyncResource } = __require("node:async_hooks");
@@ -58446,9 +58446,9 @@ var require_api_request = __commonJS({
   }
 });
 
-// node_modules/undici/lib/api/abort-signal.js
+// ../../../server/node_modules/undici/lib/api/abort-signal.js
 var require_abort_signal = __commonJS({
-  "node_modules/undici/lib/api/abort-signal.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/api/abort-signal.js"(exports, module) {
     "use strict";
     var { addAbortListener } = require_util3();
     var { RequestAbortedError: RequestAbortedError2 } = require_errors();
@@ -58498,9 +58498,9 @@ var require_abort_signal = __commonJS({
   }
 });
 
-// node_modules/undici/lib/api/api-stream.js
+// ../../../server/node_modules/undici/lib/api/api-stream.js
 var require_api_stream = __commonJS({
-  "node_modules/undici/lib/api/api-stream.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/api/api-stream.js"(exports, module) {
     "use strict";
     var assert2 = __require("node:assert");
     var { finished: finished2 } = __require("node:stream");
@@ -58659,9 +58659,9 @@ var require_api_stream = __commonJS({
   }
 });
 
-// node_modules/undici/lib/api/api-pipeline.js
+// ../../../server/node_modules/undici/lib/api/api-pipeline.js
 var require_api_pipeline = __commonJS({
-  "node_modules/undici/lib/api/api-pipeline.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/api/api-pipeline.js"(exports, module) {
     "use strict";
     var {
       Readable: Readable2,
@@ -58860,9 +58860,9 @@ var require_api_pipeline = __commonJS({
   }
 });
 
-// node_modules/undici/lib/api/api-upgrade.js
+// ../../../server/node_modules/undici/lib/api/api-upgrade.js
 var require_api_upgrade = __commonJS({
-  "node_modules/undici/lib/api/api-upgrade.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/api/api-upgrade.js"(exports, module) {
     "use strict";
     var { InvalidArgumentError, SocketError } = require_errors();
     var { AsyncResource } = __require("node:async_hooks");
@@ -58954,9 +58954,9 @@ var require_api_upgrade = __commonJS({
   }
 });
 
-// node_modules/undici/lib/api/api-connect.js
+// ../../../server/node_modules/undici/lib/api/api-connect.js
 var require_api_connect = __commonJS({
-  "node_modules/undici/lib/api/api-connect.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/api/api-connect.js"(exports, module) {
     "use strict";
     var assert2 = __require("node:assert");
     var { AsyncResource } = __require("node:async_hooks");
@@ -59045,9 +59045,9 @@ var require_api_connect = __commonJS({
   }
 });
 
-// node_modules/undici/lib/api/index.js
+// ../../../server/node_modules/undici/lib/api/index.js
 var require_api = __commonJS({
-  "node_modules/undici/lib/api/index.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/api/index.js"(exports, module) {
     "use strict";
     module.exports.request = require_api_request();
     module.exports.stream = require_api_stream();
@@ -59057,9 +59057,9 @@ var require_api = __commonJS({
   }
 });
 
-// node_modules/undici/lib/mock/mock-errors.js
+// ../../../server/node_modules/undici/lib/mock/mock-errors.js
 var require_mock_errors = __commonJS({
-  "node_modules/undici/lib/mock/mock-errors.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/mock/mock-errors.js"(exports, module) {
     "use strict";
     var { UndiciError } = require_errors();
     var kMockNotMatchedError = /* @__PURE__ */ Symbol.for("undici.error.UND_MOCK_ERR_MOCK_NOT_MATCHED");
@@ -59083,9 +59083,9 @@ var require_mock_errors = __commonJS({
   }
 });
 
-// node_modules/undici/lib/mock/mock-symbols.js
+// ../../../server/node_modules/undici/lib/mock/mock-symbols.js
 var require_mock_symbols = __commonJS({
-  "node_modules/undici/lib/mock/mock-symbols.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/mock/mock-symbols.js"(exports, module) {
     "use strict";
     module.exports = {
       kAgent: /* @__PURE__ */ Symbol("agent"),
@@ -59120,9 +59120,9 @@ var require_mock_symbols = __commonJS({
   }
 });
 
-// node_modules/undici/lib/mock/mock-utils.js
+// ../../../server/node_modules/undici/lib/mock/mock-utils.js
 var require_mock_utils = __commonJS({
-  "node_modules/undici/lib/mock/mock-utils.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/mock/mock-utils.js"(exports, module) {
     "use strict";
     var { MockNotMatchedError } = require_mock_errors();
     var {
@@ -59497,9 +59497,9 @@ var require_mock_utils = __commonJS({
   }
 });
 
-// node_modules/undici/lib/mock/mock-interceptor.js
+// ../../../server/node_modules/undici/lib/mock/mock-interceptor.js
 var require_mock_interceptor = __commonJS({
-  "node_modules/undici/lib/mock/mock-interceptor.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/mock/mock-interceptor.js"(exports, module) {
     "use strict";
     var { getResponseData, buildKey, addMockDispatch } = require_mock_utils();
     var {
@@ -59661,9 +59661,9 @@ var require_mock_interceptor = __commonJS({
   }
 });
 
-// node_modules/undici/lib/mock/mock-client.js
+// ../../../server/node_modules/undici/lib/mock/mock-client.js
 var require_mock_client = __commonJS({
-  "node_modules/undici/lib/mock/mock-client.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/mock/mock-client.js"(exports, module) {
     "use strict";
     var { promisify: promisify12 } = __require("node:util");
     var Client = require_client();
@@ -59722,9 +59722,9 @@ var require_mock_client = __commonJS({
   }
 });
 
-// node_modules/undici/lib/mock/mock-call-history.js
+// ../../../server/node_modules/undici/lib/mock/mock-call-history.js
 var require_mock_call_history = __commonJS({
-  "node_modules/undici/lib/mock/mock-call-history.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/mock/mock-call-history.js"(exports, module) {
     "use strict";
     var { kMockCallHistoryAddLog } = require_mock_symbols();
     var { InvalidArgumentError } = require_errors();
@@ -59922,9 +59922,9 @@ var require_mock_call_history = __commonJS({
   }
 });
 
-// node_modules/undici/lib/mock/mock-pool.js
+// ../../../server/node_modules/undici/lib/mock/mock-pool.js
 var require_mock_pool = __commonJS({
-  "node_modules/undici/lib/mock/mock-pool.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/mock/mock-pool.js"(exports, module) {
     "use strict";
     var { promisify: promisify12 } = __require("node:util");
     var Pool = require_pool();
@@ -59983,9 +59983,9 @@ var require_mock_pool = __commonJS({
   }
 });
 
-// node_modules/undici/lib/mock/pending-interceptors-formatter.js
+// ../../../server/node_modules/undici/lib/mock/pending-interceptors-formatter.js
 var require_pending_interceptors_formatter = __commonJS({
-  "node_modules/undici/lib/mock/pending-interceptors-formatter.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/mock/pending-interceptors-formatter.js"(exports, module) {
     "use strict";
     var { Transform } = __require("node:stream");
     var { Console } = __require("node:console");
@@ -60024,9 +60024,9 @@ var require_pending_interceptors_formatter = __commonJS({
   }
 });
 
-// node_modules/undici/lib/mock/mock-agent.js
+// ../../../server/node_modules/undici/lib/mock/mock-agent.js
 var require_mock_agent = __commonJS({
-  "node_modules/undici/lib/mock/mock-agent.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/mock/mock-agent.js"(exports, module) {
     "use strict";
     var { kClients } = require_symbols();
     var Agent4 = require_agent();
@@ -60208,9 +60208,9 @@ ${pendingInterceptorsFormatter.format(pending2)}`.trim()
   }
 });
 
-// node_modules/undici/lib/mock/snapshot-utils.js
+// ../../../server/node_modules/undici/lib/mock/snapshot-utils.js
 var require_snapshot_utils = __commonJS({
-  "node_modules/undici/lib/mock/snapshot-utils.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/mock/snapshot-utils.js"(exports, module) {
     "use strict";
     var { InvalidArgumentError } = require_errors();
     var { runtimeFeatures } = require_runtime_features();
@@ -60294,9 +60294,9 @@ var require_snapshot_utils = __commonJS({
   }
 });
 
-// node_modules/undici/lib/mock/snapshot-recorder.js
+// ../../../server/node_modules/undici/lib/mock/snapshot-recorder.js
 var require_snapshot_recorder = __commonJS({
-  "node_modules/undici/lib/mock/snapshot-recorder.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/mock/snapshot-recorder.js"(exports, module) {
     "use strict";
     var { writeFile: writeFile4, readFile: readFile3, mkdir: mkdir3 } = __require("node:fs/promises");
     var { dirname: dirname22, resolve: resolve20 } = __require("node:path");
@@ -60670,9 +60670,9 @@ var require_snapshot_recorder = __commonJS({
   }
 });
 
-// node_modules/undici/lib/mock/snapshot-agent.js
+// ../../../server/node_modules/undici/lib/mock/snapshot-agent.js
 var require_snapshot_agent = __commonJS({
-  "node_modules/undici/lib/mock/snapshot-agent.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/mock/snapshot-agent.js"(exports, module) {
     "use strict";
     var Agent4 = require_agent();
     var MockAgent = require_mock_agent();
@@ -60957,9 +60957,9 @@ var require_snapshot_agent = __commonJS({
   }
 });
 
-// node_modules/undici/lib/global.js
+// ../../../server/node_modules/undici/lib/global.js
 var require_global2 = __commonJS({
-  "node_modules/undici/lib/global.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/global.js"(exports, module) {
     "use strict";
     var globalDispatcher = /* @__PURE__ */ Symbol.for("undici.globalDispatcher.2");
     var legacyGlobalDispatcher = /* @__PURE__ */ Symbol.for("undici.globalDispatcher.1");
@@ -61011,9 +61011,9 @@ var require_global2 = __commonJS({
   }
 });
 
-// node_modules/undici/lib/handler/decorator-handler.js
+// ../../../server/node_modules/undici/lib/handler/decorator-handler.js
 var require_decorator_handler = __commonJS({
-  "node_modules/undici/lib/handler/decorator-handler.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/handler/decorator-handler.js"(exports, module) {
     "use strict";
     var assert2 = __require("node:assert");
     var WrapHandler = require_wrap_handler();
@@ -61067,9 +61067,9 @@ var require_decorator_handler = __commonJS({
   }
 });
 
-// node_modules/undici/lib/handler/redirect-handler.js
+// ../../../server/node_modules/undici/lib/handler/redirect-handler.js
 var require_redirect_handler = __commonJS({
-  "node_modules/undici/lib/handler/redirect-handler.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/handler/redirect-handler.js"(exports, module) {
     "use strict";
     var util2 = require_util3();
     var { kBodyUsed } = require_symbols();
@@ -61227,9 +61227,9 @@ var require_redirect_handler = __commonJS({
   }
 });
 
-// node_modules/undici/lib/interceptor/redirect.js
+// ../../../server/node_modules/undici/lib/interceptor/redirect.js
 var require_redirect = __commonJS({
-  "node_modules/undici/lib/interceptor/redirect.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/interceptor/redirect.js"(exports, module) {
     "use strict";
     var RedirectHandler = require_redirect_handler();
     function createRedirectInterceptor({ maxRedirections: defaultMaxRedirections } = {}) {
@@ -61249,9 +61249,9 @@ var require_redirect = __commonJS({
   }
 });
 
-// node_modules/undici/lib/interceptor/response-error.js
+// ../../../server/node_modules/undici/lib/interceptor/response-error.js
 var require_response_error = __commonJS({
-  "node_modules/undici/lib/interceptor/response-error.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/interceptor/response-error.js"(exports, module) {
     "use strict";
     var DecoratorHandler = require_decorator_handler();
     var { ResponseError } = require_errors();
@@ -61331,9 +61331,9 @@ var require_response_error = __commonJS({
   }
 });
 
-// node_modules/undici/lib/interceptor/retry.js
+// ../../../server/node_modules/undici/lib/interceptor/retry.js
 var require_retry6 = __commonJS({
-  "node_modules/undici/lib/interceptor/retry.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/interceptor/retry.js"(exports, module) {
     "use strict";
     var RetryHandler = require_retry_handler();
     module.exports = (globalOpts) => {
@@ -61355,9 +61355,9 @@ var require_retry6 = __commonJS({
   }
 });
 
-// node_modules/undici/lib/interceptor/dump.js
+// ../../../server/node_modules/undici/lib/interceptor/dump.js
 var require_dump = __commonJS({
-  "node_modules/undici/lib/interceptor/dump.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/interceptor/dump.js"(exports, module) {
     "use strict";
     var { InvalidArgumentError, RequestAbortedError: RequestAbortedError2 } = require_errors();
     var DecoratorHandler = require_decorator_handler();
@@ -61432,9 +61432,9 @@ var require_dump = __commonJS({
   }
 });
 
-// node_modules/undici/lib/interceptor/dns.js
+// ../../../server/node_modules/undici/lib/interceptor/dns.js
 var require_dns = __commonJS({
-  "node_modules/undici/lib/interceptor/dns.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/interceptor/dns.js"(exports, module) {
     "use strict";
     var { isIP: isIP2 } = __require("node:net");
     var { lookup } = __require("node:dns");
@@ -61871,9 +61871,9 @@ var require_dns = __commonJS({
   }
 });
 
-// node_modules/undici/lib/util/cache.js
+// ../../../server/node_modules/undici/lib/util/cache.js
 var require_cache = __commonJS({
-  "node_modules/undici/lib/util/cache.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/util/cache.js"(exports, module) {
     "use strict";
     var {
       safeHTTPMethods,
@@ -62356,9 +62356,9 @@ var require_cache = __commonJS({
   }
 });
 
-// node_modules/undici/lib/util/date.js
+// ../../../server/node_modules/undici/lib/util/date.js
 var require_date = __commonJS({
-  "node_modules/undici/lib/util/date.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/util/date.js"(exports, module) {
     "use strict";
     function parseHttpDate(date3) {
       switch (date3[3]) {
@@ -62856,9 +62856,9 @@ var require_date = __commonJS({
   }
 });
 
-// node_modules/undici/lib/handler/cache-handler.js
+// ../../../server/node_modules/undici/lib/handler/cache-handler.js
 var require_cache_handler = __commonJS({
-  "node_modules/undici/lib/handler/cache-handler.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/handler/cache-handler.js"(exports, module) {
     "use strict";
     var util2 = require_util3();
     var {
@@ -63379,9 +63379,9 @@ var require_cache_handler = __commonJS({
   }
 });
 
-// node_modules/undici/lib/cache/memory-cache-store.js
+// ../../../server/node_modules/undici/lib/cache/memory-cache-store.js
 var require_memory_cache_store = __commonJS({
-  "node_modules/undici/lib/cache/memory-cache-store.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/cache/memory-cache-store.js"(exports, module) {
     "use strict";
     var { Writable } = __require("node:stream");
     var { EventEmitter } = __require("node:events");
@@ -63587,9 +63587,9 @@ var require_memory_cache_store = __commonJS({
   }
 });
 
-// node_modules/undici/lib/handler/cache-revalidation-handler.js
+// ../../../server/node_modules/undici/lib/handler/cache-revalidation-handler.js
 var require_cache_revalidation_handler = __commonJS({
-  "node_modules/undici/lib/handler/cache-revalidation-handler.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/handler/cache-revalidation-handler.js"(exports, module) {
     "use strict";
     var assert2 = __require("node:assert");
     var CacheRevalidationHandler = class {
@@ -63674,9 +63674,9 @@ var require_cache_revalidation_handler = __commonJS({
   }
 });
 
-// node_modules/undici/lib/interceptor/cache.js
+// ../../../server/node_modules/undici/lib/interceptor/cache.js
 var require_cache2 = __commonJS({
-  "node_modules/undici/lib/interceptor/cache.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/interceptor/cache.js"(exports, module) {
     "use strict";
     var assert2 = __require("node:assert");
     var { Readable: Readable2 } = __require("node:stream");
@@ -64092,9 +64092,9 @@ var require_cache2 = __commonJS({
   }
 });
 
-// node_modules/undici/lib/interceptor/decompress.js
+// ../../../server/node_modules/undici/lib/interceptor/decompress.js
 var require_decompress = __commonJS({
-  "node_modules/undici/lib/interceptor/decompress.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/interceptor/decompress.js"(exports, module) {
     "use strict";
     var { createInflate, createGunzip, createBrotliDecompress, createZstdDecompress } = __require("node:zlib");
     var { pipeline: pipeline2, Transform: TransformStream2 } = __require("node:stream");
@@ -64411,9 +64411,9 @@ var require_decompress = __commonJS({
   }
 });
 
-// node_modules/undici/lib/handler/deduplication-handler.js
+// ../../../server/node_modules/undici/lib/handler/deduplication-handler.js
 var require_deduplication_handler = __commonJS({
-  "node_modules/undici/lib/handler/deduplication-handler.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/handler/deduplication-handler.js"(exports, module) {
     "use strict";
     var { RequestAbortedError: RequestAbortedError2 } = require_errors();
     var DEFAULT_MAX_BUFFER_SIZE = 5 * 1024 * 1024;
@@ -64770,9 +64770,9 @@ var require_deduplication_handler = __commonJS({
   }
 });
 
-// node_modules/undici/lib/interceptor/deduplicate.js
+// ../../../server/node_modules/undici/lib/interceptor/deduplicate.js
 var require_deduplicate = __commonJS({
-  "node_modules/undici/lib/interceptor/deduplicate.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/interceptor/deduplicate.js"(exports, module) {
     "use strict";
     var diagnosticsChannel = __require("node:diagnostics_channel");
     var util2 = require_util3();
@@ -64855,9 +64855,9 @@ var require_deduplicate = __commonJS({
   }
 });
 
-// node_modules/undici/lib/cache/sqlite-cache-store.js
+// ../../../server/node_modules/undici/lib/cache/sqlite-cache-store.js
 var require_sqlite_cache_store = __commonJS({
-  "node_modules/undici/lib/cache/sqlite-cache-store.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/cache/sqlite-cache-store.js"(exports, module) {
     "use strict";
     var { Writable } = __require("node:stream");
     var { assertCacheKey, assertCacheValue } = require_cache();
@@ -65219,9 +65219,9 @@ var require_sqlite_cache_store = __commonJS({
   }
 });
 
-// node_modules/undici/lib/web/fetch/headers.js
+// ../../../server/node_modules/undici/lib/web/fetch/headers.js
 var require_headers = __commonJS({
-  "node_modules/undici/lib/web/fetch/headers.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/web/fetch/headers.js"(exports, module) {
     "use strict";
     var { kConstruct } = require_symbols();
     var { kEnumerableProperty } = require_util3();
@@ -65680,9 +65680,9 @@ var require_headers = __commonJS({
   }
 });
 
-// node_modules/undici/lib/web/fetch/response.js
+// ../../../server/node_modules/undici/lib/web/fetch/response.js
 var require_response = __commonJS({
-  "node_modules/undici/lib/web/fetch/response.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/web/fetch/response.js"(exports, module) {
     "use strict";
     var { Headers: Headers3, HeadersList, fill, getHeadersGuard, setHeadersGuard, setHeadersList } = require_headers();
     var { extractBody, cloneBody, mixinBody, streamRegistry, bodyUnusable } = require_body();
@@ -66102,9 +66102,9 @@ var require_response = __commonJS({
   }
 });
 
-// node_modules/undici/lib/web/fetch/request.js
+// ../../../server/node_modules/undici/lib/web/fetch/request.js
 var require_request2 = __commonJS({
-  "node_modules/undici/lib/web/fetch/request.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/web/fetch/request.js"(exports, module) {
     "use strict";
     var { extractBody, mixinBody, cloneBody, bodyUnusable } = require_body();
     var { Headers: Headers3, fill: fillHeaders, HeadersList, setHeadersGuard, getHeadersGuard, setHeadersList, getHeadersList } = require_headers();
@@ -66858,9 +66858,9 @@ var require_request2 = __commonJS({
   }
 });
 
-// node_modules/undici/lib/web/subresource-integrity/subresource-integrity.js
+// ../../../server/node_modules/undici/lib/web/subresource-integrity/subresource-integrity.js
 var require_subresource_integrity = __commonJS({
-  "node_modules/undici/lib/web/subresource-integrity/subresource-integrity.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/web/subresource-integrity/subresource-integrity.js"(exports, module) {
     "use strict";
     var assert2 = __require("node:assert");
     var { runtimeFeatures } = require_runtime_features();
@@ -66997,9 +66997,9 @@ var require_subresource_integrity = __commonJS({
   }
 });
 
-// node_modules/undici/lib/web/fetch/index.js
+// ../../../server/node_modules/undici/lib/web/fetch/index.js
 var require_fetch = __commonJS({
-  "node_modules/undici/lib/web/fetch/index.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/web/fetch/index.js"(exports, module) {
     "use strict";
     var {
       makeNetworkError,
@@ -68141,9 +68141,9 @@ var require_fetch = __commonJS({
   }
 });
 
-// node_modules/undici/lib/web/cache/util.js
+// ../../../server/node_modules/undici/lib/web/cache/util.js
 var require_util5 = __commonJS({
-  "node_modules/undici/lib/web/cache/util.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/web/cache/util.js"(exports, module) {
     "use strict";
     var assert2 = __require("node:assert");
     var { URLSerializer } = require_data_url();
@@ -68171,9 +68171,9 @@ var require_util5 = __commonJS({
   }
 });
 
-// node_modules/undici/lib/web/cache/cache.js
+// ../../../server/node_modules/undici/lib/web/cache/cache.js
 var require_cache3 = __commonJS({
-  "node_modules/undici/lib/web/cache/cache.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/web/cache/cache.js"(exports, module) {
     "use strict";
     var assert2 = __require("node:assert");
     var { kConstruct } = require_symbols();
@@ -68720,9 +68720,9 @@ var require_cache3 = __commonJS({
   }
 });
 
-// node_modules/undici/lib/web/cache/cachestorage.js
+// ../../../server/node_modules/undici/lib/web/cache/cachestorage.js
 var require_cachestorage = __commonJS({
-  "node_modules/undici/lib/web/cache/cachestorage.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/web/cache/cachestorage.js"(exports, module) {
     "use strict";
     var { Cache } = require_cache3();
     var { webidl } = require_webidl();
@@ -68830,9 +68830,9 @@ var require_cachestorage = __commonJS({
   }
 });
 
-// node_modules/undici/lib/web/cookies/constants.js
+// ../../../server/node_modules/undici/lib/web/cookies/constants.js
 var require_constants5 = __commonJS({
-  "node_modules/undici/lib/web/cookies/constants.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/web/cookies/constants.js"(exports, module) {
     "use strict";
     var maxAttributeValueSize = 1024;
     var maxNameValuePairSize = 4096;
@@ -68843,9 +68843,9 @@ var require_constants5 = __commonJS({
   }
 });
 
-// node_modules/undici/lib/web/cookies/util.js
+// ../../../server/node_modules/undici/lib/web/cookies/util.js
 var require_util6 = __commonJS({
-  "node_modules/undici/lib/web/cookies/util.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/web/cookies/util.js"(exports, module) {
     "use strict";
     function isCTLExcludingHtab(value2) {
       for (let i2 = 0; i2 < value2.length; ++i2) {
@@ -69051,9 +69051,9 @@ var require_util6 = __commonJS({
   }
 });
 
-// node_modules/undici/lib/web/cookies/parse.js
+// ../../../server/node_modules/undici/lib/web/cookies/parse.js
 var require_parse2 = __commonJS({
-  "node_modules/undici/lib/web/cookies/parse.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/web/cookies/parse.js"(exports, module) {
     "use strict";
     var { collectASequenceOfCodePointsFast } = require_infra();
     var { maxNameValuePairSize, maxAttributeValueSize } = require_constants5();
@@ -69187,9 +69187,9 @@ var require_parse2 = __commonJS({
   }
 });
 
-// node_modules/undici/lib/web/cookies/index.js
+// ../../../server/node_modules/undici/lib/web/cookies/index.js
 var require_cookies = __commonJS({
-  "node_modules/undici/lib/web/cookies/index.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/web/cookies/index.js"(exports, module) {
     "use strict";
     var { parseSetCookie } = require_parse2();
     var { stringify: stringify2 } = require_util6();
@@ -69322,9 +69322,9 @@ var require_cookies = __commonJS({
   }
 });
 
-// node_modules/undici/lib/web/websocket/events.js
+// ../../../server/node_modules/undici/lib/web/websocket/events.js
 var require_events = __commonJS({
-  "node_modules/undici/lib/web/websocket/events.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/web/websocket/events.js"(exports, module) {
     "use strict";
     var { webidl } = require_webidl();
     var { kEnumerableProperty } = require_util3();
@@ -69590,9 +69590,9 @@ var require_events = __commonJS({
   }
 });
 
-// node_modules/undici/lib/web/websocket/constants.js
+// ../../../server/node_modules/undici/lib/web/websocket/constants.js
 var require_constants6 = __commonJS({
-  "node_modules/undici/lib/web/websocket/constants.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/web/websocket/constants.js"(exports, module) {
     "use strict";
     var uid = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
     var staticPropertyDescriptors = {
@@ -69646,9 +69646,9 @@ var require_constants6 = __commonJS({
   }
 });
 
-// node_modules/undici/lib/web/websocket/util.js
+// ../../../server/node_modules/undici/lib/web/websocket/util.js
 var require_util7 = __commonJS({
-  "node_modules/undici/lib/web/websocket/util.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/web/websocket/util.js"(exports, module) {
     "use strict";
     var { states, opcodes } = require_constants6();
     var { isUtf8 } = __require("node:buffer");
@@ -69823,9 +69823,9 @@ var require_util7 = __commonJS({
   }
 });
 
-// node_modules/undici/lib/web/websocket/frame.js
+// ../../../server/node_modules/undici/lib/web/websocket/frame.js
 var require_frame = __commonJS({
-  "node_modules/undici/lib/web/websocket/frame.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/web/websocket/frame.js"(exports, module) {
     "use strict";
     var { runtimeFeatures } = require_runtime_features();
     var { maxUnsigned16Bit, opcodes } = require_constants6();
@@ -69928,9 +69928,9 @@ var require_frame = __commonJS({
   }
 });
 
-// node_modules/undici/lib/web/websocket/connection.js
+// ../../../server/node_modules/undici/lib/web/websocket/connection.js
 var require_connection = __commonJS({
-  "node_modules/undici/lib/web/websocket/connection.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/web/websocket/connection.js"(exports, module) {
     "use strict";
     var { uid, states, sentCloseFrameState, emptyBuffer, opcodes } = require_constants6();
     var { parseExtensions, isClosed, isClosing, isEstablished, isConnecting, validateCloseCodeAndReason } = require_util7();
@@ -70084,9 +70084,9 @@ var require_connection = __commonJS({
   }
 });
 
-// node_modules/undici/lib/web/websocket/permessage-deflate.js
+// ../../../server/node_modules/undici/lib/web/websocket/permessage-deflate.js
 var require_permessage_deflate2 = __commonJS({
-  "node_modules/undici/lib/web/websocket/permessage-deflate.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/web/websocket/permessage-deflate.js"(exports, module) {
     "use strict";
     var { createInflateRaw, Z_DEFAULT_WINDOWBITS } = __require("node:zlib");
     var { isValidClientWindowBits } = require_util7();
@@ -70166,9 +70166,9 @@ var require_permessage_deflate2 = __commonJS({
   }
 });
 
-// node_modules/undici/lib/web/websocket/receiver.js
+// ../../../server/node_modules/undici/lib/web/websocket/receiver.js
 var require_receiver2 = __commonJS({
-  "node_modules/undici/lib/web/websocket/receiver.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/web/websocket/receiver.js"(exports, module) {
     "use strict";
     var { Writable } = __require("node:stream");
     var assert2 = __require("node:assert");
@@ -70525,9 +70525,9 @@ var require_receiver2 = __commonJS({
   }
 });
 
-// node_modules/undici/lib/web/websocket/sender.js
+// ../../../server/node_modules/undici/lib/web/websocket/sender.js
 var require_sender2 = __commonJS({
-  "node_modules/undici/lib/web/websocket/sender.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/web/websocket/sender.js"(exports, module) {
     "use strict";
     var { WebsocketFrameSend } = require_frame();
     var { opcodes, sendHints } = require_constants6();
@@ -70612,9 +70612,9 @@ var require_sender2 = __commonJS({
   }
 });
 
-// node_modules/undici/lib/web/websocket/websocket.js
+// ../../../server/node_modules/undici/lib/web/websocket/websocket.js
 var require_websocket2 = __commonJS({
-  "node_modules/undici/lib/web/websocket/websocket.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/web/websocket/websocket.js"(exports, module) {
     "use strict";
     var { isArrayBuffer } = __require("node:util/types");
     var { webidl } = require_webidl();
@@ -71102,9 +71102,9 @@ var require_websocket2 = __commonJS({
   }
 });
 
-// node_modules/undici/lib/web/websocket/stream/websocketerror.js
+// ../../../server/node_modules/undici/lib/web/websocket/stream/websocketerror.js
 var require_websocketerror = __commonJS({
-  "node_modules/undici/lib/web/websocket/stream/websocketerror.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/web/websocket/stream/websocketerror.js"(exports, module) {
     "use strict";
     var { webidl } = require_webidl();
     var { validateCloseCodeAndReason } = require_util7();
@@ -71182,9 +71182,9 @@ var require_websocketerror = __commonJS({
   }
 });
 
-// node_modules/undici/lib/web/websocket/stream/websocketstream.js
+// ../../../server/node_modules/undici/lib/web/websocket/stream/websocketstream.js
 var require_websocketstream = __commonJS({
-  "node_modules/undici/lib/web/websocket/stream/websocketstream.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/web/websocket/stream/websocketstream.js"(exports, module) {
     "use strict";
     var { createDeferredPromise } = require_promise();
     var { environmentSettingsObject } = require_util4();
@@ -71493,9 +71493,9 @@ var require_websocketstream = __commonJS({
   }
 });
 
-// node_modules/undici/lib/web/eventsource/util.js
+// ../../../server/node_modules/undici/lib/web/eventsource/util.js
 var require_util8 = __commonJS({
-  "node_modules/undici/lib/web/eventsource/util.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/web/eventsource/util.js"(exports, module) {
     "use strict";
     function isValidLastEventId(value2) {
       return value2.indexOf("\0") === -1;
@@ -71514,9 +71514,9 @@ var require_util8 = __commonJS({
   }
 });
 
-// node_modules/undici/lib/web/eventsource/eventsource-stream.js
+// ../../../server/node_modules/undici/lib/web/eventsource/eventsource-stream.js
 var require_eventsource_stream = __commonJS({
-  "node_modules/undici/lib/web/eventsource/eventsource-stream.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/web/eventsource/eventsource-stream.js"(exports, module) {
     "use strict";
     var { Transform } = __require("node:stream");
     var { isASCIINumber, isValidLastEventId } = require_util8();
@@ -71855,9 +71855,9 @@ ${value2}`;
   }
 });
 
-// node_modules/undici/lib/web/eventsource/eventsource.js
+// ../../../server/node_modules/undici/lib/web/eventsource/eventsource.js
 var require_eventsource = __commonJS({
-  "node_modules/undici/lib/web/eventsource/eventsource.js"(exports, module) {
+  "../../../server/node_modules/undici/lib/web/eventsource/eventsource.js"(exports, module) {
     "use strict";
     var { pipeline: pipeline2 } = __require("node:stream");
     var { fetching } = require_fetch();
@@ -72172,9 +72172,9 @@ var require_eventsource = __commonJS({
   }
 });
 
-// node_modules/undici/index.js
+// ../../../server/node_modules/undici/index.js
 var require_undici = __commonJS({
-  "node_modules/undici/index.js"(exports, module) {
+  "../../../server/node_modules/undici/index.js"(exports, module) {
     "use strict";
     var Client = require_client();
     var Dispatcher = require_dispatcher();
@@ -72367,9 +72367,9 @@ ${captureLines}` : capture.stack;
   }
 });
 
-// node_modules/ajv/dist/compile/codegen/code.js
+// ../../../server/node_modules/ajv/dist/compile/codegen/code.js
 var require_code = __commonJS({
-  "node_modules/ajv/dist/compile/codegen/code.js"(exports) {
+  "../../../server/node_modules/ajv/dist/compile/codegen/code.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.regexpCode = exports.getEsmExportName = exports.getProperty = exports.safeStringify = exports.stringify = exports.strConcat = exports.addCodeArg = exports.str = exports._ = exports.nil = exports._Code = exports.Name = exports.IDENTIFIER = exports._CodeOrName = void 0;
@@ -72521,9 +72521,9 @@ var require_code = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/compile/codegen/scope.js
+// ../../../server/node_modules/ajv/dist/compile/codegen/scope.js
 var require_scope = __commonJS({
-  "node_modules/ajv/dist/compile/codegen/scope.js"(exports) {
+  "../../../server/node_modules/ajv/dist/compile/codegen/scope.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.ValueScope = exports.ValueScopeName = exports.Scope = exports.varKinds = exports.UsedValueState = void 0;
@@ -72666,9 +72666,9 @@ var require_scope = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/compile/codegen/index.js
+// ../../../server/node_modules/ajv/dist/compile/codegen/index.js
 var require_codegen = __commonJS({
-  "node_modules/ajv/dist/compile/codegen/index.js"(exports) {
+  "../../../server/node_modules/ajv/dist/compile/codegen/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.or = exports.and = exports.not = exports.CodeGen = exports.operators = exports.varKinds = exports.ValueScopeName = exports.ValueScope = exports.Scope = exports.Name = exports.regexpCode = exports.stringify = exports.getProperty = exports.nil = exports.strConcat = exports.str = exports._ = void 0;
@@ -73386,9 +73386,9 @@ var require_codegen = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/compile/util.js
+// ../../../server/node_modules/ajv/dist/compile/util.js
 var require_util9 = __commonJS({
-  "node_modules/ajv/dist/compile/util.js"(exports) {
+  "../../../server/node_modules/ajv/dist/compile/util.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.checkStrictMode = exports.getErrorPath = exports.Type = exports.useFunc = exports.setEvaluated = exports.evaluatedPropsToName = exports.mergeEvaluated = exports.eachItem = exports.unescapeJsonPointer = exports.escapeJsonPointer = exports.escapeFragment = exports.unescapeFragment = exports.schemaRefOrVal = exports.schemaHasRulesButRef = exports.schemaHasRules = exports.checkUnknownRules = exports.alwaysValidSchema = exports.toHash = void 0;
@@ -73553,9 +73553,9 @@ var require_util9 = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/compile/names.js
+// ../../../server/node_modules/ajv/dist/compile/names.js
 var require_names = __commonJS({
-  "node_modules/ajv/dist/compile/names.js"(exports) {
+  "../../../server/node_modules/ajv/dist/compile/names.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -73592,9 +73592,9 @@ var require_names = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/compile/errors.js
+// ../../../server/node_modules/ajv/dist/compile/errors.js
 var require_errors2 = __commonJS({
-  "node_modules/ajv/dist/compile/errors.js"(exports) {
+  "../../../server/node_modules/ajv/dist/compile/errors.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.extendErrors = exports.resetErrorsCount = exports.reportExtraError = exports.reportError = exports.keyword$DataError = exports.keywordError = void 0;
@@ -73714,9 +73714,9 @@ var require_errors2 = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/compile/validate/boolSchema.js
+// ../../../server/node_modules/ajv/dist/compile/validate/boolSchema.js
 var require_boolSchema = __commonJS({
-  "node_modules/ajv/dist/compile/validate/boolSchema.js"(exports) {
+  "../../../server/node_modules/ajv/dist/compile/validate/boolSchema.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.boolOrEmptySchema = exports.topBoolOrEmptySchema = void 0;
@@ -73765,9 +73765,9 @@ var require_boolSchema = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/compile/rules.js
+// ../../../server/node_modules/ajv/dist/compile/rules.js
 var require_rules = __commonJS({
-  "node_modules/ajv/dist/compile/rules.js"(exports) {
+  "../../../server/node_modules/ajv/dist/compile/rules.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.getRules = exports.isJSONType = void 0;
@@ -73796,9 +73796,9 @@ var require_rules = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/compile/validate/applicability.js
+// ../../../server/node_modules/ajv/dist/compile/validate/applicability.js
 var require_applicability = __commonJS({
-  "node_modules/ajv/dist/compile/validate/applicability.js"(exports) {
+  "../../../server/node_modules/ajv/dist/compile/validate/applicability.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.shouldUseRule = exports.shouldUseGroup = exports.schemaHasRulesForType = void 0;
@@ -73819,9 +73819,9 @@ var require_applicability = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/compile/validate/dataType.js
+// ../../../server/node_modules/ajv/dist/compile/validate/dataType.js
 var require_dataType = __commonJS({
-  "node_modules/ajv/dist/compile/validate/dataType.js"(exports) {
+  "../../../server/node_modules/ajv/dist/compile/validate/dataType.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.reportTypeError = exports.checkDataTypes = exports.checkDataType = exports.coerceAndCheckDataType = exports.getJSONTypes = exports.getSchemaTypes = exports.DataType = void 0;
@@ -74003,9 +74003,9 @@ var require_dataType = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/compile/validate/defaults.js
+// ../../../server/node_modules/ajv/dist/compile/validate/defaults.js
 var require_defaults = __commonJS({
-  "node_modules/ajv/dist/compile/validate/defaults.js"(exports) {
+  "../../../server/node_modules/ajv/dist/compile/validate/defaults.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.assignDefaults = void 0;
@@ -74040,9 +74040,9 @@ var require_defaults = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/code.js
+// ../../../server/node_modules/ajv/dist/vocabularies/code.js
 var require_code2 = __commonJS({
-  "node_modules/ajv/dist/vocabularies/code.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/code.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateUnion = exports.validateArray = exports.usePattern = exports.callValidateCode = exports.schemaProperties = exports.allSchemaProperties = exports.noPropertyInData = exports.propertyInData = exports.isOwnProperty = exports.hasPropFunc = exports.reportMissingProp = exports.checkMissingProp = exports.checkReportMissingProp = void 0;
@@ -74173,9 +74173,9 @@ var require_code2 = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/compile/validate/keyword.js
+// ../../../server/node_modules/ajv/dist/compile/validate/keyword.js
 var require_keyword = __commonJS({
-  "node_modules/ajv/dist/compile/validate/keyword.js"(exports) {
+  "../../../server/node_modules/ajv/dist/compile/validate/keyword.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateKeywordUsage = exports.validSchemaType = exports.funcKeywordCode = exports.macroKeywordCode = void 0;
@@ -74291,9 +74291,9 @@ var require_keyword = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/compile/validate/subschema.js
+// ../../../server/node_modules/ajv/dist/compile/validate/subschema.js
 var require_subschema = __commonJS({
-  "node_modules/ajv/dist/compile/validate/subschema.js"(exports) {
+  "../../../server/node_modules/ajv/dist/compile/validate/subschema.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.extendSubschemaMode = exports.extendSubschemaData = exports.getSubschema = void 0;
@@ -74374,9 +74374,9 @@ var require_subschema = __commonJS({
   }
 });
 
-// node_modules/fast-deep-equal/index.js
+// ../../../server/node_modules/fast-deep-equal/index.js
 var require_fast_deep_equal = __commonJS({
-  "node_modules/fast-deep-equal/index.js"(exports, module) {
+  "../../../server/node_modules/fast-deep-equal/index.js"(exports, module) {
     "use strict";
     module.exports = function equal(a, b) {
       if (a === b) return true;
@@ -74409,9 +74409,9 @@ var require_fast_deep_equal = __commonJS({
   }
 });
 
-// node_modules/json-schema-traverse/index.js
+// ../../../server/node_modules/json-schema-traverse/index.js
 var require_json_schema_traverse = __commonJS({
-  "node_modules/json-schema-traverse/index.js"(exports, module) {
+  "../../../server/node_modules/json-schema-traverse/index.js"(exports, module) {
     "use strict";
     var traverse = module.exports = function(schema2, opts, cb) {
       if (typeof opts == "function") {
@@ -74497,9 +74497,9 @@ var require_json_schema_traverse = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/compile/resolve.js
+// ../../../server/node_modules/ajv/dist/compile/resolve.js
 var require_resolve = __commonJS({
-  "node_modules/ajv/dist/compile/resolve.js"(exports) {
+  "../../../server/node_modules/ajv/dist/compile/resolve.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.getSchemaRefs = exports.resolveUrl = exports.normalizeId = exports._getFullPath = exports.getFullPath = exports.inlineRef = void 0;
@@ -74653,9 +74653,9 @@ var require_resolve = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/compile/validate/index.js
+// ../../../server/node_modules/ajv/dist/compile/validate/index.js
 var require_validate = __commonJS({
-  "node_modules/ajv/dist/compile/validate/index.js"(exports) {
+  "../../../server/node_modules/ajv/dist/compile/validate/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.getData = exports.KeywordCxt = exports.validateFunctionCode = void 0;
@@ -75161,9 +75161,9 @@ var require_validate = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/runtime/validation_error.js
+// ../../../server/node_modules/ajv/dist/runtime/validation_error.js
 var require_validation_error = __commonJS({
-  "node_modules/ajv/dist/runtime/validation_error.js"(exports) {
+  "../../../server/node_modules/ajv/dist/runtime/validation_error.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var ValidationError = class extends Error {
@@ -75177,9 +75177,9 @@ var require_validation_error = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/compile/ref_error.js
+// ../../../server/node_modules/ajv/dist/compile/ref_error.js
 var require_ref_error = __commonJS({
-  "node_modules/ajv/dist/compile/ref_error.js"(exports) {
+  "../../../server/node_modules/ajv/dist/compile/ref_error.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var resolve_1 = require_resolve();
@@ -75194,9 +75194,9 @@ var require_ref_error = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/compile/index.js
+// ../../../server/node_modules/ajv/dist/compile/index.js
 var require_compile = __commonJS({
-  "node_modules/ajv/dist/compile/index.js"(exports) {
+  "../../../server/node_modules/ajv/dist/compile/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.resolveSchema = exports.getCompilingSchema = exports.resolveRef = exports.compileSchema = exports.SchemaEnv = void 0;
@@ -75418,9 +75418,9 @@ var require_compile = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/refs/data.json
+// ../../../server/node_modules/ajv/dist/refs/data.json
 var require_data = __commonJS({
-  "node_modules/ajv/dist/refs/data.json"(exports, module) {
+  "../../../server/node_modules/ajv/dist/refs/data.json"(exports, module) {
     module.exports = {
       $id: "https://raw.githubusercontent.com/ajv-validator/ajv/master/lib/refs/data.json#",
       description: "Meta-schema for $data reference (JSON AnySchema extension proposal)",
@@ -75437,9 +75437,9 @@ var require_data = __commonJS({
   }
 });
 
-// node_modules/fast-uri/lib/utils.js
+// ../../../server/node_modules/fast-uri/lib/utils.js
 var require_utils2 = __commonJS({
-  "node_modules/fast-uri/lib/utils.js"(exports, module) {
+  "../../../server/node_modules/fast-uri/lib/utils.js"(exports, module) {
     "use strict";
     var isUUID = RegExp.prototype.test.bind(/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/iu);
     var isIPv4 = RegExp.prototype.test.bind(/^(?:(?:25[0-5]|2[0-4]\d|1\d{2}|[1-9]\d|\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d{2}|[1-9]\d|\d)$/u);
@@ -75750,9 +75750,9 @@ var require_utils2 = __commonJS({
   }
 });
 
-// node_modules/fast-uri/lib/schemes.js
+// ../../../server/node_modules/fast-uri/lib/schemes.js
 var require_schemes = __commonJS({
-  "node_modules/fast-uri/lib/schemes.js"(exports, module) {
+  "../../../server/node_modules/fast-uri/lib/schemes.js"(exports, module) {
     "use strict";
     var { isUUID } = require_utils2();
     var URN_REG = /([\da-z][\d\-a-z]{0,31}):((?:[\w!$'()*+,\-.:;=@]|%[\da-f]{2})+)/iu;
@@ -75960,9 +75960,9 @@ var require_schemes = __commonJS({
   }
 });
 
-// node_modules/fast-uri/index.js
+// ../../../server/node_modules/fast-uri/index.js
 var require_fast_uri = __commonJS({
-  "node_modules/fast-uri/index.js"(exports, module) {
+  "../../../server/node_modules/fast-uri/index.js"(exports, module) {
     "use strict";
     var { normalizeIPv6, removeDotSegments, recomposeAuthority, normalizePercentEncoding, normalizePathEncoding, escapePreservingEscapes, reescapeHostDelimiters, isIPv4, nonSimpleDomain } = require_utils2();
     var { SCHEMES, getSchemeHandler } = require_schemes();
@@ -76272,9 +76272,9 @@ var require_fast_uri = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/runtime/uri.js
+// ../../../server/node_modules/ajv/dist/runtime/uri.js
 var require_uri = __commonJS({
-  "node_modules/ajv/dist/runtime/uri.js"(exports) {
+  "../../../server/node_modules/ajv/dist/runtime/uri.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var uri = require_fast_uri();
@@ -76283,9 +76283,9 @@ var require_uri = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/core.js
+// ../../../server/node_modules/ajv/dist/core.js
 var require_core = __commonJS({
-  "node_modules/ajv/dist/core.js"(exports) {
+  "../../../server/node_modules/ajv/dist/core.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.CodeGen = exports.Name = exports.nil = exports.stringify = exports.str = exports._ = exports.KeywordCxt = void 0;
@@ -76894,9 +76894,9 @@ var require_core = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/core/id.js
+// ../../../server/node_modules/ajv/dist/vocabularies/core/id.js
 var require_id = __commonJS({
-  "node_modules/ajv/dist/vocabularies/core/id.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/core/id.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var def = {
@@ -76909,9 +76909,9 @@ var require_id = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/core/ref.js
+// ../../../server/node_modules/ajv/dist/vocabularies/core/ref.js
 var require_ref = __commonJS({
-  "node_modules/ajv/dist/vocabularies/core/ref.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/core/ref.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.callRef = exports.getValidate = void 0;
@@ -77031,9 +77031,9 @@ var require_ref = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/core/index.js
+// ../../../server/node_modules/ajv/dist/vocabularies/core/index.js
 var require_core2 = __commonJS({
-  "node_modules/ajv/dist/vocabularies/core/index.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/core/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var id_1 = require_id();
@@ -77052,9 +77052,9 @@ var require_core2 = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/validation/limitNumber.js
+// ../../../server/node_modules/ajv/dist/vocabularies/validation/limitNumber.js
 var require_limitNumber = __commonJS({
-  "node_modules/ajv/dist/vocabularies/validation/limitNumber.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/validation/limitNumber.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -77084,9 +77084,9 @@ var require_limitNumber = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/validation/multipleOf.js
+// ../../../server/node_modules/ajv/dist/vocabularies/validation/multipleOf.js
 var require_multipleOf = __commonJS({
-  "node_modules/ajv/dist/vocabularies/validation/multipleOf.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/validation/multipleOf.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -77112,9 +77112,9 @@ var require_multipleOf = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/runtime/ucs2length.js
+// ../../../server/node_modules/ajv/dist/runtime/ucs2length.js
 var require_ucs2length = __commonJS({
-  "node_modules/ajv/dist/runtime/ucs2length.js"(exports) {
+  "../../../server/node_modules/ajv/dist/runtime/ucs2length.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     function ucs2length(str8) {
@@ -77138,9 +77138,9 @@ var require_ucs2length = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/validation/limitLength.js
+// ../../../server/node_modules/ajv/dist/vocabularies/validation/limitLength.js
 var require_limitLength = __commonJS({
-  "node_modules/ajv/dist/vocabularies/validation/limitLength.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/validation/limitLength.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -77170,9 +77170,9 @@ var require_limitLength = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/validation/pattern.js
+// ../../../server/node_modules/ajv/dist/vocabularies/validation/pattern.js
 var require_pattern = __commonJS({
-  "node_modules/ajv/dist/vocabularies/validation/pattern.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/validation/pattern.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -77207,9 +77207,9 @@ var require_pattern = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/validation/limitProperties.js
+// ../../../server/node_modules/ajv/dist/vocabularies/validation/limitProperties.js
 var require_limitProperties = __commonJS({
-  "node_modules/ajv/dist/vocabularies/validation/limitProperties.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/validation/limitProperties.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -77236,9 +77236,9 @@ var require_limitProperties = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/validation/required.js
+// ../../../server/node_modules/ajv/dist/vocabularies/validation/required.js
 var require_required = __commonJS({
-  "node_modules/ajv/dist/vocabularies/validation/required.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/validation/required.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -77318,9 +77318,9 @@ var require_required = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/validation/limitItems.js
+// ../../../server/node_modules/ajv/dist/vocabularies/validation/limitItems.js
 var require_limitItems = __commonJS({
-  "node_modules/ajv/dist/vocabularies/validation/limitItems.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/validation/limitItems.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -77347,9 +77347,9 @@ var require_limitItems = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/runtime/equal.js
+// ../../../server/node_modules/ajv/dist/runtime/equal.js
 var require_equal = __commonJS({
-  "node_modules/ajv/dist/runtime/equal.js"(exports) {
+  "../../../server/node_modules/ajv/dist/runtime/equal.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var equal = require_fast_deep_equal();
@@ -77358,9 +77358,9 @@ var require_equal = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/validation/uniqueItems.js
+// ../../../server/node_modules/ajv/dist/vocabularies/validation/uniqueItems.js
 var require_uniqueItems = __commonJS({
-  "node_modules/ajv/dist/vocabularies/validation/uniqueItems.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/validation/uniqueItems.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var dataType_1 = require_dataType();
@@ -77425,9 +77425,9 @@ var require_uniqueItems = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/validation/const.js
+// ../../../server/node_modules/ajv/dist/vocabularies/validation/const.js
 var require_const = __commonJS({
-  "node_modules/ajv/dist/vocabularies/validation/const.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/validation/const.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -77454,9 +77454,9 @@ var require_const = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/validation/enum.js
+// ../../../server/node_modules/ajv/dist/vocabularies/validation/enum.js
 var require_enum = __commonJS({
-  "node_modules/ajv/dist/vocabularies/validation/enum.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/validation/enum.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -77503,9 +77503,9 @@ var require_enum = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/validation/index.js
+// ../../../server/node_modules/ajv/dist/vocabularies/validation/index.js
 var require_validation2 = __commonJS({
-  "node_modules/ajv/dist/vocabularies/validation/index.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/validation/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var limitNumber_1 = require_limitNumber();
@@ -77541,9 +77541,9 @@ var require_validation2 = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/applicator/additionalItems.js
+// ../../../server/node_modules/ajv/dist/vocabularies/applicator/additionalItems.js
 var require_additionalItems = __commonJS({
-  "node_modules/ajv/dist/vocabularies/applicator/additionalItems.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/applicator/additionalItems.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateAdditionalItems = void 0;
@@ -77594,9 +77594,9 @@ var require_additionalItems = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/applicator/items.js
+// ../../../server/node_modules/ajv/dist/vocabularies/applicator/items.js
 var require_items = __commonJS({
-  "node_modules/ajv/dist/vocabularies/applicator/items.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/applicator/items.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateTuple = void 0;
@@ -77651,9 +77651,9 @@ var require_items = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/applicator/prefixItems.js
+// ../../../server/node_modules/ajv/dist/vocabularies/applicator/prefixItems.js
 var require_prefixItems = __commonJS({
-  "node_modules/ajv/dist/vocabularies/applicator/prefixItems.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/applicator/prefixItems.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var items_1 = require_items();
@@ -77668,9 +77668,9 @@ var require_prefixItems = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/applicator/items2020.js
+// ../../../server/node_modules/ajv/dist/vocabularies/applicator/items2020.js
 var require_items2020 = __commonJS({
-  "node_modules/ajv/dist/vocabularies/applicator/items2020.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/applicator/items2020.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -77703,9 +77703,9 @@ var require_items2020 = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/applicator/contains.js
+// ../../../server/node_modules/ajv/dist/vocabularies/applicator/contains.js
 var require_contains = __commonJS({
-  "node_modules/ajv/dist/vocabularies/applicator/contains.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/applicator/contains.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -77797,9 +77797,9 @@ var require_contains = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/applicator/dependencies.js
+// ../../../server/node_modules/ajv/dist/vocabularies/applicator/dependencies.js
 var require_dependencies = __commonJS({
-  "node_modules/ajv/dist/vocabularies/applicator/dependencies.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/applicator/dependencies.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateSchemaDeps = exports.validatePropertyDeps = exports.error = void 0;
@@ -77891,9 +77891,9 @@ var require_dependencies = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/applicator/propertyNames.js
+// ../../../server/node_modules/ajv/dist/vocabularies/applicator/propertyNames.js
 var require_propertyNames = __commonJS({
-  "node_modules/ajv/dist/vocabularies/applicator/propertyNames.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/applicator/propertyNames.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -77934,9 +77934,9 @@ var require_propertyNames = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/applicator/additionalProperties.js
+// ../../../server/node_modules/ajv/dist/vocabularies/applicator/additionalProperties.js
 var require_additionalProperties = __commonJS({
-  "node_modules/ajv/dist/vocabularies/applicator/additionalProperties.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/applicator/additionalProperties.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -78040,9 +78040,9 @@ var require_additionalProperties = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/applicator/properties.js
+// ../../../server/node_modules/ajv/dist/vocabularies/applicator/properties.js
 var require_properties = __commonJS({
-  "node_modules/ajv/dist/vocabularies/applicator/properties.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/applicator/properties.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var validate_1 = require_validate();
@@ -78098,9 +78098,9 @@ var require_properties = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/applicator/patternProperties.js
+// ../../../server/node_modules/ajv/dist/vocabularies/applicator/patternProperties.js
 var require_patternProperties = __commonJS({
-  "node_modules/ajv/dist/vocabularies/applicator/patternProperties.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/applicator/patternProperties.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -78172,9 +78172,9 @@ var require_patternProperties = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/applicator/not.js
+// ../../../server/node_modules/ajv/dist/vocabularies/applicator/not.js
 var require_not = __commonJS({
-  "node_modules/ajv/dist/vocabularies/applicator/not.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/applicator/not.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var util_1 = require_util9();
@@ -78203,9 +78203,9 @@ var require_not = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/applicator/anyOf.js
+// ../../../server/node_modules/ajv/dist/vocabularies/applicator/anyOf.js
 var require_anyOf = __commonJS({
-  "node_modules/ajv/dist/vocabularies/applicator/anyOf.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/applicator/anyOf.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -78220,9 +78220,9 @@ var require_anyOf = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/applicator/oneOf.js
+// ../../../server/node_modules/ajv/dist/vocabularies/applicator/oneOf.js
 var require_oneOf = __commonJS({
-  "node_modules/ajv/dist/vocabularies/applicator/oneOf.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/applicator/oneOf.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -78278,9 +78278,9 @@ var require_oneOf = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/applicator/allOf.js
+// ../../../server/node_modules/ajv/dist/vocabularies/applicator/allOf.js
 var require_allOf = __commonJS({
-  "node_modules/ajv/dist/vocabularies/applicator/allOf.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/applicator/allOf.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var util_1 = require_util9();
@@ -78305,9 +78305,9 @@ var require_allOf = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/applicator/if.js
+// ../../../server/node_modules/ajv/dist/vocabularies/applicator/if.js
 var require_if = __commonJS({
-  "node_modules/ajv/dist/vocabularies/applicator/if.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/applicator/if.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -78374,9 +78374,9 @@ var require_if = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/applicator/thenElse.js
+// ../../../server/node_modules/ajv/dist/vocabularies/applicator/thenElse.js
 var require_thenElse = __commonJS({
-  "node_modules/ajv/dist/vocabularies/applicator/thenElse.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/applicator/thenElse.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var util_1 = require_util9();
@@ -78392,9 +78392,9 @@ var require_thenElse = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/applicator/index.js
+// ../../../server/node_modules/ajv/dist/vocabularies/applicator/index.js
 var require_applicator = __commonJS({
-  "node_modules/ajv/dist/vocabularies/applicator/index.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/applicator/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var additionalItems_1 = require_additionalItems();
@@ -78440,9 +78440,9 @@ var require_applicator = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/format/format.js
+// ../../../server/node_modules/ajv/dist/vocabularies/format/format.js
 var require_format = __commonJS({
-  "node_modules/ajv/dist/vocabularies/format/format.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/format/format.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -78530,9 +78530,9 @@ var require_format = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/format/index.js
+// ../../../server/node_modules/ajv/dist/vocabularies/format/index.js
 var require_format2 = __commonJS({
-  "node_modules/ajv/dist/vocabularies/format/index.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/format/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var format_1 = require_format();
@@ -78541,9 +78541,9 @@ var require_format2 = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/metadata.js
+// ../../../server/node_modules/ajv/dist/vocabularies/metadata.js
 var require_metadata = __commonJS({
-  "node_modules/ajv/dist/vocabularies/metadata.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/metadata.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.contentVocabulary = exports.metadataVocabulary = void 0;
@@ -78564,9 +78564,9 @@ var require_metadata = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/draft7.js
+// ../../../server/node_modules/ajv/dist/vocabularies/draft7.js
 var require_draft7 = __commonJS({
-  "node_modules/ajv/dist/vocabularies/draft7.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/draft7.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var core_1 = require_core2();
@@ -78586,9 +78586,9 @@ var require_draft7 = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/discriminator/types.js
+// ../../../server/node_modules/ajv/dist/vocabularies/discriminator/types.js
 var require_types = __commonJS({
-  "node_modules/ajv/dist/vocabularies/discriminator/types.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/discriminator/types.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.DiscrError = void 0;
@@ -78600,9 +78600,9 @@ var require_types = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/vocabularies/discriminator/index.js
+// ../../../server/node_modules/ajv/dist/vocabularies/discriminator/index.js
 var require_discriminator = __commonJS({
-  "node_modules/ajv/dist/vocabularies/discriminator/index.js"(exports) {
+  "../../../server/node_modules/ajv/dist/vocabularies/discriminator/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -78705,9 +78705,9 @@ var require_discriminator = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/refs/json-schema-draft-07.json
+// ../../../server/node_modules/ajv/dist/refs/json-schema-draft-07.json
 var require_json_schema_draft_07 = __commonJS({
-  "node_modules/ajv/dist/refs/json-schema-draft-07.json"(exports, module) {
+  "../../../server/node_modules/ajv/dist/refs/json-schema-draft-07.json"(exports, module) {
     module.exports = {
       $schema: "http://json-schema.org/draft-07/schema#",
       $id: "http://json-schema.org/draft-07/schema#",
@@ -78862,9 +78862,9 @@ var require_json_schema_draft_07 = __commonJS({
   }
 });
 
-// node_modules/ajv/dist/ajv.js
+// ../../../server/node_modules/ajv/dist/ajv.js
 var require_ajv = __commonJS({
-  "node_modules/ajv/dist/ajv.js"(exports, module) {
+  "../../../server/node_modules/ajv/dist/ajv.js"(exports, module) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.MissingRefError = exports.ValidationError = exports.CodeGen = exports.Name = exports.nil = exports.stringify = exports.str = exports._ = exports.KeywordCxt = exports.Ajv = void 0;
@@ -78932,9 +78932,9 @@ var require_ajv = __commonJS({
   }
 });
 
-// node_modules/ajv-formats/dist/formats.js
+// ../../../server/node_modules/ajv-formats/dist/formats.js
 var require_formats = __commonJS({
-  "node_modules/ajv-formats/dist/formats.js"(exports) {
+  "../../../server/node_modules/ajv-formats/dist/formats.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.formatNames = exports.fastFormats = exports.fullFormats = void 0;
@@ -79135,9 +79135,9 @@ var require_formats = __commonJS({
   }
 });
 
-// node_modules/ajv-formats/dist/limit.js
+// ../../../server/node_modules/ajv-formats/dist/limit.js
 var require_limit = __commonJS({
-  "node_modules/ajv-formats/dist/limit.js"(exports) {
+  "../../../server/node_modules/ajv-formats/dist/limit.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.formatLimitDefinition = void 0;
@@ -79207,9 +79207,9 @@ var require_limit = __commonJS({
   }
 });
 
-// node_modules/ajv-formats/dist/index.js
+// ../../../server/node_modules/ajv-formats/dist/index.js
 var require_dist3 = __commonJS({
-  "node_modules/ajv-formats/dist/index.js"(exports, module) {
+  "../../../server/node_modules/ajv-formats/dist/index.js"(exports, module) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var formats_1 = require_formats();
@@ -79249,7 +79249,7 @@ var require_dist3 = __commonJS({
   }
 });
 
-// node_modules/openai/internal/tslib.mjs
+// ../../../server/node_modules/openai/internal/tslib.mjs
 function __classPrivateFieldSet(receiver, state, value2, kind, f3) {
   if (kind === "m")
     throw new TypeError("Private method is not writable");
@@ -79267,14 +79267,14 @@ function __classPrivateFieldGet(receiver, state, kind, f3) {
   return kind === "m" ? f3 : kind === "a" ? f3.call(receiver) : f3 ? f3.value : state.get(receiver);
 }
 var init_tslib = __esm({
-  "node_modules/openai/internal/tslib.mjs"() {
+  "../../../server/node_modules/openai/internal/tslib.mjs"() {
   }
 });
 
-// node_modules/openai/internal/utils/uuid.mjs
+// ../../../server/node_modules/openai/internal/utils/uuid.mjs
 var uuid4;
 var init_uuid = __esm({
-  "node_modules/openai/internal/utils/uuid.mjs"() {
+  "../../../server/node_modules/openai/internal/utils/uuid.mjs"() {
     uuid4 = function() {
       const { crypto: crypto2 } = globalThis;
       if (crypto2?.randomUUID) {
@@ -79288,7 +79288,7 @@ var init_uuid = __esm({
   }
 });
 
-// node_modules/openai/internal/errors.mjs
+// ../../../server/node_modules/openai/internal/errors.mjs
 function isAbortError2(err4) {
   return typeof err4 === "object" && err4 !== null && // Spec-compliant fetch implementations
   ("name" in err4 && err4.name === "AbortError" || // Expo fetch
@@ -79296,7 +79296,7 @@ function isAbortError2(err4) {
 }
 var castToError;
 var init_errors = __esm({
-  "node_modules/openai/internal/errors.mjs"() {
+  "../../../server/node_modules/openai/internal/errors.mjs"() {
     castToError = (err4) => {
       if (err4 instanceof Error)
         return err4;
@@ -79324,10 +79324,10 @@ var init_errors = __esm({
   }
 });
 
-// node_modules/openai/core/error.mjs
+// ../../../server/node_modules/openai/core/error.mjs
 var OpenAIError, APIError2, APIUserAbortError2, APIConnectionError2, APIConnectionTimeoutError2, BadRequestError2, AuthenticationError2, PermissionDeniedError2, NotFoundError2, ConflictError2, UnprocessableEntityError2, RateLimitError2, InternalServerError2, LengthFinishReasonError, ContentFilterFinishReasonError, InvalidWebhookSignatureError, OAuthError, SubjectTokenProviderError;
 var init_error = __esm({
-  "node_modules/openai/core/error.mjs"() {
+  "../../../server/node_modules/openai/core/error.mjs"() {
     init_errors();
     OpenAIError = class extends Error {
     };
@@ -79464,7 +79464,7 @@ var init_error = __esm({
   }
 });
 
-// node_modules/openai/internal/utils/values.mjs
+// ../../../server/node_modules/openai/internal/utils/values.mjs
 function maybeObj(x2) {
   if (typeof x2 !== "object") {
     return {};
@@ -79486,7 +79486,7 @@ function isObj(obj2) {
 }
 var startsWithSchemeRegexp, isAbsoluteURL, isArray, isReadonlyArray, validatePositiveInteger, safeJSON;
 var init_values = __esm({
-  "node_modules/openai/internal/utils/values.mjs"() {
+  "../../../server/node_modules/openai/internal/utils/values.mjs"() {
     init_error();
     startsWithSchemeRegexp = /^[a-z][a-z0-9+.-]*:/i;
     isAbsoluteURL = (url) => {
@@ -79513,23 +79513,23 @@ var init_values = __esm({
   }
 });
 
-// node_modules/openai/internal/utils/sleep.mjs
+// ../../../server/node_modules/openai/internal/utils/sleep.mjs
 var sleep5;
 var init_sleep = __esm({
-  "node_modules/openai/internal/utils/sleep.mjs"() {
+  "../../../server/node_modules/openai/internal/utils/sleep.mjs"() {
     sleep5 = (ms) => new Promise((resolve20) => setTimeout(resolve20, ms));
   }
 });
 
-// node_modules/openai/version.mjs
+// ../../../server/node_modules/openai/version.mjs
 var VERSION;
 var init_version = __esm({
-  "node_modules/openai/version.mjs"() {
+  "../../../server/node_modules/openai/version.mjs"() {
     VERSION = "6.49.0";
   }
 });
 
-// node_modules/openai/internal/detect-platform.mjs
+// ../../../server/node_modules/openai/internal/detect-platform.mjs
 function getDetectedPlatform() {
   if (typeof Deno !== "undefined" && Deno.build != null) {
     return "deno";
@@ -79567,7 +79567,7 @@ function getBrowserInfo() {
 }
 var isRunningInBrowser, getPlatformProperties, normalizeArch, normalizePlatform, _platformHeaders, getPlatformHeaders;
 var init_detect_platform = __esm({
-  "node_modules/openai/internal/detect-platform.mjs"() {
+  "../../../server/node_modules/openai/internal/detect-platform.mjs"() {
     init_version();
     isRunningInBrowser = () => {
       return (
@@ -79668,7 +79668,7 @@ var init_detect_platform = __esm({
   }
 });
 
-// node_modules/openai/internal/shims.mjs
+// ../../../server/node_modules/openai/internal/shims.mjs
 function getDefaultFetch() {
   if (typeof fetch !== "undefined") {
     return fetch;
@@ -79740,14 +79740,14 @@ async function CancelReadableStream(stream) {
   await cancelPromise;
 }
 var init_shims = __esm({
-  "node_modules/openai/internal/shims.mjs"() {
+  "../../../server/node_modules/openai/internal/shims.mjs"() {
   }
 });
 
-// node_modules/openai/internal/request-options.mjs
+// ../../../server/node_modules/openai/internal/request-options.mjs
 var FallbackEncoder;
 var init_request_options = __esm({
-  "node_modules/openai/internal/request-options.mjs"() {
+  "../../../server/node_modules/openai/internal/request-options.mjs"() {
     FallbackEncoder = ({ headers: headers2, body }) => {
       return {
         bodyHeaders: {
@@ -79759,10 +79759,10 @@ var init_request_options = __esm({
   }
 });
 
-// node_modules/openai/internal/qs/formats.mjs
+// ../../../server/node_modules/openai/internal/qs/formats.mjs
 var default_format, default_formatter, formatters, RFC1738;
 var init_formats = __esm({
-  "node_modules/openai/internal/qs/formats.mjs"() {
+  "../../../server/node_modules/openai/internal/qs/formats.mjs"() {
     default_format = "RFC3986";
     default_formatter = (v) => String(v);
     formatters = {
@@ -79773,7 +79773,7 @@ var init_formats = __esm({
   }
 });
 
-// node_modules/openai/internal/qs/utils.mjs
+// ../../../server/node_modules/openai/internal/qs/utils.mjs
 function is_buffer(obj2) {
   if (!obj2 || typeof obj2 !== "object") {
     return false;
@@ -79792,7 +79792,7 @@ function maybe_map(val, fn) {
 }
 var has, hex_table, limit, encode;
 var init_utils = __esm({
-  "node_modules/openai/internal/qs/utils.mjs"() {
+  "../../../server/node_modules/openai/internal/qs/utils.mjs"() {
     init_formats();
     init_values();
     has = (obj2, key) => (has = Object.hasOwn ?? Function.prototype.call.bind(Object.prototype.hasOwnProperty), has(obj2, key));
@@ -79859,7 +79859,7 @@ var init_utils = __esm({
   }
 });
 
-// node_modules/openai/internal/qs/stringify.mjs
+// ../../../server/node_modules/openai/internal/qs/stringify.mjs
 function is_non_nullish_primitive(v) {
   return typeof v === "string" || typeof v === "number" || typeof v === "boolean" || typeof v === "symbol" || typeof v === "bigint";
 }
@@ -80099,7 +80099,7 @@ function stringify(object8, opts = {}) {
 }
 var array_prefix_generators, push_to_array, toISOString, defaults, sentinel;
 var init_stringify = __esm({
-  "node_modules/openai/internal/qs/stringify.mjs"() {
+  "../../../server/node_modules/openai/internal/qs/stringify.mjs"() {
     init_utils();
     init_formats();
     init_values();
@@ -80144,17 +80144,17 @@ var init_stringify = __esm({
   }
 });
 
-// node_modules/openai/internal/utils/query.mjs
+// ../../../server/node_modules/openai/internal/utils/query.mjs
 function stringifyQuery(query2) {
   return stringify(query2, { arrayFormat: "brackets" });
 }
 var init_query = __esm({
-  "node_modules/openai/internal/utils/query.mjs"() {
+  "../../../server/node_modules/openai/internal/utils/query.mjs"() {
     init_stringify();
   }
 });
 
-// node_modules/openai/internal/utils/bytes.mjs
+// ../../../server/node_modules/openai/internal/utils/bytes.mjs
 function concatBytes(buffers) {
   let length = 0;
   for (const buffer of buffers) {
@@ -80178,11 +80178,11 @@ function decodeUTF8(bytes) {
 }
 var encodeUTF8_, decodeUTF8_;
 var init_bytes = __esm({
-  "node_modules/openai/internal/utils/bytes.mjs"() {
+  "../../../server/node_modules/openai/internal/utils/bytes.mjs"() {
   }
 });
 
-// node_modules/openai/internal/decoders/line.mjs
+// ../../../server/node_modules/openai/internal/decoders/line.mjs
 function findNewlineIndex(buffer, startIndex) {
   const newline = 10;
   const carriage = 13;
@@ -80214,7 +80214,7 @@ function findDoubleNewlineIndex(buffer) {
 }
 var _LineDecoder_buffer, _LineDecoder_carriageReturnIndex, LineDecoder;
 var init_line = __esm({
-  "node_modules/openai/internal/decoders/line.mjs"() {
+  "../../../server/node_modules/openai/internal/decoders/line.mjs"() {
     init_tslib();
     init_bytes();
     LineDecoder = class {
@@ -80264,7 +80264,7 @@ var init_line = __esm({
   }
 });
 
-// node_modules/openai/internal/utils/log.mjs
+// ../../../server/node_modules/openai/internal/utils/log.mjs
 function noop2() {
 }
 function makeLogFn(fnLevel, logger, logLevel) {
@@ -80295,7 +80295,7 @@ function loggerFor(client) {
 }
 var levelNumbers, parseLogLevel, noopLogger, cachedLoggers, formatRequestDetails;
 var init_log = __esm({
-  "node_modules/openai/internal/utils/log.mjs"() {
+  "../../../server/node_modules/openai/internal/utils/log.mjs"() {
     init_values();
     levelNumbers = {
       off: 0,
@@ -80343,7 +80343,7 @@ var init_log = __esm({
   }
 });
 
-// node_modules/openai/core/streaming.mjs
+// ../../../server/node_modules/openai/core/streaming.mjs
 async function* _iterSSEMessages(response, controller) {
   if (!response.body) {
     controller.abort();
@@ -80398,7 +80398,7 @@ function partition(str8, delimiter2) {
 }
 var _Stream_client, Stream4, SSEDecoder;
 var init_streaming = __esm({
-  "node_modules/openai/core/streaming.mjs"() {
+  "../../../server/node_modules/openai/core/streaming.mjs"() {
     init_tslib();
     init_error();
     init_shims();
@@ -80646,7 +80646,7 @@ var init_streaming = __esm({
   }
 });
 
-// node_modules/openai/internal/parse.mjs
+// ../../../server/node_modules/openai/internal/parse.mjs
 async function defaultParseResponse(client, props) {
   const { response, requestLogID, retryOfRequestLogID, startTime } = props;
   const body = await (async () => {
@@ -80696,16 +80696,16 @@ function addRequestID(value2, response) {
   });
 }
 var init_parse = __esm({
-  "node_modules/openai/internal/parse.mjs"() {
+  "../../../server/node_modules/openai/internal/parse.mjs"() {
     init_streaming();
     init_log();
   }
 });
 
-// node_modules/openai/core/api-promise.mjs
+// ../../../server/node_modules/openai/core/api-promise.mjs
 var _APIPromise_client, APIPromise2;
 var init_api_promise = __esm({
-  "node_modules/openai/core/api-promise.mjs"() {
+  "../../../server/node_modules/openai/core/api-promise.mjs"() {
     init_tslib();
     init_parse();
     APIPromise2 = class _APIPromise extends Promise {
@@ -80771,10 +80771,10 @@ var init_api_promise = __esm({
   }
 });
 
-// node_modules/openai/core/pagination.mjs
+// ../../../server/node_modules/openai/core/pagination.mjs
 var _AbstractPage_client, AbstractPage, PagePromise, Page, CursorPage, ConversationCursorPage, NextCursorPage;
 var init_pagination = __esm({
-  "node_modules/openai/core/pagination.mjs"() {
+  "../../../server/node_modules/openai/core/pagination.mjs"() {
     init_tslib();
     init_error();
     init_parse();
@@ -80941,10 +80941,10 @@ var init_pagination = __esm({
   }
 });
 
-// node_modules/openai/auth/workload-identity-auth.mjs
+// ../../../server/node_modules/openai/auth/workload-identity-auth.mjs
 var SUBJECT_TOKEN_TYPES, TOKEN_EXCHANGE_GRANT_TYPE, WorkloadIdentityAuth;
 var init_workload_identity_auth = __esm({
-  "node_modules/openai/auth/workload-identity-auth.mjs"() {
+  "../../../server/node_modules/openai/auth/workload-identity-auth.mjs"() {
     init_shims();
     init_error();
     SUBJECT_TOKEN_TYPES = {
@@ -81040,7 +81040,7 @@ var init_workload_identity_auth = __esm({
   }
 });
 
-// node_modules/openai/internal/headers.mjs
+// ../../../server/node_modules/openai/internal/headers.mjs
 function* iterateHeaders(headers2) {
   if (!headers2)
     return;
@@ -81081,7 +81081,7 @@ function* iterateHeaders(headers2) {
 }
 var brand_privateNullableHeaders, httpTokenHeaderName, buildHeaders;
 var init_headers2 = __esm({
-  "node_modules/openai/internal/headers.mjs"() {
+  "../../../server/node_modules/openai/internal/headers.mjs"() {
     init_values();
     brand_privateNullableHeaders = /* @__PURE__ */ Symbol("brand.privateNullableHeaders");
     httpTokenHeaderName = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
@@ -81113,7 +81113,7 @@ var init_headers2 = __esm({
   }
 });
 
-// node_modules/openai/internal/uploads.mjs
+// ../../../server/node_modules/openai/internal/uploads.mjs
 function toStreamingFile(data, name2, options) {
   if (!name2) {
     throw new TypeError("toStreamingFile requires a non-empty file name");
@@ -81254,7 +81254,7 @@ function escapeHeaderValue(value2) {
 }
 var brand_privateStreamingFile, checkFileSupport, isAsyncIterable, maybeMultipartFormRequestOptions, multipartFormRequestOptions, supportsFormDataMap, createForm, isNamedBlob, isReadableStream, isStreamingFile, isUploadable, hasStreamingUploadableValue, hasUploadableValue, createStreamingFormRequestOptions, addFormValue;
 var init_uploads = __esm({
-  "node_modules/openai/internal/uploads.mjs"() {
+  "../../../server/node_modules/openai/internal/uploads.mjs"() {
     init_headers2();
     init_shims();
     init_bytes();
@@ -81354,7 +81354,7 @@ var init_uploads = __esm({
   }
 });
 
-// node_modules/openai/internal/to-file.mjs
+// ../../../server/node_modules/openai/internal/to-file.mjs
 async function toFile(value2, name2, options) {
   checkFileSupport();
   value2 = await value2;
@@ -81404,7 +81404,7 @@ function propsForError(value2) {
 }
 var isBlobLike, isFileLike, isResponseLike;
 var init_to_file = __esm({
-  "node_modules/openai/internal/to-file.mjs"() {
+  "../../../server/node_modules/openai/internal/to-file.mjs"() {
     init_uploads();
     init_uploads();
     isBlobLike = (value2) => value2 != null && typeof value2 === "object" && typeof value2.size === "number" && typeof value2.type === "string" && typeof value2.text === "function" && typeof value2.slice === "function" && typeof value2.arrayBuffer === "function";
@@ -81413,18 +81413,18 @@ var init_to_file = __esm({
   }
 });
 
-// node_modules/openai/core/uploads.mjs
+// ../../../server/node_modules/openai/core/uploads.mjs
 var init_uploads2 = __esm({
-  "node_modules/openai/core/uploads.mjs"() {
+  "../../../server/node_modules/openai/core/uploads.mjs"() {
     init_uploads();
     init_to_file();
   }
 });
 
-// node_modules/openai/core/resource.mjs
+// ../../../server/node_modules/openai/core/resource.mjs
 var APIResource;
 var init_resource = __esm({
-  "node_modules/openai/core/resource.mjs"() {
+  "../../../server/node_modules/openai/core/resource.mjs"() {
     APIResource = class {
       constructor(client) {
         this._client = client;
@@ -81433,13 +81433,13 @@ var init_resource = __esm({
   }
 });
 
-// node_modules/openai/internal/utils/path.mjs
+// ../../../server/node_modules/openai/internal/utils/path.mjs
 function encodeURIPath(str8) {
   return str8.replace(/[^A-Za-z0-9\-._~!$&'()*+,;=:@]+/g, encodeURIComponent);
 }
 var EMPTY, createPathTagFunction, path7;
 var init_path = __esm({
-  "node_modules/openai/internal/utils/path.mjs"() {
+  "../../../server/node_modules/openai/internal/utils/path.mjs"() {
     init_error();
     EMPTY = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.create(null));
     createPathTagFunction = (pathEncoder = encodeURIPath) => function path48(statics, ...params) {
@@ -81494,10 +81494,10 @@ ${underline}`);
   }
 });
 
-// node_modules/openai/resources/chat/completions/messages.mjs
+// ../../../server/node_modules/openai/resources/chat/completions/messages.mjs
 var Messages;
 var init_messages = __esm({
-  "node_modules/openai/resources/chat/completions/messages.mjs"() {
+  "../../../server/node_modules/openai/resources/chat/completions/messages.mjs"() {
     init_resource();
     init_pagination();
     init_path();
@@ -81523,14 +81523,14 @@ var init_messages = __esm({
   }
 });
 
-// node_modules/openai/error.mjs
+// ../../../server/node_modules/openai/error.mjs
 var init_error2 = __esm({
-  "node_modules/openai/error.mjs"() {
+  "../../../server/node_modules/openai/error.mjs"() {
     init_error();
   }
 });
 
-// node_modules/openai/lib/parser.mjs
+// ../../../server/node_modules/openai/lib/parser.mjs
 function isChatCompletionFunctionTool(tool2) {
   return tool2 !== void 0 && "function" in tool2 && tool2.function !== void 0;
 }
@@ -81637,15 +81637,15 @@ function validateInputTools(tools) {
   }
 }
 var init_parser = __esm({
-  "node_modules/openai/lib/parser.mjs"() {
+  "../../../server/node_modules/openai/lib/parser.mjs"() {
     init_error2();
   }
 });
 
-// node_modules/openai/lib/chatCompletionUtils.mjs
+// ../../../server/node_modules/openai/lib/chatCompletionUtils.mjs
 var isAssistantMessage, isToolMessage;
 var init_chatCompletionUtils = __esm({
-  "node_modules/openai/lib/chatCompletionUtils.mjs"() {
+  "../../../server/node_modules/openai/lib/chatCompletionUtils.mjs"() {
     isAssistantMessage = (message) => {
       return message?.role === "assistant";
     };
@@ -81655,10 +81655,10 @@ var init_chatCompletionUtils = __esm({
   }
 });
 
-// node_modules/openai/lib/EventStream.mjs
+// ../../../server/node_modules/openai/lib/EventStream.mjs
 var _EventStream_instances, _EventStream_connectedPromise, _EventStream_resolveConnectedPromise, _EventStream_rejectConnectedPromise, _EventStream_endPromise, _EventStream_resolveEndPromise, _EventStream_rejectEndPromise, _EventStream_listeners, _EventStream_abortListeners, _EventStream_ended, _EventStream_errored, _EventStream_aborted, _EventStream_catchingPromiseCreated, _EventStream_removeAbortListeners, _EventStream_handleError, EventStream;
 var init_EventStream = __esm({
-  "node_modules/openai/lib/EventStream.mjs"() {
+  "../../../server/node_modules/openai/lib/EventStream.mjs"() {
     init_tslib();
     init_error2();
     EventStream = class {
@@ -81956,16 +81956,16 @@ var init_EventStream = __esm({
   }
 });
 
-// node_modules/openai/lib/RunnableFunction.mjs
+// ../../../server/node_modules/openai/lib/RunnableFunction.mjs
 function isRunnableFunctionWithParse(fn) {
   return typeof fn.parse === "function";
 }
 var init_RunnableFunction = __esm({
-  "node_modules/openai/lib/RunnableFunction.mjs"() {
+  "../../../server/node_modules/openai/lib/RunnableFunction.mjs"() {
   }
 });
 
-// node_modules/openai/lib/AbstractChatCompletionRunner.mjs
+// ../../../server/node_modules/openai/lib/AbstractChatCompletionRunner.mjs
 function normalizeToolCallIds(chatCompletion) {
   for (const choice2 of chatCompletion.choices) {
     for (const toolCall of choice2.message.tool_calls ?? []) {
@@ -82015,7 +82015,7 @@ function toRequestMessage(message) {
 }
 var _AbstractChatCompletionRunner_instances, _AbstractChatCompletionRunner_getFinalContent, _AbstractChatCompletionRunner_getFinalMessage, _AbstractChatCompletionRunner_getFinalFunctionToolCall, _AbstractChatCompletionRunner_getFinalFunctionToolCallResult, _AbstractChatCompletionRunner_calculateTotalUsage, _AbstractChatCompletionRunner_validateParams, _AbstractChatCompletionRunner_stringifyFunctionCallResult, DEFAULT_MAX_CHAT_COMPLETIONS, AbstractChatCompletionRunner;
 var init_AbstractChatCompletionRunner = __esm({
-  "node_modules/openai/lib/AbstractChatCompletionRunner.mjs"() {
+  "../../../server/node_modules/openai/lib/AbstractChatCompletionRunner.mjs"() {
     init_tslib();
     init_error2();
     init_uuid();
@@ -82312,10 +82312,10 @@ var init_AbstractChatCompletionRunner = __esm({
   }
 });
 
-// node_modules/openai/lib/ChatCompletionRunner.mjs
+// ../../../server/node_modules/openai/lib/ChatCompletionRunner.mjs
 var ChatCompletionRunner;
 var init_ChatCompletionRunner = __esm({
-  "node_modules/openai/lib/ChatCompletionRunner.mjs"() {
+  "../../../server/node_modules/openai/lib/ChatCompletionRunner.mjs"() {
     init_AbstractChatCompletionRunner();
     init_chatCompletionUtils();
     ChatCompletionRunner = class _ChatCompletionRunner extends AbstractChatCompletionRunner {
@@ -82338,7 +82338,7 @@ var init_ChatCompletionRunner = __esm({
   }
 });
 
-// node_modules/openai/_vendor/partial-json-parser/parser.mjs
+// ../../../server/node_modules/openai/_vendor/partial-json-parser/parser.mjs
 function parseJSON(jsonString, allowPartial = Allow.ALL) {
   if (typeof jsonString !== "string") {
     throw new TypeError(`expecting str, got ${typeof jsonString}`);
@@ -82350,7 +82350,7 @@ function parseJSON(jsonString, allowPartial = Allow.ALL) {
 }
 var STR, NUM, ARR, OBJ, NULL, BOOL, NAN, INFINITY, MINUS_INFINITY, INF, SPECIAL, ATOM, COLLECTION, ALL, Allow, PartialJSON, MalformedJSON, _parseJSON, partialParse;
 var init_parser2 = __esm({
-  "node_modules/openai/_vendor/partial-json-parser/parser.mjs"() {
+  "../../../server/node_modules/openai/_vendor/partial-json-parser/parser.mjs"() {
     STR = 1;
     NUM = 2;
     ARR = 4;
@@ -82555,14 +82555,14 @@ var init_parser2 = __esm({
   }
 });
 
-// node_modules/openai/streaming.mjs
+// ../../../server/node_modules/openai/streaming.mjs
 var init_streaming2 = __esm({
-  "node_modules/openai/streaming.mjs"() {
+  "../../../server/node_modules/openai/streaming.mjs"() {
     init_streaming();
   }
 });
 
-// node_modules/openai/lib/ChatCompletionStream.mjs
+// ../../../server/node_modules/openai/lib/ChatCompletionStream.mjs
 function makeChatCompletionReadableStreamMessageChunk(chunk3, message, toolCallIds) {
   const payload = {
     type: "message",
@@ -82689,7 +82689,7 @@ function assertNever2(_x) {
 }
 var _ChatCompletionStream_instances, _ChatCompletionStream_params, _ChatCompletionStream_audioDoneChoiceIndexes, _ChatCompletionStream_choiceEventStates, _ChatCompletionStream_currentChatCompletionSnapshot, _ChatCompletionStream_beginRequest, _ChatCompletionStream_getChoiceEventState, _ChatCompletionStream_addChunk, _ChatCompletionStream_emitToolCallDoneEvent, _ChatCompletionStream_emitContentDoneEvents, _ChatCompletionStream_endRequest, _ChatCompletionStream_getAutoParseableResponseFormat, _ChatCompletionStream_accumulateChatCompletion, CHAT_COMPLETION_READABLE_STREAM_MESSAGE_PREFIX, ChatCompletionStream;
 var init_ChatCompletionStream = __esm({
-  "node_modules/openai/lib/ChatCompletionStream.mjs"() {
+  "../../../server/node_modules/openai/lib/ChatCompletionStream.mjs"() {
     init_tslib();
     init_parser2();
     init_error2();
@@ -83111,10 +83111,10 @@ var init_ChatCompletionStream = __esm({
   }
 });
 
-// node_modules/openai/lib/ChatCompletionStreamingRunner.mjs
+// ../../../server/node_modules/openai/lib/ChatCompletionStreamingRunner.mjs
 var ChatCompletionStreamingRunner;
 var init_ChatCompletionStreamingRunner = __esm({
-  "node_modules/openai/lib/ChatCompletionStreamingRunner.mjs"() {
+  "../../../server/node_modules/openai/lib/ChatCompletionStreamingRunner.mjs"() {
     init_ChatCompletionStream();
     init_error2();
     init_streaming2();
@@ -83214,10 +83214,10 @@ var init_ChatCompletionStreamingRunner = __esm({
   }
 });
 
-// node_modules/openai/resources/chat/completions/completions.mjs
+// ../../../server/node_modules/openai/resources/chat/completions/completions.mjs
 var Completions;
 var init_completions = __esm({
-  "node_modules/openai/resources/chat/completions/completions.mjs"() {
+  "../../../server/node_modules/openai/resources/chat/completions/completions.mjs"() {
     init_resource();
     init_messages();
     init_messages();
@@ -83342,10 +83342,10 @@ var init_completions = __esm({
   }
 });
 
-// node_modules/openai/resources/chat/chat.mjs
+// ../../../server/node_modules/openai/resources/chat/chat.mjs
 var Chat2;
 var init_chat = __esm({
-  "node_modules/openai/resources/chat/chat.mjs"() {
+  "../../../server/node_modules/openai/resources/chat/chat.mjs"() {
     init_resource();
     init_completions();
     init_completions();
@@ -83359,33 +83359,33 @@ var init_chat = __esm({
   }
 });
 
-// node_modules/openai/resources/chat/completions/index.mjs
+// ../../../server/node_modules/openai/resources/chat/completions/index.mjs
 var init_completions2 = __esm({
-  "node_modules/openai/resources/chat/completions/index.mjs"() {
+  "../../../server/node_modules/openai/resources/chat/completions/index.mjs"() {
     init_completions();
     init_completions();
     init_messages();
   }
 });
 
-// node_modules/openai/resources/chat/index.mjs
+// ../../../server/node_modules/openai/resources/chat/index.mjs
 var init_chat2 = __esm({
-  "node_modules/openai/resources/chat/index.mjs"() {
+  "../../../server/node_modules/openai/resources/chat/index.mjs"() {
     init_chat();
     init_completions2();
   }
 });
 
-// node_modules/openai/resources/shared.mjs
+// ../../../server/node_modules/openai/resources/shared.mjs
 var init_shared = __esm({
-  "node_modules/openai/resources/shared.mjs"() {
+  "../../../server/node_modules/openai/resources/shared.mjs"() {
   }
 });
 
-// node_modules/openai/resources/admin/organization/admin-api-keys.mjs
+// ../../../server/node_modules/openai/resources/admin/organization/admin-api-keys.mjs
 var AdminAPIKeys;
 var init_admin_api_keys = __esm({
-  "node_modules/openai/resources/admin/organization/admin-api-keys.mjs"() {
+  "../../../server/node_modules/openai/resources/admin/organization/admin-api-keys.mjs"() {
     init_resource();
     init_pagination();
     init_path();
@@ -83464,10 +83464,10 @@ var init_admin_api_keys = __esm({
   }
 });
 
-// node_modules/openai/resources/admin/organization/audit-logs.mjs
+// ../../../server/node_modules/openai/resources/admin/organization/audit-logs.mjs
 var AuditLogs;
 var init_audit_logs = __esm({
-  "node_modules/openai/resources/admin/organization/audit-logs.mjs"() {
+  "../../../server/node_modules/openai/resources/admin/organization/audit-logs.mjs"() {
     init_resource();
     init_pagination();
     AuditLogs = class extends APIResource {
@@ -83493,10 +83493,10 @@ var init_audit_logs = __esm({
   }
 });
 
-// node_modules/openai/resources/admin/organization/certificates.mjs
+// ../../../server/node_modules/openai/resources/admin/organization/certificates.mjs
 var Certificates;
 var init_certificates = __esm({
-  "node_modules/openai/resources/admin/organization/certificates.mjs"() {
+  "../../../server/node_modules/openai/resources/admin/organization/certificates.mjs"() {
     init_resource();
     init_pagination();
     init_path();
@@ -83638,10 +83638,10 @@ var init_certificates = __esm({
   }
 });
 
-// node_modules/openai/resources/admin/organization/data-retention.mjs
+// ../../../server/node_modules/openai/resources/admin/organization/data-retention.mjs
 var DataRetention;
 var init_data_retention = __esm({
-  "node_modules/openai/resources/admin/organization/data-retention.mjs"() {
+  "../../../server/node_modules/openai/resources/admin/organization/data-retention.mjs"() {
     init_resource();
     DataRetention = class extends APIResource {
       /**
@@ -83681,10 +83681,10 @@ var init_data_retention = __esm({
   }
 });
 
-// node_modules/openai/resources/admin/organization/invites.mjs
+// ../../../server/node_modules/openai/resources/admin/organization/invites.mjs
 var Invites;
 var init_invites = __esm({
-  "node_modules/openai/resources/admin/organization/invites.mjs"() {
+  "../../../server/node_modules/openai/resources/admin/organization/invites.mjs"() {
     init_resource();
     init_pagination();
     init_path();
@@ -83765,10 +83765,10 @@ var init_invites = __esm({
   }
 });
 
-// node_modules/openai/resources/admin/organization/roles.mjs
+// ../../../server/node_modules/openai/resources/admin/organization/roles.mjs
 var Roles;
 var init_roles = __esm({
-  "node_modules/openai/resources/admin/organization/roles.mjs"() {
+  "../../../server/node_modules/openai/resources/admin/organization/roles.mjs"() {
     init_resource();
     init_pagination();
     init_path();
@@ -83862,10 +83862,10 @@ var init_roles = __esm({
   }
 });
 
-// node_modules/openai/resources/admin/organization/spend-alerts.mjs
+// ../../../server/node_modules/openai/resources/admin/organization/spend-alerts.mjs
 var SpendAlerts;
 var init_spend_alerts = __esm({
-  "node_modules/openai/resources/admin/organization/spend-alerts.mjs"() {
+  "../../../server/node_modules/openai/resources/admin/organization/spend-alerts.mjs"() {
     init_resource();
     init_pagination();
     init_path();
@@ -83973,10 +83973,10 @@ var init_spend_alerts = __esm({
   }
 });
 
-// node_modules/openai/resources/admin/organization/spend-limit.mjs
+// ../../../server/node_modules/openai/resources/admin/organization/spend-limit.mjs
 var SpendLimit;
 var init_spend_limit = __esm({
-  "node_modules/openai/resources/admin/organization/spend-limit.mjs"() {
+  "../../../server/node_modules/openai/resources/admin/organization/spend-limit.mjs"() {
     init_resource();
     SpendLimit = class extends APIResource {
       /**
@@ -84033,10 +84033,10 @@ var init_spend_limit = __esm({
   }
 });
 
-// node_modules/openai/resources/admin/organization/usage.mjs
+// ../../../server/node_modules/openai/resources/admin/organization/usage.mjs
 var Usage;
 var init_usage = __esm({
-  "node_modules/openai/resources/admin/organization/usage.mjs"() {
+  "../../../server/node_modules/openai/resources/admin/organization/usage.mjs"() {
     init_resource();
     Usage = class extends APIResource {
       /**
@@ -84241,10 +84241,10 @@ var init_usage = __esm({
   }
 });
 
-// node_modules/openai/resources/admin/organization/groups/roles.mjs
+// ../../../server/node_modules/openai/resources/admin/organization/groups/roles.mjs
 var Roles2;
 var init_roles2 = __esm({
-  "node_modules/openai/resources/admin/organization/groups/roles.mjs"() {
+  "../../../server/node_modules/openai/resources/admin/organization/groups/roles.mjs"() {
     init_resource();
     init_pagination();
     init_path();
@@ -84326,10 +84326,10 @@ var init_roles2 = __esm({
   }
 });
 
-// node_modules/openai/resources/admin/organization/groups/users.mjs
+// ../../../server/node_modules/openai/resources/admin/organization/groups/users.mjs
 var Users;
 var init_users = __esm({
-  "node_modules/openai/resources/admin/organization/groups/users.mjs"() {
+  "../../../server/node_modules/openai/resources/admin/organization/groups/users.mjs"() {
     init_resource();
     init_pagination();
     init_path();
@@ -84411,10 +84411,10 @@ var init_users = __esm({
   }
 });
 
-// node_modules/openai/resources/admin/organization/groups/groups.mjs
+// ../../../server/node_modules/openai/resources/admin/organization/groups/groups.mjs
 var Groups;
 var init_groups = __esm({
-  "node_modules/openai/resources/admin/organization/groups/groups.mjs"() {
+  "../../../server/node_modules/openai/resources/admin/organization/groups/groups.mjs"() {
     init_resource();
     init_roles2();
     init_roles2();
@@ -84520,10 +84520,10 @@ var init_groups = __esm({
   }
 });
 
-// node_modules/openai/resources/admin/organization/projects/api-keys.mjs
+// ../../../server/node_modules/openai/resources/admin/organization/projects/api-keys.mjs
 var APIKeys;
 var init_api_keys = __esm({
-  "node_modules/openai/resources/admin/organization/projects/api-keys.mjs"() {
+  "../../../server/node_modules/openai/resources/admin/organization/projects/api-keys.mjs"() {
     init_resource();
     init_pagination();
     init_path();
@@ -84589,10 +84589,10 @@ var init_api_keys = __esm({
   }
 });
 
-// node_modules/openai/resources/admin/organization/projects/certificates.mjs
+// ../../../server/node_modules/openai/resources/admin/organization/projects/certificates.mjs
 var Certificates2;
 var init_certificates2 = __esm({
-  "node_modules/openai/resources/admin/organization/projects/certificates.mjs"() {
+  "../../../server/node_modules/openai/resources/admin/organization/projects/certificates.mjs"() {
     init_resource();
     init_pagination();
     init_path();
@@ -84654,10 +84654,10 @@ var init_certificates2 = __esm({
   }
 });
 
-// node_modules/openai/resources/admin/organization/projects/data-retention.mjs
+// ../../../server/node_modules/openai/resources/admin/organization/projects/data-retention.mjs
 var DataRetention2;
 var init_data_retention2 = __esm({
-  "node_modules/openai/resources/admin/organization/projects/data-retention.mjs"() {
+  "../../../server/node_modules/openai/resources/admin/organization/projects/data-retention.mjs"() {
     init_resource();
     init_path();
     DataRetention2 = class extends APIResource {
@@ -84701,10 +84701,10 @@ var init_data_retention2 = __esm({
   }
 });
 
-// node_modules/openai/resources/admin/organization/projects/hosted-tool-permissions.mjs
+// ../../../server/node_modules/openai/resources/admin/organization/projects/hosted-tool-permissions.mjs
 var HostedToolPermissions;
 var init_hosted_tool_permissions = __esm({
-  "node_modules/openai/resources/admin/organization/projects/hosted-tool-permissions.mjs"() {
+  "../../../server/node_modules/openai/resources/admin/organization/projects/hosted-tool-permissions.mjs"() {
     init_resource();
     init_path();
     HostedToolPermissions = class extends APIResource {
@@ -84747,10 +84747,10 @@ var init_hosted_tool_permissions = __esm({
   }
 });
 
-// node_modules/openai/resources/admin/organization/projects/model-permissions.mjs
+// ../../../server/node_modules/openai/resources/admin/organization/projects/model-permissions.mjs
 var ModelPermissions;
 var init_model_permissions = __esm({
-  "node_modules/openai/resources/admin/organization/projects/model-permissions.mjs"() {
+  "../../../server/node_modules/openai/resources/admin/organization/projects/model-permissions.mjs"() {
     init_resource();
     init_path();
     ModelPermissions = class extends APIResource {
@@ -84811,10 +84811,10 @@ var init_model_permissions = __esm({
   }
 });
 
-// node_modules/openai/resources/admin/organization/projects/rate-limits.mjs
+// ../../../server/node_modules/openai/resources/admin/organization/projects/rate-limits.mjs
 var RateLimits;
 var init_rate_limits = __esm({
-  "node_modules/openai/resources/admin/organization/projects/rate-limits.mjs"() {
+  "../../../server/node_modules/openai/resources/admin/organization/projects/rate-limits.mjs"() {
     init_resource();
     init_pagination();
     init_path();
@@ -84859,10 +84859,10 @@ var init_rate_limits = __esm({
   }
 });
 
-// node_modules/openai/resources/admin/organization/projects/roles.mjs
+// ../../../server/node_modules/openai/resources/admin/organization/projects/roles.mjs
 var Roles3;
 var init_roles3 = __esm({
-  "node_modules/openai/resources/admin/organization/projects/roles.mjs"() {
+  "../../../server/node_modules/openai/resources/admin/organization/projects/roles.mjs"() {
     init_resource();
     init_pagination();
     init_path();
@@ -84968,10 +84968,10 @@ var init_roles3 = __esm({
   }
 });
 
-// node_modules/openai/resources/admin/organization/projects/spend-alerts.mjs
+// ../../../server/node_modules/openai/resources/admin/organization/projects/spend-alerts.mjs
 var SpendAlerts2;
 var init_spend_alerts2 = __esm({
-  "node_modules/openai/resources/admin/organization/projects/spend-alerts.mjs"() {
+  "../../../server/node_modules/openai/resources/admin/organization/projects/spend-alerts.mjs"() {
     init_resource();
     init_pagination();
     init_path();
@@ -85090,10 +85090,10 @@ var init_spend_alerts2 = __esm({
   }
 });
 
-// node_modules/openai/resources/admin/organization/projects/spend-limit.mjs
+// ../../../server/node_modules/openai/resources/admin/organization/projects/spend-limit.mjs
 var SpendLimit2;
 var init_spend_limit2 = __esm({
-  "node_modules/openai/resources/admin/organization/projects/spend-limit.mjs"() {
+  "../../../server/node_modules/openai/resources/admin/organization/projects/spend-limit.mjs"() {
     init_resource();
     init_path();
     SpendLimit2 = class extends APIResource {
@@ -85158,10 +85158,10 @@ var init_spend_limit2 = __esm({
   }
 });
 
-// node_modules/openai/resources/admin/organization/projects/groups/roles.mjs
+// ../../../server/node_modules/openai/resources/admin/organization/projects/groups/roles.mjs
 var Roles4;
 var init_roles4 = __esm({
-  "node_modules/openai/resources/admin/organization/projects/groups/roles.mjs"() {
+  "../../../server/node_modules/openai/resources/admin/organization/projects/groups/roles.mjs"() {
     init_resource();
     init_pagination();
     init_path();
@@ -85246,10 +85246,10 @@ var init_roles4 = __esm({
   }
 });
 
-// node_modules/openai/resources/admin/organization/projects/groups/groups.mjs
+// ../../../server/node_modules/openai/resources/admin/organization/projects/groups/groups.mjs
 var Groups2;
 var init_groups2 = __esm({
-  "node_modules/openai/resources/admin/organization/projects/groups/groups.mjs"() {
+  "../../../server/node_modules/openai/resources/admin/organization/projects/groups/groups.mjs"() {
     init_resource();
     init_roles4();
     init_roles4();
@@ -85339,10 +85339,10 @@ var init_groups2 = __esm({
   }
 });
 
-// node_modules/openai/resources/admin/organization/projects/service-accounts/api-keys.mjs
+// ../../../server/node_modules/openai/resources/admin/organization/projects/service-accounts/api-keys.mjs
 var APIKeys2;
 var init_api_keys2 = __esm({
-  "node_modules/openai/resources/admin/organization/projects/service-accounts/api-keys.mjs"() {
+  "../../../server/node_modules/openai/resources/admin/organization/projects/service-accounts/api-keys.mjs"() {
     init_resource();
     init_path();
     APIKeys2 = class extends APIResource {
@@ -85366,10 +85366,10 @@ var init_api_keys2 = __esm({
   }
 });
 
-// node_modules/openai/resources/admin/organization/projects/service-accounts/service-accounts.mjs
+// ../../../server/node_modules/openai/resources/admin/organization/projects/service-accounts/service-accounts.mjs
 var ServiceAccounts;
 var init_service_accounts = __esm({
-  "node_modules/openai/resources/admin/organization/projects/service-accounts/service-accounts.mjs"() {
+  "../../../server/node_modules/openai/resources/admin/organization/projects/service-accounts/service-accounts.mjs"() {
     init_resource();
     init_api_keys2();
     init_api_keys2();
@@ -85475,10 +85475,10 @@ var init_service_accounts = __esm({
   }
 });
 
-// node_modules/openai/resources/admin/organization/projects/users/roles.mjs
+// ../../../server/node_modules/openai/resources/admin/organization/projects/users/roles.mjs
 var Roles5;
 var init_roles5 = __esm({
-  "node_modules/openai/resources/admin/organization/projects/users/roles.mjs"() {
+  "../../../server/node_modules/openai/resources/admin/organization/projects/users/roles.mjs"() {
     init_resource();
     init_pagination();
     init_path();
@@ -85563,10 +85563,10 @@ var init_roles5 = __esm({
   }
 });
 
-// node_modules/openai/resources/admin/organization/projects/users/users.mjs
+// ../../../server/node_modules/openai/resources/admin/organization/projects/users/users.mjs
 var Users2;
 var init_users2 = __esm({
-  "node_modules/openai/resources/admin/organization/projects/users/users.mjs"() {
+  "../../../server/node_modules/openai/resources/admin/organization/projects/users/users.mjs"() {
     init_resource();
     init_roles5();
     init_roles5();
@@ -85679,10 +85679,10 @@ var init_users2 = __esm({
   }
 });
 
-// node_modules/openai/resources/admin/organization/projects/projects.mjs
+// ../../../server/node_modules/openai/resources/admin/organization/projects/projects.mjs
 var Projects;
 var init_projects = __esm({
-  "node_modules/openai/resources/admin/organization/projects/projects.mjs"() {
+  "../../../server/node_modules/openai/resources/admin/organization/projects/projects.mjs"() {
     init_resource();
     init_api_keys();
     init_api_keys();
@@ -85832,10 +85832,10 @@ var init_projects = __esm({
   }
 });
 
-// node_modules/openai/resources/admin/organization/users/roles.mjs
+// ../../../server/node_modules/openai/resources/admin/organization/users/roles.mjs
 var Roles6;
 var init_roles6 = __esm({
-  "node_modules/openai/resources/admin/organization/users/roles.mjs"() {
+  "../../../server/node_modules/openai/resources/admin/organization/users/roles.mjs"() {
     init_resource();
     init_pagination();
     init_path();
@@ -85917,10 +85917,10 @@ var init_roles6 = __esm({
   }
 });
 
-// node_modules/openai/resources/admin/organization/users/users.mjs
+// ../../../server/node_modules/openai/resources/admin/organization/users/users.mjs
 var Users3;
 var init_users3 = __esm({
-  "node_modules/openai/resources/admin/organization/users/users.mjs"() {
+  "../../../server/node_modules/openai/resources/admin/organization/users/users.mjs"() {
     init_resource();
     init_roles6();
     init_roles6();
@@ -86001,10 +86001,10 @@ var init_users3 = __esm({
   }
 });
 
-// node_modules/openai/resources/admin/organization/organization.mjs
+// ../../../server/node_modules/openai/resources/admin/organization/organization.mjs
 var Organization;
 var init_organization = __esm({
-  "node_modules/openai/resources/admin/organization/organization.mjs"() {
+  "../../../server/node_modules/openai/resources/admin/organization/organization.mjs"() {
     init_resource();
     init_admin_api_keys();
     init_admin_api_keys();
@@ -86062,10 +86062,10 @@ var init_organization = __esm({
   }
 });
 
-// node_modules/openai/resources/admin/admin.mjs
+// ../../../server/node_modules/openai/resources/admin/admin.mjs
 var Admin;
 var init_admin = __esm({
-  "node_modules/openai/resources/admin/admin.mjs"() {
+  "../../../server/node_modules/openai/resources/admin/admin.mjs"() {
     init_resource();
     init_organization();
     init_organization();
@@ -86079,10 +86079,10 @@ var init_admin = __esm({
   }
 });
 
-// node_modules/openai/resources/audio/speech.mjs
+// ../../../server/node_modules/openai/resources/audio/speech.mjs
 var Speech;
 var init_speech = __esm({
-  "node_modules/openai/resources/audio/speech.mjs"() {
+  "../../../server/node_modules/openai/resources/audio/speech.mjs"() {
     init_resource();
     init_headers2();
     Speech = class extends APIResource {
@@ -86116,10 +86116,10 @@ var init_speech = __esm({
   }
 });
 
-// node_modules/openai/resources/audio/transcriptions.mjs
+// ../../../server/node_modules/openai/resources/audio/transcriptions.mjs
 var Transcriptions;
 var init_transcriptions = __esm({
-  "node_modules/openai/resources/audio/transcriptions.mjs"() {
+  "../../../server/node_modules/openai/resources/audio/transcriptions.mjs"() {
     init_resource();
     init_uploads();
     Transcriptions = class extends APIResource {
@@ -86136,10 +86136,10 @@ var init_transcriptions = __esm({
   }
 });
 
-// node_modules/openai/resources/audio/translations.mjs
+// ../../../server/node_modules/openai/resources/audio/translations.mjs
 var Translations;
 var init_translations = __esm({
-  "node_modules/openai/resources/audio/translations.mjs"() {
+  "../../../server/node_modules/openai/resources/audio/translations.mjs"() {
     init_resource();
     init_uploads();
     Translations = class extends APIResource {
@@ -86150,10 +86150,10 @@ var init_translations = __esm({
   }
 });
 
-// node_modules/openai/resources/audio/audio.mjs
+// ../../../server/node_modules/openai/resources/audio/audio.mjs
 var Audio;
 var init_audio = __esm({
-  "node_modules/openai/resources/audio/audio.mjs"() {
+  "../../../server/node_modules/openai/resources/audio/audio.mjs"() {
     init_resource();
     init_speech();
     init_speech();
@@ -86175,10 +86175,10 @@ var init_audio = __esm({
   }
 });
 
-// node_modules/openai/resources/batches.mjs
+// ../../../server/node_modules/openai/resources/batches.mjs
 var Batches2;
 var init_batches = __esm({
-  "node_modules/openai/resources/batches.mjs"() {
+  "../../../server/node_modules/openai/resources/batches.mjs"() {
     init_resource();
     init_pagination();
     init_path();
@@ -86220,10 +86220,10 @@ var init_batches = __esm({
   }
 });
 
-// node_modules/openai/resources/beta/assistants.mjs
+// ../../../server/node_modules/openai/resources/beta/assistants.mjs
 var Assistants;
 var init_assistants = __esm({
-  "node_modules/openai/resources/beta/assistants.mjs"() {
+  "../../../server/node_modules/openai/resources/beta/assistants.mjs"() {
     init_resource();
     init_pagination();
     init_headers2();
@@ -86296,10 +86296,10 @@ var init_assistants = __esm({
   }
 });
 
-// node_modules/openai/resources/beta/realtime/sessions.mjs
+// ../../../server/node_modules/openai/resources/beta/realtime/sessions.mjs
 var Sessions;
 var init_sessions = __esm({
-  "node_modules/openai/resources/beta/realtime/sessions.mjs"() {
+  "../../../server/node_modules/openai/resources/beta/realtime/sessions.mjs"() {
     init_resource();
     init_headers2();
     Sessions = class extends APIResource {
@@ -86330,10 +86330,10 @@ var init_sessions = __esm({
   }
 });
 
-// node_modules/openai/resources/beta/realtime/transcription-sessions.mjs
+// ../../../server/node_modules/openai/resources/beta/realtime/transcription-sessions.mjs
 var TranscriptionSessions;
 var init_transcription_sessions = __esm({
-  "node_modules/openai/resources/beta/realtime/transcription-sessions.mjs"() {
+  "../../../server/node_modules/openai/resources/beta/realtime/transcription-sessions.mjs"() {
     init_resource();
     init_headers2();
     TranscriptionSessions = class extends APIResource {
@@ -86364,10 +86364,10 @@ var init_transcription_sessions = __esm({
   }
 });
 
-// node_modules/openai/resources/beta/realtime/realtime.mjs
+// ../../../server/node_modules/openai/resources/beta/realtime/realtime.mjs
 var Realtime;
 var init_realtime = __esm({
-  "node_modules/openai/resources/beta/realtime/realtime.mjs"() {
+  "../../../server/node_modules/openai/resources/beta/realtime/realtime.mjs"() {
     init_resource();
     init_sessions();
     init_sessions();
@@ -86385,10 +86385,10 @@ var init_realtime = __esm({
   }
 });
 
-// node_modules/openai/resources/beta/chatkit/sessions.mjs
+// ../../../server/node_modules/openai/resources/beta/chatkit/sessions.mjs
 var Sessions2;
 var init_sessions2 = __esm({
-  "node_modules/openai/resources/beta/chatkit/sessions.mjs"() {
+  "../../../server/node_modules/openai/resources/beta/chatkit/sessions.mjs"() {
     init_resource();
     init_headers2();
     init_path();
@@ -86435,10 +86435,10 @@ var init_sessions2 = __esm({
   }
 });
 
-// node_modules/openai/resources/beta/chatkit/threads.mjs
+// ../../../server/node_modules/openai/resources/beta/chatkit/threads.mjs
 var Threads;
 var init_threads = __esm({
-  "node_modules/openai/resources/beta/chatkit/threads.mjs"() {
+  "../../../server/node_modules/openai/resources/beta/chatkit/threads.mjs"() {
     init_resource();
     init_pagination();
     init_headers2();
@@ -86521,10 +86521,10 @@ var init_threads = __esm({
   }
 });
 
-// node_modules/openai/resources/beta/chatkit/chatkit.mjs
+// ../../../server/node_modules/openai/resources/beta/chatkit/chatkit.mjs
 var ChatKit;
 var init_chatkit = __esm({
-  "node_modules/openai/resources/beta/chatkit/chatkit.mjs"() {
+  "../../../server/node_modules/openai/resources/beta/chatkit/chatkit.mjs"() {
     init_resource();
     init_sessions2();
     init_sessions2();
@@ -86542,10 +86542,10 @@ var init_chatkit = __esm({
   }
 });
 
-// node_modules/openai/resources/beta/responses/input-items.mjs
+// ../../../server/node_modules/openai/resources/beta/responses/input-items.mjs
 var InputItems;
 var init_input_items = __esm({
-  "node_modules/openai/resources/beta/responses/input-items.mjs"() {
+  "../../../server/node_modules/openai/resources/beta/responses/input-items.mjs"() {
     init_resource();
     init_pagination();
     init_headers2();
@@ -86580,10 +86580,10 @@ var init_input_items = __esm({
   }
 });
 
-// node_modules/openai/resources/beta/responses/input-tokens.mjs
+// ../../../server/node_modules/openai/resources/beta/responses/input-tokens.mjs
 var InputTokens;
 var init_input_tokens = __esm({
-  "node_modules/openai/resources/beta/responses/input-tokens.mjs"() {
+  "../../../server/node_modules/openai/resources/beta/responses/input-tokens.mjs"() {
     init_resource();
     init_headers2();
     InputTokens = class extends APIResource {
@@ -86615,10 +86615,10 @@ var init_input_tokens = __esm({
   }
 });
 
-// node_modules/openai/resources/beta/responses/responses.mjs
+// ../../../server/node_modules/openai/resources/beta/responses/responses.mjs
 var Responses;
 var init_responses = __esm({
-  "node_modules/openai/resources/beta/responses/responses.mjs"() {
+  "../../../server/node_modules/openai/resources/beta/responses/responses.mjs"() {
     init_resource();
     init_input_items();
     init_input_items();
@@ -86736,10 +86736,10 @@ var init_responses = __esm({
   }
 });
 
-// node_modules/openai/resources/beta/threads/messages.mjs
+// ../../../server/node_modules/openai/resources/beta/threads/messages.mjs
 var Messages2;
 var init_messages2 = __esm({
-  "node_modules/openai/resources/beta/threads/messages.mjs"() {
+  "../../../server/node_modules/openai/resources/beta/threads/messages.mjs"() {
     init_resource();
     init_pagination();
     init_headers2();
@@ -86815,10 +86815,10 @@ var init_messages2 = __esm({
   }
 });
 
-// node_modules/openai/resources/beta/threads/runs/steps.mjs
+// ../../../server/node_modules/openai/resources/beta/threads/runs/steps.mjs
 var Steps;
 var init_steps = __esm({
-  "node_modules/openai/resources/beta/threads/runs/steps.mjs"() {
+  "../../../server/node_modules/openai/resources/beta/threads/runs/steps.mjs"() {
     init_resource();
     init_pagination();
     init_headers2();
@@ -86856,10 +86856,10 @@ var init_steps = __esm({
   }
 });
 
-// node_modules/openai/internal/utils/base64.mjs
+// ../../../server/node_modules/openai/internal/utils/base64.mjs
 var toFloat32Array;
 var init_base64 = __esm({
-  "node_modules/openai/internal/utils/base64.mjs"() {
+  "../../../server/node_modules/openai/internal/utils/base64.mjs"() {
     init_error();
     init_bytes();
     toFloat32Array = (base64Str) => {
@@ -86879,10 +86879,10 @@ var init_base64 = __esm({
   }
 });
 
-// node_modules/openai/internal/utils/env.mjs
+// ../../../server/node_modules/openai/internal/utils/env.mjs
 var readEnv;
 var init_env = __esm({
-  "node_modules/openai/internal/utils/env.mjs"() {
+  "../../../server/node_modules/openai/internal/utils/env.mjs"() {
     readEnv = (env2) => {
       if (typeof globalThis.process !== "undefined") {
         return globalThis.process.env?.[env2]?.trim() || void 0;
@@ -86895,9 +86895,9 @@ var init_env = __esm({
   }
 });
 
-// node_modules/openai/internal/utils.mjs
+// ../../../server/node_modules/openai/internal/utils.mjs
 var init_utils2 = __esm({
-  "node_modules/openai/internal/utils.mjs"() {
+  "../../../server/node_modules/openai/internal/utils.mjs"() {
     init_values();
     init_base64();
     init_env();
@@ -86908,12 +86908,12 @@ var init_utils2 = __esm({
   }
 });
 
-// node_modules/openai/lib/AssistantStream.mjs
+// ../../../server/node_modules/openai/lib/AssistantStream.mjs
 function assertNever3(_x) {
 }
 var _AssistantStream_instances, _a2, _AssistantStream_events, _AssistantStream_runStepSnapshots, _AssistantStream_messageSnapshots, _AssistantStream_messageSnapshot, _AssistantStream_finalRun, _AssistantStream_currentContentIndex, _AssistantStream_currentContent, _AssistantStream_currentToolCallIndex, _AssistantStream_currentToolCall, _AssistantStream_currentEvent, _AssistantStream_currentRunSnapshot, _AssistantStream_currentRunStepSnapshot, _AssistantStream_addEvent, _AssistantStream_endRequest, _AssistantStream_handleMessage, _AssistantStream_handleRunStep, _AssistantStream_handleEvent, _AssistantStream_accumulateRunStep, _AssistantStream_accumulateMessage, _AssistantStream_accumulateContent, _AssistantStream_handleRun, AssistantStream;
 var init_AssistantStream = __esm({
-  "node_modules/openai/lib/AssistantStream.mjs"() {
+  "../../../server/node_modules/openai/lib/AssistantStream.mjs"() {
     init_tslib();
     init_streaming2();
     init_error2();
@@ -87415,10 +87415,10 @@ var init_AssistantStream = __esm({
   }
 });
 
-// node_modules/openai/resources/beta/threads/runs/runs.mjs
+// ../../../server/node_modules/openai/resources/beta/threads/runs/runs.mjs
 var Runs;
 var init_runs = __esm({
-  "node_modules/openai/resources/beta/threads/runs/runs.mjs"() {
+  "../../../server/node_modules/openai/resources/beta/threads/runs/runs.mjs"() {
     init_resource();
     init_steps();
     init_steps();
@@ -87601,10 +87601,10 @@ var init_runs = __esm({
   }
 });
 
-// node_modules/openai/resources/beta/threads/threads.mjs
+// ../../../server/node_modules/openai/resources/beta/threads/threads.mjs
 var Threads2;
 var init_threads2 = __esm({
-  "node_modules/openai/resources/beta/threads/threads.mjs"() {
+  "../../../server/node_modules/openai/resources/beta/threads/threads.mjs"() {
     init_resource();
     init_messages2();
     init_messages2();
@@ -87700,10 +87700,10 @@ var init_threads2 = __esm({
   }
 });
 
-// node_modules/openai/resources/beta/beta.mjs
+// ../../../server/node_modules/openai/resources/beta/beta.mjs
 var Beta;
 var init_beta = __esm({
-  "node_modules/openai/resources/beta/beta.mjs"() {
+  "../../../server/node_modules/openai/resources/beta/beta.mjs"() {
     init_resource();
     init_assistants();
     init_assistants();
@@ -87733,10 +87733,10 @@ var init_beta = __esm({
   }
 });
 
-// node_modules/openai/resources/completions.mjs
+// ../../../server/node_modules/openai/resources/completions.mjs
 var Completions2;
 var init_completions3 = __esm({
-  "node_modules/openai/resources/completions.mjs"() {
+  "../../../server/node_modules/openai/resources/completions.mjs"() {
     init_resource();
     Completions2 = class extends APIResource {
       create(body, options) {
@@ -87751,10 +87751,10 @@ var init_completions3 = __esm({
   }
 });
 
-// node_modules/openai/resources/containers/files/content.mjs
+// ../../../server/node_modules/openai/resources/containers/files/content.mjs
 var Content;
 var init_content = __esm({
-  "node_modules/openai/resources/containers/files/content.mjs"() {
+  "../../../server/node_modules/openai/resources/containers/files/content.mjs"() {
     init_resource();
     init_headers2();
     init_path();
@@ -87775,10 +87775,10 @@ var init_content = __esm({
   }
 });
 
-// node_modules/openai/resources/containers/files/files.mjs
+// ../../../server/node_modules/openai/resources/containers/files/files.mjs
 var Files3;
 var init_files = __esm({
-  "node_modules/openai/resources/containers/files/files.mjs"() {
+  "../../../server/node_modules/openai/resources/containers/files/files.mjs"() {
     init_resource();
     init_content();
     init_content();
@@ -87836,10 +87836,10 @@ var init_files = __esm({
   }
 });
 
-// node_modules/openai/resources/containers/containers.mjs
+// ../../../server/node_modules/openai/resources/containers/containers.mjs
 var Containers;
 var init_containers = __esm({
-  "node_modules/openai/resources/containers/containers.mjs"() {
+  "../../../server/node_modules/openai/resources/containers/containers.mjs"() {
     init_resource();
     init_files();
     init_files();
@@ -87891,10 +87891,10 @@ var init_containers = __esm({
   }
 });
 
-// node_modules/openai/resources/conversations/items.mjs
+// ../../../server/node_modules/openai/resources/conversations/items.mjs
 var Items;
 var init_items = __esm({
-  "node_modules/openai/resources/conversations/items.mjs"() {
+  "../../../server/node_modules/openai/resources/conversations/items.mjs"() {
     init_resource();
     init_pagination();
     init_path();
@@ -87942,10 +87942,10 @@ var init_items = __esm({
   }
 });
 
-// node_modules/openai/resources/conversations/conversations.mjs
+// ../../../server/node_modules/openai/resources/conversations/conversations.mjs
 var Conversations;
 var init_conversations = __esm({
-  "node_modules/openai/resources/conversations/conversations.mjs"() {
+  "../../../server/node_modules/openai/resources/conversations/conversations.mjs"() {
     init_resource();
     init_items();
     init_items();
@@ -87994,10 +87994,10 @@ var init_conversations = __esm({
   }
 });
 
-// node_modules/openai/resources/embeddings.mjs
+// ../../../server/node_modules/openai/resources/embeddings.mjs
 var Embeddings;
 var init_embeddings = __esm({
-  "node_modules/openai/resources/embeddings.mjs"() {
+  "../../../server/node_modules/openai/resources/embeddings.mjs"() {
     init_resource();
     init_utils2();
     Embeddings = class extends APIResource {
@@ -88045,10 +88045,10 @@ var init_embeddings = __esm({
   }
 });
 
-// node_modules/openai/resources/evals/runs/output-items.mjs
+// ../../../server/node_modules/openai/resources/evals/runs/output-items.mjs
 var OutputItems;
 var init_output_items = __esm({
-  "node_modules/openai/resources/evals/runs/output-items.mjs"() {
+  "../../../server/node_modules/openai/resources/evals/runs/output-items.mjs"() {
     init_resource();
     init_pagination();
     init_path();
@@ -88074,10 +88074,10 @@ var init_output_items = __esm({
   }
 });
 
-// node_modules/openai/resources/evals/runs/runs.mjs
+// ../../../server/node_modules/openai/resources/evals/runs/runs.mjs
 var Runs2;
 var init_runs2 = __esm({
-  "node_modules/openai/resources/evals/runs/runs.mjs"() {
+  "../../../server/node_modules/openai/resources/evals/runs/runs.mjs"() {
     init_resource();
     init_output_items();
     init_output_items();
@@ -88145,10 +88145,10 @@ var init_runs2 = __esm({
   }
 });
 
-// node_modules/openai/resources/evals/evals.mjs
+// ../../../server/node_modules/openai/resources/evals/evals.mjs
 var Evals;
 var init_evals = __esm({
-  "node_modules/openai/resources/evals/evals.mjs"() {
+  "../../../server/node_modules/openai/resources/evals/evals.mjs"() {
     init_resource();
     init_runs2();
     init_runs2();
@@ -88203,10 +88203,10 @@ var init_evals = __esm({
   }
 });
 
-// node_modules/openai/resources/files.mjs
+// ../../../server/node_modules/openai/resources/files.mjs
 var Files4;
 var init_files2 = __esm({
-  "node_modules/openai/resources/files.mjs"() {
+  "../../../server/node_modules/openai/resources/files.mjs"() {
     init_resource();
     init_pagination();
     init_headers2();
@@ -88302,20 +88302,20 @@ var init_files2 = __esm({
   }
 });
 
-// node_modules/openai/resources/fine-tuning/methods.mjs
+// ../../../server/node_modules/openai/resources/fine-tuning/methods.mjs
 var Methods;
 var init_methods = __esm({
-  "node_modules/openai/resources/fine-tuning/methods.mjs"() {
+  "../../../server/node_modules/openai/resources/fine-tuning/methods.mjs"() {
     init_resource();
     Methods = class extends APIResource {
     };
   }
 });
 
-// node_modules/openai/resources/fine-tuning/alpha/graders.mjs
+// ../../../server/node_modules/openai/resources/fine-tuning/alpha/graders.mjs
 var Graders;
 var init_graders = __esm({
-  "node_modules/openai/resources/fine-tuning/alpha/graders.mjs"() {
+  "../../../server/node_modules/openai/resources/fine-tuning/alpha/graders.mjs"() {
     init_resource();
     Graders = class extends APIResource {
       /**
@@ -88370,10 +88370,10 @@ var init_graders = __esm({
   }
 });
 
-// node_modules/openai/resources/fine-tuning/alpha/alpha.mjs
+// ../../../server/node_modules/openai/resources/fine-tuning/alpha/alpha.mjs
 var Alpha;
 var init_alpha = __esm({
-  "node_modules/openai/resources/fine-tuning/alpha/alpha.mjs"() {
+  "../../../server/node_modules/openai/resources/fine-tuning/alpha/alpha.mjs"() {
     init_resource();
     init_graders();
     init_graders();
@@ -88387,10 +88387,10 @@ var init_alpha = __esm({
   }
 });
 
-// node_modules/openai/resources/fine-tuning/checkpoints/permissions.mjs
+// ../../../server/node_modules/openai/resources/fine-tuning/checkpoints/permissions.mjs
 var Permissions;
 var init_permissions = __esm({
-  "node_modules/openai/resources/fine-tuning/checkpoints/permissions.mjs"() {
+  "../../../server/node_modules/openai/resources/fine-tuning/checkpoints/permissions.mjs"() {
     init_resource();
     init_pagination();
     init_path();
@@ -88475,10 +88475,10 @@ var init_permissions = __esm({
   }
 });
 
-// node_modules/openai/resources/fine-tuning/checkpoints/checkpoints.mjs
+// ../../../server/node_modules/openai/resources/fine-tuning/checkpoints/checkpoints.mjs
 var Checkpoints;
 var init_checkpoints = __esm({
-  "node_modules/openai/resources/fine-tuning/checkpoints/checkpoints.mjs"() {
+  "../../../server/node_modules/openai/resources/fine-tuning/checkpoints/checkpoints.mjs"() {
     init_resource();
     init_permissions();
     init_permissions();
@@ -88492,10 +88492,10 @@ var init_checkpoints = __esm({
   }
 });
 
-// node_modules/openai/resources/fine-tuning/jobs/checkpoints.mjs
+// ../../../server/node_modules/openai/resources/fine-tuning/jobs/checkpoints.mjs
 var Checkpoints2;
 var init_checkpoints2 = __esm({
-  "node_modules/openai/resources/fine-tuning/jobs/checkpoints.mjs"() {
+  "../../../server/node_modules/openai/resources/fine-tuning/jobs/checkpoints.mjs"() {
     init_resource();
     init_pagination();
     init_path();
@@ -88520,10 +88520,10 @@ var init_checkpoints2 = __esm({
   }
 });
 
-// node_modules/openai/resources/fine-tuning/jobs/jobs.mjs
+// ../../../server/node_modules/openai/resources/fine-tuning/jobs/jobs.mjs
 var Jobs;
 var init_jobs = __esm({
-  "node_modules/openai/resources/fine-tuning/jobs/jobs.mjs"() {
+  "../../../server/node_modules/openai/resources/fine-tuning/jobs/jobs.mjs"() {
     init_resource();
     init_checkpoints2();
     init_checkpoints2();
@@ -88659,10 +88659,10 @@ var init_jobs = __esm({
   }
 });
 
-// node_modules/openai/resources/fine-tuning/fine-tuning.mjs
+// ../../../server/node_modules/openai/resources/fine-tuning/fine-tuning.mjs
 var FineTuning;
 var init_fine_tuning = __esm({
-  "node_modules/openai/resources/fine-tuning/fine-tuning.mjs"() {
+  "../../../server/node_modules/openai/resources/fine-tuning/fine-tuning.mjs"() {
     init_resource();
     init_methods();
     init_methods();
@@ -88688,20 +88688,20 @@ var init_fine_tuning = __esm({
   }
 });
 
-// node_modules/openai/resources/graders/grader-models.mjs
+// ../../../server/node_modules/openai/resources/graders/grader-models.mjs
 var GraderModels;
 var init_grader_models = __esm({
-  "node_modules/openai/resources/graders/grader-models.mjs"() {
+  "../../../server/node_modules/openai/resources/graders/grader-models.mjs"() {
     init_resource();
     GraderModels = class extends APIResource {
     };
   }
 });
 
-// node_modules/openai/resources/graders/graders.mjs
+// ../../../server/node_modules/openai/resources/graders/graders.mjs
 var Graders2;
 var init_graders2 = __esm({
-  "node_modules/openai/resources/graders/graders.mjs"() {
+  "../../../server/node_modules/openai/resources/graders/graders.mjs"() {
     init_resource();
     init_grader_models();
     init_grader_models();
@@ -88715,10 +88715,10 @@ var init_graders2 = __esm({
   }
 });
 
-// node_modules/openai/resources/images.mjs
+// ../../../server/node_modules/openai/resources/images.mjs
 var Images;
 var init_images = __esm({
-  "node_modules/openai/resources/images.mjs"() {
+  "../../../server/node_modules/openai/resources/images.mjs"() {
     init_resource();
     init_uploads();
     Images = class extends APIResource {
@@ -88750,10 +88750,10 @@ var init_images = __esm({
   }
 });
 
-// node_modules/openai/resources/models.mjs
+// ../../../server/node_modules/openai/resources/models.mjs
 var Models2;
 var init_models = __esm({
-  "node_modules/openai/resources/models.mjs"() {
+  "../../../server/node_modules/openai/resources/models.mjs"() {
     init_resource();
     init_pagination();
     init_path();
@@ -88783,10 +88783,10 @@ var init_models = __esm({
   }
 });
 
-// node_modules/openai/resources/moderations.mjs
+// ../../../server/node_modules/openai/resources/moderations.mjs
 var Moderations;
 var init_moderations = __esm({
-  "node_modules/openai/resources/moderations.mjs"() {
+  "../../../server/node_modules/openai/resources/moderations.mjs"() {
     init_resource();
     Moderations = class extends APIResource {
       /**
@@ -88800,10 +88800,10 @@ var init_moderations = __esm({
   }
 });
 
-// node_modules/openai/resources/realtime/calls.mjs
+// ../../../server/node_modules/openai/resources/realtime/calls.mjs
 var Calls;
 var init_calls = __esm({
-  "node_modules/openai/resources/realtime/calls.mjs"() {
+  "../../../server/node_modules/openai/resources/realtime/calls.mjs"() {
     init_resource();
     init_headers2();
     init_path();
@@ -88880,10 +88880,10 @@ var init_calls = __esm({
   }
 });
 
-// node_modules/openai/resources/realtime/client-secrets.mjs
+// ../../../server/node_modules/openai/resources/realtime/client-secrets.mjs
 var ClientSecrets;
 var init_client_secrets = __esm({
-  "node_modules/openai/resources/realtime/client-secrets.mjs"() {
+  "../../../server/node_modules/openai/resources/realtime/client-secrets.mjs"() {
     init_resource();
     ClientSecrets = class extends APIResource {
       /**
@@ -88920,10 +88920,10 @@ var init_client_secrets = __esm({
   }
 });
 
-// node_modules/openai/resources/realtime/realtime.mjs
+// ../../../server/node_modules/openai/resources/realtime/realtime.mjs
 var Realtime2;
 var init_realtime2 = __esm({
-  "node_modules/openai/resources/realtime/realtime.mjs"() {
+  "../../../server/node_modules/openai/resources/realtime/realtime.mjs"() {
     init_resource();
     init_calls();
     init_calls();
@@ -88941,7 +88941,7 @@ var init_realtime2 = __esm({
   }
 });
 
-// node_modules/openai/lib/ResponsesParser.mjs
+// ../../../server/node_modules/openai/lib/ResponsesParser.mjs
 function maybeParseResponse(response, params) {
   if (!params || !hasAutoParseableInput2(params)) {
     const parsed = {
@@ -89067,13 +89067,13 @@ function addOutputText(rsp) {
   rsp.output_text = texts.join("");
 }
 var init_ResponsesParser = __esm({
-  "node_modules/openai/lib/ResponsesParser.mjs"() {
+  "../../../server/node_modules/openai/lib/ResponsesParser.mjs"() {
     init_error2();
     init_parser();
   }
 });
 
-// node_modules/openai/lib/responses/ResponseAccumulator.mjs
+// ../../../server/node_modules/openai/lib/responses/ResponseAccumulator.mjs
 function accumulateResponse(event, snapshot2) {
   if (!snapshot2) {
     if (event.type !== "response.created") {
@@ -89462,19 +89462,19 @@ function assertNever4(value2) {
   throw new OpenAIError(`Unhandled response stream event: ${JSON.stringify(value2)}`);
 }
 var init_ResponseAccumulator = __esm({
-  "node_modules/openai/lib/responses/ResponseAccumulator.mjs"() {
+  "../../../server/node_modules/openai/lib/responses/ResponseAccumulator.mjs"() {
     init_error2();
     init_ResponsesParser();
   }
 });
 
-// node_modules/openai/lib/responses/ResponseStream.mjs
+// ../../../server/node_modules/openai/lib/responses/ResponseStream.mjs
 function finalizeResponse(snapshot2, params) {
   return maybeParseResponse(snapshot2, params);
 }
 var _ResponseStream_instances, _ResponseStream_params, _ResponseStream_currentResponseSnapshot, _ResponseStream_finalResponse, _ResponseStream_beginRequest, _ResponseStream_addEvent, _ResponseStream_endRequest, ResponseStream;
 var init_ResponseStream = __esm({
-  "node_modules/openai/lib/responses/ResponseStream.mjs"() {
+  "../../../server/node_modules/openai/lib/responses/ResponseStream.mjs"() {
     init_tslib();
     init_error2();
     init_EventStream();
@@ -89666,10 +89666,10 @@ var init_ResponseStream = __esm({
   }
 });
 
-// node_modules/openai/resources/responses/input-items.mjs
+// ../../../server/node_modules/openai/resources/responses/input-items.mjs
 var InputItems2;
 var init_input_items2 = __esm({
-  "node_modules/openai/resources/responses/input-items.mjs"() {
+  "../../../server/node_modules/openai/resources/responses/input-items.mjs"() {
     init_resource();
     init_pagination();
     init_path();
@@ -89694,10 +89694,10 @@ var init_input_items2 = __esm({
   }
 });
 
-// node_modules/openai/resources/responses/input-tokens.mjs
+// ../../../server/node_modules/openai/resources/responses/input-tokens.mjs
 var InputTokens2;
 var init_input_tokens2 = __esm({
-  "node_modules/openai/resources/responses/input-tokens.mjs"() {
+  "../../../server/node_modules/openai/resources/responses/input-tokens.mjs"() {
     init_resource();
     InputTokens2 = class extends APIResource {
       /**
@@ -89722,10 +89722,10 @@ var init_input_tokens2 = __esm({
   }
 });
 
-// node_modules/openai/resources/responses/responses.mjs
+// ../../../server/node_modules/openai/resources/responses/responses.mjs
 var Responses2;
 var init_responses2 = __esm({
-  "node_modules/openai/resources/responses/responses.mjs"() {
+  "../../../server/node_modules/openai/resources/responses/responses.mjs"() {
     init_ResponsesParser();
     init_ResponseStream();
     init_resource();
@@ -89835,10 +89835,10 @@ var init_responses2 = __esm({
   }
 });
 
-// node_modules/openai/resources/skills/content.mjs
+// ../../../server/node_modules/openai/resources/skills/content.mjs
 var Content2;
 var init_content2 = __esm({
-  "node_modules/openai/resources/skills/content.mjs"() {
+  "../../../server/node_modules/openai/resources/skills/content.mjs"() {
     init_resource();
     init_headers2();
     init_path();
@@ -89858,10 +89858,10 @@ var init_content2 = __esm({
   }
 });
 
-// node_modules/openai/resources/skills/versions/content.mjs
+// ../../../server/node_modules/openai/resources/skills/versions/content.mjs
 var Content3;
 var init_content3 = __esm({
-  "node_modules/openai/resources/skills/versions/content.mjs"() {
+  "../../../server/node_modules/openai/resources/skills/versions/content.mjs"() {
     init_resource();
     init_headers2();
     init_path();
@@ -89882,10 +89882,10 @@ var init_content3 = __esm({
   }
 });
 
-// node_modules/openai/resources/skills/versions/versions.mjs
+// ../../../server/node_modules/openai/resources/skills/versions/versions.mjs
 var Versions;
 var init_versions = __esm({
-  "node_modules/openai/resources/skills/versions/versions.mjs"() {
+  "../../../server/node_modules/openai/resources/skills/versions/versions.mjs"() {
     init_resource();
     init_content3();
     init_content3();
@@ -89938,10 +89938,10 @@ var init_versions = __esm({
   }
 });
 
-// node_modules/openai/resources/skills/skills.mjs
+// ../../../server/node_modules/openai/resources/skills/skills.mjs
 var Skills;
 var init_skills = __esm({
-  "node_modules/openai/resources/skills/skills.mjs"() {
+  "../../../server/node_modules/openai/resources/skills/skills.mjs"() {
     init_resource();
     init_content2();
     init_content2();
@@ -90000,10 +90000,10 @@ var init_skills = __esm({
   }
 });
 
-// node_modules/openai/resources/uploads/parts.mjs
+// ../../../server/node_modules/openai/resources/uploads/parts.mjs
 var Parts;
 var init_parts = __esm({
-  "node_modules/openai/resources/uploads/parts.mjs"() {
+  "../../../server/node_modules/openai/resources/uploads/parts.mjs"() {
     init_resource();
     init_uploads();
     init_path();
@@ -90028,10 +90028,10 @@ var init_parts = __esm({
   }
 });
 
-// node_modules/openai/resources/uploads/uploads.mjs
+// ../../../server/node_modules/openai/resources/uploads/uploads.mjs
 var Uploads;
 var init_uploads3 = __esm({
-  "node_modules/openai/resources/uploads/uploads.mjs"() {
+  "../../../server/node_modules/openai/resources/uploads/uploads.mjs"() {
     init_resource();
     init_parts();
     init_parts();
@@ -90107,10 +90107,10 @@ var init_uploads3 = __esm({
   }
 });
 
-// node_modules/openai/lib/Util.mjs
+// ../../../server/node_modules/openai/lib/Util.mjs
 var allSettledWithThrow;
 var init_Util = __esm({
-  "node_modules/openai/lib/Util.mjs"() {
+  "../../../server/node_modules/openai/lib/Util.mjs"() {
     allSettledWithThrow = async (promises2) => {
       const results = await Promise.allSettled(promises2);
       const rejected = results.filter((result2) => result2.status === "rejected");
@@ -90131,10 +90131,10 @@ var init_Util = __esm({
   }
 });
 
-// node_modules/openai/resources/vector-stores/file-batches.mjs
+// ../../../server/node_modules/openai/resources/vector-stores/file-batches.mjs
 var FileBatches;
 var init_file_batches = __esm({
-  "node_modules/openai/resources/vector-stores/file-batches.mjs"() {
+  "../../../server/node_modules/openai/resources/vector-stores/file-batches.mjs"() {
     init_resource();
     init_pagination();
     init_headers2();
@@ -90267,10 +90267,10 @@ var init_file_batches = __esm({
   }
 });
 
-// node_modules/openai/resources/vector-stores/files.mjs
+// ../../../server/node_modules/openai/resources/vector-stores/files.mjs
 var Files5;
 var init_files3 = __esm({
-  "node_modules/openai/resources/vector-stores/files.mjs"() {
+  "../../../server/node_modules/openai/resources/vector-stores/files.mjs"() {
     init_resource();
     init_pagination();
     init_headers2();
@@ -90418,10 +90418,10 @@ var init_files3 = __esm({
   }
 });
 
-// node_modules/openai/resources/vector-stores/vector-stores.mjs
+// ../../../server/node_modules/openai/resources/vector-stores/vector-stores.mjs
 var VectorStores;
 var init_vector_stores = __esm({
-  "node_modules/openai/resources/vector-stores/vector-stores.mjs"() {
+  "../../../server/node_modules/openai/resources/vector-stores/vector-stores.mjs"() {
     init_resource();
     init_file_batches();
     init_file_batches();
@@ -90508,10 +90508,10 @@ var init_vector_stores = __esm({
   }
 });
 
-// node_modules/openai/resources/videos.mjs
+// ../../../server/node_modules/openai/resources/videos.mjs
 var Videos;
 var init_videos = __esm({
-  "node_modules/openai/resources/videos.mjs"() {
+  "../../../server/node_modules/openai/resources/videos.mjs"() {
     init_resource();
     init_pagination();
     init_headers2();
@@ -90598,10 +90598,10 @@ var init_videos = __esm({
   }
 });
 
-// node_modules/openai/resources/webhooks/webhooks.mjs
+// ../../../server/node_modules/openai/resources/webhooks/webhooks.mjs
 var _Webhooks_instances, _Webhooks_validateSecret, _Webhooks_getRequiredHeader, Webhooks2;
 var init_webhooks = __esm({
-  "node_modules/openai/resources/webhooks/webhooks.mjs"() {
+  "../../../server/node_modules/openai/resources/webhooks/webhooks.mjs"() {
     init_tslib();
     init_error2();
     init_resource();
@@ -90683,23 +90683,23 @@ var init_webhooks = __esm({
   }
 });
 
-// node_modules/openai/resources/webhooks/index.mjs
+// ../../../server/node_modules/openai/resources/webhooks/index.mjs
 var init_webhooks2 = __esm({
-  "node_modules/openai/resources/webhooks/index.mjs"() {
+  "../../../server/node_modules/openai/resources/webhooks/index.mjs"() {
     init_webhooks();
   }
 });
 
-// node_modules/openai/resources/webhooks.mjs
+// ../../../server/node_modules/openai/resources/webhooks.mjs
 var init_webhooks3 = __esm({
-  "node_modules/openai/resources/webhooks.mjs"() {
+  "../../../server/node_modules/openai/resources/webhooks.mjs"() {
     init_webhooks2();
   }
 });
 
-// node_modules/openai/resources/index.mjs
+// ../../../server/node_modules/openai/resources/index.mjs
 var init_resources = __esm({
-  "node_modules/openai/resources/index.mjs"() {
+  "../../../server/node_modules/openai/resources/index.mjs"() {
     init_chat2();
     init_shared();
     init_admin();
@@ -90727,7 +90727,7 @@ var init_resources = __esm({
   }
 });
 
-// node_modules/openai/internal/provider.mjs
+// ../../../server/node_modules/openai/internal/provider.mjs
 function configureProvider(provider) {
   const definition = providerDefinitions.get(provider);
   if (!definition) {
@@ -90737,7 +90737,7 @@ function configureProvider(provider) {
 }
 var providerDefinitionsKey, providerGlobal, existingProviderDefinitions, providerDefinitions;
 var init_provider = __esm({
-  "node_modules/openai/internal/provider.mjs"() {
+  "../../../server/node_modules/openai/internal/provider.mjs"() {
     providerDefinitionsKey = /* @__PURE__ */ Symbol.for("openai.node.providerDefinitions.v1");
     providerGlobal = globalThis;
     existingProviderDefinitions = providerGlobal[providerDefinitionsKey];
@@ -90748,7 +90748,7 @@ var init_provider = __esm({
   }
 });
 
-// node_modules/openai/client.mjs
+// ../../../server/node_modules/openai/client.mjs
 function getConnectionErrorMessage(error2) {
   if (isUndiciDispatcherVersionMismatchError(error2)) {
     return `Connection error. This may be caused by passing an undici dispatcher, such as ProxyAgent, that is incompatible with the fetch implementation. If you are using undici's ProxyAgent, pass the fetch implementation from the same undici package: import { fetch, ProxyAgent } from 'undici'; new OpenAI({ fetch, fetchOptions: { dispatcher: new ProxyAgent(...) } });`;
@@ -90768,7 +90768,7 @@ function isUndiciDispatcherVersionMismatchError(error2) {
 }
 var _OpenAI_instances, _a3, _OpenAI_encoder, _OpenAI_baseURLOverridden, WORKLOAD_IDENTITY_API_KEY_PLACEHOLDER, OpenAI;
 var init_client = __esm({
-  "node_modules/openai/client.mjs"() {
+  "../../../server/node_modules/openai/client.mjs"() {
     init_tslib();
     init_uuid();
     init_values();
@@ -91449,10 +91449,10 @@ var init_client = __esm({
   }
 });
 
-// node_modules/openai/azure.mjs
+// ../../../server/node_modules/openai/azure.mjs
 var AzureOpenAI, _deployments_endpoints;
 var init_azure = __esm({
-  "node_modules/openai/azure.mjs"() {
+  "../../../server/node_modules/openai/azure.mjs"() {
     init_headers2();
     init_error2();
     init_utils2();
@@ -91550,7 +91550,7 @@ var init_azure = __esm({
   }
 });
 
-// node_modules/openai/bedrock.mjs
+// ../../../server/node_modules/openai/bedrock.mjs
 function deriveBedrockBaseURL(awsRegion) {
   const region3 = awsRegion?.trim();
   if (!region3) {
@@ -91584,7 +91584,7 @@ function restoreBedrockStreamOutputText(responses) {
 }
 var BedrockOpenAI;
 var init_bedrock = __esm({
-  "node_modules/openai/bedrock.mjs"() {
+  "../../../server/node_modules/openai/bedrock.mjs"() {
     init_error2();
     init_client();
     init_headers2();
@@ -91651,7 +91651,7 @@ var init_bedrock = __esm({
   }
 });
 
-// node_modules/openai/index.mjs
+// ../../../server/node_modules/openai/index.mjs
 var openai_exports = {};
 __export(openai_exports, {
   APIConnectionError: () => APIConnectionError2,
@@ -91680,7 +91680,7 @@ __export(openai_exports, {
   toStreamingFile: () => toStreamingFile
 });
 var init_openai = __esm({
-  "node_modules/openai/index.mjs"() {
+  "../../../server/node_modules/openai/index.mjs"() {
     init_client();
     init_uploads2();
     init_api_promise();
@@ -95078,6 +95078,571 @@ var require_video_catalog = __commonJS({
           }
         },
         {
+          tool: "muse_text2video",
+          engine: "muse",
+          deployment: "meta-model-api-v1",
+          operation: "text",
+          sceneInputs: {
+            fpsField: null,
+            frameAccurateCuts: false,
+            timedImages: false,
+            shotScopedReferences: false,
+            frameAddressedNativeDialogue: false,
+            openingImage: false,
+            endingImage: false,
+            sceneAudio: false
+          },
+          sceneCutTiming: "action_beats",
+          sceneWritingGuide: 'Introduce each subject with Name from @ImageN and bind each speaker with Name from @ImageN speaks with the voice of @AudioM and says, "\u2026". Omit vocal timbre adjectives when an @AudioM sample is attached. End with a brief References list; refer to previous_video as "the previous video".',
+          promptReference: "skills/generate-cut-videos/references/prompt-muse.md",
+          voice: {
+            maxPinnedVoicesPerRender: 0,
+            postLipSync: false,
+            lane: "none",
+            dialogue: "refused",
+            voiceReference: "unsupported",
+            suppliedSpeech: "unsupported",
+            exactAudioPreservation: false,
+            review: "not_reviewed"
+          },
+          fields: [
+            "model",
+            "prompt",
+            "resolution",
+            "ratio",
+            "generateAudio",
+            "safetyIdentifier",
+            "outputPath",
+            "filename",
+            "durationSeconds"
+          ],
+          modelConstraints: {
+            "muse-video-2.0": {
+              resolutions: [
+                "720p"
+              ],
+              defaultResolution: "720p",
+              sizesByResolution: {
+                "720p": {
+                  "16:9": "1280x720",
+                  "9:16": "720x1280",
+                  "4:3": "960x720",
+                  "3:4": "720x960",
+                  "1:1": "720x720",
+                  "21:9": "1680x720"
+                }
+              },
+              operations: [
+                "text",
+                "image",
+                "reference",
+                "audio",
+                "extend"
+              ],
+              ratios: [
+                "16:9",
+                "9:16",
+                "4:3",
+                "3:4",
+                "1:1",
+                "21:9"
+              ],
+              defaultRatio: "16:9",
+              durationRange: [
+                4,
+                30
+              ],
+              defaultDurationSeconds: 10,
+              fps: 24,
+              maxPromptChars: 32e3,
+              maxReferenceImages: 20,
+              maxReferenceVideos: 5,
+              maxReferenceAudios: 5,
+              maxInputVideoSeconds: 30,
+              minInputVideoSeconds: 4,
+              maxPreviousVideoSecondsExclusive: 65,
+              maxImageBytes: 5e7,
+              maxAudioTotalBytes: 134217728,
+              maxVideoFileBytes: 201326592,
+              maxVideoTotalBytes: 671088640,
+              nativeAudio: true,
+              audioToggle: false,
+              voiceReference: true,
+              soundtrackCopy: true,
+              extend: true,
+              firstFramePinned: false,
+              nativeAllDeliveries: true,
+              priceKeys: {
+                output: "muse.video-2.0.720p",
+                inputVideo: "muse.video-2.0.720p.input"
+              }
+            }
+          }
+        },
+        {
+          tool: "muse_img2video",
+          engine: "muse",
+          deployment: "meta-model-api-v1",
+          operation: "image",
+          sceneInputs: {
+            fpsField: null,
+            frameAccurateCuts: false,
+            timedImages: false,
+            shotScopedReferences: false,
+            frameAddressedNativeDialogue: false,
+            openingImage: true,
+            endingImage: false,
+            sceneAudio: false
+          },
+          sceneCutTiming: "action_beats",
+          sceneWritingGuide: 'Introduce each subject with Name from @ImageN and bind each speaker with Name from @ImageN speaks with the voice of @AudioM and says, "\u2026". Omit vocal timbre adjectives when an @AudioM sample is attached. End with a brief References list; refer to previous_video as "the previous video".',
+          promptReference: "skills/generate-cut-videos/references/prompt-muse.md",
+          voice: {
+            maxPinnedVoicesPerRender: 0,
+            postLipSync: false,
+            lane: "none",
+            dialogue: "refused",
+            voiceReference: "unsupported",
+            suppliedSpeech: "unsupported",
+            exactAudioPreservation: false,
+            review: "not_reviewed"
+          },
+          pictureInputs: {
+            "*": {
+              start: "guide",
+              slots: 1
+            },
+            "muse-video-2.0": {
+              start: "guide",
+              slots: 1
+            }
+          },
+          fields: [
+            "model",
+            "prompt",
+            "resolution",
+            "ratio",
+            "generateAudio",
+            "safetyIdentifier",
+            "outputPath",
+            "filename",
+            "durationSeconds",
+            "sourceImagePath"
+          ],
+          modelConstraints: {
+            "muse-video-2.0": {
+              resolutions: [
+                "720p"
+              ],
+              defaultResolution: "720p",
+              sizesByResolution: {
+                "720p": {
+                  "16:9": "1280x720",
+                  "9:16": "720x1280",
+                  "4:3": "960x720",
+                  "3:4": "720x960",
+                  "1:1": "720x720",
+                  "21:9": "1680x720"
+                }
+              },
+              operations: [
+                "text",
+                "image",
+                "reference",
+                "audio",
+                "extend"
+              ],
+              ratios: [
+                "16:9",
+                "9:16",
+                "4:3",
+                "3:4",
+                "1:1",
+                "21:9"
+              ],
+              defaultRatio: "16:9",
+              durationRange: [
+                4,
+                30
+              ],
+              defaultDurationSeconds: 10,
+              fps: 24,
+              maxPromptChars: 32e3,
+              maxReferenceImages: 20,
+              maxReferenceVideos: 5,
+              maxReferenceAudios: 5,
+              maxInputVideoSeconds: 30,
+              minInputVideoSeconds: 4,
+              maxPreviousVideoSecondsExclusive: 65,
+              maxImageBytes: 5e7,
+              maxAudioTotalBytes: 134217728,
+              maxVideoFileBytes: 201326592,
+              maxVideoTotalBytes: 671088640,
+              nativeAudio: true,
+              audioToggle: false,
+              voiceReference: true,
+              soundtrackCopy: true,
+              extend: true,
+              firstFramePinned: false,
+              nativeAllDeliveries: true,
+              priceKeys: {
+                output: "muse.video-2.0.720p",
+                inputVideo: "muse.video-2.0.720p.input"
+              }
+            }
+          }
+        },
+        {
+          tool: "muse_reference",
+          engine: "muse",
+          deployment: "meta-model-api-v1",
+          operation: "reference",
+          sceneInputs: {
+            fpsField: null,
+            frameAccurateCuts: false,
+            timedImages: false,
+            shotScopedReferences: false,
+            frameAddressedNativeDialogue: false,
+            openingImage: false,
+            endingImage: false,
+            sceneAudio: false
+          },
+          sceneCutTiming: "action_beats",
+          sceneWritingGuide: 'Introduce each subject with Name from @ImageN and bind each speaker with Name from @ImageN speaks with the voice of @AudioM and says, "\u2026". Omit vocal timbre adjectives when an @AudioM sample is attached. End with a brief References list; refer to previous_video as "the previous video".',
+          promptReference: "skills/generate-cut-videos/references/prompt-muse.md",
+          voice: {
+            maxPinnedVoicesPerRender: {
+              "muse-video-2.0": 5
+            },
+            postLipSync: false,
+            lane: "reference",
+            dialogue: "allowed",
+            voiceReference: "supported",
+            suppliedSpeech: "unsupported",
+            exactAudioPreservation: false,
+            review: "not_reviewed"
+          },
+          pictureInputs: {
+            "*": {
+              start: "guide",
+              slots: 20
+            },
+            "muse-video-2.0": {
+              start: "guide",
+              slots: 20
+            }
+          },
+          fields: [
+            "model",
+            "prompt",
+            "resolution",
+            "ratio",
+            "generateAudio",
+            "safetyIdentifier",
+            "outputPath",
+            "filename",
+            "durationSeconds",
+            "referenceImagePaths",
+            "referenceAudioPaths",
+            "referenceVideoPaths"
+          ],
+          modelConstraints: {
+            "muse-video-2.0": {
+              resolutions: [
+                "720p"
+              ],
+              defaultResolution: "720p",
+              sizesByResolution: {
+                "720p": {
+                  "16:9": "1280x720",
+                  "9:16": "720x1280",
+                  "4:3": "960x720",
+                  "3:4": "720x960",
+                  "1:1": "720x720",
+                  "21:9": "1680x720"
+                }
+              },
+              operations: [
+                "text",
+                "image",
+                "reference",
+                "audio",
+                "extend"
+              ],
+              ratios: [
+                "16:9",
+                "9:16",
+                "4:3",
+                "3:4",
+                "1:1",
+                "21:9"
+              ],
+              defaultRatio: "16:9",
+              durationRange: [
+                4,
+                30
+              ],
+              defaultDurationSeconds: 10,
+              fps: 24,
+              maxPromptChars: 32e3,
+              maxReferenceImages: 20,
+              maxReferenceVideos: 5,
+              maxReferenceAudios: 5,
+              maxInputVideoSeconds: 30,
+              minInputVideoSeconds: 4,
+              maxPreviousVideoSecondsExclusive: 65,
+              maxImageBytes: 5e7,
+              maxAudioTotalBytes: 134217728,
+              maxVideoFileBytes: 201326592,
+              maxVideoTotalBytes: 671088640,
+              nativeAudio: true,
+              audioToggle: false,
+              voiceReference: true,
+              soundtrackCopy: true,
+              extend: true,
+              firstFramePinned: false,
+              nativeAllDeliveries: true,
+              priceKeys: {
+                output: "muse.video-2.0.720p",
+                inputVideo: "muse.video-2.0.720p.input"
+              }
+            }
+          }
+        },
+        {
+          tool: "muse_audio2video",
+          engine: "muse",
+          deployment: "meta-model-api-v1",
+          operation: "audio",
+          sceneInputs: {
+            fpsField: null,
+            frameAccurateCuts: false,
+            timedImages: false,
+            shotScopedReferences: false,
+            frameAddressedNativeDialogue: false,
+            openingImage: false,
+            endingImage: false,
+            sceneAudio: true
+          },
+          sceneCutTiming: "action_beats",
+          sceneWritingGuide: "Use the supplied performance as the scene clock. Direct visible reactions and mouth movement against the recording and its pauses.",
+          voice: {
+            maxPinnedVoicesPerRender: 0,
+            postLipSync: false,
+            lane: "supplied",
+            dialogue: "allowed",
+            voiceReference: "unsupported",
+            suppliedSpeech: "audio_conditioned_reencoded",
+            exactAudioPreservation: false,
+            review: "not_reviewed"
+          },
+          pictureInputs: {
+            "*": {
+              start: "guide",
+              slots: 20
+            },
+            "muse-video-2.0": {
+              start: "guide",
+              slots: 20
+            }
+          },
+          fields: [
+            "model",
+            "prompt",
+            "resolution",
+            "ratio",
+            "generateAudio",
+            "safetyIdentifier",
+            "outputPath",
+            "filename",
+            "durationSeconds",
+            "audioPath",
+            "referenceImagePaths",
+            "standaloneAudioAuthorized"
+          ],
+          modelConstraints: {
+            "muse-video-2.0": {
+              resolutions: [
+                "720p"
+              ],
+              defaultResolution: "720p",
+              sizesByResolution: {
+                "720p": {
+                  "16:9": "1280x720",
+                  "9:16": "720x1280",
+                  "4:3": "960x720",
+                  "3:4": "720x960",
+                  "1:1": "720x720",
+                  "21:9": "1680x720"
+                }
+              },
+              operations: [
+                "text",
+                "image",
+                "reference",
+                "audio",
+                "extend"
+              ],
+              ratios: [
+                "16:9",
+                "9:16",
+                "4:3",
+                "3:4",
+                "1:1",
+                "21:9"
+              ],
+              defaultRatio: "16:9",
+              durationRange: [
+                4,
+                30
+              ],
+              defaultDurationSeconds: 10,
+              fps: 24,
+              maxPromptChars: 32e3,
+              maxReferenceImages: 20,
+              maxReferenceVideos: 5,
+              maxReferenceAudios: 5,
+              maxInputVideoSeconds: 30,
+              minInputVideoSeconds: 4,
+              maxPreviousVideoSecondsExclusive: 65,
+              maxImageBytes: 5e7,
+              maxAudioTotalBytes: 134217728,
+              maxVideoFileBytes: 201326592,
+              maxVideoTotalBytes: 671088640,
+              nativeAudio: true,
+              audioToggle: false,
+              voiceReference: true,
+              soundtrackCopy: true,
+              extend: true,
+              firstFramePinned: false,
+              nativeAllDeliveries: true,
+              priceKeys: {
+                output: "muse.video-2.0.720p",
+                inputVideo: "muse.video-2.0.720p.input"
+              }
+            }
+          }
+        },
+        {
+          tool: "muse_extend",
+          engine: "muse",
+          deployment: "meta-model-api-v1",
+          operation: "extend",
+          sceneInputs: {
+            fpsField: null,
+            frameAccurateCuts: false,
+            timedImages: false,
+            shotScopedReferences: false,
+            frameAddressedNativeDialogue: false,
+            openingImage: false,
+            endingImage: false,
+            sceneAudio: false
+          },
+          sceneCutTiming: "action_beats",
+          sceneWritingGuide: 'Introduce each subject with Name from @ImageN and bind each speaker with Name from @ImageN speaks with the voice of @AudioM and says, "\u2026". Omit vocal timbre adjectives when an @AudioM sample is attached. End with a brief References list; refer to previous_video as "the previous video".',
+          promptReference: "skills/generate-cut-videos/references/prompt-muse.md",
+          voice: {
+            maxPinnedVoicesPerRender: {
+              "muse-video-2.0": 5
+            },
+            postLipSync: false,
+            lane: "reference",
+            dialogue: "allowed",
+            voiceReference: "supported",
+            suppliedSpeech: "unsupported",
+            exactAudioPreservation: false,
+            review: "not_reviewed"
+          },
+          pictureInputs: {
+            "*": {
+              start: "guide",
+              slots: 20
+            },
+            "muse-video-2.0": {
+              start: "guide",
+              slots: 20
+            }
+          },
+          fields: [
+            "model",
+            "prompt",
+            "resolution",
+            "ratio",
+            "generateAudio",
+            "safetyIdentifier",
+            "outputPath",
+            "filename",
+            "durationSeconds",
+            "sourceVideoPath",
+            "previousVideoId",
+            "referenceImagePaths",
+            "referenceAudioPaths",
+            "referenceVideoPaths"
+          ],
+          modelConstraints: {
+            "muse-video-2.0": {
+              resolutions: [
+                "720p"
+              ],
+              defaultResolution: "720p",
+              sizesByResolution: {
+                "720p": {
+                  "16:9": "1280x720",
+                  "9:16": "720x1280",
+                  "4:3": "960x720",
+                  "3:4": "720x960",
+                  "1:1": "720x720",
+                  "21:9": "1680x720"
+                }
+              },
+              operations: [
+                "text",
+                "image",
+                "reference",
+                "audio",
+                "extend"
+              ],
+              ratios: [
+                "16:9",
+                "9:16",
+                "4:3",
+                "3:4",
+                "1:1",
+                "21:9"
+              ],
+              defaultRatio: "16:9",
+              durationRange: [
+                4,
+                30
+              ],
+              defaultDurationSeconds: 10,
+              fps: 24,
+              maxPromptChars: 32e3,
+              maxReferenceImages: 20,
+              maxReferenceVideos: 5,
+              maxReferenceAudios: 5,
+              maxInputVideoSeconds: 30,
+              minInputVideoSeconds: 4,
+              maxPreviousVideoSecondsExclusive: 65,
+              maxImageBytes: 5e7,
+              maxAudioTotalBytes: 134217728,
+              maxVideoFileBytes: 201326592,
+              maxVideoTotalBytes: 671088640,
+              nativeAudio: true,
+              audioToggle: false,
+              voiceReference: true,
+              soundtrackCopy: true,
+              extend: true,
+              firstFramePinned: false,
+              nativeAllDeliveries: true,
+              priceKeys: {
+                output: "muse.video-2.0.720p",
+                inputVideo: "muse.video-2.0.720p.input"
+              }
+            }
+          }
+        },
+        {
           tool: "minimax_img2video",
           engine: "minimax",
           deployment: "minimax-open-platform-v2",
@@ -96358,6 +96923,7 @@ var require_production_mode = __commonJS({
         if (model3.includes("seedance")) return "seedance";
         if (model3.startsWith("gemini-omni-")) return "gemini-omni";
         if (model3.startsWith("veo-")) return "veo";
+        if (model3.startsWith("muse-video-")) return "muse";
         if (/^ltx-2-5-(pro|fast)$/.test(model3)) return "ltx-api";
       }
       function resolveVideoChoice(production, shot, snapshotVideo) {
@@ -96920,6 +97486,11 @@ var require_production_mode = __commonJS({
       }
       function signature(win) {
         const p = win.PRODUCTION || {};
+        const sceneContinuations = (win.STRUCTURE?.scenes || []).filter((s2) => s2?.videoDirection?.continuation || s2?.videoDirection?.motionReferencePaths?.length).map((s2) => ({
+          no: s2.no,
+          ...s2.videoDirection.continuation ? { continuation: s2.videoDirection.continuation } : {},
+          ...s2.videoDirection.motionReferencePaths?.length ? { motionReferencePaths: s2.videoDirection.motionReferencePaths } : {}
+        }));
         return JSON.stringify({
           format: win.FORMAT,
           mode: p.mode,
@@ -96932,6 +97503,7 @@ var require_production_mode = __commonJS({
           comparison: p.comparison,
           style: p.style,
           cast: p.cast,
+          ...sceneContinuations.length ? { sceneContinuations } : {},
           scenes: (win.SCENES || []).filter(eligible).map((s2) => {
             const v = s2.visual || {}, video2 = { ...v.video };
             delete video2.clip;
@@ -97984,8 +98556,8 @@ var require_scenes_vm = __commonJS({
 var require_revision = __commonJS({
   "../skills/_shared/episode-authoring/revision.js"(exports, module) {
     "use strict";
-    var { createHash: createHash50 } = __require("node:crypto");
-    var hash11 = (value2) => createHash50("sha256").update(value2).digest("hex");
+    var { createHash: createHash51 } = __require("node:crypto");
+    var hash11 = (value2) => createHash51("sha256").update(value2).digest("hex");
     function digest8(value2) {
       return hash11(JSON.stringify(value2, (_key, item) => item && typeof item === "object" && !Array.isArray(item) ? Object.fromEntries(Object.keys(item).sort().map((key) => [key, item[key]])) : item));
     }
@@ -101182,8 +101754,8 @@ var require_shot_video = __commonJS({
         if (version3 !== void 0 && !isShotVideo(board)) throw new Error("shot_video_version: unsupported shot video version " + version3);
       }
       const SCENE_SHARED_KEYS = ["stagedAction", "sound", "dialogueVoice", "fps"];
-      const SCENE_CALL_KEYS = ["prompt", "durationSeconds", "h3Pacing", "referenceContinuity", "keyframes", "oneTake", "audio", "sourceVideoPath", "motionReferencePaths", "action", "camera"];
-      const SHOT_CALL_KEYS = ["prompt", "emotion", "sound", "motionReferencePaths"];
+      const SCENE_CALL_KEYS = ["prompt", "durationSeconds", "h3Pacing", "referenceContinuity", "keyframes", "oneTake", "audio", "sourceVideoPath", "motionReferencePaths", "continuation", "action", "camera"];
+      const SHOT_CALL_KEYS = ["prompt", "emotion", "sound", "motionReferencePaths", "continuation"];
       const CAMERA_ROWS = ["cameraMoves", "cameraHolds", "cameraRest", "camera"];
       const SCENE_ONLY_DEFAULTS = ["cameraPolicy", ...CAMERA_ROWS];
       const CALL_STATES = ["before", "action", "after"];
@@ -103088,10 +103660,10 @@ var require_character_panels = __commonJS({
     "use strict";
     var fs30 = __require("node:fs");
     var path48 = __require("node:path");
-    var { createHash: createHash50 } = __require("node:crypto");
-    var { execFileSync: execFileSync27 } = __require("node:child_process");
+    var { createHash: createHash51 } = __require("node:crypto");
+    var { execFileSync: execFileSync28 } = __require("node:child_process");
     var { identityCharacter } = require_character_identity();
-    var sha6 = (file3) => createHash50("sha256").update(fs30.readFileSync(file3)).digest("hex");
+    var sha6 = (file3) => createHash51("sha256").update(fs30.readFileSync(file3)).digest("hex");
     var SLOT_LABELS = { front: "\uC815\uBA74", back: "\uD6C4\uBA74", face: "\uC5BC\uAD74" };
     var SPECS = { front: { ratio: 2 / 3, min: 0.8, max: 0.9 }, back: { ratio: 2 / 3, min: 0.8, max: 0.9 }, face: { ratio: 1, min: 0.6, max: 0.75 } };
     function localFile(folder, name2) {
@@ -103125,7 +103697,7 @@ var require_character_panels = __commonJS({
       }
     }
     function dimensions2(file3) {
-      const data = JSON.parse(execFileSync27("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "json", file3], { encoding: "utf8", timeout: 5e3, stdio: ["ignore", "pipe", "pipe"] }));
+      const data = JSON.parse(execFileSync28("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "json", file3], { encoding: "utf8", timeout: 5e3, stdio: ["ignore", "pipe", "pipe"] }));
       const { width, height } = data.streams?.[0] || {};
       if (!(width > 0 && height > 0)) throw new Error("Unreadable image dimensions");
       return { width, height };
@@ -103287,7 +103859,7 @@ var require_character_panels = __commonJS({
       const files3 = sheetViews.map((view) => path48.resolve(boardDir, paths3[view]));
       if (new Set(files3.map((file3) => fs30.realpathSync(file3))).size !== sheetViews.length)
         throw new Error("character_panel_missing: " + id5 + " requires separate files for face, front and back");
-      const key = () => createHash50("sha256").update(JSON.stringify(["sheet-v1", id5, ...files3.map((file3) => [path48.relative(folder, file3), sha6(file3)])])).digest("hex");
+      const key = () => createHash51("sha256").update(JSON.stringify(["sheet-v1", id5, ...files3.map((file3) => [path48.relative(folder, file3), sha6(file3)])])).digest("hex");
       const digest8 = key();
       const name2 = "sheet-" + digest8 + ".png";
       const target = path48.join(folder, name2);
@@ -103296,7 +103868,7 @@ var require_character_panels = __commonJS({
         const temp = path48.join(folder, "." + __require("node:crypto").randomUUID() + ".png");
         const filters = [768, 640, 640].map((width, i2) => `[${i2}:v]scale=${width}:1024:force_original_aspect_ratio=decrease,setsar=1,format=rgb24,pad=${width}:1024:(ow-iw)/2:(oh-ih)/2:color=0xe8e8e8[p${i2}]`);
         try {
-          execFileSync27("ffmpeg", [
+          execFileSync28("ffmpeg", [
             "-nostdin",
             "-v",
             "error",
@@ -103739,6 +104311,19 @@ var require_scene_cast = __commonJS({
         const operation2 = selection.operation ?? (references ? "reference" : opening ? "image" : "text");
         return { speakers: [...new Set(lines.map((line) => line.speaker))], operation: operation2, mode: lines.length ? "generated" : "picture", external: false };
       }
+      if (selection.engine === "muse") {
+        const lines = cards.flatMap(orderedSpeech).filter((line) => line.tts?.trim());
+        if (selection.operation === "audio" || direction.audio || cards.some((card) => card.sound?.audioSource === "speech"))
+          throw new Error("muse_audio2video_episode_forbidden: episode speech must use native muse_reference or muse_extend, never supplied audio copying");
+        const first = cards[0];
+        const opening = scene.frames?.start || first?.timeline?.images?.find((pin) => pin.role === "start")?.path || first?.visual?.frames?.start || first?.visual?.bg;
+        const hasContinuation = Boolean(direction.continuation || cards.some((card) => card.visual?.video?.continuation));
+        const hasMotionRefs = Boolean(direction.motionReferencePaths?.length || cards.some((card) => card.visual?.video?.motionReferencePaths?.length));
+        const references = hasMotionRefs || scene.speakerReferences?.length || lines.length > 0 || cards.some((card) => card.referenceImage && card.referenceImage !== opening || card.visual?.guideFrames?.some((frame2) => (frame2.required || frame2.cameraAnchor) && frame2.path && frame2.path !== opening) || card.visual?.frames?.mode === "reference" || card.visual?.characterInputs?.length || card.visual?.references?.some((ref) => ["both", "video"].includes(ref.use)) || card.timeline?.images?.some((pin) => ["face", "outfit", "prop", "location"].includes(pin.role)) || (scene.shotUnit || direction.stagedAction) && castIds(card.visual?.character ?? card.visual?.characters).length);
+        const operation2 = hasContinuation || selection.operation === "extend" ? "extend" : selection.operation === "reference" || references ? "reference" : selection.operation ?? (opening ? "image" : "text");
+        const allSpeakers = [...new Set(lines.map((line) => line.speaker).filter(Boolean))];
+        return { speakers: allSpeakers, operation: operation2, mode: lines.length ? "reference" : "picture", external: false };
+      }
       if (track && !visible) throw new Error("scene_speech_route: an external voice or a non-speaking picture uses a mix track");
       if (track && generated) throw new Error("scene_speech_route: choose recorded audio or generated dialogue for this render");
       const mode = track ? "conditioned" : !speakers.length ? "picture" : generated ? "generated" : selection.operation === "audio" ? "conditioned" : "reference";
@@ -103768,8 +104353,9 @@ var require_scene_cast = __commonJS({
       }
       if (!limit2 || ["astra_genai_img2video", "astra_genai_msr", "astra_genai_scene"].includes(tool2) && model3 !== "ltx-2.5-22b-distilled" && !(tool2 === "astra_genai_scene" && model3 === "minimax-h3"))
         throw new Error("scene_speech_references: the selected model cannot bind the required character voice samples");
+      const allDeliveries = typeof tool2 === "string" && tool2.startsWith("muse_");
       for (const group of perCard ? cards.map((card) => [card]) : [cards]) {
-        const voices = new Set(group.flatMap(orderedSpeech).filter((line) => line.tts?.trim() && line.delivery !== "voiceover").map((line) => line.speaker));
+        const voices = new Set(group.flatMap(orderedSpeech).filter((line) => line.tts?.trim() && (allDeliveries || line.delivery !== "voiceover")).map((line) => line.speaker));
         if (voices.size <= limit2) continue;
         const label = group.length === 1 || scene?.no === void 0 ? group[0].id : "scene " + scene.no;
         throw new Error("scene_render_voice_limit: " + label + " needs " + voices.size + " pinned voices; " + tool2 + " accepts " + limit2 + " per render. " + (scene?.videoDirection?.oneTake || cards.length === 1 ? "The authored one-take has no cut for a split." : "Split at an authored cut or revise this shot."));
@@ -103799,7 +104385,7 @@ var require_scene_cast = __commonJS({
       const sheets = /* @__PURE__ */ new Map();
       const unavailableActionFaces = [];
       const facePanel = (id5) => require_character_panels().sheetPanels(boardDir, [id5], /* @__PURE__ */ new Map([[id5, ["face"]]])).get(id5);
-      const multiSubject = ["gemini-omni", "seedance", "mlx", "minimax", "heygen"].includes(engine2) && operation === "reference";
+      const multiSubject = ["gemini-omni", "seedance", "mlx", "minimax", "heygen"].includes(engine2) && operation === "reference" || engine2 === "muse" && ["reference", "extend"].includes(operation);
       const frameOnly = engine2 === "higgsfield" && model3 === "magi_2" && pinnedMagiFrames(scene, cards);
       const namesVisibleCast = scene.videoDirection?.stagedAction || scene.shotUnit;
       if (namesVisibleCast && !audioRoute && !frameOnly && (ltx2 || engine2 === "higgsfield" || multiSubject)) {
@@ -104046,7 +104632,8 @@ var require_scene_cast = __commonJS({
     function projectShotSheets(cards, scene, board, boardDir, selection, preview2, nativeSpeech) {
       const { engine: engine2, model: model3, operation } = selection;
       const gateway2 = engine2 === "astra-genai" && ["minimax-h3", "ltx-2.5-22b-distilled"].includes(model3);
-      if (operation === "audio" || !gateway2 && operation !== "reference" || !gateway2 && !["seedance", "mlx", "minimax", "heygen", "veo", "gemini-omni", "higgsfield", "host", "astra-genai"].includes(engine2)) return;
+      const guidedOp = operation === "reference" || engine2 === "muse" && operation === "extend";
+      if (operation === "audio" || !gateway2 && !guidedOp || !gateway2 && !["seedance", "mlx", "minimax", "heygen", "veo", "gemini-omni", "higgsfield", "host", "astra-genai", "muse"].includes(engine2)) return;
       const { videoPanels, canonicalReferences, generatedPanel, detailOnly } = require_character_panels();
       const { voiceOnly, canonical: canonical5, ownerOf } = referenceOwners(board, boardDir);
       const lines = cards.flatMap(orderedSpeech).filter((line) => line.tts?.trim());
@@ -104068,7 +104655,8 @@ var require_scene_cast = __commonJS({
       const inputs2 = cards.flatMap((card) => card.visual?.characterInputs ?? []);
       const seedance2 = engine2 === "seedance";
       const unseen = gateway2 && nativeSpeech ? new Set(speakers.filter((id5) => voiceOnly.has(id5))).size : 0;
-      const adapter2 = require_video_catalog().adapters.find((row) => row.engine === engine2 && row.operation === "reference" && (engine2 !== "astra-genai" || row.tool === (gateway2 && scene ? "astra_genai_scene" : "astra_genai_msr")));
+      const catalogAdapters = require_video_catalog().adapters;
+      const adapter2 = catalogAdapters.find((row) => row.engine === engine2 && row.operation === operation && (engine2 !== "astra-genai" || row.tool === (gateway2 && scene ? "astra_genai_scene" : "astra_genai_msr"))) ?? catalogAdapters.find((row) => row.engine === engine2 && row.operation === "reference" && (engine2 !== "astra-genai" || row.tool === (gateway2 && scene ? "astra_genai_scene" : "astra_genai_msr")));
       const limits = adapter2?.pictureInputs?.[model3] ?? adapter2?.pictureInputs?.["*"];
       const subjects = cards.flatMap((card) => (card.visual?.references ?? []).filter((ref) => ref.use !== "image" && !personRoles.has(ref.role)));
       const otherSlots = new Set(subjects.map((ref) => canonical5(ref.path))).size;
@@ -104081,7 +104669,7 @@ var require_scene_cast = __commonJS({
       if (scene?.frames?.end) compositions.push(canonical5(scene.frames.end));
       const guides = cards.flatMap((card) => (card.visual?.guideFrames ?? []).filter((frame2) => frame2.path && (frame2.required || frame2.cameraAnchor)).map((frame2) => canonical5(frame2.path)));
       const reserved2 = seedance2 ? compositions.length : new Set(compositions).size;
-      const slots = limits?.slots ?? adapter2?.modelConstraints?.[model3]?.imageLimit ?? 9;
+      const slots = limits?.slots ?? adapter2?.modelConstraints?.[model3]?.maxReferenceImages ?? adapter2?.modelConstraints?.[model3]?.imageLimit ?? 9;
       const shared6 = slots - otherSlots - (engine2 === "veo" ? 0 : reserved2);
       const available = engine2 === "astra-genai" && (!scene || model3 !== "minimax-h3") ? 4 - new Set(subjects.filter((ref) => !["location", "background"].includes(ref.role)).map((ref) => canonical5(ref.path))).size : shared6;
       const faces = Math.min((limits?.people ?? slots) - unseen, Math.max(1, available - unseen));
@@ -104213,7 +104801,7 @@ var require_character_sheet = __commonJS({
     "use strict";
     var fs30 = __require("node:fs");
     var path48 = __require("node:path");
-    var { createHash: createHash50 } = __require("node:crypto");
+    var { createHash: createHash51 } = __require("node:crypto");
     var { isDeepStrictEqual: isDeepStrictEqual3 } = __require("node:util");
     var { identityCharacter, direction, sheetPanelPrompt, requiresSpeech, isVoiceOnly } = require_character_identity();
     var { identityVoice, voiceErrors } = require_character_voice();
@@ -104230,7 +104818,7 @@ var require_character_sheet = __commonJS({
       const id5 = path48.basename(path48.dirname(path48.resolve(file3)));
       if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id5)) throw new Error("Character folder needs a kebab-case id");
       const tts = identityVoice(source3, { optional: !requireSpeech });
-      return { id: id5, name: name2, character, tts, direction: direction(character, options), identitySha256: createHash50("sha256").update(source3).digest("hex"), ...voiceOnly ? { voiceOnly: true } : {}, ...selectedVoiceReference(source3, tts) };
+      return { id: id5, name: name2, character, tts, direction: direction(character, options), identitySha256: createHash51("sha256").update(source3).digest("hex"), ...voiceOnly ? { voiceOnly: true } : {}, ...selectedVoiceReference(source3, tts) };
     }
     function selectedVoiceReference(source3, tts, readAudition = (file3) => fs30.readFileSync(file3, "utf8")) {
       if (!tts) return {};
@@ -104299,8 +104887,8 @@ var require_scene_voice = __commonJS({
   "../skills/_shared/scene-voice.js"(exports, module) {
     "use strict";
     var path48 = __require("node:path");
-    var { createHash: createHash50 } = __require("node:crypto");
-    var { existsSync: existsSync55, readFileSync: readFileSync56, realpathSync: realpathSync23 } = __require("node:fs");
+    var { createHash: createHash51 } = __require("node:crypto");
+    var { existsSync: existsSync55, readFileSync: readFileSync57, realpathSync: realpathSync24 } = __require("node:fs");
     var { isDeepStrictEqual: isDeepStrictEqual3 } = __require("node:util");
     var { handoff } = require_character_sheet();
     var { panelRegistration } = require_character_panels();
@@ -104308,7 +104896,7 @@ var require_scene_voice = __commonJS({
     var { normalizeLanguage } = require_character_voice();
     var object8 = (value2) => value2 && typeof value2 === "object" && !Array.isArray(value2) ? value2 : {};
     var text6 = (value2) => typeof value2 === "string" ? value2.trim() : "";
-    var fileHash2 = (file3) => createHash50("sha256").update(readFileSync56(file3)).digest("hex");
+    var fileHash2 = (file3) => createHash51("sha256").update(readFileSync57(file3)).digest("hex");
     var sameSettings = (a, b) => isDeepStrictEqual3(JSON.parse(JSON.stringify(a ?? null)), JSON.parse(JSON.stringify(b ?? null)));
     function channelRoot(boardDir) {
       let channel = path48.resolve(boardDir);
@@ -104351,9 +104939,9 @@ var require_scene_voice = __commonJS({
       const facePaths = (Array.isArray(sceneRefs) ? sceneRefs.map(object8) : []).filter((ref) => ref.scope === "scene" && ref.character === id5 && ref.role === "character").map((ref) => text6(ref.path));
       if (facePaths.length) return { ...resolved, voiceReference: { ...reference3, imagePaths: facePaths } };
       if (!Array.isArray(reference3.imagePaths) && existsSync55(folder)) {
-        const root = realpathSync23(folder) + path48.sep;
+        const root = realpathSync24(folder) + path48.sep;
         const refs = object8(shot.visual).references;
-        const imagePaths = (Array.isArray(refs) ? refs.map(object8) : []).filter((ref) => ref.role === "character" && ["both", "video"].includes(text6(ref.use))).map((ref) => text6(ref.path)).filter(Boolean).map((file4) => path48.resolve(boardDir, file4)).filter((file4) => existsSync55(file4) && realpathSync23(file4).startsWith(root));
+        const imagePaths = (Array.isArray(refs) ? refs.map(object8) : []).filter((ref) => ref.role === "character" && ["both", "video"].includes(text6(ref.use))).map((ref) => text6(ref.path)).filter(Boolean).map((file4) => path48.resolve(boardDir, file4)).filter((file4) => existsSync55(file4) && realpathSync24(file4).startsWith(root));
         if (imagePaths.length) resolved = { ...resolved, voiceReference: { ...reference3, imagePaths } };
       }
       return resolved;
@@ -104375,7 +104963,7 @@ var require_scene_voice = __commonJS({
         const candidate2 = path48.join(path48.dirname(identity), "voice.wav");
         if (existsSync55(identity) && existsSync55(candidate2)) {
           const { identityVoice } = require_character_voice();
-          if (!sameSettings(identityVoice(readFileSync56(identity, "utf8")), character.tts)) {
+          if (!sameSettings(identityVoice(readFileSync57(identity, "utf8")), character.tts)) {
             warnings.push(`${character.id}: shared voice.wav belongs to different current TTS settings; attach a sample for this episode's pinned voice.`);
             return void 0;
           }
@@ -104384,7 +104972,7 @@ var require_scene_voice = __commonJS({
       }
       if (!file3) return void 0;
       if (!existsSync55(file3)) throw new Error(`voice_reference_stale: ${character.id} selected sample is missing: ${file3}`);
-      const absolute = realpathSync23(file3), sha2563 = fileHash2(absolute);
+      const absolute = realpathSync24(file3), sha2563 = fileHash2(absolute);
       const selected = declared.sha256 || object8(character.voiceSelection).audioSha256;
       if (selected && selected !== sha2563) throw new Error(`voice_reference_stale: ${character.id} sample bytes changed`);
       const lines = (shot?.narration ?? []).filter((line) => line.speaker === character.id && line.delivery !== "voiceover" && text6(line.tts));
@@ -104398,7 +104986,7 @@ var require_scene_voice = __commonJS({
         if (typeof selectionFile === "string") receipts.add(path48.resolve(boardDir, selectionFile));
         for (const receipt of receipts) {
           if (!existsSync55(receipt)) continue;
-          const audition = JSON.parse(readFileSync56(receipt, "utf8"));
+          const audition = JSON.parse(readFileSync57(receipt, "utf8"));
           const candidate2 = audition.candidates?.find((item) => item.audioSha256 === sha2563);
           if (candidate2 && typeof audition.sampleText === "string") {
             sampleText = audition.sampleText;
@@ -104415,7 +105003,7 @@ var require_scene_voice = __commonJS({
       if (provenance === "legacy_sample_unverified") warnings.push(`${character.id}: sample identity is unverified; a file name or hash is not a listening review.`);
       const sidecar = path48.join(path48.dirname(absolute), "sample.txt");
       if (!sampleText && path48.basename(absolute) === "voice.wav" && existsSync55(sidecar)) {
-        sampleText = readFileSync56(sidecar, "utf8").trim();
+        sampleText = readFileSync57(sidecar, "utf8").trim();
         sampleTextSource = "unverified_sidecar";
       }
       return { path: absolute, sha256: sha2563, provenance, ...sampleText ? { sampleText, sampleTextSource } : {} };
@@ -104440,10 +105028,10 @@ var require_scene_voice = __commonJS({
 var require_audio_signal = __commonJS({
   "../skills/_shared/audio-signal.js"(exports, module) {
     "use strict";
-    var { execFileSync: execFileSync27, spawnSync: spawnSync6 } = __require("node:child_process");
+    var { execFileSync: execFileSync28, spawnSync: spawnSync6 } = __require("node:child_process");
     var SILENCE_DB = -60;
     function inspect2(file3) {
-      const streams = JSON.parse(execFileSync27("ffprobe", [
+      const streams = JSON.parse(execFileSync28("ffprobe", [
         "-v",
         "error",
         "-select_streams",
@@ -104495,7 +105083,7 @@ var require_audio_signal = __commonJS({
       return spans.some(([from, to]) => from <= start + tolerance && to >= start + seconds2 - tolerance);
     }
     function decodedAudioHash(file3) {
-      return execFileSync27("ffmpeg", [
+      return execFileSync28("ffmpeg", [
         "-nostdin",
         "-v",
         "error",
@@ -104668,8 +105256,8 @@ var require_scene_speech_receipt = __commonJS({
   "../skills/_shared/scene-speech-receipt.js"(exports, module) {
     "use strict";
     var fs30 = __require("node:fs");
-    var { createHash: createHash50 } = __require("node:crypto");
-    var sha6 = (value2) => createHash50("sha256").update(value2).digest("hex");
+    var { createHash: createHash51 } = __require("node:crypto");
+    var sha6 = (value2) => createHash51("sha256").update(value2).digest("hex");
     var shaPattern = /^[a-f0-9]{64}$/;
     function mismatch(message) {
       throw new Error("speech_video_source_mismatch: " + message);
@@ -104868,10 +105456,10 @@ var require_character_speech = __commonJS({
     "use strict";
     var fs30 = __require("node:fs");
     var path48 = __require("node:path");
-    var { createHash: createHash50 } = __require("node:crypto");
+    var { createHash: createHash51 } = __require("node:crypto");
     var { isDeepStrictEqual: isDeepStrictEqual3 } = __require("node:util");
     var { voiceErrors, generationVoiceErrors, normalizeLanguage } = require_character_voice();
-    var hash11 = (bytes) => createHash50("sha256").update(bytes).digest("hex");
+    var hash11 = (bytes) => createHash51("sha256").update(bytes).digest("hex");
     var normalizeVoice = (voice) => Object.fromEntries(Object.entries(voice || {}).map(([key, value2]) => [key, key === "language" ? normalizeLanguage(value2) : typeof value2 === "string" ? value2.trim() : value2]));
     function explicitVoiceOverride(board, voice, current) {
       const overrides = board?.PRODUCTION?.modelSettings?.overrides;
@@ -105036,9 +105624,9 @@ var require_character_speech = __commonJS({
 var require_speech_contract = __commonJS({
   "../skills/_shared/speech-contract.js"(exports, module) {
     "use strict";
-    var { createHash: createHash50 } = __require("node:crypto");
+    var { createHash: createHash51 } = __require("node:crypto");
     function speechRevision2(line, character) {
-      return createHash50("sha256").update(JSON.stringify(require_scene_acting().speechRevisionPayload(line, character?.tts))).digest("hex");
+      return createHash51("sha256").update(JSON.stringify(require_scene_acting().speechRevisionPayload(line, character?.tts))).digest("hex");
     }
     function compileActing2(text6, acting, voice) {
       voice = { ...voice };
@@ -105154,7 +105742,7 @@ var require_speech_contract = __commonJS({
       for (const name2 of names) {
         if (!/^[a-f0-9]{64}\.js$/.test(name2)) continue;
         const file3 = path48.join(dir, name2), bytes = fs30.readFileSync(file3);
-        if (createHash50("sha256").update(bytes).digest("hex") !== name2.slice(0, -3))
+        if (createHash51("sha256").update(bytes).digest("hex") !== name2.slice(0, -3))
           throw new Error("speech_history_invalid: a storyboard snapshot no longer matches its content hash");
         if (!bytes.includes("speechBinding")) continue;
         const win = require_scenes_vm().evaluateWindowScript(bytes.toString("utf8"), { filename: file3 });
@@ -105211,7 +105799,7 @@ var require_speech_contract = __commonJS({
           const file3 = sidecar.slice(0, -suffix.length);
           let sha6 = receipt?.sha256;
           if (!sha6 && receipt?.videoPath === file3 && hasPostLipSync(receipt) && fs30.existsSync(file3))
-            sha6 = createHash50("sha256").update(fs30.readFileSync(file3)).digest("hex");
+            sha6 = createHash51("sha256").update(fs30.readFileSync(file3)).digest("hex");
           if (!/^[a-f0-9]{64}$/.test(sha6)) continue;
           if (!hashes.has(sha6)) hashes.set(sha6, []);
           const source3 = { receipt, suffix, sha: sha6, file: file3 };
@@ -105224,7 +105812,44 @@ var require_speech_contract = __commonJS({
     }
     function assertVideoSpeechProvenance(videoPath, sha2563, plan2 = {}, index) {
       const fs30 = __require("node:fs");
-      const digest8 = (file3) => createHash50("sha256").update(fs30.readFileSync(file3)).digest("hex");
+      const path48 = __require("node:path");
+      const digest8 = (file3) => createHash51("sha256").update(fs30.readFileSync(file3)).digest("hex");
+      if (plan2.provider === "muse" && plan2.mode === "native") {
+        sha2563 ??= digest8(videoPath);
+        const episodeRoot = plan2.boardDir ? path48.resolve(plan2.boardDir, "..") : void 0;
+        const stateFile3 = episodeRoot && path48.join(episodeRoot, ".work/video-routing/state.json");
+        let verified = false;
+        if (stateFile3 && fs30.existsSync(stateFile3)) {
+          try {
+            const state = JSON.parse(fs30.readFileSync(stateFile3, "utf8"));
+            for (const job of Object.values(state.jobs ?? {})) {
+              if (job.status !== "completed" || !String(job.tool ?? "").startsWith("muse_")) continue;
+              const first = job.result?.content?.[0];
+              const parsed = first?.type === "text" ? JSON.parse(first.text) : void 0;
+              const metaSha = parsed?.meta?.outputSha256 ?? parsed?.meta?.sha256;
+              if (metaSha !== sha2563) continue;
+              if (job.tool === "muse_audio2video") {
+                throw new Error("muse_audio2video_episode_forbidden: standalone supplied-audio Muse clip cannot acquire a native episode speech binding");
+              }
+              if (!["muse_reference", "muse_extend"].includes(job.tool)) {
+                throw new Error("speech_video_source_mismatch: native Muse episode speech requires muse_reference or muse_extend");
+              }
+              const planFile = path48.join(episodeRoot, ".work/video-routing/plans", job.planId + ".json");
+              if (!fs30.existsSync(planFile)) continue;
+              const savedPlan = JSON.parse(fs30.readFileSync(planFile, "utf8"));
+              if (savedPlan.selection?.engine === "muse" && (!plan2.model || savedPlan.selection?.model === plan2.model) && savedPlan.musePrepared?.promptSha256 && (!parsed?.meta?.promptSha256 || parsed.meta.promptSha256 === savedPlan.musePrepared.promptSha256)) {
+                verified = true;
+                break;
+              }
+            }
+          } catch (err4) {
+            if (err4 instanceof Error && /^(?:muse_audio2video_episode_forbidden|speech_video_source_mismatch):/.test(err4.message)) throw err4;
+          }
+        }
+        if (!verified) {
+          throw new Error("speech_video_source_mismatch: native Meta Muse episode speech requires a verified muse_reference or muse_extend receipt matching these video bytes");
+        }
+      }
       let driver;
       const thought = plan2.sourceShot?.narration?.some((line) => line.voiceoverKind === "inner_thought");
       function verify(receipt, suffix, hashBound, originalFile) {
@@ -105241,7 +105866,7 @@ var require_speech_contract = __commonJS({
         const scenePicture = (plan2.mode === "voiceover" || thought) && receipt.sceneRequestSha256 && plan2.sourceShot;
         if (hashBound && perShotClip && (performance2 || scenePicture)) {
           const contract3 = require_scene_speech_receipt();
-          const file3 = [originalFile, ...(index?.hashes.get(receipt.sha256) ?? []).filter((item) => item.receipt.fingerprint === receipt.fingerprint).map((item) => item.file)].find((path48) => path48 && fs30.existsSync(path48 + ".scene-request.json")) ?? originalFile;
+          const file3 = [originalFile, ...(index?.hashes.get(receipt.sha256) ?? []).filter((item) => item.receipt.fingerprint === receipt.fingerprint).map((item) => item.file)].find((path49) => path49 && fs30.existsSync(path49 + ".scene-request.json")) ?? originalFile;
           const wire = contract3.readSceneRequest(file3, receipt);
           if (performance2 || thought) original = contract3.verifySceneSpeech(wire, plan2);
           if (index && (performance2 || wire.body.shots.some((shot) => shot.shot_id === plan2.sourceShot.id)))
@@ -105309,9 +105934,9 @@ var require_speech_contract = __commonJS({
       return driver;
     }
     function videoPerformanceSource(file3, silentConditioned = false) {
-      const { execFileSync: execFileSync27 } = __require("node:child_process");
+      const { execFileSync: execFileSync28 } = __require("node:child_process");
       const input2 = ["-nostdin", "-v", "error", "-xerror", "-i", file3, "-map", "0:V:0"];
-      const hash11 = (options) => execFileSync27(
+      const hash11 = (options) => execFileSync28(
         "ffmpeg",
         [...input2, ...options, "-f", "hash", "-hash", "sha256", "-"],
         { encoding: "utf8", timeout: 12e4, stdio: ["ignore", "pipe", "pipe"] }
@@ -105360,7 +105985,7 @@ var require_speech_contract = __commonJS({
         const { videoPath, videoSha256, performanceSource, conditioningAudioSha256 } = entry3.binding;
         if (!media2.has(videoSha256)) {
           const file3 = typeof videoPath === "string" && path48.resolve(boardDir, videoPath);
-          const original = file3 && fs30.existsSync(file3) && createHash50("sha256").update(fs30.readFileSync(file3)).digest("hex") === videoSha256;
+          const original = file3 && fs30.existsSync(file3) && createHash51("sha256").update(fs30.readFileSync(file3)).digest("hex") === videoSha256;
           const measured = original && (entry3.binding.mode === "voiceover" ? externalPictureSource(file3) : videoPerformanceSource(file3, Boolean(conditioningAudioSha256)));
           media2.set(videoSha256, measured || performanceSource);
         }
@@ -106983,6 +107608,14 @@ var require_model_settings = __commonJS({
           if (choice2.resolution && !spec.resolutions.includes(choice2.resolution)) throw new Error("Unsupported Veo resolution for " + choice2.model);
           if (choice2.operation && !spec.operations.includes(choice2.operation)) throw new Error("Unsupported Veo operation for " + choice2.model);
         }
+        if (kind === "video" && choice2.engine === "muse") {
+          const museAdapter = VIDEO_ADAPTERS2.find((a) => a.engine === "muse");
+          const modelConstraints = museAdapter?.modelConstraints ?? {};
+          if (!Object.hasOwn(modelConstraints, choice2.model)) throw new Error("Unknown Meta Muse model; consult video_catalog");
+          const spec = modelConstraints[choice2.model];
+          if (choice2.resolution && !spec.resolutions.includes(choice2.resolution)) throw new Error("Unsupported Meta Muse resolution for " + choice2.model);
+          if (choice2.operation && !spec.operations.includes(choice2.operation)) throw new Error("Unsupported Meta Muse operation for " + choice2.model);
+        }
         if (kind === "video" && retiredVideo(choice2) && !retired) throw new Error(`${choice2.model} cannot keep a character's voice; choose Seedance 2.x or an LTX engine`);
         if (kind === "image" && retiredImage(choice2) && !retired) throw new Error(`${choice2.model} reached its shutdown date; choose a current image model from image_catalog`);
         for (const [key, value2] of Object.entries(choice2)) {
@@ -107013,7 +107646,8 @@ var require_model_settings = __commonJS({
         }
         if (kind === "video" && choice2.operation !== void 0) {
           const keyframes2 = choice2.operation === "keyframe" && ["astra", "astra-genai-desktop"].includes(choice2.engine);
-          if (!keyframes2 && !(choice2.engine === "veo" && choice2.operation === "extend") && !["text", "image", "audio", "reference"].includes(choice2.operation))
+          const extend2 = choice2.operation === "extend" && ["veo", "muse"].includes(choice2.engine);
+          if (!keyframes2 && !extend2 && !["text", "image", "audio", "reference"].includes(choice2.operation))
             throw new Error("video.operation must be supported by this engine");
         }
         if (kind === "music" && choice2.engine !== "mlx") {
@@ -107184,10 +107818,10 @@ var require_shot_groups = __commonJS({
     "use strict";
     var fs30 = __require("node:fs");
     var path48 = __require("node:path");
-    var { createHash: createHash50 } = __require("node:crypto");
+    var { createHash: createHash51 } = __require("node:crypto");
     var video2 = require_shot_video();
     var { orderedSpeech } = require_scene_direction();
-    var digest8 = (value2) => createHash50("sha256").update(JSON.stringify(value2)).digest("hex");
+    var digest8 = (value2) => createHash51("sha256").update(JSON.stringify(value2)).digest("hex");
     var keyOf = (no, ids2) => "g" + digest8([1, no, ids2]);
     function readGroups(episode, no) {
       const file3 = path48.join(episode, ".work/video-routing/state.json");
@@ -107322,7 +107956,7 @@ var require_scene_parts = __commonJS({
       const shotVideo4 = commonJS ? require_shot_video() : root.SHOT_VIDEO;
       const spoken = (cards) => [...new Set(cards.flatMap(orderedSpeech).filter((line) => line.tts?.trim()).map((line) => line.speaker).filter(Boolean))];
       const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-      const TAKE_FIELDS = ["prompt", "promptDrafts", "durationSeconds", "audio", "referenceContinuity", "h3Pacing", "sourceVideoPath", "motionReferencePaths"];
+      const TAKE_FIELDS = ["prompt", "promptDrafts", "durationSeconds", "audio", "referenceContinuity", "h3Pacing", "sourceVideoPath", "motionReferencePaths", "continuation"];
       const takeKey2 = (sceneNo, part) => part ? sceneNo + "-" + part : String(sceneNo);
       const takeLabel = (sceneNo, part) => "scene " + takeKey2(sceneNo, part);
       function sceneParts2(scene, cards) {
@@ -107588,7 +108222,10 @@ var require_video_selection = __commonJS({
         reference: reference3,
         guide: members.some((card) => card.referenceImage),
         audio: scene?.videoDirection?.audio,
-        spoken: members.some((shot) => (shot.narration ?? []).some((line) => line.tts?.trim() && ["on_screen", "off_screen"].includes(line.delivery)))
+        continuation: Boolean(scene?.videoDirection?.continuation || members.some((card) => card.visual?.video?.continuation)),
+        motionRefs: Boolean(scene?.videoDirection?.motionReferencePaths?.length || members.some((card) => card.visual?.video?.motionReferencePaths?.length)),
+        spoken: members.some((shot) => (shot.narration ?? []).some((line) => line.tts?.trim() && ["on_screen", "off_screen"].includes(line.delivery))),
+        anySpeech: members.some((shot) => (shot.narration ?? []).some((line) => line.tts?.trim()))
       };
     }
     function seedanceMedia(shot, members = [shot]) {
@@ -107614,6 +108251,7 @@ var require_video_selection = __commonJS({
       seedance: (input2) => input2.spoken || input2.reference ? "reference" : input2.frames ? "image" : input2.guide ? "reference" : "text",
       "gemini-omni": (input2) => input2.reference ? "reference" : input2.frames || input2.opening ? "image" : "text",
       veo: (input2) => input2.frames ? "image" : input2.reference ? "reference" : "text",
+      muse: (input2) => input2.continuation ? "extend" : input2.anySpeech || input2.reference || input2.motionRefs || input2.guide ? "reference" : input2.frames || input2.opening ? "image" : "text",
       "ltx-desktop-local": (input2) => input2.audio || input2.spoken ? "audio" : input2.frames || input2.opening ? "image" : "text",
       "ltx-api": (input2) => input2.audio || input2.spoken ? "audio" : "image",
       "astra-genai": (input2, model3) => {
@@ -107730,14 +108368,15 @@ var require_video_selection = __commonJS({
       const h3Scene = scene && savedSelection.engine === "astra-genai" && savedSelection.model === "minimax-h3";
       if (scene?.shotUnit && storedMembers.length > 1 && !h3Scene)
         throw new Error("group_route: separate camera groups before switching away from gateway H3");
-      const nativeEpisodeSpeech = h3Scene && (board.STORY?.shotBoundaryVersion === 1 || nativeSpeechSelected(root, snapshot2));
       const owner = scene ?? (selectionOnly && board.STRUCTURE?.scenes?.find((s2) => s2.no === storedMembers[0].scene));
       const speechRoute = owner && sceneSpeechRoute(
         owner,
         scene ? storedMembers : scenes.filter((card) => card.scene === owner.no),
         savedSelection
       );
-      if (nativeEpisodeSpeech && speechRoute) {
+      const museNativeAll = Boolean(scene && savedSelection.engine === "muse" && ["reference", "extend"].includes(speechRoute?.operation ?? savedSelection.operation));
+      const nativeEpisodeSpeech = h3Scene && (board.STORY?.shotBoundaryVersion === 1 || nativeSpeechSelected(root, snapshot2)) || museNativeAll;
+      if (nativeEpisodeSpeech && speechRoute && !museNativeAll) {
         const speakers = [...new Set(storedMembers.flatMap(orderedSpeech).filter((line) => line.tts?.trim()).map((line) => line.speaker))];
         if (speakers.length) Object.assign(speechRoute, { speakers, mode: "reference", operation: "reference", external: false });
       }
@@ -107766,9 +108405,10 @@ var require_video_selection = __commonJS({
           if (slot2) shot2 = { ...shot2, visual: { ...shot2.visual, video: slot2 } };
         }
         const frames2 = shot2.visual?.frames;
-        if (scene && frames2?.start && !frames2.end && frames2.mode === "reference" && speechRoute.operation !== "reference")
+        const guidedOp = speechRoute.operation === "reference" || savedSelection.engine === "muse" && speechRoute.operation === "extend";
+        if (scene && frames2?.start && !frames2.end && frames2.mode === "reference" && !guidedOp)
           shot2 = { ...shot2, visual: { ...shot2.visual, frames: { ...frames2, mode: "first" } } };
-        if (scene && savedSelection.engine !== "higgsfield" && scene.frames === void 0 && !raw.timeline && frames2?.start && !frames2.end && frames2.mode !== "reference" && speechRoute.operation === "reference")
+        if (scene && savedSelection.engine !== "higgsfield" && scene.frames === void 0 && !raw.timeline && frames2?.start && !frames2.end && frames2.mode !== "reference" && guidedOp)
           shot2 = { ...shot2, visual: { ...shot2.visual, frames: { ...frames2, mode: "reference" } } };
         return shot2;
       });
@@ -107796,7 +108436,7 @@ var require_video_selection = __commonJS({
       const route2 = speechRoute ? { ...savedSelection, operation: speechRoute.operation } : selectOperation(savedSelection, members, scene);
       const omittedSheets = selectionOnly || cast?.frameOnly || members.some((card) => card.visual?.video?.referenceLayout) ? void 0 : require_scene_cast().projectShotSheets(members, scene, board, path48.join(root, "storyboard"), route2, preview2, nativeEpisodeSpeech);
       let authoredTurns;
-      if (scene && savedSelection.engine === "gemini-omni") {
+      if (scene && (savedSelection.engine === "gemini-omni" || museNativeAll)) {
         const { speechRevision: speechRevision2 } = require_speech_contract();
         authoredTurns = storedMembers.flatMap((card) => orderedSpeech(card).filter((line) => line.tts?.trim()).map((line) => ({
           shotId: card.id,
@@ -107807,7 +108447,9 @@ var require_video_selection = __commonJS({
           text: line.tts,
           speechRevision: speechRevision2(line)
         })));
-        members = members.map((card) => ({ ...card, narration: card.narration?.map(omniSpeechLine) }));
+        if (savedSelection.engine === "gemini-omni") {
+          members = members.map((card) => ({ ...card, narration: card.narration?.map(omniSpeechLine) }));
+        }
       }
       const direction = scene?.videoDirection;
       const sceneSeconds = savedSelection.engine === "astra-genai" && savedSelection.model === "minimax-h3" ? void 0 : direction?.durationSeconds;
@@ -107851,7 +108493,7 @@ var require_video_selection = __commonJS({
         const pinned = !scene.videoDirection.audio && selection.engine === "astra-genai" && selection.model === "ltx-2.5-22b-distilled" && ["reference", "image", void 0].includes(selection.operation);
         const authoredFrames = framePlan(first);
         const opening2 = scene.shotUnit ? scene.frames?.start : scene.frames?.start ?? first.timeline?.images?.find((p) => p.role === "start")?.path ?? authoredFrames.start;
-        if (!timed && !opening2 && !["text", "audio"].includes(selection.operation) && !(["veo", "gemini-omni", "seedance", "higgsfield"].includes(selection.engine) && selection.operation === "reference")) throw new Error("scene_video_opening_required: select the first member\u2019s opening image");
+        if (!timed && !opening2 && !["text", "audio"].includes(selection.operation) && !(["veo", "gemini-omni", "seedance", "higgsfield", "muse"].includes(selection.engine) && ["reference", "extend"].includes(selection.operation))) throw new Error("scene_video_opening_required: select the first member\u2019s opening image");
         if (scene.videoOpeningSha256 && (opening2 || scene.frames === void 0)) {
           if (!opening2) throw new Error("openingPositions stale: the legacy scene opening is missing");
           const bytes = fs30.readFileSync(path48.resolve(root, "storyboard", opening2));
@@ -107867,7 +108509,7 @@ var require_video_selection = __commonJS({
             references.push({ id: "scene-opening-background", path: frames2.start, role: "background", use: "video", purpose: "Opening setting and landmark positions." });
           }
         }
-        if (frames2?.mode === "reference" && frames2.start && !["astra-genai", "minimax", "heygen", "veo", "gemini-omni", "seedance", "higgsfield"].includes(selection.engine) && !references.some((ref) => ref.path === frames2.start && ["video", "both"].includes(ref.use))) {
+        if (frames2?.mode === "reference" && frames2.start && !["astra-genai", "minimax", "heygen", "veo", "gemini-omni", "seedance", "higgsfield", "muse"].includes(selection.engine) && !references.some((ref) => ref.path === frames2.start && ["video", "both"].includes(ref.use))) {
           references.push({ id: "scene-opening-frame", path: frames2.start, role: "background", use: "video", purpose: "Opening composition and character positions." });
         }
         shotId = first.id;
@@ -107987,6 +108629,32 @@ var require_hosted_video_forecast = __commonJS({
           priceKey: "video.ltx-desktop-local"
         };
       }
+      if (engine2 === "muse") {
+        const spec = constraints[model3];
+        const resolution4 = settings.resolution || spec?.defaultResolution || "720p";
+        const hasContinuation = Boolean(scene.visual?.video?.continuation || settings.continuation);
+        const hasMotionRefs = Boolean(scene.visual?.video?.motionReferencePaths?.length || settings.motionReferencePaths?.length);
+        const museOp = settings.operation || (hasContinuation ? "extend" : speech.length || hasMotionRefs || scene.visual?.frames?.mode === "reference" ? "reference" : "image");
+        if (museOp === "audio") throw new Error("muse_audio2video_episode_forbidden: episode speech must use native muse_reference or muse_extend");
+        if (!spec || !spec.resolutions.includes(resolution4) || !spec.operations.includes(museOp))
+          throw new Error("Unsupported Meta Muse model, resolution or operation");
+        const museAdapter = adapters2.find((a) => a.engine === "muse" && a.operation === museOp);
+        if (!museAdapter) throw new Error("Unsupported muse operation: " + museOp);
+        const grid = Array.from({ length: spec.durationRange[1] - spec.durationRange[0] + 1 }, (_, i2) => i2 + spec.durationRange[0]);
+        const durationSeconds2 = minimumDuration2(settings.durationSeconds ?? scene.duration, { seconds: grid }).requestedSeconds;
+        return {
+          kind,
+          engine: engine2,
+          model: model3,
+          resolution: resolution4,
+          durationSeconds: durationSeconds2,
+          generateAudio: true,
+          tool: museAdapter.tool,
+          reason: "Meta Muse Video 2 (native audio; input video billed separately when attached)",
+          priceKey: spec.priceKeys.output,
+          inputPriceKey: spec.priceKeys.inputVideo
+        };
+      }
       const operation = settings.operation || (scene.visual?.frames?.mode === "reference" ? "reference" : dialogue && engine2 === "ltx-api" ? "audio" : "image");
       const adapter2 = adapters2.find((adapter3) => adapter3.engine === engine2 && adapter3.operation === operation);
       if (!adapter2) throw new Error("Unsupported " + engine2 + " operation: " + operation);
@@ -108034,7 +108702,7 @@ var require_hosted_video_forecast = __commonJS({
       const { videoSlot, resolveVideoChoice } = require_production_mode();
       const cut = videoSlot(scene);
       const configured = [saved, production.videoModel, ...(production.modelSettings?.overrides || []).map((change2) => change2.video)];
-      const relevant = [...configured, cut].some((choice2) => choice2 && (["gemini-omni", "veo", "ltx-api", "ltx-desktop-local", "higgsfield"].includes(choice2.engine) || Object.hasOwn(adapters2.find((a) => a.engine === "higgsfield").modelConstraints, choice2.model ?? "") || /^(gemini-omni-|veo-|ltx-2-5-(?:pro|fast)$)/.test(choice2.model || ""))) || configured.some((choice2) => choice2?.engine === "seedance");
+      const relevant = [...configured, cut].some((choice2) => choice2 && (["gemini-omni", "veo", "ltx-api", "ltx-desktop-local", "higgsfield", "muse"].includes(choice2.engine) || Object.hasOwn(adapters2.find((a) => a.engine === "higgsfield").modelConstraints, choice2.model ?? "") || /^(gemini-omni-|veo-|muse-video-|ltx-2-5-(?:pro|fast)$)/.test(choice2.model || ""))) || configured.some((choice2) => choice2?.engine === "seedance");
       if (!relevant) return null;
       return resolveVideoChoice(production, scene, saved).selection;
     }
@@ -108085,8 +108753,8 @@ var require_seedance_route = __commonJS({
       if (frameErrors.length) throw new Error(frameErrors.join("; "));
       const endFrame = framePlan(scene).end;
       if (endFrame) settings.lastImagePath = endFrame;
-      const engine2 = settings.engine || (settings.model?.startsWith("veo-") ? "veo" : "seedance");
-      if (["gemini-omni", "veo", "ltx-api", "ltx-desktop-local", "higgsfield"].includes(engine2)) return forecastHostedVideo({ scene, settings, engine: engine2, kind });
+      const engine2 = settings.engine || (settings.model?.startsWith("veo-") ? "veo" : settings.model?.startsWith("muse-video-") ? "muse" : "seedance");
+      if (["gemini-omni", "veo", "ltx-api", "ltx-desktop-local", "higgsfield", "muse"].includes(engine2)) return forecastHostedVideo({ scene, settings, engine: engine2, kind });
       if (!["seedance", "host", "astra"].includes(engine2)) throw new Error("unknown video engine: " + engine2);
       if (engine2 !== "seedance") {
         const refs = Array.isArray(v.references) ? v.references.filter((ref) => ["video", "both"].includes(ref.use)) : [];
@@ -108303,12 +108971,15 @@ var require_production_cost = __commonJS({
           retryHighKrw: null
         });
       }
+      const hostedEngines = new Set(Object.values(options).flatMap((option) => option.rows.map((row) => row.generation?.engine)).filter((engine2) => ["gemini-omni", "veo", "ltx-api", "ltx-desktop-local", "higgsfield", "muse"].includes(engine2)));
+      const rawPrices = fs30.readFileSync(PRICES, "utf8");
+      const applicablePrices = hostedEngines.has("muse") ? rawPrices : rawPrices.replace(/^muse\.[^\n]*\n/gm, "");
       const result2 = {
         version: 1,
         selected: p.mode || null,
         videoProvider: hostVideo ? "host" : astraVideo ? "astra" : "api",
         planSignature: mode.signature(win),
-        priceDigest: digest8(fs30.readFileSync(PRICES)),
+        priceDigest: digest8(applicablePrices),
         krwPerUsd,
         exchangeRateIsAssumption: true,
         scope: "Video API generation only; images, narration, music, editing, tax and payment fees excluded.",
@@ -108316,10 +108987,9 @@ var require_production_cost = __commonJS({
         vendorSource: "https://docs.byteplus.com/docs/ModelArk/1099320",
         options
       };
-      const hostedEngines = new Set(Object.values(options).flatMap((option) => option.rows.map((row) => row.generation?.engine)).filter((engine2) => ["gemini-omni", "veo", "ltx-api", "ltx-desktop-local", "higgsfield"].includes(engine2)));
       if (hostedEngines.size) {
         result2.videoProvider = hostedEngines.size === 1 ? [...hostedEngines][0] : "mixed";
-        result2.vendorSource = [...hostedEngines].map((engine2) => engine2 === "higgsfield" ? "Higgsfield MCP estimate_video_cost via video_plan" : engine2 === "gemini-omni" ? "https://aistudio.google.com/docs/models/gemini-omni-flash" : engine2 === "veo" ? "https://cloud.google.com/model-garden/pricing" : engine2 === "ltx-desktop-local" ? "Local Desktop GPU" : "https://docs.ltx.io/pricing").join(" ");
+        result2.vendorSource = [...hostedEngines].map((engine2) => engine2 === "higgsfield" ? "Higgsfield MCP estimate_video_cost via video_plan" : engine2 === "gemini-omni" ? "https://aistudio.google.com/docs/models/gemini-omni-flash" : engine2 === "veo" ? "https://cloud.google.com/model-garden/pricing" : engine2 === "muse" ? "https://dev.meta.ai/docs/pricing-rate-limits" : engine2 === "ltx-desktop-local" ? "Local Desktop GPU" : "https://docs.ltx.io/pricing").join(" ");
       }
       result2.quoteFingerprint = digest8(JSON.stringify(result2));
       return result2;
@@ -108772,7 +109442,7 @@ var require_cost_preview = __commonJS({
       return "$" + n.toFixed(2);
     }
     var VIDEO_BUDGET_DEFAULT_USD = 10;
-    var VIDEO_FAMILIES = ["seedance", "veo", "omni"];
+    var VIDEO_FAMILIES = ["seedance", "veo", "omni", "muse"];
     function findProfile(startDir) {
       let dir = startDir;
       for (let i2 = 0; i2 < 7; i2++) {
@@ -109293,9 +109963,9 @@ var require_video_groups = __commonJS({
     "use strict";
     var fs30 = __require("node:fs");
     var path48 = __require("node:path");
-    var { createHash: createHash50 } = __require("node:crypto");
-    var { execFileSync: execFileSync27 } = __require("node:child_process");
-    var hash11 = (file3) => createHash50("sha256").update(fs30.readFileSync(file3)).digest("hex");
+    var { createHash: createHash51 } = __require("node:crypto");
+    var { execFileSync: execFileSync28 } = __require("node:child_process");
+    var hash11 = (file3) => createHash51("sha256").update(fs30.readFileSync(file3)).digest("hex");
     var asset2 = (board, file3) => path48.resolve(file3.startsWith(".work/") ? path48.dirname(board) : board, file3);
     function declaration(scene, { mode } = {}) {
       const p = scene.visual?.video?.groupPlan;
@@ -109331,7 +110001,7 @@ var require_video_groups = __commonJS({
       const groups = p.groups.map((g, j) => {
         const file3 = asset2(board, g.clip);
         if (!fs30.statSync(file3).isFile() || hash11(file3) !== g.sha256) throw new Error("video group plan: source SHA256 differs: " + file3);
-        const stream = JSON.parse(execFileSync27("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration,width,height,avg_frame_rate,r_frame_rate", "-of", "json", file3], { encoding: "utf8" })).streams?.[0];
+        const stream = JSON.parse(execFileSync28("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration,width,height,avg_frame_rate,r_frame_rate", "-of", "json", file3], { encoding: "utf8" })).streams?.[0];
         const seconds2 = Number(stream?.duration);
         const [num5, den] = String(stream?.avg_frame_rate).split("/").map(Number), sourceFps = num5 / den;
         if (stream?.avg_frame_rate !== stream?.r_frame_rate || !Number.isFinite(sourceFps) || sourceFps <= 0) throw new Error("video group plan: source frame rate is not measurable");
@@ -109377,13 +110047,13 @@ var require_video_groups = __commonJS({
         const record4 = path48.join(work, "work", `groups${card}.json`);
         if (JSON.stringify(JSON.parse(fs30.readFileSync(record4, "utf8"))) !== JSON.stringify(expected)) throw new Error("video group plan: runtime source/trim/clock differs from checked inputs");
         const output2 = path48.join(work, "work", `v${card}.mp4`);
-        const probe5 = JSON.parse(execFileSync27("ffprobe", ["-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames,avg_frame_rate,width,height", "-of", "json", output2], { encoding: "utf8" })).streams[0];
+        const probe5 = JSON.parse(execFileSync28("ffprobe", ["-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames,avg_frame_rate,width,height", "-of", "json", output2], { encoding: "utf8" })).streams[0];
         const [num5, den] = probe5.avg_frame_rate.split("/").map(Number);
         if (+probe5.nb_read_frames !== p.bodyFrames || num5 / den !== p.fps) throw new Error("video group plan: rendered body clock differs");
         const frame2 = (file3, index, group) => {
           const input2 = group ? ["-ss", String(group.sourceIn), "-t", (group.frames / p.fps).toFixed(9)] : [];
           const transform2 = group ? `scale=${probe5.width}:${probe5.height}:force_original_aspect_ratio=increase:flags=lanczos,crop=${probe5.width}:${probe5.height},setpts=PTS-STARTPTS,fps=${p.fps},trim=end_frame=${group.frames},setpts=PTS-STARTPTS,settb=AVTB,setsar=1,format=yuv420p,` : "";
-          return execFileSync27("ffmpeg", ["-v", "error", ...input2, "-i", file3, "-frames:v", "1", "-vf", transform2 + `select=eq(n\\,${index}),scale=80:46,format=gray`, "-fps_mode", "passthrough", "-f", "rawvideo", "-"], { maxBuffer: 1024 * 1024 });
+          return execFileSync28("ffmpeg", ["-v", "error", ...input2, "-i", file3, "-frames:v", "1", "-vf", transform2 + `select=eq(n\\,${index}),scale=80:46,format=gray`, "-fps_mode", "passthrough", "-f", "rawvideo", "-"], { maxBuffer: 1024 * 1024 });
         };
         const samples = [];
         for (const g of expected.groups) {
@@ -109408,7 +110078,7 @@ var require_video_groups = __commonJS({
         }
         if (expected.handleFrames) {
           const handle = path48.join(work, "work", `handle${card}.mp4`);
-          const h2 = JSON.parse(execFileSync27("ffprobe", ["-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames,avg_frame_rate", "-of", "json", handle], { encoding: "utf8" })).streams[0];
+          const h2 = JSON.parse(execFileSync28("ffprobe", ["-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames,avg_frame_rate", "-of", "json", handle], { encoding: "utf8" })).streams[0];
           const [n, d] = h2.avg_frame_rate.split("/").map(Number);
           if (+h2.nb_read_frames !== expected.handleFrames || n / d !== p.fps) throw new Error("video group plan: rendered live handle clock differs");
           const g = expected.groups.at(-1);
@@ -109447,7 +110117,7 @@ var require_shot_image_review = __commonJS({
     "use strict";
     var fs30 = __require("node:fs");
     var path48 = __require("node:path");
-    var { createHash: createHash50 } = __require("node:crypto");
+    var { createHash: createHash51 } = __require("node:crypto");
     var { spawnSync: spawnSync6 } = __require("node:child_process");
     var { framePlan } = require_render_routing();
     function inspect2(file3, remote) {
@@ -109458,7 +110128,7 @@ var require_shot_image_review = __commonJS({
       } catch {
         return { status: "unverified", reason: "local source is unreadable" };
       }
-      const hash11 = createHash50("sha256").update(bytes).digest("hex");
+      const hash11 = createHash51("sha256").update(bytes).digest("hex");
       if (!/\.(png|jpe?g|webp|avif|bmp|tiff?)$/i.test(file3)) {
         return { hash: hash11, status: "unverified", reason: "unsupported still-image format" };
       }
@@ -109644,12 +110314,12 @@ var require_shot_continuity = __commonJS({
     "use strict";
     var fs30 = __require("node:fs");
     var path48 = __require("node:path");
-    var { createHash: createHash50 } = __require("node:crypto");
-    var { execFileSync: execFileSync27 } = __require("node:child_process");
+    var { createHash: createHash51 } = __require("node:crypto");
+    var { execFileSync: execFileSync28 } = __require("node:child_process");
     var { outline } = require_structure_contract();
     var { framePlan } = require_render_routing();
     var text6 = (value2) => typeof value2 === "string" && value2.trim().length > 0;
-    var hash11 = (value2) => createHash50("sha256").update(value2).digest("hex");
+    var hash11 = (value2) => createHash51("sha256").update(value2).digest("hex");
     var fileHash2 = (file3) => hash11(fs30.readFileSync(file3));
     var local3 = (dir, file3) => {
       if (!text6(file3) || /^[a-z][a-z0-9+.-]*:/i.test(file3)) throw new Error("expected a local media path");
@@ -109830,7 +110500,7 @@ var require_shot_continuity = __commonJS({
     function capture(win, index, dir) {
       const scene = win.SCENES[index], selected = segment(scene, dir);
       const clipSha256 = fileHash2(selected.clip), key = binding(scene, selected, clipSha256);
-      const stream = JSON.parse(execFileSync27(
+      const stream = JSON.parse(execFileSync28(
         "ffprobe",
         [
           "-v",
@@ -109858,7 +110528,7 @@ var require_shot_continuity = __commonJS({
       const image2 = path48.join(folder, "shot-" + (index + 1) + "-" + key.slice(0, 16) + ".png");
       const temp = image2 + "." + process.pid + ".tmp.png";
       try {
-        execFileSync27("ffmpeg", [
+        execFileSync28("ffmpeg", [
           "-nostdin",
           "-v",
           "error",
@@ -109936,7 +110606,7 @@ var require_sheet_previz = __commonJS({
     var fs30 = __require("node:fs");
     var path48 = __require("node:path");
     var crypto2 = __require("node:crypto");
-    var { execFileSync: execFileSync27 } = __require("node:child_process");
+    var { execFileSync: execFileSync28 } = __require("node:child_process");
     var sha6 = (file3) => crypto2.createHash("sha256").update(fs30.readFileSync(file3)).digest("hex");
     var read3 = (file3) => JSON.parse(fs30.readFileSync(file3, "utf8"));
     var kinds = { character: "characters", prop: "props" };
@@ -110319,7 +110989,7 @@ var require_sheet_previz = __commonJS({
       const cells = files3.map((_, i2) => "[" + i2 + ":v]scale=320:" + height + ":force_original_aspect_ratio=decrease,pad=324:" + (height + 4) + ":-1:-1:color=black[c" + i2 + "]");
       const lines = rows2.map((_, r2) => Array.from({ length: columns }, (_2, c) => "[c" + (r2 * columns + c) + "]").join("") + "hstack=inputs=" + columns + "[r" + r2 + "]");
       const stack = rows2.length > 1 ? rows2.map((_, r2) => "[r" + r2 + "]").join("") + "vstack=inputs=" + rows2.length + "[sheet]" : "[r0]null[sheet]";
-      execFileSync27("ffmpeg", [
+      execFileSync28("ffmpeg", [
         "-nostdin",
         "-v",
         "error",
@@ -110369,7 +111039,7 @@ var require_sheet_previz = __commonJS({
                 return "file '" + relative6.replaceAll("'", "'\\''") + "'";
               });
               fs30.writeFileSync(list2, lines.join("\n") + "\n");
-              execFileSync27("ffmpeg", ["-nostdin", "-v", "error", "-f", "concat", "-safe", "0", "-i", list2, "-c", "copy", "-movflags", "+faststart", output2]);
+              execFileSync28("ffmpeg", ["-nostdin", "-v", "error", "-f", "concat", "-safe", "0", "-i", list2, "-c", "copy", "-movflags", "+faststart", output2]);
               fs30.writeFileSync(path48.join(temp, "sha256"), sha6(output2) + "\n");
               fs30.renameSync(output2, dest);
               fs30.renameSync(path48.join(temp, "sha256"), sum);
@@ -110424,7 +111094,7 @@ var require_sheet_previz = __commonJS({
           const concat = path48.join(output2, "clips.txt");
           fs30.writeFileSync(concat, ranges.map((r2) => "file '../" + r2.clip + "'").join("\n") + "\n");
           report.clip = path48.join(output2, "animatic.mp4");
-          execFileSync27("ffmpeg", ["-nostdin", "-v", "error", "-f", "concat", "-safe", "0", "-i", concat, "-c", "copy", "-movflags", "+faststart", report.clip]);
+          execFileSync28("ffmpeg", ["-nostdin", "-v", "error", "-f", "concat", "-safe", "0", "-i", concat, "-c", "copy", "-movflags", "+faststart", report.clip]);
           fs30.unlinkSync(concat);
           report.sha256 = sha6(report.clip);
         }
@@ -110663,7 +111333,7 @@ var require_location_guide = __commonJS({
     var fs30 = __require("node:fs");
     var os6 = __require("node:os");
     var path48 = __require("node:path");
-    var { spawn: spawn5, execFileSync: execFileSync27 } = __require("node:child_process");
+    var { spawn: spawn5, execFileSync: execFileSync28 } = __require("node:child_process");
     var RUNTIME = path48.join(__dirname, "location-guide-runtime.js");
     var CHROMES = [
       "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
@@ -110769,7 +111439,7 @@ var require_location_guide = __commonJS({
       const dir = fs30.mkdtempSync(path48.join(os6.tmpdir(), "sf-guide-job-")), file3 = path48.join(dir, "task.json");
       fs30.writeFileSync(file3, JSON.stringify(task));
       try {
-        execFileSync27(process.execPath, [__filename, "--child", file3], { stdio: ["ignore", "pipe", "pipe"], timeout: 12e4, maxBuffer: 16 * 1024 * 1024 });
+        execFileSync28(process.execPath, [__filename, "--child", file3], { stdio: ["ignore", "pipe", "pipe"], timeout: 12e4, maxBuffer: 16 * 1024 * 1024 });
       } catch (e2) {
         throw new Error("location_guide_failed: " + String(e2.stderr || e2.message).trim().slice(-1500));
       } finally {
@@ -110813,14 +111483,14 @@ var require_location_guide = __commonJS({
       return { front: { position: front.position, target: t2, lensMm: front.lensMm, width, height }, back: { position: r3(back), target: t2, lensMm: front.lensMm, width, height } };
     }
     function size2(file3) {
-      const out = execFileSync27(FFPROBE(), ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", file3], { encoding: "utf8" }).trim();
+      const out = execFileSync28(FFPROBE(), ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", file3], { encoding: "utf8" }).trim();
       const [width, height] = out.split(",").map(Number);
       if (!(width > 0 && height > 0)) throw new Error("image size unreadable: " + file3);
       return { width, height };
     }
     function pixels(file3, w, h2, format, flags = "area") {
       const bytes = format === "gray" ? 1 : 3;
-      const raw = execFileSync27(FFMPEG(), ["-v", "error", "-i", file3, "-frames:v", "1", "-vf", `scale=${w}:${h2}:flags=${flags},format=${format === "gray" ? "gray" : "rgb24"}`, "-f", "rawvideo", "-"], { maxBuffer: w * h2 * bytes + 1024 });
+      const raw = execFileSync28(FFMPEG(), ["-v", "error", "-i", file3, "-frames:v", "1", "-vf", `scale=${w}:${h2}:flags=${flags},format=${format === "gray" ? "gray" : "rgb24"}`, "-f", "rawvideo", "-"], { maxBuffer: w * h2 * bytes + 1024 });
       if (raw.length !== w * h2 * bytes) throw new Error("image decode failed: " + file3);
       return raw;
     }
@@ -110913,7 +111583,7 @@ var require_location_guide = __commonJS({
           });
         }
         fs30.mkdirSync(path48.dirname(overlay), { recursive: true });
-        execFileSync27(FFMPEG(), ["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", `${W}x${H}`, "-i", "-", "-frames:v", "1", overlay], { input: out });
+        execFileSync28(FFMPEG(), ["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", `${W}x${H}`, "-i", "-", "-frames:v", "1", overlay], { input: out });
         result2.overlay = overlay;
       }
       return result2;
@@ -110934,7 +111604,7 @@ var require_location_assets = __commonJS({
     var fs30 = __require("node:fs");
     var path48 = __require("node:path");
     var crypto2 = __require("node:crypto");
-    var { execFileSync: execFileSync27 } = __require("node:child_process");
+    var { execFileSync: execFileSync28 } = __require("node:child_process");
     var sheets = require_sheet_previz();
     var layout = require_screen_layout();
     var C = require_location_contract();
@@ -110978,7 +111648,7 @@ var require_location_assets = __commonJS({
       write(jobFile, job);
       const bin = blenderBin2();
       try {
-        execFileSync27(bin, ["--background", "--disable-autoexec", "--python-exit-code", "1", "--python", path48.join(__dirname, "location-blender.py"), "--", jobFile], { stdio: ["ignore", "pipe", "pipe"], timeout: 6e5, maxBuffer: 16 * 1024 * 1024 });
+        execFileSync28(bin, ["--background", "--disable-autoexec", "--python-exit-code", "1", "--python", path48.join(__dirname, "location-blender.py"), "--", jobFile], { stdio: ["ignore", "pipe", "pipe"], timeout: 6e5, maxBuffer: 16 * 1024 * 1024 });
       } catch (e2) {
         const out = String([e2.stdout, e2.stderr, e2.message].filter(Boolean).join("\n")), where = path48.basename(job.output);
         const reason = out.match(/blender_camera_direction:[^\n]*/g)?.pop();
@@ -112317,7 +112987,7 @@ var require_location_assets = __commonJS({
       saveBoard(p, win);
       if (action2 === "animatic") {
         try {
-          execFileSync27(process.execPath, [path48.join(__dirname, "storyboard-html.js"), dir], { stdio: ["ignore", "pipe", "pipe"] });
+          execFileSync28(process.execPath, [path48.join(__dirname, "storyboard-html.js"), dir], { stdio: ["ignore", "pipe", "pipe"] });
           result2.reviewPage = path48.join(dir, "storyboard.html");
         } catch (e2) {
           result2.reviewWarning = "Staging rendered; storyboard HTML export failed: " + e2.message;
@@ -112342,7 +113012,7 @@ var require_edit_plan = __commonJS({
     "use strict";
     var fs30 = __require("node:fs");
     var path48 = __require("node:path");
-    var { createHash: createHash50 } = __require("node:crypto");
+    var { createHash: createHash51 } = __require("node:crypto");
     var carry = /^(jcut|dissolve|iris|blur|zoom|push:(l2r|r2l|u2d|d2u)|whip:(l2r|r2l|u2d|d2u))$/;
     var { MOVING_JOIN_SECONDS } = require_structure_contract();
     function exitHandleSeconds(exit) {
@@ -112469,7 +113139,7 @@ var require_edit_plan = __commonJS({
       const source3 = fs30.readFileSync(path48.join(work, "cards.tsv"), "utf8");
       const result2 = compile(scenes, source3, { ...options, final: true });
       fs30.writeFileSync(path48.join(work, "cards.resolved.tsv"), result2.cards);
-      fs30.writeFileSync(path48.join(work, "edit-plan.json"), JSON.stringify({ version: 1, cardsSha256: createHash50("sha256").update(result2.cards).digest("hex"), ending: result2.ending, endingSource: result2.endingSource, insertExits: result2.insertExits, shots: result2.plan }, null, 2) + "\n");
+      fs30.writeFileSync(path48.join(work, "edit-plan.json"), JSON.stringify({ version: 1, cardsSha256: createHash51("sha256").update(result2.cards).digest("hex"), ending: result2.ending, endingSource: result2.endingSource, insertExits: result2.insertExits, shots: result2.plan }, null, 2) + "\n");
       return result2;
     }
     function preview2(board, options) {
@@ -112926,14 +113596,14 @@ var require_compose_speech = __commonJS({
     "use strict";
     var fs30 = __require("node:fs");
     var path48 = __require("node:path");
-    var { execFileSync: execFileSync27 } = __require("node:child_process");
-    var { createHash: createHash50 } = __require("node:crypto");
+    var { execFileSync: execFileSync28 } = __require("node:child_process");
+    var { createHash: createHash51 } = __require("node:crypto");
     var { evaluateWindowScript: evaluateWindowScript2 } = require_scenes_vm();
     var { actingErrors, speechRevisionPayload, planScenePerformance, hasCuedThought, withThoughtClock } = require_scene_acting();
     var { generationVoiceErrors } = require_character_voice();
-    var hash11 = (value2) => createHash50("sha256").update(value2).digest("hex");
+    var hash11 = (value2) => createHash51("sha256").update(value2).digest("hex");
     function duration5(file3) {
-      const seconds2 = Number(execFileSync27("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", file3], { encoding: "utf8", timeout: 1e4 }).trim());
+      const seconds2 = Number(execFileSync28("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", file3], { encoding: "utf8", timeout: 1e4 }).trim());
       if (!Number.isFinite(seconds2) || seconds2 <= 0) throw new Error("Unusable speech duration: " + file3);
       return seconds2;
     }
@@ -112981,7 +113651,7 @@ var require_compose_speech = __commonJS({
       const { intervals } = timing3;
       const total = Math.round(timing3.durationSeconds * 48e3), mix = new Int32Array(total);
       lines.forEach((line, i2) => {
-        const pcm = execFileSync27("ffmpeg", ["-v", "error", "-i", sources[i2], "-ac", "1", "-ar", "48000", "-f", "s16le", "-"], { timeout: 12e4, maxBuffer: 1 << 30 });
+        const pcm = execFileSync28("ffmpeg", ["-v", "error", "-i", sources[i2], "-ac", "1", "-ar", "48000", "-f", "s16le", "-"], { timeout: 12e4, maxBuffer: 1 << 30 });
         const start = Math.round(intervals.find((item) => item.lineId === line.id).speechStartSeconds * 48e3);
         for (let k = 0; k < pcm.length >> 1 && start + k < total; k++) mix[start + k] += pcm.readInt16LE(k * 2);
       });
@@ -112990,15 +113660,15 @@ var require_compose_speech = __commonJS({
       return wav;
     }
     function samePerformanceWav(file3, mono) {
-      const probe5 = JSON.parse(execFileSync27("ffprobe", ["-v", "error", "-show_entries", "stream=codec_name,sample_rate,channels:format=format_name", "-of", "json", file3], { encoding: "utf8" }));
+      const probe5 = JSON.parse(execFileSync28("ffprobe", ["-v", "error", "-show_entries", "stream=codec_name,sample_rate,channels:format=format_name", "-of", "json", file3], { encoding: "utf8" }));
       const stream = probe5.streams[0];
       if (probe5.format?.format_name !== "wav" || probe5.streams.length !== 1 || stream.codec_name !== "pcm_s16le" || Number(stream.sample_rate) !== 48e3 || ![1, 2].includes(stream.channels)) return false;
       const options = { timeout: 12e4, maxBuffer: 1 << 30 };
-      const actual = execFileSync27("ffmpeg", ["-v", "error", "-i", file3, "-f", "s16le", "-"], options);
+      const actual = execFileSync28("ffmpeg", ["-v", "error", "-i", file3, "-f", "s16le", "-"], options);
       const matches = (expected) => expected.length > 0 && actual.length >= expected.length && actual.subarray(0, expected.length).equals(expected) && actual.subarray(expected.length).every((sample) => sample === 0);
       if (stream.channels === 1) return matches(mono.subarray(44));
       for (const layout of [["-ac", "2"], ["-af", "pan=stereo|FL=c0|FR=c0"]]) {
-        const stereo = execFileSync27("ffmpeg", ["-v", "error", "-f", "wav", "-i", "pipe:0", ...layout, "-f", "s16le", "-"], { ...options, input: mono });
+        const stereo = execFileSync28("ffmpeg", ["-v", "error", "-f", "wav", "-i", "pipe:0", ...layout, "-f", "s16le", "-"], { ...options, input: mono });
         if (matches(stereo)) return true;
       }
       const speech = mono.subarray(44);
@@ -113096,7 +113766,7 @@ var require_compose_speech = __commonJS({
       return { wav: driverSamples(driver, start, end), start, end, offset: (startFrame - shot.start_frame) / fps2 };
     }
     function driverSamples(driver, start, end) {
-      const stream = JSON.parse(execFileSync27("ffprobe", [
+      const stream = JSON.parse(execFileSync28("ffprobe", [
         "-v",
         "error",
         "-select_streams",
@@ -113113,7 +113783,7 @@ var require_compose_speech = __commonJS({
       const from = Math.round(start * rate2 / 48e3), to = Math.round(end * rate2 / 48e3);
       const format = { pcm_u8: "u8", pcm_s24le: "s24le", pcm_s32le: "s32le", pcm_f32le: "f32le", pcm_f64le: "f64le" }[stream.codec_name] ?? "s16le";
       const bits = Number(format.match(/\d+/)[0]);
-      const pcm = execFileSync27("ffmpeg", [
+      const pcm = execFileSync28("ffmpeg", [
         "-nostdin",
         "-v",
         "error",
@@ -113315,8 +113985,8 @@ var require_prepare_source_audio = __commonJS({
     "use strict";
     var fs30 = __require("fs");
     var path48 = __require("path");
-    var { execFileSync: execFileSync27 } = __require("child_process");
-    var { createHash: createHash50 } = __require("crypto");
+    var { execFileSync: execFileSync28 } = __require("child_process");
+    var { createHash: createHash51 } = __require("crypto");
     var { evaluateWindowScript: evaluateWindowScript2 } = require_scenes_vm();
     var speechSpan = require_speech_span();
     function checkAssemblyRoutes(win, board) {
@@ -113361,7 +114031,7 @@ var require_prepare_source_audio = __commonJS({
       const clip2 = visual.video?.clip;
       const file3 = clip2 && require_check_production().assetPath(board, clip2);
       const driver = recordedDriver ?? (file3 && require_character_speech().conditioningAudioSha256(file3));
-      const original = driver && fs30.existsSync(audio) && (createHash50("sha256").update(fs30.readFileSync(audio)).digest("hex") === driver || sceneRender?.shots?.length > 1 && require_compose_speech().matchesConditioningSlice(scene, board, sceneRender, audio, driver));
+      const original = driver && fs30.existsSync(audio) && (createHash51("sha256").update(fs30.readFileSync(audio)).digest("hex") === driver || sceneRender?.shots?.length > 1 && require_compose_speech().matchesConditioningSlice(scene, board, sceneRender, audio, driver));
       if (!original || visual.video?.groupPlan || visual.reuse || !["missing", "silent"].includes(require_audio_signal().inspect(file3).status)) {
         throw new Error("post_lipsync_forbidden: on-screen dialogue needs sound.audioSource video or the original WAV from its silent audio-to-video render");
       }
@@ -113406,7 +114076,7 @@ var require_prepare_source_audio = __commonJS({
         const options = (fields3[4] || "").split(",").filter(Boolean);
         if (Number(scene.edit?.pre || 0) || Number(scene.edit?.post || 0) || options.some((option) => /^(pre|post)=/.test(option) && Number(option.split("=")[1]) !== 0))
           throw new Error("audioSource=video requires pre/post=0; trim the card with edit.in and edit.out, which move picture and sound together");
-        const probe5 = JSON.parse(execFileSync27("ffprobe", ["-v", "error", "-show_streams", "-show_format", "-of", "json", video2], { encoding: "utf8" }));
+        const probe5 = JSON.parse(execFileSync28("ffprobe", ["-v", "error", "-show_streams", "-show_format", "-of", "json", video2], { encoding: "utf8" }));
         const picture2 = probe5.streams.find((stream) => stream.codec_type === "video");
         if (!picture2 || !probe5.streams.some((stream) => stream.codec_type === "audio"))
           throw new Error("audioSource=video requires both video and audio streams: " + video2);
@@ -113419,13 +114089,13 @@ var require_prepare_source_audio = __commonJS({
         if (!(sourceIn >= 0) || !(sourceOut > sourceIn) || sourceOut > clipSeconds + 1 / (fps2 || 24))
           throw new Error(`shot ${Number(fields3[0]) + 1}: edit.in ${requested} / edit.out ${scene.edit?.out ?? "end"} fall outside the ${clipSeconds}s clip`);
         const seconds2 = Math.min(sourceOut, clipSeconds) - sourceIn;
-        const hash11 = (file3) => createHash50("sha256").update(fs30.readFileSync(file3)).digest("hex");
+        const hash11 = (file3) => createHash51("sha256").update(fs30.readFileSync(file3)).digest("hex");
         const sourceSha256 = hash11(video2);
         const audioDir = path48.join(work, ".source-audio");
         fs30.mkdirSync(audioDir, { recursive: true });
         const trimmed = sourceIn > 0 || seconds2 < clipSeconds;
         const audio = path48.join(audioDir, sourceSha256 + (trimmed ? `-${sourceIn.toFixed(4)}-${seconds2.toFixed(4)}` : "") + ".wav");
-        execFileSync27("ffmpeg", ["-v", "error", "-y", "-i", video2, "-map", "0:a:0", "-af", trimmed ? `atrim=start=${sourceIn},asetpts=PTS-STARTPTS,apad` : "apad", "-t", String(seconds2), "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", audio]);
+        execFileSync28("ffmpeg", ["-v", "error", "-y", "-i", video2, "-map", "0:a:0", "-af", trimmed ? `atrim=start=${sourceIn},asetpts=PTS-STARTPTS,apad` : "apad", "-t", String(seconds2), "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", audio]);
         let speech = null;
         try {
           speech = speechSpan.measure(audio);
@@ -113673,11 +114343,11 @@ var require_check_tts_quality = __commonJS({
     var fs30 = __require("node:fs");
     var path48 = __require("node:path");
     var { evaluateWindowScript: evaluateWindowScript2 } = require_scenes_vm();
-    var { createHash: createHash50 } = __require("node:crypto");
+    var { createHash: createHash51 } = __require("node:crypto");
     var { speechRevision: speechRevision2, assertVideoPerformanceOwnership } = require_speech_contract();
     var { usesConditioningTrack, checkAssemblyRoutes } = require_prepare_source_audio();
     var { authorizeSpeed: authorizeSpeed2 } = require_tts_speed_policy();
-    var hash11 = (value2) => createHash50("sha256").update(value2).digest("hex");
+    var hash11 = (value2) => createHash51("sha256").update(value2).digest("hex");
     var normalize2 = (text6) => text6.normalize("NFKC").toLowerCase().replace(/[\p{P}\p{Z}\s]/gu, "");
     function cer(expected, heard) {
       const a = [...normalize2(expected)], b = [...normalize2(heard)];
@@ -113858,7 +114528,8 @@ var require_check_tts_quality = __commonJS({
         if (!route2.speakers.length) continue;
         if (shot.visual.video.generateAudio === false || binding.generateAudio === false)
           throw new Error("scene_dialogue_audio_required: a native speaking take requires its generated soundtrack");
-        if (explicit && (!available.some((entry3) => entry3.operation === explicit) || !["image", "reference", "audio", "text"].includes(explicit)))
+        const explicitAdapter = explicit && available.find((entry3) => entry3.operation === explicit);
+        if (explicit && (!explicitAdapter || explicitAdapter.voice?.lane === "none" && explicitAdapter.voice?.dialogue !== "requires_model_generated_scene_voice"))
           throw new Error("scene_speech_route: the selected operation cannot generate this native speaking take");
         const operation = exact ?? route2.operation;
         const adapter2 = available.find((entry3) => entry3.operation === operation);
@@ -114034,14 +114705,14 @@ var require_check_tts_quality = __commonJS({
 var require_final_speech_chapters = __commonJS({
   "../skills/produce/references/final-speech-chapters.js"(exports, module) {
     "use strict";
-    var { createHash: createHash50 } = __require("node:crypto");
+    var { createHash: createHash51 } = __require("node:crypto");
     var { spawnSync: spawnSync6 } = __require("node:child_process");
     var { normalize: normalize2, cer } = require_check_tts_quality();
     var RATE2 = 24e3;
     var BYTES2 = 4;
     var LIMIT3 = 14 * 1024 * 1024;
     var POLICY2 = "final-speech-chapters-v1";
-    var hash11 = (x2) => createHash50("sha256").update(x2).digest("hex");
+    var hash11 = (x2) => createHash51("sha256").update(x2).digest("hex");
     var digest8 = (x2) => hash11(JSON.stringify(x2));
     function decode3(media2) {
       const encoded = spawnSync6("ffmpeg", ["-v", "error", "-i", media2, "-map", "0:a:0", "-map_metadata", "-1", "-ac", "1", "-ar", String(RATE2), "-c:a", "flac", "-f", "flac", "pipe:1"], { maxBuffer: RATE2 * BYTES2 * 1800 + 65536, timeout: 6e4 });
@@ -114122,7 +114793,7 @@ import { existsSync, readFileSync, renameSync, rmSync as rmSync2, writeFileSync 
 import * as nodeModule from "node:module";
 import { basename, dirname, join as join2, resolve } from "node:path";
 
-// node_modules/zod/v3/external.js
+// ../../../server/node_modules/zod/v3/external.js
 var external_exports = {};
 __export(external_exports, {
   BRAND: () => BRAND,
@@ -114234,7 +114905,7 @@ __export(external_exports, {
   void: () => voidType
 });
 
-// node_modules/zod/v3/helpers/util.js
+// ../../../server/node_modules/zod/v3/helpers/util.js
 var util;
 (function(util2) {
   util2.assertEqual = (_) => {
@@ -114368,7 +115039,7 @@ var getParsedType = (data) => {
   }
 };
 
-// node_modules/zod/v3/ZodError.js
+// ../../../server/node_modules/zod/v3/ZodError.js
 var ZodIssueCode = util.arrayToEnum([
   "invalid_type",
   "invalid_literal",
@@ -114486,7 +115157,7 @@ ZodError.create = (issues) => {
   return error2;
 };
 
-// node_modules/zod/v3/locales/en.js
+// ../../../server/node_modules/zod/v3/locales/en.js
 var errorMap = (issue2, _ctx) => {
   let message;
   switch (issue2.code) {
@@ -114589,7 +115260,7 @@ var errorMap = (issue2, _ctx) => {
 };
 var en_default = errorMap;
 
-// node_modules/zod/v3/errors.js
+// ../../../server/node_modules/zod/v3/errors.js
 var overrideErrorMap = en_default;
 function setErrorMap(map) {
   overrideErrorMap = map;
@@ -114598,7 +115269,7 @@ function getErrorMap() {
   return overrideErrorMap;
 }
 
-// node_modules/zod/v3/helpers/parseUtil.js
+// ../../../server/node_modules/zod/v3/helpers/parseUtil.js
 var makeIssue = (params) => {
   const { data, path: path48, errorMaps, issueData } = params;
   const fullPath = [...path48, ...issueData.path || []];
@@ -114708,14 +115379,14 @@ var isDirty = (x2) => x2.status === "dirty";
 var isValid = (x2) => x2.status === "valid";
 var isAsync = (x2) => typeof Promise !== "undefined" && x2 instanceof Promise;
 
-// node_modules/zod/v3/helpers/errorUtil.js
+// ../../../server/node_modules/zod/v3/helpers/errorUtil.js
 var errorUtil;
 (function(errorUtil2) {
   errorUtil2.errToObj = (message) => typeof message === "string" ? { message } : message || {};
   errorUtil2.toString = (message) => typeof message === "string" ? message : message?.message;
 })(errorUtil || (errorUtil = {}));
 
-// node_modules/zod/v3/types.js
+// ../../../server/node_modules/zod/v3/types.js
 var ParseInputLazyPath = class {
   constructor(parent, value2, path48, key) {
     this._cachedPath = [];
@@ -119527,11 +120198,13 @@ var config = {
   openaiApiKey: process.env.OPENAI_API_KEY || "",
   /** BytePlus ModelArk API key (required by the seedance_* video generation tools) — https://ai.byteplus.com/ark/region:ap-southeast-1/apikey */
   arkApiKey: process.env.ARK_API_KEY || "",
-  /** Hosted video vendors (vendor-video.ts): the official LTX API, MiniMax H3 and HeyGen Video 1. */
+  /** Hosted video vendors (vendor-video.ts): the official LTX API, MiniMax H3, HeyGen Video 1 and Meta Muse Video 2. */
   googleCloudProject: process.env.GOOGLE_CLOUD_PROJECT || "",
   ltxApiKey: process.env.LTX_API_KEY || "",
   minimaxApiKey: process.env.MINIMAX_API_KEY || "",
   heygenApiKey: process.env.HEYGEN_API_KEY || "",
+  metaModelApiKey: process.env.META_MODEL_API_KEY || "",
+  metaModelBaseUrl: (process.env.META_MODEL_BASE_URL || "https://api.meta.ai/v1").replace(/\/+$/, ""),
   /**
    * Suno API key (required by the suno_* music tools) — https://sunoapi.org/api-key
    *
@@ -122127,7 +122800,7 @@ async function generateStableAudio(input2) {
   }
 }
 
-// node_modules/zod-to-json-schema/dist/esm/Options.js
+// ../../../server/node_modules/zod-to-json-schema/dist/esm/Options.js
 var ignoreOverride = /* @__PURE__ */ Symbol("Let zodToJsonSchema decide on which parser to use");
 var defaultOptions = {
   name: void 0,
@@ -122161,7 +122834,7 @@ var getDefaultOptions = (options) => typeof options === "string" ? {
   ...options
 };
 
-// node_modules/zod-to-json-schema/dist/esm/Refs.js
+// ../../../server/node_modules/zod-to-json-schema/dist/esm/Refs.js
 var getRefs = (options) => {
   const _options = getDefaultOptions(options);
   const currentPath = _options.name !== void 0 ? [..._options.basePath, _options.definitionPath, _options.name] : _options.basePath;
@@ -122182,7 +122855,7 @@ var getRefs = (options) => {
   };
 };
 
-// node_modules/zod-to-json-schema/dist/esm/errorMessages.js
+// ../../../server/node_modules/zod-to-json-schema/dist/esm/errorMessages.js
 function addErrorMessage(res2, key, errorMessage, refs) {
   if (!refs?.errorMessages)
     return;
@@ -122198,7 +122871,7 @@ function setResponseValueAndErrors(res2, key, value2, errorMessage, refs) {
   addErrorMessage(res2, key, errorMessage, refs);
 }
 
-// node_modules/zod-to-json-schema/dist/esm/getRelativePath.js
+// ../../../server/node_modules/zod-to-json-schema/dist/esm/getRelativePath.js
 var getRelativePath = (pathA, pathB) => {
   let i2 = 0;
   for (; i2 < pathA.length && i2 < pathB.length; i2++) {
@@ -122208,7 +122881,7 @@ var getRelativePath = (pathA, pathB) => {
   return [(pathA.length - i2).toString(), ...pathB.slice(i2)].join("/");
 };
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/any.js
+// ../../../server/node_modules/zod-to-json-schema/dist/esm/parsers/any.js
 function parseAnyDef(refs) {
   if (refs.target !== "openAi") {
     return {};
@@ -122224,7 +122897,7 @@ function parseAnyDef(refs) {
   };
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/array.js
+// ../../../server/node_modules/zod-to-json-schema/dist/esm/parsers/array.js
 function parseArrayDef(def, refs) {
   const res2 = {
     type: "array"
@@ -122248,7 +122921,7 @@ function parseArrayDef(def, refs) {
   return res2;
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/bigint.js
+// ../../../server/node_modules/zod-to-json-schema/dist/esm/parsers/bigint.js
 function parseBigintDef(def, refs) {
   const res2 = {
     type: "integer",
@@ -122294,24 +122967,24 @@ function parseBigintDef(def, refs) {
   return res2;
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/boolean.js
+// ../../../server/node_modules/zod-to-json-schema/dist/esm/parsers/boolean.js
 function parseBooleanDef() {
   return {
     type: "boolean"
   };
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/branded.js
+// ../../../server/node_modules/zod-to-json-schema/dist/esm/parsers/branded.js
 function parseBrandedDef(_def, refs) {
   return parseDef(_def.type._def, refs);
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/catch.js
+// ../../../server/node_modules/zod-to-json-schema/dist/esm/parsers/catch.js
 var parseCatchDef = (def, refs) => {
   return parseDef(def.innerType._def, refs);
 };
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/date.js
+// ../../../server/node_modules/zod-to-json-schema/dist/esm/parsers/date.js
 function parseDateDef(def, refs, overrideDateStrategy) {
   const strategy = overrideDateStrategy ?? refs.dateStrategy;
   if (Array.isArray(strategy)) {
@@ -122370,7 +123043,7 @@ var integerDateParser = (def, refs) => {
   return res2;
 };
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/default.js
+// ../../../server/node_modules/zod-to-json-schema/dist/esm/parsers/default.js
 function parseDefaultDef(_def, refs) {
   return {
     ...parseDef(_def.innerType._def, refs),
@@ -122378,12 +123051,12 @@ function parseDefaultDef(_def, refs) {
   };
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/effects.js
+// ../../../server/node_modules/zod-to-json-schema/dist/esm/parsers/effects.js
 function parseEffectsDef(_def, refs) {
   return refs.effectStrategy === "input" ? parseDef(_def.schema._def, refs) : parseAnyDef(refs);
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/enum.js
+// ../../../server/node_modules/zod-to-json-schema/dist/esm/parsers/enum.js
 function parseEnumDef(def) {
   return {
     type: "string",
@@ -122391,7 +123064,7 @@ function parseEnumDef(def) {
   };
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/intersection.js
+// ../../../server/node_modules/zod-to-json-schema/dist/esm/parsers/intersection.js
 var isJsonSchema7AllOfType = (type) => {
   if ("type" in type && type.type === "string")
     return false;
@@ -122433,7 +123106,7 @@ function parseIntersectionDef(def, refs) {
   } : void 0;
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/literal.js
+// ../../../server/node_modules/zod-to-json-schema/dist/esm/parsers/literal.js
 function parseLiteralDef(def, refs) {
   const parsedType2 = typeof def.value;
   if (parsedType2 !== "bigint" && parsedType2 !== "number" && parsedType2 !== "boolean" && parsedType2 !== "string") {
@@ -122453,7 +123126,7 @@ function parseLiteralDef(def, refs) {
   };
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/string.js
+// ../../../server/node_modules/zod-to-json-schema/dist/esm/parsers/string.js
 var emojiRegex2 = void 0;
 var zodPatterns = {
   /**
@@ -122778,7 +123451,7 @@ function stringifyRegExpWithFlags(regex, refs) {
   return pattern;
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/record.js
+// ../../../server/node_modules/zod-to-json-schema/dist/esm/parsers/record.js
 function parseRecordDef(def, refs) {
   if (refs.target === "openAi") {
     console.warn("Warning: OpenAI may not support records in schemas! Try an array of key-value pairs instead.");
@@ -122830,7 +123503,7 @@ function parseRecordDef(def, refs) {
   return schema2;
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/map.js
+// ../../../server/node_modules/zod-to-json-schema/dist/esm/parsers/map.js
 function parseMapDef(def, refs) {
   if (refs.mapStrategy === "record") {
     return parseRecordDef(def, refs);
@@ -122855,7 +123528,7 @@ function parseMapDef(def, refs) {
   };
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/nativeEnum.js
+// ../../../server/node_modules/zod-to-json-schema/dist/esm/parsers/nativeEnum.js
 function parseNativeEnumDef(def) {
   const object8 = def.values;
   const actualKeys = Object.keys(def.values).filter((key) => {
@@ -122869,7 +123542,7 @@ function parseNativeEnumDef(def) {
   };
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/never.js
+// ../../../server/node_modules/zod-to-json-schema/dist/esm/parsers/never.js
 function parseNeverDef(refs) {
   return refs.target === "openAi" ? void 0 : {
     not: parseAnyDef({
@@ -122879,7 +123552,7 @@ function parseNeverDef(refs) {
   };
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/null.js
+// ../../../server/node_modules/zod-to-json-schema/dist/esm/parsers/null.js
 function parseNullDef(refs) {
   return refs.target === "openApi3" ? {
     enum: ["null"],
@@ -122889,7 +123562,7 @@ function parseNullDef(refs) {
   };
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/union.js
+// ../../../server/node_modules/zod-to-json-schema/dist/esm/parsers/union.js
 var primitiveMappings = {
   ZodString: "string",
   ZodNumber: "number",
@@ -122957,7 +123630,7 @@ var asAnyOf = (def, refs) => {
   return anyOf.length ? { anyOf } : void 0;
 };
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/nullable.js
+// ../../../server/node_modules/zod-to-json-schema/dist/esm/parsers/nullable.js
 function parseNullableDef(def, refs) {
   if (["ZodString", "ZodNumber", "ZodBigInt", "ZodBoolean", "ZodNull"].includes(def.innerType._def.typeName) && (!def.innerType._def.checks || !def.innerType._def.checks.length)) {
     if (refs.target === "openApi3") {
@@ -122989,7 +123662,7 @@ function parseNullableDef(def, refs) {
   return base3 && { anyOf: [base3, { type: "null" }] };
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/number.js
+// ../../../server/node_modules/zod-to-json-schema/dist/esm/parsers/number.js
 function parseNumberDef(def, refs) {
   const res2 = {
     type: "number"
@@ -123038,7 +123711,7 @@ function parseNumberDef(def, refs) {
   return res2;
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/object.js
+// ../../../server/node_modules/zod-to-json-schema/dist/esm/parsers/object.js
 function parseObjectDef(def, refs) {
   const forceOptionalIntoNullable = refs.target === "openAi";
   const result2 = {
@@ -123108,7 +123781,7 @@ function safeIsOptional(schema2) {
   }
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/optional.js
+// ../../../server/node_modules/zod-to-json-schema/dist/esm/parsers/optional.js
 var parseOptionalDef = (def, refs) => {
   if (refs.currentPath.toString() === refs.propertyPath?.toString()) {
     return parseDef(def.innerType._def, refs);
@@ -123127,7 +123800,7 @@ var parseOptionalDef = (def, refs) => {
   } : parseAnyDef(refs);
 };
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/pipeline.js
+// ../../../server/node_modules/zod-to-json-schema/dist/esm/parsers/pipeline.js
 var parsePipelineDef = (def, refs) => {
   if (refs.pipeStrategy === "input") {
     return parseDef(def.in._def, refs);
@@ -123147,12 +123820,12 @@ var parsePipelineDef = (def, refs) => {
   };
 };
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/promise.js
+// ../../../server/node_modules/zod-to-json-schema/dist/esm/parsers/promise.js
 function parsePromiseDef(def, refs) {
   return parseDef(def.type._def, refs);
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/set.js
+// ../../../server/node_modules/zod-to-json-schema/dist/esm/parsers/set.js
 function parseSetDef(def, refs) {
   const items = parseDef(def.valueType._def, {
     ...refs,
@@ -123172,7 +123845,7 @@ function parseSetDef(def, refs) {
   return schema2;
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/tuple.js
+// ../../../server/node_modules/zod-to-json-schema/dist/esm/parsers/tuple.js
 function parseTupleDef(def, refs) {
   if (def.rest) {
     return {
@@ -123200,24 +123873,24 @@ function parseTupleDef(def, refs) {
   }
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/undefined.js
+// ../../../server/node_modules/zod-to-json-schema/dist/esm/parsers/undefined.js
 function parseUndefinedDef(refs) {
   return {
     not: parseAnyDef(refs)
   };
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/unknown.js
+// ../../../server/node_modules/zod-to-json-schema/dist/esm/parsers/unknown.js
 function parseUnknownDef(refs) {
   return parseAnyDef(refs);
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/readonly.js
+// ../../../server/node_modules/zod-to-json-schema/dist/esm/parsers/readonly.js
 var parseReadonlyDef = (def, refs) => {
   return parseDef(def.innerType._def, refs);
 };
 
-// node_modules/zod-to-json-schema/dist/esm/selectParser.js
+// ../../../server/node_modules/zod-to-json-schema/dist/esm/selectParser.js
 var selectParser = (def, typeName, refs) => {
   switch (typeName) {
     case ZodFirstPartyTypeKind.ZodString:
@@ -123293,7 +123966,7 @@ var selectParser = (def, typeName, refs) => {
   }
 };
 
-// node_modules/zod-to-json-schema/dist/esm/parseDef.js
+// ../../../server/node_modules/zod-to-json-schema/dist/esm/parseDef.js
 function parseDef(def, refs, forceResolution = false) {
   const seenItem = refs.seen.get(def);
   if (refs.override) {
@@ -123349,7 +124022,7 @@ var addMeta = (def, refs, jsonSchema) => {
   return jsonSchema;
 };
 
-// node_modules/zod-to-json-schema/dist/esm/zodToJsonSchema.js
+// ../../../server/node_modules/zod-to-json-schema/dist/esm/zodToJsonSchema.js
 var zodToJsonSchema = (schema2, options) => {
   const refs = getRefs(options);
   let definitions2 = typeof options === "object" && options.definitions ? Object.entries(options.definitions).reduce((acc, [name3, schema3]) => ({
@@ -123567,7 +124240,7 @@ function isManagedMusicCall(tool2, args) {
   return Object.hasOwn(MUSIC_ADAPTERS, tool2) && !!args && typeof args === "object" && "musicContext" in args;
 }
 
-// node_modules/zod/v4/core/core.js
+// ../../../server/node_modules/zod/v4/core/core.js
 var NEVER2 = Object.freeze({
   status: "aborted"
 });
@@ -123626,7 +124299,7 @@ function config2(newConfig) {
   return globalConfig;
 }
 
-// node_modules/zod/v4/core/util.js
+// ../../../server/node_modules/zod/v4/core/util.js
 var util_exports = {};
 __export(util_exports, {
   BIGINT_FORMAT_RANGES: () => BIGINT_FORMAT_RANGES,
@@ -124147,7 +124820,7 @@ var Class = class {
   }
 };
 
-// node_modules/zod/v4/core/errors.js
+// ../../../server/node_modules/zod/v4/core/errors.js
 var initializer = (inst, def) => {
   inst.name = "$ZodError";
   Object.defineProperty(inst, "_zod", {
@@ -124222,7 +124895,7 @@ function formatError2(error2, _mapper) {
   return fieldErrors;
 }
 
-// node_modules/zod/v4/core/parse.js
+// ../../../server/node_modules/zod/v4/core/parse.js
 var _parse = (_Err) => (schema2, value2, _ctx, _params) => {
   const ctx = _ctx ? Object.assign(_ctx, { async: false }) : { async: false };
   const result2 = schema2._zod.run({ value: value2, issues: [] }, ctx);
@@ -124272,7 +124945,7 @@ var _safeParseAsync = (_Err) => async (schema2, value2, _ctx) => {
 };
 var safeParseAsync = /* @__PURE__ */ _safeParseAsync($ZodRealError);
 
-// node_modules/zod/v4/core/regexes.js
+// ../../../server/node_modules/zod/v4/core/regexes.js
 var cuid = /^[cC][^\s-]{8,}$/;
 var cuid2 = /^[0-9a-z]+$/;
 var ulid = /^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$/;
@@ -124330,7 +125003,7 @@ var _null = /null/i;
 var lowercase = /^[^A-Z]*$/;
 var uppercase = /^[^a-z]*$/;
 
-// node_modules/zod/v4/core/checks.js
+// ../../../server/node_modules/zod/v4/core/checks.js
 var $ZodCheck = /* @__PURE__ */ $constructor("$ZodCheck", (inst, def) => {
   var _a4;
   inst._zod ?? (inst._zod = {});
@@ -124715,7 +125388,7 @@ var $ZodCheckOverwrite = /* @__PURE__ */ $constructor("$ZodCheckOverwrite", (ins
   };
 });
 
-// node_modules/zod/v4/core/doc.js
+// ../../../server/node_modules/zod/v4/core/doc.js
 var Doc = class {
   constructor(args = []) {
     this.content = [];
@@ -124751,14 +125424,14 @@ var Doc = class {
   }
 };
 
-// node_modules/zod/v4/core/versions.js
+// ../../../server/node_modules/zod/v4/core/versions.js
 var version = {
   major: 4,
   minor: 0,
   patch: 0
 };
 
-// node_modules/zod/v4/core/schemas.js
+// ../../../server/node_modules/zod/v4/core/schemas.js
 var $ZodType = /* @__PURE__ */ $constructor("$ZodType", (inst, def) => {
   var _a4;
   inst ?? (inst = {});
@@ -125996,7 +126669,7 @@ function handleRefineResult(result2, payload, input2, inst) {
   }
 }
 
-// node_modules/zod/v4/locales/en.js
+// ../../../server/node_modules/zod/v4/locales/en.js
 var parsedType = (data) => {
   const t2 = typeof data;
   switch (t2) {
@@ -126114,7 +126787,7 @@ function en_default2() {
   };
 }
 
-// node_modules/zod/v4/core/registries.js
+// ../../../server/node_modules/zod/v4/core/registries.js
 var $ZodRegistry = class {
   constructor() {
     this._map = /* @__PURE__ */ new Map();
@@ -126162,7 +126835,7 @@ function registry() {
 }
 var globalRegistry = /* @__PURE__ */ registry();
 
-// node_modules/zod/v4/core/api.js
+// ../../../server/node_modules/zod/v4/core/api.js
 function _string(Class2, params) {
   return new Class2({
     type: "string",
@@ -126601,7 +127274,7 @@ function _refine(Class2, fn, _params) {
   return schema2;
 }
 
-// node_modules/@modelcontextprotocol/sdk/dist/esm/server/zod-compat.js
+// ../../../server/node_modules/@modelcontextprotocol/sdk/dist/esm/server/zod-compat.js
 function isZ4Schema(s2) {
   const schema2 = s2;
   return !!schema2._zod;
@@ -126664,7 +127337,7 @@ function getLiteralValue(schema2) {
   return void 0;
 }
 
-// node_modules/zod/v4/classic/iso.js
+// ../../../server/node_modules/zod/v4/classic/iso.js
 var iso_exports = {};
 __export(iso_exports, {
   ZodISODate: () => ZodISODate,
@@ -126705,7 +127378,7 @@ function duration2(params) {
   return _isoDuration(ZodISODuration, params);
 }
 
-// node_modules/zod/v4/classic/errors.js
+// ../../../server/node_modules/zod/v4/classic/errors.js
 var initializer2 = (inst, issues) => {
   $ZodError.init(inst, issues);
   inst.name = "ZodError";
@@ -126739,13 +127412,13 @@ var ZodRealError = $constructor("ZodError", initializer2, {
   Parent: Error
 });
 
-// node_modules/zod/v4/classic/parse.js
+// ../../../server/node_modules/zod/v4/classic/parse.js
 var parse2 = /* @__PURE__ */ _parse(ZodRealError);
 var parseAsync2 = /* @__PURE__ */ _parseAsync(ZodRealError);
 var safeParse3 = /* @__PURE__ */ _safeParse(ZodRealError);
 var safeParseAsync2 = /* @__PURE__ */ _safeParseAsync(ZodRealError);
 
-// node_modules/zod/v4/classic/schemas.js
+// ../../../server/node_modules/zod/v4/classic/schemas.js
 var ZodType2 = /* @__PURE__ */ $constructor("ZodType", (inst, def) => {
   $ZodType.init(inst, def);
   inst.def = def;
@@ -127356,10 +128029,10 @@ function preprocess(fn, schema2) {
   return pipe(transform(fn), schema2);
 }
 
-// node_modules/zod/v4/classic/external.js
+// ../../../server/node_modules/zod/v4/classic/external.js
 config2(en_default2());
 
-// node_modules/@modelcontextprotocol/sdk/dist/esm/types.js
+// ../../../server/node_modules/@modelcontextprotocol/sdk/dist/esm/types.js
 var LATEST_PROTOCOL_VERSION = "2025-11-25";
 var SUPPORTED_PROTOCOL_VERSIONS = [LATEST_PROTOCOL_VERSION, "2025-06-18", "2025-03-26", "2024-11-05", "2024-10-07"];
 var RELATED_TASK_META_KEY = "io.modelcontextprotocol/related-task";
@@ -128878,12 +129551,12 @@ var UrlElicitationRequiredError = class extends McpError {
   }
 };
 
-// node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/interfaces.js
+// ../../../server/node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/interfaces.js
 function isTerminal(status) {
   return status === "completed" || status === "failed" || status === "cancelled";
 }
 
-// node_modules/@modelcontextprotocol/sdk/dist/esm/server/zod-json-schema-compat.js
+// ../../../server/node_modules/@modelcontextprotocol/sdk/dist/esm/server/zod-json-schema-compat.js
 function getMethodLiteral(schema2) {
   const shape2 = getObjectShape(schema2);
   const methodSchema = shape2?.method;
@@ -128904,7 +129577,7 @@ function parseWithCompat(schema2, data) {
   return result2.data;
 }
 
-// node_modules/@modelcontextprotocol/sdk/dist/esm/shared/protocol.js
+// ../../../server/node_modules/@modelcontextprotocol/sdk/dist/esm/shared/protocol.js
 var DEFAULT_REQUEST_TIMEOUT_MSEC = 6e4;
 var Protocol = class {
   constructor(_options) {
@@ -129858,7 +130531,7 @@ function mergeCapabilities(base3, additional) {
   return result2;
 }
 
-// node_modules/@modelcontextprotocol/sdk/dist/esm/validation/ajv-provider.js
+// ../../../server/node_modules/@modelcontextprotocol/sdk/dist/esm/validation/ajv-provider.js
 var import_ajv = __toESM(require_ajv(), 1);
 var import_ajv_formats = __toESM(require_dist3(), 1);
 function createDefaultAjvInstance() {
@@ -129926,7 +130599,7 @@ var AjvJsonSchemaValidator = class {
   }
 };
 
-// node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/server.js
+// ../../../server/node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/server.js
 var ExperimentalServerTasks = class {
   constructor(_server) {
     this._server = _server;
@@ -130139,7 +130812,7 @@ var ExperimentalServerTasks = class {
   }
 };
 
-// node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/helpers.js
+// ../../../server/node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/helpers.js
 function assertToolsCallTaskCapability(requests, method, entityName) {
   if (!requests) {
     throw new Error(`${entityName} does not support task creation (required for ${method})`);
@@ -130174,7 +130847,7 @@ function assertClientRequestTaskCapability(requests, method, entityName) {
   }
 }
 
-// node_modules/@modelcontextprotocol/sdk/dist/esm/server/index.js
+// ../../../server/node_modules/@modelcontextprotocol/sdk/dist/esm/server/index.js
 var Server = class extends Protocol {
   /**
    * Initializes this server with the given name and version information.
@@ -130545,10 +131218,10 @@ var Server = class extends Protocol {
   }
 };
 
-// node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js
+// ../../../server/node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js
 import process2 from "node:process";
 
-// node_modules/@modelcontextprotocol/sdk/dist/esm/shared/stdio.js
+// ../../../server/node_modules/@modelcontextprotocol/sdk/dist/esm/shared/stdio.js
 var STDIO_DEFAULT_MAX_BUFFER_SIZE = 10 * 1024 * 1024;
 var ReadBuffer = class {
   constructor(options) {
@@ -130585,7 +131258,7 @@ function serializeMessage(message) {
   return JSON.stringify(message) + "\n";
 }
 
-// node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js
+// ../../../server/node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js
 var StdioServerTransport = class {
   constructor(_stdin = process2.stdin, _stdout = process2.stdout, options) {
     this._stdin = _stdin;
@@ -131763,7 +132436,10 @@ var MIME = {
   ".wav": "audio/wav",
   ".mp3": "audio/mpeg",
   ".m4a": "audio/mp4",
-  ".ogg": "audio/ogg"
+  ".ogg": "audio/ogg",
+  ".flac": "audio/flac",
+  ".mp4": "video/mp4",
+  ".mov": "video/quicktime"
 };
 function mediaType(file3, allowed) {
   const ext = path6.extname(file3).toLowerCase();
@@ -133130,7 +133806,7 @@ import * as fs20 from "node:fs";
 import path31 from "node:path";
 import * as nodeModule4 from "node:module";
 import { fileURLToPath as fileURLToPath9 } from "node:url";
-import { createHash as createHash29, randomUUID as randomUUID14 } from "node:crypto";
+import { createHash as createHash30, randomUUID as randomUUID14 } from "node:crypto";
 
 // src/prompt-language.ts
 import { createRequire as createRequire7 } from "node:module";
@@ -133567,6 +134243,7 @@ function scenePromptText(scene, camera, timeline, lines, bindTurns, profile) {
       case "omni":
       case "veo":
       case "heygen":
+      case "muse":
         return [camera, scene.action, scene.emotion, oneTake, ...beats, scene.sound && "Sound: " + scene.sound];
       case "ltx":
         return [camera, scene.emotion, scene.action, oneTake, ...beats, scene.sound];
@@ -134111,7 +134788,7 @@ var SceneEditGrammar = class {
     if (!cue.startsWith(actor) || cue.includes(invalid)) return false;
     const offScreen = /\boff[- ]screen\b/iu.test(cue);
     if (delivery2 && offScreen !== (delivery2 === "off_screen")) return false;
-    cue = cue.replace(/\s*\((?:Ⓢ|on screen|off screen)(?:,\s*(?:Ⓢ|on screen|off screen))*\)$/iu, "").replace(/,?\s+(?:using|with)\s+Ⓢ$/iu, "").replace(/\s+to\s+Ⓛ$/iu, "").replace(/^Ⓢ\s+(?:looks?|glances?|turns?)\s+(?:at|to|towards?)\s+Ⓛ\s+and\s+/iu, "\u24C8 ").replace(new RegExp("^\u24C8 waits?(?: (?:by|at|near|beside) " + noun + ")? and ", "iu"), "\u24C8 ");
+    cue = cue.replace(/\s*\((?:Ⓢ|on screen|off screen)(?:,\s*(?:Ⓢ|on screen|off screen))*\)$/iu, "").replace(/^Ⓢ\s+from\s+Ⓢ\s+/iu, "\u24C8 ").replace(/\s+speaks\s+(?:with|in)\s+the\s+voice\s+(?:of|from)\s+Ⓢ\s+and\s+/iu, " ").replace(/,?\s+(?:using|with)\s+Ⓢ$/iu, "").replace(/\s+to\s+Ⓛ$/iu, "").replace(/^Ⓢ\s+(?:looks?|glances?|turns?)\s+(?:at|to|towards?)\s+Ⓛ\s+and\s+/iu, "\u24C8 ").replace(new RegExp("^\u24C8 waits?(?: (?:by|at|near|beside) " + noun + ")? and ", "iu"), "\u24C8 ");
     return /^(?:Ⓢ|Ⓢ\s+(?:says?|asks?|repl(?:y|ies)|answers?|speaks?|whispers?|calls?|shouts?|murmurs?|mutters?|tells?|continues?)(?:\s+\p{L}+ly)?|Ⓢ\s+(?:asks?|tells?|reassures?|greets?|addresses?|thanks?|warns?|comforts?|reminds?)\s+Ⓛ)$/iu.test(cue);
   }
 };
@@ -134127,7 +134804,8 @@ var authoring = {
   omni: "Describe the role of each image in plain language. Ask for one continuous shot when needed. Attribute the exact dialogue and describe native scene sound without music. Voice samples are unsupported.",
   veo: "Open with the framing and subject. Use action cues for changes of view, a speaker attribution for every line and a separate sound direction. Reuse the approved voice description when generated speech is allowed.",
   seedance: "Give each numbered asset a role. Advance the scene in action beats and describe what changes at each transition. Use the reference labels of the selected model version.",
-  heygen: "Use a contained location and action. Anchor each speaking face and voice, describe restrained camera movement and place dialogue next to the speaker."
+  heygen: "Use a contained location and action. Anchor each speaking face and voice, describe restrained camera movement and place dialogue next to the speaker.",
+  muse: 'Introduce each subject with Name from @ImageN and bind each speaker with Name from @ImageN speaks with the voice of @AudioM and says, "\u2026". Omit vocal timbre adjectives when an @AudioM sample is attached. End with a brief References list; refer to previous_video as "the previous video".'
 };
 function sceneWritingGuide(profile) {
   return profile.writer ? authoring[profile.writer] : "Establish the opening and describe the ordered action, dialogue, transitions and final state in one scene.";
@@ -134139,11 +134817,13 @@ var pages = {
   fastH3: "prompt-h3.md",
   gatewayH3: "prompt-h3.md",
   msr: "prompt-ltx-msr.md",
-  seedance: "prompt-seedance.md"
+  seedance: "prompt-seedance.md",
+  muse: "prompt-muse.md"
 };
 var seedance20 = { people: 4, assets: 5, source: "Dreamina Seedance 2.0 series prompt guide" };
 var seedance25 = { people: 8, voices: 5, voiceSeconds: [5, 10], source: "Seedance 2.5 prompt guide" };
 var fastH3 = { frames: 345, source: "MiniMax-H3 reference pipeline, 5 to 15 seconds at 24 fps" };
+var muse20 = { people: 10, voices: 5, voiceSeconds: [10, 12], source: "Meta Muse Video 2 guide" };
 function seedanceSeries(model3) {
   if (typeof model3 !== "string") return void 0;
   return model3.startsWith("dreamina-seedance-2-5-") ? "2.5" : model3.startsWith("dreamina-seedance-2-0-") ? "2.0" : void 0;
@@ -134159,7 +134839,7 @@ function promptGuidance(tool2, model3) {
   const page = tool2 === "astra_genai_img2video" || tool2 === "astra_genai_scene" && model3 !== "minimax-h3" ? pages.msr : profile.writer && pages[profile.writer];
   const series = profile.writer === "seedance" ? seedanceSeries(model3) : void 0;
   const note = series === "2.0" ? " This series follows shot numbers and does not follow timestamps, so leave each shot's length to the model." : series === "2.5" ? " Use numbered shots with the version-specific reference labels." : "";
-  const recommended = series === "2.0" ? seedance20 : series === "2.5" ? seedance25 : tool2 === "fasth3_omni_reference" ? fastH3 : void 0;
+  const recommended = series === "2.0" ? seedance20 : series === "2.5" ? seedance25 : tool2 === "fasth3_omni_reference" ? fastH3 : tool2 === "muse_reference" || tool2 === "muse_extend" ? muse20 : void 0;
   return { guide: sceneWritingGuide(profile) + note, ...page ? { reference: PAGES + page } : {}, ...recommended ? { recommended } : {} };
 }
 function referenceAdvice(recommended, counts) {
@@ -134188,9 +134868,15 @@ var ordered = {
 var veo = { ...ordered, writer: "veo", cutTiming: "action_beats", allowsGeneratedVoice: true };
 var omni = { ...ordered, writer: "omni", cutTiming: "action_beats", allowsGeneratedVoice: true };
 var seedance = { ...ordered, writer: "seedance", cutTiming: "action_beats" };
+var muse = { ...ordered, writer: "muse", cutTiming: "action_beats", referenceLabels: "at_compact" };
 var pictureTags = { ...seedance, referenceLabels: "picture_audio_tags" };
 var operations = {
   higgsfield_scene: { ...seedance, referenceLabels: "at_indexed", allowsGeneratedVoice: true },
+  muse_text2video: muse,
+  muse_img2video: muse,
+  muse_reference: muse,
+  muse_audio2video: { ...muse, writer: "recorded" },
+  muse_extend: muse,
   gemini_omni_text2video: omni,
   gemini_omni_img2video: omni,
   gemini_omni_reference: omni,
@@ -134238,6 +134924,7 @@ function formatReferenceLabel(style, kind, index) {
   const label = kind[0].toUpperCase() + kind.slice(1);
   if (style === "picture_audio_tags") return "<" + (kind === "image" ? "Picture" : label) + " " + index + ">";
   if (style === "reference_indexed") return "reference " + kind + " " + index;
+  if (style === "at_compact") return "@" + label + index;
   return (style === "at_indexed" ? "@" : "") + label + " " + index;
 }
 
@@ -134369,8 +135056,19 @@ function sceneTimelineWords(timeline, scene, options = {}) {
 }
 var TOKEN = /\{[^{}\n]*\}/g;
 var NAME2 = /^\{([\p{L}\p{N}_-]+)\.([\p{L}\p{N}_-]+)\}$/u;
+var EMAIL_SPAN = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.[\p{L}]{2,}/gu;
 var escaped = (text6) => text6.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-var labelPattern = (label) => new RegExp("(?<![\\p{L}\\p{N}])" + escaped(label) + "(?!\\d|\\.\\d)", "gu");
+var labelPattern = (label) => new RegExp("(?<![\\p{L}\\p{N}_@])" + escaped(label) + "(?![\\p{L}\\p{N}_]|\\.\\d)", "gu");
+function mapNonEmailSpans(text6, fn) {
+  let out = "", at2 = 0;
+  for (const match2 of text6.matchAll(EMAIL_SPAN)) {
+    if (match2.index > at2) out += fn(text6.slice(at2, match2.index));
+    out += match2[0];
+    at2 = match2.index + match2[0].length;
+  }
+  return out + (at2 < text6.length ? fn(text6.slice(at2)) : "");
+}
+var LITERAL_REFERENCE_TOKEN = /(?<![\p{L}\p{N}_@])(?:<(?:Picture|Audio|Video) \d+>|(?:reference )?(?:Image|Audio|Video) \d+|@(?:Image|Audio|Video) ?\d+)(?![\p{L}\p{N}_]|\.\d)/giu;
 var promptSpans = (text6, lines) => {
   const parts = [];
   let at2 = 0;
@@ -134448,15 +135146,18 @@ function resolveScenePrompt(template, { slots, unlabeled, ambiguous }, checks = 
   const board = new Set(checks.composed?.match(TOKEN) ?? []);
   const body = promptSpans(template, checks.lines).map((span) => {
     if (!span.quoted) {
-      for (const match2 of span.text.matchAll(/(?<![\p{L}\p{N}_])(?:<(?:Picture|Audio|Video) \d+>|(?:reference |@)?(?:Image|Audio|Video) \d+)(?!\d|\.\d)/giu)) {
-        const label = match2[0], key = named.get(label);
-        if (!key) report("error", "reference_unknown", label + " does not identify a named input in this request");
-        else report(
-          checks.strictReferences ? "error" : "warning",
-          "label_literal",
-          label + " depends on input order; use {" + key + "}"
-        );
-      }
+      mapNonEmailSpans(span.text, (segment) => {
+        for (const match2 of segment.matchAll(LITERAL_REFERENCE_TOKEN)) {
+          const label = match2[0], key = named.get(label);
+          if (!key) report("error", "reference_unknown", label + " does not identify a named input in this request");
+          else report(
+            checks.strictReferences ? "error" : "warning",
+            "label_literal",
+            label + " depends on input order; use {" + key + "}"
+          );
+        }
+        return segment;
+      });
     }
     return span.text.replace(TOKEN, (token) => {
       const name2 = NAME2.exec(token), key = name2 ? name2[1] + "." + name2[2] : "";
@@ -134474,8 +135175,17 @@ function resolveScenePrompt(template, { slots, unlabeled, ambiguous }, checks = 
     report("error", "placeholder_unresolved", "a brace stands without its pair; braces are kept for {id.role}, {id.image} and {id.voice}");
   const header = checks.header ?? "";
   const prompt = body.startsWith(header) ? body : header + body;
-  for (const [label, key] of named) if (!labelPattern(label).test(prompt))
-    report("warning", "reference_unmentioned", `{${key}} is submitted and the prompt never names it`);
+  for (const [label, key] of named) {
+    let found = false;
+    for (const span of promptSpans(prompt, checks.lines)) {
+      if (span.quoted) continue;
+      mapNonEmailSpans(span.text, (segment) => {
+        if (labelPattern(label).test(segment)) found = true;
+        return segment;
+      });
+    }
+    if (!found) report("warning", "reference_unmentioned", `{${key}} is submitted and the prompt never names it`);
+  }
   for (const line of checks.lines ?? []) if (!prompt.includes(line))
     report("warning", "line_missing", `the prompt does not carry the authored line "${line}"`);
   for (const sentence2 of checks.sentences ?? []) if (!prompt.includes(sentence2.text))
@@ -134495,7 +135205,7 @@ function scenePromptTemplate(prompt, { slots }, header = "", lines) {
   for (const slot2 of slots) if (!names.has(slot2.label)) names.set(slot2.label, slot2.key);
   const headed = Boolean(header) && prompt.startsWith(header);
   const longestFirst = [...names].sort((a, b) => b[0].length - a[0].length);
-  const promptTemplate = promptSpans(headed ? prompt.slice(header.length) : prompt, lines).map((span) => span.quoted ? span.text : longestFirst.reduce((text6, [label, key]) => text6.replace(labelPattern(label), "{" + key + "}"), span.text)).join("");
+  const promptTemplate = promptSpans(headed ? prompt.slice(header.length) : prompt, lines).map((span) => span.quoted ? span.text : mapNonEmailSpans(span.text, (segment) => longestFirst.reduce((text6, [label, key]) => text6.replace(labelPattern(label), "{" + key + "}"), segment))).join("");
   return { promptTemplate, ...headed ? { promptHeader: header } : {} };
 }
 function assertSceneDialogue(template, expected, cast, composed, nativeDialogue = true, storyboardDirections = false, modelPacedTurns = false) {
@@ -134743,6 +135453,10 @@ var referenceContinuitySchema = external_exports.object({
   (value2) => value2.groups.every((group, i2) => !i2 || group.throughCard > value2.groups[i2 - 1].throughCard),
   "Reference continuity groups must end at increasing card numbers."
 );
+var sceneContinuationSchema = external_exports.union([
+  external_exports.object({ sourceVideoPath: external_exports.string().trim().min(1) }).strict(),
+  external_exports.object({ previousVideoId: external_exports.string().trim().min(1) }).strict()
+]).describe("Explicit continuation from a prior clip (local path or verified provider video ID). Strict XOR.");
 var sceneVideoDirectionSchema = external_exports.object({
   actionPace: external_exports.enum(["continuous", "authored"]).optional(),
   actionKind: external_exports.enum(["directed", "collision", "solo", "sustained", "noncontact", "ensemble", "stillness"]).optional(),
@@ -134751,7 +135465,8 @@ var sceneVideoDirectionSchema = external_exports.object({
   durationSeconds: external_exports.number().finite().positive().optional().describe("Total generation time for this scene or part, across its ordered shots."),
   h3Pacing: h3PacingSchema.optional().describe("Set seconds once for the H3 scene or part. Attach shot pictures and describe actions in order. H3 chooses when to change views."),
   sourceVideoPath: external_exports.string().trim().min(1).optional().describe("Explicit source MP4 to edit on gateway H3. A motion guide alone keeps the selected scene operation."),
-  motionReferencePaths: external_exports.array(external_exports.string().trim().min(1)).min(1).max(3).optional().describe("Local clips for camera movement and timing on a compatible reference route. Paths are relative to the storyboard. An embedded soundtrack can consume a FastH3 audio slot."),
+  continuation: sceneContinuationSchema.optional(),
+  motionReferencePaths: external_exports.array(external_exports.string().trim().min(1)).min(1).max(5).optional().describe("Local clips for camera movement and timing on a compatible reference route (up to 3 on FastH3/Seedance, up to 5 on Muse). Paths are relative to the storyboard. An embedded soundtrack can consume a FastH3 audio slot."),
   prompt: external_exports.string().min(1).max(32e3).refine((text6) => !!text6.trim(), "Enter the complete scene prompt").optional().describe("One production prompt covering every shot in this scene, in storyboard order."),
   promptDrafts: scenePromptDrafts.optional().describe("Archived drafts on older boards. The video request is compiled from current attributes."),
   openingPositions: openingPositionsSchema,
@@ -134773,7 +135488,7 @@ var sceneVideoDirectionSchema = external_exports.object({
   sound: sceneText.optional().describe("Room tone or sound from an essential action."),
   camera: sceneText.optional().describe("Scene camera rule on older boards. Use directionDefaults.cameraPolicy for new work.")
 }).strict();
-var shotVideoDirectionSchema = sceneVideoDirectionSchema.pick({ prompt: true, emotion: true, sound: true, motionReferencePaths: true }).partial().strict();
+var shotVideoDirectionSchema = sceneVideoDirectionSchema.pick({ prompt: true, emotion: true, sound: true, motionReferencePaths: true, continuation: true }).partial().strict();
 function sceneCastProse(prompt, positions, speakers) {
   const aliases = /* @__PURE__ */ new Map();
   for (const { speaker, name: name2 } of speakers) {
@@ -135564,9 +136279,9 @@ function backgroundLine(card) {
 }
 
 // src/h3-scene.ts
-import { execFileSync as execFileSync17 } from "node:child_process";
-import { createHash as createHash22, randomUUID as randomUUID12 } from "node:crypto";
-import { existsSync as existsSync25, mkdirSync as mkdirSync6, realpathSync as realpathSync9, readFileSync as readFileSync28, renameSync as renameSync6, rmSync as rmSync18 } from "node:fs";
+import { execFileSync as execFileSync18 } from "node:child_process";
+import { createHash as createHash23, randomUUID as randomUUID12 } from "node:crypto";
+import { existsSync as existsSync25, mkdirSync as mkdirSync6, realpathSync as realpathSync10, readFileSync as readFileSync29, renameSync as renameSync6, rmSync as rmSync18 } from "node:fs";
 import path23 from "node:path";
 import { createRequire as createRequire18 } from "node:module";
 
@@ -136357,8 +137072,8 @@ function requireSceneCameraReviews(episode, board, sceneNumbers, guards) {
 
 // src/scene-video.ts
 import path22 from "node:path";
-import { execFileSync as execFileSync16 } from "node:child_process";
-import { existsSync as existsSync24, realpathSync as realpathSync8, statSync as statSync20 } from "node:fs";
+import { execFileSync as execFileSync17 } from "node:child_process";
+import { existsSync as existsSync24, realpathSync as realpathSync9, statSync as statSync21 } from "node:fs";
 import { createRequire as createRequire17 } from "node:module";
 
 // src/higgsfield-contract.ts
@@ -136524,6 +137239,34 @@ import { execFile as execFile6 } from "node:child_process";
 import { promisify as promisify3 } from "node:util";
 import * as path10 from "node:path";
 var runProbe = promisify3(execFile6);
+function parseRationalFps(rate2) {
+  if (!rate2 || !/^\d+\/\d+$/.test(rate2)) return null;
+  const [num5, den] = rate2.split("/").map(Number);
+  if (!Number.isSafeInteger(num5) || !Number.isSafeInteger(den) || den <= 0) return null;
+  return { num: num5, den, fps: num5 / den };
+}
+function isExactFps(stream, targetFps) {
+  const avg = parseRationalFps(stream.avg_frame_rate);
+  const real = parseRationalFps(stream.r_frame_rate);
+  const chosen = avg ?? real;
+  if (!chosen || chosen.num !== targetFps * chosen.den) return false;
+  if (avg && real && real.num !== targetFps * real.den) return false;
+  return true;
+}
+function streamRotationDegrees(stream) {
+  const tag = stream.tags?.rotate;
+  if (tag !== void 0 && tag !== "") {
+    const n = Number(tag);
+    if (Number.isFinite(n) && n % 360 !== 0) return n;
+  }
+  for (const item of stream.side_data_list ?? []) {
+    if (item.rotation !== void 0 && item.rotation !== "") {
+      const n = Number(item.rotation);
+      if (Number.isFinite(n) && n % 360 !== 0) return n;
+    }
+  }
+  return 0;
+}
 async function inspectMedia(file3, provider, decode3 = false) {
   try {
     const { stdout, stderr } = await runProbe("ffprobe", [
@@ -136531,7 +137274,7 @@ async function inspectMedia(file3, provider, decode3 = false) {
       "error",
       ...decode3 ? ["-count_frames"] : [],
       "-show_entries",
-      "stream=codec_type,codec_name,width,height,r_frame_rate,duration,nb_frames,nb_read_frames:format=format_name,duration:format_tags=major_brand",
+      "stream=codec_type,codec_name,width,height,r_frame_rate,avg_frame_rate,duration,nb_frames,nb_read_frames:stream_tags=rotate:stream_side_data=rotation:format=format_name,duration:format_tags=major_brand",
       "-of",
       "json",
       file3
@@ -136827,16 +137570,784 @@ function veoPriceKey(model3, resolution3, audio) {
   return tier ? ["veo.vertex", tier, resolution3, audio ? "audio" : "silent"].join(".") : null;
 }
 
+// src/muse-video.ts
+import { createHash as createHash14 } from "node:crypto";
+import { execFileSync as execFileSync11 } from "node:child_process";
+import { readFileSync as readFileSync19, realpathSync as realpathSync4 } from "node:fs";
+import { basename as basename5 } from "node:path";
+var MUSE_RATIOS = ["16:9", "9:16", "4:3", "3:4", "1:1", "21:9"];
+var MUSE_DEFAULT_MODEL = "muse-video-2.0";
+var MUSE_FILE_EXPIRY_SECONDS = 86400;
+var MUSE_FRESH_404_GRACE_MS = 6e4;
+var MUSE_CONSTRAINTS = Object.freeze({
+  "muse-video-2.0": {
+    resolutions: ["720p"],
+    defaultResolution: "720p",
+    sizesByResolution: {
+      "720p": {
+        "16:9": "1280x720",
+        "9:16": "720x1280",
+        "4:3": "960x720",
+        "3:4": "720x960",
+        "1:1": "720x720",
+        "21:9": "1680x720"
+      }
+    },
+    operations: ["text", "image", "reference", "audio", "extend"],
+    ratios: MUSE_RATIOS,
+    defaultRatio: "16:9",
+    durationRange: [4, 30],
+    defaultDurationSeconds: 10,
+    fps: 24,
+    maxPromptChars: 32e3,
+    maxReferenceImages: 20,
+    maxReferenceVideos: 5,
+    maxReferenceAudios: 5,
+    maxInputVideoSeconds: 30,
+    minInputVideoSeconds: 4,
+    maxPreviousVideoSecondsExclusive: 65,
+    maxImageBytes: 5e7,
+    maxAudioTotalBytes: 128 * 1024 * 1024,
+    maxVideoFileBytes: 192 * 1024 * 1024,
+    maxVideoTotalBytes: 640 * 1024 * 1024,
+    nativeAudio: true,
+    audioToggle: false,
+    voiceReference: true,
+    soundtrackCopy: true,
+    extend: true,
+    firstFramePinned: false,
+    nativeAllDeliveries: true,
+    priceKeys: {
+      output: "muse.video-2.0.720p",
+      inputVideo: "muse.video-2.0.720p.input"
+    }
+  }
+});
+var MUSE_MODELS = Object.keys(MUSE_CONSTRAINTS);
+var IMAGE_EXT2 = [".png", ".jpg", ".jpeg", ".webp"];
+var AUDIO_EXT2 = [".wav", ".mp3", ".ogg", ".flac", ".m4a"];
+var VIDEO_EXT = [".mp4", ".mov"];
+function museModelSpec(model3 = MUSE_DEFAULT_MODEL, catalog2 = MUSE_CONSTRAINTS) {
+  const spec = Object.hasOwn(catalog2, model3) ? catalog2[model3] : void 0;
+  if (!spec) throw new Error("Unknown Meta Muse model: " + model3);
+  return spec;
+}
+function museSeconds(model3 = MUSE_DEFAULT_MODEL, catalog2 = MUSE_CONSTRAINTS) {
+  const [min, max] = museModelSpec(model3, catalog2).durationRange;
+  return Array.from({ length: max - min + 1 }, (_, i2) => min + i2);
+}
+function museVoiceLimit(model3, operation, catalog2 = MUSE_CONSTRAINTS) {
+  const spec = museModelSpec(model3, catalog2);
+  return (operation === "reference" || operation === "extend") && spec.voiceReference && spec.operations.includes(operation) ? spec.maxReferenceAudios : 0;
+}
+function musePictureInputs(model3, operation, catalog2 = MUSE_CONSTRAINTS) {
+  const spec = museModelSpec(model3, catalog2);
+  if (operation === "text" || !spec.operations.includes(operation)) return { start: "none", slots: 0 };
+  if (operation === "image") return { start: "guide", slots: 1 };
+  return { start: "guide", slots: spec.maxReferenceImages };
+}
+function musePriceKeys(model3 = MUSE_DEFAULT_MODEL, catalog2 = MUSE_CONSTRAINTS) {
+  return museModelSpec(model3, catalog2).priceKeys;
+}
+function museToolOperation(tool2) {
+  if (tool2 === "muse_text2video") return "text";
+  if (tool2 === "muse_img2video") return "image";
+  if (tool2 === "muse_reference") return "reference";
+  if (tool2 === "muse_audio2video") return "audio";
+  if (tool2 === "muse_extend") return "extend";
+  throw new Error("Unsupported Muse tool: " + tool2);
+}
+function museProjectFingerprint() {
+  const raw = `${config.metaModelBaseUrl}|${createHash14("sha256").update(config.metaModelApiKey || "unconfigured").digest("hex").slice(0, 16)}`;
+  return createHash14("sha256").update(raw).digest("hex").slice(0, 24);
+}
+function catalogBounds(catalog2) {
+  const specs = Object.values(catalog2);
+  return {
+    minDuration: Math.min(...specs.map((s2) => s2.durationRange[0])),
+    maxDuration: Math.max(...specs.map((s2) => s2.durationRange[1])),
+    maxPrompt: Math.max(...specs.map((s2) => s2.maxPromptChars)),
+    maxImages: Math.max(...specs.map((s2) => s2.maxReferenceImages)),
+    maxVideos: Math.max(...specs.map((s2) => s2.maxReferenceVideos)),
+    maxAudios: Math.max(...specs.map((s2) => s2.maxReferenceAudios))
+  };
+}
+function checkModelConstraints(operation, v, ctx, catalog2 = MUSE_CONSTRAINTS) {
+  const model3 = v.model ?? MUSE_DEFAULT_MODEL;
+  if (!Object.hasOwn(catalog2, model3)) {
+    ctx.addIssue({ code: "custom", path: ["model"], message: "Unknown Meta Muse model: " + model3 });
+    return;
+  }
+  const spec = catalog2[model3];
+  if (!spec.operations.includes(operation)) {
+    ctx.addIssue({ code: "custom", path: ["model"], message: `${model3} does not support operation ${operation}` });
+  }
+  if (operation === "audio" && !spec.soundtrackCopy) {
+    ctx.addIssue({ code: "custom", path: ["model"], message: `${model3} does not support soundtrack copying` });
+  }
+  if (operation === "extend" && !spec.extend) {
+    ctx.addIssue({ code: "custom", path: ["model"], message: `${model3} does not support video continuation` });
+  }
+  const resolution3 = v.resolution ?? spec.defaultResolution;
+  if (!spec.resolutions.includes(resolution3)) {
+    ctx.addIssue({ code: "custom", path: ["resolution"], message: `${model3} supports resolutions ${spec.resolutions.join(", ")}` });
+  }
+  const ratio = v.ratio ?? spec.defaultRatio;
+  if (!spec.ratios.includes(ratio)) {
+    ctx.addIssue({ code: "custom", path: ["ratio"], message: `${model3} supports ratios ${spec.ratios.join(", ")}` });
+  }
+  if (v.durationSeconds !== void 0 && (v.durationSeconds < spec.durationRange[0] || v.durationSeconds > spec.durationRange[1])) {
+    ctx.addIssue({ code: "custom", path: ["durationSeconds"], message: `${model3} duration must be ${spec.durationRange[0]}\u2013${spec.durationRange[1]} seconds` });
+  }
+  if (v.generateAudio === false && !spec.audioToggle) {
+    ctx.addIssue({ code: "custom", path: ["generateAudio"], message: `${model3} always generates native audio; describe silence in the prompt` });
+  }
+  if (v.prompt && v.prompt.length > spec.maxPromptChars) {
+    ctx.addIssue({ code: "custom", path: ["prompt"], message: `${model3} prompt limit is ${spec.maxPromptChars} characters` });
+  }
+  if (v.referenceImagePaths && v.referenceImagePaths.length > spec.maxReferenceImages) {
+    ctx.addIssue({ code: "custom", path: ["referenceImagePaths"], message: `${model3} accepts at most ${spec.maxReferenceImages} reference images` });
+  }
+  if (v.referenceVideoPaths && v.referenceVideoPaths.length > spec.maxReferenceVideos) {
+    ctx.addIssue({ code: "custom", path: ["referenceVideoPaths"], message: `${model3} accepts at most ${spec.maxReferenceVideos} reference videos` });
+  }
+  if (v.referenceAudioPaths && v.referenceAudioPaths.length > spec.maxReferenceAudios) {
+    ctx.addIssue({ code: "custom", path: ["referenceAudioPaths"], message: `${model3} accepts at most ${spec.maxReferenceAudios} reference audios` });
+  }
+  if ((operation === "reference" || operation === "extend") && (v.referenceAudioPaths?.length ?? 0) > 0 && !spec.voiceReference) {
+    ctx.addIssue({ code: "custom", path: ["referenceAudioPaths"], message: `${model3} does not accept voice references` });
+  }
+}
+function buildMuseSchemas(catalog2 = MUSE_CONSTRAINTS) {
+  const bounds = catalogBounds(catalog2);
+  const shared6 = {
+    model: external_exports.string().min(1).default(MUSE_DEFAULT_MODEL).describe("Meta Muse video model ID."),
+    prompt: external_exports.string().trim().min(1).max(bounds.maxPrompt).describe("English scene, action, camera and sound; quoted dialogue in the video language. Tags: @Image1, @Video1, @Audio1 (no space, case-sensitive)."),
+    resolution: external_exports.string().min(1).optional().describe("Output resolution; defaults to the selected model default (720p on muse-video-2.0)."),
+    ratio: external_exports.enum(MUSE_RATIOS).optional().describe("Output aspect ratio; defaults to the selected model default (16:9)."),
+    generateAudio: external_exports.boolean().optional().describe("Native audio is always generated on muse-video-2.0; omit or pass true."),
+    safetyIdentifier: external_exports.string().trim().min(1).max(64).optional().describe("Optional privacy-preserving end-user identifier hash (1\u201364 chars)."),
+    outputPath: external_exports.string().optional().describe("Output directory."),
+    filename: bareFilenameSchema("video").refine((name2) => /\.mp4$/i.test(name2), "Use an MP4 filename").optional().describe("MP4 filename.")
+  };
+  const durationField = external_exports.number().int().min(bounds.minDuration).max(bounds.maxDuration).optional().describe(`Whole seconds (${bounds.minDuration}\u2013${bounds.maxDuration}); defaults to the selected model default.`);
+  const text6 = external_exports.object({ ...shared6, durationSeconds: durationField }).strict().superRefine((v, ctx) => checkModelConstraints("text", v, ctx, catalog2));
+  const image2 = external_exports.object({
+    ...shared6,
+    durationSeconds: durationField,
+    sourceImagePath: external_exports.string().min(1).describe("Opening guide image (PNG/JPEG/WebP), sent as @Image1; prompt-guided, not pixel-locked.")
+  }).strict().superRefine((v, ctx) => checkModelConstraints("image", v, ctx, catalog2));
+  const reference3 = external_exports.object({
+    ...shared6,
+    durationSeconds: durationField,
+    referenceImagePaths: external_exports.array(external_exports.string().min(1)).min(1).max(bounds.maxImages).describe("Ordered reference images (@Image1..@ImageN), opening composition last when guided."),
+    referenceAudioPaths: external_exports.array(external_exports.string().min(1)).max(bounds.maxAudios).default([]).describe("Voice/audio references (@Audio1..@AudioN); 10\u201312 s clean solo speech works best."),
+    referenceVideoPaths: external_exports.array(external_exports.string().min(1)).max(bounds.maxVideos).default([]).describe("Reference videos (@Video1..@VideoN): MP4/MOV, exact 24 fps, zero rotation, 720p, 4\u201330 s each, 30 s total.")
+  }).strict().superRefine((v, ctx) => checkModelConstraints("reference", v, ctx, catalog2));
+  const audio = external_exports.object({
+    ...shared6,
+    durationSeconds: external_exports.number().int().min(bounds.minDuration).max(bounds.maxDuration).optional().describe("Optional whole seconds; when omitted, derived from audioPath length clamped up to the model minimum."),
+    audioPath: external_exports.string().min(1).describe("Finished soundtrack (WAV recommended, up to 30 s), copied as @Audio1. Standalone/non-episode only."),
+    referenceImagePaths: external_exports.array(external_exports.string().min(1)).max(bounds.maxImages).default([]).describe("Ordered reference images (@Image1..@ImageN), opening composition last when guided."),
+    standaloneAudioAuthorized: external_exports.boolean().optional().describe("Explicit standalone authorization for soundtrack copying outside episode production.")
+  }).strict().superRefine((v, ctx) => checkModelConstraints("audio", v, ctx, catalog2));
+  const extend2 = external_exports.object({
+    ...shared6,
+    durationSeconds: durationField,
+    sourceVideoPath: external_exports.string().min(1).optional().describe("Local video to continue (MP4/MOV, exact 24 fps, zero rotation, exact output size, 4\u201364 s, \u226430 s total with referenceVideoPaths). Mutually exclusive with previousVideoId."),
+    previousVideoId: external_exports.string().trim().min(1).optional().describe("Completed Meta video_id of your project to continue. Mutually exclusive with sourceVideoPath."),
+    referenceImagePaths: external_exports.array(external_exports.string().min(1)).max(bounds.maxImages).default([]).describe("Recurring character sheets and references (@Image1..@ImageN)."),
+    referenceAudioPaths: external_exports.array(external_exports.string().min(1)).max(bounds.maxAudios).default([]).describe("Voice references (@Audio1..@AudioN) for speakers in this continuation."),
+    referenceVideoPaths: external_exports.array(external_exports.string().min(1)).max(bounds.maxVideos).default([]).describe("Additional reference videos (@Video1..@VideoN), sharing the 30 s combined input video budget with previous_video.")
+  }).strict().superRefine((v, ctx) => {
+    checkModelConstraints("extend", v, ctx, catalog2);
+    const hasPath = Boolean(v.sourceVideoPath), hasId = Boolean(v.previousVideoId);
+    if (hasPath === hasId) {
+      ctx.addIssue({ code: "custom", path: ["sourceVideoPath"], message: "Provide exactly one of sourceVideoPath or previousVideoId" });
+    }
+  });
+  return { text: text6, image: image2, reference: reference3, audio, extend: extend2 };
+}
+var defaultSchemas = buildMuseSchemas(MUSE_CONSTRAINTS);
+var museTextSchema = defaultSchemas.text;
+var museImageSchema = defaultSchemas.image;
+var museReferenceSchema = defaultSchemas.reference;
+var museAudioSchema = defaultSchemas.audio;
+var museExtendSchema = defaultSchemas.extend;
+var MUSE_AUDIO_COPY_TEMPLATES = [
+  /^Copy the audio from (@(?:Audio|Video)([1-9]\d*)) exactly without any changes\.$/,
+  /^Copy the audio from (@(?:Audio|Video)([1-9]\d*)) as is\.$/,
+  /^Keep the audio from (@(?:Audio|Video)([1-9]\d*)) unchanged\.$/,
+  /^Preserve the audio from (@(?:Audio|Video)([1-9]\d*)) unchanged\.$/,
+  /^Keep (@(?:Audio|Video)([1-9]\d*))'s original audio unchanged\.$/,
+  /^Preserve (@(?:Audio|Video)([1-9]\d*))'s original audio unchanged\.$/,
+  /^Use (@(?:Audio|Video)([1-9]\d*)) as the unaltered soundtrack\.$/,
+  /^Use (@(?:Audio|Video)([1-9]\d*)) as the unchanged soundtrack\.$/
+];
+var COPY_INLINE_RE = new RegExp(
+  "(?:Copy the audio from @(?:Audio|Video)[1-9]\\d* (?:exactly without any changes|as is)\\.|(?:Keep|Preserve) the audio from @(?:Audio|Video)[1-9]\\d* unchanged\\.|(?:Keep|Preserve) @(?:Audio|Video)[1-9]\\d*'s original audio unchanged\\.|Use @(?:Audio|Video)[1-9]\\d* as the (?:unaltered|unchanged) soundtrack\\.)",
+  "g"
+);
+function parseMuseAudioCopyDirectives(prompt) {
+  const lines = prompt.split(/\r?\n/);
+  let lastNonEmpty = -1;
+  for (let i2 = lines.length - 1; i2 >= 0; i2 -= 1) {
+    if (lines[i2].trim()) {
+      lastNonEmpty = i2;
+      break;
+    }
+  }
+  const matches = [];
+  for (let i2 = 0; i2 < lines.length; i2 += 1) {
+    const trimmed = lines[i2].trim();
+    if (!trimmed) continue;
+    let matchedWhole = false;
+    for (const pattern of MUSE_AUDIO_COPY_TEMPLATES) {
+      const m2 = pattern.exec(trimmed);
+      if (m2) {
+        matches.push({ lineIndex: i2, isFinalNonEmptyLine: i2 === lastNonEmpty, isStandaloneLine: true, tag: m2[1], text: trimmed });
+        matchedWhole = true;
+        break;
+      }
+    }
+    if (matchedWhole) continue;
+    for (const m2 of trimmed.matchAll(COPY_INLINE_RE)) {
+      const tag = /@(?:Audio|Video)[1-9]\d*/.exec(m2[0])?.[0] ?? "";
+      matches.push({ lineIndex: i2, isFinalNonEmptyLine: i2 === lastNonEmpty, isStandaloneLine: false, tag, text: m2[0] });
+    }
+  }
+  return matches;
+}
+var EMAIL_SPAN_RE = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.[\p{L}]{2,}/gu;
+var QUOTED_SPAN_RE = /"[^"\n]*"|“[^”\n]*”|「[^」\n]*」/gu;
+var COMPACT_TAG_RE = /(?<![\p{L}\p{N}_@])@(Image|Audio|Video)(\d+)(?![\p{L}\p{N}_]|\.\d)/gu;
+function stripQuotedAndEmails(text6) {
+  const mask = (s2) => " ".repeat(s2.length);
+  return text6.replace(QUOTED_SPAN_RE, mask).replace(EMAIL_SPAN_RE, mask);
+}
+function scanMusePromptTags(prompt) {
+  const masked = stripQuotedAndEmails(prompt);
+  const tags = [];
+  for (const m2 of masked.matchAll(COMPACT_TAG_RE)) {
+    tags.push({
+      raw: m2[0],
+      kind: m2[1].toLowerCase(),
+      index: Number(m2[2])
+    });
+  }
+  return tags;
+}
+var ACOUSTIC_ADJECTIVE_RE = /\b(?:(?:deep|raspy|gravelly|husky|breathy|velvety|nasal|shrill|warm|bright|high[- ]pitched|low[- ]pitched|baritone|tenor|alto|soprano|bass|contralto)(?:\s+(?:and\s+)?(?:deep|raspy|gravelly|husky|breathy|velvety|nasal|shrill|warm|bright|high[- ]pitched|low[- ]pitched|baritone|tenor|alto|soprano|bass|contralto))*\s+voice|deep\s+baritone|bright\s+tenor|velvety\s+alto|raspy\s+soprano|gravelly\s+bass|husky\s+contralto|timbre\s*:|accent\s*:|baseline\s+pace\s*:)\b/gi;
+function stripMuseVoiceAdjectives(prompt) {
+  const parts = [];
+  let at2 = 0;
+  for (const m2 of prompt.matchAll(QUOTED_SPAN_RE)) {
+    if (m2.index > at2) parts.push({ text: prompt.slice(at2, m2.index), quoted: false });
+    parts.push({ text: m2[0], quoted: true });
+    at2 = m2.index + m2[0].length;
+  }
+  if (at2 < prompt.length) parts.push({ text: prompt.slice(at2), quoted: false });
+  return parts.map((part) => part.quoted ? part.text : part.text.replace(ACOUSTIC_ADJECTIVE_RE, "").replace(/[ \t]{2,}/g, " ")).join("");
+}
+function sha256File(file3) {
+  const buf = readFileSync19(file3);
+  return { sha256: createHash14("sha256").update(buf).digest("hex"), bytes: buf.length };
+}
+function probeMediaSync(file3) {
+  const stdout = execFileSync11("ffprobe", [
+    "-v",
+    "error",
+    "-show_entries",
+    "stream=codec_type,codec_name,width,height,r_frame_rate,avg_frame_rate,duration,nb_frames:stream_tags=rotate:stream_side_data=rotation:format=format_name,duration",
+    "-of",
+    "json",
+    file3
+  ], { encoding: "utf8", timeout: 15e3 });
+  const media2 = JSON.parse(stdout);
+  if (!media2.streams?.length || !media2.format?.format_name) throw new Error("Unreadable media file: " + basename5(file3));
+  return media2;
+}
+function probeDurationSeconds(media2, file3) {
+  const raw = Number(media2.format.duration ?? media2.streams[0]?.duration);
+  if (!Number.isFinite(raw) || raw <= 0) throw new Error("Cannot determine duration of " + basename5(file3));
+  return raw;
+}
+function validateInputVideo(file3, spec, targetSize, allowedSizes, isPrevious, probeFn) {
+  const media2 = probeFn(file3);
+  const formats = media2.format.format_name.split(",");
+  if (!formats.includes("mp4") && !formats.includes("mov")) {
+    throw new Error(`${basename5(file3)} must be an MP4 or MOV video`);
+  }
+  const video2 = media2.streams.find((s2) => s2.codec_type === "video");
+  if (!video2 || !video2.width || !video2.height) throw new Error(`${basename5(file3)} has no valid video stream`);
+  if (!isExactFps(video2, spec.fps)) {
+    throw new Error(`${basename5(file3)} must run at exact ${spec.fps} fps (got avg=${video2.avg_frame_rate ?? "unknown"}, r=${video2.r_frame_rate ?? "unknown"})`);
+  }
+  if (streamRotationDegrees(video2) !== 0) {
+    throw new Error(`${basename5(file3)} has non-zero rotation metadata; apply rotation to pixels first`);
+  }
+  const actualSize = `${video2.width}x${video2.height}`;
+  if (isPrevious) {
+    if (actualSize !== targetSize) {
+      throw new Error(`previous_video ${basename5(file3)} is ${actualSize}; must match output size ${targetSize}`);
+    }
+  } else if (!allowedSizes.includes(actualSize)) {
+    throw new Error(`reference video ${basename5(file3)} is ${actualSize}; supported sizes are ${allowedSizes.join(", ")}`);
+  }
+  const durationSeconds = probeDurationSeconds(media2, file3);
+  if (durationSeconds < spec.minInputVideoSeconds) {
+    throw new Error(`${basename5(file3)} runs ${durationSeconds.toFixed(2)} s; minimum input video length is ${spec.minInputVideoSeconds} s`);
+  }
+  if (isPrevious && durationSeconds >= spec.maxPreviousVideoSecondsExclusive) {
+    throw new Error(`previous_video ${basename5(file3)} runs ${durationSeconds.toFixed(2)} s; must be shorter than ${spec.maxPreviousVideoSecondsExclusive} s`);
+  }
+  if (!isPrevious && durationSeconds > spec.maxInputVideoSeconds) {
+    throw new Error(`reference video ${basename5(file3)} runs ${durationSeconds.toFixed(2)} s; maximum single reference video is ${spec.maxInputVideoSeconds} s`);
+  }
+  const frames2 = Number(video2.nb_frames);
+  if (!isPrevious && Number.isFinite(frames2) && frames2 > spec.maxInputVideoSeconds * spec.fps) {
+    throw new Error(`reference video ${basename5(file3)} has ${frames2} frames; maximum is ${spec.maxInputVideoSeconds * spec.fps}`);
+  }
+  return { durationSeconds, width: video2.width, height: video2.height, fps: spec.fps };
+}
+function isReceiptVerified(receipt, videoId, model3, targetSize, spec) {
+  if (!receipt) return false;
+  return receipt.providerId === videoId && receipt.engine === "muse" && receipt.model === model3 && receipt.projectFingerprint === museProjectFingerprint() && receipt.status === "completed" && receipt.size === targetSize && receipt.fps === spec.fps && Number.isFinite(receipt.durationSeconds) && receipt.durationSeconds >= spec.minInputVideoSeconds && receipt.durationSeconds < spec.maxPreviousVideoSecondsExclusive && typeof receipt.receiptDigest === "string" && receipt.receiptDigest.length >= 16;
+}
+function prepareMuseRequest(tool2, rawArgs, ctx = {}) {
+  const catalog2 = ctx.catalog ?? MUSE_CONSTRAINTS;
+  const schemas = catalog2 === MUSE_CONSTRAINTS ? defaultSchemas : buildMuseSchemas(catalog2);
+  const operation = museToolOperation(tool2);
+  const parsed = schemas[operation].parse(rawArgs);
+  const model3 = String(parsed.model ?? MUSE_DEFAULT_MODEL);
+  const spec = museModelSpec(model3, catalog2);
+  const resolution3 = String(parsed.resolution ?? spec.defaultResolution);
+  const ratio = parsed.ratio ?? spec.defaultRatio;
+  const sizeTable = spec.sizesByResolution[resolution3];
+  if (!sizeTable || !sizeTable[ratio]) throw new Error(`Unsupported ${model3} size for ${resolution3} ${ratio}`);
+  const targetSize = sizeTable[ratio];
+  const allowedSizes = Object.values(sizeTable);
+  const probeFn = ctx.probeMedia ?? probeMediaSync;
+  const warnings = [];
+  if (operation === "audio" && ctx.isEpisode) {
+    throw new Error("muse_audio2video_episode_forbidden: episode speech must use native muse_reference or muse_extend, never supplied audio copying");
+  }
+  if (operation === "audio" && parsed.standaloneAudioAuthorized === false) {
+    throw new Error("muse_audio2video_unauthorized: standalone audio copying requires explicit authorization");
+  }
+  const rawImages = operation === "image" ? [String(parsed.sourceImagePath)] : Array.isArray(parsed.referenceImagePaths) ? parsed.referenceImagePaths : [];
+  const rawVideos = Array.isArray(parsed.referenceVideoPaths) ? parsed.referenceVideoPaths : [];
+  const rawAudios = operation === "audio" ? [String(parsed.audioPath)] : Array.isArray(parsed.referenceAudioPaths) ? parsed.referenceAudioPaths : [];
+  const images = [];
+  const seenImages = /* @__PURE__ */ new Set();
+  for (let i2 = 0; i2 < rawImages.length; i2 += 1) {
+    const real = realpathSync4(rawImages[i2]);
+    if (seenImages.has(real)) throw new Error(`Duplicate Muse reference image path: ${basename5(real)}`);
+    seenImages.add(real);
+    const mimeType = mediaType(real, IMAGE_EXT2);
+    const { sha256: sha2563, bytes } = sha256File(real);
+    if (bytes > spec.maxImageBytes) throw new Error(`${basename5(real)} exceeds Muse image limit of ${spec.maxImageBytes} bytes`);
+    const meta = verifyImageFile(real);
+    if (meta.width < 16 || meta.height < 16 || meta.width > 16384 || meta.height > 16384) {
+      throw new Error(`${basename5(real)} dimensions ${meta.width}x${meta.height} outside Muse 16\u201316384 px bounds`);
+    }
+    images.push({ slot: i2 + 1, tag: `@Image${i2 + 1}`, path: real, sha256: sha2563, bytes, mimeType, width: meta.width, height: meta.height });
+  }
+  const audios = [];
+  let audioTotalBytes = 0;
+  let audioCopyDuration;
+  for (let i2 = 0; i2 < rawAudios.length; i2 += 1) {
+    const real = realpathSync4(rawAudios[i2]);
+    const mimeType = mediaType(real, AUDIO_EXT2);
+    const { sha256: sha2563, bytes } = sha256File(real);
+    audioTotalBytes += bytes;
+    if (audioTotalBytes > spec.maxAudioTotalBytes) {
+      throw new Error(`Combined Muse audio exceeds ${Math.round(spec.maxAudioTotalBytes / 1048576)} MiB`);
+    }
+    let durationSeconds2;
+    if (operation === "audio") {
+      const media2 = probeFn(real);
+      durationSeconds2 = probeDurationSeconds(media2, real);
+      audioCopyDuration = durationSeconds2;
+      if (durationSeconds2 > spec.durationRange[1]) {
+        throw new Error(`muse_audio_too_long: ${basename5(real)} runs ${durationSeconds2.toFixed(2)} s; maximum is ${spec.durationRange[1]} s`);
+      }
+      if (mimeType !== "audio/wav") {
+        warnings.push(`${basename5(real)} is ${mimeType}; uncompressed 48 kHz WAV avoids MP3 start-of-file padding drift.`);
+      }
+    }
+    audios.push({ slot: i2 + 1, tag: `@Audio${i2 + 1}`, path: real, sha256: sha2563, bytes, mimeType, ...durationSeconds2 !== void 0 ? { durationSeconds: durationSeconds2 } : {} });
+  }
+  const videos = [];
+  let videoTotalBytes = 0;
+  let measuredLocalVideoSeconds = 0;
+  for (let i2 = 0; i2 < rawVideos.length; i2 += 1) {
+    const real = realpathSync4(rawVideos[i2]);
+    const mimeType = mediaType(real, VIDEO_EXT);
+    const { sha256: sha2563, bytes } = sha256File(real);
+    if (bytes > spec.maxVideoFileBytes) throw new Error(`${basename5(real)} exceeds Muse single video upload cap (${Math.round(spec.maxVideoFileBytes / 1048576)} MiB)`);
+    videoTotalBytes += bytes;
+    if (videoTotalBytes > spec.maxVideoTotalBytes) throw new Error(`Combined Muse videos exceed ${Math.round(spec.maxVideoTotalBytes / 1048576)} MiB`);
+    const vInfo = validateInputVideo(real, spec, targetSize, allowedSizes, false, probeFn);
+    measuredLocalVideoSeconds += vInfo.durationSeconds;
+    videos.push({ slot: i2 + 1, tag: `@Video${i2 + 1}`, path: real, sha256: sha2563, bytes, mimeType, ...vInfo });
+  }
+  let previousVideo;
+  let measuredInputVideoSeconds = measuredLocalVideoSeconds;
+  let reservedInputVideoSeconds = measuredLocalVideoSeconds;
+  if (operation === "extend") {
+    if (typeof parsed.sourceVideoPath === "string") {
+      const real = realpathSync4(parsed.sourceVideoPath);
+      const mimeType = mediaType(real, VIDEO_EXT);
+      const { sha256: sha2563, bytes } = sha256File(real);
+      if (bytes > spec.maxVideoFileBytes) throw new Error(`${basename5(real)} exceeds Muse single video upload cap`);
+      videoTotalBytes += bytes;
+      if (videoTotalBytes > spec.maxVideoTotalBytes) throw new Error(`Combined Muse videos exceed ${Math.round(spec.maxVideoTotalBytes / 1048576)} MiB`);
+      const vInfo = validateInputVideo(real, spec, targetSize, allowedSizes, true, probeFn);
+      measuredLocalVideoSeconds += vInfo.durationSeconds;
+      measuredInputVideoSeconds = measuredLocalVideoSeconds;
+      reservedInputVideoSeconds = measuredLocalVideoSeconds;
+      previousVideo = { kind: "file", path: real, sha256: sha2563, bytes, mimeType, ...vInfo };
+    } else if (typeof parsed.previousVideoId === "string") {
+      const candidate2 = ctx.resolveReceipt?.(parsed.previousVideoId) ?? null;
+      const verified = isReceiptVerified(candidate2, parsed.previousVideoId, model3, targetSize, spec) ? candidate2 : null;
+      if (verified) {
+        measuredInputVideoSeconds = measuredLocalVideoSeconds + verified.durationSeconds;
+        reservedInputVideoSeconds = measuredInputVideoSeconds;
+      } else {
+        if (videos.length > 0) {
+          throw new Error("muse_unverified_mixed_video: cannot combine unverified remote previousVideoId with local referenceVideoPaths (combined 30 s budget unprovable)");
+        }
+        measuredInputVideoSeconds = null;
+        reservedInputVideoSeconds = spec.maxInputVideoSeconds;
+        warnings.push(`previousVideoId ${parsed.previousVideoId} has no verified local receipt; reserving full ${spec.maxInputVideoSeconds} s input video ceiling.`);
+      }
+      previousVideo = { kind: "video_id", id: parsed.previousVideoId, verifiedReceipt: verified };
+    }
+  }
+  if (measuredInputVideoSeconds !== null && measuredInputVideoSeconds > spec.maxInputVideoSeconds + 1e-6) {
+    throw new Error(`Combined Muse input videos run ${measuredInputVideoSeconds.toFixed(2)} s; maximum is ${spec.maxInputVideoSeconds} s`);
+  }
+  let durationSeconds;
+  if (operation === "audio") {
+    const trackSeconds = audioCopyDuration;
+    if (parsed.durationSeconds !== void 0) {
+      durationSeconds = Number(parsed.durationSeconds);
+      if (durationSeconds + 1e-6 < trackSeconds) {
+        throw new Error(`muse_duration_shorter_than_audio: durationSeconds (${durationSeconds} s) is shorter than audioPath (${trackSeconds.toFixed(2)} s)`);
+      }
+    } else {
+      const ceiled = Math.ceil(trackSeconds);
+      durationSeconds = Math.max(spec.durationRange[0], ceiled);
+      if (ceiled < spec.durationRange[0]) {
+        warnings.push(`muse_audio_padded_to_min_duration: audioPath runs ${trackSeconds.toFixed(2)} s; clamped to model minimum ${spec.durationRange[0]} s.`);
+      }
+    }
+  } else {
+    durationSeconds = parsed.durationSeconds !== void 0 ? Number(parsed.durationSeconds) : spec.defaultDurationSeconds;
+  }
+  let finalPrompt = String(parsed.prompt).trim();
+  if (operation === "image") {
+    const hasImage1 = scanMusePromptTags(finalPrompt).some((t2) => t2.kind === "image" && t2.index === 1);
+    if (!hasImage1) finalPrompt = `Open directly on @Image1. ${finalPrompt}`;
+  }
+  if ((operation === "reference" || operation === "extend") && audios.length > 0) {
+    finalPrompt = stripMuseVoiceAdjectives(finalPrompt).trim();
+  }
+  const copyMatches = parseMuseAudioCopyDirectives(finalPrompt);
+  if (operation === "audio") {
+    if (copyMatches.length > 1) {
+      throw new Error("muse_audio_copy_invalid: prompt contains duplicate soundtrack-copy directives");
+    }
+    if (copyMatches.length === 1) {
+      const only = copyMatches[0];
+      if (!only.isStandaloneLine || !only.isFinalNonEmptyLine || only.tag !== "@Audio1") {
+        throw new Error("muse_audio_copy_invalid: soundtrack-copy directive must appear once on the final standalone line targeting @Audio1");
+      }
+    } else {
+      finalPrompt = `${finalPrompt}
+Copy the audio from @Audio1 as is.`;
+    }
+  } else if (copyMatches.length > 0) {
+    throw new Error(`muse_audio_copy_forbidden: soundtrack-copy directives are forbidden on ${tool2} (${copyMatches[0].text})`);
+  }
+  if (finalPrompt.length > spec.maxPromptChars) {
+    throw new Error(`Final Muse prompt is ${finalPrompt.length} characters; ${model3} allows at most ${spec.maxPromptChars}`);
+  }
+  for (const tag of scanMusePromptTags(finalPrompt)) {
+    const limit2 = tag.kind === "image" ? images.length : tag.kind === "video" ? videos.length : audios.length;
+    if (tag.index < 1 || tag.index > limit2) {
+      throw new Error(`muse_prompt_tag_out_of_range: ${tag.raw} exceeds attached ${tag.kind} count (${limit2})`);
+    }
+  }
+  const normalizedArgs = {
+    ...parsed,
+    model: model3,
+    resolution: resolution3,
+    ratio,
+    durationSeconds,
+    prompt: finalPrompt,
+    ...spec.audioToggle ? {} : { generateAudio: true },
+    ...operation === "image" ? { sourceImagePath: images[0].path } : {},
+    ...operation === "reference" || operation === "extend" || operation === "audio" ? { referenceImagePaths: images.map((f3) => f3.path) } : {},
+    ...operation === "reference" || operation === "extend" ? { referenceAudioPaths: audios.map((f3) => f3.path), referenceVideoPaths: videos.map((f3) => f3.path) } : {},
+    ...operation === "audio" ? { audioPath: audios[0].path } : {},
+    ...operation === "extend" && previousVideo?.kind === "file" ? { sourceVideoPath: previousVideo.path } : {}
+  };
+  return {
+    tool: tool2,
+    operation,
+    model: model3,
+    resolution: resolution3,
+    ratio,
+    targetSize,
+    durationSeconds,
+    finalPrompt,
+    promptSha256: createHash14("sha256").update(finalPrompt).digest("hex"),
+    ...typeof parsed.safetyIdentifier === "string" ? { safetyIdentifier: parsed.safetyIdentifier } : {},
+    manifest: { images, videos, audios, ...previousVideo ? { previousVideo } : {} },
+    billingInputs: {
+      outputSeconds: durationSeconds,
+      measuredInputVideoSeconds,
+      reservedInputVideoSeconds,
+      outputPriceKey: spec.priceKeys.output,
+      inputPriceKey: spec.priceKeys.inputVideo
+    },
+    warnings,
+    normalizedArgs
+  };
+}
+function museHeaders() {
+  if (!config.metaModelApiKey) throw new Error("META_MODEL_API_KEY is not set");
+  return { Authorization: `Bearer ${config.metaModelApiKey}` };
+}
+async function uploadMuseFile(entry3) {
+  const bytes = readFileSync19(entry3.path);
+  const actualSha = createHash14("sha256").update(bytes).digest("hex");
+  if (actualSha !== entry3.sha256) {
+    throw new Error(`muse_input_changed_after_approval: ${basename5(entry3.path)} changed after validation (expected ${entry3.sha256.slice(0, 12)}, got ${actualSha.slice(0, 12)})`);
+  }
+  const form = new FormData();
+  form.append("purpose", "user_data");
+  form.append("expires_after[anchor]", "created_at");
+  form.append("expires_after[seconds]", String(MUSE_FILE_EXPIRY_SECONDS));
+  form.append("file", new Blob([bytes], { type: entry3.mimeType }), basename5(entry3.path));
+  const json4 = await vendorJson(`${config.metaModelBaseUrl}/files`, {
+    method: "POST",
+    headers: museHeaders(),
+    body: form,
+    timeoutMs: 5 * 6e4
+  });
+  const id5 = json4.id, returnedBytes = json4.bytes, purpose = json4.purpose, createdAt = json4.created_at, expiresAt = json4.expires_at;
+  if (typeof id5 !== "string" || !id5) throw new Error("Meta Files API response missing id");
+  if (typeof returnedBytes === "number" && returnedBytes !== bytes.length) {
+    throw new Error(`Meta Files API byte mismatch for ${basename5(entry3.path)}: expected ${bytes.length}, got ${returnedBytes}`);
+  }
+  if (purpose !== void 0 && purpose !== "user_data") {
+    throw new Error(`Meta Files API returned unexpected purpose: ${String(purpose)}`);
+  }
+  if (typeof expiresAt !== "number" || !Number.isFinite(expiresAt) || typeof createdAt === "number" && expiresAt < createdAt + 3600 - 60) {
+    throw new Error("Meta Files API did not confirm file expiration policy; failing closed to protect team storage");
+  }
+  return id5;
+}
+async function buildMuseWireBody(prepared, upload) {
+  const uploadedFileIds = [];
+  const up = async (entry3) => {
+    const actualSha = createHash14("sha256").update(readFileSync19(entry3.path)).digest("hex");
+    if (actualSha !== entry3.sha256) {
+      throw new Error(`muse_input_changed_after_approval: ${basename5(entry3.path)} changed after validation (expected ${entry3.sha256.slice(0, 12)}, got ${actualSha.slice(0, 12)})`);
+    }
+    const id5 = await upload(entry3);
+    uploadedFileIds.push(id5);
+    return id5;
+  };
+  const body = {
+    model: prepared.model,
+    prompt: prepared.finalPrompt,
+    duration: prepared.durationSeconds,
+    ratio: prepared.ratio,
+    resolution: prepared.resolution,
+    ...prepared.safetyIdentifier ? { safety_identifier: prepared.safetyIdentifier } : {}
+  };
+  if (prepared.manifest.images.length) {
+    body.reference_images = [];
+    for (const img of prepared.manifest.images) body.reference_images.push({ file_id: await up(img) });
+  }
+  if (prepared.manifest.videos.length) {
+    body.reference_videos = [];
+    for (const vid of prepared.manifest.videos) body.reference_videos.push({ file_id: await up(vid) });
+  }
+  if (prepared.manifest.audios.length) {
+    body.reference_audios = [];
+    for (const aud of prepared.manifest.audios) body.reference_audios.push({ file_id: await up(aud) });
+  }
+  if (prepared.manifest.previousVideo) {
+    body.previous_video = prepared.manifest.previousVideo.kind === "file" ? { file_id: await up(prepared.manifest.previousVideo) } : { video_id: prepared.manifest.previousVideo.id };
+  }
+  return { body, uploadedFileIds };
+}
+function formatMuseError(err4) {
+  if (!err4 || typeof err4 !== "object") return "Meta Muse job failed";
+  const e2 = err4;
+  const reasons = Array.isArray(e2.block_reasons) && e2.block_reasons.length ? " [" + e2.block_reasons.map((r2) => [r2.rule, r2.content_type].filter(Boolean).join("/")).join(", ") + "]" : "";
+  const retry2 = typeof e2.retryable === "boolean" ? ` (retryable=${e2.retryable})` : "";
+  return [typeof e2.code === "string" && e2.code, typeof e2.message === "string" && e2.message].filter(Boolean).join(": ") + reasons + retry2 || "Meta Muse job failed";
+}
+async function pollMuse(id5, ctx = {}) {
+  const now = ctx.now ?? Date.now;
+  let json4;
+  try {
+    json4 = await vendorJson(`${config.metaModelBaseUrl}/videos/${encodeURIComponent(id5)}`, { headers: museHeaders() });
+  } catch (error2) {
+    if (error2 instanceof VendorHttpError && error2.status === 404 && typeof ctx.acceptedAt === "number") {
+      const elapsedMs = now() - ctx.acceptedAt;
+      if (elapsedMs < MUSE_FRESH_404_GRACE_MS) return { state: "running" };
+      throw new VendorHttpError(`Meta Muse job ${id5} returned HTTP 404 after ${Math.round(elapsedMs / 1e3)}s grace window`, 404, false);
+    }
+    throw error2;
+  }
+  if (typeof json4.id === "string" && json4.id !== id5) throw new Error(`Meta Muse job ID mismatch: expected ${id5}, got ${json4.id}`);
+  if (ctx.expectedModel && typeof json4.model === "string" && json4.model !== ctx.expectedModel) {
+    throw new Error(`Meta Muse model mismatch: expected ${ctx.expectedModel}, got ${json4.model}`);
+  }
+  const status = String(json4.status ?? "");
+  if (status === "queued" || status === "in_progress") return { state: "running" };
+  if (status === "failed") return { state: "failed", error: formatMuseError(json4.error) };
+  if (status !== "completed") throw new Error(`Unexpected Meta Muse status: ${status || "empty"}`);
+  const secondsRaw = json4.seconds;
+  const seconds2 = typeof secondsRaw === "string" && /^[1-9]\d*$/.test(secondsRaw) ? Number(secondsRaw) : typeof secondsRaw === "number" && Number.isInteger(secondsRaw) && secondsRaw > 0 ? secondsRaw : void 0;
+  const response = await fetch(`${config.metaModelBaseUrl}/videos/${encodeURIComponent(id5)}/content`, {
+    headers: museHeaders(),
+    signal: AbortSignal.timeout(10 * 6e4)
+  });
+  if (!response.ok) {
+    throw new VendorHttpError(`Meta Muse content download failed (HTTP ${response.status})`, response.status, false);
+  }
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (bytes.length < 12 || bytes.toString("ascii", 4, 8) !== "ftyp") {
+    throw new Error("Invalid Meta Muse MP4 output (missing ftyp header)");
+  }
+  return {
+    state: "done",
+    bytes,
+    meta: {
+      providerId: id5,
+      model: typeof json4.model === "string" ? json4.model : ctx.expectedModel ?? MUSE_DEFAULT_MODEL,
+      size: typeof json4.size === "string" ? json4.size : void 0,
+      seconds: seconds2,
+      outputSha256: createHash14("sha256").update(bytes).digest("hex"),
+      projectFingerprint: museProjectFingerprint()
+    }
+  };
+}
+async function verifyMuseVideo(file3, expected) {
+  const head = readFileSync19(file3).subarray(0, 12);
+  if (head.length < 12 || head.toString("ascii", 4, 8) !== "ftyp") {
+    throw new Error("Invalid Meta Muse MP4: missing ftyp header");
+  }
+  const media2 = await inspectMedia(file3, "Meta Muse", true);
+  const video2 = completeVideo(media2, "Meta Muse");
+  const actualSize = `${video2.width}x${video2.height}`;
+  if (actualSize !== expected.size) {
+    throw new Error(`Invalid Meta Muse dimensions: expected ${expected.size}, got ${actualSize}`);
+  }
+  const targetFps = expected.fps ?? 24;
+  if (!isExactFps(video2, targetFps)) {
+    throw new Error(`Invalid Meta Muse frame rate: expected exact ${targetFps} fps`);
+  }
+  if (expected.nativeAudio !== false && !media2.streams.some((s2) => s2.codec_type === "audio")) {
+    throw new Error("Invalid Meta Muse output: missing native audio stream");
+  }
+  const decoded = Number(video2.nb_read_frames);
+  const expectedFrames = expected.durationSeconds * targetFps;
+  if (!Number.isSafeInteger(decoded) || Math.abs(decoded - expectedFrames) > 1) {
+    throw new Error(`Invalid Meta Muse frame count: expected ${expectedFrames} frames (${expected.durationSeconds} s @ ${targetFps} fps), got ${decoded}`);
+  }
+}
+async function cleanupUploadedFiles(fileIds) {
+  for (const id5 of fileIds) {
+    try {
+      await fetch(`${config.metaModelBaseUrl}/files/${encodeURIComponent(id5)}`, {
+        method: "DELETE",
+        headers: museHeaders(),
+        signal: AbortSignal.timeout(15e3)
+      });
+    } catch {
+    }
+  }
+}
+async function generateMuseVideo(tool2, rawArgs, ctx = {}) {
+  const effectiveCtx = { ...videoEvents.getStore()?.museContext, ...ctx };
+  if (!config.metaModelApiKey) return { success: false, error: "META_MODEL_API_KEY is not set", terminal: true };
+  let prepared;
+  try {
+    prepared = prepareMuseRequest(tool2, rawArgs, effectiveCtx);
+  } catch (error2) {
+    return { success: false, error: error2 instanceof Error ? error2.message : String(error2), terminal: true };
+  }
+  let wire;
+  try {
+    wire = await buildMuseWireBody(prepared, ctx.upload ?? uploadMuseFile);
+  } catch (error2) {
+    return { success: false, error: "Meta Muse upload failed: " + (error2 instanceof Error ? error2.message : String(error2)), terminal: true };
+  }
+  let acceptedAt;
+  const now = ctx.now ?? Date.now;
+  const result2 = await runVendorJob({
+    vendor: "Meta Muse",
+    outputPath: String(prepared.normalizedArgs.outputPath ?? process.cwd()),
+    filename: String(prepared.normalizedArgs.filename ?? `muse-${Date.now()}.mp4`),
+    intervalMs: ctx.pollIntervalMs ?? 1e4,
+    maxPolls: 180,
+    verify: (file3) => verifyMuseVideo(file3, {
+      size: prepared.targetSize,
+      durationSeconds: prepared.durationSeconds,
+      fps: museModelSpec(prepared.model, effectiveCtx.catalog ?? MUSE_CONSTRAINTS).fps,
+      nativeAudio: museModelSpec(prepared.model, effectiveCtx.catalog ?? MUSE_CONSTRAINTS).nativeAudio
+    }),
+    submit: async () => {
+      const json4 = await vendorJson(`${config.metaModelBaseUrl}/videos`, {
+        method: "POST",
+        headers: { ...museHeaders(), "Content-Type": "application/json" },
+        body: JSON.stringify(wire.body),
+        timeoutMs: 2 * 6e4
+      });
+      if (typeof json4.id !== "string" || !json4.id) throw new Error("No id in Meta Muse video response");
+      acceptedAt = now();
+      return json4.id;
+    },
+    poll: (id5) => pollMuse(id5, { acceptedAt, now, expectedModel: prepared.model })
+  });
+  if (result2.success) {
+    await cleanupUploadedFiles(wire.uploadedFileIds);
+    return {
+      ...result2,
+      meta: {
+        ...result2.meta,
+        promptSha256: prepared.promptSha256,
+        durationSeconds: prepared.durationSeconds,
+        measuredInputVideoSeconds: prepared.billingInputs.measuredInputVideoSeconds,
+        reservedInputVideoSeconds: prepared.billingInputs.reservedInputVideoSeconds,
+        outputPriceKey: prepared.billingInputs.outputPriceKey,
+        inputPriceKey: prepared.billingInputs.inputPriceKey
+      }
+    };
+  }
+  if (result2.terminal) await cleanupUploadedFiles(wire.uploadedFileIds);
+  return result2;
+}
+
 // src/ltx-desktop-local.ts
-import { statSync as statSync13 } from "node:fs";
+import { statSync as statSync14 } from "node:fs";
 import path13 from "node:path";
 
 // src/astra-genai-desktop.ts
 import * as fs11 from "node:fs";
 import path12 from "node:path";
 import { tmpdir as tmpdir7 } from "node:os";
-import { createHash as createHash14 } from "node:crypto";
-import { execFileSync as execFileSync11 } from "node:child_process";
+import { createHash as createHash15 } from "node:crypto";
+import { execFileSync as execFileSync12 } from "node:child_process";
 var ROOT = "/v1/ltx/desktop";
 var model2 = external_exports.enum(["ltx-2.3-fast", "ltx-2.5-fast"]);
 var resolution2 = external_exports.enum(["270p", "360p", "540p", "720p", "1080p", "1440p", "2160p"]);
@@ -136979,7 +138490,7 @@ function desktopAudioBytes(file3, args) {
   const dir = fs11.mkdtempSync(path12.join(tmpdir7(), "social-flow-a2v-"));
   const target = path12.join(dir, "window.wav");
   try {
-    execFileSync11(
+    execFileSync12(
       "ffmpeg",
       [
         "-nostdin",
@@ -137043,7 +138554,7 @@ async function desktopVideoStatus(receiptPath2, download = false) {
   if (receipt.baseUrl !== astraGenaiBaseUrl(ROOT + "/")) throw new Error("Gateway origin changed; restore it before recovery");
   if (!receipt.jobId) throw new Error("Submission outcome unknown; inspect gateway generations/usage before retrying");
   if (receipt.status === "completed") {
-    if (createHash14("sha256").update(fs11.readFileSync(receipt.videoPath)).digest("hex") !== receipt.sha256) throw new Error("Cached video changed");
+    if (createHash15("sha256").update(fs11.readFileSync(receipt.videoPath)).digest("hex") !== receipt.sha256) throw new Error("Cached video changed");
     return { jobId: receipt.jobId, ...receipt.resolvedParams && { resolvedParams: receipt.resolvedParams }, status: "completed", videoPath: receipt.videoPath, downloaded: true, review: "not_reviewed" };
   }
   const job = external_exports.object({ id: external_exports.string(), status: external_exports.string(), resolved_params: resolvedParamsSchema.optional(), outputs: external_exports.array(external_exports.object({ url: external_exports.string(), media_kind: external_exports.string() })).default([]) }).passthrough().parse(await requestGenai("GET", `${ROOT}/generations/${encodeURIComponent(receipt.jobId)}`));
@@ -137056,16 +138567,16 @@ async function desktopVideoStatus(receiptPath2, download = false) {
   const temp = receipt.videoPath + `.${process.pid}.download.mp4`;
   try {
     fs11.writeFileSync(temp, bytes, { flag: "wx", mode: 384 });
-    const probe5 = JSON.parse(execFileSync11("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type,width,height,nb_frames:format=duration", "-of", "json", temp], { encoding: "utf8", timeout: 3e4 }));
+    const probe5 = JSON.parse(execFileSync12("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type,width,height,nb_frames:format=duration", "-of", "json", temp], { encoding: "utf8", timeout: 3e4 }));
     const picture2 = probe5.streams?.find((s2) => s2.codec_type === "video");
     if (receipt.operation === "audio-to-video" && !probe5.streams?.some((s2) => s2.codec_type === "audio"))
       throw new Error("Desktop A2V result is missing its soundtrack; retain the receipt");
     if (!(picture2?.width > 0) || !(Number(probe5.format?.duration) > 0)) throw new Error("Invalid video result");
     if (receipt.expectedFrames !== void 0 && Number(picture2.nb_frames) !== receipt.expectedFrames)
       throw new Error("Desktop output frame count differs from numFrames; retain the receipt");
-    const sha2563 = createHash14("sha256").update(bytes).digest("hex");
+    const sha2563 = createHash15("sha256").update(bytes).digest("hex");
     if (fs11.existsSync(receipt.videoPath)) {
-      if (createHash14("sha256").update(fs11.readFileSync(receipt.videoPath)).digest("hex") !== sha2563) throw new Error("Video output conflicts");
+      if (createHash15("sha256").update(fs11.readFileSync(receipt.videoPath)).digest("hex") !== sha2563) throw new Error("Video output conflicts");
     } else fs11.linkSync(temp, receipt.videoPath);
     atomicJson(receiptPath2, { ...receipt, status: "completed", sha256: sha2563, ...job.resolved_params && { resolvedParams: job.resolved_params } });
   } finally {
@@ -137080,9 +138591,9 @@ async function generateDesktopVideo(operation, input2) {
   for (const file3 of files3) {
     const stat5 = fs11.statSync(file3);
     if (!stat5.isFile() || stat5.size === 0 || stat5.size > 100 * 1024 * 1024) throw new Error("Input must be a nonempty file up to 100 MiB");
-    hashes[file3] = createHash14("sha256").update(fs11.readFileSync(file3)).digest("hex");
+    hashes[file3] = createHash15("sha256").update(fs11.readFileSync(file3)).digest("hex");
   }
-  const fingerprint = createHash14("sha256").update(JSON.stringify({ operation, args, hashes })).digest("hex");
+  const fingerprint = createHash15("sha256").update(JSON.stringify({ operation, args, hashes })).digest("hex");
   const videoPath = resolveOutputFile(String(args.outputPath || process.cwd()), String(args.filename || `desktop-${Date.now()}.mp4`), "video");
   const receiptPath2 = videoPath + ".astra-genai.json";
   if (fs11.existsSync(receiptPath2)) {
@@ -137100,10 +138611,10 @@ async function generateDesktopVideo(operation, input2) {
     const assets = {};
     for (const file3 of files3) {
       const bytes = fs11.readFileSync(file3);
-      if (createHash14("sha256").update(bytes).digest("hex") !== hashes[file3]) throw new Error("Input changed before upload");
+      if (createHash15("sha256").update(bytes).digest("hex") !== hashes[file3]) throw new Error("Input changed before upload");
       const windowed = file3 === args.audioPath && [args.audioStartTime, args.audioMaxDuration, args.numFrames].some((v) => v !== void 0);
       const upload = windowed ? desktopAudioBytes(file3, args) : bytes;
-      if (windowed && createHash14("sha256").update(fs11.readFileSync(file3)).digest("hex") !== hashes[file3]) throw new Error("Audio changed during decoding");
+      if (windowed && createHash15("sha256").update(fs11.readFileSync(file3)).digest("hex") !== hashes[file3]) throw new Error("Audio changed during decoding");
       const form = new FormData();
       form.append("file", new Blob([new Uint8Array(upload)]), windowed ? "audio-window.wav" : path12.basename(file3));
       assets[file3] = external_exports.object({ id: external_exports.string().min(1) }).parse(JSON.parse((await requestGenaiMedia(ROOT + "/assets", form)).toString())).id;
@@ -137240,7 +138751,7 @@ function validateDesktopFiles(args) {
       // LTX Desktop's asset ingest refuses .ogg.
       field2 === "audioPath" ? [".mp3", ".wav", ".m4a"] : [".jpg", ".jpeg", ".png", ".webp"]
     );
-    const stat5 = statSync13(file3);
+    const stat5 = statSync14(file3);
     if (!stat5.isFile() || stat5.size === 0) throw new Error("Expected a nonempty local media file: " + file3);
   }
   if ("audioPath" in args) desktopAudioWindow(args, ltxApiAudioSeconds(args.audioPath));
@@ -137401,6 +138912,31 @@ var desktop = {
   modelConstraints: { discovery: "video_catalog with engine ltx-desktop-local", note: "Use a downloaded offering on this machine." },
   poll: (_, id5) => pollLocalDesktop(id5)
 };
+var muse2 = {
+  engine: "muse",
+  deployment: "meta-model-api-v1",
+  configured: () => Boolean(config.metaModelApiKey),
+  modelConstraints: MUSE_CONSTRAINTS,
+  seconds: (args) => museSeconds(String(args.model ?? MUSE_DEFAULT_MODEL)),
+  poll: (args, id5, ctx) => pollMuse(id5, { acceptedAt: ctx?.acceptedAt, expectedModel: String(args.model ?? MUSE_DEFAULT_MODEL) }),
+  verify: (file3, args) => {
+    const model3 = String(args.model ?? MUSE_DEFAULT_MODEL);
+    const spec = museModelSpec(model3);
+    const resolution3 = String(args.resolution ?? spec.defaultResolution);
+    const ratio = args.ratio ?? spec.defaultRatio;
+    const size2 = spec.sizesByResolution[resolution3]?.[ratio] ?? "1280x720";
+    const durationSeconds = Number(args.durationSeconds ?? spec.defaultDurationSeconds);
+    return verifyMuseVideo(file3, { size: size2, durationSeconds, fps: spec.fps, nativeAudio: spec.nativeAudio });
+  }
+};
+var museRoute = (tool2, schema2) => ({
+  schema: schema2,
+  prepare: (args, ctx) => prepareMuseRequest(tool2, args, ctx),
+  preflight: (args) => {
+    prepareMuseRequest(tool2, args);
+  },
+  generate: (args) => generateMuseVideo(tool2, schema2.parse(args))
+});
 var HOSTED_VIDEO_ROUTES = {
   higgsfield_scene: {
     engine: "higgsfield",
@@ -137526,6 +139062,53 @@ var HOSTED_VIDEO_ROUTES = {
     operation: "extend",
     title: "Extend an existing Veo video",
     description: "Extend a 1\u201330 second, 24 fps MP4 by seven seconds with Google Cloud Veo. Returns the concatenated MP4."
+  },
+  muse_text2video: {
+    ...muse2,
+    ...museRoute("muse_text2video", museTextSchema),
+    operation: "text",
+    voice: "none",
+    title: "Generate a Meta Muse Video 2 clip from text",
+    description: "Meta Model API muse-video-2.0 (META_MODEL_API_KEY). Generates a 4\u201330 s 720p MP4 at 24 fps with native audio."
+  },
+  muse_img2video: {
+    ...muse2,
+    ...museRoute("muse_img2video", museImageSchema),
+    operation: "image",
+    voice: "none",
+    frames: ["sourceImagePath"],
+    title: "Animate an opening image with Meta Muse Video 2",
+    description: "Meta Model API muse-video-2.0 (META_MODEL_API_KEY). Opening image rides in reference_images[0] as @Image1 (prompt-guided, not pixel-locked). For non-speaking cuts."
+  },
+  muse_reference: {
+    ...muse2,
+    ...museRoute("muse_reference", museReferenceSchema),
+    operation: "reference",
+    voice: "reference",
+    guidedReferences: true,
+    pinnedVoices: Object.fromEntries(Object.keys(MUSE_CONSTRAINTS).map((model3) => [model3, museVoiceLimit(model3, "reference")])),
+    title: "Generate a Meta Muse Video 2 clip from references",
+    description: "Meta Model API muse-video-2.0 (META_MODEL_API_KEY). Up to 20 images (@Image1..), 5 videos (@Video1..) and 5 voice samples (@Audio1..); 4\u201330 s 720p MP4 with native synchronized audio."
+  },
+  muse_audio2video: {
+    ...muse2,
+    ...museRoute("muse_audio2video", museAudioSchema),
+    operation: "audio",
+    voice: "supplied",
+    guidedReferences: true,
+    title: "Copy a standalone soundtrack with Meta Muse Video 2",
+    description: "Standalone/non-episode Meta Muse Video 2 soundtrack copy (audioPath as @Audio1 + final copy directive + up to 20 ordered reference images). Forbidden for episode production speech."
+  },
+  muse_extend: {
+    ...muse2,
+    ...museRoute("muse_extend", museExtendSchema),
+    operation: "extend",
+    voice: "reference",
+    guidedReferences: true,
+    excludeRequiredSeconds: true,
+    pinnedVoices: Object.fromEntries(Object.keys(MUSE_CONSTRAINTS).map((model3) => [model3, museVoiceLimit(model3, "extend")])),
+    title: "Continue a video clip with Meta Muse Video 2",
+    description: "Continue from a local 24 fps 720p MP4/MOV or verified Meta video_id (previous_video) with recurring character sheets and speaker voices. Returns only the new segment."
   }
 };
 
@@ -137564,7 +139147,7 @@ async function generateLocalVideo(tool2, input2) {
 }
 
 // src/seedance-client.ts
-import { createHash as createHash16 } from "node:crypto";
+import { createHash as createHash17 } from "node:crypto";
 import * as fs13 from "node:fs";
 import * as path16 from "node:path";
 
@@ -137770,12 +139353,12 @@ async function publishFiles(filePaths) {
 
 // src/modelark-assets.ts
 var import_proper_lockfile2 = __toESM(require_proper_lockfile(), 1);
-import { createHash as createHash15, createHmac, randomUUID as randomUUID9 } from "node:crypto";
-import { existsSync as existsSync17, statSync as statSync15, readFileSync as readFileSync21, realpathSync as realpathSync4, renameSync as renameSync4, rmSync as rmSync15, writeFileSync as writeFileSync13 } from "node:fs";
+import { createHash as createHash16, createHmac, randomUUID as randomUUID9 } from "node:crypto";
+import { existsSync as existsSync17, statSync as statSync16, readFileSync as readFileSync22, realpathSync as realpathSync5, renameSync as renameSync4, rmSync as rmSync15, writeFileSync as writeFileSync13 } from "node:fs";
 import path15 from "node:path";
 var region = "ap-southeast-1";
 var host = "ark.ap-southeast-1.byteplusapi.com";
-var sha2 = (data) => createHash15("sha256").update(data).digest("hex");
+var sha2 = (data) => createHash16("sha256").update(data).digest("hex");
 var delay2 = (ms) => new Promise((resolve20) => setTimeout(resolve20, ms));
 var groupType = external_exports.enum(["AIGC", "LivenessFace"]);
 var portraitAssetSchema = external_exports.object({
@@ -137913,7 +139496,7 @@ async function findNamed(action2, filter, name2) {
   return [...matches.values()][0];
 }
 function identityBlock(file3) {
-  const source3 = readFileSync21(file3, "utf8");
+  const source3 = readFileSync22(file3, "utf8");
   const blocks = [...source3.matchAll(/^```json[^\S\n]*\r?\n([\s\S]*?)^```/gm)].filter((b) => {
     try {
       return !!JSON.parse(b[1]).character;
@@ -137926,18 +139509,18 @@ function identityBlock(file3) {
   return { source: source3, start, end: start + block[1].length, doc: JSON.parse(block[1]) };
 }
 function sheetFile(input2) {
-  const file3 = realpathSync4(input2), folder = path15.dirname(file3);
+  const file3 = realpathSync5(input2), folder = path15.dirname(file3);
   if (path15.basename(file3) !== "identity.md" || path15.basename(path15.dirname(folder)) !== "characters" || path15.basename(path15.dirname(path15.dirname(folder))) !== "assets")
     throw new Error("modelark_asset_sheet: use assets/characters/<id>/identity.md");
   return file3;
 }
 function portraitImage(identityPath, panel) {
   const folder = path15.dirname(sheetFile(identityPath));
-  const manifest3 = JSON.parse(readFileSync21(path15.join(folder, "panels.json"), "utf8"));
+  const manifest3 = JSON.parse(readFileSync22(path15.join(folder, "panels.json"), "utf8"));
   const name2 = manifest3.panels?.[panel]?.file ?? panel;
   if (path15.basename(name2) !== name2 || !/\.(png|jpe?g|webp)$/i.test(name2))
     throw new Error("modelark_asset_panel: select a sheet image");
-  const file3 = realpathSync4(path15.join(folder, name2));
+  const file3 = realpathSync5(path15.join(folder, name2));
   if (path15.dirname(file3) !== folder) throw new Error("modelark_asset_panel: selected image escaped its sheet");
   return file3;
 }
@@ -137951,7 +139534,7 @@ async function ensurePortrait(raw, expectedSha256) {
 async function register(raw, expectedSha256) {
   const args = portraitAssetSchema.parse(raw), identity = sheetFile(args.identityPath), folder = path15.dirname(identity);
   const image2 = portraitImage(identity, args.panel), fileName = path15.basename(image2);
-  if (statSync15(image2).size >= 30 * 1024 * 1024)
+  if (statSync16(image2).size >= 30 * 1024 * 1024)
     throw new Error("modelark_asset_panel: the image must be smaller than 30 MB");
   const metadata = verifyImageFile(image2), digest8 = metadata.sha256, ratio = metadata.width / metadata.height;
   if (Math.min(metadata.width, metadata.height) <= 300 || Math.max(metadata.width, metadata.height) >= 6e3 || ratio <= 0.4 || ratio >= 2.5)
@@ -138066,7 +139649,7 @@ async function register(raw, expectedSha256) {
           if (row.status === "Submitting")
             throw new Error("modelark_asset_unknown: reconcile the pending upload before submitting again");
           published = await publishFiles([image2]);
-          if (digest8 !== sha2(readFileSync21(image2)))
+          if (digest8 !== sha2(readFileSync22(image2)))
             throw new Error("modelark_asset_stale: sheet image changed before submission");
           row.status = "Submitting";
           shelf.assets[fileName] = row;
@@ -138100,7 +139683,7 @@ async function register(raw, expectedSha256) {
             row.status = asset2.Status;
             save3();
           }
-          if (sha2(readFileSync21(image2)) !== digest8)
+          if (sha2(readFileSync22(image2)) !== digest8)
             throw new Error("modelark_asset_stale: reference image changed during review");
           if (row.status === "Failed")
             throw new Error("modelark_asset_failed: " + row.id + " " + (asset2.Error?.Code ?? "review failed"));
@@ -138122,7 +139705,7 @@ function usesPortraitLibrary(identity, file3, faceDeclared) {
   const libraries = Object.values(doc.modelArk?.libraries ?? {});
   if (libraries.some((library) => Object.hasOwn(library.assets, file3))) return true;
   const manifest3 = path15.join(path15.dirname(identity), "panels.json");
-  const panels = existsSync17(manifest3) ? JSON.parse(readFileSync21(manifest3, "utf8")).panels : {};
+  const panels = existsSync17(manifest3) ? JSON.parse(readFileSync22(manifest3, "utf8")).panels : {};
   const facePanel = /^sheet-[a-f0-9]{64}\.png$/.test(file3) || [panels?.face?.file, panels?.msr?.file].includes(file3);
   if (!facePanel && [panels?.front?.file, panels?.back?.file].includes(file3)) return false;
   if (faceDeclared === true) return true;
@@ -138136,7 +139719,7 @@ function portraitForImage(file3, output2, faceDeclared) {
   }
 }
 function matchPortrait(file3, output2, faceDeclared) {
-  const image2 = realpathSync4(file3), folder = path15.dirname(image2);
+  const image2 = realpathSync5(file3), folder = path15.dirname(image2);
   if (path15.basename(path15.dirname(folder)) === "characters" && path15.basename(path15.dirname(path15.dirname(folder))) === "assets" && existsSync17(path15.join(folder, "identity.md"))) {
     const identity = path15.join(folder, "identity.md"), filename = path15.basename(image2);
     return usesPortraitLibrary(identity, filename, faceDeclared) ? { identityPath: identity, panel: filename } : void 0;
@@ -138147,9 +139730,9 @@ function matchPortrait(file3, output2, faceDeclared) {
     if (dir === path15.dirname(dir)) return;
     dir = path15.dirname(dir);
   }
-  const board = path15.join(dir, "storyboard"), cast = JSON.parse(readFileSync21(path15.join(board, "cast.json"), "utf8")).characters;
+  const board = path15.join(dir, "storyboard"), cast = JSON.parse(readFileSync22(path15.join(board, "cast.json"), "utf8")).characters;
   const characters = Array.isArray(cast) ? cast : Object.values(cast ?? {});
-  const digest8 = sha2(readFileSync21(image2));
+  const digest8 = sha2(readFileSync22(image2));
   const matches = [];
   for (const member of characters) {
     if (!member?.source || typeof member.source !== "string") continue;
@@ -138158,12 +139741,12 @@ function matchPortrait(file3, output2, faceDeclared) {
       throw new Error("modelark_asset_cast: character does not own its sheet");
     const manifest3 = path15.join(path15.dirname(identity), "panels.json");
     if (!existsSync17(manifest3)) continue;
-    const panels = JSON.parse(readFileSync21(manifest3, "utf8")).panels ?? {};
+    const panels = JSON.parse(readFileSync22(manifest3, "utf8")).panels ?? {};
     for (const panel of Object.keys(panels)) {
       const entry3 = panels[panel];
       if (typeof entry3?.file === "string" && !existsSync17(path15.join(path15.dirname(identity), entry3.file))) continue;
       const source3 = portraitImage(identity, panel);
-      if (sha2(readFileSync21(source3)) === digest8 && usesPortraitLibrary(identity, path15.basename(source3), faceDeclared)) {
+      if (sha2(readFileSync22(source3)) === digest8 && usesPortraitLibrary(identity, path15.basename(source3), faceDeclared)) {
         matches.push({ identityPath: identity, panel });
         break;
       }
@@ -138570,7 +140153,7 @@ async function prepareImages(filePaths, output2, realFaceInput, hasPortraitVideo
     checkDimensions(image2.width, image2.height, path16.basename(filePath));
     const portrait = portraitForImage(filePath, output2, realFaceInput);
     if (portrait && new URL(arkBaseUrl()).hostname !== "ark.ap-southeast.bytepluses.com") throw new PortraitError(new Error("modelark_asset_region: select the Singapore inference endpoint for this asset"));
-    inputs2.push(portrait ? { portrait, sha256: createHash16("sha256").update(fs13.readFileSync(filePath)).digest("hex") } : readImageDataUri(filePath));
+    inputs2.push(portrait ? { portrait, sha256: createHash17("sha256").update(fs13.readFileSync(filePath)).digest("hex") } : readImageDataUri(filePath));
   }
   if (realFaceInput && !hasPortraitVideo && !inputs2.some((input2) => typeof input2 !== "string"))
     throw new PortraitError(new Error("modelark_asset_sheet_required: the shot declares a face but has no character sheet portrait or reviewed video asset"));
@@ -138739,7 +140322,7 @@ function checkCastParts(body, originals) {
       matches = !!part && part.video_url.url === originals.find((v) => v.id === binding.taskId)?.url;
     } else {
       const uri = binding.media === "Image" ? body.content.filter((p) => p.type === "image_url")[index]?.image_url.url : body.content.filter((p) => p.type === "audio_url")[index]?.audio_url.url;
-      matches = binding.asset ? uri === "asset://" + binding.asset.assetId : !!uri?.startsWith("data:") && createHash16("sha256").update(Buffer.from(uri.slice(uri.indexOf(",") + 1), "base64")).digest("hex") === binding.sha256;
+      matches = binding.asset ? uri === "asset://" + binding.asset.assetId : !!uri?.startsWith("data:") && createHash17("sha256").update(Buffer.from(uri.slice(uri.indexOf(",") + 1), "base64")).digest("hex") === binding.sha256;
     }
     if (!matches) {
       const problem = new PortraitError(new Error("modelark_asset_stale: final " + binding.media + " " + binding.slot + " differs from the approved " + binding.role));
@@ -138958,8 +140541,8 @@ function refreshAudienceReview(boardDirectory) {
 }
 
 // src/astra-video-client.ts
-import { execFileSync as execFileSync12 } from "node:child_process";
-import { createHash as createHash17, randomInt as randomInt3, randomUUID as randomUUID10 } from "node:crypto";
+import { execFileSync as execFileSync13 } from "node:child_process";
+import { createHash as createHash18, randomInt as randomInt3, randomUUID as randomUUID10 } from "node:crypto";
 import * as fs14 from "node:fs";
 import * as path18 from "node:path";
 
@@ -139750,7 +141333,7 @@ function upscaleGeometry(width, height, frames2) {
 }
 async function upscaleVideo(args) {
   const source3 = path18.resolve(args.sourceVideoPath);
-  const probe5 = JSON.parse(execFileSync12("ffprobe", [
+  const probe5 = JSON.parse(execFileSync13("ffprobe", [
     "-v",
     "error",
     "-count_frames",
@@ -139765,7 +141348,7 @@ async function upscaleVideo(args) {
   const [num5, den] = String(video2.r_frame_rate).split("/").map(Number);
   const frames2 = Number(video2.nb_read_frames), hasAudio = probe5.streams.some((s2) => s2.codec_type === "audio");
   const geometry = upscaleGeometry(video2.width, video2.height, frames2);
-  const sourceSha256 = createHash17("sha256").update(fs14.readFileSync(source3)).digest("hex");
+  const sourceSha256 = createHash18("sha256").update(fs14.readFileSync(source3)).digest("hex");
   const result2 = await generateIcLora(astraIcLoraSchema.parse({
     prompt: args.prompt,
     adapter: "pixel-upscaler-x2",
@@ -139780,7 +141363,7 @@ async function upscaleVideo(args) {
   }));
   if (hasAudio) {
     const muxed = `${result2.videoPath}.${process.pid}.mux.mp4`;
-    execFileSync12("ffmpeg", ["-v", "error", "-i", result2.videoPath, "-i", source3, "-map", "0:v", "-map", "1:a", "-c", "copy", "-shortest", muxed], { timeout: 12e4 });
+    execFileSync13("ffmpeg", ["-v", "error", "-i", result2.videoPath, "-i", source3, "-map", "0:v", "-map", "1:a", "-c", "copy", "-shortest", muxed], { timeout: 12e4 });
     fs14.renameSync(muxed, result2.videoPath);
     result2.bytes = fs14.statSync(result2.videoPath).size;
   }
@@ -140041,7 +141624,7 @@ async function uploadFile(filePath) {
     uploadId: parsed.upload_id,
     bytes: parsed.bytes,
     kind: parsed.kind,
-    ...contentType === "audio/wav" ? { wavSha256: createHash17("sha256").update(contents).digest("hex") } : {},
+    ...contentType === "audio/wav" ? { wavSha256: createHash18("sha256").update(contents).digest("hex") } : {},
     ...parsed.expires_at !== void 0 ? { expiresAt: parsed.expires_at } : {},
     ...parsed.duration !== void 0 ? { duration: parsed.duration } : {},
     ...parsed.width !== void 0 ? { width: parsed.width } : {},
@@ -140157,7 +141740,7 @@ async function runJob(mode, prompt, body, outputPath, filename, signal, conditio
   });
   atomicVideoFile(videoPath, bytes);
   const response = { videoPath, jobId, mode, prompt, bytes: bytes.length, elapsedSeconds, ...request2 ? { request: request2 } : {} };
-  writeReceipt2({ ...submitted, ...response, sha256: createHash17("sha256").update(bytes).digest("hex"), status: "completed", completedAt: (/* @__PURE__ */ new Date()).toISOString() });
+  writeReceipt2({ ...submitted, ...response, sha256: createHash18("sha256").update(bytes).digest("hex"), status: "completed", completedAt: (/* @__PURE__ */ new Date()).toISOString() });
   return response;
 }
 async function generateFromText3(args) {
@@ -140273,14 +141856,14 @@ async function retakeVideo(args) {
 }
 
 // src/astra-genai-video.ts
-import { createHash as createHash19, randomUUID as randomUUID11 } from "node:crypto";
+import { createHash as createHash20, randomUUID as randomUUID11 } from "node:crypto";
 import * as fs15 from "node:fs";
 import * as path19 from "node:path";
-import { execFileSync as execFileSync13 } from "node:child_process";
+import { execFileSync as execFileSync14 } from "node:child_process";
 import { setTimeout as sleep9 } from "node:timers/promises";
 
 // src/astra-genai-upload.ts
-import { createHash as createHash18 } from "node:crypto";
+import { createHash as createHash19 } from "node:crypto";
 var GENAI_FILE_SCHEME = "genai-file://";
 var GENAI_MSR_INLINE_MAX_BYTES = 8 * 1e3 * 1e3;
 var genaiUploadSettings = { attempts: 4, retryDelayMs: 2e3, chunkTimeoutMs: 12e4 };
@@ -140337,7 +141920,7 @@ function genaiUploadable(bytes, contentType) {
 var FALL_BACK = [404, 405, 429, 507];
 async function uploadGenaiFile(bytes, contentType) {
   if (!genaiUploadable(bytes, contentType)) return void 0;
-  const sha2563 = createHash18("sha256").update(bytes).digest("hex");
+  const sha2563 = createHash19("sha256").update(bytes).digest("hex");
   const cacheKey = `${astraGenaiBaseUrl()} ${sha2563}`, cached2 = uploaded.get(cacheKey);
   if (cached2 && cached2.expiresAt > Date.now() + 60 * 6e4) return cached2.uri;
   for (let attempt = 1; ; attempt++) {
@@ -140368,7 +141951,7 @@ async function uploadOnce(bytes, contentType, sha2563, cacheKey) {
   const route2 = `/v1/uploads/${encodeURIComponent(session.upload_id)}`;
   const put2 = (n) => retried(() => {
     const chunk3 = bytes.subarray(n * session.chunk_size, (n + 1) * session.chunk_size);
-    return call("PUT", `${route2}/chunks/${n}`, chunk3, { "X-Chunk-SHA256": createHash18("sha256").update(chunk3).digest("hex") }, genaiUploadSettings.chunkTimeoutMs);
+    return call("PUT", `${route2}/chunks/${n}`, chunk3, { "X-Chunk-SHA256": createHash19("sha256").update(chunk3).digest("hex") }, genaiUploadSettings.chunkTimeoutMs);
   });
   for (let n = 0; n < session.chunks; n++) await put2(n);
   const complete = async () => {
@@ -140771,7 +142354,7 @@ function sceneNativeContract(args) {
   return mediaContract.parse({ ...sides(args.resolution), fps: args.fps, frames: genaiSceneFrames(sceneFrames(args), args.model, args.holdToMinDuration), audio: true });
 }
 function checkOutput(file3, expected, counted = false) {
-  const probe5 = JSON.parse(execFileSync13(
+  const probe5 = JSON.parse(execFileSync14(
     "ffprobe",
     [
       "-v",
@@ -140836,7 +142419,7 @@ async function replayScene(receipt, receiptPath2) {
 }
 function deliverScene(native, expected, cut) {
   const seconds2 = expected.frames / expected.fps;
-  execFileSync13("ffmpeg", [
+  execFileSync14("ffmpeg", [
     "-nostdin",
     "-v",
     "error",
@@ -140891,8 +142474,8 @@ async function getGenaiVideoStatus(input2, planned, binding) {
   if (receipt.status === "completed") {
     input2.onJobCompleted?.();
     const bytes2 = fs15.readFileSync(receipt.videoPath);
-    if (createHash19("sha256").update(bytes2).digest("hex") !== receipt.sha256) throw new Error("GenAI cached output changed");
-    if (receipt.nativePath && (receipt.nativePath !== receipt.videoPath + ".native.mp4" || !fs15.existsSync(receipt.nativePath) || createHash19("sha256").update(fs15.readFileSync(receipt.nativePath)).digest("hex") !== receipt.nativeSha256))
+    if (createHash20("sha256").update(bytes2).digest("hex") !== receipt.sha256) throw new Error("GenAI cached output changed");
+    if (receipt.nativePath && (receipt.nativePath !== receipt.videoPath + ".native.mp4" || !fs15.existsSync(receipt.nativePath) || createHash20("sha256").update(fs15.readFileSync(receipt.nativePath)).digest("hex") !== receipt.nativeSha256))
       throw new Error("GenAI cached native output changed");
     if (receipt.expected || planned || counted) checkOutput(receipt.videoPath, receipt.expected ?? planned, true);
     return completed();
@@ -140931,15 +142514,15 @@ async function getGenaiVideoStatus(input2, planned, binding) {
         delivered = cut;
       }
     } else checkOutput(temp, expected, counted);
-    const final = fs15.readFileSync(delivered), sha2563 = createHash19("sha256").update(final).digest("hex");
+    const final = fs15.readFileSync(delivered), sha2563 = createHash20("sha256").update(final).digest("hex");
     const nativePath = delivered !== temp ? receipt.videoPath + ".native.mp4" : void 0;
-    const nativeSha256 = receipt.native ? createHash19("sha256").update(bytes).digest("hex") : void 0;
+    const nativeSha256 = receipt.native ? createHash20("sha256").update(bytes).digest("hex") : void 0;
     for (const [source3, target, digest8] of [[delivered, receipt.videoPath, sha2563], ...nativePath ? [[temp, nativePath, nativeSha256]] : []]) {
       try {
         fs15.linkSync(source3, target);
       } catch (error2) {
         if (error2.code !== "EEXIST") throw error2;
-        if (createHash19("sha256").update(fs15.readFileSync(target)).digest("hex") !== digest8)
+        if (createHash20("sha256").update(fs15.readFileSync(target)).digest("hex") !== digest8)
           throw new Error("GenAI video output conflicts with download");
       }
     }
@@ -141046,7 +142629,7 @@ async function generateGenaiVideo(operation, input2, signal, polling = {}) {
   const args = (operation === "msr" ? genaiMsrSchema : operation === "audio-to-video" ? genaiAudioToVideoSchema : operation === "text-to-video" ? genaiTextToVideoSchema : genaiImageToVideoSchema).parse(input2);
   requireAstraGenaiKey();
   const body = operation === "msr" ? buildGenaiMsrBody(args) : operation === "audio-to-video" ? buildGenaiAudioBody(args) : buildGenaiVideoBody(args, operation);
-  const fingerprint = createHash19("sha256").update(JSON.stringify(body)).digest("hex");
+  const fingerprint = createHash20("sha256").update(JSON.stringify(body)).digest("hex");
   const videoPath = resolveOutputFile(args.outputPath || process.cwd(), args.filename || `genai-${Date.now()}.mp4`, "video");
   const receiptPath2 = videoPath + ".astra-genai.json";
   const finish = async () => {
@@ -141088,7 +142671,7 @@ async function generateGenaiVideo(operation, input2, signal, polling = {}) {
     videoPath,
     expected: msrOutputContract(operation, args),
     status: "submitting",
-    ...wav ? { conditioningAudioSha256: createHash19("sha256").update(wav).digest("hex") } : {}
+    ...wav ? { conditioningAudioSha256: createHash20("sha256").update(wav).digest("hex") } : {}
   };
   signal?.throwIfAborted();
   if (!claimReceipt(receiptPath2, receipt)) return followSubmission();
@@ -141134,7 +142717,7 @@ async function generateGenaiScene(args, signal, polling = {}) {
   if (args.model === "minimax-h3") requireH3Origin();
   checkSceneVoices(args);
   const local3 = localGenaiSceneBody(args);
-  const fingerprint = createHash19("sha256").update(JSON.stringify(local3)).digest("hex");
+  const fingerprint = createHash20("sha256").update(JSON.stringify(local3)).digest("hex");
   const videoPath = resolveOutputFile(args.outputPath || process.cwd(), args.filename || `genai-${Date.now()}.mp4`, "video");
   const receiptPath2 = videoPath + ".astra-genai.json";
   const expected = msrOutputContract("scene", args);
@@ -141167,7 +142750,7 @@ async function generateGenaiScene(args, signal, polling = {}) {
   }
   const requestPath = `${videoPath}.${randomUUID11()}.generation.json`;
   fs15.writeFileSync(requestPath, JSON.stringify(submitted), { flag: "wx", mode: 384 });
-  const requestId3 = "scene-" + createHash19("sha256").update(fingerprint + "\n" + videoPath).digest("hex");
+  const requestId3 = "scene-" + createHash20("sha256").update(fingerprint + "\n" + videoPath).digest("hex");
   const receipt = {
     version: 1,
     baseUrl: astraGenaiBaseUrl(),
@@ -141234,7 +142817,7 @@ async function upscaleH3Video(input2) {
       input: { generation_id: parent.jobId },
       parameters: { level: next }
     };
-    const fingerprint = createHash19("sha256").update(JSON.stringify(body)).digest("hex");
+    const fingerprint = createHash20("sha256").update(JSON.stringify(body)).digest("hex");
     const videoPath = parent.videoPath.replace(/\.mp4$/i, "") + ".level" + next + ".mp4";
     current = videoPath + ".astra-genai.json";
     const twice = (media2) => ({ ...media2, width: media2.width * 2, height: media2.height * 2 });
@@ -141289,7 +142872,7 @@ async function h3UploadPath(videoFilePath, level = 2) {
     if (path19.basename(videoFilePath) === "video.mp4" && fs15.existsSync(proofFile)) {
       const proof = JSON.parse(fs15.readFileSync(proofFile, "utf8"));
       if (Array.isArray(proof.h3Sources) && proof.h3Sources.length) {
-        if (proof.outputs?.["video.mp4"] !== createHash19("sha256").update(fs15.readFileSync(videoFilePath)).digest("hex"))
+        if (proof.outputs?.["video.mp4"] !== createHash20("sha256").update(fs15.readFileSync(videoFilePath)).digest("hex"))
           throw new Error("The upload master differs from its H3 assembly proof.");
         if (proof.h3Sources.some((s2) => ![1, 2].includes(s2.level) || s2.level < level))
           throw new Error("Rebuild the upload master with the finished H3 takes from scene-takes.js --for-upload before publishing.");
@@ -141308,7 +142891,7 @@ async function h3UploadPath(videoFilePath, level = 2) {
 var import_video_duration = __toESM(require_video_duration(), 1);
 
 // src/minimax-video.ts
-import { execFileSync as execFileSync14 } from "node:child_process";
+import { execFileSync as execFileSync15 } from "node:child_process";
 var MINIMAX_BASE_URL = "https://api.minimax.io";
 var MINIMAX_MODELS = {
   "MiniMax-H3": { resolutions: ["768P", "2K"], minSeconds: 4, freeImages: 5 },
@@ -141318,8 +142901,8 @@ var MINIMAX_MODELS = {
 };
 var MINIMAX_MAX_SECONDS = 15;
 var MINIMAX_RATIOS = ["adaptive", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16"];
-var IMAGE_EXT2 = [".png", ".jpg", ".jpeg", ".webp"];
-var AUDIO_EXT2 = [".wav", ".mp3"];
+var IMAGE_EXT3 = [".png", ".jpg", ".jpeg", ".webp"];
+var AUDIO_EXT3 = [".wav", ".mp3"];
 var common6 = {
   prompt: external_exports.string().min(1).max(7e3).describe("English scene, action and sound; quoted dialogue in the video's language."),
   model: external_exports.enum(Object.keys(MINIMAX_MODELS)).default("MiniMax-H3").describe("MiniMax H3 model id, e.g. MiniMax-H3."),
@@ -141349,12 +142932,12 @@ var minimaxReferenceSchema = external_exports.object({
   if (v.model === "MiniMax-H3-Lite" && v.ratio === "adaptive") ctx.addIssue({ code: "custom", path: ["ratio"], message: "MiniMax-H3-Lite needs a concrete ratio" });
 });
 function audioSeconds(file3) {
-  const seconds2 = Number(execFileSync14("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file3], { encoding: "utf8", timeout: 15e3 }));
+  const seconds2 = Number(execFileSync15("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file3], { encoding: "utf8", timeout: 15e3 }));
   if (!Number.isFinite(seconds2)) throw new Error("Cannot read the length of " + file3);
   return seconds2;
 }
 function buildMinimaxBody(request2) {
-  const image2 = (file3, role2) => ({ type: "image_url", image_url: { url: dataUri(file3, IMAGE_EXT2, 30 * 1048576) }, role: role2 });
+  const image2 = (file3, role2) => ({ type: "image_url", image_url: { url: dataUri(file3, IMAGE_EXT3, 30 * 1048576) }, role: role2 });
   let content;
   if ("sourceImagePath" in request2) {
     content = [image2(request2.sourceImagePath, "first_frame"), ...request2.lastImagePath ? [image2(request2.lastImagePath, "last_frame")] : []];
@@ -141368,7 +142951,7 @@ function buildMinimaxBody(request2) {
     if (total > 15) throw new Error(`MiniMax voice samples total at most 15 s; these run ${total.toFixed(1)} s`);
     content = [
       ...request2.referenceImagePaths.map((file3) => image2(file3, "reference_image")),
-      ...request2.referenceAudioPaths.map((file3) => ({ type: "audio_url", audio_url: { url: dataUri(file3, AUDIO_EXT2, 15 * 1048576) }, role: "reference_audio" }))
+      ...request2.referenceAudioPaths.map((file3) => ({ type: "audio_url", audio_url: { url: dataUri(file3, AUDIO_EXT3, 15 * 1048576) }, role: "reference_audio" }))
     ];
   }
   const body = {
@@ -141416,14 +142999,14 @@ async function generateMinimaxVideo(request2) {
 }
 
 // src/heygen-video.ts
-import { readFileSync as readFileSync25, statSync as statSync19 } from "node:fs";
-import { basename as basename9 } from "node:path";
+import { readFileSync as readFileSync26, statSync as statSync20 } from "node:fs";
+import { basename as basename10 } from "node:path";
 var HEYGEN_BASE_URL = "https://api.heygen.com";
 var HEYGEN_MODEL = "heygen-video-1";
 var HEYGEN_SECONDS = { min: 5, max: 15 };
 var HEYGEN_RATIOS = ["adaptive", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16"];
-var IMAGE_EXT3 = [".png", ".jpg", ".jpeg", ".webp"];
-var AUDIO_EXT3 = [".wav", ".mp3"];
+var IMAGE_EXT4 = [".png", ".jpg", ".jpeg", ".webp"];
+var AUDIO_EXT4 = [".wav", ".mp3"];
 var common7 = {
   prompt: external_exports.string().min(1).max(16e3).describe("English scene, action and sound; quoted dialogue in the video's language. References are <Picture N> and <Audio N>."),
   model: external_exports.literal(HEYGEN_MODEL).default(HEYGEN_MODEL).describe("HeyGen model id."),
@@ -141459,22 +143042,22 @@ async function buildHeygenBody(request2, upload) {
   if ("sourceImagePath" in request2) return {
     ...common8,
     mode: "image_to_video",
-    image: await upload(request2.sourceImagePath, IMAGE_EXT3),
-    ...request2.lastImagePath ? { end_image: await upload(request2.lastImagePath, IMAGE_EXT3) } : {}
+    image: await upload(request2.sourceImagePath, IMAGE_EXT4),
+    ...request2.lastImagePath ? { end_image: await upload(request2.lastImagePath, IMAGE_EXT4) } : {}
   };
   const images = [], audio = [];
-  for (const file3 of request2.referenceImagePaths) images.push(await upload(file3, IMAGE_EXT3));
-  for (const file3 of request2.referenceAudioPaths) audio.push(await upload(file3, AUDIO_EXT3));
+  for (const file3 of request2.referenceImagePaths) images.push(await upload(file3, IMAGE_EXT4));
+  for (const file3 of request2.referenceAudioPaths) audio.push(await upload(file3, AUDIO_EXT4));
   return { ...common8, mode: "reference_to_video", aspect_ratio: request2.ratio, reference_images: images, reference_audio: audio };
 }
 function checkHeygenInputs(request2) {
-  const files3 = "sourceImagePath" in request2 ? [request2.sourceImagePath, ...request2.lastImagePath ? [request2.lastImagePath] : []].map((file3) => [file3, IMAGE_EXT3, 32]) : [
-    ...request2.referenceImagePaths.map((file3) => [file3, IMAGE_EXT3, 32]),
-    ...request2.referenceAudioPaths.map((file3) => [file3, AUDIO_EXT3, 50])
+  const files3 = "sourceImagePath" in request2 ? [request2.sourceImagePath, ...request2.lastImagePath ? [request2.lastImagePath] : []].map((file3) => [file3, IMAGE_EXT4, 32]) : [
+    ...request2.referenceImagePaths.map((file3) => [file3, IMAGE_EXT4, 32]),
+    ...request2.referenceAudioPaths.map((file3) => [file3, AUDIO_EXT4, 50])
   ];
   for (const [file3, allowed, mb] of files3) {
     mediaType(file3, allowed);
-    if (statSync19(file3).size > mb * 1048576) throw new Error(`${basename9(file3)} exceeds HeyGen's ${mb} MB upload limit`);
+    if (statSync20(file3).size > mb * 1048576) throw new Error(`${basename10(file3)} exceeds HeyGen's ${mb} MB upload limit`);
   }
 }
 function heygenStatus(json4) {
@@ -141491,7 +143074,7 @@ async function generateHeygenVideo(request2) {
   const key = { "X-Api-Key": config.heygenApiKey };
   const upload = async (file3, allowed) => {
     const form = new FormData();
-    form.append("file", new Blob([readFileSync25(file3)], { type: mediaType(file3, allowed) }), basename9(file3));
+    form.append("file", new Blob([readFileSync26(file3)], { type: mediaType(file3, allowed) }), basename10(file3));
     const json4 = await vendorJson(`${HEYGEN_BASE_URL}/v3/assets`, { method: "POST", headers: key, body: form });
     const id5 = json4.data?.asset_id;
     if (typeof id5 !== "string" || !id5) throw new Error("No data.asset_id in HeyGen upload response");
@@ -141538,7 +143121,7 @@ var DURATION_TOOLS = [
   "mlx_video_generate",
   "ltx_video_generate",
   "fasth3_omni_reference",
-  ...Object.keys(HOSTED_VIDEO_ROUTES).filter((tool2) => HOSTED_VIDEO_ROUTES[tool2].seconds),
+  ...Object.keys(HOSTED_VIDEO_ROUTES).filter((tool2) => HOSTED_VIDEO_ROUTES[tool2].seconds && !HOSTED_VIDEO_ROUTES[tool2].excludeRequiredSeconds),
   "minimax_img2video",
   "minimax_reference",
   "heygen_img2video",
@@ -141643,7 +143226,11 @@ var PICTURE_INPUTS = {
   fasth3_omni_reference: { "*": guided(9) },
   minimax_reference: { "*": guided(9) },
   heygen_reference: { "*": guided(9) },
-  veo_reference: { "*": { start: "none", slots: 0 }, ...Object.fromEntries(Object.entries(VEO_CONSTRAINTS).map(([model3, spec]) => [model3, { start: "none", slots: spec.maxAssetImages }])) }
+  veo_reference: { "*": { start: "none", slots: 0 }, ...Object.fromEntries(Object.entries(VEO_CONSTRAINTS).map(([model3, spec]) => [model3, { start: "none", slots: spec.maxAssetImages }])) },
+  muse_img2video: { "*": { start: "guide", slots: 1 }, ...Object.fromEntries(Object.keys(MUSE_CONSTRAINTS).map((model3) => [model3, musePictureInputs(model3, "image")])) },
+  muse_reference: { "*": guided(Math.min(...Object.values(MUSE_CONSTRAINTS).map((spec) => spec.maxReferenceImages))), ...Object.fromEntries(Object.keys(MUSE_CONSTRAINTS).map((model3) => [model3, musePictureInputs(model3, "reference")])) },
+  muse_audio2video: { "*": guided(Math.min(...Object.values(MUSE_CONSTRAINTS).map((spec) => spec.maxReferenceImages))), ...Object.fromEntries(Object.keys(MUSE_CONSTRAINTS).map((model3) => [model3, musePictureInputs(model3, "audio")])) },
+  muse_extend: { "*": guided(Math.min(...Object.values(MUSE_CONSTRAINTS).map((spec) => spec.maxReferenceImages))), ...Object.fromEntries(Object.keys(MUSE_CONSTRAINTS).map((model3) => [model3, musePictureInputs(model3, "extend")])) }
 };
 var CLIP_FRAMES = {
   astra_genai_scene: { "minimax-h3": H3_FRAMES }
@@ -141754,8 +143341,11 @@ var VIDEO_ADAPTERS = Object.freeze({
   heygen_reference: reference2("heygen", "heygen-v3", heygenReferenceSchema, HEYGEN)
 });
 var VENDOR_REFERENCE_TOOLS = ["minimax_reference", "heygen_reference"];
+function acceptsGuidedReferences(tool2) {
+  return Boolean(HOSTED_VIDEO_ROUTES[tool2]?.guidedReferences) || tool2 === "gemini_omni_reference" || VIDEO_ADAPTERS[tool2]?.voice === "reference";
+}
 function takesOpeningGuide(tool2) {
-  return tool2 === "gemini_omni_reference" || VIDEO_ADAPTERS[tool2]?.voice === "reference";
+  return acceptsGuidedReferences(tool2);
 }
 function keys2(schema2) {
   if (schema2 instanceof external_exports.ZodEffects) return keys2(schema2.innerType());
@@ -141864,6 +143454,41 @@ function videoVoiceCapabilities(tool2) {
   };
 }
 function speechVideoCapabilities(provider, model3, operation, subjectReferences = false, generatedVoice = false) {
+  if (provider === "muse") {
+    const spec = Object.hasOwn(MUSE_CONSTRAINTS, model3) ? MUSE_CONSTRAINTS[model3] : void 0;
+    if (!spec || operation && !spec.operations.includes(operation))
+      throw new Error(`video_engine_unsupported: ${provider} ${model3} (${operation ?? "default"}) is unsupported; choose a video model again with project_manage`);
+    if ((operation === "reference" || operation === "extend") && spec.voiceReference)
+      return {
+        provider,
+        model: model3,
+        audioConditioning: false,
+        lipSync: false,
+        postLipSync: false,
+        nativeSpeech: true,
+        nativeVoiceover: spec.nativeAllDeliveries,
+        evidence: "Muse Video 2 speaks the authored dialogue natively with pinned @AudioN voice references across all deliveries; voice identity is imitation, not preserved audio"
+      };
+    if (operation === "audio" && spec.soundtrackCopy)
+      return {
+        provider,
+        model: model3,
+        audioConditioning: true,
+        lipSync: false,
+        postLipSync: false,
+        nativeSpeech: false,
+        evidence: "Standalone Muse soundtrack copy locks timing and mouth movement to @Audio1. Forbidden for episode speech production."
+      };
+    return {
+      provider,
+      model: model3,
+      audioConditioning: false,
+      lipSync: false,
+      postLipSync: false,
+      nativeSpeech: false,
+      evidence: "Muse text/image operations carry no character voice input; select muse_reference or muse_extend for spoken shots"
+    };
+  }
   if (provider === "omni" || provider === "gemini-omni" && model3 !== OMNI_MODEL || provider === "veo" && !Object.hasOwn(HOSTED_VIDEO_ROUTES.veo_img2video.modelConstraints, model3) || provider === "seedance" && !Object.hasOwn(SEEDANCE_MODEL_SPECS, model3))
     throw new Error(`video_engine_unsupported: ${provider} ${model3} cannot keep a character's voice; choose a video model again with project_manage`);
   if (provider === "gemini-omni") return {
@@ -141904,8 +143529,8 @@ function isManagedVideoCall(tool2, input2) {
 
 // src/video-image-inputs.ts
 import path20 from "node:path";
-import { createHash as createHash20 } from "node:crypto";
-import { existsSync as existsSync22, realpathSync as realpathSync6, readFileSync as readFileSync26 } from "node:fs";
+import { createHash as createHash21 } from "node:crypto";
+import { existsSync as existsSync22, realpathSync as realpathSync7, readFileSync as readFileSync27 } from "node:fs";
 import { createRequire as createRequire15 } from "node:module";
 import { fileURLToPath as fileURLToPath5 } from "node:url";
 var load8 = createRequire15(import.meta.url);
@@ -141938,7 +143563,7 @@ function characterKey(file3) {
   const registration = characterPanels().panelRegistration(file3);
   if (registration) return registration.folder;
   try {
-    readFileSync26(path20.join(path20.dirname(file3), "panels.json"));
+    readFileSync27(path20.join(path20.dirname(file3), "panels.json"));
     return path20.dirname(file3);
   } catch {
     return file3;
@@ -141968,7 +143593,7 @@ function registeredVideoSubjects(board, episode, paths3) {
         if (typeof file3 !== "string" || !file3) continue;
         const local3 = path20.resolve(episode, "storyboard", file3);
         if (!existsSync22(local3)) continue;
-        const actual = realpathSync6(local3);
+        const actual = realpathSync7(local3);
         if (!submitted.has(actual)) continue;
         const owners = matches.get(actual) ?? /* @__PURE__ */ new Set();
         owners.add(kind + ":" + row.id);
@@ -141996,7 +143621,7 @@ function bindOpeningPositions(input2, visual, episode) {
   }
   if (visual.video?.openingImageSha256) {
     const start = visual.frames?.start;
-    if (!start || createHash20("sha256").update(readFileSync26(path20.resolve(episode, "storyboard", start))).digest("hex") !== visual.video.openingImageSha256)
+    if (!start || createHash21("sha256").update(readFileSync27(path20.resolve(episode, "storyboard", start))).digest("hex") !== visual.video.openingImageSha256)
       throw new Error("openingPositions stale: inspect the changed start image and update shot_prompt");
   }
   return positions;
@@ -142080,9 +143705,9 @@ function prepareVideoImages(tool2, input2, shot, episode, members, briefPanels =
   }
   let videoRefs = references.filter((ref) => ["video", "both"].includes(ref.use));
   if (tool2 === "seedance_reference" && videoRefs.length && videoRefs.every((ref) => ref.resolvedPanel) && Array.isArray(input2.referenceImagePaths)) {
-    const panels = new Map(videoRefs.map((ref) => [realpathSync6(path20.resolve(episode, "storyboard", ref.path)), ref]));
+    const panels = new Map(videoRefs.map((ref) => [realpathSync7(path20.resolve(episode, "storyboard", ref.path)), ref]));
     const prefix = input2.referenceImagePaths.map((file3, index) => {
-      const absolute = realpathSync6(path20.resolve(episode, file3));
+      const absolute = realpathSync7(path20.resolve(episode, file3));
       const panel = panels.get(absolute);
       panels.delete(absolute);
       return panel ?? { id: "input-" + (index + 1), path: absolute, role: "continuity", use: "video", purpose: "Keep the authored prompt binding for this image." };
@@ -142102,7 +143727,7 @@ function prepareVideoImages(tool2, input2, shot, episode, members, briefPanels =
   const assigned = /* @__PURE__ */ new Set();
   const bindings = [];
   const boardDir = path20.join(episode, "storyboard");
-  const resolve20 = (file3) => realpathSync6(path20.resolve(boardDir, file3));
+  const resolve20 = (file3) => realpathSync7(path20.resolve(boardDir, file3));
   const bind2 = (id5, file3, role2, use, purpose, submitted) => {
     const absolute = resolve20(file3);
     const metadata = verifyImageFile(absolute);
@@ -142133,7 +143758,7 @@ function prepareVideoImages(tool2, input2, shot, episode, members, briefPanels =
   }
   const equal = (a, b) => {
     if (typeof a === "string" && typeof b === "string" && b.startsWith("data:")) return a === b;
-    if (typeof a === "string" && typeof b === "string") return realpathSync6(path20.resolve(episode, a)) === b;
+    if (typeof a === "string" && typeof b === "string") return realpathSync7(path20.resolve(episode, a)) === b;
     if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((v, i2) => equal(v, b[i2]));
     if (a && b && typeof a === "object" && typeof b === "object") {
       const left = a, right = b;
@@ -142147,7 +143772,7 @@ function prepareVideoImages(tool2, input2, shot, episode, members, briefPanels =
     assigned.add(key);
   };
   if (frames2.mode === "reference") {
-    if (VIDEO_ADAPTERS[tool2]?.operation !== "reference") throw new Error("image_plan_unsupported: reference mode needs a reference adapter");
+    if (VIDEO_ADAPTERS[tool2]?.operation !== "reference" && !acceptsGuidedReferences(tool2)) throw new Error("image_plan_unsupported: reference mode needs a reference adapter");
     const msr = tool2 === "astra_genai_msr", vendor = VENDOR_REFERENCE_TOOLS.includes(tool2);
     const sent = msr || vendor ? videoRefs.filter((ref) => ref.role !== "background") : videoRefs;
     const paths3 = sent.map((ref) => bind2(ref.id, ref.path, ref.role, ref.use, ref.purpose, true));
@@ -142162,11 +143787,11 @@ function prepareVideoImages(tool2, input2, shot, episode, members, briefPanels =
     if (msr) put2("references", [...paths3.map((file3, i2) => msrReference(file3, sent[i2].role)), ...start ? [{ imagePath: start, background: true }] : []]);
     else {
       const caller = args.referenceImagePaths;
-      if (tool2 === "seedance_reference" && Array.isArray(caller) && caller.length < paths3.length && equal(caller, paths3.slice(0, caller.length)) && paths3.slice(caller.length).every((file3) => requiredCharacters(shot).some((person) => [person.face?.path, person.bodyPath].some((panel) => panel && realpathSync6(path20.resolve(episode, "storyboard", panel)) === file3))))
+      if (tool2 === "seedance_reference" && Array.isArray(caller) && caller.length < paths3.length && equal(caller, paths3.slice(0, caller.length)) && paths3.slice(caller.length).every((file3) => requiredCharacters(shot).some((person) => [person.face?.path, person.bodyPath].some((panel) => panel && realpathSync7(path20.resolve(episode, "storyboard", panel)) === file3))))
         delete args.referenceImagePaths;
       put2("referenceImagePaths", [...paths3, ...start ? [start] : []]);
     }
-    if (vendor && start && args.ratio === void 0) {
+    if ((vendor || tool2.startsWith("muse_")) && start && args.ratio === void 0) {
       const opening = bindings[bindings.length - 1];
       args.ratio = nearestRatio(opening.width, opening.height);
     }
@@ -142234,7 +143859,7 @@ function prepareVideoImages(tool2, input2, shot, episode, members, briefPanels =
       if (!field2.endsWith("Uri")) return put2(field2, absolute);
       const mime = bindings[bindings.length - 1].mimeType;
       if (!["image/png", "image/jpeg"].includes(mime)) throw new Error("image_plan_unsupported: GenAI frames need PNG/JPEG");
-      put2(field2, "data:" + mime + ";base64," + readFileSync26(absolute).toString("base64"));
+      put2(field2, "data:" + mime + ";base64," + readFileSync27(absolute).toString("base64"));
     };
     if (frames2.start) putFrame("start", frames2.start, fields4[0]);
     else if (openingField) assigned.add(openingField);
@@ -142298,9 +143923,9 @@ function prepareVideoImages(tool2, input2, shot, episode, members, briefPanels =
 }
 
 // src/video-voice.ts
-import { createHash as createHash21 } from "node:crypto";
-import { existsSync as existsSync23, readFileSync as readFileSync27, realpathSync as realpathSync7 } from "node:fs";
-import { execFileSync as execFileSync15 } from "node:child_process";
+import { createHash as createHash22 } from "node:crypto";
+import { existsSync as existsSync23, readFileSync as readFileSync28, realpathSync as realpathSync8 } from "node:fs";
+import { execFileSync as execFileSync16 } from "node:child_process";
 import path21 from "node:path";
 import { createRequire as createRequire16 } from "node:module";
 var speakerBindingSchema = external_exports.object({
@@ -142312,8 +143937,8 @@ var load9 = createRequire16(import.meta.url);
 var object5 = (value2) => value2 && typeof value2 === "object" && !Array.isArray(value2) ? value2 : {};
 var text3 = (value2) => typeof value2 === "string" ? value2.trim() : "";
 var stable2 = (value2) => Array.isArray(value2) ? value2.map(stable2) : value2 && typeof value2 === "object" ? Object.fromEntries(Object.entries(value2).sort(([a], [b]) => a.localeCompare(b)).map(([key, v]) => [key, stable2(v)])) : value2;
-var hash2 = (value2) => createHash21("sha256").update(JSON.stringify(stable2(value2))).digest("hex");
-var fileHash = (file3) => createHash21("sha256").update(readFileSync27(file3)).digest("hex");
+var hash2 = (value2) => createHash22("sha256").update(JSON.stringify(stable2(value2))).digest("hex");
+var fileHash = (file3) => createHash22("sha256").update(readFileSync28(file3)).digest("hex");
 function voiceDescription(character) {
   const tts = object5(character.tts), speech = object5(object5(character.character).speech);
   const confirmed = (key) => {
@@ -142357,7 +143982,7 @@ function msrSubject(character, refs, context2) {
   const visualReferences = object5(context2.shot.visual).references;
   const sceneFace = Array.isArray(visualReferences) && visualReferences.some((ref) => ref.scope === "scene" && ref.character === character.id);
   if (sceneFace || requiredCharacters(context2.shot).some((person) => person.character === character.id)) {
-    ownedPaths = owned.map((file3) => realpathSync7(path21.resolve(context2.episode, "storyboard", file3)));
+    ownedPaths = owned.map((file3) => realpathSync8(path21.resolve(context2.episode, "storyboard", file3)));
   } else if ((declared.includes(text3(character.id)) || context2.sceneDirection?.openingPositions.some((p) => p.character === character.id && p.images.length)) && existsSync23(path21.join(context2.episode, "storyboard", "cast.json"))) {
     const { videoPanels, canonicalReferences } = load9("../../skills/channel/references/character-panels.js");
     const dir = path21.join(context2.episode, "storyboard");
@@ -142365,14 +143990,14 @@ function msrSubject(character, refs, context2) {
     const combined = object5(object5(context2.shot.visual).video).referenceLayout === "combined";
     const hasSheet = refs.some((ref) => path21.dirname(path21.resolve(context2.episode, text3(ref.imagePath))) === folder && /^sheet-[a-f0-9]{64}\.png$/.test(path21.basename(text3(ref.imagePath))));
     const files3 = combined || hasSheet ? canonicalReferences(dir, text3(context2.shot.id), [text3(character.id)], "video", { combined, shot: combined ? void 0 : context2.shot }).map((ref) => ref.path) : Object.values(paths3);
-    ownedPaths = files3.map((file3) => realpathSync7(path21.resolve(dir, file3)));
-  } else ownedPaths = Array.isArray(owned) ? owned.map((value2) => realpathSync7(path21.resolve(context2.episode, "storyboard", String(value2)))) : [];
+    ownedPaths = files3.map((file3) => realpathSync8(path21.resolve(dir, file3)));
+  } else ownedPaths = Array.isArray(owned) ? owned.map((value2) => realpathSync8(path21.resolve(context2.episode, "storyboard", String(value2)))) : [];
   let subject2 = 0, index = -1, slot2 = 0;
   refs.forEach((ref, i2) => {
     if (ref.background) return;
     subject2 += 1;
     const file3 = text3(ref.imagePath);
-    if (index < 0 && file3 && ownedPaths.includes(realpathSync7(path21.resolve(context2.episode, file3)))) {
+    if (index < 0 && file3 && ownedPaths.includes(realpathSync8(path21.resolve(context2.episode, file3)))) {
       index = i2;
       slot2 = subject2;
     }
@@ -142381,7 +144006,7 @@ function msrSubject(character, refs, context2) {
 }
 function sampleSeconds(file3) {
   try {
-    const seconds2 = Number(execFileSync15("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file3], { encoding: "utf8", timeout: 15e3 }));
+    const seconds2 = Number(execFileSync16("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file3], { encoding: "utf8", timeout: 15e3 }));
     return Number.isFinite(seconds2) ? seconds2 : void 0;
   } catch {
     return void 0;
@@ -142403,6 +144028,7 @@ function prepareVideoVoice(tool2, input2, context2) {
     throw new Error("msr_speech_route: split physical dialogue and inner thoughts into separate shots");
   const msr = tool2 === "astra_genai_msr" || pinnedMsr;
   const vendor = VENDOR_REFERENCE_TOOLS.includes(tool2);
+  const museVoice = tool2 === "muse_reference" || tool2 === "muse_extend";
   if (msr) {
     if (object5(context2.shot.visual).video && object5(object5(context2.shot.visual).video).voice !== void 0)
       throw new Error("visual.video.voice is retired: MSR uses the speaker's voice sample when one is pinned");
@@ -142413,26 +144039,26 @@ function prepareVideoVoice(tool2, input2, context2) {
   const visual = object5(context2.shot.visual);
   const seedanceDialogue = tool2 === "seedance_reference" && lines.some((line) => ["on_screen", "off_screen"].includes(String(line.delivery)));
   const nativeSlot = seedanceDialogue || Boolean(visual.clip) || context2.shot.type === "broll";
-  const audible = msr || (tool2 !== "astra_genai_desktop_keyframes" || args.audio === true) && (tool2 === "fasth3_omni_reference" || tool2.startsWith("heygen_") || (tool2.startsWith("astra_") || tool2.startsWith("minimax_") ? args.generateAudio !== false : args.generateAudio === true));
+  const audible = msr || (tool2 !== "astra_genai_desktop_keyframes" || args.audio === true) && (tool2 === "fasth3_omni_reference" || tool2.startsWith("heygen_") || tool2.startsWith("muse_") || (tool2.startsWith("astra_") || tool2.startsWith("minimax_") ? args.generateAudio !== false : args.generateAudio === true));
   const lane = msr ? "reference" : VIDEO_ADAPTERS[tool2]?.voice ?? "none";
   const supplied = lane === "supplied";
   const onScreen = lines.some((line) => line.delivery === "on_screen");
   const sceneDialogue = context2.sceneDirection && lines.some((line) => line.delivery === "on_screen" || line.delivery === "off_screen");
-  const nativeAudioRequested = !supplied && audible && (msr || vendor || nativeSlot || onScreen || Boolean(sceneDialogue));
-  const native = nativeAudioRequested && lines.some((line) => line.delivery !== "voiceover");
+  const nativeAudioRequested = !supplied && audible && (msr || vendor || museVoice || nativeSlot || onScreen || Boolean(sceneDialogue));
+  const native = nativeAudioRequested && (museVoice || lines.some((line) => line.delivery !== "voiceover"));
   if (!context2.modelVoice && lane === "none" && (nativeAudioRequested || onScreen))
-    throw new Error(`voice_lane_required: ${tool2} cannot keep a character's voice. Render this spoken cut with a reference adapter (astra_genai_msr, seedance_reference, fasth3_omni_reference, minimax_reference, heygen_reference) or an audio2video adapter${onScreen ? "" : ", or set generateAudio:false and keep the lines as TTS voiceover"}.`);
+    throw new Error(`voice_lane_required: ${tool2} cannot keep a character's voice. Render this spoken cut with a reference adapter (astra_genai_msr, seedance_reference, fasth3_omni_reference, minimax_reference, heygen_reference, muse_reference, muse_extend) or an audio2video adapter${onScreen ? "" : ", or set generateAudio:false and keep the lines as TTS voiceover"}.`);
   const reference3 = native && lane === "reference";
   const strategy = context2.modelVoice ? "model_generated" : supplied ? "supplied_audio" : reference3 ? "reference_voice" : "external_tts";
   const warnings = [];
   const speakers = [];
   const physicalLines = lines.filter((line) => line.delivery !== "voiceover");
-  const nativeLines = msr || vendor || nativeSlot || sceneDialogue ? physicalLines : physicalLines.filter((line) => line.delivery === "on_screen");
+  const nativeLines = museVoice ? lines : msr || vendor || nativeSlot || sceneDialogue ? physicalLines : physicalLines.filter((line) => line.delivery === "on_screen");
   const ids2 = [...new Set((native ? nativeLines : lines).map((line) => text3(line.speaker) || text3(doc.narratorCharacterId)))];
   const prompt = [];
   const audioOffset = tool2 === "fasth3_omni_reference" && Array.isArray(args.referenceVideoPaths) ? fasth3VideoAudioCount(args.referenceVideoPaths.map((file3) => path21.resolve(context2.episode, String(file3)))) : 0;
-  const audioPaths = Array.isArray(args.referenceAudioPaths) ? args.referenceAudioPaths.map((value2) => realpathSync7(path21.resolve(context2.episode, String(value2)))) : [];
-  const imagePaths = Array.isArray(args.referenceImagePaths) ? args.referenceImagePaths.map((value2) => realpathSync7(path21.resolve(context2.episode, String(value2)))) : [];
+  const audioPaths = Array.isArray(args.referenceAudioPaths) ? args.referenceAudioPaths.map((value2) => realpathSync8(path21.resolve(context2.episode, String(value2)))) : [];
+  const imagePaths = Array.isArray(args.referenceImagePaths) ? args.referenceImagePaths.map((value2) => realpathSync8(path21.resolve(context2.episode, String(value2)))) : [];
   const msrRefs = msr && Array.isArray(args.references) ? args.references.map((ref) => ({ ...object5(ref) })) : [];
   const msrAudio = [];
   const screenBindings = msr ? external_exports.array(speakerBindingSchema).max(2).parse(object5(visual.video).speakerBindings ?? []) : [];
@@ -142496,7 +144122,7 @@ function prepareVideoVoice(tool2, input2, context2) {
         }
         speaker.audioIndex = index + 1 + audioOffset;
         const owned = object5(character.voiceReference).imagePaths;
-        const ownedPaths = Array.isArray(owned) ? owned.map((value2) => realpathSync7(path21.resolve(context2.episode, "storyboard", String(value2)))) : [];
+        const ownedPaths = Array.isArray(owned) ? owned.map((value2) => realpathSync8(path21.resolve(context2.episode, "storyboard", String(value2)))) : [];
         speaker.imageIndices = imagePaths.flatMap((file3, i2) => ownedPaths.includes(file3) ? [i2 + 1] : []);
         if (imagePaths.length && !speaker.imageIndices.length) warnings.push(`${id5}: no explicit image ownership matched the request; add voiceReference.imagePaths to bind this speaker to the correct Image N.`);
         const images = speaker.imageIndices.map((i2) => referenceLabel(tool2, "image", i2, args.model)).join(", ");
@@ -142564,6 +144190,14 @@ function prepareVideoVoice(tool2, input2, context2) {
         const binding2 = [image2 && img(image2), audio && aud(audio), line.delivery === "off_screen" && "off screen", direction].filter(Boolean).join(", ");
         return `<Subject ${subject2}> (${label}${binding2 ? ", " + binding2 : ""}) (S${subject2}) says <d>${languageName ? "[" + languageName + "] " : ""}${words}</d>`;
       }
+      if (museVoice) {
+        if (line.delivery !== "on_screen") {
+          const delivery2 = line.delivery === "off_screen" ? "off screen" : "in voiceover";
+          return `${label} speaks ${delivery2}${audio ? ` with the voice of ${aud(audio)}` : ""} and says, "${text3(line.tts)}". Keep visible mouths closed during this line.`;
+        }
+        const subject2 = image2 ? `${label} from ${img(image2)}` : label;
+        return `${subject2} speaks${audio ? ` with the voice of ${aud(audio)}` : ""} and says, "${text3(line.tts)}"`;
+      }
       if (context2.sceneDirection) {
         const owner2 = context2.sceneDirection.openingPositions.find((p) => p.character === id5);
         const imageSlot = image2 ?? owner2?.images[0];
@@ -142594,10 +144228,16 @@ function prepareVideoVoice(tool2, input2, context2) {
     if (speakers.some((speaker) => speaker.audioIndex)) warnings.push("Reference voice is imitation, not preservation of the original WAV or exact speech timing.");
   } else if (reference3) {
     args.referenceAudioPaths = audioPaths;
-    if (vendor || tool2 === "seedance_reference" || tool2 === "fasth3_omni_reference" || context2.bindSceneTurns) turnScript();
+    if (vendor || museVoice || tool2 === "seedance_reference" || tool2 === "fasth3_omni_reference" || context2.bindSceneTurns) turnScript();
     const mapped = new Set(speakers.map((speaker) => speaker.audioIndex));
     if (audioPaths.some((_, i2) => !mapped.has(i2 + 1 + audioOffset))) warnings.push("Some supplied audio references have no character mapping; retain their existing role (for example music) explicitly in the prompt.");
     if (speakers.some((speaker) => speaker.reference)) {
+      if (museVoice && speakers.length > 1) {
+        warnings.push("Muse Video 2 can blend similar voices (for example same-gender speakers) in one take; verify speaker separation or split one speaker per clip.");
+      }
+      if (museVoice && tool2 === "muse_extend") {
+        warnings.push("When switching speakers on muse_extend, supply an audio-stripped previous video so the prior speaker voice does not bleed into new lines.");
+      }
       if (tool2 === "seedance_reference") prompt.push("Use the delivery written for each turn. Leave out words and intonation from the reference recordings.");
       if (tool2 === "fasth3_omni_reference" && lines.length) {
         prompt.push("Each speaker says each written line once. After the final syllable their lips settle. The rest of the shot contains only the planned action, ambience and effects.");
@@ -142716,7 +144356,7 @@ function compileSceneTimeline(raw, scene, episode, board, coverage2 = sceneCover
     const add = (pin) => {
       if (!untimedH3 && (!Number.isSafeInteger(pin.frame) || pin.frame < startFrame || pin.frame >= endFrame))
         throw new Error("scene_image_timing: " + shotId + " " + pin.path + " at " + pin.frame);
-      const image2 = { ...pin, shotId, path: realpathSync8(path22.resolve(episode, "storyboard", pin.path)) };
+      const image2 = { ...pin, shotId, path: realpathSync9(path22.resolve(episode, "storyboard", pin.path)) };
       if (temporal(image2)) {
         if (occupied.has(pin.frame)) throw new Error("scene_image_conflict: " + shotId + " has two temporal images at frame " + pin.frame);
         occupied.add(pin.frame);
@@ -142764,10 +144404,10 @@ function compileSceneTimeline(raw, scene, episode, board, coverage2 = sceneCover
       if (lines.filter((line) => line.id === cue.lineId).length !== 1)
         throw new Error("scene_dialogue_timing: " + shotId + " needs one spoken line with id " + cue.lineId);
     }
-    const dialogue = lines.filter((line) => line.delivery !== "voiceover").map((line) => {
+    const dialogue = lines.filter((line) => options.nativeAllDeliveries || line.delivery !== "voiceover").map((line) => {
       const frame2 = timeline?.dialogueCues?.find((c) => c.lineId === line.id)?.frame;
       const warnings = [];
-      const nativeVoice = line.delivery !== "voiceover" && (!scene.audio || scene.audio.mode === "mix") && scene.dialogueVoice !== "model_generated";
+      const nativeVoice = (options.nativeAllDeliveries || line.delivery !== "voiceover") && (!scene.audio || scene.audio.mode === "mix") && scene.dialogueVoice !== "model_generated";
       const voice = nativeVoice && currentSceneVoice(board, path22.join(episode, "storyboard"), raw[index], line.speaker, warnings);
       const direction = sceneVoiceDirection(line.acting, line.tts);
       return {
@@ -142804,7 +144444,7 @@ function compileSceneTimeline(raw, scene, episode, board, coverage2 = sceneCover
     const candidates = members.flatMap((member, index) => (member.visual?.guideFrames ?? []).flatMap((frame2, order) => {
       if (!frame2.path || (scene.actionKind || board?.STORY?.actionPolicyVersion) && !frame2.triggers.includes("opening")) return [];
       const file3 = path22.resolve(episode, "storyboard", frame2.path);
-      return statSync20(file3, { throwIfNoEntry: false })?.isFile() ? [{ member, index, order, frame: frame2, relativePath: frame2.path, file: realpathSync8(file3) }] : [];
+      return statSync21(file3, { throwIfNoEntry: false })?.isFile() ? [{ member, index, order, frame: frame2, relativePath: frame2.path, file: realpathSync9(file3) }] : [];
     }));
     const orderedList = options.orderedGuides.adapter !== "higgsfield";
     const occupied = orderedList ? [...projectedReferences(images, shotIds[0]), ...images.filter((image2) => temporal(image2) && image2.role === "start").slice(0, 1)] : images;
@@ -142829,7 +144469,7 @@ function compileSceneTimeline(raw, scene, episode, board, coverage2 = sceneCover
   if (scene.keyframes?.some((pin) => pin.frame <= 0 || pin.frame >= cursor - 1))
     throw new Error("scene_image_timing: scene keyframes must fall between the opening and ending frames");
   const cuts = shots.slice(1).map(({ shotId, startFrame: frame2, transition, transitionCue }, i2) => ({ from: shots[i2].shotId, to: shotId, frame: frame2, transition, ...transitionCue ? { transitionCue } : {} }));
-  const audio = scene.audio && { ...scene.audio.mode ? { mode: scene.audio.mode } : {}, path: realpathSync8(path22.resolve(episode, "storyboard", scene.audio.path)), startFrame: 0, endFrame: cursor, cues: scene.audio.cues ?? [] };
+  const audio = scene.audio && { ...scene.audio.mode ? { mode: scene.audio.mode } : {}, path: realpathSync9(path22.resolve(episode, "storyboard", scene.audio.path)), startFrame: 0, endFrame: cursor, cues: scene.audio.cues ?? [] };
   if (audio?.cues.some((c) => c.frame >= cursor)) throw new Error("scene_audio_timing: cue outside the scene");
   const sourceFrames = seconds2 * fps2;
   const frameCount = untimedH3 ? Math.ceil(sourceFrames - Number.EPSILON * sourceFrames * members.length) : cursor;
@@ -142879,21 +144519,23 @@ function prepareSceneRequest(sceneNo, members, scene, episode, dialogue, options
   const cards = members;
   const authored = cards.flatMap((card) => card.narration ?? []);
   const sharedPicture = [request2.sceneDirection, scene.openingPositions];
-  checkVoiceoverDirection(sharedPicture, authored);
-  const canonical5 = (value2) => value2?.normalize("NFKC").toLowerCase().replace(/[’‘]/gu, "'").replace(/[\p{P}\s]+/gu, "");
-  for (const { dialogue: turns, ...shot } of timeline.shots) {
-    const spoken = new Set(turns?.map((turn) => canonical5(turn.text)));
-    const privateLines = authored.filter((line) => line.delivery === "voiceover" && !spoken.has(canonical5(line.tts)));
-    const picture2 = [
-      shot,
-      turns?.map((turn) => turn.direction),
-      timeline.images.filter((image2) => image2.shotId === shot.shotId),
-      timeline.audio?.cues?.filter((cue) => cue.frame >= shot.startFrame && cue.frame < shot.endFrame)
-    ];
-    checkVoiceoverDirection(picture2, privateLines);
-    const lines = cards.find((card) => card.id === shot.shotId)?.narration ?? [];
-    if (!turns?.length && lines.some((line) => line.voiceoverKind === "inner_thought"))
-      checkVoiceoverDirection([sharedPicture, picture2], lines, true);
+  if (!options.nativeAllDeliveries) {
+    checkVoiceoverDirection(sharedPicture, authored);
+    const canonical5 = (value2) => value2?.normalize("NFKC").toLowerCase().replace(/[’‘]/gu, "'").replace(/[\p{P}\s]+/gu, "");
+    for (const { dialogue: turns, ...shot } of timeline.shots) {
+      const spoken = new Set(turns?.map((turn) => canonical5(turn.text)));
+      const privateLines = authored.filter((line) => line.delivery === "voiceover" && !spoken.has(canonical5(line.tts)));
+      const picture2 = [
+        shot,
+        turns?.map((turn) => turn.direction),
+        timeline.images.filter((image2) => image2.shotId === shot.shotId),
+        timeline.audio?.cues?.filter((cue) => cue.frame >= shot.startFrame && cue.frame < shot.endFrame)
+      ];
+      checkVoiceoverDirection(picture2, privateLines);
+      const lines = cards.find((card) => card.id === shot.shotId)?.narration ?? [];
+      if (!turns?.length && lines.some((line) => line.voiceoverKind === "inner_thought"))
+        checkVoiceoverDirection([sharedPicture, picture2], lines, true);
+    }
   }
   const bindSceneTurns = (prompt2, turns, describeDelivery = true) => {
     if (!prompt2.includes(providerTimeline) || turns.length !== timeline.shots.reduce((n, shot) => n + (shot.dialogue?.length ?? 0), 0))
@@ -143074,12 +144716,12 @@ function mapSceneInputs(request2, tool2, model3, missing = [], resolution3) {
   }
   for (const p of refs) {
     if (request2.sceneMode) continue;
-    if (p.reference?.scope === "shot_guide" && takesOpeningGuide(tool2) && tool2 !== "astra_genai_msr" && (request2.shots.length === 1 || request2.modelPacedCuts)) continue;
+    if (p.reference?.scope === "shot_guide" && (takesOpeningGuide(tool2) || acceptsGuidedReferences(tool2)) && tool2 !== "astra_genai_msr" && (request2.shots.length === 1 || request2.modelPacedCuts)) continue;
     if (request2.shots.length > 1 && !caps.shotScopedReferences && p.reference?.scope !== "scene") {
       missing.push({ input: "reference", shotId: p.shotId, frame: p.frame, path: p.path, role: p.role, reason: "Subject/reference slots apply across the whole generation" });
       continue;
     }
-    if (p.frame === 0 && (assets || takesOpeningGuide(tool2) && (p.strength ?? 1) === 1)) continue;
+    if (p.frame === 0 && (assets || (takesOpeningGuide(tool2) || acceptsGuidedReferences(tool2)) && (p.strength ?? 1) === 1)) continue;
     if (tool2 === "astra_genai_img2video" && model3 === "ltx-2.5-22b-distilled" && p.frame === 0) continue;
     missing.push({ input: "reference", shotId: p.shotId, frame: p.frame, path: p.path, role: p.role, reason: "No compatible subject/reference slot with this frame scope" });
   }
@@ -143123,10 +144765,16 @@ function bindSceneAdapter(request2, tool2, model3, shot, input2, episode, resolu
   const { pins, refs, caps } = mapSceneInputs(request2, tool2, model3, [], resolution3);
   const args = {};
   const sceneSeconds = request2.frameCount / request2.fps;
-  const renderFrames = tool2 === "fasth3_omni_reference" ? fasth3RenderFrames(request2.frameCount) : request2.frameCount;
+  const museSpec = tool2.startsWith("muse_") ? museModelSpec(model3) : void 0;
+  const museRenderSeconds = museSpec ? Math.max(museSpec.durationRange[0], Math.ceil(sceneSeconds - 1e-9)) : void 0;
+  const renderFrames = tool2 === "fasth3_omni_reference" ? fasth3RenderFrames(request2.frameCount) : museRenderSeconds !== void 0 ? museRenderSeconds * request2.fps : request2.frameCount;
   if (tool2 === "astra_genai_msr" || tool2 === "fasth3_omni_reference") args.numFrames = renderFrames;
+  if (museRenderSeconds !== void 0 && input2.durationSeconds === void 0 && input2.requiredSeconds === void 0) {
+    args.durationSeconds = museRenderSeconds;
+  }
   for (const field2 of ["duration", "durationSeconds", "requiredSeconds"]) {
     if (tool2.startsWith("seedance_") && field2 === "durationSeconds" && input2[field2] === -1) continue;
+    if (museRenderSeconds !== void 0 && field2 === "durationSeconds" && input2[field2] === museRenderSeconds) continue;
     if (input2[field2] !== void 0 && input2[field2] !== sceneSeconds)
       throw new Error("scene_video_timing: " + field2 + " differs from the authored scene duration");
   }
@@ -143148,9 +144796,9 @@ function bindSceneAdapter(request2, tool2, model3, shot, input2, episode, resolu
         throw new SceneInputError(tool2, request2, [{ input: "audio", frame: 0, path: request2.audio.path, reason: "The frame count of the complete track must fit the 8k+1 frame grid" }]);
       if (input2.duration === void 0 && input2.audioMaxDuration === void 0) args.numFrames = request2.frameCount;
     }
-    if (input2.audioUri || input2.audioPath && realpathSync8(path22.resolve(episode, String(input2.audioPath))) !== request2.audio.path)
+    if (input2.audioUri || input2.audioPath && realpathSync9(path22.resolve(episode, String(input2.audioPath))) !== request2.audio.path)
       throw new Error("scene_audio_mismatch: use the storyboard scene track");
-    const probe5 = JSON.parse(execFileSync16("ffprobe", [
+    const probe5 = JSON.parse(execFileSync17("ffprobe", [
       "-v",
       "error",
       "-select_streams",
@@ -143482,7 +145130,7 @@ function assertUnscoredPrompt(prompt, lines, reservedSources = []) {
   }
 }
 function h3VoiceSample(root, source3) {
-  const rate2 = execFileSync17("ffprobe", ["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=sample_rate", "-of", "csv=p=0", "file:" + source3.path], { encoding: "utf8", timeout: 15e3 }).trim();
+  const rate2 = execFileSync18("ffprobe", ["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=sample_rate", "-of", "csv=p=0", "file:" + source3.path], { encoding: "utf8", timeout: 15e3 }).trim();
   if (rate2 === "32000") return source3.path;
   const folder = path23.join(root, ".work/video-routing/voices");
   mkdirSync6(folder, { recursive: true });
@@ -143490,7 +145138,7 @@ function h3VoiceSample(root, source3) {
   if (!existsSync25(target)) {
     const tmp = path23.join(folder, randomUUID12() + ".wav");
     try {
-      execFileSync17("ffmpeg", ["-nostdin", "-v", "error", "-i", "file:" + source3.path, "-map", "0:a:0", "-ac", "1", "-ar", "32000", "-c:a", "pcm_s16le", tmp], { timeout: 3e4 });
+      execFileSync18("ffmpeg", ["-nostdin", "-v", "error", "-i", "file:" + source3.path, "-map", "0:a:0", "-ac", "1", "-ar", "32000", "-c:a", "pcm_s16le", tmp], { timeout: 3e4 });
       renameSync6(tmp, target);
     } finally {
       rmSync18(tmp, { force: true });
@@ -143589,7 +145237,7 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
       const shotId = String(cards[i2].id);
       const frame2 = timeline.images.find((pin) => pin.shotId === shotId && pin.role === "start")?.path ?? cards[i2].referenceImage;
       if (typeof frame2 !== "string") throw new Error("shot_image_required: " + shotId);
-      member = { id: line.speaker, images: [{ role: "opening", imagePath: realpathSync9(path23.resolve(dir, frame2)) }] };
+      member = { id: line.speaker, images: [{ role: "opening", imagePath: realpathSync10(path23.resolve(dir, frame2)) }] };
       cast.set(line.speaker, member);
       unseen.add(line.speaker);
     }
@@ -143605,7 +145253,7 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
     const actor3 = resolveCharacterVoice(actors.find((person) => person.id === line.speaker), { board, episode, shot: cards[i2] }, warnings);
     inputs2[voice.path] = voice.sha256;
     member.voicePath = h3VoiceSample(episode, voice);
-    const submittedReference = { path: member.voicePath, sha256: createHash22("sha256").update(readFileSync28(member.voicePath)).digest("hex") };
+    const submittedReference = { path: member.voicePath, sha256: createHash23("sha256").update(readFileSync29(member.voicePath)).digest("hex") };
     voices.set(line.speaker, {
       speaker: line.speaker,
       name: String(actor3.name || line.speaker),
@@ -143636,9 +145284,9 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
     if (i2 !== 0 && i2 !== cards.length - 1) return [];
     const start2 = timeline.images.find((pin) => pin.shotId === shot.shotId && pin.role === "start");
     const guide = cards[i2].referenceImage;
-    const composition2 = typeof guide === "string" ? realpathSync9(path23.resolve(dir, guide)) : void 0;
+    const composition2 = typeof guide === "string" ? realpathSync10(path23.resolve(dir, guide)) : void 0;
     if (start2 && composition2 && start2.path !== composition2) throw new Error("scene_inputs_unsupported: " + shot.shotId + " assigns different start and composition pictures to the same H3 shot.");
-    const imagePath = start2?.path ?? composition2 ?? (i2 === 0 && opening ? realpathSync9(path23.resolve(dir, opening)) : void 0);
+    const imagePath = start2?.path ?? composition2 ?? (i2 === 0 && opening ? realpathSync10(path23.resolve(dir, opening)) : void 0);
     if (!imagePath) throw new Error("shot_image_required: " + shot.shotId);
     return { id: shot.shotId, imagePath, ...start2?.strength === void 0 ? {} : { strength: start2.strength } };
   });
@@ -143673,7 +145321,7 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
   for (const card of cards.slice(1, -1)) {
     const id6 = String(card.id);
     if (!savedPrompt?.includes("{" + id6 + ".image}")) continue;
-    const authored2 = timeline.images.find((pin) => pin.shotId === id6 && pin.role === "start")?.path ?? (typeof card.referenceImage === "string" ? realpathSync9(path23.resolve(dir, card.referenceImage)) : void 0);
+    const authored2 = timeline.images.find((pin) => pin.shotId === id6 && pin.role === "start")?.path ?? (typeof card.referenceImage === "string" ? realpathSync10(path23.resolve(dir, card.referenceImage)) : void 0);
     if (!authored2) throw new Error("shot_image_required: the saved prompt names the opening of " + id6);
     const shot = { id: id6, imagePath: authored2 };
     const existing = [...references.values(), ...guidePictures].find((pic) => pic.imagePath === shot.imagePath);
@@ -143697,7 +145345,7 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
     for (const card of [...middle].sort((a, b) => rank2(a) - rank2(b))) {
       const shotId = String(card.id);
       const start2 = timeline.images.find((pin) => pin.shotId === shotId && pin.role === "start" && !pin.reference);
-      const file3 = start2?.path ?? (typeof card.referenceImage === "string" ? realpathSync9(path23.resolve(dir, card.referenceImage)) : void 0);
+      const file3 = start2?.path ?? (typeof card.referenceImage === "string" ? realpathSync10(path23.resolve(dir, card.referenceImage)) : void 0);
       if (!file3) throw new Error("shot_image_required: " + shotId);
       if (shotGuides.get(shotId)?.some((id7) => references.get(id7)?.imagePath === file3 || guidePictures.some((ref) => ref.id === id7 && ref.imagePath === file3))) continue;
       const existing = [...guidePictures, ...references.values()].find((ref) => ref.imagePath === file3);
@@ -143735,7 +145383,7 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
   if (continuous) picturesByPath.set(first.imagePath, openingGuide);
   const frameFiles = new Map(orderedFrames.flatMap((frame2) => {
     if (!frame2.path || !existsSync25(path23.resolve(dir, frame2.path))) return [];
-    return [[frame2, realpathSync9(path23.resolve(dir, frame2.path))]];
+    return [[frame2, realpathSync10(path23.resolve(dir, frame2.path))]];
   }));
   const identities = load11("../../skills/storyboard/references/guide-frames.js").pictureIdentities([...picturesByPath.keys(), ...frameFiles.values()]);
   const boundPictures = new Map([...picturesByPath].map(([file3, label]) => [identities.get(file3), label]));
@@ -143909,7 +145557,7 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
   for (const [index, card] of cards.entries()) {
     const shotId = timeline.shotIds[index];
     const start2 = timeline.images.find((pin) => pin.shotId === shotId && pin.role === "start");
-    const openingPath = start2?.path ?? (typeof card.referenceImage === "string" ? realpathSync9(path23.resolve(dir, card.referenceImage)) : void 0) ?? shots.find((shot) => shot.id === shotId)?.imagePath;
+    const openingPath = start2?.path ?? (typeof card.referenceImage === "string" ? realpathSync10(path23.resolve(dir, card.referenceImage)) : void 0) ?? shots.find((shot) => shot.id === shotId)?.imagePath;
     if (openingPath) {
       const submitted = picturesByPath.has(openingPath) || [...cast.values()].some((member) => member.images.some((image2) => image2.imagePath === openingPath));
       const reason = shotGuides.has(shotId) ? "This shot uses a different composition reference." : direction.stagedAction && !endpoints ? "All available picture slots are already assigned." : "The storyboard picture was not selected as a video composition reference.";
@@ -144126,8 +145774,8 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
     references: orderedReferences,
     shots: transport,
     fps: timeline.fps,
-    ...direction.sourceVideoPath ? { sourceVideoPath: realpathSync9(path23.resolve(dir, direction.sourceVideoPath)) } : {},
-    ...direction.motionReferencePaths ? { motionReferencePaths: direction.motionReferencePaths.map((file3) => realpathSync9(path23.resolve(dir, file3))) } : {}
+    ...direction.sourceVideoPath ? { sourceVideoPath: realpathSync10(path23.resolve(dir, direction.sourceVideoPath)) } : {},
+    ...direction.motionReferencePaths ? { motionReferencePaths: direction.motionReferencePaths.map((file3) => realpathSync10(path23.resolve(dir, file3))) } : {}
   });
   const labels = sceneLabels(args), modelPrompt = resolveScenePrompt2(args.prompt, labels);
   const payoff = scenePayoff(board, timeline.shotIds);
@@ -144170,19 +145818,19 @@ function composeH3Scene(episode, board, cards, direction, backgroundMusic, optio
 
 // src/video-routing.ts
 import * as fs19 from "node:fs";
-import { execFileSync as execFileSync21 } from "node:child_process";
+import { execFileSync as execFileSync22 } from "node:child_process";
 import path30 from "node:path";
 import { createRequire as createRequire22 } from "node:module";
 import { fileURLToPath as fileURLToPath8 } from "node:url";
-import { createHash as createHash28, randomUUID as randomUUID13 } from "node:crypto";
+import { createHash as createHash29, randomUUID as randomUUID13 } from "node:crypto";
 
 // src/video-pricing.ts
-import { readFileSync as readFileSync29 } from "node:fs";
+import { readFileSync as readFileSync30 } from "node:fs";
 import { fileURLToPath as fileURLToPath6 } from "node:url";
-import { createHash as createHash23 } from "node:crypto";
+import { createHash as createHash24 } from "node:crypto";
 
 // src/usage-ledger.ts
-import { execFileSync as execFileSync18 } from "node:child_process";
+import { execFileSync as execFileSync19 } from "node:child_process";
 import { appendFileSync, existsSync as existsSync26, mkdirSync as mkdirSync7 } from "node:fs";
 import path24 from "node:path";
 var EPISODE_MARKER = path24.join("storyboard", "scenes.js");
@@ -144242,7 +145890,7 @@ function meteredPrice(price, metered) {
 }
 function probeSeconds(file3) {
   try {
-    const out = execFileSync18("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file3], {
+    const out = execFileSync19("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file3], {
       encoding: "utf8",
       timeout: 15e3,
       stdio: ["ignore", "pipe", "ignore"]
@@ -144299,6 +145947,37 @@ function priceOf(tool2, args = {}) {
     };
   if (tool2.startsWith("heygen_"))
     return { key: `heygen.${tool2 === "heygen_reference" ? "reference" : "image"}.${str3(args.resolution, "768p")}`, quantity: num2(args.durationSeconds, 5) };
+  if (tool2.startsWith("muse_")) {
+    const model3 = str3(args.model, MUSE_DEFAULT_MODEL);
+    try {
+      const spec = museModelSpec(model3);
+      const keys4 = musePriceKeys(model3);
+      const outSeconds = tool2 === "muse_audio2video" && args.durationSeconds === void 0 ? (() => {
+        const s2 = probeSeconds(str3(args.audioPath, ""));
+        return s2 === null ? null : Math.max(spec.durationRange[0], Math.ceil(s2));
+      })() : num2(args.durationSeconds, spec.defaultDurationSeconds);
+      if (outSeconds === null) return { key: keys4.output, quantity: null, note: "audio length unreadable" };
+      const videos = [
+        ...Array.isArray(args.referenceVideoPaths) ? args.referenceVideoPaths : [],
+        ...typeof args.sourceVideoPath === "string" ? [args.sourceVideoPath] : []
+      ].filter((v) => typeof v === "string");
+      if (!videos.length && typeof args.previousVideoId !== "string") {
+        return { key: keys4.output, quantity: outSeconds, note: "Meta Muse output seconds" };
+      }
+      if (typeof args.previousVideoId === "string") {
+        return { key: keys4.output, quantity: outSeconds, note: "Meta Muse output seconds; remote previousVideoId input billed separately on settlement" };
+      }
+      let inputSeconds = 0;
+      for (const file3 of videos) {
+        const s2 = probeSeconds(file3);
+        if (s2 === null) return { key: keys4.output, quantity: outSeconds, note: "Meta Muse output seconds; input video duration unreadable" };
+        inputSeconds += s2;
+      }
+      return { key: keys4.output, quantity: +(outSeconds + inputSeconds).toFixed(6), note: `Meta Muse ${outSeconds}s output + ${inputSeconds.toFixed(2)}s input video (same $0.08/s rate)` };
+    } catch {
+      return { key: null, quantity: null, note: `unmapped muse model: ${model3}` };
+    }
+  }
   if (tool2.startsWith("seedance_")) {
     const model3 = str3(args.model, "dreamina-seedance-2-0-260128");
     const resolution3 = str3(args.resolution, "720p");
@@ -144419,7 +146098,7 @@ function isBillableTool(tool2) {
   if (["tts_catalog", "tts_plan", "tts_execute", "tts_status"].includes(tool2)) return false;
   if (["music_catalog", "music_plan", "music_execute", "music_status"].includes(tool2)) return false;
   if (tool2 === "tts_list_voices" || tool2 === "tts_elevenlabs_voices" || tool2 === "music_list_options") return false;
-  return tool2.startsWith("astra_genai_") && !["astra_genai_video_status", "astra_genai_catalog", "astra_genai_jobs", "astra_genai_desktop_status"].includes(tool2) || tool2.startsWith("seedance_") || /^(gemini_image|gemini_omni|veo|ltx_api|ltx_desktop|minimax|heygen)_/.test(tool2) || tool2.startsWith("gpt_image_") || tool2.startsWith("tts_") || tool2.startsWith("sfx_") || tool2.startsWith("music_") || tool2.startsWith("suno_generate") || tool2.startsWith("mlx_") || Boolean(localVideoStrategy(tool2)) || tool2 === "image_local_generate" || tool2.startsWith("ideogram_local_");
+  return tool2.startsWith("astra_genai_") && !["astra_genai_video_status", "astra_genai_catalog", "astra_genai_jobs", "astra_genai_desktop_status"].includes(tool2) || tool2.startsWith("seedance_") || /^(gemini_image|gemini_omni|veo|ltx_api|ltx_desktop|minimax|heygen|muse)_/.test(tool2) || tool2.startsWith("gpt_image_") || tool2.startsWith("tts_") || tool2.startsWith("sfx_") || tool2.startsWith("music_") || tool2.startsWith("suno_generate") || tool2.startsWith("mlx_") || Boolean(localVideoStrategy(tool2)) || tool2 === "image_local_generate" || tool2.startsWith("ideogram_local_");
 }
 
 // src/video-pricing.ts
@@ -144432,11 +146111,20 @@ var TOKEN_RATES = {
   "dreamina-seedance-2-0-mini-260615": [3.5, 2.1]
 };
 var roundUp = (n) => Math.ceil(n * 1e6) / 1e6;
-function quoteVideo(tool2, args) {
-  const prices = readFileSync29(PRICE_FILE, "utf8");
+function priceRateUsd(key) {
+  const prices = readFileSync30(PRICE_FILE, "utf8");
+  const row = prices.split("\n").find((line) => line.startsWith(key + "	"))?.split("	");
+  if (!row || !["official", "derived", "measured"].includes(row[3]) || !Number.isFinite(Number(row[2])))
+    throw new Error("Price unverified; no automatic zero-cost fallback: " + key);
+  return Number(row[2]);
+}
+function quoteVideo(tool2, args, museCtx) {
+  const prices = readFileSync30(PRICE_FILE, "utf8");
   const omni3 = tool2.startsWith("gemini_omni_");
-  const applicable = omni3 ? prices : prices.replace(/^(?:image\.gemini-|omni\.1\.2-flash\.)[^\n]*\n/gm, "");
-  const revision2 = createHash23("sha256").update(applicable + JSON.stringify(TOKEN_RATES)).digest("hex");
+  const muse3 = tool2.startsWith("muse_");
+  let applicable = omni3 ? prices : prices.replace(/^(?:image\.gemini-|omni\.1\.2-flash\.)[^\n]*\n/gm, "");
+  if (!muse3) applicable = applicable.replace(/^muse\.[^\n]*\n/gm, "");
+  const revision2 = createHash24("sha256").update(applicable + JSON.stringify(TOKEN_RATES)).digest("hex");
   if (tool2 === "higgsfield_scene" || tool2.startsWith("astra_genai_")) {
     if (typeof args.reserveUsd !== "number" || !Number.isFinite(args.reserveUsd) || args.reserveUsd < 0)
       throw new Error("genai_quote_required: supply an explicit reserveUsd; no published gateway price is assumed");
@@ -144461,6 +146149,29 @@ function quoteVideo(tool2, args) {
       tokenRate,
       revision: revision2,
       basis: "BytePlus token rates checked 2026-11-22; padded pixel estimate and maximum reference duration; settle completion_tokens"
+    };
+  }
+  if (muse3) {
+    const rate3 = (key) => {
+      const row2 = prices.split("\n").find((line) => line.startsWith(key + "	"))?.split("	");
+      if (!row2 || !["official", "derived", "measured"].includes(row2[3]) || !Number.isFinite(Number(row2[2])))
+        throw new Error("Price unverified; no automatic zero-cost fallback");
+      return { usd: Number(row2[2]), grade: row2[3], note: row2[4] };
+    };
+    const prepared = prepareMuseRequest(tool2, args, museCtx);
+    const outRate = rate3(prepared.billingInputs.outputPriceKey);
+    const inRate = rate3(prepared.billingInputs.inputPriceKey);
+    const outUsd = prepared.billingInputs.outputSeconds * outRate.usd;
+    const inReserved = prepared.billingInputs.reservedInputVideoSeconds * inRate.usd;
+    const inMeasured = prepared.billingInputs.measuredInputVideoSeconds !== null ? prepared.billingInputs.measuredInputVideoSeconds * inRate.usd : inReserved;
+    const estimatedUsd2 = roundUp(Math.round((outUsd + inMeasured) * 1e9) / 1e9);
+    const reserveUsd = roundUp(Math.round((outUsd + inReserved) * 1e9) / 1e9);
+    const inputNote = prepared.billingInputs.reservedInputVideoSeconds > 0 ? `; input video ${prepared.billingInputs.measuredInputVideoSeconds === null ? "conservative ceiling " : ""}${prepared.billingInputs.reservedInputVideoSeconds} s \xD7 $${inRate.usd}/s` : "";
+    return {
+      estimatedUsd: estimatedUsd2,
+      reserveUsd,
+      revision: revision2,
+      basis: `${prepared.billingInputs.outputPriceKey}; ${outRate.grade}; ${prepared.billingInputs.outputSeconds} s \xD7 $${outRate.usd}/s${inputNote}`
     };
   }
   const price = priceOf(tool2, args);
@@ -144513,19 +146224,22 @@ function historicalSpend(episode) {
   for (const line of fs16.readFileSync(events, "utf8").split("\n").filter(Boolean)) {
     const event = JSON.parse(line);
     if (["astra_genai_text2img", "astra_genai_edit", "astra_genai_image_generate", "astra_genai_image_edit", "astra_genai_catalog", "astra_genai_jobs", "astra_genai_desktop_status"].includes(event.tool)) continue;
-    if (!/^(gemini_omni_|veo_|seedance_|omni_|mlx_video|ltx_video|ltx_api_|ltx_desktop_|minimax_|heygen_|fasth3_omni_|astra_)/.test(event.tool || "")) continue;
-    const price = prices.get(event.key);
-    if (typeof event.quantity !== "number" || !Number.isFinite(event.quantity) || event.quantity < 0 || price === void 0 || !Number.isFinite(price))
-      throw new Error("Historical video spend is unknown; reconcile before new spending");
-    total += price * event.quantity;
-    quantities.set(event.key, (quantities.get(event.key) ?? 0) + event.quantity);
+    if (!/^(gemini_omni_|veo_|seedance_|omni_|mlx_video|ltx_video|ltx_api_|ltx_desktop_|minimax_|heygen_|muse_|fasth3_omni_|astra_)/.test(event.tool || "")) continue;
+    const components = Array.isArray(event.components) && event.components.length ? event.components : [{ key: event.key, quantity: event.quantity }];
+    for (const part of components) {
+      const price = prices.get(part.key);
+      if (typeof part.quantity !== "number" || !Number.isFinite(part.quantity) || part.quantity < 0 || price === void 0 || !Number.isFinite(price))
+        throw new Error("Historical video spend is unknown; reconcile before new spending");
+      total += price * part.quantity;
+      quantities.set(part.key, (quantities.get(part.key) ?? 0) + part.quantity);
+    }
   }
   if (fs16.existsSync(tally)) {
     const tallied = /* @__PURE__ */ new Map();
     for (const line of fs16.readFileSync(tally, "utf8").split("\n")) {
       if (!line.trim() || line.trimStart().startsWith("#")) continue;
       const [key, quantity] = line.split("	");
-      if (!/^(veo\.|seedance\.|omni\.|video\.)/.test(key)) continue;
+      if (!/^(veo\.|seedance\.|omni\.|muse\.|video\.)/.test(key)) continue;
       const amount = Number(quantity);
       if (!quantity?.trim() || !Number.isFinite(amount) || amount < 0) throw new Error("Invalid historical video tally");
       tallied.set(key, (tallied.get(key) ?? 0) + amount);
@@ -144597,7 +146311,7 @@ function videoTransaction(episode, update, openingSpendUsd) {
 // src/seedance-bindings.ts
 import fs17 from "node:fs";
 import path26 from "node:path";
-import { createHash as createHash24 } from "node:crypto";
+import { createHash as createHash25 } from "node:crypto";
 async function checkRegisteredBindings(bindings) {
   for (const binding of bindings ?? []) {
     if (!binding.asset) continue;
@@ -144671,7 +146385,7 @@ function seedanceBindings(episode, members, args, inputs2, images = [], voice, s
           media: "Video",
           slot: videoOffset + index + 1,
           taskId: face2.taskId,
-          reviewSha256: createHash24("sha256").update(bytes).digest("hex")
+          reviewSha256: createHash25("sha256").update(bytes).digest("hex")
         });
       }
     }
@@ -144724,8 +146438,8 @@ function seedanceBindings(episode, members, args, inputs2, images = [], voice, s
 }
 
 // src/camera-guide.ts
-import { execFileSync as execFileSync19 } from "node:child_process";
-import { createHash as createHash25 } from "node:crypto";
+import { execFileSync as execFileSync20 } from "node:child_process";
+import { createHash as createHash26 } from "node:crypto";
 import fs18 from "node:fs";
 import { createRequire as createRequire19 } from "node:module";
 import path27 from "node:path";
@@ -144752,12 +146466,12 @@ function deriveCameraGuide(storyboard, card, move, picture2) {
   const width = even2(meta.width / factor, meta.width), height = even2(meta.height / factor, meta.height);
   const x2 = Math.round(Math.min(Math.max(cx * meta.width - width / 2, 0), meta.width - width));
   const y = Math.round(Math.min(Math.max(cy * meta.height - height / 2, 0), meta.height - height));
-  const key = createHash25("sha256").update(JSON.stringify([meta.sha256, width, height, x2, y])).digest("hex").slice(0, 16);
+  const key = createHash26("sha256").update(JSON.stringify([meta.sha256, width, height, x2, y])).digest("hex").slice(0, 16);
   const relative6 = "images/camera-guides/" + String(card.id) + "-" + key + ".png", file3 = path27.resolve(storyboard, relative6);
   if (!fs18.existsSync(file3)) {
     fs18.mkdirSync(path27.dirname(file3), { recursive: true });
     const temporary = file3 + "." + process.pid + ".tmp.png";
-    execFileSync19("ffmpeg", [
+    execFileSync20("ffmpeg", [
       "-v",
       "error",
       "-y",
@@ -144847,7 +146561,7 @@ function withMicroGuides(context2, episode, framePair = false) {
 
 // src/higgsfield-scene.ts
 import { createRequire as createRequire20 } from "node:module";
-import { realpathSync as realpathSync10 } from "node:fs";
+import { realpathSync as realpathSync11 } from "node:fs";
 import path28 from "node:path";
 var load13 = createRequire20(import.meta.url);
 function unsupportedPin(shot, role2, frame2) {
@@ -144957,7 +146671,7 @@ function composeHiggsfieldScene(episode, board, cards, direction, options) {
     ])
   ];
   for (const [i2, file3] of motions.entries()) {
-    const label = labelFor("video_references", realpathSync10(path28.resolve(episode, "storyboard", file3)));
+    const label = labelFor("video_references", realpathSync11(path28.resolve(episode, "storyboard", file3)));
     name2("motion" + (i2 + 1) + ".motion", label);
     name2("motion" + (i2 + 1) + ".video", label);
     descriptions2.add(label + " guides motion.");
@@ -145006,7 +146720,7 @@ function composeHiggsfieldScene(episode, board, cards, direction, options) {
   }
   const soundRefs = [...new Set(cardMedia.flatMap((m2) => m2.referenceAudioPaths ?? []))];
   for (const [i2, file3] of soundRefs.entries()) {
-    const label = labelFor("audio_references", realpathSync10(path28.resolve(episode, "storyboard", file3)));
+    const label = labelFor("audio_references", realpathSync11(path28.resolve(episode, "storyboard", file3)));
     name2("sound" + (i2 + 1) + ".soundtrack", label);
     name2("sound" + (i2 + 1) + ".audio", label);
     descriptions2.add(label + " guides the scene sound.");
@@ -145132,9 +146846,9 @@ function composeHiggsfieldScene(episode, board, cards, direction, options) {
 }
 
 // src/higgsfield-video.ts
-import { execFileSync as execFileSync20 } from "node:child_process";
-import { createHash as createHash26 } from "node:crypto";
-import { readFileSync as readFileSync31, statSync as statSync22 } from "node:fs";
+import { execFileSync as execFileSync21 } from "node:child_process";
+import { createHash as createHash27 } from "node:crypto";
+import { readFileSync as readFileSync32, statSync as statSync23 } from "node:fs";
 import path29 from "node:path";
 var route = "/v1/higgsfield/quotes";
 var types3 = {
@@ -145156,12 +146870,12 @@ async function quoteHiggsfield(key, args, inputs2) {
   const medias = [];
   for (const { role: role2, sourcePath } of args.medias) {
     const mime = types3[path29.extname(sourcePath).toLowerCase()];
-    if (!mime || statSync22(sourcePath).size > 32 * 1024 * 1024)
+    if (!mime || statSync23(sourcePath).size > 32 * 1024 * 1024)
       throw new Error(
         "Higgsfield gateway upload requires PNG, JPEG, WAV, M4A, MP3, OGG or MP4 up to 32 MiB: " + sourcePath
       );
-    const bytes = readFileSync31(sourcePath);
-    const sha2563 = createHash26("sha256").update(bytes).digest("hex");
+    const bytes = readFileSync32(sourcePath);
+    const sha2563 = createHash27("sha256").update(bytes).digest("hex");
     if (sha2563 !== inputs2[sourcePath]) throw new Error("video_plan_stale: reference changed during upload");
     const uri = genaiUploadable(bytes, mime) && await uploadGenaiFile(bytes, mime);
     if (!uri) throw new Error("Higgsfield reference upload unavailable: " + path29.basename(sourcePath));
@@ -145204,7 +146918,7 @@ async function verifyHiggsfieldOutput(file3, args) {
   await verifySeedanceVideo(file3);
   const facts = await probeVideo(file3);
   const [w, h2] = args.aspectRatio.split(":").map(Number);
-  const audio = execFileSync20(
+  const audio = execFileSync21(
     "ffprobe",
     [
       "-v",
@@ -145260,7 +146974,7 @@ async function saveHiggsfieldOutput(receipt, args, expectedSha256) {
     target,
     receipt.job_id,
     async (file3) => {
-      sha2563 = createHash26("sha256").update(readFileSync31(file3)).digest("hex");
+      sha2563 = createHash27("sha256").update(readFileSync32(file3)).digest("hex");
       if (expectedSha256 && sha2563 !== expectedSha256)
         throw new Error("Higgsfield recovery returned different bytes for the original job");
       native = await verifyHiggsfieldOutput(file3, args);
@@ -145306,10 +147020,10 @@ async function executeHiggsfield(quote, args) {
 }
 
 // src/flow-inputs.ts
-import { createHash as createHash27 } from "node:crypto";
-import { closeSync as closeSync5, constants as constants6, fstatSync, openSync as openSync5, readFileSync as readFileSync32, readdirSync as readdirSync3, realpathSync as realpathSync11 } from "node:fs";
+import { createHash as createHash28 } from "node:crypto";
+import { closeSync as closeSync5, constants as constants6, fstatSync, openSync as openSync5, readFileSync as readFileSync33, readdirSync as readdirSync3, realpathSync as realpathSync12 } from "node:fs";
 import { createRequire as createRequire21 } from "node:module";
-import { basename as basename10, dirname as dirname10, join as join18, relative, resolve as resolve10, sep as sep2 } from "node:path";
+import { basename as basename11, dirname as dirname10, join as join18, relative, resolve as resolve10, sep as sep2 } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 var load14 = createRequire21(import.meta.url);
 var object6 = (value2) => value2 && typeof value2 === "object" && !Array.isArray(value2) ? value2 : {};
@@ -145317,17 +147031,17 @@ var list = (value2) => Array.isArray(value2) ? value2 : [];
 var word2 = (value2) => typeof value2 === "string" ? value2.trim() : "";
 var ids = (value2) => (typeof value2 === "string" ? [value2] : list(value2)).map(word2).filter(Boolean);
 var entries = (source3) => Array.isArray(source3) ? source3.map(object6) : Object.entries(object6(source3)).map(([id5, row]) => ({ ...object6(row), id: id5 }));
-var hash3 = (bytes) => createHash27("sha256").update(bytes).digest("hex");
+var hash3 = (bytes) => createHash28("sha256").update(bytes).digest("hex");
 var MAX_BYTES = 64 * 1024 * 1024;
 function localSources(episode) {
-  const base3 = realpathSync11.native(episode);
+  const base3 = realpathSync12.native(episode);
   const parent = dirname10(base3);
-  if (basename10(parent) !== "episodes") throw new Error("flow_channel_required: use a channel episodes directory");
+  if (basename11(parent) !== "episodes") throw new Error("flow_channel_required: use a channel episodes directory");
   const channel = dirname10(parent), directory4 = join18(base3, "storyboard");
   const seen = /* @__PURE__ */ new Map();
   function locate2(file3, from = directory4) {
     if (!file3 || /^(?:[a-z]+:|\/\/)/i.test(file3)) throw new Error("source_path_invalid");
-    const path48 = realpathSync11.native(resolve10(from, file3));
+    const path48 = realpathSync12.native(resolve10(from, file3));
     if (!path48.startsWith(channel + sep2)) throw new Error("source_outside_channel");
     return path48;
   }
@@ -145336,7 +147050,7 @@ function localSources(episode) {
     try {
       const stat5 = fstatSync(fd);
       if (!stat5.isFile() || !stat5.size || stat5.size > MAX_BYTES) throw new Error("source_size_or_type");
-      return readFileSync32(fd);
+      return readFileSync33(fd);
     } finally {
       closeSync5(fd);
     }
@@ -145910,7 +147624,7 @@ function stable3(value2) {
   if (value2 && typeof value2 === "object") return Object.fromEntries(Object.entries(value2).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => [k, stable3(v)]));
   return value2;
 }
-var hash4 = (value2) => createHash28("sha256").update(JSON.stringify(stable3(value2))).digest("hex");
+var hash4 = (value2) => createHash29("sha256").update(JSON.stringify(stable3(value2))).digest("hex");
 var idSchema = external_exports.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/);
 var videoPlanSchema = external_exports.object({
   episode: external_exports.string().min(1),
@@ -145964,7 +147678,7 @@ function inputFiles(args, episode, pictures) {
         }
       }
       const image2 = key === "imagePath" ? pictures?.get(absolute) : void 0;
-      files3[absolute] = image2?.sha256 ?? createHash28("sha256").update(bytes).digest("hex");
+      files3[absolute] = image2?.sha256 ?? createHash29("sha256").update(bytes).digest("hex");
       return absolute;
     }
     return value2;
@@ -145979,6 +147693,14 @@ function requireSupportedSelection(selection) {
     throw new Error("model_selection_mismatch: Google Cloud Veo requires the veo engine");
   if (selection.engine === "veo" && !Object.hasOwn(HOSTED_VIDEO_ROUTES.veo_img2video.modelConstraints, selection.model ?? ""))
     throw new Error("video_engine_unsupported: select a current Google Cloud Veo model from video_catalog. Gemini Developer API Veo previews are retired.");
+  if (selection.engine === "muse") {
+    const model3 = selection.model ?? MUSE_DEFAULT_MODEL;
+    if (!Object.hasOwn(MUSE_CONSTRAINTS, model3))
+      throw new Error(`video_engine_unsupported: unknown Meta Muse model "${model3}"; choose a model from video_catalog`);
+    const spec = MUSE_CONSTRAINTS[model3];
+    if (selection.resolution && !spec.resolutions.includes(selection.resolution))
+      throw new Error(`video_engine_unsupported: ${model3} supports resolutions ${spec.resolutions.join(", ")}, not ${selection.resolution}`);
+  }
   const retired = selection.engine !== "host" && !Object.values(VIDEO_ADAPTERS).some((a) => a.engine === selection.engine) || selection.engine === "seedance" && Boolean(selection.model) && !Object.hasOwn(SEEDANCE_MODEL_SPECS, selection.model);
   if (retired) throw new Error(`video_engine_unsupported: ${selection.engine}${selection.model ? " " + selection.model : ""} cannot keep a character's voice and is no longer supported; choose a video model again with project_manage (existing clips stay reusable)`);
 }
@@ -146091,7 +147813,7 @@ function fasth3Files(plan2) {
   const folder = path30.join(plan2.episode, ".work/fasth3", plan2.id);
   return { target, folder, raw: path30.join(folder, "native.mp4"), receipt: path30.join(folder, "delivery.json") };
 }
-var mediaHash = (file3) => createHash28("sha256").update(fs19.readFileSync(file3)).digest("hex");
+var mediaHash = (file3) => createHash29("sha256").update(fs19.readFileSync(file3)).digest("hex");
 function recordVoiceCheck(plan2) {
   const remoteH3 = plan2.tool === "astra_genai_scene" && plan2.selection.model === "minimax-h3";
   const strategy = plan2.voiceContinuity?.strategy ?? (VIDEO_ADAPTERS[plan2.tool]?.voice === "supplied" ? "supplied_audio" : void 0);
@@ -146193,7 +147915,7 @@ function finalizeFasth3(plan2) {
   const scene = plan2.sceneRequest;
   const duration5 = scene.frameCount / scene.fps;
   const inspect2 = (file3, frames2) => {
-    const report = JSON.parse(execFileSync21("ffprobe", [
+    const report = JSON.parse(execFileSync22("ffprobe", [
       "-v",
       "error",
       "-show_entries",
@@ -146212,7 +147934,7 @@ function finalizeFasth3(plan2) {
   const temporary = path30.join(scratch, "delivery.mp4");
   try {
     if (scene.frameCount !== plan2.args.numFrames) {
-      execFileSync21("ffmpeg", [
+      execFileSync22("ffmpeg", [
         "-nostdin",
         "-v",
         "error",
@@ -146307,6 +148029,20 @@ async function checkCompletedMedia(plan2, jobId) {
     }
     return;
   }
+  if (plan2.selection.engine === "muse" && jobId) {
+    const target2 = resolveOutputFile(String(plan2.args.outputPath), String(plan2.args.filename), "video");
+    const job = await videoStatus({ episode: plan2.episode, requestId: plan2.requestId });
+    const result3 = job.result?.content[0];
+    const receipt = result3?.type === "text" ? JSON.parse(result3.text) : void 0;
+    const expectedSha = receipt?.meta?.outputSha256 ?? receipt?.meta?.sha256;
+    if (receipt?.providerId !== jobId || !expectedSha || expectedSha !== mediaHash(target2))
+      throw new Error("video_output_unverified: run video_status with action refresh to recover the existing Meta Muse job");
+    const spec = museModelSpec(String(plan2.args.model ?? MUSE_DEFAULT_MODEL));
+    const expectedSize = plan2.musePrepared?.targetSize ?? spec.sizesByResolution[String(plan2.args.resolution ?? spec.defaultResolution)]?.[String(plan2.args.ratio ?? spec.defaultRatio)] ?? "1280x720";
+    const expectedDuration = plan2.musePrepared?.durationSeconds ?? Number(plan2.args.durationSeconds ?? spec.defaultDurationSeconds);
+    await verifyMuseVideo(target2, { size: expectedSize, durationSeconds: expectedDuration, fps: spec.fps, nativeAudio: spec.nativeAudio });
+    return;
+  }
   const expected = planOutputContract(plan2);
   if (!expected) return;
   const target = resolveOutputFile(String(plan2.args.outputPath), String(plan2.args.filename), "video");
@@ -146382,6 +148118,8 @@ function resolvePlanContext(input2, proposal) {
     throw new Error("model_selection_mismatch: tool does not match selected engine");
   if (input2.tool && input2.operation && input2.tool !== sceneVideoTool(context2.selection, input2.operation))
     throw new Error("Tool and operation disagree");
+  if (input2.tool === "muse_audio2video" || context2.selection.engine === "muse" && (input2.operation === "audio" || context2.speechRoute?.operation === "audio"))
+    throw new Error("muse_audio2video_episode_forbidden: episode speech must use native muse_reference or muse_extend, never supplied audio copying");
   const route2 = context2.speechRoute;
   const sceneTool = sceneRouteTool(context2.selection.engine);
   if (sceneTool) {
@@ -146660,7 +148398,7 @@ function buildFittedPlan(input2, resolved, persist, historical = false) {
 function matchesPicture(value2, file3, digest8) {
   if (value2 === file3) return true;
   if (typeof value2 !== "string" || !value2.startsWith("data:image/") || !value2.includes(";base64,")) return false;
-  return createHash28("sha256").update(Buffer.from(value2.slice(value2.indexOf(",") + 1), "base64")).digest("hex") === digest8;
+  return createHash29("sha256").update(Buffer.from(value2.slice(value2.indexOf(",") + 1), "base64")).digest("hex") === digest8;
 }
 function adapterPictureField(plan2, shotId, index, file3, digest8, opening) {
   const args = plan2.args;
@@ -146999,15 +148737,20 @@ function bindShotCharacters(plan2, context2) {
       if (!detail && !cropped.has(actor3) && (!onCamera.length || !speaksNatively) && !speech.some((line) => line.speaker === actor3 && line.delivery !== "on_screen")) {
         notes.add("Shot " + (index + 1) + " appearance: " + identity + ".");
       }
+      const leadHasRef = (text6, ref) => {
+        if (!ref) return false;
+        const escaped2 = ref.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        return new RegExp(`(?<![\\p{L}\\p{N}_@])${escaped2}(?![\\p{L}\\p{N}_]|\\.\\d)`, "u").test(text6);
+      };
       for (const turn of onCamera) {
         if (!speaksNatively) continue;
         const lead = introductions.get(turn) ?? "";
-        const wrongVoice = slots.find((slot3) => slot3.key.endsWith(".voice") && slot3.key !== voice?.key && lead.includes(wire(slot3)) && (!voice || wire(slot3) !== wire(voice)));
+        const wrongVoice = slots.find((slot3) => slot3.key.endsWith(".voice") && slot3.key !== voice?.key && leadHasRef(lead, wire(slot3)) && (!voice || wire(slot3) !== wire(voice)));
         if (wrongVoice) throw new Error("scene_dialogue_speaker: " + shot + " assigns " + wrongVoice.key + " to " + actor3 + "\u2019s line");
-        const otherFace = slots.find((slot3) => slot3.key.split(".")[0] !== actor3 && slots.some((face2) => /\.(face|sheet)$/.test(face2.key) && face2.label === slot3.label) && lead.includes(wire(slot3)));
-        if (otherFace && (!picture2 || !slots.some((slot3) => slot3.label === picture2.label && lead.includes(wire(slot3)))))
+        const otherFace = slots.find((slot3) => slot3.key.split(".")[0] !== actor3 && slots.some((face2) => /\.(face|sheet)$/.test(face2.key) && face2.label === slot3.label) && leadHasRef(lead, wire(slot3)));
+        if (otherFace && (!picture2 || !slots.some((slot3) => slot3.label === picture2.label && leadHasRef(lead, wire(slot3)))))
           throw new Error("scene_dialogue_speaker: " + shot + " names " + otherFace.key + " beside " + actor3 + "\u2019s line. Identify the speaking face.");
-        if (picture2 && lead.includes(wire(picture2)) && (!voice || lead.includes(wire(voice)))) continue;
+        if (picture2 && leadHasRef(lead, wire(picture2)) && (!voice || leadHasRef(lead, wire(voice)))) continue;
         notes.add("In shot " + (index + 1) + (solo ? ", only " : ", ") + identity + (solo ? " speaks" : " speaks in their own turns") + (voice ? " using " + wire(voice) : "") + ".");
       }
     }
@@ -147604,25 +149347,42 @@ function buildVideoPlan(input2, { context: context2, tool: tool2, sceneTool }, p
     throw new Error("scene_speech_route: an edit task cannot replace scene generation");
   if (context2.selection.engine === "astra-genai" && input2.maxCostUsd !== void 0 && input2.args.reserveUsd === void 0)
     input2 = { ...input2, args: { ...input2.args, reserveUsd: input2.maxCostUsd } };
-  const quoteFor = (tool3, args2) => {
-    const quote2 = quoteVideo(tool3, args2);
+  const quoteFor = (tool3, args2, museCtx2) => {
+    const quote2 = quoteVideo(tool3, args2, museCtx2);
     if (input2.maxCostUsd !== void 0 && quote2.reserveUsd > input2.maxCostUsd)
       throw new Error("video_quote_exceeded: selected adapter requires $" + quote2.reserveUsd + ", request maximum is $" + input2.maxCostUsd);
     return quote2;
   };
   const scene = context2.sceneDirection && sceneVideoDirectionSchema.parse(context2.sceneDirection);
   if (context2.sceneOwnsFrames) {
-    const media2 = ["references", "images", "keyframes", "imagePath", "imageUri", "lastFramePath", "lastFrameUri", "sourceImagePath", "lastImagePath", "firstFramePath", "firstFrameImagePath", "lastFrameImagePath", "referenceImagePaths", "referenceImageUrls", "referenceVideoTaskIds", "referenceVideoUrls", "referenceVideoPaths", "referenceAudioPaths"];
+    const media2 = ["references", "images", "keyframes", "imagePath", "imageUri", "lastFramePath", "lastFrameUri", "sourceImagePath", "lastImagePath", "firstFramePath", "firstFrameImagePath", "lastFrameImagePath", "referenceImagePaths", "referenceImageUrls", "referenceVideoTaskIds", "referenceVideoUrls", "referenceVideoPaths", "referenceAudioPaths", "previousVideoId"];
     const override2 = media2.find((key) => Object.hasOwn(input2.args, key));
     if (override2) throw new Error("scene_image_scope: author " + override2 + " on the storyboard before planning this scene");
   }
-  const take = { ...shotLineage(context2), speechRoute: context2.speechRoute, ...input2.maxCostUsd !== void 0 ? { maxCostUsd: input2.maxCostUsd } : {}, sceneNo: input2.sceneNo, ...input2.part ? { part: input2.part } : {}, shotIds: context2.shotIds, ...scene ? { sceneDurationSeconds: Number(context2.shot.duration) } : {}, ...input2.purpose ? { purpose: input2.purpose } : {}, ...input2.basedOnRequestId ? { basedOnRequestId: input2.basedOnRequestId } : {}, ...input2.changeNote ? { changeNote: input2.changeNote } : {} };
+  const shotContinuation = context2.shot.visual?.video?.continuation;
+  const continuation = scene?.continuation ?? shotContinuation;
+  if (continuation) {
+    if (tool2 !== "muse_extend")
+      throw new Error("scene_inputs_unsupported: continuation requires muse_extend");
+    if (input2.args.sourceVideoPath !== void 0 || input2.args.previousVideoId !== void 0)
+      throw new Error("scene_image_scope: declare continuation once on the storyboard");
+    if ("sourceVideoPath" in continuation && continuation.sourceVideoPath) {
+      const resolved = fs19.realpathSync(path30.resolve(context2.episode, "storyboard", continuation.sourceVideoPath));
+      input2 = { ...input2, args: { ...input2.args, sourceVideoPath: resolved } };
+    } else if ("previousVideoId" in continuation && continuation.previousVideoId) {
+      input2 = { ...input2, args: { ...input2.args, previousVideoId: continuation.previousVideoId } };
+    }
+  }
+  const take = { ...shotLineage(context2), speechRoute: context2.speechRoute, ...continuation ? { continuation } : {}, ...input2.maxCostUsd !== void 0 ? { maxCostUsd: input2.maxCostUsd } : {}, sceneNo: input2.sceneNo, ...input2.part ? { part: input2.part } : {}, shotIds: context2.shotIds, ...scene ? { sceneDurationSeconds: Number(context2.shot.duration) } : {}, ...input2.purpose ? { purpose: input2.purpose } : {}, ...input2.basedOnRequestId ? { basedOnRequestId: input2.basedOnRequestId } : {}, ...input2.changeNote ? { changeNote: input2.changeNote } : {} };
   const { selection } = context2;
+  const maxMotionRefs = tool2.startsWith("muse_") ? museModelSpec(selection.model).maxReferenceVideos : 3;
+  if (scene?.motionReferencePaths && scene.motionReferencePaths.length > maxMotionRefs)
+    throw new Error(`scene_inputs_unsupported: ${tool2} accepts at most ${maxMotionRefs} motion reference videos`);
   const motionReferences = scene?.motionReferencePaths?.map((file3) => {
-    if (tool2 !== "fasth3_omni_reference" && tool2 !== "seedance_reference")
+    if (!["fasth3_omni_reference", "seedance_reference", "muse_reference", "muse_extend"].includes(tool2))
       throw new Error("scene_inputs_unsupported: this operation cannot submit a motion reference video");
     const resolved = fs19.realpathSync(path30.resolve(context2.episode, "storyboard", file3));
-    return { path: resolved, sha256: createHash28("sha256").update(fs19.readFileSync(resolved)).digest("hex") };
+    return { path: resolved, sha256: createHash29("sha256").update(fs19.readFileSync(resolved)).digest("hex") };
   });
   const cast = (context2.sceneMembers ?? [context2.shot]).flatMap(requiredCharacters);
   if (cast.length && (!tool2 || !VIDEO_ADAPTERS[tool2]))
@@ -147667,12 +149427,13 @@ function buildVideoPlan(input2, { context: context2, tool: tool2, sceneTool }, p
   }
   if (tool2 === "astra_genai_msr" && (!lines.length || lines.some((line) => line.delivery === "voiceover")))
     throw new Error("msr_speech_route: silent and voiceover/inner-thought shots use image2video with external timed TTS for voiceover; split mixed deliveries first");
-  if ((scene || sceneTool) && lines.some((l) => l.delivery === "voiceover") && lines.some((l) => l.delivery !== "voiceover"))
+  const museNativeAll = (tool2 === "muse_reference" || tool2 === "muse_extend") && museModelSpec(selection.model).nativeAllDeliveries;
+  if (!museNativeAll && (scene || sceneTool) && lines.some((l) => l.delivery === "voiceover") && lines.some((l) => l.delivery !== "voiceover"))
     throw new Error("scene_video_mixed_delivery: keep voiceover on its external track and separate it from native dialogue");
   if (tool2 && VENDOR_REFERENCE_TOOLS.includes(tool2) && lines.some((line) => line.delivery === "voiceover"))
     throw new Error(`reference_speech_route: ${tool2} cannot bind a voiceover to a visible speaker`);
   const visual = context2.shot.visual;
-  const silentPicture = !lines.some((line) => line.delivery === "on_screen" || line.delivery === "off_screen");
+  const silentPicture = museNativeAll ? lines.length === 0 : !lines.some((line) => line.delivery === "on_screen" || line.delivery === "off_screen");
   const supportsAudioToggle = tool2 === "astra_genai_img2video" || tool2 === "minimax_img2video" || tool2 === "seedance_img2video" && SEEDANCE_MODEL_SPECS[selection.model ?? DEFAULT_SEEDANCE_MODEL]?.audio || Boolean(tool2 && HOSTED_VIDEO_ROUTES[tool2]?.soundtrack);
   const sound = context2.shot.sound;
   const shotNotes = sceneShotNotes(context2.shot);
@@ -147706,8 +149467,8 @@ function buildVideoPlan(input2, { context: context2, tool: tool2, sceneTool }, p
     const audio = line.audio;
     if (mode === "native" || !audio?.path || !audio.sha256) return null;
     const file3 = path30.resolve(context2.episode, "storyboard", audio.path);
-    if (!fs19.existsSync(file3) || createHash28("sha256").update(fs19.readFileSync(file3)).digest("hex") !== audio.sha256) return null;
-    const seconds2 = Number(execFileSync21("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", file3], { encoding: "utf8", timeout: 1e4 }));
+    if (!fs19.existsSync(file3) || createHash29("sha256").update(fs19.readFileSync(file3)).digest("hex") !== audio.sha256) return null;
+    const seconds2 = Number(execFileSync22("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", file3], { encoding: "utf8", timeout: 1e4 }));
     if (!Number.isFinite(seconds2) || seconds2 <= 0) return null;
     performanceInputs[file3] = audio.sha256;
     return seconds2;
@@ -147715,7 +149476,7 @@ function buildVideoPlan(input2, { context: context2, tool: tool2, sceneTool }, p
   const timedSubject = scene && context2.sceneMembers?.some((member) => member.timeline?.images?.some((p) => ["face", "outfit"].includes(p.role)));
   const subjectReferences = Boolean(timedSubject || hasVideoSubjectReferences(shot));
   const imageWithReferences = tool2 === "astra_genai_img2video" && (subjectReferences || hasSubjectInput(input2.args.references));
-  const bindDialogueSeparately = (imageWithReferences || tool2 === "seedance_reference" || tool2 === "fasth3_omni_reference") && !silentPicture && input2.args.generateAudio !== false;
+  const bindDialogueSeparately = (imageWithReferences || tool2 === "seedance_reference" || tool2 === "fasth3_omni_reference" || tool2 === "muse_reference" || tool2 === "muse_extend") && !silentPicture && input2.args.generateAudio !== false;
   const silentSuffix = silentPicture ? `No speech or vocalization. All visible mouths stay closed; ${includeEffects ? "include natural ambience for the location and sound effects from the visible actions." : "perform the planned silent action."}` : "";
   const promptLimit = sceneTool ? genaiScenePromptLimit(String(selection.model)) : tool2 === "astra_genai_msr" || tool2 === "astra_genai_img2video" ? 2e3 : tool2 ? videoPromptLimit(tool2) : void 0;
   const source3 = { action: shotNotes.action, end: shotNotes.end, sound: shotNotes.sound };
@@ -147740,10 +149501,11 @@ function buildVideoPlan(input2, { context: context2, tool: tool2, sceneTool }, p
   if (input2.args.prompt !== void 0 && (scene || input2.args.prompt !== video2?.prompt))
     throw new Error("scene_video_prompt: edit story_scene.videoDirection and the authored dialogue to revise the scene");
   const members = context2.sceneMembers ?? [];
-  const bindTurns = Boolean(bindDialogueSeparately || tool2 === "astra_genai_msr" || tool2 && VENDOR_REFERENCE_TOOLS.includes(tool2));
+  const bindTurns = Boolean(bindDialogueSeparately || tool2 === "astra_genai_msr" || tool2 === "muse_reference" || tool2 === "muse_extend" || tool2 && VENDOR_REFERENCE_TOOLS.includes(tool2));
   const bindOpening = tool2 === "astra_genai_msr" || tool2 === "astra_genai_img2video" && subjectReferences;
-  const guideMode = tool2 && takesOpeningGuide(tool2) && tool2 !== "astra_genai_msr" ? "composition" : tool2 === "astra_genai_img2video" && selection.model === "ltx-2.5-22b-distilled" && members.length === 1 ? "background" : void 0;
-  const guideLimit = tool2 === "seedance_reference" ? SEEDANCE_MODEL_SPECS[selection.model ?? DEFAULT_SEEDANCE_MODEL]?.referenceImages[1] : tool2 === "gemini_omni_reference" ? OMNI_IMAGES : guideMode === "composition" ? 9 : void 0;
+  const guideMode = tool2 && (takesOpeningGuide(tool2) || acceptsGuidedReferences(tool2)) && tool2 !== "astra_genai_msr" ? "composition" : tool2 === "astra_genai_img2video" && selection.model === "ltx-2.5-22b-distilled" && members.length === 1 ? "background" : void 0;
+  const museMaxImages = tool2.startsWith("muse_") ? museModelSpec(selection.model).maxReferenceImages : void 0;
+  const guideLimit = tool2 === "seedance_reference" ? SEEDANCE_MODEL_SPECS[selection.model ?? DEFAULT_SEEDANCE_MODEL]?.referenceImages[1] : tool2 === "gemini_omni_reference" ? OMNI_IMAGES : museMaxImages ?? (guideMode === "composition" ? 9 : void 0);
   const prepared = scene && context2.timed ? prepareSceneRequest(
     context2.sceneNo,
     members,
@@ -147756,12 +149518,13 @@ function buildVideoPlan(input2, { context: context2, tool: tool2, sceneTool }, p
       suffix: silentSuffix,
       guideMode,
       guideLimit,
-      orderedGuides: tool2 === "seedance_reference" && guideLimit ? { adapter: "seedance", limit: guideLimit } : tool2 === "gemini_omni_reference" ? { adapter: "gemini-omni", limit: OMNI_IMAGES } : void 0,
+      orderedGuides: tool2 === "seedance_reference" && guideLimit ? { adapter: "seedance", limit: guideLimit } : tool2 === "gemini_omni_reference" ? { adapter: "gemini-omni", limit: OMNI_IMAGES } : (tool2 === "muse_reference" || tool2 === "muse_extend") && museMaxImages ? { adapter: "muse", limit: museMaxImages } : void 0,
       sceneMode: Boolean(sceneTool),
       fitStep,
+      nativeAllDeliveries: museNativeAll,
       profile: promptProfile,
       cameraWording: microCameraWording(tool2, selection.model),
-      namedReferencesOnly: tool2 === "seedance_reference" || Boolean(tool2 && HOSTED_VIDEO_ROUTES[tool2]?.subjectAssets)
+      namedReferencesOnly: tool2 === "seedance_reference" || tool2 === "muse_reference" || tool2 === "muse_extend" || Boolean(tool2 && HOSTED_VIDEO_ROUTES[tool2]?.subjectAssets)
     },
     (request2) => {
       try {
@@ -147860,6 +149623,8 @@ function buildVideoPlan(input2, { context: context2, tool: tool2, sceneTool }, p
   if (!tool2) throw new Error("Selected deployment has no adapter for this operation");
   let bound = bindSelection(tool2, callArgs, selection);
   if (selection.engine === "seedance" && bound.ratio === void 0 && context2.board.FORMAT === "shorts-9x16" && (tool2 === "seedance_text2video" || tool2 === "seedance_reference" && bound.omniReferenceTaskType === "reference"))
+    bound.ratio = "9:16";
+  if (selection.engine === "muse" && bound.ratio === void 0 && context2.board.FORMAT === "shorts-9x16")
     bound.ratio = "9:16";
   if (["veo", "gemini-omni", LOCAL_DESKTOP_ENGINE].includes(selection.engine) && bound.aspectRatio === void 0 && context2.board.FORMAT === "shorts-9x16") bound.aspectRatio = "9:16";
   const durationPlan = shotVideoTiming(context2, tool2, bound);
@@ -147964,7 +149729,7 @@ function buildVideoPlan(input2, { context: context2, tool: tool2, sceneTool }, p
     for (const key of ["referenceVideoUrls", "referenceVideoTaskIds"]) {
       const files3 = voice.args[key];
       if (Array.isArray(files3)) for (const file3 of files3) {
-        const name2 = key === "referenceVideoTaskIds" ? String(file3) : "clip-" + createHash28("sha256").update(String(file3)).digest("hex").slice(0, 12);
+        const name2 = key === "referenceVideoTaskIds" ? String(file3) : "clip-" + createHash29("sha256").update(String(file3)).digest("hex").slice(0, 12);
         mediaSlots.push({ name: name2, role: "motion", index: ++index2 });
       }
     }
@@ -148049,7 +149814,8 @@ function buildVideoPlan(input2, { context: context2, tool: tool2, sceneTool }, p
   const adaptiveDuration = selection.engine === "seedance" && args.durationSeconds === -1;
   if (sceneRequest && !sceneRequest.audio && !adaptiveDuration) {
     const frames2 = typeof args.numFrames === "number" ? args.numFrames : typeof args.durationSeconds === "number" ? Math.round(args.durationSeconds * sceneRequest.fps) : typeof args.duration === "number" ? Math.round(args.duration * sceneRequest.fps) : void 0;
-    const renderFrames = tool2 === "fasth3_omni_reference" ? fasth3RenderFrames(sceneRequest.frameCount) : sceneTool ? genaiSceneFrames(sceneRequest.frameCount) : sceneRequest.frameCount;
+    const museSpec = tool2.startsWith("muse_") ? museModelSpec(selection.model) : void 0;
+    const renderFrames = tool2 === "fasth3_omni_reference" ? fasth3RenderFrames(sceneRequest.frameCount) : sceneTool ? genaiSceneFrames(sceneRequest.frameCount) : museSpec ? Math.max(museSpec.durationRange[0], Math.ceil(sceneRequest.frameCount / sceneRequest.fps - 1e-9)) * sceneRequest.fps : sceneRequest.frameCount;
     if (frames2 !== void 0 && frames2 !== renderFrames)
       throw new Error("scene_video_timing: adapter ends at frame " + (frames2 - 1) + ", storyboard ends at " + (sceneRequest.frameCount - 1));
   }
@@ -148122,16 +149888,31 @@ function buildVideoPlan(input2, { context: context2, tool: tool2, sceneTool }, p
     if (issue2) throw new Error("image_plan_unsupported: " + issue2);
   }
   for (const binding of images.imageBindings ?? []) inputs2[binding.path] = binding.sha256;
+  const museCtx = selection.engine === "muse" ? { isEpisode: true, resolveReceipt: resolveEpisodeMuseReceipt(context2.episode) } : void 0;
+  let musePrepared;
+  if (selection.engine === "muse") {
+    musePrepared = prepareMuseRequest(planTool, args, museCtx);
+    args.prompt = musePrepared.finalPrompt;
+    args.durationSeconds = musePrepared.durationSeconds;
+    args.ratio = musePrepared.ratio;
+    args.resolution = musePrepared.resolution;
+    for (const entry3 of [...musePrepared.manifest.images, ...musePrepared.manifest.audios, ...musePrepared.manifest.videos]) {
+      inputs2[entry3.path] = entry3.sha256;
+    }
+    if (musePrepared.manifest.previousVideo?.kind === "file") {
+      inputs2[musePrepared.manifest.previousVideo.path] = musePrepared.manifest.previousVideo.sha256;
+    }
+  }
   if (tool2 === "fasth3_omni_reference") buildFasth3Body(fasth3OmniSchema.parse(args));
   if (tool2 === "astra_genai_msr") buildGenaiMsrBody(genaiMsrSchema.parse(args));
   if (tool2 === "astra_genai_audio2video") buildGenaiAudioBody(genaiAudioToVideoSchema.parse(args));
-  HOSTED_VIDEO_ROUTES[tool2]?.preflight(args);
+  if (selection.engine !== "muse") HOSTED_VIDEO_ROUTES[tool2]?.preflight(args);
   if (tool2 === "minimax_img2video") buildMinimaxBody(minimaxImg2VideoSchema.parse(args));
   if (tool2 === "minimax_reference") buildMinimaxBody(minimaxReferenceSchema.parse(args));
   if (tool2 === "heygen_img2video") checkHeygenInputs(heygenImg2VideoSchema.parse(args));
   if (tool2 === "heygen_reference") checkHeygenInputs(heygenReferenceSchema.parse(args));
   if (tool2 === "astra_video_retake" && selection.resolution) {
-    const probe5 = JSON.parse(execFileSync21("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "json", String(args.sourceVideoPath)], { encoding: "utf8", timeout: 15e3 }));
+    const probe5 = JSON.parse(execFileSync22("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "json", String(args.sourceVideoPath)], { encoding: "utf8", timeout: 15e3 }));
     const stream = probe5.streams?.[0];
     if (!stream || `${stream.width}x${stream.height}` !== selection.resolution)
       throw new Error("model_selection_mismatch: retake inherits source dimensions; select the source resolution");
@@ -148156,13 +149937,16 @@ function buildVideoPlan(input2, { context: context2, tool: tool2, sceneTool }, p
       throw new Error("scene_speech_references: bind distinct pinned character voice samples to their speakers in the submitted request");
     verifyDistinctSamples(voices.map((v) => ({ speaker: v.speaker, path: v.reference.path })));
   }
-  const quote = quoteFor(planTool, args);
+  const quote = quoteFor(planTool, args, museCtx);
+  const museRenderedFrames = musePrepared ? musePrepared.durationSeconds * museModelSpec(musePrepared.model).fps : void 0;
+  const museDeliveredFrames = musePrepared && sceneRequest ? sceneRequest.frameCount : void 0;
   const body = {
     ...take,
     ...context2.authoredTurns?.length ? { authoredTurns: context2.authoredTurns } : {},
     ...motionReferences ? { motionReferences } : {},
     ...input2.wholeScene ? { wholeScene: true } : {},
     ...tool2 === "fasth3_omni_reference" && sceneRequest ? { mlxDeployment: { endpoint: mlxServeUrl(), renderFrames: Number(args.numFrames), deliveryFrames: sceneRequest.frameCount } } : {},
+    ...musePrepared ? { musePrepared: { finalPrompt: musePrepared.finalPrompt, promptSha256: musePrepared.promptSha256, targetSize: musePrepared.targetSize, durationSeconds: musePrepared.durationSeconds, billingInputs: musePrepared.billingInputs, manifest: musePrepared.manifest }, ...museRenderedFrames ? { renderedFrames: museRenderedFrames } : {}, ...museDeliveredFrames ? { deliveredFrames: museDeliveredFrames } : {} } : {},
     ...characterBindings ? { characterBindings } : {},
     ...cast.length ? { characterInputs: cast } : {},
     ...sceneRequest ? { sceneRequest: { ...sceneRequest, prompt: sceneTool ? resolveScenePrompt2(String(args.prompt), sceneLabels(genaiSceneSchema.parse(args))) : String(args.prompt) } } : {},
@@ -148174,7 +149958,7 @@ function buildVideoPlan(input2, { context: context2, tool: tool2, sceneTool }, p
     tool: planTool,
     args,
     ...imageBindings ? { imageBindings } : {},
-    sourceArgs: selection.engine === "seedance" || motionReferences ? sourceArgs : input2.args,
+    sourceArgs: selection.engine === "seedance" || motionReferences || continuation ? sourceArgs : input2.args,
     durationPlan,
     ...selection.engine === "veo" ? { providerProject: config.googleCloudProject } : {},
     ...speechFit ? { speechFit } : {},
@@ -148189,9 +149973,10 @@ function buildVideoPlan(input2, { context: context2, tool: tool2, sceneTool }, p
   };
   const guidance = promptGuidance(planTool, selection.model);
   const sent = (field2) => Array.isArray(args[field2]) ? args[field2].length : 0;
+  const museDistinctSubjects = musePrepared ? new Set((imageBindings ?? []).filter((b) => b.submitted && !["background", "location", "composition"].includes(String(b.role ?? "")) && b.id !== "start").map((b) => b.character || b.id || b.path)).size : void 0;
   const advice = referenceAdvice(guidance.recommended, {
     // A person is a cast member the request shows in a picture or a video; a voice alone is not counted as one.
-    ...characterBindings ? { people: new Set(characterBindings.flatMap((binding) => binding.media !== "Audio" && binding.character ? [binding.character] : [])).size } : {},
+    ...characterBindings ? { people: new Set(characterBindings.flatMap((binding) => binding.media !== "Audio" && binding.character ? [binding.character] : [])).size } : museDistinctSubjects !== void 0 ? { people: museDistinctSubjects } : {},
     assets: ["referenceImagePaths", "referenceAudioPaths", "referenceVideoPaths", "referenceVideoTaskIds", "referenceVideoUrls"].reduce((count, field2) => count + sent(field2), 0),
     voices: (voice.voiceContinuity?.speakers ?? []).filter((speaker) => speaker.audioIndex).length,
     voiceSeconds: guidance.recommended?.voiceSeconds ? (voice.voiceContinuity?.speakers ?? []).flatMap((speaker) => {
@@ -148276,7 +150061,7 @@ function approveVideo(raw) {
     const context2 = approvedContext(plan2);
     if (!plan2.speechRoute || hash4(plan2.speechRoute) !== hash4(context2.speechRoute) || plan2.tool !== sceneVideoTool(context2.selection, context2.speechRoute.operation))
       throw new Error("video_plan_stale: the stored operation conflicts with the scene speakers");
-    const changedSceneInput = plan2.sceneNo !== void 0 && Object.entries(plan2.inputs).some(([file3, digest8]) => !fs19.existsSync(file3) || createHash28("sha256").update(fs19.readFileSync(file3)).digest("hex") !== digest8);
+    const changedSceneInput = plan2.sceneNo !== void 0 && Object.entries(plan2.inputs).some(([file3, digest8]) => !fs19.existsSync(file3) || createHash29("sha256").update(fs19.readFileSync(file3)).digest("hex") !== digest8);
     if (context2.revision !== plan2.contextRevision || changedSceneInput)
       throw new Error(`video_plan_stale: shot ${plan2.shotId}'s frames, prompt, lines or settings changed after this plan \u2014 plan it again and show the user the new plan`);
     const visual = context2.shot.visual ?? {};
@@ -148363,6 +150148,94 @@ function requirePlanApproval(plan2) {
   if (plan2.tool === "higgsfield_scene" && !approvals.plans[plan2.id]) throw new Error("video_approval_required: approve this workspace credit quote by planId");
   if (!approvals.auto && !approvals.plans[plan2.id]) throw new Error(`video_approval_required: show the user shot ${plan2.shotId}'s prompt, images and cost, then record their yes with video_approve {planIds:["${plan2.id}"]}, or auto:true once they approve every shot`);
   return approvals.plans[plan2.id];
+}
+function resolveEpisodeMuseReceipt(episode) {
+  return (videoId) => {
+    const stateFile3 = path30.join(episode, ".work/video-routing/state.json");
+    if (!fs19.existsSync(stateFile3)) return null;
+    try {
+      const state = JSON.parse(fs19.readFileSync(stateFile3, "utf8"));
+      for (const job of Object.values(state.jobs ?? {})) {
+        if (job.status !== "completed" || job.providerId !== videoId || !job.tool?.startsWith("muse_")) continue;
+        const textBlock = job.result?.content?.[0];
+        const parsed = textBlock?.type === "text" ? JSON.parse(textBlock.text) : void 0;
+        const meta = parsed?.meta;
+        const durationSeconds = Number(meta?.seconds ?? meta?.durationSeconds);
+        const size2 = typeof meta?.size === "string" ? meta.size : void 0;
+        const model3 = typeof meta?.model === "string" ? meta.model : void 0;
+        const outputSha256 = typeof meta?.outputSha256 === "string" ? meta.outputSha256 : void 0;
+        const projectFingerprint = typeof meta?.projectFingerprint === "string" ? meta.projectFingerprint : void 0;
+        if (!size2 || !model3 || !outputSha256 || !projectFingerprint || !Number.isFinite(durationSeconds)) continue;
+        return {
+          providerId: videoId,
+          engine: "muse",
+          model: model3,
+          projectFingerprint,
+          status: "completed",
+          durationSeconds,
+          size: size2,
+          fps: museModelSpec(model3).fps,
+          receiptDigest: createHash29("sha256").update(JSON.stringify({ providerId: videoId, model: model3, size: size2, durationSeconds, outputSha256, projectFingerprint })).digest("hex")
+        };
+      }
+    } catch {
+    }
+    return null;
+  };
+}
+function resolveAssetMuseReceipt(assetsDir) {
+  return (videoId) => {
+    const dir = path30.join(assetsDir, ".work/asset-requests");
+    if (!fs19.existsSync(dir)) return null;
+    try {
+      for (const name2 of fs19.readdirSync(dir)) {
+        if (!name2.endsWith(".json")) continue;
+        const claim = JSON.parse(fs19.readFileSync(path30.join(dir, name2), "utf8"));
+        if (claim.phase !== "completed" || claim.providerId !== videoId || !String(claim.tool ?? "").startsWith("muse_")) continue;
+        const expected = claim.expectedVerification;
+        const model3 = typeof claim.model === "string" ? claim.model : void 0;
+        const outputSha256 = typeof claim.outputSha256 === "string" ? claim.outputSha256 : void 0;
+        const projectFingerprint = typeof claim.projectFingerprint === "string" ? claim.projectFingerprint : void 0;
+        if (!expected?.size || !expected.durationSeconds || !model3 || !outputSha256 || !projectFingerprint) continue;
+        return {
+          providerId: videoId,
+          engine: "muse",
+          model: model3,
+          projectFingerprint,
+          status: "completed",
+          durationSeconds: expected.durationSeconds,
+          size: expected.size,
+          fps: expected.fps ?? museModelSpec(model3).fps,
+          receiptDigest: createHash29("sha256").update(JSON.stringify({ providerId: videoId, model: model3, size: expected.size, durationSeconds: expected.durationSeconds, outputSha256, projectFingerprint })).digest("hex")
+        };
+      }
+    } catch {
+    }
+    return null;
+  };
+}
+function settleMuseJob(job, billingInputs, meta) {
+  if (!billingInputs) return;
+  const rawSeconds = meta?.seconds ?? meta?.durationSeconds ?? billingInputs.outputSeconds;
+  const outputSeconds = Number(rawSeconds);
+  if (!Number.isInteger(outputSeconds) || outputSeconds <= 0) return;
+  const outRate = priceRateUsd(billingInputs.outputPriceKey);
+  const inRate = priceRateUsd(billingInputs.inputPriceKey);
+  const measuredIn = billingInputs.measuredInputVideoSeconds;
+  if (measuredIn === null) {
+    job.settlementStatus = "pending_input_reconciliation";
+    return;
+  }
+  const components = [
+    { key: billingInputs.outputPriceKey, quantity: outputSeconds, unitUsd: outRate }
+  ];
+  if (measuredIn > 0) {
+    components.push({ key: billingInputs.inputPriceKey, quantity: measuredIn, unitUsd: inRate });
+  }
+  const totalUsd = Math.ceil(Math.round(components.reduce((sum, c) => sum + c.quantity * c.unitUsd, 0) * 1e9) / 1e9 * 1e6) / 1e6;
+  job.billingComponents = components;
+  job.settledUsd = totalUsd;
+  job.settlementStatus = "settled";
 }
 async function executeVideo(raw, dispatch) {
   const request2 = videoExecuteSchema.parse(raw), episode = fs19.realpathSync(request2.episode);
@@ -148454,9 +150327,13 @@ async function executeVideo(raw, dispatch) {
   });
   const startedAt = Date.now();
   let ok = false, seedancePreflightBlocked = false;
+  let museCompletedMeta;
+  let completedProviderId;
+  let completedComponents;
   try {
     const result2 = await videoEvents.run({
       characterBindings: plan2.characterBindings,
+      ...plan2.selection.engine === "muse" ? { museContext: { isEpisode: true, resolveReceipt: resolveEpisodeMuseReceipt(episode) } } : {},
       castVerified: plan2.characterBindings ? () => {
         fs19.rmSync(blockedPlanFile(episode, plan2.requestId), { force: true });
         update({ characterBindings: plan2.characterBindings });
@@ -148465,6 +150342,7 @@ async function executeVideo(raw, dispatch) {
         const job = state.jobs[plan2.requestId];
         job.providerIds = [.../* @__PURE__ */ new Set([...job.providerIds ?? [], providerId])];
         job.providerId = providerId;
+        if (job.acceptedAt === void 0) job.acceptedAt = Date.now();
         job.status = "submitted";
         job.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
       }),
@@ -148493,6 +150371,13 @@ async function executeVideo(raw, dispatch) {
       settle(true, durationError, rejected);
       return rejected;
     }
+    if (plan2.selection.engine === "muse") {
+      try {
+        const first = result2.content?.[0];
+        if (first?.type === "text") museCompletedMeta = JSON.parse(first.text).meta;
+      } catch {
+      }
+    }
     recordVoiceCheck(plan2);
     transact((state) => {
       const job = state.jobs[plan2.requestId];
@@ -148503,6 +150388,9 @@ async function executeVideo(raw, dispatch) {
       job.finishedAt = job.updatedAt;
       if (job.tokens !== void 0 && plan2.quote.tokenRate !== void 0) job.settledUsd = job.tokens * plan2.quote.tokenRate / 1e6;
       if (plan2.selection.engine === "gemini-omni" && typeof result2.usageUsd === "number") job.settledUsd = result2.usageUsd;
+      if (plan2.selection.engine === "muse") settleMuseJob(job, plan2.musePrepared?.billingInputs, museCompletedMeta);
+      completedProviderId = job.providerId;
+      completedComponents = job.billingComponents;
     });
     ok = true;
     return result2;
@@ -148518,9 +150406,239 @@ async function executeVideo(raw, dispatch) {
       ms: Date.now() - startedAt,
       ...price,
       ...seedancePreflightBlocked ? { quantity: 0 } : {},
+      ...completedComponents ? { components: completedComponents } : {},
+      requestId: plan2.requestId,
+      ...completedProviderId ? { providerId: completedProviderId } : {},
       note: "Managed routing estimate; authoritative reservations and provider tokens: .work/video-routing/state.json",
       detail: { requestId: plan2.requestId, planId: plan2.id, reserveUsd: plan2.quote.reserveUsd }
     });
+  }
+}
+var assetContextSchema = external_exports.object({ requestId: idSchema }).strict();
+function assetTargetKey(targetFile) {
+  const dir = canonical3(path30.dirname(targetFile));
+  const normalizedBase = path30.basename(targetFile).normalize("NFC").toLowerCase();
+  return createHash29("sha256").update(path30.join(dir, normalizedBase)).digest("hex");
+}
+function assertNoCaseAliasOnDisk(targetFile) {
+  const dir = path30.dirname(targetFile);
+  if (!fs19.existsSync(dir)) return;
+  const base3 = path30.basename(targetFile);
+  const fold = base3.normalize("NFC").toLowerCase();
+  for (const entry3 of fs19.readdirSync(dir)) {
+    if (entry3.normalize("NFC").toLowerCase() === fold && entry3 !== base3) {
+      throw new Error(`asset_target_conflict: existing file "${entry3}" collides with "${base3}" on case-insensitive filesystems`);
+    }
+  }
+}
+async function dispatchMuseChannelAsset(tool2, rawArgs, selection, assets, output2, dispatch) {
+  const { assetContext, ...rest } = rawArgs;
+  if (assetContext === void 0) {
+    throw new Error("asset_request_id_required: supply assetContext: { requestId } for standalone/channel-asset Meta Muse calls");
+  }
+  const { requestId: requestId3 } = assetContextSchema.parse(assetContext);
+  const bound = { ...bindSelection(tool2, rest, selection), outputPath: output2 };
+  if (typeof bound.filename !== "string" || !bound.filename.trim()) {
+    throw new Error("asset_filename_required: supply an explicit filename for Meta Muse channel assets");
+  }
+  const resolveReceipt = resolveAssetMuseReceipt(assets);
+  const prepared = prepareMuseRequest(tool2, bound, { isEpisode: false, resolveReceipt });
+  bound.prompt = prepared.finalPrompt;
+  bound.durationSeconds = prepared.durationSeconds;
+  bound.ratio = prepared.ratio;
+  bound.resolution = prepared.resolution;
+  const targetFile = resolveOutputFile(output2, String(bound.filename), "video");
+  const targetKey = assetTargetKey(targetFile);
+  const spec = museModelSpec(prepared.model);
+  const argsDigest = hash4({
+    tool: tool2,
+    model: prepared.model,
+    promptSha256: prepared.promptSha256,
+    durationSeconds: prepared.durationSeconds,
+    ratio: prepared.ratio,
+    resolution: prepared.resolution,
+    targetFile,
+    manifest: prepared.manifest
+  });
+  const reqDir = path30.join(assets, ".work/asset-requests");
+  const targetDir = path30.join(assets, ".work/asset-targets");
+  fs19.mkdirSync(reqDir, { recursive: true });
+  fs19.mkdirSync(targetDir, { recursive: true });
+  const reqFile = path30.join(reqDir, requestId3 + ".json");
+  const targetLockFile = path30.join(targetDir, targetKey + ".json");
+  const expectedVerification = {
+    size: prepared.targetSize,
+    durationSeconds: prepared.durationSeconds,
+    fps: spec.fps,
+    promptSha256: prepared.promptSha256,
+    nativeAudio: spec.nativeAudio
+  };
+  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+  const initialClaim = {
+    requestId: requestId3,
+    tool: tool2,
+    model: prepared.model,
+    argsDigest,
+    targetFile,
+    targetKey,
+    expectedVerification,
+    billingInputs: prepared.billingInputs,
+    phase: "submitting",
+    createdAt: nowIso,
+    updatedAt: nowIso
+  };
+  let existingClaim;
+  try {
+    fs19.writeFileSync(reqFile, JSON.stringify(initialClaim, null, 2), { flag: "wx", mode: 384 });
+  } catch (err4) {
+    if (err4.code !== "EEXIST") throw err4;
+    existingClaim = JSON.parse(fs19.readFileSync(reqFile, "utf8"));
+    if (existingClaim.argsDigest !== argsDigest || existingClaim.targetFile !== targetFile) {
+      throw new Error(`asset_request_conflict: requestId "${requestId3}" already belongs to a different request or output target`);
+    }
+    if (existingClaim.phase === "submitting") {
+      throw new Error(`asset_submission_ambiguous: requestId "${requestId3}" has an unresolved submission without providerId; inspect or reconcile before retrying`);
+    }
+    if (existingClaim.phase === "failed") {
+      throw new Error(`video_request_failed: ${existingClaim.evidence || "previous Meta Muse attempt failed"}; use a new requestId`);
+    }
+    if (existingClaim.phase === "completed") {
+      const okFile = fs19.existsSync(targetFile) && existingClaim.outputSha256 && mediaHash(targetFile) === existingClaim.outputSha256;
+      if (okFile) {
+        try {
+          await verifyMuseVideo(targetFile, existingClaim.expectedVerification);
+          if (existingClaim.result) return existingClaim.result;
+        } catch {
+        }
+      }
+      if (!existingClaim.providerId) throw new Error("video_output_unverified: completed channel asset missing providerId");
+      const observed = await pollMuse(existingClaim.providerId, { acceptedAt: existingClaim.acceptedAt, expectedModel: existingClaim.model });
+      if (observed.state !== "done") throw new Error("video_output_unverified: provider cannot re-deliver completed Muse output");
+      const outputRes = await saveVendorOutput(observed, targetFile, existingClaim.providerId, (f3) => verifyMuseVideo(f3, existingClaim.expectedVerification));
+      if (!outputRes.success) throw new Error(outputRes.error);
+      const recoveredResult = { content: [{ type: "text", text: JSON.stringify(outputRes) }] };
+      existingClaim.outputSha256 = mediaHash(targetFile);
+      existingClaim.result = recoveredResult;
+      existingClaim.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+      atomicJson(reqFile, existingClaim);
+      return recoveredResult;
+    }
+    if (existingClaim.phase === "running") {
+      if (!existingClaim.providerId) throw new Error(`asset_submission_ambiguous: running requestId "${requestId3}" is missing providerId`);
+      const observed = await pollMuse(existingClaim.providerId, { acceptedAt: existingClaim.acceptedAt, expectedModel: existingClaim.model });
+      if (observed.state === "running") {
+        throw new Error(`video_request_pending: Meta Muse job ${existingClaim.providerId} is still running; poll via video_status action:refresh`);
+      }
+      if (observed.state === "failed") {
+        existingClaim.phase = "failed";
+        existingClaim.evidence = observed.error;
+        existingClaim.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+        atomicJson(reqFile, existingClaim);
+        throw new Error(`video_request_failed: ${observed.error}`);
+      }
+      const outputRes = await saveVendorOutput(observed, targetFile, existingClaim.providerId, (f3) => verifyMuseVideo(f3, existingClaim.expectedVerification));
+      if (!outputRes.success) throw new Error(outputRes.error);
+      const resumedResult = { content: [{ type: "text", text: JSON.stringify(outputRes) }] };
+      existingClaim.phase = "completed";
+      existingClaim.outputSha256 = mediaHash(targetFile);
+      existingClaim.projectFingerprint = museProjectFingerprint();
+      existingClaim.result = resumedResult;
+      settleMuseJob(existingClaim, existingClaim.billingInputs, observed.meta);
+      existingClaim.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+      atomicJson(reqFile, existingClaim);
+      return resumedResult;
+    }
+  }
+  try {
+    assertNoCaseAliasOnDisk(targetFile);
+    if (fs19.existsSync(targetFile)) {
+      throw new Error(`asset_target_conflict: output target "${path30.basename(targetFile)}" already exists`);
+    }
+    fs19.writeFileSync(targetLockFile, JSON.stringify({ requestId: requestId3, targetFile, targetKey, createdAt: nowIso }, null, 2), { flag: "wx", mode: 384 });
+  } catch (err4) {
+    fs19.rmSync(reqFile, { force: true });
+    if (err4.code === "EEXIST") {
+      throw new Error(`asset_target_conflict: output target "${path30.basename(targetFile)}" (or a case alias) is already owned by another request`);
+    }
+    throw err4;
+  }
+  const logFile = path30.join(assets, ".work/video-requests.jsonl");
+  const startedAt = Date.now();
+  let ok = false;
+  let providerId;
+  try {
+    const result2 = await videoEvents.run({
+      museContext: { isEpisode: false, resolveReceipt },
+      submitted(id5) {
+        providerId = id5;
+        const current2 = JSON.parse(fs19.readFileSync(reqFile, "utf8"));
+        current2.phase = "running";
+        current2.providerId = id5;
+        if (current2.acceptedAt === void 0) current2.acceptedAt = Date.now();
+        current2.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+        atomicJson(reqFile, current2);
+        fs19.mkdirSync(path30.dirname(logFile), { recursive: true });
+        fs19.appendFileSync(logFile, JSON.stringify({
+          ts: current2.updatedAt,
+          kind: "channel_asset_submission",
+          tool: tool2,
+          requestId: requestId3,
+          providerId: id5,
+          outputPath: output2,
+          filename: bound.filename,
+          selection
+        }) + "\n");
+      },
+      usage() {
+      }
+    }, () => dispatch(tool2, bound));
+    ok = !result2.isError;
+    const current = JSON.parse(fs19.readFileSync(reqFile, "utf8"));
+    current.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+    if (result2.isError) {
+      if (result2.terminal === true) {
+        current.phase = "failed";
+        current.evidence = result2.content.map((item) => item.type === "text" ? item.text : "").join("\n").slice(0, 1e3);
+        if (!current.providerId) {
+          current.settledUsd = 0;
+          fs19.rmSync(targetLockFile, { force: true });
+        }
+      }
+      atomicJson(reqFile, current);
+      return result2;
+    }
+    let meta;
+    try {
+      const first = result2.content?.[0];
+      if (first?.type === "text") meta = JSON.parse(first.text).meta;
+    } catch {
+    }
+    current.phase = "completed";
+    if (fs19.existsSync(targetFile)) current.outputSha256 = mediaHash(targetFile);
+    current.projectFingerprint = museProjectFingerprint();
+    current.result = result2;
+    settleMuseJob(current, current.billingInputs, meta);
+    atomicJson(reqFile, current);
+    return result2;
+  } finally {
+    try {
+      fs19.mkdirSync(path30.dirname(logFile), { recursive: true });
+      fs19.appendFileSync(logFile, JSON.stringify({
+        ts: (/* @__PURE__ */ new Date()).toISOString(),
+        kind: "channel_asset",
+        tool: tool2,
+        requestId: requestId3,
+        ok,
+        ms: Date.now() - startedAt,
+        ...priceOf(tool2, bound),
+        outputPath: output2,
+        providerId,
+        selection,
+        source: "workspace_settings"
+      }) + "\n");
+    } catch (error2) {
+      console.error("[social-flow] could not write the channel-asset video record: " + (error2 instanceof Error ? error2.message : String(error2)));
+    }
   }
 }
 async function dispatchChannelAsset(tool2, args, root, output2, dispatch) {
@@ -148528,8 +150646,11 @@ async function dispatchChannelAsset(tool2, args, root, output2, dispatch) {
   const selection = read3.config?.models?.video;
   if (!selection) throw new Error(`project_setup_required: ${read3.status}; save .social-flow/models.json before generating channel assets`);
   requireSupportedSelection(selection);
-  const bound = { ...bindSelection(tool2, args, selection), outputPath: output2 };
   const assets = path30.join(root, ...path30.relative(root, output2).split(path30.sep).slice(0, 3));
+  if (tool2.startsWith("muse_")) {
+    return dispatchMuseChannelAsset(tool2, args, selection, assets, output2, dispatch);
+  }
+  const bound = { ...bindSelection(tool2, args, selection), outputPath: output2 };
   const file3 = path30.join(assets, ".work/video-requests.jsonl");
   let providerId;
   const startedAt = Date.now();
@@ -148664,7 +150785,7 @@ async function videoStatus(raw) {
       if (!review2 || review2.verdict !== "pass") throw new Error("action_playback_required: review the actual candidate muted and with sound before selection.");
       const mediaPath = fs19.realpathSync(path30.resolve(episode, "storyboard", candidate2.clip));
       if (!mediaPath.startsWith(episode + path30.sep) || mediaHash(mediaPath) !== input2.mediaSha256) throw new Error("scene_take_mismatch");
-      const frames2 = Number(execFileSync21("ffprobe", [
+      const frames2 = Number(execFileSync22("ffprobe", [
         "-v",
         "error",
         "-select_streams",
@@ -148702,7 +150823,7 @@ async function videoStatus(raw) {
         const frames2 = candidate2.frameCount;
         if (!frames2 || !Number.isInteger(frames2) || !input2.cutFrame || input2.cutFrame >= frames2 || JSON.stringify(pair.shotIds) !== JSON.stringify(selected.shotIds))
           throw new Error("group_spans: supply the observed first frame of the second shot inside the take");
-        const stream = JSON.parse(execFileSync21("ffprobe", [
+        const stream = JSON.parse(execFileSync22("ffprobe", [
           "-v",
           "error",
           "-select_streams",
@@ -148727,6 +150848,65 @@ async function videoStatus(raw) {
     return { selected };
   }
   const file3 = path30.join(episode, ".work/video-routing/state.json");
+  const assetReqFile = path30.join(episode, ".work/asset-requests", requestId3 + ".json");
+  if (!fs19.existsSync(file3) && fs19.existsSync(assetReqFile)) {
+    const claim = JSON.parse(fs19.readFileSync(assetReqFile, "utf8"));
+    if (input2.action === "reconcile") {
+      if (!input2.evidence || input2.spentUsd === void 0) throw new Error("video_reconciliation_requires_billing_evidence");
+      if (claim.phase === "completed" && claim.settlementStatus === "pending_input_reconciliation") {
+        claim.settledUsd = input2.spentUsd;
+        claim.settlementStatus = "reconciled";
+        claim.evidence = input2.evidence;
+        claim.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+        atomicJson(assetReqFile, claim);
+        return { ...claim, status: "completed" };
+      }
+      if (claim.phase === "completed") throw new Error("video_reconciliation_requires_unknown_terminal_request");
+      if (["submitting", "running"].includes(claim.phase) && input2.executorStopped !== true)
+        throw new Error("video_reconciliation_requires_executor_stopped: confirm the executing process has exited and the provider job is terminal");
+      claim.phase = "failed";
+      claim.settledUsd = input2.spentUsd;
+      claim.evidence = input2.evidence;
+      claim.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+      atomicJson(assetReqFile, claim);
+      return { ...claim, status: "failed" };
+    }
+    if (input2.action === "refresh") {
+      if (claim.phase === "failed") throw new Error("video_request_failed: nothing to recover; plan a new requestId");
+      if (!claim.providerId) return { ...claim, status: claim.phase, recovery: "No provider job ID is recorded. Reconcile with the provider before retrying." };
+      if (claim.phase === "completed") {
+        const okFile = fs19.existsSync(claim.targetFile) && claim.outputSha256 && mediaHash(claim.targetFile) === claim.outputSha256;
+        if (okFile) {
+          try {
+            await verifyMuseVideo(claim.targetFile, claim.expectedVerification);
+            return { ...claim, status: "completed" };
+          } catch {
+          }
+        }
+      }
+      checkVideoEnvironment(claim.tool);
+      const observed = await pollMuse(claim.providerId, { acceptedAt: claim.acceptedAt, expectedModel: claim.model });
+      if (observed.state === "running") return { ...claim, status: "running", providerStatus: "running" };
+      if (observed.state === "failed") {
+        claim.phase = "failed";
+        claim.evidence = observed.error;
+        claim.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+        atomicJson(assetReqFile, claim);
+        return { ...claim, status: "failed" };
+      }
+      const outputRes = await saveVendorOutput(observed, claim.targetFile, claim.providerId, (f3) => verifyMuseVideo(f3, claim.expectedVerification));
+      if (!outputRes.success) return { ...claim, status: claim.phase, recovery: outputRes.error };
+      claim.phase = "completed";
+      claim.outputSha256 = mediaHash(claim.targetFile);
+      claim.projectFingerprint = museProjectFingerprint();
+      claim.result = { content: [{ type: "text", text: JSON.stringify(outputRes) }] };
+      settleMuseJob(claim, claim.billingInputs, observed.meta);
+      claim.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+      atomicJson(assetReqFile, claim);
+      return { ...claim, status: "completed" };
+    }
+    return { ...claim, status: claim.phase };
+  }
   const blocked = blockedPlanFile(episode, requestId3);
   const unsubmitted = () => fs19.existsSync(blocked) ? { requestId: requestId3, status: "blocked", ...JSON.parse(fs19.readFileSync(blocked, "utf8")) } : { requestId: requestId3, status: "not_started" };
   if (!fs19.existsSync(file3)) return unsubmitted();
@@ -148734,6 +150914,10 @@ async function videoStatus(raw) {
     if (!input2.evidence || input2.spentUsd === void 0) throw new Error("video_reconciliation_requires_billing_evidence");
     videoTransaction(episode, (current) => {
       const job2 = Object.hasOwn(current.jobs, requestId3) ? current.jobs[requestId3] : void 0;
+      if (job2 && job2.status === "completed" && job2.settlementStatus === "pending_input_reconciliation") {
+        Object.assign(job2, { settledUsd: input2.spentUsd, settlementStatus: "reconciled", evidence: input2.evidence, updatedAt: (/* @__PURE__ */ new Date()).toISOString() });
+        return;
+      }
       if (!job2 || job2.status === "completed") throw new Error("video_reconciliation_requires_unknown_terminal_request");
       if (["reserved", "submitting", "submitted"].includes(job2.status) && input2.executorStopped !== true)
         throw new Error("video_reconciliation_requires_executor_stopped: confirm the executing process has exited and the provider job is terminal");
@@ -148796,8 +150980,9 @@ async function videoStatus(raw) {
     if (job.status === "failed") throw new Error("video_request_failed: nothing to recover; plan a new requestId");
     const seedance2 = job.tool.startsWith("seedance_");
     const omni3 = job.tool.startsWith("gemini_omni_");
+    const muse3 = job.tool.startsWith("muse_");
     const localH3 = job.tool === "fasth3_omni_reference";
-    if (job.status === "completed" && !seedance2 && !omni3 && !localH3 && job.tool !== "higgsfield_scene" && !["astra_genai_msr", "astra_genai_img2video", "astra_genai_audio2video", "astra_genai_scene"].includes(job.tool)) return job;
+    if (job.status === "completed" && !seedance2 && !omni3 && !muse3 && !localH3 && job.tool !== "higgsfield_scene" && !["astra_genai_msr", "astra_genai_img2video", "astra_genai_audio2video", "astra_genai_scene"].includes(job.tool)) return job;
     const hosted = HOSTED_VIDEO_ROUTES[job.tool];
     if (!hosted && !seedance2 && !localH3 && !job.tool.startsWith("astra_genai_desktop_") && !["astra_genai_text2video", "astra_genai_img2video", "astra_genai_audio2video", "astra_genai_msr", "astra_genai_scene"].includes(job.tool)) throw new Error("video_refresh_unsupported: use provider-specific recovery");
     const plan2 = JSON.parse(fs19.readFileSync(path30.join(episode, ".work/video-routing/plans", job.planId + ".json"), "utf8"));
@@ -148852,7 +151037,7 @@ async function videoStatus(raw) {
       }) }));
     }
     if (job.status === "completed") {
-      if (!seedance2 && !omni3) {
+      if (!seedance2 && !omni3 && !muse3) {
         await checkCompletedMedia(plan2, job.providerId);
         const check3 = recordVoiceCheck(plan2);
         refreshVideoReview(episode);
@@ -148868,7 +151053,7 @@ async function videoStatus(raw) {
           const item = current.jobs[requestId3];
           if (item.status === "completed") {
             item.status = "submission_unknown";
-            item.evidence = "Saved " + (omni3 ? "Gemini Omni" : "Seedance") + " video is missing or unreadable; recover using its provider ID";
+            item.evidence = "Saved " + (omni3 ? "Gemini Omni" : muse3 ? "Meta Muse" : "Seedance") + " video is missing or unreadable; recover using its provider ID";
             delete item.finishedAt;
           }
         });
@@ -148878,7 +151063,7 @@ async function videoStatus(raw) {
     checkVideoEnvironment(plan2.tool);
     if (hosted || seedance2) {
       if (!job.providerId) return { ...job, recovery: "No provider job ID is recorded. Reconcile with the provider before retrying." };
-      const observed = seedance2 ? await pollSeedanceTask(job.providerId) : await hosted.poll(plan2.args, job.providerId);
+      const observed = seedance2 ? await pollSeedanceTask(job.providerId) : await hosted.poll(plan2.args, job.providerId, { acceptedAt: job.acceptedAt });
       if (observed.state === "running") return { ...job, providerStatus: "running" };
       const target = resolveOutputFile(String(plan2.args.outputPath), String(plan2.args.filename), "video");
       if (seedance2) {
@@ -148891,7 +151076,8 @@ async function videoStatus(raw) {
           });
         }
       }
-      const output2 = observed.state === "done" ? await saveVendorOutput(observed, target, job.providerId, seedance2 ? verifySeedanceVideo : omni3 ? verifyOmniVideo : void 0) : null;
+      const verifier = seedance2 ? verifySeedanceVideo : omni3 ? verifyOmniVideo : hosted?.verify ? (file4) => hosted.verify(file4, plan2.args) : void 0;
+      const output2 = observed.state === "done" ? await saveVendorOutput(observed, target, job.providerId, verifier) : null;
       if (output2 && !output2.success) return { ...await videoStatus({ episode, requestId: requestId3 }), recovery: output2.error };
       const durationError = output2 && await adaptiveSeedanceOutputError(plan2);
       if (output2 && !durationError) recordVoiceCheck(plan2);
@@ -148901,6 +151087,8 @@ async function videoStatus(raw) {
         const now = (/* @__PURE__ */ new Date()).toISOString();
         if (plan2.selection.engine === "gemini-omni" && observed.state === "done" && typeof observed.meta?.usageUsd === "number")
           item.settledUsd = observed.meta.usageUsd;
+        if (plan2.selection.engine === "muse" && observed.state === "done")
+          settleMuseJob(item, plan2.musePrepared?.billingInputs, observed.meta);
         Object.assign(item, { updatedAt: now, finishedAt: now }, observed.state === "failed" || durationError ? { status: "failed", evidence: observed.state === "failed" ? observed.error : durationError } : { status: "completed", result: { content: [{ type: "text", text: JSON.stringify(output2) }] } });
       });
       return videoStatus({ episode, requestId: requestId3 });
@@ -149087,7 +151275,7 @@ var workflowSchema = external_exports.object({
   entries: external_exports.array(entrySchema).optional(),
   notApplicable: external_exports.string().optional()
 }).strict();
-var digest3 = (file3) => createHash29("sha256").update(fs20.readFileSync(file3)).digest("hex");
+var digest3 = (file3) => createHash30("sha256").update(fs20.readFileSync(file3)).digest("hex");
 var stateFile = (episode) => path31.join(episode, ".work/production-workflow.json");
 function workflowEpisode(directory4) {
   let dir = canonicalPath(path31.resolve(directory4));
@@ -149106,7 +151294,7 @@ function readState(episode) {
     raw.authoring = {};
   return {
     state: stateSchema.parse({ ...raw, version: 2, completed: raw.completed ?? [] }),
-    hash: source3 === null ? null : createHash29("sha256").update(source3).digest("hex")
+    hash: source3 === null ? null : createHash30("sha256").update(source3).digest("hex")
   };
 }
 var load16 = nodeModule4.createRequire(import.meta.url);
@@ -149116,7 +151304,7 @@ function boardSource2(episode) {
   if (!fs20.existsSync(file3)) return { board: {}, hash: null };
   const source3 = fs20.readFileSync(file3, "utf8");
   const board = shared3("../../skills/_shared/scenes-vm.js").evaluateWindowScript(source3, { filename: file3 });
-  return { board, hash: createHash29("sha256").update(source3).digest("hex") };
+  return { board, hash: createHash30("sha256").update(source3).digest("hex") };
 }
 function authoringStatus(episode, state, board) {
   const { tab, stage: stage3, nextTask, nextRole, validatedRevisions, storyRevision, boardRevision, documentHashes } = shared3("../../skills/_shared/episode-authoring/index.js").episodeAuthoring(path31.join(episode, "storyboard"), board, state.authoring);
@@ -149227,7 +151415,7 @@ function manageWorkflow(raw) {
         const plans = shared3("../../skills/_shared/episode-authoring/synopsis-plan.js");
         const readSource = (name3) => {
           const content = fs20.readFileSync(path31.join(dir, name3), "utf8");
-          if (createHash29("sha256").update(content).digest("hex") !== status.documentHashes[name3]) throw Error("head_moved: reread " + name3);
+          if (createHash30("sha256").update(content).digest("hex") !== status.documentHashes[name3]) throw Error("head_moved: reread " + name3);
           return content;
         };
         const synopsis = plans.savedSynopsis(readSource("synopsis.md"), { archived: name2 !== "story" || saved.story === revision2 });
@@ -149377,13 +151565,13 @@ function requireStoryOutline(episode, existing) {
 
 // src/episode-authoring-tools.ts
 import { spawnSync as spawnSync4 } from "node:child_process";
-import { createHash as createHash32, randomUUID as randomUUID17 } from "node:crypto";
-import { lstatSync as lstatSync3, readFileSync as readFileSync39, realpathSync as realpathSync16, rmSync as rmSync23, writeFileSync as writeFileSync21 } from "node:fs";
+import { createHash as createHash33, randomUUID as randomUUID17 } from "node:crypto";
+import { lstatSync as lstatSync3, readFileSync as readFileSync40, realpathSync as realpathSync17, rmSync as rmSync23, writeFileSync as writeFileSync21 } from "node:fs";
 import * as nodeModule7 from "node:module";
 import { dirname as dirname12, join as join20, relative as relative3, sep as sep3 } from "node:path";
 
 // src/asset-research.ts
-import { statSync as statSync24 } from "node:fs";
+import { statSync as statSync25 } from "node:fs";
 import researchPath from "node:path";
 var money = /\b(?:banknotes?|bank notes?|paper money|dollar bills?|won notes?|coins?|currency|cash|money)\b|지폐|동전|화폐|현금|원권/i;
 var documentLabel = /\b(?:documents?|paperwork|deeds?|handwritten wills?|contracts?|certificates?|diplomas?|receipts?|passports?|id cards?)\b|문서|서류|유언장|계약서|증명서|영수증|신분증|여권|합격증|면허증/i;
@@ -149416,7 +151604,7 @@ function checkedAssetResearch(entry3, boardDir) {
     if (typeof source3.image !== "string" || researchPath.isAbsolute(source3.image)) return missing("a storyboard-relative image path");
     const file3 = researchPath.resolve(boardDir, source3.image);
     try {
-      if (!statSync24(file3).isFile()) throw new Error("not an image file");
+      if (!statSync25(file3).isFile()) throw new Error("not an image file");
       pictures.push({ url: source3.url, file: file3, sha256: verifyImageFile(file3).sha256 });
     } catch {
       return missing("a decodable real reference picture at " + source3.image);
@@ -149995,11 +152183,11 @@ async function refreshGenaiImage(directory4, requestId3) {
 }
 
 // src/storyboard.ts
-import { createHash as createHash30, randomUUID as randomUUID15 } from "node:crypto";
-import { execFileSync as execFileSync22 } from "node:child_process";
-import { existsSync as existsSync32, mkdirSync as mkdirSync13, readFileSync as readFileSync37, renameSync as renameSync7, statSync as statSync26, unlinkSync as unlinkSync5, writeFileSync as writeFileSync19 } from "node:fs";
+import { createHash as createHash31, randomUUID as randomUUID15 } from "node:crypto";
+import { execFileSync as execFileSync23 } from "node:child_process";
+import { existsSync as existsSync32, mkdirSync as mkdirSync13, readFileSync as readFileSync38, renameSync as renameSync7, statSync as statSync27, unlinkSync as unlinkSync5, writeFileSync as writeFileSync19 } from "node:fs";
 import * as nodeModule5 from "node:module";
-import { basename as basename11, dirname as dirname11, join as join19, relative as relative2, resolve as resolve11 } from "node:path";
+import { basename as basename12, dirname as dirname11, join as join19, relative as relative2, resolve as resolve11 } from "node:path";
 import { fileURLToPath as fileURLToPath11 } from "node:url";
 var PLUGIN_ROOT = resolve11(dirname11(fileURLToPath11(import.meta.url)), "..", "..");
 var REFERENCES_DIR = join19(PLUGIN_ROOT, "skills", "storyboard", "references");
@@ -150007,7 +152195,7 @@ var CONTRACT_FILE = join19(REFERENCES_DIR, "structure-contract.js");
 var CHECK_SCENES_FILE = join19(REFERENCES_DIR, "check-scenes.js");
 var CHECK_SCENARIO_FILE = join19(REFERENCES_DIR, "check-scenario.js");
 var runtimeFile = fileURLToPath11(import.meta.url);
-var runtimeModuleSha256 = createHash30("sha256").update(readFileSync37(runtimeFile)).digest("hex");
+var runtimeModuleSha256 = createHash31("sha256").update(readFileSync38(runtimeFile)).digest("hex");
 var runtimeLoadedAt = (/* @__PURE__ */ new Date()).toISOString();
 var loadFromHere2 = nodeModule5.createRequire(import.meta.url);
 var contractCache;
@@ -150441,7 +152629,7 @@ var storyboardReadSchema = external_exports.object({
 function boardReadiness(win, boardDir) {
   let root = boardDir, channel;
   for (; ; ) {
-    if (basename11(root) === "episodes") channel = dirname11(root);
+    if (basename12(root) === "episodes") channel = dirname11(root);
     if (existsSync32(join19(root, ".social-flow/models.json")) || dirname11(root) === root) break;
     root = dirname11(root);
   }
@@ -150459,7 +152647,7 @@ function boardReadiness(win, boardDir) {
   const characters = Array.isArray(entries2) ? entries2 : Object.entries(entries2).map(([id5, c]) => ({ ...c, id: id5 }));
   const assets = characters.flatMap((c) => Object.entries(c.panels ?? {}).map(([slot2, name2]) => {
     const file3 = typeof name2 === "string" && name2.trim() ? resolve11(boardDir, name2) : null;
-    const present = !!file3 && existsSync32(file3) && statSync26(file3).isFile();
+    const present = !!file3 && existsSync32(file3) && statSync27(file3).isFile();
     let decoding = "not_verified";
     if (present) {
       try {
@@ -150739,7 +152927,7 @@ function readStoryboard(args) {
     modulePath: runtimeFile,
     loadedAt: runtimeLoadedAt,
     loadedModuleSha256: runtimeModuleSha256,
-    diskModuleSha256: createHash30("sha256").update(readFileSync37(runtimeFile)).digest("hex"),
+    diskModuleSha256: createHash31("sha256").update(readFileSync38(runtimeFile)).digest("hex"),
     features: ["sceneRenderFindings", "boundaryReview", "sceneCameraPlans", "sceneCameraRanges", "sceneVideoTiming", "videoTiming", "imageFraming", "editImpact", "scenarioContinuity", "guideCoverage"],
     referenceModules: "not_verified; module hashes exclude runtime-loaded skills and their require cache",
     note: "Loaded-module identity, not an install/update action. Compare with the intended build; reconnect after updating."
@@ -150777,7 +152965,7 @@ function readStoryboard(args) {
   result2.videoTiming = (win.SCENES || []).filter((shot) => shot.shot?.render?.mode === "generated_video").map((shot) => {
     if (shot.visual?.reuse) return { shotId: shot.id, status: "reused", note: "Inspect the existing clip; no new generation limit applies." };
     try {
-      if (basename11(file3) !== "scenes.js" || basename11(dirname11(file3)) !== "storyboard") throw new Error("Timing needs the episode storyboard/scenes.js");
+      if (basename12(file3) !== "scenes.js" || basename12(dirname11(file3)) !== "storyboard") throw new Error("Timing needs the episode storyboard/scenes.js");
       return readShotVideoTiming(dirname11(dirname11(file3)), String(shot.id));
     } catch (error2) {
       return { shotId: shot.id, status: "not_verified", reason: error2.message };
@@ -151055,18 +153243,18 @@ var storyboardApplySchema = external_exports.object({
 });
 function timingEpisode(file3) {
   const directory4 = dirname11(file3);
-  return basename11(directory4) === "storyboard" ? dirname11(directory4) : directory4;
+  return basename12(directory4) === "storyboard" ? dirname11(directory4) : directory4;
 }
 function scenesPath(target) {
   const abs = resolve11(target);
-  if (basename11(abs) === "scenes.js") return abs;
+  if (basename12(abs) === "scenes.js") return abs;
   return join19(abs, "scenes.js");
 }
 function readBoard(target, source3) {
   const file3 = scenesPath(target);
   if (!existsSync32(file3)) throw new Error(`no scenes.js at ${file3}`);
-  if (!statSync26(file3).isFile()) throw new Error(`${file3} is not a file`);
-  const src = source3 ?? readFileSync37(file3, "utf8");
+  if (!statSync27(file3).isFile()) throw new Error(`${file3} is not a file`);
+  const src = source3 ?? readFileSync38(file3, "utf8");
   const header = [];
   for (const line of src.split("\n")) {
     if (/^\s*\/\//.test(line)) header.push(line.trim());
@@ -151079,7 +153267,7 @@ function readBoard(target, source3) {
     throw new Error(`failed to evaluate ${file3}: ${e2.message}`);
   }
   if (!Array.isArray(win.SCENES)) throw new Error(`${file3} has no window.SCENES array`);
-  return { file: file3, header, win, sha256: createHash30("sha256").update(src).digest("hex") };
+  return { file: file3, header, win, sha256: createHash31("sha256").update(src).digest("hex") };
 }
 var GLOBAL_ORDER = ["FORMAT", "VOICE", "THEME", "COMPREHENSION", "STORY", "PRODUCTION", "MOTION_POLICY", "MUSIC", "SFX", "STRUCTURE", "SCENES"];
 function serializeBoard(win, header = []) {
@@ -151382,7 +153570,7 @@ function applyPatch(win, patch2, opts = {}) {
       throw new Error("cliche_record: window.CLICHES is written by story_cliche, which checks the episode type and the user's pick \u2014 storyboard_apply globals cannot change it");
     if (k === "STORY" && v && typeof v === "object" && "titlePlan" in v) {
       const plan2 = titlePlanSchema.parse(v.titlePlan);
-      const episodeSlug = basename11(dirname11(dirname11(scenesPath(patch2.path))));
+      const episodeSlug = basename12(dirname11(dirname11(scenesPath(patch2.path))));
       const numbered = /^ep(-l)?(\d+)(?:[-_]|$)/i.exec(episodeSlug);
       if (numbered?.[1]) plan2.episodePrefix ??= "EP-L";
       if (numbered && (Number(numbered[2]) !== plan2.episodeNumber || numbered[1] && plan2.episodePrefix !== "EP-L"))
@@ -151933,20 +154121,20 @@ function applyStoryboard(args, opts = {}) {
   const exists = existsSync32(file3);
   let header = [];
   let win = {};
-  const original = exists ? readFileSync37(file3, "utf8") : "";
+  const original = exists ? readFileSync38(file3, "utf8") : "";
   if (exists) ({ header, win } = readBoard(file3, original));
   else if (!args.set && !opts.outline) throw new Error(`no scenes.js at ${file3} \u2014 a new board is written with \`set\` (structure + shots)`);
   else if (!opts.outline && workflowEpisode(dirname11(file3))) throw new Error("story_order: a new episode board starts with story_sequence \u2192 story_scene \u2192 story_shot");
   else if (!existsSync32(dirname11(file3))) throw new Error(`directory does not exist: ${dirname11(file3)}`);
   const audienceEdit = !!(args.audienceEffects || args.sfxEntries);
-  const originalHash = createHash30("sha256").update(original).digest("hex");
+  const originalHash = createHash31("sha256").update(original).digest("hex");
   if (args.expectedSha256 !== void 0 && args.expectedSha256 !== originalHash)
     throw new Error("head_moved: reread storyboard");
   if (audienceEdit && args.expectedSha256 !== originalHash) throw new Error("head_moved: audience edits require the current expectedSha256");
   if (args.imagePromptDrafts && args.expectedSha256 !== originalHash) throw new Error("head_moved: image prompt drafts require the current expectedSha256");
   const episode = timingEpisode(file3);
   const editing = authoringGuard(episode, win);
-  const episodeBoard = basename11(dirname11(file3)) === "storyboard" && workflowEpisode(dirname11(file3));
+  const episodeBoard = basename12(dirname11(file3)) === "storyboard" && workflowEpisode(dirname11(file3));
   if (!exists && episodeBoard) {
     if (editing.status.nextTask === "story_stages")
       throw new Error("authoring_out_of_order: save the five story properties with story_write before starting an episode board");
@@ -152006,7 +154194,7 @@ function applyStoryboard(args, opts = {}) {
       throw new Error("scene_reference_continuity: write the opening composition, visible bridge, closing composition and story groups on videoDirection.referenceContinuity" + (scene.parts?.length ? " for part A on the scene and for each later part on parts[].videoDirection." : "."));
     if (scene.frames !== void 0 && !scene.frames.start && !members[0]?.timeline?.images?.some((image2) => image2.role === "start")) delete scene.videoOpeningSha256;
     else if (scene.frames?.start && scene.frames.start !== previous?.frames?.start && scene.videoDirection && (!scene.referenceSplitFrom || existsSync32(resolve11(dirname11(file3), scene.frames.start))))
-      scene.videoOpeningSha256 = createHash30("sha256").update(readFileSync37(resolve11(dirname11(file3), scene.frames.start))).digest("hex");
+      scene.videoOpeningSha256 = createHash31("sha256").update(readFileSync38(resolve11(dirname11(file3), scene.frames.start))).digest("hex");
     sceneCasting.sceneCast(scene, members);
     if (scene.speakers?.length || scene.speakerReferences?.length) {
       const { ids: ids2, voiceOnly } = castRegistry(file3, next);
@@ -152039,7 +154227,7 @@ function applyStoryboard(args, opts = {}) {
     for (const { id: id5, source: source3 } of cast) {
       if (!panelIds.includes(id5) || typeof source3 !== "string") continue;
       try {
-        const text6 = readFileSync37(resolve11(dirname11(file3), source3), "utf8");
+        const text6 = readFileSync38(resolve11(dirname11(file3), source3), "utf8");
         const heading = /^#\s+(.+?)\s*$/m.exec(text6)?.[1];
         identities.set(id5, { ...heading ? { name: heading } : {}, character: identityCatalog().identityCharacter(text6, { ready: false }) });
       } catch {
@@ -152137,7 +154325,7 @@ function applyStoryboard(args, opts = {}) {
   const tmp = `${file3}.${process.pid}.${Date.now()}.tmp`;
   try {
     if ((changesProps || audienceEdit || args.globals?.MUSIC) && exists) {
-      if (createHash30("sha256").update(readFileSync37(file3)).digest("hex") !== originalHash) throw new Error("head_moved");
+      if (createHash31("sha256").update(readFileSync38(file3)).digest("hex") !== originalHash) throw new Error("head_moved");
       const history = join19(dirname11(file3), changesProps ? ".prop-history" : audienceEdit ? ".audience-history" : ".music-history");
       mkdirSync13(history, { recursive: true });
       const backup = join19(history, originalHash + ".js");
@@ -152321,7 +154509,7 @@ var emptyStructure = () => ({ version: STRUCTURE_VERSION, sequences: [], scenes:
 function readOutline(path48) {
   const file3 = scenesPath(path48);
   requireReadyProject(dirname11(file3));
-  const { win, sha256: sha2563 } = existsSync32(file3) ? readBoard(file3) : { win: {}, sha256: createHash30("sha256").digest("hex") };
+  const { win, sha256: sha2563 } = existsSync32(file3) ? readBoard(file3) : { win: {}, sha256: createHash31("sha256").digest("hex") };
   return { win, st: win.STRUCTURE ?? emptyStructure(), sha256: sha2563 };
 }
 function writeOutline(path48, sha2563, win, structure, shots, language, opening, hookChange, titlePlan, sceneGlobals, expectedBoardRevision, completingShotImage = false) {
@@ -152331,10 +154519,10 @@ function writeOutline(path48, sha2563, win, structure, shots, language, opening,
   const story = generic && !enrollingArchive ? void 0 : savedStory ?? {};
   const file3 = scenesPath(path48);
   const episode = story ? void 0 : workflowEpisode(dirname11(file3));
-  if (episode && !existsSync32(file3) && basename11(dirname11(episode)) === "episodes") {
+  if (episode && !existsSync32(file3) && basename12(dirname11(episode)) === "episodes") {
     const project2 = requireReadyProject(episode);
     if (dirname11(episode) !== project2.paths.episodes) throw new Error("project_setup_required: choose the project for this episode channel");
-    manageProject({ action: "episode", workspace: project2.workspace, topic: basename11(episode) });
+    manageProject({ action: "episode", workspace: project2.workspace, topic: basename12(episode) });
   }
   const handoff = episode ? episodeHandoff(episode) : void 0;
   const speech = language ?? handoff?.LANGUAGES?.speech;
@@ -152503,7 +154691,7 @@ function raiseShotVideo(args) {
   const { win, sha256: sha2563 } = readOutline(args.path);
   const { raiseToShotVideo } = loadFromHere2(join19(REFERENCES_DIR, "shot-video-raise.js"));
   const jobsFile = join19(timingEpisode(scenesPath(args.path)), ".work/video-routing/state.json");
-  const jobs = existsSync32(jobsFile) ? Object.keys(JSON.parse(readFileSync37(jobsFile, "utf8")).jobs ?? {}).length : 0;
+  const jobs = existsSync32(jobsFile) ? Object.keys(JSON.parse(readFileSync38(jobsFile, "utf8")).jobs ?? {}).length : 0;
   if (jobs) throw new Error("shot_video_raise_unsupported: this episode already has " + jobs + " video job" + (jobs > 1 ? "s" : "") + " planned per scene or part, and their attempts, approvals and selected takes are counted by those calls. Raise a board before its first take.");
   if (args.shotVideoVersion === 2 && win.SCENES?.some((c) => !["outro", "broll"].includes(c.type)))
     throw new Error("shot_video_raise_unsupported: preview existing shots and restage them before switching to version 2.");
@@ -152548,7 +154736,7 @@ function writeStoryScenes(args, requireSceneCast = false) {
     const anchors = scene.frames ?? existing?.frames ?? (scene.speakers !== void 0 ? {} : void 0);
     const opening = anchors?.start ?? first?.timeline?.images?.find((image2) => image2.role === "start")?.path ?? (anchors === void 0 ? first?.visual?.frames?.start : void 0);
     const frame2 = (scene.videoDirection || scene.frames !== void 0 && existing?.videoDirection) && opening ? resolve11(dirname11(scenesPath(args.path)), opening) : void 0;
-    const pin = frame2 ? { videoOpeningSha256: createHash30("sha256").update(readFileSync37(frame2)).digest("hex") } : {};
+    const pin = frame2 ? { videoOpeningSha256: createHash31("sha256").update(readFileSync38(frame2)).digest("hex") } : {};
     const revised = { ...existing, ...scene, timeCue: scene.timeCue === null ? void 0 : scene.timeCue ?? existing?.timeCue, ...scene.videoDirection && existing?.videoDirection?.promptDrafts ? { videoDirection: { ...scene.videoDirection, promptDrafts: existing.videoDirection.promptDrafts } } : {}, ...scene.directionDefaults ? { directionDefaults: { ...existing?.directionDefaults, ...scene.directionDefaults } } : {}, ...anchors ? { frames: anchors } : {}, ...pin };
     if (anchors !== void 0 && !opening) delete revised.videoOpeningSha256;
     if (parts === null) delete revised.parts;
@@ -153027,7 +155215,7 @@ function clicheStamp(production) {
 }
 function clicheReading(win, boardDir) {
   const episodes = dirname11(dirname11(boardDir));
-  return cliches().reading(win, { earlier: basename11(episodes) === "episodes" ? cliches().earlierUses(episodes, boardDir) : [] });
+  return cliches().reading(win, { earlier: basename12(episodes) === "episodes" ? cliches().earlierUses(episodes, boardDir) : [] });
 }
 var INVISIBLE = /[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\u115f\u1160\u3164\uffa0\u2800]|(?![\u200c\u200d])\p{Cf}/u;
 var clicheText = (max) => nonEmpty2.max(max).refine((text6) => !INVISIBLE.test(text6) && /[\p{L}\p{N}\p{P}\p{S}]/u.test(text6), { message: "plain text that shows: no control or invisible characters" });
@@ -153183,7 +155371,7 @@ var SHEET_VIEWS = ["face", "front", "back"];
 function missingPanels(folder) {
   let panels = {};
   try {
-    panels = JSON.parse(readFileSync37(join19(folder, "panels.json"), "utf8")).panels ?? {};
+    panels = JSON.parse(readFileSync38(join19(folder, "panels.json"), "utf8")).panels ?? {};
   } catch {
     return SHEET_VIEWS;
   }
@@ -153197,7 +155385,7 @@ function readCast(storyboardDir) {
   if (!existsSync32(file3)) return [];
   let list2;
   try {
-    list2 = JSON.parse(readFileSync37(file3, "utf8")).characters;
+    list2 = JSON.parse(readFileSync38(file3, "utf8")).characters;
   } catch {
     list2 = void 0;
   }
@@ -153211,7 +155399,7 @@ function checkCast(storyboardDir, cast) {
   for (const { id: id5, source: source3, voiceOnly } of cast) {
     const identity = typeof source3 === "string" && source3 ? resolve11(storyboardDir, source3) : "";
     const folder = dirname11(identity);
-    if (!identity || basename11(identity) !== "identity.md" || basename11(folder) !== id5 || basename11(dirname11(folder)) !== "characters" || basename11(dirname11(dirname11(folder))) !== "assets" || !existsSync32(identity)) {
+    if (!identity || basename12(identity) !== "identity.md" || basename12(folder) !== id5 || basename12(dirname11(folder)) !== "characters" || basename12(dirname11(dirname11(folder))) !== "assets" || !existsSync32(identity)) {
       problems.push(`cast_source_missing: ${id5} needs source pointing at an existing assets/characters/${id5}/identity.md (character_manage)`);
       continue;
     }
@@ -153799,10 +155987,10 @@ function sceneImageOpening(win, scene) {
 var CODEX_IMAGE_REFERENCE_LIMIT = 5;
 var REFERENCE_TILE_SIZE = 512;
 function packImageReferences(boardDir, files3, columns) {
-  const stamp = createHash30("sha256").update(JSON.stringify({
+  const stamp = createHash31("sha256").update(JSON.stringify({
     columns,
     size: REFERENCE_TILE_SIZE,
-    files: files3.map((file3) => createHash30("sha256").update(readFileSync37(file3)).digest("hex"))
+    files: files3.map((file3) => createHash31("sha256").update(readFileSync38(file3)).digest("hex"))
   })).digest("hex");
   const packed = join19(boardDir, "images", "inputs", `reference-sheet-${stamp}.png`);
   if (existsSync32(packed)) return packed;
@@ -153814,7 +156002,7 @@ function packImageReferences(boardDir, files3, columns) {
   const layout = files3.map((_, i2) => `${i2 % columns * size2}_${Math.floor(i2 / columns) * size2}`).join("|");
   const filter = [...tiles, `${stack}xstack=inputs=${files3.length}:layout=${layout}:fill=black`].join(";");
   try {
-    execFileSync22("ffmpeg", [
+    execFileSync23("ffmpeg", [
       "-v",
       "error",
       "-filter_complex_threads",
@@ -153933,7 +156121,7 @@ function continuityPictures(win, shot, boardDir, guideFrame, matchShot) {
     if (!card.id || !row?.path || !row.sha256 || !row.basis || row.basis !== guideImageBasis(card, row, win)) return;
     if (index === 0 && (row.path !== card.referenceImage || openingImageStale(win, card, row.path))) return;
     const file3 = resolve11(boardDir, row.path);
-    if (!withinDirectory(canonicalPath(boardDir), canonicalPath(file3)) || !statSync26(file3, { throwIfNoEntry: false })?.isFile()) return;
+    if (!withinDirectory(canonicalPath(boardDir), canonicalPath(file3)) || !statSync27(file3, { throwIfNoEntry: false })?.isFile()) return;
     try {
       if (readImageMetadata(file3).sha256 !== row.sha256) return;
     } catch {
@@ -154027,11 +156215,11 @@ function shotImageSourceBasis(path48, id5, request2, win = readOutline(path48).w
       const target = guideFrames[request2.guideFrame - 1];
       source3 = { ...shot, visual: { ...visual, guideFrames: target ? [target] : [] } };
       const file3 = target?.path && resolve11(boardDir, target.path);
-      if (file3 && statSync26(file3, { throwIfNoEntry: false })?.isFile()) priorGuideImage = createHash30("sha256").update(readFileSync37(file3)).digest("hex");
+      if (file3 && statSync27(file3, { throwIfNoEntry: false })?.isFile()) priorGuideImage = createHash31("sha256").update(readFileSync38(file3)).digest("hex");
     }
   }
   if (source3.moments) source3 = { ...source3, moments: shotComposition().performanceMoments(source3) };
-  return createHash30("sha256").update(JSON.stringify({ shot: source3, priorGuideImage, format: win.FORMAT, assets, style, panels, sceneBasis, staging, facePanel: request2.faceCharacter ? registeredFace(boardDir, request2.faceCharacter) : void 0 })).digest("hex");
+  return createHash31("sha256").update(JSON.stringify({ shot: source3, priorGuideImage, format: win.FORMAT, assets, style, panels, sceneBasis, staging, facePanel: request2.faceCharacter ? registeredFace(boardDir, request2.faceCharacter) : void 0 })).digest("hex");
 }
 function requireShotPicture(win, args) {
   if (!shotVideo2().isShotVideo(win)) return;
@@ -154125,7 +156313,7 @@ function shotImageRequest(args) {
     } else if (openingGuide || card.pictureBeat || card.moments || source3) request2.pictureOpening = opening;
   }
   const sourceBasis = shotImageSourceBasis(args.path, args.id, request2, win);
-  return { ...request2, sourceBasis, ...handoff.tracked ? { boardRevision: handoff.boardRevision } : {}, inputHashes: Object.fromEntries([.../* @__PURE__ */ new Set([...request2.inputs, ...request2.originalInputs ?? []])].map((file3) => [file3, createHash30("sha256").update(readFileSync37(file3)).digest("hex")])) };
+  return { ...request2, sourceBasis, ...handoff.tracked ? { boardRevision: handoff.boardRevision } : {}, inputHashes: Object.fromEntries([.../* @__PURE__ */ new Set([...request2.inputs, ...request2.originalInputs ?? []])].map((file3) => [file3, createHash31("sha256").update(readFileSync38(file3)).digest("hex")])) };
 }
 function buildShotImageRequest(args, win) {
   const shots = win.SCENES ?? [];
@@ -154201,12 +156389,12 @@ function buildShotImageRequest(args, win) {
         throw new Error("image_crop_bounds: sourceCrop must fit inside the saved image");
       if (crop.width * editHeight !== crop.height * editWidth)
         throw new Error("image_crop_aspect: sourceCrop must match the output aspect exactly; do not stretch anatomy");
-      const stamp = createHash30("sha256").update(JSON.stringify({ source: metadata.sha256, crop, width: editWidth, height: editHeight })).digest("hex");
+      const stamp = createHash31("sha256").update(JSON.stringify({ source: metadata.sha256, crop, width: editWidth, height: editHeight })).digest("hex");
       const prepared = join19(boardDir, "images", "inputs", `crop-${stamp}.png`);
       mkdirSync13(dirname11(prepared), { recursive: true });
       const temporary = prepared + "." + randomUUID15() + ".png";
       try {
-        execFileSync22("ffmpeg", ["-v", "error", "-y", "-i", input2, "-vf", `crop=${crop.width}:${crop.height}:${crop.x}:${crop.y}:exact=1,scale=${editWidth}:${editHeight}:flags=lanczos`, "-frames:v", "1", temporary], { timeout: 3e4, stdio: "pipe" });
+        execFileSync23("ffmpeg", ["-v", "error", "-y", "-i", input2, "-vf", `crop=${crop.width}:${crop.height}:${crop.x}:${crop.y}:exact=1,scale=${editWidth}:${editHeight}:flags=lanczos`, "-frames:v", "1", temporary], { timeout: 3e4, stdio: "pipe" });
         renameSync7(temporary, prepared);
       } finally {
         if (existsSync32(temporary)) unlinkSync5(temporary);
@@ -154583,11 +156771,11 @@ function imageCall(o) {
     throw new Error(`image_references_unsupported: the saved image model (${selection.engine}${selection.model ? " " + selection.model : ""}) takes ${adapter2.max} picture(s); ${o.what} composes ${inputs2.length}. Choose a model that takes that many with the user (gpt-image up to 16; astra-genai-native or an MLX Qwen-Image-2.1 pack up to 10; MLX FLUX.2 klein or Mage-Flow Edit up to 4).`);
   const mimes = selection.engine === "gpt-image" ? inputs2.map((f3) => readImageMetadata(f3).mimeType) : [];
   const toPng = (f3) => {
-    const out = join19(o.outDir, "inputs", createHash30("sha256").update(readFileSync37(f3)).digest("hex").slice(0, 16) + ".png");
+    const out = join19(o.outDir, "inputs", createHash31("sha256").update(readFileSync38(f3)).digest("hex").slice(0, 16) + ".png");
     if (!existsSync32(out)) {
       mkdirSync13(dirname11(out), { recursive: true });
       try {
-        execFileSync22("ffmpeg", ["-v", "error", "-y", "-i", f3, out], { timeout: 6e4 });
+        execFileSync23("ffmpeg", ["-v", "error", "-y", "-i", f3, out], { timeout: 6e4 });
       } catch (error2) {
         throw new Error(`image_inputs_mixed_format: GPT Image takes one format per request and ffmpeg could not convert ${f3} to PNG (${error2.message.split("\n")[0]}) \u2014 save it as PNG`);
       }
@@ -154600,9 +156788,9 @@ function imageCall(o) {
   while (existsSync32(join19(o.outDir, `${o.stem}-v${k}.png`)) || existsSync32(join19(o.outDir, `${o.stem}-v${k}.pending.json`)) || Object.hasOwn(jobs, `${o.stem}-v${k}`)) k += 1;
   const requestId3 = `${o.stem}-v${k}`, file3 = join19(o.outDir, `${requestId3}.png`);
   mkdirSync13(dirname11(file3), { recursive: true });
-  const base642 = (f3) => readFileSync37(f3).toString("base64");
+  const base642 = (f3) => readFileSync38(f3).toString("base64");
   const edit2 = sent.length > 0, tool2 = edit2 ? adapter2.tool : void 0;
-  const output2 = { outputPath: dirname11(file3), filename: basename11(file3) };
+  const output2 = { outputPath: dirname11(file3), filename: basename12(file3) };
   const args = selection.engine === "host" ? { prompt, referenceImages: sent, savePath: file3, size: `${width}x${height}` } : selection.engine === "gemini-image" ? {
     prompt,
     aspectRatio: geminiAspectRatio(width, height, selection.model),
@@ -154627,7 +156815,7 @@ function completeShotImage(args) {
     throw new Error("shot_image_completion_scope: complete uses the saved request; omit generation options");
   const file3 = join19(dirname11(scenesPath(args.path)), "images", `${args.requestId}.pending.json`);
   if (!existsSync32(file3)) throw new Error("shot_image_request_missing: no saved host handoff");
-  const pending2 = JSON.parse(readFileSync37(file3, "utf8"));
+  const pending2 = JSON.parse(readFileSync38(file3, "utf8"));
   if (pending2.completed) throw new Error("shot_image_already_completed: this handoff was already adopted");
   if (pending2.request.guideFrame !== args.guideFrame || args.role && pending2.request.sceneImageRole !== args.role || pending2.path !== scenesPath(args.path) || pending2.id !== args.id || pending2.frame !== args.frame || pending2.request.requestId !== args.requestId || pending2.request.file !== join19(dirname11(file3), `${args.requestId}.png`))
     throw new Error("shot_image_request_mismatch: the handoff belongs to another frame");
@@ -154658,7 +156846,7 @@ function guideCheck(boardDir, file3, frame2, id5) {
       metric: r2.metric,
       overlay,
       guideSha256: start.sha256,
-      imageSha256: createHash30("sha256").update(readFileSync37(file3)).digest("hex")
+      imageSha256: createHash31("sha256").update(readFileSync38(file3)).digest("hex")
     };
     const findings = [];
     if (r2.score !== null && r2.score < r2.warnBelow) findings.push({
@@ -154680,7 +156868,7 @@ function recordShotImage(args, request2) {
   if (request2.sourceBasis && request2.sourceBasis !== shotImageSourceBasis(args.path, args.id, request2, win))
     throw new Error("shot_image_request_stale: the shot or asset plan changed after generation was requested; keep the output and plan a new request");
   for (const [file3, hash11] of Object.entries(request2.inputHashes ?? {})) {
-    if (!existsSync32(file3) || createHash30("sha256").update(readFileSync37(file3)).digest("hex") !== hash11)
+    if (!existsSync32(file3) || createHash31("sha256").update(readFileSync38(file3)).digest("hex") !== hash11)
       throw new Error("shot_image_input_changed: a reference changed after generation was requested");
   }
   const shots = (win.SCENES ?? []).slice();
@@ -154737,7 +156925,7 @@ function recordShotImage(args, request2) {
       const opening = request2.sceneImageRole === "scene_start";
       const sharedOpening = opening && !!owner.frames?.start && shots[index].referenceImage === owner.frames.start;
       owner.frames = { ...owner.frames, [opening ? "start" : "end"]: rel };
-      if (opening && owner.videoDirection) owner.videoOpeningSha256 = createHash30("sha256").update(readFileSync37(request2.file)).digest("hex");
+      if (opening && owner.videoDirection) owner.videoOpeningSha256 = createHash31("sha256").update(readFileSync38(request2.file)).digest("hex");
       if (opening && (sharedOpening || request2.location || request2.bystanders))
         shots[index] = {
           ...shots[index],
@@ -154775,7 +156963,7 @@ function recordShotImage(args, request2) {
   if (args.frame === "start") {
     if (request2.startBasis) frames2.startBasis = request2.startBasis;
     else delete frames2.startBasis;
-    frames2.startPromptSha256 = createHash30("sha256").update(request2.prompt).digest("hex");
+    frames2.startPromptSha256 = createHash31("sha256").update(request2.prompt).digest("hex");
     const videoRefs = (visual.references ?? []).filter((ref) => ref.use === "video" || ref.use === "both");
     const references = [...request2.refs.filter((ref) => !videoRefs.some((kept) => kept.id === ref.id)), ...videoRefs];
     Object.assign(visual, {
@@ -154876,7 +157064,7 @@ function writeShotPrompt(args) {
   const prior = visual.video ?? {};
   const start = contract2().shotImage(win, shot);
   if ((args.openingPositions || speakerBindings.length) && !start) throw new Error("video_speaker_binding_required: inspect the shot opening before binding speaker positions");
-  const hash11 = (args.openingPositions || speakerBindings.length) && start ? createHash30("sha256").update(readFileSync37(resolve11(dirname11(scenesPath(args.path)), start))).digest("hex") : void 0;
+  const hash11 = (args.openingPositions || speakerBindings.length) && start ? createHash31("sha256").update(readFileSync38(resolve11(dirname11(scenesPath(args.path)), start))).digest("hex") : void 0;
   const video2 = { ...prior };
   if (args.openingPositions) Object.assign(video2, { openingPositions: args.openingPositions, openingImageSha256: hash11 });
   if (args.speakerBindings) Object.assign(video2, { speakerBindings, speakerBindingImageSha256: hash11 });
@@ -154948,7 +157136,7 @@ function checkScenario(args, checkFile = CHECK_SCENARIO_FILE) {
   if ("pacingTiming" in args) {
     const scenes = join19(dirname11(args.path), "scenes.js");
     const board = existsSync32(scenes) ? readBoard(scenes).win : void 0;
-    const source3 = readFileSync37(args.path, "utf8");
+    const source3 = readFileSync38(args.path, "utf8");
     const pacing = loadFromHere2(join19(REFERENCES_DIR, "story-pacing.js")).pacingReport(
       source3,
       { board: board?.SCENES?.length ? board : void 0, measurement: args.pacingTiming, reading: args.pacingTiming.pacingRead }
@@ -154972,7 +157160,7 @@ function checkScenario(args, checkFile = CHECK_SCENARIO_FILE) {
   const flags = prefix ? ["--text", "--through=" + args.throughEvent] : ["--json", ...args.authoring ? ["--authoring"] : []];
   let raw = "";
   try {
-    raw = execFileSync22(process.execPath, [checkFile, args.path, ...flags], {
+    raw = execFileSync23(process.execPath, [checkFile, args.path, ...flags], {
       encoding: "utf8",
       timeout: 6e4,
       stdio: ["ignore", "pipe", "pipe"]
@@ -155013,7 +157201,7 @@ function checkStoryboard(args) {
   if (args.draft) argv.push("--draft");
   let raw = "";
   try {
-    raw = execFileSync22(process.execPath, argv, { encoding: "utf8", timeout: 6e4, maxBuffer: 16 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+    raw = execFileSync23(process.execPath, argv, { encoding: "utf8", timeout: 6e4, maxBuffer: 16 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
   } catch (e2) {
     const err4 = e2;
     raw = err4.stdout || "";
@@ -155112,7 +157300,7 @@ function renderCheck(r2) {
 // src/character-memory.ts
 import * as fs23 from "node:fs";
 import path34 from "node:path";
-import { createHash as createHash31, randomUUID as randomUUID16 } from "node:crypto";
+import { createHash as createHash32, randomUUID as randomUUID16 } from "node:crypto";
 import * as nodeModule6 from "node:module";
 var load18 = nodeModule6.createRequire(import.meta.url);
 var memory = () => load18("../../skills/_shared/character-memory.js");
@@ -155161,7 +157349,7 @@ var memoryAccept = memoryPreview.extend({
   expectedDigest: hash5,
   review: external_exports.object({ reader: text4, independent: external_exports.literal(true), performance: text4, coverage: text4, roleSafety: text4 }).strict()
 });
-var sha3 = (bytes) => createHash31("sha256").update(bytes).digest("hex");
+var sha3 = (bytes) => createHash32("sha256").update(bytes).digest("hex");
 function channelFor(episode) {
   const dir = requireReadyProject(episode).paths.episodes;
   if (path34.dirname(fs23.realpathSync(episode)) !== dir || !fs23.lstatSync(episode).isDirectory()) throw Error("memory_episode");
@@ -155187,7 +157375,7 @@ function mediaDigest(root, file3, sources) {
   const name2 = path34.resolve(root, file3);
   if (!withinDirectory(root, canonicalPath(name2)) || !fs23.lstatSync(name2).isFile() || !fs23.statSync(name2).size)
     throw Error("memory_media");
-  const fd = fs23.openSync(name2, "r"), buffer = Buffer.alloc(1024 * 1024), digest8 = createHash31("sha256");
+  const fd = fs23.openSync(name2, "r"), buffer = Buffer.alloc(1024 * 1024), digest8 = createHash32("sha256");
   try {
     let n;
     while (n = fs23.readSync(fd, buffer, 0, buffer.length, null)) digest8.update(buffer.subarray(0, n));
@@ -155388,7 +157576,7 @@ function installObjects(root, objects) {
 
 // src/episode-authoring-tools.ts
 var load19 = nodeModule7.createRequire(import.meta.url);
-var hash6 = (bytes) => createHash32("sha256").update(bytes).digest("hex");
+var hash6 = (bytes) => createHash33("sha256").update(bytes).digest("hex");
 var revision = external_exports.string().regex(/^[a-f0-9]{64}$/);
 var episodeSchema = external_exports.object({ episode: external_exports.string().min(1).describe("Episode directory under the configured project's episodes folder.") }).strict();
 var document2 = external_exports.object({ content: external_exports.string().min(1), expectedSha256: revision.nullable() }).strict();
@@ -155439,7 +157627,7 @@ function reviewCamera(input2) {
 }
 function directoryFor(target, allowCameraReviewCopy = false) {
   const project2 = requireReadyProject(target);
-  const episode = realpathSync16(target);
+  const episode = realpathSync17(target);
   const [owner, work, ...copy] = relative3(project2.paths.episodes, episode).split(sep3);
   const productionCopy = allowCameraReviewCopy && owner !== ".." && work === ".work" && copy.length > 0 && lstatSync3(join20(project2.paths.episodes, owner, "storyboard", "scenes.js"), { throwIfNoEntry: false })?.isFile();
   if (!lstatSync3(target).isDirectory() || dirname12(episode) !== project2.paths.episodes && !productionCopy)
@@ -155454,7 +157642,7 @@ function directoryFor(target, allowCameraReviewCopy = false) {
 }
 function bytesAt(file3) {
   try {
-    return readFileSync39(file3);
+    return readFileSync40(file3);
   } catch (error2) {
     if (error2.code === "ENOENT") return null;
     throw error2;
@@ -157508,7 +159696,7 @@ var RESEARCH_ROUTES = Object.fromEntries(
 
 // src/tiktok-client.ts
 import { execFile as execFile8 } from "node:child_process";
-import { createHash as createHash33, randomBytes as randomBytes2, randomUUID as randomUUID18 } from "node:crypto";
+import { createHash as createHash34, randomBytes as randomBytes2, randomUUID as randomUUID18 } from "node:crypto";
 import { createReadStream as createReadStream3, existsSync as existsSync35 } from "node:fs";
 import { chmod, mkdir as mkdir2, open as open2, readFile, rename, rm, stat as stat3, writeFile as writeFile3 } from "node:fs/promises";
 import { createServer as createServer2 } from "node:http";
@@ -157734,7 +159922,7 @@ async function tiktokAuth(raw) {
     scope: scopes.join(","),
     redirect_uri: client.redirect_uri,
     state,
-    code_challenge: createHash33("sha256").update(verifier).digest("hex"),
+    code_challenge: createHash34("sha256").update(verifier).digest("hex"),
     code_challenge_method: "S256"
   }).toString();
   const session = { status: "pending", authorizationUrl: authUrl.toString() };
@@ -157855,9 +160043,9 @@ async function tiktokPublish(raw, mode) {
     const mime = { ".mp4": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm" }[extname9(input2.videoFilePath).toLowerCase()];
     if (!mime) throw new Error("TikTok supports MP4, MOV or WebM files.");
     const { chunkSize, totalChunkCount } = tiktokChunkPlan(media2.size);
-    const hash11 = createHash33("sha256");
+    const hash11 = createHash34("sha256");
     for await (const bytes of createReadStream3(input2.videoFilePath)) hash11.update(bytes);
-    const fingerprint = createHash33("sha256").update(JSON.stringify({ mode, input: input2, sha256: hash11.digest("hex") })).digest("hex");
+    const fingerprint = createHash34("sha256").update(JSON.stringify({ mode, input: input2, sha256: hash11.digest("hex") })).digest("hex");
     if (existsSync35(file3)) {
       const previous = await json2(file3);
       if (previous.fingerprint !== fingerprint) throw new Error("TikTok requestId already belongs to different media or metadata.");
@@ -157992,8 +160180,8 @@ import fs24 from "node:fs";
 import path35 from "node:path";
 import os3 from "node:os";
 import { fileURLToPath as fileURLToPath12 } from "node:url";
-import { createHash as createHash34 } from "node:crypto";
-import { execFileSync as execFileSync23, spawn as spawn2 } from "node:child_process";
+import { createHash as createHash35 } from "node:crypto";
+import { execFileSync as execFileSync24, spawn as spawn2 } from "node:child_process";
 var home = () => path35.join(os3.homedir(), ".local/share/social-flow/upscale-tools");
 var worker = fileURLToPath12(new URL("./video-upscale-worker.py", import.meta.url));
 var runtime2 = {
@@ -158038,7 +160226,7 @@ function alive(pid) {
 }
 function upscaleCatalog(args = {}) {
   const parsed = catalogSchema.parse(args);
-  return JSON.parse(execFileSync23(python(parsed), [worker, "--catalog", parsed.modelsDirectory ?? path35.join(home(), "models")], { encoding: "utf8", timeout: 3e4 }));
+  return JSON.parse(execFileSync24(python(parsed), [worker, "--catalog", parsed.modelsDirectory ?? path35.join(home(), "models")], { encoding: "utf8", timeout: 3e4 }));
 }
 function upscaleStatus(jobDirectory) {
   const dir = fs24.realpathSync(jobDirectory);
@@ -158069,8 +160257,8 @@ function startUpscale(args) {
   const sources = parsed.sources.map((source3) => fs24.realpathSync(source3));
   if (new Set(sources).size !== sources.length) throw new Error("Duplicate source paths");
   const request2 = { ...parsed, sources, outputDirectory, pythonPath: python(parsed), modelsDirectory: path35.resolve(parsed.modelsDirectory ?? path35.join(home(), "models")) };
-  const prepared = JSON.parse(execFileSync23(request2.pythonPath, [worker, "--prepare"], { input: JSON.stringify(request2), encoding: "utf8", timeout: 12e4, maxBuffer: 16 * 1024 * 1024 }));
-  const fingerprint = createHash34("sha256").update(JSON.stringify(prepared)).digest("hex");
+  const prepared = JSON.parse(execFileSync24(request2.pythonPath, [worker, "--prepare"], { input: JSON.stringify(request2), encoding: "utf8", timeout: 12e4, maxBuffer: 16 * 1024 * 1024 }));
+  const fingerprint = createHash35("sha256").update(JSON.stringify(prepared)).digest("hex");
   const dir = path35.join(outputDirectory, `job-${fingerprint.slice(0, 24)}`);
   try {
     fs24.mkdirSync(dir);
@@ -158132,16 +160320,16 @@ var UPSCALE_TOOLS = [
 
 // src/flow-session.ts
 var import_proper_lockfile3 = __toESM(require_proper_lockfile(), 1);
-import { createHash as createHash36, randomUUID as randomUUID19 } from "node:crypto";
+import { createHash as createHash37, randomUUID as randomUUID19 } from "node:crypto";
 import { spawn as spawn3 } from "node:child_process";
 import * as fs25 from "node:fs";
 import * as path36 from "node:path";
 import { createRequire as createRequire29 } from "node:module";
 
 // src/flow-prepare.ts
-import { createHash as createHash35 } from "node:crypto";
+import { createHash as createHash36 } from "node:crypto";
 import { createRequire as createRequire28 } from "node:module";
-import { basename as basename12, isAbsolute as isAbsolute5, join as join23 } from "node:path";
+import { basename as basename13, isAbsolute as isAbsolute5, join as join23 } from "node:path";
 var load20 = createRequire28(import.meta.url);
 var inspect = external_exports.object({
   action: external_exports.literal("inspect"),
@@ -158150,7 +160338,7 @@ var inspect = external_exports.object({
   part: external_exports.string().trim().min(1).optional()
 }).strict().refine((input2) => !input2.part || input2.sceneNo !== void 0, "part requires sceneNo");
 var code = (error2, fallback) => /^([a-z][a-z_]+)(?:[: ]|$)/.exec(error2.message)?.[1] ?? fallback;
-var digest4 = (value2) => createHash35("sha256").update(JSON.stringify(value2)).digest("hex");
+var digest4 = (value2) => createHash36("sha256").update(JSON.stringify(value2)).digest("hex");
 var pilot = { fps: 24, min: 96, max: 96, step: 24, offset: 0 };
 function sizeFlowFixture(seconds2, handle, grid, allowed, fps2 = 30) {
   const { durationFrames } = load20("../../skills/produce/references/frame-clock.js");
@@ -158450,7 +160638,7 @@ function prepareFlow(args, localBlocking = false, legacy = false, replayTiming =
   return {
     engine: "google-flow",
     action: "inspect",
-    channel: basename12(files3.channel),
+    channel: basename13(files3.channel),
     boardSha256,
     executable: false,
     videoSubmitted: false,
@@ -158476,7 +160664,7 @@ function prepareFlow(args, localBlocking = false, legacy = false, replayTiming =
 }
 
 // src/flow-session.ts
-var sha4 = (value2) => createHash36("sha256").update(value2).digest("hex");
+var sha4 = (value2) => createHash37("sha256").update(value2).digest("hex");
 var hex = external_exports.string().regex(/^[a-f0-9]{64}$/);
 var uuid2 = external_exports.string().uuid();
 var base2 = { episode: external_exports.string().refine(path36.isAbsolute) };
@@ -159851,7 +162039,7 @@ var stagingSchema = external_exports.object({
 }).strict();
 
 // src/character-manage.ts
-import { existsSync as existsSync37, mkdirSync as mkdirSync16, readFileSync as readFileSync41, writeFileSync as writeFileSync23 } from "node:fs";
+import { existsSync as existsSync37, mkdirSync as mkdirSync16, readFileSync as readFileSync42, writeFileSync as writeFileSync23 } from "node:fs";
 import { createRequire as createRequire30 } from "node:module";
 import path37 from "node:path";
 var load21 = createRequire30(import.meta.url);
@@ -159892,7 +162080,7 @@ function manageCharacter(raw) {
 \`\`\`json
 {}
 \`\`\`
-` : readFileSync41(file3, "utf8");
+` : readFileSync42(file3, "utf8");
   const blocks = [...source3.matchAll(JSON_BLOCK)].filter((m2) => {
     try {
       return created || Object.hasOwn(JSON.parse(m2[1]), "character");
@@ -160775,14 +162963,14 @@ async function generateGemini38Speech(request2) {
 // src/tts-quality.ts
 var import_tts_speed_policy = __toESM(require_tts_speed_policy(), 1);
 import { execFile as execFile9 } from "node:child_process";
-import { createHash as createHash38, randomUUID as randomUUID20 } from "node:crypto";
-import { closeSync as closeSync9, existsSync as existsSync39, mkdirSync as mkdirSync17, openSync as openSync9, readFileSync as readFileSync43, renameSync as renameSync9, rmSync as rmSync26, writeFileSync as writeFileSync26 } from "node:fs";
+import { createHash as createHash39, randomUUID as randomUUID20 } from "node:crypto";
+import { closeSync as closeSync9, existsSync as existsSync39, mkdirSync as mkdirSync17, openSync as openSync9, readFileSync as readFileSync44, renameSync as renameSync9, rmSync as rmSync26, writeFileSync as writeFileSync26 } from "node:fs";
 import path39 from "node:path";
 import { promisify as promisify6 } from "node:util";
 
 // src/elevenlabs-client.ts
 import * as fs26 from "node:fs";
-import { createHash as createHash37 } from "node:crypto";
+import { createHash as createHash38 } from "node:crypto";
 import * as path38 from "node:path";
 var ELEVENLABS_MODELS = ["eleven_v4"];
 var DEFAULT_ELEVENLABS_MODEL = "eleven_v4";
@@ -161267,7 +163455,7 @@ async function generateElevenLabsSoundEffect(request2) {
   const filename = request2.filename || `elevenlabs_sfx_${Date.now()}${ext}`;
   const catalog2 = !!request2.filename && path38.resolve(outputDir).endsWith(path38.join(path38.sep, "assets", "audio", "sfx"));
   const body = soundEffectRequestBody(request2);
-  const signature = createHash37("sha256").update(JSON.stringify([body, request2.outputFormat])).digest("hex");
+  const signature = createHash38("sha256").update(JSON.stringify([body, request2.outputFormat])).digest("hex");
   let reservation, submitted = false;
   try {
     if (catalog2) {
@@ -161276,7 +163464,7 @@ async function generateElevenLabsSoundEffect(request2) {
       if (fs26.existsSync(file3) || fs26.existsSync(receipt)) {
         if (!fs26.existsSync(file3) || !fs26.existsSync(receipt)) throw new Error("Incomplete catalog asset: reconcile its receipt before ordering");
         const saved = JSON.parse(fs26.readFileSync(receipt, "utf8"));
-        if (saved.signature !== signature || saved.sha256 !== createHash37("sha256").update(fs26.readFileSync(file3)).digest("hex"))
+        if (saved.signature !== signature || saved.sha256 !== createHash38("sha256").update(fs26.readFileSync(file3)).digest("hex"))
           throw new Error("Existing catalog asset: resolve it for reuse or choose a new variant id");
         return {
           success: true,
@@ -161328,7 +163516,7 @@ async function generateElevenLabsSoundEffect(request2) {
     const sidecar = {
       tool: "sfx_elevenlabs_generate",
       signature,
-      sha256: createHash37("sha256").update(audio).digest("hex"),
+      sha256: createHash38("sha256").update(audio).digest("hex"),
       engine: "elevenlabs",
       model: ELEVENLABS_SFX_MODEL,
       text: request2.text,
@@ -161683,7 +163871,7 @@ var reviewSchema = external_exports.object({
   }).strict()).max(100)
 }).strict();
 var normalizeSpeech = (s2) => s2.normalize("NFKC").toLowerCase().replace(/[\p{P}\p{Z}\s]/gu, "");
-var sha256 = (s2) => createHash38("sha256").update(s2).digest("hex");
+var sha256 = (s2) => createHash39("sha256").update(s2).digest("hex");
 function characterErrorRate(expected, heard) {
   const a = [...normalizeSpeech(expected)], b = [...normalizeSpeech(heard)];
   if (!a.length || b.length > 12e3) return 1;
@@ -161780,7 +163968,7 @@ async function applySentenceSpacing(output2, request2, align) {
   try {
     if (existsSync39(alignmentPath)) {
       try {
-        if (JSON.parse(readFileSync43(alignmentPath, "utf8")).engine === "asr-aligner") rmSync26(alignmentPath, { force: true });
+        if (JSON.parse(readFileSync44(alignmentPath, "utf8")).engine === "asr-aligner") rmSync26(alignmentPath, { force: true });
       } catch {
         rmSync26(alignmentPath, { force: true });
       }
@@ -161791,11 +163979,11 @@ async function applySentenceSpacing(output2, request2, align) {
       if (aligned.matched < aligned.letters * 0.8) throw new Error(`aligner matched ${aligned.matched}/${aligned.letters} script letters; transcript "${aligned.transcript.slice(0, 60)}"`);
       writeFileSync26(alignmentPath, JSON.stringify({ engine: "asr-aligner", generator: request2.generator, text: request2.expectedText, transcript: aligned.transcript, matched: aligned.matched, letters: aligned.letters, alignment: aligned.alignment }, null, 2));
     }
-    const sidecar = JSON.parse(readFileSync43(alignmentPath, "utf8"));
+    const sidecar = JSON.parse(readFileSync44(alignmentPath, "utf8"));
     const alignment = sidecar.alignment;
     if (!alignment?.characters?.length) return { skipped: "alignment sidecar carries no characters" };
     const segments = request2.segments ?? splitSentences(alignment.characters.join(""));
-    const result2 = respace(readFileSync43(output2), alignment, segments, { pause: request2.sentencePause, playbackSpeed: request2.playbackSpeed });
+    const result2 = respace(readFileSync44(output2), alignment, segments, { pause: request2.sentencePause, playbackSpeed: request2.playbackSpeed });
     writeFileSync26(output2, result2.wav);
     const meta = { policy: SPACING_POLICY, source: sidecar.engine === "asr-aligner" ? "asr-aligner" : "vendor", pause: request2.sentencePause, playbackSpeed: request2.playbackSpeed, lead: result2.lead, gaps: result2.gaps, inserted: result2.inserted, boundaries: result2.boundaries, duration: result2.duration, segmentsFrom: request2.segments ? "request" : "sentence-final punctuation" };
     writeFileSync26(alignmentPath, JSON.stringify({ ...sidecar, alignment: result2.alignment, vendor_alignment: sidecar.vendor_alignment ?? sidecar.alignment, respaced: meta }, null, 2));
@@ -161871,7 +164059,7 @@ async function generateCheckedSpeech(input2, dependencies) {
   }
   try {
     if (existsSync39(proofFile)) {
-      const old = JSON.parse(readFileSync43(proofFile, "utf8"));
+      const old = JSON.parse(readFileSync44(proofFile, "utf8"));
       if (Object.entries(base3).every(([key, value2]) => key === "model" || key === "voiceSettings" && old[key] === void 0 || JSON.stringify(old[key]) === JSON.stringify(value2))) {
         if (!Array.isArray(old.attempts) || old.attempts.length > 3) throw new Error("Invalid attempt history");
         attempts.push(...old.attempts.map((take) => ({ ...take, model: take.model ?? old.model })));
@@ -161881,12 +164069,12 @@ async function generateCheckedSpeech(input2, dependencies) {
         const transcriptSatisfied = transcriptRecorded && (!request2.transcriptCheck || storedTranscript !== null);
         if (last?.duplicateOf) return save3("fail", { error: "Identical rejected audio already stopped this request; correct the episode pronunciation or delivery plan" });
         if (request2.rejectTake) {
-          if (!last || last.audioSha256 !== request2.rejectTake.audioSha256 || !existsSync39(output2) || sha256(readFileSync43(output2)) !== request2.rejectTake.audioSha256) throw new Error("The rejected take is not the current audio; inspect the current file before requesting another retake");
+          if (!last || last.audioSha256 !== request2.rejectTake.audioSha256 || !existsSync39(output2) || sha256(readFileSync44(output2)) !== request2.rejectTake.audioSha256) throw new Error("The rejected take is not the current audio; inspect the current file before requesting another retake");
           last.authorRejection = request2.rejectTake.reason;
           last.pending = false;
           last.failures = [...Array.isArray(last.failures) ? last.failures : [], "Rejected during final listening: " + request2.rejectTake.reason];
         }
-        if (!request2.rejectTake && old.model === REVIEW_MODEL && old.status === "pass" && last?.pending === false && Array.isArray(last.failures) && !last.failures.length && transcriptSatisfied && existsSync39(output2) && old.audioSha256 === sha256(readFileSync43(output2)) && last.audioSha256 === old.audioSha256 && !signalFailures(last.signal, request2.expectedText).length && !reviewFailures(request2.expectedText, storedTranscript, reviewSchema.parse(last.review), last.signal.duration).length) {
+        if (!request2.rejectTake && old.model === REVIEW_MODEL && old.status === "pass" && last?.pending === false && Array.isArray(last.failures) && !last.failures.length && transcriptSatisfied && existsSync39(output2) && old.audioSha256 === sha256(readFileSync44(output2)) && last.audioSha256 === old.audioSha256 && !signalFailures(last.signal, request2.expectedText).length && !reviewFailures(request2.expectedText, storedTranscript, reviewSchema.parse(last.review), last.signal.duration).length) {
           if (old.voiceSettings === void 0) save3("pass", { audioSha256: old.audioSha256 });
           const lastSpacing = last.spacing;
           return {
@@ -161899,7 +164087,7 @@ async function generateCheckedSpeech(input2, dependencies) {
             spacing: !prepared.spacing ? "not applicable" : lastSpacing?.skipped ? "skipped: " + String(lastSpacing.skipped) : "applied"
           };
         }
-        if (!request2.rejectTake && (old.model !== REVIEW_MODEL || !transcriptSatisfied) && old.status === "pass" && last && existsSync39(output2) && last.audioSha256 === sha256(readFileSync43(output2))) {
+        if (!request2.rejectTake && (old.model !== REVIEW_MODEL || !transcriptSatisfied) && old.status === "pass" && last && existsSync39(output2) && last.audioSha256 === sha256(readFileSync44(output2))) {
           last.previousReviews = [
             ...Array.isArray(last.previousReviews) ? last.previousReviews : [],
             { model: last.model, transcript: last.transcript, review: last.review, failures: last.failures, signal: last.signal, cer: last.cer, transcriptCheck: last.transcriptCheck ?? null }
@@ -161914,7 +164102,7 @@ async function generateCheckedSpeech(input2, dependencies) {
     await deps.preflight();
     while (true) {
       let take = attempts.at(-1);
-      const resumeReview = take?.pending === true && typeof take.audioSha256 === "string" && existsSync39(output2) && take.audioSha256 === sha256(readFileSync43(output2));
+      const resumeReview = take?.pending === true && typeof take.audioSha256 === "string" && existsSync39(output2) && take.audioSha256 === sha256(readFileSync44(output2));
       if (!resumeReview) {
         if (attempts.length >= request2.maxAttempts) break;
         const attempt = attempts.length + 1;
@@ -161947,7 +164135,7 @@ async function generateCheckedSpeech(input2, dependencies) {
           rmSync26(sentencesPathFor(output2), { force: true });
           take.spacing = { skipped: "engine has no alignment" };
         }
-        take.audioSha256 = sha256(readFileSync43(output2));
+        take.audioSha256 = sha256(readFileSync44(output2));
         save3("unverified");
         const duplicate = attempts.slice(0, -1).find((a) => a.audioSha256 === take.audioSha256 && a.pending === false && Array.isArray(a.failures) && a.failures.length);
         if (duplicate) {
@@ -161964,7 +164152,7 @@ async function generateCheckedSpeech(input2, dependencies) {
         listened.review = reviewSchema.parse(listened.review);
         failures = reviewFailures(request2.expectedText, listened.transcript, listened.review, signal.duration);
       }
-      if (audioSha256 !== sha256(readFileSync43(output2))) throw new Error("Audio changed during review");
+      if (audioSha256 !== sha256(readFileSync44(output2))) throw new Error("Audio changed during review");
       Object.assign(take, {
         pending: false,
         audioSha256,
@@ -161990,9 +164178,9 @@ async function generateCheckedSpeech(input2, dependencies) {
 
 // src/qwen3-asr-client.ts
 import { execFile as execFile10 } from "node:child_process";
-import { existsSync as existsSync40, mkdirSync as mkdirSync18, mkdtempSync as mkdtempSync9, readFileSync as readFileSync44, renameSync as renameSync10, rmSync as rmSync27 } from "node:fs";
+import { existsSync as existsSync40, mkdirSync as mkdirSync18, mkdtempSync as mkdtempSync9, readFileSync as readFileSync45, renameSync as renameSync10, rmSync as rmSync27 } from "node:fs";
 import { homedir as homedir6 } from "node:os";
-import { basename as basename15, extname as extname11, join as join26 } from "node:path";
+import { basename as basename16, extname as extname11, join as join26 } from "node:path";
 var QWEN3_ASR_MODELS = ["Qwen/Qwen3-ASR-1.7B", "Qwen/Qwen3-ASR-0.6B"];
 var DEFAULT_QWEN3_ASR_MODEL = "Qwen/Qwen3-ASR-1.7B";
 var QWEN3_ASR_LANGUAGES = [
@@ -162118,7 +164306,7 @@ var qwen3AsrTranscribeSchema = external_exports.object({
   outputPath: external_exports.string().optional(),
   filename: bareFilenameSchema("json").optional()
 });
-function probeDurationSeconds(audioPath) {
+function probeDurationSeconds2(audioPath) {
   return new Promise((resolve20) => {
     execFile10(
       "ffprobe",
@@ -162167,7 +164355,7 @@ async function transcribeLocal(request2) {
       "[Qwen3-ASR] First call \u2014 downloading ~3.4GB of weights (plus ForcedAligner if timestamps) to the huggingface cache. This can take a while."
     );
   }
-  const duration5 = await probeDurationSeconds(request2.audioPath);
+  const duration5 = await probeDurationSeconds2(request2.audioPath);
   const cliArgs = [
     request2.audioPath,
     "--model",
@@ -162217,14 +164405,14 @@ ${tail}` : ""}`));
     console.error(`[Qwen3-ASR] Error: ${message.split("\n")[0]}`);
     return { success: false, error: message };
   }
-  const cliJsonPath = join26(scratchDir, `${basename15(request2.audioPath, extname11(request2.audioPath))}.json`);
+  const cliJsonPath = join26(scratchDir, `${basename16(request2.audioPath, extname11(request2.audioPath))}.json`);
   if (!existsSync40(cliJsonPath)) {
     rmSync27(scratchDir, { recursive: true, force: true });
     return { success: false, error: `mlx-qwen3-asr exited without producing JSON (looked for ${cliJsonPath})` };
   }
   let parsed;
   try {
-    parsed = parseCliJson(readFileSync44(cliJsonPath, "utf8"));
+    parsed = parseCliJson(readFileSync45(cliJsonPath, "utf8"));
   } catch (error2) {
     rmSync27(scratchDir, { recursive: true, force: true });
     const message = error2 instanceof Error ? error2.message : String(error2);
@@ -162249,7 +164437,7 @@ ${tail}` : ""}`));
 
 // src/blender-bridge.ts
 import { execFile as execFile11 } from "node:child_process";
-import { existsSync as existsSync41, mkdtempSync as mkdtempSync10, readFileSync as readFileSync45, rmSync as rmSync28, writeFileSync as writeFileSync27 } from "node:fs";
+import { existsSync as existsSync41, mkdtempSync as mkdtempSync10, readFileSync as readFileSync46, rmSync as rmSync28, writeFileSync as writeFileSync27 } from "node:fs";
 import { tmpdir as tmpdir9 } from "node:os";
 import { dirname as dirname15, extname as extname12, join as join27, resolve as resolve13 } from "node:path";
 var BLENDER_PROXY_KINDS = ["person", "dog", "car", "box", "cylinder", "sphere"];
@@ -162576,7 +164764,7 @@ ${stderr}`.split("\n").filter((l) => l.trim().length > 0);
       );
     });
     if (existsSync41(resultPath)) {
-      const raw = JSON.parse(readFileSync45(resultPath, "utf-8"));
+      const raw = JSON.parse(readFileSync46(resultPath, "utf-8"));
       if (raw.ok) return { success: true, result: raw.result };
       return { success: false, error: `${raw.error ?? "Blender reported an error"}${raw.trace ? `
 ${raw.trace}` : ""}` };
@@ -164084,9 +166272,9 @@ main()
 `;
 
 // src/tts-routing.ts
-import { readFileSync as readFileSync46 } from "node:fs";
+import { readFileSync as readFileSync47 } from "node:fs";
 import { isAbsolute as isAbsolute7, join as join28 } from "node:path";
-import { createHash as createHash39 } from "node:crypto";
+import { createHash as createHash40 } from "node:crypto";
 var requestId2 = external_exports.string().regex(/^[A-Za-z0-9_-]{1,100}$/).describe("Stable take ID within the output directory, e.g. intro-line-r1.");
 var directory2 = external_exports.string().refine(isAbsolute7, "Use an absolute output directory").describe("Absolute speech output directory, e.g. /project/.work/speech.");
 var engine = external_exports.enum(["mlx-audio", "astra-genai", "gemini", "elevenlabs"]);
@@ -164191,7 +166379,7 @@ function pinConditioning(prepared) {
     for (const [audio, digest8] of [["referenceAudio", "referenceSha256"], ["continuationAudio", "continuationSha256"]]) {
       const file3 = args[audio];
       if (typeof file3 !== "string") continue;
-      const sha6 = createHash39("sha256").update(readFileSync46(file3)).digest("hex");
+      const sha6 = createHash40("sha256").update(readFileSync47(file3)).digest("hex");
       if (args[digest8] !== void 0 && args[digest8] !== sha6)
         throw new Error("Speech conditioning audio changed: " + audio);
       args[digest8] = sha6;
@@ -164215,7 +166403,7 @@ function planSpeech(args) {
 }
 async function executeSpeechPlan(args) {
   const { directory: directory4, planId } = speechExecuteSchema.parse(args);
-  const plan2 = JSON.parse(readFileSync46(stateFile2(directory4, ".speech-plans", planId), "utf8"));
+  const plan2 = JSON.parse(readFileSync47(stateFile2(directory4, ".speech-plans", planId), "utf8"));
   if (routingHash(plan2) !== planId || plan2.directory !== canonicalPath(directory4))
     throw new Error("Speech plan content or directory has changed");
   const { baseUrl, ...request2 } = plan2;
@@ -164229,7 +166417,7 @@ function speechStatus(args) {
   const receiptPath2 = stateFile2(directory4, ".speech-runs", requestId3);
   let source3;
   try {
-    source3 = readFileSync46(receiptPath2, "utf8");
+    source3 = readFileSync47(receiptPath2, "utf8");
   } catch (error2) {
     if (error2.code === "ENOENT") return { requestId: requestId3, status: "not_found" };
     throw error2;
@@ -169499,7 +171687,7 @@ TOOLS.push({
 var vendorTool = (name2, title, description, schema2) => ({
   name: name2,
   title,
-  description: description + (name2.startsWith("gemini_omni_") ? " Gemini bills input and output tokens." : name2.startsWith("ltx_desktop_") ? " Runs on the local GPU." : " Billed by the vendor per output second (audio-to-video: per input audio second).") + " Returns the local MP4 path and job ID; failures say whether a job may still be running. Do NOT resubmit a request whose job may still be running; inspect video_status first. Production output still needs playback review.",
+  description: description + (name2.startsWith("gemini_omni_") ? " Gemini bills input and output tokens." : name2.startsWith("ltx_desktop_") ? " Runs on the local GPU." : name2.startsWith("muse_") ? " Billed by Meta per generated output second and per input video second ($0.08/s each; audio and reference images included)." : " Billed by the vendor per output second (audio-to-video: per input audio second).") + " Returns the local MP4 path and job ID; failures say whether a job may still be running. Do NOT resubmit a request whose job may still be running; inspect video_status first. Production output still needs playback review.",
   inputSchema: zodToJsonSchema(schema2, { $refStrategy: "none" }),
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: !name2.startsWith("ltx_desktop_") }
 });
@@ -169569,7 +171757,16 @@ for (const tool2 of TOOLS) {
     tool2.description = `Video generation requires a selected, ready project. Episode video goes through video_plan \u2192 video_execute; direct calls need videoContext (episode, sceneNo, requestId), except channel assets under data/<channel>/assets/, which must still match the saved model. ${tool2.description}`;
     tool2.inputSchema.properties = {
       ...tool2.inputSchema.properties,
-      videoContext: { ...videoContextSchema, description: "Production context. Required for configured episodes; applies saved selection, spending authorization, concurrency and duplicate-submission protection." }
+      videoContext: { ...videoContextSchema, description: "Production context. Required for configured episodes; applies saved selection, spending authorization, concurrency and duplicate-submission protection." },
+      ...tool2.name.startsWith("muse_") ? {
+        assetContext: {
+          type: "object",
+          additionalProperties: false,
+          required: ["requestId"],
+          properties: { requestId: { type: "string", pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$", description: "Stable logical request ID for standalone/channel-asset durability and recovery." } },
+          description: "Required for standalone/channel-asset Muse calls outside an episode. Claims the canonical output target atomically and prevents duplicate paid submissions."
+        }
+      } : {}
     };
   }
 }
@@ -169893,6 +172090,7 @@ function isAutoAvailable(name2, env2 = process.env) {
   if (name2.startsWith("ltx_desktop_")) return hasLtxDesktopKey(env2);
   if (name2.startsWith("minimax_")) return hasEnv(env2, "MINIMAX_API_KEY");
   if (name2.startsWith("heygen_")) return hasEnv(env2, "HEYGEN_API_KEY");
+  if (name2.startsWith("muse_")) return hasEnv(env2, "META_MODEL_API_KEY");
   if (name2 === "higgsfield_scene") return hasAstraGenaiLaneKey("base", env2);
   if (name2.startsWith("astra_genai_desktop_")) return hasAstraGenaiLaneKey("desktop", env2);
   if (name2 === "astra_genai_image_generate" || name2 === "astra_genai_image_edit" || name2 === "astra_genai_text2img" || name2 === "astra_genai_edit") {
@@ -169928,11 +172126,11 @@ function isToolVisible(name2, opts) {
 import { existsSync as existsSync54 } from "node:fs";
 
 // src/music-routing.ts
-import { createHash as createHash40 } from "node:crypto";
+import { createHash as createHash41 } from "node:crypto";
 import * as fs28 from "node:fs";
 import path41 from "node:path";
 import os4 from "node:os";
-import { execFileSync as execFileSync24 } from "node:child_process";
+import { execFileSync as execFileSync25 } from "node:child_process";
 import { createRequire as createRequire31 } from "node:module";
 import { fileURLToPath as fileURLToPath13 } from "node:url";
 
@@ -170053,7 +172251,7 @@ function gate2(tool2) {
 }
 function environment2(tool2, args) {
   gate2(tool2);
-  for (const binary of ["ffmpeg", "ffprobe"]) execFileSync24(binary, ["-version"], { timeout: 1e4, stdio: "ignore" });
+  for (const binary of ["ffmpeg", "ffprobe"]) execFileSync25(binary, ["-version"], { timeout: 1e4, stdio: "ignore" });
   const engine2 = MUSIC_ADAPTERS[tool2].engine;
   if (engine2 === "lyria") requireGeminiKey();
   if (engine2 === "suno-api") requireSunoKey();
@@ -170129,7 +172327,7 @@ function planAceMusic(raw) {
     if (!brief.prompt || nonEnglishOutsideQuotes(brief.prompt))
       return blocked(brief.problem ?? "music_brief_language", "Write only English musical actions, without dialogue, names or control markup. Check the turn anchors.");
     const prompt2 = brief.prompt;
-    const promptSha256 = createHash40("sha256").update(prompt2).digest("hex");
+    const promptSha256 = createHash41("sha256").update(prompt2).digest("hex");
     const { confirm, ...request2 } = input2;
     const evidenceSha256 = routingHash({ version: 1, request: { ...request2, directory: directory4 }, uses, promptSha256 });
     if (confirm && (confirm.evidenceSha256 !== evidenceSha256 || confirm.promptSha256 !== promptSha256))
@@ -170388,9 +172586,9 @@ function musicStatus(raw) {
 import fs29 from "node:fs";
 import path42 from "node:path";
 import { createRequire as createRequire32 } from "node:module";
-import { createHash as createHash41 } from "node:crypto";
+import { createHash as createHash42 } from "node:crypto";
 var load23 = createRequire32(import.meta.url);
-var sha5 = (value2) => createHash41("sha256").update(JSON.stringify(value2)).digest("hex");
+var sha5 = (value2) => createHash42("sha256").update(JSON.stringify(value2)).digest("hex");
 var input = external_exports.object({
   episode: external_exports.string().min(1),
   sceneNo: external_exports.number().int().positive(),
@@ -170563,7 +172761,7 @@ function applyVideoGroups(raw) {
     throw new Error("group_stale: preview the current inputs again");
   return videoTransaction(episode, (state) => {
     const current = snapshot(episode, options.sceneNo, state);
-    if (current.revision !== expectedRevision || Object.entries(files3).some(([file3, hash11]) => !fs29.existsSync(file3) || createHash41("sha256").update(fs29.readFileSync(file3)).digest("hex") !== hash11))
+    if (current.revision !== expectedRevision || Object.entries(files3).some(([file3, hash11]) => !fs29.existsSync(file3) || createHash42("sha256").update(fs29.readFileSync(file3)).digest("hex") !== hash11))
       throw new Error("group_stale: inputs changed during preview");
     (state.shotGroups ??= {})[options.sceneNo] = next;
     return { ...report, revision: snapshot(episode, options.sceneNo, state).revision };
@@ -170573,8 +172771,8 @@ function applyVideoGroups(raw) {
 // src/host-review.ts
 import { execFile as execFile13 } from "node:child_process";
 import { promisify as promisify8 } from "node:util";
-import { createHash as createHash42, randomUUID as randomUUID21 } from "node:crypto";
-import { createReadStream as createReadStream4, mkdirSync as mkdirSync20, realpathSync as realpathSync19, statSync as statSync30, writeFileSync as writeFileSync28 } from "node:fs";
+import { createHash as createHash43, randomUUID as randomUUID21 } from "node:crypto";
+import { createReadStream as createReadStream4, mkdirSync as mkdirSync20, realpathSync as realpathSync20, statSync as statSync31, writeFileSync as writeFileSync28 } from "node:fs";
 import { homedir as homedir7 } from "node:os";
 import path43 from "node:path";
 
@@ -170734,13 +172932,13 @@ var hostReviewSchema = external_exports.object({
   }).strict()).max(100).default([])
 }).strict();
 async function digest6(file3) {
-  const hash11 = createHash42("sha256");
+  const hash11 = createHash43("sha256");
   for await (const chunk3 of createReadStream4(file3)) hash11.update(chunk3);
   return hash11.digest("hex");
 }
 async function inspectMedia2(mediaPath) {
-  const file3 = realpathSync19(mediaPath);
-  if (!statSync30(file3).isFile() || !statSync30(file3).size) throw new Error("Provide a nonempty local media file");
+  const file3 = realpathSync20(mediaPath);
+  if (!statSync31(file3).isFile() || !statSync31(file3).size) throw new Error("Provide a nonempty local media file");
   const mediaSha256 = await digest6(file3);
   const { stdout } = await exec3("ffprobe", ["-v", "error", "-show_format", "-show_streams", "-of", "json", file3], { maxBuffer: 4 * 1024 * 1024 });
   const probe5 = JSON.parse(stdout), duration5 = Number(probe5.format.duration);
@@ -170819,7 +173017,7 @@ async function hostReview(input2) {
           "2",
           output2
         ], { timeout: 3e4 });
-        if (!statSync30(output2).size) throw new Error("Frame extraction produced an empty image");
+        if (!statSync31(output2).size) throw new Error("Frame extraction produced an empty image");
         frames2.push({ seconds: seconds2, path: output2 });
       }
     }
@@ -170888,7 +173086,7 @@ async function hostReview(input2) {
 // src/voice-design.ts
 import { existsSync as existsSync45, mkdirSync as mkdirSync21, writeFileSync as writeFileSync29 } from "node:fs";
 import { resolve as resolve14 } from "node:path";
-import { createHash as createHash43 } from "node:crypto";
+import { createHash as createHash44 } from "node:crypto";
 var voiceDesignSchema = external_exports.object({
   model: external_exports.enum(GEMINI_38_TTS_MODELS),
   displayName: external_exports.string().trim().min(1).max(100),
@@ -170946,7 +173144,7 @@ async function designGeminiVoice(input2) {
     return { success: false, voiceId: voice.id, receiptPath: receiptPath2, error: "Voice response or WAV preview invalid; the remote voice may exist. Inspect the receipt before another paid creation." };
   }
   writeFileSync29(samplePath, bytes, { flag: "wx" });
-  const audioSha256 = createHash43("sha256").update(bytes).digest("hex");
+  const audioSha256 = createHash44("sha256").update(bytes).digest("hex");
   writeFileSync29(receiptPath2, JSON.stringify({ ...record4, samplePath, audioSha256 }, null, 2));
   return {
     success: true,
@@ -171054,9 +173252,9 @@ async function reviewActing(input2) {
 }
 
 // src/voice-audition.ts
-import { createHash as createHash44, randomUUID as randomUUID22 } from "node:crypto";
-import { appendFileSync as appendFileSync3, copyFileSync as copyFileSync3, existsSync as existsSync46, mkdirSync as mkdirSync22, readFileSync as readFileSync49, writeFileSync as writeFileSync30, renameSync as renameSync11 } from "node:fs";
-import { basename as basename16, dirname as dirname16, join as join29, resolve as resolve15 } from "node:path";
+import { createHash as createHash45, randomUUID as randomUUID22 } from "node:crypto";
+import { appendFileSync as appendFileSync3, copyFileSync as copyFileSync3, existsSync as existsSync46, mkdirSync as mkdirSync22, readFileSync as readFileSync50, writeFileSync as writeFileSync30, renameSync as renameSync11 } from "node:fs";
+import { basename as basename17, dirname as dirname16, join as join29, resolve as resolve15 } from "node:path";
 import { isDeepStrictEqual as isDeepStrictEqual2 } from "node:util";
 import { createRequire as createRequire35 } from "node:module";
 
@@ -171175,7 +173373,7 @@ var voiceAuditionSchema = external_exports.object({
       ctx.addIssue({ code: "custom", path: ["sampleTurns"], message: "Per-turn sample acting requires Gemini 3.8 TTS" });
   }
 });
-var hash7 = (value2) => createHash44("sha256").update(value2).digest("hex");
+var hash7 = (value2) => createHash45("sha256").update(value2).digest("hex");
 var escape3 = (s2) => s2.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 function compileSample(text6, acting, voice, turns) {
   if (!turns) return compileActing(text6, acting, voice);
@@ -171190,7 +173388,7 @@ function compileSample(text6, acting, voice, turns) {
 }
 function refreshSheet(identityPath) {
   const folder = dirname16(identityPath);
-  if (basename16(dirname16(folder)) !== "characters" || basename16(dirname16(dirname16(folder))) !== "assets") return void 0;
+  if (basename17(dirname16(folder)) !== "characters" || basename17(dirname16(dirname16(folder))) !== "assets") return void 0;
   try {
     createRequire35(import.meta.url)("../../skills/channel/references/review-library.js").exportChannel(resolve15(folder, "../../.."));
     return join29(folder, "index.html");
@@ -171211,7 +173409,7 @@ async function manageVoiceAudition(args) {
   if (args.action === "bind_registered") return bindRegisteredVoice(args);
   if (args.action === "create" || args.action === "plan") {
     const identityPath = resolve15(args.identityPath);
-    const source3 = readFileSync49(identityPath, "utf8");
+    const source3 = readFileSync50(identityPath, "utf8");
     const blocks = [...source3.matchAll(/```json\s*\n([\s\S]*?)```/g)].map((m2) => JSON.parse(m2[1]));
     if (blocks.filter((b) => b.character !== void 0).length !== 1) throw new Error("Create the character identity JSON before auditioning; tts may be absent until selection");
     const target = characterVoiceTarget(source3, args.voiceProfile);
@@ -171240,8 +173438,8 @@ async function manageVoiceAudition(args) {
       ...firstSample ? { sheetSampleModel } : {},
       instruction: firstSample ? "Look up a matching voice with tts_elevenlabs_voices. Create the first sheet sample with ElevenLabs eleven_v4 in the character language." : "Use the saved voice for a retake, or compare provider metadata for a requested recast."
     };
-    const resumed = args.auditionPath ? JSON.parse(readFileSync49(resolve15(args.auditionPath), "utf8")) : void 0;
-    if (resumed && !(resumed.status === "failed" && resumed.identityPath === identityPath && resumed.identitySha256 === hash7(source3) && resumed.sampleText === args.sampleText && isDeepStrictEqual2(resumed.acting, args.acting) && isDeepStrictEqual2(resumed.sampleTurns, args.sampleTurns) && resumed.candidates.every((c, i2) => isDeepStrictEqual2(c.tts, planned[i2]?.tts) && existsSync46(c.audioPath) && hash7(readFileSync49(c.audioPath)) === c.audioSha256)))
+    const resumed = args.auditionPath ? JSON.parse(readFileSync50(resolve15(args.auditionPath), "utf8")) : void 0;
+    if (resumed && !(resumed.status === "failed" && resumed.identityPath === identityPath && resumed.identitySha256 === hash7(source3) && resumed.sampleText === args.sampleText && isDeepStrictEqual2(resumed.acting, args.acting) && isDeepStrictEqual2(resumed.sampleTurns, args.sampleTurns) && resumed.candidates.every((c, i2) => isDeepStrictEqual2(c.tts, planned[i2]?.tts) && existsSync46(c.audioPath) && hash7(readFileSync50(c.audioPath)) === c.audioSha256)))
       throw new Error("audition_resume_mismatch: continue only a failed audition with the same identity, sample, acting and candidate voices; create a new audition otherwise");
     if (firstSample && !resumed && planned.some(({ tts }) => tts.engine !== sheetSampleModel.engine || tts.model !== sheetSampleModel.model))
       throw new Error("character_sheet_sample_provider: use tts_elevenlabs_voices and eleven_v4 for the first voice sample in every channel");
@@ -171278,7 +173476,7 @@ async function manageVoiceAudition(args) {
           recordUsage(outputPath, event);
         }
         if (!result2.success || !result2.audioPath) throw new Error(result2.error || "Candidate generation returned no audio");
-        const bytes = readFileSync49(result2.audioPath);
+        const bytes = readFileSync50(result2.audioPath);
         if (bytes.subarray(0, 4).toString() !== "RIFF" || bytes.length <= 44) throw new Error("Candidate must be a nonempty WAV");
         const { compiled: _compiled, ...record4 } = choice2;
         audition2.candidates.push({ ...record4, id: id5, audioPath: result2.audioPath, audioSha256: hash7(bytes), generation: { generator: compiled.generator, arguments: generation2, result: result2 } });
@@ -171296,14 +173494,14 @@ async function manageVoiceAudition(args) {
     }
   }
   const auditionPath = resolve15(args.auditionPath);
-  const audition = JSON.parse(readFileSync49(auditionPath, "utf8"));
+  const audition = JSON.parse(readFileSync50(auditionPath, "utf8"));
   if (audition.version !== 1) throw new Error("Unsupported audition manifest");
   if (args.action === "read") return { auditionPath, ...audition };
   if (audition.candidates.length !== 3) throw new Error("Select only from a complete, unselected three-voice audition");
   return selectCandidate(auditionPath, args.candidateId, args.userSelection);
 }
 function bindRegisteredVoice(args) {
-  const identityPath = resolve15(args.identityPath), source3 = readFileSync49(identityPath, "utf8");
+  const identityPath = resolve15(args.identityPath), source3 = readFileSync50(identityPath, "utf8");
   if (hash7(source3) !== args.expectedIdentitySha256) throw new Error("voice_registration_stale: re-read the character identity before binding");
   const blocks = [...source3.matchAll(/```json\s*\n([\s\S]*?)```/g)];
   const documents = blocks.map((block2) => ({ block: block2, value: JSON.parse(block2[1]) })).filter((entry3) => entry3.value.character);
@@ -171311,9 +173509,9 @@ function bindRegisteredVoice(args) {
   const { block, value: value2 } = documents[0];
   const selection = value2.voiceSelection;
   if (!selection?.auditionPath) throw new Error("voice_registration_sample_required: select a recorded audition sample first");
-  const audition = JSON.parse(readFileSync49(selection.auditionPath, "utf8"));
+  const audition = JSON.parse(readFileSync50(selection.auditionPath, "utf8"));
   const chosen = audition.candidates.find((candidate2) => candidate2.id === selection.candidateId);
-  if (!chosen || audition.status !== "selected" || chosen.tts.engine !== "astra-genai" || chosen.audioSha256 !== selection.audioSha256 || hash7(readFileSync49(chosen.audioPath)) !== chosen.audioSha256)
+  if (!chosen || audition.status !== "selected" || chosen.tts.engine !== "astra-genai" || chosen.audioSha256 !== selection.audioSha256 || hash7(readFileSync50(chosen.audioPath)) !== chosen.audioSha256)
     throw new Error("voice_registration_sample_stale: the selected gateway sample or its bytes changed");
   const handoff = createRequire35(import.meta.url)("../../skills/channel/references/character-sheet.js").selectedVoiceReference(source3, ttsSchema.parse(value2.tts));
   if (handoff.voiceReference?.sha256 !== chosen.audioSha256) throw new Error("voice_registration_sample_stale: restore the selected sample settings before binding");
@@ -171329,7 +173527,7 @@ function bindRegisteredVoice(args) {
   const next = source3.replace(block[0], "```json\n" + JSON.stringify({ ...value2, tts, voiceSelection: { ...selection, registration } }, null, 2) + "\n```");
   const backup = join29(dirname16(selection.auditionPath), "identity-before-registration-" + randomUUID22() + ".md");
   writeFileSync30(backup, source3, { flag: "wx" });
-  if (hash7(readFileSync49(identityPath)) !== args.expectedIdentitySha256) throw new Error("voice_registration_stale: identity changed during registration binding");
+  if (hash7(readFileSync50(identityPath)) !== args.expectedIdentitySha256) throw new Error("voice_registration_stale: identity changed during registration binding");
   const temporary = identityPath + "." + randomUUID22() + ".tmp";
   writeFileSync30(temporary, next);
   renameSync11(temporary, identityPath);
@@ -171344,7 +173542,7 @@ function bindRegisteredVoice(args) {
   };
 }
 function selectCandidate(auditionPath, candidateId, userSelection) {
-  const audition = JSON.parse(readFileSync49(auditionPath, "utf8"));
+  const audition = JSON.parse(readFileSync50(auditionPath, "utf8"));
   if (audition.status !== "ready" || ![1, 3].includes(audition.candidates.length)) throw new Error("Select only from a complete, unselected audition or sample");
   const chosen = audition.candidates.find((c) => c.id === candidateId);
   if (!chosen) throw new Error("Unknown candidate");
@@ -171359,8 +173557,8 @@ function selectCandidate(auditionPath, candidateId, userSelection) {
   }
   if ((actual.voiceId || actual.voice || actual.voiceName) !== config3.voiceId || actual.model !== config3.model || config3.engine === "elevenlabs" && (recorded.generator !== "tts_elevenlabs_generate" || actual.languageCode !== config3.language || actual.stability !== config3.stability || actual.similarity !== config3.similarity) || config3.engine === "gemini" && !["tts_generate", "tts_gemini_38"].includes(recorded.generator || ""))
     throw new Error("Candidate voice settings differ from the recorded generation; create a new audition");
-  for (const c of audition.candidates) if (!existsSync46(c.audioPath) || hash7(readFileSync49(c.audioPath)) !== c.audioSha256) throw new Error("Audition audio changed; regenerate or restore original audio before selection");
-  const source3 = readFileSync49(audition.identityPath, "utf8");
+  for (const c of audition.candidates) if (!existsSync46(c.audioPath) || hash7(readFileSync50(c.audioPath)) !== c.audioSha256) throw new Error("Audition audio changed; regenerate or restore original audio before selection");
+  const source3 = readFileSync50(audition.identityPath, "utf8");
   if (hash7(source3) !== audition.identitySha256) throw new Error("Character identity changed after audition; create a new audition for the current character");
   const selection = { candidateId: chosen.id, userSelection, at: (/* @__PURE__ */ new Date()).toISOString(), auditionPath, audioSha256: chosen.audioSha256 };
   let replaced = false;
@@ -171468,11 +173666,11 @@ async function manageLocation(args) {
 }
 
 // src/cover.ts
-import { createHash as createHash45 } from "node:crypto";
-import { execFileSync as execFileSync25, spawn as spawn4 } from "node:child_process";
-import { copyFileSync as copyFileSync4, existsSync as existsSync47, mkdirSync as mkdirSync23, mkdtempSync as mkdtempSync11, readFileSync as readFileSync50, realpathSync as realpathSync20, renameSync as renameSync12, rmSync as rmSync30, statSync as statSync31, writeFileSync as writeFileSync31, openSync as openSync11, readSync as readSync4, closeSync as closeSync11 } from "node:fs";
+import { createHash as createHash46 } from "node:crypto";
+import { execFileSync as execFileSync26, spawn as spawn4 } from "node:child_process";
+import { copyFileSync as copyFileSync4, existsSync as existsSync47, mkdirSync as mkdirSync23, mkdtempSync as mkdtempSync11, readFileSync as readFileSync51, realpathSync as realpathSync21, renameSync as renameSync12, rmSync as rmSync30, statSync as statSync32, writeFileSync as writeFileSync31, openSync as openSync11, readSync as readSync4, closeSync as closeSync11 } from "node:fs";
 import { tmpdir as tmpdir10 } from "node:os";
-import { basename as basename17, dirname as dirname17, isAbsolute as isAbsolute8, join as join31, relative as relative4, resolve as resolve16, sep as sep5 } from "node:path";
+import { basename as basename18, dirname as dirname17, isAbsolute as isAbsolute8, join as join31, relative as relative4, resolve as resolve16, sep as sep5 } from "node:path";
 import { createRequire as createRequire37 } from "node:module";
 import { pathToFileURL } from "node:url";
 var load24 = createRequire37(import.meta.url);
@@ -171519,7 +173717,7 @@ var episodeCoverSchema = external_exports.object({
 var coverBriefSchema = titlePlanSchema.omit({ searchTerm: true });
 function episodeOf(path48) {
   const board = readBoard(path48);
-  const storyboard = realpathSync20(dirname17(scenesPath(path48)));
+  const storyboard = realpathSync21(dirname17(scenesPath(path48)));
   const format = String(board.win.FORMAT ?? "shorts-9x16");
   const formats = load24(join31(PLUGIN_ROOT, "skills", "platform-guide", "references", "formats.js")).FORMATS;
   const spec = formats[format]?.cover;
@@ -171532,11 +173730,11 @@ function coverCaption(template, copy, brief) {
 }
 function channelTemplate(ep) {
   const episodes = dirname17(ep.episode);
-  if (basename17(episodes) !== "episodes" || basename17(ep.storyboard) !== "storyboard") return;
+  if (basename18(episodes) !== "episodes" || basename18(ep.storyboard) !== "storyboard") return;
   const file3 = join31(dirname17(episodes), "assets", "branding", "cover-templates.json");
   if (!existsSync47(file3)) return;
   try {
-    const templates = channelTemplatesSchema.parse(JSON.parse(readFileSync50(file3, "utf8")));
+    const templates = channelTemplatesSchema.parse(JSON.parse(readFileSync51(file3, "utf8")));
     return templates[ep.format];
   } catch (error2) {
     throw new Error(`cover_channel_template_invalid: ${file3}: ${error2.message}`);
@@ -171544,13 +173742,13 @@ function channelTemplate(ep) {
 }
 function inside(episode, file3, what) {
   const abs = isAbsolute8(file3) ? file3 : resolve16(episode, file3);
-  if (!existsSync47(abs) || !statSync31(abs).isFile()) throw new Error(`cover_source_missing: ${what} ${file3} is not a file`);
-  const real = realpathSync20(abs), root = realpathSync20(episode);
+  if (!existsSync47(abs) || !statSync32(abs).isFile()) throw new Error(`cover_source_missing: ${what} ${file3} is not a file`);
+  const real = realpathSync21(abs), root = realpathSync21(episode);
   if (real !== root && !real.startsWith(root + sep5)) throw new Error(`cover_source_outside: ${what} ${file3} is outside the episode ${episode}`);
   return real;
 }
-function sha256File(file3) {
-  const hash11 = createHash45("sha256"), fd = openSync11(file3, "r"), buf = Buffer.alloc(1 << 20);
+function sha256File2(file3) {
+  const hash11 = createHash46("sha256"), fd = openSync11(file3, "r"), buf = Buffer.alloc(1 << 20);
   try {
     for (let n; (n = readSync4(fd, buf, 0, buf.length, null)) > 0; ) hash11.update(buf.subarray(0, n));
   } finally {
@@ -171558,10 +173756,10 @@ function sha256File(file3) {
   }
   return hash11.digest("hex");
 }
-var sha2562 = (value2) => createHash45("sha256").update(value2).digest("hex");
+var sha2562 = (value2) => createHash46("sha256").update(value2).digest("hex");
 function probe4(file3) {
   try {
-    const out = JSON.parse(execFileSync25("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration", "-of", "json", file3], { encoding: "utf8", timeout: 3e4 }));
+    const out = JSON.parse(execFileSync26("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration", "-of", "json", file3], { encoding: "utf8", timeout: 3e4 }));
     const s2 = out.streams?.[0];
     if (!s2?.width || !s2?.height) throw new Error("no picture stream");
     const duration5 = Number(out.format?.duration);
@@ -171594,7 +173792,7 @@ function resolveSource(ep, input2, warnings) {
     if (shot.visual?.frames?.mode === "reference")
       warnings.push({ code: "cover_source_reference_frame", message: `${input2.shotId} is an MSR shot: its start image is a background reference and the finished clip can be framed differently. Use a frame of the clip once it exists.` });
     const file4 = inside(ep.episode, join31(ep.storyboard, start), `start image of ${input2.shotId}`);
-    return { size: probe4(file4), source: { ...input2, path: relative4(ep.episode, file4), sha256: sha256File(file4) } };
+    return { size: probe4(file4), source: { ...input2, path: relative4(ep.episode, file4), sha256: sha256File2(file4) } };
   }
   if (input2.kind === "frame") {
     if (input2.shotId) shotOf(input2.shotId);
@@ -171609,7 +173807,7 @@ function resolveSource(ep, input2, warnings) {
       }
       if (!existsSync47(still)) throw new Error(`cover_frame_outside: no frame at ${input2.seconds}s in ${input2.video}`);
       const path48 = relative4(ep.episode, file4);
-      return { size: probe4(still), source: { ...input2, video: path48, path: path48, sha256: sha256File(file4) } };
+      return { size: probe4(still), source: { ...input2, video: path48, path: path48, sha256: sha256File2(file4) } };
     } finally {
       rmSync30(probeDir, { recursive: true, force: true });
     }
@@ -171617,14 +173815,14 @@ function resolveSource(ep, input2, warnings) {
   const job = Object.values(readImageState(ep.episode)?.jobs ?? {}).find((j) => j.requestId === input2.requestId);
   if (!job || job.status !== "completed") throw new Error(`cover_image_receipt_missing: no completed image_execute receipt for ${input2.requestId} in ${ep.episode}`);
   const file3 = inside(ep.episode, job.outputFile, `image ${input2.requestId}`);
-  return { size: probe4(file3), source: { ...input2, path: relative4(ep.episode, file3), sha256: sha256File(file3) } };
+  return { size: probe4(file3), source: { ...input2, path: relative4(ep.episode, file3), sha256: sha256File2(file3) } };
 }
 var CJK_COUNT = /* @__PURE__ */ new Set(["ja", "zh"]);
 var copyLength = (text6, language) => CJK_COUNT.has(language.split("-")[0]) ? { n: Array.from(text6.replace(/[\s\p{P}\p{S}]/gu, "")).length, unit: "chars" } : { n: text6.trim().split(/\s+/).length, unit: "words" };
 function youtubeTitle(ep) {
   const file3 = join31(ep.episode, "output", "youtube", "meta.md");
   if (!existsSync47(file3)) return void 0;
-  const lines = readFileSync50(file3, "utf8").split("\n");
+  const lines = readFileSync51(file3, "utf8").split("\n");
   const at2 = lines.findIndex((l) => /^#{1,6}\s+title\b/i.test(l));
   if (at2 < 0) return void 0;
   return lines.slice(at2 + 1).find((l) => l.trim() && !/^#/.test(l))?.trim();
@@ -171714,7 +173912,7 @@ function readDecision(ep) {
   if (!existsSync47(file3)) return void 0;
   let raw;
   try {
-    raw = JSON.parse(readFileSync50(file3, "utf8"));
+    raw = JSON.parse(readFileSync51(file3, "utf8"));
   } catch (e2) {
     throw new Error(`cover_decision_unreadable: ${file3}: ${e2.message}`);
   }
@@ -171809,7 +174007,7 @@ var CHROME_CANDIDATES = [
 ];
 function chromePath() {
   const env2 = process.env.CHROME;
-  if (env2 && existsSync47(env2) && statSync31(env2).isFile()) return env2;
+  if (env2 && existsSync47(env2) && statSync32(env2).isFile()) return env2;
   return CHROME_CANDIDATES.find((p) => existsSync47(p));
 }
 function chrome(args, until) {
@@ -171854,7 +174052,7 @@ function chrome(args, until) {
     let last = -1;
     const poll = setInterval(() => {
       if (!until || !existsSync47(until)) return;
-      const size2 = statSync31(until).size;
+      const size2 = statSync32(until).size;
       if (size2 > 0 && size2 === last) finish();
       else last = size2;
     }, 150);
@@ -171872,7 +174070,7 @@ function chrome(args, until) {
 }
 function ffmpeg3(args) {
   try {
-    execFileSync25("ffmpeg", ["-v", "error", "-y", ...args], { timeout: 12e4, stdio: ["ignore", "ignore", "pipe"] });
+    execFileSync26("ffmpeg", ["-v", "error", "-y", ...args], { timeout: 12e4, stdio: ["ignore", "ignore", "pipe"] });
   } catch (e2) {
     throw new Error(`cover_ffmpeg_failed: ${(e2.stderr?.toString() || e2.message).trim().split("\n").slice(-2).join(" ")}`);
   }
@@ -171880,7 +174078,7 @@ function ffmpeg3(args) {
 function encodeJpeg(png, out, limit2) {
   for (let q = 2; q <= 12; q += 2) {
     ffmpeg3(["-i", png, "-map_metadata", "-1", "-frames:v", "1", "-q:v", String(q), out]);
-    const bytes = statSync31(out).size;
+    const bytes = statSync32(out).size;
     if (bytes <= limit2) return { bytes, quality: q };
   }
   rmSync30(out, { force: true });
@@ -171896,7 +174094,7 @@ function luminance([r2, g, b]) {
 function contrastBehind(bg, box, width, height, fills) {
   const x2 = Math.max(0, Math.floor(box.x0 * width)), y = Math.max(0, Math.floor(box.y0 * height));
   const w = Math.max(2, Math.min(width - x2, Math.ceil((box.x1 - box.x0) * width))), h2 = Math.max(2, Math.min(height - y, Math.ceil((box.y1 - box.y0) * height)));
-  const raw = execFileSync25("ffmpeg", ["-v", "error", "-i", bg, "-vf", `crop=${w}:${h2}:${x2}:${y},scale=64:-2:flags=area`, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { timeout: 3e4, maxBuffer: 1 << 24 });
+  const raw = execFileSync26("ffmpeg", ["-v", "error", "-i", bg, "-vf", `crop=${w}:${h2}:${x2}:${y},scale=64:-2:flags=area`, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { timeout: 3e4, maxBuffer: 1 << 24 });
   const lum = [];
   for (let i2 = 0; i2 + 2 < raw.length; i2 += 3) lum.push(luminance([raw[i2], raw[i2 + 1], raw[i2 + 2]]));
   lum.sort((a, b) => a - b);
@@ -171924,7 +174122,7 @@ async function renderCover(path48) {
   mkdirSync23(join31(stage3, "previews"), { recursive: true });
   const previous = previousOutputs(dir);
   try {
-    const templateBytes = readFileSync50(templateFile(decision));
+    const templateBytes = readFileSync51(templateFile(decision));
     const template = templateBytes.toString("utf8");
     const kind = landscape(ep.spec) ? "landscape" : "vertical";
     const files3 = [], previews = [], warnings = [], measurements = {};
@@ -171933,7 +174131,7 @@ async function renderCover(path48) {
     for (const [i2, look] of looks2.entries()) {
       const label = VARIANT_LABELS[i2], suffix = i2 ? `-${label}` : "", say = i2 ? `variant ${label}: ` : "";
       const srcFile = inside(ep.episode, look.source.path, "source");
-      const now = sha256File(srcFile);
+      const now = sha256File2(srcFile);
       if (now !== look.source.sha256) throw new Error(`cover_source_changed: ${look.source.path} changed after episode_cover set; set the decision again so it names what it shows`);
       sources[label] = now;
       let still = srcFile;
@@ -171961,7 +174159,7 @@ async function renderCover(path48) {
         const region3 = crop.pictureHeight ? { ...ep.spec.bands.x, y0: Math.max(ep.spec.bands.outer.y0, pictureTop - 0.11), y1: pictureTop - 8e-3, align: "center" } : regionFor(ep.spec, focus, topCenter, decision.template === "right-headline");
         const caption = coverCaption(decision.template, look.copy, decision.titleBrief);
         const font = look.copy ? pickFont([look.copy.text, caption].filter(Boolean).join(" "), decision.language) : void 0;
-        if (font) fonts[relative4(PLUGIN_ROOT, font.file)] = sha256File(font.file);
+        if (font) fonts[relative4(PLUGIN_ROOT, font.file)] = sha256File2(font.file);
         const config3 = {
           width: crop.outW,
           height: crop.outH,
@@ -171995,12 +174193,12 @@ async function renderCover(path48) {
         const name2 = `${kind === "landscape" ? "thumbnail" : "cover"}-${canvas.id}${suffix}.jpg`;
         const out = join31(stage3, name2);
         const enc = encodeJpeg(shot, out, LIMIT[kind]);
-        files3.push({ name: name2, width: crop.outW, height: crop.outH, bytes: enc.bytes, quality: enc.quality, sha256: sha256File(out), role: i2 ? `variant ${label}` : "main" });
+        files3.push({ name: name2, width: crop.outW, height: crop.outH, bytes: enc.bytes, quality: enc.quality, sha256: sha256File2(out), role: i2 ? `variant ${label}` : "main" });
         if (!i2 && kind === "vertical" && ep.spec.unverified.tiktokSavedRatio === "3:4") {
           const tt = join31(stage3, "cover-3x4.jpg"), png = join31(work, "tiktok-3x4.png");
           ffmpeg3(["-i", shot, "-vf", `crop=iw:ih*0.75:0:ih*0.125,scale=1080:1440:flags=lanczos`, "-frames:v", "1", png]);
           const e2 = encodeJpeg(png, tt, LIMIT.vertical);
-          files3.push({ name: "cover-3x4.jpg", width: 1080, height: 1440, bytes: e2.bytes, quality: e2.quality, sha256: sha256File(tt), role: "tiktok" });
+          files3.push({ name: "cover-3x4.jpg", width: 1080, height: 1440, bytes: e2.bytes, quality: e2.quality, sha256: sha256File2(tt), role: "tiktok" });
         }
         previews.push(...cutPreviews(shot, join31(stage3, "previews"), `${canvas.id}${suffix}`, kind, ep.spec, !i2 && look.copy ? bg : void 0));
         const measure = { canvas: canvas.id, source: look.source.path, crop, focus };
@@ -172071,7 +174269,7 @@ async function renderCover(path48) {
     };
     atomicWrite(join31(dir, "render.json"), JSON.stringify(render, null, 2) + "\n");
     const episodesDir = dirname17(ep.episode);
-    if (basename17(ep.storyboard) === "storyboard" && basename17(episodesDir) === "episodes") {
+    if (basename18(ep.storyboard) === "storyboard" && basename18(episodesDir) === "episodes") {
       try {
         const library = load24(join31(PLUGIN_ROOT, "skills", "channel", "references", "review-library.js"));
         library.exportChannel(dirname17(episodesDir));
@@ -172087,7 +174285,7 @@ async function renderCover(path48) {
 }
 function previousOutputs(dir) {
   try {
-    const old = JSON.parse(readFileSync50(join31(dir, "render.json"), "utf8"));
+    const old = JSON.parse(readFileSync51(join31(dir, "render.json"), "utf8"));
     const names = [...(old.files ?? []).map((f3) => String(f3?.name)), ...(old.previews ?? []).map(String)];
     return names.filter((n) => /^(previews\/)?[\w.-]+\.(jpg|png)$/.test(n));
   } catch {
@@ -172145,7 +174343,7 @@ function readCover(path48) {
   if (!existsSync47(renderFile)) return { status: "unrendered", decision, ...base3, next: "episode_cover render" };
   let render;
   try {
-    render = JSON.parse(readFileSync50(renderFile, "utf8"));
+    render = JSON.parse(readFileSync51(renderFile, "utf8"));
     if (!Array.isArray(render.files) || !Array.isArray(render.warnings) || !Array.isArray(render.previews) || typeof render.sources !== "object" || !render.sources) throw new Error("shape");
   } catch {
     return { status: "unrendered", decision, ...base3, next: "episode_cover render (output/cover/render.json is unreadable)" };
@@ -172153,10 +174351,10 @@ function readCover(path48) {
   const changed = [];
   if (render.decisionSha256 !== decisionSha(decision)) changed.push("decision");
   if (decision.format !== ep.format || render.format !== ep.format) changed.push("format");
-  if (render.templateSha256 !== sha2562(readFileSync50(templateFile(decision))) || render.renderVersion !== RENDER_VERSION) changed.push("template");
+  if (render.templateSha256 !== sha2562(readFileSync51(templateFile(decision))) || render.renderVersion !== RENDER_VERSION) changed.push("template");
   for (const [file3, sha6] of Object.entries(render.fonts ?? {})) {
     const abs = join31(PLUGIN_ROOT, file3);
-    if (!existsSync47(abs) || sha256File(abs) !== sha6) {
+    if (!existsSync47(abs) || sha256File2(abs) !== sha6) {
       changed.push("font");
       break;
     }
@@ -172165,7 +174363,7 @@ function readCover(path48) {
     const label = VARIANT_LABELS[i2];
     let now;
     try {
-      now = sha256File(inside(ep.episode, look.source.path, "source"));
+      now = sha256File2(inside(ep.episode, look.source.path, "source"));
     } catch {
       now = void 0;
     }
@@ -172173,7 +174371,7 @@ function readCover(path48) {
   }
   for (const f3 of render.files) {
     const file3 = join31(dir, String(f3.name));
-    if (dirname17(file3) !== dir || !existsSync47(file3) || sha256File(file3) !== f3.sha256) {
+    if (dirname17(file3) !== dir || !existsSync47(file3) || sha256File2(file3) !== f3.sha256) {
       changed.push("files");
       break;
     }
@@ -172210,11 +174408,11 @@ function readCover(path48) {
 }
 
 // src/speech.ts
-import { createHash as createHash46, randomUUID as randomUUID23 } from "node:crypto";
-import { readFileSync as readFileSync51, writeFileSync as writeFileSync32, renameSync as renameSync13, mkdirSync as mkdirSync24, existsSync as existsSync48 } from "node:fs";
-import { basename as basename18, dirname as dirname18, resolve as resolve17, join as join32, relative as relative5 } from "node:path";
+import { createHash as createHash47, randomUUID as randomUUID23 } from "node:crypto";
+import { readFileSync as readFileSync52, writeFileSync as writeFileSync32, renameSync as renameSync13, mkdirSync as mkdirSync24, existsSync as existsSync48 } from "node:fs";
+import { basename as basename19, dirname as dirname18, resolve as resolve17, join as join32, relative as relative5 } from "node:path";
 import * as nodeModule11 from "node:module";
-import { execFileSync as execFileSync26 } from "node:child_process";
+import { execFileSync as execFileSync27 } from "node:child_process";
 var voiceContract = () => nodeModule11.createRequire(import.meta.url)("../../skills/_shared/character-voice.js");
 var characterSpeechContract = () => nodeModule11.createRequire(import.meta.url)("../../skills/_shared/character-speech.js");
 var speechSpanContract = () => nodeModule11.createRequire(import.meta.url)("../../skills/_shared/speech-span.js");
@@ -172222,7 +174420,7 @@ var audioSignalContract = () => nodeModule11.createRequire(import.meta.url)("../
 function requireNativeVideo(file3) {
   let signal;
   try {
-    const frame2 = execFileSync26("ffmpeg", [
+    const frame2 = execFileSync27("ffmpeg", [
       "-v",
       "error",
       "-nostdin",
@@ -172268,10 +174466,10 @@ var speechManageSchema = external_exports.object({
   generation: external_exports.object({ generator: external_exports.string().min(1), voiceSettings: external_exports.record(external_exports.unknown()), text: external_exports.string().min(1), language: external_exports.string().min(1).optional(), receiptPath: external_exports.string().min(1).optional() }).strict().optional(),
   capabilities: external_exports.object({ provider: external_exports.string().min(1), model: external_exports.string().min(1), audioConditioning: external_exports.boolean(), lipSync: external_exports.boolean(), postLipSync: external_exports.boolean(), nativeSpeech: external_exports.boolean().optional(), nativeVoiceover: external_exports.boolean().optional(), evidence: external_exports.string().min(1) }).strict().optional()
 }).strict();
-var hash8 = (s2) => createHash46("sha256").update(s2).digest("hex");
+var hash8 = (s2) => createHash47("sha256").update(s2).digest("hex");
 var object7 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : {};
 var speechContract = () => nodeModule11.createRequire(import.meta.url)("../../skills/_shared/speech-contract.js");
-var videoSeconds2 = (file3) => Number(execFileSync26(
+var videoSeconds2 = (file3) => Number(execFileSync27(
   "ffprobe",
   ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration", "-of", "default=nw=1:nk=1", file3],
   { encoding: "utf8", timeout: 1e4, stdio: ["ignore", "pipe", "ignore"] }
@@ -172337,7 +174535,7 @@ function currentAudio(line, character) {
       line,
       { required: character?.tts?.engine === "mlx-audio", referenceSha256: character?.voiceReference?.sha256 }
     );
-    return !!line.audio && line.audio.revision === speechRevision(line, character) && line.audio.generation?.text === line.tts && voiceContract().generationVoiceErrors(character?.tts, line.audio.generation, line).length === 0 && existsSync48(line.audio.path) && hash8(readFileSync51(line.audio.path)) === line.audio.sha256;
+    return !!line.audio && line.audio.revision === speechRevision(line, character) && line.audio.generation?.text === line.tts && voiceContract().generationVoiceErrors(character?.tts, line.audio.generation, line).length === 0 && existsSync48(line.audio.path) && hash8(readFileSync52(line.audio.path)) === line.audio.sha256;
   } catch {
     return false;
   }
@@ -172372,7 +174570,7 @@ function audioProvenanceStatus(line, character) {
   const voice = character?.tts;
   const historical = ["supertonic", "mlx"].includes(String(voice?.engine)) || voice?.engine === "elevenlabs" && ["eleven_v3", "eleven_v3_conversational", "eleven_multilingual_v2", "eleven_flash_v2_5", "eleven_turbo_v2_5"].includes(String(voice?.model));
   try {
-    if (historical && line.audio.revision === speechRevision(line, character) && line.audio.generation?.text === line.tts && hash8(readFileSync51(line.audio.path)) === line.audio.sha256) return "preserved_historical_recording_unverified";
+    if (historical && line.audio.revision === speechRevision(line, character) && line.audio.generation?.text === line.tts && hash8(readFileSync52(line.audio.path)) === line.audio.sha256) return "preserved_historical_recording_unverified";
   } catch {
   }
   return "stale_or_missing";
@@ -172380,7 +174578,7 @@ function audioProvenanceStatus(line, character) {
 function measuredDuration(line) {
   if (!line.audio || !existsSync48(line.audio.path)) return null;
   try {
-    const value2 = Number(execFileSync26("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", line.audio.path], { encoding: "utf8", timeout: 1e4, stdio: ["ignore", "pipe", "ignore"] }).trim());
+    const value2 = Number(execFileSync27("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", line.audio.path], { encoding: "utf8", timeout: 1e4, stdio: ["ignore", "pipe", "ignore"] }).trim());
     return Number.isFinite(value2) && value2 > 0 ? value2 : null;
   } catch {
     return null;
@@ -172441,7 +174639,7 @@ function speechVideoPlan(input2, capabilities, sceneNo) {
 function manageSpeech(args, options = {}) {
   args = speechManageSchema.parse(args);
   const { file: file3, win, header } = readBoard(args.path);
-  const before = readFileSync51(file3, "utf8");
+  const before = readFileSync52(file3, "utf8");
   const revision2 = hash8(before);
   const mutates = ["prepare", "update", "attach_audio", "attach_video", "retime"].includes(args.action);
   if (mutates && args.expectedRevision !== revision2) throw new Error("Read speech first and supply its current expectedRevision; the storyboard may have changed");
@@ -172516,11 +174714,11 @@ function manageSpeech(args, options = {}) {
       if (speechRevision(line, character(line.speaker)) !== prior) {
         const video2 = object7(object7(scene.visual).video);
         const binding = object7(video2.speechBinding);
-        const omniTake = binding.mode === "native" && binding.provider === "gemini-omni";
-        const changedRoute = !omniTake && speechContract().invalidateVoiceoverChange(scene, priorLines);
-        invalidated = { audio: oldAudio || null, video: omniTake || changedRoute || Object.keys(video2).length && (line.delivery === "on_screen" || oldDelivery === "on_screen" || Object.hasOwn(args.patch, "acting")) || ["audio_conditioned", "post_lipsync"].includes(String(binding.mode)) ? video2 : null, edit: true };
+        const nativeAllTake = binding.mode === "native" && ["gemini-omni", "muse"].includes(String(binding.provider));
+        const changedRoute = !nativeAllTake && speechContract().invalidateVoiceoverChange(scene, priorLines);
+        invalidated = { audio: oldAudio || null, video: nativeAllTake || changedRoute || Object.keys(video2).length && (line.delivery === "on_screen" || oldDelivery === "on_screen" || Object.hasOwn(args.patch, "acting")) || ["audio_conditioned", "post_lipsync"].includes(String(binding.mode)) ? video2 : null, edit: true };
         delete line.audio;
-        if (!omniTake && (binding.mode !== "native" || line.delivery === "voiceover")) line.mediaStatus = "needs_audio";
+        if (!nativeAllTake && (binding.mode !== "native" || line.delivery === "voiceover")) line.mediaStatus = "needs_audio";
         if (invalidated.video) video2.speechStatus = "stale";
         scene.speechRevision = (Number(scene.speechRevision) || 0) + 1;
       }
@@ -172532,7 +174730,7 @@ function manageSpeech(args, options = {}) {
       const voice = actor3?.tts;
       const voiceErrors = voiceContract().generationVoiceErrors(voice, args.generation, line);
       if (voiceErrors.length) throw new Error("Generation arguments do not match the pinned character voice: " + voiceErrors.join("; "));
-      const bytes = readFileSync51(audioPath);
+      const bytes = readFileSync52(audioPath);
       if (!bytes.length) throw new Error("Audio file is empty");
       const generation2 = characterSpeechContract().verifiedSpeechGeneration(
         audioPath,
@@ -172590,6 +174788,8 @@ function manageSpeech(args, options = {}) {
   }
   if (args.action === "plan_video" || args.action === "attach_video") {
     speechContract().assertNoPostLipSync({ tool: args.tool, capabilities: args.capabilities });
+    if (args.tool === "muse_audio2video")
+      throw new Error("muse_audio2video_episode_forbidden: episode speech must use native muse_reference or muse_extend, never supplied audio copying");
     if (args.tool && !Object.hasOwn(VIDEO_ADAPTERS, args.tool)) throw new Error("video_tool_unknown: " + args.tool);
     const scene = scenes.find((item) => item.id === args.shotId);
     if (!args.shotId || !scene) throw new Error("Select one existing shot");
@@ -172610,7 +174810,7 @@ function manageSpeech(args, options = {}) {
       postLipSync: selectedVideo.postLipSync,
       post_lipsync: selectedVideo.post_lipsync
     });
-    const episodeBoard = basename18(dirname18(file3)) === "storyboard" && basename18(file3) === "scenes.js";
+    const episodeBoard = basename19(dirname18(file3)) === "storyboard" && basename19(file3) === "scenes.js";
     const adapter2 = args.tool ? VIDEO_ADAPTERS[args.tool] : void 0;
     const requested = adapter2 && {
       engine: adapter2.engine,
@@ -172652,7 +174852,7 @@ function manageSpeech(args, options = {}) {
     if (args.action === "attach_video") {
       if (!args.videoPath) throw new Error("videoPath is required");
       const videoPath = resolve17(dirname18(file3), args.videoPath);
-      const bytes = readFileSync51(videoPath);
+      const bytes = readFileSync52(videoPath);
       if (!bytes.length) throw new Error("Video file is empty");
       const videoSha256 = hash8(bytes);
       const receipts = speechContract().episodeVideoReceipts(scenes, dirname18(file3), videoPath);
@@ -172664,7 +174864,7 @@ function manageSpeech(args, options = {}) {
         if (!binding.videoSha256 && !speechContract().hasPostLipSync(binding)) continue;
         const source3 = binding.videoPath ?? video3.clip ?? video3.src;
         const original = typeof source3 === "string" ? resolve17(dirname18(file3), source3) : void 0;
-        const matches = binding.videoSha256 ? binding.videoSha256 === videoSha256 : original && (original === videoPath || existsSync48(original) && hash8(readFileSync51(original)) === videoSha256);
+        const matches = binding.videoSha256 ? binding.videoSha256 === videoSha256 : original && (original === videoPath || existsSync48(original) && hash8(readFileSync52(original)) === videoSha256);
         if (!matches) continue;
         speechContract().assertNoPostLipSync(binding);
         const other = renderedShot && renderedScene?.shots.find((shot) => shot.shot_id === card.id);
@@ -172688,7 +174888,7 @@ function manageSpeech(args, options = {}) {
       }
       const audio = selected.map(({ line }) => {
         if (native) return { lineId: line.id, revision: speechRevision(line, character(line.speaker)) };
-        if (!line.audio || line.audio.revision !== speechRevision(line, character(line.speaker)) || hash8(readFileSync51(line.audio.path)) !== line.audio.sha256) throw new Error("Generate and attach current speech before binding video");
+        if (!line.audio || line.audio.revision !== speechRevision(line, character(line.speaker)) || hash8(readFileSync52(line.audio.path)) !== line.audio.sha256) throw new Error("Generate and attach current speech before binding video");
         const errors = voiceContract().generationVoiceErrors(character(line.speaker)?.tts, line.audio.generation, line);
         if (line.audio.generation.text !== line.tts || errors.length) throw new Error("Speech generation evidence changed: " + errors.join("; "));
         return { lineId: line.id, sha256: line.audio.sha256, revision: line.audio.revision };
@@ -172737,7 +174937,7 @@ function manageSpeech(args, options = {}) {
       if (args.reuse && !tailTrim) throw new Error("Tail trim requires identical bound audio, unchanged speech/action starts and semantics, and a shorter end. Regenerate changed speech or staging.");
       let quality = { review: "not_reviewed", camera: "not_reviewed", lipSync: "not_reviewed" };
       try {
-        const receipt = JSON.parse(readFileSync51(videoPath + ".astra-job.json", "utf8"));
+        const receipt = JSON.parse(readFileSync52(videoPath + ".astra-job.json", "utf8"));
         if (receipt.sha256 === videoSha256) quality = { ...quality, speechSync: receipt.speechSync || null, selection: receipt.selection || null };
         else if (!receipt.sha256 && receipt.videoPath === videoPath)
           quality = { ...quality, unverifiedSpeechSync: receipt.speechSync || null, receiptBinding: "unverified" };
@@ -172854,7 +175054,7 @@ function manageSpeech(args, options = {}) {
     const backup = join32(work, revision2 + ".js");
     if (!existsSync48(backup)) writeFileSync32(backup, before);
     const nextSource = serializeBoard(win, header);
-    if (hash8(readFileSync51(file3)) !== revision2) throw new Error("Storyboard changed during speech edit");
+    if (hash8(readFileSync52(file3)) !== revision2) throw new Error("Storyboard changed during speech edit");
     const tmp = file3 + "." + randomUUID23() + ".tmp";
     writeFileSync32(tmp, nextSource);
     renameSync13(tmp, file3);
@@ -172875,13 +175075,13 @@ function manageSpeech(args, options = {}) {
       ttsPlan: { generator: result2.generator, generation: result2.generation, speechContext }
     };
   }) : void 0;
-  return { revision: hash8(readFileSync51(file3)), changed, invalidated, plan: plan2, timing: timing3, ...soundtrack ? { soundtrack } : {}, ...clearedTrim ? { clearedTrim } : {}, ...voiceWarnings.length ? { voiceWarnings } : {}, ...audioPlans ? { audioPlans } : {}, lines: selected.map(({ scene, index, line }) => ({ shot: index + 1, shotId: scene.id, ...line, characterName: character(line.speaker)?.name, voice: character(line.speaker)?.tts, generationPlan: inspectionAudioPlan(line, character(line.speaker), { boardDir: dirname18(file3), board: win }), audioProvenanceStatus: (line.delivery !== "voiceover" || object7(object7(object7(scene.visual).video).speechBinding).provider === "gemini-omni") && object7(object7(scene.visual).video).speechStatus !== "stale" && object7(object7(object7(scene.visual).video).speechBinding).mode === "native" ? "native_speech" : audioProvenanceStatus(line, character(line.speaker)), speechRevision: speechRevision(line, character(line.speaker)), audioCurrent: currentAudio(line, character(line.speaker)) })) };
+  return { revision: hash8(readFileSync52(file3)), changed, invalidated, plan: plan2, timing: timing3, ...soundtrack ? { soundtrack } : {}, ...clearedTrim ? { clearedTrim } : {}, ...voiceWarnings.length ? { voiceWarnings } : {}, ...audioPlans ? { audioPlans } : {}, lines: selected.map(({ scene, index, line }) => ({ shot: index + 1, shotId: scene.id, ...line, characterName: character(line.speaker)?.name, voice: character(line.speaker)?.tts, generationPlan: inspectionAudioPlan(line, character(line.speaker), { boardDir: dirname18(file3), board: win }), audioProvenanceStatus: (line.delivery !== "voiceover" || ["gemini-omni", "muse"].includes(String(object7(object7(object7(scene.visual).video).speechBinding).provider))) && object7(object7(scene.visual).video).speechStatus !== "stale" && object7(object7(object7(scene.visual).video).speechBinding).mode === "native" ? "native_speech" : audioProvenanceStatus(line, character(line.speaker)), speechRevision: speechRevision(line, character(line.speaker)), audioCurrent: currentAudio(line, character(line.speaker)) })) };
 }
 
 // src/acting-review.ts
 import { execFile as execFile14 } from "node:child_process";
-import { createHash as createHash47, randomUUID as randomUUID24 } from "node:crypto";
-import { existsSync as existsSync49, mkdirSync as mkdirSync25, readFileSync as readFileSync52, realpathSync as realpathSync21, renameSync as renameSync14, rmSync as rmSync31, statSync as statSync32, writeFileSync as writeFileSync33 } from "node:fs";
+import { createHash as createHash48, randomUUID as randomUUID24 } from "node:crypto";
+import { existsSync as existsSync49, mkdirSync as mkdirSync25, readFileSync as readFileSync53, realpathSync as realpathSync22, renameSync as renameSync14, rmSync as rmSync31, statSync as statSync33, writeFileSync as writeFileSync33 } from "node:fs";
 import path44 from "node:path";
 import { homedir as homedir8 } from "node:os";
 import { promisify as promisify9 } from "node:util";
@@ -172946,11 +175146,11 @@ var actingObservationSchema = external_exports.object({
     correction: external_exports.string().trim().min(1).max(2e3)
   }).strict()).max(80)
 }).strict();
-var hash9 = (data) => createHash47("sha256").update(data).digest("hex");
+var hash9 = (data) => createHash48("sha256").update(data).digest("hex");
 var currentHash = (file3) => {
   try {
-    const stat5 = statSync32(file3);
-    return stat5.isFile() && stat5.size <= MAX_BYTES2 ? hash9(readFileSync52(file3)) : null;
+    const stat5 = statSync33(file3);
+    return stat5.isFile() && stat5.size <= MAX_BYTES2 ? hash9(readFileSync53(file3)) : null;
   } catch {
     return null;
   }
@@ -173211,10 +175411,10 @@ async function reviewActing2(input2, deps) {
   if (!deps) return hostReview({ mediaPath: request2.mediaPath, mode: request2.mode, brief: JSON.stringify(request2) });
   actingReviewTimeout(request2.focus);
   const policy = request2.focus === "cinematography" ? CINEMATOGRAPHY_POLICY : request2.mode === "audio" ? AUDIO_POLICY : VISUAL_POLICY;
-  const mediaPath = realpathSync21(request2.mediaPath);
-  const stat5 = statSync32(mediaPath);
+  const mediaPath = realpathSync22(request2.mediaPath);
+  const stat5 = statSync33(mediaPath);
   if (!stat5.isFile() || stat5.size === 0 || stat5.size > MAX_BYTES2) throw new Error("Review requires a nonempty media file no larger than 12 MiB");
-  const bytes = readFileSync52(mediaPath);
+  const bytes = readFileSync53(mediaPath);
   const probe5 = await deps.probe(mediaPath);
   if (!Number.isFinite(probe5.duration) || probe5.duration <= 0 || probe5.duration > 120) throw new Error("Review requires media duration within (0, 120] seconds");
   if (request2.mode !== "video" && !probe5.audio) throw new Error("Requested audio review requires an audio track");
@@ -173227,7 +175427,7 @@ async function reviewActing2(input2, deps) {
   let receiptPath2 = path44.join(directory4, `${requestSha256}.json`);
   mkdirSync25(directory4, { recursive: true, mode: 448 });
   const readMatchingReceipt = (file3, expectedHash, retryOf2) => {
-    const cached2 = cachedReceiptSchema.parse(JSON.parse(readFileSync52(file3, "utf8")));
+    const cached2 = cachedReceiptSchema.parse(JSON.parse(readFileSync53(file3, "utf8")));
     const cachedDirection = hash9(JSON.stringify({ direction: cached2.request.direction, expectedText: cached2.request.expectedText, mode: cached2.request.mode }));
     if (cached2.request.focus !== request2.focus || cached2.policy !== policy || cached2.model !== ACTING_REVIEW_MODEL || cached2.mediaSha256 !== mediaSha256 || cached2.directionSha256 !== directionSha256 || cached2.requestSha256 !== expectedHash || cachedDirection !== directionSha256 || cached2.retryOf !== retryOf2 || cached2.request.retryTransportFailure !== Boolean(retryOf2) || JSON.stringify(cached2.media) !== JSON.stringify(probe5)) throw new Error("Cached receipt identity does not match this review");
     return cached2;
@@ -173333,8 +175533,8 @@ async function reviewActing2(input2, deps) {
 }
 
 // src/threads-gate.ts
-import { createHash as createHash48, randomUUID as randomUUID25 } from "node:crypto";
-import { appendFileSync as appendFileSync4, mkdirSync as mkdirSync26, readFileSync as readFileSync53, realpathSync as realpathSync22, renameSync as renameSync15, statSync as statSync33, writeFileSync as writeFileSync34 } from "node:fs";
+import { createHash as createHash49, randomUUID as randomUUID25 } from "node:crypto";
+import { appendFileSync as appendFileSync4, mkdirSync as mkdirSync26, readFileSync as readFileSync54, realpathSync as realpathSync23, renameSync as renameSync15, statSync as statSync34, writeFileSync as writeFileSync34 } from "node:fs";
 import { dirname as dirname19, join as join33, resolve as resolve18 } from "node:path";
 import { fileURLToPath as fileURLToPath14 } from "node:url";
 import { spawnSync as spawnSync5 } from "node:child_process";
@@ -173370,7 +175570,7 @@ var reviewSchema2 = external_exports.object({
 });
 var normalize = (s2) => s2.normalize("NFC").replace(/\r\n?/g, "\n").trim();
 function threadsBodyHash(body, selfReply = "") {
-  return createHash48("sha256").update(JSON.stringify([normalize(body), normalize(selfReply)])).digest("hex");
+  return createHash49("sha256").update(JSON.stringify([normalize(body), normalize(selfReply)])).digest("hex");
 }
 function directory3(channel) {
   return join33(process.cwd(), "data", channelSchema2.parse(channel), "growth", "threads");
@@ -173393,7 +175593,7 @@ function save2(draft) {
   renameSync15(temp, file3);
 }
 function load25(id5) {
-  const value2 = JSON.parse(readFileSync53(draftLocation(id5).file, "utf8"));
+  const value2 = JSON.parse(readFileSync54(draftLocation(id5).file, "utf8"));
   draftSchema.parse(value2);
   if (value2.draftId !== id5 || value2.channel !== draftLocation(id5).channel || threadsBodyHash(value2.body, value2.selfReply) !== value2.bodyHash) {
     throw new Error("Draft body hash mismatch; create a new draft");
@@ -173476,14 +175676,14 @@ function checkThreadsEpisode(input2) {
   gateCall("threads_publish", input2, () => {
     const channel = channelSchema2.parse(input2.channel);
     const topic = channelSchema2.parse(input2.episodeRef);
-    const root = realpathSync22(join33(process.cwd(), "data", channel, "episodes"));
-    const episode = realpathSync22(join33(root, topic));
-    if (dirname19(episode) !== root || !statSync33(episode).isDirectory()) throw new Error("Invalid episode directory");
-    const board = realpathSync22(join33(episode, "storyboard", "scenes.js"));
-    if (!board.startsWith(episode + "/") || !statSync33(board).isFile()) throw new Error("Missing episode storyboard");
-    const approvalPath = realpathSync22(join33(episode, "threads-publish-approval.json"));
+    const root = realpathSync23(join33(process.cwd(), "data", channel, "episodes"));
+    const episode = realpathSync23(join33(root, topic));
+    if (dirname19(episode) !== root || !statSync34(episode).isDirectory()) throw new Error("Invalid episode directory");
+    const board = realpathSync23(join33(episode, "storyboard", "scenes.js"));
+    if (!board.startsWith(episode + "/") || !statSync34(board).isFile()) throw new Error("Missing episode storyboard");
+    const approvalPath = realpathSync23(join33(episode, "threads-publish-approval.json"));
     if (dirname19(approvalPath) !== episode) throw new Error("Invalid episode approval path");
-    const approval = JSON.parse(readFileSync53(approvalPath, "utf8"));
+    const approval = JSON.parse(readFileSync54(approvalPath, "utf8"));
     if (approval.approved !== true) throw new Error("Episode publishing approval required");
     for (const key of ["caption", "selfReply", "imageUrl", "videoUrl", "linkUrl", "replyToId"]) {
       if ((approval[key] ?? "") !== (input2[key] ?? "")) throw new Error(`Episode approval mismatch: ${key}`);
@@ -173493,7 +175693,7 @@ function checkThreadsEpisode(input2) {
 
 // src/sns-client.ts
 import { execFile as execFile15 } from "node:child_process";
-import { createHash as createHash49, randomUUID as randomUUID26 } from "node:crypto";
+import { createHash as createHash50, randomUUID as randomUUID26 } from "node:crypto";
 import { promisify as promisify10 } from "node:util";
 import {
   existsSync as existsSync50,
@@ -173503,7 +175703,7 @@ import {
   writeFileSync as nodeWriteFileSync
 } from "node:fs";
 import { open as nodeOpen, readFile as readFile2, stat as stat4 } from "node:fs/promises";
-import { basename as basename19, dirname as dirname20, extname as extname13, join as join34 } from "node:path";
+import { basename as basename20, dirname as dirname20, extname as extname13, join as join34 } from "node:path";
 function enabledPlatforms() {
   const channelDirs = listChannelDirs();
   return SNS_PLATFORMS.filter(
@@ -174345,7 +176545,7 @@ async function facebookCaptions(input2) {
     if (!read3.bytes) return read3.error;
     if (!/^\d+\r?\n\d{2}:\d{2}:\d{2},\d{3} --> \d{2}:\d{2}:\d{2},\d{3}\r?\n/m.test(read3.bytes.toString("utf8")))
       return fail3(400, `Invalid SRT cues: ${track.locale}`);
-    files3.push({ bytes: read3.bytes, locale: track.locale, sha256: createHash49("sha256").update(read3.bytes).digest("hex") });
+    files3.push({ bytes: read3.bytes, locale: track.locale, sha256: createHash50("sha256").update(read3.bytes).digest("hex") });
   }
   const { token, error: error2 } = await loadTokenFile("FACEBOOK", input2.channel);
   if (error2 || !token) return error2 || fail3(400, "Missing Facebook token");
@@ -174453,7 +176653,7 @@ function parseResumeOffset(range) {
   return m2 ? Number(m2[1]) + 1 : 0;
 }
 function sessionStateFile(filePath) {
-  const key = createHash49("sha256").update(filePath).digest("hex").slice(0, 16);
+  const key = createHash50("sha256").update(filePath).digest("hex").slice(0, 16);
   return join34(snsTokenDir, ".yt-upload", `${key}.json`);
 }
 function readState2(filePath) {
@@ -174675,7 +176875,7 @@ async function publishYoutube(input2, opts) {
             platform: "YOUTUBE",
             videoId: doneId,
             permalink: `https://www.youtube.com/watch?v=${doneId}`,
-            fileName: basename19(input2.videoFilePath),
+            fileName: basename20(input2.videoFilePath),
             resumed: true,
             note: `This file is already up from the upload started at ${new Date(sessionStartedAt).toISOString()}. It was not re-uploaded.`
           });
@@ -174708,7 +176908,7 @@ async function publishYoutube(input2, opts) {
       platform: "YOUTUBE",
       videoId,
       permalink: `https://www.youtube.com/watch?v=${videoId}`,
-      fileName: basename19(input2.videoFilePath),
+      fileName: basename20(input2.videoFilePath),
       ...thumb ? { thumbnailSet: !thumbnailWarning } : {},
       ...thumbnailWarning ? { thumbnailWarning } : {},
       ...processingNote ? { processingNote } : {},
@@ -175604,7 +177804,7 @@ async function checkAccounts(channel) {
 
 // src/tts-final-quality.ts
 import { execFile as execFile16 } from "node:child_process";
-import { existsSync as existsSync51, mkdtempSync as mkdtempSync12, readFileSync as readFileSync54, rmSync as rmSync32, writeFileSync as writeFileSync35, renameSync as renameSync16, openSync as openSync12, closeSync as closeSync12 } from "node:fs";
+import { existsSync as existsSync51, mkdtempSync as mkdtempSync12, readFileSync as readFileSync55, rmSync as rmSync32, writeFileSync as writeFileSync35, renameSync as renameSync16, openSync as openSync12, closeSync as closeSync12 } from "node:fs";
 import { tmpdir as tmpdir11 } from "node:os";
 import path45 from "node:path";
 import { promisify as promisify11 } from "node:util";
@@ -175640,22 +177840,22 @@ async function reviewFinalSpeech(input2, deps) {
     const result2 = { ...base3, status, checkedAt: (/* @__PURE__ */ new Date()).toISOString(), ...extra };
     const staging = path45.join(temp, "proof.json");
     writeFileSync35(staging, JSON.stringify(result2, null, 2) + "\n");
-    writeFileSync35(proofPath + ".tmp", readFileSync54(staging));
+    writeFileSync35(proofPath + ".tmp", readFileSync55(staging));
     renameSync16(proofPath + ".tmp", proofPath);
     return { success: status === "pass", status, proofPath, ...extra };
   }
   try {
-    base3 = { ...base3, mediaSha256: sha256(readFileSync54(media2)), textSha256: sha256(normalizeSpeech(request2.expectedText)) };
+    base3 = { ...base3, mediaSha256: sha256(readFileSync55(media2)), textSha256: sha256(normalizeSpeech(request2.expectedText)) };
     const wav = path45.join(temp, "final.flac");
     await exec5("ffmpeg", ["-y", "-v", "error", "-i", media2, "-map", "0:a:0", "-map_metadata", "-1", "-ac", "1", "-ar", "24000", "-c:a", "flac", wav], { timeout: 6e4 });
-    base3.audioSha256 = sha256(readFileSync54(wav));
-    if (sha256(readFileSync54(media2)) !== base3.mediaSha256) throw new Error("Final media changed during decoding");
-    if (readFileSync54(wav).length > chapters.LIMIT) {
+    base3.audioSha256 = sha256(readFileSync55(wav));
+    if (sha256(readFileSync55(media2)) !== base3.mediaSha256) throw new Error("Final media changed during decoding");
+    if (readFileSync55(wav).length > chapters.LIMIT) {
       return await reviewChapters(request2, media2, wav, temp, base3, proofPath, save3, deps);
     }
-    if (sha256(readFileSync54(media2)) !== base3.mediaSha256) throw new Error("Final media changed during decoding");
+    if (sha256(readFileSync55(media2)) !== base3.mediaSha256) throw new Error("Final media changed during decoding");
     if (existsSync51(proofPath)) {
-      const old = JSON.parse(readFileSync54(proofPath, "utf8"));
+      const old = JSON.parse(readFileSync55(proofPath, "utf8"));
       const same2 = Object.entries(base3).every(([k, v]) => ["mediaSha256", "expectedText"].includes(k) || old[k] === v);
       if (old.audioSha256 === base3.audioSha256 && old.textSha256 === base3.textSha256 && old.status === "fail") return save3("fail", { reused: true, signal: old.signal, transcript: old.transcript, transcriptCheck: transcriptCheck ?? old.transcriptCheck ?? null, failures: old.failures, review: old.review, error: "This exact final audio already failed; fix the audio before another listening review" });
       if (same2 && old.status === "pass" && (!transcriptCheck || typeof old.transcript === "string")) {
@@ -175684,7 +177884,7 @@ async function reviewFinalSpeech(input2, deps) {
     const result2 = await deps.listen(wav, reviewRequest, true);
     failures.push(...reviewFailures(request2.expectedText, result2.transcript, result2.review, signal.duration));
     if ((result2.review.continuity ?? 0) < 95 || !result2.review.continuityEvidence) failures.push("Episode continuity below 95 or missing listening evidence");
-    if (sha256(readFileSync54(media2)) !== base3.mediaSha256) throw new Error("Final media changed during listening");
+    if (sha256(readFileSync55(media2)) !== base3.mediaSha256) throw new Error("Final media changed during listening");
     return save3(failures.length ? "fail" : "pass", { signal, ...result2, transcriptCheck: transcriptCheck ?? null, failures });
   } catch (error2) {
     const failure2 = { error: error2 instanceof Error ? error2.message : String(error2) };
@@ -175700,7 +177900,7 @@ async function reviewChapters(request2, media2, wav, temp, base3, proofPath, sav
   const pcm = chapters.decode(wav), totalSamples = pcm.length / chapters.BYTES;
   const planned = chapters.plan(request2.segments, totalSamples, request2.expectedText);
   const identity = { policy: chapters.POLICY, sampleRate: chapters.RATE, totalSamples, pcmSha256: chapters.hash(pcm), segments: request2.segments, transcriptCheck: request2.transcriptCheck ?? null };
-  const old = existsSync51(proofPath) ? JSON.parse(readFileSync54(proofPath, "utf8")) : null;
+  const old = existsSync51(proofPath) ? JSON.parse(readFileSync55(proofPath, "utf8")) : null;
   const pieces = [];
   const commit2 = (status, extra = {}) => save3(status, { ...identity, pieces, manifestSha256: chapters.manifest({ ...identity, pieces }), ...extra });
   if (old?.pcmSha256 === identity.pcmSha256 && old.textSha256 === base3.textSha256 && old.status === "fail") {
@@ -175718,7 +177918,7 @@ async function reviewChapters(request2, media2, wav, temp, base3, proofPath, sav
       const raw = path45.join(temp, "piece.pcm"), file3 = path45.join(temp, "piece.flac");
       writeFileSync35(raw, samples);
       await exec5("ffmpeg", ["-y", "-v", "error", "-f", "s32le", "-ar", String(chapters.RATE), "-ac", "1", "-i", raw, "-map_metadata", "-1", "-c:a", "flac", file3], { timeout: 6e4 });
-      const payload = readFileSync54(file3);
+      const payload = readFileSync55(file3);
       if (payload.length > chapters.LIMIT || !chapters.decode(file3).equals(samples)) throw new Error("Chapter encoding exceeded the limit or changed PCM samples");
       const binding = { ...piece, pcmSha256: chapters.hash(samples), audioSha256: chapters.hash(payload), payloadBytes: payload.length, model: REVIEW_MODEL, transcriptCheck: request2.transcriptCheck ?? null };
       const reusable = old?.pcmSha256 === identity.pcmSha256 && old.textSha256 === base3.textSha256 && old.language === request2.language && old.delivery === request2.delivery && old.manifestSha256 === chapters.manifest(old);
@@ -175746,7 +177946,7 @@ async function reviewChapters(request2, media2, wav, temp, base3, proofPath, sav
         evidence = { ...evidence, status: failures2.length ? "fail" : "pass", failures: failures2 };
       }
       pieces.push(evidence);
-      if (sha256(readFileSync54(media2)) !== base3.mediaSha256) throw new Error("Final media changed during chapter listening");
+      if (sha256(readFileSync55(media2)) !== base3.mediaSha256) throw new Error("Final media changed during chapter listening");
       commit2("unverified");
     }
     const failures = pieces.flatMap((p) => p.failures.map((f3) => `${p.kind} ${p.index}: ${f3}`));
@@ -177497,6 +179697,12 @@ function capabilityStatus() {
           note: "heygen_img2video (silent cuts, first frame pinned) \xB7 heygen_reference (panels, start image, voice sample; first frame not pinned)"
         },
         {
+          provider: "muse (Meta Muse Video 2)",
+          configured: has2(config.metaModelApiKey),
+          needs: "META_MODEL_API_KEY",
+          note: "muse_text2video \xB7 muse_img2video \xB7 muse_reference (up to 20 images, 5 videos, 5 voices) \xB7 muse_extend (continuation) \xB7 muse_audio2video (standalone soundtrack copy only). 720p 24 fps, native audio always on."
+        },
+        {
           provider: "mlx-serve (local, MLX Core)",
           configured: mlx,
           needs: "MLX Core.app or mlx-serve on PATH",
@@ -177754,7 +179960,7 @@ function renderCapabilityStatus() {
 }
 
 // src/character-panel.ts
-import { existsSync as existsSync53, readFileSync as readFileSync55, writeFileSync as writeFileSync37 } from "node:fs";
+import { existsSync as existsSync53, readFileSync as readFileSync56, writeFileSync as writeFileSync37 } from "node:fs";
 import { createRequire as createRequire39 } from "node:module";
 import path47 from "node:path";
 var load26 = createRequire39(import.meta.url);
@@ -177786,9 +179992,9 @@ function characterPanelRequest(raw) {
   if (path47.basename(identityPath) !== "identity.md" || path47.basename(path47.dirname(folder)) !== "characters" || path47.basename(path47.dirname(path47.dirname(folder))) !== "assets")
     throw new Error("character_path_invalid: identityPath must be <channel>/assets/characters/<id>/identity.md");
   const { identityCharacter, sheetPanelPrompt, headsTall } = shared5("_shared/character-identity.js");
-  const character = identityCharacter(readFileSync55(identityPath, "utf8"), { ready: false });
+  const character = identityCharacter(readFileSync56(identityPath, "utf8"), { ready: false });
   const panelsFile = path47.join(folder, "panels.json");
-  const panels = (existsSync53(panelsFile) ? JSON.parse(readFileSync55(panelsFile, "utf8")).panels : void 0) ?? {};
+  const panels = (existsSync53(panelsFile) ? JSON.parse(readFileSync56(panelsFile, "utf8")).panels : void 0) ?? {};
   const panelFile = (view) => {
     const file3 = panels[view]?.file;
     if (!file3 || !existsSync53(path47.join(folder, file3))) throw new Error(`character_panel_missing: make ${id5}'s ${view} panel first, or pass references`);
@@ -177832,7 +180038,7 @@ function characterPanelRequest(raw) {
   return { workspace, folder, id: id5, view: args.view, panel, panelsFile, prompt, negativePrompt: call2.negativeSent ? negativePrompt : void 0, warnings, ...call2 };
 }
 function recordCharacterPanel(request2) {
-  const doc = existsSync53(request2.panelsFile) ? JSON.parse(readFileSync55(request2.panelsFile, "utf8")) : { schemaVersion: 1, panels: {} };
+  const doc = existsSync53(request2.panelsFile) ? JSON.parse(readFileSync56(request2.panelsFile, "utf8")) : { schemaVersion: 1, panels: {} };
   doc.panels = { ...doc.panels, [request2.view]: request2.panel };
   writeFileSync37(request2.panelsFile, JSON.stringify(doc, null, 2) + "\n");
   try {

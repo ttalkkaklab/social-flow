@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { adapterParameters } from '../dist/adapter-parameters.js';
-import { VIDEO_ADAPTERS, clipFrames, pictureInputs, sceneRouteTool, videoCatalog } from '../dist/video-registry.js';
+import { VIDEO_ADAPTERS, acceptsGuidedReferences, clipFrames, pictureInputs, sceneRouteTool, speechVideoCapabilities, videoCatalog, voiceReferenceLimit } from '../dist/video-registry.js';
 
 test('the picture inputs a model is said to take are the limits its adapter enforces', () => {
   const limit = (tool, field) => {
@@ -25,4 +25,26 @@ test('the picture inputs a model is said to take are the limits its adapter enfo
   // Every scene on the GenAI engine is planned through its scene adapter; other engines choose by operation.
   assert.equal(sceneRouteTool('astra-genai'), 'astra_genai_scene');
   assert.equal(sceneRouteTool('seedance'), undefined);
+});
+
+test('Meta Muse derives per-model picture inputs, voice limits, guided references and speech capabilities from MUSE_CONSTRAINTS', () => {
+  assert.deepEqual(pictureInputs('muse_reference', 'muse-video-2.0'), { start: 'guide', slots: 20 });
+  assert.deepEqual(pictureInputs('muse_extend', 'muse-video-2.0'), { start: 'guide', slots: 20 });
+  assert.deepEqual(pictureInputs('muse_img2video', 'muse-video-2.0'), { start: 'guide', slots: 1 });
+  assert.equal(pictureInputs('muse_text2video', 'muse-video-2.0'), undefined);
+  assert.equal(voiceReferenceLimit('muse_reference', 'muse-video-2.0'), 5);
+  assert.equal(voiceReferenceLimit('muse_extend', 'muse-video-2.0'), 5);
+  assert.equal(voiceReferenceLimit('muse_text2video', 'muse-video-2.0'), 0);
+  assert.equal(voiceReferenceLimit('muse_audio2video', 'muse-video-2.0'), 0);
+  assert.equal(acceptsGuidedReferences('muse_reference'), true);
+  assert.equal(acceptsGuidedReferences('muse_extend'), true);
+  assert.equal(acceptsGuidedReferences('muse_text2video'), false);
+  const refCaps = speechVideoCapabilities('muse', 'muse-video-2.0', 'reference');
+  assert.equal(refCaps.nativeSpeech, true);
+  assert.equal(refCaps.nativeVoiceover, true);
+  assert.equal(refCaps.postLipSync, false);
+  const extCaps = speechVideoCapabilities('muse', 'muse-video-2.0', 'extend');
+  assert.equal(extCaps.nativeSpeech, true);
+  assert.equal(extCaps.nativeVoiceover, true);
+  assert.throws(() => speechVideoCapabilities('muse', 'muse-unknown-9.0', 'reference'), /video_engine_unsupported/);
 });

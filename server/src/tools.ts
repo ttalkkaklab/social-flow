@@ -5313,7 +5313,7 @@ TOOLS.push({ name: 'fasth3_omni_reference', title: 'Generate local MiniMax H3 RE
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } });
 // Hosted vendors through the common layer (vendor-video.ts); episode calls go through video_plan.
 const vendorTool = (name: string, title: string, description: string, schema: z.ZodTypeAny): Tool => ({ name, title,
-  description: description + (name.startsWith('gemini_omni_') ? ' Gemini bills input and output tokens.' : name.startsWith('ltx_desktop_') ? ' Runs on the local GPU.' : ' Billed by the vendor per output second (audio-to-video: per input audio second).') + ' Returns the local MP4 path and job ID; failures say whether a job may still be running. Do NOT resubmit a request whose job may still be running; inspect video_status first. Production output still needs playback review.',
+  description: description + (name.startsWith('gemini_omni_') ? ' Gemini bills input and output tokens.' : name.startsWith('ltx_desktop_') ? ' Runs on the local GPU.' : name.startsWith('muse_') ? ' Billed by Meta per generated output second and per input video second ($0.08/s each; audio and reference images included).' : ' Billed by the vendor per output second (audio-to-video: per input audio second).') + ' Returns the local MP4 path and job ID; failures say whether a job may still be running. Do NOT resubmit a request whose job may still be running; inspect video_status first. Production output still needs playback review.',
   inputSchema: zodToJsonSchema(schema, { $refStrategy: 'none' }) as Tool['inputSchema'],
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: !name.startsWith('ltx_desktop_') } });
 TOOLS.push(
@@ -5375,7 +5375,14 @@ for (const tool of TOOLS) {
     // Legacy direct entrypoints: the routing contract comes first in every description.
     tool.description = `Video generation requires a selected, ready project. Episode video goes through video_plan → video_execute; direct calls need videoContext (episode, sceneNo, requestId), except channel assets under data/<channel>/assets/, which must still match the saved model. ${tool.description}`;
     tool.inputSchema.properties = { ...tool.inputSchema.properties,
-      videoContext: { ...videoContextSchema, description: 'Production context. Required for configured episodes; applies saved selection, spending authorization, concurrency and duplicate-submission protection.' } };
+      videoContext: { ...videoContextSchema, description: 'Production context. Required for configured episodes; applies saved selection, spending authorization, concurrency and duplicate-submission protection.' },
+      ...(tool.name.startsWith('muse_') ? {
+        assetContext: {
+          type: 'object' as const, additionalProperties: false, required: ['requestId'],
+          properties: { requestId: { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$', description: 'Stable logical request ID for standalone/channel-asset durability and recovery.' } },
+          description: 'Required for standalone/channel-asset Muse calls outside an episode. Claims the canonical output target atomically and prevents duplicate paid submissions.',
+        },
+      } : {}) };
   }
 }
 TOOLS.push(

@@ -39,7 +39,8 @@
         "GOOGLE_CLOUD_PROJECT": "${user_config.google_cloud_project}",
         "LTX_API_KEY": "${user_config.ltx_api_key}",
         "LTX_DESKTOP_API_KEY": "${user_config.ltx_desktop_api_key}",
-        "LTX_DESKTOP_BASE_URL": "${user_config.ltx_desktop_base_url}"
+        "LTX_DESKTOP_BASE_URL": "${user_config.ltx_desktop_base_url}",
+        "META_MODEL_API_KEY": "${user_config.meta_model_api_key}"
       }
     }
   },
@@ -54,6 +55,12 @@
       "type": "string",
       "title": "Gemini API key",
       "description": "Gemini narration and music.",
+      "sensitive": true
+    },
+    "meta_model_api_key": {
+      "type": "string",
+      "title": "Meta Model API key",
+      "description": "Meta Muse Video 2 (muse_*) generation, reference and continuation.",
       "sensitive": true
     },
     "ark_api_key": {

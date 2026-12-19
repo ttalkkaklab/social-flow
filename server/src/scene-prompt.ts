@@ -168,9 +168,22 @@ interface SlotVoice { speaker: string; audioIndex?: number }
 
 const TOKEN = /\{[^{}\n]*\}/g;
 const NAME = /^\{([\p{L}\p{N}_-]+)\.([\p{L}\p{N}_-]+)\}$/u;
+const EMAIL_SPAN = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.[\p{L}]{2,}/gu;
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/** A label is its whole number: "Image 1" is not read inside "Image 10", "Image 1.5" or "KeyImage 1". */
-const labelPattern = (label: string) => new RegExp('(?<![\\p{L}\\p{N}])' + escaped(label) + '(?!\\d|\\.\\d)', 'gu');
+/** A label is its whole number: "Image 1" is not read inside "Image 10", "Image 1.5", "@Image1abc" or "a_@Image1.com". */
+const labelPattern = (label: string) => new RegExp('(?<![\\p{L}\\p{N}_@])' + escaped(label) + '(?![\\p{L}\\p{N}_]|\\.\\d)', 'gu');
+/** Replace or scan unquoted prose while keeping complete email addresses untouched. */
+function mapNonEmailSpans(text: string, fn: (segment: string) => string): string {
+  let out = '', at = 0;
+  for (const match of text.matchAll(EMAIL_SPAN)) {
+    if (match.index! > at) out += fn(text.slice(at, match.index!));
+    out += match[0];
+    at = match.index! + match[0].length;
+  }
+  return out + (at < text.length ? fn(text.slice(at)) : '');
+}
+/** Shared literal-reference detector covering spaced dialects and Muse's compact @Image1/@Audio1/@Video1 dialect. */
+export const LITERAL_REFERENCE_TOKEN = /(?<![\p{L}\p{N}_@])(?:<(?:Picture|Audio|Video) \d+>|(?:reference )?(?:Image|Audio|Video) \d+|@(?:Image|Audio|Video) ?\d+)(?![\p{L}\p{N}_]|\.\d)/giu;
 /** The text outside and inside quotation marks, in order. */
 export const promptSpans = (text: string, lines?: readonly string[]) => {
   const parts: {text: string; quoted: boolean}[] = [];
@@ -258,12 +271,15 @@ export function resolveScenePrompt(template: string, {slots, unlabeled, ambiguou
   const body = promptSpans(template, checks.lines).map(span => {
     // A number inside a spoken line is speech. Outside one it is a reference typed by hand.
     if (!span.quoted) {
-      for (const match of span.text.matchAll(/(?<![\p{L}\p{N}_])(?:<(?:Picture|Audio|Video) \d+>|(?:reference |@)?(?:Image|Audio|Video) \d+)(?!\d|\.\d)/giu)) {
-        const label = match[0], key = named.get(label);
-        if (!key) report('error', 'reference_unknown', label + ' does not identify a named input in this request');
-        else report(checks.strictReferences ? 'error' : 'warning', 'label_literal',
-          label + ' depends on input order; use {' + key + '}');
-      }
+      mapNonEmailSpans(span.text, segment => {
+        for (const match of segment.matchAll(LITERAL_REFERENCE_TOKEN)) {
+          const label = match[0], key = named.get(label);
+          if (!key) report('error', 'reference_unknown', label + ' does not identify a named input in this request');
+          else report(checks.strictReferences ? 'error' : 'warning', 'label_literal',
+            label + ' depends on input order; use {' + key + '}');
+        }
+        return segment;
+      });
     }
     return span.text.replace(TOKEN, token => {
       const name = NAME.exec(token), key = name ? name[1] + '.' + name[2] : '';
@@ -285,8 +301,14 @@ export function resolveScenePrompt(template: string, {slots, unlabeled, ambiguou
   // A fixed header the adapter states ahead of the prompt is part of what the model reads and what the limit counts.
   const header = checks.header ?? '';
   const prompt = body.startsWith(header) ? body : header + body;
-  for (const [label, key] of named) if (!labelPattern(label).test(prompt))
-    report('warning', 'reference_unmentioned', `{${key}} is submitted and the prompt never names it`);
+  for (const [label, key] of named) {
+    let found = false;
+    for (const span of promptSpans(prompt, checks.lines)) {
+      if (span.quoted) continue;
+      mapNonEmailSpans(span.text, segment => { if (labelPattern(label).test(segment)) found = true; return segment; });
+    }
+    if (!found) report('warning', 'reference_unmentioned', `{${key}} is submitted and the prompt never names it`);
+  }
   for (const line of checks.lines ?? []) if (!prompt.includes(line))
     report('warning', 'line_missing', `the prompt does not carry the authored line "${line}"`);
   for (const sentence of checks.sentences ?? []) if (!prompt.includes(sentence.text))
@@ -316,7 +338,7 @@ export function scenePromptTemplate(prompt: string, {slots}: Pick<ReturnType<typ
   const longestFirst = [...names].sort((a, b) => b[0].length - a[0].length);
   // A spoken line keeps its words, so a number inside quotation marks is never turned into a name.
   const promptTemplate = promptSpans(headed ? prompt.slice(header.length) : prompt, lines).map(span => span.quoted ? span.text
-    : longestFirst.reduce((text, [label, key]) => text.replace(labelPattern(label), '{' + key + '}'), span.text)).join('');
+    : mapNonEmailSpans(span.text, segment => longestFirst.reduce((text, [label, key]) => text.replace(labelPattern(label), '{' + key + '}'), segment))).join('');
   return {promptTemplate, ...(headed ? {promptHeader: header} : {})};
 }
 

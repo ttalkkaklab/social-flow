@@ -14,6 +14,7 @@ import { formatReferenceLabel, promptGuidance, scenePromptProfile, sceneWritingG
 import { GENAI_SCENE_MODELS, genaiSceneSchema, H3_FRAMES, H3_SCENE_PICTURES, LTX_SCENE_LIMITS } from './genai-scene.js';
 import { OMNI_IMAGES, OMNI_MODEL } from './gemini-omni.js';
 import { VEO_CONSTRAINTS } from './veo-video.js';
+import { MUSE_CONSTRAINTS, musePictureInputs } from './muse-video.js';
 import sceneLimits from '../../skills/_shared/genai-scene-limits.json' with { type: 'json' };
 export { referenceLabel } from './scene-prompt-profile.js';
 import { heygenImg2VideoSchema, heygenReferenceSchema } from './heygen-video.js';
@@ -92,6 +93,10 @@ const PICTURE_INPUTS: Readonly<Record<string, Record<string, PictureInputs>>> = 
   minimax_reference: { '*': guided(9) },
   heygen_reference: { '*': guided(9) },
   veo_reference: { '*': { start: 'none', slots: 0 }, ...Object.fromEntries(Object.entries(VEO_CONSTRAINTS).map(([model, spec]) => [model, { start: 'none', slots: spec.maxAssetImages } as PictureInputs])) },
+  muse_img2video: { '*': { start: 'guide', slots: 1 }, ...Object.fromEntries(Object.keys(MUSE_CONSTRAINTS).map(model => [model, musePictureInputs(model, 'image')])) },
+  muse_reference: { '*': guided(Math.min(...Object.values(MUSE_CONSTRAINTS).map(spec => spec.maxReferenceImages))), ...Object.fromEntries(Object.keys(MUSE_CONSTRAINTS).map(model => [model, musePictureInputs(model, 'reference')])) },
+  muse_audio2video: { '*': guided(Math.min(...Object.values(MUSE_CONSTRAINTS).map(spec => spec.maxReferenceImages))), ...Object.fromEntries(Object.keys(MUSE_CONSTRAINTS).map(model => [model, musePictureInputs(model, 'audio')])) },
+  muse_extend: { '*': guided(Math.min(...Object.values(MUSE_CONSTRAINTS).map(spec => spec.maxReferenceImages))), ...Object.fromEntries(Object.keys(MUSE_CONSTRAINTS).map(model => [model, musePictureInputs(model, 'extend')])) },
 };
 /**
  * The clip lengths one request renders, in frames: `offset + step·k`, never fewer than `min`. An adapter with no
@@ -203,9 +208,13 @@ export const VIDEO_ADAPTERS: Readonly<Record<string, VideoAdapter>> = Object.fre
  * frame in the same request, so the start image rides as the last picture.
  */
 export const VENDOR_REFERENCE_TOOLS = ['minimax_reference', 'heygen_reference'];
+/** Adapter accepts ordered reference pictures (character sheets + opening guide) regardless of operation name or voice lane. */
+export function acceptsGuidedReferences(tool: string): boolean {
+  return Boolean(HOSTED_VIDEO_ROUTES[tool]?.guidedReferences) || tool === 'gemini_omni_reference' || VIDEO_ADAPTERS[tool]?.voice === 'reference';
+}
 /** A guide travels in the picture list independently of whether audio samples are supported. */
 export function takesOpeningGuide(tool:string): boolean {
-  return tool === 'gemini_omni_reference' || VIDEO_ADAPTERS[tool]?.voice === 'reference';
+  return acceptsGuidedReferences(tool);
 }
 function keys(schema: z.ZodTypeAny): string[] {
   if (schema instanceof z.ZodEffects) return keys(schema.innerType());
@@ -295,6 +304,19 @@ export function videoVoiceCapabilities(tool: string) {
   };
 }
 export function speechVideoCapabilities(provider: string, model: string, operation?: string, subjectReferences = false, generatedVoice = false) {
+  if (provider === 'muse') {
+    const spec = Object.hasOwn(MUSE_CONSTRAINTS, model) ? MUSE_CONSTRAINTS[model] : undefined;
+    if (!spec || (operation && !spec.operations.includes(operation as never)))
+      throw new Error(`video_engine_unsupported: ${provider} ${model} (${operation ?? 'default'}) is unsupported; choose a video model again with project_manage`);
+    if ((operation === 'reference' || operation === 'extend') && spec.voiceReference)
+      return { provider, model, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, nativeVoiceover: spec.nativeAllDeliveries,
+        evidence: 'Muse Video 2 speaks the authored dialogue natively with pinned @AudioN voice references across all deliveries; voice identity is imitation, not preserved audio' };
+    if (operation === 'audio' && spec.soundtrackCopy)
+      return { provider, model, audioConditioning: true, lipSync: false, postLipSync: false, nativeSpeech: false,
+        evidence: 'Standalone Muse soundtrack copy locks timing and mouth movement to @Audio1. Forbidden for episode speech production.' };
+    return { provider, model, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: false,
+      evidence: 'Muse text/image operations carry no character voice input; select muse_reference or muse_extend for spoken shots' };
+  }
   if (provider === 'omni' || (provider === 'gemini-omni' && model !== OMNI_MODEL) || (provider === 'veo' && !Object.hasOwn(HOSTED_VIDEO_ROUTES.veo_img2video.modelConstraints, model)) || (provider === 'seedance' && !Object.hasOwn(seedance.SEEDANCE_MODEL_SPECS, model)))
     throw new Error(`video_engine_unsupported: ${provider} ${model} cannot keep a character's voice; choose a video model again with project_manage`);
   if (provider === 'gemini-omni') return {provider, model, audioConditioning:false, lipSync:false, postLipSync:false,
