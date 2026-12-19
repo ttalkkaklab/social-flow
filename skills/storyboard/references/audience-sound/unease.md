@@ -1,19 +1,19 @@
-# 1. 무언가 어긋났다는 예감
+# 1. Unease: Something Feels Off
 
-위험을 너무 일찍 들려주면 관객은 범인을 찾기 시작한다. 아직 이유를 모르는 장면에는 낮게 이어지는 음이나 조금씩 달라지는 음색을 써서 평온에 작은 틈만 낸다. [〈기생충〉 정재일 인터뷰][parasite] · [〈기묘한 이야기〉 제작진 해설][stranger]
+Signaling danger too early sends the audience hunting for a culprit. When the reason isn't clear yet, use a low sustained tone or a subtle timbral shift to put a small crack in the calm. [*Parasite* Jung Jae-il interview][parasite] · [*Stranger Things* creators' breakdown][stranger]
 
-| 번호 | 상황 | 관객에게 들려줄 소리 | 넣고 뺄 자리 |
+| # | Situation | Sound for the audience | Entry and exit |
 |---:|---|---|---|
-| 001 | 즐거운 식사 중 한 사람만 웃음을 멈춘다 | 부드럽게 깔리는 낮은 합성음 | 식탁 전경은 비워 둔다. 그 얼굴을 처음 보여줄 때 작게 시작해 웃는 사람들로 돌아가도 이어 간다. |
-| 002 | 익숙한 집인데 오늘따라 낯설다 | 앞 장면에 쓴 편안한 두 음 중 위 음만 살짝 낮춘다 | 인물이 익숙한 자리를 바라볼 때 같은 순서로 다시 들려준다. 음정의 작은 차이가 기시감을 흔든다. |
-| 003 | 지나치게 완벽한 환대를 받는다 | 밝은 화음 가장자리에 가늘게 흔들리는 음 | 첫 인사는 매끈하게 두고 칭찬이 한 번 더 반복될 때 흔들림을 섞는다. 친절은 계속 들리게 한다. |
-| 004 | 아무도 대수롭지 않게 여기는 금기가 있다 | 끝 음을 빼고 되풀이하는 세 음짜리 신호 | 첫 언급 때는 세 음을 다 쓴다. 다시 그 이야기가 나오면 두 음에서 멈춰 관객이 빈자리를 기다리게 한다. |
-| 005 | 아이가 즐거워하는 모습을 어른만 불안하게 본다 | 둥글고 높은 두 음 아래 느리게 어긋나는 저음 | 아이 얼굴에서는 위 음만, 지켜보는 어른으로 넘어갈 때 아래 음을 더한다. |
-| 006 | 평범한 복도가 끝없이 길어 보인다 | 음량은 그대로 두고 점점 밝아지는 드론 | 걷는 동작과 박자를 맞추지 않는다. 목적지가 처음 보일 때 필터를 닫아 밝아지는 변화를 멈춘다. |
-| 007 | 매번 잘 끝났던 일이 이번에도 되풀이된다 | 익숙한 시작음 뒤에 길게 늘어진 꼬리 | 전과 같은 시작점을 지키고 꼬리만 다음 컷까지 끈다. 관객이 지난번과의 차이를 먼저 듣는다. |
-| 008 | 잠깐 안전해 보이지만 불안이 가시지 않는다 | 따뜻한 울림과 그보다 길게 가는 가는 떨림 | 웃음이 번질 때 따뜻한 음을 걷고 가는 떨림은 다음 시선까지 이어 간다. |
-| 009 | 두 사람이 평온한 얼굴로 서로 다른 것을 본다 | 하나의 지속음에 아주 느린 맥놀이를 건다 | 첫 얼굴에서는 한 음으로 듣게 하고 두 번째 시선에서만 가까운 높이의 음을 포개 울림이 출렁이게 한다. |
-| 010 | 사건이 끝났는데 마지막 그림 한 곳이 마음에 걸린다 | 짧은 음의 잔향이 뒤집혀 부풀어 오는 소리 | 관객이 이상한 부분을 발견할 무렵 작게 부풀렸다가 암전에서 자른다. 정체를 밝히는 강세는 아껴 둔다. |
+| 001 | Everyone is laughing at dinner, and one person stops smiling | Soft, low sustained synth tone | Leave the wide table shot dry. Fade in quietly on that person's first close-up and hold it even as the cut returns to the laughing group. |
+| 002 | A familiar home feels strange today | The same warm two-note motif from an earlier scene, with the upper note slightly flat | Play it in the same order as the character looks around a familiar room. The slight detuning unsettles the sense of routine. |
+| 003 | Overly perfect hospitality | Bright chord with a thin wobble along its edge | Keep the first greeting smooth; mix in the wobble when the praise repeats. Let the warmth stay audible underneath. |
+| 004 | A taboo everyone brushes off | Three-note motif repeated without its final note | Play all three notes on the first mention. When the topic comes up again, stop after two so the audience waits for the missing note. |
+| 005 | A child has fun while an adult watches anxiously | Two round high notes with a slowly drifting low tone beneath | Use only the upper notes on the child's face; add the low tone when cutting to the watching adult. |
+| 006 | An ordinary hallway seems to stretch forever | Drone at constant volume that gradually brightens | Don't sync it to footsteps. Close the filter to halt the brightening the moment the destination comes into view. |
+| 007 | A routine that always went smoothly repeats once more | Familiar opening note with an elongated tail | Keep the same attack point as before, and stretch only the tail into the next cut. The audience hears the difference before seeing it. |
+| 008 | A brief moment of safety doesn't shake the dread | Warm resonance paired with a longer, thin tremor | Drop the warm tone when laughter spreads, and carry the thin tremor into the next glance. |
+| 009 | Two calm faces look at different things | Single sustained tone with a very slow beat frequency | Hold one clean tone on the first face; layer a nearby pitch on the second gaze so the resonance gently pulses. |
+| 010 | The event is over, yet one detail in the final frame nags | Short tone whose reverb tail swells in reverse | Swell softly as the audience spots the odd detail, and cut hard to black. Save the reveal hit for later. |
 
 [parasite]: https://cine21.com/news/view/?mag_id=93178
 [stranger]: https://songexploder.net/transcripts/stranger-things-transcript.pdf

@@ -30,7 +30,7 @@ if (changes.trim()) {
   const committedPaths = report('HEAD', () => git('show', `HEAD:${bundle}`));
   const builtPaths = report('Working tree', () => readFileSync(new URL('./dist/bundle.js', import.meta.url), 'utf8'));
   if (committedPaths || builtPaths) {
-    console.error('워크트리 안에서 npm ci 뒤 다시 빌드 (cd server && npm ci && npm run build).');
+    console.error('Run npm ci inside the worktree and rebuild (cd server && npm ci && npm run build).');
   }
   process.exitCode = 1;
 } else {

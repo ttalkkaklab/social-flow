@@ -24,12 +24,12 @@ video slot.
 
 | Mode | Label | Video share |
 |---|---|---|
-| `full_video` | 전체 영상 | 100% |
-| `video_80` | 80% 이상 영상 | [80%, 100%) |
-| `video_50` | 50% 이상 영상 | [50%, 80%) |
-| `video_30` | 30% 이상 영상 | [30%, 50%) |
-| `video_lt10` | 10% 미만 영상 | [0%, 10%) |
-| `no_video` | 0% 영상 | 0 shots |
+| `full_video` | Full video | 100% |
+| `video_80` | 80%+ video | [80%, 100%) |
+| `video_50` | 50%+ video | [50%, 80%) |
+| `video_30` | 30%+ video | [30%, 50%) |
+| `video_lt10` | Under 10% video | [0%, 10%) |
+| `no_video` | 0% video | 0 shots |
 
 The chosen ratio is a planning target and the cost ceiling (owner decision 2026-10-18).
 Aim at `ceil(N × lower percentage)` video shots; the strict upper count is
@@ -135,14 +135,14 @@ returned numbers in this HITL wording, never literal example prices. Each choice
 with one plain sentence on what it makes and what that costs in practice, before the numbers
 (user directive, 2026-09-08):
 
-> 어떤 방식으로 만들까요? 아래 금액은 영상 생성비이며 재시도를 포함한 예상치입니다.
-> - 전체 영상 — 새 컷을 전부 생성 영상으로 만듭니다. 여섯 옵션 중 생성할 컷이 가장 많습니다. [영상 수·모델·해상도·음성 여부]. 최초 [금액], [횟수]회 시도 [범위]. 영상 예산 상한 [금액].
-> - 50% 이상 — 새 컷의 절반 이상을 생성 영상으로 만들고 나머지는 HTML·정지컷으로 구성합니다. [영상 수·모델·해상도·음성 여부]. 최초 [금액], [횟수]회 시도 [범위]. 영상 예산 상한 [금액].
-> - 30% 이상 — 새 컷의 30% 이상을 생성 영상으로 만들고 나머지는 HTML·정지컷으로 구성합니다. [영상 수·모델·해상도·음성 여부]. 최초 [금액], [횟수]회 시도 [범위]. 영상 예산 상한 [금액].
-> - 80% 이상 영상 — 영상 비율 80% 이상으로 배분합니다. [영상 수·모델·해상도·음성 여부·비용·상한].
-> - 10% 미만 영상 — 영상 비율을 10% 미만으로 제한합니다. [영상 수·모델·해상도·음성 여부·비용·상한].
-> - 0% 영상 — 모든 샷을 정지컷·HTML 설명으로 구성합니다. 영상 생성비 0, 다른 제작비는 별도입니다.
-> 원화는 1달러=[환율]원으로 가정했습니다. 이미지·내레이션·편집·세금은 별도입니다.
+> How should we produce this? The amounts below are video generation costs, including estimated retries.
+> - Full video — generates video for all new cuts. Highest generated cut count among the six options. [video count · model · resolution · audio on/off]. First pass [amount], [count] attempts [range]. Video budget cap [amount].
+> - 50%+ video — generates video for at least half of new cuts and builds the rest with HTML and still cuts. [video count · model · resolution · audio on/off]. First pass [amount], [count] attempts [range]. Video budget cap [amount].
+> - 30%+ video — generates video for at least 30% of new cuts and builds the rest with HTML and still cuts. [video count · model · resolution · audio on/off]. First pass [amount], [count] attempts [range]. Video budget cap [amount].
+> - 80%+ video — allocates 80% or more of shots to video. [video count · model · resolution · audio on/off · cost · cap].
+> - Under 10% video — keeps the video share under 10%. [video count · model · resolution · audio on/off · cost · cap].
+> - 0% video — builds all shots with still cuts and HTML explainers. Video generation cost is $0; other production costs are separate.
+> KRW assumes $1 = [rate] KRW. Images, narration, editing, and taxes are separate.
 
 If the full-video estimate exceeds the channel cap, show the required episode-only cap in
 that choice. Selecting a choice that explicitly includes that cap authorizes it; do not ask

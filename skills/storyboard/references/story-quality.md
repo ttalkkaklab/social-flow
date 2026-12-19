@@ -32,20 +32,20 @@ optional and `check-scenes.js` allows a board without it.
    sentence that stays true with the episode's names gone — *what leads to what*, a value and
    its cause, in the present tense, with no figure and no name (scenario-stage §The message:
    the name-erasure test, the tomorrow test, the wow-separation test). A topic label, an
-   emotion label, "cooperation matters" or a report of what happened is insufficient: "임금은
-   그 법에 예외를 냈다" is the reversal, not the message. Write three of these for the viewer
+   emotion label, "cooperation matters" or a report of what happened is insufficient: "The king
+   made an exception to that law" is the reversal, not the message. Write three of these for the viewer
    living now before any direction row (`research.md` §Messages, scenario-stage §Messages
    first); each direction is one message's topic. Before the
    messages, write the wow points — what the viewer walks in believing against what the
-   evidence shows, the gap a viewer would say 진짜? at (`research.md` §Wow, scenario-stage
+   evidence shows, the gap that makes a viewer say "really?" (`research.md` §Wow, scenario-stage
    §The wow first); each message is the so-what of one. A sentence that
    says the thing cannot be known is not a message — the episode would have nothing to hand over.
 3. Choose the evidence, action, demonstration or punchline that delivers that content.
-   Design the ending before polishing the opening: the close is the 「그날 이후로」 picture —
+   Design the ending before polishing the opening: the close is the "after that day" picture —
    where the world stands after the reversal — and over it the message line, heard once, at or
    after the payoff (`STORY.thesis`; the story-v1 checker reports when no spoken group at or after the payoff carries it). A
-   resolution, demonstrated limit or completed joke can be that picture; a moral (~하자 ·
-   ~해야 한다) is not the line, and neither is the reversal said again or the picture described.
+   resolution, demonstrated limit or completed joke can be that picture; a moral ("let's…" /
+   "we must…") is not the line, and neither is the reversal said again or the picture described.
 4. Create an opening whose question this ending can answer. Compare as many content angles
    as the decision needs, not adjectives. Pay a useful piece early. Suspense-led shorts defer the whole answer.
    A short may also state its result in the first seconds (`hookType:"spoiler"`); attention then
@@ -65,9 +65,9 @@ optional and `check-scenes.js` allows a board without it.
    the closing shot's `shot.share`, whether or not the episode ends with an ask; no checker
    demands the field on either format.
 
-Keep the seven candidate headings. Under 주제 write the specific content and its evidence
-basis, separating interpretation. Use 전개 #1–#3 for necessary developments; modern parallels
-are optional and need sources. 마무리 delivers the resolution. CTA contains `없음` and its
+Keep the seven candidate headings. Under Topic (주제) write the specific content and its evidence
+basis, separating interpretation. Use Development #1–#3 (전개 #1–#3) for necessary developments; modern parallels
+are optional and need sources. Closing (마무리) delivers the resolution. CTA contains "none" (`없음`) and its
 reason, or a specific optional ask and its reason. No shots or generation prompts yet.
 
 ## Examples, not reusable scripts

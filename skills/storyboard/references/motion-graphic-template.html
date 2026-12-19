@@ -1,4 +1,4 @@
-<!doctype html><html lang="ko"><meta charset="utf-8"><title>Motion graphic</title>
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Motion graphic</title>
 <style>
 @font-face{font-family:MotionInter;src:url('assets/InterVariable.woff2') format('woff2');font-weight:100 900;font-display:block}
 @font-face{font-family:MotionKorean;src:url('assets/PretendardVariable.woff2') format('woff2');font-weight:100 900;font-display:block}
@@ -7,6 +7,8 @@
 <script src="../scenes.js"></script><script src="assets/motion-graphics.js"></script><script src="assets/motion-font-data.js"></script><script src="assets/motion-fonts.js"></script><script src="assets/motion-graphic-runtime.js"></script>
 <script>
 const SLIDE_SHOT = 1;
+const _storyLang = (window.STORY && window.STORY.language) || 'en';
+if (document.documentElement) { document.documentElement.lang = _storyLang; if (/^(ar|he|fa|ur)(-|$)/i.test(_storyLang)) document.documentElement.dir = 'rtl'; }
 const fontStyle=document.createElement('style');fontStyle.textContent=MOTION_FONTS.css();document.head.append(fontStyle);
 const S=window.SCENES[SLIDE_SHOT-1],portrait=window.FORMAT!=='youtube-long-16x9',W=portrait?1080:1920,H=portrait?1920:1080;
 document.body.style.width=W+'px';document.body.style.height=H+'px';
