@@ -6882,3 +6882,156 @@ test('a Blender pullback carries one, two, then three people into the marked pic
     assert.match(prompt,/Set landmarks: shelf/);
   }
 });
+
+test('Meta Muse channel assets enforce requestId, APFS case-alias target locks, and crash recovery without duplicate POST', async t => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-muse-asset-'));
+  t.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
+  setupProject(workspace, { video: { engine: 'muse', model: 'muse-video-2.0', resolution: '720p' } });
+  const outputPath = path.join(workspace, 'data/c/assets');
+  fs.mkdirSync(outputPath, { recursive: true });
+
+  let calls = 0;
+  const mockDispatch = async (_tool, args) => {
+    calls++;
+    const file = path.join(args.outputPath, args.filename);
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=navy:s=1280x720:r=24:d=4',
+      '-f', 'lavfi', '-i', 'sine=frequency=440:duration=4', '-c:v', 'libx264', '-c:a', 'aac', '-shortest', file]);
+    const sha = digest(fs.readFileSync(file));
+    recordVideoSubmission('vid_asset_1');
+    return { content: [{ type: 'text', text: JSON.stringify({ success: true, providerId: 'vid_asset_1', videoPath: file, meta: { seconds: 4, outputSha256: sha, model: 'muse-video-2.0', size: '1280x720' } }) }] };
+  };
+
+  // Missing assetContext.requestId is refused before dispatch
+  await assert.rejects(
+    routeLegacyVideo('muse_text2video', { outputPath, filename: 'intro.mp4', prompt: 'Calm ocean.', durationSeconds: 4 }, mockDispatch),
+    /asset_request_id_required/,
+  );
+  assert.equal(calls, 0);
+
+  // First valid request succeeds and writes durable claim + target lock
+  const res1 = await routeLegacyVideo('muse_text2video', {
+    outputPath, filename: 'intro.mp4', prompt: 'Calm ocean.', durationSeconds: 4,
+    assetContext: { requestId: 'asset-req-1' },
+  }, mockDispatch);
+  assert.equal(res1.isError, undefined);
+  assert.equal(calls, 1);
+
+  // Different requestId targeting case-alias Intro.mp4 is refused (APFS collision protection)
+  await assert.rejects(
+    routeLegacyVideo('muse_text2video', {
+      outputPath, filename: 'Intro.mp4', prompt: 'Different scene.', durationSeconds: 4,
+      assetContext: { requestId: 'asset-req-2' },
+    }, mockDispatch),
+    /asset_target_conflict/,
+  );
+  assert.equal(calls, 1);
+
+  // Replaying same requestId with identical args reuses verified output without a 2nd POST
+  const res2 = await routeLegacyVideo('muse_text2video', {
+    outputPath, filename: 'intro.mp4', prompt: 'Calm ocean.', durationSeconds: 4,
+    assetContext: { requestId: 'asset-req-1' },
+  }, mockDispatch);
+  assert.equal(res2.isError, undefined);
+  assert.equal(calls, 1);
+
+  // Same requestId with different args is refused
+  await assert.rejects(
+    routeLegacyVideo('muse_text2video', {
+      outputPath, filename: 'intro.mp4', prompt: 'Changed prompt.', durationSeconds: 4,
+      assetContext: { requestId: 'asset-req-1' },
+    }, mockDispatch),
+    /asset_request_conflict/,
+  );
+
+  // video_status read works on channel-asset requestId
+  const status = await videoStatus({ episode: outputPath, requestId: 'asset-req-1' });
+  assert.equal(status.status, 'completed');
+  assert.equal(status.providerId, 'vid_asset_1');
+  assert.equal(status.settledUsd, 0.32);
+});
+
+test('Meta Muse sceneSpeechRoute enforces continuation > motionReferencePaths precedence and blocks audio2video', () => {
+  const { sceneSpeechRoute } = createRequire(import.meta.url)('../../skills/_shared/scene-cast.js');
+  const sel = { engine: 'muse', model: 'muse-video-2.0', resolution: '720p' };
+
+  // Continuation + silent motionReferencePaths -> extend wins over reference
+  const rExt = sceneSpeechRoute(
+    { no: 1, videoDirection: { continuation: { previousVideoId: 'vid_1' }, motionReferencePaths: ['ref.mp4'] } },
+    [{ id: 's0001', visual: { frames: { start: 'open.png' } } }],
+    sel,
+  );
+  assert.equal(rExt.operation, 'extend');
+
+  // Silent motionReferencePaths without continuation -> reference (never image)
+  const rMotion = sceneSpeechRoute(
+    { no: 1, videoDirection: { motionReferencePaths: ['ref.mp4'] } },
+    [{ id: 's0001', visual: { frames: { start: 'open.png' } } }],
+    sel,
+  );
+  assert.equal(rMotion.operation, 'reference');
+
+  // Voiceover / inner thought / narration all route natively on muse_reference
+  const rNative = sceneSpeechRoute(
+    { no: 1, videoDirection: {} },
+    [{ id: 's0001', narration: [{ id: 'l1', speaker: 'mina', delivery: 'voiceover', voiceoverKind: 'inner_thought', tts: 'Stay calm.' }] }],
+    sel,
+  );
+  assert.equal(rNative.operation, 'reference');
+  assert.equal(rNative.mode, 'reference');
+  assert.deepEqual(rNative.speakers, ['mina']);
+
+  // audio operation forbidden on episode boards
+  assert.throws(
+    () => sceneSpeechRoute({ no: 1, videoDirection: {} }, [{ id: 's0001' }], { ...sel, operation: 'audio' }),
+    /muse_audio2video_episode_forbidden/,
+  );
+});
+
+test('Muse recovers the approved prompt with an interrupted native take', async t => {
+  const f = await pinnedSpeakerScene(t, 'reference', ['hero'],
+    {engine:'muse',model:'muse-video-2.0',resolution:'720p'}, [96], 4, {engine:'none'});
+  const dir = path.join(f.episode,'storyboard');
+  const picture = fs.readFileSync(path.join(dir,'hero.png'));
+  const sheet = 'sheet-'+digest(picture)+'.png';
+  fs.writeFileSync(path.join(dir,sheet),picture);
+  f.board.STRUCTURE.scenes[0].frames.start = sheet;
+  f.board.FORMAT = 'shorts-9x16';
+  const card = f.board.SCENES[0];
+  Object.assign(card.narration[0], {delivery:'voiceover',voiceoverKind:'inner_thought',tts:'Stay calm.'});
+  f.save();
+  const original = config.metaModelApiKey;
+  config.metaModelApiKey = 'fixture';
+  t.after(() => { config.metaModelApiKey = original; });
+  const request = {episode:f.episode, requestId:'muse-recovery'};
+  const plan = planVideo({...request, sceneNo:1});
+  assert.equal(plan.tool, 'muse_reference');
+  assert.match(plan.args.prompt,/Never draw the panel layout/);
+  assert.equal(plan.musePrepared.finalPrompt,plan.args.prompt);
+  assert.equal(plan.musePrepared.promptSha256,digest(plan.args.prompt));
+  const preview = prompt => planVideo({...request,sceneNo:1,prompt},false);
+  assert.match(preview(plan.promptTemplate).args.prompt,/Stay calm/);
+  assert.throws(() => preview(plan.promptTemplate.replace(/“Stay calm\.”|"Stay calm\."/,'')),/scene_dialogue_mismatch/);
+  await f.execute(plan, async () => {
+    recordVideoSubmission('vid_thought');
+    return {isError:true,content:[{type:'text',text:'network lost'}]};
+  });
+  const sample = path.join(dir,'take.mp4');
+  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s=720x1280:r=24:d=4',
+    '-f','lavfi','-i','sine=d=4','-c:v','libx264','-preset','ultrafast','-threads','1',sample]);
+  const bytes = fs.readFileSync(sample);
+  fs.unlinkSync(sample);
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(init.method ?? 'GET', 'GET');
+    if (url.endsWith('/videos/vid_thought/content')) return new Response(bytes);
+    assert.ok(url.endsWith('/videos/vid_thought'));
+    return Response.json({id:'vid_thought',status:'completed',model:'muse-video-2.0',seconds:'4',size:'720x1280'});
+  });
+  const receipt = await videoStatus({...request, action:'refresh'});
+  assert.equal(receipt.status, 'completed',receipt.recovery || receipt.evidence);
+  const {selected} = await videoStatus({...request, action:'select_take', planId:plan.id, mediaSha256:digest(bytes)});
+  assert.deepEqual(selected.nativeSpeechShotIds, ['s1']);
+  card.visual.video = {clip:path.relative(dir,path.join(plan.args.outputPath,plan.args.filename))};
+  card.sound = {audioSource:'video'};
+  const routes = require('../../skills/produce/references/prepare-source-audio.js').checkAssemblyRoutes(f.board,dir);
+  assert.equal(routes.nativeSceneSpeech.get('s1').sha256, digest(bytes));
+});

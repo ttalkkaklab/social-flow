@@ -5,7 +5,8 @@ speech-to-speech model from the public tool list. Do not call voice conversion
 or send an older model ID as a fallback. Existing converted recordings may still
 be reused with their original provenance; this does not authorize regeneration.
 
-For new work, generate the selected character's speech with Gemini or ElevenLabs
-`eleven_v4`, then drive a supported audio-to-video adapter on a fresh render with
-that WAV. See [shot speech](shot-speech.md) and [acting prompts](acting-prompts.md).
-No automatic ASR, listening review or voice-lock approval gate applies.
+For a new or revised episode line, put the exact words and delivery in the video request
+and select a new take with native sound. Keep the separate speech engine at `none`.
+The first ElevenLabs `eleven_v4` audition on a new character sheet supplies a timbre
+reference. Keep that sample separate from the performed dialogue.
+See [character setup](../../channel/SKILL.md) and [line corrections](../../edit-speech/SKILL.md).

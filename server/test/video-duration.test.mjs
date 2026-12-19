@@ -104,3 +104,15 @@ test('MSR coverage rounds upward on the actual fps grid and rejects over-limit s
   assert.ok(large.maxSeconds < small.maxSeconds);
   assert.equal(large.status, 'split_required');
 });
+
+test('Meta Muse exposes 4–30 s grid and excludes muse_extend from public requiredSeconds DURATION_TOOLS', () => {
+  assert.equal(DURATION_TOOLS.includes('muse_text2video'), true);
+  assert.equal(DURATION_TOOLS.includes('muse_img2video'), true);
+  assert.equal(DURATION_TOOLS.includes('muse_reference'), true);
+  assert.equal(DURATION_TOOLS.includes('muse_extend'), false);
+  assert.equal(resolveVideoDuration('muse_reference', { requiredSeconds: 4.25 }).args.durationSeconds, 5);
+  assert.equal(resolveVideoDuration('muse_reference', { requiredSeconds: 2.1 }).args.durationSeconds, 4);
+  assert.equal(assessVideoDuration('muse_extend', {}, 4.25).status, 'fits');
+  assert.equal(assessVideoDuration('muse_extend', {}, 4.25).request.durationSeconds, 5);
+  assert.equal(assessVideoDuration('muse_extend', {}, 31).status, 'split_required');
+});

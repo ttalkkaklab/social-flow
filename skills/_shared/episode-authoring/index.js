@@ -33,7 +33,18 @@ function episodeAuthoring(dir, board = {}, saved = {}, {interactiveEvidence = fa
   const needsSynopsis = selectedPlan && !sameStoryStages(selectedPlan,storyStages);
   const storyRevision = draft && detail && !needsSynopsis ? digest([synopsis, scenario]) : null;
   const boardRevision = board.SCENES?.length ? performanceRevision(dir,board,storyRevision,scenario) : null;
-  const storyComplete = !!storyRevision && saved.story === storyRevision;
+  // A pinned draft loses its approval when the approved prefix changes.
+  let memoryCurrent = true;
+  if (scenario?.includes('"memory"') && scenario.includes('scenario-json')) {
+    let pin;
+    try { pin = require('../../storyboard/references/scenario-v2.js').readContract(scenario).memory; }
+    catch { /* Scenario validation reports malformed contracts. */ }
+    if (pin) {
+      try { require('../character-memory.js').priorResolver(dir,pin); }
+      catch { memoryCurrent = false; }
+    }
+  }
+  const storyComplete = memoryCurrent && !!storyRevision && saved.story === storyRevision;
   const boardComplete = storyComplete && !!boardRevision && saved.storyboard === boardRevision;
   const tab = boardComplete ? 'prompt' : storyComplete ? 'storyboard' : 'story';
   const stage = tab === 'prompt' ? 'prompts' : tab; // Existing workflow records use the plural stage.

@@ -33719,11 +33719,13 @@ var config = {
   openaiApiKey: process.env.OPENAI_API_KEY || "",
   /** BytePlus ModelArk API key (required by the seedance_* video generation tools) — https://ai.byteplus.com/ark/region:ap-southeast-1/apikey */
   arkApiKey: process.env.ARK_API_KEY || "",
-  /** Hosted video vendors (vendor-video.ts): the official LTX API, MiniMax H3 and HeyGen Video 1. */
+  /** Hosted video vendors (vendor-video.ts): the official LTX API, MiniMax H3, HeyGen Video 1 and Meta Muse Video 2. */
   googleCloudProject: process.env.GOOGLE_CLOUD_PROJECT || "",
   ltxApiKey: process.env.LTX_API_KEY || "",
   minimaxApiKey: process.env.MINIMAX_API_KEY || "",
   heygenApiKey: process.env.HEYGEN_API_KEY || "",
+  metaModelApiKey: process.env.META_MODEL_API_KEY || "",
+  metaModelBaseUrl: (process.env.META_MODEL_BASE_URL || "https://api.meta.ai/v1").replace(/\/+$/, ""),
   /**
    * Suno API key (required by the suno_* music tools) — https://sunoapi.org/api-key
    *
@@ -34758,6 +34760,10 @@ var referenceContinuitySchema = external_exports.object({
   (value) => value.groups.every((group, i) => !i || group.throughCard > value.groups[i - 1].throughCard),
   "Reference continuity groups must end at increasing card numbers."
 );
+var sceneContinuationSchema = external_exports.union([
+  external_exports.object({ sourceVideoPath: external_exports.string().trim().min(1) }).strict(),
+  external_exports.object({ previousVideoId: external_exports.string().trim().min(1) }).strict()
+]).describe("Explicit continuation from a prior clip (local path or verified provider video ID). Strict XOR.");
 var sceneVideoDirectionSchema = external_exports.object({
   actionPace: external_exports.enum(["continuous", "authored"]).optional(),
   actionKind: external_exports.enum(["directed", "collision", "solo", "sustained", "noncontact", "ensemble", "stillness"]).optional(),
@@ -34766,7 +34772,8 @@ var sceneVideoDirectionSchema = external_exports.object({
   durationSeconds: external_exports.number().finite().positive().optional().describe("Total generation time for this scene or part, across its ordered shots."),
   h3Pacing: h3PacingSchema.optional().describe("Set seconds once for the H3 scene or part. Attach shot pictures and describe actions in order. H3 chooses when to change views."),
   sourceVideoPath: external_exports.string().trim().min(1).optional().describe("Explicit source MP4 to edit on gateway H3. A motion guide alone keeps the selected scene operation."),
-  motionReferencePaths: external_exports.array(external_exports.string().trim().min(1)).min(1).max(3).optional().describe("Local clips for camera movement and timing on a compatible reference route. Paths are relative to the storyboard. An embedded soundtrack can consume a FastH3 audio slot."),
+  continuation: sceneContinuationSchema.optional(),
+  motionReferencePaths: external_exports.array(external_exports.string().trim().min(1)).min(1).max(5).optional().describe("Local clips for camera movement and timing on a compatible reference route (up to 3 on FastH3/Seedance, up to 5 on Muse). Paths are relative to the storyboard. An embedded soundtrack can consume a FastH3 audio slot."),
   prompt: external_exports.string().min(1).max(32e3).refine((text) => !!text.trim(), "Enter the complete scene prompt").optional().describe("One production prompt covering every shot in this scene, in storyboard order."),
   promptDrafts: scenePromptDrafts.optional().describe("Archived drafts on older boards. The video request is compiled from current attributes."),
   openingPositions: openingPositionsSchema,
@@ -34788,7 +34795,7 @@ var sceneVideoDirectionSchema = external_exports.object({
   sound: sceneText.optional().describe("Room tone or sound from an essential action."),
   camera: sceneText.optional().describe("Scene camera rule on older boards. Use directionDefaults.cameraPolicy for new work.")
 }).strict();
-var shotVideoDirectionSchema = sceneVideoDirectionSchema.pick({ prompt: true, emotion: true, sound: true, motionReferencePaths: true }).partial().strict();
+var shotVideoDirectionSchema = sceneVideoDirectionSchema.pick({ prompt: true, emotion: true, sound: true, motionReferencePaths: true, continuation: true }).partial().strict();
 function openingPrompt(prompt, positions = [], imageLabel = (index) => "Image " + index) {
   if (!positions.length) return prompt;
   const header = positions.map(({ character, images, position }) => {
@@ -34850,9 +34857,9 @@ import * as path3 from "node:path";
 // package.json
 var package_default = {
   name: "@zeans/social-flow-mcp-server",
-  version: "0.136.4",
+  version: "0.136.5",
   license: "Apache-2.0",
-  description: "Built-in MCP server for the social-flow plugin \u2014 direct SNS publishing (Threads\xB7Instagram\xB7Facebook\xB7YouTube) + research search (5 SerpApi tools\xB7SNS issue scout\xB78 Naver Open API types) + image\xB7video\xB7voice\xB7music generation (OpenAI GPT Image\xB7Veo 3.1\xB7Seedance\xB7Gemini TTS\xB7ElevenLabs\xB7Lyria\xB7Suno) + optional on-device MLX Core / mlx-serve (mlx_*)",
+  description: "Bundled MCP server for Social Flow. Manage channels, write stories, direct shots, review generated media and publish to YouTube, TikTok, Instagram, Facebook Pages and Threads.",
   type: "module",
   main: "dist/index.js",
   engines: {
@@ -35617,9 +35624,15 @@ var ordered = {
 var veo = { ...ordered, writer: "veo", cutTiming: "action_beats", allowsGeneratedVoice: true };
 var omni = { ...ordered, writer: "omni", cutTiming: "action_beats", allowsGeneratedVoice: true };
 var seedance = { ...ordered, writer: "seedance", cutTiming: "action_beats" };
+var muse = { ...ordered, writer: "muse", cutTiming: "action_beats", referenceLabels: "at_compact" };
 var pictureTags = { ...seedance, referenceLabels: "picture_audio_tags" };
 var operations = {
   higgsfield_scene: { ...seedance, referenceLabels: "at_indexed", allowsGeneratedVoice: true },
+  muse_text2video: muse,
+  muse_img2video: muse,
+  muse_reference: muse,
+  muse_audio2video: { ...muse, writer: "recorded" },
+  muse_extend: muse,
   gemini_omni_text2video: omni,
   gemini_omni_img2video: omni,
   gemini_omni_reference: omni,

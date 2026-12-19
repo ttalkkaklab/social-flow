@@ -15,6 +15,7 @@
     if (model.includes('seedance')) return 'seedance';
     if (model.startsWith('gemini-omni-')) return 'gemini-omni';
     if (model.startsWith('veo-')) return 'veo';
+    if (model.startsWith('muse-video-')) return 'muse';
     if (/^ltx-2-5-(pro|fast)$/.test(model)) return 'ltx-api';
   }
   function resolveVideoChoice(production, shot, snapshotVideo) {
@@ -599,8 +600,16 @@
   // Outputs and approval metadata must not invalidate their own input signature.
   function signature(win) {
     const p = win.PRODUCTION || {};
+    const sceneContinuations = (win.STRUCTURE?.scenes || [])
+      .filter(s => s?.videoDirection?.continuation || s?.videoDirection?.motionReferencePaths?.length)
+      .map(s => ({
+        no: s.no,
+        ...(s.videoDirection.continuation ? { continuation: s.videoDirection.continuation } : {}),
+        ...(s.videoDirection.motionReferencePaths?.length ? { motionReferencePaths: s.videoDirection.motionReferencePaths } : {}),
+      }));
     return JSON.stringify({ format: win.FORMAT, mode: p.mode, ...(p.renderRatioVersion !== undefined ? { renderRatioVersion: p.renderRatioVersion } : {}), imageProvider: p.imageProvider, videoProvider: p.videoProvider, videoBudgetUsd: p.videoBudgetUsd,
       maxAttempts: p.maxAttempts, generationRevision: p.generationRevision, comparison: p.comparison, style: p.style, cast: p.cast,
+      ...(sceneContinuations.length ? { sceneContinuations } : {}),
       scenes: (win.SCENES || []).filter(eligible).map(s => {
         const v = s.visual || {}, video = { ...v.video };
         delete video.clip;

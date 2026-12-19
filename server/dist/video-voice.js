@@ -134,6 +134,7 @@ export function prepareVideoVoice(tool, input, context) {
     const msr = tool === 'astra_genai_msr' || pinnedMsr;
     // The hosted reference lanes speak the shot's dialogue from the prompt as MSR does (reference-frame prompts carry no lines).
     const vendor = VENDOR_REFERENCE_TOOLS.includes(tool);
+    const museVoice = tool === 'muse_reference' || tool === 'muse_extend';
     // MSR renders authored physical dialogue into its own soundtrack; a pinned sample, when the
     // gateway takes one, sets the timbre (user directive 2026-10-31). A cut without dialogue is fine.
     if (msr) {
@@ -147,26 +148,26 @@ export function prepareVideoVoice(tool, input, context) {
     const visual = object(context.shot.visual);
     const seedanceDialogue = tool === 'seedance_reference' && lines.some(line => ['on_screen', 'off_screen'].includes(String(line.delivery)));
     const nativeSlot = seedanceDialogue || Boolean(visual.clip) || context.shot.type === 'broll';
-    // FastH3 and HeyGen always render a soundtrack; MiniMax does unless generateAudio is false.
-    const audible = msr || ((tool !== 'astra_genai_desktop_keyframes' || args.audio === true) && (tool === 'fasth3_omni_reference' || tool.startsWith('heygen_') ||
+    // FastH3, HeyGen and Muse always render a soundtrack; MiniMax does unless generateAudio is false.
+    const audible = msr || ((tool !== 'astra_genai_desktop_keyframes' || args.audio === true) && (tool === 'fasth3_omni_reference' || tool.startsWith('heygen_') || tool.startsWith('muse_') ||
         (tool.startsWith('astra_') || tool.startsWith('minimax_') ? args.generateAudio !== false : args.generateAudio === true)));
     const lane = msr ? 'reference' : VIDEO_ADAPTERS[tool]?.voice ?? 'none';
     const supplied = lane === 'supplied';
     const onScreen = lines.some(line => line.delivery === 'on_screen');
     const sceneDialogue = context.sceneDirection && lines.some(line => line.delivery === 'on_screen' || line.delivery === 'off_screen');
-    const nativeAudioRequested = !supplied && audible && (msr || vendor || nativeSlot || onScreen || Boolean(sceneDialogue));
-    const native = nativeAudioRequested && lines.some(line => line.delivery !== 'voiceover');
+    const nativeAudioRequested = !supplied && audible && (msr || vendor || museVoice || nativeSlot || onScreen || Boolean(sceneDialogue));
+    const native = nativeAudioRequested && (museVoice || lines.some(line => line.delivery !== 'voiceover'));
     // Voice gate (owner directive 2026-10-31): a character the viewer hears or sees speak needs a voice
     // lane. An adapter without one renders only cuts whose lines are external TTS over a non-speaking picture.
     if (!context.modelVoice && lane === 'none' && (nativeAudioRequested || onScreen))
         throw new Error(`voice_lane_required: ${tool} cannot keep a character's voice. Render this spoken cut with a reference adapter ` +
-            `(astra_genai_msr, seedance_reference, fasth3_omni_reference, minimax_reference, heygen_reference) or an audio2video adapter${onScreen ? '' : ', or set generateAudio:false and keep the lines as TTS voiceover'}.`);
+            `(astra_genai_msr, seedance_reference, fasth3_omni_reference, minimax_reference, heygen_reference, muse_reference, muse_extend) or an audio2video adapter${onScreen ? '' : ', or set generateAudio:false and keep the lines as TTS voiceover'}.`);
     const reference = native && lane === 'reference';
     const strategy = context.modelVoice ? 'model_generated' : supplied ? 'supplied_audio' : reference ? 'reference_voice' : 'external_tts';
     const warnings = [];
     const speakers = [];
     const physicalLines = lines.filter(line => line.delivery !== 'voiceover');
-    const nativeLines = msr || vendor || nativeSlot || sceneDialogue ? physicalLines : physicalLines.filter(line => line.delivery === 'on_screen');
+    const nativeLines = museVoice ? lines : msr || vendor || nativeSlot || sceneDialogue ? physicalLines : physicalLines.filter(line => line.delivery === 'on_screen');
     const ids = [...new Set((native ? nativeLines : lines).map(line => text(line.speaker) || text(doc.narratorCharacterId)))];
     const prompt = [];
     const audioOffset = tool === 'fasth3_omni_reference' && Array.isArray(args.referenceVideoPaths)
@@ -331,6 +332,15 @@ export function prepareVideoVoice(tool, input, context) {
                 const binding = [image && img(image), audio && aud(audio), line.delivery === 'off_screen' && 'off screen', direction].filter(Boolean).join(', ');
                 return `<Subject ${subject}> (${label}${binding ? ', ' + binding : ''}) (S${subject}) says <d>${languageName ? '[' + languageName + '] ' : ''}${words}</d>`;
             }
+            if (museVoice) {
+                if (line.delivery !== 'on_screen') {
+                    const delivery = line.delivery === 'off_screen' ? 'off screen' : 'in voiceover';
+                    return `${label} speaks ${delivery}${audio ? ` with the voice of ${aud(audio)}` : ''} and says, "${text(line.tts)}". Keep visible mouths closed during this line.`;
+                }
+                // Use exact submitted manifest image index only (never subject-only openingPositions index).
+                const subject = image ? `${label} from ${img(image)}` : label;
+                return `${subject} speaks${audio ? ` with the voice of ${aud(audio)}` : ''} and says, "${text(line.tts)}"`;
+            }
             if (context.sceneDirection) {
                 const owner = context.sceneDirection.openingPositions.find(p => p.character === id);
                 const imageSlot = image ?? owner?.images[0];
@@ -373,12 +383,18 @@ export function prepareVideoVoice(tool, input, context) {
     }
     else if (reference) {
         args.referenceAudioPaths = audioPaths;
-        if (vendor || tool === 'seedance_reference' || tool === 'fasth3_omni_reference' || context.bindSceneTurns)
+        if (vendor || museVoice || tool === 'seedance_reference' || tool === 'fasth3_omni_reference' || context.bindSceneTurns)
             turnScript();
         const mapped = new Set(speakers.map(speaker => speaker.audioIndex));
         if (audioPaths.some((_, i) => !mapped.has(i + 1 + audioOffset)))
             warnings.push('Some supplied audio references have no character mapping; retain their existing role (for example music) explicitly in the prompt.');
         if (speakers.some(speaker => speaker.reference)) {
+            if (museVoice && speakers.length > 1) {
+                warnings.push('Muse Video 2 can blend similar voices (for example same-gender speakers) in one take; verify speaker separation or split one speaker per clip.');
+            }
+            if (museVoice && tool === 'muse_extend') {
+                warnings.push('When switching speakers on muse_extend, supply an audio-stripped previous video so the prior speaker voice does not bleed into new lines.');
+            }
             if (tool === 'seedance_reference')
                 prompt.push('Use the delivery written for each turn. Leave out words and intonation from the reference recordings.');
             if (tool === 'fasth3_omni_reference' && lines.length) {

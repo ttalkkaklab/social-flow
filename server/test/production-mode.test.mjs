@@ -699,3 +699,25 @@ test('structured ending handoff always attaches opening, with empty or omitted e
   assert.equal(output.endFrameReady,true);
  }
 });
+
+test('Meta Muse forecasts per unit, invalidates approval signature on continuation changes, and counts actual Muse spend', () => withBoard(({ board, work, save }) => {
+  const win = fixture(1);
+  win.PRODUCTION.modelSettings = { models: { video: { engine: 'muse', model: 'muse-video-2.0', resolution: '720p' } } };
+  win.SCENES[0].visual.video = { engine: 'muse', model: 'muse-video-2.0', resolution: '720p', prompt: 'Harbor wind.' };
+  win.SCENES[0].duration = 5;
+  const first = quote(win);
+  assert.equal(first.videoProvider, 'muse');
+  assert.equal(first.options.full_video.firstPassUsd, 0.4);
+
+  // Adding scene-level continuation invalidates quote signature
+  win.STRUCTURE = { scenes: [{ no: 1, videoDirection: { continuation: { previousVideoId: 'vid_prev_1' } } }] };
+  const second = quote(win);
+  assert.notEqual(second.planSignature, first.planSignature);
+  assert.notEqual(second.quoteFingerprint, first.quoteFingerprint);
+
+  // Actual Muse spend ($3.20 = 40 s * $0.08/s) counts toward video budget
+  win.PRODUCTION.videoBudgetUsd = 3.0;
+  approve(win); save(win);
+  writeFileSync(path.join(work, 'cost-tally.tsv'), 'muse.video-2.0.720p\t40\tvideo:shot=1:attempt=1\n');
+  assert.match(check(board, { beforeCall: 1 }).errors.join(), /Actual video spend/);
+}));

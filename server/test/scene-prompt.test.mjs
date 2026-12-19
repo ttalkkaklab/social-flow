@@ -123,3 +123,18 @@ test('an overridden scene confirms transitions only with ordered directions outs
   assert.equal(sceneTransitionWarnings([dissolve],'Dissolve to the next view. '+h3).length,1);
   assert.deepEqual(sceneTransitionWarnings([dissolve],h3.replace('Follow {s2','Dissolve to the next view. Follow {s2')),[]);
 });
+
+test('Meta Muse compact tags (@Image1..20) mask emails and round-trip without matching @Image10 on @Image1', () => {
+  assert.equal(referenceLabel('muse_reference', 'image', 1, 'muse-video-2.0'), '@Image1');
+  assert.equal(referenceLabel('muse_reference', 'audio', 2, 'muse-video-2.0'), '@Audio2');
+  assert.equal(referenceLabel('muse_reference', 'video', 3, 'muse-video-2.0'), '@Video3');
+  const slots = scenePromptSlots('at_compact', [
+    { owner: 'mina', role: 'face', number: 1 },
+    { owner: 'jun', role: 'face', number: 10 },
+  ], [{ speaker: 'mina', audioIndex: 1 }]);
+  const resolved = resolveScenePrompt('Email a_@Image1.com; {mina.face} talks to {jun.face} using {mina.voice}.', slots);
+  assert.equal(resolved.issues.filter(i => i.level === 'error').length, 0);
+  assert.equal(resolved.prompt, 'Email a_@Image1.com; @Image1 talks to @Image10 using @Audio1.');
+  const guidance = promptGuidance('muse_reference', 'muse-video-2.0');
+  assert.ok(fs.existsSync(new URL('../../' + guidance.reference, import.meta.url)));
+});

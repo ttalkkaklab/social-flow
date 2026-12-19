@@ -144,6 +144,8 @@ export function isAutoAvailable(name, env = process.env) {
         return hasEnv(env, 'MINIMAX_API_KEY');
     if (name.startsWith('heygen_'))
         return hasEnv(env, 'HEYGEN_API_KEY');
+    if (name.startsWith('muse_'))
+        return hasEnv(env, 'META_MODEL_API_KEY');
     if (name === 'higgsfield_scene')
         return hasAstraGenaiLaneKey('base', env);
     if (name.startsWith('astra_genai_desktop_'))

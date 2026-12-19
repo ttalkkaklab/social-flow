@@ -154,6 +154,10 @@ export const referenceContinuitySchema = z.object({
         action: sceneText.describe('The story event shared by these cards. Keep replies together while the situation holds.'),
     }).strict()).min(1),
 }).strict().refine(value => value.groups.every((group, i) => !i || group.throughCard > value.groups[i - 1].throughCard), 'Reference continuity groups must end at increasing card numbers.');
+export const sceneContinuationSchema = z.union([
+    z.object({ sourceVideoPath: z.string().trim().min(1) }).strict(),
+    z.object({ previousVideoId: z.string().trim().min(1) }).strict(),
+]).describe('Explicit continuation from a prior clip (local path or verified provider video ID). Strict XOR.');
 export const sceneVideoDirectionSchema = z.object({
     actionPace: z.enum(['continuous', 'authored']).optional(),
     actionKind: z.enum(['directed', 'collision', 'solo', 'sustained', 'noncontact', 'ensemble', 'stillness']).optional(),
@@ -162,7 +166,8 @@ export const sceneVideoDirectionSchema = z.object({
     durationSeconds: z.number().finite().positive().optional().describe("Total generation time for this scene or part, across its ordered shots."),
     h3Pacing: h3PacingSchema.optional().describe('Set seconds once for the H3 scene or part. Attach shot pictures and describe actions in order. H3 chooses when to change views.'),
     sourceVideoPath: z.string().trim().min(1).optional().describe('Explicit source MP4 to edit on gateway H3. A motion guide alone keeps the selected scene operation.'),
-    motionReferencePaths: z.array(z.string().trim().min(1)).min(1).max(3).optional().describe('Local clips for camera movement and timing on a compatible reference route. Paths are relative to the storyboard. An embedded soundtrack can consume a FastH3 audio slot.'),
+    continuation: sceneContinuationSchema.optional(),
+    motionReferencePaths: z.array(z.string().trim().min(1)).min(1).max(5).optional().describe('Local clips for camera movement and timing on a compatible reference route (up to 3 on FastH3/Seedance, up to 5 on Muse). Paths are relative to the storyboard. An embedded soundtrack can consume a FastH3 audio slot.'),
     prompt: z.string().min(1).max(32000).refine(text => !!text.trim(), 'Enter the complete scene prompt')
         .optional().describe('One production prompt covering every shot in this scene, in storyboard order.'),
     promptDrafts: scenePromptDrafts.optional().describe('Archived drafts on older boards. The video request is compiled from current attributes.'),
@@ -189,7 +194,7 @@ export const sceneVideoDirectionSchema = z.object({
  * keys are named here because the server starts without the skills tree. Where the shot's people start
  * is not among them: shot_prompt records it against the start image (visual.video.openingPositions).
  */
-export const shotVideoDirectionSchema = sceneVideoDirectionSchema.pick({ prompt: true, emotion: true, sound: true, motionReferencePaths: true }).partial().strict();
+export const shotVideoDirectionSchema = sceneVideoDirectionSchema.pick({ prompt: true, emotion: true, sound: true, motionReferencePaths: true, continuation: true }).partial().strict();
 /** Use the cast's spoken names in provider prose. Authored dialogue and the board's IDs stay intact. */
 export function sceneCastProse(prompt, positions, speakers) {
     const aliases = new Map();

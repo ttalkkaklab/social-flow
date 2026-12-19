@@ -17,13 +17,14 @@
 <li><a href="#getting-started">Getting started</a></li>
 <li><a href="#configuration">Configuration and costs</a></li>
 <li><a href="#making-an-episode">Making an episode</a></li>
+<li><a href="#shot-production">Rendering and choosing a take</a></li>
 <li><a href="#publishing">Publishing an episode</a></li>
 <li><a href="#troubleshooting">Troubleshooting</a></li>
 <li><a href="#image-request-recovery">Did the image provider get the request?</a></li>
 <li><a href="#stock-media">Stock media and attribution</a></li>
 <li><a href="#video-models">Video model call reference</a></li>
 <li><a href="#mlx-ltx-2.5">Local LTX video on Apple silicon</a></li>
-<li><a href="#fasth3-omni">FastH3 Omni local adapter</a></li>
+<li><a href="#fasth3-omni">Local MiniMax H3 REF2VA and FastH3 Omni</a></li>
 <li><a href="#tool-contracts">MCP tool contracts</a></li>
 <li><a href="#pipeline-manifest">Episode pipeline manifest</a></li>
 <li><a href="#design">Offline review pages</a></li>
@@ -31,7 +32,7 @@
 <li><a href="#fonts">Fonts for motion graphics</a></li>
 </ul></nav>
 <main><article id="manual"><h1>social-flow user manual</h1>
-<p>social-flow helps you run a video channel from a local folder. You work with a coding assistant to plan episodes, review shots, assemble videos and publish to the accounts you choose. A channel keeps its cast, voice choices and visual style across episodes.</p>
+<p>Use Claude Code or Codex to plan a series, review a storyboard and produce short videos or long-form YouTube episodes. Your local channel folder holds the cast, locations, voice choices and selected takes. You choose which media to send to a provider and which accounts to publish to.</p>
 <p>Start with <a href="#getting-started">Getting started</a>. The first exercise sets up a channel and gives you a synopsis to review before you spend money on episode media.</p>
 <div class="table-scroll"><table>
 <thead>
@@ -54,6 +55,18 @@
 <td><a href="#making-an-episode">Making an episode</a></td>
 </tr>
 <tr>
+<td>Render a shot in Google Flow or use a selected model such as Meta Muse Video 2</td>
+<td><a href="#shot-production">Rendering and choosing a take</a></td>
+</tr>
+<tr>
+<td>Check a character’s knowledge before a sequel</td>
+<td><a href="#making-an-episode-continue-a-series">Continue a series</a></td>
+</tr>
+<tr>
+<td>Time an ACE Music passage against the selected cut</td>
+<td><a href="#making-an-episode-score-the-edit">Score the edit</a></td>
+</tr>
+<tr>
 <td>Connect a channel, check its cover and publish</td>
 <td><a href="#publishing">Publishing</a></td>
 </tr>
@@ -67,7 +80,7 @@
 <h2 id="manual-other-ways-to-work">Other ways to work</h2>
 <ul>
 <li><strong>Use your own footage.</strong> Start with a recorded walkthrough. The ingest skill builds a timestamped timeline from the recording and transcript for the storyboard. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/ingest/SKILL.md">Screen recording workflow</a></li>
-<li><strong>Make a targeted change.</strong> Ask for a particular line to be re-recorded or a single cut to be inspected. Include the channel, episode and shot so the assistant can find the existing material. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/edit-speech/SKILL.md">Speech editing</a> · <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/inspect-content/SKILL.md">Content inspection</a></li>
+<li><strong>Make a targeted change.</strong> Ask for a new native-audio take with one revised line or inspect a single cut. Include the channel, episode and shot so the assistant can find the existing material. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/edit-speech/SKILL.md">Speech editing</a> · <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/inspect-content/SKILL.md">Content inspection</a></li>
 <li><strong>Review published episodes.</strong> Compare recent YouTube and Instagram results. If you want the assistant to act on a channel, its growth skill has a separate plan and authorization. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/review-recent/SKILL.md">Recent performance</a> · <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/grow-youtube/SKILL.md">YouTube</a> · <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/grow-instagram/SKILL.md">Instagram</a> · <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/grow-threads/SKILL.md">Threads</a></li>
 <li><strong>Prepare a character broadcast.</strong> Use a channel character and its voice to prepare an opening, welcomes and moving standby clips. You can request a local preview and decide when to go live. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/live-character/SKILL.md">Character livestreams</a></li>
 </ul>
@@ -76,7 +89,7 @@
 <ul>
 <li><a href="#image-request-recovery">Recovering an interrupted image request</a></li>
 <li><a href="#stock-media">Stock media and attribution</a></li>
-<li><a href="#video-models">Video model call reference</a>: request fields, reference limits and character binding for every video model and operation</li>
+<li><a href="#video-models">Video model call reference</a> covers request fields, reference limits and character binding for video adapters</li>
 <li><a href="https://github.com/ttalkkaklab/social-flow/blob/main/docs/research/2026-11-24-video-model-prompting/README.md">Video model prompt research and examples</a> and <a href="https://github.com/ttalkkaklab/social-flow/blob/main/docs/research/2026-11-24-video-model-prompting/scene-prompt-design.md">scene prompt design</a></li>
 <li><a href="https://github.com/ttalkkaklab/social-flow/blob/main/docs/research/2026-11-25-reference-limits/index.html">Reference limits for MiniMax H3, LTX-2.5 MSR and Seedance</a>: characters, voices and shot pictures per request</li>
 <li><a href="#mlx-ltx-2.5">Local LTX video</a> and <a href="#fasth3-omni">FastH3 Omni video</a></li>
@@ -86,9 +99,10 @@
 <p>For TTS, image, music and MiniMax H3 work, see the <a href="https://github.com/ttalkkaklab/social-flow/blob/main/CONTRIBUTING.md#help-with-model-integrations">open model integration requests</a>. For other changes, see the <a href="https://github.com/ttalkkaklab/social-flow/blob/main/CONTRIBUTING.md">contributing guide</a> or <a href="https://github.com/ttalkkaklab/social-flow/contribute">choose a first issue</a>. Report a vulnerability using the <a href="https://github.com/ttalkkaklab/social-flow/blob/main/SECURITY.md">security policy</a>. The plugin is distributed under the <a href="https://github.com/ttalkkaklab/social-flow/blob/main/LICENSE">Apache License 2.0</a>.</p>
 </article>
 <article id="getting-started"><h1>Getting started</h1>
-<p>This walkthrough uses Claude Code and a new channel called <code>field-notes</code>. You will finish with a local channel profile and a short synopsis. You can leave publishing accounts disconnected.</p>
+<p>Choose Claude Code or <a href="#getting-started-use-codex-cli">Codex CLI</a> for this walkthrough. You will create a channel called <code>field-notes</code>. You will finish with a local channel profile and a short synopsis. You can leave publishing accounts disconnected.</p>
 <h2 id="getting-started-install-and-check-the-connection">Install and check the connection</h2>
-<p>Install Claude Code and Node.js 20 or later. From a terminal, add the marketplace and install the plugin. The plugin ships with its MCP server already built.</p>
+<p>Install Node.js 20 or later and your preferred host. For writing, directing and drafting prompts, the host needs to start fresh subagents. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/_shared/production-workflow.md#episode-authoring-handoffs">Authoring roles</a></p>
+<p>For Claude Code, start here. From a terminal, add the marketplace and install the plugin. The plugin ships with its MCP server already built.</p>
 <pre><code class="language-sh">node --version
 claude plugin marketplace add ttalkkaklab/social-flow
 claude plugin install social-flow@social-flow
@@ -103,26 +117,49 @@ claude
 <p>In the same session, run the following skill. Give it your chosen workspace path when prompted.</p>
 <pre><code class="language-text">/social-flow:project-init init ~/Videos/field-notes
 </code></pre>
-<p>Use <code>field-notes</code> as the channel slug. For this example, choose an English-language explainer in portrait format (<code>shorts-9x16</code>). The assistant asks which models you can use, how the channel should look and how many shots should use generated video. You can choose existing music or no new music, and skip separate text-to-speech when the project does not need it. Choose <strong>connect later</strong> for publishing accounts you want to add later. <a href="#configuration">Configuration and costs</a></p>
-<p>When setup finishes, look for <code>.social-flow/models.json</code> and <code>data/field-notes/profile.md</code>. The former holds workspace choices. The profile describes the channel's audience, tone and recurring cast. To see which choices still need an answer, run:</p>
+<p>Use <code>field-notes</code> as the channel slug. For this example, choose an English-language explainer in portrait format (<code>shorts-9x16</code>). The assistant asks which models you can use, how the channel should look and how many shots should use generated video. Choose no new music for this example and set separate speech to <code>none</code> for native video audio. For Google Flow, keep a supported project video choice and request the <a href="#shot-production-google-flow">direct Flow workflow</a> separately. Choose <strong>connect later</strong> for publishing accounts you want to add later. <a href="#configuration">Configuration and costs</a></p>
+<p>When setup finishes, look for <code>.social-flow/models.json</code> and <code>data/field-notes/profile.md</code>. The former holds workspace choices. The profile describes the channel's audience, tone and recurring cast. Use the following command to check for missing settings. Wait for <code>ready</code> before starting an episode.</p>
 <pre><code class="language-text">/social-flow:project-init status ~/Videos/field-notes
 </code></pre>
 <h2 id="getting-started-request-a-first-synopsis">Request a first synopsis</h2>
 <p>Tell the assistant what the audience should learn and which artifact you want.</p>
 <blockquote>
-<p>For field-notes, draft a synopsis for a short called “Window Light.” Show a potter moving a cup from direct sunlight into diffuse window light so the viewer can see the glaze. Write in English and stop at the synopsis.</p>
+<p>/social-flow:story field-notes window-light — Draft a synopsis for a short called “Window Light.” Show a potter moving a cup from direct sunlight into diffuse window light so the viewer can see the glaze. Write in English and stop at the synopsis.</p>
 </blockquote>
 <p>Read the proposed opening, what changes on screen and the final shot that proves the point. The synopsis can be revised before you request a storyboard. To continue with the same episode, follow <a href="#making-an-episode">Making an episode</a>.</p>
 <h2 id="getting-started-use-codex-cli">Use Codex CLI</h2>
-<p>From a terminal, add the same marketplace and install the plugin:</p>
+<p>Use Node.js 20 or later. Add the marketplace, install the plugin and start in your content folder.</p>
 <pre><code class="language-sh">codex plugin marketplace add ttalkkaklab/social-flow
 codex plugin add social-flow@social-flow
+mkdir -p ~/Videos/field-notes
+cd ~/Videos/field-notes
+codex
 </code></pre>
-<p>Start a new Codex session in your content workspace. Ask it to show the available setup options using <code>project_manage</code>. Once the tool responds, request project setup in ordinary language and give it the workspace path. The slash commands above use Claude Code's syntax. If Codex loads the skills but cannot find the tool, check the MCP connection and bundle path in the <a href="https://github.com/ttalkkaklab/social-flow/blob/main/codex.mcp.json">Codex manifest</a>.</p>
+<p>In the new session, try these requests one at a time. The slash commands above use Claude Code's syntax.</p>
+<blockquote>
+<p>Use Social Flow's project_manage with action options. Show me the available formats and stop.</p>
+</blockquote>
+<p>Expect <code>shorts-9x16</code> and <code>youtube-long-16x9</code>. Then set up the workspace.</p>
+<blockquote>
+<p>Set up ~/Videos/field-notes as my Social Flow workspace for the channel field-notes. Make English portrait explainers with native video audio and no new music. Leave accounts disconnected, ask for the remaining choices and show me the status.</p>
+</blockquote>
+<p>When the project is ready, <a href="#getting-started-request-a-first-synopsis">request the first synopsis</a> in your own words. If Codex loads the skills but cannot find the tool, check the MCP connection and bundle path in the <a href="https://github.com/ttalkkaklab/social-flow/blob/main/codex.mcp.json">Codex manifest</a>.</p>
+<h2 id="getting-started-update-an-existing-installation">Update an existing installation</h2>
+<p>If you installed from the GitHub marketplace above, refresh the marketplace and update the plugin in your host.</p>
+<p><strong>Claude Code</strong></p>
+<pre><code class="language-sh">claude plugin marketplace update social-flow
+claude plugin update social-flow@social-flow
+</code></pre>
+<p><strong>Codex CLI</strong></p>
+<pre><code class="language-sh">codex plugin marketplace upgrade social-flow
+codex plugin add social-flow@social-flow
+</code></pre>
+<p>Restart the host in your existing content folder and repeat the <code>project_manage</code> options check. Your channel and episodes stay in that folder. If the host still shows old tools, check whether a separate MCP entry still points to an older copy of <code>server/dist/bundle.js</code>. <a href="#troubleshooting">Troubleshooting</a></p>
 <h2 id="getting-started-use-a-local-checkout">Use a local checkout</h2>
-<p>To try a change from a clone, start Claude Code <strong>in your content workspace</strong> and pass the absolute path to the plugin checkout:</p>
-<pre><code class="language-sh">mkdir -p ~/src
+<p>To try a change from a clone, start Claude Code <strong>in your content workspace</strong> and pass the absolute path to the plugin checkout.</p>
+<pre><code class="language-sh">mkdir -p ~/src ~/Videos/field-notes
 git clone https://github.com/ttalkkaklab/social-flow.git ~/src/social-flow
+cd ~/Videos/field-notes
 claude --plugin-dir &quot;$HOME/src/social-flow&quot;
 </code></pre>
 <p>Build the server when you edit its TypeScript sources. The repository also contains manifests for other hosts and describes their setup separately. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/CONTRIBUTING.md">Contributing</a> · <a href="https://github.com/ttalkkaklab/social-flow/blob/main/README.md#install">Host installation options</a></p>
@@ -131,41 +168,92 @@ claude --plugin-dir &quot;$HOME/src/social-flow&quot;
 <p>The project settings file, <code>.social-flow/models.json</code>, records your channel, genre, languages, models, visual style, format, generated-video share and target accounts. Use <code>project-init</code> to set or change defaults. An episode keeps its own snapshot in <code>.work/model-settings.json</code>, so you can finish it after changing the defaults for future episodes. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/project-init/references/settings.md">Settings reference</a></p>
 <h2 id="configuration-choose-the-services-you-intend-to-use">Choose the services you intend to use</h2>
 <p>Use <code>project_manage</code> with action <code>options</code> to see setup choices. Ask for <code>capability_status</code> in the running session to see the credentials and local installations the server detects. The available operations depend on the selected model, host, credentials and local software.</p>
+<h3 id="configuration-media-choices">Media choices</h3>
+<p>For the walkthrough, keep a supported video choice from setup, select the host image tool in Codex and set separate speech and music to <code>none</code>. For direct <a href="#shot-production-google-flow">Google Flow</a>, request the browser workflow explicitly. The editor uses the chosen Google profile and credits. Google Cloud Veo uses a different connection.</p>
 <div class="table-scroll"><table>
 <thead>
 <tr>
 <th>Task</th>
-<th>Example configuration</th>
+<th>Configuration</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Research</td>
-<td>SerpApi uses <code>SERPAPI_API_KEY</code>. Naver uses <code>NAVER_CLIENT_ID</code> and <code>NAVER_CLIENT_SECRET</code>.</td>
+<td>Episode speech</td>
+<td>Set <code>models.speech</code> to <code>{"engine":"none"}</code>. Give the video model the exact words and delivery for dialogue, narration and inner thoughts. Keep location sound in the take.</td>
+</tr>
+<tr>
+<td>Character sample</td>
+<td>Supply <code>ELEVENLABS_API_KEY</code>. Use <code>tts_elevenlabs_voices</code> to cast and <code>character_voice_audition</code> to pin the first sample with <code>eleven_v4</code>. If unavailable, leave it pending. The sample guides timbre independently of episode speech.</td>
+</tr>
+<tr>
+<td>Score</td>
+<td>Use <code>models.music</code> with <code>{"engine":"ace"}</code> for new music or <code>{"engine":"none"}</code> to reuse music or leave a passage unscored. Connect ACE Music separately. Before writing lyrics, read its <code>get_skill</code> guide with <code>name</code> set to <code>lyrics</code>. <a href="#making-an-episode-score-the-edit">Cue selection</a></td>
 </tr>
 <tr>
 <td>Images</td>
-<td>The project can use a configured image provider, a supported host tool or a local engine. A generated image that needs readable text uses GPT Image 2. The OpenAI adapter reads <code>OPENAI_API_KEY</code>.</td>
-</tr>
-<tr>
-<td>Video</td>
-<td>Hosted LTX uses <code>LTX_API_KEY</code>. Google Cloud Veo uses a billing project and Google Cloud credentials. For LTX Desktop on the plugin host, select <code>ltx-desktop-local</code> and query <code>video_catalog</code> for its downloaded models. The MLX adapter uses a separate model server and pack.</td>
-</tr>
-<tr>
-<td>Speech and music</td>
-<td>Gemini uses <code>GEMINI_API_KEY</code> or <code>GOOGLE_API_KEY</code>. ElevenLabs uses <code>ELEVENLABS_API_KEY</code>. Choose no separate TTS or no new music when appropriate.</td>
-</tr>
-<tr>
-<td>ASTRA GenAI</td>
-<td>Configure the gateway URL and key visible to the MCP server. Image and speech can have separate URL/key pairs. Check available model aliases with <code>astra_genai_catalog</code>.</td>
+<td>Codex can use the built-in image tool. Readable text requires verified GPT Image 2 (<code>gpt-image-2</code>). The OpenAI adapter uses <code>OPENAI_API_KEY</code>. For other available engines, check <code>image_catalog</code>.</td>
 </tr>
 <tr>
 <td>Publishing</td>
-<td>Credentials belong to the target channel. Account setup and publishing are separate steps. <a href="#publishing">Publishing</a></td>
+<td>Keep credentials in the target channel's directory. Use <code>sns_account_check</code> before uploading. <a href="#publishing">Publishing</a></td>
 </tr>
 </tbody>
 </table></div>
-<p>The repository includes a <a href="https://github.com/ttalkkaklab/social-flow/blob/main/.env.example">variable list</a>, <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/_shared/model-settings.md">model selection guide</a> and <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/_shared/video-routing.md">video adapter reference</a>.</p>
+<h3 id="configuration-provider-and-runtime-reference">Provider and runtime reference</h3>
+<p>Configure only the services you select. Recheck model availability with <code>video_catalog</code>, <code>image_catalog</code> or the selected gateway before a job. A detected key alone cannot confirm access, quota or balance.</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Service</th>
+<th>Server settings</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Meta Muse Video 2</td>
+<td><code>META_MODEL_API_KEY</code> and optional <code>META_MODEL_BASE_URL</code> (default <code>https://api.meta.ai/v1</code>). <a href="#video-models-meta-muse-video-2">Supported operations</a></td>
+</tr>
+<tr>
+<td>Gemini images and Omni video</td>
+<td><code>GEMINI_API_KEY</code> or <code>GOOGLE_API_KEY</code></td>
+</tr>
+<tr>
+<td>Vertex AI Veo</td>
+<td><code>GOOGLE_CLOUD_PROJECT</code> and Application Default Credentials. The server also reads <code>GOOGLE_APPLICATION_CREDENTIALS</code> or a short-lived <code>GOOGLE_OAUTH_ACCESS_TOKEN</code>.</td>
+</tr>
+<tr>
+<td>Seedance, MiniMax and HeyGen</td>
+<td><code>ARK_API_KEY</code>, <code>MINIMAX_API_KEY</code> or <code>HEYGEN_API_KEY</code> for the respective provider. Check portrait rights before <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/register-seedance-portrait/SKILL.md">Seedance registration</a>.</td>
+</tr>
+<tr>
+<td>LTX</td>
+<td>Hosted <code>LTX_API_KEY</code> or local <code>LTX_DESKTOP_API_KEY</code> and optional <code>LTX_DESKTOP_BASE_URL</code>. List downloaded models with <code>video_catalog</code> for <code>ltx-desktop-local</code>.</td>
+</tr>
+<tr>
+<td>ASTRA GenAI</td>
+<td><code>ASTRA_GENAI_URL</code> and <code>ASTRA_GENAI_API_KEY</code>. Separate endpoints use matching <code>ASTRA_GENAI_IMAGE_*</code>, <code>ASTRA_GENAI_SPEECH_*</code> or <code>ASTRA_GENAI_DESKTOP_*</code> URL and API key pairs. Check the media type with <code>astra_genai_catalog</code>.</td>
+</tr>
+<tr>
+<td>Local media</td>
+<td><code>MLX_SERVE_URL</code> and <code>MLX_SERVE_API_KEY</code> for MLX Serve. Check the <a href="#mlx-ltx-2.5">local LTX guide</a>. Local image tools can use <code>MFLUX_ZIMAGE_BIN</code>, <code>IDEOGRAM46_PYTHON</code> and <code>IDEOGRAM46_MODEL_PATH</code>.</td>
+</tr>
+<tr>
+<td>Recording and staging</td>
+<td><code>QWEN3_ASR_BIN</code> for local transcription and <code>BLENDER</code> for the Blender executable, such as <code>/Applications/Blender.app/Contents/MacOS/Blender</code>. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/ingest/SKILL.md">Recording workflow</a> · <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/compose-blender/SKILL.md">Camera staging</a></td>
+</tr>
+<tr>
+<td>Research</td>
+<td><code>SERPAPI_API_KEY</code>, <code>NAVER_CLIENT_ID</code> with <code>NAVER_CLIENT_SECRET</code>, <code>DATA_GO_KR_API_KEY</code> or <code>YOUTUBE_API_KEY</code>, depending on the source</td>
+</tr>
+<tr>
+<td>Stock and hosted files</td>
+<td><code>PEXELS_API_KEY</code> or <code>PIXABAY_API_KEY</code> for <a href="#stock-media">stock searches</a>. Configure <code>MEDIA_UPLOAD_URL</code> and <code>MEDIA_UPLOAD_API_KEY</code> for your own media hosting endpoint when needed.</td>
+</tr>
+</tbody>
+</table></div>
+<p>See the <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/_shared/model-settings.md">model selection guide</a> and <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/_shared/video-routing.md">video adapter reference</a>.</p>
+<p>Higgsfield scenes require a linked workspace, <code>ASTRA_GENAI_API_KEY</code> and the remote gateway at <code>https://genai.astravision.co.kr</code>. Leave <code>ASTRA_GENAI_URL</code> unset to use that default or set it to that exact origin. For Seedance portrait registration, check <code>BYTEPLUS_ACCESS_KEY_ID</code>, <code>BYTEPLUS_SECRET_ACCESS_KEY</code> and <code>BYTEPLUS_PROJECT_NAME</code>. The legacy ASTRA video service uses <code>ASTRA_VIDEO</code> and <code>ASTRA_VIDEO_URL</code>. The chat gateway can use <code>ASTRA_GENAI_CHAT_URL</code> and <code>ASTRA_GENAI_CHAT_API_KEY</code>. For standalone local VoxCPM2 tools, see <a href="https://github.com/ttalkkaklab/social-flow/blob/main/server/src/local-voxcpm2.ts">interpreter and model settings</a> for <code>VOXCPM2_PYTHON</code> and <code>VOXCPM2_MODEL_PATH</code>.</p>
 <h2 id="configuration-supply-credentials-to-the-server">Supply credentials to the server</h2>
 <p>A local server can inherit variables from its host. It also reads <code>~/.config/social-flow/.env</code>, or <code>.env</code> inside the directory named by <code>SNS_TOKEN_DIR</code>. A nonempty environment value takes precedence. Use a private editor to enter only the variables your selected providers require.</p>
 <pre><code class="language-sh">mkdir -p ~/.config/social-flow
@@ -173,32 +261,59 @@ chmod 700 ~/.config/social-flow
 touch ~/.config/social-flow/.env
 chmod 600 ~/.config/social-flow/.env
 </code></pre>
+<p>Use one <code>NAME=value</code> line per setting. For example, fill in only the services you use in the private file.</p>
+<pre><code class="language-text">ELEVENLABS_API_KEY=
+META_MODEL_API_KEY=
+OPENAI_API_KEY=
+</code></pre>
+<p>Check which names your host forwards in <a href="https://github.com/ttalkkaklab/social-flow/blob/main/codex.mcp.json">Codex</a> or <a href="https://github.com/ttalkkaklab/social-flow/blob/main/.mcp.json">Claude Code</a>. For keys outside that list, such as <code>MINIMAX_API_KEY</code> and <code>HEYGEN_API_KEY</code>, use the private file. Set <code>SNS_TOKEN_DIR</code> in the host environment if you move that file. The server needs the directory before reading its contents. The repository's older environment template includes retired providers. Use this chapter for current settings. New requests through legacy music adapters return <code>ace_music_required</code>.</p>
 <p>Keep keys out of the project settings, storyboard, prompts and issue reports. After changing variables, reconnect the MCP server or start a fresh host session. Check the configuration from that session. For ASTRA, inspect the catalog for the media type you selected. A key in a terminal alone does not establish which endpoint a running host uses.</p>
+<p>Platform credentials belong in <code>&lt;SNS_TOKEN_DIR&gt;/&lt;channel&gt;/</code>. The conventional file names are <code>threads_token</code>, <code>instagram_token</code>, <code>facebook_page_token</code>, <code>youtube-oauth-client.json</code> and <code>tiktok-oauth.json</code>. With a channel specified, the server reads only that directory. For legacy requests without a channel, the path overrides are <code>THREADS_TOKEN_FILE</code>, <code>INSTAGRAM_TOKEN_FILE</code>, <code>FACEBOOK_PAGE_TOKEN_FILE</code>, <code>YOUTUBE_OAUTH_FILE</code> and <code>TIKTOK_OAUTH_FILE</code>. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/publish/references/token-setup.md">Account setup</a></p>
+<h2 id="configuration-tool-visibility">Tool visibility</h2>
+<p><code>SOCIAL_FLOW_TOOL_PROFILE</code> controls discovery. The default is <code>full</code>. Other profiles are <code>auto</code>, <code>managed_compat</code> and <code>managed</code>. Use <code>auto</code> to hide unavailable adapters and retired music generators. <code>managed</code> keeps the core, platform and video operations. <code>managed_compat</code> also advertises image adapters. Profiles only change discovery. An explicit enable can override a profile. Platform credential checks still apply. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/server/src/tool-profiles.ts">Profile definitions</a></p>
+<p>To disable calls, use <code>SOCIAL_FLOW_DISABLE_TOOLS</code> or put an array such as <code>["seedance_*"]</code> in <code>&lt;SNS_TOKEN_DIR&gt;/disabled-tools.json</code>. The server rereads this file for each request. For a restricted list, use <code>SOCIAL_FLOW_TOOLS</code>. Check <code>SOCIAL_FLOW_TOOL_FLAGS</code> and individual <code>SOCIAL_FLOW_TOOL_&lt;NAME&gt;</code> settings for explicit overrides. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/server/src/tool-gate.ts">Precedence rules</a></p>
 <h2 id="configuration-budget-an-episode">Budget an episode</h2>
-<p>The generated-video share counts <strong>shots</strong>. For example, <code>video_50</code> targets 50% to under 80% generated shots and <code>no_video</code> targets zero. Still images, speech and music can each have their own provider costs. An episode with no generated video can still include these assets.</p>
-<p>Set an optional <code>episodeBudgetUsd</code> at project setup. Review the estimate for the episode, including possible retries, before authorizing generation. A configured cap limits spend. After a run, inspect <code>output/video/cost-report.txt</code> and the saved generation receipts. The provider's billing record gives the final charge.</p>
-<p>For assembly, install FFmpeg (including FFprobe), Python 3 and Google Chrome for headless capture. Blender supports 3D location and composition work. Local transcription and local image or video models have their own runtime requirements. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/README.md#requirements">Requirements</a> · <a href="#mlx-ltx-2.5">Local LTX runbook</a></p>
+<p>The generated-video share counts <strong>shots</strong>. For example, <code>video_50</code> targets 50% to under 80% generated shots and <code>no_video</code> targets zero. The upper bound limits generation. The lower bound is a planning target. Still images, character auditions and music can each have their own provider costs. An episode with no generated video can still include these assets.</p>
+<p>Set an optional <code>episodeBudgetUsd</code> at project setup. Review the estimate for the episode, including possible retries, before authorizing generation. For managed video, carry the approved ceiling into <code>PRODUCTION.videoAuthorization.maxUsd</code>. Direct Flow has separate per-request and total credit limits. After a run, inspect <code>output/video/cost-report.txt</code> and the saved generation receipts. The provider's billing record gives the final charge.</p>
+<p>For assembly, install FFmpeg (including FFprobe), Python 3 and Google Chrome for headless capture. Install Blender for the directed storyboard preview. Local transcription and local image or video models have their own runtime requirements. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/README.md#requirements">Requirements</a> · <a href="#mlx-ltx-2.5">Local LTX runbook</a></p>
 </article>
 <article id="making-an-episode"><h1>Making an episode</h1>
-<p>An episode belongs to one channel. In this walkthrough, <code>field-notes</code> is the channel and <code>window-light</code> is the episode slug. Use the same two names to resume a session. <a href="#getting-started">Workspace setup</a></p>
-<h2 id="making-an-episode-build-the-storyboard">Build the storyboard</h2>
-<p>After reviewing the synopsis, tell the assistant to use it for <code>window-light</code>. In Claude Code, the storyboard skill also takes the channel and topic directly:</p>
+<p>This walkthrough continues <a href="#getting-started">Window Light</a>. Use the same channel (<code>field-notes</code>) and episode (<code>window-light</code>) to resume. In Claude Code you can run the commands below. In Codex ask for the same result in ordinary language.</p>
+<h2 id="making-an-episode-from-synopsis-to-story">From synopsis to story</h2>
+<pre><code class="language-text">/social-flow:story field-notes window-light — Expand the selected synopsis.
+</code></pre>
+<p>The writer starts with what the character lacks, wants, faces, chooses and changes. Read the detailed story in viewing order. Look for a visible reason to move the cup and a final view that proves the difference. The independent reader checks whether the actions and dialogue support those choices. You can stop here.</p>
+<h2 id="making-an-episode-direct-the-shots">Direct the shots</h2>
 <pre><code class="language-text">/social-flow:storyboard field-notes window-light
 </code></pre>
 <ol>
-<li><strong>Prepare the cast.</strong> Reuse a channel character or describe a new one. Each visible cast member needs an identity and face, front and back images. A voice-only narrator needs an identity. If a panel is missing, the assistant identifies it and asks for any spending authorization needed to make it.</li>
-<li><strong>Read the scene before reviewing its shots.</strong> For “Window Light,” the scene should establish where the cup starts, what the potter does and when the glaze becomes visible. Check who speaks and what the viewer can see during each line.</li>
-<li><strong>Open the review page.</strong> Open <code>data/field-notes/episodes/window-light/storyboard/storyboard.html</code> in a browser. Keep its sibling files with it. Check the cast, shot order, framing, dialogue and planned sound. To request a correction, cite a shot or scene and the change you want.</li>
-<li><strong>Approve the plan you want to produce.</strong> A text-only board can stop at the shot plan. You can request shot images or a camera review separately. The assistant keeps the episode's saved model choices on resume.</li>
+<li><strong>Check the cast.</strong> Each visible performer needs an identity and face, front and back panels. A voice-only role needs an identity. Approve any spending on missing sheets first. The first voice sample on a new sheet uses ElevenLabs <code>eleven_v4</code>. Keep existing voice choices. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/channel/SKILL.md">Character setup</a></li>
+<li><strong>Follow the story cycles.</strong> A cycle connects a goal, an attempt, a clue, a change of judgment, a choice and its consequence. The potter tilts the cup but glare still hides the glaze. Seeing softer light near the window prompts the move. Check which shot shows each step and why its answer leads to the next choice. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/storyboard/references/storyboard-design.md">Cycle design</a></li>
+<li><strong>Read the camera plan.</strong> Each shot records what the viewer should feel (<code>feel</code>) and learn (<code>info</code>). Use both to judge shot size, movement and depth of field. Keep the hand and rim visible together until the glare clears. A close-up can then reveal the glaze. Check the local Blender preview for the actual camera positions and movement.</li>
+<li><strong>Open the board.</strong> Open <code>data/field-notes/episodes/window-light/storyboard/storyboard.html</code> with its sibling files in place. Follow a cycle to its shots. Check the order, framing, speech and sound. Ask for a correction by shot ID. A storyboard request ends at the board, preview and review page.</li>
 </ol>
-<h2 id="making-an-episode-produce-and-review-the-video">Produce and review the video</h2>
-<p>When the board is approved, run:</p>
+<p>New generated boards use shot-video version 2. A scene describes a place, time and event. A shot holds one continuous camera run up to 14 seconds, including replies or a reframe that stays in the same view. The opening image and ordered guides show what changes. A story cycle can span several shots. Model calls follow the saved shot or group boundaries.</p>
+<p>To check a term, try <code>/social-flow:glossary match cut</code>. For a single prompt, ask <code>/social-flow:prompt field-notes window-light — Draft the first shot’s video prompt only.</code> The shot composition preview (<code>shot_composition_preview</code>) helps the director check how the action fits in one camera run before committing the shots.</p>
+<h2 id="making-an-episode-produce-and-review">Produce and review</h2>
 <pre><code class="language-text">/social-flow:produce field-notes window-light
 </code></pre>
-<p>Review the cost estimate and the proposed generated shots before authorizing paid work. The production sequence prepares the props and locations, then the shot images. For generated scenes, the assistant plans a request with the ordered shots and their sound direction. Approve the shots you want to render. The assistant can then assemble the selected footage, sound and platform copy.</p>
-<p>Play the delivered <code>output/video/video.mp4</code> with sound. Check that the opening frame matches the promise, speech finishes before a cut, and the last shot shows the result. The master has no burned-in subtitles. Request a separate subtitle track if you need one. Read the caption or post for each target platform. For a dedicated thumbnail or platform crop, request the <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/generate-cover/SKILL.md">cover workflow</a>.</p>
+<p>Production starts from an approved board. The assistant prepares prop and location sheets, then the shot images. An independent camera check covers the current scene before prompt writing. Inspect the prompt, references, sound and estimate before approving video. You can ask for one prompt or one shot at a time. <a href="#shot-production">Rendering and choosing a take</a></p>
+<p>For every spoken line, give the video model the speaker, exact words and delivery. This includes off-camera dialogue, narration and inner thoughts. Check that only the visible speaker moves their lips. A revised line requires a new take with native audio. Keep the original until you select the replacement.</p>
+<h2 id="making-an-episode-score-the-edit">Score the edit</h2>
+<blockquote>
+<p>Let the room sound play alone until the cup moves. Bring in one quiet phrase, carry it across the close-up and stop when the potter sets the cup down. Show me the plan first.</p>
+</blockquote>
+<p>Use <code>story_music</code> to follow the viewer's changing expectations across shots. Keep silence or reuse an existing recording where it fits. For new music, review the passage and its turns in <code>music_plan</code>, then confirm the same inputs before requesting a recording from the connected ACE Music service. If the service is unavailable, leave the cue pending.</p>
+<p>Audition the selected excerpt against the cut without music, including an excerpt starting at zero. Keep its song ID, relative file and SHA-256 with the cue. Recheck the planned entry and exit against the selected takes and the rendered edit. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/_shared/music-routing.md">Music workflow</a></p>
+<h2 id="making-an-episode-continue-a-series">Continue a series</h2>
+<p>Before writing a sequel, ask “Which characters saw the cracked cup before the potter wrapped it?” A close-up shown only to the audience gives the assistant no reason to make another character mention the crack.</p>
+<ul>
+<li>Read accepted history with <code>character_memory_read</code> by series and character. For a flashback, read only what the character knew by that point. Missing history is unverified.</li>
+<li>After selecting the cut, use <code>character_memory_preview</code> and have an independent reader check what each character saw, heard or inferred. Use <code>character_memory_stage</code> for a later draft that depends on unapproved changes.</li>
+<li>Only accept the exact reviewed package with explicit editorial approval. Changes to a source or an earlier episode require a new preview and review of affected episodes. Unattended production never accepts history automatically. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/_shared/character-memory.md">Memory examples</a></li>
+</ul>
 <h2 id="making-an-episode-find-the-files">Find the files</h2>
-<p>Paths below are relative to the workspace you selected at setup.</p>
+<p>From the workspace root, look in <code>data/field-notes/</code> for <code>profile.md</code> and reusable <code>assets/</code>. The following paths start at <code>data/field-notes/episodes/window-light/</code>.</p>
 <div class="table-scroll"><table>
 <thead>
 <tr>
@@ -208,31 +323,36 @@ chmod 600 ~/.config/social-flow/.env
 </thead>
 <tbody>
 <tr>
-<td><code>.social-flow/models.json</code></td>
-<td>Defaults for future episodes</td>
+<td><code>.work/model-settings.json</code></td>
+<td>Episode snapshot of workspace choices</td>
 </tr>
 <tr>
-<td><code>data/field-notes/profile.md</code></td>
-<td>Channel identity and editorial choices</td>
+<td><code>storyboard/story-stages.json</code>, <code>synopsis.md</code> and <code>scenario.md</code></td>
+<td>Story plan, synopsis and detailed story in the storyboard folder</td>
 </tr>
 <tr>
-<td><code>data/field-notes/assets/</code></td>
-<td>Reusable cast, voices and channel artwork</td>
+<td><code>storyboard/cast.json</code>, <code>story-cycles.json</code> and <code>scenes.js</code></td>
+<td>Cast, connections between choices and shots, and shot directions</td>
 </tr>
 <tr>
-<td><code>data/field-notes/episodes/window-light/.work/model-settings.json</code></td>
-<td>Settings captured when this episode was created</td>
+<td><code>storyboard/storyboard.html</code></td>
+<td>Local review page</td>
 </tr>
 <tr>
-<td><code>data/field-notes/episodes/window-light/storyboard/</code></td>
-<td>Cast, shot data in <code>scenes.js</code>, review page and shot assets</td>
+<td><code>output/video/video.mp4</code></td>
+<td>Subtitle-free master. Request a separate subtitle file if needed.</td>
 </tr>
 <tr>
-<td><code>data/field-notes/episodes/window-light/output/</code></td>
-<td>Final video, platform copy and delivery records</td>
+<td><code>output/video/build-report.txt</code> and <code>output/video/cost-report.txt</code></td>
+<td>Assembly checks and recorded costs</td>
+</tr>
+<tr>
+<td><code>output/publish-log.md</code></td>
+<td>Delivery records after publishing</td>
 </tr>
 </tbody>
 </table></div>
+<p>Play the master at normal speed with sound. Check the opening, the end of each line and the final reveal. Review the <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/generate-cover/SKILL.md">cover</a> at phone size and the copy for each target before <a href="#publishing">publishing</a>.</p>
 <h2 id="making-an-episode-choose-a-smaller-task">Choose a smaller task</h2>
 <div class="table-scroll"><table>
 <thead>
@@ -243,20 +363,20 @@ chmod 600 ~/.config/social-flow/.env
 </thead>
 <tbody>
 <tr>
-<td>Inspect a character, a prop or the sequence as it stands</td>
+<td>Inspect a character, prop or scene</td>
 <td><a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/inspect-content/SKILL.md">inspect-content</a></td>
 </tr>
 <tr>
-<td>Check what the audience can understand or how the camera covers a scene</td>
+<td>Check what the audience can follow or how the camera covers it</td>
 <td><a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/review-context/SKILL.md">review-context</a> · <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/review-camera/SKILL.md">review-camera</a></td>
 </tr>
 <tr>
-<td>Make start images and any planned end images</td>
+<td>Prepare shot openings and ordered guide images</td>
 <td><a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/generate-cut-images/SKILL.md">generate-cut-images</a></td>
 </tr>
 <tr>
-<td>Render approved scenes or inspect candidate clips</td>
-<td><a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/generate-cut-videos/SKILL.md">generate-cut-videos</a> · <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/review-cut-videos/SKILL.md">review-cut-videos</a></td>
+<td>Prepare a prompt or review candidate clips</td>
+<td><a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/prompt/SKILL.md">prompt</a> · <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/review-cut-videos/SKILL.md">review-cut-videos</a></td>
 </tr>
 <tr>
 <td>Run planning and production together with saved choices</td>
@@ -264,12 +384,46 @@ chmod 600 ~/.config/social-flow/.env
 </tr>
 </tbody>
 </table></div>
-<p>When the video and copy are ready, continue to <a href="#publishing">Publishing</a>.</p>
+</article>
+<article id="shot-production"><h1>Rendering and choosing a take</h1>
+<p>Start with a directed board and a specific shot ID. Inspect any existing opening image. Ask for a preview before sending assets or spending credits.</p>
+<blockquote>
+<p>Inspect the first shot of field-notes / window-light for Google Flow. Show the destination, missing registrations, reference order, spoken lines and blockers. Stop before uploading or generating anything.</p>
+</blockquote>
+<p>The assistant can inspect local inputs without opening the editor. A live quote requires the chosen account and project. Keep the saved episode settings intact while you review a different route.</p>
+<h2 id="shot-production-google-flow">Google Flow</h2>
+<p>Use this workflow for a direct Google Flow request. It needs Ego Lite on macOS and a signed-in Google profile. The editor driver targets the Korean desktop interface. Flow is a separate browser workflow. The project still needs a supported saved video selection. <code>google-flow</code> is a receipt identifier and is absent from the list of project video engines.</p>
+<ol>
+<li><strong>Inspect locally.</strong> Ask for <code>flow_prepare</code> with action <code>inspect</code>, the absolute episode directory, <code>sceneNo</code> and the shot ID as <code>part</code>. Check the required cast, ordered action, dialogue and native sound. Local inspection lists prerequisites. Only the bound project can tell you which characters still need registration. Leave the separate speech engine at <code>none</code>.</li>
+<li><strong>Confirm the destination.</strong> Authorize the specific private Flow project and profile. The assistant uses <code>flow_session</code> to bind an existing project or create one, then checks the balance. A local preview gives no permission to send files.</li>
+<li><strong>Register the episode cast first.</strong> Run <code>flow_session</code> with <code>sheets</code>. The IDs in <code>pendingCharacters</code> are the unregistered members of <code>requiredCharacters</code>. Check their entries for problems such as <code>turnaround_stale</code>. Reuse matching registrations. For each missing character, approve the exact files you have rights to upload. Run <code>sync</code> with <code>sheets: true</code> for the face and current <code>flow-turnaround.png</code> when present. Use <code>character</code> to register the character. Check <code>sheets</code> again until <code>pendingCharacters</code> is empty. Only roles marked <code>voiceOnly: true</code> are exempt.</li>
+<li><strong>Check the shot.</strong> Complete cast registration before any Flow shot image generation, direct editor prompt, shot upload, draft, video generation or batch. This includes empty establishing shots, Frames and openings that already show the cast. Inspect the opening and the shot's <code>diff.registrations</code>. Check each background view and prop, sync approved missing sheets and repeat <code>diff</code>. Confirm the assigned voices of returning speakers, including off-camera lines.</li>
+<li><strong>Choose the inputs.</strong> Frames uses an opening and can take an approved end frame. Ingredients treats the opening as a composition guide. Inspect the actual attachments, aspect ratio, duration, resolution and final prompt. Keep action in order and set the total duration without adding timestamps to each movement.</li>
+<li><strong>Approve the cost.</strong> Inspect the draft and credit quote. Confirm direct generation, the per-request limit and the channel total. Generate once with the same request ID. A batch needs an approved list and limits. It stops on a failed or uncertain request.</li>
+<li><strong>Download and select.</strong> Observe the result, download the original and play it with sound. Check the visible speaker, exact words, timing and the last action. Choose a take explicitly and replay it on the storyboard.</li>
+</ol>
+<p><strong>Voice matching has a limit.</strong> The pinned WAV stays local. If you accept an approximate match, the assistant listens to the sample and sends a performance description for each speaker. For an exact match, hold the shot. Flow cannot use the WAV as a direct voice reference.</p>
+<p>If a request stalls, keep the <code>flow-</code> request ID. Check <code>flow_session</code> with <code>status</code> and then <code>observe</code> in the bound project. Resume the same request before considering another charge. The <code>stop</code> action blocks further local work. A remote render may still finish. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/generate-cut-videos/SKILL.md#google-flow-with-ego-lite">Flow procedure</a></p>
+<h2 id="shot-production-configured-video-models">Configured video models</h2>
+<p>For a requested model in the <a href="#video-models">video catalog</a>, ask for the engine, operation, input limits and estimate first. The assistant uses the episode's snapshot unless you explicitly change the choice.</p>
+<blockquote>
+<p>For the first shot, show a Meta Muse Video 2 reference plan. Check whether the image and speaker references fit. Stop before executing the plan.</p>
+</blockquote>
+<ul>
+<li>Inspect <code>video_catalog</code> for the selected operation. For Muse, use engine <code>muse</code>, model <code>muse-video-2.0</code> and operation <code>reference</code> for a speaking cast. <a href="#video-models-meta-muse-video-2">Muse operations and limits</a></li>
+<li>Review <code>video_plan</code> with a fresh request ID. A shot-video board uses <code>sceneNo</code> and the shot ID as <code>part</code>. Older boards retain their scene or part boundaries. For a requested pair of compatible gateway H3 shots, preview and apply the group first, then use its returned part once.</li>
+<li>Check the exact words, reference order, sound direction and estimate. Record the user's decision with <code>video_approve</code> before <code>video_execute</code>. A changed input needs a fresh plan and approval within scope.</li>
+<li>After an interruption, check <code>video_status</code> with the original episode and request ID. Keep the receipt and provider job ID. Resolve uncertain submissions before retrying. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/_shared/video-routing.md">Planning and recovery</a></li>
+</ul>
+<h2 id="shot-production-check-the-take-against-the-edit">Check the take against the edit</h2>
+<p>Compare the clip with both neighboring shots. In “Window Light,” does the same cup move in the same direction? Is the rim still visible when the line ends? A generated candidate can be complete while the previous take still plays on the board.</p>
+<p>For a downloaded Flow candidate, the assistant uses <code>video_status</code> with action <code>select_take</code>, the request ID, the returned <code>output.selectionPlanId</code> as <code>planId</code> and <code>output.sha256</code> as <code>mediaSha256</code>. Verify the selected media in the review page before assembling. If you revise a line, request a new native-audio take for that shot and check its joins again. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/edit-speech/SKILL.md">Editing speech</a> · <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/review-cut-videos/SKILL.md">Reviewing takes</a></p>
 </article>
 <article id="publishing"><h1>Publishing an episode</h1>
 <p>Start with a finished episode. Play its master video, inspect the cover at the target crop, and read the caption, title and any first comment. Keep the channel and episode slugs handy so you can find the same files and receipts if a session is interrupted.</p>
+<p>Keep episode numbers in the local library and production logs. Use the unnumbered headline in public copy. Check the actual cover, video, audio, hashtags, disclosures and first comment before uploading. Ask for a separate subtitle file only when you need one.</p>
 <h2 id="publishing-connect-the-intended-account">Connect the intended account</h2>
-<p>For a channel named <code>field-notes</code>, run the setup skill for the platform you intend to use. For example:</p>
+<p>For a channel named <code>field-notes</code>, run the setup skill for the platform you intend to use. Browser-assisted setup and TikTok cover checks require Ego Lite on macOS. Complete sign-in and consent in the selected account.</p>
 <pre><code class="language-text">/social-flow:setup-youtube field-notes
 </code></pre>
 <p>Follow the account selection and consent prompts. Ask the assistant to run <code>sns_account_check</code> for <strong>field-notes</strong> and show the account attached to that channel. Check the handle or channel ID. Setting up an account and uploading an episode are separate requests.</p>
@@ -305,16 +459,16 @@ chmod 600 ~/.config/social-flow/.env
 <tr>
 <td>TikTok</td>
 <td><a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/setup-tiktok/SKILL.md">TikTok setup</a></td>
-<td>Start with <strong>Only you</strong>, edit and reopen the cover in ego lite, then make that same post public and verify it. An inbox delivery is a draft.</td>
+<td>Start with <strong>Only you</strong>, edit and reopen the cover in ego lite, then make that same approved post public and verify it. If the cover cannot be saved and verified, keep the post private. An inbox delivery is a draft.</td>
 </tr>
 </tbody>
 </table></div>
 <p>The channel's credential directory defaults to <code>~/.config/social-flow/field-notes/</code>. Tools called with a channel use that channel's files. A new credential file can make a platform tool available. Check the account again if authorization, scopes or identity change.</p>
 <h2 id="publishing-publish-to-a-specific-platform">Publish to a specific platform</h2>
-<p>In Claude Code, the following command selects YouTube for this episode:</p>
+<p>In Claude Code, select YouTube for this episode. In Codex, ask to publish the same episode to the named channel on YouTube and specify the intended visibility.</p>
 <pre><code class="language-text">/social-flow:publish field-notes window-light youtube
 </code></pre>
-<p>Review the target account, final copy, media and visibility before authorizing publication. For platforms that fetch media, provide the hosting method for this channel. The platform needs to be able to fetch the approved file from a public HTTPS URL. YouTube accepts the local video file.</p>
+<p>Review the target account, final copy, media and visibility before authorizing publication. YouTube and TikTok accept local video files. For Instagram, Facebook Pages and Threads, give the platform a public HTTPS URL where it can fetch the approved video. Check that the link works without signing in.</p>
 <p>After publishing, open the returned permalink and check the actual visibility and cover. The episode records platform IDs and permalinks in <code>output/publish-log.md</code> and first-comment receipts in <code>output/first-comments.json</code> when applicable. After a timeout, use the recorded ID to check what the platform already received before retrying. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/publish/SKILL.md">Publishing procedure</a> · <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/publish/references/tiktok-private-cover.md">TikTok cover and visibility</a></p>
 </article>
 <article id="troubleshooting"><h1>Troubleshooting</h1>
@@ -329,7 +483,7 @@ chmod 600 ~/.config/social-flow/.env
 <tbody>
 <tr>
 <td>The skill appears, but its tools are missing</td>
-<td>In Claude Code, open <code>/mcp</code> and inspect the social-flow connection. The marketplace install needs Node on the host's executable path. For a clone, point <code>--plugin-dir</code> at the repository root.</td>
+<td>In Claude Code, open <code>/mcp</code> and inspect the social-flow connection. The marketplace install needs Node on the host's executable path. For a clone, point <code>--plugin-dir</code> at the repository root. In Codex, verify that the <a href="https://github.com/ttalkkaklab/social-flow/blob/main/codex.mcp.json">server configuration</a> resolves <code>./server/dist/bundle.js</code> from the installed plugin directory. Check the <a href="#configuration-tool-visibility">tool profile and disable rules</a>.</td>
 </tr>
 <tr>
 <td><code>project_setup_required</code></td>
@@ -352,7 +506,31 @@ chmod 600 ~/.config/social-flow/.env
 <td>Inspect the named shot and its role-labelled references in the plan. Revise the inputs or explicitly change the model, then plan the scene again.</td>
 </tr>
 <tr>
-<td>A video request timed out</td>
+<td>Google Flow is missing from the video catalog</td>
+<td>Ask for <a href="#shot-production-google-flow">direct Google Flow</a> by name. Run <code>flow_prepare</code> with <code>inspect</code> before opening the editor. Keep a valid project model in the saved configuration.</td>
+</tr>
+<tr>
+<td>Flow asks for a character who never appears in this shot</td>
+<td>Registration covers the episode. A local <code>flow_prepare</code> inspection lists the required cast even after registration. In the bound project, check <code>flow_session</code> with <code>sheets</code>. Resolve any sheet problems and confirm <code>pendingCharacters</code> is empty. If the editor no longer shows a required tile, recheck the project and registration before continuing. <a href="#shot-production-google-flow">Registration steps</a></td>
+</tr>
+<tr>
+<td>Flow reports missing assets or a voice mismatch</td>
+<td>Check the project and profile, the shot's <code>diff.registrations</code> and each speaker's local sample. Verify registrations even in Frames mode. Hold a shot that needs an exact voice match.</td>
+</tr>
+<tr>
+<td>A Flow submission is uncertain</td>
+<td>Use <code>flow_session</code> with <code>status</code> and <code>observe</code> on the original request. Keep its ID and credit limit. For a request submitted before the registration change, use <code>observe</code> and <code>download</code> with the original board and inputs. Recovery must match the submitted request. A new draft still needs the full cast registered. A local stop cannot cancel a remote job.</td>
+</tr>
+<tr>
+<td>A downloaded clip does not play on the board</td>
+<td>Check which take is selected. Review both picture and sound before <a href="#shot-production-check-the-take-against-the-edit">selecting the downloaded take</a>.</td>
+</tr>
+<tr>
+<td>The score or series history changed after a recut</td>
+<td>Recheck the music against the new cut and preview the affected history again. Prior reviews apply to the earlier version.</td>
+</tr>
+<tr>
+<td>A configured video adapter timed out</td>
 <td>Ask for <code>video_status</code> with the episode and original request ID. Keep the receipt, provider job ID and output. If submission is uncertain, check the same job before starting another paid request.</td>
 </tr>
 <tr>
@@ -396,20 +574,8 @@ node --import ./test/isolate.mjs --test --test-name-pattern='managed success|amb
 <p>See the <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/storyboard/references/scenes-schema.md">shot schema</a> for the fields to preserve with a stock shot.</p>
 </article>
 <article id="video-models"><h1>Video model call reference</h1>
-<p>This page records how social-flow calls each video model, model by model and operation by operation.
-For every engine it gives the plugin's adapter input, the request the adapter sends, and the vendor's
-own specification. It covers text-to-video, image-to-video, audio-to-video and reference generation,
-and it pays particular attention to character consistency: how a face and a voice reach the model and
-how many references one request can carry.</p>
-<p>The facts were collected on 2026-11-25 from the plugin source at <code>f4fb5359</code> plus the adapter changes
-listed under <a href="#video-models-changes-made-with-this-survey">Changes made with this survey</a>, from vendor pages fetched
-that day, and from read-only calls to the services that were reachable. Each engine section has its own
-numbered source list; <code>[n]</code> refers to that section's list. A value no source confirmed is marked
-<code>unverified</code>.</p>
-<p>The plugin's own schema is authoritative for what a call accepts. <code>video_catalog {engine, operation}</code>
-returns each adapter's parameters as JSON Schema, read from the adapter's zod schema, and
-<code>video_plan</code> reports the limits it applied. Where this page and the code disagree, the code wins and
-this page is out of date.</p>
+<p>Use this reference to compare adapter inputs and reference limits. For a storyboard, start with <a href="#shot-production">rendering a shot</a>. Direct Google Flow uses <code>flow_prepare</code> and <code>flow_session</code> outside the adapter catalog. The operations below include standalone and historical uses. For new episode speech, use native video audio and keep separate speech at <code>none</code>.</p>
+<p>The original vendor survey used source revision <code>f4fb5359</code> on 2026-11-25. Its <a href="#video-models-changes-made-with-this-survey">changes</a> and numbered sources describe that snapshot. Later entries such as Meta Muse describe the plugin implementation. Use <code>video_catalog</code> with the engine and operation for the installed schema and <code>video_plan</code> for the limits on a specific request.</p>
 <h2 id="video-models-engines-and-operations">Engines and operations</h2>
 <p><code>engine</code> is the value saved in <code>.social-flow/models.json</code>. "vendor only" means the vendor offers the
 operation and the plugin does not expose it; "—" means the vendor does not offer it.</p>
@@ -426,12 +592,12 @@ operation and the plugin does not expose it; "—" means the vendor does not off
 </thead>
 <tbody>
 <tr>
-<td><a href="#video-models-astra-genai-gateway-ltx-25-and-licon-msr"><code>astra-genai</code></a> LTX-2.5 and MSR</td>
+<td><a href="#video-models-astra-genai-gateway-ltx-25-and-licon-msr"><code>astra-genai</code></a> LTX-2.5, MSR and MiniMax H3</td>
 <td><code>astra_genai_text2video</code></td>
 <td><code>astra_genai_img2video</code></td>
 <td><code>astra_genai_audio2video</code> (dev)</td>
 <td><code>astra_genai_msr</code>; <code>astra_genai_img2video</code> with <code>references</code></td>
-<td>scene (<code>astra_genai_scene</code>, one <code>/v1/generations</code> request per storyboard scene); retake, extend, HDR, reframe, upscale vendor only</td>
+<td>scene (<code>astra_genai_scene</code>, one <code>/v1/generations</code> request per planned unit); <code>astra_genai_h3_upscale</code> for selected H3 takes</td>
 </tr>
 <tr>
 <td><a href="#video-models-ltx-desktop"><code>astra-genai-desktop</code></a></td>
@@ -466,8 +632,8 @@ operation and the plugin does not expose it; "—" means the vendor does not off
 <td>—</td>
 </tr>
 <tr>
-<td><a href="#video-models-local-mlx-serve"><code>mlx</code></a> FastH3 Omni</td>
-<td>— on this pack</td>
+<td><a href="#video-models-local-mlx-serve"><code>mlx</code></a> MiniMax H3 REF2VA and FastH3 Omni</td>
+<td>— on these packs</td>
 <td>vendor only (FL2VA packs)</td>
 <td>—</td>
 <td><code>fasth3_omni_reference</code></td>
@@ -498,12 +664,36 @@ operation and the plugin does not expose it; "—" means the vendor does not off
 <td>—</td>
 </tr>
 <tr>
+<td><a href="#video-models-gemini-omni"><code>gemini-omni</code></a></td>
+<td><code>gemini_omni_text2video</code> (channel assets)</td>
+<td><code>gemini_omni_img2video</code></td>
+<td>—</td>
+<td><code>gemini_omni_reference</code></td>
+<td>edit, extend and video references vendor only</td>
+</tr>
+<tr>
 <td><a href="#video-models-google-cloud-vertex-ai-veo"><code>veo</code></a></td>
 <td><code>veo_text2video</code></td>
 <td><code>veo_img2video</code></td>
 <td>—</td>
 <td><code>veo_reference</code></td>
 <td><code>veo_extend</code></td>
+</tr>
+<tr>
+<td><a href="#video-models-higgsfield-scenes"><code>higgsfield</code></a></td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td><code>higgsfield_scene</code></td>
+<td>Check the gateway workspace and separate credit quote</td>
+</tr>
+<tr>
+<td><a href="#video-models-meta-muse-video-2"><code>muse</code></a></td>
+<td><code>muse_text2video</code></td>
+<td><code>muse_img2video</code></td>
+<td><code>muse_audio2video</code> (standalone/channel assets only)</td>
+<td><code>muse_reference</code></td>
+<td><code>muse_extend</code></td>
 </tr>
 <tr>
 <td><a href="#video-models-legacy-astra-self-hosted-ltx-server"><code>astra</code></a> (legacy)</td>
@@ -516,6 +706,43 @@ operation and the plugin does not expose it; "—" means the vendor does not off
 </tbody>
 </table></div>
 <p><code>mlx_video_generate</code> is a deprecated alias of <code>ltx_video_generate</code>.</p>
+<h2 id="video-models-gemini-omni">Gemini Omni</h2>
+<p>Choose <code>gemini-omni</code> and <code>gemini-omni-1.2-flash</code> with <code>GEMINI_API_KEY</code> or <code>GOOGLE_API_KEY</code>. An episode uses an opening image with an optional end, or up to six references including the opening guide. Text-only generation is for channel assets. The adapter uses 24 fps and 3–15 whole seconds, up to 10 seconds with both endpoints. A speaking shot needs approval for a model-generated voice because Omni cannot take a pinned sample. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/generate-cut-videos/references/prompt-gemini-omni.md">Prompt guide</a> · <a href="https://github.com/ttalkkaklab/social-flow/blob/main/docs/research/2026-12-13-gemini-media/README.md#video-request-and-recovery">Recovery</a></p>
+<h2 id="video-models-higgsfield-scenes">Higgsfield scenes</h2>
+<p>For <code>higgsfield</code>, inspect <code>video_catalog</code> with operation <code>reference</code>. The linked workspace requires <code>ASTRA_GENAI_API_KEY</code> and the remote gateway at <code>https://genai.astravision.co.kr</code>. Leave <code>ASTRA_GENAI_URL</code> unset for this default or set it to that origin. The adapter refuses local gateways. Check the model, confirmed media and workspace credit quote in <code>video_plan</code>. The USD reservation and provider credits use different units. Approve the exact plan before execution. After a timeout, use <code>video_status</code> with <code>refresh</code> and the original request ID to check whether the quote was claimed. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/_shared/video-routing.md#higgsfield-storyboard-scenes">Quote and recovery rules</a></p>
+<h2 id="video-models-meta-muse-video-2">Meta Muse Video 2</h2>
+<p>For an explicit Muse request, choose <code>muse</code> with model <code>muse-video-2.0</code> and <code>720p</code>. The <a href="https://github.com/ttalkkaklab/social-flow/blob/main/server/src/muse-video.ts">adapter</a> accepts whole durations of 4–30 seconds at 24 fps. Board timing still applies. A 14-second continuous shot fits both limits. Configure <code>META_MODEL_API_KEY</code> in the server environment.</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>When to use it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>text</code></td>
+<td>Generate from a description without references.</td>
+</tr>
+<tr>
+<td><code>image</code></td>
+<td>Guide a non-speaking opening with one picture. Inspect the result because the first frame can differ.</td>
+</tr>
+<tr>
+<td><code>reference</code></td>
+<td>Use up to 20 ordered images, five reference videos and five voice samples. Link each speaker to the appropriate <code>@Image1</code> and <code>@Audio1</code> slots in the prompt.</td>
+</tr>
+<tr>
+<td><code>extend</code></td>
+<td>Continue a matching 24 fps clip. Include the previous video in the 30-second combined video input budget. Reattach recurring faces and voices.</td>
+</tr>
+<tr>
+<td><code>audio</code></td>
+<td>Supply a complete soundtrack for standalone or channel assets only. Episode boards exclude this operation.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Muse generates audio. Specify silence or no music where needed. Keep the voice reference distinct from the exact line the model should perform. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/generate-cut-videos/references/prompt-muse.md">Prompt examples</a></p>
 <h2 id="video-models-character-consistency-at-a-glance">Character consistency at a glance</h2>
 <p>How each reference lane carries a character. Counts are per request. "Prompt" means the vendor has no
 field that ties a picture or a voice to a person; the prompt text does it.</p>
@@ -536,6 +763,32 @@ field that ties a picture or a voice to a person; the prompt text does it.</p>
 </tr>
 </thead>
 <tbody>
+<tr>
+<td><code>astra_genai_scene</code> with <code>minimax-h3</code></td>
+<td>9 including shot guides, at most 2 character pictures</td>
+<td>Source edit only</td>
+<td>2</td>
+<td>Check the plan</td>
+<td>Cast IDs</td>
+<td>Cast voice pins</td>
+<td>2</td>
+<td>See plan</td>
+<td>Opening guide</td>
+<td><code>&lt;Picture N&gt;</code>, <code>&lt;Audio N&gt;</code></td>
+</tr>
+<tr>
+<td><code>higgsfield_scene</code></td>
+<td>30 for Standard, 10 for Flash or MAGI 2</td>
+<td>10 or 5</td>
+<td>10 or 5</td>
+<td>Check the quote</td>
+<td>Confirmed media roles</td>
+<td>Ordered references</td>
+<td>See selected model</td>
+<td>See plan</td>
+<td>Depends on mode</td>
+<td>See the quoted prompt</td>
+</tr>
 <tr>
 <td><code>astra_genai_msr</code></td>
 <td>4 subjects + 1 background</td>
@@ -628,6 +881,19 @@ field that ties a picture or a voice to a person; the prompt text does it.</p>
 <td><code>&lt;Picture N&gt;</code>, <code>&lt;Video N&gt;</code>, <code>&lt;Audio N&gt;</code>; video soundtracks take audio numbers first</td>
 </tr>
 <tr>
+<td><code>gemini_omni_reference</code></td>
+<td>6</td>
+<td>0</td>
+<td>0</td>
+<td>6</td>
+<td>prompt and image order</td>
+<td>generated from prompt</td>
+<td>generated voice only</td>
+<td>—</td>
+<td>opening guide counts toward six</td>
+<td><code>Image N</code></td>
+</tr>
+<tr>
 <td><code>veo_reference</code></td>
 <td>3 asset images of one subject, or 1 style image</td>
 <td>0</td>
@@ -639,6 +905,19 @@ field that ties a picture or a voice to a person; the prompt text does it.</p>
 <td>—</td>
 <td>no</td>
 <td>none (prose)</td>
+</tr>
+<tr>
+<td><code>muse_reference</code> / <code>muse_extend</code></td>
+<td>20 (recommended ≤ 10 distinct subjects)</td>
+<td>5 (≤ 30 s combined with <code>previous_video</code>)</td>
+<td>5</td>
+<td>30</td>
+<td>prompt compact tags (<code>@ImageN</code>)</td>
+<td>prompt (<code>@AudioN</code>)</td>
+<td>5</td>
+<td>10–12 s recommended (model uses first 30 s)</td>
+<td>opening guide counts toward 20 (prompt-guided, not pixel-locked)</td>
+<td><code>@ImageN</code>, <code>@VideoN</code>, <code>@AudioN</code>; <code>the previous video</code> for <code>previous_video</code></td>
 </tr>
 <tr>
 <td><code>astra_ic_lora</code> ingredients (legacy)</td>
@@ -673,7 +952,7 @@ field that ties a picture or a voice to a person; the prompt text does it.</p>
   tools, <code>astra_audio2video</code>) takes one finished soundtrack. The track supplies every voice; a face
   comes only from the start image.
 - <strong>Image-to-video</strong> on every engine carries a face only through the pixels of its frames.
-- <strong>Veo</strong> and the hosted <strong>LTX API</strong> have no voice-sample input at all.</p>
+- <strong>Gemini Omni</strong>, <strong>Veo</strong> and the hosted <strong>LTX API</strong> have no voice-sample input at all.</p>
 <h2 id="video-models-changes-made-with-this-survey">Changes made with this survey</h2>
 <p>The survey found adapter defects. These were fixed in the same change:</p>
 <ul>
@@ -699,7 +978,7 @@ MSR IC-LoRA on its own GPUs. Its per-model <code>/v1/ltx/v2/*</code> routes copy
 hosted API [12]; the plugin calls none of them. Every GenAI video request goes through the
 gateway's common generation API: <code>POST /v1/generations</code>, <code>POST /v1/generations/validate</code>,
 <code>GET /v1/generations/{id}</code> and <code>GET /v1/models</code> (user directive, 2026-11-25). The saved selection for LTX is <code>{engine:"astra-genai", model:"ltx-2.5-22b-distilled",
-operation:"reference", resolution:"1792x1024"}</code> (<code>1024x1792</code> for 9:16)
+operation:"reference", resolution:"1024x576"}</code> (<code>576x1024</code> for 9:16; <code>1280x736</code> / <code>736x1280</code> as an explicit override)
 (<a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/_shared/model-settings.md">model-settings.md</a>). Status: current. Credentials:
 <code>ASTRA_GENAI_API_KEY</code>, with the base URL in <code>ASTRA_GENAI_URL</code>
 (<a href="https://github.com/ttalkkaklab/social-flow/blob/main/server/src/astra-genai-client.ts">astra-genai-client.ts</a>). The Desktop adapters
@@ -731,8 +1010,8 @@ operation:"reference", resolution:"1792x1024"}</code> (<code>1024x1792</code> fo
 </tr>
 <tr>
 <td><code>minimax-h3</code></td>
-<td>no</td>
-<td>Gateway scene mode and <code>/v1/ltx/h3</code> [12]. Render records seen on 2026-11-25: 2 succeeded, 3 failed [13].</td>
+<td>yes</td>
+<td>Scene mode via <code>astra_genai_scene</code>. Request an upscale of a selected take with its gateway receipt.</td>
 </tr>
 <tr>
 <td><code>ltx-2-3-fast/pro</code>, <code>ltx-2-5-fast/pro</code></td>
@@ -803,14 +1082,14 @@ references.</p>
 <td><code>video_plan</code> on a storyboard scene (<code>astra_genai_scene</code>)</td>
 </tr>
 <tr>
-<td>MiniMax H3 (<code>/v1/ltx/h3</code>, scene <code>minimax-h3</code>)</td>
+<td>MiniMax H3</td>
 <td>yes</td>
-<td>not exposed</td>
+<td><code>astra_genai_scene</code> and <code>astra_genai_h3_upscale</code></td>
 </tr>
 <tr>
-<td>Retake, extend, HDR, reframe, upscale</td>
+<td>Retake, extend, HDR, reframe</td>
 <td>yes</td>
-<td>not exposed</td>
+<td>See the separate Desktop operations for retake and extend.</td>
 </tr>
 </tbody>
 </table></div>
@@ -961,7 +1240,10 @@ references.</p>
     values before submission.</li>
 <li>Known model issue: environmental sound needs background music in the voice sample [3].</li>
 </ul>
-<h4 id="video-models-scene">Scene</h4>
+<h4 id="video-models-minimax-h3-scene-and-upscale">MiniMax H3 scene and upscale</h4>
+<p>Choose <code>astra-genai</code> with model <code>minimax-h3</code>. For an individual shot, use its shot ID as <code>part</code>. For a requested pair of adjacent setups, inspect <code>video_group_preview</code> and apply the proposed pair with <code>video_group_apply</code>, <code>expectedRevision</code> set to the returned <code>revision</code> and the selected <code>proposalId</code>. Plan the saved part once and check the cut between the two setups. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/generate-cut-videos/SKILL.md#paired-camera-setups">Camera groups</a></p>
+<p>The <a href="https://github.com/ttalkkaklab/social-flow/blob/main/server/src/genai-scene.ts">scene adapter</a> counts cast, reference and shot pictures together. It accepts up to nine pictures and two voice pins. Inspect the six-step 544p draft before selecting a take. For an explicit upscale or upload request, <code>astra_genai_h3_upscale</code> uses the approved take's gateway receipt. Level 1 produces 1088p and level 2 continues to 4K. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/server/src/astra-genai-tools.ts">Tool definitions</a></p>
+<h4 id="video-models-ltx-scene">LTX scene</h4>
 <ul>
 <li><strong>Plugin input:</strong> a storyboard scene planned with <code>video_plan {episode, sceneNo, requestId}</code> on a
   distilled selection; the plan's tool is <code>astra_genai_scene</code>
@@ -989,9 +1271,9 @@ references.</p>
   - The opening picture is reproduced; a later shot's picture only guides, and the model paces
     the cuts.
 - <strong>How the plugin fits a board to it</strong> (user's choices, 2026-11-25):
-  - The people the scene's shots reference become one cast with the sheet panel rule for that
-    many (one: face, front, back; two: each face, then each front; three or four: one face each).
-    More than four is refused (<code>scene_cast_exceeded</code>).
+  - Across the scene, reference at most two characters (<code>scene_cast_exceeded</code>) and use
+    at most two character pictures in total (<code>scene_character_image_limit</code>). Give speakers
+    priority. Object references can fill the remaining slots up to four subject pictures.
   - An ending or timed picture inside a shot, and a panel the cast leaves out, are not sent; the
     plan names them (<code>scene_picture_omitted</code>, <code>scene_reference_omitted</code>).
   - A prompt over the cap is composed again with fewer optional words, step by step; the plan
@@ -999,10 +1281,10 @@ references.</p>
     (<code>scene_prompt_too_long</code>).
   - A scene on <code>ltx-2.5-22b-dev</code>, one driven by a supplied soundtrack and a line pinned to a frame
     are refused at planning.</p>
-<h4 id="video-models-gateway-offers-plugin-does-not-expose">Gateway offers, plugin does not expose</h4>
+<h4 id="video-models-gateway-api-survey">Gateway API survey</h4>
 <ul>
 <li><strong>H3 scene profile</strong> of <code>/v1/generations</code> <code>mode:"scene"</code> [12]: <code>&lt;Picture N&gt;</code> / <code>&lt;Audio N&gt;</code>, an
-  8000-character prompt, 24 fps, frames <code>17k+5</code> from 124 to 345, 3 voices of up to 15 s at 32 kHz,
+  8000-character prompt, 24 fps, frames <code>17k+5</code> from 124 to 345, 3 voices of up to 15 s at 32 kHz (the plugin binds 2 per scene),
   and 9 images.</li>
 <li><strong><code>minimax-h3</code>, <code>POST /v1/ltx/h3</code></strong> [12]:</li>
 <li>Tasks: <code>t2va</code>, <code>fl2va</code> and <code>ref2va</code>.</li>
@@ -1021,8 +1303,8 @@ references.</p>
 <h3 id="video-models-gaps-and-differences">Gaps and differences</h3>
 <ul>
 <li>Vendor offers, plugin does not expose:</li>
-<li><code>minimax-h3</code> (both routes)</li>
-<li>retake, extend, HDR, reframe and upscale on this gateway</li>
+<li>Direct <code>/v1/ltx/h3</code> tasks outside the common generation API</li>
+<li>Generic retake, extend, HDR and reframe on this gateway</li>
 <li>Mismatches still open:</li>
 <li>The MSR prompt cap reads 5000 in the plugin schemas and in the live <code>/v1/models</code> <code>ltx-msr</code>
     row, but 2000 on the deployed backend [13]. On the direct tools the gateway refuses a longer
@@ -1603,7 +1885,7 @@ GET  https://api.ltx.io/v2/image-to-video/{id}
   - <code>generate_audio</code> defaults to <code>true</code> at the vendor. The plugin defaults to <code>false</code> and always sends the field.
   - The plugin does not expose <code>duration: null</code>.
   - The plugin sends images only as data URIs, so its image limit is 7 MB, not the 15 MB an upload allows [8].
-  - The plugin refuses the project default <code>1792x1024</code> / <code>1024x1792</code> because neither size is on the vendor's list.</p>
+  - The plugin refuses the GenAI sizes (<code>576x1024</code> / <code>1024x576</code> and <code>736x1280</code> / <code>1280x736</code>) because none is on the vendor's list.</p>
 <h4 id="video-models-audio-to-video_2">Audio-to-video</h4>
 <ul>
 <li><strong>Plugin input</strong> (<code>ltx_api_audio2video</code>, <a href="https://github.com/ttalkkaklab/social-flow/blob/main/server/src/ltx-api-video.ts">ltx-api-video.ts</a>):</li>
@@ -1740,8 +2022,8 @@ Where the endpoint descriptions say "reference image" they mean the first frame 
 <h2 id="video-models-local-mlx-serve">Local MLX-Serve</h2>
 <p>MLX-Serve is a native video server that runs on Apple silicon. The plugin sends it requests directly at
 <code>MLX_SERVE_URL</code> (default <code>http://127.0.0.1:11234</code>), plus <code>MLX_SERVE_API_KEY</code> when the server
-requires a key. Two packs are wired in: an LTX-2.5 pack through <code>ltx_video_generate</code>, and FastH3
-Omni through <code>fasth3_omni_reference</code>. Both use the saved selection <code>{engine:"mlx", model:"…"}</code> with
+requires a key. Use <code>ltx_video_generate</code> for LTX-2.5 and <code>fasth3_omni_reference</code> for MiniMax H3 REF2VA
+or FastH3 Omni. All three use the saved selection <code>{engine:"mlx", model:"…"}</code> with
 deployment <code>local-mlx</code>. The deployment is local and costs nothing per call. The plugin does not
 download weights or start the server. Setup is in <a href="#mlx-ltx-2.5">Local LTX video on Apple silicon</a>
 and <a href="#fasth3-omni">FastH3 Omni local adapter</a>.</p>
@@ -1905,8 +2187,8 @@ any model.</p>
 </tr>
 <tr>
 <td><code>ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit</code></td>
-<td>no</td>
-<td>Full REF2VA base with 30 default steps and an optional <code>turbo</code> LoRA [1][5].</td>
+<td>yes (exact ID)</td>
+<td>Full REF2VA base. The plugin uses 30 steps by default and sends no Turbo LoRA.</td>
 </tr>
 <tr>
 <td><code>ddalcu/MiniMax-H3-FL2VA-MLX-Serve-{8bit,4bit}</code></td>
@@ -1983,7 +2265,7 @@ audio-only reference set is refused [2][6]. The plugin reports <code>suppliedSpe
 <li><code>prompt</code> (1–32,000 chars);</li>
 <li><code>width</code> and <code>height</code> (256–1536, multiples of 32, default 768×448);</li>
 <li><code>numFrames</code> (124–362, 17k+5, default 124);</li>
-<li><code>steps</code> (exactly 8);</li>
+<li><code>steps</code> (FastH3 Omni requires 8. MiniMax H3 REF2VA accepts 16–50 and defaults to 30);</li>
 <li><code>seed</code>;</li>
 <li><code>referenceImagePaths</code> (≤9 PNG/JPEG);</li>
 <li><code>referenceVideoPaths</code> (≤3);</li>
@@ -2678,7 +2960,7 @@ it is unverified. The plugin exposes no audio-to-video route. <code>minimax_refe
 <li>The planner sends the cast's sheet panels in cast order with the background picture left out.
     The shot's start image goes last.</li>
 <li>It adds an "Image reference roles:" block that names each picture's role.</li>
-<li>More than two referenced characters are refused (<code>msr_character_limit</code>)
+<li>The standalone MSR adapter refuses more than two referenced characters (<code>msr_character_limit</code>); a GenAI scene references only its speakers
     (<a href="https://github.com/ttalkkaklab/social-flow/blob/main/server/src/video-image-inputs.ts">video-image-inputs.ts</a>).</li>
 <li><strong>Voice:</strong> a <code>reference_audio</code> clip is tied to a speaker only by prompt text.</li>
 <li>MiniMax's API example reads "Voice timbre follows reference audio 1" [1].</li>
@@ -2942,7 +3224,7 @@ it is unverified. The plugin exposes no audio-to-video route. <code>minimax_refe
 <li><strong>Plugin input</strong></li>
 <li><code>heygen_reference</code> takes the shared fields plus <code>ratio</code> (<code>adaptive</code> default, <code>21:9</code>, <code>16:9</code>, <code>4:3</code>, <code>1:1</code>, <code>3:4</code>, <code>9:16</code>).</li>
 <li>It also takes <code>referenceImagePaths</code> (1–9, required) and <code>referenceAudioPaths</code> (0–3, default <code>[]</code>). Images plus audio may total at most 12 (<a href="https://github.com/ttalkkaklab/social-flow/blob/main/server/src/heygen-video.ts">heygen-video.ts</a>).</li>
-<li>Registry: voice lane <code>reference</code> with <code>voiceByBackend</code>, so the catalog reports <code>voiceReference:"backend_dependent"</code>. Up to 3 pinned voices per render (<a href="https://github.com/ttalkkaklab/social-flow/blob/main/server/src/video-registry.ts">video-registry.ts</a>).</li>
+<li>Registry: voice lane <code>reference</code>. HeyGen documents three numbered audio inputs. Listen for the intended voice in the rendered dialogue. Up to 3 pinned voices per render (<a href="https://github.com/ttalkkaklab/social-flow/blob/main/server/src/video-registry.ts">video-registry.ts</a>).</li>
 <li>Only shots where a character speaks go here. Silent and voiceover shots are refused with <code>reference_speech_route</code> (<a href="https://github.com/ttalkkaklab/social-flow/blob/main/server/src/video-routing.ts">video-routing.ts</a>).</li>
 <li><strong>Wire request</strong> — <code>POST /v3/models/videos</code>:
   <code>json
@@ -3635,8 +3917,8 @@ Lite [1], and the instance schema has no audio field [2]. The catalog row says
 <p>The canvas, frame grid, RGB cap, pipelines and frame conditioning the adapter accepts are listed in the <a href="#video-models-ltx-25-pack">video model call reference</a>, next to what MLX-Serve itself accepts.</p>
 <p>In the September test, a 49-frame clip took about 13 minutes at 768×1280. Treat that as one machine's measurement. RAM pressure, model loading, canvas size and other GPU work change the time. For a managed episode, keep the request ID and inspect <code>video_status</code> if the connection closes. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/server/src/mlx-serve-client.ts">Adapter implementation</a></p>
 </article>
-<article id="fasth3-omni"><h1>FastH3 Omni local adapter</h1>
-<p>Use <code>fasth3_omni_reference</code> for FastH3 Omni and <code>ltx_video_generate</code> for LTX.
+<article id="fasth3-omni"><h1>Local MiniMax H3 REF2VA and FastH3 Omni</h1>
+<p>Use <code>fasth3_omni_reference</code> for MiniMax H3 REF2VA or FastH3 Omni and <code>ltx_video_generate</code> for LTX.
 <code>mlx_video_generate</code> remains a deprecated LTX alias so saved calls and receipts
 continue to resolve. New catalog-based LTX planning selects the canonical name.
 MLX-Serve is the internal backend; <code>engine:"mlx"</code> in saved settings is unchanged.
@@ -3683,7 +3965,16 @@ RGB/PCM-to-MP4 writer. No inheritance, dependency injection framework or second
 routing system is needed. <code>video_plan</code> keeps input hashes, saved selection,
 spending reservations and duplicate protection for both models.</p>
 <h2 id="fasth3-omni-setup">Setup</h2>
-<p>Run MLX-Serve with <code>ddalcu/FastH3-Omni-MLX-Serve-8bit</code> installed. Configure
+<p>For MiniMax H3 REF2VA, check that <code>GET /v1/models</code> lists the exact ID below.
+Select the reference operation and set the separate speech engine to <code>none</code>.
+Include the words and delivery in the prompt. Voice samples guide timbre.</p>
+<pre><code class="language-json">{&quot;engine&quot;:&quot;mlx&quot;,&quot;model&quot;:&quot;ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit&quot;,&quot;operation&quot;:&quot;reference&quot;}
+</code></pre>
+<p>Pass the same model ID in standalone calls. The plugin defaults to 30 steps and
+accepts 16–50 for this base pack. It requires a picture or video reference.
+First and last frame inputs and FL2VA packs are unsupported. Omitting the
+model on a standalone call still selects FastH3 Omni at 8 steps.</p>
+<p>For FastH3 Omni, run MLX-Serve with <code>ddalcu/FastH3-Omni-MLX-Serve-8bit</code> installed. Configure
 <code>MLX_SERVE_URL</code> if the service is not at <code>http://127.0.0.1:11234</code>. The adapter does
 not download models or start the application. The transformer is ~37.3 GB;
 the full pack is ~71.4 GB. Identical encoder/VAE files may be shared with the
@@ -3726,6 +4017,39 @@ have serialization tests but have not had separate real-model generation tests.<
 </article>
 <article id="tool-contracts"><h1>MCP tool contracts</h1>
 <p>Skills describe the workflow. The bundled Model Context Protocol (MCP) server exposes the tools that perform individual operations. To discover the schemas available in a session, use the host's tool list. Credential files and tool flags can change which tools it returns. The repository README groups the tools by task. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/README.md#mcp-tools">Tool inventory</a></p>
+<h2 id="tool-contracts-which-tools-appear">Which tools appear</h2>
+<p>The <a href="https://github.com/ttalkkaklab/social-flow/blob/main/server/src/index.ts">server</a> checks tool flags, platform credential files and the <a href="#configuration-tool-visibility">visibility profile</a> for each list request. Seventeen tools depend on a platform credential file. A file in any channel can make a tool visible. Check the intended channel with <code>sns_account_check</code> before using it.</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+<th>Platform</th>
+<th>Credential-dependent names</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Threads</td>
+<td><code>threads_publish</code>, <code>threads_draft_create</code>, <code>threads_review_submit</code>, <code>threads_insights</code>, <code>threads_search</code></td>
+</tr>
+<tr>
+<td>Instagram</td>
+<td><code>instagram_publish</code>, <code>instagram_insights</code></td>
+</tr>
+<tr>
+<td>Facebook</td>
+<td><code>facebook_publish</code>, <code>facebook_captions</code>, <code>facebook_comment</code></td>
+</tr>
+<tr>
+<td>YouTube</td>
+<td><code>youtube_publish</code>, <code>youtube_insights</code></td>
+</tr>
+<tr>
+<td>TikTok</td>
+<td><code>tiktok_creator_info</code>, <code>tiktok_upload</code>, <code>tiktok_publish</code>, <code>tiktok_status</code>, <code>tiktok_videos</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>For project setup, call <code>project_manage</code> with <code>options</code> to inspect choices. Use <code>status</code> with the user's absolute workspace path. For a new or moved workspace, use <code>select</code> with their actual directory choice before <code>init</code>. Use <code>update</code> with the current revision to change defaults and <code>episode</code> to create or resume a snapshot. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/project-init/references/settings.md">CLI and JSON example</a></p>
 <h2 id="tool-contracts-behavior-annotations">Behavior annotations</h2>
 <p>The shared presets in <code>server/src/tools.ts</code> describe what a call can change. Set the fields for the actual operation. A tool that combines several actions may describe its behavior separately.</p>
 <div class="table-scroll"><table>

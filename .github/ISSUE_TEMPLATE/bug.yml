@@ -6,7 +6,7 @@ body:
     id: version
     attributes:
       label: Plugin version
-      placeholder: "0.24.0"
+      placeholder: "x.y.z"
     validations:
       required: true
 
@@ -22,9 +22,10 @@ body:
     attributes:
       label: How to reproduce
       description: |
-        The channel profile settings that matter (format, TTS engine, platforms), the
-        topic or scene setup, and the skill invocation. If it's a build problem,
-        `output/video/build-report.txt` is usually the fastest thing to attach.
+        Include your host, installation method, skill or request, format and affected
+        provider. For a render, include the shot and operation. For assembly, quote
+        the relevant lines from `output/video/build-report.txt`. Remove private paths,
+        account identifiers, unpublished media and credentials.
       render: shell
     validations:
       required: true

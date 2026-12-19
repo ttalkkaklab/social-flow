@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { verifyImageFile, type ImageMetadata } from './image-media.js';
 import { framesForSeconds } from './astra-video-client.js';
 import { resolveVideoDuration } from './video-duration.js';
-import { takesOpeningGuide, FRAME_FIELDS, VIDEO_ADAPTERS, VENDOR_REFERENCE_TOOLS, requiredCharacters, referenceLabel } from './video-registry.js';
+import { acceptsGuidedReferences, takesOpeningGuide, FRAME_FIELDS, VIDEO_ADAPTERS, VENDOR_REFERENCE_TOOLS, requiredCharacters, referenceLabel } from './video-registry.js';
 
 const load = createRequire(import.meta.url);
 const imageRouting = () => load(fileURLToPath(new URL('../../skills/storyboard/references/render-routing.js', import.meta.url))) as {
@@ -281,7 +281,7 @@ export function prepareVideoImages(tool: string, input: Record<string, unknown>,
     assigned.add(key);
   };
   if (frames.mode === 'reference') {
-    if (VIDEO_ADAPTERS[tool]?.operation !== 'reference') throw new Error('image_plan_unsupported: reference mode needs a reference adapter');
+    if (VIDEO_ADAPTERS[tool]?.operation !== 'reference' && !acceptsGuidedReferences(tool)) throw new Error('image_plan_unsupported: reference mode needs a reference adapter');
     // MSR's background slot carries the shot's start image — its characters, place and props composed by the
     // image tool (user directive 2026-10-31); a plain background reference only conditioned that image.
     // The hosted reference lanes take a spoken shot as MSR does, but with no background slot and no pinned first
@@ -308,7 +308,7 @@ export function prepareVideoImages(tool: string, input: Record<string, unknown>,
         delete args.referenceImagePaths;
       put('referenceImagePaths', [...paths, ...(start ? [start] : [])]);
     }
-    if (vendor && start && args.ratio === undefined) {
+    if ((vendor || tool.startsWith('muse_')) && start && args.ratio === undefined) {
       const opening = bindings[bindings.length - 1];
       args.ratio = nearestRatio(opening.width, opening.height);
     }

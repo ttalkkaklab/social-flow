@@ -50403,9 +50403,15 @@ var ordered = {
 var veo = { ...ordered, writer: "veo", cutTiming: "action_beats", allowsGeneratedVoice: true };
 var omni = { ...ordered, writer: "omni", cutTiming: "action_beats", allowsGeneratedVoice: true };
 var seedance = { ...ordered, writer: "seedance", cutTiming: "action_beats" };
+var muse = { ...ordered, writer: "muse", cutTiming: "action_beats", referenceLabels: "at_compact" };
 var pictureTags = { ...seedance, referenceLabels: "picture_audio_tags" };
 var operations = {
   higgsfield_scene: { ...seedance, referenceLabels: "at_indexed", allowsGeneratedVoice: true },
+  muse_text2video: muse,
+  muse_img2video: muse,
+  muse_reference: muse,
+  muse_audio2video: { ...muse, writer: "recorded" },
+  muse_extend: muse,
   gemini_omni_text2video: omni,
   gemini_omni_img2video: omni,
   gemini_omni_reference: omni,
@@ -50450,6 +50456,7 @@ function formatReferenceLabel(style, kind, index) {
   const label = kind[0].toUpperCase() + kind.slice(1);
   if (style === "picture_audio_tags") return "<" + (kind === "image" ? "Picture" : label) + " " + index + ">";
   if (style === "reference_indexed") return "reference " + kind + " " + index;
+  if (style === "at_compact") return "@" + label + index;
   return (style === "at_indexed" ? "@" : "") + label + " " + index;
 }
 
@@ -50638,6 +50645,10 @@ var referenceContinuitySchema = external_exports.object({
   (value) => value.groups.every((group, i2) => !i2 || group.throughCard > value.groups[i2 - 1].throughCard),
   "Reference continuity groups must end at increasing card numbers."
 );
+var sceneContinuationSchema = external_exports.union([
+  external_exports.object({ sourceVideoPath: external_exports.string().trim().min(1) }).strict(),
+  external_exports.object({ previousVideoId: external_exports.string().trim().min(1) }).strict()
+]).describe("Explicit continuation from a prior clip (local path or verified provider video ID). Strict XOR.");
 var sceneVideoDirectionSchema = external_exports.object({
   actionPace: external_exports.enum(["continuous", "authored"]).optional(),
   actionKind: external_exports.enum(["directed", "collision", "solo", "sustained", "noncontact", "ensemble", "stillness"]).optional(),
@@ -50646,7 +50657,8 @@ var sceneVideoDirectionSchema = external_exports.object({
   durationSeconds: external_exports.number().finite().positive().optional().describe("Total generation time for this scene or part, across its ordered shots."),
   h3Pacing: h3PacingSchema.optional().describe("Set seconds once for the H3 scene or part. Attach shot pictures and describe actions in order. H3 chooses when to change views."),
   sourceVideoPath: external_exports.string().trim().min(1).optional().describe("Explicit source MP4 to edit on gateway H3. A motion guide alone keeps the selected scene operation."),
-  motionReferencePaths: external_exports.array(external_exports.string().trim().min(1)).min(1).max(3).optional().describe("Local clips for camera movement and timing on a compatible reference route. Paths are relative to the storyboard. An embedded soundtrack can consume a FastH3 audio slot."),
+  continuation: sceneContinuationSchema.optional(),
+  motionReferencePaths: external_exports.array(external_exports.string().trim().min(1)).min(1).max(5).optional().describe("Local clips for camera movement and timing on a compatible reference route (up to 3 on FastH3/Seedance, up to 5 on Muse). Paths are relative to the storyboard. An embedded soundtrack can consume a FastH3 audio slot."),
   prompt: external_exports.string().min(1).max(32e3).refine((text3) => !!text3.trim(), "Enter the complete scene prompt").optional().describe("One production prompt covering every shot in this scene, in storyboard order."),
   promptDrafts: scenePromptDrafts.optional().describe("Archived drafts on older boards. The video request is compiled from current attributes."),
   openingPositions: openingPositionsSchema,
@@ -50668,7 +50680,7 @@ var sceneVideoDirectionSchema = external_exports.object({
   sound: sceneText.optional().describe("Room tone or sound from an essential action."),
   camera: sceneText.optional().describe("Scene camera rule on older boards. Use directionDefaults.cameraPolicy for new work.")
 }).strict();
-var shotVideoDirectionSchema = sceneVideoDirectionSchema.pick({ prompt: true, emotion: true, sound: true, motionReferencePaths: true }).partial().strict();
+var shotVideoDirectionSchema = sceneVideoDirectionSchema.pick({ prompt: true, emotion: true, sound: true, motionReferencePaths: true, continuation: true }).partial().strict();
 function openingPrompt(prompt, positions = [], imageLabel = (index) => "Image " + index) {
   if (!positions.length) return prompt;
   const header = positions.map(({ character, images, position }) => {
@@ -51231,7 +51243,7 @@ var observation = external_exports.object({
 }).strict();
 
 // src/fasth3-omni.ts
-import { execFileSync } from "node:child_process";
+import { execFileSync as execFileSync2 } from "node:child_process";
 import { mkdtempSync as mkdtempSync2, readFileSync as readFileSync2, readdirSync, rmSync as rmSync2, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join as join2 } from "node:path";
@@ -51239,6 +51251,7 @@ import { join as join2 } from "node:path";
 // src/image-media.ts
 import { createHash as createHash2 } from "node:crypto";
 import { closeSync as closeSync2, mkdtempSync, openSync as openSync2, readFileSync, readSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 function imageMetadata(bytes) {
   let width = 0, height = 0, mimeType = "";
   if (bytes.length >= 33 && bytes.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex")) && bytes.toString("ascii", 12, 16) === "IHDR") {
@@ -51287,6 +51300,11 @@ function imageMetadata(bytes) {
 function readImageMetadata(file2) {
   return imageMetadata(readFileSync(file2));
 }
+function verifyImageFile(file2) {
+  const metadata = readImageMetadata(file2);
+  execFileSync("ffmpeg", ["-v", "error", "-xerror", "-i", file2, "-frames:v", "1", "-f", "null", "-"], { timeout: 3e4, stdio: "pipe" });
+  return metadata;
+}
 
 // src/fasth3-omni.ts
 var FASTH3_OMNI_MODEL = "ddalcu/FastH3-Omni-MLX-Serve-8bit";
@@ -51323,13 +51341,13 @@ var fasth3OmniSchema = external_exports.object({
   if (v.width * v.height * v.numFrames * 3 > FASTH3_MAX_RGB_BYTES) issue("Decoded RGB exceeds the adapter 256 MiB compatibility limit; reduce dimensions or frames");
 });
 function probe(file2) {
-  const data = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration:stream=codec_type", "-of", "json", file2], { encoding: "utf8", timeout: 15e3 }));
+  const data = JSON.parse(execFileSync2("ffprobe", ["-v", "error", "-show_entries", "format=duration:stream=codec_type", "-of", "json", file2], { encoding: "utf8", timeout: 15e3 }));
   const duration3 = Number(data.format?.duration);
   if (!Number.isFinite(duration3) || duration3 < 2 || duration3 > 15) throw new Error("Reference media must be 2\u201315 seconds: " + file2);
   return { duration: duration3, hasAudio: data.streams?.some((s2) => s2.codec_type === "audio") === true };
 }
 function ffmpeg(args) {
-  execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", ...args], { timeout: 12e4, maxBuffer: 1024 * 1024 });
+  execFileSync2("ffmpeg", ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", ...args], { timeout: 12e4, maxBuffer: 1024 * 1024 });
 }
 function buildFasth3Body(raw) {
   const r2 = fasth3OmniSchema.parse(raw);
@@ -51489,11 +51507,13 @@ var config = {
   openaiApiKey: process.env.OPENAI_API_KEY || "",
   /** BytePlus ModelArk API key (required by the seedance_* video generation tools) — https://ai.byteplus.com/ark/region:ap-southeast-1/apikey */
   arkApiKey: process.env.ARK_API_KEY || "",
-  /** Hosted video vendors (vendor-video.ts): the official LTX API, MiniMax H3 and HeyGen Video 1. */
+  /** Hosted video vendors (vendor-video.ts): the official LTX API, MiniMax H3, HeyGen Video 1 and Meta Muse Video 2. */
   googleCloudProject: process.env.GOOGLE_CLOUD_PROJECT || "",
   ltxApiKey: process.env.LTX_API_KEY || "",
   minimaxApiKey: process.env.MINIMAX_API_KEY || "",
   heygenApiKey: process.env.HEYGEN_API_KEY || "",
+  metaModelApiKey: process.env.META_MODEL_API_KEY || "",
+  metaModelBaseUrl: (process.env.META_MODEL_BASE_URL || "https://api.meta.ai/v1").replace(/\/+$/, ""),
   /**
    * Suno API key (required by the suno_* music tools) — https://sunoapi.org/api-key
    *
@@ -51558,7 +51578,7 @@ function requireAstraVideoKey() {
 }
 
 // src/ltx-api-video.ts
-import { execFileSync as execFileSync2 } from "node:child_process";
+import { execFileSync as execFileSync3 } from "node:child_process";
 
 // src/vendor-video.ts
 import fs3 from "node:fs";
@@ -51603,7 +51623,10 @@ var MIME = {
   ".wav": "audio/wav",
   ".mp3": "audio/mpeg",
   ".m4a": "audio/mp4",
-  ".ogg": "audio/ogg"
+  ".ogg": "audio/ogg",
+  ".flac": "audio/flac",
+  ".mp4": "video/mp4",
+  ".mov": "video/quicktime"
 };
 function mediaType(file2, allowed) {
   const ext = path3.extname(file2).toLowerCase();
@@ -51723,7 +51746,7 @@ var ltxApiAudio2VideoSchema = external_exports.object({
     ctx.addIssue({ code: "custom", path: ["sourceImagePath"], message: "A first image is required with a last image or an empty prompt" });
 });
 function ltxApiAudioSeconds(file2) {
-  const seconds2 = Number(execFileSync2("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file2], { encoding: "utf8", timeout: 15e3 }));
+  const seconds2 = Number(execFileSync3("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file2], { encoding: "utf8", timeout: 15e3 }));
   if (!Number.isFinite(seconds2) || seconds2 <= 0) throw new Error("Cannot read the length of " + file2);
   return seconds2;
 }
@@ -51790,6 +51813,34 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import * as path4 from "node:path";
 var runProbe = promisify(execFile);
+function parseRationalFps(rate) {
+  if (!rate || !/^\d+\/\d+$/.test(rate)) return null;
+  const [num2, den] = rate.split("/").map(Number);
+  if (!Number.isSafeInteger(num2) || !Number.isSafeInteger(den) || den <= 0) return null;
+  return { num: num2, den, fps: num2 / den };
+}
+function isExactFps(stream, targetFps) {
+  const avg = parseRationalFps(stream.avg_frame_rate);
+  const real = parseRationalFps(stream.r_frame_rate);
+  const chosen = avg ?? real;
+  if (!chosen || chosen.num !== targetFps * chosen.den) return false;
+  if (avg && real && real.num !== targetFps * real.den) return false;
+  return true;
+}
+function streamRotationDegrees(stream) {
+  const tag = stream.tags?.rotate;
+  if (tag !== void 0 && tag !== "") {
+    const n = Number(tag);
+    if (Number.isFinite(n) && n % 360 !== 0) return n;
+  }
+  for (const item of stream.side_data_list ?? []) {
+    if (item.rotation !== void 0 && item.rotation !== "") {
+      const n = Number(item.rotation);
+      if (Number.isFinite(n) && n % 360 !== 0) return n;
+    }
+  }
+  return 0;
+}
 async function inspectMedia(file2, provider, decode = false) {
   try {
     const { stdout, stderr } = await runProbe("ffprobe", [
@@ -51797,7 +51848,7 @@ async function inspectMedia(file2, provider, decode = false) {
       "error",
       ...decode ? ["-count_frames"] : [],
       "-show_entries",
-      "stream=codec_type,codec_name,width,height,r_frame_rate,duration,nb_frames,nb_read_frames:format=format_name,duration:format_tags=major_brand",
+      "stream=codec_type,codec_name,width,height,r_frame_rate,avg_frame_rate,duration,nb_frames,nb_read_frames:stream_tags=rotate:stream_side_data=rotation:format=format_name,duration:format_tags=major_brand",
       "-of",
       "json",
       file2
@@ -52025,7 +52076,7 @@ async function generateOmni(args) {
 var import_google_auth_library = __toESM(require_src5(), 1);
 import fs5 from "node:fs";
 import path5 from "node:path";
-import { execFileSync as execFileSync3 } from "node:child_process";
+import { execFileSync as execFileSync4 } from "node:child_process";
 var VEO_MODELS = ["veo-3.1-generate-001", "veo-3.1-fast-generate-001", "veo-3.1-lite-generate-001"];
 var [standard, fast, lite] = VEO_MODELS;
 var VEO_CONSTRAINTS = Object.fromEntries(VEO_MODELS.map((model3) => [model3, {
@@ -52106,7 +52157,7 @@ function buildVeoBody(request) {
     instance.referenceImages = request.referenceImagePaths.map((file2) => ({ referenceType: "asset", image: image(file2) }));
   } else if ("sourceVideoPath" in request) {
     const file2 = request.sourceVideoPath;
-    const probe3 = JSON.parse(execFileSync3("ffprobe", [
+    const probe3 = JSON.parse(execFileSync4("ffprobe", [
       "-v",
       "error",
       "-select_streams",
@@ -52193,8 +52244,776 @@ function veoPriceKey(model3, resolution3, audio) {
   return tier ? ["veo.vertex", tier, resolution3, audio ? "audio" : "silent"].join(".") : null;
 }
 
+// src/muse-video.ts
+import { createHash as createHash4 } from "node:crypto";
+import { execFileSync as execFileSync5 } from "node:child_process";
+import { readFileSync as readFileSync5, realpathSync as realpathSync2 } from "node:fs";
+import { basename as basename3 } from "node:path";
+var MUSE_RATIOS = ["16:9", "9:16", "4:3", "3:4", "1:1", "21:9"];
+var MUSE_DEFAULT_MODEL = "muse-video-2.0";
+var MUSE_FILE_EXPIRY_SECONDS = 86400;
+var MUSE_FRESH_404_GRACE_MS = 6e4;
+var MUSE_CONSTRAINTS = Object.freeze({
+  "muse-video-2.0": {
+    resolutions: ["720p"],
+    defaultResolution: "720p",
+    sizesByResolution: {
+      "720p": {
+        "16:9": "1280x720",
+        "9:16": "720x1280",
+        "4:3": "960x720",
+        "3:4": "720x960",
+        "1:1": "720x720",
+        "21:9": "1680x720"
+      }
+    },
+    operations: ["text", "image", "reference", "audio", "extend"],
+    ratios: MUSE_RATIOS,
+    defaultRatio: "16:9",
+    durationRange: [4, 30],
+    defaultDurationSeconds: 10,
+    fps: 24,
+    maxPromptChars: 32e3,
+    maxReferenceImages: 20,
+    maxReferenceVideos: 5,
+    maxReferenceAudios: 5,
+    maxInputVideoSeconds: 30,
+    minInputVideoSeconds: 4,
+    maxPreviousVideoSecondsExclusive: 65,
+    maxImageBytes: 5e7,
+    maxAudioTotalBytes: 128 * 1024 * 1024,
+    maxVideoFileBytes: 192 * 1024 * 1024,
+    maxVideoTotalBytes: 640 * 1024 * 1024,
+    nativeAudio: true,
+    audioToggle: false,
+    voiceReference: true,
+    soundtrackCopy: true,
+    extend: true,
+    firstFramePinned: false,
+    nativeAllDeliveries: true,
+    priceKeys: {
+      output: "muse.video-2.0.720p",
+      inputVideo: "muse.video-2.0.720p.input"
+    }
+  }
+});
+var MUSE_MODELS = Object.keys(MUSE_CONSTRAINTS);
+var IMAGE_EXT2 = [".png", ".jpg", ".jpeg", ".webp"];
+var AUDIO_EXT2 = [".wav", ".mp3", ".ogg", ".flac", ".m4a"];
+var VIDEO_EXT = [".mp4", ".mov"];
+function museModelSpec(model3 = MUSE_DEFAULT_MODEL, catalog = MUSE_CONSTRAINTS) {
+  const spec = Object.hasOwn(catalog, model3) ? catalog[model3] : void 0;
+  if (!spec) throw new Error("Unknown Meta Muse model: " + model3);
+  return spec;
+}
+function museSeconds(model3 = MUSE_DEFAULT_MODEL, catalog = MUSE_CONSTRAINTS) {
+  const [min, max] = museModelSpec(model3, catalog).durationRange;
+  return Array.from({ length: max - min + 1 }, (_, i2) => min + i2);
+}
+function museVoiceLimit(model3, operation, catalog = MUSE_CONSTRAINTS) {
+  const spec = museModelSpec(model3, catalog);
+  return (operation === "reference" || operation === "extend") && spec.voiceReference && spec.operations.includes(operation) ? spec.maxReferenceAudios : 0;
+}
+function musePictureInputs(model3, operation, catalog = MUSE_CONSTRAINTS) {
+  const spec = museModelSpec(model3, catalog);
+  if (operation === "text" || !spec.operations.includes(operation)) return { start: "none", slots: 0 };
+  if (operation === "image") return { start: "guide", slots: 1 };
+  return { start: "guide", slots: spec.maxReferenceImages };
+}
+function musePriceKeys(model3 = MUSE_DEFAULT_MODEL, catalog = MUSE_CONSTRAINTS) {
+  return museModelSpec(model3, catalog).priceKeys;
+}
+function museToolOperation(tool) {
+  if (tool === "muse_text2video") return "text";
+  if (tool === "muse_img2video") return "image";
+  if (tool === "muse_reference") return "reference";
+  if (tool === "muse_audio2video") return "audio";
+  if (tool === "muse_extend") return "extend";
+  throw new Error("Unsupported Muse tool: " + tool);
+}
+function museProjectFingerprint() {
+  const raw = `${config.metaModelBaseUrl}|${createHash4("sha256").update(config.metaModelApiKey || "unconfigured").digest("hex").slice(0, 16)}`;
+  return createHash4("sha256").update(raw).digest("hex").slice(0, 24);
+}
+function catalogBounds(catalog) {
+  const specs = Object.values(catalog);
+  return {
+    minDuration: Math.min(...specs.map((s2) => s2.durationRange[0])),
+    maxDuration: Math.max(...specs.map((s2) => s2.durationRange[1])),
+    maxPrompt: Math.max(...specs.map((s2) => s2.maxPromptChars)),
+    maxImages: Math.max(...specs.map((s2) => s2.maxReferenceImages)),
+    maxVideos: Math.max(...specs.map((s2) => s2.maxReferenceVideos)),
+    maxAudios: Math.max(...specs.map((s2) => s2.maxReferenceAudios))
+  };
+}
+function checkModelConstraints(operation, v, ctx, catalog = MUSE_CONSTRAINTS) {
+  const model3 = v.model ?? MUSE_DEFAULT_MODEL;
+  if (!Object.hasOwn(catalog, model3)) {
+    ctx.addIssue({ code: "custom", path: ["model"], message: "Unknown Meta Muse model: " + model3 });
+    return;
+  }
+  const spec = catalog[model3];
+  if (!spec.operations.includes(operation)) {
+    ctx.addIssue({ code: "custom", path: ["model"], message: `${model3} does not support operation ${operation}` });
+  }
+  if (operation === "audio" && !spec.soundtrackCopy) {
+    ctx.addIssue({ code: "custom", path: ["model"], message: `${model3} does not support soundtrack copying` });
+  }
+  if (operation === "extend" && !spec.extend) {
+    ctx.addIssue({ code: "custom", path: ["model"], message: `${model3} does not support video continuation` });
+  }
+  const resolution3 = v.resolution ?? spec.defaultResolution;
+  if (!spec.resolutions.includes(resolution3)) {
+    ctx.addIssue({ code: "custom", path: ["resolution"], message: `${model3} supports resolutions ${spec.resolutions.join(", ")}` });
+  }
+  const ratio = v.ratio ?? spec.defaultRatio;
+  if (!spec.ratios.includes(ratio)) {
+    ctx.addIssue({ code: "custom", path: ["ratio"], message: `${model3} supports ratios ${spec.ratios.join(", ")}` });
+  }
+  if (v.durationSeconds !== void 0 && (v.durationSeconds < spec.durationRange[0] || v.durationSeconds > spec.durationRange[1])) {
+    ctx.addIssue({ code: "custom", path: ["durationSeconds"], message: `${model3} duration must be ${spec.durationRange[0]}\u2013${spec.durationRange[1]} seconds` });
+  }
+  if (v.generateAudio === false && !spec.audioToggle) {
+    ctx.addIssue({ code: "custom", path: ["generateAudio"], message: `${model3} always generates native audio; describe silence in the prompt` });
+  }
+  if (v.prompt && v.prompt.length > spec.maxPromptChars) {
+    ctx.addIssue({ code: "custom", path: ["prompt"], message: `${model3} prompt limit is ${spec.maxPromptChars} characters` });
+  }
+  if (v.referenceImagePaths && v.referenceImagePaths.length > spec.maxReferenceImages) {
+    ctx.addIssue({ code: "custom", path: ["referenceImagePaths"], message: `${model3} accepts at most ${spec.maxReferenceImages} reference images` });
+  }
+  if (v.referenceVideoPaths && v.referenceVideoPaths.length > spec.maxReferenceVideos) {
+    ctx.addIssue({ code: "custom", path: ["referenceVideoPaths"], message: `${model3} accepts at most ${spec.maxReferenceVideos} reference videos` });
+  }
+  if (v.referenceAudioPaths && v.referenceAudioPaths.length > spec.maxReferenceAudios) {
+    ctx.addIssue({ code: "custom", path: ["referenceAudioPaths"], message: `${model3} accepts at most ${spec.maxReferenceAudios} reference audios` });
+  }
+  if ((operation === "reference" || operation === "extend") && (v.referenceAudioPaths?.length ?? 0) > 0 && !spec.voiceReference) {
+    ctx.addIssue({ code: "custom", path: ["referenceAudioPaths"], message: `${model3} does not accept voice references` });
+  }
+}
+function buildMuseSchemas(catalog = MUSE_CONSTRAINTS) {
+  const bounds = catalogBounds(catalog);
+  const shared3 = {
+    model: external_exports.string().min(1).default(MUSE_DEFAULT_MODEL).describe("Meta Muse video model ID."),
+    prompt: external_exports.string().trim().min(1).max(bounds.maxPrompt).describe("English scene, action, camera and sound; quoted dialogue in the video language. Tags: @Image1, @Video1, @Audio1 (no space, case-sensitive)."),
+    resolution: external_exports.string().min(1).optional().describe("Output resolution; defaults to the selected model default (720p on muse-video-2.0)."),
+    ratio: external_exports.enum(MUSE_RATIOS).optional().describe("Output aspect ratio; defaults to the selected model default (16:9)."),
+    generateAudio: external_exports.boolean().optional().describe("Native audio is always generated on muse-video-2.0; omit or pass true."),
+    safetyIdentifier: external_exports.string().trim().min(1).max(64).optional().describe("Optional privacy-preserving end-user identifier hash (1\u201364 chars)."),
+    outputPath: external_exports.string().optional().describe("Output directory."),
+    filename: bareFilenameSchema("video").refine((name2) => /\.mp4$/i.test(name2), "Use an MP4 filename").optional().describe("MP4 filename.")
+  };
+  const durationField = external_exports.number().int().min(bounds.minDuration).max(bounds.maxDuration).optional().describe(`Whole seconds (${bounds.minDuration}\u2013${bounds.maxDuration}); defaults to the selected model default.`);
+  const text3 = external_exports.object({ ...shared3, durationSeconds: durationField }).strict().superRefine((v, ctx) => checkModelConstraints("text", v, ctx, catalog));
+  const image2 = external_exports.object({
+    ...shared3,
+    durationSeconds: durationField,
+    sourceImagePath: external_exports.string().min(1).describe("Opening guide image (PNG/JPEG/WebP), sent as @Image1; prompt-guided, not pixel-locked.")
+  }).strict().superRefine((v, ctx) => checkModelConstraints("image", v, ctx, catalog));
+  const reference3 = external_exports.object({
+    ...shared3,
+    durationSeconds: durationField,
+    referenceImagePaths: external_exports.array(external_exports.string().min(1)).min(1).max(bounds.maxImages).describe("Ordered reference images (@Image1..@ImageN), opening composition last when guided."),
+    referenceAudioPaths: external_exports.array(external_exports.string().min(1)).max(bounds.maxAudios).default([]).describe("Voice/audio references (@Audio1..@AudioN); 10\u201312 s clean solo speech works best."),
+    referenceVideoPaths: external_exports.array(external_exports.string().min(1)).max(bounds.maxVideos).default([]).describe("Reference videos (@Video1..@VideoN): MP4/MOV, exact 24 fps, zero rotation, 720p, 4\u201330 s each, 30 s total.")
+  }).strict().superRefine((v, ctx) => checkModelConstraints("reference", v, ctx, catalog));
+  const audio = external_exports.object({
+    ...shared3,
+    durationSeconds: external_exports.number().int().min(bounds.minDuration).max(bounds.maxDuration).optional().describe("Optional whole seconds; when omitted, derived from audioPath length clamped up to the model minimum."),
+    audioPath: external_exports.string().min(1).describe("Finished soundtrack (WAV recommended, up to 30 s), copied as @Audio1. Standalone/non-episode only."),
+    referenceImagePaths: external_exports.array(external_exports.string().min(1)).max(bounds.maxImages).default([]).describe("Ordered reference images (@Image1..@ImageN), opening composition last when guided."),
+    standaloneAudioAuthorized: external_exports.boolean().optional().describe("Explicit standalone authorization for soundtrack copying outside episode production.")
+  }).strict().superRefine((v, ctx) => checkModelConstraints("audio", v, ctx, catalog));
+  const extend = external_exports.object({
+    ...shared3,
+    durationSeconds: durationField,
+    sourceVideoPath: external_exports.string().min(1).optional().describe("Local video to continue (MP4/MOV, exact 24 fps, zero rotation, exact output size, 4\u201364 s, \u226430 s total with referenceVideoPaths). Mutually exclusive with previousVideoId."),
+    previousVideoId: external_exports.string().trim().min(1).optional().describe("Completed Meta video_id of your project to continue. Mutually exclusive with sourceVideoPath."),
+    referenceImagePaths: external_exports.array(external_exports.string().min(1)).max(bounds.maxImages).default([]).describe("Recurring character sheets and references (@Image1..@ImageN)."),
+    referenceAudioPaths: external_exports.array(external_exports.string().min(1)).max(bounds.maxAudios).default([]).describe("Voice references (@Audio1..@AudioN) for speakers in this continuation."),
+    referenceVideoPaths: external_exports.array(external_exports.string().min(1)).max(bounds.maxVideos).default([]).describe("Additional reference videos (@Video1..@VideoN), sharing the 30 s combined input video budget with previous_video.")
+  }).strict().superRefine((v, ctx) => {
+    checkModelConstraints("extend", v, ctx, catalog);
+    const hasPath = Boolean(v.sourceVideoPath), hasId = Boolean(v.previousVideoId);
+    if (hasPath === hasId) {
+      ctx.addIssue({ code: "custom", path: ["sourceVideoPath"], message: "Provide exactly one of sourceVideoPath or previousVideoId" });
+    }
+  });
+  return { text: text3, image: image2, reference: reference3, audio, extend };
+}
+var defaultSchemas = buildMuseSchemas(MUSE_CONSTRAINTS);
+var museTextSchema = defaultSchemas.text;
+var museImageSchema = defaultSchemas.image;
+var museReferenceSchema = defaultSchemas.reference;
+var museAudioSchema = defaultSchemas.audio;
+var museExtendSchema = defaultSchemas.extend;
+var MUSE_AUDIO_COPY_TEMPLATES = [
+  /^Copy the audio from (@(?:Audio|Video)([1-9]\d*)) exactly without any changes\.$/,
+  /^Copy the audio from (@(?:Audio|Video)([1-9]\d*)) as is\.$/,
+  /^Keep the audio from (@(?:Audio|Video)([1-9]\d*)) unchanged\.$/,
+  /^Preserve the audio from (@(?:Audio|Video)([1-9]\d*)) unchanged\.$/,
+  /^Keep (@(?:Audio|Video)([1-9]\d*))'s original audio unchanged\.$/,
+  /^Preserve (@(?:Audio|Video)([1-9]\d*))'s original audio unchanged\.$/,
+  /^Use (@(?:Audio|Video)([1-9]\d*)) as the unaltered soundtrack\.$/,
+  /^Use (@(?:Audio|Video)([1-9]\d*)) as the unchanged soundtrack\.$/
+];
+var COPY_INLINE_RE = new RegExp(
+  "(?:Copy the audio from @(?:Audio|Video)[1-9]\\d* (?:exactly without any changes|as is)\\.|(?:Keep|Preserve) the audio from @(?:Audio|Video)[1-9]\\d* unchanged\\.|(?:Keep|Preserve) @(?:Audio|Video)[1-9]\\d*'s original audio unchanged\\.|Use @(?:Audio|Video)[1-9]\\d* as the (?:unaltered|unchanged) soundtrack\\.)",
+  "g"
+);
+function parseMuseAudioCopyDirectives(prompt) {
+  const lines = prompt.split(/\r?\n/);
+  let lastNonEmpty = -1;
+  for (let i2 = lines.length - 1; i2 >= 0; i2 -= 1) {
+    if (lines[i2].trim()) {
+      lastNonEmpty = i2;
+      break;
+    }
+  }
+  const matches = [];
+  for (let i2 = 0; i2 < lines.length; i2 += 1) {
+    const trimmed = lines[i2].trim();
+    if (!trimmed) continue;
+    let matchedWhole = false;
+    for (const pattern of MUSE_AUDIO_COPY_TEMPLATES) {
+      const m2 = pattern.exec(trimmed);
+      if (m2) {
+        matches.push({ lineIndex: i2, isFinalNonEmptyLine: i2 === lastNonEmpty, isStandaloneLine: true, tag: m2[1], text: trimmed });
+        matchedWhole = true;
+        break;
+      }
+    }
+    if (matchedWhole) continue;
+    for (const m2 of trimmed.matchAll(COPY_INLINE_RE)) {
+      const tag = /@(?:Audio|Video)[1-9]\d*/.exec(m2[0])?.[0] ?? "";
+      matches.push({ lineIndex: i2, isFinalNonEmptyLine: i2 === lastNonEmpty, isStandaloneLine: false, tag, text: m2[0] });
+    }
+  }
+  return matches;
+}
+var EMAIL_SPAN_RE = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.[\p{L}]{2,}/gu;
+var QUOTED_SPAN_RE = /"[^"\n]*"|“[^”\n]*”|「[^」\n]*」/gu;
+var COMPACT_TAG_RE = /(?<![\p{L}\p{N}_@])@(Image|Audio|Video)(\d+)(?![\p{L}\p{N}_]|\.\d)/gu;
+function stripQuotedAndEmails(text3) {
+  const mask = (s2) => " ".repeat(s2.length);
+  return text3.replace(QUOTED_SPAN_RE, mask).replace(EMAIL_SPAN_RE, mask);
+}
+function scanMusePromptTags(prompt) {
+  const masked = stripQuotedAndEmails(prompt);
+  const tags = [];
+  for (const m2 of masked.matchAll(COMPACT_TAG_RE)) {
+    tags.push({
+      raw: m2[0],
+      kind: m2[1].toLowerCase(),
+      index: Number(m2[2])
+    });
+  }
+  return tags;
+}
+var ACOUSTIC_ADJECTIVE_RE = /\b(?:(?:deep|raspy|gravelly|husky|breathy|velvety|nasal|shrill|warm|bright|high[- ]pitched|low[- ]pitched|baritone|tenor|alto|soprano|bass|contralto)(?:\s+(?:and\s+)?(?:deep|raspy|gravelly|husky|breathy|velvety|nasal|shrill|warm|bright|high[- ]pitched|low[- ]pitched|baritone|tenor|alto|soprano|bass|contralto))*\s+voice|deep\s+baritone|bright\s+tenor|velvety\s+alto|raspy\s+soprano|gravelly\s+bass|husky\s+contralto|timbre\s*:|accent\s*:|baseline\s+pace\s*:)\b/gi;
+function stripMuseVoiceAdjectives(prompt) {
+  const parts = [];
+  let at = 0;
+  for (const m2 of prompt.matchAll(QUOTED_SPAN_RE)) {
+    if (m2.index > at) parts.push({ text: prompt.slice(at, m2.index), quoted: false });
+    parts.push({ text: m2[0], quoted: true });
+    at = m2.index + m2[0].length;
+  }
+  if (at < prompt.length) parts.push({ text: prompt.slice(at), quoted: false });
+  return parts.map((part) => part.quoted ? part.text : part.text.replace(ACOUSTIC_ADJECTIVE_RE, "").replace(/[ \t]{2,}/g, " ")).join("");
+}
+function sha256File(file2) {
+  const buf = readFileSync5(file2);
+  return { sha256: createHash4("sha256").update(buf).digest("hex"), bytes: buf.length };
+}
+function probeMediaSync(file2) {
+  const stdout = execFileSync5("ffprobe", [
+    "-v",
+    "error",
+    "-show_entries",
+    "stream=codec_type,codec_name,width,height,r_frame_rate,avg_frame_rate,duration,nb_frames:stream_tags=rotate:stream_side_data=rotation:format=format_name,duration",
+    "-of",
+    "json",
+    file2
+  ], { encoding: "utf8", timeout: 15e3 });
+  const media = JSON.parse(stdout);
+  if (!media.streams?.length || !media.format?.format_name) throw new Error("Unreadable media file: " + basename3(file2));
+  return media;
+}
+function probeDurationSeconds(media, file2) {
+  const raw = Number(media.format.duration ?? media.streams[0]?.duration);
+  if (!Number.isFinite(raw) || raw <= 0) throw new Error("Cannot determine duration of " + basename3(file2));
+  return raw;
+}
+function validateInputVideo(file2, spec, targetSize, allowedSizes, isPrevious, probeFn) {
+  const media = probeFn(file2);
+  const formats = media.format.format_name.split(",");
+  if (!formats.includes("mp4") && !formats.includes("mov")) {
+    throw new Error(`${basename3(file2)} must be an MP4 or MOV video`);
+  }
+  const video = media.streams.find((s2) => s2.codec_type === "video");
+  if (!video || !video.width || !video.height) throw new Error(`${basename3(file2)} has no valid video stream`);
+  if (!isExactFps(video, spec.fps)) {
+    throw new Error(`${basename3(file2)} must run at exact ${spec.fps} fps (got avg=${video.avg_frame_rate ?? "unknown"}, r=${video.r_frame_rate ?? "unknown"})`);
+  }
+  if (streamRotationDegrees(video) !== 0) {
+    throw new Error(`${basename3(file2)} has non-zero rotation metadata; apply rotation to pixels first`);
+  }
+  const actualSize = `${video.width}x${video.height}`;
+  if (isPrevious) {
+    if (actualSize !== targetSize) {
+      throw new Error(`previous_video ${basename3(file2)} is ${actualSize}; must match output size ${targetSize}`);
+    }
+  } else if (!allowedSizes.includes(actualSize)) {
+    throw new Error(`reference video ${basename3(file2)} is ${actualSize}; supported sizes are ${allowedSizes.join(", ")}`);
+  }
+  const durationSeconds = probeDurationSeconds(media, file2);
+  if (durationSeconds < spec.minInputVideoSeconds) {
+    throw new Error(`${basename3(file2)} runs ${durationSeconds.toFixed(2)} s; minimum input video length is ${spec.minInputVideoSeconds} s`);
+  }
+  if (isPrevious && durationSeconds >= spec.maxPreviousVideoSecondsExclusive) {
+    throw new Error(`previous_video ${basename3(file2)} runs ${durationSeconds.toFixed(2)} s; must be shorter than ${spec.maxPreviousVideoSecondsExclusive} s`);
+  }
+  if (!isPrevious && durationSeconds > spec.maxInputVideoSeconds) {
+    throw new Error(`reference video ${basename3(file2)} runs ${durationSeconds.toFixed(2)} s; maximum single reference video is ${spec.maxInputVideoSeconds} s`);
+  }
+  const frames = Number(video.nb_frames);
+  if (!isPrevious && Number.isFinite(frames) && frames > spec.maxInputVideoSeconds * spec.fps) {
+    throw new Error(`reference video ${basename3(file2)} has ${frames} frames; maximum is ${spec.maxInputVideoSeconds * spec.fps}`);
+  }
+  return { durationSeconds, width: video.width, height: video.height, fps: spec.fps };
+}
+function isReceiptVerified(receipt, videoId, model3, targetSize, spec) {
+  if (!receipt) return false;
+  return receipt.providerId === videoId && receipt.engine === "muse" && receipt.model === model3 && receipt.projectFingerprint === museProjectFingerprint() && receipt.status === "completed" && receipt.size === targetSize && receipt.fps === spec.fps && Number.isFinite(receipt.durationSeconds) && receipt.durationSeconds >= spec.minInputVideoSeconds && receipt.durationSeconds < spec.maxPreviousVideoSecondsExclusive && typeof receipt.receiptDigest === "string" && receipt.receiptDigest.length >= 16;
+}
+function prepareMuseRequest(tool, rawArgs, ctx = {}) {
+  const catalog = ctx.catalog ?? MUSE_CONSTRAINTS;
+  const schemas2 = catalog === MUSE_CONSTRAINTS ? defaultSchemas : buildMuseSchemas(catalog);
+  const operation = museToolOperation(tool);
+  const parsed = schemas2[operation].parse(rawArgs);
+  const model3 = String(parsed.model ?? MUSE_DEFAULT_MODEL);
+  const spec = museModelSpec(model3, catalog);
+  const resolution3 = String(parsed.resolution ?? spec.defaultResolution);
+  const ratio = parsed.ratio ?? spec.defaultRatio;
+  const sizeTable = spec.sizesByResolution[resolution3];
+  if (!sizeTable || !sizeTable[ratio]) throw new Error(`Unsupported ${model3} size for ${resolution3} ${ratio}`);
+  const targetSize = sizeTable[ratio];
+  const allowedSizes = Object.values(sizeTable);
+  const probeFn = ctx.probeMedia ?? probeMediaSync;
+  const warnings = [];
+  if (operation === "audio" && ctx.isEpisode) {
+    throw new Error("muse_audio2video_episode_forbidden: episode speech must use native muse_reference or muse_extend, never supplied audio copying");
+  }
+  if (operation === "audio" && parsed.standaloneAudioAuthorized === false) {
+    throw new Error("muse_audio2video_unauthorized: standalone audio copying requires explicit authorization");
+  }
+  const rawImages = operation === "image" ? [String(parsed.sourceImagePath)] : Array.isArray(parsed.referenceImagePaths) ? parsed.referenceImagePaths : [];
+  const rawVideos = Array.isArray(parsed.referenceVideoPaths) ? parsed.referenceVideoPaths : [];
+  const rawAudios = operation === "audio" ? [String(parsed.audioPath)] : Array.isArray(parsed.referenceAudioPaths) ? parsed.referenceAudioPaths : [];
+  const images = [];
+  const seenImages = /* @__PURE__ */ new Set();
+  for (let i2 = 0; i2 < rawImages.length; i2 += 1) {
+    const real = realpathSync2(rawImages[i2]);
+    if (seenImages.has(real)) throw new Error(`Duplicate Muse reference image path: ${basename3(real)}`);
+    seenImages.add(real);
+    const mimeType = mediaType(real, IMAGE_EXT2);
+    const { sha256, bytes } = sha256File(real);
+    if (bytes > spec.maxImageBytes) throw new Error(`${basename3(real)} exceeds Muse image limit of ${spec.maxImageBytes} bytes`);
+    const meta = verifyImageFile(real);
+    if (meta.width < 16 || meta.height < 16 || meta.width > 16384 || meta.height > 16384) {
+      throw new Error(`${basename3(real)} dimensions ${meta.width}x${meta.height} outside Muse 16\u201316384 px bounds`);
+    }
+    images.push({ slot: i2 + 1, tag: `@Image${i2 + 1}`, path: real, sha256, bytes, mimeType, width: meta.width, height: meta.height });
+  }
+  const audios = [];
+  let audioTotalBytes = 0;
+  let audioCopyDuration;
+  for (let i2 = 0; i2 < rawAudios.length; i2 += 1) {
+    const real = realpathSync2(rawAudios[i2]);
+    const mimeType = mediaType(real, AUDIO_EXT2);
+    const { sha256, bytes } = sha256File(real);
+    audioTotalBytes += bytes;
+    if (audioTotalBytes > spec.maxAudioTotalBytes) {
+      throw new Error(`Combined Muse audio exceeds ${Math.round(spec.maxAudioTotalBytes / 1048576)} MiB`);
+    }
+    let durationSeconds2;
+    if (operation === "audio") {
+      const media = probeFn(real);
+      durationSeconds2 = probeDurationSeconds(media, real);
+      audioCopyDuration = durationSeconds2;
+      if (durationSeconds2 > spec.durationRange[1]) {
+        throw new Error(`muse_audio_too_long: ${basename3(real)} runs ${durationSeconds2.toFixed(2)} s; maximum is ${spec.durationRange[1]} s`);
+      }
+      if (mimeType !== "audio/wav") {
+        warnings.push(`${basename3(real)} is ${mimeType}; uncompressed 48 kHz WAV avoids MP3 start-of-file padding drift.`);
+      }
+    }
+    audios.push({ slot: i2 + 1, tag: `@Audio${i2 + 1}`, path: real, sha256, bytes, mimeType, ...durationSeconds2 !== void 0 ? { durationSeconds: durationSeconds2 } : {} });
+  }
+  const videos = [];
+  let videoTotalBytes = 0;
+  let measuredLocalVideoSeconds = 0;
+  for (let i2 = 0; i2 < rawVideos.length; i2 += 1) {
+    const real = realpathSync2(rawVideos[i2]);
+    const mimeType = mediaType(real, VIDEO_EXT);
+    const { sha256, bytes } = sha256File(real);
+    if (bytes > spec.maxVideoFileBytes) throw new Error(`${basename3(real)} exceeds Muse single video upload cap (${Math.round(spec.maxVideoFileBytes / 1048576)} MiB)`);
+    videoTotalBytes += bytes;
+    if (videoTotalBytes > spec.maxVideoTotalBytes) throw new Error(`Combined Muse videos exceed ${Math.round(spec.maxVideoTotalBytes / 1048576)} MiB`);
+    const vInfo = validateInputVideo(real, spec, targetSize, allowedSizes, false, probeFn);
+    measuredLocalVideoSeconds += vInfo.durationSeconds;
+    videos.push({ slot: i2 + 1, tag: `@Video${i2 + 1}`, path: real, sha256, bytes, mimeType, ...vInfo });
+  }
+  let previousVideo;
+  let measuredInputVideoSeconds = measuredLocalVideoSeconds;
+  let reservedInputVideoSeconds = measuredLocalVideoSeconds;
+  if (operation === "extend") {
+    if (typeof parsed.sourceVideoPath === "string") {
+      const real = realpathSync2(parsed.sourceVideoPath);
+      const mimeType = mediaType(real, VIDEO_EXT);
+      const { sha256, bytes } = sha256File(real);
+      if (bytes > spec.maxVideoFileBytes) throw new Error(`${basename3(real)} exceeds Muse single video upload cap`);
+      videoTotalBytes += bytes;
+      if (videoTotalBytes > spec.maxVideoTotalBytes) throw new Error(`Combined Muse videos exceed ${Math.round(spec.maxVideoTotalBytes / 1048576)} MiB`);
+      const vInfo = validateInputVideo(real, spec, targetSize, allowedSizes, true, probeFn);
+      measuredLocalVideoSeconds += vInfo.durationSeconds;
+      measuredInputVideoSeconds = measuredLocalVideoSeconds;
+      reservedInputVideoSeconds = measuredLocalVideoSeconds;
+      previousVideo = { kind: "file", path: real, sha256, bytes, mimeType, ...vInfo };
+    } else if (typeof parsed.previousVideoId === "string") {
+      const candidate = ctx.resolveReceipt?.(parsed.previousVideoId) ?? null;
+      const verified = isReceiptVerified(candidate, parsed.previousVideoId, model3, targetSize, spec) ? candidate : null;
+      if (verified) {
+        measuredInputVideoSeconds = measuredLocalVideoSeconds + verified.durationSeconds;
+        reservedInputVideoSeconds = measuredInputVideoSeconds;
+      } else {
+        if (videos.length > 0) {
+          throw new Error("muse_unverified_mixed_video: cannot combine unverified remote previousVideoId with local referenceVideoPaths (combined 30 s budget unprovable)");
+        }
+        measuredInputVideoSeconds = null;
+        reservedInputVideoSeconds = spec.maxInputVideoSeconds;
+        warnings.push(`previousVideoId ${parsed.previousVideoId} has no verified local receipt; reserving full ${spec.maxInputVideoSeconds} s input video ceiling.`);
+      }
+      previousVideo = { kind: "video_id", id: parsed.previousVideoId, verifiedReceipt: verified };
+    }
+  }
+  if (measuredInputVideoSeconds !== null && measuredInputVideoSeconds > spec.maxInputVideoSeconds + 1e-6) {
+    throw new Error(`Combined Muse input videos run ${measuredInputVideoSeconds.toFixed(2)} s; maximum is ${spec.maxInputVideoSeconds} s`);
+  }
+  let durationSeconds;
+  if (operation === "audio") {
+    const trackSeconds = audioCopyDuration;
+    if (parsed.durationSeconds !== void 0) {
+      durationSeconds = Number(parsed.durationSeconds);
+      if (durationSeconds + 1e-6 < trackSeconds) {
+        throw new Error(`muse_duration_shorter_than_audio: durationSeconds (${durationSeconds} s) is shorter than audioPath (${trackSeconds.toFixed(2)} s)`);
+      }
+    } else {
+      const ceiled = Math.ceil(trackSeconds);
+      durationSeconds = Math.max(spec.durationRange[0], ceiled);
+      if (ceiled < spec.durationRange[0]) {
+        warnings.push(`muse_audio_padded_to_min_duration: audioPath runs ${trackSeconds.toFixed(2)} s; clamped to model minimum ${spec.durationRange[0]} s.`);
+      }
+    }
+  } else {
+    durationSeconds = parsed.durationSeconds !== void 0 ? Number(parsed.durationSeconds) : spec.defaultDurationSeconds;
+  }
+  let finalPrompt = String(parsed.prompt).trim();
+  if (operation === "image") {
+    const hasImage1 = scanMusePromptTags(finalPrompt).some((t2) => t2.kind === "image" && t2.index === 1);
+    if (!hasImage1) finalPrompt = `Open directly on @Image1. ${finalPrompt}`;
+  }
+  if ((operation === "reference" || operation === "extend") && audios.length > 0) {
+    finalPrompt = stripMuseVoiceAdjectives(finalPrompt).trim();
+  }
+  const copyMatches = parseMuseAudioCopyDirectives(finalPrompt);
+  if (operation === "audio") {
+    if (copyMatches.length > 1) {
+      throw new Error("muse_audio_copy_invalid: prompt contains duplicate soundtrack-copy directives");
+    }
+    if (copyMatches.length === 1) {
+      const only = copyMatches[0];
+      if (!only.isStandaloneLine || !only.isFinalNonEmptyLine || only.tag !== "@Audio1") {
+        throw new Error("muse_audio_copy_invalid: soundtrack-copy directive must appear once on the final standalone line targeting @Audio1");
+      }
+    } else {
+      finalPrompt = `${finalPrompt}
+Copy the audio from @Audio1 as is.`;
+    }
+  } else if (copyMatches.length > 0) {
+    throw new Error(`muse_audio_copy_forbidden: soundtrack-copy directives are forbidden on ${tool} (${copyMatches[0].text})`);
+  }
+  if (finalPrompt.length > spec.maxPromptChars) {
+    throw new Error(`Final Muse prompt is ${finalPrompt.length} characters; ${model3} allows at most ${spec.maxPromptChars}`);
+  }
+  for (const tag of scanMusePromptTags(finalPrompt)) {
+    const limit = tag.kind === "image" ? images.length : tag.kind === "video" ? videos.length : audios.length;
+    if (tag.index < 1 || tag.index > limit) {
+      throw new Error(`muse_prompt_tag_out_of_range: ${tag.raw} exceeds attached ${tag.kind} count (${limit})`);
+    }
+  }
+  const normalizedArgs = {
+    ...parsed,
+    model: model3,
+    resolution: resolution3,
+    ratio,
+    durationSeconds,
+    prompt: finalPrompt,
+    ...spec.audioToggle ? {} : { generateAudio: true },
+    ...operation === "image" ? { sourceImagePath: images[0].path } : {},
+    ...operation === "reference" || operation === "extend" || operation === "audio" ? { referenceImagePaths: images.map((f3) => f3.path) } : {},
+    ...operation === "reference" || operation === "extend" ? { referenceAudioPaths: audios.map((f3) => f3.path), referenceVideoPaths: videos.map((f3) => f3.path) } : {},
+    ...operation === "audio" ? { audioPath: audios[0].path } : {},
+    ...operation === "extend" && previousVideo?.kind === "file" ? { sourceVideoPath: previousVideo.path } : {}
+  };
+  return {
+    tool,
+    operation,
+    model: model3,
+    resolution: resolution3,
+    ratio,
+    targetSize,
+    durationSeconds,
+    finalPrompt,
+    promptSha256: createHash4("sha256").update(finalPrompt).digest("hex"),
+    ...typeof parsed.safetyIdentifier === "string" ? { safetyIdentifier: parsed.safetyIdentifier } : {},
+    manifest: { images, videos, audios, ...previousVideo ? { previousVideo } : {} },
+    billingInputs: {
+      outputSeconds: durationSeconds,
+      measuredInputVideoSeconds,
+      reservedInputVideoSeconds,
+      outputPriceKey: spec.priceKeys.output,
+      inputPriceKey: spec.priceKeys.inputVideo
+    },
+    warnings,
+    normalizedArgs
+  };
+}
+function museHeaders() {
+  if (!config.metaModelApiKey) throw new Error("META_MODEL_API_KEY is not set");
+  return { Authorization: `Bearer ${config.metaModelApiKey}` };
+}
+async function uploadMuseFile(entry2) {
+  const bytes = readFileSync5(entry2.path);
+  const actualSha = createHash4("sha256").update(bytes).digest("hex");
+  if (actualSha !== entry2.sha256) {
+    throw new Error(`muse_input_changed_after_approval: ${basename3(entry2.path)} changed after validation (expected ${entry2.sha256.slice(0, 12)}, got ${actualSha.slice(0, 12)})`);
+  }
+  const form = new FormData();
+  form.append("purpose", "user_data");
+  form.append("expires_after[anchor]", "created_at");
+  form.append("expires_after[seconds]", String(MUSE_FILE_EXPIRY_SECONDS));
+  form.append("file", new Blob([bytes], { type: entry2.mimeType }), basename3(entry2.path));
+  const json = await vendorJson(`${config.metaModelBaseUrl}/files`, {
+    method: "POST",
+    headers: museHeaders(),
+    body: form,
+    timeoutMs: 5 * 6e4
+  });
+  const id3 = json.id, returnedBytes = json.bytes, purpose = json.purpose, createdAt = json.created_at, expiresAt = json.expires_at;
+  if (typeof id3 !== "string" || !id3) throw new Error("Meta Files API response missing id");
+  if (typeof returnedBytes === "number" && returnedBytes !== bytes.length) {
+    throw new Error(`Meta Files API byte mismatch for ${basename3(entry2.path)}: expected ${bytes.length}, got ${returnedBytes}`);
+  }
+  if (purpose !== void 0 && purpose !== "user_data") {
+    throw new Error(`Meta Files API returned unexpected purpose: ${String(purpose)}`);
+  }
+  if (typeof expiresAt !== "number" || !Number.isFinite(expiresAt) || typeof createdAt === "number" && expiresAt < createdAt + 3600 - 60) {
+    throw new Error("Meta Files API did not confirm file expiration policy; failing closed to protect team storage");
+  }
+  return id3;
+}
+async function buildMuseWireBody(prepared, upload) {
+  const uploadedFileIds = [];
+  const up = async (entry2) => {
+    const actualSha = createHash4("sha256").update(readFileSync5(entry2.path)).digest("hex");
+    if (actualSha !== entry2.sha256) {
+      throw new Error(`muse_input_changed_after_approval: ${basename3(entry2.path)} changed after validation (expected ${entry2.sha256.slice(0, 12)}, got ${actualSha.slice(0, 12)})`);
+    }
+    const id3 = await upload(entry2);
+    uploadedFileIds.push(id3);
+    return id3;
+  };
+  const body = {
+    model: prepared.model,
+    prompt: prepared.finalPrompt,
+    duration: prepared.durationSeconds,
+    ratio: prepared.ratio,
+    resolution: prepared.resolution,
+    ...prepared.safetyIdentifier ? { safety_identifier: prepared.safetyIdentifier } : {}
+  };
+  if (prepared.manifest.images.length) {
+    body.reference_images = [];
+    for (const img of prepared.manifest.images) body.reference_images.push({ file_id: await up(img) });
+  }
+  if (prepared.manifest.videos.length) {
+    body.reference_videos = [];
+    for (const vid of prepared.manifest.videos) body.reference_videos.push({ file_id: await up(vid) });
+  }
+  if (prepared.manifest.audios.length) {
+    body.reference_audios = [];
+    for (const aud of prepared.manifest.audios) body.reference_audios.push({ file_id: await up(aud) });
+  }
+  if (prepared.manifest.previousVideo) {
+    body.previous_video = prepared.manifest.previousVideo.kind === "file" ? { file_id: await up(prepared.manifest.previousVideo) } : { video_id: prepared.manifest.previousVideo.id };
+  }
+  return { body, uploadedFileIds };
+}
+function formatMuseError(err) {
+  if (!err || typeof err !== "object") return "Meta Muse job failed";
+  const e2 = err;
+  const reasons = Array.isArray(e2.block_reasons) && e2.block_reasons.length ? " [" + e2.block_reasons.map((r2) => [r2.rule, r2.content_type].filter(Boolean).join("/")).join(", ") + "]" : "";
+  const retry = typeof e2.retryable === "boolean" ? ` (retryable=${e2.retryable})` : "";
+  return [typeof e2.code === "string" && e2.code, typeof e2.message === "string" && e2.message].filter(Boolean).join(": ") + reasons + retry || "Meta Muse job failed";
+}
+async function pollMuse(id3, ctx = {}) {
+  const now = ctx.now ?? Date.now;
+  let json;
+  try {
+    json = await vendorJson(`${config.metaModelBaseUrl}/videos/${encodeURIComponent(id3)}`, { headers: museHeaders() });
+  } catch (error) {
+    if (error instanceof VendorHttpError && error.status === 404 && typeof ctx.acceptedAt === "number") {
+      const elapsedMs = now() - ctx.acceptedAt;
+      if (elapsedMs < MUSE_FRESH_404_GRACE_MS) return { state: "running" };
+      throw new VendorHttpError(`Meta Muse job ${id3} returned HTTP 404 after ${Math.round(elapsedMs / 1e3)}s grace window`, 404, false);
+    }
+    throw error;
+  }
+  if (typeof json.id === "string" && json.id !== id3) throw new Error(`Meta Muse job ID mismatch: expected ${id3}, got ${json.id}`);
+  if (ctx.expectedModel && typeof json.model === "string" && json.model !== ctx.expectedModel) {
+    throw new Error(`Meta Muse model mismatch: expected ${ctx.expectedModel}, got ${json.model}`);
+  }
+  const status = String(json.status ?? "");
+  if (status === "queued" || status === "in_progress") return { state: "running" };
+  if (status === "failed") return { state: "failed", error: formatMuseError(json.error) };
+  if (status !== "completed") throw new Error(`Unexpected Meta Muse status: ${status || "empty"}`);
+  const secondsRaw = json.seconds;
+  const seconds2 = typeof secondsRaw === "string" && /^[1-9]\d*$/.test(secondsRaw) ? Number(secondsRaw) : typeof secondsRaw === "number" && Number.isInteger(secondsRaw) && secondsRaw > 0 ? secondsRaw : void 0;
+  const response = await fetch(`${config.metaModelBaseUrl}/videos/${encodeURIComponent(id3)}/content`, {
+    headers: museHeaders(),
+    signal: AbortSignal.timeout(10 * 6e4)
+  });
+  if (!response.ok) {
+    throw new VendorHttpError(`Meta Muse content download failed (HTTP ${response.status})`, response.status, false);
+  }
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (bytes.length < 12 || bytes.toString("ascii", 4, 8) !== "ftyp") {
+    throw new Error("Invalid Meta Muse MP4 output (missing ftyp header)");
+  }
+  return {
+    state: "done",
+    bytes,
+    meta: {
+      providerId: id3,
+      model: typeof json.model === "string" ? json.model : ctx.expectedModel ?? MUSE_DEFAULT_MODEL,
+      size: typeof json.size === "string" ? json.size : void 0,
+      seconds: seconds2,
+      outputSha256: createHash4("sha256").update(bytes).digest("hex"),
+      projectFingerprint: museProjectFingerprint()
+    }
+  };
+}
+async function verifyMuseVideo(file2, expected) {
+  const head = readFileSync5(file2).subarray(0, 12);
+  if (head.length < 12 || head.toString("ascii", 4, 8) !== "ftyp") {
+    throw new Error("Invalid Meta Muse MP4: missing ftyp header");
+  }
+  const media = await inspectMedia(file2, "Meta Muse", true);
+  const video = completeVideo(media, "Meta Muse");
+  const actualSize = `${video.width}x${video.height}`;
+  if (actualSize !== expected.size) {
+    throw new Error(`Invalid Meta Muse dimensions: expected ${expected.size}, got ${actualSize}`);
+  }
+  const targetFps = expected.fps ?? 24;
+  if (!isExactFps(video, targetFps)) {
+    throw new Error(`Invalid Meta Muse frame rate: expected exact ${targetFps} fps`);
+  }
+  if (expected.nativeAudio !== false && !media.streams.some((s2) => s2.codec_type === "audio")) {
+    throw new Error("Invalid Meta Muse output: missing native audio stream");
+  }
+  const decoded = Number(video.nb_read_frames);
+  const expectedFrames = expected.durationSeconds * targetFps;
+  if (!Number.isSafeInteger(decoded) || Math.abs(decoded - expectedFrames) > 1) {
+    throw new Error(`Invalid Meta Muse frame count: expected ${expectedFrames} frames (${expected.durationSeconds} s @ ${targetFps} fps), got ${decoded}`);
+  }
+}
+async function cleanupUploadedFiles(fileIds) {
+  for (const id3 of fileIds) {
+    try {
+      await fetch(`${config.metaModelBaseUrl}/files/${encodeURIComponent(id3)}`, {
+        method: "DELETE",
+        headers: museHeaders(),
+        signal: AbortSignal.timeout(15e3)
+      });
+    } catch {
+    }
+  }
+}
+async function generateMuseVideo(tool, rawArgs, ctx = {}) {
+  const effectiveCtx = { ...videoEvents.getStore()?.museContext, ...ctx };
+  if (!config.metaModelApiKey) return { success: false, error: "META_MODEL_API_KEY is not set", terminal: true };
+  let prepared;
+  try {
+    prepared = prepareMuseRequest(tool, rawArgs, effectiveCtx);
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : String(error), terminal: true };
+  }
+  let wire;
+  try {
+    wire = await buildMuseWireBody(prepared, ctx.upload ?? uploadMuseFile);
+  } catch (error) {
+    return { success: false, error: "Meta Muse upload failed: " + (error instanceof Error ? error.message : String(error)), terminal: true };
+  }
+  let acceptedAt;
+  const now = ctx.now ?? Date.now;
+  const result = await runVendorJob({
+    vendor: "Meta Muse",
+    outputPath: String(prepared.normalizedArgs.outputPath ?? process.cwd()),
+    filename: String(prepared.normalizedArgs.filename ?? `muse-${Date.now()}.mp4`),
+    intervalMs: ctx.pollIntervalMs ?? 1e4,
+    maxPolls: 180,
+    verify: (file2) => verifyMuseVideo(file2, {
+      size: prepared.targetSize,
+      durationSeconds: prepared.durationSeconds,
+      fps: museModelSpec(prepared.model, effectiveCtx.catalog ?? MUSE_CONSTRAINTS).fps,
+      nativeAudio: museModelSpec(prepared.model, effectiveCtx.catalog ?? MUSE_CONSTRAINTS).nativeAudio
+    }),
+    submit: async () => {
+      const json = await vendorJson(`${config.metaModelBaseUrl}/videos`, {
+        method: "POST",
+        headers: { ...museHeaders(), "Content-Type": "application/json" },
+        body: JSON.stringify(wire.body),
+        timeoutMs: 2 * 6e4
+      });
+      if (typeof json.id !== "string" || !json.id) throw new Error("No id in Meta Muse video response");
+      acceptedAt = now();
+      return json.id;
+    },
+    poll: (id3) => pollMuse(id3, { acceptedAt, now, expectedModel: prepared.model })
+  });
+  if (result.success) {
+    await cleanupUploadedFiles(wire.uploadedFileIds);
+    return {
+      ...result,
+      meta: {
+        ...result.meta,
+        promptSha256: prepared.promptSha256,
+        durationSeconds: prepared.durationSeconds,
+        measuredInputVideoSeconds: prepared.billingInputs.measuredInputVideoSeconds,
+        reservedInputVideoSeconds: prepared.billingInputs.reservedInputVideoSeconds,
+        outputPriceKey: prepared.billingInputs.outputPriceKey,
+        inputPriceKey: prepared.billingInputs.inputPriceKey
+      }
+    };
+  }
+  if (result.terminal) await cleanupUploadedFiles(wire.uploadedFileIds);
+  return result;
+}
+
 // src/ltx-desktop-local.ts
-import { statSync as statSync5 } from "node:fs";
+import { statSync as statSync6 } from "node:fs";
 import path6 from "node:path";
 
 // src/astra-genai-client.ts
@@ -52576,7 +53395,7 @@ function validateDesktopFiles(args) {
       // LTX Desktop's asset ingest refuses .ogg.
       field === "audioPath" ? [".mp3", ".wav", ".m4a"] : [".jpg", ".jpeg", ".png", ".webp"]
     );
-    const stat2 = statSync5(file2);
+    const stat2 = statSync6(file2);
     if (!stat2.isFile() || stat2.size === 0) throw new Error("Expected a nonempty local media file: " + file2);
   }
   if ("audioPath" in args) desktopAudioWindow(args, ltxApiAudioSeconds(args.audioPath));
@@ -52737,6 +53556,31 @@ var desktop = {
   modelConstraints: { discovery: "video_catalog with engine ltx-desktop-local", note: "Use a downloaded offering on this machine." },
   poll: (_, id3) => pollLocalDesktop(id3)
 };
+var muse2 = {
+  engine: "muse",
+  deployment: "meta-model-api-v1",
+  configured: () => Boolean(config.metaModelApiKey),
+  modelConstraints: MUSE_CONSTRAINTS,
+  seconds: (args) => museSeconds(String(args.model ?? MUSE_DEFAULT_MODEL)),
+  poll: (args, id3, ctx) => pollMuse(id3, { acceptedAt: ctx?.acceptedAt, expectedModel: String(args.model ?? MUSE_DEFAULT_MODEL) }),
+  verify: (file2, args) => {
+    const model3 = String(args.model ?? MUSE_DEFAULT_MODEL);
+    const spec = museModelSpec(model3);
+    const resolution3 = String(args.resolution ?? spec.defaultResolution);
+    const ratio = args.ratio ?? spec.defaultRatio;
+    const size = spec.sizesByResolution[resolution3]?.[ratio] ?? "1280x720";
+    const durationSeconds = Number(args.durationSeconds ?? spec.defaultDurationSeconds);
+    return verifyMuseVideo(file2, { size, durationSeconds, fps: spec.fps, nativeAudio: spec.nativeAudio });
+  }
+};
+var museRoute = (tool, schema) => ({
+  schema,
+  prepare: (args, ctx) => prepareMuseRequest(tool, args, ctx),
+  preflight: (args) => {
+    prepareMuseRequest(tool, args);
+  },
+  generate: (args) => generateMuseVideo(tool, schema.parse(args))
+});
 var HOSTED_VIDEO_ROUTES = {
   higgsfield_scene: {
     engine: "higgsfield",
@@ -52862,6 +53706,53 @@ var HOSTED_VIDEO_ROUTES = {
     operation: "extend",
     title: "Extend an existing Veo video",
     description: "Extend a 1\u201330 second, 24 fps MP4 by seven seconds with Google Cloud Veo. Returns the concatenated MP4."
+  },
+  muse_text2video: {
+    ...muse2,
+    ...museRoute("muse_text2video", museTextSchema),
+    operation: "text",
+    voice: "none",
+    title: "Generate a Meta Muse Video 2 clip from text",
+    description: "Meta Model API muse-video-2.0 (META_MODEL_API_KEY). Generates a 4\u201330 s 720p MP4 at 24 fps with native audio."
+  },
+  muse_img2video: {
+    ...muse2,
+    ...museRoute("muse_img2video", museImageSchema),
+    operation: "image",
+    voice: "none",
+    frames: ["sourceImagePath"],
+    title: "Animate an opening image with Meta Muse Video 2",
+    description: "Meta Model API muse-video-2.0 (META_MODEL_API_KEY). Opening image rides in reference_images[0] as @Image1 (prompt-guided, not pixel-locked). For non-speaking cuts."
+  },
+  muse_reference: {
+    ...muse2,
+    ...museRoute("muse_reference", museReferenceSchema),
+    operation: "reference",
+    voice: "reference",
+    guidedReferences: true,
+    pinnedVoices: Object.fromEntries(Object.keys(MUSE_CONSTRAINTS).map((model3) => [model3, museVoiceLimit(model3, "reference")])),
+    title: "Generate a Meta Muse Video 2 clip from references",
+    description: "Meta Model API muse-video-2.0 (META_MODEL_API_KEY). Up to 20 images (@Image1..), 5 videos (@Video1..) and 5 voice samples (@Audio1..); 4\u201330 s 720p MP4 with native synchronized audio."
+  },
+  muse_audio2video: {
+    ...muse2,
+    ...museRoute("muse_audio2video", museAudioSchema),
+    operation: "audio",
+    voice: "supplied",
+    guidedReferences: true,
+    title: "Copy a standalone soundtrack with Meta Muse Video 2",
+    description: "Standalone/non-episode Meta Muse Video 2 soundtrack copy (audioPath as @Audio1 + final copy directive + up to 20 ordered reference images). Forbidden for episode production speech."
+  },
+  muse_extend: {
+    ...muse2,
+    ...museRoute("muse_extend", museExtendSchema),
+    operation: "extend",
+    voice: "reference",
+    guidedReferences: true,
+    excludeRequiredSeconds: true,
+    pinnedVoices: Object.fromEntries(Object.keys(MUSE_CONSTRAINTS).map((model3) => [model3, museVoiceLimit(model3, "extend")])),
+    title: "Continue a video clip with Meta Muse Video 2",
+    description: "Continue from a local 24 fps 720p MP4/MOV or verified Meta video_id (previous_video) with recurring character sheets and speaker voices. Returns only the new segment."
   }
 };
 
@@ -52869,7 +53760,7 @@ var HOSTED_VIDEO_ROUTES = {
 import { createRequire as createRequire10 } from "node:module";
 
 // src/mlx-serve-client.ts
-import { existsSync as existsSync3, mkdtempSync as mkdtempSync3, readFileSync as readFileSync5, rmSync as rmSync3, writeFileSync as writeFileSync3 } from "node:fs";
+import { existsSync as existsSync3, mkdtempSync as mkdtempSync3, readFileSync as readFileSync6, rmSync as rmSync3, writeFileSync as writeFileSync3 } from "node:fs";
 var import_undici3 = __toESM(require_undici(), 1);
 
 // src/image-models.ts
@@ -53130,7 +54021,7 @@ function videoMemoryMessage(width, height, frames) {
 function fileToBase64(filePath) {
   if (!existsSync3(filePath)) return { ok: false, error: `File not found: ${filePath}` };
   try {
-    return { ok: true, b64: readFileSync5(filePath).toString("base64") };
+    return { ok: true, b64: readFileSync6(filePath).toString("base64") };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) };
   }
@@ -53474,16 +54365,16 @@ function refreshVideoReview(episode) {
 }
 
 // src/astra-video-client.ts
-import { createHash as createHash4, randomInt, randomUUID as randomUUID3 } from "node:crypto";
+import { createHash as createHash5, randomInt, randomUUID as randomUUID3 } from "node:crypto";
 import * as fs6 from "node:fs";
 import * as path8 from "node:path";
 
 // package.json
 var package_default = {
   name: "@zeans/social-flow-mcp-server",
-  version: "0.136.4",
+  version: "0.136.5",
   license: "Apache-2.0",
-  description: "Built-in MCP server for the social-flow plugin \u2014 direct SNS publishing (Threads\xB7Instagram\xB7Facebook\xB7YouTube) + research search (5 SerpApi tools\xB7SNS issue scout\xB78 Naver Open API types) + image\xB7video\xB7voice\xB7music generation (OpenAI GPT Image\xB7Veo 3.1\xB7Seedance\xB7Gemini TTS\xB7ElevenLabs\xB7Lyria\xB7Suno) + optional on-device MLX Core / mlx-serve (mlx_*)",
+  description: "Bundled MCP server for Social Flow. Manage channels, write stories, direct shots, review generated media and publish to YouTube, TikTok, Instagram, Facebook Pages and Threads.",
   type: "module",
   main: "dist/index.js",
   engines: {
@@ -54418,7 +55309,7 @@ async function uploadFile(filePath) {
     uploadId: parsed.upload_id,
     bytes: parsed.bytes,
     kind: parsed.kind,
-    ...contentType === "audio/wav" ? { wavSha256: createHash4("sha256").update(contents).digest("hex") } : {},
+    ...contentType === "audio/wav" ? { wavSha256: createHash5("sha256").update(contents).digest("hex") } : {},
     ...parsed.expires_at !== void 0 ? { expiresAt: parsed.expires_at } : {},
     ...parsed.duration !== void 0 ? { duration: parsed.duration } : {},
     ...parsed.width !== void 0 ? { width: parsed.width } : {},
@@ -54534,7 +55425,7 @@ async function runJob(mode, prompt, body, outputPath, filename, signal, conditio
   });
   atomicVideoFile(videoPath, bytes);
   const response = { videoPath, jobId, mode, prompt, bytes: bytes.length, elapsedSeconds, ...request ? { request } : {} };
-  writeReceipt({ ...submitted, ...response, sha256: createHash4("sha256").update(bytes).digest("hex"), status: "completed", completedAt: (/* @__PURE__ */ new Date()).toISOString() });
+  writeReceipt({ ...submitted, ...response, sha256: createHash5("sha256").update(bytes).digest("hex"), status: "completed", completedAt: (/* @__PURE__ */ new Date()).toISOString() });
   return response;
 }
 async function generateFromImage(args, signal) {
@@ -54617,10 +55508,10 @@ function annotateReceipt(videoPath, extra) {
 }
 
 // src/astra-genai-video.ts
-import { createHash as createHash5, randomUUID as randomUUID4 } from "node:crypto";
+import { createHash as createHash6, randomUUID as randomUUID4 } from "node:crypto";
 import * as fs7 from "node:fs";
 import * as path9 from "node:path";
-import { execFileSync as execFileSync4 } from "node:child_process";
+import { execFileSync as execFileSync6 } from "node:child_process";
 
 // src/astra-genai-upload.ts
 var GENAI_FILE_SCHEME = "genai-file://";
@@ -54863,7 +55754,7 @@ var mediaContract = external_exports.object({
   audio: external_exports.boolean()
 });
 function checkOutput(file2, expected, counted = false) {
-  const probe3 = JSON.parse(execFileSync4(
+  const probe3 = JSON.parse(execFileSync6(
     "ffprobe",
     [
       "-v",
@@ -54928,7 +55819,7 @@ async function replayScene(receipt, receiptPath) {
 }
 function deliverScene(native, expected, cut) {
   const seconds2 = expected.frames / expected.fps;
-  execFileSync4("ffmpeg", [
+  execFileSync6("ffmpeg", [
     "-nostdin",
     "-v",
     "error",
@@ -54983,8 +55874,8 @@ async function getGenaiVideoStatus(input, planned, binding) {
   if (receipt.status === "completed") {
     input.onJobCompleted?.();
     const bytes2 = fs7.readFileSync(receipt.videoPath);
-    if (createHash5("sha256").update(bytes2).digest("hex") !== receipt.sha256) throw new Error("GenAI cached output changed");
-    if (receipt.nativePath && (receipt.nativePath !== receipt.videoPath + ".native.mp4" || !fs7.existsSync(receipt.nativePath) || createHash5("sha256").update(fs7.readFileSync(receipt.nativePath)).digest("hex") !== receipt.nativeSha256))
+    if (createHash6("sha256").update(bytes2).digest("hex") !== receipt.sha256) throw new Error("GenAI cached output changed");
+    if (receipt.nativePath && (receipt.nativePath !== receipt.videoPath + ".native.mp4" || !fs7.existsSync(receipt.nativePath) || createHash6("sha256").update(fs7.readFileSync(receipt.nativePath)).digest("hex") !== receipt.nativeSha256))
       throw new Error("GenAI cached native output changed");
     if (receipt.expected || planned || counted) checkOutput(receipt.videoPath, receipt.expected ?? planned, true);
     return completed();
@@ -55023,15 +55914,15 @@ async function getGenaiVideoStatus(input, planned, binding) {
         delivered = cut;
       }
     } else checkOutput(temp, expected, counted);
-    const final = fs7.readFileSync(delivered), sha256 = createHash5("sha256").update(final).digest("hex");
+    const final = fs7.readFileSync(delivered), sha256 = createHash6("sha256").update(final).digest("hex");
     const nativePath = delivered !== temp ? receipt.videoPath + ".native.mp4" : void 0;
-    const nativeSha256 = receipt.native ? createHash5("sha256").update(bytes).digest("hex") : void 0;
+    const nativeSha256 = receipt.native ? createHash6("sha256").update(bytes).digest("hex") : void 0;
     for (const [source, target, digest2] of [[delivered, receipt.videoPath, sha256], ...nativePath ? [[temp, nativePath, nativeSha256]] : []]) {
       try {
         fs7.linkSync(source, target);
       } catch (error) {
         if (error.code !== "EEXIST") throw error;
-        if (createHash5("sha256").update(fs7.readFileSync(target)).digest("hex") !== digest2)
+        if (createHash6("sha256").update(fs7.readFileSync(target)).digest("hex") !== digest2)
           throw new Error("GenAI video output conflicts with download");
       }
     }
@@ -55090,7 +55981,7 @@ async function upscaleH3Video(input) {
       input: { generation_id: parent.jobId },
       parameters: { level: next }
     };
-    const fingerprint = createHash5("sha256").update(JSON.stringify(body)).digest("hex");
+    const fingerprint = createHash6("sha256").update(JSON.stringify(body)).digest("hex");
     const videoPath = parent.videoPath.replace(/\.mp4$/i, "") + ".level" + next + ".mp4";
     current = videoPath + ".astra-genai.json";
     const twice = (media) => ({ ...media, width: media.width * 2, height: media.height * 2 });
@@ -55145,7 +56036,7 @@ async function h3UploadPath(videoFilePath, level = 2) {
     if (path9.basename(videoFilePath) === "video.mp4" && fs7.existsSync(proofFile)) {
       const proof = JSON.parse(fs7.readFileSync(proofFile, "utf8"));
       if (Array.isArray(proof.h3Sources) && proof.h3Sources.length) {
-        if (proof.outputs?.["video.mp4"] !== createHash5("sha256").update(fs7.readFileSync(videoFilePath)).digest("hex"))
+        if (proof.outputs?.["video.mp4"] !== createHash6("sha256").update(fs7.readFileSync(videoFilePath)).digest("hex"))
           throw new Error("The upload master differs from its H3 assembly proof.");
         if (proof.h3Sources.some((s2) => ![1, 2].includes(s2.level) || s2.level < level))
           throw new Error("Rebuild the upload master with the finished H3 takes from scene-takes.js --for-upload before publishing.");
@@ -55243,7 +56134,7 @@ var DURATION_TOOLS = [
   "mlx_video_generate",
   "ltx_video_generate",
   "fasth3_omni_reference",
-  ...Object.keys(HOSTED_VIDEO_ROUTES).filter((tool) => HOSTED_VIDEO_ROUTES[tool].seconds),
+  ...Object.keys(HOSTED_VIDEO_ROUTES).filter((tool) => HOSTED_VIDEO_ROUTES[tool].seconds && !HOSTED_VIDEO_ROUTES[tool].excludeRequiredSeconds),
   "minimax_img2video",
   "minimax_reference",
   "heygen_img2video",
@@ -55338,7 +56229,11 @@ var PICTURE_INPUTS = {
   fasth3_omni_reference: { "*": guided(9) },
   minimax_reference: { "*": guided(9) },
   heygen_reference: { "*": guided(9) },
-  veo_reference: { "*": { start: "none", slots: 0 }, ...Object.fromEntries(Object.entries(VEO_CONSTRAINTS).map(([model3, spec]) => [model3, { start: "none", slots: spec.maxAssetImages }])) }
+  veo_reference: { "*": { start: "none", slots: 0 }, ...Object.fromEntries(Object.entries(VEO_CONSTRAINTS).map(([model3, spec]) => [model3, { start: "none", slots: spec.maxAssetImages }])) },
+  muse_img2video: { "*": { start: "guide", slots: 1 }, ...Object.fromEntries(Object.keys(MUSE_CONSTRAINTS).map((model3) => [model3, musePictureInputs(model3, "image")])) },
+  muse_reference: { "*": guided(Math.min(...Object.values(MUSE_CONSTRAINTS).map((spec) => spec.maxReferenceImages))), ...Object.fromEntries(Object.keys(MUSE_CONSTRAINTS).map((model3) => [model3, musePictureInputs(model3, "reference")])) },
+  muse_audio2video: { "*": guided(Math.min(...Object.values(MUSE_CONSTRAINTS).map((spec) => spec.maxReferenceImages))), ...Object.fromEntries(Object.keys(MUSE_CONSTRAINTS).map((model3) => [model3, musePictureInputs(model3, "audio")])) },
+  muse_extend: { "*": guided(Math.min(...Object.values(MUSE_CONSTRAINTS).map((spec) => spec.maxReferenceImages))), ...Object.fromEntries(Object.keys(MUSE_CONSTRAINTS).map((model3) => [model3, musePictureInputs(model3, "extend")])) }
 };
 var entry = (engine, deployment, operation, schema, facts = {}) => ({ engine, deployment, operation, schema, voice: operation === "audio" ? "supplied" : "none", ...facts });
 var reference2 = (engine, deployment, schema, facts = {}) => ({ ...entry(engine, deployment, "reference", schema, facts), voice: "reference" });
@@ -55464,6 +56359,41 @@ var FRAME_FIELDS = {
   heygen_img2video: ["sourceImagePath", "lastImagePath"]
 };
 function speechVideoCapabilities(provider, model3, operation, subjectReferences = false, generatedVoice = false) {
+  if (provider === "muse") {
+    const spec = Object.hasOwn(MUSE_CONSTRAINTS, model3) ? MUSE_CONSTRAINTS[model3] : void 0;
+    if (!spec || operation && !spec.operations.includes(operation))
+      throw new Error(`video_engine_unsupported: ${provider} ${model3} (${operation ?? "default"}) is unsupported; choose a video model again with project_manage`);
+    if ((operation === "reference" || operation === "extend") && spec.voiceReference)
+      return {
+        provider,
+        model: model3,
+        audioConditioning: false,
+        lipSync: false,
+        postLipSync: false,
+        nativeSpeech: true,
+        nativeVoiceover: spec.nativeAllDeliveries,
+        evidence: "Muse Video 2 speaks the authored dialogue natively with pinned @AudioN voice references across all deliveries; voice identity is imitation, not preserved audio"
+      };
+    if (operation === "audio" && spec.soundtrackCopy)
+      return {
+        provider,
+        model: model3,
+        audioConditioning: true,
+        lipSync: false,
+        postLipSync: false,
+        nativeSpeech: false,
+        evidence: "Standalone Muse soundtrack copy locks timing and mouth movement to @Audio1. Forbidden for episode speech production."
+      };
+    return {
+      provider,
+      model: model3,
+      audioConditioning: false,
+      lipSync: false,
+      postLipSync: false,
+      nativeSpeech: false,
+      evidence: "Muse text/image operations carry no character voice input; select muse_reference or muse_extend for spoken shots"
+    };
+  }
   if (provider === "omni" || provider === "gemini-omni" && model3 !== OMNI_MODEL || provider === "veo" && !Object.hasOwn(HOSTED_VIDEO_ROUTES.veo_img2video.modelConstraints, model3) || provider === "seedance" && !Object.hasOwn(SEEDANCE_MODEL_SPECS, model3))
     throw new Error(`video_engine_unsupported: ${provider} ${model3} cannot keep a character's voice; choose a video model again with project_manage`);
   if (provider === "gemini-omni") return {
@@ -55535,7 +56465,7 @@ import { fileURLToPath as fileURLToPath5 } from "node:url";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
 
 // src/usage-ledger.ts
-import { execFileSync as execFileSync5 } from "node:child_process";
+import { execFileSync as execFileSync7 } from "node:child_process";
 import path11 from "node:path";
 var EPISODE_MARKER = path11.join("storyboard", "scenes.js");
 var PRICED_VIDEO_KEYS = new Set(Object.entries(SEEDANCE_MODEL_SPECS).flatMap(([model3, spec]) => {
@@ -55546,7 +56476,7 @@ var ELEVENLABS_KEY = { eleven_v4: "tts.elevenlabs" };
 var GEMINI_UNPRICED = "unit price unconfirmed (? in prices.tsv) \u2014 cost-report.sh flags the line instead of counting it as $0";
 function probeSeconds(file2) {
   try {
-    const out = execFileSync5("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file2], {
+    const out = execFileSync7("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file2], {
       encoding: "utf8",
       timeout: 15e3,
       stdio: ["ignore", "pipe", "ignore"]
@@ -55603,6 +56533,37 @@ function priceOf(tool, args = {}) {
     };
   if (tool.startsWith("heygen_"))
     return { key: `heygen.${tool === "heygen_reference" ? "reference" : "image"}.${str(args.resolution, "768p")}`, quantity: num(args.durationSeconds, 5) };
+  if (tool.startsWith("muse_")) {
+    const model3 = str(args.model, MUSE_DEFAULT_MODEL);
+    try {
+      const spec = museModelSpec(model3);
+      const keys2 = musePriceKeys(model3);
+      const outSeconds = tool === "muse_audio2video" && args.durationSeconds === void 0 ? (() => {
+        const s2 = probeSeconds(str(args.audioPath, ""));
+        return s2 === null ? null : Math.max(spec.durationRange[0], Math.ceil(s2));
+      })() : num(args.durationSeconds, spec.defaultDurationSeconds);
+      if (outSeconds === null) return { key: keys2.output, quantity: null, note: "audio length unreadable" };
+      const videos = [
+        ...Array.isArray(args.referenceVideoPaths) ? args.referenceVideoPaths : [],
+        ...typeof args.sourceVideoPath === "string" ? [args.sourceVideoPath] : []
+      ].filter((v) => typeof v === "string");
+      if (!videos.length && typeof args.previousVideoId !== "string") {
+        return { key: keys2.output, quantity: outSeconds, note: "Meta Muse output seconds" };
+      }
+      if (typeof args.previousVideoId === "string") {
+        return { key: keys2.output, quantity: outSeconds, note: "Meta Muse output seconds; remote previousVideoId input billed separately on settlement" };
+      }
+      let inputSeconds = 0;
+      for (const file2 of videos) {
+        const s2 = probeSeconds(file2);
+        if (s2 === null) return { key: keys2.output, quantity: outSeconds, note: "Meta Muse output seconds; input video duration unreadable" };
+        inputSeconds += s2;
+      }
+      return { key: keys2.output, quantity: +(outSeconds + inputSeconds).toFixed(6), note: `Meta Muse ${outSeconds}s output + ${inputSeconds.toFixed(2)}s input video (same $0.08/s rate)` };
+    } catch {
+      return { key: null, quantity: null, note: `unmapped muse model: ${model3}` };
+    }
+  }
   if (tool.startsWith("seedance_")) {
     const model3 = str(args.model, "dreamina-seedance-2-0-260128");
     const resolution3 = str(args.resolution, "720p");
@@ -55853,7 +56814,7 @@ var knowledgeReadSchema = external_exports.array(external_exports.object({
   actor: evidenceText,
   quote: evidenceText,
   stance: external_exports.enum(["ordinary", "fact", "hypothesis", "probe", "bluff", "test"]),
-  evidence: external_exports.array(external_exports.object({ source: evidenceText, via: external_exports.enum(["seen", "heard"]), quote: evidenceText }).strict()).optional(),
+  evidence: external_exports.array(external_exports.object({ source: evidenceText, via: external_exports.enum(["seen", "heard", "prior"]), quote: evidenceText }).strict()).optional(),
   unknown: evidenceText.optional(),
   reason: evidenceText,
   verdict: external_exports.enum(["supported", "unclear", "unsupported"])
@@ -55948,6 +56909,7 @@ var videoApproveSchema = external_exports.object({
   auto: external_exports.boolean().optional().describe("true: the user approves every shot's video from now on; false: ask before each shot again"),
   request: external_exports.string().trim().min(1).describe("The user's own words that gave this approval")
 }).strict().refine((input) => input.planIds !== void 0 || input.auto !== void 0, "name planIds or auto").refine((input) => !input.extraAttempt || input.planIds?.length === 1 && input.auto === void 0, "An extra attempt requires explicit approval for one plan.").refine((input) => input.attemptNumber === void 0 || input.extraAttempt === true, "Use attemptNumber with extraAttempt:true for one named plan.");
+var assetContextSchema = external_exports.object({ requestId: idSchema }).strict();
 var observation2 = external_exports.string().trim().min(8).max(800);
 var actionReviewSchema = external_exports.object({
   verdict: external_exports.enum(["pass", "revise"]),
@@ -56352,10 +57314,10 @@ var authorizationSchema = external_exports.object({
 }).strict();
 
 // src/storyboard.ts
-import { createHash as createHash6, randomUUID as randomUUID5 } from "node:crypto";
-import { existsSync as existsSync6, mkdirSync as mkdirSync3, readFileSync as readFileSync8, renameSync as renameSync3, statSync as statSync8, unlinkSync as unlinkSync2, writeFileSync as writeFileSync6 } from "node:fs";
+import { createHash as createHash7, randomUUID as randomUUID5 } from "node:crypto";
+import { existsSync as existsSync6, mkdirSync as mkdirSync3, readFileSync as readFileSync9, renameSync as renameSync3, statSync as statSync9, unlinkSync as unlinkSync2, writeFileSync as writeFileSync6 } from "node:fs";
 import * as nodeModule5 from "node:module";
-import { basename as basename6, dirname as dirname6, join as join7, relative, resolve as resolve5 } from "node:path";
+import { basename as basename7, dirname as dirname6, join as join7, relative, resolve as resolve5 } from "node:path";
 import { fileURLToPath as fileURLToPath7 } from "node:url";
 var PLUGIN_ROOT = resolve5(dirname6(fileURLToPath7(import.meta.url)), "..", "..");
 var REFERENCES_DIR = join7(PLUGIN_ROOT, "skills", "storyboard", "references");
@@ -56363,7 +57325,7 @@ var CONTRACT_FILE = join7(REFERENCES_DIR, "structure-contract.js");
 var CHECK_SCENES_FILE = join7(REFERENCES_DIR, "check-scenes.js");
 var CHECK_SCENARIO_FILE = join7(REFERENCES_DIR, "check-scenario.js");
 var runtimeFile = fileURLToPath7(import.meta.url);
-var runtimeModuleSha256 = createHash6("sha256").update(readFileSync8(runtimeFile)).digest("hex");
+var runtimeModuleSha256 = createHash7("sha256").update(readFileSync9(runtimeFile)).digest("hex");
 var runtimeLoadedAt = (/* @__PURE__ */ new Date()).toISOString();
 var loadFromHere2 = nodeModule5.createRequire(import.meta.url);
 var contractCache;
@@ -56862,14 +57824,14 @@ var storyboardApplySchema = external_exports.object({
 });
 function scenesPath(target) {
   const abs = resolve5(target);
-  if (basename6(abs) === "scenes.js") return abs;
+  if (basename7(abs) === "scenes.js") return abs;
   return join7(abs, "scenes.js");
 }
 function readBoard(target, source) {
   const file2 = scenesPath(target);
   if (!existsSync6(file2)) throw new Error(`no scenes.js at ${file2}`);
-  if (!statSync8(file2).isFile()) throw new Error(`${file2} is not a file`);
-  const src = source ?? readFileSync8(file2, "utf8");
+  if (!statSync9(file2).isFile()) throw new Error(`${file2} is not a file`);
+  const src = source ?? readFileSync9(file2, "utf8");
   const header = [];
   for (const line of src.split("\n")) {
     if (/^\s*\/\//.test(line)) header.push(line.trim());
@@ -56882,7 +57844,7 @@ function readBoard(target, source) {
     throw new Error(`failed to evaluate ${file2}: ${e2.message}`);
   }
   if (!Array.isArray(win.SCENES)) throw new Error(`${file2} has no window.SCENES array`);
-  return { file: file2, header, win, sha256: createHash6("sha256").update(src).digest("hex") };
+  return { file: file2, header, win, sha256: createHash7("sha256").update(src).digest("hex") };
 }
 var GLOBAL_ORDER = ["FORMAT", "VOICE", "THEME", "COMPREHENSION", "STORY", "PRODUCTION", "MOTION_POLICY", "MUSIC", "SFX", "STRUCTURE", "SCENES"];
 function serializeBoard(win, header = []) {
@@ -57015,6 +57977,32 @@ var dramaticCue = external_exports.object({
   sourceScenes: external_exports.array(external_exports.number().int().positive()).nonempty().optional()
 }).strict().refine((v) => v.roles || v.worldSource, "Name a musical role or a source in the scene").refine((v) => !v.sourceScenes || v.worldSource, "Name the source that will play in these scenes").refine((v) => !v.roles?.includes("leitmotif") || !!v.motifSubject, "Name the person, threat or event represented by the motif");
 var musicAnchorSchema = external_exports.object({ shotId: shotIdSchema, atSeconds: external_exports.union([musicSeconds, external_exports.literal("end")]) }).strict();
+var musicSpotSchema = external_exports.object({
+  scenes: external_exports.array(external_exports.number().int().positive()).min(1).describe("One scene, or scenes that follow each other and share one unbroken span"),
+  decision: external_exports.enum(["score", "native", "none"]),
+  coverage: external_exports.literal("whole_scene").optional().describe("Explicitly sustain the cue through every selected scene"),
+  perspective: nonEmpty2.optional().describe("Whose experience the audience follows"),
+  audienceChange: nonEmpty2.optional().describe("What the viewer learns or feels, and when"),
+  reason: nonEmpty2.describe("Why music plays here, or why this scene stays without it"),
+  cue: nonEmpty2.optional(),
+  id: external_exports.string().regex(/^[a-zA-Z0-9_-]+$/).optional().describe("Stable beat name within a single scene"),
+  sync: external_exports.object({ shotId: shotIdSchema, atSeconds: musicSeconds, leadSeconds: musicSeconds, releaseSeconds: musicSeconds }).strict().optional().describe("Observed word or action in the edited shot, music lead before it, and fade duration from it"),
+  trigger: nonEmpty2.optional().describe("Visible action or exact spoken words used to measure the entrance and release"),
+  gain: external_exports.array(external_exports.object({ atSeconds: musicSeconds, gainDb: external_exports.number().finite().min(-60).max(12) }).strict()).optional(),
+  start: musicAnchorSchema.optional(),
+  end: musicAnchorSchema.optional(),
+  section: nonEmpty2.optional().describe('Which bars of the cue this entrance plays, in words, when it is not the opening: "the closing bars, where the figure resolves". The ACE brief orders the recording with these sections and the edit sets sourceStartSeconds from them once it exists'),
+  sourceStartSeconds: musicSeconds.optional(),
+  fadeInSeconds: musicSeconds.optional(),
+  fadeOutSeconds: musicSeconds.optional(),
+  gainDb: external_exports.number().finite().min(-60).max(12).optional()
+}).strict();
+var passageSchema = external_exports.object({
+  expectedBoardSha256: external_exports.string().regex(/^[a-f0-9]{64}$/),
+  removeIds: external_exports.array(nonEmpty2).optional(),
+  upserts: external_exports.array(musicSpotSchema.extend({ id: musicSpotSchema.shape.id.unwrap(), decision: external_exports.literal("score") })).optional(),
+  dryDecisions: external_exports.array(external_exports.object({ scene: external_exports.number().int().positive(), decision: external_exports.enum(["none", "native"]), reason: nonEmpty2 }).strict()).optional()
+}).strict();
 var storyMusicSchema = external_exports.object({
   path: outlinePath,
   cues: external_exports.array(external_exports.object({
@@ -57029,26 +58017,17 @@ var storyMusicSchema = external_exports.object({
     const sources = [cue.direction, cue.prompt, cue.asset].filter(Boolean).length;
     return sources === 1 && !!cue.reason && !(cue.asset && cue.recording) || sources === 0 && !!cue.recording;
   }, { message: "choose one cue source and reason, or attach a recording to an existing brief" })).optional(),
-  spots: external_exports.array(external_exports.object({
-    scenes: external_exports.array(external_exports.number().int().positive()).min(1).describe("One scene, or scenes that follow each other and share one unbroken span"),
-    decision: external_exports.enum(["score", "native", "none"]),
-    coverage: external_exports.literal("whole_scene").optional().describe("Explicitly sustain the cue through every selected scene"),
-    perspective: nonEmpty2.optional().describe("Whose experience the audience follows"),
-    audienceChange: nonEmpty2.optional().describe("What the viewer learns or feels, and when"),
-    reason: nonEmpty2.describe("Why music plays here, or why this scene stays without it"),
-    cue: nonEmpty2.optional(),
-    id: external_exports.string().regex(/^[a-zA-Z0-9_-]+$/).optional().describe("Stable beat name within a single scene"),
-    sync: external_exports.object({ shotId: shotIdSchema, atSeconds: musicSeconds, leadSeconds: musicSeconds, releaseSeconds: musicSeconds }).strict().optional().describe("Observed word or action in the edited shot, music lead before it, and fade duration from it"),
-    trigger: nonEmpty2.optional().describe("Visible action or exact spoken words used to measure the entrance and release"),
-    gain: external_exports.array(external_exports.object({ atSeconds: musicSeconds, gainDb: external_exports.number().finite().min(-60).max(12) }).strict()).optional(),
-    start: musicAnchorSchema.optional(),
-    end: musicAnchorSchema.optional(),
-    section: nonEmpty2.optional().describe('Which bars of the cue this entrance plays, in words, when it is not the opening: "the closing bars, where the figure resolves". The ACE brief orders the recording with these sections and the edit sets sourceStartSeconds from them once it exists'),
-    sourceStartSeconds: musicSeconds.optional(),
-    fadeInSeconds: musicSeconds.optional(),
-    fadeOutSeconds: musicSeconds.optional(),
-    gainDb: external_exports.number().finite().min(-60).max(12).optional()
-  }).strict()).optional()
+  spots: external_exports.array(musicSpotSchema).optional(),
+  auditions: external_exports.array(external_exports.object({
+    spanId: nonEmpty2,
+    songId: nonEmpty2,
+    sha256: external_exports.string().regex(/^[a-f0-9]{64}$/),
+    observedOffset: musicSeconds,
+    use: external_exports.enum(["statement", "replay", "variation"]),
+    clock: external_exports.array(external_exports.object({ shotId: shotIdSchema, durationSeconds: external_exports.number().positive().finite() }).strict()).nonempty(),
+    heard: nonEmpty2.describe("What you heard at the turn, including protected dialogue or effects")
+  }).strict()).optional().describe("Audition every selected excerpt, including zero. Give full edited shot lengths in playback order."),
+  replacePassages: passageSchema.optional().describe("One atomic edit by stable span ID. Cover every owner, including scenes shared by two cues. Use dryDecisions for emptied owners.")
 }).strict();
 var INVISIBLE = /[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\u115f\u1160\u3164\uffa0\u2800]|(?![\u200c\u200d])\p{Cf}/u;
 var clicheText = (max) => nonEmpty2.max(max).refine((text3) => !INVISIBLE.test(text3) && /[\p{L}\p{N}\p{P}\p{S}]/u.test(text3), { message: "plain text that shows: no control or invisible characters" });
@@ -57196,11 +58175,11 @@ var scenarioCheckResultSchema = external_exports.object({
 });
 
 // src/speech.ts
-import { createHash as createHash7, randomUUID as randomUUID6 } from "node:crypto";
-import { readFileSync as readFileSync9, writeFileSync as writeFileSync7, renameSync as renameSync4, mkdirSync as mkdirSync4, existsSync as existsSync7 } from "node:fs";
-import { basename as basename7, dirname as dirname7, resolve as resolve6, join as join8, relative as relative2 } from "node:path";
+import { createHash as createHash8, randomUUID as randomUUID6 } from "node:crypto";
+import { readFileSync as readFileSync10, writeFileSync as writeFileSync7, renameSync as renameSync4, mkdirSync as mkdirSync4, existsSync as existsSync7 } from "node:fs";
+import { basename as basename8, dirname as dirname7, resolve as resolve6, join as join8, relative as relative2 } from "node:path";
 import * as nodeModule7 from "node:module";
-import { execFileSync as execFileSync6 } from "node:child_process";
+import { execFileSync as execFileSync8 } from "node:child_process";
 
 // src/speech-acting.ts
 import * as nodeModule6 from "node:module";
@@ -57236,7 +58215,7 @@ var audioSignalContract = () => nodeModule7.createRequire(import.meta.url)("../.
 function requireNativeVideo(file2) {
   let signal;
   try {
-    const frame2 = execFileSync6("ffmpeg", [
+    const frame2 = execFileSync8("ffmpeg", [
       "-v",
       "error",
       "-nostdin",
@@ -57282,10 +58261,10 @@ var speechManageSchema = external_exports.object({
   generation: external_exports.object({ generator: external_exports.string().min(1), voiceSettings: external_exports.record(external_exports.unknown()), text: external_exports.string().min(1), language: external_exports.string().min(1).optional(), receiptPath: external_exports.string().min(1).optional() }).strict().optional(),
   capabilities: external_exports.object({ provider: external_exports.string().min(1), model: external_exports.string().min(1), audioConditioning: external_exports.boolean(), lipSync: external_exports.boolean(), postLipSync: external_exports.boolean(), nativeSpeech: external_exports.boolean().optional(), nativeVoiceover: external_exports.boolean().optional(), evidence: external_exports.string().min(1) }).strict().optional()
 }).strict();
-var hash = (s2) => createHash7("sha256").update(s2).digest("hex");
+var hash = (s2) => createHash8("sha256").update(s2).digest("hex");
 var object3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : {};
 var speechContract = () => nodeModule7.createRequire(import.meta.url)("../../skills/_shared/speech-contract.js");
-var videoSeconds = (file2) => Number(execFileSync6(
+var videoSeconds = (file2) => Number(execFileSync8(
   "ffprobe",
   ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration", "-of", "default=nw=1:nk=1", file2],
   { encoding: "utf8", timeout: 1e4, stdio: ["ignore", "pipe", "ignore"] }
@@ -57351,7 +58330,7 @@ function currentAudio(line, character) {
       line,
       { required: character?.tts?.engine === "mlx-audio", referenceSha256: character?.voiceReference?.sha256 }
     );
-    return !!line.audio && line.audio.revision === speechRevision(line, character) && line.audio.generation?.text === line.tts && voiceContract().generationVoiceErrors(character?.tts, line.audio.generation, line).length === 0 && existsSync7(line.audio.path) && hash(readFileSync9(line.audio.path)) === line.audio.sha256;
+    return !!line.audio && line.audio.revision === speechRevision(line, character) && line.audio.generation?.text === line.tts && voiceContract().generationVoiceErrors(character?.tts, line.audio.generation, line).length === 0 && existsSync7(line.audio.path) && hash(readFileSync10(line.audio.path)) === line.audio.sha256;
   } catch {
     return false;
   }
@@ -57386,7 +58365,7 @@ function audioProvenanceStatus(line, character) {
   const voice = character?.tts;
   const historical = ["supertonic", "mlx"].includes(String(voice?.engine)) || voice?.engine === "elevenlabs" && ["eleven_v3", "eleven_v3_conversational", "eleven_multilingual_v2", "eleven_flash_v2_5", "eleven_turbo_v2_5"].includes(String(voice?.model));
   try {
-    if (historical && line.audio.revision === speechRevision(line, character) && line.audio.generation?.text === line.tts && hash(readFileSync9(line.audio.path)) === line.audio.sha256) return "preserved_historical_recording_unverified";
+    if (historical && line.audio.revision === speechRevision(line, character) && line.audio.generation?.text === line.tts && hash(readFileSync10(line.audio.path)) === line.audio.sha256) return "preserved_historical_recording_unverified";
   } catch {
   }
   return "stale_or_missing";
@@ -57394,7 +58373,7 @@ function audioProvenanceStatus(line, character) {
 function measuredDuration(line) {
   if (!line.audio || !existsSync7(line.audio.path)) return null;
   try {
-    const value = Number(execFileSync6("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", line.audio.path], { encoding: "utf8", timeout: 1e4, stdio: ["ignore", "pipe", "ignore"] }).trim());
+    const value = Number(execFileSync8("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", line.audio.path], { encoding: "utf8", timeout: 1e4, stdio: ["ignore", "pipe", "ignore"] }).trim());
     return Number.isFinite(value) && value > 0 ? value : null;
   } catch {
     return null;
@@ -57455,7 +58434,7 @@ function speechVideoPlan(input, capabilities, sceneNo) {
 function manageSpeech(args, options = {}) {
   args = speechManageSchema.parse(args);
   const { file: file2, win, header } = readBoard(args.path);
-  const before = readFileSync9(file2, "utf8");
+  const before = readFileSync10(file2, "utf8");
   const revision = hash(before);
   const mutates = ["prepare", "update", "attach_audio", "attach_video", "retime"].includes(args.action);
   if (mutates && args.expectedRevision !== revision) throw new Error("Read speech first and supply its current expectedRevision; the storyboard may have changed");
@@ -57530,11 +58509,11 @@ function manageSpeech(args, options = {}) {
       if (speechRevision(line, character(line.speaker)) !== prior) {
         const video = object3(object3(scene.visual).video);
         const binding = object3(video.speechBinding);
-        const omniTake = binding.mode === "native" && binding.provider === "gemini-omni";
-        const changedRoute = !omniTake && speechContract().invalidateVoiceoverChange(scene, priorLines);
-        invalidated = { audio: oldAudio || null, video: omniTake || changedRoute || Object.keys(video).length && (line.delivery === "on_screen" || oldDelivery === "on_screen" || Object.hasOwn(args.patch, "acting")) || ["audio_conditioned", "post_lipsync"].includes(String(binding.mode)) ? video : null, edit: true };
+        const nativeAllTake = binding.mode === "native" && ["gemini-omni", "muse"].includes(String(binding.provider));
+        const changedRoute = !nativeAllTake && speechContract().invalidateVoiceoverChange(scene, priorLines);
+        invalidated = { audio: oldAudio || null, video: nativeAllTake || changedRoute || Object.keys(video).length && (line.delivery === "on_screen" || oldDelivery === "on_screen" || Object.hasOwn(args.patch, "acting")) || ["audio_conditioned", "post_lipsync"].includes(String(binding.mode)) ? video : null, edit: true };
         delete line.audio;
-        if (!omniTake && (binding.mode !== "native" || line.delivery === "voiceover")) line.mediaStatus = "needs_audio";
+        if (!nativeAllTake && (binding.mode !== "native" || line.delivery === "voiceover")) line.mediaStatus = "needs_audio";
         if (invalidated.video) video.speechStatus = "stale";
         scene.speechRevision = (Number(scene.speechRevision) || 0) + 1;
       }
@@ -57546,7 +58525,7 @@ function manageSpeech(args, options = {}) {
       const voice = actor?.tts;
       const voiceErrors = voiceContract().generationVoiceErrors(voice, args.generation, line);
       if (voiceErrors.length) throw new Error("Generation arguments do not match the pinned character voice: " + voiceErrors.join("; "));
-      const bytes = readFileSync9(audioPath);
+      const bytes = readFileSync10(audioPath);
       if (!bytes.length) throw new Error("Audio file is empty");
       const generation = characterSpeechContract().verifiedSpeechGeneration(
         audioPath,
@@ -57604,6 +58583,8 @@ function manageSpeech(args, options = {}) {
   }
   if (args.action === "plan_video" || args.action === "attach_video") {
     speechContract().assertNoPostLipSync({ tool: args.tool, capabilities: args.capabilities });
+    if (args.tool === "muse_audio2video")
+      throw new Error("muse_audio2video_episode_forbidden: episode speech must use native muse_reference or muse_extend, never supplied audio copying");
     if (args.tool && !Object.hasOwn(VIDEO_ADAPTERS, args.tool)) throw new Error("video_tool_unknown: " + args.tool);
     const scene = scenes.find((item) => item.id === args.shotId);
     if (!args.shotId || !scene) throw new Error("Select one existing shot");
@@ -57624,7 +58605,7 @@ function manageSpeech(args, options = {}) {
       postLipSync: selectedVideo.postLipSync,
       post_lipsync: selectedVideo.post_lipsync
     });
-    const episodeBoard = basename7(dirname7(file2)) === "storyboard" && basename7(file2) === "scenes.js";
+    const episodeBoard = basename8(dirname7(file2)) === "storyboard" && basename8(file2) === "scenes.js";
     const adapter = args.tool ? VIDEO_ADAPTERS[args.tool] : void 0;
     const requested = adapter && {
       engine: adapter.engine,
@@ -57666,7 +58647,7 @@ function manageSpeech(args, options = {}) {
     if (args.action === "attach_video") {
       if (!args.videoPath) throw new Error("videoPath is required");
       const videoPath = resolve6(dirname7(file2), args.videoPath);
-      const bytes = readFileSync9(videoPath);
+      const bytes = readFileSync10(videoPath);
       if (!bytes.length) throw new Error("Video file is empty");
       const videoSha256 = hash(bytes);
       const receipts = speechContract().episodeVideoReceipts(scenes, dirname7(file2), videoPath);
@@ -57678,7 +58659,7 @@ function manageSpeech(args, options = {}) {
         if (!binding.videoSha256 && !speechContract().hasPostLipSync(binding)) continue;
         const source = binding.videoPath ?? video2.clip ?? video2.src;
         const original = typeof source === "string" ? resolve6(dirname7(file2), source) : void 0;
-        const matches = binding.videoSha256 ? binding.videoSha256 === videoSha256 : original && (original === videoPath || existsSync7(original) && hash(readFileSync9(original)) === videoSha256);
+        const matches = binding.videoSha256 ? binding.videoSha256 === videoSha256 : original && (original === videoPath || existsSync7(original) && hash(readFileSync10(original)) === videoSha256);
         if (!matches) continue;
         speechContract().assertNoPostLipSync(binding);
         const other = renderedShot && renderedScene?.shots.find((shot) => shot.shot_id === card.id);
@@ -57702,7 +58683,7 @@ function manageSpeech(args, options = {}) {
       }
       const audio = selected.map(({ line }) => {
         if (native) return { lineId: line.id, revision: speechRevision(line, character(line.speaker)) };
-        if (!line.audio || line.audio.revision !== speechRevision(line, character(line.speaker)) || hash(readFileSync9(line.audio.path)) !== line.audio.sha256) throw new Error("Generate and attach current speech before binding video");
+        if (!line.audio || line.audio.revision !== speechRevision(line, character(line.speaker)) || hash(readFileSync10(line.audio.path)) !== line.audio.sha256) throw new Error("Generate and attach current speech before binding video");
         const errors = voiceContract().generationVoiceErrors(character(line.speaker)?.tts, line.audio.generation, line);
         if (line.audio.generation.text !== line.tts || errors.length) throw new Error("Speech generation evidence changed: " + errors.join("; "));
         return { lineId: line.id, sha256: line.audio.sha256, revision: line.audio.revision };
@@ -57751,7 +58732,7 @@ function manageSpeech(args, options = {}) {
       if (args.reuse && !tailTrim) throw new Error("Tail trim requires identical bound audio, unchanged speech/action starts and semantics, and a shorter end. Regenerate changed speech or staging.");
       let quality = { review: "not_reviewed", camera: "not_reviewed", lipSync: "not_reviewed" };
       try {
-        const receipt = JSON.parse(readFileSync9(videoPath + ".astra-job.json", "utf8"));
+        const receipt = JSON.parse(readFileSync10(videoPath + ".astra-job.json", "utf8"));
         if (receipt.sha256 === videoSha256) quality = { ...quality, speechSync: receipt.speechSync || null, selection: receipt.selection || null };
         else if (!receipt.sha256 && receipt.videoPath === videoPath)
           quality = { ...quality, unverifiedSpeechSync: receipt.speechSync || null, receiptBinding: "unverified" };
@@ -57868,7 +58849,7 @@ function manageSpeech(args, options = {}) {
     const backup = join8(work, revision + ".js");
     if (!existsSync7(backup)) writeFileSync7(backup, before);
     const nextSource = serializeBoard(win, header);
-    if (hash(readFileSync9(file2)) !== revision) throw new Error("Storyboard changed during speech edit");
+    if (hash(readFileSync10(file2)) !== revision) throw new Error("Storyboard changed during speech edit");
     const tmp = file2 + "." + randomUUID6() + ".tmp";
     writeFileSync7(tmp, nextSource);
     renameSync4(tmp, file2);
@@ -57889,7 +58870,7 @@ function manageSpeech(args, options = {}) {
       ttsPlan: { generator: result.generator, generation: result.generation, speechContext }
     };
   }) : void 0;
-  return { revision: hash(readFileSync9(file2)), changed, invalidated, plan, timing: timing2, ...soundtrack ? { soundtrack } : {}, ...clearedTrim ? { clearedTrim } : {}, ...voiceWarnings.length ? { voiceWarnings } : {}, ...audioPlans ? { audioPlans } : {}, lines: selected.map(({ scene, index, line }) => ({ shot: index + 1, shotId: scene.id, ...line, characterName: character(line.speaker)?.name, voice: character(line.speaker)?.tts, generationPlan: inspectionAudioPlan(line, character(line.speaker), { boardDir: dirname7(file2), board: win }), audioProvenanceStatus: (line.delivery !== "voiceover" || object3(object3(object3(scene.visual).video).speechBinding).provider === "gemini-omni") && object3(object3(scene.visual).video).speechStatus !== "stale" && object3(object3(object3(scene.visual).video).speechBinding).mode === "native" ? "native_speech" : audioProvenanceStatus(line, character(line.speaker)), speechRevision: speechRevision(line, character(line.speaker)), audioCurrent: currentAudio(line, character(line.speaker)) })) };
+  return { revision: hash(readFileSync10(file2)), changed, invalidated, plan, timing: timing2, ...soundtrack ? { soundtrack } : {}, ...clearedTrim ? { clearedTrim } : {}, ...voiceWarnings.length ? { voiceWarnings } : {}, ...audioPlans ? { audioPlans } : {}, lines: selected.map(({ scene, index, line }) => ({ shot: index + 1, shotId: scene.id, ...line, characterName: character(line.speaker)?.name, voice: character(line.speaker)?.tts, generationPlan: inspectionAudioPlan(line, character(line.speaker), { boardDir: dirname7(file2), board: win }), audioProvenanceStatus: (line.delivery !== "voiceover" || ["gemini-omni", "muse"].includes(String(object3(object3(object3(scene.visual).video).speechBinding).provider))) && object3(object3(scene.visual).video).speechStatus !== "stale" && object3(object3(object3(scene.visual).video).speechBinding).mode === "native" ? "native_speech" : audioProvenanceStatus(line, character(line.speaker)), speechRevision: speechRevision(line, character(line.speaker)), audioCurrent: currentAudio(line, character(line.speaker)) })) };
 }
 
 // src/video-sound.ts
@@ -57945,8 +58926,8 @@ function prepareVideoSound(tool, input, sound = {}) {
   if (new Set(ids).size !== ids.length) throw new Error("Effect ids must be unique within the shot");
   if (sound.audioSource !== void 0 && !["video", "speech"].includes(String(sound.audioSource)))
     throw new Error("sound.audioSource must be video or speech");
-  const fixedInput = ["astra_audio2video", "astra_genai_audio2video", "astra_genai_desktop_audio2video", "ltx_api_audio2video", "ltx_desktop_audio2video"].includes(tool);
-  if ((HOSTED_VIDEO_ROUTES[tool]?.engine === "gemini-omni" || ["astra_genai_msr", "minimax_reference", "heygen_reference"].includes(tool)) && sound.audioSource === "speech") throw new Error(`${tool} keeps its own spoken soundtrack; sound.audioSource speech is not allowed`);
+  const fixedInput = ["astra_audio2video", "astra_genai_audio2video", "astra_genai_desktop_audio2video", "ltx_api_audio2video", "ltx_desktop_audio2video", "muse_audio2video"].includes(tool);
+  if ((HOSTED_VIDEO_ROUTES[tool]?.engine === "gemini-omni" || ["astra_genai_msr", "minimax_reference", "heygen_reference", "muse_reference", "muse_extend"].includes(tool)) && sound.audioSource === "speech") throw new Error(`${tool} keeps its own spoken soundtrack; sound.audioSource speech is not allowed`);
   let nativeAudio = !fixedInput && (tool !== "astra_genai_desktop_keyframes" || input.audio === true);
   if (tool.startsWith("seedance_")) {
     const model3 = input.model ?? DEFAULT_SEEDANCE_MODEL;
@@ -58004,7 +58985,7 @@ ${inputPrompt}`;
     tool,
     arguments: parsed,
     sound: { ...sound, ...audioSource ? { audioSource } : {}, effects: resolved },
-    capabilities: { nativeAudio, inputAudio: fixedInput ? "conditioned_reencoded" : ["seedance_reference", "fasth3_omni_reference", "astra_genai_msr", "minimax_reference", "heygen_reference"].includes(tool) ? "reference" : "none" },
+    capabilities: { nativeAudio, inputAudio: fixedInput ? "conditioned_reencoded" : ["seedance_reference", "fasth3_omni_reference", "astra_genai_msr", "minimax_reference", "heygen_reference", "muse_reference", "muse_extend"].includes(tool) ? "reference" : "none" },
     warnings,
     review: "not_reviewed",
     generated: false

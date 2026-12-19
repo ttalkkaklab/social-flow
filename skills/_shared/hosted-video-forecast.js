@@ -23,6 +23,26 @@ function forecastHostedVideo({ scene, settings, engine, kind }) {
     return {kind, engine, model, resolution:settings.resolution, durationSeconds:settings.durationSeconds ?? scene.duration,
       tool:adapter.tool, reason:'Local LTX Desktop GPU', priceKey:'video.ltx-desktop-local'};
   }
+  if (engine === 'muse') {
+    const spec = constraints[model];
+    const resolution = settings.resolution || spec?.defaultResolution || '720p';
+    const hasContinuation = Boolean(scene.visual?.video?.continuation || settings.continuation);
+    const hasMotionRefs = Boolean(scene.visual?.video?.motionReferencePaths?.length || settings.motionReferencePaths?.length);
+    const museOp = settings.operation || (hasContinuation ? 'extend' : (speech.length || hasMotionRefs || scene.visual?.frames?.mode === 'reference') ? 'reference' : 'image');
+    if (museOp === 'audio') throw new Error('muse_audio2video_episode_forbidden: episode speech must use native muse_reference or muse_extend');
+    if (!spec || !spec.resolutions.includes(resolution) || !spec.operations.includes(museOp))
+      throw new Error('Unsupported Meta Muse model, resolution or operation');
+    const museAdapter = adapters.find(a => a.engine === 'muse' && a.operation === museOp);
+    if (!museAdapter) throw new Error('Unsupported muse operation: ' + museOp);
+    const grid = Array.from({ length: spec.durationRange[1] - spec.durationRange[0] + 1 }, (_, i) => i + spec.durationRange[0]);
+    const durationSeconds = minimumDuration(settings.durationSeconds ?? scene.duration, { seconds: grid }).requestedSeconds;
+    return {
+      kind, engine, model, resolution, durationSeconds, generateAudio: true, tool: museAdapter.tool,
+      reason: 'Meta Muse Video 2 (native audio; input video billed separately when attached)',
+      priceKey: spec.priceKeys.output,
+      inputPriceKey: spec.priceKeys.inputVideo,
+    };
+  }
   const operation = settings.operation || (scene.visual?.frames?.mode === 'reference' ? 'reference' : dialogue && engine === 'ltx-api' ? 'audio' : 'image');
   const adapter = adapters.find(adapter => adapter.engine === engine && adapter.operation === operation);
   if (!adapter) throw new Error('Unsupported ' + engine + ' operation: ' + operation);
@@ -65,8 +85,8 @@ function hostedSelection(production = {}, scene) {
   const cut = videoSlot(scene);
   const configured = [saved, production.videoModel, ...(production.modelSettings?.overrides || []).map(change => change.video)];
   const relevant = [...configured, cut].some(choice => choice &&
-    (['gemini-omni', 'veo', 'ltx-api', 'ltx-desktop-local', 'higgsfield'].includes(choice.engine) ||
-     Object.hasOwn(adapters.find(a=>a.engine==='higgsfield').modelConstraints,choice.model ?? '') || /^(gemini-omni-|veo-|ltx-2-5-(?:pro|fast)$)/.test(choice.model || ''))) ||
+    (['gemini-omni', 'veo', 'ltx-api', 'ltx-desktop-local', 'higgsfield', 'muse'].includes(choice.engine) ||
+     Object.hasOwn(adapters.find(a=>a.engine==='higgsfield').modelConstraints,choice.model ?? '') || /^(gemini-omni-|veo-|muse-video-|ltx-2-5-(?:pro|fast)$)/.test(choice.model || ''))) ||
     configured.some(choice => choice?.engine === 'seedance');
   if (!relevant) return null;
   return resolveVideoChoice(production, scene, saved).selection;

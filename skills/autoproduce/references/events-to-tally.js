@@ -92,11 +92,13 @@ function main() {
   // Only successful calls with a key and a quantity can be compared. A failed call is kept in
   // the events file on purpose (it may still have been billed), but it is reported separately
   // rather than silently added to what the tally owes.
-  const comparable = events.filter((e) => e.ok && e.key && typeof e.quantity === 'number');
-  const unpriced = events.filter((e) => e.ok && (!e.key || typeof e.quantity !== 'number'));
+  const hasComponents = (e) => Array.isArray(e.components) && e.components.length > 0 && e.components.every((c) => c && c.key && typeof c.quantity === 'number');
+  const comparable = events.filter((e) => e.ok && (hasComponents(e) || (e.key && typeof e.quantity === 'number')));
+  const unpriced = events.filter((e) => e.ok && !hasComponents(e) && (!e.key || typeof e.quantity !== 'number'));
   const failed = events.filter((e) => !e.ok);
 
-  const fromEvents = sumByKey(comparable, (e) => e.key, (e) => e.quantity);
+  const flattened = comparable.flatMap((e) => hasComponents(e) ? e.components : [{ key: e.key, quantity: e.quantity }]);
+  const fromEvents = sumByKey(flattened, (e) => e.key, (e) => e.quantity);
   const fromTally = sumByKey(tally, (r) => r.key, (r) => r.qty);
 
   const keys = Array.from(new Set(Object.keys(fromEvents).concat(Object.keys(fromTally)))).sort();

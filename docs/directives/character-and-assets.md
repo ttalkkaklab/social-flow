@@ -4,11 +4,30 @@
 
 ## Contents
 
+- [Google Flow character registration before any Flow work (user directive, 2026-12-19)](#google-flow-character-registration-before-any-flow-work-user-directive-2026-12-19)
 - [Character sheet voice samples (owner directive, 2026-12-01)](#character-sheet-voice-samples-owner-directive-2026-12-01)
 - [Character sheet clothing (user directive, 2026-11-21)](#character-sheet-clothing-user-directive-2026-11-21)
 - [Props from the real thing (user directive, 2026-11-21)](#props-from-the-real-thing-user-directive-2026-11-21)
 - [Character build across outfits (user directive, 2026-11-29)](#character-build-across-outfits-user-directive-2026-11-29)
 - [Head against body (user directive, 2026-11-21)](#head-against-body-user-directive-2026-11-21)
+
+## Google Flow character registration before any Flow work (user directive, 2026-12-19)
+
+Before any Google Flow work on an episode — including shot image generation (Nano Banana in Flow),
+shot asset uploads, drafts, video generation, batches, or direct Flow editor prompting — register
+every non-`voiceOnly` character in the episode cast inside the bound Flow project first. Follow
+this order without skipping: bind or create the channel's Flow project (`flow_session bind` /
+`create`) → inspect `sheets` (`pendingCharacters`) → upload each character's `face` (and current
+`flow-turnaround.png` when present) with `sync {sheets: true}` → register every required character
+with `character` → confirm `pendingCharacters` is empty before touching any shot image, shot
+`sync`, `draft`, `generate`, `batch`, or editor prompt.
+
+This prerequisite applies across the entire episode cast, even on shots that show no character on
+screen (establishing shots, inserts) or modes that omit sheets from attachments (Frames,
+`openingContains`, `storyImages`). Voice-only cast (`voiceOnly: true`) are exempt. `flow_session`
+enforces this gate on shot `sync`, `draft`, `generate`, and `batch`, and the live driver verifies
+that every required character tile is still present in the bound project before drafting or
+clicking Generate.
 
 ## Character sheet voice samples (owner directive, 2026-12-01)
 

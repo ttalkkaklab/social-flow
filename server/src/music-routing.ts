@@ -1,4 +1,6 @@
-import { requireReadyProject } from './project.js';
+import { createHash } from 'node:crypto';
+import { nonEnglishOutsideQuotes } from './prompt-language.js';
+import { projectMusic, requireReadyProject } from './project.js';
 import * as fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -33,6 +35,10 @@ export const musicContext = (directory: string, assetId: string): Context =>
   (load(selectionHelper) as { readMusicContext(directory: string, assetId: string): Context }).readMusicContext(directory, assetId);
 const idSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/);
 export const musicPlanSchema = z.object({ directory: z.string().min(1), assetId: idSchema, requestId: idSchema,
+  scope:z.enum(['storyboard','standalone','effect']).optional(),
+  confirm:z.object({promptSha256:z.string().regex(/^[a-f0-9]{64}$/),evidenceSha256:z.string().regex(/^[a-f0-9]{64}$/)}).strict().optional(),
+  turns:z.array(z.object({spanId:idSchema,shotId:idSchema,atSeconds:z.number().nonnegative().finite(),
+    action:z.string().trim().min(1),use:z.enum(['statement','replay','variation']).optional()}).strict()).optional(),
   engine: z.string().min(1).optional(), model: z.string().min(1).optional(), tool: z.string().optional(),
   reserveUsd: z.number().finite().nonnegative().optional(), args: z.record(z.unknown()).default({}) }).strict();
 export const musicExecuteSchema = z.object({ directory: z.string().min(1), planId: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
@@ -88,13 +94,62 @@ export function planAceMusic(raw: unknown) {
   const input = musicPlanSchema.parse(raw);
   const directory = fs.realpathSync(input.directory);
   const { prompt: typed, lyrics, seconds } = input.args;
-  // A storyboard cue opens the brief with its roles and recorded musical choices. Typed words add to them.
+  // Only a standalone song or a separate audience effect may use the free-text path.
   const boardFile = path.join(directory, 'storyboard/scenes.js');
   type Brief = { roles?: string[]; prompt: string; recording?: { songId?: string }; effect?: { shotId: string; id: string; sfx: string } };
   const helper = load(spottingHelper) as { cueBrief(board: unknown, name: string): Brief | null; audienceBrief(board: unknown, name: string): Brief | null };
-  const board = fs.existsSync(boardFile) ? (load(boardReader) as { evaluateWindowScript(source: string): unknown }).evaluateWindowScript(fs.readFileSync(boardFile, 'utf8')) : null;
+  const board = fs.existsSync(boardFile) ? (load(boardReader) as { evaluateWindowScript(source: string): { MUSIC?: Record<string,{identity?:{roles?:string[]};direction?:unknown;asset?:string;recording?:unknown}> } }).evaluateWindowScript(fs.readFileSync(boardFile, 'utf8')) : null;
   // A score cue by its name, else a planned audience effect by its sound name or effect id.
-  const cue = board ? helper.cueBrief(board, input.assetId) ?? helper.audienceBrief(board, input.assetId) : null;
+  const blocked = (reason:string, correction:string) => ({...aceMusicRoute,status:'blocked' as const,reason,correction});
+  let episode = directory.split(path.sep).includes('episodes');
+  for (let dir = directory; dir !== path.dirname(dir); dir = path.dirname(dir)) {
+    if (fs.existsSync(path.join(dir,'storyboard/scenes.js'))) { episode = true; break; }
+  }
+  if (episode && input.scope === 'standalone') return blocked('episode_scope','Use storyboard scope inside an episode.');
+  const score = board?.MUSIC?.[input.assetId];
+  const effect = board ? helper.audienceBrief(board,input.assetId) : null;
+  if (score && input.scope === 'effect') return blocked('score_scope','Use storyboard scope for a score.');
+  if (score && effect) return blocked('ambiguous_asset','Give the effect and score different IDs.');
+  if (score || input.scope === 'storyboard' || (episode && !effect)) {
+    if (!score || !Object.hasOwn(board?.MUSIC ?? {},input.assetId) || !score.identity || score.asset)
+      return blocked('unknown_score','Read story_music and select a defined ACE cue.');
+    if (Object.keys(input.args).some(key=>key !== 'seconds') || (seconds !== undefined &&
+        (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds <= 0)))
+      return blocked('edit_direction','Merge requested changes into story_music direction. Review again without a prompt suffix or lyrics.');
+    const root = path.dirname(boardFile);
+    const evidence = load(fileURLToPath(new URL('../../skills/_shared/music-evidence.js',import.meta.url)));
+    const {trace} = evidence.passageEvidence(board,root,projectMusic(root).direction);
+    const uses = trace.passages.filter((p:{cue:string})=>p.cue === input.assetId);
+    if (!uses.length) return blocked('unplaced_score','Spot the passages before composing their music.');
+    if (score.recording) {
+      load(spottingHelper).selectedRecording(score,root);
+      if (uses.some((p:{selection:string})=>p.selection !== 'auditioned'))
+        return blocked('audition_required','Recheck selected bars against each current passage in story_music.');
+      if (uses.some((p:{timing:string})=>p.timing !== 'rendered'))
+        return blocked('render_required','Compare the selected edit against the rendered frame clock before reuse.');
+      return {...aceMusicRoute,status:'reuse' as const,recording:score.recording,assetId:input.assetId};
+    }
+    const roles = score.identity.roles ?? [];
+    if (!score.direction || (roles.includes('stinger') && roles.length !== 1))
+      return blocked('incompatible_direction','Supply musical direction and isolate standalone stingers.');
+    const brief = load(spottingHelper).scorePrompt(board,input.assetId,input.turns ?? []);
+    if (!brief.prompt || nonEnglishOutsideQuotes(brief.prompt))
+      return blocked(brief.problem ?? 'music_brief_language','Write only English musical actions, without dialogue, names or control markup. Check the turn anchors.');
+    const prompt = brief.prompt as string;
+    const promptSha256 = createHash('sha256').update(prompt).digest('hex');
+    const {confirm,...request} = input;
+    const evidenceSha256 = routingHash({version:1,request:{...request,directory},uses,promptSha256});
+    if (confirm && (confirm.evidenceSha256 !== evidenceSha256 || confirm.promptSha256 !== promptSha256))
+      return blocked('stale_review','The request, shot evidence or musical brief changed. Review the new preview.');
+    const review = {evidenceSha256,promptSha256};
+    if (!confirm) return {...aceMusicRoute,status:'preview' as const,assetId:input.assetId,requestId:input.requestId,
+      review,preview:prompt,instructions:'Review against story_music intentTrace. Repeat the same inputs with confirm equal to review immediately before an authorized handoff.'};
+    return {...aceMusicRoute,status:'ready' as const,assetId:input.assetId,requestId:input.requestId,
+      ...review,prompt,...(typeof seconds === 'number' ? {seconds} : {}),
+      instructions:'Check authorization. Send only the reviewed music to connected ACE Music. Reconcile uncertain requests, keep the selected bytes and audition every use.'};
+  }
+  if (!effect && input.scope !== 'standalone') return blocked('scope_required','Use standalone only outside an episode.');
+  const cue = effect;
   const prompt = [cue?.prompt, typeof typed === 'string' ? typed.trim() : ''].filter(Boolean).join(' ');
   if (!prompt) throw new Error('ace_prompt_required: describe the cue and its musical shape, or record its roles and direction with story_music');
   const reuse = cue?.recording ? `This cue already has its selected recording (${cue.recording.songId}). A returning motif plays from it: add a story_music spot that starts at the wanted bars with sourceStartSeconds. Submit this brief only for a new take the user asked for. ` : '';

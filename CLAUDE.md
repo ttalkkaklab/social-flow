@@ -22,6 +22,7 @@ Read the domain directive file for the stage you are working on before making ed
 - **Korean prose style ban** (2026-08-12): avoid report-style stative verbs in docs/comments/prose (`docs/directives/production-and-editing.md#style-ban-report-style-stative-verbs-user-directive-2026-08-12`).
 - **Images containing text** (2026-10-18): always use **GPT Image 2 (`gpt-image-2`)** (`docs/directives/media-routing-and-local-genai.md#directory-model-selection-user-directive-2026-10-16`).
 - **Character build & voices** (2026-11-29, 2026-12-01): preserve build across outfits and generate first sheet voice sample with ElevenLabs `eleven_v4` (`docs/directives/character-and-assets.md`).
+- **Google Flow character registration** (2026-12-19): register every non-`voiceOnly` episode character in the bound Flow project before any Flow image generation, shot sync, draft, video generation, batch, or direct editor work (`docs/directives/character-and-assets.md#google-flow-character-registration-before-any-flow-work-user-directive-2026-12-19`).
 - **New generated boards** (2026-12-13): use shot-video v2 continuous shots up to 14 s (`docs/directives/storyboard-and-shot-video.md#continuous-shots-and-ordered-references-owner-directive-2026-12-13`).
 
 ## Contribution language (user directive, 2026-11-22)

@@ -179,3 +179,10 @@ test('local Ideogram is saved with its catalog model and nothing else', () => {
   assert.throws(() => settings.validateModels({ image: { engine: 'ideogram-local' } }, true), /model is required/);
   assert.throws(() => settings.validateModels({ image: { engine: 'ideogram-local', model: 'ideogram-4.6' } }, true), /Unsupported local Ideogram model/);
 });
+
+test('Meta Muse settings validate model, resolution and operations including extend against video-catalog', () => {
+  assert.doesNotThrow(() => settings.validateModels({ video: { engine: 'muse', model: 'muse-video-2.0', resolution: '720p', operation: 'reference' } }, true));
+  assert.doesNotThrow(() => settings.validateModels({ video: { engine: 'muse', model: 'muse-video-2.0', resolution: '720p', operation: 'extend' } }, true));
+  assert.throws(() => settings.validateModels({ video: { engine: 'muse', model: 'muse-video-2.0', resolution: '1080p' } }, true), /Unsupported Meta Muse resolution/);
+  assert.throws(() => settings.validateModels({ video: { engine: 'muse', model: 'muse-unknown' } }, true), /Unknown Meta Muse model/);
+});
