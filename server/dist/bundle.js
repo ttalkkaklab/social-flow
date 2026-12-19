@@ -171071,6 +171071,15 @@ async function flowSession(raw, drive = runEgo) {
     check2(state.version === 1 && state.jobs && state.assets, "state_invalid");
     const save3 = () => atomicJson(file3, state);
     const jobs = Object.values(state.jobs);
+    const pending2 = jobs.filter(active);
+    const occupied = pending2.some((j) => "spaceId" in input2 && j.source.spaceId === input2.spaceId);
+    const overlaps = (plan3) => pending2.some((j) => {
+      if (j.episode !== episode) return false;
+      const a = j.attempt;
+      if (!a?.shotIds?.length) return !j.source.sceneNo || j.source.sceneNo === plan3.sceneNo;
+      const ids2 = /* @__PURE__ */ new Set([...a.shotIds, ...a.sourceShotIds]);
+      return [...plan3.shotIds, ...plan3.sourceShotIds].some((id5) => ids2.has(id5));
+    });
     const spent = jobs.filter((j) => j.phase !== "draft" && j.phase !== "not_sent").reduce((sum, j) => sum + j.proof.credits, 0);
     if (input2.action === "status") {
       const pendingCharacters = castRequirements(files3, state).filter((c) => !c.registered).map((c) => c.owner);
@@ -171114,7 +171123,7 @@ async function flowSession(raw, drive = runEgo) {
     }
     const call2 = (action2, body = {}) => drive(input2.spaceId, binding.profileId, { ...body, action: action2, binding, stop });
     if (input2.action === "character") {
-      check2(!jobs.some(active), "pending_request");
+      check2(!occupied && !pending2.some((j) => j.episode === episode), "pending_request");
       const sheets = sheetPlan(files3, state);
       check2(input2.manifest === sheets.manifest, "manifest_changed");
       const face2 = sheets.items.find((i2) => i2.sha256 === input2.face && i2.uses.some((u) => u.role === "face" && u.owner === input2.owner));
@@ -171149,7 +171158,7 @@ async function flowSession(raw, drive = runEgo) {
     if (input2.action === "balance") return external_exports.object({ credits: external_exports.number().int().safe().nonnegative() }).strict().parse(await call2("balance"));
     if (input2.action === "inventory") return call2("inventory");
     if (input2.action === "sync" || input2.action === "draft") {
-      check2(!jobs.some(active), "pending_request");
+      check2(!occupied, "pending_request");
       if (input2.action === "sync") {
         check2(!input2.sheets || !input2.sceneNo && !input2.part, "sheet_scope");
         const plan4 = input2.sheets ? sheetPlan(files3, state) : manifest(input2, binding, state);
@@ -171196,6 +171205,7 @@ async function flowSession(raw, drive = runEgo) {
       }
       const plan3 = manifest(input2, binding, state);
       check2(!state.jobs[input2.requestId], "request_id_used");
+      check2(!overlaps(plan3), "pending_request");
       verifyPlan(plan3, input2);
       const requiredCharacters3 = [...new Set(plan3.registrations.filter((r2) => r2.role === "face" && r2.characterName).map((r2) => r2.characterName))];
       const proof = external_exports.object({ credits: external_exports.number().int().nonnegative().safe(), before: external_exports.array(external_exports.union([uuid2, hex])), readback: hex }).strict().parse(await call2("draft", {
@@ -171207,7 +171217,7 @@ async function flowSession(raw, drive = runEgo) {
         ...requiredCharacters3.length ? { requiredCharacters: requiredCharacters3 } : {}
       }));
       const now = Date.now();
-      const attempt = { sceneNo: plan3.sceneNo, part: plan3.part, sourceShotIds: plan3.sourceShotIds, sourceBeatKeys: plan3.sourceBeatKeys };
+      const attempt = { sceneNo: plan3.sceneNo, part: plan3.part, shotIds: plan3.shotIds, sourceShotIds: plan3.sourceShotIds, sourceBeatKeys: plan3.sourceBeatKeys };
       const draft = {
         episode,
         requestId: input2.requestId,
@@ -171238,6 +171248,7 @@ async function flowSession(raw, drive = runEgo) {
     const requiredCharacters2 = input2.action === "generate" ? [...new Set(plan2.registrations.filter((r2) => r2.role === "face" && r2.characterName).map((r2) => r2.characterName))] : [];
     const payload = {
       ...plan2.settings,
+      sharedGrid: true,
       items: plan2.items,
       characters: plan2.characters,
       prompt: plan2.prompt,
@@ -171272,7 +171283,7 @@ async function flowSession(raw, drive = runEgo) {
       return publicJob(job);
     }
     if (input2.action === "generate") {
-      check2(job.phase === "draft" && job.planId === input2.planId && !jobs.some(active), "already_dispatched");
+      check2(job.phase === "draft" && job.planId === input2.planId && !occupied && !overlaps(plan2), "already_dispatched");
       verifyPlan(plan2, job.source);
       check2(Date.now() < job.proof.expiresAt, "approval_expired");
       check2(job.proof.credits <= input2.maxCredits && spent + job.proof.credits <= input2.maxTotalCredits, "budget_exceeded");
@@ -171298,6 +171309,7 @@ async function flowSession(raw, drive = runEgo) {
         job.phase = "not_sent";
         job.reason = response.reason;
       } else if (response.state === "candidate" && response.id && response.promptMatches && (!job.resultId || response.id === job.resultId)) {
+        check2(!jobs.some((other) => other !== job && other.resultId === response.id), "duplicate_result");
         job.resultId = response.id;
         job.phase = "candidate";
         delete job.reason;
@@ -181728,7 +181740,7 @@ TOOLS.push(
   {
     name: "flow_session",
     title: "Manage an explicitly approved Google Flow project and take",
-    description: "Only on explicit authorization for the direct Google Flow route. Use the user-selected Ego Lite profile and one dedicated agent space. Character registration is mandatory first: after bind or create, inspect sheets (requiredCharacters and pendingCharacters), sync each non-voiceOnly episode character face (and current turnaround when present) with sheets:true, and register every required character with character before any Flow image generation, shot sync, draft, video generation, batch, or direct editor work. Shot sync, draft, generate and batch refuse while any episode character is unregistered, even on characterless shots or Frames mode. Inspect sheets locally. Create, bind or replace one project per channel. Check balance. Sync approved pictures. Keep all previz movies local. Only explicitly supplied non-previz footage can use motionApproval with Ingredients and matching duration. Check diff.registrations and sync any missing background or prop sheets before drafting. Repeat diff. Generate one take with confirmDirect, confirmCharge, planId, maxCredits and maxTotalCredits. Or batch approved entries with stable request IDs, manifests and caps. No purchases. Observe, download, status, stop or resume. Never retry an uncertain dispatch. Close only when the user accepts losing the full quote. Use video_status select_take on the returned selectionPlanId after review. Voice samples stay local. For native speech provide approved voiceDirections per speaker and sample hash. Exact voice matching is unavailable. For visible cast use /video (mode: ingredients) with explicit compositionGuide:true approval. The opening guides composition without pinning the first frame. Frames (/animate) disables registered characters. Reserve it for empty-cast shots. Use openingContains only in Frames. Pass reviewedStart and noPreviz:true for staged shots. Verify diff.characters and active materials before charging. Split shots above three visible actors.",
+    description: "Only on explicit authorization for the direct Google Flow route. Use the user-selected Ego Lite profile and one dedicated agent space per concurrent video. Distinct shots can render concurrently within a project. Character registration is mandatory first: after bind or create, inspect sheets (requiredCharacters and pendingCharacters), sync each non-voiceOnly episode character face (and current turnaround when present) with sheets:true, and register every required character with character before any Flow image generation, shot sync, draft, video generation, batch, or direct editor work. Shot sync, draft, generate and batch refuse while any episode character is unregistered, even on characterless shots or Frames mode. Inspect sheets locally. Create, bind or replace one project per channel. Check balance. Sync approved pictures. Keep all previz movies local. Only explicitly supplied non-previz footage can use motionApproval with Ingredients and matching duration. Check diff.registrations and sync any missing background or prop sheets before drafting. Repeat diff. Generate one take with confirmDirect, confirmCharge, planId, maxCredits and maxTotalCredits. Or batch approved entries with stable request IDs, manifests and caps. No purchases. Observe, download, status, stop or resume. Never retry an uncertain dispatch. Close only when the user accepts losing the full quote. Use video_status select_take on the returned selectionPlanId after review. Voice samples stay local. For native speech provide approved voiceDirections per speaker and sample hash. Exact voice matching is unavailable. For visible cast use /video (mode: ingredients) with explicit compositionGuide:true approval. The opening guides composition without pinning the first frame. Frames (/animate) disables registered characters. Reserve it for empty-cast shots. Use openingContains only in Frames. Pass reviewedStart and noPreviz:true for staged shots. Verify diff.characters and active materials before charging. Split shots above three visible actors.",
     inputSchema: zodToJsonSchema(flowToolSchema, { $refStrategy: "none" }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }
   },

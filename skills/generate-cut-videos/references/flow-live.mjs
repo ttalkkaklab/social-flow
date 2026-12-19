@@ -53,7 +53,7 @@ export async function grid(page) {
   }));
   // Flow assigns a title to completed videos. Only the detail view exposes
   // their IDs. A name fingerprint is useful only for comparing grid snapshots.
-  return rows.map(r=>['character','video','failed'].includes(r.type) && r.name?{...r,id:sha((r.type==='video'?'tile/':r.type+'/')+r.name)}:r);
+  return rows.map(r=>r.type==='pending' && !r.id ? {...r,id:sha('pending/')} : ['character','video','failed'].includes(r.type) && r.name?{...r,id:sha((r.type==='video'?'tile/':r.type+'/')+r.name)}:r);
 }
 
 async function verify(page,job) {
@@ -576,12 +576,51 @@ export function insertedTile(before,current) {
   return positions.length===1?positions[0]:-1;
 }
 
+export function sharedCandidates(before,current) {
+  // Old titles are not stable IDs. Refuse missing baselines and extra
+  // occurrences of old titles instead of opening a previous take.
+  const counts=new Map();
+  const pending=sha('pending/');
+  for(const id of before)if(id!==pending)counts.set(id,(counts.get(id)??0)+1);
+  const indices=[];
+  for(const [i,row] of current.entries()) {
+    if(counts.has(row.id))counts.set(row.id,counts.get(row.id)-1);
+    else if(row.type==='video' && row.id && !row.progress)indices.push(i);
+  }
+  return [...counts.values()].some(n=>n!==0)?null:indices;
+}
+
 async function observe(page,job) {
   await verify(page,job);
   const current=await grid(page);
   const index=insertedTile(job.approved.before,current);
   const unknown={state:'unknown'};
-  if(index<0) return unknown;
+  if(index<0) {
+    if(!job.sharedGrid) return unknown;
+    // Concurrent episodes can add inputs and finish in either order. Inspect
+    // only new videos, never assign a result by grid position alone.
+    const candidates=sharedCandidates(job.approved.before,current);
+    if(!candidates) return unknown;
+    let match;
+    for(const i of candidates) {
+      let found;
+      try { found=await inspectTile(page,{...job,action:'observe'},current,i); }
+      catch(error) {
+        if(/^flow_result_(characters|prompt|images)$/.test(error.message))continue;
+        throw error;
+      }
+      if(found.state!=='candidate')continue;
+      if(match) return unknown;
+      match={found,i};
+    }
+    if(!match)return current.some(row=>row.type==='pending'||row.progress)?{state:'processing'}:unknown;
+    return job.action==='download'?inspectTile(page,job,current,match.i):match.found;
+  }
+  return inspectTile(page,job,current,index);
+}
+
+async function inspectTile(page,job,current,index) {
+  const unknown={state:'unknown'};
   const row=current[index];
   if (row.type==='failed')return {state:'unknown',reason:'flow_rejected_check_refund'};
   if (row.type==='pending' || row.progress) return {state:'processing',progress:row.progress};
