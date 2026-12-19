@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { characterPanelRequest, recordCharacterPanel } from '../dist/character-panel.js';
 import { manageCharacter } from '../dist/character-manage.js';
@@ -32,14 +33,16 @@ test('a panel size request keeps the framing and uses the selected image route',
   const current = settings.readSettings(root);
   settings.saveSettings(root, {...current.config.models,image:{engine:'gemini-image',model:'gemini-nano-banana-3'}},
     {expectedRevision:current.revision,request:'Fixture: use Nano Banana for this panel'});
+  assert.equal(characterPanelRequest({...face,imageSize:'8K'}).args.imageSize,'8K');
+  assert.throws(()=>characterPanelRequest({...face,imageSize:'512px'}),/image_size_unsupported/);
   const request = characterPanelRequest({...face,imageSize:'2K'});
   assert.equal(request.args.imageSize,'2K');
   assert.equal(request.args.aspectRatio,'1:1');
-  assert.equal(characterPanelRequest(face).args.imageSize,undefined);
+  assert.equal(characterPanelRequest(face).args.imageSize,'2K');
   const {planImage} = await import('../dist/image-routing.js');
   const input = {directory:root,assetId:'kardum-face',operation:request.operation,requestId:request.requestId,args:request.args};
-  assert.throws(()=>planImage({...input,reserveUsd:0.04}),/image_quote_required/);
-  assert.equal(planImage({...input,reserveUsd:0.12}).quote.outputUsd,0.0504);
+  assert.equal(planImage(input).execution,'host_handoff');
+  assert.equal(planImage({...input,reserveUsd:0.12}).flow.apiFallback.outputUsd,0.0504);
   const {config} = await import('../dist/config.js');
   const old = config.geminiApiKey;
   config.geminiApiKey = 'fixture';
@@ -52,11 +55,18 @@ test('a panel size request keeps the framing and uses the selected image route',
     assert.equal(body.response_format.image_size,'2K');
     assert.equal(body.response_format.aspect_ratio,'2:3');
     assert.equal(body.input[0].data,png.toString('base64'));
-    const data=png.toString('base64');
+    const data=execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s=1664x2496','-frames:v','1','-f','image2pipe','-vcodec','png','-']).toString('base64');
     return Response.json({status:'completed',model:body.model,steps:[{type:'model_output',content:[{type:'image',data}]}]});
   });
   const front=await ROUTES.character_panel({identityPath,view:'front',imageSize:'2K',reserveUsd:0.12});
-  assert.match(front.content[0].text,/1x1 pixels/);
+  assert.equal(post.mock.callCount(),0);
+  const plan = front.structuredContent;
+  assert.equal(plan.requestedSize,'2K');
+  assert.equal(plan.handoff.apiFallback.apiPixels,'1664x2496');
+  const next = {directory:root,planId:plan.id};
+  const {structuredContent:quote} = await ROUTES.image_execute({...next,flowLimit:{reason:'generation_limit',evidence:'Daily limit',reserveUsd:0.12}});
+  const resultApi = await ROUTES.image_execute({...next,apiApproval:{confirmCharge:true,quoteId:quote.quoteId,reference:'Fixture approval'}});
+  assert.equal(resultApi.structuredContent.status,'completed',JSON.stringify(resultApi.content));
   assert.equal(post.mock.callCount(),1);
 });
 

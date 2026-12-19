@@ -9,12 +9,12 @@ import os from 'node:os';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import { buildGeminiImageBody, geminiImageSchema, geminiEditSchema } from './gemini-image.js';
-import { geminiJson } from './gemini-media.js';
 import { mlxImageFamily } from './image-models.js';
 import { ideogramConfigured } from './ideogram-local.js';
 import { assertSelection } from './adapter-parameters.js';
-import { IMAGE_ADAPTERS, parseImageArgs } from './image-registry.js';
+import { imageComposition } from './image-composition.js';
+import { claimApiConsent, checkImageResolution, flowLimitSchema, apiApprovalSchema, quoteFallback, approvedFallback } from './flow-image.js';
+import { IMAGE_ADAPTERS, imageTool, parseImageArgs } from './image-registry.js';
 import { imageQuote, imageUsageUsd } from './image-pricing.js';
 import { imageTransaction, readImageState } from './image-state.js';
 import { atomicJson, canonicalPath, routingHash, withinDirectory } from './routing-files.js';
@@ -31,7 +31,8 @@ export const imagePlanSchema = z.object({ directory: z.string().min(1), assetId:
     engine: z.string().min(1).optional(), model: z.string().min(1).optional(),
     operation: z.enum(['text', 'edit', 'variation']).optional(), tool: z.string().optional(),
     reserveUsd: z.number().finite().nonnegative().optional(), args: z.record(z.unknown()).default({}) }).strict();
-export const imageExecuteSchema = z.object({ directory: z.string().min(1), planId: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
+export const imageExecuteSchema = z.object({ directory: z.string().min(1), planId: z.string().regex(/^[a-f0-9]{64}$/),
+    flowLimit: flowLimitSchema.optional(), apiApproval: apiApprovalSchema.optional() }).strict();
 const authorizationSchema = z.object({ reference: z.string().min(1), maxUsd: z.number().finite().nonnegative(),
     maxConcurrent: z.number().int().min(1).max(16).default(1), maxAttempts: z.number().int().min(1).max(20).default(3),
     openingSpendUsd: z.number().finite().nonnegative().optional() }).strict();
@@ -102,6 +103,42 @@ function bindSelection(tool, input, selection) {
     }
     return args;
 }
+export function imageCall(o) {
+    const { directory, inputs, prompt } = o;
+    const { selection } = imageContext(directory, o.assetId);
+    const adapter = imageComposition(selection);
+    if (inputs.length > adapter.max)
+        throw new Error('image_references_unsupported: ' + selection.engine + ' ' + (selection.model ?? '') + ' takes ' + adapter.max + ' picture(s). ' + o.what + ' uses ' + inputs.length + '.');
+    const edit = inputs.length > 0;
+    const tool = edit ? imageTool(selection.engine, 'edit') : undefined;
+    const imageSize = o.imageSize ?? (o.size ? undefined : selection.imageSize ?? adapter.defaultTier);
+    if (imageSize && !adapter.acceptsTier)
+        throw new Error('image_size_unsupported: use size in pixels for ' + selection.engine);
+    if (selection.engine === 'host' && imageSize && (o.size || imageSize === '512px'))
+        throw new Error('image_size_unsupported: use either size or a supported host tier');
+    const sent = adapter.prepare?.(inputs, o.outDir) ?? inputs;
+    const jobs = readImageState(directory)?.jobs ?? {};
+    let k = 1;
+    const stem = path.join(o.outDir, o.stem);
+    while (fs.existsSync(stem + '-v' + k + '.png') || fs.existsSync(stem + '-v' + k + '.pending.json') || Object.hasOwn(jobs, o.stem + '-v' + k))
+        k++;
+    const requestId = o.stem + '-v' + k, file = path.join(o.outDir, requestId + '.png');
+    const args = { prompt, ...adapter.render({ ...o, inputs: sent, file, imageSize }) };
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    return { requestId, ...(tool ? { tool } : {}), operation: (edit ? 'edit' : 'text'),
+        args, file, inputs: sent, originalInputs: inputs, negativeSent: !!args.negativePrompt };
+}
+// Include the board and shared panel metadata even when the prompt and
+// reference files do not change. A different version needs a fresh quote.
+function targetRevision(directory, outputFile) {
+    const folder = path.dirname(outputFile);
+    const files = [path.join(directory, 'storyboard/scenes.js'), path.join(folder, 'identity.md'), path.join(folder, 'panels.json')];
+    return routingHash(files.map(file => fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null));
+}
+function unresolved(directory, assetId) {
+    return Object.values(readImageState(directory)?.jobs ?? {}).some(job => job.assetId === assetId &&
+        ['submitting', 'submission_unknown'].includes(job.status));
+}
 export function planImage(raw, shot) {
     gate('image_plan');
     const input = imagePlanSchema.parse(raw);
@@ -117,9 +154,14 @@ export function planImage(raw, shot) {
     assertSelection('image', selection, input);
     let tool = input.tool;
     if (!tool)
-        tool = Object.keys(IMAGE_ADAPTERS).find(name => IMAGE_ADAPTERS[name].engine === selection.engine &&
-            IMAGE_ADAPTERS[name].operation === (input.operation === 'variation' ? 'text' : input.operation));
+        tool = imageTool(selection.engine, input.operation);
     let args = { ...input.args }, outputFile;
+    const adapter = imageComposition(selection);
+    if (adapter.acceptsTier && !args.size && args.imageSize === undefined) {
+        const tier = selection.imageSize ?? (args.upscale ? undefined : adapter.defaultTier);
+        if (tier)
+            args.imageSize = tier;
+    }
     const research = context.sheets.map(entry => checkedAssetResearch(entry, context.sheetDirectory)).filter(item => item !== undefined);
     if (research.length) {
         if (typeof args.prompt !== 'string' || !args.prompt.trim())
@@ -128,6 +170,8 @@ export function planImage(raw, shot) {
     }
     const nativeH3 = selection.engine === 'astra-genai-native' && isNativeH3Image(selection.model);
     if (selection.engine === 'host') {
+        if (args.imageSize !== undefined && !['1K', '2K', '4K', '8K'].includes(String(args.imageSize)))
+            throw new Error('image_size_unsupported: select a host tier from 1K, 2K, 4K or 8K');
         if (input.tool)
             throw new Error('image_selection_mismatch: host has no MCP adapter');
         tool = 'host_external';
@@ -165,33 +209,37 @@ export function planImage(raw, shot) {
             throw new Error('image_output_outside_directory');
     }
     const inputs = selection.engine === 'host' ? {} : inputFiles(args, context.directory);
-    if (selection.engine === 'gemini-image')
-        geminiJson(buildGeminiImageBody((tool === 'gemini_image_img2img' ? geminiEditSchema : geminiImageSchema).parse(args)));
+    const flow = adapter.handoff?.(args);
+    if (flow && unresolved(context.directory, input.assetId))
+        throw new Error('image_asset_pending: reconcile the earlier submission first');
     if (selection.engine === 'astra-genai-native')
         buildNativeImageBody(args, tool === 'astra_genai_image_edit');
     if (selection.engine === 'astra-genai')
         buildGenaiImageBody((tool === 'astra_genai_edit' ? genaiImageEditSchema : genaiImageSchema).parse(args));
     if (outputFile && Object.hasOwn(inputs, outputFile))
         throw new Error('image_output_overwrites_input');
-    const quote = imageQuote(selection.engine, selection.model, input.reserveUsd, String(args.imageSize ?? '1K'));
+    const quote = flow ? { reserveUsd: 0, revision: '2026-12-19', basis: 'Google Flow browser handoff. Verify zero credits and remaining daily quota.' }
+        : imageQuote(selection.engine, selection.model, input.reserveUsd);
+    const pendingShot = flow && shot && outputFile ? path.join(path.dirname(outputFile), input.requestId + '.pending.json') : undefined;
     const route = nativeH3 ? nativeImageRoute(selection.model) : undefined;
     const body = { version: 1, directory: context.directory, assetId: input.assetId, requestId: input.requestId,
         tool: tool, args, sourceArgs: input.args, selection, source: context.source, contextRevision: context.revision,
         inputs, ...(research.length ? { research } : {}), ...(selection.engine === 'mlx' && mlxImageFamily(selection.model) === 'h3-image' ? { mlxEndpoint: mlxServeUrl(), mlxSize: h3ImageSize(args) } : {}),
         ...(route ? { gateway: astraGenaiBaseUrl(route) } : {}), ...(route === GENERATIONS_ROUTE ? { gatewayRoute: route } : {}),
-        ...(outputFile ? { outputFile } : {}), quote, execution: selection.engine === 'host' ? 'host_handoff' : 'server' };
+        ...(flow ? { flow, targetRevision: targetRevision(context.directory, outputFile) } : {}), ...(pendingShot ? { pendingShot } : {}),
+        ...(outputFile ? { outputFile } : {}), quote, execution: flow || selection.engine === 'host' ? 'host_handoff' : 'server' };
     const plan = { ...body, id: routingHash(body) };
     atomicJson(path.join(context.directory, '.work/image-routing/plans', plan.id + '.json'), plan);
     return plan;
 }
 /** Do not send base64 source images back into the agent context. */
 export function imagePlanSummary(plan) {
-    const { args, sourceArgs: _source, ...summary } = plan;
-    const handoff = plan.execution === 'host_handoff' && plan.research?.length ? {
+    const { args, sourceArgs: _source, flow: _flow, pendingShot: _pending, ...summary } = plan;
+    const handoff = plan.flow ? { prompt: args.prompt, referenceImages: [args.imagePath, ...(args.refImagePaths ?? [])].filter(Boolean),
+        savePath: plan.outputFile, ...plan.flow } : plan.execution === 'host_handoff' && plan.research?.length ? {
         prompt: args.prompt, researchImages: plan.research.flatMap(item => item.pictures.map(picture => picture.file)),
     } : undefined;
-    const requestedSize = plan.selection.engine === 'gemini-image' ? args.imageSize
-        : plan.execution === 'host_handoff' && typeof args.size === 'string' && /^\d{1,5}x\d{1,5}$/.test(args.size) ? args.size : undefined;
+    const requestedSize = args.imageSize ?? args.size ?? (args.width && args.height ? args.width + 'x' + args.height : undefined);
     return { ...summary, ...(handoff ? { handoff } : {}), ...(requestedSize ? { requestedSize } : {}),
         fields: Object.keys(args), review: 'not_reviewed' };
 }
@@ -238,14 +286,16 @@ function deliverMlxImage(plan) {
 export async function executeImage(raw, dispatch, shot) {
     gate('image_execute');
     const input = imageExecuteSchema.parse(raw);
-    requireReadyProject(input.directory);
+    const { workspace } = requireReadyProject(input.directory);
     const directory = fs.realpathSync(input.directory);
     const plan = JSON.parse(fs.readFileSync(path.join(directory, '.work/image-routing/plans', input.planId + '.json'), 'utf8'));
     const { id, ...body } = plan;
     if (id !== input.planId || routingHash(body) !== id || plan.directory !== directory)
         throw new Error('image_plan_invalid');
-    if (plan.execution === 'host_handoff')
+    if (plan.execution === 'host_handoff' && !plan.flow)
         throw new Error('host_handoff_required: call the selected host tool, never substitute an API');
+    if ((input.flowLimit && input.apiApproval) || (!plan.flow && (input.flowLimit || input.apiApproval)))
+        throw new Error('image_api_approval_scope: quote and approval are separate Google Flow steps');
     gate(plan.tool);
     const priorJobs = readImageState(directory)?.jobs;
     const previous = priorJobs && Object.hasOwn(priorJobs, plan.requestId) ? priorJobs[plan.requestId] : undefined;
@@ -263,22 +313,62 @@ export async function executeImage(raw, dispatch, shot) {
     const context = imageContext(directory, plan.assetId);
     if (context.revision !== plan.contextRevision)
         throw new Error('image_plan_stale: selection or authorization changed');
+    if (plan.selection.engine === 'gemini-image' && !plan.flow)
+        throw new Error('image_plan_stale: replan for Google Flow');
+    if (plan.pendingShot) {
+        const pending = JSON.parse(fs.readFileSync(plan.pendingShot, 'utf8'));
+        if (pending.completed || canonicalPath(pending.request.file) !== plan.outputFile)
+            throw new Error('shot_image_request_mismatch');
+        shot = pending.request;
+    }
     const fresh = planImage({ directory, assetId: plan.assetId, requestId: plan.requestId, tool: plan.tool, args: plan.sourceArgs, reserveUsd: plan.quote.reserveUsd }, shot);
     if (fresh.id !== id)
         throw new Error('image_plan_stale: inputs or contract changed');
-    environment(plan.tool);
-    if (context.authorization === undefined && plan.quote.reserveUsd > 0)
+    let charge = plan.quote, dispatchArgs = plan.args;
+    if (plan.flow) {
+        if (fs.existsSync(plan.outputFile))
+            throw new Error('image_output_exists: inspect the downloaded file before a paid request');
+        if (!input.flowLimit && !input.apiApproval) {
+            const handoff = { status: 'flow_handoff', ...imagePlanSummary(plan) };
+            return { content: [{ type: 'text', text: JSON.stringify(handoff) }], structuredContent: handoff };
+        }
+        if (input.flowLimit) {
+            const quote = quoteFallback(plan, input.flowLimit);
+            return { content: [{ type: 'text', text: JSON.stringify(quote) }], structuredContent: quote };
+        }
+        const approved = approvedFallback(plan, input.apiApproval);
+        charge = approved.charge;
+        dispatchArgs = approved.args;
+    }
+    const dispatchTool = plan.flow && dispatchArgs.upscale ? 'gemini_image_img2img' : plan.tool;
+    environment(dispatchTool);
+    // A confirmed quote authorizes exactly one plan when there is no standing
+    // budget. Existing workspace and episode caps always have priority.
+    const singleApproval = context.authorization === undefined && plan.flow ? input.apiApproval : undefined;
+    if (context.authorization === undefined && charge.reserveUsd > 0 && !singleApproval)
         throw new Error('image_authorization_required: this paid image request needs the episode or workspace image spending authorization before submission.');
-    const auth = context.authorization === undefined && plan.quote.reserveUsd === 0
-        ? { reference: 'local execution', maxUsd: 0, maxConcurrent: 1, maxAttempts: 3, openingSpendUsd: undefined }
+    const auth = context.authorization === undefined
+        ? { reference: singleApproval?.reference ?? 'local execution', maxUsd: charge.reserveUsd, maxConcurrent: 1, maxAttempts: 3, openingSpendUsd: undefined }
         : authorizationSchema.parse(context.authorization);
     imageTransaction(directory, auth.openingSpendUsd, state => {
         if (Object.hasOwn(state.jobs, plan.requestId))
             throw new Error('image_request_pending');
         const jobs = Object.values(state.jobs);
+        if (plan.flow && input.apiApproval) {
+            if (jobs.some(job => job.assetId === plan.assetId && ['submitting', 'submission_unknown'].includes(job.status)))
+                throw new Error('image_asset_pending');
+            if (jobs.some(job => job.apiApproval?.reference === input.apiApproval.reference))
+                throw new Error('image_api_consent_reused');
+            if (targetRevision(directory, plan.outputFile) !== plan.targetRevision ||
+                imageContext(directory, plan.assetId).revision !== plan.contextRevision ||
+                Object.entries(plan.inputs).some(([file, sha]) => readImageMetadata(file).sha256 !== sha) ||
+                (plan.pendingShot && JSON.parse(fs.readFileSync(plan.pendingShot, 'utf8')).completed))
+                throw new Error('image_plan_stale: target changed before dispatch');
+        }
         if (jobs.filter(job => ['submitting', 'submission_unknown'].includes(job.status)).length >= auth.maxConcurrent)
             throw new Error('image_concurrency_limit');
-        if (jobs.reduce((sum, job) => sum + (job.spentUsd ?? job.reserveUsd), state.openingSpendUsd) + plan.quote.reserveUsd > auth.maxUsd + 1e-9)
+        const committed = singleApproval ? 0 : jobs.reduce((sum, job) => sum + (job.spentUsd ?? job.reserveUsd), state.openingSpendUsd);
+        if (committed + charge.reserveUsd > auth.maxUsd + 1e-9)
             throw new Error('image_budget_exceeded');
         if (jobs.filter(job => job.assetId === plan.assetId).length >= auth.maxAttempts)
             throw new Error('image_attempt_limit');
@@ -286,15 +376,18 @@ export async function executeImage(raw, dispatch, shot) {
             throw new Error('image_output_reserved');
         if (plan.outputFile && fs.existsSync(plan.outputFile))
             throw new Error('image_output_exists: choose a new path; do not overwrite prior assets');
-        state.jobs[plan.requestId] = { outputFile: plan.outputFile, planId: id, requestId: plan.requestId, assetId: plan.assetId, tool: plan.tool,
-            status: 'submitting', ownerPid: process.pid, ownerHost: os.hostname(), reserveUsd: plan.quote.reserveUsd, updatedAt: new Date().toISOString() };
+        if (input.apiApproval)
+            claimApiConsent(workspace, plan, input.apiApproval);
+        state.jobs[plan.requestId] = { outputFile: plan.outputFile, planId: id, requestId: plan.requestId, assetId: plan.assetId, tool: dispatchTool,
+            ...(input.apiApproval ? { apiApproval: input.apiApproval } : {}),
+            status: 'submitting', ownerPid: process.pid, ownerHost: os.hostname(), reserveUsd: charge.reserveUsd, updatedAt: new Date().toISOString() };
     });
     const started = Date.now();
     let ok = false, providerCompleted = false;
     try {
         const native = plan.mlxEndpoint ? mlxRenderFile(plan) : undefined;
-        const args = native ? { ...plan.args, outputPath: path.dirname(native), filename: path.basename(native) } : plan.args;
-        const result = await dispatch(plan.tool, args);
+        const args = native ? { ...dispatchArgs, outputPath: path.dirname(native), filename: path.basename(native) } : dispatchArgs;
+        const result = await dispatch(dispatchTool, args);
         if (native && !result.isError) {
             const delivered = deliverMlxImage(plan);
             ok = true;
@@ -328,6 +421,8 @@ export async function executeImage(raw, dispatch, shot) {
             fs.writeFileSync(plan.outputFile, Buffer.from(returned.data, 'base64'), { flag: 'wx' });
         }
         const output = verifyImageFile(plan.outputFile);
+        if (plan.flow)
+            checkImageResolution(dispatchArgs, output, true);
         const response = { ...result, structuredContent: imageExecutionResult(plan, 'completed', receipt, output), content: result.content.filter(item => item.type !== 'image'), imageReceipt: { ...receipt, output, review: 'not_reviewed' } };
         imageTransaction(directory, undefined, state => {
             Object.assign(state.jobs[plan.requestId], { status: 'completed', output, result: response, updatedAt: new Date().toISOString() });
@@ -354,9 +449,9 @@ export async function executeImage(raw, dispatch, shot) {
             structuredContent: { ...imageExecutionResult(plan, status, { usage: job?.usage, requestId: job?.providerId }), error: message } };
     }
     finally {
-        recordUsage(plan.outputFile, { ts: new Date().toISOString(), tool: plan.tool, ok, ms: Date.now() - started,
-            ...priceOf(plan.tool, plan.args), note: 'Image routing receipt is authoritative; price key is a legacy estimate',
-            detail: { requestId: plan.requestId, planId: plan.id, reserveUsd: plan.quote.reserveUsd } });
+        recordUsage(plan.outputFile, { ts: new Date().toISOString(), tool: dispatchTool, ok, ms: Date.now() - started,
+            ...priceOf(dispatchTool, dispatchArgs), note: 'Image routing receipt is authoritative; price key is a legacy estimate',
+            detail: { requestId: plan.requestId, planId: plan.id, reserveUsd: charge.reserveUsd } });
     }
 }
 export async function routeLegacyImage(tool, raw, dispatch) {
@@ -380,6 +475,8 @@ export async function routeLegacyImage(tool, raw, dispatch) {
             dir = parent;
         }
     }
+    if (IMAGE_ADAPTERS[tool].engine === 'gemini-image')
+        throw new Error('image_context_required: Nano Banana uses Google Flow first. Use image_plan with the saved selection.');
     const parsed = parseImageArgs(tool, args);
     inputFiles(parsed, process.cwd());
     return dispatch(tool, parsed);
@@ -387,12 +484,12 @@ export async function routeLegacyImage(tool, raw, dispatch) {
 export function imageStatus(raw) {
     gate('image_status');
     const input = z.object({ directory: z.string().min(1), requestId: idSchema, action: z.enum(['read', 'reconcile', 'refresh']).default('read'),
-        executorStopped: z.boolean().optional(), evidence: z.string().min(1).optional(), spentUsd: z.number().finite().nonnegative().optional() }).strict().parse(raw);
+        retainReservation: z.literal(true).optional(), executorStopped: z.boolean().optional(), evidence: z.string().trim().min(1).optional(), spentUsd: z.number().finite().nonnegative().optional() }).strict().parse(raw);
     const directory = fs.realpathSync(input.directory);
     if (input.action === 'refresh')
         return refreshGenaiImage(directory, input.requestId);
     if (input.action === 'reconcile') {
-        if (!input.evidence || input.spentUsd === undefined)
+        if (!input.evidence || (input.spentUsd === undefined) !== !!input.retainReservation)
             throw new Error('image_reconciliation_requires_billing_evidence');
         imageTransaction(directory, undefined, state => {
             const job = Object.hasOwn(state.jobs, input.requestId) ? state.jobs[input.requestId] : undefined;
@@ -416,9 +513,12 @@ export function imageStatus(raw) {
                         throw new Error('image_executor_still_running');
                 }
             }
+            if (input.retainReservation && (!job.apiApproval || job.providerId || job.spentUsd !== undefined ||
+                job.status === 'failed' || !input.executorStopped))
+                throw new Error('image_reconciliation_requires_stopped_stateless_attempt');
             job.status = 'failed';
             job.spentUsd = input.spentUsd;
-            job.evidence = input.evidence;
+            job.evidence = (input.retainReservation ? 'Unverified charge. Retained reservation. ' : '') + input.evidence;
             job.updatedAt = new Date().toISOString();
         });
     }

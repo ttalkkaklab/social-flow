@@ -1643,6 +1643,13 @@ ROUTES.image_catalog = async args => {
 ROUTES.image_plan = async args => text(JSON.stringify(imagePlanSummary(planImage(args)), null, 2));
 ROUTES.image_execute = args => executeImage(args, dispatchImage);
 ROUTES.image_status = async args => text(JSON.stringify(await imageStatus(args), null, 2));
+function imageHandoff(plan:ReturnType<typeof planImage>) {
+  if (plan.flow) return 'Google Flow via Ego Lite. '+JSON.stringify({directory:plan.directory,planId:plan.id,...plan.flow});
+  const tier = plan.args.imageSize;
+  return 'Use the selected host. For Google Flow use Ego Lite and verify Nano Banana at '+(tier ?? '2K')+
+    (tier === '4K' || tier === '8K' ? ' via a native 2K image and the requested upscale' : '')+
+    '. Check the downloaded original and all reference images.';
+}
 // character_panel plans and runs one sheet panel from the identity, then records it in panels.json.
 ROUTES.character_panel = async args => {
   const input = parseArgs(characterPanelSchema, args);
@@ -1657,11 +1664,11 @@ ROUTES.character_panel = async args => {
     const output = result.structuredContent?.output as {width:number; height:number} | undefined;
     if (output) dimensions.push(`Saved panel: ${output.width}x${output.height} pixels.`);
     recordCharacterPanel(request);
-  } else dimensions.push(`Requested size: ${request.args.size} pixels. Check the actual dimensions before registering the panel.`);
+  } else dimensions.push('Requested size: '+(plan.flow?.imageSize ?? request.args.size)+'. Check the file before registration.',imageHandoff(plan));
   const lines = [`${request.view} panel: ${request.file}`, ...dimensions, 'Inputs, in order:', ...request.inputs.map((file, i) => `  Image ${i + 1}: ${file}`),
     '', 'Prompt:', request.prompt, ...(request.negativePrompt ? ['', 'Negative prompt:', request.negativePrompt] : []), ...(request.warnings.length ? ['', 'Warnings:', ...request.warnings.map((w) => '  ' + w)] : [])];
-  if (plan.execution === 'host_handoff') lines.push('', `host_handoff: generate this picture with the selected host image tool from the inputs above, in order, save it to the panel path, then set panels.${request.view} in panels.json to ${JSON.stringify(request.panel)}.`);
-  return text(lines.join('\n'));
+  if (plan.execution === 'host_handoff') lines.push('', `host_handoff: use the route above with the ordered inputs, save the picture to the panel path, then set panels.${request.view} in panels.json to ${JSON.stringify(request.panel)}.`);
+  return {...text(lines.join('\n')),...(plan.flow ? {structuredContent:imagePlanSummary(plan)} : {})};
 };
 
 // shot_image plans and runs one frame through the image service, then records it on the board.
@@ -1685,8 +1692,9 @@ ROUTES.shot_image = async args => {
   const lines = [r ? storyboard.renderApply(r) : `Pending host request: ${request.requestId}; active frames are unchanged.`, '', `${target} image: ${request.file}`, 'Inputs, in order:',
     ...request.inputs.map((file, i) => `  Image ${i + 1}: ${file}`), '', 'Prompt:', request.prompt];
   if (plan.execution === 'host_handoff' && request.warnings.length) lines.push('', 'Warnings:', ...request.warnings.map(w => `${w.level}: ${w.where}: ${w.what}`));
-  if (plan.execution === 'host_handoff') lines.push('', 'host_handoff: generate this picture with the selected host image tool from the inputs above, in order, and save it to the image path. Then call shot_image with action:"complete", the same path/id/' + (input.guideFrame ? 'guideFrame' : 'frame') + ' and requestId:"' + request.requestId + '"; report the ordered file paths actually attached to the host image call as usedReferenceImages. For Google Flow use Ego Lite, verify Nano Banana at 2K with the board aspect, and inspect the downloaded original against the first guide. Omit prompt and generation options.');
-  return text(lines.join('\n'), r?.findings.some((f) => f.level === 'bad') ?? false);
+  if (plan.execution === 'host_handoff') lines.push('',imageHandoff(plan), 'host_handoff: use the route above with the inputs in order and save to the image path. Then call shot_image with action:"complete", the same path/id/' + (input.guideFrame ? 'guideFrame' : 'frame') + ' and requestId:"' + request.requestId + '"; report the ordered file paths actually attached to the host image call as usedReferenceImages. Inspect the download against the first guide. Omit prompt and generation options.');
+  return {...text(lines.join('\n'), r?.findings.some((f) => f.level === 'bad') ?? false),
+    ...(plan.flow ? {structuredContent:imagePlanSummary(plan)} : {})};
 };
 
 // Music adapters cannot bypass saved selection or reservations in a configured workspace.

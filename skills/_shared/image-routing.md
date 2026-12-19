@@ -13,6 +13,8 @@ No automatic model substitution, generation retry or subjective review gate exis
 
 - `image-models.ts`: GPT aliases, retirement dates and token rates; MLX family capabilities.
 - `image-registry.ts`: adapter/schema bindings, strict arguments, input image contracts.
+- `image-composition.ts` translates shot and panel framing into the selected adapter's inputs.
+- `flow-image.ts` prepares Google Flow instructions and binds a separate API quote to one plan.
 - `image-selection.js`: snapshot/workspace choice and explicit scoped overrides.
 - `image-routing.ts`: plan, revalidation, environment checks, dispatch and output receipt.
 - `image-state.ts`: cross-process budget/concurrency/attempt reservations and recovery.
@@ -61,17 +63,63 @@ from file resolution. Do not switch providers or order an upscale on this basis.
 
 ## Gemini images
 
-Where direct Google calls are allowed, use `image_catalog {engine:"gemini-image"}`.
-Its `gemini` map covers Nano Banana 3, 2.1, 2, 2 Lite and Pro. Check `GEMINI_API_KEY` or
-`GOOGLE_API_KEY` in the MCP server. Use `image_plan` with `operation:"text"` for a prompt
-or `operation:"edit"` for `imagePath` followed by ordered `refImagePaths`. Supply a total
-`reserveUsd` including inputs and thinking. A storyboard call uses the nearest supported
-aspect ratio. An explicit plan rejects unsupported ratios and sizes.
+Every Nano Banana selection starts in Google Flow through Ego Lite. This includes
+existing `gemini-image` snapshots, the image adapters with `imageContext`, panels,
+props and storyboard edits. A browser handoff has no API reservation. The presence
+of a Gemini key or a project budget never selects the paid route.
+
+1. Read `image_catalog {engine:"gemini-image"}`. Save the desired model and optional
+   `models.image.imageSize`. For example, select `gemini-nano-banana-3` and `4K`.
+   A per-request `imageSize` on `shot_image`, `character_panel` or in `image_plan.args`
+   overrides the saved tier. Nano Banana 3 defaults to 2K. For engines with pixel
+   controls, use `size` on shots and panels and the native size fields on direct plans.
+   A Gemini pixel request must match a documented tier for the aspect ratio.
+2. Use `shot_image` for boards, `character_panel` for panels and `image_plan` for
+   other assets. For an edit, list `imagePath` before the ordered `refImagePaths`.
+   Keep the returned directory, plan ID, reference order and output path.
+3. Before any episode work in Flow, [register the cast and check the sheets](../../docs/shot-production.md#google-flow).
+   Use the signed-in profile and bound project. Verify the exact model, aspect,
+   references, one output and zero credits in the editor. For Nano Banana 3 at
+   4K or 8K, create a native 2K original and choose the requested upscale on download.
+   Preserve the original. Inspect the actual pixels before registering the result.
+   Do not silently change model, path or resolution.
+4. If Flow reports a daily limit, use `image_execute` with the original `directory`
+   and `planId` plus `flowLimit` alone. Set `reason` to `generation_limit` or
+   `upscale_limit`, copy the observed message into `evidence` and supply a proposed
+   `reserveUsd` covering output, references, text and thinking. A confirmed missing
+   feature uses `unsupported_feature`. Login failures, transport errors and unknown
+   submission states require investigation. Never treat them as a quota.
+5. Show the user the reason, model, operation, tier, count, USD output cost and
+   reservation. Explain that input and thinking add cost and Flow allowances do
+   not apply. Offer to wait or pay. If several images remain, show the total and
+   get consent for the exact set. Keep one quote per plan. When an upscale limit follows a successful generation,
+   pass the downloaded native file in `flowLimit.upscaleSource` inside the plan
+   directory. Check the returned source hash and `operation:"upscale"`. A model
+   without a compatible API upscale must wait or be changed by explicit request.
+6. Wait for explicit consent. Verify the API key with `capability_status`. Repeat
+   `image_execute` with the same directory and plan ID and only
+   `apiApproval:{quoteId,confirmCharge:true,reference}` from that consent. Quotes
+   expire after 15 minutes. Use a consent reference unique across the entire project. An existing
+   budget still applies. Without a standing budget, the approval covers only this plan.
+   On refusal or no reply, leave the handoff pending. On completion inspect the file,
+   then use the original panel registration or `shot_image` completion instructions.
 
 A completed synchronous image response can omit the provider ID. Keep the local
 `requestId`, usage and verified output. A null `providerId` on a completed plan
 does not call for a retry. Report any Gemini HTTP 429 and check `image_status`
-before considering another paid request.
+before considering another paid request. An unresolved paid request blocks new
+requests for the same asset, including a new output version. Use `image_status`
+with `action:"reconcile"` after confirming the terminal result and spend. If a
+stateless Gemini call lost its reply and has no remote ID, first verify the
+executor stopped and investigate the provider. With explicit operator consent
+and evidence, `executorStopped:true` and `retainReservation:true` keep the full
+reservation in the budget without claiming it was charged. Never use that option
+for an active provider job. Reconcile the actual bill when it becomes available.
+
+The server returns a planning minimum in USD. It allows one input token per
+prompt byte, 1,120 per reference and 512 reasoning tokens on top of the model's
+published output charge. These are application budgeting assumptions. Actual
+provider usage varies. Raise the reservation when the planned input warrants it.
 
 Nano Banana 3 supports `background:"transparent"` and an optional single-image upscale.
 For upscale use `upscale:true` with `imageSize` set to `2K`, `4K` or `8K`. Omit prompt,
@@ -138,11 +186,12 @@ Reuse the actual user/standing spending instruction. Episodes record it in
 }
 ```
 
-Settings and catalog inspection are not spending permission. No new approval is needed
-when the existing authorization covers the work. Legacy video approval is not silently
+Settings and catalog inspection do not authorize spending. A Nano Banana fallback
+always needs explicit consent after the quote. Other routes can reuse an existing
+authorization within its scope. Legacy video approval is not silently
 reinterpreted as an image budget. If old image events/tallies exist, reconcile their
 cost into `openingSpendUsd` before the first managed call; do not set it to zero merely
-to pass the gate. Standalone calls outside configured production remain compatible
+to pass the gate. Standalone calls outside configured production, except Gemini images, remain compatible
 but have no workspace budget protection.
 
 Transactions reserve cost and concurrency before dispatch, including ambiguous calls.

@@ -57,7 +57,8 @@ episode work, continue to that skill after setup without asking for the same cho
    For native episode speech save `models.speech:{engine:"none"}`. Leave existing episode snapshots intact.
    When the user chooses LTX on the machine running the plugin, call `video_catalog {engine:"ltx-desktop-local"}`.
    Offer its downloaded models and resolutions. Save `models.video.engine:"ltx-desktop-local"` and the selected model ID and resolution.
-   Where direct Google calls are allowed, offer Nano Banana images from `image_catalog {engine:"gemini-image"}` and Omni 1.2 Flash from `video_catalog {engine:"gemini-omni"}`. Check `GEMINI_API_KEY` or `GOOGLE_API_KEY`. Omni needs native speech and cannot take pinned voice samples. Keep the speech engine at `none`.
+   Offer Nano Banana from `image_catalog {engine:"gemini-image"}` with a supported `imageSize`. [Use Google Flow first](../_shared/image-routing.md#gemini-images) via Ego Lite. A Gemini key is optional until the user approves a quoted API fallback.
+   For direct Omni 1.2 Flash video check `video_catalog {engine:"gemini-omni"}` and `GEMINI_API_KEY` or `GOOGLE_API_KEY`. Omni needs native speech and cannot take pinned voice samples. Keep the speech engine at `none`.
    For hosted video, show the LTX API and Google Cloud Veo choices from `video_catalog`. For dialogue or narration, verify native soundtrack support for the chosen operation. List only the operations and resolutions the chosen model accepts. [Setup and model IDs](../_shared/video-routing.md#ltx-and-google-cloud-veo).
 
 4. Ask for the missing **visual style**, **video ratio**, and **output format** — asked
