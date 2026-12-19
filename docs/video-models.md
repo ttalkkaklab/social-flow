@@ -35,6 +35,7 @@ operation and the plugin does not expose it; "—" means the vendor does not off
 | [`heygen`](#heygen) | vendor only | `heygen_img2video` | other HeyGen products, vendor only | `heygen_reference` | — |
 | [`gemini-omni`](research/2026-12-13-gemini-media/README.md#video-request-and-recovery) | `gemini_omni_text2video` (channel assets) | `gemini_omni_img2video` | — | `gemini_omni_reference` | edit, extend and video references vendor only |
 | [`veo`](#google-cloud-vertex-ai-veo) | `veo_text2video` | `veo_img2video` | — | `veo_reference` | `veo_extend` |
+| [`muse`](blueprints/010-muse-video-2/blueprint.md) | `muse_text2video` | `muse_img2video` | `muse_audio2video` (standalone/channel assets only) | `muse_reference` | `muse_extend` |
 | [`astra`](#legacy-astra-self-hosted-ltx-server) (legacy) | `astra_text2video` | `astra_img2video` | `astra_audio2video` | `astra_ic_lora` (one ingredients sheet) | `astra_keyframe_video`, `astra_ic_lora`, `astra_video_retake` |
 
 `mlx_video_generate` is a deprecated alias of `ltx_video_generate`.
@@ -55,6 +56,7 @@ field that ties a picture or a voice to a person; the prompt text does it.
 | `fasth3_omni_reference` | 9 | 3 | 3 | 12 | position in `ref_images` | prompt | 3 | 2–15 s per clip, 15 s per type (plugin) | server accepts both; plugin sends no frames | `<Picture N>`, `<Video N>`, `<Audio N>`; video soundtracks take audio numbers first |
 | `gemini_omni_reference` | 6 | 0 | 0 | 6 | prompt and image order | generated from prompt | generated voice only | — | opening guide counts toward six | `Image N` |
 | `veo_reference` | 3 asset images of one subject, or 1 style image | 0 | 0 | 3 | one subject per request | none: the model voices from the prompt | model-generated voice only | — | no | none (prose) |
+| `muse_reference` / `muse_extend` | 20 (recommended ≤ 10 distinct subjects) | 5 (≤ 30 s combined with `previous_video`) | 5 | 30 | prompt compact tags (`@ImageN`) | prompt (`@AudioN`) | 5 | 10–12 s recommended (model uses first 30 s) | opening guide counts toward 20 (prompt-guided, not pixel-locked) | `@ImageN`, `@VideoN`, `@AudioN`; `the previous video` for `previous_video` |
 | `astra_ic_lora` ingredients (legacy) | 1 sheet | — | 0 | 1 | one composite sheet | none | — | — | plugin sends none | none |
 | Desktop Ingredients IC-LoRA | 1–10 (vendor only) | — | — | — | reference sheet | none | — | — | — | `Reference sheet: … Generated video: …` |
 

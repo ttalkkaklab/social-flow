@@ -150,6 +150,7 @@ export function isAutoAvailable(name: string, env: EnvMap = process.env): boolea
   if (name.startsWith('ltx_desktop_')) return hasLtxDesktopKey(env);
   if (name.startsWith('minimax_')) return hasEnv(env, 'MINIMAX_API_KEY');
   if (name.startsWith('heygen_')) return hasEnv(env, 'HEYGEN_API_KEY');
+  if (name.startsWith('muse_')) return hasEnv(env, 'META_MODEL_API_KEY');
   if (name === 'higgsfield_scene') return hasAstraGenaiLaneKey('base', env);
   if (name.startsWith('astra_genai_desktop_')) return hasAstraGenaiLaneKey('desktop', env);
   if (name === 'astra_genai_image_generate' || name === 'astra_genai_image_edit' || name === 'astra_genai_text2img' || name === 'astra_genai_edit') {

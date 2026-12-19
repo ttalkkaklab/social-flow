@@ -50,9 +50,9 @@ export function prepareVideoSound(tool: string, input: Record<string, unknown>, 
   if (new Set(ids).size !== ids.length) throw new Error('Effect ids must be unique within the shot');
   if (sound.audioSource !== undefined && !['video', 'speech'].includes(String(sound.audioSource)))
     throw new Error('sound.audioSource must be video or speech');
-  const fixedInput = ['astra_audio2video', 'astra_genai_audio2video', 'astra_genai_desktop_audio2video', 'ltx_api_audio2video', 'ltx_desktop_audio2video'].includes(tool);
+  const fixedInput = ['astra_audio2video', 'astra_genai_audio2video', 'astra_genai_desktop_audio2video', 'ltx_api_audio2video', 'ltx_desktop_audio2video', 'muse_audio2video'].includes(tool);
   // MSR dialogue lives only in MSR's own soundtrack; a TTS speech lane would replace it.
-  if ((HOSTED_VIDEO_ROUTES[tool]?.engine === 'gemini-omni' || ['astra_genai_msr', 'minimax_reference', 'heygen_reference'].includes(tool)) && sound.audioSource === 'speech') throw new Error(`${tool} keeps its own spoken soundtrack; sound.audioSource speech is not allowed`);
+  if ((HOSTED_VIDEO_ROUTES[tool]?.engine === 'gemini-omni' || ['astra_genai_msr', 'minimax_reference', 'heygen_reference', 'muse_reference', 'muse_extend'].includes(tool)) && sound.audioSource === 'speech') throw new Error(`${tool} keeps its own spoken soundtrack; sound.audioSource speech is not allowed`);
   let nativeAudio = !fixedInput && (tool !== 'astra_genai_desktop_keyframes' || input.audio === true);
   if (tool.startsWith('seedance_')) {
     const model = input.model ?? seedance.DEFAULT_SEEDANCE_MODEL;
@@ -108,6 +108,6 @@ export function prepareVideoSound(tool: string, input: Record<string, unknown>, 
     warnings.push('Audience effects need an asset and an observed shot-relative atSeconds before assembly.');
   if (native.length) warnings.push('Native audio is a mixed soundtrack. Do not overlay a second dialogue track; inspect missing or unwanted effects before acceptance.');
   return { tool, arguments: parsed, sound: { ...sound, ...(audioSource ? { audioSource } : {}), effects: resolved },
-    capabilities: { nativeAudio, inputAudio: fixedInput ? 'conditioned_reencoded' : ['seedance_reference', 'fasth3_omni_reference', 'astra_genai_msr', 'minimax_reference', 'heygen_reference'].includes(tool) ? 'reference' : 'none' },
+    capabilities: { nativeAudio, inputAudio: fixedInput ? 'conditioned_reencoded' : ['seedance_reference', 'fasth3_omni_reference', 'astra_genai_msr', 'minimax_reference', 'heygen_reference', 'muse_reference', 'muse_extend'].includes(tool) ? 'reference' : 'none' },
     warnings, review: 'not_reviewed', generated: false };
 }

@@ -70,11 +70,13 @@ export const config = {
   openaiApiKey: process.env.OPENAI_API_KEY || '',
   /** BytePlus ModelArk API key (required by the seedance_* video generation tools) — https://ai.byteplus.com/ark/region:ap-southeast-1/apikey */
   arkApiKey: process.env.ARK_API_KEY || '',
-  /** Hosted video vendors (vendor-video.ts): the official LTX API, MiniMax H3 and HeyGen Video 1. */
+  /** Hosted video vendors (vendor-video.ts): the official LTX API, MiniMax H3, HeyGen Video 1 and Meta Muse Video 2. */
   googleCloudProject: process.env.GOOGLE_CLOUD_PROJECT || '',
   ltxApiKey: process.env.LTX_API_KEY || '',
   minimaxApiKey: process.env.MINIMAX_API_KEY || '',
   heygenApiKey: process.env.HEYGEN_API_KEY || '',
+  metaModelApiKey: process.env.META_MODEL_API_KEY || '',
+  metaModelBaseUrl: (process.env.META_MODEL_BASE_URL || 'https://api.meta.ai/v1').replace(/\/+$/, ''),
   /**
    * Suno API key (required by the suno_* music tools) — https://sunoapi.org/api-key
    *

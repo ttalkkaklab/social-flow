@@ -203,7 +203,8 @@ function checkNativeVoiceCapacity(win, shot, binding, board) {
     if(!route.speakers.length)continue;
     if(shot.visual.video.generateAudio===false || binding.generateAudio===false)
       throw new Error('scene_dialogue_audio_required: a native speaking take requires its generated soundtrack');
-    if(explicit && (!available.some(entry=>entry.operation===explicit) || !['image','reference','audio','text'].includes(explicit)))
+    const explicitAdapter = explicit && available.find(entry => entry.operation === explicit);
+    if(explicit && (!explicitAdapter || explicitAdapter.voice?.lane === 'none' && explicitAdapter.voice?.dialogue !== 'requires_model_generated_scene_voice'))
       throw new Error('scene_speech_route: the selected operation cannot generate this native speaking take');
     // Old bindings often stored only the provider, model, and native mode. Recover their
     // speech operation from the scene; an explicitly recorded operation remains authoritative.

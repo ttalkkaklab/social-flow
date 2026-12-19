@@ -6,6 +6,11 @@ import { buildLtxApiBody, generateLtxApiVideo, LTX_API_MODELS, LTX_API_RESOLUTIO
 import { buildOmniBody, generateOmni, OMNI_CONSTRAINTS, omniImageSchema, omniReferenceSchema, omniSeconds, omniTextSchema, pollOmni } from './gemini-omni.js';
 import { geminiJson } from './gemini-media.js';
 import { buildVeoBody, generateVeo, pollVeo, VEO_CONSTRAINTS, veoSubjectIssue, veoExtendSchema, veoImageSchema, veoReferenceSchema, veoTextSchema } from './veo-video.js';
+import {
+  MUSE_CONSTRAINTS, MUSE_DEFAULT_MODEL, generateMuseVideo, museAudioSchema, museExtendSchema,
+  museImageSchema, museModelSpec, museReferenceSchema, museSeconds, museTextSchema, museVoiceLimit,
+  pollMuse, prepareMuseRequest, verifyMuseVideo,
+} from './muse-video.js';
 import type { VendorPoll, VendorResult } from './vendor-video.js';
 import { DESKTOP_SECONDS, LOCAL_DESKTOP_ENGINE, generateLocalDesktop, localAudioSchema, localDesktopConfigured,
   localImageSchema, localTextSchema, pollLocalDesktop, validateDesktopFiles } from './ltx-desktop-local.js';
@@ -23,15 +28,19 @@ interface HostedRoute {
   modelConstraints: Record<string, unknown>;
   configured(): boolean;
   soundtrack?: boolean;
+  guidedReferences?: true;
+  excludeRequiredSeconds?: true;
   frames?: [string, string?];
   subjectAssets?: {
     parameter: 'referenceImagePaths';
     validate: typeof veoSubjectIssue;
   };
   seconds?(args: Input): number[];
+  prepare?(args: Input, ctx?: { isEpisode?: boolean }): ReturnType<typeof prepareMuseRequest>;
   preflight(args: Input): void;
+  verify?(file: string, args: Input): Promise<void>;
   generate(args: unknown): Promise<VendorResult>;
-  poll(args: Input, id: string): Promise<VendorPoll>;
+  poll(args: Input, id: string, ctx?: { acceptedAt?: number }): Promise<VendorPoll>;
 }
 function inputs<S extends z.ZodTypeAny>(schema: S, build: (args: z.output<S>) => unknown, generate: (args: z.output<S>) => Promise<VendorResult>) {
   return { schema, preflight: (args: Input) => { build(schema.parse(args)); }, generate: (args: unknown) => generate(schema.parse(args)) };
@@ -60,6 +69,28 @@ const desktop = {
   modelConstraints: { discovery: 'video_catalog with engine ltx-desktop-local', note: 'Use a downloaded offering on this machine.' },
   poll: (_: Input, id: string) => pollLocalDesktop(id),
 };
+const muse = {
+  engine: 'muse', deployment: 'meta-model-api-v1', configured: () => Boolean(config.metaModelApiKey),
+  modelConstraints: MUSE_CONSTRAINTS,
+  seconds: (args: Input) => museSeconds(String(args.model ?? MUSE_DEFAULT_MODEL)),
+  poll: (args: Input, id: string, ctx?: { acceptedAt?: number }) =>
+    pollMuse(id, { acceptedAt: ctx?.acceptedAt, expectedModel: String(args.model ?? MUSE_DEFAULT_MODEL) }),
+  verify: (file: string, args: Input) => {
+    const model = String(args.model ?? MUSE_DEFAULT_MODEL);
+    const spec = museModelSpec(model);
+    const resolution = String(args.resolution ?? spec.defaultResolution);
+    const ratio = (args.ratio ?? spec.defaultRatio) as keyof typeof spec.sizesByResolution[string];
+    const size = spec.sizesByResolution[resolution]?.[ratio] ?? '1280x720';
+    const durationSeconds = Number(args.durationSeconds ?? spec.defaultDurationSeconds);
+    return verifyMuseVideo(file, { size, durationSeconds, fps: spec.fps, nativeAudio: spec.nativeAudio });
+  },
+};
+const museRoute = <S extends z.ZodTypeAny>(tool: string, schema: S) => ({
+  schema,
+  prepare: (args: Input, ctx?: { isEpisode?: boolean }) => prepareMuseRequest(tool, args, ctx),
+  preflight: (args: Input) => { prepareMuseRequest(tool, args); },
+  generate: (args: unknown) => generateMuseVideo(tool, schema.parse(args) as Input),
+});
 export const HOSTED_VIDEO_ROUTES: Record<string, HostedRoute> = {
   higgsfield_scene: {
     engine:'higgsfield', deployment:'genai-gateway-higgsfield-mcp', operation:'reference', voice:'reference',
@@ -104,4 +135,25 @@ export const HOSTED_VIDEO_ROUTES: Record<string, HostedRoute> = {
     seconds: () => [8], description: 'Generate eight seconds from one to three images of a subject. Standard and Fast accept assets. No pinned frames or voice samples.' },
   veo_extend: { ...veo, ...inputs(veoExtendSchema, buildVeoBody, generateVeo), operation: 'extend', title: 'Extend an existing Veo video',
     description: 'Extend a 1–30 second, 24 fps MP4 by seven seconds with Google Cloud Veo. Returns the concatenated MP4.' },
+  muse_text2video: { ...muse, ...museRoute('muse_text2video', museTextSchema), operation: 'text', voice: 'none',
+    title: 'Generate a Meta Muse Video 2 clip from text',
+    description: 'Meta Model API muse-video-2.0 (META_MODEL_API_KEY). Generates a 4–30 s 720p MP4 at 24 fps with native audio.' },
+  muse_img2video: { ...muse, ...museRoute('muse_img2video', museImageSchema), operation: 'image', voice: 'none',
+    frames: ['sourceImagePath'],
+    title: 'Animate an opening image with Meta Muse Video 2',
+    description: 'Meta Model API muse-video-2.0 (META_MODEL_API_KEY). Opening image rides in reference_images[0] as @Image1 (prompt-guided, not pixel-locked). For non-speaking cuts.' },
+  muse_reference: { ...muse, ...museRoute('muse_reference', museReferenceSchema), operation: 'reference', voice: 'reference',
+    guidedReferences: true,
+    pinnedVoices: Object.fromEntries(Object.keys(MUSE_CONSTRAINTS).map(model => [model, museVoiceLimit(model, 'reference')])),
+    title: 'Generate a Meta Muse Video 2 clip from references',
+    description: 'Meta Model API muse-video-2.0 (META_MODEL_API_KEY). Up to 20 images (@Image1..), 5 videos (@Video1..) and 5 voice samples (@Audio1..); 4–30 s 720p MP4 with native synchronized audio.' },
+  muse_audio2video: { ...muse, ...museRoute('muse_audio2video', museAudioSchema), operation: 'audio', voice: 'supplied',
+    guidedReferences: true,
+    title: 'Copy a standalone soundtrack with Meta Muse Video 2',
+    description: 'Standalone/non-episode Meta Muse Video 2 soundtrack copy (audioPath as @Audio1 + final copy directive + up to 20 ordered reference images). Forbidden for episode production speech.' },
+  muse_extend: { ...muse, ...museRoute('muse_extend', museExtendSchema), operation: 'extend', voice: 'reference',
+    guidedReferences: true, excludeRequiredSeconds: true,
+    pinnedVoices: Object.fromEntries(Object.keys(MUSE_CONSTRAINTS).map(model => [model, museVoiceLimit(model, 'extend')])),
+    title: 'Continue a video clip with Meta Muse Video 2',
+    description: 'Continue from a local 24 fps 720p MP4/MOV or verified Meta video_id (previous_video) with recurring character sheets and speaker voices. Returns only the new segment.' },
 };

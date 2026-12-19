@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { priceOf } from './usage-ledger.js';
 import { SEEDANCE_MODEL_SPECS, type SeedanceModel } from './seedance-client.js';
 import { MINIMAX_MODELS, type MinimaxModel } from './minimax-video.js';
+import { prepareMuseRequest, type PrepareMuseContext } from './muse-video.js';
 
 const PRICE_FILE = fileURLToPath(new URL('../../skills/autoproduce/references/prices.tsv', import.meta.url));
 const TOKEN_RATES: Record<string, number[]> = {
@@ -23,11 +24,20 @@ export interface VideoQuote {
   revision: string;
 }
 const roundUp = (n: number) => Math.ceil(n * 1e6) / 1e6;
-export function quoteVideo(tool: string, args: Record<string, unknown>): VideoQuote {
+export function priceRateUsd(key: string): number {
   const prices = readFileSync(PRICE_FILE, 'utf8');
-  // Adding Gemini rates must not invalidate existing approvals for other providers.
+  const row = prices.split('\n').find(line => line.startsWith(key + '\t'))?.split('\t');
+  if (!row || !['official', 'derived', 'measured'].includes(row[3]) || !Number.isFinite(Number(row[2])))
+    throw new Error('Price unverified; no automatic zero-cost fallback: ' + key);
+  return Number(row[2]);
+}
+export function quoteVideo(tool: string, args: Record<string, unknown>, museCtx?: PrepareMuseContext): VideoQuote {
+  const prices = readFileSync(PRICE_FILE, 'utf8');
+  // Adding Gemini or Muse rates must not invalidate existing approvals for other providers.
   const omni = tool.startsWith('gemini_omni_');
-  const applicable = omni ? prices : prices.replace(/^(?:image\.gemini-|omni\.1\.2-flash\.)[^\n]*\n/gm, '');
+  const muse = tool.startsWith('muse_');
+  let applicable = omni ? prices : prices.replace(/^(?:image\.gemini-|omni\.1\.2-flash\.)[^\n]*\n/gm, '');
+  if (!muse) applicable = applicable.replace(/^muse\.[^\n]*\n/gm, '');
   const revision = createHash('sha256').update(applicable + JSON.stringify(TOKEN_RATES)).digest('hex');
   if (tool === 'higgsfield_scene' || tool.startsWith('astra_genai_')) {
     if (typeof args.reserveUsd !== 'number' || !Number.isFinite(args.reserveUsd) || args.reserveUsd < 0)
@@ -51,6 +61,30 @@ export function quoteVideo(tool: string, args: Record<string, unknown>): VideoQu
     const estimatedUsd = roundUp((seconds + inputSeconds) * pixels * 24 / 1024 * tokenRate / 1e6);
     return { estimatedUsd, reserveUsd: estimatedUsd, tokenRate, revision,
       basis: 'BytePlus token rates checked 2026-11-22; padded pixel estimate and maximum reference duration; settle completion_tokens' };
+  }
+  if (muse) {
+    const rate = (key: string) => {
+      const row = prices.split('\n').find(line => line.startsWith(key + '\t'))?.split('\t');
+      if (!row || !['official', 'derived', 'measured'].includes(row[3]) || !Number.isFinite(Number(row[2])))
+        throw new Error('Price unverified; no automatic zero-cost fallback');
+      return { usd: Number(row[2]), grade: row[3], note: row[4] };
+    };
+    const prepared = prepareMuseRequest(tool, args, museCtx);
+    const outRate = rate(prepared.billingInputs.outputPriceKey);
+    const inRate = rate(prepared.billingInputs.inputPriceKey);
+    const outUsd = prepared.billingInputs.outputSeconds * outRate.usd;
+    const inReserved = prepared.billingInputs.reservedInputVideoSeconds * inRate.usd;
+    const inMeasured = prepared.billingInputs.measuredInputVideoSeconds !== null
+      ? prepared.billingInputs.measuredInputVideoSeconds * inRate.usd : inReserved;
+    const estimatedUsd = roundUp(Math.round((outUsd + inMeasured) * 1e9) / 1e9);
+    const reserveUsd = roundUp(Math.round((outUsd + inReserved) * 1e9) / 1e9);
+    const inputNote = prepared.billingInputs.reservedInputVideoSeconds > 0
+      ? `; input video ${prepared.billingInputs.measuredInputVideoSeconds === null ? 'conservative ceiling ' : ''}${prepared.billingInputs.reservedInputVideoSeconds} s × $${inRate.usd}/s`
+      : '';
+    return {
+      estimatedUsd, reserveUsd, revision,
+      basis: `${prepared.billingInputs.outputPriceKey}; ${outRate.grade}; ${prepared.billingInputs.outputSeconds} s × $${outRate.usd}/s${inputNote}`,
+    };
   }
   const price = priceOf(tool, args);
   const rate = (key: string | null) => {

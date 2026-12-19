@@ -35,7 +35,8 @@ export async function vendorJson(url, init) {
 }
 const MIME = {
     '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp',
-    '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg',
+    '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.flac': 'audio/flac',
+    '.mp4': 'video/mp4', '.mov': 'video/quicktime',
 };
 export function mediaType(file, allowed) {
     const ext = path.extname(file).toLowerCase();
