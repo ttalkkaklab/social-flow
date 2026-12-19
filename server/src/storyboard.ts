@@ -4885,18 +4885,23 @@ function guideCheck(boardDir: string, file: string, frame: Record<string, unknow
   }
 }
 
+/** Use the same asset selection check before charging and before adopting a shot. */
+export function verifyShotImageInputs(path:string, id:string, request:ShotImageRequest, win = readOutline(path).win) {
+  if (request.sourceBasis && request.sourceBasis !== shotImageSourceBasis(path, id, request, win))
+    throw new Error('shot_image_request_stale: the shot or asset plan changed after generation was requested; keep the output and plan a new request');
+  for (const [file, hash] of Object.entries(request.inputHashes ?? {})) {
+    if (!existsSync(file) || createHash('sha256').update(readFileSync(file)).digest('hex') !== hash)
+      throw new Error('shot_image_input_changed: a reference changed after generation was requested');
+  }
+}
+
 /** Record only a decoded output whose planned inputs still match the board. */
 export function recordShotImage(args: z.infer<typeof shotImageSchema>, request: ShotImageRequest): ApplyResult {
   if (!existsSync(request.file)) throw new Error('shot_image_output_missing: generate and save the requested output before completing');
   const output = verifyImageFile(request.file);
   checkImageResolution(request.args,output);
   const { win, st, sha256 } = readOutline(args.path);
-  if (request.sourceBasis && request.sourceBasis !== shotImageSourceBasis(args.path, args.id, request, win))
-    throw new Error('shot_image_request_stale: the shot or asset plan changed after generation was requested; keep the output and plan a new request');
-  for (const [file, hash] of Object.entries(request.inputHashes ?? {})) {
-    if (!existsSync(file) || createHash('sha256').update(readFileSync(file)).digest('hex') !== hash)
-      throw new Error('shot_image_input_changed: a reference changed after generation was requested');
-  }
+  verifyShotImageInputs(args.path,args.id,request,win);
   const shots = (win.SCENES ?? []).slice();
   const index = shotIndex(shots, args.id, 'shot_image');
   locationContract().requireStoryboardPreviz(win,dirname(scenesPath(args.path)),shots[index].scene);

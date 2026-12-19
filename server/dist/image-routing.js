@@ -226,7 +226,7 @@ export function planImage(raw, shot) {
         tool: tool, args, sourceArgs: input.args, selection, source: context.source, contextRevision: context.revision,
         inputs, ...(research.length ? { research } : {}), ...(selection.engine === 'mlx' && mlxImageFamily(selection.model) === 'h3-image' ? { mlxEndpoint: mlxServeUrl(), mlxSize: h3ImageSize(args) } : {}),
         ...(route ? { gateway: astraGenaiBaseUrl(route) } : {}), ...(route === GENERATIONS_ROUTE ? { gatewayRoute: route } : {}),
-        ...(flow ? { flow, targetRevision: targetRevision(context.directory, outputFile) } : {}), ...(pendingShot ? { pendingShot } : {}),
+        ...(flow ? { flow, targetRevision: targetRevision(context.directory, outputFile) } : {}), ...(pendingShot ? { pendingShot, pendingShotHash: routingHash(shot) } : {}),
         ...(outputFile ? { outputFile } : {}), quote, execution: flow || selection.engine === 'host' ? 'host_handoff' : 'server' };
     const plan = { ...body, id: routingHash(body) };
     atomicJson(path.join(context.directory, '.work/image-routing/plans', plan.id + '.json'), plan);
@@ -283,7 +283,7 @@ function deliverMlxImage(plan) {
     });
     return result;
 }
-export async function executeImage(raw, dispatch, shot) {
+export async function executeImage(raw, dispatch, shot, verifyShot) {
     gate('image_execute');
     const input = imageExecuteSchema.parse(raw);
     const { workspace } = requireReadyProject(input.directory);
@@ -315,12 +315,17 @@ export async function executeImage(raw, dispatch, shot) {
         throw new Error('image_plan_stale: selection or authorization changed');
     if (plan.selection.engine === 'gemini-image' && !plan.flow)
         throw new Error('image_plan_stale: replan for Google Flow');
-    if (plan.pendingShot) {
+    const currentShot = () => {
         const pending = JSON.parse(fs.readFileSync(plan.pendingShot, 'utf8'));
-        if (pending.completed || canonicalPath(pending.request.file) !== plan.outputFile)
+        if (!verifyShot || pending.completed || pending.id !== plan.assetId || routingHash(pending.request) !== plan.pendingShotHash ||
+            canonicalPath(pending.path) !== path.resolve(path.dirname(plan.pendingShot), '../scenes.js') ||
+            canonicalPath(pending.request.file) !== plan.outputFile)
             throw new Error('shot_image_request_mismatch');
-        shot = pending.request;
-    }
+        verifyShot(pending.path, plan.assetId, pending.request);
+        return pending.request;
+    };
+    if (plan.pendingShot)
+        shot = currentShot();
     const fresh = planImage({ directory, assetId: plan.assetId, requestId: plan.requestId, tool: plan.tool, args: plan.sourceArgs, reserveUsd: plan.quote.reserveUsd }, shot);
     if (fresh.id !== id)
         throw new Error('image_plan_stale: inputs or contract changed');
@@ -361,9 +366,10 @@ export async function executeImage(raw, dispatch, shot) {
                 throw new Error('image_api_consent_reused');
             if (targetRevision(directory, plan.outputFile) !== plan.targetRevision ||
                 imageContext(directory, plan.assetId).revision !== plan.contextRevision ||
-                Object.entries(plan.inputs).some(([file, sha]) => readImageMetadata(file).sha256 !== sha) ||
-                (plan.pendingShot && JSON.parse(fs.readFileSync(plan.pendingShot, 'utf8')).completed))
+                Object.entries(plan.inputs).some(([file, sha]) => readImageMetadata(file).sha256 !== sha))
                 throw new Error('image_plan_stale: target changed before dispatch');
+            if (plan.pendingShot)
+                currentShot();
         }
         if (jobs.filter(job => ['submitting', 'submission_unknown'].includes(job.status)).length >= auth.maxConcurrent)
             throw new Error('image_concurrency_limit');

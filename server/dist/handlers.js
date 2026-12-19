@@ -1533,7 +1533,7 @@ ROUTES.image_catalog = async (args) => {
     return text(JSON.stringify(engine ? imageAdapterContracts(engine, operation) : imageCatalog(), null, 2));
 };
 ROUTES.image_plan = async (args) => text(JSON.stringify(imagePlanSummary(planImage(args)), null, 2));
-ROUTES.image_execute = args => executeImage(args, dispatchImage);
+ROUTES.image_execute = args => executeImage(args, dispatchImage, undefined, storyboard.verifyShotImageInputs);
 ROUTES.image_status = async (args) => text(JSON.stringify(await imageStatus(args), null, 2));
 function imageHandoff(plan) {
     if (plan.flow)

@@ -35,7 +35,11 @@ export function checkImageResolution(args, output, api = false) {
     }
     const tier = args.imageSize;
     const { width, height } = output;
-    const aspect = typeof args.aspectRatio === 'string' ? args.aspectRatio : undefined;
+    // Host tools can honor the exact canvas or return the corresponding Flow tier.
+    const canvas = !api && typeof args.size === 'string' ? args.size : undefined;
+    if (canvas === width + 'x' + height)
+        return;
+    const aspect = typeof args.aspectRatio === 'string' ? args.aspectRatio : canvas?.replace('x', ':');
     const exact = api && aspect ? geminiPixels(String(args.model), aspect, tier) : undefined;
     const side = tier === '512px' ? 512 : parseInt(tier) * 1024;
     const area = width * height / (side * side);

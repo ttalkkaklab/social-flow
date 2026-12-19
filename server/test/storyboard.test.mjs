@@ -3302,6 +3302,34 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.ok(!(await ROUTES.shot_image(complete)).isError);
     assert.equal(shotImageRequest({...args,editExisting:true,imageSize:'2K'}).args.imageSize,'2K');
   });
+  it('refuses a paid fallback after the selected face changed but its previous file remains', async () => {
+    const {root,dir} = pictureBoard(); icons(dir);
+    chooseEpisodeImage(dir,{engine:'gemini-image',model:'gemini-nano-banana-3'},'Fixture: check the selected panel');
+    const {structuredContent:plan} = await ROUTES.shot_image({path:dir,id:'s0002',frame:'start',prompt:'Mina waits.'});
+    const base = {directory:plan.directory,planId:plan.id};
+    const {structuredContent:quote} = await ROUTES.image_execute({...base,flowLimit:{
+      reason:'generation_limit',evidence:'Daily limit reached',reserveUsd:0.20}});
+    const folder = join(root,'data/c/assets/characters/mina');
+    const file = join(folder,'panels.json');
+    const data = JSON.parse(readFileSync(file,'utf8'));
+    writeFileSync(join(folder,'new-face.png'),png);
+    data.panels.face.file = 'new-face.png';
+    writeFileSync(file,JSON.stringify(data));
+    await assert.rejects(ROUTES.image_execute({...base,apiApproval:{
+      quoteId:quote.quoteId,confirmCharge:true,reference:'Fixture approval'}}),/shot_image_request_stale/);
+  });
+  it('accepts the exact portrait canvas requested from a host at 2K', () => {
+    const {dir} = pictureBoard(); icons(dir);
+    const args = {path:dir,id:'s0001',frame:'start',prompt:'Mina waits.',imageSize:'2K'};
+    const request = shotImageRequest(args);
+    storyboardImages.deferShotImage(args,request);
+    const complete = {path:dir,id:args.id,frame:'start',action:'complete',requestId:request.requestId,usedReferenceImages:request.inputs};
+    const save = size => execFileSync('ffmpeg',['-y','-v','error','-f','lavfi','-i','color=s='+size+',format=rgb24','-frames:v','1',request.file]);
+    save('2720x1530');
+    assert.throws(()=>storyboardImages.completeShotImage(complete),/image_resolution_mismatch/);
+    save(request.args.size);
+    assert.equal(storyboardImages.completeShotImage(complete).written,true);
+  });
   it('adopts host requests saved before attachment reporting was introduced', () => {
     const { dir } = pictureBoard(); icons(dir);
     const args = { path: dir, id: 's0001', frame: 'start', prompt: 'Mina waits.' };

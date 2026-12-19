@@ -48,7 +48,7 @@ export interface ImagePlan {
   gateway?: string; gatewayRoute?: string;
   research?: NonNullable<ReturnType<typeof checkedAssetResearch>>[];
   flow?: ReturnType<typeof flowImageHandoff>;
-  pendingShot?: string; targetRevision?:string;
+  pendingShot?: string; pendingShotHash?:string; targetRevision?:string;
   quote: ReturnType<typeof imageQuote>; execution: 'server' | 'host_handoff';
 }
 function gate(tool: string): void {
@@ -216,7 +216,7 @@ export function planImage(raw: unknown, shot?: ShotRequest): ImagePlan {
     tool: tool as string, args, sourceArgs: input.args, selection, source: context.source, contextRevision: context.revision,
     inputs, ...(research.length ? { research } : {}), ...(selection.engine === 'mlx' && mlxImageFamily(selection.model) === 'h3-image' ? {mlxEndpoint:mlxServeUrl(), mlxSize:h3ImageSize(args)} : {}),
     ...(route ? { gateway: astraGenaiBaseUrl(route) } : {}), ...(route === GENERATIONS_ROUTE ? { gatewayRoute: route } : {}),
-    ...(flow ? {flow,targetRevision:targetRevision(context.directory,outputFile!)} : {}), ...(pendingShot ? {pendingShot} : {}),
+    ...(flow ? {flow,targetRevision:targetRevision(context.directory,outputFile!)} : {}), ...(pendingShot ? {pendingShot,pendingShotHash:routingHash(shot)} : {}),
     ...(outputFile ? { outputFile } : {}), quote, execution: flow || selection.engine === 'host' ? 'host_handoff' as const : 'server' as const };
   const plan = { ...body, id: routingHash(body) };
   atomicJson(path.join(context.directory, '.work/image-routing/plans', plan.id + '.json'), plan);
@@ -268,7 +268,8 @@ function deliverMlxImage(plan: ImagePlan) {
   return result;
 }
 export type ImageDispatch = (tool: string, args: Record<string, unknown>) => Promise<ToolResult>;
-export async function executeImage(raw: unknown, dispatch: ImageDispatch, shot?: ShotRequest): Promise<ToolResult> {
+export async function executeImage(raw: unknown, dispatch: ImageDispatch, shot?: ShotRequest,
+  verifyShot?: typeof import('./storyboard.js').verifyShotImageInputs): Promise<ToolResult> {
   gate('image_execute');
   const input = imageExecuteSchema.parse(raw);
   const {workspace} = requireReadyProject(input.directory);
@@ -294,11 +295,15 @@ export async function executeImage(raw: unknown, dispatch: ImageDispatch, shot?:
   const context = imageContext(directory, plan.assetId);
   if (context.revision !== plan.contextRevision) throw new Error('image_plan_stale: selection or authorization changed');
   if (plan.selection.engine === 'gemini-image' && !plan.flow) throw new Error('image_plan_stale: replan for Google Flow');
-  if (plan.pendingShot) {
-    const pending = JSON.parse(fs.readFileSync(plan.pendingShot,'utf8'));
-    if (pending.completed || canonicalPath(pending.request.file) !== plan.outputFile) throw new Error('shot_image_request_mismatch');
-    shot = pending.request;
-  }
+  const currentShot = () => {
+    const pending = JSON.parse(fs.readFileSync(plan.pendingShot!,'utf8'));
+    if (!verifyShot || pending.completed || pending.id !== plan.assetId || routingHash(pending.request) !== plan.pendingShotHash ||
+        canonicalPath(pending.path) !== path.resolve(path.dirname(plan.pendingShot!),'../scenes.js') ||
+        canonicalPath(pending.request.file) !== plan.outputFile) throw new Error('shot_image_request_mismatch');
+    verifyShot(pending.path,plan.assetId,pending.request);
+    return pending.request;
+  };
+  if (plan.pendingShot) shot = currentShot();
   const fresh = planImage({ directory, assetId: plan.assetId, requestId: plan.requestId, tool: plan.tool, args: plan.sourceArgs, reserveUsd: plan.quote.reserveUsd }, shot);
   if (fresh.id !== id) throw new Error('image_plan_stale: inputs or contract changed');
   let charge = plan.quote, dispatchArgs = plan.args;
@@ -335,9 +340,9 @@ export async function executeImage(raw: unknown, dispatch: ImageDispatch, shot?:
       if (jobs.some(job=>job.apiApproval?.reference === input.apiApproval!.reference)) throw new Error('image_api_consent_reused');
       if (targetRevision(directory,plan.outputFile!) !== plan.targetRevision ||
           imageContext(directory,plan.assetId).revision !== plan.contextRevision ||
-          Object.entries(plan.inputs).some(([file,sha])=>readImageMetadata(file).sha256 !== sha) ||
-          (plan.pendingShot && JSON.parse(fs.readFileSync(plan.pendingShot,'utf8')).completed))
+          Object.entries(plan.inputs).some(([file,sha])=>readImageMetadata(file).sha256 !== sha))
         throw new Error('image_plan_stale: target changed before dispatch');
+      if (plan.pendingShot) currentShot();
     }
     if (jobs.filter(job => ['submitting', 'submission_unknown'].includes(job.status)).length >= auth.maxConcurrent) throw new Error('image_concurrency_limit');
     const committed = singleApproval ? 0 : jobs.reduce((sum,job) => sum + (job.spentUsd ?? job.reserveUsd),state.openingSpendUsd);

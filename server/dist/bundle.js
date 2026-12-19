@@ -145260,7 +145260,7 @@ import * as path19 from "node:path";
 // package.json
 var package_default = {
   name: "@zeans/social-flow-mcp-server",
-  version: "0.136.7",
+  version: "0.136.8",
   license: "Apache-2.0",
   description: "Bundled MCP server for Social Flow. Manage channels, write stories, direct shots, review generated media and publish to YouTube, TikTok, Instagram, Facebook Pages and Threads.",
   type: "module",
@@ -157410,7 +157410,9 @@ function checkImageResolution(args, output3, api2 = false) {
   }
   const tier = args.imageSize;
   const { width, height } = output3;
-  const aspect3 = typeof args.aspectRatio === "string" ? args.aspectRatio : void 0;
+  const canvas = !api2 && typeof args.size === "string" ? args.size : void 0;
+  if (canvas === width + "x" + height) return;
+  const aspect3 = typeof args.aspectRatio === "string" ? args.aspectRatio : canvas?.replace("x", ":");
   const exact = api2 && aspect3 ? geminiPixels(String(args.model), aspect3, tier) : void 0;
   const side3 = tier === "512px" ? 512 : parseInt(tier) * 1024;
   const area = width * height / (side3 * side3);
@@ -157952,7 +157954,7 @@ function planImage(raw, shot) {
     ...route2 ? { gateway: astraGenaiBaseUrl(route2) } : {},
     ...route2 === GENERATIONS_ROUTE ? { gatewayRoute: route2 } : {},
     ...flow ? { flow, targetRevision: targetRevision(context2.directory, outputFile) } : {},
-    ...pendingShot ? { pendingShot } : {},
+    ...pendingShot ? { pendingShot, pendingShotHash: routingHash(shot) } : {},
     ...outputFile ? { outputFile } : {},
     quote,
     execution: flow || selection.engine === "host" ? "host_handoff" : "server"
@@ -158038,7 +158040,7 @@ function deliverMlxImage(plan2) {
   });
   return result2;
 }
-async function executeImage(raw, dispatch, shot) {
+async function executeImage(raw, dispatch, shot, verifyShot) {
   gate("image_execute");
   const input2 = imageExecuteSchema.parse(raw);
   const { workspace } = requireReadyProject(input2.directory);
@@ -158064,11 +158066,13 @@ async function executeImage(raw, dispatch, shot) {
   const context2 = imageContext(directory4, plan2.assetId);
   if (context2.revision !== plan2.contextRevision) throw new Error("image_plan_stale: selection or authorization changed");
   if (plan2.selection.engine === "gemini-image" && !plan2.flow) throw new Error("image_plan_stale: replan for Google Flow");
-  if (plan2.pendingShot) {
+  const currentShot = () => {
     const pending2 = JSON.parse(fs22.readFileSync(plan2.pendingShot, "utf8"));
-    if (pending2.completed || canonicalPath(pending2.request.file) !== plan2.outputFile) throw new Error("shot_image_request_mismatch");
-    shot = pending2.request;
-  }
+    if (!verifyShot || pending2.completed || pending2.id !== plan2.assetId || routingHash(pending2.request) !== plan2.pendingShotHash || canonicalPath(pending2.path) !== path34.resolve(path34.dirname(plan2.pendingShot), "../scenes.js") || canonicalPath(pending2.request.file) !== plan2.outputFile) throw new Error("shot_image_request_mismatch");
+    verifyShot(pending2.path, plan2.assetId, pending2.request);
+    return pending2.request;
+  };
+  if (plan2.pendingShot) shot = currentShot();
   const fresh = planImage({ directory: directory4, assetId: plan2.assetId, requestId: plan2.requestId, tool: plan2.tool, args: plan2.sourceArgs, reserveUsd: plan2.quote.reserveUsd }, shot);
   if (fresh.id !== id5) throw new Error("image_plan_stale: inputs or contract changed");
   let charge = plan2.quote, dispatchArgs = plan2.args;
@@ -158099,8 +158103,9 @@ async function executeImage(raw, dispatch, shot) {
       if (jobs.some((job) => job.assetId === plan2.assetId && ["submitting", "submission_unknown"].includes(job.status)))
         throw new Error("image_asset_pending");
       if (jobs.some((job) => job.apiApproval?.reference === input2.apiApproval.reference)) throw new Error("image_api_consent_reused");
-      if (targetRevision(directory4, plan2.outputFile) !== plan2.targetRevision || imageContext(directory4, plan2.assetId).revision !== plan2.contextRevision || Object.entries(plan2.inputs).some(([file3, sha6]) => readImageMetadata(file3).sha256 !== sha6) || plan2.pendingShot && JSON.parse(fs22.readFileSync(plan2.pendingShot, "utf8")).completed)
+      if (targetRevision(directory4, plan2.outputFile) !== plan2.targetRevision || imageContext(directory4, plan2.assetId).revision !== plan2.contextRevision || Object.entries(plan2.inputs).some(([file3, sha6]) => readImageMetadata(file3).sha256 !== sha6))
         throw new Error("image_plan_stale: target changed before dispatch");
+      if (plan2.pendingShot) currentShot();
     }
     if (jobs.filter((job) => ["submitting", "submission_unknown"].includes(job.status)).length >= auth2.maxConcurrent) throw new Error("image_concurrency_limit");
     const committed = singleApproval ? 0 : jobs.reduce((sum, job) => sum + (job.spentUsd ?? job.reserveUsd), state.openingSpendUsd);
@@ -162988,17 +162993,20 @@ function guideCheck(boardDir, file3, frame2, id5) {
     return { findings: [{ level: "warn", code: "composition_check_unavailable", where: id5, what: `composition_check_unavailable: ${error2.message}` }] };
   }
 }
-function recordShotImage(args, request2) {
-  if (!existsSync35(request2.file)) throw new Error("shot_image_output_missing: generate and save the requested output before completing");
-  const output3 = verifyImageFile(request2.file);
-  checkImageResolution(request2.args, output3);
-  const { win, st, sha256: sha2565 } = readOutline(args.path);
-  if (request2.sourceBasis && request2.sourceBasis !== shotImageSourceBasis(args.path, args.id, request2, win))
+function verifyShotImageInputs(path51, id5, request2, win = readOutline(path51).win) {
+  if (request2.sourceBasis && request2.sourceBasis !== shotImageSourceBasis(path51, id5, request2, win))
     throw new Error("shot_image_request_stale: the shot or asset plan changed after generation was requested; keep the output and plan a new request");
   for (const [file3, hash12] of Object.entries(request2.inputHashes ?? {})) {
     if (!existsSync35(file3) || createHash36("sha256").update(readFileSync44(file3)).digest("hex") !== hash12)
       throw new Error("shot_image_input_changed: a reference changed after generation was requested");
   }
+}
+function recordShotImage(args, request2) {
+  if (!existsSync35(request2.file)) throw new Error("shot_image_output_missing: generate and save the requested output before completing");
+  const output3 = verifyImageFile(request2.file);
+  checkImageResolution(request2.args, output3);
+  const { win, st, sha256: sha2565 } = readOutline(args.path);
+  verifyShotImageInputs(args.path, args.id, request2, win);
   const shots = (win.SCENES ?? []).slice();
   const index = shotIndex(shots, args.id, "shot_image");
   locationContract().requireStoryboardPreviz(win, dirname12(scenesPath(args.path)), shots[index].scene);
@@ -190869,7 +190877,7 @@ ROUTES.image_catalog = async (args) => {
   return text5(JSON.stringify(engine2 ? imageAdapterContracts(engine2, operation) : imageCatalog(), null, 2));
 };
 ROUTES.image_plan = async (args) => text5(JSON.stringify(imagePlanSummary(planImage(args)), null, 2));
-ROUTES.image_execute = (args) => executeImage(args, dispatchImage);
+ROUTES.image_execute = (args) => executeImage(args, dispatchImage, void 0, verifyShotImageInputs);
 ROUTES.image_status = async (args) => text5(JSON.stringify(await imageStatus(args), null, 2));
 function imageHandoff(plan2) {
   if (plan2.flow) return "Google Flow via Ego Lite. " + JSON.stringify({ directory: plan2.directory, planId: plan2.id, ...plan2.flow });
@@ -190969,7 +190977,7 @@ Object.assign(ROUTES, NOVEL_ROUTES);
 // src/index.ts
 import { readFileSync as readFinalRequest } from "node:fs";
 var server = new Server(
-  { name: "social-flow", version: "0.136.7" },
+  { name: "social-flow", version: "0.136.8" },
   { capabilities: { tools: {} }, instructions: SERVER_INSTRUCTIONS }
 );
 server.setRequestHandler(ListToolsRequestSchema, async () => {
