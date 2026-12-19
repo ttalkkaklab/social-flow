@@ -144,10 +144,14 @@ function openingSubjects(s){
 function portraitFit(ctx){
   const {s,b,camera}=ctx;
   if(camera.width>=camera.height || ['cu','choker','ecu','reaction','insert'].includes(s.shot.size) ||
-    s.shot.cutRole==='insert' || ['detail','object'].includes(s.visual?.camera?.view?.subjectType))return;
+    s.shot.cutRole==='insert')return;
+  const {guideShowsActor,measuredPortrait}=require('./shot-moments.js');
+  const view=s.visual?.camera?.view;
+  const portrait=measuredPortrait(s,view?.subjectId)==='face';
+  if(!portrait && ['detail','object','space'].includes(view?.subjectType))return;
   const opening=s.visual?.guideFrames?.find(g=>g.cameraAnchor==='start'||g.triggers?.includes('opening'));
-  const actors=openingSubjects(s).filter(({id,detail})=>!detail && b.blocking?.actors?.some(a=>a.id===id)
-    && (!opening?.visibleSubjects || opening.visibleSubjects.includes(id))
+  const actors=openingSubjects(s).filter(({id,detail})=>(!detail || portrait && id===view.subjectId) && b.blocking?.actors?.some(a=>a.id===id)
+    && (!opening?.visibleSubjects || guideShowsActor(opening,id))
     && !b.staging.actors.find(a=>a.id===id)?.sideCropReason?.trim()).map(({id,fullBody})=>({id,fullBody}));
   if(actors.length)return {margin:.05,actors};
 }
@@ -351,9 +355,9 @@ function renderJob(ctx){
   return {...(ctx.b.staging?{staging:ctx.b.staging,sheetModels:ctx.sheetModels}:{}),manifest:ctx.m,blend:safe(path.dirname(ctx.p),ctx.m.assets.blend.path),stateId:ctx.b.stateId,endStateId:ctx.b.endStateId||ctx.b.stateId,blocking:ctx.b.blocking||null};}
 // Bump when the Blender scripts draw the same job differently.
 const RENDER_VERSION=4;
-const needsClip=(ctx,clips)=>clips==='all'||sheets.cameraMoving(ctx.b.staging.camera);
-function previewFiles(ctx,dir,preview){
-  const files=[preview.start,preview.middle,preview.end,...(preview.clip?[{path:preview.clip,sha256:preview.sha256}]:[]),
+const needsClip=(ctx,clips)=>clips==='all'||clips==='moves' && sheets.cameraMoving(ctx.b.staging.camera);
+function previewFiles(ctx,dir,preview,clip){
+  const files=[preview.start,preview.middle,preview.end,...(clip?[{path:preview.clip,sha256:preview.sha256}]:[]),
     ...ctx.waypoints.map(w=>preview.waypoints?.[w.guideFrame])];
   return files.every(f=>f?.sha256 && fs.existsSync(safe(dir,f.path)) && fileHash(safe(dir,f.path))===f.sha256);
 }
@@ -361,7 +365,7 @@ function currentPreview(ctx,dir,fingerprint,frames,fps,clips){
   const preview=ctx.s.visual?.stagingPreview;
   if(!preview||preview.fingerprint!==fingerprint||preview.frames!==frames||preview.fps!==fps)return false;
   if(!preview.clip && needsClip(ctx,clips))return false;
-  return previewFiles(ctx,dir,preview);
+  return previewFiles(ctx,dir,preview,needsClip(ctx,clips));
 }
 // Content changes may reuse the same render. Keep the frame roles bound to
 // the report independently of the card text, even when all file hashes match.
@@ -389,6 +393,10 @@ function stagingClip(win,index,dir,frames,fps,clips){
   const measured=require('./scene-direction.js').measureCameraKeys(ctx.b.staging.camera);
   const withMeasure=record=>measured?{...record,camera:measured}:record;
   const old=ctx.s.visual?.stagingPreview;
+  if(old?.clip && !needsClip(ctx,clips) && !fs.existsSync(safe(dir,old.clip))){
+    delete old.clip;
+    delete old.sha256;
+  }
   const measuredLayout=old?.layoutKey && old.evidenceKey===renderEvidence(old) && old.layoutKey===layout.layoutKey(ctx.s,old);
   if(measuredLayout && currentPreview(ctx,dir,fingerprint,frames,fps,clips)){
     if(measured&&JSON.stringify(ctx.s.visual.stagingPreview.camera)!==JSON.stringify(measured))ctx.s.visual.stagingPreview=withMeasure(ctx.s.visual.stagingPreview);
@@ -398,12 +406,13 @@ function stagingClip(win,index,dir,frames,fps,clips){
   const subjects={portraitFit:portraitFit(ctx),openingSubjects:openingSubjects(ctx.s),guideSubjects:guideSubjects(ctx),landmarks:layout.landmarks(ctx)};
   // What Blender draws from, by content. The card's words, cue and landing are in the fingerprint and not here.
   const {camera:keys,cameraInterpolation,actors,props,pins}=ctx.b.staging;
-  const renderKey=digest({version:RENDER_VERSION,staging:{keys,cameraInterpolation,actors,props,pins:pins.map(({kind,id,version,sha256})=>[kind,id,version,sha256])},
+  const keyFor=clip=>digest({version:RENDER_VERSION,staging:{keys,cameraInterpolation,actors,props,pins:pins.map(({kind,id,version,sha256})=>[kind,id,version,sha256])},
     models:ctx.sheetModels.map(model=>model.sha256),manifest:ctx.b.manifestSha256,stateId:ctx.b.stateId,endStateId:ctx.b.endStateId||ctx.b.stateId,
     blocking:ctx.b.blocking||null,camera,waypoints:ctx.waypoints,...subjects,clip,frames,...(clip?{fps}:{})});
+  const renderKey=keyFor(clip);
   const keep=location=>({...(location?.fingerprint===fingerprint?location:{}),fingerprint,renderer:'blender'});
   // Never sign a changed sample as a new reading of an old render.
-  if(old?.renderKey===renderKey && sameEvidence(dir,old) && previewFiles(ctx,dir,old)){
+  if((old?.renderKey===renderKey || !clip && old?.clip && old.fps===fps && old.renderKey===keyFor(true)) && sameEvidence(dir,old) && previewFiles(ctx,dir,old,clip)){
     // The words changed and the staging did not: the same frames answer for the current card.
     const record=withMeasure({...old,fingerprint,fps,frames});
     record.layoutKey=layout.layoutKey(ctx.s,record);
@@ -441,12 +450,12 @@ function previz(win,index,dir,{seconds,fps=24}){
   if(ctx.camera.width%2||ctx.camera.height%2)throw new Error('previz needs even H.264 dimensions');
   if(!ctx.s.id||!/^s\d{4,}$/.test(ctx.s.id))throw new Error('stable shot id required');
   const fingerprint=signature(ctx),relative='locations/'+ctx.s.id+'-'+fingerprint.slice(0,16)+'-previz-'+crypto.randomBytes(4).toString('hex'),output=safe(dir,relative);
-  try{blender({...renderJob(ctx),action:'previz',camera:ctx.camera,output,fps,frameEnd:Math.round(seconds*fps),fingerprint});}catch(e){fs.rmSync(output,{recursive:true,force:true});throw e;}
+  try{blender({...renderJob(ctx),action:'previz',clip:true,camera:ctx.camera,output,fps,frameEnd:Math.round(seconds*fps),fingerprint});}catch(e){fs.rmSync(output,{recursive:true,force:true});throw e;}
   const frames=Object.fromEntries(['start','end'].map(k=>[k,{path:relative+'/'+k+'.png',sha256:fileHash(path.join(output,k+'.png'))}]));
   const record={renderer:'blender',clip:relative+'/previz.mp4',blend:relative+'/previz.blend',firstFrame:frames.start.path,sha256:fileHash(path.join(output,'previz.mp4')),fps,seconds,
     camera:{movement:ctx.s.visual.camera.movement},locationBinding:{fingerprint,frameSha256:frames.start.sha256},
     actors:(ctx.b.blocking?.actors||[]).map(actor=>({color:actor.color,is:win.PRODUCTION?.cast?.[actor.id]?.name||actor.id})),
-    handoff:engine==='seedance'?'reference_video':'frame_and_prompt'};
+    handoff:'local'};
   ctx.s.visual.location={fingerprint,frames:{...(prior.fresh?prior.frames:{}),...frames},...(prior.spatialAsset?{spatial:prior.spatialAsset}:{}),renderer:'blender',renderedAt:new Date().toISOString()};
   ctx.s.visual.video.previz=record;
   return record;
@@ -1024,7 +1033,7 @@ function angleFrames(p,m){
   return frames;
 }
 function preview(win,dir){return (win.SCENES||[]).flatMap((s,i)=>{if(!s.shot?.location)return [];try{return [{shotId:s.id,title:s.title||s.id,...plan(win,i,dir)}];}catch(e){return [{shotId:s.id,title:s.title||s.id,error:e.message}];}});}
-function reviewAnimatics(win,dir,sceneNo){
+function reviewAnimatics(win,dir,sceneNo,stillsOnly=false){
   const items=[];
   for(const [scope,reel] of Object.entries(win?.SB_DOC?.stagingAnimatics||{})){
     if(sceneNo!==undefined && scope!=='board' && scope!==String(sceneNo))continue;
@@ -1035,10 +1044,10 @@ function reviewAnimatics(win,dir,sceneNo){
         const old=reel.shots[i];
         if(s.id!==old.shotId || frames!==old.frames)return false;
         const ctx=context(win,win.SCENES.indexOf(s),dir), fingerprint=signature(ctx);
-        return fingerprint===old.fingerprint && currentPreview(ctx,dir,fingerprint,frames,reel.fps,reel.clips);
+        return fingerprint===old.fingerprint && currentPreview(ctx,dir,fingerprint,frames,reel.fps,stillsOnly?'none':reel.clips ?? 'moves');
       }))continue;
       // A reel made before contact sheets has its clip alone.
-      const files=[...(reel.clip?[{path:reel.clip,sha256:reel.sha256}]:[]),...(reel.sheets||[])];
+      const files=[...((!stillsOnly || !reel.sheets?.length) && reel.clip?[{path:reel.clip,sha256:reel.sha256}]:[]),...(reel.sheets||[])];
       if(reel.sheets && JSON.stringify(reel.sheets.map(sheet=>sheet.ids))!==JSON.stringify(sheets.partIds(win,reel)))continue;
       if(files.length && files.every(f=>fileHash(safe(dir,f.path))===f.sha256)){
         let frame=0;
@@ -1055,7 +1064,7 @@ function reviewAnimatics(win,dir,sceneNo){
 function requireStoryboardPreviz(win,dir,sceneNo){
   if(!win.SCENES?.length)throw new Error('blender_previz_required: direct the scene and its shots before staging them in Blender');
   const required = sceneNo===undefined ? new Set((win.SCENES||[]).filter(sheets.needsStaging).map(s=>s.scene)) : new Set([sceneNo]);
-  const reels = reviewAnimatics(win,dir,sceneNo);
+  const reels = reviewAnimatics(win,dir,sceneNo,true);
   if(reels.some(reel=>reel.scope==='board'))return;
   for(const reel of reels)required.delete(Number(reel.scope));
   if(required.size){
@@ -1100,5 +1109,5 @@ async function run(args,buildProxy){
   return result;
 }
 function detailFilename(topic,id){return digest([topic,id]).slice(0,24)+'.html';}
-module.exports={renderEvidence,stageAnimatic,requireStoryboardPreviz,reviewAnimatics,detailFilename,panelMatch,screenPeople,screenPlacement,angleCameras,shotCamera,shotViewpoint,shotFrame,locationPrompt,digest,fileHash,load,build,sheet,sheetView,context,signature,plan,bind,render,previz,renderJob,approve,references,receipt,reviewResult,applyCamera,check,preview,run,saveBoard};
+module.exports={portraitFit,renderEvidence,stageAnimatic,requireStoryboardPreviz,reviewAnimatics,detailFilename,panelMatch,screenPeople,screenPlacement,angleCameras,shotCamera,shotViewpoint,shotFrame,locationPrompt,digest,fileHash,load,build,sheet,sheetView,context,signature,plan,bind,render,previz,renderJob,approve,references,receipt,reviewResult,applyCamera,check,preview,run,saveBoard};
 if(require.main===module)run(read(process.argv[2])).then(r=>console.log(JSON.stringify(r,null,2))).catch(e=>{console.error(e.message);process.exitCode=1;});

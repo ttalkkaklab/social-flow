@@ -406,6 +406,5 @@ noted. Contracts: `skills/produce/references/still-generation.md` §1 and
 Cuts inherit the saved video model and resolution: `PRODUCTION.videoModel` comes from
 `.social-flow/models.json` through the episode handoff (`selection.kind:'standing'`). A per-cut
 change is an explicit user exception recorded in `PRODUCTION.modelSettings.overrides`;
-`model:'mixed'` describes such a plan. Seedance 2.x may send the previz as
-`reference_video`. Keep real API input
+`model:'mixed'` describes such a plan. Keep preview movies local. Keep real API input
 constraints, cost quotes and approved budgets. `modelReason` is optional.

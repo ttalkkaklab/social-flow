@@ -43,3 +43,15 @@ the first video frame free to change.
 A projection bounds the staged geometry. It cannot detect a face redrawn
 outside the frame or drift later in a generated take. Review the downloaded
 still and the resulting video separately. Existing files stay in place.
+
+## Local preview movies
+
+The default staging pass samples the camera and actor geometry and renders stills.
+Only an explicit request for local playback enables moving shots or a full reel.
+A saved model, an earlier request and an HTML export cannot trigger a movie render.
+A missing movie does not invalidate verified staging stills.
+
+Ignore legacy handoffs for operation selection, motion prompt assembly and billing.
+Check actual media paths and known review hashes on new requests and before dispatch.
+Keep supplied footage available for deliberate edits and never bind a proxy as Video 1.
+Retain historical receipts for reconciliation. Existing episode media is unchanged.

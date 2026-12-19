@@ -167,16 +167,7 @@ visual: {
 }
 ```
 
-**A 3D previz is optional** ([blender-previz.md](../../storyboard/references/blender-previz.md) §6):
-a Blender or three.js previz at the billed length, 24 fps, stored as `visual.video.previz` with the
-move it performs in `previz.camera.movement`, helps camera and blocking when the cut's saved model
-takes a reference clip — on Seedance 2.x the shot can be a reference cut (`modelPurpose:"previz"`,
-the clip as `Video 1`; the vendor bills input plus output seconds, `cost-preview.js` prices it on
-the `…-video` rows). When one exists, the four `visual.camera` slots are written to match it and
-the still is edited from its first frame (§6.6). On a `frame_and_prompt` adapter (a host tool,
-ASTRA, image-to-video) the previz is advice only. Each cut keeps its own saved model and
-resolution (per-cut, 2026-09-13). `check-scenes.js` reports a generated cut without a previz as
-advisory, never a refusal.
+Render preview movies only when the user explicitly requests local playback. Never send a preview movie to a video model.
 
 One camera contract per shot: the four `visual.camera` slots, in vendor vocabulary; on a
 static camera `speed` stays empty and the span reads `static camera`. `videoDesign.camera` is
@@ -313,10 +304,8 @@ plan reaches the model; never replace it with a global "static or subtle drift" 
    Check actual authorization before new paid calls. An estimate above the authorized cap blocks that spend, not independent local planning.
 2. Generate and inspect source images at high quality. With `imageProvider:'host'` (Codex,
    Grok — the storyboard's detection), use the CLI's own `image_gen` / `image_edit` on its
-   allowance. If unavailable, ask before any separately billed image API. Every still is edited
-   from the shot's previz first frame — `spatial-prompts.js` puts `previz.firstFrame` first in
-   `sourceImageArgs` with the composition lock in `sourcePrompt` (blender-previz.md §6.6) — so
-   the composition the clip starts on is the composition the still has. Keep originals under storyboard/images/. Inspect silhouette,
+   allowance. If unavailable, ask before any separately billed image API.
+   Pass the shot's staged composition PNG first. Keep the finished pictures under storyboard/images/. Inspect silhouette,
    topology, scale, materials and continuity before spending on motion.
 3. Check the performance duration before final video calls. Count the words, pauses
    and actions in playback order. Preserve overlaps. If a run needs more time,
@@ -360,15 +349,13 @@ plan reaches the model; never replace it with a global "static or subtle drift" 
    Image-conditioned `generate` has a measured failure band at frames {121,129,137} (width
    1280); the server owns the acceptance gate, so a refusal there is a retry at another frame
    count on the grid, not a defect to report.
-   On the API lane each cut records its selected model and resolution. A 2.x reference-video
-   cut uses `seedance_reference` with the previz clip as `referenceVideoPaths`; `seedance_img2video`
-   takes a `frame_and_prompt` previz and no reference arrays. Either uses
+   Keep each cut's selected model and resolution. Use the finished shot image for I2V and
    the native soundtrack for all episode speech. See [model-aware effects](video-sound.md) for other sounds. `PRODUCTION.videoModel` records the default or `model:"mixed"`;
    `video-model-options.js` prints comparison costs before calls. Keep spoken narration
    on the channel voice. An upgrade requires a priced plan and approval; never silently escalate.
 5. Keep every attempt; set `visual.video.clip` to the chosen file. Append actual billed usage
    to `.work/cost-tally.tsv` immediately, including billed rejects:
-   `seedance.2-0-video.1080p<TAB>10<TAB>video:scene=1:attempt=1` (output plus previz seconds on the with-video row).
+   `seedance.2-0.1080p<TAB>5<TAB>video:scene=1:attempt=1` for a five-second I2V call.
    Scene numbers start at 1 and the first call counts as one attempt. An uncertain bill blocks the
    next call until reconciled. Never erase ledger rows to create room for another attempt.
 6. Reuse the same source for retries, adjust the action plan when necessary and re-approve a

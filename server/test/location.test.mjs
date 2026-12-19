@@ -428,6 +428,21 @@ test('shot_image refuses even a single shot without a Blender animatic',()=>{
   }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
 
+test('a measured portrait protects the speaker while an observer, hand insert and horizontal shot keep their crops',()=>{
+  const view={mode:'front',subjectType:'person',subjectId:'A',target:{point:[0,0,1.4],span:.8}};
+  const s={shot:{size:'mcu'},visual:{camera:{view},character:['A','B'],characterInputs:[{character:'A',visibility:'face_visible'}]}};
+  const ctx={s,b:{blocking:blocking(),staging:{actors:[]}},camera:{width:360,height:640}};
+  assert.deepEqual(L.portraitFit(ctx).actors,[{id:'A',fullBody:false}]);
+  s.visual.characterInputs[0].visibility='hands_only';
+  assert.equal(L.portraitFit(ctx),undefined);
+  delete view.target;
+  view.mode='ots';view.viewerId='B';
+  s.visual.characterInputs[0].visibility='face_visible';
+  assert.deepEqual(L.portraitFit(ctx).actors.map(a=>a.id),['A']);
+  ctx.camera={width:640,height:360};
+  assert.equal(L.portraitFit(ctx),undefined);
+});
+
 test('a staged opening follows the shot size and angle, and its keys must perform its scene move',()=>fixture(f=>{
   const shot=f.win.SCENES[0], scene={no:1,directionDefaults:{cameraMoves:[]}};
   f.win.STRUCTURE={scenes:[scene]};
@@ -562,21 +577,11 @@ test('a shot-video shot previews at the take its call renders', () => {
   assert.ok(frames()[1]<frames()[2]&&frames()[2]<60);
 });
 
-test('every shot gets a clip only where the saved video route takes a motion reference clip',()=>{
+test('the current request alone enables local review movies',()=>{
   const {clipMode}=require('../../skills/storyboard/references/sheet-previz.js');
-  const episode=fs.mkdtempSync(path.join(os.tmpdir(),'clip-mode-')),board=path.join(episode,'storyboard');
-  try {
-    fs.mkdirSync(path.join(episode,'.work'));
-    const route=video=>{
-      fs.writeFileSync(path.join(episode,'.work','model-settings.json'),JSON.stringify({config:{models:{video}}}));
-      return clipMode(board);
-    };
-    assert.equal(clipMode(board),'moves');
-    assert.equal(route({engine:'astra-genai',operation:'image',model:'minimax-h3'}),'moves');
-    assert.equal(route({engine:'seedance',operation:'reference'}),'all');
-    assert.equal(route({engine:'mlx',operation:'reference'}),'all');
-    assert.equal(clipMode(board,'moves'),'moves');
-  } finally {fs.rmSync(episode,{recursive:true,force:true});}
+  assert.equal(clipMode('.'),'none');
+  for(const mode of ['none','moves','all'])assert.equal(clipMode('.',mode),mode);
+  assert.throws(()=>clipMode('.','auto'),/clips must/);
 });
 
 test('sheet rigs, a wrist handover and marked set cameras survive a two-shot storyboard animatic',
@@ -642,7 +647,7 @@ test('sheet rigs, a wrist handover and marked set cameras survive a two-shot sto
       const ask=()=>shotImageRequest({path:path.dirname(board),id:'s0001',frame:'start',prompt:'Two figures exchange the case.'});
       assert.throws(ask,/blender_previz_required/);
       // A moving camera renders its clip. The held shot is staged as stills, and each part gets a contact sheet.
-      const stills=await manageLocation({action:'animatic',board,sceneNo:1});
+      const stills=await manageLocation({action:'animatic',board,sceneNo:1,clips:'moves'});
       assert.equal(stills.clips,'moves');
       assert.equal(stills.clip,undefined);
       assert.deepEqual(stills.shots.map(r=>!!r.clip),[true,false]);
@@ -761,12 +766,13 @@ test('sheet rigs, a wrist handover and marked set cameras survive a two-shot sto
       const partsBoard=structuredClone(saved),extraShot=structuredClone(partsBoard.SCENES[0]);
       extraShot.id='s0099';partsBoard.SCENES.splice(1,0,extraShot);
       const {reviewPartClips}=require('../../skills/storyboard/references/sheet-previz.js');
-      const review=()=>reviewPartClips(partsBoard,directory,[{scope:'1',clip:'combined.mp4'}],false)[0].parts;
+      const review=(render=false)=>reviewPartClips(partsBoard,directory,[{scope:'1',clip:'combined.mp4'}],false,render)[0].parts;
       const heldPart=structuredClone(saved);
       delete heldPart.SCENES[1].visual.stagingPreview.clip;
       assert.deepEqual(reviewPartClips(heldPart,directory,[{scope:'1',sheets:[{ids:['s0001'],path:'a.png'},{ids:['s0002'],path:'b.png'}]}],false)[0].parts,
         [{ids:['s0001'],clip:rec.clip},{ids:['s0002'],sheet:'b.png',still:saved.SCENES[1].visual.stagingPreview.start.path,moves:[]}]);
-      const [firstPart,secondPart]=review();
+      assert.equal(review()[0].clip,undefined);
+      const [firstPart,secondPart]=review(true);
       assert.deepEqual(firstPart.ids,['s0001','s0099']);
       assert.deepEqual(secondPart.ids,['s0002']);
       const metadata=file=>JSON.parse(execFileSync('ffprobe',['-v','error','-select_streams','v:0',
@@ -1024,7 +1030,8 @@ test('sheet rigs, a wrist handover and marked set cameras survive a two-shot sto
       L.saveBoard(board,saved);
       const clipBytes=fs.readFileSync(result.clip);
       fs.appendFileSync(result.clip,'changed');
-      assert.throws(ask,/blender_previz_required/);
+      assert.doesNotThrow(ask);
+      assert.equal(L.reviewAnimatics(saved,directory).length,0);
       fs.writeFileSync(result.clip,clipBytes);
       assert.doesNotThrow(ask);
       // A reel and its shot previews written before contact sheets and render keys stay current.
@@ -1038,6 +1045,9 @@ test('sheet rigs, a wrist handover and marked set cameras survive a two-shot sto
       L.saveBoard(board,reworded);
       assert.throws(ask,/blender_previz_required/);
       const restaged=await manageLocation({action:'animatic',board,sceneNo:1});
+      assert.equal(restaged.clips,'none');
+      assert.equal(restaged.clip,undefined);
+      assert.ok(restaged.shots.every(r=>!r.clip));
       assert.deepEqual(restaged.shots.map(r=>r.reused),[true,true]);
       assert.equal(restaged.shots[1].firstFrame,saved.SCENES[1].visual.stagingPreview.start.path);
       assert.doesNotThrow(ask);

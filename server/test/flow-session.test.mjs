@@ -1,4 +1,4 @@
-import {stagedPictureBasis} from '../dist/shot-image-basis.js';
+import {guideImageBasis,stagedPictureBasis} from '../dist/shot-image-basis.js';
 import layout from '../../skills/storyboard/references/screen-layout.js';
 import locations from '../../skills/storyboard/references/location-assets.js';
 import {shotVisualParts,sceneTurnDirection,resolvedDirection} from '../dist/video-prompt.js';
@@ -464,6 +464,10 @@ test('staged Flow uses the reviewed portrait as Start and rejects substitutions 
   assert.ok((await call('diff',{...settings,aspect:'16:9'})).blockers.includes('staged_aspect_mismatch'));
   await call('sync',{...settings,spaceId,rights:true,manifest:plan.manifest,images:[pin.image]});
   assert.equal((await call('draft',{...settings,...request,rights:true,manifest:plan.manifest})).phase,'draft');
+  f.board.STRUCTURE.scenes[0].directionDefaults={cameraMoves:[{technique:'camera.dolly-in',amplitude:'micro',scale:1.08}]};
+  write();
+  assert.ok((await call('diff',settings)).blockers.includes('staged_picture_required'));
+  delete f.board.STRUCTURE.scenes[0].directionDefaults;
   delete shot.visual.stagedPictures;
   write();
   assert.ok((await call('diff',{...settings,mode:'ingredients'})).blockers.includes('staged_picture_required'));
@@ -477,6 +481,32 @@ test('staged Flow uses the reviewed portrait as Start and rejects substitutions 
   const swapped=await call('diff',{...scope,reviewedStart:pin.guide});
   assert.ok(swapped.blockers.includes('staged_proxy_input') && swapped.blockers.includes('staged_aspect_mismatch'));
   assert.ok(swapped.blockers.includes('staged_picture_required'));
+});
+
+test('a staged moment promoted to End keeps its own guide and requires the finished picture',async t=>{
+  const f=await fixture(t),{dir,call,board,shot,write}=f;
+  shot.moments[2].pictureNeed='required';
+  Object.assign(shot,withMomentGuides(shot));
+  const row=shot.visual.guideFrames.at(-1);
+  row.path='arrival.png';
+  const start=stagePicture(f),preview=shot.visual.stagingPreview;
+  const n=shot.visual.guideFrames.length,key='guide-'+n;
+  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=blue:s=36x64','-frames:v','1',join(dir,row.path)]);
+  const image=locations.fileHash(join(dir,row.path));
+  preview.waypoints={[n]:preview.start};
+  preview.layoutKey=layout.layoutKey(shot,preview);
+  preview.evidenceKey=locations.renderEvidence(preview);
+  const basis=stagedPictureBasis(shot,board,key);
+  Object.assign(row,{basis:guideImageBasis(shot,row,board),sha256:image});
+  shot.visual.stagedPictures[key]={...start,image,basis};
+  write();
+  const settings={...scope,reviewedStart:start.image,endFrame:image};
+  const planned=await call('diff',settings);
+  assert.deepEqual(planned.blockers,[]);
+  assert.deepEqual(planned.items.map(i=>i.uses[0].role),['start','end']);
+  delete shot.visual.stagedPictures[key];
+  write();
+  assert.ok((await call('diff',settings)).blockers.includes('staged_picture_required'));
 });
 
 test('Frames accepts only the exact set of sheet revisions incorporated into the opening',async t=>{
@@ -524,6 +554,19 @@ test('a silent movement guide needs Ingredients, exact duration and verified sou
   await assert.rejects(sync(short,settings),/manifest_changed/);
   const local=await call('diff',scope);
   settings.motionApproval=local.localMotion;
+  // A renamed preview remains local even with a matching historical approval.
+  shot.visual.video={previz:{clip:'previz/shot.mp4',sha256:local.localMotion,handoff:'reference_video'}};
+  write();
+  const held=await call('diff',settings);
+  assert.ok(held.blockers.includes('proxy_unapproved'));
+  assert.equal(held.items.length,1);
+  assert.doesNotMatch(held.prompt,/Video 1/);
+  shot.videoDirection.motionReferencePaths=['previz/shot.mp4'];
+  write();
+  assert.deepEqual((await call('diff',scope)).blockers,[]);
+  delete shot.visual.video;
+  shot.videoDirection.motionReferencePaths=['move.mp4'];
+  write();
   const plan=await call('diff',settings);
   assert.deepEqual(plan.blockers,[]);
   assert.match(plan.prompt,/Video 1 supplies only timing/);

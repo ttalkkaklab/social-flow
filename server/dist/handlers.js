@@ -1063,7 +1063,7 @@ export const ROUTES = {
             return text(`Blender scene build failed: ${r.error}`, true);
         const built = (r.scene.built ?? []).map((b) => (b.kind ? `${b.name} (${b.kind})` : `${b.name} (glb, ${b.objects} objects)`));
         return text(`Blender previz set ${request.reset ? 'built' : 'extended'} — ${built.length} added${built.length ? `: ${built.join(', ')}` : ''}.\n` +
-            `Next: blender_camera_set to frame it, then blender_render_previz to look.\n\n${blender.describeScene(r.scene)}`);
+            `Next: blender_camera_set to frame it, then render a local preview only on user request.\n\n${blender.describeScene(r.scene)}`);
     },
     blender_camera_set: async (args) => {
         const r = await blender.setCamera(parseArgs(blender.blenderCameraSetSchema, args));
@@ -1071,7 +1071,7 @@ export const ROUTES = {
             return text(`Blender camera set failed: ${r.error}`, true);
         const keys = r.scene.applied?.keyframes ?? [];
         return text(`Camera "${r.scene.applied?.camera ?? 'Camera'}" ${keys.length ? `keyed at frames [${keys.join(', ')}]` : 'set as a static shot'}.\n` +
-            `Next: blender_render_previz and open the stills; iterate in numbers.\n\n${blender.describeScene(r.scene)}`);
+            `Only on explicit request for local review, use blender_render_previz and open the stills; iterate in numbers.\n\n${blender.describeScene(r.scene)}`);
     },
     blender_object_animate: async (args) => {
         const r = await blender.animateObject(parseArgs(blender.blenderObjectAnimateSchema, args));
@@ -1088,7 +1088,7 @@ export const ROUTES = {
         const keys = a?.keyframes ?? [];
         return text(`Person "${a?.object}" posed — ${blender.describeKeys(keys)} on ${a?.bones?.length ?? 0} bones (${(a?.bones ?? []).join(', ')}).\n` +
             `At frame ${keys[keys.length - 1]}: ${blender.describeTails(a?.tails)}\n` +
-            `Next: blender_render_previz and open the stills; the landmark line above says where the hands and feet are, so iterate in numbers.\n\n${blender.describeScene(r.scene)}`);
+            `Only on explicit request for local review, use blender_render_previz and open the stills; the landmark line above says where the hands and feet are, so iterate in numbers.\n\n${blender.describeScene(r.scene)}`);
     },
     blender_motion_import: async (args) => {
         const r = await blender.importMotion(parseArgs(blender.blenderMotionImportSchema, args));
@@ -1103,7 +1103,7 @@ export const ROUTES = {
             `Matched ${mapped.length}/${blender.BLENDER_RIG_BONES.length} bones: ${mapped.join(', ')}\n` +
             `${m?.unmapped?.length ? `Unmatched (hold rest relative to parent): ${m.unmapped.join(', ')}\n` : ''}` +
             `At frame ${first}: ${blender.describeTails(a?.tails)}\nAt frame ${last}: ${blender.describeTails(a?.tailsEnd)}\n` +
-            `Next: blender_render_previz to watch it; blender_object_animate on the root for the path across the floor.\n\n${blender.describeScene(r.scene)}`);
+            `Only on explicit request for local review, use blender_render_previz to watch it; blender_object_animate on the root for the path across the floor.\n\n${blender.describeScene(r.scene)}`);
     },
     blender_render_previz: async (args) => {
         const r = await blender.renderPreviz(parseArgs(blender.blenderRenderPrevizSchema, args));

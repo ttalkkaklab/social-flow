@@ -366,18 +366,10 @@ function partIds(win, reel) {
   return shotGroups(win,reel.sceneNo,reel.seconds).map(group=>group.shots.map(s=>s.id));
 }
 
-// Every shot's clip is rendered only where the episode's saved video route takes a motion reference clip.
-const MOTION_REFERENCE_TOOLS=new Set(['seedance_reference','fasth3_omni_reference']);
-function clipMode(dir, requested) {
-  if (requested!==undefined) {
-    if (requested!=='all' && requested!=='moves') throw new Error('clips is "moves" or "all"');
-    return requested;
-  }
-  try {
-    const video=read(path.join(dir,'..','.work','model-settings.json')).config.models.video;
-    const adapter=require('../../_shared/video-catalog.json').adapters.find(a=>a.engine===video.engine && a.operation===video.operation);
-    return MOTION_REFERENCE_TOOLS.has(adapter?.tool)?'all':'moves';
-  } catch { return 'moves'; }
+// A saved route or an earlier review never requests another movie.
+function clipMode(_dir, requested='none') {
+  if (!['none','moves','all'].includes(requested)) throw new Error('clips must be none, moves or all');
+  return requested;
 }
 
 // One row per shot in cut order: opening, middle and closing frame.
@@ -392,14 +384,19 @@ function contactSheet(dir, rows, dest) {
     '-filter_complex',[...cells,...lines,stack].join(';'),'-map','[sheet]','-frames:v','1',dest]);
 }
 
-function reviewPartClips(win,dir,reels,check) {
+function reviewPartClips(win,dir,reels,check,render=false) {
   return reels.map(reel=>{
     const record=win.SB_DOC.stagingAnimatics[reel.scope];
+    const mode=record.clips ?? 'moves';
     const groups=shotGroups(win,record.sceneNo,record.seconds);
     const folder=path.dirname(reel.clip||reel.sheets[0].path);
     const parts=groups.map(({scene,partIndex,shots})=>{
       const ids=shots.map(s=>s.id);
-      const sources=shots.map(s=>s.visual.stagingPreview);
+      const sources=shots.map(s=>{
+        const preview=s.visual.stagingPreview;
+        return mode==='none' || mode==='moves' && !cameraMoving(s.shot.location.staging.camera)
+          ? {start:preview.start} : preview;
+      });
       if(!sources.every(source=>source.clip)){
         // Held shots are read from their stills. A shot whose camera moves keeps its own clip.
         const sheet=reel.sheets?.find(item=>JSON.stringify(item.ids)===JSON.stringify(ids));
@@ -414,7 +411,8 @@ function reviewPartClips(win,dir,reels,check) {
       const dest=path.resolve(dir,clip),sum=dest+'.sha256';
       const current=fs.existsSync(dest) && fs.existsSync(sum) && fs.readFileSync(sum,'utf8').trim()===sha(dest);
       if(!current){
-        if(check)throw new Error('Refresh the storyboard to rebuild the part preview '+clip);
+        if(check && record.parts?.some(p=>p.clip===clip))throw new Error('Request local playback again to rebuild '+clip);
+        if(!render)return {ids,still:sources[0].start.path,moves:shots.map((s,i)=>({id:s.id,clip:sources[i].clip}))};
         const temp=fs.mkdtempSync(path.join(path.dirname(dest),'.part-'));
         try{
           const list=path.join(temp,'clips.txt'),output=path.join(temp,'preview.mp4');
@@ -438,8 +436,7 @@ function reviewPartClips(win,dir,reels,check) {
 
 function assemble(win, dir, args, render) {
   const fps=args.fps??24, shots=framePlan(win,args), scope=args.sceneNo===undefined?'board':String(args.sceneNo);
-  // A reel asked for with every clip keeps them on its next render.
-  const clips=clipMode(dir,args.clips??win.SB_DOC?.stagingAnimatics?.[scope]?.clips);
+  const clips=clipMode(dir,args.clips);
   const output=fs.mkdtempSync(path.join(dir,'animatic-'));
   try {
     let startFrame=0;
@@ -449,7 +446,7 @@ function assemble(win, dir, args, render) {
       const preview=render(s,frames,fps,clips);
       ranges.push({shotId:s.id,startFrame,frames,firstFrame:preview.start.path,middleFrame:preview.middle.path,lastFrame:preview.end.path,
         cue:s.shot.location.staging.cue,landing:s.shot.location.staging.landing,
-        fingerprint:preview.fingerprint,...(preview.clip?{clip:preview.clip}:{}),reused:before===preview.start.path,contact:preview.contact});
+        fingerprint:preview.fingerprint,...(preview.clip && (clips==='all'||clips==='moves' && cameraMoving(s.shot.location.staging.camera))?{clip:preview.clip}:{}),reused:before===preview.start.path,contact:preview.contact});
       startFrame+=frames;
     }
     const row=id=>{const r=ranges.find(range=>range.shotId===id);return [r.firstFrame,r.middleFrame,r.lastFrame];};
@@ -474,8 +471,13 @@ function assemble(win, dir, args, render) {
     win.SB_DOC??={};
     win.SB_DOC.stagingAnimatics={...win.SB_DOC.stagingAnimatics,[scope]:{
       ...(report.clip?{clip:path.relative(dir,report.clip),sha256:report.sha256}:{}),sheets,
-      fps,sceneNo:args.sceneNo,seconds:args.seconds,...(clips==='all'?{clips}:{}),
+      fps,sceneNo:args.sceneNo,seconds:args.seconds,clips,
       shots:ranges.map(({shotId,frames,fingerprint})=>({shotId,frames,fingerprint}))}};
+    if(clips!=='none'){
+      const record=win.SB_DOC.stagingAnimatics[scope];
+      const [review]=reviewPartClips(win,dir,[{scope,...record}],false,true);
+      record.parts=review.parts.filter(p=>p.clip).map(({clip})=>({clip,sha256:sha(path.resolve(dir,clip))}));
+    }
     return report;
   } catch(e) { fs.rmSync(output,{recursive:true,force:true}); throw e; }
 }

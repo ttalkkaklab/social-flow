@@ -191,7 +191,8 @@ function checkStagedImages(card, board, files, items, input, aspect, failures) {
             if (use.role !== 'start' && use.role !== 'end' && use.role !== 'guide')
                 continue;
             const index = Number(use.slot.match(/-guide-([0-9]+)\.image$/)?.[1]);
-            const key = use.role === 'guide' ? stagedPictureKey(card, 'start', index) : use.role;
+            // Promotion to End changes the editor slot, not the origin of the still.
+            const key = index ? stagedPictureKey(card, 'start', index) : use.role;
             const pin = pictures?.[key], guide = stagedGuide(preview, key);
             try {
                 if (!pin || !guide || pin.shotId !== card.id || pin.fingerprint !== preview.fingerprint ||
@@ -223,7 +224,7 @@ function manifest(input, binding, state, replay) {
     const legacy = replay === 'legacy';
     const { episode, sceneNo, part, mode, resolution, seconds } = input;
     const previous = !!replay && replay !== 'preI2v';
-    const report = prepareFlow({ action: 'inspect', episode, sceneNo, part }, input.noPreviz === true, legacy, replay === 'timed' || legacy, previous && replay !== 'previousPrompt' && replay !== 'registrationOnly', previous);
+    const report = prepareFlow({ action: 'inspect', episode, sceneNo, part }, input.noPreviz === true, legacy, replay === 'timed' || legacy, previous && replay !== 'previousPrompt' && replay !== 'registrationOnly', previous, !!replay);
     const images = new Map();
     const failures = new Set();
     const visible = new Set();
@@ -379,10 +380,13 @@ function manifest(input, binding, state, replay) {
             promotedEnd = { ...candidate, uses: candidate.uses.map(u => ({ ...u, role: 'end' })) };
     }
     const localGuides = items.filter(a => (!storyImages && a.uses.every(u => u.role === 'guide') && (!promotedEnd || a.sha256 !== endFrame)) || a === clip && !motion);
-    if (clip && !motion && /\bVideo 1\b|\bproxies\b/i.test(single?.prompt?.nodes.map(n => n.kind === 'text' ? n.text : '').join(' ') ?? ''))
+    const promptWords = single?.prompt?.nodes.map(n => n.kind === 'text' ? n.text : '').join(' ') ?? '';
+    const proxyPrompt = createRequire(import.meta.url)('../../skills/_shared/video-selection.js').proxyPrompt;
+    if (replay ? clip && !motion && /\bVideo 1\b|\bproxies\b/i.test(promptWords)
+        : proxyPrompt(promptWords) || !motion && /\bVideo\s*1\b/i.test(promptWords))
         failures.add('proxy_prompt');
     items = items.filter(a => !localGuides.includes(a)).map(a => promotedEnd && a.sha256 === endFrame ? promotedEnd : a);
-    if (mode === 'ingredients' || (embedded.length || localGuides.length) && items.every(a => a.uses.every(u => ['start', 'end'].includes(u.role))))
+    if (mode === 'ingredients' || (embedded.length || localGuides.length || promotedEnd && !replay) && items.every(a => a.uses.every(u => ['start', 'end'].includes(u.role))))
         failures.delete('exact_start_extra_inputs');
     if (motion && items.length > 6)
         failures.add('motion_history_limit');
@@ -401,15 +405,17 @@ function manifest(input, binding, state, replay) {
         if (!card || !stagedPreview(card) || replay)
             failures.add('character_ingredients_required');
         else if (reviewedStart) {
-            const { entersLater } = createRequire(import.meta.url)('../../skills/storyboard/references/shot-moments.js');
-            const selected = card.visual?.guideFrames?.find(g => g.cameraAnchor === 'start' || g.triggers?.includes('opening'))?.visibleSubjects;
-            if ([...visible].some(id => entersLater(card, id) || selected && !selected.includes(id)))
+            const { entersLater, guideShowsActor } = createRequire(import.meta.url)('../../skills/storyboard/references/shot-moments.js');
+            const opening = card.visual?.guideFrames?.find(g => g.cameraAnchor === 'start' || g.triggers?.includes('opening'));
+            if ([...visible].some(id => entersLater(card, id) || opening?.visibleSubjects && !guideShowsActor(opening, id)))
                 failures.add('character_not_in_start');
         }
     }
     const labels = items.map((a, i) => {
         if (a === motion)
-            return 'Video 1 supplies only timing, camera path and body movement. Replace the proxies with the live-action subjects in the images.';
+            return replay
+                ? 'Video 1 supplies only timing, camera path and body movement. Replace the proxies with the live-action subjects in the images.'
+                : 'Video 1 supplies only timing, camera path and body movement. Keep the subjects from the finished pictures.';
         if (storyImages)
             return 'Image ' + (i + 1) + ' (' + (a.uses.some(u => u.role === 'start') ? 'opening' : 'continuity anchor') + ')';
         if (i === 0 && continuity)

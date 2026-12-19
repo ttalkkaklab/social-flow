@@ -222,7 +222,7 @@ async function prepare(target, options) {
   if (hasKeyframes) args = adapter.astraKeyframeVideoSchema.parse({ ...args,
     images: keyframeImages(scene, dir, args.numFrames, frameRate) });
   if (video.numFrames !== undefined && video.numFrames !== args.numFrames)
-    warnings.push('Stored numFrames differs from the optimized request. Refresh previz and quote before submitting a new generation.');
+    warnings.push('Stored numFrames differs from the optimized request. Refresh the quote before submitting a new generation.');
   const sound = { ...scene.sound };
   if (sound.audioSource === undefined && scene.narration?.some(line => (line.tts || '').trim())) sound.audioSource = onScreen ? 'video' : 'speech';
   const soundArgs = { ...args };

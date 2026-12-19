@@ -8,7 +8,7 @@ allowed-tools: ["mcp__social-flow__flow_session", "mcp__plugin_social-flow_socia
 
 # Generate Cut Videos
 
-For every channel and video model, [preserve the requested action](../storyboard/references/action-direction.md#preserve-the-requested-action). Keep previz local by default.
+For every channel and video model, [preserve the requested action](../storyboard/references/action-direction.md#preserve-the-requested-action). Render preview movies only when the user explicitly requests local playback. Never send a preview movie to a video model.
 
 On [paced boards](../storyboard/references/story-pacing.md) compare the compiled plan and selected take to the performed cue. Preserve the order of hearing, action and reaction. Report a missing cue, an early reveal or a changed speaker at the affected shot. Keep editorial clocks outside prompt text.
 
@@ -30,9 +30,9 @@ For I2V use `mode: "frames"` and `noPreviz: true`. Keep Blender stills and motio
 
 When the user approves several finished stills as composition guides, use Ingredients with `noPreviz: true` and `storyImages` listing the exact opening and production picture digests in order. Bind each to its moment. Check every numbered reference against the editor. Repeated poses can look like a hold. Check that the references show distinct changes.
 
-Keep the same mode and ordered inputs through diff, sync and draft. Remove the motion path by default. Keep pose guides for local review only. Verify the resolved prompt and attachments contain no proxy references.
+Keep the same mode and ordered inputs through diff, sync and draft. Remove preview paths from all generation inputs. Keep pose guides for local review only. Verify the resolved prompt and attachments contain no proxy references.
 
-Only for a signed exception with matching `motionApproval`, put one storyboard-relative path in the shot's `videoDirection.motionReferencePaths`. Use Ingredients. Review the pose stills locally in `diff.localGuides`. The clip supplies those poses. Keep at most five distinct images with the clip so the result history can verify them all. Check reference numbers in the final prompt. Include the MP4 digest in `sync.images` along with the picture digests. Supply a silent H.264 MP4 matching the entire requested length. Flow can lock the output duration to the video and hide its model picker. Verify the model before attaching, then verify the attached clip, source duration, resolution, quote and final text. A standalone voice pin stays local. Avoid sending unrelated sounds or extra footage. Never submit a changed quote or replace missing motion with a still silently.
+Do not set `motionApproval` or `motionReferencePaths` for a preview. Remove inherited instructions that name a proxy clip or ask the model to follow it. A separate edit of user-supplied footage must identify the original file and its purpose. Keep voice pins local.
 
 For an explicit Flow request, use `flow_prepare` with `action: "inspect"`, the absolute episode, scene number and saved part or shot ID. Omit the filters to inspect all units. Report blocked shots with the affected role, line or timing, plus `requiredCharacters` that must be registered first. Keep pinned WAV files local. Flow presets cannot carry a sheet's selected sample. Never substitute a voice, drop a turn or dub a line. Require native sound and speech engine `none`.
 

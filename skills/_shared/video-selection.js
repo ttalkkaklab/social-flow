@@ -10,7 +10,7 @@ const { videoLines, shotSpeakerFinding, shotBoundaryFinding } = require('../stor
 const { projectSceneCast, sceneSpeechRoute } = require('./scene-cast.js');
 const { orderedSpeech } = require('../storyboard/references/scene-direction.js');
 const { productionPerformance } = require('./scene-acting.js');
-const { framePlan, imageReferences, previzHandoff } = require('../storyboard/references/render-routing.js');
+const { framePlan, imageReferences } = require('../storyboard/references/render-routing.js');
 
 // Read image and performance intent before choosing any provider parameter names.
 function storyboardInputs(members, scene) {
@@ -33,8 +33,42 @@ function storyboardInputs(members, scene) {
   };
 }
 
+// Review movies never enter a generation request. Include old board records
+// and the digests of renamed copies, without reading an optional movie.
+function reviewMovies(board = {}, directory = '.') {
+  const records = [...(board.SCENES ?? []).flatMap(s => [s.visual?.video?.previz, s.visual?.stagingPreview]),
+    ...Object.values(board.SB_DOC?.stagingAnimatics ?? {}).flatMap(reel=>[reel,...(Array.isArray(reel?.parts)?reel.parts:[])])].filter(p => typeof p?.clip === 'string');
+  const files = new Set(records.map(p => path.resolve(directory,p.clip)));
+  const hashes = new Set(records.map(p => p.sha256).filter(Boolean));
+  return (file, sha256) => {
+    if (sha256 && hashes.has(sha256)) return true;
+    if (typeof file !== 'string') return false;
+    const normalized = path.resolve(directory,file.split(/[?#]/)[0]).replaceAll('\\','/');
+    const relative = path.relative(directory,normalized);
+    return files.has(normalized) || /^previz\/.*\.(?:mov|mp4)$/i.test(relative) ||
+      /\/(?:locations\/s\d+-(?:stage-|[^/]+-previz-)[^/]+\/[^/]+|animatic-[^/]+\/(?:animatic|part-[^/]+)|previz\/previz)\.(?:mov|mp4)$/i.test(normalized) ||
+      /^(?:previz|animatic)\.(?:mp4|mov)$/i.test(path.basename(normalized));
+  };
+}
+
+const proxyPrompt = text => /\b(?:clay[- ]model previz|model in video 1 is|proxies|(?:blender|3D) previ[sz]|previ[sz] (?:video|clip))\b/i.test(text);
+function assertGenerationMedia(board, directory, args, inputs = {}) {
+  const review = reviewMovies(board,directory);
+  const fail = () => { throw new Error('previz_local_only: remove the preview movie and its prompt binding before generating video'); };
+  for (const [file,digest] of Object.entries(inputs)) if (review(file,digest)) fail();
+  function inspect(value,key) {
+    if (Array.isArray(value)) return value.forEach(item => inspect(item,key));
+    if (value && typeof value === 'object') return Object.entries(value).forEach(([k,v]) => inspect(v,k));
+    if (typeof value !== 'string') return;
+    if (/prompt/i.test(key)) {
+      if (proxyPrompt(value)) fail();
+    } else if (key !== 'outputPath' && key !== 'filename' && (/(?:path|url)s?$/i.test(key) || /\.(mp4|mov)(?:[?#]|$)/i.test(value)) && review(value)) fail();
+  }
+  inspect(args,'');
+}
+
 // Board media paths are relative to the storyboard. API callers may also pass absolute paths.
-function seedanceMedia(shot, members = [shot]) {
+function seedanceMedia(shot, members = [shot], board = {SCENES:members}, directory = '.') {
   const slot = videoSlot(shot) || {};
   const fields = typeof slot.realFaceInput === 'boolean' ? {realFaceInput:slot.realFaceInput} : {};
   for (const key of ['omniReferenceTaskType', 'referenceVideoPaths', 'referenceVideoUrls', 'referenceVideoTaskIds', 'referenceAudioPaths', 'generateAudio'])
@@ -51,8 +85,7 @@ function seedanceMedia(shot, members = [shot]) {
       shot.sound?.effects?.some(effect => ['auto','native'].includes(effect.delivery)) &&
       (shot.sound.audioSource === 'video' || !(shot.narration || []).some(line => line.tts?.trim())))
     fields.generateAudio = true;
-  if (slot.previz?.clip && previzHandoff(shot) === 'reference_video')
-    fields.referenceVideoPaths = [...new Set([slot.previz.clip, ...(fields.referenceVideoPaths || [])])];
+  assertGenerationMedia(board,directory,fields);
   return fields;
 }
 
@@ -386,7 +419,7 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
       !spoken.some(line => line.delivery === 'on_screen' || line.delivery === 'off_screen'))
     selection = { ...selection, operation: 'image' };
   if (snapshot || source.endsWith('_override')) settings.validateModels({ video: speechRoute ? savedSelection : selection }, true, true);
-  const media = selection.engine === 'seedance' ? seedanceMedia(shot,members) : {};
+  const media = selection.engine === 'seedance' ? seedanceMedia(shot,members,stored,path.dirname(boardFile)) : {};
   const opening = scene?.frames !== undefined ? scene.frames.start : framePlan(first).start ||
     first.timeline?.images?.find(pin => pin.role === 'start' && pin.frame === 0)?.path;
   if (scene?.music?.decision === 'native' && !h3Scene && !selectionOnly)
@@ -400,4 +433,4 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
     // `board` is the view one call sees. A picture's record is checked against the board as it is stored.
     lines: videoLines(shot), production, board, storedBoard: stored, shot };
 }
-module.exports = { omniSpeechLine, readVideoContext, readVideoSnapshot, speechRenderSelection, MissingSceneDirection, selectOperation, seedanceMedia };
+module.exports = { proxyPrompt, reviewMovies, assertGenerationMedia, omniSpeechLine, readVideoContext, readVideoSnapshot, speechRenderSelection, MissingSceneDirection, selectOperation, seedanceMedia };

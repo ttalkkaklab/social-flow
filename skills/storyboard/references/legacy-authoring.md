@@ -1029,9 +1029,10 @@ Two generated forms count against the slot cap together:
 - **Motion background (`visual.video`)** — the scene itself as video. The scene's still becomes
   a parameter for a video laid under the background, and **narration, captions, and subtitles
   stay**. Use it where the movement itself is the content. `duration` inside one clip
-  (seedance 4–15s on the 2.0 grades and 4–30s on 2.5 — the previz route every motion background takes — server-validated) · points only · not combined with
-  per-line illustrations. Write the subject motion and sound as shot attributes. **Every generated cut is planned in 3D first** (user directive 2026-09-11) — `blender_scene_build` → `blender_camera_set` → `blender_render_previz`, or `previz-template.html` rendered with `render-motion-slide.mjs --previz` where Blender is missing — at the cut's billed length, 24 fps, one flat colour per actor, stored as `visual.video.previz` (`renderer` · `clip` · `firstFrame` · `sha256` · `camera.movement`; `modelPurpose:"previz"` on the API lane), and `check-scenes.js` refuses the cut without it ([blender-previz.md](blender-previz.md) §6):
-  the still is edited from the previz's first frame (§6.6), produce hands the clip to Seedance 2.x as `Video 1` with the still as `Image 1` — or, on a host video tool, the still and the prompt carry the previz (§6.7) — and `spatial-prompts.js` writes the binding sentences.
+  (Seedance 4–15s on the 2.0 grades and 4–30s on 2.5) · points only · no
+  per-line illustrations. Write the subject motion and sound as shot attributes.
+  Use the Blender PNG for the image, then the finished picture for I2V.
+  Render preview movies only when the user explicitly requests local playback. Never send a preview movie to a video model.
 **Backgrounds that become video sources** (scenes with b-roll attached, motion-background
 scenes) have to be photorealistic people planned onto `gpt_image_text2img` (high), not the
 local engine — blurry or peopleless, and those 8 seconds look like a still frame. The two
@@ -1057,7 +1058,7 @@ this says why. The convention is
 
 ```bash
 mkdir -p .work
-printf 'storyboard	engine_selection	motion background shot 3	seedance-2-0-video	previz cut on the reference route (PRODUCTION.videoModel), silent slot; rejected seedance-2-0-video-1080p (over the episode budget)\n' >> .work/decisions.tsv
+printf 'storyboard	engine_selection	motion background shot 3	seedance-2-0	finished image as Start (PRODUCTION.videoModel), silent slot. Rejected seedance-2-0-1080p (over the episode budget)\n' >> .work/decisions.tsv
 printf 'storyboard	image_engine	points backgrounds	image_local_generate	no text in frame, $0; rejected gpt high (cost, not needed here)\n' >> .work/decisions.tsv
 ```
 

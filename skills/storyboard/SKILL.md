@@ -27,7 +27,7 @@ Follow [host evaluation](../_shared/host-review.md) for every requested review.
 
 For serialized fiction, [load character memory](../_shared/character-memory.md) before drafting or changing what a character knows. Check the approved prefix and each role separately. Preview changes after the cut. Only explicit editorial approval of the reviewed edition permits character_memory_accept.
 
-For every channel and video model, [preserve the requested action](references/action-direction.md#preserve-the-requested-action). Keep previz local by default.
+For every channel and video model, [preserve the requested action](references/action-direction.md#preserve-the-requested-action). Render preview movies only when the user explicitly requests local playback. Never send a preview movie to a video model.
 
 For fiction and adaptations, check [what each character can know](references/story-knowledge.md) before planning shots and after edits. Preserve every private cue, actual transfer and consequence. Get a fresh account of the board in `decisionRead.knowledge`.
 
@@ -262,7 +262,7 @@ which wait for the user's pick ([cliché use](references/cliche-use.md#6-recomme
 in that case wait for their answer. For an unattended run, save the same preview in
 `scenario.md` and include it in the run report. Do not invent a user approval.
 
-Deliver the shared storyboard HTML with its Blender animatic (contact sheets, and clips for moving cameras) on storyboard requests.
+Deliver the shared storyboard HTML and Blender contact sheets. Render preview movies only when the user explicitly requests local playback. Never send a preview movie to a video model.
 Read [storyboard design](references/storyboard-design.md), generate with
 `node "$CLAUDE_PLUGIN_ROOT/skills/storyboard/references/storyboard-html.js" "<episodeDir>/storyboard"`
 after changes. Use `--episode-only` for a single existing episode. Repeat with `--check` to check template and library freshness. Inspect the episode detail from its library link. Storyboard shows directed shots, pictures, dialogue and playback. Keep image and video prompts, including take wording and revisions, in Prompt. Check that a prompt links back to the right shot. Explicit text-only or scenario-only requests stop at that scope.
@@ -768,7 +768,7 @@ source image when the shot needs to show its handoff.
 
 For recurring places, dialogue, entrances, travel or prop handoffs, plan one shared set.
 Build the Blender set with [location assets](references/location-assets.md) and compose each shot from its own camera.
-The saved previz renderer applies only to optional animated video references.
+A saved renderer sets how to render a requested local preview.
 Bind each shot's camera and complete actor start/end blocking, including off-camera actors,
 body facing and gaze. Within a `continuityGroup`, carry the previous cut's end state into the
 next start; explain time skips with `continuityBreak` and axis crossings with `lineCrossing`.
@@ -778,9 +778,9 @@ and name it in `storyboard_scene.timeCue`.
 For each directed scene, use [sheet staging](references/sheet-staging.md)
 before shot images. Read available sheet versions, select the camera cue and landing,
 stage actor routes, wrists and prop transfers, then render the scene or board with
-`location_manage animatic`. Read each cut on the contact sheet and play each camera move. For requested
-static compositions use `render`. The optional production motion reference uses
-`previz` on the same Blender set. Camera, actor or endpoint changes invalidate those
+`location_manage animatic`. Read the opening, middle and landing across each cut on the sheet.
+For static compositions use `render`. Reserve `previz` for explicit local playback requests.
+Camera, actor or endpoint changes invalidate those
 references. Continuity findings guide corrections without a new approval gate; record only
 actual image reviews. Local spatial renders make no paid calls.
 After a location render, read `references.spatial` and inspect `spatialPaths` for spatial
@@ -809,7 +809,7 @@ character sheet panels are the default exception (see the schema).
 
 The storyboard plans source/end states, references, blocking and motion; produce builds
 and inspects them. Missing images are pending, never visually approved. Read
-[blender-previz.md](references/blender-previz.md) when planning a generated cut's previz
+[blender-previz.md](references/blender-previz.md) only for a requested local preview
 and [shot speech](../produce/references/shot-speech.md) for line IDs, speaker/delivery and acting.
 Preserve the complete character handoff, including any selected `voiceReference`.
 Follow [voice continuity](../produce/references/voice-continuity.md) when planning

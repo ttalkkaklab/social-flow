@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import {imageMarkBasis, isOpening, openingMark} from './shot-image-direction.js';
+import {routingHash} from './routing-files.js';
 import { shotComposition } from './shot-composition.js';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -122,7 +123,14 @@ export function stagedGuide(preview:Preview, key:string) {
 export function stagedPictureBasis(card:Shot, win:Board, key:string) {
   const row = key==='end' ? card.visual?.guideFrames?.find(g=>g.cameraAnchor==='end') :
     key.startsWith('guide-') ? card.visual?.guideFrames?.[Number(key.slice(6))-1] : undefined;
-  return row ? guideImageBasis(card,row,win) : startImageBasis(card,win.FORMAT,sceneImageDirection(win,card));
+  const scene=win.STRUCTURE?.scenes.find(s=>s.no===card.scene);
+  // A scene-level move (including micro.scale) can change the opening lens
+  // even when every authored shot key and the saved guide remain unchanged.
+  const basis=row ? guideImageBasis(card,row,win) : startImageBasis(card,win.FORMAT,sceneImageDirection(win,card));
+  return routingHash({basis,format:win.FORMAT,scene:card.scene,beat:card.pictureBeat,
+    direction:scene?.directionDefaults,location:scene?.locationId,
+    framing:card.timeline?.framing,characters:card.visual?.characterInputs,
+    selection:card.visual?.guideFrames?.map(g=>g.visibleSubjects)});
 }
 
 export function openingImageStale(win: Board, card: Shot, image: string) {

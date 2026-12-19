@@ -8,7 +8,7 @@ allowed-tools: ["mcp__social-flow__scene_camera_review", "mcp__plugin_social-flo
 
 # Prompt
 
-For every channel and video model, [preserve the requested action](../storyboard/references/action-direction.md#preserve-the-requested-action). Before writing action prose, [plan the performance](../storyboard/references/action-direction.md#write-the-performance-before-the-prompt). Check each participant's goal, visible response, change in position and what carries into the next moment. Return missing events or a changed duration to the storyboard author before drafting. Keep previz local by default.
+For every channel and video model, [preserve the requested action](../storyboard/references/action-direction.md#preserve-the-requested-action). Before writing action prose, [plan the performance](../storyboard/references/action-direction.md#write-the-performance-before-the-prompt). Check each participant's goal, visible response, change in position and what carries into the next moment. Return missing events or a changed duration to the storyboard author before drafting. Render preview movies only when the user explicitly requests local playback. Never send a preview movie to a video model.
 
 For a [paced board](../storyboard/references/story-pacing.md#direct-the-performance-and-sound), check each `performances` cue in the final provider text and the dialogue direction after compression. In the shot action, direct the speaker's immediate tactic and the listener's visible choice. Keep the writer's private motive, clocks, reader notes and payoff out of the request. Check the compiled wording preserves the triggering line, who speaks it and when the listener moves.
 

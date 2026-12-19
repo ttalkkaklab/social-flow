@@ -6,7 +6,7 @@ const { droneSceneErrors, isDrone, full, MODES, STYLES, packPresets, motionError
 const { resolveStylePack } = require('./style-pack.js');
 const PROMPT = require('./assemble-bg-prompt.js');
 const sourceContext = require('./source-context.js');
-const { previzHandoff } = require('./render-routing.js');
+
 const { cutTreatment, castLines, defaultStyleRole } = require('./cut-treatments.js');
 const { cameraLock } = require('../../_shared/scene-acting.js');
 const LOOKS = {
@@ -47,16 +47,6 @@ function lockText(d, style, treatment, castLocks) {
     clause(d.continuity), 'Architecture and terrain keep stable geometry throughout', 'The look holds: ' + clause(treatment),
     'The episode camera language holds: ' + clause(style.camera)].join('. ');
   return castLocks?.length ? base + '. ' + castLocks.join(' ') : base;
-}
-/* The previz binding (blender-previz.md §6.3): on the reference route the motion prompt opens on the
-   vendor's clay-model template — the still is the first frame, the clip is the only reference for
-   camera and blocking, its look is not to be copied — and names which coloured model is which
-   character. clipAssemble puts this in the scene slot, ahead of the camera span. */
-function previzPreamble(p) {
-  const bindings = (p.actors || []).map(a => 'The ' + clause(a.color) + ' model in Video 1 is ' + clause(a.is) + (a.image ? ' from Image ' + a.image : '') + '.');
-  return ['Image 1 is the first frame.',
-    'Use Video 1, a 3D clay-model previz, as the only reference for camera movement, shot rhythm, shot-size changes, subject positions, motion trajectory and blocking; strictly keep its camera path, pacing and order of actions.',
-    'Do not reference its visual content.', ...bindings].join(' ');
 }
 /* The source still of a previz cut is edited from the previz's first frame, so the composition the
    clip starts on is the composition the still has (blender-previz.md §6.6). */
@@ -213,9 +203,7 @@ function assemble(win, index, dir) {
     if (videoTechnique) motionPrompt += '\n' + videoTechnique;
     if (performanceDirection) motionPrompt += '\nOrdered performance: ' + performanceDirection;
   } else if (!missingSlots.length) {
-    const onReferenceRoute = previz && (v.video.engine || v.engine || 'seedance') !== 'host' && previzHandoff(scene) === 'reference_video';
     const clip = PROMPT.clipAssemble({ engine: promptEngine, camera, techniques:scene.shot?.techniques, motion: motionText(d) + (performanceDirection ? '\nOrdered performance: ' + performanceDirection : ''), locks: lock,
-      ...(onReferenceRoute ? { scene: previzPreamble(previz) } : {}),
       audio: scene.sound?.effects?.some(effect => ['auto', 'native'].includes(effect.delivery)) &&
         scene.sound.audioSource !== 'speech' && (scene.sound.audioSource === 'video' || !scene.narration?.some(line => text(line.tts)))
         ? 'scene effects follow visible actions; use the prepared sound plan'
@@ -253,7 +241,7 @@ function assemble(win, index, dir) {
       '\nPreserve lighting. Follow the planned camera endpoint: ' + (camera.end || camera.framing || ''),
     motionPrompt };
 }
-module.exports = { assemble, LOOKS, beatsInWords, previzPreamble, PREVIZ_SOURCE_LOCK };
+module.exports = { assemble, LOOKS, beatsInWords, PREVIZ_SOURCE_LOCK };
 if (require.main === module) {
   try {
     const args = process.argv.slice(2), target = args[0], n = Number(args[args.indexOf('--shot') + 1]);
