@@ -48,17 +48,17 @@ episode work, continue to that skill after setup without asking for the same cho
    choice from this request or the selected directory when one exists. Call
    `project_manage action:options` and `capability_status`. Follow
    [model settings](../_shared/model-settings.md) in the following order. **Genre → video model and credentials
-   → BGM model and credentials, or no new music → image model and credentials → optional TTS**.
+   → BGM model and credentials, or no new music → image model and credentials → native episode speech**.
    Save `models.music:{engine:"ace"}` for new music, or `{engine:"none"}` for existing music or intentionally unscored work. New musical effects also use ACE. A historical provider in an episode snapshot does not select a provider for new generation.
    Recommend ASTRA GenAI (`astra-genai` / `z-image-turbo`) for initial image selection,
    not local mflux; readable-text images require GPT Image 2.
    Complete each credential step before the next model question; follow the shared
    credential procedure, including server reconnect and configuration recheck.
-   An explicit no-TTS choice saves `models.speech:{engine:"none"}`. Reuse explicit prior answers and existing settings.
+   For native episode speech save `models.speech:{engine:"none"}`. Leave existing episode snapshots intact.
    When the user chooses LTX on the machine running the plugin, call `video_catalog {engine:"ltx-desktop-local"}`.
    Offer its downloaded models and resolutions. Save `models.video.engine:"ltx-desktop-local"` and the selected model ID and resolution.
    Where direct Google calls are allowed, offer Nano Banana images from `image_catalog {engine:"gemini-image"}` and Omni 1.2 Flash from `video_catalog {engine:"gemini-omni"}`. Check `GEMINI_API_KEY` or `GOOGLE_API_KEY`. Omni needs native speech and cannot take pinned voice samples. Keep the speech engine at `none`.
-   For hosted video, show the LTX API and Google Cloud Veo choices from `video_catalog`. LTX can animate a pinned voice track. Veo can generate scene sound and accept external narration in assembly. List only the operations and resolutions the chosen model accepts. [Setup and model IDs](../_shared/video-routing.md#ltx-and-google-cloud-veo).
+   For hosted video, show the LTX API and Google Cloud Veo choices from `video_catalog`. For dialogue or narration, verify native soundtrack support for the chosen operation. List only the operations and resolutions the chosen model accepts. [Setup and model IDs](../_shared/video-routing.md#ltx-and-google-cloud-veo).
 
 4. Ask for the missing **visual style**, **video ratio**, and **output format** — asked
    once here, then reused (the owner's exception to assistant-decided preferences).
@@ -75,8 +75,8 @@ episode work, continue to that skill after setup without asking for the same cho
    ceiling (`episodeBudgetUsd`) if the user chooses them; the author carries that ceiling
    into `PRODUCTION.videoAuthorization.maxUsd` for routing. A ceiling is not permission to spend.
 5. Ask which SNS platforms are targets and whether to connect now or later.
-   Record all four platforms: disabled ones use `enabled:false,status:disabled`;
-   selected but unverified ones use `enabled:true,status:pending`.
+   Record Threads, Instagram, Facebook, YouTube and TikTok. For disabled targets use `enabled:false,status:disabled`.
+   For selected but unverified targets use `enabled:true,status:pending`.
    Record the user's connect-now/later choice, then save the local project below
    BEFORE starting platform setup: those skills need the channel profile to exist.
    Never put token values, client secrets or refresh tokens in project JSON.
@@ -91,8 +91,8 @@ saved choices. An unattended caller with incomplete setup returns
 For a new channel, author `profileMarkdown` from the
 [profile template](../channel/references/profile-template.md) using channel skill's
 audience, tone, voice and theme procedure. Keep its platform table and voice engine
-consistent with the selected settings. For speech engine `none`, do not invent
-voices, run voice auditions or generate speech samples. Do not generate sample media during setup.
+consistent with the selected settings. Setup generates no sample media. Later, the first audition on a new
+character sheet uses ElevenLabs `eleven_v4` even when separate episode speech is disabled.
 Pass the completed profile to `project_manage init`; for an existing profile omit
 it so the file stays untouched. The tool creates the catalog and episodes slot,
 adds local data/settings ignore rules, and preserves all existing assets.
@@ -100,7 +100,7 @@ adds local data/settings ignore rules, and preserves all existing assets.
 For platforms the user chose to connect now, continue with the platform setup
 skill or [token setup](../publish/references/token-setup.md), then call
 `sns_account_check` with this channel. Account creation uses setup-threads,
-setup-instagram or setup-youtube; Facebook uses token setup. Complete any
+setup-instagram, setup-youtube or setup-tiktok. Facebook uses token setup. Complete any
 login/consent step with the user. Save connected, accountId, public handle when
 available and the actual checkedAt only after verification. If connection fails
 or is deferred, keep pending and report the next concrete step. Production can

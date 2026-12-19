@@ -50,7 +50,9 @@ test('Meta Muse quotes output + measured/conservative input video seconds withou
   assert.equal(unverifiedExtend.reserveUsd, 2.8); // 5s output ($0.40) + 30s ceiling ($2.40)
   assert.equal(unverifiedExtend.estimatedUsd, 2.8);
 
-  // Non-Muse revision hash excludes ^muse. rows
+  // Only Muse rows are removed from earlier approvals. A separate source comment would change them.
+  const sheet = fs.readFileSync(new URL('../../skills/autoproduce/references/prices.tsv',import.meta.url),'utf8');
+  for (const row of sheet.split('\n').filter(row => /\bMuse\b/i.test(row))) assert.match(row,/^muse\./);
   const heygenRev = quoteVideo('heygen_reference', { resolution: '768p', durationSeconds: 10 }).revision;
   assert.notEqual(heygenRev, textQuote.revision);
 });

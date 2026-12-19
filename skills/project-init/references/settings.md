@@ -34,10 +34,10 @@ Example `setup-input.json` (illustrative choices, never automatic defaults):
     "project": {"name":"History stories","channel":"history"},
     "videoType": {"id":"documentary"},
     "models": {
-      "video": {"engine":"seedance","model":"dreamina-seedance-2-0-fast-260128","resolution":"720p"},
-      "music": {"engine":"lyria","model":"lyria-3.5"},
+      "video": {"engine":"muse","model":"muse-video-2.0","operation":"reference","resolution":"720p"},
+      "music": {"engine":"none"},
       "image": {"engine":"host","model":"host-managed","host":"codex"},
-      "speech": {"engine":"gemini","model":"gemini-3.8-flash-tts"}
+      "speech": {"engine":"none"}
     },
     "style": {"preset":"webtoon","palette":"Muted ochre and blue"},
     "production": {"mode":"video_50","renderRatioVersion":1,"format":"shorts-9x16","hookFactors":["visual_hook","curiosity_gap"],"previzRenderer":"blender","episodeBudgetUsd":5},
@@ -45,10 +45,11 @@ Example `setup-input.json` (illustrative choices, never automatic defaults):
       "threads": {"enabled":false,"status":"disabled"},
       "instagram": {"enabled":true,"status":"pending"},
       "facebook": {"enabled":false,"status":"disabled"},
-      "youtube": {"enabled":true,"status":"pending"}
+      "youtube": {"enabled":true,"status":"pending"},
+      "tiktok": {"enabled":false,"status":"disabled"}
     }
   },
-  "profileMarkdown": "Supply a completed channel profile with matching slug frontmatter, or omit when profile.md already exists."
+  "profileMarkdown": "---\nslug: history\n---\n# History stories\nShort documentaries for students.\n"
 }
 ```
 
@@ -84,8 +85,7 @@ Only the session's explicit `cwd` is checked; it does not search parent projects
 or initialize an arbitrary working directory. Hosts without this hook use the
 same skill preflight. Hook execution itself is network-free and read-only.
 
-Follow `options.modelSetupOrder` at first setup. After video credentials, ask which
-`music_catalog` model should make BGM and audience-only tonal cues. Save `models.music:{engine:"none"}`
-when the user chooses existing music or no score. Continue with image and optional TTS.
-For a project without separate TTS, save `models.speech:{engine:"none"}` with no
-`model`. Project `ready` validates saved choices. Use `capability_status` for provider setup.
+Follow `options.modelSetupOrder` at first setup. For new music use `models.music:{engine:"ace"}` and the
+connected ACE Music service. For existing music or no score use `models.music:{engine:"none"}`.
+Choose the image engine and set `models.speech:{engine:"none"}` for native video speech.
+Omit `model` for `none` and `ace`. Project `ready` validates saved choices. Use `capability_status` for provider setup.

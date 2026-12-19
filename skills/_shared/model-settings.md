@@ -20,7 +20,7 @@ for compatibility and explicit model changes; it preserves all project fields.
 
 At first setup, collect the choices in this order (owner directive, 2026-11-21).
 **Video type → video model and credentials → BGM model and credentials, or no new music
-→ image model and credentials → optional TTS model and credentials.** Save the choices once in that directory. Every new
+→ image model and credentials → native video speech.** Save the choices once in that directory. Every new
 episode uses those choices until the user explicitly requests a change. This takes
 precedence over automatic host detection, economy/quality routing, per-cut model
 escalation and repeated model questions in older skill sections. It is an explicit
@@ -51,7 +51,7 @@ node "${CLAUDE_PLUGIN_ROOT}/skills/_shared/model-settings.js" show "$WORKSPACE"
 ```
 
 `configured` reports the low-level model choices. Only `project_manage status` returning
-`ready` confirms the selected directory, all four model categories and project setup. `setup_required`: collect the type, video, BGM, image and TTS choices below before authoring a
+`ready` confirms the selected directory, all four model categories and project setup. `setup_required`: complete the type, video, music, image and native speech settings below before authoring a
 new generated episode or making a media call. `video_type_required`: older settings
 already contain models; collect the type and any missing project fields before episode work and save
 it with `update`. After workspace setup, resume an existing episode from its snapshot/board. A malformed file is an error to
@@ -66,7 +66,7 @@ selection. Existing choices may be offered as candidates.
 | `configured` | `model-settings.js show` | Type, video/image models and speech model or explicit none saved (model-only view). |
 | `migration_required` | both | Retired speech or video model; `retired[]` names `models.speech` / `models.video`. Update that choice explicitly before new generation. |
 | `video_engine_unsupported` | `video_plan` | A selection or override names Gemini Developer API Veo previews, the legacy `omni` engine or Seedance 1.x; choose a supported video model again (saving one is refused). Existing clips stay reusable. |
-| `voice_lane_required` | `video_plan` | A spoken cut (`on_screen` line, or native audio on `visual.clip` / b-roll) on an adapter with voice lane `none`; use a `reference` or `supplied` lane, or keep narration as TTS with `generateAudio:false`. |
+| `voice_lane_required` | `video_plan` | A spoken cut (`on_screen` line, or native audio on `visual.clip` / b-roll) on an adapter with voice lane `none`; check the selected operation for native speech support and report any mismatch before rendering. |
 | `project_setup_required` | `project_manage status` / `episode` | Project, style, production, SNS or channel layout missing; `missing[]` names them. An unattended caller reports it and defers authoring. |
 | `ready` | `project_manage status` | Complete settings; authoring starts without a preference question. |
 
@@ -133,15 +133,18 @@ prices. A configured credential does not guarantee a successful generation.
    MSR with the dialogue in the prompt and each speaker's pinned voice sample when one
    exists ([GenAI MSR](astra-genai.md#msr-and-v2-video)); a speaker without a sample is
    voiced from the prompt.
-   **Hosted vendor APIs (2026-11-18).** Three more choices go through the common vendor
-   layer: MiniMax H3 `{engine:"minimax", model:"MiniMax-H3", resolution:"768P",
-   operation:"reference"}` (`MINIMAX_API_KEY`), HeyGen Video 1 `{engine:"heygen",
-   model:"heygen-video-1", resolution:"768p", operation:"reference"}` (`HEYGEN_API_KEY`)
-   and the official LTX API `{engine:"ltx-api", model:"ltx-2-5-pro", resolution:"1920x1080",
-   operation:"audio"}` (`LTX_API_KEY`; `1080x1920` for 9:16). MiniMax and HeyGen take a
-   speaker's voice sample but cannot pin the start image as the first frame in the same
-   call; LTX takes no voice sample, so its spoken cuts use the pinned TTS track. Prices and
-   field contracts: [API schemas](https://github.com/ttalkkaklab/social-flow/blob/1eabc4fb598b99135fe39a1a2be1f7dbe07fd5a9/docs/research/2026-11-18-video-model-api-schemas/README.md).
+   **Hosted video models.** Check `video_catalog` with the chosen engine and operation.
+   MiniMax H3 (`minimax`, `MINIMAX_API_KEY`), HeyGen Video 1 (`heygen`, `HEYGEN_API_KEY`),
+   Meta Muse Video 2 (`muse`, `META_MODEL_API_KEY`), Alibaba HappyWan (`wan`, `FAL_KEY`)
+   and Kuaishou Kling 4.0 / 4.5 (`kling`, `FAL_KEY`) have reference operations.
+   For explicit selections, see [setup JSON](../project-init/references/settings.md),
+   [Muse prompts](../generate-cut-videos/references/prompt-muse.md),
+   [Wan prompts](../generate-cut-videos/references/prompt-wan.md) and
+   [Kling prompts](../generate-cut-videos/references/prompt-kling.md).
+   The hosted LTX API (`ltx-api`, `LTX_API_KEY`) cannot accept a voice sample.
+   Use only an operation that can perform the requested speech natively.
+   For direct Google Flow requests, keep the supported project video selection and
+   follow the [separate editor workflow](../generate-cut-videos/SKILL.md#google-flow-with-ego-lite).
 2. **BGM and audience-only tonal cues.** After the video model and its credential
    check, use connected ACE Music for new background music, drones, risers and stingers.
    Save `models.music:{engine:"ace"}` or an explicit existing-music choice `{engine:"none"}`. Native episode dialogue and physical effects use the video soundtrack. Historical provider receipts remain available. [Music routing](music-routing.md)
@@ -158,22 +161,12 @@ prices. A configured credential does not guarantee a successful generation.
    display or preserve readable text require `gpt-image-2` under the scoped exception
    above. Reuse saved choices; this recommendation does not migrate existing projects.
 
-4. **Episode TTS needed?** Ask whether this project needs separately generated episode speech. Every channel uses [ElevenLabs for new character sheet samples](../channel/references/character-identity.md#generate-and-use), independently of this setting.
-   If not, save `models.speech:{engine:"none"}` and skip speech model, voice and
-   credential questions. This covers silence, supplied recordings and native video
-   audio without a separate TTS call. Do not infer this choice from the genre.
-   If yes, select a **speech model**, then complete its credential check below. Offer available Gemini models, ElevenLabs `eleven_v4`, or configured ASTRA GenAI speech aliases
-   ([v4 API contract](elevenlabs-v4.md)); v4 Turbo uses a separate realtime WebSocket
-   and is not supported by the file-generation tools. Local TTS
-   engines are removed; do not offer Supertonic or MLX speech. Keep model selection separate from each
-   character's voice ID, language, speed and style. Show existing pinned voices
-   that conflict with the proposed engine/model during setup; let the user retain
-   an explicit character exception or request migration. Do not silently change
-   the voice or invent a voice ID on another provider. The model registry
-   (`tts-models.js`) marks only the 3.8 family (`tts_gemini_38`) as taking a voice
-   designed with `tts_voice_design`; when the saved speech model is another family,
-   using such a voice needs an explicit model exception recorded in
-   `PRODUCTION.modelSettings.overrides`.
+4. **Episode speech.** Save `models.speech:{engine:"none"}`. Include every spoken line,
+   its speaker and delivery in the video request, including off-camera dialogue,
+   narration and inner thoughts. For a revision, generate a new take with native
+   audio within the user's authorization. Keep existing character voices unless
+   the user requests a change. The first [character sheet sample](../channel/references/character-identity.md#generate-and-use)
+   uses [ElevenLabs v4](elevenlabs-v4.md) as a timbre reference. Setup itself generates no sample.
 
 **H3 background music.** Historical receipts and project settings can carry `h3BackgroundMusic`. New H3 scene requests keep only native speech and location sound. Choose `score` and attach an ACE track for a new underscore. Use `native` only to retain the score in an existing take.
 
@@ -224,9 +217,7 @@ chosen tool supports. Host `quality` is a prompt preference if no parameter exis
 
 ## Credential step after each selection
 
-Check each selected provider with `capability_status` after choosing video, BGM, image
-and finally speech if separate TTS is enabled. Skip the credential step for an explicit `none`. Reuse existing
-credentials; a shared key configured for video must not be requested again for TTS.
+Check video and image providers with `capability_status`. Verify the connected ACE Music service for new music. Skip credentials for an explicit `none` and reuse existing credentials.
 For a host tool, confirm that the tool is exposed and authenticated through the host;
 for local engines, check the installation. Neither requires an invented API token.
 
@@ -275,7 +266,7 @@ through storyboard → produce → edit-speech. Apply choices before cost quotes
 |---|---|
 | Image | `PRODUCTION.imageProvider` is `host` for host, otherwise `api` (including local tools). `modelSettings.models.image` supplies the exact engine/model/quality for every new still and edit. |
 | Video | `PRODUCTION.videoProvider` is `host`, `astra`, or `api` for other engines. `PRODUCTION.videoModel` uses `model:'host'` / `model:'astra'` for those adapters, otherwise the selected model, plus resolution where supported. Record `selection:{kind:'standing',reference:<snapshot or source file>}` (an optional `note:'Directory model selection'`); `project_manage episode` fills `PRODUCTION.videoModel` with `kind` and `reference`. Populate each cut's existing engine/model/resolution fields from the selection using that adapter's contract. |
-| Speech | With `engine:"none"`, skip episode TTS records and generation. New sheet samples follow the character casting instructions above. Use supplied/native audio or silence as planned. If separate synthesis becomes necessary, request an explicit speech choice and credentials before generation; never auto-enable TTS. Otherwise use `modelSettings.models.speech` when authoring new speaker `tts` records and resolve a compatible voice. Copy the selected model explicitly into `SB_DOC.characters[].tts` when selectable. Generate from those records with raw speech tools. |
+| Speech | Keep `models.speech.engine` at `none`. Preserve each speaker’s exact words and delivery in the native soundtrack request. Keep character samples separate. |
 
 Do not send this config object as a tool payload. Translate it into the selected
 tool's actual arguments; fixed-model tools get no invented `model` argument.

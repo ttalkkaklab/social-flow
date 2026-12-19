@@ -5,7 +5,7 @@
     "email": "ttalkkakman@gmail.com"
   },
   "metadata": {
-    "description": "social-flow marketplace \u2014 installs the channel-based short-form and long-form content pipeline plugin (built-in MCP server included)."
+    "description": "Install Social Flow for video planning, production and publishing with a bundled MCP server."
   },
   "plugins": [
     {
@@ -28,10 +28,12 @@
         "video",
         "tts",
         "publishing",
-        "mcp"
+        "mcp",
+        "tiktok",
+        "long-form-video"
       ],
-      "description": "Plan, produce, review, and publish channel-based social videos. Storyboard plans dialogue and stops for approval; produce builds approved episodes; autoproduce runs both unattended. Includes reusable characters, voice settings, media generation, research, and publishing tools in one bundled MCP server.",
-      "version": "0.136.4"
+      "description": "Plan short videos and long-form episodes with recurring characters. Review storyboards, render shots with native dialogue, score the edit and publish approved posts to YouTube, TikTok, Instagram, Facebook Pages and Threads.",
+      "version": "0.136.5"
     }
   ]
 }

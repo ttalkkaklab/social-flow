@@ -283,12 +283,9 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
   let authoredTurns;
   if (scene && (savedSelection.engine === 'gemini-omni' || nativeAllEngine)) {
     const {speechRevision} = require('./speech-contract.js');
-    const rawChars = board.SB_DOC?.characters;
-    const charList = Array.isArray(rawChars) ? rawChars : Object.entries(rawChars ?? {}).map(([id, v]) => ({ ...(v ?? {}), id }));
-    const charFor = speaker => charList.find(c => c?.id === speaker);
     authoredTurns = storedMembers.flatMap(card => orderedSpeech(card).filter(line => line.tts?.trim()).map(line => ({
       shotId:card.id, lineId:line.id, speaker:line.speaker, delivery:line.delivery, voiceoverKind:line.voiceoverKind,
-      text:line.tts, speechRevision:speechRevision(line, charFor(line.speaker)),
+      text:line.tts, speechRevision:speechRevision(line),
     })));
     if (savedSelection.engine === 'gemini-omni') {
       members = members.map(card => ({...card,narration:card.narration?.map(omniSpeechLine)}));

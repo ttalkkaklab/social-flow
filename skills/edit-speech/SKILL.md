@@ -27,8 +27,7 @@ shared `voice-selection.json` and identity `tts`, then compare engine, model and
 voice ID with `SB_DOC.characters`. That request authorizes updating the named
 characters' episode voice pins; a stale episode pin is not the requested voice.
 Back up the board, record the scoped change and regenerate affected requested
-media. Assert that each `plan_audio` result and actual generation receipt match
-the selected sheet before attaching audio. Report other affected episode lines
+media. Compare each requested speaker reference with the selected sheet and inspect the actual video plan before rendering. Report other affected episode lines
 as stale if they are outside the requested rebuild. A sample-only voice edit or
 an unrelated directory-default change still preserves existing episode pins.
 
@@ -54,39 +53,21 @@ new character dialogue or voices. Do not silently turn a user's dialogue into na
    `.work/speech-history/`. Never overwrite an old take. A voice configuration change affects
    every line spoken by that character; list those lines and regenerate them as a set only
    when the user asked for that voice change.
-   A line in a shot bound as `native` (MSR) has no take: the edit marks the clip stale.
-   Regenerate the clip through `video_plan` and bind it again with `attach_video`; skip step 3.
-3. Call `speech_manage action:plan_audio` for the affected line. Pass its `ttsPlan` fields with `directory` and `requestId` to `tts_plan`.
-   Give `tts_execute` the returned directory and plan ID. Attach with clean `generation.text` from
-   `expectedText` and the actual tagged request in `generation.voiceSettings`.
-   Use the resolved line direction; do not overwrite it with a generic character's
-   stylePrompt. For ElevenLabs v4, write a compact acting.direction/tags cue for
-   audible delivery; rich context and vocal paragraphs stay in the scene plan.
-   Report unsupported-control warnings without silently changing engines.
-   Follow [ElevenLabs v4](../_shared/elevenlabs-v4.md) for `/IPA/` pronunciation and
-   optional neighbor request IDs. Copy real IDs from existing receipts/sidecars;
-   retain the actual added arguments in voiceSettings. Preserve logging and clone
-   mode choices. Never guess a request ID or change clone mode on an API failure.
-   Do not call automatic listening, dictation, scoring or approval tools. Record the generator,
-   actual voice settings, text and speed in the generation receipt. Use `attach_audio` to bind
-   the file to its line revision, passing the actual generation arguments and text. Generated speech stays `not_reviewed`; that is usable output.
-4. For video work read the [speech production contract](../produce/references/shot-speech.md).
-   `plan_video` takes the selected adapter's documented capabilities, not a hardcoded model.
-   Carry the same context, intent and emotion into its video prompt with the visual action.
-   Match the source image's expression, gaze and prop state to this beat. Never batch
-   different reactions or nonconsecutive shots by shared source image and slice them later.
-   Attach all current line audio, then use the speech contract's compose-speech command
-   before audio-conditioned video generation; build-reel also runs it automatically.
-   It materializes planned reaction time and synchronizes any requested subtitle sidecar to speech intervals.
-   For visible dialogue, generate a fresh clip with the final WAV or regenerate native
-   speech from the authored lines. Applying TTS lip sync to previously generated video is
-   prohibited. Off-screen speech and narration can be mixed over existing action footage. Preserve the selected model and budget; a
-   change request does not authorize unrelated generations or publishing.
-5. Bind the new clip with `attach_video`, current revision, selected capabilities and videoPath;
-   this records the source audio hashes and clears stale status. If delivery already exists, rebuild the affected clip, audio timing, any requested sidecar and the final
-   edit using produce's existing commands. Preserve unaffected takes and report their hashes.
-   Do not label a script-only patch as a regenerated video. Return the changed shot/line,
-   speaker, text, new files and any media still needing regeneration. No listening approval.
+3. Prepare the revised video prompt with the exact speaker, line and delivery. Keep
+   the separate speech engine at `none`. For narration, thoughts and off-camera
+   lines, keep visible listeners silent. Check the model's voice capabilities.
+   Hold the shot if the requested voice cannot be honored.
+4. Follow [video generation and selection](../generate-cut-videos/SKILL.md) for the
+   chosen route. Keep the expression, gaze and prop state consistent with adjacent
+   shots. Render a new take with native audio for the affected shot or saved group
+   only within the authorized scope. Keep the previous take available. Never dub a
+   replacement line or mix new narration over an existing take.
+5. Verify the selected clip on the storyboard. For a native speech binding that
+   needs `attach_video`, supply the current revision, selected capabilities and
+   video path. If delivery already exists, rebuild the affected timing, requested
+   sidecar and final edit. Preserve unaffected takes. Report the changed shot and
+   line IDs, speaker, text, new files and any pending media. A script-only patch
+   leaves the video pending.
 
 If the user explicitly requests testing or an adversarial improvement loop, review the
 actual media as authorized and preserve the measured findings. A schema or planning pass
@@ -95,16 +76,10 @@ An explicitly requested review prepares evidence with `host_review` (`acting_rev
 `tts_review_acting` are its legacy aliases); no external evaluator is called. Do not call
 them in ordinary edit-speech runs.
 
-Generation receipts keep actual API arguments in voiceSettings. For Gemini,
-which has no language argument, put the declared text language in generation.language
-(e.g. ko). This is metadata, not an API parameter. Both attachment and assembly use the
-same voice/language normalization rules.
-
 Per-line `acting` supports `direction`/`tags` alongside the richer scene fields above.
 It is separate from the pinned identity voice and from visible/off-screen `delivery`. Use `speech_manage` to update
 acting, invalidate affected speech, and preserve unchanged takes. Follow
 [acting prompts](../produce/references/acting-prompts.md).
-ElevenLabs permits `eleven_v4` only; Gemini remains supported. For local VoxCPM2 choose `mlx-audio/voxcpm2` and use `tts_plan` and `tts_execute`.
 An explicitly requested review/improvement loop is permitted within its scope;
 normal production continues without scoring or listening approval.
 
