@@ -582,8 +582,9 @@ function recordScenePrompt(plan: VideoPlan) {
   const promptVersion=plan.selection.model==='minimax-h3' && plan.voiceContinuity ? '.voice-v2'
     : changedReferencePrompt ? '.reference-voice-v2' : '';
   const actionCutVersion = h3Scene && plan.authoredPrompt === undefined && plan.actionReferenceCoverage?.exchanges?.length ? '.action-cut-v1' : '';
-  // Older locks can contain duplicate camera directions on the very same board.
-  const framingVersion = h3Scene ? '.h3-framing-v2' : '';
+  // Previous H3 prompts could omit the bound camera marks on the same board revision.
+  const cameraBound = plan.requiredPictures?.some(row=>row.role.startsWith('camera-'));
+  const framingVersion = h3Scene ? (cameraBound ? '.h3-framing-v3' : '.h3-framing-v2') : '';
   const revision = plan.contextRevision + promptVersion + (h3Scene ? (plan.h3BackgroundMusic ? '.h3-music-on-v5' : '.h3-music-off-v5') : '') + '.camera-path-v1.reference-roles-v1.cast-v1' + actionCutVersion + framingVersion;
   const file = path.join(plan.episode, '.work/video-routing/scene-prompts', takeKey(plan.sceneNo, plan.part), revision);
   const digest = hash(plan.args.prompt);
@@ -1318,7 +1319,11 @@ function buildFittedPlan(input: PlanInput, resolved: ReturnType<typeof resolvePl
             VIDEO_ADAPTERS[plan.tool]?.voice === 'supplied' || cueRows.some(cue => !sent.includes(cue)))
           throw new Error('scene_opening_sound_required: the selected video request must carry the timed opening cue on its native soundtrack');
       }
-      if (resolved.context.sceneDirection?.stagedAction || (resolved.context.sceneMembers ?? []).some(card => actionPhase(card as Shot,contextScene(resolved.context))))
+      const currentScene=contextScene(resolved.context);
+      const local=localPosePolicy(plan,resolved.context.board as Board);
+      if (resolved.context.sceneDirection?.stagedAction || cueCards.some(card => actionPhase(card as Shot,currentScene) ||
+          local && (card as Shot).moments?.some(m=>m.pictureNeed==='required' && m.referenceUse==='pose' ||
+            currentScene?.pictureBeats?.some(b=>b.key===m.beatKey && b.action))))
         plan = withActionReferenceCoverage(plan,resolved.context);
       // Archived manifests predate exact parent IDs. Rebuild those approved requests byte-for-byte.
       return historical && !input.basedOnPlanId ? plan : bindRevision(plan, input.basedOnPlanId);
@@ -1846,7 +1851,17 @@ function withActionReferenceCoverage(plan: VideoPlan, context: Context): VideoPl
   const phased: {shotId:string; shotNo:number; exchange:string; phase:string; beat:string; file:string}[] = [];
   const phasePictures = new Map<string,string>();
   if (shotComposition().composed(board) && scene) {
-    const shots = cards.flatMap(card => shotComposition().phases(scene,card as Shot).flatMap(phase => {
+    // Required acting poses can also belong to a quiet beat outside a contact exchange.
+    // Keep their disclosure in the shot list without inventing an exchange or phase.
+    const evidenceFor = (card:Shot) => {
+      const phases=shotComposition().phases(scene,card);
+      if (!localPosePolicy(plan,board)) return phases;
+      return (card.moments??[]).map(m=>phases.find(p=>p.momentId===m.id) ?? {
+        required:m.referenceUse==='pose' && m.pictureNeed==='required',
+        momentId:m.id,beat:m.beatKey,phase:undefined,exchange:undefined,
+      });
+    };
+    const shots = cards.flatMap(card => evidenceFor(card as Shot).flatMap(phase => {
       if (!phase.required) return [];
       const input = plan.requiredPictures?.find(row => row.shotId === card.id && row.momentIds?.includes(phase.momentId));
       if (!input && localPosePolicy(plan,board)) {
@@ -1872,8 +1887,9 @@ function withActionReferenceCoverage(plan: VideoPlan, context: Context): VideoPl
       return [{shotId:String(card.id),path:input.path,fileInRequest:files.has(input.path),exchange:phase.exchange,
         phase:phase.phase,beat:phase.beat,momentId:phase.momentId}];
     }));
-    const exchanges = [...new Set(shots.map(row => row.exchange))].map(exchange => ({exchange,
-      shots:shots.filter(row => row.exchange === exchange).map(({shotId,phase,beat,momentId}) => ({shotId,phase,beat,momentId}))}));
+    const exchanges = [...new Set(shots.flatMap(row => row.exchange ? [row.exchange] : []))].map(exchange => ({exchange,
+      shots:shots.flatMap(row => row.exchange===exchange && row.phase ?
+        [{shotId:row.shotId,phase:row.phase,beat:row.beat,momentId:row.momentId}] : [])}));
     const pixels = [...files].map(f => context.picturePixels?.get(plan.inputs[f]) ?? imagePixelHash(f));
     const actionReferenceCoverage = {distinctInputPictures:new Set(pixels).size,
       shots,exchanges,...(context.unavailableActionFaces ? {unavailableFaces:context.unavailableActionFaces} : {})};

@@ -2,7 +2,7 @@
 
 Antigravity reviewed the design and implementation separately in read-only sessions. The ratings below apply to the material submitted for each assessment. Both reviews were qualitative. A clip requires a separate playback assessment.
 
-| Criterion | Maximum | Design round 14 | Implementation round 5 |
+| Criterion | Maximum | Design round 14 | Implementation round 6 |
 | --- | ---: | ---: | ---: |
 | Physical direction and causality | 25 | 24 | 24 |
 | Route correctness | 25 | 24 | 25 |
@@ -36,13 +36,13 @@ The largest changes concerned operation discovery, timing, consent for pictures 
 
 ## Implementation
 
-Session 5f6fc6cc-c958-4536-b972-4d818126aef4 scored the patch 76, 86, 89, 92 and 96. The reviewer read source, tests, incremental excerpts and test reports. The fifth report included eleven targeted test results. The reviewer did not run the full suite or inspect generated footage.
+Session 5f6fc6cc-c958-4536-b972-4d818126aef4 scored the patch 76, 86, 89, 92, 96 and 96. The reviewer read source, tests, incremental excerpts and test reports. The sixth assessment checked required local poses outside exchanges, quiet first setups, resolved groups and old camera prompt locks. The reviewer did not run the full suite or inspect generated footage.
 
 * Preserve the existing migration path for boards that opt into the action policy. Under that policy a camera anchor on a moving H3 shot consumes a verified picture slot even when the acting picture is optional. A standalone pose can remain local only with its written action and disclosure at approval.
 * Compare the entire non-moment part of each saved card, including guide files, basis and checksums. Changing a guide role requires fresh inspection. Cue-only changes keep the same picture basis.
 * Resolve the effective model from the request. The Flow editor exposes its current model directly. Its preview remains available for rehearsal while the guarded save requires a managed timing row.
 * Enforce both trace limits. A 1,201st decoded frame is an overflow sentinel. Long clips cannot produce a partial trace presented as complete.
 
-The wording check catches some empty descriptions. An editor must still verify that the words identify the actor, physical cause and result. After round five the implementation added the reviewer's remaining pronoun and generic travel examples and a routing regression case. The review did not retest that follow-up. Reordered cards can fail the guarded comparison. Tests do not simulate replacing a file between the two reads or saving an entire grouped H3 pair in the guarded editor.
+The wording check catches some empty descriptions. An editor must still verify that the words identify the actor, physical cause and result. After round six the wording check adopted the same travel verbs for nouns and pronouns. Reordered cards fail the guarded comparison to preserve playback order. Tests cover grouping and approval but do not simulate replacing a file between the two reads or saving an entire grouped H3 pair in the guarded editor.
 
 All footage, prompt receipts, project paths and cast records stay outside the repository.

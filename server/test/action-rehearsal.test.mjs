@@ -1,15 +1,24 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { VIDEO_ADAPTERS } from '../dist/video-registry.js';
-import { checkRehearsalKinds, describesPose, rehearse, rehearsalSchema } from '../dist/action-rehearsal.js';
+import { checkRehearsalKinds, describesPose, matchesRehearsalUnit, rehearse, rehearsalSchema } from '../dist/action-rehearsal.js';
 
 const gateway={tool:'astra_genai_scene',model:'minimax-h3',kind:'directed'};
 const beat={id:'turn',rhythm:'drive',motion:'The carrier plants a foot beside the post.'};
 const card={id:'s0001',duration:6,beats:[beat]};
 const run = input => rehearse(rehearsalSchema.parse({...gateway,shots:[card],...input}));
 
+test('a grouped rehearsal needs the resolved part and its two shots in order',()=>{
+  const pair={grouped:true,shots:[card,{...card,id:'s0002'}]};
+  const shotIds=pair.shots.map(s=>s.id);
+  assert.equal(matchesRehearsalUnit(pair,{shotIds}),false);
+  assert.equal(matchesRehearsalUnit(pair,{part:'group',shotIds:[...shotIds].reverse()}),false);
+  assert.equal(matchesRehearsalUnit(pair,{part:'group',shotIds}),true);
+});
+
 test('local poses need words independent of the image and each rhythm identifies a different check',()=>{
-  for(const vague of ['He moves forward.', 'She shifts.', 'He goes forward.', 'He moves to the left.', 'She moves quickly again', 'They act.', 'The ball moves.', 'Same as the picture.'])
+  for(const vague of ['He moves forward.', 'She shifts.', 'He goes forward.', 'He moves to the left.', 'She moves quickly again',
+    'They act.', 'The ball moves.', 'The man shifts.', 'The figure goes forward.', 'Same as the picture.'])
     assert.equal(describesPose(vague),false,vague);
   assert.ok(describesPose('The ball skids left across the chalk line.'));
   assert.ok(describesPose('She shifts her weight onto the left skate.'));

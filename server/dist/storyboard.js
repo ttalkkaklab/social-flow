@@ -61,7 +61,7 @@ import * as nodeModule from 'node:module';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import { checkRehearsalKinds, rehearse, rehearsalSchema } from './action-rehearsal.js';
+import { checkRehearsalKinds, matchesRehearsalUnit, rehearse, rehearsalSchema } from './action-rehearsal.js';
 // ── Plugin tree ─────────────────────────────────────────────────
 /** dist/bundle.js and dist/storyboard.js sit at the same depth — two up is the plugin root. */
 export const PLUGIN_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -2614,7 +2614,7 @@ function checkPreservedAction(win, input) {
     }))
         throw new Error('action_changed: repeat the stored pace and per-card duration before provider rounding');
     if (!selection.length || selection.some(row => !row.tool || row.tool !== result.route.tool || row.model !== result.route.model ||
-        row.status === 'not_verified' || row.status === 'split_required' || row.shotIds.length !== (run.grouped ? 2 : 1)) ||
+        row.status === 'not_verified' || row.status === 'split_required' || !matchesRehearsalUnit(run, row)) ||
         !isDeepStrictEqual(selection.flatMap(r => r.shotIds), cards.map(c => c.id)) ||
         result.actionPace && result.actionPace !== owner?.videoDirection?.actionPace)
         throw new Error('action_changed: rehearse the current route, grouping and pace');

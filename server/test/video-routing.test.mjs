@@ -2767,8 +2767,7 @@ test('a continuous boundary checks its neighbor again before planning, approval 
  assert.equal(calls,0);
 });
 
-test('adjacent H3 setups retain ordered pictures, voices and shot ownership in one submitted request', async t => {
- const {previewVideoGroups,applyVideoGroups}=await import('../dist/camera-groups.js');
+async function adjacentSetups(t) {
  const {f,card,hall,dir,words}=await departureStory(t);
  const opts={episode:f.episode,sceneNo:1};
  Object.assign(f.board.PRODUCTION.videoAuthorization,{maxUsd:5,openingSpendUsd:4});
@@ -2779,6 +2778,46 @@ test('adjacent H3 setups retain ordered pictures, voices and shot ownership in o
  hall.transitionCue='The two friends step through the door.';
  hall.shot.size='ws';
  f.board.STRUCTURE.scenes[0].pictureBeats.at(-1).setupId='exit';
+ return {f,card,hall,dir,words,opts,location};
+}
+
+test('a quiet first setup cannot hide required local poses in the second setup',async t=>{
+ const {previewVideoGroups,applyVideoGroups}=await import('../dist/camera-groups.js');
+ const {shotComposition}=await import('../dist/shot-composition.js');
+ const {f,card,hall,dir,opts,location}=await adjacentSetups(t);
+ f.board.STORY.actionPolicyVersion=1;
+ f.board.STRUCTURE.scenes[0].videoDirection.stagedAction=true;
+ const beats=f.board.STRUCTURE.scenes[0].pictureBeats;
+ for(const m of card.moments.slice(1))m.referenceUse='pose';
+ beats.at(-1).action={exchange:'door',phase:'start'};
+ for(const [i,visible] of ['The door swings across the hall.','The door stops flush against the jamb.'].entries()){
+   const key='b'+(4+i);
+   beats.push({key,opening:visible,summary:visible,setupId:'exit',action:{exchange:'door',phase:i?'reaction':'change'}});
+   hall.moments.push({id:'door'+i,beatKey:key,pictureNeed:'required',referenceUse:'pose',visible});
+ }
+ hall.visual.guideFrames=shotComposition().guides(hall);
+ for(const [i,row] of hall.visual.guideFrames.entries()){
+   row.path=i?'hall-'+i+'.png':hall.referenceImage;
+   const file=path.join(dir,row.path);
+   if(i)execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color='+['','pink','purple'][i]+':s=16x16','-frames:v','1',file]);
+   row.sha256=digest(fs.readFileSync(file));
+ }
+ for(const shot of [card,hall]){
+   shot.shot.location=location;
+   for(const frame of shot.visual.guideFrames)frame.basis=guideImageBasis(shot,frame,f.board);
+ }
+ f.save();
+ const preview=previewVideoGroups(opts);
+ assert.equal(preview.units.length,1,JSON.stringify(preview.findings));
+ applyVideoGroups({...opts,expectedRevision:preview.revision,proposalId:preview.proposalId});
+ const plan=await planManagedVideo({...opts,part:preview.units[0].part,requestId:'quiet-pair',maxCostUsd:0});
+ assert.deepEqual(plan.actionReferenceCoverage.shots.filter(row=>!row.fileInRequest).map(row=>row.momentId),['m1','m2','door0','door1']);
+ assert.throws(()=>approveVideo({episode:f.episode,planIds:[plan.id],localPoseIds:[card.id+'/m1',card.id+'/m2'],request:'Review the first shot only.'}),/local_pose_review/);
+});
+
+test('adjacent H3 setups retain ordered pictures, voices and shot ownership in one submitted request', async t => {
+ const {previewVideoGroups,applyVideoGroups}=await import('../dist/camera-groups.js');
+ const {f,card,hall,dir,words,opts,location}=await adjacentSetups(t);
  for(const shot of [card,hall]) {
    shot.shot.location=location;
    for(const frame of shot.visual.guideFrames) frame.basis=guideImageBasis(shot,frame,f.board);
@@ -3038,6 +3077,14 @@ test('a v2 moving shot verifies camera-only guides and retains the ordered poses
    assert.ok(bound.promptTemplate.includes('{'+bound.requiredPictures[1].promptKey+'}'));
    assert.deepEqual(bound.actionReferenceCoverage.shots.map(row=>row.fileInRequest),[true,false,false]);
  }
+ const locks=path.join(f.episode,'.work/video-routing/scene-prompts/1-s0001');
+ const locked=plan(true);
+ const name=fs.readdirSync(locks).find(name=>name.startsWith(locked.contextRevision)&&name.endsWith('.h3-framing-v3'));
+ assert.ok(name);
+ const old=path.join(locks,name.replace('framing-v3','framing-v2'));
+ fs.writeFileSync(old,'obsolete camera prompt');
+ assert.equal(plan(true).id,locked.id);
+ assert.equal(fs.readFileSync(old,'utf8'),'obsolete camera prompt');
  end.required=true;
  delete f.board.STORY.actionPolicyVersion;
  for(const m of card.moments.slice(1))delete m.referenceUse;
@@ -7345,6 +7392,19 @@ test('Wan keeps wanPrepared promptSha256 synchronized after bindShotCharacters, 
   assert.equal(i2vPlan.wanPrepared.finalPrompt, i2vPlan.args.prompt);
   assert.equal(i2vPlan.wanPrepared.promptSha256, digest(i2vPlan.args.prompt));
   assert.ok(i2vPlan.promptGuidance.advice.some(a => a.code === 'wan_first_last_constraints'));
+});
+
+test('a required H3 pose outside an exchange still requires explicit review',async t=>{
+ const {f,scene,plan,moments,refresh}=await ballShot(t);
+ f.board.STORY.actionPolicyVersion=1;
+ scene.videoDirection={stagedAction:false,openingPositions:[],fps:24,actionKind:'solo'};
+ for(const beat of scene.pictureBeats)delete beat.action;
+ for(const m of moments.slice(1))m.referenceUse='pose';
+ refresh();
+ const p=plan(true);
+ assert.deepEqual(p.actionReferenceCoverage.exchanges,[]);
+ assert.deepEqual(p.actionReferenceCoverage.shots.map(row=>row.momentId),['m1','m2']);
+ assert.throws(()=>approveVideo({episode:f.episode,planIds:[p.id],request:'Check quiet shot approval.'}),/local_pose_review/);
 });
 
 test('marked H3 keeps verified acting poses local, preserves cue order and exposes the effective operation',async t=>{

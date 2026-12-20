@@ -108,9 +108,8 @@ const norm=(s:string)=>s.trim().toLowerCase();
 export function describesPose(words:string){
   const prose=norm(words).replace(/\s+/g,' ');
   if(!/[a-z]+ [a-z]+/.test(prose) || /\b(?:as (?:shown|pictured)|see (?:the )?(?:guide|image|picture)|match (?:the )?(?:pose|guide|picture)|same as|this pose)\b/.test(prose)) return false;
-  // For a pronoun and generic travel, require an object, landmark or other concrete detail.
-  if(/^(?:he|she|they|it) (?:go(?:es)?|shifts?|moves?)(?: (?:to|the|left|right|forward|back|backward|away|ahead|quickly|slowly))*[.!?]?$/.test(prose))return false;
-  return !/^(?:(?:the|a) )?(?:[a-z'-]+ ){1,3}(?:moves?|acts?|does it|takes? action|changes? pose)(?: (?:now|quickly|slowly|forward|backward|backwards|back|ahead|away|again|fast|naturally|dynamically|left|right))*[.!?]?$/.test(prose);
+  // Generic travel needs an object, landmark or other concrete detail.
+  return !/^(?:(?:the|a) )?(?:[a-z'-]+ ){1,3}(?:go(?:es)?|shifts?|moves?|acts?|does it|takes? action|changes? pose)(?: (?:to|the|now|quickly|slowly|forward|backward|backwards|back|ahead|away|again|fast|naturally|dynamically|left|right))*[.!?]?$/.test(prose);
 }
 
 const rhythmReview = {
@@ -225,6 +224,13 @@ export function rehearse(input:z.infer<typeof rehearsalSchema>){
   });
   return {advisoryOnly:true,unverifiedRevision:input.boardRevision,route,actionPace,coaching:shots.some(s=>s.beats.some(b=>b.incidental||b.kind!==undefined&&b.kind!==input.kind))?'Use the mechanics listed for each beat.':coaching[input.kind],review,finalTracks,
     timing,unchecked:[...new Set(unchecked)],findings,proposals:findings.some(f=>f.blocking)?[]:proposals};
+}
+
+// Timing can fall back to the entire scene when saved groups are stale.
+// Only a resolved unit can authorize a grouped edit, even in a two-shot scene.
+export function matchesRehearsalUnit(run:z.infer<typeof rehearsalSchema>,row:{part?:string;shotIds:(string|undefined)[]}){
+  if(!run.grouped)return row.shotIds.length===1;
+  return !!row.part && row.shotIds.length===2 && row.shotIds.every((id,i)=>id===run.shots?.[i]?.id);
 }
 
 export function checkRehearsalKinds(run:z.infer<typeof rehearsalSchema>,stored?:z.infer<typeof kind>){

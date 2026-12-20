@@ -157449,8 +157449,7 @@ var norm = (s2) => s2.trim().toLowerCase();
 function describesPose(words) {
   const prose2 = norm(words).replace(/\s+/g, " ");
   if (!/[a-z]+ [a-z]+/.test(prose2) || /\b(?:as (?:shown|pictured)|see (?:the )?(?:guide|image|picture)|match (?:the )?(?:pose|guide|picture)|same as|this pose)\b/.test(prose2)) return false;
-  if (/^(?:he|she|they|it) (?:go(?:es)?|shifts?|moves?)(?: (?:to|the|left|right|forward|back|backward|away|ahead|quickly|slowly))*[.!?]?$/.test(prose2)) return false;
-  return !/^(?:(?:the|a) )?(?:[a-z'-]+ ){1,3}(?:moves?|acts?|does it|takes? action|changes? pose)(?: (?:now|quickly|slowly|forward|backward|backwards|back|ahead|away|again|fast|naturally|dynamically|left|right))*[.!?]?$/.test(prose2);
+  return !/^(?:(?:the|a) )?(?:[a-z'-]+ ){1,3}(?:go(?:es)?|shifts?|moves?|acts?|does it|takes? action|changes? pose)(?: (?:to|the|now|quickly|slowly|forward|backward|backwards|back|ahead|away|again|fast|naturally|dynamically|left|right))*[.!?]?$/.test(prose2);
 }
 var rhythmReview = {
   load: "Find the loaded foot or support before the push.",
@@ -157582,6 +157581,10 @@ function rehearse(input2) {
     findings,
     proposals: findings.some((f3) => f3.blocking) ? [] : proposals
   };
+}
+function matchesRehearsalUnit(run2, row) {
+  if (!run2.grouped) return row.shotIds.length === 1;
+  return !!row.part && row.shotIds.length === 2 && row.shotIds.every((id5, i2) => id5 === run2.shots?.[i2]?.id);
 }
 function checkRehearsalKinds(run2, stored) {
   if (stored === "directed" && run2.shots?.some((s2) => s2.beats.some((b) => b.incidental)))
@@ -157993,7 +157996,8 @@ function recordScenePrompt(plan2) {
   const h3Scene = plan2.tool === "astra_genai_scene" && plan2.selection.model === "minimax-h3";
   const promptVersion = plan2.selection.model === "minimax-h3" && plan2.voiceContinuity ? ".voice-v2" : changedReferencePrompt ? ".reference-voice-v2" : "";
   const actionCutVersion = h3Scene && plan2.authoredPrompt === void 0 && plan2.actionReferenceCoverage?.exchanges?.length ? ".action-cut-v1" : "";
-  const framingVersion = h3Scene ? ".h3-framing-v2" : "";
+  const cameraBound = plan2.requiredPictures?.some((row) => row.role.startsWith("camera-"));
+  const framingVersion = h3Scene ? cameraBound ? ".h3-framing-v3" : ".h3-framing-v2" : "";
   const revision2 = plan2.contextRevision + promptVersion + (h3Scene ? plan2.h3BackgroundMusic ? ".h3-music-on-v5" : ".h3-music-off-v5" : "") + ".camera-path-v1.reference-roles-v1.cast-v1" + actionCutVersion + framingVersion;
   const file3 = path35.join(plan2.episode, ".work/video-routing/scene-prompts", takeKey(plan2.sceneNo, plan2.part), revision2);
   const digest8 = hash4(plan2.args.prompt);
@@ -158778,7 +158782,9 @@ function buildFittedPlan(input2, resolved, persist, historical = false) {
         if (plan2.args.generateAudio === false || input2.args.generateAudio === false || VIDEO_ADAPTERS[plan2.tool]?.voice === "supplied" || cueRows.some((cue) => !sent.includes(cue)))
           throw new Error("scene_opening_sound_required: the selected video request must carry the timed opening cue on its native soundtrack");
       }
-      if (resolved.context.sceneDirection?.stagedAction || (resolved.context.sceneMembers ?? []).some((card) => actionPhase(card, contextScene(resolved.context))))
+      const currentScene = contextScene(resolved.context);
+      const local3 = localPosePolicy(plan2, resolved.context.board);
+      if (resolved.context.sceneDirection?.stagedAction || cueCards.some((card) => actionPhase(card, currentScene) || local3 && card.moments?.some((m2) => m2.pictureNeed === "required" && m2.referenceUse === "pose" || currentScene?.pictureBeats?.some((b) => b.key === m2.beatKey && b.action))))
         plan2 = withActionReferenceCoverage(plan2, resolved.context);
       return historical && !input2.basedOnPlanId ? plan2 : bindRevision(plan2, input2.basedOnPlanId);
     } catch (error2) {
@@ -159239,7 +159245,18 @@ function withActionReferenceCoverage(plan2, context2) {
   const phased = [];
   const phasePictures = /* @__PURE__ */ new Map();
   if (shotComposition().composed(board) && scene) {
-    const shots2 = cards.flatMap((card) => shotComposition().phases(scene, card).flatMap((phase) => {
+    const evidenceFor = (card) => {
+      const phases = shotComposition().phases(scene, card);
+      if (!localPosePolicy(plan2, board)) return phases;
+      return (card.moments ?? []).map((m2) => phases.find((p) => p.momentId === m2.id) ?? {
+        required: m2.referenceUse === "pose" && m2.pictureNeed === "required",
+        momentId: m2.id,
+        beat: m2.beatKey,
+        phase: void 0,
+        exchange: void 0
+      });
+    };
+    const shots2 = cards.flatMap((card) => evidenceFor(card).flatMap((phase) => {
       if (!phase.required) return [];
       const input2 = plan2.requiredPictures?.find((row) => row.shotId === card.id && row.momentIds?.includes(phase.momentId));
       if (!input2 && localPosePolicy(plan2, board)) {
@@ -159279,9 +159296,9 @@ function withActionReferenceCoverage(plan2, context2) {
         momentId: phase.momentId
       }];
     }));
-    const exchanges2 = [...new Set(shots2.map((row) => row.exchange))].map((exchange) => ({
+    const exchanges2 = [...new Set(shots2.flatMap((row) => row.exchange ? [row.exchange] : []))].map((exchange) => ({
       exchange,
-      shots: shots2.filter((row) => row.exchange === exchange).map(({ shotId, phase, beat: beat2, momentId }) => ({ shotId, phase, beat: beat2, momentId }))
+      shots: shots2.flatMap((row) => row.exchange === exchange && row.phase ? [{ shotId: row.shotId, phase: row.phase, beat: row.beat, momentId: row.momentId }] : [])
     }));
     const pixels2 = [...files3].map((f3) => context2.picturePixels?.get(plan2.inputs[f3]) ?? imagePixelHash(f3));
     const actionReferenceCoverage2 = {
@@ -166024,7 +166041,7 @@ function checkPreservedAction(win, input2) {
     const seconds2 = shotCoverageSeconds(card, row.fps);
     return !seconds2 || run2.shots?.[i2]?.duration !== seconds2 || seconds2 > row.knownSeconds + 1e-6;
   })) throw new Error("action_changed: repeat the stored pace and per-card duration before provider rounding");
-  if (!selection.length || selection.some((row) => !row.tool || row.tool !== result2.route.tool || row.model !== result2.route.model || row.status === "not_verified" || row.status === "split_required" || row.shotIds.length !== (run2.grouped ? 2 : 1)) || !isDeepStrictEqual3(selection.flatMap((r5) => r5.shotIds), cards.map((c) => c.id)) || result2.actionPace && result2.actionPace !== owner?.videoDirection?.actionPace)
+  if (!selection.length || selection.some((row) => !row.tool || row.tool !== result2.route.tool || row.model !== result2.route.model || row.status === "not_verified" || row.status === "split_required" || !matchesRehearsalUnit(run2, row)) || !isDeepStrictEqual3(selection.flatMap((r5) => r5.shotIds), cards.map((c) => c.id)) || result2.actionPace && result2.actionPace !== owner?.videoDirection?.actionPace)
     throw new Error("action_changed: rehearse the current route, grouping and pace");
   const patch2 = input2.draft?.map((c) => ({ id: c.id, moments: c.moments?.map(({ id: id5, visible: visible2, actionCue }) => ({ id: id5, visible: visible2, ...actionCue && { actionCue } })) }));
   if (!result2.proposals.length || !isDeepStrictEqual3(result2.proposals, patch2))
