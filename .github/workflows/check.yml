@@ -76,3 +76,67 @@ jobs:
 
       # the skill surface: routing descriptions, tool lanes, reference links, manifest parity
       - run: node skills/platform-guide/references/skill-lint.js --selftest
+
+      # Test both promotion PRs and any PR that explicitly changes the release on dev.
+      - name: Upgrade an existing Git marketplace installation
+        if: github.event_name == 'pull_request' && contains(fromJSON('["dev","staging","main"]'), github.base_ref)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA" refs/heads/main:refs/remotes/origin/main
+          if [[ "$GITHUB_BASE_REF" == dev ]]; then
+            before=$(git show "$BASE_SHA:plugin.json" | node -p "JSON.parse(require('fs').readFileSync(0)).version")
+            [[ "$before" != "$(node -p "require('./plugin.json').version")" ]] || exit 0
+          fi
+          node skills/platform-guide/references/plugin-release.js --check origin/main "$BASE_SHA"
+          npm install --prefix "$RUNNER_TEMP/hosts" --no-audit --no-fund \
+            @anthropic-ai/claude-code@2.1.353 @openai/codex@0.179.0
+          PATH="$RUNNER_TEMP/hosts/node_modules/.bin:$PATH" node server/test/marketplace-upgrade-smoke.mjs origin/main
+
+  prepare-release:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.repository == 'ttalkkaklab/social-flow'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Reserve one patch version for the next promotion
+        id: release
+        run: |
+          [[ "$(git rev-parse origin/dev)" == "$GITHUB_SHA" ]] || exit 0
+          if git diff --quiet origin/staging HEAD; then exit 0; fi
+          version=$(node skills/platform-guide/references/plugin-release.js --prepare origin/main origin/staging)
+          if ! git diff --quiet; then
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build and check the version commit before pushing it
+        if: steps.release.outputs.version
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          npm --prefix server ci
+          npm --prefix server run check
+          node skills/platform-guide/references/skill-lint.js
+          node skills/platform-guide/references/plugin-release.js --check origin/main origin/staging
+          git add -- .claude-plugin/{marketplace,plugin}.json .codex-plugin/plugin.json \
+            .grok-plugin/plugin.json .plugin/plugin.json plugin.json manifest.json \
+            server/{package,package-lock}.json server/src/index.ts server/dist
+          git diff --exit-code
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "chore: prepare Social Flow $VERSION"
+      - name: Fast-forward dev only if it has not moved
+        if: steps.release.outputs.version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git -c credential.helper='!gh auth git-credential' push origin HEAD:refs/heads/dev

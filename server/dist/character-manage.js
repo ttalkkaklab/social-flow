@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { z } from 'zod';
+import { inspectCharacterProportionBaseline } from './character-proportion.js';
 const load = createRequire(import.meta.url);
 const catalog = () => load('../../skills/_shared/character-identity.js');
 const pending = z.object({ status: z.literal('pending'), reason: z.string().trim().min(1).max(2000) }).strict();
@@ -97,16 +98,19 @@ export function manageCharacter(raw) {
     catch {
         voice = 'invalid';
     }
+    const proportionInspection = inspectCharacterProportionBaseline(folder);
     const channel = path.resolve(folder, '../../..');
     let sheet;
     try {
         const result = load('../../skills/channel/references/review-library.js').exportChannel(channel);
-        sheet = { path: path.join(folder, 'index.html'), warnings: result.contentWarnings.filter(w => w.characterId === id).map(w => w.message) };
+        sheet = { path: path.join(folder, 'index.html'), warnings: [...result.contentWarnings.filter(w => w.characterId === id).map(w => w.message), ...proportionInspection.warnings] };
     }
     catch (error) {
         sheet = { error: error.message };
     }
-    return { identityPath: file, id, name: args.name, created, version: character.version, missing: { basics, images, voice, headCount: !headsTall(character) }, sheet };
+    return { identityPath: file, id, name: args.name, created, version: character.version, missing: { basics, images, voice, headCount: !headsTall(character) },
+        ...(proportionInspection.status !== 'missing' ? { proportionBaseline: { status: proportionInspection.status, activeVersion: proportionInspection.activeVersion, identityDrift: proportionInspection.identityDrift, driftReasons: proportionInspection.driftReasons } } : {}),
+        sheet };
 }
 /** JSON schema of the optional fields, one property per catalog entry outside the required basics. */
 export function characterFieldsProperty() {

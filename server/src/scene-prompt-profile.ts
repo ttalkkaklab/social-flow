@@ -133,6 +133,7 @@ const operations: Readonly<Partial<Record<string, ScenePromptProfile>>> = {
   gemini_omni_text2video: omni,
   gemini_omni_img2video: omni,
   gemini_omni_reference: omni,
+  gemini_omni_extend: omni,
   veo_text2video: veo,
   veo_img2video: veo,
   veo_reference: veo,

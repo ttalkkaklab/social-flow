@@ -428,7 +428,40 @@ function exportChannel(channelDirectory, { check = false, onlyBoard, refreshShel
       body += '</section>';
     }
     body += '</article>';
-    render(file, character.name, 'characters', body + sheetModelLinks(dir,'characters',character.id,file));
+    let proportionHtml = '';
+    const propManifestFile = path.join(folder, 'proportion-references.json');
+    if (regular(dir, propManifestFile)) {
+      try {
+        const manifest = JSON.parse(fs.readFileSync(propManifestFile, 'utf8'));
+        const active = Array.isArray(manifest?.baselines) && manifest.baselines.find(b => b?.version === manifest.activeVersion && b?.status === 'approved');
+        if (!active) {
+          contentWarning(character.id, 'proportion-baseline', 'proportion-references.json has no active approved baseline');
+        } else {
+          const items = (Array.isArray(active.references) ? active.references : []).map(ref => {
+            const target = typeof ref?.file === 'string' && !path.isAbsolute(ref.file) ? path.resolve(folder, ref.file) : null;
+            if (!target || !insideReal(folder, target) || !regular(dir, target)) {
+              contentWarning(character.id, 'proportion-baseline', `${active.version}/${ref?.id || 'ref'}: missing or unsafe proportion reference file`);
+              return '';
+            }
+            if (ref.sha256 && digest(target) !== ref.sha256) {
+              contentWarning(character.id, 'proportion-baseline', `${active.version}/${ref.id}: proportion reference bytes changed since approval`);
+            }
+            const m = ref.measurements || {};
+            const metricParts = [
+              m.headsTall ? `${m.headsTall} heads` : '',
+              m.headWidthToShoulderWidth ? `head/shoulder ${Math.round(m.headWidthToShoulderWidth * 1000) / 10}%` : '',
+            ].filter(Boolean).join(' · ');
+            return `<figure>${zoomImage(file, target, `${character.name} ${active.version} ${ref.id}`)}<figcaption><code>${esc(active.version)}/${esc(ref.id)}</code> · ${esc(ref.framing)} · ${esc(ref.viewpoint)}${metricParts ? ' · ' + esc(metricParts) : ''}</figcaption></figure>`;
+          }).filter(Boolean).join('');
+          if (items) {
+            proportionHtml = `<section class="ds-card" id="proportion-baselines"><h2>${t('승인 비율 기준 참조', 'Approved proportion baseline')} <code>${esc(active.version)}</code></h2><div class="character-gallery-track">${items}</div></section>`;
+          }
+        }
+      } catch (error) {
+        contentWarning(character.id, 'proportion-baseline', 'unreadable proportion-references.json: ' + error.message);
+      }
+    }
+    render(file, character.name, 'characters', body + proportionHtml + sheetModelLinks(dir,'characters',character.id,file));
     const preview = characterPreview(dir, folder, character, slots);
     cards += `<article data-card data-search="${esc((character.name + ' ' + character.id + ' ' + role).toLocaleLowerCase())}" class="review-card review-character ds-card"><a class="review-card-art review-character-art${preview?.portrait ? ' review-character-portrait' : ''}" href="${rel(charIndex, file)}" aria-label="${esc(character.name)}">${preview ? image(charIndex, path.join(folder, preview.file), character.name) : empty('이미지 없음', 'No image yet')}</a><div class="review-card-body"><div class="review-card-heading"><h2><a href="${rel(charIndex, file)}">${esc(character.name)}</a></h2>${voicePreview(dir, charIndex, folder, character)}</div>${preview?.reference ? `<span class="review-reference">${t('참고 이미지', 'Reference image')}</span>` : ''}<p class="review-role">${esc(role)}</p></div></article>`;
   }

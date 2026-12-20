@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { musicClipSchema, musicGenerateSchema, musicAdvancedSchema } from './music-client.js';
 import { sunoGenerateSchema, sunoSoundSchema, assertGenerateArgs, SUNO_V6_MODELS, SUNO_SOUND_UNVERIFIED } from './suno-client.js';
 import { MINIMAX_MUSIC3_MODEL, mlxMusicGenerateSchema, mlxMusicSchemaForModel } from './mlx-serve-client.js';
-import { lyriaSongSchema, elevenMusicSchema } from './music-song-client.js';
+import { lyriaSongSchema, lyriaSchemaForModel, elevenMusicSchema } from './music-song-client.js';
 import { STABLE_AUDIO_MEDIUM, stableAudioSchema } from './stable-audio-mlx.js';
 import { adapterContracts } from './adapter-parameters.js';
 
@@ -11,9 +11,10 @@ export const aceMusicRoute = { engine: 'ace', execution: 'host_handoff', unavail
 export const MUSIC_MODELS = [
   { engine: 'mlx', model: MINIMAX_MUSIC3_MODEL, tool: 'mlx_music_generate', vocals: true, duration: '1–360 seconds, upper bound', provider: 'Local MLX-Serve (8-bit)' },
   { engine: 'stable-audio-mlx', model: STABLE_AUDIO_MEDIUM, tool: 'music_stable_audio_generate', vocals: false, duration: 'Up to 380 seconds, sample-rounded', provider: 'Local Stability AI MLX CLI' },
+  { engine: 'lyria', model: 'lyria-4', tool: 'music_generate_song', vocals: true, duration: '~45–300 seconds (up to 307 s); multi-turn editing and instrumental audio references', provider: 'Google official (Paid Tier)' },
   { engine: 'lyria', model: 'lyria-3-clip-preview', tool: 'music_generate_song', vocals: true, duration: '30 seconds; fixed', provider: 'Google official' },
   { engine: 'lyria', model: 'lyria-3.5', tool: 'music_generate_song', vocals: true, duration: 'Prompt-directed; measure output', provider: 'Google official' },
-  { engine: 'lyria', model: 'models/lyria-realtime-exp', tool: 'music_generate_advanced', vocals: false, duration: '5–300 seconds; local stream collection limit', provider: 'Google official' },
+  { engine: 'lyria', model: 'models/lyria-realtime-exp', tool: 'music_generate_advanced', vocals: false, duration: 'Shut down 2026-12-15; historical reference only', provider: 'Google official (retired)' },
   ...SUNO_V6_MODELS.map(model => ({ engine: 'suno-api', model, tool: 'suno_generate', vocals: true, duration: '10–360 seconds in custom mode', provider: 'sunoapi.org third party, NOT Suno Platform' })),
   ...['music_v2', 'music_v2_5'].map(model => ({ engine: 'elevenlabs', model, tool: 'music_elevenlabs_generate', vocals: true, duration: '3–600 seconds', provider: 'ElevenLabs official' })),
 ];
@@ -22,7 +23,7 @@ export const MUSIC_ADAPTERS: Record<string, Adapter> = {
   music_generate_clip: { engine: 'lyria', schema: musicClipSchema, fixedModel: 'lyria-3-clip-preview',
     purpose: 'Generate a fixed 30-second Google Lyria clip from a single prompt.' },
   music_generate_song: { engine: 'lyria', schema: lyriaSongSchema, modelField: 'model',
-    purpose: 'Generate an instrumental or vocal track with Google Lyria Clip or 3.5, with optional lyrics.' },
+    purpose: 'Generate or edit an instrumental or vocal track with Google Lyria 4, 3.5 or Clip, with optional lyrics, WAV output, instrumental reference audio and multi-turn editing (Lyria 4).' },
   music_generate: { engine: 'lyria', schema: musicGenerateSchema, fixedModel: 'models/lyria-realtime-exp',
     purpose: 'Generate a Google Lyria RealTime instrumental from one prompt for a requested duration.' },
   music_generate_advanced: { engine: 'lyria', schema: musicAdvancedSchema, fixedModel: 'models/lyria-realtime-exp',
@@ -45,7 +46,9 @@ function shape(schema: z.ZodTypeAny): z.ZodRawShape {
 export function parseMusicArgs(tool: string, input: Record<string, unknown>) {
   const adapter = MUSIC_ADAPTERS[tool];
   if (!adapter) throw new Error('music_adapter_unsupported');
-  const schema = tool === 'mlx_music_generate' ? mlxMusicSchemaForModel(typeof input.model === 'string' ? input.model : undefined) : adapter.schema;
+  const schema = tool === 'mlx_music_generate' ? mlxMusicSchemaForModel(typeof input.model === 'string' ? input.model : undefined)
+    : tool === 'music_generate_song' ? lyriaSchemaForModel(typeof input.model === 'string' ? input.model : undefined)
+    : adapter.schema;
   for (const key of Object.keys(input)) if (!Object.hasOwn(shape(schema), key)) throw new Error('music_argument_unsupported: ' + key);
   const args = schema.parse(input) as Record<string, unknown>;
   if (tool === 'suno_generate') assertGenerateArgs(sunoGenerateSchema.parse(args));
@@ -67,10 +70,15 @@ export function musicAdapterContracts(engine: string, model?: string) {
     return adapterContracts('music', matches.map(row => ({ ...row, fields: Object.keys(shape(schema)) })),
       { mlx_music_generate: { schema } }, { engine, model });
   }
+  if (engine === 'lyria' && model && matches.some(row => row.tool === 'music_generate_song')) {
+    const schema = lyriaSchemaForModel(model);
+    return adapterContracts('music', matches.map(row => row.tool === 'music_generate_song' ? { ...row, fields: Object.keys(shape(schema)) } : row),
+      { ...MUSIC_ADAPTERS, music_generate_song: { ...MUSIC_ADAPTERS.music_generate_song, schema } }, { engine, model });
+  }
   return adapterContracts('music', matches, MUSIC_ADAPTERS, { engine, model });
 }
 export function musicCatalog() {
-  return { version: 1, revision: '2026-11-26', models: MUSIC_MODELS, generation: aceMusicRoute,
+  return { version: 1, revision: '2026-12-20', models: MUSIC_MODELS, generation: aceMusicRoute,
     noGeneration: { engine: 'none' },
     adapters: Object.entries(MUSIC_ADAPTERS).map(([tool, a]) => ({ tool, engine: a.engine, purpose: a.purpose, fixedModel: a.fixedModel, fields: Object.keys(shape(a.schema)) })),
     local: { engine: 'mlx', tool: 'mlx_music_generate', model: 'Exact installed MLX Core music pack ID; no automatic pack selection' },

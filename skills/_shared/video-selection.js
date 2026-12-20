@@ -95,7 +95,7 @@ const operationFor = {
   'gemini-omni': input => input.reference ? 'reference' : input.frames || input.opening ? 'image' : 'text',
   veo: input => input.frames ? 'image' : input.reference ? 'reference' : 'text',
   muse: input => input.continuation ? 'extend' : input.anySpeech || input.reference || input.motionRefs || input.guide ? 'reference' : input.frames || input.opening ? 'image' : 'text',
-  wan: input => input.continuation ? 'extend' : input.sourceVideo ? 'edit' : input.anySpeech || input.reference || input.motionRefs || input.guide ? 'reference' : input.frames || input.opening ? 'image' : 'text',
+  wan: input => input.continuation ? 'extend' : input.sourceVideo ? 'edit' : input.anySpeech || input.reference || input.motionRefs ? 'reference' : input.frames ? 'image' : input.guide ? 'reference' : input.opening ? 'image' : 'text',
   kling: (input, model) => model === 'kling-4.5-preview'
     ? (input.frames || input.opening ? 'image' : 'text')
     : (input.anySpeech || input.reference || input.motionRefs || input.guide ? 'reference' : input.frames || input.opening ? 'image' : 'text'),

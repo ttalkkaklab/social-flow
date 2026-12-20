@@ -72,20 +72,28 @@ When the project is ready, [request the first synopsis](#request-a-first-synopsi
 
 ## Update an existing installation
 
-If you installed from the GitHub marketplace above, refresh the marketplace and update the plugin in your host.
+The GitHub marketplace above tracks the `main` branch of `ttalkkaklab/social-flow`. If you registered a local folder or pinned a Git revision, that source stays in use. Check the source with `claude plugin marketplace list` or `codex plugin marketplace list`.
 
 **Claude Code**
+
+For [automatic updates](https://code.claude.com/docs/en/plugins/install#keep-plugins-updated), open `/plugin`, go to **Marketplaces**, select **social-flow** and enable **Auto-update**. Claude Code leaves this off by default for third-party marketplaces. Run `/reload-plugins` to load a downloaded update in an open session.
+
+To update manually, refresh the listing and then update the installed plugin.
 
 ```sh
 claude plugin marketplace update social-flow
 claude plugin update social-flow@social-flow
+claude plugin list
 ```
 
 **Codex CLI**
 
+Refresh the [Git marketplace](https://developers.openai.com/plugins/build/plugins#add-a-marketplace-from-the-cli), install the release and check the installed version.
+
 ```sh
 codex plugin marketplace upgrade social-flow
 codex plugin add social-flow@social-flow
+codex plugin list --marketplace social-flow
 ```
 
 Restart the host in your existing content folder and repeat the `project_manage` options check. Your channel and episodes stay in that folder. If the host still shows old tools, check whether a separate MCP entry still points to an older copy of `server/dist/bundle.js`. [Troubleshooting](troubleshooting.md)

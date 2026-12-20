@@ -221,8 +221,9 @@ function sceneTakeCatalog(dir, board, units, report, local) {
    for(const [label,file] of doc.sceneReviewClips?.[no] || [])add(file,{label,scope:part?'scene':'take'});
   }
   for(const [owner,records] of Object.entries(doc.partReviewTakes || {})) {
-   const match=/^(\d+)([A-Z]?)$/.exec(owner);
-   if(!match || Number(match[1])!==no || !Array.isArray(records))continue;
+   if(!Array.isArray(records))continue;
+   const match=/^(\d+)(.*)$/.exec(owner);
+   if(!match || Number(match[1])!==no)continue;
    for(const rec of records) {
     if(!rec || (match[2] ? previousUnit(match[2],rec.shots)!==unit : !first))continue;
     const current=JSON.stringify(rec.shots)===JSON.stringify(ids);
@@ -543,20 +544,105 @@ function read(directory, board, {verifyInputs=true} = {}) {
   if(shot.id&&attached&&!candidates.some(c=>c.rejectedClip===attached)&&Array.isArray(cuts)&&cuts.some(c=>c?.kind==='generated_video'&&local(c.path)))attachedIds.add(shot.id);
  }
  const sceneModes={},shotModes={},shotPictures={};
- // An edit may reuse a source from a sibling episode of the same channel.
+ // An edit may reuse a source from a sibling episode of the same channel or an episode .work production copy.
  const episodes=path.dirname(episode), sourceRoot=path.basename(episodes)==='episodes' ? episodes : episode;
+ const safeReal=p=>{try{return typeof p==='string' && fs.existsSync(p) ? fs.realpathSync.native(p) : null;}catch{return null;}};
+ const realSourceRoot=safeReal(sourceRoot);
+ const wanTools=new Set(['wan_text2video','wan_img2video','wan_reference','wan_edit','wan_extend']);
+ const stableValue=v=>Array.isArray(v)?v.map(stableValue):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a.localeCompare(b)).map(([k,val])=>[k,stableValue(val)])):v;
+ const sha256Text=text=>require('node:crypto').createHash('sha256').update(text).digest('hex');
+ const withinRoot=(rootPath,candidatePath)=>Boolean(rootPath && candidatePath && (candidatePath===rootPath||candidatePath.startsWith(rootPath+path.sep)));
+ const storeJobsCache=new Map();
+ for(const s of sources) {
+  const realStore=safeReal(s.store);
+  if(realStore && !storeJobsCache.has(realStore))storeJobsCache.set(realStore,{root:s.root,store:s.store,jobs:s.jobs});
+ }
+ const episodeWorkDir=path.join(episode,'.work'), realWork=safeReal(episodeWorkDir);
+ if(realWork) {
+  for(const entry of fs.readdirSync(episodeWorkDir,{withFileTypes:true})) {
+   if(!entry.isDirectory())continue;
+   const copyRoot=path.join(episodeWorkDir,entry.name), copyStore=path.join(copyRoot,'.work/video-routing');
+   if(!fs.existsSync(path.join(copyStore,'state.json')))continue;
+   const realCopyStore=safeReal(copyStore);
+   if(!withinRoot(realWork,realCopyStore)||storeJobsCache.has(realCopyStore))continue;
+   storeJobsCache.set(realCopyStore,{root:copyRoot,store:copyStore,jobs:obj(json(path.join(copyStore,'state.json'))?.jobs)});
+  }
+ }
+ const wanStoresFor=realClip=>{
+  const ordered=[...storeJobsCache.values()], seen=new Set(storeJobsCache.keys());
+  if(!realSourceRoot || !realClip)return ordered;
+  let cur=path.dirname(realClip);
+  while(withinRoot(realSourceRoot,cur)) {
+   const candidateStore=path.join(cur,'.work/video-routing');
+   if(fs.existsSync(path.join(candidateStore,'state.json'))) {
+    const realStore=safeReal(candidateStore);
+    if(withinRoot(realSourceRoot,realStore)&&!seen.has(realStore)) {
+     const item={root:cur,store:candidateStore,jobs:obj(json(path.join(candidateStore,'state.json'))?.jobs)};
+     storeJobsCache.set(realStore,item);
+     seen.add(realStore);
+     ordered.push(item);
+    }
+   }
+   if(cur===realSourceRoot||cur===path.dirname(cur))break;
+   cur=path.dirname(cur);
+  }
+  return ordered;
+ };
  const selectedVideos=selectedPartVideos(takeUnits,win.SB_DOC?.partReviewTakes,pinnedTakes,candidates,source=>{
-  if(!source || !safePath(source.clip) || !source.generationId || !/^[a-f0-9]{64}$/.test(source.sha256))return null;
-  const clip=local(source.clip,sourceRoot), receiptPath=clip && local(clip+'.astra-genai.json',sourceRoot);
-  const receipt=receiptPath && json(path.resolve(dir,receiptPath));
-  if(!receipt || receipt.baseUrl!=='https://genai.astravision.co.kr' || receipt.model!=='minimax-h3' ||
-     receipt.operation!=='scene' || receipt.h3Stage!==0 || receipt.status!=='completed' || !receipt.expected || !receipt.native ||
-     receipt.jobId!==source.generationId || receipt.sha256!==source.sha256 || hash(path.resolve(dir,clip))!==source.sha256 ||
-     typeof receipt.videoPath!=='string' || !fs.existsSync(receipt.videoPath) ||
-     fs.realpathSync.native(receipt.videoPath)!==fs.realpathSync.native(path.resolve(dir,clip)))return null;
-  const submittedPrompt=submittedText(submittedRequest(receipt,path.resolve(dir,clip),sourceRoot));
-  return {clip,sha256:source.sha256,generationId:receipt.jobId,receiptPath,
-    ...(source.requestId?{requestId:source.requestId}:{}),...(submittedPrompt?{submittedPrompt}:{})};
+  if(!source || !safePath(source.clip) || typeof source.generationId!=='string' || !source.generationId || !/^[a-f0-9]{64}$/.test(source.sha256))return null;
+  const clip=local(source.clip,sourceRoot);
+  if(!clip)return null;
+  const resolvedClip=path.resolve(dir,clip);
+  if(hash(resolvedClip)!==source.sha256)return null;
+  const realClip=fs.realpathSync.native(resolvedClip);
+  const receiptPath=local(clip+'.astra-genai.json',sourceRoot);
+  if(receiptPath) {
+   const receipt=json(path.resolve(dir,receiptPath));
+   if(!receipt || receipt.baseUrl!=='https://genai.astravision.co.kr' || receipt.model!=='minimax-h3' ||
+      receipt.operation!=='scene' || receipt.h3Stage!==0 || receipt.status!=='completed' || !receipt.expected || !receipt.native ||
+      receipt.jobId!==source.generationId || receipt.sha256!==source.sha256 ||
+      typeof receipt.videoPath!=='string' || !fs.existsSync(receipt.videoPath) ||
+      fs.realpathSync.native(receipt.videoPath)!==realClip)return null;
+   const submittedPrompt=submittedText(submittedRequest(receipt,resolvedClip,sourceRoot));
+   return {clip,sha256:source.sha256,generationId:receipt.jobId,receiptPath,
+     ...(source.requestId?{requestId:source.requestId}:{}),...(submittedPrompt?{submittedPrompt}:{})};
+  }
+  if(source.requestId!==undefined && (typeof source.requestId!=='string' || !source.requestId))return null;
+  const verifiedWan=[];
+  for(const {root:storeRoot,store:wanStore,jobs:storeJobs} of wanStoresFor(realClip)) {
+   const realStoreRoot=safeReal(storeRoot);
+   if(!realStoreRoot)continue;
+   for(const [reqId,job] of Object.entries(storeJobs)) {
+    if(!job || job.status!=='completed' || !wanTools.has(job.tool) || job.providerId!==source.generationId)continue;
+    if(source.requestId!==undefined && reqId!==source.requestId)continue;
+    if(typeof job.planId!=='string' || !/^[a-f0-9]{64}$/.test(job.planId))continue;
+    let parsed;
+    try { parsed=JSON.parse(job.result?.content?.[0]?.text); } catch { continue; }
+    const metaSha=parsed?.meta?.outputSha256 ?? parsed?.meta?.sha256;
+    if(!parsed?.success || parsed.providerId!==job.providerId || metaSha!==source.sha256 || typeof parsed.videoPath!=='string')continue;
+    const planFile=path.join(wanStore,'plans',job.planId+'.json');
+    const planReceiptPath=local(planFile,sourceRoot);
+    if(!planReceiptPath)continue;
+    const savedPlan=json(planFile);
+    if(!savedPlan)continue;
+    const {id:savedId,...savedBody}=savedPlan;
+    if(savedId!==job.planId || sha256Text(JSON.stringify(stableValue(savedBody)))!==savedId)continue;
+    const savedEpisode=safeReal(savedPlan.episode);
+    if(savedEpisode!==realStoreRoot || savedPlan.selection?.engine!=='wan' || savedPlan.tool!==job.tool || savedPlan.requestId!==reqId)continue;
+    const prepared=savedPlan.wanPrepared;
+    if(!prepared || prepared.engine!=='wan' || typeof prepared.finalPrompt!=='string' || typeof prepared.promptSha256!=='string')continue;
+    if(typeof savedPlan.args?.prompt!=='string' || sha256Text(savedPlan.args.prompt)!==prepared.promptSha256 ||
+       sha256Text(prepared.finalPrompt)!==prepared.promptSha256 || parsed.meta?.promptSha256!==prepared.promptSha256)continue;
+    const planTarget=typeof savedPlan.args?.outputPath==='string' && typeof savedPlan.args?.filename==='string'
+      ? path.resolve(savedPlan.args.outputPath,savedPlan.args.filename) : null;
+    if(!planTarget || path.resolve(parsed.videoPath)!==planTarget)continue;
+    const realPlanTarget=safeReal(planTarget);
+    if(!withinRoot(realStoreRoot,realPlanTarget) || hash(realPlanTarget)!==source.sha256)continue;
+    verifiedWan.push({clip,sha256:source.sha256,generationId:job.providerId,receiptPath:planReceiptPath,
+      planId:job.planId,requestId:reqId,submittedPrompt:prepared.finalPrompt});
+   }
+  }
+  return verifiedWan.length===1 ? verifiedWan[0] : null;
  },(clip,sha)=>Boolean(local(clip) && /^[a-f0-9]{64}$/.test(sha) && hash(path.resolve(dir,clip))===sha),
  candidate=>candidate.inputs.every(input=>input.changed===false || input.changed===null && hash(path.resolve(dir,input.path))===input.sha256));
  for(const {no,part,ids} of takeUnits) {

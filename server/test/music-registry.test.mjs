@@ -23,12 +23,18 @@ test('routing tools are exposed once and do not produce duplicate ledger charges
   assert.ok(musicCatalog().models.every(m => TOOLS.some(t => t.name === m.tool)));
   assert.ok(musicCatalog().unimplemented.some(p => p.engine === 'suno-official'));
 });
-test('the catalog describes each adapter and scopes Lyria RealTime to its two instrumental tools', () => {
+test('the catalog describes each adapter and scopes Lyria contracts per model', () => {
   const { adapters } = musicCatalog();
   assert.ok(adapters.every(row => row.engine && row.purpose.trim()));
   const realtime = musicAdapterContracts('lyria', 'models/lyria-realtime-exp').adapters;
   assert.deepEqual(realtime.map(row => row.tool).sort(), ['music_generate', 'music_generate_advanced']);
   for (const row of realtime) assert.equal(row.purpose, adapters.find(adapter => adapter.tool === row.tool).purpose);
+  const clipOpts = Object.keys(musicAdapterContracts('lyria', 'lyria-3-clip-preview').adapters[0].parameters.options.properties);
+  const v35Opts = Object.keys(musicAdapterContracts('lyria', 'lyria-3.5').adapters[0].parameters.options.properties);
+  const v4Opts = Object.keys(musicAdapterContracts('lyria', 'lyria-4').adapters[0].parameters.options.properties);
+  assert.ok(!clipOpts.includes('responseFormat') && !clipOpts.includes('refAudioPath') && !clipOpts.includes('previousInteractionId'));
+  assert.ok(v35Opts.includes('responseFormat') && !v35Opts.includes('refAudioPath') && !v35Opts.includes('previousInteractionId'));
+  assert.ok(v4Opts.includes('responseFormat') && v4Opts.includes('refAudioPath') && v4Opts.includes('previousInteractionId'));
 });
 
 test('local catalogs and planned arguments follow the selected runtime', () => {

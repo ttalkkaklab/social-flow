@@ -30,7 +30,7 @@ import { landingSchema, momentsSchema, boundaryBeforeSchema } from './shot-compo
 import { storyMusicSchema, guideFramesSchema, openingSoundSchema, pictureBeatsSchema, titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, audienceEndForSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, sceneSchema, scenePatchSchema, sceneExitSchema, partEntrySchema, audienceEffectsSchema, sfxEntriesSchema, techniqueContract, cameraContract, motionThemeContract, motionGraphicTypes, stillCameraEffectList, shotViewContract, contract as storyboardContract } from './storyboard.js';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { MUSIC_GENERATION_MODES, MUSIC_SCALES } from './music-client.js';
-import { storyCatharsisSchema, storyIntensitySchema } from './story-devices.js';
+import { storyCatharsisSchema, storyEmotionSchema, storyIntensitySchema } from './story-devices.js';
 import { hookFactorIds, openingReviewSchema, openingWitnessSchema } from './opening-review.js';
 
 import beatFunctions from '../../skills/_shared/episode-authoring/beat-functions.json' with { type:'json' };
@@ -1099,7 +1099,7 @@ Start: \`capability_status\` shows which providers are configured on this machin
 
 Episode video: \`video_catalog\` → \`video_plan\` → \`video_approve\` (user approval per shot or for all) → \`video_execute\`. Resume via \`video_status\`. Start new generated boards with storyboard_scene {shotVideoVersion:2, scenes:[]}. Check prompt_read.videoPromptScope. For shot, use the applied camera group part once per pair and the shot ID for each single. Only scene_or_part shares prompts. Preserve story boundaries, soundtrack, pinned or model voices and saved model inputs. GenAI numbers references in each scene-mode request. Catalogs take an engine. ltx-desktop-local reads its live catalog. Plans verify saved engine and model.
 
-Story: read the synopsis and detailed story with \`story_read\` and save prose with \`story_write\`. Use \`story_intensity_plan\` for pressure and \`story_catharsis_plan\` for its payoff.
+Story: read with \`story_read\`, save with \`story_write\`, and plan pressure (\`story_intensity_plan\`), payoff (\`story_catharsis_plan\`) or emotion (\`story_emotion_plan\`).
 
 Storyboard: direct sequences, scenes and shots with \`storyboard_sequence\`, \`storyboard_scene\` and \`storyboard_shot\`. Use \`story_cliche\`, \`shot_characters\`, \`shot_dialogue\`, \`story_music\` and \`shot_icons\` for their named fields. Use \`shot_prompt\` for action, ending, sound and speaker bindings. Review and edit with \`storyboard_read\`, \`storyboard_apply\` and \`storyboard_check\`. Prompt: use \`prompt_read\` and \`prompt_write\` for generation text. Copy sceneNo and part from videoPrompts. Keep generation text in the Prompt tab. Glossary: look up visual styles and filming terms with \`glossary_read\` at any stage. Use \`shot_image\` for storyboard images, including Codex generation. When video is requested, use \`video_plan\` for the same call. Speech: \`speech_manage\` owns dialogue lines and audio bindings; \`tts_plan\` and \`tts_execute\` generate. Use \`tts_catalog\` for models and \`tts_status\` for receipts. Review: \`host_review\` prepares media evidence and records the host's own observations; it never scores.
 
@@ -1354,6 +1354,119 @@ Do NOT use it for scene images (shot_image) or text-bearing art. Refused (charac
       negativePrompt: { type: 'string', minLength: 1, maxLength: 1000, description: 'Extra things to keep out, added to the default (front/back: head, face, hair, ears, tusks, helmet; every view: text, watermark, collage), e.g. beard. Sent only to models that take one (astra-genai-native).' },
       reserveUsd: { type: 'number', minimum: 0, description: 'API reservation estimate, as in image_plan' },
     } }
+  },
+  {
+    name: 'character_proportion', title: 'Manage character proportion baselines and reviews',
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    description: `Register versioned face-and-body character proportion baselines, plan proportion-anchored outfit previews, measure visible body proportions in generated or external images, route uncertain poses to manual review, plan proportion-only corrections, and verify video-promotion readiness.
+
+Use register_baseline to store approved versioned references (full_body with showsFaceAndBody:true plus optional upper_body, three_quarter_body, medium_close_up or outfit_preview views) in assets/characters/<id>/proportion-references.json. Use inspect_baseline to check freshness and identity drift or select the best reference for a framing and viewpoint. Use plan_outfit_preview to assemble an outfit preview request combining the approved proportion baseline, face panel, body panel, garment references and confirmed build. Use review to evaluate visible per-character metrics (full-body headHeightToBodyHeight, comparable-viewpoint headWidthToShoulderWidth, optional headHeightToTorsoHeight) from landmarks, direct measurements, or autoProbe on clean studio figures, recording confidence, deviations, head scale and correction factor in a SHA-256-bound receipt. Profile, rear, occluded, foreshortened, low-confidence or viewpoint-mismatched cases route to manual_review instead of issuing false pass/fail verdicts. Use resolve_manual to approve or reject a manual_review receipt for its exact image SHA-256. Use plan_correction to build an edit plan that preserves facial identity, hair, outfit and shot composition while rescaling only head/body proportions. Use check_gate to verify readiness before video_plan or flow_session. Local files only; no paid calls.`,
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['action'],
+      properties: {
+        action: {
+          type: 'string',
+          enum: ['register_baseline', 'inspect_baseline', 'plan_outfit_preview', 'review', 'resolve_manual', 'plan_correction', 'check_gate'],
+          description: 'Operation to perform: register_baseline, inspect_baseline, plan_outfit_preview, review, resolve_manual, plan_correction, or check_gate.',
+        },
+        identityPath: { type: 'string', description: 'Absolute <channel>/assets/characters/<id>/identity.md (register_baseline, inspect_baseline, plan_outfit_preview).' },
+        approvedBy: { type: 'string', minLength: 1, maxLength: 200, description: 'Who approved this proportion baseline (register_baseline).' },
+        version: { type: 'string', pattern: '^v[1-9]\\d*$', description: 'Optional explicit baseline version tag such as v1 or v2 (register_baseline).' },
+        note: { type: 'string', minLength: 1, maxLength: 1000, description: 'Optional note recorded with the baseline version.' },
+        tolerances: {
+          type: 'object',
+          additionalProperties: false,
+          description: 'Optional custom deviation and confidence thresholds for this baseline.',
+          properties: {
+            headHeightToBodyHeight: { type: 'number', minimum: 0.02, maximum: 0.35, description: 'Allowed relative deviation on full-body head-to-height ratio (default 0.08).' },
+            headWidthToShoulderWidth: { type: 'number', minimum: 0.02, maximum: 0.35, description: 'Allowed relative deviation on head-to-shoulder width ratio (default 0.10).' },
+            headHeightToTorsoHeight: { type: 'number', minimum: 0.02, maximum: 0.35, description: 'Allowed relative deviation on head-to-torso height ratio (default 0.10).' },
+            minConfidence: { type: 'number', minimum: 0.3, maximum: 0.99, description: 'Minimum measurement confidence required for pass/fail verdicts (default 0.70).' },
+          },
+        },
+        references: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 12,
+          description: 'Approved references for register_baseline; must include at least one full_body entry with showsFaceAndBody:true.',
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['id', 'framing', 'file'],
+            properties: {
+              id: { type: 'string', pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', description: 'Unique reference id within this version, e.g. full-front.' },
+              framing: { type: 'string', enum: ['full_body', 'three_quarter_body', 'upper_body', 'medium_close_up', 'outfit_preview'], description: 'Visible body framing shown in the reference.' },
+              viewpoint: { type: 'string', enum: ['front', 'three_quarter_front', 'profile_left', 'profile_right', 'rear', 'top_down', 'worms_eye', 'unknown'], default: 'front', description: 'Camera viewpoint of the reference.' },
+              file: { type: 'string', description: 'Path to the approved reference image inside the channel.' },
+              showsFaceAndBody: { type: 'boolean', default: true, description: 'Whether both face and body are visible together.' },
+              outfit: { type: 'string', minLength: 1, maxLength: 200, description: 'Optional outfit label shown in the reference.' },
+              landmarks: { type: 'object', description: 'Optional normalized or pixel headBox, bodyBox, shoulderSpan and torsoBox.' },
+              measurements: { type: 'object', description: 'Optional direct visible ratio measurements.' },
+              autoProbe: { type: 'boolean', description: 'Measure a clean uniform-background studio figure automatically with ffmpeg.' },
+              confidence: { type: 'number', minimum: 0, maximum: 1, description: 'Measurement confidence in [0, 1].' },
+            },
+          },
+        },
+        framing: { type: 'string', enum: ['full_body', 'three_quarter_body', 'upper_body', 'medium_close_up', 'outfit_preview', 'close_up', 'detail'], description: 'Framing to query or plan.' },
+        viewpoint: { type: 'string', enum: ['front', 'three_quarter_front', 'profile_left', 'profile_right', 'rear', 'top_down', 'worms_eye', 'unknown'], description: 'Viewpoint to query or plan.' },
+        outfit: { type: 'string', minLength: 1, maxLength: 200, description: 'Optional outfit label to prefer when selecting a reference.' },
+        outfitName: { type: 'string', minLength: 1, maxLength: 200, description: 'Name of the outfit preview (plan_outfit_preview).' },
+        outfitDescription: { type: 'string', minLength: 1, maxLength: 2000, description: 'Detailed outfit description (plan_outfit_preview).' },
+        garmentReferences: { type: 'array', maxItems: 4, items: { type: 'string' }, description: 'Garment reference image paths inside the channel (plan_outfit_preview).' },
+        outputPath: { type: 'string', description: 'Optional output path for the planned outfit preview.' },
+        channelDir: { type: 'string', description: 'Absolute channel directory containing assets/characters/<id>/ (review, resolve_manual, plan_correction, check_gate).' },
+        episodeDir: { type: 'string', description: 'Optional absolute episode directory when scoping reviews or checking a storyboard gate.' },
+        imagePath: { type: 'string', description: 'Path to the candidate image (shot image, outfit preview, Google Flow download or external import).' },
+        imageSha256: { type: 'string', pattern: '^[a-f0-9]{64}$', description: 'Exact SHA-256 of the reviewed image (resolve_manual).' },
+        previousImageSha256: { type: 'string', pattern: '^[a-f0-9]{64}$', description: 'Prior failed/rejected image SHA-256 when re-reviewing after correction.' },
+        supersedePriorReview: { type: 'boolean', description: 'Explicitly supersede a prior failed/rejected review on the exact same imageSha256 (e.g. after updating the baseline); never downgrades a prior failure to not_applicable.' },
+        source: { type: 'string', enum: ['shot_image', 'outfit_preview', 'google_flow', 'external_import'], default: 'shot_image', description: 'Origin of the candidate image being reviewed.' },
+        target: {
+          type: 'object',
+          additionalProperties: false,
+          description: 'Optional storyboard or outfit target metadata for the review receipt.',
+          properties: {
+            shotId: { type: 'string', description: 'Storyboard shot id, e.g. s0001.' },
+            frame: { type: 'string', enum: ['start', 'end', 'guide'], description: 'Shot frame role.' },
+            guideFrame: { type: 'integer', minimum: 1, description: 'One-based guide frame index.' },
+            propId: { type: 'string', description: 'Costume prop id in SB_DOC.props.' },
+            outfitName: { type: 'string', description: 'Outfit preview name.' },
+          },
+        },
+        characters: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 8,
+          description: 'Per-character visibility, pose, occlusion and measurement inputs for review.',
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['characterId', 'framing'],
+            properties: {
+              characterId: { type: 'string', pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', description: 'Character folder id.' },
+              framing: { type: 'string', enum: ['full_body', 'three_quarter_body', 'upper_body', 'medium_close_up', 'outfit_preview', 'close_up', 'detail'], description: 'Visible framing of this character in the image.' },
+              viewpoint: { type: 'string', enum: ['front', 'three_quarter_front', 'profile_left', 'profile_right', 'rear', 'top_down', 'worms_eye', 'unknown'], default: 'front', description: 'Observed viewpoint of this character.' },
+              posture: { type: 'string', enum: ['standing_upright', 'seated', 'crouched', 'bent', 'reclining', 'dynamic', 'unknown'], default: 'standing_upright', description: 'Observed posture.' },
+              occlusions: { type: 'array', items: { type: 'string', enum: ['none', 'head', 'crown_or_chin', 'shoulders', 'torso', 'feet_or_legs', 'foreground_object', 'other_character', 'bulky_garment', 'hair_covering_shoulders'] }, description: 'Any occluded body regions or bulky garments affecting measurement.' },
+              perspective: { type: 'string', enum: ['normal', 'foreshortened', 'extreme_angle', 'wide_distortion'], default: 'normal', description: 'Observed camera perspective condition.' },
+              outfit: { type: 'string', minLength: 1, maxLength: 200, description: 'Optional outfit label.' },
+              confidence: { type: 'number', minimum: 0, maximum: 1, description: 'Measurement confidence in [0, 1].' },
+              landmarks: { type: 'object', description: 'Optional normalized or pixel headBox, bodyBox, shoulderSpan and torsoBox.' },
+              measurements: { type: 'object', description: 'Optional direct visible ratio measurements.' },
+              autoProbe: { type: 'boolean', description: 'Measure a single-subject uniform-background studio image with ffmpeg.' },
+            },
+          },
+        },
+        decision: { type: 'string', enum: ['approve', 'reject'], description: 'Manual review resolution decision (resolve_manual).' },
+        reviewer: { type: 'string', minLength: 1, maxLength: 200, description: 'Reviewer name or identifier (resolve_manual).' },
+        rationale: { type: 'string', minLength: 5, maxLength: 2000, description: 'Explicit reason supporting the manual review decision (resolve_manual).' },
+        characterIds: { type: 'array', minItems: 1, maxItems: 4, items: { type: 'string' }, description: 'Target character IDs for plan_correction or single-image check_gate.' },
+        preserveDetails: { type: 'string', minLength: 1, maxLength: 1000, description: 'Extra details to preserve during proportion correction (plan_correction).' },
+        shotIds: { type: 'array', items: { type: 'string' }, description: 'Optional subset of shot IDs to check in check_gate.' },
+      },
+    },
   },
   {
     name: 'character_voice_audition', title: 'Cast a character sheet voice or compare three voices',
@@ -4666,10 +4779,21 @@ Returns JSON with the audience question, setup, escalation, choice, visible cons
     annotations: { readOnlyHint: true, openWorldHint: false },
     description: `Plan a payoff for the specific frustration the story creates.
 
-Use while drafting or revising a synopsis or storyboard, including "사이다 전개", "통쾌한 결말", "참교육", or catharsis. Filter by the desired change or choose a specific pattern. Use story_intensity_plan for escalating pressure and story_sequence to write a settled sequence.
+Use while drafting or revising a synopsis or storyboard, including "사이다 전개", "통쾌한 결말", "참교육", or catharsis. Filter by the desired change or choose a specific pattern. Use story_intensity_plan for escalating pressure, story_emotion_plan for moving bonds or loss, and story_sequence to write a settled sequence.
 
 Returns JSON with matching patterns in catalog order (all 15 if no filter), each with an ID, goal tags, setup, turn, visible payoff and pitfall, plus pacing and fit guidance. The author adapts the selected pattern to the supplied situation.`,
     inputSchema: zodToJsonSchema(storyCatharsisSchema, { $refStrategy: 'none' }) as Tool['inputSchema'],
+  },
+  {
+    name: 'story_emotion_plan',
+    title: 'Plan emotional resonance and moving turns',
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    description: `Plan earned emotional resonance around a bond, loss, memory or quiet choice.
+
+Use while drafting or revising a synopsis or storyboard for "감동적인 전개", "눈물", "여운", or moving turns without melodrama. Choose a specific archetype or omit it to compare all 10. Use story_intensity_plan for escalating pressure, story_catharsis_plan for satisfying redress, and story_sequence to write a settled sequence.
+
+Returns JSON with matching archetypes in catalog order (all 10 if unfiltered), each with an ID, audience realization, nearest-neighbor distinction, setup, turn, response and pitfall, plus pacing, melodrama checks and fit guidance.`,
+    inputSchema: zodToJsonSchema(storyEmotionSchema, { $refStrategy: 'none' }) as Tool['inputSchema'],
   },
   {
     name: 'story_sequence',
@@ -5088,6 +5212,8 @@ Do NOT inspect here. Use storyboard_read. still_camera and generated_video requi
         usedReferenceImages: { type: 'array', items: { type: 'string' }, description: 'For completion, the ordered paths actually attached to the host image call. Required for new handoffs with reference images.' },
         matchShot: { type: 'string', pattern: '^s\\d{4,}$', description: 'For a new Codex v2 picture, take the cast and wardrobe from the last guide of this earlier shot ID. The current guide controls the framing and visible action.' },
         faceCharacter: { type: 'string', description: 'With editExisting, use this visible character’s registered face as Image 2. Keep the wardrobe and composition of Image 1.' },
+        fixProportion: { type: 'boolean', description: 'With editExisting (without reframe), attach each flagged visible character’s approved proportion baseline and face panel to rescale only head-to-body/shoulder proportions while preserving facial identity, outfit and shot composition.' },
+        proportionCharacters: { type: 'array', minItems: 1, maxItems: 4, items: { type: 'string' }, description: 'With fixProportion, visible cast IDs to adjust; defaults to failed/rejected characters from the saved proportion review, or the visible cast.' },
         editExisting: { type: 'boolean', description: 'Edit the saved frame using prompt as the change instruction; save a new version. Omit location and props.' },
         reframe: { type: 'boolean', description: 'With editExisting and frame:start, recompile saved shot size, crop and viewpoint to correct the generated image; prompt gives opening action and correction.' },
         sourceCrop: { type: 'object', additionalProperties: false, description: 'Inspected rectangle in saved source-image pixels, e.g. {x:72,y:64,width:720,height:1280}; requires reframe, in bounds and matching output aspect. Prepared as a reference before GenAI generation.', properties: {

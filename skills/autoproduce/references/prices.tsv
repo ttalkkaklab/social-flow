@@ -173,6 +173,7 @@ music.lyria-clip	clip	0.04	official	music_generate_clip — lyria-3-clip-preview
 music.lyria-realtime	second	?	unconfirmed	music_generate variable length — no Lyria RealTime row in the official price table (checked 2026-08-15)
 # music_generate_song with lyria-3-clip-preview is priced by the music.lyria-clip row above.
 music.lyria-3.5	song	0.08	official	music_generate_song model lyria-3.5 — "$0.08 per song" at aistudio.google.com/docs/pricing (read 2026-11-21)
+music.lyria-4	call	0.10	official	music_generate_song model lyria-4 — "$0.10 per request (including edit turns)" at ai.google.dev/gemini-api/docs/music-generation (read 2026-12-20)
 # ── Music (ElevenLabs) ───────────────────────────────────────────
 music.elevenlabs.music_v2	song	?	unconfirmed	music_elevenlabs_generate model music_v2 — per-song price not confirmed here (2026-10-31); reconcile provider billing
 music.elevenlabs.music_v2_5	song	?	unconfirmed	music_elevenlabs_generate model music_v2_5 — per-song price not confirmed here (2026-10-31); reconcile provider billing

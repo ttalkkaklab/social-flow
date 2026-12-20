@@ -10,7 +10,7 @@ import { manageWorkflow } from './production-workflow.js';
 import { generateStableAudio } from './stable-audio-mlx.js';
 import { MUSIC_ADAPTERS, musicCatalog, musicAdapterContracts } from './music-registry.js';
 import { planAceMusic, aceMusicRoute, executeMusic, musicStatus, resumeMusic } from './music-routing.js';
-import { generateLyriaSong, generateElevenMusic } from './music-song-client.js';
+import { generateLyriaSong, generateElevenMusic, LyriaSongError } from './music-song-client.js';
 import { generateGeminiImage, geminiImageSchema, geminiEditSchema } from './gemini-image.js';
 import { IMAGE_ADAPTERS, imageCatalog, imageAdapterContracts } from './image-registry.js';
 import { planImage, imagePlanSummary, executeImage, routeLegacyImage, imageStatus } from './image-routing.js';
@@ -29,7 +29,7 @@ import { manageVoiceAudition, voiceAuditionSchema } from './voice-audition.js';
 import { manageLocation } from './location.js';
 import { episodeCoverSchema, setCover, renderCover, readCover } from './cover.js';
 import { manageProject, requireReadyProject } from './project.js';
-import { planStoryCatharsis, planStoryIntensity, storyCatharsisSchema, storyIntensitySchema } from './story-devices.js';
+import { planStoryCatharsis, planStoryEmotion, planStoryIntensity, storyCatharsisSchema, storyEmotionSchema, storyIntensitySchema } from './story-devices.js';
 import { manageSpeech, speechManageSchema } from './speech.js';
 import { reviewActing, actingReviewSchema } from './acting-review.js';
 import { createThreadsDraft, submitThreadsReview, checkThreadsGate, checkThreadsEpisode, gateCall } from './threads-gate.js';
@@ -70,6 +70,7 @@ import { formatError, formatFileSize, saveBase64Image } from './media-utils.js';
 import { renderCapabilityStatus } from './capability-status.js';
 import { DURATION_TOOLS, resolveVideoDuration } from './video-duration.js';
 import { manageCharacter } from './character-manage.js';
+import { manageCharacterProportion } from './character-proportion.js';
 import { characterPanelRequest, characterPanelSchema, recordCharacterPanel } from './character-panel.js';
 import { localDesktopCatalog, LOCAL_DESKTOP_ENGINE } from './ltx-desktop-local.js';
 function seedancePreflightError(report) {
@@ -1115,7 +1116,22 @@ export const ROUTES = {
             `Render time: ${r.elapsedSeconds}s\n\n` +
             `Open the stills before judging the move — the stamp shows frame, camera and lens. The clip is a camera and blocking plan, not appearance.`);
     },
-    music_generate_song: async (args) => { const r = await generateLyriaSong(args); return { ...text(JSON.stringify(r)), musicReceipt: { audioPath: r.audioPath, requestId: r.providerId } }; },
+    music_generate_song: async (args) => {
+        try {
+            const r = await generateLyriaSong(args);
+            return { ...text(JSON.stringify(r)), musicReceipt: { audioPath: r.audioPath, requestId: r.providerId } };
+        }
+        catch (error) {
+            if (error instanceof LyriaSongError) {
+                return {
+                    ...text(`Lyria song generation failed: ${error.message}`, true),
+                    terminal: error.terminal,
+                    ...(error.providerId ? { musicReceipt: { requestId: error.providerId } } : {}),
+                };
+            }
+            throw error;
+        }
+    },
     music_elevenlabs_generate: async (args) => { const r = await generateElevenMusic(args); return { ...text(JSON.stringify(r)), musicReceipt: { audioPath: r.audioPath, requestId: r.providerId } }; },
     // ── music generation (Lyria) — 30s batch clip / streaming with an exact duration ──
     music_generate_clip: async (args) => {
@@ -1383,6 +1399,14 @@ export const ROUTES = {
             return text(error instanceof Error ? error.message : String(error), true);
         }
     },
+    character_proportion: async (args) => {
+        try {
+            return text(JSON.stringify(manageCharacterProportion(args), null, 2));
+        }
+        catch (error) {
+            return text(error instanceof Error ? error.message : String(error), true);
+        }
+    },
     character_voice_audition: async (args) => text(JSON.stringify(await manageVoiceAudition(voiceAuditionSchema.parse(args)), null, 2)),
     tts_review_acting: async (args) => text(JSON.stringify(await reviewTtsActing(ttsActingReviewSchema.parse(args)), null, 2)),
     speech_manage: async (args) => {
@@ -1405,6 +1429,7 @@ export const ROUTES = {
     },
     story_intensity_plan: async (args) => text(JSON.stringify(planStoryIntensity(parseArgs(storyIntensitySchema, args)), null, 2)),
     story_catharsis_plan: async (args) => text(JSON.stringify(planStoryCatharsis(parseArgs(storyCatharsisSchema, args)), null, 2)),
+    story_emotion_plan: async (args) => text(JSON.stringify(planStoryEmotion(parseArgs(storyEmotionSchema, args)), null, 2)),
     story_sequence: async (args) => {
         storyboard.contract();
         const r = storyboard.writeStorySequences(parseArgs(storyboard.storySequenceSchema, args));

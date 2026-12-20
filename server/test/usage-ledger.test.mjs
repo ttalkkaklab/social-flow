@@ -75,6 +75,8 @@ test('every price key the mapping can emit exists in prices.tsv', () => {
     ['music_generate_clip', {}],
     ['music_generate_song', { model: 'lyria-3-clip-preview' }],
     ['music_generate_song', { model: 'lyria-3.5' }],
+    ['music_generate_song', { model: 'lyria-4' }],
+    ['music_generate_song', {}],
     ['music_elevenlabs_generate', { modelId: 'music_v2' }],
     ['music_elevenlabs_generate', { modelId: 'music_v2_5' }],
     ['music_generate', { durationSeconds: 90 }],
@@ -179,6 +181,8 @@ test('mlx local calls log at $0 with the matching unit', () => {
 
 test('current music adapters reuse the clip price and never fall back to the legacy Suno rate', () => {
   assert.equal(priceOf('music_generate_song', { model: 'lyria-3-clip-preview' }).key, 'music.lyria-clip');
+  assert.equal(priceOf('music_generate_song', { model: 'lyria-4' }).key, 'music.lyria-4');
+  assert.equal(priceOf('music_generate_song', {}).key, 'music.lyria-4');
   // A direct suno_generate call that omits model runs on V6.
   assert.equal(priceOf('suno_generate', {}).key, 'music.suno.V6');
 });

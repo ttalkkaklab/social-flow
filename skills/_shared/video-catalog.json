@@ -2544,7 +2544,8 @@
           "operations": [
             "text",
             "image",
-            "reference"
+            "reference",
+            "extend"
           ],
           "aspectRatios": [
             "16:9",
@@ -2575,8 +2576,20 @@
             9,
             10
           ],
+          "extensionSeconds": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
           "fps": 24,
           "maxReferenceImages": 6,
+          "maxReferenceVideos": 3,
+          "maxReferenceVideoSeconds": 3,
           "nativeAudio": true,
           "voiceReference": false,
           "rates": {
@@ -2645,7 +2658,8 @@
           "operations": [
             "text",
             "image",
-            "reference"
+            "reference",
+            "extend"
           ],
           "aspectRatios": [
             "16:9",
@@ -2676,8 +2690,20 @@
             9,
             10
           ],
+          "extensionSeconds": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
           "fps": 24,
           "maxReferenceImages": 6,
+          "maxReferenceVideos": 3,
+          "maxReferenceVideoSeconds": 3,
           "nativeAudio": true,
           "voiceReference": false,
           "rates": {
@@ -2732,7 +2758,8 @@
         "generateAudio",
         "filename",
         "outputPath",
-        "referenceImagePaths"
+        "referenceImagePaths",
+        "referenceVideoPaths"
       ],
       "modelConstraints": {
         "gemini-omni-1.2-flash": {
@@ -2745,7 +2772,8 @@
           "operations": [
             "text",
             "image",
-            "reference"
+            "reference",
+            "extend"
           ],
           "aspectRatios": [
             "16:9",
@@ -2776,8 +2804,127 @@
             9,
             10
           ],
+          "extensionSeconds": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
           "fps": 24,
           "maxReferenceImages": 6,
+          "maxReferenceVideos": 3,
+          "maxReferenceVideoSeconds": 3,
+          "nativeAudio": true,
+          "voiceReference": false,
+          "rates": {
+            "input": 1.5,
+            "text": 9,
+            "media": 12
+          }
+        }
+      }
+    },
+    {
+      "tool": "gemini_omni_extend",
+      "engine": "gemini-omni",
+      "deployment": "gemini-interactions-v1beta",
+      "operation": "extend",
+      "sceneInputs": {
+        "fpsField": null,
+        "frameAccurateCuts": false,
+        "timedImages": false,
+        "shotScopedReferences": false,
+        "frameAddressedNativeDialogue": false,
+        "openingImage": false,
+        "endingImage": false,
+        "sceneAudio": false
+      },
+      "sceneCutTiming": "action_beats",
+      "sceneWritingGuide": "Describe the role of each image in plain language. Ask for one continuous shot when needed. Attribute the exact dialogue and describe native scene sound without music. Voice samples are unsupported.",
+      "promptReference": "skills/generate-cut-videos/references/prompt-gemini-omni.md",
+      "voice": {
+        "maxPinnedVoicesPerRender": 0,
+        "nativeAllDeliveries": false,
+        "postLipSync": false,
+        "lane": "none",
+        "dialogue": "requires_model_generated_scene_voice",
+        "voiceReference": "unsupported",
+        "suppliedSpeech": "unsupported",
+        "exactAudioPreservation": false,
+        "review": "not_reviewed"
+      },
+      "fields": [
+        "model",
+        "prompt",
+        "resolution",
+        "aspectRatio",
+        "durationSeconds",
+        "generateAudio",
+        "filename",
+        "outputPath",
+        "sourceVideoPath"
+      ],
+      "modelConstraints": {
+        "gemini-omni-1.2-flash": {
+          "resolutions": [
+            "360p",
+            "720p",
+            "1080p",
+            "4k"
+          ],
+          "operations": [
+            "text",
+            "image",
+            "reference",
+            "extend"
+          ],
+          "aspectRatios": [
+            "16:9",
+            "9:16"
+          ],
+          "durationSeconds": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "interpolationSeconds": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "extensionSeconds": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "fps": 24,
+          "maxReferenceImages": 6,
+          "maxReferenceVideos": 3,
+          "maxReferenceVideoSeconds": 3,
           "nativeAudio": true,
           "voiceReference": false,
           "rates": {

@@ -10,6 +10,7 @@ import { previousAttempts } from './video-routing.js';
 import { requireCycleHandoff, selectedFlowDurations } from './production-workflow.js';
 import { prepareFlow, sizeFlowFixture } from './flow-prepare.js';
 import { evaluateSceneCameraReadiness, type SceneCameraReadiness } from './scene-camera-review.js';
+import { evaluateBoardProportionGate, type ProportionGateIssue, type ResolvedVideoPicture } from './character-proportion.js';
 import { episodeCast, localSources, sheetInventory } from './flow-inputs.js';
 import { readImageMetadata } from './image-media.js';
 import { stagedPreview, stagedPictureBasis, stagedGuide, stagedPictureKey } from './shot-image-basis.js';
@@ -487,6 +488,7 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
   // Evaluate current camera-review eligibility outside the hashed manifest payload so
   // historical paid-job recovery stays exact while every new shot sync/draft/generate/batch enforces ready reviews.
   const cameraReviews: Array<Omit<SceneCameraReadiness, 'evidenceFiles'>> = [];
+  const proportionIssues: ProportionGateIssue[] = [];
   const evidenceGuard: Record<string, string | null> = {};
   if (!skipEligibility) {
     evidenceGuard[path.join(files.directory, 'scenes.js')] = loaded.sha256;
@@ -499,6 +501,41 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
     const assets=assetCoverage(win,files.directory,report.units.flatMap(unit=>unit.shotIds));
     for (const row of assets.reports) for (const issue of row.issues) failures.add('asset_coverage_required: '+row.id+' '+issue);
     Object.assign(evidenceGuard,assets.evidence);
+    const costumeWearers = new Map<string, string>();
+    const rawProps = (win.SB_DOC as { props?: unknown } | undefined)?.props;
+    const propEntries = Array.isArray(rawProps) ? rawProps : Object.entries((rawProps ?? {}) as Record<string, unknown>).map(([id, p]) => ({ ...(p as object), id }));
+    for (const p of propEntries) {
+      const row = p as { id?: string; kind?: string; wearerId?: string };
+      if (row?.id && row.kind === 'costume' && typeof row.wearerId === 'string') costumeWearers.set(row.id, row.wearerId);
+    }
+    const flowResolvedInputs: ResolvedVideoPicture[] = all.flatMap(asset =>
+      asset.uses
+        .filter(u => {
+          if (['voice', 'motion', 'background'].includes(u.role)) return false;
+          if (u.role === 'reference' && references.get(u.slot) === 'background') return false;
+          if (u.role === 'prop' && !costumeWearers.has(u.owner)) return false;
+          return true;
+        })
+        .map(u => {
+          const guideMatch = /-guide-([0-9]+)\.image$/.exec(u.slot);
+          const wearer = u.role === 'prop' ? costumeWearers.get(u.owner) : undefined;
+          return {
+            path: path.resolve(files.channel, asset.path),
+            role: u.role === 'prop' && wearer ? `costume:${u.owner}` : u.role,
+            ...(u.shot ? { shotId: u.shot } : {}),
+            ...(guideMatch ? { guideFrame: Number(guideMatch[1]) } : {}),
+            ...(wearer ? { characterIds: [wearer], bodied: true } : u.role === 'reference' && u.owner && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(u.owner) ? { characterIds: [u.owner] } : {}),
+          };
+        }),
+    );
+    const proportionGate = evaluateBoardProportionGate(files.base, win as Record<string, unknown>, report.units.flatMap(unit => unit.shotIds), flowResolvedInputs);
+    Object.assign(evidenceGuard, proportionGate.evidenceFiles);
+    if (proportionGate.status === 'blocked') {
+      for (const issue of proportionGate.issues) {
+        proportionIssues.push(issue);
+        failures.add(issue.code + ': ' + (issue.shotId ?? issue.role));
+      }
+    }
     const reviewScenes = new Set<number>();
     for (const u of report.units) reviewScenes.add(u.sceneNo);
     for (const asset of all) {
@@ -521,6 +558,7 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
     sourceShotIds:first.sourceIds,sourceBeatKeys:first.beatKeys,
     ...(single?.actionDraftIssue?{actionDraftIssue:single.actionDraftIssue}:{}),
     ...(cameraReviews.length?{cameraReviews}:{}),
+    ...(proportionIssues.length?{proportionIssues}:{}),
     ...(Object.keys(evidenceGuard).length?{evidenceGuard}:{}),
     shotIds:first.shotIds,sceneNo:first.sceneNo,part:first.part,blockers:[...failures],turns:spoken,
     directions,destination:{project:binding.project,name:binding.name},consent:directions?
@@ -563,7 +601,7 @@ function checkEvidenceGuard(guard?:Record<string,string|null>) {
   }
 }
 function planBlockers(plan:Plan,recover:boolean) {
-  return recover ? plan.blockers.filter(b=>b!=='character_ingredients_required' && !b.startsWith('registration_required:') && !b.startsWith('character_required:')) : plan.blockers;
+  return recover ? plan.blockers.filter(b=>b!=='character_ingredients_required' && !b.startsWith('registration_required:') && !b.startsWith('character_required:') && !b.startsWith('proportion_')) : plan.blockers;
 }
 function verifyPlan(plan:Plan,source:Job['source'],recover=false) {
   check(plan.manifest===source.manifest,'manifest_changed');
@@ -746,9 +784,14 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
         check(plan.manifest===input.manifest,'manifest_changed');
         if(!input.sheets) {
           const missing=(plan as Plan).blockers.filter(b=>b==='camera_review_required' || b==='no_video' ||
-            b.startsWith('cycle_review:') || b.startsWith('asset_coverage_required:') || b.startsWith('character_') || b.startsWith('staged_'));
+            b.startsWith('cycle_review:') || b.startsWith('asset_coverage_required:') || b.startsWith('character_') || b.startsWith('staged_') || b.startsWith('proportion_'));
           check(!missing.length,'blocked: '+missing.join(', '));
           checkEvidenceGuard((plan as Plan).evidenceGuard);
+        } else {
+          const sheetIssues = (plan as ReturnType<typeof sheetPlan>).issues;
+          const requestedSlots = new Set(plan.items.filter(i => input.images.includes(i.sha256)).flatMap(i => i.uses.map(u => u.slot)));
+          const propBlocks = sheetIssues.filter(issue => issue.problem.startsWith('proportion_') && requestedSlots.has(issue.slot));
+          check(!propBlocks.length, 'blocked: ' + propBlocks.map(b => `${b.problem}:${b.slot}`).join(', '));
         }
         check(new Set(input.images).size===input.images.length && input.images.every(id=>plan.items.some(i=>i.sha256===id)),'asset_scope');
         const stageDir=directory(root,'staging');
@@ -787,10 +830,12 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
       check(!state.jobs[input.requestId],'request_id_used');
       check(!overlaps(plan),'pending_request');
       verifyPlan(plan,input);
+      checkEvidenceGuard(plan.evidenceGuard);
       const requiredCharacters=[...new Set(plan.registrations.filter(r=>r.role==='face' && r.characterName).map(r=>r.characterName!))];
       const proof=z.object({credits:z.number().int().nonnegative().safe(),before:z.array(z.union([uuid,hex])),readback:hex}).strict()
         .parse(await call('draft',{...plan.settings,items:plan.items,characters:plan.characters,prompt:plan.prompt,resume:input.resumeDraft,
-          ...(requiredCharacters.length?{requiredCharacters}:{})}));
+          ...(requiredCharacters.length?{requiredCharacters}:{}),
+          ...(plan.evidenceGuard?{evidenceGuard:plan.evidenceGuard}:{})}));
       const now=Date.now();
       // Use the board's resolved scope even when a single-shot scene needed no filter.
       const attempt={sceneNo:plan.sceneNo,part:plan.part,shotIds:plan.shotIds,sourceShotIds:plan.sourceShotIds,sourceBeatKeys:plan.sourceBeatKeys};

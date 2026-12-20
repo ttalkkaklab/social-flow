@@ -127,3 +127,26 @@ test('an inserted recording owns the outgoing half of a dip at its playback posi
   assert.deepEqual(result.insertExits,{0:'black',1:'white'});
   assert.deepEqual(result.plan.map(p => [p.enter,p.exit]),[['cut','cut'],['black','cut']]);
 });
+
+test('explicit HappyWan generated cuts forbid post-production zoom while leaving still-camera and non-Wan cuts unchanged', () => {
+  const wanBoard = {
+    PRODUCTION: { videoModel: { engine: 'wan', model: 'happywan', resolution: '720p' } },
+    STRUCTURE: { sequences: [{ scenes: [1, 2] }], scenes: [
+      { no: 1, render: { mode: 'generated_video' }, exitTransition: { transition: 'cut' } },
+      { no: 2, render: { mode: 'still_camera' }, exitTransition: { transition: 'end' } },
+    ] },
+    SCENES: [
+      { id: 's0001', scene: 1, type: 'points', visual: { video: { clip: 'video/s1.mp4' } } },
+      { id: 's0002', scene: 2, type: 'points', visual: { bg: 'images/s2.png' } },
+    ],
+  };
+  // zoom=none on Wan generated video + zoom=in on still_camera passes
+  assert.doesNotThrow(() => compile(wanBoard, '0\tvoice.wav\t0\tnone\n1\tvoice.wav\t0\tin\tspan=0.12\n', { final: true }));
+  // Post-production card zoom or Ken Burns option on Wan generated cut is rejected
+  assert.throws(() => compile(wanBoard, '0\tvoice.wav\t0\tin\n1\tvoice.wav\t0\tin\n', { final: true }), /post_zoom_forbidden/);
+  assert.throws(() => compile(wanBoard, '0\tvoice.wav\t0\tnone\tspan=0.15\n1\tvoice.wav\t0\tin\n', { final: true }), /post_zoom_forbidden/);
+  assert.throws(() => compile(wanBoard, '0\tvoice.wav\t0\tnone\tpan=l2r\n1\tvoice.wav\t0\tin\n', { final: true }), /post_zoom_forbidden/);
+  // Post-production zoom transition out of Wan generated cut is rejected
+  wanBoard.STRUCTURE.scenes[0].exitTransition = { transition: 'zoom', reason: 'Post zoom' };
+  assert.throws(() => compile(wanBoard, '0\tvoice.wav\t0\tnone\n1\tvoice.wav\t0\tin\n', { final: true }), /post_zoom_forbidden/);
+});
