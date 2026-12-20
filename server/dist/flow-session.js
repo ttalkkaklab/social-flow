@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { assetCoverage } from './asset-coverage.js';
 import { lock } from 'proper-lockfile';
 import { z } from 'zod';
 import { createRequire } from 'node:module';
@@ -520,6 +521,11 @@ function manifest(input, binding, state, replay, skipEligibility = !!replay) {
     const evidenceGuard = {};
     if (!skipEligibility) {
         evidenceGuard[path.join(files.directory, 'scenes.js')] = loaded.sha256;
+        const assets = assetCoverage(win, files.directory, report.units.flatMap(unit => unit.shotIds));
+        for (const row of assets.reports)
+            for (const issue of row.issues)
+                failures.add('asset_coverage_required: ' + row.id + ' ' + issue);
+        Object.assign(evidenceGuard, assets.evidence);
         const reviewScenes = new Set();
         for (const u of report.units)
             reviewScenes.add(u.sceneNo);
@@ -787,7 +793,7 @@ export async function flowSession(raw, drive = runEgo) {
                 const plan = input.sheets ? sheetPlan(files, state) : manifest(input, binding, state);
                 check(plan.manifest === input.manifest, 'manifest_changed');
                 if (!input.sheets) {
-                    const missing = plan.blockers.filter(b => b === 'camera_review_required' || b === 'no_video' || b.startsWith('character_') || b.startsWith('staged_'));
+                    const missing = plan.blockers.filter(b => b === 'camera_review_required' || b === 'no_video' || b.startsWith('character_') || b.startsWith('staged_') || b.startsWith('asset_coverage_required:'));
                     check(!missing.length, 'blocked: ' + missing.join(', '));
                     checkEvidenceGuard(plan.evidenceGuard);
                 }

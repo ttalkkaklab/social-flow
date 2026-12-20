@@ -1,3 +1,4 @@
+import { managedDispatch } from './episode-dispatch.js';
 import { requireDirection } from './viewer-intent.js';
 import { backgroundAdvice } from './background-action.js';
 import { checkContinuousPrompt, checkOrderedStates, checkShotRun, completeShotDirection, guideHeading, guideLayouts, orderedStates, shotAssignment, shotComposition, staleShotPrompt } from './shot-composition.js';
@@ -55,6 +56,7 @@ import { assertSceneDialogue, hasVisualText, resolveScenePrompt, withoutShotCloc
 import { checkVoiceReplay, compareSuppliedTrack } from './voice-replay.js';
 import { higgsfieldDelivery, readVideoProduction, refreshVideoReview } from './video-review.js';
 import { requireReadyProject } from './project.js';
+import { requireAssets } from './asset-coverage.js';
 import { requireSceneCameraReviews } from './scene-camera-review.js';
 import { requirePromptHandoff } from './production-workflow.js';
 import { checkDesktopOffering, LOCAL_DESKTOP_ENGINE } from './ltx-desktop-local.js';
@@ -88,6 +90,12 @@ export function routingContext(episode, shotId, sceneNo, selectionOnly, part, re
         // adapter with a last-frame input sends the pair as its first and last frame; every other route reads the guides.
         if (selectionOnly)
             return context;
+        if (!proposal && sceneNo !== undefined) {
+            const ids = context.shotIds ?? (context.sceneMembers ?? [context.shot]).map(c => String(c.id));
+            const evidence = requireAssets(context.storedBoard ?? context.board, path.join(episode, 'storyboard'), ids);
+            if (Object.keys(evidence).length)
+                context.revision = hash({ revision: context.revision, evidence });
+        }
         const tool = sceneVideoTool(context.selection, context.speechRoute?.operation);
         const oneShot = (context.sceneMembers ?? [context.shot]).length === 1;
         return withMicroGuides(context, episode, oneShot && Boolean(tool && FRAME_FIELDS[tool]?.[1]));
@@ -3507,7 +3515,7 @@ export async function executeVideo(raw, dispatch) {
                 update({ tokens, ...(plan.quote.tokenRate !== undefined ? { settledUsd: tokens * plan.quote.tokenRate / 1e6 } : {}) });
             },
         }, () => plan.higgsfieldQuote ? executeHiggsfield(plan.higgsfieldQuote, plan.args) :
-            plan.mlxDeployment ? deliverFasth3(plan, dispatch) : dispatch(plan.tool, plan.args));
+            plan.mlxDeployment ? deliverFasth3(plan, dispatch) : managedDispatch('video', () => dispatch(plan.tool, plan.args)));
         if (rawResult.isError) {
             if (plan.selection.engine === 'seedance' && ['modelark_portrait', 'seedance_original_lookup', 'seedance_inputs'].includes(String(rawResult.structuredContent?.stage)) && rawResult.structuredContent?.videoSubmitted === false) {
                 transact(state => {

@@ -12,19 +12,18 @@ silently bypassed. Required real-object evidence must be ready before drawing th
   appearance, wardrobe, behavior and speech/voice choices, marking unresolved fields honestly.
   New visual sheets use headless front/back mannequin panels and one face close-up;
   follow the linked character-panel contract for generation and legacy reuse.
-- **Props:** look the real thing up first ([prop research](prop-research.md), user directive
-  2026-11-21). A will, a certificate, a banknote, a uniform or any object a viewer knows from
-  life is searched, its real pictures are saved and viewed, and the prop's description and
-  own picture are made from them; a prop with nothing real to look up records
-  `research: "none"`. Never write "keep writing unreadable" in place of finding out what the
+- **Props and changes of clothes** follow [prop research](prop-research.md). Search and
+  inspect three or more real pictures per sheet before registration. When all search tools
+  are unavailable check the saved episode choice and ask once if needed. Never write
+  "keep writing unreadable" in place of finding out what the
   page says. Then use [prop continuity](prop-continuity.md). Write canonical `SB_DOC.props` in
   `scenes.js`: stable id, name, `research`, concrete appearance/material/scale, references and tracking.
   For handled/transferred props, establish `propContinuity` initial ownership, custody,
   location and condition before adding shot events. Link appearances with `visual.props`.
   Do not create a second editable prop-sheet file.
-- **Backgrounds/locations:** first search and inspect real photos for visible signs,
-  posted documents and other locally recognizable fixtures. Save `researchRequired: true`
-  and `research: {query, sources: [{url, image}], observed}` on the location. Use its ID
+- **Backgrounds and locations** follow the same search and consent rule. Include fixed signs
+  and locally recognizable fixtures. Save `research: {query, sources: [{url, image, observed}], observed}`
+  for every set. Use its ID
   for the panel plans and compare each visible fixture with the saved photos in both views.
   Write canonical `SB_DOC.locations` in `scenes.js`, including
   one-off backgrounds and abstract stages. Each entry has `id`, `name`, `description`,

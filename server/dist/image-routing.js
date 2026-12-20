@@ -1,3 +1,4 @@
+import { managedDispatch } from './episode-dispatch.js';
 import { GENERATIONS_ROUTE, GenaiRequestError, astraGenaiBaseUrl } from './astra-genai-client.js';
 import { checkedAssetResearch, researchDirection } from './asset-research.js';
 import { requireReadyProject } from './project.js';
@@ -183,6 +184,16 @@ export function planImage(raw, shot) {
         if (typeof args.prompt !== 'string' || !args.prompt.trim())
             throw new Error('image_prompt_required: describe the requested picture');
         args.prompt += ' ' + researchDirection(research);
+        if (selection.engine === 'gemini-image') {
+            // Keep the composition source first. Bind the studies as actual Flow references on every replan.
+            const paths = [args.imagePath, ...(Array.isArray(args.refImagePaths) ? args.refImagePaths : []),
+                ...research.flatMap(item => item.pictures.slice(0, 3).map(p => p.file))];
+            const [source, ...others] = new Set(paths.filter((p) => typeof p === 'string' && !!p)
+                .map(p => canonicalPath(path.resolve(context.directory, p))));
+            args.imagePath = source;
+            args.refImagePaths = others;
+            tool = imageTool(selection.engine, 'edit');
+        }
     }
     const nativeH3 = selection.engine === 'astra-genai-native' && isNativeH3Image(selection.model);
     if (selection.engine === 'host') {
@@ -197,7 +208,7 @@ export function planImage(raw, shot) {
             throw new Error('image_operation_unsupported');
         gate(tool);
         const expected = IMAGE_ADAPTERS[tool]?.operation;
-        if (input.operation && expected !== (input.operation === 'variation' ? 'text' : input.operation))
+        if (input.operation && !(selection.engine === 'gemini-image' && research.length && input.operation === 'text') && expected !== (input.operation === 'variation' ? 'text' : input.operation))
             throw new Error('image_operation_mismatch');
         if (nativeH3) {
             if (args.requestId !== undefined && args.requestId !== input.requestId)
@@ -225,6 +236,9 @@ export function planImage(raw, shot) {
             throw new Error('image_output_outside_directory');
     }
     const inputs = selection.engine === 'host' ? {} : inputFiles(args, context.directory);
+    for (const item of research)
+        for (const picture of item.pictures)
+            inputs[picture.file] = picture.sha256;
     const flow = adapter.handoff?.(args);
     if (flow && unresolved(context.directory, input.assetId))
         throw new Error('image_asset_pending: reconcile the earlier submission first');
@@ -251,7 +265,8 @@ export function planImage(raw, shot) {
 /** Do not send base64 source images back into the agent context. */
 export function imagePlanSummary(plan) {
     const { args, sourceArgs: _source, flow: _flow, pendingShot: _pending, ...summary } = plan;
-    const handoff = plan.flow ? { prompt: args.prompt, referenceImages: [args.imagePath, ...(args.refImagePaths ?? [])].filter(Boolean),
+    const researchImages = plan.research?.flatMap(item => item.pictures.map(picture => picture.file));
+    const handoff = plan.flow ? { prompt: args.prompt, ...(researchImages?.length ? { researchImages } : {}), referenceImages: [args.imagePath, ...(args.refImagePaths ?? [])].filter(Boolean),
         savePath: plan.outputFile, ...plan.flow } : plan.execution === 'host_handoff' && plan.research?.length ? {
         prompt: args.prompt, researchImages: plan.research.flatMap(item => item.pictures.map(picture => picture.file)),
     } : undefined;
@@ -409,7 +424,7 @@ export async function executeImage(raw, dispatch, shot, verifyShot) {
     try {
         const native = plan.mlxEndpoint ? mlxRenderFile(plan) : undefined;
         const args = native ? { ...dispatchArgs, outputPath: path.dirname(native), filename: path.basename(native) } : dispatchArgs;
-        const result = await dispatch(dispatchTool, args);
+        const result = await managedDispatch('image', () => dispatch(dispatchTool, args));
         if (native && !result.isError) {
             const delivered = deliverMlxImage(plan);
             ok = true;

@@ -1,3 +1,4 @@
+import {research} from './fixtures/asset-research.mjs';
 import {guideImageBasis,stagedPictureBasis} from '../dist/shot-image-basis.js';
 import layout from '../../skills/storyboard/references/screen-layout.js';
 import locations from '../../skills/storyboard/references/location-assets.js';
@@ -230,11 +231,11 @@ test('a channel sync uses registered views only, shares identical bytes and dete
   fs.writeFileSync(join(person,'identity.md'),'# Mina');
   fs.writeFileSync(join(person,'panels.json'),JSON.stringify({panels:{face:{file:'face.png'},front:{file:'body.png'}}}));
   fs.writeFileSync(join(dir,'cast.json'),JSON.stringify({characters:[{id:'mina'}]}));
-  fs.writeFileSync(join(place,'background.json'),JSON.stringify({id:'dock',panels:{front:'light.png'}}));
+  fs.writeFileSync(join(place,'background.json'),JSON.stringify({id:'dock',research:research(place),panels:{front:'light.png'}}));
   for(const file of [join(person,'face.png'),join(person,'body.png'),join(place,'light.png')])
     fs.copyFileSync(join(dir,'boat.png'),file);
   fs.writeFileSync(join(person,'unregistered.png'),'never upload');
-  board.SB_DOC={props:[{id:'buoy',imageUrl:'boat.png'}]};
+  board.SB_DOC={props:[{id:'buoy',imageUrl:'boat.png',research:research(dir)}]};
   shot.visual={...shot.visual,characters:['mina'],props:['buoy'],locationId:'dock',locationView:'front'};
   write();
   const sheets=await call('sheets');
@@ -530,7 +531,7 @@ test('a staged moment promoted to End keeps its own guide and requires the finis
 test('Frames accepts only the exact set of sheet revisions incorporated into the opening',async t=>{
   const {dir,call,shot,write,board}=await fixture(t);
   execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=red:s=16x16','-frames:v','1',join(dir,'key.png')]);
-  board.SB_DOC={props:[{id:'key',imageUrl:'key.png'}]};
+  board.SB_DOC={props:[{id:'key',imageUrl:'key.png',research:research(dir)}]};
   shot.visual.props=['key'];
   write();
   const plain=await call('diff',scope);

@@ -55,14 +55,16 @@ function readImageContext(directory, assetId) {
   const authFile = path.join(root, '.social-flow/image-authorization.json');
   const authorization = production.imageAuthorization ?? (fs.existsSync(authFile) ? JSON.parse(fs.readFileSync(authFile, 'utf8')) : undefined);
   const doc = board.SB_DOC || {};
-  const props = Array.isArray(doc.props) ? doc.props : [];
-  const locations = Array.isArray(doc.locations) ? doc.locations : [];
+  const entries = rows => Array.isArray(rows) ? rows : Object.entries(rows || {}).map(([id,row]) => ({...row,id}));
+  const props = entries(doc.props);
+  const locations = entries(doc.locations);
   const sheets = [...props.filter(p => p?.id === assetId), ...locations.filter(p => p?.id &&
     [p.id, p.id + '-front', p.id + '-back'].includes(assetId))];
   let sheetDirectory = path.dirname(boardFile);
-  const sharedFile = path.join(root, 'background.json'), sharedId = path.basename(root);
-  if (path.basename(path.dirname(root)) === 'locations' && path.basename(path.dirname(path.dirname(root))) === 'assets' &&
-      [sharedId, sharedId + '-front', sharedId + '-back'].includes(assetId) && fs.existsSync(sharedFile)) {
+  const group = path.basename(path.dirname(root)), sharedId = path.basename(root);
+  if (['locations','props'].includes(group) && path.basename(path.dirname(path.dirname(root))) === 'assets') {
+    const sharedFile = path.join(root, group === 'locations' ? 'background.json' : 'prop.json');
+    if (!fs.existsSync(sharedFile)) throw new Error('asset_research_required: register the shared sheet before generation');
     sheets.push({ ...JSON.parse(fs.readFileSync(sharedFile, 'utf8')), id: sharedId });
     sheetDirectory = root;
   }

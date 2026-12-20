@@ -1,3 +1,4 @@
+import { assetCoverage } from './asset-coverage.js';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { basename, isAbsolute, join } from 'node:path';
@@ -409,15 +410,19 @@ export function prepareFlow(args, localBlocking = false, legacy = false, replayT
             cameraReviews.push(summary);
         }
     }
+    const assetIssues = skipCameraReview || preloaded ? [] :
+        assetCoverage(board, files.directory, units.flatMap(unit => unit.shotIds)).reports.filter(row => row.issues.length);
     const cameraReviewRequired = cameraReviews.some(r => r.status !== 'ready');
     return { engine: 'google-flow', action: 'inspect', channel: basename(files.channel), boardSha256,
         executable: false, videoSubmitted: false, quote: null, profile: null,
         savedSpeechEngine, images: [...aliases.values()], requiredCharacters, inspectionSha256: digest([boardSha256, savedSpeechEngine, units]),
+        ...(assetIssues.length ? { assetIssues } : {}),
         ...(cameraReviews.length ? { cameraReviews } : {}),
         requiredSound: { audioSource: 'video', speechEngine: 'none' },
         blockers: ['policy_blocked', 'account_unqualified', 'rights_pending', 'editor_unverified', 'audio_instructions_unverified',
             ...(savedSpeechEngine === 'none' ? [] : ['speech_engine_unverified']),
             ...(requiredCharacters.length ? ['character_registration_required'] : []),
+            ...(assetIssues.length ? ['asset_coverage_required'] : []),
             ...(cameraReviewRequired ? ['camera_review_required'] : [])],
         requires: ['owner_route_exception', 'private_project_binding',
             ...(requiredCharacters.length ? ['character_registration'] : []),

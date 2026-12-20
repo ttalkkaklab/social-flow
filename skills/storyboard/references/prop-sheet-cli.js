@@ -27,6 +27,7 @@ function run(argv) {
     win.SB_DOC = { ...previous, props: sheet.props, propContinuity: sheet.continuity };
     const findings = api.check(win);
     if (findings.some(f => f.level === 'bad')) throw new Error(JSON.stringify(findings));
+    require('../../../server/dist/asset-research.js').checkSheetChanges(previous,win.SB_DOC,path.dirname(file));
     const lock = file + '.props.lock', tmp = file + '.' + process.pid + '.tmp';
     const fd = fs.openSync(lock, 'wx');
     try {

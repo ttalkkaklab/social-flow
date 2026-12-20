@@ -1,3 +1,4 @@
+import { requireEpisodeDispatch } from './episode-dispatch.js';
 /** DashScope image request contract; this is not the local mflux Z-Image adapter. */
 import { z } from 'zod';
 import * as fs from 'node:fs';
@@ -74,6 +75,7 @@ export async function generateGenaiImage(input, operation = 'text') {
     requireAstraGenaiKey();
     const imagePath = resolveOutputFile(args.outputPath || process.cwd(), args.filename || `genai-${Date.now()}.png`, 'image');
     const receiptPath = imagePath + '.astra-genai.json';
+    requireEpisodeDispatch('image', imagePath, args);
     const body = buildGenaiImageBody(args);
     const fingerprint = createHash('sha256').update(JSON.stringify(body)).digest('hex');
     // The synchronous image route has no status endpoint. Preserve its response for download recovery.
