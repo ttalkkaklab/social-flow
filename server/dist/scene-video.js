@@ -450,7 +450,10 @@ export function mapSceneInputs(request, tool, model, missing = [], resolution) {
             p.role === 'end' && p.frame === request.frameCount - 1 && caps.endingImage;
         if (caps.timedImages || endpoint && (p.strength === undefined || p.strength === 1))
             continue;
-        missing.push({ input: 'image', shotId: p.shotId, frame: p.frame, role: p.role, path: p.path, reason: 'No temporal image slot at this frame' });
+        const endReason = tool === 'wan_reference' && p.role === 'end'
+            ? 'HappyWan reference-to-video takes untimed guide images without a pinned last-frame slot; use wan_img2video (non-speaking first/last frames) or bind the closing pose as a reference guide'
+            : 'No temporal image slot at this frame';
+        missing.push({ input: 'image', shotId: p.shotId, frame: p.frame, role: p.role, path: p.path, reason: endReason });
     }
     if (tool === 'astra_genai_img2video' && !pins.some(p => p.frame === 0 && (p.strength ?? 1) === 1))
         missing.push({ input: 'image', frame: 0, reason: 'Gateway I2V requires a full-strength opening image' });

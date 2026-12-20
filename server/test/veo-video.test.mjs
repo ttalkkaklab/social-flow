@@ -32,6 +32,8 @@ test('model and operation constrain resolution, references, frames and length in
     assert.equal(veoReferenceSchema.safeParse({ ...refs, ...extra }).success, false);
   assert.equal(veoTextSchema.safeParse({ ...base, model: fast }).success, false);
   assert.equal(veoTextSchema.safeParse({ ...base, model: 'veo-3.1-generate-preview' }).success, false);
+  assert.equal(veoTextSchema.safeParse({ ...base, resolution: '1080p', durationSeconds: 6 }).success, false);
+  assert.equal(veoImageSchema.safeParse({ ...base, resolution: '4k', durationSeconds: 4, sourceImagePath: file }).success, false);
   assert.equal(veoImageSchema.safeParse({ ...base, model: lite, resolution: '1080p', sourceImagePath: file, lastImagePath: file }).success, true);
   const mp4 = path.join(dir, 'source.mp4');
   execFileSync('ffmpeg', ['-v','error','-f','lavfi','-i','color=s=720x1280:r=24:d=1','-c:v','libx264','-threads','1',mp4]);
@@ -39,7 +41,13 @@ test('model and operation constrain resolution, references, frames and length in
   assert.equal(ext.instances[0].video.mimeType, 'video/mp4');
   assert.equal(ext.parameters.durationSeconds, undefined);
   assert.equal(ext.parameters.aspectRatio, '9:16');
+  assert.equal(ext.parameters.resolution, '720p');
   assert.throws(() => buildVeoBody(veoExtendSchema.parse({ prompt, sourceVideoPath: mp4, aspectRatio: '16:9' })), /aspect ratio/);
+  assert.throws(() => buildVeoBody(veoExtendSchema.parse({ prompt, sourceVideoPath: mp4, resolution: '1080p' })), /resolution/);
+  const bigMp4 = path.join(dir, 'big.mp4');
+  fs.writeFileSync(bigMp4, '');
+  fs.truncateSync(bigMp4, 20 * 1024 * 1024 + 1);
+  assert.throws(() => buildVeoBody(veoExtendSchema.parse({ prompt, sourceVideoPath: bigMp4 })), /20 MB/);
 });
 test('Google Cloud uses one authenticated submit and polls its exact operation for inline video', async t => {
   const dir = directory(t), prior = config.googleCloudProject;

@@ -22,6 +22,7 @@ async function prepare(board, shotId, tool, request, apply = false) {
   const spoken = (scene.narration || []).filter(line => (line.tts || '').trim());
   const owner = win.STRUCTURE?.scenes?.find(item => item.no === scene.scene);
   const omni = runtime.VIDEO_ADAPTERS[tool]?.engine === 'gemini-omni';
+  const isWan = runtime.VIDEO_ADAPTERS[tool]?.engine === 'wan';
   const nativeHostedAll = runtime.VIDEO_ADAPTERS[tool]?.engine === 'muse'
     || tool === 'wan_reference'
     || tool === 'kling_reference';
@@ -31,8 +32,11 @@ async function prepare(board, shotId, tool, request, apply = false) {
     throw new Error('voice_lane_required: Gemini Omni needs model_generated delivery and native video sound');
   if (nativeHostedAll && spoken.length && sound.audioSource === 'speech')
     throw new Error(`voice_lane_required: ${tool} uses native video sound for episode speech`);
-  if (sound.audioSource === undefined && (spoken.length || nativeHostedAll)) {
-    sound.audioSource = nativeHostedAll || generatedVoice || ['astra_genai_msr', ...runtime.VENDOR_REFERENCE_TOOLS].includes(tool) ? 'video' : 'speech';
+  const defaultNativeAudio = spoken.length
+    ? (nativeHostedAll || generatedVoice || ['astra_genai_msr', ...runtime.VENDOR_REFERENCE_TOOLS].includes(tool))
+    : (runtime.VIDEO_ADAPTERS[tool]?.engine === 'muse' || tool === 'kling_reference' || (isWan && request?.generateAudio !== false));
+  if (sound.audioSource === undefined && (spoken.length || defaultNativeAudio)) {
+    sound.audioSource = defaultNativeAudio ? 'video' : 'speech';
   }
   const plan = runtime.prepareVideoSound(tool, request, sound);
   if (apply) {

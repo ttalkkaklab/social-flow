@@ -429,3 +429,85 @@ test('a split edit exports every selected H3 generation and invalidates the grou
  edit.shots=['b'];
  assert.equal(refresh()['1-A'].status,'unselected');
 });
+
+test('a custom finalEdit built from verified managed Wan originals stays selected and fails closed on tampered provenance', t=>{
+ const episode=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'wan-part-edit-')));
+ t.after(()=>fs.rmSync(episode,{recursive:true,force:true}));
+ const dir=path.join(episode,'storyboard'), copyRoot=path.join(episode,'.work','attacker-2'), copyStore=path.join(copyRoot,'.work/video-routing');
+ const store=path.join(episode,'.work/video-routing');
+ fs.mkdirSync(dir,{recursive:true});
+ fs.mkdirSync(path.join(store,'plans'),{recursive:true});
+ fs.mkdirSync(path.join(copyStore,'plans'),{recursive:true});
+ const digest=text=>createHash('sha256').update(text).digest('hex');
+ const stable=v=>Array.isArray(v)?v.map(stable):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a.localeCompare(b)).map(([k,val])=>[k,stable(val)])):v;
+ const signPlan=body=>{const id=digest(JSON.stringify(stable(body))); return {...body,id};};
+
+ function writeWanOriginal(ownerRoot,ownerStore,reqId,genId,promptText,clipRelToDir) {
+  const clipAbs=path.resolve(dir,clipRelToDir);
+  fs.mkdirSync(path.dirname(clipAbs),{recursive:true});
+  const mediaBytes='wan-bytes-'+genId;
+  fs.writeFileSync(clipAbs,mediaBytes);
+  const mediaSha=digest(mediaBytes), promptSha=digest(promptText);
+  const plan=signPlan({
+   version:1, episode:ownerRoot, sceneNo:1, part:'s1', shotId:'s1', shotIds:['s1'], requestId:reqId,
+   tool:'wan_reference', selection:{engine:'wan',model:'happywan',resolution:'720p',operation:'reference'},
+   args:{model:'happywan',prompt:promptText,resolution:'720p',aspectRatio:'9:16',durationSeconds:4,generateAudio:true,
+    outputPath:path.dirname(clipAbs),filename:path.basename(clipAbs)},
+   wanPrepared:{engine:'wan',operation:'reference',model:'happywan',resolution:'720p',aspectRatio:'9:16',durationSeconds:4,
+    generateAudio:true,finalPrompt:promptText,promptSha256:promptSha},
+   inputs:{}, quote:{reserveUsd:0.4,estimatedUsd:0.4,revision:'r',basis:'test'}, execution:'server',
+  });
+  fs.writeFileSync(path.join(ownerStore,'plans',plan.id+'.json'),JSON.stringify(plan));
+  const job={
+   planId:plan.id, requestId:reqId, shotId:'s1', tool:'wan_reference', status:'completed',
+   reserveUsd:0.4, settledUsd:0.4, providerId:genId, appId:'alibaba/happy-wan',
+   result:{content:[{type:'text',text:JSON.stringify({
+    success:true, providerId:genId, videoPath:clipAbs,
+    meta:{model:'happywan',operation:'reference',outputSha256:mediaSha,promptSha256:promptSha,durationSeconds:4},
+   })}]},
+   finishedAt:'2026-12-20T10:00:00Z', updatedAt:'2026-12-20T10:00:00Z',
+  };
+  return {plan,job,source:{clip:clipRelToDir,generationId:genId,requestId:reqId,sha256:mediaSha}};
+ }
+
+ const first=writeWanOriginal(episode,store,'wan-atk-1','fal_req_1','Hero dodges attacker 1 into empty space and throws.','video/atk1.mp4');
+ const second=writeWanOriginal(copyRoot,copyStore,'wan-atk-2','fal_req_2','Hero counters attacker 2 and lands throw on mat.','../.work/attacker-2/atk2.mp4');
+ fs.writeFileSync(path.join(store,'state.json'),JSON.stringify({version:1,jobs:{[first.source.requestId]:first.job}}));
+ fs.writeFileSync(path.join(copyStore,'state.json'),JSON.stringify({version:1,jobs:{[second.source.requestId]:second.job}}));
+
+ const editClip='video/c02-throw-edit.mp4';
+ fs.writeFileSync(path.join(dir,editClip),'spliced-wan-throw');
+ const editSha=digest('spliced-wan-throw');
+ const editEntry={label:'Wan per-attacker edit',shots:['s1'],clip:editClip,finalEdit:{sha256:editSha,sources:[first.source,second.source]}};
+ const board={
+  STORY:{shotVideoVersion:2},
+  SCENES:[{id:'s1',scene:1,shot:{render:{mode:'generated_video'}}}],
+  STRUCTURE:{scenes:[{no:1,render:{mode:'generated_video'}}]},
+  SB_DOC:{partReviewTakes:{'1s1':[editEntry]}},
+ };
+ const readPart=()=>review.read(dir,board);
+ const initial=readPart();
+ const sel=initial.selectedPartVideos['1-s1'];
+ assert.equal(sel.status,'selected');
+ assert.equal(sel.selection,'edit');
+ assert.equal(sel.clip,editClip);
+ assert.deepEqual(sel.sources.map(s=>[s.generationId,s.requestId,s.submittedPrompt]),[
+  ['fal_req_1','wan-atk-1','Hero dodges attacker 1 into empty space and throws.'],
+  ['fal_req_2','wan-atk-2','Hero counters attacker 2 and lands throw on mat.'],
+ ]);
+ const galleryTake=initial.sceneTakes['1-s1'].takes.find(tk=>tk.clip===editClip);
+ assert.equal(galleryTake?.selected,true);
+ assert.equal(galleryTake?.label,'Wan per-attacker edit');
+
+ // Tampering with plan manifest invalidates selection (no provenance weakening)
+ const planPath=path.join(store,'plans',first.plan.id+'.json');
+ const originalPlanBytes=fs.readFileSync(planPath,'utf8');
+ fs.writeFileSync(planPath,JSON.stringify({...first.plan,args:{...first.plan.args,prompt:'Tampered prompt'}}));
+ assert.equal(readPart().selectedPartVideos['1-s1'].status,'unverified');
+ fs.writeFileSync(planPath,originalPlanBytes);
+ assert.equal(readPart().selectedPartVideos['1-s1'].status,'selected');
+
+ // Tampering with source clip bytes also fails closed
+ fs.writeFileSync(path.resolve(dir,second.source.clip),'corrupted-bytes');
+ assert.equal(readPart().selectedPartVideos['1-s1'].status,'unverified');
+});

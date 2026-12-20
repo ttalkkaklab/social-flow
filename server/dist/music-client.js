@@ -118,8 +118,8 @@ export const musicClipSchema = z.object({
  */
 export async function generateClip(request) {
     try {
-        const { GoogleGenAI } = await import('@google/genai');
-        const genai = new GoogleGenAI({ apiKey: requireGeminiKey() });
+        const { createLyriaClient } = await import('./music-song-client.js');
+        const genai = createLyriaClient(600_000);
         console.error(`[Lyria] Generating 30s clip... (model: ${LYRIA_CLIP_MODEL})`);
         console.error(`[Lyria] Prompt: ${request.prompt.substring(0, 100)}...`);
         const interaction = await genai.interactions.create({

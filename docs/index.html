@@ -80,7 +80,6 @@
 </tr>
 </tbody>
 </table></div>
-<p>See a finished episode made with social-flow. <a href="https://www.youtube.com/shorts/cO9SNY7vQRs">Watch Mochi &amp; Bơ, episode 12</a></p>
 <h2 id="manual-other-ways-to-work">Other ways to work</h2>
 <ul>
 <li><strong>Use your own footage.</strong> Start with a recorded walkthrough. The ingest skill builds a timestamped timeline from the recording and transcript for the storyboard. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/ingest/SKILL.md">Screen recording workflow</a></li>
@@ -149,14 +148,19 @@ codex
 </blockquote>
 <p>When the project is ready, <a href="#getting-started-request-a-first-synopsis">request the first synopsis</a> in your own words. If Codex loads the skills but cannot find the tool, check the MCP connection and bundle path in the <a href="https://github.com/ttalkkaklab/social-flow/blob/main/codex.mcp.json">Codex manifest</a>.</p>
 <h2 id="getting-started-update-an-existing-installation">Update an existing installation</h2>
-<p>If you installed from the GitHub marketplace above, refresh the marketplace and update the plugin in your host.</p>
+<p>The GitHub marketplace above tracks the <code>main</code> branch of <code>ttalkkaklab/social-flow</code>. If you registered a local folder or pinned a Git revision, that source stays in use. Check the source with <code>claude plugin marketplace list</code> or <code>codex plugin marketplace list</code>.</p>
 <p><strong>Claude Code</strong></p>
+<p>For <a href="https://code.claude.com/docs/en/plugins/install#keep-plugins-updated">automatic updates</a>, open <code>/plugin</code>, go to <strong>Marketplaces</strong>, select <strong>social-flow</strong> and enable <strong>Auto-update</strong>. Claude Code leaves this off by default for third-party marketplaces. Run <code>/reload-plugins</code> to load a downloaded update in an open session.</p>
+<p>To update manually, refresh the listing and then update the installed plugin.</p>
 <pre><code class="language-sh">claude plugin marketplace update social-flow
 claude plugin update social-flow@social-flow
+claude plugin list
 </code></pre>
 <p><strong>Codex CLI</strong></p>
+<p>Refresh the <a href="https://developers.openai.com/plugins/build/plugins#add-a-marketplace-from-the-cli">Git marketplace</a>, install the release and check the installed version.</p>
 <pre><code class="language-sh">codex plugin marketplace upgrade social-flow
 codex plugin add social-flow@social-flow
+codex plugin list --marketplace social-flow
 </code></pre>
 <p>Restart the host in your existing content folder and repeat the <code>project_manage</code> options check. Your channel and episodes stay in that folder. If the host still shows old tools, check whether a separate MCP entry still points to an older copy of <code>server/dist/bundle.js</code>. <a href="#troubleshooting">Troubleshooting</a></p>
 <h2 id="getting-started-use-a-local-checkout">Use a local checkout</h2>
@@ -791,7 +795,7 @@ operation and the plugin does not expose it; "—" means the vendor does not off
 </table></div>
 <p>Muse generates audio. Specify silence or no music where needed. Keep the voice reference distinct from the exact line the model should perform. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/generate-cut-videos/references/prompt-muse.md">Prompt examples</a></p>
 <h2 id="video-models-alibaba-happywan-and-kuaishou-kling-40-45-falai">Alibaba HappyWan and Kuaishou Kling 4.0 / 4.5 (fal.ai)</h2>
-<p>HappyWan (<code>engine: "wan"</code>, <code>happywan</code>) and Kling (<code>engine: "kling"</code>, <code>kling-4.0</code>, <code>kling-4.5-preview</code>) run over the fal.ai Queue API (<code>FAL_KEY</code>). Both render native speech in <code>reference</code> mode (Kling 4.0 registers solo speaker voices once through <code>kling_voice_register</code>; <code>kling-4.5-preview</code> is text/image only). <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/generate-cut-videos/references/prompt-wan.md">HappyWan prompt guide</a> · <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/generate-cut-videos/references/prompt-kling.md">Kling prompt guide</a> · <a href="https://github.com/ttalkkaklab/social-flow/blob/main/docs/blueprints/011-hosted-video-muse-kling-wan/blueprint.md">Blueprint</a></p>
+<p>HappyWan (<code>engine: "wan"</code>, <code>happywan</code> — explicit Wan 3.0 selection) and Kling (<code>engine: "kling"</code>, <code>kling-4.0</code>, <code>kling-4.5-preview</code>) run over the fal.ai Queue API (<code>FAL_KEY</code>). Both render native speech in <code>reference</code> mode (Kling 4.0 registers solo speaker voices once through <code>kling_voice_register</code>; <code>kling-4.5-preview</code> is text/image only). On HappyWan, <code>wan_img2video</code> pins first and optional last frames (2 slots, non-speaking), while <code>wan_reference</code> uses untimed image guides (<code>Image 1..50</code>) alongside reference videos (<code>Video 1..10</code>) and native original-language voice samples (<code>Audio 1..10</code>). <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/generate-cut-videos/references/prompt-wan.md">HappyWan prompt and action guide</a> · <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/generate-cut-videos/references/prompt-kling.md">Kling prompt guide</a> · <a href="https://github.com/ttalkkaklab/social-flow/blob/main/docs/blueprints/011-hosted-video-muse-kling-wan/blueprint.md">Blueprint</a></p>
 <h2 id="video-models-character-consistency-at-a-glance">Character consistency at a glance</h2>
 <p>How each reference lane carries a character. Counts are per request. "Prompt" means the vendor has no
 field that ties a picture or a voice to a person; the prompt text does it.</p>

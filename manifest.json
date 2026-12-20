@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "social-flow",
   "display_name": "Social Flow",
-  "version": "0.136.10",
+  "version": "0.136.11",
   "description": "Social Flow tools for Claude Desktop chat. Manage channels, plan storyboards, inspect media and publish approved posts. Install the Cowork plugin for the guided workflows.",
   "author": {
     "name": "Zeans",

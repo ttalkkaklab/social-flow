@@ -190,3 +190,40 @@ test('public music tools hand new work to ACE regardless of the saved provider',
   await assert.rejects(ROUTES.music_execute({directory:f.dir,planId:historical.id}),/ace_music_required/);
   assert.equal(fs.existsSync(path.join(f.dir,'.work/music-routing/state.json')),false);
 });
+
+test('Lyria 4 managed routing enforces official unit floor, WAV raw output, reference audio checks and RealTime retirement', async t => {
+  const oldGemini = config.geminiApiKey;
+  config.geminiApiKey = 'test-gemini';
+  t.after(() => { config.geminiApiKey = oldGemini; });
+  const music = { engine: 'lyria', model: 'lyria-4' };
+  const f = fixture(t, { reference: 'lyria4 test', maxUsd: 0.3, maxConcurrent: 1, maxAttempts: 3 }, music);
+  // Underquoted reservation is rejected before dispatch.
+  assert.throws(
+    () => planMusic({ directory: f.dir, assetId: 'theme', requestId: 'l4-1', reserveUsd: 0.05, args: { prompt: 'piano' } }),
+    /music_quote_underpriced/,
+  );
+  // Valid WAV + 3.2s reference audio plan binds raw source.wav and records official spentUsd on completion.
+  const refPath = path.join(f.dir, 'ref.wav');
+  const sampleRate = 8000, pcmLen = Math.ceil(sampleRate * 3.2) * 2;
+  const refWav = Buffer.alloc(44 + pcmLen);
+  refWav.write('RIFF'); refWav.writeUInt32LE(refWav.length - 8, 4); refWav.write('WAVEfmt ', 8);
+  refWav.writeUInt32LE(16, 16); refWav.writeUInt16LE(1, 20); refWav.writeUInt16LE(1, 22); refWav.writeUInt32LE(sampleRate, 24);
+  refWav.writeUInt32LE(sampleRate * 2, 28); refWav.writeUInt16LE(2, 32); refWav.writeUInt16LE(16, 34); refWav.write('data', 36); refWav.writeUInt32LE(pcmLen, 40);
+  fs.writeFileSync(refPath, refWav);
+  const plan = planMusic({
+    directory: f.dir, assetId: 'theme', requestId: 'l4-1', reserveUsd: 0.10,
+    args: { prompt: 'warm jazz', responseFormat: 'wav', refAudioPath: 'ref.wav' },
+  });
+  assert.equal(plan.tool, 'music_generate_song');
+  assert.equal(plan.args.filename, 'source.wav');
+  assert.equal(plan.args.refAudioPath, refPath);
+  await f.run(plan, async (_tool, args) => output(args));
+  assert.equal(musicStatus({ directory: f.dir, requestId: 'l4-1' }).spentUsd, 0.10);
+  // Shut-down models/lyria-realtime-exp requires migration and cannot plan new work.
+  const retired = fixture(t, undefined, { engine: 'lyria', model: 'lyria-4' });
+  const modelsFile = path.join(retired.dir, '.social-flow/models.json');
+  const saved = JSON.parse(fs.readFileSync(modelsFile, 'utf8'));
+  saved.models.music = { engine: 'lyria', model: 'models/lyria-realtime-exp' };
+  fs.writeFileSync(modelsFile, JSON.stringify(saved));
+  assert.throws(() => planMusic({ directory: retired.dir, assetId: 'old', requestId: 'r-1', reserveUsd: 0.1, args: { prompt: 'p' } }), /project_setup_required.*models\.music|music_model_retired/);
+});

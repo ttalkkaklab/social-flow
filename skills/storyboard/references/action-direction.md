@@ -33,6 +33,8 @@ In this example the short draft adds the rattle of wheels, a skid and a muffled 
 - **Move for a reason.** Choose one move or an intentional hold. Keep enough ground visible to read a change of balance. A camera that perfectly tracks both people can hide their travel. Use background parallax or let the view catch up.
 - **Describe what moves.** Let the opening picture establish appearance. Put movement in the ordered moments and use the draft for additional visual or sound cues. Use a visible change in the surroundings to make travel legible.
 - **Start in the pictured state.** Never ask someone to enter a pose they already hold. Preserve identity and the current object state. Avoid theatrical resets between events.
+- **Evaluate each moment along opening → path → landing.** In a continuous v2 shot (up to 14 s), a single camera run may open wide (`fs`/`mfs`) for spatial relation and contact (`start`/`change`), hold body consequence, and push in to a tight non-pose landing (`cu`) for the emotional reaction. Never force a quiet insert inside an action scene into wide framing, and never let three or more consecutive tight action shots run without a spatial reset.
+- **Stage 9:16 vertical action along depth (Z-axis) and height (Y-axis).** Avoid fast horizontal pans (`camera.pan-left`/`pan-right`/`whip-pan`) across narrow vertical frames; stage foreground-to-midground depth, vertical tilts, or motivated push-ins/pull-outs while keeping primary contact and faces inside the central 30%–70% vertical band.
 Respect an explicitly requested tempo, fixed view or noncontact event. Choose a camera path that reveals the cause and lands on the consequence. Check both silhouettes at the decisive moment. Keep a continuous setup together within the model limit and the 14-second board limit when one uninterrupted run is intended.
 
 Inspect the resolved request, including inherited text, reference order and native dialogue. Render preview movies only when the user explicitly requests local playback. Never send a preview movie to a video model. Ask an independent reader what happened before showing the intended answer. Verify the retained playback at normal speed with and without sound. Hold submission or selection if the account differs from the source or evidence is missing.
@@ -126,6 +128,21 @@ explain a choice. Scene state does not rewrite the baseline character identity.
    H3 sees the closing picture as an untimed guide. Compare the actual final pose
    and the movement leading into it with the reference during playback.
    Spot a separate score on the music timeline when the scene calls for one.
+6. When the user explicitly selects **Wan 3.0 / HappyWan** (`engine: "wan"`, `happywan`),
+   stage multi-opponent fights **one active attacker per generated shot or take** and
+   join the verified takes in the edit — generating several active opponents in one Wan
+   call drops figures or collapses throws and takedowns. Across every split attacker cut,
+   preserve front/back depth positions, outfits, already-downed figures on the ground,
+   bystanders, the 180° screen axis, eyelines, and prop state. Give every camera setup
+   its own storyboard card and separate composition reference image. Within each exchange,
+   direct one clear attack, the empty space vacated by the dodge/evasion as the strike
+   passes through, the counterattack or throw fulcrum/arc, and a grounded landing with
+   simultaneous diegetic contact sound on the native soundtrack (`generateAudio: true`).
+   Respect Wan's split between `wan_img2video` (pixel-locked first and optional last frame,
+   2 slots, non-speaking only) and `wan_reference` (untimed `Image 1..50` guides plus
+   `Audio 1..10` native original-language speech, no pinned endpoint frame). Review actual
+   playback muted and with sound, and keep post-production zoom off (`zoom=none`). See the
+   [HappyWan prompt and action guide](../../generate-cut-videos/references/prompt-wan.md).
 
 For example, open wide on two color-coded robots with a floor stripe between them.
 In a closer view from the same side, a flash pushes the orange robot beyond the

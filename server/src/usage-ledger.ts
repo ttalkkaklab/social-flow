@@ -232,7 +232,7 @@ export function priceOf(
     return { key: image ? 'image.astra-genai' : 'video.astra-genai', quantity: seconds, note: 'Gateway pricing unverified; managed reservation is authoritative, not a measured bill' };
   }
   // Hosted vendors (vendor-video.ts): one per-second row per model and resolution.
-  if (tool.startsWith('gemini_omni_')) return { key:'omni.1.2-flash.' + str(args.resolution,'720p'), quantity:num(args.durationSeconds,10), note:'Gemini video output only' };
+  if (tool.startsWith('gemini_omni_')) return { key:'omni.1.2-flash.' + str(args.resolution,'720p'), quantity:num(args.durationSeconds, tool === 'gemini_omni_extend' ? 8 : 10), note:'Gemini video output only' };
   if (tool.startsWith('gemini_image_')) return { key:['image',str(args.model,'gemini-nano-banana-3'),str(args.imageSize,'1K')].join('.'), quantity:1, note:'Gemini image output only' };
   if (['veo_text2video', 'veo_img2video', 'veo_reference', 'veo_extend'].includes(tool)) {
     const key = veoPriceKey(str(args.model, VEO_MODELS[0]), str(args.resolution, '720p'), args.generateAudio !== false);
@@ -435,7 +435,7 @@ export function priceOf(
 
   // The clip model bills the same per song through either adapter.
   if (tool === 'music_generate_song' && args.model === 'lyria-3-clip-preview') return { key: 'music.lyria-clip', quantity: 1 };
-  if (tool === 'music_generate_song') return { key: 'music.' + String(args.model || 'lyria-3.5'), quantity: 1 };
+  if (tool === 'music_generate_song') return { key: 'music.' + String(args.model || 'lyria-4'), quantity: 1 };
   if (tool === 'music_elevenlabs_generate') return { key: 'music.elevenlabs.' + String(args.modelId || 'music_v2_5'), quantity: 1, note: 'Price unconfirmed; reconcile provider billing' };
   if (tool === 'music_generate_clip') return { key: 'music.lyria-clip', quantity: 1 };
   if (tool === 'music_generate' || tool === 'music_generate_advanced') {

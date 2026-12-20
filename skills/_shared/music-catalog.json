@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": "2026-11-26",
+  "revision": "2026-12-20",
   "models": [
     {
       "engine": "mlx",
@@ -17,6 +17,14 @@
       "vocals": false,
       "duration": "Up to 380 seconds, sample-rounded",
       "provider": "Local Stability AI MLX CLI"
+    },
+    {
+      "engine": "lyria",
+      "model": "lyria-4",
+      "tool": "music_generate_song",
+      "vocals": true,
+      "duration": "~45–300 seconds (up to 307 s); multi-turn editing and instrumental audio references",
+      "provider": "Google official (Paid Tier)"
     },
     {
       "engine": "lyria",
@@ -39,8 +47,8 @@
       "model": "models/lyria-realtime-exp",
       "tool": "music_generate_advanced",
       "vocals": false,
-      "duration": "5–300 seconds; local stream collection limit",
-      "provider": "Google official"
+      "duration": "Shut down 2026-12-15; historical reference only",
+      "provider": "Google official (retired)"
     },
     {
       "engine": "suno-api",
@@ -106,12 +114,15 @@
     {
       "tool": "music_generate_song",
       "engine": "lyria",
-      "purpose": "Generate an instrumental or vocal track with Google Lyria Clip or 3.5, with optional lyrics.",
+      "purpose": "Generate or edit an instrumental or vocal track with Google Lyria 4, 3.5 or Clip, with optional lyrics, WAV output, instrumental reference audio and multi-turn editing (Lyria 4).",
       "fields": [
         "model",
         "prompt",
         "lyrics",
         "instrumental",
+        "responseFormat",
+        "refAudioPath",
+        "previousInteractionId",
         "outputPath",
         "filename"
       ]

@@ -26,7 +26,20 @@ function parseOptions(text) {
   }
   return out;
 }
-function compile(board, text, {videoWarningsApproved=false, final=false}={}) {
+function wanGeneratedCard(board, scene, shot, snapshotVideo) {
+  if (shot?.visual?.slide || shot?.visual?.reuse !== undefined ||
+      ['recording','screencast'].includes(shot?.visual?.source) || shot?.visual?.picture === 'recording') return false;
+  const renderMode = scene?.render?.mode ?? shot?.shot?.render?.mode ?? (shot?.visual?.video ? 'generated_video' : undefined);
+  if (renderMode !== 'generated_video') return false;
+  const production = Array.isArray(board) ? {} : (board?.PRODUCTION ?? {});
+  try {
+    const {resolveVideoChoice} = require('../../storyboard/references/production-mode.js');
+    return resolveVideoChoice(production, shot, snapshotVideo)?.selection?.engine === 'wan';
+  } catch {
+    return (shot?.visual?.video?.engine ?? production?.videoModel?.engine ?? snapshotVideo?.engine) === 'wan';
+  }
+}
+function compile(board, text, {videoWarningsApproved=false, final=false, snapshotVideo}={}){
   const scenes = Array.isArray(board) ? board : board.SCENES;
   const {sceneExitPlan, joinOwner} = require('../../storyboard/references/structure-contract.js');
   const exits = Array.isArray(board) ? undefined : sceneExitPlan(board);
@@ -41,6 +54,7 @@ function compile(board, text, {videoWarningsApproved=false, final=false}={}) {
   }
   const insertions = new Set(scenes.filter(s => s.type === 'broll').map(s => s.after));
   if (rows.length !== shots.length || rows.some((r,k)=>r[0]!==String(shots[k].i))) throw new Error('Edit plan card order differs from SCENES');
+  const wanCards = shots.map(({s}) => wanGeneratedCard(board, board.STRUCTURE?.scenes?.find(row => row.no === s.scene), s, snapshotVideo));
   const plan = shots.map(({s,i},k)=>{
     const opts = parseOptions(rows[k][4]);
     const scene = board.STRUCTURE?.scenes?.find(row => row.no === s.scene);
@@ -57,6 +71,14 @@ function compile(board, text, {videoWarningsApproved=false, final=false}={}) {
     const t = exit?.transition ?? (plainJoin || owner === 'editor' ? 'cut' : s.transition) ?? 'cut';
     if (!(carry.test(t) || ['cut','dip','dip:white'].includes(t))) throw new Error('shot '+(i+1)+': unknown transition "'+t+'"; choose a transition in scenes.js');
     if (k===0 && carry.test(t)) throw new Error('First shot cannot carry a previous picture');
+    const cardZoom = (rows[k][3] || '').trim();
+    if (wanCards[k]) {
+      const postZoomOpt = ['span','focus','pan','drift'].find(opt => opts[opt] !== undefined);
+      if (cardZoom !== 'none' || postZoomOpt)
+        throw new Error(`post_zoom_forbidden: shot ${i+1} (${s.id || 'wan'}) uses HappyWan generated video; post-production zoom/pan (${postZoomOpt ? postZoomOpt+'='+opts[postZoomOpt] : 'zoom='+cardZoom}) is forbidden — set zoom=none and direct framing or camera movement in the shot`);
+    }
+    if (t === 'zoom' && (wanCards[k] || (k > 0 && wanCards[k - 1])))
+      throw new Error(`post_zoom_forbidden: shot ${i+1} (${s.id || 'wan'}) cannot use a post-production zoom transition on a HappyWan generated cut`);
     const enter = t==='dip'?'black':t==='dip:white'?'white':t;
     const join = seconds(edit.transitionSeconds, exitHandleSeconds({transition:t}), 'transitionSeconds', .8);
     if (carry.test(t) && join<.08) throw new Error('A moving transition needs at least 0.08 seconds');

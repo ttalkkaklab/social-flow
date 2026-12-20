@@ -110,6 +110,8 @@ export interface ShotDirectionSnapshot {
   viewViewerId?: string;
   azimuth?: number;
   landing?: string;
+  closingSize?: string;
+  closingSubject?: string;
   cutRole?: string;
 }
 
@@ -143,6 +145,12 @@ export function effectiveShotDirection(scene: Scene | undefined, card: Shot): Sh
   const rackFocus = rack ? [trimText(rack.from), trimText(rack.to)].filter(Boolean).join(' -> ') || 'rack-focus' : undefined;
   const view = card.visual?.camera?.view as { mode?: string; subject?: string; subjectId?: string; viewerId?: string } | undefined;
   const landing = plan?.landing ? [trimText(plan.landing.subject), trimText(plan.landing.crop)].filter(Boolean).join(' / ') || undefined : undefined;
+  const endGuide = (card.visual?.guideFrames ?? []).find(g => g.cameraAnchor === 'end' && (g as { referenceUse?: string }).referenceUse !== 'pose');
+  const closingSize = trimText(endGuide?.framing?.size)
+    ?? (plan?.landing?.crop ? trimText(plan.landing.crop.toLowerCase().match(/\b(els|ls|ws|fs|mfs|ms|mcu|cu|choker|ecu)\b/)?.[1]) : undefined);
+  const closingSubject = trimText(plan?.landing?.subject)
+    ?? trimText((endGuide?.imageDirection as { evidence?: string } | undefined)?.evidence)
+    ?? trimText(endGuide?.picture);
   const snapshot: ShotDirectionSnapshot = {
     ...(trimText(plan?.feel) ? { feel: trimText(plan?.feel) } : {}),
     ...(trimText(plan?.info) ? { info: trimText(plan?.info) } : {}),
@@ -161,6 +169,8 @@ export function effectiveShotDirection(scene: Scene | undefined, card: Shot): Sh
     ...(trimText(view?.viewerId) ? { viewViewerId: trimText(view?.viewerId) } : {}),
     ...(typeof plan?.coverage?.azimuth === 'number' ? { azimuth: plan.coverage.azimuth } : {}),
     ...(landing ? { landing } : {}),
+    ...(closingSize ? { closingSize } : {}),
+    ...(closingSubject ? { closingSubject } : {}),
     ...(trimText(frame.cutRole || plan?.cutRole) ? { cutRole: trimText(frame.cutRole || plan?.cutRole) } : {}),
   };
   return snapshot;
@@ -217,8 +227,28 @@ export function compareShotDirection(before: ShotDirectionSnapshot, after: ShotD
       changes.push(`camera target: ${before.cameraTarget} -> ${after.cameraTarget ?? 'unset'}`);
       regressions.push(`camera target changed (${before.cameraTarget} -> ${after.cameraTarget ?? 'unset'})`);
     }
+    if (clean(before.cameraPath) !== clean(after.cameraPath) && before.cameraPath) {
+      changes.push(`camera path: ${before.cameraPath} -> ${after.cameraPath ?? 'unset'}`);
+    }
     if (clean(before.cameraEnd) !== clean(after.cameraEnd) && before.cameraEnd) {
       changes.push(`camera end: ${before.cameraEnd} -> ${after.cameraEnd ?? 'unset'}`);
+    }
+  }
+  if (clean(before.landing) !== clean(after.landing) && (before.landing || after.landing)) {
+    changes.push(`landing: ${before.landing ?? 'unset'} -> ${after.landing ?? 'unset'}`);
+  }
+  if (before.closingSize !== after.closingSize && (before.closingSize || after.closingSize)) {
+    changes.push(`closing size: ${before.closingSize ?? 'unset'} -> ${after.closingSize ?? 'unset'}`);
+    const prevClose = before.closingSize ? SCALE_ORDER[before.closingSize] : undefined;
+    const nextClose = after.closingSize ? SCALE_ORDER[after.closingSize] : undefined;
+    if (prevClose !== undefined && prevClose >= SCALE_ORDER.mcu && (nextClose === undefined || nextClose < prevClose)) {
+      regressions.push(`closing framing widened (${before.closingSize} -> ${after.closingSize ?? 'unset'})`);
+    }
+  }
+  if (clean(before.closingSubject) !== clean(after.closingSubject) && before.closingSubject) {
+    changes.push(`closing subject: ${before.closingSubject} -> ${after.closingSubject ?? 'unset'}`);
+    if (!after.closingSubject) {
+      regressions.push(`closing subject removed (${before.closingSubject})`);
     }
   }
   if (before.depthMode !== after.depthMode) {
