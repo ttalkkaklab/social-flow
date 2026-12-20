@@ -1,5 +1,6 @@
 import { intentKey, intentMessage } from './viewer-intent.js';
-import { emotionShiftAdvice, insertDetailAdvice, sizeAdvice } from './shot-size.js';
+import { buildSequenceDirectingContext } from './directing-context.js';
+import { resolveSequenceDirecting } from './directing-resolver.js';
 import { createHash } from 'node:crypto';
 import { closeSync, openSync, readFileSync, readSync, realpathSync, statSync } from 'node:fs';
 import { join, sep } from 'node:path';
@@ -489,6 +490,7 @@ export function compositionPreview(board, boardSha256, sceneNo, draft, timings, 
         issues.push({ level: 'warn', where: 'scene ' + sceneNo, code: 'observed_read_stale',
             what: 'observed_read_stale: cannot read the scene playback notes. Recover the file before recording new observations.' });
     const notes = receipt?.shots ?? {};
+    const directingReport = current ? resolveSequenceDirecting(buildSequenceDirectingContext(board, scene, cards)) : undefined;
     if (current)
         for (const [index, card] of cards.entries()) {
             if (draft && board.STORY?.authoring === 'story-first' && !contract.castOf(card) &&
@@ -503,12 +505,10 @@ export function compositionPreview(board, boardSha256, sceneNo, draft, timings, 
                 if (!key || !prior || prior.shot?.intentKey !== key || intentKey(prior, scene) !== key)
                     issues.push({ level: 'bad', code: 'viewer_intent_required', where: card.id ?? 'new shot', what: intentMessage });
             }
-            for (const message of sizeAdvice(card))
-                issues.push({ level: 'warn', code: 'shot_size_intent', where: card.id ?? 'new shot ' + (index + 1), what: message });
-            for (const message of emotionShiftAdvice(card, current))
-                issues.push({ level: 'warn', code: 'emotion_shift_cut_review', where: card.id ?? 'new shot ' + (index + 1), what: message });
-            for (const message of insertDetailAdvice(card, current))
-                issues.push({ level: 'warn', code: 'insert_cut_review', where: card.id ?? 'new shot ' + (index + 1), what: message });
+            const shotId = card.id ?? 'shot-' + (index + 1);
+            for (const finding of directingReport?.shots[shotId]?.findings ?? []) {
+                issues.push({ level: finding.level, code: finding.code, where: card.id ?? 'new shot ' + (index + 1), momentId: finding.momentId, what: finding.message });
+            }
             issues.push(...landingIssues(card), ...observedReadIssues(directory, card, notes[card.id ?? ''], issues));
             const boundary = contract.shotBoundaryFinding(board, card, index, !!draft);
             const speaker = contract.shotSpeakerFinding(board, card, index);
@@ -518,6 +518,9 @@ export function compositionPreview(board, boardSha256, sceneNo, draft, timings, 
                 issues.push(speaker);
         }
     if (current) {
+        for (const finding of directingReport?.sequenceFindings ?? []) {
+            issues.push({ level: finding.level, code: finding.code, where: finding.shotId ?? 'scene ' + sceneNo, what: finding.message });
+        }
         const reviewed = draft ? { ...board, SCENES: (board.SCENES ?? []).filter(s => s.scene !== sceneNo).concat(cards) } : board;
         issues.push(...contract.continuityReviews(reviewed, sceneNo, timings));
     }
@@ -567,5 +570,6 @@ export function compositionPreview(board, boardSha256, sceneNo, draft, timings, 
         findings.some(f => ['shot_time_unknown', 'shot_path_discontinuous', 'shot_camera_required'].includes(f.code ?? '')) ? 'needs_direction' : 'ready';
     const proposalId = status === 'ready' ? createHash('sha256').update(JSON.stringify([2, boardSha256, sceneNo, groups, cards])).digest('hex') : null;
     const missingIntent = issues.some(issue => issue.code === 'viewer_intent_required');
-    return { status, proposalId, boardSha256, groups: missingIntent ? [] : groups, findings };
+    return { status, proposalId, boardSha256, groups: missingIntent ? [] : groups, findings,
+        ...(directingReport && !missingIntent ? { directingGuides: directingReport.shots } : {}) };
 }
