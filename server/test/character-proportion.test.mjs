@@ -1092,6 +1092,26 @@ test('adversarial regressions: P1/P2 uncertainty gating, framing-specific baseli
   assert.equal(gateGuides.issues[0].role, 'guide-1');
   assert.ok(existsSync(cuImg) && existsSync(fsGuideImg) && existsSync(emptyGuideImg));
 
+  // A wide shot starts empty and cuts to a face. The provider repeats the same guides by path.
+  const empty = 'images/empty-guide.png';
+  const entry = {
+    SB_DOC: boardGuides.SB_DOC,
+    STRUCTURE: { scenes: [{ no: 1, frames: { start: empty } }] },
+    SCENES: [{ id: 's0001', scene: 1, referenceImage: empty, shot: { size: 'wide' },
+      visual: { character: ['actor-prec'], frames: { start: empty, end: 'images/cu.png' },
+        guideFrames: [boardGuides.SCENES[0].visual.guideFrames[1],
+          { path: 'images/cu.png', framing: { size: 'cu' }, visibleSubjects: ['actor-prec'] }] } }],
+  };
+  const wires = [
+    { path: emptyGuideImg, role: 'start', shotId: 's0001' },
+    { path: emptyGuideImg, role: 'reference' },
+    { path: cuImg, role: 'reference', shotId: 's0001' },
+  ];
+  const entering = inputs => evaluateBoardProportionGate(epGuide, entry, ['s0001'], inputs);
+  assert.equal(entering(wires).status, 'ready');
+  assert.equal(entering([...wires, { path: fsGuideImg, role: 'reference', shotId: 's0001' }]).status, 'blocked');
+  assert.equal(entering([{ path: emptyGuideImg, role: 'reference', characterIds: ['actor-prec'] }]).status, 'blocked');
+
   // P2-5: Legacy character without proportion-references.json stays ready even after running advisory review.
   makeCharacter(channelDir, 'legacy-char', { heightCm: 170, proportions: '7.5 heads tall' });
   const epLegacy = join(channelDir, 'episodes', 'ep-legacy');
