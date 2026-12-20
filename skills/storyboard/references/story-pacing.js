@@ -221,8 +221,9 @@ function resolvePlayback(board,clocks,dir,issue,flowTakes) {
   const previousEnd = new Map();
   for (const clock of clocks) {
     const {s} = clock, start = s.edit?.in ?? 0;
-    const end = s.edit?.out ?? clock.rendered ?? clock.seconds;
-    const shared = clock.unit?.length>1 && s.edit?.out!=null;
+    // Once a shared take is cut, every view needs an absolute source range.
+    const shared = clock.sharedEdit;
+    const end = shared ? s.edit?.out : s.edit?.out ?? clock.rendered ?? clock.seconds;
     const limit = shared ? clock.sourceSeconds : clock.rendered;
     if (!positive(clock.seconds) || !Number.isFinite(start) || start < 0 || !positive(end) || end <= start ||
         (limit!=null && end>limit+1e-6) || (shared && start<(previousEnd.get(clock.unit) ?? 0)-1e-6)) {
@@ -319,9 +320,11 @@ function applyClipGrids(board,clocks,dir,issue,sceneUnits,flowTakes) {
     const rendered = video.takeSeconds(total,grid);
     if (grid && rendered*grid.fps>grid.max+1e-6) issue('duration',card.id,'The generation unit exceeds the selected model limit.');
     // A shared take has one tail. Only its last view can retain that tail.
+    const sharedEdit = unit.length>1 && unit.some(c=>c.s.edit?.in!=null || c.s.edit?.out!=null);
     let offset = 0;
     for (const c of unit) {
       c.unit = unit;
+      c.sharedEdit = sharedEdit;
       c.sourceStart = offset;
       c.sourceSeconds = grid || positive(budget) ? rendered : undefined;
       offset += c.seconds;
