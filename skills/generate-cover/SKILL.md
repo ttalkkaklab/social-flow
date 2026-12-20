@@ -1,12 +1,14 @@
 ---
 name: generate-cover
 description: >
-  Makes a thumbnail for the viewer's reason to click; stops before publishing. Use for "썸네일 만들어", "커버 만들어", "make a thumbnail", "improve thumbnail CTR", or when produce, autoproduce or publish reaches the cover.
+  Writes and compares video titles and thumbnails, stopping before publishing. Use for "썸네일 만들어", "커버 만들어", "make a thumbnail", "improve thumbnail CTR", or when produce, autoproduce or publish reaches the cover.
 argument-hint: "[episode-or-storyboard-path]"
-allowed-tools: ["Read", "Bash", "mcp__social-flow__episode_cover", "mcp__plugin_social-flow_social-flow__episode_cover", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__image_plan", "mcp__plugin_social-flow_social-flow__image_plan", "mcp__social-flow__image_execute", "mcp__plugin_social-flow_social-flow__image_execute", "mcp__social-flow__image_status", "mcp__plugin_social-flow_social-flow__image_status", "mcp__social-flow__astra_genai_jobs", "mcp__plugin_social-flow_social-flow__astra_genai_jobs"]
+allowed-tools: ["mcp__social-flow__youtube_topic_scout", "mcp__plugin_social-flow_social-flow__youtube_topic_scout", "mcp__social-flow__episode_packaging", "mcp__plugin_social-flow_social-flow__episode_packaging", "Read", "Bash", "mcp__social-flow__episode_cover", "mcp__plugin_social-flow_social-flow__episode_cover", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__image_plan", "mcp__plugin_social-flow_social-flow__image_plan", "mcp__social-flow__image_execute", "mcp__plugin_social-flow_social-flow__image_execute", "mcp__social-flow__image_status", "mcp__plugin_social-flow_social-flow__image_status", "mcp__social-flow__astra_genai_jobs", "mcp__plugin_social-flow_social-flow__astra_genai_jobs"]
 ---
 
 # Generate Cover
+
+Use the [title and thumbnail workflow](references/title-pairs.md) from brief through local selection. Compare the click stimulus before revealing the explanation.
 
 Design for the surface where a viewer chooses the video. On YouTube Home and Suggested,
 give a first-time viewer a reason to click. In Search, make the subject or result recognizable
@@ -139,7 +141,7 @@ inside the authorization they already have; without it they keep the shot and it
 ## 5. Hand over to publishing
 
 `episode_cover read` gives each platform's file in `publish` (and `stale: true` when the
-decision, source or template changed since the render: render again, it is free). The publish
+decision, source or template changed since the render: render again, it is free). For YouTube, a selected episode_packaging handoff takes precedence. The legacy publish
 skill uses them: YouTube `thumbnailFilePath`, Instagram `coverUrl` (host the file with the
 video), Facebook `thumbnailFilePath`, TikTok's Studio upload while the post is private,
 nothing on Threads. Platform values nobody has measured yet are listed under `unverified`; the

@@ -139,7 +139,7 @@ The plugin ships 42 skills. The links open the instructions and accepted argumen
 
 ## MCP tool surface
 
-The bundled Model Context Protocol server defines **229 tools**. The host's `tools/list` response reflects available platform credentials, the tool profile and disabled tools. A listed adapter can still need credentials or refuse a request under the current production rules. Use `SOCIAL_FLOW_TOOL_PROFILE` to adjust discovery. See [tool contracts](docs/tool-contracts.md), [definitions](server/src/tools.ts) and [handlers](server/src/handlers.ts).
+The bundled Model Context Protocol server defines **230 tools**. The host's `tools/list` response reflects available platform credentials, the tool profile and disabled tools. A listed adapter can still need credentials or refuse a request under the current production rules. Use `SOCIAL_FLOW_TOOL_PROFILE` to adjust discovery. See [tool contracts](docs/tool-contracts.md), [definitions](server/src/tools.ts) and [handlers](server/src/handlers.ts).
 
 <details>
 <summary>All tool names by task</summary>
@@ -156,7 +156,7 @@ The bundled Model Context Protocol server defines **229 tools**. The host's `too
 | Storyboard | `storyboard_sequence` · `storyboard_scene` · `storyboard_shot` · `storyboard_read` · `storyboard_apply` · `storyboard_check` · `story_sequence` · `story_scene` · `story_shot` |
 | Shot direction | `shot_composition_preview` · `shot_characters` · `shot_dialogue` · `shot_icons` · `shot_image` · `shot_prompt` · `composition_check` · `scene_camera_review` · `prompt_read` · `prompt_write` |
 | Blender and 3D | `mlx_3d_generate` · `blender_scene_read` · `blender_scene_build` · `blender_camera_set` · `blender_object_animate` · `blender_pose_key` · `blender_motion_import` · `blender_render_previz` |
-| Image requests | `episode_cover` · `image_catalog` · `image_plan` · `image_execute` · `image_status` · `gpt_image_text2img` · `gpt_image_img2img` · `image_local_generate` · `ideogram_local_generate` · `ideogram_local_edit` · `mlx_image_generate` · `mlx_image_edit` · `gemini_image_text2img` · `gemini_image_img2img` |
+| Image requests | [`episode_packaging`](skills/generate-cover/references/title-pairs.md) · `episode_cover` · `image_catalog` · `image_plan` · `image_execute` · `image_status` · `gpt_image_text2img` · `gpt_image_img2img` · `image_local_generate` · `ideogram_local_generate` · `ideogram_local_edit` · `mlx_image_generate` · `mlx_image_edit` · `gemini_image_text2img` · `gemini_image_img2img` |
 | Google Flow | `flow_prepare` · `flow_session` |
 | Video planning and selection | `video_catalog` · `video_group_preview` · `video_group_apply` · `video_plan` · `video_approve` · `video_execute` · `video_status` · `video_upscale_catalog` · `video_upscale_start` · `video_upscale_job` |
 | GenAI image and video | `astra_genai_image_generate` · `astra_genai_image_edit` · `astra_genai_text2video` · `astra_genai_img2video` · `astra_genai_audio2video` · `astra_genai_text2img` · `astra_genai_edit` · `astra_genai_msr` · `astra_genai_scene` · `astra_genai_h3_upscale` · `astra_genai_video_status` |
