@@ -153,13 +153,13 @@ Keep keys outside the content folder. Set them in the server environment or the 
 
 ## Skills
 
-The plugin ships 41 skills. The links open the instructions and accepted arguments for each one.
+The plugin ships 42 skills. The links open the instructions and accepted arguments for each one.
 
 | Task | Skills |
 | --- | --- |
 | Workspace and channel | [project-init](skills/project-init/SKILL.md) · [channel](skills/channel/SKILL.md) · [branding](skills/branding/SKILL.md) · [intro](skills/intro/SKILL.md) · [platform-guide](skills/platform-guide/SKILL.md) |
 | Source material | [topic-scout](skills/topic-scout/SKILL.md) · [datago](skills/datago/SKILL.md) · [ingest](skills/ingest/SKILL.md) |
-| Writing and direction | [story](skills/story/SKILL.md) · [story-intensity](skills/story-intensity/SKILL.md) · [story-catharsis](skills/story-catharsis/SKILL.md) · [storyboard](skills/storyboard/SKILL.md) · [compose-blender](skills/compose-blender/SKILL.md) · [prompt](skills/prompt/SKILL.md) · [glossary](skills/glossary/SKILL.md) · [novel](skills/novel/SKILL.md) |
+| Writing and direction | [story](skills/story/SKILL.md) · [story-intensity](skills/story-intensity/SKILL.md) · [story-catharsis](skills/story-catharsis/SKILL.md) · [story-emotion](skills/story-emotion/SKILL.md) · [storyboard](skills/storyboard/SKILL.md) · [compose-blender](skills/compose-blender/SKILL.md) · [prompt](skills/prompt/SKILL.md) · [glossary](skills/glossary/SKILL.md) · [novel](skills/novel/SKILL.md) |
 | Production | [generate-cut-images](skills/generate-cut-images/SKILL.md) · [generate-cut-videos](skills/generate-cut-videos/SKILL.md) · [generate-cover](skills/generate-cover/SKILL.md) · [produce](skills/produce/SKILL.md) · [autoproduce](skills/autoproduce/SKILL.md) · [edit-speech](skills/edit-speech/SKILL.md) · [upscale-video](skills/upscale-video/SKILL.md) · [register-seedance-portrait](skills/register-seedance-portrait/SKILL.md) |
 | Review | [inspect-content](skills/inspect-content/SKILL.md) · [review-context](skills/review-context/SKILL.md) · [review-camera](skills/review-camera/SKILL.md) · [review-composition](skills/review-composition/SKILL.md) · [review-cut-images](skills/review-cut-images/SKILL.md) · [review-cut-videos](skills/review-cut-videos/SKILL.md) |
 | Accounts and delivery | [setup-youtube](skills/setup-youtube/SKILL.md) · [setup-tiktok](skills/setup-tiktok/SKILL.md) · [setup-instagram](skills/setup-instagram/SKILL.md) · [setup-threads](skills/setup-threads/SKILL.md) · [publish](skills/publish/SKILL.md) · [publish-novel](skills/publish-novel/SKILL.md) · [live-character](skills/live-character/SKILL.md) |
@@ -169,7 +169,7 @@ The plugin ships 41 skills. The links open the instructions and accepted argumen
 
 ## MCP tool surface
 
-On a new workspace, the setup skill calls `project_manage` with `select` before `init`. The bundled Model Context Protocol server defines **228 tools**. The host's `tools/list` response reflects available platform credentials, the tool profile and disabled tools. A listed adapter can still need credentials or refuse a request under the current production rules. Use `SOCIAL_FLOW_TOOL_PROFILE` to adjust discovery. See [tool contracts](docs/tool-contracts.md), [definitions](server/src/tools.ts) and [handlers](server/src/handlers.ts).
+On a new workspace, the setup skill calls `project_manage` with `select` before `init`. The bundled Model Context Protocol server defines **229 tools**. The host's `tools/list` response reflects available platform credentials, the tool profile and disabled tools. A listed adapter can still need credentials or refuse a request under the current production rules. Use `SOCIAL_FLOW_TOOL_PROFILE` to adjust discovery. See [tool contracts](docs/tool-contracts.md), [definitions](server/src/tools.ts) and [handlers](server/src/handlers.ts).
 
 <details>
 <summary>All tool names by task</summary>
@@ -181,7 +181,7 @@ On a new workspace, the setup skill calls `project_manage` with `select` before 
 | Public data | `datago_search` · `datago_detail` · `datago_file_download` · `datago_file_fetch` · `datago_api_call` |
 | Cast and locations | `character_manage` · `character_panel` · `character_proportion` · `character_voice_audition` · `location_manage` |
 | Series memory | `character_memory_read` · `character_memory_preview` · `character_memory_stage` · `character_memory_accept` |
-| Story and opening | `story_read` · `story_write` · `story_intensity_plan` · `story_catharsis_plan` · `story_cliche` · `scenario_check` · `story_opening_review` · `glossary_read` |
+| Story and opening | `story_read` · `story_write` · `story_intensity_plan` · `story_catharsis_plan` · `story_emotion_plan` · `story_cliche` · `scenario_check` · `story_opening_review` · `glossary_read` |
 | Novel compilation and release | `novel_source_collect` · `novel_manage` · `novel_chapter_write` · `novel_check` · `novel_package` · `novel_release` |
 | Storyboard | `storyboard_sequence` · `storyboard_scene` · `storyboard_shot` · `storyboard_read` · `storyboard_apply` · `storyboard_check` · `story_sequence` · `story_scene` · `story_shot` |
 | Shot direction | `shot_composition_preview` · `shot_characters` · `shot_dialogue` · `shot_icons` · `shot_image` · `shot_prompt` · `composition_check` · `scene_camera_review` · `prompt_read` · `prompt_write` |

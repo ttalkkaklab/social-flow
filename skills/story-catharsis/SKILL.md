@@ -4,7 +4,8 @@ description: >
   Shapes cathartic story payoffs and stops at story prose. Use when the user
   asks for "사이다 전개", "통쾌한 결말", "참교육", "고구마를 풀어줘",
   "cathartic payoff", or a satisfying reversal. The storyboard skill uses
-  this pass to pay off an earned frustration. Story-intensity builds pressure.
+  this pass to pay off an earned frustration. Story-intensity builds pressure;
+  story-emotion shapes moving bonds, loss and reinterpretation.
 argument-hint: "[conflict, scene, or payoff pattern]"
 allowed-tools: ["Agent", "mcp__social-flow__story_catharsis_plan", "mcp__plugin_social-flow_social-flow__story_catharsis_plan"]
 ---
