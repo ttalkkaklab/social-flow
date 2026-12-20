@@ -1123,7 +1123,7 @@ var require_signal_exit = __commonJS({
         }
         assert.equal(typeof cb, "function", "a callback must be provided for exit handler");
         if (loaded === false) {
-          load19();
+          load20();
         }
         var ev = "exit";
         if (opts && opts.alwaysLast) {
@@ -1183,7 +1183,7 @@ var require_signal_exit = __commonJS({
         return signals;
       };
       loaded = false;
-      load19 = function load20() {
+      load20 = function load21() {
         if (loaded || !processOk(global.process)) {
           return;
         }
@@ -1200,7 +1200,7 @@ var require_signal_exit = __commonJS({
         process2.emit = processEmit;
         process2.reallyExit = processReallyExit;
       };
-      module.exports.load = load19;
+      module.exports.load = load20;
       originalProcessReallyExit = process2.reallyExit;
       processReallyExit = function processReallyExit2(code) {
         if (!processOk(global.process)) {
@@ -1236,7 +1236,7 @@ var require_signal_exit = __commonJS({
     var emit;
     var sigListeners;
     var loaded;
-    var load19;
+    var load20;
     var originalProcessReallyExit;
     var processReallyExit;
     var originalProcessEmit;
@@ -2492,7 +2492,7 @@ var require_browser = __commonJS({
   "node_modules/debug/src/browser.js"(exports, module) {
     exports.formatArgs = formatArgs;
     exports.save = save;
-    exports.load = load19;
+    exports.load = load20;
     exports.useColors = useColors;
     exports.storage = localstorage();
     exports.destroy = /* @__PURE__ */ (() => {
@@ -2628,7 +2628,7 @@ var require_browser = __commonJS({
       } catch (error) {
       }
     }
-    function load19() {
+    function load20() {
       let r2;
       try {
         r2 = exports.storage.getItem("debug") || exports.storage.getItem("DEBUG");
@@ -2666,7 +2666,7 @@ var require_node = __commonJS({
     exports.log = log;
     exports.formatArgs = formatArgs;
     exports.save = save;
-    exports.load = load19;
+    exports.load = load20;
     exports.useColors = useColors;
     exports.destroy = util2.deprecate(
       () => {
@@ -2808,7 +2808,7 @@ var require_node = __commonJS({
         delete process.env.DEBUG;
       }
     }
-    function load19() {
+    function load20() {
       return process.env.DEBUG;
     }
     function init(debug) {
@@ -50898,8 +50898,479 @@ var backgroundAction = external_exports.discriminatedUnion("mode", [
 import { AsyncLocalStorage } from "node:async_hooks";
 var dispatch = new AsyncLocalStorage();
 
+// src/character-proportion.ts
+import { createRequire as createRequire9 } from "node:module";
+
+// src/config.ts
+import { accessSync, constants, existsSync as existsSync2, readFileSync as readFileSync2, readdirSync, statSync as statSync2 } from "node:fs";
+import { homedir } from "node:os";
+import { delimiter, join } from "node:path";
+function loadEnvFile(file2 = join(process.env.SNS_TOKEN_DIR || join(homedir(), ".config", "social-flow"), ".env")) {
+  for (const [key, value] of Object.entries(process.env)) {
+    if (value && /^\$\{[A-Za-z_][A-Za-z0-9_]*(:-[^}]*)?\}$/.test(value)) delete process.env[key];
+  }
+  let text3;
+  try {
+    text3 = readFileSync2(file2, "utf8");
+  } catch {
+    return [];
+  }
+  const filled = [];
+  for (const raw of text3.split("\n")) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    const eq = line.indexOf("=");
+    if (eq <= 0) continue;
+    const key = line.slice(0, eq).replace(/^export\s+/, "").trim();
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) continue;
+    let value = line.slice(eq + 1).trim();
+    const quote = value[0];
+    if ((quote === '"' || quote === "'") && value.length >= 2 && value.endsWith(quote)) value = value.slice(1, -1);
+    if (process.env[key]) continue;
+    process.env[key] = value;
+    filled.push(key);
+  }
+  return filled;
+}
+loadEnvFile();
+var config = {
+  /** SerpApi key (required by the serp_* research/fact-check tools) — https://serpapi.com/manage-api-key */
+  serpApiKey: process.env.SERPAPI_API_KEY || "",
+  /** Naver Open API credentials (required by the naver_search tool) — https://developers.naver.com/apps */
+  naverClientId: process.env.NAVER_CLIENT_ID || "",
+  naverClientSecret: process.env.NAVER_CLIENT_SECRET || "",
+  /** data.go.kr auth key (required by datago_file_fetch/datago_api_call — search/detail/download need no auth) */
+  dataGoKrApiKey: process.env.DATA_GO_KR_API_KEY || "",
+  /** Pexels API key (optional — stock_search skips Pexels without it) — https://www.pexels.com/api/ */
+  pexelsApiKey: process.env.PEXELS_API_KEY || "",
+  /** Pixabay API key (optional — stock_search skips Pixabay without it) — https://pixabay.com/api/docs/ */
+  pixabayApiKey: process.env.PIXABAY_API_KEY || "",
+  /** Gemini API key (shared requirement of the tts_* speech and music_* music tools) — https://aistudio.google.com/apikey */
+  geminiApiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "",
+  /** OpenAI API key (required by the gpt_image_* image generation tools) — https://platform.openai.com/api-keys */
+  openaiApiKey: process.env.OPENAI_API_KEY || "",
+  /** BytePlus ModelArk API key (required by the seedance_* video generation tools) — https://ai.byteplus.com/ark/region:ap-southeast-1/apikey */
+  arkApiKey: process.env.ARK_API_KEY || "",
+  /** Hosted video vendors (vendor-video.ts): the official LTX API, MiniMax H3, HeyGen Video 1 and Meta Muse Video 2. */
+  googleCloudProject: process.env.GOOGLE_CLOUD_PROJECT || "",
+  ltxApiKey: process.env.LTX_API_KEY || "",
+  minimaxApiKey: process.env.MINIMAX_API_KEY || "",
+  heygenApiKey: process.env.HEYGEN_API_KEY || "",
+  metaModelApiKey: process.env.META_MODEL_API_KEY || "",
+  metaModelBaseUrl: (process.env.META_MODEL_BASE_URL || "https://api.meta.ai/v1").replace(/\/+$/, ""),
+  /** fal.ai Queue API key (required by wan_* and kling_* tools, plus kling_voice_register) */
+  falApiKey: process.env.FAL_KEY || "",
+  falQueueBaseUrl: (process.env.FAL_QUEUE_BASE_URL || "https://queue.fal.run").replace(/\/+$/, ""),
+  falRestBaseUrl: (process.env.FAL_REST_BASE_URL || "https://rest.fal.ai").replace(/\/+$/, ""),
+  /**
+   * Suno API key (required by the suno_* music tools) — https://sunoapi.org/api-key
+   *
+   * Not an official Suno Inc. key. sunoapi.org (Kie.ai family) is a third-party
+   * REST wrapper. Lyria (`music_*`) keeps working on GEMINI_API_KEY without this.
+   */
+  sunoApiKey: process.env.SUNO_API_KEY || "",
+  /**
+   * ElevenLabs API key (required by the tts_elevenlabs_* speech tools) — https://elevenlabs.io/app/settings/api-keys
+   *
+   * The hosted speech lane alongside Gemini (tts_generate).
+   * Keys can be restricted per permission — synthesis needs
+   * `text_to_speech`, the voice listing needs `voices_read`.
+   */
+  elevenLabsApiKey: process.env.ELEVENLABS_API_KEY || "",
+  /**
+   * ASTRA video API key (required by the astra_* video generation tools).
+   *
+   * The self-hosted LTX lane — our own box, so there is no vendor bill and no vendor
+   * policy, but also only one render at a time. The env name has no _API_KEY suffix
+   * because that is what the server's operators issue it under.
+   */
+  astraVideoApiKey: process.env.ASTRA_VIDEO || "",
+  /** Unified gateway token; never substitute the legacy ASTRA_VIDEO key. */
+  astraGenaiApiKey: process.env.ASTRA_GENAI_API_KEY || "",
+  /**
+   * YouTube Data API key (youtube_topic_scout's preferred public-query path).
+   * Unlike OAuth it doesn't spend your channel's quota. Without it, falls back to
+   * channel OAuth (youtube.readonly).
+   * https://console.cloud.google.com/apis/credentials
+   */
+  youtubeApiKey: process.env.YOUTUBE_API_KEY || "",
+  requestTimeoutMs: 15e3
+};
+var snsTokenDir = process.env.SNS_TOKEN_DIR || join(homedir(), ".config", "social-flow");
+var defaultSnsCredentialFiles = {
+  THREADS: process.env.THREADS_TOKEN_FILE || join(snsTokenDir, "threads_token"),
+  INSTAGRAM: process.env.INSTAGRAM_TOKEN_FILE || join(snsTokenDir, "instagram_token"),
+  FACEBOOK: process.env.FACEBOOK_PAGE_TOKEN_FILE || join(snsTokenDir, "facebook_page_token"),
+  YOUTUBE: process.env.YOUTUBE_OAUTH_FILE || join(snsTokenDir, "youtube-oauth-client.json"),
+  TIKTOK: process.env.TIKTOK_OAUTH_FILE || join(snsTokenDir, "tiktok-oauth.json")
+};
+var disabledToolsFile = join(snsTokenDir, "disabled-tools.json");
+function requireGeminiKey() {
+  if (!config.geminiApiKey) {
+    throw new Error(
+      "GEMINI_API_KEY (or GOOGLE_API_KEY) is not set. Gemini media tools require a key from https://aistudio.google.com/apikey."
+    );
+  }
+  return config.geminiApiKey;
+}
+function astraVideoBaseUrl() {
+  return (process.env.ASTRA_VIDEO_URL || "https://video.astravision.co.kr").replace(/\/+$/, "");
+}
+function requireAstraVideoKey() {
+  if (!config.astraVideoApiKey) {
+    throw new Error(
+      "ASTRA_VIDEO is not set. astra_* video generation tools talk to the self-hosted ASTRA video API (https://video.astravision.co.kr) and it rejects every route but /healthz without a key. Ask the server operator for a key and export ASTRA_VIDEO; point ASTRA_VIDEO_URL at another host only if you run a second box of the same server. Without it, astra_genai_* (ASTRA_GENAI_API_KEY), seedance_* (ARK_API_KEY) and ltx_video_generate (on-device) still work."
+    );
+  }
+  return config.astraVideoApiKey;
+}
+
+// src/image-media.ts
+import { createHash as createHash2 } from "node:crypto";
+import { closeSync as closeSync2, mkdtempSync, openSync as openSync2, readFileSync as readFileSync3, readSync, rmSync as rmSync2 } from "node:fs";
+import { execFileSync } from "node:child_process";
+function imageMetadata(bytes) {
+  let width = 0, height = 0, mimeType = "";
+  if (bytes.length >= 33 && bytes.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex")) && bytes.toString("ascii", 12, 16) === "IHDR") {
+    width = bytes.readUInt32BE(16);
+    height = bytes.readUInt32BE(20);
+    mimeType = "image/png";
+  } else if (bytes.length > 12 && bytes[0] === 255 && bytes[1] === 216) {
+    mimeType = "image/jpeg";
+    for (let i2 = 2; i2 + 8 < bytes.length; ) {
+      if (bytes[i2] !== 255) break;
+      const marker = bytes[i2 + 1];
+      if (marker === 255) {
+        i2++;
+        continue;
+      }
+      if (marker === 217 || marker === 218) break;
+      const length = bytes.readUInt16BE(i2 + 2);
+      if (length < 2 || i2 + 2 + length > bytes.length) break;
+      if ([192, 193, 194, 195, 197, 198, 199, 201, 202, 203, 205, 206, 207].includes(marker)) {
+        height = bytes.readUInt16BE(i2 + 5);
+        width = bytes.readUInt16BE(i2 + 7);
+        break;
+      }
+      i2 += 2 + length;
+    }
+  } else if (bytes.length >= 30 && bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP") {
+    mimeType = "image/webp";
+    const kind = bytes.toString("ascii", 12, 16);
+    if (kind === "VP8X") {
+      width = bytes.readUIntLE(24, 3) + 1;
+      height = bytes.readUIntLE(27, 3) + 1;
+    }
+    if (kind === "VP8L" && bytes[20] === 47) {
+      const bits = bytes.readUInt32LE(21);
+      width = (bits & 16383) + 1;
+      height = (bits >>> 14 & 16383) + 1;
+    }
+    if (kind === "VP8 " && bytes.subarray(23, 26).equals(Buffer.from([157, 1, 42]))) {
+      width = bytes.readUInt16LE(26) & 16383;
+      height = bytes.readUInt16LE(28) & 16383;
+    }
+  }
+  if (!width || !height) throw new Error("image_invalid: expected a readable PNG, JPEG or WebP header");
+  return { width, height, mimeType, bytes: bytes.length, sha256: createHash2("sha256").update(bytes).digest("hex") };
+}
+function readImageMetadata(file2) {
+  return imageMetadata(readFileSync3(file2));
+}
+function verifyImageFile(file2) {
+  const metadata = readImageMetadata(file2);
+  execFileSync("ffmpeg", ["-v", "error", "-xerror", "-i", file2, "-frames:v", "1", "-f", "null", "-"], { timeout: 3e4, stdio: "pipe" });
+  return metadata;
+}
+
+// src/scenes-vm.ts
+import vm from "node:vm";
+import { createRequire as createRequire8 } from "node:module";
+var loadSceneRuntime = createRequire8(import.meta.url);
+var SCENES_VM_POLICY = Object.freeze({
+  timeoutMs: 5e3,
+  codeGeneration: Object.freeze({ strings: false, wasm: false })
+});
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+function describeEvaluationError(error, filename) {
+  const detail = error && typeof error === "object" ? error : {};
+  const message = typeof detail.message === "string" ? detail.message : String(error);
+  const stack = typeof detail.stack === "string" ? detail.stack : "";
+  const locations = [...stack.matchAll(new RegExp(`${escapeRegExp(filename)}:([0-9]+)(?::([0-9]+))?`, "g"))];
+  const location2 = locations.find((match) => match[2]) ?? locations[0];
+  const line = location2?.[1] ?? "1";
+  const column = location2?.[2] ?? "1";
+  const wrapped = new Error(
+    `${filename}:${line}:${column}: ${message}. Allowed syntax: storyboard JavaScript that assigns JSON-serializable data to window.*; eval and Function are disabled.`
+  );
+  wrapped.name = typeof detail.name === "string" ? detail.name : "Error";
+  wrapped.cause = error;
+  return wrapped;
+}
+function evaluateWindowScript(source, options = {}) {
+  const timeout = options.timeoutMs ?? SCENES_VM_POLICY.timeoutMs;
+  const filename = options.filename ?? "scenes.js";
+  const context = vm.createContext(/* @__PURE__ */ Object.create(null), {
+    codeGeneration: SCENES_VM_POLICY.codeGeneration
+  });
+  try {
+    vm.runInContext(
+      "var window = {}; var console = { log() {}, warn() {}, error() {}, info() {}, debug() {} };",
+      context,
+      { timeout }
+    );
+    vm.runInContext(source, context, { filename, timeout });
+    const json = vm.runInContext("JSON.stringify(window)", context, { timeout });
+    if (typeof json !== "string") throw new Error("the script did not leave a window object");
+    const plain = JSON.parse(json);
+    if (!plain || typeof plain !== "object" || Array.isArray(plain)) {
+      throw new Error("the script replaced window with a non-object");
+    }
+    const board = plain;
+    if (Array.isArray(board.SCENES))
+      board.SCENES = loadSceneRuntime("../../skills/storyboard/references/render-routing.js").sceneRenderShots(board);
+    return board;
+  } catch (error) {
+    throw describeEvaluationError(error, filename);
+  }
+}
+
+// src/character-proportion.ts
+var load6 = createRequire9(import.meta.url);
+var FRAMINGS = [
+  "full_body",
+  "three_quarter_body",
+  "upper_body",
+  "medium_close_up",
+  "outfit_preview",
+  "close_up",
+  "detail"
+];
+var BASELINE_FRAMINGS = [
+  "full_body",
+  "three_quarter_body",
+  "upper_body",
+  "medium_close_up",
+  "outfit_preview"
+];
+var VIEWPOINTS = [
+  "front",
+  "three_quarter_front",
+  "profile_left",
+  "profile_right",
+  "rear",
+  "top_down",
+  "worms_eye",
+  "unknown"
+];
+var POSTURES = [
+  "standing_upright",
+  "seated",
+  "crouched",
+  "bent",
+  "reclining",
+  "dynamic",
+  "unknown"
+];
+var OCCLUSIONS = [
+  "none",
+  "head",
+  "crown_or_chin",
+  "shoulders",
+  "torso",
+  "feet_or_legs",
+  "foreground_object",
+  "other_character",
+  "bulky_garment",
+  "hair_covering_shoulders"
+];
+var PERSPECTIVES = ["normal", "foreshortened", "extreme_angle", "wide_distortion"];
+var SHA256_RE = /^[a-f0-9]{64}$/;
+var VERSION_RE = /^v[1-9]\d*$/;
+var SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+var boxTuple = external_exports.tuple([
+  external_exports.number().finite().min(0),
+  external_exports.number().finite().min(0),
+  external_exports.number().finite().positive(),
+  external_exports.number().finite().positive()
+]);
+var landmarksSchema = external_exports.object({
+  coordinateSpace: external_exports.enum(["normalized", "pixels"]).default("normalized"),
+  headBox: boxTuple.optional().describe("[x, y, width, height] from crown to chin and cranium/face width"),
+  bodyBox: boxTuple.optional().describe("[x, y, width, height] for full standing figure from crown to sole"),
+  shoulderSpan: external_exports.object({
+    leftX: external_exports.number().finite().min(0),
+    rightX: external_exports.number().finite().min(0),
+    y: external_exports.number().finite().min(0)
+  }).strict().refine((s2) => s2.rightX > s2.leftX, "shoulderSpan.rightX must exceed leftX").optional(),
+  torsoBox: boxTuple.optional().describe("[x, y, width, height] from neck/shoulders to waist/hip")
+}).strict();
+var directMetricsSchema = external_exports.object({
+  headHeightToBodyHeight: external_exports.number().finite().gt(0.05).lt(0.8).optional(),
+  headsTall: external_exports.number().finite().min(1.5).max(12).optional(),
+  headWidthToShoulderWidth: external_exports.number().finite().gt(0.1).lt(1.2).optional(),
+  shoulderToHeadWidth: external_exports.number().finite().gt(0.8).lt(8).optional(),
+  headHeightToTorsoHeight: external_exports.number().finite().gt(0.1).lt(1.5).optional()
+}).strict();
+var tolerancesSchema = external_exports.object({
+  headHeightToBodyHeight: external_exports.number().finite().min(0.02).max(0.35).optional(),
+  headWidthToShoulderWidth: external_exports.number().finite().min(0.02).max(0.35).optional(),
+  headHeightToTorsoHeight: external_exports.number().finite().min(0.02).max(0.35).optional(),
+  minConfidence: external_exports.number().finite().min(0.3).max(0.99).optional()
+}).strict();
+var baselineReferenceInputSchema = external_exports.object({
+  id: external_exports.string().regex(SLUG_RE).describe("Unique reference slot id within this version, e.g. full-front, upper-front, outfit-vest"),
+  framing: external_exports.enum(BASELINE_FRAMINGS),
+  viewpoint: external_exports.enum(VIEWPOINTS).default("front"),
+  file: external_exports.string().min(1).describe("Path to the approved reference image (inside the character folder or channel directory; external channel files are copied into proportion-refs/)"),
+  showsFaceAndBody: external_exports.boolean().default(true).describe("Must be true for proportion baseline anchors where both face and body are visible together"),
+  outfit: external_exports.string().trim().min(1).max(200).optional(),
+  landmarks: landmarksSchema.optional(),
+  measurements: directMetricsSchema.optional(),
+  autoProbe: external_exports.boolean().optional().describe("Measure clean uniform-background studio figure automatically with ffmpeg"),
+  confidence: external_exports.number().finite().min(0).max(1).optional()
+}).strict();
+var registerBaselineSchema = external_exports.object({
+  action: external_exports.literal("register_baseline"),
+  identityPath: external_exports.string().min(1).describe("<channel>/assets/characters/<id>/identity.md"),
+  approvedBy: external_exports.string().trim().min(1).max(200),
+  version: external_exports.string().regex(VERSION_RE).optional().describe("Explicit version tag like v1, v2; defaults to next sequential version"),
+  tolerances: tolerancesSchema.optional(),
+  note: external_exports.string().trim().min(1).max(1e3).optional(),
+  references: external_exports.array(baselineReferenceInputSchema).min(1).max(12)
+}).strict();
+var inspectBaselineSchema = external_exports.object({
+  action: external_exports.literal("inspect_baseline"),
+  identityPath: external_exports.string().min(1),
+  framing: external_exports.enum(FRAMINGS).optional(),
+  viewpoint: external_exports.enum(VIEWPOINTS).optional(),
+  outfit: external_exports.string().trim().min(1).optional()
+}).strict();
+var planOutfitPreviewSchema = external_exports.object({
+  action: external_exports.literal("plan_outfit_preview"),
+  identityPath: external_exports.string().min(1),
+  outfitName: external_exports.string().trim().min(1).max(200),
+  outfitDescription: external_exports.string().trim().min(1).max(2e3),
+  framing: external_exports.enum(["full_body", "three_quarter_body", "upper_body"]).default("full_body"),
+  viewpoint: external_exports.enum(["front", "three_quarter_front"]).default("front"),
+  garmentReferences: external_exports.array(external_exports.string().min(1)).max(4).default([]),
+  outputPath: external_exports.string().min(1).optional()
+}).strict();
+var characterObservationSchema = external_exports.object({
+  characterId: external_exports.string().regex(SLUG_RE),
+  framing: external_exports.enum(FRAMINGS),
+  viewpoint: external_exports.enum(VIEWPOINTS).default("front"),
+  posture: external_exports.enum(POSTURES).default("standing_upright"),
+  occlusions: external_exports.array(external_exports.enum(OCCLUSIONS)).default([]),
+  perspective: external_exports.enum(PERSPECTIVES).default("normal"),
+  outfit: external_exports.string().trim().min(1).max(200).optional(),
+  confidence: external_exports.number().finite().min(0).max(1).optional(),
+  landmarks: landmarksSchema.optional(),
+  measurements: directMetricsSchema.optional(),
+  autoProbe: external_exports.boolean().optional().describe("Only for single-subject plain-background studio images")
+}).strict();
+var reviewProportionSchema = external_exports.object({
+  action: external_exports.literal("review"),
+  channelDir: external_exports.string().min(1).describe("Channel directory containing assets/characters/<id>/"),
+  episodeDir: external_exports.string().min(1).optional().describe("Episode directory when reviewing a storyboard shot or episode costume image"),
+  imagePath: external_exports.string().min(1).describe("Path to the generated, outfit-preview, or externally registered (e.g. Google Flow) image"),
+  source: external_exports.enum(["shot_image", "outfit_preview", "google_flow", "external_import"]).default("shot_image"),
+  target: external_exports.object({
+    shotId: external_exports.string().trim().min(1).optional(),
+    frame: external_exports.enum(["start", "end", "guide"]).optional(),
+    guideFrame: external_exports.number().int().positive().optional(),
+    propId: external_exports.string().trim().min(1).optional(),
+    outfitName: external_exports.string().trim().min(1).optional()
+  }).strict().optional(),
+  previousImageSha256: external_exports.string().regex(SHA256_RE).optional().describe("SHA-256 of the prior rejected/failed candidate when re-reviewing after proportion correction"),
+  supersedePriorReview: external_exports.boolean().optional().describe("Explicitly supersede an existing failed/rejected review on the exact same imageSha256 (e.g. after updating the baseline); cannot downgrade a prior failure to not_applicable"),
+  characters: external_exports.array(characterObservationSchema).min(1).max(8)
+}).strict();
+var storedReceiptSchema = external_exports.object({
+  schemaVersion: external_exports.literal(1),
+  reviewId: external_exports.string().regex(SHA256_RE),
+  reviewedAt: external_exports.string().min(1),
+  source: external_exports.enum(["shot_image", "outfit_preview", "google_flow", "external_import"]),
+  imagePath: external_exports.string().min(1),
+  imageSha256: external_exports.string().regex(SHA256_RE),
+  width: external_exports.number().int().positive(),
+  height: external_exports.number().int().positive(),
+  target: external_exports.record(external_exports.unknown()).optional(),
+  characters: external_exports.array(external_exports.object({
+    characterId: external_exports.string().regex(SLUG_RE),
+    status: external_exports.enum(["pass", "fail", "manual_review", "not_applicable"]),
+    baselineVersion: external_exports.string().nullable(),
+    baselineIdentitySha256: external_exports.string().nullable(),
+    baselineFingerprint: external_exports.string().nullable().optional(),
+    referenceId: external_exports.string().nullable(),
+    referenceFile: external_exports.string().nullable(),
+    referenceSha256: external_exports.string().nullable(),
+    framing: external_exports.enum(FRAMINGS),
+    viewpoint: external_exports.enum(VIEWPOINTS),
+    posture: external_exports.enum(POSTURES),
+    occlusions: external_exports.array(external_exports.enum(OCCLUSIONS)),
+    perspective: external_exports.enum(PERSPECTIVES),
+    outfit: external_exports.string().optional(),
+    confidence: external_exports.number().finite().min(0).max(1),
+    method: external_exports.enum(["landmarks", "direct", "silhouette_probe", "none"]),
+    comparisons: external_exports.array(external_exports.record(external_exports.unknown())),
+    skippedMetrics: external_exports.array(external_exports.object({ metric: external_exports.string(), reason: external_exports.string() })),
+    reasons: external_exports.array(external_exports.string()),
+    recommendedCorrection: external_exports.record(external_exports.unknown()).optional()
+  })).min(1),
+  verdict: external_exports.enum(["pass", "fail", "manual_review"]),
+  promotionAllowed: external_exports.boolean(),
+  previousImageSha256: external_exports.string().regex(SHA256_RE).optional(),
+  improvement: external_exports.array(external_exports.record(external_exports.unknown())).optional(),
+  manualResolution: external_exports.object({
+    decision: external_exports.enum(["approve", "reject"]),
+    reviewer: external_exports.string().min(1),
+    rationale: external_exports.string().min(5),
+    reviewedAt: external_exports.string().min(1),
+    imageSha256: external_exports.string().regex(SHA256_RE)
+  }).optional(),
+  history: external_exports.array(external_exports.record(external_exports.unknown())).optional()
+});
+var resolveManualReviewSchema = external_exports.object({
+  action: external_exports.literal("resolve_manual"),
+  channelDir: external_exports.string().min(1),
+  episodeDir: external_exports.string().min(1).optional(),
+  imagePath: external_exports.string().min(1),
+  imageSha256: external_exports.string().regex(SHA256_RE),
+  decision: external_exports.enum(["approve", "reject"]),
+  reviewer: external_exports.string().trim().min(1).max(200),
+  rationale: external_exports.string().trim().min(5).max(2e3)
+}).strict();
+var planCorrectionSchema = external_exports.object({
+  action: external_exports.literal("plan_correction"),
+  channelDir: external_exports.string().min(1),
+  episodeDir: external_exports.string().min(1).optional(),
+  imagePath: external_exports.string().min(1),
+  characterIds: external_exports.array(external_exports.string().regex(SLUG_RE)).min(1).max(4).optional().describe("Optional subset of characters to adjust; defaults to all failed or rejected characters from the saved review"),
+  preserveDetails: external_exports.string().trim().min(1).max(1e3).optional()
+}).strict();
+var checkGateSchema = external_exports.object({
+  action: external_exports.literal("check_gate"),
+  channelDir: external_exports.string().min(1),
+  episodeDir: external_exports.string().min(1).optional(),
+  shotIds: external_exports.array(external_exports.string().trim().min(1)).optional(),
+  imagePath: external_exports.string().min(1).optional(),
+  characterIds: external_exports.array(external_exports.string().regex(SLUG_RE)).optional()
+}).strict();
+var characterProportionSchema = external_exports.discriminatedUnion("action", [
+  registerBaselineSchema,
+  inspectBaselineSchema,
+  planOutfitPreviewSchema,
+  reviewProportionSchema,
+  resolveManualReviewSchema,
+  planCorrectionSchema,
+  checkGateSchema
+]);
+
 // src/h3-scene.ts
-import { createRequire as createRequire16 } from "node:module";
+import { createRequire as createRequire17 } from "node:module";
 
 // ../skills/_shared/genai-scene-limits.json
 var genai_scene_limits_default = {
@@ -51054,70 +51525,14 @@ var sceneValidationSchema = external_exports.object({
 });
 
 // src/scene-camera-review.ts
-import { createRequire as createRequire10 } from "node:module";
+import { createRequire as createRequire11 } from "node:module";
 
 // src/opening-review.ts
 import * as nodeModule2 from "node:module";
 var import_proper_lockfile = __toESM(require_proper_lockfile(), 1);
-
-// src/scenes-vm.ts
-import vm from "node:vm";
-import { createRequire as createRequire8 } from "node:module";
-var loadSceneRuntime = createRequire8(import.meta.url);
-var SCENES_VM_POLICY = Object.freeze({
-  timeoutMs: 5e3,
-  codeGeneration: Object.freeze({ strings: false, wasm: false })
-});
-function escapeRegExp(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-function describeEvaluationError(error, filename) {
-  const detail = error && typeof error === "object" ? error : {};
-  const message = typeof detail.message === "string" ? detail.message : String(error);
-  const stack = typeof detail.stack === "string" ? detail.stack : "";
-  const locations = [...stack.matchAll(new RegExp(`${escapeRegExp(filename)}:([0-9]+)(?::([0-9]+))?`, "g"))];
-  const location2 = locations.find((match) => match[2]) ?? locations[0];
-  const line = location2?.[1] ?? "1";
-  const column = location2?.[2] ?? "1";
-  const wrapped = new Error(
-    `${filename}:${line}:${column}: ${message}. Allowed syntax: storyboard JavaScript that assigns JSON-serializable data to window.*; eval and Function are disabled.`
-  );
-  wrapped.name = typeof detail.name === "string" ? detail.name : "Error";
-  wrapped.cause = error;
-  return wrapped;
-}
-function evaluateWindowScript(source, options = {}) {
-  const timeout = options.timeoutMs ?? SCENES_VM_POLICY.timeoutMs;
-  const filename = options.filename ?? "scenes.js";
-  const context = vm.createContext(/* @__PURE__ */ Object.create(null), {
-    codeGeneration: SCENES_VM_POLICY.codeGeneration
-  });
-  try {
-    vm.runInContext(
-      "var window = {}; var console = { log() {}, warn() {}, error() {}, info() {}, debug() {} };",
-      context,
-      { timeout }
-    );
-    vm.runInContext(source, context, { filename, timeout });
-    const json = vm.runInContext("JSON.stringify(window)", context, { timeout });
-    if (typeof json !== "string") throw new Error("the script did not leave a window object");
-    const plain = JSON.parse(json);
-    if (!plain || typeof plain !== "object" || Array.isArray(plain)) {
-      throw new Error("the script replaced window with a non-object");
-    }
-    const board = plain;
-    if (Array.isArray(board.SCENES))
-      board.SCENES = loadSceneRuntime("../../skills/storyboard/references/render-routing.js").sceneRenderShots(board);
-    return board;
-  } catch (error) {
-    throw describeEvaluationError(error, filename);
-  }
-}
-
-// src/opening-review.ts
-var load6 = nodeModule2.createRequire(import.meta.url);
+var load7 = nodeModule2.createRequire(import.meta.url);
 function hookFactorsContract() {
-  return load6("../../skills/storyboard/references/hook-factors.js");
+  return load7("../../skills/storyboard/references/hook-factors.js");
 }
 var hookFactorIds = (() => {
   try {
@@ -51257,7 +51672,7 @@ var effectFields = {
 };
 
 // src/scene-camera-review.ts
-var load7 = createRequire10(import.meta.url);
+var load8 = createRequire11(import.meta.url);
 var text2 = external_exports.string().trim().min(1);
 var assessment = external_exports.object({
   shotIds: external_exports.array(text2).min(1),
@@ -51313,69 +51728,9 @@ var observation = external_exports.object({
 
 // src/fasth3-omni.ts
 import { execFileSync as execFileSync2 } from "node:child_process";
-import { mkdtempSync as mkdtempSync2, readFileSync as readFileSync3, readdirSync, rmSync as rmSync3, statSync as statSync2 } from "node:fs";
+import { mkdtempSync as mkdtempSync2, readFileSync as readFileSync4, readdirSync as readdirSync2, rmSync as rmSync3, statSync as statSync3 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join as join2 } from "node:path";
-
-// src/image-media.ts
-import { createHash as createHash2 } from "node:crypto";
-import { closeSync as closeSync2, mkdtempSync, openSync as openSync2, readFileSync as readFileSync2, readSync, rmSync as rmSync2 } from "node:fs";
-import { execFileSync } from "node:child_process";
-function imageMetadata(bytes) {
-  let width = 0, height = 0, mimeType = "";
-  if (bytes.length >= 33 && bytes.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex")) && bytes.toString("ascii", 12, 16) === "IHDR") {
-    width = bytes.readUInt32BE(16);
-    height = bytes.readUInt32BE(20);
-    mimeType = "image/png";
-  } else if (bytes.length > 12 && bytes[0] === 255 && bytes[1] === 216) {
-    mimeType = "image/jpeg";
-    for (let i2 = 2; i2 + 8 < bytes.length; ) {
-      if (bytes[i2] !== 255) break;
-      const marker = bytes[i2 + 1];
-      if (marker === 255) {
-        i2++;
-        continue;
-      }
-      if (marker === 217 || marker === 218) break;
-      const length = bytes.readUInt16BE(i2 + 2);
-      if (length < 2 || i2 + 2 + length > bytes.length) break;
-      if ([192, 193, 194, 195, 197, 198, 199, 201, 202, 203, 205, 206, 207].includes(marker)) {
-        height = bytes.readUInt16BE(i2 + 5);
-        width = bytes.readUInt16BE(i2 + 7);
-        break;
-      }
-      i2 += 2 + length;
-    }
-  } else if (bytes.length >= 30 && bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP") {
-    mimeType = "image/webp";
-    const kind = bytes.toString("ascii", 12, 16);
-    if (kind === "VP8X") {
-      width = bytes.readUIntLE(24, 3) + 1;
-      height = bytes.readUIntLE(27, 3) + 1;
-    }
-    if (kind === "VP8L" && bytes[20] === 47) {
-      const bits = bytes.readUInt32LE(21);
-      width = (bits & 16383) + 1;
-      height = (bits >>> 14 & 16383) + 1;
-    }
-    if (kind === "VP8 " && bytes.subarray(23, 26).equals(Buffer.from([157, 1, 42]))) {
-      width = bytes.readUInt16LE(26) & 16383;
-      height = bytes.readUInt16LE(28) & 16383;
-    }
-  }
-  if (!width || !height) throw new Error("image_invalid: expected a readable PNG, JPEG or WebP header");
-  return { width, height, mimeType, bytes: bytes.length, sha256: createHash2("sha256").update(bytes).digest("hex") };
-}
-function readImageMetadata(file2) {
-  return imageMetadata(readFileSync2(file2));
-}
-function verifyImageFile(file2) {
-  const metadata = readImageMetadata(file2);
-  execFileSync("ffmpeg", ["-v", "error", "-xerror", "-i", file2, "-frames:v", "1", "-f", "null", "-"], { timeout: 3e4, stdio: "pipe" });
-  return metadata;
-}
-
-// src/fasth3-omni.ts
+import { join as join3 } from "node:path";
 var FASTH3_OMNI_MODEL = "ddalcu/FastH3-Omni-MLX-Serve-8bit";
 var MLX_H3_REF2VA_MODEL = "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit";
 var LOCAL_H3_MODELS = [FASTH3_OMNI_MODEL, MLX_H3_REF2VA_MODEL];
@@ -51420,21 +51775,21 @@ function ffmpeg(args) {
 }
 function buildFasth3Body(raw) {
   const r2 = fasth3OmniSchema.parse(raw);
-  const temp = mkdtempSync2(join2(tmpdir(), "fasth3-refs-"));
+  const temp = mkdtempSync2(join3(tmpdir(), "fasth3-refs-"));
   let encodedBytes = 0;
   const encode = (file2) => {
-    encodedBytes += 4 * Math.ceil(statSync2(file2).size / 3);
+    encodedBytes += 4 * Math.ceil(statSync3(file2).size / 3);
     if (encodedBytes > MAX_REQUEST_BYTES - 64e3) throw new Error("Reference payload exceeds the 60 MiB upload limit");
-    return readFileSync3(file2).toString("base64");
+    return readFileSync4(file2).toString("base64");
   };
   const audio = (file2, name2, seconds2) => {
-    const target = join2(temp, name2 + ".wav");
+    const target = join3(temp, name2 + ".wav");
     ffmpeg(["-i", file2, "-vn", "-ar", "32000", "-ac", "2", "-c:a", "pcm_s16le", ...seconds2 === void 0 ? [] : ["-t", String(seconds2)], target]);
     return encode(target);
   };
   try {
     const images = r2.referenceImagePaths.map((file2) => {
-      if (statSync2(file2).size * 4 / 3 > MAX_REQUEST_BYTES - 64e3) throw new Error("Reference image exceeds upload limit");
+      if (statSync3(file2).size * 4 / 3 > MAX_REQUEST_BYTES - 64e3) throw new Error("Reference image exceeds upload limit");
       const meta = readImageMetadata(file2);
       if (!["image/png", "image/jpeg"].includes(meta.mimeType)) throw new Error("Local H3 reference images must be PNG or JPEG");
       return encode(file2);
@@ -51445,13 +51800,13 @@ function buildFasth3Body(raw) {
       videoSeconds2 += meta.duration;
       if (videoSeconds2 > 15) throw new Error("Reference videos exceed fifteen seconds total");
       const prefix = `video-${i2}-`;
-      ffmpeg(["-i", file2, "-an", "-vf", "fps=24,scale=768:768:force_original_aspect_ratio=decrease", "-frames:v", "362", join2(temp, prefix + "%04d.jpg")]);
-      const files = readdirSync(temp).filter((f3) => f3.startsWith(prefix)).sort();
+      ffmpeg(["-i", file2, "-an", "-vf", "fps=24,scale=768:768:force_original_aspect_ratio=decrease", "-frames:v", "362", join3(temp, prefix + "%04d.jpg")]);
+      const files = readdirSync2(temp).filter((f3) => f3.startsWith(prefix)).sort();
       const count = Math.min(files.length, r2.numFrames);
       const accepted2 = count - (count - 5) % 17;
       if (accepted2 < 5) throw new Error("Reference video has too few decoded frames");
       if (accepted2 < files.length && !r2.trimReferenceVideos) throw new Error("Reference video must fit the requested output frame count and 17k+5 ladder; trim it explicitly before submitting");
-      return { frames: files.slice(0, accepted2).map((f3) => encode(join2(temp, f3))), ...meta.hasAudio ? { audio: audio(file2, `video-audio-${i2}`, accepted2 / 24) } : {} };
+      return { frames: files.slice(0, accepted2).map((f3) => encode(join3(temp, f3))), ...meta.hasAudio ? { audio: audio(file2, `video-audio-${i2}`, accepted2 / 24) } : {} };
     });
     const audioSeconds = r2.referenceAudioPaths.reduce((sum, file2) => sum + probe(file2).duration, 0);
     if (audioSeconds > 15) throw new Error("Reference audio clips exceed fifteen seconds total");
@@ -51476,7 +51831,7 @@ function buildFasth3Body(raw) {
 }
 
 // src/scene-video.ts
-import { createRequire as createRequire15 } from "node:module";
+import { createRequire as createRequire16 } from "node:module";
 
 // src/higgsfield-contract.ts
 var HIGGSFIELD_ORIGIN = "https://genai.astravision.co.kr";
@@ -51525,130 +51880,6 @@ var receiptSchema2 = quoteSchema.extend({
   result_url: external_exports.string().nullable(),
   detail: external_exports.string().nullable()
 });
-
-// src/config.ts
-import { accessSync, constants, existsSync as existsSync2, readFileSync as readFileSync4, readdirSync as readdirSync2, statSync as statSync3 } from "node:fs";
-import { homedir } from "node:os";
-import { delimiter, join as join3 } from "node:path";
-function loadEnvFile(file2 = join3(process.env.SNS_TOKEN_DIR || join3(homedir(), ".config", "social-flow"), ".env")) {
-  for (const [key, value] of Object.entries(process.env)) {
-    if (value && /^\$\{[A-Za-z_][A-Za-z0-9_]*(:-[^}]*)?\}$/.test(value)) delete process.env[key];
-  }
-  let text3;
-  try {
-    text3 = readFileSync4(file2, "utf8");
-  } catch {
-    return [];
-  }
-  const filled = [];
-  for (const raw of text3.split("\n")) {
-    const line = raw.trim();
-    if (!line || line.startsWith("#")) continue;
-    const eq = line.indexOf("=");
-    if (eq <= 0) continue;
-    const key = line.slice(0, eq).replace(/^export\s+/, "").trim();
-    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) continue;
-    let value = line.slice(eq + 1).trim();
-    const quote = value[0];
-    if ((quote === '"' || quote === "'") && value.length >= 2 && value.endsWith(quote)) value = value.slice(1, -1);
-    if (process.env[key]) continue;
-    process.env[key] = value;
-    filled.push(key);
-  }
-  return filled;
-}
-loadEnvFile();
-var config = {
-  /** SerpApi key (required by the serp_* research/fact-check tools) — https://serpapi.com/manage-api-key */
-  serpApiKey: process.env.SERPAPI_API_KEY || "",
-  /** Naver Open API credentials (required by the naver_search tool) — https://developers.naver.com/apps */
-  naverClientId: process.env.NAVER_CLIENT_ID || "",
-  naverClientSecret: process.env.NAVER_CLIENT_SECRET || "",
-  /** data.go.kr auth key (required by datago_file_fetch/datago_api_call — search/detail/download need no auth) */
-  dataGoKrApiKey: process.env.DATA_GO_KR_API_KEY || "",
-  /** Pexels API key (optional — stock_search skips Pexels without it) — https://www.pexels.com/api/ */
-  pexelsApiKey: process.env.PEXELS_API_KEY || "",
-  /** Pixabay API key (optional — stock_search skips Pixabay without it) — https://pixabay.com/api/docs/ */
-  pixabayApiKey: process.env.PIXABAY_API_KEY || "",
-  /** Gemini API key (shared requirement of the tts_* speech and music_* music tools) — https://aistudio.google.com/apikey */
-  geminiApiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "",
-  /** OpenAI API key (required by the gpt_image_* image generation tools) — https://platform.openai.com/api-keys */
-  openaiApiKey: process.env.OPENAI_API_KEY || "",
-  /** BytePlus ModelArk API key (required by the seedance_* video generation tools) — https://ai.byteplus.com/ark/region:ap-southeast-1/apikey */
-  arkApiKey: process.env.ARK_API_KEY || "",
-  /** Hosted video vendors (vendor-video.ts): the official LTX API, MiniMax H3, HeyGen Video 1 and Meta Muse Video 2. */
-  googleCloudProject: process.env.GOOGLE_CLOUD_PROJECT || "",
-  ltxApiKey: process.env.LTX_API_KEY || "",
-  minimaxApiKey: process.env.MINIMAX_API_KEY || "",
-  heygenApiKey: process.env.HEYGEN_API_KEY || "",
-  metaModelApiKey: process.env.META_MODEL_API_KEY || "",
-  metaModelBaseUrl: (process.env.META_MODEL_BASE_URL || "https://api.meta.ai/v1").replace(/\/+$/, ""),
-  /** fal.ai Queue API key (required by wan_* and kling_* tools, plus kling_voice_register) */
-  falApiKey: process.env.FAL_KEY || "",
-  falQueueBaseUrl: (process.env.FAL_QUEUE_BASE_URL || "https://queue.fal.run").replace(/\/+$/, ""),
-  falRestBaseUrl: (process.env.FAL_REST_BASE_URL || "https://rest.fal.ai").replace(/\/+$/, ""),
-  /**
-   * Suno API key (required by the suno_* music tools) — https://sunoapi.org/api-key
-   *
-   * Not an official Suno Inc. key. sunoapi.org (Kie.ai family) is a third-party
-   * REST wrapper. Lyria (`music_*`) keeps working on GEMINI_API_KEY without this.
-   */
-  sunoApiKey: process.env.SUNO_API_KEY || "",
-  /**
-   * ElevenLabs API key (required by the tts_elevenlabs_* speech tools) — https://elevenlabs.io/app/settings/api-keys
-   *
-   * The hosted speech lane alongside Gemini (tts_generate).
-   * Keys can be restricted per permission — synthesis needs
-   * `text_to_speech`, the voice listing needs `voices_read`.
-   */
-  elevenLabsApiKey: process.env.ELEVENLABS_API_KEY || "",
-  /**
-   * ASTRA video API key (required by the astra_* video generation tools).
-   *
-   * The self-hosted LTX lane — our own box, so there is no vendor bill and no vendor
-   * policy, but also only one render at a time. The env name has no _API_KEY suffix
-   * because that is what the server's operators issue it under.
-   */
-  astraVideoApiKey: process.env.ASTRA_VIDEO || "",
-  /** Unified gateway token; never substitute the legacy ASTRA_VIDEO key. */
-  astraGenaiApiKey: process.env.ASTRA_GENAI_API_KEY || "",
-  /**
-   * YouTube Data API key (youtube_topic_scout's preferred public-query path).
-   * Unlike OAuth it doesn't spend your channel's quota. Without it, falls back to
-   * channel OAuth (youtube.readonly).
-   * https://console.cloud.google.com/apis/credentials
-   */
-  youtubeApiKey: process.env.YOUTUBE_API_KEY || "",
-  requestTimeoutMs: 15e3
-};
-var snsTokenDir = process.env.SNS_TOKEN_DIR || join3(homedir(), ".config", "social-flow");
-var defaultSnsCredentialFiles = {
-  THREADS: process.env.THREADS_TOKEN_FILE || join3(snsTokenDir, "threads_token"),
-  INSTAGRAM: process.env.INSTAGRAM_TOKEN_FILE || join3(snsTokenDir, "instagram_token"),
-  FACEBOOK: process.env.FACEBOOK_PAGE_TOKEN_FILE || join3(snsTokenDir, "facebook_page_token"),
-  YOUTUBE: process.env.YOUTUBE_OAUTH_FILE || join3(snsTokenDir, "youtube-oauth-client.json"),
-  TIKTOK: process.env.TIKTOK_OAUTH_FILE || join3(snsTokenDir, "tiktok-oauth.json")
-};
-var disabledToolsFile = join3(snsTokenDir, "disabled-tools.json");
-function requireGeminiKey() {
-  if (!config.geminiApiKey) {
-    throw new Error(
-      "GEMINI_API_KEY (or GOOGLE_API_KEY) is not set. Gemini media tools require a key from https://aistudio.google.com/apikey."
-    );
-  }
-  return config.geminiApiKey;
-}
-function astraVideoBaseUrl() {
-  return (process.env.ASTRA_VIDEO_URL || "https://video.astravision.co.kr").replace(/\/+$/, "");
-}
-function requireAstraVideoKey() {
-  if (!config.astraVideoApiKey) {
-    throw new Error(
-      "ASTRA_VIDEO is not set. astra_* video generation tools talk to the self-hosted ASTRA video API (https://video.astravision.co.kr) and it rejects every route but /healthz without a key. Ask the server operator for a key and export ASTRA_VIDEO; point ASTRA_VIDEO_URL at another host only if you run a second box of the same server. Without it, astra_genai_* (ASTRA_GENAI_API_KEY), seedance_* (ARK_API_KEY) and ltx_video_generate (on-device) still work."
-    );
-  }
-  return config.astraVideoApiKey;
-}
 
 // src/ltx-api-video.ts
 import { execFileSync as execFileSync3 } from "node:child_process";
@@ -55712,7 +55943,7 @@ var HOSTED_VIDEO_ROUTES = {
 };
 
 // src/video-registry.ts
-import { createRequire as createRequire12 } from "node:module";
+import { createRequire as createRequire13 } from "node:module";
 
 // src/mlx-serve-client.ts
 import { existsSync as existsSync4, mkdtempSync as mkdtempSync3, readFileSync as readFileSync10, rmSync as rmSync4, writeFileSync as writeFileSync3 } from "node:fs";
@@ -56297,7 +56528,7 @@ var seedanceReferenceSchema = external_exports.object({
 }).transform((data) => ({ ...data, durationSeconds: data.durationSeconds ?? (data.omniReferenceTaskType === "edit" ? -1 : DEFAULT_SEEDANCE_DURATION) }));
 
 // src/video-review.ts
-import { createRequire as createRequire11 } from "node:module";
+import { createRequire as createRequire12 } from "node:module";
 import { execFile as execFile2 } from "node:child_process";
 import { promisify as promisify3 } from "node:util";
 import { fileURLToPath } from "node:url";
@@ -56310,7 +56541,7 @@ async function refreshUpscaledReview(source, verification = []) {
     return { warning: "The upscale is saved. Storyboard delivery refresh failed: " + (error instanceof Error ? error.message : String(error)) };
   }
 }
-var review = () => createRequire11(import.meta.url)("../../skills/storyboard/references/video-production.js");
+var review = () => createRequire12(import.meta.url)("../../skills/storyboard/references/video-production.js");
 function refreshVideoReview(episode) {
   try {
     review().write(episode);
@@ -58159,7 +58390,7 @@ function resolveVideoDuration(tool, input) {
 var ALPHA_NUMERIC = new Set("ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvxyz0123456789");
 
 // src/video-registry.ts
-var load8 = createRequire12(import.meta.url);
+var load9 = createRequire13(import.meta.url);
 var guided = (slots, people) => ({ start: "guide", slots, ...people ? { people } : {} });
 var OPENING_ONLY = { "*": { start: "first_frame", slots: 0 } };
 var seedanceSlots = Object.entries(SEEDANCE_MODEL_SPECS).map(([model3, spec]) => [model3, spec.referenceImages[1]]);
@@ -58465,35 +58696,35 @@ function speechVideoCapabilities(provider, model3, operation, subjectReferences 
 }
 
 // src/video-image-inputs.ts
-import { createRequire as createRequire13 } from "node:module";
+import { createRequire as createRequire14 } from "node:module";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
-var load9 = createRequire13(import.meta.url);
-var imageRouting = () => load9(fileURLToPath2(new URL("../../skills/storyboard/references/render-routing.js", import.meta.url)));
+var load10 = createRequire14(import.meta.url);
+var imageRouting = () => load10(fileURLToPath2(new URL("../../skills/storyboard/references/render-routing.js", import.meta.url)));
 function hasVideoSubjectReferences(shot) {
   return imageRouting().imageReferences(shot).some((ref) => ref.role !== "background" && ["video", "both"].includes(ref.use));
 }
 
 // src/video-voice.ts
 import path11 from "node:path";
-import { createRequire as createRequire14 } from "node:module";
+import { createRequire as createRequire15 } from "node:module";
 var speakerBindingSchema = external_exports.object({
   speaker: external_exports.string().trim().min(1),
   screenPosition: external_exports.enum(["left", "center", "right"]),
   description: external_exports.string().trim().min(1)
 }).strict();
-var load10 = createRequire14(import.meta.url);
+var load11 = createRequire15(import.meta.url);
 function resolveCharacterVoice(character, context, warnings) {
-  return load10("../../skills/_shared/scene-voice.js").resolveCharacterVoice(character, path11.join(context.episode, "storyboard"), context.shot, warnings);
+  return load11("../../skills/_shared/scene-voice.js").resolveCharacterVoice(character, path11.join(context.episode, "storyboard"), context.shot, warnings);
 }
 
 // src/scene-video.ts
-var load11 = createRequire15(import.meta.url);
-
-// src/h3-scene.ts
 var load12 = createRequire16(import.meta.url);
 
+// src/h3-scene.ts
+var load13 = createRequire17(import.meta.url);
+
 // src/video-routing.ts
-import { createRequire as createRequire22 } from "node:module";
+import { createRequire as createRequire23 } from "node:module";
 import { fileURLToPath as fileURLToPath5 } from "node:url";
 
 // src/video-pricing.ts
@@ -58779,8 +59010,8 @@ function charUnits(args) {
 var PRICE_FILE = fileURLToPath3(new URL("../../skills/autoproduce/references/prices.tsv", import.meta.url));
 
 // src/camera-guide.ts
-import { createRequire as createRequire17 } from "node:module";
-var load13 = createRequire17(import.meta.url);
+import { createRequire as createRequire18 } from "node:module";
+var load14 = createRequire18(import.meta.url);
 
 // src/project.ts
 import * as nodeModule3 from "node:module";
@@ -58943,19 +59174,19 @@ var workflowSchema = external_exports.object({
   entries: external_exports.array(entrySchema).optional(),
   notApplicable: external_exports.string().optional()
 }).strict();
-var load14 = nodeModule4.createRequire(import.meta.url);
+var load15 = nodeModule4.createRequire(import.meta.url);
 
 // src/higgsfield-scene.ts
-import { createRequire as createRequire20 } from "node:module";
-var load15 = createRequire20(import.meta.url);
-
-// src/flow-inputs.ts
 import { createRequire as createRequire21 } from "node:module";
 var load16 = createRequire21(import.meta.url);
+
+// src/flow-inputs.ts
+import { createRequire as createRequire22 } from "node:module";
+var load17 = createRequire22(import.meta.url);
 var MAX_BYTES = 64 * 1024 * 1024;
 
 // src/video-routing.ts
-var load17 = createRequire22(import.meta.url);
+var load18 = createRequire23(import.meta.url);
 var shared = fileURLToPath5(new URL("../../skills/_shared/video-selection.js", import.meta.url));
 var modelSettings = fileURLToPath5(new URL("../../skills/_shared/model-settings.js", import.meta.url));
 var structurePath = fileURLToPath5(new URL("../../skills/storyboard/references/structure-contract.js", import.meta.url));
@@ -58986,7 +59217,7 @@ var videoPlanSchema = external_exports.object({
 }).strict();
 var videoExecuteSchema = external_exports.object({ episode: external_exports.string().min(1), planId: external_exports.string().regex(/^[a-f0-9]{64}$/) }).strict();
 function assertSpeechRenderCapacity(tool, model3, scene, cards, route, generateAudio) {
-  load17("../../skills/_shared/scene-cast.js").assertRenderVoiceCapacity({
+  load18("../../skills/_shared/scene-cast.js").assertRenderVoiceCapacity({
     tool,
     model: model3,
     scene,
@@ -59397,9 +59628,9 @@ var imageJobSchema = external_exports.object({
 var stateSchema2 = external_exports.object({ version: external_exports.literal(1), openingSpendUsd: money, jobs: external_exports.record(imageJobSchema) }).strict();
 
 // src/image-routing.ts
-import { createRequire as createRequire23 } from "node:module";
+import { createRequire as createRequire24 } from "node:module";
 import { fileURLToPath as fileURLToPath6 } from "node:url";
-var load18 = createRequire23(import.meta.url);
+var load19 = createRequire24(import.meta.url);
 var selectionHelper = fileURLToPath6(new URL("../../skills/_shared/image-selection.js", import.meta.url));
 var idSchema2 = external_exports.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/);
 var imagePlanSchema = external_exports.object({
@@ -60264,6 +60495,8 @@ var shotImageSchema = external_exports.object({
   usedReferenceImages: external_exports.array(nonEmpty2).optional().describe("On host completion, report the ordered file paths attached to the actual host image call"),
   matchShot: nonEmpty2.optional().describe("For a new Codex v2 picture, match the cast and wardrobe in the last guide of this earlier shot ID. The current guide still sets framing and action."),
   faceCharacter: nonEmpty2.optional().describe("With editExisting, restore this visible character from their registered face panel while keeping the scene wardrobe"),
+  fixProportion: external_exports.boolean().optional().describe("With editExisting, adjust out-of-spec character head-to-body or head-to-shoulder proportions against each target character's approved proportion baseline and face panel while preserving facial identity, outfit and shot composition"),
+  proportionCharacters: external_exports.array(nonEmpty2).min(1).max(4).optional().describe("With fixProportion, visible cast IDs to rescale; defaults to all out-of-spec/rejected characters from the saved proportion review, or the visible cast"),
   editExisting: external_exports.boolean().optional().describe("Edit the saved frame in place conceptually, saving a new version; prompt describes only the change"),
   reframe: external_exports.boolean().optional().describe("With editExisting, reapply the saved start-frame size, crop and viewpoint to correct a generated composition; prompt describes the opening action and correction"),
   sourceCrop: external_exports.object({ x: external_exports.number().int().nonnegative(), y: external_exports.number().int().nonnegative(), width: external_exports.number().int().positive(), height: external_exports.number().int().positive() }).strict().optional().describe("With reframe, an inspected rectangle in source-image pixels, e.g. {x:72,y:64,width:720,height:1280}; must fit the source and match output aspect. It becomes the GenAI composition reference, not the final output."),
@@ -60335,8 +60568,8 @@ function compileActing(text3, acting, voice) {
 }
 
 // src/tts-models.ts
-import { createRequire as createRequire26 } from "node:module";
-var shared2 = () => createRequire26(import.meta.url)("../../skills/_shared/tts-models.js");
+import { createRequire as createRequire27 } from "node:module";
+var shared2 = () => createRequire27(import.meta.url)("../../skills/_shared/tts-models.js");
 function resolveTtsModel(provider, model3) {
   return shared2().resolveTtsModel(provider, model3);
 }

@@ -1,5 +1,6 @@
 import { checkedAssetResearch } from './asset-research.js';
 import { currentPropPicture } from './asset-coverage.js';
+import { checkCostumePictureForSync, inspectCharacterProportionBaseline } from './character-proportion.js';
 import { createHash } from 'node:crypto';
 import { closeSync, constants, fstatSync, openSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -348,6 +349,18 @@ export function sheetInventory(files:Sources,board:Board) {
           picture(id,'outfit',id+'.turnaround',pair.file,folder,pair.sha256);
         else issues.push({owner:id,slot:id+'.turnaround',problem:'turnaround_stale'});
       }
+      const propManifest=files.optional(join(folder,'proportion-references.json'));
+      if(propManifest) {
+        const inspection=inspectCharacterProportionBaseline(folder);
+        if(inspection.status!=='ready' || !inspection.activeBaseline) {
+          issues.push({owner:id,slot:id+'.proportion',problem:'proportion_baseline_stale'});
+        } else {
+          for(const ref of inspection.activeBaseline.references) {
+            if(!ref.showsFaceAndBody) continue;
+            picture(id,'outfit',id+'.proportion.'+ref.id,ref.file,folder,ref.sha256);
+          }
+        }
+      }
     } catch {issues.push({owner:id,slot:id,problem:'panel_registry_invalid'});}
     try {
       const settings=load('../../skills/_shared/character-voice.js').identityVoice(source);
@@ -380,10 +393,28 @@ export function sheetInventory(files:Sources,board:Board) {
   for(const row of entries(doc.props)) {
     const id=word(row.id);
     if (!researched(id,row,files.directory)) continue;
-    picture(id,'prop',id+'.image',currentPropPicture(board,undefined,row),files.directory);
+    const isCostume = row.kind === 'costume' && word(row.wearerId);
+    const checkCostume = (slot: string, picPath: unknown) => {
+      if (!isCostume || !word(picPath)) return true;
+      try {
+        const resolved = resolve(files.directory, word(picPath));
+        const issue = checkCostumePictureForSync(files.channel, files.base, resolved, word(row.wearerId), id);
+        if (issue) {
+          issues.push({owner:id,slot,problem:issue.code});
+          return false;
+        }
+      } catch {
+        issues.push({owner:id,slot,problem:'proportion_review_required'});
+        return false;
+      }
+      return true;
+    };
+    const currentPic = currentPropPicture(board,undefined,row);
+    if (checkCostume(id+'.image', currentPic)) picture(id,'prop',id+'.image',currentPic,files.directory);
     for (const reference of list(row.references).map(object)) {
-      if (reference.path===currentPropPicture(board,undefined,row)) continue;
-      picture(id,'prop',[id,reference.version,reference.condition].filter(Boolean).join('.'),reference.path,files.directory);
+      if (reference.path===currentPic) continue;
+      const slot = [id,reference.version,reference.condition].filter(Boolean).join('.');
+      if (checkCostume(slot, reference.path)) picture(id,'prop',slot,reference.path,files.directory);
     }
   }
   return {pictures,voices,issues};
