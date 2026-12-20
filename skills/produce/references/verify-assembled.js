@@ -7,6 +7,7 @@ const hash=f=>createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 const motion=require('./measure-motion.js');
 const expectation=require('./motion-expectation.js');
 const audioSignal=require('../../_shared/audio-signal.js');
+const audioPacing=require('./check-audio-pacing.js');
 
 function renderedTimeline(work,master){
   const rate=execFileSync('ffprobe',['-v','error','-select_streams','v:0','-show_entries','stream=avg_frame_rate','-of','csv=p=0',master],{encoding:'utf8'}).trim();
@@ -17,7 +18,8 @@ function renderedTimeline(work,master){
 }
 
 function checkSound(master,scenes,{rows,fps}){
-  const {status,spans}=audioSignal.inspect(master);
+  const signal=audioSignal.inspect(master);
+  const {status,spans}=signal;
   const last=rows.at(-1);
   const featureSeconds=(Number(last[1])+Number(last[2]))/fps;
   if(status==='missing'||status==='silent'||audioSignal.covers(spans,0,featureSeconds,1/fps))
@@ -34,16 +36,23 @@ function checkSound(master,scenes,{rows,fps}){
       silent.push(`shot ${Number(id)+1}${shot.id?` (${shot.id})`:''} at ${(+start/fps).toFixed(2)}s`);
   }
   if(silent.length)throw new Error(`assembled generated shots below ${audioSignal.SILENCE_DB} dBFS throughout: ${silent.join(', ')}. Add effects or ambience to the mix or bind the intended soundtrack.`);
+  return signal;
 }
 
 // Measure every card, retaining proxy motion findings as quality warnings.
 // Read/decode/timing errors still fail; a low difference score is not proof of a freeze.
 function cardMotion(master,scenes,policy,{rows,fps}){
-  const stillLimit=motion.plateStillLimit(policy),cards=[],problems=[];
+  const stillLimit=motion.plateStillLimit(policy),cards=[],problems=[],collectedSamples=[];
+  const collectMeasure=(file,win)=>{
+    const raw=motion.samples(file,win);
+    const base=win?.start||0;
+    for(const sample of raw)collectedSamples.push({time:base+sample.time,diff:sample.diff});
+    return motion.summarize(raw);
+  };
   for(const [id,start,frames] of rows){
     const s=scenes[+id];
     if(!s)throw new Error('timeline references an unknown card: '+id);
-    const assessed=expectation.assess(master,s,{start:+start/fps,seconds:+frames/fps,policy,fps});
+    const assessed=expectation.assess(master,s,{start:+start/fps,seconds:+frames/fps,policy,fps,measure:collectMeasure});
     const single=assessed.windows.length===1?assessed.windows[0]:null;
     const kind=single?({video:'video',explanatory:'card',still_camera:'still',intentional_still:'still'}[single.kind]||'unknown'):'mixed';
     // Keep legacy aggregate fields for report readers; findings always use cut windows.
@@ -52,7 +61,7 @@ function cardMotion(master,scenes,policy,{rows,fps}){
     assessed.warnings.forEach(f=>problems.push('card '+id+': '+f));
   }
   for(const problem of problems) console.error('Assembled motion warning: '+problem);
-  return {sampleFps:motion.SAMPLE_FPS,plateStillLimit:stillLimit,cards,warnings:problems,semanticReview:'not_reviewed',status:problems.length?'needs-review':'no-proxy-findings'};
+  return {sampleFps:motion.SAMPLE_FPS,plateStillLimit:stillLimit,cards,warnings:problems,semanticReview:'not_reviewed',status:problems.length?'needs-review':'no-proxy-findings',_samples:collectedSamples};
 }
 const duration=f=>{
   const n=Number(execFileSync('ffprobe',['-v','error','-select_streams','v:0','-show_entries','stream=duration','-of','csv=p=0',f],{encoding:'utf8'}).trim());
@@ -113,18 +122,30 @@ function check(work,delivery,burned,subtitles){
   if(fs.existsSync(path.join(work,'reel-sub.mp4'))&&Math.abs(duration(path.join(work,'reel-sub.mp4'))-duration(master))>.07)throw new Error('clean master and the legacy reel-sub.mp4 differ in duration');
   require('./check-edit-timeline.js').check(work);
   const timeline=renderedTimeline(work,master);
-  if(process.env.SILENT!=='1')checkSound(master,scenes,timeline);
+  const masterSignal=process.env.SILENT!=='1'?checkSound(master,scenes,timeline):null;
   const score = process.env.SILENT === '1' ? undefined : require('./music-timeline.js').checkedScore(work,board,timeline.fps);
-  const measured=cardMotion(master,scenes,policy,timeline);
+  const {_samples:motionSamples,...measured}=cardMotion(master,scenes,policy,timeline);
   // Guidance, not a gate (owner 2026-10-16): a text-led card past 8 seconds is recorded for review and the build continues.
   for(const i of proof.cards)if(scenes[i].shot?.render?.mode==='editorial_html'&&duration(path.join(work,'work',`v${i}.mp4`))>8.07){
     const w='card '+i+': text-led card runs past 8 seconds after encoding; split it or shorten the line when the read drags';
     measured.warnings.push(w);measured.status='needs-review';console.error('Assembled warning: '+w);
   }
+  let pacing;
+  try{
+    pacing=audioPacing.analyze({work,master,board,scenes,timeline,masterSignal,motionSamples,motionCards:measured.cards});
+  }catch(err){
+    pacing={version:1,status:'unavailable',note:String(err?.message||err),summary:{totalFindings:0,high:0,medium:0,info:0,featureSeconds:0},findings:[]};
+  }
+  const pacingWarnings=audioPacing.formatWarnings(pacing);
+  if(pacingWarnings.length){
+    for(const w of pacingWarnings)console.error(w);
+    const reportPath=path.join(work,'build-report.txt');
+    if(fs.existsSync(reportPath))fs.appendFileSync(reportPath,pacingWarnings.join('\n')+'\n');
+  }
   fs.writeFileSync(path.join(work,'assembled-check.json'),JSON.stringify({...(process.env.SILENT==='1' ? {silentFilm:true} : {}),...(score ? {musicSha256:hash(path.join(work,'work/music-timeline-resolved.json')),
     musicGatesSha256:hash(path.join(work,'work/bgmgate.list')),mixedScoreSha256:hash(path.join(work,'work/bed-ducked.wav'))} : {}),...(
     fs.existsSync(path.join(work,'work/audience-resolved.json')) ? {audienceSha256:hash(path.join(work,'work/audience-resolved.json'))} : {}),
-    editCheckSha256:hash(path.join(work,'edit-check.json')),groupCheckSha256:scenes.some(s=>s.visual?.video?.groupPlan!==undefined)?hash(path.join(work,'group-check.json')):null,outputs:hashes(work,BASE),duration:duration(master),opening:actual,plannedOpening:planned,motion:measured},null,2)+'\n');
+    editCheckSha256:hash(path.join(work,'edit-check.json')),groupCheckSha256:scenes.some(s=>s.visual?.video?.groupPlan!==undefined)?hash(path.join(work,'group-check.json')):null,outputs:hashes(work,BASE),duration:duration(master),opening:actual,plannedOpening:planned,motion:measured,audioPacing:pacing},null,2)+'\n');
 }
 function splice(work,args,finish=false){
   const {proof,scenes}=load(work);masters(work);

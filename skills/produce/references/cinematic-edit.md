@@ -136,6 +136,14 @@ channel plate limit (ceiling 8 seconds), is recorded as a warning (`semanticRevi
 and the build continues. Still cards with a Ken Burns move are not measured here; the builder
 warns on a still without a move and names a planned `intentional_still`.
 
+Alongside motion, `verify-assembled.js` runs `check-audio-pacing.js` on non-silent builds to
+combine `work/narration.wav` speech-band gaps, master-mix quiet/silence spans and the collected
+proxy motion samples across the feature timeline (excluding the outro and suppressing cross-cut
+merges at `broll.after`). Findings and constraint-checked trim candidates are recorded under
+`audioPacing` in `assembled-check.json` and appended to `build-report.txt` as advisory `⚠ tempo`
+warnings. When tightening an unintentional pause, apply edits through `storyboard_apply` (with
+`dryRun: true` first) and rebuild via `build-reel.sh` rather than slicing `reel.mp4` directly.
+
 Watch every file in `work/seams/`, which contains the final master's boundary excerpts with
 sound and paired PNGs of the actual outgoing/incoming boundary frames. The image hashes,
 frame numbers and `not_reviewed` state are in `edit-check.json`; extraction is not visual
