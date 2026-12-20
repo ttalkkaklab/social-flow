@@ -157699,7 +157699,7 @@ function authoringStatus(episode, state, board) {
     tracked: state.authoring !== void 0
   };
 }
-function episodePerformance(dir, board) {
+function episodePerformance(dir, board, flowTakes) {
   const file3 = path32.join(dir, "scenario.md");
   const { state } = readState(path32.dirname(dir));
   if (!fs20.existsSync(file3)) return { archived: !state.authoring };
@@ -157713,7 +157713,8 @@ function episodePerformance(dir, board) {
     pacing: shared3("../../skills/storyboard/references/story-pacing.js").pacingReport(source3, {
       dir,
       board,
-      reading: reading?.pacingRead
+      reading: reading?.pacingRead,
+      flowTakes
     }),
     knowledge: shared3("../../skills/storyboard/references/story-knowledge.js").knowledgeReport(source3, {
       directory: dir,
@@ -157738,14 +157739,15 @@ function requireTiming(findings) {
   const errors = findings.filter((f3) => f3.level === "bad").sort((a, b) => priority(b) - priority(a));
   if (errors.length) throw Error(errors.slice(0, 6).map((f3) => f3.code + " " + f3.where + " " + f3.what).join(" / "));
 }
-function requireCycleHandoff(episode, board) {
+function requireCycleHandoff(episode, board, requested) {
   const dir = path32.join(episode, "storyboard");
   const timing3 = shared3("../../skills/storyboard/references/story-pacing.js");
   if (!timing3.cyclePolicy(dir)) return;
   const current = board ?? boardSource2(episode).board;
   const { status, files: files3 } = authoringGuard(episode, current);
-  const cycles = shared3("../../skills/storyboard/references/story-cycles.js").readCycles(dir, current);
-  const { pacing } = episodePerformance(dir, current);
+  const flowTakes = requested?.();
+  const cycles = shared3("../../skills/storyboard/references/story-cycles.js").readCycles(dir, current, void 0, flowTakes);
+  const { pacing } = episodePerformance(dir, current, flowTakes);
   if (!pacing) throw Error("pacing_required: supply a complete fantasy pacing plan in scenario.md");
   if (cycles.sha256 !== status.documentHashes["story-cycles.json"]) throw Error("head_moved: reread the cycle plan");
   requireTiming([...cycles.findings, ...pacing.findings]);
@@ -170717,6 +170719,21 @@ function checkStagedImages(card, board, files3, items, input2, aspect3, failures
   if (!reviewed || [...failures].some((code2) => code2.startsWith("staged_"))) return;
   return reviewed;
 }
+function flowDurations(episode, state, requests) {
+  const routing = localSources(episode).optional(path39.join(episode, ".work/video-routing/state.json"));
+  const selected = new Map(Object.values(routing?.selectedTakes ?? {}).flatMap((pin) => pin.shotIds.map((id5) => [id5, pin.requestId])));
+  const durations = /* @__PURE__ */ new Map();
+  for (const job of Object.values(state.jobs)) {
+    if (job.episode !== episode || !active(job) && job.phase !== "completed") continue;
+    const ids2 = job.attempt?.shotIds;
+    if (ids2?.length !== 1) continue;
+    const id5 = ids2[0];
+    if (selected.has(id5) && selected.get(id5) !== job.requestId) continue;
+    durations.set(id5, job.output?.duration ?? job.source.seconds);
+  }
+  for (const [id5, seconds2] of requests) durations.set(id5, seconds2);
+  return durations;
+}
 function manifest(input2, binding, state, replay, skipEligibility = !!replay) {
   const legacy = replay === "legacy";
   const { episode, sceneNo, part, mode, resolution: resolution3, seconds: seconds2 } = input2;
@@ -170953,7 +170970,7 @@ function manifest(input2, binding, state, replay, skipEligibility = !!replay) {
   if (!skipEligibility) {
     evidenceGuard[path39.join(files3.directory, "scenes.js")] = loaded.sha256;
     try {
-      Object.assign(evidenceGuard, requireCycleHandoff(episode, win));
+      Object.assign(evidenceGuard, requireCycleHandoff(episode, win, () => flowDurations(episode, state, new Map(first.shotIds.map((id5) => [id5, seconds2])))));
     } catch (error2) {
       failures.add("cycle_review: " + error2.message);
     }
@@ -171065,6 +171082,7 @@ async function runBatch(input2, drive, root, file3) {
     const state = files3.optional(file3);
     check2(state?.binding, "binding_required");
     const seen = /* @__PURE__ */ new Set();
+    const requests = /* @__PURE__ */ new Map();
     for (const entry3 of entries2) {
       const prior = state.jobs[entry3.requestId];
       const recover2 = !!prior && (active(prior) || prior.phase === "completed");
@@ -171077,7 +171095,9 @@ async function runBatch(input2, drive, root, file3) {
       seen.add(key);
       seen.add(entry3.requestId);
       check2(!prior || prior.episode === episode && prior.manifest === entry3.manifest, "request_conflict");
+      if (!recover2) for (const id5 of plan2.shotIds) requests.set(id5, entry3.seconds);
     }
+    if (requests.size) requireCycleHandoff(episode, void 0, () => flowDurations(episode, state, requests));
     const until = Date.now() + input2.waitSeconds * 1e3;
     const completed = [];
     const step = (action2, args) => flowSession({ action: action2, episode, spaceId, ...args }, drive);

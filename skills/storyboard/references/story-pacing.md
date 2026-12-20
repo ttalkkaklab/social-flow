@@ -47,9 +47,14 @@ Save the [shot evidence](storyboard-design.md) and read
   they understood the change. Check a goal first shown after 10 seconds or
   a choice first shown after 30 seconds.
 
-An edited estimate over 50 seconds blocks storyboard handoff and new managed
-production, even with a pacing hold. Drafts remain editable. A longer raw take
-can pass with explicit trims. Check that speech, clues and reactions survive.
+Check both the shot groups and the time between witnessed answers, including
+the unresolved tail. Either clock over 50 seconds blocks the handoff even
+with a pacing hold. Splitting the shot list alone cannot shorten the wait.
+Flow checks requested clip lengths across a batch before the first submission
+and checks accumulated takes again on each new request. Drafts remain editable.
+A longer raw take can pass with explicit trims. For views of the same clip
+use ordered source intervals. For example, keep seconds 0–4 and 4–8 in two
+views of an eight-second take. Check that speech, clues and reactions survive.
 Compare the selected cut with the estimate using the measured read below.
 After a change to the cycle file, review the updated storyboard revision.
 Keep prior takes and review notes available while repairing older episodes.

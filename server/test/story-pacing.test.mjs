@@ -335,6 +335,16 @@ test('only a grounded exception for the actual interval protects an earned hold'
   assert.equal(analysePacing(data,{reading:{observations,holds:[hold]}}).status,'reviewed');
   for (const patch of [{at:'choice'},{to:'breath'},{quote:'missing'},{level:'major'}])
     assert.equal(analysePacing(data,{reading:{observations,holds:[{...hold,...patch}]}}).status,'revise');
+  const dir=join(tmpdir(),'data','isekai-minimap','episodes','pilot','storyboard');
+  const options={dir,reading:{observations,holds:[hold]}};
+  data.pacing.profile='fantasy';
+  data.pacing.estimates.bow=41;
+  assert.equal(analysePacing(data,options).status,'reviewed');
+  data.pacing.estimates.bow=42;
+  assert.ok(codes(analysePacing(data,options)).includes('pacing_cycle_maximum'));
+  assert.equal(analysePacing(data,{...options,dir:undefined}).status,'reviewed');
+  const measurement={source:'cut',scenarioSha256:'abc',durationSeconds:56,ends:{choice:5,breath:14,bow:56}};
+  assert.ok(codes(analysePacing(data,{...options,scenarioSha256:'abc',measurement})).includes('pacing_cycle_maximum'));
 });
 
 test('speech, linked action, silence, draft errors and echo order',()=>{
@@ -505,6 +515,31 @@ test('cycle budgets count model padding once, then apply trims and time each evi
   for (const folder of [dir,join(root,'alias'),join(episode,'.work','draft','storyboard')])
     assert.ok(codes(pacing.pacingReport('',{dir:folder})).includes('pacing_required'));
   assert.equal(pacing.pacingReport('',{dir:join(root,'data','another','episodes','pilot','storyboard')}),undefined);
+});
+
+test('a shared take uses absolute edit ranges while separate Flow calls use the requested duration',()=>{
+  const dir=join(tmpdir(),'data','isekai-minimap','episodes','pilot','storyboard');
+  const cards=Array.from({length:13},(_,i)=>({id:'f'+i,scene:1,type:'points',duration:3}));
+  const group=cycle('C01',cards.map(c=>c.id));
+  const board={STORY:{shotVideoVersion:2},PRODUCTION:{videoModel:{engine:'google-flow',model:'omni'}},
+    STRUCTURE:{scenes:[{no:1}]},SCENES:cards};
+  const requests=new Map(cards.map(c=>[c.id,4]));
+  const draft=cycles.cycleTiming(dir,board,[group]);
+  assert.equal(draft.timing[0].editedSeconds,39);
+  const submitted=cycles.cycleTiming(dir,board,[group],requests);
+  assert.equal(submitted.timing[0].editedSeconds,52);
+  assert.ok(codes(submitted).includes('cycle_overrun'));
+  delete board.STORY.shotVideoVersion;
+  board.STRUCTURE.scenes[0].videoDirection={durationSeconds:8};
+  cards.splice(2);
+  cards.forEach((c,i)=>{c.duration=4;c.edit={in:i*4,out:(i+1)*4};});
+  const shared=()=>cycles.cycleTiming(dir,board,[cycle('C01',cards.map(c=>c.id))]);
+  assert.equal(shared().timing[0].editedSeconds,8);
+  assert.equal(shared().timing[0].rawSeconds,8);
+  cards[1].edit.out=9;
+  assert.ok(codes(shared()).includes('cycle_unknown_time'));
+  cards[1].edit={in:3,out:8};
+  assert.ok(codes(shared()).includes('cycle_unknown_time'));
 });
 
 test('independent H3 calls include the minimum take before trims',()=>{

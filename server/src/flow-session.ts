@@ -14,7 +14,7 @@ import { readImageMetadata } from './image-media.js';
 import { stagedPreview, stagedPictureBasis, stagedGuide, stagedPictureKey } from './shot-image-basis.js';
 import { readBoard, type Board, type Shot } from './storyboard.js';
 import { atomicJson, routingHash } from './routing-files.js';
-import { videoTransaction } from './video-state.js';
+import { videoTransaction, type VideoState } from './video-state.js';
 import { completeVideo, inspectMedia } from './video-probe.js';
 
 const sha = (value:Buffer|string)=>createHash('sha256').update(value).digest('hex');
@@ -219,6 +219,24 @@ function checkStagedImages(card:Shot, board:Board, files:ReturnType<typeof local
   }
   if(!reviewed || [...failures].some(code=>code.startsWith('staged_')))return;
   return reviewed;
+}
+
+// Each single-shot Flow request chooses its own clip length. Count one candidate
+// per shot, preferring the selected take until a new request replaces that shot.
+function flowDurations(episode:string,state:State,requests:Map<string,number>) {
+  const routing = localSources(episode).optional(path.join(episode,'.work/video-routing/state.json')) as VideoState|undefined;
+  const selected = new Map(Object.values(routing?.selectedTakes ?? {}).flatMap(pin=>pin.shotIds.map(id=>[id,pin.requestId] as const)));
+  const durations = new Map<string,number>();
+  for (const job of Object.values(state.jobs)) {
+    if (job.episode!==episode || !active(job) && job.phase!=='completed') continue;
+    const ids = job.attempt?.shotIds;
+    if (ids?.length!==1) continue;
+    const id = ids[0];
+    if (selected.has(id) && selected.get(id)!==job.requestId) continue;
+    durations.set(id,job.output?.duration ?? job.source.seconds);
+  }
+  for (const [id,seconds] of requests) durations.set(id,seconds);
+  return durations;
 }
 
 function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'previousPrompt'|'registrationOnly'|'previousCast'|'timed'|'legacy',skipEligibility=!!replay) {
@@ -472,7 +490,8 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
   if (!skipEligibility) {
     evidenceGuard[path.join(files.directory, 'scenes.js')] = loaded.sha256;
     try {
-      Object.assign(evidenceGuard,requireCycleHandoff(episode,win));
+      Object.assign(evidenceGuard,requireCycleHandoff(episode,win,()=>
+        flowDurations(episode,state,new Map(first.shotIds.map(id=>[id,seconds])))));
     } catch (error) {
       failures.add('cycle_review: '+(error as Error).message);
     }
@@ -564,6 +583,7 @@ async function runBatch(input:Extract<Input,{action:'batch'}>,drive:Driver,root:
     const state=files.optional(file) as State|undefined;
     check(state?.binding,'binding_required');
     const seen=new Set<string>();
+    const requests=new Map<string,number>();
     for(const entry of entries) {
       const prior=state.jobs[entry.requestId];
       const recover=!!prior && (active(prior) || prior.phase==='completed');
@@ -575,7 +595,9 @@ async function runBatch(input:Extract<Input,{action:'batch'}>,drive:Driver,root:
       check(!seen.has(key) && !seen.has(entry.requestId),'duplicate_batch_entry');
       seen.add(key);seen.add(entry.requestId);
       check(!prior || prior.episode===episode && prior.manifest===entry.manifest,'request_conflict');
+      if (!recover) for (const id of plan.shotIds) requests.set(id,entry.seconds);
     }
+    if (requests.size) requireCycleHandoff(episode,undefined,()=>flowDurations(episode,state,requests));
     const until=Date.now()+input.waitSeconds*1000;
     const completed:ReturnType<typeof publicJob>[]=[];
     const step=(action:string,args:object)=>flowSession({action,episode,spaceId,...args},drive) as Promise<ReturnType<typeof publicJob>>;

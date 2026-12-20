@@ -143,12 +143,12 @@ function draftCycles(board, pacing) {
 
 // A step offset locates its first evidence shot. Only the independent event
 // reading can establish when the viewer actually understood it.
-function cycleTiming(directory,board,cycles) {
+function cycleTiming(directory,board,cycles,flowTakes) {
   const policy = cyclePolicy(directory), findings = [];
   const issue = (code,where,what,level='bad') => findings.push({
     code:'cycle_'+(code==='duration' ? 'take_duration' : code),where:String(where),what,level:policy ? level : 'warn',
   });
-  const clocks = cycleClocks(board,directory,issue);
+  const clocks = cycleClocks(board,directory,issue,flowTakes);
   const byId = new Map(clocks.map(c=>[c.s.id,c]));
   const round = n=>n===null ? null : Math.round(n*1000)/1000;
   const timing = cycles.map(cycle=>{
@@ -187,7 +187,7 @@ function cycleTiming(directory,board,cycles) {
   return {timing,findings,...(policy && {policy})};
 }
 
-function readCycles(directory, board, pacing) {
+function readCycles(directory, board, pacing, flowTakes) {
   const file = path.join(directory, 'story-cycles.json');
   const absent = (issue)=>({findings:cyclePolicy(directory) ? [{level:'bad',code:'cycle_plan',where:'story-cycles.json',
     what:issue || 'Save a complete story-cycles.json before handing off the board.'}] : []});
@@ -200,7 +200,7 @@ function readCycles(directory, board, pacing) {
     sha256 = createHash('sha256').update(source).digest('hex');
     const plan = JSON.parse(source);
     const report = {sha256, cycles:plan.cycles, missingIntent:validateCycles(plan, board)};
-    Object.assign(report,cycleTiming(directory,board,plan.cycles));
+    Object.assign(report,cycleTiming(directory,board,plan.cycles,flowTakes));
     try {
       Object.assign(report,audienceLinks(directory,board,plan.cycles));
     } catch (error) {

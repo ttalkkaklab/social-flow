@@ -126,7 +126,7 @@ function authoringStatus(episode: string, state: State, board: object) {
 }
 
 /** Use a reader's exceptions only on the exact script or board they reviewed. */
-export function episodePerformance(dir:string,board?:object) {
+export function episodePerformance(dir:string,board?:object,flowTakes?:Map<string,number>) {
   const file = path.join(dir,'scenario.md');
   const {state} = readState(path.dirname(dir));
   if (!fs.existsSync(file)) return {archived:!state.authoring};
@@ -138,7 +138,7 @@ export function episodePerformance(dir:string,board?:object) {
   return {
     archived:!state.authoring || !!status.validatedRevisions.story,
     pacing:shared('../../skills/storyboard/references/story-pacing.js').pacingReport(source,{
-      dir,board,reading:reading?.pacingRead,
+      dir,board,reading:reading?.pacingRead,flowTakes,
     }),
     knowledge:shared('../../skills/storyboard/references/story-knowledge.js').knowledgeReport(source,{
       directory:dir,board,reading:reading?.knowledge,
@@ -169,14 +169,15 @@ function requireTiming(findings:CycleFinding[]) {
 
 /** Check the current episode, including untracked production copies, before new work.
  * Return the exact documents to guard during Flow's asynchronous editor operations. */
-export function requireCycleHandoff(episode:string, board?:object) {
+export function requireCycleHandoff(episode:string, board?:object, requested?:()=>Map<string,number>) {
   const dir = path.join(episode,'storyboard');
   const timing = shared('../../skills/storyboard/references/story-pacing.js');
   if (!timing.cyclePolicy(dir)) return;
   const current = board ?? boardSource(episode).board;
   const {status,files} = authoringGuard(episode,current);
-  const cycles = shared('../../skills/storyboard/references/story-cycles.js').readCycles(dir,current);
-  const {pacing} = episodePerformance(dir,current);
+  const flowTakes = requested?.();
+  const cycles = shared('../../skills/storyboard/references/story-cycles.js').readCycles(dir,current,undefined,flowTakes);
+  const {pacing} = episodePerformance(dir,current,flowTakes);
   if (!pacing) throw Error('pacing_required: supply a complete fantasy pacing plan in scenario.md');
   if (cycles.sha256 !== status.documentHashes['story-cycles.json']) throw Error('head_moved: reread the cycle plan');
   requireTiming([...cycles.findings,...pacing.findings]);
