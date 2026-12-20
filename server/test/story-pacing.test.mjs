@@ -596,6 +596,16 @@ test('a shared take uses absolute edit ranges while separate Flow calls use the 
   assert.ok(codes(shared()).includes('cycle_unknown_time'));
   cards[1].edit={in:3,out:8};
   assert.ok(codes(shared()).includes('cycle_unknown_time'));
+  // A full-take edit must not count the other card's estimated frames again.
+  for (const card of cards) {
+    cards.forEach(c=>delete c.edit);
+    card.edit={in:0,out:8};
+    const partial=shared();
+    assert.equal(partial.timing[0].editedSeconds,null);
+    assert.ok(partial.findings.some(f=>f.code==='cycle_unknown_time' && f.level==='bad'));
+  }
+  cards.forEach(c=>delete c.edit);
+  assert.equal(shared().timing[0].editedSeconds,8);
 });
 
 test('independent H3 calls include the minimum take before trims',()=>{
