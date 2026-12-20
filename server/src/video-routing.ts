@@ -69,7 +69,7 @@ import { higgsfieldDelivery, readVideoProduction, refreshVideoReview } from './v
 import { requireReadyProject } from './project.js';
 import { requireAssets } from './asset-coverage.js';
 import { requireSceneCameraReviews } from './scene-camera-review.js';
-import { requirePromptHandoff } from './production-workflow.js';
+import { requireCycleHandoff, requirePromptHandoff, selectedFlowDurations } from './production-workflow.js';
 import { checkDesktopOffering, LOCAL_DESKTOP_ENGINE } from './ltx-desktop-local.js';
 
 import { composeHiggsfieldScene } from './higgsfield-scene.js';
@@ -1083,6 +1083,7 @@ function assertSceneMembers(context: Context, plan: Pick<VideoPlan, 'sceneNo' | 
     const boardFile = path.join(parent,'storyboard/scenes.js');
     const { evaluateWindowScript } = load('../../skills/_shared/scenes-vm.js');
     const original:Board = evaluateWindowScript(fs.readFileSync(boardFile,'utf8'),{filename:boardFile});
+    requireCycleHandoff(parent,original);
     if (shotComposition().composed(original) || shotComposition().composed(context.board)) {
       for (const id of plan.shotIds ?? []) {
         checkShotRun(original,plan.sceneNo!,id,sceneVideoTiming(original,parent));
@@ -2900,6 +2901,7 @@ export function approveVideo(raw: unknown): Approvals {
       throw new Error('video_plan_stale: the stored scene plan differs from its approved inputs');
     // A yes covers the plan the user saw; a plan whose shot changed since cannot run (video_execute), so it takes none.
     const context = approvedContext(plan);
+    requireCycleHandoff(episode,context.storedBoard);
     if (!plan.speechRoute || hash(plan.speechRoute) !== hash(context.speechRoute) || plan.tool !== sceneVideoTool(context.selection, context.speechRoute!.operation))
       throw new Error('video_plan_stale: the stored operation conflicts with the scene speakers');
     const changedSceneInput = plan.sceneNo !== undefined && Object.entries(plan.inputs).some(([file, digest]) =>
@@ -3316,6 +3318,8 @@ export async function executeVideo(raw: unknown, dispatch: VideoDispatch): Promi
     }
     const approval = requirePlanApproval(plan);
     const existing = state.jobs[plan.requestId];
+    if (!existing || (plan.higgsfieldQuote && existing.status==='reserved' && !existing.providerId))
+      requireCycleHandoff(episode);
     if (existing) {
       if (existing.planId !== id) throw new Error('request_id_conflict: same request ID has a different plan');
       if (existing.status === 'completed') return {result:existing.result as ToolResult, providerId:existing.providerId};
@@ -4055,6 +4059,10 @@ export async function videoStatus(raw: unknown): Promise<Record<string, unknown>
       if (checks.some(check => check.mediaSha256 === selected.sha256 && (check.insertions || check.deletions || check.substitutions)))
         throw new Error('scene_dialogue_mismatch: replay the take and correct the observed transcript or select a different take.');
       (state.selectedTakes ??= {})[takeKey(selected.sceneNo, candidate.part)]=selected;
+      // Check the proposed set under the same transaction before writing the pin.
+      // Two retakes that fit separately can exceed the cycle budget together.
+      if (state.jobs[requestId]?.tool==='google_flow_video')
+        requireCycleHandoff(episode,board,()=>selectedFlowDurations(state));
     });
     return {selected};
   }

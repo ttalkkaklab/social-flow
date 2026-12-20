@@ -48,6 +48,15 @@ function timing(card, scene, language) {
   return timingEvidence(card, scene, language).timing;
 }
 
+// Inspect the rest of a board even when one shot has broken performance references.
+// Planning and execution still use the strict timing function.
+function reviewTiming(card, scene, language) {
+  try { return timing(card,scene,language); }
+  catch (error) {
+    return {seconds:null,frames:null,fps:scene?.videoDirection?.fps ?? 24,source:'unknown',edited:null,error:error.message};
+  }
+}
+
 // A conditional preview needs the known floor even when timing() cannot size a call.
 function timingEvidence(card, scene, language) {
   const fps = scene?.videoDirection?.fps ?? 24;
@@ -315,7 +324,11 @@ function cardIssues(scene, card, language, first) {
     issue('moment_missing', 'bind the ordered beats to moments on this shot.');
     return issues;
   }
-  const time = timing(card,scene,language);
+  const time = reviewTiming(card,scene,language);
+  if (time.error) {
+    issue('shot_performance_invalid',time.error);
+    return issues;
+  }
   if (!time.seconds) issue('shot_time_unknown', 'stage the action or supply its lines before planning a take.',undefined,'warn');
   if (time.frames > time.fps * LIMIT || time.edited > LIMIT)
     issue('shot_over_14s', 'exceeds 14 seconds. Choose a natural cut after a complete thought or action.');
@@ -440,7 +453,7 @@ function sceneIssues(scene, cards, language, complete = false, timings) {
       (from.endStateId ?? from.stateId) === to.stateId : text(scene.place) || text(scene.locationId);
     if (previous && !supplied(previous) && !supplied(card) && !scene?.videoDirection?.stagedAction && (cut === 'duration_cut' || cut === 'setup_cut' &&
         !text(card.boundaryBefore.keepCutReason) && (sameCamera(previous,card,scene) || samePlace))) {
-      const left = timing(previous,scene,language), right = timing(card,scene,language);
+      const left = reviewTiming(previous,scene,language), right = reviewTiming(card,scene,language);
       // Planning either side depends on the length of this whole run. The
       // unresolved card already has its own warning from cardIssues.
       if (!!left.seconds !== !!right.seconds) {
@@ -479,7 +492,7 @@ function sceneIssues(scene, cards, language, complete = false, timings) {
 }
 
 const api = {LIMIT, cuts, needs, supplied, joinLimit, composed, keys, beatFor, frameFor, pathFor, sourceIds, wanted, entersLater, guideShowsActor, measuredPortrait, performanceMoments,
-  timing, timingEvidence, samplePositions, guides, phases, sameCamera, directionProse, pictureClock, timedPictureDirection, attentionIssues, cardIssues, sceneIssues};
+  timing, reviewTiming, timingEvidence, samplePositions, guides, phases, sameCamera, directionProse, pictureClock, timedPictureDirection, attentionIssues, cardIssues, sceneIssues};
 if (commonJS) module.exports = api;
 else root.SHOT_MOMENTS = api;
 })(typeof window === 'object' ? window : globalThis);

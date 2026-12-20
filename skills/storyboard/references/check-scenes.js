@@ -3130,10 +3130,16 @@ function main() {
   const executionProblems = require('./structure-contract.js').executionCheck(win);
   const cycleAdvice = [];
   if (Array.isArray(win.SCENES) && win.SCENES.some(s => s && s.type !== 'outro')) {
-    const report = require('./story-cycles.js').readCycles(path.dirname(scenesPath),win);
+    const dir = path.dirname(scenesPath);
+    const {cyclePolicy,pacingReport} = require('./story-pacing.js');
+    const scenario = path.join(dir,'scenario.md');
+    const pacing = cyclePolicy(dir) && pacingReport(fs.existsSync(scenario) && fs.readFileSync(scenario,'utf8'),{dir,board:win});
+    const report = require('./story-cycles.js').readCycles(dir,win,pacing);
+    for (const f of [...report.findings,...(pacing?.findings?.filter(f=>f.code==='pacing_required') || [])])
+      cycleAdvice.push(draft ? {...f,level:'warn'} : f);
     const warn = (code,what) => cycleAdvice.push({level:'warn',where:'story-cycles.json',code,what});
-    if (report.draft) warn('cycle_draft','Map the shots to story cycles before director handoff.');
-    if (report.issue) warn('cycle_plan',report.issue);
+    if (report.draft && !pacing) warn('cycle_draft','Map the shots to story cycles before director handoff.');
+    if (report.issue && !pacing) warn('cycle_plan',report.issue);
     if (report.continuityStatus === 'unreadable')
       warn('cycle_context',report.continuityIssue || 'Cannot trace the scenario cues for this cycle plan.');
     for (const gap of report.choiceGaps || []) {
@@ -3155,7 +3161,8 @@ function main() {
       .episodeCoverage(path.dirname(scenesPath),{board:win}));
     advice.push(...cycleAdvice);
     const result = { shots: Array.isArray(win.SCENES) ? win.SCENES.length : 0, draft,
-      violations: executionProblems.length, warnings: advice.length, deferred: 0, findings: executionProblems.concat(advice) };
+      violations: executionProblems.length + advice.filter(f=>f.level==='bad').length,
+      warnings: advice.filter(f=>f.level!=='bad').length, deferred: 0, findings: executionProblems.concat(advice) };
     process.stdout.write(argv.includes('--json') ? JSON.stringify(result, null, 2) + '\n'
       : result.findings.map(f => f.where + ': ' + f.what).join('\n') + '\n');
     process.exitCode = 1;
@@ -3232,10 +3239,10 @@ function main() {
   if (fs.existsSync(scenarioPath)) {
     findings.push(...require('./check-scenario.js').checkAnchors(win, fs.readFileSync(scenarioPath, 'utf8'), spokenText));
   }
-  findings.push(...cycleAdvice);
   // Planning diagnostics inform the agent; runtime adapters validate actual execution inputs.
   // Fatal parse/address errors returned above are distinct from editorial completeness.
   findings = findings.map(f => ({ ...f, level: f.level === 'later' ? 'later' : 'warn' }));
+  findings.push(...cycleAdvice);
   const bad = findings.filter((f) => f.level === 'bad');
   const warn = findings.filter((f) => f.level === 'warn');
   const later = findings.filter((f) => f.level === 'later');

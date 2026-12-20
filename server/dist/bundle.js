@@ -101808,7 +101808,7 @@ var require_structure_contract = __commonJS({
           if (!known && (left.shotIds.length !== 1 || right.shotIds.length !== 1)) return [];
           const sameState = pair[0].shot?.location?.endStateId ?? pair[0].shot?.location?.stateId;
           if (sameState && pair[1].shot?.location?.stateId && sameState !== pair[1].shot.location.stateId) return [];
-          const lengths = pair.map((s2) => shotVideo4().moments.timing(s2, scenes.get(s2.scene), win.STORY?.language).seconds);
+          const lengths = pair.map((s2) => shotVideo4().moments.reviewTiming(s2, scenes.get(s2.scene), win.STORY?.language).seconds);
           if (!lengths.every((n) => n > 0)) return [{
             level: "warn",
             code: "shot_continuity_review",
@@ -103675,6 +103675,13 @@ var require_shot_moments = __commonJS({
       function timing3(card, scene, language) {
         return timingEvidence(card, scene, language).timing;
       }
+      function reviewTiming(card, scene, language) {
+        try {
+          return timing3(card, scene, language);
+        } catch (error2) {
+          return { seconds: null, frames: null, fps: scene?.videoDirection?.fps ?? 24, source: "unknown", edited: null, error: error2.message };
+        }
+      }
       function timingEvidence(card, scene, language) {
         const fps2 = scene?.videoDirection?.fps ?? 24;
         const range = card.timeline;
@@ -103934,7 +103941,11 @@ var require_shot_moments = __commonJS({
           issue2("moment_missing", "bind the ordered beats to moments on this shot.");
           return issues;
         }
-        const time3 = timing3(card, scene, language);
+        const time3 = reviewTiming(card, scene, language);
+        if (time3.error) {
+          issue2("shot_performance_invalid", time3.error);
+          return issues;
+        }
         if (!time3.seconds) issue2("shot_time_unknown", "stage the action or supply its lines before planning a take.", void 0, "warn");
         if (time3.frames > time3.fps * LIMIT3 || time3.edited > LIMIT3)
           issue2("shot_over_14s", "exceeds 14 seconds. Choose a natural cut after a complete thought or action.");
@@ -104051,7 +104062,7 @@ var require_shot_moments = __commonJS({
           const from = previous?.shot?.location, to = card.shot?.location;
           const samePlace = from?.id && to?.id ? from.id === to.id && (from.endStateId ?? from.stateId) === to.stateId : text6(scene.place) || text6(scene.locationId);
           if (previous && !supplied(previous) && !supplied(card) && !scene?.videoDirection?.stagedAction && (cut === "duration_cut" || cut === "setup_cut" && !text6(card.boundaryBefore.keepCutReason) && (sameCamera(previous, card, scene) || samePlace))) {
-            const left = timing3(previous, scene, language), right = timing3(card, scene, language);
+            const left = reviewTiming(previous, scene, language), right = reviewTiming(card, scene, language);
             if (!!left.seconds !== !!right.seconds) {
               const known = left.seconds ? previous : card, missing = left.seconds ? card : previous;
               found.push({
@@ -104112,6 +104123,7 @@ var require_shot_moments = __commonJS({
         measuredPortrait,
         performanceMoments,
         timing: timing3,
+        reviewTiming,
         timingEvidence,
         samplePositions,
         guides,
@@ -138866,7 +138878,16 @@ function compositionPreview(board, boardSha256, sceneNo, draft, timings, directo
     momentId: row.momentId
   }));
   const groups = cards.map((card, index) => {
-    const time3 = shotComposition().timing(card, scene, language);
+    const time3 = shotComposition().reviewTiming(card, scene, language);
+    if (time3.error && !findings.some((f3) => f3.shotId === card.id && f3.code === "shot_performance_invalid"))
+      findings.push({
+        code: "shot_performance_invalid",
+        level: "bad",
+        shotId: card.id ?? "new shot",
+        momentId: void 0,
+        message: time3.error,
+        scope: "shot"
+      });
     const sources2 = shotComposition().sourceIds(card);
     const sourceShotIds = sources2.length ? sources2 : card.id ? [card.id] : [];
     const sourceCards = sourceShotIds.map((id5) => stored.find((s2) => s2.id === id5)).filter((s2) => !!s2);
@@ -138882,7 +138903,7 @@ function compositionPreview(board, boardSha256, sceneNo, draft, timings, directo
       });
     }
     if (!current && !draft && index && shotComposition().sameCamera(cards[index - 1], card, scene)) {
-      const left = shotComposition().timing(cards[index - 1], scene, language);
+      const left = shotComposition().reviewTiming(cards[index - 1], scene, language);
       if (left.seconds && time3.seconds && left.seconds + time3.seconds <= 14)
         findings.push({
           code: "shot_merge_candidate",
@@ -138941,7 +138962,7 @@ function compositionPreview(board, boardSha256, sceneNo, draft, timings, directo
         message: "Choose a held camera or a continuous move before confirming this run."
       });
   }
-  const status = issues.some((f3) => f3.level === "bad") || findings.some((f3) => f3.code === "shot_composition_scope") ? "blocked" : !current || !groups.length || findings.some((f3) => ["shot_time_unknown", "shot_path_discontinuous", "shot_camera_required"].includes(f3.code ?? "")) ? "needs_direction" : "ready";
+  const status = findings.some((f3) => f3.level === "bad") ? "blocked" : !current || !groups.length || findings.some((f3) => ["shot_time_unknown", "shot_path_discontinuous", "shot_camera_required"].includes(f3.code ?? "")) ? "needs_direction" : "ready";
   const proposalId = status === "ready" ? createHash11("sha256").update(JSON.stringify(
     [2, boardSha256, sceneNo, groups, cards]
   )).digest("hex") : null;
@@ -154448,6 +154469,7 @@ function assertSceneMembers(context2, plan2) {
     const boardFile2 = path34.join(parent, "storyboard/scenes.js");
     const { evaluateWindowScript: evaluateWindowScript2 } = load16("../../skills/_shared/scenes-vm.js");
     const original = evaluateWindowScript2(fs19.readFileSync(boardFile2, "utf8"), { filename: boardFile2 });
+    requireCycleHandoff(parent, original);
     if (shotComposition().composed(original) || shotComposition().composed(context2.board)) {
       for (const id5 of plan2.shotIds ?? []) {
         checkShotRun(original, plan2.sceneNo, id5, sceneVideoTiming(original, parent));
@@ -156291,6 +156313,7 @@ function approveVideo(raw) {
     if (storedId !== id5 || plan2.episode !== episode || hash4(storedBody) !== id5)
       throw new Error("video_plan_stale: the stored scene plan differs from its approved inputs");
     const context2 = approvedContext(plan2);
+    requireCycleHandoff(episode, context2.storedBoard);
     if (!plan2.speechRoute || hash4(plan2.speechRoute) !== hash4(context2.speechRoute) || plan2.tool !== sceneVideoTool(context2.selection, context2.speechRoute.operation))
       throw new Error("video_plan_stale: the stored operation conflicts with the scene speakers");
     const changedSceneInput = plan2.sceneNo !== void 0 && Object.entries(plan2.inputs).some(([file3, digest8]) => !fs19.existsSync(file3) || createHash33("sha256").update(fs19.readFileSync(file3)).digest("hex") !== digest8);
@@ -156667,6 +156690,8 @@ async function executeVideo(raw, dispatch2) {
     }
     const approval = requirePlanApproval(plan2);
     const existing = state.jobs[plan2.requestId];
+    if (!existing || plan2.higgsfieldQuote && existing.status === "reserved" && !existing.providerId)
+      requireCycleHandoff(episode);
     if (existing) {
       if (existing.planId !== id5) throw new Error("request_id_conflict: same request ID has a different plan");
       if (existing.status === "completed") return { result: existing.result, providerId: existing.providerId };
@@ -157459,6 +157484,8 @@ async function videoStatus(raw) {
       if (checks.some((check3) => check3.mediaSha256 === selected.sha256 && (check3.insertions || check3.deletions || check3.substitutions)))
         throw new Error("scene_dialogue_mismatch: replay the take and correct the observed transcript or select a different take.");
       (state2.selectedTakes ??= {})[takeKey(selected.sceneNo, candidate2.part)] = selected;
+      if (state2.jobs[requestId3]?.tool === "google_flow_video")
+        requireCycleHandoff(episode, board, () => selectedFlowDurations(state2));
     });
     return { selected };
   }
@@ -158027,7 +158054,7 @@ function authoringStatus(episode, state, board) {
     tracked: state.authoring !== void 0
   };
 }
-function episodePerformance(dir, board) {
+function episodePerformance(dir, board, flowTakes) {
   const file3 = path35.join(dir, "scenario.md");
   const { state } = readState(path35.dirname(dir));
   if (!fs20.existsSync(file3)) return { archived: !state.authoring };
@@ -158041,7 +158068,8 @@ function episodePerformance(dir, board) {
     pacing: shared3("../../skills/storyboard/references/story-pacing.js").pacingReport(source3, {
       dir,
       board,
-      reading: reading?.pacingRead
+      reading: reading?.pacingRead,
+      flowTakes
     }),
     knowledge: shared3("../../skills/storyboard/references/story-knowledge.js").knowledgeReport(source3, {
       directory: dir,
@@ -158057,10 +158085,45 @@ function authoringGuard(episode, board) {
   const { state, hash: hash12 } = readState(episode);
   const status = authoringStatus(episode, state, board);
   const files3 = { [stateFile(episode)]: hash12 };
-  if (status.tracked) for (const [name2, value2] of Object.entries(status.documentHashes)) files3[path35.join(episode, "storyboard", name2)] = value2;
+  if (status.tracked || "story-cycles.json" in status.documentHashes)
+    for (const [name2, value2] of Object.entries(status.documentHashes)) files3[path35.join(episode, "storyboard", name2)] = value2;
   return { status, files: files3 };
 }
+function selectedFlowDurations(state) {
+  const durations = /* @__PURE__ */ new Map();
+  for (const pin of Object.values(state.selectedTakes ?? {})) {
+    const job = state.jobs[pin.requestId];
+    if (job?.tool !== "google_flow_video" || job.planId !== pin.planId || pin.shotIds.length !== 1) continue;
+    const duration5 = job.result?.duration;
+    if (!duration5 || !Number.isFinite(duration5) || duration5 < 0)
+      throw Error("cycle_unknown_time: check the selected Flow clip for " + pin.shotIds[0]);
+    durations.set(pin.shotIds[0], duration5);
+  }
+  return durations;
+}
+function requireTiming(findings) {
+  const priority = (f3) => Number(f3.code === "pacing_required" || f3.code === "cycle_overrun");
+  const errors = findings.filter((f3) => f3.level === "bad").sort((a, b) => priority(b) - priority(a));
+  if (errors.length) throw Error(errors.slice(0, 6).map((f3) => f3.code + " " + f3.where + " " + f3.what).join(" / "));
+}
+function requireCycleHandoff(episode, board, requested) {
+  const dir = path35.join(episode, "storyboard");
+  const timing3 = shared3("../../skills/storyboard/references/story-pacing.js");
+  if (!timing3.cyclePolicy(dir)) return;
+  const current = board ?? boardSource2(episode).board;
+  const { status, files: files3 } = authoringGuard(episode, current);
+  const flowTakes = requested?.();
+  const cycles = shared3("../../skills/storyboard/references/story-cycles.js").readCycles(dir, current, void 0, flowTakes);
+  const { pacing } = episodePerformance(dir, current, flowTakes);
+  if (!pacing) throw Error("pacing_required: supply a complete fantasy pacing plan in scenario.md");
+  if (cycles.sha256 !== status.documentHashes["story-cycles.json"]) throw Error("head_moved: reread the cycle plan");
+  requireTiming([...cycles.findings, ...pacing.findings]);
+  if (status.stage !== "prompts" || pacing.status !== "reviewed")
+    throw Error("cycle_review_required: complete the current story and storyboard pacing reads before production");
+  return files3;
+}
 function requirePromptHandoff(episode, board) {
+  requireCycleHandoff(episode, board);
   const { state } = readState(episode);
   const status = authoringStatus(episode, state, board ?? (state.authoring ? boardSource2(episode).board : {}));
   if (status.tracked && status.stage !== "prompts")
@@ -158139,9 +158202,20 @@ function manageWorkflow(raw) {
             reading: input2.decisionRead?.knowledge,
             required: true
           });
-          const problems = [...knowledge?.findings ?? [], ...report?.findings ?? []].filter((f3) => f3.level === "bad");
-          if (problems?.length) throw Error(problems.slice(0, 6).map((f3) => f3.code + " " + f3.where + " " + f3.what).join(" / "));
+          requireTiming([...report?.findings ?? [], ...knowledge?.findings ?? []]);
         };
+        if ("story-cycles.json" in status.documentHashes) {
+          if (name2 === "storyboard") {
+            const cycles = shared3("../../skills/storyboard/references/story-cycles.js").readCycles(dir, board);
+            requireTiming(cycles.findings);
+            if (cycles.sha256 !== status.documentHashes["story-cycles.json"]) throw Error("head_moved: reread the cycle plan");
+          }
+          if (saved[name2] === revision2 && !input2.decisionRead) {
+            const { pacing } = episodePerformance(dir, name2 === "storyboard" ? board : void 0);
+            requireTiming(pacing?.findings ?? []);
+            if (pacing?.status !== "reviewed") throw Error("pacing_read: provide a fresh pacing read");
+          }
+        }
         if (name2 === "story" && (saved.story !== revision2 || input2.decisionRead)) {
           if (synopsis.findings.length) throw Error(synopsis.findings.map((f3) => f3.code + ": " + f3.what).join(" / "));
           if (!status.documentHashes["story-stages.json"]) throw Error("story_stages_required: save the five story properties before completing the story");
@@ -161370,6 +161444,7 @@ function applyStoryboard(args, opts = {}) {
   const { changedPromptScenes } = loadFromHere2(join21(PLUGIN_ROOT, "skills/_shared/episode-authoring/prompt.js"));
   const promptScenes = changedPromptScenes(win, next);
   if (promptScenes.length) {
+    requireCycleHandoff(episode, next);
     const videoChanges = changedPromptScenes(win, next, true);
     for (const scene of next.STRUCTURE?.scenes ?? []) {
       if (!videoChanges.includes(scene.no)) continue;
@@ -164285,7 +164360,7 @@ function checkScenario(args, checkFile = CHECK_SCENARIO_FILE) {
     const source3 = readFileSync46(args.path, "utf8");
     const pacing = loadFromHere2(join21(REFERENCES_DIR, "story-pacing.js")).pacingReport(
       source3,
-      { board: board?.SCENES?.length ? board : void 0, measurement: args.pacingTiming, reading: args.pacingTiming.pacingRead }
+      { dir: dirname12(args.path), board: board?.SCENES?.length ? board : void 0, measurement: args.pacingTiming, reading: args.pacingTiming.pacingRead }
     );
     if (!pacing) throw new Error("pacing_measurement: expected one scenario with a pacing plan");
     const knowledge = loadFromHere2(join21(REFERENCES_DIR, "story-knowledge.js")).knowledgeReport(
@@ -164927,6 +165002,7 @@ function writePrompts(input2) {
   const snapshotFile = join22(dirname13(dir), ".work/model-settings.json");
   const snapshot2 = bytesAt(snapshotFile);
   const { status, files: files3 } = authoringGuard(dirname13(dir), win);
+  requireCycleHandoff(dirname13(dir), win);
   if (status.tracked && status.stage !== "prompts") throw new Error("authoring_out_of_order: complete the directed storyboard before writing prompts");
   if (input2.expectedBoardRevision !== status.boardRevision) throw new Error("head_moved: reread the directed storyboard");
   const reviewBoard = {
@@ -171037,6 +171113,21 @@ function checkStagedImages(card, board, files3, items, input2, aspect3, failures
   if (!reviewed || [...failures].some((code2) => code2.startsWith("staged_"))) return;
   return reviewed;
 }
+function flowDurations(episode, state, requests) {
+  const routing = localSources(episode).optional(path42.join(episode, ".work/video-routing/state.json"));
+  const selected = new Map(Object.values(routing?.selectedTakes ?? {}).flatMap((pin) => pin.shotIds.map((id5) => [id5, pin.requestId])));
+  const durations = routing ? selectedFlowDurations(routing) : /* @__PURE__ */ new Map();
+  for (const job of Object.values(state.jobs)) {
+    if (job.episode !== episode || !active(job) && job.phase !== "completed") continue;
+    const ids2 = job.attempt?.shotIds;
+    if (ids2?.length !== 1) continue;
+    const id5 = ids2[0];
+    if (selected.has(id5) && selected.get(id5) !== job.requestId) continue;
+    durations.set(id5, job.output?.duration ?? job.source.seconds);
+  }
+  for (const [id5, seconds2] of requests) durations.set(id5, seconds2);
+  return durations;
+}
 function manifest(input2, binding, state, replay, skipEligibility = !!replay, previousAssets = !!replay) {
   const legacy = replay === "legacy";
   const { episode, sceneNo, part, mode, resolution: resolution3, seconds: seconds2 } = input2;
@@ -171272,6 +171363,11 @@ function manifest(input2, binding, state, replay, skipEligibility = !!replay, pr
   const evidenceGuard = {};
   if (!skipEligibility) {
     evidenceGuard[path42.join(files3.directory, "scenes.js")] = loaded.sha256;
+    try {
+      Object.assign(evidenceGuard, requireCycleHandoff(episode, win, () => flowDurations(episode, state, new Map(first.shotIds.map((id5) => [id5, seconds2])))));
+    } catch (error2) {
+      failures.add("cycle_review: " + error2.message);
+    }
     const assets = assetCoverage(win, files3.directory, report.units.flatMap((unit2) => unit2.shotIds));
     for (const row of assets.reports) for (const issue2 of row.issues) failures.add("asset_coverage_required: " + row.id + " " + issue2);
     Object.assign(evidenceGuard, assets.evidence);
@@ -171385,6 +171481,7 @@ async function runBatch(input2, drive, root, file3) {
     const state = files3.optional(file3);
     check2(state?.binding, "binding_required");
     const seen = /* @__PURE__ */ new Set();
+    const requests = /* @__PURE__ */ new Map();
     for (const entry3 of entries2) {
       const prior = state.jobs[entry3.requestId];
       const recover2 = !!prior && (active(prior) || prior.phase === "completed");
@@ -171397,7 +171494,9 @@ async function runBatch(input2, drive, root, file3) {
       seen.add(key);
       seen.add(entry3.requestId);
       check2(!prior || prior.episode === episode && prior.manifest === entry3.manifest, "request_conflict");
+      if (!recover2) for (const id5 of plan2.shotIds) requests.set(id5, entry3.seconds);
     }
+    if (requests.size) requireCycleHandoff(episode, void 0, () => flowDurations(episode, state, requests));
     const until = Date.now() + input2.waitSeconds * 1e3;
     const completed = [];
     const step = (action2, args) => flowSession({ action: action2, episode, spaceId, ...args }, drive);
@@ -171552,7 +171651,7 @@ async function flowSession(raw, drive = runEgo) {
         const plan4 = input2.sheets ? sheetPlan(files3, state) : manifest(input2, binding, state);
         check2(plan4.manifest === input2.manifest, "manifest_changed");
         if (!input2.sheets) {
-          const missing = plan4.blockers.filter((b) => b === "camera_review_required" || b === "no_video" || b.startsWith("character_") || b.startsWith("staged_") || b.startsWith("asset_coverage_required:"));
+          const missing = plan4.blockers.filter((b) => b === "camera_review_required" || b === "no_video" || b.startsWith("cycle_review:") || b.startsWith("asset_coverage_required:") || b.startsWith("character_") || b.startsWith("staged_"));
           check2(!missing.length, "blocked: " + missing.join(", "));
           checkEvidenceGuard(plan4.evidenceGuard);
         }

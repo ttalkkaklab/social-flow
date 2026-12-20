@@ -21,6 +21,7 @@ export const shotComposition = () => reference('../../skills/storyboard/referenc
   LIMIT:number;
   composed(board:unknown):boolean;
   timing(card:Shot,scene?:Scene,language?:string):Time;
+  reviewTiming(card:Shot,scene?:Scene,language?:string):Time & {error?:string};
   samplePositions(card:Shot,frames:number|null):Map<number,number>;
   sceneIssues(scene:Scene,cards:Shot[],language?:string,complete?:boolean,timings?:RouteTimings):Issue[];
   keys(card:Shot):string[];
@@ -534,7 +535,10 @@ export function compositionPreview(board: Board, boardSha256: string, sceneNo: n
   const findings = issues.map(row => ({code:row.code, level:row.level, message:row.what,
     scope:row.where === 'scene ' + sceneNo ? 'scene' : 'shot', shotId:row.where, momentId:row.momentId}));
   const groups = cards.map((card,index) => {
-    const time = shotComposition().timing(card,scene,language);
+    const time = shotComposition().reviewTiming(card,scene,language);
+    if (time.error && !findings.some(f=>f.shotId===card.id && f.code==='shot_performance_invalid'))
+      findings.push({code:'shot_performance_invalid',level:'bad',shotId:card.id ?? 'new shot',momentId:undefined,
+        message:time.error,scope:'shot'});
     const sources = shotComposition().sourceIds(card);
     const sourceShotIds = sources.length ? sources : card.id ? [card.id] : [];
     const sourceCards = sourceShotIds.map(id => stored.find(s => s.id === id)).filter((s):s is Shot => !!s);
@@ -544,7 +548,7 @@ export function compositionPreview(board: Board, boardSha256: string, sceneNo: n
         message:'Restage these camera positions as one run before merging the shots.',scope:'join'});
     }
     if (!current && !draft && index && shotComposition().sameCamera(cards[index-1],card,scene)) {
-      const left = shotComposition().timing(cards[index-1],scene,language);
+      const left = shotComposition().reviewTiming(cards[index-1],scene,language);
       if (left.seconds && time.seconds && left.seconds + time.seconds <= 14)
         findings.push({code:'shot_merge_candidate',level:'warn',shotId:card.id!,momentId:undefined,scope:'join',
           message:'Review this join with ' + cards[index-1].id + '. Keep any intentional cut.'});
@@ -569,7 +573,7 @@ export function compositionPreview(board: Board, boardSha256: string, sceneNo: n
       findings.push({code:'shot_camera_required',level:'warn',scope:'shot',shotId:card.id ?? 'new shot',momentId:undefined,
         message:'Choose a held camera or a continuous move before confirming this run.'});
   }
-  const status = issues.some(f => f.level === 'bad') || findings.some(f => f.code === 'shot_composition_scope') ? 'blocked' : !current || !groups.length ||
+  const status = findings.some(f => f.level === 'bad') ? 'blocked' : !current || !groups.length ||
     findings.some(f => ['shot_time_unknown','shot_path_discontinuous','shot_camera_required'].includes(f.code ?? '')) ? 'needs_direction' : 'ready';
   const proposalId = status === 'ready' ? createHash('sha256').update(JSON.stringify(
     [2,boardSha256,sceneNo,groups,cards])).digest('hex') : null;

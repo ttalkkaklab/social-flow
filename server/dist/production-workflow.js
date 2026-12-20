@@ -121,7 +121,7 @@ function authoringStatus(episode, state, board) {
         documentHashes: documentHashes, tracked: state.authoring !== undefined };
 }
 /** Use a reader's exceptions only on the exact script or board they reviewed. */
-export function episodePerformance(dir, board) {
+export function episodePerformance(dir, board, flowTakes) {
     const file = path.join(dir, 'scenario.md');
     const { state } = readState(path.dirname(dir));
     if (!fs.existsSync(file))
@@ -134,7 +134,7 @@ export function episodePerformance(dir, board) {
     return {
         archived: !state.authoring || !!status.validatedRevisions.story,
         pacing: shared('../../skills/storyboard/references/story-pacing.js').pacingReport(source, {
-            dir, board, reading: reading?.pacingRead,
+            dir, board, reading: reading?.pacingRead, flowTakes,
         }),
         knowledge: shared('../../skills/storyboard/references/story-knowledge.js').knowledgeReport(source, {
             directory: dir, board, reading: reading?.knowledge,
@@ -148,12 +148,53 @@ export function authoringGuard(episode, board) {
     const { state, hash } = readState(episode);
     const status = authoringStatus(episode, state, board);
     const files = { [stateFile(episode)]: hash };
-    if (status.tracked)
+    if (status.tracked || 'story-cycles.json' in status.documentHashes)
         for (const [name, value] of Object.entries(status.documentHashes))
             files[path.join(episode, 'storyboard', name)] = value;
     return { status, files };
 }
+export function selectedFlowDurations(state) {
+    const durations = new Map();
+    for (const pin of Object.values(state.selectedTakes ?? {})) {
+        const job = state.jobs[pin.requestId];
+        if (job?.tool !== 'google_flow_video' || job.planId !== pin.planId || pin.shotIds.length !== 1)
+            continue;
+        const duration = job.result?.duration;
+        if (!duration || !Number.isFinite(duration) || duration < 0)
+            throw Error('cycle_unknown_time: check the selected Flow clip for ' + pin.shotIds[0]);
+        durations.set(pin.shotIds[0], duration);
+    }
+    return durations;
+}
+function requireTiming(findings) {
+    const priority = (f) => Number(f.code === 'pacing_required' || f.code === 'cycle_overrun');
+    const errors = findings.filter(f => f.level === 'bad').sort((a, b) => priority(b) - priority(a));
+    if (errors.length)
+        throw Error(errors.slice(0, 6).map(f => f.code + ' ' + f.where + ' ' + f.what).join(' / '));
+}
+/** Check the current episode, including untracked production copies, before new work.
+ * Return the exact documents to guard during Flow's asynchronous editor operations. */
+export function requireCycleHandoff(episode, board, requested) {
+    const dir = path.join(episode, 'storyboard');
+    const timing = shared('../../skills/storyboard/references/story-pacing.js');
+    if (!timing.cyclePolicy(dir))
+        return;
+    const current = board ?? boardSource(episode).board;
+    const { status, files } = authoringGuard(episode, current);
+    const flowTakes = requested?.();
+    const cycles = shared('../../skills/storyboard/references/story-cycles.js').readCycles(dir, current, undefined, flowTakes);
+    const { pacing } = episodePerformance(dir, current, flowTakes);
+    if (!pacing)
+        throw Error('pacing_required: supply a complete fantasy pacing plan in scenario.md');
+    if (cycles.sha256 !== status.documentHashes['story-cycles.json'])
+        throw Error('head_moved: reread the cycle plan');
+    requireTiming([...cycles.findings, ...pacing.findings]);
+    if (status.stage !== 'prompts' || pacing.status !== 'reviewed')
+        throw Error('cycle_review_required: complete the current story and storyboard pacing reads before production');
+    return files;
+}
 export function requirePromptHandoff(episode, board) {
+    requireCycleHandoff(episode, board);
     const { state } = readState(episode);
     const status = authoringStatus(episode, state, board ?? (state.authoring ? boardSource(episode).board : {}));
     if (status.tracked && status.stage !== 'prompts')
@@ -239,10 +280,23 @@ export function manageWorkflow(raw) {
                     const knowledge = shared('../../skills/storyboard/references/story-knowledge.js').knowledgeReport(scenario, {
                         directory: dir, board: name === 'storyboard' ? board : undefined, reading: input.decisionRead?.knowledge, required: true,
                     });
-                    const problems = [...(knowledge?.findings ?? []), ...(report?.findings ?? [])].filter(f => f.level === 'bad');
-                    if (problems?.length)
-                        throw Error(problems.slice(0, 6).map((f) => f.code + ' ' + f.where + ' ' + f.what).join(' / '));
+                    requireTiming([...(report?.findings ?? []), ...(knowledge?.findings ?? [])]);
                 };
+                if ('story-cycles.json' in status.documentHashes) {
+                    if (name === 'storyboard') {
+                        const cycles = shared('../../skills/storyboard/references/story-cycles.js').readCycles(dir, board);
+                        requireTiming(cycles.findings);
+                        if (cycles.sha256 !== status.documentHashes['story-cycles.json'])
+                            throw Error('head_moved: reread the cycle plan');
+                    }
+                    // Reopening a previously accepted, unpaced episode must still check the policy.
+                    if (saved[name] === revision && !input.decisionRead) {
+                        const { pacing } = episodePerformance(dir, name === 'storyboard' ? board : undefined);
+                        requireTiming(pacing?.findings ?? []);
+                        if (pacing?.status !== 'reviewed')
+                            throw Error('pacing_read: provide a fresh pacing read');
+                    }
+                }
                 if (name === 'story' && (saved.story !== revision || input.decisionRead)) {
                     if (synopsis.findings.length)
                         throw Error(synopsis.findings.map((f) => f.code + ': ' + f.what).join(' / '));

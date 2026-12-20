@@ -2,6 +2,8 @@
 
 // Author-only analysis. No pacing notes belong in the performance, a cold read or a render.
 const {createHash} = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
 const {readContract,scenarioPrerequisites} = require('./scenario-v2.js');
 const {orderedPerformance,performedMoments,storyPerformance,evidenceEnd,matchesEventQuote} = require('./story-performance.js');
 const {estimateSpeech} = require('../../_shared/scene-acting.js');
@@ -9,6 +11,16 @@ const {playbackEntries} = require('./shot-direction.js');
 const {timing} = require('./shot-moments.js');
 
 const limits = {short_comedy:10,short_drama:15,fast_serial_drama:30,fantasy:30,mystery:30,romance:40,emotional_drama:60};
+// The project path, including production copies under an episode, owns the
+// policy. Neither a missing scenario nor an editable genre can switch it off.
+function cyclePolicy(directory) {
+  if (!directory) return;
+  const dir = path.resolve(directory);
+  const canonical = fs.existsSync(dir) ? fs.realpathSync.native(dir) : dir;
+  const scoped = /(?:^|[/\\])data[/\\]isekai-minimap[/\\]episodes[/\\][^/\\]+(?:[/\\]|$)/i;
+  if (scoped.test(canonical) || scoped.test(dir))
+    return {profile:'fantasy',minimum:30,maximum:80};
+}
 const levels = ['micro','cycle','major'];
 const text = s => typeof s === 'string' && !!s.trim();
 const normalized = s => String(s ?? '').normalize('NFKC').toLowerCase().replace(/[\p{P}\p{Z}\s]/gu,'');
@@ -54,32 +66,47 @@ function collect(data, plan, issue) {
 // Use the same action passages and multi-shot speech spans as the promise review.
 // Between landmarks in a continuous shot, apportion its run by rehearsal weights.
 // This is an estimate. A measured edit supplies explicit event endpoints instead.
-function boardClock(data, board, groups, byKey, issue, measured = false, dir, views) {
-  const {events} = scenarioPrerequisites(data.beats);
-  const coverage = require('./scenario-continuity.js').promiseShots(board,[...byKey.keys()],events);
-  const owners = new Map(), scenes = new Map((board.STRUCTURE?.scenes || []).map(s=>[s.no,s]));
+function storyEntries(board,includeBranding=false) {
   const cards = playbackEntries(board.SCENES || []).filter(row=>!row.unscheduled);
+  if (includeBranding) return cards.filter(row=>row.s.type!=='outro');
   const outside = ({s}) => ['outro','branding'].includes(s.type) || ['cta','branding'].includes(s.beat);
   while (cards.length && outside(cards.at(-1))) cards.pop();
   while (cards.length && cards[0].s.type === 'branding') cards.shift();
+  return cards;
+}
+
+function shotClocks(board, cards, issue, measured) {
+  const scenes = new Map((board.STRUCTURE?.scenes || []).map(s=>[s.no,s]));
   const clocks = [];
   for (const {s} of cards) {
     let clock = {};
     if (!measured) {
       try { clock = timing(s,scenes.get(s.scene),board.STORY?.language); }
-      catch { issue('unknown_time',s.id,'Repair the shot performance clock.'); }
+      catch {
+        // Keep the authored range visible for repair, without certifying the performance.
+        if (positive(s.duration)) clock.seconds = s.duration;
+        issue('performance',s.id,'Repair the shot performance clock.');
+      }
     }
     const seconds = clock.seconds;
-    if (s.id && owners.has(s.id)) issue('placement',s.id,'Ambiguous shot ID in playback.');
-    if (s.id) owners.set(s.id,clocks.length);
     clocks.push({s,seconds:positive(seconds) ? seconds : 0,groups:[]});
+  }
+  return clocks;
+}
+
+function boardClock(data, board, groups, byKey, issue, measured = false, dir, views,flowTakes) {
+  const {events} = scenarioPrerequisites(data.beats);
+  const coverage = require('./scenario-continuity.js').promiseShots(board,[...byKey.keys()],events);
+  const owners = new Map();
+  const needsOffsets = measured && [...coverage.values()].some(row=>row.editedSpeech || row.editedAction);
+  const clocks = shotClocks(board,storyEntries(board),measured ? ()=>{} : issue,measured && !needsOffsets);
+  for (const [index,{s}] of clocks.entries()) {
+    if (s.id && owners.has(s.id)) issue('placement',s.id,'Ambiguous shot ID in playback.');
+    if (s.id) owners.set(s.id,index);
   }
   // A pacing estimate can allocate an untimed gesture within the remaining
   // shot. A blind read or a knowledge check needs proof the cue survived.
-  const retained = new Set();
-  if ([...coverage.values()].some(row=>row.editedSpeech || row.editedAction))
-    for (const row of storyPerformance(board,{audienceOnly:true,estimateUntimedActions:true}))
-      if (row.quote) retained.add(row.shot+':'+row.event);
+  const edits = [];
   let last = -1;
   for (const group of groups) {
     let end = -1;
@@ -91,10 +118,7 @@ function boardClock(data, board, groups, byKey, issue, measured = false, dir, vi
         issue('placement',key,'Locate the actual action or spoken words in playback order.');
         continue;
       }
-      if (row.editedSpeech?.some(ref=>!retained.has(ref.shot+':'+ref.event)))
-        issue('trim',key,'Check the full line across the cut. The audience cannot hear every part of the cited sentence.');
-      if (row.editedAction && !retained.has(row.editedAction.shot+':'+row.editedAction.event))
-        issue('trim',key,'The edited shot omits the action that contains this passage.');
+      if (row.editedSpeech || row.editedAction) edits.push({key,row});
       byKey.get(key).passage = row.passages.join(' ');
       ids.forEach(id=>shotIds.add(id));
       end = Math.max(end,owners.get(ids.at(-1)));
@@ -120,8 +144,55 @@ function boardClock(data, board, groups, byKey, issue, measured = false, dir, vi
       group.stageEnd = ends.every(positive) ? Math.max(...ends) : staged[index].end;
     }
   }
+  // A measured endpoint supersedes rehearsal timing. Source offsets are still
+  // needed to locate a staged cue inside the retained interval of a shared take.
+  if (!measured || needsOffsets) resolvePlayback(board,clocks,dir,measured ? ()=>{} : issue,flowTakes);
+  if (edits.length) {
+    // The cut uses source time, while performed moments start at zero on each card.
+    const local = {...board,SCENES:board.SCENES.map(s=>{
+      const offset = clocks[owners.get(s.id)]?.sourceStart;
+      return offset && s.edit?.out!=null ? {...s,edit:{...s.edit,in:Math.max(0,(s.edit.in??0)-offset),out:s.edit.out-offset}} : s;
+    })};
+    const retained = new Set(storyPerformance(local,{audienceOnly:true,estimateUntimedActions:true})
+      .filter(row=>row.quote).map(row=>row.shot+':'+row.event));
+    for (const {key,row} of edits) {
+      if (row.editedSpeech?.some(ref=>!retained.has(ref.shot+':'+ref.event)))
+        issue('trim',key,'Check the full line across the cut. The audience cannot hear every part of the cited sentence.');
+      if (row.editedAction && !retained.has(row.editedAction.shot+':'+row.editedAction.event))
+        issue('trim',key,'The edited shot omits the action that contains this passage.');
+    }
+  }
   if (measured) return clocks.map(c=>c.s.id);
+  let time = 0;
+  for (const clock of clocks) {
+    const {s} = clock, start = s.edit?.out!=null ? (s.edit.in ?? 0)-(clock.sourceStart ?? 0) : s.edit?.in ?? 0;
+    if (!positive(clock.edited)) continue;
+    const weight = clock.groups.reduce((sum,g)=>sum+g.seconds,0);
+    let used = 0;
+    for (const group of clock.groups) {
+      used += group.seconds;
+      const end = group.stageEnd;
+      if (positive(end)) {
+        if (end <= start || end > start+clock.edited+1e-6)
+          issue('trim',group.keys[0],'A performed change falls outside playback. Place it in the retained interval.');
+        group.end = time + end-start;
+      } else group.end = time + clock.edited*(weight ? used/weight : 1);
+    }
+    time += clock.edited;
+    views?.push({view:s.id,end:time});
+  }
+  if (groups.some((g,i)=>g.end<=0 || (i && g.end<=groups[i-1].end)))
+    issue('order','playback','Reconcile staged and estimated moments in playback order.');
+  return time;
+}
+
+function resolvePlayback(board,clocks,dir,issue,flowTakes) {
+  const scenes = new Map((board.STRUCTURE?.scenes || []).map(s=>[s.no,s]));
   const sceneUnits = new Map();
+  if (board.STORY?.shotVideoVersion) for (const c of clocks) {
+    if (!positive(c.seconds) && c.groups.length && c.groups.every(g=>positive(g.seconds)))
+      c.seconds = c.groups.reduce((total,g)=>total+g.seconds,0);
+  }
   // A scene or generation part may own the only authored duration. Divide its
   // time among unstaged shots by rehearsal weight, and apply trims afterwards.
   if (!board.STORY?.shotVideoVersion) for (const scene of scenes.values()) {
@@ -146,33 +217,27 @@ function boardClock(data, board, groups, byKey, issue, measured = false, dir, vi
       else free.forEach((c,j)=>{ c.seconds = left*weights[j]/sum; });
     }
   }
-  applyClipGrids(board,clocks,dir,issue,sceneUnits);
-  let time = 0;
+  applyClipGrids(board,clocks,dir,issue,sceneUnits,flowTakes);
+  const previousEnd = new Map();
   for (const clock of clocks) {
     const {s} = clock, start = s.edit?.in ?? 0;
-    clock.seconds = (s.edit?.out ?? clock.seconds) - start;
-    if (!positive(clock.seconds) || !Number.isFinite(start) || start < 0 ||
-        (s.edit?.out != null && !positive(s.edit.out))) {
+    const end = s.edit?.out ?? clock.rendered ?? clock.seconds;
+    const shared = clock.unit?.length>1 && s.edit?.out!=null;
+    const limit = shared ? clock.sourceSeconds : clock.rendered;
+    if (!positive(clock.seconds) || !Number.isFinite(start) || start < 0 || !positive(end) || end <= start ||
+        (limit!=null && end>limit+1e-6) || (shared && start<(previousEnd.get(clock.unit) ?? 0)-1e-6)) {
       issue('unknown_time',s.id,'Resolve this playback duration before verifying pacing.');
       continue;
     }
-    const weight = clock.groups.reduce((sum,g)=>sum+g.seconds,0);
-    let used = 0;
-    for (const group of clock.groups) {
-      used += group.seconds;
-      const end = group.stageEnd;
-      if (positive(end)) {
-        if (end <= start || end > start+clock.seconds+1e-6)
-          issue('trim',group.keys[0],'A performed change falls outside playback. Place it in the retained interval.');
-        group.end = time + end-start;
-      } else group.end = time + clock.seconds*(weight ? used/weight : 1);
-    }
-    time += clock.seconds;
-    views?.push({view:s.id,end:time});
+    if (shared) previousEnd.set(clock.unit,end);
+    clock.edited = end-start;
   }
-  if (groups.some((g,i)=>g.end<=0 || (i && g.end<=groups[i-1].end)))
-    issue('order','playback','Reconcile staged and estimated moments in playback order.');
-  return time;
+}
+
+function cycleClocks(board,dir,issue,flowTakes) {
+  const clocks = shotClocks(board,storyEntries(board,true),issue,false);
+  resolvePlayback(board,clocks,dir,issue,flowTakes);
+  return clocks;
 }
 
 function matchesEvent(e,event) {
@@ -183,7 +248,6 @@ function matchesEvent(e,event) {
 // incurs one minimum. Explicit in/out points are applied after this step.
 function playbackSettings(dir) {
   if (!dir) return {};
-  const fs = require('node:fs'), path = require('node:path');
   const read = name => {
     const file = path.resolve(dir,'../.work',name);
     return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file,'utf8')) : {};
@@ -191,22 +255,48 @@ function playbackSettings(dir) {
   return {video:read('model-settings.json').config?.models?.video,groups:read('video-routing/state.json').shotGroups};
 }
 
-function applyClipGrids(board,clocks,dir,issue,sceneUnits) {
+function applyClipGrids(board,clocks,dir,issue,sceneUnits,flowTakes) {
   const video = require('./shot-video.js');
   const {resolveVideoChoice} = require('./production-mode.js');
   const {adapters} = require('../../_shared/video-catalog.json');
   const {suppliedFootage} = require('./render-routing.js');
   const production = board.PRODUCTION || {}, settings = playbackSettings(dir);
   const snapshot = settings.video || board.REVIEW_VIDEO_SNAPSHOT || production.modelSettings?.models?.video;
+  const pairs = new Map();
+  const grouping = require('./shot-groups.js');
+  for (const scene of board.STRUCTURE?.scenes || []) {
+    const record = settings.groups?.[scene.no];
+    if (!record) continue;
+    try {
+      for (const group of grouping.units(board,scene.no,record)) {
+        if (group.shotIds.length !== 2) continue;
+        // Recheck the boundary and creative basis before charging one minimum.
+        grouping.view(board,scene.no,group.key,record);
+        for (const id of group.shotIds) pairs.set(id,group);
+      }
+    } catch {
+      issue('group_stale',scene.no,'Refresh the camera groups before relying on their durations.','warn');
+    }
+  }
   const seen = new Set();
   for (const row of clocks) {
     const card = row.s;
     const scene = board.STRUCTURE?.scenes?.find(s=>s.no===card.scene);
-    if (seen.has(card) || !video.isGeneratedShot(scene,card) || suppliedFootage(card)) continue;
-    const pair = settings.groups?.[card.scene]?.groups?.find(g=>g.shotIds.includes(card.id));
+    if (seen.has(card)) continue;
+    if (!video.isGeneratedShot(scene,card) || suppliedFootage(card)) {
+      if (positive(row.seconds)) row.rendered = row.seconds;
+      continue;
+    }
+    const pair = pairs.get(card.id);
     const part = sceneUnits.get(row);
     const unit = part?.members ?? (pair ? clocks.filter(c=>pair.shotIds.includes(c.s.id)) : [row]);
     unit.forEach(c=>seen.add(c.s));
+    const flowSeconds = unit.length===1 && flowTakes?.get(card.id);
+    if (positive(flowSeconds)) {
+      row.rendered = flowSeconds;
+      row.gridKnown = true;
+      continue;
+    }
     let selection;
     try { selection = resolveVideoChoice(production,card,snapshot).selection; }
     catch {
@@ -214,20 +304,30 @@ function applyClipGrids(board,clocks,dir,issue,sceneUnits) {
       else {
         if (board.STORY?.shotVideoVersion)
           issue('model',card.id,'Model grid unavailable. Check estimated timing against the selected take.','warn');
-        continue;
+        selection = {};
       }
     }
-    const grid = adapters.find(a=>a.sceneRoute && a.engine===selection.engine)?.clipFrames?.[selection.model];
-    if (!grid || unit.some(c=>suppliedFootage(c.s) || !video.isGeneratedShot(scene,c.s))) continue;
-    if (board.STORY?.shotVideoVersion) for (const c of unit) {
-      if (!positive(c.seconds)) c.seconds = video.callSeconds(c.s,board.STORY?.language,scene);
-    }
+    const grid = selection.engine==='google-flow' ? {fps:24,min:72,max:360,step:24,offset:0} :
+      adapters.find(a=>a.sceneRoute && a.engine===selection.engine)?.clipFrames?.[selection.model];
+    if (unit.some(c=>suppliedFootage(c.s) || !video.isGeneratedShot(scene,c.s))) continue;
     if (unit.some(c=>!positive(c.seconds))) continue;
     const requested = unit.reduce((n,c)=>n+c.seconds,0);
     const budget = part?.dir?.h3Pacing?.seconds ?? part?.dir?.durationSeconds;
-    const rendered = video.takeSeconds(positive(budget) ? Math.max(budget,requested) : requested,grid);
-    if (rendered*grid.fps>grid.max+1e-6) issue('duration',card.id,'The generation unit exceeds the selected model limit.');
-    unit.at(-1).seconds += rendered-requested;
+    const total = positive(budget) ? Math.max(budget,requested) : requested;
+    // Older edits may store several independent files in one unplanned scene.
+    if (!grid && !positive(budget) && !pair) continue;
+    const rendered = video.takeSeconds(total,grid);
+    if (grid && rendered*grid.fps>grid.max+1e-6) issue('duration',card.id,'The generation unit exceeds the selected model limit.');
+    // A shared take has one tail. Only its last view can retain that tail.
+    let offset = 0;
+    for (const c of unit) {
+      c.unit = unit;
+      c.sourceStart = offset;
+      c.sourceSeconds = grid || positive(budget) ? rendered : undefined;
+      offset += c.seconds;
+      c.gridKnown = !!grid;
+      if (grid || total>requested) c.rendered = c.seconds + (c===unit.at(-1) ? rendered-requested : 0);
+    }
   }
 }
 
@@ -508,7 +608,7 @@ function pictureChanges(views,report,reading,issue,measured,planned,spans=[]) {
     issue('attention','views','Match each reader judgment to one current cluster of cuts.');
 }
 
-function analysePacing(data,{board,measurement,scenarioSha256,reading,required=false,dir}={}) {
+function analysePacing(data,{board,measurement,scenarioSha256,reading,required=false,dir,flowTakes}={}) {
   const plan = data?.pacing;
   if (plan === undefined && !measurement) return;
   const findings = [];
@@ -517,8 +617,9 @@ function analysePacing(data,{board,measurement,scenarioSha256,reading,required=f
     issue('profile','profile','Choose a pacing profile and supply scenario beats.');
     return {status:'revise',findings};
   }
-  const max = limits[plan.profile];
-  const policy = {micro:10,cycle:max,target:Math.round(22*max/30),major:90};
+  const channel = cyclePolicy(dir);
+  const max = channel?.maximum ?? limits[plan.profile];
+  const policy = {micro:10,cycle:max,major:90,...(channel ? {cycleMinimum:channel.minimum} : {target:Math.round(22*max/30)})};
   const clock = measurement ? 'measured' : board ? 'board_estimate' : 'rehearsal';
   const report = {profile:plan.profile,policy,clock,scenarioSha256,findings,windows:[],turns:[],echoes:[]};
   if (plan.version!==undefined) report.version=plan.version;
@@ -537,7 +638,7 @@ function analysePacing(data,{board,measurement,scenarioSha256,reading,required=f
       if (!positive(g.seconds)) issue('unknown_time',g.keys[0],'Rehearse this moment. Supply seconds in pacing.estimates.');
       g.end = elapsed += g.seconds;
     }
-    if (board) elapsed = boardClock(data,board,groups,byKey,issue,false,dir,views);
+    if (board) elapsed = boardClock(data,board,groups,byKey,issue,false,dir,views,flowTakes);
   }
   if (findings.some(f=>f.level==='bad')) return finish();
   // Compare actual exposure with rehearsal even when the board has distributed
@@ -735,15 +836,25 @@ function analysePacing(data,{board,measurement,scenarioSha256,reading,required=f
     const close = (end,to,partial) => {
       const seconds = round(end-start), limit = policy[level], over = seconds > limit;
       const row = {level,from,to,seconds,limit,partial,over};
-      if (over) {
+      const scoped = channel && level==='cycle';
+      // A closing reaction after the last answer does not start another complete cycle.
+      if (scoped && !partial && seconds<channel.minimum) {
+        row.under = true;
+        issue('cycle_minimum',from || 'start',(from || 'Start')+' → '+to+' · '+seconds+
+          's is under '+channel.minimum+'s. Develop the attempt or combine related turns.');
+      }
+      const tooLong = scoped && over;
+      if (tooLong) issue('cycle_maximum',from || 'start',(from || 'Start')+' → '+to+' · '+seconds+
+        's exceeds '+channel.maximum+'s. Show an earlier consequential choice.');
+      if (over || scoped && holds.size) {
         const hold = [...holds].find(h=>h?.level===level && h.from===from && h.to===to);
         const cue = byKey.get(hold?.at);
         const tail = partial && cue?.group === groups.at(-1) && cue.group.end === start;
         if (hold && cue && (cue.group.end > start || tail) && cue.group.end <= end &&
             matchesEventQuote(cue.passage,hold.quote) && explains(hold.reason)) {
           holds.delete(hold);
-          row.exception = hold.reason;
-        } else {
+          if (over && !tooLong) row.exception = hold.reason;
+        } else if (over && !tooLong) {
           const advice = ['Compare a shorter version or show a change.','Rewrite this local cycle.','Restructure this stretch around a consequential payoff.'][i];
           issue(level,from || 'start', (from || 'Start')+' → '+to+' · '+seconds+'s > '+limit+'s. '+advice,i ? 'bad':'warn');
         }
@@ -751,7 +862,13 @@ function analysePacing(data,{board,measurement,scenarioSha256,reading,required=f
       if (end > start) report.windows.push(row);
       start = end; from = to;
     };
-    for (const [group,turn] of accepted) if (levels.indexOf(turn.level)>=i) close(group.end,turn.at,false);
+    const answers = [...accepted].filter(([,turn])=>levels.indexOf(turn.level)>=i);
+    for (const [group,turn] of answers) {
+      // The cycle map assigns the closing reaction to the last choice. Keep
+      // the witnessed turn at its actual time and include the tail in its budget.
+      const finalCycle = channel && level==='cycle' && group===answers.at(-1)[0];
+      close(finalCycle ? elapsed : group.end,turn.at,false);
+    }
     if (elapsed > start) close(elapsed,groups.at(-1).keys.at(-1),true);
   }
   if (holds.size) issue('hold','holds','Match each held reaction to one overrun and quote evidence inside it.');
@@ -780,9 +897,13 @@ function analysePacing(data,{board,measurement,scenarioSha256,reading,required=f
 }
 
 function pacingReport(source,options={}) {
-  if (!source) return;
+  const policy = cyclePolicy(options.dir);
   let data;
-  try { data = readContract(source); } catch { return; }
+  try { if (source) data = readContract(source); } catch { /* Report a missing plan on required channels. */ }
+  if (policy && (data?.pacing?.version !== 2 || data.pacing.profile !== policy.profile))
+    return {status:'revise',findings:[{level:'bad',code:'pacing_required',where:'scenario.md',
+      what:'Supply scenario-json.pacing version 2 with the fantasy profile, rehearsal estimates, turns and links before locking the story.'}]};
+  if (!data) return;
   return analysePacing(data,{...options,scenarioSha256:createHash('sha256').update(source).digest('hex')});
 }
 
@@ -817,4 +938,5 @@ function reviewViews({views,durationSeconds,source}) {
   return {source,pictures:report.pictures,findings:report.findings};
 }
 
-module.exports = {analysePacing,pacingReport,hasPacing,savedStoryReading,savedDecisionRead,playbackSettings,reviewViews};
+module.exports = {analysePacing,pacingReport,hasPacing,savedStoryReading,savedDecisionRead,playbackSettings,reviewViews,
+  cyclePolicy,cycleClocks,storyEntries};

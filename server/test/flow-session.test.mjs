@@ -25,9 +25,10 @@ import {TOOLS} from '../dist/tools.js';
 
 const spaceId=9, requestId='flow-first', scope={sceneNo:1,part:'s0001'}, request={spaceId,requestId};
 const hex='a'.repeat(64);
-async function fixture(t) {
-  const channel=fs.realpathSync(fs.mkdtempSync(join(tmpdir(),'flow-test-')));
-  t.after(()=>fs.rmSync(channel,{recursive:true,force:true}));
+async function fixture(t,scoped=false) {
+  const root=fs.realpathSync(fs.mkdtempSync(join(tmpdir(),'flow-test-')));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const channel=scoped?join(root,'data','isekai-minimap'):root;
   const episode=join(channel,'episodes','pilot'), dir=join(episode,'storyboard');
   fs.mkdirSync(dir,{recursive:true});
   fs.mkdirSync(join(episode,'.work'));
@@ -99,7 +100,7 @@ async function fixture(t) {
   const call=(action,body={})=>flowSession({action,episode,...body},drive);
   await call('bind',{name:binding.name,confirmProject:true,spaceId,profileId:'Test'});
   const plan=await call('diff',scope);
-  assert.deepEqual(plan.blockers,[]);
+  if (!scoped) assert.deepEqual(plan.blockers,[]);
   const sync={spaceId,...scope,rights:true,manifest:plan.manifest,images:plan.items.map(i=>i.sha256)};
   const draft={...scope,...request,rights:true,manifest:plan.manifest};
   const prepare=async()=>{
@@ -109,6 +110,13 @@ async function fixture(t) {
   };
   return {episode,dir,call,drive,options,calls,board,shot,write,writeOnly,review,prepare,sync,draft,resultId};
 }
+
+test('Flow reports missing cycle review on an untracked board before new shot work',async t=>{
+  const {call,draft,sync}=await fixture(t,true);
+  assert.match((await call('diff',scope)).blockers.join(' '),/cycle_review: .*pacing_required/);
+  await assert.rejects(call('sync',sync),/pacing_required/);
+  await assert.rejects(call('draft',draft),/pacing_required/);
+});
 
 test('only the approved scope, image revisions, quote and explicit generation pass the channel gate',async t=>{
   const {call,calls,draft,sync,prepare,shot,write}=await fixture(t);

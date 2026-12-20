@@ -13,7 +13,7 @@ import { checkImageResolution } from './flow-image.js';
 import { IMAGE_TIERS } from './gemini-image.js';
 import { imageComposition } from './image-composition.js';
 import { assertCameraPrompt, requireSceneCameraReviews } from './scene-camera-review.js';
-import { authoringGuard, episodePerformance, pacingReadSchema, readAuthoringStatus, requirePromptHandoff, workflowEpisode } from './production-workflow.js';
+import { authoringGuard, episodePerformance, pacingReadSchema, readAuthoringStatus, requireCycleHandoff, requirePromptHandoff, workflowEpisode } from './production-workflow.js';
 import { assetCoverage, requireAssets } from './asset-coverage.js';
 import { assetSearchStatus, checkSheetChanges, saveSearchDecision, checkedAssetResearch, researchDirection } from './asset-research.js';
 import { readImageState } from './image-state.js';
@@ -2326,6 +2326,7 @@ export function applyStoryboard(args, opts = {}) {
     const { changedPromptScenes } = loadFromHere(join(PLUGIN_ROOT, 'skills/_shared/episode-authoring/prompt.js'));
     const promptScenes = changedPromptScenes(win, next);
     if (promptScenes.length) {
+        requireCycleHandoff(episode, next);
         const videoChanges = changedPromptScenes(win, next, true);
         for (const scene of next.STRUCTURE?.scenes ?? []) {
             if (!videoChanges.includes(scene.no))
@@ -5452,7 +5453,7 @@ export function checkScenario(args, checkFile = CHECK_SCENARIO_FILE) {
         const scenes = join(dirname(args.path), 'scenes.js');
         const board = existsSync(scenes) ? readBoard(scenes).win : undefined;
         const source = readFileSync(args.path, 'utf8');
-        const pacing = loadFromHere(join(REFERENCES_DIR, 'story-pacing.js')).pacingReport(source, { board: board?.SCENES?.length ? board : undefined, measurement: args.pacingTiming, reading: args.pacingTiming.pacingRead });
+        const pacing = loadFromHere(join(REFERENCES_DIR, 'story-pacing.js')).pacingReport(source, { dir: dirname(args.path), board: board?.SCENES?.length ? board : undefined, measurement: args.pacingTiming, reading: args.pacingTiming.pacingRead });
         if (!pacing)
             throw new Error('pacing_measurement: expected one scenario with a pacing plan');
         const knowledge = loadFromHere(join(REFERENCES_DIR, 'story-knowledge.js')).knowledgeReport(source, { directory: dirname(args.path), board: board?.SCENES?.length ? board : undefined, authoring: true });
