@@ -19,7 +19,7 @@ function cyclePolicy(directory) {
   const canonical = fs.existsSync(dir) ? fs.realpathSync.native(dir) : dir;
   const scoped = /(?:^|[/\\])data[/\\]isekai-minimap[/\\]episodes[/\\][^/\\]+(?:[/\\]|$)/i;
   if (scoped.test(canonical) || scoped.test(dir))
-    return {profile:'fantasy',target:30,extended:40,maximum:50};
+    return {profile:'fantasy',minimum:30,maximum:80};
 }
 const levels = ['micro','cycle','major'];
 const text = s => typeof s === 'string' && !!s.trim();
@@ -617,8 +617,9 @@ function analysePacing(data,{board,measurement,scenarioSha256,reading,required=f
     issue('profile','profile','Choose a pacing profile and supply scenario beats.');
     return {status:'revise',findings};
   }
-  const max = limits[plan.profile];
-  const policy = {micro:10,cycle:max,target:Math.round(22*max/30),major:90};
+  const channel = cyclePolicy(dir);
+  const max = channel?.maximum ?? limits[plan.profile];
+  const policy = {micro:10,cycle:max,major:90,...(channel ? {cycleMinimum:channel.minimum} : {target:Math.round(22*max/30)})};
   const clock = measurement ? 'measured' : board ? 'board_estimate' : 'rehearsal';
   const report = {profile:plan.profile,policy,clock,scenarioSha256,findings,windows:[],turns:[],echoes:[]};
   if (plan.version!==undefined) report.version=plan.version;
@@ -830,24 +831,30 @@ function analysePacing(data,{board,measurement,scenarioSha256,reading,required=f
   }
   if (![...accepted.values()].some(t=>t.level!=='micro')) issue('unanswered','turns','No witnessed local or major answer.');
   const holds = new Set(reading?.holds ?? []);
-  const channel = cyclePolicy(dir);
   for (const [i,level] of levels.entries()) {
     let start = 0, from = null;
     const close = (end,to,partial) => {
       const seconds = round(end-start), limit = policy[level], over = seconds > limit;
       const row = {level,from,to,seconds,limit,partial,over};
-      const tooLong = channel && level==='cycle' && seconds>channel.maximum;
+      const scoped = channel && level==='cycle';
+      // A closing reaction after the last answer does not start another complete cycle.
+      if (scoped && !partial && seconds<channel.minimum) {
+        row.under = true;
+        issue('cycle_minimum',from || 'start',(from || 'Start')+' → '+to+' · '+seconds+
+          's is under '+channel.minimum+'s. Develop the attempt or combine related turns.');
+      }
+      const tooLong = scoped && over;
       if (tooLong) issue('cycle_maximum',from || 'start',(from || 'Start')+' → '+to+' · '+seconds+
         's exceeds '+channel.maximum+'s. Show an earlier consequential choice.');
-      if (over) {
+      if (over || scoped && holds.size) {
         const hold = [...holds].find(h=>h?.level===level && h.from===from && h.to===to);
         const cue = byKey.get(hold?.at);
         const tail = partial && cue?.group === groups.at(-1) && cue.group.end === start;
         if (hold && cue && (cue.group.end > start || tail) && cue.group.end <= end &&
             matchesEventQuote(cue.passage,hold.quote) && explains(hold.reason)) {
           holds.delete(hold);
-          if (!tooLong) row.exception = hold.reason;
-        } else if (!tooLong) {
+          if (over && !tooLong) row.exception = hold.reason;
+        } else if (over && !tooLong) {
           const advice = ['Compare a shorter version or show a change.','Rewrite this local cycle.','Restructure this stretch around a consequential payoff.'][i];
           issue(level,from || 'start', (from || 'Start')+' → '+to+' · '+seconds+'s > '+limit+'s. '+advice,i ? 'bad':'warn');
         }
@@ -855,7 +862,13 @@ function analysePacing(data,{board,measurement,scenarioSha256,reading,required=f
       if (end > start) report.windows.push(row);
       start = end; from = to;
     };
-    for (const [group,turn] of accepted) if (levels.indexOf(turn.level)>=i) close(group.end,turn.at,false);
+    const answers = [...accepted].filter(([,turn])=>levels.indexOf(turn.level)>=i);
+    for (const [group,turn] of answers) {
+      // The cycle map assigns the closing reaction to the last choice. Keep
+      // the witnessed turn at its actual time and include the tail in its budget.
+      const finalCycle = channel && level==='cycle' && group===answers.at(-1)[0];
+      close(finalCycle ? elapsed : group.end,turn.at,false);
+    }
     if (elapsed > start) close(elapsed,groups.at(-1).keys.at(-1),true);
   }
   if (holds.size) issue('hold','holds','Match each held reaction to one overrun and quote evidence inside it.');

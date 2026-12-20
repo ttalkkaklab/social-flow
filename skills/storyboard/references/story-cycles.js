@@ -174,10 +174,9 @@ function cycleTiming(directory,board,cycles,flowTakes) {
     if (policy && edited!==null) {
       if (edited>policy.maximum+1e-6)
         issue('overrun',id,id+' plays for '+round(edited)+'s (maximum '+policy.maximum+'s). Separate independent goals or rewrite repeated exchanges before generation.');
-      else if (edited>policy.target+1e-6)
-        issue('length',id,id+' plays for '+round(edited)+'s. '+(edited>policy.extended ?
-          'Compare a shorter cut before keeping this long reaction.' : 'Check that the extra time earns a reaction or a comic payoff.'),'warn');
-      if (steps.goal?.start>10 || steps.choice?.start>policy.target)
+      else if (edited<policy.minimum-1e-6)
+        issue('underrun',id,id+' plays for '+round(edited)+'s (minimum '+policy.minimum+'s). Develop the attempt or combine related turns without padding.');
+      if (steps.goal?.start>10)
         issue('late_turn',id,id+' first shows goal evidence at '+steps.goal.start+'s and choice evidence at '+steps.choice.start+'s. Review the lead-in.','warn');
       if (raw!==null && raw>policy.maximum && edited<=policy.maximum)
         issue('handles',id,id+' renders '+round(raw)+'s. Verify the trims keep every spoken line and response.','warn');

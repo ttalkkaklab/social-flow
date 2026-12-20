@@ -12,7 +12,7 @@ For every channel and video model, [preserve the requested action](../storyboard
 
 On [paced boards](../storyboard/references/story-pacing.md) compare the compiled plan and selected take to the performed cue. Preserve the order of hearing, action and reaction. Report a missing cue, an early reveal or a changed speaker at the affected shot. Keep editorial clocks outside prompt text.
 
-For `isekai-minimap`, check [cycle timing](../storyboard/references/story-pacing.md#time-the-isekai-minimap-cycles) before new shot work, including direct requests and production copies. Resolve missing reviews or an edited cycle over 50 seconds on the board first. Recover pending results under their original request IDs.
+For `isekai-minimap`, check [cycle timing](../storyboard/references/story-pacing.md#time-the-isekai-minimap-cycles) before new shot work, including direct requests and production copies. Resolve missing reviews and any edited cycle outside the 30–80 second range on the board first. Recover pending results under their original request IDs.
 
 Before submitting, resolve `shot_merge_candidate` and review `shot_continuity_review`, `moment_read_review` and `pacing_compression` in the actual performance. A cycle target is an estimate. Do not shorten a take or speed it up to hit that target. For a continuous exchange at one location up to 14 seconds use a shared view and a single prompt by default. Honor shorter provider limits. Preserve both participants in the opening when the reaction depends on who caused the change.
 

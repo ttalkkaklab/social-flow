@@ -438,7 +438,7 @@ before moving to complete scenes. Carry the verified details and constraints int
 
 ## 3. Plan each cycle before cutting it into shots
 
-For `isekai-minimap`, [check the six stages and playback budget](references/story-pacing.md#time-the-isekai-minimap-cycles) before assigning shots. Read `storyCycles.timing` again after assigning them. Keep each edited cycle within 50 seconds. Rework a long setup before generating takes.
+For `isekai-minimap`, [check the six stages and playback budget](references/story-pacing.md#time-the-isekai-minimap-cycles) before assigning shots. Read `storyCycles.timing` again after assigning them. Keep each edited cycle between 30 and 80 seconds inclusive. Rework a long setup before generating takes.
 
 **Plan every board by cycle.** Start from the detailed story. Give each cycle a goal, conflict and attempt, clue or unexpected result, change of feeling and judgment, new choice and the event that choice causes. Check who can perceive the clue. A cycle may cross production boundaries, and several cycles can share one location. For each shot plan the viewer's `feel` and `info` before choosing camera work.
 

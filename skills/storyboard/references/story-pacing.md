@@ -24,8 +24,10 @@ silently remove the plan to clear a finding.
 For episodes in `data/isekai-minimap/episodes/`, including production copies,
 write a version 2 `pacing` plan with the `fantasy` profile. Rehearse the goal,
 attempt, discovery, judgment, choice and consequence before locking dialogue.
-Budget 20–30 seconds for one change of course. Give a reaction or a comic
-payoff 30–40 seconds when it earns the time. Show what the person wants early.
+Give each complete cycle 30–80 seconds, including both endpoints. Choose a
+length that lets the attempt, choice and consequence play clearly. Combine
+related actions or develop the obstacle if a cycle finishes too quickly.
+Show what the person wants early.
 If a skill demonstration changes what the hero can do and the next problem is
 buying clothes, finish the demonstration with its own consequence. Let that
 result motivate the purchase. Check that each cycle earns a distinct choice.
@@ -44,17 +46,19 @@ Save the [shot evidence](storyboard-design.md) and read
   An unresolved shot stays unknown. Fix it before approving the board.
 - `steps` locates the first evidence shot for each stage in seconds from the
   start of the cycle. Several stages may share a shot. Ask a cold reader when
-  they understood the change. Check a goal first shown after 10 seconds or
-  a choice first shown after 30 seconds.
+  they understood the change. Check a goal first shown after 10 seconds.
 
-Check both the shot groups and the time between witnessed answers, including
-the unresolved tail. Either clock over 50 seconds blocks the handoff even
-with a pacing hold. Splitting the shot list alone cannot shorten the wait.
+Check both the shot groups and the time between witnessed answers. A complete
+cycle outside 30–80 seconds blocks handoff even with a pacing hold. Count the
+closing reaction in the final cycle. Keep the timestamp of the actual choice.
+Splitting the shot list alone cannot shorten the wait.
 Flow checks requested clip lengths across a batch before the first submission
 and checks accumulated takes again on each new request. Drafts remain editable.
 A longer raw take can pass with explicit trims. For views of the same clip
 use ordered source intervals. For example, keep seconds 0–4 and 4–8 in two
 views of an eight-second take. Check that speech, clues and reactions survive.
+Flow requires untrimmed shots for new submissions. Choose request lengths that
+fit the cycle before sending them. Use trims only on routes that support them.
 Compare the selected cut with the estimate using the measured read below.
 After a change to the cycle file, review the updated storyboard revision.
 Keep prior takes and review notes available while repairing older episodes.
@@ -311,6 +315,7 @@ move, music cue or paraphrase alone cannot restart a clock.
 | short_comedy | 10 |
 | short_drama | 15 |
 | fast_serial_drama, fantasy, mystery | 30 |
+| fantasy in Isekai Minimap | 80 (minimum 30) |
 | romance | 40 |
 | emotional_drama | 60 |
 
@@ -318,7 +323,8 @@ move, music cue or paraphrase alone cannot restart a clock.
   without one warns. Look at the reaction before shortening the hold.
 - A `cycle` changes the situation by answering a live question. It also closes
   the micro interval. Aim at 22 seconds with the 30-second preset. Other targets
-  scale with the maximum. A local overrun calls for a rewrite.
+  scale with the maximum. Isekai Minimap uses its full range without a fixed
+  target. A local overrun calls for a rewrite.
 - A `major` turn changes the stakes of the larger story and closes all three
   intervals. More than 90 seconds without one calls for restructuring. Do not
   force the central secret out early. A consequential loss can be a major turn.

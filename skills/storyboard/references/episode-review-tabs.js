@@ -109,8 +109,9 @@ function showPacing(story, report, cards, word) {
     const kind = report.clock === 'measured' ? word('편집본 실측 · ','Measured edit · ')+report.source :
       report.clock === 'rehearsal' ? word('각본 예상','Rehearsal') : word('연출 예상','Board estimate');
     const policy = report.policy;
+    const range = policy.cycleMinimum!=null ? secs(policy.cycleMinimum)+'–'+secs(policy.cycle) : null;
     add(panel,'p',[kind,report.profile,report.seconds == null ? word('시간 미정','Unresolved') : secs(report.seconds),
-      word('사건 목표 ','Local target ')+secs(policy.target)].join(' · '));
+      range ? word('사이클 범위 ','Cycle range ')+range : word('사건 목표 ','Local target ')+secs(policy.target)].join(' · '));
     const longest = report.longest || [];
     if (longest.length) add(panel,'h3',word('변화가 가장 늦게 오는 구간','Longest waits'));
     for (const row of longest) add(panel,'p',(row.from || word('시작','Start'))+' → '+row.to+' · '+secs(row.seconds));
@@ -118,11 +119,11 @@ function showPacing(story, report, cards, word) {
       const rows = report.windows.filter(r=>r.level===level);
       if (!rows.length) continue;
       const group = add(panel,'details');
-      add(group,'summary',labels[level]+' · '+word('상한 ','Limit ')+secs(policy[level])+' · '+rows.length);
+      add(group,'summary',labels[level]+' · '+(level==='cycle' && range ? range : word('상한 ','Limit ')+secs(policy[level]))+' · '+rows.length);
       for (const r of rows) {
         const line = add(group,'p',(r.from || word('시작','Start'))+' → '+r.to+' · '+secs(r.seconds)+
-          (r.partial ? word(' · 마지막 구간',' · Tail') : '')+(r.over ? word(' · 초과',' · Over') : ''));
-        if (r.over && !r.exception) line.className = 'ep-promise-finding';
+          (r.partial ? word(' · 마지막 구간',' · Tail') : '')+(r.under ? word(' · 미달',' · Under') : r.over ? word(' · 초과',' · Over') : ''));
+        if ((r.under || r.over) && !r.exception) line.className = 'ep-promise-finding';
         if (r.exception) add(line,'small',word(' 유지 근거 · ',' Held · ')+r.exception);
       }
     }
@@ -291,6 +292,8 @@ function mountCycles(board, report, word) {
   const heading = scenes.querySelector('#shots');
   if (heading) list.append(heading);
   list.id = 'cycles';
+  if (report?.policy) add(list,'p','cycle-meta',word('사이클 범위 ','Cycle range ')+
+    report.policy.minimum+'–'+report.policy.maximum+word('초','s'));
   const archive = document.createElement('details');
   archive.className = 'cycle-production';
   archive.id = 'production';

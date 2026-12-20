@@ -16,7 +16,7 @@ For any fiction pitch, cycle or rewrite, trace [what each character can know](..
 
 For new fast serial fiction or a requested cycle limit, apply [story pacing](../storyboard/references/story-pacing.md) before locking dialogue. Compare a direct answer with a wish, a deflection and a silent choice. Carry the selected genre profile, performed turns and intended reinterpretations in `scenario-json.pacing`. Review the longest waits and supply the independent observations with the existing handoff.
 
-For `isekai-minimap`, [time each cycle](../storyboard/references/story-pacing.md#time-the-isekai-minimap-cycles) before drafting the shots. Use version 2 with the fantasy profile. Aim for 20–30 seconds per choice and rehearse a shorter exchange if the cycle runs long.
+For `isekai-minimap`, [time each cycle](../storyboard/references/story-pacing.md#time-the-isekai-minimap-cycles) before drafting the shots. Use version 2 with the fantasy profile. Give each complete cycle 30–80 seconds. Combine closely related turns or develop the attempt when a cycle ends too soon.
 
 For pivotal choices, test the version without the setup first. Record what the person knows, how they learned it, what they just tried and what remains a guess in the [choice review](../storyboard/references/story-pacing.md#test-the-choice-before-writing-the-setup).
 

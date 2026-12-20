@@ -338,12 +338,19 @@ test('only a grounded exception for the actual interval protects an earned hold'
   const dir=join(tmpdir(),'data','isekai-minimap','episodes','pilot','storyboard');
   const options={dir,reading:{observations,holds:[hold]}};
   data.pacing.profile='fantasy';
-  data.pacing.estimates.bow=41;
-  assert.equal(analysePacing(data,options).status,'reviewed');
-  data.pacing.estimates.bow=42;
+  data.pacing.estimates.choice=30;
+  data.pacing.turns[0].level=observations[0].level='major';
+  for (const seconds of [30,50,58,80]) {
+    data.pacing.estimates.bow=seconds-9;
+    assert.equal(analysePacing(data,options).status,'reviewed');
+    assert.equal(analysePacing(data,{dir,reading:{observations}}).status,'reviewed');
+  }
+  data.pacing.estimates.bow=20;
+  assert.ok(codes(analysePacing(data,options)).includes('pacing_cycle_minimum'));
+  data.pacing.estimates.bow=72;
   assert.ok(codes(analysePacing(data,options)).includes('pacing_cycle_maximum'));
   assert.equal(analysePacing(data,{...options,dir:undefined}).status,'reviewed');
-  const measurement={source:'cut',scenarioSha256:'abc',durationSeconds:56,ends:{choice:5,breath:14,bow:56}};
+  const measurement={source:'cut',scenarioSha256:'abc',durationSeconds:111,ends:{choice:30,breath:39,bow:111}};
   assert.ok(codes(analysePacing(data,{...options,scenarioSha256:'abc',measurement})).includes('pacing_cycle_maximum'));
 });
 
@@ -473,12 +480,24 @@ function cycle(id,shotIds) {
     [name,{text:name,shots:[shotIds[i<4?0:shotIds.length-1]]}]))};
 }
 
+test('the last reaction belongs to the final cycle without moving its witnessed choice',()=>{
+  const dir=join(tmpdir(),'data','isekai-minimap','episodes','pilot','storyboard');
+  for (const [choice,reaction] of [[26,6],[70,10],[76,6],[20,9]]) {
+    const data=build({choice,reaction},[change('choice')],'fantasy');
+    const report=analysePacing(data,{dir});
+    assert.equal(report.turns[0].seconds,choice);
+    assert.deepEqual(report.windows.filter(w=>w.level==='cycle').map(w=>w.seconds),[choice+reaction]);
+    assert.equal(codes(report).includes('pacing_cycle_minimum'),choice+reaction<30);
+    assert.equal(codes(report).includes('pacing_cycle_maximum'),choice+reaction>80);
+  }
+});
+
 test('cycle budgets count model padding once, then apply trims and time each evidence shot',t=>{
   const root=mkdtempSync(join(tmpdir(),'sf-cycles-'));
   t.after(()=>rmSync(root,{recursive:true,force:true}));
   const episode=join(root,'data','isekai-minimap','episodes','pilot'),dir=join(episode,'storyboard');
   mkdirSync(dir,{recursive:true});
-  const cards=Array.from({length:10},(_,i)=>({id:'q'+i,scene:1,type:'points',duration:2}));
+  const cards=Array.from({length:16},(_,i)=>({id:'q'+i,scene:1,type:'points',duration:2}));
   const board={STORY:{shotVideoVersion:2},PRODUCTION:{videoModel:{model:'minimax-h3',engine:'astra-genai'}},
     STRUCTURE:{scenes:[{no:1}]},SCENES:[...cards,{id:'end',type:'outro',duration:9}]};
   const ids=cards.map(c=>c.id),group=cycle('C02',ids);
@@ -490,21 +509,25 @@ test('cycle budgets count model padding once, then apply trims and time each evi
   const report=check();
   assert.ok(codes(report).includes('cycle_overrun'),JSON.stringify(report));
   const [row]=report.timing;
-  assert.equal(row.plannedSeconds,20);
-  assert.equal(row.rawSeconds,51.667);
-  assert.equal(row.editedSeconds,51.667);
+  assert.equal(row.plannedSeconds,32);
+  assert.equal(row.rawSeconds,82.667);
+  assert.equal(row.editedSeconds,82.667);
   assert.deepEqual(row.steps.goal,{shot:'q3',start:15.5});
-  assert.equal(row.steps.choice.start,46.5);
+  assert.equal(row.steps.choice.start,77.5);
   assert.ok(codes(report).includes('cycle_late_turn'));
-  save([cycle('A',ids.slice(0,5)),cycle('B',ids.slice(5))]);
-  assert.ok(!codes(check()).includes('cycle_overrun'));
+  save([cycle('A',ids.slice(0,8)),cycle('B',ids.slice(8))]);
+  assert.deepEqual(check().findings.filter(f=>f.level==='bad'),[]);
   save([group]);
   cards.forEach(c=>c.edit={in:0,out:5});
-  assert.equal(check().timing[0].editedSeconds,50);
+  assert.equal(check().timing[0].editedSeconds,80);
   assert.ok(codes(check()).includes('cycle_handles'));
   assert.deepEqual(check().findings.filter(f=>f.level==='bad'),[]);
   cards[0].edit.out+=1/24;
   assert.ok(codes(check()).includes('cycle_overrun'));
+  cards.forEach(c=>c.edit.out=30/16);
+  assert.deepEqual(check().findings.filter(f=>f.level==='bad'),[]);
+  cards[0].edit.out-=1/24;
+  assert.ok(codes(check()).includes('cycle_underrun'));
   cards[0].edit.out=8;
   assert.ok(codes(check()).includes('cycle_unknown_time'));
   cards[0].edit.out=1;
@@ -528,21 +551,23 @@ test('a shared take uses absolute edit ranges while separate Flow calls use the 
   assert.equal(draft.timing[0].editedSeconds,39);
   const submitted=cycles.cycleTiming(dir,board,[group],requests);
   assert.equal(submitted.timing[0].editedSeconds,52);
-  assert.ok(codes(submitted).includes('cycle_overrun'));
+  assert.deepEqual(submitted.findings.filter(f=>f.level==='bad'),[]);
+  assert.ok(codes(cycles.cycleTiming(dir,board,[group],new Map(cards.map(c=>[c.id,7])))).includes('cycle_overrun'));
   const state={jobs:{},selectedTakes:{}};
   const choose=(id,duration)=>{
     const requestId=id+'-'+duration,planId='take-'+requestId;
     state.jobs[requestId]={planId,tool:'google_flow_video',result:{duration}};
     state.selectedTakes[id]={requestId,planId,shotIds:[id]};
   };
-  cards.splice(4);
-  cards[2].duration=cards[3].duration=14;
+  cards.splice(6);
+  cards.slice(2).forEach(c=>c.duration=14);
   const selection=()=>cycles.cycleTiming(dir,board,[cycle('C01',cards.map(c=>c.id))],selectedFlowDurations(state));
   choose('f0',15);
   choose('f1',3);
-  assert.equal(selection().timing[0].editedSeconds,46);
+  assert.equal(selection().timing[0].editedSeconds,74);
+  assert.deepEqual(selection().findings.filter(f=>f.level==='bad'),[]);
   choose('f1',15);
-  assert.equal(selection().timing[0].editedSeconds,58);
+  assert.equal(selection().timing[0].editedSeconds,86);
   assert.ok(codes(selection()).includes('cycle_overrun'));
   delete board.STORY.shotVideoVersion;
   board.STRUCTURE.scenes[0].videoDirection={durationSeconds:8};
@@ -817,7 +842,7 @@ test('the fantasy channel requires reviewed pacing and binds the handoff to the 
   };
   saveScript();
   assert.throws(()=>complete('story'),/pacing_required/);
-  const tempo={version:2,profile:'romance',estimates:{fare:4,gift:6},turns:[change('gift')],
+  const tempo={version:2,profile:'romance',estimates:{fare:15,gift:15},turns:[change('gift')],
     links:[{from:null,at:'fare',because:'She needs a ride.'}]};
   saveScript(tempo);
   assert.throws(()=>complete('story'),/pacing_required/);
@@ -826,13 +851,28 @@ test('the fantasy channel requires reviewed pacing and binds the handoff to the 
   const {board,save}=ticketBoard(dir,plan);
   save();
   assert.throws(()=>complete('storyboard'),/cycle_plan/);
-  const group=cycle('first',['s0001']);
+  let group=cycle('first',['s0001']);
   const write=()=>writeFileSync(join(dir,'story-cycles.json'),JSON.stringify({version:1,cycles:[group]}));
   write();
-  board.SCENES[0].duration=55;
+  board.SCENES[0].duration=81;
   save();
   assert.throws(()=>complete('storyboard'),/cycle_overrun/);
   board.SCENES[0].duration=10;
+  save();
+  assert.throws(()=>complete('storyboard'),/cycle_underrun/);
+  const scene=board.STRUCTURE.scenes[0];
+  board.STRUCTURE.sequences[0].scenes.push(2);
+  board.STRUCTURE.scenes.push({...scene,no:2,pictureBeats:[{key:'gift',scenarioEvents:['gift'],opening:'One rider.'}]});
+  scene.pictureBeats[0].scenarioEvents=['fare'];
+  scene.exitTransition={transition:'cut'};
+  board.SCENES=plan.events.map((event,i)=>{
+    const card={...structuredClone(board.SCENES[0]),id:'s000'+(i+1),scene:i+1,pictureBeat:event.key,duration:15};
+    card.visual.action=event.text;
+    card.shot.directedFor=card.shot.intentKey=intentKey(card);
+    return card;
+  });
+  group=cycle('first',['s0001','s0002']);
+  write();
   save();
   complete('storyboard');
   requirePromptHandoff(episode);
