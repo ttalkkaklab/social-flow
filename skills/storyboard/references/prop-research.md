@@ -1,46 +1,55 @@
-# Look up the real thing before drawing a prop
-
-User directive, 2026-11-21. Two episodes drew a document from imagination: a handwritten
-Korean will went onto its sheet as "one off-white signed sheet, keep writing unreadable",
-and an exam result as a generic certificate. The user asked for research prop by prop
-("유언장도 조사해서 비슷하게", "합격증도 실제 이미지 조사해서 유사하게"). The will then gained its
-date, address, name and seal, and the certificate turned out to be a posted notice with a
-two-column letterhead. So the look-up comes first, for every prop, without being asked.
-The 2026-12-04 directive also covers recognizable objects built into backgrounds. Drafts can be saved while research is pending. The affected image waits for the evidence.
+# Research props, wardrobe and backgrounds
 
 ## Contents
 
-- [Which props](#1-which-props)
+- [Inventory before registration](#1-inventory-before-registration)
+- [When no search tool is available](#when-no-search-tool-is-available)
 - [What to find](#2-what-to-find)
 - [Record it on the sheet](#3-record-it-on-the-sheet)
 - [Draw the prop from the real picture](#4-draw-the-prop-from-the-real-picture)
 - [In the shots](#5-in-the-shots)
-- [Reports](#6-reports)
 
-## 1. Which props
+## 1. Inventory before registration
 
-Every prop gets a decision before its description and its picture: looked up, or nothing
-to look up. Look up whatever a viewer knows from real life and would notice wrong:
+Read `storyboard_read {path, level:"assets"}`. Review the script, action, moments, each guide
+and earlier shots of the same people and places. The automatic cues only flag likely omissions.
+List every handled or story-specific object, change of clothes and set, even for a single shot.
+Track money that moves between people, garments carried into a fitting and the outfit worn on
+exit separately. A price spoken off camera or a routine adjustment to an existing collar may
+need no new sheet. Preserve the original outfit until the change actually happens.
 
-- documents: a will, contract, notice, certificate, diploma, exam result, receipt, bank
-  slip, prescription, ID card, passport, ticket, envelope and stamp;
-- banknotes and coins, shop signs, street and transit signs, cards, badges, uniforms and their insignia, licence plates;
-- packaged goods, named dishes, devices, tools, vehicles, medical and legal equipment;
-- anything tied to a period, a country, a profession or an institution.
+Before adding or changing a sheet, search for **at least three different useful real images
+per asset**, download and inspect them. Include ordinary props, imaginary objects, one-off
+backgrounds and abstract sets. Choose physical equivalents from the relevant period, region
+and social setting. Study signs, notices and distinctive fixtures as part of the location.
+Reuse a researched sheet across shots and camera views. Keep draft candidates in the story
+until their evidence is ready. A previous generated frame cannot establish the real appearance.
 
-The story's country, year and institution decide which real thing applies. A Korean
-handwritten will is not an American one; a Vietnamese civil-service result is not a framed
-Korean certificate. A plain bowl, a bag or an invented gadget takes `research: "none"`.
-A document or recognisable object the frame shows is a prop with a sheet entry, not a
-phrase in a shot prompt, so that its research travels with it.
+### When no search tool is available
 
-For each recognizable subject set `researchRequired: true` on its entry in `SB_DOC.props`
-or `SB_DOC.locations`. A sign over a shop door or a notice fixed to a wall belongs on
-the location sheet even if nobody handles it. Describe where it is mounted and which
-camera sees it. When a background contains several distinct real objects, search for
-each, save each picture in the location's research folder and identify each in the observations.
-Use the sheet's stable ID as the image plan's `assetId`; the two location views may also
-use `<location-id>-front` and `<location-id>-back`. Use `requestId` for different attempts.
+Read `assetSearch.next` before asking. If it is `continue_without_search`, continue for
+all remaining props, outfits and backgrounds in this episode without asking again. Keep
+existing research. Omit `research` for a new unsearched sheet. State the assumptions used
+and compare against provided materials. Never invent sources or claim a search ran.
+
+Use available plugin search first, then host web or image search when plugin search is
+unavailable. If both are unavailable and there is no saved choice, **ask the user once**
+with the host's question tool, in their language, including in unattended production.
+
+- “Continue without search for this episode?” skips image research for this and later
+  props, outfits and backgrounds, including after a restart.
+- “Wait for search” leaves registration pending. Continue unrelated work.
+
+Wait for an explicit answer. Silence, too few useful results, a broken URL or one failed
+query cannot authorize skipping. Only after the user chooses to continue, submit a separate
+`storyboard_apply` with `path`, the read's `expectedSha256` and
+`assetSearch: {action:"skip", hostSearchUnavailable:true, confirmWithoutSearch:true, reason, userReply}`.
+Give the actual reason and the user's answer. Reread the status. The choice belongs only
+to that episode. On a request to resume, send `assetSearch:{action:"restore"}` the same way.
+Keep registration, sheet images, guide placement and custody checks in either case.
+For a shared location under this choice, call `image_plan` with the episode directory and
+the shared location ID (or its front or back view). Save the output inside the episode.
+A plan rooted at the channel sheet has no episode consent.
 
 ## 2. What to find
 
@@ -66,50 +75,34 @@ a snippet or a thumbnail is a lead, not a look.
    named the old one with the story tools, and tell the user what changed; do not keep the
    imagined one.
 
-When no search tool reaches the server, host WebSearch is the fallback, as in the linked
-section. If the original is inaccessible, try another source. If no suitable image can be opened,
-report the subject and the missing reference, leave that image pending and continue with
-unaffected assets. A generated mock-up, stock illustration or search thumbnail cannot stand in for the real item.
+If a page is inaccessible, find another. Hold the affected asset if fewer than three
+usable images remain. A generated mock-up, search thumbnail or resized copy adds no evidence.
 
 ## 3. Record it on the sheet
 
-`SB_DOC.props[].research` ([contract](prop-continuity.md#contract-version-1)). The values
-below are the will case; yours come from the pages and pictures you opened. Write the entry
-with `research` and `description` first and add `imageUrl` and `references` after §4; each
-`propSheet` write sends the whole sheet with the current hash.
+Use `SB_DOC.props` or `SB_DOC.locations`. Keep images relative to the storyboard, or to
+the shared location's `background.json` for a shared sheet. For each source, save the
+public page URL, original image file and a concrete observation. Cite several views from
+one page only if they show genuinely different pictures. Use this shape with real values.
 
 ```json
 {
-  "id": "will-one",
-  "researchRequired": true,
   "research": {
-    "query": "자필증서 유언장 작성 예시",
+    "query": "museum late medieval silver pennies hammered edge obverse reverse",
     "sources": [
-      { "url": "https://www.easylaw.go.kr/CSP/CnpClsMain.laf?ccfNo=2&cciNo=1&cnpClsNo=1&csmSeq=234",
-        "title": "자필증서에 의한 유언 — 찾기 쉬운 생활법령정보",
-        "image": "images/research/will-one/easylaw-example.png" }
+      {"url":"https://example.org/obverse","image":"images/research/penny/face.jpg","observed":"The rim is uneven."},
+      {"url":"https://example.org/reverse","image":"images/research/penny/back.jpg","observed":"The stamp falls off centre."},
+      {"url":"https://example.org/edge","image":"images/research/penny/side.jpg","observed":"The edge is thin and unreeded."}
     ],
-    "observed": "Handwritten in full by the testator on plain unlined paper: the text, the date as year, month and day, the address, the name, and a red seal impression beside the name. No printed form, letterhead or witness lines."
-  },
-  "description": "One thin off-white A4 sheet in an old woman's dark handwriting. Centered title \"유언장\". Body \"국밥집 건물을 미란에게 물려준다.\" Below it the date \"2026년 11월 3일\", a one-line address and the name \"윤정순\" with a small round red seal impression to its right.",
-  "imageUrl": "images/props/will-one.png"
+    "observed": "Show a thin hammered silver disc with an irregular smooth rim and a faint off-centre stamp."
+  }
 }
 ```
 
-- `query`: the terms actually searched. Include the country, period, issuer or sign type when relevant.
-- `sources`: each page actually opened, with `url` and `title`; `image` is the saved
-  picture of the real thing that was viewed, relative to the storyboard folder. An `image`
-  whose file is not there counts as no picture. A picture the user supplied is a source too
-  (`url` may be its path).
-- `observed`: in English, what the real thing shows that the picture has to keep.
-- `research: "none"`: nothing real to look up.
-
-For money, inspect the denomination, orientation, colour blocks and placement of the main
-motif. For a document, inspect the heading, field order, writing and seal. For a sign,
-inspect its silhouette, lettering hierarchy, colours, mounting and relation to the street
-or facade. For example, a [photo of the Sejong-daero intersection](https://commons.wikimedia.org/wiki/File:20240413_%EA%B5%AD%EB%8F%84_%EC%A0%9C6%ED%98%B8%EC%84%A0%28%EC%84%9C%EC%9A%B8_%EC%A4%91%EA%B5%AC%29.jpg)
-shows the green direction board extending left from two arms on the roadside pole, with a
-smaller intersection-name plate above it. Record those features only for a scene using that type of sign.
+Compare scale, construction, material, wear and markings. For clothes include seams, fasteners,
+layering and fit on the registered body. For a location compare plan, circulation, building
+materials, entrances, sightlines, lighting and period details. Reconcile disagreements against
+a reliable period source. Write the supported visible details in English in `observed`.
 
 Then write `description` from `observed`, in English, with the story's own names, amounts
 and dates. Words the prop displays go inside quotation marks in the story's language:
@@ -124,18 +117,13 @@ screen) square-on. Draw a solid object (a bag, a box, a bottle) at a three-quart
 so its front and one side show in the same picture: `shot_image` sends one picture per
 prop, and a square-on view of a solid object shows no side.
 
-- Give the image model the saved real picture as a reference and ask for the same layout,
-  proportions and materials with the description's content, at the angle above:
-  `image_plan` with `operation:"edit"`, the prop's id as `assetId` and the saved file as
-  the edit's source (`args.imagePath` on the ASTRA GenAI and MLX adapters,
-  `args.sourceImagesBase64` on GPT Image), then `image_execute`, under the existing
-  spending authorization. For host generation, pass the saved picture and the observations to the selected
-  image tool. For a background keep its set guide or opposite panel as the composition
-  reference and apply the researched details where visible. Compare each finished panel
-  beside the real pictures before composing shots.
-- The model is the saved image model, except that a prop showing readable words follows the
-  [GPT Image 2 rule](../../_shared/image-routing.md#images-containing-text-gpt-image-2-required)
-  (its override's `shotId` is the prop's id), or is typeset in code and saved as a picture.
+- Use the sheet ID as `assetId` for `image_plan`. Use `<id>-front` and `<id>-back` for
+  opposing camera views of one location. Supply the set guide or opposite panel first for
+  composition. Apply the observed details to every relevant view. For a Google Flow handoff,
+  use Ego Lite with the returned `prompt` and ordered `referenceImages`. Check the three
+  studies are attached once each and verify the selected model and resolution before generation.
+  For host handoffs include the returned `researchImages`. Follow
+  [image routing](../../_shared/image-routing.md) and the current host rules.
 - The real structure stays; the particulars are the story's. A real institution's logo and
   official seal, a real person's name, signature, face or numbers, and working account,
   serial or registration numbers give way to invented ones of the same kind, in the same
@@ -149,9 +137,7 @@ prop, and a square-on view of a solid object shows no side.
   under `storyboard/images/research/<prop id>/`, record it as the source (§3) with a
   `license` that says the user supplied it, and set that file as `imageUrl` without
   redrawing it. Its logo and labels stay as they are: the user asked for that real one.
-  Cleaning up the background is optional, and an edit of a product with readable words
-  follows the GPT Image 2 rule above. View the cleaned picture beside the original and keep
-  the original when the outline, a colour or a transparent part changed.
+  Keep the original and record the three studies separately.
 
 View the result beside the saved real picture and `observed`: every required part
 present and in place, words spelled as written, nothing a real one never carries. Fix the
@@ -159,21 +145,22 @@ prop picture before the shots; a wrong sheet repeats in every frame.
 
 ## 5. In the shots
 
-`shot_image` sends the prop's picture and description; look at each frame that shows the
-prop against the same notes. A wide frame cannot hold a page of text: let the shot where
-the viewer must read it be a close insert, and let the others show the same paper, seal
-and fold without legible words.
-
-## 6. Reports
-
-- Every board write prints the props with no research decision, and those researched
-  without a saved picture of the real thing on disk.
-- `shot_image` warns when a prop in the frame has no decision.
-- The review page shows each prop's observed facts and source links, or that it is undecided.
-
-`image_plan` checks the registered prop or location when planning its sheet. `shot_image`
-checks the selected location and visible props before a frame generation or edit. For a
-required subject, `asset_research_required` names missing evidence. Research needs a
-search query, an HTTP(S) source with a decodable saved picture, and observed visual
-features. A local user-supplied photo can supplement this evidence. The software checks
-the record and image file. The author opens the picture to judge its relevance and accuracy.
+- Use `storyboard_apply` with the current `expectedSha256`, complete `propSheet` or
+  `globals.SB_DOC` and stable IDs. Keep the existing [continuity ledger](prop-continuity.md).
+  For money set `kind:"money"`, positive integer `quantity` and `tracking:"continuity"`.
+  Give each identifiable lot an initial holder, location and condition. Record transfers and
+  `visual.propUsage` start and end points. Use `kind:"document"` for documents.
+- For a distinct garment set `kind:"costume"` and `wearerId`. At a change record
+  `visual.worn:{mina:"navy-coat"}`. The outfit stays with Mina even after a cutaway.
+  Use `{mina:"default"}` when she returns to her original clothing. For a garment still
+  on a hanger record her actual worn outfit and link the held garment separately.
+- Include the relevant IDs in `visual.props` and in `visibleSubjects` on the guides
+  where they appear. Keep the current camera, character panels and staging. Supply the
+  approved prop image via `imageUrl` or versioned `references` before making the shot.
+- Reread `level:"assets"` after editing. Check each listed shot against the story, including
+  objects the automatic detector missed. On new v2 boards record `visual.assetReview.basis`
+  from that shot's report via `shotsById` with the complete shot. Explain a false cue in
+  `assetReview.excluded` by category, for example `{"money":"The price is spoken off screen."}`.
+  Review again when the basis changes. Resolve issues before any shot, video or direct
+  editor work. Use `shot_image`, `video_plan` and `flow_session` for the selected route.
+  Never bypass review by calling a provider directly or copying an unverified frame.

@@ -1,3 +1,4 @@
+import {research} from './fixtures/asset-research.mjs';
 import {intentKey,managed} from '../dist/viewer-intent.js';
 import { prepareVideoImages } from '../dist/video-image-inputs.js';
 import { bindDraftCamera } from '../dist/video-prompt.js';
@@ -2017,6 +2018,7 @@ test('H3 sends the measured screen layout with its own image even when the camer
  const file=path.join(dir,'axis.png');
  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=pink:s=16x16','-frames:v','1',file]);
  rows.splice(1,0,{id:'axis',triggers:['angle'],cameraAnchor:'via',required:true,picture:'The door between the friends.',path:'axis.png',sha256:digest(fs.readFileSync(file))});
+ f.board.SB_DOC.locations=[{id:'hall',research:research(dir)}];
  card.shot.location={id:'hall',staging:{camera:[{at:0,fromShot:true},{at:.2,guideFrame:2},{at:1}]},blocking:{actors:[{id:'guest'},{id:'hero'}]}};
  const preview=card.visual.stagingPreview={frames:192,renderKey:'camera-run',contact:{samples:[
    sample(1,[],point(.2,2),point(.8,3)),sample(40,[2],point(.1,2),point(.9,3)),sample(96,[3],point(.5,3),point(.6,2)),sample(192,[3],point(.8,3),point(.2,2))]}};
@@ -2770,6 +2772,7 @@ test('adjacent H3 setups retain ordered pictures, voices and shot ownership in o
  const {f,card,hall,dir,words}=await departureStory(t);
  const opts={episode:f.episode,sceneNo:1};
  Object.assign(f.board.PRODUCTION.videoAuthorization,{maxUsd:5,openingSpendUsd:4});
+ f.board.SB_DOC.locations=[{id:'hall',research:research(dir)}];
  const location={id:'hall',revision:1,continuityGroup:'entry',stateId:'morning',blocking:{axis:['hero','guest']}};
  delete card.edit;
  hall.boundaryBefore={kind:'setup_cut',reason:'The door closes behind the friends.',keepCutReason:'The portrait omits the friends crossing the threshold.'};
@@ -3048,8 +3051,15 @@ test('a v2 moving shot verifies camera-only guides and retains the ordered poses
  }
 });
 
+function registerSetProps(f,card,dir,refresh) {
+ const refs=card.visual.references;
+ f.board.SB_DOC={props:refs.map(r=>({id:r.id,imageUrl:r.path,research:research(dir)}))};
+ card.visual.props=refs.map(r=>r.id);
+ refresh();
+}
+
 test('a v2 optional guide keeps its position on the wire and its lettering even without an action summary', async t=>{
- const {scene,card,pics,plan,moments,refresh,dir}=await ballShot(t);
+ const {f,scene,card,pics,plan,moments,refresh,dir}=await ballShot(t);
  delete card.shot.videoDesign;
  scene.videoDirection.stagedAction=false;
  for(const beat of scene.pictureBeats) delete beat.action;
@@ -3073,6 +3083,8 @@ test('a v2 optional guide keeps its position on the wire and its lettering even 
    execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=0x00aa0'+i+':s=16x16','-frames:v','1',path.join(dir,file)]);
    return {id:'shelf-'+i,role:'prop',use:'video',path:file,purpose:'Keep the shelf.'};
  });
+ assert.throws(plan,/bind the video prop reference/);
+ registerSetProps(f,card,dir,refresh);
  const tight=plan();
  assert.ok(tight.args.references.some(r=>r.id==='s0001-guide-3'));
  assert.ok(!tight.args.references.some(r=>r.id==='s0001-guide-2'));
@@ -3227,8 +3239,12 @@ test('a v2 continuous shot binds its ordered poses to one H3 request and checks 
    return {id:'lamp-'+i,role:'prop',use:'video',path:file,purpose:'Keep the blue lamp.'};
  });
  card.visual.references=extra;
+ registerSetProps(f,card,dir,refresh);
  assert.throws(plan,/shot_capacity_exceeded/);
  delete card.visual.references;
+ delete card.visual.props;
+ delete f.board.SB_DOC;
+ refresh();
  fs.copyFileSync(path.join(dir,extra[0].path),path.join(dir,middle));
  assert.throws(plan,/moment_image_stale/);
 });
@@ -6855,7 +6871,7 @@ test('a Blender pullback carries one, two, then three people into the marked pic
   card.visual.guideFrames[0].imageDirection={evidence:'A crease above her brow.',focus:'her eyes',expression:{maya:'Lips pursed.'}};
   card.visual.guideFrames[1].imageDirection={expression:{maya:'Jaw slack.'}};
   Object.assign(f.board,{FORMAT:'youtube-long-16x9',STORY:{shotVideoVersion:2,shotBoundaryVersion:1,language:'en'},
-    SB_DOC:{locations:[{id:spec.id,name:'Workshop'}],characters:cast.map(id=>({id}))},SCENES:[card],STRUCTURE:{scenes:[scene]}});
+    SB_DOC:{locations:[{id:spec.id,name:'Workshop',research:research(dir)}],characters:cast.map(id=>({id}))},SCENES:[card],STRUCTURE:{scenes:[scene]}});
   f.save();
   const camera=[-.3,-2.6,-5].map((y,i)=>({at:i/2,position:[0,y,1.45],target:[0,1.8,1.35],lensMm:35,...(i===1?{guideFrame:2}:{})}));
   await manageLocation({action:'bind',board,shotId:card.id,manifest,stateId:'day',cameraId:'wide',assetRoot,blocking:{actors},

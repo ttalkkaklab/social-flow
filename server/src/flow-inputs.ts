@@ -1,3 +1,5 @@
+import { checkedAssetResearch } from './asset-research.js';
+import { currentPropPicture } from './asset-coverage.js';
 import { createHash } from 'node:crypto';
 import { closeSync, constants, fstatSync, openSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -82,7 +84,7 @@ function staleGuideBasis(card:Shot, guide:Row, board:Board) {
   catch { return true; }
 }
 
-export function flowInputs(files:Sources, board:Board, localBlocking=false, previousCast=false, legacy=false, replay=false) {
+export function flowInputs(files:Sources, board:Board, localBlocking=false, previousCast=false, legacy=false, replay=false, previousAssets=replay) {
   const review = load('../../skills/_shared/video-selection.js').reviewMovies(board,files.directory);
   const footage = (file:string) => {
     if (replay) return true;
@@ -247,7 +249,7 @@ export function flowInputs(files:Sources, board:Board, localBlocking=false, prev
           'voice_language_mismatch':'voice_pin_unverified'); }
       }
     }
-    const location = word(v.locationId);
+    const location = word(v.locationId) || (previousAssets ? '' : word(card.locationId) || word(scene.locationId));
     if (location) {
       const places = locations.filter(p=>p.id===location);
       let sharedFolder='';
@@ -267,13 +269,18 @@ export function flowInputs(files:Sources, board:Board, localBlocking=false, prev
       add('background',location,location+'.image',path,linked.length===1 ? linked[0].sha256 : undefined,{view,lighting:place.lighting,views:Object.keys(panels)});
     }
     const usage = list(v.propUsage).map(object);
-    const objects = new Set([...ids(v.props),...usage.map(u=>word(u.propId)),...shown.filter(id=>props.some(p=>p.id===id))]);
+    const objects = new Set([...ids(v.props),...(previousAssets ? [] : ids(frames.endProps)),...usage.map(u=>word(u.propId)),...shown.filter(id=>props.some(p=>p.id===id))]);
     for (const id of objects) {
       const records = props.filter(p=>p.id===id);
       if (records.length!==1) blockers.add('prop_unverified');
       const uses = usage.filter(u=>u.propId===id);
+      let picture=records[0]?.imageUrl;
+      if (!previousAssets && records.length===1) {
+        if (uses.length && uses.every(u=>u.visible===false)) continue;
+        try { picture=currentPropPicture(board,card,records[0]); } catch { blockers.add('prop_unverified'); }
+      }
       for (const use of uses.length ? uses : [{}])
-        add('prop',id,(word(use.instanceId)||id)+'.image',records[0]?.imageUrl,undefined,{usage:use});
+        add('prop',id,(word(use.instanceId)||id)+'.image',picture,undefined,{usage:use});
     }
     for (const ref of refs) {
       if (location && ['location','background'].includes(word(ref.role)) &&
@@ -350,7 +357,15 @@ export function sheetInventory(files:Sources,board:Board) {
       voices.push({owner:id,sha256:sample.sha256,status:'pinned',localOnly:true});
     } catch {voices.push({owner:id,status:'pending',localOnly:true});}
   }
+  function researched(id:string,record:Row,folder:string) {
+    try { checkedAssetResearch({...record,id},folder,files.directory); return true; }
+    catch (error) {
+      issues.push({owner:id,slot:id,problem:(error as Error).message});
+      return false;
+    }
+  }
   function place(id:string,record:Row,folder:string) {
+    if (!researched(id,record,folder)) return;
     for(const [view,file] of Object.entries(object(record.panels)))
       picture(id,'background',id+'.'+view,file,folder);
     picture(id,'background',id+'.image',record.imageUrl || record.referenceImage,folder);
@@ -362,7 +377,15 @@ export function sheetInventory(files:Sources,board:Board) {
     else if(record)issues.push({owner:id,slot:id,problem:'location_unverified'});
   }
   for(const row of entries(doc.locations))place(word(row.id),row,files.directory);
-  for(const row of entries(doc.props))picture(word(row.id),'prop',word(row.id)+'.image',row.imageUrl,files.directory);
+  for(const row of entries(doc.props)) {
+    const id=word(row.id);
+    if (!researched(id,row,files.directory)) continue;
+    picture(id,'prop',id+'.image',currentPropPicture(board,undefined,row),files.directory);
+    for (const reference of list(row.references).map(object)) {
+      if (reference.path===currentPropPicture(board,undefined,row)) continue;
+      picture(id,'prop',[id,reference.version,reference.condition].filter(Boolean).join('.'),reference.path,files.directory);
+    }
+  }
   return {pictures,voices,issues};
 }
 

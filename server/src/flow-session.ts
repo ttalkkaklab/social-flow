@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { assetCoverage } from './asset-coverage.js';
 import { lock } from 'proper-lockfile';
 import { z } from 'zod';
 import { createRequire } from 'node:module';
@@ -220,7 +221,7 @@ function checkStagedImages(card:Shot, board:Board, files:ReturnType<typeof local
   return reviewed;
 }
 
-function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'previousPrompt'|'registrationOnly'|'previousCast'|'timed'|'legacy',skipEligibility=!!replay) {
+function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'previousPrompt'|'registrationOnly'|'previousCast'|'timed'|'legacy',skipEligibility=!!replay,previousAssets=!!replay) {
   const legacy=replay==='legacy';
   const {episode,sceneNo,part,mode,resolution,seconds}=input;
   const previous=!!replay && replay!=='preI2v';
@@ -229,7 +230,7 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
   const win=loaded.win;
   // Recover current jobs with the same input filters used at dispatch, even after review receipts expire.
   const report=prepareFlow({action:'inspect',episode,sceneNo,part},input.noPreviz===true,
-    legacy,replay==='timed'||legacy,previous && replay!=='previousPrompt' && replay!=='registrationOnly',previous,!!replay,loaded,skipEligibility);
+    legacy,replay==='timed'||legacy,previous && replay!=='previousPrompt' && replay!=='registrationOnly',previous,!!replay,{...loaded,previousAssets},skipEligibility);
   const images=new Map<string,Asset>();
   const failures=new Set<string>();
   const visible=new Set<string>();
@@ -470,6 +471,9 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
   const evidenceGuard: Record<string, string | null> = {};
   if (!skipEligibility) {
     evidenceGuard[path.join(files.directory, 'scenes.js')] = loaded.sha256;
+    const assets=assetCoverage(win,files.directory,report.units.flatMap(unit=>unit.shotIds));
+    for (const row of assets.reports) for (const issue of row.issues) failures.add('asset_coverage_required: '+row.id+' '+issue);
+    Object.assign(evidenceGuard,assets.evidence);
     const reviewScenes = new Set<number>();
     for (const u of report.units) reviewScenes.add(u.sceneNo);
     for (const asset of all) {
@@ -507,6 +511,9 @@ const resultKey=(plan:Plan)=>routingHash({prompt:plan.prompt,items:plan.items.ma
 function recoverPlan(source:UnitInput,binding:Binding,state:State,expected:string) {
   const current=manifest(source,binding,state,undefined,true);
   if (current.manifest===expected) return current;
+  // Retain reviewed Start, aspect and footage filters for jobs predating asset binding.
+  const previousAssets=manifest(source,binding,state,undefined,true,true);
+  if (previousAssets.manifest===expected) return previousAssets;
   const preI2v=manifest(source,binding,state,'preI2v',true);
   if(preI2v.manifest===expected)return preI2v;
   const oldPrompt=manifest(source,binding,state,'previousPrompt',true);
@@ -710,7 +717,7 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
         const plan=input.sheets?sheetPlan(files,state):manifest(input,binding,state);
         check(plan.manifest===input.manifest,'manifest_changed');
         if(!input.sheets) {
-          const missing=(plan as Plan).blockers.filter(b=>b==='camera_review_required' || b==='no_video' || b.startsWith('character_') || b.startsWith('staged_'));
+          const missing=(plan as Plan).blockers.filter(b=>b==='camera_review_required' || b==='no_video' || b.startsWith('character_') || b.startsWith('staged_') || b.startsWith('asset_coverage_required:'));
           check(!missing.length,'blocked: '+missing.join(', '));
           checkEvidenceGuard((plan as Plan).evidenceGuard);
         }
