@@ -214,12 +214,12 @@ function checkPath(target, { authoring = false, source, synopsisSource, draft = 
       for (const finding of report?.findings ?? []) findings.push({...finding,where:file+' '+finding.where,
         level:draft ? 'warn' : finding.level});
     }
-    if (result.data?.pacing !== undefined) {
-      const {pacingReport} = require('./story-pacing.js');
-      const report = pacingReport(src,{reading:saved?.pacingRead});
+    const {pacingReport,cyclePolicy} = require('./story-pacing.js');
+    if (result.data?.pacing !== undefined || cyclePolicy(directory)) {
+      const report = pacingReport(src,{dir:directory,reading:saved?.pacingRead});
       if (files.length === 1) pacing = report;
       for (const finding of report?.findings ?? []) findings.push({...finding, where:file+' '+finding.where,
-        level:draft ? 'warn' : finding.level});
+        level:draft || (finding.code==='pacing_required' && path.basename(file)!=='scenario.md') ? 'warn' : finding.level});
     }
     if (result.data && path.basename(file) === 'scenario.md') {
       promiseCoverage = require('../../_shared/episode-authoring/story-promises.js').episodeCoverage(directory,

@@ -97,7 +97,10 @@ function prepare(directory, request) {
     if (doc.name === 'review-localization.json') validate(JSON.parse(doc.content));
     if (doc.name === 'story-cycles.json') {
       const board = require('../../autoproduce/references/cost-preview.js').readScenes(path.join(directory,'scenes.js'));
-      const missing = require('./story-cycles.js').validateCycles(JSON.parse(doc.content), board);
+      const {validateCycles,cycleTiming} = require('./story-cycles.js');
+      const plan = JSON.parse(doc.content);
+      const missing = validateCycles(plan, board);
+      warnings.push(...cycleTiming(directory,board,plan.cycles).findings.map(f=>({...f,level:'warn'})));
       if (missing.length) warnings.push({level:'warn', code:'cycle_viewer_intent', shots:missing});
     }
     return {name:doc.name, file, beforeSha256:before.sha256, afterSha256, mode:before.mode, content:doc.content};

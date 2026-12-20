@@ -169,8 +169,7 @@
     for (const line of researchDigest(win)) warn('props', line);
     return findings;
   }
-  // What each prop's look is based on (prop-research.md): research {sources:[{url,title?,image?}], observed}, or "none"
-  // for a prop with nothing real to look up. A legacy `source` URL counts as a page that was read.
+  // Legacy digest for old boards. The server checks the complete search record on registration and use.
   // saved(path) tells whether a source's picture is on disk; a reader without a file system takes the sheet's word.
   function research(win, saved = () => true) {
     const undecided = [], unseen = [];
@@ -186,7 +185,7 @@
     const { undecided, unseen } = research(win, saved), notes = [];
     if (undecided.length) notes.push('no look-up of the real thing recorded for ' + undecided.join(', '));
     if (unseen.length) notes.push('looked up without a saved picture of the real thing: ' + unseen.join(', '));
-    return notes.length ? ['Props: ' + notes.join(' / ') + '. Record research {sources, observed} or "none" on the prop sheet (prop-research.md).'] : [];
+    return notes.length ? ['Props: ' + notes.join(' / ') + '. Check storyboard_read level=assets and record three inspected pictures per sheet (prop-research.md).'] : [];
   }
   // One prop's slice of the board for a frame: its sheet entry, its ledger history and its usage in this shot only,
   // with the well-formed characters. Checking the slice finds exactly the errors that can make this prop's state wrong.

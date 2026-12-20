@@ -22522,7 +22522,7 @@ var require_dispatcher = __commonJS({
     "use strict";
     var EventEmitter = __require("node:events");
     var WrapHandler = require_wrap_handler();
-    var wrapInterceptor = (dispatch) => (opts, handler) => dispatch(opts, WrapHandler.wrap(handler));
+    var wrapInterceptor = (dispatch2) => (opts, handler) => dispatch2(opts, WrapHandler.wrap(handler));
     var Dispatcher = class extends EventEmitter {
       dispatch() {
         throw new Error("not implemented");
@@ -22535,7 +22535,7 @@ var require_dispatcher = __commonJS({
       }
       compose(...args) {
         const interceptors = Array.isArray(args[0]) ? args[0] : args;
-        let dispatch = this.dispatch.bind(this);
+        let dispatch2 = this.dispatch.bind(this);
         for (const interceptor of interceptors) {
           if (interceptor == null) {
             continue;
@@ -22543,14 +22543,14 @@ var require_dispatcher = __commonJS({
           if (typeof interceptor !== "function") {
             throw new TypeError(`invalid interceptor, expected function received ${typeof interceptor}`);
           }
-          dispatch = interceptor(dispatch);
-          dispatch = wrapInterceptor(dispatch);
-          if (dispatch == null || typeof dispatch !== "function" || dispatch.length !== 2) {
+          dispatch2 = interceptor(dispatch2);
+          dispatch2 = wrapInterceptor(dispatch2);
+          if (dispatch2 == null || typeof dispatch2 !== "function" || dispatch2.length !== 2) {
             throw new TypeError("invalid interceptor");
           }
         }
         return new Proxy(this, {
-          get: (target, key) => key === "dispatch" ? dispatch : target[key]
+          get: (target, key) => key === "dispatch" ? dispatch2 : target[key]
         });
       }
     };
@@ -30949,7 +30949,7 @@ var require_retry_handler = __commonJS({
       }
     }
     var RetryHandler = class _RetryHandler {
-      constructor(opts, { dispatch, handler }) {
+      constructor(opts, { dispatch: dispatch2, handler }) {
         const { retryOptions, ...dispatchOpts } = opts;
         const {
           // Retry scoped
@@ -30966,7 +30966,7 @@ var require_retry_handler = __commonJS({
           throwOnError
         } = retryOptions ?? {};
         this.error = null;
-        this.dispatch = dispatch;
+        this.dispatch = dispatch2;
         this.handler = WrapHandler.wrap(handler);
         this.opts = { ...dispatchOpts, body: wrapRequestBody(opts.body) };
         this.retryOpts = {
@@ -32775,11 +32775,11 @@ var require_mock_utils = __commonJS({
       return newMockDispatch;
     }
     function deleteMockDispatch(mockDispatches, key) {
-      const index = mockDispatches.findIndex((dispatch) => {
-        if (!dispatch.consumed) {
+      const index = mockDispatches.findIndex((dispatch2) => {
+        if (!dispatch2.consumed) {
           return false;
         }
-        return matchKey(dispatch, key);
+        return matchKey(dispatch2, key);
       });
       if (index !== -1) {
         mockDispatches.splice(index, 1);
@@ -32897,7 +32897,7 @@ var require_mock_utils = __commonJS({
       const agent = this[kMockAgent];
       const origin = this[kOrigin];
       const originalDispatch = this[kOriginalDispatch];
-      return function dispatch(opts, handler) {
+      return function dispatch2(opts, handler) {
         if (agent.isMockActive) {
           try {
             mockDispatch.call(this, opts, handler);
@@ -33668,7 +33668,7 @@ var require_mock_agent = __commonJS({
       }
       pendingInterceptors() {
         const mockAgentClients = this[kClients];
-        return Array.from(mockAgentClients.entries()).flatMap(([origin, result]) => result.dispatcher[kDispatches].map((dispatch) => ({ ...dispatch, origin }))).filter(({ pending }) => pending);
+        return Array.from(mockAgentClients.entries()).flatMap(([origin, result]) => result.dispatcher[kDispatches].map((dispatch2) => ({ ...dispatch2, origin }))).filter(({ pending }) => pending);
       }
       assertNoPendingInterceptors({ pendingInterceptorsFormatter = new PendingInterceptorsFormatter() } = {}) {
         const pending = this.pendingInterceptors();
@@ -34576,14 +34576,14 @@ var require_redirect_handler = __commonJS({
         if (maxRedirections != null && (!Number.isInteger(maxRedirections) || maxRedirections < 0)) {
           throw new InvalidArgumentError("maxRedirections must be a positive number");
         }
-        const dispatch = dispatcher.dispatch.bind(dispatcher);
-        return (opts, originalHandler) => dispatch(opts, new _RedirectHandler(dispatch, maxRedirections, opts, originalHandler));
+        const dispatch2 = dispatcher.dispatch.bind(dispatcher);
+        return (opts, originalHandler) => dispatch2(opts, new _RedirectHandler(dispatch2, maxRedirections, opts, originalHandler));
       }
-      constructor(dispatch, maxRedirections, opts, handler) {
+      constructor(dispatch2, maxRedirections, opts, handler) {
         if (maxRedirections != null && (!Number.isInteger(maxRedirections) || maxRedirections < 0)) {
           throw new InvalidArgumentError("maxRedirections must be a positive number");
         }
-        this.dispatch = dispatch;
+        this.dispatch = dispatch2;
         this.location = null;
         const { maxRedirections: _, ...cleanOpts } = opts;
         this.opts = cleanOpts;
@@ -34713,15 +34713,15 @@ var require_redirect = __commonJS({
     "use strict";
     var RedirectHandler = require_redirect_handler();
     function createRedirectInterceptor({ maxRedirections: defaultMaxRedirections } = {}) {
-      return (dispatch) => {
+      return (dispatch2) => {
         return function Intercept(opts, handler) {
           const { maxRedirections = defaultMaxRedirections, ...rest } = opts;
           if (maxRedirections == null || maxRedirections === 0) {
-            return dispatch(opts, handler);
+            return dispatch2(opts, handler);
           }
           const dispatchOpts = { ...rest };
-          const redirectHandler = new RedirectHandler(dispatch, maxRedirections, dispatchOpts, handler);
-          return dispatch(dispatchOpts, redirectHandler);
+          const redirectHandler = new RedirectHandler(dispatch2, maxRedirections, dispatchOpts, handler);
+          return dispatch2(dispatchOpts, redirectHandler);
         };
       };
     }
@@ -34802,9 +34802,9 @@ var require_response_error = __commonJS({
       }
     };
     module.exports = () => {
-      return (dispatch) => {
+      return (dispatch2) => {
         return function Intercept(opts, handler) {
-          return dispatch(opts, new ResponseErrorHandler(opts, { handler }));
+          return dispatch2(opts, new ResponseErrorHandler(opts, { handler }));
         };
       };
     };
@@ -34817,15 +34817,15 @@ var require_retry4 = __commonJS({
     "use strict";
     var RetryHandler = require_retry_handler();
     module.exports = (globalOpts) => {
-      return (dispatch) => {
+      return (dispatch2) => {
         return function retryInterceptor(opts, handler) {
-          return dispatch(
+          return dispatch2(
             opts,
             new RetryHandler(
               { ...opts, retryOptions: { ...globalOpts, ...opts.retryOptions } },
               {
                 handler,
-                dispatch
+                dispatch: dispatch2
               }
             )
           );
@@ -34900,11 +34900,11 @@ var require_dump = __commonJS({
     function createDumpInterceptor({ maxSize: defaultMaxSize } = {
       maxSize: 1024 * 1024
     }) {
-      return (dispatch) => {
+      return (dispatch2) => {
         return function Intercept(opts, handler) {
           const { dumpMaxSize = defaultMaxSize } = opts;
           const dumpHandler = new DumpHandler({ maxSize: dumpMaxSize, signal: opts.signal }, handler);
-          return dispatch(opts, dumpHandler);
+          return dispatch2(opts, dumpHandler);
         };
       };
     }
@@ -35224,13 +35224,13 @@ var require_dns = __commonJS({
       #controller = null;
       #newOrigin = null;
       #firstTry = true;
-      constructor(state, { origin, handler, dispatch, newOrigin }, opts) {
+      constructor(state, { origin, handler, dispatch: dispatch2, newOrigin }, opts) {
         super(handler);
         this.#origin = origin;
         this.#newOrigin = newOrigin;
         this.#opts = { ...opts };
         this.#state = state;
-        this.#dispatch = dispatch;
+        this.#dispatch = dispatch2;
       }
       onResponseError(controller, err) {
         switch (err.code) {
@@ -35319,11 +35319,11 @@ var require_dns = __commonJS({
         storage: interceptorOpts?.storage
       };
       const instance = new DNSInstance(opts);
-      return (dispatch) => {
+      return (dispatch2) => {
         return function dnsInterceptor(origDispatchOpts, handler) {
           const origin = origDispatchOpts.origin.constructor === URL ? origDispatchOpts.origin : new URL(origDispatchOpts.origin);
           if (isIP2(origin.hostname) !== 0) {
-            return dispatch(origDispatchOpts, handler);
+            return dispatch2(origDispatchOpts, handler);
           }
           instance.runLookup(origin, origDispatchOpts, (err, newOrigin) => {
             if (err) {
@@ -35336,10 +35336,10 @@ var require_dns = __commonJS({
               origin: newOrigin.origin,
               headers: withHostHeader(origin.host, origDispatchOpts.headers)
             };
-            dispatch(
+            dispatch2(
               dispatchOpts,
               instance.getHandler(
-                { origin, dispatch, handler, newOrigin },
+                { origin, dispatch: dispatch2, handler, newOrigin },
                 origDispatchOpts
               )
             );
@@ -37297,7 +37297,7 @@ var require_cache2 = __commonJS({
       const staleWhileRevalidateExpiry = result.staleAt + staleWhileRevalidate * 1e3;
       return now <= staleWhileRevalidateExpiry;
     }
-    function handleUncachedResponse(dispatch, globalOpts, cacheKey, handler, opts, reqCacheControl) {
+    function handleUncachedResponse(dispatch2, globalOpts, cacheKey, handler, opts, reqCacheControl) {
       if (reqCacheControl?.["only-if-cached"]) {
         let aborted = false;
         try {
@@ -37325,7 +37325,7 @@ var require_cache2 = __commonJS({
         }
         return true;
       }
-      return dispatch(opts, new CacheHandler(globalOpts, cacheKey, handler));
+      return dispatch2(opts, new CacheHandler(globalOpts, cacheKey, handler));
     }
     function sendCachedValue(handler, opts, result, age, context, isStale2) {
       const stream = util2.isStream(result.body) ? result.body : Readable.from(result.body ?? []);
@@ -37381,20 +37381,20 @@ var require_cache2 = __commonJS({
         });
       }
     }
-    function handleResult2(dispatch, globalOpts, cacheKey, handler, opts, reqCacheControl, result) {
+    function handleResult2(dispatch2, globalOpts, cacheKey, handler, opts, reqCacheControl, result) {
       if (!result) {
-        return handleUncachedResponse(dispatch, globalOpts, cacheKey, handler, opts, reqCacheControl);
+        return handleUncachedResponse(dispatch2, globalOpts, cacheKey, handler, opts, reqCacheControl);
       }
       if (globalOpts.type === "shared" && Object.hasOwn(result.headers, "set-cookie")) {
         if (util2.isStream(result.body)) {
           result.body.on("error", nop).destroy();
         }
         deleteCachedValue(globalOpts.store, cacheKey);
-        return handleUncachedResponse(dispatch, globalOpts, cacheKey, handler, opts, reqCacheControl);
+        return handleUncachedResponse(dispatch2, globalOpts, cacheKey, handler, opts, reqCacheControl);
       }
       const now = Date.now();
       if (now > result.deleteAt) {
-        return dispatch(opts, new CacheHandler(globalOpts, cacheKey, handler));
+        return dispatch2(opts, new CacheHandler(globalOpts, cacheKey, handler));
       }
       const age = Math.round((now - result.cachedAt) / 1e3);
       const requestMaxAgeExpired = reqCacheControl?.["max-age"] !== void 0 && age >= reqCacheControl["max-age"];
@@ -37402,13 +37402,13 @@ var require_cache2 = __commonJS({
       const revalidate = requestMaxAgeExpired || needsRevalidation(result, reqCacheControl, opts);
       if (stale || revalidate) {
         if (util2.isStream(opts.body) && util2.bodyLength(opts.body) !== 0) {
-          return dispatch(opts, new CacheHandler(globalOpts, cacheKey, handler));
+          return dispatch2(opts, new CacheHandler(globalOpts, cacheKey, handler));
         }
         if (!revalidate && withinStaleWhileRevalidateWindow(result, globalOpts.type)) {
           sendCachedValue(handler, opts, result, age, null, true);
           queueMicrotask(() => {
             const headers3 = makeRevalidationHeaders(opts, result);
-            dispatch(
+            dispatch2(
               {
                 ...opts,
                 headers: headers3
@@ -37440,7 +37440,7 @@ var require_cache2 = __commonJS({
           }
         }
         const headers2 = makeRevalidationHeaders(opts, result);
-        return dispatch(
+        return dispatch2(
           {
             ...opts,
             headers: headers2
@@ -37454,7 +37454,7 @@ var require_cache2 = __commonJS({
                       result.body.on("error", nop).destroy();
                     }
                     deleteCachedValue(globalOpts.store, cacheKey);
-                    return dispatch(opts, new CacheHandler(globalOpts, cacheKey, handler));
+                    return dispatch2(opts, new CacheHandler(globalOpts, cacheKey, handler));
                   }
                   if (revalidationResponseUpdatesCacheControl(headers3)) {
                     deleteCachedValue(globalOpts.store, cacheKey);
@@ -37508,10 +37508,10 @@ var require_cache2 = __commonJS({
           safeMethodsToNotCache.push(method);
         }
       }
-      return (dispatch) => {
+      return (dispatch2) => {
         return (opts2, handler) => {
           if (!opts2.origin || arrayIncludes(safeMethodsToNotCache, opts2.method)) {
-            return dispatch(opts2, handler);
+            return dispatch2(opts2, handler);
           }
           if (origins !== void 0) {
             const requestOrigin = opts2.origin.toString().toLowerCase();
@@ -37529,7 +37529,7 @@ var require_cache2 = __commonJS({
               }
             }
             if (!isAllowed) {
-              return dispatch(opts2, handler);
+              return dispatch2(opts2, handler);
             }
           }
           opts2 = {
@@ -37538,16 +37538,16 @@ var require_cache2 = __commonJS({
           };
           const reqCacheControl = opts2.headers?.["cache-control"] ? parseCacheControlHeader(opts2.headers["cache-control"]) : hasPragmaNoCache(opts2.headers) ? { "no-cache": true } : void 0;
           if (reqCacheControl?.["no-store"]) {
-            return dispatch(opts2, handler);
+            return dispatch2(opts2, handler);
           }
           const cacheKey = makeCacheKey(opts2);
           if (!arrayIncludes(util2.safeHTTPMethods, opts2.method)) {
-            return dispatch(opts2, new CacheHandler(globalOpts, cacheKey, handler));
+            return dispatch2(opts2, new CacheHandler(globalOpts, cacheKey, handler));
           }
           const result = store.get(cacheKey);
           if (result && typeof result.then === "function") {
             return result.then((result2) => handleResult2(
-              dispatch,
+              dispatch2,
               globalOpts,
               cacheKey,
               handler,
@@ -37557,7 +37557,7 @@ var require_cache2 = __commonJS({
             ));
           } else {
             return handleResult2(
-              dispatch,
+              dispatch2,
               globalOpts,
               cacheKey,
               handler,
@@ -37880,10 +37880,10 @@ var require_decompress = __commonJS({
         );
         warningEmitted = true;
       }
-      return (dispatch) => {
+      return (dispatch2) => {
         return (opts, handler) => {
           const decompressHandler = new DecompressHandler(handler, options);
-          return dispatch(opts, decompressHandler);
+          return dispatch2(opts, decompressHandler);
         };
       };
     }
@@ -38289,10 +38289,10 @@ var require_deduplicate = __commonJS({
       const skipHeaderNamesSet = new Set(skipHeaderNames.map((name2) => name2.toLowerCase()));
       const excludeHeaderNamesSet = new Set(excludeHeaderNames.map((name2) => name2.toLowerCase()));
       const pendingRequests = /* @__PURE__ */ new Map();
-      return (dispatch) => {
+      return (dispatch2) => {
         return (opts2, handler) => {
           if (!opts2.origin || methods.includes(opts2.method) === false) {
-            return dispatch(opts2, handler);
+            return dispatch2(opts2, handler);
           }
           opts2 = {
             ...opts2,
@@ -38301,7 +38301,7 @@ var require_deduplicate = __commonJS({
           if (skipHeaderNamesSet.size > 0) {
             for (const headerName of Object.keys(opts2.headers)) {
               if (skipHeaderNamesSet.has(headerName.toLowerCase())) {
-                return dispatch(opts2, handler);
+                return dispatch2(opts2, handler);
               }
             }
           }
@@ -38312,7 +38312,7 @@ var require_deduplicate = __commonJS({
             if (pendingHandler.addWaitingHandler(handler)) {
               return true;
             }
-            return dispatch(opts2, handler);
+            return dispatch2(opts2, handler);
           }
           const deduplicationHandler = new DeduplicationHandler(
             handler,
@@ -38328,7 +38328,7 @@ var require_deduplicate = __commonJS({
           if (pendingRequestsChannel.hasSubscribers) {
             pendingRequestsChannel.publish({ size: pendingRequests.size, key: dedupeKey, type: "added" });
           }
-          return dispatch(opts2, deduplicationHandler);
+          return dispatch2(opts2, deduplicationHandler);
         };
       };
     };
@@ -41334,7 +41334,7 @@ var require_fetch = __commonJS({
         })();
       }
       try {
-        const { body, status, statusText, headersList, socket } = await dispatch({ body: requestBody });
+        const { body, status, statusText, headersList, socket } = await dispatch2({ body: requestBody });
         if (socket) {
           response = makeResponse({ status, statusText, headersList, socket });
         } else {
@@ -41430,7 +41430,7 @@ var require_fetch = __commonJS({
         fetchParams.controller.connection.destroy();
       }
       return response;
-      function dispatch({ body }) {
+      function dispatch2({ body }) {
         const url = requestCurrentURL(request);
         const agent = fetchParams.controller.dispatcher;
         const path13 = url.pathname + url.search;
@@ -50894,6 +50894,10 @@ var backgroundAction = external_exports.discriminatedUnion("mode", [
     ctx.addIssue({ code: "custom", path: ["cue"], message: "Name the people who hold still and the reason for the pause." });
 });
 
+// src/episode-dispatch.ts
+import { AsyncLocalStorage } from "node:async_hooks";
+var dispatch = new AsyncLocalStorage();
+
 // src/h3-scene.ts
 import { createRequire as createRequire16 } from "node:module";
 
@@ -51655,8 +51659,8 @@ import path3 from "node:path";
 import { randomUUID as randomUUID2 } from "node:crypto";
 
 // src/video-events.ts
-import { AsyncLocalStorage } from "node:async_hooks";
-var videoEvents = new AsyncLocalStorage();
+import { AsyncLocalStorage as AsyncLocalStorage2 } from "node:async_hooks";
+var videoEvents = new AsyncLocalStorage2();
 function recordVideoSubmission(id3, meta) {
   if (id3) videoEvents.getStore()?.submitted(id3, meta);
 }
@@ -56323,7 +56327,7 @@ import * as path9 from "node:path";
 // package.json
 var package_default = {
   name: "@zeans/social-flow-mcp-server",
-  version: "0.136.9",
+  version: "0.136.10",
   license: "Apache-2.0",
   description: "Bundled MCP server for Social Flow. Manage channels, write stories, direct shots, review generated media and publish to YouTube, TikTok, Instagram, Facebook Pages and Threads.",
   type: "module",
@@ -59699,6 +59703,8 @@ var guideFramesSchema = external_exports.array(external_exports.object({
   path: nonEmpty2.optional().describe("Inspected local composition image relative to the storyboard")
 }).strict());
 var visualSchema = external_exports.object({
+  worn: external_exports.record(nonEmpty2).optional(),
+  assetReview: external_exports.object({ basis: nonEmpty2, excluded: external_exports.record(nonEmpty2).optional() }).strict().optional(),
   guideFrames: guideFramesSchema.optional(),
   imagePromptDrafts: external_exports.record(imagePromptRole, nonEmpty2).optional(),
   camera: cameraSchema.optional(),
@@ -59808,7 +59814,7 @@ var shotSchema = external_exports.object({
     }) };
   }).optional()
 }).passthrough();
-var readLevelSchema = external_exports.enum(["outline", "scenes", "shots", "full", "direction"]);
+var readLevelSchema = external_exports.enum(["outline", "scenes", "shots", "full", "direction", "assets"]);
 var audienceId = external_exports.string().trim().min(1);
 var aceRecordingSchema = external_exports.object({ songId: nonEmpty2, file: nonEmpty2, sha256: external_exports.string().regex(/^[a-f0-9]{64}$/) }).strict();
 var cueId = audienceId.regex(/^[a-z0-9][a-z0-9-]*$/);
@@ -59933,6 +59939,16 @@ var storyboardApplySchema = external_exports.object({
   expectedSha256: external_exports.string().regex(/^[a-f0-9]{64}$/).optional().describe("Required for propSheet file edits; use the hash from storyboard_read"),
   audienceEffects: audienceEffectsSchema.optional(),
   sfxEntries: sfxEntriesSchema.optional(),
+  assetSearch: external_exports.discriminatedUnion("action", [
+    external_exports.object({ action: external_exports.literal("restore") }).strict(),
+    external_exports.object({
+      action: external_exports.literal("skip"),
+      hostSearchUnavailable: external_exports.literal(true),
+      confirmWithoutSearch: external_exports.literal(true),
+      reason: nonEmpty2,
+      userReply: nonEmpty2
+    }).strict()
+  ]).optional(),
   propSheet: external_exports.object({
     props: external_exports.array(external_exports.record(external_exports.unknown())),
     continuity: external_exports.record(external_exports.unknown()).optional()

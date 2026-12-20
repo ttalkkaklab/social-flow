@@ -45,11 +45,9 @@ after saving. Do not imply that a download saved the storyboard.
 
 `props[]`: stable `id`, optional `name`, `description`, `imageUrl`,
 `appearanceVersion`, `references: [{path,version,condition?}]`,
-`researchRequired`, `research` and `tracking: appearance | continuity`. `research` is what the look is based
-on ([prop research](prop-research.md)): `{query, sources: [{url, title?, image?, license?}], observed}`
-— the pages opened, the saved picture of the real thing and, in English, what it shows —
-or `"none"` for a prop with nothing real to look up. A legacy `source` URL reads as one
-page without a saved picture. A physical duplicate has another id; damaged
+`research` and `tracking: appearance | continuity`. Before registration follow
+[prop research](prop-research.md) for three inspected images, the episode search decision,
+`kind`, monetary `quantity` and costume `wearerId`. A physical duplicate has another id; damaged
 and intact references of the same object share its id. `characterId` is legacy
 ownership only; it never proves custody. Missing history stays unknown.
 
@@ -108,10 +106,7 @@ The shared `prop-continuity.js` validates MCP writes, `check-scenes.js`
 and prompt generation. It computes snapshots without mutating input.
 `check` warns about a registered prop that no shot links (`visual.props`,
 `frames.endProps` or an event's `shotIds`): link it to its shots, or drop it if the
-story does not need it. It also names, in one line, the props with no `research`
-decision and those looked up without a saved picture; every board write prints the same
-line and `shot_image` warns `prop_research_missing` for an undecided prop in its frame.
-Drafts accept those warnings. Producing a required prop or background needs the image search record described in [prop research](prop-research.md).
+story does not need it. Check `storyboard_read` at `level:"assets"` for missing evidence and shot links.
 
 `shot_image` reads the same snapshot for the props a frame shows. A prop hidden in
 the shot (`visible:false`) stays out of the picture. Each other prop sends one
@@ -122,12 +117,9 @@ when the shot opens, the end image the one for its closing state. A reference wh
 a reference of the current version; a known condition without its own reference is
 warned about. The prop's `Image N` line carries its English description, holder,
 location, condition and screen position; fields in another script stay out with a
-warning. A prop without any picture is described in the prompt and warned about.
-Ledger errors never stop the frame (`snapshot(..., {lenient:true})`): each prop is
-checked on its own slice — its sheet entry, its initial state and events, and its
-usage in this shot. A prop whose slice has errors, or whose ledger is malformed,
-goes in without a state and with a warning naming them; the other props keep
-their states whatever else on the board is broken.
+warning. A visible prop requires a usable picture. Correct ledger errors before a v2 shot
+or a payment. Older boards can report a missing state for ordinary props while retaining
+the valid states of other objects.
 
 The ordinary still assembler and spatial assembler include per-shot prop states;
 source image arguments include prop reference images (`--json` on the ordinary

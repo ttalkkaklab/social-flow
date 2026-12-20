@@ -1,3 +1,4 @@
+import {assetCoverage} from './asset-coverage.js';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { basename, isAbsolute, join } from 'node:path';
@@ -206,7 +207,7 @@ function previewPrompt(card:Shot, scene:Scene, template:string, plan:CameraPlan|
   return {template,nodes,rendered,...(!previousPrompt && card.shot?.coverage?.referenceUse==='continuity'?{continuityOnly:true}:{})};
 }
 
-export function prepareFlow(args:unknown, localBlocking=false, legacy=false, replayTiming=false, previousCast=false, previousPrompt=legacy || replayTiming || previousCast, replay=false, preloaded?:{win:Board; sha256:string}, skipCameraReview=replay) {
+export function prepareFlow(args:unknown, localBlocking=false, legacy=false, replayTiming=false, previousCast=false, previousPrompt=legacy || replayTiming || previousCast, replay=false, preloaded?:{win:Board; sha256:string; previousAssets?:boolean}, skipCameraReview=replay) {
   const query = inspect.parse(args);
   const files = localSources(query.episode);
   const file = join(files.directory,'scenes.js');
@@ -223,7 +224,7 @@ export function prepareFlow(args:unknown, localBlocking=false, legacy=false, rep
   const video = load('../../skills/storyboard/references/shot-video.js');
   const {suppliedFootage} = load('../../skills/storyboard/references/render-routing.js');
   const shotBoard:boolean = video.isShotVideo(board);
-  const inputsFor = flowInputs(files,board,localBlocking,previousCast,legacy,replay);
+  const inputsFor = flowInputs(files,board,localBlocking,previousCast,legacy,replay,preloaded?.previousAssets);
   const snapshot = files.optional(join(files.base,'.work/model-settings.json')) as
     {config?:{models?:{speech?:{engine?:string}}}}|undefined;
   const savedSpeechEngine = snapshot?.config?.models?.speech?.engine ?? null;
@@ -353,15 +354,19 @@ export function prepareFlow(args:unknown, localBlocking=false, legacy=false, rep
       cameraReviews.push(summary);
     }
   }
+  const assetIssues = skipCameraReview || preloaded ? [] :
+    assetCoverage(board,files.directory,units.flatMap(unit=>unit.shotIds)).reports.filter(row=>row.issues.length);
   const cameraReviewRequired = cameraReviews.some(r => r.status !== 'ready');
   return {engine:'google-flow',action:'inspect',channel:basename(files.channel),boardSha256,
     executable:false,videoSubmitted:false,quote:null,profile:null,
     savedSpeechEngine,images:[...aliases.values()],requiredCharacters,inspectionSha256:digest([boardSha256,savedSpeechEngine,units]),
+    ...(assetIssues.length ? {assetIssues} : {}),
     ...(cameraReviews.length ? {cameraReviews} : {}),
     requiredSound:{audioSource:'video',speechEngine:'none'},
     blockers:['policy_blocked','account_unqualified','rights_pending','editor_unverified','audio_instructions_unverified',
       ...(savedSpeechEngine==='none'?[]:['speech_engine_unverified']),
       ...(requiredCharacters.length?['character_registration_required']:[]),
+      ...(assetIssues.length?['asset_coverage_required']:[]),
       ...(cameraReviewRequired?['camera_review_required']:[])],
     requires:['owner_route_exception','private_project_binding',
       ...(requiredCharacters.length?['character_registration']:[]),

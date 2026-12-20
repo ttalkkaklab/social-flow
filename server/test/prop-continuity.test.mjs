@@ -1,3 +1,4 @@
+import {offline} from './fixtures/asset-research.mjs';
 import { setupProject } from './workflow-fixture.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -87,6 +88,7 @@ test('CLI validates atomically, refuses stale writes, backs up approval, preserv
 
 test('globals prop edits and removals require a current hash and preserve a backup', () => {
   const dir = mkdtempSync(join(tmpdir(), 'props-globals-'));
+  offline(dir);
   setupProject(dir);
   try {
     const win = fixture();

@@ -1,3 +1,5 @@
+import {research} from './fixtures/asset-research.mjs';
+import {flowInputs,localSources} from '../dist/flow-inputs.js';
 import {guideImageBasis,stagedPictureBasis} from '../dist/shot-image-basis.js';
 import layout from '../../skills/storyboard/references/screen-layout.js';
 import locations from '../../skills/storyboard/references/location-assets.js';
@@ -23,9 +25,10 @@ import {TOOLS} from '../dist/tools.js';
 
 const spaceId=9, requestId='flow-first', scope={sceneNo:1,part:'s0001'}, request={spaceId,requestId};
 const hex='a'.repeat(64);
-async function fixture(t) {
-  const channel=fs.realpathSync(fs.mkdtempSync(join(tmpdir(),'flow-test-')));
-  t.after(()=>fs.rmSync(channel,{recursive:true,force:true}));
+async function fixture(t,scoped=false) {
+  const root=fs.realpathSync(fs.mkdtempSync(join(tmpdir(),'flow-test-')));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const channel=scoped?join(root,'data','isekai-minimap'):root;
   const episode=join(channel,'episodes','pilot'), dir=join(episode,'storyboard');
   fs.mkdirSync(dir,{recursive:true});
   fs.mkdirSync(join(episode,'.work'));
@@ -97,7 +100,7 @@ async function fixture(t) {
   const call=(action,body={})=>flowSession({action,episode,...body},drive);
   await call('bind',{name:binding.name,confirmProject:true,spaceId,profileId:'Test'});
   const plan=await call('diff',scope);
-  assert.deepEqual(plan.blockers,[]);
+  if (!scoped) assert.deepEqual(plan.blockers,[]);
   const sync={spaceId,...scope,rights:true,manifest:plan.manifest,images:plan.items.map(i=>i.sha256)};
   const draft={...scope,...request,rights:true,manifest:plan.manifest};
   const prepare=async()=>{
@@ -107,6 +110,13 @@ async function fixture(t) {
   };
   return {episode,dir,call,drive,options,calls,board,shot,write,writeOnly,review,prepare,sync,draft,resultId};
 }
+
+test('Flow reports missing cycle review on an untracked board before new shot work',async t=>{
+  const {call,draft,sync}=await fixture(t,true);
+  assert.match((await call('diff',scope)).blockers.join(' '),/cycle_review: .*pacing_required/);
+  await assert.rejects(call('sync',sync),/pacing_required/);
+  await assert.rejects(call('draft',draft),/pacing_required/);
+});
 
 test('only the approved scope, image revisions, quote and explicit generation pass the channel gate',async t=>{
   const {call,calls,draft,sync,prepare,shot,write}=await fixture(t);
@@ -230,11 +240,11 @@ test('a channel sync uses registered views only, shares identical bytes and dete
   fs.writeFileSync(join(person,'identity.md'),'# Mina');
   fs.writeFileSync(join(person,'panels.json'),JSON.stringify({panels:{face:{file:'face.png'},front:{file:'body.png'}}}));
   fs.writeFileSync(join(dir,'cast.json'),JSON.stringify({characters:[{id:'mina'}]}));
-  fs.writeFileSync(join(place,'background.json'),JSON.stringify({id:'dock',panels:{front:'light.png'}}));
+  fs.writeFileSync(join(place,'background.json'),JSON.stringify({id:'dock',research:research(place),panels:{front:'light.png'}}));
   for(const file of [join(person,'face.png'),join(person,'body.png'),join(place,'light.png')])
     fs.copyFileSync(join(dir,'boat.png'),file);
   fs.writeFileSync(join(person,'unregistered.png'),'never upload');
-  board.SB_DOC={props:[{id:'buoy',imageUrl:'boat.png'}]};
+  board.SB_DOC={props:[{id:'buoy',imageUrl:'boat.png',research:research(dir)}]};
   shot.visual={...shot.visual,characters:['mina'],props:['buoy'],locationId:'dock',locationView:'front'};
   write();
   const sheets=await call('sheets');
@@ -467,6 +477,20 @@ function stagePicture({dir,board,shot,write}){
   return pin;
 }
 
+test('an earlier paid Flow request keeps its staged opening without newly inferred sheet references',async t=>{
+  const f=await fixture(t),{episode,board,shot}=f;
+  const scene=board.STRUCTURE.scenes[0];
+  scene.locationId='dock';
+  board.SB_DOC={locations:[{id:'dock',panels:{front:'boat.png'}}]};
+  shot.visual.locationView='front';
+  const start=stagePicture(f);
+  const roles=previousAssets=>flowInputs(localSources(episode),board,false,false,false,false,previousAssets)
+    (shot,scene,true,[],new Set()).inputs.map(i=>i.role);
+  assert.ok(roles(false).includes('background'));
+  assert.deepEqual(roles(true),['start']);
+  assert.equal(shot.visual.stagedPictures.start.image,start.image);
+});
+
 test('staged Flow uses the reviewed portrait as Start and rejects substitutions before upload',async t=>{
   const f=await fixture(t),{dir,call,shot,write}=f;
   const pin=stagePicture(f),settings={...scope,reviewedStart:pin.image};
@@ -530,7 +554,7 @@ test('a staged moment promoted to End keeps its own guide and requires the finis
 test('Frames accepts only the exact set of sheet revisions incorporated into the opening',async t=>{
   const {dir,call,shot,write,board}=await fixture(t);
   execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=red:s=16x16','-frames:v','1',join(dir,'key.png')]);
-  board.SB_DOC={props:[{id:'key',imageUrl:'key.png'}]};
+  board.SB_DOC={props:[{id:'key',imageUrl:'key.png',research:research(dir)}]};
   shot.visual.props=['key'];
   write();
   const plain=await call('diff',scope);

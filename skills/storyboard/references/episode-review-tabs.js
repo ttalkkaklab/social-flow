@@ -109,8 +109,9 @@ function showPacing(story, report, cards, word) {
     const kind = report.clock === 'measured' ? word('편집본 실측 · ','Measured edit · ')+report.source :
       report.clock === 'rehearsal' ? word('각본 예상','Rehearsal') : word('연출 예상','Board estimate');
     const policy = report.policy;
+    const range = policy.cycleMinimum!=null ? secs(policy.cycleMinimum)+'–'+secs(policy.cycle) : null;
     add(panel,'p',[kind,report.profile,report.seconds == null ? word('시간 미정','Unresolved') : secs(report.seconds),
-      word('사건 목표 ','Local target ')+secs(policy.target)].join(' · '));
+      range ? word('사이클 범위 ','Cycle range ')+range : word('사건 목표 ','Local target ')+secs(policy.target)].join(' · '));
     const longest = report.longest || [];
     if (longest.length) add(panel,'h3',word('변화가 가장 늦게 오는 구간','Longest waits'));
     for (const row of longest) add(panel,'p',(row.from || word('시작','Start'))+' → '+row.to+' · '+secs(row.seconds));
@@ -118,11 +119,11 @@ function showPacing(story, report, cards, word) {
       const rows = report.windows.filter(r=>r.level===level);
       if (!rows.length) continue;
       const group = add(panel,'details');
-      add(group,'summary',labels[level]+' · '+word('상한 ','Limit ')+secs(policy[level])+' · '+rows.length);
+      add(group,'summary',labels[level]+' · '+(level==='cycle' && range ? range : word('상한 ','Limit ')+secs(policy[level]))+' · '+rows.length);
       for (const r of rows) {
         const line = add(group,'p',(r.from || word('시작','Start'))+' → '+r.to+' · '+secs(r.seconds)+
-          (r.partial ? word(' · 마지막 구간',' · Tail') : '')+(r.over ? word(' · 초과',' · Over') : ''));
-        if (r.over && !r.exception) line.className = 'ep-promise-finding';
+          (r.partial ? word(' · 마지막 구간',' · Tail') : '')+(r.under ? word(' · 미달',' · Under') : r.over ? word(' · 초과',' · Over') : ''));
+        if ((r.under || r.over) && !r.exception) line.className = 'ep-promise-finding';
         if (r.exception) add(line,'small',word(' 유지 근거 · ',' Held · ')+r.exception);
       }
     }
@@ -291,6 +292,8 @@ function mountCycles(board, report, word) {
   const heading = scenes.querySelector('#shots');
   if (heading) list.append(heading);
   list.id = 'cycles';
+  if (report?.policy) add(list,'p','cycle-meta',word('사이클 범위 ','Cycle range ')+
+    report.policy.minimum+'–'+report.policy.maximum+word('초','s'));
   const archive = document.createElement('details');
   archive.className = 'cycle-production';
   archive.id = 'production';
@@ -321,16 +324,30 @@ function mountCycles(board, report, word) {
     const range = contiguous ? [...new Set([members[0].no,members.at(-1).no])].join('–') :
       members.map(item => item.no).join(', ');
     add(head,'span','cycle-range',word('샷 ','Shots ') + range);
+    const timing = report?.timing?.find(row=>row.id===cycle.id);
+    const seconds = value=>value==null ? word('미정','Unknown') :
+      Number(value.toFixed(2))+word('초','s');
+    if (timing) add(head,'span','cycle-range',word('편집 예상 ','Edited estimate ')+seconds(timing.editedSeconds));
     if (cycle.phase || report?.draft && assigned) add(head,'span','cycle-phase',
       cycle.phase === 'edit' ? word('편집본','Edit') : cycle.phase === 'plan' ? word('기획','Plan') : word('초안','Draft'));
     const overview = add(group,'div','cycle-overview');
     const notes = add(overview,'div');
     add(notes,'h3','',cycle.actor || word('인물 미지정','Character not set'));
+    if (timing) {
+      add(notes,'p','cycle-meta',word('연기 예상 ','Performance ')+seconds(timing.plannedSeconds)+
+        word(' · 원본 예상 ',' · Before trims ')+seconds(timing.rawSeconds));
+      for (const finding of report.findings || []) {
+        if (finding.where===cycle.id || cycle.shotIds.includes(finding.where))
+          add(notes,'p','cycle-issue',finding.where+' · '+finding.what);
+      }
+    }
     const steps = add(notes,'dl','cycle-steps');
     for (const [key,label] of Object.entries(labels)) {
       const step = cycle[key];
       const row = add(steps,'div');
       const name = add(row,'dt','',label);
+      const start = timing?.steps[key]?.start;
+      if (start!=null) add(name,'span','cycle-range',' +'+seconds(start));
       for (const id of step?.shots || []) {
         const ref = lookup.get(id);
         anchor(name,ref.node.id,word('샷 ','Shot ') + ref.no);

@@ -1,3 +1,4 @@
+import { requireEpisodeDispatch } from './episode-dispatch.js';
 /** Model-bound gateway images. No local runtime or upstream path crosses this adapter. */
 import { z } from 'zod';
 import * as fs from 'node:fs';
@@ -150,6 +151,7 @@ export async function generateNativeImage(input: unknown, edit = false) {
   const imagePath = resolveOutputFile(args.outputPath || process.cwd(), args.filename || `genai-${Date.now()}.png`, 'image');
   const receiptPath = imagePath + '.astra-genai.json';
   if (fs.existsSync(receiptPath) || fs.existsSync(imagePath)) throw new Error('Output/receipt already exists; recover it before any new generation');
+  requireEpisodeDispatch('image', imagePath, args);
   if (route === GENERATIONS_ROUTE) {
     validateNativeImageArgs(args, edit);
     return generateH3Image(buildH3ImageBody(args, editArgs), args.requestId, imagePath, receiptPath);
