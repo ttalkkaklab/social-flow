@@ -1,6 +1,7 @@
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import { stableAudioSchema } from './stable-audio-mlx.js';
+import { lyriaSongSchema } from './music-song-client.js';
 
 const files = {
   outputPath: { type: 'string', description: 'Output directory, e.g. /work/episode/.work. Managed calls use it for the final WAV.' },
@@ -47,13 +48,9 @@ export const MUSIC_TOOLS: Tool[] = [
     inputSchema: zodToJsonSchema(stableAudioSchema, { $refStrategy: 'none' }) as Tool['inputSchema'],
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } },
   { name: 'music_generate_song', title: 'Generate a Lyria song',
-    description: 'Generate music with Google Lyria Clip or 3.5. Korean lyrics belong in lyrics; musical directions belong in prompt. Clip is fixed 30s; 3.5 duration is prompted, not guaranteed. Returns local MP3, model, provider ID and generated text. Do NOT use for realtime weighted control — use music_generate_advanced. Configured production uses music_plan.',
-    inputSchema: { type: 'object', additionalProperties: false, properties: { ...files,
-      model: { type: 'string', enum: ['lyria-3-clip-preview', 'lyria-3.5'], default: 'lyria-3.5', description: 'Google song model ID; managed execution inherits saved selection.' },
-      prompt: { type: 'string', description: 'Music direction, e.g. warm acoustic piano, 90 BPM, a 60-second song.' },
-      lyrics: { type: 'string', description: 'Optional exact lyrics, e.g. [Verse] followed by Korean text. Requires instrumental:false.' },
-      instrumental: { type: 'boolean', default: true, description: 'Prompt for no vocals; incompatible with lyrics. Lyria has no native instrumental boolean.' },
-    }, required: ['prompt'] }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } },
+    description: 'Generate or edit music with Google Lyria 4, 3.5 or Clip. Korean lyrics belong in lyrics; musical directions belong in prompt. Lyria 4 (48 kHz, ~45s–5m, Paid Tier) supports WAV output (responseFormat:"wav"), one purely instrumental WAV/MP3 reference (refAudioPath, 3–307s) and multi-turn editing (previousInteractionId). Clip is fixed 30s MP3; 3.5 is up to ~3m. Returns local audio, model, provider ID and generated text.',
+    inputSchema: zodToJsonSchema(lyriaSongSchema, { $refStrategy: 'none' }) as Tool['inputSchema'],
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } },
   { name: 'music_elevenlabs_generate', title: 'Generate Eleven Music',
     description: 'Generate music using the official ElevenLabs API from prompt OR compositionPlan. Returns local MP3 and song ID. Do NOT use for spoken dialogue — use tts_elevenlabs_generate. Length and forceInstrumental apply only to prompt; seed applies only to plan. Plan styles must be English; lyrics are in chunk text. Configured production uses music_plan. Audio-reference/inpainting chunks are not supported by this adapter.',
     inputSchema: { type: 'object', additionalProperties: false, properties: { ...files,

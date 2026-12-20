@@ -10,7 +10,7 @@ import { manageWorkflow } from './production-workflow.js';
 import { generateStableAudio } from './stable-audio-mlx.js';
 import { MUSIC_ADAPTERS, musicCatalog, musicAdapterContracts } from './music-registry.js';
 import { planAceMusic, aceMusicRoute, executeMusic, musicStatus, resumeMusic } from './music-routing.js';
-import { generateLyriaSong, generateElevenMusic } from './music-song-client.js';
+import { generateLyriaSong, generateElevenMusic, LyriaSongError } from './music-song-client.js';
 import { generateGeminiImage, geminiImageSchema, geminiEditSchema } from './gemini-image.js';
 import { IMAGE_ADAPTERS, imageCatalog, imageAdapterContracts } from './image-registry.js';
 import { planImage, imagePlanSummary, executeImage, routeLegacyImage, imageStatus } from './image-routing.js';
@@ -1206,7 +1206,21 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
     );
   },
 
-  music_generate_song: async args => { const r = await generateLyriaSong(args); return { ...text(JSON.stringify(r)), musicReceipt: { audioPath: r.audioPath, requestId: r.providerId } }; },
+  music_generate_song: async args => {
+    try {
+      const r = await generateLyriaSong(args);
+      return { ...text(JSON.stringify(r)), musicReceipt: { audioPath: r.audioPath, requestId: r.providerId } };
+    } catch (error) {
+      if (error instanceof LyriaSongError) {
+        return {
+          ...text(`Lyria song generation failed: ${error.message}`, true),
+          terminal: error.terminal,
+          ...(error.providerId ? { musicReceipt: { requestId: error.providerId } } : {}),
+        };
+      }
+      throw error;
+    }
+  },
   music_elevenlabs_generate: async args => { const r = await generateElevenMusic(args); return { ...text(JSON.stringify(r)), musicReceipt: { audioPath: r.audioPath, requestId: r.providerId } }; },
   // ── music generation (Lyria) — 30s batch clip / streaming with an exact duration ──
   music_generate_clip: async (args) => {
