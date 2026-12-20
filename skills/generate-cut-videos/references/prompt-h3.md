@@ -51,6 +51,8 @@ or establish that markers always transfer.
 
 ## Plan the shot
 
+For a short on-screen line during one continuous H3 shot, check where the voice actually lands in playback. If the line comes before the approach or after the landing, move the complete generated turn (acting cue and speaker attribution with the exact quoted words) into the ordered guide. Put it on its own lines immediately before the corresponding `Then` sentence. Remove the old copy. Keep every movement sentence intact. This form requires the line's `scenarioLine` in exactly one non-opening moment's picture beat under `scenarioEvents`. Place all eligible turns in script order. Grouped shots keep their existing paragraphs. Check that the submitted prompt and soundtrack each carry the line once. The text position is a cue and does not pin a frame.
+
 For gateway H3, the planner reads the same ordered shot direction as the other scene adapters.
 It sends one scene duration, the opening and closing compositions as untimed references, and
 each camera path with its action and dialogue inside its own ordered shot block. For a reverse tracking shot, name who stays

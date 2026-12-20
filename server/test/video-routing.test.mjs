@@ -2106,6 +2106,50 @@ test('a spoken turn never substitutes for the visible action or the final state'
  verify(plan.sceneRequest.prompt);
 });
 
+test('an exact native H3 turn can lead into its own action while the full guide stays ordered',async t=>{
+ const {f,card,make}=await departureStory(t);
+ const beat=f.board.STRUCTURE.scenes[0].pictureBeats[2];
+ beat.scenarioEvents=['door-response'];
+ const last=card.narration[2];
+ last.scenarioLine='door-response';
+ last.acting={visual:'He nods sharply.',leadInSeconds:.25};
+ f.save();
+ const initial=await make('ordinary-dialogue');
+ const text=initial.promptTemplate;
+ const turn=text.slice(text.indexOf('Pause before speaking. He nods sharply.'),text.lastIndexOf('"Yes."')+6);
+ assert.ok(turn.includes('in the voice of {hero.voice}'),text);
+ const marker='Then {s0001-guide-3.image}';
+ assert.ok(text.includes(marker),text);
+ const place=where=>text.replace(turn+'\n','').replace(' '+where,'\n'+turn+'\n'+where);
+ card.videoDirection={prompt:place('Then {s0001-guide-2.image}')};
+ f.save();
+ await assert.rejects(make('wrong-moment'),/moment_prompt_stale/);
+ card.videoDirection={prompt:place(marker).replace('The guest reaches for the key.','')};
+ f.save();
+ await assert.rejects(make('lost-movement'),/moment_prompt_stale/);
+ card.videoDirection={prompt:place(marker).replace('He nods sharply.','He waves.')};
+ f.save();
+ await assert.rejects(make('changed-performance'),/moment_prompt_stale|scene_dialogue_direction/);
+ card.videoDirection={prompt:text.replace(' '+marker,'\n'+turn+'\n'+marker)};
+ f.save();
+ await assert.rejects(make('repeated-turn'),/scene_dialogue_speaker: keep each voice reference/);
+ card.videoDirection={prompt:place(marker)};
+ beat.scenarioEvents=[];
+ f.board.STRUCTURE.scenes[0].pictureBeats[0].scenarioEvents=['door-response'];
+ f.save();
+ await assert.rejects(make('opening-turn'),/moment_prompt_stale/);
+ f.board.STRUCTURE.scenes[0].pictureBeats[0].scenarioEvents=[];
+ beat.scenarioEvents=['door-response'];
+ f.save();
+ const accepted=await make('right-moment');
+ for(const prompt of [accepted.promptTemplate,accepted.args.prompt]){
+   assert.ok(prompt.includes(turn+'\n'+marker));
+   assert.equal(prompt.split('He nods sharply.').length,2);
+   assert.equal(prompt.split('Keep one uninterrupted shot.').length,2);
+   assert.equal(prompt.split('in the voice of ').length,4);
+ }
+});
+
 test('v2 native gesture and pause cues follow the actual turn of a returning speaker', async t=>{
  const {f,card,make}=await departureStory(t);
  const visual='He turns over the key.';

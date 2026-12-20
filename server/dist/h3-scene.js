@@ -546,10 +546,11 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
     });
     // Describe each state under a single continuous camera cue. H3's pictures guide order without frame pins.
     const grouped = continuous && cards.length > 1;
-    const guideNotes = continuous ? cards.map((card, index) => orderedStates(card, id => {
+    const guideFor = (card, index, speech) => orderedStates(card, id => {
         const frame = orderedFrames.find(row => row.shotIndex === index && row.momentIds?.includes(id));
         return frame && selectedGuides.get(frame);
-    }, localPoses)) : [...guideCues].map(([shotId, cues]) => 'Shot ' + (timeline.shotIds.indexOf(shotId) + 1) + ' follows these visual states in order: ' + cues.join(', ') + '.');
+    }, localPoses, false, speech);
+    const guideNotes = continuous ? cards.map((card, index) => guideFor(card, index)) : [...guideCues].map(([shotId, cues]) => 'Shot ' + (timeline.shotIds.indexOf(shotId) + 1) + ' follows these visual states in order: ' + cues.join(', ') + '.');
     const castVoices = [...cast.keys()].flatMap(id => voices.has(id) ? [voices.get(id)] : []);
     const guidance = castVoices.map((speaker, i) => {
         speaker.audioIndex = i + 1;
@@ -758,6 +759,28 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
         return pictures?.some(pic => pic.role === 'sheet') && !pictures.some(pic => pic.role === role) ? '{' + id + '.sheet}' : label;
     })).join('');
     const stored = normalizedPrompt === undefined ? undefined : withoutShotClocks(normalizedPrompt, [...spoken]);
+    // A shout outside a long action paragraph can land before the approach or
+    // after the fall. Accept the exact native turn at its authored beat boundary.
+    // Keep the ordinary paragraph and every existing request unchanged by default.
+    if (continuous && !grouped && stored?.includes(guideHeading) && !stored.includes(guideNotes[0])) {
+        const card = cards[0];
+        const beats = owner?.pictureBeats;
+        const speech = new Map();
+        for (const line of turns[0]) {
+            const key = line.scenarioLine;
+            if (!key || line.delivery !== 'on_screen')
+                continue;
+            const targets = card.moments?.filter(m => beats?.some(b => b.key === m.beatKey && b.scenarioEvents?.includes(key)));
+            if (targets?.length !== 1 || targets[0] === card.moments?.[0])
+                continue;
+            const id = targets[0].id;
+            const words = withoutShotClocks(linePrompt(line, cards[0]), [...spoken]);
+            speech.set(id, [speech.get(id), words].filter(Boolean).join('\n'));
+        }
+        const interleaved = guideFor(card, 0, speech);
+        if (speech.size && stored.includes(interleaved))
+            guideNotes[0] = interleaved;
+    }
     if (stored !== undefined && stored !== normalizedPrompt)
         warnings.push('h3_prompt_clock_removed: the stored prompt stated a shot time, which H3 does not take. Remove it from videoDirection.prompt.');
     if (continuous && !grouped && stored)

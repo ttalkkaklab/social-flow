@@ -211,7 +211,8 @@ export function actionDraftIssue(card:Shot, scene:Scene, draft:string) {
 }
 
 /** A performance cue survives even when it uses no picture and the author supplies a separate action. */
-export function orderedStates(card:Shot, labelFor?:(id:string)=>string|undefined, localPoses=false, tempoHints=false) {
+export function orderedStates(card:Shot, labelFor?:(id:string)=>string|undefined, localPoses=false, tempoHints=false,
+    beforeMoment?:ReadonlyMap<string,string>) {
   const layouts = momentLayouts(card);
   return guideHeading + (card.moments ?? []).map((moment,i) => {
     const label = labelFor?.(moment.id);
@@ -219,8 +220,10 @@ export function orderedStates(card:Shot, labelFor?:(id:string)=>string|undefined
       throw new Error('moment_image_unbound: ' + card.id + '/' + moment.id);
     const role = label && moment.referenceUse === 'pose' ? ' (pose only, keep the opening camera and setting)' : '';
     const layout = layouts.get(moment.id);
-    return (tempoHints ? onset(moment) : '') + (i ? 'Then ' : 'Open on ') + (label ? label + role + ' ' : '') + performanceText(moment,layout);
-  }).join(' ');
+    const speech=beforeMoment?.get(moment.id);
+    const lead=speech ? '\n'+speech+'\n' : i ? ' ' : '';
+    return lead + (tempoHints ? onset(moment) : '') + (i ? 'Then ' : 'Open on ') + (label ? label + role + ' ' : '') + performanceText(moment,layout);
+  }).join('');
 }
 
 // Treat a whole quote as one token. A spoken line cannot perform an action,

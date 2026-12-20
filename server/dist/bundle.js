@@ -139569,7 +139569,7 @@ function actionDraftIssue(card, scene, draft) {
     }
   }
 }
-function orderedStates(card, labelFor, localPoses = false, tempoHints = false) {
+function orderedStates(card, labelFor, localPoses = false, tempoHints = false, beforeMoment) {
   const layouts = momentLayouts(card);
   return guideHeading + (card.moments ?? []).map((moment, i2) => {
     const label = labelFor?.(moment.id);
@@ -139577,8 +139577,10 @@ function orderedStates(card, labelFor, localPoses = false, tempoHints = false) {
       throw new Error("moment_image_unbound: " + card.id + "/" + moment.id);
     const role3 = label && moment.referenceUse === "pose" ? " (pose only, keep the opening camera and setting)" : "";
     const layout = layouts.get(moment.id);
-    return (tempoHints ? onset(moment) : "") + (i2 ? "Then " : "Open on ") + (label ? label + role3 + " " : "") + performanceText(moment, layout);
-  }).join(" ");
+    const speech = beforeMoment?.get(moment.id);
+    const lead = speech ? "\n" + speech + "\n" : i2 ? " " : "";
+    return lead + (tempoHints ? onset(moment) : "") + (i2 ? "Then " : "Open on ") + (label ? label + role3 + " " : "") + performanceText(moment, layout);
+  }).join("");
 }
 function directionText(card) {
   const lines = (card.narration ?? []).map((line2) => line2.tts ?? "");
@@ -155076,10 +155078,11 @@ function composeH3Scene(episode, board, cards, direction2, backgroundMusic, opti
     return attributeWords("camera", camera) + " One uninterrupted camera move: " + pictures.join(", ") + ".";
   });
   const grouped = continuous && cards.length > 1;
-  const guideNotes = continuous ? cards.map((card, index2) => orderedStates(card, (id7) => {
+  const guideFor = (card, index2, speech) => orderedStates(card, (id7) => {
     const frame2 = orderedFrames.find((row2) => row2.shotIndex === index2 && row2.momentIds?.includes(id7));
     return frame2 && selectedGuides.get(frame2);
-  }, localPoses)) : [...guideCues].map(([shotId, cues2]) => "Shot " + (timeline.shotIds.indexOf(shotId) + 1) + " follows these visual states in order: " + cues2.join(", ") + ".");
+  }, localPoses, false, speech);
+  const guideNotes = continuous ? cards.map((card, index2) => guideFor(card, index2)) : [...guideCues].map(([shotId, cues2]) => "Shot " + (timeline.shotIds.indexOf(shotId) + 1) + " follows these visual states in order: " + cues2.join(", ") + ".");
   const castVoices = [...cast.keys()].flatMap((id7) => voices.has(id7) ? [voices.get(id7)] : []);
   const guidance = castVoices.map((speaker, i2) => {
     speaker.audioIndex = i2 + 1;
@@ -155262,6 +155265,22 @@ function composeH3Scene(episode, board, cards, direction2, backgroundMusic, opti
     return pictures?.some((pic) => pic.role === "sheet") && !pictures.some((pic) => pic.role === role3) ? "{" + id7 + ".sheet}" : label;
   })).join("");
   const stored = normalizedPrompt === void 0 ? void 0 : withoutShotClocks(normalizedPrompt, [...spoken]);
+  if (continuous && !grouped && stored?.includes(guideHeading) && !stored.includes(guideNotes[0])) {
+    const card = cards[0];
+    const beats2 = owner?.pictureBeats;
+    const speech = /* @__PURE__ */ new Map();
+    for (const line2 of turns[0]) {
+      const key = line2.scenarioLine;
+      if (!key || line2.delivery !== "on_screen") continue;
+      const targets = card.moments?.filter((m2) => beats2?.some((b) => b.key === m2.beatKey && b.scenarioEvents?.includes(key)));
+      if (targets?.length !== 1 || targets[0] === card.moments?.[0]) continue;
+      const id7 = targets[0].id;
+      const words = withoutShotClocks(linePrompt(line2, cards[0]), [...spoken]);
+      speech.set(id7, [speech.get(id7), words].filter(Boolean).join("\n"));
+    }
+    const interleaved = guideFor(card, 0, speech);
+    if (speech.size && stored.includes(interleaved)) guideNotes[0] = interleaved;
+  }
   if (stored !== void 0 && stored !== normalizedPrompt)
     warnings.push("h3_prompt_clock_removed: the stored prompt stated a shot time, which H3 does not take. Remove it from videoDirection.prompt.");
   if (continuous && !grouped && stored) checkStoredGuides(
