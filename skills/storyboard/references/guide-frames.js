@@ -92,7 +92,7 @@ function guideCoverage(win, directory) {
       const durations = cards.filter(card => unit.shotIds.includes(card.id)).map(card => card.duration);
       const composed = video.moments.composed(win);
       const card = composed && cards.find(c => c.id === unit.key);
-      const seconds = card ? video.moments.timing(card,scene,win.STORY.language).seconds : direction.h3Pacing?.seconds ?? direction.durationSeconds ??
+      const seconds = card ? video.moments.reviewTiming(card,scene,win.STORY.language).seconds : direction.h3Pacing?.seconds ?? direction.durationSeconds ??
         (durations.every(n => Number.isFinite(n) && n > 0) ? durations.reduce((a,b) => a+b, 0) : null);
       sceneSeconds = sceneSeconds !== null && Number.isFinite(seconds) && seconds > 0 ? sceneSeconds + seconds : null;
       const generated = shots.filter(shot => shot.needsOpening);

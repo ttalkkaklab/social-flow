@@ -2,10 +2,12 @@ import { createHash, randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { assetCoverage } from './asset-coverage.js';
 import { lock } from 'proper-lockfile';
 import { z } from 'zod';
 import { createRequire } from 'node:module';
 import { previousAttempts } from './video-routing.js';
+import { requireCycleHandoff, selectedFlowDurations } from './production-workflow.js';
 import { prepareFlow, sizeFlowFixture } from './flow-prepare.js';
 import { evaluateSceneCameraReadiness } from './scene-camera-review.js';
 import { episodeCast, localSources, sheetInventory } from './flow-inputs.js';
@@ -222,7 +224,28 @@ function checkStagedImages(card, board, files, items, input, aspect, failures) {
         return;
     return reviewed;
 }
-function manifest(input, binding, state, replay, skipEligibility = !!replay) {
+// Each single-shot Flow request chooses its own clip length. Count one candidate
+// per shot, preferring the selected take until a new request replaces that shot.
+function flowDurations(episode, state, requests) {
+    const routing = localSources(episode).optional(path.join(episode, '.work/video-routing/state.json'));
+    const selected = new Map(Object.values(routing?.selectedTakes ?? {}).flatMap(pin => pin.shotIds.map(id => [id, pin.requestId])));
+    const durations = routing ? selectedFlowDurations(routing) : new Map();
+    for (const job of Object.values(state.jobs)) {
+        if (job.episode !== episode || !active(job) && job.phase !== 'completed')
+            continue;
+        const ids = job.attempt?.shotIds;
+        if (ids?.length !== 1)
+            continue;
+        const id = ids[0];
+        if (selected.has(id) && selected.get(id) !== job.requestId)
+            continue;
+        durations.set(id, job.output?.duration ?? job.source.seconds);
+    }
+    for (const [id, seconds] of requests)
+        durations.set(id, seconds);
+    return durations;
+}
+function manifest(input, binding, state, replay, skipEligibility = !!replay, previousAssets = !!replay) {
     const legacy = replay === 'legacy';
     const { episode, sceneNo, part, mode, resolution, seconds } = input;
     const previous = !!replay && replay !== 'preI2v';
@@ -230,7 +253,7 @@ function manifest(input, binding, state, replay, skipEligibility = !!replay) {
     const loaded = readBoard(path.join(files.directory, 'scenes.js'), files.read('scenes.js'));
     const win = loaded.win;
     // Recover current jobs with the same input filters used at dispatch, even after review receipts expire.
-    const report = prepareFlow({ action: 'inspect', episode, sceneNo, part }, input.noPreviz === true, legacy, replay === 'timed' || legacy, previous && replay !== 'previousPrompt' && replay !== 'registrationOnly', previous, !!replay, loaded, skipEligibility);
+    const report = prepareFlow({ action: 'inspect', episode, sceneNo, part }, input.noPreviz === true, legacy, replay === 'timed' || legacy, previous && replay !== 'previousPrompt' && replay !== 'registrationOnly', previous, !!replay, { ...loaded, previousAssets }, skipEligibility);
     const images = new Map();
     const failures = new Set();
     const visible = new Set();
@@ -520,6 +543,17 @@ function manifest(input, binding, state, replay, skipEligibility = !!replay) {
     const evidenceGuard = {};
     if (!skipEligibility) {
         evidenceGuard[path.join(files.directory, 'scenes.js')] = loaded.sha256;
+        try {
+            Object.assign(evidenceGuard, requireCycleHandoff(episode, win, () => flowDurations(episode, state, new Map(first.shotIds.map(id => [id, seconds])))));
+        }
+        catch (error) {
+            failures.add('cycle_review: ' + error.message);
+        }
+        const assets = assetCoverage(win, files.directory, report.units.flatMap(unit => unit.shotIds));
+        for (const row of assets.reports)
+            for (const issue of row.issues)
+                failures.add('asset_coverage_required: ' + row.id + ' ' + issue);
+        Object.assign(evidenceGuard, assets.evidence);
         const reviewScenes = new Set();
         for (const u of report.units)
             reviewScenes.add(u.sceneNo);
@@ -558,6 +592,10 @@ function recoverPlan(source, binding, state, expected) {
     const current = manifest(source, binding, state, undefined, true);
     if (current.manifest === expected)
         return current;
+    // Retain reviewed Start, aspect and footage filters for jobs predating asset binding.
+    const previousAssets = manifest(source, binding, state, undefined, true, true);
+    if (previousAssets.manifest === expected)
+        return previousAssets;
     const preI2v = manifest(source, binding, state, 'preI2v', true);
     if (preI2v.manifest === expected)
         return preI2v;
@@ -614,6 +652,7 @@ async function runBatch(input, drive, root, file) {
         const state = files.optional(file);
         check(state?.binding, 'binding_required');
         const seen = new Set();
+        const requests = new Map();
         for (const entry of entries) {
             const prior = state.jobs[entry.requestId];
             const recover = !!prior && (active(prior) || prior.phase === 'completed');
@@ -626,7 +665,12 @@ async function runBatch(input, drive, root, file) {
             seen.add(key);
             seen.add(entry.requestId);
             check(!prior || prior.episode === episode && prior.manifest === entry.manifest, 'request_conflict');
+            if (!recover)
+                for (const id of plan.shotIds)
+                    requests.set(id, entry.seconds);
         }
+        if (requests.size)
+            requireCycleHandoff(episode, undefined, () => flowDurations(episode, state, requests));
         const until = Date.now() + input.waitSeconds * 1000;
         const completed = [];
         const step = (action, args) => flowSession({ action, episode, spaceId, ...args }, drive);
@@ -787,7 +831,8 @@ export async function flowSession(raw, drive = runEgo) {
                 const plan = input.sheets ? sheetPlan(files, state) : manifest(input, binding, state);
                 check(plan.manifest === input.manifest, 'manifest_changed');
                 if (!input.sheets) {
-                    const missing = plan.blockers.filter(b => b === 'camera_review_required' || b === 'no_video' || b.startsWith('character_') || b.startsWith('staged_'));
+                    const missing = plan.blockers.filter(b => b === 'camera_review_required' || b === 'no_video' ||
+                        b.startsWith('cycle_review:') || b.startsWith('asset_coverage_required:') || b.startsWith('character_') || b.startsWith('staged_'));
                     check(!missing.length, 'blocked: ' + missing.join(', '));
                     checkEvidenceGuard(plan.evidenceGuard);
                 }

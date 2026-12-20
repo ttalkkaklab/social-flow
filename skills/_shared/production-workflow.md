@@ -101,12 +101,11 @@ input validation stay. Work in this order:
    Set the actors' seats or marks, facing and fixed landmarks in `storyboard_scene.directionDefaults.continuity`, and the camera side and eyelines in `axis`. Set each shot's crop and viewpoint with `shot_icons.view`. Set a shot move only where it changes the default.
    Render the required Blender animatic now. Reuse the staged opening and landing for each shot.
 5. Props and backgrounds — `SB_DOC.props` and `SB_DOC.locations` with their images.
-   Before a prop's description or picture, look up the real thing — the rule or form that
-   makes it genuine and saved pictures of actual examples — and record `research` on its
-   sheet ([prop research](../storyboard/references/prop-research.md), user directive
-   2026-12-04). Apply this to signs and documents painted into a background as well.
-   Set `researchRequired: true` and save the query, source URL, viewed image and observations
-   on the prop or location. Use that evidence in its picture and both relevant background views.
+   Before registration, save and inspect at least three real search images per prop, outfit
+   and location. If no plugin or host search is available, check `storyboard_read` at
+   `level:"assets"`. Ask once and wait for explicit consent before skipping search for the
+   episode. Follow [prop research](../storyboard/references/prop-research.md). Check the
+   shot inventory, carry wardrobe and custody forward and resolve missing links before generation.
    Backgrounds default to two separate opposing camera views in `panels.front` and
    `panels.back`; follow [asset sheets](../storyboard/references/asset-sheets.md).
    Set each shot's opening `shot_icons.backgroundView` against that layout before

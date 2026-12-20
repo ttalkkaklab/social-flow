@@ -8,6 +8,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { atomicJson, canonicalPath, replaceBoardFile } from './routing-files.js';
 import { sceneVideoTiming } from './video-routing.js';
+import type { VideoState } from './video-state.js';
 import { checkShotRun } from './shot-composition.js';
 import { sceneDurationFindings } from './video-routing.js';
 import { requireReadyProject } from './project.js';
@@ -126,7 +127,7 @@ function authoringStatus(episode: string, state: State, board: object) {
 }
 
 /** Use a reader's exceptions only on the exact script or board they reviewed. */
-export function episodePerformance(dir:string,board?:object) {
+export function episodePerformance(dir:string,board?:object,flowTakes?:Map<string,number>) {
   const file = path.join(dir,'scenario.md');
   const {state} = readState(path.dirname(dir));
   if (!fs.existsSync(file)) return {archived:!state.authoring};
@@ -138,7 +139,7 @@ export function episodePerformance(dir:string,board?:object) {
   return {
     archived:!state.authoring || !!status.validatedRevisions.story,
     pacing:shared('../../skills/storyboard/references/story-pacing.js').pacingReport(source,{
-      dir,board,reading:reading?.pacingRead,
+      dir,board,reading:reading?.pacingRead,flowTakes,
     }),
     knowledge:shared('../../skills/storyboard/references/story-knowledge.js').knowledgeReport(source,{
       directory:dir,board,reading:reading?.knowledge,
@@ -154,11 +155,53 @@ export function authoringGuard(episode: string, board: object) {
   const {state, hash} = readState(episode);
   const status = authoringStatus(episode, state, board);
   const files: Record<string, string | null> = {[stateFile(episode)]:hash};
-  if (status.tracked) for (const [name, value] of Object.entries(status.documentHashes)) files[path.join(episode, 'storyboard', name)] = value;
+  if (status.tracked || 'story-cycles.json' in status.documentHashes)
+    for (const [name, value] of Object.entries(status.documentHashes)) files[path.join(episode, 'storyboard', name)] = value;
   return {status, files};
 }
 
+type CycleFinding = {level:string;code:string;where:string;what:string};
+
+export function selectedFlowDurations(state:VideoState) {
+  const durations = new Map<string,number>();
+  for (const pin of Object.values(state.selectedTakes ?? {})) {
+    const job = state.jobs[pin.requestId];
+    if (job?.tool!=='google_flow_video' || job.planId!==pin.planId || pin.shotIds.length!==1) continue;
+    const duration = (job.result as {duration?:number}|undefined)?.duration;
+    if (!duration || !Number.isFinite(duration) || duration<0)
+      throw Error('cycle_unknown_time: check the selected Flow clip for '+pin.shotIds[0]);
+    durations.set(pin.shotIds[0],duration);
+  }
+  return durations;
+}
+
+function requireTiming(findings:CycleFinding[]) {
+  const priority = (f:CycleFinding) => Number(f.code==='pacing_required' || f.code==='cycle_overrun');
+  const errors = findings.filter(f=>f.level==='bad').sort((a,b)=>priority(b)-priority(a));
+  if (errors.length) throw Error(errors.slice(0,6).map(f=>f.code+' '+f.where+' '+f.what).join(' / '));
+}
+
+/** Check the current episode, including untracked production copies, before new work.
+ * Return the exact documents to guard during Flow's asynchronous editor operations. */
+export function requireCycleHandoff(episode:string, board?:object, requested?:()=>Map<string,number>) {
+  const dir = path.join(episode,'storyboard');
+  const timing = shared('../../skills/storyboard/references/story-pacing.js');
+  if (!timing.cyclePolicy(dir)) return;
+  const current = board ?? boardSource(episode).board;
+  const {status,files} = authoringGuard(episode,current);
+  const flowTakes = requested?.();
+  const cycles = shared('../../skills/storyboard/references/story-cycles.js').readCycles(dir,current,undefined,flowTakes);
+  const {pacing} = episodePerformance(dir,current,flowTakes);
+  if (!pacing) throw Error('pacing_required: supply a complete fantasy pacing plan in scenario.md');
+  if (cycles.sha256 !== status.documentHashes['story-cycles.json']) throw Error('head_moved: reread the cycle plan');
+  requireTiming([...cycles.findings,...pacing.findings]);
+  if (status.stage !== 'prompts' || pacing.status !== 'reviewed')
+    throw Error('cycle_review_required: complete the current story and storyboard pacing reads before production');
+  return files;
+}
+
 export function requirePromptHandoff(episode: string, board?: object) {
+  requireCycleHandoff(episode,board);
   const {state} = readState(episode);
   const status = authoringStatus(episode, state, board ?? (state.authoring ? boardSource(episode).board : {}));
   if (status.tracked && status.stage !== 'prompts')
@@ -225,10 +268,21 @@ export function manageWorkflow(raw: unknown) {
           const knowledge = shared('../../skills/storyboard/references/story-knowledge.js').knowledgeReport(scenario,{
             directory:dir,board:name === 'storyboard' ? board : undefined,reading:input.decisionRead?.knowledge,required:true,
           });
-          const problems = [...(knowledge?.findings ?? []),...(report?.findings ?? [])].filter(f=>f.level==='bad');
-          if (problems?.length) throw Error(problems.slice(0,6).map((f:{code:string;where:string;what:string}) =>
-            f.code+' '+f.where+' '+f.what).join(' / '));
+          requireTiming([...(report?.findings ?? []),...(knowledge?.findings ?? [])]);
         };
+        if ('story-cycles.json' in status.documentHashes) {
+          if (name === 'storyboard') {
+            const cycles = shared('../../skills/storyboard/references/story-cycles.js').readCycles(dir,board);
+            requireTiming(cycles.findings);
+            if (cycles.sha256 !== status.documentHashes['story-cycles.json']) throw Error('head_moved: reread the cycle plan');
+          }
+          // Reopening a previously accepted, unpaced episode must still check the policy.
+          if (saved[name]===revision && !input.decisionRead) {
+            const {pacing} = episodePerformance(dir,name==='storyboard' ? board : undefined);
+            requireTiming(pacing?.findings ?? []);
+            if (pacing?.status!=='reviewed') throw Error('pacing_read: provide a fresh pacing read');
+          }
+        }
         if (name === 'story' && (saved.story !== revision || input.decisionRead)) {
           if (synopsis.findings.length) throw Error(synopsis.findings.map((f:{code:string;what:string}) => f.code + ': ' + f.what).join(' / '));
           if (!status.documentHashes['story-stages.json']) throw Error('story_stages_required: save the five story properties before completing the story');

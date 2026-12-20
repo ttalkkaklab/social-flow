@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { hash, digest } = require('./revision.js');
 const { synopsisProse, scenarioProse, scenarioDocument } = require('./story.js');
-const { performanceRevision } = require('./storyboard.js');
+const { performanceRevision, cycleDocuments } = require('./storyboard.js');
 const { changedPrompts } = require('./prompt.js');
 const { savedSynopsis, readStoryStages, sameStoryStages } = require('./synopsis-plan.js');
 const tabs = require('./tabs.json');
@@ -32,7 +32,8 @@ function episodeAuthoring(dir, board = {}, saved = {}, {interactiveEvidence = fa
   const selectedPlan = reviewed?.option?.storyStages;
   const needsSynopsis = selectedPlan && !sameStoryStages(selectedPlan,storyStages);
   const storyRevision = draft && detail && !needsSynopsis ? digest([synopsis, scenario]) : null;
-  const boardRevision = board.SCENES?.length ? performanceRevision(dir,board,storyRevision,scenario) : null;
+  const cycleHashes = cycleDocuments(dir);
+  const boardRevision = board.SCENES?.length ? performanceRevision(dir,board,storyRevision,scenario,cycleHashes) : null;
   // A pinned draft loses its approval when the approved prefix changes.
   let memoryCurrent = true;
   if (scenario?.includes('"memory"') && scenario.includes('scenario-json')) {
@@ -52,7 +53,7 @@ function episodeAuthoring(dir, board = {}, saved = {}, {interactiveEvidence = fa
     nextRole: tabs.find(entry => entry.id === tab).role,
     validatedRevisions: {story: storyComplete ? storyRevision : null, storyboard: boardComplete ? boardRevision : null},
     storyRevision, boardRevision, synopsis: (interactiveEvidence ? reviewed?.throughBeats : reviewed?.presentation) || draft, scenario: detail,
-    documentHashes: {'story-stages.json': stageSource === null ? null : hash(stageSource), 'synopsis.md': synopsis === null ? null : hash(synopsis), 'scenario.md': scenario === null ? null : hash(scenario)},
+    documentHashes: {...cycleHashes, 'story-stages.json': stageSource === null ? null : hash(stageSource), 'synopsis.md': synopsis === null ? null : hash(synopsis), 'scenario.md': scenario === null ? null : hash(scenario)},
     ...(dialogueFindings.length ? {dialogueFindings} : {}),
     documents: [stageSource && 'story-stages.json', synopsis && 'synopsis.md', scenario && 'scenario.md'].filter(Boolean) };
 }

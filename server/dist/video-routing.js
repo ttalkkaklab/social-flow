@@ -1,3 +1,4 @@
+import { managedDispatch } from './episode-dispatch.js';
 import { requireDirection } from './viewer-intent.js';
 import { backgroundAdvice } from './background-action.js';
 import { checkContinuousPrompt, checkOrderedStates, checkShotRun, completeShotDirection, guideHeading, guideLayouts, orderedStates, shotAssignment, shotComposition, staleShotPrompt } from './shot-composition.js';
@@ -55,8 +56,9 @@ import { assertSceneDialogue, hasVisualText, resolveScenePrompt, withoutShotCloc
 import { checkVoiceReplay, compareSuppliedTrack } from './voice-replay.js';
 import { higgsfieldDelivery, readVideoProduction, refreshVideoReview } from './video-review.js';
 import { requireReadyProject } from './project.js';
+import { requireAssets } from './asset-coverage.js';
 import { requireSceneCameraReviews } from './scene-camera-review.js';
-import { requirePromptHandoff } from './production-workflow.js';
+import { requireCycleHandoff, requirePromptHandoff, selectedFlowDurations } from './production-workflow.js';
 import { checkDesktopOffering, LOCAL_DESKTOP_ENGINE } from './ltx-desktop-local.js';
 import { composeHiggsfieldScene } from './higgsfield-scene.js';
 import { executeHiggsfield, higgsfieldReceipt, quoteHiggsfield, saveHiggsfieldOutput, verifyHiggsfieldOutput } from './higgsfield-video.js';
@@ -88,6 +90,12 @@ export function routingContext(episode, shotId, sceneNo, selectionOnly, part, re
         // adapter with a last-frame input sends the pair as its first and last frame; every other route reads the guides.
         if (selectionOnly)
             return context;
+        if (!proposal && sceneNo !== undefined) {
+            const ids = context.shotIds ?? (context.sceneMembers ?? [context.shot]).map(c => String(c.id));
+            const evidence = requireAssets(context.storedBoard ?? context.board, path.join(episode, 'storyboard'), ids);
+            if (Object.keys(evidence).length)
+                context.revision = hash({ revision: context.revision, evidence });
+        }
         const tool = sceneVideoTool(context.selection, context.speechRoute?.operation);
         const oneShot = (context.sceneMembers ?? [context.shot]).length === 1;
         return withMicroGuides(context, episode, oneShot && Boolean(tool && FRAME_FIELDS[tool]?.[1]));
@@ -1035,6 +1043,7 @@ function assertSceneMembers(context, plan) {
         const boardFile = path.join(parent, 'storyboard/scenes.js');
         const { evaluateWindowScript } = load('../../skills/_shared/scenes-vm.js');
         const original = evaluateWindowScript(fs.readFileSync(boardFile, 'utf8'), { filename: boardFile });
+        requireCycleHandoff(parent, original);
         if (shotComposition().composed(original) || shotComposition().composed(context.board)) {
             for (const id of plan.shotIds ?? []) {
                 checkShotRun(original, plan.sceneNo, id, sceneVideoTiming(original, parent));
@@ -2995,6 +3004,7 @@ export function approveVideo(raw) {
             throw new Error('video_plan_stale: the stored scene plan differs from its approved inputs');
         // A yes covers the plan the user saw; a plan whose shot changed since cannot run (video_execute), so it takes none.
         const context = approvedContext(plan);
+        requireCycleHandoff(episode, context.storedBoard);
         if (!plan.speechRoute || hash(plan.speechRoute) !== hash(context.speechRoute) || plan.tool !== sceneVideoTool(context.selection, context.speechRoute.operation))
             throw new Error('video_plan_stale: the stored operation conflicts with the scene speakers');
         const changedSceneInput = plan.sceneNo !== undefined && Object.entries(plan.inputs).some(([file, digest]) => !fs.existsSync(file) || createHash('sha256').update(fs.readFileSync(file)).digest('hex') !== digest);
@@ -3414,6 +3424,8 @@ export async function executeVideo(raw, dispatch) {
         }
         const approval = requirePlanApproval(plan);
         const existing = state.jobs[plan.requestId];
+        if (!existing || (plan.higgsfieldQuote && existing.status === 'reserved' && !existing.providerId))
+            requireCycleHandoff(episode);
         if (existing) {
             if (existing.planId !== id)
                 throw new Error('request_id_conflict: same request ID has a different plan');
@@ -3507,7 +3519,7 @@ export async function executeVideo(raw, dispatch) {
                 update({ tokens, ...(plan.quote.tokenRate !== undefined ? { settledUsd: tokens * plan.quote.tokenRate / 1e6 } : {}) });
             },
         }, () => plan.higgsfieldQuote ? executeHiggsfield(plan.higgsfieldQuote, plan.args) :
-            plan.mlxDeployment ? deliverFasth3(plan, dispatch) : dispatch(plan.tool, plan.args));
+            plan.mlxDeployment ? deliverFasth3(plan, dispatch) : managedDispatch('video', () => dispatch(plan.tool, plan.args)));
         if (rawResult.isError) {
             if (plan.selection.engine === 'seedance' && ['modelark_portrait', 'seedance_original_lookup', 'seedance_inputs'].includes(String(rawResult.structuredContent?.stage)) && rawResult.structuredContent?.videoSubmitted === false) {
                 transact(state => {
@@ -4172,6 +4184,10 @@ export async function videoStatus(raw) {
             if (checks.some(check => check.mediaSha256 === selected.sha256 && (check.insertions || check.deletions || check.substitutions)))
                 throw new Error('scene_dialogue_mismatch: replay the take and correct the observed transcript or select a different take.');
             (state.selectedTakes ??= {})[takeKey(selected.sceneNo, candidate.part)] = selected;
+            // Check the proposed set under the same transaction before writing the pin.
+            // Two retakes that fit separately can exceed the cycle budget together.
+            if (state.jobs[requestId]?.tool === 'google_flow_video')
+                requireCycleHandoff(episode, board, () => selectedFlowDurations(state));
         });
         return { selected };
     }

@@ -354,10 +354,12 @@ story is settled ([cliché use](references/cliche-use.md#3-three-places-in-the-w
 Before shot design, complete the three sheet categories using
 [asset sheet preparation](references/asset-sheets.md). This includes one-off characters,
 story-relevant props and every background/location, not only recurring assets. Reuse actual
-existing sheets; finish props and backgrounds after the text storyboard. A document or object
-the viewer knows from real life (a will, a certificate, money, a uniform) is looked up before
-it is described or drawn: search, save and view pictures of the real thing, record `research`
-on its prop or location sheet, including signs and notices fixed to a building, and make its picture from them ([prop research](references/prop-research.md)). Generate front
+existing sheets; finish props and backgrounds after the text storyboard. Search for, save and inspect at least three distinct real images per prop, costume and
+location **before registration**. If no plugin or host search exists, read the episode's
+`assetSearch` decision and ask once if unresolved. Follow [prop research](references/prop-research.md)
+for consent, sources and visual verification. Read `storyboard_read` at `level:"assets"` to
+review each shot, link visible sheets, track payments and outfit changes and record the current
+`visual.assetReview.basis` before generation. Generate front
 and back camera views for each background by default (`panels.front`, `panels.back` in
 `SB_DOC.locations`), preserving the same space from opposite sides. Set each shot's
 `shot_icons.backgroundView` from that layout so `shot_image` uses the matching panel;
@@ -437,6 +439,8 @@ Finish the [reality check](references/synopsis-reality-check.md) on the written 
 before moving to complete scenes. Carry the verified details and constraints into the scenario.
 
 ## 3. Plan each cycle before cutting it into shots
+
+For `isekai-minimap`, [check the six stages and playback budget](references/story-pacing.md#time-the-isekai-minimap-cycles) before assigning shots. Read `storyCycles.timing` again after assigning them. Keep each edited cycle between 30 and 80 seconds inclusive. Rework a long setup before generating takes.
 
 **Plan every board by cycle.** Start from the detailed story. Give each cycle a goal, conflict and attempt, clue or unexpected result, change of feeling and judgment, new choice and the event that choice causes. Check who can perceive the clue. A cycle may cross production boundaries, and several cycles can share one location. For each shot plan the viewer's `feel` and `info` before choosing camera work.
 

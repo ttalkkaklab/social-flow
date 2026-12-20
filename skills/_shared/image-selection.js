@@ -55,16 +55,32 @@ function readImageContext(directory, assetId) {
   const authFile = path.join(root, '.social-flow/image-authorization.json');
   const authorization = production.imageAuthorization ?? (fs.existsSync(authFile) ? JSON.parse(fs.readFileSync(authFile, 'utf8')) : undefined);
   const doc = board.SB_DOC || {};
-  const props = Array.isArray(doc.props) ? doc.props : [];
-  const locations = Array.isArray(doc.locations) ? doc.locations : [];
+  const entries = rows => Array.isArray(rows) ? rows : Object.entries(rows || {}).map(([id,row]) => ({...row,id}));
+  const props = entries(doc.props);
+  const locations = entries(doc.locations);
   const sheets = [...props.filter(p => p?.id === assetId), ...locations.filter(p => p?.id &&
     [p.id, p.id + '-front', p.id + '-back'].includes(assetId))];
   let sheetDirectory = path.dirname(boardFile);
-  const sharedFile = path.join(root, 'background.json'), sharedId = path.basename(root);
-  if (path.basename(path.dirname(root)) === 'locations' && path.basename(path.dirname(path.dirname(root))) === 'assets' &&
-      [sharedId, sharedId + '-front', sharedId + '-back'].includes(assetId) && fs.existsSync(sharedFile)) {
+  const group = path.basename(path.dirname(root)), sharedId = path.basename(root);
+  if (['locations','props'].includes(group) && path.basename(path.dirname(path.dirname(root))) === 'assets') {
+    const sharedFile = path.join(root, group === 'locations' ? 'background.json' : 'prop.json');
+    if (!fs.existsSync(sharedFile)) throw new Error('asset_research_required: register the shared sheet before generation');
     sheets.push({ ...JSON.parse(fs.readFileSync(sharedFile, 'utf8')), id: sharedId });
     sheetDirectory = root;
+  }
+  // A channel sheet can be used within one episode without granting channel-wide consent.
+  if (!sheets.length && path.basename(path.dirname(root)) === 'episodes' && fs.existsSync(boardFile) &&
+      /^[a-z0-9_-]+$/i.test(assetId)) {
+    for (const id of new Set([assetId, assetId.replace(/-(front|back)$/, '')])) {
+      const folder = path.resolve(root, '../../assets/locations', id);
+      const file = path.join(folder, 'background.json');
+      if (!fs.existsSync(file)) continue;
+      const record = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (record.id && record.id !== id) throw new Error('asset_research_required: mismatched shared background');
+      sheets.push({...record,id});
+      sheetDirectory = folder;
+      break;
+    }
   }
   const stagedShots = (board.SCENES ?? []).filter(s => s?.shot?.location?.staging || s?.visual?.stagingPreview)
     .map(s => s.id).filter(id => /^s[0-9]{4,}$/.test(id));
@@ -73,6 +89,7 @@ function readImageContext(directory, assetId) {
     .filter(s => s?.id && !['broll', 'outro'].includes(s.type) && (managedBoard || /^s[0-9]{4,}$/.test(s.id)))
     .map(s => String(s.id).toLowerCase());
   return { directory: root, assetId, selection, source, authorization, sheets, sheetDirectory,
+    decisionDirectory: fs.existsSync(boardFile) ? path.dirname(boardFile) : sheetDirectory,
     ...(stagedShots.length ? { stagedShots } : {}),
     ...(managedShots.length ? { managedShots } : {}),
     revision: hash({ selection, source, snapshotRevision, authorization, overrides }) };
