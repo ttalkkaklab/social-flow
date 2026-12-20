@@ -16,8 +16,6 @@ Start with [Getting started](getting-started.md). The first exercise sets up a c
 | Connect a channel, check its cover and publish | [Publishing](publishing.md) |
 | Find a missing tool or recover an interrupted job | [Troubleshooting](troubleshooting.md) |
 
-See a finished episode made with social-flow. [Watch Mochi & Bơ, episode 12](https://www.youtube.com/shorts/cO9SNY7vQRs)
-
 ## Other ways to work
 
 - **Use your own footage.** Start with a recorded walkthrough. The ingest skill builds a timestamped timeline from the recording and transcript for the storyboard. [Screen recording workflow](../skills/ingest/SKILL.md)
