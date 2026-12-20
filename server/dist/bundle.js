@@ -94330,7 +94330,8 @@ var require_video_catalog = __commonJS({
               operations: [
                 "text",
                 "image",
-                "reference"
+                "reference",
+                "extend"
               ],
               aspectRatios: [
                 "16:9",
@@ -94361,8 +94362,20 @@ var require_video_catalog = __commonJS({
                 9,
                 10
               ],
+              extensionSeconds: [
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10
+              ],
               fps: 24,
               maxReferenceImages: 6,
+              maxReferenceVideos: 3,
+              maxReferenceVideoSeconds: 3,
               nativeAudio: true,
               voiceReference: false,
               rates: {
@@ -94431,7 +94444,8 @@ var require_video_catalog = __commonJS({
               operations: [
                 "text",
                 "image",
-                "reference"
+                "reference",
+                "extend"
               ],
               aspectRatios: [
                 "16:9",
@@ -94462,8 +94476,20 @@ var require_video_catalog = __commonJS({
                 9,
                 10
               ],
+              extensionSeconds: [
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10
+              ],
               fps: 24,
               maxReferenceImages: 6,
+              maxReferenceVideos: 3,
+              maxReferenceVideoSeconds: 3,
               nativeAudio: true,
               voiceReference: false,
               rates: {
@@ -94518,7 +94544,8 @@ var require_video_catalog = __commonJS({
             "generateAudio",
             "filename",
             "outputPath",
-            "referenceImagePaths"
+            "referenceImagePaths",
+            "referenceVideoPaths"
           ],
           modelConstraints: {
             "gemini-omni-1.2-flash": {
@@ -94531,7 +94558,8 @@ var require_video_catalog = __commonJS({
               operations: [
                 "text",
                 "image",
-                "reference"
+                "reference",
+                "extend"
               ],
               aspectRatios: [
                 "16:9",
@@ -94562,8 +94590,127 @@ var require_video_catalog = __commonJS({
                 9,
                 10
               ],
+              extensionSeconds: [
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10
+              ],
               fps: 24,
               maxReferenceImages: 6,
+              maxReferenceVideos: 3,
+              maxReferenceVideoSeconds: 3,
+              nativeAudio: true,
+              voiceReference: false,
+              rates: {
+                input: 1.5,
+                text: 9,
+                media: 12
+              }
+            }
+          }
+        },
+        {
+          tool: "gemini_omni_extend",
+          engine: "gemini-omni",
+          deployment: "gemini-interactions-v1beta",
+          operation: "extend",
+          sceneInputs: {
+            fpsField: null,
+            frameAccurateCuts: false,
+            timedImages: false,
+            shotScopedReferences: false,
+            frameAddressedNativeDialogue: false,
+            openingImage: false,
+            endingImage: false,
+            sceneAudio: false
+          },
+          sceneCutTiming: "action_beats",
+          sceneWritingGuide: "Describe the role of each image in plain language. Ask for one continuous shot when needed. Attribute the exact dialogue and describe native scene sound without music. Voice samples are unsupported.",
+          promptReference: "skills/generate-cut-videos/references/prompt-gemini-omni.md",
+          voice: {
+            maxPinnedVoicesPerRender: 0,
+            nativeAllDeliveries: false,
+            postLipSync: false,
+            lane: "none",
+            dialogue: "requires_model_generated_scene_voice",
+            voiceReference: "unsupported",
+            suppliedSpeech: "unsupported",
+            exactAudioPreservation: false,
+            review: "not_reviewed"
+          },
+          fields: [
+            "model",
+            "prompt",
+            "resolution",
+            "aspectRatio",
+            "durationSeconds",
+            "generateAudio",
+            "filename",
+            "outputPath",
+            "sourceVideoPath"
+          ],
+          modelConstraints: {
+            "gemini-omni-1.2-flash": {
+              resolutions: [
+                "360p",
+                "720p",
+                "1080p",
+                "4k"
+              ],
+              operations: [
+                "text",
+                "image",
+                "reference",
+                "extend"
+              ],
+              aspectRatios: [
+                "16:9",
+                "9:16"
+              ],
+              durationSeconds: [
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15
+              ],
+              interpolationSeconds: [
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10
+              ],
+              extensionSeconds: [
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10
+              ],
+              fps: 24,
+              maxReferenceImages: 6,
+              maxReferenceVideos: 3,
+              maxReferenceVideoSeconds: 3,
               nativeAudio: true,
               voiceReference: false,
               rates: {
@@ -105425,7 +105572,7 @@ var require_character_panels = __commonJS({
     var fs32 = __require("node:fs");
     var path55 = __require("node:path");
     var { createHash: createHash60 } = __require("node:crypto");
-    var { execFileSync: execFileSync33 } = __require("node:child_process");
+    var { execFileSync: execFileSync34 } = __require("node:child_process");
     var { identityCharacter } = require_character_identity();
     var sha6 = (file3) => createHash60("sha256").update(fs32.readFileSync(file3)).digest("hex");
     var SLOT_LABELS = { front: "\uC815\uBA74", back: "\uD6C4\uBA74", face: "\uC5BC\uAD74" };
@@ -105461,7 +105608,7 @@ var require_character_panels = __commonJS({
       }
     }
     function dimensions2(file3) {
-      const data = JSON.parse(execFileSync33("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "json", file3], { encoding: "utf8", timeout: 5e3, stdio: ["ignore", "pipe", "pipe"] }));
+      const data = JSON.parse(execFileSync34("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "json", file3], { encoding: "utf8", timeout: 5e3, stdio: ["ignore", "pipe", "pipe"] }));
       const { width, height } = data.streams?.[0] || {};
       if (!(width > 0 && height > 0)) throw new Error("Unreadable image dimensions");
       return { width, height };
@@ -105632,7 +105779,7 @@ var require_character_panels = __commonJS({
         const temp = path55.join(folder, "." + __require("node:crypto").randomUUID() + ".png");
         const filters = [768, 640, 640].map((width, i2) => `[${i2}:v]scale=${width}:1024:force_original_aspect_ratio=decrease,setsar=1,format=rgb24,pad=${width}:1024:(ow-iw)/2:(oh-ih)/2:color=0xe8e8e8[p${i2}]`);
         try {
-          execFileSync33("ffmpeg", [
+          execFileSync34("ffmpeg", [
             "-nostdin",
             "-v",
             "error",
@@ -106686,7 +106833,7 @@ var require_scene_voice = __commonJS({
     "use strict";
     var path55 = __require("node:path");
     var { createHash: createHash60 } = __require("node:crypto");
-    var { existsSync: existsSync63, readFileSync: readFileSync68, realpathSync: realpathSync31 } = __require("node:fs");
+    var { existsSync: existsSync63, readFileSync: readFileSync69, realpathSync: realpathSync31 } = __require("node:fs");
     var { isDeepStrictEqual: isDeepStrictEqual4 } = __require("node:util");
     var { handoff } = require_character_sheet();
     var { panelRegistration } = require_character_panels();
@@ -106694,7 +106841,7 @@ var require_scene_voice = __commonJS({
     var { normalizeLanguage } = require_character_voice();
     var object8 = (value2) => value2 && typeof value2 === "object" && !Array.isArray(value2) ? value2 : {};
     var text6 = (value2) => typeof value2 === "string" ? value2.trim() : "";
-    var fileHash2 = (file3) => createHash60("sha256").update(readFileSync68(file3)).digest("hex");
+    var fileHash2 = (file3) => createHash60("sha256").update(readFileSync69(file3)).digest("hex");
     var sameSettings = (a, b) => isDeepStrictEqual4(JSON.parse(JSON.stringify(a ?? null)), JSON.parse(JSON.stringify(b ?? null)));
     function channelRoot(boardDir) {
       let channel = path55.resolve(boardDir);
@@ -106761,7 +106908,7 @@ var require_scene_voice = __commonJS({
         const candidate2 = path55.join(path55.dirname(identity), "voice.wav");
         if (existsSync63(identity) && existsSync63(candidate2)) {
           const { identityVoice } = require_character_voice();
-          if (!sameSettings(identityVoice(readFileSync68(identity, "utf8")), character.tts)) {
+          if (!sameSettings(identityVoice(readFileSync69(identity, "utf8")), character.tts)) {
             warnings.push(`${character.id}: shared voice.wav belongs to different current TTS settings; attach a sample for this episode's pinned voice.`);
             return void 0;
           }
@@ -106784,7 +106931,7 @@ var require_scene_voice = __commonJS({
         if (typeof selectionFile === "string") receipts.add(path55.resolve(boardDir, selectionFile));
         for (const receipt of receipts) {
           if (!existsSync63(receipt)) continue;
-          const audition = JSON.parse(readFileSync68(receipt, "utf8"));
+          const audition = JSON.parse(readFileSync69(receipt, "utf8"));
           const candidate2 = audition.candidates?.find((item) => item.audioSha256 === sha2565);
           if (candidate2 && typeof audition.sampleText === "string") {
             sampleText = audition.sampleText;
@@ -106801,7 +106948,7 @@ var require_scene_voice = __commonJS({
       if (provenance === "legacy_sample_unverified") warnings.push(`${character.id}: sample identity is unverified; a file name or hash is not a listening review.`);
       const sidecar = path55.join(path55.dirname(absolute), "sample.txt");
       if (!sampleText && path55.basename(absolute) === "voice.wav" && existsSync63(sidecar)) {
-        sampleText = readFileSync68(sidecar, "utf8").trim();
+        sampleText = readFileSync69(sidecar, "utf8").trim();
         sampleTextSource = "unverified_sidecar";
       }
       return { path: absolute, sha256: sha2565, provenance, ...sampleText ? { sampleText, sampleTextSource } : {} };
@@ -106826,10 +106973,10 @@ var require_scene_voice = __commonJS({
 var require_audio_signal = __commonJS({
   "../skills/_shared/audio-signal.js"(exports, module) {
     "use strict";
-    var { execFileSync: execFileSync33, spawnSync: spawnSync6 } = __require("node:child_process");
+    var { execFileSync: execFileSync34, spawnSync: spawnSync6 } = __require("node:child_process");
     var SILENCE_DB = -60;
     function inspect2(file3) {
-      const streams = JSON.parse(execFileSync33("ffprobe", [
+      const streams = JSON.parse(execFileSync34("ffprobe", [
         "-v",
         "error",
         "-select_streams",
@@ -106881,7 +107028,7 @@ var require_audio_signal = __commonJS({
       return spans.some(([from, to]) => from <= start + tolerance && to >= start + seconds2 - tolerance);
     }
     function decodedAudioHash(file3) {
-      return execFileSync33("ffmpeg", [
+      return execFileSync34("ffmpeg", [
         "-nostdin",
         "-v",
         "error",
@@ -107750,9 +107897,9 @@ var require_speech_contract = __commonJS({
       return driver;
     }
     function videoPerformanceSource(file3, silentConditioned = false) {
-      const { execFileSync: execFileSync33 } = __require("node:child_process");
+      const { execFileSync: execFileSync34 } = __require("node:child_process");
       const input2 = ["-nostdin", "-v", "error", "-xerror", "-i", file3, "-map", "0:V:0"];
-      const hash12 = (options) => execFileSync33(
+      const hash12 = (options) => execFileSync34(
         "ffmpeg",
         [...input2, ...options, "-f", "hash", "-hash", "sha256", "-"],
         { encoding: "utf8", timeout: 12e4, stdio: ["ignore", "pipe", "pipe"] }
@@ -111937,7 +112084,7 @@ var require_video_groups = __commonJS({
     var fs32 = __require("node:fs");
     var path55 = __require("node:path");
     var { createHash: createHash60 } = __require("node:crypto");
-    var { execFileSync: execFileSync33 } = __require("node:child_process");
+    var { execFileSync: execFileSync34 } = __require("node:child_process");
     var hash12 = (file3) => createHash60("sha256").update(fs32.readFileSync(file3)).digest("hex");
     var asset2 = (board, file3) => path55.resolve(file3.startsWith(".work/") ? path55.dirname(board) : board, file3);
     function declaration(scene, { mode } = {}) {
@@ -111974,7 +112121,7 @@ var require_video_groups = __commonJS({
       const groups = p.groups.map((g, j) => {
         const file3 = asset2(board, g.clip);
         if (!fs32.statSync(file3).isFile() || hash12(file3) !== g.sha256) throw new Error("video group plan: source SHA256 differs: " + file3);
-        const stream = JSON.parse(execFileSync33("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration,width,height,avg_frame_rate,r_frame_rate", "-of", "json", file3], { encoding: "utf8" })).streams?.[0];
+        const stream = JSON.parse(execFileSync34("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration,width,height,avg_frame_rate,r_frame_rate", "-of", "json", file3], { encoding: "utf8" })).streams?.[0];
         const seconds2 = Number(stream?.duration);
         const [num5, den] = String(stream?.avg_frame_rate).split("/").map(Number), sourceFps = num5 / den;
         if (stream?.avg_frame_rate !== stream?.r_frame_rate || !Number.isFinite(sourceFps) || sourceFps <= 0) throw new Error("video group plan: source frame rate is not measurable");
@@ -112020,13 +112167,13 @@ var require_video_groups = __commonJS({
         const record4 = path55.join(work, "work", `groups${card}.json`);
         if (JSON.stringify(JSON.parse(fs32.readFileSync(record4, "utf8"))) !== JSON.stringify(expected)) throw new Error("video group plan: runtime source/trim/clock differs from checked inputs");
         const output3 = path55.join(work, "work", `v${card}.mp4`);
-        const probe5 = JSON.parse(execFileSync33("ffprobe", ["-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames,avg_frame_rate,width,height", "-of", "json", output3], { encoding: "utf8" })).streams[0];
+        const probe5 = JSON.parse(execFileSync34("ffprobe", ["-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames,avg_frame_rate,width,height", "-of", "json", output3], { encoding: "utf8" })).streams[0];
         const [num5, den] = probe5.avg_frame_rate.split("/").map(Number);
         if (+probe5.nb_read_frames !== p.bodyFrames || num5 / den !== p.fps) throw new Error("video group plan: rendered body clock differs");
         const frame2 = (file3, index, group) => {
           const input2 = group ? ["-ss", String(group.sourceIn), "-t", (group.frames / p.fps).toFixed(9)] : [];
           const transform2 = group ? `scale=${probe5.width}:${probe5.height}:force_original_aspect_ratio=increase:flags=lanczos,crop=${probe5.width}:${probe5.height},setpts=PTS-STARTPTS,fps=${p.fps},trim=end_frame=${group.frames},setpts=PTS-STARTPTS,settb=AVTB,setsar=1,format=yuv420p,` : "";
-          return execFileSync33("ffmpeg", ["-v", "error", ...input2, "-i", file3, "-frames:v", "1", "-vf", transform2 + `select=eq(n\\,${index}),scale=80:46,format=gray`, "-fps_mode", "passthrough", "-f", "rawvideo", "-"], { maxBuffer: 1024 * 1024 });
+          return execFileSync34("ffmpeg", ["-v", "error", ...input2, "-i", file3, "-frames:v", "1", "-vf", transform2 + `select=eq(n\\,${index}),scale=80:46,format=gray`, "-fps_mode", "passthrough", "-f", "rawvideo", "-"], { maxBuffer: 1024 * 1024 });
         };
         const samples2 = [];
         for (const g of expected.groups) {
@@ -112051,7 +112198,7 @@ var require_video_groups = __commonJS({
         }
         if (expected.handleFrames) {
           const handle = path55.join(work, "work", `handle${card}.mp4`);
-          const h2 = JSON.parse(execFileSync33("ffprobe", ["-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames,avg_frame_rate", "-of", "json", handle], { encoding: "utf8" })).streams[0];
+          const h2 = JSON.parse(execFileSync34("ffprobe", ["-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames,avg_frame_rate", "-of", "json", handle], { encoding: "utf8" })).streams[0];
           const [n, d] = h2.avg_frame_rate.split("/").map(Number);
           if (+h2.nb_read_frames !== expected.handleFrames || n / d !== p.fps) throw new Error("video group plan: rendered live handle clock differs");
           const g = expected.groups.at(-1);
@@ -112288,7 +112435,7 @@ var require_shot_continuity = __commonJS({
     var fs32 = __require("node:fs");
     var path55 = __require("node:path");
     var { createHash: createHash60 } = __require("node:crypto");
-    var { execFileSync: execFileSync33 } = __require("node:child_process");
+    var { execFileSync: execFileSync34 } = __require("node:child_process");
     var { outline } = require_structure_contract();
     var { framePlan } = require_render_routing();
     var text6 = (value2) => typeof value2 === "string" && value2.trim().length > 0;
@@ -112473,7 +112620,7 @@ var require_shot_continuity = __commonJS({
     function capture(win, index, dir) {
       const scene = win.SCENES[index], selected = segment(scene, dir);
       const clipSha256 = fileHash2(selected.clip), key = binding(scene, selected, clipSha256);
-      const stream = JSON.parse(execFileSync33(
+      const stream = JSON.parse(execFileSync34(
         "ffprobe",
         [
           "-v",
@@ -112501,7 +112648,7 @@ var require_shot_continuity = __commonJS({
       const image2 = path55.join(folder, "shot-" + (index + 1) + "-" + key.slice(0, 16) + ".png");
       const temp = image2 + "." + process.pid + ".tmp.png";
       try {
-        execFileSync33("ffmpeg", [
+        execFileSync34("ffmpeg", [
           "-nostdin",
           "-v",
           "error",
@@ -112579,7 +112726,7 @@ var require_sheet_previz = __commonJS({
     var fs32 = __require("node:fs");
     var path55 = __require("node:path");
     var crypto2 = __require("node:crypto");
-    var { execFileSync: execFileSync33 } = __require("node:child_process");
+    var { execFileSync: execFileSync34 } = __require("node:child_process");
     var sha6 = (file3) => crypto2.createHash("sha256").update(fs32.readFileSync(file3)).digest("hex");
     var read3 = (file3) => JSON.parse(fs32.readFileSync(file3, "utf8"));
     var kinds = { character: "characters", prop: "props" };
@@ -112952,7 +113099,7 @@ var require_sheet_previz = __commonJS({
       const cells = files3.map((_, i2) => "[" + i2 + ":v]scale=320:" + height + ":force_original_aspect_ratio=decrease,pad=324:" + (height + 4) + ":-1:-1:color=black[c" + i2 + "]");
       const lines = rows2.map((_, r5) => Array.from({ length: columns }, (_2, c) => "[c" + (r5 * columns + c) + "]").join("") + "hstack=inputs=" + columns + "[r" + r5 + "]");
       const stack = rows2.length > 1 ? rows2.map((_, r5) => "[r" + r5 + "]").join("") + "vstack=inputs=" + rows2.length + "[sheet]" : "[r0]null[sheet]";
-      execFileSync33("ffmpeg", [
+      execFileSync34("ffmpeg", [
         "-nostdin",
         "-v",
         "error",
@@ -113007,7 +113154,7 @@ var require_sheet_previz = __commonJS({
                 return "file '" + relative6.replaceAll("'", "'\\''") + "'";
               });
               fs32.writeFileSync(list2, lines.join("\n") + "\n");
-              execFileSync33("ffmpeg", ["-nostdin", "-v", "error", "-f", "concat", "-safe", "0", "-i", list2, "-c", "copy", "-movflags", "+faststart", output3]);
+              execFileSync34("ffmpeg", ["-nostdin", "-v", "error", "-f", "concat", "-safe", "0", "-i", list2, "-c", "copy", "-movflags", "+faststart", output3]);
               fs32.writeFileSync(path55.join(temp, "sha256"), sha6(output3) + "\n");
               fs32.renameSync(output3, dest);
               fs32.renameSync(path55.join(temp, "sha256"), sum);
@@ -113062,7 +113209,7 @@ var require_sheet_previz = __commonJS({
           const concat = path55.join(output3, "clips.txt");
           fs32.writeFileSync(concat, ranges.map((r5) => "file '../" + r5.clip + "'").join("\n") + "\n");
           report.clip = path55.join(output3, "animatic.mp4");
-          execFileSync33("ffmpeg", ["-nostdin", "-v", "error", "-f", "concat", "-safe", "0", "-i", concat, "-c", "copy", "-movflags", "+faststart", report.clip]);
+          execFileSync34("ffmpeg", ["-nostdin", "-v", "error", "-f", "concat", "-safe", "0", "-i", concat, "-c", "copy", "-movflags", "+faststart", report.clip]);
           fs32.unlinkSync(concat);
           report.sha256 = sha6(report.clip);
         }
@@ -113306,7 +113453,7 @@ var require_location_guide = __commonJS({
     var fs32 = __require("node:fs");
     var os7 = __require("node:os");
     var path55 = __require("node:path");
-    var { spawn: spawn5, execFileSync: execFileSync33 } = __require("node:child_process");
+    var { spawn: spawn5, execFileSync: execFileSync34 } = __require("node:child_process");
     var RUNTIME = path55.join(__dirname, "location-guide-runtime.js");
     var CHROMES = [
       "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
@@ -113412,7 +113559,7 @@ var require_location_guide = __commonJS({
       const dir = fs32.mkdtempSync(path55.join(os7.tmpdir(), "sf-guide-job-")), file3 = path55.join(dir, "task.json");
       fs32.writeFileSync(file3, JSON.stringify(task));
       try {
-        execFileSync33(process.execPath, [__filename, "--child", file3], { stdio: ["ignore", "pipe", "pipe"], timeout: 12e4, maxBuffer: 16 * 1024 * 1024 });
+        execFileSync34(process.execPath, [__filename, "--child", file3], { stdio: ["ignore", "pipe", "pipe"], timeout: 12e4, maxBuffer: 16 * 1024 * 1024 });
       } catch (e2) {
         throw new Error("location_guide_failed: " + String(e2.stderr || e2.message).trim().slice(-1500));
       } finally {
@@ -113456,14 +113603,14 @@ var require_location_guide = __commonJS({
       return { front: { position: front.position, target: t2, lensMm: front.lensMm, width, height }, back: { position: r32(back), target: t2, lensMm: front.lensMm, width, height } };
     }
     function size2(file3) {
-      const out = execFileSync33(FFPROBE(), ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", file3], { encoding: "utf8" }).trim();
+      const out = execFileSync34(FFPROBE(), ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", file3], { encoding: "utf8" }).trim();
       const [width, height] = out.split(",").map(Number);
       if (!(width > 0 && height > 0)) throw new Error("image size unreadable: " + file3);
       return { width, height };
     }
     function pixels2(file3, w, h2, format, flags = "area") {
       const bytes = format === "gray" ? 1 : 3;
-      const raw = execFileSync33(FFMPEG2(), ["-v", "error", "-i", file3, "-frames:v", "1", "-vf", `scale=${w}:${h2}:flags=${flags},format=${format === "gray" ? "gray" : "rgb24"}`, "-f", "rawvideo", "-"], { maxBuffer: w * h2 * bytes + 1024 });
+      const raw = execFileSync34(FFMPEG2(), ["-v", "error", "-i", file3, "-frames:v", "1", "-vf", `scale=${w}:${h2}:flags=${flags},format=${format === "gray" ? "gray" : "rgb24"}`, "-f", "rawvideo", "-"], { maxBuffer: w * h2 * bytes + 1024 });
       if (raw.length !== w * h2 * bytes) throw new Error("image decode failed: " + file3);
       return raw;
     }
@@ -113556,7 +113703,7 @@ var require_location_guide = __commonJS({
           });
         }
         fs32.mkdirSync(path55.dirname(overlay), { recursive: true });
-        execFileSync33(FFMPEG2(), ["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", `${W}x${H}`, "-i", "-", "-frames:v", "1", overlay], { input: out });
+        execFileSync34(FFMPEG2(), ["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", `${W}x${H}`, "-i", "-", "-frames:v", "1", overlay], { input: out });
         result2.overlay = overlay;
       }
       return result2;
@@ -113577,7 +113724,7 @@ var require_location_assets = __commonJS({
     var fs32 = __require("node:fs");
     var path55 = __require("node:path");
     var crypto2 = __require("node:crypto");
-    var { execFileSync: execFileSync33 } = __require("node:child_process");
+    var { execFileSync: execFileSync34 } = __require("node:child_process");
     var sheets = require_sheet_previz();
     var layout = require_screen_layout();
     var C = require_location_contract();
@@ -113621,7 +113768,7 @@ var require_location_assets = __commonJS({
       write(jobFile, job);
       const bin = blenderBin2();
       try {
-        execFileSync33(bin, ["--background", "--disable-autoexec", "--python-exit-code", "1", "--python", path55.join(__dirname, "location-blender.py"), "--", jobFile], { stdio: ["ignore", "pipe", "pipe"], timeout: 6e5, maxBuffer: 16 * 1024 * 1024 });
+        execFileSync34(bin, ["--background", "--disable-autoexec", "--python-exit-code", "1", "--python", path55.join(__dirname, "location-blender.py"), "--", jobFile], { stdio: ["ignore", "pipe", "pipe"], timeout: 6e5, maxBuffer: 16 * 1024 * 1024 });
       } catch (e2) {
         const out = String([e2.stdout, e2.stderr, e2.message].filter(Boolean).join("\n")), where = path55.basename(job.output);
         const reason = out.match(/blender_camera_direction:[^\n]*/g)?.pop();
@@ -114985,7 +115132,7 @@ var require_location_assets = __commonJS({
       saveBoard(p, win);
       if (action2 === "animatic") {
         try {
-          execFileSync33(process.execPath, [path55.join(__dirname, "storyboard-html.js"), dir], { stdio: ["ignore", "pipe", "pipe"] });
+          execFileSync34(process.execPath, [path55.join(__dirname, "storyboard-html.js"), dir], { stdio: ["ignore", "pipe", "pipe"] });
           result2.reviewPage = path55.join(dir, "storyboard.html");
         } catch (e2) {
           result2.reviewWarning = "Staging rendered; storyboard HTML export failed: " + e2.message;
@@ -115589,14 +115736,14 @@ var require_compose_speech = __commonJS({
     "use strict";
     var fs32 = __require("node:fs");
     var path55 = __require("node:path");
-    var { execFileSync: execFileSync33 } = __require("node:child_process");
+    var { execFileSync: execFileSync34 } = __require("node:child_process");
     var { createHash: createHash60 } = __require("node:crypto");
     var { evaluateWindowScript: evaluateWindowScript2 } = require_scenes_vm();
     var { actingErrors, speechRevisionPayload, planScenePerformance, hasCuedThought, withThoughtClock } = require_scene_acting();
     var { generationVoiceErrors } = require_character_voice();
     var hash12 = (value2) => createHash60("sha256").update(value2).digest("hex");
     function duration5(file3) {
-      const seconds2 = Number(execFileSync33("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", file3], { encoding: "utf8", timeout: 1e4 }).trim());
+      const seconds2 = Number(execFileSync34("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", file3], { encoding: "utf8", timeout: 1e4 }).trim());
       if (!Number.isFinite(seconds2) || seconds2 <= 0) throw new Error("Unusable speech duration: " + file3);
       return seconds2;
     }
@@ -115644,7 +115791,7 @@ var require_compose_speech = __commonJS({
       const { intervals } = timing3;
       const total = Math.round(timing3.durationSeconds * 48e3), mix = new Int32Array(total);
       lines.forEach((line, i2) => {
-        const pcm = execFileSync33("ffmpeg", ["-v", "error", "-i", sources2[i2], "-ac", "1", "-ar", "48000", "-f", "s16le", "-"], { timeout: 12e4, maxBuffer: 1 << 30 });
+        const pcm = execFileSync34("ffmpeg", ["-v", "error", "-i", sources2[i2], "-ac", "1", "-ar", "48000", "-f", "s16le", "-"], { timeout: 12e4, maxBuffer: 1 << 30 });
         const start = Math.round(intervals.find((item) => item.lineId === line.id).speechStartSeconds * 48e3);
         for (let k = 0; k < pcm.length >> 1 && start + k < total; k++) mix[start + k] += pcm.readInt16LE(k * 2);
       });
@@ -115653,15 +115800,15 @@ var require_compose_speech = __commonJS({
       return wav;
     }
     function samePerformanceWav(file3, mono) {
-      const probe5 = JSON.parse(execFileSync33("ffprobe", ["-v", "error", "-show_entries", "stream=codec_name,sample_rate,channels:format=format_name", "-of", "json", file3], { encoding: "utf8" }));
+      const probe5 = JSON.parse(execFileSync34("ffprobe", ["-v", "error", "-show_entries", "stream=codec_name,sample_rate,channels:format=format_name", "-of", "json", file3], { encoding: "utf8" }));
       const stream = probe5.streams[0];
       if (probe5.format?.format_name !== "wav" || probe5.streams.length !== 1 || stream.codec_name !== "pcm_s16le" || Number(stream.sample_rate) !== 48e3 || ![1, 2].includes(stream.channels)) return false;
       const options = { timeout: 12e4, maxBuffer: 1 << 30 };
-      const actual = execFileSync33("ffmpeg", ["-v", "error", "-i", file3, "-f", "s16le", "-"], options);
+      const actual = execFileSync34("ffmpeg", ["-v", "error", "-i", file3, "-f", "s16le", "-"], options);
       const matches = (expected) => expected.length > 0 && actual.length >= expected.length && actual.subarray(0, expected.length).equals(expected) && actual.subarray(expected.length).every((sample2) => sample2 === 0);
       if (stream.channels === 1) return matches(mono.subarray(44));
       for (const layout of [["-ac", "2"], ["-af", "pan=stereo|FL=c0|FR=c0"]]) {
-        const stereo = execFileSync33("ffmpeg", ["-v", "error", "-f", "wav", "-i", "pipe:0", ...layout, "-f", "s16le", "-"], { ...options, input: mono });
+        const stereo = execFileSync34("ffmpeg", ["-v", "error", "-f", "wav", "-i", "pipe:0", ...layout, "-f", "s16le", "-"], { ...options, input: mono });
         if (matches(stereo)) return true;
       }
       const speech = mono.subarray(44);
@@ -115759,7 +115906,7 @@ var require_compose_speech = __commonJS({
       return { wav: driverSamples(driver, start, end), start, end, offset: (startFrame - shot.start_frame) / fps2 };
     }
     function driverSamples(driver, start, end) {
-      const stream = JSON.parse(execFileSync33("ffprobe", [
+      const stream = JSON.parse(execFileSync34("ffprobe", [
         "-v",
         "error",
         "-select_streams",
@@ -115776,7 +115923,7 @@ var require_compose_speech = __commonJS({
       const from = Math.round(start * rate2 / 48e3), to = Math.round(end * rate2 / 48e3);
       const format = { pcm_u8: "u8", pcm_s24le: "s24le", pcm_s32le: "s32le", pcm_f32le: "f32le", pcm_f64le: "f64le" }[stream.codec_name] ?? "s16le";
       const bits = Number(format.match(/\d+/)[0]);
-      const pcm = execFileSync33("ffmpeg", [
+      const pcm = execFileSync34("ffmpeg", [
         "-nostdin",
         "-v",
         "error",
@@ -115978,7 +116125,7 @@ var require_prepare_source_audio = __commonJS({
     "use strict";
     var fs32 = __require("fs");
     var path55 = __require("path");
-    var { execFileSync: execFileSync33 } = __require("child_process");
+    var { execFileSync: execFileSync34 } = __require("child_process");
     var { createHash: createHash60 } = __require("crypto");
     var { evaluateWindowScript: evaluateWindowScript2 } = require_scenes_vm();
     var speechSpan = require_speech_span();
@@ -116069,7 +116216,7 @@ var require_prepare_source_audio = __commonJS({
         const options = (fields3[4] || "").split(",").filter(Boolean);
         if (Number(scene.edit?.pre || 0) || Number(scene.edit?.post || 0) || options.some((option) => /^(pre|post)=/.test(option) && Number(option.split("=")[1]) !== 0))
           throw new Error("audioSource=video requires pre/post=0; trim the card with edit.in and edit.out, which move picture and sound together");
-        const probe5 = JSON.parse(execFileSync33("ffprobe", ["-v", "error", "-show_streams", "-show_format", "-of", "json", video2], { encoding: "utf8" }));
+        const probe5 = JSON.parse(execFileSync34("ffprobe", ["-v", "error", "-show_streams", "-show_format", "-of", "json", video2], { encoding: "utf8" }));
         const picture2 = probe5.streams.find((stream) => stream.codec_type === "video");
         if (!picture2 || !probe5.streams.some((stream) => stream.codec_type === "audio"))
           throw new Error("audioSource=video requires both video and audio streams: " + video2);
@@ -116088,7 +116235,7 @@ var require_prepare_source_audio = __commonJS({
         fs32.mkdirSync(audioDir, { recursive: true });
         const trimmed = sourceIn > 0 || seconds2 < clipSeconds;
         const audio = path55.join(audioDir, sourceSha256 + (trimmed ? `-${sourceIn.toFixed(4)}-${seconds2.toFixed(4)}` : "") + ".wav");
-        execFileSync33("ffmpeg", ["-v", "error", "-y", "-i", video2, "-map", "0:a:0", "-af", trimmed ? `atrim=start=${sourceIn},asetpts=PTS-STARTPTS,apad` : "apad", "-t", String(seconds2), "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", audio]);
+        execFileSync34("ffmpeg", ["-v", "error", "-y", "-i", video2, "-map", "0:a:0", "-af", trimmed ? `atrim=start=${sourceIn},asetpts=PTS-STARTPTS,apad` : "apad", "-t", String(seconds2), "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", audio]);
         let speech = null;
         try {
           speech = speechSpan.measure(audio);
@@ -134475,6 +134622,7 @@ import { existsSync as existsSync10, linkSync as linkSync5, rmSync as rmSync11, 
 
 // src/gemini-media.ts
 import { readFileSync as readFileSync14, statSync as statSync7 } from "node:fs";
+import { basename as basename4 } from "node:path";
 import { MIMEType } from "node:util";
 
 // src/vendor-video.ts
@@ -134601,7 +134749,8 @@ async function saveVendorOutput(status, target, id5, verify) {
 
 // src/gemini-media.ts
 var geminiOrigin = "https://generativelanguage.googleapis.com/v1beta";
-var inlineLimit = 2e7;
+var geminiUploadOrigin = "https://generativelanguage.googleapis.com/upload/v1beta";
+var GEMINI_INLINE_LIMIT = 2e7;
 var geminiInteraction = external_exports.object({
   id: external_exports.string().min(1),
   model: external_exports.string().optional(),
@@ -134609,20 +134758,96 @@ var geminiInteraction = external_exports.object({
   usage: external_exports.record(external_exports.unknown()).optional(),
   steps: external_exports.array(external_exports.object({ type: external_exports.string(), content: external_exports.unknown().optional() })).optional()
 });
-function geminiInputs(paths3, prompt) {
+function geminiInlineBytes(paths3, prompt) {
+  let bytes = Buffer.byteLength(prompt ?? "");
+  for (const file3 of paths3) bytes += 4 * Math.ceil(statSync7(file3).size / 3);
+  return bytes;
+}
+function geminiInputs(paths3, prompt, uploaded2) {
   let bytes = Buffer.byteLength(prompt ?? "");
   const pictures = paths3.map((file3) => {
-    bytes += 4 * Math.ceil(statSync7(file3).size / 3);
-    if (bytes > inlineLimit) throw new Error("gemini_input_too_large: reduce inline inputs to fit 20 MB");
+    const uri = uploaded2?.get(file3);
     const data = readFileSync14(file3);
-    return { type: "image", mime_type: imageMetadata(data).mimeType, data: data.toString("base64") };
+    const mime_type = imageMetadata(data).mimeType;
+    if (uri) return { type: "image", mime_type, uri };
+    bytes += 4 * Math.ceil(data.length / 3);
+    if (bytes > GEMINI_INLINE_LIMIT) throw new Error("gemini_input_too_large: reduce inline inputs to fit 20 MB");
+    return { type: "image", mime_type, data: data.toString("base64") };
   });
   return prompt === void 0 ? pictures : [...pictures, { type: "text", text: prompt }];
 }
 function geminiJson(body) {
   const json4 = JSON.stringify(body);
-  if (Buffer.byteLength(json4) > inlineLimit) throw new Error("gemini_input_too_large: reduce inline inputs to fit 20 MB");
+  if (Buffer.byteLength(json4) > GEMINI_INLINE_LIMIT) throw new Error("gemini_input_too_large: reduce inline inputs to fit 20 MB");
   return json4;
+}
+async function uploadGeminiFile(filePath, mimeType) {
+  const key = requireGeminiKey();
+  const data = readFileSync14(filePath);
+  const start = await fetch(geminiUploadOrigin + "/files", {
+    method: "POST",
+    redirect: "error",
+    signal: AbortSignal.timeout(12e4),
+    headers: {
+      "x-goog-api-key": key,
+      "Content-Type": "application/json",
+      "X-Goog-Upload-Protocol": "resumable",
+      "X-Goog-Upload-Command": "start",
+      "X-Goog-Upload-Header-Content-Length": String(data.length),
+      "X-Goog-Upload-Header-Content-Type": mimeType
+    },
+    body: JSON.stringify({ file: { display_name: basename4(filePath) } })
+  });
+  if (!start.ok) {
+    const details = await start.json().catch(() => null);
+    const message = String(details?.error?.message ?? "").replaceAll(key, "[redacted]").slice(0, 350);
+    throw new VendorHttpError(
+      "Gemini Files upload start HTTP " + start.status + ": " + message,
+      start.status,
+      start.status >= 400 && start.status < 500 && ![408, 409, 425, 429].includes(start.status)
+    );
+  }
+  const uploadUrl = start.headers.get("x-goog-upload-url") ?? "";
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(uploadUrl);
+  } catch {
+    throw new Error("Unexpected Gemini upload URL");
+  }
+  if (parsedUrl.protocol !== "https:" || parsedUrl.username || parsedUrl.password || parsedUrl.port || !/\.googleapis\.com$/.test(parsedUrl.hostname)) throw new Error("Unexpected Gemini upload URL");
+  const finish = await fetch(parsedUrl, {
+    method: "POST",
+    redirect: "error",
+    signal: AbortSignal.timeout(3e5),
+    headers: {
+      "Content-Length": String(data.length),
+      "X-Goog-Upload-Offset": "0",
+      "X-Goog-Upload-Command": "upload, finalize"
+    },
+    body: data
+  });
+  if (!finish.ok) {
+    const details = await finish.json().catch(() => null);
+    const message = String(details?.error?.message ?? "").replaceAll(key, "[redacted]").slice(0, 350);
+    throw new VendorHttpError(
+      "Gemini Files upload HTTP " + finish.status + ": " + message,
+      finish.status,
+      finish.status >= 400 && finish.status < 500 && ![408, 409, 425, 429].includes(finish.status)
+    );
+  }
+  const uploaded2 = external_exports.object({
+    file: external_exports.object({ name: external_exports.string().min(1), uri: external_exports.string().min(1), state: external_exports.string().optional() })
+  }).parse(await finish.json()).file;
+  const match2 = /^files\/([a-zA-Z0-9_-]+)$/.exec(uploaded2.name);
+  if (!match2) throw new Error("Unexpected Gemini Files resource name");
+  let state = uploaded2.state;
+  for (let i2 = 0; state === "PROCESSING" && i2 < 60; i2++) {
+    await new Promise((resolve22) => setTimeout(resolve22, 2e3));
+    const status = await (await geminiRequest("files/" + match2[1])).json();
+    state = status.state;
+  }
+  if (state && state !== "ACTIVE") throw new Error("Gemini uploaded file unavailable: " + state);
+  return { name: uploaded2.name, uri: uploaded2.uri };
 }
 async function geminiRequest(resource, body) {
   const key = requireGeminiKey();
@@ -134687,14 +134912,16 @@ function geminiUsageUsd(usage, type, rates) {
   }).safeParse(usage);
   if (!parsed.success) return;
   const u = parsed.data;
-  let media2 = 0, text6 = 0;
+  let media2 = 0, audio = 0, text6 = 0;
   for (const row of u.output_tokens_by_modality) {
-    if (row.modality.toLowerCase() === type) media2 += row.tokens;
-    else if (row.modality.toLowerCase() === "text") text6 += row.tokens;
+    const modality = row.modality.toLowerCase();
+    if (modality === type) media2 += row.tokens;
+    else if (type === "video" && modality === "audio") audio += row.tokens;
+    else if (modality === "text") text6 += row.tokens;
     else return;
   }
-  if (!media2 || media2 + text6 !== u.total_output_tokens) return;
-  return (u.total_input_tokens * rates.input + media2 * rates.media + (text6 + u.total_thought_tokens) * rates.text) / 1e6;
+  if (!media2 || media2 + audio + text6 !== u.total_output_tokens) return;
+  return (u.total_input_tokens * rates.input + media2 * rates.media + audio * (rates.audio ?? rates.media) + (text6 + u.total_thought_tokens) * rates.text) / 1e6;
 }
 
 // src/gemini-image.ts
@@ -140397,6 +140624,7 @@ var operations = {
   gemini_omni_text2video: omni,
   gemini_omni_img2video: omni,
   gemini_omni_reference: omni,
+  gemini_omni_extend: omni,
   veo_text2video: veo,
   veo_img2video: veo,
   veo_reference: veo,
@@ -141891,9 +142119,9 @@ function backgroundLine(card) {
 }
 
 // src/h3-scene.ts
-import { execFileSync as execFileSync22 } from "node:child_process";
+import { execFileSync as execFileSync23 } from "node:child_process";
 import { createHash as createHash28, randomUUID as randomUUID13 } from "node:crypto";
-import { existsSync as existsSync30, mkdirSync as mkdirSync7, realpathSync as realpathSync15, readFileSync as readFileSync36, renameSync as renameSync6, rmSync as rmSync21 } from "node:fs";
+import { existsSync as existsSync30, mkdirSync as mkdirSync7, realpathSync as realpathSync15, readFileSync as readFileSync37, renameSync as renameSync6, rmSync as rmSync21 } from "node:fs";
 import path28 from "node:path";
 import { createRequire as createRequire23 } from "node:module";
 
@@ -142808,8 +143036,8 @@ function requireSceneCameraReviews(episode, board, sceneNumbers, guards) {
 
 // src/scene-video.ts
 import path27 from "node:path";
-import { execFileSync as execFileSync21 } from "node:child_process";
-import { existsSync as existsSync29, realpathSync as realpathSync14, statSync as statSync25 } from "node:fs";
+import { execFileSync as execFileSync22 } from "node:child_process";
+import { existsSync as existsSync29, realpathSync as realpathSync14, statSync as statSync26 } from "node:fs";
 import { createRequire as createRequire22 } from "node:module";
 
 // src/higgsfield-contract.ts
@@ -142968,7 +143196,9 @@ async function generateLtxApiVideo(request2) {
 }
 
 // src/gemini-omni.ts
+import { execFileSync as execFileSync12 } from "node:child_process";
 import { createHash as createHash15 } from "node:crypto";
+import { readFileSync as readFileSync23, statSync as statSync15 } from "node:fs";
 
 // src/video-probe.ts
 import { execFile as execFile6 } from "node:child_process";
@@ -143036,16 +143266,21 @@ var OMNI_MODEL = "gemini-omni-1.2-flash";
 var resolutions = ["360p", "720p", "1080p", "4k"];
 var ratios3 = ["16:9", "9:16"];
 var OMNI_IMAGES = 6;
+var OMNI_VIDEOS = 3;
+var OMNI_VIDEO_UPLOAD_THRESHOLD = 4 * 1024 * 1024;
 var omniSeconds = (args) => Array.from({ length: args.lastImagePath ? 8 : 13 }, (_, i2) => i2 + 3);
 var OMNI_RATES = { input: 1.5, text: 9, media: 12 };
 var OMNI_CONSTRAINTS = { [OMNI_MODEL]: {
   resolutions,
-  operations: ["text", "image", "reference"],
+  operations: ["text", "image", "reference", "extend"],
   aspectRatios: ratios3,
   durationSeconds: omniSeconds({}),
   interpolationSeconds: omniSeconds({ lastImagePath: true }),
+  extensionSeconds: omniSeconds({ lastImagePath: true }),
   fps: 24,
   maxReferenceImages: OMNI_IMAGES,
+  maxReferenceVideos: OMNI_VIDEOS,
+  maxReferenceVideoSeconds: 3,
   nativeAudio: true,
   voiceReference: false,
   rates: OMNI_RATES
@@ -143062,18 +143297,112 @@ var omniFields = {
 };
 var omniTextSchema = external_exports.object(omniFields).strict();
 var omniImageSchema = external_exports.object({ ...omniFields, sourceImagePath: external_exports.string().min(1), lastImagePath: external_exports.string().min(1).optional() }).strict().refine((args) => !args.lastImagePath || args.durationSeconds <= 10, "First and last frames support at most 10 seconds");
-var omniReferenceSchema = external_exports.object({ ...omniFields, referenceImagePaths: external_exports.array(external_exports.string().min(1)).min(1).max(OMNI_IMAGES) }).strict();
-function buildOmniBody(args) {
-  const files3 = "referenceImagePaths" in args ? args.referenceImagePaths : "sourceImagePath" in args ? [args.sourceImagePath, ...args.lastImagePath ? [args.lastImagePath] : []] : [];
-  const task = "referenceImagePaths" in args ? "reference_to_video" : files3.length ? "image_to_video" : "text_to_video";
+var omniReferenceSchema = external_exports.object({
+  ...omniFields,
+  referenceImagePaths: external_exports.array(external_exports.string().min(1)).max(OMNI_IMAGES).optional(),
+  referenceVideoPaths: external_exports.array(external_exports.string().min(1)).max(OMNI_VIDEOS).optional()
+}).strict().superRefine((args, ctx) => {
+  const images = args.referenceImagePaths?.length ?? 0;
+  const videos = args.referenceVideoPaths?.length ?? 0;
+  if (!images && !videos)
+    ctx.addIssue({ code: "custom", path: ["referenceImagePaths"], message: "Provide at least one reference image or reference video" });
+  if (videos > 1 && args.durationSeconds > 10)
+    ctx.addIssue({ code: "custom", path: ["referenceVideoPaths"], message: "Durations above 10 seconds accept at most 1 reference video" });
+});
+var omniExtendSchema = external_exports.object({
+  ...omniFields,
+  durationSeconds: external_exports.number().int().min(3).max(10).default(8),
+  sourceVideoPath: external_exports.string().min(1)
+}).strict();
+function probeOmniMp4(file3, maxSeconds, label) {
+  if (!/\.mp4$/i.test(file3)) throw new Error(label + " requires an MP4 file");
+  const probe5 = JSON.parse(execFileSync12("ffprobe", [
+    "-v",
+    "error",
+    "-select_streams",
+    "v:0",
+    "-show_entries",
+    "format=duration,format_name",
+    "-of",
+    "json",
+    file3
+  ], { encoding: "utf8", timeout: 15e3 }));
+  const duration5 = Number(probe5.format?.duration);
+  if (!probe5.format?.format_name?.split(",").includes("mp4") || !(duration5 > 0 && duration5 <= maxSeconds + 0.1))
+    throw new Error(label + " requires an MP4 up to " + maxSeconds + " seconds");
+}
+function videoPart(file3, uploaded2, allowOversized = false) {
+  const uri = uploaded2?.get(file3);
+  if (uri) return { type: "video", mime_type: "video/mp4", uri };
+  if (allowOversized) return { type: "video", mime_type: "video/mp4", data: "" };
+  return { type: "video", mime_type: "video/mp4", data: readFileSync23(file3).toString("base64") };
+}
+function imageParts(files3, uploaded2, allowOversized = false) {
+  if (!allowOversized) return geminiInputs(files3, void 0, uploaded2);
+  return files3.map((file3) => {
+    const uri = uploaded2?.get(file3);
+    const mime_type = imageMetadata(readFileSync23(file3)).mimeType;
+    return uri ? { type: "image", mime_type, uri } : { type: "image", mime_type, data: "" };
+  });
+}
+function buildOmniBody(args, uploaded2, allowOversized = false) {
+  let task;
+  let input2;
+  if ("sourceVideoPath" in args) {
+    probeOmniMp4(args.sourceVideoPath, 30, "Gemini Omni video extension");
+    task = "extend";
+    input2 = [videoPart(args.sourceVideoPath, uploaded2, allowOversized), { type: "text", text: args.prompt }];
+  } else if ("referenceImagePaths" in args || "referenceVideoPaths" in args) {
+    const images = args.referenceImagePaths ?? [];
+    const videos = args.referenceVideoPaths ?? [];
+    for (const file3 of videos) probeOmniMp4(file3, 3, "Gemini Omni reference video");
+    task = "reference_to_video";
+    input2 = [
+      ...imageParts(images, uploaded2, allowOversized),
+      ...videos.map((file3) => videoPart(file3, uploaded2, allowOversized)),
+      { type: "text", text: args.prompt }
+    ];
+  } else if ("sourceImagePath" in args) {
+    const files3 = [args.sourceImagePath, ...args.lastImagePath ? [args.lastImagePath] : []];
+    task = "image_to_video";
+    input2 = [...imageParts(files3, uploaded2, allowOversized), { type: "text", text: args.prompt }];
+  } else {
+    task = "text_to_video";
+    input2 = [{ type: "text", text: args.prompt }];
+  }
   return {
     model: args.model,
     background: true,
     store: true,
-    input: geminiInputs(files3, args.prompt),
+    input: input2,
     generation_config: { video_config: { task } },
     response_format: { type: "video", delivery: "uri", resolution: args.resolution, duration: args.durationSeconds + "s", aspect_ratio: args.aspectRatio }
   };
+}
+function omniPreflight(args) {
+  buildOmniBody(args, void 0, true);
+}
+async function resolveOmniUploads(args) {
+  const uploaded2 = /* @__PURE__ */ new Map();
+  const images = "referenceImagePaths" in args ? args.referenceImagePaths ?? [] : "sourceImagePath" in args ? [args.sourceImagePath, ...args.lastImagePath ? [args.lastImagePath] : []] : [];
+  const videos = "sourceVideoPath" in args ? [args.sourceVideoPath] : "referenceVideoPaths" in args ? args.referenceVideoPaths ?? [] : [];
+  const all = [...images, ...videos];
+  if (!all.length) return uploaded2;
+  const oversized = geminiInlineBytes(all, args.prompt) > GEMINI_INLINE_LIMIT;
+  for (const file3 of videos) {
+    if (oversized || statSync15(file3).size > OMNI_VIDEO_UPLOAD_THRESHOLD) {
+      const res2 = await uploadGeminiFile(file3, "video/mp4");
+      uploaded2.set(file3, res2.uri);
+    }
+  }
+  if (oversized) {
+    for (const file3 of images) {
+      const mimeType = imageMetadata(readFileSync23(file3)).mimeType;
+      const res2 = await uploadGeminiFile(file3, mimeType);
+      uploaded2.set(file3, res2.uri);
+    }
+  }
+  return uploaded2;
 }
 async function verifyOmniVideo(file3) {
   completeVideo(await inspectMedia(file3, "Gemini Omni", true), "Gemini Omni");
@@ -143117,7 +143446,9 @@ async function generateOmni(args) {
   let body;
   try {
     requireGeminiKey();
-    body = geminiJson(buildOmniBody(args));
+    omniPreflight(args);
+    const uploaded2 = await resolveOmniUploads(args);
+    body = geminiJson(buildOmniBody(args, uploaded2));
   } catch (error2) {
     return { success: false, terminal: true, error: String(error2) };
   }
@@ -143138,7 +143469,7 @@ async function generateOmni(args) {
 var import_google_auth_library2 = __toESM(require_src5(), 1);
 import fs10 from "node:fs";
 import path15 from "node:path";
-import { execFileSync as execFileSync12 } from "node:child_process";
+import { execFileSync as execFileSync13 } from "node:child_process";
 var VEO_MODELS = ["veo-3.1-generate-001", "veo-3.1-fast-generate-001", "veo-3.1-lite-generate-001"];
 var [standard2, fast, lite2] = VEO_MODELS;
 var VEO_CONSTRAINTS = Object.fromEntries(VEO_MODELS.map((model3) => [model3, {
@@ -143190,8 +143521,10 @@ var common3 = {
 };
 var duration3 = { durationSeconds: external_exports.union([external_exports.literal(4), external_exports.literal(6), external_exports.literal(8)]).default(8) };
 var checkResolution = (v, ctx) => {
-  if (!VEO_CONSTRAINTS[v.model].resolutions.includes(v.resolution))
+  if (v.resolution && !VEO_CONSTRAINTS[v.model].resolutions.includes(v.resolution))
     ctx.addIssue({ code: "custom", path: ["resolution"], message: "Unsupported resolution for " + v.model });
+  if ((v.resolution === "1080p" || v.resolution === "4k") && v.durationSeconds !== void 0 && v.durationSeconds !== 8)
+    ctx.addIssue({ code: "custom", path: ["durationSeconds"], message: "1080p and 4k require durationSeconds: 8" });
 };
 var veoTextSchema = external_exports.object({ ...common3, ...duration3 }).strict().superRefine(checkResolution);
 var veoImageSchema = external_exports.object({ ...common3, ...duration3, sourceImagePath: external_exports.string().min(1), lastImagePath: external_exports.string().min(1).optional() }).strict().superRefine(checkResolution);
@@ -143203,7 +143536,12 @@ var veoReferenceSchema = external_exports.object({
   checkResolution(v, ctx);
   if (v.model === lite2) ctx.addIssue({ code: "custom", path: ["model"], message: "Veo Lite does not accept asset reference images" });
 });
-var veoExtendSchema = external_exports.object({ ...common3, aspectRatio: common3.aspectRatio.removeDefault().optional(), sourceVideoPath: external_exports.string().min(1) }).strict().superRefine(checkResolution);
+var veoExtendSchema = external_exports.object({
+  ...common3,
+  resolution: common3.resolution.removeDefault().optional(),
+  aspectRatio: common3.aspectRatio.removeDefault().optional(),
+  sourceVideoPath: external_exports.string().min(1)
+}).strict().superRefine(checkResolution);
 function image(file3) {
   const mimeType = mediaType(file3, [".png", ".jpg", ".jpeg"]);
   if (fs10.statSync(file3).size > 20 * 1024 * 1024) throw new Error("Veo input image exceeds 20 MB");
@@ -143211,6 +143549,7 @@ function image(file3) {
 }
 function buildVeoBody(request2) {
   let aspectRatio = request2.aspectRatio;
+  let resolution3 = request2.resolution;
   const instance = { prompt: request2.prompt };
   if ("sourceImagePath" in request2) {
     instance.image = image(request2.sourceImagePath);
@@ -143219,7 +143558,8 @@ function buildVeoBody(request2) {
     instance.referenceImages = request2.referenceImagePaths.map((file3) => ({ referenceType: "asset", image: image(file3) }));
   } else if ("sourceVideoPath" in request2) {
     const file3 = request2.sourceVideoPath;
-    const probe5 = JSON.parse(execFileSync12("ffprobe", [
+    if (fs10.statSync(file3).size > 20 * 1024 * 1024) throw new Error("Veo input video exceeds 20 MB");
+    const probe5 = JSON.parse(execFileSync13("ffprobe", [
       "-v",
       "error",
       "-select_streams",
@@ -143232,14 +143572,27 @@ function buildVeoBody(request2) {
     ], { encoding: "utf8", timeout: 15e3 }));
     const stream = probe5.streams?.[0];
     const [n, d] = String(stream?.avg_frame_rate).split("/").map(Number);
-    if (!/\.mp4$/i.test(file3) || !probe5.format?.format_name?.split(",").includes("mp4") || !(Number(probe5.format.duration) >= 1 && Number(probe5.format.duration) <= 30) || n / d !== 24 || !["1280x720", "1920x1080", "3840x2160", "720x1280", "1080x1920", "2160x3840"].includes(stream?.width + "x" + stream?.height))
+    const sizeToResolution = {
+      "1280x720": "720p",
+      "720x1280": "720p",
+      "1920x1080": "1080p",
+      "1080x1920": "1080p",
+      "3840x2160": "4k",
+      "2160x3840": "4k"
+    };
+    const sourceResolution = sizeToResolution[stream?.width + "x" + stream?.height];
+    if (!/\.mp4$/i.test(file3) || !probe5.format?.format_name?.split(",").includes("mp4") || !(Number(probe5.format.duration) >= 1 && Number(probe5.format.duration) <= 30) || n / d !== 24 || !sourceResolution)
       throw new Error("Veo extension requires a 1\u201330 second 24 fps landscape or portrait MP4 at 720p, 1080p or 4K");
     const sourceAspect = stream.width > stream.height ? "16:9" : "9:16";
     if (aspectRatio && aspectRatio !== sourceAspect) throw new Error("Veo extension aspect ratio must match the input video");
+    if (resolution3 && resolution3 !== sourceResolution) throw new Error("Veo extension resolution must match the input video");
+    if (!VEO_CONSTRAINTS[request2.model].resolutions.includes(sourceResolution))
+      throw new Error("Unsupported resolution for " + request2.model);
     aspectRatio = sourceAspect;
+    resolution3 = sourceResolution;
     instance.video = { mimeType: "video/mp4", bytesBase64Encoded: fs10.readFileSync(file3).toString("base64") };
   }
-  const { resolution: resolution3, generateAudio, enhancePrompt, negativePrompt, seed } = request2;
+  const { generateAudio, enhancePrompt, negativePrompt, seed } = request2;
   return { instances: [instance], parameters: {
     sampleCount: 1,
     aspectRatio,
@@ -143308,9 +143661,9 @@ function veoPriceKey(model3, resolution3, audio) {
 
 // src/muse-video.ts
 import { createHash as createHash16 } from "node:crypto";
-import { execFileSync as execFileSync13 } from "node:child_process";
-import { readFileSync as readFileSync23, realpathSync as realpathSync7 } from "node:fs";
-import { basename as basename5 } from "node:path";
+import { execFileSync as execFileSync14 } from "node:child_process";
+import { readFileSync as readFileSync24, realpathSync as realpathSync7 } from "node:fs";
+import { basename as basename6 } from "node:path";
 var MUSE_RATIOS = ["16:9", "9:16", "4:3", "3:4", "1:1", "21:9"];
 var MUSE_DEFAULT_MODEL = "muse-video-2.0";
 var MUSE_FILE_EXPIRY_SECONDS = 86400;
@@ -143586,11 +143939,11 @@ function stripMuseVoiceAdjectives(prompt) {
   return parts.map((part) => part.quoted ? part.text : part.text.replace(ACOUSTIC_ADJECTIVE_RE, "").replace(/[ \t]{2,}/g, " ")).join("");
 }
 function sha256File2(file3) {
-  const buf = readFileSync23(file3);
+  const buf = readFileSync24(file3);
   return { sha256: createHash16("sha256").update(buf).digest("hex"), bytes: buf.length };
 }
 function probeMediaSync(file3) {
-  const stdout = execFileSync13("ffprobe", [
+  const stdout = execFileSync14("ffprobe", [
     "-v",
     "error",
     "-show_entries",
@@ -143600,49 +143953,49 @@ function probeMediaSync(file3) {
     file3
   ], { encoding: "utf8", timeout: 15e3 });
   const media2 = JSON.parse(stdout);
-  if (!media2.streams?.length || !media2.format?.format_name) throw new Error("Unreadable media file: " + basename5(file3));
+  if (!media2.streams?.length || !media2.format?.format_name) throw new Error("Unreadable media file: " + basename6(file3));
   return media2;
 }
 function probeDurationSeconds(media2, file3) {
   const raw = Number(media2.format.duration ?? media2.streams[0]?.duration);
-  if (!Number.isFinite(raw) || raw <= 0) throw new Error("Cannot determine duration of " + basename5(file3));
+  if (!Number.isFinite(raw) || raw <= 0) throw new Error("Cannot determine duration of " + basename6(file3));
   return raw;
 }
 function validateInputVideo(file3, spec, targetSize, allowedSizes, isPrevious, probeFn) {
   const media2 = probeFn(file3);
   const formats = media2.format.format_name.split(",");
   if (!formats.includes("mp4") && !formats.includes("mov")) {
-    throw new Error(`${basename5(file3)} must be an MP4 or MOV video`);
+    throw new Error(`${basename6(file3)} must be an MP4 or MOV video`);
   }
   const video2 = media2.streams.find((s2) => s2.codec_type === "video");
-  if (!video2 || !video2.width || !video2.height) throw new Error(`${basename5(file3)} has no valid video stream`);
+  if (!video2 || !video2.width || !video2.height) throw new Error(`${basename6(file3)} has no valid video stream`);
   if (!isExactFps(video2, spec.fps)) {
-    throw new Error(`${basename5(file3)} must run at exact ${spec.fps} fps (got avg=${video2.avg_frame_rate ?? "unknown"}, r=${video2.r_frame_rate ?? "unknown"})`);
+    throw new Error(`${basename6(file3)} must run at exact ${spec.fps} fps (got avg=${video2.avg_frame_rate ?? "unknown"}, r=${video2.r_frame_rate ?? "unknown"})`);
   }
   if (streamRotationDegrees(video2) !== 0) {
-    throw new Error(`${basename5(file3)} has non-zero rotation metadata; apply rotation to pixels first`);
+    throw new Error(`${basename6(file3)} has non-zero rotation metadata; apply rotation to pixels first`);
   }
   const actualSize = `${video2.width}x${video2.height}`;
   if (isPrevious) {
     if (actualSize !== targetSize) {
-      throw new Error(`previous_video ${basename5(file3)} is ${actualSize}; must match output size ${targetSize}`);
+      throw new Error(`previous_video ${basename6(file3)} is ${actualSize}; must match output size ${targetSize}`);
     }
   } else if (!allowedSizes.includes(actualSize)) {
-    throw new Error(`reference video ${basename5(file3)} is ${actualSize}; supported sizes are ${allowedSizes.join(", ")}`);
+    throw new Error(`reference video ${basename6(file3)} is ${actualSize}; supported sizes are ${allowedSizes.join(", ")}`);
   }
   const durationSeconds = probeDurationSeconds(media2, file3);
   if (durationSeconds < spec.minInputVideoSeconds) {
-    throw new Error(`${basename5(file3)} runs ${durationSeconds.toFixed(2)} s; minimum input video length is ${spec.minInputVideoSeconds} s`);
+    throw new Error(`${basename6(file3)} runs ${durationSeconds.toFixed(2)} s; minimum input video length is ${spec.minInputVideoSeconds} s`);
   }
   if (isPrevious && durationSeconds >= spec.maxPreviousVideoSecondsExclusive) {
-    throw new Error(`previous_video ${basename5(file3)} runs ${durationSeconds.toFixed(2)} s; must be shorter than ${spec.maxPreviousVideoSecondsExclusive} s`);
+    throw new Error(`previous_video ${basename6(file3)} runs ${durationSeconds.toFixed(2)} s; must be shorter than ${spec.maxPreviousVideoSecondsExclusive} s`);
   }
   if (!isPrevious && durationSeconds > spec.maxInputVideoSeconds) {
-    throw new Error(`reference video ${basename5(file3)} runs ${durationSeconds.toFixed(2)} s; maximum single reference video is ${spec.maxInputVideoSeconds} s`);
+    throw new Error(`reference video ${basename6(file3)} runs ${durationSeconds.toFixed(2)} s; maximum single reference video is ${spec.maxInputVideoSeconds} s`);
   }
   const frames2 = Number(video2.nb_frames);
   if (!isPrevious && Number.isFinite(frames2) && frames2 > spec.maxInputVideoSeconds * spec.fps) {
-    throw new Error(`reference video ${basename5(file3)} has ${frames2} frames; maximum is ${spec.maxInputVideoSeconds * spec.fps}`);
+    throw new Error(`reference video ${basename6(file3)} has ${frames2} frames; maximum is ${spec.maxInputVideoSeconds * spec.fps}`);
   }
   return { durationSeconds, width: video2.width, height: video2.height, fps: spec.fps };
 }
@@ -143678,14 +144031,14 @@ function prepareMuseRequest(tool2, rawArgs, ctx = {}) {
   const seenImages = /* @__PURE__ */ new Set();
   for (let i2 = 0; i2 < rawImages.length; i2 += 1) {
     const real = realpathSync7(rawImages[i2]);
-    if (seenImages.has(real)) throw new Error(`Duplicate Muse reference image path: ${basename5(real)}`);
+    if (seenImages.has(real)) throw new Error(`Duplicate Muse reference image path: ${basename6(real)}`);
     seenImages.add(real);
     const mimeType = mediaType(real, IMAGE_EXT2);
     const { sha256: sha2565, bytes } = sha256File2(real);
-    if (bytes > spec.maxImageBytes) throw new Error(`${basename5(real)} exceeds Muse image limit of ${spec.maxImageBytes} bytes`);
+    if (bytes > spec.maxImageBytes) throw new Error(`${basename6(real)} exceeds Muse image limit of ${spec.maxImageBytes} bytes`);
     const meta = verifyImageFile(real);
     if (meta.width < 16 || meta.height < 16 || meta.width > 16384 || meta.height > 16384) {
-      throw new Error(`${basename5(real)} dimensions ${meta.width}x${meta.height} outside Muse 16\u201316384 px bounds`);
+      throw new Error(`${basename6(real)} dimensions ${meta.width}x${meta.height} outside Muse 16\u201316384 px bounds`);
     }
     images.push({ slot: i2 + 1, tag: `@Image${i2 + 1}`, path: real, sha256: sha2565, bytes, mimeType, width: meta.width, height: meta.height });
   }
@@ -143706,10 +144059,10 @@ function prepareMuseRequest(tool2, rawArgs, ctx = {}) {
       durationSeconds2 = probeDurationSeconds(media2, real);
       audioCopyDuration = durationSeconds2;
       if (durationSeconds2 > spec.durationRange[1]) {
-        throw new Error(`muse_audio_too_long: ${basename5(real)} runs ${durationSeconds2.toFixed(2)} s; maximum is ${spec.durationRange[1]} s`);
+        throw new Error(`muse_audio_too_long: ${basename6(real)} runs ${durationSeconds2.toFixed(2)} s; maximum is ${spec.durationRange[1]} s`);
       }
       if (mimeType !== "audio/wav") {
-        warnings.push(`${basename5(real)} is ${mimeType}; uncompressed 48 kHz WAV avoids MP3 start-of-file padding drift.`);
+        warnings.push(`${basename6(real)} is ${mimeType}; uncompressed 48 kHz WAV avoids MP3 start-of-file padding drift.`);
       }
     }
     audios.push({ slot: i2 + 1, tag: `@Audio${i2 + 1}`, path: real, sha256: sha2565, bytes, mimeType, ...durationSeconds2 !== void 0 ? { durationSeconds: durationSeconds2 } : {} });
@@ -143721,7 +144074,7 @@ function prepareMuseRequest(tool2, rawArgs, ctx = {}) {
     const real = realpathSync7(rawVideos[i2]);
     const mimeType = mediaType(real, VIDEO_EXT);
     const { sha256: sha2565, bytes } = sha256File2(real);
-    if (bytes > spec.maxVideoFileBytes) throw new Error(`${basename5(real)} exceeds Muse single video upload cap (${Math.round(spec.maxVideoFileBytes / 1048576)} MiB)`);
+    if (bytes > spec.maxVideoFileBytes) throw new Error(`${basename6(real)} exceeds Muse single video upload cap (${Math.round(spec.maxVideoFileBytes / 1048576)} MiB)`);
     videoTotalBytes += bytes;
     if (videoTotalBytes > spec.maxVideoTotalBytes) throw new Error(`Combined Muse videos exceed ${Math.round(spec.maxVideoTotalBytes / 1048576)} MiB`);
     const vInfo = validateInputVideo(real, spec, targetSize, allowedSizes, false, probeFn);
@@ -143736,7 +144089,7 @@ function prepareMuseRequest(tool2, rawArgs, ctx = {}) {
       const real = realpathSync7(parsed.sourceVideoPath);
       const mimeType = mediaType(real, VIDEO_EXT);
       const { sha256: sha2565, bytes } = sha256File2(real);
-      if (bytes > spec.maxVideoFileBytes) throw new Error(`${basename5(real)} exceeds Muse single video upload cap`);
+      if (bytes > spec.maxVideoFileBytes) throw new Error(`${basename6(real)} exceeds Muse single video upload cap`);
       videoTotalBytes += bytes;
       if (videoTotalBytes > spec.maxVideoTotalBytes) throw new Error(`Combined Muse videos exceed ${Math.round(spec.maxVideoTotalBytes / 1048576)} MiB`);
       const vInfo = validateInputVideo(real, spec, targetSize, allowedSizes, true, probeFn);
@@ -143858,16 +144211,16 @@ function museHeaders() {
   return { Authorization: `Bearer ${config.metaModelApiKey}` };
 }
 async function uploadMuseFile(entry3) {
-  const bytes = readFileSync23(entry3.path);
+  const bytes = readFileSync24(entry3.path);
   const actualSha = createHash16("sha256").update(bytes).digest("hex");
   if (actualSha !== entry3.sha256) {
-    throw new Error(`muse_input_changed_after_approval: ${basename5(entry3.path)} changed after validation (expected ${entry3.sha256.slice(0, 12)}, got ${actualSha.slice(0, 12)})`);
+    throw new Error(`muse_input_changed_after_approval: ${basename6(entry3.path)} changed after validation (expected ${entry3.sha256.slice(0, 12)}, got ${actualSha.slice(0, 12)})`);
   }
   const form = new FormData();
   form.append("purpose", "user_data");
   form.append("expires_after[anchor]", "created_at");
   form.append("expires_after[seconds]", String(MUSE_FILE_EXPIRY_SECONDS));
-  form.append("file", new Blob([bytes], { type: entry3.mimeType }), basename5(entry3.path));
+  form.append("file", new Blob([bytes], { type: entry3.mimeType }), basename6(entry3.path));
   const json4 = await vendorJson(`${config.metaModelBaseUrl}/files`, {
     method: "POST",
     headers: museHeaders(),
@@ -143877,7 +144230,7 @@ async function uploadMuseFile(entry3) {
   const id5 = json4.id, returnedBytes = json4.bytes, purpose = json4.purpose, createdAt = json4.created_at, expiresAt = json4.expires_at;
   if (typeof id5 !== "string" || !id5) throw new Error("Meta Files API response missing id");
   if (typeof returnedBytes === "number" && returnedBytes !== bytes.length) {
-    throw new Error(`Meta Files API byte mismatch for ${basename5(entry3.path)}: expected ${bytes.length}, got ${returnedBytes}`);
+    throw new Error(`Meta Files API byte mismatch for ${basename6(entry3.path)}: expected ${bytes.length}, got ${returnedBytes}`);
   }
   if (purpose !== void 0 && purpose !== "user_data") {
     throw new Error(`Meta Files API returned unexpected purpose: ${String(purpose)}`);
@@ -143890,9 +144243,9 @@ async function uploadMuseFile(entry3) {
 async function buildMuseWireBody(prepared, upload) {
   const uploadedFileIds = [];
   const up = async (entry3) => {
-    const actualSha = createHash16("sha256").update(readFileSync23(entry3.path)).digest("hex");
+    const actualSha = createHash16("sha256").update(readFileSync24(entry3.path)).digest("hex");
     if (actualSha !== entry3.sha256) {
-      throw new Error(`input_changed_after_approval: ${basename5(entry3.path)} changed after validation (expected ${entry3.sha256.slice(0, 12)}, got ${actualSha.slice(0, 12)})`);
+      throw new Error(`input_changed_after_approval: ${basename6(entry3.path)} changed after validation (expected ${entry3.sha256.slice(0, 12)}, got ${actualSha.slice(0, 12)})`);
     }
     const id5 = await upload(entry3);
     uploadedFileIds.push(id5);
@@ -143978,7 +144331,7 @@ async function pollMuse(id5, ctx = {}) {
   };
 }
 async function verifyMuseVideo(file3, expected) {
-  const head = readFileSync23(file3).subarray(0, 12);
+  const head = readFileSync24(file3).subarray(0, 12);
   if (head.length < 12 || head.toString("ascii", 4, 8) !== "ftyp") {
     throw new Error("Invalid Meta Muse MP4: missing ftyp header");
   }
@@ -144099,18 +144452,18 @@ async function generateMuseVideo(tool2, rawArgs, ctx = {}) {
 
 // src/wan-video.ts
 import { createHash as createHash18 } from "node:crypto";
-import { execFileSync as execFileSync14 } from "node:child_process";
-import { readFileSync as readFileSync25, realpathSync as realpathSync8 } from "node:fs";
-import { basename as basename7, extname as extname6 } from "node:path";
+import { execFileSync as execFileSync15 } from "node:child_process";
+import { readFileSync as readFileSync26, realpathSync as realpathSync8 } from "node:fs";
+import { basename as basename8, extname as extname6 } from "node:path";
 
 // src/fal-queue.ts
 import { createHash as createHash17 } from "node:crypto";
 import dns from "node:dns";
-import { readFileSync as readFileSync24 } from "node:fs";
+import { readFileSync as readFileSync25 } from "node:fs";
 import http3 from "node:http";
 import https2 from "node:https";
 import net from "node:net";
-import { basename as basename6 } from "node:path";
+import { basename as basename7 } from "node:path";
 var FAL_FRESH_404_GRACE_MS = 3e4;
 var FAL_MAX_SINGLE_PUT_BYTES = 9e7;
 var FAL_MAX_DOWNLOAD_BYTES = 512e6;
@@ -144298,18 +144651,18 @@ function falAuthHeaders(opts, extra = {}) {
   return { Authorization: `Key ${apiKey}`, ...extra };
 }
 async function uploadFalFile(entry3, opts = {}) {
-  const bytes = readFileSync24(entry3.path);
+  const bytes = readFileSync25(entry3.path);
   if (bytes.length > FAL_MAX_SINGLE_PUT_BYTES) {
-    throw new Error(`fal_upload_size_exceeded: ${basename6(entry3.path)} is ${bytes.length} bytes; single-PUT limit is ${FAL_MAX_SINGLE_PUT_BYTES} bytes`);
+    throw new Error(`fal_upload_size_exceeded: ${basename7(entry3.path)} is ${bytes.length} bytes; single-PUT limit is ${FAL_MAX_SINGLE_PUT_BYTES} bytes`);
   }
   const actualSha = createHash17("sha256").update(bytes).digest("hex");
   if (actualSha !== entry3.sha256) {
-    throw new Error(`input_changed_after_approval: ${basename6(entry3.path)} changed after validation (expected ${entry3.sha256.slice(0, 12)}, got ${actualSha.slice(0, 12)})`);
+    throw new Error(`input_changed_after_approval: ${basename7(entry3.path)} changed after validation (expected ${entry3.sha256.slice(0, 12)}, got ${actualSha.slice(0, 12)})`);
   }
   if (opts.approvedDigests) {
     const approved = opts.approvedDigests.get(entry3.path);
     if (!approved || approved !== actualSha) {
-      throw new Error(`input_changed_after_approval: ${basename6(entry3.path)} does not match approved manifest digest`);
+      throw new Error(`input_changed_after_approval: ${basename7(entry3.path)} does not match approved manifest digest`);
     }
   }
   const restBase = (opts.restBaseUrl ?? config.falRestBaseUrl).replace(/\/+$/, "");
@@ -144317,7 +144670,7 @@ async function uploadFalFile(entry3, opts = {}) {
   const initRes = await validatedFalRequest(initUrl, "fal_api", {
     method: "POST",
     headers: falAuthHeaders(opts, { "Content-Type": "application/json" }),
-    body: JSON.stringify({ file_name: basename6(entry3.path), content_type: entry3.mimeType }),
+    body: JSON.stringify({ file_name: basename7(entry3.path), content_type: entry3.mimeType }),
     timeoutMs: 6e4
   }, opts);
   if (initRes.status < 200 || initRes.status >= 300) {
@@ -144340,7 +144693,7 @@ async function uploadFalFile(entry3, opts = {}) {
     timeoutMs: 5 * 6e4
   }, opts);
   if (putRes.status < 200 || putRes.status >= 300) {
-    throw new Error(`fal storage upload failed (HTTP ${putRes.status}) for ${basename6(entry3.path)}`);
+    throw new Error(`fal storage upload failed (HTTP ${putRes.status}) for ${basename7(entry3.path)}`);
   }
   return fileUrl;
 }
@@ -144721,11 +145074,11 @@ function scanWanPromptTags(prompt) {
   }));
 }
 function sha256File3(file3) {
-  const buf = readFileSync25(file3);
+  const buf = readFileSync26(file3);
   return { sha256: createHash18("sha256").update(buf).digest("hex"), bytes: buf.length };
 }
 function probeMediaSync2(file3) {
-  const stdout = execFileSync14("ffprobe", [
+  const stdout = execFileSync15("ffprobe", [
     "-v",
     "error",
     "-show_entries",
@@ -144735,29 +145088,29 @@ function probeMediaSync2(file3) {
     file3
   ], { encoding: "utf8", timeout: 15e3 });
   const media2 = JSON.parse(stdout);
-  if (!media2.streams?.length || !media2.format?.format_name) throw new Error("Unreadable media file: " + basename7(file3));
+  if (!media2.streams?.length || !media2.format?.format_name) throw new Error("Unreadable media file: " + basename8(file3));
   return media2;
 }
 function probeDuration(media2, file3) {
   const raw = Number(media2.format.duration ?? media2.streams[0]?.duration);
-  if (!Number.isFinite(raw) || raw <= 0) throw new Error("Cannot determine media duration: " + basename7(file3));
+  if (!Number.isFinite(raw) || raw <= 0) throw new Error("Cannot determine media duration: " + basename8(file3));
   return raw;
 }
 function validateWanVideo(file3, spec, probeFn) {
   const media2 = probeFn(file3);
   const formats = media2.format.format_name.split(",");
   if (!formats.includes("mp4") && !formats.includes("mov")) {
-    throw new Error(`${basename7(file3)} must be an MP4 or MOV video for HappyWan`);
+    throw new Error(`${basename8(file3)} must be an MP4 or MOV video for HappyWan`);
   }
   const video2 = media2.streams.find((s2) => s2.codec_type === "video");
-  if (!video2 || !video2.width || !video2.height) throw new Error(`${basename7(file3)} has no valid video stream`);
+  if (!video2 || !video2.width || !video2.height) throw new Error(`${basename8(file3)} has no valid video stream`);
   const fps2 = (parseRationalFps(video2.avg_frame_rate) ?? parseRationalFps(video2.r_frame_rate))?.fps ?? null;
   if (fps2 === null || fps2 < spec.videoFpsRange[0] - 0.05 || fps2 > spec.videoFpsRange[1] + 0.05) {
-    throw new Error(`${basename7(file3)} frame rate ${fps2 ?? "unknown"} outside HappyWan ${spec.videoFpsRange[0]}\u2013${spec.videoFpsRange[1]} fps range`);
+    throw new Error(`${basename8(file3)} frame rate ${fps2 ?? "unknown"} outside HappyWan ${spec.videoFpsRange[0]}\u2013${spec.videoFpsRange[1]} fps range`);
   }
   const durationSeconds = probeDuration(media2, file3);
   if (durationSeconds < spec.minInputVideoSeconds || durationSeconds > spec.maxInputVideoSecondsTotal) {
-    throw new Error(`${basename7(file3)} runs ${durationSeconds.toFixed(2)} s; HappyWan requires ${spec.minInputVideoSeconds}\u2013${spec.maxInputVideoSecondsTotal} s per clip`);
+    throw new Error(`${basename8(file3)} runs ${durationSeconds.toFixed(2)} s; HappyWan requires ${spec.minInputVideoSeconds}\u2013${spec.maxInputVideoSecondsTotal} s per clip`);
   }
   return { durationSeconds, width: video2.width, height: video2.height, fps: fps2 };
 }
@@ -144766,7 +145119,7 @@ function validateWanImage(file3, slot2, role2) {
   const mimeType = mediaType(real, IMAGE_EXT3);
   const { sha256: sha2565, bytes } = sha256File3(real);
   if (bytes > FAL_MAX_SINGLE_PUT_BYTES) {
-    throw new Error(`fal_upload_size_exceeded: ${basename7(real)} exceeds ${FAL_MAX_SINGLE_PUT_BYTES} byte upload limit`);
+    throw new Error(`fal_upload_size_exceeded: ${basename8(real)} exceeds ${FAL_MAX_SINGLE_PUT_BYTES} byte upload limit`);
   }
   const meta = verifyImageFile(real);
   return { slot: slot2, label: `Image ${slot2}`, role: role2, path: real, sha256: sha2565, bytes, mimeType, width: meta.width, height: meta.height };
@@ -144797,7 +145150,7 @@ function prepareWanRequest(tool2, rawArgs, ctx = {}) {
     const seen = /* @__PURE__ */ new Set();
     for (let i2 = 0; i2 < parsed.referenceImagePaths.length; i2 += 1) {
       const entry3 = validateWanImage(String(parsed.referenceImagePaths[i2]), i2 + 1, "reference_image");
-      if (seen.has(entry3.path)) throw new Error(`Duplicate HappyWan reference image path: ${basename7(entry3.path)}`);
+      if (seen.has(entry3.path)) throw new Error(`Duplicate HappyWan reference image path: ${basename8(entry3.path)}`);
       seen.add(entry3.path);
       images.push(entry3);
     }
@@ -144810,7 +145163,7 @@ function prepareWanRequest(tool2, rawArgs, ctx = {}) {
     const mimeType = mediaType(real, VIDEO_EXT2);
     const { sha256: sha2565, bytes } = sha256File3(real);
     if (bytes > spec.maxInputVideoBytes) {
-      throw new Error(`fal_upload_size_exceeded: ${basename7(real)} exceeds ${spec.maxInputVideoBytes} byte HappyWan video limit`);
+      throw new Error(`fal_upload_size_exceeded: ${basename8(real)} exceeds ${spec.maxInputVideoBytes} byte HappyWan video limit`);
     }
     const vInfo = validateWanVideo(real, spec, probeFn);
     totalVideoSeconds += vInfo.durationSeconds;
@@ -144823,7 +145176,7 @@ function prepareWanRequest(tool2, rawArgs, ctx = {}) {
     const mimeType = mediaType(real, VIDEO_EXT2);
     const { sha256: sha2565, bytes } = sha256File3(real);
     if (bytes > spec.maxInputVideoBytes) {
-      throw new Error(`fal_upload_size_exceeded: ${basename7(real)} exceeds ${spec.maxInputVideoBytes} byte HappyWan video limit`);
+      throw new Error(`fal_upload_size_exceeded: ${basename8(real)} exceeds ${spec.maxInputVideoBytes} byte HappyWan video limit`);
     }
     const vInfo = validateWanVideo(real, spec, probeFn);
     totalVideoSeconds += vInfo.durationSeconds;
@@ -144840,17 +145193,17 @@ function prepareWanRequest(tool2, rawArgs, ctx = {}) {
     const real = realpathSync8(rawAudios[i2]);
     const ext = extname6(real).toLowerCase();
     if (!spec.allowedAudioExtensions.includes(ext)) {
-      throw new Error(`HappyWan reference audio must be WAV or MP3 (${basename7(real)})`);
+      throw new Error(`HappyWan reference audio must be WAV or MP3 (${basename8(real)})`);
     }
     const mimeType = mediaType(real, AUDIO_EXT3);
     const { sha256: sha2565, bytes } = sha256File3(real);
     if (bytes > spec.maxAudioBytes) {
-      throw new Error(`${basename7(real)} is ${bytes} bytes; HappyWan audio limit is ${spec.maxAudioBytes} bytes (15 MB)`);
+      throw new Error(`${basename8(real)} is ${bytes} bytes; HappyWan audio limit is ${spec.maxAudioBytes} bytes (15 MB)`);
     }
     const media2 = probeFn(real);
     const durationSeconds2 = probeDuration(media2, real);
     if (durationSeconds2 < spec.minAudioSeconds || durationSeconds2 > spec.maxAudioSecondsTotal) {
-      throw new Error(`${basename7(real)} runs ${durationSeconds2.toFixed(2)} s; HappyWan requires ${spec.minAudioSeconds}\u2013${spec.maxAudioSecondsTotal} s per audio clip`);
+      throw new Error(`${basename8(real)} runs ${durationSeconds2.toFixed(2)} s; HappyWan requires ${spec.minAudioSeconds}\u2013${spec.maxAudioSecondsTotal} s per audio clip`);
     }
     totalAudioSeconds += durationSeconds2;
     audios.push({ slot: i2 + 1, label: `Audio ${i2 + 1}`, role: "reference_audio", path: real, sha256: sha2565, bytes, mimeType, durationSeconds: durationSeconds2 });
@@ -144958,7 +145311,7 @@ async function buildWanWireBody(prepared, upload) {
   return body;
 }
 async function verifyWanVideo(file3, expected) {
-  const head = readFileSync25(file3).subarray(0, 12);
+  const head = readFileSync26(file3).subarray(0, 12);
   if (head.length < 12 || head.toString("ascii", 4, 8) !== "ftyp") {
     throw new Error("Invalid HappyWan MP4: missing ftyp header");
   }
@@ -145006,9 +145359,9 @@ async function generateWanVideo(tool2, rawArgs, ctx = {}) {
   try {
     wireBody = await buildWanWireBody(prepared, async (entry3) => {
       if (approvedDigests) {
-        const actualSha = createHash18("sha256").update(readFileSync25(entry3.path)).digest("hex");
+        const actualSha = createHash18("sha256").update(readFileSync26(entry3.path)).digest("hex");
         if (actualSha !== entry3.sha256 || approvedDigests.get(entry3.path) !== actualSha) {
-          throw new Error(`input_changed_after_approval: ${basename7(entry3.path)} changed after plan approval`);
+          throw new Error(`input_changed_after_approval: ${basename8(entry3.path)} changed after plan approval`);
         }
       }
       return doUpload(entry3);
@@ -145047,10 +145400,10 @@ async function generateWanVideo(tool2, rawArgs, ctx = {}) {
 
 // src/kling-video.ts
 import { createHash as createHash19, randomUUID as randomUUID9 } from "node:crypto";
-import { execFileSync as execFileSync15 } from "node:child_process";
+import { execFileSync as execFileSync16 } from "node:child_process";
 import { createRequire as createRequire17 } from "node:module";
-import { existsSync as existsSync19, readFileSync as readFileSync26, realpathSync as realpathSync9, statSync as statSync16 } from "node:fs";
-import path16, { basename as basename8 } from "node:path";
+import { existsSync as existsSync19, readFileSync as readFileSync27, realpathSync as realpathSync9, statSync as statSync17 } from "node:fs";
+import path16, { basename as basename9 } from "node:path";
 var KLING_V4_TEXT_ASPECT_RATIOS = ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"];
 var KLING_ALL_ASPECT_RATIOS = ["auto", "16:9", "9:16", "1:1", "4:3", "3:4", "21:9"];
 var KLING_DEFAULT_MODEL = "kling-4.0";
@@ -145422,11 +145775,11 @@ function scanKlingPromptTags(prompt) {
   });
 }
 function sha256File4(file3) {
-  const buf = readFileSync26(file3);
+  const buf = readFileSync27(file3);
   return { sha256: createHash19("sha256").update(buf).digest("hex"), bytes: buf.length };
 }
 function probeMediaSync3(file3) {
-  const stdout = execFileSync15("ffprobe", [
+  const stdout = execFileSync16("ffprobe", [
     "-v",
     "error",
     "-show_entries",
@@ -145436,12 +145789,12 @@ function probeMediaSync3(file3) {
     file3
   ], { encoding: "utf8", timeout: 15e3 });
   const media2 = JSON.parse(stdout);
-  if (!media2.streams?.length || !media2.format?.format_name) throw new Error("Unreadable media file: " + basename8(file3));
+  if (!media2.streams?.length || !media2.format?.format_name) throw new Error("Unreadable media file: " + basename9(file3));
   return media2;
 }
 function probeDuration2(media2, file3) {
   const raw = Number(media2.format.duration ?? media2.streams[0]?.duration);
-  if (!Number.isFinite(raw) || raw <= 0) throw new Error("Cannot determine media duration: " + basename8(file3));
+  if (!Number.isFinite(raw) || raw <= 0) throw new Error("Cannot determine media duration: " + basename9(file3));
   return raw;
 }
 function validateKlingImage(file3, slot2, role2, spec, label) {
@@ -145449,15 +145802,15 @@ function validateKlingImage(file3, slot2, role2, spec, label) {
   const mimeType = mediaType(real, IMAGE_EXT4);
   const { sha256: sha2565, bytes } = sha256File4(real);
   if (bytes > spec.imageBounds.maxBytes) {
-    throw new Error(`${basename8(real)} is ${bytes} bytes; Kling image limit is ${spec.imageBounds.maxBytes} bytes (30 MB)`);
+    throw new Error(`${basename9(real)} is ${bytes} bytes; Kling image limit is ${spec.imageBounds.maxBytes} bytes (30 MB)`);
   }
   const meta = verifyImageFile(real);
   if (meta.width < spec.imageBounds.minPx || meta.height < spec.imageBounds.minPx) {
-    throw new Error(`${basename8(real)} is ${meta.width}x${meta.height}; Kling requires at least ${spec.imageBounds.minPx}px on each side`);
+    throw new Error(`${basename9(real)} is ${meta.width}x${meta.height}; Kling requires at least ${spec.imageBounds.minPx}px on each side`);
   }
   const ratio = meta.width / meta.height;
   if (ratio < spec.imageBounds.ratioRange[0] || ratio > spec.imageBounds.ratioRange[1]) {
-    throw new Error(`${basename8(real)} aspect ratio ${ratio.toFixed(2)} outside Kling ${spec.imageBounds.ratioRange[0]}\u2013${spec.imageBounds.ratioRange[1]} range`);
+    throw new Error(`${basename9(real)} aspect ratio ${ratio.toFixed(2)} outside Kling ${spec.imageBounds.ratioRange[0]}\u2013${spec.imageBounds.ratioRange[1]} range`);
   }
   return { slot: slot2, label: label ?? `@Image${slot2}`, role: role2, path: real, sha256: sha2565, bytes, mimeType, width: meta.width, height: meta.height };
 }
@@ -145466,29 +145819,29 @@ function validateKlingVideo(file3, slot2, role2, spec, probeFn, label) {
   const mimeType = mediaType(real, VIDEO_EXT3);
   const { sha256: sha2565, bytes } = sha256File4(real);
   if (bytes > spec.videoBounds.maxBytes) {
-    throw new Error(`fal_upload_size_exceeded: ${basename8(real)} exceeds ${spec.videoBounds.maxBytes} byte Kling upload limit`);
+    throw new Error(`fal_upload_size_exceeded: ${basename9(real)} exceeds ${spec.videoBounds.maxBytes} byte Kling upload limit`);
   }
   const media2 = probeFn(real);
   const formats = media2.format.format_name.split(",");
   if (!formats.includes("mp4") && !formats.includes("mov")) {
-    throw new Error(`${basename8(real)} must be an MP4 or MOV video for Kling`);
+    throw new Error(`${basename9(real)} must be an MP4 or MOV video for Kling`);
   }
   const video2 = media2.streams.find((s2) => s2.codec_type === "video");
-  if (!video2 || !video2.width || !video2.height) throw new Error(`${basename8(real)} has no valid video stream`);
+  if (!video2 || !video2.width || !video2.height) throw new Error(`${basename9(real)} has no valid video stream`);
   if (video2.width < spec.videoBounds.minPx || video2.height < spec.videoBounds.minPx || video2.width > spec.videoBounds.maxPx || video2.height > spec.videoBounds.maxPx) {
-    throw new Error(`${basename8(real)} is ${video2.width}x${video2.height}; Kling requires ${spec.videoBounds.minPx}\u2013${spec.videoBounds.maxPx}px`);
+    throw new Error(`${basename9(real)} is ${video2.width}x${video2.height}; Kling requires ${spec.videoBounds.minPx}\u2013${spec.videoBounds.maxPx}px`);
   }
   const fps2 = (parseRationalFps(video2.avg_frame_rate) ?? parseRationalFps(video2.r_frame_rate))?.fps ?? null;
   if (fps2 === null || fps2 < spec.videoBounds.fpsRange[0] || fps2 > spec.videoBounds.fpsRange[1]) {
-    throw new Error(`${basename8(real)} frame rate ${fps2 ?? "unknown"} outside Kling ${spec.videoBounds.fpsRange[0]}\u2013${spec.videoBounds.fpsRange[1]} fps range`);
+    throw new Error(`${basename9(real)} frame rate ${fps2 ?? "unknown"} outside Kling ${spec.videoBounds.fpsRange[0]}\u2013${spec.videoBounds.fpsRange[1]} fps range`);
   }
   const durationSeconds = probeDuration2(media2, real);
   if (role2 === "element_video") {
     if (durationSeconds < spec.elementVideoDurationRange[0] - 0.01 || durationSeconds > spec.elementVideoDurationRange[1]) {
-      throw new Error(`${basename8(real)} runs ${durationSeconds.toFixed(2)} s; Kling video Element requires ${spec.elementVideoDurationRange[0]}\u2013${spec.elementVideoDurationRange[1]} s`);
+      throw new Error(`${basename9(real)} runs ${durationSeconds.toFixed(2)} s; Kling video Element requires ${spec.elementVideoDurationRange[0]}\u2013${spec.elementVideoDurationRange[1]} s`);
     }
   } else if (durationSeconds < spec.minReferenceVideoSeconds - 0.01 || durationSeconds > spec.maxCombinedVideoSeconds) {
-    throw new Error(`${basename8(real)} runs ${durationSeconds.toFixed(2)} s; Kling reference video requires ${spec.minReferenceVideoSeconds}\u2013${spec.maxCombinedVideoSeconds} s`);
+    throw new Error(`${basename9(real)} runs ${durationSeconds.toFixed(2)} s; Kling reference video requires ${spec.minReferenceVideoSeconds}\u2013${spec.maxCombinedVideoSeconds} s`);
   }
   return { slot: slot2, label, role: role2, path: real, sha256: sha2565, bytes, mimeType, width: video2.width, height: video2.height, durationSeconds, fps: fps2 };
 }
@@ -145768,7 +146121,7 @@ async function buildKlingWireBody(prepared, upload) {
   return body;
 }
 async function verifyKlingVideo(file3, expected) {
-  const head = readFileSync26(file3).subarray(0, 12);
+  const head = readFileSync27(file3).subarray(0, 12);
   if (head.length < 12 || head.toString("ascii", 4, 8) !== "ftyp") {
     throw new Error("Invalid Kling MP4: missing ftyp header");
   }
@@ -145824,9 +146177,9 @@ async function generateKlingVideo(tool2, rawArgs, ctx = {}) {
   try {
     wireBody = await buildKlingWireBody(prepared, async (entry3) => {
       if (approvedDigests) {
-        const actualSha = createHash19("sha256").update(readFileSync26(entry3.path)).digest("hex");
+        const actualSha = createHash19("sha256").update(readFileSync27(entry3.path)).digest("hex");
         if (actualSha !== entry3.sha256 || approvedDigests.get(entry3.path) !== actualSha) {
-          throw new Error(`input_changed_after_approval: ${basename8(entry3.path)} changed after plan approval`);
+          throw new Error(`input_changed_after_approval: ${basename9(entry3.path)} changed after plan approval`);
         }
       }
       return doUpload(entry3);
@@ -145870,7 +146223,7 @@ async function generateKlingVideo(tool2, rawArgs, ctx = {}) {
   return result2;
 }
 function validateKlingVoiceStoreDir(storeDir) {
-  if (!existsSync19(storeDir) || !statSync16(storeDir).isDirectory()) {
+  if (!existsSync19(storeDir) || !statSync17(storeDir).isDirectory()) {
     throw new Error(`kling_voice_store_invalid: storeDir does not exist or is not a directory: ${storeDir}`);
   }
   const root = canonicalPath(storeDir);
@@ -145894,7 +146247,7 @@ function voiceStorePaths(root) {
 }
 function readVoiceStoreUnlocked(file3) {
   if (!existsSync19(file3)) return { version: 1, entries: {} };
-  const parsed = JSON.parse(readFileSync26(file3, "utf8"));
+  const parsed = JSON.parse(readFileSync27(file3, "utf8"));
   if (!parsed || parsed.version !== 1 || !parsed.entries || typeof parsed.entries !== "object") {
     throw new Error(`Corrupt Kling voice cache: ${file3}`);
   }
@@ -145937,7 +146290,7 @@ function verifyCharacterVoicePin(root, kind, characterId, actualSha) {
   for (const metaPath of candidateMetaPaths) {
     if (!existsSync19(metaPath)) continue;
     try {
-      const data = JSON.parse(readFileSync26(metaPath, "utf8"));
+      const data = JSON.parse(readFileSync27(metaPath, "utf8"));
       const charObj = data[characterId] && typeof data[characterId] === "object" ? data[characterId] : data;
       const pinnedSha = typeof charObj.voiceSampleSha256 === "string" ? charObj.voiceSampleSha256 : typeof charObj.voiceSha256 === "string" ? charObj.voiceSha256 : void 0;
       if (pinnedSha && pinnedSha !== actualSha) {
@@ -145967,7 +146320,7 @@ async function registerKlingVoice(rawArgs, ctx = {}) {
   const mimeType = mediaType(realAudio, VOICE_MEDIA_EXT);
   const { sha256: audioSha256, bytes } = sha256File4(realAudio);
   if (bytes > FAL_MAX_SINGLE_PUT_BYTES) {
-    throw new Error(`fal_upload_size_exceeded: ${basename8(realAudio)} exceeds ${FAL_MAX_SINGLE_PUT_BYTES} byte upload limit`);
+    throw new Error(`fal_upload_size_exceeded: ${basename9(realAudio)} exceeds ${FAL_MAX_SINGLE_PUT_BYTES} byte upload limit`);
   }
   if (args.characterId) {
     verifyCharacterVoicePin(store.root, store.kind, args.characterId, audioSha256);
@@ -145976,11 +146329,11 @@ async function registerKlingVoice(rawArgs, ctx = {}) {
   const media2 = probeFn(realAudio);
   const duration5 = probeDuration2(media2, realAudio);
   if (duration5 < 5 - 0.01 || duration5 > 30 + 0.01) {
-    throw new Error(`Kling voice sample ${basename8(realAudio)} runs ${duration5.toFixed(2)} s; required range is 5\u201330 s`);
+    throw new Error(`Kling voice sample ${basename9(realAudio)} runs ${duration5.toFixed(2)} s; required range is 5\u201330 s`);
   }
   const signal = (ctx.inspectAudio ?? defaultInspectAudioSignal)(realAudio);
   if (signal.status !== "signal") {
-    throw new Error(`Kling voice sample ${basename8(realAudio)} is silent or missing audio (status: ${signal.status})`);
+    throw new Error(`Kling voice sample ${basename9(realAudio)} is silent or missing audio (status: ${signal.status})`);
   }
   const credentialScope = falAccountFingerprint(ctx.falOpts);
   const cacheKey = `${audioSha256}:${credentialScope}`;
@@ -145996,7 +146349,7 @@ async function registerKlingVoice(rawArgs, ctx = {}) {
       const db2 = readVoiceStoreUnlocked(paths3.file);
       const entry3 = db2.entries[cacheKey];
       if (!entry3 || entry3.phase !== "submitting" && entry3.phase !== "pending") {
-        throw new Error(`kling_voice_reconcile_not_needed: no ambiguous or pending registration found for ${basename8(realAudio)}`);
+        throw new Error(`kling_voice_reconcile_not_needed: no ambiguous or pending registration found for ${basename9(realAudio)}`);
       }
       entry3.phase = "failed";
       entry3.spentUsd = spentUsd;
@@ -146214,7 +146567,7 @@ function lookupRegisteredKlingVoice(audioSha256, dirs, opts = {}) {
 }
 
 // src/ltx-desktop-local.ts
-import { statSync as statSync18 } from "node:fs";
+import { statSync as statSync19 } from "node:fs";
 import path18 from "node:path";
 
 // src/astra-genai-desktop.ts
@@ -146222,7 +146575,7 @@ import * as fs11 from "node:fs";
 import path17 from "node:path";
 import { tmpdir as tmpdir7 } from "node:os";
 import { createHash as createHash20 } from "node:crypto";
-import { execFileSync as execFileSync16 } from "node:child_process";
+import { execFileSync as execFileSync17 } from "node:child_process";
 var ROOT = "/v1/ltx/desktop";
 var model2 = external_exports.enum(["ltx-2.3-fast", "ltx-2.5-fast"]);
 var resolution2 = external_exports.enum(["270p", "360p", "540p", "720p", "1080p", "1440p", "2160p"]);
@@ -146365,7 +146718,7 @@ function desktopAudioBytes(file3, args) {
   const dir = fs11.mkdtempSync(path17.join(tmpdir7(), "social-flow-a2v-"));
   const target = path17.join(dir, "window.wav");
   try {
-    execFileSync16(
+    execFileSync17(
       "ffmpeg",
       [
         "-nostdin",
@@ -146442,7 +146795,7 @@ async function desktopVideoStatus(receiptPath2, download = false) {
   const temp = receipt.videoPath + `.${process.pid}.download.mp4`;
   try {
     fs11.writeFileSync(temp, bytes, { flag: "wx", mode: 384 });
-    const probe5 = JSON.parse(execFileSync16("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type,width,height,nb_frames:format=duration", "-of", "json", temp], { encoding: "utf8", timeout: 3e4 }));
+    const probe5 = JSON.parse(execFileSync17("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type,width,height,nb_frames:format=duration", "-of", "json", temp], { encoding: "utf8", timeout: 3e4 }));
     const picture2 = probe5.streams?.find((s2) => s2.codec_type === "video");
     if (receipt.operation === "audio-to-video" && !probe5.streams?.some((s2) => s2.codec_type === "audio"))
       throw new Error("Desktop A2V result is missing its soundtrack; retain the receipt");
@@ -146626,7 +146979,7 @@ function validateDesktopFiles(args) {
       // LTX Desktop's asset ingest refuses .ogg.
       field2 === "audioPath" ? [".mp3", ".wav", ".m4a"] : [".jpg", ".jpeg", ".png", ".webp"]
     );
-    const stat5 = statSync18(file3);
+    const stat5 = statSync19(file3);
     if (!stat5.isFile() || stat5.size === 0) throw new Error("Expected a nonempty local media file: " + file3);
   }
   if ("audioPath" in args) desktopAudioWindow(args, ltxApiAudioSeconds(args.audioPath));
@@ -146770,7 +147123,6 @@ var omni2 = {
   seconds: omniSeconds,
   poll: (args, id5) => pollOmni(id5, String(args.prompt))
 };
-var omniPreflight = (args) => geminiJson(buildOmniBody(args));
 var veo2 = {
   engine: "veo",
   deployment: "google-cloud-us-central1",
@@ -146950,8 +147302,16 @@ var HOSTED_VIDEO_ROUTES = {
     ...omni2,
     ...inputs(omniReferenceSchema, omniPreflight, generateOmni),
     operation: "reference",
-    title: "Generate a Gemini Omni video from reference images",
-    description: "Describe the roles of up to six ordered pictures in the prompt. They guide composition and identity. Native audio without voice samples."
+    title: "Generate a Gemini Omni video from reference images or videos",
+    description: "Describe the roles of up to six ordered pictures and up to three 3-second reference videos (at most one video above 10 s) in the prompt. Native audio without voice samples."
+  },
+  gemini_omni_extend: {
+    ...omni2,
+    ...inputs(omniExtendSchema, omniPreflight, generateOmni),
+    operation: "extend",
+    seconds: () => omniSeconds({ lastImagePath: true }),
+    title: "Extend a video with Gemini Omni",
+    description: "Extend a local MP4 by 3\u201310 seconds with Gemini Omni 1.2 Flash and native sound. Requires GEMINI_API_KEY or GOOGLE_API_KEY."
   },
   veo_text2video: {
     ...veo2,
@@ -147361,7 +147721,7 @@ async function publishFiles(filePaths) {
 // src/modelark-assets.ts
 var import_proper_lockfile2 = __toESM(require_proper_lockfile(), 1);
 import { createHash as createHash21, createHmac, randomUUID as randomUUID10 } from "node:crypto";
-import { existsSync as existsSync22, statSync as statSync20, readFileSync as readFileSync29, realpathSync as realpathSync10, renameSync as renameSync4, rmSync as rmSync18, writeFileSync as writeFileSync13 } from "node:fs";
+import { existsSync as existsSync22, statSync as statSync21, readFileSync as readFileSync30, realpathSync as realpathSync10, renameSync as renameSync4, rmSync as rmSync18, writeFileSync as writeFileSync13 } from "node:fs";
 import path20 from "node:path";
 var region = "ap-southeast-1";
 var host = "ark.ap-southeast-1.byteplusapi.com";
@@ -147503,7 +147863,7 @@ async function findNamed(action2, filter, name2) {
   return [...matches.values()][0];
 }
 function identityBlock(file3) {
-  const source3 = readFileSync29(file3, "utf8");
+  const source3 = readFileSync30(file3, "utf8");
   const blocks = [...source3.matchAll(/^```json[^\S\n]*\r?\n([\s\S]*?)^```/gm)].filter((b) => {
     try {
       return !!JSON.parse(b[1]).character;
@@ -147523,7 +147883,7 @@ function sheetFile(input2) {
 }
 function portraitImage(identityPath, panel) {
   const folder = path20.dirname(sheetFile(identityPath));
-  const manifest3 = JSON.parse(readFileSync29(path20.join(folder, "panels.json"), "utf8"));
+  const manifest3 = JSON.parse(readFileSync30(path20.join(folder, "panels.json"), "utf8"));
   const name2 = manifest3.panels?.[panel]?.file ?? panel;
   if (path20.basename(name2) !== name2 || !/\.(png|jpe?g|webp)$/i.test(name2))
     throw new Error("modelark_asset_panel: select a sheet image");
@@ -147541,7 +147901,7 @@ async function ensurePortrait(raw, expectedSha256) {
 async function register(raw, expectedSha256) {
   const args = portraitAssetSchema.parse(raw), identity = sheetFile(args.identityPath), folder = path20.dirname(identity);
   const image2 = portraitImage(identity, args.panel), fileName = path20.basename(image2);
-  if (statSync20(image2).size >= 30 * 1024 * 1024)
+  if (statSync21(image2).size >= 30 * 1024 * 1024)
     throw new Error("modelark_asset_panel: the image must be smaller than 30 MB");
   const metadata = verifyImageFile(image2), digest8 = metadata.sha256, ratio = metadata.width / metadata.height;
   if (Math.min(metadata.width, metadata.height) <= 300 || Math.max(metadata.width, metadata.height) >= 6e3 || ratio <= 0.4 || ratio >= 2.5)
@@ -147656,7 +148016,7 @@ async function register(raw, expectedSha256) {
           if (row.status === "Submitting")
             throw new Error("modelark_asset_unknown: reconcile the pending upload before submitting again");
           published = await publishFiles([image2]);
-          if (digest8 !== sha2(readFileSync29(image2)))
+          if (digest8 !== sha2(readFileSync30(image2)))
             throw new Error("modelark_asset_stale: sheet image changed before submission");
           row.status = "Submitting";
           shelf.assets[fileName] = row;
@@ -147690,7 +148050,7 @@ async function register(raw, expectedSha256) {
             row.status = asset2.Status;
             save3();
           }
-          if (sha2(readFileSync29(image2)) !== digest8)
+          if (sha2(readFileSync30(image2)) !== digest8)
             throw new Error("modelark_asset_stale: reference image changed during review");
           if (row.status === "Failed")
             throw new Error("modelark_asset_failed: " + row.id + " " + (asset2.Error?.Code ?? "review failed"));
@@ -147712,7 +148072,7 @@ function usesPortraitLibrary(identity, file3, faceDeclared) {
   const libraries = Object.values(doc.modelArk?.libraries ?? {});
   if (libraries.some((library) => Object.hasOwn(library.assets, file3))) return true;
   const manifest3 = path20.join(path20.dirname(identity), "panels.json");
-  const panels = existsSync22(manifest3) ? JSON.parse(readFileSync29(manifest3, "utf8")).panels : {};
+  const panels = existsSync22(manifest3) ? JSON.parse(readFileSync30(manifest3, "utf8")).panels : {};
   const facePanel = /^sheet-[a-f0-9]{64}\.png$/.test(file3) || [panels?.face?.file, panels?.msr?.file].includes(file3);
   if (!facePanel && [panels?.front?.file, panels?.back?.file].includes(file3)) return false;
   if (faceDeclared === true) return true;
@@ -147737,9 +148097,9 @@ function matchPortrait(file3, output3, faceDeclared) {
     if (dir === path20.dirname(dir)) return;
     dir = path20.dirname(dir);
   }
-  const board = path20.join(dir, "storyboard"), cast = JSON.parse(readFileSync29(path20.join(board, "cast.json"), "utf8")).characters;
+  const board = path20.join(dir, "storyboard"), cast = JSON.parse(readFileSync30(path20.join(board, "cast.json"), "utf8")).characters;
   const characters = Array.isArray(cast) ? cast : Object.values(cast ?? {});
-  const digest8 = sha2(readFileSync29(image2));
+  const digest8 = sha2(readFileSync30(image2));
   const matches = [];
   for (const member of characters) {
     if (!member?.source || typeof member.source !== "string") continue;
@@ -147748,12 +148108,12 @@ function matchPortrait(file3, output3, faceDeclared) {
       throw new Error("modelark_asset_cast: character does not own its sheet");
     const manifest3 = path20.join(path20.dirname(identity), "panels.json");
     if (!existsSync22(manifest3)) continue;
-    const panels = JSON.parse(readFileSync29(manifest3, "utf8")).panels ?? {};
+    const panels = JSON.parse(readFileSync30(manifest3, "utf8")).panels ?? {};
     for (const panel of Object.keys(panels)) {
       const entry3 = panels[panel];
       if (typeof entry3?.file === "string" && !existsSync22(path20.join(path20.dirname(identity), entry3.file))) continue;
       const source3 = portraitImage(identity, panel);
-      if (sha2(readFileSync29(source3)) === digest8 && usesPortraitLibrary(identity, path20.basename(source3), faceDeclared)) {
+      if (sha2(readFileSync30(source3)) === digest8 && usesPortraitLibrary(identity, path20.basename(source3), faceDeclared)) {
         matches.push({ identityPath: identity, panel });
         break;
       }
@@ -148548,7 +148908,7 @@ function refreshAudienceReview(boardDirectory) {
 }
 
 // src/astra-video-client.ts
-import { execFileSync as execFileSync17 } from "node:child_process";
+import { execFileSync as execFileSync18 } from "node:child_process";
 import { createHash as createHash23, randomInt as randomInt3, randomUUID as randomUUID11 } from "node:crypto";
 import * as fs14 from "node:fs";
 import * as path23 from "node:path";
@@ -149340,7 +149700,7 @@ function upscaleGeometry(width, height, frames2) {
 }
 async function upscaleVideo(args) {
   const source3 = path23.resolve(args.sourceVideoPath);
-  const probe5 = JSON.parse(execFileSync17("ffprobe", [
+  const probe5 = JSON.parse(execFileSync18("ffprobe", [
     "-v",
     "error",
     "-count_frames",
@@ -149370,7 +149730,7 @@ async function upscaleVideo(args) {
   }));
   if (hasAudio) {
     const muxed = `${result2.videoPath}.${process.pid}.mux.mp4`;
-    execFileSync17("ffmpeg", ["-v", "error", "-i", result2.videoPath, "-i", source3, "-map", "0:v", "-map", "1:a", "-c", "copy", "-shortest", muxed], { timeout: 12e4 });
+    execFileSync18("ffmpeg", ["-v", "error", "-i", result2.videoPath, "-i", source3, "-map", "0:v", "-map", "1:a", "-c", "copy", "-shortest", muxed], { timeout: 12e4 });
     fs14.renameSync(muxed, result2.videoPath);
     result2.bytes = fs14.statSync(result2.videoPath).size;
   }
@@ -149866,7 +150226,7 @@ async function retakeVideo(args) {
 import { createHash as createHash25, randomUUID as randomUUID12 } from "node:crypto";
 import * as fs15 from "node:fs";
 import * as path24 from "node:path";
-import { execFileSync as execFileSync18 } from "node:child_process";
+import { execFileSync as execFileSync19 } from "node:child_process";
 import { setTimeout as sleep9 } from "node:timers/promises";
 
 // src/astra-genai-upload.ts
@@ -150361,7 +150721,7 @@ function sceneNativeContract(args) {
   return mediaContract.parse({ ...sides(args.resolution), fps: args.fps, frames: genaiSceneFrames(sceneFrames(args), args.model, args.holdToMinDuration), audio: true });
 }
 function checkOutput(file3, expected, counted = false) {
-  const probe5 = JSON.parse(execFileSync18(
+  const probe5 = JSON.parse(execFileSync19(
     "ffprobe",
     [
       "-v",
@@ -150426,7 +150786,7 @@ async function replayScene(receipt, receiptPath2) {
 }
 function deliverScene(native2, expected, cut) {
   const seconds2 = expected.frames / expected.fps;
-  execFileSync18("ffmpeg", [
+  execFileSync19("ffmpeg", [
     "-nostdin",
     "-v",
     "error",
@@ -150900,7 +151260,7 @@ async function h3UploadPath(videoFilePath, level = 2) {
 var import_video_duration = __toESM(require_video_duration(), 1);
 
 // src/minimax-video.ts
-import { execFileSync as execFileSync19 } from "node:child_process";
+import { execFileSync as execFileSync20 } from "node:child_process";
 var MINIMAX_BASE_URL = "https://api.minimax.io";
 var MINIMAX_MODELS = {
   "MiniMax-H3": { resolutions: ["768P", "2K"], minSeconds: 4, freeImages: 5 },
@@ -150941,7 +151301,7 @@ var minimaxReferenceSchema = external_exports.object({
   if (v.model === "MiniMax-H3-Lite" && v.ratio === "adaptive") ctx.addIssue({ code: "custom", path: ["ratio"], message: "MiniMax-H3-Lite needs a concrete ratio" });
 });
 function audioSeconds(file3) {
-  const seconds2 = Number(execFileSync19("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file3], { encoding: "utf8", timeout: 15e3 }));
+  const seconds2 = Number(execFileSync20("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file3], { encoding: "utf8", timeout: 15e3 }));
   if (!Number.isFinite(seconds2)) throw new Error("Cannot read the length of " + file3);
   return seconds2;
 }
@@ -151008,8 +151368,8 @@ async function generateMinimaxVideo(request2) {
 }
 
 // src/heygen-video.ts
-import { readFileSync as readFileSync33, statSync as statSync24 } from "node:fs";
-import { basename as basename13 } from "node:path";
+import { readFileSync as readFileSync34, statSync as statSync25 } from "node:fs";
+import { basename as basename14 } from "node:path";
 var HEYGEN_BASE_URL = "https://api.heygen.com";
 var HEYGEN_MODEL = "heygen-video-1";
 var HEYGEN_SECONDS = { min: 5, max: 15 };
@@ -151066,7 +151426,7 @@ function checkHeygenInputs(request2) {
   ];
   for (const [file3, allowed, mb] of files3) {
     mediaType(file3, allowed);
-    if (statSync24(file3).size > mb * 1048576) throw new Error(`${basename13(file3)} exceeds HeyGen's ${mb} MB upload limit`);
+    if (statSync25(file3).size > mb * 1048576) throw new Error(`${basename14(file3)} exceeds HeyGen's ${mb} MB upload limit`);
   }
 }
 function heygenStatus(json4) {
@@ -151083,7 +151443,7 @@ async function generateHeygenVideo(request2) {
   const key = { "X-Api-Key": config.heygenApiKey };
   const upload = async (file3, allowed) => {
     const form = new FormData();
-    form.append("file", new Blob([readFileSync33(file3)], { type: mediaType(file3, allowed) }), basename13(file3));
+    form.append("file", new Blob([readFileSync34(file3)], { type: mediaType(file3, allowed) }), basename14(file3));
     const json4 = await vendorJson(`${HEYGEN_BASE_URL}/v3/assets`, { method: "POST", headers: key, body: form });
     const id5 = json4.data?.asset_id;
     if (typeof id5 !== "string" || !id5) throw new Error("No data.asset_id in HeyGen upload response");
@@ -151635,7 +151995,7 @@ function isManagedVideoCall(tool2, input2) {
 // src/video-image-inputs.ts
 import path25 from "node:path";
 import { createHash as createHash26 } from "node:crypto";
-import { existsSync as existsSync27, realpathSync as realpathSync12, readFileSync as readFileSync34 } from "node:fs";
+import { existsSync as existsSync27, realpathSync as realpathSync12, readFileSync as readFileSync35 } from "node:fs";
 import { createRequire as createRequire20 } from "node:module";
 import { fileURLToPath as fileURLToPath5 } from "node:url";
 var load10 = createRequire20(import.meta.url);
@@ -151668,7 +152028,7 @@ function characterKey(file3) {
   const registration = characterPanels().panelRegistration(file3);
   if (registration) return registration.folder;
   try {
-    readFileSync34(path25.join(path25.dirname(file3), "panels.json"));
+    readFileSync35(path25.join(path25.dirname(file3), "panels.json"));
     return path25.dirname(file3);
   } catch {
     return file3;
@@ -151726,7 +152086,7 @@ function bindOpeningPositions(input2, visual, episode) {
   }
   if (visual.video?.openingImageSha256) {
     const start = visual.frames?.start;
-    if (!start || createHash26("sha256").update(readFileSync34(path25.resolve(episode, "storyboard", start))).digest("hex") !== visual.video.openingImageSha256)
+    if (!start || createHash26("sha256").update(readFileSync35(path25.resolve(episode, "storyboard", start))).digest("hex") !== visual.video.openingImageSha256)
       throw new Error("openingPositions stale: inspect the changed start image and update shot_prompt");
   }
   return positions;
@@ -151977,7 +152337,7 @@ function prepareVideoImages(tool2, input2, shot, episode, members, briefPanels =
       if (!field2.endsWith("Uri")) return put2(field2, absolute);
       const mime = bindings[bindings.length - 1].mimeType;
       if (!["image/png", "image/jpeg"].includes(mime)) throw new Error("image_plan_unsupported: GenAI frames need PNG/JPEG");
-      put2(field2, "data:" + mime + ";base64," + readFileSync34(absolute).toString("base64"));
+      put2(field2, "data:" + mime + ";base64," + readFileSync35(absolute).toString("base64"));
     };
     if (frames2.start) putFrame("start", frames2.start, fields4[0]);
     else if (openingField) assigned.add(openingField);
@@ -152048,8 +152408,8 @@ function prepareVideoImages(tool2, input2, shot, episode, members, briefPanels =
 
 // src/video-voice.ts
 import { createHash as createHash27 } from "node:crypto";
-import { existsSync as existsSync28, readFileSync as readFileSync35, realpathSync as realpathSync13 } from "node:fs";
-import { execFileSync as execFileSync20 } from "node:child_process";
+import { existsSync as existsSync28, readFileSync as readFileSync36, realpathSync as realpathSync13 } from "node:fs";
+import { execFileSync as execFileSync21 } from "node:child_process";
 import path26 from "node:path";
 import { createRequire as createRequire21 } from "node:module";
 var speakerBindingSchema = external_exports.object({
@@ -152062,7 +152422,7 @@ var object5 = (value2) => value2 && typeof value2 === "object" && !Array.isArray
 var text3 = (value2) => typeof value2 === "string" ? value2.trim() : "";
 var stable2 = (value2) => Array.isArray(value2) ? value2.map(stable2) : value2 && typeof value2 === "object" ? Object.fromEntries(Object.entries(value2).sort(([a], [b]) => a.localeCompare(b)).map(([key, v]) => [key, stable2(v)])) : value2;
 var hash2 = (value2) => createHash27("sha256").update(JSON.stringify(stable2(value2))).digest("hex");
-var fileHash = (file3) => createHash27("sha256").update(readFileSync35(file3)).digest("hex");
+var fileHash = (file3) => createHash27("sha256").update(readFileSync36(file3)).digest("hex");
 function voiceDescription(character) {
   const tts = object5(character.tts), speech = object5(object5(character.character).speech);
   const confirmed = (key) => {
@@ -152130,7 +152490,7 @@ function msrSubject(character, refs, context2) {
 }
 function sampleSeconds(file3) {
   try {
-    const seconds2 = Number(execFileSync20("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file3], { encoding: "utf8", timeout: 15e3 }));
+    const seconds2 = Number(execFileSync21("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file3], { encoding: "utf8", timeout: 15e3 }));
     return Number.isFinite(seconds2) ? seconds2 : void 0;
   } catch {
     return void 0;
@@ -152679,7 +153039,7 @@ function compileSceneTimeline(raw, scene, episode, board, coverage2 = sceneCover
     const candidates = members.flatMap((member, index) => (member.visual?.guideFrames ?? []).flatMap((frame2, order) => {
       if (!frame2.path || (scene.actionKind || board?.STORY?.actionPolicyVersion) && !frame2.triggers.includes("opening")) return [];
       const file3 = path27.resolve(episode, "storyboard", frame2.path);
-      return statSync25(file3, { throwIfNoEntry: false })?.isFile() ? [{ member, index, order, frame: frame2, relativePath: frame2.path, file: realpathSync14(file3) }] : [];
+      return statSync26(file3, { throwIfNoEntry: false })?.isFile() ? [{ member, index, order, frame: frame2, relativePath: frame2.path, file: realpathSync14(file3) }] : [];
     }));
     const orderedList = options.orderedGuides.adapter !== "higgsfield";
     const occupied = orderedList ? [...projectedReferences(images, shotIds[0]), ...images.filter((image2) => temporal(image2) && image2.role === "start").slice(0, 1)] : images;
@@ -153036,7 +153396,7 @@ function bindSceneAdapter(request2, tool2, model3, shot, input2, episode, resolu
     }
     if (input2.audioUri || input2.audioPath && realpathSync14(path27.resolve(episode, String(input2.audioPath))) !== request2.audio.path)
       throw new Error("scene_audio_mismatch: use the storyboard scene track");
-    const probe5 = JSON.parse(execFileSync21("ffprobe", [
+    const probe5 = JSON.parse(execFileSync22("ffprobe", [
       "-v",
       "error",
       "-select_streams",
@@ -153368,7 +153728,7 @@ function assertUnscoredPrompt(prompt, lines, reservedSources = []) {
   }
 }
 function h3VoiceSample(root, source3) {
-  const rate2 = execFileSync22("ffprobe", ["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=sample_rate", "-of", "csv=p=0", "file:" + source3.path], { encoding: "utf8", timeout: 15e3 }).trim();
+  const rate2 = execFileSync23("ffprobe", ["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=sample_rate", "-of", "csv=p=0", "file:" + source3.path], { encoding: "utf8", timeout: 15e3 }).trim();
   if (rate2 === "32000") return source3.path;
   const folder = path28.join(root, ".work/video-routing/voices");
   mkdirSync7(folder, { recursive: true });
@@ -153376,7 +153736,7 @@ function h3VoiceSample(root, source3) {
   if (!existsSync30(target)) {
     const tmp = path28.join(folder, randomUUID13() + ".wav");
     try {
-      execFileSync22("ffmpeg", ["-nostdin", "-v", "error", "-i", "file:" + source3.path, "-map", "0:a:0", "-ac", "1", "-ar", "32000", "-c:a", "pcm_s16le", tmp], { timeout: 3e4 });
+      execFileSync23("ffmpeg", ["-nostdin", "-v", "error", "-i", "file:" + source3.path, "-map", "0:a:0", "-ac", "1", "-ar", "32000", "-c:a", "pcm_s16le", tmp], { timeout: 3e4 });
       renameSync6(tmp, target);
     } finally {
       rmSync21(tmp, { force: true });
@@ -153491,7 +153851,7 @@ function composeH3Scene(episode, board, cards, direction2, backgroundMusic, opti
     const actor3 = resolveCharacterVoice(actors.find((person) => person.id === line.speaker), { board, episode, shot: cards[i2] }, warnings);
     inputs2[voice.path] = voice.sha256;
     member.voicePath = h3VoiceSample(episode, voice);
-    const submittedReference = { path: member.voicePath, sha256: createHash28("sha256").update(readFileSync36(member.voicePath)).digest("hex") };
+    const submittedReference = { path: member.voicePath, sha256: createHash28("sha256").update(readFileSync37(member.voicePath)).digest("hex") };
     voices.set(line.speaker, {
       speaker: line.speaker,
       name: String(actor3.name || line.speaker),
@@ -154056,19 +154416,19 @@ function composeH3Scene(episode, board, cards, direction2, backgroundMusic, opti
 
 // src/video-routing.ts
 import * as fs19 from "node:fs";
-import { execFileSync as execFileSync26 } from "node:child_process";
+import { execFileSync as execFileSync27 } from "node:child_process";
 import path35 from "node:path";
 import { createRequire as createRequire27 } from "node:module";
 import { fileURLToPath as fileURLToPath8 } from "node:url";
 import { createHash as createHash34, randomUUID as randomUUID14 } from "node:crypto";
 
 // src/video-pricing.ts
-import { readFileSync as readFileSync37 } from "node:fs";
+import { readFileSync as readFileSync38 } from "node:fs";
 import { fileURLToPath as fileURLToPath6 } from "node:url";
 import { createHash as createHash29 } from "node:crypto";
 
 // src/usage-ledger.ts
-import { execFileSync as execFileSync23 } from "node:child_process";
+import { execFileSync as execFileSync24 } from "node:child_process";
 import { appendFileSync as appendFileSync2, existsSync as existsSync31, mkdirSync as mkdirSync8 } from "node:fs";
 import path29 from "node:path";
 var EPISODE_MARKER = path29.join("storyboard", "scenes.js");
@@ -154141,7 +154501,7 @@ function meteredPrice(price, metered) {
 }
 function probeSeconds(file3) {
   try {
-    const out = execFileSync23("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file3], {
+    const out = execFileSync24("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file3], {
       encoding: "utf8",
       timeout: 15e3,
       stdio: ["ignore", "pipe", "ignore"]
@@ -154170,7 +154530,7 @@ function priceOf(tool2, args = {}) {
     const seconds2 = image2 ? null : typeof args.duration === "number" ? args.duration : tool2 === "astra_genai_msr" ? num2(args.numFrames, 121) / num2(args.frameRate, 24) : null;
     return { key: image2 ? "image.astra-genai" : "video.astra-genai", quantity: seconds2, note: "Gateway pricing unverified; managed reservation is authoritative, not a measured bill" };
   }
-  if (tool2.startsWith("gemini_omni_")) return { key: "omni.1.2-flash." + str3(args.resolution, "720p"), quantity: num2(args.durationSeconds, 10), note: "Gemini video output only" };
+  if (tool2.startsWith("gemini_omni_")) return { key: "omni.1.2-flash." + str3(args.resolution, "720p"), quantity: num2(args.durationSeconds, tool2 === "gemini_omni_extend" ? 8 : 10), note: "Gemini video output only" };
   if (tool2.startsWith("gemini_image_")) return { key: ["image", str3(args.model, "gemini-nano-banana-3"), str3(args.imageSize, "1K")].join("."), quantity: 1, note: "Gemini image output only" };
   if (["veo_text2video", "veo_img2video", "veo_reference", "veo_extend"].includes(tool2)) {
     const key = veoPriceKey(str3(args.model, VEO_MODELS[0]), str3(args.resolution, "720p"), args.generateAudio !== false);
@@ -154423,14 +154783,14 @@ var TOKEN_RATES = {
 };
 var roundUp = (n) => Math.ceil(n * 1e6) / 1e6;
 function priceRateUsd(key) {
-  const prices = readFileSync37(PRICE_FILE, "utf8");
+  const prices = readFileSync38(PRICE_FILE, "utf8");
   const row = prices.split("\n").find((line) => line.startsWith(key + "	"))?.split("	");
   if (!row || !["official", "derived", "measured"].includes(row[3]) || !Number.isFinite(Number(row[2])))
     throw new Error("Price unverified; no automatic zero-cost fallback: " + key);
   return Number(row[2]);
 }
 function quoteVideo(tool2, args, providerCtx) {
-  const prices = readFileSync37(PRICE_FILE, "utf8");
+  const prices = readFileSync38(PRICE_FILE, "utf8");
   const omni3 = tool2.startsWith("gemini_omni_");
   const muse3 = tool2.startsWith("muse_");
   const wan3 = tool2.startsWith("wan_");
@@ -154807,7 +155167,7 @@ function seedanceBindings(episode, members, args, inputs2, images = [], voice, s
 }
 
 // src/camera-guide.ts
-import { execFileSync as execFileSync24 } from "node:child_process";
+import { execFileSync as execFileSync25 } from "node:child_process";
 import { createHash as createHash31 } from "node:crypto";
 import fs18 from "node:fs";
 import { createRequire as createRequire24 } from "node:module";
@@ -154840,7 +155200,7 @@ function deriveCameraGuide(storyboard, card, move, picture2) {
   if (!fs18.existsSync(file3)) {
     fs18.mkdirSync(path32.dirname(file3), { recursive: true });
     const temporary = file3 + "." + process.pid + ".tmp.png";
-    execFileSync24("ffmpeg", [
+    execFileSync25("ffmpeg", [
       "-v",
       "error",
       "-y",
@@ -155215,9 +155575,9 @@ function composeHiggsfieldScene(episode, board, cards, direction2, options) {
 }
 
 // src/higgsfield-video.ts
-import { execFileSync as execFileSync25 } from "node:child_process";
+import { execFileSync as execFileSync26 } from "node:child_process";
 import { createHash as createHash32 } from "node:crypto";
-import { readFileSync as readFileSync39, statSync as statSync27 } from "node:fs";
+import { readFileSync as readFileSync40, statSync as statSync28 } from "node:fs";
 import path34 from "node:path";
 var route = "/v1/higgsfield/quotes";
 var types3 = {
@@ -155239,11 +155599,11 @@ async function quoteHiggsfield(key, args, inputs2) {
   const medias = [];
   for (const { role: role2, sourcePath } of args.medias) {
     const mime = types3[path34.extname(sourcePath).toLowerCase()];
-    if (!mime || statSync27(sourcePath).size > 32 * 1024 * 1024)
+    if (!mime || statSync28(sourcePath).size > 32 * 1024 * 1024)
       throw new Error(
         "Higgsfield gateway upload requires PNG, JPEG, WAV, M4A, MP3, OGG or MP4 up to 32 MiB: " + sourcePath
       );
-    const bytes = readFileSync39(sourcePath);
+    const bytes = readFileSync40(sourcePath);
     const sha2565 = createHash32("sha256").update(bytes).digest("hex");
     if (sha2565 !== inputs2[sourcePath]) throw new Error("video_plan_stale: reference changed during upload");
     const uri = genaiUploadable(bytes, mime) && await uploadGenaiFile(bytes, mime);
@@ -155287,7 +155647,7 @@ async function verifyHiggsfieldOutput(file3, args) {
   await verifySeedanceVideo(file3);
   const facts = await probeVideo(file3);
   const [w, h2] = args.aspectRatio.split(":").map(Number);
-  const audio = execFileSync25(
+  const audio = execFileSync26(
     "ffprobe",
     [
       "-v",
@@ -155343,7 +155703,7 @@ async function saveHiggsfieldOutput(receipt, args, expectedSha256) {
     target,
     receipt.job_id,
     async (file3) => {
-      sha2565 = createHash32("sha256").update(readFileSync39(file3)).digest("hex");
+      sha2565 = createHash32("sha256").update(readFileSync40(file3)).digest("hex");
       if (expectedSha256 && sha2565 !== expectedSha256)
         throw new Error("Higgsfield recovery returned different bytes for the original job");
       native2 = await verifyHiggsfieldOutput(file3, args);
@@ -155390,9 +155750,9 @@ async function executeHiggsfield(quote, args) {
 
 // src/flow-inputs.ts
 import { createHash as createHash33 } from "node:crypto";
-import { closeSync as closeSync6, constants as constants7, fstatSync as fstatSync2, openSync as openSync6, readFileSync as readFileSync40, readdirSync as readdirSync3, realpathSync as realpathSync17 } from "node:fs";
+import { closeSync as closeSync6, constants as constants7, fstatSync as fstatSync2, openSync as openSync6, readFileSync as readFileSync41, readdirSync as readdirSync3, realpathSync as realpathSync17 } from "node:fs";
 import { createRequire as createRequire26 } from "node:module";
-import { basename as basename14, dirname as dirname10, join as join18, relative, resolve as resolve10, sep as sep3 } from "node:path";
+import { basename as basename15, dirname as dirname10, join as join18, relative, resolve as resolve10, sep as sep3 } from "node:path";
 import { isDeepStrictEqual as isDeepStrictEqual2 } from "node:util";
 var load16 = createRequire26(import.meta.url);
 var object6 = (value2) => value2 && typeof value2 === "object" && !Array.isArray(value2) ? value2 : {};
@@ -155406,7 +155766,7 @@ var MAX_BYTES = 64 * 1024 * 1024;
 function localSources(episode) {
   const base3 = realpathSync17.native(episode);
   const parent = dirname10(base3);
-  if (basename14(parent) !== "episodes") throw new Error("flow_channel_required: use a channel episodes directory");
+  if (basename15(parent) !== "episodes") throw new Error("flow_channel_required: use a channel episodes directory");
   const channel = dirname10(parent), directory4 = join18(base3, "storyboard");
   const seen = /* @__PURE__ */ new Map();
   function locate2(file3, from = directory4) {
@@ -155420,7 +155780,7 @@ function localSources(episode) {
     try {
       const stat5 = fstatSync2(fd);
       if (!stat5.isFile() || !stat5.size || stat5.size > MAX_BYTES) throw new Error("source_size_or_type");
-      return readFileSync40(fd);
+      return readFileSync41(fd);
     } finally {
       closeSync6(fd);
     }
@@ -156474,7 +156834,7 @@ function finalizeFasth3(plan2) {
   const scene = plan2.sceneRequest;
   const duration5 = scene.frameCount / scene.fps;
   const inspect2 = (file3, frames2) => {
-    const report = JSON.parse(execFileSync26("ffprobe", [
+    const report = JSON.parse(execFileSync27("ffprobe", [
       "-v",
       "error",
       "-show_entries",
@@ -156493,7 +156853,7 @@ function finalizeFasth3(plan2) {
   const temporary = path35.join(scratch, "delivery.mp4");
   try {
     if (scene.frameCount !== plan2.args.numFrames) {
-      execFileSync26("ffmpeg", [
+      execFileSync27("ffmpeg", [
         "-nostdin",
         "-v",
         "error",
@@ -158184,7 +158544,7 @@ function buildVideoPlan(input2, { context: context2, tool: tool2, sceneTool }, p
     if (mode === "native" || !audio?.path || !audio.sha256) return null;
     const file3 = path35.resolve(context2.episode, "storyboard", audio.path);
     if (!fs19.existsSync(file3) || createHash34("sha256").update(fs19.readFileSync(file3)).digest("hex") !== audio.sha256) return null;
-    const seconds2 = Number(execFileSync26("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", file3], { encoding: "utf8", timeout: 1e4 }));
+    const seconds2 = Number(execFileSync27("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", file3], { encoding: "utf8", timeout: 1e4 }));
     if (!Number.isFinite(seconds2) || seconds2 <= 0) return null;
     performanceInputs[file3] = audio.sha256;
     return seconds2;
@@ -158670,7 +159030,7 @@ function buildVideoPlan(input2, { context: context2, tool: tool2, sceneTool }, p
   if (tool2 === "heygen_img2video") checkHeygenInputs(heygenImg2VideoSchema.parse(args));
   if (tool2 === "heygen_reference") checkHeygenInputs(heygenReferenceSchema.parse(args));
   if (tool2 === "astra_video_retake" && selection.resolution) {
-    const probe5 = JSON.parse(execFileSync26("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "json", String(args.sourceVideoPath)], { encoding: "utf8", timeout: 15e3 }));
+    const probe5 = JSON.parse(execFileSync27("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "json", String(args.sourceVideoPath)], { encoding: "utf8", timeout: 15e3 }));
     const stream = probe5.streams?.[0];
     if (!stream || `${stream.width}x${stream.height}` !== selection.resolution)
       throw new Error("model_selection_mismatch: retake inherits source dimensions; select the source resolution");
@@ -159945,7 +160305,7 @@ async function videoStatus(raw) {
       if (!review2 || review2.verdict !== "pass") throw new Error("action_playback_required: review the actual candidate muted and with sound before selection.");
       const mediaPath = fs19.realpathSync(path35.resolve(episode, "storyboard", candidate2.clip));
       if (!mediaPath.startsWith(episode + path35.sep) || mediaHash(mediaPath) !== input2.mediaSha256) throw new Error("scene_take_mismatch");
-      const frames2 = Number(execFileSync26("ffprobe", [
+      const frames2 = Number(execFileSync27("ffprobe", [
         "-v",
         "error",
         "-select_streams",
@@ -159983,7 +160343,7 @@ async function videoStatus(raw) {
         const frames2 = candidate2.frameCount;
         if (!frames2 || !Number.isInteger(frames2) || !input2.cutFrame || input2.cutFrame >= frames2 || JSON.stringify(pair.shotIds) !== JSON.stringify(selected.shotIds))
           throw new Error("group_spans: supply the observed first frame of the second shot inside the take");
-        const stream = JSON.parse(execFileSync26("ffprobe", [
+        const stream = JSON.parse(execFileSync27("ffprobe", [
           "-v",
           "error",
           "-select_streams",
@@ -160868,12 +161228,12 @@ function requireStoryOutline(episode, existing) {
 // src/episode-authoring-tools.ts
 import { spawnSync as spawnSync4 } from "node:child_process";
 import { createHash as createHash39, randomUUID as randomUUID18 } from "node:crypto";
-import { lstatSync as lstatSync3, readFileSync as readFileSync49, realpathSync as realpathSync23, rmSync as rmSync26, writeFileSync as writeFileSync22 } from "node:fs";
+import { lstatSync as lstatSync3, readFileSync as readFileSync50, realpathSync as realpathSync23, rmSync as rmSync26, writeFileSync as writeFileSync22 } from "node:fs";
 import * as nodeModule7 from "node:module";
 import { dirname as dirname13, join as join22, relative as relative3, sep as sep4 } from "node:path";
 
 // src/flow-image.ts
-import { existsSync as existsSync35, mkdirSync as mkdirSync12, readFileSync as readFileSync43, realpathSync as realpathSync20, writeFileSync as writeFileSync18 } from "node:fs";
+import { existsSync as existsSync35, mkdirSync as mkdirSync12, readFileSync as readFileSync44, realpathSync as realpathSync20, writeFileSync as writeFileSync18 } from "node:fs";
 import { join as join19, resolve as resolve11 } from "node:path";
 
 // src/image-pricing.ts
@@ -161035,7 +161395,7 @@ function quoteFallback(plan2, limit2) {
 function approvedFallback(plan2, approval) {
   const file3 = quoteFile(plan2, approval.quoteId);
   if (!existsSync35(file3)) throw new Error("image_api_quote_missing");
-  const body = JSON.parse(readFileSync43(file3, "utf8"));
+  const body = JSON.parse(readFileSync44(file3, "utf8"));
   if (routingHash(body) !== approval.quoteId || body.planId !== plan2.id)
     throw new Error("image_api_quote_mismatch");
   if (!(body.expiresAt > Date.now())) throw new Error("image_api_quote_expired: request a fresh quote and consent");
@@ -161057,11 +161417,11 @@ function claimApiConsent(workspace, plan2, approval) {
 }
 
 // src/image-composition.ts
-import { execFileSync as execFileSync27 } from "node:child_process";
+import { execFileSync as execFileSync28 } from "node:child_process";
 import { createHash as createHash36 } from "node:crypto";
-import { existsSync as existsSync36, mkdirSync as mkdirSync13, readFileSync as readFileSync44 } from "node:fs";
-import { basename as basename15, dirname as dirname11, join as join20 } from "node:path";
-var output = (file3) => ({ outputPath: dirname11(file3), filename: basename15(file3) });
+import { existsSync as existsSync36, mkdirSync as mkdirSync13, readFileSync as readFileSync45 } from "node:fs";
+import { basename as basename16, dirname as dirname11, join as join20 } from "node:path";
+var output = (file3) => ({ outputPath: dirname11(file3), filename: basename16(file3) });
 var sources = ([imagePath, ...refImagePaths]) => imagePath ? { imagePath, refImagePaths } : {};
 var pixels = ({ width, height }) => width + "x" + height;
 function uniformImages(paths3, folder) {
@@ -161069,11 +161429,11 @@ function uniformImages(paths3, folder) {
   if (new Set(types4).size <= 1) return paths3;
   return paths3.map((file3, index) => {
     if (types4[index] === "image/png") return file3;
-    const out = join20(folder, "inputs", createHash36("sha256").update(readFileSync44(file3)).digest("hex").slice(0, 16) + ".png");
+    const out = join20(folder, "inputs", createHash36("sha256").update(readFileSync45(file3)).digest("hex").slice(0, 16) + ".png");
     if (!existsSync36(out)) {
       mkdirSync13(dirname11(out), { recursive: true });
       try {
-        execFileSync27("ffmpeg", ["-v", "error", "-y", "-i", file3, out], { timeout: 6e4 });
+        execFileSync28("ffmpeg", ["-v", "error", "-y", "-i", file3, out], { timeout: 6e4 });
       } catch {
         throw new Error("image_inputs_mixed_format: could not convert " + file3 + " to PNG");
       }
@@ -161137,7 +161497,7 @@ var COMPOSITIONS = {
     fixedSize: !gptImageContract(model3)?.flexibleSize,
     prepare: uniformImages,
     render: (p) => ({ savePath: p.file, size: pixels(p), ...p.inputs.length ? {
-      sourceImagesBase64: p.inputs.map((file3) => readFileSync44(file3).toString("base64")),
+      sourceImagesBase64: p.inputs.map((file3) => readFileSync45(file3).toString("base64")),
       sourceMimeType: readImageMetadata(p.inputs[0]).mimeType
     } : {} })
   }),
@@ -161829,10 +162189,10 @@ async function refreshGenaiImage(directory4, requestId3) {
 
 // src/storyboard.ts
 import { createHash as createHash37, randomUUID as randomUUID16 } from "node:crypto";
-import { execFileSync as execFileSync28 } from "node:child_process";
-import { existsSync as existsSync39, mkdirSync as mkdirSync16, readFileSync as readFileSync47, renameSync as renameSync8, statSync as statSync30, unlinkSync as unlinkSync6, writeFileSync as writeFileSync20 } from "node:fs";
+import { execFileSync as execFileSync29 } from "node:child_process";
+import { existsSync as existsSync39, mkdirSync as mkdirSync16, readFileSync as readFileSync48, renameSync as renameSync8, statSync as statSync31, unlinkSync as unlinkSync6, writeFileSync as writeFileSync20 } from "node:fs";
 import * as nodeModule5 from "node:module";
-import { basename as basename16, dirname as dirname12, isAbsolute as isAbsolute4, join as join21, relative as relative2, resolve as resolve12 } from "node:path";
+import { basename as basename17, dirname as dirname12, isAbsolute as isAbsolute4, join as join21, relative as relative2, resolve as resolve12 } from "node:path";
 import { fileURLToPath as fileURLToPath11 } from "node:url";
 var PLUGIN_ROOT = resolve12(dirname12(fileURLToPath11(import.meta.url)), "..", "..");
 var REFERENCES_DIR = join21(PLUGIN_ROOT, "skills", "storyboard", "references");
@@ -161840,7 +162200,7 @@ var CONTRACT_FILE = join21(REFERENCES_DIR, "structure-contract.js");
 var CHECK_SCENES_FILE = join21(REFERENCES_DIR, "check-scenes.js");
 var CHECK_SCENARIO_FILE = join21(REFERENCES_DIR, "check-scenario.js");
 var runtimeFile = fileURLToPath11(import.meta.url);
-var runtimeModuleSha256 = createHash37("sha256").update(readFileSync47(runtimeFile)).digest("hex");
+var runtimeModuleSha256 = createHash37("sha256").update(readFileSync48(runtimeFile)).digest("hex");
 var runtimeLoadedAt = (/* @__PURE__ */ new Date()).toISOString();
 var loadFromHere2 = nodeModule5.createRequire(import.meta.url);
 var contractCache;
@@ -162283,7 +162643,7 @@ var storyboardReadSchema = external_exports.object({
 function boardReadiness(win, boardDir) {
   let root = boardDir, channel;
   for (; ; ) {
-    if (basename16(root) === "episodes") channel = dirname12(root);
+    if (basename17(root) === "episodes") channel = dirname12(root);
     if (existsSync39(join21(root, ".social-flow/models.json")) || dirname12(root) === root) break;
     root = dirname12(root);
   }
@@ -162301,7 +162661,7 @@ function boardReadiness(win, boardDir) {
   const characters = Array.isArray(entries2) ? entries2 : Object.entries(entries2).map(([id5, c]) => ({ ...c, id: id5 }));
   const assets = characters.flatMap((c) => Object.entries(c.panels ?? {}).map(([slot2, name2]) => {
     const file3 = typeof name2 === "string" && name2.trim() ? resolve12(boardDir, name2) : null;
-    const present = !!file3 && existsSync39(file3) && statSync30(file3).isFile();
+    const present = !!file3 && existsSync39(file3) && statSync31(file3).isFile();
     let decoding = "not_verified";
     if (present) {
       try {
@@ -162588,7 +162948,7 @@ function readStoryboard(args) {
     modulePath: runtimeFile,
     loadedAt: runtimeLoadedAt,
     loadedModuleSha256: runtimeModuleSha256,
-    diskModuleSha256: createHash37("sha256").update(readFileSync47(runtimeFile)).digest("hex"),
+    diskModuleSha256: createHash37("sha256").update(readFileSync48(runtimeFile)).digest("hex"),
     features: ["sceneRenderFindings", "boundaryReview", "sceneCameraPlans", "sceneCameraRanges", "sceneVideoTiming", "videoTiming", "imageFraming", "editImpact", "scenarioContinuity", "guideCoverage"],
     referenceModules: "not_verified; module hashes exclude runtime-loaded skills and their require cache",
     note: "Loaded-module identity, not an install/update action. Compare with the intended build; reconnect after updating."
@@ -162626,7 +162986,7 @@ function readStoryboard(args) {
   result2.videoTiming = (win.SCENES || []).filter((shot) => shot.shot?.render?.mode === "generated_video").map((shot) => {
     if (shot.visual?.reuse) return { shotId: shot.id, status: "reused", note: "Inspect the existing clip; no new generation limit applies." };
     try {
-      if (basename16(file3) !== "scenes.js" || basename16(dirname12(file3)) !== "storyboard") throw new Error("Timing needs the episode storyboard/scenes.js");
+      if (basename17(file3) !== "scenes.js" || basename17(dirname12(file3)) !== "storyboard") throw new Error("Timing needs the episode storyboard/scenes.js");
       return readShotVideoTiming(dirname12(dirname12(file3)), String(shot.id));
     } catch (error2) {
       return { shotId: shot.id, status: "not_verified", reason: error2.message };
@@ -162914,18 +163274,18 @@ var storyboardApplySchema = external_exports.object({
 });
 function timingEpisode(file3) {
   const directory4 = dirname12(file3);
-  return basename16(directory4) === "storyboard" ? dirname12(directory4) : directory4;
+  return basename17(directory4) === "storyboard" ? dirname12(directory4) : directory4;
 }
 function scenesPath(target) {
   const abs = resolve12(target);
-  if (basename16(abs) === "scenes.js") return abs;
+  if (basename17(abs) === "scenes.js") return abs;
   return join21(abs, "scenes.js");
 }
 function readBoard(target, source3) {
   const file3 = scenesPath(target);
   if (!existsSync39(file3)) throw new Error(`no scenes.js at ${file3}`);
-  if (!statSync30(file3).isFile()) throw new Error(`${file3} is not a file`);
-  const src = source3 ?? readFileSync47(file3, "utf8");
+  if (!statSync31(file3).isFile()) throw new Error(`${file3} is not a file`);
+  const src = source3 ?? readFileSync48(file3, "utf8");
   const header = [];
   for (const line of src.split("\n")) {
     if (/^\s*\/\//.test(line)) header.push(line.trim());
@@ -163241,7 +163601,7 @@ function applyPatch(win, patch2, opts = {}) {
       throw new Error("cliche_record: window.CLICHES is written by story_cliche, which checks the episode type and the user's pick \u2014 storyboard_apply globals cannot change it");
     if (k === "STORY" && v && typeof v === "object" && "titlePlan" in v) {
       const plan2 = titlePlanSchema.parse(v.titlePlan);
-      const episodeSlug = basename16(dirname12(dirname12(scenesPath(patch2.path))));
+      const episodeSlug = basename17(dirname12(dirname12(scenesPath(patch2.path))));
       const numbered = /^ep(-l)?(\d+)(?:[-_]|$)/i.exec(episodeSlug);
       if (numbered?.[1]) plan2.episodePrefix ??= "EP-L";
       if (numbered && (Number(numbered[2]) !== plan2.episodeNumber || numbered[1] && plan2.episodePrefix !== "EP-L"))
@@ -163794,7 +164154,7 @@ function applyStoryboard(args, opts = {}) {
   const exists = existsSync39(file3);
   let header = [];
   let win = {};
-  const original = exists ? readFileSync47(file3, "utf8") : "";
+  const original = exists ? readFileSync48(file3, "utf8") : "";
   if (exists) ({ header, win } = readBoard(file3, original));
   else if (!args.set && !opts.outline) throw new Error(`no scenes.js at ${file3} \u2014 a new board is written with \`set\` (structure + shots)`);
   else if (!opts.outline && workflowEpisode(dirname12(file3))) throw new Error("story_order: a new episode board starts with story_sequence \u2192 story_scene \u2192 story_shot");
@@ -163825,7 +164185,7 @@ function applyStoryboard(args, opts = {}) {
   if (args.imagePromptDrafts && args.expectedSha256 !== originalHash) throw new Error("head_moved: image prompt drafts require the current expectedSha256");
   const episode = timingEpisode(file3);
   const editing = authoringGuard(episode, win);
-  const episodeBoard = basename16(dirname12(file3)) === "storyboard" && workflowEpisode(dirname12(file3));
+  const episodeBoard = basename17(dirname12(file3)) === "storyboard" && workflowEpisode(dirname12(file3));
   if (!exists && episodeBoard) {
     if (editing.status.nextTask === "story_stages")
       throw new Error("authoring_out_of_order: save the five story properties with story_write before starting an episode board");
@@ -163902,7 +164262,7 @@ function applyStoryboard(args, opts = {}) {
       throw new Error("scene_reference_continuity: write the opening composition, visible bridge, closing composition and story groups on videoDirection.referenceContinuity" + (scene.parts?.length ? " for part A on the scene and for each later part on parts[].videoDirection." : "."));
     if (scene.frames !== void 0 && !scene.frames.start && !members[0]?.timeline?.images?.some((image2) => image2.role === "start")) delete scene.videoOpeningSha256;
     else if (scene.frames?.start && scene.frames.start !== previous?.frames?.start && scene.videoDirection && (!scene.referenceSplitFrom || existsSync39(resolve12(dirname12(file3), scene.frames.start))))
-      scene.videoOpeningSha256 = createHash37("sha256").update(readFileSync47(resolve12(dirname12(file3), scene.frames.start))).digest("hex");
+      scene.videoOpeningSha256 = createHash37("sha256").update(readFileSync48(resolve12(dirname12(file3), scene.frames.start))).digest("hex");
     sceneCasting.sceneCast(scene, members);
     if (scene.speakers?.length || scene.speakerReferences?.length) {
       const { ids: ids2, voiceOnly } = castRegistry(file3, next);
@@ -163935,7 +164295,7 @@ function applyStoryboard(args, opts = {}) {
     for (const { id: id5, source: source3 } of cast) {
       if (!panelIds.includes(id5) || typeof source3 !== "string") continue;
       try {
-        const text6 = readFileSync47(resolve12(dirname12(file3), source3), "utf8");
+        const text6 = readFileSync48(resolve12(dirname12(file3), source3), "utf8");
         const heading = /^#\s+(.+?)\s*$/m.exec(text6)?.[1];
         identities.set(id5, { ...heading ? { name: heading } : {}, character: identityCatalog().identityCharacter(text6, { ready: false }) });
       } catch {
@@ -164047,7 +164407,7 @@ function applyStoryboard(args, opts = {}) {
   const tmp = `${file3}.${process.pid}.${Date.now()}.tmp`;
   try {
     if ((changesProps || audienceEdit || args.globals?.MUSIC) && exists) {
-      if (createHash37("sha256").update(readFileSync47(file3)).digest("hex") !== originalHash) throw new Error("head_moved");
+      if (createHash37("sha256").update(readFileSync48(file3)).digest("hex") !== originalHash) throw new Error("head_moved");
       const history = join21(dirname12(file3), changesProps ? ".prop-history" : audienceEdit ? ".audience-history" : ".music-history");
       mkdirSync16(history, { recursive: true });
       const backup = join21(history, originalHash + ".js");
@@ -164241,10 +164601,10 @@ function writeOutline(path55, sha2565, win, structure, shots, language, opening,
   const story = generic && !enrollingArchive ? void 0 : savedStory ?? {};
   const file3 = scenesPath(path55);
   const episode = story ? void 0 : workflowEpisode(dirname12(file3));
-  if (episode && !existsSync39(file3) && basename16(dirname12(episode)) === "episodes") {
+  if (episode && !existsSync39(file3) && basename17(dirname12(episode)) === "episodes") {
     const project2 = requireReadyProject(episode);
     if (dirname12(episode) !== project2.paths.episodes) throw new Error("project_setup_required: choose the project for this episode channel");
-    manageProject({ action: "episode", workspace: project2.workspace, topic: basename16(episode) });
+    manageProject({ action: "episode", workspace: project2.workspace, topic: basename17(episode) });
   }
   const handoff = episode ? episodeHandoff(episode) : void 0;
   const speech = language ?? handoff?.LANGUAGES?.speech;
@@ -164413,7 +164773,7 @@ function raiseShotVideo(args) {
   const { win, sha256: sha2565 } = readOutline(args.path);
   const { raiseToShotVideo } = loadFromHere2(join21(REFERENCES_DIR, "shot-video-raise.js"));
   const jobsFile = join21(timingEpisode(scenesPath(args.path)), ".work/video-routing/state.json");
-  const jobs = existsSync39(jobsFile) ? Object.keys(JSON.parse(readFileSync47(jobsFile, "utf8")).jobs ?? {}).length : 0;
+  const jobs = existsSync39(jobsFile) ? Object.keys(JSON.parse(readFileSync48(jobsFile, "utf8")).jobs ?? {}).length : 0;
   if (jobs) throw new Error("shot_video_raise_unsupported: this episode already has " + jobs + " video job" + (jobs > 1 ? "s" : "") + " planned per scene or part, and their attempts, approvals and selected takes are counted by those calls. Raise a board before its first take.");
   if (args.shotVideoVersion === 2 && win.SCENES?.some((c) => !["outro", "broll"].includes(c.type)))
     throw new Error("shot_video_raise_unsupported: preview existing shots and restage them before switching to version 2.");
@@ -164458,7 +164818,7 @@ function writeStoryScenes(args, requireSceneCast = false) {
     const anchors = scene.frames ?? existing?.frames ?? (scene.speakers !== void 0 ? {} : void 0);
     const opening = anchors?.start ?? first?.timeline?.images?.find((image2) => image2.role === "start")?.path ?? (anchors === void 0 ? first?.visual?.frames?.start : void 0);
     const frame2 = (scene.videoDirection || scene.frames !== void 0 && existing?.videoDirection) && opening ? resolve12(dirname12(scenesPath(args.path)), opening) : void 0;
-    const pin = frame2 ? { videoOpeningSha256: createHash37("sha256").update(readFileSync47(frame2)).digest("hex") } : {};
+    const pin = frame2 ? { videoOpeningSha256: createHash37("sha256").update(readFileSync48(frame2)).digest("hex") } : {};
     const revised = { ...existing, ...scene, timeCue: scene.timeCue === null ? void 0 : scene.timeCue ?? existing?.timeCue, ...scene.videoDirection && existing?.videoDirection?.promptDrafts ? { videoDirection: { ...scene.videoDirection, promptDrafts: existing.videoDirection.promptDrafts } } : {}, ...scene.directionDefaults ? { directionDefaults: { ...existing?.directionDefaults, ...scene.directionDefaults } } : {}, ...anchors ? { frames: anchors } : {}, ...pin };
     if (anchors !== void 0 && !opening) delete revised.videoOpeningSha256;
     if (parts === null) delete revised.parts;
@@ -164937,7 +165297,7 @@ function clicheStamp(production) {
 }
 function clicheReading(win, boardDir) {
   const episodes = dirname12(dirname12(boardDir));
-  return cliches().reading(win, { earlier: basename16(episodes) === "episodes" ? cliches().earlierUses(episodes, boardDir) : [] });
+  return cliches().reading(win, { earlier: basename17(episodes) === "episodes" ? cliches().earlierUses(episodes, boardDir) : [] });
 }
 var INVISIBLE = /[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\u115f\u1160\u3164\uffa0\u2800]|(?![\u200c\u200d])\p{Cf}/u;
 var clicheText = (max) => nonEmpty2.max(max).refine((text6) => !INVISIBLE.test(text6) && /[\p{L}\p{N}\p{P}\p{S}]/u.test(text6), { message: "plain text that shows: no control or invisible characters" });
@@ -165093,7 +165453,7 @@ var SHEET_VIEWS = ["face", "front", "back"];
 function missingPanels(folder) {
   let panels = {};
   try {
-    panels = JSON.parse(readFileSync47(join21(folder, "panels.json"), "utf8")).panels ?? {};
+    panels = JSON.parse(readFileSync48(join21(folder, "panels.json"), "utf8")).panels ?? {};
   } catch {
     return SHEET_VIEWS;
   }
@@ -165107,7 +165467,7 @@ function readCast(storyboardDir) {
   if (!existsSync39(file3)) return [];
   let list2;
   try {
-    list2 = JSON.parse(readFileSync47(file3, "utf8")).characters;
+    list2 = JSON.parse(readFileSync48(file3, "utf8")).characters;
   } catch {
     list2 = void 0;
   }
@@ -165121,7 +165481,7 @@ function checkCast(storyboardDir, cast) {
   for (const { id: id5, source: source3, voiceOnly } of cast) {
     const identity = typeof source3 === "string" && source3 ? resolve12(storyboardDir, source3) : "";
     const folder = dirname12(identity);
-    if (!identity || basename16(identity) !== "identity.md" || basename16(folder) !== id5 || basename16(dirname12(folder)) !== "characters" || basename16(dirname12(dirname12(folder))) !== "assets" || !existsSync39(identity)) {
+    if (!identity || basename17(identity) !== "identity.md" || basename17(folder) !== id5 || basename17(dirname12(folder)) !== "characters" || basename17(dirname12(dirname12(folder))) !== "assets" || !existsSync39(identity)) {
       problems.push(`cast_source_missing: ${id5} needs source pointing at an existing assets/characters/${id5}/identity.md (character_manage)`);
       continue;
     }
@@ -165715,7 +166075,7 @@ function packImageReferences(boardDir, files3, columns) {
   const stamp = createHash37("sha256").update(JSON.stringify({
     columns,
     size: REFERENCE_TILE_SIZE,
-    files: files3.map((file3) => createHash37("sha256").update(readFileSync47(file3)).digest("hex"))
+    files: files3.map((file3) => createHash37("sha256").update(readFileSync48(file3)).digest("hex"))
   })).digest("hex");
   const packed = join21(boardDir, "images", "inputs", `reference-sheet-${stamp}.png`);
   if (existsSync39(packed)) return packed;
@@ -165727,7 +166087,7 @@ function packImageReferences(boardDir, files3, columns) {
   const layout = files3.map((_, i2) => `${i2 % columns * size2}_${Math.floor(i2 / columns) * size2}`).join("|");
   const filter = [...tiles, `${stack}xstack=inputs=${files3.length}:layout=${layout}:fill=black`].join(";");
   try {
-    execFileSync28("ffmpeg", [
+    execFileSync29("ffmpeg", [
       "-v",
       "error",
       "-filter_complex_threads",
@@ -165775,7 +166135,7 @@ function characterFolderFromBoard(boardDir, id5) {
   try {
     const castFile = join21(boardDir, "cast.json");
     if (existsSync39(castFile)) {
-      const castDoc = JSON.parse(readFileSync47(castFile, "utf8")).characters;
+      const castDoc = JSON.parse(readFileSync48(castFile, "utf8")).characters;
       const list2 = Array.isArray(castDoc) ? castDoc : Object.entries(castDoc ?? {}).map(([k, v]) => ({ ...v, id: k }));
       const entry3 = list2.find((c) => c?.id === id5);
       if (typeof entry3?.source === "string" && entry3.source.endsWith("identity.md")) {
@@ -165796,7 +166156,7 @@ function characterFolderFromBoard(boardDir, id5) {
   } catch {
   }
   const episodeDir = dirname12(boardDir);
-  if (basename16(dirname12(episodeDir)) === "episodes") {
+  if (basename17(dirname12(episodeDir)) === "episodes") {
     const candidate2 = join21(dirname12(dirname12(episodeDir)), "assets", "characters", id5);
     if (existsSync39(candidate2)) return candidate2;
   }
@@ -165889,7 +166249,7 @@ function continuityPictures(win, shot, boardDir, guideFrame, matchShot) {
     if (!card.id || !row?.path || !row.sha256 || !row.basis || row.basis !== guideImageBasis(card, row, win)) return;
     if (index === 0 && (row.path !== card.referenceImage || openingImageStale(win, card, row.path))) return;
     const file3 = resolve12(boardDir, row.path);
-    if (!withinDirectory(canonicalPath(boardDir), canonicalPath(file3)) || !statSync30(file3, { throwIfNoEntry: false })?.isFile()) return;
+    if (!withinDirectory(canonicalPath(boardDir), canonicalPath(file3)) || !statSync31(file3, { throwIfNoEntry: false })?.isFile()) return;
     try {
       if (readImageMetadata(file3).sha256 !== row.sha256) return;
     } catch {
@@ -165985,7 +166345,7 @@ function shotImageSourceBasis(path55, id5, request2, win = readOutline(path55).w
       const target = guideFrames[request2.guideFrame - 1];
       source3 = { ...shot, visual: { ...visual, guideFrames: target ? [target] : [] } };
       const file3 = target?.path && resolve12(boardDir, target.path);
-      if (file3 && statSync30(file3, { throwIfNoEntry: false })?.isFile()) priorGuideImage = createHash37("sha256").update(readFileSync47(file3)).digest("hex");
+      if (file3 && statSync31(file3, { throwIfNoEntry: false })?.isFile()) priorGuideImage = createHash37("sha256").update(readFileSync48(file3)).digest("hex");
     }
   }
   if (source3.moments) source3 = { ...source3, moments: shotComposition().performanceMoments(source3) };
@@ -166100,7 +166460,7 @@ function shotImageRequest(args) {
   }
   const evidence = requireAssets(win, dirname12(scenesPath(args.path)), [args.id]);
   const sourceBasis = shotImageSourceBasis(args.path, args.id, request2, win);
-  return { ...request2, sourceBasis, ...handoff.tracked ? { boardRevision: handoff.boardRevision } : {}, inputHashes: Object.fromEntries([.../* @__PURE__ */ new Set([...Object.keys(evidence), ...request2.inputs, ...request2.originalInputs ?? []])].map((file3) => [file3, createHash37("sha256").update(readFileSync47(file3)).digest("hex")])) };
+  return { ...request2, sourceBasis, ...handoff.tracked ? { boardRevision: handoff.boardRevision } : {}, inputHashes: Object.fromEntries([.../* @__PURE__ */ new Set([...Object.keys(evidence), ...request2.inputs, ...request2.originalInputs ?? []])].map((file3) => [file3, createHash37("sha256").update(readFileSync48(file3)).digest("hex")])) };
 }
 function buildShotImageRequest(args, win) {
   const shots = win.SCENES ?? [];
@@ -166191,7 +166551,7 @@ function buildShotImageRequest(args, win) {
       mkdirSync16(dirname12(prepared), { recursive: true });
       const temporary = prepared + "." + randomUUID16() + ".png";
       try {
-        execFileSync28("ffmpeg", ["-v", "error", "-y", "-i", input2, "-vf", `crop=${crop.width}:${crop.height}:${crop.x}:${crop.y}:exact=1,scale=${editWidth}:${editHeight}:flags=lanczos`, "-frames:v", "1", temporary], { timeout: 3e4, stdio: "pipe" });
+        execFileSync29("ffmpeg", ["-v", "error", "-y", "-i", input2, "-vf", `crop=${crop.width}:${crop.height}:${crop.x}:${crop.y}:exact=1,scale=${editWidth}:${editHeight}:flags=lanczos`, "-frames:v", "1", temporary], { timeout: 3e4, stdio: "pipe" });
         renameSync8(temporary, prepared);
       } finally {
         if (existsSync39(temporary)) unlinkSync6(temporary);
@@ -166212,7 +166572,7 @@ function buildShotImageRequest(args, win) {
     const proportionBaselines = [];
     if (args.fixProportion) {
       const visible2 = [...cast, ...bystandersOf(shot)];
-      const channelRoot = basename16(dirname12(episode)) === "episodes" ? dirname12(dirname12(episode)) : void 0;
+      const channelRoot = basename17(dirname12(episode)) === "episodes" ? dirname12(dirname12(episode)) : void 0;
       const priorReview = readProportionReview(episode, metadata.sha256) ?? (channelRoot ? readProportionReview(channelRoot, metadata.sha256) : null);
       const targets = args.proportionCharacters ?? priorReview?.characters.filter((c) => c.status === "fail" || c.status === "manual_review" && priorReview.manualResolution?.decision === "reject").map((c) => c.characterId).filter((id5) => visible2.includes(id5)) ?? [];
       const chosen = targets.length ? targets : visible2;
@@ -166640,7 +167000,7 @@ function completeShotImage(args) {
     throw new Error("shot_image_completion_scope: complete uses the saved request; omit generation options");
   const file3 = join21(dirname12(scenesPath(args.path)), "images", `${args.requestId}.pending.json`);
   if (!existsSync39(file3)) throw new Error("shot_image_request_missing: no saved host handoff");
-  const pending2 = JSON.parse(readFileSync47(file3, "utf8"));
+  const pending2 = JSON.parse(readFileSync48(file3, "utf8"));
   if (pending2.completed) throw new Error("shot_image_already_completed: this handoff was already adopted");
   if (pending2.request.guideFrame !== args.guideFrame || args.role && pending2.request.sceneImageRole !== args.role || pending2.path !== scenesPath(args.path) || pending2.id !== args.id || pending2.frame !== args.frame || pending2.request.requestId !== args.requestId || pending2.request.file !== join21(dirname12(file3), `${args.requestId}.png`))
     throw new Error("shot_image_request_mismatch: the handoff belongs to another frame");
@@ -166674,7 +167034,7 @@ function guideCheck(boardDir, file3, frame2, id5) {
       metric: r5.metric,
       overlay,
       guideSha256: start.sha256,
-      imageSha256: createHash37("sha256").update(readFileSync47(file3)).digest("hex")
+      imageSha256: createHash37("sha256").update(readFileSync48(file3)).digest("hex")
     };
     const findings = [];
     if (r5.score !== null && r5.score < r5.warnBelow) findings.push({
@@ -166693,7 +167053,7 @@ function verifyShotImageInputs(path55, id5, request2, win = readOutline(path55).
   if (request2.sourceBasis && request2.sourceBasis !== shotImageSourceBasis(path55, id5, request2, win))
     throw new Error("shot_image_request_stale: the shot or asset plan changed after generation was requested; keep the output and plan a new request");
   for (const [file3, hash12] of Object.entries(request2.inputHashes ?? {})) {
-    if (!existsSync39(file3) || createHash37("sha256").update(readFileSync47(file3)).digest("hex") !== hash12)
+    if (!existsSync39(file3) || createHash37("sha256").update(readFileSync48(file3)).digest("hex") !== hash12)
       throw new Error("shot_image_input_changed: a reference changed after generation was requested");
   }
   const card = (win.SCENES ?? []).find((c) => c.id === id5);
@@ -166721,7 +167081,7 @@ function recordShotImage(args, request2) {
   const frames2 = { ...visual.frames, [args.frame]: rel };
   const notes = [...request2.warnings];
   if (request2.proportionBaselines?.length) {
-    const channelRoot = basename16(dirname12(request2.episode)) === "episodes" ? dirname12(dirname12(request2.episode)) : void 0;
+    const channelRoot = basename17(dirname12(request2.episode)) === "episodes" ? dirname12(dirname12(request2.episode)) : void 0;
     const existingReview = readProportionReview(request2.episode, output3.sha256) ?? (channelRoot ? readProportionReview(channelRoot, output3.sha256) : null);
     if (!existingReview?.promotionAllowed) {
       notes.push({
@@ -166803,7 +167163,7 @@ function recordShotImage(args, request2) {
       const opening = request2.sceneImageRole === "scene_start";
       const sharedOpening = opening && !!owner.frames?.start && shots[index].referenceImage === owner.frames.start;
       owner.frames = { ...owner.frames, [opening ? "start" : "end"]: rel };
-      if (opening && owner.videoDirection) owner.videoOpeningSha256 = createHash37("sha256").update(readFileSync47(request2.file)).digest("hex");
+      if (opening && owner.videoDirection) owner.videoOpeningSha256 = createHash37("sha256").update(readFileSync48(request2.file)).digest("hex");
       if (opening && (sharedOpening || request2.location || request2.bystanders))
         shots[index] = {
           ...shots[index],
@@ -166942,7 +167302,7 @@ function writeShotPrompt(args) {
   const prior = visual.video ?? {};
   const start = contract2().shotImage(win, shot);
   if ((args.openingPositions || speakerBindings.length) && !start) throw new Error("video_speaker_binding_required: inspect the shot opening before binding speaker positions");
-  const hash12 = (args.openingPositions || speakerBindings.length) && start ? createHash37("sha256").update(readFileSync47(resolve12(dirname12(scenesPath(args.path)), start))).digest("hex") : void 0;
+  const hash12 = (args.openingPositions || speakerBindings.length) && start ? createHash37("sha256").update(readFileSync48(resolve12(dirname12(scenesPath(args.path)), start))).digest("hex") : void 0;
   const video2 = { ...prior };
   if (args.openingPositions) Object.assign(video2, { openingPositions: args.openingPositions, openingImageSha256: hash12 });
   if (args.speakerBindings) Object.assign(video2, { speakerBindings, speakerBindingImageSha256: hash12 });
@@ -167014,7 +167374,7 @@ function checkScenario(args, checkFile = CHECK_SCENARIO_FILE) {
   if ("pacingTiming" in args) {
     const scenes = join21(dirname12(args.path), "scenes.js");
     const board = existsSync39(scenes) ? readBoard(scenes).win : void 0;
-    const source3 = readFileSync47(args.path, "utf8");
+    const source3 = readFileSync48(args.path, "utf8");
     const pacing = loadFromHere2(join21(REFERENCES_DIR, "story-pacing.js")).pacingReport(
       source3,
       { dir: dirname12(args.path), board: board?.SCENES?.length ? board : void 0, measurement: args.pacingTiming, reading: args.pacingTiming.pacingRead }
@@ -167038,7 +167398,7 @@ function checkScenario(args, checkFile = CHECK_SCENARIO_FILE) {
   const flags = prefix ? ["--text", "--through=" + args.throughEvent] : ["--json", ...args.authoring ? ["--authoring"] : []];
   let raw = "";
   try {
-    raw = execFileSync28(process.execPath, [checkFile, args.path, ...flags], {
+    raw = execFileSync29(process.execPath, [checkFile, args.path, ...flags], {
       encoding: "utf8",
       timeout: 6e4,
       stdio: ["ignore", "pipe", "pipe"]
@@ -167083,7 +167443,7 @@ function checkStoryboard(args) {
   if (args.draft) argv.push("--draft");
   let raw = "";
   try {
-    raw = execFileSync28(process.execPath, argv, { encoding: "utf8", timeout: 6e4, maxBuffer: 16 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+    raw = execFileSync29(process.execPath, argv, { encoding: "utf8", timeout: 6e4, maxBuffer: 16 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
   } catch (e2) {
     const err4 = e2;
     raw = err4.stdout || "";
@@ -167524,7 +167884,7 @@ function directoryFor(target, allowCameraReviewCopy = false) {
 }
 function bytesAt(file3) {
   try {
-    return readFileSync49(file3);
+    return readFileSync50(file3);
   } catch (error2) {
     if (error2.code === "ENOENT") return null;
     throw error2;
@@ -172949,7 +173309,7 @@ import path42 from "node:path";
 import os4 from "node:os";
 import { fileURLToPath as fileURLToPath12 } from "node:url";
 import { createHash as createHash44 } from "node:crypto";
-import { execFileSync as execFileSync29, spawn as spawn2 } from "node:child_process";
+import { execFileSync as execFileSync30, spawn as spawn2 } from "node:child_process";
 var home = () => path42.join(os4.homedir(), ".local/share/social-flow/upscale-tools");
 var worker = fileURLToPath12(new URL("./video-upscale-worker.py", import.meta.url));
 var runtime2 = {
@@ -172994,7 +173354,7 @@ function alive(pid) {
 }
 function upscaleCatalog(args = {}) {
   const parsed = catalogSchema.parse(args);
-  return JSON.parse(execFileSync29(python(parsed), [worker, "--catalog", parsed.modelsDirectory ?? path42.join(home(), "models")], { encoding: "utf8", timeout: 3e4 }));
+  return JSON.parse(execFileSync30(python(parsed), [worker, "--catalog", parsed.modelsDirectory ?? path42.join(home(), "models")], { encoding: "utf8", timeout: 3e4 }));
 }
 function upscaleStatus(jobDirectory) {
   const dir = fs26.realpathSync(jobDirectory);
@@ -173025,7 +173385,7 @@ function startUpscale(args) {
   const sources2 = parsed.sources.map((source3) => fs26.realpathSync(source3));
   if (new Set(sources2).size !== sources2.length) throw new Error("Duplicate source paths");
   const request2 = { ...parsed, sources: sources2, outputDirectory, pythonPath: python(parsed), modelsDirectory: path42.resolve(parsed.modelsDirectory ?? path42.join(home(), "models")) };
-  const prepared = JSON.parse(execFileSync29(request2.pythonPath, [worker, "--prepare"], { input: JSON.stringify(request2), encoding: "utf8", timeout: 12e4, maxBuffer: 16 * 1024 * 1024 }));
+  const prepared = JSON.parse(execFileSync30(request2.pythonPath, [worker, "--prepare"], { input: JSON.stringify(request2), encoding: "utf8", timeout: 12e4, maxBuffer: 16 * 1024 * 1024 }));
   const fingerprint = createHash44("sha256").update(JSON.stringify(prepared)).digest("hex");
   const dir = path42.join(outputDirectory, `job-${fingerprint.slice(0, 24)}`);
   try {
@@ -173097,7 +173457,7 @@ import { createRequire as createRequire35 } from "node:module";
 // src/flow-prepare.ts
 import { createHash as createHash45 } from "node:crypto";
 import { createRequire as createRequire34 } from "node:module";
-import { basename as basename17, isAbsolute as isAbsolute8, join as join27 } from "node:path";
+import { basename as basename18, isAbsolute as isAbsolute8, join as join27 } from "node:path";
 var load23 = createRequire34(import.meta.url);
 var inspect = external_exports.object({
   action: external_exports.literal("inspect"),
@@ -173468,7 +173828,7 @@ function prepareFlow(args, localBlocking = false, legacy = false, replayTiming =
   return {
     engine: "google-flow",
     action: "inspect",
-    channel: basename17(files3.channel),
+    channel: basename18(files3.channel),
     boardSha256,
     executable: false,
     videoSubmitted: false,
@@ -175168,7 +175528,7 @@ var stagingSchema = external_exports.object({
 }).strict();
 
 // src/character-manage.ts
-import { existsSync as existsSync45, mkdirSync as mkdirSync20, readFileSync as readFileSync53, writeFileSync as writeFileSync25 } from "node:fs";
+import { existsSync as existsSync45, mkdirSync as mkdirSync20, readFileSync as readFileSync54, writeFileSync as writeFileSync25 } from "node:fs";
 import { createRequire as createRequire36 } from "node:module";
 import path44 from "node:path";
 var load24 = createRequire36(import.meta.url);
@@ -175209,7 +175569,7 @@ function manageCharacter(raw) {
 \`\`\`json
 {}
 \`\`\`
-` : readFileSync53(file3, "utf8");
+` : readFileSync54(file3, "utf8");
   const blocks = [...source3.matchAll(JSON_BLOCK)].filter((m2) => {
     try {
       return created || Object.hasOwn(JSON.parse(m2[1]), "character");
@@ -176103,7 +176463,7 @@ async function generateGemini38Speech(request2) {
 var import_tts_speed_policy = __toESM(require_tts_speed_policy(), 1);
 import { execFile as execFile9 } from "node:child_process";
 import { createHash as createHash48, randomUUID as randomUUID22 } from "node:crypto";
-import { closeSync as closeSync10, existsSync as existsSync47, mkdirSync as mkdirSync21, openSync as openSync10, readFileSync as readFileSync55, renameSync as renameSync11, rmSync as rmSync30, writeFileSync as writeFileSync28 } from "node:fs";
+import { closeSync as closeSync10, existsSync as existsSync47, mkdirSync as mkdirSync21, openSync as openSync10, readFileSync as readFileSync56, renameSync as renameSync11, rmSync as rmSync30, writeFileSync as writeFileSync28 } from "node:fs";
 import path46 from "node:path";
 import { promisify as promisify6 } from "node:util";
 
@@ -177107,7 +177467,7 @@ async function applySentenceSpacing(output3, request2, align) {
   try {
     if (existsSync47(alignmentPath)) {
       try {
-        if (JSON.parse(readFileSync55(alignmentPath, "utf8")).engine === "asr-aligner") rmSync30(alignmentPath, { force: true });
+        if (JSON.parse(readFileSync56(alignmentPath, "utf8")).engine === "asr-aligner") rmSync30(alignmentPath, { force: true });
       } catch {
         rmSync30(alignmentPath, { force: true });
       }
@@ -177118,11 +177478,11 @@ async function applySentenceSpacing(output3, request2, align) {
       if (aligned.matched < aligned.letters * 0.8) throw new Error(`aligner matched ${aligned.matched}/${aligned.letters} script letters; transcript "${aligned.transcript.slice(0, 60)}"`);
       writeFileSync28(alignmentPath, JSON.stringify({ engine: "asr-aligner", generator: request2.generator, text: request2.expectedText, transcript: aligned.transcript, matched: aligned.matched, letters: aligned.letters, alignment: aligned.alignment }, null, 2));
     }
-    const sidecar = JSON.parse(readFileSync55(alignmentPath, "utf8"));
+    const sidecar = JSON.parse(readFileSync56(alignmentPath, "utf8"));
     const alignment = sidecar.alignment;
     if (!alignment?.characters?.length) return { skipped: "alignment sidecar carries no characters" };
     const segments = request2.segments ?? splitSentences(alignment.characters.join(""));
-    const result2 = respace(readFileSync55(output3), alignment, segments, { pause: request2.sentencePause, playbackSpeed: request2.playbackSpeed });
+    const result2 = respace(readFileSync56(output3), alignment, segments, { pause: request2.sentencePause, playbackSpeed: request2.playbackSpeed });
     writeFileSync28(output3, result2.wav);
     const meta = { policy: SPACING_POLICY, source: sidecar.engine === "asr-aligner" ? "asr-aligner" : "vendor", pause: request2.sentencePause, playbackSpeed: request2.playbackSpeed, lead: result2.lead, gaps: result2.gaps, inserted: result2.inserted, boundaries: result2.boundaries, duration: result2.duration, segmentsFrom: request2.segments ? "request" : "sentence-final punctuation" };
     writeFileSync28(alignmentPath, JSON.stringify({ ...sidecar, alignment: result2.alignment, vendor_alignment: sidecar.vendor_alignment ?? sidecar.alignment, respaced: meta }, null, 2));
@@ -177198,7 +177558,7 @@ async function generateCheckedSpeech(input2, dependencies) {
   }
   try {
     if (existsSync47(proofFile)) {
-      const old = JSON.parse(readFileSync55(proofFile, "utf8"));
+      const old = JSON.parse(readFileSync56(proofFile, "utf8"));
       if (Object.entries(base3).every(([key, value2]) => key === "model" || key === "voiceSettings" && old[key] === void 0 || JSON.stringify(old[key]) === JSON.stringify(value2))) {
         if (!Array.isArray(old.attempts) || old.attempts.length > 3) throw new Error("Invalid attempt history");
         attempts.push(...old.attempts.map((take) => ({ ...take, model: take.model ?? old.model })));
@@ -177208,12 +177568,12 @@ async function generateCheckedSpeech(input2, dependencies) {
         const transcriptSatisfied = transcriptRecorded && (!request2.transcriptCheck || storedTranscript !== null);
         if (last?.duplicateOf) return save3("fail", { error: "Identical rejected audio already stopped this request; correct the episode pronunciation or delivery plan" });
         if (request2.rejectTake) {
-          if (!last || last.audioSha256 !== request2.rejectTake.audioSha256 || !existsSync47(output3) || sha2563(readFileSync55(output3)) !== request2.rejectTake.audioSha256) throw new Error("The rejected take is not the current audio; inspect the current file before requesting another retake");
+          if (!last || last.audioSha256 !== request2.rejectTake.audioSha256 || !existsSync47(output3) || sha2563(readFileSync56(output3)) !== request2.rejectTake.audioSha256) throw new Error("The rejected take is not the current audio; inspect the current file before requesting another retake");
           last.authorRejection = request2.rejectTake.reason;
           last.pending = false;
           last.failures = [...Array.isArray(last.failures) ? last.failures : [], "Rejected during final listening: " + request2.rejectTake.reason];
         }
-        if (!request2.rejectTake && old.model === REVIEW_MODEL && old.status === "pass" && last?.pending === false && Array.isArray(last.failures) && !last.failures.length && transcriptSatisfied && existsSync47(output3) && old.audioSha256 === sha2563(readFileSync55(output3)) && last.audioSha256 === old.audioSha256 && !signalFailures(last.signal, request2.expectedText).length && !reviewFailures(request2.expectedText, storedTranscript, reviewSchema.parse(last.review), last.signal.duration).length) {
+        if (!request2.rejectTake && old.model === REVIEW_MODEL && old.status === "pass" && last?.pending === false && Array.isArray(last.failures) && !last.failures.length && transcriptSatisfied && existsSync47(output3) && old.audioSha256 === sha2563(readFileSync56(output3)) && last.audioSha256 === old.audioSha256 && !signalFailures(last.signal, request2.expectedText).length && !reviewFailures(request2.expectedText, storedTranscript, reviewSchema.parse(last.review), last.signal.duration).length) {
           if (old.voiceSettings === void 0) save3("pass", { audioSha256: old.audioSha256 });
           const lastSpacing = last.spacing;
           return {
@@ -177226,7 +177586,7 @@ async function generateCheckedSpeech(input2, dependencies) {
             spacing: !prepared.spacing ? "not applicable" : lastSpacing?.skipped ? "skipped: " + String(lastSpacing.skipped) : "applied"
           };
         }
-        if (!request2.rejectTake && (old.model !== REVIEW_MODEL || !transcriptSatisfied) && old.status === "pass" && last && existsSync47(output3) && last.audioSha256 === sha2563(readFileSync55(output3))) {
+        if (!request2.rejectTake && (old.model !== REVIEW_MODEL || !transcriptSatisfied) && old.status === "pass" && last && existsSync47(output3) && last.audioSha256 === sha2563(readFileSync56(output3))) {
           last.previousReviews = [
             ...Array.isArray(last.previousReviews) ? last.previousReviews : [],
             { model: last.model, transcript: last.transcript, review: last.review, failures: last.failures, signal: last.signal, cer: last.cer, transcriptCheck: last.transcriptCheck ?? null }
@@ -177241,7 +177601,7 @@ async function generateCheckedSpeech(input2, dependencies) {
     await deps.preflight();
     while (true) {
       let take = attempts.at(-1);
-      const resumeReview = take?.pending === true && typeof take.audioSha256 === "string" && existsSync47(output3) && take.audioSha256 === sha2563(readFileSync55(output3));
+      const resumeReview = take?.pending === true && typeof take.audioSha256 === "string" && existsSync47(output3) && take.audioSha256 === sha2563(readFileSync56(output3));
       if (!resumeReview) {
         if (attempts.length >= request2.maxAttempts) break;
         const attempt = attempts.length + 1;
@@ -177274,7 +177634,7 @@ async function generateCheckedSpeech(input2, dependencies) {
           rmSync30(sentencesPathFor(output3), { force: true });
           take.spacing = { skipped: "engine has no alignment" };
         }
-        take.audioSha256 = sha2563(readFileSync55(output3));
+        take.audioSha256 = sha2563(readFileSync56(output3));
         save3("unverified");
         const duplicate = attempts.slice(0, -1).find((a) => a.audioSha256 === take.audioSha256 && a.pending === false && Array.isArray(a.failures) && a.failures.length);
         if (duplicate) {
@@ -177291,7 +177651,7 @@ async function generateCheckedSpeech(input2, dependencies) {
         listened.review = reviewSchema.parse(listened.review);
         failures = reviewFailures(request2.expectedText, listened.transcript, listened.review, signal.duration);
       }
-      if (audioSha256 !== sha2563(readFileSync55(output3))) throw new Error("Audio changed during review");
+      if (audioSha256 !== sha2563(readFileSync56(output3))) throw new Error("Audio changed during review");
       Object.assign(take, {
         pending: false,
         audioSha256,
@@ -177317,9 +177677,9 @@ async function generateCheckedSpeech(input2, dependencies) {
 
 // src/qwen3-asr-client.ts
 import { execFile as execFile10 } from "node:child_process";
-import { existsSync as existsSync48, mkdirSync as mkdirSync22, mkdtempSync as mkdtempSync9, readFileSync as readFileSync56, renameSync as renameSync12, rmSync as rmSync31 } from "node:fs";
+import { existsSync as existsSync48, mkdirSync as mkdirSync22, mkdtempSync as mkdtempSync9, readFileSync as readFileSync57, renameSync as renameSync12, rmSync as rmSync31 } from "node:fs";
 import { homedir as homedir6 } from "node:os";
-import { basename as basename20, extname as extname14, join as join30 } from "node:path";
+import { basename as basename21, extname as extname14, join as join30 } from "node:path";
 var QWEN3_ASR_MODELS = ["Qwen/Qwen3-ASR-1.7B", "Qwen/Qwen3-ASR-0.6B"];
 var DEFAULT_QWEN3_ASR_MODEL = "Qwen/Qwen3-ASR-1.7B";
 var QWEN3_ASR_LANGUAGES = [
@@ -177544,14 +177904,14 @@ ${tail}` : ""}`));
     console.error(`[Qwen3-ASR] Error: ${message.split("\n")[0]}`);
     return { success: false, error: message };
   }
-  const cliJsonPath = join30(scratchDir, `${basename20(request2.audioPath, extname14(request2.audioPath))}.json`);
+  const cliJsonPath = join30(scratchDir, `${basename21(request2.audioPath, extname14(request2.audioPath))}.json`);
   if (!existsSync48(cliJsonPath)) {
     rmSync31(scratchDir, { recursive: true, force: true });
     return { success: false, error: `mlx-qwen3-asr exited without producing JSON (looked for ${cliJsonPath})` };
   }
   let parsed;
   try {
-    parsed = parseCliJson(readFileSync56(cliJsonPath, "utf8"));
+    parsed = parseCliJson(readFileSync57(cliJsonPath, "utf8"));
   } catch (error2) {
     rmSync31(scratchDir, { recursive: true, force: true });
     const message = error2 instanceof Error ? error2.message : String(error2);
@@ -177576,7 +177936,7 @@ ${tail}` : ""}`));
 
 // src/blender-bridge.ts
 import { execFile as execFile11 } from "node:child_process";
-import { existsSync as existsSync49, mkdtempSync as mkdtempSync10, readFileSync as readFileSync57, rmSync as rmSync32, writeFileSync as writeFileSync29 } from "node:fs";
+import { existsSync as existsSync49, mkdtempSync as mkdtempSync10, readFileSync as readFileSync58, rmSync as rmSync32, writeFileSync as writeFileSync29 } from "node:fs";
 import { tmpdir as tmpdir9 } from "node:os";
 import { dirname as dirname17, extname as extname15, join as join31, resolve as resolve15 } from "node:path";
 var BLENDER_PROXY_KINDS = ["person", "dog", "car", "box", "cylinder", "sphere"];
@@ -177903,7 +178263,7 @@ ${stderr}`.split("\n").filter((l) => l.trim().length > 0);
       );
     });
     if (existsSync49(resultPath)) {
-      const raw = JSON.parse(readFileSync57(resultPath, "utf-8"));
+      const raw = JSON.parse(readFileSync58(resultPath, "utf-8"));
       if (raw.ok) return { success: true, result: raw.result };
       return { success: false, error: `${raw.error ?? "Blender reported an error"}${raw.trace ? `
 ${raw.trace}` : ""}` };
@@ -179411,7 +179771,7 @@ main()
 `;
 
 // src/tts-routing.ts
-import { readFileSync as readFileSync58 } from "node:fs";
+import { readFileSync as readFileSync59 } from "node:fs";
 import { isAbsolute as isAbsolute10, join as join32 } from "node:path";
 import { createHash as createHash49 } from "node:crypto";
 var requestId2 = external_exports.string().regex(/^[A-Za-z0-9_-]{1,100}$/).describe("Stable take ID within the output directory, e.g. intro-line-r1.");
@@ -179518,7 +179878,7 @@ function pinConditioning(prepared) {
     for (const [audio, digest8] of [["referenceAudio", "referenceSha256"], ["continuationAudio", "continuationSha256"]]) {
       const file3 = args[audio];
       if (typeof file3 !== "string") continue;
-      const sha6 = createHash49("sha256").update(readFileSync58(file3)).digest("hex");
+      const sha6 = createHash49("sha256").update(readFileSync59(file3)).digest("hex");
       if (args[digest8] !== void 0 && args[digest8] !== sha6)
         throw new Error("Speech conditioning audio changed: " + audio);
       args[digest8] = sha6;
@@ -179542,7 +179902,7 @@ function planSpeech(args) {
 }
 async function executeSpeechPlan(args) {
   const { directory: directory4, planId } = speechExecuteSchema.parse(args);
-  const plan2 = JSON.parse(readFileSync58(stateFile2(directory4, ".speech-plans", planId), "utf8"));
+  const plan2 = JSON.parse(readFileSync59(stateFile2(directory4, ".speech-plans", planId), "utf8"));
   if (routingHash(plan2) !== planId || plan2.directory !== canonicalPath(directory4))
     throw new Error("Speech plan content or directory has changed");
   const { baseUrl, ...request2 } = plan2;
@@ -179556,7 +179916,7 @@ function speechStatus(args) {
   const receiptPath2 = stateFile2(directory4, ".speech-runs", requestId3);
   let source3;
   try {
-    source3 = readFileSync58(receiptPath2, "utf8");
+    source3 = readFileSync59(receiptPath2, "utf8");
   } catch (error2) {
     if (error2.code === "ENOENT") return { requestId: requestId3, status: "not_found" };
     throw error2;
@@ -185423,7 +185783,7 @@ import { createHash as createHash50 } from "node:crypto";
 import * as fs30 from "node:fs";
 import path48 from "node:path";
 import os5 from "node:os";
-import { execFileSync as execFileSync30 } from "node:child_process";
+import { execFileSync as execFileSync31 } from "node:child_process";
 import { createRequire as createRequire37 } from "node:module";
 import { fileURLToPath as fileURLToPath13 } from "node:url";
 
@@ -185544,7 +185904,7 @@ function gate2(tool2) {
 }
 function environment2(tool2, args) {
   gate2(tool2);
-  for (const binary of ["ffmpeg", "ffprobe"]) execFileSync30(binary, ["-version"], { timeout: 1e4, stdio: "ignore" });
+  for (const binary of ["ffmpeg", "ffprobe"]) execFileSync31(binary, ["-version"], { timeout: 1e4, stdio: "ignore" });
   const engine2 = MUSIC_ADAPTERS[tool2].engine;
   if (engine2 === "lyria") requireGeminiKey();
   if (engine2 === "suno-api") requireSunoKey();
@@ -186065,7 +186425,7 @@ function applyVideoGroups(raw) {
 import { execFile as execFile13 } from "node:child_process";
 import { promisify as promisify8 } from "node:util";
 import { createHash as createHash52, randomUUID as randomUUID23 } from "node:crypto";
-import { createReadStream as createReadStream4, mkdirSync as mkdirSync24, realpathSync as realpathSync27, statSync as statSync34, writeFileSync as writeFileSync30 } from "node:fs";
+import { createReadStream as createReadStream4, mkdirSync as mkdirSync24, realpathSync as realpathSync27, statSync as statSync35, writeFileSync as writeFileSync30 } from "node:fs";
 import { homedir as homedir7 } from "node:os";
 import path50 from "node:path";
 
@@ -186231,7 +186591,7 @@ async function digest6(file3) {
 }
 async function inspectMedia2(mediaPath) {
   const file3 = realpathSync27(mediaPath);
-  if (!statSync34(file3).isFile() || !statSync34(file3).size) throw new Error("Provide a nonempty local media file");
+  if (!statSync35(file3).isFile() || !statSync35(file3).size) throw new Error("Provide a nonempty local media file");
   const mediaSha256 = await digest6(file3);
   const { stdout } = await exec3("ffprobe", ["-v", "error", "-show_format", "-show_streams", "-of", "json", file3], { maxBuffer: 4 * 1024 * 1024 });
   const probe5 = JSON.parse(stdout), duration5 = Number(probe5.format.duration);
@@ -186310,7 +186670,7 @@ async function hostReview(input2) {
           "2",
           output3
         ], { timeout: 3e4 });
-        if (!statSync34(output3).size) throw new Error("Frame extraction produced an empty image");
+        if (!statSync35(output3).size) throw new Error("Frame extraction produced an empty image");
         frames2.push({ seconds: seconds2, path: output3 });
       }
     }
@@ -186546,8 +186906,8 @@ async function reviewActing(input2) {
 
 // src/voice-audition.ts
 import { createHash as createHash54, randomUUID as randomUUID24 } from "node:crypto";
-import { appendFileSync as appendFileSync5, copyFileSync as copyFileSync4, existsSync as existsSync54, mkdirSync as mkdirSync26, readFileSync as readFileSync61, writeFileSync as writeFileSync32, renameSync as renameSync13 } from "node:fs";
-import { basename as basename21, dirname as dirname18, join as join33, resolve as resolve17 } from "node:path";
+import { appendFileSync as appendFileSync5, copyFileSync as copyFileSync4, existsSync as existsSync54, mkdirSync as mkdirSync26, readFileSync as readFileSync62, writeFileSync as writeFileSync32, renameSync as renameSync13 } from "node:fs";
+import { basename as basename22, dirname as dirname18, join as join33, resolve as resolve17 } from "node:path";
 import { isDeepStrictEqual as isDeepStrictEqual3 } from "node:util";
 import { createRequire as createRequire41 } from "node:module";
 
@@ -186681,7 +187041,7 @@ function compileSample(text6, acting, voice, turns) {
 }
 function refreshSheet(identityPath) {
   const folder = dirname18(identityPath);
-  if (basename21(dirname18(folder)) !== "characters" || basename21(dirname18(dirname18(folder))) !== "assets") return void 0;
+  if (basename22(dirname18(folder)) !== "characters" || basename22(dirname18(dirname18(folder))) !== "assets") return void 0;
   try {
     createRequire41(import.meta.url)("../../skills/channel/references/review-library.js").exportChannel(resolve17(folder, "../../.."));
     return join33(folder, "index.html");
@@ -186702,7 +187062,7 @@ async function manageVoiceAudition(args) {
   if (args.action === "bind_registered") return bindRegisteredVoice(args);
   if (args.action === "create" || args.action === "plan") {
     const identityPath = resolve17(args.identityPath);
-    const source3 = readFileSync61(identityPath, "utf8");
+    const source3 = readFileSync62(identityPath, "utf8");
     const blocks = [...source3.matchAll(/```json\s*\n([\s\S]*?)```/g)].map((m2) => JSON.parse(m2[1]));
     if (blocks.filter((b) => b.character !== void 0).length !== 1) throw new Error("Create the character identity JSON before auditioning; tts may be absent until selection");
     const target = characterVoiceTarget(source3, args.voiceProfile);
@@ -186731,8 +187091,8 @@ async function manageVoiceAudition(args) {
       ...firstSample ? { sheetSampleModel } : {},
       instruction: firstSample ? "Look up a matching voice with tts_elevenlabs_voices. Create the first sheet sample with ElevenLabs eleven_v4 in the character language." : "Use the saved voice for a retake, or compare provider metadata for a requested recast."
     };
-    const resumed = args.auditionPath ? JSON.parse(readFileSync61(resolve17(args.auditionPath), "utf8")) : void 0;
-    if (resumed && !(resumed.status === "failed" && resumed.identityPath === identityPath && resumed.identitySha256 === hash8(source3) && resumed.sampleText === args.sampleText && isDeepStrictEqual3(resumed.acting, args.acting) && isDeepStrictEqual3(resumed.sampleTurns, args.sampleTurns) && resumed.candidates.every((c, i2) => isDeepStrictEqual3(c.tts, planned[i2]?.tts) && existsSync54(c.audioPath) && hash8(readFileSync61(c.audioPath)) === c.audioSha256)))
+    const resumed = args.auditionPath ? JSON.parse(readFileSync62(resolve17(args.auditionPath), "utf8")) : void 0;
+    if (resumed && !(resumed.status === "failed" && resumed.identityPath === identityPath && resumed.identitySha256 === hash8(source3) && resumed.sampleText === args.sampleText && isDeepStrictEqual3(resumed.acting, args.acting) && isDeepStrictEqual3(resumed.sampleTurns, args.sampleTurns) && resumed.candidates.every((c, i2) => isDeepStrictEqual3(c.tts, planned[i2]?.tts) && existsSync54(c.audioPath) && hash8(readFileSync62(c.audioPath)) === c.audioSha256)))
       throw new Error("audition_resume_mismatch: continue only a failed audition with the same identity, sample, acting and candidate voices; create a new audition otherwise");
     if (firstSample && !resumed && planned.some(({ tts }) => tts.engine !== sheetSampleModel.engine || tts.model !== sheetSampleModel.model))
       throw new Error("character_sheet_sample_provider: use tts_elevenlabs_voices and eleven_v4 for the first voice sample in every channel");
@@ -186769,7 +187129,7 @@ async function manageVoiceAudition(args) {
           recordUsage(outputPath, event);
         }
         if (!result2.success || !result2.audioPath) throw new Error(result2.error || "Candidate generation returned no audio");
-        const bytes = readFileSync61(result2.audioPath);
+        const bytes = readFileSync62(result2.audioPath);
         if (bytes.subarray(0, 4).toString() !== "RIFF" || bytes.length <= 44) throw new Error("Candidate must be a nonempty WAV");
         const { compiled: _compiled, ...record4 } = choice2;
         audition2.candidates.push({ ...record4, id: id5, audioPath: result2.audioPath, audioSha256: hash8(bytes), generation: { generator: compiled.generator, arguments: generation2, result: result2 } });
@@ -186787,14 +187147,14 @@ async function manageVoiceAudition(args) {
     }
   }
   const auditionPath = resolve17(args.auditionPath);
-  const audition = JSON.parse(readFileSync61(auditionPath, "utf8"));
+  const audition = JSON.parse(readFileSync62(auditionPath, "utf8"));
   if (audition.version !== 1) throw new Error("Unsupported audition manifest");
   if (args.action === "read") return { auditionPath, ...audition };
   if (audition.candidates.length !== 3) throw new Error("Select only from a complete, unselected three-voice audition");
   return selectCandidate(auditionPath, args.candidateId, args.userSelection);
 }
 function bindRegisteredVoice(args) {
-  const identityPath = resolve17(args.identityPath), source3 = readFileSync61(identityPath, "utf8");
+  const identityPath = resolve17(args.identityPath), source3 = readFileSync62(identityPath, "utf8");
   if (hash8(source3) !== args.expectedIdentitySha256) throw new Error("voice_registration_stale: re-read the character identity before binding");
   const blocks = [...source3.matchAll(/```json\s*\n([\s\S]*?)```/g)];
   const documents = blocks.map((block2) => ({ block: block2, value: JSON.parse(block2[1]) })).filter((entry3) => entry3.value.character);
@@ -186802,9 +187162,9 @@ function bindRegisteredVoice(args) {
   const { block, value: value2 } = documents[0];
   const selection = value2.voiceSelection;
   if (!selection?.auditionPath) throw new Error("voice_registration_sample_required: select a recorded audition sample first");
-  const audition = JSON.parse(readFileSync61(selection.auditionPath, "utf8"));
+  const audition = JSON.parse(readFileSync62(selection.auditionPath, "utf8"));
   const chosen = audition.candidates.find((candidate2) => candidate2.id === selection.candidateId);
-  if (!chosen || audition.status !== "selected" || chosen.tts.engine !== "astra-genai" || chosen.audioSha256 !== selection.audioSha256 || hash8(readFileSync61(chosen.audioPath)) !== chosen.audioSha256)
+  if (!chosen || audition.status !== "selected" || chosen.tts.engine !== "astra-genai" || chosen.audioSha256 !== selection.audioSha256 || hash8(readFileSync62(chosen.audioPath)) !== chosen.audioSha256)
     throw new Error("voice_registration_sample_stale: the selected gateway sample or its bytes changed");
   const handoff = createRequire41(import.meta.url)("../../skills/channel/references/character-sheet.js").selectedVoiceReference(source3, ttsSchema.parse(value2.tts));
   if (handoff.voiceReference?.sha256 !== chosen.audioSha256) throw new Error("voice_registration_sample_stale: restore the selected sample settings before binding");
@@ -186820,7 +187180,7 @@ function bindRegisteredVoice(args) {
   const next = source3.replace(block[0], "```json\n" + JSON.stringify({ ...value2, tts, voiceSelection: { ...selection, registration } }, null, 2) + "\n```");
   const backup = join33(dirname18(selection.auditionPath), "identity-before-registration-" + randomUUID24() + ".md");
   writeFileSync32(backup, source3, { flag: "wx" });
-  if (hash8(readFileSync61(identityPath)) !== args.expectedIdentitySha256) throw new Error("voice_registration_stale: identity changed during registration binding");
+  if (hash8(readFileSync62(identityPath)) !== args.expectedIdentitySha256) throw new Error("voice_registration_stale: identity changed during registration binding");
   const temporary = identityPath + "." + randomUUID24() + ".tmp";
   writeFileSync32(temporary, next);
   renameSync13(temporary, identityPath);
@@ -186835,7 +187195,7 @@ function bindRegisteredVoice(args) {
   };
 }
 function selectCandidate(auditionPath, candidateId, userSelection) {
-  const audition = JSON.parse(readFileSync61(auditionPath, "utf8"));
+  const audition = JSON.parse(readFileSync62(auditionPath, "utf8"));
   if (audition.status !== "ready" || ![1, 3].includes(audition.candidates.length)) throw new Error("Select only from a complete, unselected audition or sample");
   const chosen = audition.candidates.find((c) => c.id === candidateId);
   if (!chosen) throw new Error("Unknown candidate");
@@ -186850,8 +187210,8 @@ function selectCandidate(auditionPath, candidateId, userSelection) {
   }
   if ((actual.voiceId || actual.voice || actual.voiceName) !== config3.voiceId || actual.model !== config3.model || config3.engine === "elevenlabs" && (recorded.generator !== "tts_elevenlabs_generate" || actual.languageCode !== config3.language || actual.stability !== config3.stability || actual.similarity !== config3.similarity) || config3.engine === "gemini" && !["tts_generate", "tts_gemini_38"].includes(recorded.generator || ""))
     throw new Error("Candidate voice settings differ from the recorded generation; create a new audition");
-  for (const c of audition.candidates) if (!existsSync54(c.audioPath) || hash8(readFileSync61(c.audioPath)) !== c.audioSha256) throw new Error("Audition audio changed; regenerate or restore original audio before selection");
-  const source3 = readFileSync61(audition.identityPath, "utf8");
+  for (const c of audition.candidates) if (!existsSync54(c.audioPath) || hash8(readFileSync62(c.audioPath)) !== c.audioSha256) throw new Error("Audition audio changed; regenerate or restore original audio before selection");
+  const source3 = readFileSync62(audition.identityPath, "utf8");
   if (hash8(source3) !== audition.identitySha256) throw new Error("Character identity changed after audition; create a new audition for the current character");
   const selection = { candidateId: chosen.id, userSelection, at: (/* @__PURE__ */ new Date()).toISOString(), auditionPath, audioSha256: chosen.audioSha256 };
   let replaced = false;
@@ -186960,10 +187320,10 @@ async function manageLocation(args) {
 
 // src/cover.ts
 import { createHash as createHash55 } from "node:crypto";
-import { execFileSync as execFileSync31, spawn as spawn4 } from "node:child_process";
-import { copyFileSync as copyFileSync5, existsSync as existsSync55, mkdirSync as mkdirSync27, mkdtempSync as mkdtempSync11, readFileSync as readFileSync62, realpathSync as realpathSync28, renameSync as renameSync14, rmSync as rmSync34, statSync as statSync35, writeFileSync as writeFileSync33, openSync as openSync12, readSync as readSync4, closeSync as closeSync12 } from "node:fs";
+import { execFileSync as execFileSync32, spawn as spawn4 } from "node:child_process";
+import { copyFileSync as copyFileSync5, existsSync as existsSync55, mkdirSync as mkdirSync27, mkdtempSync as mkdtempSync11, readFileSync as readFileSync63, realpathSync as realpathSync28, renameSync as renameSync14, rmSync as rmSync34, statSync as statSync36, writeFileSync as writeFileSync33, openSync as openSync12, readSync as readSync4, closeSync as closeSync12 } from "node:fs";
 import { tmpdir as tmpdir10 } from "node:os";
-import { basename as basename22, dirname as dirname19, isAbsolute as isAbsolute11, join as join35, relative as relative4, resolve as resolve18, sep as sep7 } from "node:path";
+import { basename as basename23, dirname as dirname19, isAbsolute as isAbsolute11, join as join35, relative as relative4, resolve as resolve18, sep as sep7 } from "node:path";
 import { createRequire as createRequire43 } from "node:module";
 import { pathToFileURL } from "node:url";
 var load27 = createRequire43(import.meta.url);
@@ -187023,11 +187383,11 @@ function coverCaption(template, copy, brief) {
 }
 function channelTemplate(ep) {
   const episodes = dirname19(ep.episode);
-  if (basename22(episodes) !== "episodes" || basename22(ep.storyboard) !== "storyboard") return;
+  if (basename23(episodes) !== "episodes" || basename23(ep.storyboard) !== "storyboard") return;
   const file3 = join35(dirname19(episodes), "assets", "branding", "cover-templates.json");
   if (!existsSync55(file3)) return;
   try {
-    const templates = channelTemplatesSchema.parse(JSON.parse(readFileSync62(file3, "utf8")));
+    const templates = channelTemplatesSchema.parse(JSON.parse(readFileSync63(file3, "utf8")));
     return templates[ep.format];
   } catch (error2) {
     throw new Error(`cover_channel_template_invalid: ${file3}: ${error2.message}`);
@@ -187035,7 +187395,7 @@ function channelTemplate(ep) {
 }
 function inside(episode, file3, what) {
   const abs = isAbsolute11(file3) ? file3 : resolve18(episode, file3);
-  if (!existsSync55(abs) || !statSync35(abs).isFile()) throw new Error(`cover_source_missing: ${what} ${file3} is not a file`);
+  if (!existsSync55(abs) || !statSync36(abs).isFile()) throw new Error(`cover_source_missing: ${what} ${file3} is not a file`);
   const real = realpathSync28(abs), root = realpathSync28(episode);
   if (real !== root && !real.startsWith(root + sep7)) throw new Error(`cover_source_outside: ${what} ${file3} is outside the episode ${episode}`);
   return real;
@@ -187052,7 +187412,7 @@ function sha256File5(file3) {
 var sha2564 = (value2) => createHash55("sha256").update(value2).digest("hex");
 function probe4(file3) {
   try {
-    const out = JSON.parse(execFileSync31("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration", "-of", "json", file3], { encoding: "utf8", timeout: 3e4 }));
+    const out = JSON.parse(execFileSync32("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration", "-of", "json", file3], { encoding: "utf8", timeout: 3e4 }));
     const s2 = out.streams?.[0];
     if (!s2?.width || !s2?.height) throw new Error("no picture stream");
     const duration5 = Number(out.format?.duration);
@@ -187115,7 +187475,7 @@ var copyLength = (text6, language) => CJK_COUNT.has(language.split("-")[0]) ? { 
 function youtubeTitle(ep) {
   const file3 = join35(ep.episode, "output", "youtube", "meta.md");
   if (!existsSync55(file3)) return void 0;
-  const lines = readFileSync62(file3, "utf8").split("\n");
+  const lines = readFileSync63(file3, "utf8").split("\n");
   const at2 = lines.findIndex((l) => /^#{1,6}\s+title\b/i.test(l));
   if (at2 < 0) return void 0;
   return lines.slice(at2 + 1).find((l) => l.trim() && !/^#/.test(l))?.trim();
@@ -187205,7 +187565,7 @@ function readDecision(ep) {
   if (!existsSync55(file3)) return void 0;
   let raw;
   try {
-    raw = JSON.parse(readFileSync62(file3, "utf8"));
+    raw = JSON.parse(readFileSync63(file3, "utf8"));
   } catch (e2) {
     throw new Error(`cover_decision_unreadable: ${file3}: ${e2.message}`);
   }
@@ -187300,7 +187660,7 @@ var CHROME_CANDIDATES = [
 ];
 function chromePath() {
   const env2 = process.env.CHROME;
-  if (env2 && existsSync55(env2) && statSync35(env2).isFile()) return env2;
+  if (env2 && existsSync55(env2) && statSync36(env2).isFile()) return env2;
   return CHROME_CANDIDATES.find((p) => existsSync55(p));
 }
 function chrome(args, until) {
@@ -187345,7 +187705,7 @@ function chrome(args, until) {
     let last = -1;
     const poll = setInterval(() => {
       if (!until || !existsSync55(until)) return;
-      const size2 = statSync35(until).size;
+      const size2 = statSync36(until).size;
       if (size2 > 0 && size2 === last) finish();
       else last = size2;
     }, 150);
@@ -187363,7 +187723,7 @@ function chrome(args, until) {
 }
 function ffmpeg3(args) {
   try {
-    execFileSync31("ffmpeg", ["-v", "error", "-y", ...args], { timeout: 12e4, stdio: ["ignore", "ignore", "pipe"] });
+    execFileSync32("ffmpeg", ["-v", "error", "-y", ...args], { timeout: 12e4, stdio: ["ignore", "ignore", "pipe"] });
   } catch (e2) {
     throw new Error(`cover_ffmpeg_failed: ${(e2.stderr?.toString() || e2.message).trim().split("\n").slice(-2).join(" ")}`);
   }
@@ -187371,7 +187731,7 @@ function ffmpeg3(args) {
 function encodeJpeg(png, out, limit2) {
   for (let q = 2; q <= 12; q += 2) {
     ffmpeg3(["-i", png, "-map_metadata", "-1", "-frames:v", "1", "-q:v", String(q), out]);
-    const bytes = statSync35(out).size;
+    const bytes = statSync36(out).size;
     if (bytes <= limit2) return { bytes, quality: q };
   }
   rmSync34(out, { force: true });
@@ -187387,7 +187747,7 @@ function luminance([r5, g, b]) {
 function contrastBehind(bg, box, width, height, fills) {
   const x2 = Math.max(0, Math.floor(box.x0 * width)), y = Math.max(0, Math.floor(box.y0 * height));
   const w = Math.max(2, Math.min(width - x2, Math.ceil((box.x1 - box.x0) * width))), h2 = Math.max(2, Math.min(height - y, Math.ceil((box.y1 - box.y0) * height)));
-  const raw = execFileSync31("ffmpeg", ["-v", "error", "-i", bg, "-vf", `crop=${w}:${h2}:${x2}:${y},scale=64:-2:flags=area`, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { timeout: 3e4, maxBuffer: 1 << 24 });
+  const raw = execFileSync32("ffmpeg", ["-v", "error", "-i", bg, "-vf", `crop=${w}:${h2}:${x2}:${y},scale=64:-2:flags=area`, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { timeout: 3e4, maxBuffer: 1 << 24 });
   const lum = [];
   for (let i2 = 0; i2 + 2 < raw.length; i2 += 3) lum.push(luminance([raw[i2], raw[i2 + 1], raw[i2 + 2]]));
   lum.sort((a, b) => a - b);
@@ -187415,7 +187775,7 @@ async function renderCover(path55) {
   mkdirSync27(join35(stage3, "previews"), { recursive: true });
   const previous = previousOutputs(dir);
   try {
-    const templateBytes = readFileSync62(templateFile(decision));
+    const templateBytes = readFileSync63(templateFile(decision));
     const template = templateBytes.toString("utf8");
     const kind = landscape(ep.spec) ? "landscape" : "vertical";
     const files3 = [], previews = [], warnings = [], measurements = {};
@@ -187562,7 +187922,7 @@ async function renderCover(path55) {
     };
     atomicWrite(join35(dir, "render.json"), JSON.stringify(render, null, 2) + "\n");
     const episodesDir = dirname19(ep.episode);
-    if (basename22(ep.storyboard) === "storyboard" && basename22(episodesDir) === "episodes") {
+    if (basename23(ep.storyboard) === "storyboard" && basename23(episodesDir) === "episodes") {
       try {
         const library = load27(join35(PLUGIN_ROOT, "skills", "channel", "references", "review-library.js"));
         library.exportChannel(dirname19(episodesDir));
@@ -187578,7 +187938,7 @@ async function renderCover(path55) {
 }
 function previousOutputs(dir) {
   try {
-    const old = JSON.parse(readFileSync62(join35(dir, "render.json"), "utf8"));
+    const old = JSON.parse(readFileSync63(join35(dir, "render.json"), "utf8"));
     const names = [...(old.files ?? []).map((f3) => String(f3?.name)), ...(old.previews ?? []).map(String)];
     return names.filter((n) => /^(previews\/)?[\w.-]+\.(jpg|png)$/.test(n));
   } catch {
@@ -187636,7 +187996,7 @@ function readCover(path55) {
   if (!existsSync55(renderFile)) return { status: "unrendered", decision, ...base3, next: "episode_cover render" };
   let render;
   try {
-    render = JSON.parse(readFileSync62(renderFile, "utf8"));
+    render = JSON.parse(readFileSync63(renderFile, "utf8"));
     if (!Array.isArray(render.files) || !Array.isArray(render.warnings) || !Array.isArray(render.previews) || typeof render.sources !== "object" || !render.sources) throw new Error("shape");
   } catch {
     return { status: "unrendered", decision, ...base3, next: "episode_cover render (output/cover/render.json is unreadable)" };
@@ -187644,7 +188004,7 @@ function readCover(path55) {
   const changed = [];
   if (render.decisionSha256 !== decisionSha(decision)) changed.push("decision");
   if (decision.format !== ep.format || render.format !== ep.format) changed.push("format");
-  if (render.templateSha256 !== sha2564(readFileSync62(templateFile(decision))) || render.renderVersion !== RENDER_VERSION) changed.push("template");
+  if (render.templateSha256 !== sha2564(readFileSync63(templateFile(decision))) || render.renderVersion !== RENDER_VERSION) changed.push("template");
   for (const [file3, sha6] of Object.entries(render.fonts ?? {})) {
     const abs = join35(PLUGIN_ROOT, file3);
     if (!existsSync55(abs) || sha256File5(abs) !== sha6) {
@@ -187702,10 +188062,10 @@ function readCover(path55) {
 
 // src/speech.ts
 import { createHash as createHash56, randomUUID as randomUUID25 } from "node:crypto";
-import { readFileSync as readFileSync63, writeFileSync as writeFileSync34, renameSync as renameSync15, mkdirSync as mkdirSync28, existsSync as existsSync56 } from "node:fs";
-import { basename as basename23, dirname as dirname20, resolve as resolve19, join as join36, relative as relative5 } from "node:path";
+import { readFileSync as readFileSync64, writeFileSync as writeFileSync34, renameSync as renameSync15, mkdirSync as mkdirSync28, existsSync as existsSync56 } from "node:fs";
+import { basename as basename24, dirname as dirname20, resolve as resolve19, join as join36, relative as relative5 } from "node:path";
 import * as nodeModule12 from "node:module";
-import { execFileSync as execFileSync32 } from "node:child_process";
+import { execFileSync as execFileSync33 } from "node:child_process";
 var voiceContract = () => nodeModule12.createRequire(import.meta.url)("../../skills/_shared/character-voice.js");
 var characterSpeechContract = () => nodeModule12.createRequire(import.meta.url)("../../skills/_shared/character-speech.js");
 var speechSpanContract = () => nodeModule12.createRequire(import.meta.url)("../../skills/_shared/speech-span.js");
@@ -187713,7 +188073,7 @@ var audioSignalContract = () => nodeModule12.createRequire(import.meta.url)("../
 function requireNativeVideo(file3) {
   let signal;
   try {
-    const frame2 = execFileSync32("ffmpeg", [
+    const frame2 = execFileSync33("ffmpeg", [
       "-v",
       "error",
       "-nostdin",
@@ -187762,7 +188122,7 @@ var speechManageSchema = external_exports.object({
 var hash9 = (s2) => createHash56("sha256").update(s2).digest("hex");
 var object7 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : {};
 var speechContract = () => nodeModule12.createRequire(import.meta.url)("../../skills/_shared/speech-contract.js");
-var videoSeconds2 = (file3) => Number(execFileSync32(
+var videoSeconds2 = (file3) => Number(execFileSync33(
   "ffprobe",
   ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration", "-of", "default=nw=1:nk=1", file3],
   { encoding: "utf8", timeout: 1e4, stdio: ["ignore", "pipe", "ignore"] }
@@ -187828,7 +188188,7 @@ function currentAudio(line, character) {
       line,
       { required: character?.tts?.engine === "mlx-audio", referenceSha256: character?.voiceReference?.sha256 }
     );
-    return !!line.audio && line.audio.revision === speechRevision(line, character) && line.audio.generation?.text === line.tts && voiceContract().generationVoiceErrors(character?.tts, line.audio.generation, line).length === 0 && existsSync56(line.audio.path) && hash9(readFileSync63(line.audio.path)) === line.audio.sha256;
+    return !!line.audio && line.audio.revision === speechRevision(line, character) && line.audio.generation?.text === line.tts && voiceContract().generationVoiceErrors(character?.tts, line.audio.generation, line).length === 0 && existsSync56(line.audio.path) && hash9(readFileSync64(line.audio.path)) === line.audio.sha256;
   } catch {
     return false;
   }
@@ -187863,7 +188223,7 @@ function audioProvenanceStatus(line, character) {
   const voice = character?.tts;
   const historical = ["supertonic", "mlx"].includes(String(voice?.engine)) || voice?.engine === "elevenlabs" && ["eleven_v3", "eleven_v3_conversational", "eleven_multilingual_v2", "eleven_flash_v2_5", "eleven_turbo_v2_5"].includes(String(voice?.model));
   try {
-    if (historical && line.audio.revision === speechRevision(line, character) && line.audio.generation?.text === line.tts && hash9(readFileSync63(line.audio.path)) === line.audio.sha256) return "preserved_historical_recording_unverified";
+    if (historical && line.audio.revision === speechRevision(line, character) && line.audio.generation?.text === line.tts && hash9(readFileSync64(line.audio.path)) === line.audio.sha256) return "preserved_historical_recording_unverified";
   } catch {
   }
   return "stale_or_missing";
@@ -187871,7 +188231,7 @@ function audioProvenanceStatus(line, character) {
 function measuredDuration(line) {
   if (!line.audio || !existsSync56(line.audio.path)) return null;
   try {
-    const value2 = Number(execFileSync32("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", line.audio.path], { encoding: "utf8", timeout: 1e4, stdio: ["ignore", "pipe", "ignore"] }).trim());
+    const value2 = Number(execFileSync33("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", line.audio.path], { encoding: "utf8", timeout: 1e4, stdio: ["ignore", "pipe", "ignore"] }).trim());
     return Number.isFinite(value2) && value2 > 0 ? value2 : null;
   } catch {
     return null;
@@ -187932,7 +188292,7 @@ function speechVideoPlan(input2, capabilities, sceneNo) {
 function manageSpeech(args, options = {}) {
   args = speechManageSchema.parse(args);
   const { file: file3, win, header } = readBoard(args.path);
-  const before = readFileSync63(file3, "utf8");
+  const before = readFileSync64(file3, "utf8");
   const revision2 = hash9(before);
   const mutates = ["prepare", "update", "attach_audio", "attach_video", "retime"].includes(args.action);
   if (mutates && args.expectedRevision !== revision2) throw new Error("Read speech first and supply its current expectedRevision; the storyboard may have changed");
@@ -188023,7 +188383,7 @@ function manageSpeech(args, options = {}) {
       const voice = actor3?.tts;
       const voiceErrors = voiceContract().generationVoiceErrors(voice, args.generation, line);
       if (voiceErrors.length) throw new Error("Generation arguments do not match the pinned character voice: " + voiceErrors.join("; "));
-      const bytes = readFileSync63(audioPath);
+      const bytes = readFileSync64(audioPath);
       if (!bytes.length) throw new Error("Audio file is empty");
       const generation2 = characterSpeechContract().verifiedSpeechGeneration(
         audioPath,
@@ -188107,7 +188467,7 @@ function manageSpeech(args, options = {}) {
       postLipSync: selectedVideo.postLipSync,
       post_lipsync: selectedVideo.post_lipsync
     });
-    const episodeBoard = basename23(dirname20(file3)) === "storyboard" && basename23(file3) === "scenes.js";
+    const episodeBoard = basename24(dirname20(file3)) === "storyboard" && basename24(file3) === "scenes.js";
     const adapter2 = args.tool ? VIDEO_ADAPTERS[args.tool] : void 0;
     const requested = adapter2 && {
       engine: adapter2.engine,
@@ -188149,7 +188509,7 @@ function manageSpeech(args, options = {}) {
     if (args.action === "attach_video") {
       if (!args.videoPath) throw new Error("videoPath is required");
       const videoPath = resolve19(dirname20(file3), args.videoPath);
-      const bytes = readFileSync63(videoPath);
+      const bytes = readFileSync64(videoPath);
       if (!bytes.length) throw new Error("Video file is empty");
       const videoSha256 = hash9(bytes);
       const receipts = speechContract().episodeVideoReceipts(scenes, dirname20(file3), videoPath);
@@ -188161,7 +188521,7 @@ function manageSpeech(args, options = {}) {
         if (!binding.videoSha256 && !speechContract().hasPostLipSync(binding)) continue;
         const source3 = binding.videoPath ?? video3.clip ?? video3.src;
         const original = typeof source3 === "string" ? resolve19(dirname20(file3), source3) : void 0;
-        const matches = binding.videoSha256 ? binding.videoSha256 === videoSha256 : original && (original === videoPath || existsSync56(original) && hash9(readFileSync63(original)) === videoSha256);
+        const matches = binding.videoSha256 ? binding.videoSha256 === videoSha256 : original && (original === videoPath || existsSync56(original) && hash9(readFileSync64(original)) === videoSha256);
         if (!matches) continue;
         speechContract().assertNoPostLipSync(binding);
         const other = renderedShot && renderedScene?.shots.find((shot) => shot.shot_id === card.id);
@@ -188185,7 +188545,7 @@ function manageSpeech(args, options = {}) {
       }
       const audio = selected.map(({ line }) => {
         if (native2) return { lineId: line.id, revision: speechRevision(line, character(line.speaker)) };
-        if (!line.audio || line.audio.revision !== speechRevision(line, character(line.speaker)) || hash9(readFileSync63(line.audio.path)) !== line.audio.sha256) throw new Error("Generate and attach current speech before binding video");
+        if (!line.audio || line.audio.revision !== speechRevision(line, character(line.speaker)) || hash9(readFileSync64(line.audio.path)) !== line.audio.sha256) throw new Error("Generate and attach current speech before binding video");
         const errors = voiceContract().generationVoiceErrors(character(line.speaker)?.tts, line.audio.generation, line);
         if (line.audio.generation.text !== line.tts || errors.length) throw new Error("Speech generation evidence changed: " + errors.join("; "));
         return { lineId: line.id, sha256: line.audio.sha256, revision: line.audio.revision };
@@ -188234,7 +188594,7 @@ function manageSpeech(args, options = {}) {
       if (args.reuse && !tailTrim) throw new Error("Tail trim requires identical bound audio, unchanged speech/action starts and semantics, and a shorter end. Regenerate changed speech or staging.");
       let quality = { review: "not_reviewed", camera: "not_reviewed", lipSync: "not_reviewed" };
       try {
-        const receipt = JSON.parse(readFileSync63(videoPath + ".astra-job.json", "utf8"));
+        const receipt = JSON.parse(readFileSync64(videoPath + ".astra-job.json", "utf8"));
         if (receipt.sha256 === videoSha256) quality = { ...quality, speechSync: receipt.speechSync || null, selection: receipt.selection || null };
         else if (!receipt.sha256 && receipt.videoPath === videoPath)
           quality = { ...quality, unverifiedSpeechSync: receipt.speechSync || null, receiptBinding: "unverified" };
@@ -188351,7 +188711,7 @@ function manageSpeech(args, options = {}) {
     const backup = join36(work, revision2 + ".js");
     if (!existsSync56(backup)) writeFileSync34(backup, before);
     const nextSource = serializeBoard(win, header);
-    if (hash9(readFileSync63(file3)) !== revision2) throw new Error("Storyboard changed during speech edit");
+    if (hash9(readFileSync64(file3)) !== revision2) throw new Error("Storyboard changed during speech edit");
     const tmp = file3 + "." + randomUUID25() + ".tmp";
     writeFileSync34(tmp, nextSource);
     renameSync15(tmp, file3);
@@ -188372,13 +188732,13 @@ function manageSpeech(args, options = {}) {
       ttsPlan: { generator: result2.generator, generation: result2.generation, speechContext }
     };
   }) : void 0;
-  return { revision: hash9(readFileSync63(file3)), changed, invalidated, plan: plan2, timing: timing3, ...soundtrack ? { soundtrack } : {}, ...clearedTrim ? { clearedTrim } : {}, ...voiceWarnings.length ? { voiceWarnings } : {}, ...audioPlans ? { audioPlans } : {}, lines: selected.map(({ scene, index, line }) => ({ shot: index + 1, shotId: scene.id, ...line, characterName: character(line.speaker)?.name, voice: character(line.speaker)?.tts, generationPlan: inspectionAudioPlan(line, character(line.speaker), { boardDir: dirname20(file3), board: win }), audioProvenanceStatus: (line.delivery !== "voiceover" || ["gemini-omni", "muse", "wan", "kling"].includes(String(object7(object7(object7(scene.visual).video).speechBinding).provider))) && object7(object7(scene.visual).video).speechStatus !== "stale" && object7(object7(object7(scene.visual).video).speechBinding).mode === "native" ? "native_speech" : audioProvenanceStatus(line, character(line.speaker)), speechRevision: speechRevision(line, character(line.speaker)), audioCurrent: currentAudio(line, character(line.speaker)) })) };
+  return { revision: hash9(readFileSync64(file3)), changed, invalidated, plan: plan2, timing: timing3, ...soundtrack ? { soundtrack } : {}, ...clearedTrim ? { clearedTrim } : {}, ...voiceWarnings.length ? { voiceWarnings } : {}, ...audioPlans ? { audioPlans } : {}, lines: selected.map(({ scene, index, line }) => ({ shot: index + 1, shotId: scene.id, ...line, characterName: character(line.speaker)?.name, voice: character(line.speaker)?.tts, generationPlan: inspectionAudioPlan(line, character(line.speaker), { boardDir: dirname20(file3), board: win }), audioProvenanceStatus: (line.delivery !== "voiceover" || ["gemini-omni", "muse", "wan", "kling"].includes(String(object7(object7(object7(scene.visual).video).speechBinding).provider))) && object7(object7(scene.visual).video).speechStatus !== "stale" && object7(object7(object7(scene.visual).video).speechBinding).mode === "native" ? "native_speech" : audioProvenanceStatus(line, character(line.speaker)), speechRevision: speechRevision(line, character(line.speaker)), audioCurrent: currentAudio(line, character(line.speaker)) })) };
 }
 
 // src/acting-review.ts
 import { execFile as execFile14 } from "node:child_process";
 import { createHash as createHash57, randomUUID as randomUUID26 } from "node:crypto";
-import { existsSync as existsSync57, mkdirSync as mkdirSync29, readFileSync as readFileSync64, realpathSync as realpathSync29, renameSync as renameSync16, rmSync as rmSync35, statSync as statSync36, writeFileSync as writeFileSync35 } from "node:fs";
+import { existsSync as existsSync57, mkdirSync as mkdirSync29, readFileSync as readFileSync65, realpathSync as realpathSync29, renameSync as renameSync16, rmSync as rmSync35, statSync as statSync37, writeFileSync as writeFileSync35 } from "node:fs";
 import path51 from "node:path";
 import { homedir as homedir8 } from "node:os";
 import { promisify as promisify9 } from "node:util";
@@ -188446,8 +188806,8 @@ var actingObservationSchema = external_exports.object({
 var hash10 = (data) => createHash57("sha256").update(data).digest("hex");
 var currentHash = (file3) => {
   try {
-    const stat5 = statSync36(file3);
-    return stat5.isFile() && stat5.size <= MAX_BYTES2 ? hash10(readFileSync64(file3)) : null;
+    const stat5 = statSync37(file3);
+    return stat5.isFile() && stat5.size <= MAX_BYTES2 ? hash10(readFileSync65(file3)) : null;
   } catch {
     return null;
   }
@@ -188709,9 +189069,9 @@ async function reviewActing2(input2, deps) {
   actingReviewTimeout(request2.focus);
   const policy = request2.focus === "cinematography" ? CINEMATOGRAPHY_POLICY : request2.mode === "audio" ? AUDIO_POLICY : VISUAL_POLICY;
   const mediaPath = realpathSync29(request2.mediaPath);
-  const stat5 = statSync36(mediaPath);
+  const stat5 = statSync37(mediaPath);
   if (!stat5.isFile() || stat5.size === 0 || stat5.size > MAX_BYTES2) throw new Error("Review requires a nonempty media file no larger than 12 MiB");
-  const bytes = readFileSync64(mediaPath);
+  const bytes = readFileSync65(mediaPath);
   const probe5 = await deps.probe(mediaPath);
   if (!Number.isFinite(probe5.duration) || probe5.duration <= 0 || probe5.duration > 120) throw new Error("Review requires media duration within (0, 120] seconds");
   if (request2.mode !== "video" && !probe5.audio) throw new Error("Requested audio review requires an audio track");
@@ -188724,7 +189084,7 @@ async function reviewActing2(input2, deps) {
   let receiptPath2 = path51.join(directory4, `${requestSha256}.json`);
   mkdirSync29(directory4, { recursive: true, mode: 448 });
   const readMatchingReceipt = (file3, expectedHash, retryOf2) => {
-    const cached2 = cachedReceiptSchema.parse(JSON.parse(readFileSync64(file3, "utf8")));
+    const cached2 = cachedReceiptSchema.parse(JSON.parse(readFileSync65(file3, "utf8")));
     const cachedDirection = hash10(JSON.stringify({ direction: cached2.request.direction, expectedText: cached2.request.expectedText, mode: cached2.request.mode }));
     if (cached2.request.focus !== request2.focus || cached2.policy !== policy || cached2.model !== ACTING_REVIEW_MODEL || cached2.mediaSha256 !== mediaSha256 || cached2.directionSha256 !== directionSha256 || cached2.requestSha256 !== expectedHash || cachedDirection !== directionSha256 || cached2.retryOf !== retryOf2 || cached2.request.retryTransportFailure !== Boolean(retryOf2) || JSON.stringify(cached2.media) !== JSON.stringify(probe5)) throw new Error("Cached receipt identity does not match this review");
     return cached2;
@@ -188831,7 +189191,7 @@ async function reviewActing2(input2, deps) {
 
 // src/threads-gate.ts
 import { createHash as createHash58, randomUUID as randomUUID27 } from "node:crypto";
-import { appendFileSync as appendFileSync6, mkdirSync as mkdirSync30, readFileSync as readFileSync65, realpathSync as realpathSync30, renameSync as renameSync17, statSync as statSync37, writeFileSync as writeFileSync36 } from "node:fs";
+import { appendFileSync as appendFileSync6, mkdirSync as mkdirSync30, readFileSync as readFileSync66, realpathSync as realpathSync30, renameSync as renameSync17, statSync as statSync38, writeFileSync as writeFileSync36 } from "node:fs";
 import { dirname as dirname21, join as join37, resolve as resolve20 } from "node:path";
 import { fileURLToPath as fileURLToPath14 } from "node:url";
 import { spawnSync as spawnSync5 } from "node:child_process";
@@ -188890,7 +189250,7 @@ function save2(draft) {
   renameSync17(temp, file3);
 }
 function load28(id5) {
-  const value2 = JSON.parse(readFileSync65(draftLocation(id5).file, "utf8"));
+  const value2 = JSON.parse(readFileSync66(draftLocation(id5).file, "utf8"));
   draftSchema.parse(value2);
   if (value2.draftId !== id5 || value2.channel !== draftLocation(id5).channel || threadsBodyHash(value2.body, value2.selfReply) !== value2.bodyHash) {
     throw new Error("Draft body hash mismatch; create a new draft");
@@ -188975,12 +189335,12 @@ function checkThreadsEpisode(input2) {
     const topic = channelSchema2.parse(input2.episodeRef);
     const root = realpathSync30(join37(process.cwd(), "data", channel, "episodes"));
     const episode = realpathSync30(join37(root, topic));
-    if (dirname21(episode) !== root || !statSync37(episode).isDirectory()) throw new Error("Invalid episode directory");
+    if (dirname21(episode) !== root || !statSync38(episode).isDirectory()) throw new Error("Invalid episode directory");
     const board = realpathSync30(join37(episode, "storyboard", "scenes.js"));
-    if (!board.startsWith(episode + "/") || !statSync37(board).isFile()) throw new Error("Missing episode storyboard");
+    if (!board.startsWith(episode + "/") || !statSync38(board).isFile()) throw new Error("Missing episode storyboard");
     const approvalPath = realpathSync30(join37(episode, "threads-publish-approval.json"));
     if (dirname21(approvalPath) !== episode) throw new Error("Invalid episode approval path");
-    const approval = JSON.parse(readFileSync65(approvalPath, "utf8"));
+    const approval = JSON.parse(readFileSync66(approvalPath, "utf8"));
     if (approval.approved !== true) throw new Error("Episode publishing approval required");
     for (const key of ["caption", "selfReply", "imageUrl", "videoUrl", "linkUrl", "replyToId"]) {
       if ((approval[key] ?? "") !== (input2[key] ?? "")) throw new Error(`Episode approval mismatch: ${key}`);
@@ -189000,7 +189360,7 @@ import {
   writeFileSync as nodeWriteFileSync
 } from "node:fs";
 import { open as nodeOpen, readFile as readFile2, stat as stat4 } from "node:fs/promises";
-import { basename as basename24, dirname as dirname22, extname as extname16, join as join38 } from "node:path";
+import { basename as basename25, dirname as dirname22, extname as extname16, join as join38 } from "node:path";
 function enabledPlatforms() {
   const channelDirs = listChannelDirs();
   return SNS_PLATFORMS.filter(
@@ -190172,7 +190532,7 @@ async function publishYoutube(input2, opts) {
             platform: "YOUTUBE",
             videoId: doneId,
             permalink: `https://www.youtube.com/watch?v=${doneId}`,
-            fileName: basename24(input2.videoFilePath),
+            fileName: basename25(input2.videoFilePath),
             resumed: true,
             note: `This file is already up from the upload started at ${new Date(sessionStartedAt).toISOString()}. It was not re-uploaded.`
           });
@@ -190205,7 +190565,7 @@ async function publishYoutube(input2, opts) {
       platform: "YOUTUBE",
       videoId,
       permalink: `https://www.youtube.com/watch?v=${videoId}`,
-      fileName: basename24(input2.videoFilePath),
+      fileName: basename25(input2.videoFilePath),
       ...thumb ? { thumbnailSet: !thumbnailWarning } : {},
       ...thumbnailWarning ? { thumbnailWarning } : {},
       ...processingNote ? { processingNote } : {},
@@ -191101,7 +191461,7 @@ async function checkAccounts(channel) {
 
 // src/tts-final-quality.ts
 import { execFile as execFile16 } from "node:child_process";
-import { existsSync as existsSync59, mkdtempSync as mkdtempSync12, readFileSync as readFileSync66, rmSync as rmSync36, writeFileSync as writeFileSync37, renameSync as renameSync18, openSync as openSync13, closeSync as closeSync13 } from "node:fs";
+import { existsSync as existsSync59, mkdtempSync as mkdtempSync12, readFileSync as readFileSync67, rmSync as rmSync36, writeFileSync as writeFileSync37, renameSync as renameSync18, openSync as openSync13, closeSync as closeSync13 } from "node:fs";
 import { tmpdir as tmpdir11 } from "node:os";
 import path52 from "node:path";
 import { promisify as promisify11 } from "node:util";
@@ -191137,22 +191497,22 @@ async function reviewFinalSpeech(input2, deps) {
     const result2 = { ...base3, status, checkedAt: (/* @__PURE__ */ new Date()).toISOString(), ...extra };
     const staging = path52.join(temp, "proof.json");
     writeFileSync37(staging, JSON.stringify(result2, null, 2) + "\n");
-    writeFileSync37(proofPath + ".tmp", readFileSync66(staging));
+    writeFileSync37(proofPath + ".tmp", readFileSync67(staging));
     renameSync18(proofPath + ".tmp", proofPath);
     return { success: status === "pass", status, proofPath, ...extra };
   }
   try {
-    base3 = { ...base3, mediaSha256: sha2563(readFileSync66(media2)), textSha256: sha2563(normalizeSpeech(request2.expectedText)) };
+    base3 = { ...base3, mediaSha256: sha2563(readFileSync67(media2)), textSha256: sha2563(normalizeSpeech(request2.expectedText)) };
     const wav = path52.join(temp, "final.flac");
     await exec5("ffmpeg", ["-y", "-v", "error", "-i", media2, "-map", "0:a:0", "-map_metadata", "-1", "-ac", "1", "-ar", "24000", "-c:a", "flac", wav], { timeout: 6e4 });
-    base3.audioSha256 = sha2563(readFileSync66(wav));
-    if (sha2563(readFileSync66(media2)) !== base3.mediaSha256) throw new Error("Final media changed during decoding");
-    if (readFileSync66(wav).length > chapters.LIMIT) {
+    base3.audioSha256 = sha2563(readFileSync67(wav));
+    if (sha2563(readFileSync67(media2)) !== base3.mediaSha256) throw new Error("Final media changed during decoding");
+    if (readFileSync67(wav).length > chapters.LIMIT) {
       return await reviewChapters(request2, media2, wav, temp, base3, proofPath, save3, deps);
     }
-    if (sha2563(readFileSync66(media2)) !== base3.mediaSha256) throw new Error("Final media changed during decoding");
+    if (sha2563(readFileSync67(media2)) !== base3.mediaSha256) throw new Error("Final media changed during decoding");
     if (existsSync59(proofPath)) {
-      const old = JSON.parse(readFileSync66(proofPath, "utf8"));
+      const old = JSON.parse(readFileSync67(proofPath, "utf8"));
       const same2 = Object.entries(base3).every(([k, v]) => ["mediaSha256", "expectedText"].includes(k) || old[k] === v);
       if (old.audioSha256 === base3.audioSha256 && old.textSha256 === base3.textSha256 && old.status === "fail") return save3("fail", { reused: true, signal: old.signal, transcript: old.transcript, transcriptCheck: transcriptCheck ?? old.transcriptCheck ?? null, failures: old.failures, review: old.review, error: "This exact final audio already failed; fix the audio before another listening review" });
       if (same2 && old.status === "pass" && (!transcriptCheck || typeof old.transcript === "string")) {
@@ -191181,7 +191541,7 @@ async function reviewFinalSpeech(input2, deps) {
     const result2 = await deps.listen(wav, reviewRequest, true);
     failures.push(...reviewFailures(request2.expectedText, result2.transcript, result2.review, signal.duration));
     if ((result2.review.continuity ?? 0) < 95 || !result2.review.continuityEvidence) failures.push("Episode continuity below 95 or missing listening evidence");
-    if (sha2563(readFileSync66(media2)) !== base3.mediaSha256) throw new Error("Final media changed during listening");
+    if (sha2563(readFileSync67(media2)) !== base3.mediaSha256) throw new Error("Final media changed during listening");
     return save3(failures.length ? "fail" : "pass", { signal, ...result2, transcriptCheck: transcriptCheck ?? null, failures });
   } catch (error2) {
     const failure2 = { error: error2 instanceof Error ? error2.message : String(error2) };
@@ -191197,7 +191557,7 @@ async function reviewChapters(request2, media2, wav, temp, base3, proofPath, sav
   const pcm = chapters.decode(wav), totalSamples = pcm.length / chapters.BYTES;
   const planned = chapters.plan(request2.segments, totalSamples, request2.expectedText);
   const identity = { policy: chapters.POLICY, sampleRate: chapters.RATE, totalSamples, pcmSha256: chapters.hash(pcm), segments: request2.segments, transcriptCheck: request2.transcriptCheck ?? null };
-  const old = existsSync59(proofPath) ? JSON.parse(readFileSync66(proofPath, "utf8")) : null;
+  const old = existsSync59(proofPath) ? JSON.parse(readFileSync67(proofPath, "utf8")) : null;
   const pieces = [];
   const commit2 = (status, extra = {}) => save3(status, { ...identity, pieces, manifestSha256: chapters.manifest({ ...identity, pieces }), ...extra });
   if (old?.pcmSha256 === identity.pcmSha256 && old.textSha256 === base3.textSha256 && old.status === "fail") {
@@ -191215,7 +191575,7 @@ async function reviewChapters(request2, media2, wav, temp, base3, proofPath, sav
       const raw = path52.join(temp, "piece.pcm"), file3 = path52.join(temp, "piece.flac");
       writeFileSync37(raw, samples2);
       await exec5("ffmpeg", ["-y", "-v", "error", "-f", "s32le", "-ar", String(chapters.RATE), "-ac", "1", "-i", raw, "-map_metadata", "-1", "-c:a", "flac", file3], { timeout: 6e4 });
-      const payload = readFileSync66(file3);
+      const payload = readFileSync67(file3);
       if (payload.length > chapters.LIMIT || !chapters.decode(file3).equals(samples2)) throw new Error("Chapter encoding exceeded the limit or changed PCM samples");
       const binding = { ...piece, pcmSha256: chapters.hash(samples2), audioSha256: chapters.hash(payload), payloadBytes: payload.length, model: REVIEW_MODEL, transcriptCheck: request2.transcriptCheck ?? null };
       const reusable = old?.pcmSha256 === identity.pcmSha256 && old.textSha256 === base3.textSha256 && old.language === request2.language && old.delivery === request2.delivery && old.manifestSha256 === chapters.manifest(old);
@@ -191243,7 +191603,7 @@ async function reviewChapters(request2, media2, wav, temp, base3, proofPath, sav
         evidence = { ...evidence, status: failures2.length ? "fail" : "pass", failures: failures2 };
       }
       pieces.push(evidence);
-      if (sha2563(readFileSync66(media2)) !== base3.mediaSha256) throw new Error("Final media changed during chapter listening");
+      if (sha2563(readFileSync67(media2)) !== base3.mediaSha256) throw new Error("Final media changed during chapter listening");
       commit2("unverified");
     }
     const failures = pieces.flatMap((p) => p.failures.map((f3) => `${p.kind} ${p.index}: ${f3}`));
@@ -193263,7 +193623,7 @@ function renderCapabilityStatus() {
 }
 
 // src/character-panel.ts
-import { existsSync as existsSync61, readFileSync as readFileSync67, writeFileSync as writeFileSync39 } from "node:fs";
+import { existsSync as existsSync61, readFileSync as readFileSync68, writeFileSync as writeFileSync39 } from "node:fs";
 import { createRequire as createRequire45 } from "node:module";
 import path54 from "node:path";
 var load29 = createRequire45(import.meta.url);
@@ -193296,9 +193656,9 @@ function characterPanelRequest(raw) {
   if (path54.basename(identityPath) !== "identity.md" || path54.basename(path54.dirname(folder)) !== "characters" || path54.basename(path54.dirname(path54.dirname(folder))) !== "assets")
     throw new Error("character_path_invalid: identityPath must be <channel>/assets/characters/<id>/identity.md");
   const { identityCharacter, sheetPanelPrompt, headsTall } = shared5("_shared/character-identity.js");
-  const character = identityCharacter(readFileSync67(identityPath, "utf8"), { ready: false });
+  const character = identityCharacter(readFileSync68(identityPath, "utf8"), { ready: false });
   const panelsFile = path54.join(folder, "panels.json");
-  const panels = (existsSync61(panelsFile) ? JSON.parse(readFileSync67(panelsFile, "utf8")).panels : void 0) ?? {};
+  const panels = (existsSync61(panelsFile) ? JSON.parse(readFileSync68(panelsFile, "utf8")).panels : void 0) ?? {};
   const panelFile = (view) => {
     const file3 = panels[view]?.file;
     if (!file3 || !existsSync61(path54.join(folder, file3))) throw new Error(`character_panel_missing: make ${id5}'s ${view} panel first, or pass references`);
@@ -193345,7 +193705,7 @@ function characterPanelRequest(raw) {
   return { workspace, folder, id: id5, view: args.view, panel, panelsFile, prompt, negativePrompt: call2.negativeSent ? negativePrompt : void 0, warnings, ...call2 };
 }
 function recordCharacterPanel(request2) {
-  const doc = existsSync61(request2.panelsFile) ? JSON.parse(readFileSync67(request2.panelsFile, "utf8")) : { schemaVersion: 1, panels: {} };
+  const doc = existsSync61(request2.panelsFile) ? JSON.parse(readFileSync68(request2.panelsFile, "utf8")) : { schemaVersion: 1, panels: {} };
   doc.panels = { ...doc.panels, [request2.view]: request2.panel };
   writeFileSync39(request2.panelsFile, JSON.stringify(doc, null, 2) + "\n");
   try {

@@ -29,7 +29,7 @@ describe('tool profiles partition & counts', () => {
       G1_core: 113,
       G2_platform_sns: 17,
       G3_image_adapters: 13,
-      G4a_video_adapters: 54,
+      G4a_video_adapters: 55,
       G4b_video_ops: 7,
       G5a_tts_direct: 8,
       G5b_tts_compat: 1,
@@ -160,7 +160,7 @@ describe('installed bundle subprocess profile verification', () => {
 
     const { tools } = await client.listTools();
     const zeroCredFullCount = TOOLS.length - Object.keys(SNS_PLATFORM_BY_TOOL).length;
-    assert.equal(zeroCredFullCount, 210);
+    assert.equal(zeroCredFullCount, 211);
     assert.equal(tools.length, 120);
     assert.equal(tools.some((x) => x.name === 'seedance_text2video'), false);
     assert.equal(tools.some((x) => x.name === 'video_plan'), true);

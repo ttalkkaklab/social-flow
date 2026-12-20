@@ -3,8 +3,7 @@ import { HIGGSFIELD_MODELS, higgsfieldOptions } from './higgsfield-contract.js';
 import { z } from 'zod';
 import { config } from './config.js';
 import { buildLtxApiBody, generateLtxApiVideo, LTX_API_MODELS, LTX_API_RESOLUTIONS, ltxApiAudioMax, ltxApiAudio2VideoSchema, ltxApiImg2VideoSchema, ltxApiSeconds, pollLtxApi } from './ltx-api-video.js';
-import { buildOmniBody, generateOmni, OMNI_CONSTRAINTS, omniImageSchema, omniReferenceSchema, omniSeconds, omniTextSchema, pollOmni } from './gemini-omni.js';
-import { geminiJson } from './gemini-media.js';
+import { generateOmni, OMNI_CONSTRAINTS, omniExtendSchema, omniImageSchema, omniPreflight, omniReferenceSchema, omniSeconds, omniTextSchema, pollOmni } from './gemini-omni.js';
 import { buildVeoBody, generateVeo, pollVeo, VEO_CONSTRAINTS, veoSubjectIssue, veoExtendSchema, veoImageSchema, veoReferenceSchema, veoTextSchema } from './veo-video.js';
 import {
   MUSE_CONSTRAINTS, MUSE_DEFAULT_MODEL, generateMuseVideo, museAudioSchema, museExtendSchema,
@@ -68,7 +67,6 @@ const omni = {
   configured:() => Boolean(config.geminiApiKey), modelConstraints:OMNI_CONSTRAINTS,
   seconds:omniSeconds, poll:(args:Input,id:string) => pollOmni(id,String(args.prompt)),
 };
-const omniPreflight = (args:Parameters<typeof buildOmniBody>[0]) => geminiJson(buildOmniBody(args));
 const veo = {
   engine: 'veo', deployment: 'google-cloud-us-central1', voice: 'none' as const, configured: () => Boolean(config.googleCloudProject),
   modelConstraints: VEO_CONSTRAINTS, soundtrack: true,
@@ -176,8 +174,12 @@ export const HOSTED_VIDEO_ROUTES: Record<string, HostedRoute> = {
     frames:['sourceImagePath','lastImagePath'], title:'Animate frames with Gemini Omni',
     description:'Animate an opening picture for 3–15 seconds or interpolate to a final picture for 3–10 seconds. Native audio without voice samples.' },
   gemini_omni_reference: { ...omni, ...inputs(omniReferenceSchema, omniPreflight, generateOmni), operation:'reference',
-    title:'Generate a Gemini Omni video from reference images',
-    description:'Describe the roles of up to six ordered pictures in the prompt. They guide composition and identity. Native audio without voice samples.' },
+    title:'Generate a Gemini Omni video from reference images or videos',
+    description:'Describe the roles of up to six ordered pictures and up to three 3-second reference videos (at most one video above 10 s) in the prompt. Native audio without voice samples.' },
+  gemini_omni_extend: { ...omni, ...inputs(omniExtendSchema, omniPreflight, generateOmni), operation:'extend',
+    seconds:() => omniSeconds({lastImagePath:true}),
+    title:'Extend a video with Gemini Omni',
+    description:'Extend a local MP4 by 3–10 seconds with Gemini Omni 1.2 Flash and native sound. Requires GEMINI_API_KEY or GOOGLE_API_KEY.' },
   veo_text2video: { ...veo, ...inputs(veoTextSchema, buildVeoBody, generateVeo), operation: 'text', title: 'Generate a Veo clip from text',
     seconds: () => [4, 6, 8], description: 'Google Cloud Veo 3.1. English scene and optional native sound. Character voice samples are unsupported.' },
   veo_img2video: { ...veo, ...inputs(veoImageSchema, buildVeoBody, generateVeo), operation: 'image', title: 'Animate a first frame with Veo',

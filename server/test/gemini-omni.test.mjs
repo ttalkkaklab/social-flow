@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { config } from '../dist/config.js';
 import { videoEvents } from '../dist/video-events.js';
-import { buildOmniBody, generateOmni, omniTextSchema, omniImageSchema, omniReferenceSchema, pollOmni } from '../dist/gemini-omni.js';
+import { buildOmniBody, generateOmni, OMNI_RATES, omniExtendSchema, omniTextSchema, omniImageSchema, omniReferenceSchema, pollOmni } from '../dist/gemini-omni.js';
+import { geminiUsageUsd, uploadGeminiFile } from '../dist/gemini-media.js';
 import { png } from './workflow-fixture.mjs';
 
 function fixture(t) {
@@ -116,4 +117,54 @@ test('Gemini Omni stops before a missing key, redacts refusals and never repeats
   assert.doesNotMatch(rejected.error,/fake-key/);
   assert.equal((await generateOmni(args)).terminal,false);
   assert.equal(calls,2);
+});
+
+test('Gemini Omni supports reference videos, extend, audio usage settlement and Files API upload', async t => {
+  const dir = fixture(t), img = join(dir, 'char.png'), clip2s = join(dir, 'ref2s.mp4'), clip4s = join(dir, 'ref4s.mp4');
+  writeFileSync(img, png);
+  execFileSync('ffmpeg', ['-v','error','-f','lavfi','-i','color=s=64x64:r=24:d=2','-c:v','libx264','-threads','1',clip2s]);
+  execFileSync('ffmpeg', ['-v','error','-f','lavfi','-i','color=s=64x64:r=24:d=4','-c:v','libx264','-threads','1',clip4s]);
+
+  const refBody = buildOmniBody(omniReferenceSchema.parse({
+    prompt: 'Action leap.', referenceImagePaths: [img], referenceVideoPaths: [clip2s, clip2s], durationSeconds: 10,
+  }));
+  assert.equal(refBody.generation_config.video_config.task, 'reference_to_video');
+  assert.deepEqual(refBody.input.map(p => p.type), ['image', 'video', 'video', 'text']);
+  assert.throws(() => omniReferenceSchema.parse({ prompt: 'Action.' }), /at least one/);
+  assert.throws(() => omniReferenceSchema.parse({ prompt: 'Action.', referenceVideoPaths: [clip2s, clip2s], durationSeconds: 11 }), /at most 1/);
+  assert.throws(() => buildOmniBody(omniReferenceSchema.parse({ prompt: 'Action.', referenceVideoPaths: [clip4s] })), /up to 3 seconds/);
+
+  const extBody = buildOmniBody(omniExtendSchema.parse({ prompt: 'Continue.', sourceVideoPath: clip4s, durationSeconds: 6 }));
+  assert.equal(extBody.generation_config.video_config.task, 'extend');
+  assert.deepEqual(extBody.input.map(p => p.type), ['video', 'text']);
+  assert.throws(() => omniExtendSchema.parse({ prompt: 'Continue.', sourceVideoPath: clip4s, durationSeconds: 11 }));
+
+  const usd = geminiUsageUsd({
+    total_input_tokens: 1000, total_output_tokens: 30000, total_thought_tokens: 500,
+    output_tokens_by_modality: [{ modality: 'video', tokens: 25000 }, { modality: 'audio', tokens: 5000 }],
+  }, 'video', OMNI_RATES);
+  assert.equal(usd, (1000 * 1.5 + 30000 * 12 + 500 * 9) / 1e6);
+  assert.equal(geminiUsageUsd({
+    total_input_tokens: 100, total_output_tokens: 200,
+    output_tokens_by_modality: [{ modality: 'image', tokens: 100 }, { modality: 'audio', tokens: 100 }],
+  }, 'image', OMNI_RATES), undefined);
+
+  let step = 0;
+  t.mock.method(globalThis, 'setTimeout', fn => queueMicrotask(fn));
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    step++;
+    if (step === 1) {
+      assert.match(String(url), /\/upload\/v1beta\/files$/);
+      return new Response(null, { status: 200, headers: { 'x-goog-upload-url': 'https://generativelanguage.googleapis.com/upload/v1beta/files?upload_id=u1' } });
+    }
+    if (step === 2) {
+      assert.match(String(url), /upload_id=u1/);
+      return Response.json({ file: { name: 'files/up1', uri: 'https://generativelanguage.googleapis.com/v1beta/files/up1', state: 'PROCESSING' } });
+    }
+    assert.match(String(url), /\/files\/up1$/);
+    return Response.json({ state: 'ACTIVE' });
+  });
+  const uploaded = await uploadGeminiFile(clip2s, 'video/mp4');
+  assert.equal(uploaded.uri, 'https://generativelanguage.googleapis.com/v1beta/files/up1');
+  assert.equal(step, 3);
 });
