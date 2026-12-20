@@ -92,13 +92,19 @@ export async function actionEvidence(file, directory, origin, duration, frames =
         throw new Error('Expected one stable video time base');
     const tick = Number(configs[0][1]) / Number(configs[0][2]);
     const pts = [];
+    let unknownAspect = false;
     for (const line of stderr.split(/\r?\n/)) {
         if (!/\[Parsed_showinfo_\d+ [^\]]+\]\s+n:/.test(line))
             continue;
         const row = line.match(/\bn:\s*(\d+)\s+pts:\s*(-?\d+)\s+.*?\bsar:(\d+)\/(\d+)\s+s:(\d+)x(\d+)\s+i:P\b/);
-        if (!row || Number(row[1]) !== pts.length || !Number.isSafeInteger(Number(row[2])) || row[3] !== row[4] || !Number(row[3]) ||
+        // Some native H3 files leave SAR unset. Frame order and timestamps remain
+        // observable on the coded raster, but distances need confirmed square pixels.
+        const missing = row?.[3] === '0' && row[4] === '1';
+        if (!row || Number(row[1]) !== pts.length || !Number.isSafeInteger(Number(row[2])) ||
+            (missing ? !!trace : row[3] !== row[4] || !Number(row[3])) || (pts.length && missing !== unknownAspect) ||
             Number(row[5]) !== stream.width || Number(row[6]) !== stream.height)
-            throw new Error('Require indexed progressive frames of constant dimensions with square pixels and PTS');
+            throw new Error('Require indexed progressive frames with constant geometry and PTS. Motion traces require verified square pixels.');
+        unknownAspect = missing;
         const seconds = Number(row[2]) * tick - origin;
         if (!Number.isFinite(seconds) || !(tick > 0) || pts.length && seconds <= pts.at(-1))
             throw new Error('Ambiguous video presentation times');
@@ -114,5 +120,7 @@ export async function actionEvidence(file, directory, origin, duration, frames =
     });
     if (statSync(join(directory, 'native-' + stills.length + '.png'), { throwIfNoEntry: false }))
         throw new Error('Unexpected extra frames');
-    return { width: stream.width, height: stream.height, pts, stills, ...(trace && { trace: traceMotion(trace, pts, stream.width, stream.height) }) };
+    return { width: stream.width, height: stream.height, pts, stills,
+        ...(unknownAspect && { pixelAspect: 'unknown', warning: 'Native raster only. Do not measure distance or speed without a verified pixel aspect ratio.' }),
+        ...(trace && { trace: traceMotion(trace, pts, stream.width, stream.height) }) };
 }

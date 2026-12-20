@@ -2,18 +2,18 @@
 
 Antigravity reviewed the design and implementation separately in read-only sessions. The ratings below apply to the material submitted for each assessment. Both reviews were qualitative. A clip requires a separate playback assessment.
 
-| Criterion | Maximum | Design round 14 | Implementation round 6 |
+| Criterion | Maximum | Design round 15 | Implementation round 7 |
 | --- | ---: | ---: | ---: |
-| Physical direction and causality | 25 | 24 | 24 |
+| Physical direction and causality | 25 | 24 | 25 |
 | Route correctness | 25 | 24 | 25 |
-| Integration and continuity | 20 | 19 | 19 |
+| Integration and continuity | 20 | 19 | 20 |
 | Evidence and uncertainty | 20 | 19 | 19 |
 | Tests and usability | 10 | 9 | 9 |
-| Total | 100 | 95 | 96 |
+| Total | 100 | 95 | 98 |
 
 ## Design
 
-The first ten reviews used fresh sessions. The final four used one independent session to retest counterexamples against successive revisions and prototype evidence. The final revision is [the reviewed design](design.md).
+The first ten reviews used fresh sessions. The final five used one independent session to retest counterexamples against successive revisions and prototype evidence. The final revision is [the reviewed design](design.md).
 
 | Round | Score | Antigravity session | Design SHA-256 |
 | --- | ---: | --- | --- |
@@ -31,12 +31,13 @@ The first ten reviews used fresh sessions. The final four used one independent s
 | 12 | 92 | e56254af-1742-4637-a25c-99245cade2a4 | d3fd81e746e396bfa7d37d6f644ede39ad4a481dfbd127aa0315aa1a175da727 |
 | 13 | 94 | e56254af-1742-4637-a25c-99245cade2a4 | 1f013439c444b465e0f669c8ca0f2b505c8881a07fd6f1118f211ed09e66cd52 |
 | 14 | 95 | e56254af-1742-4637-a25c-99245cade2a4 | dd4eb2507bdc7701d2c294627d3dec185008fa400087b12354af6960d9e7cb98 |
+| 15 | 95 | e56254af-1742-4637-a25c-99245cade2a4 | 645de16cc5bff779d99041c5a57be770b8dba3cb657fc0910691a7dce02102ec |
 
 The largest changes concerned operation discovery, timing, consent for pictures kept local, and the difference between apparent camera travel and subject travel. The prototype exercised conflicts, role changes, replay and uncertainty. The implementation rejects missing timing, keeps existing motion text verbatim and checks incidental contact against the authored kind.
 
 ## Implementation
 
-Session 5f6fc6cc-c958-4536-b972-4d818126aef4 scored the patch 76, 86, 89, 92, 96 and 96. The reviewer read source, tests, incremental excerpts and test reports. The sixth assessment checked required local poses outside exchanges, quiet first setups, resolved groups and old camera prompt locks. The reviewer did not run the full suite or inspect generated footage.
+Session 5f6fc6cc-c958-4536-b972-4d818126aef4 scored the patch 76, 86, 89, 92, 96, 96 and 98. The reviewer read source, tests, incremental excerpts and test reports. The sixth assessment checked required local poses outside exchanges, quiet first setups, resolved groups and old camera prompt locks. The seventh checked the common wording rule and a regression test for missing pixel aspect metadata. The reviewer did not run the full suite or inspect generated footage.
 
 * Preserve the existing migration path for boards that opt into the action policy. Under that policy a camera anchor on a moving H3 shot consumes a verified picture slot even when the acting picture is optional. A standalone pose can remain local only with its written action and disclosure at approval.
 * Compare the entire non-moment part of each saved card, including guide files, basis and checksums. Changing a guide role requires fresh inspection. Cue-only changes keep the same picture basis.

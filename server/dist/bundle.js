@@ -176202,11 +176202,14 @@ async function actionEvidence(file3, directory4, origin, duration5, frames2 = []
   if (configs.length !== 1) throw new Error("Expected one stable video time base");
   const tick2 = Number(configs[0][1]) / Number(configs[0][2]);
   const pts = [];
+  let unknownAspect = false;
   for (const line2 of stderr.split(/\r?\n/)) {
     if (!/\[Parsed_showinfo_\d+ [^\]]+\]\s+n:/.test(line2)) continue;
     const row2 = line2.match(/\bn:\s*(\d+)\s+pts:\s*(-?\d+)\s+.*?\bsar:(\d+)\/(\d+)\s+s:(\d+)x(\d+)\s+i:P\b/);
-    if (!row2 || Number(row2[1]) !== pts.length || !Number.isSafeInteger(Number(row2[2])) || row2[3] !== row2[4] || !Number(row2[3]) || Number(row2[5]) !== stream.width || Number(row2[6]) !== stream.height)
-      throw new Error("Require indexed progressive frames of constant dimensions with square pixels and PTS");
+    const missing = row2?.[3] === "0" && row2[4] === "1";
+    if (!row2 || Number(row2[1]) !== pts.length || !Number.isSafeInteger(Number(row2[2])) || (missing ? !!trace : row2[3] !== row2[4] || !Number(row2[3])) || pts.length && missing !== unknownAspect || Number(row2[5]) !== stream.width || Number(row2[6]) !== stream.height)
+      throw new Error("Require indexed progressive frames with constant geometry and PTS. Motion traces require verified square pixels.");
+    unknownAspect = missing;
     const seconds2 = Number(row2[2]) * tick2 - origin;
     if (!Number.isFinite(seconds2) || !(tick2 > 0) || pts.length && seconds2 <= pts.at(-1)) throw new Error("Ambiguous video presentation times");
     pts.push(seconds2);
@@ -176218,7 +176221,14 @@ async function actionEvidence(file3, directory4, origin, duration5, frames2 = []
     return { frame: frame2, seconds: pts[frame2], path: path55 };
   });
   if (statSync35(join29(directory4, "native-" + stills.length + ".png"), { throwIfNoEntry: false })) throw new Error("Unexpected extra frames");
-  return { width: stream.width, height: stream.height, pts, stills, ...trace && { trace: traceMotion(trace, pts, stream.width, stream.height) } };
+  return {
+    width: stream.width,
+    height: stream.height,
+    pts,
+    stills,
+    ...unknownAspect && { pixelAspect: "unknown", warning: "Native raster only. Do not measure distance or speed without a verified pixel aspect ratio." },
+    ...trace && { trace: traceMotion(trace, pts, stream.width, stream.height) }
+  };
 }
 
 // src/flow-session.ts

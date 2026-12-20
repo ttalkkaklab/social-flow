@@ -121,6 +121,19 @@ test('native action indices use decoded PTS and reject stale marks',async t=>{
  await assert.rejects(hostReview({...input,mediaSha256:'0'.repeat(64)}),/SHA256/);
  await assert.rejects(hostReview({...req,actionFrames:[11]}),/outside/);
  await assert.rejects(hostReview({...input,action:'record'}),/prepare/);
+ for(const ratio of [0,2]){
+   const mediaPath=path.join(dir,'sar-'+ratio+'.mp4');
+   execFileSync('ffmpeg',['-v','error','-i',file,'-vf','setsar='+ratio,'-c:v','libx264','-fps_mode','vfr',mediaPath]);
+   const request={...req,mediaPath,actionFrames:[2]};
+   if(ratio===2)await assert.rejects(hostReview(request),/square pixels/);
+   else{
+     const raw=await hostReview(request);
+     assert.equal(raw.actionEvidence.pixelAspect,'unknown');
+     assert.match(raw.actionEvidence.warning,/Do not measure/);
+     assert.equal(raw.actionEvidence.stills[0].seconds,.25);
+     await assert.rejects(hostReview({...input,mediaPath,mediaSha256:raw.mediaSha256}),/square pixels/);
+   }
+ }
  const long=path.join(dir,'too-many.mp4');
  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s=16x16:r=25:d=52','-c:v','libx264','-preset','ultrafast',long]);
  await assert.rejects(hostReview({...req,mediaPath:long,actionFrames:[0]}),/1200 decoded frames/);
