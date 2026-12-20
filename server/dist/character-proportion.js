@@ -2428,10 +2428,31 @@ export function evaluateBoardProportionGate(episodeDir, board, shotIds, resolved
     const issues = [];
     const evidenceFiles = {};
     const checked = new Set();
-    const checkPic = (role, rawPath, shotId, characterIds, bodied) => {
+    // Providers repeat guide pictures as opening frames, keyframes and raw references.
+    // Each selected guide gets its own visibility and framing check below, even if several share a path.
+    const guideOwners = new Map();
+    for (const card of selectedCards) {
+        if (!card.id || card.type === 'outro' || card.type === 'broll')
+            continue;
+        const guides = card.visual?.guideFrames;
+        if (!Array.isArray(guides))
+            continue;
+        for (const guide of guides) {
+            if (typeof guide?.path !== 'string' || !guide.path.trim())
+                continue;
+            const file = path.resolve(boardDir, guide.path);
+            const owners = guideOwners.get(file) ?? new Set();
+            owners.add(String(card.id));
+            guideOwners.set(file, owners);
+        }
+    }
+    const checkPic = (role, rawPath, shotId, characterIds, bodied, aliases) => {
         if (typeof rawPath !== 'string' || !rawPath.trim())
             return;
-        const abs = path.isAbsolute(rawPath) ? rawPath : path.resolve(boardDir, rawPath);
+        const abs = path.resolve(boardDir, rawPath);
+        const owners = guideOwners.get(abs);
+        if (owners && aliases?.some(id => owners.has(id)))
+            return;
         const key = `${shotId ?? ''}:${role}:${abs}:${bodied}:${[...characterIds].sort().join(',')}`;
         if (checked.has(key))
             return;
@@ -2475,16 +2496,16 @@ export function evaluateBoardProportionGate(episodeDir, board, shotIds, resolved
             sceneUnionCast.set(sceneNo, entry);
         }
         // Opening / end / timeline / keyframe pictures on this card.
-        checkPic('start', card.referenceImage, shotId, cast, bodied);
-        checkPic('start', frames.start, shotId, cast, bodied);
-        checkPic('start', visual.bg, shotId, cast, bodied);
-        checkPic('end', frames.end, shotId, cast, bodied);
+        checkPic('start', card.referenceImage, shotId, cast, bodied, [shotId]);
+        checkPic('start', frames.start, shotId, cast, bodied, [shotId]);
+        checkPic('start', visual.bg, shotId, cast, bodied, [shotId]);
+        checkPic('end', frames.end, shotId, cast, bodied, [shotId]);
         for (const [i, kf] of (frames.keyframes ?? []).entries())
-            checkPic(`keyframe-${i + 1}`, kf?.image, shotId, cast, bodied);
+            checkPic(`keyframe-${i + 1}`, kf?.image, shotId, cast, bodied, [shotId]);
         for (const [i, kf] of (frames.storyboardKeyframes ?? []).entries())
-            checkPic(`storyboard-keyframe-${i + 1}`, kf?.file, shotId, cast, bodied);
+            checkPic(`storyboard-keyframe-${i + 1}`, kf?.file, shotId, cast, bodied, [shotId]);
         for (const [i, ti] of timelineImages.entries())
-            checkPic(`timeline-${ti.role ?? i + 1}`, ti?.path, shotId, cast, bodied);
+            checkPic(`timeline-${ti.role ?? i + 1}`, ti?.path, shotId, cast, bodied, [shotId]);
         // Guide frames use their own visibleSubjects and framing.size (P1-4).
         for (const [i, g] of guides.entries()) {
             const guideCast = visibleShotCharacters(board, card, g);
@@ -2498,22 +2519,23 @@ export function evaluateBoardProportionGate(episodeDir, board, shotIds, resolved
             if (['background', 'location', 'style'].includes(String(ref.role ?? '')))
                 continue;
             const owners = ref.character && SLUG_RE.test(ref.character) ? [ref.character] : cast;
-            checkPic(`reference:${ref.id ?? ref.role ?? 'ref'}`, ref.path, shotId, owners, bodied);
+            checkPic(`reference:${ref.id ?? ref.role ?? 'ref'}`, ref.path, shotId, owners, bodied, ref.character ? undefined : [shotId]);
         }
         // Scene-level and part-level frames owned by this card's scene (P0-1).
         if (sceneNo !== undefined) {
             const sceneObj = structureScenes.find(s => s.no === sceneNo);
             const sceneFrames = (sceneObj?.frames ?? {});
             const sceneMembers = selectedCards.filter(c => c.scene === sceneNo);
+            const sceneShots = sceneMembers.map(c => String(c.id));
             const sceneCast = [...new Set(sceneMembers.flatMap(c => visibleShotCharacters(board, c)))];
             const sceneBodied = sceneMembers.some(c => isBodiedFraming(c));
-            checkPic('scene_start', sceneFrames.start, shotId, sceneCast, sceneBodied);
-            checkPic('scene_end', sceneFrames.end, shotId, sceneCast, sceneBodied);
+            checkPic('scene_start', sceneFrames.start, shotId, sceneCast, sceneBodied, sceneShots);
+            checkPic('scene_end', sceneFrames.end, shotId, sceneCast, sceneBodied, sceneShots);
             const parts = Array.isArray(sceneObj?.parts) ? sceneObj.parts : [];
             for (const [pi, part] of parts.entries()) {
                 if (part.from === shotId) {
-                    checkPic(`part-${pi + 1}-start`, part.frames?.start, shotId, sceneCast, sceneBodied);
-                    checkPic(`part-${pi + 1}-end`, part.frames?.end, shotId, sceneCast, sceneBodied);
+                    checkPic(`part-${pi + 1}-start`, part.frames?.start, shotId, sceneCast, sceneBodied, sceneShots);
+                    checkPic(`part-${pi + 1}-end`, part.frames?.end, shotId, sceneCast, sceneBodied, sceneShots);
                 }
             }
         }
@@ -2546,6 +2568,7 @@ export function evaluateBoardProportionGate(episodeDir, board, shotIds, resolved
         }
     }
     // Finally, check EVERY actual resolved provider input passed by video_plan / video_approve / video_execute / flow_session (P0-1).
+    const selectedIds = selectedCards.map(c => String(c.id));
     const fallbackCast = [...new Set(selectedCards.flatMap(c => visibleShotCharacters(board, c)))];
     const fallbackBodied = selectedCards.length ? selectedCards.some(c => isBodiedFraming(c)) : true;
     for (const input of resolvedInputs) {
@@ -2563,7 +2586,9 @@ export function evaluateBoardProportionGate(episodeDir, board, shotIds, resolved
             : ownerCard
                 ? isBodiedFraming(ownerCard, guideObj)
                 : fallbackBodied;
-        checkPic(input.role, input.path, input.shotId, chars, bodied);
+        const inferred = !input.characterIds?.length && input.bodied === undefined && !input.guideFrame;
+        const aliases = input.shotId ? [input.shotId] : selectedIds;
+        checkPic(input.role, input.path, input.shotId, chars, bodied, inferred ? aliases : undefined);
     }
     return { status: issues.length ? 'blocked' : 'ready', issues, evidenceFiles };
 }
