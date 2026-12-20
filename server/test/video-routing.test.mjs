@@ -3006,7 +3006,7 @@ async function ballShot(t,video={operation:'reference',engine:'astra-genai',mode
  }
  Object.assign(f.board,{STORY:{shotVideoVersion:2,shotBoundaryVersion:1},SCENES:[card],STRUCTURE:{scenes:[scene]}});
  const input={episode:f.episode,sceneNo:1,part:card.id,requestId:'continuous-ball',maxCostUsd:2};
- const plan=()=>{ f.save(); return planVideo(input,false); };
+ const plan=(persist=false)=>{ f.save(); return planVideo(input,persist); };
  const refresh=()=>{for(const row of pics) row.basis=guideImageBasis(card,row);};
  return {f,scene,card,pics,plan,dir,moments,refresh};
 }
@@ -3028,6 +3028,19 @@ test('a v2 moving shot verifies camera-only guides and retains the ordered poses
  assert.throws(plan,/moment_image_unrecorded/);
  end.sha256=digest(fs.readFileSync(path.join(dir,end.path)));
  assert.deepEqual(plan().requiredPictures.map(p=>p.role),['opening','guide-2','guide-3','camera-end-4']);
+ f.board.STORY.actionPolicyVersion=1;
+ for(const m of card.moments.slice(1))m.referenceUse='pose';
+ refresh();
+ for(const required of [true,false]){
+   end.required=required;
+   const bound=plan();
+   assert.deepEqual(bound.requiredPictures.map(p=>p.role),['opening','camera-end-4']);
+   assert.ok(bound.promptTemplate.includes('{'+bound.requiredPictures[1].promptKey+'}'));
+   assert.deepEqual(bound.actionReferenceCoverage.shots.map(row=>row.fileInRequest),[true,false,false]);
+ }
+ end.required=true;
+ delete f.board.STORY.actionPolicyVersion;
+ for(const m of card.moments.slice(1))delete m.referenceUse;
  card.shot.cameraWork.path='Follow the ball through the arch to reveal a new view of the goal.';
  refresh();
  assert.equal(plan().shotIds.length,1);
@@ -7332,4 +7345,57 @@ test('Wan keeps wanPrepared promptSha256 synchronized after bindShotCharacters, 
   assert.equal(i2vPlan.wanPrepared.finalPrompt, i2vPlan.args.prompt);
   assert.equal(i2vPlan.wanPrepared.promptSha256, digest(i2vPlan.args.prompt));
   assert.ok(i2vPlan.promptGuidance.advice.some(a => a.code === 'wan_first_last_constraints'));
+});
+
+test('marked H3 keeps verified acting poses local, preserves cue order and exposes the effective operation',async t=>{
+ const {f,scene,card,plan,moments,refresh,pics}=await ballShot(t);
+ const {rehearse,rehearsalSchema}=await import('../dist/action-rehearsal.js');
+ const {checkOrderedStates}=await import('../dist/shot-composition.js');
+ scene.videoDirection.actionKind='solo';
+ scene.videoDirection.actionPace='authored';
+ const initial=pics.map(({path,sha256,basis})=>({path,sha256,basis}));
+ const result=rehearse(rehearsalSchema.parse({tool:'astra_genai_scene',model:'minimax-h3',kind:'solo',
+   shots:[{id:card.id,duration:3,beats:moments.map(({id,visible},i)=>({id,motion:visible,rhythm:'carry',
+     ...(i===1 && {response:'The chalk scatters.'})}))}]}));
+ for(const [i,m] of moments.entries()){
+   Object.assign(m,result.proposals[0].moments[i]);
+ }
+ assert.deepEqual(pics.map(row=>({path:row.path,sha256:row.sha256,basis:guideImageBasis(card,row)})),initial);
+ assert.ok(plan().actionReferenceCoverage.shots.every(row=>row.fileInRequest));
+ // Changing a picture's role is a separate editorial change and requires a fresh inspection.
+ for(const m of moments.slice(1))m.referenceUse='pose';
+ refresh();
+ assert.ok(plan().actionReferenceCoverage.shots.every(row=>row.fileInRequest));
+ f.board.STORY.actionPolicyVersion=1;
+ const p=plan(true);
+ assert.equal(p.promptGuidance.actionDirection.route.model,'minimax-h3');
+ assert.match(p.promptGuidance.actionDirection.paceReview,/speed lead/);
+ assert.equal(p.requiredPictures.length,1);
+ const local=p.actionReferenceCoverage.shots.filter(row=>!row.fileInRequest);
+ assert.deepEqual(local.map(row=>row.delivery),['local_pose_only','local_pose_only']);
+ assert.equal(local[0].sha256,pics[1].sha256);
+ const {localPosePolicy}=await import('../dist/video-routing.js');
+ assert.equal(localPosePolicy({...p,tool:'minimax_reference'},f.board),false);
+ assert.equal(localPosePolicy(p,{STORY:{shotVideoVersion:1,actionPolicyVersion:1}}),false);
+ assert.ok(JSON.parse(fs.readFileSync(path.join(f.episode,'.work/video-routing/approvals.json'))).auto);
+ const approval={episode:f.episode,planIds:[p.id],request:'Fixture: approve the exact disclosed plan.'};
+ assert.throws(()=>approveVideo(approval),/local_pose_review/);
+ assert.throws(()=>approveVideo({...approval,localPoseIds:['s0001/m1']}),/local_pose_review/);
+ assert.throws(()=>approveVideo({...approval,localPoseIds:['s0001/m1','s0001/m2','s0001/m3']}),/local_pose_review/);
+ await assert.rejects(executeVideo({episode:f.episode,planId:p.id},async()=>assert.fail('unexpected dispatch')),/video_approval_required/);
+ assert.ok(approveVideo({...approval,localPoseIds:['s0001/m1','s0001/m2']}).plans[p.id]);
+ for(const prompt of [p.promptTemplate,p.sceneRequest.prompt]){
+   assert.equal(prompt.split('The chalk scatters.').length,2);
+   assert.throws(()=>checkOrderedStates(card,prompt.replace('The chalk scatters.','')),/moment_order/);
+ }
+ moments[1].referenceUse='composition';
+ refresh();assert.throws(plan,/moment_image_unbound/);
+ moments[1].referenceUse='pose';refresh();
+ const previous=structuredClone(moments[1]);
+ moments[1].visible=pics[1].picture='He moves to the left.';
+ refresh();assert.throws(plan,/moment_image_unbound/);
+ moments[1].visible=pics[1].picture=previous.visible;
+ refresh();
+ pics[1].sha256='b'.repeat(64);
+ assert.throws(plan,/moment_image_stale/);
 });

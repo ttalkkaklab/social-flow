@@ -338,6 +338,33 @@ test('a reviewed v2 proposal writes one shot for multiple story beats with no pe
   assert.equal(win.SCENES[0].shot.info,draft[0].info);
   assert.deepEqual(win.SCENES[0].visual.guideFrames.map(g=>g.momentIds),[['palm'],['pass'],['gift']]);
   assert.equal(win.SCENES[0].shot.cameraWork.technique,'camera.static');
+  const current=readBoard(dir);
+  const baseCard=current.win.SCENES[0];
+  const actionRehearsal={tool:'seedance_img2video',model:'dreamina-seedance-2-0-260128',kind:'sustained',
+    boardRevision:current.sha256,resetReason:'First scene of the fare exchange.',
+    shots:[{id:baseCard.id,duration:14,beats:baseCard.moments.map((m,i)=>({id:m.id,motion:m.visible,rhythm:'carry',
+      ...(i===2 && {consequence:'The coin is no longer visible.'})}))}]};
+  const enriched=await call('action_rehearse',actionRehearsal);
+  const changes=[{id:baseCard.id,scene:baseCard.scene,summary:baseCard.summary,moments:baseCard.moments.map((m,i)=>({...m,...enriched.proposals[0].moments[i]}))}];
+  const guard={expectedSha256:current.sha256,preserveAction:true,actionRehearsal};
+  const previewEdit=(more={})=>call('shot_composition_preview',{path:dir,sceneNo:1,draft:changes,...guard,...more});
+  const locked=await previewEdit();
+  assert.equal(locked.status,'ready',JSON.stringify(locked.findings));
+  await assert.rejects(previewEdit({actionRehearsal:{...actionRehearsal,tool:'google_flow_frames'}}),/Flow editor/);
+  const supported=structuredClone(actionRehearsal);
+  supported.shots[0].beats[0].support='Her arm rests on the rail.';
+  await assert.rejects(previewEdit({actionRehearsal:supported}),/omit support/);
+  await assert.rejects(previewEdit({draft:[{...changes[0],place:'Side street'}]}),/action_changed/);
+  await assert.rejects(previewEdit({actionRehearsal:{...actionRehearsal,pace:'continuous'}}),/action_changed/);
+  await assert.rejects(previewEdit({actionRehearsal:{...actionRehearsal,shots:[{...actionRehearsal.shots[0],duration:6}]}}),/action_changed/);
+  const lost=structuredClone(changes);lost[0].moments[1].visible='She drops the fare.';
+  await assert.rejects(previewEdit({draft:lost}),/action_changed/);
+  await assert.rejects(previewEdit({actionRehearsal:{...actionRehearsal,tool:'seedance_reference'}}),/action_changed/);
+  await assert.rejects(board('storyboard_shot',{shots:changes,proposalId:locked.proposalId,expectedSha256:current.sha256}),/shot_plan_stale/);
+  assert.equal(readBoard(dir).sha256,current.sha256);
+  await board('storyboard_shot',{...guard,shots:changes,proposalId:locked.proposalId});
+  assert.deepEqual(readBoard(dir).win.SCENES[0].moments,changes[0].moments);
+  assert.deepEqual(readBoard(dir).win.SCENES[0].visual.guideFrames,baseCard.visual.guideFrames);
   await assert.rejects(confirm(draft,proposed.proposalId),/head_moved/);
   await assert.rejects(preview(draft),/head_moved/);
   const landing={subject:'The closed fist',crop:'Both wrists still visible.'};

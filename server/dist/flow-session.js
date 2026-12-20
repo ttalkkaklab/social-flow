@@ -18,6 +18,7 @@ import { readBoard } from './storyboard.js';
 import { atomicJson, routingHash } from './routing-files.js';
 import { videoTransaction } from './video-state.js';
 import { completeVideo, inspectMedia } from './video-probe.js';
+import { actionDirection, FLOW_EDITOR_MODEL } from './action-rehearsal.js';
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const hex = z.string().regex(/^[a-f0-9]{64}$/);
 const uuid = z.string().uuid();
@@ -536,7 +537,7 @@ function manifest(input, binding, state, replay, skipEligibility = !!replay, pre
     if (characters.length)
         text = characters.map(c => c.name + ' (' + c.owner + ')').join(' ') + ' ' + text;
     const refs = items.map((a, i) => ({ index: i + 1, roles: a.uses.map(u => u.slot), id: a.id }));
-    const settings = { mode, aspect, resolution, seconds, model: 'Omni 1.2 Flash', ...(reviewedStart ? { reviewedStart } : {}) };
+    const settings = { mode, aspect, resolution, seconds, model: FLOW_EDITOR_MODEL, ...(reviewedStart ? { reviewedStart } : {}) };
     const revision = routingHash({ root: episode, binding, settings, ...cast, ...(input.noPreviz ? { noPreviz: true } : {}), ...(endFrame ? { endFrame } : {}), source: report.inspectionSha256, text, ...(directions ? { directions } : {}), ...(embedded.length ? { openingContains: input.openingContains } : {}) });
     // Evaluate current camera-review eligibility outside the hashed manifest payload so
     // historical paid-job recovery stays exact while every new shot sync/draft/generate/batch enforces ready reviews.
@@ -622,7 +623,9 @@ function manifest(input, binding, state, replay, skipEligibility = !!replay, pre
         shotIds: first.shotIds, sceneNo: first.sceneNo, part: first.part, blockers: [...failures], turns: spoken,
         directions, destination: { project: binding.project, name: binding.name }, consent: directions ?
             'Send the approved images, voice descriptions and exact script. Samples stay local. Native speech may differ from the pinned voice.' : 'Only selected images and the displayed prompt. Voice samples stay local.' };
-    return { ...plan, localMotion: clip && !motion ? clip.sha256 : undefined };
+    const advice = input.action === 'diff' && !replay && !skipEligibility ?
+        actionDirection('google_flow_' + mode, settings.model, win.STRUCTURE?.scenes.find(s => s.no === first.sceneNo), (win.SCENES ?? []).filter(c => c.id && first.shotIds.includes(c.id))) : undefined;
+    return { ...plan, ...(advice && { promptGuidance: { actionDirection: advice } }), localMotion: clip && !motion ? clip.sha256 : undefined };
 }
 // Flow history identifies a result by its prompt and ordered references, not by episode or editor.
 const resultKey = (plan) => routingHash({ prompt: plan.prompt, items: plan.items.map(i => i.id), characters: plan.characters.map(c => c.id) });

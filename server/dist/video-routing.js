@@ -66,6 +66,7 @@ import { executeHiggsfield, higgsfieldReceipt, quoteHiggsfield, saveHiggsfieldOu
 import { higgsfieldOptions, model as higgsfieldModel } from './higgsfield-contract.js';
 import { imagePixelHash, verifyImageFile } from './image-media.js';
 import { localSources } from './flow-inputs.js';
+import { actionDirection, describesPose } from './action-rehearsal.js';
 const load = createRequire(import.meta.url);
 const shared = fileURLToPath(new URL('../../skills/_shared/video-selection.js', import.meta.url));
 function sceneProductionPrompt(direction, selection, operation) {
@@ -1007,7 +1008,10 @@ function withBoardAdvice(plan, context, sceneNo) {
         advice.push({ code: 'shot_take_handle', detail: (held ? `${shot.id} holds ${held} s of lines and stated action` : `${shot.id} states no line and no length`) +
                 ` and its take renders ${Math.round(plan.sceneDurationSeconds * 100) / 100} s, the length the model renders for it. ` +
                 'Direct what fills the take in the shot\'s action and closing state. The take is kept whole: choose the cut with the card\'s edit.in and edit.out after watching it.' });
-    return advice.length && plan.promptGuidance ? { ...plan, promptGuidance: { ...plan.promptGuidance, advice: [...plan.promptGuidance.advice, ...advice] } } : plan;
+    const owner = context.storedBoard?.STRUCTURE?.scenes.find(s => s.no === sceneNo) ?? contextScene(context);
+    const direction = actionDirection(plan.tool, typeof plan.args.model === 'string' ? plan.args.model : plan.selection.model, owner, cards);
+    return (advice.length || direction) && plan.promptGuidance ? { ...plan, promptGuidance: { ...plan.promptGuidance,
+            ...(direction && { actionDirection: direction }), advice: [...plan.promptGuidance.advice, ...advice] } } : plan;
 }
 function resolvedProportionInputs(plan, board) {
     const out = [];
@@ -1492,6 +1496,13 @@ function requiredPictureInputs(plan, context) {
             ...(source.visual?.guideFrames ?? []).flatMap((guide, i) => {
                 if (continuous && guide.triggers.includes('opening'))
                     return [];
+                if (continuous && localPosePolicy(plan, board)) {
+                    if (guide.cameraAnchor)
+                        return [{ role: 'camera-' + guide.cameraAnchor + '-' + (i + 1), path: guide.path }];
+                    if (guide.required && !source.moments?.some(m => m.id === guide.momentIds?.[0] && m.referenceUse === 'pose' && m.pictureNeed === 'required'))
+                        throw new Error('moment_image_unbound: this camera or composition needs its own submitted picture on ' + shotId);
+                    return [];
+                }
                 if (board.STORY?.actionPolicyVersion || owner?.videoDirection?.actionKind)
                     return [];
                 if (structured && guide.cameraAnchor)
@@ -1864,6 +1875,11 @@ function requireWholeExchanges(board, sceneNo) {
  * A staged action reports which shot pictures the request carries. Each phase of an exchange (start, change,
  * reaction) must be there: drawn for that phase, distinct from its neighbours, in the request and named in the prompt.
  */
+export function localPosePolicy(plan, board) {
+    const story = board.STORY;
+    return story?.shotVideoVersion === 2 && story.actionPolicyVersion === 1 &&
+        plan.tool === 'astra_genai_scene' && plan.args.model === 'minimax-h3';
+}
 function withActionReferenceCoverage(plan, context) {
     const files = planPictureFiles(plan);
     const board = context.board, scene = contextScene(context);
@@ -1876,6 +1892,26 @@ function withActionReferenceCoverage(plan, context) {
             if (!phase.required)
                 return [];
             const input = plan.requiredPictures?.find(row => row.shotId === card.id && row.momentIds?.includes(phase.momentId));
+            if (!input && localPosePolicy(plan, board)) {
+                const source = (board.SCENES ?? []).find(s => s.id === card.id);
+                const moment = source?.moments?.find(m => m.id === phase.momentId);
+                const guide = source?.visual?.guideFrames?.find(g => g.momentIds?.length === 1 && g.momentIds[0] === phase.momentId);
+                if (moment?.referenceUse === 'pose' && moment.pictureNeed === 'required' && guide?.required && !guide.cameraAnchor &&
+                    !guide.triggers.includes('opening') && guide.path && guide.sha256 && guide.basis &&
+                    context.picturePixels?.has(guide.sha256) && plan.promptTemplate && plan.sceneRequest?.prompt) {
+                    const file = fs.realpathSync(path.resolve(context.episode, 'storyboard', guide.path));
+                    const digest = readImageMetadata(file).sha256;
+                    if (digest !== guide.sha256)
+                        throw new Error('moment_image_stale: ' + phase.momentId);
+                    if (!describesPose(moment.visible))
+                        throw new Error('moment_image_unbound: describe the complete action in words for ' + phase.momentId);
+                    const pixels = context.picturePixels.get(digest);
+                    if ([...files].some(f => f === file || (context.picturePixels?.get(plan.inputs[f]) ?? imagePixelHash(f)) === pixels))
+                        throw new Error('action_picture_duplicate: a local pose also occupies a submitted slot');
+                    return [{ shotId: String(card.id), path: file, sha256: digest, fileInRequest: false, delivery: 'local_pose_only',
+                            exchange: phase.exchange, phase: phase.phase, beat: phase.beat, momentId: phase.momentId }];
+                }
+            }
             if (!input)
                 throw new Error('moment_image_unbound: ' + card.id + '/' + phase.momentId);
             return [{ shotId: String(card.id), path: input.path, fileInRequest: files.has(input.path), exchange: phase.exchange,
@@ -3143,6 +3179,7 @@ function authorization(context) {
 }
 // Each shot's video waits for the user's yes to its plan, unless they approved every shot (user directive 2026-10-31).
 export const videoApproveSchema = z.object({
+    localPoseIds: z.array(z.string().min(1)).min(1).optional(),
     extraAttempt: z.union([z.literal(true), z.literal(7)]).optional(),
     attemptNumber: z.number().int().positive().optional(),
     episode: z.string().min(1),
@@ -3172,10 +3209,15 @@ function writeApprovalView(episode, approvals) {
     const view = { auto: approvals.auto?.at ?? null, shots, scenes };
     fs.writeFileSync(path.join(dir, 'video-approvals.js'), 'window.VIDEO_APPROVALS = ' + JSON.stringify(view).replace(/</g, '\\u003c') + ';\n');
 }
+function localPoseIds(plan) {
+    return (plan.actionReferenceCoverage?.shots ?? []).filter(s => s.delivery === 'local_pose_only').map(s => s.shotId + '/' + s.momentId).sort();
+}
 export function approveVideo(raw) {
     const input = videoApproveSchema.parse(raw), episode = fs.realpathSync(input.episode);
     requireReadyProject(episode, { allowVideoSnapshot: true });
     const approvals = readApprovals(episode), at = new Date().toISOString();
+    if (input.localPoseIds && input.planIds?.length !== 1)
+        throw new Error('local_pose_review: review one named plan at a time');
     if (input.auto)
         approvals.auto = { request: input.request, at };
     else if (input.auto === false)
@@ -3186,6 +3228,9 @@ export function approveVideo(raw) {
         const { id: storedId, ...storedBody } = plan;
         if (storedId !== id || plan.episode !== episode || hash(storedBody) !== id)
             throw new Error('video_plan_stale: the stored scene plan differs from its approved inputs');
+        const poses = localPoseIds(plan);
+        if (JSON.stringify(poses) !== JSON.stringify(input.localPoseIds ?? []))
+            throw new Error('local_pose_review: disclose the local-only guides and repeat the sorted shotId/momentId list with this approval');
         // A yes covers the plan the user saw; a plan whose shot changed since cannot run (video_execute), so it takes none.
         const context = approvedContext(plan);
         requireCycleHandoff(episode, context.storedBoard);
@@ -3203,7 +3248,7 @@ export function approveVideo(raw) {
             shown.prompt = String(plan.args.prompt);
         if (!fromShot || plan.sceneNo !== undefined)
             shown.callPrompt = true;
-        if (context.selection.engine === 'seedance' || plan.authoredPrompt !== undefined || context.sceneDirection?.prompt !== undefined) {
+        if (poses.length || context.selection.engine === 'seedance' || plan.authoredPrompt !== undefined || context.sceneDirection?.prompt !== undefined) {
             const current = rebuildPlan(plan);
             if (current.id !== id)
                 throw new Error('video_plan_stale: the approved inputs or cast bindings changed');
@@ -3284,6 +3329,8 @@ function rebuildPlan(plan) {
 }
 function requirePlanApproval(plan) {
     const approvals = readApprovals(plan.episode);
+    if (localPoseIds(plan).length && !approvals.plans[plan.id])
+        throw new Error('video_approval_required: disclose localPoseIds for this plan');
     if (plan.tool === 'higgsfield_scene' && !approvals.plans[plan.id])
         throw new Error('video_approval_required: approve this workspace credit quote by planId');
     if (!approvals.auto && !approvals.plans[plan.id])

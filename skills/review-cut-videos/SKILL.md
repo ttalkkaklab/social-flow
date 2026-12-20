@@ -8,6 +8,8 @@ allowed-tools: ["Read", "Write", "Edit", "Bash", "Agent", "mcp__social-flow__sce
 
 # Review Cut Videos
 
+For disputed action request `host_review` prepare with actionFrames (1–12 decoded indices). On the same mediaSha256, use actionTrace with 3–64 marks for one joint or prop and two stationary same-depth landmarks. Use normalized native positions and the returned PTS. Declare cuts and occlusions with breakBefore. Step through the native frames to verify clicks. Check the residual vector, drift and uncertainty against a fixed mark and then watch at normal speed with native sound. A trace cannot score contact, prove playback or validate dialogue.
+
 For every channel and video model, [preserve the requested action](../storyboard/references/action-direction.md#preserve-the-requested-action). Render preview movies only when the user explicitly requests local playback. Never send a preview movie to a video model.
 
 On a [paced episode](../storyboard/references/story-pacing.md) collect first impressions before opening writer notes. After playback compare measured event ends with `scenario_check` using `pacingTiming`. Name the exact cut, include lost or premature evidence, and distinguish measured time from the reader's judgment.

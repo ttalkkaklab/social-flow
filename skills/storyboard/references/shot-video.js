@@ -146,7 +146,7 @@ const callCard = card => !hasAllStates(card) || !card.performance?.some(event =>
 const shotUnits = cards => cards.map(card => ({key:card.id, shotIds:[card.id]}));
 
 /** The scene direction one shot call receives: what the scene shares, then what the shot states. */
-function shotCallDirection(scene, card, language) {
+function shotCallDirection(scene, card, language, actionPolicyVersion) {
   const design = statedStates(card), own = card.videoDirection ?? {};
   const stated = hasAllStates(card), seconds = callSeconds(card, language, scene);
   // A call's opening sentence names what this shot shows; the scene's emotional arc covers shots it does not.
@@ -154,6 +154,8 @@ function shotCallDirection(scene, card, language) {
   return {
     ...Object.fromEntries(Object.entries(scene.videoDirection ?? {}).filter(([key]) => SCENE_SHARED_KEYS.includes(key))),
     ...(card.moments ? {stagedAction:moments.phases(scene,card).length > 0} : {}),
+    ...(actionPolicyVersion===1 && card.moments && (scene.videoDirection?.actionPace==='authored' || scene.videoDirection?.actionKind==='stillness') &&
+      moments.phases(scene,card).length ? {actionPace:'authored'} : {}),
     ...(emotion ? {emotion} : {}),
     ...(stated ? {referenceContinuity:{opening:design.before, bridge:design.action, closing:design.after,
       groups:[{throughCard:1, action:design.action}]}} : {}),
@@ -229,7 +231,7 @@ function shotCallView(board, sceneNo, shotId) {
   view.frames = start ? {start} : {};
   // callCard removes the acting cues already represented in the action prose.
   // Calculate the duration on the original event list before that projection.
-  view.videoDirection = shotCallDirection(scene, original, board.STORY?.language);
+  view.videoDirection = shotCallDirection(scene, original, board.STORY?.language,board.STORY?.actionPolicyVersion);
   view.part = shotId;
   view.shotUnit = true;
   return {...board,

@@ -454,6 +454,8 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
     const phaseNames = { opening: 'opening', speaker: 'speaker', angle: 'new angle',
         action_start: 'initial movement', reaction: 'reaction', result: 'result', continuity: 'next pose' };
     const localPoses = !!(direction.actionKind || board.STORY?.actionPolicyVersion);
+    // A camera mark defines the framing even if its acting moment is optional.
+    const bindCamera = continuous && board.STORY?.actionPolicyVersion === 1;
     const orderedFrames = cards.flatMap((card, shotIndex) => {
         const frames = card.visual?.guideFrames ?? [];
         return frames.map((frame, index) => ({ ...frame, path: continuous && index === 0 ? card.referenceImage : frame.path, index, shotIndex, shotId: String(card.id) }));
@@ -477,7 +479,7 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
     const usedIds = new Set([...references.keys(), ...cast.keys(), ...shots.map(shot => shot.id), ...guidePictures.map(pic => pic.id)]);
     const rank = (tags) => tags.some(t => ['speaker', 'angle', 'action_start', 'reaction', 'result'].includes(t)) ? 0 : 1;
     for (const frame of [...orderedFrames].sort((a, b) => Number(!!(b.required || b.cameraAnchor)) - Number(!!(a.required || a.cameraAnchor)) || (continuous ? 0 : rank(a.triggers) - rank(b.triggers)) || a.index - b.index || a.shotIndex - b.shotIndex)) {
-        if (localPoses && !frame.triggers.includes('opening'))
+        if (localPoses && !frame.triggers.includes('opening') && !(bindCamera && frame.cameraAnchor))
             continue;
         const file = frameFiles.get(frame);
         if (!file)
@@ -520,7 +522,7 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
             return '';
         if (!camera.route)
             return cameraHold;
-        if (localPoses)
+        if (localPoses && !bindCamera)
             return attributeWords('camera', camera);
         const anchors = orderedFrames.filter(frame => frame.shotIndex === index && frame.cameraAnchor);
         // A micro truck or handheld breath has no second composition to name.
