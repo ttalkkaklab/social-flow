@@ -1,4 +1,5 @@
 import { readFileSync, statSync } from 'node:fs';
+import { basename } from 'node:path';
 import { MIMEType } from 'node:util';
 import { z } from 'zod';
 import { requireGeminiKey } from './config.js';
@@ -6,7 +7,8 @@ import { imageMetadata } from './image-media.js';
 import { VendorHttpError } from './vendor-video.js';
 
 const geminiOrigin = 'https://generativelanguage.googleapis.com/v1beta';
-const inlineLimit = 20_000_000; // Plugin ceiling for the complete inline JSON request.
+const geminiUploadOrigin = 'https://generativelanguage.googleapis.com/upload/v1beta';
+export const GEMINI_INLINE_LIMIT = 20_000_000; // Plugin ceiling for the complete inline JSON request.
 export const geminiInteraction = z.object({
   id: z.string().min(1), model: z.string().optional(), status: z.string(),
   usage: z.record(z.unknown()).optional(),
@@ -14,21 +16,87 @@ export const geminiInteraction = z.object({
 });
 export type Interaction = z.infer<typeof geminiInteraction>;
 
-export function geminiInputs(paths: string[], prompt?: string) {
+export function geminiInlineBytes(paths: string[], prompt?: string) {
+  let bytes = Buffer.byteLength(prompt ?? '');
+  for (const file of paths) bytes += 4 * Math.ceil(statSync(file).size / 3);
+  return bytes;
+}
+
+export function geminiInputs(paths: string[], prompt?: string, uploaded?: ReadonlyMap<string, string>) {
   let bytes = Buffer.byteLength(prompt ?? '');
   const pictures = paths.map(file => {
-    bytes += 4 * Math.ceil(statSync(file).size / 3);
-    if (bytes > inlineLimit) throw new Error('gemini_input_too_large: reduce inline inputs to fit 20 MB');
+    const uri = uploaded?.get(file);
     const data = readFileSync(file);
-    return { type:'image', mime_type:imageMetadata(data).mimeType, data:data.toString('base64') };
+    const mime_type = imageMetadata(data).mimeType;
+    if (uri) return { type:'image', mime_type, uri };
+    bytes += 4 * Math.ceil(data.length / 3);
+    if (bytes > GEMINI_INLINE_LIMIT) throw new Error('gemini_input_too_large: reduce inline inputs to fit 20 MB');
+    return { type:'image', mime_type, data:data.toString('base64') };
   });
   return prompt === undefined ? pictures : [...pictures, { type:'text', text:prompt }];
 }
 
 export function geminiJson(body: object) {
   const json = JSON.stringify(body);
-  if (Buffer.byteLength(json) > inlineLimit) throw new Error('gemini_input_too_large: reduce inline inputs to fit 20 MB');
+  if (Buffer.byteLength(json) > GEMINI_INLINE_LIMIT) throw new Error('gemini_input_too_large: reduce inline inputs to fit 20 MB');
   return json;
+}
+
+/** Upload a media file via Gemini Files API resumable upload and wait until ACTIVE. */
+export async function uploadGeminiFile(filePath: string, mimeType: string): Promise<{ name: string; uri: string }> {
+  const key = requireGeminiKey();
+  const data = readFileSync(filePath);
+  const start = await fetch(geminiUploadOrigin + '/files', {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(120_000),
+    headers: {
+      'x-goog-api-key': key,
+      'Content-Type': 'application/json',
+      'X-Goog-Upload-Protocol': 'resumable',
+      'X-Goog-Upload-Command': 'start',
+      'X-Goog-Upload-Header-Content-Length': String(data.length),
+      'X-Goog-Upload-Header-Content-Type': mimeType,
+    },
+    body: JSON.stringify({ file: { display_name: basename(filePath) } }),
+  });
+  if (!start.ok) {
+    const details = await start.json().catch(() => null) as { error?: { message?: unknown } } | null;
+    const message = String(details?.error?.message ?? '').replaceAll(key, '[redacted]').slice(0, 350);
+    throw new VendorHttpError('Gemini Files upload start HTTP ' + start.status + ': ' + message, start.status,
+      start.status >= 400 && start.status < 500 && ![408, 409, 425, 429].includes(start.status));
+  }
+  const uploadUrl = start.headers.get('x-goog-upload-url') ?? '';
+  let parsedUrl: URL;
+  try { parsedUrl = new URL(uploadUrl); } catch { throw new Error('Unexpected Gemini upload URL'); }
+  if (parsedUrl.protocol !== 'https:' || parsedUrl.username || parsedUrl.password || parsedUrl.port ||
+      !/\.googleapis\.com$/.test(parsedUrl.hostname)) throw new Error('Unexpected Gemini upload URL');
+  const finish = await fetch(parsedUrl, {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(300_000),
+    headers: {
+      'Content-Length': String(data.length),
+      'X-Goog-Upload-Offset': '0',
+      'X-Goog-Upload-Command': 'upload, finalize',
+    },
+    body: data,
+  });
+  if (!finish.ok) {
+    const details = await finish.json().catch(() => null) as { error?: { message?: unknown } } | null;
+    const message = String(details?.error?.message ?? '').replaceAll(key, '[redacted]').slice(0, 350);
+    throw new VendorHttpError('Gemini Files upload HTTP ' + finish.status + ': ' + message, finish.status,
+      finish.status >= 400 && finish.status < 500 && ![408, 409, 425, 429].includes(finish.status));
+  }
+  const uploaded = z.object({
+    file: z.object({ name: z.string().min(1), uri: z.string().min(1), state: z.string().optional() }),
+  }).parse(await finish.json()).file;
+  const match = /^files\/([a-zA-Z0-9_-]+)$/.exec(uploaded.name);
+  if (!match) throw new Error('Unexpected Gemini Files resource name');
+  let state = uploaded.state;
+  for (let i = 0; state === 'PROCESSING' && i < 60; i++) {
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    const status = await (await geminiRequest('files/' + match[1])).json() as { state?: string };
+    state = status.state;
+  }
+  if (state && state !== 'ACTIVE') throw new Error('Gemini uploaded file unavailable: ' + state);
+  return { name: uploaded.name, uri: uploaded.uri };
 }
 
 // Never forward the key to a URI supplied by a response, or retry a paid POST.
@@ -84,7 +152,7 @@ export function geminiOutput(result: Pick<Interaction, 'steps'>, type: 'video' |
   return parts[0];
 }
 
-export interface GeminiRates { input:number; text:number; media:number }
+export interface GeminiRates { input:number; text:number; media:number; audio?:number }
 /** Standard USD per million tokens. Keep the reservation if the provider omits the modality split. */
 export function geminiUsageUsd(usage: unknown, type: 'image' | 'video', rates: GeminiRates) {
   const count = z.number().int().nonnegative();
@@ -92,12 +160,14 @@ export function geminiUsageUsd(usage: unknown, type: 'image' | 'video', rates: G
     output_tokens_by_modality:z.array(z.object({modality:z.string(), tokens:count}))}).safeParse(usage);
   if (!parsed.success) return;
   const u = parsed.data;
-  let media = 0, text = 0;
+  let media = 0, audio = 0, text = 0;
   for (const row of u.output_tokens_by_modality) {
-    if (row.modality.toLowerCase() === type) media += row.tokens;
-    else if (row.modality.toLowerCase() === 'text') text += row.tokens;
+    const modality = row.modality.toLowerCase();
+    if (modality === type) media += row.tokens;
+    else if (type === 'video' && modality === 'audio') audio += row.tokens;
+    else if (modality === 'text') text += row.tokens;
     else return;
   }
-  if (!media || media + text !== u.total_output_tokens) return;
-  return (u.total_input_tokens * rates.input + media * rates.media + (text + u.total_thought_tokens) * rates.text) / 1e6;
+  if (!media || media + audio + text !== u.total_output_tokens) return;
+  return (u.total_input_tokens * rates.input + media * rates.media + audio * (rates.audio ?? rates.media) + (text + u.total_thought_tokens) * rates.text) / 1e6;
 }

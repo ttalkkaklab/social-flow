@@ -56,8 +56,10 @@ const common = {
 };
 const duration = { durationSeconds: z.union([z.literal(4), z.literal(6), z.literal(8)]).default(8) };
 const checkResolution = (v, ctx) => {
-    if (!VEO_CONSTRAINTS[v.model].resolutions.includes(v.resolution))
+    if (v.resolution && !VEO_CONSTRAINTS[v.model].resolutions.includes(v.resolution))
         ctx.addIssue({ code: 'custom', path: ['resolution'], message: 'Unsupported resolution for ' + v.model });
+    if ((v.resolution === '1080p' || v.resolution === '4k') && v.durationSeconds !== undefined && v.durationSeconds !== 8)
+        ctx.addIssue({ code: 'custom', path: ['durationSeconds'], message: '1080p and 4k require durationSeconds: 8' });
 };
 export const veoTextSchema = z.object({ ...common, ...duration }).strict().superRefine(checkResolution);
 export const veoImageSchema = z.object({ ...common, ...duration, sourceImagePath: z.string().min(1), lastImagePath: z.string().min(1).optional() }).strict().superRefine(checkResolution);
@@ -68,7 +70,12 @@ export const veoReferenceSchema = z.object({ ...common, durationSeconds: z.liter
     if (v.model === lite)
         ctx.addIssue({ code: 'custom', path: ['model'], message: 'Veo Lite does not accept asset reference images' });
 });
-export const veoExtendSchema = z.object({ ...common, aspectRatio: common.aspectRatio.removeDefault().optional(), sourceVideoPath: z.string().min(1) }).strict().superRefine(checkResolution);
+export const veoExtendSchema = z.object({
+    ...common,
+    resolution: common.resolution.removeDefault().optional(),
+    aspectRatio: common.aspectRatio.removeDefault().optional(),
+    sourceVideoPath: z.string().min(1),
+}).strict().superRefine(checkResolution);
 function image(file) {
     const mimeType = mediaType(file, ['.png', '.jpg', '.jpeg']);
     if (fs.statSync(file).size > 20 * 1024 * 1024)
@@ -77,6 +84,7 @@ function image(file) {
 }
 export function buildVeoBody(request) {
     let aspectRatio = request.aspectRatio;
+    let resolution = request.resolution;
     const instance = { prompt: request.prompt };
     if ('sourceImagePath' in request) {
         instance.image = image(request.sourceImagePath);
@@ -88,21 +96,33 @@ export function buildVeoBody(request) {
     }
     else if ('sourceVideoPath' in request) {
         const file = request.sourceVideoPath;
+        if (fs.statSync(file).size > 20 * 1024 * 1024)
+            throw new Error('Veo input video exceeds 20 MB');
         const probe = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries',
             'format=duration,format_name:stream=width,height,avg_frame_rate', '-of', 'json', file], { encoding: 'utf8', timeout: 15000 }));
         const stream = probe.streams?.[0];
         const [n, d] = String(stream?.avg_frame_rate).split('/').map(Number);
+        const sizeToResolution = {
+            '1280x720': '720p', '720x1280': '720p',
+            '1920x1080': '1080p', '1080x1920': '1080p',
+            '3840x2160': '4k', '2160x3840': '4k',
+        };
+        const sourceResolution = sizeToResolution[stream?.width + 'x' + stream?.height];
         if (!/\.mp4$/i.test(file) || !probe.format?.format_name?.split(',').includes('mp4') ||
-            !(Number(probe.format.duration) >= 1 && Number(probe.format.duration) <= 30) || n / d !== 24 ||
-            !['1280x720', '1920x1080', '3840x2160', '720x1280', '1080x1920', '2160x3840'].includes(stream?.width + 'x' + stream?.height))
+            !(Number(probe.format.duration) >= 1 && Number(probe.format.duration) <= 30) || n / d !== 24 || !sourceResolution)
             throw new Error('Veo extension requires a 1–30 second 24 fps landscape or portrait MP4 at 720p, 1080p or 4K');
         const sourceAspect = stream.width > stream.height ? '16:9' : '9:16';
         if (aspectRatio && aspectRatio !== sourceAspect)
             throw new Error('Veo extension aspect ratio must match the input video');
+        if (resolution && resolution !== sourceResolution)
+            throw new Error('Veo extension resolution must match the input video');
+        if (!VEO_CONSTRAINTS[request.model].resolutions.includes(sourceResolution))
+            throw new Error('Unsupported resolution for ' + request.model);
         aspectRatio = sourceAspect;
+        resolution = sourceResolution;
         instance.video = { mimeType: 'video/mp4', bytesBase64Encoded: fs.readFileSync(file).toString('base64') };
     }
-    const { resolution, generateAudio, enhancePrompt, negativePrompt, seed } = request;
+    const { generateAudio, enhancePrompt, negativePrompt, seed } = request;
     return { instances: [instance], parameters: { sampleCount: 1, aspectRatio, resolution, generateAudio, enhancePrompt, negativePrompt, seed,
             ...('durationSeconds' in request ? { durationSeconds: request.durationSeconds } : {}) } };
 }
