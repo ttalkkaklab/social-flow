@@ -4,7 +4,7 @@ description: >
   Makes or corrects shot images with character sheets. Stops before video. Uses the character sheets, place and props to compose shot images and scene endpoints. Use when images are requested or the episode order reaches them.
 argument-hint: "[episode-or-storyboard-path]"
 allowed-tools: ["mcp__social-flow__flow_session", "mcp__plugin_social-flow_social-flow__flow_session", "mcp__social-flow__location_manage", "mcp__plugin_social-flow_social-flow__location_manage", "mcp__social-flow__scene_camera_review", "mcp__plugin_social-flow_social-flow__scene_camera_review", "mcp__social-flow__prompt_read", "mcp__plugin_social-flow_social-flow__prompt_read", "mcp__social-flow__prompt_write", "mcp__plugin_social-flow_social-flow__prompt_write", "WebSearch", "WebFetch", "mcp__social-flow__naver_search", "mcp__plugin_social-flow_social-flow__naver_search", "mcp__social-flow__serp_image_search", "mcp__plugin_social-flow_social-flow__serp_image_search", "mcp__social-flow__serp_web_search", "mcp__plugin_social-flow_social-flow__serp_web_search",
-  "Read", "Write", "Edit", "Bash", "Agent", "mcp__social-flow__shot_icons", "mcp__plugin_social-flow_social-flow__shot_icons", "mcp__social-flow__shot_image", "mcp__plugin_social-flow_social-flow__shot_image", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__image_catalog", "mcp__plugin_social-flow_social-flow__image_catalog", "mcp__social-flow__image_status", "mcp__plugin_social-flow_social-flow__image_status", "mcp__social-flow__astra_genai_jobs", "mcp__plugin_social-flow_social-flow__astra_genai_jobs", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow"]
+  "Read", "Write", "Edit", "Bash", "Agent", "mcp__social-flow__shot_icons", "mcp__plugin_social-flow_social-flow__shot_icons", "mcp__social-flow__shot_image", "mcp__plugin_social-flow_social-flow__shot_image", "mcp__social-flow__character_proportion", "mcp__plugin_social-flow_social-flow__character_proportion", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__image_catalog", "mcp__plugin_social-flow_social-flow__image_catalog", "mcp__social-flow__image_status", "mcp__plugin_social-flow_social-flow__image_status", "mcp__social-flow__astra_genai_jobs", "mcp__plugin_social-flow_social-flow__astra_genai_jobs", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow"]
 ---
 
 # Generate Cut Images
@@ -132,12 +132,21 @@ GPT model or a differently proportioned explicit `size` reports `image_aspect_mi
 inspect the actual delivery crop before using that image as a video input.
 
 One character's inputs are its face, headless front and headless back panels; two
-characters take each face, then each front. No panel shows the head on the body, so the
-tool adds each character's head count from the sheet (`physical.proportions`, e.g. "7.5
+characters take each face, then each front. When a character has registered an approved
+face-and-body proportion baseline (`proportion-references.json`), `shot_image` also
+attaches the framing-matched approved baseline reference and includes its measured ratios.
+Otherwise the tool adds each character's head count from the sheet (`physical.proportions`, e.g. "7.5
 heads tall") as a sentence wherever the crop shows the body, and warns `head_count_missing`
 when the sheet has none: write it with `character_manage` rather than in `prompt`. After
-generation, look at the head against the shoulders and body; correct an oversized head
-with `editExisting` and a prompt that changes only the head size. The saved spatial frame, matching location view or built set supplies the composition reference.
+generation (including direct Google Flow downloads and outfit previews), review visible
+character proportions with `character_proportion action:"review"` — measuring full-body
+`headHeightToBodyHeight` or comparable-viewpoint `headWidthToShoulderWidth` only where
+clearly visible, and routing profile, occluded or uncertain poses to `manual_review`
+(`resolve_manual`). Out-of-spec or unreviewed pictures cannot be promoted to video. Repair
+an out-of-spec frame with `shot_image {editExisting:true, fixProportion:true}` (or
+`character_proportion action:"plan_correction"` for outfit previews and external images)
+so facial identity, outfit and shot composition stay intact while only head/body scale is
+adjusted, then re-review the new version with `previousImageSha256`. The saved spatial frame, matching location view or built set supplies the composition reference.
 A place two or more picture shots share gets a set first
 ([location assets](../storyboard/references/location-assets.md#sets-for-shared-places-and-their-sheet-panels));
 on a set the shot's composition guide is Image 1 and the real place picture Image 2. After the

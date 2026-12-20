@@ -169,7 +169,7 @@ The plugin ships 41 skills. The links open the instructions and accepted argumen
 
 ## MCP tool surface
 
-On a new workspace, the setup skill calls `project_manage` with `select` before `init`. The bundled Model Context Protocol server defines **226 tools**. The host's `tools/list` response reflects available platform credentials, the tool profile and disabled tools. A listed adapter can still need credentials or refuse a request under the current production rules. Use `SOCIAL_FLOW_TOOL_PROFILE` to adjust discovery. See [tool contracts](docs/tool-contracts.md), [definitions](server/src/tools.ts) and [handlers](server/src/handlers.ts).
+On a new workspace, the setup skill calls `project_manage` with `select` before `init`. The bundled Model Context Protocol server defines **227 tools**. The host's `tools/list` response reflects available platform credentials, the tool profile and disabled tools. A listed adapter can still need credentials or refuse a request under the current production rules. Use `SOCIAL_FLOW_TOOL_PROFILE` to adjust discovery. See [tool contracts](docs/tool-contracts.md), [definitions](server/src/tools.ts) and [handlers](server/src/handlers.ts).
 
 <details>
 <summary>All tool names by task</summary>
@@ -179,7 +179,7 @@ On a new workspace, the setup skill calls `project_manage` with `select` before 
 | Project and availability | `project_manage` · `capability_status` · `production_workflow` · `host_review` · `astra_genai_catalog` · `astra_genai_jobs` |
 | Topics and search | `youtube_topic_scout` · `sns_issue_scout` · `serp_web_search` · `serp_news_search` · `serp_naver_search` · `serp_image_search` · `stock_search` · `serp_trending_now` · `naver_search` |
 | Public data | `datago_search` · `datago_detail` · `datago_file_download` · `datago_file_fetch` · `datago_api_call` |
-| Cast and locations | `character_manage` · `character_panel` · `character_voice_audition` · `location_manage` |
+| Cast and locations | `character_manage` · `character_panel` · `character_proportion` · `character_voice_audition` · `location_manage` |
 | Series memory | `character_memory_read` · `character_memory_preview` · `character_memory_stage` · `character_memory_accept` |
 | Story and opening | `story_read` · `story_write` · `story_intensity_plan` · `story_catharsis_plan` · `story_cliche` · `scenario_check` · `story_opening_review` · `glossary_read` |
 | Novel compilation and release | `novel_source_collect` · `novel_manage` · `novel_chapter_write` · `novel_check` · `novel_package` · `novel_release` |

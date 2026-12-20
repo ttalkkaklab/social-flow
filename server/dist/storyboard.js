@@ -27,6 +27,7 @@ import { microGuide } from './camera-guide.js';
 import { hookFactorsContract, hookFactorsSchema, openingWitnessSchema, placedJoinAudio, readOpeningReviewSummary } from './opening-review.js';
 import { refreshAuthoringReview } from './video-review.js';
 import { characterPanels } from './video-image-inputs.js';
+import { inferShotFramingAndViewpoint, inspectCharacterProportionBaseline, readProportionReview, selectProportionReference, } from './character-proportion.js';
 /**
  * Storyboard module — the sequence → scene → shot data behind four tools
  * (storyboard_read · storyboard_apply · storyboard_check · scenario_check).
@@ -4206,6 +4207,8 @@ export const shotImageSchema = z.object({
     usedReferenceImages: z.array(nonEmpty).optional().describe('On host completion, report the ordered file paths attached to the actual host image call'),
     matchShot: nonEmpty.optional().describe('For a new Codex v2 picture, match the cast and wardrobe in the last guide of this earlier shot ID. The current guide still sets framing and action.'),
     faceCharacter: nonEmpty.optional().describe('With editExisting, restore this visible character from their registered face panel while keeping the scene wardrobe'),
+    fixProportion: z.boolean().optional().describe('With editExisting, adjust out-of-spec character head-to-body or head-to-shoulder proportions against each target character\'s approved proportion baseline and face panel while preserving facial identity, outfit and shot composition'),
+    proportionCharacters: z.array(nonEmpty).min(1).max(4).optional().describe('With fixProportion, visible cast IDs to rescale; defaults to all out-of-spec/rejected characters from the saved proportion review, or the visible cast'),
     editExisting: z.boolean().optional().describe('Edit the saved frame in place conceptually, saving a new version; prompt describes only the change'),
     reframe: z.boolean().optional().describe('With editExisting, reapply the saved start-frame size, crop and viewpoint to correct a generated composition; prompt describes the opening action and correction'),
     sourceCrop: z.object({ x: z.number().int().nonnegative(), y: z.number().int().nonnegative(), width: z.number().int().positive(), height: z.number().int().positive() }).strict().optional()
@@ -4293,6 +4296,71 @@ function castEntry(win, id) {
     const list = win.SB_DOC?.characters;
     const entries = Array.isArray(list) ? list : Object.entries(list ?? {}).map(([key, value]) => ({ ...value, id: key }));
     return entries.find((entry) => entry?.id === id);
+}
+function characterFolderFromBoard(boardDir, id) {
+    try {
+        const castFile = join(boardDir, 'cast.json');
+        if (existsSync(castFile)) {
+            const castDoc = JSON.parse(readFileSync(castFile, 'utf8')).characters;
+            const list = Array.isArray(castDoc) ? castDoc : Object.entries(castDoc ?? {}).map(([k, v]) => ({ ...v, id: k }));
+            const entry = list.find((c) => c?.id === id);
+            if (typeof entry?.source === 'string' && entry.source.endsWith('identity.md')) {
+                const folder = dirname(resolve(boardDir, entry.source));
+                if (existsSync(folder))
+                    return folder;
+            }
+        }
+    }
+    catch { /* Fall back to panel registry lookup. */ }
+    try {
+        const face = characterPanels().sheetPanels(boardDir, [id], new Map([[id, ['face']]])).get(id)?.face;
+        if (face) {
+            const resolvedFace = resolve(boardDir, face);
+            const reg = characterPanels().panelRegistration(resolvedFace);
+            if (reg?.folder && existsSync(reg.folder))
+                return reg.folder;
+            return dirname(resolvedFace);
+        }
+    }
+    catch { /* Fall back to channel path lookup. */ }
+    const episodeDir = dirname(boardDir);
+    if (basename(dirname(episodeDir)) === 'episodes') {
+        const candidate = join(dirname(dirname(episodeDir)), 'assets', 'characters', id);
+        if (existsSync(candidate))
+            return candidate;
+    }
+    return null;
+}
+function characterProportionAttachments(boardDir, shot, shotId, ids, warnings) {
+    const { framing, viewpoint } = inferShotFramingAndViewpoint(shot);
+    if (framing === 'close_up' || framing === 'detail')
+        return { refs: [], guidance: [], baselines: [] };
+    const refs = [];
+    const guidance = [];
+    const baselines = [];
+    for (const id of ids) {
+        const folder = characterFolderFromBoard(boardDir, id);
+        if (!folder)
+            continue;
+        const selected = selectProportionReference(folder, { framing, viewpoint });
+        if (selected.status === 'missing')
+            continue;
+        for (const w of selected.warnings)
+            warnings.push({ level: 'warn', code: 'proportion_reference_stale', where: shotId, what: w });
+        if (selected.status !== 'ready' || !selected.reference || !selected.absolutePath || !selected.version)
+            continue;
+        const rel = relative(boardDir, selected.absolutePath).split('\\').join('/');
+        refs.push({
+            id: `${shotId}-${id}-proportion`,
+            path: rel,
+            role: 'character',
+            use: 'image',
+            purpose: selected.promptGuidance,
+        });
+        guidance.push(selected.promptGuidance);
+        baselines.push({ id, version: selected.version, referenceSha256: selected.reference.sha256, file: selected.absolutePath });
+    }
+    return { refs, guidance, baselines };
 }
 /** The sheet panels assets/characters/<id>/panels.json names — face, headless front and back — in MSR order. */
 function characterRefs(boardDir, win, shotId, ids, use, warnings, concise = false) {
@@ -4459,7 +4527,11 @@ function shotImageSourceBasis(path, id, request, win = readOutline(path).win) {
     }
     if (source.moments)
         source = { ...source, moments: shotComposition().performanceMoments(source) };
-    return createHash('sha256').update(JSON.stringify({ shot: source, priorGuideImage, format: win.FORMAT, assets, style, panels, sceneBasis, staging, facePanel: request.faceCharacter ? registeredFace(boardDir, request.faceCharacter) : undefined })).digest('hex');
+    return createHash('sha256').update(JSON.stringify({ shot: source, priorGuideImage, format: win.FORMAT, assets, style, panels, sceneBasis, staging, facePanel: request.faceCharacter ? registeredFace(boardDir, request.faceCharacter) : undefined, ...(request.proportionBaselines?.length ? { proportionBaselines: request.proportionBaselines.map(b => {
+                const folder = characterFolderFromBoard(boardDir, b.id);
+                const live = folder ? inspectCharacterProportionBaseline(folder) : null;
+                return [b.id, b.version, b.referenceSha256, live?.activeVersion, live?.status];
+            }) } : {}) })).digest('hex');
 }
 /**
  * What a shot-video board asks before any picture is planned. A picture is composed against its scene's
@@ -4513,7 +4585,7 @@ export function shotImageRequest(args) {
     if (unshot.length)
         throw new Error(`action_shot_missing: scene ${owner.no} has no shot for ${unshot.join(', ')}. Add them with story_shot completeScene before drawing its pictures.`);
     locationContract().requireStoryboardPreviz(win, dirname(scenesPath(args.path)), card.scene);
-    if (args.guideFrame && (args.role || args.frame === 'end' || args.editExisting || args.reframe || args.sourceCrop || args.faceCharacter || args.preserve))
+    if (args.guideFrame && (args.role || args.frame === 'end' || args.editExisting || args.reframe || args.sourceCrop || args.faceCharacter || args.fixProportion || args.proportionCharacters || args.preserve))
         throw new Error('shot_image_guide_scope: select a guideFrame by itself to compose a version from the current references');
     requireDirection(win, [card]);
     const guide = args.guideFrame ? card.visual?.guideFrames?.[args.guideFrame - 1] : undefined;
@@ -4538,7 +4610,8 @@ export function shotImageRequest(args) {
     const state = guide && card.moments?.find(m => guide.momentIds?.includes(m.id))?.visible;
     const saved = sharedStart ? openingMark(card)?.prompt ?? draft ?? state ?? latin(shotVideo().statedStates(card).before)
         : guide && (guide.prompt ?? state ?? guide.picture);
-    const words = args.prompt ?? ((guide || sharedStart ? saved : !args.editExisting && draft) || fromCard);
+    const defaultFixPrompt = args.fixProportion ? 'Adjust only the flagged character head-to-body proportion to match the approved baseline while preserving facial identity, outfit and shot composition.' : undefined;
+    const words = args.prompt ?? ((guide || sharedStart ? saved : !args.editExisting && draft) || fromCard || defaultFixPrompt);
     if (guide && (!words || !latin(words)))
         throw new Error('image_prompt_language: supply the selected guide composition in English');
     const prompt = state && latin(state) && words && !words.includes(state) ? state + ' ' + words : words;
@@ -4676,6 +4749,10 @@ function buildShotImageRequest(args, win) {
     const [width, height] = (args.size ?? (fixedSize ? (wide ? '1536x1024' : '1024x1536') : (wide ? '1536x864' : '864x1536'))).split('x').map(Number);
     if (args.faceCharacter && (!args.editExisting || args.reframe || ![...cast, ...bystandersOf(shot)].includes(args.faceCharacter)))
         throw new Error('image_face_scope: faceCharacter requires an existing-frame edit of a visible cast member without reframing');
+    if (args.proportionCharacters && !args.fixProportion)
+        throw new Error('image_proportion_scope: proportionCharacters requires fixProportion');
+    if (args.fixProportion && (!args.editExisting || args.reframe))
+        throw new Error('image_proportion_scope: fixProportion requires editExisting without reframing');
     if (args.preserve && !args.editExisting)
         throw new Error('image_edit_required: preserve requires editExisting');
     if (args.reframe && (!args.editExisting || args.frame !== 'start'))
@@ -4723,22 +4800,76 @@ function buildShotImageRequest(args, win) {
         const warnings = [];
         const assets = propRefs(win, visibleProps, args.id, args.frame, warnings).refs;
         const sourceLabel = guide ? 'Image 2' : 'Image 1';
+        const proportionEditInputs = [];
+        const proportionEditLines = [];
+        const proportionBaselines = [];
+        if (args.fixProportion) {
+            const visible = [...cast, ...bystandersOf(shot)];
+            const channelRoot = basename(dirname(episode)) === 'episodes' ? dirname(dirname(episode)) : undefined;
+            const priorReview = readProportionReview(episode, metadata.sha256)
+                ?? (channelRoot ? readProportionReview(channelRoot, metadata.sha256) : null);
+            const targets = args.proportionCharacters
+                ?? (priorReview?.characters.filter(c => c.status === 'fail' || (c.status === 'manual_review' && priorReview.manualResolution?.decision === 'reject')).map(c => c.characterId).filter(id => visible.includes(id)))
+                ?? [];
+            const chosen = targets.length ? targets : visible;
+            if (!chosen.length || chosen.some(id => !visible.includes(id))) {
+                throw new Error('image_proportion_scope: fixProportion targets must be visible characters on this shot');
+            }
+            const { framing: shotFraming, viewpoint: shotViewpoint } = inferShotFramingAndViewpoint(shot);
+            const baseIndex = 2 + Number(!!guide) + Number(!!face);
+            for (const id of chosen) {
+                const folder = characterFolderFromBoard(boardDir, id);
+                const evalRow = priorReview?.characters.find(c => c.characterId === id);
+                const selectedRef = folder ? selectProportionReference(folder, {
+                    framing: evalRow?.framing ?? shotFraming,
+                    viewpoint: evalRow?.viewpoint ?? shotViewpoint,
+                    outfit: evalRow?.outfit,
+                }) : null;
+                if (!selectedRef || selectedRef.status !== 'ready' || !selectedRef.absolutePath || !selectedRef.reference || !selectedRef.version) {
+                    throw new Error(`proportion_baseline_required: ${id} needs a current approved proportion baseline before running fixProportion`);
+                }
+                if (evalRow &&
+                    (evalRow.baselineVersion !== selectedRef.version ||
+                        (evalRow.baselineFingerprint && selectedRef.baselineFingerprint && evalRow.baselineFingerprint !== selectedRef.baselineFingerprint))) {
+                    throw new Error(`proportion_review_stale: ${id} baseline changed since the saved review (${evalRow.baselineVersion}->${selectedRef.version}); re-run character_proportion action:"review" before running fixProportion`);
+                }
+                const propImgNum = baseIndex + proportionEditInputs.length;
+                proportionEditInputs.push(selectedRef.absolutePath);
+                proportionBaselines.push({ id, version: selectedRef.version, referenceSha256: selectedRef.reference.sha256, file: selectedRef.absolutePath });
+                let faceImgNum;
+                if (id !== args.faceCharacter) {
+                    try {
+                        const faceFile = resolve(boardDir, registeredFace(boardDir, id));
+                        faceImgNum = baseIndex + proportionEditInputs.length;
+                        proportionEditInputs.push(faceFile);
+                    }
+                    catch { /* Face panel optional if absent on legacy character. */ }
+                }
+                const directive = evalRow?.recommendedCorrection?.instruction
+                    ?? `For ${id}: rescale only the head-to-body and head-to-shoulder proportion to match Image ${propImgNum} (${selectedRef.promptGuidance}).`;
+                proportionEditLines.push(`Image ${propImgNum} is ${id}'s approved proportion baseline (${selectedRef.version}). ${directive}` +
+                    (faceImgNum ? ` Image ${faceImgNum} is ${id}'s registered face panel: preserve exact facial likeness and hair.` : ''));
+            }
+        }
         const prompt = [guide ? 'Image 1 sets the camera, frame edges and staged positions. Keep these boundaries in the edited picture.' : '',
             args.sourceCrop ? sourceLabel + ' is already cropped to the required opening composition. Keep its exact frame boundaries and subject scale. Refine image detail and apply the opening action below without widening the view.'
-                : args.reframe ? 'Reframe ' + sourceLabel + ' to the following opening composition. Zoom and crop the subject to these boundaries; the input image supplies identity, clothing, place and light, not the crop or expression.' : 'Edit ' + sourceLabel + '. Change only: ' + args.prompt,
+                : args.reframe ? 'Reframe ' + sourceLabel + ' to the following opening composition. Zoom and crop the subject to these boundaries; the input image supplies identity, clothing, place and light, not the crop or expression.'
+                    : args.fixProportion ? 'Edit ' + sourceLabel + ' to correct character head-to-body proportions ONLY. ' + args.prompt : 'Edit ' + sourceLabel + '. Change only: ' + args.prompt,
             face ? `Image ${guide ? 3 : 2} is the registered face of ${args.faceCharacter}. Match that person's facial identity and hair. ${sourceLabel} sets the pose, expression, wardrobe, lighting, background and all other people.` : '',
+            ...proportionEditLines,
             staleBeat && opening && !args.reframe ? 'Current story evidence for this opening: ' + opening : '',
             framing ? framing.assemble({ ...framing.frameOptions(shot, 'start'), scene: [imageContextWords, args.prompt].filter(Boolean).join(' '), noPerson: !cast.length }).prompt : '',
-            args.reframe ? 'Preserve the visible subject identity, clothing, environment and rendering style. Apply the authored opening state instead of copying a conflicting state from the input.' : 'Preserve all other visible details, identities, composition, lighting and rendering style unless the requested change requires otherwise.',
-            ...assets.map((ref, i) => 'Image ' + (2 + Number(!!guide) + Number(!!face) + i) + ' shows ' + ref.purpose + '.'),
+            args.reframe ? 'Preserve the visible subject identity, clothing, environment and rendering style. Apply the authored opening state instead of copying a conflicting state from the input.'
+                : args.fixProportion ? 'Preserve exact facial identity, hair, outfit/garment cut and layers, body pose, expression, camera framing, lighting, background and all unaffected people.' : 'Preserve all other visible details, identities, composition, lighting and rendering style unless the requested change requires otherwise.',
+            ...assets.map((ref, i) => 'Image ' + (2 + Number(!!guide) + Number(!!face) + proportionEditInputs.length + i) + ' shows ' + ref.purpose + '.'),
             args.preserve ? 'Preserve explicitly: ' + args.preserve : '', research].filter(Boolean).join('\n');
-        const call = imageCall({ directory: episode, assetId: args.id, inputs: [...(guide ? [resolve(boardDir, guide.path)] : []), input, ...(face ? [resolve(boardDir, face)] : []), ...assets.map(a => resolve(boardDir, a.path))], prompt,
+        const call = imageCall({ directory: episode, assetId: args.id, inputs: [...(guide ? [resolve(boardDir, guide.path)] : []), input, ...(face ? [resolve(boardDir, face)] : []), ...proportionEditInputs, ...assets.map(a => resolve(boardDir, a.path))], prompt,
             size: args.size, imageSize: args.imageSize, width: editWidth, height: editHeight, outDir: join(boardDir, 'images'), stem: `${args.id}-${args.role ?? args.frame}`, what: 'this frame edit' });
         if (staleBeat || imageFramingStatus(shot, win).status === 'stale')
             warnings.push({ level: 'warn', where: args.id, what: 'image_framing_stale: this edit inherits an image made from older shot inputs; normal generation rebuilds all current references and framing' });
         if (Math.abs(editWidth / editHeight - (wide ? 16 / 9 : 9 / 16)) > 0.001)
             warnings.push({ level: 'warn', where: args.id, what: `image_aspect_mismatch: ${editWidth}x${editHeight} differs from the delivery aspect; inspect its final crop` });
-        return { episode, assetId: args.id, ...call, ...(face ? { faceCharacter: args.faceCharacter } : {}), originalInputs: [resolve(boardDir, source), ...call.originalInputs], refs: (visual.references ?? []),
+        return { episode, assetId: args.id, ...call, ...(face ? { faceCharacter: args.faceCharacter } : {}), ...(proportionBaselines.length ? { proportionBaselines } : {}), originalInputs: [resolve(boardDir, source), ...call.originalInputs], refs: (visual.references ?? []),
             ...(location ? { location } : {}), ...(visual.locationFrame ? { locationFrame: visual.locationFrame } : {}), props, prompt,
             startBasis: frames.startBasis,
             warnings };
@@ -4842,10 +4973,17 @@ function buildShotImageRequest(args, win) {
         return inOpeningFrame(selected);
     };
     const drawn = forPicture(cast), drawnSeen = forPicture(seen);
+    const proportionPlan = characterProportionAttachments(boardDir, shot, args.id, [...drawn, ...drawnSeen], warnings);
+    const charBaseRefs = characterRefs(boardDir, win, args.id, drawn, 'image', warnings, conciseIdentity);
+    const propRefList = proportionPlan.refs;
+    const charBackRefs = charBaseRefs.filter(r => r.id.endsWith('-back'));
+    const charFrontFaceRefs = charBaseRefs.filter(r => !r.id.endsWith('-back'));
     const refs = [
         ...composition,
         ...(anchor ? [anchor] : []),
-        ...characterRefs(boardDir, win, args.id, drawn, 'image', warnings, conciseIdentity),
+        ...charFrontFaceRefs,
+        ...propRefList,
+        ...charBackRefs,
         // A bystander's face and front panels identify them in this picture only; the back panel stays out to leave room.
         ...drawnSeen.flatMap((id) => characterRefs(boardDir, win, args.id, [id], 'image', warnings, conciseIdentity).filter((ref) => !ref.id.endsWith('-back')).map((ref) => ({ ...ref, role: 'bystander' }))),
         ...propPictures.refs,
@@ -4897,11 +5035,11 @@ function buildShotImageRequest(args, win) {
         ordered = ordered.filter((ref) => !spare.includes(ref));
         warnings.push({ level: 'warn', where: args.id, what: `the saved image model has no room for the bystander ${view.slice(1)} panel(s), so ${view === '-face' ? 'the prompt alone draws them — describe them in prompt' : 'their outfit comes from the prompt'}` });
     }
-    // Beside a set the characters' back panels give way before the place picture, unless the crop shows a back.
+    // Beside a set or approved proportion baselines, characters' back panels give way before the place picture or proportion baseline, unless the crop shows a back.
     const backs = ordered.filter((ref) => ref.role === 'character' && ref.id.endsWith('-back'));
-    if (!shotOwned && set && look.some((ref) => ordered.includes(ref)) && ordered.length > limit && backs.length && view?.mode !== 'rear') {
+    if (!shotOwned && (set && look.some((ref) => ordered.includes(ref)) || propRefList.length > 0) && ordered.length > limit && backs.length && view?.mode !== 'rear') {
         ordered = ordered.filter((ref) => !backs.includes(ref));
-        warnings.push({ level: 'warn', where: args.id, what: 'the saved image model has no room for the characters\' back panels beside the set guide and the place picture, so their backs come from the front panels' });
+        warnings.push({ level: 'warn', where: args.id, what: 'the saved image model has no room for the characters\' back panels beside the set guide, proportion baseline and place picture, so their backs come from the front panels' });
     }
     if (set && look.length && ordered.length > limit) {
         ordered = ordered.filter((ref) => !look.includes(ref));
@@ -5003,7 +5141,7 @@ function buildShotImageRequest(args, win) {
         extras: subjectsAtMark?.length === 0 ? '' : extras, opening: momentWords,
         objects: [...matched, ...propPictures.refs.filter(ref => ordered.includes(ref))].map(ref => `${at(ref)} shows ${ref.purpose}.`).concat(research),
         rules: sceneWords,
-        build: [heightSentence(win, figures), heads.text, ...outfits].filter(Boolean).join(' '),
+        build: [heightSentence(win, figures), heads.text, ...proportionPlan.guidance, ...outfits].filter(Boolean).join(' '),
         place: look.some(ref => ordered.includes(ref)) ? at(look[0]) : undefined,
         style: [imagePrompts.assemble({ omitFraming: true, style: style.preset ? style : null, scene: '', tail: '' }).prompt],
         quoted: /"[^"]+"|“[^”]+”|‘[^’]+’/.test([opening, args.prompt].join(' ')),
@@ -5025,7 +5163,7 @@ function buildShotImageRequest(args, win) {
     const cameraWords = painted ? imagePrompts.assemble({ ...instant, tail: '', scene: '', noPerson: !figures.length && !extras }).prompt : '';
     const prompt = painted ? [painted.prompt, cameraWords, placement].filter(Boolean).join(' ') : [args.guideFrame && !first ? 'Compose the selected storyboard guide. Use its described instant, viewpoint, crop and pose.'
             : args.frame === 'start' && view ? `Create one opening image with this required crop: ${view.crop}.` : ordered.length ? 'Compose one picture from these images.' : '', roles, args.guideFrame && !first ? '' : lock,
-        placement, layoutWords, research, heightSentence(win, figures), heads.text, ...outfits,
+        placement, layoutWords, research, heightSentence(win, figures), heads.text, ...proportionPlan.guidance, ...outfits,
         drawnSeen.length ? `Also in this frame, without a line: ${drawnSeen.join(' and ')}, ${ordered.some((ref) => ref.role === 'bystander') ? 'drawn from the reference images that name them' : 'drawn as described below'} and placed as the description below says.` : '',
         extras && subjectsAtMark?.length !== 0 ? `Unnamed people in the frame, drawn without a reference: ${extras.replace(/[.\s]+$/, '')}.` : '',
         view ? 'Character panels identify the subject; include only the body regions named by the crop. A face reference does not require a face in the output.' : '',
@@ -5048,6 +5186,7 @@ function buildShotImageRequest(args, win) {
     const startBasis = startImageBasis({ ...shot, visual: { ...visual, ...(location ? { locationId: location } : {}), ...(args.bystanders ? { bystanders: seen } : {}), props } }, win.FORMAT, imageContextWords);
     return { episode, assetId: args.id, ...call, ...(packTail ? { originalInputs: [...sourcePaths, ...call.originalInputs] } : {}),
         ...(matches.length ? { continuity: matches.map(({ shotId, index }) => ({ shotId, index })) } : {}),
+        ...(proportionPlan.baselines.length ? { proportionBaselines: proportionPlan.baselines } : {}),
         canonicalPanels: true, ...(args.bystanders ? { bystanders: seen } : {}), refs: sent, ...(location ? { location } : {}), ...(locationFrame ? { locationFrame } : {}), props, prompt, warnings, startBasis };
 }
 export { imageCall };
@@ -5065,7 +5204,7 @@ export function completeShotImage(args) {
     const target = args.guideFrame ? 'guide-' + args.guideFrame : `(?:${args.frame}|shot_reference|scene_start|scene_end)`;
     if (!args.requestId || !new RegExp(`^${args.id}-${target}-v[1-9][0-9]*$`).test(args.requestId))
         throw new Error('shot_image_request_required: complete needs the matching handoff requestId and frame');
-    if (args.matchShot !== undefined || args.faceCharacter !== undefined || args.prompt !== undefined || args.editExisting !== undefined || args.reframe !== undefined || args.sourceCrop !== undefined || args.preserve !== undefined || args.location !== undefined || args.props !== undefined || args.bystanders !== undefined || args.size !== undefined || args.imageSize !== undefined || args.reserveUsd !== undefined)
+    if (args.matchShot !== undefined || args.faceCharacter !== undefined || args.fixProportion !== undefined || args.proportionCharacters !== undefined || args.prompt !== undefined || args.editExisting !== undefined || args.reframe !== undefined || args.sourceCrop !== undefined || args.preserve !== undefined || args.location !== undefined || args.props !== undefined || args.bystanders !== undefined || args.size !== undefined || args.imageSize !== undefined || args.reserveUsd !== undefined)
         throw new Error('shot_image_completion_scope: complete uses the saved request; omit generation options');
     const file = join(dirname(scenesPath(args.path)), 'images', `${args.requestId}.pending.json`);
     if (!existsSync(file))
@@ -5151,6 +5290,19 @@ export function recordShotImage(args, request) {
     const rel = relative(dirname(scenesPath(args.path)), request.file);
     const frames = { ...visual.frames, [args.frame]: rel };
     const notes = [...request.warnings];
+    if (request.proportionBaselines?.length) {
+        const channelRoot = basename(dirname(request.episode)) === 'episodes' ? dirname(dirname(request.episode)) : undefined;
+        const existingReview = readProportionReview(request.episode, output.sha256)
+            ?? (channelRoot ? readProportionReview(channelRoot, output.sha256) : null);
+        if (!existingReview?.promotionAllowed) {
+            notes.push({
+                level: 'warn',
+                code: 'proportion_review_pending',
+                where: args.id,
+                what: `proportion_review_pending: run character_proportion action:"review" on ${rel} (sha256 ${output.sha256.slice(0, 12)}) against approved baseline(s) ${request.proportionBaselines.map(b => `${b.id}@${b.version}`).join(', ')} before promoting to video`,
+            });
+        }
+    }
     const preview = stagedPreview(shots[index]);
     if (preview) {
         const key = stagedPictureKey(shots[index], request.sceneImageRole === 'scene_end' ? 'end' :

@@ -70,6 +70,7 @@ import { formatError, formatFileSize, saveBase64Image } from './media-utils.js';
 import { renderCapabilityStatus } from './capability-status.js';
 import { DURATION_TOOLS, resolveVideoDuration } from './video-duration.js';
 import { manageCharacter } from './character-manage.js';
+import { manageCharacterProportion } from './character-proportion.js';
 import { characterPanelRequest, characterPanelSchema, recordCharacterPanel } from './character-panel.js';
 import { localDesktopCatalog, LOCAL_DESKTOP_ENGINE } from './ltx-desktop-local.js';
 function seedancePreflightError(report) {
@@ -1378,6 +1379,14 @@ export const ROUTES = {
     character_manage: async (args) => {
         try {
             return text(JSON.stringify(manageCharacter(args), null, 2));
+        }
+        catch (error) {
+            return text(error instanceof Error ? error.message : String(error), true);
+        }
+    },
+    character_proportion: async (args) => {
+        try {
+            return text(JSON.stringify(manageCharacterProportion(args), null, 2));
         }
         catch (error) {
             return text(error instanceof Error ? error.message : String(error), true);

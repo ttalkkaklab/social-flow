@@ -1,5 +1,6 @@
 import { managedDispatch } from './episode-dispatch.js';
 import { requireDirection } from './viewer-intent.js';
+import { assertBoardProportionGate } from './character-proportion.js';
 import { backgroundAdvice } from './background-action.js';
 import { checkContinuousPrompt, checkOrderedStates, checkShotRun, completeShotDirection, guideHeading, guideLayouts, orderedStates, shotAssignment, shotComposition, staleShotPrompt } from './shot-composition.js';
 import { actionPhase, guideImageBasis, openingImageStale } from './shot-image-basis.js';
@@ -1006,8 +1007,131 @@ function withBoardAdvice(plan, context, sceneNo) {
                 'Direct what fills the take in the shot\'s action and closing state. The take is kept whole: choose the cut with the card\'s edit.in and edit.out after watching it.' });
     return advice.length && plan.promptGuidance ? { ...plan, promptGuidance: { ...plan.promptGuidance, advice: [...plan.promptGuidance.advice, ...advice] } } : plan;
 }
+function resolvedProportionInputs(plan, board) {
+    const out = [];
+    const seen = new Set();
+    const boardDir = path.join(plan.episode, 'storyboard');
+    // Collect registered background and non-costume prop files so they are never misclassified as character shots.
+    const nonCharacterFiles = new Set();
+    const doc = (board.SB_DOC ?? {});
+    const addKnown = (raw) => {
+        if (typeof raw !== 'string' || !raw.trim())
+            return;
+        try {
+            nonCharacterFiles.add(fs.realpathSync(path.resolve(boardDir, raw)));
+        }
+        catch { /* ignore */ }
+    };
+    const locs = Array.isArray(doc.locations) ? doc.locations : Object.values((doc.locations ?? {}));
+    for (const loc of locs) {
+        if (!loc || typeof loc !== 'object')
+            continue;
+        const row = loc;
+        addKnown(row.imageUrl);
+        addKnown(row.referenceImage);
+        for (const p of Object.values(row.panels ?? {}))
+            addKnown(p);
+    }
+    const propsList = Array.isArray(doc.props) ? doc.props : Object.values((doc.props ?? {}));
+    for (const prop of propsList) {
+        if (!prop || typeof prop !== 'object')
+            continue;
+        const row = prop;
+        if (row.kind === 'costume')
+            continue;
+        addKnown(row.imageUrl);
+        for (const r of row.references ?? [])
+            addKnown(r?.path);
+    }
+    const add = (item) => {
+        if (!item.path || /\.(wav|mp3|m4a|aac|flac|ogg|mp4|mov|webm|mkv|json|js|md)$/i.test(item.path))
+            return;
+        try {
+            const real = fs.realpathSync(item.path);
+            if (nonCharacterFiles.has(real))
+                return;
+        }
+        catch { /* let gate report missing/unreadable */ }
+        const key = `${item.shotId ?? ''}:${item.role}:${item.path}`;
+        if (seen.has(key))
+            return;
+        seen.add(key);
+        out.push(item);
+    };
+    for (const pic of plan.requiredPictures ?? []) {
+        add({ path: pic.path, role: pic.role, shotId: pic.shotId });
+    }
+    for (const binding of plan.imageBindings ?? []) {
+        if (!binding.submitted)
+            continue;
+        if (['background', 'location', 'style', 'prop'].includes(binding.role))
+            continue;
+        const bindingChar = binding.character;
+        add({
+            path: binding.path,
+            role: binding.role,
+            shotId: plan.shotId,
+            ...(bindingChar ? { characterIds: [bindingChar] } : {}),
+        });
+    }
+    if (plan.sceneRequest && 'images' in plan.sceneRequest) {
+        for (const img of plan.sceneRequest.images ?? []) {
+            if (['background', 'location', 'style', 'prop'].includes(img.role))
+                continue;
+            add({
+                path: img.path,
+                role: img.role,
+                shotId: img.shotId,
+                ...(img.character ? { characterIds: [img.character] } : {}),
+            });
+        }
+    }
+    // Also inspect explicit wire-level frame/image paths in plan.args so no provider-submitted image escapes.
+    const args = (plan.args ?? {});
+    for (const field of ['imagePath', 'sourceImagePath', 'firstFramePath', 'firstFrameImagePath', 'lastFramePath', 'lastFrameImagePath', 'lastImagePath']) {
+        if (typeof args[field] === 'string')
+            add({ path: path.resolve(plan.episode, args[field]), role: field, shotId: plan.shotId });
+    }
+    for (const listField of ['middleImagePaths', 'referenceImagePaths']) {
+        if (Array.isArray(args[listField])) {
+            for (const entry of args[listField]) {
+                if (typeof entry === 'string')
+                    add({ path: path.resolve(plan.episode, entry), role: listField, shotId: plan.shotId });
+            }
+        }
+    }
+    if (Array.isArray(args.keyframes)) {
+        for (const kf of args.keyframes) {
+            if (typeof kf?.imagePath === 'string')
+                add({ path: path.resolve(plan.episode, kf.imagePath), role: 'keyframe', shotId: plan.shotId });
+        }
+    }
+    if (Array.isArray(args.images)) {
+        for (const im of args.images) {
+            if (typeof im?.imagePath === 'string')
+                add({ path: path.resolve(plan.episode, im.imagePath), role: 'image', shotId: plan.shotId });
+        }
+    }
+    if (Array.isArray(args.references)) {
+        for (const ref of args.references) {
+            if (typeof ref?.imagePath === 'string' && !ref.nonCharacter) {
+                add({ path: path.resolve(plan.episode, ref.imagePath), role: ref.background ? 'start' : 'reference', shotId: plan.shotId });
+            }
+        }
+    }
+    if (Array.isArray(args.shots)) {
+        for (const s of args.shots) {
+            if (typeof s?.imagePath === 'string')
+                add({ path: path.resolve(plan.episode, s.imagePath), role: 'start', shotId: s.id ?? plan.shotId });
+        }
+    }
+    return out;
+}
 function checkGenerationMedia(plan, context) {
-    load(shared).assertGenerationMedia(context.storedBoard ?? context.board, path.join(plan.episode, 'storyboard'), plan.args, plan.inputs);
+    const board = (context.storedBoard ?? context.board);
+    load(shared).assertGenerationMedia(board, path.join(plan.episode, 'storyboard'), plan.args, plan.inputs);
+    const ids = (plan.shotIds?.length ? plan.shotIds : plan.shotId ? [plan.shotId] : undefined);
+    assertBoardProportionGate(plan.episode, board, ids, resolvedProportionInputs(plan, board));
 }
 /** Only the complete request derived from this storyboard revision can enter production. */
 function storyboardPlan(input, resolved, historical = false) {
@@ -1148,8 +1272,14 @@ function buildFittedPlan(input, resolved, persist, historical = false) {
                 throw new Error(issue.what);
         }
     }
-    if (!historical)
+    if (!historical) {
         requireActionShots(resolved.context);
+        const board = resolved.context.storedBoard ?? resolved.context.board;
+        const ids = (resolved.context.sceneMembers ?? [resolved.context.shot])
+            .map(card => card?.id)
+            .filter((id) => typeof id === 'string');
+        assertBoardProportionGate(input.episode, board, ids.length ? ids : undefined);
+    }
     for (let step = 0;; step++) {
         try {
             let plan = buildVideoPlan(input, resolved, persist, step);
@@ -3005,6 +3135,7 @@ export function approveVideo(raw) {
         // A yes covers the plan the user saw; a plan whose shot changed since cannot run (video_execute), so it takes none.
         const context = approvedContext(plan);
         requireCycleHandoff(episode, context.storedBoard);
+        checkGenerationMedia(plan, context);
         if (!plan.speechRoute || hash(plan.speechRoute) !== hash(context.speechRoute) || plan.tool !== sceneVideoTool(context.selection, context.speechRoute.operation))
             throw new Error('video_plan_stale: the stored operation conflicts with the scene speakers');
         const changedSceneInput = plan.sceneNo !== undefined && Object.entries(plan.inputs).some(([file, digest]) => !fs.existsSync(file) || createHash('sha256').update(fs.readFileSync(file)).digest('hex') !== digest);
@@ -3424,6 +3555,8 @@ export async function executeVideo(raw, dispatch) {
         }
         const approval = requirePlanApproval(plan);
         const existing = state.jobs[plan.requestId];
+        if (!existing)
+            checkGenerationMedia(plan, context);
         if (!existing || (plan.higgsfieldQuote && existing.status === 'reserved' && !existing.providerId))
             requireCycleHandoff(episode);
         if (existing) {
