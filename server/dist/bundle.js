@@ -149452,7 +149452,7 @@ import * as path23 from "node:path";
 // package.json
 var package_default = {
   name: "@zeans/social-flow-mcp-server",
-  version: "0.136.10",
+  version: "0.136.11",
   license: "Apache-2.0",
   description: "Bundled MCP server for Social Flow. Manage channels, write stories, direct shots, review generated media and publish to YouTube, TikTok, Instagram, Facebook Pages and Threads.",
   type: "module",
@@ -196243,7 +196243,7 @@ Object.assign(ROUTES, NOVEL_ROUTES);
 // src/index.ts
 import { readFileSync as readFinalRequest } from "node:fs";
 var server = new Server(
-  { name: "social-flow", version: "0.136.10" },
+  { name: "social-flow", version: "0.136.11" },
   { capabilities: { tools: {} }, instructions: SERVER_INSTRUCTIONS }
 );
 server.setRequestHandler(ListToolsRequestSchema, async () => {

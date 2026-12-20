@@ -4,7 +4,7 @@ Social Flow is a Claude Code and Codex plugin for making a channel's short video
 
 Paid generation waits for you to approve the plan and its cost. Publishing needs your approval for each post or an approved standing plan.
 
-[User manual](https://ttalkkaklab.github.io/social-flow/) · [Install](#install) · [First episode](#first-episode) · [Skills](#skills) · [MCP tools](#mcp-tools) · [Contributing](CONTRIBUTING.md)
+[User manual](https://ttalkkaklab.github.io/social-flow/) · [Install](#install) · [Update](#update) · [First episode](#first-episode) · [Skills](#skills) · [MCP tools](#mcp-tools) · [Contributing](CONTRIBUTING.md)
 
 ## What it does
 
@@ -40,7 +40,7 @@ cd ~/Videos/field-notes
 codex
 ```
 
-To check the connection, ask **“Use Social Flow's `project_manage` with action `options` and show the output formats.”** Expect `shorts-9x16` and `youtube-long-16x9`. The check needs no provider key or account. If only the skills appear, see [Troubleshooting](docs/troubleshooting.md). To update, see [Update an existing installation](docs/getting-started.md#update-an-existing-installation).
+To check the connection, ask **“Use Social Flow's `project_manage` with action `options` and show the output formats.”** Expect `shorts-9x16` and `youtube-long-16x9`. The check needs no provider key or account. If only the skills appear, see [Troubleshooting](docs/troubleshooting.md).
 
 <details>
 <summary>Local checkout and other hosts</summary>
@@ -57,6 +57,26 @@ To try a checkout, run `claude --plugin-dir /absolute/path/to/social-flow` from 
 Writing, directing and prompt drafting need a host that can start fresh subagents. A tools-only connection can still inspect existing work. [Authoring handoffs](skills/_shared/production-workflow.md#episode-authoring-handoffs)
 
 </details>
+
+## Update
+
+Claude Code and Codex both use this GitHub repository as their marketplace. Releases come from `main`. Your channels and episodes stay in your content folder.
+
+**Claude Code** · Open `/plugin` → **Marketplaces** → **social-flow** and enable **Auto-update**. Claude Code leaves it off by default for this marketplace. To update now, run both commands in your terminal.
+
+```sh
+claude plugin marketplace update social-flow
+claude plugin update social-flow@social-flow
+```
+
+**Codex CLI** · Refresh the marketplace and install the current release.
+
+```sh
+codex plugin marketplace upgrade social-flow
+codex plugin add social-flow@social-flow
+```
+
+Restart the CLI in your content folder and repeat the connection check above. [Check an existing installation](docs/getting-started.md#update-an-existing-installation)
 
 ## First episode
 
