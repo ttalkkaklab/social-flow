@@ -1,3 +1,4 @@
+import { requireEpisodeDispatch } from './episode-dispatch.js';
 /** The GenAI gateway's video adapters. Every request goes through the gateway's common generation API:
  * `POST /v1/generations` (one body per mode: text2video, image2video, audio2video, msr and scene),
  * `POST /v1/generations/validate` for a scene, `GET /v1/generations/{id}` for status and `GET /v1/models`
@@ -651,6 +652,7 @@ export async function generateGenaiVideo(operation: Operation, input: unknown, s
   }
   if (fs.existsSync(receiptPath)) return followSubmission();
   if (fs.existsSync(videoPath)) throw new Error('GenAI output already exists');
+  requireEpisodeDispatch('video', videoPath, args);
   const tools = { 'text-to-video': 'astra_genai_text2video', 'image-to-video': 'astra_genai_img2video', 'audio-to-video': 'astra_genai_audio2video', msr: 'astra_genai_msr' };
   await checkGenaiVideoOptions(tools[operation], args);
   // Upload before the receipt exists: a failed upload leaves nothing to recover and the call can simply run again.
@@ -722,6 +724,7 @@ async function generateGenaiScene(args: GenaiSceneArgs, signal?: AbortSignal, po
     return finish();
   }
   if (fs.existsSync(videoPath)) throw new Error('GenAI output already exists');
+  requireEpisodeDispatch('video', videoPath, args);
   // The gateway compiles the scene once more; a scene whose labels, length or cuts moved since planning is not submitted.
   // Nothing exists yet, so any failure here closes the request without a job.
   let submitted: ReturnType<typeof genaiSceneBody>;

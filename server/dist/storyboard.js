@@ -14,7 +14,8 @@ import { IMAGE_TIERS } from './gemini-image.js';
 import { imageComposition } from './image-composition.js';
 import { assertCameraPrompt, requireSceneCameraReviews } from './scene-camera-review.js';
 import { authoringGuard, episodePerformance, pacingReadSchema, readAuthoringStatus, requireCycleHandoff, requirePromptHandoff, workflowEpisode } from './production-workflow.js';
-import { checkedAssetResearch, researchDirection } from './asset-research.js';
+import { assetCoverage, requireAssets } from './asset-coverage.js';
+import { assetSearchStatus, checkSheetChanges, saveSearchDecision, checkedAssetResearch, researchDirection } from './asset-research.js';
 import { readImageState } from './image-state.js';
 import { imageCall, imageContext } from './image-routing.js';
 import { nonEnglishOutsideQuotes } from './prompt-language.js';
@@ -329,6 +330,8 @@ export const guideFramesSchema = z.array(z.object({
     path: nonEmpty.optional().describe('Inspected local composition image relative to the storyboard'),
 }).strict());
 const visualSchema = z.object({
+    worn: z.record(nonEmpty).optional(),
+    assetReview: z.object({ basis: nonEmpty, excluded: z.record(nonEmpty).optional() }).strict().optional(),
     guideFrames: guideFramesSchema.optional(),
     imagePromptDrafts: z.record(imagePromptRole, nonEmpty).optional(),
     camera: cameraSchema.optional(),
@@ -436,7 +439,7 @@ export const shotSchema = z
     }).optional(),
 })
     .passthrough();
-export const readLevelSchema = z.enum(['outline', 'scenes', 'shots', 'full', 'direction']);
+export const readLevelSchema = z.enum(['outline', 'scenes', 'shots', 'full', 'direction', 'assets']);
 const audienceId = z.string().trim().min(1);
 const aceRecordingSchema = z.object({ songId: nonEmpty, file: nonEmpty, sha256: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
 const cueId = audienceId.regex(/^[a-z0-9][a-z0-9-]*$/);
@@ -742,6 +745,9 @@ export function bindScenePrompt(scene, cards, plan, prompt, legacyPace = false, 
 /** Read plans and recorded evidence without claiming to have inspected media or validated reviews. */
 export function readStoryboard(args) {
     const { win, file, sha256 } = readBoard(args.path);
+    if (args.level === 'assets')
+        return { file, sha256, assetSearch: assetSearchStatus(dirname(file)),
+            ...assetCoverage(win, dirname(file), args.shotId ? [args.shotId] : undefined), sheets: win.SB_DOC };
     const { sceneCameraRanges, videoPromptScope } = boardCameraDirections(win);
     const { pacing, knowledge } = episodePerformance(dirname(file), win);
     const storyCycles = loadFromHere(join(REFERENCES_DIR, 'story-cycles.js')).readCycles(dirname(file), win, pacing);
@@ -1060,6 +1066,11 @@ export const storyboardApplySchema = z.object({
     expectedSha256: z.string().regex(/^[a-f0-9]{64}$/).optional().describe('Required for propSheet file edits; use the hash from storyboard_read'),
     audienceEffects: audienceEffectsSchema.optional(),
     sfxEntries: sfxEntriesSchema.optional(),
+    assetSearch: z.discriminatedUnion('action', [
+        z.object({ action: z.literal('restore') }).strict(),
+        z.object({ action: z.literal('skip'), hostSearchUnavailable: z.literal(true), confirmWithoutSearch: z.literal(true),
+            reason: nonEmpty, userReply: nonEmpty }).strict()
+    ]).optional(),
     propSheet: z.object({
         props: z.array(z.record(z.unknown())),
         continuity: z.record(z.unknown()).optional(),
@@ -2133,6 +2144,17 @@ export function applyStoryboard(args, opts = {}) {
     const originalHash = createHash('sha256').update(original).digest('hex');
     if (args.expectedSha256 !== undefined && args.expectedSha256 !== originalHash)
         throw new Error('head_moved: reread storyboard');
+    if (args.assetSearch) {
+        if (!exists || args.expectedSha256 !== originalHash)
+            throw Error('head_moved: reread assets before recording a search decision');
+        if (Object.keys(args).some(key => !['assetSearch', 'path', 'expectedSha256', 'draft', 'dryRun'].includes(key)))
+            throw Error('asset_search_scope: record the user decision separately from sheet edits');
+        if (!args.dryRun)
+            saveSearchDecision(dirname(file), args.assetSearch);
+        return { file, written: !args.dryRun, created: false, approvalDropped: false, shots: win.SCENES?.length ?? 0,
+            scenes: win.STRUCTURE?.scenes.length ?? 0, sequences: win.STRUCTURE?.sequences.length ?? 0, synced: 0, findings: [],
+            board: [assetSearchStatus(dirname(file)).next] };
+    }
     if (audienceEdit && args.expectedSha256 !== originalHash)
         throw new Error('head_moved: audience edits require the current expectedSha256');
     if (args.imagePromptDrafts && args.expectedSha256 !== originalHash)
@@ -2161,6 +2183,22 @@ export function applyStoryboard(args, opts = {}) {
             throw new Error('story_music: edit existing passages and recordings through story_music');
     }
     const { win: next, findings, synced } = applyPatch(win, args, { ...opts, creating: !exists, referenceDirectory: dirname(file) });
+    if (changesProps || incomingDoc)
+        checkSheetChanges(previousDoc, next.SB_DOC, dirname(file));
+    const priorInventory = win.STORY?.assetInventoryVersion;
+    const story = next.STORY;
+    if (priorInventory && story?.assetInventoryVersion !== priorInventory)
+        throw Error('asset_inventory_required: preserve the inventory version');
+    if (story?.shotVideoVersion === 2 && win.STORY?.shotVideoVersion !== 2)
+        story.assetInventoryVersion = 1;
+    if (!opts.completingShotImage && !args.dryRun) {
+        const prior = new Map(win.SCENES?.map(c => [c.id, c]));
+        const images = (card) => [card?.referenceImage, card?.visual?.bg,
+            ...(Object.values(card?.visual?.frames ?? {}).filter((value) => typeof value === 'string' && /\.(png|webp|jpe?g)$/i.test(value))), ...(card?.visual?.guideFrames ?? []).map(g => g.path)].filter(Boolean);
+        const adopted = (next.SCENES ?? []).filter(c => images(c).some(p => !images(prior.get(c.id)).includes(p))).map(c => c.id);
+        if (adopted.length)
+            requireAssets(next, dirname(file), adopted);
+    }
     const hook = hookContract().resolveBoardHook(win, next, args, { directory: dirname(file), outline: opts.outline, ...opts.hookChange });
     if (hook.issue)
         findings.push(hook.issue);
@@ -2365,7 +2403,7 @@ export function applyStoryboard(args, opts = {}) {
                 return [...report.findings.map(f => f.what), ...report.promiseCoverage.findings
                         .filter(f => f.code !== 'promise_shot_missing' || next.SCENES?.length)
                         .map(f => f.code + ' · ' + f.where + ' · ' + f.what)];
-            }, () => (st?.scenes ?? []).flatMap(scene => picturePlanAdvice(scene, next)), () => cameraAdviceLines(next), () => contract().timeDigest(next), firstLine, () => lineFitReading(next), opening, () => cliches().digest(next), () => audienceSound().spottingDigest(next), () => propContinuity().researchDigest(next, (path) => existsSync(resolve(dirname(file), path)))]
+            }, () => (st?.scenes ?? []).flatMap(scene => picturePlanAdvice(scene, next)), () => cameraAdviceLines(next), () => contract().timeDigest(next), firstLine, () => lineFitReading(next), opening, () => cliches().digest(next), () => audienceSound().spottingDigest(next), () => assetSearchStatus(dirname(file)).waived ? [] : propContinuity().researchDigest(next, (path) => existsSync(resolve(dirname(file), path)))]
             .flatMap((read) => { try {
             return read();
         }
@@ -4277,7 +4315,7 @@ const propContinuity = () => loadFromHere(join(REFERENCES_DIR, 'prop-continuity.
  */
 function propRefs(win, visible, shotId, frame, warnings) {
     const warn = (what) => warnings.push({ level: 'warn', where: shotId, what });
-    const refs = [], unseen = [];
+    const refs = [];
     for (const snap of visible) {
         const id = snap.propId, entry = docEntry(win, 'props', id);
         if (snap.errors.length)
@@ -4308,18 +4346,11 @@ function propRefs(win, visible, shotId, frame, warnings) {
         if (skipped.length)
             warn(`the ${id} prop's ${skipped.join(', ')} is not English and stays out of the image prompt — write it in English on the prop sheet, with the words the prop displays inside quotation marks`);
         const purpose = `the ${id} prop` + (detail ? `: ${detail}` : '');
-        if (file)
-            refs.push({ id: `${shotId}-prop-${id}`, path: file, role: 'prop', use: 'image', purpose });
-        else {
-            warn(`the ${id} prop has no picture (references or imageUrl), so the model draws it from the prompt alone — add its image to the prop sheet`);
-            unseen.push(`Also show ${purpose}.`);
-        }
+        if (!file)
+            throw Error('asset_coverage_required: provide a sheet image for ' + id);
+        refs.push({ id: `${shotId}-prop-${id}`, path: file, role: 'prop', use: 'image', purpose });
     }
-    // A prop drawn from imagination: nobody recorded what the real thing looks like (prop-research.md). Reported, never refused.
-    const unresearched = propContinuity().research(win).undecided.filter((id) => visible.some(snap => snap.propId === id));
-    if (unresearched.length)
-        warn(`prop_research_missing: ${unresearched.join(', ')} ${unresearched.length > 1 ? 'go' : 'goes'} into this frame with no look-up of the real thing recorded — research it and record research {sources, observed} on the prop sheet, or research:"none" (prop-research.md)`);
-    return { refs, unseen };
+    return { refs };
 }
 function docEntry(win, kind, id) {
     const list = win.SB_DOC?.[kind];
@@ -4558,8 +4589,9 @@ export function shotImageRequest(args) {
         else if (openingGuide || card.pictureBeat || card.moments || source)
             request.pictureOpening = opening;
     }
+    const evidence = requireAssets(win, dirname(scenesPath(args.path)), [args.id]);
     const sourceBasis = shotImageSourceBasis(args.path, args.id, request, win);
-    return { ...request, sourceBasis, ...(handoff.tracked ? { boardRevision: handoff.boardRevision } : {}), inputHashes: Object.fromEntries([...new Set([...request.inputs, ...(request.originalInputs ?? [])])].map(file => [file, createHash('sha256').update(readFileSync(file)).digest('hex')])) };
+    return { ...request, sourceBasis, ...(handoff.tracked ? { boardRevision: handoff.boardRevision } : {}), inputHashes: Object.fromEntries([...new Set([...Object.keys(evidence), ...request.inputs, ...(request.originalInputs ?? [])])].map(file => [file, createHash('sha256').update(readFileSync(file)).digest('hex')])) };
 }
 function buildShotImageRequest(args, win) {
     const shots = win.SCENES ?? [];
@@ -4604,6 +4636,8 @@ function buildShotImageRequest(args, win) {
     // An end image keeps its own props (frames.endProps) — a prop handed over can appear only at the end.
     const recorded = args.frame === 'end' && Array.isArray(frames.endProps) ? frames.endProps : visual.props;
     const props = args.props ?? (Array.isArray(recorded) ? recorded.filter((id) => typeof id === 'string') : []);
+    if (args.props && args.frame === 'start' && Array.isArray(recorded) && recorded.some(id => !props.includes(id)))
+        throw Error('asset_coverage_required: update visible props on the board before changing the request');
     const entry = location ? docEntry(win, 'locations', location) : undefined;
     const mark = args.guideFrame ? shot.visual?.guideFrames?.[args.guideFrame - 1] : undefined;
     const first = args.frame === 'start' && isOpening(mark);
@@ -4686,6 +4720,8 @@ function buildShotImageRequest(args, win) {
         const opening = pictureOpening(shot, owner);
         const face = args.faceCharacter ? registeredFace(boardDir, args.faceCharacter) : undefined;
         const guide = stagedPreview(shot)?.[args.frame];
+        const warnings = [];
+        const assets = propRefs(win, visibleProps, args.id, args.frame, warnings).refs;
         const sourceLabel = guide ? 'Image 2' : 'Image 1';
         const prompt = [guide ? 'Image 1 sets the camera, frame edges and staged positions. Keep these boundaries in the edited picture.' : '',
             args.sourceCrop ? sourceLabel + ' is already cropped to the required opening composition. Keep its exact frame boundaries and subject scale. Refine image detail and apply the opening action below without widening the view.'
@@ -4694,10 +4730,10 @@ function buildShotImageRequest(args, win) {
             staleBeat && opening && !args.reframe ? 'Current story evidence for this opening: ' + opening : '',
             framing ? framing.assemble({ ...framing.frameOptions(shot, 'start'), scene: [imageContextWords, args.prompt].filter(Boolean).join(' '), noPerson: !cast.length }).prompt : '',
             args.reframe ? 'Preserve the visible subject identity, clothing, environment and rendering style. Apply the authored opening state instead of copying a conflicting state from the input.' : 'Preserve all other visible details, identities, composition, lighting and rendering style unless the requested change requires otherwise.',
+            ...assets.map((ref, i) => 'Image ' + (2 + Number(!!guide) + Number(!!face) + i) + ' shows ' + ref.purpose + '.'),
             args.preserve ? 'Preserve explicitly: ' + args.preserve : '', research].filter(Boolean).join('\n');
-        const call = imageCall({ directory: episode, assetId: args.id, inputs: [...(guide ? [resolve(boardDir, guide.path)] : []), input, ...(face ? [resolve(boardDir, face)] : [])], prompt,
+        const call = imageCall({ directory: episode, assetId: args.id, inputs: [...(guide ? [resolve(boardDir, guide.path)] : []), input, ...(face ? [resolve(boardDir, face)] : []), ...assets.map(a => resolve(boardDir, a.path))], prompt,
             size: args.size, imageSize: args.imageSize, width: editWidth, height: editHeight, outDir: join(boardDir, 'images'), stem: `${args.id}-${args.role ?? args.frame}`, what: 'this frame edit' });
-        const warnings = [];
         if (staleBeat || imageFramingStatus(shot, win).status === 'stale')
             warnings.push({ level: 'warn', where: args.id, what: 'image_framing_stale: this edit inherits an image made from older shot inputs; normal generation rebuilds all current references and framing' });
         if (Math.abs(editWidth / editHeight - (wide ? 16 / 9 : 9 / 16)) > 0.001)
@@ -4965,7 +5001,7 @@ function buildShotImageRequest(args, win) {
         })),
         viewer: viewerId,
         extras: subjectsAtMark?.length === 0 ? '' : extras, opening: momentWords,
-        objects: [...matched, ...propPictures.refs.filter(ref => ordered.includes(ref))].map(ref => `${at(ref)} shows ${ref.purpose}.`).concat(propPictures.unseen, research),
+        objects: [...matched, ...propPictures.refs.filter(ref => ordered.includes(ref))].map(ref => `${at(ref)} shows ${ref.purpose}.`).concat(research),
         rules: sceneWords,
         build: [heightSentence(win, figures), heads.text, ...outfits].filter(Boolean).join(' '),
         place: look.some(ref => ordered.includes(ref)) ? at(look[0]) : undefined,
@@ -4997,7 +5033,7 @@ function buildShotImageRequest(args, win) {
         independentEnd ? 'Show the final visible state of this scene, including the camera landing and final focus.' :
             args.role === 'scene_end' ? `${openingLabel} is the ${closingSource ? 'final shot’s opening composition' : 'scene opening'}. Keep continuity of place and light as the final shot reaches its closing state.` :
                 args.frame === 'end' ? `This is the last frame of the shot that opens on ${openingLabel}. Keep its place, light and every identity, applying the planned action, camera landing and final focus.` : '',
-        ...propPictures.unseen, body.charAt(0).toUpperCase() + body.slice(1),
+        body.charAt(0).toUpperCase() + body.slice(1),
         worn ? `Expressions in this frame: ${worn}.` : '',
         first && view ? `Final frame boundaries: ${view.crop}.` : ''].filter(Boolean).join(' ');
     const target = args.guideFrame ? 'guide-' + args.guideFrame : args.role ?? args.frame;
@@ -5090,6 +5126,7 @@ export function verifyShotImageInputs(path, id, request, win = readOutline(path)
     }
     const card = (win.SCENES ?? []).find(c => c.id === id);
     if (card) {
+        requireAssets(win, dirname(scenesPath(path)), [id]);
         requireDirection(win, [card]);
         const episode = workflowEpisode(dirname(scenesPath(path)));
         if (episode) {
@@ -5173,7 +5210,7 @@ export function recordShotImage(args, request) {
             const painted = request.locationFrame && shotVideo().isShotVideo(win) ? guideCheck(dirname(scenesPath(args.path)), request.file, request.locationFrame, args.id) : undefined;
             if (painted)
                 notes.push(...painted.findings);
-            shots[index] = { ...shots[index], referenceImage: rel, visual: { ...visual, ...staging, ...(request.bystanders ? { bystanders: request.bystanders } : {}),
+            shots[index] = { ...shots[index], referenceImage: rel, visual: { ...visual, ...staging, ...(request.props.length ? { props: request.props } : {}), ...(request.bystanders ? { bystanders: request.bystanders } : {}),
                     ...(painted ? { locationFrame: painted.check ? { ...request.locationFrame, check: painted.check } : request.locationFrame } : {}) } };
         }
         else {
@@ -5462,6 +5499,9 @@ export function checkStoryboard(args) {
         seen.add(key);
         return true;
     });
+    for (const row of assetCoverage(win, dirname(file)).reports)
+        for (const what of row.issues)
+            structure.push({ level: args.draft ? 'warn' : 'bad', code: 'asset_coverage_required', where: row.id, what });
     for (const shot of missingDirections(win, win.SCENES ?? []))
         structure.push({ level: args.draft ? 'warn' : 'bad', where: String(shot.id), code: 'viewer_intent_required', what: intentMessage });
     // One sentence standing as the same reason on several shots is a copy, whatever field it sits in.

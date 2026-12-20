@@ -1,3 +1,4 @@
+import {offline, research} from './fixtures/asset-research.mjs';
 import {intentKey} from '../dist/viewer-intent.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -340,6 +341,7 @@ test('shotFrame renders the set once per camera and reuses the render',t=>{
     fs.writeFileSync(path.join(board,'opening.png'),png);
     const request=()=>{
       fs.writeFileSync(path.join(board,'scenes.js'),`window.SCENES=${JSON.stringify(win.SCENES)};window.FORMAT="youtube-long-16x9";window.PRODUCTION=${JSON.stringify(win.PRODUCTION)};window.SB_DOC=${JSON.stringify({locations:[{id:'set',manifest:'../set/location.json'}]})};`);
+      offline(board);
       return shotImageRequest({path:board,id:'s0001',frame:'end',location:undefined,prompt:'Mina waits.'});
     };
     win.SCENES[0].visual.locationId='set';
@@ -382,6 +384,7 @@ test('without Blender a set builds, frames the shot with a three.js guide, sends
     plan.directedFor=plan.intentKey=intentKey(win.SCENES[0]);
     L.bind(win,0,board,{manifest:built.manifest,stateId:'day',cameraId:Object.keys(m.cameras)[0],blocking:{actors:[{id:'mina',height:1.6,color:'#d0342c',start:{position:[0.4,-0.9,0],rotationZDeg:0}}]}});
     assert.throws(()=>L.render(win,0,board),/location_blender_required/);
+    offline(board);
     const sb={locations:[{id:'workshop',manifest:path.relative(board,built.manifest),panels:{front:'front.png'}}]};
     const structure={version:STRUCTURE_VERSION,scenes:[{no:1,place:'Workshop',locationId:'workshop',time:'Noon',event:'Mina waits',summary:'Mina waits alone in the workshop.',charge:{open:'-',close:'+'},turn:'She hears the door'}],sequences:[{id:'q1',title:'Wait',purpose:'Set the room',scenes:[1]}]};
     const save=()=>fs.writeFileSync(path.join(board,'scenes.js'),`window.STRUCTURE=${JSON.stringify(structure)};window.SCENES=${JSON.stringify(win.SCENES)};window.FORMAT="youtube-long-16x9";window.SB_DOC=${JSON.stringify(sb)};`);
@@ -423,6 +426,7 @@ test('shot_image refuses even a single shot without a Blender animatic',()=>{
     const board=path.join(dir,'storyboard');fs.mkdirSync(board);fs.writeFileSync(path.join(board,'front.png'),png);
     const shot=id=>({id,shot:{size:'ws',angle:'eye',render:{mode:'generated_video'}},visual:{character:[],locationId:'cafe',frames:{mode:'first_frame'}}});
     const write=shots=>fs.writeFileSync(path.join(board,'scenes.js'),`window.SCENES=${JSON.stringify(shots)};window.FORMAT="youtube-long-16x9";window.SB_DOC=${JSON.stringify({locations:[{id:'cafe',panels:{front:'front.png'}}]})};`);
+    offline(board);
     const codes=()=>shotImageRequest({path:board,id:'s0001',frame:'start',prompt:'The empty cafe.'}).warnings.map(w=>w.code);
     write([shot('s0001')]);assert.throws(codes,/blender_previz_required/);
   }finally{fs.rmSync(dir,{recursive:true,force:true});}
@@ -624,9 +628,11 @@ test('sheet rigs, a wrist handover and marked set cameras survive a two-shot sto
       location.assets.blend.sha256=L.fileHash(source);fs.writeFileSync(manifest,JSON.stringify(location));
       setupProject(dir);
       const makeShot=id=>({id,scene:1,pictureBeat:id,type:'points',summary:'Two people exchange a case.',shot:{size:id==='s0001'?'fs':'cu',angle:id==='s0001'?'eye':'dutch',render:{mode:'generated_video'}},
-        visual:{camera:{movement:'static'},character:[],frames:{mode:'first_frame'}}});
+        visual:{camera:{movement:'static'},character:[],props:['case'],frames:{mode:'first_frame'}}});
       L.saveBoard(board,{FORMAT:'youtube-long-16x9',STRUCTURE:{version:STRUCTURE_VERSION,sequences:[{id:'q1',title:'Exchange',purpose:'Show the exchange',scenes:[1]}],scenes:[{no:1,place:'Workshop',locationId:m.id,time:'Noon',event:'They exchange a case',summary:'A handover.',charge:{open:'-',close:'+'},turn:'The receiver takes the case',directionDefaults:{cameraMoves:[{pictureBeat:'s0001',technique:'camera.dolly-in',cue:'The case rises.',target:'The case',path:'Move closer.',end:'Both hands fill the frame.'}]},videoDirection:{durationSeconds:3},parts:[{from:'s0002',videoDirection:{durationSeconds:1}}]}]},
-        SB_DOC:{locations:[{id:m.id,name:'Workshop'}],characters:[{id:'giver'},{id:'receiver'}],props:[{id:'case'}]},SCENES:[makeShot('s0001'),makeShot('s0002')]});
+        SB_DOC:{locations:[{id:m.id,name:'Workshop'}],characters:[{id:'giver'},{id:'receiver'}],props:[{id:'case',imageUrl:'red-study.png'}]},SCENES:[makeShot('s0001'),makeShot('s0002')]});
+      offline(path.dirname(board));
+      research(path.dirname(board));
       const blocking={actors:[{id:'giver',height:1.7,color:'#dd8844',start:{position:[-.43,0,0],rotationZDeg:90,gazeTarget:'receiver'}},
         {id:'receiver',height:1.7,color:'#4388cc',start:{position:[.43,0,0],rotationZDeg:-90,gazeTarget:'giver'}}],axis:['giver','receiver']};
       const wrist=(at,position)=>({at,position}), meet=[0,-.21,1.13];
@@ -927,7 +933,7 @@ test('sheet rigs, a wrist handover and marked set cameras survive a two-shot sto
       marked.visual.character=['giver'];
       marked.visual.bystanders=['receiver'];
       marked.visual.guideFrames=[
-        {cameraAnchor:'start',triggers:['opening'],visibleSubjects:['giver'],picture:'The giver faces right.'},
+        {cameraAnchor:'start',triggers:['opening'],visibleSubjects:['giver','case'],picture:'The giver faces right.'},
         {cameraAnchor:'end',triggers:['result'],visibleSubjects:['cabinet'],picture:'The cabinet stands behind the exchange.'}];
       L.saveBoard(board,markedBoard);
       await manageLocation({action:'animatic',board,sceneNo:1});
@@ -991,7 +997,7 @@ test('sheet rigs, a wrist handover and marked set cameras survive a two-shot sto
         s=>{s.timeline={...s.timeline,action:'The receiver takes a step back.'};},
         s=>{s.visual.action='The case falls to the floor.';},
         s=>{s.shot.videoDesign={action:'The case falls to the floor.'};},
-        s=>{s.visual.props=['case'];},
+        s=>{s.visual.props=[];},
         s=>{s.visual.extras='A crowd blocks the exchange.';},
         s=>{s.visual.video={promptSource:{action:'The giver leaves the room.'}};},
         s=>{s.visual.expression={giver:'Crouched with his face hidden.'};},

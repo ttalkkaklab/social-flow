@@ -52,27 +52,17 @@ sheet. In a shot, use the character's established outfit or the scene's wardrobe
 
 ## Props from the real thing (user directive, 2026-11-21)
 
-Documents were drawn from imagination: a handwritten Korean will went onto its prop sheet as
-"one off-white signed sheet, keep writing unreadable" and an exam result as a generic
-certificate, and the user asked for research prop by prop, twice in three days. Nothing on the
-prop path asked for it. So before a prop is described or drawn, the author looks up the real
-thing: the rule or issuer's form that makes it genuine, and pictures of actual examples, saved
-under `storyboard/images/research/<prop id>/` and viewed. `SB_DOC.props[].research` records
-`{sources:[{url,title,image}], observed}` or `"none"` for a prop with nothing real to look up;
-the description is written from `observed`, with the words the prop displays inside quotation
-marks, and the prop's own picture is made from the saved real picture with the story's
-particulars. Real logos, official seals and personal data stay out unless the user asks for that
-real one. Every board write prints the props with no decision and those looked up without a
-saved picture, `shot_image` warns `prop_research_missing`, and the review page shows the observed
-facts, sources and real pictures on each prop card. Drafts can still be saved with missing evidence.
+Updated 2026-12-20. Before registering any prop, wardrobe variant or background, search,
+save and inspect at least three distinct useful real pictures per sheet. For invented designs,
+study close physical analogues. Record the query, each source URL, file and observation and
+the combined visual direction. Generate from that evidence and compare the result with the
+sources. Include one-off sets and built-in signs. Use fictional personal data and seals.
 
-2026-12-04: Before depicting money, documents, signs or any object whose appearance depends
-on a real issuer, place or period, search for actual examples and inspect the saved image.
-This includes objects painted into a background. Mark the prop or location
-`researchRequired: true`. Record the search query, source page, viewed picture and concrete
-visual observations in its `research` field. Hold the affected image when evidence is missing.
-Use the observations for the prop or both location panels and check the result beside the source.
-Follow `skills/storyboard/references/prop-research.md`.
+Read `storyboard_read` at `level:"assets"`. Only when neither plugin nor host search is
+available, ask once whether to proceed without search for the episode. Wait for an explicit
+reply. Record consent with `storyboard_apply.assetSearch` and honor it for later props,
+clothes and backgrounds without repeating the question. Keep sheet and shot checks active.
+Follow [prop and background research](../../skills/storyboard/references/prop-research.md).
 
 ## Character build across outfits (user directive, 2026-11-29)
 

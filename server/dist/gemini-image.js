@@ -1,3 +1,4 @@
+import { requireEpisodeDispatch } from './episode-dispatch.js';
 import { randomUUID as imageNonce } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import zlib from 'node:zlib';
@@ -383,6 +384,7 @@ export async function generateGeminiImage(args) {
     const file = resolveOutputFile(args.outputPath ?? process.cwd(), args.filename ?? 'gemini-' + Date.now() + '.png', 'image');
     if (existsSync(file))
         throw new Error('image_output_exists: choose a new path');
+    requireEpisodeDispatch('image', file, args);
     const body = geminiJson(buildGeminiImageBody(args));
     let imageReceipt;
     let terminal = false;

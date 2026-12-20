@@ -1,3 +1,5 @@
+import {research} from './fixtures/asset-research.mjs';
+import {flowInputs,localSources} from '../dist/flow-inputs.js';
 import {guideImageBasis,stagedPictureBasis} from '../dist/shot-image-basis.js';
 import layout from '../../skills/storyboard/references/screen-layout.js';
 import locations from '../../skills/storyboard/references/location-assets.js';
@@ -238,11 +240,11 @@ test('a channel sync uses registered views only, shares identical bytes and dete
   fs.writeFileSync(join(person,'identity.md'),'# Mina');
   fs.writeFileSync(join(person,'panels.json'),JSON.stringify({panels:{face:{file:'face.png'},front:{file:'body.png'}}}));
   fs.writeFileSync(join(dir,'cast.json'),JSON.stringify({characters:[{id:'mina'}]}));
-  fs.writeFileSync(join(place,'background.json'),JSON.stringify({id:'dock',panels:{front:'light.png'}}));
+  fs.writeFileSync(join(place,'background.json'),JSON.stringify({id:'dock',research:research(place),panels:{front:'light.png'}}));
   for(const file of [join(person,'face.png'),join(person,'body.png'),join(place,'light.png')])
     fs.copyFileSync(join(dir,'boat.png'),file);
   fs.writeFileSync(join(person,'unregistered.png'),'never upload');
-  board.SB_DOC={props:[{id:'buoy',imageUrl:'boat.png'}]};
+  board.SB_DOC={props:[{id:'buoy',imageUrl:'boat.png',research:research(dir)}]};
   shot.visual={...shot.visual,characters:['mina'],props:['buoy'],locationId:'dock',locationView:'front'};
   write();
   const sheets=await call('sheets');
@@ -475,6 +477,20 @@ function stagePicture({dir,board,shot,write}){
   return pin;
 }
 
+test('an earlier paid Flow request keeps its staged opening without newly inferred sheet references',async t=>{
+  const f=await fixture(t),{episode,board,shot}=f;
+  const scene=board.STRUCTURE.scenes[0];
+  scene.locationId='dock';
+  board.SB_DOC={locations:[{id:'dock',panels:{front:'boat.png'}}]};
+  shot.visual.locationView='front';
+  const start=stagePicture(f);
+  const roles=previousAssets=>flowInputs(localSources(episode),board,false,false,false,false,previousAssets)
+    (shot,scene,true,[],new Set()).inputs.map(i=>i.role);
+  assert.ok(roles(false).includes('background'));
+  assert.deepEqual(roles(true),['start']);
+  assert.equal(shot.visual.stagedPictures.start.image,start.image);
+});
+
 test('staged Flow uses the reviewed portrait as Start and rejects substitutions before upload',async t=>{
   const f=await fixture(t),{dir,call,shot,write}=f;
   const pin=stagePicture(f),settings={...scope,reviewedStart:pin.image};
@@ -538,7 +554,7 @@ test('a staged moment promoted to End keeps its own guide and requires the finis
 test('Frames accepts only the exact set of sheet revisions incorporated into the opening',async t=>{
   const {dir,call,shot,write,board}=await fixture(t);
   execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=red:s=16x16','-frames:v','1',join(dir,'key.png')]);
-  board.SB_DOC={props:[{id:'key',imageUrl:'key.png'}]};
+  board.SB_DOC={props:[{id:'key',imageUrl:'key.png',research:research(dir)}]};
   shot.visual.props=['key'];
   write();
   const plain=await call('diff',scope);

@@ -354,10 +354,12 @@ story is settled ([cliché use](references/cliche-use.md#3-three-places-in-the-w
 Before shot design, complete the three sheet categories using
 [asset sheet preparation](references/asset-sheets.md). This includes one-off characters,
 story-relevant props and every background/location, not only recurring assets. Reuse actual
-existing sheets; finish props and backgrounds after the text storyboard. A document or object
-the viewer knows from real life (a will, a certificate, money, a uniform) is looked up before
-it is described or drawn: search, save and view pictures of the real thing, record `research`
-on its prop or location sheet, including signs and notices fixed to a building, and make its picture from them ([prop research](references/prop-research.md)). Generate front
+existing sheets; finish props and backgrounds after the text storyboard. Search for, save and inspect at least three distinct real images per prop, costume and
+location **before registration**. If no plugin or host search exists, read the episode's
+`assetSearch` decision and ask once if unresolved. Follow [prop research](references/prop-research.md)
+for consent, sources and visual verification. Read `storyboard_read` at `level:"assets"` to
+review each shot, link visible sheets, track payments and outfit changes and record the current
+`visual.assetReview.basis` before generation. Generate front
 and back camera views for each background by default (`panels.front`, `panels.back` in
 `SB_DOC.locations`), preserving the same space from opposite sides. Set each shot's
 `shot_icons.backgroundView` from that layout so `shot_image` uses the matching panel;

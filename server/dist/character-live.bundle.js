@@ -1147,14 +1147,14 @@ var require_util = __commonJS({
         }
         const port = url.port != null ? url.port : url.protocol === "https:" ? 443 : 80;
         let origin = url.origin != null ? url.origin : `${url.protocol || ""}//${url.hostname || ""}:${port}`;
-        let path7 = url.path != null ? url.path : `${url.pathname || ""}${url.search || ""}`;
+        let path8 = url.path != null ? url.path : `${url.pathname || ""}${url.search || ""}`;
         if (origin[origin.length - 1] === "/") {
           origin = origin.slice(0, origin.length - 1);
         }
-        if (path7 && path7[0] !== "/") {
-          path7 = `/${path7}`;
+        if (path8 && path8[0] !== "/") {
+          path8 = `/${path8}`;
         }
-        return new URL(`${origin}${path7}`);
+        return new URL(`${origin}${path8}`);
       }
       if (!isHttpOrHttpsPrefixed(url.origin || url.protocol)) {
         throw new InvalidArgumentError("Invalid URL protocol: the URL must start with `http:` or `https:`.");
@@ -1975,9 +1975,9 @@ var require_diagnostics = __commonJS({
         "undici:client:sendHeaders",
         (evt) => {
           const {
-            request: { method, path: path7, origin }
+            request: { method, path: path8, origin }
           } = evt;
-          debugLog("sending request to %s %s%s", method, origin, path7);
+          debugLog("sending request to %s %s%s", method, origin, path8);
         }
       );
     }
@@ -1995,14 +1995,14 @@ var require_diagnostics = __commonJS({
         "undici:request:headers",
         (evt) => {
           const {
-            request: { method, path: path7, origin },
+            request: { method, path: path8, origin },
             response: { statusCode }
           } = evt;
           debugLog(
             "received response to %s %s%s - HTTP %d",
             method,
             origin,
-            path7,
+            path8,
             statusCode
           );
         }
@@ -2011,23 +2011,23 @@ var require_diagnostics = __commonJS({
         "undici:request:trailers",
         (evt) => {
           const {
-            request: { method, path: path7, origin }
+            request: { method, path: path8, origin }
           } = evt;
-          debugLog("trailers received from %s %s%s", method, origin, path7);
+          debugLog("trailers received from %s %s%s", method, origin, path8);
         }
       );
       diagnosticsChannel.subscribe(
         "undici:request:error",
         (evt) => {
           const {
-            request: { method, path: path7, origin },
+            request: { method, path: path8, origin },
             error
           } = evt;
           debugLog(
             "request to %s %s%s errored - %s",
             method,
             origin,
-            path7,
+            path8,
             error.message
           );
         }
@@ -2142,7 +2142,7 @@ var require_request = __commonJS({
     var kHandler = /* @__PURE__ */ Symbol("handler");
     var Request = class {
       constructor(origin, {
-        path: path7,
+        path: path8,
         method,
         body,
         headers,
@@ -2159,11 +2159,11 @@ var require_request = __commonJS({
         maxRedirections,
         typeOfService
       }, handler) {
-        if (typeof path7 !== "string") {
+        if (typeof path8 !== "string") {
           throw new InvalidArgumentError("path must be a string");
-        } else if (path7[0] !== "/" && !(path7.startsWith("http://") || path7.startsWith("https://")) && method !== "CONNECT") {
+        } else if (path8[0] !== "/" && !(path8.startsWith("http://") || path8.startsWith("https://")) && method !== "CONNECT") {
           throw new InvalidArgumentError("path must be an absolute URL or start with a slash");
-        } else if (invalidPathRegex.test(path7)) {
+        } else if (invalidPathRegex.test(path8)) {
           throw new InvalidArgumentError("invalid request path");
         }
         if (typeof method !== "string") {
@@ -2238,7 +2238,7 @@ var require_request = __commonJS({
         this.completed = false;
         this.aborted = false;
         this.upgrade = upgrade || null;
-        this.path = query ? serializePathWithQuery(path7, query) : path7;
+        this.path = query ? serializePathWithQuery(path8, query) : path8;
         this.origin = origin;
         this.protocol = getProtocolFromUrlString(origin);
         this.idempotent = idempotent == null ? method === "HEAD" || method === "GET" : idempotent;
@@ -2567,7 +2567,7 @@ var require_dispatcher = __commonJS({
     "use strict";
     var EventEmitter = __require("node:events");
     var WrapHandler = require_wrap_handler();
-    var wrapInterceptor = (dispatch) => (opts, handler) => dispatch(opts, WrapHandler.wrap(handler));
+    var wrapInterceptor = (dispatch2) => (opts, handler) => dispatch2(opts, WrapHandler.wrap(handler));
     var Dispatcher = class extends EventEmitter {
       dispatch() {
         throw new Error("not implemented");
@@ -2580,7 +2580,7 @@ var require_dispatcher = __commonJS({
       }
       compose(...args) {
         const interceptors = Array.isArray(args[0]) ? args[0] : args;
-        let dispatch = this.dispatch.bind(this);
+        let dispatch2 = this.dispatch.bind(this);
         for (const interceptor of interceptors) {
           if (interceptor == null) {
             continue;
@@ -2588,14 +2588,14 @@ var require_dispatcher = __commonJS({
           if (typeof interceptor !== "function") {
             throw new TypeError(`invalid interceptor, expected function received ${typeof interceptor}`);
           }
-          dispatch = interceptor(dispatch);
-          dispatch = wrapInterceptor(dispatch);
-          if (dispatch == null || typeof dispatch !== "function" || dispatch.length !== 2) {
+          dispatch2 = interceptor(dispatch2);
+          dispatch2 = wrapInterceptor(dispatch2);
+          if (dispatch2 == null || typeof dispatch2 !== "function" || dispatch2.length !== 2) {
             throw new TypeError("invalid interceptor");
           }
         }
         return new Proxy(this, {
-          get: (target, key) => key === "dispatch" ? dispatch : target[key]
+          get: (target, key) => key === "dispatch" ? dispatch2 : target[key]
         });
       }
     };
@@ -7420,7 +7420,7 @@ var require_client_h1 = __commonJS({
       return method !== "GET" && method !== "HEAD" && method !== "OPTIONS" && method !== "TRACE" && method !== "CONNECT";
     }
     function writeH1(client, request) {
-      const { method, path: path7, host, upgrade, blocking, reset } = request;
+      const { method, path: path8, host, upgrade, blocking, reset } = request;
       let { body, headers, contentLength } = request;
       const expectsPayload = method === "PUT" || method === "POST" || method === "PATCH" || method === "QUERY" || method === "PROPFIND" || method === "PROPPATCH";
       if (util2.isFormDataLike(body)) {
@@ -7498,7 +7498,7 @@ var require_client_h1 = __commonJS({
       if (socket.setTypeOfService) {
         socket.setTypeOfService(request.typeOfService);
       }
-      let header = `${method} ${path7} HTTP/1.1\r
+      let header = `${method} ${path8} HTTP/1.1\r
 `;
       if (typeof host === "string") {
         header += `host: ${host}\r
@@ -8177,7 +8177,7 @@ var require_client_h2 = __commonJS({
       const headersTimeout = request.headersTimeout ?? client[kHeadersTimeout];
       const bodyTimeout = request.bodyTimeout ?? client[kBodyTimeout];
       const session = client[kHTTP2Session];
-      const { method, path: path7, host, upgrade, expectContinue, signal, protocol, headers: reqHeaders } = request;
+      const { method, path: path8, host, upgrade, expectContinue, signal, protocol, headers: reqHeaders } = request;
       let { body } = request;
       if (upgrade != null && upgrade !== "websocket") {
         util2.errorRequest(client, request, new InvalidArgumentError(`Custom upgrade "${upgrade}" not supported over HTTP/2`));
@@ -8246,7 +8246,7 @@ var require_client_h2 = __commonJS({
           }
           headers[HTTP2_HEADER_METHOD] = "CONNECT";
           headers[HTTP2_HEADER_PROTOCOL] = "websocket";
-          headers[HTTP2_HEADER_PATH] = path7;
+          headers[HTTP2_HEADER_PATH] = path8;
           if (protocol === "ws:" || protocol === "wss:") {
             headers[HTTP2_HEADER_SCHEME] = protocol === "ws:" ? "http" : "https";
           } else {
@@ -8288,7 +8288,7 @@ var require_client_h2 = __commonJS({
         stream.setTimeout(headersTimeout);
         return true;
       }
-      headers[HTTP2_HEADER_PATH] = path7;
+      headers[HTTP2_HEADER_PATH] = path8;
       headers[HTTP2_HEADER_SCHEME] = protocol === "http:" ? "http" : "https";
       const expectsPayload = method === "PUT" || method === "POST" || method === "PATCH";
       if (body && typeof body.read === "function") {
@@ -10640,10 +10640,10 @@ var require_proxy_agent = __commonJS({
         };
         const {
           origin,
-          path: path7 = "/",
+          path: path8 = "/",
           headers = {}
         } = opts;
-        opts.path = origin + path7;
+        opts.path = origin + path8;
         if (!("host" in headers) && !("Host" in headers)) {
           const { host } = new URL(origin);
           headers.host = host;
@@ -10994,7 +10994,7 @@ var require_retry_handler = __commonJS({
       }
     }
     var RetryHandler = class _RetryHandler {
-      constructor(opts, { dispatch, handler }) {
+      constructor(opts, { dispatch: dispatch2, handler }) {
         const { retryOptions, ...dispatchOpts } = opts;
         const {
           // Retry scoped
@@ -11011,7 +11011,7 @@ var require_retry_handler = __commonJS({
           throwOnError
         } = retryOptions ?? {};
         this.error = null;
-        this.dispatch = dispatch;
+        this.dispatch = dispatch2;
         this.handler = WrapHandler.wrap(handler);
         this.opts = { ...dispatchOpts, body: wrapRequestBody(opts.body) };
         this.retryOpts = {
@@ -12752,20 +12752,20 @@ var require_mock_utils = __commonJS({
       }
       return normalizedQp;
     }
-    function safeUrl(path7) {
-      if (typeof path7 !== "string") {
-        return path7;
+    function safeUrl(path8) {
+      if (typeof path8 !== "string") {
+        return path8;
       }
-      const pathSegments = path7.split("?", 3);
+      const pathSegments = path8.split("?", 3);
       if (pathSegments.length !== 2) {
-        return path7;
+        return path8;
       }
       const qp = new URLSearchParams(pathSegments.pop());
       qp.sort();
       return [...pathSegments, qp.toString()].join("?");
     }
-    function matchKey(mockDispatch2, { path: path7, method, body, headers }) {
-      const pathMatch = matchValue(mockDispatch2.path, path7);
+    function matchKey(mockDispatch2, { path: path8, method, body, headers }) {
+      const pathMatch = matchValue(mockDispatch2.path, path8);
       const methodMatch = matchValue(mockDispatch2.method, method);
       const bodyMatch = typeof mockDispatch2.body !== "undefined" ? matchValue(mockDispatch2.body, body) : true;
       const headersMatch = matchHeaders(mockDispatch2, headers);
@@ -12790,8 +12790,8 @@ var require_mock_utils = __commonJS({
       const basePath = key.query ? serializePathWithQuery(key.path, key.query) : key.path;
       const resolvedPath = typeof basePath === "string" ? safeUrl(basePath) : basePath;
       const resolvedPathWithoutTrailingSlash = removeTrailingSlash(resolvedPath);
-      let matchedMockDispatches = mockDispatches.filter(({ consumed }) => !consumed).filter(({ path: path7, ignoreTrailingSlash }) => {
-        return ignoreTrailingSlash ? matchValue(removeTrailingSlash(safeUrl(path7)), resolvedPathWithoutTrailingSlash) : matchValue(safeUrl(path7), resolvedPath);
+      let matchedMockDispatches = mockDispatches.filter(({ consumed }) => !consumed).filter(({ path: path8, ignoreTrailingSlash }) => {
+        return ignoreTrailingSlash ? matchValue(removeTrailingSlash(safeUrl(path8)), resolvedPathWithoutTrailingSlash) : matchValue(safeUrl(path8), resolvedPath);
       });
       if (matchedMockDispatches.length === 0) {
         throw new MockNotMatchedError(`Mock dispatch not matched for path '${resolvedPath}'`);
@@ -12820,29 +12820,29 @@ var require_mock_utils = __commonJS({
       return newMockDispatch;
     }
     function deleteMockDispatch(mockDispatches, key) {
-      const index = mockDispatches.findIndex((dispatch) => {
-        if (!dispatch.consumed) {
+      const index = mockDispatches.findIndex((dispatch2) => {
+        if (!dispatch2.consumed) {
           return false;
         }
-        return matchKey(dispatch, key);
+        return matchKey(dispatch2, key);
       });
       if (index !== -1) {
         mockDispatches.splice(index, 1);
       }
     }
-    function removeTrailingSlash(path7) {
-      while (path7.endsWith("/")) {
-        path7 = path7.slice(0, -1);
+    function removeTrailingSlash(path8) {
+      while (path8.endsWith("/")) {
+        path8 = path8.slice(0, -1);
       }
-      if (path7.length === 0) {
-        path7 = "/";
+      if (path8.length === 0) {
+        path8 = "/";
       }
-      return path7;
+      return path8;
     }
     function buildKey(opts) {
-      const { path: path7, method, body, headers, query } = opts;
+      const { path: path8, method, body, headers, query } = opts;
       return {
-        path: path7,
+        path: path8,
         method,
         body,
         headers,
@@ -12942,7 +12942,7 @@ var require_mock_utils = __commonJS({
       const agent = this[kMockAgent];
       const origin = this[kOrigin];
       const originalDispatch = this[kOriginalDispatch];
-      return function dispatch(opts, handler) {
+      return function dispatch2(opts, handler) {
         if (agent.isMockActive) {
           try {
             mockDispatch.call(this, opts, handler);
@@ -13532,10 +13532,10 @@ var require_pending_interceptors_formatter = __commonJS({
       }
       format(pendingInterceptors) {
         const withPrettyHeaders = pendingInterceptors.map(
-          ({ method, path: path7, data: { statusCode }, persist, times, timesInvoked, origin }) => ({
+          ({ method, path: path8, data: { statusCode }, persist, times, timesInvoked, origin }) => ({
             Method: method,
             Origin: origin,
-            Path: path7,
+            Path: path8,
             "Status code": statusCode,
             Persistent: persist ? PERSISTENT : NOT_PERSISTENT,
             Invocations: timesInvoked,
@@ -13617,9 +13617,9 @@ var require_mock_agent = __commonJS({
         const acceptNonStandardSearchParameters = this[kMockAgentAcceptsNonStandardSearchParameters];
         const dispatchOpts = { ...opts };
         if (acceptNonStandardSearchParameters && dispatchOpts.path) {
-          const [path7, searchParams] = dispatchOpts.path.split("?");
+          const [path8, searchParams] = dispatchOpts.path.split("?");
           const normalizedSearchParams = normalizeSearchParams(searchParams, acceptNonStandardSearchParameters);
-          dispatchOpts.path = `${path7}?${normalizedSearchParams}`;
+          dispatchOpts.path = `${path8}?${normalizedSearchParams}`;
         }
         return this[kAgent].dispatch(dispatchOpts, handler);
       }
@@ -13713,7 +13713,7 @@ var require_mock_agent = __commonJS({
       }
       pendingInterceptors() {
         const mockAgentClients = this[kClients];
-        return Array.from(mockAgentClients.entries()).flatMap(([origin, result]) => result.dispatcher[kDispatches].map((dispatch) => ({ ...dispatch, origin }))).filter(({ pending }) => pending);
+        return Array.from(mockAgentClients.entries()).flatMap(([origin, result]) => result.dispatcher[kDispatches].map((dispatch2) => ({ ...dispatch2, origin }))).filter(({ pending }) => pending);
       }
       assertNoPendingInterceptors({ pendingInterceptorsFormatter = new PendingInterceptorsFormatter() } = {}) {
         const pending = this.pendingInterceptors();
@@ -14020,12 +14020,12 @@ var require_snapshot_recorder = __commonJS({
        * @return {Promise<void>} - Resolves when snapshots are loaded
        */
       async loadSnapshots(filePath) {
-        const path7 = filePath || this.#snapshotPath;
-        if (!path7) {
+        const path8 = filePath || this.#snapshotPath;
+        if (!path8) {
           throw new InvalidArgumentError("Snapshot path is required");
         }
         try {
-          const data = await readFile2(resolve6(path7), "utf8");
+          const data = await readFile2(resolve6(path8), "utf8");
           const parsed = JSON.parse(data);
           if (Array.isArray(parsed)) {
             this.#snapshots.clear();
@@ -14039,7 +14039,7 @@ var require_snapshot_recorder = __commonJS({
           if (error.code === "ENOENT") {
             this.#snapshots.clear();
           } else {
-            throw new UndiciError(`Failed to load snapshots from ${path7}`, { cause: error });
+            throw new UndiciError(`Failed to load snapshots from ${path8}`, { cause: error });
           }
         }
       }
@@ -14050,11 +14050,11 @@ var require_snapshot_recorder = __commonJS({
        * @returns {Promise<void>} - Resolves when snapshots are saved
        */
       async saveSnapshots(filePath) {
-        const path7 = filePath || this.#snapshotPath;
-        if (!path7) {
+        const path8 = filePath || this.#snapshotPath;
+        if (!path8) {
           throw new InvalidArgumentError("Snapshot path is required");
         }
-        const resolvedPath = resolve6(path7);
+        const resolvedPath = resolve6(path8);
         await mkdir(dirname5(resolvedPath), { recursive: true });
         const data = Array.from(this.#snapshots.entries()).map(([hash2, snapshot]) => ({
           hash: hash2,
@@ -14621,14 +14621,14 @@ var require_redirect_handler = __commonJS({
         if (maxRedirections != null && (!Number.isInteger(maxRedirections) || maxRedirections < 0)) {
           throw new InvalidArgumentError("maxRedirections must be a positive number");
         }
-        const dispatch = dispatcher.dispatch.bind(dispatcher);
-        return (opts, originalHandler) => dispatch(opts, new _RedirectHandler(dispatch, maxRedirections, opts, originalHandler));
+        const dispatch2 = dispatcher.dispatch.bind(dispatcher);
+        return (opts, originalHandler) => dispatch2(opts, new _RedirectHandler(dispatch2, maxRedirections, opts, originalHandler));
       }
-      constructor(dispatch, maxRedirections, opts, handler) {
+      constructor(dispatch2, maxRedirections, opts, handler) {
         if (maxRedirections != null && (!Number.isInteger(maxRedirections) || maxRedirections < 0)) {
           throw new InvalidArgumentError("maxRedirections must be a positive number");
         }
-        this.dispatch = dispatch;
+        this.dispatch = dispatch2;
         this.location = null;
         const { maxRedirections: _, ...cleanOpts } = opts;
         this.opts = cleanOpts;
@@ -14686,15 +14686,15 @@ var require_redirect_handler = __commonJS({
           return;
         }
         const { origin, pathname, search } = util2.parseURL(new URL(this.location, this.opts.origin && new URL(this.opts.path, this.opts.origin)));
-        const path7 = search ? `${pathname}${search}` : pathname;
-        const redirectUrlString = `${origin}${path7}`;
+        const path8 = search ? `${pathname}${search}` : pathname;
+        const redirectUrlString = `${origin}${path8}`;
         for (const historyUrl of this.history) {
           if (historyUrl.toString() === redirectUrlString) {
             throw new InvalidArgumentError(`Redirect loop detected. Cannot redirect to ${origin}. This typically happens when using a Client or Pool with cross-origin redirects. Use an Agent for cross-origin redirects.`);
           }
         }
         this.opts.headers = cleanRequestHeaders(this.opts.headers, statusCode === 303, this.opts.origin !== origin);
-        this.opts.path = path7;
+        this.opts.path = path8;
         this.opts.origin = origin;
         this.opts.query = null;
       }
@@ -14758,15 +14758,15 @@ var require_redirect = __commonJS({
     "use strict";
     var RedirectHandler = require_redirect_handler();
     function createRedirectInterceptor({ maxRedirections: defaultMaxRedirections } = {}) {
-      return (dispatch) => {
+      return (dispatch2) => {
         return function Intercept(opts, handler) {
           const { maxRedirections = defaultMaxRedirections, ...rest } = opts;
           if (maxRedirections == null || maxRedirections === 0) {
-            return dispatch(opts, handler);
+            return dispatch2(opts, handler);
           }
           const dispatchOpts = { ...rest };
-          const redirectHandler = new RedirectHandler(dispatch, maxRedirections, dispatchOpts, handler);
-          return dispatch(dispatchOpts, redirectHandler);
+          const redirectHandler = new RedirectHandler(dispatch2, maxRedirections, dispatchOpts, handler);
+          return dispatch2(dispatchOpts, redirectHandler);
         };
       };
     }
@@ -14847,9 +14847,9 @@ var require_response_error = __commonJS({
       }
     };
     module.exports = () => {
-      return (dispatch) => {
+      return (dispatch2) => {
         return function Intercept(opts, handler) {
-          return dispatch(opts, new ResponseErrorHandler(opts, { handler }));
+          return dispatch2(opts, new ResponseErrorHandler(opts, { handler }));
         };
       };
     };
@@ -14862,15 +14862,15 @@ var require_retry = __commonJS({
     "use strict";
     var RetryHandler = require_retry_handler();
     module.exports = (globalOpts) => {
-      return (dispatch) => {
+      return (dispatch2) => {
         return function retryInterceptor(opts, handler) {
-          return dispatch(
+          return dispatch2(
             opts,
             new RetryHandler(
               { ...opts, retryOptions: { ...globalOpts, ...opts.retryOptions } },
               {
                 handler,
-                dispatch
+                dispatch: dispatch2
               }
             )
           );
@@ -14945,11 +14945,11 @@ var require_dump = __commonJS({
     function createDumpInterceptor({ maxSize: defaultMaxSize } = {
       maxSize: 1024 * 1024
     }) {
-      return (dispatch) => {
+      return (dispatch2) => {
         return function Intercept(opts, handler) {
           const { dumpMaxSize = defaultMaxSize } = opts;
           const dumpHandler = new DumpHandler({ maxSize: dumpMaxSize, signal: opts.signal }, handler);
-          return dispatch(opts, dumpHandler);
+          return dispatch2(opts, dumpHandler);
         };
       };
     }
@@ -15269,13 +15269,13 @@ var require_dns = __commonJS({
       #controller = null;
       #newOrigin = null;
       #firstTry = true;
-      constructor(state, { origin, handler, dispatch, newOrigin }, opts) {
+      constructor(state, { origin, handler, dispatch: dispatch2, newOrigin }, opts) {
         super(handler);
         this.#origin = origin;
         this.#newOrigin = newOrigin;
         this.#opts = { ...opts };
         this.#state = state;
-        this.#dispatch = dispatch;
+        this.#dispatch = dispatch2;
       }
       onResponseError(controller, err) {
         switch (err.code) {
@@ -15364,11 +15364,11 @@ var require_dns = __commonJS({
         storage: interceptorOpts?.storage
       };
       const instance = new DNSInstance(opts);
-      return (dispatch) => {
+      return (dispatch2) => {
         return function dnsInterceptor(origDispatchOpts, handler) {
           const origin = origDispatchOpts.origin.constructor === URL ? origDispatchOpts.origin : new URL(origDispatchOpts.origin);
           if (isIP(origin.hostname) !== 0) {
-            return dispatch(origDispatchOpts, handler);
+            return dispatch2(origDispatchOpts, handler);
           }
           instance.runLookup(origin, origDispatchOpts, (err, newOrigin) => {
             if (err) {
@@ -15381,10 +15381,10 @@ var require_dns = __commonJS({
               origin: newOrigin.origin,
               headers: withHostHeader(origin.host, origDispatchOpts.headers)
             };
-            dispatch(
+            dispatch2(
               dispatchOpts,
               instance.getHandler(
-                { origin, dispatch, handler, newOrigin },
+                { origin, dispatch: dispatch2, handler, newOrigin },
                 origDispatchOpts
               )
             );
@@ -16454,10 +16454,10 @@ var require_cache_handler = __commonJS({
       }
       return locationUrl.pathname + locationUrl.search;
     }
-    function deleteCachedUri(store, cacheKey, path7) {
+    function deleteCachedUri(store, cacheKey, path8) {
       deleteCachedValue(store, {
         ...cacheKey,
-        path: path7
+        path: path8
       });
       for (let i = 0; i < util2.safeHTTPMethods.length; i++) {
         const method = util2.safeHTTPMethods[i];
@@ -16465,7 +16465,7 @@ var require_cache_handler = __commonJS({
           deleteCachedValue(store, {
             ...cacheKey,
             method,
-            path: path7
+            path: path8
           });
         }
       }
@@ -16476,9 +16476,9 @@ var require_cache_handler = __commonJS({
       }
       const values = Array.isArray(headerValue) ? headerValue : [headerValue];
       for (let i = 0; i < values.length; i++) {
-        const path7 = getSameOriginPath(cacheKey, values[i]);
-        if (path7 !== void 0) {
-          deleteCachedUri(store, cacheKey, path7);
+        const path8 = getSameOriginPath(cacheKey, values[i]);
+        if (path8 !== void 0) {
+          deleteCachedUri(store, cacheKey, path8);
         }
       }
     }
@@ -17342,7 +17342,7 @@ var require_cache2 = __commonJS({
       const staleWhileRevalidateExpiry = result.staleAt + staleWhileRevalidate * 1e3;
       return now <= staleWhileRevalidateExpiry;
     }
-    function handleUncachedResponse(dispatch, globalOpts, cacheKey, handler, opts, reqCacheControl) {
+    function handleUncachedResponse(dispatch2, globalOpts, cacheKey, handler, opts, reqCacheControl) {
       if (reqCacheControl?.["only-if-cached"]) {
         let aborted = false;
         try {
@@ -17370,7 +17370,7 @@ var require_cache2 = __commonJS({
         }
         return true;
       }
-      return dispatch(opts, new CacheHandler(globalOpts, cacheKey, handler));
+      return dispatch2(opts, new CacheHandler(globalOpts, cacheKey, handler));
     }
     function sendCachedValue(handler, opts, result, age, context, isStale2) {
       const stream = util2.isStream(result.body) ? result.body : Readable.from(result.body ?? []);
@@ -17426,20 +17426,20 @@ var require_cache2 = __commonJS({
         });
       }
     }
-    function handleResult2(dispatch, globalOpts, cacheKey, handler, opts, reqCacheControl, result) {
+    function handleResult2(dispatch2, globalOpts, cacheKey, handler, opts, reqCacheControl, result) {
       if (!result) {
-        return handleUncachedResponse(dispatch, globalOpts, cacheKey, handler, opts, reqCacheControl);
+        return handleUncachedResponse(dispatch2, globalOpts, cacheKey, handler, opts, reqCacheControl);
       }
       if (globalOpts.type === "shared" && Object.hasOwn(result.headers, "set-cookie")) {
         if (util2.isStream(result.body)) {
           result.body.on("error", nop).destroy();
         }
         deleteCachedValue(globalOpts.store, cacheKey);
-        return handleUncachedResponse(dispatch, globalOpts, cacheKey, handler, opts, reqCacheControl);
+        return handleUncachedResponse(dispatch2, globalOpts, cacheKey, handler, opts, reqCacheControl);
       }
       const now = Date.now();
       if (now > result.deleteAt) {
-        return dispatch(opts, new CacheHandler(globalOpts, cacheKey, handler));
+        return dispatch2(opts, new CacheHandler(globalOpts, cacheKey, handler));
       }
       const age = Math.round((now - result.cachedAt) / 1e3);
       const requestMaxAgeExpired = reqCacheControl?.["max-age"] !== void 0 && age >= reqCacheControl["max-age"];
@@ -17447,13 +17447,13 @@ var require_cache2 = __commonJS({
       const revalidate = requestMaxAgeExpired || needsRevalidation(result, reqCacheControl, opts);
       if (stale || revalidate) {
         if (util2.isStream(opts.body) && util2.bodyLength(opts.body) !== 0) {
-          return dispatch(opts, new CacheHandler(globalOpts, cacheKey, handler));
+          return dispatch2(opts, new CacheHandler(globalOpts, cacheKey, handler));
         }
         if (!revalidate && withinStaleWhileRevalidateWindow(result, globalOpts.type)) {
           sendCachedValue(handler, opts, result, age, null, true);
           queueMicrotask(() => {
             const headers2 = makeRevalidationHeaders(opts, result);
-            dispatch(
+            dispatch2(
               {
                 ...opts,
                 headers: headers2
@@ -17485,7 +17485,7 @@ var require_cache2 = __commonJS({
           }
         }
         const headers = makeRevalidationHeaders(opts, result);
-        return dispatch(
+        return dispatch2(
           {
             ...opts,
             headers
@@ -17499,7 +17499,7 @@ var require_cache2 = __commonJS({
                       result.body.on("error", nop).destroy();
                     }
                     deleteCachedValue(globalOpts.store, cacheKey);
-                    return dispatch(opts, new CacheHandler(globalOpts, cacheKey, handler));
+                    return dispatch2(opts, new CacheHandler(globalOpts, cacheKey, handler));
                   }
                   if (revalidationResponseUpdatesCacheControl(headers2)) {
                     deleteCachedValue(globalOpts.store, cacheKey);
@@ -17553,10 +17553,10 @@ var require_cache2 = __commonJS({
           safeMethodsToNotCache.push(method);
         }
       }
-      return (dispatch) => {
+      return (dispatch2) => {
         return (opts2, handler) => {
           if (!opts2.origin || arrayIncludes(safeMethodsToNotCache, opts2.method)) {
-            return dispatch(opts2, handler);
+            return dispatch2(opts2, handler);
           }
           if (origins !== void 0) {
             const requestOrigin = opts2.origin.toString().toLowerCase();
@@ -17574,7 +17574,7 @@ var require_cache2 = __commonJS({
               }
             }
             if (!isAllowed) {
-              return dispatch(opts2, handler);
+              return dispatch2(opts2, handler);
             }
           }
           opts2 = {
@@ -17583,16 +17583,16 @@ var require_cache2 = __commonJS({
           };
           const reqCacheControl = opts2.headers?.["cache-control"] ? parseCacheControlHeader(opts2.headers["cache-control"]) : hasPragmaNoCache(opts2.headers) ? { "no-cache": true } : void 0;
           if (reqCacheControl?.["no-store"]) {
-            return dispatch(opts2, handler);
+            return dispatch2(opts2, handler);
           }
           const cacheKey = makeCacheKey(opts2);
           if (!arrayIncludes(util2.safeHTTPMethods, opts2.method)) {
-            return dispatch(opts2, new CacheHandler(globalOpts, cacheKey, handler));
+            return dispatch2(opts2, new CacheHandler(globalOpts, cacheKey, handler));
           }
           const result = store.get(cacheKey);
           if (result && typeof result.then === "function") {
             return result.then((result2) => handleResult2(
-              dispatch,
+              dispatch2,
               globalOpts,
               cacheKey,
               handler,
@@ -17602,7 +17602,7 @@ var require_cache2 = __commonJS({
             ));
           } else {
             return handleResult2(
-              dispatch,
+              dispatch2,
               globalOpts,
               cacheKey,
               handler,
@@ -17925,10 +17925,10 @@ var require_decompress = __commonJS({
         );
         warningEmitted = true;
       }
-      return (dispatch) => {
+      return (dispatch2) => {
         return (opts, handler) => {
           const decompressHandler = new DecompressHandler(handler, options);
-          return dispatch(opts, decompressHandler);
+          return dispatch2(opts, decompressHandler);
         };
       };
     }
@@ -18334,10 +18334,10 @@ var require_deduplicate = __commonJS({
       const skipHeaderNamesSet = new Set(skipHeaderNames.map((name) => name.toLowerCase()));
       const excludeHeaderNamesSet = new Set(excludeHeaderNames.map((name) => name.toLowerCase()));
       const pendingRequests = /* @__PURE__ */ new Map();
-      return (dispatch) => {
+      return (dispatch2) => {
         return (opts2, handler) => {
           if (!opts2.origin || methods.includes(opts2.method) === false) {
-            return dispatch(opts2, handler);
+            return dispatch2(opts2, handler);
           }
           opts2 = {
             ...opts2,
@@ -18346,7 +18346,7 @@ var require_deduplicate = __commonJS({
           if (skipHeaderNamesSet.size > 0) {
             for (const headerName of Object.keys(opts2.headers)) {
               if (skipHeaderNamesSet.has(headerName.toLowerCase())) {
-                return dispatch(opts2, handler);
+                return dispatch2(opts2, handler);
               }
             }
           }
@@ -18357,7 +18357,7 @@ var require_deduplicate = __commonJS({
             if (pendingHandler.addWaitingHandler(handler)) {
               return true;
             }
-            return dispatch(opts2, handler);
+            return dispatch2(opts2, handler);
           }
           const deduplicationHandler = new DeduplicationHandler(
             handler,
@@ -18373,7 +18373,7 @@ var require_deduplicate = __commonJS({
           if (pendingRequestsChannel.hasSubscribers) {
             pendingRequestsChannel.publish({ size: pendingRequests.size, key: dedupeKey, type: "added" });
           }
-          return dispatch(opts2, deduplicationHandler);
+          return dispatch2(opts2, deduplicationHandler);
         };
       };
     };
@@ -21379,7 +21379,7 @@ var require_fetch = __commonJS({
         })();
       }
       try {
-        const { body, status, statusText, headersList, socket } = await dispatch({ body: requestBody });
+        const { body, status, statusText, headersList, socket } = await dispatch2({ body: requestBody });
         if (socket) {
           response = makeResponse({ status, statusText, headersList, socket });
         } else {
@@ -21475,14 +21475,14 @@ var require_fetch = __commonJS({
         fetchParams.controller.connection.destroy();
       }
       return response;
-      function dispatch({ body }) {
+      function dispatch2({ body }) {
         const url = requestCurrentURL(request);
         const agent = fetchParams.controller.dispatcher;
-        const path7 = url.pathname + url.search;
+        const path8 = url.pathname + url.search;
         const hasTrailingQuestionMark = url.search.length === 0 && url.href[url.href.length - url.hash.length - 1] === "?";
         return new Promise((resolve6, reject) => agent.dispatch(
           {
-            path: hasTrailingQuestionMark ? `${path7}?` : path7,
+            path: hasTrailingQuestionMark ? `${path8}?` : path8,
             origin: url.origin,
             method: request.method,
             body: agent.isMockActive ? request.body && (request.body.source || request.body.stream) : body,
@@ -22429,9 +22429,9 @@ var require_util4 = __commonJS({
         }
       }
     }
-    function validateCookiePath(path7) {
-      for (let i = 0; i < path7.length; ++i) {
-        const code = path7.charCodeAt(i);
+    function validateCookiePath(path8) {
+      for (let i = 0; i < path8.length; ++i) {
+        const code = path8.charCodeAt(i);
         if (code < 32 || // exclude CTLs (0-31)
         code > 126 || // exclude DEL and non-ascii
         code === 59) {
@@ -25779,11 +25779,11 @@ var require_undici = __commonJS({
           if (typeof opts.path !== "string") {
             throw new InvalidArgumentError("invalid opts.path");
           }
-          let path7 = opts.path;
+          let path8 = opts.path;
           if (!opts.path.startsWith("/")) {
-            path7 = `/${path7}`;
+            path8 = `/${path8}`;
           }
-          url = new URL(util2.parseOrigin(url).origin + path7);
+          url = new URL(util2.parseOrigin(url).origin + path8);
         } else {
           if (!opts) {
             opts = typeof url === "object" ? url : {};
@@ -29566,7 +29566,7 @@ var require_websocket_server = __commonJS({
 import { parseArgs } from "node:util";
 import { spawn as spawn2 } from "node:child_process";
 import { resolve as resolve5, join as join11 } from "node:path";
-import { existsSync as existsSync8, mkdirSync as mkdirSync9, readFileSync as readFileSync12, appendFileSync as appendFileSync3 } from "node:fs";
+import { existsSync as existsSync9, mkdirSync as mkdirSync9, readFileSync as readFileSync12, appendFileSync as appendFileSync3 } from "node:fs";
 import { setTimeout as sleep6 } from "node:timers/promises";
 
 // src/live-character.ts
@@ -30052,8 +30052,8 @@ function getErrorMap() {
 
 // node_modules/zod/v3/helpers/parseUtil.js
 var makeIssue = (params) => {
-  const { data, path: path7, errorMaps, issueData } = params;
-  const fullPath = [...path7, ...issueData.path || []];
+  const { data, path: path8, errorMaps, issueData } = params;
+  const fullPath = [...path8, ...issueData.path || []];
   const fullIssue = {
     ...issueData,
     path: fullPath
@@ -30169,11 +30169,11 @@ var errorUtil;
 
 // node_modules/zod/v3/types.js
 var ParseInputLazyPath = class {
-  constructor(parent, value, path7, key) {
+  constructor(parent, value, path8, key) {
     this._cachedPath = [];
     this.parent = parent;
     this.data = value;
-    this._path = path7;
+    this._path = path8;
     this._key = key;
   }
   get path() {
@@ -33982,10 +33982,10 @@ var genaiJobsSchema = external_exports.object({
 import { randomUUID } from "node:crypto";
 import { renameSync, writeFileSync } from "node:fs";
 var livePlatformIds = ["youtube", "tiktok"];
-function saveLiveReceipt(path7, receipt) {
-  const tmp = path7 + "." + randomUUID() + ".tmp";
+function saveLiveReceipt(path8, receipt) {
+  const tmp = path8 + "." + randomUUID() + ".tmp";
   writeFileSync(tmp, JSON.stringify(receipt, null, 2), { mode: 384, flag: "wx" });
-  renameSync(tmp, path7);
+  renameSync(tmp, path8);
 }
 
 // src/live-character.ts
@@ -34579,10 +34579,63 @@ async function encode(frames, archive, destinations, seconds, signal, pull, log,
 
 // src/live-idle.ts
 import { randomInt, randomUUID as randomUUID5, createHash as createHash6 } from "node:crypto";
-import { existsSync as existsSync4, mkdirSync as mkdirSync4, readFileSync as readFileSync6, renameSync as renameSync4, writeFileSync as writeFileSync6, rmSync as rmSync3 } from "node:fs";
+import { existsSync as existsSync5, mkdirSync as mkdirSync4, readFileSync as readFileSync6, renameSync as renameSync4, writeFileSync as writeFileSync6, rmSync as rmSync3 } from "node:fs";
 import { join as join4 } from "node:path";
 import { execFile as execFile2 } from "node:child_process";
 import { promisify as promisify2 } from "node:util";
+
+// src/episode-dispatch.ts
+import { AsyncLocalStorage } from "node:async_hooks";
+import { existsSync as existsSync3 } from "node:fs";
+import path3 from "node:path";
+
+// src/routing-files.ts
+import * as fs from "node:fs";
+import path2 from "node:path";
+import { createHash as createHash3, randomUUID as randomUUID3 } from "node:crypto";
+function atomicJson(file2, value) {
+  fs.mkdirSync(path2.dirname(file2), { recursive: true });
+  const temporary = file2 + "." + randomUUID3() + ".tmp";
+  try {
+    const fd = fs.openSync(temporary, "wx", 384);
+    try {
+      fs.writeFileSync(fd, JSON.stringify(value, null, 2) + "\n");
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+    fs.renameSync(temporary, file2);
+  } finally {
+    if (fs.existsSync(temporary)) fs.unlinkSync(temporary);
+  }
+}
+function canonicalPath(file2) {
+  if (fs.existsSync(file2)) return fs.realpathSync(file2);
+  const parent = path2.dirname(file2);
+  if (parent === file2) throw new Error("Cannot resolve path");
+  return path2.join(canonicalPath(parent), path2.basename(file2));
+}
+
+// src/episode-dispatch.ts
+var dispatch = new AsyncLocalStorage();
+function* localPaths(value, key = "") {
+  if (typeof value === "string" && /paths?$/i.test(key) && value && !/^[a-z]+:/i.test(value)) yield value;
+  else if (Array.isArray(value)) for (const item of value) yield* localPaths(item, key);
+  else if (value && typeof value === "object") for (const [k, item] of Object.entries(value)) yield* localPaths(item, k);
+}
+function requireEpisodeDispatch(kind, output, args) {
+  if (dispatch.getStore() === kind) return;
+  const visited = /* @__PURE__ */ new Set();
+  for (const file2 of [output, ...localPaths(args)]) {
+    let dir = canonicalPath(path3.resolve(file2));
+    while (!visited.has(dir)) {
+      visited.add(dir);
+      if (existsSync3(path3.join(dir, "storyboard/scenes.js")) || path3.basename(path3.dirname(dir)) === "assets" && ["props", "locations"].includes(path3.basename(dir)))
+        throw Error("asset_route_required: use shot_image or image_plan for an asset sheet and video_plan for episode videos.");
+      dir = path3.dirname(dir);
+    }
+  }
+}
 
 // src/msr-opening.ts
 import { createRequire as createRequire2 } from "node:module";
@@ -34635,7 +34688,7 @@ var cameraMoveShape = {
   scale: external_exports.number().min(0.9).max(1.1).optional().describe("Subject size at the landing against the opening on a micro dolly: 1.06 pushes in 6%, 0.94 pulls back 6%. A push-in takes 1.01 to 1.10, a pull-back 0.90 to 0.99.")
 };
 function checkCameraMove(row, ctx) {
-  const issue = (path7, message) => ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: [path7], message });
+  const issue = (path8, message) => ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: [path8], message });
   if (row.amplitude !== "micro") {
     if (row.path === void 0) issue("path", "Required");
     if (row.end === void 0) issue("end", "Required");
@@ -34849,14 +34902,14 @@ async function refreshUpscaledReview(source, verification = []) {
 }
 
 // src/video-events.ts
-import { AsyncLocalStorage } from "node:async_hooks";
-var videoEvents = new AsyncLocalStorage();
+import { AsyncLocalStorage as AsyncLocalStorage2 } from "node:async_hooks";
+var videoEvents = new AsyncLocalStorage2();
 function recordVideoSubmission(id2, meta) {
   if (id2) videoEvents.getStore()?.submitted(id2, meta);
 }
 
 // src/astra-video-client.ts
-import * as path3 from "node:path";
+import * as path5 from "node:path";
 
 // package.json
 var package_default = {
@@ -34916,8 +34969,8 @@ var package_default = {
 var import_undici2 = __toESM(require_undici(), 1);
 
 // src/media-utils.ts
-import * as fs from "node:fs";
-import * as path2 from "node:path";
+import * as fs2 from "node:fs";
+import * as path4 from "node:path";
 var ALLOWED_EXTENSIONS = {
   image: [".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"],
   video: [".mp4", ".webm", ".mov", ".avi"],
@@ -34926,12 +34979,12 @@ var ALLOWED_EXTENSIONS = {
   mesh: [".glb"]
 };
 function validateFilePath(filePath, options) {
-  const resolved = path2.resolve(filePath);
+  const resolved = path4.resolve(filePath);
   if (filePath.includes("..")) {
     throw new Error(`Path traversal detected: ${filePath}`);
   }
   if (options?.allowedExtensions) {
-    const ext = path2.extname(resolved).toLowerCase();
+    const ext = path4.extname(resolved).toLowerCase();
     if (!options.allowedExtensions.includes(ext)) {
       throw new Error(
         `File extension "${ext}" is not allowed. Allowed: ${options.allowedExtensions.join(", ")}`
@@ -34944,15 +34997,15 @@ function resolveOutputFile(outputDir, filename, kind) {
     throw new Error(`filename must be a bare file name without path separators: "${filename}"`);
   }
   validateFilePath(filename, { allowedExtensions: ALLOWED_EXTENSIONS[kind] });
-  const dir = path2.resolve(outputDir);
-  fs.mkdirSync(dir, { recursive: true });
-  return path2.join(dir, filename);
+  const dir = path4.resolve(outputDir);
+  fs2.mkdirSync(dir, { recursive: true });
+  return path4.join(dir, filename);
 }
 function bareFilenameSchema(kind) {
   const allowed = ALLOWED_EXTENSIONS[kind];
   return external_exports.string().min(1).refine((name) => !/[/\\]/.test(name) && !name.includes(".."), {
     message: "filename must be a bare file name without path separators (use outputPath for the directory)"
-  }).refine((name) => allowed.includes(path2.extname(name).toLowerCase()), {
+  }).refine((name) => allowed.includes(path4.extname(name).toLowerCase()), {
     message: `filename extension must be one of: ${allowed.join(", ")}`
   });
 }
@@ -35443,7 +35496,7 @@ var CONTENT_TYPE_BY_EXTENSION = {
   ".mp3": { contentType: "audio/mpeg", kind: "audio" }
 };
 function uploadContentType(filePath) {
-  const ext = path3.extname(filePath).toLowerCase();
+  const ext = path5.extname(filePath).toLowerCase();
   const found = CONTENT_TYPE_BY_EXTENSION[ext];
   if (!found) {
     throw new Error(
@@ -35456,30 +35509,9 @@ function uploadContentType(filePath) {
 // src/astra-genai-video.ts
 import { createHash as createHash5, randomUUID as randomUUID4 } from "node:crypto";
 import * as fs3 from "node:fs";
-import * as path6 from "node:path";
+import * as path7 from "node:path";
 import { execFileSync as execFileSync2 } from "node:child_process";
 import { setTimeout as sleep3 } from "node:timers/promises";
-
-// src/routing-files.ts
-import * as fs2 from "node:fs";
-import path4 from "node:path";
-import { createHash as createHash3, randomUUID as randomUUID3 } from "node:crypto";
-function atomicJson(file2, value) {
-  fs2.mkdirSync(path4.dirname(file2), { recursive: true });
-  const temporary = file2 + "." + randomUUID3() + ".tmp";
-  try {
-    const fd = fs2.openSync(temporary, "wx", 384);
-    try {
-      fs2.writeFileSync(fd, JSON.stringify(value, null, 2) + "\n");
-      fs2.fsyncSync(fd);
-    } finally {
-      fs2.closeSync(fd);
-    }
-    fs2.renameSync(temporary, file2);
-  } finally {
-    if (fs2.existsSync(temporary)) fs2.unlinkSync(temporary);
-  }
-}
 
 // src/astra-genai-upload.ts
 import { createHash as createHash4 } from "node:crypto";
@@ -35606,7 +35638,7 @@ var genai_scene_limits_default = {
 };
 
 // src/genai-scene.ts
-import path5 from "node:path";
+import path6 from "node:path";
 
 // src/scene-edit-grammar.ts
 var material = "(?:brass|metal|glass|wooden|paper|stone|silver|gold|red|blue|green|black|white|brown|small|large|open|closed|left|right|front|back|wet|empty)";
@@ -35805,7 +35837,7 @@ function checkSceneVoices(args) {
   for (const member of args.cast) {
     if (!member.voicePath) continue;
     let seconds = NaN;
-    const local = path5.resolve(member.voicePath);
+    const local = path6.resolve(member.voicePath);
     try {
       if (statSync4(local).isFile())
         seconds = Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", "file:" + local], { encoding: "utf8", timeout: 15e3 }));
@@ -36417,7 +36449,7 @@ function deliverScene(native, expected, cut) {
 }
 async function getGenaiVideoStatus(input, planned, binding) {
   let receipt = receiptSchema.parse(JSON.parse(fs3.readFileSync(input.receiptPath, "utf8")));
-  if (binding && (path6.resolve(receipt.videoPath) !== path6.resolve(binding.target) || binding.jobId && receipt.jobId && receipt.jobId !== binding.jobId))
+  if (binding && (path7.resolve(receipt.videoPath) !== path7.resolve(binding.target) || binding.jobId && receipt.jobId && receipt.jobId !== binding.jobId))
     throw new Error("GenAI receipt does not belong to the approved output or job");
   if (receipt.expected && planned && JSON.stringify(receipt.expected) !== JSON.stringify(planned))
     throw new Error("GenAI receipt conflicts with the approved media contract");
@@ -36628,6 +36660,7 @@ async function generateGenaiVideo(operation, input, signal, polling = {}) {
   }
   if (fs3.existsSync(receiptPath)) return followSubmission();
   if (fs3.existsSync(videoPath)) throw new Error("GenAI output already exists");
+  requireEpisodeDispatch("video", videoPath, args);
   const tools = { "text-to-video": "astra_genai_text2video", "image-to-video": "astra_genai_img2video", "audio-to-video": "astra_genai_audio2video", msr: "astra_genai_msr" };
   await checkGenaiVideoOptions(tools[operation], args);
   const submitted = await prepareGenaiSources(body);
@@ -36678,7 +36711,7 @@ function localGenaiSceneBody(args) {
     if (fs3.statSync(file2).size > UPLOAD_MAX_BYTES) throw new Error("genai_edit_source: the uploaded MP4 must fit 32 MiB.");
     const bytes = fs3.readFileSync(file2);
     if (bytes.length < 12 || bytes.toString("ascii", 4, 8) !== "ftyp")
-      throw new Error("genai_edit_source: provide a local MP4 video for " + path6.basename(file2));
+      throw new Error("genai_edit_source: provide a local MP4 video for " + path7.basename(file2));
     return "data:video/mp4;base64," + bytes.toString("base64");
   });
 }
@@ -36707,6 +36740,7 @@ async function generateGenaiScene(args, signal, polling = {}) {
     return finish();
   }
   if (fs3.existsSync(videoPath)) throw new Error("GenAI output already exists");
+  requireEpisodeDispatch("video", videoPath, args);
   let submitted;
   try {
     submitted = await prepareGenaiSources(local);
@@ -36828,9 +36862,9 @@ function idleCache(image, project, concept) {
 }
 function idleCacheReady(image, project, concept) {
   const marker = join4(idleCache(image, project, concept).gatewayDir, "verified.json");
-  if (!existsSync4(marker)) return false;
+  if (!existsSync5(marker)) return false;
   const files = JSON.parse(readFileSync6(marker, "utf8"));
-  return files.length === idleCount && files.every((file2) => existsSync4(file2));
+  return files.length === idleCount && files.every((file2) => existsSync5(file2));
 }
 async function prepareIdleClips(image, project, concept, signal, progress) {
   const { requests, directory, gatewayDir } = idleCache(image, project, concept);
@@ -36847,7 +36881,7 @@ async function prepareIdleClips(image, project, concept, signal, progress) {
       )).digest("hex").slice(0, 12) : "";
       const filename = `listen-${index + 1}${variant}.mp4`;
       const source = await fetchIdle(candidate, directory, gatewayDir, returning ? "outward-" + filename : filename, signal);
-      const path7 = returning ? await returnToAnchor(source, join4(gatewayDir, filename), request.numFrames, signal) : source;
+      const path8 = returning ? await returnToAnchor(source, join4(gatewayDir, filename), request.numFrames, signal) : source;
       const { stdout } = await execute(
         "ffmpeg",
         [
@@ -36855,7 +36889,7 @@ async function prepareIdleClips(image, project, concept, signal, progress) {
           "error",
           "-nostdin",
           "-i",
-          path7,
+          path8,
           "-an",
           "-vf",
           "crop=720:1280:8:0,scale=24:40:flags=area",
@@ -36874,8 +36908,8 @@ async function prepareIdleClips(image, project, concept, signal, progress) {
         if (!(error instanceof StandbyQualityError) || attempt >= lastStandbyAttempt) throw error;
         continue;
       }
-      paths.push(path7);
-      progress(index + 1, path7);
+      paths.push(path8);
+      progress(index + 1, path8);
       break;
     }
   }
@@ -36885,11 +36919,11 @@ async function prepareIdleClips(image, project, concept, signal, progress) {
   renameSync4(tmp, marker);
   return paths;
 }
-async function returnToAnchor(source, path7, count, signal) {
-  if (existsSync4(path7)) return path7;
+async function returnToAnchor(source, path8, count, signal) {
+  if (existsSync5(path8)) return path8;
   const half = (count + 1) / 2;
   const filter = `[0:v]split[a][b];[a]trim=end_frame=${half},setpts=PTS-STARTPTS[f];[b]trim=end_frame=${half - 1},reverse,setpts=PTS-STARTPTS[r];[f][r]concat=n=2:v=1:a=0`;
-  const tmp = path7 + "." + randomUUID5() + ".mp4";
+  const tmp = path8 + "." + randomUUID5() + ".mp4";
   try {
     await execute("ffmpeg", [
       "-v",
@@ -36908,20 +36942,20 @@ async function returnToAnchor(source, path7, count, signal) {
       "yuv420p",
       tmp
     ], { signal });
-    renameSync4(tmp, path7);
-    return path7;
+    renameSync4(tmp, path8);
+    return path8;
   } finally {
     rmSync3(tmp, { force: true });
   }
 }
 async function fetchIdle(request, legacy, outputPath, filename, signal) {
-  const path7 = join4(legacy, filename);
-  const receipt = path7 + ".astra-job.json";
-  if (existsSync4(receipt)) {
+  const path8 = join4(legacy, filename);
+  const receipt = path8 + ".astra-job.json";
+  if (existsSync5(receipt)) {
     const previous = JSON.parse(readFileSync6(receipt, "utf8"));
-    if (previous.status === "completed" && existsSync4(path7) && createHash6("sha256").update(readFileSync6(path7)).digest("hex") === previous.sha256) return path7;
+    if (previous.status === "completed" && existsSync5(path8) && createHash6("sha256").update(readFileSync6(path8)).digest("hex") === previous.sha256) return path8;
     if (previous.status !== "failed") throw Error("Inspect the previous standby job before replacing it: " + receipt);
-  } else if (existsSync4(path7 + ".generating")) throw Error("Inspect the unconfirmed standby submission: " + path7);
+  } else if (existsSync5(path8 + ".generating")) throw Error("Inspect the unconfirmed standby submission: " + path8);
   const result = await generateGenaiVideo("image-to-video", {
     model: "ltx-2.5-22b-dev",
     imagePath: request.firstFramePath,
@@ -37011,7 +37045,7 @@ var IdleRotation = class {
 // src/live-native.ts
 import { execFile as execFile3 } from "node:child_process";
 import { createHash as createHash7, randomUUID as randomUUID6 } from "node:crypto";
-import { existsSync as existsSync5, mkdirSync as mkdirSync5, mkdtempSync as mkdtempSync2, readFileSync as readFileSync7, rmSync as rmSync5 } from "node:fs";
+import { existsSync as existsSync6, mkdirSync as mkdirSync5, mkdtempSync as mkdtempSync2, readFileSync as readFileSync7, rmSync as rmSync5 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join as join5 } from "node:path";
 import { createRequire as createRequire3 } from "node:module";
@@ -37029,13 +37063,13 @@ import {
 } from "node:fs";
 var FRAME_BYTES = WIDTH * HEIGHT * 3;
 var MotionFrames = class {
-  constructor(path7, remove = false, frameBytes = FRAME_BYTES) {
-    this.path = path7;
+  constructor(path8, remove = false, frameBytes = FRAME_BYTES) {
+    this.path = path8;
     this.remove = remove;
     this.frameBytes = frameBytes;
-    this.count = statSync6(path7).size / this.frameBytes;
+    this.count = statSync6(path8).size / this.frameBytes;
     if (!Number.isInteger(this.count) || this.count < 1) throw Error("Incomplete motion frame data");
-    this.file = openSync2(path7, "r");
+    this.file = openSync2(path8, "r");
   }
   path;
   remove;
@@ -37345,8 +37379,8 @@ var NativeTalk = class {
       signal,
       (index) => log("idle_clip_prepared", { index, total: idleCount })
     );
-    for (const [i, path7] of paths.entries()) {
-      const frames = await this.decode(path7, signal);
+    for (const [i, path8] of paths.entries()) {
+      const frames = await this.decode(path8, signal);
       if (frames.count !== idleFrameCounts[i]) throw Error("Standby clip has an unexpected frame count");
       this.idle.push(frames);
     }
@@ -37366,7 +37400,7 @@ var NativeTalk = class {
   hasCompleted(text) {
     const file2 = this.fileFor(text);
     const receipt = file2 + ".astra-genai.json";
-    if (!existsSync5(file2) || !existsSync5(receipt)) return false;
+    if (!existsSync6(file2) || !existsSync6(receipt)) return false;
     const saved = JSON.parse(readFileSync7(receipt, "utf8"));
     return saved.status === "completed" && saved.sha256 === createHash7("sha256").update(readFileSync7(file2)).digest("hex");
   }
@@ -37392,7 +37426,7 @@ var NativeTalk = class {
       }).catch((error) => {
         if (signal.aborted || jobCompleted || error instanceof GenaiRequestError && error.terminal && error.httpStatus === 200)
           throw error;
-        if (existsSync5(receiptPath)) {
+        if (existsSync6(receiptPath)) {
           let completed = false;
           try {
             completed = JSON.parse(readFileSync7(receiptPath, "utf8")).status === "completed";
@@ -37553,7 +37587,7 @@ ${options}
 import { createHash as createHash8, randomUUID as randomUUID7 } from "node:crypto";
 import { execFileSync as execFileSync3 } from "node:child_process";
 import {
-  existsSync as existsSync6,
+  existsSync as existsSync7,
   lstatSync,
   mkdirSync as mkdirSync6,
   mkdtempSync as mkdtempSync3,
@@ -37637,7 +37671,7 @@ var LiveKnowledge = class {
       this.passages = [];
       return;
     }
-    if (existsSync6(target)) {
+    if (existsSync7(target)) {
       this.passages = JSON.parse(readFileSync8(target, "utf8"));
       return;
     }
@@ -37686,7 +37720,7 @@ var LiveKnowledge = class {
 import { createHash as createHash9, randomUUID as randomUUID8 } from "node:crypto";
 import {
   appendFileSync as appendFileSync2,
-  existsSync as existsSync7,
+  existsSync as existsSync8,
   mkdirSync as mkdirSync7,
   readFileSync as readFileSync9,
   readdirSync as readdirSync3,
@@ -37791,7 +37825,7 @@ var LiveAnswers = class {
   estimate(count, complete, otherVideos, now = Date.now()) {
     const cached = this.expected(count, complete).filter((row) => complete(row.answer)).length;
     const file2 = join7(this.directory, "render-seconds.log");
-    const samples = existsSync7(file2) ? readFileSync9(file2, "utf8").trim().split(/\s+/).slice(-40).map(Number).filter((n) => Number.isFinite(n) && n > 0).sort((a, b) => a - b) : [];
+    const samples = existsSync8(file2) ? readFileSync9(file2, "utf8").trim().split(/\s+/).slice(-40).map(Number).filter((n) => Number.isFinite(n) && n > 0).sort((a, b) => a - b) : [];
     const secondsPerVideo = samples.length ? samples[Math.floor(samples.length * 0.75)] : 150;
     const generationSeconds = (count - cached + otherVideos) * secondsPerVideo;
     const bufferSeconds = Math.max(120, Math.ceil(generationSeconds * 0.2));
@@ -37940,7 +37974,7 @@ function bridgeAddress() {
   return address;
 }
 function createTikTokPlatform({ config: config2, out, log }) {
-  const path7 = join8(out, "tiktok.json");
+  const path8 = join8(out, "tiktok.json");
   const sessionId = randomUUID9();
   let prepared = false;
   let relayConnected = false, chatConnected = false;
@@ -37958,7 +37992,7 @@ function createTikTokPlatform({ config: config2, out, log }) {
     receivedComments: comments,
     ...config2.tiktokChat === "tikfinity" && { bridgeAvailableAtLastRead: chatConnected }
   });
-  const save = () => saveLiveReceipt(path7, status());
+  const save = () => saveLiveReceipt(path8, status());
   return {
     id: "tiktok",
     get ready() {
@@ -37967,7 +38001,7 @@ function createTikTokPlatform({ config: config2, out, log }) {
     acceptsStdin: config2.tiktokChat === "stdin",
     commands: {
       status() {
-        const receipt = JSON.parse(readFileSync10(path7, "utf8"));
+        const receipt = JSON.parse(readFileSync10(path8, "utf8"));
         if (receipt.platform !== "tiktok" || receipt.channel !== config2.channel)
           throw Error("TikTok session belongs to a different channel");
         return receipt;
@@ -38720,7 +38754,7 @@ async function main() {
     return;
   }
   const resumed = v["resume-from"] && join11(resolve5(v["resume-from"]), "youtube.json");
-  const receipt = resumed && existsSync8(resumed) ? JSON.parse(readFileSync12(resumed, "utf8")) : void 0;
+  const receipt = resumed && existsSync9(resumed) ? JSON.parse(readFileSync12(resumed, "utf8")) : void 0;
   const session = JSON.parse(readFileSync12(v.config, "utf8"));
   if (startsShow || ["knowledge", "estimate", "warm"].includes(action2)) {
     const existing = session.speechLanguage ?? receipt?.speechLanguage;
@@ -38747,7 +38781,7 @@ async function main() {
     appendFileSync3(join11(out, "events.jsonl"), JSON.stringify({ at: (/* @__PURE__ */ new Date()).toISOString(), event, ...fields }) + "\n", { mode: 384 });
     for (const platform of platforms) platform.onEvent?.(event, fields);
   };
-  const ids = recovery && !destination ? livePlatformIds.filter((id2) => existsSync8(join11(out, id2 + ".json"))) : selected;
+  const ids = recovery && !destination ? livePlatformIds.filter((id2) => existsSync9(join11(out, id2 + ".json"))) : selected;
   if (recovery && !destination && !ids.length) throw Error("No broadcast receipt in the session directory");
   const probe = v["youtube-probe"]?.trim();
   if (v["youtube-probe"] !== void 0 && (action2 !== "run" || start !== "ready" || !ids.includes("youtube") || !probe || probe.length > 200)) throw Error("Invalid YouTube test message");

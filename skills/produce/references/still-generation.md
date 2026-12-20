@@ -16,11 +16,9 @@ and reassemble the affected source prompt; do not patch only the stored string. 
 camera is not the only reason to refresh it. Inspect unchanged pixels against revised words
 before deciding whether regeneration is needed. Prompt refresh does not authorize new spending.
 
-Before a still depicts money, documents, signage or another recognizable real-world
-object, check the corresponding prop or location sheet's [visual research](../../storyboard/references/prop-research.md).
-Search and view the missing reference before the affected host or API call. For a host
-sheet plan use the returned `handoff.prompt` and `handoff.researchImages` alongside the
-composition inputs, then compare the visible object against the real picture.
+Before registration, inspect at least three real search images per prop, outfit or background.
+Follow [visual research](../../storyboard/references/prop-research.md) for the one-time episode
+choice if search is unavailable. Include the studies with the handoff and compare the result.
 
 For storyboard shots with a `generated_video` or `still_camera` render plan, use the [shot image workflow](../../generate-cut-images/SKILL.md) for new pictures and revisions. It compiles the cast panels and composition, selects the adapter and names the versioned output. On a host handoff, send the returned prompt and ordered inputs, then complete with the paths attached to that call. Use the image check in §3. The direct provider calls, numbered filenames and previz examples below apply to slide art and older boards without shot image routing.
 
