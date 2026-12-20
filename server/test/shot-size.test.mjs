@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applyIntentSize, directingFromIntent, emotionShiftAdvice, insertDetailAdvice, sizeAdvice, sizeFromIntent} from '../dist/shot-size.js';
+import {compareShotDirection, effectiveShotDirection} from '../dist/viewer-intent.js';
 
 test('the visible cue determines which part of the same emotion needs the frame', () => {
   for (const [feel,info,expected] of [
@@ -79,4 +80,37 @@ test('reconsider a default on revision, keep authored decisions and check a held
   assert.equal(pinned.why,undefined);
   const advice=sizeAdvice({shot:pinned,visual:{guideFrames:marks}});
   assert.match(advice.join(' '),/subject movement/);
+});
+
+test('regression guards: off-screen cues, wide-to-tight landing, pose guides, and closing framing regressions', () => {
+  // Off-screen/negated info cues must not fall through to tight facial advice.
+  assert.equal(directingFromIntent({feel:'공포',info:'위험은 화면 밖'}), undefined);
+  assert.equal(directingFromIntent({feel:'Fear',info:'The threat stays unseen.'}), undefined);
+
+  // Wide opening (fs) moving to a non-pose tight landing (cu) satisfies emotionShiftAdvice.
+  assert.deepEqual(emotionShiftAdvice({
+    shot:{feel:'설렘에서 충격',info:'무릎을 꿇고 표정이 굳는다',size:'fs',cameraWork:{technique:'camera.dolly-in',cue:'drop',target:'hero',path:'push in',end:'cu on face'}},
+    visual:{guideFrames:[
+      {triggers:['opening'],cameraAnchor:'start',framing:{size:'fs'},picture:'Full'},
+      {triggers:['result'],cameraAnchor:'end',framing:{size:'cu'},picture:'Face'},
+    ]},
+  }, true), []);
+
+  // A pose-only ECU guide never satisfies narrative detail insert framing.
+  assert.match(insertDetailAdvice({
+    shot:{feel:'긴장',info:'열쇠를 떨어뜨린다',size:'ws'},
+    visual:{guideFrames:[{triggers:['pose'],referenceUse:'pose',framing:{size:'ecu'},picture:'Key in hand'}]},
+  }, true).join('\n'), /key/);
+
+  // Closing guide widening/loss is detected independently by compareShotDirection.
+  const before = effectiveShotDirection(undefined, {
+    id:'s1', shot:{feel:'충격',info:'표정',size:'fs',angle:'eye',cameraWork:{technique:'camera.dolly-in',path:'in',end:'cu'}},
+    visual:{guideFrames:[{triggers:['result'],cameraAnchor:'end',framing:{size:'cu'},picture:'Face reaction'}]},
+  });
+  const after = effectiveShotDirection(undefined, {
+    id:'s1', shot:{feel:'충격',info:'표정',size:'fs',angle:'eye',cameraWork:{technique:'camera.dolly-in',path:'in',end:'fs'}},
+    visual:{guideFrames:[{triggers:['result'],cameraAnchor:'end',framing:{size:'fs'},picture:'Full room'}]},
+  });
+  const diff = compareShotDirection(before, after);
+  assert.ok(diff.regressions.some(r => r.includes('closing framing widened')));
 });

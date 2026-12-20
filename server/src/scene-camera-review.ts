@@ -1,4 +1,5 @@
-import { directingFromIntent, emotionShiftAdvice, insertDetailAdvice, sizeAdvice } from './shot-size.js';
+import { buildSequenceDirectingContext } from './directing-context.js';
+import { resolveSequenceDirecting } from './directing-resolver.js';
 import { compareShotDirection, effectiveShotDirection, sameCameraSetup, sameIntentMeaning, validIntentMeaning, type ShotDirectionSnapshot } from './viewer-intent.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { closeSync, constants, fstatSync, mkdirSync, openSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -44,6 +45,8 @@ const shotDirectionSnapshotSchema = z.object({
   viewViewerId: z.string().optional(),
   azimuth: z.number().optional(),
   landing: z.string().optional(),
+  closingSize: z.string().optional(),
+  closingSubject: z.string().optional(),
   cutRole: z.string().optional(),
 }).strict();
 const receiptSchema = cameraAssessment.extend({
@@ -303,6 +306,7 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number, 
   const moments = load('../../skills/storyboard/references/shot-moments.js');
   const views = load('../../skills/storyboard/references/shot-view.js');
   const isV2 = moments.composed(board) as boolean;
+  const directingReport = resolveSequenceDirecting(buildSequenceDirectingContext(board, scene, cards));
   const currentDirections = sceneDirectionSnapshots(scene, cards);
   const baseline = record?.approvedBaseline ?? record?.shotDirections;
   const directionChanges: Record<string, { changes: string[]; regressions: string[] }> = {};
@@ -318,9 +322,10 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number, 
       advice.push('camera_angle_unset: '+id+' needs an authored camera angle (eye, low, high, dutch, overhead or ground) that serves its viewer response and discovery order.');
     }
     if (photographic && (card.shot?.feel || card.shot?.info)) {
-      for (const message of sizeAdvice(card)) advice.push('shot_size_intent: '+id+' '+message);
-      for (const message of emotionShiftAdvice(card, isV2)) advice.push('emotion_shift_cut_review: '+id+' '+message);
-      for (const message of insertDetailAdvice(card, isV2)) advice.push('insert_cut_review: '+id+' '+message);
+      const guide = directingReport.shots[id];
+      for (const finding of guide?.findings ?? []) {
+        advice.push(`${finding.code}: ${id} ${finding.message}`);
+      }
     }
     if (baseline?.[id]) {
       const diff = compareShotDirection(baseline[id], currentDirections[id]);
@@ -373,6 +378,9 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number, 
         `camera_landing_unpinned: ${card.id} requests a tight landing in cameraWork.end without a bound End composition image.`);
     }
   }
+  for (const finding of directingReport.sequenceFindings) {
+    advice.push(`${finding.code}: ${finding.shotId ? finding.shotId + ' ' : ''}${finding.message}`);
+  }
   const revision = routingHash([directionRevision,pictures,...(notes.hash ? [notes.hash] : [])]);
   // A newly named composition changes the model's reference set. An ordinary
   // first picture in an existing frame slot can still be completed after review.
@@ -384,12 +392,15 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number, 
   const shotVideoRules = load('../../skills/storyboard/references/shot-video.js') as {isShotVideo(board:unknown):boolean; callCard(card:unknown):unknown};
   const shotCard = (card:Shot) => shotVideoRules.isShotVideo(board) ? shotVideoRules.callCard(card) : card;
   const shots = cards.map((s,i) => {
-    const hint = directingFromIntent(s.shot, s.moments?.[0]?.visible);
+    const id = s.id ?? 'shot-' + (i+1);
+    const guide = directingReport.shots[id];
+    const hint = guide?.opening;
     return {
-    id:s.id ?? 'shot-' + (i+1), action:s.summary ?? s.title, camera:s.visual?.camera, framing:s.shot?.size,
+    id, action:s.summary ?? s.title, camera:s.visual?.camera, framing:s.shot?.size,
     coverage:s.shot?.coverage, authoredPrompt:s.videoDirection?.prompt,
     feel:s.shot?.feel, info:s.shot?.info, why:s.shot?.why, angle:s.shot?.angle, observedReads:notes.shots[s.id ?? ''],
     ...(hint ? {directingHint:hint} : {}),
+    ...(guide?.moments.length ? {momentRequirements:guide.moments} : {}),
     arrangement:s.shot?.arrangement, cutRole:s.shot?.cutRole, landing:s.shot?.landing,
     cast:contract.castOf(s), bystanders:s.visual?.bystanders, expressions:s.visual?.expression,
     imageMarks:s.visual?.guideFrames?.map((row,i)=>({guideFrame:i+1,picture:row.picture,
