@@ -249,7 +249,7 @@ export function prepareFlow(args, localBlocking = false, legacy = false, replayT
     const video = load('../../skills/storyboard/references/shot-video.js');
     const { suppliedFootage } = load('../../skills/storyboard/references/render-routing.js');
     const shotBoard = video.isShotVideo(board);
-    const inputsFor = flowInputs(files, board, localBlocking, previousCast, legacy, replay);
+    const inputsFor = flowInputs(files, board, localBlocking, previousCast, legacy, replay, preloaded?.previousAssets);
     const snapshot = files.optional(join(files.base, '.work/model-settings.json'));
     const savedSpeechEngine = snapshot?.config?.models?.speech?.engine ?? null;
     let plans = [];

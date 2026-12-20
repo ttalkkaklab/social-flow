@@ -221,7 +221,7 @@ function checkStagedImages(card:Shot, board:Board, files:ReturnType<typeof local
   return reviewed;
 }
 
-function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'previousPrompt'|'registrationOnly'|'previousCast'|'timed'|'legacy',skipEligibility=!!replay) {
+function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'previousPrompt'|'registrationOnly'|'previousCast'|'timed'|'legacy',skipEligibility=!!replay,previousAssets=!!replay) {
   const legacy=replay==='legacy';
   const {episode,sceneNo,part,mode,resolution,seconds}=input;
   const previous=!!replay && replay!=='preI2v';
@@ -230,7 +230,7 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
   const win=loaded.win;
   // Recover current jobs with the same input filters used at dispatch, even after review receipts expire.
   const report=prepareFlow({action:'inspect',episode,sceneNo,part},input.noPreviz===true,
-    legacy,replay==='timed'||legacy,previous && replay!=='previousPrompt' && replay!=='registrationOnly',previous,!!replay,loaded,skipEligibility);
+    legacy,replay==='timed'||legacy,previous && replay!=='previousPrompt' && replay!=='registrationOnly',previous,!!replay,{...loaded,previousAssets},skipEligibility);
   const images=new Map<string,Asset>();
   const failures=new Set<string>();
   const visible=new Set<string>();
@@ -511,6 +511,9 @@ const resultKey=(plan:Plan)=>routingHash({prompt:plan.prompt,items:plan.items.ma
 function recoverPlan(source:UnitInput,binding:Binding,state:State,expected:string) {
   const current=manifest(source,binding,state,undefined,true);
   if (current.manifest===expected) return current;
+  // Retain reviewed Start, aspect and footage filters for jobs predating asset binding.
+  const previousAssets=manifest(source,binding,state,undefined,true,true);
+  if (previousAssets.manifest===expected) return previousAssets;
   const preI2v=manifest(source,binding,state,'preI2v',true);
   if(preI2v.manifest===expected)return preI2v;
   const oldPrompt=manifest(source,binding,state,'previousPrompt',true);

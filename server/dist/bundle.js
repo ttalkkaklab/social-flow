@@ -152391,6 +152391,7 @@ function assetCoverage(board, dir, shotIds) {
   const reports = [];
   const strict = STORY?.assetInventoryVersion === 1;
   const v2 = STORY?.shotVideoVersion === 2;
+  const managed2 = !!STORY?.shotVideoVersion || STORY?.authoring === "story-first" || strict;
   function inspect2(entry3, root = dir) {
     if (!research.has(entry3)) {
       try {
@@ -152429,7 +152430,10 @@ function assetCoverage(board, dir, shotIds) {
     const linked = separate([...v.props ?? [], ...v.frames?.endProps ?? []]), seen = marks.flatMap((m2) => m2.visibleSubjects ?? []);
     const active2 = [...worn].filter(([actor3]) => cast.includes(actor3) || seen.includes(actor3));
     const location2 = card.locationId ?? v.locationId ?? owner?.locationId ?? card.shot?.location?.id;
-    const basis = routingHash({ id: card.id, words, cast, staged, active: active2, location: location2, linked, usage: v.propUsage, subjects: marks.map((m2) => m2.visibleSubjects) });
+    const attachments = (v.references ?? []).filter((r2) => r2.use === "video" || r2.use === "both");
+    const attachedProps = attachments.filter((r2) => r2.role === "prop");
+    const attachedPlaces = attachments.filter((r2) => r2.role === "background" || r2.role === "location");
+    const basis = routingHash({ attachments, id: card.id, words, cast, staged, active: active2, location: location2, linked, usage: v.propUsage, subjects: marks.map((m2) => m2.visibleSubjects) });
     const current = v.assetReview?.basis === basis;
     const issues = [];
     if ((strict || v.assetReview) && !current) issues.push("record visual.assetReview.basis after reviewing this shot");
@@ -152457,6 +152461,7 @@ function assetCoverage(board, dir, shotIds) {
       if (hidden(id5) || marks.some((m2) => m2.visibleSubjects?.includes(actor3) && !m2.visibleSubjects.includes(id5)))
         issues.push("show " + id5 + " with " + actor3 + " or explicitly change visual.worn");
     }
+    const registeredPictures2 = /* @__PURE__ */ new Set();
     for (const id5 of expected) {
       const p = props.find((item) => item.id === id5);
       if (!p) {
@@ -152481,10 +152486,18 @@ function assetCoverage(board, dir, shotIds) {
         if (!picture2) throw Error();
         const file3 = path31.resolve(dir, picture2);
         evidence[file3] ??= verifyImageFile(file3).sha256;
+        registeredPictures2.add(file3);
       } catch {
         issues.push("provide a decodable sheet image for " + id5);
       }
     }
+    if (managed2 || linked.length) {
+      for (const ref of attachedProps) {
+        if (!ref.path || !registeredPictures2.has(path31.resolve(dir, ref.path)))
+          issues.push("bind the video prop reference to a visible registered sheet");
+      }
+    }
+    if (managed2 && attachedPlaces.length && !location2) issues.push("identify the referenced background");
     if (strict && !location2) issues.push("identify the background for this shot");
     if (location2) {
       let entry3 = locations.find((p) => p.id === location2), root = dir;
@@ -152495,6 +152508,11 @@ function assetCoverage(board, dir, shotIds) {
       }
       if (entry3) {
         if (entry3.id && entry3.id !== location2) issues.push("background ID mismatch for " + location2);
+        const panels = strings([entry3.imageUrl, entry3.referenceImage, ...Object.values(entry3.panels ?? {})]);
+        for (const ref of attachedPlaces) {
+          if (!ref.path || !panels.some((file3) => path31.resolve(root, file3) === path31.resolve(dir, ref.path)))
+            issues.push("bind the video background reference to a registered panel of " + location2);
+        }
         const error2 = inspect2(entry3, root);
         if (error2) issues.push(error2);
       } else if (v2 || strict) issues.push("register background " + location2);
@@ -153039,7 +153057,7 @@ function staleGuideBasis(card, guide, board) {
     return true;
   }
 }
-function flowInputs(files3, board, localBlocking = false, previousCast = false, legacy = false, replay = false) {
+function flowInputs(files3, board, localBlocking = false, previousCast = false, legacy = false, replay = false, previousAssets = replay) {
   const review2 = load15("../../skills/_shared/video-selection.js").reviewMovies(board, files3.directory);
   const footage = (file3) => {
     if (replay) return true;
@@ -153234,7 +153252,7 @@ function flowInputs(files3, board, localBlocking = false, previousCast = false, 
         }
       }
     }
-    const location2 = word2(v.locationId) || (replay ? "" : word2(card.locationId) || word2(scene.locationId));
+    const location2 = word2(v.locationId) || (previousAssets ? "" : word2(card.locationId) || word2(scene.locationId));
     if (location2) {
       const places = locations.filter((p) => p.id === location2);
       let sharedFolder = "";
@@ -153254,13 +153272,13 @@ function flowInputs(files3, board, localBlocking = false, previousCast = false, 
       add("background", location2, location2 + ".image", path54, linked.length === 1 ? linked[0].sha256 : void 0, { view, lighting: place.lighting, views: Object.keys(panels) });
     }
     const usage = list(v.propUsage).map(object6);
-    const objects = /* @__PURE__ */ new Set([...ids(v.props), ...replay ? [] : ids(frames2.endProps), ...usage.map((u) => word2(u.propId)), ...shown.filter((id5) => props.some((p) => p.id === id5))]);
+    const objects = /* @__PURE__ */ new Set([...ids(v.props), ...previousAssets ? [] : ids(frames2.endProps), ...usage.map((u) => word2(u.propId)), ...shown.filter((id5) => props.some((p) => p.id === id5))]);
     for (const id5 of objects) {
       const records = props.filter((p) => p.id === id5);
       if (records.length !== 1) blockers.add("prop_unverified");
       const uses = usage.filter((u) => u.propId === id5);
       let picture2 = records[0]?.imageUrl;
-      if (!replay && records.length === 1) {
+      if (!previousAssets && records.length === 1) {
         if (uses.length && uses.every((u) => u.visible === false)) continue;
         try {
           picture2 = currentPropPicture(board, card, records[0]);
@@ -158768,7 +158786,7 @@ function planImage(raw, shot) {
     const tier = selection.imageSize ?? (args.upscale ? void 0 : adapter2.defaultTier);
     if (tier) args.imageSize = tier;
   }
-  const research = context2.sheets.map((entry3) => checkedAssetResearch(entry3, context2.sheetDirectory)).filter((item) => item !== void 0);
+  const research = context2.sheets.map((entry3) => checkedAssetResearch(entry3, context2.sheetDirectory, context2.decisionDirectory)).filter((item) => item !== void 0);
   if (research.length) {
     if (typeof args.prompt !== "string" || !args.prompt.trim()) throw new Error("image_prompt_required: describe the requested picture");
     args.prompt += " " + researchDirection(research);
@@ -170560,7 +170578,7 @@ function prepareFlow(args, localBlocking = false, legacy = false, replayTiming =
   const video2 = load22("../../skills/storyboard/references/shot-video.js");
   const { suppliedFootage } = load22("../../skills/storyboard/references/render-routing.js");
   const shotBoard = video2.isShotVideo(board);
-  const inputsFor = flowInputs(files3, board, localBlocking, previousCast, legacy, replay);
+  const inputsFor = flowInputs(files3, board, localBlocking, previousCast, legacy, replay, preloaded?.previousAssets);
   const snapshot2 = files3.optional(join27(files3.base, ".work/model-settings.json"));
   const savedSpeechEngine = snapshot2?.config?.models?.speech?.engine ?? null;
   let plans = [];
@@ -171019,7 +171037,7 @@ function checkStagedImages(card, board, files3, items, input2, aspect3, failures
   if (!reviewed || [...failures].some((code2) => code2.startsWith("staged_"))) return;
   return reviewed;
 }
-function manifest(input2, binding, state, replay, skipEligibility = !!replay) {
+function manifest(input2, binding, state, replay, skipEligibility = !!replay, previousAssets = !!replay) {
   const legacy = replay === "legacy";
   const { episode, sceneNo, part, mode, resolution: resolution3, seconds: seconds2 } = input2;
   const previous = !!replay && replay !== "preI2v";
@@ -171034,7 +171052,7 @@ function manifest(input2, binding, state, replay, skipEligibility = !!replay) {
     previous && replay !== "previousPrompt" && replay !== "registrationOnly",
     previous,
     !!replay,
-    loaded,
+    { ...loaded, previousAssets },
     skipEligibility
   );
   const images = /* @__PURE__ */ new Map();
@@ -171310,6 +171328,8 @@ var resultKey = (plan2) => routingHash({ prompt: plan2.prompt, items: plan2.item
 function recoverPlan(source3, binding, state, expected) {
   const current = manifest(source3, binding, state, void 0, true);
   if (current.manifest === expected) return current;
+  const previousAssets = manifest(source3, binding, state, void 0, true, true);
+  if (previousAssets.manifest === expected) return previousAssets;
   const preI2v = manifest(source3, binding, state, "preI2v", true);
   if (preI2v.manifest === expected) return preI2v;
   const oldPrompt = manifest(source3, binding, state, "previousPrompt", true);

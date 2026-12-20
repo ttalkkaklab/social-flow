@@ -223,7 +223,7 @@ function checkStagedImages(card, board, files, items, input, aspect, failures) {
         return;
     return reviewed;
 }
-function manifest(input, binding, state, replay, skipEligibility = !!replay) {
+function manifest(input, binding, state, replay, skipEligibility = !!replay, previousAssets = !!replay) {
     const legacy = replay === 'legacy';
     const { episode, sceneNo, part, mode, resolution, seconds } = input;
     const previous = !!replay && replay !== 'preI2v';
@@ -231,7 +231,7 @@ function manifest(input, binding, state, replay, skipEligibility = !!replay) {
     const loaded = readBoard(path.join(files.directory, 'scenes.js'), files.read('scenes.js'));
     const win = loaded.win;
     // Recover current jobs with the same input filters used at dispatch, even after review receipts expire.
-    const report = prepareFlow({ action: 'inspect', episode, sceneNo, part }, input.noPreviz === true, legacy, replay === 'timed' || legacy, previous && replay !== 'previousPrompt' && replay !== 'registrationOnly', previous, !!replay, loaded, skipEligibility);
+    const report = prepareFlow({ action: 'inspect', episode, sceneNo, part }, input.noPreviz === true, legacy, replay === 'timed' || legacy, previous && replay !== 'previousPrompt' && replay !== 'registrationOnly', previous, !!replay, { ...loaded, previousAssets }, skipEligibility);
     const images = new Map();
     const failures = new Set();
     const visible = new Set();
@@ -564,6 +564,10 @@ function recoverPlan(source, binding, state, expected) {
     const current = manifest(source, binding, state, undefined, true);
     if (current.manifest === expected)
         return current;
+    // Retain reviewed Start, aspect and footage filters for jobs predating asset binding.
+    const previousAssets = manifest(source, binding, state, undefined, true, true);
+    if (previousAssets.manifest === expected)
+        return previousAssets;
     const preI2v = manifest(source, binding, state, 'preI2v', true);
     if (preI2v.manifest === expected)
         return preI2v;

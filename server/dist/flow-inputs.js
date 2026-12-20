@@ -86,7 +86,7 @@ function staleGuideBasis(card, guide, board) {
         return true;
     }
 }
-export function flowInputs(files, board, localBlocking = false, previousCast = false, legacy = false, replay = false) {
+export function flowInputs(files, board, localBlocking = false, previousCast = false, legacy = false, replay = false, previousAssets = replay) {
     const review = load('../../skills/_shared/video-selection.js').reviewMovies(board, files.directory);
     const footage = (file) => {
         if (replay)
@@ -304,7 +304,7 @@ export function flowInputs(files, board, localBlocking = false, previousCast = f
                 }
             }
         }
-        const location = word(v.locationId) || (replay ? '' : word(card.locationId) || word(scene.locationId));
+        const location = word(v.locationId) || (previousAssets ? '' : word(card.locationId) || word(scene.locationId));
         if (location) {
             const places = locations.filter(p => p.id === location);
             let sharedFolder = '';
@@ -327,14 +327,14 @@ export function flowInputs(files, board, localBlocking = false, previousCast = f
             add('background', location, location + '.image', path, linked.length === 1 ? linked[0].sha256 : undefined, { view, lighting: place.lighting, views: Object.keys(panels) });
         }
         const usage = list(v.propUsage).map(object);
-        const objects = new Set([...ids(v.props), ...(replay ? [] : ids(frames.endProps)), ...usage.map(u => word(u.propId)), ...shown.filter(id => props.some(p => p.id === id))]);
+        const objects = new Set([...ids(v.props), ...(previousAssets ? [] : ids(frames.endProps)), ...usage.map(u => word(u.propId)), ...shown.filter(id => props.some(p => p.id === id))]);
         for (const id of objects) {
             const records = props.filter(p => p.id === id);
             if (records.length !== 1)
                 blockers.add('prop_unverified');
             const uses = usage.filter(u => u.propId === id);
             let picture = records[0]?.imageUrl;
-            if (!replay && records.length === 1) {
+            if (!previousAssets && records.length === 1) {
                 if (uses.length && uses.every(u => u.visible === false))
                     continue;
                 try {

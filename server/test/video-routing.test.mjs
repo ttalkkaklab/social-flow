@@ -3051,8 +3051,15 @@ test('a v2 moving shot verifies camera-only guides and retains the ordered poses
  }
 });
 
+function registerSetProps(f,card,dir,refresh) {
+ const refs=card.visual.references;
+ f.board.SB_DOC={props:refs.map(r=>({id:r.id,imageUrl:r.path,research:research(dir)}))};
+ card.visual.props=refs.map(r=>r.id);
+ refresh();
+}
+
 test('a v2 optional guide keeps its position on the wire and its lettering even without an action summary', async t=>{
- const {scene,card,pics,plan,moments,refresh,dir}=await ballShot(t);
+ const {f,scene,card,pics,plan,moments,refresh,dir}=await ballShot(t);
  delete card.shot.videoDesign;
  scene.videoDirection.stagedAction=false;
  for(const beat of scene.pictureBeats) delete beat.action;
@@ -3076,6 +3083,8 @@ test('a v2 optional guide keeps its position on the wire and its lettering even 
    execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=0x00aa0'+i+':s=16x16','-frames:v','1',path.join(dir,file)]);
    return {id:'shelf-'+i,role:'prop',use:'video',path:file,purpose:'Keep the shelf.'};
  });
+ assert.throws(plan,/bind the video prop reference/);
+ registerSetProps(f,card,dir,refresh);
  const tight=plan();
  assert.ok(tight.args.references.some(r=>r.id==='s0001-guide-3'));
  assert.ok(!tight.args.references.some(r=>r.id==='s0001-guide-2'));
@@ -3230,8 +3239,12 @@ test('a v2 continuous shot binds its ordered poses to one H3 request and checks 
    return {id:'lamp-'+i,role:'prop',use:'video',path:file,purpose:'Keep the blue lamp.'};
  });
  card.visual.references=extra;
+ registerSetProps(f,card,dir,refresh);
  assert.throws(plan,/shot_capacity_exceeded/);
  delete card.visual.references;
+ delete card.visual.props;
+ delete f.board.SB_DOC;
+ refresh();
  fs.copyFileSync(path.join(dir,extra[0].path),path.join(dir,middle));
  assert.throws(plan,/moment_image_stale/);
 });

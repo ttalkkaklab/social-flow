@@ -69,6 +69,20 @@ test('an outfit follows its wearer across cuts until an explicit change, even in
   assert.throws(()=>requireAssets(board,dir,['s0001']),/decodable/);
 });
 
+test('inline video attachments on a v2 board need visible sheets and the exact registered picture',t=>{
+  const dir=directory(t);
+  const refs=[{role:'prop',path:'sheet.png',use:'video'},{role:'background',path:'sheet.png',use:'both'}];
+  const visual={references:refs};
+  const board={STORY:{shotVideoVersion:2},SCENES:[{id:'s0001',visual}]};
+  const check=()=>requireAssets(board,dir,['s0001']);
+  assert.throws(check,/video prop reference.*referenced background/);
+  board.SB_DOC={props:[{id:'vase',imageUrl:'sheet.png'}],locations:[{id:'room',panels:{front:'sheet.png'}}]};
+  Object.assign(visual,{props:['vase'],locationId:'room'});
+  assert.doesNotThrow(check);
+  refs[1].path='unregistered.png';
+  assert.throws(check,/registered panel/);
+});
+
 test('an episode scratch directory or reference cannot bypass the managed provider route',t=>{
   const dir=directory(t);
   mkdirSync(join(dir,'storyboard'));

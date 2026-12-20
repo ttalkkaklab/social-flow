@@ -68,6 +68,20 @@ function readImageContext(directory, assetId) {
     sheets.push({ ...JSON.parse(fs.readFileSync(sharedFile, 'utf8')), id: sharedId });
     sheetDirectory = root;
   }
+  // A channel sheet can be used within one episode without granting channel-wide consent.
+  if (!sheets.length && path.basename(path.dirname(root)) === 'episodes' && fs.existsSync(boardFile) &&
+      /^[a-z0-9_-]+$/i.test(assetId)) {
+    for (const id of new Set([assetId, assetId.replace(/-(front|back)$/, '')])) {
+      const folder = path.resolve(root, '../../assets/locations', id);
+      const file = path.join(folder, 'background.json');
+      if (!fs.existsSync(file)) continue;
+      const record = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (record.id && record.id !== id) throw new Error('asset_research_required: mismatched shared background');
+      sheets.push({...record,id});
+      sheetDirectory = folder;
+      break;
+    }
+  }
   const stagedShots = (board.SCENES ?? []).filter(s => s?.shot?.location?.staging || s?.visual?.stagingPreview)
     .map(s => s.id).filter(id => /^s[0-9]{4,}$/.test(id));
   const managedBoard = Boolean(board.STORY?.shotVideoVersion || board.STORY?.authoring === 'story-first');
@@ -75,6 +89,7 @@ function readImageContext(directory, assetId) {
     .filter(s => s?.id && !['broll', 'outro'].includes(s.type) && (managedBoard || /^s[0-9]{4,}$/.test(s.id)))
     .map(s => String(s.id).toLowerCase());
   return { directory: root, assetId, selection, source, authorization, sheets, sheetDirectory,
+    decisionDirectory: fs.existsSync(boardFile) ? path.dirname(boardFile) : sheetDirectory,
     ...(stagedShots.length ? { stagedShots } : {}),
     ...(managedShots.length ? { managedShots } : {}),
     revision: hash({ selection, source, snapshotRevision, authorization, overrides }) };

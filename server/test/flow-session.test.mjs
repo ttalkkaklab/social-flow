@@ -1,4 +1,5 @@
 import {research} from './fixtures/asset-research.mjs';
+import {flowInputs,localSources} from '../dist/flow-inputs.js';
 import {guideImageBasis,stagedPictureBasis} from '../dist/shot-image-basis.js';
 import layout from '../../skills/storyboard/references/screen-layout.js';
 import locations from '../../skills/storyboard/references/location-assets.js';
@@ -467,6 +468,20 @@ function stagePicture({dir,board,shot,write}){
   write();
   return pin;
 }
+
+test('an earlier paid Flow request keeps its staged opening without newly inferred sheet references',async t=>{
+  const f=await fixture(t),{episode,board,shot}=f;
+  const scene=board.STRUCTURE.scenes[0];
+  scene.locationId='dock';
+  board.SB_DOC={locations:[{id:'dock',panels:{front:'boat.png'}}]};
+  shot.visual.locationView='front';
+  const start=stagePicture(f);
+  const roles=previousAssets=>flowInputs(localSources(episode),board,false,false,false,false,previousAssets)
+    (shot,scene,true,[],new Set()).inputs.map(i=>i.role);
+  assert.ok(roles(false).includes('background'));
+  assert.deepEqual(roles(true),['start']);
+  assert.equal(shot.visual.stagedPictures.start.image,start.image);
+});
 
 test('staged Flow uses the reviewed portrait as Start and rejects substitutions before upload',async t=>{
   const f=await fixture(t),{dir,call,shot,write}=f;

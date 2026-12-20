@@ -47,6 +47,9 @@ query cannot authorize skipping. Only after the user chooses to continue, submit
 Give the actual reason and the user's answer. Reread the status. The choice belongs only
 to that episode. On a request to resume, send `assetSearch:{action:"restore"}` the same way.
 Keep registration, sheet images, guide placement and custody checks in either case.
+For a shared location under this choice, call `image_plan` with the episode directory and
+the shared location ID (or its front or back view). Save the output inside the episode.
+A plan rooted at the channel sheet has no episode consent.
 
 ## 2. What to find
 

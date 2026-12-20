@@ -28,7 +28,7 @@ import { GenaiImageOutputError, recoverGenaiImage, buildGenaiImageBody, genaiIma
 
 const load = createRequire(import.meta.url);
 
-interface Context { stagedShots?: string[]; managedShots?: string[]; sheets: SheetAsset[]; sheetDirectory: string; directory: string; assetId: string; selection: Selection; source: string; revision: string; authorization?: unknown }
+interface Context { stagedShots?: string[]; managedShots?: string[]; sheets: SheetAsset[]; sheetDirectory: string; decisionDirectory:string; directory: string; assetId: string; selection: Selection; source: string; revision: string; authorization?: unknown }
 const selectionHelper = fileURLToPath(new URL('../../skills/_shared/image-selection.js', import.meta.url));
 export const imageContext = (directory: string, assetId: string): Context =>
   (load(selectionHelper) as { readImageContext(directory: string, assetId: string): Context }).readImageContext(directory, assetId);
@@ -185,7 +185,7 @@ export function planImage(raw: unknown, shot?: ShotRequest): ImagePlan {
     const tier = selection.imageSize ?? (args.upscale ? undefined : adapter.defaultTier);
     if (tier) args.imageSize = tier;
   }
-  const research = context.sheets.map(entry => checkedAssetResearch(entry, context.sheetDirectory)).filter(item => item !== undefined);
+  const research = context.sheets.map(entry => checkedAssetResearch(entry, context.sheetDirectory, context.decisionDirectory)).filter(item => item !== undefined);
   if (research.length) {
     if (typeof args.prompt !== 'string' || !args.prompt.trim()) throw new Error('image_prompt_required: describe the requested picture');
     args.prompt += ' ' + researchDirection(research);

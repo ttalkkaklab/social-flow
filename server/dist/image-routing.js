@@ -179,7 +179,7 @@ export function planImage(raw, shot) {
         if (tier)
             args.imageSize = tier;
     }
-    const research = context.sheets.map(entry => checkedAssetResearch(entry, context.sheetDirectory)).filter(item => item !== undefined);
+    const research = context.sheets.map(entry => checkedAssetResearch(entry, context.sheetDirectory, context.decisionDirectory)).filter(item => item !== undefined);
     if (research.length) {
         if (typeof args.prompt !== 'string' || !args.prompt.trim())
             throw new Error('image_prompt_required: describe the requested picture');

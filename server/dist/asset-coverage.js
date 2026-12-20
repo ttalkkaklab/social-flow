@@ -41,6 +41,7 @@ export function assetCoverage(board, dir, shotIds) {
     const reports = [];
     const strict = STORY?.assetInventoryVersion === 1;
     const v2 = STORY?.shotVideoVersion === 2;
+    const managed = !!STORY?.shotVideoVersion || STORY?.authoring === 'story-first' || strict;
     function inspect(entry, root = dir) {
         if (!research.has(entry)) {
             try {
@@ -77,7 +78,10 @@ export function assetCoverage(board, dir, shotIds) {
         const linked = separate([...(v.props ?? []), ...(v.frames?.endProps ?? [])]), seen = marks.flatMap(m => m.visibleSubjects ?? []);
         const active = [...worn].filter(([actor]) => cast.includes(actor) || seen.includes(actor));
         const location = card.locationId ?? v.locationId ?? owner?.locationId ?? card.shot?.location?.id;
-        const basis = routingHash({ id: card.id, words, cast, staged, active, location, linked, usage: v.propUsage, subjects: marks.map(m => m.visibleSubjects) });
+        const attachments = (v.references ?? []).filter(r => r.use === 'video' || r.use === 'both');
+        const attachedProps = attachments.filter(r => r.role === 'prop');
+        const attachedPlaces = attachments.filter(r => r.role === 'background' || r.role === 'location');
+        const basis = routingHash({ attachments, id: card.id, words, cast, staged, active, location, linked, usage: v.propUsage, subjects: marks.map(m => m.visibleSubjects) });
         const current = v.assetReview?.basis === basis;
         const issues = [];
         if ((strict || v.assetReview) && !current)
@@ -105,6 +109,7 @@ export function assetCoverage(board, dir, shotIds) {
             if (hidden(id) || marks.some(m => m.visibleSubjects?.includes(actor) && !m.visibleSubjects.includes(id)))
                 issues.push('show ' + id + ' with ' + actor + ' or explicitly change visual.worn');
         }
+        const registeredPictures = new Set();
         for (const id of expected) {
             const p = props.find(item => item.id === id);
             if (!p) {
@@ -138,11 +143,20 @@ export function assetCoverage(board, dir, shotIds) {
                     throw Error();
                 const file = path.resolve(dir, picture);
                 evidence[file] ??= verifyImageFile(file).sha256;
+                registeredPictures.add(file);
             }
             catch {
                 issues.push('provide a decodable sheet image for ' + id);
             }
         }
+        if (managed || linked.length) {
+            for (const ref of attachedProps) {
+                if (!ref.path || !registeredPictures.has(path.resolve(dir, ref.path)))
+                    issues.push('bind the video prop reference to a visible registered sheet');
+            }
+        }
+        if (managed && attachedPlaces.length && !location)
+            issues.push('identify the referenced background');
         if (strict && !location)
             issues.push('identify the background for this shot');
         if (location) {
@@ -156,6 +170,11 @@ export function assetCoverage(board, dir, shotIds) {
             if (entry) {
                 if (entry.id && entry.id !== location)
                     issues.push('background ID mismatch for ' + location);
+                const panels = strings([entry.imageUrl, entry.referenceImage, ...Object.values(entry.panels ?? {})]);
+                for (const ref of attachedPlaces) {
+                    if (!ref.path || !panels.some(file => path.resolve(root, file) === path.resolve(dir, ref.path)))
+                        issues.push('bind the video background reference to a registered panel of ' + location);
+                }
                 const error = inspect(entry, root);
                 if (error)
                     issues.push(error);

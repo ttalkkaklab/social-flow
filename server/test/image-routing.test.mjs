@@ -1,4 +1,4 @@
-import {research} from './fixtures/asset-research.mjs';
+import {offline,research} from './fixtures/asset-research.mjs';
 import { png, setupProject } from './workflow-fixture.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -97,6 +97,25 @@ test('recognized sheet images require searched visual evidence and pass the obse
   assert.throws(() => planImage({directory:folder, assetId:'shop-back', requestId:'back', operation:'text', args:{prompt:'Reverse view.'}}), /decodable/);
   research(folder);
   assert.equal(planImage({directory:folder, assetId:'shop-back', requestId:'back', operation:'text', args:{prompt:'Reverse view.'}}).research[0].pictures[0].file, fs.realpathSync(path.join(folder, source.image)));
+});
+
+test('the same shared background honors consent only inside the episode that gave it',t=>{
+  const f=fixture(t);
+  const folder=path.join(f.dir,'assets/locations/shop');
+  fs.mkdirSync(folder,{recursive:true});
+  fs.writeFileSync(path.join(folder,'background.json'),JSON.stringify({id:'shop'}));
+  const plan=directory=>planImage({directory,assetId:'shop-back',requestId:'back',operation:'text',args:{prompt:'Reverse view.'}});
+  for (const topic of ['first','second']) {
+    const dir=path.join(f.dir,'episodes',topic);
+    fs.mkdirSync(path.join(dir,'storyboard'),{recursive:true});
+    fs.writeFileSync(path.join(dir,'storyboard/scenes.js'),'window.SCENES=[];');
+    assert.throws(()=>plan(dir),/asset_research_required/);
+    if (topic==='first') {
+      offline(path.join(dir,'storyboard'));
+      assert.doesNotThrow(()=>plan(dir));
+    }
+  }
+  assert.throws(()=>plan(folder),/asset_research_required/);
 });
 
 test('managed success verifies actual image and reuses one receipt without another dispatch', async t => {
