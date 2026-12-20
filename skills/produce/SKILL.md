@@ -979,7 +979,15 @@ the build finishes and before §7; the builder only splices the outro.
 Read `build-report.txt` and rule on it — **drift has to be 0.0000s**, and `missing reveal state` /
 `last reveal state unused` mean don't proceed. The line-by-line table is in
 `references/pipeline.md` §Build report gate table; its speech-rate and first-cue rows apply only
-when an SRT sidecar was requested, and its review rows are evidence, not holds. Total length: the channel's band
+when an SRT sidecar was requested, and its review rows are evidence, not holds. Check any
+`⚠ tempo (high|medium)` lines (backed by `assembled-check.json`'s `audioPacing` report) for
+unintentional dead air or low-motion pacing drops. These warnings are advisory and never block
+assembly. When a flagged stretch is unintentional rather than an authored hold or dramatic beat,
+inspect the affected card or `work/seams/` clip and tighten `edit.in` / `edit.out` / `edit.pre` /
+`edit.post` through `storyboard_apply` (with `expectedSha256`, complete shot objects, and
+`dryRun: true` first) — respecting reported blockers such as selected Flow takes, paired group
+frames, outgoing transition handles, audience-effect timing, and `shot-video v2` authored
+`duration` — then rebuild with `build-reel.sh`. Never slice `reel.mp4` directly. Total length: the channel's band
 (`length_min_seconds`/`length_max_seconds`); unset, the preset's 35–120s stands, of which 35–75s is
 the recommendation, and 180s is the platform's own cap — **measured after the §7.5 speed pass**,
 which is the file that ships. Confirm that `cover.jpg` is a frame where the hero number has
