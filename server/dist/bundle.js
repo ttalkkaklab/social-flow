@@ -152515,7 +152515,7 @@ function assetCoverage(board, dir, shotIds) {
         }
         const error2 = inspect2(entry3, root);
         if (error2) issues.push(error2);
-      } else if (v2 || strict) issues.push("register background " + location2);
+      } else if (v2 || strict || managed2 && attachedPlaces.length) issues.push("register background " + location2);
     }
     reports.push({ id: card.id, basis, detected, location: location2, props: expected, worn: Object.fromEntries(active2), issues: separate(issues) });
   }

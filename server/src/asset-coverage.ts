@@ -169,7 +169,7 @@ export function assetCoverage(board:unknown,dir:string,shotIds?:string[]) {
         }
         const error=inspect(entry,root);
         if (error) issues.push(error);
-      } else if (v2 || strict) issues.push('register background '+location);
+      } else if (v2 || strict || managed && attachedPlaces.length) issues.push('register background '+location);
     }
     reports.push({id:card.id,basis,detected,location,props:expected,worn:Object.fromEntries(active),issues:separate(issues)});
   }

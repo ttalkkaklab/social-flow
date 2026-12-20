@@ -179,7 +179,7 @@ export function assetCoverage(board, dir, shotIds) {
                 if (error)
                     issues.push(error);
             }
-            else if (v2 || strict)
+            else if (v2 || strict || managed && attachedPlaces.length)
                 issues.push('register background ' + location);
         }
         reports.push({ id: card.id, basis, detected, location, props: expected, worn: Object.fromEntries(active), issues: separate(issues) });

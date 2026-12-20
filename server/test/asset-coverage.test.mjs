@@ -76,6 +76,11 @@ test('inline video attachments on a v2 board need visible sheets and the exact r
   const board={STORY:{shotVideoVersion:2},SCENES:[{id:'s0001',visual}]};
   const check=()=>requireAssets(board,dir,['s0001']);
   assert.throws(check,/video prop reference.*referenced background/);
+  visual.locationId='room';
+  for (const story of [{authoring:'story-first'},{shotVideoVersion:1},{shotVideoVersion:2}]) {
+    board.STORY=story;
+    assert.throws(check,/register background room/);
+  }
   board.SB_DOC={props:[{id:'vase',imageUrl:'sheet.png'}],locations:[{id:'room',panels:{front:'sheet.png'}}]};
   Object.assign(visual,{props:['vase'],locationId:'room'});
   assert.doesNotThrow(check);
