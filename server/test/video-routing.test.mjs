@@ -7156,7 +7156,7 @@ test('Wan & Kling sceneSpeechRoute enforces native voice routing and refuses uns
   assert.equal(wSpoken.mode, 'reference');
   assert.deepEqual(wSpoken.speakers, ['mina']);
 
-  // Spoken wan_extend & wan_edit refused
+  // Spoken wan_extend, wan_edit, wan_img2video & wan_text2video refused
   assert.throws(
     () => sceneSpeechRoute({ no: 1, videoDirection: { continuation: { sourceVideoPath: 'prev.mp4' } } }, spokenCard, wanSel),
     /wan_extend_speech_unsupported/,
@@ -7164,6 +7164,32 @@ test('Wan & Kling sceneSpeechRoute enforces native voice routing and refuses uns
   assert.throws(
     () => sceneSpeechRoute({ no: 1, videoDirection: { sourceVideoPath: 'prev.mp4' } }, spokenCard, wanSel),
     /wan_edit_speech_unsupported/,
+  );
+  assert.throws(
+    () => sceneSpeechRoute({ no: 1, videoDirection: {} }, spokenCard, { ...wanSel, operation: 'image' }),
+    /voice_lane_required/,
+  );
+  assert.throws(
+    () => sceneSpeechRoute({ no: 1, videoDirection: {} }, spokenCard, { ...wanSel, operation: 'text' }),
+    /voice_lane_required/,
+  );
+
+  // Non-speaking Wan first/last frame vs reference routing
+  const silentFight = [{
+    id: 's0001',
+    visual: { character: ['hero', 'attacker1'], frames: { mode: 'first_last', start: 'start.png', end: 'end.png' } },
+  }];
+  assert.equal(
+    sceneSpeechRoute({ no: 1, shotUnit: true, videoDirection: { stagedAction: true } }, silentFight, wanSel).operation,
+    'image',
+  );
+  assert.equal(
+    sceneSpeechRoute(
+      { no: 1, shotUnit: true, videoDirection: { stagedAction: true } },
+      [{ id: 's0001', visual: { character: ['hero', 'attacker1'], frames: { mode: 'first', start: 'start.png' } } }],
+      { ...wanSel, operation: 'image' },
+    ).operation,
+    'image',
   );
 
   // Kling 4.0 spoken cut routes natively on kling_reference; Kling 4.5 refuses spoken cuts
@@ -7175,4 +7201,135 @@ test('Wan & Kling sceneSpeechRoute enforces native voice routing and refuses uns
     () => sceneSpeechRoute({ no: 1, videoDirection: {} }, spokenCard, kling45),
     /voice_lane_required/,
   );
+});
+
+test('Wan keeps wanPrepared promptSha256 synchronized after bindShotCharacters, binds 9:16, and advises multi-attacker splits', async t => {
+  const f = await pinnedSpeakerScene(t, 'reference', ['hero'],
+    { engine: 'wan', model: 'happywan', resolution: '720p' }, [96], 4, { engine: 'none' });
+  const dir = path.join(f.episode, 'storyboard');
+  const picture = fs.readFileSync(path.join(dir, 'hero.png'));
+  const sheet = 'sheet-' + digest(picture) + '.png';
+  const c1 = 'c1-' + digest(picture).slice(0, 12) + '.png';
+  const c2 = 'c2-' + digest(picture).slice(0, 12) + '.png';
+  fs.writeFileSync(path.join(dir, sheet), picture);
+  // Distinct pixel payloads for action exchange phases
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=red:s=64x64:d=0.1', '-frames:v', '1', path.join(dir, c1)]);
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=blue:s=64x64:d=0.1', '-frames:v', '1', path.join(dir, c2)]);
+  f.board.FORMAT = 'shorts-9x16';
+  f.board.STRUCTURE.scenes[0].frames.start = sheet;
+  f.board.STRUCTURE.scenes[0].pictureBeats = [
+    { key: 'b1', summary: '공격 시작', opening: 'Attacker lunges.', action: { exchange: 'throw-1', phase: 'start' } },
+    { key: 'b2', summary: '회피와 업어치기 접촉', opening: 'Hero pivots into empty space and loads shoulder throw.', action: { exchange: 'throw-1', phase: 'change' } },
+    { key: 'b3', summary: '착지', opening: 'Attacker lands on the mat.', action: { exchange: 'throw-1', phase: 'reaction' } },
+  ];
+  f.board.STRUCTURE.scenes[0].videoDirection.stagedAction = true;
+  f.board.STRUCTURE.scenes[0].videoDirection.openingPositions.push(
+    { character: 'a1', images: [], position: 'Off screen right, rushes in.' },
+    { character: 'a2', images: [], position: 'Off screen left, circles.' },
+  );
+  const card = f.board.SCENES[0];
+  card.pictureBeat = 'b1';
+  card.referenceImage = sheet;
+  card.visual.character = ['hero', 'a1', 'a2'];
+  Object.assign(card.narration[0], { delivery: 'on_screen', tts: '비켜!' });
+  f.board.SCENES.push(
+    {
+      id: 's2', scene: 1, duration: 2, pictureBeat: 'b2', referenceImage: c1,
+      shot: { size: 'ms', angle: 'low', videoDesign: { before: 'Attacker reaches.', action: 'Hero dodges leaving empty space and grips sleeve.', after: 'Throw loaded.', sound: 'Sharp cloth snap on grip.' } },
+      visual: { character: ['hero', 'a1', 'a2'], camera: { movement: 'static' } },
+    },
+    {
+      id: 's3', scene: 1, duration: 2, pictureBeat: 'b3', referenceImage: c2,
+      shot: { size: 'ws', angle: 'eye', videoDesign: { before: 'Airborne arc.', action: 'Hero completes shoulder throw onto mat.', after: 'Attacker grounded.', sound: 'Heavy mat thud at landing.' } },
+      visual: { character: ['hero', 'a1', 'a2'], camera: { movement: 'static' } },
+    },
+  );
+  const beats = f.board.STRUCTURE.scenes[0].pictureBeats;
+  for (const c of f.board.SCENES) {
+    c.pictureSources = {
+      shot_reference: {
+        image: c.referenceImage,
+        opening: beats.find(beat => beat.key === c.pictureBeat).opening,
+        basis: startImageBasis(c, f.board.FORMAT, sceneImageDirection(f.board, c)),
+      },
+    };
+  }
+  f.save();
+
+  const origFal = config.falApiKey;
+  config.falApiKey = 'fal-test-key';
+  t.after(() => { config.falApiKey = origFal; });
+
+  assert.throws(
+    () => planVideo({ episode: f.episode, requestId: 'wan-bad-img-speech', sceneNo: 1, operation: 'image' }),
+    /voice_lane_required/,
+  );
+
+  const request = { episode: f.episode, requestId: 'wan-action-native' };
+  const plan = planVideo({ ...request, sceneNo: 1 });
+  assert.equal(plan.tool, 'wan_reference');
+  assert.equal(plan.args.aspectRatio, '9:16');
+  assert.match(plan.args.prompt, /Never draw the panel layout/);
+  // Critical: wanPrepared must match the post-bindShotCharacters prompt & SHA-256!
+  assert.equal(plan.wanPrepared.finalPrompt, plan.args.prompt);
+  assert.equal(plan.wanPrepared.wireSkeleton.prompt, plan.args.prompt);
+  assert.equal(plan.wanPrepared.promptSha256, digest(plan.args.prompt));
+  const adviceCodes = plan.promptGuidance.advice.map(a => a.code);
+  assert.ok(adviceCodes.includes('wan_multi_attacker_split'));
+  assert.ok(adviceCodes.includes('wan_reference_untimed_guides'));
+
+  await f.execute(plan, async (_tool, args) => {
+    const out = path.join(args.outputPath, args.filename);
+    fs.mkdirSync(args.outputPath, { recursive: true });
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=s=720x1280:r=24:d=8',
+      '-f', 'lavfi', '-i', 'sine=d=8', '-c:v', 'libx264', '-preset', 'ultrafast', '-threads', '1', '-c:a', 'aac', '-shortest', out]);
+    const sha = digest(fs.readFileSync(out));
+    recordVideoSubmission('fal_wan_act_1', { appId: 'alibaba/happy-wan' });
+    return {
+      content: [{
+        type: 'text',
+        text: JSON.stringify({
+          success: true,
+          providerId: 'fal_wan_act_1',
+          videoPath: out,
+          meta: { durationSeconds: 8, outputSha256: sha, promptSha256: plan.wanPrepared.promptSha256, model: 'happywan' },
+        }),
+      }],
+    };
+  });
+  const outFile = path.join(plan.args.outputPath, plan.args.filename);
+  const outSha = digest(fs.readFileSync(outFile));
+  const { selected } = await videoStatus({ ...request, action: 'select_take', planId: plan.id, mediaSha256: outSha });
+  assert.deepEqual(selected.nativeSpeechShotIds, ['s1']);
+  for (const c of f.board.SCENES) {
+    c.visual.video = { clip: path.relative(dir, outFile) };
+  }
+  card.sound = { audioSource: 'video' };
+  const routes = require('../../skills/produce/references/prepare-source-audio.js').checkAssemblyRoutes(f.board, dir);
+  assert.equal(routes.nativeSceneSpeech.get('s1').sha256, outSha);
+
+  // Non-speaking first_last cut routes to wan_img2video with pinned start+end frames and 9:16
+  f.board.STRUCTURE.scenes.push({
+    no: 2,
+    speakers: [],
+    frames: { start: sheet, end: c1 },
+    videoDirection: { stagedAction: true, openingPositions: [], emotion: 'Decisive throw.', camera: 'Static low-angle frame.' },
+  });
+  f.board.SCENES.push({
+    id: 's4',
+    scene: 2,
+    duration: 4,
+    narration: [],
+    shot: { size: 'ws', angle: 'low', videoDesign: { before: 'Hero holds sleeve.', action: 'Hero completes clean shoulder throw into mat.', after: 'Opponent flat on mat.', sound: 'Crisp gi snap and simultaneous mat impact.' } },
+    visual: { character: ['hero', 'a1'], frames: { mode: 'first_last', start: sheet, end: c1 }, camera: { movement: 'static' } },
+  });
+  f.save();
+  const i2vPlan = planVideo({ episode: f.episode, requestId: 'wan-first-last', sceneNo: 2 });
+  assert.equal(i2vPlan.tool, 'wan_img2video');
+  assert.equal(i2vPlan.args.aspectRatio, '9:16');
+  assert.equal(path.basename(i2vPlan.args.sourceImagePath), sheet);
+  assert.equal(path.basename(i2vPlan.args.lastImagePath), c1);
+  assert.equal(i2vPlan.wanPrepared.finalPrompt, i2vPlan.args.prompt);
+  assert.equal(i2vPlan.wanPrepared.promptSha256, digest(i2vPlan.args.prompt));
+  assert.ok(i2vPlan.promptGuidance.advice.some(a => a.code === 'wan_first_last_constraints'));
 });

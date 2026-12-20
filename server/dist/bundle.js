@@ -111503,13 +111503,17 @@ var require_scene_cast = __commonJS({
           throw new Error("wan_extend_speech_unsupported: HappyWan extend-video has no voice/audio inputs; use wan_reference for spoken cuts");
         if (lines.length > 0 && (hasSourceVideo || selection.operation === "edit"))
           throw new Error("wan_edit_speech_unsupported: episode speech must use wan_reference; wan_edit is for non-speaking V2V edits or standalone use");
+        if (lines.length > 0 && (selection.operation === "image" || selection.operation === "text"))
+          throw new Error(`voice_lane_required: HappyWan ${selection.operation}-to-video has no character voice input; select wan_reference (or omit operation) for spoken cuts`);
         if (lines.length > 0 && cards.some((card) => card.sound?.audioSource === "speech"))
           throw new Error("wan_reference keeps its own spoken soundtrack; sound.audioSource speech is not allowed");
-        const first = cards[0];
+        const first = cards[0], last = cards.at(-1);
         const opening = scene.frames?.start || first?.timeline?.images?.find((pin) => pin.role === "start")?.path || first?.visual?.frames?.start || first?.visual?.bg;
+        const ending = scene.frames?.end || last?.timeline?.images?.find((pin) => pin.role === "end")?.path || last?.visual?.frames?.end || last?.visual?.video?.lastImagePath || last?.visual?.lastImagePath;
         const hasMotionRefs = Boolean(direction2.motionReferencePaths?.length || cards.some((card) => card.visual?.video?.motionReferencePaths?.length));
-        const references = hasMotionRefs || scene.speakerReferences?.length || lines.length > 0 || cards.some((card) => card.referenceImage && card.referenceImage !== opening || card.visual?.guideFrames?.some((frame2) => (frame2.required || frame2.cameraAnchor) && frame2.path && frame2.path !== opening) || card.visual?.frames?.mode === "reference" || card.visual?.characterInputs?.length || card.visual?.references?.some((ref) => ["both", "video"].includes(ref.use)) || card.timeline?.images?.some((pin) => ["face", "outfit", "prop", "location"].includes(pin.role)) || (scene.shotUnit || direction2.stagedAction) && castIds2(card.visual?.character ?? card.visual?.characters).length);
-        const operation2 = hasContinuation || selection.operation === "extend" ? "extend" : hasSourceVideo || selection.operation === "edit" ? "edit" : selection.operation === "reference" || references ? "reference" : selection.operation ?? (opening ? "image" : "text");
+        const explicitRefs = hasMotionRefs || Boolean(scene.speakerReferences?.length) || lines.length > 0 || cards.some((card) => card.referenceImage && card.referenceImage !== opening || card.visual?.guideFrames?.some((frame2) => (frame2.required || frame2.cameraAnchor) && !frame2.derived && frame2.path && frame2.path !== opening && frame2.path !== ending) || card.visual?.frames?.mode === "reference" || card.visual?.characterInputs?.length || card.visual?.references?.some((ref) => ["both", "video"].includes(ref.use)) || card.timeline?.images?.some((pin) => ["face", "outfit", "prop", "location"].includes(pin.role)));
+        const references = explicitRefs || cards.some((card) => (scene.shotUnit || direction2.stagedAction) && castIds2(card.visual?.character ?? card.visual?.characters).length);
+        const operation2 = hasContinuation || selection.operation === "extend" ? "extend" : hasSourceVideo || selection.operation === "edit" ? "edit" : lines.length > 0 ? "reference" : ending && opening && !explicitRefs && (selection.operation === void 0 || selection.operation === "reference") ? "image" : selection.operation === "reference" ? "reference" : selection.operation !== void 0 ? selection.operation : references ? "reference" : opening ? "image" : "text";
         const allSpeakers = [...new Set(lines.map((line) => line.speaker).filter(Boolean))];
         return { speakers: allSpeakers, operation: operation2, mode: lines.length ? "reference" : "picture", external: false };
       }
@@ -115559,7 +115563,7 @@ var require_video_selection = __commonJS({
       "gemini-omni": (input2) => input2.reference ? "reference" : input2.frames || input2.opening ? "image" : "text",
       veo: (input2) => input2.frames ? "image" : input2.reference ? "reference" : "text",
       muse: (input2) => input2.continuation ? "extend" : input2.anySpeech || input2.reference || input2.motionRefs || input2.guide ? "reference" : input2.frames || input2.opening ? "image" : "text",
-      wan: (input2) => input2.continuation ? "extend" : input2.sourceVideo ? "edit" : input2.anySpeech || input2.reference || input2.motionRefs || input2.guide ? "reference" : input2.frames || input2.opening ? "image" : "text",
+      wan: (input2) => input2.continuation ? "extend" : input2.sourceVideo ? "edit" : input2.anySpeech || input2.reference || input2.motionRefs ? "reference" : input2.frames ? "image" : input2.guide ? "reference" : input2.opening ? "image" : "text",
       kling: (input2, model3) => model3 === "kling-4.5-preview" ? input2.frames || input2.opening ? "image" : "text" : input2.anySpeech || input2.reference || input2.motionRefs || input2.guide ? "reference" : input2.frames || input2.opening ? "image" : "text",
       "ltx-desktop-local": (input2) => input2.audio || input2.spoken ? "audio" : input2.frames || input2.opening ? "image" : "text",
       "ltx-api": (input2) => input2.audio || input2.spoken ? "audio" : "image",
@@ -120458,7 +120462,19 @@ var require_edit_plan = __commonJS({
       }
       return out;
     }
-    function compile(board, text6, { videoWarningsApproved = false, final = false } = {}) {
+    function wanGeneratedCard(board, scene, shot, snapshotVideo) {
+      if (shot?.visual?.slide || shot?.visual?.reuse !== void 0 || ["recording", "screencast"].includes(shot?.visual?.source) || shot?.visual?.picture === "recording") return false;
+      const renderMode = scene?.render?.mode ?? shot?.shot?.render?.mode ?? (shot?.visual?.video ? "generated_video" : void 0);
+      if (renderMode !== "generated_video") return false;
+      const production = Array.isArray(board) ? {} : board?.PRODUCTION ?? {};
+      try {
+        const { resolveVideoChoice } = require_production_mode();
+        return resolveVideoChoice(production, shot, snapshotVideo)?.selection?.engine === "wan";
+      } catch {
+        return (shot?.visual?.video?.engine ?? production?.videoModel?.engine ?? snapshotVideo?.engine) === "wan";
+      }
+    }
+    function compile(board, text6, { videoWarningsApproved = false, final = false, snapshotVideo } = {}) {
       const scenes = Array.isArray(board) ? board : board.SCENES;
       const { sceneExitPlan, joinOwner } = require_structure_contract();
       const exits = Array.isArray(board) ? void 0 : sceneExitPlan(board);
@@ -120473,6 +120489,7 @@ var require_edit_plan = __commonJS({
       }
       const insertions = new Set(scenes.filter((s2) => s2.type === "broll").map((s2) => s2.after));
       if (rows2.length !== shots.length || rows2.some((r5, k) => r5[0] !== String(shots[k].i))) throw new Error("Edit plan card order differs from SCENES");
+      const wanCards = shots.map(({ s: s2 }) => wanGeneratedCard(board, board.STRUCTURE?.scenes?.find((row) => row.no === s2.scene), s2, snapshotVideo));
       const plan2 = shots.map(({ s: s2, i: i2 }, k) => {
         const opts = parseOptions(rows2[k][4]);
         const scene = board.STRUCTURE?.scenes?.find((row) => row.no === s2.scene);
@@ -120488,6 +120505,14 @@ var require_edit_plan = __commonJS({
         const t2 = exit?.transition ?? (plainJoin || owner === "editor" ? "cut" : s2.transition) ?? "cut";
         if (!(carry.test(t2) || ["cut", "dip", "dip:white"].includes(t2))) throw new Error("shot " + (i2 + 1) + ': unknown transition "' + t2 + '"; choose a transition in scenes.js');
         if (k === 0 && carry.test(t2)) throw new Error("First shot cannot carry a previous picture");
+        const cardZoom = (rows2[k][3] || "").trim();
+        if (wanCards[k]) {
+          const postZoomOpt = ["span", "focus", "pan", "drift"].find((opt) => opts[opt] !== void 0);
+          if (cardZoom !== "none" || postZoomOpt)
+            throw new Error(`post_zoom_forbidden: shot ${i2 + 1} (${s2.id || "wan"}) uses HappyWan generated video; post-production zoom/pan (${postZoomOpt ? postZoomOpt + "=" + opts[postZoomOpt] : "zoom=" + cardZoom}) is forbidden \u2014 set zoom=none and direct framing or camera movement in the shot`);
+        }
+        if (t2 === "zoom" && (wanCards[k] || k > 0 && wanCards[k - 1]))
+          throw new Error(`post_zoom_forbidden: shot ${i2 + 1} (${s2.id || "wan"}) cannot use a post-production zoom transition on a HappyWan generated cut`);
         const enter = t2 === "dip" ? "black" : t2 === "dip:white" ? "white" : t2;
         const join40 = seconds2(edit2.transitionSeconds, exitHandleSeconds({ transition: t2 }), "transitionSeconds", 0.8);
         if (carry.test(t2) && join40 < 0.08) throw new Error("A moving transition needs at least 0.08 seconds");
@@ -153809,7 +153834,8 @@ function mapSceneInputs(request2, tool2, model3, missing = [], resolution3) {
     }
     const endpoint2 = p.role === "start" && p.frame === 0 && (caps.openingImage || takesOpeningGuide(tool2)) || p.role === "end" && p.frame === request2.frameCount - 1 && caps.endingImage;
     if (caps.timedImages || endpoint2 && (p.strength === void 0 || p.strength === 1)) continue;
-    missing.push({ input: "image", shotId: p.shotId, frame: p.frame, role: p.role, path: p.path, reason: "No temporal image slot at this frame" });
+    const endReason = tool2 === "wan_reference" && p.role === "end" ? "HappyWan reference-to-video takes untimed guide images without a pinned last-frame slot; use wan_img2video (non-speaking first/last frames) or bind the closing pose as a reference guide" : "No temporal image slot at this frame";
+    missing.push({ input: "image", shotId: p.shotId, frame: p.frame, role: p.role, path: p.path, reason: endReason });
   }
   if (tool2 === "astra_genai_img2video" && !pins.some((p) => p.frame === 0 && (p.strength ?? 1) === 1))
     missing.push({ input: "image", frame: 0, reason: "Gateway I2V requires a full-strength opening image" });
@@ -157614,6 +157640,8 @@ function resolvePlanContext(input2, proposal) {
     throw new Error("wan_extend_speech_unsupported: HappyWan extend-video has no voice/audio inputs; use wan_reference for spoken cuts");
   if ((input2.tool === "wan_edit" || context2.selection.engine === "wan" && input2.operation === "edit") && (context2.speechRoute?.speakers?.length ?? 0) > 0)
     throw new Error("wan_edit_speech_unsupported: episode speech must use wan_reference; wan_edit is for non-speaking V2V edits or standalone use");
+  if ((input2.tool === "wan_img2video" || input2.tool === "wan_text2video" || context2.selection.engine === "wan" && (input2.operation === "image" || input2.operation === "text")) && (context2.speechRoute?.speakers?.length ?? 0) > 0)
+    throw new Error(`voice_lane_required: HappyWan ${input2.tool === "wan_text2video" || input2.operation === "text" ? "text" : "image"}-to-video has no character voice input; select wan_reference (or omit operation) for spoken cuts`);
   const route2 = context2.speechRoute;
   const sceneTool = sceneRouteTool(context2.selection.engine);
   if (sceneTool) {
@@ -158386,7 +158414,8 @@ function bindShotCharacters(plan2, context2) {
   const directions3 = [...notes].join("\n");
   const bound = withGuide(!notes.size ? prompt : boundary < 0 ? directions3 + "\n" + prompt : prompt.slice(0, boundary) + "\n" + directions3 + prompt.slice(boundary));
   const muse3 = plan2.musePrepared && bound !== prompt ? prepareMuseRequest(plan2.tool, { ...plan2.args, prompt: bound }, { isEpisode: true, resolveReceipt: resolveEpisodeMuseReceipt(context2.episode) }) : void 0;
-  const finalPrompt = muse3?.finalPrompt ?? bound;
+  const wan3 = plan2.wanPrepared && bound !== prompt ? prepareWanRequest(plan2.tool, { ...plan2.args, prompt: bound }, { isEpisode: true }) : void 0;
+  const finalPrompt = muse3?.finalPrompt ?? wan3?.finalPrompt ?? bound;
   const rendered = labels ? resolveScenePrompt2(finalPrompt, labels) : finalPrompt;
   const limit2 = gateway2 ? genaiScenePromptLimit(String(plan2.args.model)) : plan2.tool === "higgsfield_scene" ? 2e4 : videoPromptLimit(plan2.tool);
   if (limit2 && [...rendered].length > limit2)
@@ -158395,6 +158424,7 @@ function bindShotCharacters(plan2, context2) {
     ...plan2,
     args: { ...plan2.args, prompt: finalPrompt },
     ...muse3 && plan2.musePrepared ? { musePrepared: { ...plan2.musePrepared, finalPrompt, promptSha256: muse3.promptSha256 } } : {},
+    ...wan3 && plan2.wanPrepared ? { wanPrepared: wan3 } : {},
     ...omissions.length ? { directionWarnings: [...plan2.directionWarnings ?? [], ...omissions] } : {},
     ...plan2.promptTemplate && guide ? { promptTemplate: withGuide(plan2.promptTemplate) } : {},
     ...notes.size ? { promptHeader: boundary < 0 ? directions3 : bound.slice(0, bound.indexOf("\n\n")) } : {},
@@ -159247,6 +159277,8 @@ function buildVideoPlan(input2, { context: context2, tool: tool2, sceneTool }, p
   if (selection.engine === "muse" && bound.ratio === void 0 && context2.board.FORMAT === "shorts-9x16")
     bound.ratio = "9:16";
   if (["veo", "gemini-omni", LOCAL_DESKTOP_ENGINE].includes(selection.engine) && bound.aspectRatio === void 0 && context2.board.FORMAT === "shorts-9x16") bound.aspectRatio = "9:16";
+  if (selection.engine === "wan" && ["wan_text2video", "wan_img2video", "wan_reference"].includes(tool2) && bound.aspectRatio === void 0 && context2.board.FORMAT === "shorts-9x16")
+    bound.aspectRatio = "9:16";
   const durationPlan = shotVideoTiming(context2, tool2, bound);
   if (tool2 === "seedance_reference" && bound.omniReferenceTaskType === "edit" && bound.durationSeconds === void 0) {
     bound.durationSeconds = -1;
@@ -159661,6 +159693,49 @@ function buildVideoPlan(input2, { context: context2, tool: tool2, sceneTool }, p
     }) : [],
     ...typeof args.numFrames === "number" ? { frames: args.numFrames } : {}
   });
+  const ownerScene = contextScene(context2);
+  const wanStagedCards = context2.sceneMembers ?? [context2.shot];
+  const wanStagedAction = selection.engine === "wan" && Boolean(
+    scene?.stagedAction || ownerScene?.videoDirection?.stagedAction || wanStagedCards.some((card) => Boolean(actionPhase(card, ownerScene)) || shotComposition().composed(context2.board) && ownerScene && shotComposition().phases(ownerScene, card).length > 0)
+  );
+  if (wanStagedAction) {
+    const { castIds: extractCastIds } = load17("../../skills/_shared/scene-references.js");
+    const activePrincipals = new Set(wanStagedCards.flatMap((card) => {
+      const vis = card.visual;
+      return extractCastIds(vis?.character ?? vis?.characters);
+    }));
+    const exchangesInCall = new Set(wanStagedCards.flatMap((card) => {
+      const legacy = actionPhase(card, ownerScene)?.exchange;
+      const v2 = shotComposition().composed(context2.board) && ownerScene ? shotComposition().phases(ownerScene, card).map((p) => p.exchange) : [];
+      return [...legacy ? [legacy] : [], ...v2];
+    }));
+    if (activePrincipals.size > 2 || exchangesInCall.size > 1) {
+      advice.push({
+        code: "wan_multi_attacker_split",
+        detail: `This HappyWan action call stages ${activePrincipals.size} active principals across ${Math.max(1, exchangesInCall.size)} exchange(s). Generating multiple opponents at once on Wan can drop characters or collapse throws; split per active attacker into separate shots/takes and connect them in the edit while preserving front/back depth positions, outfits, already-downed figures, bystanders, screen axis, eyelines and prop state.`
+      });
+    }
+    if (wanStagedCards.length === 1) {
+      const laterSetup = /(?:\bthen\s+|[.;]\s+)(?:cut (?:back |closer )?to (?:an? |the )?(?:close[- ]?up|insert|wide|reverse|overhead|two[- ]shot)\b|reverse to\b)/i;
+      if (laterSetup.test(String(args.prompt ?? ""))) {
+        advice.push({
+          code: "action_cut_within_shot",
+          detail: `${String(wanStagedCards[0].id)} describes another camera setup inside one Wan shot. Give each camera angle its own storyboard card and its own separate composition reference image.`
+        });
+      }
+    }
+    if (planTool === "wan_reference") {
+      advice.push({
+        code: "wan_reference_untimed_guides",
+        detail: "HappyWan reference-to-video treats Image 1..N as untimed guides (no pixel-locked first/last frame) and voices native original-language speech via Audio 1..10. Give each camera setup a distinct reference image, stage one clear attack, the empty space left by evasion, the counterattack/throw and grounded landing, and describe diegetic contact sound at the instant of impact."
+      });
+    } else if (planTool === "wan_img2video") {
+      advice.push({
+        code: "wan_first_last_constraints",
+        detail: "HappyWan image-to-video pixel-locks sourceImagePath (and optional lastImagePath) with 2 frame slots and no separate character-sheet or voice inputs. Paint both active fighters, outfits, front/back positions, downed/bystander figures, axis and props directly into the endpoint frame(s), and keep generateAudio enabled for simultaneous contact sound."
+      });
+    }
+  }
   const plan2 = {
     ...body,
     id: hash4(body),

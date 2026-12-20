@@ -54,7 +54,7 @@ Muse generates audio. Specify silence or no music where needed. Keep the voice r
 
 ## Alibaba HappyWan and Kuaishou Kling 4.0 / 4.5 (fal.ai)
 
-HappyWan (`engine: "wan"`, `happywan`) and Kling (`engine: "kling"`, `kling-4.0`, `kling-4.5-preview`) run over the fal.ai Queue API (`FAL_KEY`). Both render native speech in `reference` mode (Kling 4.0 registers solo speaker voices once through `kling_voice_register`; `kling-4.5-preview` is text/image only). [HappyWan prompt guide](../skills/generate-cut-videos/references/prompt-wan.md) · [Kling prompt guide](../skills/generate-cut-videos/references/prompt-kling.md) · [Blueprint](blueprints/011-hosted-video-muse-kling-wan/blueprint.md)
+HappyWan (`engine: "wan"`, `happywan` — explicit Wan 3.0 selection) and Kling (`engine: "kling"`, `kling-4.0`, `kling-4.5-preview`) run over the fal.ai Queue API (`FAL_KEY`). Both render native speech in `reference` mode (Kling 4.0 registers solo speaker voices once through `kling_voice_register`; `kling-4.5-preview` is text/image only). On HappyWan, `wan_img2video` pins first and optional last frames (2 slots, non-speaking), while `wan_reference` uses untimed image guides (`Image 1..50`) alongside reference videos (`Video 1..10`) and native original-language voice samples (`Audio 1..10`). [HappyWan prompt and action guide](../skills/generate-cut-videos/references/prompt-wan.md) · [Kling prompt guide](../skills/generate-cut-videos/references/prompt-kling.md) · [Blueprint](blueprints/011-hosted-video-muse-kling-wan/blueprint.md)
 
 ## Character consistency at a glance
 

@@ -60,7 +60,9 @@ function assemblyWarnings(work, board, scenes, format, sourceBoard) {
   }
   const cards=path.join(work,'cards.tsv');
   if(fs.existsSync(cards)) {
-    const plan=require('./edit-plan.js').compile(sourceBoard ?? scenes,fs.readFileSync(cards,'utf8'),{videoWarningsApproved:true}).plan;
+    let snapshotVideo;
+    try { snapshotVideo = require('../../_shared/video-selection.js').readVideoSnapshot(path.dirname(board))?.config?.models?.video; } catch { /* Board-level choice applies. */ }
+    const plan=require('./edit-plan.js').compile(sourceBoard ?? scenes,fs.readFileSync(cards,'utf8'),{videoWarningsApproved:true,snapshotVideo}).plan;
     for(const p of plan) if(scenes[p.card].visual?.reuse!==undefined && (p.in!==0||p.handle!==0))
       warnings.push('Reused card '+p.card+' requests trimming or live handles; assembly will use the planned source offset and available frames');
   }
