@@ -11,7 +11,7 @@ import { cameraAssessment, cameraReviewPacket, observation, recordObservation, r
 import { checkDraftCamera } from './video-prompt.js';
 import { refreshAuthoringReview } from './video-review.js';
 import { sceneVideoDirectionSchema } from './msr-opening.js';
-import { authoringGuard, episodePerformance, readAuthoringStatus } from './production-workflow.js';
+import { authoringGuard, episodePerformance, readAuthoringStatus, requireCycleHandoff } from './production-workflow.js';
 import { requireReadyProject } from './project.js';
 import { replaceBoardFile } from './routing-files.js';
 import { previewShotComposition, compositionPreviewSchema, bindScenePrompt, boardCameraDirections, episodeCameraWording, patchImageDrafts, PLUGIN_ROOT, promptHolder, readBoard, REFERENCES_DIR, serializeBoard, storyboardApplySchema } from './storyboard.js';
@@ -184,6 +184,7 @@ function writePrompts(input: z.infer<typeof promptWrite>) {
   const snapshotFile = join(dirname(dir), '.work/model-settings.json');
   const snapshot = bytesAt(snapshotFile);
   const {status, files} = authoringGuard(dirname(dir), win);
+  requireCycleHandoff(dirname(dir),win);
   if (status.tracked && status.stage !== 'prompts') throw new Error('authoring_out_of_order: complete the directed storyboard before writing prompts');
   if (input.expectedBoardRevision !== status.boardRevision) throw new Error('head_moved: reread the directed storyboard');
   const reviewBoard: Board = {

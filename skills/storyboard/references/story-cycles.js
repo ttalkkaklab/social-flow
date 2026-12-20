@@ -4,8 +4,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {createHash} = require('node:crypto');
-const storyShots = board => require('./shot-direction.js').playbackEntries(Array.isArray(board?.SCENES) ? board.SCENES : [])
-  .map(entry => entry.s).filter(s => s.type !== 'outro');
+const {storyEntries,cycleClocks,cyclePolicy} = require('./story-pacing.js');
+const storyShots = board => storyEntries(board,true).map(entry => entry.s);
 const fields = ['goal', 'attempt', 'discovery', 'judgment', 'choice', 'consequence'];
 const text = value => typeof value === 'string' && !!value.trim();
 
@@ -84,6 +84,8 @@ function validateCycles(plan, board) {
   if (plan?.version !== 1 || !Array.isArray(plan.cycles) || !plan.cycles.length)
     throw Error('cycle_plan: supply version 1 and the ordered cycles');
   const shots = storyShots(board);
+  if (require('./shot-direction.js').playbackEntries(board.SCENES || []).some(row=>row.unscheduled))
+    throw Error('cycle_placement: schedule every insert before checking cycle order');
   const byId = new Map(shots.map(s => [s.id,s]));
   const owners = new Set(), ids = new Set();
   let index = 0;
@@ -139,17 +141,66 @@ function draftCycles(board, pacing) {
   return cycles;
 }
 
+// A step offset locates its first evidence shot. Only the independent event
+// reading can establish when the viewer actually understood it.
+function cycleTiming(directory,board,cycles) {
+  const policy = cyclePolicy(directory), findings = [];
+  const issue = (code,where,what,level='bad') => findings.push({
+    code:'cycle_'+(code==='duration' ? 'take_duration' : code),where:String(where),what,level:policy ? level : 'warn',
+  });
+  const clocks = cycleClocks(board,directory,issue);
+  const byId = new Map(clocks.map(c=>[c.s.id,c]));
+  const round = n=>n===null ? null : Math.round(n*1000)/1000;
+  const timing = cycles.map(cycle=>{
+    const rows = cycle.shotIds.map(id=>byId.get(id));
+    const sum = key=>rows.every(c=>Number.isFinite(c[key]) && c[key]>0) ? rows.reduce((n,c)=>n+c[key],0) : null;
+    const offsets = new Map();
+    let elapsed = 0;
+    for (const c of rows) {
+      offsets.set(c.s.id,elapsed);
+      elapsed = elapsed===null || !c.edited ? null : elapsed+c.edited;
+    }
+    const steps = Object.fromEntries(fields.map(key=>{
+      const first = rows.find(c=>cycle[key]?.shots.includes(c.s.id));
+      return [key,first ? {shot:first.s.id,start:round(offsets.get(first.s.id))} : null];
+    }));
+    const planned = sum('seconds'), edited = sum('edited');
+    const shared = rows.some(c=>c.unit?.some(member=>!offsets.has(member.s.id)));
+    const raw = shared || rows.some(c=>c.gridKnown===false) ? null : sum('rendered');
+    const id = cycle.id;
+    if (raw===null)
+      issue('render_estimate',id,shared ? 'A take crosses the cycle boundary. Check its tail at the cut.' :
+        'Render length unverified. Compare the model request and the selected edit.','warn');
+    if (policy && edited!==null) {
+      if (edited>policy.maximum+1e-6)
+        issue('overrun',id,id+' plays for '+round(edited)+'s (maximum '+policy.maximum+'s). Separate independent goals or rewrite repeated exchanges before generation.');
+      else if (edited>policy.target+1e-6)
+        issue('length',id,id+' plays for '+round(edited)+'s. '+(edited>policy.extended ?
+          'Compare a shorter cut before keeping this long reaction.' : 'Check that the extra time earns a reaction or a comic payoff.'),'warn');
+      if (steps.goal?.start>10 || steps.choice?.start>policy.target)
+        issue('late_turn',id,id+' first shows goal evidence at '+steps.goal.start+'s and choice evidence at '+steps.choice.start+'s. Review the lead-in.','warn');
+      if (raw!==null && raw>policy.maximum && edited<=policy.maximum)
+        issue('handles',id,id+' renders '+round(raw)+'s. Verify the trims keep every spoken line and response.','warn');
+    }
+    return {id,plannedSeconds:round(planned),rawSeconds:round(raw),editedSeconds:round(edited),steps};
+  });
+  return {timing,findings,...(policy && {policy})};
+}
+
 function readCycles(directory, board, pacing) {
   const file = path.join(directory, 'story-cycles.json');
+  const absent = (issue)=>({findings:cyclePolicy(directory) ? [{level:'bad',code:'cycle_plan',where:'story-cycles.json',
+    what:issue || 'Save a complete story-cycles.json before handing off the board.'}] : []});
   let sha256 = null;
   try {
     const stat = fs.lstatSync(file, {throwIfNoEntry:false});
-    if (!stat) return {sha256, draft:true, cycles:draftCycles(board,pacing), missingIntent:missingIntent(board)};
+    if (!stat) return {sha256, draft:true, cycles:draftCycles(board,pacing), missingIntent:missingIntent(board),...absent()};
     if (!stat.isFile()) throw Error('cycle_file: expected a regular story-cycles.json file');
     const source = fs.readFileSync(file);
     sha256 = createHash('sha256').update(source).digest('hex');
     const plan = JSON.parse(source);
     const report = {sha256, cycles:plan.cycles, missingIntent:validateCycles(plan, board)};
+    Object.assign(report,cycleTiming(directory,board,plan.cycles));
     try {
       Object.assign(report,audienceLinks(directory,board,plan.cycles));
     } catch (error) {
@@ -159,8 +210,8 @@ function readCycles(directory, board, pacing) {
     return report;
   } catch (error) {
     // An insert or move can temporarily invalidate the grouping. Keep the shots accessible.
-    return {sha256, issue:error.message, missingIntent:missingIntent(board)};
+    return {sha256, issue:error.message, missingIntent:missingIntent(board),...absent(error.message)};
   }
 }
 
-module.exports = {validateCycles, readCycles};
+module.exports = {validateCycles, readCycles, cycleTiming};

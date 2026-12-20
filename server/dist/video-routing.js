@@ -56,7 +56,7 @@ import { checkVoiceReplay, compareSuppliedTrack } from './voice-replay.js';
 import { higgsfieldDelivery, readVideoProduction, refreshVideoReview } from './video-review.js';
 import { requireReadyProject } from './project.js';
 import { requireSceneCameraReviews } from './scene-camera-review.js';
-import { requirePromptHandoff } from './production-workflow.js';
+import { requireCycleHandoff, requirePromptHandoff } from './production-workflow.js';
 import { checkDesktopOffering, LOCAL_DESKTOP_ENGINE } from './ltx-desktop-local.js';
 import { composeHiggsfieldScene } from './higgsfield-scene.js';
 import { executeHiggsfield, higgsfieldReceipt, quoteHiggsfield, saveHiggsfieldOutput, verifyHiggsfieldOutput } from './higgsfield-video.js';
@@ -1035,6 +1035,7 @@ function assertSceneMembers(context, plan) {
         const boardFile = path.join(parent, 'storyboard/scenes.js');
         const { evaluateWindowScript } = load('../../skills/_shared/scenes-vm.js');
         const original = evaluateWindowScript(fs.readFileSync(boardFile, 'utf8'), { filename: boardFile });
+        requireCycleHandoff(parent, original);
         if (shotComposition().composed(original) || shotComposition().composed(context.board)) {
             for (const id of plan.shotIds ?? []) {
                 checkShotRun(original, plan.sceneNo, id, sceneVideoTiming(original, parent));
@@ -2995,6 +2996,7 @@ export function approveVideo(raw) {
             throw new Error('video_plan_stale: the stored scene plan differs from its approved inputs');
         // A yes covers the plan the user saw; a plan whose shot changed since cannot run (video_execute), so it takes none.
         const context = approvedContext(plan);
+        requireCycleHandoff(episode, context.storedBoard);
         if (!plan.speechRoute || hash(plan.speechRoute) !== hash(context.speechRoute) || plan.tool !== sceneVideoTool(context.selection, context.speechRoute.operation))
             throw new Error('video_plan_stale: the stored operation conflicts with the scene speakers');
         const changedSceneInput = plan.sceneNo !== undefined && Object.entries(plan.inputs).some(([file, digest]) => !fs.existsSync(file) || createHash('sha256').update(fs.readFileSync(file)).digest('hex') !== digest);
@@ -3414,6 +3416,8 @@ export async function executeVideo(raw, dispatch) {
         }
         const approval = requirePlanApproval(plan);
         const existing = state.jobs[plan.requestId];
+        if (!existing || (plan.higgsfieldQuote && existing.status === 'reserved' && !existing.providerId))
+            requireCycleHandoff(episode);
         if (existing) {
             if (existing.planId !== id)
                 throw new Error('request_id_conflict: same request ID has a different plan');

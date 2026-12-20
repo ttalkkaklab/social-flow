@@ -2,6 +2,8 @@
 
 // Author-only analysis. No pacing notes belong in the performance, a cold read or a render.
 const {createHash} = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
 const {readContract,scenarioPrerequisites} = require('./scenario-v2.js');
 const {orderedPerformance,performedMoments,storyPerformance,evidenceEnd,matchesEventQuote} = require('./story-performance.js');
 const {estimateSpeech} = require('../../_shared/scene-acting.js');
@@ -9,6 +11,15 @@ const {playbackEntries} = require('./shot-direction.js');
 const {timing} = require('./shot-moments.js');
 
 const limits = {short_comedy:10,short_drama:15,fast_serial_drama:30,fantasy:30,mystery:30,romance:40,emotional_drama:60};
+// The project path, including production copies under an episode, owns the
+// policy. Neither a missing scenario nor an editable genre can switch it off.
+function cyclePolicy(directory) {
+  if (!directory) return;
+  const dir = path.resolve(directory);
+  const canonical = fs.existsSync(dir) ? fs.realpathSync.native(dir) : dir;
+  if (/(?:^|[/\\])data[/\\]isekai-minimap[/\\]episodes[/\\][^/\\]+(?:[/\\]|$)/i.test(canonical))
+    return {profile:'fantasy',target:30,extended:40,maximum:50};
+}
 const levels = ['micro','cycle','major'];
 const text = s => typeof s === 'string' && !!s.trim();
 const normalized = s => String(s ?? '').normalize('NFKC').toLowerCase().replace(/[\p{P}\p{Z}\s]/gu,'');
@@ -54,25 +65,42 @@ function collect(data, plan, issue) {
 // Use the same action passages and multi-shot speech spans as the promise review.
 // Between landmarks in a continuous shot, apportion its run by rehearsal weights.
 // This is an estimate. A measured edit supplies explicit event endpoints instead.
-function boardClock(data, board, groups, byKey, issue, measured = false, dir, views) {
-  const {events} = scenarioPrerequisites(data.beats);
-  const coverage = require('./scenario-continuity.js').promiseShots(board,[...byKey.keys()],events);
-  const owners = new Map(), scenes = new Map((board.STRUCTURE?.scenes || []).map(s=>[s.no,s]));
+function storyEntries(board,includeBranding=false) {
   const cards = playbackEntries(board.SCENES || []).filter(row=>!row.unscheduled);
+  if (includeBranding) return cards.filter(row=>row.s.type!=='outro');
   const outside = ({s}) => ['outro','branding'].includes(s.type) || ['cta','branding'].includes(s.beat);
   while (cards.length && outside(cards.at(-1))) cards.pop();
   while (cards.length && cards[0].s.type === 'branding') cards.shift();
+  return cards;
+}
+
+function shotClocks(board, cards, issue, measured) {
+  const scenes = new Map((board.STRUCTURE?.scenes || []).map(s=>[s.no,s]));
   const clocks = [];
   for (const {s} of cards) {
     let clock = {};
     if (!measured) {
       try { clock = timing(s,scenes.get(s.scene),board.STORY?.language); }
-      catch { issue('unknown_time',s.id,'Repair the shot performance clock.'); }
+      catch {
+        // Keep the authored range visible for repair, without certifying the performance.
+        if (positive(s.duration)) clock.seconds = s.duration;
+        issue('performance',s.id,'Repair the shot performance clock.');
+      }
     }
     const seconds = clock.seconds;
-    if (s.id && owners.has(s.id)) issue('placement',s.id,'Ambiguous shot ID in playback.');
-    if (s.id) owners.set(s.id,clocks.length);
     clocks.push({s,seconds:positive(seconds) ? seconds : 0,groups:[]});
+  }
+  return clocks;
+}
+
+function boardClock(data, board, groups, byKey, issue, measured = false, dir, views) {
+  const {events} = scenarioPrerequisites(data.beats);
+  const coverage = require('./scenario-continuity.js').promiseShots(board,[...byKey.keys()],events);
+  const owners = new Map();
+  const clocks = shotClocks(board,storyEntries(board),issue,measured);
+  for (const [index,{s}] of clocks.entries()) {
+    if (s.id && owners.has(s.id)) issue('placement',s.id,'Ambiguous shot ID in playback.');
+    if (s.id) owners.set(s.id,index);
   }
   // A pacing estimate can allocate an untimed gesture within the remaining
   // shot. A blind read or a knowledge check needs proof the cue survived.
@@ -121,7 +149,37 @@ function boardClock(data, board, groups, byKey, issue, measured = false, dir, vi
     }
   }
   if (measured) return clocks.map(c=>c.s.id);
+  resolvePlayback(board,clocks,dir,issue);
+  let time = 0;
+  for (const clock of clocks) {
+    const {s} = clock, start = s.edit?.in ?? 0;
+    if (!positive(clock.edited)) continue;
+    const weight = clock.groups.reduce((sum,g)=>sum+g.seconds,0);
+    let used = 0;
+    for (const group of clock.groups) {
+      used += group.seconds;
+      const end = group.stageEnd;
+      if (positive(end)) {
+        if (end <= start || end > start+clock.edited+1e-6)
+          issue('trim',group.keys[0],'A performed change falls outside playback. Place it in the retained interval.');
+        group.end = time + end-start;
+      } else group.end = time + clock.edited*(weight ? used/weight : 1);
+    }
+    time += clock.edited;
+    views?.push({view:s.id,end:time});
+  }
+  if (groups.some((g,i)=>g.end<=0 || (i && g.end<=groups[i-1].end)))
+    issue('order','playback','Reconcile staged and estimated moments in playback order.');
+  return time;
+}
+
+function resolvePlayback(board,clocks,dir,issue) {
+  const scenes = new Map((board.STRUCTURE?.scenes || []).map(s=>[s.no,s]));
   const sceneUnits = new Map();
+  if (board.STORY?.shotVideoVersion) for (const c of clocks) {
+    if (!positive(c.seconds) && c.groups.length && c.groups.every(g=>positive(g.seconds)))
+      c.seconds = c.groups.reduce((total,g)=>total+g.seconds,0);
+  }
   // A scene or generation part may own the only authored duration. Divide its
   // time among unstaged shots by rehearsal weight, and apply trims afterwards.
   if (!board.STORY?.shotVideoVersion) for (const scene of scenes.values()) {
@@ -147,32 +205,22 @@ function boardClock(data, board, groups, byKey, issue, measured = false, dir, vi
     }
   }
   applyClipGrids(board,clocks,dir,issue,sceneUnits);
-  let time = 0;
   for (const clock of clocks) {
     const {s} = clock, start = s.edit?.in ?? 0;
-    clock.seconds = (s.edit?.out ?? clock.seconds) - start;
-    if (!positive(clock.seconds) || !Number.isFinite(start) || start < 0 ||
-        (s.edit?.out != null && !positive(s.edit.out))) {
+    const end = s.edit?.out ?? clock.rendered ?? clock.seconds;
+    if (!positive(clock.seconds) || !Number.isFinite(start) || start < 0 || !positive(end) || end <= start ||
+        (clock.rendered != null && end > clock.rendered+1e-6)) {
       issue('unknown_time',s.id,'Resolve this playback duration before verifying pacing.');
       continue;
     }
-    const weight = clock.groups.reduce((sum,g)=>sum+g.seconds,0);
-    let used = 0;
-    for (const group of clock.groups) {
-      used += group.seconds;
-      const end = group.stageEnd;
-      if (positive(end)) {
-        if (end <= start || end > start+clock.seconds+1e-6)
-          issue('trim',group.keys[0],'A performed change falls outside playback. Place it in the retained interval.');
-        group.end = time + end-start;
-      } else group.end = time + clock.seconds*(weight ? used/weight : 1);
-    }
-    time += clock.seconds;
-    views?.push({view:s.id,end:time});
+    clock.edited = end-start;
   }
-  if (groups.some((g,i)=>g.end<=0 || (i && g.end<=groups[i-1].end)))
-    issue('order','playback','Reconcile staged and estimated moments in playback order.');
-  return time;
+}
+
+function cycleClocks(board,dir,issue) {
+  const clocks = shotClocks(board,storyEntries(board,true),issue,false);
+  resolvePlayback(board,clocks,dir,issue);
+  return clocks;
 }
 
 function matchesEvent(e,event) {
@@ -183,7 +231,6 @@ function matchesEvent(e,event) {
 // incurs one minimum. Explicit in/out points are applied after this step.
 function playbackSettings(dir) {
   if (!dir) return {};
-  const fs = require('node:fs'), path = require('node:path');
   const read = name => {
     const file = path.resolve(dir,'../.work',name);
     return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file,'utf8')) : {};
@@ -198,12 +245,32 @@ function applyClipGrids(board,clocks,dir,issue,sceneUnits) {
   const {suppliedFootage} = require('./render-routing.js');
   const production = board.PRODUCTION || {}, settings = playbackSettings(dir);
   const snapshot = settings.video || board.REVIEW_VIDEO_SNAPSHOT || production.modelSettings?.models?.video;
+  const pairs = new Map();
+  const grouping = require('./shot-groups.js');
+  for (const scene of board.STRUCTURE?.scenes || []) {
+    const record = settings.groups?.[scene.no];
+    if (!record) continue;
+    try {
+      for (const group of grouping.units(board,scene.no,record)) {
+        if (group.shotIds.length !== 2) continue;
+        // Recheck the boundary and creative basis before charging one minimum.
+        grouping.view(board,scene.no,group.key,record);
+        for (const id of group.shotIds) pairs.set(id,group);
+      }
+    } catch {
+      issue('group_stale',scene.no,'Refresh the camera groups before relying on their durations.','warn');
+    }
+  }
   const seen = new Set();
   for (const row of clocks) {
     const card = row.s;
     const scene = board.STRUCTURE?.scenes?.find(s=>s.no===card.scene);
-    if (seen.has(card) || !video.isGeneratedShot(scene,card) || suppliedFootage(card)) continue;
-    const pair = settings.groups?.[card.scene]?.groups?.find(g=>g.shotIds.includes(card.id));
+    if (seen.has(card)) continue;
+    if (!video.isGeneratedShot(scene,card) || suppliedFootage(card)) {
+      if (positive(row.seconds)) row.rendered = row.seconds;
+      continue;
+    }
+    const pair = pairs.get(card.id);
     const part = sceneUnits.get(row);
     const unit = part?.members ?? (pair ? clocks.filter(c=>pair.shotIds.includes(c.s.id)) : [row]);
     unit.forEach(c=>seen.add(c.s));
@@ -217,17 +284,21 @@ function applyClipGrids(board,clocks,dir,issue,sceneUnits) {
         continue;
       }
     }
-    const grid = adapters.find(a=>a.sceneRoute && a.engine===selection.engine)?.clipFrames?.[selection.model];
-    if (!grid || unit.some(c=>suppliedFootage(c.s) || !video.isGeneratedShot(scene,c.s))) continue;
-    if (board.STORY?.shotVideoVersion) for (const c of unit) {
-      if (!positive(c.seconds)) c.seconds = video.callSeconds(c.s,board.STORY?.language,scene);
-    }
+    const grid = selection.engine==='google-flow' ? {fps:24,min:72,max:360,step:24,offset:0} :
+      adapters.find(a=>a.sceneRoute && a.engine===selection.engine)?.clipFrames?.[selection.model];
+    if (unit.some(c=>suppliedFootage(c.s) || !video.isGeneratedShot(scene,c.s))) continue;
     if (unit.some(c=>!positive(c.seconds))) continue;
     const requested = unit.reduce((n,c)=>n+c.seconds,0);
     const budget = part?.dir?.h3Pacing?.seconds ?? part?.dir?.durationSeconds;
-    const rendered = video.takeSeconds(positive(budget) ? Math.max(budget,requested) : requested,grid);
-    if (rendered*grid.fps>grid.max+1e-6) issue('duration',card.id,'The generation unit exceeds the selected model limit.');
-    unit.at(-1).seconds += rendered-requested;
+    const total = positive(budget) ? Math.max(budget,requested) : requested;
+    const rendered = video.takeSeconds(total,grid);
+    if (grid && rendered*grid.fps>grid.max+1e-6) issue('duration',card.id,'The generation unit exceeds the selected model limit.');
+    // A shared take has one tail. Only its last view can retain that tail.
+    for (const c of unit) {
+      c.unit = unit;
+      c.gridKnown = !!grid;
+      if (grid || total>requested) c.rendered = c.seconds + (c===unit.at(-1) ? rendered-requested : 0);
+    }
   }
 }
 
@@ -780,9 +851,13 @@ function analysePacing(data,{board,measurement,scenarioSha256,reading,required=f
 }
 
 function pacingReport(source,options={}) {
-  if (!source) return;
+  const policy = cyclePolicy(options.dir);
   let data;
-  try { data = readContract(source); } catch { return; }
+  try { if (source) data = readContract(source); } catch { /* Report a missing plan on required channels. */ }
+  if (policy && (data?.pacing?.version !== 2 || data.pacing.profile !== policy.profile))
+    return {status:'revise',findings:[{level:'bad',code:'pacing_required',where:'scenario.md',
+      what:'Supply scenario-json.pacing version 2 with the fantasy profile, rehearsal estimates, turns and links before locking the story.'}]};
+  if (!data) return;
   return analysePacing(data,{...options,scenarioSha256:createHash('sha256').update(source).digest('hex')});
 }
 
@@ -817,4 +892,5 @@ function reviewViews({views,durationSeconds,source}) {
   return {source,pictures:report.pictures,findings:report.findings};
 }
 
-module.exports = {analysePacing,pacingReport,hasPacing,savedStoryReading,savedDecisionRead,playbackSettings,reviewViews};
+module.exports = {analysePacing,pacingReport,hasPacing,savedStoryReading,savedDecisionRead,playbackSettings,reviewViews,
+  cyclePolicy,cycleClocks,storyEntries};

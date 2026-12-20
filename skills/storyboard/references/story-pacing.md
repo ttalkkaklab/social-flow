@@ -3,12 +3,14 @@
 Use this pass on new or substantially rewritten fast serial fiction, and when
 the user asks for a cycle limit or genre pacing. Apply it to the writing before
 locking speech. For an inline idea show the plan in prose. For an episode store
-`pacing` in the existing `scenario-json` object. Existing boards, small repairs,
+`pacing` in the existing `scenario-json` object. Outside the channel rule below,
+existing boards, small repairs,
 factual work and stories without a pacing plan retain their workflow. Never
 silently remove the plan to clear a finding.
 
 ## Contents
 
+- [Time the Isekai Minimap cycles](#time-the-isekai-minimap-cycles)
 - [Write the consequence before deciding how many shots to use](#write-the-consequence-before-deciding-how-many-shots-to-use)
 - [Connect local answers to the next action](#connect-local-answers-to-the-next-action)
 - [Check the actual changes of view](#check-the-actual-changes-of-view)
@@ -16,6 +18,41 @@ silently remove the plan to clear a finding.
 - [Author the clocks](#author-the-clocks)
 - [Check the first reading and the rereading](#check-the-first-reading-and-the-rereading)
 - [Board, prompts and the finished edit](#board-prompts-and-the-finished-edit)
+
+## Time the Isekai Minimap cycles
+
+For episodes in `data/isekai-minimap/episodes/`, including production copies,
+write a version 2 `pacing` plan with the `fantasy` profile. Rehearse the goal,
+attempt, discovery, judgment, choice and consequence before locking dialogue.
+Budget 20–30 seconds for one change of course. Give a reaction or a comic
+payoff 30–40 seconds when it earns the time. Show what the person wants early.
+If a skill demonstration changes what the hero can do and the next problem is
+buying clothes, finish the demonstration with its own consequence. Let that
+result motivate the purchase. Check that each cycle earns a distinct choice.
+
+Block the exchange in continuous views up to 14 seconds where the model
+allows it. Keep several lines and their responses in the same view while
+the action remains legible. Rehearse a shorter version before cutting away.
+Save the [shot evidence](storyboard-design.md) and read
+`storyboard_read.storyCycles.timing` after every regrouping or trim.
+
+- `plannedSeconds` follows the authored performance. `rawSeconds` includes
+  the model's minimum length and rounding for each take. A shared take pays
+  that cost once. A split take or unknown grid can leave this value unknown.
+- `editedSeconds` uses the retained shot ranges in playback order, including
+  inserts. Untrimmed shots keep their generated tails when the model is known.
+  An unresolved shot stays unknown. Fix it before approving the board.
+- `steps` locates the first evidence shot for each stage in seconds from the
+  start of the cycle. Several stages may share a shot. Ask a cold reader when
+  they understood the change. Check a goal first shown after 10 seconds or
+  a choice first shown after 30 seconds.
+
+An edited estimate over 50 seconds blocks storyboard handoff and new managed
+production, even with a pacing hold. Drafts remain editable. A longer raw take
+can pass with explicit trims. Check that speech, clues and reactions survive.
+Compare the selected cut with the estimate using the measured read below.
+After a change to the cycle file, review the updated storyboard revision.
+Keep prior takes and review notes available while repairing older episodes.
 
 ## Write the consequence before deciding how many shots to use
 

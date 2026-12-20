@@ -321,16 +321,30 @@ function mountCycles(board, report, word) {
     const range = contiguous ? [...new Set([members[0].no,members.at(-1).no])].join('–') :
       members.map(item => item.no).join(', ');
     add(head,'span','cycle-range',word('샷 ','Shots ') + range);
+    const timing = report?.timing?.find(row=>row.id===cycle.id);
+    const seconds = value=>value==null ? word('미정','Unknown') :
+      Number(value.toFixed(2))+word('초','s');
+    if (timing) add(head,'span','cycle-range',word('편집 예상 ','Edited estimate ')+seconds(timing.editedSeconds));
     if (cycle.phase || report?.draft && assigned) add(head,'span','cycle-phase',
       cycle.phase === 'edit' ? word('편집본','Edit') : cycle.phase === 'plan' ? word('기획','Plan') : word('초안','Draft'));
     const overview = add(group,'div','cycle-overview');
     const notes = add(overview,'div');
     add(notes,'h3','',cycle.actor || word('인물 미지정','Character not set'));
+    if (timing) {
+      add(notes,'p','cycle-meta',word('연기 예상 ','Performance ')+seconds(timing.plannedSeconds)+
+        word(' · 원본 예상 ',' · Before trims ')+seconds(timing.rawSeconds));
+      for (const finding of report.findings || []) {
+        if (finding.where===cycle.id || cycle.shotIds.includes(finding.where))
+          add(notes,'p','cycle-issue',finding.where+' · '+finding.what);
+      }
+    }
     const steps = add(notes,'dl','cycle-steps');
     for (const [key,label] of Object.entries(labels)) {
       const step = cycle[key];
       const row = add(steps,'div');
       const name = add(row,'dt','',label);
+      const start = timing?.steps[key]?.start;
+      if (start!=null) add(name,'span','cycle-range',' +'+seconds(start));
       for (const id of step?.shots || []) {
         const ref = lookup.get(id);
         anchor(name,ref.node.id,word('샷 ','Shot ') + ref.no);

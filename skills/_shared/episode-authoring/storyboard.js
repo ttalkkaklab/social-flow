@@ -79,15 +79,24 @@ function boardDirection(board, {paced = false} = {}) {
       [{productionMode:board.PRODUCTION?.mode, supplied}] : [])];
 }
 
+function cycleDocuments(dir) {
+  if (!require('../../storyboard/references/story-pacing.js').cyclePolicy(dir)) return {};
+  const fs = require('node:fs'), file = require('node:path').join(dir,'story-cycles.json');
+  return {'story-cycles.json':fs.lstatSync(file,{throwIfNoEntry:false})?.isFile()
+    ? require('./revision.js').hash(fs.readFileSync(file)) : null};
+}
+
 // A trim can remove a witnessed clue even without a pacing plan. All readers
 // of the same board must check the same revision, including later episodes.
-function performanceRevision(dir,board,storyRevision,scenario) {
+function performanceRevision(dir,board,storyRevision,scenario,cycleHashes=cycleDocuments(dir)) {
   const timing = require('../../storyboard/references/story-pacing.js');
   const paced = !!scenario && timing.hasPacing(scenario);
   const evidence = !!scenario && require('../../storyboard/references/story-knowledge.js').hasKnowledge(scenario);
   const playback = paced && board.SCENES?.length ? [timing.playbackSettings(dir)] : [];
+  // Unpaced historical episodes keep their serial continuity and memory pins.
+  if (paced && Object.hasOwn(cycleHashes,'story-cycles.json')) playback.push(cycleHashes);
   const direction = boardDirection(board,{paced:paced || evidence});
   return require('./revision.js').digest([storyRevision,direction,...playback]);
 }
 
-module.exports = { boardDirection, performanceRevision };
+module.exports = { boardDirection, performanceRevision, cycleDocuments };

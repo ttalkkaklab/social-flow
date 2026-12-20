@@ -740,7 +740,7 @@
       if (!known && (left.shotIds.length !== 1 || right.shotIds.length !== 1)) return [];
       const sameState = (pair[0].shot?.location?.endStateId ?? pair[0].shot?.location?.stateId);
       if (sameState && pair[1].shot?.location?.stateId && sameState !== pair[1].shot.location.stateId) return [];
-      const lengths = pair.map(s=>shotVideo().moments.timing(s,scenes.get(s.scene),win.STORY?.language).seconds);
+      const lengths = pair.map(s=>shotVideo().moments.reviewTiming(s,scenes.get(s.scene),win.STORY?.language).seconds);
       if (!lengths.every(n=>n>0)) return [{level:'warn',code:'shot_continuity_review',where:'scene ' + right.no,
         what:'shot_continuity_review: rehearse ' + pair.map(s=>s.id).join(' and ') + ' before deciding on a cut.'}];
       const combinedSeconds = Number((lengths[0]+lengths[1]).toFixed(9));

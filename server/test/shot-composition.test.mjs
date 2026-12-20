@@ -26,6 +26,16 @@ function handoff() {
   return {board,scene,cards,combine,preview};
 }
 
+test('a broken speech reference blocks the shot and leaves the other durations readable',()=>{
+  const {cards,preview,board}=handoff();
+  cards[0].performance=[{kind:'dialogue',group:2}];
+  const report=preview();
+  assert.equal(report.status,'blocked');
+  assert.ok(report.findings.some(f=>f.code==='shot_performance_invalid' && f.shotId===cards[0].id));
+  assert.deepEqual(report.groups.map(g=>g.seconds),[null,8]);
+  assert.throws(()=>checkShotRun(board,1),/shot_performance_invalid/);
+});
+
 test('a named setup or staged match keeps a 14 s run together while real cuts survive', () => {
   const {scene,cards,preview,board} = handoff();
   const [left,right] = cards;

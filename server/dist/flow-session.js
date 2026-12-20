@@ -6,6 +6,7 @@ import { lock } from 'proper-lockfile';
 import { z } from 'zod';
 import { createRequire } from 'node:module';
 import { previousAttempts } from './video-routing.js';
+import { requireCycleHandoff } from './production-workflow.js';
 import { prepareFlow, sizeFlowFixture } from './flow-prepare.js';
 import { evaluateSceneCameraReadiness } from './scene-camera-review.js';
 import { episodeCast, localSources, sheetInventory } from './flow-inputs.js';
@@ -520,6 +521,12 @@ function manifest(input, binding, state, replay, skipEligibility = !!replay) {
     const evidenceGuard = {};
     if (!skipEligibility) {
         evidenceGuard[path.join(files.directory, 'scenes.js')] = loaded.sha256;
+        try {
+            Object.assign(evidenceGuard, requireCycleHandoff(episode, win));
+        }
+        catch (error) {
+            failures.add('cycle_review: ' + error.message);
+        }
         const reviewScenes = new Set();
         for (const u of report.units)
             reviewScenes.add(u.sceneNo);
@@ -787,7 +794,8 @@ export async function flowSession(raw, drive = runEgo) {
                 const plan = input.sheets ? sheetPlan(files, state) : manifest(input, binding, state);
                 check(plan.manifest === input.manifest, 'manifest_changed');
                 if (!input.sheets) {
-                    const missing = plan.blockers.filter(b => b === 'camera_review_required' || b === 'no_video' || b.startsWith('character_') || b.startsWith('staged_'));
+                    const missing = plan.blockers.filter(b => b === 'camera_review_required' || b === 'no_video' ||
+                        b.startsWith('cycle_review:') || b.startsWith('character_') || b.startsWith('staged_'));
                     check(!missing.length, 'blocked: ' + missing.join(', '));
                     checkEvidenceGuard(plan.evidenceGuard);
                 }

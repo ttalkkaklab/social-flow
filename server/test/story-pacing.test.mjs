@@ -4,17 +4,18 @@ import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {mkdtempSync,rmSync,writeFileSync,readFileSync} from 'node:fs';
+import {mkdirSync,mkdtempSync,rmSync,symlinkSync,writeFileSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import locations from '../../skills/storyboard/references/location-assets.js';
 import requireBoard from '../../skills/_shared/episode-authoring/storyboard.js';
 import performance from '../../skills/storyboard/references/story-performance.js';
 import pacing from '../../skills/storyboard/references/story-pacing.js';
+import cycles from '../../skills/storyboard/references/story-cycles.js';
 import {ROUTES} from '../dist/handlers.js';
 import {manageProject} from '../dist/project.js';
 import {setupProject,synopsisFixture,fictionRead} from './workflow-fixture.mjs';
-import {manageWorkflow} from '../dist/production-workflow.js';
+import {manageWorkflow,requirePromptHandoff} from '../dist/production-workflow.js';
 
 const {analysePacing} = pacing;
 const action = (key,text) => ({key,kind:'action',text});
@@ -456,6 +457,56 @@ test('a repeated interpretation, lost interest, spoiled secret or missed acting 
   assert.ok(codes(check()).includes('pacing_reinterpretation'));
 });
 
+function cycle(id,shotIds) {
+  const names=['goal','attempt','discovery','judgment','choice','consequence'];
+  return {id,title:'Catch the bus',actor:'Courier',shotIds,...Object.fromEntries(names.map((name,i)=>
+    [name,{text:name,shots:[shotIds[i<4?0:shotIds.length-1]]}]))};
+}
+
+test('cycle budgets count model padding once, then apply trims and time each evidence shot',t=>{
+  const root=mkdtempSync(join(tmpdir(),'sf-cycles-'));
+  t.after(()=>rmSync(root,{recursive:true,force:true}));
+  const episode=join(root,'data','isekai-minimap','episodes','pilot'),dir=join(episode,'storyboard');
+  mkdirSync(dir,{recursive:true});
+  const cards=Array.from({length:10},(_,i)=>({id:'q'+i,scene:1,type:'points',duration:2}));
+  const board={STORY:{shotVideoVersion:2},PRODUCTION:{videoModel:{model:'minimax-h3',engine:'astra-genai'}},
+    STRUCTURE:{scenes:[{no:1}]},SCENES:[...cards,{id:'end',type:'outro',duration:9}]};
+  const ids=cards.map(c=>c.id),group=cycle('C02',ids);
+  group.goal.shots=['q5','q3'];
+  const save=rows=>writeFileSync(join(dir,'story-cycles.json'),JSON.stringify({version:1,cycles:rows}));
+  const check=()=>cycles.readCycles(dir,board);
+  assert.ok(codes(check()).includes('cycle_plan'));
+  save([group]);
+  const report=check();
+  assert.ok(codes(report).includes('cycle_overrun'),JSON.stringify(report));
+  const [row]=report.timing;
+  assert.equal(row.plannedSeconds,20);
+  assert.equal(row.rawSeconds,51.667);
+  assert.equal(row.editedSeconds,51.667);
+  assert.deepEqual(row.steps.goal,{shot:'q3',start:15.5});
+  assert.equal(row.steps.choice.start,46.5);
+  assert.ok(codes(report).includes('cycle_late_turn'));
+  save([cycle('A',ids.slice(0,5)),cycle('B',ids.slice(5))]);
+  assert.ok(!codes(check()).includes('cycle_overrun'));
+  save([group]);
+  cards.forEach(c=>c.edit={in:0,out:5});
+  assert.equal(check().timing[0].editedSeconds,50);
+  assert.ok(codes(check()).includes('cycle_handles'));
+  assert.deepEqual(check().findings.filter(f=>f.level==='bad'),[]);
+  cards[0].edit.out+=1/24;
+  assert.ok(codes(check()).includes('cycle_overrun'));
+  cards[0].edit.out=8;
+  assert.ok(codes(check()).includes('cycle_unknown_time'));
+  cards[0].edit.out=1;
+  delete cards[0].duration;
+  assert.equal(check().timing[0].editedSeconds,null);
+  assert.ok(codes(check()).includes('cycle_unknown_time'));
+  symlinkSync(dir,join(root,'alias'));
+  for (const folder of [dir,join(root,'alias'),join(episode,'.work','draft','storyboard')])
+    assert.ok(codes(pacing.pacingReport('',{dir:folder})).includes('pacing_required'));
+  assert.equal(pacing.pacingReport('',{dir:join(root,'data','another','episodes','pilot','storyboard')}),undefined);
+});
+
 test('independent H3 calls include the minimum take before trims',()=>{
   const data=build({a:1,b:1,c:1,d:1,e:1,f:1},[change('f')]);
   const cards=data.beats.map(({events:[e]})=>({id:e.key,pictureBeat:e.key,visual:{action:e.text},scene:1,duration:1}));
@@ -662,6 +713,71 @@ test('a shared payoff needs one new reading per plant and a reader can flag a de
   assert.ok(codes(check()).includes('pacing_interest'));
 });
 
+function ticketBoard(dir,plan) {
+  const board={STORY:{version:'story-v2',authoring:'story-first'},PRODUCTION:{mode:'full_video'},
+    STRUCTURE:{version:'structure-v1',sequences:[{id:'s',scenes:[1]}],scenes:[{no:1,place:'Station',time:'Morning',summary:plan.option.text,render:{mode:'generated_video',purpose:'live_action',reason:'Capture the choice.'},
+      directionDefaults:{cameraMoves:[]},pictureBeats:[{key:'fare',scenarioEvents:['fare','gift'],opening:'Two riders.'}],
+      exitTransition:{transition:'end'}}]},
+    SCENES:[{id:'s0001',scene:1,type:'points',summary:plan.option.text,pictureBeat:'fare',shot:{size:'cu',angle:'eye'},duration:10,
+      visual:{character:[],action:plan.option.text}}]};
+  const camera=board.SCENES[0].shot;
+  camera.feel='Apprehension';
+  camera.info='The courier gives away her fare.';
+  camera.directedFor=camera.intentKey=intentKey(board.SCENES[0]);
+  const save=()=>writeFileSync(join(dir,'scenes.js'),Object.entries(board).map(([key,v])=>'window.'+key+'='+JSON.stringify(v)+';').join('\n'));
+  return {board,save};
+}
+
+test('the fantasy channel requires reviewed pacing and binds the handoff to the exact cycle plan',t=>{
+  t.mock.method(locations,'requireStoryboardPreviz',()=>{});
+  const workspace=mkdtempSync(join(tmpdir(),'sf-cycle-review-'));
+  t.after(()=>rmSync(workspace,{recursive:true,force:true}));
+  setupProject(workspace,{},'isekai-minimap');
+  const {episode}=manageProject({action:'episode',workspace,topic:'ticket'});
+  const dir=join(episode,'storyboard'),plan=synopsisFixture();
+  writeFileSync(join(dir,'synopsis.md'),plan.document);
+  writeFileSync(join(dir,'story-stages.json'),JSON.stringify(plan.option.storyStages));
+  const saveScript=pacing=>writeFileSync(join(dir,'scenario.md'),'---\nversion: scenario-v2\ndirection: D1\n---\n```scenario-json\n'+
+    JSON.stringify({primaryHookType:'in_medias_res',synopsisRevision:plan.revision,synopsisBeatEvents:['fare','gift'],...plan.fiction,pacing})+'\n```\n');
+  const summary=()=>manageWorkflow({episode,action:'status'}).authoringStatus;
+  const complete=authoringStage=>{
+    const expectedRevision=authoringStage==='story'?summary().storyRevision:summary().boardRevision;
+    const pacingRead={observations:[{at:'gift',level:'cycle',engagement:'invested',interest:'Who gets home?',
+      quote:plan.events[1].text,reading:'She gives up her seat.'}],
+      links:[{from:null,at:'fare',quote:plan.events[0].text,cue:plan.events[0].text,
+        motive:'She needs a ride.',reason:'She has a single fare.',clarity:'clear'}]};
+    return manageWorkflow({episode,action:'complete',authoringStage,expectedRevision,
+      decisionRead:{...fictionRead(expectedRevision),pacingRead}});
+  };
+  saveScript();
+  assert.throws(()=>complete('story'),/pacing_required/);
+  const tempo={version:2,profile:'romance',estimates:{fare:4,gift:6},turns:[change('gift')],
+    links:[{from:null,at:'fare',because:'She needs a ride.'}]};
+  saveScript(tempo);
+  assert.throws(()=>complete('story'),/pacing_required/);
+  saveScript({...tempo,profile:'fantasy'});
+  complete('story');
+  const {board,save}=ticketBoard(dir,plan);
+  save();
+  assert.throws(()=>complete('storyboard'),/cycle_plan/);
+  const group=cycle('first',['s0001']);
+  const write=()=>writeFileSync(join(dir,'story-cycles.json'),JSON.stringify({version:1,cycles:[group]}));
+  write();
+  board.SCENES[0].duration=55;
+  save();
+  assert.throws(()=>complete('storyboard'),/cycle_overrun/);
+  board.SCENES[0].duration=10;
+  save();
+  complete('storyboard');
+  requirePromptHandoff(episode);
+  const revision=summary().boardRevision;
+  group.choice.text='She gives up her seat.';
+  write();
+  assert.notEqual(summary().boardRevision,revision);
+  assert.equal(summary().stage,'storyboard');
+  assert.throws(()=>requirePromptHandoff(episode),/cycle_review_required/);
+});
+
 test('episode tools bind the cold read to the revision, keep notes private and recheck a measured cut',async t=>{
   t.mock.method(locations,'requireStoryboardPreviz',()=>{});
   const workspace=mkdtempSync(join(tmpdir(),'sf-tempo-'));
@@ -707,17 +823,7 @@ test('episode tools bind the cold read to the revision, keep notes private and r
   assert.equal(cut.pacing.clock,'measured');
   pacingTiming.ends.gift=4;
   assert.ok(codes(await tool('scenario_check',{path,pacingTiming})).includes('pacing_measurement'));
-  const board={STORY:{version:'story-v2',authoring:'story-first'},PRODUCTION:{mode:'full_video'},
-    STRUCTURE:{version:'structure-v1',sequences:[{id:'s',scenes:[1]}],scenes:[{no:1,place:'Station',time:'Morning',summary:plan.option.text,render:{mode:'generated_video',purpose:'live_action',reason:'Capture the choice.'},
-      directionDefaults:{cameraMoves:[]},pictureBeats:[{key:'fare',scenarioEvents:['fare','gift'],opening:'Two riders.'}],
-      exitTransition:{transition:'end'}}]},
-    SCENES:[{id:'s0001',scene:1,type:'points',summary:plan.option.text,pictureBeat:'fare',shot:{size:'cu',angle:'eye'},duration:10,
-      visual:{character:[],action:plan.option.text}}]};
-  const camera=board.SCENES[0].shot;
-  camera.feel='Apprehension';
-  camera.info='The courier gives away her fare.';
-  camera.directedFor=camera.intentKey=intentKey(board.SCENES[0]);
-  const save=()=>writeFileSync(join(dir,'scenes.js'),Object.entries(board).map(([key,v])=>'window.'+key+'='+JSON.stringify(v)+';').join('\n'));
+  const {board,save}=ticketBoard(dir,plan);
   save();
   const boardRevision=manageWorkflow({episode,action:'status'}).authoringStatus.boardRevision;
   const handoff={episode,action:'complete',authoringStage:'storyboard',expectedRevision:boardRevision,
