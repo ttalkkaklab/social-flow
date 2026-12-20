@@ -99,6 +99,36 @@ Write like a colleague explaining something. Say what happened, then why. Skip
 filler adjectives, reflexive three-item lists, and words such as "comprehensive"
 or "seamless". Follow the surrounding code's conventions.
 
+## Prepare a marketplace release
+
+The Git marketplace serves `main`. After a push to `dev` passes CI, the
+`prepare-release` job compares the version with both `staging` and `main`.
+When either branch already uses that version, the job increments the patch
+number, rebuilds the bundled server, runs the tests and pushes a version commit
+to `dev`. Later changes reuse that version until it reaches staging. A higher
+version chosen for a minor or major release stays intact.
+
+Wait for that job before opening the promotion PR. If a newer push reaches
+`dev` first, its run handles preparation. To reproduce the job locally on a
+clean branch based on the latest `dev`, run the following from the repo root.
+
+```sh
+git fetch origin main staging
+npm --prefix server ci
+node skills/platform-guide/references/plugin-release.js --prepare origin/main origin/staging
+npm --prefix server run check
+node skills/platform-guide/references/skill-lint.js
+node skills/platform-guide/references/plugin-release.js --check origin/main origin/staging
+```
+
+Commit the updated manifests, server package and lockfile, MCP entry point and
+rebuilt `server/dist/` together. Both promotion PRs must pass the version check
+and the marketplace upgrade test. To repeat the test with Claude Code and
+Codex CLI on your path, run `node server/test/marketplace-upgrade-smoke.mjs origin/main`
+after committing. It installs the previous release in a temporary home, switches
+a local Git marketplace to the candidate tree and runs the documented update
+commands. It checks the installed files and calls `project_manage` on each server.
+
 ## Pull requests
 
 Branch off `dev`. Promotion runs `dev → staging → main`; nothing lands on `main`

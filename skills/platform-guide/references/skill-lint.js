@@ -82,14 +82,7 @@ const VOLATILE = [
   'skills/publish-novel/references/amazon-kdp.md',
 ];
 
-const MANIFESTS = [
-  '.claude-plugin/plugin.json',
-  '.plugin/plugin.json',
-  '.codex-plugin/plugin.json',
-  '.grok-plugin/plugin.json',
-  'plugin.json', // ChatGPT desktop app · Codex (agent-plugins.org), with mcp.json
-  'manifest.json', // Claude Desktop extension (.mcpb)
-];
+const { MANIFESTS, releaseFiles } = require('./plugin-release.js');
 
 /** Every MCP registration and where its server entry sits — all of them must run the same bundle. */
 const MCP_CONFIGS = {
@@ -228,13 +221,6 @@ const REF_MENTION = /references\/([A-Za-z0-9][A-Za-z0-9._-]*)/g;
 
 /** Trailing sentence punctuation rides along with the filename — cut it back off. */
 const refName = (raw) => raw.replace(/\.+$/, '');
-
-function manifestVersions() {
-  const out = {};
-  for (const rel of MANIFESTS) out[rel] = JSON.parse(read(path.join(ROOT, rel))).version;
-  out['server/package.json'] = JSON.parse(read(path.join(ROOT, 'server/package.json'))).version;
-  return out;
-}
 
 function serverToolCount() {
   // dist is committed (marketplace installs never build), so this always resolves.
@@ -509,7 +495,7 @@ const RULES = [
   {
     name: 'manifest versions agree',
     run() {
-      const v = manifestVersions();
+      const { versions: v } = releaseFiles();
       const values = [...new Set(Object.values(v))];
       return {
         ok: values.length === 1,
