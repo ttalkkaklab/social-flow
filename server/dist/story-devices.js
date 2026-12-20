@@ -195,10 +195,118 @@ const catharsisPatterns = [
 ];
 const [firstPattern, ...otherPatterns] = catharsisPatterns;
 const patternIds = [firstPattern.id, ...otherPatterns.map(({ id }) => id)];
+const emotionArchetypes = [
+    {
+        id: 'hidden-sacrifice',
+        nameKo: '숨겨진 헌신과 뒤늦은 진실형',
+        audienceRealization: 'The behavior I misread or resented was actually someone paying a cost for me.',
+        distinguishFrom: 'noble-sacrifice (discovers a past hidden cost rather than witnessing a present choice)',
+        setup: 'Establish an observable habit, refusal or flaw that the recipient reasonably misreads, plus a concrete cue that will later invert its meaning.',
+        turn: 'Reveal the hidden cost through an artifact, witness or shifted perspective without having the sacrificing character boast about it.',
+        response: 'Show the recipient’s changed action or quiet recognition once the earlier gesture is reinterpreted.',
+        avoid: 'A sudden secret never prepared by earlier behavior, or a speech explaining how noble the sacrifice was.',
+    },
+    {
+        id: 'lost-everyday',
+        nameKo: '소중한 일상의 상실과 시간형',
+        audienceRealization: 'The ordinary routine we took for granted is irreversibly gone.',
+        distinguishFrom: 'restrained-grief (driven by irreversible time or routine loss, not merely quiet presentation)',
+        setup: 'Show a specific, repeatable private routine or shared habit in ordinary life before time, distance or death interrupts it.',
+        turn: 'Mark the irreversible passage of time or the exact empty place where that routine can no longer occur.',
+        response: 'Show the survivor continuing or confronting that routine alone so the absence is legible without exposition.',
+        avoid: 'Opening with generic tragedy before the audience has invested in the specific everyday world being lost.',
+    },
+    {
+        id: 'restrained-grief',
+        nameKo: '절제된 슬픔과 애도의 여백형',
+        audienceRealization: 'They are carrying more pain than they will say out loud.',
+        distinguishFrom: 'lost-everyday (centered on unspoken containment and emotional gap rather than elapsed time)',
+        setup: 'Establish what the character refuses to acknowledge or the small practical duty they cling to after a blow.',
+        turn: 'Place them in an ordinary moment where a small detail, silence or mundane task makes the held-back weight visible.',
+        response: 'Let a brief crack, pause or unfinished gesture carry the weight without forcing a full breakdown.',
+        avoid: 'Melodramatic weeping speeches that leave the audience nothing to infer for themselves.',
+    },
+    {
+        id: 'unconditional-acceptance',
+        nameKo: '상처 입은 존재의 수용과 구원형',
+        audienceRealization: 'Someone sees who I really am and still refuses to abandon me.',
+        distinguishFrom: 'restored-bond (accepts a guarded or isolated person without repairing a prior broken bond)',
+        setup: 'Show the defensive habit, guilt or expectation of rejection that keeps the guarded person at a distance.',
+        turn: 'Have another person stay, listen or act consistently when the guarded person tests or expects rejection.',
+        response: 'Show the guarded person drop one concrete defense or accept a small gesture they previously refused.',
+        avoid: 'Instant healing from a single pep talk or a saintly rescuer with no plausible reason to care.',
+    },
+    {
+        id: 'noble-sacrifice',
+        nameKo: '이타적 희생과 고귀한 선택형',
+        audienceRealization: 'They had another way out and still chose to bear this cost for someone else.',
+        distinguishFrom: 'hidden-sacrifice (witnesses an active, costly choice in the present rather than uncovering a past one)',
+        setup: 'Make both the safer alternative and what the character values most visible before the crisis peaks.',
+        turn: 'Let the character voluntarily give up their safety, dream or place to protect another person.',
+        response: 'Show what the protected person receives and how they carry or honor that choice afterward.',
+        avoid: 'Coerced martyrdom with no real alternative, which reads as passive victimization rather than agency.',
+    },
+    {
+        id: 'bittersweet-letting-go',
+        nameKo: '성장과 작별·놓아줌의 미학형',
+        audienceRealization: 'Loving them now means stepping back so they can move forward.',
+        distinguishFrom: 'lost-everyday (a chosen parting for growth with no villain, rather than time stealing a routine)',
+        setup: 'Show why the shared chapter genuinely mattered to both people and what next step now pulls them apart.',
+        turn: 'The character declines to hold the other person back and takes a concrete step that releases them.',
+        response: 'Show mutual acknowledgment or a quiet blessing as each enters the next stage.',
+        avoid: 'Inventing a villain or sudden betrayal when the pain belongs to growth itself.',
+    },
+    {
+        id: 'fading-memory',
+        nameKo: '기억의 소멸과 마지막 연결형',
+        audienceRealization: 'Even as memory or recognition fades, one specific imprint of love remains.',
+        distinguishFrom: 'lost-everyday (hinges on cognitive erasure or vanishing recognition rather than normal passage of time)',
+        setup: 'Plant a concrete sensory anchor—a song, phrase, object or gesture—tied to a specific person before memory slips.',
+        turn: 'Show recognition failing on ordinary facts, then test whether the planted anchor still reaches them.',
+        response: 'Capture the fleeting moment of recognition or the loved one’s altered care once the limit is clear.',
+        avoid: 'Treating illness or memory loss as a shortcut for pity without a specific shared anchor.',
+    },
+    {
+        id: 'restored-bond',
+        nameKo: '단절의 회복과 기적적 재회형',
+        audienceRealization: 'What seemed permanently broken or separated has found its way back together.',
+        distinguishFrom: 'unconditional-acceptance (repairs a specific prior separation or rupture rather than forming new trust)',
+        setup: 'Establish the specific separation, distance or unfinished rift and why both sides still feel its absence.',
+        turn: 'Create a motivated bridge—a search, returned item or deliberate visit—after a plausible near-miss or hesitation.',
+        response: 'Show the reunion through a specific shared gesture or changed behavior rather than a generic embrace alone.',
+        avoid: 'Coincidental reunions with no effort or forced forgiveness that erases real prior harm.',
+    },
+    {
+        id: 'quiet-kindness',
+        nameKo: '작은 선행과 연대의 기적형',
+        audienceRealization: 'Unrewarded everyday care quietly changed someone’s life or drew others to stand beside them.',
+        distinguishFrom: 'noble-sacrifice (transfers steady everyday care or solidarity rather than a single high-cost sacrifice)',
+        setup: 'Show small, repeated acts of care or courage performed without expectation of praise or repayment.',
+        turn: 'Let the ripple surface where others join in or the unnoticed beneficiary’s changed life becomes visible.',
+        response: 'Show the quiet recognition on the giver’s face or the community’s changed posture.',
+        avoid: 'Preachy moralizing or rewarding kindness with an implausible windfall that cheapens the motive.',
+    },
+    {
+        id: 'dignity-against-fate',
+        nameKo: '불완전한 화해와 존엄의 증명형',
+        audienceRealization: 'The harm cannot be undone, yet they refuse to surrender their humanity or grace.',
+        distinguishFrom: 'restored-bond (preserves dignity amid incomplete repair rather than achieving full reunion)',
+        setup: 'Make clear which constraint, grief or loss cannot be neatly fixed by the story’s end.',
+        turn: 'Show the character facing that immovable limit with honesty, humor, care or a principled boundary.',
+        response: 'End on the durable dignity or modest step forward that remains after the illusion of an easy fix is gone.',
+        avoid: 'Tacking on a magical cure or cheap optimism that denies the weight already established.',
+    },
+];
+const [firstEmotion, ...otherEmotions] = emotionArchetypes;
+const emotionIds = [firstEmotion.id, ...otherEmotions.map(({ id }) => id)];
 export const storyCatharsisSchema = z.object({
     ...storyBrief,
     goal: z.enum(goals).optional().describe('Filter by the outcome the audience is owed: a revealed truth, accountability, restoration, agency, protection, or reversal. Example: "agency". Omit to compare all 15.'),
     pattern: z.enum(patternIds).optional().describe('Choose a specific mechanism, overriding the goal filter. Example: "record-reveal".'),
+});
+export const storyEmotionSchema = z.object({
+    ...storyBrief,
+    archetype: z.enum(emotionIds).optional().describe('Choose a specific emotional mechanism. Example: "hidden-sacrifice". Omit to compare all 10.'),
 });
 /** Plan an escalation around the pressure already present in the brief. */
 export function planStoryIntensity(input) {
@@ -234,5 +342,25 @@ export function planStoryCatharsis(input) {
             ? 'Set up one decisive change and make room for the affected person’s immediate response.'
             : 'Resolve smaller obstacles as the arc progresses, then show what the central decision changes beyond the reveal.',
         fitCheck: 'Choose what directly resolves the audience’s question with the people, evidence and authority already available.',
+    };
+}
+/** Return researched emotional-resonance mechanisms the author can adapt to the brief. */
+export function planStoryEmotion(input) {
+    const { situation, format = 'short', archetype } = input;
+    const candidates = archetype
+        ? emotionArchetypes.filter((candidate) => candidate.id === archetype)
+        : emotionArchetypes;
+    return {
+        situation, format,
+        candidates,
+        pacing: format === 'short'
+            ? 'Plant one specific private-world cue early, give a brief contrast beat if earned, and leave room for the recipient’s changed response.'
+            : 'Accumulate the shared routine or bond across scenes, introduce a credible false-hope or contrast beat before the turn, and pay off the planted cue with an afterglow.',
+        melodramaChecks: [
+            'Remove music and explanatory labels in your head: do the visible relationship, cost and response still carry weight?',
+            'Keep the emotional peak earned by an observable earlier bond or cue rather than generic tragedy alone.',
+            'Give the character an active choice, boundary or specific response—direct emotional speech is valid when earned, but avoid passive weeping as a substitute for a turn.',
+        ],
+        fitCheck: 'Use only when the premise and tone call for emotional resonance. Preserve the main episode question, canon and factual outcomes without forcing forgiveness or invented tragedy.',
     };
 }

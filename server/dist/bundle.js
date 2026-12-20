@@ -176482,6 +176482,110 @@ var catharsisPatterns = [
 ];
 var [firstPattern, ...otherPatterns] = catharsisPatterns;
 var patternIds = [firstPattern.id, ...otherPatterns.map(({ id: id5 }) => id5)];
+var emotionArchetypes = [
+  {
+    id: "hidden-sacrifice",
+    nameKo: "\uC228\uACA8\uC9C4 \uD5CC\uC2E0\uACFC \uB4A4\uB2A6\uC740 \uC9C4\uC2E4\uD615",
+    audienceRealization: "The behavior I misread or resented was actually someone paying a cost for me.",
+    distinguishFrom: "noble-sacrifice (discovers a past hidden cost rather than witnessing a present choice)",
+    setup: "Establish an observable habit, refusal or flaw that the recipient reasonably misreads, plus a concrete cue that will later invert its meaning.",
+    turn: "Reveal the hidden cost through an artifact, witness or shifted perspective without having the sacrificing character boast about it.",
+    response: "Show the recipient\u2019s changed action or quiet recognition once the earlier gesture is reinterpreted.",
+    avoid: "A sudden secret never prepared by earlier behavior, or a speech explaining how noble the sacrifice was."
+  },
+  {
+    id: "lost-everyday",
+    nameKo: "\uC18C\uC911\uD55C \uC77C\uC0C1\uC758 \uC0C1\uC2E4\uACFC \uC2DC\uAC04\uD615",
+    audienceRealization: "The ordinary routine we took for granted is irreversibly gone.",
+    distinguishFrom: "restrained-grief (driven by irreversible time or routine loss, not merely quiet presentation)",
+    setup: "Show a specific, repeatable private routine or shared habit in ordinary life before time, distance or death interrupts it.",
+    turn: "Mark the irreversible passage of time or the exact empty place where that routine can no longer occur.",
+    response: "Show the survivor continuing or confronting that routine alone so the absence is legible without exposition.",
+    avoid: "Opening with generic tragedy before the audience has invested in the specific everyday world being lost."
+  },
+  {
+    id: "restrained-grief",
+    nameKo: "\uC808\uC81C\uB41C \uC2AC\uD514\uACFC \uC560\uB3C4\uC758 \uC5EC\uBC31\uD615",
+    audienceRealization: "They are carrying more pain than they will say out loud.",
+    distinguishFrom: "lost-everyday (centered on unspoken containment and emotional gap rather than elapsed time)",
+    setup: "Establish what the character refuses to acknowledge or the small practical duty they cling to after a blow.",
+    turn: "Place them in an ordinary moment where a small detail, silence or mundane task makes the held-back weight visible.",
+    response: "Let a brief crack, pause or unfinished gesture carry the weight without forcing a full breakdown.",
+    avoid: "Melodramatic weeping speeches that leave the audience nothing to infer for themselves."
+  },
+  {
+    id: "unconditional-acceptance",
+    nameKo: "\uC0C1\uCC98 \uC785\uC740 \uC874\uC7AC\uC758 \uC218\uC6A9\uACFC \uAD6C\uC6D0\uD615",
+    audienceRealization: "Someone sees who I really am and still refuses to abandon me.",
+    distinguishFrom: "restored-bond (accepts a guarded or isolated person without repairing a prior broken bond)",
+    setup: "Show the defensive habit, guilt or expectation of rejection that keeps the guarded person at a distance.",
+    turn: "Have another person stay, listen or act consistently when the guarded person tests or expects rejection.",
+    response: "Show the guarded person drop one concrete defense or accept a small gesture they previously refused.",
+    avoid: "Instant healing from a single pep talk or a saintly rescuer with no plausible reason to care."
+  },
+  {
+    id: "noble-sacrifice",
+    nameKo: "\uC774\uD0C0\uC801 \uD76C\uC0DD\uACFC \uACE0\uADC0\uD55C \uC120\uD0DD\uD615",
+    audienceRealization: "They had another way out and still chose to bear this cost for someone else.",
+    distinguishFrom: "hidden-sacrifice (witnesses an active, costly choice in the present rather than uncovering a past one)",
+    setup: "Make both the safer alternative and what the character values most visible before the crisis peaks.",
+    turn: "Let the character voluntarily give up their safety, dream or place to protect another person.",
+    response: "Show what the protected person receives and how they carry or honor that choice afterward.",
+    avoid: "Coerced martyrdom with no real alternative, which reads as passive victimization rather than agency."
+  },
+  {
+    id: "bittersweet-letting-go",
+    nameKo: "\uC131\uC7A5\uACFC \uC791\uBCC4\xB7\uB193\uC544\uC90C\uC758 \uBBF8\uD559\uD615",
+    audienceRealization: "Loving them now means stepping back so they can move forward.",
+    distinguishFrom: "lost-everyday (a chosen parting for growth with no villain, rather than time stealing a routine)",
+    setup: "Show why the shared chapter genuinely mattered to both people and what next step now pulls them apart.",
+    turn: "The character declines to hold the other person back and takes a concrete step that releases them.",
+    response: "Show mutual acknowledgment or a quiet blessing as each enters the next stage.",
+    avoid: "Inventing a villain or sudden betrayal when the pain belongs to growth itself."
+  },
+  {
+    id: "fading-memory",
+    nameKo: "\uAE30\uC5B5\uC758 \uC18C\uBA78\uACFC \uB9C8\uC9C0\uB9C9 \uC5F0\uACB0\uD615",
+    audienceRealization: "Even as memory or recognition fades, one specific imprint of love remains.",
+    distinguishFrom: "lost-everyday (hinges on cognitive erasure or vanishing recognition rather than normal passage of time)",
+    setup: "Plant a concrete sensory anchor\u2014a song, phrase, object or gesture\u2014tied to a specific person before memory slips.",
+    turn: "Show recognition failing on ordinary facts, then test whether the planted anchor still reaches them.",
+    response: "Capture the fleeting moment of recognition or the loved one\u2019s altered care once the limit is clear.",
+    avoid: "Treating illness or memory loss as a shortcut for pity without a specific shared anchor."
+  },
+  {
+    id: "restored-bond",
+    nameKo: "\uB2E8\uC808\uC758 \uD68C\uBCF5\uACFC \uAE30\uC801\uC801 \uC7AC\uD68C\uD615",
+    audienceRealization: "What seemed permanently broken or separated has found its way back together.",
+    distinguishFrom: "unconditional-acceptance (repairs a specific prior separation or rupture rather than forming new trust)",
+    setup: "Establish the specific separation, distance or unfinished rift and why both sides still feel its absence.",
+    turn: "Create a motivated bridge\u2014a search, returned item or deliberate visit\u2014after a plausible near-miss or hesitation.",
+    response: "Show the reunion through a specific shared gesture or changed behavior rather than a generic embrace alone.",
+    avoid: "Coincidental reunions with no effort or forced forgiveness that erases real prior harm."
+  },
+  {
+    id: "quiet-kindness",
+    nameKo: "\uC791\uC740 \uC120\uD589\uACFC \uC5F0\uB300\uC758 \uAE30\uC801\uD615",
+    audienceRealization: "Unrewarded everyday care quietly changed someone\u2019s life or drew others to stand beside them.",
+    distinguishFrom: "noble-sacrifice (transfers steady everyday care or solidarity rather than a single high-cost sacrifice)",
+    setup: "Show small, repeated acts of care or courage performed without expectation of praise or repayment.",
+    turn: "Let the ripple surface where others join in or the unnoticed beneficiary\u2019s changed life becomes visible.",
+    response: "Show the quiet recognition on the giver\u2019s face or the community\u2019s changed posture.",
+    avoid: "Preachy moralizing or rewarding kindness with an implausible windfall that cheapens the motive."
+  },
+  {
+    id: "dignity-against-fate",
+    nameKo: "\uBD88\uC644\uC804\uD55C \uD654\uD574\uC640 \uC874\uC5C4\uC758 \uC99D\uBA85\uD615",
+    audienceRealization: "The harm cannot be undone, yet they refuse to surrender their humanity or grace.",
+    distinguishFrom: "restored-bond (preserves dignity amid incomplete repair rather than achieving full reunion)",
+    setup: "Make clear which constraint, grief or loss cannot be neatly fixed by the story\u2019s end.",
+    turn: "Show the character facing that immovable limit with honesty, humor, care or a principled boundary.",
+    response: "End on the durable dignity or modest step forward that remains after the illusion of an easy fix is gone.",
+    avoid: "Tacking on a magical cure or cheap optimism that denies the weight already established."
+  }
+];
+var [firstEmotion, ...otherEmotions] = emotionArchetypes;
+var emotionIds = [firstEmotion.id, ...otherEmotions.map(({ id: id5 }) => id5)];
 var storyCatharsisSchema = external_exports.object({
   ...storyBrief,
   goal: external_exports.enum(goals).optional().describe(
@@ -176489,6 +176593,12 @@ var storyCatharsisSchema = external_exports.object({
   ),
   pattern: external_exports.enum(patternIds).optional().describe(
     'Choose a specific mechanism, overriding the goal filter. Example: "record-reveal".'
+  )
+});
+var storyEmotionSchema = external_exports.object({
+  ...storyBrief,
+  archetype: external_exports.enum(emotionIds).optional().describe(
+    'Choose a specific emotional mechanism. Example: "hidden-sacrifice". Omit to compare all 10.'
   )
 });
 function planStoryIntensity(input2) {
@@ -176523,6 +176633,22 @@ function planStoryCatharsis(input2) {
     candidates,
     pacing: format === "short" ? "Set up one decisive change and make room for the affected person\u2019s immediate response." : "Resolve smaller obstacles as the arc progresses, then show what the central decision changes beyond the reveal.",
     fitCheck: "Choose what directly resolves the audience\u2019s question with the people, evidence and authority already available."
+  };
+}
+function planStoryEmotion(input2) {
+  const { situation, format = "short", archetype } = input2;
+  const candidates = archetype ? emotionArchetypes.filter((candidate2) => candidate2.id === archetype) : emotionArchetypes;
+  return {
+    situation,
+    format,
+    candidates,
+    pacing: format === "short" ? "Plant one specific private-world cue early, give a brief contrast beat if earned, and leave room for the recipient\u2019s changed response." : "Accumulate the shared routine or bond across scenes, introduce a credible false-hope or contrast beat before the turn, and pay off the planted cue with an afterglow.",
+    melodramaChecks: [
+      "Remove music and explanatory labels in your head: do the visible relationship, cost and response still carry weight?",
+      "Keep the emotional peak earned by an observable earlier bond or cue rather than generic tragedy alone.",
+      "Give the character an active choice, boundary or specific response\u2014direct emotional speech is valid when earned, but avoid passive weeping as a substitute for a turn."
+    ],
+    fitCheck: "Use only when the premise and tone call for emotional resonance. Preserve the main episode question, canon and factual outcomes without forcing forgiveness or invented tragedy."
   };
 }
 
@@ -181402,7 +181528,7 @@ Start: \`capability_status\` shows which providers are configured on this machin
 
 Episode video: \`video_catalog\` \u2192 \`video_plan\` \u2192 \`video_approve\` (user approval per shot or for all) \u2192 \`video_execute\`. Resume via \`video_status\`. Start new generated boards with storyboard_scene {shotVideoVersion:2, scenes:[]}. Check prompt_read.videoPromptScope. For shot, use the applied camera group part once per pair and the shot ID for each single. Only scene_or_part shares prompts. Preserve story boundaries, soundtrack, pinned or model voices and saved model inputs. GenAI numbers references in each scene-mode request. Catalogs take an engine. ltx-desktop-local reads its live catalog. Plans verify saved engine and model.
 
-Story: read the synopsis and detailed story with \`story_read\` and save prose with \`story_write\`. Use \`story_intensity_plan\` for pressure and \`story_catharsis_plan\` for its payoff.
+Story: read with \`story_read\`, save with \`story_write\`, and plan pressure (\`story_intensity_plan\`), payoff (\`story_catharsis_plan\`) or emotion (\`story_emotion_plan\`).
 
 Storyboard: direct sequences, scenes and shots with \`storyboard_sequence\`, \`storyboard_scene\` and \`storyboard_shot\`. Use \`story_cliche\`, \`shot_characters\`, \`shot_dialogue\`, \`story_music\` and \`shot_icons\` for their named fields. Use \`shot_prompt\` for action, ending, sound and speaker bindings. Review and edit with \`storyboard_read\`, \`storyboard_apply\` and \`storyboard_check\`. Prompt: use \`prompt_read\` and \`prompt_write\` for generation text. Copy sceneNo and part from videoPrompts. Keep generation text in the Prompt tab. Glossary: look up visual styles and filming terms with \`glossary_read\` at any stage. Use \`shot_image\` for storyboard images, including Codex generation. When video is requested, use \`video_plan\` for the same call. Speech: \`speech_manage\` owns dialogue lines and audio bindings; \`tts_plan\` and \`tts_execute\` generate. Use \`tts_catalog\` for models and \`tts_status\` for receipts. Review: \`host_review\` prepares media evidence and records the host's own observations; it never scores.
 
@@ -185156,10 +185282,21 @@ Returns JSON with the audience question, setup, escalation, choice, visible cons
     annotations: { readOnlyHint: true, openWorldHint: false },
     description: `Plan a payoff for the specific frustration the story creates.
 
-Use while drafting or revising a synopsis or storyboard, including "\uC0AC\uC774\uB2E4 \uC804\uAC1C", "\uD1B5\uCF8C\uD55C \uACB0\uB9D0", "\uCC38\uAD50\uC721", or catharsis. Filter by the desired change or choose a specific pattern. Use story_intensity_plan for escalating pressure and story_sequence to write a settled sequence.
+Use while drafting or revising a synopsis or storyboard, including "\uC0AC\uC774\uB2E4 \uC804\uAC1C", "\uD1B5\uCF8C\uD55C \uACB0\uB9D0", "\uCC38\uAD50\uC721", or catharsis. Filter by the desired change or choose a specific pattern. Use story_intensity_plan for escalating pressure, story_emotion_plan for moving bonds or loss, and story_sequence to write a settled sequence.
 
 Returns JSON with matching patterns in catalog order (all 15 if no filter), each with an ID, goal tags, setup, turn, visible payoff and pitfall, plus pacing and fit guidance. The author adapts the selected pattern to the supplied situation.`,
     inputSchema: zodToJsonSchema(storyCatharsisSchema, { $refStrategy: "none" })
+  },
+  {
+    name: "story_emotion_plan",
+    title: "Plan emotional resonance and moving turns",
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    description: `Plan earned emotional resonance around a bond, loss, memory or quiet choice.
+
+Use while drafting or revising a synopsis or storyboard for "\uAC10\uB3D9\uC801\uC778 \uC804\uAC1C", "\uB208\uBB3C", "\uC5EC\uC6B4", or moving turns without melodrama. Choose a specific archetype or omit it to compare all 10. Use story_intensity_plan for escalating pressure, story_catharsis_plan for satisfying redress, and story_sequence to write a settled sequence.
+
+Returns JSON with matching archetypes in catalog order (all 10 if unfiltered), each with an ID, audience realization, nearest-neighbor distinction, setup, turn, response and pitfall, plus pacing, melodrama checks and fit guidance.`,
+    inputSchema: zodToJsonSchema(storyEmotionSchema, { $refStrategy: "none" })
   },
   {
     name: "story_sequence",
@@ -195804,6 +195941,11 @@ ${styleWarnings.join("\n")}` : head;
   )),
   story_catharsis_plan: async (args) => text5(JSON.stringify(
     planStoryCatharsis(parseArgs(storyCatharsisSchema, args)),
+    null,
+    2
+  )),
+  story_emotion_plan: async (args) => text5(JSON.stringify(
+    planStoryEmotion(parseArgs(storyEmotionSchema, args)),
     null,
     2
   )),

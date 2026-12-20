@@ -29,7 +29,7 @@ import { manageVoiceAudition, voiceAuditionSchema } from './voice-audition.js';
 import { manageLocation } from './location.js';
 import { episodeCoverSchema, setCover, renderCover, readCover } from './cover.js';
 import { manageProject, requireReadyProject } from './project.js';
-import { planStoryCatharsis, planStoryIntensity, storyCatharsisSchema, storyIntensitySchema } from './story-devices.js';
+import { planStoryCatharsis, planStoryEmotion, planStoryIntensity, storyCatharsisSchema, storyEmotionSchema, storyIntensitySchema } from './story-devices.js';
 import { manageSpeech, speechManageSchema } from './speech.js';
 import { reviewActing, actingReviewSchema } from './acting-review.js';
 import { createThreadsDraft, submitThreadsReview, checkThreadsGate, checkThreadsEpisode, gateCall } from './threads-gate.js';
@@ -1429,6 +1429,7 @@ export const ROUTES = {
     },
     story_intensity_plan: async (args) => text(JSON.stringify(planStoryIntensity(parseArgs(storyIntensitySchema, args)), null, 2)),
     story_catharsis_plan: async (args) => text(JSON.stringify(planStoryCatharsis(parseArgs(storyCatharsisSchema, args)), null, 2)),
+    story_emotion_plan: async (args) => text(JSON.stringify(planStoryEmotion(parseArgs(storyEmotionSchema, args)), null, 2)),
     story_sequence: async (args) => {
         storyboard.contract();
         const r = storyboard.writeStorySequences(parseArgs(storyboard.storySequenceSchema, args));

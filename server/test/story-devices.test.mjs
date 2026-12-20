@@ -47,3 +47,28 @@ test('story catharsis offers all fifteen patterns, a goal filter or one explicit
   assert.ok(boundary.candidates[0].payoff);
   await assert.rejects(ROUTES[tool.name]({ situation, pattern: 'invented' }), /pattern/);
 });
+
+test('story emotion offers all ten archetypes, explicit selection, format pacing and validation', async () => {
+  const tool = TOOLS.find(({ name }) => name === 'story_emotion_plan');
+  const all = await call(tool.name, { situation });
+  assert.equal(all.format, 'short');
+  assert.equal(all.candidates.length, 10);
+  assert.equal(new Set(all.candidates.map(({ nameKo }) => nameKo)).size, 10);
+  assert.deepEqual(
+    all.candidates.map(({ id }) => id), tool.inputSchema.properties.archetype.enum,
+  );
+  assert.ok(all.candidates.every(({ audienceRealization, distinguishFrom, setup, turn, response, avoid }) => (
+    audienceRealization && distinguishFrom && setup && turn && response && avoid
+  )));
+  assert.ok(Array.isArray(all.melodramaChecks) && all.melodramaChecks.length >= 3);
+  assert.ok(all.fitCheck);
+
+  const selected = await call(tool.name, {
+    situation, archetype: 'hidden-sacrifice', format: 'long',
+  });
+  assert.deepEqual(selected.candidates.map(({ id }) => id), ['hidden-sacrifice']);
+  assert.notEqual(all.pacing, selected.pacing);
+  await assert.rejects(ROUTES[tool.name]({ situation, archetype: 'invented' }), /archetype/);
+  await assert.rejects(ROUTES[tool.name]({ situation: '   ' }), /situation/);
+  await assert.rejects(ROUTES[tool.name]({ situation: 'x'.repeat(2001) }), /situation/);
+});

@@ -5,7 +5,8 @@ description: >
   revising a story that needs "자극적인 전개", "긴장감", "더 세게", "반전",
   "고구마", "raise the stakes", or stronger escalation. The storyboard skill
   uses this pass while authoring new or substantially revised story-led
-  synopses and boards. Story-catharsis pays off the pressure.
+  synopses and boards. Story-catharsis pays off frustration; story-emotion
+  shapes moving bonds and loss.
 argument-hint: "[premise, scene, or desired level]"
 allowed-tools: ["Agent", "mcp__social-flow__story_intensity_plan", "mcp__plugin_social-flow_social-flow__story_intensity_plan"]
 ---

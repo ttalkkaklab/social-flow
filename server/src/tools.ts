@@ -30,7 +30,7 @@ import { landingSchema, momentsSchema, boundaryBeforeSchema } from './shot-compo
 import { storyMusicSchema, guideFramesSchema, openingSoundSchema, pictureBeatsSchema, titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, audienceEndForSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, sceneSchema, scenePatchSchema, sceneExitSchema, partEntrySchema, audienceEffectsSchema, sfxEntriesSchema, techniqueContract, cameraContract, motionThemeContract, motionGraphicTypes, stillCameraEffectList, shotViewContract, contract as storyboardContract } from './storyboard.js';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { MUSIC_GENERATION_MODES, MUSIC_SCALES } from './music-client.js';
-import { storyCatharsisSchema, storyIntensitySchema } from './story-devices.js';
+import { storyCatharsisSchema, storyEmotionSchema, storyIntensitySchema } from './story-devices.js';
 import { hookFactorIds, openingReviewSchema, openingWitnessSchema } from './opening-review.js';
 
 import beatFunctions from '../../skills/_shared/episode-authoring/beat-functions.json' with { type:'json' };
@@ -1099,7 +1099,7 @@ Start: \`capability_status\` shows which providers are configured on this machin
 
 Episode video: \`video_catalog\` → \`video_plan\` → \`video_approve\` (user approval per shot or for all) → \`video_execute\`. Resume via \`video_status\`. Start new generated boards with storyboard_scene {shotVideoVersion:2, scenes:[]}. Check prompt_read.videoPromptScope. For shot, use the applied camera group part once per pair and the shot ID for each single. Only scene_or_part shares prompts. Preserve story boundaries, soundtrack, pinned or model voices and saved model inputs. GenAI numbers references in each scene-mode request. Catalogs take an engine. ltx-desktop-local reads its live catalog. Plans verify saved engine and model.
 
-Story: read the synopsis and detailed story with \`story_read\` and save prose with \`story_write\`. Use \`story_intensity_plan\` for pressure and \`story_catharsis_plan\` for its payoff.
+Story: read with \`story_read\`, save with \`story_write\`, and plan pressure (\`story_intensity_plan\`), payoff (\`story_catharsis_plan\`) or emotion (\`story_emotion_plan\`).
 
 Storyboard: direct sequences, scenes and shots with \`storyboard_sequence\`, \`storyboard_scene\` and \`storyboard_shot\`. Use \`story_cliche\`, \`shot_characters\`, \`shot_dialogue\`, \`story_music\` and \`shot_icons\` for their named fields. Use \`shot_prompt\` for action, ending, sound and speaker bindings. Review and edit with \`storyboard_read\`, \`storyboard_apply\` and \`storyboard_check\`. Prompt: use \`prompt_read\` and \`prompt_write\` for generation text. Copy sceneNo and part from videoPrompts. Keep generation text in the Prompt tab. Glossary: look up visual styles and filming terms with \`glossary_read\` at any stage. Use \`shot_image\` for storyboard images, including Codex generation. When video is requested, use \`video_plan\` for the same call. Speech: \`speech_manage\` owns dialogue lines and audio bindings; \`tts_plan\` and \`tts_execute\` generate. Use \`tts_catalog\` for models and \`tts_status\` for receipts. Review: \`host_review\` prepares media evidence and records the host's own observations; it never scores.
 
@@ -4779,10 +4779,21 @@ Returns JSON with the audience question, setup, escalation, choice, visible cons
     annotations: { readOnlyHint: true, openWorldHint: false },
     description: `Plan a payoff for the specific frustration the story creates.
 
-Use while drafting or revising a synopsis or storyboard, including "사이다 전개", "통쾌한 결말", "참교육", or catharsis. Filter by the desired change or choose a specific pattern. Use story_intensity_plan for escalating pressure and story_sequence to write a settled sequence.
+Use while drafting or revising a synopsis or storyboard, including "사이다 전개", "통쾌한 결말", "참교육", or catharsis. Filter by the desired change or choose a specific pattern. Use story_intensity_plan for escalating pressure, story_emotion_plan for moving bonds or loss, and story_sequence to write a settled sequence.
 
 Returns JSON with matching patterns in catalog order (all 15 if no filter), each with an ID, goal tags, setup, turn, visible payoff and pitfall, plus pacing and fit guidance. The author adapts the selected pattern to the supplied situation.`,
     inputSchema: zodToJsonSchema(storyCatharsisSchema, { $refStrategy: 'none' }) as Tool['inputSchema'],
+  },
+  {
+    name: 'story_emotion_plan',
+    title: 'Plan emotional resonance and moving turns',
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    description: `Plan earned emotional resonance around a bond, loss, memory or quiet choice.
+
+Use while drafting or revising a synopsis or storyboard for "감동적인 전개", "눈물", "여운", or moving turns without melodrama. Choose a specific archetype or omit it to compare all 10. Use story_intensity_plan for escalating pressure, story_catharsis_plan for satisfying redress, and story_sequence to write a settled sequence.
+
+Returns JSON with matching archetypes in catalog order (all 10 if unfiltered), each with an ID, audience realization, nearest-neighbor distinction, setup, turn, response and pitfall, plus pacing, melodrama checks and fit guidance.`,
+    inputSchema: zodToJsonSchema(storyEmotionSchema, { $refStrategy: 'none' }) as Tool['inputSchema'],
   },
   {
     name: 'story_sequence',

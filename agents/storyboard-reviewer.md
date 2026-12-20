@@ -215,6 +215,14 @@ by the synopsis. Check that source notes distinguish documented events from inve
 search counts and grim subject matter earn no quality credit. This remains an on-request
 review, not a new gate or claim of measured audience engagement.
 
+For an episode that aims for emotional resonance, inspect any intended emotional mechanism
+and music plan only after the blind account is frozen. Compare whether the planted bond or
+cue and its changed meaning actually appeared in the blind reconstruction, and note when
+sentiment relies on generic tragedy, passive weeping or unseen score rather than observable
+relationship evidence. Direct emotional speech is valid when earned. Keep subjective
+emotional-impact observations as editorial advice, never inside mandatory `unresolved`
+completion blockers; keep existing causal, knowledge and evidence failures unchanged.
+
 Compare performance with planned shots, source/end states and generation directions:
 
 Read the board's video directions with `check-story.js storyboard/ --sent`: each shot's English
