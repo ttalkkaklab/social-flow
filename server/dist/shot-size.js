@@ -153,7 +153,7 @@ export function directingFromIntent(plan, opening = '') {
     const feelText = stripQuotes(plan.feel);
     const infoText = stripQuotes(plan.info);
     const cueText = stripQuotes(opening || plan.info);
-    if (excludedCue.test(feelText))
+    if ([feelText, infoText, cueText].some(s => excludedCue.test(s)))
         return;
     const base = advisoryRules.find(rule => rule.intent.test(feelText) && (!rule.cue || rule.cue.test(infoText) || rule.cue.test(cueText)));
     if (exact) {
@@ -241,10 +241,11 @@ export function emotionShiftAdvice(card, isV2 = false) {
     const isWide = !p.size || WIDE_SCALES.has(p.size);
     const isStatic = !p.cameraWork || p.cameraWork.technique === 'camera.static';
     const marks = card.visual?.guideFrames ?? [];
-    const endSize = marks.find(g => g.cameraAnchor === 'end')?.framing?.size;
+    const endGuide = marks.find(g => g.cameraAnchor === 'end');
+    const endSize = endGuide?.referenceUse === 'pose' ? undefined : endGuide?.framing?.size;
     const tightLanding = Boolean((endSize && (TIGHT_SCALES.has(endSize) || endSize === 'mcu')) ||
         (p.landing?.crop && /\b(cu|mcu|ecu|close[- ]?up|choker)\b/i.test(p.landing.crop)));
-    if (p.cutRole === 'reaction' || (!isWide && (!isStatic || tightLanding)))
+    if (p.cutRole === 'reaction' || (!isStatic && tightLanding) || (!isWide && (!isStatic || tightLanding)))
         return advice;
     const contractNote = isV2
         ? ' On v2 boards, preserve a justified short cut with boundaryBefore.kind "editorial_cut" or "setup_cut" plus a specific keepCutReason, restaged via shot_composition_preview without duplicating beats or lines (save new shot feel/info first).'
@@ -295,6 +296,8 @@ function detailCoveredByFraming(card, spec) {
     }
     // A tight guideFrame or landing covers the detail only when it explicitly names THAT detail tightly AND respects readable intervals.
     const tightGuideCovers = marks.some(g => {
+        if (g.referenceUse === 'pose')
+            return false;
         const gSize = g.framing?.size;
         if (!gSize || !TIGHT_SCALES.has(gSize))
             return false;
