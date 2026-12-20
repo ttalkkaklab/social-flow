@@ -98,6 +98,7 @@ function buildQuote(win, { krwPerUsd, legacy, attempts }) {
   let applicablePrices = hostedEngines.has('muse') ? rawPrices : rawPrices.replace(/^muse\.[^\n]*\n/gm, '');
   if (!hostedEngines.has('wan')) applicablePrices = applicablePrices.replace(/^wan\.[^\n]*(?:\n|$)/gm, '');
   if (!hostedEngines.has('kling')) applicablePrices = applicablePrices.replace(/^kling\.[^\n]*(?:\n|$)/gm, '');
+  applicablePrices = applicablePrices.replace(/^music\.lyria-4[^\n]*(?:\n|$)/gm, '');
   const result = { version: 1, selected: p.mode || null, videoProvider: hostVideo ? 'host' : astraVideo ? 'astra' : 'api', planSignature: mode.signature(win),
     priceDigest: digest(applicablePrices), krwPerUsd, exchangeRateIsAssumption: true,
     scope: 'Video API generation only; images, narration, music, editing, tax and payment fees excluded.',

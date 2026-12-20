@@ -9,6 +9,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { aceMusicRoute, MUSIC_ADAPTERS, MUSIC_MODELS, parseMusicArgs } from './music-registry.js';
+import { inspectLyriaReferenceAudio, LYRIA_OFFICIAL_UNIT_USD } from './music-song-client.js';
 import { assertSelection } from './adapter-parameters.js';
 import { stableAudioRuntime } from './stable-audio-mlx.js';
 import { musicTransaction, readMusicState } from './music-state.js';
@@ -177,6 +178,9 @@ export function planMusic(raw) {
     assertSelection('music', selection, input);
     if (selection.engine === 'none')
         throw new Error('music_generation_disabled: this selection uses existing music or no score');
+    if (selection.engine === 'lyria' && selection.model === 'models/lyria-realtime-exp') {
+        throw new Error('music_model_retired: models/lyria-realtime-exp was shut down on 2026-12-15; select lyria-4, lyria-3.5 or ace');
+    }
     const tool = input.tool ?? (selection.engine === 'mlx' ? 'mlx_music_generate' :
         MUSIC_MODELS.find(m => m.engine === selection.engine && m.model === selection.model)?.tool);
     if (!tool)
@@ -192,16 +196,31 @@ export function planMusic(raw) {
         throw new Error('music_output_outside_directory');
     // Keep raw provider tracks separate, including Suno's two variants. Never lie about an MP3's extension.
     args.outputPath = canonicalPath(path.join(context.directory, '.work/music-routing/raw', input.requestId));
-    args.filename = ['music_generate_song', 'music_generate_clip', 'music_elevenlabs_generate', 'suno_generate'].includes(tool) ? 'source.mp3' : 'source.wav';
+    const rawMp3 = (tool === 'music_generate_song' && args.responseFormat !== 'wav') ||
+        ['music_generate_clip', 'music_elevenlabs_generate', 'suno_generate'].includes(tool);
+    args.filename = rawMp3 ? 'source.mp3' : 'source.wav';
     if (!withinDirectory(context.directory, String(args.outputPath)))
         throw new Error('music_raw_output_outside_directory');
     const inputs = inputFiles(args, context.directory);
+    if (tool === 'music_generate_song' && typeof args.refAudioPath === 'string') {
+        inspectLyriaReferenceAudio(args.refAudioPath);
+    }
     if (Object.hasOwn(inputs, outputFile))
         throw new Error('music_output_overwrites_input');
     const local = selection.engine === 'mlx' || selection.engine === 'stable-audio-mlx';
     if (local ? input.reserveUsd !== undefined && input.reserveUsd !== 0 : !Number.isFinite(input.reserveUsd) || (input.reserveUsd ?? 0) <= 0)
         throw new Error('music_quote_required: positive total provider estimate for API, zero for local; not an invoice cap');
-    const quote = { reserveUsd: input.reserveUsd ?? 0, basis: local ? 'Local compute; hardware excluded' : 'Caller estimate including all returned tracks; not a provider invoice cap', revision: '2026-10-18' };
+    const officialUnitUsd = tool === 'music_generate_song' && typeof args.model === 'string'
+        ? LYRIA_OFFICIAL_UNIT_USD[args.model]
+        : undefined;
+    if (officialUnitUsd !== undefined && (input.reserveUsd ?? 0) + 1e-9 < officialUnitUsd) {
+        throw new Error(`music_quote_underpriced: ${String(args.model)} requires at least $${officialUnitUsd.toFixed(2)} per request`);
+    }
+    const quote = { reserveUsd: input.reserveUsd ?? 0,
+        basis: local ? 'Local compute; hardware excluded'
+            : officialUnitUsd !== undefined ? `Official flat rate $${officialUnitUsd.toFixed(2)} per request`
+                : 'Caller estimate including all returned tracks; not a provider invoice cap',
+        revision: officialUnitUsd !== undefined ? '2026-12-20' : '2026-10-18' };
     const body = { version: 1, directory: context.directory, assetId: input.assetId, requestId: input.requestId,
         tool, args, sourceArgs: input.args, selection, source: context.source, contextRevision: context.revision, inputs, outputFile, quote };
     const plan = { ...body, id: routingHash(body) };
@@ -222,7 +241,6 @@ export async function executeMusic(raw, dispatch, archiveOnly = false) {
     const { id, ...body } = plan;
     if (id !== input.planId || routingHash(body) !== id || plan.directory !== directory)
         throw new Error('music_plan_invalid');
-    gate(plan.tool);
     const priorJobs = readMusicState(directory)?.jobs;
     const previous = priorJobs && Object.hasOwn(priorJobs, plan.requestId) ? priorJobs[plan.requestId] : undefined;
     if (previous) {
@@ -235,6 +253,7 @@ export async function executeMusic(raw, dispatch, archiveOnly = false) {
         }
         throw new Error('music_request_pending: inspect music_status; never resubmit this request ID');
     }
+    gate(plan.tool);
     if (archiveOnly)
         throw new Error('ace_music_required: use music_plan for an ACE handoff');
     const context = musicContext(directory, plan.assetId);
@@ -286,8 +305,13 @@ export async function executeMusic(raw, dispatch, archiveOnly = false) {
             throw new Error('music_source_outside_request');
         const output = normalizeMusicFile(sourceFile, plan.outputFile);
         const response = { ...result, content: [...result.content, { type: 'text', text: 'Music output: ' + JSON.stringify(output) }], musicReceipt: { ...receipt, output, review: 'not_reviewed' } };
+        const officialUnitUsd = plan.tool === 'music_generate_song' && typeof plan.args.model === 'string'
+            ? LYRIA_OFFICIAL_UNIT_USD[plan.args.model]
+            : undefined;
         musicTransaction(directory, undefined, state => {
-            Object.assign(state.jobs[plan.requestId], { status: 'completed', output, result: response, updatedAt: new Date().toISOString() });
+            Object.assign(state.jobs[plan.requestId], { status: 'completed', output, result: response,
+                ...(officialUnitUsd !== undefined ? { spentUsd: officialUnitUsd } : {}),
+                updatedAt: new Date().toISOString() });
         });
         ok = true;
         refreshAudienceOutput(directory, plan.outputFile);
