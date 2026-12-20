@@ -1,3 +1,4 @@
+import { packagingSchema } from './packaging.js';
 import { decisionReadSchema, pacingReadSchema, promisesSchema, promiseReadSchema } from './production-workflow.js';
 import { episodeAuthoringTools, storyboardAliases } from './episode-authoring-tools.js';
 import { RESEARCH_TOOLS } from './tools-research.js';
@@ -4257,6 +4258,7 @@ Returns: integer credit balance.`,
         h3DeliveryLevel: { type:'integer', enum:[1,2], description:'For a standalone staged H3 take, finish to this level before upload. Defaults to level 2.' },
         title: { type: 'string', description: 'Video title, ≤100 chars (angle brackets <> forbidden) — keyword-style recommended (title search weighs heavily for Shorts)' },
         caption: { type: 'string', description: 'Final video description, **≤5,000 bytes** (not characters — Korean runs 3 bytes per character, about 1,666 chars) — first-line summary plus key points. **Hashtags differ per format** — for 9:16 Shorts attach 3-5 including #Shorts; 16:9 long-form gets no #Shorts (it would be misclassified onto the Shorts surface). Long-form carries **chapter timestamps** instead of hashtags — the documented requirements are a first line at 00:00, 3 or more chapters, each 10+ seconds. **What happens when you break them is not in the official docs** — we confirmed the 10 seconds is not actually enforced (21 two-second chapters rendered fine); the only certainties are that auto-chapters default on for new uploads and a manual list in the description overrides them. Break the requirements and your list may be ignored in favor of auto-chapters.' },
+        thumbnailSha256: { type: 'string', pattern: '^[a-f0-9]{64}$', description: 'Pass the selected episode_packaging handoff digest to check the actual bytes before upload.' },
         thumbnailFilePath: {
           type: 'string',
           description:
@@ -4946,6 +4948,13 @@ Returns: the file written or not, counts, and findings (! violation · warning).
     },
   },
   {
+    name: 'episode_packaging',
+    title: 'Compare titles and thumbnails and interpret YouTube reach',
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    description: 'brief(path) reads the episode, title control, restrictions and drafting directions. After episode_cover render, compare(path,plan) previews 1–3 titled tiles with shot evidence. select(path,revision,candidateId,reason,finalCutReviewed?) records a local editorial choice. read(path) checks for drift and returns draft and verified upload fields. diagnose(current,history) compares completed Studio observations by source and cohort in percent units. No uploads, external calls or predicted CTR.',
+    inputSchema: zodToJsonSchema(packagingSchema, { $refStrategy: 'none' }) as Tool['inputSchema'],
+  },
+  {
     name: 'episode_cover',
     title: 'Choose and render the episode cover and thumbnail',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -4966,9 +4975,11 @@ Returns: set — the saved decision, its decisionSha256 and warnings; render —
             reason: { type: 'string', description: 'Name the viewer and discovery surface, what in this frame earns a click beside the title, and where the episode delivers that promise' },
             layout: { type: 'string', enum: ['wide-in-portrait'], description: 'On a portrait cover, preserve a landscape shot edge to edge with optional copy centered just above it. Use for group action or a relationship lost in a vertical crop. Omit for a focus crop.' },
             source: {
-              type: 'object', description: 'The picture: {kind:"frame", video, seconds, shotId?} | {kind:"shot", shotId} | {kind:"image", requestId}. Paths are relative to the episode directory',
+              type: 'object', description: 'The picture: {kind:"frame", video, seconds, shotId?} | {kind:"shot", shotId} | {kind:"image", requestId} | {kind:"art", file, sha256}. Paths are relative to the episode directory',
               properties: {
-                kind: { type: 'string', enum: ['frame', 'shot', 'image'] },
+                kind: { type: 'string', enum: ['frame', 'shot', 'image', 'art'] },
+                file: { type: 'string', description: 'art: approved still filename in storyboard/cover-art/' },
+                sha256: { type: 'string', description: 'art: SHA-256 digest of the PNG or JPEG' },
                 video: { type: 'string', description: 'frame: an accepted clip or the finished video inside the episode' },
                 seconds: { type: 'number', minimum: 0, description: 'frame: the time of the frame' },
                 shotId: { type: 'string', pattern: '^s\\d{4,}$', description: 'shot: the shot whose start image is used; frame: the shot the frame belongs to' },
@@ -4979,7 +4990,11 @@ Returns: set — the saved decision, its decisionSha256 and warnings; render —
             focus: { type: 'object', additionalProperties: false, required: ['x', 'y'], description: 'The subject point in the source, 0–1 from the left and top; crops keep it and the copy goes to the other side. Default the centre',
               properties: { x: { type: 'number', minimum: 0, maximum: 1 }, y: { type: 'number', minimum: 0, maximum: 1 } } },
             copy: { type: ['object', 'null'], additionalProperties: false, required: ['text'], description: 'The cover copy, or null for none. Long-form 2–4 words, short-form 1–3 (Japanese and Chinese count characters: 12 and 8); it adds to the title instead of repeating it',
-              properties: { text: { type: 'string' }, emphasis: { type: 'string', description: 'One part of text drawn in the accent colour' }, caption: { type: 'string', description: 'Lower title for a channel using stacked-headline. Defaults to the unnumbered board headline.' }, placement: { type: 'string', enum: ['top-center'], description: 'Center the line at the top for a channel with a top headline; wide-in-portrait places it above the picture' } } },
+              properties: { text: { type: 'string' }, emphasis: { type: 'string', description: 'One part of text drawn in the accent colour' }, caption: { type: 'string', description: 'Lower title for a channel using stacked-headline. Defaults to the unnumbered board headline.' }, placement: { type: 'string', enum: ['top-center', 'left', 'right', 'lower-left', 'bottom-band', 'foot-left'], description: 'Use top-center for a top headline. Other positions require a free landscape layout.' },
+                font: { type: 'string', enum: ['paperlogy', 'pretendard', 'blackhansans'] },
+                accent: { type: 'string', enum: ['gold', 'lime', 'ice'] },
+                shade: { type: 'boolean', description: 'Darken the background under a foot-left line with a gradient.' },
+                tileMaxPx: { type: 'integer', minimum: 10, maximum: 22, description: 'Cap the fitted font size at 160 pixels wide on a free landscape layout.' } } },
             language: { type: 'string', description: 'The copy language; defaults to the episode language (STORY.language)' },
             variants: { type: 'array', maxItems: 2, description: 'Long-form only: up to two more thumbnails for YouTube Test & Compare, each overriding source, focus or copy',
               items: { type: 'object', additionalProperties: false, properties: { source: { type: 'object' }, focus: { type: 'object' }, copy: { type: ['object', 'null'] } } } },
