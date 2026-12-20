@@ -67,7 +67,7 @@ import { checkVoiceReplay, compareSuppliedTrack, type ReplayReference } from './
 import { higgsfieldDelivery, readVideoProduction, refreshVideoReview } from './video-review.js';
 import { requireReadyProject } from './project.js';
 import { requireSceneCameraReviews } from './scene-camera-review.js';
-import { requireCycleHandoff, requirePromptHandoff } from './production-workflow.js';
+import { requireCycleHandoff, requirePromptHandoff, selectedFlowDurations } from './production-workflow.js';
 import { checkDesktopOffering, LOCAL_DESKTOP_ENGINE } from './ltx-desktop-local.js';
 
 import { composeHiggsfieldScene } from './higgsfield-scene.js';
@@ -4052,6 +4052,10 @@ export async function videoStatus(raw: unknown): Promise<Record<string, unknown>
       if (checks.some(check => check.mediaSha256 === selected.sha256 && (check.insertions || check.deletions || check.substitutions)))
         throw new Error('scene_dialogue_mismatch: replay the take and correct the observed transcript or select a different take.');
       (state.selectedTakes ??= {})[takeKey(selected.sceneNo, candidate.part)]=selected;
+      // Check the proposed set under the same transaction before writing the pin.
+      // Two retakes that fit separately can exceed the cycle budget together.
+      if (state.jobs[requestId]?.tool==='google_flow_video')
+        requireCycleHandoff(episode,board,()=>selectedFlowDurations(state));
     });
     return {selected};
   }

@@ -98,7 +98,8 @@ function boardClock(data, board, groups, byKey, issue, measured = false, dir, vi
   const {events} = scenarioPrerequisites(data.beats);
   const coverage = require('./scenario-continuity.js').promiseShots(board,[...byKey.keys()],events);
   const owners = new Map();
-  const clocks = shotClocks(board,storyEntries(board),issue,measured);
+  const needsOffsets = measured && [...coverage.values()].some(row=>row.editedSpeech || row.editedAction);
+  const clocks = shotClocks(board,storyEntries(board),measured ? ()=>{} : issue,measured && !needsOffsets);
   for (const [index,{s}] of clocks.entries()) {
     if (s.id && owners.has(s.id)) issue('placement',s.id,'Ambiguous shot ID in playback.');
     if (s.id) owners.set(s.id,index);
@@ -143,7 +144,9 @@ function boardClock(data, board, groups, byKey, issue, measured = false, dir, vi
       group.stageEnd = ends.every(positive) ? Math.max(...ends) : staged[index].end;
     }
   }
-  if (!measured) resolvePlayback(board,clocks,dir,issue,flowTakes);
+  // A measured endpoint supersedes rehearsal timing. Source offsets are still
+  // needed to locate a staged cue inside the retained interval of a shared take.
+  if (!measured || needsOffsets) resolvePlayback(board,clocks,dir,measured ? ()=>{} : issue,flowTakes);
   if (edits.length) {
     // The cut uses source time, while performed moments start at zero on each card.
     const local = {...board,SCENES:board.SCENES.map(s=>{

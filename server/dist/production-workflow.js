@@ -153,6 +153,19 @@ export function authoringGuard(episode, board) {
             files[path.join(episode, 'storyboard', name)] = value;
     return { status, files };
 }
+export function selectedFlowDurations(state) {
+    const durations = new Map();
+    for (const pin of Object.values(state.selectedTakes ?? {})) {
+        const job = state.jobs[pin.requestId];
+        if (job?.tool !== 'google_flow_video' || job.planId !== pin.planId || pin.shotIds.length !== 1)
+            continue;
+        const duration = job.result?.duration;
+        if (!duration || !Number.isFinite(duration) || duration < 0)
+            throw Error('cycle_unknown_time: check the selected Flow clip for ' + pin.shotIds[0]);
+        durations.set(pin.shotIds[0], duration);
+    }
+    return durations;
+}
 function requireTiming(findings) {
     const priority = (f) => Number(f.code === 'pacing_required' || f.code === 'cycle_overrun');
     const errors = findings.filter(f => f.level === 'bad').sort((a, b) => priority(b) - priority(a));

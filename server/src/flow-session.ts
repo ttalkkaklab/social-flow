@@ -6,7 +6,7 @@ import { lock } from 'proper-lockfile';
 import { z } from 'zod';
 import { createRequire } from 'node:module';
 import { previousAttempts } from './video-routing.js';
-import { requireCycleHandoff } from './production-workflow.js';
+import { requireCycleHandoff, selectedFlowDurations } from './production-workflow.js';
 import { prepareFlow, sizeFlowFixture } from './flow-prepare.js';
 import { evaluateSceneCameraReadiness, type SceneCameraReadiness } from './scene-camera-review.js';
 import { episodeCast, localSources, sheetInventory } from './flow-inputs.js';
@@ -226,7 +226,7 @@ function checkStagedImages(card:Shot, board:Board, files:ReturnType<typeof local
 function flowDurations(episode:string,state:State,requests:Map<string,number>) {
   const routing = localSources(episode).optional(path.join(episode,'.work/video-routing/state.json')) as VideoState|undefined;
   const selected = new Map(Object.values(routing?.selectedTakes ?? {}).flatMap(pin=>pin.shotIds.map(id=>[id,pin.requestId] as const)));
-  const durations = new Map<string,number>();
+  const durations = routing ? selectedFlowDurations(routing) : new Map<string,number>();
   for (const job of Object.values(state.jobs)) {
     if (job.episode!==episode || !active(job) && job.phase!=='completed') continue;
     const ids = job.attempt?.shotIds;

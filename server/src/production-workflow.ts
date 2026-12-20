@@ -8,6 +8,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { atomicJson, canonicalPath, replaceBoardFile } from './routing-files.js';
 import { sceneVideoTiming } from './video-routing.js';
+import type { VideoState } from './video-state.js';
 import { checkShotRun } from './shot-composition.js';
 import { sceneDurationFindings } from './video-routing.js';
 import { requireReadyProject } from './project.js';
@@ -160,6 +161,19 @@ export function authoringGuard(episode: string, board: object) {
 }
 
 type CycleFinding = {level:string;code:string;where:string;what:string};
+
+export function selectedFlowDurations(state:VideoState) {
+  const durations = new Map<string,number>();
+  for (const pin of Object.values(state.selectedTakes ?? {})) {
+    const job = state.jobs[pin.requestId];
+    if (job?.tool!=='google_flow_video' || job.planId!==pin.planId || pin.shotIds.length!==1) continue;
+    const duration = (job.result as {duration?:number}|undefined)?.duration;
+    if (!duration || !Number.isFinite(duration) || duration<0)
+      throw Error('cycle_unknown_time: check the selected Flow clip for '+pin.shotIds[0]);
+    durations.set(pin.shotIds[0],duration);
+  }
+  return durations;
+}
 
 function requireTiming(findings:CycleFinding[]) {
   const priority = (f:CycleFinding) => Number(f.code==='pacing_required' || f.code==='cycle_overrun');

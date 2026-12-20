@@ -15,7 +15,7 @@ import cycles from '../../skills/storyboard/references/story-cycles.js';
 import {ROUTES} from '../dist/handlers.js';
 import {manageProject} from '../dist/project.js';
 import {setupProject,synopsisFixture,fictionRead} from './workflow-fixture.mjs';
-import {manageWorkflow,requirePromptHandoff} from '../dist/production-workflow.js';
+import {manageWorkflow,requirePromptHandoff,selectedFlowDurations} from '../dist/production-workflow.js';
 
 const {analysePacing} = pacing;
 const action = (key,text) => ({key,kind:'action',text});
@@ -529,6 +529,21 @@ test('a shared take uses absolute edit ranges while separate Flow calls use the 
   const submitted=cycles.cycleTiming(dir,board,[group],requests);
   assert.equal(submitted.timing[0].editedSeconds,52);
   assert.ok(codes(submitted).includes('cycle_overrun'));
+  const state={jobs:{},selectedTakes:{}};
+  const choose=(id,duration)=>{
+    const requestId=id+'-'+duration,planId='take-'+requestId;
+    state.jobs[requestId]={planId,tool:'google_flow_video',result:{duration}};
+    state.selectedTakes[id]={requestId,planId,shotIds:[id]};
+  };
+  cards.splice(4);
+  cards[2].duration=cards[3].duration=14;
+  const selection=()=>cycles.cycleTiming(dir,board,[cycle('C01',cards.map(c=>c.id))],selectedFlowDurations(state));
+  choose('f0',15);
+  choose('f1',3);
+  assert.equal(selection().timing[0].editedSeconds,46);
+  choose('f1',15);
+  assert.equal(selection().timing[0].editedSeconds,58);
+  assert.ok(codes(selection()).includes('cycle_overrun'));
   delete board.STORY.shotVideoVersion;
   board.STRUCTURE.scenes[0].videoDirection={durationSeconds:8};
   cards.splice(2);
@@ -536,6 +551,22 @@ test('a shared take uses absolute edit ranges while separate Flow calls use the 
   const shared=()=>cycles.cycleTiming(dir,board,[cycle('C01',cards.map(c=>c.id))]);
   assert.equal(shared().timing[0].editedSeconds,8);
   assert.equal(shared().timing[0].rawSeconds,8);
+  const data=build({a:4,b:4},[change('b')]);
+  board.STORY.authoring='story-first';
+  board.STRUCTURE.sequences=[{scenes:[1]}];
+  board.STRUCTURE.scenes[0].pictureBeats=cards.map((c,i)=>{
+    const event=data.beats[i].events[0];
+    c.pictureBeat=event.key;
+    c.visual={action:event.text};
+    c.performance=[{...event,durationSeconds:4}];
+    return {key:event.key,scenarioEvents:[event.key]};
+  });
+  const measurement={source:'edit',scenarioSha256:'test',durationSeconds:8,ends:{a:4,b:8}};
+  for (const cut of [undefined,measurement]) {
+    const report=analysePacing(data,{board,scenarioSha256:'test',measurement:cut});
+    assert.deepEqual(report.findings.filter(f=>f.level==='bad'),[]);
+    assert.equal(report.seconds,8);
+  }
   cards[1].edit.out=9;
   assert.ok(codes(shared()).includes('cycle_unknown_time'));
   cards[1].edit={in:3,out:8};

@@ -157131,6 +157131,8 @@ async function videoStatus(raw) {
       if (checks.some((check3) => check3.mediaSha256 === selected.sha256 && (check3.insertions || check3.deletions || check3.substitutions)))
         throw new Error("scene_dialogue_mismatch: replay the take and correct the observed transcript or select a different take.");
       (state2.selectedTakes ??= {})[takeKey(selected.sceneNo, candidate2.part)] = selected;
+      if (state2.jobs[requestId3]?.tool === "google_flow_video")
+        requireCycleHandoff(episode, board, () => selectedFlowDurations(state2));
     });
     return { selected };
   }
@@ -157733,6 +157735,18 @@ function authoringGuard(episode, board) {
   if (status.tracked || "story-cycles.json" in status.documentHashes)
     for (const [name2, value2] of Object.entries(status.documentHashes)) files3[path32.join(episode, "storyboard", name2)] = value2;
   return { status, files: files3 };
+}
+function selectedFlowDurations(state) {
+  const durations = /* @__PURE__ */ new Map();
+  for (const pin of Object.values(state.selectedTakes ?? {})) {
+    const job = state.jobs[pin.requestId];
+    if (job?.tool !== "google_flow_video" || job.planId !== pin.planId || pin.shotIds.length !== 1) continue;
+    const duration5 = job.result?.duration;
+    if (!duration5 || !Number.isFinite(duration5) || duration5 < 0)
+      throw Error("cycle_unknown_time: check the selected Flow clip for " + pin.shotIds[0]);
+    durations.set(pin.shotIds[0], duration5);
+  }
+  return durations;
 }
 function requireTiming(findings) {
   const priority = (f3) => Number(f3.code === "pacing_required" || f3.code === "cycle_overrun");
@@ -170722,7 +170736,7 @@ function checkStagedImages(card, board, files3, items, input2, aspect3, failures
 function flowDurations(episode, state, requests) {
   const routing = localSources(episode).optional(path39.join(episode, ".work/video-routing/state.json"));
   const selected = new Map(Object.values(routing?.selectedTakes ?? {}).flatMap((pin) => pin.shotIds.map((id5) => [id5, pin.requestId])));
-  const durations = /* @__PURE__ */ new Map();
+  const durations = routing ? selectedFlowDurations(routing) : /* @__PURE__ */ new Map();
   for (const job of Object.values(state.jobs)) {
     if (job.episode !== episode || !active(job) && job.phase !== "completed") continue;
     const ids2 = job.attempt?.shotIds;
