@@ -42,18 +42,26 @@ async function verify(ref) {
   const claude = JSON.parse(run('claude', 'plugin', 'list', '--json')).find(p => p.id === plugin);
   const codex = JSON.parse(run('codex', 'plugin', 'list', '--marketplace', 'social-flow', '--json'))
     .installed.find(p => p.pluginId === plugin);
+  const codexMcp = JSON.parse(run('codex', 'mcp', 'list', '--json')).find(p => p.name === 'social-flow');
+  assert.equal(codexMcp?.enabled, true, 'Codex must register the Social Flow server');
   for (const [host, installed] of Object.entries({ claude, codex })) {
     assert.equal(installed?.enabled, true, host + ' must enable the plugin');
     assert.equal(installed.version, expected, host + ' installed version');
     const root = join(home, '.' + host, 'plugins/cache/social-flow/social-flow', expected);
     if (host === 'claude') assert.equal(realpathSync(installed.installPath), root);
     const bundle = 'server/dist/bundle.js';
+    const server = host === 'claude' ? claude.mcpServers['social-flow'] : codexMcp.transport;
+    assert.equal(server.command, 'node', host + ' MCP command');
+    const expand = value => host === 'claude' ? value.replace('${CLAUDE_PLUGIN_ROOT}', root) : value;
+    const args = server.args.map(expand);
+    const cwd = expand(server.cwd ?? home);
+    assert.deepEqual(args.map(arg => resolve(cwd, arg)), [join(root, bundle)], host + ' MCP path');
     for (const file of [bundle, 'skills/storyboard/SKILL.md']) {
       assert.equal(git('hash-object', join(root, file)), git('rev-parse', ref + ':' + file), host + ' ' + file);
     }
     const client = new Client({ name: 'marketplace-upgrade', version: '1' });
     try {
-      await client.connect(new StdioClientTransport({ command: 'node', args: [join(root, bundle)], cwd: home, env, stderr: 'pipe' }));
+      await client.connect(new StdioClientTransport({ command: server.command, args, cwd, env, stderr: 'pipe' }));
       assert.equal(client.getServerVersion()?.version, expected);
       const result = await client.callTool({ name: 'project_manage', arguments: { action: 'options' } });
       assert.ok(!result.isError);
