@@ -60696,6 +60696,7 @@ var shotDialogueSchema = external_exports.object({
     id: shotIdSchema,
     lines: external_exports.array(external_exports.object({
       id: nonEmpty2.optional().describe("Stable line id to revise; omitted ids are assigned"),
+      scenarioLine: nonEmpty2.nullable().optional().describe("Scenario event key for this line in the picture beat. Omit to keep it when id, speaker and words match. Null removes it."),
       sentenceId: nonEmpty2.optional().describe("Shared original sentence ID for consecutive fragments"),
       spokenSeconds: external_exports.number().finite().positive().optional().describe("Measured or rehearsed delivery of these words, including internal pauses"),
       speaker: nonEmpty2.describe("The character who speaks \u2014 a narrator is a character too"),

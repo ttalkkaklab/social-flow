@@ -385,7 +385,8 @@ export function shotAssignment(board:Board, sceneNo:number, id?:string) {
       .map(({prompt:_words,path:_file,basis:_basis,sha256:_digest,...role}) => role),
     speech:lines.filter(line => line.tts?.trim()).map(line =>
       [line.sentenceId ?? line.id,line.speaker,line.tts,line.delivery,line.voiceoverKind,line.acting,
-        ...(line.spokenSeconds == null ? [] : [line.spokenSeconds])])
+        ...(line.spokenSeconds == null ? [] : [line.spokenSeconds]),
+        ...(line.scenarioLine == null ? [] : [{scenarioLine:line.scenarioLine}])])
   });
 }
 

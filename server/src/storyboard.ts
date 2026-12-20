@@ -3492,6 +3492,7 @@ export const shotDialogueSchema = z.object({
     id: shotIdSchema,
     lines: z.array(z.object({
       id: nonEmpty.optional().describe('Stable line id to revise; omitted ids are assigned'),
+      scenarioLine: nonEmpty.nullable().optional().describe('Scenario event key for this line in the picture beat. Omit to keep it when id, speaker and words match. Null removes it.'),
       sentenceId: nonEmpty.optional().describe('Shared original sentence ID for consecutive fragments'),
       spokenSeconds: z.number().finite().positive().optional().describe('Measured or rehearsed delivery of these words, including internal pauses'),
       speaker: nonEmpty.describe('The character who speaks — a narrator is a character too'),
@@ -3746,6 +3747,15 @@ export function writeShotDialogue(args: z.infer<typeof shotDialogueSchema>): App
         delete updated.audience;
       }
       if (!authored) assignRoles(updated,line);
+      const eventKey = line.scenarioLine;
+      if (eventKey) {
+        updated.scenarioLine = eventKey;
+        const beats = st.scenes.find(scene => scene.no === shots[index].scene)?.pictureBeats;
+        if (!beats?.some(beat => beat.scenarioEvents?.includes(eventKey)))
+          notes.push({level:'warn',where:id,what:`No picture beat in this scene lists ${eventKey} in scenarioEvents. Check the event key before placing the line in an action.`});
+      } else if (eventKey === null || previous?.tts !== line.tts || previous.speaker !== line.speaker) {
+        delete updated.scenarioLine;
+      }
       if (line.sentenceId) Object.assign(updated,{sentenceId:line.sentenceId});
       else if (previous?.tts !== line.tts) delete updated.sentenceId;
       if (line.spokenSeconds) Object.assign(updated,{spokenSeconds:line.spokenSeconds});

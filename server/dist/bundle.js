@@ -139740,7 +139740,8 @@ function shotAssignment(board, sceneNo, id6) {
       line2.delivery,
       line2.voiceoverKind,
       line2.acting,
-      ...line2.spokenSeconds == null ? [] : [line2.spokenSeconds]
+      ...line2.spokenSeconds == null ? [] : [line2.spokenSeconds],
+      ...line2.scenarioLine == null ? [] : [{ scenarioLine: line2.scenarioLine }]
     ])
   });
 }
@@ -166969,6 +166970,7 @@ var shotDialogueSchema = external_exports.object({
     id: shotIdSchema,
     lines: external_exports.array(external_exports.object({
       id: nonEmpty2.optional().describe("Stable line id to revise; omitted ids are assigned"),
+      scenarioLine: nonEmpty2.nullable().optional().describe("Scenario event key for this line in the picture beat. Omit to keep it when id, speaker and words match. Null removes it."),
       sentenceId: nonEmpty2.optional().describe("Shared original sentence ID for consecutive fragments"),
       spokenSeconds: external_exports.number().finite().positive().optional().describe("Measured or rehearsed delivery of these words, including internal pauses"),
       speaker: nonEmpty2.describe("The character who speaks \u2014 a narrator is a character too"),
@@ -167212,6 +167214,15 @@ function writeShotDialogue(args) {
         delete updated.audience;
       }
       if (!authored) assignRoles(updated, line2);
+      const eventKey = line2.scenarioLine;
+      if (eventKey) {
+        updated.scenarioLine = eventKey;
+        const beats = st.scenes.find((scene) => scene.no === shots[index2].scene)?.pictureBeats;
+        if (!beats?.some((beat2) => beat2.scenarioEvents?.includes(eventKey)))
+          notes.push({ level: "warn", where: id6, what: `No picture beat in this scene lists ${eventKey} in scenarioEvents. Check the event key before placing the line in an action.` });
+      } else if (eventKey === null || previous?.tts !== line2.tts || previous.speaker !== line2.speaker) {
+        delete updated.scenarioLine;
+      }
       if (line2.sentenceId) Object.assign(updated, { sentenceId: line2.sentenceId });
       else if (previous?.tts !== line2.tts) delete updated.sentenceId;
       if (line2.spokenSeconds) Object.assign(updated, { spokenSeconds: line2.spokenSeconds });
@@ -187873,6 +187884,7 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
           id: { type: "string", pattern: "^s\\d{4,}$", description: "Stable shot id" },
           lines: { type: "array", description: "Every line in spoken order; [] for a silent shot", items: { type: "object", additionalProperties: false, required: ["speaker", "tts"], properties: {
             id: { type: "string", description: "Stable line id to revise; omit for a new line" },
+            scenarioLine: { type: ["string", "null"], minLength: 1, description: "Event key of the spoken line in pictureBeats[].scenarioEvents. Omit to keep it when id, speaker and words match. Null clears it." },
             sentenceId: { type: "string", description: "Source sentence shared by fragments" },
             spokenSeconds: { type: "number", exclusiveMinimum: 0, description: "Measured or rehearsed delivery including internal pauses" },
             speaker: { type: "string", description: "Character id of the speaker" },

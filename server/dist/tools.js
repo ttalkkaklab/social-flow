@@ -4884,6 +4884,7 @@ Returns: the file written or not, counts, and findings (! violation · warning).
                             id: { type: 'string', pattern: '^s\\d{4,}$', description: 'Stable shot id' },
                             lines: { type: 'array', description: 'Every line in spoken order; [] for a silent shot', items: { type: 'object', additionalProperties: false, required: ['speaker', 'tts'], properties: {
                                         id: { type: 'string', description: 'Stable line id to revise; omit for a new line' },
+                                        scenarioLine: { type: ['string', 'null'], minLength: 1, description: 'Event key of the spoken line in pictureBeats[].scenarioEvents. Omit to keep it when id, speaker and words match. Null clears it.' },
                                         sentenceId: { type: 'string', description: 'Source sentence shared by fragments' },
                                         spokenSeconds: { type: 'number', exclusiveMinimum: 0, description: 'Measured or rehearsed delivery including internal pauses' },
                                         speaker: { type: 'string', description: 'Character id of the speaker' },

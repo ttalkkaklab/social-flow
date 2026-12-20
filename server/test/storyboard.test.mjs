@@ -389,7 +389,8 @@ describe('beat references through public shot edits', () => {
       return read();
     };
     const opening = {speaker:'guard',tts:'Check the time.'};
-    let board = await edit([opening,probe,admitted]);
+    let board = await edit([opening,{...probe,scenarioLine:'ask-for-form'},admitted]);
+    assert.equal(board.SCENES[0].narration[1].scenarioLine,'ask-for-form');
     const inserted = board.SCENES[0].narration[0].id;
     assert.equal(inserted,'s0001-l3');
     assert.deepEqual(board.SCENES[0].performance.map(e=>e.group ?? e.withGroup),[1,2,3,3]);
@@ -400,11 +401,13 @@ describe('beat references through public shot edits', () => {
     assert.deepEqual(board.STORY.beats[1],secondBeat);
     assert.deepEqual(board.SCENES[1].performance,second.performance);
     board = await edit([admitted,{...opening,id:inserted},probe]);
+    assert.equal(board.SCENES[0].narration[2].scenarioLine,'ask-for-form');
     assert.deepEqual(board.STORY.payoff,ref(1,1,admitted.tts));
     assert.equal(board.SCENES[0].performance[3].withGroup,1);
     assert.deepEqual(board.SCENES[0].performance[0].audience,{speaker:'The guard'});
     assert.deepEqual(board.STORY.beats[0].start,{shot:1,event:4});
-    board = await edit([{...opening,id:inserted},probe]);
+    board = await edit([{...opening,id:inserted},{...probe,scenarioLine:null}]);
+    assert.ok(!('scenarioLine' in board.SCENES[0].narration[1]));
     assert.equal(board.SCENES[0].performance.at(-1).withGroup,0);
     assert.equal(board.STORY.beats[0].start.event,0);
     assert.equal(board.STORY.payoff.event,0);
@@ -424,6 +427,12 @@ describe('beat references through public shot edits', () => {
     assert.deepEqual(board.STORY.payoff,ref(1,2,probe.tts));
     assert.equal(board.SCENES[0].performance.at(-1).withGroup,2);
     assert.deepEqual(board.STORY.beats[0].start,{shot:1,event:3});
+    const revised = board.SCENES[0].narration.map(({id,speaker,tts})=>({id,speaker,tts}));
+    const result = writeShotDialogue({path:dir,shots:[{id:first.id,lines:[{...revised[0],scenarioLine:'unknown-key'},revised[1]]}]});
+    assert.ok(result.findings.some(row=>row.level==='warn' && row.what.includes('unknown-key')));
+    assert.equal(read().SCENES[0].narration[0].scenarioLine,'unknown-key');
+    board = await edit([{...revised[0],tts:'Look at the seal.'},revised[1]]);
+    assert.ok(!('scenarioLine' in board.SCENES[0].narration[0]));
   });
 
   it('shot_dialogue carries the actual listener into a new story-first performance and keeps private IDs out of the audience export', async () => {

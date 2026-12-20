@@ -358,7 +358,8 @@ export function shotAssignment(board, sceneNo, id) {
         pictures: card.visual?.guideFrames?.filter(g => g.required || g.cameraAnchor)
             .map(({ prompt: _words, path: _file, basis: _basis, sha256: _digest, ...role }) => role),
         speech: lines.filter(line => line.tts?.trim()).map(line => [line.sentenceId ?? line.id, line.speaker, line.tts, line.delivery, line.voiceoverKind, line.acting,
-            ...(line.spokenSeconds == null ? [] : [line.spokenSeconds])])
+            ...(line.spokenSeconds == null ? [] : [line.spokenSeconds]),
+            ...(line.scenarioLine == null ? [] : [{ scenarioLine: line.scenarioLine }])])
     });
 }
 /** Keep a stale draft readable. A new approval must never revive it. */

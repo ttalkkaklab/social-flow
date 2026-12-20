@@ -2107,6 +2107,7 @@ test('a spoken turn never substitutes for the visible action or the final state'
 });
 
 test('an exact native H3 turn can lead into its own action while the full guide stays ordered',async t=>{
+ const {shotAssignment,staleShotPrompt}=await import('../dist/shot-composition.js');
  const {f,card,make}=await departureStory(t);
  const beat=f.board.STRUCTURE.scenes[0].pictureBeats[2];
  beat.scenarioEvents=['door-response'];
@@ -2142,6 +2143,12 @@ test('an exact native H3 turn can lead into its own action while the full guide 
  beat.scenarioEvents=['door-response'];
  f.save();
  const accepted=await make('right-moment');
+ card.videoPromptBasis=shotAssignment(f.board,1,card.id);
+ assert.equal(staleShotPrompt(f.board,1,card.id),false);
+ last.scenarioLine='other-response';
+ assert.equal(staleShotPrompt(f.board,1,card.id),true);
+ delete last.scenarioLine;
+ assert.equal(staleShotPrompt(f.board,1,card.id),true);
  for(const prompt of [accepted.promptTemplate,accepted.args.prompt]){
    assert.ok(prompt.includes(turn+'\n'+marker));
    assert.equal(prompt.split('He nods sharply.').length,2);
