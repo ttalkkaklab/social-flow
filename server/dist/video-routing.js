@@ -874,6 +874,8 @@ function resolvePlanContext(input, proposal) {
         throw new Error('wan_extend_speech_unsupported: HappyWan extend-video has no voice/audio inputs; use wan_reference for spoken cuts');
     if ((input.tool === 'wan_edit' || (context.selection.engine === 'wan' && input.operation === 'edit')) && (context.speechRoute?.speakers?.length ?? 0) > 0)
         throw new Error('wan_edit_speech_unsupported: episode speech must use wan_reference; wan_edit is for non-speaking V2V edits or standalone use');
+    if ((input.tool === 'wan_img2video' || input.tool === 'wan_text2video' || (context.selection.engine === 'wan' && (input.operation === 'image' || input.operation === 'text'))) && (context.speechRoute?.speakers?.length ?? 0) > 0)
+        throw new Error(`voice_lane_required: HappyWan ${input.tool === 'wan_text2video' || input.operation === 'text' ? 'text' : 'image'}-to-video has no character voice input; select wan_reference (or omit operation) for spoken cuts`);
     const route = context.speechRoute;
     // A scene on the GenAI engine is one scene-mode request (user directive 2026-11-25). It is composed as one LTX MSR render,
     // the prompt the gateway's scene mode compiles to, and handed to the scene adapter at the end of planning.
@@ -1791,11 +1793,14 @@ function bindShotCharacters(plan, context) {
     const directions = [...notes].join('\n');
     const bound = withGuide(!notes.size ? prompt : boundary < 0 ? directions + '\n' + prompt
         : prompt.slice(0, boundary) + '\n' + directions + prompt.slice(boundary));
-    // The Muse receipt must identify the prompt with its final cast and camera directions.
+    // The Muse and Wan receipts must identify the prompt with its final cast, action-lead and continuous-shot directions.
     const muse = plan.musePrepared && bound !== prompt
         ? prepareMuseRequest(plan.tool, { ...plan.args, prompt: bound }, { isEpisode: true, resolveReceipt: resolveEpisodeMuseReceipt(context.episode) })
         : undefined;
-    const finalPrompt = muse?.finalPrompt ?? bound;
+    const wan = plan.wanPrepared && bound !== prompt
+        ? prepareWanRequest(plan.tool, { ...plan.args, prompt: bound }, { isEpisode: true })
+        : undefined;
+    const finalPrompt = muse?.finalPrompt ?? wan?.finalPrompt ?? bound;
     const rendered = labels ? resolveScenePlaceholders(finalPrompt, labels) : finalPrompt;
     const limit = gateway ? genaiScenePromptLimit(String(plan.args.model))
         : plan.tool === 'higgsfield_scene' ? 20000 : videoPromptLimit(plan.tool);
@@ -1803,6 +1808,7 @@ function bindShotCharacters(plan, context) {
         throw new Error('scene_prompt_too_long: shorten the scene directions to leave room for the shot speaker and picture bindings');
     const updated = { ...plan, args: { ...plan.args, prompt: finalPrompt },
         ...(muse && plan.musePrepared ? { musePrepared: { ...plan.musePrepared, finalPrompt, promptSha256: muse.promptSha256 } } : {}),
+        ...(wan && plan.wanPrepared ? { wanPrepared: wan } : {}),
         ...(omissions.length ? { directionWarnings: [...plan.directionWarnings ?? [], ...omissions] } : {}),
         ...(plan.promptTemplate && guide ? { promptTemplate: withGuide(plan.promptTemplate) } : {}),
         ...(notes.size ? { promptHeader: boundary < 0 ? directions : bound.slice(0, bound.indexOf('\n\n')) } : {}),
@@ -2616,6 +2622,8 @@ function buildVideoPlan(input, { context, tool, sceneTool }, persist, fitStep = 
         bound.ratio = '9:16';
     if (['veo', 'gemini-omni', LOCAL_DESKTOP_ENGINE].includes(selection.engine) && bound.aspectRatio === undefined && context.board.FORMAT === 'shorts-9x16')
         bound.aspectRatio = '9:16';
+    if (selection.engine === 'wan' && ['wan_text2video', 'wan_img2video', 'wan_reference'].includes(tool) && bound.aspectRatio === undefined && context.board.FORMAT === 'shorts-9x16')
+        bound.aspectRatio = '9:16';
     const durationPlan = shotVideoTiming(context, tool, bound);
     if (tool === 'seedance_reference' && bound.omniReferenceTaskType === 'edit' && bound.durationSeconds === undefined) {
         bound.durationSeconds = -1;
@@ -3058,6 +3066,52 @@ function buildVideoPlan(input, { context, tool, sceneTool }, persist, fitStep = 
         }) : [],
         ...(typeof args.numFrames === 'number' ? { frames: args.numFrames } : {}),
     });
+    const ownerScene = contextScene(context);
+    const wanStagedCards = context.sceneMembers ?? [context.shot];
+    const wanStagedAction = selection.engine === 'wan' && Boolean(scene?.stagedAction || ownerScene?.videoDirection?.stagedAction ||
+        wanStagedCards.some(card => Boolean(actionPhase(card, ownerScene)) ||
+            (shotComposition().composed(context.board) && ownerScene && shotComposition().phases(ownerScene, card).length > 0)));
+    if (wanStagedAction) {
+        const { castIds: extractCastIds } = load('../../skills/_shared/scene-references.js');
+        const activePrincipals = new Set(wanStagedCards.flatMap(card => {
+            const vis = card.visual;
+            return extractCastIds(vis?.character ?? vis?.characters);
+        }));
+        const exchangesInCall = new Set(wanStagedCards.flatMap(card => {
+            const legacy = actionPhase(card, ownerScene)?.exchange;
+            const v2 = shotComposition().composed(context.board) && ownerScene
+                ? shotComposition().phases(ownerScene, card).map(p => p.exchange)
+                : [];
+            return [...(legacy ? [legacy] : []), ...v2];
+        }));
+        if (activePrincipals.size > 2 || exchangesInCall.size > 1) {
+            advice.push({
+                code: 'wan_multi_attacker_split',
+                detail: `This HappyWan action call stages ${activePrincipals.size} active principals across ${Math.max(1, exchangesInCall.size)} exchange(s). Generating multiple opponents at once on Wan can drop characters or collapse throws; split per active attacker into separate shots/takes and connect them in the edit while preserving front/back depth positions, outfits, already-downed figures, bystanders, screen axis, eyelines and prop state.`,
+            });
+        }
+        if (wanStagedCards.length === 1) {
+            const laterSetup = /(?:\bthen\s+|[.;]\s+)(?:cut (?:back |closer )?to (?:an? |the )?(?:close[- ]?up|insert|wide|reverse|overhead|two[- ]shot)\b|reverse to\b)/i;
+            if (laterSetup.test(String(args.prompt ?? ''))) {
+                advice.push({
+                    code: 'action_cut_within_shot',
+                    detail: `${String(wanStagedCards[0].id)} describes another camera setup inside one Wan shot. Give each camera angle its own storyboard card and its own separate composition reference image.`,
+                });
+            }
+        }
+        if (planTool === 'wan_reference') {
+            advice.push({
+                code: 'wan_reference_untimed_guides',
+                detail: 'HappyWan reference-to-video treats Image 1..N as untimed guides (no pixel-locked first/last frame) and voices native original-language speech via Audio 1..10. Give each camera setup a distinct reference image, stage one clear attack, the empty space left by evasion, the counterattack/throw and grounded landing, and describe diegetic contact sound at the instant of impact.',
+            });
+        }
+        else if (planTool === 'wan_img2video') {
+            advice.push({
+                code: 'wan_first_last_constraints',
+                detail: 'HappyWan image-to-video pixel-locks sourceImagePath (and optional lastImagePath) with 2 frame slots and no separate character-sheet or voice inputs. Paint both active fighters, outfits, front/back positions, downed/bystander figures, axis and props directly into the endpoint frame(s), and keep generateAudio enabled for simultaneous contact sound.',
+            });
+        }
+    }
     const plan = { ...body, id: hash(body), promptGuidance: { ...guidance, advice }, promptSlots: promptSlots.slots, ...(prepared ? { promptProfile } : {}),
         // The author's template keeps the planner's names; `promptSlots` shows the numbers the gateway gives them.
         ...(sceneTool && sceneKeys ? { ...scenePromptTemplate(composed.prompt, promptSlots, openingPrompt('', composed.positions), script),

@@ -107,11 +107,11 @@ Keep generation parts in the production disclosure and link back to the cycle’
 Keep the shot cards in their cycles, with links from the production notes. For legacy calls use the boundaries in
 `STRUCTURE.scenes[].parts` to match shots, takes and final video IDs to the shared text in Prompt.
 `video_status select_take` pins an individual take. For a confirmed edit made
-from multiple H3 originals, store its provenance on the matching
-`SB_DOC.partReviewTakes["3B"]` entry as `finalEdit: {sha256, sources}`.
+from multiple H3 or managed HappyWan originals, store its provenance on the matching
+`SB_DOC.partReviewTakes["3B"]` (or shot-video key such as `"2s0004"`) entry as `finalEdit: {sha256, sources}`.
 `sha256` identifies the displayed edit. Each source records `clip` relative to
-the storyboard directory, `generationId` from the original receipt's `jobId`,
-and its media `sha256`, in order of first use. If an existing pin supplied the
+the storyboard directory, `generationId` from the original gateway receipt's `jobId` or completed Wan job's `providerId`,
+and its media `sha256`, in order of first use (plus optional `requestId`). If an existing pin supplied the
 edit, include its `basedOnPlanId` in `finalEdit`. An explicit user pin supersedes that edit. Clearing the pin restores the approved edit or the automatic final. The export checks the ordered shots, clip hashes and receipts before
 exposing the selected sources to the upscale workflow in `selected-part-videos.json`. The review card displays the selection badge and keeps generation IDs and receipt links in that file.
 

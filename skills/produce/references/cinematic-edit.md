@@ -115,7 +115,7 @@ before binding the interval. A recording or conditioning WAV without that native
 
 ## Assembly and verification
 
-Keep source audio, zoom and media references in `cards.tsv` and `segs.tsv`. `enter` and `exit`
+Keep source audio, zoom and media references in `cards.tsv` and `segs.tsv`. Explicit HappyWan (`engine: "wan"`) generated video cuts forbid post-production zoom/pan (`zoom=none`, no `span=`/`focus=`/`pan=`/`drift=` options and no `zoom` transition — `post_zoom_forbidden`); direct shot closeness and camera moves in the shot itself. `enter` and `exit`
 may be omitted: `verify-build-plan.js` writes `cards.resolved.tsv` and `edit-plan.json` from
 `scenes.js`, including both halves of a dip and each predecessor's handle. If supplied options
 contradict the source plan, assembly stops. Change `scenes.js` deliberately instead of editing

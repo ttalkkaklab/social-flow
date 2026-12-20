@@ -124,23 +124,35 @@ function sceneSpeechRoute(scene, cards, selection, planning = true) {
       throw new Error('wan_extend_speech_unsupported: HappyWan extend-video has no voice/audio inputs; use wan_reference for spoken cuts');
     if (lines.length > 0 && (hasSourceVideo || selection.operation === 'edit'))
       throw new Error('wan_edit_speech_unsupported: episode speech must use wan_reference; wan_edit is for non-speaking V2V edits or standalone use');
+    if (lines.length > 0 && (selection.operation === 'image' || selection.operation === 'text'))
+      throw new Error(`voice_lane_required: HappyWan ${selection.operation}-to-video has no character voice input; select wan_reference (or omit operation) for spoken cuts`);
     if (lines.length > 0 && cards.some(card => card.sound?.audioSource === 'speech'))
       throw new Error('wan_reference keeps its own spoken soundtrack; sound.audioSource speech is not allowed');
-    const first = cards[0];
+    const first = cards[0], last = cards.at(-1);
     const opening = scene.frames?.start || first?.timeline?.images?.find(pin => pin.role === 'start')?.path ||
       first?.visual?.frames?.start || first?.visual?.bg;
+    const ending = scene.frames?.end || last?.timeline?.images?.find(pin => pin.role === 'end')?.path ||
+      last?.visual?.frames?.end || last?.visual?.video?.lastImagePath || last?.visual?.lastImagePath;
     const hasMotionRefs = Boolean(direction.motionReferencePaths?.length || cards.some(card => card.visual?.video?.motionReferencePaths?.length));
-    const references = hasMotionRefs || scene.speakerReferences?.length || lines.length > 0 || cards.some(card =>
+    const explicitRefs = hasMotionRefs || Boolean(scene.speakerReferences?.length) || lines.length > 0 || cards.some(card =>
       card.referenceImage && card.referenceImage !== opening ||
-      card.visual?.guideFrames?.some(frame => (frame.required || frame.cameraAnchor) && frame.path && frame.path !== opening) ||
+      card.visual?.guideFrames?.some(frame => (frame.required || frame.cameraAnchor) && !frame.derived && frame.path &&
+        frame.path !== opening && frame.path !== ending) ||
       card.visual?.frames?.mode === 'reference' || card.visual?.characterInputs?.length ||
       card.visual?.references?.some(ref => ['both','video'].includes(ref.use)) ||
-      card.timeline?.images?.some(pin => ['face','outfit','prop','location'].includes(pin.role)) ||
+      card.timeline?.images?.some(pin => ['face','outfit','prop','location'].includes(pin.role)));
+    const references = explicitRefs || cards.some(card =>
       (scene.shotUnit || direction.stagedAction) && castIds(card.visual?.character ?? card.visual?.characters).length);
+    // Respect explicit operation choices on non-speaking cuts; in a reference-default project,
+    // a silent cut with pinned first+last endpoints and no extra references routes to wan_img2video.
     const operation = hasContinuation || selection.operation === 'extend' ? 'extend'
       : hasSourceVideo || selection.operation === 'edit' ? 'edit'
-      : selection.operation === 'reference' || references ? 'reference'
-      : selection.operation ?? (opening ? 'image' : 'text');
+      : lines.length > 0 ? 'reference'
+      : ending && opening && !explicitRefs && (selection.operation === undefined || selection.operation === 'reference') ? 'image'
+      : selection.operation === 'reference' ? 'reference'
+      : selection.operation !== undefined ? selection.operation
+      : references ? 'reference'
+      : opening ? 'image' : 'text';
     const allSpeakers = [...new Set(lines.map(line => line.speaker).filter(Boolean))];
     return { speakers: allSpeakers, operation, mode: lines.length ? 'reference' : 'picture', external: false };
   }
