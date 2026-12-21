@@ -3754,6 +3754,41 @@ describe('images and the video prompt follow the icon attributes', () => {
     writeFileSync(file,serializeBoard(win));
     assert.ok(!check().findings.some(f=>f.startsWith('guide_binding_conflict ')));
   });
+  it('checks a held prop at a waypoint and compares its face across a cut independently of the viewing side',()=>{
+    const {dir}=pictureBoard();
+    icons(dir);
+    const {file,win}=readBoard(dir);
+    const [a,b]=win.SCENES;
+    for(const shot of [a,b]){
+      shot.visual.locationId='room';
+      shot.referenceImage=shot.id+'.png';
+      writeFileSync(join(dir,shot.referenceImage),png);
+    }
+    const cam={position:[0,-3,1.5],target:[0,0,1.5],lensMm:50};
+    const front={position:[0,-.5,1.3],normal:[0,-1,0],readers:['camera']};
+    const hall={actors:{mina:{height:1.65,position:[0,0,0]}},
+      cameras:{[a.id]:cam,[b.id]:{...cam,position:[0,-3.0000001,1.5]}},
+      focusMarks:{[a.id]:{start:{props:{slip:front}}},
+        [b.id]:{start:{props:{slip:{...front,normal:[0,1,0],readers:['mina']}}}}}};
+    win.SB_DOC.spatialContinuity={version:1,places:{room:hall}};
+    a.visual.guideFrames=['opening','continuity'].map(trigger=>({triggers:[trigger],picture:'Mina holds the slip.',path:a.referenceImage}));
+    const read=()=>{
+      writeFileSync(file,serializeBoard(win));
+      const pictureReads=checkComposition({path:dir}).shots.flatMap(s=>s.pictureChecks.map(c=>({
+        shotId:s.id,basis:s.basis,sha256:c.sha256,slot:c.slot,reviewer:'Host',verdict:'consistent',
+        observation:'The slip rests between two fingertips.',
+        hands:[{actor:'mina',holding:'slip',side:'left',forearmFrom:s.id===a.id?'left':'right',thumb:s.id===a.id?'near':'far'}],
+        propSpans:[{id:'slip',width:c.slot==='guide-2'?.18:.1}]})));
+      return checkComposition({path:dir,pictureReads}).shots;
+    };
+    const first=read();
+    assert.match(first[0].joinChecks.join(),/prop_scale_change slip/);
+    assert.match(first[1].joinChecks.join(),/prop_grip_change slip mina forearmFrom.*prop_grip_change slip mina thumb/);
+    assert.match(first[1].joinChecks.join(),/prop_face_change slip/);
+    hall.cameras[b.id].position=[0,3,1.5];
+    hall.focusMarks[b.id].start.props.slip={...front,readers:['mina']};
+    assert.deepEqual(read()[1].joinChecks,[]);
+  });
   it('checks prop width on returning to the same measured camera and rejects stale measurements',()=>{
     const {dir}=pictureBoard();
     icons(dir);

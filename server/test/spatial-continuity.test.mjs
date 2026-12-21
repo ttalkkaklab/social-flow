@@ -209,6 +209,23 @@ test('a v2 group cannot skip the map or smuggle a reversal after a first mention
   assert.throws(()=>spatial.promptFor(f.plan(),'start',ids),/spatial_unmapped/);
 });
 
+test('an unmarked camera on the axis retains the bank and a hold protects fixed marks',()=>{
+  const centre=card('centre',{...front,position:[-4,0,1.5]});
+  const landing=card('landing');
+  const f=fixture(card('start'),centre,landing);
+  assert.doesNotMatch(f.plan().issues.join(),/spatial_axis_crossed/);
+  landing.shot.location.staging.camera=[{at:0,...reverse}];
+  assert.match(f.plan().issues.join(),/spatial_axis_crossed guest\/host start/);
+  centre.shot.lineNeutral=true;
+  assert.doesNotMatch(f.plan().issues.join(),/spatial_axis_crossed/);
+  const still=fixture(card('held')).plan();
+  const seen=structuredClone(still.frames);
+  seen[1].points.find(p=>p.id==='lamp').x+=.025;
+  seen[1].points.find(p=>p.id==='guest').x+=.025;
+  const drift=spatial.compare(still,seen).filter(f=>f.startsWith('spatial_landmark_drift'));
+  assert.deepEqual(drift,['spatial_landmark_drift middle lamp']);
+});
+
 test('detect unbridged camera banks through an insert and measure focus, pitch and subject scale',()=>{
   const a=card('a'),b=card('b',reverse);
   const f=fixture(a,{id:'detail',visual:{locationId:'aisle'}},b);

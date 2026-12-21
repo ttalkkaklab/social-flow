@@ -541,7 +541,7 @@ props. Render each required move composition with the one-based `shot_image.guid
 ([location assets](references/location-assets.md#sets-for-shared-places-and-their-sheet-panels)),
 and its sheet panels are painted from the set's guides. Each shot image then starts from the
 set's composition guide at the shot's size and angle, with the real place picture as Image 2,
-so block the cast with `location_manage bind` first when their places matter. The fifth saves one English video direction per generated scene with `storyboard_scene`. Inspect its opening image, describe each character's posture at a visible landmark and their emotional change, then plan by `sceneNo`. The planner reads each shot’s framing, action, lines and image roles in order. Bind the scene-length audio file and its beat cues once in videoDirection.audio. See [scene generation](../generate-cut-videos/SKILL.md).
+so block the cast with `location_manage bind` first when their places matter. For the fifth step, read the prompt scope. On a shot-video board, inspect each shot's opening and guides and write its own action and camera instructions with the prompt skill. Keep scene-wide camera moves, picture endpoints and audio bindings off these shots. Use one moment per guide. A second instant needs its own guide. On legacy scene calls only, inspect the scene opening, describe the actors against a landmark and plan by `sceneNo` with `storyboard_scene`. See [scene generation](../generate-cut-videos/SKILL.md).
 Inside an episode a new board starts with `storyboard_sequence`; `storyboard_apply` does not create
 one. The story tools mark it `STORY.authoring:"story-first"`, and every writer then keeps each
 shot's order: story, characters, then lines and icons. `production_workflow` completes

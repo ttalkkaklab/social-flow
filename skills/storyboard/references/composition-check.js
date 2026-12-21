@@ -150,6 +150,24 @@ function inspectPictures(shot, basis, reads) {
   return checks;
 }
 
+function viewAt(shot,slot) {
+  const index=Number(slot.split('-')[1]);
+  const guide=shot.guides[index-1];
+  const phase=slot==='end' || guide?.landing ? 'end' :
+    !guide || guide.cameraAnchor==='start' || guide.triggers?.includes('opening') ? 'start' : 'middle';
+  return shot.spatial?.frames.find(f=>f.phase===phase &&
+    (phase!=='middle' || f.guideFrame===index || f.matchedGuide===index));
+}
+
+// Ignore float noise from the Blender transform, retaining the actual pose,
+// lens, gate and subject mark. History is already scoped to this room.
+function setupKey(cam,...extra) {
+  if (!cam?.position || !cam.lensMm || !(cam.target || cam.rotationQuaternion)) return;
+  return JSON.stringify([cam.position,cam.rotationQuaternion ?? cam.target,
+    cam.rollDeg ?? 0,cam.lensMm,cam.width,cam.height,...extra],
+    (_,value)=>typeof value==='number' ? Math.round(value*1e5)/1e5 : value);
+}
+
 // Compare returns to the same camera, even through intervening inserts.
 // A change in span calls for a check of prop depth and orientation before
 // blaming a resized prop. Never compare unrelated lenses or stale reads.
@@ -157,14 +175,10 @@ function propScale(history,shot,checks) {
   const findings=new Set();
   for (const check of checks) {
     if (!currentRead(check) || !check.propSpans?.length) continue;
-    const index=Number(check.slot.split('-')[1]);
-    const phase=check.slot==='end' || shot.guides[index-1]?.landing ? 'end' : 'start';
-    if (index>1 && phase!=='end') continue;
-    const camera=shot.spatial?.frames.find(f=>f.phase===phase)?.camera;
-    if (!camera?.position || !camera.lensMm || !(camera.target || camera.rotationQuaternion)) continue;
+    const camera=viewAt(shot,check.slot)?.camera;
     for (const span of check.propSpans) {
-      const key=JSON.stringify([shot.spatial.place,camera.position,camera.rotationQuaternion ?? camera.target,
-        camera.rollDeg ?? 0,camera.lensMm,camera.width,camera.height,span.id]);
+      const key=setupKey(camera,span.id);
+      if (!key) continue;
       const prior=history.get(key);
       if (!prior) history.set(key,{width:span.width,id:shot.id});
       else if (Math.max(prior.width,span.width)>1.15*Math.min(prior.width,span.width))
@@ -195,8 +209,7 @@ function returns(history,shot,basis,observations) {
       if (p.kind!=='actor' || !p.visible || p.foreground || p.edge) continue;
       const actual=seen.points.find(a=>a.id===p.id && !a.partial);
       if (!actual) continue;
-      const key=JSON.stringify([shot.spatial.place,cam.position,cam.rotationQuaternion ?? cam.target,
-        cam.rollDeg ?? 0,cam.lensMm,cam.width,cam.height,p.id,p.seat,p.x,p.y,p.depth]);
+      const key=setupKey(cam,p.id,p.seat,p.x,p.y,p.depth);
       const old=history.get(key);
       if (old && old.id!==shot.id && Math.abs(actual.x-old.x)>.04)
         findings.add('actor_return_shift '+p.id+' '+old.id+' '+(actual.x-old.x).toFixed(3));
@@ -209,11 +222,16 @@ function returns(history,shot,basis,observations) {
 // A cut to a face or another room leaves the last observed hold intact.
 // Compare the first sighting after the cut, then carry the final visible
 // state of each prop. A shared grip can establish a change of owner.
-function compareGrips(grips,id,checks,findings) {
+function compareGrips(grips,shot,checks,findings,focus) {
   const sources=[];
   if (!grips) return sources;
+  const id=shot.id;
   for (const picture of checks) {
     if (!currentRead(picture)) continue;
+    const view=viewAt(shot,picture.slot);
+    const setup=setupKey(view?.camera);
+    const guide=view?.guideFrame || view?.matchedGuide;
+    const marks=(guide && focus?.['guide-'+guide] || focus?.[view?.phase] || focus?.start)?.props;
     const held=(picture.observedHands || []).filter(h=>h.holding && h.holding!=='empty');
     for (const edge of picture.departures || []) {
       const source=grips.get(edge.holding);
@@ -227,9 +245,15 @@ function compareGrips(grips,id,checks,findings) {
     for (const prop of new Set(held.map(h=>h.holding))) {
       const hands=held.filter(h=>h.holding===prop);
       const prior=grips.get(prop);
-      grips.set(prop,{hands,id,slot:picture.slot});
+      const normal=marks?.[prop]?.normal;
+      grips.set(prop,{hands,id,slot:picture.slot,setup,normal});
       if (!prior || prior.id===id) continue;
       sources.push({prop,from:prior.id,slot:prior.slot,to:picture.slot});
+      // A reverse changes screen directions but cannot rotate a physical
+      // prop in world space. A hidden turn needs a separate visual check.
+      if (Array.isArray(normal) && Array.isArray(prior.normal) &&
+          normal.reduce((sum,v,i)=>sum+v*prior.normal[i],0)<-.5*Math.hypot(...normal)*Math.hypot(...prior.normal))
+        findings.push('prop_face_change '+prop);
       let shared=false;
       for (const hand of hands) {
         const old=prior.hands.find(h=>h.actor===hand.actor && h.side===hand.side);
@@ -241,6 +265,10 @@ function compareGrips(grips,id,checks,findings) {
           sources.at(-1).offscreen=prior.offscreen;
           findings.push('prop_path_unverified '+prop+' '+prior.offscreen.edge);
           continue;
+        }
+        if (setup && setup===prior.setup) for (const field of ['forearmFrom','thumb']) {
+          if (old[field] && hand[field] && old[field]!==hand[field])
+            findings.push('prop_grip_change '+[prop,hand.actor,field,old[field],hand[field]].join(' '));
         }
         if (!!old.height!==!!hand.height) findings.push('prop_height_unknown '+prop);
         if (old.height && hand.height && old.height!==hand.height)
@@ -340,7 +368,8 @@ function prepare(win, dir, options = {}) {
     const room=rooms.get(place);
     const joinChecks=propScale(room.spans,shot,pictureChecks);
     joinChecks.push(...returns(room.heads,shot,basis,options.observations));
-    const gripSources=compareGrips(room.grips,shot.id,pictureChecks,joinChecks);
+    const marks=win.SB_DOC?.spatialContinuity?.places?.[place]?.focusMarks?.[shot.id];
+    const gripSources=compareGrips(room.grips,shot,pictureChecks,joinChecks,marks);
     if (!selected(shot)) continue;
     const samePlace = !!shot.location && previous?.location === shot.location;
     const reverse = samePlace && reciprocal(previous.direction.view, shot.direction.view);

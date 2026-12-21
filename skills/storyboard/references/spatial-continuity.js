@@ -373,7 +373,9 @@ function sceneState(board) {
         const old=room.banks.get(key);
         if (side && old && old.side!==side && !card.shot?.lineCrossing && !card.shot?.lineNeutral)
           warn('spatial_axis_crossed '+key+' '+old.shotId+' '+phase);
-        if (side!==undefined) room.banks.set(key,{side,shotId:card.id});
+        // Looking down the line has no sign. Only an authored reset clears
+        // the last known side of this exchange.
+        if (side) room.banks.set(key,{side,shotId:card.id});
       }
       if (spec) {
         const angle=card.shot?.angle, pitch=metrics.downDeg;
@@ -586,6 +588,8 @@ function compare(plan,observations) {
           const dx=p.x-anchor.x, dy=p.y-anchor.y;
           const expected=Math.hypot(dx,dy);
           const advance=((actual.x-first.x)*dx+(actual.y-first.y)*dy);
+          if (p.kind==='landmark' && expected<.001 && Math.hypot(actual.x-first.x,actual.y-first.y)>.02)
+            problems.push('spatial_landmark_drift '+label+' '+p.id);
           if (expected>.05 && advance<expected*expected*.25)
             problems.push('spatial_motion_missing '+label+' '+p.id);
         }

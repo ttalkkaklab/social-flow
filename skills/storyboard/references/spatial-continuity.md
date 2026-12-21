@@ -67,7 +67,9 @@ cannot transfer a seat from a different file.
 
 If both camera sources exist, use `shot.location.staging.camera` for production.
 The measured Blender sample at the current frame takes priority over a planned key.
-Use the portable `places[place].cameras` map only when the staging path is absent.
+Reserve `places[place].cameras` for offline planning and audits without a staging path.
+Production image requests require the Blender preview first. A portable camera cannot
+satisfy `blender_previz_required`.
 
 Compare the opening, midpoint, every numbered guide and the end with the shared map.
 For a fixed seat, keep every floor key in `shot.location.staging.actors[].via` on its mark.
@@ -130,6 +132,10 @@ sampled poses. A plan cannot substitute for the Blender preview on a production 
 `spatial_unmapped` means recover the shot's place and camera before judging a group.
 A single head point does not certify a hand insert. Inspect the actual fingertips and grips.
 
+Bind exactly one ID in `momentIds` when present. Split the contact and release across
+guides. In `visibleHands` you can plan either hand with `side:"either"`. A picture read
+needs an observed `left` or `right` and may record body-relative `height` there. If the
+owner or side is unclear, mark the read inconclusive and leave the uncertain hand out.
 Before rendering, set `visibleHands` on the guide. For example
 `{"actor":"guest","side":"left","holding":"slip","state":"intact"}`. Use a distinct ID per
 physical copy. Keep an empty hand explicit. At a transfer name both hands while they share
@@ -352,3 +358,18 @@ grille, graphic or background panel changes without a cause, describe it in
 such change or a lost focus target. Use `inconclusive` if the crop prevents a
 decision. Never copy a projected mark into a missing observation. The checker has
 no pixel classifier or knowledge of changes the reader omits.
+
+## Check the hold and the cut
+
+Inspect `spatial_landmark_drift` when a fixed set mark moves by more than two
+percent of a frame between observed positions. Check the lens and crop against the
+original before blaming an actor. A camera directly on the dialogue line keeps the
+previous bank unless the shot declares a neutral bridge or a crossing.
+
+At each guide including the middle, compare full, face-on prop spans at the same
+camera. A different lens or a partial edge is a poor comparison. `prop_grip_change`
+flags a change of thumb contact or sleeve direction across a cut at the same setup.
+`prop_face_change` flags a turn over 120 degrees between world normals across setups.
+A reverse alone cannot explain it. Locate a turn or regrip in the source action,
+or leave the join unverified. For an intentional turn, capture the side-on paper
+and the change of contact before the cut.
