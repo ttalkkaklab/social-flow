@@ -24,7 +24,9 @@ unset. Lock each observation before revealing the plan. Save the array and pass
 it as `observations` to a fresh `composition_check` on the same board. Report
 any stale basis and repeat the read on changed frames. The page runs locally,
 keeps marks in memory and exports only locked frames. It cannot establish what
-happened between those frames. Keep `pictureReads` for the separate action review.
+happened between those frames. The reader measures edge contrast in a 41 × 41
+pixel square at each interior mark. Compare the same texture, exposure and scale
+between retakes. A flat wall or an area of grain cannot establish the focal plane. Keep `pictureReads` for the separate action review.
 
 For a full board cover every playback shot and incoming cut; report unscheduled cards separately.
 Before generating, check where the camera stands relative to bodies and fixed landmarks, the
@@ -58,7 +60,10 @@ and a head at the start, middle and end. A sliding actor against two stationary 
 does not show a pan. For a dolly, compare foreground displacement with distant set points.
 Check `spatialReview` separately from `review`. The latter only tracks the version of the files.
 
-Only `composition_check.continuityDecision` on the shot reports the joint finding. A camera plan cannot certify pixels. For picture selection check `pictureReview` and the corresponding phases in `spatialReview`.
+Read `selection` for the inspected scope, then check each shot. A conflict
+blocks selection. Without the wardrobe, prop and set comparisons the result
+remains unverified. A reviewed still says nothing about unseen intervals.
+Read `continuityDecision` on the shot for the joint finding. A camera plan cannot certify pixels. For picture selection check `pictureReview` and the corresponding phases in `spatialReview`.
 Reject a visible contradiction even when the moment and hand state match. For a still with no
 footage, report the picture decision and the motion decision separately. Keep unobserved
 movement open. At playback require evidence of the start, action, each waypoint and end.

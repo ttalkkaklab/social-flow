@@ -41,7 +41,8 @@ p{margin:0;font-size:14px}#log{max-height:290px;overflow:auto}#log button{margin
 <label class="flag"><input type="checkbox" id="partial">Partial view</label>
 <label class="flag"><input type="checkbox" id="edgeOn">Thin edge only</label>
 <label>Unexpected change<input id="changed" placeholder="Describe any change"></label>
-<p id="log"></p><p id="report"></p></aside></article>
+<p id="log"></p><p id="report"></p>
+<p id="texture" hidden>Edge contrast uses 41 native pixels around a mark. Compare the same feature at the same scale. Lighting, grain and texture affect the number.</p></aside></article>
 </main>
 <script>
 'use strict';
@@ -94,6 +95,18 @@ function updatePoint(x,y){
   current.marks.set(id,p);
   draw();
 }
+// RMS of the four-neighbour luminance Laplacian, in 8-bit intensity
+// units. Read the unmarked image. Do not interpret this as a lens value.
+function edgeContrast(rgba,width,height){
+  const light=new Float32Array(width*height);
+  for(let i=0;i<light.length;i++)light[i]=.2126*rgba[i*4]+.7152*rgba[i*4+1]+.0722*rgba[i*4+2];
+  let sum=0;
+  for(let y=1;y<height-1;y++)for(let x=1;x<width-1;x++){
+    const i=y*width+x;
+    sum+=(4*light[i]-light[i-1]-light[i+1]-light[i-width]-light[i+width])**2;
+  }
+  return Math.sqrt(sum/((width-2)*(height-2))).toFixed(1);
+}
 function draw(){
   const row=current;
   const image=pictures.get(row.hash);
@@ -108,6 +121,7 @@ function draw(){
   el('status').textContent=rows.filter(r=>r.locked).length+' / '+rows.length+' locked';
   el('log').replaceChildren();
   el('report').textContent='';
+  el('texture').hidden=!row.locked;
   el('empty').hidden=!!image;
   canvas.hidden=!image;
   if(!image){
@@ -116,6 +130,12 @@ function draw(){
   }
   canvas.width=image.width;canvas.height=image.height;
   ctx.drawImage(image,0,0);
+  const contrast=[];
+  if(row.locked)for(const p of row.marks.values()){
+    const x=Math.round(p.x*image.width)-20,y=Math.round(p.y*image.height)-20;
+    if(x<0 || y<0 || x+41>image.width || y+41>image.height)continue;
+    contrast.push(p.id+'   '+edgeContrast(ctx.getImageData(x,y,41,41).data,41,41));
+  }
   const radius=Math.max(image.width,image.height)/120;
   function dot(p,color,r){
     ctx.beginPath();ctx.arc(p.x*image.width,p.y*image.height,r,0,Math.PI*2);
@@ -135,6 +155,7 @@ function draw(){
       const a=row.marks.get(p.id);
       lines.push(p.id+'   '+(a ? Math.round((a.x-p.x)*image.width)+' / '+Math.round((a.y-p.y)*image.height) : 'unmarked'));
     }
+    if(contrast.length)lines.push('','Edge contrast',...contrast);
     el('report').textContent=lines.join('\n');
   }
   el('message').textContent=row.locked?'Mint marks are yours. Gold rings show the plan. A match does not certify continuity.':'Lock only after inspecting this frame. Empty observations report no visible marks.';

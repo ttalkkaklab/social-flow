@@ -3645,6 +3645,17 @@ describe('images and the video prompt follow the icon attributes', () => {
     const carry=checkComposition({...args,pictureReads:[...reads,arrival]}).shots[0].gripSources;
     assert.equal(carry[0].slot,reads[0].slot);
     assert.equal(carry[0].from,a.id);
+    landing.departures=[{actor:'guest',side:'right',holding:'slip',edge:'bottom',cue:'The hand dips below the rail.'}];
+    assert.deepEqual(joinRead(),['prop_path_unverified slip bottom']);
+    landing.departures[0].side='left';
+    assert.equal(audit().selection,'blocked');
+    delete landing.departures;
+    reads[0].details={wardrobe:'changed',prop:'match',set:'hidden'};
+    assert.equal(audit().selection,'blocked');
+    assert.equal(audit().pictureReview,'conflict');
+    assert.equal(checkComposition({path:dir,shotId:a.id,pictureReads:reads}).selection,'blocked');
+    delete reads[0].details;
+    assert.equal(audit().selection,'unverified');
     assert.equal(audit().pictureReview,'consistent');
     assert.notEqual(audit().continuityDecision,'consistent');
     reads[0].verdict='conflict';

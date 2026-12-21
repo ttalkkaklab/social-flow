@@ -838,7 +838,7 @@ const storyboardShotInput = {
                             to: { type: 'string', minLength: 1, description: 'camera.rack-focus: the subject sharp last, in English' },
                             on: { type: 'string', minLength: 1, description: 'camera.rack-focus, camera.speed-ramp or camera.impact-shake cue in English. For a rack use the same words in a moment before the guided arrival.' },
                         } } },
-                size: { type: 'string', description: 'Canonical framing size: mfs=mid-thigh, ms=waist-up. Use arrangement, cutRole and visual.camera.view for other framing choices.' },
+                size: { type: 'string', description: 'Opening size from wide to tight: els, ls, ws, fs, mfs (mid-thigh), ms (waist), mcu, cu, choker, ecu. Use arrangement, cutRole and visual.camera.view for other framing choices.' },
                 arrangement: enumInput(['single', 'two', 'three', 'group'], 'Participant arrangement in the frame'),
                 cutRole: enumInput(['insert', 'reaction', 'cutaway'], 'Editorial function of the shot'),
                 angle: { type: 'string', description: 'Camera angle. Recommended vocabulary is in the directing skill.' },
@@ -5186,6 +5186,14 @@ Returns: the file written or not, counts, and findings (! violation · warning).
                         type: 'object', additionalProperties: false, required: ['shotId', 'slot', 'basis', 'sha256', 'reviewer', 'observation', 'verdict'], properties: {
                             shotId: { type: 'string' }, slot: { type: 'string' }, basis: { type: 'string', pattern: '^[a-f0-9]{64}$' }, sha256: { type: 'string', pattern: '^[a-f0-9]{64}$' },
                             reviewer: { type: 'string' }, observation: { type: 'string', minLength: 12 }, momentId: { type: 'string' }, verdict: { type: 'string', enum: ['consistent', 'conflict', 'inconclusive'] },
+                            details: { type: 'object', additionalProperties: false, required: ['wardrobe', 'prop', 'set'], description: 'Compare visible fastenings, edges, graphics and set details with the incoming picture. Mark hidden details separately.',
+                                properties: Object.fromEntries(['wardrobe', 'prop', 'set'].map(key => [key, { type: 'string', enum: ['match', 'changed', 'hidden'] }])) },
+                            departures: { type: 'array', description: 'Previously seen grips leaving this crop. Record the edge and visible cause. This never proves an unseen transfer.', items: {
+                                    type: 'object', additionalProperties: false, required: ['actor', 'side', 'holding', 'edge', 'cue'], properties: {
+                                        actor: { type: 'string' }, side: { type: 'string', enum: ['left', 'right'] }, holding: { type: 'string' },
+                                        edge: { type: 'string', enum: ['top', 'bottom', 'left', 'right'] }, cue: { type: 'string', minLength: 1 },
+                                    }
+                                } },
                             propSpans: { type: 'array', description: 'Full width divided by original frame width for comparable props facing camera. Omit clipped or foreshortened edges.', items: {
                                     type: 'object', additionalProperties: false, required: ['id', 'width'], properties: { id: { type: 'string' }, width: { type: 'number', exclusiveMinimum: 0, maximum: 1 } },
                                 } },

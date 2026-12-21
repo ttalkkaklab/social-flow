@@ -129,3 +129,12 @@ For each addressee change in a held shot mark the old target, the turn, and the 
 Give the pivot and landing their own moments and a visible cue such as eye travel or a shoulder
 entering. Set the corresponding `look` changes on the shared set. When an actor moves the axis,
 show that move before cutting to singles. Record which actor crossed and where the new line lies.
+
+When the speaker shifts attention within one line, identify the word or gesture
+at the turn. Keep one delivery. Assign the first target at the opening and the
+second with a numbered `look` change. Only split the line if it has two deliveries.
+For simultaneous replies, identify each voice and its addressee independently.
+Distinguish a group address from a change of target. Use an establishing group
+view when a single eyeline would point to two people. After an insert, restore
+the partner with a new `look` on the visible lift. A null target carried into
+the next shot does not recover a previous eyeline.

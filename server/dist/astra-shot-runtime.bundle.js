@@ -60427,6 +60427,18 @@ var compositionCheckSchema = external_exports.object({
     observation: external_exports.string().trim().min(12),
     momentId: nonEmpty2.optional(),
     verdict: external_exports.enum(["consistent", "conflict", "inconclusive"]),
+    details: external_exports.object({
+      wardrobe: external_exports.enum(["match", "changed", "hidden"]),
+      prop: external_exports.enum(["match", "changed", "hidden"]),
+      set: external_exports.enum(["match", "changed", "hidden"])
+    }).strict().optional(),
+    departures: external_exports.array(external_exports.object({
+      actor: nonEmpty2,
+      side: external_exports.enum(["left", "right"]),
+      holding: nonEmpty2,
+      edge: external_exports.enum(["top", "bottom", "left", "right"]),
+      cue: nonEmpty2
+    }).strict()).optional(),
     propSpans: external_exports.array(external_exports.object({ id: nonEmpty2, width: external_exports.number().positive().max(1) }).strict()).optional(),
     hands: external_exports.array(external_exports.object({
       actor: nonEmpty2,

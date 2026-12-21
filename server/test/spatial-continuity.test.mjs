@@ -330,3 +330,19 @@ test('a moving shot contradicts a scene that explicitly locks every camera',()=>
   directionDefaults.cameraPolicy+=' Except for the final track.';
   assert.deepEqual(f.plan().issues,[]);
 });
+
+test('check seated scale, the lens height relative to eyes and both planes of a rack',()=>{
+  const s=card('pair'),f=fixture(s);
+  s.shot.techniques=[{id:'camera.rack-focus'}];
+  s.shot.size='ms';
+  s.shot.angle='eye';
+  s.visual.camera={view:{subjectId:'host'}};
+  const first=f.plan().issues;
+  assert.ok(first.includes('spatial_rack_marks_missing'));
+  assert.ok(first.includes('spatial_size_mismatch ms guest'));
+  assert.ok(first.includes('spatial_size_mismatch ms host'));
+  const c=s.shot.location.staging.camera[0];
+  c.position=[0,-4,2.8];
+  c.target=[0,0,2.18];
+  assert.ok(f.plan().issues.includes('spatial_eye_height eye host'));
+});

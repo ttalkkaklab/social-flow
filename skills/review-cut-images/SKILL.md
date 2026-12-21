@@ -43,3 +43,20 @@ head-to-body or head-to-shoulder proportion mismatches with `character_proportio
 re-review, or `resolve_manual` for uncertain poses). Preserve old media and
 failed reports, and reuse unaffected files. Never spend beyond existing authorization to
 chase a pass. Stop after the review.
+
+## Return to the incoming frame
+
+For each original submit `pictureReads[].details` with `wardrobe`, `prop` and `set`.
+Use `match`, `changed` or `hidden` for each. Compare the same visible span of
+buttons, fastenings and seams. A button outside the new crop proves nothing.
+Compare the paper edges, holes, printed side and silhouette at the same angle.
+Inspect the set on both sides of a window. Use `changed` for an unexplained
+difference, name it in the observation and inspect the retake again. Treat
+`selection:blocked` as a failed image review. A missing check stays unverified.
+Do not use the camera design receipt to accept a picture.
+
+When the last visible grip leaves frame, record `departures` on the new picture
+with the actor, side, held prop, exit edge and cue. For example
+`[{"actor":"host","side":"left","holding":"slip","edge":"bottom","cue":"Both wrists fall below the counter."}]`.
+The same grip at another height then needs a path review. A different owner still
+needs evidence of the transfer. Leave any invisible interval unverified.

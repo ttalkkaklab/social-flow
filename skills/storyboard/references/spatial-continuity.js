@@ -175,6 +175,10 @@ function sceneState(board) {
         !['enter','exit','move','look'].includes(change.kind)) warn('spatial_change_invalid');
     }
     const focusPlan=lookup(spec?.focusMarks,card.id);
+    if (spec && card.shot?.techniques?.some(t=>t.id==='camera.rack-focus') &&
+      (!focusPlan?.start || !focusPlan?.end || focusPlan.start.distanceM===focusPlan.end.distanceM ||
+        !focusPlan.end.ids?.some(id=>!focusPlan.start.ids?.includes(id))))
+      warn('spatial_rack_marks_missing');
     const faces=new Set(Object.values(focusPlan || {}).flatMap(f=>Object.entries(f.props || {})
       .filter(([,mark])=>mark?.normal).map(([id])=>id)));
     for (const {phase,i,sample,camera,guide,guideFrame,matchedGuide} of times) {
@@ -346,11 +350,20 @@ function sceneState(board) {
             inRange(id,distance);
           }
         }
+        const hero=present.find(p=>p.id===main && p.visible);
+        const height=hero?.eyeElevationDeg;
+        if ((angle==='eye' && Math.abs(height)>15) || (angle==='high' && height<3) || (angle==='low' && height>-3))
+          warn('spatial_eye_height '+angle+' '+main);
         for (const p of points.filter(p=>p.visible && p.kind==='actor')) {
-          if (p.id===main && size) {
+          const paired=hero && !p.foreground && !hero.foreground && present.length===2 &&
+            Math.abs(p.depth-hero.depth)<=.08*hero.depth && ['ms','mfs','fs','ws'].includes(size);
+          if ((p.id===main || paired) && size) {
             p.size=size;
-            const limits={ecu:[3.2,Infinity],cu:[1.95,5],mcu:[1.6,3.5],ms:[1.2,2.3],mfs:[.98,1.65],fs:[0,1.1],ls:[0,1.1],ws:[0,1.1]}[size];
-            if (limits && (!p.seat || size==='cu' || size==='ecu') && (p.bodySpan<limits[0] || p.bodySpan>limits[1]))
+            const limits={ecu:[3.2,Infinity],choker:[2.6,6],cu:[1.95,5],mcu:[1.6,3.5],ms:[1.2,2.3],mfs:[.98,1.65],fs:[0,1.1],ls:[0,1.1],ws:[0,1.1],els:[0,1.1]}[size];
+            // The seated root is a virtual standing mark. Allow bent legs,
+            // but still reject grossly incompatible magnification.
+            const allowance=p.seat && !['ecu','choker','cu'].includes(size) ? .35 : 0;
+            if (limits && (p.bodySpan<limits[0]-allowance || p.bodySpan>limits[1]+allowance))
               warn('spatial_size_mismatch '+size+' '+p.id);
           }
           if (!focus && (depth?.mode==='deep' || depth?.focus===p.id || intended===p.id))

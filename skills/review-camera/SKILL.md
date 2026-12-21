@@ -100,7 +100,14 @@ reveal. Compare image direction with the visible plane. Mark timing unverified o
 
 Judge pitch against the action, including the hand plane. A high position looks down and keeps
 depth visible. Overhead looks vertically down. At eye level avoid an angle that hides the contact.
-Read `shot_icons.shots[].optics` as the intended lens, aperture and focus distance.
+Write the lens, aperture and opening focus distance with `shot_icons.shots[].optics`.
+Read them back on `visual.camera` as `lensMm`, `fStop` and `focusDistanceM`.
+That distance describes the opening. Set later planes in the place's `focusMarks`.
+A dolly can keep the same face sharp while changing distance. A rack changes the
+subject of attention and needs distinct optical planes on a mapped shot.
+A camera review marked `ready` authorizes drawing only. After generation check the
+image verdict with `composition_check.selection`. A blocked frame needs repair
+even if the shooting plan is current.
 Check each planned focus mark and prop face against the named readers. If the aperture
 changes, recheck exposure and the visible blur before accepting the plan. Match the lens to the Blender
 sensor and camera. Check the observed blur and subject separation independently. A 50 mm lens
@@ -110,7 +117,7 @@ actual sightline and background before accepting the label.
 
 A planned end guide without bytes is normal before generation. Keep a missing scale-change
 anchor open until the director adds the guide. Require the actual landing for picture review.
-For a rack, set `shot_icons.focus` with `id:"camera.rack-focus"`, `reason`, `from`, `to` and `on`, start
+For a rack, read the entry in `shot.techniques`. Set `shot_icons.shots[].focus` with `id:"camera.rack-focus"`, `reason`, `from`, `to` and `on`, start
 shallow on `from` and mark the receiving moment's `readWindow` in seconds within the shot.
 Quote the English `on` phrase in the earlier moment’s `visible`. Include the English `to`
 phrase in the later `visible`. Bind a separate guide to that moment and set its `readWindow`.

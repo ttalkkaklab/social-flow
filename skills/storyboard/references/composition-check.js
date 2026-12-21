@@ -45,6 +45,8 @@ function inspectPictures(shot, basis, reads) {
     else if (read.basis!==basis || read.sha256!==hash) findings.push('picture_read_stale');
     else {
       if (guide.momentIds?.length && !guide.momentIds.includes(read.momentId)) findings.push('picture_wrong_instant');
+      for (const [key,value] of Object.entries(read.details || {}))
+        if (value==='changed') findings.push('picture_detail_changed '+key);
       for (const expected of guide.visibleHands || []) {
         const hand = read.hands?.find(h=>h.actor===expected.actor && (expected.side==='either' || h.side===expected.side));
         if (!hand) findings.push('picture_hand_missing '+expected.actor+' '+expected.side);
@@ -58,7 +60,8 @@ function inspectPictures(shot, basis, reads) {
       if (read.verdict!=='consistent') findings.push('picture_'+read.verdict);
     }
     checks.push({slot,sha256:hash,momentIds:guide.momentIds,hands:guide.visibleHands,findings,
-      ...(read ? {reviewer:read.reviewer,observation:read.observation,observedHands:read.hands,propSpans:read.propSpans} : {})});
+      ...(read ? {reviewer:read.reviewer,observation:read.observation,observedHands:read.hands,propSpans:read.propSpans,
+        details:read.details,departures:read.departures} : {})});
   }
   return checks;
 }
@@ -102,6 +105,15 @@ function compareGrips(grips,id,checks,findings) {
   for (const picture of checks) {
     if (!currentRead(picture)) continue;
     const held=(picture.observedHands || []).filter(h=>h.holding && h.holding!=='empty');
+    for (const edge of picture.departures || []) {
+      const source=grips.get(edge.holding);
+      if (!source || !source.hands.some(h=>h.actor===edge.actor && h.side===edge.side) ||
+        picture.observedHands?.some(h=>h.actor===edge.actor && h.side===edge.side)) {
+        picture.findings.push('picture_departure_invalid '+edge.holding);
+        continue;
+      }
+      source.offscreen={...edge,shotId:id,slot:picture.slot};
+    }
     for (const prop of new Set(held.map(h=>h.holding))) {
       const hands=held.filter(h=>h.holding===prop);
       const prior=grips.get(prop);
@@ -115,6 +127,11 @@ function compareGrips(grips,id,checks,findings) {
         shared=true;
         if (old.state && hand.state && old.state!==hand.state)
           findings.push('prop_state_change '+prop+' '+old.state+' '+hand.state);
+        if (prior.offscreen?.actor===hand.actor && prior.offscreen.side===hand.side) {
+          sources.at(-1).offscreen=prior.offscreen;
+          findings.push('prop_path_unverified '+prop+' '+prior.offscreen.edge);
+          continue;
+        }
         if (!!old.height!==!!hand.height) findings.push('prop_height_unknown '+prop);
         if (old.height && hand.height && old.height!==hand.height)
           findings.push('prop_height_change '+prop+' '+old.height+' '+hand.height);
@@ -259,12 +276,18 @@ function prepare(win, dir, options = {}) {
     const stillContinuity = continuityDecision==='conflict' ? 'conflict' :
       !joinChecks.length && decision.pictureReview==='consistent' && anchored?.length &&
       observation?.basis===basis && !stillFindings.length ? 'consistent' : 'unverified';
+    const detailCoverage=pictureChecks.length>0 && pictureChecks.every(c=>currentRead(c) && c.details);
+    const selection=stillContinuity==='conflict' ? 'blocked' :
+      stillContinuity==='consistent' && detailCoverage ? 'reviewed' : 'unverified';
     shots.push({...shot, incoming, reverseFromOpening, findings, basis,pictureChecks,...decision,continuityDecision,stillContinuity,joinChecks,gripSources,
+      selection,detailCoverage,
       review: unavailable ? 'unverified' : !prior ? 'not_reviewed' :
         prior.basis === basis ? 'evidence_current' : 'stale'});
   }
   if (options.sceneNo !== undefined && !shots.length) throw new Error('composition_scene_unknown: no matching playback shots');
-  return {version: 1, directory: dir, playbackCount: playback.length, shots,
+  const selection=shots.some(s=>s.selection==='blocked') ? 'blocked' :
+    shots.length && shots.every(s=>s.selection==='reviewed') ? 'reviewed' : 'unverified';
+  return {version: 1, directory: dir, playbackCount: playback.length, shots,selection,
     unscheduled: unscheduledShots.map(s => ({no:s.no, id:s.id})),
     note: 'Signals compare the plan and file bindings. Inspect actual pixels to judge geography, gaze, gesture and occlusion. A matching basis certifies only the evidence version.'};
 }

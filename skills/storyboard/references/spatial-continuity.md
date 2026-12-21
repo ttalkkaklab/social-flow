@@ -219,7 +219,7 @@ the speaker actually addresses someone else. Reserve `self`, `audience` and
 `unidentified` for self-address, direct address and a deliberately undisclosed
 listener. None is a substitute for a named off-screen partner.
 
-A simple XYZ prop mark measures focus distance only. For lettering, replace its
+A simple XYZ prop mark records the projected centre and its distance. Include each visible centre in the observations. For lettering, replace its
 coordinate array with an oriented surface. Here the printed side must face the lens.
 
 ```json
