@@ -1,4 +1,5 @@
-import { readFileSync, statSync } from 'node:fs';
+import { isComposition } from './shot-size.js';
+import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import type { Board, Scene, Shot } from './storyboard.js';
@@ -31,6 +32,7 @@ export interface MomentEvidence {
   visible: string;
   response?: string;
   consequence?: string;
+  cameraSize?: Scale;
   /** Framing from a non-pose guide frame bound to this moment. Pose-only guides never constrain video framing. */
   compositionFraming?: { size?: Scale; subjectId?: string; picture?: string };
   requiresRead: boolean;
@@ -68,6 +70,7 @@ export interface ShotDirectingContext {
 export interface SequenceDirectingContext {
   format: TargetFormat;
   isV2: boolean;
+  videoType?: string;
   sceneNo?: number;
   stagedAction?: boolean;
   actionKind?: string;
@@ -83,6 +86,19 @@ const asScale = (value: unknown): Scale | undefined =>
 const trimText = (value: unknown): string | undefined =>
   typeof value === 'string' && value.trim() ? value.trim() : undefined;
 
+// This is optional context for the director. It never overrides a shot's action phase.
+export function episodeVideoType(storyboardDir?: string): string | undefined {
+  if (!storyboardDir) return;
+  try {
+    const file = join(realpathSync(storyboardDir), '..', '.work', 'model-settings.json');
+    if (realpathSync(file) !== file) return;
+    const stat = statSync(file);
+    if (!stat.isFile() || stat.size > 1024 * 1024) return;
+    const id = JSON.parse(readFileSync(file, 'utf8'))?.config?.videoType?.id;
+    if (typeof id === 'string' && /^[a-z0-9_-]{1,64}$/i.test(id)) return id;
+  } catch { /* A standalone board may have no episode snapshot. */ }
+}
+
 export function normalizeTargetFormat(board: Board): TargetFormat {
   const raw = trimText((board as { FORMAT?: unknown }).FORMAT)?.toLowerCase();
   if (!raw) return 'unknown';
@@ -91,7 +107,7 @@ export function normalizeTargetFormat(board: Board): TargetFormat {
   return 'unknown';
 }
 
-function isPhotographicShot(scene: Scene | undefined, card: Shot): boolean {
+export function isPhotographicShot(scene: Scene | undefined, card: Shot): boolean {
   if (['broll', 'outro'].includes(card.type ?? '')) return false;
   const renderRouting = load('../../skills/storyboard/references/render-routing.js') as {
     suppliedFootage(c: Shot): boolean;
@@ -114,22 +130,6 @@ function inferAuthoringStage(card: Shot, camera: ShotDirectionSnapshot): Authori
   return 'intent_only';
 }
 
-function extractClosingFraming(card: Shot): { size?: Scale; subject?: string } {
-  const marks = card.visual?.guideFrames ?? [];
-  const endGuide = marks.find(g => g.cameraAnchor === 'end' && (g as { referenceUse?: string }).referenceUse !== 'pose');
-  const endSize = asScale(endGuide?.framing?.size);
-  const landingCrop = trimText(card.shot?.landing?.crop);
-  const landingSize = landingCrop
-    ? asScale(landingCrop.toLowerCase().match(/\b(els|ls|ws|fs|mfs|ms|mcu|cu|choker|ecu)\b/)?.[1])
-      ?? (/\bclose[- ]?up\b/i.test(landingCrop) ? 'cu' : undefined)
-    : undefined;
-  const size = endSize ?? landingSize;
-  const subject = trimText(card.shot?.landing?.subject)
-    ?? trimText((endGuide?.imageDirection as { evidence?: string } | undefined)?.evidence)
-    ?? trimText(endGuide?.picture);
-  return { ...(size ? { size } : {}), ...(subject ? { subject } : {}) };
-}
-
 function extractMoments(
   scene: Scene | undefined,
   card: Shot,
@@ -138,14 +138,14 @@ function extractMoments(
 ): MomentEvidence[] {
   const marks = card.visual?.guideFrames ?? [];
   const nonPoseGuideFor = (momentId: string) =>
-    marks.find(g => (g as { referenceUse?: string }).referenceUse !== 'pose' && Array.isArray(g.momentIds) && g.momentIds.includes(momentId));
+    marks.find(g => isComposition(card,g) && Array.isArray(g.momentIds) && g.momentIds.includes(momentId));
 
   if (Array.isArray(card.moments) && card.moments.length) {
     return card.moments.map((m, idx) => {
       const beat = m.beatKey ? beatMap.get(m.beatKey) : undefined;
       const guide = nonPoseGuideFor(m.id)
-        ?? (idx === 0 ? marks.find(g => (g as { referenceUse?: string }).referenceUse !== 'pose' && (g.cameraAnchor === 'start' || (Array.isArray(g.triggers) && g.triggers.includes('opening')))) : undefined)
-        ?? (idx === card.moments!.length - 1 ? marks.find(g => (g as { referenceUse?: string }).referenceUse !== 'pose' && g.cameraAnchor === 'end') : undefined);
+        ?? (idx === 0 ? marks.find(g => isComposition(card,g) && (g.cameraAnchor === 'start' || (Array.isArray(g.triggers) && g.triggers.includes('opening')))) : undefined)
+        ?? (idx === card.moments!.length - 1 ? marks.find(g => isComposition(card,g) && g.cameraAnchor === 'end') : undefined);
       const framingSize = asScale(guide?.framing?.size);
       const subjectId = trimText((guide?.framing as { subjectId?: string } | undefined)?.subjectId);
       return {
@@ -154,6 +154,7 @@ function extractMoments(
         ...(beat?.action?.exchange ? { exchange: beat.action.exchange } : {}),
         ...(beat?.action?.phase ? { phase: beat.action.phase } : {}),
         visible: trimText(m.visible) ?? '',
+        ...(asScale(m.cameraSize) ? {cameraSize: asScale(m.cameraSize)} : {}),
         ...(trimText(m.actionCue?.response) ? { response: trimText(m.actionCue?.response) } : {}),
         ...(trimText(m.actionCue?.consequence) ? { consequence: trimText(m.actionCue?.consequence) } : {}),
         ...(guide && (framingSize || subjectId || guide.picture)
@@ -172,7 +173,7 @@ function extractMoments(
 
   // Legacy single-moment fallback (boards without card.moments[])
   const visible = trimText(card.visual?.action) ?? trimText(card.summary) ?? trimText(card.title) ?? '';
-  const openGuide = marks.find(g => (g as { referenceUse?: string }).referenceUse !== 'pose' && (g.cameraAnchor === 'start' || (Array.isArray(g.triggers) && g.triggers.includes('opening'))));
+  const openGuide = marks.find(g => isComposition(card,g) && (g.cameraAnchor === 'start' || (Array.isArray(g.triggers) && g.triggers.includes('opening'))));
   const framingSize = asScale(openGuide?.framing?.size) ?? asScale(card.shot?.size);
   return [{
     momentId: 'opening',
@@ -242,7 +243,7 @@ function buildShotDirectingContext(
     reviewTiming(c: Shot, s: Scene | undefined, lang?: string): { seconds?: number | null };
   };
   const exchangesMod = load('../../skills/storyboard/references/action-exchanges.js') as {
-    phaseOf(c: Shot, s: Scene | undefined): { exchange?: string; phase?: ActionPhase } | undefined;
+    phaseOf(s: Scene | undefined, c: Shot): { exchange?: string; phase?: ActionPhase } | undefined;
   };
   const language = (board.STORY as { language?: string } | undefined)?.language;
   const beatMap = new Map<string, { action?: { exchange?: string; phase?: ActionPhase } }>();
@@ -250,25 +251,22 @@ function buildShotDirectingContext(
     if (beat?.key) beatMap.set(beat.key, beat as { action?: { exchange?: string; phase?: ActionPhase } });
   }
   const actionKind = trimText(scene?.videoDirection?.actionKind);
-  const stagedAction = scene?.videoDirection?.stagedAction;
-
   const shotId = card.id ?? `shot-${index + 1}`;
   const camera = effectiveShotDirection(scene, card);
-  const legacyPhase = !card.moments?.length ? exchangesMod.phaseOf(card, scene) : undefined;
+  const legacyPhase = !card.moments?.length ? exchangesMod.phaseOf(scene, card) : undefined;
   const moments = extractMoments(scene, card, beatMap, legacyPhase);
   const hasExchange = moments.some(m => Boolean(m.phase || m.exchange));
   const hasInterval = Boolean(
     !hasExchange &&
-    stagedAction &&
     actionKind &&
     ['solo', 'sustained', 'noncontact', 'ensemble'].includes(actionKind),
   );
   const actionEvidence: ActionEvidence = hasExchange ? 'exchange' : hasInterval ? 'interval' : 'unknown';
 
   const marks = card.visual?.guideFrames ?? [];
-  const openGuide = marks.find(g => (g as { referenceUse?: string }).referenceUse !== 'pose' && (g.cameraAnchor === 'start' || (Array.isArray(g.triggers) && g.triggers.includes('opening'))));
+  const openGuide = marks.find(g => isComposition(card,g) && (g.cameraAnchor === 'start' || (Array.isArray(g.triggers) && g.triggers.includes('opening'))));
   const openingSize = asScale(openGuide?.framing?.size) ?? asScale(card.shot?.size) ?? asScale(camera.size);
-  const closing = extractClosingFraming(card);
+  const closing = {size: asScale(camera.closingSize), subject: camera.closingSubject};
   const timing = momentsMod.reviewTiming(card, scene, language);
   const cw = card.shot?.cameraWork as { amplitude?: 'full' | 'micro' } | undefined;
   const holdReason = holdReasonOf(scene, card);
@@ -449,6 +447,7 @@ export function buildBoardDirectingContext(
   return {
     format,
     isV2,
+    videoType: episodeVideoType(options.storyboardDir),
     ...(options.draftScene ? { sceneNo: options.draftScene.sceneNo } : {}),
     cycleGroups,
     shots,

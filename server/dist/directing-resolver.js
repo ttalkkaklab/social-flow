@@ -1,4 +1,4 @@
-import { depthIntentFindings, directingFromIntent, emotionShiftAdvice, insertDetailAdvice, sizeIntentFindings, } from './shot-size.js';
+import { depthIntentFindings, directingFromIntent, physicalOpening, physicalInterval, scaleContrast, emotionShiftAdvice, insertDetailAdvice, sizeIntentFindings, } from './shot-size.js';
 import { CYCLE_TURN_STEPS, } from './directing-context.js';
 import { sameCameraSetup, sameIntentMeaning, scaleBand, scaleRank, similarCameraSetup, validIntentMeaning, } from './viewer-intent.js';
 const WIDE_SCALES = new Set(['els', 'ls', 'ws', 'fs', 'mfs']);
@@ -7,22 +7,35 @@ const TIGHT_SCALES = new Set(['cu', 'choker', 'ecu']);
 const FACIAL_READABLE_SCALES = new Set(['mcu', 'cu', 'choker', 'ecu']);
 const HORIZONTAL_PAN_TECHNIQUES = new Set(['camera.pan-left', 'camera.pan-right', 'camera.whip-pan']);
 const BODY_CONSEQUENCE_RE = /무릎|쓰러|넘어|밀려|날아|구르|바닥|벽에|균형|휘청|미끄러|주저앉|\b(kneels?|drops?\s+to|falls?|staggers?|skids?|flies?\s+back|slams?\s+into|loses?\s+balance|hits?\s+the\s+(?:floor|ground|wall)|crashes?)\b/i;
-const FACIAL_RESPONSE_RE = /표정|눈빛|눈동자|눈물|얼굴|공포|경악|충격|질려|올려다보|미소|입술|굳는다|떨린다|\b(face|expression|eyes?|gaze|tears?|lips?|terrified|horror|shock\w*|looks?\s+up|wide[- ]eyed|flinches?|grimaces?)\b/i;
+const FACIAL_RESPONSE_RE = /표정|눈빛|눈동자|눈물|얼굴|공포|경악|충격|질려|올려다보|미소|활짝 웃|입술|굳는다|떨린다|\b(face|expression|eyes?|gaze|tears?|lips?|smil(?:es?|ed|ing)|grin(?:s|ned|ning)?|terrified|horror|shock\w*|looks?\s+up|wide[- ]eyed|flinches?|grimaces?)\b/i;
 const DETAIL_CUE_RE = /팔찌|손목|반지|목걸이|쪽지|메모|편지|열쇠|초침|방아쇠|칼날|휴대폰\s*화면|\b(bracelets?|wrists?|rings?|necklaces?|notes?|letters?|keys?|triggers?|blades?|second\s*hand|phone\s*screen)\b/i;
-const SCALE_CONTRAST_RE = /거대|괴수|거인|절벽|초고층|발밑|수백\s*미터|까마득|\b(giant|coloss\w*|kaiju|titan|towering|cliff|skyscraper|abyss|dwarfed|hundreds?\s+of\s+meters?)\b/i;
+const FOOTWORK_RE = /발차기|디딤발|발뒤꿈치|발끝|발을\s*(?:딛|구르)|\b(?:kicks?|kicking|footwork|boots?|heels?|feet|toes?|planted foot|supporting foot)\b/i;
 const WITHHELD_GEOGRAPHY_RE = /어둠|암흑|숨어|잠입|은신|화면\s*밖|손전등|안개|\b(darkness|hidden|stealth|infiltrat\w*|off[- ]screen|flashlight|unseen|ambush)\b/i;
 const STATIC_CAMERA_RE = /^(?:camera\.static|static|fixed|locked(?:[- ]off)?|hold)$/i;
 const isStatic = (technique) => !technique || STATIC_CAMERA_RE.test(technique.trim());
 function classifyMomentNeeds(shot, m) {
     const text = [m.visible, m.response, m.consequence].filter(Boolean).join(' ');
     const needs = new Set();
-    if (m.phase === 'start') {
-        needs.add('spatial_relation');
-    }
-    else if (m.phase === 'change') {
-        needs.add('contact');
-        if (shot.actionKind !== 'solo')
+    if (shot.cutRole === 'insert')
+        return ['detail'];
+    const physical = shot.actionKind !== 'stillness' && !shot.cutRole;
+    const interval = !m.phase && physicalInterval(shot.actionKind, m.visible);
+    const exchange = m.phase === 'start' || m.phase === 'change' || interval;
+    if (physical && shot.actionEvidence !== 'unknown' && FOOTWORK_RE.test(text))
+        needs.add('footwork');
+    if (physical && exchange) {
+        if (shot.actionKind === 'solo')
+            needs.add('support');
+        else
             needs.add('spatial_relation');
+        if (m.phase === 'change' || interval) {
+            if (shot.actionKind === 'noncontact')
+                needs.add('clearance');
+            else if (shot.actionKind === 'sustained')
+                needs.add('sustained_action');
+            else if (!['solo', 'ensemble'].includes(shot.actionKind ?? ''))
+                needs.add('contact');
+        }
     }
     else if (m.phase === 'reaction') {
         const hasBody = BODY_CONSEQUENCE_RE.test(text);
@@ -41,9 +54,9 @@ function classifyMomentNeeds(shot, m) {
         if (BODY_CONSEQUENCE_RE.test(text) && shot.actionEvidence !== 'unknown')
             needs.add('body_consequence');
     }
-    if (shot.cutRole === 'insert' || DETAIL_CUE_RE.test(text))
+    if (DETAIL_CUE_RE.test(text))
         needs.add('detail');
-    if (SCALE_CONTRAST_RE.test(text))
+    if (scaleContrast.test(text))
         needs.add('scale_reference');
     return [...needs];
 }
@@ -51,33 +64,46 @@ function effectiveScaleAtMoment(shot, m, idx, total) {
     if (m.compositionFraming?.size)
         return m.compositionFraming.size;
     if (idx === 0)
-        return shot.openingSize;
+        return shot.openingSize ?? m.cameraSize;
     if (idx === total - 1 && shot.closingSize)
         return shot.closingSize;
+    if (m.cameraSize)
+        return m.cameraSize;
     if (isStatic(shot.camera.cameraTechnique))
         return shot.openingSize;
     return undefined;
 }
 function evaluateMoment(shot, m, idx, total) {
     const needs = classifyMomentNeeds(shot, m);
+    if (!needs.length && !m.requiresRead)
+        return { momentId: m.momentId, needs, status: 'unknown' };
     if (!needs.length)
-        return { momentId: m.momentId, needs, status: 'unknown' };
+        needs.push('visible_cue');
     const scale = effectiveScaleAtMoment(shot, m, idx, total);
-    if (!scale)
-        return { momentId: m.momentId, needs, status: 'unknown' };
+    if (!scale) {
+        const decisive = m.requiresRead || m.phase === 'change' || needs.includes('footwork') ||
+            (!m.phase && physicalInterval(shot.actionKind, m.visible));
+        return { momentId: m.momentId, needs, status: 'unknown',
+            ...(decisive ? { note: `${m.momentId} needs ${needs.join('/')} during the move. Set cameraSize on this moment or bind a composition guide with framing.size. Neither a pose nor a later landing establishes this frame.` } : {}) };
+    }
     const notes = [];
-    const wantsPhysical = needs.includes('spatial_relation') || needs.includes('body_consequence');
+    const wantsPhysical = needs.includes('spatial_relation') || needs.includes('body_consequence') || needs.includes('support');
     const wantsFace = needs.includes('facial_response');
     const wantsScale = needs.includes('scale_reference');
-    // Tight framing on a spatial/body beat hides stance, separation, or landing unless this is an explicit detail insert.
-    if (wantsPhysical && shot.cutRole !== 'insert' && TIGHT_SCALES.has(scale)) {
-        notes.push(`${m.momentId} needs ${needs.filter(n => n === 'spatial_relation' || n === 'body_consequence').join('/')} but is framed tightly (${scale}).`);
+    if (needs.includes('footwork') && !['els', 'ls', 'ws', 'fs'].includes(scale)) {
+        notes.push(`${m.momentId} requires footwork but ${scale} crops the feet. Frame the support and travel or isolate the detail in an insert.`);
+    }
+    else if (wantsPhysical && (TIGHT_SCALES.has(scale) || scale === 'mcu')) {
+        notes.push(`${m.momentId} needs ${needs.join('/')} but is framed tightly (${scale}).`);
+    }
+    if (needs.includes('detail') && WIDE_SCALES.has(scale) && shot.cutRole === 'insert') {
+        notes.push(`${m.momentId} is a detail insert in ${scale}. Verify the detail fills enough of the frame.`);
     }
     // Facial response at the end of a shot or on a static wide shot needs a tight framing or landing.
     if (wantsFace && WIDE_SCALES.has(scale)) {
         const laterTightLanding = idx < total - 1 && Boolean(shot.closingSize && FACIAL_READABLE_SCALES.has(shot.closingSize));
-        if (!laterTightLanding && (isStatic(shot.camera.cameraTechnique) || idx === total - 1)) {
-            notes.push(`${m.momentId} needs facial_response but remains wide (${scale}) without a tight landing.`);
+        if (m.requiresRead || (!laterTightLanding && (isStatic(shot.camera.cameraTechnique) || idx === total - 1))) {
+            notes.push(`${m.momentId} needs facial_response but is wide (${scale}) when the expression must read.`);
         }
     }
     if (wantsScale && TIGHT_SCALES.has(scale)) {
@@ -88,41 +114,72 @@ function evaluateMoment(shot, m, idx, total) {
     }
     return { momentId: m.momentId, needs, status: 'supported' };
 }
-function resolveOpeningHint(shot) {
-    const first = shot.moments[0];
-    const opensOnPhysicalExchange = Boolean(shot.cutRole !== 'reaction' &&
-        shot.cutRole !== 'insert' &&
-        (first?.phase === 'start' || first?.phase === 'change'));
-    const emotionHint = directingFromIntent(shot.card.shot, first?.visible ?? '');
-    if (!opensOnPhysicalExchange)
-        return emotionHint;
-    const isSolo = shot.actionKind === 'solo';
-    const targetSize = SCALE_CONTRAST_RE.test(first?.visible ?? '') ? 'ws' : 'fs';
-    const angleHint = emotionHint?.angleHint ?? 'eye or slight low angle preserving stance and line of travel';
-    const moveHint = isSolo
-        ? 'track or hold cleanly so balance and travel remain legible'
-        : 'steady track or hold keeping both subjects, separation and ground contact legible';
-    const depthHint = 'deep focus keeping active bodies and spatial landmarks legible';
-    const why = isSolo
-        ? 'Keep full body, balance and spatial path legible before tightening onto a reaction.'
-        : 'Keep both participants, separation and physical cause legible before tightening onto a reaction.';
-    return { size: targetSize, angleHint, moveHint, depthHint, why };
+const FACE_CUE = /표정|눈빛|눈동자|눈물|얼굴|입술|미소|살짝 웃|눈가|볼이|시선|\b(?:faces?|expressions?|eyes?|gaze|tears?|lips?|smil\w*|blush\w*|cheeks?)\b/i;
+const SCENERY = /벽면|벽돌|뒷벽|배경|커튼|바닥|천장|풍경|(?:^|\s)벽(?:이|에|을|$)|\b(?:walls?|bricks?|curtains?|ceiling|floor|scenery|background|backdrop)\b/i;
+const HIDDEN = /보이지 않|화면 밖|숨겨|\b(?:hidden|unseen|off[- ]screen|out of frame|without|never|not)\b/i;
+// Restrict travel conflicts to affirmative camera instructions. An actor can move in a held shot.
+function commandsTravel(reason) {
+    return reason.split(/[.!?;\n]|\bthen\s+/i).some(sentence => {
+        const command = sentence.split(/\b(?:instead of|rather than|without|would|could|might)\b/i)[0].trim();
+        if (/않|대신|말고|없이|금지/.test(command))
+            return false;
+        return /^(?:(?:the )?camera\s+)?(?:(?:slowly|gently|quickly|gradually|small|slight|slow|gentle)\s+)?(?:doll(?:y|ies)\s+(?:from|toward|in|out|back|forward)|(?:pulls?|ease)\s+back|push(?:es)?\s+in|pans?\s+(?:left|right|to)|tilts?\s+(?:up|down)|zooms?\s+(?:in|out))\b/i.test(command)
+            || /^(?:카메라(?:는|가|를)?\s*)?(?:돌리\s*(?:인|아웃)|줌\s*(?:인|아웃)|(?:왼쪽|오른쪽)으로\s*팬)/.test(command);
+    });
+}
+// The opening subject cannot span head to toe inside a thigh-up crop. Do not
+// interpret background extras, sound cues or a later reveal as the opening subject.
+function fullHeightFocus(target) {
+    const opening = target.split(/\b(?:then|later|eventually|at the end|before revealing)\b|이후|나중에/i)[0];
+    if (HIDDEN.test(opening) || /배경|뒤쪽|소리|\b(?:background|behind|distant|sound|footsteps|audible)\b/i.test(opening))
+        return false;
+    return /\b(?:head[- ]to[- ]toe|full[- ](?:body|length)|(?:head|eyes?|face|hair)\s+(?:down\s+)?to\s+(?:(?:his|her|their|the)\s+)?(?:shoes|toes?|feet|boots|heels))\b|(?:머리|눈|얼굴)부터\s*(?:발끝|구두|신발|부츠)까지/i.test(opening);
+}
+function alignmentFindings(shot, physical) {
+    const findings = [];
+    const flag = (code, message) => findings.push({ code, level: 'warn', scope: 'shot', shotId: shot.shotId, consequential: true, message });
+    const camera = shot.camera;
+    const cue = [shot.info, shot.moments[0]?.visible].filter(Boolean).join(' ');
+    const focus = camera.focusTarget ?? '';
+    const face = !physical && shot.cutRole !== 'insert' && FACE_CUE.test(cue) && !HIDDEN.test(cue);
+    if (face && (['overhead', 'ground'].includes(camera.angle) || camera.viewMode === 'rear')) {
+        flag('shot_angle_intent', 'Check the sightline to the expression from this angle or rear view. Explain which facial cue remains visible.');
+    }
+    if (camera.depthMode === 'shallow' && !camera.rackFocus && (face || physical) &&
+        SCENERY.test(focus) && !FACE_CUE.test(focus) && !HIDDEN.test(focus) &&
+        !/인물|사람|선수|손|몸|실루엣|\b(?:people|person|actor|figure|fighter|body|hand|silhouette|reflection)\b/i.test(focus)) {
+        flag('shot_focus_intent', 'Check whether focus on "' + focus + '" leaves the ' +
+            (physical ? 'physical change' : 'expression') + ' readable at the intended instant.');
+    }
+    if (shot.openingSize && !['els', 'ls', 'ws', 'fs'].includes(shot.openingSize) &&
+        shot.cutRole !== 'insert' && fullHeightFocus(focus.split(' | ')[0])) {
+        flag('shot_depth_crop', 'The first sharp subject extends to the feet outside the ' + shot.openingSize +
+            ' opening. Align the focus description with the crop or state which other subject or later frame shows the feet.');
+    }
+    if (isStatic(camera.cameraTechnique) && shot.holdReason && commandsTravel(shot.holdReason)) {
+        flag('shot_static_travel', 'The hold reason directs camera travel. State the actual move or explain the fixed frame without commanding travel.');
+    }
+    return findings;
 }
 function evaluateShot(ctx, shot) {
     const findings = [];
-    const opening = resolveOpeningHint(shot);
+    const first = shot.moments[0];
+    const physical = physicalOpening(shot.card.shot, first?.visible ?? '', first?.phase, shot.actionKind);
+    const opening = physical ?? directingFromIntent(shot.card.shot, first?.visible);
+    const basis = {
+        priority: physical ? 'physical' : shot.cutRole === 'insert' ? 'detail' : 'viewer',
+        videoType: ctx.videoType, feel: shot.feel, info: shot.info, openingCue: first?.visible,
+        actionKind: shot.actionKind, phase: first?.phase,
+    };
     const landing = shot.closingSize || shot.closingSubject
         ? { ...(shot.closingSubject ? { subject: shot.closingSubject } : {}), ...(shot.closingSize ? { size: shot.closingSize } : {}) }
         : undefined;
     // Defer guidance during intent_only stage so two-step viewer-intent authoring is never disrupted.
     if (!shot.photographic || shot.stage === 'intent_only') {
-        return { ...(opening ? { opening } : {}), moments: [], ...(landing ? { landing } : {}), findings };
+        return { ...(shot.photographic ? { basis } : {}), ...(opening ? { opening } : {}), moments: [], ...(landing ? { landing } : {}), findings };
     }
     const moments = shot.moments.map((m, i) => evaluateMoment(shot, m, i, shot.moments.length));
-    // Run existing sizeAdvice only when the shot does NOT open on a physical start/change exchange
-    // (where wide/full framing is required even under anger/fear/tension feel).
-    const firstPhase = shot.moments[0]?.phase;
-    const physicalOpening = shot.cutRole !== 'reaction' && shot.cutRole !== 'insert' && (firstPhase === 'start' || firstPhase === 'change');
+    findings.push(...alignmentFindings(shot, !!physical));
     if (shot.feel && shot.info) {
         if (shot.cutRole === 'insert' && shot.openingSize && TIGHT_SCALES.has(shot.openingSize)) {
             if (!shot.why) {
@@ -135,7 +192,7 @@ function evaluateShot(ctx, shot) {
                 });
             }
         }
-        else if (!physicalOpening) {
+        else if (!physical) {
             for (const item of sizeIntentFindings(shot.card)) {
                 findings.push({
                     code: 'shot_size_intent',
@@ -154,10 +211,10 @@ function evaluateShot(ctx, shot) {
                 scope: 'shot',
                 shotId: shot.shotId,
                 consequential: true,
-                message: `Action ${firstPhase} opens tightly (${shot.openingSize}); confirm spatial relation and contact remain legible or open wider (${opening?.size ?? 'fs'}).`,
+                message: `Action ${first?.phase ?? 'interval'} opens tightly (${shot.openingSize}); confirm the decisive change remains legible or open wider (${opening?.size ?? 'fs'}).`,
             });
         }
-        for (const item of depthIntentFindings(shot.card, shot.moments[0]?.visible ?? '')) {
+        for (const item of depthIntentFindings(shot.card, first?.visible ?? '', opening)) {
             findings.push({
                 code: 'shot_depth_intent',
                 level: 'warn',
@@ -174,8 +231,19 @@ function evaluateShot(ctx, shot) {
             findings.push({ code: 'insert_cut_review', level: 'warn', scope: 'shot', shotId: shot.shotId, message });
         }
     }
+    for (const [idx, m] of shot.moments.entries()) {
+        if (!m.cameraSize)
+            continue;
+        const expected = [m.compositionFraming?.size, idx === 0 ? shot.openingSize : undefined,
+            idx === shot.moments.length - 1 && idx > 0 ? shot.closingSize : undefined];
+        if (expected.some(size => size && scaleRank(size) !== scaleRank(m.cameraSize))) {
+            findings.push({ code: 'moment_framing_mismatch', level: 'warn', scope: 'moment', shotId: shot.shotId,
+                momentId: m.momentId, consequential: true,
+                message: `${m.momentId} cameraSize ${m.cameraSize} disagrees with its opening, landing or composition guide. Reconcile the planned crop.` });
+        }
+    }
     for (const req of moments) {
-        if (req.status === 'conflict' && req.note) {
+        if (req.note) {
             findings.push({
                 code: 'moment_coverage_conflict',
                 level: 'warn',
@@ -202,6 +270,7 @@ function evaluateShot(ctx, shot) {
         });
     }
     return {
+        basis,
         ...(opening ? { opening } : {}),
         moments,
         ...(landing ? { landing } : {}),

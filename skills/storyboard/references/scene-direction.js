@@ -252,6 +252,9 @@
       if (/^shot on$/i.test(term[0]) && /^\s+(?:an? |the )?(?:[\w.-]+ ){0,3}(?:lens|camera|film|video|mm)\b/i.test(prose.slice(term.index+term[0].length))) continue;
       const front = prose.slice(Math.max(0,term.index - 400),term.index);
       const lead = front.split(/[.!?;\n]/).at(-1);
+      // The opening viewpoint describes the same subject as the crop just above it.
+      if (/^\s*Opening viewpoint:\s*frontal\s*$/i.test(lead) && /^view of$/i.test(term[0]) &&
+          /^\s+the subject\b/i.test(prose.slice(term.index+term[0].length))) continue;
       if (/\b(?:no|not|never|avoid|without|instead of|rather than)\b[^,;]*$/i.test(lead) ||
           /\b(?:same|this|that|keep the|hold the|stay on the|match the|until the|before the next|for the next)\s*$/i.test(lead)) continue;
       const implicit = /^(?:one|another)$/i.test(term[1]);
@@ -274,6 +277,9 @@
   function separateFramings(prose) {
     const seen = new Map();
     let travel = false;
+    // The ordered performance repeats the framing at each moment. These
+    // markers belong to the same path and must not consume its travel cue.
+    prose = prose.replace(/\bKeep the continuous view in (?:(?:extreme long|long|wide|full|medium full|medium) shot|(?:(?:medium|tight|extreme) )?close-up) framing at this instant\./g,'');
     // An adapter may list the opening size below an action or a media label.
     for (const [number,sentence] of prose.split(/[.!?;](?=\s|$)|\n/).entries()) {
       const moving = travelVerb.test(sentence.replace(/\b(?:the|a|his|her|their)\s+(?:tracks?|pan|crane|dolly|orbit|slide|swing|circle|arc|lens|approach)\b/gi,'')) || movesInFrame.test(sentence);
@@ -407,6 +413,10 @@
     let prose = text(words).replace(/"[^"\n]*"|“[^”\n]*”|「[^」\n]*」|『[^』\n]*』|«[^»\n]*»|‘[^\n]*?’(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])'[^\n]*?'(?![\p{L}\p{N}])/gu,' ');
     const edit = /\b(?:cut(?:s|ting)? (?:to|away|back)|(?:jump|hard|match) cut\b|(?:dissolve|fade|switch)(?:s)? to (?:a |the )?(?:shot|view|close[- ]?up|insert|reverse)|(?:take|show|switch to) (?:a |the )?(?:reverse angle|insert shot))\b|(?:^|[.!?;:]\s*|,\s*(?:then\s+)?|\bthen\s+)(?:reverse (?:angle|to)|insert (?:shot|close[- ]?up))\b/gi;
     if (singleShot) {
+      // The compiler appends a cut role to one scale and angle. Keep the
+      // scale in the check so a subsequent unmotivated setup is still visible.
+      prose = prose.replace(/(^|[.!?;\n])(\s*(?:(?:extreme|big|medium|tight)[ -])?(?:close[- ]?up|(?:long|wide|full|medium|medium full) shot)\b[^.!?;\n]{0,220}),\s*(?:insert|reaction) shot(?=\s*(?:[.!?;\n]|$))/gi,
+        (all, boundary, framing) => /\b(?:then|next|another|now|cut|followed by|switch|to an?)\b|→|->/i.test(framing) ? all : boundary + framing);
       // Remove drink servings before counting shots and their abbreviated repeats.
       prose = prose.replace(/\b(?:shots?|one)\s+of\s+(?:an? |the )?(?:hot |cold |iced |strong |double |single )?(?:espresso|coffee|whiske?y|tequila|vodka|rum|liquor|milk|syrup|ginger|juice)\b/gi,'a drink');
       if (timeBreak(prose) || repeatedSubjects(prose) || separateFramings(prose)) return true;

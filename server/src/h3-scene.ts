@@ -651,9 +651,10 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
       const framing = continuous ? shot.framing.replace(', insert shot.', '.') : shot.framing;
       paragraph.push(shotDirectionWords({...shot,framing,action:actions[start]}));
       const current = actionShots[start], next = actionShots[start + 1];
-      if (current.phase === 'start' && next?.phase === 'change' && next.exchange === current.exchange)
+      const contact = !['noncontact','solo','sustained','ensemble','stillness'].includes((owner as Scene | undefined)?.videoDirection?.actionKind ?? '');
+      if (contact && current.phase === 'start' && next?.phase === 'change' && next.exchange === current.exchange)
         paragraph.push('Show the motion up to the last instant before contact, then cut.');
-      if (actionShots[start].phase === 'change')
+      if (contact && current.phase === 'change')
         paragraph.push('Carry the motion forward from contact into the immediate response.');
       const shotSound = mixDirection(shot.sound,musicCues,`Shot ${start + 1} score: `);
       if (shotSound) paragraph.push('Sound: ' + shotSound);

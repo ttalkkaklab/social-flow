@@ -1,3 +1,4 @@
+import {cropScale, isComposition} from './shot-size.js';
 import {intentKey,intentMessage} from './viewer-intent.js';
 import { buildBoardDirectingContext, sceneShotKeys } from './directing-context.js';
 import { resolveSequenceDirecting } from './directing-resolver.js';
@@ -44,6 +45,9 @@ export const shotComposition = () => reference('../../skills/storyboard/referenc
 };
 const id = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/);
 export const momentIdsSchema = z.array(id).length(1);
+const frameSize = z.enum(['els','ls','ws','fs','mfs','ms','mcu','cu','choker','ecu']);
+const frameWords = {els:'extreme long shot',ls:'long shot',ws:'wide shot',fs:'full shot',mfs:'medium full shot',
+  ms:'medium shot',mcu:'medium close-up',cu:'close-up',choker:'tight close-up',ecu:'extreme close-up'};
 
 const pictureWords = z.string().trim().min(1).refine(words=>!nonEnglishOutsideQuotes(words),'Use English picture direction.');
 export const landingSchema = z.object({
@@ -56,6 +60,7 @@ export const observedReadsSchema = z.object({
   mediaSha256:z.string().regex(/^[a-f0-9]{64}$/),
   windows:z.array(z.object({
     momentId:id, start:z.number().finite().nonnegative(), end:z.number().finite().positive(),
+    observedSize:frameSize.optional().describe('Actual crop in the selected clip during this interval. Report drift from the planned camera size.'),
   }).strict().refine(w=>w.end>w.start,'Use a positive interval on the untrimmed source.')).min(1),
 }).strict().describe('Observed readable intervals in seconds on the selected single-shot file, bound to its SHA-256. Recheck after replacing the take.');
 
@@ -111,10 +116,21 @@ export function observedReadIssues(directory:string|undefined, card:Shot, read:R
     if (issue.where===where && issue.code==='moment_read_trim' && windows.some(w=>w.momentId===issue.momentId))
       issue.level='warn';
   }
-  return playbackNotes().lost(card,windows).map(({momentId,start,end})=>({
-    level:'bad',code:'observed_read_trim',where,momentId,
+  const drift:Issue[] = [];
+  for (const {momentId,observedSize} of windows) {
+    if (!observedSize) continue;
+    const moment = card.moments?.find(m=>m.id===momentId);
+    const guide = card.visual?.guideFrames?.find(g=>isComposition(card,g) && g.momentIds?.includes(momentId));
+    const expected = moment?.cameraSize ?? guide?.framing?.size ??
+      (moment===card.moments?.[0] ? card.shot?.size : moment===card.moments?.at(-1) ? cropScale(card.shot?.landing?.crop) : undefined);
+    if (expected && expected!==observedSize && !(['ls','ws'].includes(expected) && ['ls','ws'].includes(observedSize)))
+      drift.push({level:'warn',code:'observed_size_drift',where,momentId,
+        what:`observed_size_drift: ${where}/${momentId} was planned as ${expected} and plays as ${observedSize}. Check the cue and both edited joins before keeping the take.`});
+  }
+  return [...drift,...playbackNotes().lost(card,windows).map(({momentId,start,end})=>({
+    level:'bad' as const,code:'observed_read_trim',where,momentId,
     what:'observed_read_trim: '+where+' needs '+momentId+' from '+start+'s to '+end+'s in the selected clip. Check the cut and the next shot.'
-  }));
+  }))];
 }
 export const momentSchema = z.object({
   id, beatKey:z.string().trim().min(1),
@@ -125,6 +141,7 @@ export const momentSchema = z.object({
   }).strict().optional().describe('For directed action, keep the cause in visible and its response and lasting result here. Omit per-action timestamps; reflect speed in the shot duration.'),
   visible:z.string().trim().min(1).describe('The visible action or physical rebound chain at this beat in English, in the same continuous view (for physical action, write concrete limb, footwork, weapon-rebound and follow-through mechanics connecting straight into the next beat rather than a static frozen pose).'),
   pictureNeed:z.enum(['opening','required','optional','none']),
+  cameraSize:frameSize.optional().describe('Planned crop at this moment in the continuous take, especially during travel when a picture only supplies a pose. Must agree with any composition guide, opening or landing.'),
   caption:z.string().trim().min(1).optional().describe('Short local-language description below this reference, in performance order.'),
   requiresRead:z.boolean().optional().describe('Mark a decisive number, reveal or reaction whose readable interval must survive editing. Supply readWindow with it.'),
   readWindow:z.object({
@@ -167,6 +184,7 @@ type Moment = NonNullable<Shot['moments']>[number];
 
 function performanceText(moment:Moment, layout?:string) {
   const parts = [moment.visible];
+  if (moment.cameraSize) parts.push('Keep the continuous view in ' + frameWords[moment.cameraSize] + ' framing at this instant.');
   if (layout) parts.push(layout);
   for (const cue of [moment.actionCue?.response,moment.actionCue?.consequence])
     if (cue && !parts.includes(cue)) parts.push(cue);

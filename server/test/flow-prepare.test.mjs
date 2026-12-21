@@ -34,6 +34,7 @@ function fixture(t) {
     boundaryBefore:{kind:'scene_start',reason:'Establish the case.'},
     moments:states.map((visible,i)=>({id:'m'+i,beatKey:'case',visible,pictureNeed:i?'none':'opening'})),
     videoDirection:{prompt:'Hold a tight insert. One soft click.'}});
+  Object.assign(shot.shot,{size:'cu',angle:'eye',depth:{mode:'shallow',focus:'latch'}});
   shot.shot.feel='Suspense';
   shot.shot.info='The first small movement gives away the outcome.';
   shot.shot.directedFor=shot.shot.intentKey=intentKey(shot,scene);

@@ -42,6 +42,7 @@ test('14s continuous action shot (start -> change -> body reaction -> facial rea
     visual: {
       guideFrames: [
         { triggers: ['opening'], cameraAnchor: 'start', momentIds: ['m0'], framing: { size: 'fs' }, picture: 'Full stance' },
+        { triggers: ['continuity'], momentIds: ['m1'], framing: { size: 'fs', subjectId:'defender' }, picture:'Spear parry' },
         { triggers: ['result'], cameraAnchor: 'end', momentIds: ['m3'], framing: { size: endSize }, picture: 'Face reaction' },
       ],
     },
@@ -213,4 +214,82 @@ test('cross-scene cycle directing detects similar-size eye-level flatlines, setu
   const stale = [{cycleId:'C01',shotIds:['s0001','s0003']}];
   const result = resolveSequenceDirecting(buildBoardDirectingContext(interrupted, {cycleGroups:stale}));
   assert.equal(result.sequenceFindings.some(f => f.code === 'cross_scene_setup_repeat'), false);
+});
+
+test('physical phases distinguish clearance, support and contact, including legacy picture beats', () => {
+  const scene = {no:1,videoDirection:{stagedAction:false,actionKind:'noncontact'},
+    pictureBeats:[{key:'dodge',action:{exchange:'crossing',phase:'change'}}]};
+  const board = {STORY:{shotVideoVersion:2},STRUCTURE:{scenes:[scene]}};
+  const shot = {id:'s0001',scene:1,shot:{feel:'Fear',info:'Her eyes widen.',size:'mcu',angle:'eye',
+    depth:{mode:'shallow',focus:'back wall'},cameraWork:{technique:'camera.static',reason:'Hold for the dodge.'}},
+    moments:[{id:'evade',beatKey:'dodge',visible:'The boot clears her kick.',requiresRead:true}]};
+  const read = () => resolveSequenceDirecting(buildSequenceDirectingContext(board,scene,[shot])).shots.s0001;
+  assert.equal(read().opening.size,'fs');
+  assert.equal(read().opening.recommendedDepth,'deep');
+  assert.ok(read().moments[0].needs.includes('clearance'));
+  assert.ok(!read().moments[0].needs.includes('contact'));
+  assert.equal(read().moments[0].status,'conflict');
+  delete shot.moments;
+  shot.pictureBeat='dodge';
+  shot.summary='The boot clears her kick.';
+  assert.ok(read().moments[0].needs.includes('clearance'));
+  scene.videoDirection.actionKind='solo';
+  assert.ok(read().moments[0].needs.includes('support'));
+  assert.ok(!read().moments[0].needs.includes('contact'));
+  scene.videoDirection.actionKind='collision';
+  assert.ok(read().moments[0].needs.includes('contact'));
+  delete shot.pictureBeat;
+  scene.videoDirection.actionKind='noncontact';
+  assert.equal(buildSequenceDirectingContext(board,scene,[shot]).shots[0].actionEvidence,'interval');
+});
+
+test('a moving contact needs its own composition, and a later tight landing cannot repair a required earlier reaction', () => {
+  const scene={no:1,pictureBeats:['start','change','reaction'].map(phase=>({key:phase,action:{exchange:'one',phase}}))};
+  const board={STORY:{shotVideoVersion:2},STRUCTURE:{scenes:[scene]}};
+  const card={id:'run',scene:1,shot:{size:'fs',feel:'Alarm',info:'The attacker sees the block.',
+    cameraWork:{technique:'camera.dolly-in'},landing:{subject:'defender',crop:'medium close-up'}},
+    moments:[{id:'a',beatKey:'start',visible:'They approach.'},
+      {id:'b',beatKey:'change',visible:'His boot catches her kick.',referenceUse:'pose',requiresRead:true},
+      {id:'c',beatKey:'reaction',visible:'Her eyes widen.',requiresRead:true},
+      {id:'d',beatKey:'reaction',visible:'She grimaces.'}],
+    visual:{guideFrames:[{momentIds:['b'],triggers:['continuity'],framing:{subjectId:'defender',size:'fs'}},
+      {momentIds:['c'],triggers:['continuity'],framing:{subjectId:'defender',size:'fs'}}]}};
+  const guide=()=>resolveSequenceDirecting(buildSequenceDirectingContext(board,scene,[card])).shots.run;
+  assert.equal(guide().landing.size,'mcu');
+  assert.equal(guide().moments[1].status,'unknown');
+  assert.ok(guide().findings.some(f=>f.momentId==='b' && f.consequential));
+  assert.equal(guide().moments[2].status,'conflict');
+  card.moments[1].referenceUse='composition';
+  assert.equal(guide().moments[1].status,'supported');
+  card.visual.guideFrames[0].framing.size='mfs';
+  assert.equal(guide().moments[1].status,'conflict');
+});
+
+test('an unpictured view still compares the opening crop to its focus, excluding background and later action', () => {
+  const scene={no:1};
+  const card={id:'step',scene:1,shot:{feel:'Pleasant surprise',info:'Two strangers exchange a smile.',size:'mfs',angle:'high',
+    depth:{mode:'deep',planes:['Dancer from her eyes to her shoes','the shoppers behind her']},
+    cameraWork:{technique:'camera.static',reason:'Hold instead of a dolly-in to see the smile.'}}};
+  const problems=()=>resolveSequenceDirecting(buildSequenceDirectingContext({STORY:{shotVideoVersion:2}},scene,[card]))
+    .shots.step.findings.map(f=>f.code);
+  assert.ok(problems().includes('shot_depth_crop'));
+  assert.ok(!problems().includes('shot_angle_intent'));
+  for (const visible of ['The passerby turns and smiles.', 'She returns the grin.', '상대가 미소로 답한다.']) {
+    card.moments=[{id:'reply',beatKey:'turn',visible}];
+    assert.ok(problems().includes('moment_coverage_conflict'),visible);
+  }
+  delete card.moments;
+  for (const focus of ['Her eyes, then reveal her shoes','Her face and a distant background dancer head to toe',
+    'Her eyes with the sound of shoes','Her face without a full-body view']) {
+    card.shot.depth.planes[0]=focus;
+    assert.ok(!problems().includes('shot_depth_crop'),focus);
+  }
+  for (const reason of ['Hold instead of a dolly-in.','Do not pan left.','She pulls back.','줌 인 대신 표정을 기다린다.']) {
+    card.shot.cameraWork.reason=reason;
+    assert.ok(!problems().includes('shot_static_travel'),reason);
+  }
+  for (const reason of ['Dolly from full length to a portrait.','Hold for a beat then pan left.','Small tilt up to the eyes.','Waist up. Pull back.']) {
+    card.shot.cameraWork.reason=reason;
+    assert.ok(problems().includes('shot_static_travel'),reason);
+  }
 });

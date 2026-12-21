@@ -1965,13 +1965,13 @@ async function departureStory(t) {
  const card={id:'s0001',type:'points',scene:1,duration:8,edit:{in:0,out:8},
    narration:words.map((tts,i)=>({id:'line-'+i,tts,speaker:cast[i%2],delivery:'on_screen'})),
    boundaryBefore:{kind:'scene_start',reason:'Watch the departure.'},
-   shot:{size:'ms',angle:'eye',cameraWork:{technique:'camera.static',reason:'Keep both friends visible.'},
+   shot:{size:'ms',angle:'eye',depth:{mode:'shallow',focus:'both friends at the door'},cameraWork:{technique:'camera.static',reason:'Keep both friends visible.'},
      videoDesign:{action:'The friends leave the room.'}},
    referenceImage:'opening.png',visual:{character:cast,video:{openingPositions:scene.videoDirection.openingPositions}},
    moments:poses.slice(0,3).map((visible,i)=>({id:'m'+i,caption:visible,visible,beatKey:'b'+i,pictureNeed:i?'required':'opening'}))};
  const hall={id:'s0002',type:'points',scene:1,duration:3,narration:[],referenceImage:'hall.png',visual:{},
    boundaryBefore:{kind:'editorial_cut',reason:'Return to the empty room after the two friends leave.'},
-   shot:{size:'ms',angle:'eye',cameraWork:{technique:'camera.static',reason:'Stay on the empty hall until the door shuts.'},videoDesign:{action:'The door swings shut.',after:'The door rests against its frame.'}},
+   shot:{size:'ms',angle:'eye',depth:{mode:'shallow',focus:'the door'},cameraWork:{technique:'camera.static',reason:'Stay on the empty hall until the door shuts.'},videoDesign:{action:'The door swings shut.',after:'The door rests against its frame.'}},
    moments:[{id:'empty',beatKey:'b3',pictureNeed:'opening',visible:poses[3]}]};
  delete scene.frames;
  delete scene.videoDirection.referenceContinuity;
@@ -3065,7 +3065,7 @@ test('a v2 run carries every unillustrated state through H3, LTX and Seedance ev
      pictureBeats:steps.map((opening,i)=>({key:'b'+i,opening,summary:opening}))};
    const card={id:'s0001',scene:1,duration:6,narration:[],referenceImage:'opening.png',
      boundaryBefore:{kind:'scene_start',reason:'Watch the traveler.'},
-     shot:{size:'ms',angle:'eye',cameraWork:{technique:'camera.static',reason:'Watch the door.'},
+     shot:{size:'ms',angle:'eye',depth:{mode:'shallow',focus:'the traveler'},cameraWork:{technique:'camera.static',reason:'Watch the door.'},
        videoDesign:{action:'The traveler crosses the hall.'}},visual:{},
      moments:steps.map((visible,i)=>({id:'key'+i,beatKey:'b'+i,pictureNeed:i?'none':'opening',visible}))};
    card.visual.guideFrames=shotComposition().guides(card);
@@ -3112,7 +3112,7 @@ async function ballShot(t,video={operation:'reference',engine:'astra-genai',mode
    pictureBeats:moments.map(({beatKey:key,visible:opening},i)=>({key,summary:key,opening,action:{exchange:'play',phase:['start','change','reaction'][i]}}))};
  const card={id:'s0001',scene:1,duration:1.75,narration:[],moments,referenceImage:'opening.png',
    boundaryBefore:{kind:'scene_start',reason:'Show the line and the entire arc.'},
-   shot:{size:'fs',angle:'eye',cameraWork:{technique:'camera.static',reason:'Keep the line in view.'},
+   shot:{size:'fs',angle:'eye',depth:{mode:'shallow',focus:'the line and ball'},cameraWork:{technique:'camera.static',reason:'Keep the line in view.'},
      videoDesign:{action:'The ball bounces once and settles.'}},visual:{}};
  const pics=card.visual.guideFrames=shotComposition().guides(card);
  for (const [i,row] of pics.entries()) {
@@ -3480,7 +3480,7 @@ test('H3 sends contact pictures and camera anchors by default and preserves expl
    id:'s0001',type:'points',scene:1,duration:8,narration:[],referenceImage:'images/duel-1.png',
    boundaryBefore:{kind:'scene_start',reason:'Keep both exchanges on one uninterrupted 8s arc.'},
    shot:{
-     size:'ws',angle:'eye',feel:'Pressure',info:'Both fighters trade initiative around the pillar.',why:'Keep footwork and blade distance legible.',
+     size:'ws',angle:'eye',depth:{mode:'deep',planes:['fighters','pillar']},feel:'Pressure',info:'Both fighters trade initiative around the pillar.',why:'Keep footwork and blade distance legible.',
      cameraWork:{technique:'camera.arc',cue:'Sparks fly on the first parry.',target:'Both fighters',
        path:'Arc clockwise past the stone pillar as they circle.',end:'Hero crouched low on the left and rival holding by the pillar.'},
      videoDesign:{before:moments[0].visible,action:'Hero and rival trade two continuous sword exchanges around the pillar.',after:moments[5].visible},
@@ -7274,7 +7274,7 @@ test('a Blender pullback carries one, two, then three people into the marked pic
   const scene={no:1,locationId:spec.id,place:'Workshop',time:'Day',event:'Three friends wait.',speakers:[],videoDirection:{fps:24,openingPositions:[]},
     pictureBeats:moments.map(m=>({key:m.beatKey,summary:m.visible,opening:m.visible,setupId:'workshop'}))};
   const card={id:'s0001',scene:1,duration:6,narration:[],type:'points',boundaryBefore:{kind:'scene_start',reason:'Show who is already here.'},
-    moments,referenceImage:'opening.png',visual:{character:cast,camera:{}},shot:{size:'ms',angle:'eye',render:{mode:'generated_video'},
+    moments,referenceImage:'opening.png',visual:{character:cast,camera:{}},shot:{size:'ms',angle:'eye',depth:{mode:'deep',planes:['Maya','friends']},render:{mode:'generated_video'},
       cameraWork:{technique:'camera.dolly-out',cue:'Maya smiles.',target:'Maya',path:'Pull back past Toni.',end:'All three friends stand by the shelf.'},
       videoDesign:{action:'Three friends stay in place as the camera reveals them.'}}};
   card.visual.guideFrames=shotComposition().guides(card).map((g,i)=>({...g,cameraAnchor:['start','via','end'][i],

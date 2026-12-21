@@ -16,17 +16,17 @@ export function reviewedFixture(episode, board, sceneNo) {
     if (packet.status === 'ready') continue;
     const unresolved = new Set(packet.cameraCoverage.unresolvedShotIds);
     const assessments = packet.shots.map(shot => {
-      const conflictCodes = [...new Set((shot.conflicts ?? []).map(c => c.code))];
+      const conflicts = [...new Map((shot.conflicts ?? []).map(c => [[c.code,c.momentId].join('/'), c])).values()];
       return {
         shotIds:[shot.id],
-        observation:'The opening and landing match the fixture action.',
+        observation:'The opening and landing match the fixture action on '+shot.id+'.',
         alternative:'A held shot would keep the opening composition.',
         reason:unresolved.has(shot.id) ? 'Preserve the legacy fixture’s model-directed shot.' : 'Keep the camera coverage specified by this test.',
         ...(unresolved.has(shot.id) && packet.cameraCoverage.allowsModelDiscretion ? {modelDiscretion:true} : {}),
-        ...(conflictCodes.length ? {
-          conflictResolutions: conflictCodes.map(code => ({
-            code,
-            justification: `Preserve synthetic media-routing fixture staging on ${shot.id} (${code}) to test downstream compilation.`,
+        ...(conflicts.length ? {
+          conflictResolutions: conflicts.map(({code,momentId}) => ({
+            code,momentId,
+            justification: `Preserve synthetic media-routing fixture staging on ${shot.id} (${code}/${momentId ?? 'setup'}) to test downstream compilation.`,
           })),
         } : {}),
       };

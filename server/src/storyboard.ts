@@ -313,7 +313,7 @@ export const pictureBeatsSchema = z.array(z.object({
   setupId: nonEmpty.optional().describe('Camera setup for this opening. A cut to a different setup begins a new picture beat.'),
   action: z.object({
     exchange: nonEmpty.describe('Stable key of one cause and effect in this scene: a strike, a throw, a shot at goal'),
-    phase: z.enum(['start','change','reaction']).describe('start: the move begins, nothing touched yet. change: the instant of contact. reaction: its visible result on the one who received it.'),
+    phase: z.enum(['start','change','reaction']).describe('Start with the cue, show the decisive change and its visible reaction. For a collision the change is contact. For noncontact it is closest approach.'),
   }).strict().optional().describe('On a staged action scene, the phase of an exchange this picture shows. Every exchange has one start, one change and at least one reaction, in that order, each on its own beat.'),
   boundaryReasons: z.array(z.enum(['speaker','sentence','setup','visual'])).nonempty().optional(),
   sourceSpeech: sourceSpeechSchema.optional(),
@@ -2553,7 +2553,7 @@ export const compositionPreviewSchema = z.object({
 }).strict();
 
 // Preview and confirmation must hash exactly the same nested direction.
-function shotDirectionPatch(old:Shot|undefined, changes:Record<string,unknown>, moments:Shot['moments'], guides:NonNullable<Shot['visual']>['guideFrames']) {
+function shotDirectionPatch(old:Shot|undefined, changes:Record<string,unknown>, moments:Shot['moments'], guides:NonNullable<Shot['visual']>['guideFrames'], scene?:Scene) {
   const entries = Object.entries(changes).filter(([,value])=>value!==undefined);
   if (!entries.length && !(old?.shot?.feel && (moments || guides))) return {};
   const shot = {...old?.shot} as NonNullable<Shot['shot']>;
@@ -2572,7 +2572,7 @@ function shotDirectionPatch(old:Shot|undefined, changes:Record<string,unknown>, 
     if (conflicts.length) throw new Error('shot_framing_conflict: '+old?.id+' '+conflicts.join('. '));
   }
   if (opening && !view && !changes.size && changes.why !== null && (moments || guides))
-    applyIntentSize(shot,old,opening,frames);
+    applyIntentSize(shot,old,opening,frames,scene,moments);
   return {shot};
 }
 
@@ -2647,7 +2647,7 @@ export function previewShotComposition(input:z.infer<typeof compositionPreviewSc
       c.scene === entry.scene && !!key && shotComposition().keys(c).includes(key));
     if (entry.scene !== input.sceneNo || entry.id && old?.scene !== entry.scene)
       throw new Error('shot_composition_scope: preview the complete ordered shots of one scene');
-    const card = {type:'points', ...old, ...entry, ...shotDirectionPatch(old, {cameraWork,size,feel,info,why,landing},entry.moments,guideFrames),
+    const card = {type:'points', ...old, ...entry, ...shotDirectionPatch(old, {cameraWork,size,feel,info,why,landing},entry.moments,guideFrames,win.STRUCTURE?.scenes.find(s=>s.no===entry.scene)),
       ...shotActionGuidesPatch(old, actionGuides, motionReferencePaths),
       ...(guideFrames ? {visual:{...old?.visual,guideFrames}} : {})} as Shot;
     if (card.videoDirection === undefined) delete card.videoDirection;
@@ -2998,7 +2998,7 @@ export function writeStoryShots(args: z.infer<typeof storyShotSchema>): ApplyRes
     if (id || index >= 0) {
       if (index < 0) throw new Error(`story_shot: no shot with id ${id} on this board`);
       const [old] = shots.splice(index, 1), revised = { ...old, ...story } as Shot;
-      Object.assign(revised,shotDirectionPatch(old,{cameraWork,size,feel,info,why,landing},entry.moments,guideFrames),shotActionGuidesPatch(old,actionGuides,motionReferencePaths));
+      Object.assign(revised,shotDirectionPatch(old,{cameraWork,size,feel,info,why,landing},entry.moments,guideFrames,owner),shotActionGuidesPatch(old,actionGuides,motionReferencePaths));
       if (revised.videoDirection === undefined) delete revised.videoDirection;
       if (story.duration === null) delete revised.duration;
       if (guideFrames) revised.visual = {...old.visual, guideFrames};
@@ -3014,7 +3014,7 @@ export function writeStoryShots(args: z.infer<typeof storyShotSchema>): ApplyRes
       continue;
     }
     const visual = guideFrames ? {guideFrames} : plannedOpening(owner, pictureBeat);
-    const created = { type: 'points', ...story, ...shotDirectionPatch(undefined,{cameraWork,size,feel,info,why,landing},entry.moments,guideFrames), ...shotActionGuidesPatch(undefined,actionGuides,motionReferencePaths), ...(pictureBeat ? {pictureBeat} : {}), ...(visual ? {visual} : {}) } as Shot;
+    const created = { type: 'points', ...story, ...shotDirectionPatch(undefined,{cameraWork,size,feel,info,why,landing},entry.moments,guideFrames,owner), ...shotActionGuidesPatch(undefined,actionGuides,motionReferencePaths), ...(pictureBeat ? {pictureBeat} : {}), ...(visual ? {visual} : {}) } as Shot;
     if (created.videoDirection === undefined) delete created.videoDirection;
     shots.splice(endOf(story.scene), 0, withMomentGuides(created));
   }
@@ -3961,7 +3961,8 @@ export function writeShotIcons(args: z.infer<typeof shotIconsSchema>): ApplyResu
     const opening = (visual.camera as {view?:ShotView})?.view;
     if (size || view || why !== undefined) delete plan.autoSize;
     if (!size && !opening && why !== null && feel === shots[index].shot?.feel && info === shots[index].shot?.info && feel && info)
-      applyIntentSize(plan,shots[index],shots[index].moments?.[0]?.visible,shots[index].visual?.guideFrames);
+      applyIntentSize(plan,shots[index],shots[index].moments?.[0]?.visible,shots[index].visual?.guideFrames,
+        st.scenes.find(scene=>scene.no===shots[index].scene));
     if ((size || view) && typeof plan.size === 'string' && opening) {
       const views = shotViewContract();
       const conflicts = views.framingConflicts(plan.size,opening,'',views.withoutPeople(shots[index]));
@@ -5171,7 +5172,7 @@ function guideCheck(boardDir: string, file: string, frame: Record<string, unknow
 }
 
 /** Use the same asset selection check before charging and before adopting a shot. */
-export function verifyShotImageInputs(path:string, id:string, request:ShotImageRequest, win = readOutline(path).win) {
+export function verifyShotImageInputs(path:string, id:string, request:ShotImageRequest, win = readOutline(path).win, collecting = false) {
   if (request.sourceBasis && request.sourceBasis !== shotImageSourceBasis(path, id, request, win))
     throw new Error('shot_image_request_stale: the shot or asset plan changed after generation was requested; keep the output and plan a new request');
   for (const [file, hash] of Object.entries(request.inputHashes ?? {})) {
@@ -5185,7 +5186,7 @@ export function verifyShotImageInputs(path:string, id:string, request:ShotImageR
     const episode = workflowEpisode(dirname(scenesPath(path)));
     if (episode) {
       if (card.scene === undefined) throw new Error('camera_review_scene_missing: place shot ' + id + ' in a scene');
-      requireSceneCameraReviews(episode, win, [card.scene]);
+      requireSceneCameraReviews(episode, win, [card.scene], undefined, collecting && !!request.sourceBasis);
     }
   }
 }
@@ -5196,7 +5197,7 @@ export function recordShotImage(args: z.infer<typeof shotImageSchema>, request: 
   const output = verifyImageFile(request.file);
   checkImageResolution(request.args,output);
   const { win, st, sha256 } = readOutline(args.path);
-  verifyShotImageInputs(args.path,args.id,request,win);
+  verifyShotImageInputs(args.path,args.id,request,win,true);
   const shots = (win.SCENES ?? []).slice();
   const index = shotIndex(shots, args.id, 'shot_image');
   locationContract().requireStoryboardPreviz(win,dirname(scenesPath(args.path)),shots[index].scene);
