@@ -1211,7 +1211,7 @@ function checkActionDelivery(context:Context){
     const id=String(member.id),residual=actionResidual(scene,id);
     if(!residual)continue;
     if(cards.length!==1||context.selection.model!=='minimax-h3'||sceneVideoTool(context.selection,context.speechRoute?.operation)!=='astra_genai_scene')
-      throw Error('action_delivery_missing: structured production requires a single gateway H3 shot. Other routes are preview only.');
+      throw Error('action_delivery_missing: use one gateway H3 shot here or flow_session for Google Flow.');
     const card=board.SCENES!.find(c=>c.id===id)!;
     const expected=protectedCameraDraft(scene,card,scriptedDraft(residual,card),microCameraWording(undefined,context.selection.model,context.selection.engine));
     if(!card.videoPromptBasis||card.videoPromptBasis!==shotAssignment(board,scene.no,id)||

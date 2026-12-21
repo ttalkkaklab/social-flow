@@ -1267,3 +1267,60 @@ test('a visible speaker uses the active character and refuses stale bindings and
     assert.ok((await call('diff',settings)).blockers.length);
   }
 });
+
+test('structured Flow sends the projected motion and its required outcome once to the editor',async t=>{
+  const {board,shot,write,dir,call}=await fixture(t);
+  const {resolveAction,actionReceipts,actionResidual}=await import('../dist/action-spec.js');
+  const {bindScenePrompt,boardCameraDirections}=await import('../dist/storyboard.js');
+  const {shotAssignment}=await import('../dist/shot-composition.js');
+  const scene=board.STRUCTURE.scenes[0];
+  scene.videoDirection.stagedAction=true;
+  shot.shot.size='fs';
+  shot.shot.info="See the closing distance between the hull and rock.";
+  scene.pictureBeats=shot.moments.map((m,i)=>{
+    m.beatKey='beat'+i;
+    if(i)m.pictureNeed='required';
+    return {key:m.beatKey,opening:m.visible,summary:m.visible,setupId:'water',action:{exchange:'rock',phase:['start','change','reaction'][i]}};
+  });
+  shot.shot.directedFor=shot.shot.intentKey=intentKey(shot,scene);
+  const draft={version:1,source:'One boat rests on water.',entities:{boat:'the boat',rock:'the rock',shore:'the shore'},
+    motions:[{id:'move',actor:'boat',shot:shot.id,moment:'m1',kind:'directed',profiles:[],verb:'advance',path:'forward',rhythm:'carry',
+      effects:[{id:'hit',shot:shot.id,moment:'m2',target:'rock',outcome:'contact',sound:'stone',witness:'shore'}]}]};
+  const answer=resolveAction(board,hex,{draft,path:dir,expectedSha256:hex,sceneNo:1,route:'google_flow'});
+  assert.equal(answer.status,'preview_ready');
+  assert.match(answer.requirements,/storyImages/);
+  scene.actionSpec=answer.draft;
+  board.STORY.actionReceipts=actionReceipts(board);
+  shot.moments=answer.shots[0].moments;
+  shot.shot.videoDesign.action=shot.moments[1].visible; shot.shot.videoDesign.after=shot.moments[2].visible;
+  shot.shot.directedFor=shot.shot.intentKey=intentKey(shot,scene);
+  Object.assign(shot,withMomentGuides(shot));
+  shot.visual.guideFrames.slice(1).forEach((g,i)=>{
+    g.path='rock'+i+'.png';
+    execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s=16x'+(8+i*2),'-frames:v','1',join(dir,g.path)]);
+  });
+  write();
+  const loaded=readBoard(join(dir,'scenes.js')).win;
+  shot.videoDirection.prompt=bindScenePrompt(loaded.STRUCTURE.scenes[0],loaded.SCENES,boardCameraDirections(loaded).cameraParts[0],actionResidual(scene,shot.id));
+  shot.videoPromptBasis=shotAssignment(loaded,1,shot.id);
+  write();
+  const settings={...scope,mode:'ingredients',noPreviz:true};
+  const local=await call('diff',settings);
+  assert.ok(local.blockers.includes('action_story_images_required'),JSON.stringify(local.blockers));
+  const storyImages=[...local.items,...local.localGuides].map(a=>a.sha256);
+  const unit={...settings,storyImages};
+  const plan=await call('diff',unit);
+  assert.deepEqual(plan.blockers,[]);
+  assert.deepEqual(plan.items.map(a=>a.sha256),storyImages);
+  assert.equal(plan.prompt.split('The boat advances forward smoothly.').length,2);
+  assert.match(plan.prompt,/Then Image 3 The boat strikes the rock/);
+  assert.equal(plan.prompt.split('The boat strikes the rock by the shore.').length,2);
+  assert.match(plan.prompt,/Stone cracks/);
+  const sync={...unit,spaceId,rights:true,manifest:plan.manifest,images:storyImages};
+  await call('sync',sync);
+  const job=await call('draft',{...unit,...request,rights:true,manifest:plan.manifest,compositionGuide:true});
+  assert.equal(job.prompt,plan.prompt);
+  shot.videoDirection.prompt='The boat flies away. '+shot.videoDirection.prompt;
+  write();
+  assert.ok((await call('diff',unit)).blockers.includes('action_projection_drift'));
+});

@@ -50073,7 +50073,7 @@ var actionResolveSchema = external_exports.object({
   sceneNo: external_exports.number().int().positive(),
   expectedSha256: revision,
   draft: actionSpecSchema.optional(),
-  route: external_exports.enum(["gateway_h3", "higgsfield_wan3_0", "other"]).optional(),
+  route: external_exports.enum(["gateway_h3", "google_flow", "higgsfield_wan3_0", "other"]).optional(),
   previousDigest: revision.optional(),
   edits: external_exports.array(external_exports.object({ path: external_exports.string().max(160), before: editValue, value: editValue }).strict()).min(1).max(64).optional()
 }).strict();

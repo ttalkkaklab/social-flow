@@ -1,3 +1,5 @@
+import { actionSlice } from './action-spec.js';
+import { checkOrderedStates } from './shot-composition.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import * as fs from 'node:fs';
@@ -393,6 +395,11 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
     else promotedEnd={...candidate,uses:candidate.uses.map(u=>({...u,role:'end'}))};
   }
   const localGuides=items.filter(a=>(!storyImages && a.uses.every(u=>u.role==='guide') && (!promotedEnd || a.sha256!==endFrame)) || a===clip && !motion);
+  const structured=card && !previous && actionSlice(win.STRUCTURE?.scenes.find(s=>s.no===card.scene),card.id);
+  // Local blocking is insufficient for structured outcomes. A signed image sequence
+  // keeps the opening and every required reference in their actual attachment order.
+  if(structured && card && card.moments?.some(m=>m.pictureNeed==='required') && !storyImages)
+    failures.add('action_story_images_required');
   const promptWords=single?.prompt?.nodes.map(n=>n.kind==='text'?n.text:'').join(' ')??'';
   const proxyPrompt=createRequire(import.meta.url)('../../skills/_shared/video-selection.js').proxyPrompt;
   if(replay ? clip && !motion && /\bVideo 1\b|\bproxies\b/i.test(promptWords)
@@ -515,6 +522,10 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
   if(audio.length)text=audio.map(v=>v.name+' (voice of '+v.owner+')').join(' ')+' '+text;
   const cast={...(characters.length ? {characters} : {}),...(voiceLinks.length?{voiceLinks}:{})};
   if(characters.length)text=characters.map(c=>c.name+' ('+c.owner+')').join(' ')+' '+text;
+  if(structured && card) {
+    try { checkOrderedStates(card,text); }
+    catch { failures.add('action_projection_drift'); }
+  }
   const refs=items.map((a,i)=>({index:i+1,roles:a.uses.map(u=>u.slot),id:a.id}));
   const settings={mode,aspect,resolution,seconds,model:FLOW_EDITOR_MODEL,...(reviewedStart?{reviewedStart}:{})};
   const revision=routingHash({root:episode,binding,settings,...cast,...(input.noPreviz?{noPreviz:true}:{}),...(endFrame?{endFrame}:{}),source:report.inspectionSha256,text,...(directions?{directions}:{}),...(embedded.length?{openingContains:input.openingContains}:{})});

@@ -137103,7 +137103,7 @@ var actionResolveSchema = external_exports.object({
   sceneNo: external_exports.number().int().positive(),
   expectedSha256: revision,
   draft: actionSpecSchema.optional(),
-  route: external_exports.enum(["gateway_h3", "higgsfield_wan3_0", "other"]).optional(),
+  route: external_exports.enum(["gateway_h3", "google_flow", "higgsfield_wan3_0", "other"]).optional(),
   previousDigest: revision.optional(),
   edits: external_exports.array(external_exports.object({ path: external_exports.string().max(160), before: editValue, value: editValue }).strict()).min(1).max(64).optional()
 }).strict();
@@ -137201,7 +137201,7 @@ function resolveAction(board, sha7, input2) {
     digest: actionDigest(result2.draft),
     expectedSha256: sha7,
     route: route2,
-    requirements: route2 === "gateway_h3" ? "Check ordered stills including cast against nine slots. No motion movie or event timestamps." : route2 === "higgsfield_wan3_0" ? "External handoff only. Attach a dedicated cuboid track and live-action shot and cast references. Verify receipt." : "Preview only. Check the selected adapter.",
+    requirements: route2 === "gateway_h3" ? "Check ordered stills including cast against nine slots. No motion movie or event timestamps." : route2 === "google_flow" ? "Inspect one shot with flow_prepare and flow_session diff. Use Ingredients and ordered storyImages with noPreviz for required guides. Keep native dialogue and registered voices." : route2 === "higgsfield_wan3_0" ? "External handoff only. Attach a dedicated cuboid track and live-action shot and cast references. Verify receipt." : "Preview only. Check the selected adapter.",
     invalidates: input2.edits?.map((e2) => ({ path: e2.path, recheck: e2.path.endsWith(".sound") ? ["prompt", "plan"] : ["dependent states", "visual basis", "prompt", "plan"] }))
   };
 }
@@ -137497,6 +137497,26 @@ var load2 = createRequire7(import.meta.url);
 function scriptedDraft(residual, card) {
   const lines = load2("../../skills/storyboard/references/scene-direction.js").orderedSpeech(card);
   return residual + lines.filter((line2) => line2.tts?.trim()).map((line2) => '\n"' + line2.tts.trim() + '"').join("");
+}
+function actionTurns(scene, card, turns, render) {
+  const lead = [], embedded = /* @__PURE__ */ new Map();
+  let previous = -1;
+  for (const line2 of turns) {
+    const key = line2.scenarioLine;
+    if (key !== void 0 && typeof key !== "string") throw Error("action_projection_drift: invalid scenario line");
+    const matching = key ? card.moments?.filter((m2) => scene.pictureBeats?.some((b) => b.key === m2.beatKey && b.scenarioEvents?.includes(key))) : [];
+    const index2 = !key ? previous : matching?.length === 1 ? card.moments.indexOf(matching[0]) : -1;
+    if (key && index2 < 0) throw Error("action_projection_drift: ambiguous native speech moment " + key);
+    if (index2 < previous) throw Error("action_projection_drift: bind native turns in script order");
+    previous = index2;
+    const text6 = render(line2);
+    if (index2 <= 0) lead.push(text6);
+    else {
+      const id7 = card.moments[index2].id;
+      embedded.set(id7, [embedded.get(id7), text6].filter(Boolean).join("\n"));
+    }
+  }
+  return { lead, embedded };
 }
 
 // src/shot-size.ts
@@ -157018,24 +157038,8 @@ function composeH3Scene(episode, board, cards, direction2, backgroundMusic, opti
     const suffix = turns[0].map((line2) => '\n"' + line2.tts.trim() + '"').join("");
     if (!savedPrompt.endsWith(suffix)) throw Error("action_projection_drift: native script changed");
     const card = cards[0];
-    const beats2 = owner.pictureBeats;
-    const embedded = /* @__PURE__ */ new Map();
-    const lead = [savedPrompt.slice(0, savedPrompt.length - suffix.length)];
-    let previous = -1;
-    for (const line2 of turns[0]) {
-      const key = line2.scenarioLine;
-      const matching = key ? card.moments?.filter((m2) => beats2?.some((b) => b.key === m2.beatKey && b.scenarioEvents?.includes(key))) : [];
-      const index2 = !key ? previous : matching?.length === 1 ? card.moments.indexOf(matching[0]) : -1;
-      if (key && index2 < 0) throw Error("action_projection_drift: ambiguous native speech moment " + key);
-      if (index2 < previous) throw Error("action_projection_drift: bind native turns in script order");
-      previous = index2;
-      const text6 = linePrompt(line2, cards[0]);
-      if (index2 <= 0) lead.push(text6);
-      else {
-        const id8 = card.moments[index2].id;
-        embedded.set(id8, [embedded.get(id8), text6].filter(Boolean).join("\n"));
-      }
-    }
+    const { lead, embedded } = actionTurns(owner, card, turns[0], (line2) => linePrompt(line2, cards[0]));
+    lead.unshift(savedPrompt.slice(0, savedPrompt.length - suffix.length));
     if (embedded.size) {
       guideNotes[0] = guideFor(card, 0, embedded);
       lead.push(guideNotes[0]);
@@ -161067,7 +161071,7 @@ function checkActionDelivery(context3) {
     const id7 = String(member.id), residual = actionResidual(scene, id7);
     if (!residual) continue;
     if (cards.length !== 1 || context3.selection.model !== "minimax-h3" || sceneVideoTool(context3.selection, context3.speechRoute?.operation) !== "astra_genai_scene")
-      throw Error("action_delivery_missing: structured production requires a single gateway H3 shot. Other routes are preview only.");
+      throw Error("action_delivery_missing: use one gateway H3 shot here or flow_session for Google Flow.");
     const card = board.SCENES.find((c) => c.id === id7);
     const expected = protectedCameraDraft(scene, card, scriptedDraft(residual, card), microCameraWording(void 0, context3.selection.model, context3.selection.engine));
     if (!card.videoPromptBasis || card.videoPromptBasis !== shotAssignment(board, scene.no, id7) || card.videoDirection?.prompt !== expected || context3.sceneDirection?.prompt !== card.videoDirection.prompt)
@@ -178664,7 +178668,8 @@ function bindTurnCues(prompt, turns) {
   return prompt;
 }
 function previewPrompt(card, scene, template, plan2, inputs2, turns, blockers, localBlocking = false, legacy = false, replayTiming = false, previousPrompt = false) {
-  if (!previousPrompt && actionSlice(scene, card.id)) blockers.add("action_delivery_missing");
+  const residual = previousPrompt ? void 0 : actionResidual(scene, card.id);
+  let embedded;
   if (!template.trim()) {
     blockers.add("prompt_required");
     return null;
@@ -178674,6 +178679,17 @@ function previewPrompt(card, scene, template, plan2, inputs2, turns, blockers, l
   try {
     if (!plan2) throw new Error("camera_plan_unverified");
     if (!previousPrompt) {
+      if (residual) {
+        if (!card.videoPromptBasis || template !== bindScenePrompt(scene, [card], plan2, residual))
+          throw Error("action_projection_drift: refresh the structured draft");
+        const lines = load29("../../skills/storyboard/references/scene-direction.js").orderedSpeech(card);
+        const spoken = lines.filter((line2) => line2.tts?.trim());
+        const suffix = spoken.map((line2) => '\n"' + line2.tts.trim() + '"').join("");
+        if (!template.endsWith(suffix)) throw Error("action_projection_drift: native script changed");
+        const cues2 = actionTurns(scene, card, spoken, (line2) => '"' + line2.tts.trim() + '"');
+        embedded = cues2.embedded;
+        prompt = [template.slice(0, template.length - suffix.length), ...cues2.lead].join("\n");
+      }
       const views = load29("../../skills/storyboard/references/shot-view.js");
       const prose2 = promptSpans(template, script).filter((span) => !span.quoted).map((span) => span.text).join(" ");
       if (views.framingConflicts(card.shot?.size, card.visual?.camera?.view, views.openingFraming(prose2), views.withoutPeople(card)).length)
@@ -178682,7 +178698,7 @@ function previewPrompt(card, scene, template, plan2, inputs2, turns, blockers, l
       const coverage2 = resolvedDirection(scene, [card]);
       const notes = sceneShotNotes(card, false, true, true);
       const rows2 = { ...coverage2.common, ...coverage2.shots[0] };
-      const parts = shotVisualParts(card, rows2, {}, notes.end, card.timeline?.framing, false, true).filter((p) => p.kind !== "camera" || !plan2.shots[0]?.movement).map((p) => p.text);
+      const parts = shotVisualParts(card, rows2, {}, residual ? "" : notes.end, card.timeline?.framing, false, true).filter((p) => p.kind !== "camera" || !plan2.shots[0]?.movement).map((p) => p.text);
       const extra = [
         ...parts,
         notes.blocking,
@@ -178711,7 +178727,7 @@ function previewPrompt(card, scene, template, plan2, inputs2, turns, blockers, l
           if (moment?.pictureNeed === "opening") return "Start";
           const row2 = inputs2.find((i2) => i2.role === "guide" && Array.isArray(i2.detail?.momentIds) && i2.detail.momentIds.includes(id7));
           return row2 && "{" + row2.slot + "}";
-        }, localBlocking, replayTiming);
+        }, residual ? false : localBlocking, replayTiming, embedded);
         prompt += "\n" + states;
       }
       checkOrderedStates(card, prompt, replayTiming);
@@ -178777,6 +178793,10 @@ function prepareFlow(args, localBlocking = false, legacy = false, replayTiming =
   const files3 = localSources(query2.episode);
   const file3 = join32(files3.directory, "scenes.js");
   const { win: board, sha256: boardSha256 } = preloaded ?? readBoard(file3, files3.read(file3));
+  if (!previousPrompt) {
+    verifyActionReceipts(board);
+    verifyActionBoard(board);
+  }
   const story = board.STORY;
   const cards = board.SCENES, scenes = board.STRUCTURE?.scenes ?? [];
   if (!scenes.length || !cards.length) throw new Error("flow_board_empty: provide a storyboard with scenes and shots");
@@ -178883,6 +178903,10 @@ function prepareFlow(args, localBlocking = false, legacy = false, replayTiming =
         }
       }
       const plan2 = plans.find((p) => p.sceneNo === scene.no && p.part === part);
+      if (!previousPrompt && actionResidual(owner, card.id)) {
+        for (const m2 of card.moments ?? []) if (m2.pictureNeed === "required" && !inputs2.some((i2) => i2.role === "guide" && i2.source && !i2.problem && Array.isArray(i2.detail?.momentIds) && i2.detail.momentIds.includes(m2.id)))
+          blockers.add("action_delivery_missing");
+      }
       const prompt = previewPrompt(card, owner, direction2?.prompt ?? "", plan2, inputs2, turns, blockers, localBlocking, legacy, replayTiming, previousPrompt);
       if (prompt && heights.length > 1) {
         const text6 = "Scale reference: " + heights.map((h2) => h2.id + " " + h2.cm + " cm").join(", ") + ". Let perspective shift naturally with lunges, closing distance and posture.";
@@ -179407,6 +179431,9 @@ function manifest(input2, binding, state3, replay, skipEligibility = !!replay, p
     else promotedEnd = { ...candidate2, uses: candidate2.uses.map((u) => ({ ...u, role: "end" })) };
   }
   const localGuides = items.filter((a) => !storyImages && a.uses.every((u) => u.role === "guide") && (!promotedEnd || a.sha256 !== endFrame) || a === clip2 && !motion2);
+  const structured = card && !previous && actionSlice(win.STRUCTURE?.scenes.find((s2) => s2.no === card.scene), card.id);
+  if (structured && card && card.moments?.some((m2) => m2.pictureNeed === "required") && !storyImages)
+    failures.add("action_story_images_required");
   const promptWords = single?.prompt?.nodes.map((n) => n.kind === "text" ? n.text : "").join(" ") ?? "";
   const proxyPrompt = createRequire41(import.meta.url)("../../skills/_shared/video-selection.js").proxyPrompt;
   if (replay ? clip2 && !motion2 && /\bVideo 1\b|\bproxies\b/i.test(promptWords) : proxyPrompt(promptWords) || !motion2 && /\bVideo\s*1\b/i.test(promptWords)) failures.add("proxy_prompt");
@@ -179525,6 +179552,13 @@ function manifest(input2, binding, state3, replay, skipEligibility = !!replay, p
   if (audio.length) text6 = audio.map((v) => v.name + " (voice of " + v.owner + ")").join(" ") + " " + text6;
   const cast = { ...characters.length ? { characters } : {}, ...voiceLinks.length ? { voiceLinks } : {} };
   if (characters.length) text6 = characters.map((c) => c.name + " (" + c.owner + ")").join(" ") + " " + text6;
+  if (structured && card) {
+    try {
+      checkOrderedStates(card, text6);
+    } catch {
+      failures.add("action_projection_drift");
+    }
+  }
   const refs = items.map((a, i2) => ({ index: i2 + 1, roles: a.uses.map((u) => u.slot), id: a.id }));
   const settings = { mode, aspect: aspect3, resolution: resolution3, seconds: seconds2, model: FLOW_EDITOR_MODEL, ...reviewedStart ? { reviewedStart } : {} };
   const revision3 = routingHash({ root: episode, binding, settings, ...cast, ...input2.noPreviz ? { noPreviz: true } : {}, ...endFrame ? { endFrame } : {}, source: report.inspectionSha256, text: text6, ...directions3 ? { directions: directions3 } : {}, ...embedded.length ? { openingContains: input2.openingContains } : {} });

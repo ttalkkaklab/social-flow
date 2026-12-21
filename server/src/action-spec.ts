@@ -58,7 +58,7 @@ export const actionSpecSchema=z.object({
 export type ActionSpec=z.infer<typeof actionSpecSchema>;
 const editValue=z.union([z.string().max(480),motion.shape.profiles.unwrap(),motion.shape.roster.unwrap(),motion.shape.effects.unwrap()]).nullable();
 export const actionResolveSchema=z.object({path:z.string().min(1),sceneNo:z.number().int().positive(),expectedSha256:revision,
-  draft:actionSpecSchema.optional(),route:z.enum(['gateway_h3','higgsfield_wan3_0','other']).optional(),
+  draft:actionSpecSchema.optional(),route:z.enum(['gateway_h3','google_flow','higgsfield_wan3_0','other']).optional(),
   previousDigest:revision.optional(),edits:z.array(z.object({path:z.string().max(160),before:editValue,value:editValue}).strict()).min(1).max(64).optional()
 }).strict();
 export function actionDigest(value:unknown):string {
@@ -143,6 +143,7 @@ export function resolveAction(board:Board,sha:string,input:z.infer<typeof action
   const route=input.route??'other';
   return {...result,nextChoices:active,digest:actionDigest(result.draft),expectedSha256:sha,route,requirements:route==='gateway_h3'
     ?'Check ordered stills including cast against nine slots. No motion movie or event timestamps.'
+    :route==='google_flow'?'Inspect one shot with flow_prepare and flow_session diff. Use Ingredients and ordered storyImages with noPreviz for required guides. Keep native dialogue and registered voices.'
     :route==='higgsfield_wan3_0'?'External handoff only. Attach a dedicated cuboid track and live-action shot and cast references. Verify receipt.':'Preview only. Check the selected adapter.',
     invalidates:input.edits?.map(e=>({path:e.path,recheck:e.path.endsWith('.sound')?['prompt','plan']:['dependent states','visual basis','prompt','plan']}))};
 }
@@ -419,4 +420,27 @@ const load=createRequire(import.meta.url);
 export function scriptedDraft(residual:string,card:Shot){
   const lines=load('../../skills/storyboard/references/scene-direction.js').orderedSpeech(card) as NonNullable<Shot['narration']>;
   return residual+lines.filter(line=>line.tts?.trim()).map(line=>'\n"'+line.tts!.trim()+'"').join('');
+}
+
+// Keep the same script order on adapters that insert speech between visible beats.
+export function actionTurns<T extends {tts:string;scenarioLine?:unknown}>(scene:Scene,card:Shot,turns:readonly T[],render:(line:T)=>string){
+  const lead:string[]=[],embedded=new Map<string,string>();
+  let previous=-1;
+  for(const line of turns){
+    const key=line.scenarioLine;
+    if(key!==undefined && typeof key!=='string')throw Error('action_projection_drift: invalid scenario line');
+    const matching=key?card.moments?.filter(m=>scene.pictureBeats?.some(b=>b.key===m.beatKey&&b.scenarioEvents?.includes(key))):[];
+    // An unbound turn continues at the previous cue or leads into the opening.
+    const index=!key?previous:matching?.length===1?card.moments!.indexOf(matching[0]):-1;
+    if(key&&index<0)throw Error('action_projection_drift: ambiguous native speech moment '+key);
+    if(index<previous)throw Error('action_projection_drift: bind native turns in script order');
+    previous=index;
+    const text=render(line);
+    if(index<=0)lead.push(text);
+    else {
+      const id=card.moments![index].id;
+      embedded.set(id,[embedded.get(id),text].filter(Boolean).join('\n'));
+    }
+  }
+  return {lead,embedded};
 }
