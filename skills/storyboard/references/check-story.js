@@ -65,7 +65,9 @@ try {
     const mapping = args.includes('--map');
     const through = args.find(a => a.startsWith('--through='));
     if (through && (mapping || !/^--through=[1-9]\d*$/.test(through))) throw new Error('--through=N takes a positive audience event number with --text');
-    let rows = win.STORY?.version === 'story-v2' || win.STORY?.authoring === 'story-first'
+    let rows = !mapping && args.includes('--cuts')
+      ? require('./cut-review.js').cutPerformance(win).map((x,i)=>({number:i+1,...x}))
+      : win.STORY?.version === 'story-v2' || win.STORY?.authoring === 'story-first'
       ? require('./story-performance.js').storyPerformance(win, { audienceOnly: !mapping }).map((x, i) => ({ number: i + 1, ...x }))
       : storySpeech(win).map((x, i) => ({number: i + 1, shot: x.shot,
       group: x.group, quote: mapping ? x.n.sub || x.n.tts : x.n.tts || ''}));

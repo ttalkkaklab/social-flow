@@ -8,6 +8,8 @@ allowed-tools: ["mcp__social-flow__character_memory_read", "mcp__plugin_social-f
 
 # Story
 
+For every fiction pitch or revision, even a single cycle in chat, [test the shortest complete version](../storyboard/references/cut-review.md) before showing it. Start on pressure, preserve the cost of the choice and try the next consequence without the intervening business. Six causal functions can share one action.
+
 **Story language.** Read `project_manage status` before drafting. Write every story artifact (`story-stages.json`, `synopsis.md`, `scenario.md`, spoken lines, beats, and promises) in one resolved language: (1) the language the user names for this episode, else (2) the saved `languages.speech`, else (3) the channel's existing language (`profile.md`, cast `tts.language`, earlier episodes), else (4) the language of the user's request. Keep a resumed story in its existing language. Talk to the user and present reviews in the user's language even when the story uses another. Follow [story language and review translations](../storyboard/references/review-localization.md).
 
 For serialized fiction, [load character memory](../_shared/character-memory.md) before drafting or changing what a character knows. Check the approved prefix and each role separately. Preview changes after the cut. Only explicit editorial approval of the reviewed edition permits character_memory_accept.

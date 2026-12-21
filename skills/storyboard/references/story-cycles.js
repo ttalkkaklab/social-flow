@@ -187,6 +187,20 @@ function cycleTiming(directory,board,cycles,flowTakes) {
 }
 
 function readCycles(directory, board, pacing, flowTakes) {
+  const report=readPlan(directory,board,pacing,flowTakes);
+  const {narrativeBoard,cutPacket}=require('./cut-review.js');
+  if (!narrativeBoard(directory,board,true)) return report;
+  const {units,findings}=cutPacket(board,report.draft ? undefined : report.cycles);
+  report.cutReview={groups:report.draft || !report.cycles ? [] : report.cycles.map(c=>({
+    cycle:c.id,shotIds:units.filter(u=>u.group===c.id).map(u=>u.id),
+  })).filter(c=>c.shotIds.length)};
+  if (!report.cycles || report.draft) findings.push({level:'warn',code:'cut_review_plan',
+    where:'story-cycles.json',what:report.issue || 'Group performed shots before the independent cut review.'});
+  report.findings.push(...findings);
+  return report;
+}
+
+function readPlan(directory, board, pacing, flowTakes) {
   const file = path.join(directory, 'story-cycles.json');
   const absent = (issue)=>({findings:cyclePolicy(directory) ? [{level:'bad',code:'cycle_plan',where:'story-cycles.json',
     what:issue || 'Save a complete story-cycles.json before handing off the board.'}] : []});

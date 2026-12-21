@@ -23,6 +23,11 @@ export function requireEpisodeDispatch(kind:'image'|'video',output:string,args:u
     let dir=canonicalPath(path.resolve(file));
     while (!visited.has(dir)) {
       visited.add(dir);
+      // Working copies beside episodes have no board of their own. The parent
+      // episode must authorize a new take before it reaches a raw adapter.
+      if (kind==='video' && path.basename(dir)==='production-units' && path.basename(path.dirname(path.dirname(dir)))==='data' &&
+          existsSync(path.join(dir,'../episodes')))
+        throw Error('asset_route_required: submit production-unit shots through the reviewed source episode.');
       if (existsSync(path.join(dir,'storyboard/scenes.js')) ||
           (path.basename(path.dirname(dir))==='assets' && ['props','locations'].includes(path.basename(dir))))
         throw Error('asset_route_required: use shot_image or image_plan for an asset sheet and video_plan for episode videos.');

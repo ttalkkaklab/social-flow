@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,symlinkSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {synopsisFixture,fictionRead as readFixture,setupProject,storyStages} from './workflow-fixture.mjs';
+import {synopsisFixture,fictionRead as readFixture,setupProject,storyStages,cycle,ticketCutReview} from './workflow-fixture.mjs';
 import {manageProject} from '../dist/project.js';
 import {ROUTES} from '../dist/handlers.js';
 import {TOOLS} from '../dist/tools.js';
@@ -334,6 +334,7 @@ test('board completion never credits a CTA or a plant heard after its payoff',as
     const status=(await call('production_workflow',{episode,action:'status'})).authoringStatus;
     const revision=stage==='story' ? status.storyRevision : status.boardRevision;
     const account=readFixture(revision,adaptation.beatQuotes?.[1]);
+    if (stage==='storyboard') account.cutReview=ticketCutReview();
     if (fixture.beats[0].events.length>1)
       account.knowledge.push({at:'voice',actor:'courier',quote:line,stance:'ordinary',reason:'She counts her own fare.',verdict:'supported'});
     return (await call('production_workflow',{episode,action:'complete',authoringStage:stage,expectedRevision:revision,
@@ -347,6 +348,7 @@ test('board completion never credits a CTA or a plant heard after its payoff',as
   const reading=read(['s0001','s0001']);
   await assert.rejects(direct(reading),/knowledge_placement/);
   shot.beat='body';
+  writeFileSync(join(dir,'story-cycles.json'),JSON.stringify({version:1,cycles:[cycle('first',['s0001'])]}));
   assert.equal((await direct(reading)).interpretation,'supported');
   const approved=(await call('production_workflow',{episode,action:'status'})).authoringStatus;
   assert.equal(approved.validatedRevisions.storyboard,approved.boardRevision);

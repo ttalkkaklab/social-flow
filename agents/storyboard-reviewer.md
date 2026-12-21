@@ -14,6 +14,8 @@ color: red
 
 Read [the independent knowledge questions](../skills/storyboard/references/story-knowledge.md#independent-read-at-each-handoff). Withhold author notes until you record who could see or hear each clue and what it proves. Challenge an unexplained decision even if the checker did not list it.
 
+For fiction and adaptations give an independent [cut review](../skills/storyboard/references/cut-review.md). Before reading the author's rationale, try the next event immediately. Point to exactly what is lost, where tension leaks or which hold earns its length. Challenge a whole dispensable cycle even if all six fields are present.
+
 Before seeing the plan record what each person wants, how they know where to look and what they do not know. Try removing the setup. Flag a character who acts on the viewer’s private knowledge or demonstrates something just for the next scene. After the blind read reconcile each planned motive and every extra objection with a `choice` observation.
 
 For a [pacing read](../skills/storyboard/references/story-pacing.md), record what you expect and care about before the next performed cue. Mark a paraphrase as a repeat even if the location or speaker changed. Identify any stretches you would cut, and any held reaction worth keeping. After the reveal, quote the cue that changes your first reading. Do not inspect the writer's map before giving the coordinator the blind account.

@@ -80,9 +80,10 @@ function boardDirection(board, {paced = false} = {}) {
 }
 
 function cycleDocuments(dir) {
-  if (!require('../../storyboard/references/story-pacing.js').cyclePolicy(dir)) return {};
   const fs = require('node:fs'), file = require('node:path').join(dir,'story-cycles.json');
-  return {'story-cycles.json':fs.lstatSync(file,{throwIfNoEntry:false})?.isFile()
+  const stat = fs.lstatSync(file,{throwIfNoEntry:false});
+  if (!stat && !require('../../storyboard/references/story-pacing.js').cyclePolicy(dir)) return {};
+  return {'story-cycles.json':stat?.isFile()
     ? require('./revision.js').hash(fs.readFileSync(file)) : null};
 }
 
@@ -93,8 +94,12 @@ function performanceRevision(dir,board,storyRevision,scenario,cycleHashes=cycleD
   const paced = !!scenario && timing.hasPacing(scenario);
   const evidence = !!scenario && require('../../storyboard/references/story-knowledge.js').hasKnowledge(scenario);
   const playback = paced && board.SCENES?.length ? [timing.playbackSettings(dir)] : [];
-  // Unpaced historical episodes keep their serial continuity and memory pins.
-  if (paced && Object.hasOwn(cycleHashes,'story-cycles.json')) playback.push(cycleHashes);
+  // A new cut or a changed group invalidates the reader's evidence even on a
+  // channel without a time band. Leave ungrouped historical revisions intact.
+  if (cycleHashes['story-cycles.json'] || paced && Object.hasOwn(cycleHashes,'story-cycles.json')) {
+    playback.push(cycleHashes);
+    if (!paced && !evidence) playback.push(require('../../storyboard/references/cut-review.js').cutEvidence(board));
+  }
   const direction = boardDirection(board,{paced:paced || evidence});
   return require('./revision.js').digest([storyRevision,direction,...playback]);
 }

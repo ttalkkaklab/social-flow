@@ -8,6 +8,8 @@ allowed-tools: ["mcp__social-flow__flow_session", "mcp__plugin_social-flow_socia
 
 # Generate Cut Videos
 
+Before new fiction shot work, including a direct provider request, check the source episode’s [independent cut review](../storyboard/references/cut-review.md). Resolve outstanding cuts or merges on the board before spending. Reuse the existing review only for its current revision. Leave pending job recovery available.
+
 For every channel and video model, [preserve the requested action](../storyboard/references/action-direction.md#preserve-the-requested-action). Keep review movies local. Follow [action references by model](../storyboard/references/action-direction.md#action-references-by-model) for H3 change pictures and dedicated Blender cuboid motion clips on premium routes.
 
 On [paced boards](../storyboard/references/story-pacing.md) compare the compiled plan and selected take to the performed cue. Preserve the order of hearing, action and reaction. Report a missing cue, an early reveal or a changed speaker at the affected shot. Keep editorial clocks outside prompt text.

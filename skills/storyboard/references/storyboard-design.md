@@ -10,6 +10,8 @@ The episode detail opens on Story, with the five story properties first, followe
 
 ## Direct every board as episode → cycles → shots
 
+For fiction and adaptations, [rehearse the shortest credible cut](cut-review.md) before dividing the action. Keep the risk alive until the choice lands. Use the six functions to describe the result. Several can happen in one shot. Record the independent omission test with the board handoff.
+
 Define a cycle by the choice that changes what can happen next. A location change or a model call never sets its boundary. For a factual piece, follow the presenter's question, competing explanations, observed result, revised judgment, decision and consequence. Keep the audience text free of the director's answers.
 
 Save `story-cycles.json` alongside `scenes.js` after assigning persistent shot IDs. Read `storyboard_read.storyCycles` before revising. Send the complete versioned document using the command below with the board's `sha256` and `storyCycles.sha256`. Recheck after every insertion, move, split or deletion. An example for a three-shot story follows.

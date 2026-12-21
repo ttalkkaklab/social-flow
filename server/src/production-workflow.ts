@@ -68,7 +68,16 @@ const knowledgeReadSchema = z.array(z.object({
   evidence:z.array(z.object({source:evidenceText,via:z.enum(['seen','heard','prior']),quote:evidenceText}).strict()).optional(),
   unknown:evidenceText.optional(), reason:evidenceText, verdict:z.enum(['supported','unclear','unsupported']),
 }).strict()).describe('After the blind read, account for each knowledge check. Quote the full performance of this stage, including each source.');
+const cutReviewSchema = z.array(z.object({
+  cycle:evidenceText, stakes:evidenceText, shorterVersion:evidenceText, earlierRevealCost:evidenceText,
+  shots:z.array(z.object({
+    id:evidenceText, quote:evidenceText, change:evidenceText, loss:evidenceText,
+    verdict:z.enum(['keep','cut','merge','unclear']),
+  }).strict()).min(1),
+}).strict()).min(1).describe('Independent omission test per cycle in playback order. Quote a retained cue per shot and state what would be lost without it. Repair cuts and merges before resubmitting.');
+export const legacyCutReadSchema = z.object({readerId:evidenceText,cutReview:cutReviewSchema}).strict();
 export const decisionReadSchema = z.object({
+  cutReview:cutReviewSchema.optional(),
   knowledge:knowledgeReadSchema.optional(),
   pacingRead:pacingReadSchema.optional(),
   promiseRead:promiseReadSchema.optional(),
@@ -77,9 +86,12 @@ export const decisionReadSchema = z.object({
     equivalent:z.boolean(),reason:z.string().min(1)}).strict()).optional(),
   beatQuotes:z.array(z.string().min(1)).min(1), cost:z.string().min(1), unresolved:z.array(z.string()),
 }).strict();
-const stateSchema = z.object({ version: z.literal(2), completed: z.array(recordSchema), authoring: z.object({ story: z.string().optional(), storyboard: z.string().optional(), storyRead:decisionReadSchema.optional(), storyboardRead:decisionReadSchema.optional() }).optional(), active: recordSchema.optional() }).passthrough();
+const stateSchema = z.object({ version: z.literal(2), completed: z.array(recordSchema), authoring: z.object({ story: z.string().optional(), storyboard: z.string().optional(), storyRead:decisionReadSchema.optional(), storyboardRead:decisionReadSchema.optional() }).optional(), active: recordSchema.optional(),
+  legacyCutRead:legacyCutReadSchema.extend({revision:evidenceText}).optional(),
+}).passthrough();
 export const workflowSchema = z.object({
-  episode: z.string().min(1), action: z.enum(['status', 'begin', 'complete', 'rewind']),
+  episode: z.string().min(1), action: z.enum(['status', 'begin', 'complete', 'rewind', 'review_cuts']),
+  legacyCutRead:legacyCutReadSchema.optional(),
   expectedRevision: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   decisionRead: decisionReadSchema.optional(),
   authoringStage: z.enum(['story', 'storyboard']).optional(), stage: stageSchema.optional(), entries: z.array(entrySchema).optional(), notApplicable: z.string().optional(),
@@ -122,9 +134,16 @@ function boardSource(episode: string) {
 function authoringStatus(episode: string, state: State, board: object) {
   const {tab, stage, nextTask, nextRole, validatedRevisions, storyRevision, boardRevision, documentHashes} =
     shared('../../skills/_shared/episode-authoring/index.js').episodeAuthoring(path.join(episode, 'storyboard'), board, state.authoring);
+  const cutRead = state.authoring ? state.authoring.storyboardRead : state.legacyCutRead;
+  const needsRead:boolean = cutChecks().narrativeBoard(path.join(episode,'storyboard'),board,!!(state.authoring || state.legacyCutRead));
+  const current = cutRead?.revision===boardRevision && !!cutRead?.cutReview &&
+    (!state.authoring || validatedRevisions.storyboard===boardRevision);
   return {tab, stage, nextTask, nextRole, validatedRevisions, storyRevision, boardRevision,
+    ...(needsRead && {cutReview:current ? 'recorded' : 'required'}),
     documentHashes:documentHashes as Record<string,string|null>, tracked:state.authoring !== undefined};
 }
+
+const cutChecks = () => shared('../../skills/storyboard/references/cut-review.js');
 
 /** Use a reader's exceptions only on the exact script or board they reviewed. */
 export function episodePerformance(dir:string,board?:object,flowTakes?:Map<string,number>) {
@@ -186,17 +205,33 @@ function requireTiming(findings:CycleFinding[]) {
 export function requireCycleHandoff(episode:string, board?:object, requested?:()=>Map<string,number>) {
   const dir = path.join(episode,'storyboard');
   const timing = shared('../../skills/storyboard/references/story-pacing.js');
-  if (!timing.cyclePolicy(dir)) return;
+  const policy = timing.cyclePolicy(dir);
   const current = board ?? boardSource(episode).board;
-  const {status,files} = authoringGuard(episode,current);
-  const flowTakes = requested?.();
+  const {state,hash} = readState(episode);
+  const narrative = cutChecks().narrativeBoard(dir,current,!!(state.authoring || state.legacyCutRead));
+  if (!policy && !narrative) return;
+  const status = authoringStatus(episode,state,current);
+  const files:Record<string,string|null> = {[stateFile(episode)]:hash};
+  for (const [name,value] of Object.entries(status.documentHashes)) files[path.join(dir,name)]=value;
+  const flowTakes = policy ? requested?.() : undefined;
   const cycles = shared('../../skills/storyboard/references/story-cycles.js').readCycles(dir,current,undefined,flowTakes);
-  const {pacing} = episodePerformance(dir,current,flowTakes);
-  if (!pacing) throw Error('pacing_required: supply a complete fantasy pacing plan in scenario.md');
-  if (cycles.sha256 !== status.documentHashes['story-cycles.json']) throw Error('head_moved: reread the cycle plan');
-  requireTiming([...cycles.findings,...pacing.findings]);
-  if (status.stage !== 'prompts' || pacing.status !== 'reviewed')
-    throw Error('cycle_review_required: complete the current story and storyboard pacing reads before production');
+  if (cycles.sha256 !== (status.documentHashes['story-cycles.json'] ?? null)) throw Error('head_moved: reread the cycle plan');
+  if (policy) {
+    const {pacing} = episodePerformance(dir,current,flowTakes);
+    if (!pacing) throw Error('pacing_required: supply a complete fantasy pacing plan in scenario.md');
+    requireTiming([...cycles.findings,...pacing.findings]);
+    if (status.stage !== 'prompts' || pacing.status !== 'reviewed')
+      throw Error('cycle_review_required: complete the current story and storyboard pacing reads before production');
+  }
+  if (narrative) {
+    if (status.tracked && status.stage!=='prompts')
+      throw Error('authoring_out_of_order: cut_review_required: complete the current story and directed storyboard with an independent cut review.');
+    if (status.cutReview!=='recorded') throw Error('cut_review_required: '+(status.tracked
+      ? 'Complete the directed storyboard with decisionRead.cutReview for the current cycle plan.'
+      : 'Record the independent review with production_workflow review_cuts for the current boardRevision.'));
+    const read = state.authoring ? state.authoring.storyboardRead : state.legacyCutRead;
+    cutChecks().requireCutReview(current,cycles,read?.cutReview);
+  }
   return files;
 }
 
@@ -224,23 +259,40 @@ export function manageWorkflow(raw: unknown) {
   if (input.action !== 'status') requireReadyProject(input.episode);
   const episode = fs.realpathSync(input.episode);
   if (input.decisionRead && (!input.authoringStage || input.action !== 'complete')) throw Error('Use decisionRead with authoringStage completion.');
-  if (input.expectedRevision && (input.action !== 'complete' || !input.authoringStage)) throw new Error('Use expectedRevision with authoringStage completion.');
+  if (input.decisionRead?.cutReview && input.authoringStage!=='storyboard')
+    throw Error('cut_review_input: submit cutReview with the directed storyboard.');
+  const legacy=input.action==='review_cuts';
+  if (legacy !== !!input.legacyCutRead || legacy && (input.stage || input.authoringStage || !input.expectedRevision))
+    throw Error('cut_review_input: use review_cuts with expectedRevision and legacyCutRead only for untracked cycle boards.');
+  if (!legacy && input.expectedRevision && (input.action !== 'complete' || !input.authoringStage)) throw new Error('Use expectedRevision with authoringStage completion.');
   if (input.action === 'status') return progress(episode, readState(episode).state);
   if (input.authoringStage && (input.stage || !['complete','rewind'].includes(input.action))) throw new Error('Use authoringStage alone with complete or rewind.');
-  if (!input.stage && !input.authoringStage) throw new Error('workflow_stage_required');
+  if (!legacy && !input.stage && !input.authoringStage) throw new Error('workflow_stage_required');
   const folder = path.join(episode, '.work');
   fs.mkdirSync(folder, { recursive: true });
   const lock = path.join(folder, 'production-workflow.lock');
   let fd: number;
   try { fd = fs.openSync(lock, 'wx'); } catch { throw new Error('workflow_busy: retry after the current transition'); }
   try {
-    const {state} = readState(episode);
-    if (input.authoringStage) {
-      const name = input.authoringStage;
+    const {state,hash:workflowHash} = readState(episode);
+    if (input.authoringStage || legacy) {
+      const name = input.authoringStage!;
       const saved = {...state.authoring};
-      const sources: Record<string, string|null> = {};
+      const sources: Record<string, string|null> = {[stateFile(episode)]:workflowHash};
       const dir = path.join(episode, 'storyboard');
-      if (input.action === 'rewind') {
+      if (legacy) {
+        const {board,hash}=boardSource(episode);
+        const status=authoringStatus(episode,state,board);
+        if (status.tracked || !status.cutReview || !status.documentHashes['story-cycles.json'])
+          throw Error('cut_review_scope: review_cuts is only for untracked narrative cycle boards.');
+        if (!status.boardRevision || input.expectedRevision!==status.boardRevision) throw Error('head_moved: reread the board');
+        const cycles=shared('../../skills/storyboard/references/story-cycles.js').readCycles(dir,board);
+        if (cycles.sha256!==status.documentHashes['story-cycles.json']) throw Error('head_moved: reread the cycle plan');
+        cutChecks().requireCutReview(board,cycles,input.legacyCutRead!.cutReview);
+        for (const [file,value] of Object.entries(status.documentHashes)) sources[path.join(dir,file)]=value;
+        sources[path.join(dir,'scenes.js')]=hash;
+        state.legacyCutRead={...input.legacyCutRead!,revision:status.boardRevision};
+      } else if (input.action === 'rewind') {
         if (name === 'story') { delete saved.story; delete saved.storyRead; }
         delete saved.storyboardRead;
         delete saved.storyboard;
@@ -270,7 +322,7 @@ export function manageWorkflow(raw: unknown) {
           });
           requireTiming([...(report?.findings ?? []),...(knowledge?.findings ?? [])]);
         };
-        if ('story-cycles.json' in status.documentHashes) {
+        if (shared('../../skills/storyboard/references/story-pacing.js').cyclePolicy(dir)) {
           if (name === 'storyboard') {
             const cycles = shared('../../skills/storyboard/references/story-cycles.js').readCycles(dir,board);
             requireTiming(cycles.findings);
@@ -346,11 +398,16 @@ export function manageWorkflow(raw: unknown) {
             saved.storyboardRead = input.decisionRead;
           }
           shared('../../skills/storyboard/references/location-assets.js').requireStoryboardPreviz(board,dir);
+          if (status.cutReview) {
+            const cycles=shared('../../skills/storyboard/references/story-cycles.js').readCycles(dir,board);
+            if (cycles.sha256!==(status.documentHashes['story-cycles.json'] ?? null)) throw Error('head_moved: reread the cycle plan');
+            cutChecks().requireCutReview(board,cycles,saved.storyboardRead?.cutReview);
+          }
         }
         if (name === 'story' && saved.story !== revision) delete saved.storyboard;
         saved[name] = revision;
       }
-      state.authoring = saved;
+      if (!legacy) state.authoring = saved;
       fs.mkdirSync(dir, {recursive:true});
       const temporary = path.join(folder, randomUUID() + '.tmp');
       try {
