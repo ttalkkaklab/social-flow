@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { compositionPreview } from '../dist/shot-composition.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { assertCameraPrompt, cameraReviewPacket, recordSceneCameraReview, requireSceneCameraReviews } from '../dist/scene-camera-review.js';
+import { assertCameraPrompt, cameraReviewPacket, evaluateSceneCameraReadiness, recordSceneCameraReview, requireSceneCameraReviews } from '../dist/scene-camera-review.js';
 import { cameraMoveWords, withSceneCamera } from '../dist/video-prompt.js';
 
 test('a ready verdict needs an actual camera decision for each shot, including later parts', t => {
@@ -410,10 +410,30 @@ test('camera review preserves approved baseline across multi-step flattening, ca
   assert.match(initial.advice.join('\n'),/emotion_shift_cut_review: s0001/);
   assert.match(initial.advice.join('\n'),/insert_cut_review: s0001/);
   assert.ok(initial.shots[1].directingHint?.size === 'mcu');
-  recordSceneCameraReview(episode,board,1,initial.revision,{
+  // Unaddressed consequential conflicts on s0001 cannot be rubber-stamped to ready.
+  assert.throws(() => recordSceneCameraReview(episode,board,1,initial.revision,{
     reviewer:'Second director',independent:true,verdict:'ready',
     assessments:[
       {shotIds:['s0001'],observation:'Hallway setup.',alternative:'Add bracelet insert.',reason:'Keep establish first.'},
+      {shotIds:['s0002'],observation:'High MCU dolly-out emphasizes hurt.',alternative:'Eye level static.',reason:'Preserve emotional weight.'},
+    ],
+  }), /camera_review_conflict_unresolved: s0001/);
+  s1.shot.why = 'Establish the hallway distance before isolating Mochi in the immediate follow-up cut.';
+  save();
+  const withWhy = cameraReviewPacket(episode,board,1);
+  recordSceneCameraReview(episode,board,1,withWhy.revision,{
+    reviewer:'Second director',independent:true,verdict:'ready',
+    assessments:[
+      {
+        shotIds:['s0001'],
+        observation:'Hallway setup.',
+        alternative:'Add bracelet insert.',
+        reason:'Keep establish first.',
+        conflictResolutions:[
+          {code:'shot_size_intent',justification:'s0001 holds the hallway geography briefly while s0002 immediately isolates the emotional reaction in MCU.'},
+          {code:'emotion_shift_cut_review',justification:'The shock beat hands off directly to s0002 high-angle MCU dolly-out so the facial turn is not lost.'},
+        ],
+      },
       {shotIds:['s0002'],observation:'High MCU dolly-out emphasizes hurt.',alternative:'Eye level static.',reason:'Preserve emotional weight.'},
     ],
   });
@@ -445,6 +465,7 @@ test('camera review preserves approved baseline across multi-step flattening, ca
   });
   s2.shot.size='mfs';
   s2.shot.angle='eye';
+  s2.shot.depth=structuredClone(s1.shot.depth);
   s2.shot.cameraWork={technique:'camera.static',reason:'Match shot 1.'};
   save();
   const flattened=cameraReviewPacket(episode,board,1);
@@ -452,4 +473,209 @@ test('camera review preserves approved baseline across multi-step flattening, ca
   assert.match(flattened.advice.join('\n'),/camera_emotion_regression: s0002.*size widened \(mcu -> mfs\).*angle flattened \(high -> eye\).*movement flattened/);
   assert.match(flattened.advice.join('\n'),/camera_setup_repeated_review: s0001 and s0002/);
   assert.ok(flattened.directionChanges?.s0002?.regressions.length >= 3);
+});
+
+test('six consecutive single-shot eye-level scenes in a cycle flag flatline and unresolved emotional/moment conflicts, and resolve via static closer reactions without motion quotas', t => {
+  const episode = mkdtempSync(join(tmpdir(), 'sf-cross-scene-flatline-'));
+  const directory = join(episode, 'storyboard');
+  t.after(() => rmSync(episode, { recursive: true, force: true }));
+  mkdirSync(directory, { recursive: true });
+
+  const specs = [
+    { no: 1, id: 's0001', size: 'mfs', feel: '기대감', info: '벤치 앞에서 기다린다', visible: 'Mochi waits in front of the park bench.' },
+    { no: 2, id: 's0002', size: 'ms', feel: '조심스러운 탐색', info: '선물 상자를 꺼내 든다', visible: 'Mochi lifts a small wrapped box.' },
+    { no: 3, id: 's0003', size: 'mfs', feel: '의아한 발견', info: '보가 다른 쪽을 본 채 멈춰 선다', visible: 'Bo stops several paces away facing aside.' },
+    { no: 4, id: 's0004', size: 'fs', feel: '어색한 긴장', info: '두 사람 사이 거리가 좁혀지지 않는다', visible: 'Neither steps across the pavement gap.' },
+    { no: 5, id: 's0005', size: 'ms', feel: '망설임과 선택', info: '상자를 등 뒤로 감춘다', visible: 'Mochi hides the box behind her back.' },
+    { no: 6, id: 's0006', size: 'mfs', feel: '설렘에서 서운함과 충격', info: '미소가 굳고 눈가에 눈물이 맺힌 얼굴', visible: 'Mochi freezes as tears gather in her eyes.' },
+  ];
+
+  const board = {
+    FORMAT: 'shorts-9x16',
+    STORY: { shotVideoVersion: 2, language: 'ko' },
+    STRUCTURE: {
+      sequences: [{ id: 'seq1', scenes: specs.map(s => s.no) }],
+      scenes: specs.map(s => ({
+        no: s.no,
+        place: 'park',
+        render: { mode: 'generated_video' },
+        pictureBeats: [{ key: 'b0', opening: s.visible, summary: s.info }],
+      })),
+    },
+    SCENES: specs.map(s => ({
+      id: s.id,
+      scene: s.no,
+      type: 'points',
+      duration: 4,
+      boundaryBefore: { kind: 'scene_start', reason: 'Open scene ' + s.no },
+      shot: {
+        feel: s.feel,
+        info: s.info,
+        size: s.size,
+        why: 'Keep character and park bench context.',
+        angle: 'eye',
+        depth: { mode: 'deep', planes: ['character', 'bench'] },
+        directedFor: 'intent-' + s.id,
+        cameraWork: { technique: 'camera.static', reason: 'Hold frame on scene ' + s.no + '.' },
+      },
+      moments: [{ id: 'm0', beatKey: 'b0', visible: s.visible, pictureNeed: 'opening' }],
+      visual: {
+        guideFrames: [{ id: 'g0', triggers: ['opening'], momentIds: ['m0'], framing: { size: s.size }, picture: s.visible }],
+      },
+    })),
+  };
+
+  const cycles = {
+    version: 1,
+    cycles: [{
+      id: 'C01',
+      title: 'Missed confession at the bench',
+      actor: 'mochi',
+      shotIds: specs.map(s => s.id),
+      goal: { text: 'Give the gift.', shots: ['s0001'] },
+      attempt: { text: 'Bring out the box.', shots: ['s0002'] },
+      discovery: { text: 'Notice Bo looking away.', shots: ['s0003'] },
+      judgment: { text: 'Sense the distance.', shots: ['s0004'] },
+      choice: { text: 'Hide the box.', shots: ['s0005'] },
+      consequence: { text: 'Swallow tears.', shots: ['s0006'] },
+    }],
+  };
+  writeFileSync(join(directory, 'story-cycles.json'), JSON.stringify(cycles, null, 2));
+  const save = () => writeFileSync(join(directory, 'scenes.js'), 'window.SCENES=' + JSON.stringify(board.SCENES) + ';');
+  save();
+
+  // Preview and camera review packet on Scene 6 surface cross-scene cycle flatline + size/emotion/moment conflicts.
+  const preview6 = compositionPreview(board, 'a'.repeat(64), 6, undefined, undefined, directory);
+  assert.ok(preview6.findings.some(f => f.code === 'cycle_camera_flatline'));
+  assert.ok(preview6.findings.some(f => f.code === 'shot_size_intent'));
+  assert.ok(preview6.findings.some(f => f.code === 'emotion_shift_cut_review'));
+  assert.ok(preview6.findings.some(f => f.code === 'moment_coverage_conflict'));
+
+  const packet6 = cameraReviewPacket(episode, board, 6);
+  assert.equal(packet6.crossSceneContext?.previousShot?.id, 's0005');
+  assert.equal(packet6.crossSceneContext?.cycles?.[0]?.cycleId, 'C01');
+  const codes6 = new Set((packet6.unresolvedConflicts ?? []).map(c => c.code));
+  for (const expected of ['cycle_camera_flatline', 'shot_size_intent', 'emotion_shift_cut_review', 'moment_coverage_conflict']) {
+    assert.ok(codes6.has(expected), `missing ${expected} in ${[...codes6].join(', ')}`);
+  }
+
+  // Rubber-stamping ready without addressing unresolved conflicts is rejected.
+  assert.throws(() => recordSceneCameraReview(episode, board, 6, packet6.revision, {
+    reviewer: 'Independent reader',
+    independent: true,
+    verdict: 'ready',
+    assessments: [{ shotIds: ['s0006'], observation: 'Wide park frame.', alternative: 'Move closer.', reason: 'Static keeps geography.' }],
+  }), /camera_review_conflict_unresolved.*s0006/);
+
+  // Superficial boilerplate conflictResolutions are rejected.
+  assert.throws(() => recordSceneCameraReview(episode, board, 6, packet6.revision, {
+    reviewer: 'Independent reader',
+    independent: true,
+    verdict: 'ready',
+    assessments: [{
+      shotIds: ['s0006'],
+      observation: 'Wide park frame.',
+      alternative: 'Move closer.',
+      reason: 'Static keeps geography.',
+      conflictResolutions: [...codes6].map(code => ({ code, justification: 'intentional hold' })),
+    }],
+  }), /camera_review_conflict_superficial/);
+
+  // Decisive requiresRead moments with moment_coverage_conflict cannot be overridden without fixing the board.
+  board.SCENES[5].moments[0].requiresRead = true;
+  board.SCENES[5].moments[0].readWindow = { start: 0.5, end: 3.5 };
+  save();
+  const packetWithReqRead = cameraReviewPacket(episode, board, 6);
+  assert.throws(() => recordSceneCameraReview(episode, board, 6, packetWithReqRead.revision, {
+    reviewer: 'Independent reader',
+    independent: true,
+    verdict: 'ready',
+    assessments: [{
+      shotIds: ['s0006'],
+      observation: 'Wide park frame.',
+      alternative: 'Move closer.',
+      reason: 'Static keeps geography.',
+      conflictResolutions: [...codes6].map(code => ({
+        code,
+        justification: `Specific trade-off explanation for ${code} keeping the empty park bench around Mochi.`,
+      })),
+    }],
+  }), /camera_review_conflict_unresolved.*requiresRead:true/);
+
+  // An unnamed reaction still belongs to this scene, even without an intent draft.
+  const draft = structuredClone(board);
+  for (const card of draft.SCENES) delete card.id;
+  delete draft.SCENES[5].shot.feel;
+  delete draft.SCENES[5].shot.info;
+  const unnamed = cameraReviewPacket(episode, draft, 6);
+  assert.equal(unnamed.crossSceneContext?.nextShot, undefined);
+  assert.ok(unnamed.unresolvedConflicts?.some(c => c.shotId === 'shot-1' && c.requiresRead));
+  const preview = compositionPreview(draft, 'a'.repeat(64), 6, undefined, undefined, directory);
+  assert.ok(preview.directingGuides['shot-1'].findings.some(f => f.code === 'moment_coverage_conflict'));
+
+  // Fixing discovery (s0003 -> mcu, shallow) and emotional climax (s0006 -> cu, high angle, shallow) while keeping
+  // ALL SIX shots camera.static resolves every conflict without imposing any camera-motion quota.
+  board.SCENES[2].shot.size = 'mcu';
+  board.SCENES[2].shot.depth = { mode: 'shallow', focus: 'Mochi eyes noticing Bo' };
+  board.SCENES[2].visual.guideFrames[0].framing.size = 'mcu';
+
+  board.SCENES[5].shot.size = 'cu';
+  board.SCENES[5].shot.angle = 'high';
+  board.SCENES[5].shot.cutRole = 'reaction';
+  board.SCENES[5].shot.depth = { mode: 'shallow', focus: 'Mochi eyes and trembling lips' };
+  board.SCENES[5].visual.guideFrames[0].framing.size = 'cu';
+  save();
+
+  const fixedPacket6 = cameraReviewPacket(episode, board, 6);
+  assert.equal(fixedPacket6.unresolvedConflicts, undefined);
+  const receipt = recordSceneCameraReview(episode, board, 6, fixedPacket6.revision, {
+    reviewer: 'Independent reader',
+    independent: true,
+    verdict: 'ready',
+    assessments: [{
+      shotIds: ['s0006'],
+      observation: 'High-angle static CU with shallow focus isolates Mochi gathering tears.',
+      alternative: 'Dolly-in from MS.',
+      reason: 'Immediate static cut into CU lands the emotional turn cleanly without extra motion.',
+    }],
+  });
+  assert.equal(receipt.verdict, 'ready');
+});
+
+test('a prior setup or cycle edit can invalidate and resolve the current scene review', t => {
+  const episode = mkdtempSync(join(tmpdir(), 'camera-adjacency-'));
+  t.after(() => rmSync(episode, {recursive:true,force:true}));
+  const dir = join(episode,'storyboard');
+  mkdirSync(dir);
+  const card = (scene,size,feel,info) => ({scene,id:'s'+scene,type:'points',
+    shot:{size,angle:'eye',feel,info,cameraWork:{technique:'camera.static',reason:'Let the actor pause.'}}});
+  const board = {STORY:{shotVideoVersion:2},STRUCTURE:{scenes:[{no:1},{no:2}]},
+    SCENES:[card(1,'ws','Anticipation','The door opens'),card(2,'cu','Unease','The courier steps away')]};
+  const packet = () => cameraReviewPacket(episode,board,2);
+  const save = () => writeFileSync(join(dir,'scenes.js'),'window.SCENES='+JSON.stringify(board.SCENES)+';');
+  save();
+  const ready = {independent:true,reviewer:'Reader',verdict:'ready',assessments:[{shotIds:['s2'],
+    observation:'The courier retreats.',alternative:'Follow the exit.',reason:'He stops at the gate.'}]};
+  const first = packet();
+  recordSceneCameraReview(episode,board,2,first.revision,ready);
+  const cycleFile = join(dir,'story-cycles.json');
+  const guards = {};
+  requireSceneCameraReviews(episode,board,[2],guards);
+  assert.equal(guards[cycleFile],null);
+  board.SCENES[0].shot.size = 'cu';
+  save();
+  const repeat = packet();
+  assert.equal(repeat.status,'stale');
+  assert.ok(repeat.unresolvedConflicts.some(f => f.code === 'cross_scene_setup_repeat'));
+  assert.throws(() => recordSceneCameraReview(episode,board,2,first.revision,ready),/camera_review_stale/);
+  recordSceneCameraReview(episode,board,2,repeat.revision,{...ready,verdict:'needs_changes'});
+  board.SCENES[0].shot.size = 'ws';
+  save();
+  recordSceneCameraReview(episode,board,2,packet().revision,{...ready,corrections:'Restored the wider entrance.'});
+  const source = JSON.stringify({cycles:[{id:'C1',shotIds:['s1','s2']}]});
+  writeFileSync(cycleFile,source);
+  const status = evaluateSceneCameraReadiness(episode,board,2,episode);
+  assert.equal(status.status,'stale');
+  assert.equal(status.evidenceFiles[cycleFile],createHash('sha256').update(source).digest('hex'));
+  assert.equal(status.revision,packet().revision);
 });

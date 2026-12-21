@@ -46,11 +46,12 @@ export function sizeFromIntent(plan, opening = '') {
     const { size, why } = matches[0];
     return { size, why };
 }
-const hurt = /서운|섭섭|실망|억울|상처|아쉬|미련|쓸쓸|의문|\b(hurt|disappoint\w*|wistful|pout\w*|resent\w*|doubt\w*)\b/i;
-const shy = /수줍|부끄|쑥스|고백|설렘|설레|두근|다정|애틋|\b(shy\w*|bashful|blush\w*|confess\w*|tender\w*|flutter\w*)\b/i;
-const discovery = /발견|깨달|알아차|충격|놀라|경악|당황|오해|반대 방향|\b(discover\w*|realiz\w*|shock\w*|startl\w*|misunderstand\w*|opposite direction)\b/i;
+const hurt = /서운|섭섭|실망|억울|상처|아쉬|미련|쓸쓸|의문|배신|후회|체념|씁쓸|먹먹|울컥|애잔|\b(hurt|disappoint\w*|wistful|pout\w*|resent\w*|doubt\w*|betray\w*|regret\w*|resign\w*|bittersweet|heartbroken)\b/i;
+const shy = /수줍|부끄|쑥스|고백|설렘|설레|두근|다정|애틋|민망|어색|\b(shy\w*|bashful|blush\w*|confess\w*|tender\w*|flutter\w*|awkward\w*|embarrass\w*)\b/i;
+const discovery = /발견|깨달|알아차|충격|놀라|경악|당황|당혹|오해|반대 방향|\b(discover\w*|realiz\w*|shock\w*|startl\w*|disbelief|misunderstand\w*|opposite direction)\b/i;
 const pursuit = /초조|조급|다급|뒤따|따라가|쫓|\b(urgent|hurr\w*|follow\w*|chas\w*|anxious)\b/i;
 const spatialCue = /반대 방향|방향|거리|복도|길|공간|멀어|멀리|빈자리|빈 의자|배경|뒤편|전경|\b(opposite direction|direction|distance|corridor|street|hallway|space|empty|apart|behind|background|across)\b/i;
+const pureSpatialCue = /반대 방향|빈자리|빈 의자|텅 빈|멀어|멀리|전경과 배경|\b(opposite direction|empty|vacant|apart|dwarfed|across the (?:room|street|hall))\b/i;
 const advisoryRules = [
     {
         intent: /경외|압도|무력|\b(awe|overwhelmed|powerless\w*)\b/i,
@@ -59,6 +60,8 @@ const advisoryRules = [
         angleHint: 'eye or slight low/high to accentuate the surrounding scale',
         moveHint: 'hold or slow drift so the expanse registers',
         depthHint: 'deep focus across figure and environment',
+        recommendedDepth: 'deep',
+        recommendedAngles: ['eye', 'low', 'high'],
         why: 'Keep a human reference against the full expanse so scale carries the emotion.',
     },
     {
@@ -68,15 +71,31 @@ const advisoryRules = [
         angleHint: 'eye or high angle to expose surrounding emptiness',
         moveHint: 'static hold or slow pull-out to widen the void',
         depthHint: 'deep focus so the empty space reads clearly',
+        recommendedDepth: 'deep',
+        recommendedAngles: ['eye', 'high'],
         why: 'Show the empty space around the person; a tight crop hides the absence.',
     },
     {
         intent: discovery,
-        cue: spatialCue,
+        cue: pureSpatialCue,
         size: 'ws',
         angleHint: 'eye or elevated angle that clarifies spatial orientation',
         moveHint: 'static hold or pan/track that connects subject and spatial cue',
         depthHint: 'deep focus across both the observer and the spatial evidence',
+        recommendedDepth: 'deep',
+        recommendedAngles: ['eye', 'high'],
+        why: 'Keep the spatial relationship and direction legible before tightening onto a reaction.',
+    },
+    {
+        intent: discovery,
+        cue: spatialCue,
+        excludeCue: face,
+        size: 'ws',
+        angleHint: 'eye or elevated angle that clarifies spatial orientation',
+        moveHint: 'static hold or pan/track that connects subject and spatial cue',
+        depthHint: 'deep focus across both the observer and the spatial evidence',
+        recommendedDepth: 'deep',
+        recommendedAngles: ['eye', 'high'],
         why: 'Keep the spatial relationship and direction legible before tightening onto a reaction.',
     },
     {
@@ -86,6 +105,8 @@ const advisoryRules = [
         angleHint: 'eye or slight low angle following travel direction',
         moveHint: 'tracking or handheld follow matching the pace',
         depthHint: 'medium-deep focus keeping the gap between target and pursuer readable',
+        recommendedDepth: 'deep',
+        recommendedAngles: ['eye', 'low'],
         why: 'Keep stride, posture and closing distance legible; a static wide shot flattens urgency.',
     },
     {
@@ -95,6 +116,8 @@ const advisoryRules = [
         angleHint: 'eye level for balanced relational footing',
         moveHint: 'static hold or subtle micro-move keeping both reactions readable',
         depthHint: 'medium-deep focus holding both faces sharp',
+        recommendedDepth: 'deep',
+        recommendedAngles: ['eye'],
         why: 'Hold both people and their shared space together so the audience can compare reactions.',
     },
     {
@@ -103,6 +126,8 @@ const advisoryRules = [
         angleHint: 'eye level (or subtle high angle for vulnerability)',
         moveHint: 'static hold or gentle micro dolly-in on the emotional release',
         depthHint: 'shallow focus isolating face and shoulders from background clutter',
+        recommendedDepth: 'shallow',
+        recommendedAngles: ['eye', 'high'],
         why: 'Keep expression and upper-body posture together so hesitation or relief reads clearly.',
     },
     {
@@ -111,6 +136,8 @@ const advisoryRules = [
         angleHint: 'eye level at an intimate distance (avoid detached wide framing)',
         moveHint: 'static hold or slow micro push-in as the line lands',
         depthHint: 'shallow focus keeping eyes and mouth sharp while softening background',
+        recommendedDepth: 'shallow',
+        recommendedAngles: ['eye'],
         why: 'Shyness and confession depend on subtle eye, mouth and shoulder cues lost in medium-full or wide crops.',
     },
     {
@@ -119,14 +146,18 @@ const advisoryRules = [
         angleHint: 'eye or subtle high angle to convey vulnerability/isolation',
         moveHint: 'static hold or gentle dolly-in/dolly-out matching emotional withdrawal',
         depthHint: 'shallow focus isolating the expression while keeping context softly legible',
+        recommendedDepth: 'shallow',
+        recommendedAngles: ['eye', 'high'],
         why: 'Disappointment, hurt and doubt live in facial expression and posture; a wider crop dilutes them.',
     },
     {
-        intent: /충격|경악|분노|결심|\b(shock\w*|startl\w*|anger|angry|resolve|determination)\b/i,
+        intent: /충격|경악|당황|당혹|분노|결심|\b(shock\w*|startl\w*|disbelief|anger|angry|resolve|determination)\b/i,
         size: 'cu',
         angleHint: 'eye, subtle low (resolve/anger) or high/dutch (shock/disorientation)',
         moveHint: 'crisp static impact or motivated push-in onto the turning reaction',
         depthHint: 'shallow focus locking attention onto eyes and brow',
+        recommendedDepth: 'shallow',
+        recommendedAngles: ['eye', 'low', 'high', 'dutch'],
         why: 'Sharp emotional turns need a tight frame so the facial shift registers immediately.',
     },
     {
@@ -135,6 +166,8 @@ const advisoryRules = [
         angleHint: 'eye, high or subtle dutch angle supporting tension',
         moveHint: 'static tension hold or slow creeping dolly-in',
         depthHint: 'shallow focus (or rack focus when revealing a threat plane)',
+        recommendedDepth: 'shallow',
+        recommendedAngles: ['eye', 'high', 'dutch'],
         why: 'Keep facial tension readable unless a background threat explicitly requires wider staging.',
     },
     {
@@ -143,6 +176,8 @@ const advisoryRules = [
         angleHint: 'eye or subtle high angle supporting empathy',
         moveHint: 'held frame or slow pull-back',
         depthHint: 'shallow focus keeping expression legible',
+        recommendedDepth: 'shallow',
+        recommendedAngles: ['eye', 'high'],
         why: 'Keep facial grief legible unless surrounding emptiness is the primary visual cue.',
     },
 ];
@@ -155,23 +190,36 @@ export function directingFromIntent(plan, opening = '') {
     const cueText = stripQuotes(opening || plan.info);
     if ([feelText, infoText, cueText].some(s => excludedCue.test(s)))
         return;
-    const base = advisoryRules.find(rule => rule.intent.test(feelText) && (!rule.cue || rule.cue.test(infoText) || rule.cue.test(cueText)));
+    const base = advisoryRules.find(rule => rule.intent.test(feelText) &&
+        (!rule.cue || rule.cue.test(infoText) || rule.cue.test(cueText)) &&
+        (!rule.excludeCue || (!rule.excludeCue.test(infoText) && !rule.excludeCue.test(cueText))));
     if (exact) {
         const matched = advisoryRules.find(rule => rule.size === exact.size && rule.intent.test(feelText))
             ?? advisoryRules.find(rule => rule.size === exact.size);
+        const defaultDepth = TIGHT_SCALES.has(exact.size) || exact.size === 'mcu' ? 'shallow' : 'deep';
         return {
             size: exact.size,
             angleHint: matched?.angleHint ?? 'choose angle from power/vulnerability and visual evidence',
             moveHint: matched?.moveHint ?? 'hold when performance carries the beat, or motivate a single move on the cue',
-            depthHint: matched?.depthHint ?? (TIGHT_SCALES.has(exact.size) || exact.size === 'mcu'
+            depthHint: matched?.depthHint ?? (defaultDepth === 'shallow'
                 ? 'shallow focus isolating the primary cue' : 'deep focus preserving spatial relationships'),
+            recommendedDepth: matched?.recommendedDepth ?? defaultDepth,
+            ...(matched?.recommendedAngles ? { recommendedAngles: matched.recommendedAngles } : {}),
             why: exact.why,
         };
     }
     if (!base)
         return;
-    const { size, angleHint, moveHint, depthHint, why } = base;
-    return { size, angleHint, moveHint, depthHint, why };
+    const { size, angleHint, moveHint, depthHint, recommendedDepth, recommendedAngles, why } = base;
+    return {
+        size,
+        angleHint,
+        moveHint,
+        depthHint,
+        ...(recommendedDepth ? { recommendedDepth } : {}),
+        ...(recommendedAngles ? { recommendedAngles } : {}),
+        why,
+    };
 }
 const openingScale = (marks) => marks?.find(g => (g.cameraAnchor === 'start' || g.triggers.includes('opening')))?.framing?.size;
 // Once the author fixes a view, changing the crop requires a coordinated view edit.
@@ -196,9 +244,9 @@ export function applyIntentSize(plan, old, opening, guides) {
 }
 // Emotion families used strictly to detect contrasting emotional shifts inside a single shot.
 const EMOTION_POLES = [
-    ['warm', /설렘|설레|기대|기쁨|환희|행복|안도|안심|수줍|따뜻|희망|미소|hy vọng|hào hứng|\b(excit\w*|expect\w*|anticipat\w*|joy\w*|happy|happiness|relief|relieved|warm\w*|hope|hopeful|shy\w*|tender\w*|vui)\b/iu],
-    ['shock', /충격|경악|놀라|당황|얼어붙|배신|절망|공포|두려|불안|초조|긴장|호러|공황|hoảng sợ|lo lắng|sốc|\b(shock\w*|stun\w*|startl\w*|panic\w*|dread|fear(?:ful|ing|s)?|terror|anxious|anxiety|alarm\w*)\b/iu],
-    ['hurt', /서운|섭섭|실망|슬픔|슬프|상처|분노|화남|억울|오해|의문|배신감|thất vọng|buồn|\b(hurt|disappoint\w*|sad\w*|grief|anger|angry|rage|misunderstand\w*|doubt\w*|betray\w*)\b/iu],
+    ['warm', /설렘|설레|기대|기쁨|환희|행복|안도|안심|수줍|따뜻|희망|미소|다정|친밀|hy vọng|hào hứng|\b(excit\w*|expect\w*|anticipat\w*|joy\w*|happy|happiness|relief|relieved|warm\w*|hope|hopeful|shy\w*|tender\w*|fond\w*|vui)\b/iu],
+    ['shock', /충격|경악|놀라|당황|당혹|얼어붙|배신|절망|공포|두려|불안|초조|긴장|호러|공황|hoảng sợ|lo lắng|sốc|\b(shock\w*|stun\w*|startl\w*|disbelief|panic\w*|dread|fear(?:ful|ing|s)?|terror|anxious|anxiety|alarm\w*)\b/iu],
+    ['hurt', /서운|섭섭|실망|슬픔|슬프|상처|분노|화남|억울|오해|의문|배신감|후회|체념|씁쓸|먹먹|민망|어색|thất vọng|buồn|\b(hurt|disappoint\w*|sad\w*|grief|anger|angry|rage|misunderstand\w*|doubt\w*|betray\w*|regret\w*|resign\w*|awkward\w*|embarrass\w*)\b/iu],
 ];
 const NEGATED_SHIFT = /\b(never|no|not|without)\s+(?:comes?|arrives?|turns?|shifts?|becomes?|happens?)\b|오지\s*않|바뀌지\s*않|변하지\s*않/iu;
 const PIVOT_REVERSAL = /반전|급변|전환|무너지|얼어붙|\b(turns?\s+(?:into|to)|shifts?\s+(?:into|to)|gives?\s+way\s+to|breaks?\s+into|snaps?\s+into)\b/iu;
@@ -344,34 +392,90 @@ export function insertDetailAdvice(card, isV2 = false) {
             'Evaluate a dedicated insert cut (cutRole: "insert", tight cu/ecu) or foreground framing with readable timing.' + contractNote,
     ];
 }
-export function sizeAdvice(card) {
+const MULTI_PLANE_CUE = /빈자리|빈 의자|텅 빈|배경|뒤편|뒤에서|반대 방향|전경과 배경|두 사람|두 인물|\b(empty|vacant|background|behind|opposite direction|both (?:people|characters|planes)|foreground and background)\b/i;
+export function depthIntentFindings(card, opening = '') {
+    const p = card.shot;
+    if (!p?.feel || !p.info || !p.depth)
+        return [];
+    const depth = p.depth;
+    if (!depth.mode)
+        return [];
+    const hint = directingFromIntent(p, opening);
+    if (!hint?.recommendedDepth)
+        return [];
+    const hasRackFocus = (p.techniques ?? []).some(t => t.id === 'camera.rack-focus');
+    const infoText = stripQuotes(p.info);
+    const findings = [];
+    if (hint.recommendedDepth === 'deep' && MULTI_PLANE_CUE.test(infoText) && depth.mode === 'shallow' && !hasRackFocus) {
+        findings.push({
+            consequential: true,
+            message: `Shallow focus conflicts with the spatial or multi-plane evidence in feel/info (${hint.depthHint}); use deep focus across the relevant planes or motivate a camera.rack-focus shift.`,
+        });
+    }
+    else if (hint.recommendedDepth === 'shallow' &&
+        p.size &&
+        (TIGHT_SCALES.has(p.size) || p.size === 'mcu') &&
+        depth.mode === 'deep' &&
+        !(Array.isArray(depth.planes) && depth.planes.length >= 2 && depth.reason?.trim())) {
+        findings.push({
+            consequential: false,
+            message: `Deep focus on an intimate ${p.size} reaction keeps background detail competing with the primary expression; prefer shallow focus (${hint.depthHint}) or explain the required second plane in depth.reason.`,
+        });
+    }
+    return findings;
+}
+export function sizeIntentFindings(card) {
     const p = card.shot;
     if (!p?.feel || !p.info)
         return [];
-    const advice = [];
+    const findings = [];
     const marks = card.visual?.guideFrames ?? [];
     const start = openingScale(marks);
-    const end = marks.find(g => g.cameraAnchor === 'end')?.framing?.size;
-    if (!p.size || !p.why)
-        advice.push('Choose an opening size from feel and info. Explain in why what the alternative would hide or reveal too soon.');
-    if (start && p.size && (start === 'ls' ? 'ws' : start) !== (p.size === 'ls' ? 'ws' : p.size))
-        advice.push('Opening guide ' + start + ' differs from shot size ' + p.size + '. Check the first visible cue.');
-    if (end && p.size && end !== p.size && p.cameraWork?.technique === 'camera.static')
-        advice.push('Check that subject movement within the hold accounts for the change from ' + p.size + ' to ' + end + '.');
+    const endGuide = marks.find(g => g.cameraAnchor === 'end' && g.referenceUse !== 'pose');
+    const end = endGuide?.framing?.size;
+    if (!p.size || !p.why) {
+        findings.push({
+            consequential: false,
+            message: 'Choose an opening size from feel and info. Explain in why what the alternative would hide or reveal too soon.',
+        });
+    }
+    if (start && p.size && (start === 'ls' ? 'ws' : start) !== (p.size === 'ls' ? 'ws' : p.size)) {
+        findings.push({
+            consequential: true,
+            message: 'Opening guide ' + start + ' differs from shot size ' + p.size + '. Check the first visible cue.',
+        });
+    }
+    if (end && p.size && end !== p.size && p.cameraWork?.technique === 'camera.static') {
+        findings.push({
+            consequential: false,
+            message: 'Check that subject movement within the hold accounts for the change from ' + p.size + ' to ' + end + '.',
+        });
+    }
     if (p.size && Object.hasOwn(SCALE_RANK, p.size)) {
         const opening = card.moments?.[0]?.visible ?? '';
         const hint = directingFromIntent(p, opening);
         if (hint && Object.hasOwn(SCALE_RANK, hint.size)) {
             const actualRank = SCALE_RANK[p.size];
             const hintRank = SCALE_RANK[hint.size];
-            const endRank = end && Object.hasOwn(SCALE_RANK, end) ? SCALE_RANK[end] : undefined;
-            const bridgedByEnd = endRank !== undefined && Math.abs(endRank - hintRank) <= 1;
+            const landingSize = p.landing?.crop?.toLowerCase().match(/\b(els|ls|ws|fs|mfs|ms|mcu|cu|choker|ecu)\b/)?.[1];
+            const closeRank = end && Object.hasOwn(SCALE_RANK, end)
+                ? SCALE_RANK[end]
+                : landingSize && Object.hasOwn(SCALE_RANK, landingSize)
+                    ? SCALE_RANK[landingSize]
+                    : undefined;
+            const bridgedByEnd = closeRank !== undefined && Math.abs(closeRank - hintRank) <= 1 && p.cameraWork?.technique !== 'camera.static';
             if (Math.abs(actualRank - hintRank) >= 2 && !bridgedByEnd) {
                 const dir = actualRank < hintRank ? 'wider' : 'closer';
-                advice.push(`Shot size ${p.size} is ${dir} than feel/info suggests (${hint.size}). ` +
-                    `Confirm why ${p.size} keeps the cue legible, or align size (${hint.size}), angle (${hint.angleHint}), movement (${hint.moveHint}) and depth (${hint.depthHint}) together.`);
+                findings.push({
+                    consequential: true,
+                    message: `Shot size ${p.size} is ${dir} than feel/info suggests (${hint.size}). ` +
+                        `Confirm why ${p.size} keeps the cue legible, or align size (${hint.size}), angle (${hint.angleHint}), movement (${hint.moveHint}) and depth (${hint.depthHint}) together.`,
+                });
             }
         }
     }
-    return advice;
+    return findings;
+}
+export function sizeAdvice(card) {
+    return sizeIntentFindings(card).map(f => f.message);
 }

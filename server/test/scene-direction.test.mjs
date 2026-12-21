@@ -72,6 +72,23 @@ test('camera advice reports and never refuses', () => {
   thought[1].narration = [{delivery:'on_screen', tts:'Take it.'}];
   const turn = direction.cameraAdvice(board({...scene({cameraMoves:[]}), turn:'She understands the gift.'}, thought)).find(row => row.code === 'camera_turn_held');
   assert.deepEqual(turn.shots, ['s0003']);
+  // Three consecutive single-shot scenes locked at eye level in fs/mfs/ms across distinct feel/info report cycle_camera_flatline; stepping closer clears it.
+  const crossFlat = {
+    STORY:{shotVideoVersion:2},
+    STRUCTURE:{scenes:[{no:1},{no:2},{no:3}]},
+    SCENES:[
+      {id:'s0001',scene:1,shot:{size:'fs',angle:'eye',feel:'기대',info:'도착한다',cameraWork:{technique:'camera.static',reason:'Hold.'}}},
+      {id:'s0002',scene:2,shot:{size:'mfs',angle:'eye',feel:'탐색',info:'다가간다',cameraWork:{technique:'camera.static',reason:'Hold.'}}},
+      {id:'s0003',scene:3,shot:{size:'ms',angle:'eye',feel:'서운함',info:'멈춰 선다',cameraWork:{technique:'camera.static',reason:'Hold.'}}},
+    ],
+  };
+  assert.deepEqual(codes(crossFlat), ['cycle_camera_flatline']);
+  const extended = structuredClone(crossFlat);
+  extended.STRUCTURE.scenes.unshift({no:4});
+  extended.SCENES.unshift({id:'s0004',scene:4,shot:{...extended.SCENES[0].shot,size:'ws'}});
+  assert.deepEqual(codes(extended), ['cycle_camera_flatline']);
+  crossFlat.SCENES[2].shot.size = 'cu';
+  assert.deepEqual(codes(crossFlat), []);
 });
 
 test('staged camera keys give the size change, travel and turn the review shows', () => {

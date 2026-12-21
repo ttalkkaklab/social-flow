@@ -15,13 +15,25 @@ export function reviewedFixture(episode, board, sceneNo) {
     const packet = cameraReviewPacket(episode, board, no);
     if (packet.status === 'ready') continue;
     const unresolved = new Set(packet.cameraCoverage.unresolvedShotIds);
-    const assessments = packet.shots.map(shot => ({shotIds:[shot.id],
+    const assessments = packet.shots.map(shot => {
+      const conflictCodes = [...new Set((shot.conflicts ?? []).map(c => c.code))];
+      return {
+        shotIds:[shot.id],
         observation:'The opening and landing match the fixture action.',
         alternative:'A held shot would keep the opening composition.',
         reason:unresolved.has(shot.id) ? 'Preserve the legacy fixture’s model-directed shot.' : 'Keep the camera coverage specified by this test.',
-        ...(unresolved.has(shot.id) && packet.cameraCoverage.allowsModelDiscretion ? {modelDiscretion:true} : {})}));
+        ...(unresolved.has(shot.id) && packet.cameraCoverage.allowsModelDiscretion ? {modelDiscretion:true} : {}),
+        ...(conflictCodes.length ? {
+          conflictResolutions: conflictCodes.map(code => ({
+            code,
+            justification: `Preserve synthetic media-routing fixture staging on ${shot.id} (${code}) to test downstream compilation.`,
+          })),
+        } : {}),
+      };
+    });
     recordSceneCameraReview(episode, board, no, packet.revision, {
       reviewer:'Independent fixture reviewer', independent:true, verdict:'ready', assessments,
+      ...(packet.lastReview?.verdict === 'needs_changes' ? {corrections:'Verified updated fixture staging.'} : {}),
     });
   }
 }
