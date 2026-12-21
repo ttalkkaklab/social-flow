@@ -166069,7 +166069,9 @@ var usesCameraStates = (scene) => {
 };
 var gripView = {
   forearmFrom: external_exports.enum(["left", "lower_left", "below", "lower_right", "right", "upper_right", "above", "upper_left"]).optional().describe("Direction from the grip back toward the elbow in this picture. Omit if the wrist and sleeve are hidden."),
-  thumb: external_exports.enum(["near", "far", "edge"]).optional().describe("Where the thumb contacts a flat prop relative to the lens.")
+  thumb: external_exports.enum(["near", "far", "edge"]).optional().describe("Where the thumb contacts a flat prop relative to the lens."),
+  face: external_exports.enum(["front", "back", "edge"]).optional().describe("Which physical face of a flat prop the camera sees. Keep front tied to the same identifying detail across reverses."),
+  height: external_exports.enum(["below_waist", "waist", "chest", "face", "above_head"]).optional().describe("Height relative to the holder. Omit if the crop hides the reference.")
 };
 var guideFramesSchema = external_exports.array(external_exports.object({
   imageDirection: imageDirectionSchema.optional(),
@@ -166801,14 +166803,7 @@ var compositionCheckSchema = external_exports.object({
       cue: nonEmpty2
     }).strict()).optional(),
     propSpans: external_exports.array(external_exports.object({ id: nonEmpty2, width: external_exports.number().positive().max(1) }).strict()).optional(),
-    hands: external_exports.array(external_exports.object({
-      actor: nonEmpty2,
-      side: external_exports.enum(["left", "right"]),
-      holding: nonEmpty2.optional(),
-      state: nonEmpty2.optional(),
-      ...gripView,
-      height: external_exports.enum(["below_waist", "waist", "chest", "face", "above_head"]).optional()
-    }).strict()).optional()
+    hands: external_exports.array(external_exports.object({ actor: nonEmpty2, side: external_exports.enum(["left", "right"]), holding: nonEmpty2.optional(), state: nonEmpty2.optional(), ...gripView }).strict()).optional()
   }).strict()).optional(),
   observations: external_exports.array(external_exports.object({
     shotId: nonEmpty2,
@@ -166870,10 +166865,12 @@ var xyz = external_exports.array(external_exports.number().finite()).length(3);
 var focusMarkSchema = external_exports.object({
   distanceM: external_exports.number().positive(),
   ids: external_exports.array(nonEmpty2).min(1),
+  fStop: external_exports.number().positive().optional().describe("Aperture at this mark. Otherwise use the shot aperture."),
   props: external_exports.record(external_exports.union([xyz, external_exports.object({
     position: xyz,
     normal: xyz,
     readers: external_exports.array(nonEmpty2).describe("Use camera and the IDs of any actors who must read this face."),
+    face: external_exports.enum(["front", "back"]).optional().describe("Physical side the normal points out of, even when only the edge is visible."),
     edgeOn: external_exports.boolean().optional()
   }).strict()])).optional()
 }).strict();
@@ -166887,7 +166884,7 @@ var cameraMarkSchema = external_exports.object({
   width: external_exports.number().positive().optional(),
   height: external_exports.number().positive().optional(),
   rollDeg: external_exports.number().optional()
-}).passthrough().refine((c) => !!c.target || !!c.rotationQuaternion, "Supply the lens target or its rotation quaternion");
+}).strict().refine((c) => !!c.target || !!c.rotationQuaternion, "Supply the lens target or its rotation quaternion");
 var verticalMark = external_exports.enum(["up", "level", "down"]);
 var personMarkSchema = external_exports.object({
   position: xyz,
@@ -166898,7 +166895,7 @@ var personMarkSchema = external_exports.object({
   vertical: verticalMark.optional(),
   eyesClosed: external_exports.boolean().optional(),
   exited: external_exports.boolean().optional()
-}).passthrough();
+}).strict();
 var spatialContinuitySchema = external_exports.object({
   version: external_exports.literal(1),
   places: external_exports.record(external_exports.object({
@@ -170440,11 +170437,13 @@ function buildShotImageRequest(args, win) {
   const phase = guideAnchor && !isOpening(guideAnchor) ? guideAnchor.cameraAnchor === "end" || result2 ? "end" : "middle" : args.frame;
   const optics = loadFromHere2(join22(REFERENCES_DIR, "scene-direction.js")).opticsWords(visual.camera);
   const pose = guideAnchor ?? (phase === "start" ? openingMark(shot2) : shot2.visual?.guideFrames?.find((g) => g.cameraAnchor === "end") ?? shot2.visual?.guideFrames?.find((g) => !isOpening(g) && g.triggers.includes("result") && finalMoment && g.momentIds?.includes(finalMoment)));
-  const wrists = (pose?.visibleHands ?? []).filter((h2) => h2.forearmFrom || h2.thumb).map((h2) => {
+  const wrists = (pose?.visibleHands ?? []).filter((h2) => h2.forearmFrom || h2.thumb || h2.face || h2.height).map((h2) => {
     const owner2 = h2.actor + (h2.side === "either" ? " hand" : " " + h2.side + " hand");
     const direction3 = h2.forearmFrom && "forearm approaches the grip from " + h2.forearmFrom.replace("_", " ") + " in this view";
     const thumb = h2.thumb && "thumb on the " + (h2.thumb === "edge" ? "edge" : h2.thumb + " face") + " of the prop";
-    return owner2 + ": " + [direction3, thumb].filter(Boolean).join(", ") + ".";
+    const surface = h2.face && "camera sees the " + h2.face + " of " + (h2.holding || "the prop");
+    const level = h2.height && "hold at " + h2.height.replace("_", " ") + " level";
+    return owner2 + ": " + [direction3, thumb, surface, level].filter(Boolean).join(", ") + ".";
   });
   const spatialWords = (actors) => [
     spatialContinuity().promptFor(continuityPlan, phase, actors, args.prompt, args.guideFrame),

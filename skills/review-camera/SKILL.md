@@ -116,7 +116,10 @@ A camera review marked `ready` authorizes drawing only. After generation check t
 image verdict with `composition_check.selection`. A blocked frame needs repair
 even if the shooting plan is current.
 Check each planned focus mark and prop face against the named readers. If the aperture
-changes, recheck exposure and the visible blur before accepting the plan. Match the lens to the Blender
+changes, record the new `fStop` at that focus mark. Count stops from the
+actual starting aperture. Closing from f/2.8 to f/11 costs four stops at the
+same shutter and sensitivity. Check the lighting change and visible blur.
+Match the lens to the Blender
 sensor and camera. Check the observed blur and subject separation independently. A 50 mm lens
 does not prove shallow focus. Measure azimuth on the original line. The perpendicular master is 90 degrees. Looking over a
 partner on screen right from that side gives a value between 0 and 90 degrees. Compare the

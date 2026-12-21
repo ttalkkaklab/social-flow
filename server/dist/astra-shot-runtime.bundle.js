@@ -60436,7 +60436,9 @@ var cameraSchema = external_exports.record(external_exports.unknown()).superRefi
 var imagePromptRole = external_exports.enum(["start", "end", "shot_reference", "scene_start", "scene_end"]);
 var gripView = {
   forearmFrom: external_exports.enum(["left", "lower_left", "below", "lower_right", "right", "upper_right", "above", "upper_left"]).optional().describe("Direction from the grip back toward the elbow in this picture. Omit if the wrist and sleeve are hidden."),
-  thumb: external_exports.enum(["near", "far", "edge"]).optional().describe("Where the thumb contacts a flat prop relative to the lens.")
+  thumb: external_exports.enum(["near", "far", "edge"]).optional().describe("Where the thumb contacts a flat prop relative to the lens."),
+  face: external_exports.enum(["front", "back", "edge"]).optional().describe("Which physical face of a flat prop the camera sees. Keep front tied to the same identifying detail across reverses."),
+  height: external_exports.enum(["below_waist", "waist", "chest", "face", "above_head"]).optional().describe("Height relative to the holder. Omit if the crop hides the reference.")
 };
 var guideFramesSchema = external_exports.array(external_exports.object({
   imageDirection: imageDirectionSchema.optional(),
@@ -60658,14 +60660,7 @@ var compositionCheckSchema = external_exports.object({
       cue: nonEmpty2
     }).strict()).optional(),
     propSpans: external_exports.array(external_exports.object({ id: nonEmpty2, width: external_exports.number().positive().max(1) }).strict()).optional(),
-    hands: external_exports.array(external_exports.object({
-      actor: nonEmpty2,
-      side: external_exports.enum(["left", "right"]),
-      holding: nonEmpty2.optional(),
-      state: nonEmpty2.optional(),
-      ...gripView,
-      height: external_exports.enum(["below_waist", "waist", "chest", "face", "above_head"]).optional()
-    }).strict()).optional()
+    hands: external_exports.array(external_exports.object({ actor: nonEmpty2, side: external_exports.enum(["left", "right"]), holding: nonEmpty2.optional(), state: nonEmpty2.optional(), ...gripView }).strict()).optional()
   }).strict()).optional(),
   observations: external_exports.array(external_exports.object({
     shotId: nonEmpty2,
@@ -60720,10 +60715,12 @@ var xyz = external_exports.array(external_exports.number().finite()).length(3);
 var focusMarkSchema = external_exports.object({
   distanceM: external_exports.number().positive(),
   ids: external_exports.array(nonEmpty2).min(1),
+  fStop: external_exports.number().positive().optional().describe("Aperture at this mark. Otherwise use the shot aperture."),
   props: external_exports.record(external_exports.union([xyz, external_exports.object({
     position: xyz,
     normal: xyz,
     readers: external_exports.array(nonEmpty2).describe("Use camera and the IDs of any actors who must read this face."),
+    face: external_exports.enum(["front", "back"]).optional().describe("Physical side the normal points out of, even when only the edge is visible."),
     edgeOn: external_exports.boolean().optional()
   }).strict()])).optional()
 }).strict();
@@ -60737,7 +60734,7 @@ var cameraMarkSchema = external_exports.object({
   width: external_exports.number().positive().optional(),
   height: external_exports.number().positive().optional(),
   rollDeg: external_exports.number().optional()
-}).passthrough().refine((c) => !!c.target || !!c.rotationQuaternion, "Supply the lens target or its rotation quaternion");
+}).strict().refine((c) => !!c.target || !!c.rotationQuaternion, "Supply the lens target or its rotation quaternion");
 var verticalMark = external_exports.enum(["up", "level", "down"]);
 var personMarkSchema = external_exports.object({
   position: xyz,
@@ -60748,7 +60745,7 @@ var personMarkSchema = external_exports.object({
   vertical: verticalMark.optional(),
   eyesClosed: external_exports.boolean().optional(),
   exited: external_exports.boolean().optional()
-}).passthrough();
+}).strict();
 var spatialContinuitySchema = external_exports.object({
   version: external_exports.literal(1),
   places: external_exports.record(external_exports.object({

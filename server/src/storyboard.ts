@@ -490,6 +490,8 @@ const gripView = {
   forearmFrom:z.enum(['left','lower_left','below','lower_right','right','upper_right','above','upper_left']).optional()
     .describe('Direction from the grip back toward the elbow in this picture. Omit if the wrist and sleeve are hidden.'),
   thumb:z.enum(['near','far','edge']).optional().describe('Where the thumb contacts a flat prop relative to the lens.'),
+  face:z.enum(['front','back','edge']).optional().describe('Which physical face of a flat prop the camera sees. Keep front tied to the same identifying detail across reverses.'),
+  height:z.enum(['below_waist','waist','chest','face','above_head']).optional().describe('Height relative to the holder. Omit if the crop hides the reference.'),
 };
 export const guideFramesSchema = z.array(z.object({
   imageDirection: imageDirectionSchema.optional(),
@@ -1120,8 +1122,7 @@ export const compositionCheckSchema = z.object({
     departures:z.array(z.object({actor:nonEmpty,side:z.enum(['left','right']),holding:nonEmpty,
       edge:z.enum(['top','bottom','left','right']),cue:nonEmpty}).strict()).optional(),
     propSpans:z.array(z.object({id:nonEmpty,width:z.number().positive().max(1)}).strict()).optional(),
-    hands:z.array(z.object({actor:nonEmpty,side:z.enum(['left','right']),holding:nonEmpty.optional(),state:nonEmpty.optional(),...gripView,
-      height:z.enum(['below_waist','waist','chest','face','above_head']).optional()}).strict()).optional(),
+    hands:z.array(z.object({actor:nonEmpty,side:z.enum(['left','right']),holding:nonEmpty.optional(),state:nonEmpty.optional(),...gripView}).strict()).optional(),
   }).strict()).optional(),
   observations:z.array(z.object({
     shotId:nonEmpty,basis:z.string().regex(/^[a-f0-9]{64}$/),
@@ -1175,8 +1176,10 @@ export const productionSchema = z.object({ mode: tuple([...V.PRODUCTION_MODES, '
 const xyz = z.array(z.number().finite()).length(3);
 const focusMarkSchema = z.object({
   distanceM:z.number().positive(),ids:z.array(nonEmpty).min(1),
+  fStop:z.number().positive().optional().describe('Aperture at this mark. Otherwise use the shot aperture.'),
   props:z.record(z.union([xyz,z.object({
     position:xyz,normal:xyz,readers:z.array(nonEmpty).describe('Use camera and the IDs of any actors who must read this face.'),
+    face:z.enum(['front','back']).optional().describe('Physical side the normal points out of, even when only the edge is visible.'),
     edgeOn:z.boolean().optional(),
   }).strict()])).optional(),
 }).strict();
@@ -1184,12 +1187,12 @@ const cameraMarkSchema = z.object({
   position:xyz,target:xyz.optional(),rotationQuaternion:z.array(z.number().finite()).length(4).optional(),
   lensMm:z.number().positive(),at:z.number().min(0).max(1).optional(),guideFrame:z.number().int().positive().optional(),
   width:z.number().positive().optional(),height:z.number().positive().optional(),rollDeg:z.number().optional(),
-}).passthrough().refine(c=>!!c.target || !!c.rotationQuaternion,'Supply the lens target or its rotation quaternion');
+}).strict().refine(c=>!!c.target || !!c.rotationQuaternion,'Supply the lens target or its rotation quaternion');
 const verticalMark=z.enum(['up','level','down']);
 const personMarkSchema=z.object({
   position:xyz,height:z.number().positive(),seat:nonEmpty.optional(),headRadiusM:z.number().positive().optional(),
   target:nonEmpty.nullable().optional(),vertical:verticalMark.optional(),eyesClosed:z.boolean().optional(),exited:z.boolean().optional(),
-}).passthrough();
+}).strict();
 export const spatialContinuitySchema=z.object({
   version:z.literal(1),places:z.record(z.object({
     actors:z.record(personMarkSchema),landmarks:z.record(xyz).optional(),landmarkRadiiM:z.record(z.number().positive()).optional(),
@@ -4907,11 +4910,13 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
   const optics = loadFromHere(join(REFERENCES_DIR,'scene-direction.js')).opticsWords(visual.camera);
   const pose = guideAnchor ?? (phase==='start' ? openingMark(shot) : shot.visual?.guideFrames?.find(g=>g.cameraAnchor==='end') ??
     shot.visual?.guideFrames?.find(g=>!isOpening(g) && g.triggers.includes('result') && finalMoment && g.momentIds?.includes(finalMoment)));
-  const wrists = (pose?.visibleHands ?? []).filter(h=>h.forearmFrom || h.thumb).map(h=>{
+  const wrists = (pose?.visibleHands ?? []).filter(h=>h.forearmFrom || h.thumb || h.face || h.height).map(h=>{
     const owner = h.actor + (h.side==='either' ? ' hand' : ' '+h.side+' hand');
     const direction = h.forearmFrom && 'forearm approaches the grip from '+h.forearmFrom.replace('_',' ')+' in this view';
     const thumb = h.thumb && 'thumb on the '+(h.thumb==='edge' ? 'edge' : h.thumb+' face')+' of the prop';
-    return owner+': '+[direction,thumb].filter(Boolean).join(', ')+'.';
+    const surface = h.face && 'camera sees the '+h.face+' of '+(h.holding || 'the prop');
+    const level = h.height && 'hold at '+h.height.replace('_',' ')+' level';
+    return owner+': '+[direction,thumb,surface,level].filter(Boolean).join(', ')+'.';
   });
   const spatialWords = (actors:string[]) => [spatialContinuity().promptFor(continuityPlan,phase,actors,args.prompt,args.guideFrame),
     ...wrists,optics && 'Photograph with '+optics+'.'].filter(Boolean).join(' ');

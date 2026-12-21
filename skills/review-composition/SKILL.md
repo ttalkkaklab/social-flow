@@ -44,8 +44,9 @@ a check of the actor's mark, camera and performance. A visible lean can explain 
 For `prop_contact_unverified`, find the first contact in the intervening action.
 A joint grip establishes possession at that instant, not the earlier approach.
 
-In inserts, trace back from the held edge to the sleeve. Record `forearmFrom` and
-`thumb` in the hand read before revealing each guide. A hand can stay anatomically
+In inserts, trace back from the held edge to the sleeve. Record `forearmFrom`,
+`height` and, for flat objects, `face` and `thumb` in the hand read before
+revealing each guide. A hand can stay anatomically
 left while its sleeve moves impossibly across the frame. Compare the contact side,
 print direction and wrist turn. Keep a hidden cue unverified. Check the actor's
 view of a page separately from the viewer's. A blurred edge cannot show who can
@@ -88,8 +89,10 @@ blocks selection. Without the wardrobe, prop and set comparisons the result
 remains unverified. A reviewed still says nothing about unseen intervals.
 Read `continuityDecision` on the shot for the joint finding. A camera plan cannot certify pixels. For picture selection check `pictureReview` and the corresponding phases in `spatialReview`.
 Inspect `motionChecks` for hands leaving the crop and for changes in head height
-relative to a fixed landmark. A visible nod may explain the latter. A reviewed
-still never clears those gaps. `motionContinuity` stays unverified until playback
+relative to a fixed landmark. A visible nod may explain the latter. Any open
+motion check keeps still selection unverified. For `prop_contact_change` trace the
+thumb to the last identifiable face before the edge came into view. Check for
+a visible release. `motionContinuity` stays unverified until playback
 is checked outside this still reader. Record that review separately.
 Reject a visible contradiction even when the moment and hand state match. For a still with no
 footage, report the picture decision and the motion decision separately. Keep unobserved

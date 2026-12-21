@@ -167,7 +167,7 @@ function sceneState(board) {
     if (spec && !roster.size && cast.length && !changes.some(c=>c.kind==='enter')) warn('spatial_roster_missing');
     if (spec && !actors.length && !keys.length && !samples.length) warn('spatial_camera_missing start');
     const shape = board.FORMAT?.aspect ?? board.FORMAT;
-    const aspect = /16[x:]9/.test(shape) ? 16/9 : /1[x:]1/.test(shape) ? 1 : 9/16;
+    const boardAspect = /16[x:]9/.test(shape) ? 16/9 : /1[x:]1/.test(shape) ? 1 : 9/16;
     const times = sampleTimes(card,keys,samples,warn);
     const scene=scenes.get(card.scene);
     const policy=scene?.directionDefaults?.cameraPolicy ?? scene?.cameraPolicy;
@@ -198,6 +198,7 @@ function sceneState(board) {
     const atMark=(c,t)=>c.phase===t.phase && (c.guideFrame===undefined ? !t.guideFrame : c.guideFrame===(t.guideFrame ?? t.matchedGuide));
     for (const [index,instant] of times.entries()) {
       const {phase,i,time,sample,camera,guide,guideFrame,matchedGuide}=instant;
+      const aspect=camera?.width && camera?.height ? camera.width/camera.height : boardAspect;
       const applies=c=>atMark(c,instant);
       for (const change of changes.filter(applies)) {
         const old = roster.get(change.actor);
@@ -215,8 +216,7 @@ function sceneState(board) {
       const points = [], world = new Map(), measured = [];
       function pin(id,pos,person,seat) {
         if (!safe(id) || !vector(pos) || world.has(id)) { warn('spatial_mark_invalid '+id); return; }
-        const frameAspect=camera?.width && camera?.height ? camera.width/camera.height : aspect;
-        const p = project(camera,pos,frameAspect);
+        const p = project(camera,pos,aspect);
         if (!p) { warn('spatial_camera_missing '+phase); return; }
         const ray = lookup(person ? sample?.subjects : sample?.landmarks,id);
         let occluder = ray?.inFrame && ray.blockedBy;
@@ -226,7 +226,7 @@ function sceneState(board) {
         if (!person && !radius && !ray && portable && p.inFrame)
           occluder=foregroundHead(camera,pos,world,roster);
         const rx = radius>0 && p.depth>radius ? radius*camera.lensMm/(36*p.depth) : 0;
-        const ry = rx*frameAspect;
+        const ry = rx*aspect;
         const distance = v=>Math.max(-v,0,v-1);
         const rim = rx>0 && !p.inFrame && Math.hypot(distance(p.xy[0])/rx,distance(p.xy[1])/ry)<1;
         const visible = !occluder && (rim || (ray ? ray.inFrame : p.inFrame));
@@ -247,7 +247,7 @@ function sceneState(board) {
                 Math.abs(pose.xy[0]-xy[0])<.03 && Math.abs(pose.xy[1]-xy[1])<.03;
             });
             const shift=36*p.depth/camera.lensMm;
-            const dx=(xy[0]-p.xy[0])*shift,dy=(xy[1]-p.xy[1])*shift/frameAspect;
+            const dx=(xy[0]-p.xy[0])*shift,dy=(xy[1]-p.xy[1])*shift/aspect;
             const span=Math.hypot(dx,dy,(ray.depth ?? p.depth)-p.depth);
             if (keyed && dy<-.05 && span<roster.get(id).height*.35)
               point.poseOffsetM=round(span);
@@ -346,7 +346,8 @@ function sceneState(board) {
         warn('spatial_unregistered '+phase+' '+item.id);
       const focusKey=guideFrame || matchedGuide;
       const focus=(focusKey && lookup(focusPlan,'guide-'+focusKey)) || lookup(focusPlan,phase) || focusPlan?.start;
-      const settings=focus?.distanceM===undefined ? visual.camera : {...visual.camera,focusDistanceM:focus.distanceM};
+      const settings=focus?.distanceM===undefined ? visual.camera : {...visual.camera,focusDistanceM:focus.distanceM,
+        fStop:focus.fStop ?? visual.camera?.fStop};
       const metrics = {downDeg:tilt(camera),focusRange:optics(camera,settings),axes:[]};
       const present=points.filter(p=>p.kind==='actor');
       const turningToProp=present.length>2 && present.some(p=>p.visible) &&
@@ -361,10 +362,13 @@ function sceneState(board) {
         }
         // Two established partners still define a line when both look at
         // a prop. A cutaway showing neither head does not reset the bank.
+        const established=turningToProp && p.visible ? present.filter(o=>o.id!==p.id &&
+          room.banks.has([p.id,o.id].sort().join('/'))) : [];
+        // A tight single can crop the listener. Recover a unique established
+        // pair, but never choose between several off-camera partners by order.
         const partner=present.find(o=>o.id!==p.id && o.id===p.target) ??
           (present.length===2 && present.some(o=>o.visible) ? present.find(o=>o.id!==p.id) : undefined) ??
-          (turningToProp && p.visible ? present.find(o=>o.id!==p.id && o.visible &&
-            room.banks.has([p.id,o.id].sort().join('/'))) : undefined);
+          established.find(o=>o.visible) ?? (established.length===1 ? established[0] : undefined);
         if (!partner) continue;
         const pair=[p.id,partner.id].sort(), key=pair.join('/');
         if (metrics.axes.some(x=>x.pair===key)) continue;

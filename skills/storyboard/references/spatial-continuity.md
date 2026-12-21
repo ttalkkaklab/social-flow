@@ -144,7 +144,8 @@ for a fingertip. Use an insert for changes in perforation or a hidden edge.
 
 For a hand insert, trace each sleeve back to its owner's shoulder in the master.
 At approach, contact, rotation and release, set the visible grip in that guide's own view.
-For example, add `"forearmFrom":"lower_left","thumb":"near"` to a `visibleHands` entry.
+For example, add `"forearmFrom":"lower_left","thumb":"near","face":"front","height":"chest"`
+to a `visibleHands` entry. Keep front tied to one feature, such as a stamp.
 Trace from the pinch back toward the elbow. Choose `left`, `lower_left`, `below`,
 `lower_right`, `right`, `upper_right`, `above` or `upper_left`. For flat props, the thumb
 touches the `near` face, `far` face or `edge` as seen by the camera. A reverse can change
@@ -154,7 +155,13 @@ Keep the last good grip as a reference when regenerating the broken guide.
 
 Have a second reader describe the sleeve and thumb before seeing the plan. Submit those
 fields in `pictureReads[].hands[]`. An omitted planned cue gives `picture_grip_unverified`.
-`picture_grip_conflict` blocks the still. An unplanned cue remains unchecked.
+`picture_grip_conflict` blocks the still. The reader also compares successive
+observed grips between guides, even when the plan omits a cue.
+Use `face` for the side facing the camera and `thumb` for the side the thumb touches.
+Front and near becomes back and far on a reverse without a change of grip. Front
+and near followed by back and near requires evidence of a new contact. Record
+`face:"edge"` during a turn. This alone cannot establish a release. If the crop
+hides the contact, omit the hidden field and leave the join unverified.
 For an on-screen reader, sight along the plane from the actor's eyes as well as the lens.
 If the edge, print and reverse side dissolve into a pink streak, the direction is unknown.
 Stop down and compensate with light, move the object closer to the face plane, or cut to a
@@ -241,6 +248,10 @@ Submit both adjacent shots' picture reads together. In each observed hand row, g
 `height` when visible (`below_waist`, `waist`, `chest`, `face`, `above_head`). Compare
 `joinChecks` against the blocking. A change of owner needs the shared hold and the release.
 If a prop changes height, follow the lift across the cut and inspect both ends of the move.
+For a staged movement in one shot, key each height on its own guide. A missing
+height, unknown contact, departure or unresolved vertical shift keeps
+`selection` unverified. Review the original wider view or take and record what
+it shows separately. Do not infer a height from the next picture.
 `stillContinuity` concerns supplied picture anchors only. `continuityDecision` still
 requires the action and ending samples. Never fill those from a single held image.
 
@@ -281,7 +292,10 @@ coordinate array with an oriented surface. Here the printed side must face the l
 {"position":[0,-0.7,1.2],"normal":[0,-1,0],"readers":["camera"]}
 ```
 
-Point the normal out of the printed side in Blender coordinates. Add every actor who
+Point the normal out of the printed side in Blender coordinates. If the opposite
+side is the marked surface, set `face:"back"` on the prop and point its normal out
+of that side. This field names the surface in the world. A hand read records
+the surface the camera actually sees. Add every actor who
 must actually read it to `readers`. A dot product of 0.25 or less flags a grazing or
 hidden face. It does not certify contrast or print size. When the holder also has to
 read, angle it toward both sightlines or give the holder and audience separate views.
@@ -339,7 +353,8 @@ For a dolly, enter the opening distance in the shot optics. In the shared place 
 `focusMarks` for the moving shot. For example, a pair on the same plane might need
 `{"s0002":{"start":{"distanceM":2,"ids":["a","b"]},"middle":{"distanceM":2.7,"ids":["a","b"]},"end":{"distanceM":3.4,"ids":["a","b"]}}}`.
 Use `guide-2` for a separate waypoint. Check the near and far limits at each pose,
-then key the lens focus in the blocking file. A table alone cannot drive the camera.
+then key the lens focus in the blocking file. Set `fStop` at each focus mark where
+the aperture differs from the shot setting. A table alone cannot drive the camera.
 Keep the scene policy consistent with the moving shot. Compare the spacing of two
 stationary heads over the track. A change of scale without the expected perspective
 or background reveal needs a new camera or take. A lean can also change the spacing.
@@ -367,7 +382,10 @@ original before blaming an actor. A camera directly on the dialogue line keeps t
 previous bank unless the shot declares a neutral bridge or a crossing.
 
 At each guide including the middle, compare full, face-on prop spans at the same
-camera. A different lens or a partial edge is a poor comparison. `prop_grip_change`
+camera. On a dolly, `prop_track_scale` compares the estimated widths at the
+first and previous marks using lens length, depth and a 36 mm gate. This check
+needs a camera incidence cosine of at least 0.94 and a fully visible edge.
+Omit spans for cropped, tilted or rotating edges. `prop_grip_change`
 flags a change of thumb contact or sleeve direction across a cut at the same setup.
 `prop_face_change` flags a turn over 120 degrees between world normals across setups.
 A reverse alone cannot explain it. Locate a turn or regrip in the source action,

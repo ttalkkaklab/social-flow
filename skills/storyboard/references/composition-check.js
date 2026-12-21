@@ -131,7 +131,7 @@ function inspectPictures(shot, basis, reads) {
         if (!hand) findings.push('picture_hand_missing '+expected.actor+' '+expected.side);
         else if ((expected.holding && expected.holding!==hand.holding) || (expected.state && expected.state!==hand.state))
           findings.push('picture_hand_state '+expected.actor+' '+expected.side);
-        if (hand) for (const field of ['forearmFrom','thumb']) {
+        if (hand) for (const field of ['forearmFrom','thumb','face','height']) {
           if (!expected[field] || hand[field]===expected[field]) continue;
           const code=hand[field] ? 'picture_grip_conflict' : 'picture_grip_unverified';
           findings.push([code,hand.actor,hand.side,field,expected[field],hand[field] || 'unseen'].join(' '));
@@ -173,12 +173,27 @@ function setupKey(cam,...extra) {
 // blaming a resized prop. Never compare unrelated lenses or stale reads.
 function propScale(history,shot,checks) {
   const findings=new Set();
+  const widths=new Map();
   for (const check of checks) {
     if (!currentRead(check) || !check.propSpans?.length) continue;
-    const camera=viewAt(shot,check.slot)?.camera;
+    const view=viewAt(shot,check.slot);
+    const camera=view?.camera;
     for (const span of check.propSpans) {
       const key=setupKey(camera,span.id);
       if (!key) continue;
+      // For a full, nearly frontal edge, remove the magnification due to
+      // distance and focal length. A turn or a partial edge is inconclusive.
+      const point=view.points.find(p=>p.kind==='prop' && p.id===span.id);
+      if (point?.depth>0 && !point.edgeOn && point.incidence?.camera>=.94) {
+        const width=36*point.depth*span.width/camera.lensMm;
+        const previous=widths.get(span.id);
+        for (const prior of previous ? [previous.first,previous.last] : []) {
+          if (prior.key!==key && Math.max(prior.width,width)>1.15*Math.min(prior.width,width)+1e-12)
+            findings.add('prop_track_scale '+span.id+' '+prior.slot+' '+check.slot);
+        }
+        const current={key,width,slot:check.slot};
+        widths.set(span.id,{first:previous?.first ?? current,last:current});
+      }
       // Compare both the initial scale and the cut itself. Two small
       // deviations on opposite sides of the baseline can make a large jump.
       const current={width:span.width,id:shot.id};
@@ -225,8 +240,13 @@ function returns(history,shot,basis,observations) {
 }
 
 // A cut to a face or another room leaves the last observed hold intact.
-// Compare the first sighting after the cut, then carry the final visible
-// state of each prop. A shared grip can establish a change of owner.
+// Compare every pair of sightings, including the guides inside one shot.
+// A reverse changes the apparent thumb but not the surface it touches.
+function contactFace(hand) {
+  if (!hand.face || !hand.thumb || hand.face==='edge' || hand.thumb==='edge') return;
+  return hand.thumb==='near' ? hand.face : hand.face==='front' ? 'back' : 'front';
+}
+
 function compareGrips(grips,shot,checks,findings,focus) {
   const sources=[];
   if (!grips) return sources;
@@ -250,9 +270,23 @@ function compareGrips(grips,shot,checks,findings,focus) {
     for (const prop of new Set(held.map(h=>h.holding))) {
       const hands=held.filter(h=>h.holding===prop);
       const prior=grips.get(prop);
-      const normal=marks?.[prop]?.normal;
-      grips.set(prop,{hands,id,slot:picture.slot,setup,normal});
-      if (!prior || prior.id===id) continue;
+      const mark=marks?.[prop];
+      const normal=mark?.face==='back' ? mark.normal?.map(n=>-n) : mark?.normal;
+      const contacts=new Map();
+      for (const hand of hands) {
+        const key=JSON.stringify([hand.actor,hand.side]);
+        const before=prior?.contacts.get(key);
+        const after=contactFace(hand);
+        if (before && after && before!==after)
+          findings.push('prop_contact_change '+[prop,hand.actor,hand.side,before,after].join(' '));
+        // An edge can hide the contact. It is not evidence of a release.
+        if (before || after) contacts.set(key,after || before);
+        if (!!hand.thumb!==!!hand.face)
+          findings.push('prop_contact_unknown '+prop+' '+hand.actor);
+        if (!hand.height) findings.push('prop_height_unknown '+prop);
+      }
+      grips.set(prop,{hands,id,slot:picture.slot,setup,normal,contacts});
+      if (!prior) continue;
       sources.push({prop,from:prior.id,slot:prior.slot,to:picture.slot});
       // A reverse changes screen directions but cannot rotate a physical
       // prop in world space. A hidden turn needs a separate visual check.
@@ -264,7 +298,9 @@ function compareGrips(grips,shot,checks,findings,focus) {
         const old=prior.hands.find(h=>h.actor===hand.actor && h.side===hand.side);
         if (!old) continue;
         shared=true;
-        if (old.state && hand.state && old.state!==hand.state)
+        const expected=picture.hands?.find(h=>h.actor===hand.actor && (h.side===hand.side || h.side==='either') && h.holding===prop);
+        const staged=field=>prior.id===id && expected?.[field]===hand[field];
+        if (old.state && hand.state && old.state!==hand.state && !staged('state'))
           findings.push('prop_state_change '+prop+' '+old.state+' '+hand.state);
         if (prior.offscreen?.actor===hand.actor && prior.offscreen.side===hand.side) {
           sources.at(-1).offscreen=prior.offscreen;
@@ -272,11 +308,12 @@ function compareGrips(grips,shot,checks,findings,focus) {
           continue;
         }
         if (setup && setup===prior.setup) for (const field of ['forearmFrom','thumb']) {
+          if (staged(field)) continue;
           if (old[field] && hand[field] && old[field]!==hand[field])
             findings.push('prop_grip_change '+[prop,hand.actor,field,old[field],hand[field]].join(' '));
         }
-        if (!!old.height!==!!hand.height) findings.push('prop_height_unknown '+prop);
-        if (old.height && hand.height && old.height!==hand.height)
+        if (!old.height && hand.height) findings.push('prop_height_unknown '+prop);
+        if (old.height && hand.height && old.height!==hand.height && !staged('height'))
           findings.push('prop_height_change '+prop+' '+old.height+' '+hand.height);
       }
       if (!shared) findings.push('prop_transfer_unseen '+prop);
@@ -371,10 +408,11 @@ function prepare(win, dir, options = {}) {
     if (!rooms.has(place) || win.SCENES[shot.no-1]?.shot?.location?.continuityBreak)
       rooms.set(place,{spans:new Map(),heads:new Map(),grips:place ? new Map() : undefined});
     const room=rooms.get(place);
-    const joinChecks=propScale(room.spans,shot,pictureChecks);
-    joinChecks.push(...returns(room.heads,shot,basis,options.observations));
+    const joins=propScale(room.spans,shot,pictureChecks);
+    joins.push(...returns(room.heads,shot,basis,options.observations));
     const marks=win.SB_DOC?.spatialContinuity?.places?.[place]?.focusMarks?.[shot.id];
-    const gripSources=compareGrips(room.grips,shot,pictureChecks,joinChecks,marks);
+    const gripSources=compareGrips(room.grips,shot,pictureChecks,joins,marks);
+    const joinChecks=[...new Set(joins)];
     if (!selected(shot)) continue;
     const samePlace = !!shot.location && previous?.location === shot.location;
     const reverse = samePlace && reciprocal(previous.direction.view, shot.direction.view);
@@ -420,7 +458,7 @@ function prepare(win, dir, options = {}) {
       frame.phase==='end' && shot.guides.some(g=>g.landing) || frame.guideFrame || frame.matchedGuide);
     const stillFindings = anchored?.length && observation?.basis===basis
       ? spatial.compare({...shot.spatial,frames:anchored},observation.frames) : [];
-    const hiddenInterval=f=>/^prop_(?:path_unverified|height_unknown|contact_unverified) /.test(f) ||
+    const hiddenInterval=f=>/^prop_(?:path_unverified|height_unknown|contact_unverified|contact_unknown|contact_change) /.test(f) ||
       f.startsWith('spatial_unverified vertical_travel ');
     const motionChecks=[...joinChecks,...result].filter(hiddenInterval);
     const motionContinuity=result.some(f=>f.startsWith('spatial_motion_missing ') || f.startsWith('spatial_pair_scale '))
@@ -430,9 +468,9 @@ function prepare(win, dir, options = {}) {
       ? 'conflict' : !joinChecks.length && decision.pictureReview==='consistent' && decision.spatialReview==='consistent'
         ? 'consistent' : 'unverified';
     const stillContinuity = continuityDecision==='conflict' ? 'conflict' :
-      joinChecks.every(hiddenInterval) && decision.pictureReview==='consistent' && anchored?.length &&
+      !joinChecks.length && !motionChecks.length && decision.pictureReview==='consistent' && anchored?.length &&
       !pixelChecks.some(f=>f.startsWith('measurement_')) &&
-      observation?.basis===basis && stillFindings.every(hiddenInterval) ? 'consistent' : 'unverified';
+      observation?.basis===basis && !stillFindings.length ? 'consistent' : 'unverified';
     const detailCoverage=pictureChecks.length>0 && pictureChecks.every(c=>currentRead(c) && c.details);
     const selection=stillContinuity==='conflict' ? 'blocked' :
       stillContinuity==='consistent' && detailCoverage ? 'reviewed' : 'unverified';

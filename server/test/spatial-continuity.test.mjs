@@ -344,8 +344,23 @@ test('staged rack focus checks a prop mark and the landing plane even with prose
   assert.equal(f.plan().frames[2].metrics.focusTargets[0].depth,4);
   marks.end.distanceM=3;
   assert.deepEqual(f.plan().issues,['spatial_focus_miss host end']);
+  marks.end.fStop=11;
+  assert.deepEqual(f.plan().issues,[]);
+  assert.deepEqual(f.plan().frames[0].metrics.focusRange,projection.optics({lensMm:50},s.visual.camera));
   delete marks.start.props;
   assert.match(f.plan().issues.join(),/spatial_focus_target_missing start stamp/);
+});
+
+test('uses one camera gate for both ends of the body and for the prop',()=>{
+  const s=card('portrait',{...front,width:900,height:1600});
+  const f=fixture(s);
+  s.visual.camera={focusDistanceM:4,fStop:4};
+  f.hall.focusMarks={portrait:{start:{distanceM:4,props:{slip:[0,0,1]},ids:['slip']}}};
+  const frame=f.plan().frames[0];
+  const foot=projection.project(front,actors.guest.position,9/16);
+  const guest=frame.points.find(p=>p.id==='guest');
+  assert.ok(Math.abs(guest.bodySpan-(1-foot.xy[1]-guest.y))<.001);
+  assert.ok(Math.abs(frame.points.find(p=>p.id==='slip').y-(1-projection.project(front,[0,0,1],9/16).xy[1]))<.001);
 });
 
 test('a face-on card can address the audience while the holder sees its back',()=>{
@@ -376,6 +391,9 @@ test('a seated witness does not erase the conversational axis when both leads lo
   }
   f.hall.cameras={talk:front,look:reverse};
   f.hall.changes.look=['guest','host'].map(actor=>({phase:'start',kind:'look',actor,target:'lamp',reason:'The bulb flickers.'}));
+  assert.match(f.plan().issues.join(),/spatial_axis_crossed guest\/host talk/);
+  f.hall.cameras.look={...reverse,position:[-1,4,1.5],target:[-1,0,1.5],lensMm:110};
+  assert.equal(f.plan().frames[0].points.find(p=>p.id==='host').visible,false);
   assert.match(f.plan().issues.join(),/spatial_axis_crossed guest\/host talk/);
 });
 
