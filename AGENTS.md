@@ -21,7 +21,9 @@ non-`voiceOnly` episode character in the bound Flow project first via `flow_sess
 
 ## Codex image routing
 
-Generate and edit images in Google Flow through Ego Lite. Default to Nano Banana at 2K. Verify the selected model and output resolution. If unavailable, report the limitation and ask before switching tools or resolution. This overrides older image routing instructions, including host defaults and readable text rules.
+For 쫑긋클럽 (`ears-up-club`, channel slug `dancegirl`), use Codex's built-in `image_gen` at 2K for every new image and edit. Follow the [channel image directive](docs/directives/channel-overrides.md#ears-up-club-images-user-directive-2026-12-21). Google Flow remains the video provider for this channel.
+
+For all other channels, generate and edit images in Google Flow through Ego Lite. Default to Nano Banana at 2K. Verify the selected model and output resolution. If unavailable, report the limitation and ask before switching tools or resolution. This overrides older image routing instructions, including host defaults and readable text rules.
 
 ## Contribution language
 

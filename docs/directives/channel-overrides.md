@@ -4,8 +4,21 @@
 
 ## Contents
 
+- [Ears Up Club images (user directive, 2026-12-21)](#ears-up-club-images-user-directive-2026-12-21)
 - [Ears Up Club Google Flow video default (user directive, 2026-12-19)](#ears-up-club-google-flow-video-default-user-directive-2026-12-19)
 - [Isekai Minimap channel branding (owner directive, 2026-12-06)](#isekai-minimap-channel-branding-owner-directive-2026-12-06)
+
+## Ears Up Club images (user directive, 2026-12-21)
+
+For 쫑긋클럽 (`/Volumes/data/story/ears-up-club`, slug `dancegirl`), generate and edit
+all images with Codex's built-in `image_gen` at **2K**. This includes character
+sheets, outfit previews, shot references, covers and channel art. The channel's
+image choice takes precedence over the general Flow default and earlier model
+choices. When resuming an older episode, preserve its snapshot and apply the
+channel choice to new image requests with a scoped override if needed.
+Verify the original pixel dimensions and keep the image at its native size.
+If the tool is unavailable or the output does not match 2K, report the limitation
+and ask before changing the tool or resolution.
 
 ## Ears Up Club Google Flow video default (user directive, 2026-12-19)
 
