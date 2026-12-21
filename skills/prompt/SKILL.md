@@ -8,6 +8,8 @@ allowed-tools: ["mcp__social-flow__action_rehearse", "mcp__plugin_social-flow_so
 
 # Prompt
 
+Read [the shared set and per-camera checks](../storyboard/references/spatial-continuity.md) before describing positions. Pin each visible person to their own side, target and height at this instant. Name the fixed detail behind them, the sharp plane and what stays hidden. Give a move one cue, trajectory and landing. Check that the selected character inputs and Blender guide show the same witnesses.
+
 For physical action use `action_rehearse` with the selected tool and model. Compare support, path, response and the next opening. Follow the [rehearsal and guarded edit procedure](../storyboard/references/action-direction.md#rehearse-a-physical-change). Keep its advice out of the submitted prompt.
 
 For every channel and video model, [preserve the requested action](../storyboard/references/action-direction.md#preserve-the-requested-action). Before writing action prose, [plan the performance](../storyboard/references/action-direction.md#write-the-performance-before-the-prompt). Check each participant's goal, visible response, change in position and what carries into the next moment. Return missing events or a changed duration to the storyboard author before drafting. Keep review movies local. Follow [action references by model](../storyboard/references/action-direction.md#action-references-by-model) for H3 change pictures and dedicated Blender cuboid motion clips on premium routes.

@@ -165,9 +165,16 @@ function evaluateShot(ctx, shot) {
     const findings = [];
     const first = shot.moments[0];
     const physical = physicalOpening(shot.card.shot, first?.visible ?? '', first?.phase, shot.actionKind);
-    const opening = physical ?? directingFromIntent(shot.card.shot, first?.visible);
+    const insert = shot.cutRole === 'insert' ? {
+        size: shot.openingSize === 'ecu' ? 'ecu' : 'cu',
+        why: 'Make the decisive detail legible without revealing the next state.',
+        angleHint: 'Choose a clear line to the contact point. Use overhead for surface geometry.',
+        moveHint: 'Hold through contact unless a shift uncovers the evidence.',
+        depthHint: 'Keep both edges of the interaction legible. Separate overlapping hands.',
+    } : undefined;
+    const opening = insert ?? physical ?? directingFromIntent(shot.card.shot, first?.visible);
     const basis = {
-        priority: physical ? 'physical' : shot.cutRole === 'insert' ? 'detail' : 'viewer',
+        priority: insert ? 'detail' : physical ? 'physical' : 'viewer',
         videoType: ctx.videoType, feel: shot.feel, info: shot.info, openingCue: first?.visible,
         actionKind: shot.actionKind, phase: first?.phase,
     };

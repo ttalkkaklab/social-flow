@@ -9,6 +9,16 @@ allowed-tools: ["mcp__social-flow__flow_session", "mcp__plugin_social-flow_socia
 
 # Generate Cut Images
 
+Before requesting a picture, [recover the last shared positions](../storyboard/references/spatial-continuity.md)
+and compare each projected witness with the Blender preview and character inputs. Check the
+intended instant against `moments[0].visible` or the selected guide's moment. On return open
+the native image. Identify the first visible action before reading the planned consequence.
+Check the side of each hand, who holds each prop, its current condition and the fixed background.
+The contact, a pause short of contact and a completed handover need different pictures. Keep a
+mismatch out of the selected opening. Preserve the rejected original and inspect the repaired
+cut with its two neighbours. An optional full review report does not replace this check.
+
+
 Before new fiction shot work, including a direct provider request, check the source episode’s [independent cut review](../storyboard/references/cut-review.md). Resolve outstanding cuts or merges on the board before spending. Reuse the existing review only for its current revision. Leave pending job recovery available.
 
 **Google Flow prerequisite:** When generating or editing shot images in Google Flow (including Nano Banana openings via Ego Lite), bind the channel's Flow project and register every non-`voiceOnly` episode character first via `flow_session` (`sheets` → `sync {sheets: true}` → `character`) until `pendingCharacters` is empty, before generating any image or entering a prompt in Flow. For every visible character, use @ to select the registered Character in the bound project. Verify the entity ID against the registration and check that its material is active before generating. Stop if the editor cannot bind it. Names, voice assets and raw face images alone do not qualify. See [Google Flow with Ego Lite](../generate-cut-videos/SKILL.md#google-flow-with-ego-lite).

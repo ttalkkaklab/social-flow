@@ -100,3 +100,25 @@ Re-export the canonical storyboard. Already usable clips remain reusable; these 
 do not authorize paid regeneration. When a review is requested, inspect actual frames,
 voices, mouth movement, thought timing, joins and omitted/duplicated lines. A successful
 request or text-plan score is not proof of generated-media quality.
+
+## A listener changes
+
+On the same side of the line, keep the left actor looking right and the right actor looking
+left for a mutual exchange. Match an upward look with a downward reply. A speaker addressing
+two people on the same side needs a visible pivot, a distinguishable foreground shoulder or
+a wider reset. Plan the turn before the new line. Cut on the listener's recognition when
+the audience should discover its meaning there. Hold the shared frame for a choice that
+depends on both hands. Use a high insert when overlap hides the cause, then a single when
+the cost belongs to one face. Preserve [the same set](spatial-continuity.md) across cycles.
+
+## A shoulder does not speak
+
+Keep the OTS foreground witness in the cast and bind the correct shoulder. When the mouth is
+outside the crop or hidden behind the head, explicitly set the speaking turn to `off_screen`
+even if that person's hair or jacket is visible. The other mouth stays closed. Check the saved
+turn after `shot_dialogue`. If a visible speaking mouth is essential, change the camera.
+
+For each addressee change in a held shot mark the old target, the turn, and the new target.
+Give the pivot and landing their own moments and a visible cue such as eye travel or a shoulder
+entering. Set the corresponding `look` changes on the shared set. When an actor moves the axis,
+show that move before cutting to singles. Record which actor crossed and where the new line lies.

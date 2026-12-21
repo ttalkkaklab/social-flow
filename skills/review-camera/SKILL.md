@@ -1,7 +1,7 @@
 ---
 name: review-camera
 description: >
-  Reviews and improves cut direction; stops before images. Use only when the user asks for a camera review.
+  Checks a scene before prompts or reviews direction on request. Stops before images.
 argument-hint: "[episode-or-storyboard-path]"
 allowed-tools: ["mcp__social-flow__scene_camera_review", "mcp__plugin_social-flow_social-flow__scene_camera_review", "mcp__social-flow__composition_check", "mcp__plugin_social-flow_social-flow__composition_check", "Read", "Write", "Edit", "Bash", "Agent", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__shot_icons", "mcp__plugin_social-flow_social-flow__shot_icons", "mcp__social-flow__storyboard_scene", "mcp__plugin_social-flow_social-flow__storyboard_scene", "mcp__social-flow__storyboard_apply", "mcp__plugin_social-flow_social-flow__storyboard_apply"]
 ---
@@ -74,7 +74,34 @@ viewer first notices, angle/size, focus endpoints, motivated movement or hold, a
 prop state, eyelines, action cue and final composition. Check consecutive cuts and missing
 coverage of causal events; do not equate a camera technique name with executable direction.
 
-Use an independent reviewer with fresh context. The author updates generated moves with `storyboard_scene`, sets framing and render options with `shot_icons`, and repairs guide compositions, blocking and eyelines with `storyboard_apply`. The reviewer then checks the entire affected sequence.
+Use an independent reviewer with fresh context. On a shot-video board, correct each move or hold with `shot_icons.move`. Use `storyboard_scene` for moves only on a legacy board without `shotVideoVersion`. Set framing and render options with `shot_icons`. Repair guides, blocking and eyelines with `storyboard_apply`. Keep a locked reaction on the same camera. If a new look or grip carries the turn, bind its final moment to a second guide with `triggers:["result"]`. The reviewer then checks the entire affected sequence.
 If a missing event changes the story, fix the story layer first. Stop before image generation.
 
 For each change of viewpoint, choose the face or action the audience needs to read from the saved feel and info. Record the reason in shot.coverage.angleReason and describe the visible face and foreground in viewDescription. Measure azimuth within one side of the action axis, from the screen-right end (0 degrees) through broadside (90) to the screen-left end (180). Keep shot.angle for elevation. Inspect the opening image independently and record referenceAzimuth when known. A different setup requires a new opening or referenceUse continuity in Ingredients mode. Compare the exact flow_session diff prompt and attachments to this plan before submission. Reject contradictory face directions or a prior setup treated as the new composition.
+
+## Read the scene without the dialogue
+
+Use [the shared set](../storyboard/references/spatial-continuity.md) and inspect `dialogueTurns`
+in order. Identify the listener at each switch before reading the line. Challenge
+`listener_ambiguous`, `eyeline_parallel` and `eyeline_match` with the exact visible bridge.
+For a scale change locate a start and landing with the subject at the directed size. For a
+rack focus name the last sharp frame of the first subject, the cue word or gesture, the
+first sharp frame of the second subject and its dwell. A pull before the cue can spoil a
+reveal. Compare image direction with the visible plane. Mark timing unverified on stills.
+
+
+Judge pitch against the action, including the hand plane. A high position looks down and keeps
+depth visible. Overhead looks vertically down. At eye level avoid an angle that hides the contact.
+Read `optics` as the intended lens, aperture and focus distance. Match the lens to the Blender
+sensor and camera. Check the observed blur and subject separation independently. A 50 mm lens
+does not prove shallow focus. Measure azimuth from the original shared frame. Looking over a
+partner on screen right from that side gives a value between 0 and 90 degrees. Compare the
+actual sightline and background before accepting the label.
+
+A planned end guide without bytes is normal before generation. Keep a missing scale-change
+anchor open until the director adds the guide. Require the actual landing for picture review.
+For a rack, set `shot_icons.focus` with `id:"camera.rack-focus"`, `reason`, `from`, `to` and `on`, start
+shallow on `from` and mark the receiving moment's `readWindow` in seconds within the shot.
+Quote the English `on` phrase in the earlier moment’s `visible`. Include the English `to`
+phrase in the later `visible`. Bind a separate guide to that moment and set its `readWindow`.
+Check the settled interval against the trigger in playback.

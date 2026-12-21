@@ -621,11 +621,18 @@ test('a silent movement guide needs Ingredients, exact duration and verified sou
 });
 
 test('Flow binds the shot depth and focus cue to the outgoing prompt',async t=>{
-  const {call,shot,write}=await fixture(t);
+  const {call,shot,write,episode}=await fixture(t);
   shot.shot.feel='The viewer wonders where the ripple will land.';
   shot.shot.info='The viewer discovers the shore as the boat turns.';
   shot.shot.depth={mode:'shallow',focus:'the boat',reason:'Keep the shore soft until the boat turns'};
   shot.shot.techniques=[{id:'camera.rack-focus',from:'the boat',to:'the shore',on:'the boat turns'}];
+  shot.moments[1].visible=shot.shot.videoDesign.action='The boat turns.';
+  shot.moments[2].readWindow={start:3,end:4};
+  shot.moments[2].pictureNeed='required';
+  Object.assign(shot,withMomentGuides(shot));
+  const end=shot.visual.guideFrames.at(-1);
+  end.path='shore.png';
+  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=blue:s=36x64','-frames:v','1',join(episode,'storyboard',end.path)]);
   shot.shot.directedFor=shot.shot.intentKey=intentKey(shot);
   write();
   const sharedDiscovery=await call('diff',scope);

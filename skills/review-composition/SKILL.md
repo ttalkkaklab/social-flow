@@ -31,3 +31,20 @@ review, state the rubric and deductions. Attribute the review to the observer. P
 `reviewed:[{shotId,basis}]` back to the tool checks freshness across both sides of a cut.
 For an explicit repair request, fix the earliest affected layer, retain original media and
 review the changed shot and both affected joins. On a diagnostic request stop at the findings.
+
+## Seats, shoulders and returns
+
+Follow [the shared set and observation example](../storyboard/references/spatial-continuity.md).
+Read the earlier master in the same location even across cycle boundaries. Compare every
+`guides[].image`, its expected hash, the incoming landing and the next opening. A shot with only
+a still cannot establish a move or a timed focus pull. For a pan, track two fixed set points
+and a head at the start, middle and end. A sliding actor against two stationary landmarks
+does not show a pan. For a dolly, compare foreground displacement with distant set points.
+Check `spatialReview` separately from `review`. The latter only tracks the version of the files.
+
+Only `composition_check.continuityDecision` on the shot reports the joint finding. A camera plan cannot certify pixels. For picture selection check `pictureReview` and the corresponding phases in `spatialReview`.
+Reject a visible contradiction even when the moment and hand state match. For a still with no
+footage, report the picture decision and the motion decision separately. Keep unobserved
+movement open. At playback require evidence of the start, action, each waypoint and end.
+If a physical mark cannot be identified, state which sign, hinge or corner would settle it.
+Do not move a fixed mark to match a generated mistake.

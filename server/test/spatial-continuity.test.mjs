@@ -1,0 +1,167 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import spatial from '../../skills/storyboard/references/spatial-continuity.js';
+import projection from '../../skills/storyboard/references/world-projection.js';
+
+const front = {position:[0,-4,1.5],target:[0,0,1.5],lensMm:36};
+const reverse = {...front,position:[0,4,1.5]};
+const actors = {
+  guest:{seat:'aisle',position:[-1,0,0],height:1.65,target:'host'},
+  host:{seat:'window',position:[1,0,0],height:1.65,target:'guest'},
+};
+function card(id,camera=front,ids=Object.keys(actors)) {
+  return {id,scene:1,visual:{locationId:'hall',character:ids},shot:{location:{
+    id:'hall',blocking:{actors:ids.map(id=>({id,height:actors[id].height,start:{position:actors[id].position}}))},
+    staging:{camera:[{at:0,...camera}],actors:ids.map(id=>({id}))}}}};
+}
+function fixture(...cards) {
+  const hall={actors:structuredClone(actors),landmarks:{lamp:[-1,1,2]},changes:{}};
+  const board={FORMAT:'youtube-long-16x9',SCENES:cards,SB_DOC:{spatialContinuity:{version:1,places:{hall}}}};
+  return {hall,board,plan:()=>spatial.sceneState(board).get(cards.at(-1).id)};
+}
+test('Blender horizontal sensor, quaternion and reverse project in the same coordinates',()=>{
+  const xy = projection.project(front,[-1,0,1.5],16/9).xy;
+  assert.deepEqual(xy,[.25,.5]);
+  assert.equal(projection.project(reverse,[-1,0,1.5],16/9).xy[0],.75);
+  const q={...front,rotationQuaternion:[2,2,0,0],target:undefined};
+  assert.ok(Math.abs(projection.project(q,[-1,0,1.5],16/9).xy[1]-.5)<1e-6);
+  assert.equal(projection.project(front,[0,-6,1],1)?.inFrame ?? false,false);
+  assert.equal(projection.project(front,[0,0,3],16/9).inFrame,false);
+  assert.equal(projection.project({},[1,0,0],1),null);
+});
+test('a previous pair survives a cutaway, a scene change, and a cycle split',()=>{
+  const pair=card('a'), away={id:'b',visual:{locationId:'other'}}, solo=card('c',front,['host']);
+  solo.scene=3;
+  const f=fixture(pair,away,solo);
+  delete f.board.SB_DOC;
+  const state=spatial.sceneState(f.board);
+  assert.equal(state.get('c').previous,'a');
+  assert.throws(()=>spatial.promptFor(state.get('c'),'start',['host']),/unstaged.*guest/);
+  const next=fixture(solo);
+  next.board.SB_DOC.spatialContinuity.places.hall=state.get('a').carry;
+  assert.match(next.plan().issues.join(' '),/spatial_cast_missing start guest/);
+});
+test('block seat swaps, reversed text, missing character inputs, guide omissions and wrong gaze',()=>{
+  const c=card('a'), {plan}=fixture(c);
+  const ok=plan();
+  assert.deepEqual(ok.issues,[]);
+  assert.match(spatial.promptFor(ok,'start',['host','guest']),/guest at 25%.*looking right toward host.*host at 75%.*looking left toward guest/);
+  assert.throws(()=>spatial.promptFor(ok,'start',['host']),/binding_missing/);
+  assert.throws(()=>spatial.promptFor(ok,'start',['host','guest'],'Guest looks left.'),/prompt_reversed/);
+  assert.throws(()=>spatial.promptFor(ok,'start',['host','guest'],'Host on screen left.'),/prompt_reversed/);
+  c.shot.eyeline={mode:'look',subject:'guest',target:'host',horizontal:'left'};
+  c.visual.guideFrames=[{cameraAnchor:'start',visibleSubjects:['guest']}];
+  c.shot.location.blocking.actors[0].start.position=[1,0,0];
+  const errors=plan().issues.join(' ');
+  for(const code of ['spatial_seat_changed','spatial_gaze_reversed','spatial_guide_missing']) assert.ok(errors.includes(code));
+});
+test('reverse angles, occlusion, off-screen positions, motivated exits and glances preserve the room',()=>{
+  const c=card('a',reverse), {hall,plan}=fixture(c);
+  assert.deepEqual(plan().issues,[]);
+  assert.equal(plan().frames[0].points.find(p=>p.id==='guest').look,'left');
+  hall.changes.a=[{phase:'middle',kind:'look',actor:'guest',target:'lamp',reason:'Light flashes.'},
+    {phase:'end',kind:'exit',actor:'host',reason:'Leaves.'}];
+  assert.equal(plan().frames[1].points.find(p=>p.id==='guest').target,'lamp');
+  assert.ok(!plan().frames[2].points.some(p=>p.id==='host'));
+  const one=card('b',{...front,lensMm:100,target:[1,0,1.5]},['host']);
+  assert.deepEqual(fixture(one).plan().issues,[]);
+  one.visual.stagingPreview={contact:{samples:[{frame:1,camera:front,subjects:{
+    guest:{inFrame:true,blockedBy:'column',xy:[.25,.5],depth:4}},landmarks:{lamp:{inFrame:true,xy:[.3,.68],depth:5}}}]}};
+  assert.deepEqual(fixture(one).plan().issues,[]);
+});
+test('the middle and end are separate observations, even when the endpoints agree',()=>{
+  const {plan}=fixture(card('a'));
+  const p=plan(), observations=structuredClone(p.frames);
+  assert.deepEqual(spatial.compare(p,observations),[]);
+  assert.deepEqual(spatial.compare(p,observations.slice(0,1)),['spatial_unverified middle','spatial_unverified end']);
+  observations[1].points.find(o=>o.id==='guest').x=.79;
+  observations[2].points.find(o=>o.id==='host').look='right';
+  observations[2].points=observations[2].points.filter(o=>o.id!=='lamp');
+  const findings=spatial.compare(p,observations).join(' ');
+  assert.match(findings,/reversed middle/);
+  assert.match(findings,/missing end lamp/);
+  assert.match(findings,/gaze end host/);
+});
+test('a partner behind the camera still sets the gaze and a single sampled pose cannot undo an exit',()=>{
+  const lens={...front,position:[0,-.4,1.52],target:[1,0,1.52]};
+  const c=card('a',lens,['host']);
+  const f=fixture(c);
+  assert.equal(f.plan().frames[0].points.find(p=>p.id==='host').look,'left');
+  c.visual.stagingPreview={contact:{samples:[{frame:1,camera:lens,subjects:{host:{xy:[.5,.5],inFrame:true,depth:1}}}]}};
+  f.hall.changes.a=[{actor:'host',kind:'exit',phase:'middle',reason:'Leaves through the side door.'}];
+  assert.ok(!f.plan().issues.some(p=>p.includes('after_exit')));
+  const previous=card('master'), empty={id:'solo',visual:{locationId:'hall',character:['host']}};
+  const {board,plan}=fixture(previous,empty);
+  delete board.SB_DOC;
+  assert.match(plan().issues.join(),/spatial_camera_missing/);
+});
+
+test('additional pose keys do not move the midpoint or interchange two guide cameras',()=>{
+  const c=card('a');
+  c.visual.guideFrames=[{cameraAnchor:'start'},{cameraAnchor:'via'},{cameraAnchor:'via'},{cameraAnchor:'end'}];
+  c.shot.lineCrossing={method:'camera_move',from:'front',to:'back',reason:'Follow the orbit across the pair.'};
+  const sample=(frame,camera,guides=[])=>({frame,camera,guides});
+  c.visual.stagingPreview={frames:41,contact:{samples:[
+    sample(1,front),sample(2,front),sample(3,front),sample(8,reverse,[2]),
+    sample(9,reverse),sample(10,reverse),sample(21,front),sample(34,front,[3]),sample(41,front)]}};
+  const f=fixture(c);
+  f.hall.landmarks={};
+  f.hall.changes.a=[{phase:'middle',actor:'guest',kind:'exit',reason:'Walks away.'}];
+  const p=f.plan();
+  assert.deepEqual(p.frames.map(r=>r.frame),[1,8,21,34,41]);
+  assert.match(spatial.promptFor(p,'middle',['host','guest'],'',2),/host at 25%.*guest at 75%/);
+  assert.doesNotMatch(spatial.promptFor(p,'middle',['host'],'',3),/guest at/);
+  assert.deepEqual(spatial.compare(p,p.frames.filter(r=>r.guideFrame!==3)),['spatial_unverified guide-3']);
+  const seen=structuredClone(p.frames);
+  delete seen[0].points[0].look;
+  assert.match(spatial.compare(p,seen).join(),/unverified gaze start guest/);
+});
+test('a v2 group cannot skip the map or smuggle a reversal after a first mention',()=>{
+  const c=card('a'), f=fixture(c);
+  const p=f.plan(), ids=['guest','host'];
+  assert.throws(()=>spatial.promptFor(p,'start',ids,'Guest waits. Guest on screen left, looking left.'),/prompt_reversed/);
+  assert.doesNotThrow(()=>spatial.promptFor(p,'start',ids,'Guest right hand open. Guest watches as host looks left.'));
+  assert.doesNotThrow(()=>spatial.promptFor(p,'start',ids,'Guest must not look left.'));
+  const seen=structuredClone(p.frames);
+  seen[0].points.push({...seen[0].points[0]},{id:'intruder',x:.5,y:.5});
+  assert.match(spatial.compare(p,seen).join(),/duplicate start.*unexpected start intruder/);
+  delete c.shot.location;
+  delete f.board.SB_DOC;
+  f.board.STORY={shotVideoVersion:2};
+  assert.throws(()=>spatial.promptFor(f.plan(),'start',ids),/spatial_unmapped/);
+});
+
+test('detect unbridged camera banks through an insert and measure focus, pitch and subject scale',()=>{
+  const a=card('a'),b=card('b',reverse);
+  const f=fixture(a,{id:'detail',visual:{locationId:'aisle'}},b);
+  assert.match(f.plan().issues.join(),/spatial_axis_crossed guest\/host a start/);
+  b.shot.lineCrossing={method:'neutral',from:'front',to:'opposite',reason:'Establish the line from its centre.'};
+  assert.deepEqual(f.plan().issues,[]);
+  assert.ok(f.plan().frames[0].points.find(p=>p.id==='guest').bodySpan>.65);
+  assert.equal(projection.tilt({...front,position:[0,0,4],target:[0,0,0]}),90);
+  const r=projection.optics({lensMm:75},{fStop:8,focusDistanceM:.57});
+  assert.ok(r.nearM>.55 && r.farM<.59);
+  assert.equal(projection.optics(front,{fStop:16,focusDistanceM:10}).farM,null);
+});
+
+test('portable keyed cameras validate the complete path and report a stopped move',()=>{
+  const c=card('push');
+  delete c.shot.location.staging;
+  delete c.shot.location.blocking;
+  c.visual.guideFrames=[{cameraAnchor:'start'},{cameraAnchor:'via'},{cameraAnchor:'end'}];
+  const f=fixture(c);
+  const keys=[0,.25,.5,1].map(at=>({...front,at,position:[0,-4+at,1.5]}));
+  keys[1].guideFrame=2;
+  f.hall.cameras={push:keys};
+  const plan=f.plan();
+  assert.deepEqual(plan.issues,[]);
+  assert.equal(plan.frames[1].camera.position[1],-3.75);
+  assert.notEqual(plan.frames[0].points[0].x,plan.frames.at(-1).points[0].x);
+  const observed=structuredClone(plan.frames);
+  observed.at(-1).points=structuredClone(observed[0].points);
+  assert.match(spatial.compare(plan,observed).join(),/motion_missing end/);
+  observed.at(-1).points[0].x=.99;
+  assert.match(spatial.compare(plan,observed).join(),/drift end/);
+  keys.splice(2,1);
+  assert.match(f.plan().issues.join(),/spatial_path_invalid/);
+});

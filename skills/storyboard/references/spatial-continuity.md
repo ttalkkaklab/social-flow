@@ -1,0 +1,162 @@
+# Keeping a shared set across cuts
+
+## Contents
+
+- [Establish the room](#establish-the-room)
+- [Test each camera](#test-each-camera)
+- [Compare the return](#compare-the-return)
+- [Portable camera plans and evidence](#portable-camera-plans-and-evidence)
+- [Measure before drawing](#measure-before-drawing)
+
+## Establish the room
+
+Before shot prompts, put the occupants, seat marks and fixed landmarks of a continuing set in
+`SB_DOC.spatialContinuity`. Keep the same map through scene changes, cutaways and cycles.
+Use `storyboard_read` to retrieve it. With `storyboard_apply`, merge the property into the complete
+existing `globals.SB_DOC` and supply the current `expectedSha256`. Preserve cast, props and places.
+Use the Blender location ID as the place key, or the stable `shot.location.continuityGroup` if set.
+Use a different group for a different physical set. Cameras on opposite sides of a table share
+one world. Converting two local origins requires measuring them against common set marks.
+
+```json
+{
+  "version":1,
+  "places":{
+    "hall":{
+      "actors":{
+        "guest":{"position":[-1,0,0],"height":1.65,"seat":"aisle","target":"host"},
+        "host":{"position":[1,0,0],"height":1.65,"seat":"window","target":"guest"}
+      },
+      "landmarks":{"lamp":[-1,1,2]},
+      "changes":{
+        "s0004":[
+          {"phase":"middle","kind":"look","actor":"guest","target":"lamp","reason":"The bulb flashes."},
+          {"phase":"end","kind":"exit","actor":"host","reason":"The host leaves through the door."}
+        ]
+      }
+    }
+  }
+}
+```
+
+Identify a repeatable point on a large object, such as the near hinge of a door or the rear
+right corner of a counter. Name that mark on the set. Do not compare the centre of the
+visible portion with the origin of the entire mesh. If the reference point is cropped or
+hidden, report the partial view and keep the exact position unverified.
+
+Use metres in Blender XYZ, Z up. Position is the root of a person or the centre of a landmark mesh.
+`height` is in metres. Match mesh names to landmark IDs. Record a change at `start`, `middle` or
+`end` of the shot where the viewer sees the cause. A `move` supplies the new position and
+seat if seated. An `enter` supplies position and height. An `exit` lasts until the next entrance.
+A `look` changes only the target. Keep the actor who turns away on the roster.
+Carry each place's last `composition_check` → `spatial.carry` into the next separate board's
+`places` entry, then add that board's changes. For one continuous board retain the original
+starting marks. Without a map the tool can derive a first shared frame from staged actors
+on the current board. A new board of solo shots has no such evidence. Recover the previous
+cycle's map or stage the establishing pair before generating. A matching location name alone
+cannot transfer a seat from a different file.
+
+## Test each camera
+
+Bind the shared marks with Blender. Keep off-camera actors in blocking when a move could reveal
+them. Bind every projected witness in the shot cast or bystanders and include their ID in each
+applicable `visibleSubjects`. Use the actual delivery aspect. Rebuild the preview after a change.
+The tool projects per-camera left to right positions, depth and target direction. It uses measured
+head rays when available and otherwise estimates head height from the root. A head outside the
+crop or behind a column can still leave a hand or shoulder visible. Check the full frame and
+record a partial observation for that edge. A missing rig cannot establish occlusion. Compare
+the named blocker and the obscured body at all three instants.
+
+For a speaker at x=.25 looking at a listener at x=.75 the expected look is right. Their reply
+looks left. A camera reverse can change those projections while the seats remain fixed. A
+shared look at an offscreen door can point both faces right. Leave a view of the doorway or
+a distinct shoulder, height or distance cue if a third person could be the listener. A close
+single can sit at frame centre. Preserve looking room and the established partner's height.
+When crossing the line, show a crossing, neutral view or new master before resuming singles.
+Write the reason for a withheld or intentionally wrong look in `shot.eyeline`.
+
+## Compare the return
+
+Open each picture before reading its prompt. Mark heads and landmark centres in normalized top-left
+coordinates. A point at the centre has x=.5 and y=.5. Record eye direction separately from body yaw.
+Pass `observations` to `composition_check` with the current shot ID and basis. For example, one
+partial read has `frames:[{"phase":"start","points":[{"id":"guest","x":0.25,"y":0.49,"look":"right"}]}]`.
+Include all visible actors and landmarks. Use one row per phase. For each extra middle sample marked with `guideFrame`, add a row with that one-based number and `phase:"middle"`. A guide exactly on the midpoint uses the ordinary middle row. Missing samples stay unverified.
+Compare opening, action and landing against distinct native pictures or actual video frames.
+Check each waypoint too. Open the incoming end and next opening after any repair. A stale basis
+requires reading the new files. Tool findings depend on the observations supplied by the reviewer.
+Inspect short-lived glances and occlusion transitions between the samples in playback.
+
+A swap, false exit, impossible gaze or shifted landmark needs a correction before acceptance.
+Restore the world mark first, then the camera, staged actors, character inputs and prompt. Regenerate
+only the failing native framing. Compare hand, sleeve, contact point, prop size and state across
+the cut. A hole must appear after contact, and an object must leave one hand before it changes owner.
+
+## Portable camera plans and evidence
+
+For an offline board without a Blender preview, add `cameras` to the place. One entry
+`"s0001":{"position":[0,-4,1.5],"target":[0,0,1.5],"lensMm":36}` describes a locked
+camera. Use width and height for a custom gate, and `rollDeg` for rotation. The Blender
+renderer fixes its horizontal sensor at 36 mm even in portrait orientation. At vertical
+incidence supply the planned roll to resolve the viewing side. Camera moves need measured
+sampled poses. A plan cannot substitute for the Blender preview on a production route.
+`spatial_unmapped` means recover the shot's place and camera before judging a group.
+A single head point does not certify a hand insert. Inspect the actual fingertips and grips.
+
+Before rendering, set `visibleHands` on the guide. For example
+`{"actor":"guest","side":"left","holding":"slip","state":"intact"}`. Use a distinct ID per
+physical copy. Keep an empty hand explicit. At a transfer name both hands while they share
+contact. After release change custody in the prop ledger. A wide stance is poor evidence
+for a fingertip. Use an insert for changes in perforation or a hidden edge.
+For an eye lift on a locked camera keep the opening gaze on the object and mark the later
+`look` at the instant it reaches the partner. When the reaction is the payoff on a locked camera, bind a second guide with
+`triggers:["result"]` and the final moment ID in `momentIds`. Reserve `cameraAnchor:"end"`
+for a camera move. A close-up returning to the same line after a detail insert
+still owes the audience the matching horizontal and vertical look.
+
+Read each original with the planned action hidden. Then match that account to a moment.
+Submit `pictureReads` to `composition_check`, one row for each `pictureChecks` slot. Supply
+`shotId`, `slot`, current `basis`, the picture's `sha256`, `reviewer`, `observation`, observed
+`momentId`, `hands` using the same actor, side, holding and state fields, and a `verdict` of
+`consistent`, `conflict` or `inconclusive`. Require `pictureReview:consistent` before
+selecting the image. A missing moment, stale hash, unseen hand or unresolved geography needs
+a new read. Keep the returned evidence with the review. The read-only tool saves nothing.
+Only submit a phase you have seen. Use `partial:true` and omit `look` when a shoulder or the back of a head hides the eyes. The position can be checked while the gaze stays unverified. A still cannot establish dwell or lens travel between guides.
+
+## Measure before drawing
+
+Use a portable camera for planning, an offline projection test or an audit. A production shot
+still needs the Blender preview and the generator's normal reference bindings. A reconstruction
+from existing artwork tests a hypothesis. It cannot independently validate that artwork.
+A plan marked `ready` authorizes prompt work only. Record picture acceptance separately.
+
+For a moving camera set `cameras[shotId]` to an ordered array of complete poses. Include
+`at:0`, `at:0.5` and `at:1`. Add the one-based `guideFrame` to any intermediate pose tied to
+a guide, including a midpoint guide. Use the actual pose at each instant. No interpolation is
+assumed. Compare projected positions against a stationary-camera control. If the geometry of
+a known push cannot be distinguished from a hold, find a nearer mark or add a view.
+The Blender sample at the exact frame takes precedence when available.
+
+Read `metrics.axes` as the signed side of a world line between two actors. A reply keeps
+the same side. A sign flip calls for a visible bridge and a documented `shot.lineCrossing`.
+Measure a reverse from that original line, with the lens looking perpendicular at zero
+azimuth. Overhead has no reliable face azimuth. Compare the actor's body turn with the
+eyes separately. Positive `downDeg` is pitch down from the horizontal. Aim at the actual
+contact height. Framing a low object does not itself make a high angle on a face.
+Use head-to-root `bodySpan` as an estimate for standing subjects, then inspect the crop.
+If the chest and a handheld prop must both read, choose MCU or MS and keep the eyeline.
+Use CU for the face and shoulders, then an insert for the object.
+
+The 36 mm horizontal sensor model uses a 0.03 mm circle of confusion. Read `metrics.focusRange`
+in metres. A null far limit means infinity. Compare the actual near and far subject depths with
+the range before promising two sharp planes. At 75 mm, f/8 and 0.57 m only about 2.4 cm
+reads sharply. Bring the two edges together in depth, stop down, back up or separate the views.
+Never infer the actual aperture or focus timing from a still.
+
+Lock the landmark definitions before drawing. Mark both sides of a wide structure as separate
+named points. Verify which way the seats face relative to the screen, even if the curtain colour
+matches. Record the grip of every visible hand including silent witnesses. For a palm facing
+the lens, trace wrist to fingertips and identify the thumb side. For the opposite surface reverse
+the test. Check the owning sleeve and any rotation through contact before naming the hand.
+If two readers disagree, keep both observations and settle the reference point or request a new
+view. Keep an uncertain hand or partially visible landmark unverified.

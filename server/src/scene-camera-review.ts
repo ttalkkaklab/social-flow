@@ -301,6 +301,11 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number, 
   if (!cards.length) throw new Error('camera_review_scene_missing: no shots in scene ' + sceneNo);
   const { boardDirection } = load('../../skills/_shared/episode-authoring/storyboard.js');
   const contract = load('../../skills/storyboard/references/structure-contract.js');
+  const geography = load('../../skills/storyboard/references/shot-geography.js');
+  const turns = geography.turns(board.SCENES ?? []) as {lines:unknown[]; eyeline?:unknown; conflicts:{code:string;message:string}[]}[];
+  const spatial = load('../../skills/storyboard/references/spatial-continuity.js').sceneState(board);
+  const related = cards.map(card => turns[board.SCENES!.indexOf(card)]);
+  const spatialEvidence = cards.map(c=>spatial.get(c.id)).filter(Boolean);
   const edits = contract.sceneEditReview(board,undefined,placedJoinAudio(board,join(episode,'storyboard')));
   const edit = edits.find((row:{scene:number}) => row.scene === sceneNo);
   const nextOpening = edit?.incoming && board.SCENES?.find(shot => shot.scene === edit.nextScene && !['broll','outro'].includes(shot.type ?? ''));
@@ -308,6 +313,8 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number, 
   const notes = playbackNotes().receipt(join(episode,'storyboard'),sceneNo);
   const localRevision = routingHash([boardDirection({FORMAT:board.FORMAT, STRUCTURE:{scenes:scene ? [scene] : []}, SCENES:cards}),
     ...(edit ? [edit] : []),
+    ...(related.some(t => t.lines.length || t.eyeline) ? [related] : []),
+    ...(spatialEvidence.length ? [spatialEvidence] : []),
     ...(nextOpening ? [boardDirection({SCENES:[nextOpening]}),
       startImageBasis(nextOpening,board.FORMAT,sceneImageDirection(board,nextOpening))] : []),
     // A picture bound to the current planned opening fills an empty slot; only an opening
@@ -349,7 +356,37 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number, 
     const id = card.id ?? 'shot-' + (idx + 1);
     const depth = card.shot?.depth;
     const photographic = byCard.get(card)?.photographic === true;
+    if (photographic) for (const issue of related[idx].conflicts) {
+      advice.push(issue.code+': '+id+' '+issue.message);
+      if (isV2) unresolvedConflicts.push({...issue,shotId:id});
+    }
     if (photographic && isV2) {
+      for (const issue of spatial.get(id)?.issues ?? []) {
+        // Existing footage can be reviewed without a recoverable set. A new
+        // image still requires the map in the request builder.
+        if (issue.startsWith('spatial_unmapped')) advice.push(id+' '+issue+' before requesting new images.');
+        else directionProblems.push(id+' '+issue);
+      }
+      const optics = card.visual?.camera as {lensMm?:number}|undefined;
+      const lens = spatial.get(id)?.frames[0]?.camera?.lensMm;
+      if (optics?.lensMm && lens && Math.abs(lens-optics.lensMm)>1)
+        directionProblems.push('camera_lens_mismatch: '+id+' set uses '+lens+' mm, shot asks for '+optics.lensMm+' mm.');
+      const rack = card.shot?.techniques?.find(t=>t.id==='camera.rack-focus');
+      if (rack) {
+        const states = card.moments ?? [];
+        const mentions = (state:string | undefined, phrase:string | undefined) =>
+          !!phrase?.trim() && state?.toLowerCase().includes(phrase.trim().toLowerCase());
+        const cue = states.findIndex(m=>mentions(m.visible,rack.on));
+        const landing = states.find((m,index)=>index>cue && index>0 && m.readWindow && m.readWindow.start>0 &&
+          mentions(m.visible,rack.to));
+        if (cue<0 || !landing || !card.visual?.guideFrames?.some(g=>g.momentIds?.includes(landing.id) &&
+            !g.triggers?.includes('opening') && g.cameraAnchor!=='start'))
+          directionProblems.push('camera_rack_anchor: '+id+' put the English on cue in an earlier moment, then name the receiving subject in a separate guided moment.');
+        if (!rack.from || !rack.to || !rack.on || rack.from===rack.to || depth?.mode!=='shallow' || depth.focus!==rack.from)
+          directionProblems.push('camera_rack_planes: '+id+' name different from/to planes, shallow opening focus and the exact on cue.');
+        if (!landing || landing.readWindow!.end<=landing.readWindow!.start || landing.readWindow!.end>(card.duration ?? 0))
+          directionProblems.push('camera_rack_settle: '+id+' mark the readable interval after the pull in a later moment.readWindow.');
+      }
       const plan = card.shot;
       const generated = shotVideoRules.isGeneratedShot(scene,card);
       if (generated && !readyIntent(card,scene))
@@ -456,6 +493,8 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number, 
     }
     if (cw?.end && /\b(?:tight|close-up|closer|mcu|cu|near the dirt)\b/i.test(cw.end) && /\b(?:wide|full shot|establishing|ws|els|fs|ls)\b/i.test(`${card.shot?.size ?? ''} ${(card.visual?.camera?.view as {crop?:string})?.crop ?? ''}`)) {
       const hasEndAnchor = Boolean((card.visual?.frames as {end?:string}|undefined)?.end || card.visual?.guideFrames?.some(g => g.cameraAnchor === 'end' && g.path));
+      if (isV2 && !card.visual?.guideFrames?.some(g=>g.cameraAnchor==='end') && !hasEndAnchor)
+        directionProblems.push('camera_landing_missing: '+id+' plan an end guide for this change of scale before prompts.');
       if (!hasEndAnchor) advice.push(
         `camera_landing_unpinned: ${card.id} requests a tight landing in cameraWork.end without a bound End composition image.`);
     }
@@ -556,6 +595,8 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number, 
     const shotConflicts = unresolvedConflicts.filter(c => c.shotId === id);
     return {
     id, action:s.summary ?? s.title, camera:s.visual?.camera, framing:s.shot?.size,
+    eyeline:related[i].eyeline, dialogueTurns:related[i].lines, spatial:spatial.get(id),
+    optics:load('../../skills/storyboard/references/scene-direction.js').opticsWords(s.visual?.camera) || undefined,
     coverage:s.shot?.coverage, authoredPrompt:s.videoDirection?.prompt,
     feel:s.shot?.feel, info:s.shot?.info, why:s.shot?.why, angle:s.shot?.angle, observedReads:notes.shots[s.id ?? ''],
     ...(shotCtx?.cycleId ? {cycleId:shotCtx.cycleId} : {}),
@@ -590,6 +631,8 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number, 
   }
   const status = !record ? 'missing' : stale ? 'stale' : record.verdict;
   return {sceneNo, revision, directionRevision, cycleHash, pictures, status, cameraCoverage:coverage,
+    scope:'Camera plan only. Use composition_check for picture and continuity evidence.',
+    continuityDecision:'unverified' as const,
     ...(reviewedInputs && stale ? {reviewedInputs:true} : {}),
     ...(advice.length ? {advice} : {}),
     ...(unresolvedConflicts.length ? {unresolvedConflicts} : {}),

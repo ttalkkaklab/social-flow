@@ -918,7 +918,8 @@ const THREADS_SEARCH_OUTPUT: OutputSchema = {
 
 // Keep tool discovery available even when an install has lost its reference tree.
 const eyelineInput = (() => {
-  try { return { type: 'object', additionalProperties: true, description: 'Optional gaze plan. Use the directing skill for recommended fields; only a supplied shot reference must resolve.', properties: { matchShot: { type: 'integer', minimum: 1, description: 'Referenced shot position, one-based; must resolve when supplied' } } }; }
+  try { return { type: 'object', additionalProperties: true, description: 'Screen-relative eye target, independent of body yaw. Link reciprocal looks by one-based shot position.',
+    properties: storyboardContract().EYELINE_SCHEMA.properties }; }
   catch { return { type: 'object', description: 'Eyeline contract unavailable: restore skills/storyboard/references/structure-contract.js' }; }
 })();
 const compositionInput = (() => {
@@ -926,7 +927,8 @@ const compositionInput = (() => {
   catch { return { type: 'object', description: 'Composition contract unavailable: restore skills/storyboard/references/structure-contract.js' }; }
 })();
 const depthInput = (() => {
-  try { return { type: 'object', additionalProperties: true, description: 'Optical depth chosen from feel, info and the staged distances. Name the sharp subject (shallow) or list the simultaneously sharp planes front to back (deep). Use reason for the intended discovery or reaction.' }; }
+  try { return { type: 'object', additionalProperties: true, description: 'Choose the focal planes from viewer discovery order. Name one sharp subject or near-to-far planes.',
+    properties: storyboardContract().DEPTH_SCHEMA.properties }; }
   catch { return { type: 'object', description: 'Depth contract unavailable: restore skills/storyboard/references/structure-contract.js' }; }
 })();
 const shotViewInput = (() => {
@@ -982,7 +984,7 @@ const storyboardShotInput = {
           reason: { type: 'string', minLength: 1, description: 'The visible information or action that motivates this selection.' },
           from: { type: 'string', minLength: 1, description: 'camera.rack-focus: the subject sharp first, in English' },
           to: { type: 'string', minLength: 1, description: 'camera.rack-focus: the subject sharp last, in English' },
-          on: { type: 'string', minLength: 1, description: 'camera.speed-ramp / camera.impact-shake: the moment the accent fires on, in English' },
+          on: { type: 'string', minLength: 1, description: 'camera.rack-focus, camera.speed-ramp or camera.impact-shake cue in English. For a rack use the same words in a moment before the guided arrival.' },
         } } },
         size: { type: 'string', description: 'Canonical framing size: mfs=mid-thigh, ms=waist-up. Use arrangement, cutRole and visual.camera.view for other framing choices.' },
         arrangement: enumInput(['single','two','three','group'], 'Participant arrangement in the frame'),
@@ -5385,11 +5387,31 @@ Returns: the file written or not, counts, and findings (! violation · warning).
     name: 'composition_check',
     title: 'Compare shot compositions across a cut',
     annotations: HINT.local,
-    description: 'Read shot images and plan metadata as a review packet in playback order. Returns local image locators and byte hashes, incoming shot, camera, blocking, landmark and prop cues, and reverse angles sharing a background panel. Call before generation to inspect the reference choices, or after generation to open the original pictures and compare them. Pass reviewed shot IDs and basis hashes to detect replaced sources and changed adjacent plans. An evidence match does not rate visual quality. No model call or file write.',
+    description: 'Read shot images and plan metadata as a review packet in playback order. Returns local image locators and byte hashes, incoming shot, camera, blocking, landmark and prop cues, and reverse angles sharing a background panel. Call before generation to inspect the reference choices, or after generation to open the original pictures and compare them. Check spatial.carry for the next cycle. Compare observed start, middle and end points against projected actors, gaze and landmarks with observations. Pass reviewed shot IDs and basis hashes to detect replaced sources and changed adjacent plans. An evidence match does not rate visual quality. No model call or file write.',
     inputSchema: {type:'object', additionalProperties:false, required:['path'], properties:{
       path:{type:'string',minLength:1,description:'Storyboard directory or scenes.js.'},
       shotId:{type:'string',minLength:1,description:'One stable shot ID; includes its incoming cut.'},
       sceneNo:{type:'integer',minimum:1,description:'Restrict displayed rows to this scene.'},
+      pictureReads:{type:'array',description:'Blind original-image inspection. Record the observed moment, hand, prop ID and condition separately for each pictureChecks slot. The tool checks evidence and never infers acceptance from filenames.',items:{
+        type:'object',additionalProperties:false,required:['shotId','slot','basis','sha256','reviewer','observation','verdict'],properties:{
+          shotId:{type:'string'},slot:{type:'string'},basis:{type:'string',pattern:'^[a-f0-9]{64}$'},sha256:{type:'string',pattern:'^[a-f0-9]{64}$'},
+          reviewer:{type:'string'},observation:{type:'string',minLength:12},momentId:{type:'string'},verdict:{type:'string',enum:['consistent','conflict','inconclusive']},
+          hands:{type:'array',items:{type:'object',additionalProperties:false,required:['actor','side'],properties:{
+            actor:{type:'string'},side:{type:'string',enum:['left','right']},holding:{type:'string'},state:{type:'string'},
+          }}},
+        }}},
+      observations:{type:'array',description:'Independent observations of original pictures or video frames for this basis. Coordinates range from 0 to 1 from top left. Leave unseen phases out.',items:{
+        type:'object',additionalProperties:false,required:['shotId','basis','frames'],properties:{
+          shotId:{type:'string'},basis:{type:'string',pattern:'^[a-f0-9]{64}$'},
+          frames:{type:'array',items:{type:'object',additionalProperties:false,required:['phase','points'],properties:{
+            phase:{type:'string',enum:['start','middle','end']},
+            guideFrame:{type:'integer',minimum:1,description:'Copy only for additional middle samples marked with guideFrame.'},
+            points:{type:'array',items:{type:'object',additionalProperties:false,required:['id','x','y'],properties:{
+              id:{type:'string'},x:{type:'number',minimum:0,maximum:1},y:{type:'number',minimum:0,maximum:1},
+              look:{type:'string',enum:['left','center','right']},partial:{type:'boolean'},
+            }}},
+          }}},
+        }}},
       reviewed:{type:'array',description:'Previously inspected incoming cuts.',items:{type:'object',additionalProperties:false,required:['shotId','basis'],properties:{shotId:{type:'string',minLength:1},basis:{type:'string',pattern:'^[a-f0-9]{64}$'}}}},
     }},
   },

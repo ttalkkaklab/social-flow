@@ -60247,7 +60247,7 @@ var guideFramesSchema = external_exports.array(external_exports.object({
   prompt: nonEmpty2.optional().describe("Saved image prompt for this guide, authored through prompt_write"),
   cameraAnchor: external_exports.enum(["start", "via", "end"]).optional().describe("A composition along the scene move on this pictureBeat. Add a via only when the route needs it. These pictures stay in a single shot."),
   visibleSubjects: external_exports.array(nonEmpty2).optional().describe("IDs of actors, props or set objects that must be visible at this camera mark. Use an empty list for a deliberately empty view."),
-  visibleHands: external_exports.array(external_exports.object({ actor: nonEmpty2, side: external_exports.enum(["left", "right", "either"]) }).strict()).nonempty().optional().describe("The staged wrists that the camera must show for an acting cue or handover."),
+  visibleHands: external_exports.array(external_exports.object({ actor: nonEmpty2, side: external_exports.enum(["left", "right", "either"]), holding: nonEmpty2.optional(), state: nonEmpty2.optional() }).strict()).nonempty().optional().describe("The staged wrists that the camera must show for an acting cue or handover."),
   visibleRegions: external_exports.array(external_exports.object({ actor: nonEmpty2, part: external_exports.enum(["head", "face", "eyes", "mouth", "chest", "feet"]), center: external_exports.boolean().optional() }).strict()).nonempty().optional().describe("An actor and body region required in the picture. Set center when the feature is framed in the middle."),
   framing: external_exports.object({
     subjectId: nonEmpty2,
@@ -60418,6 +60418,28 @@ var storyboardReadSchema = external_exports.object({
   includeContext: external_exports.boolean().default(true).describe("Include STORY, PRODUCTION and SB_DOC as unverified review context")
 });
 var compositionCheckSchema = external_exports.object({
+  pictureReads: external_exports.array(external_exports.object({
+    shotId: nonEmpty2,
+    slot: nonEmpty2,
+    basis: external_exports.string().regex(/^[a-f0-9]{64}$/),
+    sha256: external_exports.string().regex(/^[a-f0-9]{64}$/),
+    reviewer: nonEmpty2,
+    observation: external_exports.string().trim().min(12),
+    momentId: nonEmpty2.optional(),
+    verdict: external_exports.enum(["consistent", "conflict", "inconclusive"]),
+    hands: external_exports.array(external_exports.object({ actor: nonEmpty2, side: external_exports.enum(["left", "right"]), holding: nonEmpty2.optional(), state: nonEmpty2.optional() }).strict()).optional()
+  }).strict()).optional(),
+  observations: external_exports.array(external_exports.object({
+    shotId: nonEmpty2,
+    basis: external_exports.string().regex(/^[a-f0-9]{64}$/),
+    frames: external_exports.array(external_exports.object({ phase: external_exports.enum(["start", "middle", "end"]), guideFrame: external_exports.number().int().positive().optional(), points: external_exports.array(external_exports.object({
+      id: nonEmpty2,
+      x: external_exports.number().min(0).max(1),
+      y: external_exports.number().min(0).max(1),
+      look: external_exports.enum(["left", "center", "right"]).optional(),
+      partial: external_exports.boolean().optional()
+    }).strict()) }).strict())
+  }).strict()).optional(),
   path: external_exports.string().min(1),
   shotId: external_exports.string().min(1).optional(),
   sceneNo: external_exports.number().int().positive().optional(),

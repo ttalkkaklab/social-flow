@@ -439,7 +439,7 @@ export const guideFramesSchema = z.array(z.object({
   prompt: nonEmpty.optional().describe('Saved image prompt for this guide, authored through prompt_write'),
   cameraAnchor: z.enum(['start','via','end']).optional().describe('A composition along the scene move on this pictureBeat. Add a via only when the route needs it. These pictures stay in a single shot.'),
   visibleSubjects: z.array(nonEmpty).optional().describe('IDs of actors, props or set objects that must be visible at this camera mark. Use an empty list for a deliberately empty view.'),
-  visibleHands: z.array(z.object({actor:nonEmpty,side:z.enum(['left','right','either'])}).strict()).nonempty().optional().describe('The staged wrists that the camera must show for an acting cue or handover.'),
+  visibleHands: z.array(z.object({actor:nonEmpty,side:z.enum(['left','right','either']),holding:nonEmpty.optional(),state:nonEmpty.optional()}).strict()).nonempty().optional().describe('The staged wrists that the camera must show for an acting cue or handover.'),
   visibleRegions: z.array(z.object({actor:nonEmpty,part:z.enum(['head','face','eyes','mouth','chest','feet']),center:z.boolean().optional()}).strict()).nonempty().optional().describe('An actor and body region required in the picture. Set center when the feature is framed in the middle.'),
   framing: z.object({
     subjectId:nonEmpty,
@@ -983,6 +983,7 @@ export function readStoryboard(args: z.infer<typeof storyboardReadSchema>): Reco
       techniques: scene.shot?.techniques || [], findings: techniqueContract().findings(scene) })),
   };
   const doc = win.SB_DOC as Record<string, unknown> | undefined;
+  if (doc?.spatialContinuity) result.spatialContinuity = doc.spatialContinuity;
   if (doc?.props || doc?.propContinuity) result.propSheet = { props: doc.props, continuity: doc.propContinuity };
   result.inspection = { mediaViewed: false, evidenceStatus: 'not_verified',
     note: 'This response reads plans and recorded reviews only. Open referenced assets and verify current evidence before reporting visual quality or review validity.' };
@@ -1030,7 +1031,25 @@ export function readStoryboard(args: z.infer<typeof storyboardReadSchema>): Reco
   return result;
 }
 
+const spatialContinuity = () => loadFromHere(join(REFERENCES_DIR,'spatial-continuity.js')) as {
+  sceneState(board:Board):Map<string,unknown>;
+  promptFor(plan:unknown,phase:string,cast:string[],text:string,guideFrame?:number):string;
+};
+
 export const compositionCheckSchema = z.object({
+  pictureReads:z.array(z.object({
+    shotId:nonEmpty,slot:nonEmpty,basis:z.string().regex(/^[a-f0-9]{64}$/),sha256:z.string().regex(/^[a-f0-9]{64}$/),
+    reviewer:nonEmpty,observation:z.string().trim().min(12),momentId:nonEmpty.optional(),
+    verdict:z.enum(['consistent','conflict','inconclusive']),
+    hands:z.array(z.object({actor:nonEmpty,side:z.enum(['left','right']),holding:nonEmpty.optional(),state:nonEmpty.optional()}).strict()).optional(),
+  }).strict()).optional(),
+  observations:z.array(z.object({
+    shotId:nonEmpty,basis:z.string().regex(/^[a-f0-9]{64}$/),
+    frames:z.array(z.object({phase:z.enum(['start','middle','end']),guideFrame:z.number().int().positive().optional(),points:z.array(z.object({
+      id:nonEmpty,x:z.number().min(0).max(1),y:z.number().min(0).max(1),
+      look:z.enum(['left','center','right']).optional(), partial:z.boolean().optional(),
+    }).strict())}).strict()),
+  }).strict()).optional(),
   path: z.string().min(1), shotId: z.string().min(1).optional(), sceneNo: z.number().int().positive().optional(),
   reviewed: z.array(z.object({shotId: z.string().min(1), basis: z.string().regex(/^[a-f0-9]{64}$/)}).strict()).optional(),
 }).strict();
@@ -4439,7 +4458,7 @@ function shotImageSourceBasis(path: string, id: string, request: ShotImageReques
   const ledger = (doc.propContinuity ?? {}) as Record<string, unknown>;
   const cast = contract().castOf(shot) ?? [];
   const extras = request.sceneImageRole && request.sceneImageRole !== 'scene_start' && request.stagingVersion!==4 ? [] : request.bystanders ?? bystandersOf(shot);
-  const assets = { location: rows(doc.locations).find(entry => entry.id === request.location),
+  const assets = { spatial:spatialContinuity().sceneState(win).get(id), location: rows(doc.locations).find(entry => entry.id === request.location),
     props: rows(doc.props).filter(entry => request.props.includes(String(entry.id))),
     characters: [...cast,...extras].map(character => castEntry(win, character)),
     continuity: request.props.length ? { version: ledger.version, timelineId: ledger.timelineId,
@@ -4693,6 +4712,14 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
   if (args.reframe && (!args.editExisting || args.frame !== 'start')) throw new Error('image_edit_scope: reframe requires editExisting and frame:start');
   if (args.sourceCrop && !args.reframe) throw new Error('image_edit_scope: sourceCrop requires reframe');
   const imageContextWords = sceneImageDirection(win, shot, args.frame);
+  const continuityPlan = spatialContinuity().sceneState(win).get(args.id);
+  const guideAnchor = args.guideFrame ? shot.visual?.guideFrames?.[args.guideFrame-1] : undefined;
+  const finalMoment = shot.moments?.at(-1)?.id;
+  const result = guideAnchor?.triggers?.includes('result') && finalMoment && guideAnchor.momentIds?.includes(finalMoment);
+  const phase = guideAnchor && !isOpening(guideAnchor) ? guideAnchor.cameraAnchor==='end' || result ? 'end' : 'middle' : args.frame;
+  const optics = loadFromHere(join(REFERENCES_DIR,'scene-direction.js')).opticsWords(visual.camera);
+  const spatialWords = (actors:string[]) => [spatialContinuity().promptFor(continuityPlan,phase,actors,args.prompt,args.guideFrame),
+    optics && 'Photograph with '+optics+'.'].filter(Boolean).join(' ');
   if (args.editExisting) {
     if (args.location || args.props) throw new Error('image_edit_scope: update location and prop metadata before editing; omit location and props here');
     const source = frames[args.frame];
@@ -4782,7 +4809,7 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
         );
       }
     }
-    const prompt = [guide ? 'Image 1 sets the camera, frame edges and staged positions. Keep these boundaries in the edited picture.' : '',
+    const prompt = [spatialWords([...cast,...seen]),guide ? 'Image 1 sets the camera, frame edges and staged positions. Keep these boundaries in the edited picture.' : '',
       args.sourceCrop ? sourceLabel + ' is already cropped to the required opening composition. Keep its exact frame boundaries and subject scale. Refine image detail and apply the opening action below without widening the view.'
       : args.reframe ? 'Reframe ' + sourceLabel + ' to the following opening composition. Zoom and crop the subject to these boundaries; the input image supplies identity, clothing, place and light, not the crop or expression.'
       : args.fixProportion ? 'Edit ' + sourceLabel + ' to correct character head-to-body proportions ONLY. ' + args.prompt : 'Edit ' + sourceLabel + '. Change only: ' + args.prompt,
@@ -5078,9 +5105,10 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
     args.frame==='start' && composition.length && (first || set?.guideImage) ? measured.imageText ?? set?.screenLayout : '',
     placementWords(measured,figures)].filter(Boolean).join(' ');
   const cameraWords = painted ? imagePrompts.assemble({...instant,tail:'',scene:'',noPerson:!figures.length && !extras}).prompt : '';
-  const prompt = painted ? [painted.prompt,cameraWords,placement].filter(Boolean).join(' ') : [args.guideFrame && !first ? 'Compose the selected storyboard guide. Use its described instant, viewpoint, crop and pose.'
+  const geographyWords = spatialWords([...drawn,...drawnSeen]);
+  const prompt = painted ? [painted.prompt,cameraWords,placement,geographyWords].filter(Boolean).join(' ') : [args.guideFrame && !first ? 'Compose the selected storyboard guide. Use its described instant, viewpoint, crop and pose.'
     : args.frame === 'start' && view ? `Create one opening image with this required crop: ${view.crop}.` : ordered.length ? 'Compose one picture from these images.' : '', roles, args.guideFrame && !first ? '' : lock,
-    placement, layoutWords, research, heightSentence(win, figures), heads.text, ...proportionPlan.guidance, ...outfits,
+    placement, geographyWords, layoutWords, research, heightSentence(win, figures), heads.text, ...proportionPlan.guidance, ...outfits,
     drawnSeen.length ? `Also in this frame, without a line: ${drawnSeen.join(' and ')}, ${ordered.some((ref) => (ref as ImageRef).role === 'bystander') ? 'drawn from the reference images that name them' : 'drawn as described below'} and placed as the description below says.` : '',
     extras && subjectsAtMark?.length !== 0 ? `Unnamed people in the frame, drawn without a reference: ${extras.replace(/[.\s]+$/, '')}.` : '',
     view ? 'Character panels identify the subject; include only the body regions named by the crop. A face reference does not require a face in the output.' : '',

@@ -292,7 +292,7 @@ function spokenPositions(keys, events, owner, tokens, occupied) {
 
 // The shot action can contain several passages with dialogue between them.
 // Walk the same events as the blind export to compare the action and speech clocks.
-function performanceEnd(owner, spoken, passage, previous, event) {
+function performanceEnd(owner, spoken, passage, previous, event, key) {
   const here = previous?.index === owner.index ? previous : null;
   const rows = owner.performance;
   const start = spoken?.firstPosition ?? here?.position ?? 0;
@@ -303,8 +303,14 @@ function performanceEnd(owner, spoken, passage, previous, event) {
     const simultaneous = here && here.event.beat === event.beat && here.event.moment === event.moment;
     if (!simultaneous && here?.together && row.together === here.together) return;
     if (spoken) return {index:spoken.lastShot,position:spoken.lastPosition,together:spoken.lastTogether,event};
-    const offset = row.text.indexOf(passage,here?.position === i ? here.end : 0);
-    if (offset >= 0) return {index:owner.index,position:i,end:offset+passage.length,together:row.together,event};
+    // The image instruction may be translated. synopsisCoverage already
+    // checked it against the shot action. Use the original words only when
+    // the performed action independently carries the exact same event key.
+    const from = here?.position === i ? here.end : 0;
+    const quote = row.key===key && event.text?.trim() && !row.text.includes(passage)
+      ? event.text : passage;
+    const offset = row.text.indexOf(quote,from);
+    if (offset >= 0) return {index:owner.index,position:i,end:offset+quote.length,together:row.together,event};
   }
 }
 
@@ -329,7 +335,7 @@ function promiseShots(board, keys, events, placements = picturePlacements(board,
     }
     if (spoken?.castMatches === false || !(row.shotIds ?? [row.shotId]).every(id => id && unique.get(id))) row.passages = [];
     if (row.passages.length) {
-      const end = performanceEnd(pictures[0].owners[0],spoken,row.passages[0],previous,events.get(row.key));
+      const end = performanceEnd(pictures[0].owners[0],spoken,row.passages[0],previous,events.get(row.key),row.key);
       if (end) {
         previous = end;
         // A short passage can belong to a longer performed action. Keep the

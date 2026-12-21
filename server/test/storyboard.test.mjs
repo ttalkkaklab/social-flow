@@ -3602,6 +3602,43 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.equal(finalImage.inputs[0],finalOpening.file);
     assert.match(finalImage.prompt,/final shot’s opening composition/);
   });
+  it('retains the incoming landing and invalidates a cut when only waypoint bytes or focus change', () => {
+    const {dir}=pictureBoard();
+    icons(dir);
+    const {file,win}=readBoard(dir);
+    const [a,b]=win.SCENES;
+    for (const name of ['start','via','end','other']) writeFileSync(join(dir,name+'.png'),name);
+    a.referenceImage='start.png';
+    b.referenceImage='other.png';
+    a.visual.guideFrames=['start','via','end'].map(cameraAnchor=>({cameraAnchor,required:true,
+      triggers:[cameraAnchor==='start'?'opening':'continuity'],picture:cameraAnchor,path:cameraAnchor+'.png'}));
+    writeFileSync(file,serializeBoard(win));
+    const args={path:dir,shotId:b.id};
+    const before=checkComposition(args).shots[0];
+    assert.equal(before.incoming.end.path,'end.png');
+    assert.equal(before.incoming.guides[1].image.path,'via.png');
+    args.reviewed=[{shotId:b.id,basis:before.basis}];
+    const original=checkComposition({path:dir,shotId:a.id}).shots[0];
+    assert.equal(original.pictureReview,'unverified');
+    const reads=original.pictureChecks.map(check=>({shotId:a.id,basis:original.basis,slot:check.slot,
+      sha256:check.sha256,reviewer:'Host',observation:'The envelope stays under the glass.',verdict:'consistent'}));
+    const audit=()=>checkComposition({path:dir,shotId:a.id,pictureReads:reads}).shots[0];
+    assert.equal(audit().pictureReview,'consistent');
+    assert.notEqual(audit().continuityDecision,'consistent');
+    reads[0].verdict='conflict';
+    assert.equal(audit().continuityDecision,'conflict');
+    reads[0].verdict='consistent';
+    writeFileSync(join(dir,'via.png'),'a different picture');
+    assert.equal(audit().pictureReview,'unverified');
+    assert.equal(checkComposition(args).shots[0].review,'stale');
+    writeFileSync(join(dir,'via.png'),'via');
+    a.shot.depth={mode:'shallow',focus:'The envelope'};
+    writeFileSync(file,serializeBoard(win));
+    assert.equal(checkComposition(args).shots[0].review,'stale');
+    a.visual.guideFrames[1].path='absent.png';
+    writeFileSync(file,serializeBoard(win));
+    assert.equal(checkComposition(args).shots[0].review,'unverified');
+  });
   it('distinguishes reciprocal shoulders from a closer same-side view and binds both ends of the cut', () => {
     const {dir} = pictureBoard();
     icons(dir);
