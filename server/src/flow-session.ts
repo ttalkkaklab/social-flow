@@ -75,7 +75,7 @@ type Input=z.infer<typeof flowSessionSchema>;
 type UnitInput=Extract<Input,{action:'diff'|'sync'|'draft'}>;
 type Binding={name:string;profileId:string;account:string;project:string};
 type Asset={name:string;sha256:string;path:string;id?:string;uses:{path:string;shot?:string;owner:string;slot:string;role:string}[]};
-type Job={requestId:string;episode:string;planId:string;manifest:string;bindingHash:string;resultKey?:string;
+type Job={requestId:string;episode:string;planId:string;manifest:string;bindingHash:string;resultKey?:string;speakers?:string[];
   attempt?:{sceneNo:number;part?:string;shotIds?:string[];sourceShotIds:string[];sourceBeatKeys:string[]};
   source:Extract<Input,{action:'draft'}>;proof:{credits:number;before:string[];readback:string;expiresAt:number};
   phase:'draft'|'dispatching'|'processing'|'unknown'|'candidate'|'completed'|'not_sent'|'closed';reason?:string;resultId?:string;createdAt:string;
@@ -795,7 +795,7 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
       check(!occupied && !fs.existsSync(path.join(root,'batch.guard')) &&
         !jobs.some(j=>j.phase==='draft' && j.source.spaceId===input.spaceId && j.proof.expiresAt>Date.now()),'voice_space_busy');
       if(input.voice.operation!=='inspect')check(!pending.some(j=>j.episode===episode ||
-        j.source.voiceDirections?.some(v=>v.speaker===input.owner)),'voice_pending_request');
+        j.speakers?.includes(input.owner) || j.source.voiceDirections?.some(v=>v.speaker===input.owner)),'voice_pending_request');
       return await syncFlowVoice(files,binding,target,input.voice,root,body=>call('voice',body));
     }
     if(input.action==='character') {
@@ -895,6 +895,7 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
       // Use the board's resolved scope even when a single-shot scene needed no filter.
       const attempt={sceneNo:plan.sceneNo,part:plan.part,shotIds:plan.shotIds,sourceShotIds:plan.sourceShotIds,sourceBeatKeys:plan.sourceBeatKeys};
       const draft={episode,requestId:input.requestId,manifest:plan.manifest,bindingHash:routingHash(binding),attempt,resultKey:resultKey(plan),
+        ...(plan.voiceLinks.length?{speakers:plan.voiceLinks.map(v=>v.owner)}:{}),
         source:input,proof:{...proof,expiresAt:now+15*60000},createdAt:new Date(now).toISOString()};
       const job=state.jobs[input.requestId]={...draft,phase:'draft',planId:routingHash(draft)};
       save();

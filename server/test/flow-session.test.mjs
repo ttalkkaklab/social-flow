@@ -429,6 +429,8 @@ test('Flow requires an episode voice for native speech and keeps the original re
   assert.ok((await call('diff',settings)).blockers.includes('voice_sync_required:mina'));
   const sheets=await call('sheets');
   assert.deepEqual(sheets.pendingVoices,['mina']);
+  const {currentSceneVoice}=await import('../dist/video-voice.js');
+  assert.throws(()=>currentSceneVoice(board,dir,shot,'mina',[]),/flow_voice_sync_required:mina/);
   const voiceName='Mina',flowAudioId=randomUUID();
   const metadata={voiceName,flowAudioId,audioSha256:sampleSha256,sampleText:'Good morning.',direction:'Gentle.'};
   const input={spaceId,owner:'mina',revision:sheets.voiceStatus[0].revision,
@@ -439,6 +441,7 @@ test('Flow requires an episode voice for native speech and keeps the original re
   options.preview={sample,metadata};
   const saved=await call('voice',input);
   assert.equal(saved.status,'pinned');
+  assert.equal(currentSceneVoice(board,dir,shot,'mina',[]).path,saved.audioPath);
   assert.deepEqual((await call('sheets')).pendingVoices,[]);
   assert.ok(fs.readFileSync(join(dir,'review-files.js'),'utf8').includes('flow-'+sampleSha256+'/sample.wav'));
   await assert.rejects(call('voice',input),/revision_changed/);
@@ -468,10 +471,13 @@ test('Flow requires an episode voice for native speech and keeps the original re
   assert.doesNotMatch(plan.prompt,/voice\.wav|\{mina.voice\}/);
   assert.equal(plan.voices[0].localOnly,false);
   assert.equal(plan.items.length,1);
-  const entry={...settings,compositionGuide:true,requestId,manifest:plan.manifest,maxCredits:12};
+  const entry={...scope,mode:'ingredients',compositionGuide:true,requestId,manifest:(await call('diff',{...scope,mode:'ingredients'})).manifest,maxCredits:12};
   options.submitted={state:'candidate',id:resultId,promptMatches:true};
   const response=await call('batch',{spaceId,entries:[entry],maxTotalCredits:12,rights:true,confirmDirect:true,confirmCharge:true});
   const output=response.completed[0].output;
+  const job=JSON.parse(fs.readFileSync(join(episode,'../../.work/google-flow/session.json'))).jobs[requestId];
+  assert.deepEqual(job.speakers,['mina']);
+  assert.equal(job.source.voiceDirections,undefined);
   const read=()=>readVideoProduction(episode).candidates[0];
   assert.equal(read().nativeSceneDialogue[0].text,'Wait.');
   assert.equal(read().nativeSceneDialogue[0].lineId,undefined);

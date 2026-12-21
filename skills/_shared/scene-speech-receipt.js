@@ -84,7 +84,7 @@ function verifyNativeReferences(wire,shot,plan) {
   let sample = 0;
   for (const line of dialogue) {
     // Managed gateway native dialogue uses the speaker's registered reference.
-    const expected = currentSceneVoice(board,boardDir,member,line.speaker);
+    const expected = currentSceneVoice(board,boardDir,member,line.speaker,undefined,true);
     if (!line.voice_uri || !expected || hashes[sample++] !== expected.sha256)
       mismatch('the recorded voice reference differs from the current sample for ' + line.speaker);
   }

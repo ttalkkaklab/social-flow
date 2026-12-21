@@ -1,6 +1,6 @@
 // Imported by the fixed Ego Lite Node program. Only the visible desktop
 // editor is used. Neither account labels nor media URLs leave this module.
-import {flowVoice,insertVoices,verifyVoiceLinks} from './flow-voice.mjs';
+import {flowVoice,insertVoices,verifyVoiceLinks,materialIds} from './flow-voice.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync, existsSync } from 'node:fs';
 const sha = bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -251,7 +251,7 @@ export function editorBoundary(guard) {
     const isCharacter=el=>!!el.closest('flow-character-ingredient-chip');
     const isVoice=el=>!!el.closest('flow-audio-ingredient-chip');
     const voiceChips=ingredients.filter(isVoice).map(el=>!el.disabled && !el.querySelector('.inactive') &&
-      !el.innerText.includes('error') && el.ariaBusy!=='true');
+      !el.innerText.includes('error') && el.ariaBusy!=='true' ? el.style?.cssText || true : null);
     const portraits=ingredients.filter(isCharacter).map(el=>{
       const img=el.querySelector('img');
       return !el.disabled && !el.querySelector('.inactive') && !el.innerText.includes('error') &&
@@ -429,13 +429,14 @@ export async function insertCast(page,job) {
   await page.keyboard.insertText(await insertVoices(page,job,suffix));
 }
 
-export function verifyCast(job,draft) {
+export function verifyCast(job,draft,materials=[]) {
   const cast=job.characters ?? [];
   check(!cast.length || job.mode==='ingredients','character_ingredients_required');
   check(cast.length<=3,'character_limit_exceeded');
   const voices=(job.voiceLinks??[]).filter(v=>v.standalone);
   check(!job.voiceLinks?.length || job.mode==='ingredients','voice_ingredients_required');
-  check((draft.voiceChips?.length??0)===voices.length && !draft.voiceChips?.some(active=>!active),'voice_attachment_changed');
+  check((draft.voiceChips?.length??0)===voices.length && !draft.voiceChips?.some(active=>!active) &&
+    same(materials,voices.map(v=>v.id)),'voice_attachment_changed');
   check(new Set(cast.map(c=>c.id)).size===cast.length &&
     same(draft.mentions ?? [],[...cast.map(({id,name})=>({id,name})),...voices.map(({id,name})=>({audioId:id,name}))]) &&
     (draft.portraits?.length ?? 0)===cast.length && !draft.portraits?.some(src=>!src),
@@ -479,7 +480,7 @@ export async function prepareEditor(page,job,edit) {
   }
   const quote=await options(page,job,false);
   const draft=await composition(page);
-  verifyCast(job,draft);
+  verifyCast(job,draft,await materialIds(page,job));
   check(draft.text===job.prompt && draft.agent==='false' && draft.ready && draft.summary===quote.summary,'prompt_changed');
   check(same(draft.chips,job.items.map(i=>i===motion?i.name.slice(0,-4):i.id)) && (job.mode!=='frames'||draft.end===(job.items.length===1)),'attachments_changed');
   await verify(page,job);
@@ -710,7 +711,9 @@ async function detail(page,job,refs,portraits) {
       const url=source && new URL(source);
       return url?.origin==='https://flow-content.google' && url.pathname.match(/^\/audio\/([a-f0-9-]{36})$/i)?.[1];
     });
-    const voiceProof=JSON.stringify(audio.length?audio:idsFromAudio)===JSON.stringify(voices.map(v=>v.id));
+    const voiceProof=(mentions.length ? JSON.stringify(audio)===JSON.stringify(voices.map(v=>v.id)) :
+      JSON.stringify(tags)===JSON.stringify([...names,...voices.map(v=>v.name)])) &&
+      materials.length===voices.length && idsFromAudio.every((id,i)=>!id || id===voices[i].id);
     return {voiceProof,cast:JSON.stringify(ids)===JSON.stringify(characters) || match,
       account:account.length===1 && account[0].ariaLabel.match(/[^\s()<>]+@[^\s()<>]+/)?.[0],
       exact:prompts.length===1 && prompts[0].textContent===prompt,
@@ -721,7 +724,10 @@ async function detail(page,job,refs,portraits) {
   check(proof.origin===home && section==='project' && project===job.binding.project && view==='edit' &&
     !extra.length && key.test(id) && proof.account && sha(proof.account.toLowerCase())===job.binding.account,'result_scope');
   if(job.characters?.length)check(proof.cast,'result_characters');
-  if(job.voiceLinks?.some(v=>v.standalone))check(proof.voiceProof,'result_voices');
+  if(job.voiceLinks?.some(v=>v.standalone)) {
+    check(proof.voiceProof,'result_voices');
+    await materialIds(page,job,true);
+  }
   check(proof.exact,'result_prompt');
   check(proof.images,'result_images');
   return id;

@@ -31,7 +31,12 @@ function boundSheet(file) {
 }
 
 function boundBoard(file) {
-  const folder=path.dirname(fs.realpathSync.native(file));
+  return boundEpisode(path.dirname(fs.realpathSync.native(file)));
+}
+
+function boundEpisode(dir) {
+  if (!fs.existsSync(dir)) return false;
+  const folder=fs.realpathSync.native(dir);
   return path.basename(folder)==='storyboard' && path.basename(path.resolve(folder,'../..'))==='episodes' &&
     !!binding(path.resolve(folder,'../../..'));
 }
@@ -84,4 +89,4 @@ function review(dir) {
   return result;
 }
 
-module.exports={binding,boundBoard,boundSheet,episodeVoice,sheetVoice,review};
+module.exports={binding,boundBoard,boundEpisode,boundSheet,episodeVoice,sheetVoice,review};

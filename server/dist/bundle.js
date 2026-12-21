@@ -110458,7 +110458,11 @@ var require_flow_voice = __commonJS({
       });
     }
     function boundBoard(file3) {
-      const folder = path55.dirname(fs34.realpathSync.native(file3));
+      return boundEpisode(path55.dirname(fs34.realpathSync.native(file3)));
+    }
+    function boundEpisode(dir) {
+      if (!fs34.existsSync(dir)) return false;
+      const folder = fs34.realpathSync.native(dir);
       return path55.basename(folder) === "storyboard" && path55.basename(path55.resolve(folder, "../..")) === "episodes" && !!binding(path55.resolve(folder, "../../.."));
     }
     function validate2(pin, root, owner, bound) {
@@ -110507,7 +110511,7 @@ var require_flow_voice = __commonJS({
       }
       return result2;
     }
-    module.exports = { binding, boundBoard, boundSheet, episodeVoice, sheetVoice, review: review2 };
+    module.exports = { binding, boundBoard, boundEpisode, boundSheet, episodeVoice, sheetVoice, review: review2 };
   }
 });
 
@@ -112387,7 +112391,7 @@ var require_scene_voice = __commonJS({
       while (!existsSync65(path55.join(channel, "profile.md")) && path55.dirname(channel) !== channel) channel = path55.dirname(channel);
       return channel;
     }
-    function resolveCharacterVoice2(character, boardDir, shot2, warnings) {
+    function resolveCharacterVoice2(character, boardDir, shot2, warnings, archived = false) {
       const id6 = text6(character.id);
       if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id6)) return character;
       const channel = channelRoot(boardDir);
@@ -112396,7 +112400,9 @@ var require_scene_voice = __commonJS({
       const file3 = source3 && path55.resolve(boardDir, source3);
       const folder = file3 ? panelRegistration(file3)?.folder ?? path55.dirname(file3) : path55.join(channel, "assets/characters", id6);
       const identity = path55.join(folder, "identity.md");
-      const pin = require_flow_voice().episodeVoice(boardDir, id6);
+      const flow = require_flow_voice();
+      const pin = flow.episodeVoice(boardDir, id6);
+      if (!pin && !archived && flow.boundEpisode(boardDir)) throw new Error("flow_voice_sync_required:" + id6);
       const imagePaths = character.voiceReference?.imagePaths;
       let resolved = pin ? { ...character, ...pin, voiceReference: { ...pin.voiceReference, ...imagePaths ? { imagePaths } : {} } } : character;
       const pinnedSettings = Object.keys(object8(character.tts)).length > 0;
@@ -112494,13 +112500,13 @@ var require_scene_voice = __commonJS({
       }
       return { path: absolute, sha256: sha2565, provenance, ...sampleText ? { sampleText, sampleTextSource } : {} };
     }
-    function currentSceneVoice2(board, boardDir, shot2, id6, warnings) {
+    function currentSceneVoice2(board, boardDir, shot2, id6, warnings, archived = false) {
       const cast = board?.SB_DOC?.characters;
       const matches = Array.isArray(cast) ? cast.filter((character2) => character2?.id === id6) : cast && Object.hasOwn(cast, id6) ? [{ ...cast[id6], id: id6 }] : [];
       if (matches.length > 1) throw new Error("voice_reference_ambiguous: duplicate cast entries for " + id6);
       if (!matches.length) return void 0;
       const issues = [];
-      const character = resolveCharacterVoice2(matches[0], boardDir, shot2, issues);
+      const character = resolveCharacterVoice2(matches[0], boardDir, shot2, issues, archived);
       const ref = voiceReference2(character, boardDir, issues, shot2, board?.STORY?.language);
       if (warnings) warnings.push(...issues);
       else if (!ref && issues.length) throw new Error("voice_reference_stale: " + issues.join(" "));
@@ -112812,7 +112818,7 @@ var require_scene_speech_receipt = __commonJS({
       const { currentSceneVoice: currentSceneVoice2 } = require_scene_voice();
       let sample2 = 0;
       for (const line2 of dialogue) {
-        const expected2 = currentSceneVoice2(board, boardDir, member, line2.speaker);
+        const expected2 = currentSceneVoice2(board, boardDir, member, line2.speaker, void 0, true);
         if (!line2.voice_uri || !expected2 || hashes[sample2++] !== expected2.sha256)
           mismatch("the recorded voice reference differs from the current sample for " + line2.speaker);
       }
@@ -179186,7 +179192,7 @@ async function flowSession(raw, drive = runEgo) {
       check2(target && target.revision === input2.revision, "voice_revision_changed");
       check2(required2.every((c) => c.registered), "character_registration_required");
       check2(!occupied && !fs29.existsSync(path43.join(root, "batch.guard")) && !jobs.some((j) => j.phase === "draft" && j.source.spaceId === input2.spaceId && j.proof.expiresAt > Date.now()), "voice_space_busy");
-      if (input2.voice.operation !== "inspect") check2(!pending2.some((j) => j.episode === episode || j.source.voiceDirections?.some((v) => v.speaker === input2.owner)), "voice_pending_request");
+      if (input2.voice.operation !== "inspect") check2(!pending2.some((j) => j.episode === episode || j.speakers?.includes(input2.owner) || j.source.voiceDirections?.some((v) => v.speaker === input2.owner)), "voice_pending_request");
       return await syncFlowVoice(files3, binding, target, input2.voice, root, (body) => call2("voice", body));
     }
     if (input2.action === "character") {
@@ -179300,6 +179306,7 @@ async function flowSession(raw, drive = runEgo) {
         bindingHash: routingHash(binding),
         attempt,
         resultKey: resultKey(plan3),
+        ...plan3.voiceLinks.length ? { speakers: plan3.voiceLinks.map((v) => v.owner) } : {},
         source: input2,
         proof: { ...proof, expiresAt: now + 15 * 6e4 },
         createdAt: new Date(now).toISOString()
@@ -192334,7 +192341,8 @@ function speechVideoPlan(input2, capabilities, sceneNo) {
 function manageSpeech(args, options = {}) {
   args = speechManageSchema.parse(args);
   const { file: file3, win, header } = readBoard(args.path);
-  if (args.action === "attach_audio" && nodeModule12.createRequire(import.meta.url)("../../skills/_shared/flow-voice.js").boundBoard(file3))
+  const bound = nodeModule12.createRequire(import.meta.url)("../../skills/_shared/flow-voice.js").boundBoard(file3);
+  if (bound && (args.action === "attach_audio" || args.action === "plan_audio"))
     throw new Error("flow_native_audio_required: use the video soundtrack");
   const before = readFileSync68(file3, "utf8");
   const revision2 = hash10(before);
@@ -192351,7 +192359,7 @@ function manageSpeech(args, options = {}) {
   const doc = object7(win.SB_DOC);
   const rawCharacters = doc.characters;
   const voiceWarnings = [];
-  const characters = (Array.isArray(rawCharacters) ? rawCharacters : Object.entries(object7(rawCharacters)).map(([id6, c]) => ({ ...object7(c), id: id6 }))).map((c) => resolveCharacterVoice(object7(c), { episode: dirname21(dirname21(file3)), board: win, shot: {} }, voiceWarnings));
+  const characters = (Array.isArray(rawCharacters) ? rawCharacters : Object.entries(object7(rawCharacters)).map(([id6, c]) => ({ ...object7(c), id: id6 }))).map((c) => bound ? object7(c) : resolveCharacterVoice(object7(c), { episode: dirname21(dirname21(file3)), board: win, shot: {} }, voiceWarnings));
   const character = (id6) => characters.find((c) => c.id === id6);
   const audioCharacter = (id6) => characterSpeechContract().characterSpeech(character(id6), { boardDir: dirname21(file3), board: win });
   const scenes = win.SCENES;

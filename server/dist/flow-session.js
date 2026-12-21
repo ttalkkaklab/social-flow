@@ -888,7 +888,7 @@ export async function flowSession(raw, drive = runEgo) {
                 !jobs.some(j => j.phase === 'draft' && j.source.spaceId === input.spaceId && j.proof.expiresAt > Date.now()), 'voice_space_busy');
             if (input.voice.operation !== 'inspect')
                 check(!pending.some(j => j.episode === episode ||
-                    j.source.voiceDirections?.some(v => v.speaker === input.owner)), 'voice_pending_request');
+                    j.speakers?.includes(input.owner) || j.source.voiceDirections?.some(v => v.speaker === input.owner)), 'voice_pending_request');
             return await syncFlowVoice(files, binding, target, input.voice, root, body => call('voice', body));
         }
         if (input.action === 'character') {
@@ -999,6 +999,7 @@ export async function flowSession(raw, drive = runEgo) {
             // Use the board's resolved scope even when a single-shot scene needed no filter.
             const attempt = { sceneNo: plan.sceneNo, part: plan.part, shotIds: plan.shotIds, sourceShotIds: plan.sourceShotIds, sourceBeatKeys: plan.sourceBeatKeys };
             const draft = { episode, requestId: input.requestId, manifest: plan.manifest, bindingHash: routingHash(binding), attempt, resultKey: resultKey(plan),
+                ...(plan.voiceLinks.length ? { speakers: plan.voiceLinks.map(v => v.owner) } : {}),
                 source: input, proof: { ...proof, expiresAt: now + 15 * 60000 }, createdAt: new Date(now).toISOString() };
             const job = state.jobs[input.requestId] = { ...draft, phase: 'draft', planId: routingHash(draft) };
             save();

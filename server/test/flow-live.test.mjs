@@ -307,8 +307,11 @@ test('off-screen voices must be active audio mentions in speaker order',()=>{
   const job={mode:'ingredients',voiceLinks};
   const mentions=voiceLinks.map(({id,name})=>({audioId:id,name}));
   const draft={mentions,voiceChips:[true,true]};
-  verifyCast(job,draft);
-  assert.throws(()=>verifyCast(job,{...draft,voiceChips:[true,false]}),/voice_attachment/);
-  assert.throws(()=>verifyCast(job,{...draft,mentions:[...mentions].reverse()}),/attachment_changed/);
+  const materials=voiceLinks.map(v=>v.id);
+  verifyCast(job,draft,materials);
+  assert.throws(()=>verifyCast(job,draft),/voice_attachment/);
+  assert.throws(()=>verifyCast(job,draft,[...materials].reverse()),/voice_attachment/);
+  assert.throws(()=>verifyCast(job,{...draft,voiceChips:[true,false]},materials),/voice_attachment/);
+  assert.throws(()=>verifyCast(job,{...draft,mentions:[...mentions].reverse()},materials),/attachment_changed/);
   assert.throws(()=>verifyCast({...job,mode:'frames'},draft),/voice_ingredients/);
 });

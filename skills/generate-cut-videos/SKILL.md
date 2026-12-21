@@ -36,7 +36,7 @@ When the user approves several finished stills as composition guides, use Ingred
 
 Keep the same mode and ordered inputs through diff, sync and draft. Remove preview paths from all generation inputs. Keep pose guides for local review only. Verify the resolved prompt and attachments contain no proxy references.
 
-Do not set `motionApproval` or `motionReferencePaths` for a preview. Remove inherited instructions that name a proxy clip or ask the model to follow it. A separate edit of user-supplied footage must identify the original file and its purpose. Keep voice pins local.
+Do not set `motionApproval` or `motionReferencePaths` for a preview. Remove inherited instructions that name a proxy clip or ask the model to follow it. A separate edit of user-supplied footage must identify the original file and its purpose. Keep downloaded WAVs local and use verified Flow voice links in the editor.
 
 For an explicit Flow request, use `flow_prepare` with `action: "inspect"`, the absolute episode, scene number and saved part or shot ID. Omit the filters to inspect all units. Report blocked shots with the affected role, line or timing, plus `requiredCharacters` that must be registered first. Use [Flow voice sync](../_shared/flow-voice.md) for every speaker. Never substitute a voice, drop a turn or dub a line. Require native sound and speech engine `none`.
 

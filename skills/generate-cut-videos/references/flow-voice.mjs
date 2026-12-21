@@ -230,3 +230,27 @@ export async function insertVoices(page,job,suffix) {
   }
   return suffix;
 }
+
+// A typed mention and its attached material are separate controls. The editor
+// exposes the material UUID only in the player that appears on hover.
+export async function materialIds(page,job,history=false) {
+  const voices=(job.voiceLinks??[]).filter(v=>v.standalone);
+  if(!voices.length)return [];
+  const selector=(history?'[aria-label="기록"] ':'')+'flow-audio-ingredient-chip button.chip-container';
+  const player='flow-audio-ingredient-preview';
+  const away=history?'[aria-label="기록"] .prompt-text':'[contenteditable=true][role=textbox]';
+  const ids=[];
+  try {
+    requireProof(await page.evaluate(s=>document.querySelectorAll(s).length,selector)===voices.length,'material_count');
+    for(const [index,voice] of voices.entries()){
+      await page.hover(away);
+      await page.waitForSelector(player,{state:'hidden',timeout:3000});
+      await page.hover(selector+' >> nth='+index);
+      const sample=await capture(page,player,voice.id);
+      requireProof(sample.audioSha256===voice.sha256,'sample_changed');
+      ids.push(sample.flowAudioId);
+    }
+    await page.hover(away);
+    return ids;
+  } catch {throw new Error(history?'flow_result_voices':'flow_voice_attachment_changed');}
+}
