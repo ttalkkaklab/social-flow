@@ -33,6 +33,7 @@ export const shotComposition = () => reference('../../skills/storyboard/referenc
   sourceIds(card:Shot):string[];
   phases(scene:Scene,card:Shot):Phase[];
   guides(card:Shot):Guide[];
+  requiredGuideIndices(card:Shot):number[];
   resolveActionGuides(card:Shot,requested?:readonly string[] | null):ResolvedActionGuides | null;
   sameCamera(left:Shot,right:Shot,scene:Scene):boolean;
   entersLater(card:Shot,id:string):boolean;
@@ -573,7 +574,7 @@ export function compositionPreview(board: Board, boardSha256: string, sceneNo: n
         findings.push({code:'shot_merge_candidate',level:'warn',shotId:card.id!,momentId:undefined,scope:'join',
           message:'Review this join with ' + cards[index-1].id + '. Keep any intentional cut.'});
     }
-    const poses = card.visual?.guideFrames?.filter(g => (g.required || g.cameraAnchor) && !g.triggers.includes('opening')).length ?? 0;
+    const poses = shotComposition().requiredGuideIndices(card).length;
     return {sourceShotIds, momentIds:card.moments?.map(m => m.id) ?? ['opening'], seconds:time.seconds,
       size:card.shot?.size, angle:card.shot?.angle, endSize:card.visual?.guideFrames?.find(g=>g.cameraAnchor==='end')?.framing?.size,
       feel:card.shot?.feel, info:card.shot?.info, why:card.shot?.why, landing:card.shot?.landing, cameraWork:card.shot?.cameraWork,

@@ -54,9 +54,11 @@ function reviewMovies(board = {}, directory = '.') {
 // Blender staging stills and proxy frames stay local to composition work and never ride as opted-in production stills.
 function reviewStills(board = {}, directory = '.') {
   const previews = (board.SCENES ?? []).flatMap(s => {
-    const p = s?.visual?.stagingPreview;
-    if (!p || typeof p !== 'object') return [];
-    return [p, p.start, p.middle, p.end, ...Object.values(p.waypoints ?? {})];
+    const {stagingPreview: p, video, location} = s?.visual ?? {};
+    const legacy = video?.previz;
+    const frames = legacy?.locationBinding || location?.renderer === 'blender' ? location?.frames : undefined;
+    return [p, p?.start, p?.middle, p?.end, ...Object.values(p?.waypoints ?? {}),
+      {path:legacy?.firstFrame, sha256:legacy?.locationBinding?.frameSha256}, frames?.start, frames?.end];
   }).filter(Boolean);
   const files = new Set(previews.filter(p => typeof p.path === 'string').map(p => path.resolve(directory, p.path)));
   const hashes = new Set(previews.map(p => p.sha256).filter(Boolean));

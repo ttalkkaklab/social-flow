@@ -109250,14 +109250,11 @@ var require_shot_moments = __commonJS({
         for (const raw of requested) {
           const token = typeof raw === "string" ? raw.trim() : "";
           if (!token) fail6("action_guide_missing", "each actionGuides entry must be a non-empty guide ID, moment ID or path.");
-          const byId = [];
-          const byPathOrSlot = [];
+          const matches = [];
           rows2.forEach((row3, index3) => {
             if (!row3) return;
-            if (row3.id === token || row3.momentIds?.includes(token) || index3 === 0 && token === "opening") byId.push(index3);
-            else if (effectivePath(row3, index3) === token || "guide-" + (index3 + 1) === token) byPathOrSlot.push(index3);
+            if (row3.id === token || row3.momentIds?.includes(token) || index3 === 0 && token === "opening" || effectivePath(row3, index3) === token || "guide-" + (index3 + 1) === token) matches.push(index3);
           });
-          const matches = byId.length ? byId : byPathOrSlot;
           if (!matches.length)
             fail6("action_guide_missing", 'actionGuides selects "' + token + '", which matches no guide frame on this shot.');
           if (matches.length > 1)
@@ -109292,6 +109289,16 @@ var require_shot_moments = __commonJS({
         const indices = entries2.map((entry3) => entry3.index);
         const momentIds = new Set(entries2.flatMap((entry3) => entry3.row.momentIds ?? []));
         return { indices, indexSet: seenIndices, momentIds, entries: entries2 };
+      }
+      function requiredGuideIndices(card) {
+        let selected;
+        if (card.videoDirection?.actionGuides) {
+          try {
+            selected = new Set(resolveActionGuides(card).entries.map((entry3) => entry3.row));
+          } catch {
+          }
+        }
+        return (card.visual?.guideFrames ?? []).flatMap((row2, index2) => !row2.triggers.includes("opening") && (row2.required || row2.cameraAnchor || selected?.has(row2)) ? [index2] : []);
       }
       function cameraEndpoint(card, end) {
         const location2 = card?.shot?.location;
@@ -109612,6 +109619,7 @@ var require_shot_moments = __commonJS({
         guides,
         phases,
         resolveActionGuides,
+        requiredGuideIndices,
         sameCamera,
         directionProse,
         pictureClock,
@@ -115611,9 +115619,19 @@ var require_video_selection = __commonJS({
     }
     function reviewStills(board = {}, directory4 = ".") {
       const previews = (board.SCENES ?? []).flatMap((s2) => {
-        const p = s2?.visual?.stagingPreview;
-        if (!p || typeof p !== "object") return [];
-        return [p, p.start, p.middle, p.end, ...Object.values(p.waypoints ?? {})];
+        const { stagingPreview: p, video: video2, location: location2 } = s2?.visual ?? {};
+        const legacy = video2?.previz;
+        const frames2 = legacy?.locationBinding || location2?.renderer === "blender" ? location2?.frames : void 0;
+        return [
+          p,
+          p?.start,
+          p?.middle,
+          p?.end,
+          ...Object.values(p?.waypoints ?? {}),
+          { path: legacy?.firstFrame, sha256: legacy?.locationBinding?.frameSha256 },
+          frames2?.start,
+          frames2?.end
+        ];
       }).filter(Boolean);
       const files3 = new Set(previews.filter((p) => typeof p.path === "string").map((p) => path55.resolve(directory4, p.path)));
       const hashes = new Set(previews.map((p) => p.sha256).filter(Boolean));
@@ -140069,7 +140087,7 @@ function compositionPreview(board, boardSha256, sceneNo, draft, timings, directo
           message: "Review this join with " + cards[index2 - 1].id + ". Keep any intentional cut."
         });
     }
-    const poses = card.visual?.guideFrames?.filter((g) => (g.required || g.cameraAnchor) && !g.triggers.includes("opening")).length ?? 0;
+    const poses = shotComposition().requiredGuideIndices(card).length;
     return {
       sourceShotIds,
       momentIds: card.moments?.map((m2) => m2.id) ?? ["opening"],

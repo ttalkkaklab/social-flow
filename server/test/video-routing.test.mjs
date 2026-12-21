@@ -3388,6 +3388,23 @@ test('a v2 continuous shot binds its ordered poses to one H3 request and checks 
  assert.throws(plan,/moment_image_stale/);
 });
 
+test('H3 guide selection rejects ambiguous slots and counts selected stills alongside local poses', async t => {
+ const {f,card,moments,pics,dir}=await ballShot(t);
+ const {compositionPreview,shotComposition}=await import('../dist/shot-composition.js');
+ const {guideCoverage}=require('../../skills/storyboard/references/guide-frames.js');
+ moments[1].pictureNeed='optional';
+ pics[1].required=false;
+ moments[2].referenceUse='pose';
+ f.board.STORY.actionPolicyVersion=1;
+ card.videoDirection={actionGuides:['opening','guide-2']};
+ const preview=()=>compositionPreview(f.board,'a'.repeat(64),1);
+ assert.equal(preview().groups[0].requiredImages,3);
+ assert.equal(guideCoverage(f.board,dir).parts[0].target,3);
+ pics[2].id='guide-2';
+ assert.throws(()=>shotComposition().resolveActionGuides(card),/action_picture_duplicate/);
+ assert.ok(preview().findings.some(issue=>issue.code==='action_picture_duplicate'));
+});
+
 test('H3 actionGuides opts a continuous v2 action shot into seven ordered production stills across two exchanges while preserving default camera anchors', async t => {
  const {guideImageBasis} = await import('../dist/shot-image-basis.js');
  const {shotComposition,compositionPreview} = await import('../dist/shot-composition.js');
@@ -3579,6 +3596,12 @@ test('H3 actionGuides opts a continuous v2 action shot into seven ordered produc
    end:{path:'staging/end.png',sha256:'3'.repeat(64)},waypoints:{4:{path:'staging/via.png',sha256:oldViaSha}}};
  assert.throws(()=>plan('duel-staging-proxy'),/previz_local_only/);
  delete card.visual.stagingPreview;
+ card.visual.video.previz={renderer:'blender',firstFrame:'locations/old/start.png',locationBinding:{frameSha256:oldViaSha}};
+ assert.throws(()=>plan('duel-legacy-previz-copy'),/previz_local_only/);
+ delete card.visual.video.previz;
+ const {reviewStills}=require('../../skills/_shared/video-selection.js');
+ const legacy={renderer:'blender',frames:{end:{path:'locations/old/end.png',sha256:oldViaSha}}};
+ assert.ok(reviewStills({SCENES:[{visual:{location:legacy}}]},dir)(oldViaPath,oldViaSha));
 
  // Exceeding H3's 9-picture cap (2 cast + 1 prop + 7 selected guides = 10, or 2 cast + 8 selected guides = 10) is refused rather than silently omitting a guide.
  paint('prop-banner.png','0x991144');

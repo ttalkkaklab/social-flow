@@ -218,14 +218,12 @@ function resolveActionGuides(card, requested = card?.videoDirection?.actionGuide
   for (const raw of requested) {
     const token = typeof raw === 'string' ? raw.trim() : '';
     if (!token) fail('action_guide_missing', 'each actionGuides entry must be a non-empty guide ID, moment ID or path.');
-    const byId = [];
-    const byPathOrSlot = [];
+    const matches = [];
     rows.forEach((row, index) => {
       if (!row) return;
-      if (row.id === token || row.momentIds?.includes(token) || (index === 0 && token === 'opening')) byId.push(index);
-      else if (effectivePath(row, index) === token || 'guide-' + (index + 1) === token) byPathOrSlot.push(index);
+      if (row.id === token || row.momentIds?.includes(token) || (index === 0 && token === 'opening') ||
+          effectivePath(row, index) === token || 'guide-' + (index + 1) === token) matches.push(index);
     });
-    const matches = byId.length ? byId : byPathOrSlot;
     if (!matches.length)
       fail('action_guide_missing', 'actionGuides selects "' + token + '", which matches no guide frame on this shot.');
     if (matches.length > 1)
@@ -261,6 +259,18 @@ function resolveActionGuides(card, requested = card?.videoDirection?.actionGuide
   const momentIds = new Set(entries.flatMap(entry => entry.row.momentIds ?? []));
   return {indices, indexSet:seenIndices, momentIds, entries};
 }
+
+// Authoring requires local poses as well as the production pictures selected for submission.
+function requiredGuideIndices(card) {
+  let selected;
+  if (card.videoDirection?.actionGuides) {
+    try { selected = new Set(resolveActionGuides(card).entries.map(entry => entry.row)); }
+    catch { /* cardIssues reports the invalid selection. Keep the default counts visible. */ }
+  }
+  return (card.visual?.guideFrames ?? []).flatMap((row, index) =>
+    !row.triggers.includes('opening') && (row.required || row.cameraAnchor || selected?.has(row)) ? [index] : []);
+}
+
 function cameraEndpoint(card, end) {
   const location = card?.shot?.location;
   const key = location?.staging?.camera?.at(end ? -1 : 0);
@@ -569,7 +579,7 @@ function sceneIssues(scene, cards, language, complete = false, timings) {
 }
 
 const api = {LIMIT, cuts, needs, supplied, joinLimit, composed, keys, beatFor, frameFor, pathFor, sourceIds, wanted, entersLater, guideShowsActor, measuredPortrait, performanceMoments,
-  timing, reviewTiming, timingEvidence, samplePositions, guides, phases, resolveActionGuides, sameCamera, directionProse, pictureClock, timedPictureDirection, attentionIssues, cardIssues, sceneIssues};
+  timing, reviewTiming, timingEvidence, samplePositions, guides, phases, resolveActionGuides, requiredGuideIndices, sameCamera, directionProse, pictureClock, timedPictureDirection, attentionIssues, cardIssues, sceneIssues};
 if (commonJS) module.exports = api;
 else root.SHOT_MOMENTS = api;
 })(typeof window === 'object' ? window : globalThis);
