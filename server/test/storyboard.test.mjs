@@ -3633,6 +3633,9 @@ describe('images and the video prompt follow the icon attributes', () => {
       sha256:before.pictureChecks[0].sha256,hands:[{actor:'mina',side:'left',holding:'slip',height:'chest'}]};
     const joinRead=()=>checkComposition({...args,pictureReads:[...reads,arrival]}).shots[0].joinChecks;
     assert.deepEqual(joinRead(),['prop_transfer_unseen slip']);
+    arrival.hands.push({...landing.hands[0]});
+    assert.deepEqual(joinRead(),['prop_contact_unverified slip']);
+    arrival.hands.pop();
     arrival.hands[0].actor='guest';
     arrival.hands[0].side='right';
     assert.deepEqual(joinRead(),['prop_height_change slip waist chest']);
@@ -3715,6 +3718,26 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.match(joins().join(),/prop_scale_change envelope/);
     pictureReads[0].basis='0'.repeat(64);
     assert.deepEqual(joins(),[]);
+    const observations=pictureReads.map((r,i)=>({shotId:r.shotId,basis:r.basis,
+      frames:[{phase:'start',points:[{id:'mina',x:i ? .45 : .5,y:.5}]}]}));
+    const read=()=>checkComposition({path:dir,shotId:b.id,observations}).shots[0];
+    assert.deepEqual(read().joinChecks,[]);
+    observations[0].basis=checkComposition({path:dir,shotId:a.id}).shots[0].basis;
+    assert.match(read().joinChecks.join(),/actor_return_shift mina/);
+    execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=black:s=64x64','-frames:v','1',
+      '-pix_fmt','rgb24','-threads','1','-y',join(dir,a.referenceImage)]);
+    const orig=checkComposition({path:dir,shotId:a.id}).shots[0];
+    assert.deepEqual(orig.pictureChecks[0].nativeSize,{width:64,height:64});
+    const mark={shotId:a.id,basis:orig.basis,sha256:orig.image.sha256,phase:'start',width:64,height:64,
+      samples:[{id:'mina',size:41,top:1,left:1,rms:0}]};
+    const measure=()=>checkComposition({path:dir,shotId:a.id,measurements:[mark]}).shots[0];
+    assert.equal(measure().pictureChecks[0].measuredPatches[0].rms,0);
+    mark.samples[0].rms=20;
+    assert.ok(measure().findings.includes('measurement_contrast mina start'));
+    mark.width=65;
+    assert.ok(measure().findings.includes('measurement_size start'));
+    mark.basis='0'.repeat(64);
+    assert.ok(measure().findings.includes('measurement_stale start'));
   });
   it('distinguishes reciprocal shoulders from a closer same-side view and binds both ends of the cut', () => {
     const {dir} = pictureBoard();

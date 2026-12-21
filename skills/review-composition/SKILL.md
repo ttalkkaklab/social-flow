@@ -30,6 +30,20 @@ between retakes. Save measurements separately with the pixel dimensions, patch
 coordinates and source hashes. A flat wall or an area of grain cannot establish
 the focal plane. Keep `pictureReads` for the separate action review.
 
+Pass the saved array from `measurements.json` as `measurements` to `composition_check`.
+For a bound, non-interlaced 8-bit RGB or RGBA PNG up to 24 megapixels the tool
+recalculates the patch values. Read `pictureChecks[].nativeSize` and
+`measuredPatches`. Reopen the original on a `measurement_` finding. Check colour
+management and transparency before interpreting a contrast difference.
+`native_size_differs` lists different PNG sizes within a shot. Check framing at
+native scale and keep the source dimensions. Never enlarge one image to match another.
+
+For `actor_return_shift`, compare the actor's head and shoulder against a fixed
+detail in the previous setup. A shift beyond four percent of screen width asks for
+a check of the actor's mark, camera and performance. A visible lean can explain it.
+For `prop_contact_unverified`, find the first contact in the intervening action.
+A joint grip establishes possession at that instant, not the earlier approach.
+
 For a full board cover every playback shot and incoming cut; report unscheduled cards separately.
 Before generating, check where the camera stands relative to bodies and fixed landmarks, the
 scene opening, selected location panel and any camera-matched set. A reciprocal over-the-shoulder

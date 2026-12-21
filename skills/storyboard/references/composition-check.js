@@ -6,13 +6,14 @@ const { createHash } = require('node:crypto');
 const spatial = require('./spatial-continuity.js');
 const structure = require('./structure-contract.js');
 const { framePlan } = require('./render-routing.js');
+const { decodePNG } = require('./object-sheet.js');
 
 function reciprocal(a, b) {
   return a?.mode === 'ots' && b?.mode === 'ots' && !!a.viewerId && !!a.subjectId &&
     a.viewerId !== a.subjectId && a.viewerId === b.subjectId && a.subjectId === b.viewerId;
 }
 
-function assetReader(dir) {
+function assetReader(dir, dimensions) {
   const cache = new Map();
   return source => {
     if (!source || typeof source !== 'string') return null;
@@ -20,12 +21,84 @@ function assetReader(dir) {
     const file = path.resolve(dir, source);
     if (!cache.has(file)) {
       let hash = null;
-      try { if (fs.statSync(file).isFile()) hash = createHash('sha256').update(fs.readFileSync(file)).digest('hex'); }
+      try {
+        if (fs.statSync(file).isFile()) {
+          const bytes=fs.readFileSync(file);
+          hash=createHash('sha256').update(bytes).digest('hex');
+          if (bytes.length>=33 && bytes.subarray(0,8).toString('hex')==='89504e470d0a1a0a' &&
+            bytes.toString('ascii',12,16)==='IHDR')
+            dimensions.set(hash,{width:bytes.readUInt32BE(16),height:bytes.readUInt32BE(20)});
+        }
+      }
       catch (error) { if (!['ENOENT', 'ENOTDIR', 'EACCES'].includes(error.code)) throw error; }
       cache.set(file, hash);
     }
     return {path: source, sha256: cache.get(file)};
   };
+}
+
+// Repeat the reader's luminance measurement on the bound original. A
+// contrast reading is not evidence of what a character can actually see.
+function contrast(png,left,top) {
+  const light=new Float32Array(41*41);
+  for (let y=0;y<41;y++) for (let x=0;x<41;x++) {
+    const i=((top+y)*png.width+left+x)*png.channels;
+    light[y*41+x]=.2126*png.pixels[i]+.7152*png.pixels[i+1]+.0722*png.pixels[i+2];
+  }
+  let sum=0;
+  for (let y=1;y<40;y++) for (let x=1;x<40;x++) {
+    const i=y*41+x;
+    sum+=(4*light[i]-light[i-1]-light[i+1]-light[i-41]-light[i+41])**2;
+  }
+  return Number(Math.sqrt(sum/(39*39)).toFixed(1));
+}
+
+function checkPixels(shot,basis,checks,dimensions,measurements,dir) {
+  const sizes=new Set(), findings=[];
+  for (const check of checks) {
+    const size=dimensions.get(check.sha256);
+    if (size) {
+      check.nativeSize=size;
+      sizes.add(size.width+'x'+size.height);
+    }
+  }
+  if (sizes.size>1) findings.push('native_size_differs '+[...sizes].join(' '));
+  const seen=new Set();
+  for (const m of measurements || []) {
+    if (m.shotId!==shot.id) continue;
+    const frame=shot.spatial?.frames.find(f=>f.phase===m.phase && f.guideFrame===m.guideFrame);
+    const index=m.guideFrame ?? frame?.matchedGuide;
+    const image=m.phase==='start' ? shot.image : m.phase==='end' ? shot.end :
+      index && shot.guides[index-1]?.image;
+    const label=index ? 'guide-'+index : m.phase;
+    const problem=reason=>findings.push('measurement_'+reason+' '+label);
+    if (!frame || !image || m.basis!==basis || m.sha256!==image.sha256) {problem('stale');continue;}
+    if (seen.has(label)) {problem('duplicate');continue;}
+    seen.add(label);
+    const size=dimensions.get(m.sha256);
+    if (!size || size.width*size.height>24000000) {problem('unsupported');continue;}
+    if (size.width!==m.width || size.height!==m.height) {problem('size');continue;}
+    let png;
+    try {
+      const data=fs.readFileSync(path.resolve(dir,image.path));
+      if (createHash('sha256').update(data).digest('hex')!==m.sha256) {problem('stale');continue;}
+      png=decodePNG(data);
+    } catch {problem('unsupported');continue;}
+    const patches=[];
+    for (const s of m.samples) {
+      if (s.left+41>png.width || s.top+41>png.height) {problem('bounds');continue;}
+      const rms=contrast(png,s.left,s.top);
+      if (Math.abs(rms-s.rms)>.1) problem('contrast '+s.id);
+      patches.push({...s,rms});
+    }
+    const check=m.phase==='middle' ? checks.find(c=>c.slot==='guide-'+index) :
+      m.phase==='start' ? checks[0] : checks.find(c=>{
+        const guide=shot.guides[Number(c.slot.split('-')[1])-1];
+        return c.slot==='end' || guide?.landing;
+      });
+    if (check) check.measuredPatches=patches;
+  }
+  return findings;
 }
 
 // Keep the blind account distinct from the plan. Only an observation of the
@@ -102,6 +175,32 @@ function currentRead(check) {
   return check && !check.findings.some(f=>['picture_unverified','picture_read_stale','picture_wrong_instant'].includes(f));
 }
 
+// Compare the last observed head on a return to the same lens and mark.
+// A lean can explain a small jump. Request a check instead of inferring a move.
+function returns(history,shot,basis,observations) {
+  const findings=new Set();
+  const read=observations?.find(o=>o.shotId===shot.id && o.basis===basis);
+  if (!read || !shot.spatial) return [];
+  for (const frame of shot.spatial.frames) {
+    const cam=frame.camera;
+    if (!cam?.position || !cam.lensMm || !(cam.target || cam.rotationQuaternion)) continue;
+    const seen=read.frames.find(f=>f.phase===frame.phase && f.guideFrame===frame.guideFrame);
+    if (!seen) continue;
+    for (const p of frame.points) {
+      if (p.kind!=='actor' || !p.visible || p.foreground || p.edge) continue;
+      const actual=seen.points.find(a=>a.id===p.id && !a.partial);
+      if (!actual) continue;
+      const key=JSON.stringify([shot.spatial.place,cam.position,cam.rotationQuaternion ?? cam.target,
+        cam.rollDeg ?? 0,cam.lensMm,cam.width,cam.height,p.id,p.seat,p.x,p.y,p.depth]);
+      const old=history.get(key);
+      if (old && old.id!==shot.id && Math.abs(actual.x-old.x)>.04)
+        findings.add('actor_return_shift '+p.id+' '+old.id+' '+(actual.x-old.x).toFixed(3));
+      history.set(key,{x:actual.x,id:shot.id});
+    }
+  }
+  return [...findings];
+}
+
 // A cut to a face or another room leaves the last observed hold intact.
 // Compare the first sighting after the cut, then carry the final visible
 // state of each prop. A shared grip can establish a change of owner.
@@ -143,6 +242,8 @@ function compareGrips(grips,id,checks,findings) {
           findings.push('prop_height_change '+prop+' '+old.height+' '+hand.height);
       }
       if (!shared) findings.push('prop_transfer_unseen '+prop);
+      else if (hands.some(h=>!prior.hands.some(p=>p.actor===h.actor && p.side===h.side)))
+        findings.push('prop_contact_unverified '+prop);
     }
   }
   return sources;
@@ -152,7 +253,7 @@ function prepare(win, dir, options = {}) {
   const { playback, unscheduledShots } = structure.outline(win, 'shots');
   const scenes = new Map((win.STRUCTURE?.scenes || []).map(s => [s.no, s]));
   const places = new Map((win.SB_DOC?.locations || []).map(place => [place.id, place]));
-  const asset = assetReader(dir);
+  const dimensions=new Map(), asset = assetReader(dir,dimensions);
   const geography = spatial.sceneState(win);
   const provenanceFile = path.join(dir, 'assets', 'image-provenance.json');
   let recorded = [];
@@ -223,26 +324,32 @@ function prepare(win, dir, options = {}) {
   if (withId && snapshots.filter(s => s.id === options.shotId).length !== 1)
     throw new Error('composition_shot_unknown: select a unique shot in playback');
   const shots = [];
-  const history = new Map(), grips=new Map();
+  const history = new Map(), grips=new Map(), returnsByCamera=new Map();
   for (const [index, shot] of snapshots.entries()) {
     const previous = snapshots[index - 1];
     const basis = hash([shot, previous || null]);
     const pictureChecks = inspectPictures(shot,basis,options.pictureReads);
     const joinChecks = propScale(history,shot,pictureChecks);
     const place=shot.spatial?.place || shot.location;
-    if (win.SCENES[shot.no-1]?.shot?.location?.continuityBreak) grips.delete(place);
+    if (win.SCENES[shot.no-1]?.shot?.location?.continuityBreak) {
+      grips.delete(place);
+      returnsByCamera.clear();
+    }
+    joinChecks.push(...returns(returnsByCamera,shot,basis,options.observations));
     if (place && !grips.has(place)) grips.set(place,new Map());
     const gripSources=compareGrips(grips.get(place),shot.id,pictureChecks,joinChecks);
     if (!selected(shot)) continue;
     const samePlace = !!shot.location && previous?.location === shot.location;
     const reverse = samePlace && reciprocal(previous.direction.view, shot.direction.view);
     const findings = pictureChecks.flatMap(c=>c.findings.filter(f=>f.startsWith('guide_binding_conflict ')));
+    const pixelChecks=checkPixels(shot,basis,pictureChecks,dimensions,options.measurements,dir);
     const incomplete = s => s?.guides.some(g => ((g.required || g.image) && !g.image?.sha256) ||
       (g.expectedSha256 && g.expectedSha256!==g.image?.sha256)) || (s?.end && !s.end.sha256);
     if (incomplete(shot)) findings.push('guide_unavailable_or_changed');
     if (incomplete(previous)) findings.push('incoming_guide_unavailable_or_changed');
     const unavailable = (shot.card ? !shot.card.sha256 : !shot.image?.sha256) || findings.length>0;
     if (unavailable) findings.push('source_unavailable');
+    findings.push(...pixelChecks);
     const panel = shot.references.panel, priorPanel = previous?.references.panel;
     const samePanel = panel && priorPanel
       ? panel.path === priorPanel.path || !!panel.sha256 && panel.sha256 === priorPanel.sha256
@@ -275,7 +382,7 @@ function prepare(win, dir, options = {}) {
       frame.phase==='end' && shot.guides.some(g=>g.landing) || frame.guideFrame || frame.matchedGuide);
     const stillFindings = anchored?.length && observation?.basis===basis
       ? spatial.compare({...shot.spatial,frames:anchored},observation.frames) : [];
-    const hiddenInterval=f=>/^prop_(?:path_unverified|height_unknown) /.test(f) ||
+    const hiddenInterval=f=>/^prop_(?:path_unverified|height_unknown|contact_unverified) /.test(f) ||
       f.startsWith('spatial_unverified vertical_travel ');
     const motionChecks=[...joinChecks,...result].filter(hiddenInterval);
     const motionContinuity=result.some(f=>f.startsWith('spatial_motion_missing ') || f.startsWith('spatial_pair_scale '))
@@ -286,6 +393,7 @@ function prepare(win, dir, options = {}) {
         ? 'consistent' : 'unverified';
     const stillContinuity = continuityDecision==='conflict' ? 'conflict' :
       joinChecks.every(hiddenInterval) && decision.pictureReview==='consistent' && anchored?.length &&
+      !pixelChecks.some(f=>f.startsWith('measurement_')) &&
       observation?.basis===basis && stillFindings.every(hiddenInterval) ? 'consistent' : 'unverified';
     const detailCoverage=pictureChecks.length>0 && pictureChecks.every(c=>currentRead(c) && c.details);
     const selection=stillContinuity==='conflict' ? 'blocked' :

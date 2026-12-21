@@ -43,6 +43,9 @@ function turns(cards) {
       const conflicting = explicitPair && !matched && !paired &&
         (addressable.length===2 || offscreen || changed || addressable.includes(turn.character));
       const unanchored = !offscreen && (changed || addressable.length>=3) && (!to || (!matched && !paired));
+      if (offscreen && changed && eye?.mode==='none' && !paired)
+        conflicts.push({code:'listener_ambiguous',message:
+          turn.character+' switches from '+from.to+' to '+to+' over an insert. Establish the new listener before the detail or show the reaction on the turn.'});
       if (!['self','audience','unidentified'].includes(to) && !deliberate(eye) &&
           eye?.mode!=='lens' && (conflicting || unanchored)) {
         conflicts.push({code:'listener_ambiguous',message:

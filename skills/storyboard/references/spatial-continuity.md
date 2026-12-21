@@ -65,6 +65,10 @@ cannot transfer a seat from a different file.
 
 ## Test each camera
 
+If both camera sources exist, use `shot.location.staging.camera` for production.
+The measured Blender sample at the current frame takes priority over a planned key.
+Use the portable `places[place].cameras` map only when the staging path is absent.
+
 Compare the opening, midpoint, every numbered guide and the end with the shared map.
 For a fixed seat, keep every floor key in `shot.location.staging.actors[].via` on its mark.
 For a walk, record the destination with a `move` change and set the matching blocking
@@ -244,6 +248,10 @@ Point the normal out of the printed side in Blender coordinates. Add every actor
 must actually read it to `readers`. A dot product of 0.25 or less flags a grazing or
 hidden face. It does not certify contrast or print size. When the holder also has to
 read, angle it toward both sightlines or give the holder and audience separate views.
+For audience reading, include both `"camera"` in `readers` and the prop ID in the
+sharp plane's `ids`. If focus leaves the paper for the actor, remove the audience
+from the readers at that mark. A visible blur can convey colour and motion while
+the text is unreadable. Confirm which side the normal describes at each turn.
 Inspect the knuckles, wrist and print through the turn. Compare the prop centre
 in `observations[].frames[].points` for each oriented mark. An edge-on insert needs
 a separate focus mark and an account of the edge. A change of label or graphic with

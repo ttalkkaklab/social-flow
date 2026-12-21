@@ -118,6 +118,13 @@ the audience should discover its meaning there. Hold the shared frame for a choi
 depends on both hands. Use a high insert when overlap hides the cause, then a single when
 the cost belongs to one face. Preserve [the same set](spatial-continuity.md) across sequences.
 
+Use one existing listener ID for `to` on a line to a named person. For a group,
+stage the people together, identify the person receiving the deciding word and
+describe the others' reactions in the action. Do not invent a combined ID. Use
+`audience` only when the speaker actually addresses the audience. If an off-screen
+speaker changes listeners over a detail with no eyeline, establish the new pair
+before the insert or cut to the new listener on the change.
+
 ## A shoulder does not speak
 
 Keep the OTS foreground witness in the cast and bind the correct shoulder. When the mouth is

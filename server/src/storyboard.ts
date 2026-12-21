@@ -1099,6 +1099,13 @@ const spatialContinuity = () => loadFromHere(join(REFERENCES_DIR,'spatial-contin
 };
 
 export const compositionCheckSchema = z.object({
+  measurements:z.array(z.object({
+    shotId:nonEmpty,basis:z.string().regex(/^[a-f0-9]{64}$/),sha256:z.string().regex(/^[a-f0-9]{64}$/),
+    phase:z.enum(['start','middle','end']),guideFrame:z.number().int().positive().optional(),
+    width:z.number().int().positive(),height:z.number().int().positive(),
+    samples:z.array(z.object({id:nonEmpty,left:z.number().int().nonnegative(),top:z.number().int().nonnegative(),
+      size:z.literal(41),rms:z.number().finite().nonnegative()}).strict()).max(128),
+  }).strict()).optional(),
   pictureReads:z.array(z.object({
     shotId:nonEmpty,slot:nonEmpty,basis:z.string().regex(/^[a-f0-9]{64}$/),sha256:z.string().regex(/^[a-f0-9]{64}$/),
     reviewer:nonEmpty,observation:z.string().trim().min(12),momentId:nonEmpty.optional(),

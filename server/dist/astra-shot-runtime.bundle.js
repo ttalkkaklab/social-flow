@@ -60616,6 +60616,22 @@ var storyboardReadSchema = external_exports.object({
   includeContext: external_exports.boolean().default(true).describe("Include STORY, PRODUCTION and SB_DOC as unverified review context")
 });
 var compositionCheckSchema = external_exports.object({
+  measurements: external_exports.array(external_exports.object({
+    shotId: nonEmpty2,
+    basis: external_exports.string().regex(/^[a-f0-9]{64}$/),
+    sha256: external_exports.string().regex(/^[a-f0-9]{64}$/),
+    phase: external_exports.enum(["start", "middle", "end"]),
+    guideFrame: external_exports.number().int().positive().optional(),
+    width: external_exports.number().int().positive(),
+    height: external_exports.number().int().positive(),
+    samples: external_exports.array(external_exports.object({
+      id: nonEmpty2,
+      left: external_exports.number().int().nonnegative(),
+      top: external_exports.number().int().nonnegative(),
+      size: external_exports.literal(41),
+      rms: external_exports.number().finite().nonnegative()
+    }).strict()).max(128)
+  }).strict()).optional(),
   pictureReads: external_exports.array(external_exports.object({
     shotId: nonEmpty2,
     slot: nonEmpty2,

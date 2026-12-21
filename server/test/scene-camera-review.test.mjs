@@ -845,6 +845,8 @@ test('the pre-prompt reader sees listener changes, explicit looks and the optica
   c.performance[0].group=1;
   c.narration=[{speaker:'guest',tts:'One reply.',delivery:'off_screen'}];
   assert.ok(prepare().unresolvedConflicts?.some(f=>f.code==='listener_ambiguous'));
+  c.shot.eyeline={mode:'none',reason:'Only the ticket is visible.'};
+  assert.ok(prepare().unresolvedConflicts?.some(f=>f.code==='listener_ambiguous'));
   c.shot.eyeline=eye('clerk','guest','right');
   assert.ok(!prepare().unresolvedConflicts?.some(f=>f.code==='listener_ambiguous'));
   delete c.narration;

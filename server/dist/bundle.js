@@ -166758,6 +166758,22 @@ function readStoryboard(args) {
 }
 var spatialContinuity = () => loadFromHere2(join22(REFERENCES_DIR, "spatial-continuity.js"));
 var compositionCheckSchema = external_exports.object({
+  measurements: external_exports.array(external_exports.object({
+    shotId: nonEmpty2,
+    basis: external_exports.string().regex(/^[a-f0-9]{64}$/),
+    sha256: external_exports.string().regex(/^[a-f0-9]{64}$/),
+    phase: external_exports.enum(["start", "middle", "end"]),
+    guideFrame: external_exports.number().int().positive().optional(),
+    width: external_exports.number().int().positive(),
+    height: external_exports.number().int().positive(),
+    samples: external_exports.array(external_exports.object({
+      id: nonEmpty2,
+      left: external_exports.number().int().nonnegative(),
+      top: external_exports.number().int().nonnegative(),
+      size: external_exports.literal(41),
+      rms: external_exports.number().finite().nonnegative()
+    }).strict()).max(128)
+  }).strict()).optional(),
   pictureReads: external_exports.array(external_exports.object({
     shotId: nonEmpty2,
     slot: nonEmpty2,
@@ -190957,6 +190973,27 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
             holding: { type: "string" },
             state: { type: "string" },
             height: { type: "string", enum: ["below_waist", "waist", "chest", "face", "above_head"] }
+          } } }
+        }
+      } },
+      measurements: { type: "array", description: "Optional measurements.json from the local reader. Recompute 41-pixel contrast patches on the bound PNG.", items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["shotId", "basis", "sha256", "phase", "width", "height", "samples"],
+        properties: {
+          shotId: { type: "string" },
+          basis: { type: "string", pattern: "^[a-f0-9]{64}$" },
+          sha256: { type: "string", pattern: "^[a-f0-9]{64}$" },
+          phase: { type: "string", enum: ["start", "middle", "end"] },
+          guideFrame: { type: "integer", minimum: 1 },
+          width: { type: "integer", minimum: 1 },
+          height: { type: "integer", minimum: 1 },
+          samples: { type: "array", maxItems: 128, items: { type: "object", additionalProperties: false, required: ["id", "left", "top", "size", "rms"], properties: {
+            id: { type: "string" },
+            left: { type: "integer", minimum: 0 },
+            top: { type: "integer", minimum: 0 },
+            size: { type: "integer", enum: [41] },
+            rms: { type: "number", minimum: 0 }
           } } }
         }
       } },

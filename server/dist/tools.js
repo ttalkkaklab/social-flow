@@ -5198,6 +5198,17 @@ Returns: the file written or not, counts, and findings (! violation · warning).
                                     } } },
                         }
                     } },
+                measurements: { type: 'array', description: 'Optional measurements.json from the local reader. Recompute 41-pixel contrast patches on the bound PNG.', items: {
+                        type: 'object', additionalProperties: false, required: ['shotId', 'basis', 'sha256', 'phase', 'width', 'height', 'samples'], properties: {
+                            shotId: { type: 'string' }, basis: { type: 'string', pattern: '^[a-f0-9]{64}$' }, sha256: { type: 'string', pattern: '^[a-f0-9]{64}$' },
+                            phase: { type: 'string', enum: ['start', 'middle', 'end'] }, guideFrame: { type: 'integer', minimum: 1 },
+                            width: { type: 'integer', minimum: 1 }, height: { type: 'integer', minimum: 1 },
+                            samples: { type: 'array', maxItems: 128, items: { type: 'object', additionalProperties: false, required: ['id', 'left', 'top', 'size', 'rms'], properties: {
+                                        id: { type: 'string' }, left: { type: 'integer', minimum: 0 }, top: { type: 'integer', minimum: 0 },
+                                        size: { type: 'integer', enum: [41] }, rms: { type: 'number', minimum: 0 },
+                                    } } },
+                        }
+                    } },
                 observations: { type: 'array', description: 'Independent observations of original pictures or video frames for this basis. Coordinates range from 0 to 1 from top left. Leave unseen phases out.', items: {
                         type: 'object', additionalProperties: false, required: ['shotId', 'basis', 'frames'], properties: {
                             shotId: { type: 'string' }, basis: { type: 'string', pattern: '^[a-f0-9]{64}$' },
