@@ -165,6 +165,17 @@ test('the audience needs a retained cue before a decision, even inside a single 
   shot.moments[0].beatKey='empty';
   delete shot.moments[0].readWindow;
   assert.throws(()=>sequences.resolveSequences(direct),/missing, cut/);
+  // A handwritten turn can be split into two segments on the same beat.
+  shot.duration=5;
+  shot.performance=[{kind:'action',key:'open',text:'He opens his purse.'},
+    {kind:'dialogue',group:1},{kind:'dialogue',group:2},shot.performance[1]];
+  shot.narration=['No fare.','No coins.'].map(tts=>({speaker:'Boy',scenarioLine:'empty',tts,spokenSeconds:1.5}));
+  direct.STRUCTURE.scenes[0].pictureBeats[0]={key:'ask',scenarioEvents:['empty']};
+  shot.moments[0]={beatKey:'ask',readWindow:{start:.5,end:1}};
+  shot.moments[1].readWindow={start:2.5,end:3.5};
+  assert.throws(()=>sequences.resolveSequences(direct),/must be seen/);
+  shot.moments[1].readWindow={start:3.5,end:4.5};
+  sequences.resolveSequences(direct);
   delete shots[1].moments;
   shots[0].performance.push({key:'gift',kind:'action',text:'Duplicate.'});
   assert.throws(resolve,/ambiguous event/);

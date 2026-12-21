@@ -83,7 +83,7 @@ function audienceEvents(board, byPosition) {
       // A visual window can anchor a line after an untimed action. It cannot
       // shorten the speech or reset consecutive fragments of the same beat.
       if (window && line && e.kind!=='action') {
-        const origin=origins.get(j);
+        const origin=origins.get(j) ?? (moments.length===1 ? moments[0] : undefined);
         const duration=Math.max(line.spokenSeconds || 0,estimateSpeech(line.tts,board.STORY?.language)?.seconds || 0);
         const finish=clock?.end ?? ((spokenThrough.get(origin) ?? window.start)+duration);
         if (origin) spokenThrough.set(origin,finish);
