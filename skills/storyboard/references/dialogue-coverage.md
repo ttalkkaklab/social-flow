@@ -116,7 +116,7 @@ two people on the same side needs a visible pivot, a distinguishable foreground 
 a wider reset. Plan the turn before the new line. Cut on the listener's recognition when
 the audience should discover its meaning there. Hold the shared frame for a choice that
 depends on both hands. Use a high insert when overlap hides the cause, then a single when
-the cost belongs to one face. Preserve [the same set](spatial-continuity.md) across cycles.
+the cost belongs to one face. Preserve [the same set](spatial-continuity.md) across sequences.
 
 ## A shoulder does not speak
 

@@ -137,6 +137,14 @@ export function readBoardCycleGroups(board, storyboardDir, snapshot) {
         }
         return groups;
     };
+    if (board.STRUCTURE?.version === 'structure-v2') {
+        try {
+            return extractGroups(load('../../skills/storyboard/references/story-sequences.js').resolveSequences(board, []));
+        }
+        catch {
+            return [];
+        } // Never substitute stale sidecar evidence for an incomplete draft.
+    }
     // Review and the writer guard must use the same bytes, including an absent plan.
     try {
         const file = storyboardDir && join(storyboardDir, 'story-cycles.json');

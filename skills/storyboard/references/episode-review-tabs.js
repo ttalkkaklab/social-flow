@@ -111,7 +111,7 @@ function showPacing(story, report, cards, word) {
     const policy = report.policy;
     const range = policy.cycleMinimum!=null ? secs(policy.cycleMinimum)+'–'+secs(policy.cycle) : null;
     add(panel,'p',[kind,report.profile,report.seconds == null ? word('시간 미정','Unresolved') : secs(report.seconds),
-      range ? word('사이클 범위 ','Cycle range ')+range : word('사건 목표 ','Local target ')+secs(policy.target)].join(' · '));
+      range ? word('재생 범위 ','Playback range ')+range : word('사건 목표 ','Local target ')+secs(policy.target)].join(' · '));
     const longest = report.longest || [];
     if (longest.length) add(panel,'h3',word('변화가 가장 늦게 오는 구간','Longest waits'));
     for (const row of longest) add(panel,'p',(row.from || word('시작','Start'))+' → '+row.to+' · '+secs(row.seconds));
@@ -259,14 +259,17 @@ function mountCycles(board, report, word) {
     const ends = [...new Set([feel(members[0]),feel(members.at(-1))])];
     add(main,'span','scene-feeling',word('시청자 감정 · ','Viewer feeling · ') + ends.join(' → '));
   }
+  const unified=report?.unified;
+  const unit=unified ? word('시퀀스','Sequence') : word('사이클','Cycle');
+  if (unified) nav.setAttribute('aria-label',word('시퀀스와 샷 바로가기','Sequence and shot navigation'));
   const order = report?.cycles?.flatMap(c => c.shotIds);
   const assigned = order?.length === articles.length && order.every((id,i) => shots[i].id === id);
-  const cycles = assigned ? report.cycles : [{id:'unassigned',title:word('사이클 초안 · 샷 배정 전','Draft cycle · shots awaiting assignment'),shotIds:shots.map(s=>s.id)}];
+  const cycles = assigned ? report.cycles : [{id:'unassigned',title:unit+word(' 초안 · 샷 배정 전',' draft · shots awaiting assignment'),shotIds:shots.map(s=>s.id)}];
   if (!assigned && (order || report?.issue)) {
     const warning = document.createElement('p');
     warning.className = 'cycle-issue';
-    warning.textContent = word('샷 구성이 바뀌어 사이클 연결을 다시 확인해야 합니다.',
-      'The shot list changed. Check the cycle references.') + (report.issue ? ' ' + report.issue : '');
+    warning.textContent = word('샷 구성이 바뀌었습니다. 연결을 다시 확인해 주세요.',
+      'The shot list changed. Check the references.') + (report.issue ? ' ' + report.issue : '');
     nav.after(warning);
   }
   const labels = {
@@ -292,7 +295,7 @@ function mountCycles(board, report, word) {
   const heading = scenes.querySelector('#shots');
   if (heading) list.append(heading);
   list.id = 'cycles';
-  if (report?.policy) add(list,'p','cycle-meta',word('사이클 범위 ','Cycle range ')+
+  if (report?.policy) add(list,'p','cycle-meta',word('재생 범위 ','Playback range ')+
     report.policy.minimum+'–'+report.policy.maximum+word('초','s'));
   const archive = document.createElement('details');
   archive.className = 'cycle-production';
@@ -302,24 +305,29 @@ function mountCycles(board, report, word) {
   if (setup.length) {
     const details = add(list,'details','cycle-setup');
     const summary = add(details,'summary','',word('도입부와 영상 정보','Opening and video details'));
-    const count = assigned ? word(cycles.length + '개 사이클 · ',cycles.length + ' cycles · ') : '';
+    const count = assigned ? unit+' · '+cycles.length+' · ' : '';
     add(summary,'span','cycle-range',count + word(shots.length + '샷',shots.length + ' shots'));
     details.append(...setup);
   }
   scenes.before(list,archive);
   archive.append(scenes);
   const index = add(nav,'div','shot-nav-row cycle-index');
-  add(index,'span','shot-nav-label',word('사이클','Cycle'));
+  add(index,'span','shot-nav-label',unit);
   const links = add(index,'div','shot-nav-links');
   const entries = [];
   for (const [i,cycle] of cycles.entries()) {
     const group = add(list,'details','cycle-band');
     group.open = true;
-    group.id = 'cycle-' + cycle.id;
+    group.id = (unified ? 'sequence-' : 'cycle-') + cycle.id;
     const members = cycle.shotIds.map(id => lookup.get(id));
     const head = add(group,'summary');
-    if (assigned) add(head,'span','cycle-number',word('사이클 ','Cycle ') + num(i+1));
+    if (assigned) add(head,'span','cycle-number',unit+' ' + num(i+1));
     add(head,'strong','',cycle.title);
+    if (unified) for (const {id} of cycle.legacySources ?? []) {
+      const bookmark=add(head,'span','');
+      bookmark.id='cycle-'+id;
+      bookmark.hidden=true;
+    }
     const contiguous = members.every((item,j) => Number(item.no) === Number(members[0].no) + j);
     const range = contiguous ? [...new Set([members[0].no,members.at(-1).no])].join('–') :
       members.map(item => item.no).join(', ');
@@ -333,13 +341,29 @@ function mountCycles(board, report, word) {
     const overview = add(group,'div','cycle-overview');
     const notes = add(overview,'div');
     add(notes,'h3','',cycle.actor || word('인물 미지정','Character not set'));
-    if (timing) {
-      add(notes,'p','cycle-meta',word('연기 예상 ','Performance ')+seconds(timing.plannedSeconds)+
-        word(' · 원본 예상 ',' · Before trims ')+seconds(timing.rawSeconds));
-      for (const finding of report.findings || []) {
-        if (finding.where===cycle.id || cycle.shotIds.includes(finding.where))
-          add(notes,'p','cycle-issue',finding.where+' · '+finding.what);
+    if (unified) {
+      if (cycle.legacySources?.length) {
+        const history=add(notes,'details','cycle-context');
+        add(history,'summary','',word('이전 기록','Original records'));
+        for (const source of cycle.legacySources)
+          add(history,'p','',[source.id,source.title,source.actor,source.phase,source.first+'–'+source.last].filter(Boolean).join(' · '));
       }
+      if (cycle.question) add(notes,'strong','',cycle.question);
+      if (cycle.purpose && cycle.purpose!==cycle.goal?.text) add(notes,'p','',cycle.purpose);
+      if (cycle.stakes) add(notes,'p','',word('걸린 것 · ','At stake · ')+cycle.stakes);
+      const answer=lookup.get(cycle.answerShot);
+      if (answer) anchor(notes,answer.node.id,word('답이 드러나는 샷 ','Answer in shot ')+answer.no);
+      else if (cycle.payoff) add(notes,'p','',word('답이 드러나는 씬 ','Answer in scene ')+cycle.payoff);
+      for (const need of cycle.mustUnderstand ?? []) add(notes,'p','cycle-meta',word('선택 전에 알아야 할 것 · ','Before the decision · ')+need.fact);
+      for (const hold of cycle.withholdUntil ?? []) add(notes,'p','cycle-meta',hold.event+' · '+hold.fact);
+    }
+    if (timing) add(notes,'p','cycle-meta',word('연기 예상 ','Performance ')+seconds(timing.plannedSeconds)+
+      word(' · 원본 예상 ',' · Before trims ')+seconds(timing.rawSeconds));
+    for (const finding of report?.findings || []) {
+      if (finding.where!==cycle.id && !cycle.shotIds.includes(finding.where) && !finding.ids?.some(id=>cycle.shotIds.includes(id))) continue;
+      const message=finding.missing?.length ? word('근거를 연결할 항목 · ','Missing evidence · ')+
+        finding.missing.map(role=>labels[role]).join(', ') : finding.ko ? word(finding.ko,finding.what) : finding.what;
+      add(notes,'p','cycle-issue',finding.where===cycle.id ? message : finding.where+' · '+message);
     }
     const steps = add(notes,'dl','cycle-steps');
     for (const [key,label] of Object.entries(labels)) {
@@ -350,7 +374,7 @@ function mountCycles(board, report, word) {
       if (start!=null) add(name,'span','cycle-range',' +'+seconds(start));
       for (const id of step?.shots || []) {
         const ref = lookup.get(id);
-        anchor(name,ref.node.id,word('샷 ','Shot ') + ref.no);
+        if (ref) anchor(name,ref.node.id,word('샷 ','Shot ') + ref.no);
       }
       add(row,'dd','',step?.text || word('미작성','Not set'));
     }
@@ -384,14 +408,14 @@ function mountCycles(board, report, word) {
       }
     }
     const next = cycles[i+1];
-    if (next) anchor(notes,'cycle-' + next.id,word('다음 사이클 · ','Next cycle · ') + next.title + ' →').className = 'cycle-next';
+    if (next) anchor(notes,(unified ? 'sequence-' : 'cycle-') + next.id,(unified ? word('다음 시퀀스 · ','Next sequence · ') : word('다음 사이클 · ','Next cycle · ')) + next.title + ' →').className = 'cycle-next';
     const flow = add(overview,'div','cycle-flow');
     add(flow,'h3','',word('샷별 시청자 감정','Viewer feeling by shot'));
     const body = add(group,'div','cycle-shots');
     if (!assigned) {
       const fold = document.createElement('details');
       fold.className = 'cycle-draft';
-      add(fold,'summary','',word('사이클 속성과 시청자 감정','Cycle notes and viewer feelings'));
+      add(fold,'summary','',word('연출 메모와 시청자 감정','Direction notes and viewer feelings'));
       overview.before(fold);
       fold.append(overview);
     }
@@ -399,7 +423,7 @@ function mountCycles(board, report, word) {
       body.append(ref.node);
       const shot = ref.shot;
       const meta = add(ref.node.querySelector('.scene-head') || ref.node,'span','cycle-meta');
-      anchor(meta,group.id,assigned ? word('사이클 ','Cycle ') + num(i+1) : cycle.title);
+      anchor(meta,group.id,assigned ? unit+' ' + num(i+1) : cycle.title);
       if (ref.scene) anchor(meta,ref.scene.id,word('제작 자료','Production'));
       const proven = Object.keys(labels).filter(key => cycle[key]?.shots.includes(shot.id));
       if (proven.length) {
@@ -426,7 +450,7 @@ function mountCycles(board, report, word) {
     }
     const jump = anchor(links,group.id,num(i+1));
     jump.title = cycle.title;
-    jump.setAttribute('aria-label',word('사이클 ','Cycle ') + (i+1) + ' · ' + cycle.title);
+    jump.setAttribute('aria-label',unit+' ' + (i+1) + ' · ' + cycle.title);
     const strip = add(nav,'div','shot-nav-row cycle-index cycle-members');
     add(strip,'span','shot-nav-label',word('샷','Shot'));
     const numbers = add(strip,'div','shot-nav-links');
@@ -667,8 +691,9 @@ function mountEpisodeStages({cards, byShot, content, storyLang}) {
     const legacy = {board:'storyboard',prompts:'prompt',settings:'glossary'};
     const tab = keys.indexOf(Object.hasOwn(legacy,segment) ? legacy[segment] : segment);
     // Old scene bookmarks open the first matching shot or part.
-    const target = id && (document.getElementById(id) || (/^prompt-scene-\d+$/.test(id) &&
+    const rawTarget = id && (document.getElementById(id) || (/^prompt-scene-\d+$/.test(id) &&
       document.querySelector('[data-prompt-scene="' + id.slice('prompt-scene-'.length) + '"]')));
+    const target = id.startsWith('cycle-') && rawTarget?.closest?.('details.cycle-band') || rawTarget;
     const owner = target ? panels.findIndex(panel => panel.contains(target)) : -1;
     show(tab >= 0 ? tab : owner >= 0 ? owner : lastViewed);
     if (!target || tab >= 0) return;

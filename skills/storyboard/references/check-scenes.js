@@ -3137,8 +3137,8 @@ function main() {
     const report = require('./story-cycles.js').readCycles(dir,win,pacing);
     for (const f of [...report.findings,...(pacing?.findings?.filter(f=>f.code==='pacing_required') || [])])
       cycleAdvice.push(draft ? {...f,level:'warn'} : f);
-    const warn = (code,what) => cycleAdvice.push({level:'warn',where:'story-cycles.json',code,what});
-    if (report.draft && !pacing) warn('cycle_draft','Map the shots to story cycles before director handoff.');
+    const warn = (code,what) => cycleAdvice.push({level:'warn',where:report.unified ? 'sequences' : 'story-cycles.json',code,what});
+    if (report.draft && !pacing && !report.unified) warn('cycle_draft','Map the shots to story cycles before director handoff.');
     if (report.issue && !pacing) warn('cycle_plan',report.issue);
     if (report.continuityStatus === 'unreadable')
       warn('cycle_context',report.continuityIssue || 'Cannot trace the scenario cues for this cycle plan.');

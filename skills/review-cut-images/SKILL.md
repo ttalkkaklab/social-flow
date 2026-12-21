@@ -14,7 +14,7 @@ when the hand and actor IDs match. Compare the original opening, every grip chan
 and the first view after release. Name the specific detail to repair.
 
 
-Use [the shared set and observation example](../storyboard/references/spatial-continuity.md). Inspect the actual start, action and landing in order. Record missing images as unverified. Reject an unexplained seat swap, missing witness or changed window even when prompt and Blender agree. Compare the previous cycle before accepting the first reverse.
+Use [the shared set and observation example](../storyboard/references/spatial-continuity.md). Inspect the actual start, action and landing in order. Record missing images as unverified. Reject an unexplained seat swap, missing witness or changed window even when prompt and Blender agree. Compare the previous sequence before accepting the first reverse.
 
 Inspect an object turn in three states. Track wrist rotation, the thumb and the opposite
 fingers through the edge-on view. A changed label on an identical grip is a conflict.

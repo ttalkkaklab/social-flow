@@ -1771,7 +1771,7 @@ describe('clichés are chosen for the story and recorded on the board', () => {
     // A scene removed later leaves a reference the report and the digest name.
     writeStoryScenes({ path: second, scenes: [{ sequence: 'q1', no: 1, place: '숲', time: '낮', event: 'e', summary: '씬 1' }] });
     writeStoryCliches({ path: second, uses: [{ id: plain.id, scenes: [1] }] });
-    const gone = applyStoryboard({ path: second, draft: true, removeScenes: [1] }, { outline: true });
+    const gone = applyStoryboard({ path: second, draft: true, expectedSha256:readBoard(second).sha256, removeScenes: [1] }, { outline: true });
     assert.match(gone.board.join('\n'), /names scene 1, which is not on the board/);
     assert.ok(writeStoryCliches({ path: second }).findings.some((f) => f.code === 'cliche_scene_missing' && /scene 1/.test(f.what)));
   });

@@ -1,7 +1,7 @@
 ---
 name: storyboard
 description: >
-  Directs an episode into cycles and shots and delivers the checked storyboard.
+  Directs an episode into sequences and shots and delivers the checked storyboard.
   Use for 스토리보드, 촬영 대본, shot planning or board revisions. An explicit
   /storyboard also supports synopsis-only, scenario-only and combined story-to-board requests.
 argument-hint: "<channel> <topic or topic hint>"
@@ -33,10 +33,9 @@ work. Skip legacy scene or part fields, including scene-level H3 pacing. On an o
 without `shotVideoVersion`, use its saved scene workflow. A portable projection is a
 planning aid. Render the required Blender preview before any production image request.
 
+Before staging the first shot, map [seats, looks and fixed landmarks](references/spatial-continuity.md). Carry the map across scenes and sequences. Check the listener at each turn against [dialogue coverage](references/dialogue-coverage.md#a-listener-changes).
 
-Before staging the first shot, map [seats, looks and fixed landmarks](references/spatial-continuity.md). Carry the map across scenes and cycles. Check the listener at each turn against [dialogue coverage](references/dialogue-coverage.md#a-listener-changes).
-
-Before splitting a fiction cycle, [try removing each line and action](references/cut-review.md). Block the shortest readable exchange first. Never map one script row to one shot by default. Explain what changes for the viewer in `shot.info` in your own words. Test the join with both neighbours before locking a reaction, a pause or an insert.
+Before splitting a fiction sequence, [try removing each line and action](references/cut-review.md). Block the shortest readable exchange first. Never map one script row to one shot by default. Explain what changes for the viewer in `shot.info` in your own words. Test the join with both neighbours before locking a reaction, a pause or an insert.
 
 For structured v2 action start with `action_resolve` and follow the [attribute workflow](../storyboard/references/action-direction.md#resolve-action-attributes). Keep the generated motion and use the exact structuredPrompt from prompt_read.
 
@@ -52,7 +51,7 @@ For fast serial fiction or an existing pacing plan, follow [story pacing](refere
 
 Check the [choice review](references/story-pacing.md#test-the-choice-before-writing-the-setup) before staging. If a person only knows the general location, let the search narrow it. Remove any demonstration added solely to explain a later discovery.
 
-Read the opening and each adjacent pair of cycles without a shot list. Stage the motive, choice and response in a continuous view first. Keep a cut only when it reveals evidence the current view cannot show. Check `pacing.links` with the new reader and compare any `pacing.pictures.bursts` with the uncut action.
+Read the opening and each adjacent pair of sequences without a shot list. Stage the motive, choice and response in a continuous view first. Keep a cut only when it reveals evidence the current view cannot show. Check `pacing.links` with the new reader and compare any `pacing.pictures.bursts` with the uncut action.
 
 Use the [episode authoring handoffs](../_shared/production-workflow.md#episode-authoring-handoffs). Start the director from the checked detailed story. An explicit `/storyboard` keeps its existing scope: use the [story skill](../story/SKILL.md) for requested prose or missing story work, then continue only as far as the request asks. For board edits, read with `storyboard_read`, apply scoped changes with `storyboard_apply`, and verify with `storyboard_check`. Refresh the offline detail after each requested episode handoff.
 
@@ -461,13 +460,13 @@ unmotivated violence and a surprise with no prior cause do not revise the story.
 Finish the [reality check](references/synopsis-reality-check.md) on the written synopsis
 before moving to complete scenes. Carry the verified details and constraints into the scenario.
 
-## 3. Plan each cycle before cutting it into shots
+## 3. Plan each sequence before cutting it into shots
 
-For `isekai-minimap`, [check the six stages and playback budget](references/story-pacing.md#time-the-isekai-minimap-cycles) before assigning shots. Read `storyCycles.timing` again after assigning them. Keep each edited cycle between 30 and 80 seconds inclusive. Rework a long setup before generating takes.
+For `isekai-minimap`, [check the six stages and playback budget](references/story-pacing.md#time-the-isekai-minimap-cycles) before assigning shots. Read `sequences[].timing` again after assigning them. Keep each edited sequence between 30 and 80 seconds inclusive. Rework a long setup before generating takes.
 
-**Plan every board by cycle.** Start from the detailed story. Give each cycle a goal, conflict and attempt, clue or unexpected result, change of feeling and judgment, new choice and the event that choice causes. Check who can perceive the clue. A cycle may cross production boundaries, and several cycles can share one location. For each shot plan the viewer's `feel` and `info` before choosing camera work.
+**Plan every board by sequence.** Start from the detailed story. Give each sequence a goal, conflict and attempt, clue or unexpected result, change of feeling and judgment, new choice and the event that choice causes. Check who can perceive the clue. A cycle may cross production boundaries, and several cycles can share one location. For each shot plan the viewer's `feel` and `info` before choosing camera work.
 
-Keep the production records for existing tools. Use `storyboard_sequence` for purpose, question and payoff, `storyboard_scene` for place, time, event and summary, then `storyboard_shot` for each continuous view. Once the shots have IDs, save the [cycle plan](references/storyboard-design.md#direct-every-board-as-episode--cycles--shots) in `story-cycles.json`. Read back `storyboard_read.storyCycles` and follow the evidence for all six steps before handoff. Repair stale membership or missing viewer intent after edits.
+Follow the [sequence plan](references/storyboard-design.md#direct-every-board-as-episode--sequences--shots). Use `storyboard_sequence` for purpose, question, actor and stakes. Save production scenes with `storyboard_scene` and continuous views with `storyboard_shot`. Bind the answer and steps to performed keys with `expectedSha256`. Read `storyboard_read.sequences` and `sequenceReview`. Preserve older evidence. Never write a second plan.
 
 Before each decision or reaction, stop the audience-only read just before it happens. With prior episodes taken as known, what did the character see or hear that makes this move possible now? What could the viewer point to? Trace the exact action or line across the cut with `choice.events`, `viewerLinks` and `choiceGaps`. Hide cycle titles, shot intent, prompts and future explanations. Keep a delayed answer when the viewer can already ask the question. Restore any missing premise in the picture or dialogue, then read the changed passage into the next cycle.
 
@@ -708,7 +707,7 @@ Repair the specific missing or contradictory event; do not merely rewrite the ex
 in author metadata. The [reviewer](../../agents/storyboard-reviewer.md) describes this order.
 A review is useful evidence, not a standing numerical gate.
 
-## 4. Cut and stage the shots in each cycle
+## 4. Cut and stage the shots in each sequence
 
 Read and apply [content-led opening views](references/shot-view.md) for every picture shot:
 choose its visible evidence, crop, horizontal viewpoint and camera height from the story,

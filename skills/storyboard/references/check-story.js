@@ -10,6 +10,10 @@ try {
   const file = fs.statSync(target).isDirectory() ? path.join(target, 'scenes.js') : target;
   const win = evaluateWindowScript(fs.readFileSync(file, 'utf8'), { filename: file });
   if (!Array.isArray(win.SCENES)) throw new Error('window.SCENES must be an array');
+  const before=args.find(a=>a.startsWith('--before-event='));
+  if (before && (!args.includes('--text') || !args.includes('--cuts') ||
+      args.some(a=>a.startsWith('--') && !['--text','--cuts',before].includes(a))))
+    throw Error('Use --before-event=KEY only with --text --cuts');
   if (args.includes('--hash')) process.stdout.write(storyHash(win) + '\n');
   else if (args.some(a=>a.startsWith('--elapsed-before='))) {
     const id = args.find(a=>a.startsWith('--elapsed-before=')).slice('--elapsed-before='.length);
@@ -72,6 +76,18 @@ try {
       : storySpeech(win).map((x, i) => ({number: i + 1, shot: x.shot,
       group: x.group, quote: mapping ? x.n.sub || x.n.tts : x.n.tts || ''}));
     const unresolved = rows.filter(row => row.unresolvedTiming);
+    if (before) {
+      const {audienceEvents,checkPrefix}=require('./story-sequences.js');
+      const byPosition=new Map();
+      const events=audienceEvents(win,byPosition);
+      const event=events.get(before.slice('--before-event='.length));
+      const {sameMoment}=require('./story-performance.js');
+      let at=rows.findIndex(r=>r.shot===event?.shot && r.event===event?.event);
+      if (at<0 || !event?.quote || event.unresolvedTiming) throw Error('Cannot isolate this decision in the retained performance');
+      while (at>0 && sameMoment(rows[at-1],rows[at])) at--;
+      rows=rows.slice(0,at);
+      checkPrefix(byPosition,rows,event);
+    }
     if (through) {
       let end = Math.min(rows.length, Number(through.slice('--through='.length)));
       const { sameMoment } = require('./story-performance.js');

@@ -42,7 +42,7 @@ To revise it, submit the whole replacement and review the cover against the new 
 
 ## storyboard.md
 
-Follow the [cycle and shot plan](storyboard-design.md#direct-every-board-as-episode--cycles--shots) in `story-cycles.json`.
+Follow the [sequence plan](storyboard-design.md#direct-every-board-as-episode--sequences--shots) in `STRUCTURE.sequences`.
 
 The document a human reviews and approves. With per-shot tables and generated images embedded,
 **this document alone must let you picture the final video**. The source of truth for units is
@@ -70,19 +70,19 @@ created: <YYYY-MM-DD>
 - **Cover hook**: "<cover title>" — hero stat <stat>
 - **Share trigger**: <the one sentence, figure or verdict the CTA shot hands the viewer to forward (`shot.share`) — an ask is optional, this is not>
 
-## Cycle 01 — <what changes> · <actor> · <shot range>
+## Sequence 01 — <what changes> · <actor> · <shot range>
 
 - Goal — <what the character wants and where we see it>
 - Conflict and attempt — <the obstacle and what they try>
 - Clue or unexpected result — <what becomes visible or audible>
 - Change of feeling and judgment — <how the character revises their expectation>
 - New choice — <the action that commits them>
-- Consequence — <what the choice sets in motion for the next cycle>
+- Consequence — <what the choice sets in motion for the next sequence>
 
-Cite the matching shot IDs on each line. Keep every shot in a single cycle in playback order.
-Repeat the cycle and its shots until the episode ends. Keep the channel sign-off separate.
+Cite the performed event keys on each line. Read the derived shot IDs in playback order.
+Repeat the sequence and its shots until the episode ends. Keep the channel sign-off separate.
 
-**Camera through the cycle** — <opening position and landmark, action that starts the camera, subject and route, visible change and landing. For a hold, describe what changes inside the frame.>
+**Camera through the sequence** — <opening position and landmark, action that starts the camera, subject and route, visible change and landing. For a hold, describe what changes inside the frame.>
 
 Read the guide pictures in order. At each join, identify a continuous move or the cut to a new setup. For example: truck beside a rampart until the near tower clears the distant keep. Cut to the wagon at axle height. Rise until the traveler looks up at the arch. The wheel and the face can be two guides for one crane move.
 

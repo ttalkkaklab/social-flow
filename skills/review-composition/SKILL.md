@@ -55,7 +55,7 @@ review the changed shot and both affected joins. On a diagnostic request stop at
 ## Seats, shoulders and returns
 
 Follow [the shared set and observation example](../storyboard/references/spatial-continuity.md).
-Read the earlier master in the same location even across cycle boundaries. Compare every
+Read the earlier master in the same location even across sequence boundaries. Compare every
 `guides[].image`, its expected hash, the incoming landing and the next opening. A shot with only
 a still cannot establish a move or a timed focus pull. For a pan, track two fixed set points
 and a head at the start, middle and end. A sliding actor against two stationary landmarks

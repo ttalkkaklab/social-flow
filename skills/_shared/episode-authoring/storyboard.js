@@ -79,28 +79,30 @@ function boardDirection(board, {paced = false} = {}) {
       [{productionMode:board.PRODUCTION?.mode, supplied}] : [])];
 }
 
-function cycleDocuments(dir) {
+function cycleDocuments(dir,board) {
   const fs = require('node:fs'), file = require('node:path').join(dir,'story-cycles.json');
   const stat = fs.lstatSync(file,{throwIfNoEntry:false});
-  if (!stat && !require('../../storyboard/references/story-pacing.js').cyclePolicy(dir)) return {};
+  if (!stat && board?.STRUCTURE?.version!=='structure-v2' && !require('../../storyboard/references/story-pacing.js').cyclePolicy(dir)) return {};
   return {'story-cycles.json':stat?.isFile()
     ? require('./revision.js').hash(fs.readFileSync(file)) : null};
 }
 
 // A trim can remove a witnessed clue even without a pacing plan. All readers
 // of the same board must check the same revision, including later episodes.
-function performanceRevision(dir,board,storyRevision,scenario,cycleHashes=cycleDocuments(dir)) {
+function performanceRevision(dir,board,storyRevision,scenario,cycleHashes=cycleDocuments(dir,board)) {
   const timing = require('../../storyboard/references/story-pacing.js');
   const paced = !!scenario && timing.hasPacing(scenario);
   const evidence = !!scenario && require('../../storyboard/references/story-knowledge.js').hasKnowledge(scenario);
   const playback = paced && board.SCENES?.length ? [timing.playbackSettings(dir)] : [];
   // A new cut or a changed group invalidates the reader's evidence even on a
   // channel without a time band. Leave ungrouped historical revisions intact.
-  if (cycleHashes['story-cycles.json'] || paced && Object.hasOwn(cycleHashes,'story-cycles.json')) {
+  if (board.STRUCTURE?.version==='structure-v2') {
+    playback.push('structure-v2',cycleHashes,require('../../storyboard/references/cut-review.js').cutEvidence(board));
+  } else if (cycleHashes['story-cycles.json'] || paced && Object.hasOwn(cycleHashes,'story-cycles.json')) {
     playback.push(cycleHashes);
     if (!paced && !evidence) playback.push(require('../../storyboard/references/cut-review.js').cutEvidence(board));
   }
-  const direction = boardDirection(board,{paced:paced || evidence});
+  const direction = boardDirection(board,{paced:paced || evidence || board.STRUCTURE?.version==='structure-v2'});
   return require('./revision.js').digest([storyRevision,direction,...playback]);
 }
 

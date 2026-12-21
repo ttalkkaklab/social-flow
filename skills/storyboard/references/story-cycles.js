@@ -6,7 +6,7 @@ const path = require('node:path');
 const {createHash} = require('node:crypto');
 const {storyEntries,cycleClocks,cyclePolicy} = require('./story-pacing.js');
 const storyShots = board => storyEntries(board,true).map(entry => entry.s);
-const fields = ['goal', 'attempt', 'discovery', 'judgment', 'choice', 'consequence'];
+const {fields,unified,resolveSequences,sequenceFindings} = require('./story-sequences.js');
 const text = value => typeof value === 'string' && !!value.trim();
 
 function missingIntent(board) {
@@ -71,8 +71,9 @@ function audienceLinks(directory, board, cycles) {
   });
   // A director can omit the very dependency a viewer needs. Keep the absence
   // visible even when every declared link is intact or the list is empty.
+  const active = unified(board) && require('./story-sequences.js').audienceEvents(board);
   const choiceGaps = cycles.flatMap(c => c.choice.shots.flatMap(id => {
-    const events = c.choice.events?.filter(key => shots.get(id).performance.some(e => e?.key === key));
+    const events = c.choice.events?.filter(key => active ? active.get(key)?.ids?.includes(id) : shots.get(id).performance.some(e => e?.key === key));
     if (!events) return [{cycle:c.id,id,state:'unbound_choice'}];
     return events.filter(key => !viewerLinks.some(link => link.to.key === key && link.to.id === id))
       .map(key => ({cycle:c.id,id,key,state:'no_declared_cue'}));
@@ -107,7 +108,7 @@ function validateCycles(plan, board) {
       if (!text(entry?.text) || !Array.isArray(entry.shots) || !entry.shots.length ||
           new Set(entry.shots).size !== entry.shots.length || !entry.shots.every(id => cycle.shotIds.includes(id)))
         throw Error('cycle_evidence: ' + cycle.id + '.' + key + ' needs text and distinct shots in this cycle');
-      checkEvents(entry,byId,cycle.id + '.' + key);
+      if (!unified(board)) checkEvents(entry,byId,cycle.id + '.' + key);
     }
   }
   if (index !== shots.length) throw Error('cycle_unassigned: ' + shots[index].id);
@@ -177,7 +178,7 @@ function cycleTiming(directory,board,cycles,flowTakes) {
       else if (edited<policy.minimum-1e-6)
         issue('underrun',id,id+' plays for '+round(edited)+'s (minimum '+policy.minimum+'s). Develop the attempt or combine related turns without padding.');
       if (steps.goal?.start>10)
-        issue('late_turn',id,id+' first shows goal evidence at '+steps.goal.start+'s and choice evidence at '+steps.choice.start+'s. Review the lead-in.','warn');
+        issue('late_turn',id,id+' first shows goal evidence at '+steps.goal.start+'s and choice evidence at '+(steps.choice?.start ?? '?')+'s. Review the lead-in.','warn');
       if (raw!==null && raw>policy.maximum && edited<=policy.maximum)
         issue('handles',id,id+' renders '+round(raw)+'s. Verify the trims keep every spoken line and response.','warn');
     }
@@ -191,11 +192,19 @@ function readCycles(directory, board, pacing, flowTakes) {
   const {narrativeBoard,cutPacket}=require('./cut-review.js');
   if (!narrativeBoard(directory,board,true)) return report;
   const {units,findings}=cutPacket(board,report.draft ? undefined : report.cycles);
+  if (report.unified && !report.draft) {
+    // Branding can share a sequence. An all-branding group must never bypass
+    // the omission test for a separately claimed narrative question.
+    const reviewed=new Set(units.map(u=>u.group));
+    for (const q of report.cycles ?? []) if (!reviewed.has(q.id))
+      findings.push({level:'bad',where:q.id,code:'sequence_no_performance',
+        what:'Attach branding or a call to action to the story it closes, or supply a performed narrative turn.'});
+  }
   report.cutReview={groups:report.draft || !report.cycles ? [] : report.cycles.map(c=>({
-    cycle:c.id,shotIds:units.filter(u=>u.group===c.id).map(u=>u.id),
+    ...(report.unified ? {sequence:c.id} : {cycle:c.id}),shotIds:units.filter(u=>u.group===c.id).map(u=>u.id),
   })).filter(c=>c.shotIds.length)};
   if (!report.cycles || report.draft) findings.push({level:'warn',code:'cut_review_plan',
-    where:'story-cycles.json',what:report.issue || 'Group performed shots before the independent cut review.'});
+    where:report.unified ? 'sequences' : 'story-cycles.json',what:report.issue || 'Group performed shots before the independent cut review.'});
   report.findings.push(...findings);
   return report;
 }
@@ -207,6 +216,36 @@ function readPlan(directory, board, pacing, flowTakes) {
   let sha256 = null;
   try {
     const stat = fs.lstatSync(file, {throwIfNoEntry:false});
+    if (unified(board)) {
+      if (stat || board.STORY?.cycles) throw Error('sequence_conflict: two active sources for the same board');
+      const issues=[];
+      const cycles = resolveSequences(board,issues);
+      let missing=missingIntent(board);
+      if (!issues.length) {
+        try { missing=validateCycles({version:1,cycles},board); }
+        catch (error) { issues.push({where:'sequences',what:error.message}); }
+      }
+      const report = {sha256,unified:true,cycles,missingIntent:missing,...cycleTiming(directory,board,cycles,flowTakes)};
+      if (issues.length) {
+        report.draft=true;
+        report.issue=issues[0].what;
+        report.findings.push(...issues.map(issue=>({...issue,level:'bad',code:'sequence_plan'})));
+      }
+      report.findings.push(...sequenceFindings(cycles,missing));
+      const links = audienceLinks(directory,board,cycles);
+      const events = require('./story-sequences.js').audienceEvents(board);
+      for (const q of cycles) for (const need of q.mustUnderstand ?? []) for (const key of need.evidence) {
+        if (!events.get(need.before)?.quote || !events.get(key)?.quote ||
+            links.viewerLinks.some(link=>link.to.key===need.before && link.from.key===key)) continue;
+        const end = key=>{
+          const {id,kind,quote} = events.get(key);
+          return {id,kind,key,text:quote};
+        };
+        links.viewerLinks.push({from:end(key),to:end(need.before),state:q.phase==='edit' ? 'verify_playback' : 'planned'});
+      }
+      links.choiceGaps = links.choiceGaps.filter(g=>!g.key || !links.viewerLinks.some(link=>link.to.key===g.key));
+      return Object.assign(report,links);
+    }
     if (!stat) return {sha256, draft:true, cycles:draftCycles(board,pacing), missingIntent:missingIntent(board),...absent()};
     if (!stat.isFile()) throw Error('cycle_file: expected a regular story-cycles.json file');
     const source = fs.readFileSync(file);
@@ -222,6 +261,8 @@ function readPlan(directory, board, pacing, flowTakes) {
     }
     return report;
   } catch (error) {
+    if (unified(board)) return {sha256,unified:true,issue:error.message,missingIntent:missingIntent(board),
+      findings:[{level:'bad',where:'sequences',code:'sequence_plan',what:error.message}]};
     // An insert or move can temporarily invalidate the grouping. Keep the shots accessible.
     return {sha256, issue:error.message, missingIntent:missingIntent(board),...absent(error.message)};
   }

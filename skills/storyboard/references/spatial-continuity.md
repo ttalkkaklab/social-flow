@@ -14,7 +14,7 @@
 ## Establish the room
 
 Before shot prompts, put the occupants, seat marks and fixed landmarks of a continuing set in
-`SB_DOC.spatialContinuity`. Keep the same map through scene changes, cutaways and cycles.
+`SB_DOC.spatialContinuity`. Keep the same map through scene changes, cutaways and sequences.
 Use `storyboard_read` to retrieve it. With `storyboard_apply`, merge the property into the complete
 existing `globals.SB_DOC` and supply the current `expectedSha256`. Preserve cast, props and places.
 Use the Blender location ID as the place key, or the stable `shot.location.continuityGroup` if set.
@@ -60,7 +60,7 @@ Carry each place's last `composition_check` → `spatial.carry` into the next se
 `places` entry, then add that board's changes. For one continuous board retain the original
 starting marks. Without a map the tool can derive a first shared frame from staged actors
 on the current board. A new board of solo shots has no such evidence. Recover the previous
-cycle's map or stage the establishing pair before generating. A matching location name alone
+sequence's map or stage the establishing pair before generating. A matching location name alone
 cannot transfer a seat from a different file.
 
 ## Test each camera
