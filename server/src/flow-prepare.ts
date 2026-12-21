@@ -85,6 +85,12 @@ function turnsFor(card:Shot, scene:Scene, blockers:Set<string>, previousPrompt=f
   return turns;
 }
 
+function checkVoiceInputs(inputs:Inputs,blockers:Set<string>) {
+  const voices=inputs.filter(i=>i.role==='voice');
+  if(voices.length && voices.every(i=>i.source && !i.problem && i.detail?.flowAudioId))
+    blockers.delete('pinned_voice_unsupported');
+}
+
 function checkMedia(card:Shot, scene:Scene, blockers:Set<string>) {
   for (const d of [scene.videoDirection,card.videoDirection] as Array<Partial<Scene['videoDirection']>>) {
     if (d?.sourceVideoPath) blockers.add('motion_reference_unsupported');
@@ -261,6 +267,7 @@ export function prepareFlow(args:unknown, localBlocking=false, legacy=false, rep
           checkMedia(c,scene,issues);
           const turns = turnsFor(c,scene,issues,previousPrompt);
           const sources = inputsFor(c,scene,shotBoard,turns.map(t=>t.speaker ?? ''),issues);
+          checkVoiceInputs(sources.inputs,issues);
           const camera = plans.find(p=>p.sceneNo===scene.no && p.part===c.id);
           if (!legacy && shotBoard && staleShotPrompt(board,scene.no,c.id)) issues.add('shot_prompt_stale');
           const prompt = shotBoard ? previewPrompt(c,scene,c.videoDirection?.prompt ?? '',camera,sources.inputs,turns,issues,localBlocking,legacy,replayTiming,previousPrompt) : null;
@@ -286,6 +293,7 @@ export function prepareFlow(args:unknown, localBlocking=false, legacy=false, rep
       checkMedia(card,owner,blockers);
       const turns = turnsFor(card,owner,blockers,previousPrompt);
       const {inputs,linkedProps,heights} = inputsFor(card,owner,shotBoard,turns.map(t=>t.speaker ?? ''),blockers);
+      checkVoiceInputs(inputs,blockers);
       const extra = inputs.some(i=>!['start','end','voice'].includes(i.role));
       if (extra) blockers.add('exact_start_extra_inputs');
       if (inputs.some(i=>i.role==='end')) blockers.add('pilot_end_unsupported');

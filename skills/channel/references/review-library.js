@@ -234,7 +234,7 @@ function safeOutput(root, target) {
   }
 }
 
-function exportChannel(channelDirectory, { check = false, onlyBoard, refreshShell = false } = {}) {
+function exportChannel(channelDirectory, { check = false, onlyBoard, onlyCharacter, refreshShell = false } = {}) {
   const dir = path.resolve(channelDirectory);
   if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw new Error('Missing channel directory: ' + dir);
   const root = path.dirname(dir), slug = path.basename(dir);
@@ -255,6 +255,7 @@ function exportChannel(channelDirectory, { check = false, onlyBoard, refreshShel
   };
   const boardWindows = new Map();
   for (const board of boards) {
+    if (onlyCharacter !== undefined) break;
     if (onlyBoard !== undefined && board.topic !== onlyBoard) continue;
     const folder = path.join(dir, 'episodes', board.topic, 'storyboard');
     const scenes = path.join(folder, 'scenes.js');
@@ -336,6 +337,7 @@ function exportChannel(channelDirectory, { check = false, onlyBoard, refreshShel
   const characterSlots = new Map();
   let cards = '';
   for (const character of chars) {
+    if (onlyCharacter !== undefined && character.id !== onlyCharacter) continue;
     const folder = path.join(dir, 'assets', 'characters', character.id);
     const file = path.join(folder, 'index.html');
     const detail = characterDetail(root, slug, character.id);
@@ -350,7 +352,7 @@ function exportChannel(channelDirectory, { check = false, onlyBoard, refreshShel
     let appearance = identityField(source, ['생김새', '외형', 'appearance']);
     let voice = null;
     let voiceError = '';
-    try { voice = require('../../_shared/character-voice.js').identityVoice(source); }
+    try { voice = require('../../_shared/flow-voice.js').sheetVoice(path.join(folder,'identity.md'))?.tts || require('../../_shared/character-voice.js').identityVoice(source); }
     catch (error) { voiceError = error.message; contentWarning(character.id, 'voice', voiceError); }
     let characterIdentity = null, identityError = '';
     try { characterIdentity = identityCharacter(source, { ready: false }); identityError = identityErrors(characterIdentity).join("; "); if (identityError) contentWarning(character.id, 'identity', identityError); }
@@ -381,7 +383,7 @@ function exportChannel(channelDirectory, { check = false, onlyBoard, refreshShel
     let voiceHtml = `<section class="character-voice" id="voice" aria-labelledby="voice-title"><h2 id="voice-title"><span class="ds-tile">${characterIcon('speech')}</span>${t('캐릭터 목소리', 'Character voice')}</h2>`;
     voiceHtml += player(hasVoice && voiceFile, voiceId, t('샘플 목소리', 'Voice sample'), voiceMeta);
     // A ready audition still waiting for the user's choice plays its three candidates here; the choice is made in the conversation.
-    const audition = pendingAudition(dir, folder, source);
+    const audition = voice?.engine === 'google-flow' ? null : pendingAudition(dir, folder, source);
     if (audition) {
       voiceHtml += `<div class="character-auditions"><p class="character-notice">${t('후보 음성 3개 — 대화창에서 번호를 알려 주면 그 목소리로 확정합니다.', 'Three candidate voices — name one in the conversation to confirm it.')}</p>`;
       voiceHtml += audition.candidates.map(c => player(c.audioPath, `audition-${character.id}-${c.id}`, t(`후보 ${c.id}`, `Candidate ${c.id}`), c.label)).join('') + '</div>';
@@ -462,9 +464,11 @@ function exportChannel(channelDirectory, { check = false, onlyBoard, refreshShel
       }
     }
     render(file, character.name, 'characters', body + proportionHtml + sheetModelLinks(dir,'characters',character.id,file));
+    if (onlyCharacter !== undefined) return finishExport();
     const preview = characterPreview(dir, folder, character, slots);
     cards += `<article data-card data-search="${esc((character.name + ' ' + character.id + ' ' + role).toLocaleLowerCase())}" class="review-card review-character ds-card"><a class="review-card-art review-character-art${preview?.portrait ? ' review-character-portrait' : ''}" href="${rel(charIndex, file)}" aria-label="${esc(character.name)}">${preview ? image(charIndex, path.join(folder, preview.file), character.name) : empty('이미지 없음', 'No image yet')}</a><div class="review-card-body"><div class="review-card-heading"><h2><a href="${rel(charIndex, file)}">${esc(character.name)}</a></h2>${voicePreview(dir, charIndex, folder, character)}</div>${preview?.reference ? `<span class="review-reference">${t('참고 이미지', 'Reference image')}</span>` : ''}<p class="review-role">${esc(role)}</p></div></article>`;
   }
+  if (onlyCharacter !== undefined) throw new Error('Missing character sheet');
   render(charIndex, 'Characters', 'characters', heading(t('캐릭터 시트', 'Character sheets'), `${chars.length} ${t('명의 캐릭터', 'characters')}`) + searchBox() + `<div class="review-grid review-catalog review-character-catalog">${cards}</div><div data-no-results${chars.length ? ' hidden' : ''}>${empty(chars.length ? '검색 조건에 맞는 캐릭터가 없습니다.' : '등록된 캐릭터가 없습니다.', chars.length ? 'No characters match your search.' : 'No characters yet.')}</div>`);
   // Episode-owned sheets stay canonical in scenes.js; these are read-only catalogues.
   // A place every episode shares may instead live at assets/locations/<id>/background.json:

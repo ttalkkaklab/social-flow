@@ -106,7 +106,7 @@ function verify(work, board) {
   const file = path.join(board, 'scenes.js');
   if (!fs.existsSync(file)) throw new Error('source storyboard/scenes.js is required; pass the storyboard directory as build-reel.sh argument 2');
   const win = evaluateWindowScript(fs.readFileSync(file, 'utf8'), {filename:file});
-  const voiceErrors = require('../../_shared/character-voice.js').boardVoiceErrors(win);
+  const voiceErrors = require('../../_shared/character-voice.js').boardVoiceErrors(win, board);
   const sourceAudioOnly = Array.isArray(win.SCENES) && win.SCENES.length > 0 &&
     win.SCENES.every(s => s.sound?.audioSource === 'video' || !(s.narration || []).some(n => (n.tts || '').trim()));
   if (voiceErrors.length && !sourceAudioOnly) throw new Error(voiceErrors.join('; '));

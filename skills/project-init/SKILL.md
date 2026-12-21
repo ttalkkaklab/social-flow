@@ -92,8 +92,8 @@ saved choices. An unattended caller with incomplete setup returns
 For a new channel, author `profileMarkdown` from the
 [profile template](../channel/references/profile-template.md) using channel skill's
 audience, tone, voice and theme procedure. Keep its platform table and voice engine
-consistent with the selected settings. Setup generates no sample media. Later, the first audition on a new
-character sheet uses ElevenLabs `eleven_v4` even when separate episode speech is disabled.
+consistent with the selected settings. Setup generates no sample media. Bound channels use [Flow voice sync](../_shared/flow-voice.md) for every sample.
+On other channels a new character sheet uses ElevenLabs `eleven_v4` even when separate episode speech is disabled.
 Pass the completed profile to `project_manage init`; for an existing profile omit
 it so the file stays untouched. The tool creates the catalog and episodes slot,
 adds local data/settings ignore rules, and preserves all existing assets.

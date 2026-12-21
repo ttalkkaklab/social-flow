@@ -230,6 +230,8 @@ export function speechVideoPlan(input: Line[] | {narration?: Line[]; [key: strin
 export function manageSpeech(args: z.infer<typeof speechManageSchema>, options: {registeredNativeAttachment?:boolean} = {}) {
   args = speechManageSchema.parse(args);
   const { file, win, header } = readBoard(args.path);
+  if(args.action==='attach_audio' && nodeModule.createRequire(import.meta.url)('../../skills/_shared/flow-voice.js').boundBoard(file))
+    throw new Error('flow_native_audio_required: use the video soundtrack');
   const before = readFileSync(file, 'utf8');
   const revision = hash(before);
   const mutates = ['prepare', 'update', 'attach_audio', 'attach_video', 'retime'].includes(args.action);

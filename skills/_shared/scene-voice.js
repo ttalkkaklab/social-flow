@@ -31,9 +31,11 @@ function resolveCharacterVoice(character, boardDir, shot, warnings) {
   const file = source && path.resolve(boardDir, source);
   const folder = file ? panelRegistration(file)?.folder ?? path.dirname(file) : path.join(channel, 'assets/characters', id);
   const identity = path.join(folder, 'identity.md');
-  let resolved = character;
+  const pin = require('./flow-voice.js').episodeVoice(boardDir,id);
+  const imagePaths = character.voiceReference?.imagePaths;
+  let resolved = pin ? {...character,...pin,voiceReference:{...pin.voiceReference,...(imagePaths?{imagePaths}:{})}} : character;
   const pinnedSettings = Object.keys(object(character.tts)).length > 0;
-  if ((!pinnedSettings || !object(character.voiceReference).path) && existsSync(identity)) {
+  if (!pin && (!pinnedSettings || !object(character.voiceReference).path) && existsSync(identity)) {
     try {
       const current = handoff(identity, { voiceOnly: character.voiceOnly === true });
       if (!pinnedSettings || sameSettings(current.tts,character.tts)) {

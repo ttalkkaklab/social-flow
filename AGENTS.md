@@ -10,8 +10,8 @@ descriptions, so the writer holds the style line with the D8 scan quoted there.
 For outfit previews and shots that show a character's body, follow the
 [character build instructions](docs/directives/character-and-assets.md#character-build-across-outfits-user-directive-2026-11-29).
 
-For every channel, generate the first voice sample on a new character sheet with
-ElevenLabs `eleven_v4`. Follow the [character sheet voice instructions](docs/directives/character-and-assets.md#character-sheet-voice-samples-owner-directive-2026-12-01).
+On channels bound to Google Flow, create and sync every character sample with
+`flow_session voice`. On unbound channels use ElevenLabs `eleven_v4` for the first sample. Follow the [character sheet voice instructions](docs/directives/character-and-assets.md#character-sheet-voice-samples-owner-directive-2026-12-01).
 
 Before any Google Flow work on an episode — including shot image generation, shot sync,
 drafts, video generation, batches, or direct Flow editor prompting — register every

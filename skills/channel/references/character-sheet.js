@@ -25,8 +25,9 @@ function handoff(file, { requireSpeech = true, voiceOnly = false } = {}) {
   if (!name) throw new Error('identity.md needs a # Name heading');
   const id = path.basename(path.dirname(path.resolve(file)));
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) throw new Error('Character folder needs a kebab-case id');
-  const tts = identityVoice(source, { optional: !requireSpeech });
-  return { id, name, character, tts, direction: direction(character, options), identitySha256: createHash('sha256').update(source).digest('hex'), ...(voiceOnly ? { voiceOnly: true } : {}), ...selectedVoiceReference(source, tts) };
+  const flow = require('../../_shared/flow-voice.js').sheetVoice(file);
+  const tts = flow?.tts ?? identityVoice(source, { optional: !requireSpeech });
+  return { id, name, character, tts, direction: direction(character, options), identitySha256: createHash('sha256').update(source).digest('hex'), ...(voiceOnly ? { voiceOnly: true } : {}), ...(flow || selectedVoiceReference(source, tts)) };
 }
 
 // Reuse the chosen audition's actual bytes, rather than an unrelated old voice.wav.
@@ -81,7 +82,8 @@ function sourceErrors(win, boardDir) {
     const file = path.join(channel, 'assets', 'characters', c.id, 'identity.md');
     try {
       const current = handoff(file, { requireSpeech: requiresSpeech(win, c.id), voiceOnly: isVoiceOnly(win, c.id) });
-      const voiceChanged = JSON.stringify(current.tts) !== JSON.stringify(c.tts);
+      const pinned = require('../../_shared/flow-voice.js').episodeVoice(boardDir,c.id);
+      const voiceChanged = !pinned && JSON.stringify(current.tts) !== JSON.stringify(c.tts);
       if (current.identitySha256 !== c.identitySha256 || JSON.stringify(current.character) !== JSON.stringify(c.character)
         || (voiceChanged && !episodeVoiceOverride(win, c.tts)))
         errors.push(`Character ${c.id}: local identity changed; regenerate handoff and affected assets`);

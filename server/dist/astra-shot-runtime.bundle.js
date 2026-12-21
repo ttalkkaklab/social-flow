@@ -61132,6 +61132,8 @@ function speechVideoPlan(input, capabilities, sceneNo) {
 function manageSpeech(args, options = {}) {
   args = speechManageSchema.parse(args);
   const { file: file2, win, header } = readBoard(args.path);
+  if (args.action === "attach_audio" && nodeModule7.createRequire(import.meta.url)("../../skills/_shared/flow-voice.js").boundBoard(file2))
+    throw new Error("flow_native_audio_required: use the video soundtrack");
   const before = readFileSync15(file2, "utf8");
   const revision = hash2(before);
   const mutates = ["prepare", "update", "attach_audio", "attach_video", "retime"].includes(args.action);

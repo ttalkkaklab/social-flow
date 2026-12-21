@@ -135,7 +135,8 @@ for provider mappings and the distinction between sample imitation and exact spe
    design references to create the headless front and matching back.
    Keep each panel in a separate file;
    do not feed a multi-view composite to an image/video generator.
-3. For a character's voice, cast one voice and generate its sample with
+3. On bound channels use [Flow voice sync](../../_shared/flow-voice.md) for every voice.
+   Otherwise cast one voice and generate its sample with
    `character_voice_audition` `create` and a single candidate: choose an ElevenLabs `eleven_v4` voice with
    `tts_elevenlabs_voices` for every new sheet. Use a natural line in the character's `tts.language` from `speech.examples`. The tool sets the voice
    at once (identity `tts`, `voiceSelection`, the sheet's `voice.wav` and `sample.txt`).
