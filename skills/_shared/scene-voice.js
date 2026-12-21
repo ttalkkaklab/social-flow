@@ -24,6 +24,9 @@ function channelRoot(boardDir) {
 /** Story-first boards can carry only a cast id and name; resolve their selected voice at planning time. */
 function resolveCharacterVoice(character, boardDir, shot, warnings, archived = false) {
   const id = text(character.id);
+  const flow = require('./flow-voice.js');
+  const pin = flow.episodeVoice(boardDir,id);
+  if (!pin && !archived && flow.boundEpisode(boardDir)) throw new Error('flow_voice_sync_required:'+id);
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) return character;
   const channel = channelRoot(boardDir);
   const required = requiredCharacters(shot).find(person => person.character === id);
@@ -31,9 +34,6 @@ function resolveCharacterVoice(character, boardDir, shot, warnings, archived = f
   const file = source && path.resolve(boardDir, source);
   const folder = file ? panelRegistration(file)?.folder ?? path.dirname(file) : path.join(channel, 'assets/characters', id);
   const identity = path.join(folder, 'identity.md');
-  const flow = require('./flow-voice.js');
-  const pin = flow.episodeVoice(boardDir,id);
-  if (!pin && !archived && flow.boundEpisode(boardDir)) throw new Error('flow_voice_sync_required:'+id);
   const imagePaths = character.voiceReference?.imagePaths;
   let resolved = pin ? {...character,...pin,voiceReference:{...pin.voiceReference,...(imagePaths?{imagePaths}:{})}} : character;
   const pinnedSettings = Object.keys(object(character.tts)).length > 0;

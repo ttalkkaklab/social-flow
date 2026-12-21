@@ -431,6 +431,8 @@ test('Flow requires an episode voice for native speech and keeps the original re
   assert.deepEqual(sheets.pendingVoices,['mina']);
   const {currentSceneVoice}=await import('../dist/video-voice.js');
   assert.throws(()=>currentSceneVoice(board,dir,shot,'mina',[]),/flow_voice_sync_required:mina/);
+  const legacy={SB_DOC:{characters:[{...person,id:'Mina_1'}]}};
+  assert.throws(()=>currentSceneVoice(legacy,dir,shot,'Mina_1',[]),/flow_voice_sync_required:Mina_1/);
   const voiceName='Mina',flowAudioId=randomUUID();
   const metadata={voiceName,flowAudioId,audioSha256:sampleSha256,sampleText:'Good morning.',direction:'Gentle.'};
   const input={spaceId,owner:'mina',revision:sheets.voiceStatus[0].revision,
