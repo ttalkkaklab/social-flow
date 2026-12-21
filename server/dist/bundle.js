@@ -159111,7 +159111,11 @@ function applyActionReferences(context3, saved, sceneNo) {
     const guides = (card.visual?.guideFrames ?? []).filter((g) => !("derived" in g && g.derived && g.cameraAnchor === "end"));
     const actionGuides = guides.flatMap((g, i2) => {
       const use = g.triggers.includes("opening") || g.cameraAnchor || g.momentIds?.some((id6) => changes.has(id6) || card.moments?.some((m2) => m2.id === id6 && m2.pictureNeed === "required" && m2.referenceUse !== "pose"));
-      return use ? ["guide-" + (i2 + 1)] : [];
+      if (!use) return [];
+      const slot2 = "guide-" + (i2 + 1);
+      const collision = guides.some((other, j) => j !== i2 && (other.id === slot2 || other.momentIds?.includes(slot2) || other.path === slot2));
+      const file3 = i2 === 0 ? card.referenceImage ?? g.path : g.path;
+      return [collision && file3 ? file3 : slot2];
     });
     if (actionGuides.length > 1) context3.sceneDirection = { ...direction2, actionGuides };
     return;
@@ -159619,7 +159623,7 @@ function verifyMomentPictures(context3, board, sceneNo) {
       const image2 = moment?.pictureNeed === "opening" ? source3.referenceImage : row2.path;
       const file3 = image2 && path36.resolve(dir, image2);
       const label = source3.id + "/" + (id6 ?? row2.id ?? row2.cameraAnchor ?? "guide-" + (rowIndex + 1));
-      const submittedGuide = selected || own && context3.sceneDirection?.motionReferencePaths?.some((p) => p.endsWith("-cuboid.mp4"));
+      const submittedGuide = selected || own && (row2.required || row2.cameraAnchor || row2.triggers.includes("opening")) && context3.sceneDirection?.motionReferencePaths?.some((p) => p.endsWith("-cuboid.mp4"));
       if (submittedGuide && file3 && isPrevizStill(file3))
         throw new Error("previz_local_only: " + label + " uses a Blender previz or proxy still; supply an approved production image.");
       if (!file3 || !fs21.existsSync(file3)) {

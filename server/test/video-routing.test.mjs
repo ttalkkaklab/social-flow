@@ -3147,10 +3147,20 @@ test('premium action uses the cuboid movie for timing and production stills for 
    fs.mkdirSync(path.join(dir,'motion'));
    execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=blue:s=720x1280:r=24:d=5',path.join(dir,file)]);
    card.videoDirection={motionReferencePaths:[file]};
+   if (engine==='higgsfield') {
+     card.moments.push({id:'study',beatKey:'b3',visible:'The ball rests beside the chalk.',pictureNeed:'optional'});
+     f.board.STRUCTURE.scenes[0].pictureBeats.push({key:'b3',summary:'Rest',opening:'The ball rests beside the chalk.'});
+     const proxy='previz/study.png';
+     fs.mkdirSync(path.join(dir,'previz'));
+     execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=yellow:s=360x640','-frames:v','1',path.join(dir,proxy)]);
+     pics.push({momentIds:['study'],triggers:['continuity'],picture:card.moments.at(-1).visible,
+       path:proxy,required:false,sha256:digest(fs.readFileSync(path.join(dir,proxy)))});
+   }
    refresh();
    const p=plan();
    assert.deepEqual(p.args.medias?.filter(m=>m.role==='video_references').map(m=>m.sourcePath) ?? p.args.referenceVideoPaths,[fs.realpathSync(path.join(dir,file))]);
    assert.match(p.args.prompt,/only for trajectories, contact timing/);
+   assert.ok(!Object.keys(p.inputs).some(file=>file.endsWith('/study.png')));
    assert.ok(p.actionReferenceCoverage.shots.every(row=>row.fileInRequest));
  });
 });
@@ -3500,6 +3510,7 @@ test('H3 sends contact pictures and camera anchors by default and preserves expl
 
  // Each exchange contributes its contact picture even when authored as a pose.
  for (const m of moments.slice(1,-1)) m.referenceUse='pose';
+ rows[2].id='guide-2';
  refresh();
  const defaultPlan=plan('duel-default');
  assert.equal(defaultPlan.args.shots.length,1);
@@ -3517,6 +3528,8 @@ test('H3 sends contact pictures and camera anchors by default and preserves expl
    prevAt=at;
  }
 
+ delete rows[2].id;
+ refresh();
  // A partial selection still discloses each unsubmitted pose for approval.
  card.videoDirection={actionGuides:['opening','guide-2','cam-via','images/duel-7.png']};
  const partial=plan('duel-partial');

@@ -851,7 +851,14 @@ function applyActionReferences(context, saved, sceneNo) {
         const guides = (card.visual?.guideFrames ?? []).filter(g => !('derived' in g && g.derived && g.cameraAnchor === 'end'));
         const actionGuides = guides.flatMap((g, i) => {
             const use = g.triggers.includes('opening') || g.cameraAnchor || g.momentIds?.some(id => changes.has(id) || card.moments?.some(m => m.id === id && m.pictureNeed === 'required' && m.referenceUse !== 'pose'));
-            return use ? ['guide-' + (i + 1)] : [];
+            if (!use)
+                return [];
+            // An author can also name a different guide or moment "guide-N".
+            const slot = 'guide-' + (i + 1);
+            const collision = guides.some((other, j) => j !== i &&
+                (other.id === slot || other.momentIds?.includes(slot) || other.path === slot));
+            const file = i === 0 ? card.referenceImage ?? g.path : g.path;
+            return [collision && file ? file : slot];
         });
         if (actionGuides.length > 1)
             context.sceneDirection = { ...direction, actionGuides };
@@ -1442,7 +1449,8 @@ function verifyMomentPictures(context, board, sceneNo) {
             const image = moment?.pictureNeed === 'opening' ? source.referenceImage : row.path;
             const file = image && path.resolve(dir, image);
             const label = source.id + '/' + (id ?? row.id ?? row.cameraAnchor ?? 'guide-' + (rowIndex + 1));
-            const submittedGuide = selected || (own && context.sceneDirection?.motionReferencePaths?.some(p => p.endsWith('-cuboid.mp4')));
+            const submittedGuide = selected || (own && (row.required || row.cameraAnchor || row.triggers.includes('opening')) &&
+                context.sceneDirection?.motionReferencePaths?.some(p => p.endsWith('-cuboid.mp4')));
             if (submittedGuide && file && isPrevizStill(file))
                 throw new Error('previz_local_only: ' + label + ' uses a Blender previz or proxy still; supply an approved production image.');
             if (!file || !fs.existsSync(file)) {
