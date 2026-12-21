@@ -34846,9 +34846,11 @@ var sceneContinuationSchema = external_exports.union([
   external_exports.object({ sourceVideoPath: external_exports.string().trim().min(1) }).strict(),
   external_exports.object({ previousVideoId: external_exports.string().trim().min(1) }).strict()
 ]).describe("Explicit continuation from a prior clip (local path or verified provider video ID). Strict XOR.");
+var actionGuidesSchema = external_exports.array(external_exports.string().trim().min(1)).min(1).max(9).describe("Ordered production stills for one continuous gateway H3 shot (matching guideFrames[].id, momentIds[0], guide-N or storyboard-relative path, starting with the opening).");
 var sceneVideoDirectionSchema = external_exports.object({
   actionPace: external_exports.enum(["continuous", "authored"]).optional(),
   actionKind: external_exports.enum(["directed", "collision", "solo", "sustained", "noncontact", "ensemble", "stillness"]).optional(),
+  actionGuides: actionGuidesSchema.optional(),
   stagedAction: external_exports.boolean().optional().describe("Set true for a fight, chase, sports play or other staged contact, and plan each exchange in pictureBeats as start, change and reaction with action {exchange, phase}. Version 2 keeps the phases on one shot with distinct required moment pictures when the camera continues within 14 seconds. Legacy boards give each phase its own shot and picture. Every new scene requires a decision. Set false when no contact is staged."),
   referenceContinuity: referenceContinuitySchema.optional().describe("For scene-based gateway H3 requests, plan the endpoint compositions, visible bridge and story beats before shot images. Shot video keeps these on each shot."),
   durationSeconds: external_exports.number().finite().positive().optional().describe("Total generation time for this scene or part, across its ordered shots."),
@@ -34877,7 +34879,7 @@ var sceneVideoDirectionSchema = external_exports.object({
   sound: sceneText.optional().describe("Room tone or sound from an essential action."),
   camera: sceneText.optional().describe("Scene camera rule on older boards. Use directionDefaults.cameraPolicy for new work.")
 }).strict();
-var shotVideoDirectionSchema = sceneVideoDirectionSchema.pick({ prompt: true, emotion: true, sound: true, sourceVideoPath: true, motionReferencePaths: true, continuation: true }).partial().strict();
+var shotVideoDirectionSchema = sceneVideoDirectionSchema.pick({ prompt: true, emotion: true, sound: true, sourceVideoPath: true, motionReferencePaths: true, continuation: true, actionGuides: true }).partial().strict();
 function openingPrompt(prompt, positions = [], imageLabel = (index) => "Image " + index) {
   if (!positions.length) return prompt;
   const header = positions.map(({ character, images, position }) => {

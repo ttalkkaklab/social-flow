@@ -16,6 +16,10 @@ type Guide = NonNullable<NonNullable<Shot['visual']>['guideFrames']>[number];
 type Issue = Finding & {momentId?:string};
 type Time = {seconds:number|null; frames:number|null; fps:number; source:string; edited:number|null};
 type Phase = {exchange:string; phase:string; beat:string; momentId:string; opening:string; required:boolean; image:string|null};
+type ResolvedActionGuides = {
+  indices:number[]; indexSet:Set<number>; momentIds:Set<string>;
+  entries:{token:string; index:number; row:Guide; path?:string}[];
+};
 // The installed bundle reports a missing skills tree at the tool boundary, not while booting.
 const reference = nodeModule.createRequire(import.meta.url);
 export const shotComposition = () => reference('../../skills/storyboard/references/shot-moments.js') as {
@@ -29,6 +33,7 @@ export const shotComposition = () => reference('../../skills/storyboard/referenc
   sourceIds(card:Shot):string[];
   phases(scene:Scene,card:Shot):Phase[];
   guides(card:Shot):Guide[];
+  resolveActionGuides(card:Shot,requested?:readonly string[] | null):ResolvedActionGuides | null;
   sameCamera(left:Shot,right:Shot,scene:Scene):boolean;
   entersLater(card:Shot,id:string):boolean;
   guideShowsActor(frame:Guide,id:string):boolean;
@@ -211,12 +216,15 @@ export function actionDraftIssue(card:Shot, scene:Scene, draft:string) {
 }
 
 /** A performance cue survives even when it uses no picture and the author supplies a separate action. */
-export function orderedStates(card:Shot, labelFor?:(id:string)=>string|undefined, localPoses=false, tempoHints=false,
+export function orderedStates(card:Shot, labelFor?:(id:string)=>string|undefined, localPoses:boolean | ReadonlySet<string>=false, tempoHints=false,
     beforeMoment?:ReadonlyMap<string,string>) {
   const layouts = momentLayouts(card);
   return guideHeading + (card.moments ?? []).map((moment,i) => {
     const label = labelFor?.(moment.id);
-    if (labelFor && !label && (moment.pictureNeed==='opening' || moment.pictureNeed==='required' && !localPoses))
+    const mustBind = typeof localPoses !== 'boolean'
+      ? moment.pictureNeed==='opening' || localPoses.has(moment.id)
+      : moment.pictureNeed==='opening' || moment.pictureNeed==='required' && !localPoses;
+    if (labelFor && !label && mustBind)
       throw new Error('moment_image_unbound: ' + card.id + '/' + moment.id);
     const role = label && moment.referenceUse === 'pose' ? ' (pose only, keep the opening camera and setting)' : '';
     const layout = layouts.get(moment.id);
@@ -374,6 +382,8 @@ export function shotAssignment(board:Board, sceneNo:number, id?:string) {
   const lines:NonNullable<Shot['narration']> = reference('../../skills/storyboard/references/scene-direction.js').orderedSpeech(card);
   const {digest} = reference('../../skills/_shared/episode-authoring/revision.js') as {digest(value:unknown):string};
   const layouts = guideLayouts(card);
+  const actionGuides = 'actionGuides' in direction ? direction.actionGuides : undefined;
+  const selected = actionGuides ? shotComposition().resolveActionGuides(card,actionGuides)?.indexSet : undefined;
   return digest({
     ...(layouts.some(Boolean) ? {layouts} : {}),
     shot:card.shot, performance:card.performance, sound:card.sound, direction,
@@ -381,7 +391,7 @@ export function shotAssignment(board:Board, sceneNo:number, id?:string) {
     camera:card.visual?.camera, characters:card.visual?.character ?? card.visual?.characters,
     bystanders:card.visual?.bystanders, speakers:scene.speakers, moments:card.moments,
     beats:scene.pictureBeats?.filter(beat => card.moments!.some(m => m.beatKey === beat.key)),
-    pictures:card.visual?.guideFrames?.filter(g => g.required || g.cameraAnchor)
+    pictures:card.visual?.guideFrames?.filter((g,i) => g.required || g.cameraAnchor || selected?.has(i))
       .map(({prompt:_words,path:_file,basis:_basis,sha256:_digest,...role}) => role),
     speech:lines.filter(line => line.tts?.trim()).map(line =>
       [line.sentenceId ?? line.id,line.speaker,line.tts,line.delivery,line.voiceoverKind,line.acting,

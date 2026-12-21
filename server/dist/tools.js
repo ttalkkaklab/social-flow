@@ -26,6 +26,7 @@ import { DURATION_TOOLS } from './video-duration.js';
 import { sheetAssetSchema, stagingSchema } from './sheet-previz.js';
 import { characterFieldsProperty } from './character-manage.js';
 import { landingSchema, momentsSchema, boundaryBeforeSchema } from './shot-composition.js';
+import { actionGuidesSchema } from './msr-opening.js';
 import { storyMusicSchema, guideFramesSchema, openingSoundSchema, pictureBeatsSchema, titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, audienceEndForSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, sceneSchema, scenePatchSchema, sceneExitSchema, partEntrySchema, audienceEffectsSchema, sfxEntriesSchema, techniqueContract, cameraContract, motionThemeContract, motionGraphicTypes, stillCameraEffectList, shotViewContract, contract as storyboardContract } from './storyboard.js';
 import { MUSIC_GENERATION_MODES, MUSIC_SCALES } from './music-client.js';
 import { storyCatharsisSchema, storyEmotionSchema, storyIntensitySchema } from './story-devices.js';
@@ -4720,6 +4721,7 @@ Returns: the file written or not, counts, and findings (! violation · warning).
                             moments: zodToJsonSchema(momentsSchema, { $refStrategy: 'none' }),
                             boundaryBefore: zodToJsonSchema(boundaryBeforeSchema, { $refStrategy: 'none' }),
                             guideFrames: zodToJsonSchema(guideFramesSchema, { $refStrategy: 'none' }),
+                            actionGuides: zodToJsonSchema(actionGuidesSchema.nullable(), { $refStrategy: 'none' }),
                             pictureBeat: { type: ['string', 'null'], description: 'Legacy picture beat. On version 2 put beatKey on each moment instead.' },
                             id: { type: 'string', pattern: '^s\\d{4,}$', description: 'Stable shot id to revise; omit to add a shot' },
                             scene: { type: 'integer', minimum: 1, description: 'The scene number' },
