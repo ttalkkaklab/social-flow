@@ -5,7 +5,7 @@ import { backgroundAdvice } from './background-action.js';
 import { checkContinuousPrompt, checkOrderedStates, checkShotRun, completeShotDirection, guideHeading, guideLayouts, orderedStates, shotAssignment, shotComposition, staleShotPrompt } from './shot-composition.js';
 import { actionPhase, guideImageBasis, openingImageStale } from './shot-image-basis.js';
 import { assertUnscoredPrompt, composeH3Scene } from './h3-scene.js';
-import { prepareSceneRequest, SCENE_FIT_STEPS, SceneInputError, bindSceneAdapter, checkSceneDeployment, compileSceneTimeline, sceneCoverage, mapSceneInputs, sceneImageBindings, sceneTimelineWords } from './scene-video.js';
+import { cuboidDirection, prepareSceneRequest, SCENE_FIT_STEPS, SceneInputError, bindSceneAdapter, checkSceneDeployment, compileSceneTimeline, sceneCoverage, mapSceneInputs, sceneImageBindings, sceneTimelineWords } from './scene-video.js';
 import { checkSceneValidation, checkSceneVoices, GENAI_SCENE_FRAMES, GENAI_SCENE_MODELS, genaiSceneFrames, genaiSceneSchema, h3InferenceSteps, h3ReferenceImageShortEdge, resolveScenePrompt as resolveScenePlaceholders, sceneArgsFromComposed, sceneLabels } from './genai-scene.js';
 import { desktopGatewayKey } from './astra-genai-client.js';
 import { h3PacingSchema, openingPositionsSchema, openingPrompt, sceneCastProse, sceneVideoDirectionSchema } from './msr-opening.js';
@@ -520,7 +520,8 @@ function recordScenePrompt(plan) {
     // Previous H3 prompts could omit the bound camera marks on the same board revision.
     const cameraBound = plan.requiredPictures?.some(row => row.role.startsWith('camera-'));
     const framingVersion = h3Scene ? (cameraBound ? '.h3-framing-v3' : '.h3-framing-v2') : '';
-    const revision = plan.contextRevision + promptVersion + (h3Scene ? (plan.h3BackgroundMusic ? '.h3-music-on-v5' : '.h3-music-off-v5') : '') + '.camera-path-v1.reference-roles-v1.cast-v1' + actionCutVersion + framingVersion;
+    const guideVersion = h3Scene && plan.requiredPictures?.some(row => row.role.startsWith('guide-')) ? '.change-stills-v1' : '';
+    const revision = plan.contextRevision + guideVersion + promptVersion + (h3Scene ? (plan.h3BackgroundMusic ? '.h3-music-on-v5' : '.h3-music-off-v5') : '') + '.camera-path-v1.reference-roles-v1.cast-v1' + actionCutVersion + framingVersion;
     const file = path.join(plan.episode, '.work/video-routing/scene-prompts', takeKey(plan.sceneNo, plan.part), revision);
     const digest = hash(plan.args.prompt);
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -830,6 +831,38 @@ export function assertSpeechRenderCapacity(tool, model, scene, cards, route, gen
     load('../../skills/_shared/scene-cast.js').assertRenderVoiceCapacity({ tool, model, scene, cards, route,
         generateAudio, limit: voiceReferenceLimit(tool, model) });
 }
+/** Select existing production pictures for this call without changing the authored board. */
+function applyActionReferences(context, saved, sceneNo) {
+    const direction = context.sceneDirection;
+    if (!direction || direction.sourceVideoPath || direction.continuation || direction.actionGuides ||
+        !shotComposition().composed(saved) || context.shotIds?.length !== 1)
+        return;
+    const card = saved.SCENES?.find(c => c.id === context.shotIds?.[0]);
+    const owner = saved.STRUCTURE?.scenes.find(s => s.no === sceneNo);
+    if (!card || !owner || card.videoDirection?.actionGuides)
+        return;
+    const changes = new Set(shotComposition().phases(owner, card).filter(p => p.phase === 'change').map(p => p.momentId));
+    const { engine, model } = context.selection;
+    if (engine === 'astra-genai' && model === 'minimax-h3') {
+        if (saved.STORY.actionPolicyVersion !== 1)
+            return;
+        if (!changes.size && !card.moments?.some(m => m.pictureNeed === 'required' && m.referenceUse !== 'pose'))
+            return;
+        const guides = (card.visual?.guideFrames ?? []).filter(g => !('derived' in g && g.derived && g.cameraAnchor === 'end'));
+        const actionGuides = guides.flatMap((g, i) => {
+            const use = g.triggers.includes('opening') || g.cameraAnchor || g.momentIds?.some(id => changes.has(id) || card.moments?.some(m => m.id === id && m.pictureNeed === 'required' && m.referenceUse !== 'pose'));
+            return use ? ['guide-' + (i + 1)] : [];
+        });
+        if (actionGuides.length > 1)
+            context.sceneDirection = { ...direction, actionGuides };
+        return;
+    }
+    if (!changes.size || model === 'kling-4.5-preview' || !['higgsfield', 'wan', 'seedance', 'muse', 'kling'].includes(engine) ||
+        direction.motionReferencePaths?.length)
+        return;
+    throw new Error('cuboid_motion_required: render the approved Blender cuboid track for ' + card.id +
+        ' and attach motion/' + card.id + '-cuboid.mp4 in storyboard_shot shots[].motionReferencePaths before planning.');
+}
 function resolvePlanContext(input, proposal) {
     assertNoPostLipSync(input);
     if (['shots', 'shotIds', 'prompts'].some(key => Object.hasOwn(input.args, key)))
@@ -840,6 +873,7 @@ function resolvePlanContext(input, proposal) {
     // A micro dolly's second composition is cropped from its shot picture here, so every adapter below binds it like a drawn anchor.
     const context = routingContext(input.episode, undefined, input.sceneNo, false, input.part, !proposal, proposal);
     const saved = context.storedBoard;
+    applyActionReferences(context, saved, input.sceneNo);
     const guided = saved.SCENES?.some(card => context.shotIds?.includes(card.id) && card.videoDirection?.actionGuides);
     if ((guided || context.sceneDirection?.actionGuides) && (!shotComposition().composed(saved) ||
         context.shotIds?.length !== 1 || context.selection.engine !== 'astra-genai' ||
@@ -1394,8 +1428,8 @@ function verifyMomentPictures(context, board, sceneNo) {
     const isPrevizStill = reviewStills(board, dir);
     for (const source of shots) {
         const own = members.has(source.id);
-        const explicit = own && source.videoDirection?.actionGuides
-            ? shotComposition().resolveActionGuides(source, source.videoDirection.actionGuides) : null;
+        const selectedGuides = source.videoDirection?.actionGuides ?? (members.size === 1 ? context.sceneDirection?.actionGuides : undefined);
+        const explicit = own && selectedGuides ? shotComposition().resolveActionGuides(source, selectedGuides) : null;
         for (const [rowIndex, row] of (source.visual?.guideFrames ?? []).entries()) {
             const id = row.momentIds?.[0];
             const moment = source.moments?.find(m => m.id === id);
@@ -1408,7 +1442,8 @@ function verifyMomentPictures(context, board, sceneNo) {
             const image = moment?.pictureNeed === 'opening' ? source.referenceImage : row.path;
             const file = image && path.resolve(dir, image);
             const label = source.id + '/' + (id ?? row.id ?? row.cameraAnchor ?? 'guide-' + (rowIndex + 1));
-            if (selected && file && isPrevizStill(file))
+            const submittedGuide = selected || (own && context.sceneDirection?.motionReferencePaths?.some(p => p.endsWith('-cuboid.mp4')));
+            if (submittedGuide && file && isPrevizStill(file))
                 throw new Error('previz_local_only: ' + label + ' uses a Blender previz or proxy still; supply an approved production image.');
             if (!file || !fs.existsSync(file)) {
                 if (own && (row.required || row.cameraAnchor || selected))
@@ -1417,7 +1452,7 @@ function verifyMomentPictures(context, board, sceneNo) {
             }
             // File hashes bind approvals. The same drawing saved with another encoder is still one picture.
             const digest = readImageMetadata(file).sha256;
-            if (selected && isPrevizStill(file, digest))
+            if (submittedGuide && isPrevizStill(file, digest))
                 throw new Error('previz_local_only: ' + label + ' uses a Blender previz or proxy still; supply an approved production image.');
             const pixels = decoded.get(digest) ?? imagePixelHash(file);
             decoded.set(digest, pixels);
@@ -1541,6 +1576,8 @@ function requiredPictureInputs(plan, context) {
                         throw new Error('moment_image_unbound: this camera or composition needs its own submitted picture on ' + shotId);
                     return [];
                 }
+                if (context.sceneDirection?.motionReferencePaths?.some(file => file.endsWith('-cuboid.mp4')))
+                    return guide.required || guide.cameraAnchor ? [{ role: 'guide-' + (i + 1), path: guide.path }] : [];
                 if (board.STORY?.actionPolicyVersion || owner?.videoDirection?.actionKind)
                     return [];
                 if (structured && guide.cameraAnchor)
@@ -2854,8 +2891,10 @@ function buildVideoPlan(input, { context, tool, sceneTool }, persist, fitStep = 
     const numbered = numberedImages(voice.args, imageBindings, voice.voiceContinuity?.speakers, cast, context.episode, String(context.sceneMembers?.[0]?.id ?? shot.id ?? ''));
     const promptSlots = scenePromptSlots(promptProfile.referenceLabels, numbered, voice.voiceContinuity?.speakers, mediaSlots);
     const motionLabels = motionReferences?.map((_, i) => formatReferenceLabel(promptProfile.referenceLabels, 'video', wanVideoOffset + i + 1));
-    const motionDirection = motionLabels?.length ? 'Use ' + motionLabels.join(', ') +
-        ' for camera movement and motion timing. Keep the cast, setting and dialogue from the storyboard.' : '';
+    const cuboidLabels = motionLabels?.filter((_, i) => motionReferences?.[i].path.endsWith('-cuboid.mp4')) ?? [];
+    const otherLabels = motionLabels?.filter(label => !cuboidLabels.includes(label)) ?? [];
+    const motionDirection = [...cuboidLabels.map(cuboidDirection), ...(otherLabels.length ? ['Use ' + otherLabels.join(', ') +
+                ' for camera movement and motion timing. Keep the cast, setting and dialogue from the storyboard.'] : [])].join('\n');
     const cueCards = context.sceneMembers ?? [context.shot];
     if (typeof voice.args.prompt === 'string' && cueCards.some(card => card.openingSound))
         voice = { ...voice, args: { ...voice.args, prompt: withOpeningSoundCues(voice.args.prompt, cueCards) } };

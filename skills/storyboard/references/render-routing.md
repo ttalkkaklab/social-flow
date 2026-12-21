@@ -178,7 +178,7 @@ examples are in [chart-design.md](chart-design.md).
 
 ## A previz can guide a generated video cut
 
-Render preview movies only when the user explicitly requests local playback. Never send a preview movie to a video model.
+Keep review movies local. Follow [action references by model](action-direction.md#action-references-by-model) for H3 change pictures and dedicated Blender cuboid motion clips on premium routes.
 Review the move locally. Use the Blender guide for the image and the reviewed
 finished picture as Start. See [local review](blender-previz.md#6-local-review).
 

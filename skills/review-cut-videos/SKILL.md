@@ -12,7 +12,7 @@ For disputed action request `host_review` prepare with actionFrames (1–12 deco
 
 When the video omits its pixel aspect ratio, actionFrames returns the original raster and timestamps with a warning. Inspect order and timing only. A motion trace requires verified square pixels.
 
-For every channel and video model, [preserve the requested action](../storyboard/references/action-direction.md#preserve-the-requested-action). Render preview movies only when the user explicitly requests local playback. Never send a preview movie to a video model.
+For every channel and video model, [preserve the requested action](../storyboard/references/action-direction.md#preserve-the-requested-action). Keep review movies local. Follow [action references by model](../storyboard/references/action-direction.md#action-references-by-model) for H3 change pictures and dedicated Blender cuboid motion clips on premium routes.
 
 On a [paced episode](../storyboard/references/story-pacing.md) collect first impressions before opening writer notes. After playback compare measured event ends with `scenario_check` using `pacingTiming`. Name the exact cut, include lost or premature evidence, and distinguish measured time from the reader's judgment.
 

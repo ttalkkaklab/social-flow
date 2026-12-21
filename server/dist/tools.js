@@ -4721,6 +4721,7 @@ Returns: the file written or not, counts, and findings (! violation · warning).
                             moments: zodToJsonSchema(momentsSchema, { $refStrategy: 'none' }),
                             boundaryBefore: zodToJsonSchema(boundaryBeforeSchema, { $refStrategy: 'none' }),
                             guideFrames: zodToJsonSchema(guideFramesSchema, { $refStrategy: 'none' }),
+                            motionReferencePaths: { type: ['array', 'null'], items: { type: 'string', minLength: 1 }, minItems: 1, maxItems: 10, description: 'Shot motion files relative to storyboard. Use motion/<shot>-cuboid.mp4 for premium action. Pass null to clear.' },
                             actionGuides: zodToJsonSchema(actionGuidesSchema.nullable(), { $refStrategy: 'none' }),
                             pictureBeat: { type: ['string', 'null'], description: 'Legacy picture beat. On version 2 put beatKey on each moment instead.' },
                             id: { type: 'string', pattern: '^s\\d{4,}$', description: 'Stable shot id to revise; omit to add a shot' },

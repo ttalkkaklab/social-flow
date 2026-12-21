@@ -2535,6 +2535,7 @@ const storyCardSchema = z.object({
     moments: momentsSchema.optional(), boundaryBefore: boundaryBeforeSchema.optional(),
     pictureBeat: nonEmpty.nullable().optional().describe('Legacy single picture key. For version 2 use moments[].beatKey on the shot that covers the run.'),
     guideFrames: guideFramesSchema.optional(),
+    motionReferencePaths: sceneVideoDirectionSchema.shape.motionReferencePaths.nullable().describe('Shot motion files relative to storyboard. For premium action use motion/<shot>-cuboid.mp4. Pass null to clear.'),
     actionGuides: actionGuidesSchema.nullable().optional().describe('Ordered production stills for one continuous gateway H3 shot (matching guideFrames[].id, momentIds[0], guide-N or path, starting with the opening). Pass null to restore the default picture selection.'),
     openingSound: openingSoundSchema.optional(),
     id: shotIdSchema.optional().describe('Revise this shot; without it a new shot is added at the end of its scene'),
@@ -2639,14 +2640,20 @@ function checkPreservedAction(win, input) {
         }
     }
 }
-function shotActionGuidesPatch(old, actionGuides) {
-    if (actionGuides === undefined)
+function shotActionGuidesPatch(old, actionGuides, motionReferencePaths) {
+    if (actionGuides === undefined && motionReferencePaths === undefined)
         return {};
     const next = { ...old?.videoDirection };
     if (actionGuides === null)
         delete next.actionGuides;
-    else
+    else if (actionGuides)
         next.actionGuides = [...actionGuides];
+    if (motionReferencePaths === null)
+        delete next.motionReferencePaths;
+    else if (motionReferencePaths)
+        next.motionReferencePaths = [...motionReferencePaths];
+    if (next.actionGuides && next.motionReferencePaths)
+        throw new Error('action_guides_scope: clear the previous shot reference selection before switching routes.');
     return { videoDirection: Object.keys(next).length ? next : undefined };
 }
 export function previewShotComposition(input) {
@@ -2657,14 +2664,14 @@ export function previewShotComposition(input) {
         throw new Error('Use preserveAction with actionRehearsal');
     if (input.preserveAction)
         checkPreservedAction(win, input);
-    const draft = input.draft?.map(({ guideFrames, actionGuides, cameraWork, size, feel, info, why, landing, ...entry }) => {
+    const draft = input.draft?.map(({ guideFrames, actionGuides, motionReferencePaths, cameraWork, size, feel, info, why, landing, ...entry }) => {
         const key = entry.moments?.[0]?.beatKey;
         const old = win.SCENES?.find(c => entry.id ? c.id === entry.id :
             c.scene === entry.scene && !!key && shotComposition().keys(c).includes(key));
         if (entry.scene !== input.sceneNo || entry.id && old?.scene !== entry.scene)
             throw new Error('shot_composition_scope: preview the complete ordered shots of one scene');
         const card = { type: 'points', ...old, ...entry, ...shotDirectionPatch(old, { cameraWork, size, feel, info, why, landing }, entry.moments, guideFrames),
-            ...shotActionGuidesPatch(old, actionGuides),
+            ...shotActionGuidesPatch(old, actionGuides, motionReferencePaths),
             ...(guideFrames ? { visual: { ...old?.visual, guideFrames } } : {}) };
         if (card.videoDirection === undefined)
             delete card.videoDirection;
@@ -3003,8 +3010,8 @@ export function writeStoryShots(args) {
         return picture ? { guideFrames: [{ triggers: ['opening'], picture }] } : undefined;
     };
     const origin = new Map();
-    for (const { id, pictureBeat, guideFrames, actionGuides, transitionCue, cameraWork, size, feel, info, why, landing, ...entry } of args.shots) {
-        if (!composed && (cameraWork || entry.moments || entry.boundaryBefore || actionGuides !== undefined))
+    for (const { id, pictureBeat, guideFrames, actionGuides, motionReferencePaths, transitionCue, cameraWork, size, feel, info, why, landing, ...entry } of args.shots) {
+        if (!composed && (cameraWork || entry.moments || entry.boundaryBefore || motionReferencePaths !== undefined || actionGuides !== undefined))
             throw new Error('shot_video_version: select shotVideoVersion 2 before writing camera runs with moments.');
         if (composed && pictureBeat)
             throw new Error('moment_invalid: use moments on a continuous shot.');
@@ -3026,7 +3033,7 @@ export function writeStoryShots(args) {
             if (index < 0)
                 throw new Error(`story_shot: no shot with id ${id} on this board`);
             const [old] = shots.splice(index, 1), revised = { ...old, ...story };
-            Object.assign(revised, shotDirectionPatch(old, { cameraWork, size, feel, info, why, landing }, entry.moments, guideFrames), shotActionGuidesPatch(old, actionGuides));
+            Object.assign(revised, shotDirectionPatch(old, { cameraWork, size, feel, info, why, landing }, entry.moments, guideFrames), shotActionGuidesPatch(old, actionGuides, motionReferencePaths));
             if (revised.videoDirection === undefined)
                 delete revised.videoDirection;
             if (story.duration === null)
@@ -3048,7 +3055,7 @@ export function writeStoryShots(args) {
             continue;
         }
         const visual = guideFrames ? { guideFrames } : plannedOpening(owner, pictureBeat);
-        const created = { type: 'points', ...story, ...shotDirectionPatch(undefined, { cameraWork, size, feel, info, why, landing }, entry.moments, guideFrames), ...shotActionGuidesPatch(undefined, actionGuides), ...(pictureBeat ? { pictureBeat } : {}), ...(visual ? { visual } : {}) };
+        const created = { type: 'points', ...story, ...shotDirectionPatch(undefined, { cameraWork, size, feel, info, why, landing }, entry.moments, guideFrames), ...shotActionGuidesPatch(undefined, actionGuides, motionReferencePaths), ...(pictureBeat ? { pictureBeat } : {}), ...(visual ? { visual } : {}) };
         if (created.videoDirection === undefined)
             delete created.videoDirection;
         shots.splice(endOf(story.scene), 0, withMomentGuides(created));

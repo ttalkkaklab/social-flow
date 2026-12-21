@@ -45,7 +45,7 @@ function technique(engine, model, op) {
     switch (engine) {
         case 'google-flow': return image ? 'Check the reviewed Start and optional end. Visible cast needs registration and Ingredients.' : 'Register visible cast first. Verify character chips and the unpinned composition guide. Keep samples local.';
         case 'astra-genai': return model === 'minimax-h3'
-            ? 'State speed and distance separately. Land on a visible reaction against a fixed mark. Count compositions within nine untimed pictures. Check named voice and picture bindings and any grouped join.'
+            ? 'Use ordered production stills at changes of state and contact. State speed and distance separately. Land on a visible reaction against a fixed mark. Count compositions within nine untimed pictures. Check named voice and picture bindings and any grouped join.'
             : model?.endsWith('dev') ? 'Bridge the opening and landing through the torso. Dev cannot take MSR identity slots.' : 'Trace one path in present tense. Keep the opening separate from identity and pair each supporting MSR voice with its subject.';
         case 'minimax': return (image ? 'Move from the first frame toward the optional last without repeating preparation.' : 'Assign each reference a role. Opening comes last and is unpinned.') +
             (model?.endsWith('Lite') ? ' Verify a concrete reference ratio.' : model?.endsWith('Max') ? ' Budget a minimum of five seconds.' : ' Check native resolution and lead time.');

@@ -167,7 +167,7 @@ visual: {
 }
 ```
 
-Render preview movies only when the user explicitly requests local playback. Never send a preview movie to a video model.
+Keep review movies local. Follow [action references by model](../../storyboard/references/action-direction.md#action-references-by-model) for H3 change pictures and dedicated Blender cuboid motion clips on premium routes.
 
 One camera contract per shot: the four `visual.camera` slots, in vendor vocabulary; on a
 static camera `speed` stays empty and the span reads `static camera`. `videoDesign.camera` is

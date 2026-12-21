@@ -15,6 +15,8 @@ limits, what the planner writes for this family and what was tested.
 
 On a [version 2 shot-video board](../../storyboard/references/scenes-schema.md#continuous-shots), one uninterrupted camera run of up to 14 seconds is one shot and one call. Keep the performance in `moments` with ordered descriptions and the necessary pictures. Give the run one duration and leave times off the pictures. The planner derives the request length from the performance. State a longer staged `duration` on the shot. Keep each gesture and voice cue beside the corresponding spoken turn. Check the final plan for ordered pictures, action and closing state even with a saved prompt. Both versions of `STORY.shotVideoVersion` keep camera work, opening positions, reference pictures and the optional prompt on the shot. Instructions for scene or part requests, including `h3Pacing` and `referenceContinuity`, apply only to boards without the marker.
 
+For a new H3 action take, use [ordered pictures of visible changes](../../storyboard/references/action-direction.md#action-references-by-model). Inspect the contact or release image in the actual reference list, including on retakes. On a route without multiple picture slots, disclose the missing guide before proceeding. Reserve source video for a requested edit.
+
 ## Keep the room and the reveal separate
 
 Use the [per-camera staging checks](../../storyboard/references/screen-layout.md).

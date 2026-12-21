@@ -3129,6 +3129,32 @@ async function ballShot(t,video={operation:'reference',engine:'astra-genai',mode
  return {f,scene,card,pics,plan,dir,moments,refresh};
 }
 
+test('premium action uses the cuboid movie for timing and production stills for appearance', async t=>{
+ const models=[['higgsfield','seedance_2_5'],['wan','happywan'],['kling','kling-4.0'],
+   ['muse','muse-video-2.0'],['seedance','dreamina-seedance-2-0-fast-260128']];
+ for (const [engine,model] of models) await t.test(engine,async t=>{
+   const {card,f,plan,dir,refresh,pics}=await ballShot(t,{engine,model,resolution:'720p'});
+   for (const [i,row] of pics.entries()) {
+     const file=path.join(dir,row.path);
+     execFileSync('ffmpeg',['-y','-v','error','-f','lavfi','-i','color='+['red','blue','green'][i]+':s=360x640','-frames:v','1',file]);
+     row.sha256=digest(fs.readFileSync(file));
+   }
+   f.board.STORY.actionPolicyVersion=1;
+   card.duration=5;
+   refresh();
+   assert.throws(()=>plan(),/cuboid_motion_required/);
+   const file='motion/s0001-cuboid.mp4';
+   fs.mkdirSync(path.join(dir,'motion'));
+   execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=blue:s=720x1280:r=24:d=5',path.join(dir,file)]);
+   card.videoDirection={motionReferencePaths:[file]};
+   refresh();
+   const p=plan();
+   assert.deepEqual(p.args.medias?.filter(m=>m.role==='video_references').map(m=>m.sourcePath) ?? p.args.referenceVideoPaths,[fs.realpathSync(path.join(dir,file))]);
+   assert.match(p.args.prompt,/only for trajectories, contact timing/);
+   assert.ok(p.actionReferenceCoverage.shots.every(row=>row.fileInRequest));
+ });
+});
+
 test('a v2 moving shot verifies camera-only guides and retains the ordered poses during a micro dolly', async t => {
  const {f,card,pics,plan,dir,refresh}=await ballShot(t);
  const {compositionPreview}=await import('../dist/shot-composition.js');
@@ -3152,15 +3178,16 @@ test('a v2 moving shot verifies camera-only guides and retains the ordered poses
  for(const required of [true,false]){
    end.required=required;
    const bound=plan();
-   assert.deepEqual(bound.requiredPictures.map(p=>p.role),['opening','camera-end-4']);
-   assert.ok(bound.promptTemplate.includes('{'+bound.requiredPictures[1].promptKey+'}'));
-   assert.deepEqual(bound.actionReferenceCoverage.shots.map(row=>row.fileInRequest),[true,false,false]);
+   assert.deepEqual(bound.requiredPictures.map(p=>p.role),['opening','guide-2','camera-end-4']);
+   assert.ok(bound.requiredPictures.every(row=>bound.promptTemplate.includes('{'+row.promptKey+'}')));
+   assert.deepEqual(bound.actionReferenceCoverage.shots.map(row=>row.fileInRequest),[true,true,false]);
  }
  const locks=path.join(f.episode,'.work/video-routing/scene-prompts/1-s0001');
  const locked=plan(true);
  const name=fs.readdirSync(locks).find(name=>name.startsWith(locked.contextRevision)&&name.endsWith('.h3-framing-v3'));
  assert.ok(name);
- const old=path.join(locks,name.replace('framing-v3','framing-v2'));
+ assert.match(name,/change-stills-v1/);
+ const old=path.join(locks,name.replace('.change-stills-v1',''));
  fs.writeFileSync(old,'obsolete camera prompt');
  assert.equal(plan(true).id,locked.id);
  assert.equal(fs.readFileSync(old,'utf8'),'obsolete camera prompt');
@@ -3405,7 +3432,7 @@ test('H3 guide selection rejects ambiguous slots and counts selected stills alon
  assert.ok(preview().findings.some(issue=>issue.code==='action_picture_duplicate'));
 });
 
-test('H3 actionGuides opts a continuous v2 action shot into seven ordered production stills across two exchanges while preserving default camera anchors', async t => {
+test('H3 sends contact pictures and camera anchors by default and preserves explicit actionGuides', async t => {
  const {guideImageBasis} = await import('../dist/shot-image-basis.js');
  const {shotComposition,compositionPreview} = await import('../dist/shot-composition.js');
  const f=await pinnedSpeakerScene(t,'reference',['hero','rival'],
@@ -3471,7 +3498,7 @@ test('H3 actionGuides opts a continuous v2 action shot into seven ordered produc
  refresh();
  const plan=(reqId='duel-plan')=>{ f.save(); return planVideo({episode:f.episode,sceneNo:1,part:card.id,requestId:reqId,maxCostUsd:2},false); };
 
- // Default H3 planning sends all camera anchors and discloses the four local poses.
+ // Each exchange contributes its contact picture even when authored as a pose.
  for (const m of moments.slice(1,-1)) m.referenceUse='pose';
  refresh();
  const defaultPlan=plan('duel-default');
@@ -3479,10 +3506,10 @@ test('H3 actionGuides opts a continuous v2 action shot into seven ordered produc
  assert.equal(defaultPlan.args.shots[0].frames,192);
  assert.equal(defaultPlan.sceneDurationSeconds,8);
  assert.deepEqual(defaultPlan.args.cast.map(c=>c.id),['hero','rival']);
- assert.deepEqual(defaultPlan.args.references.map(r=>r.id),['s0001','s0001-guide-4','s0001-guide-7']);
- assert.deepEqual(defaultPlan.guideFrameInputs.map(g=>g.status),['in_request','board_only','board_only','in_request','board_only','board_only','in_request']);
+ assert.deepEqual(defaultPlan.args.references.map(r=>r.id),['s0001','s0001-guide-2','s0001-guide-4','s0001-guide-6','s0001-guide-7']);
+ assert.deepEqual(defaultPlan.guideFrameInputs.map(g=>g.status),['in_request','in_request','board_only','in_request','board_only','in_request','in_request']);
  assert.deepEqual(defaultPlan.actionReferenceCoverage.shots.map(s=>[s.momentId,s.fileInRequest]),
-   [['m1',true],['m2',false],['m3',false],['m4',false],['m5',false],['m6',true]]);
+   [['m1',true],['m2',true],['m3',false],['m4',false],['m5',true],['m6',true]]);
  let prevAt=-1;
  for(const [,,,visible] of beatSpecs) {
    const at=defaultPlan.sceneRequest.prompt.indexOf(visible);
@@ -7738,6 +7765,8 @@ test('marked H3 keeps verified acting poses local, preserves cue order and expos
  refresh();
  assert.ok(plan().actionReferenceCoverage.shots.every(row=>row.fileInRequest));
  f.board.STORY.actionPolicyVersion=1;
+ assert.deepEqual(plan().requiredPictures.map(row=>row.role),['opening','guide-2']);
+ card.videoDirection={actionGuides:['opening']};
  const p=plan(true);
  assert.equal(p.promptGuidance.actionDirection.route.model,'minimax-h3');
  assert.match(p.promptGuidance.actionDirection.paceReview,/speed lead/);
