@@ -1835,7 +1835,7 @@ describe('icon attributes come after every shot\'s characters', () => {
       {id:'s0002',shot:{...shots()[1],shot:{...shots()[1].shot,size:'mcu',angle:'high',depth:{mode:'shallow',focus:'Mochi eyes'},techniques:[{id:'camera.rack-focus',reason:'Shift focus',from:'Mochi eyes',to:'the bracelet'}],cameraWork:{technique:'camera.dolly-out',cue:'She looks down.',target:'Mochi face',path:'Pull back slowly.',end:'Mochi alone.'}}}},
     ]});
     assert.equal(directed.written,true,JSON.stringify(directed.findings));
-    // Flatten s0002 to copy s0001's camera while keeping feel/info unchanged -> emits both regression and copied-setup warnings (non-blocking).
+    // Matching distance and angle weakens the reaction, but focus still distinguishes the setups.
     const flattened=applyStoryboard({path:dir,draft:true,shotsById:[
       {id:'s0002',shot:{...shots()[1],shot:{...shots()[1].shot,size:'mfs',angle:'eye',depth:{mode:'shallow',focus:'the door'},techniques:[],cameraWork:{technique:'camera.static',reason:'Keep eyeline.'}}}},
     ]});
@@ -1843,7 +1843,12 @@ describe('icon attributes come after every shot\'s characters', () => {
     const reg=flattened.findings.find(f=>f.code==='direction_emotion_regression' && f.where==='s0002');
     assert.ok(reg && reg.level==='warn');
     assert.match(reg.what,/size widened.*angle flattened.*movement flattened.*focus target changed.*rack-focus removed/);
-    assert.ok(flattened.findings.some(f=>f.code==='camera_setup_copied' && f.where==='s0002' && f.level==='warn'));
+    assert.ok(!flattened.findings.some(f=>f.code==='camera_setup_copied'));
+    const copied=applyStoryboard({path:dir,draft:true,shotsById:[
+      {id:'s0002',shot:{...shots()[1],shot:{...shots()[1].shot,depth:shots()[0].shot.depth}}},
+    ]});
+    assert.equal(copied.written,true,JSON.stringify(copied.findings));
+    assert.ok(copied.findings.some(f=>f.code==='camera_setup_copied' && f.where==='s0002' && f.level==='warn'));
 
     // Symmetrical reverse OTS (different subjectId/viewerId) does NOT trigger camera_setup_copied.
     const reverseOts=applyStoryboard({path:dir,draft:true,shotsById:[

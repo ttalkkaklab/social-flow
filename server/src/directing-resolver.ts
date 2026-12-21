@@ -1,17 +1,27 @@
 import {
+  depthIntentFindings,
   directingFromIntent,
   emotionShiftAdvice,
   insertDetailAdvice,
-  sizeAdvice,
+  sizeIntentFindings,
   type DirectingHint,
 } from './shot-size.js';
-import type {
-  MomentEvidence,
-  Scale,
-  SequenceDirectingContext,
-  ShotDirectingContext,
+import {
+  CYCLE_TURN_STEPS,
+  type CycleGroupRef,
+  type MomentEvidence,
+  type Scale,
+  type SequenceDirectingContext,
+  type ShotDirectingContext,
 } from './directing-context.js';
-import { sameCameraSetup } from './viewer-intent.js';
+import {
+  sameCameraSetup,
+  sameIntentMeaning,
+  scaleBand,
+  scaleRank,
+  similarCameraSetup,
+  validIntentMeaning,
+} from './viewer-intent.js';
 
 export type VisualNeed =
   | 'spatial_relation'
@@ -31,9 +41,12 @@ export interface MomentRequirement {
 export interface DirectingFinding {
   code:
     | 'shot_size_intent'
+    | 'shot_depth_intent'
     | 'emotion_shift_cut_review'
     | 'insert_cut_review'
     | 'moment_coverage_conflict'
+    | 'cross_scene_setup_repeat'
+    | 'cycle_camera_flatline'
     | 'action_chaos_cinema_run'
     | 'action_missing_geography_setup'
     | 'action_vertical_pan_risk'
@@ -42,6 +55,10 @@ export interface DirectingFinding {
   scope: 'shot' | 'moment' | 'sequence';
   shotId?: string;
   momentId?: string;
+  consequential?: boolean;
+  relatedShotIds?: readonly string[];
+  scenes?: readonly number[];
+  cycleId?: string;
   message: string;
 }
 
@@ -204,8 +221,15 @@ function evaluateShot(ctx: SequenceDirectingContext, shot: ShotDirectingContext)
         });
       }
     } else if (!physicalOpening) {
-      for (const message of sizeAdvice(shot.card)) {
-        findings.push({ code: 'shot_size_intent', level: 'warn', scope: 'shot', shotId: shot.shotId, message });
+      for (const item of sizeIntentFindings(shot.card)) {
+        findings.push({
+          code: 'shot_size_intent',
+          level: 'warn',
+          scope: 'shot',
+          shotId: shot.shotId,
+          ...(item.consequential ? { consequential: true } : {}),
+          message: item.message,
+        });
       }
     } else if (shot.openingSize && TIGHT_SCALES.has(shot.openingSize)) {
       findings.push({
@@ -213,11 +237,22 @@ function evaluateShot(ctx: SequenceDirectingContext, shot: ShotDirectingContext)
         level: 'warn',
         scope: 'shot',
         shotId: shot.shotId,
+        consequential: true,
         message: `Action ${firstPhase} opens tightly (${shot.openingSize}); confirm spatial relation and contact remain legible or open wider (${opening?.size ?? 'fs'}).`,
       });
     }
+    for (const item of depthIntentFindings(shot.card, shot.moments[0]?.visible ?? '')) {
+      findings.push({
+        code: 'shot_depth_intent',
+        level: 'warn',
+        scope: 'shot',
+        shotId: shot.shotId,
+        ...(item.consequential ? { consequential: true } : {}),
+        message: item.message,
+      });
+    }
     for (const message of emotionShiftAdvice(shot.card, ctx.isV2)) {
-      findings.push({ code: 'emotion_shift_cut_review', level: 'warn', scope: 'shot', shotId: shot.shotId, message });
+      findings.push({ code: 'emotion_shift_cut_review', level: 'warn', scope: 'shot', shotId: shot.shotId, consequential: true, message });
     }
     for (const message of insertDetailAdvice(shot.card, ctx.isV2)) {
       findings.push({ code: 'insert_cut_review', level: 'warn', scope: 'shot', shotId: shot.shotId, message });
@@ -232,6 +267,7 @@ function evaluateShot(ctx: SequenceDirectingContext, shot: ShotDirectingContext)
         scope: 'moment',
         shotId: shot.shotId,
         momentId: req.momentId,
+        consequential: true,
         message: req.note,
       });
     }
@@ -262,9 +298,142 @@ function evaluateShot(ctx: SequenceDirectingContext, shot: ShotDirectingContext)
   };
 }
 
-function evaluateSequenceGroup(shots: readonly ShotDirectingContext[]): DirectingFinding[] {
+function hasDistinctIntents(run: readonly ShotDirectingContext[]): boolean {
+  const valid = run.map(s => s.camera).filter(validIntentMeaning);
+  for (let i = 1; i < valid.length; i++) {
+    if (!sameIntentMeaning(valid[0], valid[i])) return true;
+  }
+  return false;
+}
+
+function evaluateNarrativeCameraProgression(
+  ctx: SequenceDirectingContext,
+  active: readonly ShotDirectingContext[],
+  group?: CycleGroupRef,
+): DirectingFinding[] {
+  const findings: DirectingFinding[] = [];
+  const narrative = active.filter(s => s.cutRole !== 'insert');
+  if (narrative.length < 2) return findings;
+
+  const flatlineCoveredShots = new Set<string>();
+  let run: ShotDirectingContext[] = [];
+
+  const canExtendFlatRun = (prev: ShotDirectingContext, curr: ShotDirectingContext): boolean => {
+    if (curr.intentionalHoldMotif || prev.intentionalHoldMotif) return false;
+    if (!similarCameraSetup(prev.camera, curr.camera)) return false;
+    if (curr.camera.angle !== run[0].camera.angle) return false;
+    const baseTech = (run[0].camera.cameraTechnique ?? 'static').toLowerCase();
+    const currTech = (curr.camera.cameraTechnique ?? 'static').toLowerCase();
+    if (baseTech !== currTech) return false;
+    // Check across the whole candidate run that neither depth mode nor scale spread breaks out.
+    const candidate = [...run, curr];
+    const depthModes = new Set(candidate.map(s => s.camera.depthMode).filter((d): d is string => Boolean(d)));
+    if (depthModes.size > 1) return false;
+    const ranks = candidate.map(s => scaleRank(s.camera.size)).filter((r): r is number => r !== undefined);
+    if (ranks.length !== candidate.length) return false;
+    const spread = Math.max(...ranks) - Math.min(...ranks);
+    const bands = new Set(candidate.map(s => scaleBand(s.camera.size)).filter(Boolean));
+    // Allow at most 1 rank spread, or within one shared band (e.g. fs/mfs/ms all in medium).
+    return spread <= 1 || bands.size === 1;
+  };
+
+  const flushNarrativeRun = () => {
+    if (run.length >= 3) {
+      const scenes = [...new Set(run.map(s => s.sceneNo).filter((n): n is number => typeof n === 'number'))];
+      const spansMultipleScenes = scenes.length >= 2;
+      const withinCycleLongRun = Boolean(group?.cycleId) && run.length >= 4;
+      const turnSteps = [...new Set(run.flatMap(s => (s.cycleSteps ?? []).filter(step => CYCLE_TURN_STEPS.has(step))))];
+      const hasShift = run.some(s => emotionShiftAdvice(s.card, ctx.isV2).length > 0);
+      const motivatedChangeNeeded = hasDistinctIntents(run) || turnSteps.length > 0 || hasShift;
+
+      if ((spansMultipleScenes || withinCycleLongRun) && motivatedChangeNeeded) {
+        const relatedShotIds = run.map(s => s.shotId);
+        const sizes = [...new Set(run.map(s => s.camera.size).filter(Boolean))].join('/');
+        const angle = run[0].camera.angle;
+        const tech = run[0].camera.cameraTechnique ?? 'camera.static';
+        const cycleNote = group?.cycleId
+          ? ` in cycle ${group.cycleId}${turnSteps.length ? ` (${turnSteps.join(', ')})` : ''}`
+          : '';
+        const sceneNote = scenes.length >= 2 ? ` across scenes ${scenes.join(', ')}` : '';
+        // Anchor a consequential finding on each shot from the 3rd shot onward (plus any earlier shot with an emotional shift)
+        // so per-scene review of later/climactic scenes cannot ignore the flatline.
+        run.forEach((member, idx) => {
+          const isShiftShot = emotionShiftAdvice(member.card, ctx.isV2).length > 0;
+          if (idx < 2 && !isShiftShot) return;
+          flatlineCoveredShots.add(member.shotId);
+          findings.push({
+            code: 'cycle_camera_flatline',
+            level: 'warn',
+            scope: 'sequence',
+            shotId: member.shotId,
+            consequential: true,
+            relatedShotIds,
+            ...(scenes.length ? { scenes } : {}),
+            ...(group?.cycleId ? { cycleId: group.cycleId } : {}),
+            message:
+              `Consecutive shots (${relatedShotIds.join(', ')})${sceneNote}${cycleNote} keep unvaried camera posture (${angle} angle, ${sizes} sizes, ${tech}) while viewer feel/info shifts. ` +
+              `Differentiate shot size (e.g. step into mcu/cu for emotional turns or ws for spatial context), camera angle, optical depth/focus, or motivate a camera move; preserve camera.static with a specific reason where stillness itself carries the contrast.`,
+          });
+        });
+      }
+    }
+    run = [];
+  };
+
+  for (const shot of narrative) {
+    if (shot.intentionalHoldMotif || scaleRank(shot.camera.size) === undefined) {
+      flushNarrativeRun();
+      continue;
+    }
+    if (run.length && !canExtendFlatRun(run[run.length - 1], shot)) {
+      // A wider leading view can end one run while its suffix begins another.
+      const suffix = run.slice(1);
+      flushNarrativeRun();
+      run = suffix;
+      while (run.length && !canExtendFlatRun(run[run.length - 1], shot)) run.shift();
+    }
+    run.push(shot);
+  }
+  flushNarrativeRun();
+
+  // Cross-scene adjacent repeated setup (even for 2-shot transitions across scene boundaries).
+  for (let i = 1; i < narrative.length; i++) {
+    const prev = narrative[i - 1];
+    const curr = narrative[i];
+    if (flatlineCoveredShots.has(curr.shotId)) continue;
+    if (prev.sceneNo === undefined || curr.sceneNo === undefined || prev.sceneNo === curr.sceneNo) continue;
+    if (prev.intentionalHoldMotif || curr.intentionalHoldMotif) continue;
+    if (!validIntentMeaning(prev.camera) || !validIntentMeaning(curr.camera)) continue;
+    if (sameIntentMeaning(prev.camera, curr.camera)) continue;
+    if (!sameCameraSetup(prev.camera, curr.camera)) continue;
+    const cycleNote = group?.cycleId ? ` in cycle ${group.cycleId}` : '';
+    findings.push({
+      code: 'cross_scene_setup_repeat',
+      level: 'warn',
+      scope: 'sequence',
+      shotId: curr.shotId,
+      consequential: true,
+      relatedShotIds: [prev.shotId, curr.shotId],
+      scenes: [prev.sceneNo, curr.sceneNo],
+      ...(group?.cycleId ? { cycleId: group.cycleId } : {}),
+      message:
+        `${prev.shotId} (scene ${prev.sceneNo}) and ${curr.shotId} (scene ${curr.sceneNo})${cycleNote} have distinct feel/info across a scene boundary but repeat the identical camera setup (${curr.camera.size}, ${curr.camera.angle}, ${curr.camera.cameraTechnique ?? 'camera.static'}). ` +
+        `Adjust distance, angle, depth/focus, or movement for the new beat, or state why a matched static frame is intentional.`,
+    });
+  }
+
+  return findings;
+}
+
+function evaluateSequenceGroup(
+  ctx: SequenceDirectingContext,
+  shots: readonly ShotDirectingContext[],
+  group?: CycleGroupRef,
+): DirectingFinding[] {
   const findings: DirectingFinding[] = [];
   const active = shots.filter(s => s.photographic && s.stage !== 'intent_only');
+  findings.push(...evaluateNarrativeCameraProgression(ctx, active, group));
+
   const actionShots = active.filter(s => s.actionEvidence !== 'unknown' && s.cutRole !== 'insert');
   if (!actionShots.length) return findings;
 
@@ -297,6 +466,8 @@ function evaluateSequenceGroup(shots: readonly ShotDirectingContext[]): Directin
         level: 'warn',
         scope: 'sequence',
         shotId: tightRun[0].shotId,
+        consequential: true,
+        relatedShotIds: tightRun.map(s => s.shotId),
         message: `Consecutive tight action shots (${ids}) run without a wider spatial reset (ws/fs/mfs). Insert a wider framing or camera pull-back so positions stay legible.`,
       });
     }
@@ -329,6 +500,8 @@ function evaluateSequenceGroup(shots: readonly ShotDirectingContext[]): Directin
           level: 'warn',
           scope: 'sequence',
           shotId: flatRun[0].shotId,
+          consequential: true,
+          relatedShotIds: flatRun.map(s => s.shotId),
           message: `Action shots (${ids}) repeat the same camera setup (${flatRun[0].camera.size}, ${flatRun[0].camera.angle}, ${flatRun[0].camera.cameraTechnique ?? 'static'}) across distinct action phases. Vary scale, angle, or camera trajectory for rhythm.`,
         });
       }
@@ -356,20 +529,16 @@ export function resolveSequenceDirecting(ctx: SequenceDirectingContext): Sequenc
     shots[shot.shotId] = evaluateShot(ctx, shot);
   }
 
-  // Evaluate sequence findings per cycle when cycleGroups cover the shots, otherwise across the ordered list.
+  // Playback order wins over a stale saved cycle or a draft that inserts a shot.
+  // Never join two shots across an intervening group or an unassigned card.
   const sequenceFindings: DirectingFinding[] = [];
-  if (ctx.cycleGroups.length) {
-    const byId = new Map(ctx.shots.map(s => [s.shotId, s]));
-    const covered = new Set<string>();
-    for (const group of ctx.cycleGroups) {
-      const members = group.shotIds.map(id => byId.get(id)).filter((s): s is ShotDirectingContext => Boolean(s));
-      for (const m of members) covered.add(m.shotId);
-      if (members.length) sequenceFindings.push(...evaluateSequenceGroup(members));
-    }
-    const remainder = ctx.shots.filter(s => !covered.has(s.shotId));
-    if (remainder.length) sequenceFindings.push(...evaluateSequenceGroup(remainder));
-  } else {
-    sequenceFindings.push(...evaluateSequenceGroup(ctx.shots));
+  const groups = new Map(ctx.cycleGroups.map(group => [group.cycleId, group]));
+  for (let first = 0; first < ctx.shots.length;) {
+    const id = ctx.shots[first].cycleId;
+    let end = first + 1;
+    while (end < ctx.shots.length && ctx.shots[end].cycleId === id) end++;
+    sequenceFindings.push(...evaluateSequenceGroup(ctx, ctx.shots.slice(first, end), id ? groups.get(id) : undefined));
+    first = end;
   }
 
   return { shots, sequenceFindings };

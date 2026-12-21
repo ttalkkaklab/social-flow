@@ -1,6 +1,10 @@
+import { readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { effectiveShotDirection } from './viewer-intent.js';
+import { join } from 'node:path';
+import { effectiveShotDirection, hasIntentionalHoldMotif, holdReasonOf } from './viewer-intent.js';
 const load = createRequire(import.meta.url);
+export const CYCLE_STEPS = ['goal', 'attempt', 'discovery', 'judgment', 'choice', 'consequence'];
+export const CYCLE_TURN_STEPS = new Set(['discovery', 'judgment', 'choice', 'consequence']);
 const VALID_SCALES = new Set(['els', 'ls', 'ws', 'fs', 'mfs', 'ms', 'mcu', 'cu', 'choker', 'ecu']);
 const asScale = (value) => typeof value === 'string' && VALID_SCALES.has(value) ? value : undefined;
 const trimText = (value) => typeof value === 'string' && value.trim() ? value.trim() : undefined;
@@ -96,75 +100,221 @@ function extractMoments(scene, card, beatMap, legacyPhase) {
             requiresRead: false,
         }];
 }
-export function buildSequenceDirectingContext(board, scene, cards, cycleGroups = []) {
+export function readBoardCycleGroups(board, storyboardDir, snapshot) {
+    const extractGroups = (rawCycles) => {
+        if (!Array.isArray(rawCycles))
+            return [];
+        const groups = [];
+        for (const entry of rawCycles) {
+            if (!entry || typeof entry !== 'object')
+                continue;
+            const rec = entry;
+            const cycleId = trimText(rec.id);
+            const shotIds = Array.isArray(rec.shotIds)
+                ? rec.shotIds.map(trimText).filter((v) => Boolean(v))
+                : [];
+            if (!cycleId || !shotIds.length)
+                continue;
+            const stepShots = {};
+            for (const step of CYCLE_STEPS) {
+                const stepObj = rec[step];
+                if (Array.isArray(stepObj?.shots)) {
+                    const ids = stepObj.shots.map(trimText).filter((v) => Boolean(v));
+                    if (ids.length)
+                        stepShots[step] = ids;
+                }
+            }
+            groups.push({
+                cycleId,
+                ...(trimText(rec.title) ? { title: trimText(rec.title) } : {}),
+                shotIds,
+                ...(Object.keys(stepShots).length ? { stepShots } : {}),
+            });
+        }
+        return groups;
+    };
+    // Review and the writer guard must use the same bytes, including an absent plan.
+    try {
+        const file = storyboardDir && join(storyboardDir, 'story-cycles.json');
+        const bytes = snapshot !== undefined ? snapshot :
+            file && statSync(file, { throwIfNoEntry: false })?.isFile() ? readFileSync(file) : null;
+        if (bytes) {
+            const groups = extractGroups(JSON.parse(bytes.toString('utf8'))?.cycles);
+            if (groups.length)
+                return groups;
+        }
+    }
+    catch { /* An unfinished plan can still use the inline cycle list. */ }
+    const inlineCycles = board.STORY?.cycles;
+    return extractGroups(inlineCycles);
+}
+function buildShotDirectingContext(board, scene, card, index, resolvedEntry, cycleByShot, stepsByShot) {
     const momentsMod = load('../../skills/storyboard/references/shot-moments.js');
     const exchangesMod = load('../../skills/storyboard/references/action-exchanges.js');
-    const sceneDirMod = load('../../skills/storyboard/references/scene-direction.js');
-    const isV2 = momentsMod.composed(board);
     const language = board.STORY?.language;
-    const format = normalizeTargetFormat(board);
     const beatMap = new Map();
     for (const beat of scene?.pictureBeats ?? []) {
         if (beat?.key)
             beatMap.set(beat.key, beat);
     }
+    const actionKind = trimText(scene?.videoDirection?.actionKind);
+    const stagedAction = scene?.videoDirection?.stagedAction;
+    const shotId = card.id ?? `shot-${index + 1}`;
+    const camera = effectiveShotDirection(scene, card);
+    const legacyPhase = !card.moments?.length ? exchangesMod.phaseOf(card, scene) : undefined;
+    const moments = extractMoments(scene, card, beatMap, legacyPhase);
+    const hasExchange = moments.some(m => Boolean(m.phase || m.exchange));
+    const hasInterval = Boolean(!hasExchange &&
+        stagedAction &&
+        actionKind &&
+        ['solo', 'sustained', 'noncontact', 'ensemble'].includes(actionKind));
+    const actionEvidence = hasExchange ? 'exchange' : hasInterval ? 'interval' : 'unknown';
+    const marks = card.visual?.guideFrames ?? [];
+    const openGuide = marks.find(g => g.referenceUse !== 'pose' && (g.cameraAnchor === 'start' || (Array.isArray(g.triggers) && g.triggers.includes('opening'))));
+    const openingSize = asScale(openGuide?.framing?.size) ?? asScale(card.shot?.size) ?? asScale(camera.size);
+    const closing = extractClosingFraming(card);
+    const timing = momentsMod.reviewTiming(card, scene, language);
+    const cw = card.shot?.cameraWork;
+    const holdReason = holdReasonOf(scene, card);
+    const intentionalHoldMotif = hasIntentionalHoldMotif(card, scene);
+    const cycleSteps = stepsByShot.get(shotId);
+    return {
+        shotId,
+        index,
+        sceneNo: card.scene ?? scene?.no,
+        ...(cycleByShot.has(shotId) ? { cycleId: cycleByShot.get(shotId) } : {}),
+        ...(cycleSteps?.length ? { cycleSteps } : {}),
+        ...(holdReason ? { holdReason } : {}),
+        ...(intentionalHoldMotif ? { intentionalHoldMotif: true } : {}),
+        stage: inferAuthoringStage(card, camera),
+        photographic: isPhotographicShot(scene, card),
+        actionEvidence,
+        ...(actionKind ? { actionKind } : {}),
+        ...(openingSize ? { openingSize } : {}),
+        ...(closing.size ? { closingSize: closing.size } : {}),
+        ...(closing.subject ? { closingSubject: closing.subject } : {}),
+        camera,
+        ...(cw?.amplitude ? { cameraAmplitude: cw.amplitude } : {}),
+        ...(resolvedEntry?.lineCrossing ? { lineCrossing: true } : {}),
+        ...(resolvedEntry?.lineNeutral ? { lineNeutral: true } : {}),
+        ...(trimText(card.shot?.feel) ? { feel: trimText(card.shot?.feel) } : {}),
+        ...(trimText(card.shot?.info) ? { info: trimText(card.shot?.info) } : {}),
+        ...(trimText(card.shot?.why) ? { why: trimText(card.shot?.why) } : {}),
+        ...(trimText(card.shot?.cutRole) ? { cutRole: trimText(card.shot?.cutRole) } : {}),
+        moments,
+        seconds: typeof timing?.seconds === 'number' && Number.isFinite(timing.seconds) ? timing.seconds : null,
+        card,
+    };
+}
+function indexCycleMaps(cycleGroups) {
     const cycleByShot = new Map();
+    const stepsByShot = new Map();
     for (const group of cycleGroups) {
         for (const id of group.shotIds)
             cycleByShot.set(id, group.cycleId);
+        for (const step of CYCLE_STEPS) {
+            for (const id of group.stepShots?.[step] ?? []) {
+                const list = stepsByShot.get(id) ?? [];
+                if (!list.includes(step))
+                    list.push(step);
+                stepsByShot.set(id, list);
+            }
+        }
     }
+    return { cycleByShot, stepsByShot };
+}
+export function buildSequenceDirectingContext(board, scene, cards, cycleGroups = []) {
+    const momentsMod = load('../../skills/storyboard/references/shot-moments.js');
+    const sceneDirMod = load('../../skills/storyboard/references/scene-direction.js');
+    const isV2 = momentsMod.composed(board);
+    const format = normalizeTargetFormat(board);
+    const { cycleByShot, stepsByShot } = indexCycleMaps(cycleGroups);
     const resolvedScene = typeof sceneDirMod.resolve === 'function' ? sceneDirMod.resolve(scene, cards) : undefined;
     const actionKind = trimText(scene?.videoDirection?.actionKind);
     const stagedAction = scene?.videoDirection?.stagedAction;
-    const shots = cards.map((card, index) => {
-        const shotId = card.id ?? `shot-${index + 1}`;
-        const camera = effectiveShotDirection(scene, card);
-        const legacyPhase = !card.moments?.length ? exchangesMod.phaseOf(card, scene) : undefined;
-        const moments = extractMoments(scene, card, beatMap, legacyPhase);
-        const hasExchange = moments.some(m => Boolean(m.phase || m.exchange));
-        const hasInterval = Boolean(!hasExchange &&
-            stagedAction &&
-            actionKind &&
-            ['solo', 'sustained', 'noncontact', 'ensemble'].includes(actionKind));
-        const actionEvidence = hasExchange ? 'exchange' : hasInterval ? 'interval' : 'unknown';
-        const marks = card.visual?.guideFrames ?? [];
-        const openGuide = marks.find(g => g.referenceUse !== 'pose' && (g.cameraAnchor === 'start' || (Array.isArray(g.triggers) && g.triggers.includes('opening'))));
-        const openingSize = asScale(openGuide?.framing?.size) ?? asScale(card.shot?.size) ?? asScale(camera.size);
-        const closing = extractClosingFraming(card);
-        const timing = momentsMod.reviewTiming(card, scene, language);
-        const cw = card.shot?.cameraWork;
-        const resolvedEntry = resolvedScene?.shots?.[index];
-        return {
-            shotId,
-            index,
-            sceneNo: card.scene ?? scene?.no,
-            ...(cycleByShot.has(shotId) ? { cycleId: cycleByShot.get(shotId) } : {}),
-            stage: inferAuthoringStage(card, camera),
-            photographic: isPhotographicShot(scene, card),
-            actionEvidence,
-            ...(actionKind ? { actionKind } : {}),
-            ...(openingSize ? { openingSize } : {}),
-            ...(closing.size ? { closingSize: closing.size } : {}),
-            ...(closing.subject ? { closingSubject: closing.subject } : {}),
-            camera,
-            ...(cw?.amplitude ? { cameraAmplitude: cw.amplitude } : {}),
-            ...(resolvedEntry?.lineCrossing ? { lineCrossing: true } : {}),
-            ...(resolvedEntry?.lineNeutral ? { lineNeutral: true } : {}),
-            ...(trimText(card.shot?.feel) ? { feel: trimText(card.shot?.feel) } : {}),
-            ...(trimText(card.shot?.info) ? { info: trimText(card.shot?.info) } : {}),
-            ...(trimText(card.shot?.why) ? { why: trimText(card.shot?.why) } : {}),
-            ...(trimText(card.shot?.cutRole) ? { cutRole: trimText(card.shot?.cutRole) } : {}),
-            moments,
-            seconds: typeof timing?.seconds === 'number' && Number.isFinite(timing.seconds) ? timing.seconds : null,
-            card,
-        };
-    });
+    const shots = cards.map((card, index) => buildShotDirectingContext(board, scene, card, index, resolvedScene?.shots?.[index], cycleByShot, stepsByShot));
     return {
         format,
         isV2,
         ...(scene?.no !== undefined ? { sceneNo: scene.no } : {}),
         ...(stagedAction !== undefined ? { stagedAction } : {}),
         ...(actionKind ? { actionKind } : {}),
+        cycleGroups,
+        shots,
+    };
+}
+// Drafts and legacy cards can lack IDs. Use the board key for lookup and keep
+// the scene-local label for public assessments, even after scene reordering.
+export function sceneShotKeys(ctx, cards) {
+    const byCard = new Map(ctx.shots.map(s => [s.card, s]));
+    const labels = new Map();
+    for (const [index, card] of cards.entries()) {
+        const shot = byCard.get(card);
+        if (shot)
+            labels.set(shot.shotId, card.id ?? 'shot-' + (index + 1));
+    }
+    return { byCard, labels };
+}
+export function buildBoardDirectingContext(board, options = {}) {
+    const momentsMod = load('../../skills/storyboard/references/shot-moments.js');
+    const sceneDirMod = load('../../skills/storyboard/references/scene-direction.js');
+    const isV2 = momentsMod.composed(board);
+    const format = normalizeTargetFormat(board);
+    const cycleGroups = options.cycleGroups ?? readBoardCycleGroups(board, options.storyboardDir);
+    const { cycleByShot, stepsByShot } = indexCycleMaps(cycleGroups);
+    const scenesByNo = new Map((board.STRUCTURE?.scenes ?? []).map(s => [s.no, s]));
+    const orderedSceneNos = [];
+    const seenScenes = new Set();
+    const pushSceneNo = (no) => {
+        if (typeof no === 'number' && !seenScenes.has(no)) {
+            seenScenes.add(no);
+            orderedSceneNos.push(no);
+        }
+    };
+    for (const seq of board.STRUCTURE?.sequences ?? []) {
+        for (const no of seq.scenes ?? [])
+            pushSceneNo(no);
+    }
+    for (const scene of board.STRUCTURE?.scenes ?? [])
+        pushSceneNo(scene.no);
+    for (const card of board.SCENES ?? [])
+        pushSceneNo(card?.scene);
+    if (options.draftScene)
+        pushSceneNo(options.draftScene.sceneNo);
+    const allCards = (board.SCENES ?? []).filter(c => c && !['broll', 'outro'].includes(c.type ?? ''));
+    const shots = [];
+    let globalIndex = 0;
+    const reserved = new Set([...allCards, ...options.draftScene?.cards ?? []].map(c => c.id));
+    const append = (shot) => {
+        if (!shot.card.id) {
+            while (reserved.has(shot.shotId))
+                shot.shotId = '_' + shot.shotId;
+            reserved.add(shot.shotId);
+        }
+        shots.push(shot);
+    };
+    for (const sceneNo of orderedSceneNos) {
+        const scene = scenesByNo.get(sceneNo);
+        const members = options.draftScene?.sceneNo === sceneNo
+            ? options.draftScene.cards.filter(c => !['broll', 'outro'].includes(c.type ?? ''))
+            : allCards.filter(c => c.scene === sceneNo);
+        if (!members.length)
+            continue;
+        const resolvedScene = typeof sceneDirMod.resolve === 'function' ? sceneDirMod.resolve(scene, members) : undefined;
+        members.forEach((card, localIdx) => {
+            append(buildShotDirectingContext(board, scene, card, globalIndex++, resolvedScene?.shots?.[localIdx], cycleByShot, stepsByShot));
+        });
+    }
+    // Include any unplaced non-broll/outro cards so legacy/synthetic boards never lose coverage.
+    for (const card of allCards) {
+        if (card.scene !== undefined && seenScenes.has(card.scene))
+            continue;
+        append(buildShotDirectingContext(board, undefined, card, globalIndex++, undefined, cycleByShot, stepsByShot));
+    }
+    return {
+        format,
+        isV2,
+        ...(options.draftScene ? { sceneNo: options.draftScene.sceneNo } : {}),
         cycleGroups,
         shots,
     };

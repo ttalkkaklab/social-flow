@@ -249,17 +249,21 @@ Reject invented historical evidence as a repair for an abstract or uncertain sta
 - Does the source image precede an important action rather than already show its result?
 - Does the motion plan perform the story's event, rather than substitute generic head turns
   and camera pushes? Can the chosen medium render the planned exchange?
-- Has each shot deliberately chosen framing, angle, focus and movement for its beat?
-  Challenge what the selected camera height or horizon tilt reveals or conceals compared
-  with eye level, and verify that non-eye angles carry their motivation in `view.reason`
-  and align with focal length, lighting and background information.
-  Compare static reasons against the actual action; flag copied hold rationales and
-  missed reveals or attention shifts, including paraphrased boilerplate and arbitrary
-  move cycling that produce no lexical warnings. Reconstruct opening → action cue →
-  attention change → landing; check what a hold would lose and what a move might spoil.
-  Static plus rack focus can be purposeful. Cite
-  affected shots and a motivated alternative, never a moving-shot quota. Follow the
-  required camera-direction pass in action-direction.md for production-plan review.
+- Has each shot deliberately chosen framing, angle, focus and movement for its beat, and do
+  consecutive shots across scene boundaries within a cycle evolve when `feel`/`info` shifts?
+  Challenge runs of single-shot scenes locked at eye level in similar medium/full sizes that
+  flatten discoveries or emotional turns (where a closer `mcu`/`cu` reaction, tight landing,
+  angle contrast or shallow-focus isolation is needed). Challenge what the selected camera
+  height or horizon tilt reveals or conceals compared with eye level, and verify that non-eye
+  angles carry their motivation in `view.reason` and align with focal length, lighting and
+  background information. Compare static reasons against the actual action; preserve earned
+  holds and explicit callback/parallel motifs, while flagging copied hold rationales and
+  missed reveals or attention shifts, including paraphrased boilerplate and arbitrary move
+  cycling that produce no lexical warnings. Reconstruct opening → action cue → attention
+  change → landing; check what a hold would lose and what a move might spoil. Static close-ups
+  or static plus rack focus can be purposeful. Cite affected shots and a motivated alternative,
+  never a moving-shot quota. Follow the required camera-direction pass in action-direction.md
+  for production-plan review.
 - Do simultaneous speech/actions overlap intentionally, with time for independent actions
   and necessary reactions? Are estimates distinguished from measured timing?
 

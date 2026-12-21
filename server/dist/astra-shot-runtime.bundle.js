@@ -51681,12 +51681,17 @@ var effectFields = {
 // src/scene-camera-review.ts
 var load9 = createRequire12(import.meta.url);
 var text2 = external_exports.string().trim().min(1);
+var conflictResolution = external_exports.object({
+  code: text2.describe("Exact conflict code from packet.unresolvedConflicts on this shot."),
+  justification: text2.describe("Specific visual reason this staging preserves readability and emotional intent without revising the board.")
+}).strict();
 var assessment = external_exports.object({
   shotIds: external_exports.array(text2).min(1),
   observation: text2,
   alternative: text2,
   reason: text2,
-  modelDiscretion: external_exports.literal(true).optional().describe("For one legacy shot without a camera decision, explicitly leave its camera to the model and explain why.")
+  modelDiscretion: external_exports.literal(true).optional().describe("For one legacy shot without a camera decision, explicitly leave its camera to the model and explain why."),
+  conflictResolutions: external_exports.array(conflictResolution).min(1).optional().describe("Required per unresolved conflict on this shot before recording ready without revising the board.")
 }).strict();
 var cameraAssessment = external_exports.object({
   reviewer: text2,

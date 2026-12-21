@@ -1,5 +1,5 @@
 import { intentKey, intentMessage } from './viewer-intent.js';
-import { buildSequenceDirectingContext } from './directing-context.js';
+import { buildBoardDirectingContext, sceneShotKeys } from './directing-context.js';
 import { resolveSequenceDirecting } from './directing-resolver.js';
 import { createHash } from 'node:crypto';
 import { closeSync, openSync, readFileSync, readSync, realpathSync, statSync } from 'node:fs';
@@ -498,7 +498,9 @@ export function compositionPreview(board, boardSha256, sceneNo, draft, timings, 
         issues.push({ level: 'warn', where: 'scene ' + sceneNo, code: 'observed_read_stale',
             what: 'observed_read_stale: cannot read the scene playback notes. Recover the file before recording new observations.' });
     const notes = receipt?.shots ?? {};
-    const directingReport = current ? resolveSequenceDirecting(buildSequenceDirectingContext(board, scene, cards)) : undefined;
+    const ctx = current ? buildBoardDirectingContext(board, { storyboardDir: directory, draftScene: { sceneNo, cards } }) : undefined;
+    const keys = ctx && sceneShotKeys(ctx, cards);
+    const directingReport = ctx && resolveSequenceDirecting(ctx);
     if (current)
         for (const [index, card] of cards.entries()) {
             if (draft && board.STORY?.authoring === 'story-first' && !contract.castOf(card) &&
@@ -513,7 +515,7 @@ export function compositionPreview(board, boardSha256, sceneNo, draft, timings, 
                 if (!key || !prior || prior.shot?.intentKey !== key || intentKey(prior, scene) !== key)
                     issues.push({ level: 'bad', code: 'viewer_intent_required', where: card.id ?? 'new shot', what: intentMessage });
             }
-            const shotId = card.id ?? 'shot-' + (index + 1);
+            const shotId = keys?.byCard.get(card)?.shotId ?? '';
             for (const finding of directingReport?.shots[shotId]?.findings ?? []) {
                 issues.push({ level: finding.level, code: finding.code, where: card.id ?? 'new shot ' + (index + 1), momentId: finding.momentId, what: finding.message });
             }
@@ -525,9 +527,20 @@ export function compositionPreview(board, boardSha256, sceneNo, draft, timings, 
             if (speaker)
                 issues.push(speaker);
         }
-    if (current) {
+    if (current && keys) {
+        const sceneShotIds = keys.labels;
+        const seenSeqWhat = new Set();
         for (const finding of directingReport?.sequenceFindings ?? []) {
-            issues.push({ level: finding.level, code: finding.code, where: finding.shotId ?? 'scene ' + sceneNo, what: finding.message });
+            const touchesScene = (finding.shotId && sceneShotIds.has(finding.shotId)) ||
+                Boolean(finding.relatedShotIds?.some(id => sceneShotIds.has(id)));
+            if (!touchesScene)
+                continue;
+            const where = (finding.shotId && sceneShotIds.get(finding.shotId)) || 'scene ' + sceneNo;
+            const dedupeKey = `${finding.code}:${where}:${finding.message}`;
+            if (seenSeqWhat.has(dedupeKey))
+                continue;
+            seenSeqWhat.add(dedupeKey);
+            issues.push({ level: finding.level, code: finding.code, where, what: finding.message });
         }
         const reviewed = draft ? { ...board, SCENES: (board.SCENES ?? []).filter(s => s.scene !== sceneNo).concat(cards) } : board;
         issues.push(...contract.continuityReviews(reviewed, sceneNo, timings));
@@ -578,6 +591,9 @@ export function compositionPreview(board, boardSha256, sceneNo, draft, timings, 
         findings.some(f => ['shot_time_unknown', 'shot_path_discontinuous', 'shot_camera_required'].includes(f.code ?? '')) ? 'needs_direction' : 'ready';
     const proposalId = status === 'ready' ? createHash('sha256').update(JSON.stringify([2, boardSha256, sceneNo, groups, cards])).digest('hex') : null;
     const missingIntent = issues.some(issue => issue.code === 'viewer_intent_required');
+    const scopedDirectingGuides = directingReport && keys
+        ? Object.fromEntries([...keys.labels].map(([key, label]) => [label, directingReport.shots[key]]))
+        : undefined;
     return { status, proposalId, boardSha256, groups: missingIntent ? [] : groups, findings,
-        ...(directingReport && !missingIntent ? { directingGuides: directingReport.shots } : {}) };
+        ...(scopedDirectingGuides && !missingIntent ? { directingGuides: scopedDirectingGuides } : {}) };
 }
