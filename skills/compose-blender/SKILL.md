@@ -1,7 +1,7 @@
 ---
 name: compose-blender
 description: >
-  Stages Blender contact sheets before shot images. Movies only on request. Use for storyboard previsualization, “블렌더 구도” or “프리비즈”.
+  Stages Blender contact sheets and renders cuboid motion for premium action. Use for storyboard previsualization, “블렌더 구도” or “프리비즈”.
 argument-hint: "[episode-or-storyboard-path]"
 allowed-tools: ["Read", "Write", "Edit", "Bash", "Agent", "mcp__social-flow__shot_icons", "mcp__plugin_social-flow_social-flow__shot_icons", "mcp__social-flow__storyboard_apply", "mcp__plugin_social-flow_social-flow__storyboard_apply", "mcp__social-flow__blender_scene_build", "mcp__plugin_social-flow_social-flow__blender_scene_build", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow", "mcp__social-flow__location_manage", "mcp__plugin_social-flow_social-flow__location_manage"]
 ---
@@ -11,7 +11,7 @@ allowed-tools: ["Read", "Write", "Edit", "Bash", "Agent", "mcp__social-flow__sho
 Read a supplied overhead view as [floor marks and landmarks](../storyboard/references/screen-layout.md). Check the projected positions from each actual camera, especially side and reverse angles.
 
 On a [version 2 board](../storyboard/references/scenes-schema.md#continuous-shots) read `shot.cameraWork` and ordered `moments`. Keep a tracking move together from the opening through any waypoints to its landing. Inspect the staged actor, prop, hand and head positions at each required composition. Only include an entrant in the frame once visible. A staging sample sets no deadline on the video model.
-Render preview movies only when the user explicitly requests local playback. Never send a preview movie to a video model. For staged action, use [measured articulated proxies](../storyboard/references/action-direction.md#motion-references-and-playback). Check the sequence across the sampled stills. Preserve height, movement timing and the camera path. Omit facial details and textures during blocking.
+Keep review movies local. Follow [action references by model](../storyboard/references/action-direction.md#action-references-by-model) for H3 change pictures and dedicated Blender cuboid motion clips on premium routes. For staged action, use [measured articulated proxies](../storyboard/references/action-direction.md#motion-references-and-playback). Check the sequence across the sampled stills. Preserve height, movement timing and the camera path. Omit facial details and textures during blocking.
 
 Start as soon as a storyboard scene has its directed shots, including on a storyboard-only request. Follow [sheet staging](../storyboard/references/sheet-staging.md) for the tool inputs.
 

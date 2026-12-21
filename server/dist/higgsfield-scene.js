@@ -2,7 +2,7 @@
 import { createRequire } from 'node:module';
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
-import { compileSceneTimeline, sceneCoverage, sceneTimelineWords } from './scene-video.js';
+import { cuboidDirection, compileSceneTimeline, sceneCoverage, sceneTimelineWords } from './scene-video.js';
 import { assertSceneDialogue, resolveScenePrompt, scenePromptTemplate } from './scene-prompt.js';
 import { nonEnglishOutsideQuotes } from './prompt-language.js';
 import { microCameraWording } from './scene-prompt-profile.js';
@@ -127,7 +127,7 @@ export function composeHiggsfieldScene(episode, board, cards, direction, options
         const label = labelFor('video_references', realpathSync(path.resolve(episode, 'storyboard', file)));
         name('motion' + (i + 1) + '.motion', label);
         name('motion' + (i + 1) + '.video', label);
-        descriptions.add(label + ' guides motion.');
+        descriptions.add(file.endsWith('-cuboid.mp4') ? cuboidDirection(label) : label + ' guides motion.');
     }
     const cast = board.SB_DOC?.characters;
     const actors = Array.isArray(cast) ? cast : Object.entries(cast ?? {}).map(([id, actor]) => ({ ...actor, id }));

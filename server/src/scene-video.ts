@@ -24,6 +24,12 @@ import { wanModelSpec } from './wan-video.js';
 import { klingModelSpec } from './kling-video.js';
 import { currentSceneVoice } from './video-voice.js';
 
+export function cuboidDirection(label:string) {
+  return 'Use ' + label + ' only for trajectories, contact timing, weight transfer and camera movement. ' +
+    'Use the production images for appearance and setting from the first frame through the last. ' +
+    'Never show blocks, mannequins or a change of visual style. Keep the scripted dialogue.';
+}
+
 const load = createRequire(import.meta.url);
 type Timeline = z.infer<typeof shotTimelineSchema>;
 type Pin = NonNullable<Timeline['images']>[number];
@@ -211,8 +217,10 @@ export function compileSceneTimeline(raw: Record<string, unknown>[], scene: Part
     (image.role !== 'start' || openingFrames?.mode !== 'reference' || openingFrames.storyboardKeyframes?.length ||
       members[0]?.timeline?.images?.some(pin => pin.role === 'start')));
   if (options.orderedGuides && !usesEndpoints) {
+    const cuboid = scene.motionReferencePaths?.some(file => file.endsWith('-cuboid.mp4'));
     const candidates = members.flatMap((member,index) => (member.visual?.guideFrames ?? []).flatMap((frame,order) => {
-      if (!frame.path || ((scene.actionKind || (board?.STORY as {actionPolicyVersion?:number})?.actionPolicyVersion) &&
+      if (!frame.path || (cuboid && !frame.required && !frame.cameraAnchor) || (!cuboid &&
+          (scene.actionKind || (board?.STORY as {actionPolicyVersion?:number})?.actionPolicyVersion) &&
           !frame.triggers.includes('opening'))) return [];
       const file = path.resolve(episode,'storyboard',frame.path);
       return statSync(file,{throwIfNoEntry:false})?.isFile() ? [{member,index,order,frame,relativePath:frame.path,file:realpathSync(file)}] : [];

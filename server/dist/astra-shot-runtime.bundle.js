@@ -60606,6 +60606,7 @@ var storyCardSchema = external_exports.object({
   boundaryBefore: boundaryBeforeSchema.optional(),
   pictureBeat: nonEmpty2.nullable().optional().describe("Legacy single picture key. For version 2 use moments[].beatKey on the shot that covers the run."),
   guideFrames: guideFramesSchema.optional(),
+  motionReferencePaths: sceneVideoDirectionSchema.shape.motionReferencePaths.nullable().describe("Shot motion files relative to storyboard. For premium action use motion/<shot>-cuboid.mp4. Pass null to clear."),
   actionGuides: actionGuidesSchema.nullable().optional().describe("Ordered production stills for one continuous gateway H3 shot (matching guideFrames[].id, momentIds[0], guide-N or path, starting with the opening). Pass null to restore the default picture selection."),
   openingSound: openingSoundSchema.optional(),
   id: shotIdSchema.optional().describe("Revise this shot; without it a new shot is added at the end of its scene"),

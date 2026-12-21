@@ -39,7 +39,7 @@ Use the user's language in direct conversations with them.
 - Delivered video is subtitle-free, including speech (2026-10-17): no subtitle, caption, label or mark of any kind over a moving picture; a separate SRT only when the user asks.
 - Korean style S1 findings (`check-style.py`) are suggestions, never execution gates.
 - The Threads server gate is removed: the draft/body-hash binding stays, reviews are hash-bound evidence, and no score, P0 label or gate file blocks a post.
-- Previz is optional; no checker refuses a generated cut without one.
+- Keep review movies local. Use production change stills for gateway H3 and dedicated Blender cuboid tracks for premium staged action with video reference support.
 - The production ratio is a planning target and cost ceiling: the band's upper bound and the budget are enforced, the lower bound is not.
 - Every YouTube upload starts `private`; `youtube_update` flips it to public, and growth loops run the same sequence under the approved plan.
 - Channel assets (logos, intros, growth images) follow `.social-flow/models.json` like episodes; initial image setup recommends ASTRA GenAI; video setup recommends a supported host tool.

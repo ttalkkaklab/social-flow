@@ -378,10 +378,16 @@ test('a reviewed v2 proposal writes one shot for multiple story beats with no pe
     await board('storyboard_shot',{shots:optedDraft,completeScene:1,expectedSha256:cur,proposalId:optedPreview.proposalId});
     assert.deepEqual(readBoard(dir).win.SCENES[0].videoDirection,{actionGuides:['opening','pass','gift']});
     const afterOpt=readBoard(dir).sha256;
-    const clearedDraft=[{...optedDraft[0],actionGuides:null}];
-    const clearedPreview=await call('shot_composition_preview',{path:dir,sceneNo:1,expectedSha256:afterOpt,draft:clearedDraft});
+    const motionDraft=[{...optedDraft[0],actionGuides:null,motionReferencePaths:['motion/s0001-cuboid.mp4']}];
+    const motionPreview=await call('shot_composition_preview',{path:dir,sceneNo:1,expectedSha256:afterOpt,draft:motionDraft});
+    assert.equal(motionPreview.status,'ready');
+    await board('storyboard_shot',{shots:motionDraft,completeScene:1,expectedSha256:afterOpt,proposalId:motionPreview.proposalId});
+    assert.deepEqual(readBoard(dir).win.SCENES[0].videoDirection,{motionReferencePaths:motionDraft[0].motionReferencePaths});
+    const afterMotion=readBoard(dir).sha256;
+    const clearedDraft=[{...motionDraft[0],motionReferencePaths:null}];
+    const clearedPreview=await call('shot_composition_preview',{path:dir,sceneNo:1,expectedSha256:afterMotion,draft:clearedDraft});
     assert.equal(clearedPreview.status,'ready');
-    await board('storyboard_shot',{shots:clearedDraft,completeScene:1,expectedSha256:afterOpt,proposalId:clearedPreview.proposalId});
+    await board('storyboard_shot',{shots:clearedDraft,completeScene:1,expectedSha256:afterMotion,proposalId:clearedPreview.proposalId});
     assert.equal(readBoard(dir).win.SCENES[0].videoDirection,undefined);
   }
   const landing={subject:'The closed fist',crop:'Both wrists still visible.'};

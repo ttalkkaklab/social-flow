@@ -154158,7 +154158,7 @@ function prepareVideoImages(tool2, input2, shot2, episode, members, briefPanels 
       const label = (i2) => referenceLabel(tool2, "image", i2, args.model);
       const guidance = [
         ...sent.map((ref, i2) => `${label(i2 + 1)} (${ref.scope === "shot_guide" ? ref.role : ref.id + ", " + ref.role}): ${referenceDescription(ref)}`),
-        ...start ? [`${label(sent.length + 1)} (start, opening picture): the characters, place and props as the shot begins; open on this composition.`] : []
+        ...start ? [`${tool2 === "kling_reference" ? "Pinned first frame" : label(sent.length + 1)} (start, opening picture): the characters, place and props as the shot begins; open on this composition.`] : []
       ].join("\n");
       args.prompt = String(args.prompt ?? "") + "\nImage reference roles:\n" + guidance;
     }
@@ -154732,6 +154732,9 @@ function continuityRecord(strategy, speakers, warnings, basis) {
 }
 
 // src/scene-video.ts
+function cuboidDirection(label) {
+  return "Use " + label + " only for trajectories, contact timing, weight transfer and camera movement. Use the production images for appearance and setting from the first frame through the last. Never show blocks, mannequins or a change of visual style. Keep the scripted dialogue.";
+}
 var load13 = createRequire23(import.meta.url);
 var temporal = (image2) => ["start", "keyframe", "end"].includes(image2.role) && !image2.reference;
 function projectedReferences(images, firstShotId) {
@@ -154892,8 +154895,9 @@ function compileSceneTimeline(raw, scene, episode, board, coverage2 = sceneCover
   const openingFrames = members[0]?.visual?.frames;
   const usesEndpoints = options.referenceOnlyGuides && images.some((image2) => temporal(image2) && (image2.role !== "start" || openingFrames?.mode !== "reference" || openingFrames.storyboardKeyframes?.length || members[0]?.timeline?.images?.some((pin) => pin.role === "start")));
   if (options.orderedGuides && !usesEndpoints) {
+    const cuboid = scene.motionReferencePaths?.some((file3) => file3.endsWith("-cuboid.mp4"));
     const candidates = members.flatMap((member, index2) => (member.visual?.guideFrames ?? []).flatMap((frame2, order) => {
-      if (!frame2.path || (scene.actionKind || board?.STORY?.actionPolicyVersion) && !frame2.triggers.includes("opening")) return [];
+      if (!frame2.path || cuboid && !frame2.required && !frame2.cameraAnchor || !cuboid && (scene.actionKind || board?.STORY?.actionPolicyVersion) && !frame2.triggers.includes("opening")) return [];
       const file3 = path27.resolve(episode, "storyboard", frame2.path);
       return statSync28(file3, { throwIfNoEntry: false })?.isFile() ? [{ member, index: index2, order, frame: frame2, relativePath: frame2.path, file: realpathSync14(file3) }] : [];
     }));
@@ -157849,7 +157853,7 @@ function composeHiggsfieldScene(episode, board, cards, direction2, options) {
     const label = labelFor("video_references", realpathSync17(path34.resolve(episode, "storyboard", file3)));
     name2("motion" + (i2 + 1) + ".motion", label);
     name2("motion" + (i2 + 1) + ".video", label);
-    descriptions2.add(label + " guides motion.");
+    descriptions2.add(file3.endsWith("-cuboid.mp4") ? cuboidDirection(label) : label + " guides motion.");
   }
   const cast = board.SB_DOC?.characters;
   const actors = Array.isArray(cast) ? cast : Object.entries(cast ?? {}).map(([id6, actor3]) => ({ ...actor3, id: id6 }));
@@ -158785,7 +158789,7 @@ function technique(engine2, model3, op) {
     case "google-flow":
       return image2 ? "Check the reviewed Start and optional end. Visible cast needs registration and Ingredients." : "Register visible cast first. Verify character chips and the unpinned composition guide. Keep samples local.";
     case "astra-genai":
-      return model3 === "minimax-h3" ? "State speed and distance separately. Land on a visible reaction against a fixed mark. Count compositions within nine untimed pictures. Check named voice and picture bindings and any grouped join." : model3?.endsWith("dev") ? "Bridge the opening and landing through the torso. Dev cannot take MSR identity slots." : "Trace one path in present tense. Keep the opening separate from identity and pair each supporting MSR voice with its subject.";
+      return model3 === "minimax-h3" ? "Use ordered production stills at changes of state and contact. State speed and distance separately. Land on a visible reaction against a fixed mark. Count compositions within nine untimed pictures. Check named voice and picture bindings and any grouped join." : model3?.endsWith("dev") ? "Bridge the opening and landing through the torso. Dev cannot take MSR identity slots." : "Trace one path in present tense. Keep the opening separate from identity and pair each supporting MSR voice with its subject.";
     case "minimax":
       return (image2 ? "Move from the first frame toward the optional last without repeating preparation." : "Assign each reference a role. Opening comes last and is unpinned.") + (model3?.endsWith("Lite") ? " Verify a concrete reference ratio." : model3?.endsWith("Max") ? " Budget a minimum of five seconds." : " Check native resolution and lead time.");
     case "mlx":
@@ -159408,7 +159412,8 @@ function recordScenePrompt(plan2) {
   const actionCutVersion = h3Scene && plan2.authoredPrompt === void 0 && plan2.actionReferenceCoverage?.exchanges?.length ? ".action-cut-v1" : "";
   const cameraBound = plan2.requiredPictures?.some((row2) => row2.role.startsWith("camera-"));
   const framingVersion = h3Scene ? cameraBound ? ".h3-framing-v3" : ".h3-framing-v2" : "";
-  const revision2 = plan2.contextRevision + promptVersion + (h3Scene ? plan2.h3BackgroundMusic ? ".h3-music-on-v5" : ".h3-music-off-v5" : "") + ".camera-path-v1.reference-roles-v1.cast-v1" + actionCutVersion + framingVersion;
+  const guideVersion = h3Scene && plan2.requiredPictures?.some((row2) => row2.role.startsWith("guide-")) ? ".change-stills-v1" : "";
+  const revision2 = plan2.contextRevision + guideVersion + promptVersion + (h3Scene ? plan2.h3BackgroundMusic ? ".h3-music-on-v5" : ".h3-music-off-v5" : "") + ".camera-path-v1.reference-roles-v1.cast-v1" + actionCutVersion + framingVersion;
   const file3 = path36.join(plan2.episode, ".work/video-routing/scene-prompts", takeKey(plan2.sceneNo, plan2.part), revision2);
   const digest9 = hash4(plan2.args.prompt);
   fs21.mkdirSync(path36.dirname(file3), { recursive: true });
@@ -159763,6 +159768,32 @@ function assertSpeechRenderCapacity(tool2, model3, scene, cards, route2, generat
     limit: voiceReferenceLimit(tool2, model3)
   });
 }
+function applyActionReferences(context3, saved, sceneNo) {
+  const direction2 = context3.sceneDirection;
+  if (!direction2 || direction2.sourceVideoPath || direction2.continuation || direction2.actionGuides || !shotComposition().composed(saved) || context3.shotIds?.length !== 1) return;
+  const card = saved.SCENES?.find((c) => c.id === context3.shotIds?.[0]);
+  const owner = saved.STRUCTURE?.scenes.find((s2) => s2.no === sceneNo);
+  if (!card || !owner || card.videoDirection?.actionGuides) return;
+  const changes = new Set(shotComposition().phases(owner, card).filter((p) => p.phase === "change").map((p) => p.momentId));
+  const { engine: engine2, model: model3 } = context3.selection;
+  if (engine2 === "astra-genai" && model3 === "minimax-h3") {
+    if (saved.STORY.actionPolicyVersion !== 1) return;
+    if (!changes.size && !card.moments?.some((m2) => m2.pictureNeed === "required" && m2.referenceUse !== "pose")) return;
+    const guides = (card.visual?.guideFrames ?? []).filter((g) => !("derived" in g && g.derived && g.cameraAnchor === "end"));
+    const actionGuides = guides.flatMap((g, i2) => {
+      const use = g.triggers.includes("opening") || g.cameraAnchor || g.momentIds?.some((id6) => changes.has(id6) || card.moments?.some((m2) => m2.id === id6 && m2.pictureNeed === "required" && m2.referenceUse !== "pose"));
+      if (!use) return [];
+      const slot2 = "guide-" + (i2 + 1);
+      const collision = guides.some((other, j) => j !== i2 && (other.id === slot2 || other.momentIds?.includes(slot2) || other.path === slot2));
+      const file3 = i2 === 0 ? card.referenceImage ?? g.path : g.path;
+      return [collision && file3 ? file3 : slot2];
+    });
+    if (actionGuides.length > 1) context3.sceneDirection = { ...direction2, actionGuides };
+    return;
+  }
+  if (!changes.size || model3 === "kling-4.5-preview" || !["higgsfield", "wan", "seedance", "muse", "kling"].includes(engine2) || direction2.motionReferencePaths?.length) return;
+  throw new Error("cuboid_motion_required: render the approved Blender cuboid track for " + card.id + " and attach motion/" + card.id + "-cuboid.mp4 in storyboard_shot shots[].motionReferencePaths before planning.");
+}
 function resolvePlanContext(input2, proposal) {
   assertNoPostLipSync(input2);
   if (["shots", "shotIds", "prompts"].some((key) => Object.hasOwn(input2.args, key)))
@@ -159771,6 +159802,7 @@ function resolvePlanContext(input2, proposal) {
   if (!proposal) requirePromptHandoff(input2.episode);
   const context3 = routingContext(input2.episode, void 0, input2.sceneNo, false, input2.part, !proposal, proposal);
   const saved = context3.storedBoard;
+  applyActionReferences(context3, saved, input2.sceneNo);
   const guided2 = saved.SCENES?.some((card) => context3.shotIds?.includes(card.id) && card.videoDirection?.actionGuides);
   if ((guided2 || context3.sceneDirection?.actionGuides) && (!shotComposition().composed(saved) || context3.shotIds?.length !== 1 || context3.selection.engine !== "astra-genai" || context3.selection.model !== "minimax-h3" || !context3.sceneDirection?.actionGuides))
     throw new Error("action_guides_scope: select one continuous gateway H3 shot or clear actionGuides before changing routes.");
@@ -160250,7 +160282,8 @@ function verifyMomentPictures(context3, board, sceneNo) {
   const isPrevizStill = reviewStills(board, dir);
   for (const source3 of shots) {
     const own = members.has(source3.id);
-    const explicit = own && source3.videoDirection?.actionGuides ? shotComposition().resolveActionGuides(source3, source3.videoDirection.actionGuides) : null;
+    const selectedGuides = source3.videoDirection?.actionGuides ?? (members.size === 1 ? context3.sceneDirection?.actionGuides : void 0);
+    const explicit = own && selectedGuides ? shotComposition().resolveActionGuides(source3, selectedGuides) : null;
     for (const [rowIndex, row2] of (source3.visual?.guideFrames ?? []).entries()) {
       const id6 = row2.momentIds?.[0];
       const moment = source3.moments?.find((m2) => m2.id === id6);
@@ -160261,14 +160294,15 @@ function verifyMomentPictures(context3, board, sceneNo) {
       const image2 = moment?.pictureNeed === "opening" ? source3.referenceImage : row2.path;
       const file3 = image2 && path36.resolve(dir, image2);
       const label = source3.id + "/" + (id6 ?? row2.id ?? row2.cameraAnchor ?? "guide-" + (rowIndex + 1));
-      if (selected && file3 && isPrevizStill(file3))
+      const submittedGuide = selected || own && (row2.required || row2.cameraAnchor || row2.triggers.includes("opening")) && context3.sceneDirection?.motionReferencePaths?.some((p) => p.endsWith("-cuboid.mp4"));
+      if (submittedGuide && file3 && isPrevizStill(file3))
         throw new Error("previz_local_only: " + label + " uses a Blender previz or proxy still; supply an approved production image.");
       if (!file3 || !fs21.existsSync(file3)) {
         if (own && (row2.required || row2.cameraAnchor || selected)) throw new Error("moment_image_missing: draw " + label + " before planning this shot");
         continue;
       }
       const digest9 = readImageMetadata(file3).sha256;
-      if (selected && isPrevizStill(file3, digest9))
+      if (submittedGuide && isPrevizStill(file3, digest9))
         throw new Error("previz_local_only: " + label + " uses a Blender previz or proxy still; supply an approved production image.");
       const pixels2 = decoded.get(digest9) ?? imagePixelHash(file3);
       decoded.set(digest9, pixels2);
@@ -160376,6 +160410,8 @@ function requiredPictureInputs(plan2, context3) {
             throw new Error("moment_image_unbound: this camera or composition needs its own submitted picture on " + shotId);
           return [];
         }
+        if (context3.sceneDirection?.motionReferencePaths?.some((file3) => file3.endsWith("-cuboid.mp4")))
+          return guide.required || guide.cameraAnchor ? [{ role: "guide-" + (i2 + 1), path: guide.path }] : [];
         if (board.STORY?.actionPolicyVersion || owner?.videoDirection?.actionKind) return [];
         if (structured && guide.cameraAnchor) return [{ role: "camera-" + guide.cameraAnchor + "-" + (i2 + 1), path: guide.path, derived }];
         return requireOpenings && guide.required ? [{ role: "guide-" + (i2 + 1), path: guide.path }] : [];
@@ -161655,7 +161691,9 @@ function buildVideoPlan(input2, { context: context3, tool: tool2, sceneTool }, p
   const numbered = numberedImages(voice.args, imageBindings, voice.voiceContinuity?.speakers, cast, context3.episode, String(context3.sceneMembers?.[0]?.id ?? shot2.id ?? ""));
   const promptSlots = scenePromptSlots(promptProfile.referenceLabels, numbered, voice.voiceContinuity?.speakers, mediaSlots);
   const motionLabels = motionReferences?.map((_, i2) => formatReferenceLabel(promptProfile.referenceLabels, "video", wanVideoOffset + i2 + 1));
-  const motionDirection = motionLabels?.length ? "Use " + motionLabels.join(", ") + " for camera movement and motion timing. Keep the cast, setting and dialogue from the storyboard." : "";
+  const cuboidLabels = motionLabels?.filter((_, i2) => motionReferences?.[i2].path.endsWith("-cuboid.mp4")) ?? [];
+  const otherLabels = motionLabels?.filter((label) => !cuboidLabels.includes(label)) ?? [];
+  const motionDirection = [...cuboidLabels.map(cuboidDirection), ...otherLabels.length ? ["Use " + otherLabels.join(", ") + " for camera movement and motion timing. Keep the cast, setting and dialogue from the storyboard."] : []].join("\n");
   const cueCards = context3.sceneMembers ?? [context3.shot];
   if (typeof voice.args.prompt === "string" && cueCards.some((card) => card.openingSound))
     voice = { ...voice, args: { ...voice.args, prompt: withOpeningSoundCues(voice.args.prompt, cueCards) } };
@@ -166908,6 +166946,7 @@ var storyCardSchema = external_exports.object({
   boundaryBefore: boundaryBeforeSchema.optional(),
   pictureBeat: nonEmpty2.nullable().optional().describe("Legacy single picture key. For version 2 use moments[].beatKey on the shot that covers the run."),
   guideFrames: guideFramesSchema.optional(),
+  motionReferencePaths: sceneVideoDirectionSchema.shape.motionReferencePaths.nullable().describe("Shot motion files relative to storyboard. For premium action use motion/<shot>-cuboid.mp4. Pass null to clear."),
   actionGuides: actionGuidesSchema.nullable().optional().describe("Ordered production stills for one continuous gateway H3 shot (matching guideFrames[].id, momentIds[0], guide-N or path, starting with the opening). Pass null to restore the default picture selection."),
   openingSound: openingSoundSchema.optional(),
   id: shotIdSchema.optional().describe("Revise this shot; without it a new shot is added at the end of its scene"),
@@ -167001,11 +167040,14 @@ function checkPreservedAction(win, input2) {
     }
   }
 }
-function shotActionGuidesPatch(old, actionGuides) {
-  if (actionGuides === void 0) return {};
+function shotActionGuidesPatch(old, actionGuides, motionReferencePaths) {
+  if (actionGuides === void 0 && motionReferencePaths === void 0) return {};
   const next = { ...old?.videoDirection };
   if (actionGuides === null) delete next.actionGuides;
-  else next.actionGuides = [...actionGuides];
+  else if (actionGuides) next.actionGuides = [...actionGuides];
+  if (motionReferencePaths === null) delete next.motionReferencePaths;
+  else if (motionReferencePaths) next.motionReferencePaths = [...motionReferencePaths];
+  if (next.actionGuides && next.motionReferencePaths) throw new Error("action_guides_scope: clear the previous shot reference selection before switching routes.");
   return { videoDirection: Object.keys(next).length ? next : void 0 };
 }
 function previewShotComposition(input2) {
@@ -167013,7 +167055,7 @@ function previewShotComposition(input2) {
   if (sha2565 !== input2.expectedSha256) throw new Error("head_moved: reread storyboard");
   if (input2.preserveAction !== true && input2.actionRehearsal) throw new Error("Use preserveAction with actionRehearsal");
   if (input2.preserveAction) checkPreservedAction(win, input2);
-  const draft = input2.draft?.map(({ guideFrames, actionGuides, cameraWork, size: size2, feel, info, why, landing, ...entry3 }) => {
+  const draft = input2.draft?.map(({ guideFrames, actionGuides, motionReferencePaths, cameraWork, size: size2, feel, info, why, landing, ...entry3 }) => {
     const key = entry3.moments?.[0]?.beatKey;
     const old = win.SCENES?.find((c) => entry3.id ? c.id === entry3.id : c.scene === entry3.scene && !!key && shotComposition().keys(c).includes(key));
     if (entry3.scene !== input2.sceneNo || entry3.id && old?.scene !== entry3.scene)
@@ -167023,7 +167065,7 @@ function previewShotComposition(input2) {
       ...old,
       ...entry3,
       ...shotDirectionPatch(old, { cameraWork, size: size2, feel, info, why, landing }, entry3.moments, guideFrames),
-      ...shotActionGuidesPatch(old, actionGuides),
+      ...shotActionGuidesPatch(old, actionGuides, motionReferencePaths),
       ...guideFrames ? { visual: { ...old?.visual, guideFrames } } : {}
     };
     if (card.videoDirection === void 0) delete card.videoDirection;
@@ -167363,8 +167405,8 @@ function writeStoryShots(args) {
     return picture2 ? { guideFrames: [{ triggers: ["opening"], picture: picture2 }] } : void 0;
   };
   const origin = /* @__PURE__ */ new Map();
-  for (const { id: id6, pictureBeat, guideFrames, actionGuides, transitionCue, cameraWork, size: size2, feel, info, why, landing, ...entry3 } of args.shots) {
-    if (!composed && (cameraWork || entry3.moments || entry3.boundaryBefore || actionGuides !== void 0))
+  for (const { id: id6, pictureBeat, guideFrames, actionGuides, motionReferencePaths, transitionCue, cameraWork, size: size2, feel, info, why, landing, ...entry3 } of args.shots) {
+    if (!composed && (cameraWork || entry3.moments || entry3.boundaryBefore || motionReferencePaths !== void 0 || actionGuides !== void 0))
       throw new Error("shot_video_version: select shotVideoVersion 2 before writing camera runs with moments.");
     if (composed && pictureBeat) throw new Error("moment_invalid: use moments on a continuous shot.");
     const owner = st.scenes.find((scene) => scene.no === entry3.scene);
@@ -167385,7 +167427,7 @@ function writeStoryShots(args) {
     if (id6 || index2 >= 0) {
       if (index2 < 0) throw new Error(`story_shot: no shot with id ${id6} on this board`);
       const [old] = shots.splice(index2, 1), revised = { ...old, ...story };
-      Object.assign(revised, shotDirectionPatch(old, { cameraWork, size: size2, feel, info, why, landing }, entry3.moments, guideFrames), shotActionGuidesPatch(old, actionGuides));
+      Object.assign(revised, shotDirectionPatch(old, { cameraWork, size: size2, feel, info, why, landing }, entry3.moments, guideFrames), shotActionGuidesPatch(old, actionGuides, motionReferencePaths));
       if (revised.videoDirection === void 0) delete revised.videoDirection;
       if (story.duration === null) delete revised.duration;
       if (guideFrames) revised.visual = { ...old.visual, guideFrames };
@@ -167401,7 +167443,7 @@ function writeStoryShots(args) {
       continue;
     }
     const visual = guideFrames ? { guideFrames } : plannedOpening(owner, pictureBeat);
-    const created = { type: "points", ...story, ...shotDirectionPatch(void 0, { cameraWork, size: size2, feel, info, why, landing }, entry3.moments, guideFrames), ...shotActionGuidesPatch(void 0, actionGuides), ...pictureBeat ? { pictureBeat } : {}, ...visual ? { visual } : {} };
+    const created = { type: "points", ...story, ...shotDirectionPatch(void 0, { cameraWork, size: size2, feel, info, why, landing }, entry3.moments, guideFrames), ...shotActionGuidesPatch(void 0, actionGuides, motionReferencePaths), ...pictureBeat ? { pictureBeat } : {}, ...visual ? { visual } : {} };
     if (created.videoDirection === void 0) delete created.videoDirection;
     shots.splice(endOf(story.scene), 0, withMomentGuides(created));
   }
@@ -188622,6 +188664,7 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
           moments: zodToJsonSchema(momentsSchema, { $refStrategy: "none" }),
           boundaryBefore: zodToJsonSchema(boundaryBeforeSchema, { $refStrategy: "none" }),
           guideFrames: zodToJsonSchema(guideFramesSchema, { $refStrategy: "none" }),
+          motionReferencePaths: { type: ["array", "null"], items: { type: "string", minLength: 1 }, minItems: 1, maxItems: 10, description: "Shot motion files relative to storyboard. Use motion/<shot>-cuboid.mp4 for premium action. Pass null to clear." },
           actionGuides: zodToJsonSchema(actionGuidesSchema.nullable(), { $refStrategy: "none" }),
           pictureBeat: { type: ["string", "null"], description: "Legacy picture beat. On version 2 put beatKey on each moment instead." },
           id: { type: "string", pattern: "^s\\d{4,}$", description: "Stable shot id to revise; omit to add a shot" },

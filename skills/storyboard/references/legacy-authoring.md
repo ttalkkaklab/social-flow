@@ -1032,7 +1032,7 @@ Two generated forms count against the slot cap together:
   (Seedance 4–15s on the 2.0 grades and 4–30s on 2.5) · points only · no
   per-line illustrations. Write the subject motion and sound as shot attributes.
   Use the Blender PNG for the image, then the finished picture for I2V.
-  Render preview movies only when the user explicitly requests local playback. Never send a preview movie to a video model.
+  Keep review movies local. Follow [action references by model](action-direction.md#action-references-by-model) for H3 change pictures and dedicated Blender cuboid motion clips on premium routes.
 **Backgrounds that become video sources** (scenes with b-roll attached, motion-background
 scenes) have to be photorealistic people planned onto `gpt_image_text2img` (high), not the
 local engine — blurry or peopleless, and those 8 seconds look like a still frame. The two
