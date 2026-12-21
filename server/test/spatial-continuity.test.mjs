@@ -346,3 +346,16 @@ test('check seated scale, the lens height relative to eyes and both planes of a 
   c.target=[0,0,2.18];
   assert.ok(f.plan().issues.includes('spatial_eye_height eye host'));
 });
+
+test('vertical travel compares heads with fixed landmarks without treating a cropped rim as a centre',()=>{
+  const actor=(y)=>({id:'guest',kind:'actor',x:.32,y,visible:true});
+  const lamp=(y)=>({id:'lamp',kind:'landmark',x:.15,y,visible:true});
+  const frame=(phase,a,b)=>({phase,camera:front,points:[lamp(b),actor(a)]});
+  const plan={issues:[],frames:[frame('start',.27,.09),frame('end',.24,.13)]};
+  const seen=structuredClone(plan.frames);
+  assert.deepEqual(spatial.compare(plan,seen),[]);
+  seen[1].points[1].y=.33;
+  assert.ok(spatial.compare(plan,seen).includes('spatial_unverified vertical_travel end guest lamp'));
+  seen[1].points[0].partial=true;
+  assert.ok(!spatial.compare(plan,seen).some(f=>f.includes('vertical_travel')));
+});

@@ -30,7 +30,7 @@ p{margin:0;font-size:14px}#log{max-height:290px;overflow:auto}#log button{margin
 <article><div>
 <div id="stage"><p id="empty">Open a composition_check result and the original images. Each still must match the recorded SHA-256.</p><canvas id="view" hidden></canvas></div>
 <footer><button id="compare" disabled>Lock and reveal plan</button><button id="clear" disabled>Remove selected mark</button>
-<button id="save" disabled>Save observations</button></footer>
+<button id="save" disabled>Save observations</button><button id="metrics" disabled>Save measurements</button></footer>
 <p id="message" role="status"></p></div>
 <aside><p>Select or type a subject ID. Click its head, hinge or landmark on the original. Mark only what you can see.</p>
 <label>Subject ID<input id="name" list="names" autocomplete="off"><datalist id="names"></datalist></label>
@@ -118,6 +118,7 @@ function draw(){
   el('compare').disabled=!image || row.locked;
   el('clear').disabled=row.locked || !row.marks.has(el('name').value.trim());
   el('save').disabled=!rows.some(r=>r.locked);
+  el('metrics').disabled=el('save').disabled;
   el('status').textContent=rows.filter(r=>r.locked).length+' / '+rows.length+' locked';
   el('log').replaceChildren();
   el('report').textContent='';
@@ -130,12 +131,16 @@ function draw(){
   }
   canvas.width=image.width;canvas.height=image.height;
   ctx.drawImage(image,0,0);
-  const contrast=[];
+  const contrast=[],samples=[];
   if(row.locked)for(const p of row.marks.values()){
     const x=Math.round(p.x*image.width)-20,y=Math.round(p.y*image.height)-20;
     if(x<0 || y<0 || x+41>image.width || y+41>image.height)continue;
-    contrast.push(p.id+'   '+edgeContrast(ctx.getImageData(x,y,41,41).data,41,41));
+    const rms=edgeContrast(ctx.getImageData(x,y,41,41).data,41,41);
+    contrast.push(p.id+'   '+rms);
+    samples.push({id:p.id,left:x,top:y,size:41,rms:Number(rms)});
   }
+  if(row.locked)row.measurements={shotId:row.shotId,basis:row.basis,sha256:row.hash,
+    phase:row.frame.phase,guideFrame:row.frame.guideFrame,width:image.width,height:image.height,samples};
   const radius=Math.max(image.width,image.height)/120;
   function dot(p,color,r){
     ctx.beginPath();ctx.arc(p.x*image.width,p.y*image.height,r,0,Math.PI*2);
@@ -213,11 +218,13 @@ el('clear').onclick=()=>{current.marks.delete(el('name').value.trim());selectPoi
 el('prev').onclick=()=>show(index-1);
 el('next').onclick=()=>show(index+1);
 el('cut').onchange=()=>show(el('cut').selectedIndex);
-el('save').onclick=()=>{
+function download(data,name){
   const link=document.createElement('a');
-  link.href=URL.createObjectURL(new Blob([JSON.stringify(observations(),null,2)],{type:'application/json'}));
-  link.download='observations.json';link.click();
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+  link.download=name;link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),1000);
-};
+}
+el('save').onclick=()=>download(observations(),'observations.json');
+el('metrics').onclick=()=>download(rows.filter(r=>r.locked).map(r=>r.measurements),'measurements.json');
 </script>
 </html>

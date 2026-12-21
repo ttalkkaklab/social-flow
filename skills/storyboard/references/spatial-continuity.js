@@ -443,6 +443,20 @@ function compare(plan,observations) {
       const pairs=frame.points.filter(p=>p.kind==='actor' && p.visible).map(p=>[p,
         start.points.find(a=>a.id===p.id && a.visible),seen.points.find(a=>a.id===p.id && !a.partial),
         opening.points.find(a=>a.id===p.id && !a.partial)]).filter(row=>row.every(Boolean));
+      // Compare each complete head with fixed set points. A nod or lean
+      // can explain a mismatch, so ask for a movement read, not a new seat.
+      for (const p of frame.points.filter(p=>p.kind==='landmark' && p.visible && !p.edge)) {
+        const marks=[p,start.points.find(a=>a.id===p.id && a.visible && !a.edge),
+          seen.points.find(a=>a.id===p.id && !a.partial),opening.points.find(a=>a.id===p.id && !a.partial)];
+        if (!marks.every(Boolean)) continue;
+        for (const pair of pairs) {
+          const [last,first,actual,initial]=pair.map((head,k)=>head.y-marks[k].y);
+          const travel=last-first, measured=actual-initial;
+          if (Math.abs(travel)>.02 && Math.abs(travel-measured)>.035 &&
+            (measured*travel<0 || Math.abs(measured)<.4*Math.abs(travel)))
+            problems.push('spatial_unverified vertical_travel '+label+' '+pair[0].id+' '+p.id);
+        }
+      }
       for (let i=0;i<pairs.length;i++) for (const other of pairs.slice(i+1)) {
         const [last,first,actual,initial]=pairs[i].map((p,k)=>p.x-other[k].x);
         if (Math.abs(first)<.15 || Math.abs(last)<.12 || Math.abs(last-first)<.04 || last*first<=0) continue;

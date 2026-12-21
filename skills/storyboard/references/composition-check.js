@@ -269,18 +269,23 @@ function prepare(win, dir, options = {}) {
       frame.phase==='end' && shot.guides.some(g=>g.landing) || frame.guideFrame || frame.matchedGuide);
     const stillFindings = anchored?.length && observation?.basis===basis
       ? spatial.compare({...shot.spatial,frames:anchored},observation.frames) : [];
+    const hiddenInterval=f=>/^prop_(?:path_unverified|height_unknown) /.test(f) ||
+      f.startsWith('spatial_unverified vertical_travel ');
+    const motionChecks=[...joinChecks,...result].filter(hiddenInterval);
+    const motionContinuity=result.some(f=>f.startsWith('spatial_motion_missing ') || f.startsWith('spatial_pair_scale '))
+      ? 'conflict' : 'unverified';
     const continuityDecision = decision.pictureReview==='conflict' || decision.spatialReview==='conflict' ||
       findings.some(f=>['different_production_opening','reverse_same_background_panel'].includes(f))
       ? 'conflict' : !joinChecks.length && decision.pictureReview==='consistent' && decision.spatialReview==='consistent'
         ? 'consistent' : 'unverified';
     const stillContinuity = continuityDecision==='conflict' ? 'conflict' :
-      !joinChecks.length && decision.pictureReview==='consistent' && anchored?.length &&
-      observation?.basis===basis && !stillFindings.length ? 'consistent' : 'unverified';
+      joinChecks.every(hiddenInterval) && decision.pictureReview==='consistent' && anchored?.length &&
+      observation?.basis===basis && stillFindings.every(hiddenInterval) ? 'consistent' : 'unverified';
     const detailCoverage=pictureChecks.length>0 && pictureChecks.every(c=>currentRead(c) && c.details);
     const selection=stillContinuity==='conflict' ? 'blocked' :
       stillContinuity==='consistent' && detailCoverage ? 'reviewed' : 'unverified';
     shots.push({...shot, incoming, reverseFromOpening, findings, basis,pictureChecks,...decision,continuityDecision,stillContinuity,joinChecks,gripSources,
-      selection,detailCoverage,
+      selection,detailCoverage,motionChecks,motionContinuity,
       review: unavailable ? 'unverified' : !prior ? 'not_reviewed' :
         prior.basis === basis ? 'evidence_current' : 'stale'});
   }
