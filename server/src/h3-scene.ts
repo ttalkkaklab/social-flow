@@ -180,16 +180,19 @@ export function assertUnscoredPrompt(prompt: string, lines: string[], reservedSo
 }
 
 /** The deployed audio encoder accepts 32 kHz. Retain the selected source and hash it with the plan. */
-function h3VoiceSample(root: string, source: {path: string; sha256: string}) {
-  const rate = execFileSync('ffprobe', ['-v','error','-select_streams','a:0','-show_entries','stream=sample_rate','-of','csv=p=0','file:' + source.path], {encoding:'utf8', timeout:15000}).trim();
-  if (rate === '32000') return source.path;
+function h3VoiceSample(root: string, source: {path: string; sha256: string}, edit: boolean) {
+  const [rate, channels] = execFileSync('ffprobe', ['-v','error','-select_streams','a:0','-show_entries','stream=sample_rate,channels','-of','csv=p=0','file:' + source.path], {encoding:'utf8', timeout:15000}).trim().split(',');
+  if (rate === '32000' && (!edit || channels === '2')) return source.path;
   const folder = path.join(root, '.work/video-routing/voices');
   mkdirSync(folder, {recursive:true});
-  const target = path.join(folder, source.sha256 + '-32000.wav');
+  // The edit endpoint rejects mono audio. Keep the original mono draft
+  // cache and duplicate mono at unity gain for the separate edit input.
+  const target = path.join(folder, source.sha256 + (edit ? '-32000-stereo.wav' : '-32000.wav'));
   if (!existsSync(target)) {
     const tmp = path.join(folder, randomUUID() + '.wav');
     try {
-      execFileSync('ffmpeg', ['-nostdin','-v','error','-i','file:' + source.path,'-map','0:a:0','-ac','1','-ar','32000','-c:a','pcm_s16le',tmp], {timeout:30000});
+      const mix = edit && channels === '1' ? ['-af','pan=stereo|c0=c0|c1=c0'] : [];
+      execFileSync('ffmpeg', ['-nostdin','-v','error','-i','file:' + source.path,'-map','0:a:0',...mix,'-ac',edit ? '2' : '1','-ar','32000','-c:a','pcm_s16le',tmp], {timeout:30000});
       renameSync(tmp, target);
     } finally { rmSync(tmp, {force:true}); }
   }
@@ -317,7 +320,7 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
     }
     const actor = resolveCharacterVoice(actors.find(person => person.id === line.speaker)!, {board,episode,shot:cards[i]}, warnings);
     inputs[voice.path] = voice.sha256;
-    member.voicePath = h3VoiceSample(episode,voice);
+    member.voicePath = h3VoiceSample(episode,voice,!!direction.sourceVideoPath);
     const submittedReference = {path:member.voicePath, sha256:createHash('sha256').update(readFileSync(member.voicePath)).digest('hex')};
     voices.set(line.speaker,{speaker:line.speaker, name:String(actor.name || line.speaker), tts:(actor.tts ?? {}) as Record<string,unknown>,
       description:voiceDescription(actor), reference:voice, submittedReference, voiceRevision:voice.sha256});
@@ -668,7 +671,9 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   const heldShot = coverage.shots.every(row => row.camera?.planned && !row.camera.route);
   const composed = [
     brief, direction.oneTake && 'One uninterrupted take.', videoTextPolicy(shownWords),
-    direction.sourceVideoPath && 'Edit <Video 1> using its movement and timing. Follow the storyboard pictures for the cast, setting and sequence.',
+    direction.sourceVideoPath && (continuous
+      ? 'Follow the movement and timing of <Video 1>. Use the storyboard pictures for the cast, setting and sequence.'
+      : 'Edit <Video 1> using its movement and timing. Follow the storyboard pictures for the cast, setting and sequence.'),
     ...(direction.motionReferencePaths ?? []).map((_, i) => '<Video ' + (i + 2) + '> guides camera movement and timing.'),
     bridge && 'Spatial continuity: ' + bridge,
     ...sceneRules,

@@ -51,6 +51,8 @@ or establish that markers always transfer.
 
 ## Plan the shot
 
+For a gateway H3 edit, check the approved source clip, the pictures and the actual voice paths on the plan. A source edit requires stereo samples at 32 kHz. The planner keeps the pinned file and makes a separate stereo input when needed. Both channels carry the same voice when the pin is mono. The existing draft sample stays available. Review the rendered words and their timing again after an edit.
+
 For a short on-screen line during one continuous H3 shot, check where the voice actually lands in playback. If the line comes before the approach or after the landing, move the complete generated turn (acting cue and speaker attribution with the exact quoted words) into the ordered guide. Put it on its own lines immediately before the corresponding `Then` sentence. Remove the old copy. Keep every movement sentence intact. Set `scenarioLine` with `shot_dialogue` to the event key listed in `scenarioEvents` on exactly one non-opening moment's picture beat. Changing that binding requires a fresh prompt. Place all eligible turns in script order. Grouped shots keep their existing paragraphs. Check that the submitted prompt and soundtrack each carry the line once. The text position is a cue and does not pin a frame.
 
 For gateway H3, the planner reads the same ordered shot direction as the other scene adapters.

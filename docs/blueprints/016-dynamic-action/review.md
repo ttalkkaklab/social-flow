@@ -43,6 +43,8 @@ Two further reviews scored 97 and 98 after a playback check exposed a late spoke
 
 Rounds ten and eleven both scored 98. They covered the dialogue writer, its public schema and the check that a production copy preserves the original performance. A line can name its scenario event. A changed binding invalidates the old prompt. Changing the speaker or words drops an inherited binding. The writer warns when a scene has no matching event.
 
+Round twelve scored 98. A production edit exposed a stereo requirement on the H3 source video route. A separate 32 kHz input keeps the original voice and the draft cache intact. Tests compare both channels and the plan hash. A second failure exposed a conflict between the continuous shot guard and the generated instruction to edit a clip. The old wording failed before a continuous plan could be saved. The revised default names the source movement and timing. A motion reference without a source video still fails before submission.
+
 * Preserve the existing migration path for boards that opt into the action policy. Under that policy a camera anchor on a moving H3 shot consumes a verified picture slot even when the acting picture is optional. A standalone pose can remain local only with its written action and disclosure at approval.
 * Compare the entire non-moment part of each saved card, including guide files, basis and checksums. Changing a guide role requires fresh inspection. Cue-only changes keep the same picture basis.
 * Resolve the effective model from the request. The Flow editor exposes its current model directly. Its preview remains available for rehearsal while the guarded save requires a managed timing row.

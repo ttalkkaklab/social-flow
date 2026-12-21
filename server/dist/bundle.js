@@ -154789,16 +154789,17 @@ function assertUnscoredPrompt(prompt, lines, reservedSources = []) {
     }
   }
 }
-function h3VoiceSample(root, source3) {
-  const rate2 = execFileSync24("ffprobe", ["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=sample_rate", "-of", "csv=p=0", "file:" + source3.path], { encoding: "utf8", timeout: 15e3 }).trim();
-  if (rate2 === "32000") return source3.path;
+function h3VoiceSample(root, source3, edit2) {
+  const [rate2, channels] = execFileSync24("ffprobe", ["-v", "error", "-select_streams", "a:0", "-show_entries", "stream=sample_rate,channels", "-of", "csv=p=0", "file:" + source3.path], { encoding: "utf8", timeout: 15e3 }).trim().split(",");
+  if (rate2 === "32000" && (!edit2 || channels === "2")) return source3.path;
   const folder = path28.join(root, ".work/video-routing/voices");
   mkdirSync7(folder, { recursive: true });
-  const target = path28.join(folder, source3.sha256 + "-32000.wav");
+  const target = path28.join(folder, source3.sha256 + (edit2 ? "-32000-stereo.wav" : "-32000.wav"));
   if (!existsSync31(target)) {
     const tmp = path28.join(folder, randomUUID13() + ".wav");
     try {
-      execFileSync24("ffmpeg", ["-nostdin", "-v", "error", "-i", "file:" + source3.path, "-map", "0:a:0", "-ac", "1", "-ar", "32000", "-c:a", "pcm_s16le", tmp], { timeout: 3e4 });
+      const mix = edit2 && channels === "1" ? ["-af", "pan=stereo|c0=c0|c1=c0"] : [];
+      execFileSync24("ffmpeg", ["-nostdin", "-v", "error", "-i", "file:" + source3.path, "-map", "0:a:0", ...mix, "-ac", edit2 ? "2" : "1", "-ar", "32000", "-c:a", "pcm_s16le", tmp], { timeout: 3e4 });
       renameSync6(tmp, target);
     } finally {
       rmSync21(tmp, { force: true });
@@ -154912,7 +154913,7 @@ function composeH3Scene(episode, board, cards, direction2, backgroundMusic, opti
     }
     const actor3 = resolveCharacterVoice(actors.find((person) => person.id === line2.speaker), { board, episode, shot: cards[i2] }, warnings);
     inputs2[voice.path] = voice.sha256;
-    member.voicePath = h3VoiceSample(episode, voice);
+    member.voicePath = h3VoiceSample(episode, voice, !!direction2.sourceVideoPath);
     const submittedReference = { path: member.voicePath, sha256: createHash28("sha256").update(readFileSync38(member.voicePath)).digest("hex") };
     voices.set(line2.speaker, {
       speaker: line2.speaker,
@@ -155259,7 +155260,7 @@ function composeH3Scene(episode, board, cards, direction2, backgroundMusic, opti
     brief,
     direction2.oneTake && "One uninterrupted take.",
     videoTextPolicy(shownWords),
-    direction2.sourceVideoPath && "Edit <Video 1> using its movement and timing. Follow the storyboard pictures for the cast, setting and sequence.",
+    direction2.sourceVideoPath && (continuous ? "Follow the movement and timing of <Video 1>. Use the storyboard pictures for the cast, setting and sequence." : "Edit <Video 1> using its movement and timing. Follow the storyboard pictures for the cast, setting and sequence."),
     ...(direction2.motionReferencePaths ?? []).map((_, i2) => "<Video " + (i2 + 2) + "> guides camera movement and timing."),
     bridge && "Spatial continuity: " + bridge,
     ...sceneRules,

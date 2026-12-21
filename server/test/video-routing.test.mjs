@@ -2002,6 +2002,34 @@ async function departureStory(t) {
  return {f,card:first,hall:second,words,cast,dir,make};
 }
 
+test('H3 edits use stereo copies of the pinned voices without overwriting the mono draft cache',async t=>{
+ const {f,make,card,dir}=await departureStory(t);
+ const hero=f.board.SB_DOC.characters[0].voiceReference;
+ const original=path.join(dir,hero.path);
+ execFileSync('ffmpeg',['-v','error','-y','-f','lavfi','-i','sine=frequency=400:sample_rate=32000:duration=1',original]);
+ hero.sha256=digest(fs.readFileSync(original));
+ f.save();
+ const draft=await make('draft-voice');
+ assert.equal(draft.args.cast[0].voicePath,original);
+ const prior=draft.args.cast.map(c=>digest(fs.readFileSync(c.voicePath)));
+ writeTinyMp4(dir,'move.mp4');
+ card.videoDirection={...card.videoDirection,sourceVideoPath:'move.mp4'};
+ f.save();
+ const edit=planVideo({episode:f.episode,sceneNo:1,part:card.id,requestId:'edit-voice',maxCostUsd:0},false);
+ assert.match(edit.args.prompt,/Follow the movement and timing of <Video 1>/);
+ const samples=(file,channel)=>execFileSync('ffmpeg',['-v','error','-i',file,'-af','pan=mono|c0=c'+channel,'-f','s16le','-']);
+ for(const [i,actor] of edit.args.cast.entries()){
+   const {voicePath}=actor;
+   const mono=draft.args.cast[i].voicePath;
+   assert.notEqual(voicePath,mono);
+   assert.equal(execFileSync('ffprobe',['-v','error','-select_streams','a:0','-show_entries','stream=sample_rate,channels','-of','csv=p=0',voicePath],{encoding:'utf8'}).trim(),'32000,2');
+   assert.equal(digest(fs.readFileSync(mono)),prior[i]);
+   assert.equal(edit.inputs[voicePath],digest(fs.readFileSync(voicePath)));
+   assert.deepEqual(samples(voicePath,0),samples(voicePath,1));
+   if(i===0) assert.deepEqual(samples(voicePath,0),samples(mono,0));
+ }
+});
+
 test('H3 sends the measured screen layout with its own image even when the camera crosses the set',async t=>{
  const {f,make,card,dir}=await departureStory(t);
  const {layoutKey}=await import('../../skills/storyboard/references/screen-layout.js');
