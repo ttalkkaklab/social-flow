@@ -793,6 +793,7 @@ test('a structured shot owns its rhythm and permits a rounded Flow duration',asy
   const plan=await call('diff',{...scope,seconds:6});
   assert.deepEqual(plan.blockers,[]);
   assert.doesNotMatch(plan.prompt,/Action at about|fast-paced|zero pause/);
+  assert.equal(plan.promptGuidance.actionDirection.unsigned,true);assert.equal(plan.promptGuidance.actionDirection.route.tool,'google_flow_'+plan.settings.mode);
   shot.videoDirection.prompt='Begin on {'+plan.items[0].uses[0].slot+'}.';
   write();
   assert.ok((await call('diff',{...scope,seconds:6})).blockers.includes('start_duplicate'));

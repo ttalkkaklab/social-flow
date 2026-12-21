@@ -179,17 +179,20 @@ export function assertUnscoredPrompt(prompt, lines, reservedSources = []) {
     }
 }
 /** The deployed audio encoder accepts 32 kHz. Retain the selected source and hash it with the plan. */
-function h3VoiceSample(root, source) {
-    const rate = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=sample_rate', '-of', 'csv=p=0', 'file:' + source.path], { encoding: 'utf8', timeout: 15000 }).trim();
-    if (rate === '32000')
+function h3VoiceSample(root, source, edit) {
+    const [rate, channels] = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=sample_rate,channels', '-of', 'csv=p=0', 'file:' + source.path], { encoding: 'utf8', timeout: 15000 }).trim().split(',');
+    if (rate === '32000' && (!edit || channels === '2'))
         return source.path;
     const folder = path.join(root, '.work/video-routing/voices');
     mkdirSync(folder, { recursive: true });
-    const target = path.join(folder, source.sha256 + '-32000.wav');
+    // The edit endpoint rejects mono audio. Keep the original mono draft
+    // cache and duplicate mono at unity gain for the separate edit input.
+    const target = path.join(folder, source.sha256 + (edit ? '-32000-stereo.wav' : '-32000.wav'));
     if (!existsSync(target)) {
         const tmp = path.join(folder, randomUUID() + '.wav');
         try {
-            execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-i', 'file:' + source.path, '-map', '0:a:0', '-ac', '1', '-ar', '32000', '-c:a', 'pcm_s16le', tmp], { timeout: 30000 });
+            const mix = edit && channels === '1' ? ['-af', 'pan=stereo|c0=c0|c1=c0'] : [];
+            execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-i', 'file:' + source.path, '-map', '0:a:0', ...mix, '-ac', edit ? '2' : '1', '-ar', '32000', '-c:a', 'pcm_s16le', tmp], { timeout: 30000 });
             renameSync(tmp, target);
         }
         finally {
@@ -329,7 +332,7 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
             }
             const actor = resolveCharacterVoice(actors.find(person => person.id === line.speaker), { board, episode, shot: cards[i] }, warnings);
             inputs[voice.path] = voice.sha256;
-            member.voicePath = h3VoiceSample(episode, voice);
+            member.voicePath = h3VoiceSample(episode, voice, !!direction.sourceVideoPath);
             const submittedReference = { path: member.voicePath, sha256: createHash('sha256').update(readFileSync(member.voicePath)).digest('hex') };
             voices.set(line.speaker, { speaker: line.speaker, name: String(actor.name || line.speaker), tts: (actor.tts ?? {}),
                 description: voiceDescription(actor), reference: voice, submittedReference, voiceRevision: voice.sha256 });
@@ -454,6 +457,8 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
     const phaseNames = { opening: 'opening', speaker: 'speaker', angle: 'new angle',
         action_start: 'initial movement', reaction: 'reaction', result: 'result', continuity: 'next pose' };
     const localPoses = !!(direction.actionKind || board.STORY?.actionPolicyVersion);
+    // A camera mark defines the framing even if its acting moment is optional.
+    const bindCamera = continuous && board.STORY?.actionPolicyVersion === 1;
     const orderedFrames = cards.flatMap((card, shotIndex) => {
         const frames = card.visual?.guideFrames ?? [];
         return frames.map((frame, index) => ({ ...frame, path: continuous && index === 0 ? card.referenceImage : frame.path, index, shotIndex, shotId: String(card.id) }));
@@ -477,7 +482,7 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
     const usedIds = new Set([...references.keys(), ...cast.keys(), ...shots.map(shot => shot.id), ...guidePictures.map(pic => pic.id)]);
     const rank = (tags) => tags.some(t => ['speaker', 'angle', 'action_start', 'reaction', 'result'].includes(t)) ? 0 : 1;
     for (const frame of [...orderedFrames].sort((a, b) => Number(!!(b.required || b.cameraAnchor)) - Number(!!(a.required || a.cameraAnchor)) || (continuous ? 0 : rank(a.triggers) - rank(b.triggers)) || a.index - b.index || a.shotIndex - b.shotIndex)) {
-        if (localPoses && !frame.triggers.includes('opening'))
+        if (localPoses && !frame.triggers.includes('opening') && !(bindCamera && frame.cameraAnchor))
             continue;
         const file = frameFiles.get(frame);
         if (!file)
@@ -520,7 +525,7 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
             return '';
         if (!camera.route)
             return cameraHold;
-        if (localPoses)
+        if (localPoses && !bindCamera)
             return attributeWords('camera', camera);
         const anchors = orderedFrames.filter(frame => frame.shotIndex === index && frame.cameraAnchor);
         // A micro truck or handheld breath has no second composition to name.
@@ -544,10 +549,11 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
     });
     // Describe each state under a single continuous camera cue. H3's pictures guide order without frame pins.
     const grouped = continuous && cards.length > 1;
-    const guideNotes = continuous ? cards.map((card, index) => orderedStates(card, id => {
+    const guideFor = (card, index, speech) => orderedStates(card, id => {
         const frame = orderedFrames.find(row => row.shotIndex === index && row.momentIds?.includes(id));
         return frame && selectedGuides.get(frame);
-    }, localPoses)) : [...guideCues].map(([shotId, cues]) => 'Shot ' + (timeline.shotIds.indexOf(shotId) + 1) + ' follows these visual states in order: ' + cues.join(', ') + '.');
+    }, localPoses, false, speech);
+    const guideNotes = continuous ? cards.map((card, index) => guideFor(card, index)) : [...guideCues].map(([shotId, cues]) => 'Shot ' + (timeline.shotIds.indexOf(shotId) + 1) + ' follows these visual states in order: ' + cues.join(', ') + '.');
     const castVoices = [...cast.keys()].flatMap(id => voices.has(id) ? [voices.get(id)] : []);
     const guidance = castVoices.map((speaker, i) => {
         speaker.audioIndex = i + 1;
@@ -722,7 +728,9 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
     const heldShot = coverage.shots.every(row => row.camera?.planned && !row.camera.route);
     const composed = [
         brief, direction.oneTake && 'One uninterrupted take.', videoTextPolicy(shownWords),
-        direction.sourceVideoPath && 'Edit <Video 1> using its movement and timing. Follow the storyboard pictures for the cast, setting and sequence.',
+        direction.sourceVideoPath && (continuous
+            ? 'Follow the movement and timing of <Video 1>. Use the storyboard pictures for the cast, setting and sequence.'
+            : 'Edit <Video 1> using its movement and timing. Follow the storyboard pictures for the cast, setting and sequence.'),
         ...(direction.motionReferencePaths ?? []).map((_, i) => '<Video ' + (i + 2) + '> guides camera movement and timing.'),
         bridge && 'Spatial continuity: ' + bridge,
         ...sceneRules,
@@ -756,6 +764,28 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
         return pictures?.some(pic => pic.role === 'sheet') && !pictures.some(pic => pic.role === role) ? '{' + id + '.sheet}' : label;
     })).join('');
     const stored = normalizedPrompt === undefined ? undefined : withoutShotClocks(normalizedPrompt, [...spoken]);
+    // A shout outside a long action paragraph can land before the approach or
+    // after the fall. Accept the exact native turn at its authored beat boundary.
+    // Keep the ordinary paragraph and every existing request unchanged by default.
+    if (continuous && !grouped && stored?.includes(guideHeading) && !stored.includes(guideNotes[0])) {
+        const card = cards[0];
+        const beats = owner?.pictureBeats;
+        const speech = new Map();
+        for (const line of turns[0]) {
+            const key = line.scenarioLine;
+            if (!key || line.delivery !== 'on_screen')
+                continue;
+            const targets = card.moments?.filter(m => beats?.some(b => b.key === m.beatKey && b.scenarioEvents?.includes(key)));
+            if (targets?.length !== 1 || targets[0] === card.moments?.[0])
+                continue;
+            const id = targets[0].id;
+            const words = withoutShotClocks(linePrompt(line, cards[0]), [...spoken]);
+            speech.set(id, [speech.get(id), words].filter(Boolean).join('\n'));
+        }
+        const interleaved = guideFor(card, 0, speech);
+        if (speech.size && stored.includes(interleaved))
+            guideNotes[0] = interleaved;
+    }
     if (stored !== undefined && stored !== normalizedPrompt)
         warnings.push('h3_prompt_clock_removed: the stored prompt stated a shot time, which H3 does not take. Remove it from videoDirection.prompt.');
     if (continuous && !grouped && stored)

@@ -6,6 +6,17 @@ On a [version 2 board](scenes-schema.md#continuous-shots), one uninterrupted cam
 
 Use the same check on every channel, provider and retake. Start from the approved instruction. Record who acts, what changes, why it changes and what the viewer sees afterward. Keep the requested cause, roles and outcome through every rewrite. A mutual collision or an unexplained fall changes a directed event. Only stage a collision when the source calls for one.
 
+## Rehearse a physical change
+
+Use `action_rehearse` before drawing the next setup. Copy the selected tool and model exactly. For the Flow editor use `google_flow_frames` or `google_flow_ingredients`. Read the operation and picture roles before proposing new coverage. A diagnostic cannot choose a provider.
+
+1. Give each beat its moment ID, rhythm and English motion. Name the support, the path past a fixed mark and the lasting result. Use incidental for an accidental brush. Let a miss clear the silhouette. Use a separate kind on the counter, then show weight transfer before the fall. State two simultaneous motions once with a counterRhythm. Do not add an event to fill extra frames.
+2. Use one track key per invariant. Compare the last visible state with the next opening, including the people who wait and the props left behind. Pass `finalTracks` as `initialTracks` for the next run. Mark an unseen interval with `observationGap`. A mismatched state still needs a visible handoff or a deliberate editorial reset. Record conflicts and return the decision to the writer.
+3. Supply the speech floor and seconds reserved for serial activity on each shot. Keep exact dialogue on the board. Read the result aloud and rehearse at normal speed. Compare held beats with authored pace. Preserve a fast drive, a slower brake and the cost of landing when the story calls for all three.
+4. For a new scene use ordinary authoring. To enrich an existing continuous scene copy each current visible as motion and retain all existing cues. Omit support when enriching existing shots. The writer checks every proposed response and outcome. Reject duplicate actions. Keep every other moment field intact.
+5. For an additive edit of one complete v2 scene on one verified route, pass the same rehearsal input as `actionRehearsal` with `preserveAction:true` to both `shot_composition_preview` and `storyboard_shot`. Include boardRevision equal to the current board SHA and either inherited tracks or a reason for starting fresh. Patch only id, scene, unchanged summary and complete moments. Match the grouping, pace, expectedSha256 and returned proposalId. Revise the scene separately if the pace must change. Repeat on a fresh board revision. Ordinary rewrites require their own review.
+6. Compare the final unsigned actionDirection with the plan, picture slots and compiled words. A `local_pose_only` guide stays off the wire. Inspect the written event without its guide. Disclose these local pictures with the prompt and cost. After the user approves that plan, repeat its sorted shotId/momentId list in `video_approve.localPoseIds`. Preserve existing speech, camera, selection and attempt rules.
+
 ## Write the performance before the prompt
 
 1. Identify what each participant wants to keep, what changes their expectation and how the viewer can see the cost. Keep the private motive in the plan. Put the glance, posture, breath or loss of balance on screen. Use the approved tone. Deliberate comic timing, stillness and slow motion are valid choices.

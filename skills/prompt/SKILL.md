@@ -3,10 +3,12 @@ name: prompt
 description: >
   Writes shot image and video prompts from a directed board. Stops at text. Use for 프롬프트, image prompt drafts or video prompt revisions, including older scene and part drafts.
 argument-hint: "[episode] [shot, scene or part] [image or video]"
-allowed-tools: ["mcp__social-flow__scene_camera_review", "mcp__plugin_social-flow_social-flow__scene_camera_review", "Read", "Agent", "mcp__social-flow__prompt_read", "mcp__plugin_social-flow_social-flow__prompt_read", "mcp__social-flow__prompt_write", "mcp__plugin_social-flow_social-flow__prompt_write", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow"]
+allowed-tools: ["mcp__social-flow__action_rehearse", "mcp__plugin_social-flow_social-flow__action_rehearse", "mcp__social-flow__scene_camera_review", "mcp__plugin_social-flow_social-flow__scene_camera_review", "Read", "Agent", "mcp__social-flow__prompt_read", "mcp__plugin_social-flow_social-flow__prompt_read", "mcp__social-flow__prompt_write", "mcp__plugin_social-flow_social-flow__prompt_write", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow"]
 ---
 
 # Prompt
+
+For physical action use `action_rehearse` with the selected tool and model. Compare support, path, response and the next opening. Follow the [rehearsal and guarded edit procedure](../storyboard/references/action-direction.md#rehearse-a-physical-change). Keep its advice out of the submitted prompt.
 
 For every channel and video model, [preserve the requested action](../storyboard/references/action-direction.md#preserve-the-requested-action). Before writing action prose, [plan the performance](../storyboard/references/action-direction.md#write-the-performance-before-the-prompt). Check each participant's goal, visible response, change in position and what carries into the next moment. Return missing events or a changed duration to the storyboard author before drafting. Render preview movies only when the user explicitly requests local playback. Never send a preview movie to a video model.
 

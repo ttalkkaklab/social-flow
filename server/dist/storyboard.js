@@ -52,6 +52,7 @@ import { inferShotFramingAndViewpoint, inspectCharacterProportionBaseline, readP
  * with check-scenes.js (node) and the approval page (browser); this module loads that file
  * at runtime from the plugin tree, the same way the bundle finds the skills it ships with.
  */
+import { isDeepStrictEqual } from 'node:util';
 import { createHash, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { evaluateWindowScript } from './scenes-vm.js';
@@ -60,6 +61,7 @@ import * as nodeModule from 'node:module';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+import { checkRehearsalKinds, matchesRehearsalUnit, rehearse, rehearsalSchema } from './action-rehearsal.js';
 // ── Plugin tree ─────────────────────────────────────────────────
 /** dist/bundle.js and dist/storyboard.js sit at the same depth — two up is the plugin root. */
 export const PLUGIN_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -2545,13 +2547,13 @@ const storyCardSchema = z.object({
 }).strict().refine(card => card.duration == null || !card.timeline, 'Choose duration or an exact timeline');
 export const storyShotSchema = z.object({
     path: outlinePath,
-    expectedSha256: reviewedBoardSchema, proposalId: reviewedBoardSchema,
+    expectedSha256: reviewedBoardSchema, proposalId: reviewedBoardSchema, preserveAction: z.boolean().optional(), actionRehearsal: z.record(z.unknown()).optional(),
     completeScene: z.number().int().positive().optional(),
     shots: z.array(storyCardSchema),
 }).strict().refine(input => input.shots.length > 0 || input.completeScene !== undefined, 'Supply shot stories or complete a scene picture plan');
 export const compositionPreviewSchema = z.object({
     path: outlinePath, sceneNo: z.number().int().positive(), expectedSha256: reviewedBoardSchema.unwrap(),
-    draft: z.array(storyCardSchema).min(1).optional(),
+    draft: z.array(storyCardSchema).min(1).optional(), preserveAction: z.boolean().optional(), actionRehearsal: z.record(z.unknown()).optional(),
 }).strict();
 // Preview and confirmation must hash exactly the same nested direction.
 function shotDirectionPatch(old, changes, moments, guides) {
@@ -2582,10 +2584,68 @@ function shotDirectionPatch(old, changes, moments, guides) {
         applyIntentSize(shot, old, opening, frames);
     return { shot };
 }
+// This opt-in patch can fill missing cues without rewriting existing movement. Ordinary rewrites use a new review.
+function checkActionMerge(before, after) {
+    // The cue text has no effect on picture identity. Require the same guides and inspection records.
+    const rest = ({ moments, ...card }) => card;
+    if (!isDeepStrictEqual(rest(before), rest(after)))
+        throw new Error('action_changed: this change also affects non-action fields. Review it as a new draft.');
+}
+function checkPreservedAction(win, input) {
+    const run = rehearsalSchema.parse(input.actionRehearsal);
+    if (run.tool === 'google_flow_frames' || run.tool === 'google_flow_ingredients')
+        throw new Error('action_changed: the Flow editor has no managed shot timing. Rehearse offline and review the editor diff.');
+    if (run.shots?.some(shot => shot.beats.some(beat => beat.support)))
+        throw new Error('action_changed: omit support for an additive edit. Keep the existing visible text verbatim.');
+    if (run.boardRevision !== input.expectedSha256 || !!run.initialTracks?.length === !!run.resetReason || run.standalone)
+        throw new Error('action_changed: supply current boardRevision and either initialTracks or resetReason');
+    const result = rehearse(run);
+    const selection = sceneVideoTiming(win, timingEpisode(scenesPath(input.path)), input.sceneNo);
+    const owner = win.STRUCTURE?.scenes.find(s => s.no === input.sceneNo);
+    const cards = (win.SCENES ?? []).filter(c => c.scene === input.sceneNo && !['outro', 'broll'].includes(c.type));
+    checkRehearsalKinds(run, owner?.videoDirection?.actionKind);
+    const { shotCoverageSeconds } = loadFromHere(CONTRACT_FILE);
+    if (run.pace !== owner?.videoDirection?.actionPace || cards.some((card, i) => {
+        const row = selection.find(r => r.shotIds.includes(card.id));
+        if (!row?.fps)
+            return true;
+        const seconds = shotCoverageSeconds(card, row.fps);
+        return !seconds || run.shots?.[i]?.duration !== seconds || seconds > row.knownSeconds + 1e-6;
+    }))
+        throw new Error('action_changed: repeat the stored pace and per-card duration before provider rounding');
+    if (!selection.length || selection.some(row => !row.tool || row.tool !== result.route.tool || row.model !== result.route.model ||
+        row.status === 'not_verified' || row.status === 'split_required' || !matchesRehearsalUnit(run, row)) ||
+        !isDeepStrictEqual(selection.flatMap(r => r.shotIds), cards.map(c => c.id)) ||
+        result.actionPace && result.actionPace !== owner?.videoDirection?.actionPace)
+        throw new Error('action_changed: rehearse the current route, grouping and pace');
+    const patch = input.draft?.map(c => ({ id: c.id, moments: c.moments?.map(({ id, visible, actionCue }) => ({ id, visible, ...(actionCue && { actionCue }) })) }));
+    if (!result.proposals.length || !isDeepStrictEqual(result.proposals, patch))
+        throw new Error('action_changed: resolve conflicts and match the complete rehearsal');
+    const invalid = () => { throw new Error('action_changed: keep the ordered cards, summaries, moments, original visible text and populated cues'); };
+    if (!shotComposition().composed(win) || !cards.length || input.draft?.length !== cards.length)
+        return invalid();
+    for (const [i, card] of cards.entries()) {
+        const { id, scene, summary, moments, ...extra } = input.draft[i];
+        if (!id || card.id !== id || card.scene !== scene || card.summary !== summary || Object.keys(extra).length ||
+            !moments?.length || card.moments?.length !== moments.length)
+            return invalid();
+        for (const [j, { visible, actionCue, ...rest }] of moments.entries()) {
+            const { visible: before, actionCue: prior, ...original } = card.moments[j];
+            if (!isDeepStrictEqual(rest, original) || visible !== before ||
+                prior?.response && prior.response !== actionCue?.response ||
+                prior?.consequence && prior.consequence !== actionCue?.consequence)
+                return invalid();
+        }
+    }
+}
 export function previewShotComposition(input) {
     const { win, sha256 } = readBoard(input.path);
     if (sha256 !== input.expectedSha256)
         throw new Error('head_moved: reread storyboard');
+    if (input.preserveAction !== true && input.actionRehearsal)
+        throw new Error('Use preserveAction with actionRehearsal');
+    if (input.preserveAction)
+        checkPreservedAction(win, input);
     const draft = input.draft?.map(({ guideFrames, cameraWork, size, feel, info, why, landing, ...entry }) => {
         const key = entry.moments?.[0]?.beatKey;
         const old = win.SCENES?.find(c => entry.id ? c.id === entry.id :
@@ -2594,6 +2654,8 @@ export function previewShotComposition(input) {
             throw new Error('shot_composition_scope: preview the complete ordered shots of one scene');
         const card = { type: 'points', ...old, ...entry, ...shotDirectionPatch(old, { cameraWork, size, feel, info, why, landing }, entry.moments, guideFrames),
             ...(guideFrames ? { visual: { ...old?.visual, guideFrames } } : {}) };
+        if (input.preserveAction && old)
+            checkActionMerge(old, withMomentGuides(card));
         if (entry.duration === null)
             delete card.duration;
         if (entry.timeline) {
@@ -2603,7 +2665,10 @@ export function previewShotComposition(input) {
         }
         return card;
     });
-    return compositionPreview(win, sha256, input.sceneNo, draft, sceneVideoTiming(win, timingEpisode(scenesPath(input.path))), dirname(scenesPath(input.path)));
+    const preview = compositionPreview(win, sha256, input.sceneNo, draft, sceneVideoTiming(win, timingEpisode(scenesPath(input.path))), dirname(scenesPath(input.path)));
+    if (input.preserveAction && preview.proposalId)
+        preview.proposalId = createHash('sha256').update('preserveAction:' + preview.proposalId + JSON.stringify(rehearsalSchema.parse(input.actionRehearsal))).digest('hex');
+    return preview;
 }
 const emptyStructure = () => ({ version: STRUCTURE_VERSION, sequences: [], scenes: [] });
 function readOutline(path) {
@@ -2897,10 +2962,14 @@ export function writeStoryShots(args) {
     const composed = shotComposition().composed(win);
     if (args.expectedSha256 && args.expectedSha256 !== sha256)
         throw new Error('head_moved: reread storyboard');
+    if (args.actionRehearsal && !args.preserveAction)
+        throw new Error('action_changed: missing preserveAction');
+    if (args.preserveAction && !args.proposalId)
+        throw new Error('shot_plan_stale: preview with preserveAction before saving');
     if (args.proposalId) {
         const sceneNo = args.completeScene ?? args.shots[0]?.scene;
         if (!sceneNo || !args.expectedSha256 || !composed || previewShotComposition({ path: args.path,
-            sceneNo, expectedSha256: args.expectedSha256, draft: args.shots.length ? args.shots : undefined }).proposalId !== args.proposalId)
+            sceneNo, preserveAction: args.preserveAction, actionRehearsal: args.actionRehearsal, expectedSha256: args.expectedSha256, draft: args.shots.length ? args.shots : undefined }).proposalId !== args.proposalId)
             throw new Error('shot_plan_stale: preview this composition again before saving');
     }
     const order = st.sequences.flatMap((q) => q.scenes);
@@ -3025,6 +3094,8 @@ export function writeStoryShots(args) {
         const at = target ? position.get(target) : undefined;
         return eyeline && at && at !== eyeline.matchShot ? { ...shot, shot: { ...shot.shot, eyeline: { ...eyeline, matchShot: at } } } : shot;
     });
+    if (args.preserveAction)
+        renumbered.forEach((card, i) => checkActionMerge(before[i], card));
     const result = writeOutline(args.path, sha256, win, st, renumbered);
     result.board?.push('As each scene takes shape, bind its shot cameras and blocking with location_manage and render its Blender staging sheet (action animatic) before shot images.');
     return result;
@@ -3472,6 +3543,7 @@ export const shotDialogueSchema = z.object({
         id: shotIdSchema,
         lines: z.array(z.object({
             id: nonEmpty.optional().describe('Stable line id to revise; omitted ids are assigned'),
+            scenarioLine: nonEmpty.nullable().optional().describe('Scenario event key for this line in the picture beat. Omit to keep it when id, speaker and words match. Null removes it.'),
             sentenceId: nonEmpty.optional().describe('Shared original sentence ID for consecutive fragments'),
             spokenSeconds: z.number().finite().positive().optional().describe('Measured or rehearsed delivery of these words, including internal pauses'),
             speaker: nonEmpty.describe('The character who speaks — a narrator is a character too'),
@@ -3770,6 +3842,16 @@ export function writeShotDialogue(args) {
             }
             if (!authored)
                 assignRoles(updated, line);
+            const eventKey = line.scenarioLine;
+            if (eventKey) {
+                updated.scenarioLine = eventKey;
+                const beats = st.scenes.find(scene => scene.no === shots[index].scene)?.pictureBeats;
+                if (!beats?.some(beat => beat.scenarioEvents?.includes(eventKey)))
+                    notes.push({ level: 'warn', where: id, what: `No picture beat in this scene lists ${eventKey} in scenarioEvents. Check the event key before placing the line in an action.` });
+            }
+            else if (eventKey === null || previous?.tts !== line.tts || previous.speaker !== line.speaker) {
+                delete updated.scenarioLine;
+            }
             if (line.sentenceId)
                 Object.assign(updated, { sentenceId: line.sentenceId });
             else if (previous?.tts !== line.tts)

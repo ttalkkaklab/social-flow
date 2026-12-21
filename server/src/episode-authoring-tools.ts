@@ -17,6 +17,7 @@ import { replaceBoardFile } from './routing-files.js';
 import { previewShotComposition, compositionPreviewSchema, bindScenePrompt, boardCameraDirections, episodeCameraWording, patchImageDrafts, PLUGIN_ROOT, promptHolder, readBoard, REFERENCES_DIR, serializeBoard, storyboardApplySchema } from './storyboard.js';
 import { bindShotDraft, checkActionDraft, actionDraftIssue, requireRevisedDirection, staleShotPrompt } from './shot-composition.js';
 import {memoryRead,memoryPreview,memoryAccept,readMemory,previewMemory,stageMemory,acceptMemory} from './character-memory.js';
+import { rehearsalSchema, rehearse } from './action-rehearsal.js';
 
 const load = nodeModule.createRequire(import.meta.url);
 const hash = (bytes: Buffer | string) => createHash('sha256').update(bytes).digest('hex');
@@ -241,7 +242,7 @@ function writePrompts(input: z.infer<typeof promptWrite>) {
 }
 
 function authoringTool<T extends z.ZodTypeAny>(name: string, title: string, description: string, schema: T, run: (input:z.output<T>) => unknown) {
-  const readOnly = name==='character_memory_preview' || name.endsWith('_read') || name === 'shot_composition_preview';
+  const readOnly = name==='action_rehearse' || name==='character_memory_preview' || name.endsWith('_read') || name === 'shot_composition_preview';
   const tool: Tool = {name, title, description,
     annotations:{readOnlyHint:readOnly, openWorldHint:false, ...(readOnly ? {} : {destructiveHint:false, idempotentHint:true})},
     inputSchema:zodToJsonSchema(schema, {$refStrategy:'none'}) as Tool['inputSchema']};
@@ -249,6 +250,7 @@ function authoringTool<T extends z.ZodTypeAny>(name: string, title: string, desc
 }
 
 export const episodeAuthoringTools = [
+  authoringTool('action_rehearse','Rehearse physical action','Read-only. Specify the exact video tool and model, or google_flow_frames or google_flow_ingredients. Compare ordered beats across cuts, declared duration and prop tracks. Copy current visible as motion. Review suggested additions, then preview and save existing v2 shots with preserveAction. No approval, model selection or generation.',rehearsalSchema,rehearse),
   authoringTool('character_memory_read','Read series memory','Read the approved head for an episode and series. Supply holder and roleOnly for actor-safe memories before an exclusive causal tick. Omit holder for world facts. Use edition for historical replay.',memoryRead,readMemory),
   authoringTool('character_memory_preview','Preview memory changes','Replay ordered episode entries without saving. Pin expectedHead, null initially. Use replaceFrom with the full corrected suffix. Review claims and reasons before acceptance.',memoryPreview,previewMemory),
   authoringTool('character_memory_stage','Stage draft history','Save an unpublished prefix for a dependent draft or historical correction. Copy the returned memory pin into the next scenario. Never advances the approved head.',memoryPreview,stageMemory),

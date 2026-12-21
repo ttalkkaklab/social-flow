@@ -8,6 +8,7 @@ import { NOVEL_TOOLS } from './novel.js';
 import { UPSCALE_TOOLS } from './video-upscale.js';
 import { localVoxSchema } from './local-voxcpm2.js';
 import { actionReviewSchema } from './video-routing.js';
+import { actionFrames, actionTrace } from './action-trace.js';
 import { flowToolSchema } from './flow-session.js';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import { fasth3OmniSchema } from './fasth3-omni.js';
@@ -1018,6 +1019,8 @@ export const TOOLS = [
                 "brief"
             ],
             "properties": {
+                actionFrames: { ...zodToJsonSchema(actionFrames, { $refStrategy: 'none' }), description: 'On video prepare (at most 120 seconds AND 1200 decoded frames), request native PNGs by distinct zero-based decoded frame index. Use returned presentation times.' },
+                actionTrace: { ...zodToJsonSchema(actionTrace, { $refStrategy: 'none' }), description: 'On video prepare repeat mediaSha256. Mark a point and two stationary same-depth landmarks as fractions of native width and height from top left. Declare cuts and occlusions. Diagnostic only.' },
                 motionChecks: { type: 'array', minItems: 1, maxItems: 6, description: 'Optional on video prepare. Each check covers 0.75–12 seconds within one nearly fixed shot. Use three non-overlapping textured boxes: moving foreground, visible background people and a fixed landmark. Coordinates are fractions of the displayed picture from top left. The local 8 fps comparison can flag possible_freeze, change_observed or inconclusive. Inspect playback to judge motion.', items: {
                         type: 'object', additionalProperties: false, required: ['label', 'start', 'end', 'foreground', 'background', 'landmark'], properties: {
                             label: { type: 'string', minLength: 1, maxLength: 120 }, start: { type: 'number', minimum: 0 }, end: { type: 'number', exclusiveMinimum: 0 },
@@ -4703,6 +4706,8 @@ Returns: the file written or not, counts, and findings (! violation · warning).
             properties: {
                 path: { type: 'string', description: 'The storyboard directory or its scenes.js' },
                 expectedSha256: { type: 'string', pattern: '^[a-f0-9]{64}$' },
+                actionRehearsal: { type: 'object', description: 'Repeat the exact action_rehearse input with boardRevision and initialTracks or resetReason.' },
+                preserveAction: { type: 'boolean', description: 'Repeat from preview for an additive edit of an existing continuous scene. Keep all card IDs, summaries and moments.' },
                 proposalId: { type: 'string', pattern: '^[a-f0-9]{64}$', description: 'The approved composition preview for the same ordered shots and board hash.' },
                 completeScene: { type: 'integer', minimum: 1, description: 'Check grouped moments on v2. Earlier boards fill missing pictureBeats after binding existing shots.' },
                 shots: { type: 'array', description: 'Shot stories in playback order', items: { type: 'object', additionalProperties: false, required: ['scene', 'summary'], properties: {
@@ -4879,6 +4884,7 @@ Returns: the file written or not, counts, and findings (! violation · warning).
                             id: { type: 'string', pattern: '^s\\d{4,}$', description: 'Stable shot id' },
                             lines: { type: 'array', description: 'Every line in spoken order; [] for a silent shot', items: { type: 'object', additionalProperties: false, required: ['speaker', 'tts'], properties: {
                                         id: { type: 'string', description: 'Stable line id to revise; omit for a new line' },
+                                        scenarioLine: { type: ['string', 'null'], minLength: 1, description: 'Event key of the spoken line in pictureBeats[].scenarioEvents. Omit to keep it when id, speaker and words match. Null clears it.' },
                                         sentenceId: { type: 'string', description: 'Source sentence shared by fragments' },
                                         spokenSeconds: { type: 'number', exclusiveMinimum: 0, description: 'Measured or rehearsed delivery including internal pauses' },
                                         speaker: { type: 'string', description: 'Character id of the speaker' },
@@ -5368,6 +5374,7 @@ Returns: the approval record (auto and approved plans).`,
             episode: { type: 'string', description: 'Absolute episode directory used by video_plan.' },
             extraAttempt: { anyOf: [{ type: 'boolean', enum: [true] }, { type: 'integer', enum: [7] }], description: 'Bind one named plan to an attempt within the ten-take limit. Use true with attemptNumber. Legacy value 7 selects the seventh take.' },
             attemptNumber: { type: 'integer', minimum: 1, description: 'Use with extraAttempt:true only when the user explicitly approves this numbered take. It must match the next attempt for this part at dispatch.' },
+            localPoseIds: { type: 'array', minItems: 1, items: { type: 'string' }, description: 'For one approved plan with local_pose_only guides, list every unsent shotId/momentId in sorted order after disclosure.' },
             planIds: { type: 'array', minItems: 1, items: { type: 'string', pattern: '^[a-f0-9]{64}$' }, description: 'Plans the user approved after seeing each shot\'s prompt, images and cost' },
             auto: { type: 'boolean', description: 'true: the user approves every shot\'s video from now on; false: ask before each shot again' },
             request: { type: 'string', description: 'The user\'s own words that gave this approval' }
