@@ -45910,33 +45910,6 @@ var require_video_duration = __commonJS({
   }
 });
 
-// src/viewer-intent.ts
-import { createRequire } from "node:module";
-
-// src/routing-files.ts
-import * as fs from "node:fs";
-import path from "node:path";
-import { createHash, randomUUID } from "node:crypto";
-function atomicJson(file2, value) {
-  fs.mkdirSync(path.dirname(file2), { recursive: true });
-  const temporary = file2 + "." + randomUUID() + ".tmp";
-  try {
-    const fd = fs.openSync(temporary, "wx", 384);
-    try {
-      fs.writeFileSync(fd, JSON.stringify(value, null, 2) + "\n");
-      fs.fsyncSync(fd);
-    } finally {
-      fs.closeSync(fd);
-    }
-    fs.renameSync(temporary, file2);
-  } finally {
-    if (fs.existsSync(temporary)) fs.unlinkSync(temporary);
-  }
-}
-
-// src/viewer-intent.ts
-var loadIntentContract = createRequire(import.meta.url);
-
 // src/shot-size.ts
 var fear = /공포|두려|불안|긴장|불길|무서|초조|\b(fear(?:ful|ing|s)?|afraid|dread|terror|terrified|uneasy|unease|anxiety|anxious|suspense|tension|panic\w*)\b/i;
 var loss = /슬픔|슬프|상실|고독|외로|외롭|쓸쓸|절망|소외|연민|\b(grief|griev\w*|sad\w*|loss|lonel\w*|isolat\w*|despair|compassion)\b/i;
@@ -45997,6 +45970,33 @@ var rules = [
     why: "Let the audience read the change in expression. A wider shot would make that reaction harder to see."
   }))
 ];
+
+// src/viewer-intent.ts
+import { createRequire } from "node:module";
+
+// src/routing-files.ts
+import * as fs from "node:fs";
+import path from "node:path";
+import { createHash, randomUUID } from "node:crypto";
+function atomicJson(file2, value) {
+  fs.mkdirSync(path.dirname(file2), { recursive: true });
+  const temporary = file2 + "." + randomUUID() + ".tmp";
+  try {
+    const fd = fs.openSync(temporary, "wx", 384);
+    try {
+      fs.writeFileSync(fd, JSON.stringify(value, null, 2) + "\n");
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+    fs.renameSync(temporary, file2);
+  } finally {
+    if (fs.existsSync(temporary)) fs.unlinkSync(temporary);
+  }
+}
+
+// src/viewer-intent.ts
+var loadIntentContract = createRequire(import.meta.url);
 
 // src/directing-context.ts
 import { createRequire as createRequire2 } from "node:module";
@@ -50779,6 +50779,7 @@ function validateOpening(prompt, positions, references, issue, maxChars = 2e3) {
 var reference = nodeModule.createRequire(import.meta.url);
 var id = external_exports.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/);
 var momentIdsSchema = external_exports.array(id).length(1);
+var frameSize = external_exports.enum(["els", "ls", "ws", "fs", "mfs", "ms", "mcu", "cu", "choker", "ecu"]);
 var pictureWords = external_exports.string().trim().min(1).refine((words) => !nonEnglishOutsideQuotes(words), "Use English picture direction.");
 var landingSchema = external_exports.object({
   subject: pictureWords.describe("The person, detail or space the audience sees at the end."),
@@ -50789,7 +50790,8 @@ var observedReadsSchema = external_exports.object({
   windows: external_exports.array(external_exports.object({
     momentId: id,
     start: external_exports.number().finite().nonnegative(),
-    end: external_exports.number().finite().positive()
+    end: external_exports.number().finite().positive(),
+    observedSize: frameSize.optional().describe("Actual crop in the selected clip during this interval. Report drift from the planned camera size.")
   }).strict().refine((w) => w.end > w.start, "Use a positive interval on the untrimmed source.")).min(1)
 }).strict().describe("Observed readable intervals in seconds on the selected single-shot file, bound to its SHA-256. Recheck after replacing the take.");
 var playbackNotes = () => reference("../../skills/storyboard/references/observed-reads.js");
@@ -50803,6 +50805,7 @@ var momentSchema = external_exports.object({
   }).strict().optional().describe("For directed action, keep the cause in visible and its response and lasting result here. Omit per-action timestamps; reflect speed in the shot duration."),
   visible: external_exports.string().trim().min(1).describe("The visible action or physical rebound chain at this beat in English, in the same continuous view (for physical action, write concrete limb, footwork, weapon-rebound and follow-through mechanics connecting straight into the next beat rather than a static frozen pose)."),
   pictureNeed: external_exports.enum(["opening", "required", "optional", "none"]),
+  cameraSize: frameSize.optional().describe("Planned crop at this moment in the continuous take, especially during travel when a picture only supplies a pose. Must agree with any composition guide, opening or landing."),
   caption: external_exports.string().trim().min(1).optional().describe("Short local-language description below this reference, in performance order."),
   requiresRead: external_exports.boolean().optional().describe("Mark a decisive number, reveal or reaction whose readable interval must survive editing. Supply readWindow with it."),
   readWindow: external_exports.object({
@@ -51683,6 +51686,7 @@ var load9 = createRequire12(import.meta.url);
 var text2 = external_exports.string().trim().min(1);
 var conflictResolution = external_exports.object({
   code: text2.describe("Exact conflict code from packet.unresolvedConflicts on this shot."),
+  momentId: text2.optional().describe("Copy the momentId for each moment conflict. Give each conflicting moment its own resolution."),
   justification: text2.describe("Specific visual reason this staging preserves readability and emotional intent without revising the board.")
 }).strict();
 var assessment = external_exports.object({
@@ -60122,7 +60126,7 @@ var pictureBeatsSchema = external_exports.array(external_exports.object({
   setupId: nonEmpty2.optional().describe("Camera setup for this opening. A cut to a different setup begins a new picture beat."),
   action: external_exports.object({
     exchange: nonEmpty2.describe("Stable key of one cause and effect in this scene: a strike, a throw, a shot at goal"),
-    phase: external_exports.enum(["start", "change", "reaction"]).describe("start: the move begins, nothing touched yet. change: the instant of contact. reaction: its visible result on the one who received it.")
+    phase: external_exports.enum(["start", "change", "reaction"]).describe("Start with the cue, show the decisive change and its visible reaction. For a collision the change is contact. For noncontact it is closest approach.")
   }).strict().optional().describe("On a staged action scene, the phase of an exchange this picture shows. Every exchange has one start, one change and at least one reaction, in that order, each on its own beat."),
   boundaryReasons: external_exports.array(external_exports.enum(["speaker", "sentence", "setup", "visual"])).nonempty().optional(),
   sourceSpeech: sourceSpeechSchema.optional(),

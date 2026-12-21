@@ -101,3 +101,18 @@ test('staged camera keys give the size change, travel and turn the review shows'
   assert.equal(direction.cameraStateNote(scene({cameraMoves:[], cameraHolds:[{pictureBeat:'speak', reason:'Her line.'}]}), cards()[1]).detail[0], 'Her line.');
   assert.equal(direction.cameraStateNote(scene({cameraMoves:[]}), cards()[0], 'ko').state, 'locked');
 });
+
+test('one generated framing can name its role and viewpoint without introducing a cut', () => {
+  for (const words of [
+    'Close-up of the subject, from ground level, the lens just above the floor, insert shot.',
+    'Close-up, the face and the top of the shoulders, crown lightly cropped, at eye level, reaction shot.',
+    'Opening crop: Full shot from head to toe with room on both sides. Opening viewpoint: frontal view of the subject; gaze follows the action, not automatically the lens.',
+  ]) {
+    assert.equal(direction.cutsWithinMove(words,true),false,words);
+    for (const edit of ['Cut to her partner.', 'Then a wide shot of the stage.', 'Insert shot of the key.'])
+      assert.equal(direction.cutsWithinMove(words+' '+edit,true),true,edit);
+  }
+  for (const words of ['Close-up, then insert shot.', 'Close-up of her hands. Reaction shot of the audience.',
+    'Opening crop: Full shot from head to toe. Cut to a frontal view of the subject.'])
+    assert.equal(direction.cutsWithinMove(words,true),true,words);
+});

@@ -45,6 +45,7 @@ async function fixture(t,scoped=false) {
     videoDirection:{prompt:'Hold still. No voices. Lapping water.'}});
   const scene={no:1,render:{mode:'generated_video'},videoDirection:{fps:24},
     pictureBeats:[{key:'boat',setupId:'water',opening:states[0],summary:'The boat moves.'}]};
+  Object.assign(shot.shot,{size:'cu',angle:'eye',depth:{mode:'shallow',focus:'boat'}});
   shot.shot.feel='Suspense';
   shot.shot.info='The first small movement gives away the outcome.';
   shot.shot.directedFor=shot.shot.intentKey=intentKey(shot,scene);
@@ -647,6 +648,9 @@ test('Flow binds the shot depth and focus cue to the outgoing prompt',async t=>{
 test('staged Flow keeps pose stills local and supports storyImages and endFrame',async t=>{
   const {call,shot,board,write,options,resultId,episode}=await fixture(t);
   board.STRUCTURE.scenes[0].videoDirection.stagedAction=true;
+  shot.shot.size='fs';
+  shot.shot.info='See the whole boat and where its wake reaches the shore.';
+  shot.shot.directedFor=shot.shot.intentKey=intentKey(shot,board.STRUCTURE.scenes[0]);
   board.STRUCTURE.scenes[0].pictureBeats=shot.moments.map((m,i)=>{
     m.beatKey='beat'+i;
     if(i)m.pictureNeed='required';
@@ -803,6 +807,10 @@ test('a previously submitted Flow job recovers only the exact earlier manifest',
   const {call,shot,board,write,resultId}=await fixture(t);
   const actions=(await import('../../skills/storyboard/references/action-exchanges.js')).default;
   const original=actions.bindActionLead;
+  // Keep the authored optics identical across the old and current prompt compilers.
+  const coverage=resolvedDirection(board.STRUCTURE.scenes[0],[shot]);
+  for (const part of shotVisualParts(shot,coverage.shots[0],{},''))
+    if (part.kind!=='camera') shot.videoDirection.prompt+='\n'+part.text;
   board.STRUCTURE.scenes[0].videoDirection.actionPace='continuous';
   write();
   try {
@@ -827,7 +835,7 @@ test('a previously submitted Flow job recovers only the exact earlier manifest',
 
 test('a Frames job submitted before episode registration can finish without a second generation', async t=>{
   const {episode,dir,call,shot,write,prepare,calls,resultId}=await fixture(t);
-  const {settings,prompt}=await call('diff',scope);
+  const {settings}=await call('diff',scope);
   await call('generate',await prepare());
   const person=join(episode,'../../assets/characters/mina');
   fs.mkdirSync(person,{recursive:true});
@@ -838,8 +846,10 @@ test('a Frames job submitted before episode registration can finish without a se
   fs.writeFileSync(join(dir,'cast.json'),JSON.stringify({characters:[{id:'mina'}]}));
   shot.visual.character=[{id:'mina'}];
   write();
-  for (const key of ['feel','info','intentKey','directedFor']) delete shot.shot[key];
+  // Reconstruct the original board byte-for-byte for the pinned historical digest.
+  for (const key of ['feel','info','intentKey','directedFor','size','angle','depth']) delete shot.shot[key];
   write();
+  const {prompt}=await call('diff',scope);
   // 0.136.4 included the object-form cast in the board but omitted its face from the shot inputs.
   const file=join(episode,'../../.work/google-flow/session.json');
   const state=JSON.parse(fs.readFileSync(file,'utf8'));
@@ -868,7 +878,8 @@ test('a signed timed Flow take from 0.136.3 can be recovered but never resubmitt
   const {episode,call,prepare,shot,board,write,calls}=await fixture(t);
   const approval=await prepare();
   await call('generate',approval);
-  for (const key of ['feel','info','intentKey','directedFor']) delete shot.shot[key];
+  // Reconstruct the original board byte-for-byte for the pinned historical digest.
+  for (const key of ['feel','info','intentKey','directedFor','size','angle','depth']) delete shot.shot[key];
   write();
   board.STRUCTURE.scenes[0].videoDirection.actionPace='continuous';
   shot.moments[0].actionCue={atSeconds:0,basisSeconds:4};
@@ -1119,7 +1130,7 @@ test('Flow enforces ready camera review on new shot sync, draft, generate and ba
   // Restore clean board without unregistered character for video submission tests.
   delete board.SB_DOC;
   fs.rmSync(join(dir,'cast.json'));
-  delete shot.shot.angle;
+  shot.shot.angle='eye';
   writeOnly();
   review('ready');
 
@@ -1132,11 +1143,11 @@ test('Flow enforces ready camera review on new shot sync, draft, generate and ba
   assert.equal(calls.includes('generate'),false);
 
   // 4. Revise & re-approve, draft/submit, then delete/corrupt the camera review receipt — observe & download STILL recover cleanly!
-  shot.shot.angle='eye';
+  shot.shot.angle='high';
   // A local preview stays out of both the submitted and recovered input lists.
   shot.videoDirection.motionReferencePaths=['previz/shot.mp4'];
   writeOnly();
-  review('ready','Set explicit eye-level angle and restored approved camera review.');
+  review('ready','Set an elevated angle and restored approved camera review.');
   const revisedPlan=await call('diff',scope);
   assert.deepEqual(revisedPlan.blockers,[]);
   const r2={spaceId,requestId:'flow-recovered'};
