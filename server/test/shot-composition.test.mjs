@@ -820,3 +820,26 @@ test('advisory shift and insert hints preserve warn severity without blocking re
   assert.equal(setupRes.status, 'ready');
   assert.ok(!setupRes.findings.some(f => f.code === 'shot_merge_candidate'));
 });
+
+test('a mid-move crop travels in the continuous performance even without an illustrated guide', async()=>{
+  const {orderedStates,momentSchema,checkContinuousPrompt} = await import('../dist/shot-composition.js');
+  const shot={id:'s0001',moments:[
+    {id:'a',beatKey:'begin',visible:'The runner enters.',pictureNeed:'opening'},
+    momentSchema.parse({id:'b',beatKey:'skip',visible:'Both boots clear the hurdle.',pictureNeed:'none',cameraSize:'fs'}),
+    {id:'c',beatKey:'end',visible:'Her expression softens.',pictureNeed:'none'}]};
+  const text=orderedStates(shot);
+  assert.match(text,/boots clear the hurdle.*full shot.*expression softens/);
+  checkContinuousPrompt(text,[]);
+  checkOrderedStates(shot,text);
+  assert.throws(()=>checkOrderedStates(shot,text.replace('full shot','close-up')),/moment_order/);
+
+  // The compiler names the same landing twice, first in words and then in the authored crop.
+  shot.shot={size:'fs',landing:{subject:'Her face',crop:'cu from collarbones to forehead'}};
+  shot.moments[0].cameraSize='fs';
+  shot.moments[2].cameraSize='cu';
+  const move=completeShotDirection(shot,'Opening crop: Full shot. The camera pushes in as she lands.\n'+orderedStates(shot));
+  checkContinuousPrompt(move,[]);
+  checkOrderedStates(shot,move);
+  for(const edit of ['Cut to the audience.', 'Then a wide shot of the finish line.'])
+    assert.throws(()=>checkContinuousPrompt(move+' '+edit,[]),/shot_setup_change/);
+});

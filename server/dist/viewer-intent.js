@@ -1,3 +1,4 @@
+import { cropScale, isComposition } from './shot-size.js';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { isDeepStrictEqual } from 'node:util';
@@ -45,6 +46,19 @@ function direction(card) {
         card?.narration?.map(l => l.acting).filter(Boolean) ?? [], v?.camera, v?.guideFrames?.filter(g => g.cameraAnchor || g.framing || g.momentIds) ?? [], v?.action, v?.expression, v?.lighting,
         v?.characterInputs, v?.composition, v?.blocking, v?.frames, card?.sound, card?.openingSound, card?.transitionCue]);
 }
+// A renewed framing rationale can preserve the setup. A sound edit alone cannot.
+function visualDirection(card) {
+    const p = card?.shot, v = card?.visual;
+    return [p?.size, p?.angle, p?.arrangement, p?.cutRole, p?.depth, p?.techniques, p?.cameraWork, p?.coverage,
+        p?.landing, p?.eyeline, p?.composition, p?.space, p?.videoDesign, card?.moments, v?.camera,
+        v?.guideFrames?.map(g => [g.momentIds, g.cameraAnchor, g.framing, g.picture, g.imageDirection]),
+        v?.action, v?.expression, v?.lighting, v?.blocking, v?.composition];
+}
+function renewedFraming(card, old) {
+    const p = card.shot;
+    return !!(p?.why && clean(p.why) !== clean(old?.shot?.why) && p.size && p.angle && p.depth && p.cameraWork &&
+        usable(clean(p.why)) && !/^(ok|okay|same|keep|유지|그대로)$/i.test(clean(p.why)));
+}
 function sceneDirection(s) {
     const v = s?.videoDirection;
     const defaults = Object.entries(s?.directionDefaults ?? {}).filter(([, value]) => Array.isArray(value) ? value.length : !!value);
@@ -70,7 +84,9 @@ export function saveIntents(before, after) {
             const prior = key && old && key === intentKey(old, before.STRUCTURE?.scenes.find(s => s.no === old.scene)) && old.shot?.intentKey === key;
             const shotChange = direction(card) !== direction(old);
             const directed = shotChange || sceneChange;
-            const revised = shotChange || sceneChange && (!isDeepStrictEqual(scene.directionDefaults, oldScene?.directionDefaults) ||
+            const visualChange = shotChange && (after.STORY?.shotVideoVersion !== 2 ||
+                renewedFraming(card, old) || !isDeepStrictEqual(visualDirection(card), visualDirection(old)));
+            const revised = visualChange || sceneChange && (!isDeepStrictEqual(scene.directionDefaults, oldScene?.directionDefaults) ||
                 scene.videoDirection?.action !== oldScene?.videoDirection?.action);
             const prompt = card.videoDirection?.prompt !== old?.videoDirection?.prompt || card.referenceImage !== old?.referenceImage ||
                 !isDeepStrictEqual(card.visual?.video, old?.visual?.video) || !isDeepStrictEqual(card.visual?.imagePromptDrafts, old?.visual?.imagePromptDrafts);
@@ -149,9 +165,9 @@ export function effectiveShotDirection(scene, card) {
     const rackFocus = rack ? [trimText(rack.from), trimText(rack.to)].filter(Boolean).join(' -> ') || 'rack-focus' : undefined;
     const view = card.visual?.camera?.view;
     const landing = plan?.landing ? [trimText(plan.landing.subject), trimText(plan.landing.crop)].filter(Boolean).join(' / ') || undefined : undefined;
-    const endGuide = (card.visual?.guideFrames ?? []).find(g => g.cameraAnchor === 'end' && g.referenceUse !== 'pose');
+    const endGuide = (card.visual?.guideFrames ?? []).find(g => g.cameraAnchor === 'end' && isComposition(card, g));
     const closingSize = trimText(endGuide?.framing?.size)
-        ?? (plan?.landing?.crop ? trimText(plan.landing.crop.toLowerCase().match(/\b(els|ls|ws|fs|mfs|ms|mcu|cu|choker|ecu)\b/)?.[1]) : undefined);
+        ?? cropScale(plan?.landing?.crop);
     const closingSubject = trimText(plan?.landing?.subject)
         ?? trimText(endGuide?.imageDirection?.evidence)
         ?? trimText(endGuide?.picture);

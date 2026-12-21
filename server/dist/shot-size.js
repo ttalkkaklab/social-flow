@@ -54,6 +54,17 @@ const spatialCue = /반대 방향|방향|거리|복도|길|공간|멀어|멀리|
 const pureSpatialCue = /반대 방향|빈자리|빈 의자|텅 빈|멀어|멀리|전경과 배경|\b(opposite direction|empty|vacant|apart|dwarfed|across the (?:room|street|hall))\b/i;
 const advisoryRules = [
     {
+        intent: fear,
+        cue: /배경|뒤편|뒤에서|뒷문|복도|\b(background|behind|doorway|corridor|hallway)\b/i,
+        size: 'ws',
+        angleHint: 'eye or elevated view with a clear sightline past the subject to the threat',
+        moveHint: 'hold the two planes or reveal the threat with a restrained lateral move',
+        depthHint: 'keep the person and the danger behind them sharp together',
+        recommendedDepth: 'deep',
+        recommendedAngles: ['eye', 'high'],
+        why: 'Let the viewer spot the danger before the character does.',
+    },
+    {
         intent: /경외|압도|무력|\b(awe|overwhelmed|powerless\w*)\b/i,
         cue: /풍경|지평선|광활|거대|\b(vast|tiny|dwarfed|horizon|landscape)\b/i,
         size: 'els',
@@ -194,8 +205,7 @@ export function directingFromIntent(plan, opening = '') {
         (!rule.cue || rule.cue.test(infoText) || rule.cue.test(cueText)) &&
         (!rule.excludeCue || (!rule.excludeCue.test(infoText) && !rule.excludeCue.test(cueText))));
     if (exact) {
-        const matched = advisoryRules.find(rule => rule.size === exact.size && rule.intent.test(feelText))
-            ?? advisoryRules.find(rule => rule.size === exact.size);
+        const matched = base?.size === exact.size ? base : undefined;
         const defaultDepth = TIGHT_SCALES.has(exact.size) || exact.size === 'mcu' ? 'shallow' : 'deep';
         return {
             size: exact.size,
@@ -221,9 +231,70 @@ export function directingFromIntent(plan, opening = '') {
         why,
     };
 }
-const openingScale = (marks) => marks?.find(g => (g.cameraAnchor === 'start' || g.triggers.includes('opening')))?.framing?.size;
+export function isComposition(card, guide) {
+    return guide.referenceUse !== 'pose' &&
+        !card.moments?.some(m => m.referenceUse === 'pose' && guide.momentIds?.includes(m.id));
+}
+const openingScale = (marks, card) => marks?.find(g => isComposition(card ?? {}, g) && (g.cameraAnchor === 'start' || g.triggers?.includes('opening')))?.framing?.size;
+// A landing describes its own frame. Match longer crop names before "close-up".
+export function cropScale(crop) {
+    if (!crop)
+        return;
+    // A negative boundary may qualify an otherwise explicit crop ("cu, hands out of frame").
+    crop = crop.split(/\b(?:without|excluding|but not|with no)\b/i)[0];
+    const clauses = crop.split(/[,;.(\[–—]|\s+-\s+/);
+    const excluded = clauses.findIndex(clause => excludedCue.test(clause));
+    if (excluded >= 0)
+        crop = clauses.slice(0, excluded).join(' ');
+    const code = crop.toLowerCase().match(/\b(els|ls|ws|fs|mfs|ms|mcu|cu|choker|ecu)\b/)?.[1];
+    if (code)
+        return code;
+    if (/\bextreme[- ]close[- ]?up\b/i.test(crop))
+        return 'ecu';
+    if (/\b(?:tight|big)[- ]close[- ]?up\b/i.test(crop))
+        return 'choker';
+    if (/\b(?:medium[- ]close[- ]?up|chest[- ]up)\b/i.test(crop))
+        return 'mcu';
+    if (/\b(?:close[- ]?up|face only|forehead to chin)\b/i.test(crop))
+        return 'cu';
+    if (/\b(?:medium[- ]full(?: shot)?|knees?[- ]up)\b/i.test(crop))
+        return 'mfs';
+    if (/\b(?:medium shot|waist[- ]up)\b/i.test(crop))
+        return 'ms';
+    if (/\b(?:full[- ](?:body|length|shot)|head[- ]to[- ]toe)\b/i.test(crop))
+        return 'fs';
+    if (/\bextreme[- ](?:wide|long) shot\b/i.test(crop))
+        return 'els';
+    if (/\b(?:wide|long) shot\b/i.test(crop))
+        return 'ws';
+}
+export const scaleContrast = /거대|괴수|거인|절벽|초고층|발밑|수백\s*미터|까마득|\b(giant|coloss\w*|kaiju|titan|towering|cliff|skyscraper|abyss|dwarfed|hundreds?\s+of\s+meters?)\b/i;
+// Interval action can omit picture-beat phases. Only an actual movement cue
+// turns an unphased moment into a physical decision inside such a scene.
+export function physicalInterval(kind, visible) {
+    return !!kind && ['noncontact', 'solo', 'sustained', 'ensemble'].includes(kind) &&
+        /피한|피하|스친|도약|디딤|착지|붙잡|몸싸움|대형|\b(?:dodg\w*|evad\w*|duck(?:s|ing)?|miss(?:es|ing)?|leap\w*|jump\w*|land(?:s|ing)?|kick\w*|pivot\w*|skid\w*|grip\w*|grappl\w*|formation|in unison)\b/i.test(visible);
+}
+export function physicalOpening(plan, opening, phase, kind) {
+    if (kind === 'stillness' || plan?.cutRole ||
+        (phase !== 'start' && phase !== 'change' && (phase || !physicalInterval(kind, opening))))
+        return;
+    const cue = kind === 'solo' ? 'the subject’s balance, support and path'
+        : kind === 'noncontact' ? 'the gap and closest approach without contact'
+            : kind === 'sustained' ? 'the changing grip and continuing leverage'
+                : kind === 'ensemble' ? 'the group spacing and simultaneous responses'
+                    : 'the approach, point of contact and physical cause';
+    return {
+        size: kind === 'ensemble' || scaleContrast.test(opening) ? 'ws' : 'fs',
+        angleHint: 'choose a clear side or three-quarter view that separates the silhouettes and shows ' + cue,
+        moveHint: 'hold or track along the action axis without losing ' + cue,
+        depthHint: 'keep the active subjects and spatial landmarks legible across the required planes',
+        recommendedDepth: 'deep',
+        why: 'Keep ' + cue + ' legible before tightening onto a reaction.',
+    };
+}
 // Once the author fixes a view, changing the crop requires a coordinated view edit.
-export function applyIntentSize(plan, old, opening, guides) {
+export function applyIntentSize(plan, old, opening, guides, scene, moments = old?.moments) {
     if (plan.autoSize && old?.shot && plan.size === old.shot.size && plan.why === old.shot.why) {
         delete plan.size;
         delete plan.why;
@@ -231,8 +302,10 @@ export function applyIntentSize(plan, old, opening, guides) {
     delete plan.autoSize;
     if (plan.size || !plan.feel || !plan.info)
         return;
-    const pinned = openingScale(guides);
-    const choice = sizeFromIntent(plan, opening);
+    const pinned = openingScale(guides, { moments });
+    const key = moments?.[0]?.beatKey ?? old?.pictureBeat;
+    const phase = scene?.pictureBeats?.find(b => b.key === key)?.action?.phase;
+    const choice = physicalOpening(plan, opening ?? '', phase, scene?.videoDirection?.actionKind) ?? sizeFromIntent(plan, opening);
     if (pinned)
         plan.size = pinned;
     if (choice && (!pinned || pinned === choice.size)) {
@@ -289,10 +362,10 @@ export function emotionShiftAdvice(card, isV2 = false) {
     const isWide = !p.size || WIDE_SCALES.has(p.size);
     const isStatic = !p.cameraWork || p.cameraWork.technique === 'camera.static';
     const marks = card.visual?.guideFrames ?? [];
-    const endGuide = marks.find(g => g.cameraAnchor === 'end');
+    const endGuide = marks.find(g => g.cameraAnchor === 'end' && isComposition(card, g));
     const endSize = endGuide?.referenceUse === 'pose' ? undefined : endGuide?.framing?.size;
     const tightLanding = Boolean((endSize && (TIGHT_SCALES.has(endSize) || endSize === 'mcu')) ||
-        (p.landing?.crop && /\b(cu|mcu|ecu|close[- ]?up|choker)\b/i.test(p.landing.crop)));
+        ['cu', 'mcu', 'choker', 'ecu'].includes(cropScale(p.landing?.crop) ?? ''));
     if (p.cutRole === 'reaction' || (!isStatic && tightLanding) || (!isWide && (!isStatic || tightLanding)))
         return advice;
     const contractNote = isV2
@@ -393,14 +466,13 @@ export function insertDetailAdvice(card, isV2 = false) {
     ];
 }
 const MULTI_PLANE_CUE = /빈자리|빈 의자|텅 빈|배경|뒤편|뒤에서|반대 방향|전경과 배경|두 사람|두 인물|\b(empty|vacant|background|behind|opposite direction|both (?:people|characters|planes)|foreground and background)\b/i;
-export function depthIntentFindings(card, opening = '') {
+export function depthIntentFindings(card, opening = '', hint = directingFromIntent(card.shot, opening)) {
     const p = card.shot;
     if (!p?.feel || !p.info || !p.depth)
         return [];
     const depth = p.depth;
     if (!depth.mode)
         return [];
-    const hint = directingFromIntent(p, opening);
     if (!hint?.recommendedDepth)
         return [];
     const hasRackFocus = (p.techniques ?? []).some(t => t.id === 'camera.rack-focus');
@@ -430,8 +502,8 @@ export function sizeIntentFindings(card) {
         return [];
     const findings = [];
     const marks = card.visual?.guideFrames ?? [];
-    const start = openingScale(marks);
-    const endGuide = marks.find(g => g.cameraAnchor === 'end' && g.referenceUse !== 'pose');
+    const start = openingScale(marks, card);
+    const endGuide = marks.find(g => g.cameraAnchor === 'end' && isComposition(card, g));
     const end = endGuide?.framing?.size;
     if (!p.size || !p.why) {
         findings.push({
@@ -457,7 +529,7 @@ export function sizeIntentFindings(card) {
         if (hint && Object.hasOwn(SCALE_RANK, hint.size)) {
             const actualRank = SCALE_RANK[p.size];
             const hintRank = SCALE_RANK[hint.size];
-            const landingSize = p.landing?.crop?.toLowerCase().match(/\b(els|ls|ws|fs|mfs|ms|mcu|cu|choker|ecu)\b/)?.[1];
+            const landingSize = cropScale(p.landing?.crop);
             const closeRank = end && Object.hasOwn(SCALE_RANK, end)
                 ? SCALE_RANK[end]
                 : landingSize && Object.hasOwn(SCALE_RANK, landingSize)

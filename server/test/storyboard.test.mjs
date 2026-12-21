@@ -2779,6 +2779,8 @@ describe('images and the video prompt follow the icon attributes', () => {
     scene.pictureBeats=states.map((opening,i)=>({key:'b'+i,summary:opening,opening,
       action:{exchange:'window',phase:['start','change','reaction'][i]}}));
     const card=win.SCENES[1];
+    card.shot.angle ??= 'eye';
+    card.shot.depth ??= {mode:'shallow',focus:'the brass latch'};
     card.shot.cameraWork={technique:'camera.static',reason:'Her hand and the latch stay in view.'};
     card.shot.videoDesign={before:'Mina holds the wrong key.',action:'She opens the window.',after:states[2]};
     card.edit={in:0.1,out:4.5};
@@ -2871,6 +2873,8 @@ describe('images and the video prompt follow the icon attributes', () => {
     const prior=structuredClone(second);
     prior.id='s0001';
     prior.scene=2;
+    const {intentKey}=await import('../dist/viewer-intent.js');
+    prior.shot.directedFor=prior.shot.intentKey=intentKey(prior);
     changed.STRUCTURE.scenes.unshift({...structuredClone(changed.STRUCTURE.scenes[0]),no:2});
     prior.visual.guideFrames.at(-1).path='places/key.png';
     prior.visual.guideFrames.at(-1).sha256=createHash('sha256').update(png).digest('hex');
@@ -4721,4 +4725,23 @@ it('requires a named outgoing scene edit in the public tool and keeps it through
   const {sequence,...edit} = record;
   applyStoryboard({path:dir,scenes:[{...edit,summary:'A bell rings.'}]});
   assert.deepEqual(readBoard(dir).win.STRUCTURE.scenes[0].exitTransition,exitTransition);
+});
+
+it('a v2 intent revision needs visual direction or a renewed reason for a complete setup',async()=>{
+  const {intentKey,readyIntent,saveIntents}=await import('../dist/viewer-intent.js');
+  const card={id:'s0001',type:'points',scene:1,shot:{feel:'Shyness',info:'Her eyes drop.',why:'Keep both eyes in view.',
+    size:'mcu',angle:'eye',depth:{mode:'shallow',focus:'her eyes'},cameraWork:{technique:'camera.static',reason:'Wait for the blink.'}}};
+  card.shot.directedFor=card.shot.intentKey=intentKey(card);
+  const board={STORY:{shotVideoVersion:2},STRUCTURE:{scenes:[{no:1}]},SCENES:[card]};
+  const next=structuredClone(board);
+  next.SCENES[0].shot.feel='A sudden release of tension';
+  assert.deepEqual(saveIntents(board,next),[]);
+  assert.equal(readyIntent(next.SCENES[0]),false);
+  for(const [patch,ready] of [[{sound:{diegetic:'Rain.'}},false],[{shot:{why:'OK'}},false],
+    [{shot:{why:'Keep her shoulders and eyes together as she exhales.'}},true],[{shot:{angle:'high'}},true]]){
+    const after=structuredClone(next);
+    Object.assign(after.SCENES[0],patch,{shot:{...next.SCENES[0].shot,...patch.shot}});
+    assert.deepEqual(saveIntents(next,after),[]);
+    assert.equal(readyIntent(after.SCENES[0]),ready);
+  }
 });

@@ -18,6 +18,16 @@ test('the visible cue determines which part of the same emotion needs the frame'
   assert.equal(sizeFromIntent({feel:'Fear',info:'Her face changes.'},'A corridor.')?.size,undefined);
 });
 
+test('matching a crop alone never borrows the direction of another emotion', () => {
+  const danger = directingFromIntent({feel:'Tension',info:'A stranger appears behind her in the corridor.'});
+  assert.equal(danger.size,'ws');
+  assert.equal(danger.recommendedDepth,'deep');
+  assert.doesNotMatch(JSON.stringify(danger),/void|emptiness|grief/);
+  const retreat = directingFromIntent({feel:'Anger',info:'She steps back.'});
+  assert.equal(retreat.size,'mfs');
+  assert.doesNotMatch(JSON.stringify(retreat),/pursuer|follow matching/);
+});
+
 test('directing hints, size mismatch, emotional shift and detail insert advice stay contextual and precise', () => {
   for (const [feel,info,expectedSize] of [
     ['모찌의 서운함','표정이 굳는다','mcu'],
@@ -152,4 +162,30 @@ test('regression guards: off-screen cues, wide-to-tight landing, pose guides, an
   nextBoard.SCENES[1].shot.angle = 'eye';
   const regWarnings = directionRegressionWarnings(prevBoard, nextBoard);
   assert.ok(regWarnings.some(w => w.code === 'camera_setup_copied' && w.where === 's0002' && /across scenes 1 -> 2/.test(w.what)));
+});
+
+test('an authored action phase and its pose guide cannot pull the automatic opening into a facial close-up', () => {
+  const scene = {videoDirection:{actionKind:'noncontact'}, pictureBeats:[{key:'step',action:{phase:'start'}}]};
+  const plan = {feel:'분노',info:'얼굴을 노려보며 달려든다'};
+  const visible = plan.info;
+  const moments = [{id:'a',beatKey:'step',visible}];
+  const choose = (extra,guide) => {
+    const shot = {...plan,...extra};
+    applyIntentSize(shot,undefined,visible,guide ? [guide] : [],scene,moments);
+    return shot;
+  };
+  const guide = {momentIds:['a'],triggers:['opening'],framing:{subjectId:'rival',size:'ms'}};
+  assert.equal(choose({}).size,'fs');
+  assert.match(choose({}).why,/gap/);
+  assert.equal(choose({size:'cu'}).size,'cu');
+  assert.equal(choose({cutRole:'reaction'}).size,'cu');
+  assert.equal(choose({},guide).size,'ms');
+  assert.equal(choose({},{...guide,referenceUse:'pose'}).size,'fs');
+  for (const [crop,scale] of [['medium close-up','mcu'],['extreme close up','ecu'],['waist-up','ms'],
+    ['cu on Mina, hands out of frame','cu'],['close-up without headroom','cu'],
+    ['cu on Mina (hands out of frame)','cu'],['cu — doorway off-screen','cu'],
+    ['Mina, waist-up, hands out of frame','ms'],['medium shot (not a close-up)','ms'],
+    ['full length','fs'],['head to toe','fs'],['medium full shot','mfs'],['no close-up',undefined]]) {
+    assert.equal(effectiveShotDirection(undefined,{shot:{landing:{subject:'the rival',crop}}}).closingSize,scale);
+  }
 });
