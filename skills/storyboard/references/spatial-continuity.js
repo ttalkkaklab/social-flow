@@ -195,8 +195,10 @@ function sceneState(board) {
       .filter(([,mark])=>mark?.normal).map(([id])=>id)));
     const floorMarks=new Map((loc.staging?.actors || []).map(a=>[a.id,a.via || []]));
     const frameCount=preview?.frames || samples.at(-1)?.frame;
-    for (const {phase,i,time,sample,camera,guide,guideFrame,matchedGuide} of times) {
-      const applies=c=>c.phase===phase && (c.guideFrame===undefined ? !guideFrame : c.guideFrame===(guideFrame ?? matchedGuide));
+    const atMark=(c,t)=>c.phase===t.phase && (c.guideFrame===undefined ? !t.guideFrame : c.guideFrame===(t.guideFrame ?? t.matchedGuide));
+    for (const [index,instant] of times.entries()) {
+      const {phase,i,time,sample,camera,guide,guideFrame,matchedGuide}=instant;
+      const applies=c=>atMark(c,instant);
       for (const change of changes.filter(applies)) {
         const old = roster.get(change.actor);
         if (change.kind !== 'enter' && (!old || old.exited)) { warn('spatial_actor_unknown '+change.actor); continue; }
@@ -274,14 +276,18 @@ function sceneState(board) {
           warn('spatial_head_invalid '+id);
         if (a.seat && seats.has(a.seat)) warn('spatial_seat_duplicate '+a.seat);
         if (a.seat) seats.add(a.seat);
-        if (pose && (!vector(pose.position) || delta(pose.position,a.position)>.08) && (explicitlyMapped || i===0))
+        // A floor key on the way to an exit or move is a waypoint.
+        // At the declared arrival itself the map still wins.
+        const inTransit=i===1 && changes.some(c=>c.actor===id && ['move','exit'].includes(c.kind) &&
+          times.findIndex(t=>atMark(c,t))>index) &&
+          !changes.some(c=>c.actor===id && ['enter','move'].includes(c.kind) && applies(c));
+        if (pose && (!vector(pose.position) || !inTransit && delta(pose.position,a.position)>.08) && (explicitlyMapped || i===0))
           warn('spatial_seat_changed '+phase+' '+id);
         const travelling=changes.some(c=>c.actor===id && c.kind==='move');
         if (i===1 && explicitlyMapped && !travelling && !changes.some(c=>c.actor===id && ['enter','exit'].includes(c.kind)) &&
           route.some(k=>!vector(k.position) || delta(k.position,a.position)>.08))
           warn('spatial_seat_changed middle '+id);
-        const between=i===1 && !via && (!explicitlyMapped || travelling &&
-          !changes.some(c=>c.actor===id && c.kind==='move' && applies(c)));
+        const between=i===1 && (!explicitlyMapped || inTransit);
         const floor=between && (route.length || item?.end) && floorPosition(item,route,time);
         const [x,y,z] = floor || (!explicitlyMapped && i && vector(pose?.position) ? pose.position : a.position);
         pin(id,[x,y,(pose?.position?.[2] ?? z)+a.height*.92],true,a.seat);

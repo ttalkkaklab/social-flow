@@ -96,6 +96,20 @@ test('measured and staged seat swaps cannot override the map after the opening',
   c.visual.stagingPreview={frames:21,contact:{samples:[{frame:11,camera:front,guides:[2],
     subjects:{guest:point(.45),host:point(.75)}}]}};
   assert.deepEqual(plan().issues,[]);
+  c.shot.location.staging.actors[0].via=[{at:.5,position:[-.2,0,0]}];
+  assert.deepEqual(plan().issues,[]);
+  hall.changes.a=[{kind:'exit',phase:'end',actor:'guest',reason:'Leaves by the aisle.'}];
+  assert.deepEqual(plan().issues,[]);
+  delete c.shot.location.staging.actors[0].via;
+  assert.deepEqual(plan().issues,[]);
+  // Even two closely spaced marks within the drift allowance cannot swap.
+  const near=card('tight'), local=fixture(near);
+  local.hall.landmarks={};
+  for (const actor of near.shot.location.blocking.actors)
+    actor.start.position=local.hall.actors[actor.id].position=[actor.id==='guest'?-.2:.2,0,0];
+  near.visual.stagingPreview={frames:21,contact:{samples:[{frame:11,camera:front,
+    subjects:{guest:point(.55),host:point(.45)}}]}};
+  assert.ok(local.plan().issues.includes('spatial_projection_reversed middle guest host'));
 });
 test('closed eyes are neither a downward look nor a hidden gaze',()=>{
   const {hall,plan}=fixture(card('a'));
