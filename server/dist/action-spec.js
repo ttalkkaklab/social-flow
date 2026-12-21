@@ -171,6 +171,11 @@ export function resolveAction(board, sha, input) {
     const result = compileAction(board, scene, actionSpecSchema.parse(spec), priorState(board, scene.no));
     const active = result.unresolved.filter(slot => slot.stage === result.earliestStage);
     const route = input.route ?? 'other';
+    if (route === 'google_flow')
+        for (const shot of result.shots) {
+            if (actionSlice({ ...scene, actionSpec: spec }, shot.id) && shot.moments.filter(m => m.pictureNeed === 'required').length > 4)
+                result.warnings.push('action_story_images_capacity: ' + shot.id + ' needs more than four guide moments. Check the five-image limit including the opening.');
+        }
     return { ...result, nextChoices: active, digest: actionDigest(result.draft), expectedSha256: sha, route, requirements: route === 'gateway_h3'
             ? 'Check ordered stills including cast against nine slots. No motion movie or event timestamps.'
             : route === 'google_flow' ? 'Inspect one shot with flow_prepare and flow_session diff. Use Ingredients and ordered storyImages with noPreviz for required guides. Keep native dialogue and registered voices.'

@@ -169,3 +169,13 @@ test('stable action carries state across playback scenes and resets only with ti
  next.actor='guard';
  assert.throws(run,/wrong holder/);
 });
+
+test('Flow warns about a fifth guide before the editor receives a shot',()=>{
+  const {run,board}=fixture();
+  const moments=board.SCENES[0].moments;
+  for(const id of ['d','e','f'])moments.push({...moments[2],id});
+  assert.match(run({route:'google_flow'}).warnings.join(),/action_story_images_capacity: s0001/);
+  assert.deepEqual(run({route:'gateway_h3'}).warnings,[]);
+  moments.pop();
+  assert.deepEqual(run({route:'google_flow'}).warnings,[]);
+});

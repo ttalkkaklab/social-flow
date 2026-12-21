@@ -49,3 +49,9 @@ The assessment below is the final independent response, preserved before the sui
 > - **P2 — Same-time unmarked scene bridge (`action-spec.ts:157`):** Consider allowing `reset.evidence` to match an intervening unmarked scene's `event`/`summary` when `timeCue` is absent.
 >
 > SCORE: 96/100
+
+## Google Flow follow-up
+
+The same Antigravity session assessed the combined Google Flow and H3 implementation at **96/100**. The five subscores in table order were 25, 19, 23, 14 and 15. The Flow suite exercised editor drafts through a simulated driver. No live media was generated.
+
+The follow-up found that previous sound and blocking cues could survive a structured rewrite. The Flow compiler now omits those cues and uses the ordered performance with the approved sound draft. A fifth required guide triggers a capacity warning during Flow resolution. Preparation checks actual guide count and the session checks attachment order. Recovery of older signed calls stays separate from new structured authoring. The recovery delta and cross-scene clearing limits above still apply.

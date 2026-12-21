@@ -137195,6 +137195,10 @@ function resolveAction(board, sha7, input2) {
   const result2 = compileAction(board, scene, actionSpecSchema.parse(spec), priorState(board, scene.no));
   const active2 = result2.unresolved.filter((slot2) => slot2.stage === result2.earliestStage);
   const route2 = input2.route ?? "other";
+  if (route2 === "google_flow") for (const shot2 of result2.shots) {
+    if (actionSlice({ ...scene, actionSpec: spec }, shot2.id) && shot2.moments.filter((m2) => m2.pictureNeed === "required").length > 4)
+      result2.warnings.push("action_story_images_capacity: " + shot2.id + " needs more than four guide moments. Check the five-image limit including the opening.");
+  }
   return {
     ...result2,
     nextChoices: active2,
@@ -178667,8 +178671,8 @@ function bindTurnCues(prompt, turns) {
   }
   return prompt;
 }
-function previewPrompt(card, scene, template, plan2, inputs2, turns, blockers, localBlocking = false, legacy = false, replayTiming = false, previousPrompt = false) {
-  const residual = previousPrompt ? void 0 : actionResidual(scene, card.id);
+function previewPrompt(card, scene, template, plan2, inputs2, turns, blockers, localBlocking = false, legacy = false, replayTiming = false, previousPrompt = false, replay = false) {
+  const residual = previousPrompt || replay ? void 0 : actionResidual(scene, card.id);
   let embedded;
   if (!template.trim()) {
     blockers.add("prompt_required");
@@ -178699,15 +178703,8 @@ function previewPrompt(card, scene, template, plan2, inputs2, turns, blockers, l
       const notes = sceneShotNotes(card, false, true, true);
       const rows2 = { ...coverage2.common, ...coverage2.shots[0] };
       const parts = shotVisualParts(card, rows2, {}, residual ? "" : notes.end, card.timeline?.framing, false, true).filter((p) => p.kind !== "camera" || !plan2.shots[0]?.movement).map((p) => p.text);
-      const extra = [
-        ...parts,
-        notes.blocking,
-        ...!card.moments?.length ? [notes.action] : [],
-        ...notes.beats,
-        notes.sound,
-        card.sound?.diegetic,
-        rows2.soundPerspective && attributeWords("soundPerspective", rows2.soundPerspective)
-      ];
+      const performance3 = residual ? [] : [notes.blocking, ...!card.moments?.length ? [notes.action] : [], ...notes.beats, notes.sound, card.sound?.diegetic];
+      const extra = [...parts, ...performance3, rows2.soundPerspective && attributeWords("soundPerspective", rows2.soundPerspective)];
       for (const words2 of new Set(extra)) if (typeof words2 === "string" && words2 && !prompt.includes(words2)) prompt += "\n" + words2;
     }
     if (previousPrompt && !legacy && (card.shot?.depth || card.shot?.techniques?.some((technique2) => technique2.id === "camera.rack-focus"))) {
@@ -178793,7 +178790,7 @@ function prepareFlow(args, localBlocking = false, legacy = false, replayTiming =
   const files3 = localSources(query2.episode);
   const file3 = join32(files3.directory, "scenes.js");
   const { win: board, sha256: boardSha256 } = preloaded ?? readBoard(file3, files3.read(file3));
-  if (!previousPrompt) {
+  if (!previousPrompt && !replay) {
     verifyActionReceipts(board);
     verifyActionBoard(board);
   }
@@ -178856,7 +178853,7 @@ function prepareFlow(args, localBlocking = false, legacy = false, replayTiming =
           checkVoiceInputs(sources2.inputs, issues);
           const camera = plans.find((p) => p.sceneNo === scene.no && p.part === c.id);
           if (!legacy && shotBoard && staleShotPrompt(board, scene.no, c.id)) issues.add("shot_prompt_stale");
-          const prompt2 = shotBoard ? previewPrompt(c, scene, c.videoDirection?.prompt ?? "", camera, sources2.inputs, turns2, issues, localBlocking, legacy, replayTiming, previousPrompt) : null;
+          const prompt2 = shotBoard ? previewPrompt(c, scene, c.videoDirection?.prompt ?? "", camera, sources2.inputs, turns2, issues, localBlocking, legacy, replayTiming, previousPrompt, replay) : null;
           let length3 = null;
           try {
             length3 = timing2(c, scene, story?.language, edit2.find((e2) => cards[e2.card] === c)?.handle, true, issues);
@@ -178903,11 +178900,13 @@ function prepareFlow(args, localBlocking = false, legacy = false, replayTiming =
         }
       }
       const plan2 = plans.find((p) => p.sceneNo === scene.no && p.part === part);
-      if (!previousPrompt && actionResidual(owner, card.id)) {
+      if (!previousPrompt && !replay && actionResidual(owner, card.id)) {
+        if (card.moments?.some((m2) => m2.pictureNeed === "required") && inputs2.filter((i2) => i2.role === "guide").length > 4)
+          blockers.add("action_story_images_capacity");
         for (const m2 of card.moments ?? []) if (m2.pictureNeed === "required" && !inputs2.some((i2) => i2.role === "guide" && i2.source && !i2.problem && Array.isArray(i2.detail?.momentIds) && i2.detail.momentIds.includes(m2.id)))
           blockers.add("action_delivery_missing");
       }
-      const prompt = previewPrompt(card, owner, direction2?.prompt ?? "", plan2, inputs2, turns, blockers, localBlocking, legacy, replayTiming, previousPrompt);
+      const prompt = previewPrompt(card, owner, direction2?.prompt ?? "", plan2, inputs2, turns, blockers, localBlocking, legacy, replayTiming, previousPrompt, replay);
       if (prompt && heights.length > 1) {
         const text6 = "Scale reference: " + heights.map((h2) => h2.id + " " + h2.cm + " cm").join(", ") + ". Let perspective shift naturally with lunges, closing distance and posture.";
         prompt.nodes.push({ kind: "text", text: "\n" + text6 });
@@ -179431,7 +179430,7 @@ function manifest(input2, binding, state3, replay, skipEligibility = !!replay, p
     else promotedEnd = { ...candidate2, uses: candidate2.uses.map((u) => ({ ...u, role: "end" })) };
   }
   const localGuides = items.filter((a) => !storyImages && a.uses.every((u) => u.role === "guide") && (!promotedEnd || a.sha256 !== endFrame) || a === clip2 && !motion2);
-  const structured = card && !previous && actionSlice(win.STRUCTURE?.scenes.find((s2) => s2.no === card.scene), card.id);
+  const structured = card && !replay && actionSlice(win.STRUCTURE?.scenes.find((s2) => s2.no === card.scene), card.id);
   if (structured && card && card.moments?.some((m2) => m2.pictureNeed === "required") && !storyImages)
     failures.add("action_story_images_required");
   const promptWords = single?.prompt?.nodes.map((n) => n.kind === "text" ? n.text : "").join(" ") ?? "";

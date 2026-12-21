@@ -395,7 +395,7 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
     else promotedEnd={...candidate,uses:candidate.uses.map(u=>({...u,role:'end'}))};
   }
   const localGuides=items.filter(a=>(!storyImages && a.uses.every(u=>u.role==='guide') && (!promotedEnd || a.sha256!==endFrame)) || a===clip && !motion);
-  const structured=card && !previous && actionSlice(win.STRUCTURE?.scenes.find(s=>s.no===card.scene),card.id);
+  const structured=card && !replay && actionSlice(win.STRUCTURE?.scenes.find(s=>s.no===card.scene),card.id);
   // Local blocking is insufficient for structured outcomes. A signed image sequence
   // keeps the opening and every required reference in their actual attachment order.
   if(structured && card && card.moments?.some(m=>m.pictureNeed==='required') && !storyImages)

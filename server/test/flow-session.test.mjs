@@ -1316,6 +1316,7 @@ test('structured Flow sends the projected motion and its required outcome once t
   assert.match(plan.prompt,/Then Image 3 The boat strikes the rock/);
   assert.equal(plan.prompt.split('The boat strikes the rock by the shore.').length,2);
   assert.match(plan.prompt,/Stone cracks/);
+  assert.doesNotMatch(plan.prompt,/Lapping water/);
   const sync={...unit,spaceId,rights:true,manifest:plan.manifest,images:storyImages};
   await call('sync',sync);
   const job=await call('draft',{...unit,...request,rights:true,manifest:plan.manifest,compositionGuide:true});

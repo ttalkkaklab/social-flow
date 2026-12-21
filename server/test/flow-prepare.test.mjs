@@ -328,6 +328,7 @@ test('structured Flow places native lines at the selected beat and rejects ambig
   const unit=run();
   assert.match(unit.prompt.rendered,/advances forward smoothly\.\s+"Wait\."\s+"Now\."\s+Then The case opens\./);
   assert.equal(unit.prompt.nodes.filter(n=>n.kind==='line').length,2);
+  assert.doesNotMatch(unit.prompt.rendered,/One soft click/);
   assert.ok(unit.blockers.includes('pinned_voice_unsupported'));
   scene.pictureBeats[1].scenarioEvents=['response'];
   bind();
