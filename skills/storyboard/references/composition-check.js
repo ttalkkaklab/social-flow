@@ -179,10 +179,15 @@ function propScale(history,shot,checks) {
     for (const span of check.propSpans) {
       const key=setupKey(camera,span.id);
       if (!key) continue;
-      const prior=history.get(key);
-      if (!prior) history.set(key,{width:span.width,id:shot.id});
-      else if (Math.max(prior.width,span.width)>1.15*Math.min(prior.width,span.width))
-        findings.add('prop_scale_change '+span.id+' '+prior.id+' '+prior.width+' '+span.width);
+      // Compare both the initial scale and the cut itself. Two small
+      // deviations on opposite sides of the baseline can make a large jump.
+      const current={width:span.width,id:shot.id};
+      const previous=history.get(key);
+      for (const prior of previous ? [previous.first,previous.last] : []) {
+        if (Math.max(prior.width,span.width)>1.15*Math.min(prior.width,span.width)+1e-12)
+          findings.add('prop_scale_change '+span.id+' '+prior.id+' '+prior.width+' '+span.width);
+      }
+      history.set(key,{first:previous?.first ?? current,last:current});
     }
   }
   return [...findings];

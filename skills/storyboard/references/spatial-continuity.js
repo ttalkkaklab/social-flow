@@ -588,7 +588,7 @@ function compare(plan,observations) {
           const dx=p.x-anchor.x, dy=p.y-anchor.y;
           const expected=Math.hypot(dx,dy);
           const advance=((actual.x-first.x)*dx+(actual.y-first.y)*dy);
-          if (p.kind==='landmark' && expected<.001 && Math.hypot(actual.x-first.x,actual.y-first.y)>.02)
+          if (p.kind==='landmark' && expected<.001 && Math.hypot(actual.x-first.x,actual.y-first.y)>.02+1e-12)
             problems.push('spatial_landmark_drift '+label+' '+p.id);
           if (expected>.05 && advance<expected*expected*.25)
             problems.push('spatial_motion_missing '+label+' '+p.id);

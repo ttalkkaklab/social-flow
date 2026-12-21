@@ -3772,19 +3772,20 @@ describe('images and the video prompt follow the icon attributes', () => {
         [b.id]:{start:{props:{slip:{...front,normal:[0,1,0],readers:['mina']}}}}}};
     win.SB_DOC.spatialContinuity={version:1,places:{room:hall}};
     a.visual.guideFrames=['opening','continuity'].map(trigger=>({triggers:[trigger],picture:'Mina holds the slip.',path:a.referenceImage}));
-    const read=()=>{
+    const read=(via=.18,arrival=.1)=>{
       writeFileSync(file,serializeBoard(win));
       const pictureReads=checkComposition({path:dir}).shots.flatMap(s=>s.pictureChecks.map(c=>({
         shotId:s.id,basis:s.basis,sha256:c.sha256,slot:c.slot,reviewer:'Host',verdict:'consistent',
         observation:'The slip rests between two fingertips.',
         hands:[{actor:'mina',holding:'slip',side:'left',forearmFrom:s.id===a.id?'left':'right',thumb:s.id===a.id?'near':'far'}],
-        propSpans:[{id:'slip',width:c.slot==='guide-2'?.18:.1}]})));
+        propSpans:[{id:'slip',width:s.id===b.id ? arrival : c.slot==='guide-2' ? via : .1}]})));
       return checkComposition({path:dir,pictureReads}).shots;
     };
     const first=read();
     assert.match(first[0].joinChecks.join(),/prop_scale_change slip/);
     assert.match(first[1].joinChecks.join(),/prop_grip_change slip mina forearmFrom.*prop_grip_change slip mina thumb/);
     assert.match(first[1].joinChecks.join(),/prop_face_change slip/);
+    assert.match(read(.09,.112)[1].joinChecks.join(),/prop_scale_change slip s0001 0.09 0.112/);
     hall.cameras[b.id].position=[0,3,1.5];
     hall.focusMarks[b.id].start.props.slip={...front,readers:['mina']};
     assert.deepEqual(read()[1].joinChecks,[]);

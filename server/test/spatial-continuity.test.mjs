@@ -224,6 +224,10 @@ test('an unmarked camera on the axis retains the bank and a hold protects fixed 
   seen[1].points.find(p=>p.id==='guest').x+=.025;
   const drift=spatial.compare(still,seen).filter(f=>f.startsWith('spatial_landmark_drift'));
   assert.deepEqual(drift,['spatial_landmark_drift middle lamp']);
+  const marks=seen.map(f=>f.points.find(p=>p.id==='lamp'));
+  marks[0].x=marks[2].x=.30;
+  marks[1].x=.32;
+  assert.doesNotMatch(spatial.compare(still,seen).join(),/spatial_landmark_drift/);
 });
 
 test('detect unbridged camera banks through an insert and measure focus, pitch and subject scale',()=>{
