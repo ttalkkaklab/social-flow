@@ -135,6 +135,24 @@ Before rendering, set `visibleHands` on the guide. For example
 physical copy. Keep an empty hand explicit. At a transfer name both hands while they share
 contact. After release change custody in the prop ledger. A wide stance is poor evidence
 for a fingertip. Use an insert for changes in perforation or a hidden edge.
+
+For a hand insert, trace each sleeve back to its owner's shoulder in the master.
+At approach, contact, rotation and release, set the visible grip in that guide's own view.
+For example, add `"forearmFrom":"lower_left","thumb":"near"` to a `visibleHands` entry.
+Trace from the pinch back toward the elbow. Choose `left`, `lower_left`, `below`,
+`lower_right`, `right`, `upper_right`, `above` or `upper_left`. For flat props, the thumb
+touches the `near` face, `far` face or `edge` as seen by the camera. A reverse can change
+both readings while the same anatomical hand holds the object. A flip on a locked camera
+needs a visible turn or release. If a wrist jumps across the grip, check the blocking first.
+Keep the last good grip as a reference when regenerating the broken guide.
+
+Have a second reader describe the sleeve and thumb before seeing the plan. Submit those
+fields in `pictureReads[].hands[]`. An omitted planned cue gives `picture_grip_unverified`.
+`picture_grip_conflict` blocks the still. An unplanned cue remains unchecked.
+For an on-screen reader, sight along the plane from the actor's eyes as well as the lens.
+If the edge, print and reverse side dissolve into a pink streak, the direction is unknown.
+Stop down and compensate with light, move the object closer to the face plane, or cut to a
+separate view. Check the paper, then the reaction, at native size.
 For an eye lift on a locked camera keep the opening gaze on the object and mark the later
 `look` at the instant it reaches the partner. When the reaction is the payoff on a locked camera, bind a second guide with
 `triggers:["result"]` and the final moment ID in `momentIds`. Reserve `cameraAnchor:"end"`
@@ -163,6 +181,13 @@ a guide, including a midpoint guide. Use the actual pose at each instant. No int
 assumed. Compare projected positions against a stationary-camera control. If the geometry of
 a known push cannot be distinguished from a hold, find a nearer mark or add a view.
 The Blender sample at the exact frame takes precedence when available.
+
+When a move follows a hold, take one more sample at the last stationary frame. For a
+shot spanning frames 553 through 721, a departure after frame 591 gives
+`at:(591-553)/(721-553)`. Match both poses against fixed landmarks. Inspect the first
+moving sample for acceleration. A nod can change head height during a stationary hold.
+Check perspective against the set and track focus distance to the eye at every mark.
+Use the actual take to judge the duration of the hold and the focus pull.
 
 Read `metrics.axes` as the signed side of a world line between two actors. A reply keeps
 the same side. A sign flip calls for a visible bridge and a documented `shot.lineCrossing`.

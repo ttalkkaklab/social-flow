@@ -131,6 +131,11 @@ function inspectPictures(shot, basis, reads) {
         if (!hand) findings.push('picture_hand_missing '+expected.actor+' '+expected.side);
         else if ((expected.holding && expected.holding!==hand.holding) || (expected.state && expected.state!==hand.state))
           findings.push('picture_hand_state '+expected.actor+' '+expected.side);
+        if (hand) for (const field of ['forearmFrom','thumb']) {
+          if (!expected[field] || hand[field]===expected[field]) continue;
+          const code=hand[field] ? 'picture_grip_conflict' : 'picture_grip_unverified';
+          findings.push([code,hand.actor,hand.side,field,expected[field],hand[field] || 'unseen'].join(' '));
+        }
       }
       if (guide.visibleHands) for (const hand of read.hands || []) {
         if (!guide.visibleHands.some(h=>h.actor===hand.actor && (h.side==='either' || h.side===hand.side)))
@@ -369,7 +374,8 @@ function prepare(win, dir, options = {}) {
       spatial.compare(shot.spatial,observation?.frames);
     findings.push(...result);
     const decision = {
-      pictureReview:pictureChecks.some(c=>c.findings.some(f=>!['picture_unverified','picture_read_stale','picture_inconclusive'].includes(f)))
+      pictureReview:pictureChecks.some(c=>c.findings.some(f=>!f.startsWith('picture_grip_unverified ') &&
+        !['picture_unverified','picture_read_stale','picture_inconclusive'].includes(f)))
         ? 'conflict' : unavailable || pictureChecks.some(c=>c.findings.length) ? 'unverified' : 'consistent',
       ...(unmapped ? {spatialReview:'unverified'} : shot.spatial ? {spatialReview:result.some(f=>!f.startsWith('spatial_unverified') && !f.startsWith('spatial_observation_stale'))
         ? 'conflict' : result.length || unavailable ? 'unverified' : 'consistent'} : {}),

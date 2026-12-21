@@ -44,6 +44,13 @@ a check of the actor's mark, camera and performance. A visible lean can explain 
 For `prop_contact_unverified`, find the first contact in the intervening action.
 A joint grip establishes possession at that instant, not the earlier approach.
 
+In inserts, trace back from the held edge to the sleeve. Record `forearmFrom` and
+`thumb` in the hand read before revealing each guide. A hand can stay anatomically
+left while its sleeve moves impossibly across the frame. Compare the contact side,
+print direction and wrist turn. Keep a hidden cue unverified. Check the actor's
+view of a page separately from the viewer's. A blurred edge cannot show who can
+read it. Follow the [grip checks](../storyboard/references/spatial-continuity.md#portable-camera-plans-and-evidence).
+
 For a full board cover every playback shot and incoming cut; report unscheduled cards separately.
 Before generating, check where the camera stands relative to bodies and fixed landmarks, the
 scene opening, selected location panel and any camera-matched set. A reciprocal over-the-shoulder

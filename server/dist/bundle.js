@@ -145288,7 +145288,8 @@ function cameraReviewPacket(episode, board, sceneNo, confineRoot) {
         advice.push(`${finding.code}: ${id7} ${finding.message}`);
         if (finding.consequential) {
           if (isV2 && (finding.code === "shot_static_travel" || finding.code === "moment_framing_mismatch")) directionProblems.push(`${finding.code}: ${id7} ${finding.message}`);
-          const reqRead = finding.code === "moment_coverage_conflict" && finding.momentId ? Boolean(card.moments?.find((m2) => m2.id === finding.momentId)?.requiresRead) : false;
+          const moment = finding.code === "moment_coverage_conflict" && finding.momentId ? card.moments?.find((m2) => m2.id === finding.momentId) : void 0;
+          const reqRead = moment?.requiresRead || moment?.pictureNeed === "required" && moment.readWindow;
           unresolvedConflicts.push({
             code: finding.code,
             shotId: id7,
@@ -145586,7 +145587,7 @@ function assertConsequentialConflictsReviewed(packet, review2, recorded) {
   for (const conflict of conflicts) {
     if (conflict.code === "moment_coverage_conflict" && conflict.requiresRead) {
       throw new Error(
-        `camera_review_conflict_unresolved: ${conflict.shotId}/${conflict.momentId ?? "moment"} marks requiresRead:true while moment_coverage_conflict remains open (${conflict.message}). Revise size, cameraWork or landing on the board before recording ready.`
+        `camera_review_conflict_unresolved: ${conflict.shotId}/${conflict.momentId ?? "moment"} has requiresRead:true or a timed required picture while moment_coverage_conflict remains open (${conflict.message}). Revise size, cameraWork or landing on the board before recording ready.`
       );
     }
   }
@@ -166066,6 +166067,10 @@ var usesCameraStates = (scene) => {
   const defaults2 = scene?.directionDefaults;
   return !!defaults2 && (defaults2.cameraHolds !== void 0 || defaults2.cameraRest !== void 0 || !!defaults2.cameraMoves?.some((move) => move.amplitude !== void 0 || move.scale !== void 0));
 };
+var gripView = {
+  forearmFrom: external_exports.enum(["left", "lower_left", "below", "lower_right", "right", "upper_right", "above", "upper_left"]).optional().describe("Direction from the grip back toward the elbow in this picture. Omit if the wrist and sleeve are hidden."),
+  thumb: external_exports.enum(["near", "far", "edge"]).optional().describe("Where the thumb contacts a flat prop relative to the lens.")
+};
 var guideFramesSchema = external_exports.array(external_exports.object({
   imageDirection: imageDirectionSchema.optional(),
   id: nonEmpty2.optional(),
@@ -166077,7 +166082,7 @@ var guideFramesSchema = external_exports.array(external_exports.object({
   prompt: nonEmpty2.optional().describe("Saved image prompt for this guide, authored through prompt_write"),
   cameraAnchor: external_exports.enum(["start", "via", "end"]).optional().describe("A composition along the scene move on this pictureBeat. Add a via only when the route needs it. These pictures stay in a single shot."),
   visibleSubjects: external_exports.array(nonEmpty2).optional().describe("IDs of actors, props or set objects that must be visible at this camera mark. Use an empty list for a deliberately empty view."),
-  visibleHands: external_exports.array(external_exports.object({ actor: nonEmpty2, side: external_exports.enum(["left", "right", "either"]), holding: nonEmpty2.optional(), state: nonEmpty2.optional() }).strict()).nonempty().optional().describe("The staged wrists that the camera must show for an acting cue or handover."),
+  visibleHands: external_exports.array(external_exports.object({ actor: nonEmpty2, side: external_exports.enum(["left", "right", "either"]), holding: nonEmpty2.optional(), state: nonEmpty2.optional(), ...gripView }).strict()).nonempty().optional().describe("The staged wrists that the camera must show for an acting cue or handover."),
   visibleRegions: external_exports.array(external_exports.object({ actor: nonEmpty2, part: external_exports.enum(["head", "face", "eyes", "mouth", "chest", "feet"]), center: external_exports.boolean().optional() }).strict()).nonempty().optional().describe("An actor and body region required in the picture. Set center when the feature is framed in the middle."),
   framing: external_exports.object({
     subjectId: nonEmpty2,
@@ -166801,6 +166806,7 @@ var compositionCheckSchema = external_exports.object({
       side: external_exports.enum(["left", "right"]),
       holding: nonEmpty2.optional(),
       state: nonEmpty2.optional(),
+      ...gripView,
       height: external_exports.enum(["below_waist", "waist", "chest", "face", "above_head"]).optional()
     }).strict()).optional()
   }).strict()).optional(),
@@ -166978,7 +166984,7 @@ var storyboardApplySchema = external_exports.object({
   imagePromptDrafts: external_exports.array(external_exports.union([
     external_exports.object({ id: shotIdSchema, role: imagePromptRole, prompt: nonEmpty2 }).strict(),
     external_exports.object({ id: shotIdSchema, guideFrame: external_exports.number().int().positive(), prompt: nonEmpty2 }).strict()
-  ])).min(1).optional().describe("Save planned image text by shot and frame role before generation. Supply the current expectedSha256."),
+  ])).min(1).optional().describe("Supply the current expectedSha256. For each draft, select the shot ID and either a frame role or a one-based guideFrame."),
   insertShots: external_exports.array(external_exports.object({
     after: external_exports.number().int().min(0).optional(),
     afterId: shotIdSchema.optional(),
@@ -167275,24 +167281,35 @@ function patchImageDrafts(shots, scenes, drafts, shotOwned = false) {
   for (const draft of drafts) {
     const { id: id7, prompt } = draft;
     const at2 = shotIndex(shots, id7, "imagePromptDrafts");
-    const key = id7 + ":" + ("role" in draft ? draft.role : "guide-" + draft.guideFrame);
+    const shot2 = shots[at2];
+    const scene = scenes.find((scene2) => scene2.no === shot2.scene);
+    const opening = openingMark(shot2);
+    const shared6 = shotOwned && shotVideo2().isGeneratedShot(scene, shot2) && ("role" in draft ? draft.role === "start" || draft.role === "shot_reference" : !!opening && opening === shot2.visual?.guideFrames?.[draft.guideFrame - 1]);
+    const key = id7 + ":" + (shared6 ? "shot_reference" : "role" in draft ? draft.role : "guide-" + draft.guideFrame);
     if (draftTargets.has(key)) throw new Error("imagePromptDrafts: duplicate frame " + key);
     draftTargets.add(key);
-    const shot2 = shots[at2];
+    const visual = { ...shot2.visual };
+    if (shared6 && visual.imagePromptDrafts) {
+      visual.imagePromptDrafts = { ...visual.imagePromptDrafts };
+      for (const role4 of ["start", "shot_reference"])
+        if (visual.imagePromptDrafts[role4] !== void 0) visual.imagePromptDrafts[role4] = prompt;
+    }
     if ("guideFrame" in draft) {
       const guides = shot2.visual?.guideFrames?.slice();
       const index2 = draft.guideFrame - 1;
       if (!guides?.[index2]) throw new Error("shot_image_guide_missing: " + key);
       guides[index2] = { ...guides[index2], prompt };
-      shots[at2] = { ...shot2, visual: { ...shot2.visual, guideFrames: guides } };
+      shots[at2] = { ...shot2, visual: { ...visual, guideFrames: guides } };
       continue;
     }
     const { role: role3 } = draft;
-    if (shotOwned && shotVideo2().isUnownedPicture(scenes.find((scene) => scene.no === shot2.scene), shot2, role3)) throw new Error(sceneFrameRefusal(id7));
+    if (shotOwned && shotVideo2().isUnownedPicture(scenes.find((scene2) => scene2.no === shot2.scene), shot2, role3)) throw new Error(sceneFrameRefusal(id7));
     const members = shots.filter((member) => member.scene === shot2.scene);
-    if ((role3 === "scene_start" || role3 === "scene_end" || role3 === "shot_reference") && (!scenes.some((scene) => scene.no === shot2.scene) || role3 === "scene_start" && members[0] !== shot2 || role3 === "scene_end" && members.at(-1) !== shot2))
+    if ((role3 === "scene_start" || role3 === "scene_end" || role3 === "shot_reference") && (!scenes.some((scene2) => scene2.no === shot2.scene) || role3 === "scene_start" && members[0] !== shot2 || role3 === "scene_end" && members.at(-1) !== shot2))
       throw new Error("scene_image_scope: choose the shot that owns this scene frame");
-    shots[at2] = { ...shot2, visual: { ...shot2.visual, imagePromptDrafts: { ...shot2.visual?.imagePromptDrafts, [role3]: prompt } } };
+    if (shared6 && opening?.prompt)
+      visual.guideFrames = visual.guideFrames?.map((g) => g === opening ? { ...g, prompt } : g);
+    shots[at2] = { ...shot2, visual: { ...visual, imagePromptDrafts: { ...visual.imagePromptDrafts, [role3]: prompt } } };
   }
 }
 var sceneFrameRefusal = (shotId) => "shot_video_owner: on this board a scene has no opening or ending picture of its own and a generated shot has no end image. Draw the start image of " + shotId + " (role shot_reference), and a later composition of the same shot as one of its guide frames.";
@@ -170422,8 +170439,16 @@ function buildShotImageRequest(args, win) {
   const result2 = guideAnchor?.triggers?.includes("result") && finalMoment && guideAnchor.momentIds?.includes(finalMoment);
   const phase = guideAnchor && !isOpening(guideAnchor) ? guideAnchor.cameraAnchor === "end" || result2 ? "end" : "middle" : args.frame;
   const optics = loadFromHere2(join22(REFERENCES_DIR, "scene-direction.js")).opticsWords(visual.camera);
+  const pose = guideAnchor ?? (phase === "start" ? openingMark(shot2) : shot2.visual?.guideFrames?.find((g) => g.cameraAnchor === "end") ?? shot2.visual?.guideFrames?.find((g) => !isOpening(g) && g.triggers.includes("result") && finalMoment && g.momentIds?.includes(finalMoment)));
+  const wrists = (pose?.visibleHands ?? []).filter((h2) => h2.forearmFrom || h2.thumb).map((h2) => {
+    const owner2 = h2.actor + (h2.side === "either" ? " hand" : " " + h2.side + " hand");
+    const direction3 = h2.forearmFrom && "forearm approaches the grip from " + h2.forearmFrom.replace("_", " ") + " in this view";
+    const thumb = h2.thumb && "thumb on the " + (h2.thumb === "edge" ? "edge" : h2.thumb + " face") + " of the prop";
+    return owner2 + ": " + [direction3, thumb].filter(Boolean).join(", ") + ".";
+  });
   const spatialWords = (actors) => [
     spatialContinuity().promptFor(continuityPlan, phase, actors, args.prompt, args.guideFrame),
+    ...wrists,
     optics && "Photograph with " + optics + "."
   ].filter(Boolean).join(" ");
   if (args.editExisting) {
@@ -190852,16 +190877,7 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
         shots: { type: "array", items: { type: "object", description: "One positional upsert", properties: { no: { type: "number", description: "1-based position" }, shot: storyboardShotInput }, required: ["no", "shot"] }, description: "Upsert shots by 1-based position; no = length + 1 appends. Not with the id fields in the same patch" },
         audienceEffects: zodToJsonSchema(audienceEffectsSchema, { $refStrategy: "none" }),
         sfxEntries: zodToJsonSchema(sfxEntriesSchema, { $refStrategy: "none" }),
-        imagePromptDrafts: { type: "array", minItems: 1, description: "Store planned image prompts without generating a frame. Include the board\u2019s expectedSha256.", items: {
-          type: "object",
-          additionalProperties: false,
-          required: ["id", "role", "prompt"],
-          properties: {
-            id: { type: "string", pattern: "^s\\d{4,}$" },
-            role: { type: "string", enum: ["start", "end", "shot_reference", "scene_start", "scene_end"] },
-            prompt: { type: "string", minLength: 1, description: "What this frame should show, in English." }
-          }
-        } },
+        imagePromptDrafts: zodToJsonSchema(storyboardApplySchema.shape.imagePromptDrafts.unwrap(), { $refStrategy: "none" }),
         shotsById: { type: "array", items: { type: "object", description: "One upsert by id", properties: { id: { type: "string", pattern: "^s\\d{4,}$", description: "The stable shot id (s0007) to replace" }, shot: storyboardShotInput }, required: ["id", "shot"] }, description: "Replace shots by their stable id \u2014 the shot keeps that id, an unknown id writes nothing. Preferred over shots once the board has ids: positions shift with every insert, ids do not" },
         insertShots: { type: "array", items: { type: "object", description: "One insert", properties: { after: { type: "number", description: "1-based position to insert after; 0 = at the start" }, afterId: { type: "string", pattern: "^s\\d{4,}$", description: "The shot id to insert after \u2014 instead of after" }, shots: { type: "array", items: storyboardShotInput, description: "Shots to insert, in order" } }, required: ["shots"] }, description: "Insert shots after a 1-based position (0 = at the start) or after the shot with afterId \u2014 exactly one of the two per entry" },
         transitions: {
@@ -190967,13 +190983,7 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
             required: ["id", "width"],
             properties: { id: { type: "string" }, width: { type: "number", exclusiveMinimum: 0, maximum: 1 } }
           } },
-          hands: { type: "array", items: { type: "object", additionalProperties: false, required: ["actor", "side"], properties: {
-            actor: { type: "string" },
-            side: { type: "string", enum: ["left", "right"] },
-            holding: { type: "string" },
-            state: { type: "string" },
-            height: { type: "string", enum: ["below_waist", "waist", "chest", "face", "above_head"] }
-          } } }
+          hands: zodToJsonSchema(compositionCheckSchema.shape.pictureReads.unwrap().element.shape.hands.unwrap(), { $refStrategy: "none" })
         }
       } },
       measurements: { type: "array", description: "Optional measurements.json from the local reader. Recompute 41-pixel contrast patches on the bound PNG.", items: {

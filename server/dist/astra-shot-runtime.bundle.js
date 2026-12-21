@@ -60434,6 +60434,10 @@ var cameraSchema = external_exports.record(external_exports.unknown()).superRefi
     ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message });
 });
 var imagePromptRole = external_exports.enum(["start", "end", "shot_reference", "scene_start", "scene_end"]);
+var gripView = {
+  forearmFrom: external_exports.enum(["left", "lower_left", "below", "lower_right", "right", "upper_right", "above", "upper_left"]).optional().describe("Direction from the grip back toward the elbow in this picture. Omit if the wrist and sleeve are hidden."),
+  thumb: external_exports.enum(["near", "far", "edge"]).optional().describe("Where the thumb contacts a flat prop relative to the lens.")
+};
 var guideFramesSchema = external_exports.array(external_exports.object({
   imageDirection: imageDirectionSchema.optional(),
   id: nonEmpty2.optional(),
@@ -60445,7 +60449,7 @@ var guideFramesSchema = external_exports.array(external_exports.object({
   prompt: nonEmpty2.optional().describe("Saved image prompt for this guide, authored through prompt_write"),
   cameraAnchor: external_exports.enum(["start", "via", "end"]).optional().describe("A composition along the scene move on this pictureBeat. Add a via only when the route needs it. These pictures stay in a single shot."),
   visibleSubjects: external_exports.array(nonEmpty2).optional().describe("IDs of actors, props or set objects that must be visible at this camera mark. Use an empty list for a deliberately empty view."),
-  visibleHands: external_exports.array(external_exports.object({ actor: nonEmpty2, side: external_exports.enum(["left", "right", "either"]), holding: nonEmpty2.optional(), state: nonEmpty2.optional() }).strict()).nonempty().optional().describe("The staged wrists that the camera must show for an acting cue or handover."),
+  visibleHands: external_exports.array(external_exports.object({ actor: nonEmpty2, side: external_exports.enum(["left", "right", "either"]), holding: nonEmpty2.optional(), state: nonEmpty2.optional(), ...gripView }).strict()).nonempty().optional().describe("The staged wrists that the camera must show for an acting cue or handover."),
   visibleRegions: external_exports.array(external_exports.object({ actor: nonEmpty2, part: external_exports.enum(["head", "face", "eyes", "mouth", "chest", "feet"]), center: external_exports.boolean().optional() }).strict()).nonempty().optional().describe("An actor and body region required in the picture. Set center when the feature is framed in the middle."),
   framing: external_exports.object({
     subjectId: nonEmpty2,
@@ -60659,6 +60663,7 @@ var compositionCheckSchema = external_exports.object({
       side: external_exports.enum(["left", "right"]),
       holding: nonEmpty2.optional(),
       state: nonEmpty2.optional(),
+      ...gripView,
       height: external_exports.enum(["below_waist", "waist", "chest", "face", "above_head"]).optional()
     }).strict()).optional()
   }).strict()).optional(),
@@ -60796,7 +60801,7 @@ var storyboardApplySchema = external_exports.object({
   imagePromptDrafts: external_exports.array(external_exports.union([
     external_exports.object({ id: shotIdSchema, role: imagePromptRole, prompt: nonEmpty2 }).strict(),
     external_exports.object({ id: shotIdSchema, guideFrame: external_exports.number().int().positive(), prompt: nonEmpty2 }).strict()
-  ])).min(1).optional().describe("Save planned image text by shot and frame role before generation. Supply the current expectedSha256."),
+  ])).min(1).optional().describe("Supply the current expectedSha256. For each draft, select the shot ID and either a frame role or a one-based guideFrame."),
   insertShots: external_exports.array(external_exports.object({
     after: external_exports.number().int().min(0).optional(),
     afterId: shotIdSchema.optional(),

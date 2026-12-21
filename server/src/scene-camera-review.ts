@@ -420,9 +420,11 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number, 
         advice.push(`${finding.code}: ${id} ${finding.message}`);
         if (finding.consequential) {
           if (isV2 && (finding.code === 'shot_static_travel' || finding.code === 'moment_framing_mismatch')) directionProblems.push(`${finding.code}: ${id} ${finding.message}`);
-          const reqRead = finding.code === 'moment_coverage_conflict' && finding.momentId
-            ? Boolean(card.moments?.find(m => m.id === finding.momentId)?.requiresRead)
-            : false;
+          const moment = finding.code === 'moment_coverage_conflict' && finding.momentId
+            ? card.moments?.find(m => m.id === finding.momentId) : undefined;
+          // A required picture with a timed read is still a commitment if the
+          // separate flag was omitted. An optional cutaway can be justified.
+          const reqRead = moment?.requiresRead || moment?.pictureNeed==='required' && moment.readWindow;
           unresolvedConflicts.push({
             code: finding.code,
             shotId: id,
@@ -691,7 +693,7 @@ function assertConsequentialConflictsReviewed(
   for (const conflict of conflicts) {
     if (conflict.code === 'moment_coverage_conflict' && conflict.requiresRead) {
       throw new Error(
-        `camera_review_conflict_unresolved: ${conflict.shotId}/${conflict.momentId ?? 'moment'} marks requiresRead:true while moment_coverage_conflict remains open (${conflict.message}). Revise size, cameraWork or landing on the board before recording ready.`,
+        `camera_review_conflict_unresolved: ${conflict.shotId}/${conflict.momentId ?? 'moment'} has requiresRead:true or a timed required picture while moment_coverage_conflict remains open (${conflict.message}). Revise size, cameraWork or landing on the board before recording ready.`,
       );
     }
   }

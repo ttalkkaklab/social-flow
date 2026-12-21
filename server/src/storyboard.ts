@@ -486,6 +486,11 @@ const usesCameraStates = (scene?: {directionDefaults?: SceneDefaults}) => {
   return !!defaults && (defaults.cameraHolds !== undefined || defaults.cameraRest !== undefined ||
     !!defaults.cameraMoves?.some(move => move.amplitude !== undefined || move.scale !== undefined));
 };
+const gripView = {
+  forearmFrom:z.enum(['left','lower_left','below','lower_right','right','upper_right','above','upper_left']).optional()
+    .describe('Direction from the grip back toward the elbow in this picture. Omit if the wrist and sleeve are hidden.'),
+  thumb:z.enum(['near','far','edge']).optional().describe('Where the thumb contacts a flat prop relative to the lens.'),
+};
 export const guideFramesSchema = z.array(z.object({
   imageDirection: imageDirectionSchema.optional(),
   id: nonEmpty.optional(), momentIds: momentIdsSchema.optional(),
@@ -495,7 +500,7 @@ export const guideFramesSchema = z.array(z.object({
   prompt: nonEmpty.optional().describe('Saved image prompt for this guide, authored through prompt_write'),
   cameraAnchor: z.enum(['start','via','end']).optional().describe('A composition along the scene move on this pictureBeat. Add a via only when the route needs it. These pictures stay in a single shot.'),
   visibleSubjects: z.array(nonEmpty).optional().describe('IDs of actors, props or set objects that must be visible at this camera mark. Use an empty list for a deliberately empty view.'),
-  visibleHands: z.array(z.object({actor:nonEmpty,side:z.enum(['left','right','either']),holding:nonEmpty.optional(),state:nonEmpty.optional()}).strict()).nonempty().optional().describe('The staged wrists that the camera must show for an acting cue or handover.'),
+  visibleHands: z.array(z.object({actor:nonEmpty,side:z.enum(['left','right','either']),holding:nonEmpty.optional(),state:nonEmpty.optional(),...gripView}).strict()).nonempty().optional().describe('The staged wrists that the camera must show for an acting cue or handover.'),
   visibleRegions: z.array(z.object({actor:nonEmpty,part:z.enum(['head','face','eyes','mouth','chest','feet']),center:z.boolean().optional()}).strict()).nonempty().optional().describe('An actor and body region required in the picture. Set center when the feature is framed in the middle.'),
   framing: z.object({
     subjectId:nonEmpty,
@@ -1115,7 +1120,7 @@ export const compositionCheckSchema = z.object({
     departures:z.array(z.object({actor:nonEmpty,side:z.enum(['left','right']),holding:nonEmpty,
       edge:z.enum(['top','bottom','left','right']),cue:nonEmpty}).strict()).optional(),
     propSpans:z.array(z.object({id:nonEmpty,width:z.number().positive().max(1)}).strict()).optional(),
-    hands:z.array(z.object({actor:nonEmpty,side:z.enum(['left','right']),holding:nonEmpty.optional(),state:nonEmpty.optional(),
+    hands:z.array(z.object({actor:nonEmpty,side:z.enum(['left','right']),holding:nonEmpty.optional(),state:nonEmpty.optional(),...gripView,
       height:z.enum(['below_waist','waist','chest','face','above_head']).optional()}).strict()).optional(),
   }).strict()).optional(),
   observations:z.array(z.object({
@@ -1278,7 +1283,7 @@ export const storyboardApplySchema = z.object({
     z.object({id:shotIdSchema, role:imagePromptRole, prompt:nonEmpty}).strict(),
     z.object({id:shotIdSchema, guideFrame:z.number().int().positive(), prompt:nonEmpty}).strict(),
   ])).min(1).optional()
-    .describe('Save planned image text by shot and frame role before generation. Supply the current expectedSha256.'),
+    .describe('Supply the current expectedSha256. For each draft, select the shot ID and either a frame role or a one-based guideFrame.'),
   insertShots: z.array(z.object({
     after: z.number().int().min(0).optional(),
     afterId: shotIdSchema.optional(),
@@ -1636,16 +1641,28 @@ export function patchImageDrafts(shots: Shot[], scenes: Scene[], drafts: NonNull
   for (const draft of drafts) {
     const {id,prompt} = draft;
     const at = shotIndex(shots, id, 'imagePromptDrafts');
-    const key = id + ':' + ('role' in draft ? draft.role : 'guide-' + draft.guideFrame);
+    const shot = shots[at];
+    const scene = scenes.find(scene=>scene.no===shot.scene);
+    const opening = openingMark(shot);
+    const shared = shotOwned && shotVideo().isGeneratedShot(scene,shot) &&
+      ('role' in draft ? draft.role==='start' || draft.role==='shot_reference' :
+        !!opening && opening===shot.visual?.guideFrames?.[draft.guideFrame-1]);
+    const key = id + ':' + (shared ? 'shot_reference' : 'role' in draft ? draft.role : 'guide-' + draft.guideFrame);
     if (draftTargets.has(key)) throw new Error('imagePromptDrafts: duplicate frame ' + key);
     draftTargets.add(key);
-    const shot = shots[at];
+    // Keep existing aliases in sync without creating extra drafts for a new frame.
+    const visual = {...shot.visual};
+    if (shared && visual.imagePromptDrafts) {
+      visual.imagePromptDrafts = {...visual.imagePromptDrafts};
+      for (const role of ['start','shot_reference'] as const)
+        if (visual.imagePromptDrafts[role]!==undefined) visual.imagePromptDrafts[role]=prompt;
+    }
     if ('guideFrame' in draft) {
       const guides = shot.visual?.guideFrames?.slice();
       const index = draft.guideFrame-1;
       if (!guides?.[index]) throw new Error('shot_image_guide_missing: ' + key);
       guides[index] = {...guides[index],prompt};
-      shots[at] = {...shot, visual:{...shot.visual,guideFrames:guides}};
+      shots[at] = {...shot, visual:{...visual,guideFrames:guides}};
       continue;
     }
     const {role} = draft;
@@ -1656,7 +1673,9 @@ export function patchImageDrafts(shots: Shot[], scenes: Scene[], drafts: NonNull
         (!scenes.some(scene => scene.no === shot.scene) ||
           (role === 'scene_start' && members[0] !== shot) || (role === 'scene_end' && members.at(-1) !== shot)))
       throw new Error('scene_image_scope: choose the shot that owns this scene frame');
-    shots[at] = {...shot, visual:{...shot.visual, imagePromptDrafts:{...shot.visual?.imagePromptDrafts, [role]:prompt}}};
+    if (shared && opening?.prompt)
+      visual.guideFrames=visual.guideFrames?.map(g=>g===opening ? {...g,prompt} : g);
+    shots[at] = {...shot, visual:{...visual, imagePromptDrafts:{...visual.imagePromptDrafts, [role]:prompt}}};
   }
 }
 
@@ -4886,8 +4905,16 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
   const result = guideAnchor?.triggers?.includes('result') && finalMoment && guideAnchor.momentIds?.includes(finalMoment);
   const phase = guideAnchor && !isOpening(guideAnchor) ? guideAnchor.cameraAnchor==='end' || result ? 'end' : 'middle' : args.frame;
   const optics = loadFromHere(join(REFERENCES_DIR,'scene-direction.js')).opticsWords(visual.camera);
+  const pose = guideAnchor ?? (phase==='start' ? openingMark(shot) : shot.visual?.guideFrames?.find(g=>g.cameraAnchor==='end') ??
+    shot.visual?.guideFrames?.find(g=>!isOpening(g) && g.triggers.includes('result') && finalMoment && g.momentIds?.includes(finalMoment)));
+  const wrists = (pose?.visibleHands ?? []).filter(h=>h.forearmFrom || h.thumb).map(h=>{
+    const owner = h.actor + (h.side==='either' ? ' hand' : ' '+h.side+' hand');
+    const direction = h.forearmFrom && 'forearm approaches the grip from '+h.forearmFrom.replace('_',' ')+' in this view';
+    const thumb = h.thumb && 'thumb on the '+(h.thumb==='edge' ? 'edge' : h.thumb+' face')+' of the prop';
+    return owner+': '+[direction,thumb].filter(Boolean).join(', ')+'.';
+  });
   const spatialWords = (actors:string[]) => [spatialContinuity().promptFor(continuityPlan,phase,actors,args.prompt,args.guideFrame),
-    optics && 'Photograph with '+optics+'.'].filter(Boolean).join(' ');
+    ...wrists,optics && 'Photograph with '+optics+'.'].filter(Boolean).join(' ');
   if (args.editExisting) {
     if (args.location || args.props) throw new Error('image_edit_scope: update location and prop metadata before editing; omit location and props here');
     const source = mark ? mark.path ?? (isOpening(mark) ? frames.start : undefined) : frames[args.frame];

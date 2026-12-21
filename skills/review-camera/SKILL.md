@@ -15,6 +15,13 @@ If the only way to hold a face and a much nearer object is to stop down several 
 check the available light and exposure. Move the object into the eye plane, isolate
 it in an insert or pull focus on the reveal. Judge sharpness again in the images.
 
+Set `requiresRead:true` and a `readWindow` in shot seconds for every discovery
+that the edit must protect. The reviewer cannot excuse a framing conflict for
+that moment or a timed `pictureNeed:"required"` with prose. Put the emotional
+turn in a readable view. If a later wide shot shows the consequence, name what
+can be seen at that distance. For a hold before a track, compare the opening,
+last stationary frame, travel and landing against the same fixed landmarks.
+
 
 The full episode review runs on request. Every scene receives the following scoped check before its image or video prompts are authored.
 

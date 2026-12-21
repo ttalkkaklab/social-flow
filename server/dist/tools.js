@@ -27,7 +27,7 @@ import { sheetAssetSchema, stagingSchema } from './sheet-previz.js';
 import { characterFieldsProperty } from './character-manage.js';
 import { landingSchema, momentsSchema, boundaryBeforeSchema } from './shot-composition.js';
 import { actionGuidesSchema } from './msr-opening.js';
-import { spatialContinuitySchema, sequencePatch, storySequenceSchema, storyMusicSchema, guideFramesSchema, openingSoundSchema, pictureBeatsSchema, titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, audienceEndForSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, sceneSchema, scenePatchSchema, sceneExitSchema, partEntrySchema, audienceEffectsSchema, sfxEntriesSchema, techniqueContract, cameraContract, motionThemeContract, motionGraphicTypes, stillCameraEffectList, shotViewContract, contract as storyboardContract } from './storyboard.js';
+import { compositionCheckSchema, storyboardApplySchema, spatialContinuitySchema, sequencePatch, storySequenceSchema, storyMusicSchema, guideFramesSchema, openingSoundSchema, pictureBeatsSchema, titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, audienceEndForSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, sceneSchema, scenePatchSchema, sceneExitSchema, partEntrySchema, audienceEffectsSchema, sfxEntriesSchema, techniqueContract, cameraContract, motionThemeContract, motionGraphicTypes, stillCameraEffectList, shotViewContract, contract as storyboardContract } from './storyboard.js';
 import { MUSIC_GENERATION_MODES, MUSIC_SCALES } from './music-client.js';
 import { storyCatharsisSchema, storyEmotionSchema, storyIntensitySchema } from './story-devices.js';
 import { hookFactorIds, openingReviewSchema, openingWitnessSchema } from './opening-review.js';
@@ -5114,13 +5114,7 @@ Returns: the file written or not, counts, and findings (! violation · warning).
                 shots: { type: 'array', items: { type: 'object', description: 'One positional upsert', properties: { no: { type: 'number', description: '1-based position' }, shot: storyboardShotInput }, required: ['no', 'shot'] }, description: 'Upsert shots by 1-based position; no = length + 1 appends. Not with the id fields in the same patch' },
                 audienceEffects: zodToJsonSchema(audienceEffectsSchema, { $refStrategy: 'none' }),
                 sfxEntries: zodToJsonSchema(sfxEntriesSchema, { $refStrategy: 'none' }),
-                imagePromptDrafts: { type: 'array', minItems: 1, description: 'Store planned image prompts without generating a frame. Include the board’s expectedSha256.', items: {
-                        type: 'object', additionalProperties: false, required: ['id', 'role', 'prompt'], properties: {
-                            id: { type: 'string', pattern: '^s\\d{4,}$' },
-                            role: { type: 'string', enum: ['start', 'end', 'shot_reference', 'scene_start', 'scene_end'] },
-                            prompt: { type: 'string', minLength: 1, description: 'What this frame should show, in English.' },
-                        },
-                    } },
+                imagePromptDrafts: zodToJsonSchema(storyboardApplySchema.shape.imagePromptDrafts.unwrap(), { $refStrategy: 'none' }),
                 shotsById: { type: 'array', items: { type: 'object', description: 'One upsert by id', properties: { id: { type: 'string', pattern: '^s\\d{4,}$', description: 'The stable shot id (s0007) to replace' }, shot: storyboardShotInput }, required: ['id', 'shot'] }, description: 'Replace shots by their stable id — the shot keeps that id, an unknown id writes nothing. Preferred over shots once the board has ids: positions shift with every insert, ids do not' },
                 insertShots: { type: 'array', items: { type: 'object', description: 'One insert', properties: { after: { type: 'number', description: '1-based position to insert after; 0 = at the start' }, afterId: { type: 'string', pattern: '^s\\d{4,}$', description: 'The shot id to insert after — instead of after' }, shots: { type: 'array', items: storyboardShotInput, description: 'Shots to insert, in order' } }, required: ['shots'] }, description: 'Insert shots after a 1-based position (0 = at the start) or after the shot with afterId — exactly one of the two per entry' },
                 transitions: {
@@ -5192,10 +5186,7 @@ Returns: the file written or not, counts, and findings (! violation · warning).
                             propSpans: { type: 'array', description: 'Full width divided by original frame width for comparable props facing camera. Omit clipped or foreshortened edges.', items: {
                                     type: 'object', additionalProperties: false, required: ['id', 'width'], properties: { id: { type: 'string' }, width: { type: 'number', exclusiveMinimum: 0, maximum: 1 } },
                                 } },
-                            hands: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['actor', 'side'], properties: {
-                                        actor: { type: 'string' }, side: { type: 'string', enum: ['left', 'right'] }, holding: { type: 'string' }, state: { type: 'string' },
-                                        height: { type: 'string', enum: ['below_waist', 'waist', 'chest', 'face', 'above_head'] },
-                                    } } },
+                            hands: zodToJsonSchema(compositionCheckSchema.shape.pictureReads.unwrap().element.shape.hands.unwrap(), { $refStrategy: 'none' }),
                         }
                     } },
                 measurements: { type: 'array', description: 'Optional measurements.json from the local reader. Recompute 41-pixel contrast patches on the bound PNG.', items: {

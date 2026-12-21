@@ -3675,6 +3675,65 @@ describe('images and the video prompt follow the icon attributes', () => {
     writeFileSync(file,serializeBoard(win));
     assert.equal(checkComposition(args).shots[0].review,'unverified');
   });
+  it('keeps the anatomical hand separate from sleeve direction and thumb contact on each guide',()=>{
+    const schema=name=>TOOLS.find(t=>t.name===name).inputSchema.properties;
+    const planned=schema('storyboard_shot').shots.items.properties.guideFrames.items.properties.visibleHands.items.properties;
+    const observed=schema('composition_check').pictureReads.items.properties.hands.items.properties;
+    for(const field of ['forearmFrom','thumb']) {
+      assert.ok(planned[field].enum.length);
+      assert.deepEqual(observed[field].enum,planned[field].enum);
+    }
+    const {dir}=pictureBoard();
+    icons(dir);
+    const {file,win}=readBoard(dir);
+    const a=win.SCENES[0];
+    const hand={actor:'mina',side:'left',holding:'key'};
+    const approach={...hand,forearmFrom:'lower_left',thumb:'near'};
+    const turn={...hand,forearmFrom:'lower_right',thumb:'far'};
+    a.visual.guideFrames=[approach,turn].map((pose,i)=>({triggers:[i?'continuity':'opening'],
+      visibleHands:[pose],picture:'Mina turns the key.',path:i?'turn.png':'reach.png'}));
+    for (const guide of a.visual.guideFrames) writeFileSync(join(dir,guide.path),png);
+    writeFileSync(file,serializeBoard(win));
+    reviewCamera(dir);
+    const args={path:dir,id:a.id,frame:'start',prompt:'Mina grips the key.'};
+    assert.match(shotImageRequest(args).prompt,/mina left hand: forearm approaches the grip from lower left .*thumb on the near face/);
+    assert.match(shotImageRequest({...args,guideFrame:2}).prompt,/lower right .*thumb on the far face/);
+    const check=pictureReads=>checkComposition({path:dir,shotId:a.id,pictureReads}).shots[0];
+    const board=check();
+    const reads=board.pictureChecks.map((c,i)=>({shotId:a.id,basis:board.basis,slot:c.slot,
+      sha256:c.sha256,reviewer:'Host',observation:'Mina pinches the key in her left hand.',
+      verdict:'consistent',hands:[i ? turn : approach]}));
+    assert.equal(check(reads).pictureReview,'consistent');
+    reads[1].hands=[hand];
+    assert.equal(check(reads).pictureReview,'unverified');
+    reads[1].hands=[approach];
+    const wrong=check(reads);
+    assert.equal(wrong.selection,'blocked');
+    assert.deepEqual(wrong.pictureChecks[1].findings,[
+      'picture_grip_conflict mina left forearmFrom lower_right lower_left',
+      'picture_grip_conflict mina left thumb far near']);
+  });
+  it('rejects competing opening drafts and updates the same image through any existing shot alias',async()=>{
+    const {patchImageDrafts}=await import('../dist/storyboard.js');
+    const variants=TOOLS.find(t=>t.name==='storyboard_apply').inputSchema.properties.imagePromptDrafts.items.anyOf;
+    assert.deepEqual(variants.map(v=>v.required),[['id','role','prompt'],['id','guideFrame','prompt']]);
+    const id='s0001',scene={no:1,render:{mode:'generated_video'}};
+    const card={id,scene:1,shot:{render:{mode:'generated_video'}},visual:{
+      guideFrames:[{triggers:['opening'],prompt:'Old.'},{triggers:['reaction'],prompt:'Separate.'}],
+      imagePromptDrafts:{start:'First.',shot_reference:'Second.'}}};
+    const change=(shots,...drafts)=>patchImageDrafts(shots,[scene],drafts,true);
+    const aliases=[{guideFrame:1},{role:'shot_reference'},{role:'start'}];
+    for(const alias of aliases) {
+      const shots=[structuredClone(card)];
+      const draft={id,...alias,prompt:'Mina turns left.'};
+      change(shots,draft);
+      const {imagePromptDrafts,guideFrames}=shots[0].visual;
+      assert.deepEqual(Object.values(imagePromptDrafts),[draft.prompt,draft.prompt]);
+      assert.deepEqual(guideFrames.map(g=>g.prompt),[draft.prompt,'Separate.']);
+      for(const other of aliases)
+        assert.throws(()=>change([structuredClone(card)],draft,{id,...other,prompt:'Mina turns right.'}),/duplicate frame/);
+    }
+  });
   it('blocks a read of different bytes from the production opening or end',()=>{
     const {dir}=pictureBoard();
     icons(dir);

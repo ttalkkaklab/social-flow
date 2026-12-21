@@ -801,8 +801,12 @@ test('one resolution cannot cover two different unreadable moments, and required
   writeFileSync(receipt,JSON.stringify({...approved,assessments:[assess]}));
   assert.equal(packet().status,'stale');
   assert.match(packet().advice.join(' '),/conflict_unresolved/);
-  card.moments[1].requiresRead=true;
+  card.moments[1].pictureNeed='required';
   card.moments[1].readWindow={start:1,end:2};
+  save();
+  assert.throws(()=>record(both),/timed required picture/);
+  card.moments[1].pictureNeed='optional';
+  card.moments[1].requiresRead=true;
   save();
   assert.throws(()=>record(both),/requiresRead:true/);
   card.moments[1].pictureNeed='none';
