@@ -55334,7 +55334,26 @@ var GenaiRequestError = class extends Error {
   httpStatus;
   retryAfterSeconds;
 };
+var genaiProductionWait = {
+  maxSeconds: 60 * 60,
+  sleep: (ms, signal) => sleep2(ms, void 0, { signal })
+};
 async function requestGenai(method, route, body, timeoutMs = 6e4, onResponse, signal, requestId, credentialRoute = route) {
+  let waited = 0;
+  for (; ; ) {
+    try {
+      return await requestGenaiOnce(method, route, body, timeoutMs, onResponse, signal, requestId, credentialRoute);
+    } catch (error) {
+      if (!(error instanceof GenaiRequestError) || error.httpStatus !== 503 || !error.message.includes("production_priority")) throw error;
+      const seconds2 = Math.min(Math.max(error.retryAfterSeconds ?? 120, 30), 600);
+      if (waited + seconds2 > genaiProductionWait.maxSeconds)
+        throw new GenaiRequestError(`${error.message} (still held after ${waited} s of production-priority waits)`, false, 503, seconds2);
+      waited += seconds2;
+      await genaiProductionWait.sleep(seconds2 * 1e3, signal);
+    }
+  }
+}
+async function requestGenaiOnce(method, route, body, timeoutMs, onResponse, signal, requestId, credentialRoute) {
   const key = requireAstraGenaiKey(credentialRoute);
   const response = await fetch(astraGenaiBaseUrl(credentialRoute) + route, {
     method,
@@ -55353,7 +55372,13 @@ async function requestGenai(method, route, body, timeoutMs = 6e4, onResponse, si
       terminal ||= typeof evidence.request_id === "string" && ["failed", "FAILED", "error"].includes(evidence.status ?? evidence.output?.task_status);
     } catch {
     }
-    throw new GenaiRequestError(`ASTRA GenAI HTTP ${response.status}: ${detail}`, terminal, response.status);
+    const retryAfter = response.headers.get("retry-after");
+    throw new GenaiRequestError(
+      `ASTRA GenAI HTTP ${response.status}: ${detail}`,
+      terminal,
+      response.status,
+      retryAfter !== null && /^\d+$/.test(retryAfter) ? Number(retryAfter) : void 0
+    );
   }
   onResponse?.(response.headers);
   try {
