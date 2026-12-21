@@ -115,6 +115,11 @@ subject of attention and needs distinct optical planes on a mapped shot.
 A camera review marked `ready` authorizes drawing only. After generation check the
 image verdict with `composition_check.selection`. A blocked frame needs repair
 even if the shooting plan is current.
+Read `shot.coverage` on the full shot in `storyboard_apply`. The fields
+`angleReason`, `viewDescription` and `referenceAzimuth` belong there.
+Read `requiresRead`, `readWindow` and `pictureNeed` on the story moments.
+Use `scene_camera_review` for `dialogueTurns`, cue and landing checks and
+the assessment fields `modelDiscretion` and `conflictResolutions`.
 Check each planned focus mark and prop face against the named readers. If the aperture
 changes, record the new `fStop` at that focus mark. Count stops from the
 actual starting aperture. Closing from f/2.8 to f/11 costs four stops at the

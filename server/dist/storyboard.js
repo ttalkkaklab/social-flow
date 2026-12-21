@@ -337,7 +337,7 @@ export const structureSchema = z
     scenes: z.array(sceneSchema),
 })
     .strict();
-const coverageSchema = z.object({
+export const coverageSchema = z.object({
     viewDescription: nonEmpty.optional().describe('English camera placement, foreground and readable faces for the intended viewer response'),
     angleReason: nonEmpty.optional().describe('Why this viewpoint serves shot.feel and reveals shot.info'),
     referenceUse: z.enum(['composition', 'continuity']).optional().describe('Use continuity for wardrobe and setting when the reference comes from a different setup'),

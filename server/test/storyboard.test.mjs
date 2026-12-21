@@ -3774,7 +3774,7 @@ describe('images and the video prompt follow the icon attributes', () => {
         [b.id]:{start:{props:{slip:{...front,normal:[0,1,0],readers:['mina']}}}}}};
     win.SB_DOC.spatialContinuity={version:1,places:{room:hall}};
     a.visual.guideFrames=['opening','continuity'].map(trigger=>({triggers:[trigger],picture:'Mina holds the slip.',path:a.referenceImage}));
-    const read=(via=.18,arrival=.1)=>{
+    const read=(via=.18,arrival=.1,edit=()=>{})=>{
       writeFileSync(file,serializeBoard(win));
       const pictureReads=checkComposition({path:dir}).shots.flatMap(s=>s.pictureChecks.map(c=>({
         shotId:s.id,basis:s.basis,sha256:c.sha256,slot:c.slot,reviewer:'Host',verdict:'consistent',
@@ -3782,16 +3782,37 @@ describe('images and the video prompt follow the icon attributes', () => {
         hands:[{actor:'mina',holding:'slip',side:'left',forearmFrom:s.id===a.id?'left':'right',thumb:s.id===a.id?'near':'far',
           face:s.id===a.id?'front':'back',height:'chest'}],
         propSpans:[{id:'slip',width:s.id===b.id ? arrival : c.slot==='guide-2' ? via : .1}]})));
+      edit(pictureReads);
       return checkComposition({path:dir,pictureReads}).shots;
     };
     const first=read();
     assert.match(first[0].joinChecks.join(),/prop_scale_change slip/);
     assert.match(first[1].joinChecks.join(),/prop_grip_change slip mina forearmFrom.*prop_grip_change slip mina thumb/);
     assert.match(first[1].joinChecks.join(),/prop_face_change slip/);
+    assert.ok(first[1].joinChecks.includes('prop_turn_unverified slip front back'));
     assert.match(read(.09,.112)[1].joinChecks.join(),/prop_scale_change slip s0001 0.09 0.112/);
     hall.cameras[b.id].position=[0,3,1.5];
     hall.focusMarks[b.id].start.props.slip={...front,readers:['mina']};
     assert.deepEqual(read()[1].joinChecks,[]);
+    const missing=read(.1,.1,rows=>{
+      for (const r of rows) {
+        delete r.hands[0].thumb;
+        delete r.hands[0].face;
+      }
+    });
+    assert.ok(missing[0].joinChecks.includes('prop_contact_unknown slip mina'));
+    hall.cameras[b.id].position=[1,-3,1.5];
+    hall.focusMarks[b.id].start.props.slip={...front,face:'front'};
+    const sameSide=read(.1,.1)[1];
+    assert.ok(sameSide.joinChecks.includes('prop_turn_unverified slip front back'));
+    assert.equal(sameSide.selection,'blocked');
+    a.visual.guideFrames.forEach((g,i)=>g.visibleHands=[{actor:'mina',side:'left',holding:'slip',
+      height:'chest',face:i?'back':'front',thumb:i?'far':'near',forearmFrom:i?'upper_right':'left'}]);
+    const jump=read(.1,.1,rows=>{ rows[1].hands=a.visual.guideFrames[1].visibleHands; })[0];
+    assert.equal(jump.pictureReview,'consistent');
+    assert.ok(jump.joinChecks.includes('prop_grip_change slip mina forearmFrom left upper_right'));
+    assert.ok(jump.joinChecks.includes('prop_turn_unverified slip front back'));
+    assert.notEqual(jump.selection,'reviewed');
   });
   it('keeps thumb contact through an edge and compares a facing prop over a dolly',()=>{
     const {dir}=pictureBoard();
@@ -5035,6 +5056,11 @@ it('a v2 intent revision needs visual direction or a renewed reason for a comple
 });
 
 it('validates shared room marks at the storyboard_apply boundary without restricting other globals',()=>{
+  const plan=TOOLS.find(t=>t.name==='storyboard_apply').inputSchema.properties.shotsById.items.properties.shot.properties.shot.properties;
+  const fields=plan.coverage.properties;
+  assert.equal(fields.angleReason.type,'string');
+  assert.equal(fields.viewDescription.type,'string');
+  assert.equal(fields.referenceAzimuth.maximum,180);
   const hall={actors:{guest:{position:[0,1,0],height:1.7}},cameras:{s0001:{lensMm:35,position:[0,-1,2],target:[0,0,1]}}};
   const data={path:'x',globals:{SB_DOC:{characters:[],spatialContinuity:{version:1,places:{hall}}},THEME:{}}};
   assert.deepEqual(storyboardApplySchema.parse(data).globals,data.globals);

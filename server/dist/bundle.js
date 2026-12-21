@@ -186393,6 +186393,7 @@ var storyboardShotInput = {
         angle: { type: "string", description: "Camera angle. Recommended vocabulary is in the directing skill." },
         infoType: { type: "string", description: "Information carried by the shot; must agree with its purpose. Recommended vocabulary is in the directing skill." },
         landing: zodToJsonSchema(landingSchema, { $refStrategy: "none" }),
+        coverage: zodToJsonSchema(coverageSchema, { $refStrategy: "none" }),
         info: { type: "string", description: "What the viewer learns from this shot and who notices it first." },
         feel: { type: "string", description: "What the viewer expects and how a visible cue changes that feeling. Set before choosing framing and movement." },
         motionGraphic: {

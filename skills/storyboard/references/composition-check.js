@@ -247,6 +247,16 @@ function contactFace(hand) {
   return hand.thumb==='near' ? hand.face : hand.face==='front' ? 'back' : 'front';
 }
 
+// A new camera need not cross the plane of a card. Locate the camera
+// relative to the last visible surface, independently of the dialogue axis.
+function sideOfPlane(position,normal,camera) {
+  if (!Array.isArray(position) || !Array.isArray(normal) || !camera?.position) return;
+  const ray=camera.position.map((v,i)=>v-position[i]);
+  const dot=ray.reduce((sum,v,i)=>sum+v*normal[i],0);
+  const cosine=dot/(Math.hypot(...normal)*Math.hypot(...ray));
+  if (Math.abs(cosine)>.25) return Math.sign(cosine);
+}
+
 function compareGrips(grips,shot,checks,findings,focus) {
   const sources=[];
   if (!grips) return sources;
@@ -272,6 +282,8 @@ function compareGrips(grips,shot,checks,findings,focus) {
       const prior=grips.get(prop);
       const mark=marks?.[prop];
       const normal=mark?.face==='back' ? mark.normal?.map(n=>-n) : mark?.normal;
+      const surface=sideOfPlane(mark?.position,normal,view?.camera);
+      const flat=!!normal || prior?.flat || hands.some(h=>h.face || h.thumb);
       const contacts=new Map();
       for (const hand of hands) {
         const key=JSON.stringify([hand.actor,hand.side]);
@@ -281,11 +293,13 @@ function compareGrips(grips,shot,checks,findings,focus) {
           findings.push('prop_contact_change '+[prop,hand.actor,hand.side,before,after].join(' '));
         // An edge can hide the contact. It is not evidence of a release.
         if (before || after) contacts.set(key,after || before);
-        if (!!hand.thumb!==!!hand.face)
+        if (flat && (!hand.thumb || !hand.face))
           findings.push('prop_contact_unknown '+prop+' '+hand.actor);
+        if (mark?.face && surface && hand.face && hand.face!==(surface>0 ? 'front' : 'back'))
+          picture.findings.push('picture_surface_conflict '+prop+' '+hand.face);
         if (!hand.height) findings.push('prop_height_unknown '+prop);
       }
-      grips.set(prop,{hands,id,slot:picture.slot,setup,normal,contacts});
+      grips.set(prop,{hands,id,slot:picture.slot,setup,normal,contacts,flat,surface,position:mark?.position});
       if (!prior) continue;
       sources.push({prop,from:prior.id,slot:prior.slot,to:picture.slot});
       // A reverse changes screen directions but cannot rotate a physical
@@ -307,8 +321,14 @@ function compareGrips(grips,shot,checks,findings,focus) {
           findings.push('prop_path_unverified '+prop+' '+prior.offscreen.edge);
           continue;
         }
-        if (setup && setup===prior.setup) for (const field of ['forearmFrom','thumb']) {
-          if (staged(field)) continue;
+        const locked=setup && setup===prior.setup;
+        if (old.face && hand.face && old.face!=='edge' && hand.face!=='edge' && old.face!==hand.face &&
+            (locked || prior.surface && prior.surface===sideOfPlane(prior.position,prior.normal,view?.camera)))
+          findings.push('prop_turn_unverified '+prop+' '+old.face+' '+hand.face);
+        if (locked) for (const field of ['forearmFrom','thumb']) {
+          // A matching direction in the script cannot bridge a jump. For
+          // the thumb, a visible edge may connect two sides of a turn.
+          if (field==='thumb' && staged(field) && (old.face==='edge' || hand.face==='edge')) continue;
           if (old[field] && hand[field] && old[field]!==hand[field])
             findings.push('prop_grip_change '+[prop,hand.actor,field,old[field],hand[field]].join(' '));
         }
@@ -458,7 +478,7 @@ function prepare(win, dir, options = {}) {
       frame.phase==='end' && shot.guides.some(g=>g.landing) || frame.guideFrame || frame.matchedGuide);
     const stillFindings = anchored?.length && observation?.basis===basis
       ? spatial.compare({...shot.spatial,frames:anchored},observation.frames) : [];
-    const hiddenInterval=f=>/^prop_(?:path_unverified|height_unknown|contact_unverified|contact_unknown|contact_change) /.test(f) ||
+    const hiddenInterval=f=>/^prop_(?:path_unverified|height_unknown|contact_unverified|contact_unknown|contact_change|turn_unverified) /.test(f) ||
       f.startsWith('spatial_unverified vertical_travel ');
     const motionChecks=[...joinChecks,...result].filter(hiddenInterval);
     const motionContinuity=result.some(f=>f.startsWith('spatial_motion_missing ') || f.startsWith('spatial_pair_scale '))

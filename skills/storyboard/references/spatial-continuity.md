@@ -158,10 +158,19 @@ fields in `pictureReads[].hands[]`. An omitted planned cue gives `picture_grip_u
 `picture_grip_conflict` blocks the still. The reader also compares successive
 observed grips between guides, even when the plan omits a cue.
 Use `face` for the side facing the camera and `thumb` for the side the thumb touches.
-Front and near becomes back and far on a reverse without a change of grip. Front
-and near followed by back and near requires evidence of a new contact. Record
+Front and near can become back and far without a change of grip only when
+the camera crosses the plane of the prop or the prop turns. An over-the-shoulder
+cut can stay on the same side of the paper even when the speaker changes.
+Check the signed distance of both cameras from the paper at the outgoing mark.
+On the same side, a face swap raises `prop_turn_unverified`. With a named world
+face, a visible contradiction raises `picture_surface_conflict` and blocks selection.
+For a flat prop always supply both fields. With a surface normal, even omitting
+both leaves the grip unverified. Use a measured mark when the side matters.
+Front and near followed by back and near requires evidence of a new contact. Record
 `face:"edge"` during a turn. This alone cannot establish a release. If the crop
-hides the contact, omit the hidden field and leave the join unverified.
+hides the contact, omit the hidden field and leave the join unverified. Matching
+two planned wrists does not explain a jump across a locked shot. Show the
+intervening turn or release and check the take.
 For an on-screen reader, sight along the plane from the actor's eyes as well as the lens.
 If the edge, print and reverse side dissolve into a pink streak, the direction is unknown.
 Stop down and compensate with light, move the object closer to the face plane, or cut to a
