@@ -1,7 +1,10 @@
+import { actionSlice } from './action-spec.js';
+import { checkOrderedStates } from './shot-composition.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { episodePin, syncFlowVoice, voiceRequest, voiceRoster } from './flow-voice.js';
 import { assetCoverage } from './asset-coverage.js';
 import { lock } from 'proper-lockfile';
 import { z } from 'zod';
@@ -51,6 +54,7 @@ export const flowSessionSchema = z.discriminatedUnion('action',[
   z.object({...base,action:z.literal('stop')}).strict(),
   z.object({...base,action:z.literal('resume'),confirmProject:z.literal(true)}).strict(),
   z.object({...browser,action:z.literal('inventory')}).strict(),
+  z.object({...browser,action:z.literal('voice'),owner:z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),voice:voiceRequest,revision:hex}).strict(),
   z.object({...browser,action:z.literal('character'),manifest:hex,rights:z.literal(true),owner:z.string().regex(/^[a-z0-9-]+$/),
     face:hex,turnaround:hex.optional(),name:z.string().regex(/^[\p{L}\p{N} _-]{1,64}$/u),existing:z.object({id:uuid,key:uuid,bodyKey:uuid.optional()}).strict().optional()}).strict(),
   z.object({...browser,action:z.literal('balance')}).strict(),
@@ -73,7 +77,7 @@ type Input=z.infer<typeof flowSessionSchema>;
 type UnitInput=Extract<Input,{action:'diff'|'sync'|'draft'}>;
 type Binding={name:string;profileId:string;account:string;project:string};
 type Asset={name:string;sha256:string;path:string;id?:string;uses:{path:string;shot?:string;owner:string;slot:string;role:string}[]};
-type Job={requestId:string;episode:string;planId:string;manifest:string;bindingHash:string;resultKey?:string;
+type Job={requestId:string;episode:string;planId:string;manifest:string;bindingHash:string;resultKey?:string;speakers?:string[];
   attempt?:{sceneNo:number;part?:string;shotIds?:string[];sourceShotIds:string[];sourceBeatKeys:string[]};
   source:Extract<Input,{action:'draft'}>;proof:{credits:number;before:string[];readback:string;expiresAt:number};
   phase:'draft'|'dispatching'|'processing'|'unknown'|'candidate'|'completed'|'not_sent'|'closed';reason?:string;resultId?:string;createdAt:string;
@@ -98,7 +102,7 @@ export const runEgo:Driver=(spaceId,profileId,job)=>new Promise((resolve,reject)
     'if(!entry||entry.ownership!=="agent"||entry.createdBy!=="agent"||entry.profileId!==profileId) throw new Error("flow_wrong_space");',
     'const session=await taskSpace(spaceId);',
     'if((await session.tabs()).length!==1||(await session.pages())[0]?.label!=="p1") throw new Error("flow_dedicated_tab_required");',
-    'const value=await drive(session.page("p1"),job);',
+    'const value=await drive(session.page("p1"),job,()=>session.newPage());',
     'console.log("FLOW_RESPONSE "+Buffer.from(JSON.stringify(value)).toString("base64url"));',
   ].join('\n');
   const child=spawn('ego-browser',['nodejs'],{stdio:['pipe','pipe','pipe'],timeout:180000});
@@ -173,8 +177,13 @@ function sheetPlan(files:ReturnType<typeof localSources>,state:State) {
   const binding=state.binding;
   const requiredCharacters=castRequirements(files,state,win);
   const pendingCharacters=requiredCharacters.filter(c=>!c.registered).map(c=>c.owner);
+  const voiceStatus=voiceRoster(files,win,requiredCharacters,binding);
+  const speaking=new Set(win.SCENES?.flatMap(s=>(s.narration??[]).filter(l=>l.tts?.trim()).map(l=>l.speaker)));
+  const pendingVoices=voiceStatus.filter(v=>speaking.has(v.owner) && v.status!=='pinned').map(v=>v.owner);
   return {manifest:routingHash({episode:files.base,binding,boardSha256,sheets}),items,characters:Object.values(state.characters??{}),
-    requiredCharacters,pendingCharacters,voices:sheets.voices,
+    requiredCharacters,pendingCharacters,voiceStatus,pendingVoices,
+    voices:binding?voiceStatus.map(v=>v.status==='pinned'?{owner:v.owner,status:'pinned',sha256:v.sha256,flowAudioId:v.flowAudioId,localOnly:false}:
+      {owner:v.owner,status:'pending',localOnly:true}):sheets.voices,
     issues:sheets.issues,destination:binding?{project:binding.project,name:binding.name}:null};
 }
 
@@ -386,6 +395,11 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
     else promotedEnd={...candidate,uses:candidate.uses.map(u=>({...u,role:'end'}))};
   }
   const localGuides=items.filter(a=>(!storyImages && a.uses.every(u=>u.role==='guide') && (!promotedEnd || a.sha256!==endFrame)) || a===clip && !motion);
+  const structured=card && !replay && actionSlice(win.STRUCTURE?.scenes.find(s=>s.no===card.scene),card.id);
+  // Local blocking is insufficient for structured outcomes. A signed image sequence
+  // keeps the opening and every required reference in their actual attachment order.
+  if(structured && card && card.moments?.some(m=>m.pictureNeed==='required') && !storyImages)
+    failures.add('action_story_images_required');
   const promptWords=single?.prompt?.nodes.map(n=>n.kind==='text'?n.text:'').join(' ')??'';
   const proxyPrompt=createRequire(import.meta.url)('../../skills/_shared/video-selection.js').proxyPrompt;
   if(replay ? clip && !motion && /\bVideo 1\b|\bproxies\b/i.test(promptWords)
@@ -419,10 +433,33 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
     if(items.length!==(end?2:1)) failures.add('frames_start_end_only');
   }
   if(items.some(a=>a.uses.some(u=>!/^[a-zA-Z0-9_.-]{1,160}$/.test(u.slot)))) failures.add('unsafe_slot');
+  // Old signed jobs keep their direction-only manifest for observation and download.
+  // New drafts require an episode pin even if the caller supplies a description.
+  const voiceLinks=voices.flatMap(v=>{
+    try {
+      const pin=episodePin(files,v.owner,binding);
+      const character=required.find(r=>r.role==='face' && r.owner===v.owner);
+      if(pin && pin.audioSha256===v.sha256 && pin.characterId===(character?.characterId??null) &&
+        (!character || character.characterId)) {
+        return [{owner:v.owner,id:pin.flowAudioId,name:pin.voiceName,sha256:pin.audioSha256,
+          characterId:pin.characterId,standalone:!visible.has(v.owner)}];
+      }
+    } catch { /* The input resolver reports the invalid reference too. */ }
+    if(!skipEligibility)failures.add('voice_sync_required:'+v.owner);
+    return [];
+  });
+  if(spoken.length && !skipEligibility) {
+    if(mode!=='ingredients') failures.add('voice_ingredients_required');
+    if(!voices.length || voiceLinks.length!==voices.length) failures.add('voice_sync_required');
+    if(new Set(voiceLinks.map(v=>v.id)).size!==voiceLinks.length ||
+      new Set(voiceLinks.map(v=>v.name)).size!==voiceLinks.length)failures.add('voice_conflict');
+  }
+  const directions=input.voiceDirections ?? (spoken.length && voiceLinks.length===voices.length && voices.length
+    ? voiceLinks.map(v=>({speaker:v.owner,sampleSha256:v.sha256,direction:'Use the registered voice for '+v.owner+'.'})) : undefined);
   const voiceName=(node:{slot:string;sha256?:string})=>voices.find(v=>v.slot===node.slot &&
-    v.sha256===node.sha256 && input.voiceDirections?.some(d=>d.speaker===v.owner))?.owner;
+    v.sha256===node.sha256 && directions?.some(d=>d.speaker===v.owner))?.owner;
   const renderText=(node:{kind:'text';text:string}|{kind:'line';turnId:string;text:string})=>
-    node.kind==='line' && input.voiceDirections
+    node.kind==='line' && directions
       ? '[Line '+(spoken.findIndex(t=>t.id===node.turnId)+1)+'] '+node.text : node.text;
   let text=prompt?.nodes.map(node=>{
     if(node.kind!=='mention')return renderText(node);
@@ -460,7 +497,7 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
     text=[storyImages?'Use Images 1 through '+storyImages.length+' as visual continuity anchors in one continuous real-time action take. '+rhythm:continuity?'Use Image 1 for identity, wardrobe and setting only. Establish the specified new camera position independently of the reference framing.':'Use Image 1 as the composition guide. Preserve the following references in attachment order.',
       ...labels,body].join('\n');
   }
-  const directions=input.voiceDirections;
+
   if(directions) {
     const people=new Set(spoken.map(turn=>turn.speaker));
     const valid=single && spoken.every(t=>Boolean(t.delivery)) && people.size && people.size===directions.length && voices.length===people.size &&
@@ -481,8 +518,14 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
         ...directions.map(d=>d.speaker+' voice: '+d.direction),'Delivery in order',...lines,text].join('\n');
     }
   }
-  const cast=characters.length ? {characters} : {};
+  const audio=voiceLinks.filter(v=>v.standalone);
+  if(audio.length)text=audio.map(v=>v.name+' (voice of '+v.owner+')').join(' ')+' '+text;
+  const cast={...(characters.length ? {characters} : {}),...(voiceLinks.length?{voiceLinks}:{})};
   if(characters.length)text=characters.map(c=>c.name+' ('+c.owner+')').join(' ')+' '+text;
+  if(structured && card) {
+    try { checkOrderedStates(card,text); }
+    catch { failures.add('action_projection_drift'); }
+  }
   const refs=items.map((a,i)=>({index:i+1,roles:a.uses.map(u=>u.slot),id:a.id}));
   const settings={mode,aspect,resolution,seconds,model:FLOW_EDITOR_MODEL,...(reviewedStart?{reviewedStart}:{})};
   const revision=routingHash({root:episode,binding,settings,...cast,...(input.noPreviz?{noPreviz:true}:{}),...(endFrame?{endFrame}:{}),source:report.inspectionSha256,text,...(directions?{directions}:{}),...(embedded.length?{openingContains:input.openingContains}:{})});
@@ -493,6 +536,11 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
   const evidenceGuard: Record<string, string | null> = {};
   if (!skipEligibility) {
     evidenceGuard[path.join(files.directory, 'scenes.js')] = loaded.sha256;
+    if(voiceLinks.length) {
+      const pins=path.join(files.directory,'flow-voices.json');
+      evidenceGuard[pins]=sha(fs.readFileSync(pins));
+      for(const v of voices) if(v.path && v.sha256)evidenceGuard[files.locate(v.path,files.channel)]=v.sha256;
+    }
     try {
       Object.assign(evidenceGuard,requireCycleHandoff(episode,win,()=>
         flowDurations(episode,state,new Map(first.shotIds.map(id=>[id,seconds])))));
@@ -553,7 +601,8 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
       if (readiness.status !== 'ready') failures.add('camera_review_required');
     }
   }
-  const plan={registrations:required,characters,characterRefs,visibleOwners:[...visible],...(storyImages?{storyImages}:{}),...(endFrame?{endFrame}:{}),manifest:revision,boardSha256:report.boardSha256,items,embedded,localGuides,refs,voices,settings,prompt:text,
+  const plan={registrations:required,characters,characterRefs,visibleOwners:[...visible],...(storyImages?{storyImages}:{}),...(endFrame?{endFrame}:{}),manifest:revision,boardSha256:report.boardSha256,items,embedded,localGuides,refs,voiceLinks,
+    voices:voices.map(v=>({...v,localOnly:!voiceLinks.some(link=>link.owner===v.owner)})),settings,prompt:text,
     ...(failures.has('character_ingredients_required') ? {modeAdvice:
       'Flow /animate disables character references. With approval switch to /video. Run diff with mode: ingredients and omit openingContains and endFrame. Set compositionGuide: true only on draft or a batch entry. The first frame is not pinned.'} : {}),
     sourceShotIds:first.sourceIds,sourceBeatKeys:first.beatKeys,
@@ -562,7 +611,8 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
     ...(proportionIssues.length?{proportionIssues}:{}),
     ...(Object.keys(evidenceGuard).length?{evidenceGuard}:{}),
     shotIds:first.shotIds,sceneNo:first.sceneNo,part:first.part,blockers:[...failures],turns:spoken,
-    directions,destination:{project:binding.project,name:binding.name},consent:directions?
+    directions,destination:{project:binding.project,name:binding.name},consent:voiceLinks.length?
+      'Use verified Flow voices and the native video soundtrack. Review speaker identity and delivery.':directions?
       'Send the approved images, voice descriptions and exact script. Samples stay local. Native speech may differ from the pinned voice.':'Only selected images and the displayed prompt. Voice samples stay local.'};
   const advice=input.action==='diff' && !replay && !skipEligibility ?
     actionDirection('google_flow_'+mode,settings.model,win.STRUCTURE?.scenes.find(s=>s.no===first.sceneNo),
@@ -572,7 +622,7 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
 
 type Plan=ReturnType<typeof manifest>;
 // Flow history identifies a result by its prompt and ordered references, not by episode or editor.
-const resultKey=(plan:Plan)=>routingHash({prompt:plan.prompt,items:plan.items.map(i=>i.id),characters:plan.characters.map(c=>c.id)});
+const resultKey=(plan:Plan)=>routingHash({prompt:plan.prompt,items:plan.items.map(i=>i.id),characters:plan.characters.map(c=>c.id),...(plan.voiceLinks.length?{voices:plan.voiceLinks}:{})});
 // A submitted request can predate registration checks or per-action timing removal.
 // Only observation and download may reconstruct its exact signed revision.
 function recoverPlan(source:UnitInput,binding:Binding,state:State,expected:string) {
@@ -747,6 +797,18 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
       return {...publicJob(job),remoteCancel:false};
     }
     const call=(action:string,body:Record<string,unknown>={})=>drive(input.spaceId,binding.profileId,{...body,action,binding,stop});
+    if(input.action==='voice') {
+      const win=readBoard(path.join(files.directory,'scenes.js'),files.read('scenes.js')).win;
+      const required=castRequirements(files,state,win);
+      const target=voiceRoster(files,win,required,binding).find(v=>v.owner===input.owner);
+      check(target && target.revision===input.revision,'voice_revision_changed');
+      check(required.every(c=>c.registered),'character_registration_required');
+      check(!occupied && !fs.existsSync(path.join(root,'batch.guard')) &&
+        !jobs.some(j=>j.phase==='draft' && j.source.spaceId===input.spaceId && j.proof.expiresAt>Date.now()),'voice_space_busy');
+      if(input.voice.operation!=='inspect')check(!pending.some(j=>j.episode===episode ||
+        j.speakers?.includes(input.owner) || j.source.voiceDirections?.some(v=>v.speaker===input.owner)),'voice_pending_request');
+      return await syncFlowVoice(files,binding,target,input.voice,root,body=>call('voice',body));
+    }
     if(input.action==='character') {
       check(!occupied && !pending.some(j=>j.episode===episode),'pending_request');
       const sheets=sheetPlan(files,state);
@@ -837,13 +899,14 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
       checkEvidenceGuard(plan.evidenceGuard);
       const requiredCharacters=[...new Set(plan.registrations.filter(r=>r.role==='face' && r.characterName).map(r=>r.characterName!))];
       const proof=z.object({credits:z.number().int().nonnegative().safe(),before:z.array(z.union([uuid,hex])),readback:hex}).strict()
-        .parse(await call('draft',{...plan.settings,items:plan.items,characters:plan.characters,prompt:plan.prompt,resume:input.resumeDraft,
+        .parse(await call('draft',{...plan.settings,items:plan.items,characters:plan.characters,voiceLinks:plan.voiceLinks,prompt:plan.prompt,resume:input.resumeDraft,
           ...(requiredCharacters.length?{requiredCharacters}:{}),
           ...(plan.evidenceGuard?{evidenceGuard:plan.evidenceGuard}:{})}));
       const now=Date.now();
       // Use the board's resolved scope even when a single-shot scene needed no filter.
       const attempt={sceneNo:plan.sceneNo,part:plan.part,shotIds:plan.shotIds,sourceShotIds:plan.sourceShotIds,sourceBeatKeys:plan.sourceBeatKeys};
       const draft={episode,requestId:input.requestId,manifest:plan.manifest,bindingHash:routingHash(binding),attempt,resultKey:resultKey(plan),
+        ...(plan.voiceLinks.length?{speakers:plan.voiceLinks.map(v=>v.owner)}:{}),
         source:input,proof:{...proof,expiresAt:now+15*60000},createdAt:new Date(now).toISOString()};
       const job=state.jobs[input.requestId]={...draft,phase:'draft',planId:routingHash(draft)};
       save();
@@ -866,7 +929,7 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
     const requiredCharacters=input.action==='generate'
       ? [...new Set(plan.registrations.filter(r=>r.role==='face' && r.characterName).map(r=>r.characterName!))]
       : [];
-    const payload={...plan.settings,sharedGrid:true,items:plan.items,characters:plan.characters,prompt:plan.prompt,approved:job.proof,resultId:job.resultId,
+    const payload={...plan.settings,sharedGrid:true,items:plan.items,characters:plan.characters,voiceLinks:plan.voiceLinks,prompt:plan.prompt,approved:job.proof,resultId:job.resultId,
       ...(requiredCharacters.length?{requiredCharacters}:{}),
       ...(input.action==='generate' && plan.evidenceGuard ? {evidenceGuard:plan.evidenceGuard} : {})};
     if(input.action==='download') {
@@ -976,9 +1039,11 @@ async function registerFlowTake(job:Job,plan:Plan,files:ReturnType<typeof localS
     ...(plan.directions?{authoredTurns:plan.turns.map(t=>({shotId:plan.shotIds[0],lineId:t.syntheticId?undefined:t.id,speaker:t.speaker,
       delivery:t.delivery,voiceoverKind:t.kind!==t.delivery?t.kind:undefined,text:t.words,speechRevision:t.speechRevision})),
       voiceContinuity:{strategy:'model_generated',speakers,
-        warnings:['Native voice directions do not guarantee a match to the local sample. Review the audio.']}}:{}),
+        warnings:[plan.voiceLinks.length?'Flow references verified. Review native performance and lip sync.':
+          'Native voice directions do not guarantee a match to the local sample. Review the audio.']}}:{}),
     contextRevision:plan.boardSha256,flow:{project:plan.destination.project,resultId,approval:job.planId,
       ...(plan.characters.length?{characters:plan.characters}:{}),
+      ...(plan.voiceLinks.length?{voiceLinks:plan.voiceLinks}:{}),
       ...(plan.settings.reviewedStart?{reviewedStart:plan.settings.reviewedStart}:{}),
       ...(plan.storyImages?{storyImages:plan.storyImages}:{}),
       ...(plan.endFrame?{endFrame:plan.endFrame}:{}),

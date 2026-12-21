@@ -145,6 +145,7 @@ function storyboardHtml(directory, check = false) {
     'window.LOCATION_DETAIL_LINKS = '+JSON.stringify(locationLinks).replace(/</g,'\\u003c')+';\n' +
     'window.REVIEW_PANEL_FINDINGS = ' + JSON.stringify(panelFindings).replace(/</g, '\\u003c') + ';\n' +
     'window.REVIEW_GUIDES = ' + JSON.stringify(require('./guide-frames.js').guideCoverage(win || {}, dir)).replace(/</g, '\\u003c') + ';\n' +
+    'window.REVIEW_FLOW_VOICES = ' + JSON.stringify(require('../../_shared/flow-voice.js').review(dir)).replace(/</g,'\\u003c') + ';\n' +
     'window.REVIEW_FILES = ' + JSON.stringify(available) + ';\n' +
     'window.REVIEW_VIDEO_ADAPTERS = ' + JSON.stringify(videoAdapters) + ';\n' +
     'window.REVIEW_VIDEO_SNAPSHOT = ' + JSON.stringify(videoSnapshot).replace(/</g, '\\u003c') + ';\n' +

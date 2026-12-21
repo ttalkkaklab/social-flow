@@ -1,3 +1,4 @@
+import { actionResidual, scriptedDraft, actionReceipts, verifyActionReceipts, actionDigest, actionSpecSchema, actionSlice, checkProjection, verifyActionBoard } from './action-spec.js';
 import {saveIntents,requireDirection,missingDirections,intentMessage,directionRegressionWarnings} from './viewer-intent.js';
 import { readMusicMetadata } from './music-media.js';
 import { applyIntentSize } from './shot-size.js';
@@ -354,6 +355,7 @@ export const sceneSchema = z
     speakers: sceneSpeakersSchema.optional(),
     speakerReferences: sceneSpeakerReferencesSchema.optional(),
     frames: sceneFramesSchema.optional(),
+    actionSpec:actionSpecSchema.optional(),
     pictureBeats: pictureBeatsSchema.optional(),
     directionDefaults: sceneDefaultsSchema.optional(),
     videoDirection: sceneVideoDirectionSchema.optional(),
@@ -840,6 +842,8 @@ export function promptHolder(before:Board, after:Board, sceneNo:number, part?:st
 
 export function bindScenePrompt(scene:Scene, cards:Shot[], plan:CameraPart, prompt:string, legacyPace=false, localized=false) {
   if (plan.issue) throw new Error(plan.issue);
+  const residual=cards.length===1?actionResidual(scene,cards[0].id):undefined;
+  if(residual&&prompt===residual)prompt=scriptedDraft(residual,cards[0]);
   const authored = cards.some(c=>c.moments?.some(m=>m.actionCue));
   const draft=actionExchanges().bindActionLead(scene,prompt,legacyPace,authored,cards);
   const bound = sceneVideoDirectionSchema.shape.prompt.unwrap().parse(bindDraftCamera(draft,plan.shots));
@@ -1714,6 +1718,7 @@ export function applyPatch(win: Board, patch: StoryboardApplyArgs, opts: { outli
       return {...old, ...scene};
     if (!scene.render && old?.render) scene = {...scene, render:old.render};
     if (scene.referenceSplitFrom === undefined && old?.referenceSplitFrom) scene = {...scene, referenceSplitFrom:old.referenceSplitFrom};
+    if (!scene.actionSpec && old?.actionSpec) scene = {...scene,actionSpec:old.actionSpec};
     if (scene.pictureBeats === undefined && old?.pictureBeats) scene = {...scene, pictureBeats:old.pictureBeats};
     if (scene.frames === undefined && old?.frames) scene = {...scene,frames:old.frames};
     if (scene.speakerReferences === undefined && old?.speakerReferences) scene = {...scene,speakerReferences:old.speakerReferences};
@@ -2231,7 +2236,7 @@ function requireReviewedBoard(expected: string | undefined, current: string) {
   if (expected !== current) throw new Error('head_moved: reread the reviewed storyboard before implementing its prompts');
 }
 
-export function applyStoryboard(args: StoryboardApplyArgs, opts: { musicEdit?:boolean; musicEvidence?: {files:Record<string,string|null>;pending:Array<{file:string;data:unknown}>}; completingShotImage?: boolean; outline?: boolean; requireSceneExits?: boolean; cliches?: boolean; hookChange?: HookChange; carriedTimelines?: Set<string> } = {}): ApplyResult {
+export function applyStoryboard(args: StoryboardApplyArgs, opts: { actionScene?:number; musicEdit?:boolean; musicEvidence?: {files:Record<string,string|null>;pending:Array<{file:string;data:unknown}>}; completingShotImage?: boolean; outline?: boolean; requireSceneExits?: boolean; cliches?: boolean; hookChange?: HookChange; carriedTimelines?: Set<string> } = {}): ApplyResult {
   const file = scenesPath(args.path);
   const project = args.dryRun ? undefined : requireReadyProject(dirname(file));
   const exists = existsSync(file);
@@ -2458,6 +2463,10 @@ export function applyStoryboard(args: StoryboardApplyArgs, opts: { musicEdit?:bo
       bindShotDraft(next,card,prior,win);
     }
   }
+  verifyActionReceipts(win);
+  verifyActionBoard(next,win,opts.actionScene);
+  if(opts.actionScene)next.STORY={...next.STORY as object,actionReceipts:actionReceipts(next)};
+  verifyActionReceipts(next);
   const bad = findings.some((f) => f.level === 'bad');
   const st = next.STRUCTURE;
   // Reports only, each on its own: a board one of them cannot read still gets written and still prints the other.
@@ -2606,14 +2615,14 @@ const storyCardSchema = z.object({
   }).strict().refine(card=>card.duration == null || !card.timeline, 'Choose duration or an exact timeline');
 export const storyShotSchema = z.object({
   path: outlinePath,
-  expectedSha256:reviewedBoardSchema, proposalId:reviewedBoardSchema, preserveAction:z.boolean().optional(), actionRehearsal:z.record(z.unknown()).optional(),
+  expectedSha256:reviewedBoardSchema, proposalId:reviewedBoardSchema, actionSpec:actionSpecSchema.nullable().optional(), preserveAction:z.boolean().optional(), actionRehearsal:z.record(z.unknown()).optional(),
   completeScene: z.number().int().positive().optional(),
   shots:z.array(storyCardSchema),
 }).strict().refine(input => input.shots.length > 0 || input.completeScene !== undefined, 'Supply shot stories or complete a scene picture plan');
 
 export const compositionPreviewSchema = z.object({
   path:outlinePath, sceneNo:z.number().int().positive(), expectedSha256:reviewedBoardSchema.unwrap(),
-  draft:z.array(storyCardSchema).min(1).optional(), preserveAction:z.boolean().optional(), actionRehearsal:z.record(z.unknown()).optional(),
+  draft:z.array(storyCardSchema).min(1).optional(), actionSpec:actionSpecSchema.nullable().optional(), preserveAction:z.boolean().optional(), actionRehearsal:z.record(z.unknown()).optional(),
 }).strict();
 
 // Preview and confirmation must hash exactly the same nested direction.
@@ -2724,8 +2733,24 @@ export function previewShotComposition(input:z.infer<typeof compositionPreviewSc
     }
     return card;
   });
+  if(input.actionSpec===null){
+    const scene=win.STRUCTURE?.scenes.find(s=>s.no===input.sceneNo);
+    const cards=win.SCENES?.filter(c=>c.scene===input.sceneNo);
+    if(!scene?.actionSpec||input.preserveAction||!draft||!cards||draft.length!==cards.length||
+       draft.some((c,i)=>c.id!==cards[i].id||actionDigest(c.moments)!==actionDigest(cards[i].moments)))
+      throw Error('action_spec_conflict: exit with the complete original performance');
+  }
+  if(input.actionSpec){
+    if(input.preserveAction||!draft)throw Error('action_spec_conflict: use a separate reviewed rewrite');
+    checkProjection(win,input.sceneNo,input.actionSpec,draft);
+  }
   const preview=compositionPreview(win,sha256,input.sceneNo,draft,sceneVideoTiming(win,timingEpisode(scenesPath(input.path))),dirname(scenesPath(input.path)));
+  if(input.actionSpec!==undefined && preview.proposalId)preview.proposalId=actionDigest(['actionSpec.v1',preview.proposalId,input.actionSpec]);
   if(input.preserveAction && preview.proposalId)preview.proposalId=createHash('sha256').update('preserveAction:'+preview.proposalId+JSON.stringify(rehearsalSchema.parse(input.actionRehearsal))).digest('hex');
+  const projectedBoard={...win,SCENES:win.SCENES?.map(c=>draft?.find(d=>d.id===c.id)??c)};
+  if(input.actionSpec!==undefined)return {...preview,actionChange:{mode:input.actionSpec?'adopt or revise':'exit',
+    clearPromptIds:win.SCENES?.filter(c=>c.scene===input.sceneNo&&c.videoDirection?.prompt&&actionSlice(win.STRUCTURE?.scenes.find(s=>s.no===c.scene),c.id,win)!==
+      actionSlice({no:input.sceneNo,actionSpec:input.actionSpec??undefined},c.id,projectedBoard)).map(c=>c.id)}};
   return preview;
 }
 
@@ -2736,7 +2761,7 @@ function readOutline(path: string): { win: Board; st: Structure; sha256: string 
   const { win, sha256 } = existsSync(file) ? readBoard(file) : { win: {} as Board, sha256: createHash('sha256').digest('hex') };
   return { win, st: win.STRUCTURE ?? emptyStructure(), sha256 };
 }
-function writeOutline(path: string, sha256: string, win: Board, structure: Structure, shots?: Shot[], language?: string, opening?: OpeningPlan, hookChange?: HookChange, titlePlan?: TitlePlan, sceneGlobals?: Record<string, unknown>, expectedBoardRevision?: string, completingShotImage = false): ApplyResult {
+function writeOutline(path: string, sha256: string, win: Board, structure: Structure, shots?: Shot[], language?: string, opening?: OpeningPlan, hookChange?: HookChange, titlePlan?: TitlePlan, sceneGlobals?: Record<string, unknown>, expectedBoardRevision?: string, completingShotImage = false, actionScene?:number): ApplyResult {
   // A board the story tools start is story-first: every writer keeps its layer order (structure-contract.js).
   // Inside an episode it also starts on the episode's saved canvas and production choice, the handoff
   // project_manage gives a new board; without it the board reads as the 9:16 default.
@@ -2777,7 +2802,7 @@ function writeOutline(path: string, sha256: string, win: Board, structure: Struc
     path, expectedSha256: sha256, expectedBoardRevision, draft: true, dryRun: false, structure,
     ...(shots?.length ? { set: { structure, shots } } : {}),
     ...(globals || sceneGlobals ? { globals: { ...globals, ...sceneGlobals } } : {}),
-  }, { outline: true, cliches: true, completingShotImage, hookChange: { ...hookChange, defaultFactors: handoff?.hookFactors }, carriedTimelines });
+  }, { outline: true, cliches: true, completingShotImage, actionScene, hookChange: { ...hookChange, defaultFactors: handoff?.hookFactors }, carriedTimelines });
   const kept = !language || !story ? undefined
     : story.language !== undefined ? (story.language !== language ? `this board is written in "${String(story.language)}"` : undefined)
     : written ? 'this board has shots and no recorded language, so its language is the one they are written in' : undefined;
@@ -3021,11 +3046,12 @@ export function writeStoryShots(args: z.infer<typeof storyShotSchema>): ApplyRes
   const composed = shotComposition().composed(win);
   if (args.expectedSha256 && args.expectedSha256 !== sha256) throw new Error('head_moved: reread storyboard');
   if(args.actionRehearsal && !args.preserveAction)throw new Error('action_changed: missing preserveAction');
+  if(args.actionSpec!==undefined&&(!args.shots.length||!args.expectedSha256||!args.proposalId))throw Error('shot_plan_stale: preview a complete action scene');
   if(args.preserveAction && !args.proposalId)throw new Error('shot_plan_stale: preview with preserveAction before saving');
   if (args.proposalId) {
     const sceneNo = args.completeScene ?? args.shots[0]?.scene;
     if (!sceneNo || !args.expectedSha256 || !composed || previewShotComposition({path:args.path,
-        sceneNo,preserveAction:args.preserveAction,actionRehearsal:args.actionRehearsal,expectedSha256:args.expectedSha256,draft:args.shots.length ? args.shots : undefined}).proposalId !== args.proposalId)
+        sceneNo,actionSpec:args.actionSpec,preserveAction:args.preserveAction,actionRehearsal:args.actionRehearsal,expectedSha256:args.expectedSha256,draft:args.shots.length ? args.shots : undefined}).proposalId !== args.proposalId)
       throw new Error('shot_plan_stale: preview this composition again before saving');
   }
   const order = st.sequences.flatMap((q) => q.scenes);
@@ -3139,7 +3165,22 @@ export function writeStoryShots(args: z.infer<typeof storyShotSchema>): ApplyRes
     return eyeline && at && at !== eyeline.matchShot ? { ...shot, shot: { ...shot.shot, eyeline: { ...eyeline, matchShot: at } } } as Shot : shot;
   });
   if(args.preserveAction)renumbered.forEach((card,i)=>checkActionMerge(before[i],card));
-  const result = writeOutline(args.path, sha256, win, st, renumbered);
+  const actionScene=args.actionSpec!==undefined?args.completeScene??args.shots[0]?.scene:undefined;
+  if(args.actionSpec!==undefined){
+    const owner=st.scenes.find(s=>s.no===actionScene);
+    if(!owner)throw Error('action_spec_conflict: unknown scene');
+    const updated={...owner,actionSpec:args.actionSpec??undefined};
+    for(const card of renumbered.filter(c=>c.scene===actionScene)){
+      if(card.videoDirection?.prompt && actionSlice(owner,card.id,win)!==actionSlice(updated,card.id,{...win,SCENES:renumbered})){
+        card.videoDirection={...card.videoDirection};
+        delete card.videoDirection.prompt;
+        delete card.videoPromptBasis;
+      }
+    }
+    if(args.actionSpec)owner.actionSpec=args.actionSpec;
+    else delete owner.actionSpec;
+  }
+  const result = writeOutline(args.path, sha256, win, st, renumbered,undefined,undefined,undefined,undefined,undefined,undefined,false,actionScene);
   result.board?.push('As each scene takes shape, bind its shot cameras and blocking with location_manage and render its Blender staging sheet (action animatic) before shot images.');
   return result;
 }

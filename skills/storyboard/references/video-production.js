@@ -386,6 +386,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
   const flowDirections=plan.flow?.voiceDirections;
   const badFlowSpeech=flow && plan.authoredTurns?.length && (!proof || !flowDirections?.length ||
     JSON.stringify(proof.voiceDirections)!==JSON.stringify(flowDirections) ||
+    JSON.stringify(proof.voiceLinks)!==JSON.stringify(plan.flow?.voiceLinks) ||
     !flowDirections.every(d=>plan.voiceContinuity?.speakers?.some(s=>s.speaker===d.speaker &&
       s.reference?.sha256===d.sampleSha256 && plan.inputs?.[s.reference.path]===d.sampleSha256)) ||
     proof.promptSha256!==plan.flow.promptSha256 || typeof args.prompt!=='string' ||

@@ -306,7 +306,7 @@ OPENAI_API_KEY=
 <pre><code class="language-text">/social-flow:storyboard field-notes window-light
 </code></pre>
 <ol>
-<li><strong>Check the cast.</strong> Each visible performer needs an identity and face, front and back panels. A voice-only role needs an identity. Approve any spending on missing sheets first. The first voice sample on a new sheet uses ElevenLabs <code>eleven_v4</code>. Keep existing voice choices. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/channel/SKILL.md">Character setup</a></li>
+<li><strong>Check the cast.</strong> Each visible performer needs an identity and face, front and back panels. A voice-only role needs an identity. Approve any spending on missing sheets first. Sync every sample from Flow on bound channels. Elsewhere use ElevenLabs <code>eleven_v4</code> for the first sample. Keep existing voice choices. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/channel/SKILL.md">Character setup</a></li>
 <li><strong>Follow the story cycles.</strong> A cycle connects a goal, an attempt, a clue, a change of judgment, a choice and its consequence. The potter tilts the cup but glare still hides the glaze. Seeing softer light near the window prompts the move. Check which shot shows each step and why its answer leads to the next choice. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/storyboard/references/storyboard-design.md">Cycle design</a></li>
 <li><strong>Read the camera plan.</strong> Each shot records what the viewer should feel (<code>feel</code>) and learn (<code>info</code>). Use both to judge shot size, movement and depth of field. Keep the hand and rim visible together until the glare clears. A close-up can then reveal the glaze. Check the local Blender preview for the actual camera positions and movement.</li>
 <li><strong>Open the board.</strong> Open <code>data/field-notes/episodes/window-light/storyboard/storyboard.html</code> with its sibling files in place. Follow a cycle to its shots. Check the order, framing, speech and sound. Ask for a correction by shot ID. A storyboard request ends at the board, preview and review page.</li>
@@ -437,7 +437,7 @@ OPENAI_API_KEY=
 <li><strong>Approve the cost.</strong> Inspect the draft and credit quote. Confirm direct generation, the per-request limit and the channel total. Generate once with the same request ID. A batch needs an approved list and limits. It stops on a failed or uncertain request.</li>
 <li><strong>Download and select.</strong> Observe the result, download the original and play it with sound. Check the visible speaker, exact words, timing and the last action. Choose a take explicitly and replay it on the storyboard.</li>
 </ol>
-<p><strong>Voice matching has a limit.</strong> The pinned WAV stays local. If you accept an approximate match, the assistant listens to the sample and sends a performance description for each speaker. For an exact match, hold the shot. Flow cannot use the WAV as a direct voice reference.</p>
+<p><strong>Check the voices.</strong> Sync each custom Flow voice and play the downloaded WAV on the storyboard cast card. Spoken shots require Ingredients. Verify each visible character’s voice and use audio mentions for off-screen speakers. Review the native soundtrack before selecting a take.</p>
 <p>If a request stalls, keep the <code>flow-</code> request ID. Check <code>flow_session</code> with <code>status</code> and then <code>observe</code> in the bound project. Resume the same request before considering another charge. The <code>stop</code> action blocks further local work. A remote render may still finish. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/generate-cut-videos/SKILL.md#google-flow-with-ego-lite">Flow procedure</a></p>
 <h2 id="shot-production-configured-video-models">Configured video models</h2>
 <p>For a requested model in the <a href="#video-models">video catalog</a>, ask for the engine, operation, input limits and estimate first. The assistant uses the episode's snapshot unless you explicitly change the choice.</p>
@@ -550,7 +550,7 @@ OPENAI_API_KEY=
 </tr>
 <tr>
 <td>Flow reports missing assets or a voice mismatch</td>
-<td>Check the project and profile, the shot's <code>diff.registrations</code> and each speaker's local sample. Verify registrations even in Frames mode. Hold a shot that needs an exact voice match.</td>
+<td>Check the project and profile, the shot's <code>diff.registrations</code> and each speaker's local sample. Verify registrations even in Frames mode. Resolve pending voices with <code>flow_session voice</code> before drafting a spoken shot.</td>
 </tr>
 <tr>
 <td>A Flow submission is uncertain</td>

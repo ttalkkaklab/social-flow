@@ -3,7 +3,7 @@ name: prompt
 description: >
   Writes shot image and video prompts from a directed board. Stops at text. Use for 프롬프트, image prompt drafts or video prompt revisions, including older scene and part drafts.
 argument-hint: "[episode] [shot, scene or part] [image or video]"
-allowed-tools: ["mcp__social-flow__action_rehearse", "mcp__plugin_social-flow_social-flow__action_rehearse", "mcp__social-flow__scene_camera_review", "mcp__plugin_social-flow_social-flow__scene_camera_review", "Read", "Agent", "mcp__social-flow__prompt_read", "mcp__plugin_social-flow_social-flow__prompt_read", "mcp__social-flow__prompt_write", "mcp__plugin_social-flow_social-flow__prompt_write", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow"]
+allowed-tools: ["mcp__social-flow__action_resolve", "mcp__plugin_social-flow_social-flow__action_resolve", "mcp__social-flow__action_rehearse", "mcp__plugin_social-flow_social-flow__action_rehearse", "mcp__social-flow__scene_camera_review", "mcp__plugin_social-flow_social-flow__scene_camera_review", "Read", "Agent", "mcp__social-flow__prompt_read", "mcp__plugin_social-flow_social-flow__prompt_read", "mcp__social-flow__prompt_write", "mcp__plugin_social-flow_social-flow__prompt_write", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow"]
 ---
 
 # Prompt
@@ -13,8 +13,9 @@ work. Skip legacy scene or part fields, including scene-level H3 pacing. On an o
 without `shotVideoVersion`, use its saved scene workflow. A portable projection is a
 planning aid. Render the required Blender preview before any production image request.
 
-
 Read [the shared set and per-camera checks](../storyboard/references/spatial-continuity.md) before describing positions. Pin each visible person to their own side, target and height at this instant. Name the fixed detail behind them, the sharp plane and what stays hidden. Give a move one cue, trajectory and landing. Check that the selected character inputs and Blender guide show the same witnesses.
+
+For structured v2 action start with `action_resolve` and follow the [attribute workflow](../storyboard/references/action-direction.md#resolve-action-attributes). Keep the generated motion and use the exact structuredPrompt from prompt_read.
 
 For physical action use `action_rehearse` with the selected tool and model. Compare support, path, response and the next opening. Follow the [rehearsal and guarded edit procedure](../storyboard/references/action-direction.md#rehearse-a-physical-change). Keep its advice out of the submitted prompt.
 

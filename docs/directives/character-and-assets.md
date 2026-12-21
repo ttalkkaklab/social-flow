@@ -41,7 +41,11 @@ For each shot, compare the visible cast in the board and opening with `diff.visi
 
 ## Character sheet voice samples (owner directive, 2026-12-01)
 
-Across all channels, use ElevenLabs `eleven_v4` for the first voice sample on
+On channels bound to Google Flow, use [Flow voice sync](../../skills/_shared/flow-voice.md)
+for all character samples (2026-12-21). Store the downloaded original and pin it
+for the episode. Stop on missing or stale audio. Reuse the voice across variants.
+
+On unbound channels, use ElevenLabs `eleven_v4` for the first voice sample on
 each new character sheet, including projects with local, native or disabled
 episode speech. Look up voices with `tts_elevenlabs_voices` and cast one that suits
 the character and spoken language. Generate the character's own line with

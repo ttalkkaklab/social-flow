@@ -787,3 +787,8 @@ export function compileVideoPrompt(shot, source, names = {}, options = {}) {
             ...(rack && !(rack.from && rack.to) ? ['the rack focus names no subjects — give focus.from and focus.to in shot_icons'] : []),
         ] };
 }
+/** Rebuild only from the planned camera and typed residual, never a saved prefix. */
+export function protectedCameraDraft(owner, card, residual, wording) {
+    const rows = resolvedDirection(owner, [card]).shots;
+    return bindDraftCamera(residual, [microSetup(directions().cameraSetup(card, rows[0].camera), wording)]);
+}

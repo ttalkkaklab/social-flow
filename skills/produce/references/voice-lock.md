@@ -7,6 +7,6 @@ be reused with their original provenance; this does not authorize regeneration.
 
 For a new or revised episode line, put the exact words and delivery in the video request
 and select a new take with native sound. Keep the separate speech engine at `none`.
-The first ElevenLabs `eleven_v4` audition on a new character sheet supplies a timbre
-reference. Keep that sample separate from the performed dialogue.
+Use [Flow voice sync](../../_shared/flow-voice.md) for samples on bound channels.
+Elsewhere the first ElevenLabs `eleven_v4` audition supplies a timbre reference. Keep that sample separate from the performed dialogue.
 See [character setup](../../channel/SKILL.md) and [line corrections](../../edit-speech/SKILL.md).
