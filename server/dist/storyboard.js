@@ -954,6 +954,7 @@ export const compositionCheckSchema = z.object({
                 id: nonEmpty, x: z.number().min(0).max(1), y: z.number().min(0).max(1),
                 look: z.enum(['left', 'center', 'right']).optional(), vertical: z.enum(['up', 'level', 'down']).optional(),
                 crop: z.enum(['head', 'shoulders', 'chest', 'waist', 'thigh', 'knees', 'full', 'detail']).optional(),
+                edgeOn: z.boolean().optional(), focus: z.enum(['sharp', 'soft']).optional(), changed: nonEmpty.optional(),
                 partial: z.boolean().optional(),
             }).strict()) }).strict()),
     }).strict()).optional(),
@@ -992,7 +993,8 @@ const xyz = z.array(z.number().finite()).length(3);
 const focusMarkSchema = z.object({
     distanceM: z.number().positive(), ids: z.array(nonEmpty).min(1),
     props: z.record(z.union([xyz, z.object({
-            position: xyz, normal: xyz, readers: z.array(nonEmpty).min(1).describe('Use camera and the IDs of any actors who must read this face.'),
+            position: xyz, normal: xyz, readers: z.array(nonEmpty).describe('Use camera and the IDs of any actors who must read this face.'),
+            edgeOn: z.boolean().optional(),
         }).strict()])).optional(),
 }).strict();
 const cameraMarkSchema = z.object({
@@ -1010,6 +1012,7 @@ export const spatialContinuitySchema = z.object({
         actors: z.record(personMarkSchema), landmarks: z.record(xyz).optional(), landmarkRadiiM: z.record(z.number().positive()).optional(),
         changes: z.record(z.array(personMarkSchema.partial().extend({
             actor: nonEmpty, phase: z.enum(['start', 'middle', 'end']), kind: z.enum(['enter', 'exit', 'move', 'look']), reason: nonEmpty,
+            guideFrame: z.number().int().positive().optional(),
         }))).optional(),
         cameras: z.record(z.union([cameraMarkSchema, z.array(cameraMarkSchema).min(3)])).optional(),
         focusMarks: z.record(z.record(focusMarkSchema)).optional(),

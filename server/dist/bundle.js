@@ -165967,6 +165967,9 @@ var compositionCheckSchema = external_exports.object({
       look: external_exports.enum(["left", "center", "right"]).optional(),
       vertical: external_exports.enum(["up", "level", "down"]).optional(),
       crop: external_exports.enum(["head", "shoulders", "chest", "waist", "thigh", "knees", "full", "detail"]).optional(),
+      edgeOn: external_exports.boolean().optional(),
+      focus: external_exports.enum(["sharp", "soft"]).optional(),
+      changed: nonEmpty2.optional(),
       partial: external_exports.boolean().optional()
     }).strict()) }).strict())
   }).strict()).optional(),
@@ -166016,7 +166019,8 @@ var focusMarkSchema = external_exports.object({
   props: external_exports.record(external_exports.union([xyz, external_exports.object({
     position: xyz,
     normal: xyz,
-    readers: external_exports.array(nonEmpty2).min(1).describe("Use camera and the IDs of any actors who must read this face.")
+    readers: external_exports.array(nonEmpty2).describe("Use camera and the IDs of any actors who must read this face."),
+    edgeOn: external_exports.boolean().optional()
   }).strict()])).optional()
 }).strict();
 var cameraMarkSchema = external_exports.object({
@@ -166050,7 +166054,8 @@ var spatialContinuitySchema = external_exports.object({
       actor: nonEmpty2,
       phase: external_exports.enum(["start", "middle", "end"]),
       kind: external_exports.enum(["enter", "exit", "move", "look"]),
-      reason: nonEmpty2
+      reason: nonEmpty2,
+      guideFrame: external_exports.number().int().positive().optional()
     }))).optional(),
     cameras: external_exports.record(external_exports.union([cameraMarkSchema, external_exports.array(cameraMarkSchema).min(3)])).optional(),
     focusMarks: external_exports.record(external_exports.record(focusMarkSchema)).optional()
@@ -189722,6 +189727,9 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
               look: { type: "string", enum: ["left", "center", "right"] },
               vertical: { type: "string", enum: ["up", "level", "down"] },
               crop: { type: "string", enum: ["head", "shoulders", "chest", "waist", "thigh", "knees", "full", "detail"] },
+              edgeOn: { type: "boolean", description: "Only a thin edge is visible." },
+              focus: { type: "string", enum: ["sharp", "soft"] },
+              changed: { type: "string", minLength: 1, description: "Describe an unmotivated appearance change, such as reversed lettering or a different grille." },
               partial: { type: "boolean" }
             } } }
           } } }

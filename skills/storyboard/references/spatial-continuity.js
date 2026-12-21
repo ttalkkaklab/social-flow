@@ -73,11 +73,16 @@ function sampleTimes(card,keys,samples,warn) {
 // A grazing angle can expose the paper edge without exposing its lettering.
 function propFace(id,mark,camera,world,aspect,phase,warn) {
   if (!vector(mark?.position) || !vector(mark.normal) || !Math.hypot(...mark.normal) ||
-    !Array.isArray(mark.readers) || !mark.readers.length) {
+    !Array.isArray(mark.readers) || (!mark.readers.length && !mark.edgeOn)) {
     warn('spatial_prop_invalid '+phase+' '+id);
     return;
   }
   const incidence={};
+  if (mark.edgeOn && camera?.position) {
+    const ray=camera.position.map((n,i)=>n-mark.position[i]);
+    const cos=ray.reduce((s,n,i)=>s+n*mark.normal[i],0)/(Math.hypot(...ray)*Math.hypot(...mark.normal));
+    if (!(Math.abs(cos)<=.25)) warn('spatial_prop_edge '+phase+' '+id);
+  }
   for (const name of mark.readers) {
     const eye=name==='camera' ? camera?.position : world.get(name);
     if (!eye) {warn('spatial_reader_missing '+phase+' '+name);continue;}
@@ -88,7 +93,8 @@ function propFace(id,mark,camera,world,aspect,phase,warn) {
   }
   const p=project(camera,mark.position,aspect);
   if (!p?.inFrame) {warn('spatial_prop_outside '+phase+' '+id);return;}
-  return {id,x:round(p.xy[0]),y:round(1-p.xy[1]),depth:round(p.depth),incidence};
+  return {id,x:round(p.xy[0]),y:round(1-p.xy[1]),depth:round(p.depth),incidence,
+    ...(mark.edgeOn ? {edgeOn:true} : {})};
 }
 
 function sceneState(board) {
@@ -151,12 +157,29 @@ function sceneState(board) {
     const shape = board.FORMAT?.aspect ?? board.FORMAT;
     const aspect = /16[x:]9/.test(shape) ? 16/9 : /1[x:]1/.test(shape) ? 1 : 9/16;
     const times = sampleTimes(card,keys,samples,warn);
+    const scene=scenes.get(card.scene);
+    const policy=scene?.directionDefaults?.cameraPolicy ?? scene?.cameraPolicy;
+    const technique=card.shot?.cameraWork?.technique;
+    const count=cards.filter(c=>c.scene===card.scene).length;
+    const countWord=['zero','one','two','three','four','five','six','seven','eight','nine'][count];
+    const lockedCount=new RegExp('\\b(?:'+(countWord ? countWord+'|' : '')+count+') locked (?:views|shots)\\b','i');
+    if (typeof policy==='string' && technique && technique!=='camera.static' &&
+      (/\b(?:all|every|only) (?:shots? |views? |cameras? )?(?:(?:are|is|stay|remain) )?(?:locked|static)\b/i.test(policy) || lockedCount.test(policy)) &&
+      !/\b(?:except|unless|apart from)\b/i.test(policy))
+      warn('spatial_camera_policy '+technique);
     for (const change of changes) {
+      if (change.guideFrame!==undefined && (change.phase!=='middle' || !Number.isInteger(change.guideFrame) ||
+        !times.some(t=>t.guideFrame===change.guideFrame || t.matchedGuide===change.guideFrame)))
+        warn('spatial_change_waypoint '+change.actor);
       if (!phases.includes(change.phase) || !safe(change.actor) || !change.reason?.trim() ||
         !['enter','exit','move','look'].includes(change.kind)) warn('spatial_change_invalid');
     }
+    const focusPlan=lookup(spec?.focusMarks,card.id);
+    const faces=new Set(Object.values(focusPlan || {}).flatMap(f=>Object.entries(f.props || {})
+      .filter(([,mark])=>mark?.normal).map(([id])=>id)));
     for (const {phase,i,sample,camera,guide,guideFrame,matchedGuide} of times) {
-      for (const change of changes.filter(c=>!guideFrame && c.phase===phase)) {
+      const applies=c=>c.phase===phase && (c.guideFrame===undefined ? !guideFrame : c.guideFrame===(guideFrame ?? matchedGuide));
+      for (const change of changes.filter(applies)) {
         const old = roster.get(change.actor);
         if (change.kind !== 'enter' && (!old || old.exited)) { warn('spatial_actor_unknown '+change.actor); continue; }
         if (change.kind === 'exit') roster.set(change.actor,{...old,exited:true});
@@ -230,7 +253,7 @@ function sceneState(board) {
         const pose = actors.find(x=>x.id===actor.id);
         const gaze = (i===2 ? pose?.end?.gazeTarget : i===0 ? pose?.start?.gazeTarget : undefined);
         const eyeChange = changes.find(c=>c.kind==='look' && c.actor===actor.id && c.target===eye?.target);
-        const authored = phase===(eyeChange?.phase ?? 'start') && eye?.subject===actor.id &&
+        const authored = (eyeChange ? applies(eyeChange) : phase==='start') && eye?.subject===actor.id &&
           !['intentional','none','lens','withhold'].includes(eye.mode);
         const target = a.target ?? gaze ?? (authored ? eye.target : null);
         if (a.target && gaze && gaze!==a.target) warn('spatial_target_changed '+phase+' '+actor.id);
@@ -253,7 +276,6 @@ function sceneState(board) {
       }
       for (const item of actors) if (spec && !roster.has(item.id) && (i===2 || sample?.subjects?.[item.id]?.inFrame))
         warn('spatial_unregistered '+phase+' '+item.id);
-      const focusPlan=lookup(spec?.focusMarks,card.id);
       const focusKey=guideFrame || matchedGuide;
       const focus=(focusKey && lookup(focusPlan,'guide-'+focusKey)) || lookup(focusPlan,phase) || focusPlan?.start;
       const settings=focus?.distanceM===undefined ? visual.camera : {...visual.camera,focusDistanceM:focus.distanceM};
@@ -265,6 +287,10 @@ function sceneState(board) {
         const a=roster.get(p.id);
         const foot=project(camera,a.position,aspect);
         if (p.visible && foot?.depth>0) p.bodySpan=round(1-foot.xy[1]-p.y);
+        if (camera?.position && p.visible) {
+          const [dx,dy,dz]=camera.position.map((n,k)=>n-world.get(p.id)[k]);
+          p.eyeElevationDeg=round(Math.atan2(dz,Math.hypot(dx,dy))*180/Math.PI);
+        }
         // Two established partners still define a line when both look at
         // a prop. A cutaway showing neither head does not reset the bank.
         const partner=present.find(o=>o.id!==p.id && o.id===p.target) ??
@@ -296,16 +322,24 @@ function sceneState(board) {
           if (range && (d<range.nearM || range.farM!==null && d>range.farM))
             warn('spatial_focus_miss '+id+' '+phase);
         };
+        // A shallow portrait can include a soft prop. Keep its projected
+        // position even when it is deliberately outside the focus range.
+        const marks=Object.keys(focus?.props || {});
+        for (const id of marks) if (faces.has(id) && vector(focus.props[id]))
+          warn('spatial_prop_orientation_missing '+phase+' '+id);
         if (focus || depth?.focusId) {
           if (!range) warn('spatial_focus_optics_missing '+phase);
           metrics.focusTargets=[];
-          for (const id of targets) {
+          for (const id of new Set([...targets,...marks])) {
             const point=points.find(p=>p.id===id);
             const mark=lookup(focus?.props,id);
             const face=mark && !vector(mark) && propFace(id,mark,camera,world,aspect,phase,warn);
             if (face && point) warn('spatial_mark_invalid '+id);
             if (face && !point) points.push({...face,visible:true,kind:'prop'});
             const projected=face ? {inFrame:true,depth:face.depth} : project(camera,mark,aspect);
+            if (!face && !point && projected?.inFrame) points.push({id,kind:'prop',visible:true,
+              x:round(projected.xy[0]),y:round(1-projected.xy[1]),depth:round(projected.depth)});
+            if (!targets.has(id)) continue;
             const distance=point?.visible ? point.depth : !point && projected?.inFrame ? round(projected.depth) : null;
             if (!distance) {warn('spatial_focus_target_missing '+phase+' '+id);continue;}
             metrics.focusTargets.push({id,depth:distance});
@@ -368,7 +402,7 @@ function promptFor(plan,phase,cast,text='',guideFrame) {
       continue;
     }
     const gaze=[p.look,p.vertical!=='level' && p.vertical].filter(Boolean).join(' and ');
-    labels.push(p.id+' at '+Math.round(p.x*100)+'% from left'+
+    labels.push(p.id+' at '+Math.round(p.x*100)+'% from left'+(p.edgeOn?', only the thin edge visible':'')+
       (p.foreground?', near head and shoulder seen from behind':'')+
       (gaze && !p.foreground?', looking '+gaze+(p.target?' toward '+p.target:''):''));
   }
@@ -386,6 +420,24 @@ function compare(plan,observations) {
     const seen = observations?.find(o=>o.phase===frame.phase && o.guideFrame===frame.guideFrame);
     const label = frame.guideFrame ? 'guide-'+frame.guideFrame : frame.phase;
     if (!seen) {problems.push('spatial_unverified '+label);continue;}
+    if (observations.filter(o=>o.phase===frame.phase && o.guideFrame===frame.guideFrame).length>1)
+      problems.push('spatial_duplicate_sample '+label);
+    if (!seen.points.length && !frame.points.some(p=>p.visible))
+      problems.push('spatial_unverified empty '+label);
+    // Check the distance between heads as well as each individual mark.
+    // The whole frame may drift a little without changing magnification.
+    if (frame!==start && opening && frame.camera && start.camera && !plan.changes?.some(c=>c.kind==='move')) {
+      const pairs=frame.points.filter(p=>p.kind==='actor' && p.visible).map(p=>[p,
+        start.points.find(a=>a.id===p.id && a.visible),seen.points.find(a=>a.id===p.id && !a.partial),
+        opening.points.find(a=>a.id===p.id && !a.partial)]).filter(row=>row.every(Boolean));
+      for (let i=0;i<pairs.length;i++) for (const other of pairs.slice(i+1)) {
+        const [last,first,actual,initial]=pairs[i].map((p,k)=>p.x-other[k].x);
+        if (Math.abs(first)<.15 || Math.abs(last)<.12 || Math.abs(last-first)<.04 || last*first<=0) continue;
+        const expected=initial*last/first;
+        if (Math.abs(actual-expected)>Math.max(.02,Math.abs(expected)*.07))
+          problems.push('spatial_pair_scale '+label+' '+pairs[i][0].id+' '+other[0].id);
+      }
+    }
     const ids = new Set();
     for (const actual of seen.points) {
       if (ids.has(actual.id)) problems.push('spatial_duplicate '+label+' '+actual.id);
@@ -400,6 +452,11 @@ function compare(plan,observations) {
         continue;
       }
       if (!actual) {problems.push('spatial_missing '+label+' '+p.id); continue;}
+      if (p.edgeOn && !actual.edgeOn) problems.push('spatial_prop_edge '+label+' '+p.id);
+      if (actual.edgeOn && p.incidence?.camera!==undefined) problems.push('spatial_prop_facing '+label+' '+p.id);
+      if (actual.focus==='soft' && frame.metrics?.focusTargets?.some(t=>t.id===p.id))
+        problems.push('spatial_focus_soft '+label+' '+p.id);
+      if (actual.changed) problems.push('spatial_appearance_changed '+label+' '+p.id+' '+actual.changed);
       const back=p.foreground && actual.partial;
       if (p.look && !actual.look && !back) problems.push('spatial_unverified gaze '+label+' '+p.id);
       else if (p.look && actual.look && actual.look!==p.look) problems.push('spatial_gaze '+label+' '+p.id);

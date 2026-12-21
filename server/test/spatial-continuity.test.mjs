@@ -160,6 +160,7 @@ test('portable keyed cameras validate the complete path and report a stopped mov
   const observed=structuredClone(plan.frames);
   observed.at(-1).points=structuredClone(observed[0].points);
   assert.match(spatial.compare(plan,observed).join(),/motion_missing end/);
+  assert.match(spatial.compare(plan,observed).join(),/spatial_pair_scale end/);
   observed.at(-1).points[0].x=.99;
   assert.match(spatial.compare(plan,observed).join(),/drift end/);
   keys.splice(2,1);
@@ -277,4 +278,55 @@ test('a seated witness does not erase the conversational axis when both leads lo
   f.hall.cameras={talk:front,look:reverse};
   f.hall.changes.look=['guest','host'].map(actor=>({phase:'start',kind:'look',actor,target:'lamp',reason:'The bulb flickers.'}));
   assert.match(f.plan().issues.join(),/spatial_axis_crossed guest\/host talk/);
+});
+
+test('an exit and a new sightline can occur on a numbered guide before the ordinary middle',()=>{
+  const c=card('turn'),f=fixture(c);
+  c.visual.guideFrames=[{cameraAnchor:'start'},{cameraAnchor:'via'},{cameraAnchor:'end'}];
+  c.visual.stagingPreview={frames:21,contact:{samples:[1,5,11,21].map(frame=>({frame,camera:front,landmarks:{lamp:{inFrame:true,xy:[.3,.678]}},guides:frame===5?[2]:[]}))}};
+  f.hall.changes.turn=[
+    {phase:'middle',guideFrame:2,kind:'exit',actor:'host',reason:'Heads out the door.'},
+    {phase:'middle',guideFrame:2,kind:'look',actor:'guest',target:'lamp',reason:'The bulb blinks.'},
+  ];
+  const p=f.plan();
+  assert.deepEqual(p.issues,[]);
+  assert.deepEqual(p.frames.map(r=>r.points.some(x=>x.id==='host')),[true,false,false,false]);
+  assert.equal(p.frames[1].points.find(x=>x.id==='guest').target,'lamp');
+  f.hall.changes.turn[0].guideFrame=9;
+  assert.match(f.plan().issues.join(),/spatial_change_waypoint host/);
+});
+
+test('a rotating prop stays observable at the edge, including in a shallow insert',()=>{
+  const s=card('roll'),f=fixture(s);
+  s.visual.camera={focusDistanceM:4,fStop:4};
+  const face={position:[0,-1,1.5],normal:[0,-1,0],readers:['camera']};
+  const edge={...face,normal:[0,0,1],edgeOn:true,readers:[]};
+  const m=mark=>({ids:['guest'],distanceM:4,props:{slip:mark}});
+  f.hall.focusMarks={roll:{start:m(face),middle:m(edge)}};
+  const p=f.plan(), seen=structuredClone(p.frames);
+  assert.deepEqual(p.issues,[]);
+  assert.match(spatial.promptFor(p,'middle',['guest','host']),/only the thin edge/);
+  assert.deepEqual(spatial.compare(p,seen),[]);
+  seen[0].points.find(q=>q.id==='guest').focus='soft';
+  seen[1].points.find(q=>q.id==='slip').edgeOn=false;
+  seen[2].points.find(q=>q.id==='slip').changed='Mirrored emblem';
+  const problems=spatial.compare(p,seen);
+  assert.deepEqual(problems,['spatial_focus_soft start guest','spatial_prop_edge middle slip','spatial_appearance_changed end slip Mirrored emblem']);
+  seen[1].points=[];
+  assert.ok(spatial.compare(p,seen).includes('spatial_missing middle slip'));
+  edge.normal=[0,-1,0];
+  assert.match(f.plan().issues.join(),/spatial_prop_edge middle slip/);
+  f.hall.focusMarks.roll.middle=m(face.position);
+  assert.match(f.plan().issues.join(),/spatial_prop_orientation_missing middle slip/);
+});
+
+test('a moving shot contradicts a scene that explicitly locks every camera',()=>{
+  const s=card('track');
+  const f=fixture(s);
+  s.shot.cameraWork={technique:'camera.dolly-out'};
+  const directionDefaults={cameraPolicy:'All shots are locked on this side of the table.'};
+  f.board.STRUCTURE={scenes:[{no:1,directionDefaults}],sequences:[{no:1}]};
+  assert.match(f.plan().issues.join(),/spatial_camera_policy camera.dolly-out/);
+  directionDefaults.cameraPolicy+=' Except for the final track.';
+  assert.deepEqual(f.plan().issues,[]);
 });

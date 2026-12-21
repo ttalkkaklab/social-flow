@@ -8,6 +8,12 @@ allowed-tools: ["mcp__social-flow__composition_check", "mcp__plugin_social-flow_
 
 # Review Cut Images
 
+Use the [waypoint and surface checks](../storyboard/references/spatial-continuity.md#a-change-between-keys).
+Mark a changed graphic, missing set detail or soft focus target as a conflict even
+when the hand and actor IDs match. Compare the original opening, every grip change
+and the first view after release. Name the specific detail to repair.
+
+
 Use [the shared set and observation example](../storyboard/references/spatial-continuity.md). Inspect the actual start, action and landing in order. Record missing images as unverified. Reject an unexplained seat swap, missing witness or changed window even when prompt and Blender agree. Compare the previous cycle before accepting the first reverse.
 
 Inspect an object turn in three states. Track wrist rotation, the thumb and the opposite

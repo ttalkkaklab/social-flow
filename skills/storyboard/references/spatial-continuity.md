@@ -265,3 +265,37 @@ holder of each item in that place. A shared hold can bridge two owners. A close
 insert can establish the grip while leaving absolute height unknown. Compare
 it with a wider contact view before asserting a match. For a hold on the same
 axis, a third witness and a shared glance down need no new camera bank.
+
+
+## A change between keys
+
+On a numbered intermediate guide, add its one-based number to the change.
+For instance, {"phase":"middle","guideFrame":2,"actor":"guest","kind":"look","target":"door","reason":"A bell rings."}
+takes effect at the second picture and persists after it. Use a plain middle change
+only for the actual midpoint. If both coincide, submit one middle observation.
+For a pass-by, check the listener just before and after the turn. Watch for a visible
+ear or sleeve even when the head has left the frame.
+
+For a dolly, enter the opening distance in the shot optics. In the shared place set
+`focusMarks` for the moving shot. For example, a pair on the same plane might need
+`{"s0002":{"start":{"distanceM":2,"ids":["a","b"]},"middle":{"distanceM":2.7,"ids":["a","b"]},"end":{"distanceM":3.4,"ids":["a","b"]}}}`.
+Use `guide-2` for a separate waypoint. Check the near and far limits at each pose,
+then key the lens focus in the blocking file. A table alone cannot drive the camera.
+Keep the scene policy consistent with the moving shot. Compare the spacing of two
+stationary heads over the track. A change of scale without the expected perspective
+or background reveal needs a new camera or take. A lean can also change the spacing.
+
+Separate legibility from attention. A soft object goes in `props` but stays out
+of `ids` if it need not be sharp. Keep a surface normal at every turn. For a thin edge
+use `{"position":[0,0,1],"normal":[0,0,1],"readers":[],"edgeOn":true}` on the prop
+when the lens is level with it. Mark its centre in the observed points and set
+`edgeOn:true`. Keep the printed face towards the person reading it. Show the reverse
+or edge to the audience when that follows from the angle. Once the audience has read
+the insert, let the hands settle. Bind the last visible grip before a hand leaves frame.
+
+Record observed `focus` as `sharp` or `soft` where detail is visible. If a design,
+grille, graphic or background panel changes without a cause, describe it in
+`changed` on the affected point. Set the picture verdict to `conflict` for any
+such change or a lost focus target. Use `inconclusive` if the crop prevents a
+decision. Never copy a projected mark into a missing observation. The checker has
+no pixel classifier or knowledge of changes the reader omits.

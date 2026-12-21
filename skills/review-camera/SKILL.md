@@ -8,6 +8,14 @@ allowed-tools: ["mcp__social-flow__scene_camera_review", "mcp__plugin_social-flo
 
 # Review Camera
 
+Check the lens height against the actors’ eyes as well as the tilt. Compare the
+scene policy with the individual moves. On a dolly [check the focus distances at
+each camera pose](../storyboard/references/spatial-continuity.md#a-change-between-keys).
+If the only way to hold a face and a much nearer object is to stop down several stops,
+check the available light and exposure. Move the object into the eye plane, isolate
+it in an insert or pull focus on the reveal. Judge sharpness again in the images.
+
+
 The full episode review runs on request. Every scene receives the following scoped check before its image or video prompts are authored.
 
 ## Before authoring prompts

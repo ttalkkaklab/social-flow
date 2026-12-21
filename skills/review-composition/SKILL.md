@@ -9,7 +9,23 @@ allowed-tools: ["Read", "Bash", "Agent", "mcp__social-flow__composition_check", 
 
 # Review composition
 
+At a turn or handoff, [measure the extra guide](../storyboard/references/spatial-continuity.md#a-change-between-keys).
+Record a changed landmark or soft target on the observed point. Compare head spacing
+with the measured camera path and distinguish a lean from a change in magnification.
+
+
 Call `composition_check` for the requested scope. The [packet reader](../storyboard/references/composition-check.js) binds each observation to local source files. Follow [host review](../_shared/host-review.md).
+
+For a director marking the images by hand, save the returned object with its
+`shots` array as local JSON. Open the [composition reader](references/reader.html)
+in a browser and select the packet and original pictures. Only matching hashes
+load. Mark the visible subjects, add any unexpected ID and leave hidden eyes
+unset. Lock each observation before revealing the plan. Save the array and pass
+it as `observations` to a fresh `composition_check` on the same board. Report
+any stale basis and repeat the read on changed frames. The page runs locally,
+keeps marks in memory and exports only locked frames. It cannot establish what
+happened between those frames. Keep `pictureReads` for the separate action review.
+
 For a full board cover every playback shot and incoming cut; report unscheduled cards separately.
 Before generating, check where the camera stands relative to bodies and fixed landmarks, the
 scene opening, selected location panel and any camera-matched set. A reciprocal over-the-shoulder
