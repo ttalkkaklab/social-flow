@@ -1,3 +1,5 @@
+import { scriptedDraft, verifyActionReceipts, actionSlice, actionResidual, verifyActionBoard } from './action-spec.js';
+import { protectedCameraDraft } from './video-prompt.js';
 import { managedDispatch } from './episode-dispatch.js';
 import { requireDirection } from './viewer-intent.js';
 import { assertBoardProportionGate } from './character-proportion.js';
@@ -92,6 +94,13 @@ export function routingContext(episode, shotId, sceneNo, selectionOnly, part, re
         // adapter with a last-frame input sends the pair as its first and last frame; every other route reads the guides.
         if (selectionOnly)
             return context;
+        const original = (context.storedBoard ?? context.board);
+        const scene = original.STRUCTURE?.scenes.find(s => s.no === (context.sceneNo ?? sceneNo ?? context.shot.scene));
+        if (scene?.actionSpec) {
+            const slices = (context.sceneMembers ?? [context.shot]).map(c => actionSlice(scene, String(c.id), original));
+            if (slices.some(Boolean))
+                context.revision = hash({ revision: context.revision, action: slices });
+        }
         if (!proposal && sceneNo !== undefined) {
             const ids = context.shotIds ?? (context.sceneMembers ?? [context.shot]).map(c => String(c.id));
             const evidence = requireAssets(context.storedBoard ?? context.board, path.join(episode, 'storyboard'), ids);
@@ -1180,7 +1189,29 @@ function resolvedProportionInputs(plan, board) {
     }
     return out;
 }
+function checkActionDelivery(context) {
+    const board = (context.storedBoard ?? context.board);
+    const scene = board.STRUCTURE?.scenes.find(s => s.no === (context.sceneNo ?? context.shot.scene));
+    verifyActionReceipts(board);
+    if (!scene?.actionSpec)
+        return;
+    verifyActionBoard(board);
+    const cards = context.sceneMembers ?? [context.shot];
+    for (const member of cards) {
+        const id = String(member.id), residual = actionResidual(scene, id);
+        if (!residual)
+            continue;
+        if (cards.length !== 1 || context.selection.model !== 'minimax-h3' || sceneVideoTool(context.selection, context.speechRoute?.operation) !== 'astra_genai_scene')
+            throw Error('action_delivery_missing: structured production requires a single gateway H3 shot. Other routes are preview only.');
+        const card = board.SCENES.find(c => c.id === id);
+        const expected = protectedCameraDraft(scene, card, scriptedDraft(residual, card), microCameraWording(undefined, context.selection.model, context.selection.engine));
+        if (!card.videoPromptBasis || card.videoPromptBasis !== shotAssignment(board, scene.no, id) ||
+            card.videoDirection?.prompt !== expected || context.sceneDirection?.prompt !== card.videoDirection.prompt)
+            throw Error('action_projection_drift: refresh the protected camera and sound draft');
+    }
+}
 function checkGenerationMedia(plan, context) {
+    checkActionDelivery(context);
     const board = (context.storedBoard ?? context.board);
     load(shared).assertGenerationMedia(board, path.join(plan.episode, 'storyboard'), plan.args, plan.inputs);
     const ids = (plan.shotIds?.length ? plan.shotIds : plan.shotId ? [plan.shotId] : undefined);
@@ -1327,6 +1358,7 @@ function buildFittedPlan(input, resolved, persist, historical = false) {
     }
     if (!historical) {
         requireActionShots(resolved.context);
+        checkActionDelivery(resolved.context);
         const board = resolved.context.storedBoard ?? resolved.context.board;
         const ids = (resolved.context.sceneMembers ?? [resolved.context.shot])
             .map(card => card?.id)
@@ -1365,6 +1397,17 @@ function buildFittedPlan(input, resolved, persist, historical = false) {
                 local && card.moments?.some(m => m.pictureNeed === 'required' && m.referenceUse === 'pose' ||
                     currentScene?.pictureBeats?.some(b => b.key === m.beatKey && b.action))))
                 plan = withActionReferenceCoverage(plan, resolved.context);
+            if (!historical) {
+                const stored = (resolved.context.storedBoard ?? resolved.context.board);
+                const spec = stored.STRUCTURE?.scenes.find(s => s.no === (resolved.context.sceneNo ?? resolved.context.shot.scene))?.actionSpec;
+                if (spec)
+                    for (const e of spec.motions.flatMap(m => m.effects ?? [])) {
+                        if (!cueCards.some(c => c.id === e.shot) || !['miss', 'block', 'contact', 'deflect', 'land', 'release'].includes(e.outcome))
+                            continue;
+                        if (!plan.requiredPictures?.some(p => p.shotId === e.shot && p.momentIds?.includes(e.moment)))
+                            throw Error('action_delivery_missing: ' + e.shot + '/' + e.moment + ' must reach the model');
+                    }
+            }
             // Archived manifests predate exact parent IDs. Rebuild those approved requests byte-for-byte.
             return historical && !input.basedOnPlanId ? plan : bindRevision(plan, input.basedOnPlanId);
         }

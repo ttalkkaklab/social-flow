@@ -1,3 +1,4 @@
+import { actionSlice } from './action-spec.js';
 import { assetCoverage } from './asset-coverage.js';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -117,6 +118,8 @@ function bindTurnCues(prompt, turns) {
 // Keep authored words and quoted inscriptions separate from editor mentions.
 // These are review nodes only. A text label never proves a remote selection.
 function previewPrompt(card, scene, template, plan, inputs, turns, blockers, localBlocking = false, legacy = false, replayTiming = false, previousPrompt = false) {
+    if (!previousPrompt && actionSlice(scene, card.id))
+        blockers.add('action_delivery_missing');
     if (!template.trim()) {
         blockers.add('prompt_required');
         return null;

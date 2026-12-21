@@ -274,3 +274,5 @@ authorize a resolution or model switch.
 Offer low-resolution drafts only when they help test an uncertain shot; reuse completed
 footage and existing authorization. Refresh the shared board to compare candidates,
 then use the existing attachment path. Never treat generation completion as review.
+
+For adopted action scenes follow the [attribute contract](../storyboard/references/action-direction.md#resolve-action-attributes). Inspect each target outcome, actual guide delivery and native sound independently.

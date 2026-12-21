@@ -1,3 +1,4 @@
+import { actionSlice } from './action-spec.js';
 import {assetCoverage} from './asset-coverage.js';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -120,6 +121,7 @@ function bindTurnCues(prompt:string,turns:ReturnType<typeof turnsFor>) {
 // These are review nodes only. A text label never proves a remote selection.
 function previewPrompt(card:Shot, scene:Scene, template:string, plan:CameraPlan|undefined, inputs:Inputs,
                        turns:ReturnType<typeof turnsFor>, blockers:Set<string>, localBlocking=false, legacy=false, replayTiming=false, previousPrompt=false) {
+  if (!previousPrompt && actionSlice(scene,card.id)) blockers.add('action_delivery_missing');
   if (!template.trim()) { blockers.add('prompt_required'); return null; }
   let prompt = template;
   const script = turns.map(t=>t.words);

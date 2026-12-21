@@ -91,3 +91,5 @@ For voice review, open the storyboard candidate's **Compare voice** players. Com
 Read the waveform result according to the input. For a timbre sample, play any matching interval to hear whether the take repeats the audition. For a finished LTX Audio-to-Video track, inspect changes in the delivered recording and its timing. For Veo or Seedance first-frame generated dialogue, listen to the local audition and the scene side by side. A missing or silent soundtrack needs a new take when the scene requires native dialogue.
 
 Compare frames just before and after each planned setup cut and during the landing with shot.coverage and the submitted prompt. Record which eyes are visible, whose shoulder fills the foreground, screen direction and any missing gesture. A tighter crop alone does not demonstrate a new horizontal angle. Keep mismatches as unselected candidates and review any authorized retake against the same evidence.
+
+For adopted action scenes follow the [attribute contract](../storyboard/references/action-direction.md#resolve-action-attributes). Inspect each target outcome, actual guide delivery and native sound independently.

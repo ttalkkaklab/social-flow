@@ -1,3 +1,4 @@
+import { actionSlice } from './action-spec.js';
 import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, realpathSync, readFileSync, renameSync, rmSync } from 'node:fs';
@@ -756,6 +757,32 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   const composedPrompt = withoutShotClocks(composed, [...spoken]);
   // The router adds these exact bindings after camera composition. A pasted
   // request needs them rebuilt from the current cast, outside the action order.
+  if(continuous && !grouped && actionSlice(owner as Scene|undefined,String(cards[0].id)) && savedPrompt){
+    const suffix=turns[0].map(line=>'\n"'+line.tts.trim()+'"').join('');
+    if(!savedPrompt.endsWith(suffix))throw Error('action_projection_drift: native script changed');
+    const card=cards[0] as Shot;
+    const beats=(owner as Scene).pictureBeats;
+    const embedded=new Map<string,string>();
+    const lead=[savedPrompt.slice(0,savedPrompt.length-suffix.length)];
+    let previous=-1;
+    for(const line of turns[0]){
+      const key=line.scenarioLine;
+      const matching=key?card.moments?.filter(m=>beats?.some(b=>b.key===m.beatKey&&b.scenarioEvents?.includes(key))):[];
+      // Unbound turns continue at the last cue, or lead in before the first cue.
+      const index=!key?previous:matching?.length===1?card.moments!.indexOf(matching[0]):-1;
+      if(key&&index<0)throw Error('action_projection_drift: ambiguous native speech moment '+key);
+      if(index<previous)throw Error('action_projection_drift: bind native turns in script order');
+      previous=index;
+      const text=linePrompt(line,cards[0]);
+      if(index<=0)lead.push(text);
+      else {
+        const id=card.moments![index].id;
+        embedded.set(id,[embedded.get(id),text].filter(Boolean).join('\n'));
+      }
+    }
+    if(embedded.size){guideNotes[0]=guideFor(card,0,embedded);lead.push(guideNotes[0]);}
+    savedPrompt=lead.join('\n');
+  }
   const template = continuous ? savedPrompt?.replaceAll(videoTextPolicy(!shownWords),videoTextPolicy(shownWords)).replace(/^(?:Shot 1 appearance: [\w.-]+ \(\{[\w.-]+\.image\}\)\.\r?\n)+/,'') : savedPrompt;
   const normalizedPrompt = template === undefined ? undefined : promptSpans(template,[...spoken]).map(({text,quoted}) => quoted ? text : text
     .replace(/\{(s\d+)\.image\}/g,(label, id:string) => shotLabels.get(id) ?? label)
