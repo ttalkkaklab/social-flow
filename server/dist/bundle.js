@@ -166068,6 +166068,7 @@ var usesCameraStates = (scene) => {
   return !!defaults2 && (defaults2.cameraHolds !== void 0 || defaults2.cameraRest !== void 0 || !!defaults2.cameraMoves?.some((move) => move.amplitude !== void 0 || move.scale !== void 0));
 };
 var gripView = {
+  form: external_exports.enum(["flat", "solid"]).optional().describe("For a held object, distinguish a sheet with two faces from a solid object such as a tool."),
   forearmFrom: external_exports.enum(["left", "lower_left", "below", "lower_right", "right", "upper_right", "above", "upper_left"]).optional().describe("Direction from the grip back toward the elbow in this picture. Omit if the wrist and sleeve are hidden."),
   thumb: external_exports.enum(["near", "far", "edge"]).optional().describe("Where the thumb contacts a flat prop relative to the lens."),
   face: external_exports.enum(["front", "back", "edge"]).optional().describe("Which physical face of a flat prop the camera sees. Keep front tied to the same identifying detail across reverses."),

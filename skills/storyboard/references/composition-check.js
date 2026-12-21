@@ -53,7 +53,7 @@ function contrast(png,left,top) {
   return Number(Math.sqrt(sum/(39*39)).toFixed(1));
 }
 
-function checkPixels(shot,basis,checks,dimensions,measurements,dir) {
+function checkPixels(shot,basis,checks,dimensions,measurements,dir,observations) {
   const sizes=new Set(), findings=[];
   for (const check of checks) {
     const size=dimensions.get(check.sha256);
@@ -85,8 +85,16 @@ function checkPixels(shot,basis,checks,dimensions,measurements,dir) {
       png=decodePNG(data);
     } catch {problem('unsupported');continue;}
     const patches=[];
+    const observed=observations?.find(o=>o.shotId===shot.id && o.basis===basis)?.frames
+      .find(f=>f.phase===m.phase && f.guideFrame===m.guideFrame);
+    const sampled=new Set();
     for (const s of m.samples) {
       if (s.left+41>png.width || s.top+41>png.height) {problem('bounds');continue;}
+      const point=observed?.points.find(p=>p.id===s.id);
+      if (sampled.has(s.id)) problem('duplicate_point '+s.id);
+      sampled.add(s.id);
+      if (observations && (!point || Math.abs(point.x*png.width-s.left-20)>1 ||
+          Math.abs(point.y*png.height-s.top-20)>1)) problem('point '+s.id);
       const rms=contrast(png,s.left,s.top);
       if (Math.abs(rms-s.rms)>.1) problem('contrast '+s.id);
       patches.push({...s,rms});
@@ -131,7 +139,7 @@ function inspectPictures(shot, basis, reads) {
         if (!hand) findings.push('picture_hand_missing '+expected.actor+' '+expected.side);
         else if ((expected.holding && expected.holding!==hand.holding) || (expected.state && expected.state!==hand.state))
           findings.push('picture_hand_state '+expected.actor+' '+expected.side);
-        if (hand) for (const field of ['forearmFrom','thumb','face','height']) {
+        if (hand) for (const field of ['forearmFrom','thumb','face','height','form']) {
           if (!expected[field] || hand[field]===expected[field]) continue;
           const code=hand[field] ? 'picture_grip_conflict' : 'picture_grip_unverified';
           findings.push([code,hand.actor,hand.side,field,expected[field],hand[field] || 'unseen'].join(' '));
@@ -283,7 +291,12 @@ function compareGrips(grips,shot,checks,findings,focus) {
       const mark=marks?.[prop];
       const normal=mark?.face==='back' ? mark.normal?.map(n=>-n) : mark?.normal;
       const surface=sideOfPlane(mark?.position,normal,view?.camera);
-      const flat=!!normal || prior?.flat || hands.some(h=>h.face || h.thumb);
+      const flat=!!normal || prior?.flat || hands.some(h=>h.face || h.thumb || h.form==='flat') ||
+        picture.hands?.some(h=>h.holding===prop && h.form==='flat');
+      if (flat && hands.some(h=>h.form==='solid')) picture.findings.push('picture_form_conflict '+prop);
+      if (!flat && hands.some(h=>h.form!=='solid')) {
+        (picture.unknownForms ??=[]).push(prop);
+      }
       const contacts=new Map();
       for (const hand of hands) {
         const key=JSON.stringify([hand.actor,hand.side]);
@@ -322,9 +335,11 @@ function compareGrips(grips,shot,checks,findings,focus) {
           continue;
         }
         const locked=setup && setup===prior.setup;
-        if (old.face && hand.face && old.face!=='edge' && hand.face!=='edge' && old.face!==hand.face &&
-            (locked || prior.surface && prior.surface===sideOfPlane(prior.position,prior.normal,view?.camera)))
-          findings.push('prop_turn_unverified '+prop+' '+old.face+' '+hand.face);
+        if (old.face && hand.face && old.face!=='edge' && hand.face!=='edge' && old.face!==hand.face) {
+          const side=sideOfPlane(prior.position,prior.normal,view?.camera);
+          if (locked || !prior.surface || !side || prior.surface===side)
+            findings.push('prop_turn_unverified '+prop+' '+old.face+' '+hand.face);
+        }
         if (locked) for (const field of ['forearmFrom','thumb']) {
           // A matching direction in the script cannot bridge a jump. For
           // the thumb, a visible edge may connect two sides of a turn.
@@ -437,7 +452,7 @@ function prepare(win, dir, options = {}) {
     const samePlace = !!shot.location && previous?.location === shot.location;
     const reverse = samePlace && reciprocal(previous.direction.view, shot.direction.view);
     const findings = pictureChecks.flatMap(c=>c.findings.filter(f=>f.startsWith('guide_binding_conflict ')));
-    const pixelChecks=checkPixels(shot,basis,pictureChecks,dimensions,options.measurements,dir);
+    const pixelChecks=checkPixels(shot,basis,pictureChecks,dimensions,options.measurements,dir,options.observations);
     const incomplete = s => s?.guides.some(g => ((g.required || g.image) && !g.image?.sha256) ||
       (g.expectedSha256 && g.expectedSha256!==g.image?.sha256)) || (s?.end && !s.end.sha256);
     if (incomplete(shot)) findings.push('guide_unavailable_or_changed');
@@ -449,7 +464,8 @@ function prepare(win, dir, options = {}) {
     const samePanel = panel && priorPanel
       ? panel.path === priorPanel.path || !!panel.sha256 && panel.sha256 === priorPanel.sha256
       : previous?.direction.panel === shot.direction.panel;
-    if (reverse && samePanel && !shot.references.matchedSet && !shot.references.builtSet && !shot.spatial)
+    if (reverse && samePanel && !shot.references.matchedSet && !shot.references.builtSet &&
+        (panel && priorPanel || !shot.spatial?.frames?.length))
       findings.push('reverse_same_background_panel');
     if (shot.references.productionOpening && shot.image?.sha256 !== shot.references.productionOpening.sha256)
       findings.push('different_production_opening');
@@ -480,12 +496,13 @@ function prepare(win, dir, options = {}) {
       ? spatial.compare({...shot.spatial,frames:anchored},observation.frames) : [];
     const hiddenInterval=f=>/^prop_(?:path_unverified|height_unknown|contact_unverified|contact_unknown|contact_change|turn_unverified) /.test(f) ||
       f.startsWith('spatial_unverified vertical_travel ');
-    const motionChecks=[...joinChecks,...result].filter(hiddenInterval);
+    const missingForms=pictureChecks.flatMap(c=>(c.unknownForms || []).map(id=>'prop_form_unknown '+id+' '+c.slot));
+    const motionChecks=[...joinChecks,...result].filter(hiddenInterval).concat(missingForms);
     const motionContinuity=result.some(f=>f.startsWith('spatial_motion_missing ') || f.startsWith('spatial_pair_scale '))
       ? 'conflict' : 'unverified';
     const continuityDecision = decision.pictureReview==='conflict' || decision.spatialReview==='conflict' ||
       findings.some(f=>['different_production_opening','reverse_same_background_panel'].includes(f))
-      ? 'conflict' : !joinChecks.length && decision.pictureReview==='consistent' && decision.spatialReview==='consistent'
+      ? 'conflict' : !missingForms.length && !joinChecks.length && decision.pictureReview==='consistent' && decision.spatialReview==='consistent'
         ? 'consistent' : 'unverified';
     const stillContinuity = continuityDecision==='conflict' ? 'conflict' :
       !joinChecks.length && !motionChecks.length && decision.pictureReview==='consistent' && anchored?.length &&

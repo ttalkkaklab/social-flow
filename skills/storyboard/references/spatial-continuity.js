@@ -46,6 +46,37 @@ function foregroundHead(camera,point,world,roster) {
   return first;
 }
 
+// Measured samples always win. For an offline track, evaluate a missing
+// midpoint between its actual neighbours, without retiming the artist's keys.
+function cameraAt(keys,t) {
+  if (keys.length===1) return keys[0];
+  const index=keys.findIndex(k=>k.at>=t);
+  const a=keys[index-1],b=keys[index];
+  if (!b || b.at===t) return b;
+  if (!a || a.fromShot || b.fromShot || !vector(a.position) || !vector(b.position) ||
+      a.width!==b.width || a.height!==b.height) return;
+  const u=(t-a.at)/(b.at-a.at);
+  const mix=(x,y)=>x+u*(y-x);
+  const lerp=(x,y)=>x.map((v,i)=>mix(v,y[i]));
+  const camera={at:t,position:lerp(a.position,b.position),lensMm:mix(a.lensMm,b.lensMm),
+    width:a.width,height:a.height,interpolated:true};
+  if (a.rotationQuaternion || b.rotationQuaternion) {
+    const unit=q=>Array.isArray(q) && q.length===4 && Math.hypot(...q)>0 ?
+      q.map(v=>v/Math.hypot(...q)) : null;
+    const x=unit(a.rotationQuaternion),y=unit(b.rotationQuaternion);
+    if (!x || !y) return;
+    const dot=x.reduce((s,v,i)=>s+v*y[i],0);
+    const angle=Math.acos(Math.min(1,Math.abs(dot)));
+    const weight=f=>angle<1e-6 ? f : Math.sin(angle*f)/Math.sin(angle);
+    camera.rotationQuaternion=x.map((v,i)=>v*weight(1-u)+(dot<0?-1:1)*y[i]*weight(u));
+  } else {
+    if (!vector(a.target) || !vector(b.target)) return;
+    camera.target=lerp(a.target,b.target);
+    camera.rollDeg=mix(a.rollDeg || 0,b.rollDeg || 0);
+  }
+  return camera;
+}
+
 // Blender samples extra wrist, prop and pose keys. They are not equally spaced.
 // Match its actual middle frame and the one-based guide indices it rendered.
 function sampleTimes(card,keys,samples,warn) {
@@ -58,7 +89,7 @@ function sampleTimes(card,keys,samples,warn) {
   const times = phases.map((phase,i) => {
     const frame = [1,middle,frames][i];
     const sample = i && (frame===1 || (i===1 && frame===frames)) ? undefined : samples.find(s=>s.frame===frame);
-    const key = i===0 ? keys[0] : i===2 ? keys.at(-1) : keys.find(k=>k.at===.5) || (keys.length===1 ? keys[0] : null);
+    const key = i===0 ? keys[0] : i===2 ? keys.at(-1) : cameraAt(keys,.5);
     const fallback = keys.length<=1 ? samples[0]?.camera : null;
     const camera = sample?.camera || (key?.fromShot ? fallback : key) || fallback;
     const guide = i===0 ? guides.find(opening) : i===2 ? guides.find(ending) : undefined;
@@ -137,10 +168,9 @@ function sceneState(board) {
     const room = rooms.get(place), roster = room.roster;
     const issues = new Set(), warn = msg => issues.add(msg);
     const previous = room.last;
-    if (Array.isArray(authoredCamera) && (keys.length<3 || keys[0]?.at!==0 || keys.at(-1)?.at!==1 ||
-      !keys.some(k=>k.at===.5) || keys.some((k,i)=>!Number.isFinite(k.at) || i && k.at<=keys[i-1].at)))
+    if (!loc.staging?.camera && Array.isArray(authoredCamera) && (keys.length<3 || keys[0]?.at!==0 || keys.at(-1)?.at!==1 ||
+      !cameraAt(keys,.5) || keys.some((k,i)=>!Number.isFinite(k.at) || i && k.at<=keys[i-1].at)))
       warn('spatial_path_invalid');
-    if (card.shot?.lineCrossing || card.shot?.lineNeutral) room.banks?.clear();
     room.banks ??= new Map();
     const staged = new Set((loc.staging?.actors || []).map(a=>a.id));
     const explicitlyMapped = !!spec;
@@ -187,7 +217,8 @@ function sceneState(board) {
         !['enter','exit','move','look'].includes(change.kind)) warn('spatial_change_invalid');
     }
     const focusPlan=lookup(spec?.focusMarks,card.id);
-    if (spec && card.shot?.techniques?.some(t=>t.id==='camera.rack-focus') &&
+    const rack=spec && card.shot?.techniques?.some(t=>t.id==='camera.rack-focus');
+    if (rack &&
       (!focusPlan?.start || !focusPlan?.end || focusPlan.start.distanceM===focusPlan.end.distanceM ||
         !focusPlan.end.ids?.some(id=>!focusPlan.start.ids?.includes(id))))
       warn('spatial_rack_marks_missing');
@@ -375,11 +406,21 @@ function sceneState(board) {
         const side=bank(camera,world.get(pair[0]),world.get(pair[1]));
         metrics.axes.push({pair:key,side});
         const old=room.banks.get(key);
-        if (side && old && old.side!==side && !card.shot?.lineCrossing && !card.shot?.lineNeutral)
-          warn('spatial_axis_crossed '+key+' '+old.shotId+' '+phase);
-        // Looking down the line has no sign. Only an authored reset clears
-        // the last known side of this exchange.
-        if (side) room.banks.set(key,{side,shotId:card.id});
+        const crossing=card.shot?.lineCrossing;
+        if (card.shot?.lineNeutral && side) warn('spatial_neutral_off_axis '+key+' '+phase);
+        if (side===0 && card.shot?.lineNeutral && old)
+          room.banks.set(key,{...old,bridge:card.id,bridgeScene:card.scene});
+        if (side && old && old.side!==side) {
+          const bridge=old.bridge && old.bridgeScene===card.scene &&
+            (!crossing || crossing.method==='neutral' && crossing.bridgeShot===old.bridge);
+          const continuous=old.shotId===card.id && (crossing?.method==='camera_move' &&
+            old.position.some((v,i)=>Math.abs(v-camera.position[i])>.001) ||
+            crossing?.method==='subject_move' && changes.some(c=>c.kind==='move' && pair.includes(c.actor)));
+          const declared=crossing?.reason?.trim() && crossing.from && crossing.to && crossing.from!==crossing.to;
+          if (!bridge && !(declared && (continuous || crossing.method==='intentional')))
+            warn('spatial_axis_crossed '+key+' '+old.shotId+' '+phase);
+        }
+        if (side) room.banks.set(key,{side,shotId:card.id,position:camera.position});
       }
       if (spec) {
         const angle=card.shot?.angle, pitch=metrics.downDeg;
@@ -418,6 +459,21 @@ function sceneState(board) {
             if (!distance) {warn('spatial_focus_target_missing '+phase+' '+id);continue;}
             metrics.focusTargets.push({id,depth:distance});
             inRange(id,distance);
+          }
+          // A visible subject relinquishing focus must leave the sharp
+          // plane. Checking only that the new mark is sharp misses a deep hold.
+          if (rack && phase!=='middle') {
+            const other=focusPlan?.[phase==='start'?'end':'start'];
+            metrics.rackSoft=[];
+            for (const id of other?.ids || []) {
+              if (targets.has(id)) continue;
+              const p=points.find(q=>q.id===id && q.visible);
+              if (!p) {warn('spatial_rack_plane_missing '+phase+' '+id);continue;}
+              metrics.rackSoft.push(id);
+              if (range && p.depth>=range.nearM && (range.farM===null || p.depth<=range.farM))
+                warn('spatial_rack_overlap '+phase+' '+id);
+            }
+            if (!metrics.rackSoft.length) warn('spatial_rack_no_exchange '+phase);
           }
         }
         const hero=present.find(p=>p.id===main && p.visible);
@@ -555,6 +611,13 @@ function compare(plan,observations) {
       if (actual.edgeOn && p.incidence?.camera!==undefined) problems.push('spatial_prop_facing '+label+' '+p.id);
       if (actual.focus==='soft' && frame.metrics?.focusTargets?.some(t=>t.id===p.id))
         problems.push('spatial_focus_soft '+label+' '+p.id);
+      if (frame.metrics?.rackSoft) {
+        if (actual.focus==='sharp' && frame.metrics.rackSoft.includes(p.id))
+          problems.push('spatial_rack_still_sharp '+label+' '+p.id);
+        if (!actual.focus && (frame.metrics.rackSoft.includes(p.id) ||
+            frame.metrics.focusTargets.some(t=>t.id===p.id)))
+          problems.push('spatial_unverified rack_focus '+label+' '+p.id);
+      }
       if (actual.changed) problems.push('spatial_appearance_changed '+label+' '+p.id+' '+actual.changed);
       const back=p.foreground && actual.partial;
       if (p.eyesClosed && !back && actual.eyesClosed===undefined && !actual.look && !actual.vertical)

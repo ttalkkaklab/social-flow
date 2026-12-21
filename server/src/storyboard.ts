@@ -487,6 +487,7 @@ const usesCameraStates = (scene?: {directionDefaults?: SceneDefaults}) => {
     !!defaults.cameraMoves?.some(move => move.amplitude !== undefined || move.scale !== undefined));
 };
 const gripView = {
+  form:z.enum(['flat','solid']).optional().describe('For a held object, distinguish a sheet with two faces from a solid object such as a tool.'),
   forearmFrom:z.enum(['left','lower_left','below','lower_right','right','upper_right','above','upper_left']).optional()
     .describe('Direction from the grip back toward the elbow in this picture. Omit if the wrist and sleeve are hidden.'),
   thumb:z.enum(['near','far','edge']).optional().describe('Where the thumb contacts a flat prop relative to the lens.'),

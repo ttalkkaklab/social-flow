@@ -45,7 +45,7 @@ For `prop_contact_unverified`, find the first contact in the intervening action.
 A joint grip establishes possession at that instant, not the earlier approach.
 
 In inserts, trace back from the held edge to the sleeve. Record `forearmFrom`,
-`height` and, for flat objects, `face` and `thumb` in the hand read before
+`height`, `form` and, for flat objects, `face` and `thumb` in the hand read before
 revealing each guide. A hand can stay anatomically
 left while its sleeve moves impossibly across the frame. Compare the contact side,
 print direction and wrist turn. Keep a hidden cue unverified. Check the actor's
@@ -87,6 +87,11 @@ Check `spatialReview` separately from `review`. The latter only tracks the versi
 Read `selection` for the inspected scope, then check each shot. A conflict
 blocks selection. Without the wardrobe, prop and set comparisons the result
 remains unverified. A reviewed still says nothing about unseen intervals.
+Do not promote an unverified shot. Reopen the affected guide and its previous
+visible grip. Add missing observations from the original, or repair the earliest
+bad image if the evidence itself is missing. Repeat the check with both joins.
+Use the same point and image for a patch and its observation. A mismatch
+raises `measurement_point` even when the contrast value is correct.
 Read `continuityDecision` on the shot for the joint finding. A camera plan cannot certify pixels. For picture selection check `pictureReview` and the corresponding phases in `spatialReview`.
 Inspect `motionChecks` for hands leaving the crop and for changes in head height
 relative to a fixed landmark. A visible nod may explain the latter. Any open

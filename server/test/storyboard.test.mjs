@@ -3679,7 +3679,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     const schema=name=>TOOLS.find(t=>t.name===name).inputSchema.properties;
     const planned=schema('storyboard_shot').shots.items.properties.guideFrames.items.properties.visibleHands.items.properties;
     const observed=schema('composition_check').pictureReads.items.properties.hands.items.properties;
-    for(const field of ['forearmFrom','thumb','face','height']) {
+    for(const field of ['forearmFrom','thumb','face','height','form']) {
       assert.ok(planned[field].enum.length);
       assert.deepEqual(observed[field].enum,planned[field].enum);
     }
@@ -3813,6 +3813,14 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.ok(jump.joinChecks.includes('prop_grip_change slip mina forearmFrom left upper_right'));
     assert.ok(jump.joinChecks.includes('prop_turn_unverified slip front back'));
     assert.notEqual(jump.selection,'reviewed');
+    delete hall.focusMarks;
+    delete a.visual.guideFrames;
+    const bare=read(.1,.1,rows=>{for (const r of rows) {
+      delete r.hands[0].thumb;
+      delete r.hands[0].face;
+    }});
+    assert.ok(bare[0].motionChecks.some(x=>x.startsWith('prop_form_unknown slip ')));
+    assert.ok(read(.1,.1)[1].motionChecks.includes('prop_turn_unverified slip front back'));
   });
   it('keeps thumb contact through an edge and compares a facing prop over a dolly',()=>{
     const {dir}=pictureBoard();
@@ -3889,6 +3897,11 @@ describe('images and the video prompt follow the icon attributes', () => {
       samples:[{id:'mina',size:41,top:1,left:1,rms:0}]};
     const measure=()=>checkComposition({path:dir,shotId:a.id,measurements:[mark]}).shots[0];
     assert.equal(measure().pictureChecks[0].measuredPatches[0].rms,0);
+    observations[0].basis=orig.basis;
+    const marked=()=>checkComposition({path:dir,shotId:a.id,measurements:[mark],observations}).shots[0].findings;
+    assert.ok(marked().includes('measurement_point mina start'));
+    mark.samples[0].top=mark.samples[0].left=12;
+    assert.ok(!marked().includes('measurement_point mina start'));
     mark.samples[0].rms=20;
     assert.ok(measure().findings.includes('measurement_contrast mina start'));
     mark.width=65;

@@ -164,8 +164,11 @@ cut can stay on the same side of the paper even when the speaker changes.
 Check the signed distance of both cameras from the paper at the outgoing mark.
 On the same side, a face swap raises `prop_turn_unverified`. With a named world
 face, a visible contradiction raises `picture_surface_conflict` and blocks selection.
-For a flat prop always supply both fields. With a surface normal, even omitting
-both leaves the grip unverified. Use a measured mark when the side matters.
+For a held sheet set `form:"flat"` and supply both fields. Give a held tool
+such as a punch `form:"solid"` instead. If neither the surface nor the shape is
+known, `prop_form_unknown` keeps the join open. Mark the plane before a reverse.
+When the old plane is missing or the angle is grazing, a side change stays
+unverified. Identify the surface from the original or obtain a clearer setup.
 Front and near followed by back and near requires evidence of a new contact. Record
 `face:"edge"` during a turn. This alone cannot establish a release. If the crop
 hides the contact, omit the hidden field and leave the join unverified. Matching
@@ -197,10 +200,13 @@ still needs the Blender preview and the generator's normal reference bindings. A
 from existing artwork tests a hypothesis. It cannot independently validate that artwork.
 A plan marked `ready` authorizes prompt work only. Record picture acceptance separately.
 
-For a moving camera set `cameras[shotId]` to an ordered array of complete poses. Include
-`at:0`, `at:0.5` and `at:1`. Add the one-based `guideFrame` to any intermediate pose tied to
-a guide, including a midpoint guide. Use the actual pose at each instant. No interpolation is
-assumed. Compare projected positions against a stationary-camera control. If the geometry of
+For a moving camera set `cameras[shotId]` to at least three complete poses in time order.
+Begin at `at:0` and end at `at:1`. Give any intermediate guide its actual time
+and one-based `guideFrame`. For example, a hold ending 1.6 seconds into a seven
+second shot belongs at 0.229. A measured midpoint takes priority. Without one the
+offline plan interpolates between adjacent poses at 0.5, linearly for position,
+target and focal length, along the shortest arc for quaternions. Supply the
+actual midpoint for an eased track. Compare projected positions against a stationary-camera control. If the geometry of
 a known push cannot be distinguished from a hold, find a nearer mark or add a view.
 The Blender sample at the exact frame takes precedence when available.
 
@@ -273,11 +279,16 @@ position. For a rack, put both settings under the same shot in the place map.
 ```json
 {"focusMarks":{"s0004":{
   "start":{"distanceM":1.3,"ids":["pass"],"props":{"pass":[-0.1,-0.7,1.2]}},
-  "end":{"distanceM":2,"ids":["guest"]}
+  "end":{"distanceM":2,"ids":["guest"],"props":{"pass":[-0.1,-0.7,1.2]}}
 }}}
 ```
 
 Specify the camera f-stop. Include every subject meant to be sharp in each list.
+Keep both planes on screen. At the opening look for the destination to be soft
+and at the landing check the old target has gone soft. For a rack, mark the
+observed focus of both targets at both ends. An overlap in the optical ranges
+needs a change in subject spacing, lens or aperture. Check the actual take at
+the cue and throughout the readable interval.
 A guide-specific key such as `guide-2` takes precedence over its phase. A missing
 phase inherits the opening mark. Add `middle` to measure an intermediate hold.
 Compare `metrics.focusTargets` with `metrics.focusRange` at each stop. Name the
@@ -388,7 +399,9 @@ no pixel classifier or knowledge of changes the reader omits.
 Inspect `spatial_landmark_drift` when a fixed set mark moves by more than two
 percent of a frame between observed positions. Check the lens and crop against the
 original before blaming an actor. A camera directly on the dialogue line keeps the
-previous bank unless the shot declares a neutral bridge or a crossing.
+previous bank. A neutral bridge must show that same pair on the line. Give
+`lineCrossing.bridgeShot` the ID of the measured neutral shot in this scene.
+For a camera or subject crossing, show the change of side within the shot.
 
 At each guide including the middle, compare full, face-on prop spans at the same
 camera. On a dolly, `prop_track_scale` compares the estimated widths at the
