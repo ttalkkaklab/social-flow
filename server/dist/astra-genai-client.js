@@ -73,8 +73,34 @@ export class GenaiRequestError extends Error {
         this.retryAfterSeconds = retryAfterSeconds;
     }
 }
-/** No automatic POST retries: a disconnected request may already be generating. */
+/**
+ * The gateway refuses new GPU work with 503 `production_priority` + Retry-After while the
+ * production services on its host (fect, apex, aicon-gilla) need it. Nothing was reserved,
+ * so the same POST is safe to send again after the wait. Tests replace `sleep`.
+ */
+export const genaiProductionWait = {
+    maxSeconds: 60 * 60,
+    sleep: (ms, signal) => sleep(ms, undefined, { signal }),
+};
+/** No automatic POST retries (a disconnected request may already be generating), except a production-priority hold. */
 export async function requestGenai(method, route, body, timeoutMs = 60_000, onResponse, signal, requestId, credentialRoute = route) {
+    let waited = 0;
+    for (;;) {
+        try {
+            return await requestGenaiOnce(method, route, body, timeoutMs, onResponse, signal, requestId, credentialRoute);
+        }
+        catch (error) {
+            if (!(error instanceof GenaiRequestError) || error.httpStatus !== 503 || !error.message.includes('production_priority'))
+                throw error;
+            const seconds = Math.min(Math.max(error.retryAfterSeconds ?? 120, 30), 600);
+            if (waited + seconds > genaiProductionWait.maxSeconds)
+                throw new GenaiRequestError(`${error.message} (still held after ${waited} s of production-priority waits)`, false, 503, seconds);
+            waited += seconds;
+            await genaiProductionWait.sleep(seconds * 1000, signal);
+        }
+    }
+}
+async function requestGenaiOnce(method, route, body, timeoutMs, onResponse, signal, requestId, credentialRoute) {
     const key = requireAstraGenaiKey(credentialRoute);
     const response = await fetch(astraGenaiBaseUrl(credentialRoute) + route, {
         method, redirect: 'error', signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs), ...{ dispatcher: waitFor(timeoutMs) },
@@ -90,7 +116,8 @@ export async function requestGenai(method, route, body, timeoutMs = 60_000, onRe
             terminal ||= typeof evidence.request_id === 'string' && ['failed', 'FAILED', 'error'].includes(evidence.status ?? evidence.output?.task_status);
         }
         catch { /* A gateway error page is not terminal provider evidence. */ }
-        throw new GenaiRequestError(`ASTRA GenAI HTTP ${response.status}: ${detail}`, terminal, response.status);
+        const retryAfter = response.headers.get('retry-after');
+        throw new GenaiRequestError(`ASTRA GenAI HTTP ${response.status}: ${detail}`, terminal, response.status, retryAfter !== null && /^\d+$/.test(retryAfter) ? Number(retryAfter) : undefined);
     }
     onResponse?.(response.headers);
     try {

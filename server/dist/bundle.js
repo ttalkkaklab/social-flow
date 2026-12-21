@@ -134714,7 +134714,26 @@ var GenaiRequestError = class extends Error {
   httpStatus;
   retryAfterSeconds;
 };
+var genaiProductionWait = {
+  maxSeconds: 60 * 60,
+  sleep: (ms, signal) => sleep4(ms, void 0, { signal })
+};
 async function requestGenai(method, route2, body, timeoutMs = 6e4, onResponse, signal, requestId3, credentialRoute = route2) {
+  let waited = 0;
+  for (; ; ) {
+    try {
+      return await requestGenaiOnce(method, route2, body, timeoutMs, onResponse, signal, requestId3, credentialRoute);
+    } catch (error2) {
+      if (!(error2 instanceof GenaiRequestError) || error2.httpStatus !== 503 || !error2.message.includes("production_priority")) throw error2;
+      const seconds2 = Math.min(Math.max(error2.retryAfterSeconds ?? 120, 30), 600);
+      if (waited + seconds2 > genaiProductionWait.maxSeconds)
+        throw new GenaiRequestError(`${error2.message} (still held after ${waited} s of production-priority waits)`, false, 503, seconds2);
+      waited += seconds2;
+      await genaiProductionWait.sleep(seconds2 * 1e3, signal);
+    }
+  }
+}
+async function requestGenaiOnce(method, route2, body, timeoutMs, onResponse, signal, requestId3, credentialRoute) {
   const key = requireAstraGenaiKey(credentialRoute);
   const response = await fetch(astraGenaiBaseUrl(credentialRoute) + route2, {
     method,
@@ -134733,7 +134752,13 @@ async function requestGenai(method, route2, body, timeoutMs = 6e4, onResponse, s
       terminal ||= typeof evidence.request_id === "string" && ["failed", "FAILED", "error"].includes(evidence.status ?? evidence.output?.task_status);
     } catch {
     }
-    throw new GenaiRequestError(`ASTRA GenAI HTTP ${response.status}: ${detail}`, terminal, response.status);
+    const retryAfter = response.headers.get("retry-after");
+    throw new GenaiRequestError(
+      `ASTRA GenAI HTTP ${response.status}: ${detail}`,
+      terminal,
+      response.status,
+      retryAfter !== null && /^\d+$/.test(retryAfter) ? Number(retryAfter) : void 0
+    );
   }
   onResponse?.(response.headers);
   try {
