@@ -5213,6 +5213,7 @@ Returns: the file written or not, counts, and findings (! violation · warning).
                                         points: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['id', 'x', 'y'], properties: {
                                                     id: { type: 'string' }, x: { type: 'number', minimum: 0, maximum: 1 }, y: { type: 'number', minimum: 0, maximum: 1 },
                                                     look: { type: 'string', enum: ['left', 'center', 'right'] }, vertical: { type: 'string', enum: ['up', 'level', 'down'] },
+                                                    eyesClosed: { type: 'boolean', description: 'Observed eyelids. Omit if hidden. Closed eyes have no visible gaze direction.' },
                                                     crop: { type: 'string', enum: ['head', 'shoulders', 'chest', 'waist', 'thigh', 'knees', 'full', 'detail'] },
                                                     edgeOn: { type: 'boolean', description: 'Only a thin edge is visible.' }, focus: { type: 'string', enum: ['sharp', 'soft'] },
                                                     changed: { type: 'string', minLength: 1, description: 'Describe an unmotivated appearance change, such as reversed lettering or a different grille.' },

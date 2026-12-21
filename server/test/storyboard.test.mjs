@@ -3672,6 +3672,26 @@ describe('images and the video prompt follow the icon attributes', () => {
     writeFileSync(file,serializeBoard(win));
     assert.equal(checkComposition(args).shots[0].review,'unverified');
   });
+  it('blocks a read of different bytes from the production opening or end',()=>{
+    const {dir}=pictureBoard();
+    icons(dir);
+    const {file,win}=readBoard(dir);
+    const a=win.SCENES[0];
+    for (const name of ['start','end','other']) writeFileSync(join(dir,name+'.png'),name);
+    a.referenceImage='start.png';
+    a.visual.frames={mode:'first_last',start:'start.png',end:'end.png'};
+    a.visual.guideFrames=['start','end'].map(cameraAnchor=>({cameraAnchor,required:true,
+      triggers:[cameraAnchor==='start'?'opening':'result'],picture:cameraAnchor,path:'other.png'}));
+    writeFileSync(file,serializeBoard(win));
+    const check=()=>checkComposition({path:dir,shotId:a.id}).shots[0];
+    const row=check();
+    for(const phase of ['start','end']) assert.ok(row.findings.includes('guide_binding_conflict '+phase));
+    assert.equal(row.selection,'blocked');
+    a.visual.guideFrames[1].path='end.png';
+    writeFileSync(join(dir,'other.png'),'start');
+    writeFileSync(file,serializeBoard(win));
+    assert.ok(!check().findings.some(f=>f.startsWith('guide_binding_conflict ')));
+  });
   it('checks prop width on returning to the same measured camera and rejects stale measurements',()=>{
     const {dir}=pictureBoard();
     icons(dir);

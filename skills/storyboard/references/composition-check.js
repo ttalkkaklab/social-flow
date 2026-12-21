@@ -41,6 +41,12 @@ function inspectPictures(shot, basis, reads) {
     const hash = guide.image?.sha256;
     const read = reads?.find(r=>r.shotId===shot.id && r.slot===slot);
     const findings = [];
+    // The guide can stand in for a production frame only when both
+    // paths resolve to the same bytes. A read of a different file does
+    // not inspect the image used by the shot.
+    const bound=guide===opening ? shot.image : guide.landing ? shot.end : null;
+    if (hash && bound?.sha256 && hash!==bound.sha256)
+      findings.push('guide_binding_conflict '+(guide===opening?'start':'end'));
     if (!read || !hash) findings.push('picture_unverified');
     else if (read.basis!==basis || read.sha256!==hash) findings.push('picture_read_stale');
     else {
@@ -230,7 +236,7 @@ function prepare(win, dir, options = {}) {
     if (!selected(shot)) continue;
     const samePlace = !!shot.location && previous?.location === shot.location;
     const reverse = samePlace && reciprocal(previous.direction.view, shot.direction.view);
-    const findings = [];
+    const findings = pictureChecks.flatMap(c=>c.findings.filter(f=>f.startsWith('guide_binding_conflict ')));
     const incomplete = s => s?.guides.some(g => ((g.required || g.image) && !g.image?.sha256) ||
       (g.expectedSha256 && g.expectedSha256!==g.image?.sha256)) || (s?.end && !s.end.sha256);
     if (incomplete(shot)) findings.push('guide_unavailable_or_changed');

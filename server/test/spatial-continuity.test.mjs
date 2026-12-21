@@ -69,6 +69,50 @@ test('reverse angles, occlusion, off-screen positions, motivated exits and glanc
     guest:{inFrame:true,blockedBy:'column',xy:[.25,.5],depth:4}},landmarks:{lamp:{inFrame:true,xy:[.3,.68],depth:5}}}]}};
   assert.deepEqual(fixture(one).plan().issues,[]);
 });
+test('measured and staged seat swaps cannot override the map after the opening',()=>{
+  const c=card('a'), {plan,hall}=fixture(c);
+  hall.landmarks={};
+  const point=x=>({inFrame:true,xy:[x,.5],depth:4});
+  const sample={frame:11,camera:front,subjects:{guest:point(.75),host:point(.25)},guides:[2]};
+  c.visual.guideFrames=[{cameraAnchor:'start'},{cameraAnchor:'via'},{cameraAnchor:'end'}];
+  c.visual.stagingPreview={frames:21,contact:{samples:[sample]}};
+  assert.throws(()=>spatial.promptFor(plan(),'middle',['guest','host'],'',2),/spatial_projection_mismatch middle guest/);
+  sample.camera=reverse;
+  c.shot.lineCrossing={method:'camera_move',from:'front',to:'back',reason:'Orbit the pair.'};
+  assert.deepEqual(plan().issues,[]);
+  sample.camera=front;
+  sample.frame=21;
+  delete sample.guides;
+  assert.ok(plan().issues.includes('spatial_projection_mismatch end guest'));
+  delete c.visual.stagingPreview;
+  const via={at:.5,position:[-.6,0,0]};
+  c.shot.location.staging.actors[0].via=[via];
+  assert.ok(plan().issues.includes('spatial_seat_changed middle guest'));
+  hall.changes.a=[{kind:'move',phase:'middle',actor:'guest',position:via.position,reason:'Slides over.'}];
+  assert.deepEqual(plan().issues,[]);
+  delete c.shot.location.staging.actors[0].via;
+  c.shot.location.blocking.actors[0].end={position:[.6,0,0]};
+  hall.changes.a=[{kind:'move',phase:'end',actor:'guest',position:[.6,0,0],reason:'Walks to host.'}];
+  c.visual.stagingPreview={frames:21,contact:{samples:[{frame:11,camera:front,guides:[2],
+    subjects:{guest:point(.45),host:point(.75)}}]}};
+  assert.deepEqual(plan().issues,[]);
+});
+test('closed eyes are neither a downward look nor a hidden gaze',()=>{
+  const {hall,plan}=fixture(card('a'));
+  hall.changes.a=[{phase:'middle',kind:'look',actor:'guest',target:null,eyesClosed:true,reason:'Blinks.'},
+    {phase:'end',kind:'look',actor:'guest',target:'host',reason:'Resumes eye contact.'}];
+  const p=plan(), observed=structuredClone(p.frames);
+  const guest=observed[1].points.find(p=>p.id==='guest');
+  assert.match(spatial.promptFor(p,'middle',['guest','host']),/guest at 25% from left, eyes closed/);
+  assert.equal(observed[2].points.find(p=>p.id==='guest').look,'right');
+  assert.deepEqual(spatial.compare(p,observed),[]);
+  delete guest.eyesClosed;
+  assert.deepEqual(spatial.compare(p,observed),['spatial_unverified eyes middle guest']);
+  guest.vertical='down';
+  assert.deepEqual(spatial.compare(p,observed),['spatial_eye_state middle guest']);
+  hall.changes.a[0].target='host';
+  assert.ok(plan().issues.includes('spatial_closed_target middle guest'));
+});
 test('the middle and end are separate observations, even when the endpoints agree',()=>{
   const {plan}=fixture(card('a'));
   const p=plan(), observations=structuredClone(p.frames);

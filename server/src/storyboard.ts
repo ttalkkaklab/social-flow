@@ -1060,7 +1060,7 @@ export const compositionCheckSchema = z.object({
       look:z.enum(['left','center','right']).optional(),vertical:z.enum(['up','level','down']).optional(),
       crop:z.enum(['head','shoulders','chest','waist','thigh','knees','full','detail']).optional(),
       edgeOn:z.boolean().optional(),focus:z.enum(['sharp','soft']).optional(),changed:nonEmpty.optional(),
-      partial:z.boolean().optional(),
+      partial:z.boolean().optional(),eyesClosed:z.boolean().optional(),
     }).strict())}).strict()),
   }).strict()).optional(),
   path: z.string().min(1), shotId: z.string().min(1).optional(), sceneNo: z.number().int().positive().optional(),
@@ -1118,7 +1118,7 @@ const cameraMarkSchema = z.object({
 const verticalMark=z.enum(['up','level','down']);
 const personMarkSchema=z.object({
   position:xyz,height:z.number().positive(),seat:nonEmpty.optional(),headRadiusM:z.number().positive().optional(),
-  target:nonEmpty.nullable().optional(),vertical:verticalMark.optional(),exited:z.boolean().optional(),
+  target:nonEmpty.nullable().optional(),vertical:verticalMark.optional(),eyesClosed:z.boolean().optional(),exited:z.boolean().optional(),
 }).passthrough();
 export const spatialContinuitySchema=z.object({
   version:z.literal(1),places:z.record(z.object({

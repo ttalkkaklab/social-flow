@@ -39,6 +39,7 @@ p{margin:0;font-size:14px}#log{max-height:290px;overflow:auto}#log button{margin
 <label class="pair">Focus<select id="focus"><option value="">Unknown</option><option>sharp</option><option>soft</option></select></label>
 <label class="pair">Crop<select id="crop"><option value="">Unknown</option><option>head</option><option>shoulders</option><option>chest</option><option>waist</option><option>thigh</option><option>knees</option><option>full</option><option>detail</option></select></label>
 <label class="flag"><input type="checkbox" id="partial">Partial view</label>
+<label class="flag"><input type="checkbox" id="eyesClosed">Eyes closed</label>
 <label class="flag"><input type="checkbox" id="edgeOn">Thin edge only</label>
 <label>Unexpected change<input id="changed" placeholder="Describe any change"></label>
 <p id="log"></p><p id="report"></p>
@@ -48,7 +49,7 @@ p{margin:0;font-size:14px}#log{max-height:290px;overflow:auto}#log button{margin
 'use strict';
 const el=id=>document.getElementById(id);
 const fields=['look','vertical','focus','crop','changed'];
-const flags=['partial','edgeOn'];
+const flags=['partial','edgeOn','eyesClosed'];
 const canvas=el('view'), ctx=canvas.getContext('2d');
 const pictures=new Map();
 let rows=[], current, index=0, revision=0;
@@ -210,6 +211,8 @@ canvas.onclick=e=>{
 };
 el('name').onchange=()=>selectPoint(el('name').value.trim());
 for(const key of [...fields,...flags])el(key).onchange=()=>{
+  if(key==='eyesClosed' && el(key).checked) el('look').value=el('vertical').value='';
+  if((key==='look' || key==='vertical') && el(key).value) el('eyesClosed').checked=false;
   const p=current?.marks.get(el('name').value.trim());
   if(p)updatePoint(p.x,p.y);
 };

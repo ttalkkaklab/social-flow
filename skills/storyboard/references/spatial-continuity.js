@@ -15,6 +15,18 @@ const round = x => Math.round(x*1000)/1000;
 const delta = (a,b) => Math.hypot(a[0]-b[0],a[1]-b[1]);
 const lookup = (obj,key) => Object.hasOwn(obj ?? {},key) ? obj[key] : undefined;
 
+// Blender interpolates floor positions between authored keys. A person
+// walking to a new mark need not be at either endpoint halfway through.
+function floorPosition(actor,via,t) {
+  if (!vector(actor?.start?.position)) return;
+  const keys=[{...actor.start,at:0},...via,{...(actor.end || actor.start),at:1}];
+  const i=keys.findIndex(key=>key.at>=t);
+  if (i<=0) return actor.start.position;
+  const a=keys[i-1],b=keys[i];
+  if (!vector(a.position) || !vector(b.position) || b.at<=a.at) return;
+  return a.position.map((v,k)=>v+(b.position[k]-v)*(t-a.at)/(b.at-a.at));
+}
+
 // Only hide a single surveyed point. A blocked ray to a face, or to the
 // centre of an extended object, cannot prove the entire subject is hidden.
 function foregroundHead(camera,point,world,roster) {
@@ -181,7 +193,9 @@ function sceneState(board) {
       warn('spatial_rack_marks_missing');
     const faces=new Set(Object.values(focusPlan || {}).flatMap(f=>Object.entries(f.props || {})
       .filter(([,mark])=>mark?.normal).map(([id])=>id)));
-    for (const {phase,i,sample,camera,guide,guideFrame,matchedGuide} of times) {
+    const floorMarks=new Map((loc.staging?.actors || []).map(a=>[a.id,a.via || []]));
+    const frameCount=preview?.frames || samples.at(-1)?.frame;
+    for (const {phase,i,time,sample,camera,guide,guideFrame,matchedGuide} of times) {
       const applies=c=>c.phase===phase && (c.guideFrame===undefined ? !guideFrame : c.guideFrame===(guideFrame ?? matchedGuide));
       for (const change of changes.filter(applies)) {
         const old = roster.get(change.actor);
@@ -192,10 +206,11 @@ function sceneState(board) {
           roster.set(change.actor,{...old,position:change.position,height:change.height ?? old?.height,seat:change.seat,
             target:change.target ?? old?.target,exited:false});
         }
-        if (change.kind === 'look') roster.set(change.actor,{...old,target:change.target,vertical:change.vertical});
+        if (change.kind === 'look') roster.set(change.actor,{...old,target:change.target,vertical:change.vertical,
+          eyesClosed:change.eyesClosed});
       }
       const seats = new Set();
-      const points = [], world = new Map();
+      const points = [], world = new Map(), measured = [];
       function pin(id,pos,person,seat) {
         if (!safe(id) || !vector(pos) || world.has(id)) { warn('spatial_mark_invalid '+id); return; }
         const p = project(camera,pos,camera?.width && camera?.height ? camera.width/camera.height : aspect);
@@ -217,8 +232,19 @@ function sceneState(board) {
           depth:round(ray?.depth ?? p.depth),visible:!!visible,blockedBy:occluder || undefined};
         if (rim) Object.assign(point,{edge:true,radiusX:round(rx),radiusY:round(ry)});
         world.set(id,pos);
-        if (ray && p.inFrame && ray.inFrame && Math.abs(ray.xy[0]-p.xy[0])>.13 && (!person || i===0))
-          warn('spatial_projection_mismatch '+phase+' '+id);
+        if (ray?.inFrame && p.inFrame && !occluder) {
+          if (Math.abs(ray.xy[0]-p.xy[0])>.13) warn('spatial_projection_mismatch '+phase+' '+id);
+          // Two nearby seats can reverse even if both heads stay within
+          // the individual allowance for a lean. Compare in this camera.
+          if (person) {
+            for (const other of measured) {
+              const planned=p.xy[0]-other.expected, actual=xy[0]-other.x;
+              if (Math.abs(planned)>.025 && Math.abs(actual)>.025 && planned*actual<0)
+                warn('spatial_projection_reversed '+phase+' '+other.id+' '+id);
+            }
+            measured.push({id,expected:p.xy[0],x:xy[0]});
+          }
+        }
         if (visible && person) {
           const view=visual.camera?.view;
           if (view?.mode==='ots' && view.viewerId===id && view.subjectId!==id)
@@ -235,7 +261,10 @@ function sceneState(board) {
       for (const [id,a] of roster) {
         const item = actors.find(x=>x.id===id);
         const moved = changes.some(c=>c.actor===id && c.kind==='move' && phases.indexOf(c.phase)<=i);
-        const pose = i===0 ? item?.start : i===2 ? item?.end || (!moved ? item?.start : undefined) : undefined;
+        const route = floorMarks.get(id) || [];
+        const via = route.find(k=>sample && frameCount>1
+          ? 1+Math.ceil(k.at*(frameCount-1)-1e-7)===sample.frame : k.at===time);
+        const pose = i===0 ? item?.start : i===2 ? item?.end || (!moved ? item?.start : undefined) : via;
         if (!active(a)) {
           if (sample?.subjects?.[id]?.inFrame || guide?.visibleSubjects?.includes(id)) warn('spatial_after_exit '+phase+' '+id);
           continue;
@@ -245,10 +274,17 @@ function sceneState(board) {
           warn('spatial_head_invalid '+id);
         if (a.seat && seats.has(a.seat)) warn('spatial_seat_duplicate '+a.seat);
         if (a.seat) seats.add(a.seat);
-        if (pose && delta(pose.position,a.position)>.08 && (explicitlyMapped || i===0))
+        if (pose && (!vector(pose.position) || delta(pose.position,a.position)>.08) && (explicitlyMapped || i===0))
           warn('spatial_seat_changed '+phase+' '+id);
-        const [x,y,z] = !explicitlyMapped && i && pose ? pose.position : a.position;
-        pin(id,[x,y,(pose?.position[2] ?? z)+a.height*.92],true,a.seat);
+        const travelling=changes.some(c=>c.actor===id && c.kind==='move');
+        if (i===1 && explicitlyMapped && !travelling && !changes.some(c=>c.actor===id && ['enter','exit'].includes(c.kind)) &&
+          route.some(k=>!vector(k.position) || delta(k.position,a.position)>.08))
+          warn('spatial_seat_changed middle '+id);
+        const between=i===1 && !via && (!explicitlyMapped || travelling &&
+          !changes.some(c=>c.actor===id && c.kind==='move' && applies(c)));
+        const floor=between && (route.length || item?.end) && floorPosition(item,route,time);
+        const [x,y,z] = floor || (!explicitlyMapped && i && vector(pose?.position) ? pose.position : a.position);
+        pin(id,[x,y,(pose?.position?.[2] ?? z)+a.height*.92],true,a.seat);
       }
       for (const [id,pos] of Object.entries(room.landmarks)) pin(id,pos,false);
       const eye = card.shot?.eyeline;
@@ -259,6 +295,11 @@ function sceneState(board) {
         const eyeChange = changes.find(c=>c.kind==='look' && c.actor===actor.id && c.target===eye?.target);
         const authored = (eyeChange ? applies(eyeChange) : phase==='start') && eye?.subject===actor.id &&
           !['intentional','none','lens','withhold'].includes(eye.mode);
+        if (a.eyesClosed) {
+          if (a.target || a.vertical || gaze || authored) warn('spatial_closed_target '+phase+' '+actor.id);
+          actor.eyesClosed=true;
+          continue;
+        }
         const target = a.target ?? gaze ?? (authored ? eye.target : null);
         if (a.target && gaze && gaze!==a.target) warn('spatial_target_changed '+phase+' '+actor.id);
         if (authored && target && target!==eye.target) warn('spatial_target_mismatch '+actor.id);
@@ -416,6 +457,7 @@ function promptFor(plan,phase,cast,text='',guideFrame) {
     }
     const gaze=[p.look,p.vertical!=='level' && p.vertical].filter(Boolean).join(' and ');
     labels.push(p.id+' at '+Math.round(p.x*100)+'% from left'+(p.edgeOn?', only the thin edge visible':'')+
+      (p.eyesClosed && !p.foreground?', eyes closed':'')+
       (p.foreground?', near head and shoulder seen from behind':'')+
       (gaze && !p.foreground?', looking '+gaze+(p.target?' toward '+p.target:''):''));
   }
@@ -485,6 +527,11 @@ function compare(plan,observations) {
         problems.push('spatial_focus_soft '+label+' '+p.id);
       if (actual.changed) problems.push('spatial_appearance_changed '+label+' '+p.id+' '+actual.changed);
       const back=p.foreground && actual.partial;
+      if (p.eyesClosed && !back && actual.eyesClosed===undefined && !actual.look && !actual.vertical)
+        problems.push('spatial_unverified eyes '+label+' '+p.id);
+      if (p.eyesClosed && (actual.look || actual.vertical || actual.eyesClosed===false) ||
+          actual.eyesClosed && (actual.look || actual.vertical || p.look || p.vertical))
+        problems.push('spatial_eye_state '+label+' '+p.id);
       if (p.look && !actual.look && !back) problems.push('spatial_unverified gaze '+label+' '+p.id);
       else if (p.look && actual.look && actual.look!==p.look) problems.push('spatial_gaze '+label+' '+p.id);
       if (p.vertical && p.vertical!=='level' && !actual.vertical && !back)

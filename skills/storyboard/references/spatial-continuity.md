@@ -52,6 +52,10 @@ Use metres in Blender XYZ, Z up. Position is the root of a person or the centre 
 `end` of the shot where the viewer sees the cause. A `move` supplies the new position and
 seat if seated. An `enter` supplies position and height. An `exit` lasts until the next entrance.
 A `look` changes only the target. Keep the actor who turns away on the roster.
+For a deliberate blink or a nod with closed eyes, set `eyesClosed:true` and `target:null`
+on that look, without a vertical direction. Restore the target on the next look. In the
+original image, distinguish closed lids from a downward glance. Record `eyesClosed:true`
+only for visible closed eyes. Leave all eye fields absent for an unseen face.
 Carry each place's last `composition_check` → `spatial.carry` into the next separate board's
 `places` entry, then add that board's changes. For one continuous board retain the original
 starting marks. Without a map the tool can derive a first shared frame from staged actors
@@ -60,6 +64,13 @@ cycle's map or stage the establishing pair before generating. A matching locatio
 cannot transfer a seat from a different file.
 
 ## Test each camera
+
+Compare the opening, midpoint, every numbered guide and the end with the shared map.
+For a fixed seat, keep every floor key in `shot.location.staging.actors[].via` on its mark.
+For a walk, record the destination with a `move` change and set the matching blocking
+endpoint. Match a turn or a stop along the way to its own guide. If two heads trade order
+in the measured preview, inspect their projections in that camera before rewriting gaze
+directions. A reverse camera changes the expected order too.
 
 Bind the shared marks with Blender. Keep off-camera actors in blocking when a move could reveal
 them. Bind every projected witness in the shot cast or bystanders and include their ID in each
@@ -86,6 +97,9 @@ Pass `observations` to `composition_check` with the current shot ID and basis. F
 partial read has `frames:[{"phase":"start","points":[{"id":"guest","x":0.25,"y":0.49,"look":"right"}]}]`.
 Include all visible actors and landmarks. Use one row per phase. For each extra middle sample marked with `guideFrame`, add a row with that one-based number and `phase:"middle"`. A guide exactly on the midpoint uses the ordinary middle row. Missing samples stay unverified.
 Compare opening, action and landing against distinct native pictures or actual video frames.
+For `guide_binding_conflict start` or `guide_binding_conflict end`, compare the production
+frame with the matching guide. Select the intended original for both bindings and read it
+again. Matching names alone are insufficient. Copies of the same bytes are acceptable.
 Check each waypoint too. Open the incoming end and next opening after any repair. A stale basis
 requires reading the new files. Tool findings depend on the observations supplied by the reviewer.
 Inspect short-lived glances and occlusion transitions between the samples in playback.

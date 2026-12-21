@@ -60590,7 +60590,8 @@ var compositionCheckSchema = external_exports.object({
       edgeOn: external_exports.boolean().optional(),
       focus: external_exports.enum(["sharp", "soft"]).optional(),
       changed: nonEmpty2.optional(),
-      partial: external_exports.boolean().optional()
+      partial: external_exports.boolean().optional(),
+      eyesClosed: external_exports.boolean().optional()
     }).strict()) }).strict())
   }).strict()).optional(),
   path: external_exports.string().min(1),
@@ -60655,6 +60656,7 @@ var personMarkSchema = external_exports.object({
   headRadiusM: external_exports.number().positive().optional(),
   target: nonEmpty2.nullable().optional(),
   vertical: verticalMark.optional(),
+  eyesClosed: external_exports.boolean().optional(),
   exited: external_exports.boolean().optional()
 }).passthrough();
 var spatialContinuitySchema = external_exports.object({
