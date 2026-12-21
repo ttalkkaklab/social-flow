@@ -76,6 +76,12 @@ endpoint. Match a turn or a stop along the way to its own guide. If two heads tr
 in the measured preview, inspect their projections in that camera before rewriting gaze
 directions. A reverse camera changes the expected order too.
 
+A deep bow can move the head past the seat. Use measured pose keys for the bend
+and keep the floor coordinates fixed unless the actor steps. A `poseOffsetM` on
+the projected point estimates how far a lowered head moved from its upright mark.
+Check that bend against the preview and the original. The foot position and the
+left-to-right order of the pair are still checked independently.
+
 Bind the shared marks with Blender. Keep off-camera actors in blocking when a move could reveal
 them. Bind every projected witness in the shot cast or bystanders and include their ID in each
 applicable `visibleSubjects`. Use the actual delivery aspect. Rebuild the preview after a change.

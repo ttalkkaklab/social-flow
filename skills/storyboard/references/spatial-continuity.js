@@ -215,7 +215,8 @@ function sceneState(board) {
       const points = [], world = new Map(), measured = [];
       function pin(id,pos,person,seat) {
         if (!safe(id) || !vector(pos) || world.has(id)) { warn('spatial_mark_invalid '+id); return; }
-        const p = project(camera,pos,camera?.width && camera?.height ? camera.width/camera.height : aspect);
+        const frameAspect=camera?.width && camera?.height ? camera.width/camera.height : aspect;
+        const p = project(camera,pos,frameAspect);
         if (!p) { warn('spatial_camera_missing '+phase); return; }
         const ray = lookup(person ? sample?.subjects : sample?.landmarks,id);
         let occluder = ray?.inFrame && ray.blockedBy;
@@ -225,7 +226,7 @@ function sceneState(board) {
         if (!person && !radius && !ray && portable && p.inFrame)
           occluder=foregroundHead(camera,pos,world,roster);
         const rx = radius>0 && p.depth>radius ? radius*camera.lensMm/(36*p.depth) : 0;
-        const ry = rx*(camera.width && camera.height ? camera.width/camera.height : aspect);
+        const ry = rx*frameAspect;
         const distance = v=>Math.max(-v,0,v-1);
         const rim = rx>0 && !p.inFrame && Math.hypot(distance(p.xy[0])/rx,distance(p.xy[1])/ry)<1;
         const visible = !occluder && (rim || (ray ? ray.inFrame : p.inFrame));
@@ -235,7 +236,23 @@ function sceneState(board) {
         if (rim) Object.assign(point,{edge:true,radiusX:round(rx),radiusY:round(ry)});
         world.set(id,pos);
         if (ray?.inFrame && p.inFrame && !occluder) {
-          if (Math.abs(ray.xy[0]-p.xy[0])>.13) warn('spatial_projection_mismatch '+phase+' '+id);
+          if (Math.abs(xy[0]-p.xy[0])>.13) {
+            // Blender measures the head, not the feet. A keyed bow can
+            // carry the head sideways without changing the person's seat.
+            const poses=person && loc.staging?.actors?.find(a=>a.id===id)?.poses;
+            const keyed=Array.isArray(poses) && poses.some(k=>{
+              const frame=1+Math.ceil(k.at*(frameCount-1)-1e-7);
+              const pose=samples.find(r=>r.frame===frame)?.subjects?.[id];
+              return frame<=sample.frame && pose?.inFrame && !pose.blockedBy &&
+                Math.abs(pose.xy[0]-xy[0])<.03 && Math.abs(pose.xy[1]-xy[1])<.03;
+            });
+            const shift=36*p.depth/camera.lensMm;
+            const dx=(xy[0]-p.xy[0])*shift,dy=(xy[1]-p.xy[1])*shift/frameAspect;
+            const span=Math.hypot(dx,dy,(ray.depth ?? p.depth)-p.depth);
+            if (keyed && dy<-.05 && span<roster.get(id).height*.35)
+              point.poseOffsetM=round(span);
+            else warn('spatial_projection_mismatch '+phase+' '+id);
+          }
           // Two nearby seats can reverse even if both heads stay within
           // the individual allowance for a lean. Compare in this camera.
           if (person) {
@@ -464,6 +481,7 @@ function promptFor(plan,phase,cast,text='',guideFrame) {
     const gaze=[p.look,p.vertical!=='level' && p.vertical].filter(Boolean).join(' and ');
     labels.push(p.id+' at '+Math.round(p.x*100)+'% from left'+(p.edgeOn?', only the thin edge visible':'')+
       (p.eyesClosed && !p.foreground?', eyes closed':'')+
+      (p.poseOffsetM?', preserve the staged lean without shifting the feet':'')+
       (p.foreground?', near head and shoulder seen from behind':'')+
       (gaze && !p.foreground?', looking '+gaze+(p.target?' toward '+p.target:''):''));
   }

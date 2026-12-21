@@ -111,6 +111,26 @@ test('measured and staged seat swaps cannot override the map after the opening',
     subjects:{guest:point(.55),host:point(.45)}}]}};
   assert.ok(local.plan().issues.includes('spatial_projection_reversed middle guest host'));
 });
+test('a measured bow on a keyed pose keeps the floor mark but cannot reverse the seated pair',()=>{
+  const cam={...front,position:[0,-3,1.5],lensMm:72};
+  const c=card('a',cam), {plan,hall}=fixture(c);
+  hall.landmarks={};
+  for(const actor of c.shot.location.blocking.actors)
+    actor.start.position=hall.actors[actor.id].position=[actor.id==='guest'?-.3:.15,0,0];
+  const staged=c.shot.location.staging.actors[1];
+  staged.poses=[{at:.6,version:2}];
+  const sample=(frame,x,y)=>({frame,camera:cam,subjects:{
+    host:{inFrame:true,xy:[x,y],depth:3},guest:{inFrame:true,xy:[.3,.5],depth:3}}});
+  const samples=[sample(1,.6,.51),sample(11,.6,.51),sample(13,.85,.4),sample(21,.85,.4)];
+  c.visual.stagingPreview={frames:21,contact:{samples}};
+  assert.deepEqual(plan().issues,[]);
+  assert.ok(plan().frames.at(-1).points.find(p=>p.id==='host').poseOffsetM>.3);
+  samples.at(-1).subjects.host.xy=[.25,.4];
+  assert.ok(plan().issues.some(x=>x.startsWith('spatial_projection_reversed')));
+  samples.at(-1).subjects.host.xy=[.85,.4];
+  delete staged.poses;
+  assert.ok(plan().issues.includes('spatial_projection_mismatch end host'));
+});
 test('closed eyes are neither a downward look nor a hidden gaze',()=>{
   const {hall,plan}=fixture(card('a'));
   hall.changes.a=[{phase:'middle',kind:'look',actor:'guest',target:null,eyesClosed:true,reason:'Blinks.'},
