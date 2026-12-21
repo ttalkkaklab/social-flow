@@ -69,12 +69,24 @@ const knowledgeReadSchema = z.array(z.object({
   unknown:evidenceText.optional(), reason:evidenceText, verdict:z.enum(['supported','unclear','unsupported']),
 }).strict()).describe('After the blind read, account for each knowledge check. Quote the full performance of this stage, including each source.');
 const cutReviewSchema = z.array(z.object({
-  cycle:evidenceText, stakes:evidenceText, shorterVersion:evidenceText, earlierRevealCost:evidenceText,
+  cycle:evidenceText.optional(), sequence:evidenceText.optional(),
+  comparison:z.object({
+    previous:evidenceText.optional(), before:evidenceText, after:evidenceText,
+    axis:z.enum(['expectation','choice','relationship','agency','cost','setup','emotion']),
+    firstChange:z.object({id:evidenceText,quote:evidenceText}).strict(),
+    verdict:z.enum(['keep','merge','cut','restore','unclear']),
+  }).strict().optional(),
+  understanding:z.array(z.object({
+    before:evidenceText, inference:evidenceText, quotes:z.array(evidenceText).min(1),
+    verdict:z.enum(['clear','missing','unclear']),
+  }).strict()).optional(),
+  reveals:z.array(z.object({event:evidenceText,quote:evidenceText,verdict:z.enum(['held','leaked','unclear'])}).strict()).optional(),
+  stakes:evidenceText, shorterVersion:evidenceText, earlierRevealCost:evidenceText,
   shots:z.array(z.object({
     id:evidenceText, quote:evidenceText, change:evidenceText, loss:evidenceText,
     verdict:z.enum(['keep','cut','merge','unclear']),
   }).strict()).min(1),
-}).strict()).min(1).describe('Independent omission test per cycle in playback order. Quote a retained cue per shot and state what would be lost without it. Repair cuts and merges before resubmitting.');
+}).strict()).min(1).describe('Independent omission test per sequence in playback order. Quote a retained cue per shot and state what would be lost without it. Repair cuts and merges before resubmitting.');
 export const legacyCutReadSchema = z.object({readerId:evidenceText,cutReview:cutReviewSchema}).strict();
 export const decisionReadSchema = z.object({
   cutReview:cutReviewSchema.optional(),
@@ -209,13 +221,15 @@ export function requireCycleHandoff(episode:string, board?:object, requested?:()
   const current = board ?? boardSource(episode).board;
   const {state,hash} = readState(episode);
   const narrative = cutChecks().narrativeBoard(dir,current,!!(state.authoring || state.legacyCutRead));
-  if (!policy && !narrative) return;
+  const unified = shared('../../skills/storyboard/references/story-sequences.js').unified(current);
+  if (!policy && !narrative && !unified) return;
   const status = authoringStatus(episode,state,current);
   const files:Record<string,string|null> = {[stateFile(episode)]:hash};
   for (const [name,value] of Object.entries(status.documentHashes)) files[path.join(dir,name)]=value;
   const flowTakes = policy ? requested?.() : undefined;
   const cycles = shared('../../skills/storyboard/references/story-cycles.js').readCycles(dir,current,undefined,flowTakes);
   if (cycles.sha256 !== (status.documentHashes['story-cycles.json'] ?? null)) throw Error('head_moved: reread the cycle plan');
+  if (unified) requireTiming(cycles.findings);
   if (policy) {
     const {pacing} = episodePerformance(dir,current,flowTakes);
     if (!pacing) throw Error('pacing_required: supply a complete fantasy pacing plan in scenario.md');
@@ -283,11 +297,11 @@ export function manageWorkflow(raw: unknown) {
       if (legacy) {
         const {board,hash}=boardSource(episode);
         const status=authoringStatus(episode,state,board);
-        if (status.tracked || !status.cutReview || !status.documentHashes['story-cycles.json'])
+        if (status.tracked || !status.cutReview || !('story-cycles.json' in status.documentHashes))
           throw Error('cut_review_scope: review_cuts is only for untracked narrative cycle boards.');
         if (!status.boardRevision || input.expectedRevision!==status.boardRevision) throw Error('head_moved: reread the board');
         const cycles=shared('../../skills/storyboard/references/story-cycles.js').readCycles(dir,board);
-        if (cycles.sha256!==status.documentHashes['story-cycles.json']) throw Error('head_moved: reread the cycle plan');
+        if (cycles.sha256!==(status.documentHashes['story-cycles.json'] ?? null)) throw Error('head_moved: reread the cycle plan');
         cutChecks().requireCutReview(board,cycles,input.legacyCutRead!.cutReview);
         for (const [file,value] of Object.entries(status.documentHashes)) sources[path.join(dir,file)]=value;
         sources[path.join(dir,'scenes.js')]=hash;
@@ -326,7 +340,7 @@ export function manageWorkflow(raw: unknown) {
           if (name === 'storyboard') {
             const cycles = shared('../../skills/storyboard/references/story-cycles.js').readCycles(dir,board);
             requireTiming(cycles.findings);
-            if (cycles.sha256 !== status.documentHashes['story-cycles.json']) throw Error('head_moved: reread the cycle plan');
+            if (cycles.sha256 !== (status.documentHashes['story-cycles.json'] ?? null)) throw Error('head_moved: reread the cycle plan');
           }
           // Reopening a previously accepted, unpaced episode must still check the policy.
           if (saved[name]===revision && !input.decisionRead) {
@@ -398,6 +412,8 @@ export function manageWorkflow(raw: unknown) {
             saved.storyboardRead = input.decisionRead;
           }
           shared('../../skills/storyboard/references/location-assets.js').requireStoryboardPreviz(board,dir);
+          if (!status.cutReview && shared('../../skills/storyboard/references/story-sequences.js').unified(board))
+            requireTiming(shared('../../skills/storyboard/references/story-cycles.js').readCycles(dir,board).findings);
           if (status.cutReview) {
             const cycles=shared('../../skills/storyboard/references/story-cycles.js').readCycles(dir,board);
             if (cycles.sha256!==(status.documentHashes['story-cycles.json'] ?? null)) throw Error('head_moved: reread the cycle plan');

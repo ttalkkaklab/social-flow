@@ -554,6 +554,7 @@ export function cameraReviewPacket(episode, board, sceneNo, confineRoot) {
     // receipt-dependent advice so recording an approval cannot stale itself.
     const directionRevision = touchingCycles.length || sequenceEvidence.length
         ? routingHash([localRevision, touchingCycles, sequenceEvidence,
+            ...(board.STRUCTURE?.version === 'structure-v2' ? [board.STRUCTURE.sequences] : []),
             sequenceEvidence.length ? crossSceneContext : undefined]) : localRevision;
     const revision = routingHash([directionRevision, pictures, ...(notes.hash ? [notes.hash] : [])]);
     // A newly named composition changes the model's reference set. An ordinary

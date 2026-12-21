@@ -36,7 +36,7 @@ Block the exchange in continuous views up to 14 seconds where the model
 allows it. Keep several lines and their responses in the same view while
 the action remains legible. Rehearse a shorter version before cutting away.
 Save the [shot evidence](storyboard-design.md) and read
-`storyboard_read.storyCycles.timing` after every regrouping or trim.
+`storyboard_read.sequences[].timing` (v1 uses `storyCycles.timing`) after every regrouping or trim.
 
 - `plannedSeconds` follows the authored performance. `rawSeconds` includes
   the model's minimum length and rounding for each take. A shared take pays
@@ -60,7 +60,7 @@ views of an eight-second take. Check that speech, clues and reactions survive.
 Flow requires untrimmed shots for new submissions. Choose request lengths that
 fit the cycle before sending them. Use trims only on routes that support them.
 Compare the selected cut with the estimate using the measured read below.
-After a change to the cycle file, review the updated storyboard revision.
+After a change to a sequence, review the updated storyboard revision.
 Keep prior takes and review notes available while repairing older episodes.
 
 ## Write the consequence before deciding how many shots to use

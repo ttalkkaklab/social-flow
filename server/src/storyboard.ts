@@ -366,10 +366,30 @@ export const sceneSchema = z
   .strict();
 export type Scene = z.infer<typeof sceneSchema>;
 
+const eventRefs = z.array(nonEmpty).min(1);
+const noteSchema = z.object({origin:nonEmpty,text:nonEmpty,shots:eventRefs,events:eventRefs.optional()}).strict();
+const stepSchema = z.union([eventRefs,z.object({
+  text:nonEmpty.optional(), shots:eventRefs.optional(), events:eventRefs.optional(),
+}).strict(),z.object({notes:z.array(noteSchema).min(1)}).strict()]);
+const sequenceSteps = z.object({
+  goal:stepSchema, attempt:stepSchema, discovery:stepSchema, judgment:stepSchema,
+  choice:stepSchema, consequence:stepSchema,
+}).partial().strict();
+
 export const sequenceSchema = z
   .object({
     id: nonEmpty.describe('Stable id, e.g. "q1"'),
     title: z.string().optional().describe('The heading the approval page draws'),
+    legacySources:z.array(z.object({id:nonEmpty,title:nonEmpty,actor:nonEmpty,phase:z.enum(['plan','edit']).optional(),
+      first:nonEmpty,last:nonEmpty}).strict()).optional().describe('Read-only provenance of the archived originals.'),
+    actor:nonEmpty.optional(),
+    phase:z.enum(['plan','edit']).optional(),
+    stakes:nonEmpty.optional(),
+    answerEvent:nonEmpty.optional().describe('Key of the first performed answer. Keep the reaction that follows.'),
+    steps:sequenceSteps.optional().describe('Cite performance keys for six functions. Several functions may share the same event.'),
+    mustUnderstand:z.array(z.object({before:nonEmpty,fact:nonEmpty,evidence:eventRefs}).strict()).optional(),
+    withholdUntil:z.array(z.object({event:nonEmpty,fact:nonEmpty}).strict()).optional(),
+    payoffLinks:z.array(z.object({from:nonEmpty,to:nonEmpty}).strict()).optional(),
     fromShot: nonEmpty.nullable().optional().describe('First story shot of the editorial sequence. Omit or clear to use its first shooting scene.'),
     purpose: z.string().optional().describe('The one purpose that binds these scenes — two purposes are two sequences'),
     question: nonEmpty.optional().describe('The question this stretch opens: a dramatic one, or on a claim-led episode whether the promised result is real'),
@@ -378,10 +398,44 @@ export const sequenceSchema = z
   })
   .strict();
 export type Sequence = z.infer<typeof sequenceSchema>;
+const clearStep=stepSchema.nullish();
+export const sequencePatch = sequenceSchema.omit({legacySources:true}).partial({scenes:true}).extend({
+  title:nonEmpty.optional(), purpose:nonEmpty.nullish(),question:nonEmpty.nullish(),
+  actor:nonEmpty.nullish(),phase:sequenceSchema.shape.phase.nullable(),stakes:nonEmpty.nullish(),
+  answerEvent:nonEmpty.nullish(),payoff:sequenceSchema.shape.payoff.nullable(),
+  mustUnderstand:sequenceSchema.shape.mustUnderstand.nullable(),
+  withholdUntil:sequenceSchema.shape.withholdUntil.nullable(),
+  payoffLinks:sequenceSchema.shape.payoffLinks.nullable(),
+  steps:z.object({goal:clearStep,attempt:clearStep,discovery:clearStep,judgment:clearStep,
+    choice:clearStep,consequence:clearStep}).strict().nullish(),
+});
+
+function mergeSequences(saved:Sequence[], changes:z.infer<typeof sequencePatch>[]) {
+  if (new Set(changes.map(q=>q.id)).size!==changes.length) throw Error('sequence_duplicate: use one patch per ID');
+  function patchFields(base:object, patch:object) {
+    const result:Record<string,unknown>={...base};
+    for (const [key,value] of Object.entries(patch)) {
+      if (value===null) delete result[key];
+      else if (value!==undefined) result[key]=value;
+    }
+    return result;
+  }
+  return upsertBy(saved,changes.map(q=>{
+    const old = saved.find(row=>row.id===q.id);
+    const merged=patchFields(old ?? {},q);
+    if (q.steps) merged.steps=patchFields(old?.steps ?? {},q.steps);
+    // fromShot:null is a persisted instruction to resume production scene ownership.
+    if (q.fromShot===null) merged.fromShot=null;
+    return {...merged,id:q.id,scenes:q.scenes ?? old?.scenes ?? []} as Sequence;
+  }),'id');
+}
+function hasSequencePlan(q:Sequence) {
+  return !!(q.actor || q.phase || q.steps || q.stakes || q.answerEvent || q.mustUnderstand || q.withholdUntil || q.payoffLinks);
+}
 
 export const structureSchema = z
   .object({
-    version: z.literal(STRUCTURE_VERSION),
+    version: z.union([z.literal(STRUCTURE_VERSION),z.literal('structure-v2')]),
     nextShotId: z.number().int().positive().optional(),
     sequences: z.array(sequenceSchema),
     scenes: z.array(sceneSchema),
@@ -861,10 +915,13 @@ export function readStoryboard(args: z.infer<typeof storyboardReadSchema>): Reco
   const {sceneCameraRanges, videoPromptScope} = boardCameraDirections(win);
   const {pacing,knowledge} = episodePerformance(dirname(file),win);
   const storyCycles = loadFromHere(join(REFERENCES_DIR,'story-cycles.js')).readCycles(dirname(file),win,pacing);
+  const {sequenceView} = loadFromHere(join(REFERENCES_DIR,'story-sequences.js'));
+  const {cycles:_groups, ...sequenceReview} = storyCycles;
+  const grouping = storyCycles.unified ? {sequenceReview} : {storyCycles};
   // The direction plan omits the production tree, catalogue and review context.
   if (args.level === 'direction') {
     const sceneExits = contract().sceneEditReview(win, undefined, placedJoinAudio(win,dirname(file)));
-    return {file, sha256, storyCycles, format:String(win.FORMAT ?? 'shorts-9x16'), direction:shotDirection().facts(win), videoPromptScope, sceneCameraRanges, sceneExits, sceneExitFindings:contract().sceneEditFindings(sceneExits)};
+    return {file, sha256, ...grouping, ...(storyCycles.unified && {sequences:sequenceView(win.STRUCTURE!.sequences,storyCycles)}), format:String(win.FORMAT ?? 'shorts-9x16'), direction:shotDirection().facts(win), videoPromptScope, sceneCameraRanges, sceneExits, sceneExitFindings:contract().sceneEditFindings(sceneExits)};
   }
   const result = contract().outline(win, args.level);
   result.videoPromptScope = videoPromptScope;
@@ -977,7 +1034,8 @@ export function readStoryboard(args: z.infer<typeof storyboardReadSchema>): Reco
     guideCoverage(board: Board, directory: string): unknown;
   }).guideCoverage(win, dirname(file));
   result.scenarioContinuity = scenarioContinuity(file, win);
-  result.storyCycles = storyCycles;
+  Object.assign(result,grouping);
+  if (storyCycles.unified) result.sequences = sequenceView(result.sequences ?? win.STRUCTURE!.sequences,storyCycles);
   if (pacing) result.pacing = pacing;
   if (knowledge) result.knowledge = knowledge;
   result.boundaryReview = boundaryReview(win, result.playback as Array<{ no: number }>, result.videoTiming, sceneTimings, dirname(file));
@@ -1137,7 +1195,7 @@ export const storyboardApplySchema = z.object({
   set: z.object({ structure: structureSchema.optional(), shots: z.array(shotSchema).min(1) }).optional()
     .describe('Replace the whole board — the structure and every shot. The way a new board is written'),
   structure: structureSchema.optional().describe('Replace window.STRUCTURE only'),
-  sequences: z.array(sequenceSchema).optional().describe('Upsert sequences by id'),
+  sequences: z.array(sequencePatch).optional().describe('Patch sequences by ID. Keep omitted roles and scenes.'),
   scenes: z.array(scenePatchSchema).optional().describe('Upsert scenes by no. Use {no, render:null} to clear a superseded medium on a supplied scene.'),
   sceneExits: z.array(z.object({no:z.number().int().positive(), exitTransition:sceneExitSchema}).strict()).min(1).optional()
     .describe('Replace only the outgoing edits on the named scenes.'),
@@ -1636,7 +1694,7 @@ export function applyPatch(win: Board, patch: StoryboardApplyArgs, opts: { outli
     return { win: next, findings: [{ level: 'bad', where: 'structure', what: 'STRUCTURE.sequences and STRUCTURE.scenes are arrays of objects — this board was hand-edited into a shape the tools cannot patch; rewrite it with `set`' }], synced: 0 };
   let sequences = st.sequences.slice();
   let scenes = st.scenes.slice();
-  if (patch.sequences) sequences = upsertBy(sequences, patch.sequences, 'id');
+  if (patch.sequences) sequences = mergeSequences(sequences,patch.sequences);
   // story_music owns a scene's music decision: a scene replaced here without one keeps the decision
   // it had, so editing a scene's text does not silently send it back to undecided.
   if (patch.scenes) scenes = upsertBy(scenes, patch.scenes.map((change) => {
@@ -1693,7 +1751,7 @@ export function applyPatch(win: Board, patch: StoryboardApplyArgs, opts: { outli
     sequences = sequences.filter((q) => !drop.has(q.id));
   }
   if (patch.sequences || patch.scenes || patch.removeScenes || patch.removeSequences || next.STRUCTURE)
-    next.STRUCTURE = { version: st.version ?? STRUCTURE_VERSION, ...(st.nextShotId === undefined ? {} : { nextShotId: st.nextShotId }), sequences, scenes };  // an older version is kept so check() reports it, never silently upgraded
+    next.STRUCTURE = { version: (next.STORY as {kind?:string})?.kind!=='evidence' && sequences.some(hasSequencePlan) ? 'structure-v2' : st.version ?? STRUCTURE_VERSION, ...(st.nextShotId === undefined ? {} : { nextShotId: st.nextShotId }), sequences, scenes };  // an older version is kept so check() reports it, never silently upgraded
 
   let shots: Shot[] = Array.isArray(next.SCENES) ? next.SCENES.slice() : [];
   // Shots are addressed either by position (shots · insertShots.after · removeShots) or by id
@@ -2223,6 +2281,19 @@ export function applyStoryboard(args: StoryboardApplyArgs, opts: { actionScene?:
       throw new Error('story_music: edit existing passages and recordings through story_music');
   }
   const { win: next, findings, synced } = applyPatch(win, args, { ...opts, creating: !exists, referenceDirectory:dirname(file) });
+  if (win.STRUCTURE?.version==='structure-v2' && next.STRUCTURE?.version!=='structure-v2')
+    throw Error('sequence_version: cannot downgrade a unified board');
+  if (next.STRUCTURE?.version==='structure-v2') {
+    if (existsSync(join(dirname(file),'story-cycles.json')) || (next.STORY as {cycles?:unknown})?.cycles)
+      throw Error('sequence_conflict: migrate the old plan before directing sequences');
+    if (exists && JSON.stringify(win.STRUCTURE?.sequences)!==JSON.stringify(next.STRUCTURE.sequences) && args.expectedSha256!==originalHash)
+      throw Error('head_moved: reread sequences before editing');
+    if (win.STRUCTURE?.version==='structure-v2' && (args.structure || args.set?.structure) && !opts.outline) {
+      const direction=(sequences:Sequence[])=>sequences.map(({scenes,...plan})=>plan);
+      if (sameShape(direction(win.STRUCTURE.sequences))!==sameShape(direction(next.STRUCTURE.sequences)))
+        throw Error('sequence_loss: patch individual sequences or use removeSequences explicitly');
+    }
+  }
   if (changesProps || incomingDoc) checkSheetChanges(previousDoc,next.SB_DOC,dirname(file));
   const priorInventory=(win.STORY as {assetInventoryVersion?:number})?.assetInventoryVersion;
   const story=next.STORY as {assetInventoryVersion?:number;shotVideoVersion?:number}|undefined;
@@ -2436,6 +2507,7 @@ export function applyStoryboard(args: StoryboardApplyArgs, opts: { actionScene?:
     // Serialize the final compare + rename across CLI processes. flock on the persistent
     // directory is released by the OS even when a writer is interrupted.
     const sources = {...opts.musicEvidence?.files, ...editing.files, [file]:exists ? originalHash : null};
+    if (next.STRUCTURE?.version==='structure-v2') sources[join(dirname(file),'story-cycles.json')]=null;
     if (hook.selectedHash !== undefined) {
       const scenarioFile = join(dirname(file), 'scenario.md');
       if (Object.hasOwn(sources, scenarioFile) && sources[scenarioFile] !== hook.selectedHash)
@@ -2476,14 +2548,7 @@ export const storySequenceSchema = z.object({
   expectedSha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   language: z.string().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/, 'a BCP-47 tag such as "en", "ja" or "zh-Hans"').optional()
     .describe('The language the story and its lines are written in'),
-  sequences: z.array(z.object({
-    id: nonEmpty.describe('Stable id, e.g. "q1"'),
-    title: nonEmpty.describe('The heading the approval page draws'),
-    purpose: nonEmpty.describe('The one purpose that binds its scenes'),
-    fromShot: sequenceSchema.shape.fromShot,
-    question: nonEmpty.optional().describe('The question this stretch opens: a dramatic one, or on a claim-led episode whether the promised result is real'),
-    payoff: z.number().int().positive().optional().describe('The scene number that answers the question or shows the proof'),
-  }).strict()).min(1),
+  sequences: z.array(sequencePatch.omit({scenes:true})).min(1),
   opening: z.object({
     promise: nonEmpty.describe("What the opening commits to, in the viewer's words: the event, doubt or result the episode then pays"),
     firstFrame: nonEmpty.describe('What the first picture shows at 0 s: the subject already in its changed state or mid-action'),
@@ -2750,8 +2815,18 @@ function writeOutline(path: string, sha256: string, win: Board, structure: Struc
 export function writeStorySequences(args: z.infer<typeof storySequenceSchema>): ApplyResult {
   const { win, st, sha256 } = readOutline(args.path);
   requireEpisodeCast(args.path, win);
-  const sequences = upsertBy(st.sequences, args.sequences.map((q) =>
-    ({ ...st.sequences.find((old) => old.id === q.id), ...q, scenes: st.sequences.find((old) => old.id === q.id)?.scenes ?? [] })), 'id');
+  const sequences = mergeSequences(st.sequences,args.sequences);
+  if (!win.STRUCTURE) {
+    const scenario=join(dirname(scenesPath(args.path)),'scenario.md');
+    if (existsSync(scenario) && readFileSync(scenario,'utf8').includes('```scenario-json')) {
+      const data=loadFromHere(join(REFERENCES_DIR,'scenario-v2.js')).readContract(readFileSync(scenario,'utf8'));
+      if (['fiction','adapted'].includes(data?.kind)) st.version='structure-v2';
+    }
+  }
+  for (const q of sequences) if (args.sequences.some(item=>item.id===q.id) &&
+      (!q.title || (!q.purpose && !q.steps?.goal))) throw Error('sequence_outline: include title and purpose or goal');
+  if (win.STRUCTURE && (st.version==='structure-v2' || sequences.some(hasSequencePlan)) && args.expectedSha256!==sha256)
+    throw Error('head_moved: pass the current expectedSha256 for a sequence edit');
   // The payoff is one of the sequence's own scenes (storyboard_check); before its scenes exist there is nothing to compare.
   const ranges = sequences.some(q => q.fromShot) ? contract().sequenceRanges({...win, STRUCTURE:{...st, sequences}}).ranges : [];
   const notes: Finding[] = sequences.filter((q) => q.payoff !== undefined && q.scenes.length && !(ranges.find(r => r.id === q.id)?.sceneNumbers ?? q.scenes).includes(q.payoff))

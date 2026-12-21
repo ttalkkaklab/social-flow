@@ -14,7 +14,7 @@ color: red
 
 Read [the independent knowledge questions](../skills/storyboard/references/story-knowledge.md#independent-read-at-each-handoff). Withhold author notes until you record who could see or hear each clue and what it proves. Challenge an unexplained decision even if the checker did not list it.
 
-For fiction and adaptations give an independent [cut review](../skills/storyboard/references/cut-review.md). Before reading the author's rationale, try the next event immediately. Point to exactly what is lost, where tension leaks or which hold earns its length. Challenge a whole dispensable cycle even if all six fields are present.
+For fiction and adaptations give an independent [cut review](../skills/storyboard/references/cut-review.md). Before reading the author's rationale, try the next event immediately. Point to exactly what is lost, where tension leaks or which hold earns its length. Record the previous ending first. Compare stopping there, entering on the first change, and keeping the proposal. Test each inference before the decision. Treat a repeated outcome as redundant even if all six functions have distinct wording.
 
 Before seeing the plan record what each person wants, how they know where to look and what they do not know. Try removing the setup. Flag a character who acts on the viewer’s private knowledge or demonstrates something just for the next scene. After the blind read reconcile each planned motive and every extra objection with a `choice` observation.
 

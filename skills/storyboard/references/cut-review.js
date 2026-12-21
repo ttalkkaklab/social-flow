@@ -15,7 +15,8 @@ const spoken = row => ['dialogue','narration'].includes(row.kind);
 // stories can have a six-stage file too. An ungrouped archive stays readable.
 function narrativeBoard(dir,board,tracked=false) {
   if (!board?.SCENES?.length) return false;
-  const grouped=fs.existsSync(path.join(dir,'story-cycles.json'));
+  const unified=require('./story-sequences.js').unified(board);
+  const grouped=unified || fs.existsSync(path.join(dir,'story-cycles.json'));
   if (!tracked && !grouped) return false;
   const file=path.join(dir,'scenario.md');
   let data;
@@ -26,7 +27,7 @@ function narrativeBoard(dir,board,tracked=false) {
   if (data?.kind==='evidence') return false;
   if (fiction(data?.kind)) return true;
   if (board.STORY?.kind==='evidence') return false;
-  if (fiction(board.STORY?.kind)) return true;
+  if (unified || fiction(board.STORY?.kind)) return true;
   const snapshot=path.join(dir,'../.work/model-settings.json');
   if (!fs.existsSync(snapshot)) return false;
   let config;
@@ -186,21 +187,32 @@ const specific=value=>text(value) && /[\p{L}\p{N}].*[\p{L}\p{N}]/su.test(value) 
 // the fresh reader can judge whether the shorter performance was stronger.
 function requireCutReview(board,report,review) {
   if (!report.cycles || report.issue || report.draft)
-    throw Error('cut_review_plan: '+(report.issue || 'Save the six causal functions in story-cycles.json first.'));
+    throw Error('cut_review_plan: '+(report.issue || 'Bind all six functions to the performance first.'));
+  if (report.unified) {
+    const issue = report.findings.find(f=>f.level==='bad');
+    if (issue) throw Error(issue.code+': '+issue.where+' '+issue.what);
+  }
   const units=boardUnits(board,report.cycles);
   const groups=new Map();
   for (const u of units) {
     if (!groups.has(u.group)) groups.set(u.group,[]);
     groups.get(u.group).push(u);
   }
+  if (report.unified && report.cycles.some(q=>!groups.has(q.id)))
+    throw Error('sequence_no_performance: a standalone sequence needs a narrative shot.');
   if (!Array.isArray(review) || review.length!==groups.size || !groups.size)
     throw Error('cut_review_required: supply the independent cutReview for each narrative cycle in playback order.');
   const losses=new Set();
   let i=0;
   for (const [id,rows] of groups) {
     const entry=review[i++];
-    if (entry?.cycle!==id || entry.shots?.length!==rows.length)
+    if ((report.unified ? entry?.sequence : entry?.cycle)!==id || entry?.shots?.length!==rows.length ||
+        (report.unified ? entry.cycle : entry.sequence)!==undefined)
       throw Error('cut_review_coverage: cover every retained shot in '+id+' once, in playback order.');
+    if (report.unified) {
+      const previous = units[units.indexOf(rows[0])-1];
+      require('./compare-ending.js').requireComparison(board,report.cycles.find(q=>q.id===id),previous,rows,entry);
+    }
     const tests=[entry.stakes,entry.shorterVersion,entry.earlierRevealCost];
     if (!tests.every(specific) || new Set(tests.map(normalize)).size!==tests.length)
       throw Error('cut_review_alternative: compare the shorter version and the cost of revealing the answer earlier in '+id);

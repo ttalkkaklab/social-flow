@@ -30,7 +30,7 @@ import { characterFieldsProperty } from './character-manage.js';
 import { CHANNEL_SLUG_RE } from './config.js';
 import { landingSchema, momentsSchema, boundaryBeforeSchema } from './shot-composition.js';
 import { actionGuidesSchema } from './msr-opening.js';
-import { storyMusicSchema, guideFramesSchema, openingSoundSchema, pictureBeatsSchema, titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, audienceEndForSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, sceneSchema, scenePatchSchema, sceneExitSchema, partEntrySchema, audienceEffectsSchema, sfxEntriesSchema, techniqueContract, cameraContract, motionThemeContract, motionGraphicTypes, stillCameraEffectList, shotViewContract, contract as storyboardContract } from './storyboard.js';
+import { sequencePatch, storySequenceSchema, storyMusicSchema, guideFramesSchema, openingSoundSchema, pictureBeatsSchema, titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, audienceEndForSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, sceneSchema, scenePatchSchema, sceneExitSchema, partEntrySchema, audienceEffectsSchema, sfxEntriesSchema, techniqueContract, cameraContract, motionThemeContract, motionGraphicTypes, stillCameraEffectList, shotViewContract, contract as storyboardContract } from './storyboard.js';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { MUSIC_GENERATION_MODES, MUSIC_SCALES } from './music-client.js';
 import { storyCatharsisSchema, storyEmotionSchema, storyIntensitySchema } from './story-devices.js';
@@ -967,6 +967,7 @@ const storyboardShotInput = {
   description: 'Complete scenes-schema.md playback shot. On upsert, supply the complete shot; fields are not deep-merged. Extra visual and machine fields are preserved.',
   properties: {
     id: { type: 'string', pattern: '^s\\d{4,}$', description: 'Stable shot id. storyboard_apply assigns it; preserve it and do not edit it by hand.' },
+    performance: { type:'array',items:{type:'object',additionalProperties:true},description:'Ordered performed actions with key, kind and text, or speech with key, kind and 1-based group. Keep visible and spoken evidence in the shot.' },
     type: enumInput(storyboardVocabulary?.TYPES, 'Playback role, distinct from the scene render route and the camera preset.'),
     scene: { type: 'integer', minimum: 1, description: 'Parent scene number in STRUCTURE.' },
     duration: { type: 'number', exclusiveMinimum: 0, description: 'On a shot-video board: only the seconds of a staged action that runs longer than the shot\'s lines; the shot\'s own call is sized from its lines. On other boards: shot duration for routes that time individual shots; on gateway H3 omit this field and set h3Pacing.seconds on the scene or part.' },
@@ -4735,11 +4736,11 @@ Returns revision, ordered matching lines with generationPlan and voice/audio has
   },
   {
     name: 'storyboard_read',
-    title: 'Read storyboard cycles and shots',
+    title: 'Read storyboard sequences and shots',
     annotations: HINT.local,
-    description: `Use it to check storyCycles.cutReview.groups and findings for the omission test. Edit story-cycles.json with revise-story-documents.js and both SHAs.
+    description: `Use it to inspect sequenceReview.cutReview.groups. Edit sequences with storyboard_sequence and expectedSha256.
 Match shot.techniques:[{id,reason}] to camera, size and angle using techniqueCatalog.
-Check videoPromptScope (shot or scene_or_part), authoring.nextTask, nextRole and validatedRevisions. Use prompt_read and prompt_write for generation text. Before scenes.js exists, read production_workflow status. Use level=outline for edits or level=full for raw shots.
+Check videoPromptScope, authoring.nextTask, nextRole and validatedRevisions. Use prompt_read and prompt_write for generation text. Before scenes.js exists, read production_workflow status. Use level=outline for edits or level=full for raw shots.
 Check character access in knowledge.checks. Trace the opening question, payoff and optional cliffhanger in scenarioContinuity.promiseCoverage. Compare source speech in scenarioContinuity.dialogue, editorial ranges in sequenceGroups and shot bindings in pictureCoverage. Each dependency names its scenario evidence, picture, shot and written performance.
 audienceSpotting lists scene decisions, reasons and missing or conflicting cues. A use plan may include perspective, shift and exit. Read level=shots for timing and music or catalog sources. Older scenes may be unrecorded.
 level=direction shows shot order, framing and lengths. sceneCameraRanges groups each move by part and shot range. Compare heldBeats (action, lines, framing, held.copiedReason) with movingBeats (move, cue, path, landing). sceneExits pairs departing and arriving pictures and sound with part joins, timing and source. Read sceneExitFindings before handoff.
@@ -4755,7 +4756,7 @@ boundaryReview (shot-boundaries-v1) records playback joins, full performance, ca
 
 Includes videoTiming for generated shots: selected route, planned source coverage, frame grid, maximum seconds, and fits/split_required/timing_unknown/limits_unknown. This is not measured speech or output duration. boundaryReview.shots[].performanceTiming times a line nobody timed from its syllables in the board's language (STORY.language; speechRate "uncalibrated" outside Korean, whose rate alone was measured) and gives storedExcessSeconds: the seconds the stored duration holds beyond its lines and timed actions, which a native-speech clip (MSR) plays as silent acting around the line.
 
-Returns: JSON — { file, mediaBaseDirectory, sha256, version, format, shots, storyCycles, sequences[…scenes[…shots]], unplacedShots, splicedShots (broll · outro), playback (actual insertion order), unscheduledShots, propSheet?, inspection, runtime, imageFraming, boundaryReview, sceneVideoTiming, videoTiming, videoPromptScope, reviewContext?, selectedShot? }.`,
+Returns: JSON — { file, mediaBaseDirectory, sha256, version, format, shots, sequenceReview or legacy storyCycles, sequences[…scenes[…shots]], unplacedShots, splicedShots (broll · outro), playback (actual insertion order), unscheduledShots, propSheet?, inspection, runtime, imageFraming, boundaryReview, sceneVideoTiming, videoTiming, videoPromptScope, reviewContext?, selectedShot? }.`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -4817,18 +4818,11 @@ Returns: the file written or not, counts, and findings (! violation · warning).
         path: { type: 'string', description: 'The storyboard directory (data/<channel>/episodes/<topic>/storyboard/) or its scenes.js' },
         primaryHookType: { type: 'string', enum: primaryHookTypeIds, description: 'One primary opening hook for the episode. Inherited from the selected scenario when present.' },
         hookFactors: hookFactorsProperty,
-        expectedSha256: { type: 'string', pattern: '^[a-f0-9]{64}$', description: 'Current scenes.js hash from storyboard_read for an intentional change to the saved hook.' },
+        expectedSha256: { type: 'string', pattern: '^[a-f0-9]{64}$', description: 'Current scenes.js hash from storyboard_read for sequence edits or a change to the saved hook.' },
         previousPrimaryHookType: { anyOf: [{ type: 'string', enum: primaryHookTypeIds }, { type: 'null' }], description: 'Expected old selection for a deliberate change. Use null to enroll an existing unclassified board.' },
         language: { type: 'string', description: 'The language the story and its lines are written in, as a BCP-47 tag ("en", "ja", "zh-Hans", "es", "fr", "de", "vi", "ko"): the one the user asked for, else the saved languages.speech, else the language the channel already works in (profile, cast voices, earlier episodes), else the language of the user\'s request. Recorded once as STORY.language; a new episode board without it takes the saved languages.speech, and a board that has one or already has shots keeps its language (a different value warns). Line timing reads it.' },
         titlePlan: zodToJsonSchema(titlePlanSchema, { $refStrategy: 'none' }),
-        sequences: { type: 'array', minItems: 1, description: 'Sequences in playback order', items: { type: 'object', additionalProperties: false, required: ['id', 'title', 'purpose'], properties: {
-          id: { type: 'string', description: 'Stable id, e.g. "q1"' },
-          title: { type: 'string', description: 'The heading the review page draws' },
-          purpose: { type: 'string', description: 'The one purpose that binds its scenes; two purposes are two sequences' },
-          fromShot: { type: ['string', 'null'], description: 'Optional stable shot ID where this editorial group begins. Null restores its first shooting scene. Keeps scene and take numbers.' },
-          question: { type: 'string', description: 'The one question the viewer holds across these scenes — specific and answerable (who, why, how, whether). Claim-led work (explainer, tutorial, review, advertisement): whether the promised result is real' },
-          payoff: { type: 'integer', minimum: 1, description: 'The scene number that answers the question or shows the proof — a later scene of this sequence' },
-        } } },
+        sequences: zodToJsonSchema(storySequenceSchema.shape.sequences, { $refStrategy: 'none' }),
         opening: { type: 'object', additionalProperties: false, required: ['promise', 'firstFrame'], description: 'The opening plan for the board FORMAT and the enabled platforms, recorded as STORY.opening (a new value replaces it). Short-form: one opening for every platform, built for the earliest window (Reels 3 s). Long-form: packaging first, then 0–30 s confirms it and opens a bigger question. Every board write prints a reading of it; nothing is refused.', properties: {
           promise: { type: 'string', minLength: 1, description: "What the opening commits to, in the viewer's words: the event, doubt or result the episode then pays" },
           firstFrame: { type: 'string', minLength: 1, description: 'What the first picture shows at 0 s: the subject already in its changed state or mid-action' },
@@ -5316,13 +5310,13 @@ Returns: the file written or not, counts, and findings (! violation · warning).
           type: 'object',
           description: 'Replace the whole board — how a new board is written',
           properties: {
-            structure: { type: 'object', description: '{ version: "structure-v1", sequences: [...], scenes: [...] }' },
+            structure: { type: 'object', description: '{ version: "structure-v2", sequences: [...], scenes: [...] }. Keep v1 on archives.' },
             shots: { type: 'array', items: storyboardShotInput, description: 'Every shot in playback order — the scenes-schema.md shot object; each playback shot carries `scene`' },
           },
           required: ['shots'],
         },
         structure: { type: 'object', description: 'Replace window.STRUCTURE only' },
-        sequences: { type: 'array', items: { type: 'object', description: '{ id, title, purpose, question?, payoff?, scenes }' }, description: 'Upsert sequences by id' },
+        sequences: { type: 'array', items: zodToJsonSchema(sequencePatch, {$refStrategy:'none'}), description: 'Patch sequences by ID with expectedSha256.' },
         scenes: { type: 'array', items: zodToJsonSchema(scenePatchSchema, { $refStrategy: 'none' }), description: 'Upsert scenes by no. Supply just no and render to change an existing scene’s production route, or just no and audienceSound to record its audience-sound decision; either keeps the rest of the directed scene. With any other field, send the whole scene. Use render:null to clear it for supplied footage. Set exitTransition on each new scene. Omit music or audienceSound to keep its existing decision. Supplying audienceSound replaces the whole plan, including its optional perspective, shift and exit.' },
         sceneExits: {type:'array', minItems:1, description:'Change just the outgoing scene edit by scene number, after its last generation part. Keeps its shots, parts and other scene settings.', items:{
           type:'object', additionalProperties:false, required:['no','exitTransition'], properties:{
