@@ -205,3 +205,76 @@ test('addressing a wrong third person does not become valid with only two actors
   shot.performance[0].to='host';
   assert.deepEqual(turns([shot])[0].conflicts,[]);
 });
+
+test('a measured foreground head can hide a point, but not erase a companion or a wide prop',()=>{
+  const s=card('ots');
+  delete s.shot.location;
+  s.visual.camera={view:{mode:'ots',viewerId:'guest',subjectId:'host'}};
+  const {hall,plan}=fixture(s);
+  hall.cameras={ots:front};
+  hall.actors.guest.headRadiusM=.11;
+  hall.landmarks={hinge:[-1.25,1,1.52],sign:[-1.25,1,1.52],far:[-1.5,1,1.52]};
+  hall.landmarkRadiiM={sign:.25};
+  const p=plan();
+  const at=id=>p.frames[0].points.find(a=>a.id===id);
+  assert.equal(at('hinge').blockedBy,'guest');
+  assert.equal(at('hinge').visible,false);
+  for (const id of ['sign','far','guest','host']) assert.equal(at(id).visible,true);
+  const seen=p.frames.map(f=>({phase:f.phase,points:structuredClone(f.points.filter(a=>a.visible))}));
+  const foreground=seen[0].points.find(a=>a.id==='guest');
+  delete foreground.look;
+  foreground.partial=true;
+  assert.deepEqual(spatial.compare(p,seen),[]);
+  delete seen[1].points.find(a=>a.id==='host').look;
+  assert.match(spatial.compare(p,seen).join(),/unverified gaze middle host/);
+  hall.actors.guest.headRadiusM=3;
+  assert.match(plan().issues.join(),/spatial_head_invalid/);
+});
+
+test('staged rack focus checks a prop mark and the landing plane even with prose intent',()=>{
+  const s=card('rack');
+  const f=fixture(s);
+  s.shot.depth={mode:'shallow',focus:'The stamp on her card.',focusId:'stamp'};
+  s.visual.camera={focusDistanceM:3,fStop:1.4};
+  s.shot.location.staging.camera[0].lensMm=50;
+  const marks={start:{distanceM:3,props:{stamp:[0,-1,1.45]},ids:['stamp']},
+    end:{distanceM:4,ids:['host']}};
+  f.hall.focusMarks={rack:marks};
+  assert.deepEqual(f.plan().issues,[]);
+  assert.equal(f.plan().frames[2].metrics.focusTargets[0].depth,4);
+  marks.end.distanceM=3;
+  assert.deepEqual(f.plan().issues,['spatial_focus_miss host end']);
+  delete marks.start.props;
+  assert.match(f.plan().issues.join(),/spatial_focus_target_missing start stamp/);
+});
+
+test('a face-on card can address the audience while the holder sees its back',()=>{
+  const s=card('gift');
+  s.visual.camera={focusDistanceM:3,fStop:4};
+  const f=fixture(s);
+  const pass={position:[0,-1,1.5],normal:[0,-1,0],readers:['camera']};
+  f.hall.focusMarks={gift:{start:{distanceM:3,ids:['pass'],props:{pass}}}};
+  const plan=f.plan(),seen=structuredClone(plan.frames);
+  assert.deepEqual(plan.issues,[]);
+  const mark=seen[1].points.find(p=>p.id==='pass');
+  assert.deepEqual([mark.x,mark.y,mark.incidence.camera],[.5,.5,1]);
+  mark.x=.63;
+  assert.match(spatial.compare(plan,seen).join(),/spatial_drift middle pass/);
+  pass.readers.push('host');
+  assert.match(f.plan().issues.join(),/spatial_prop_facing start pass host/);
+  pass.normal=[2,-1,0];
+  assert.deepEqual(f.plan().issues,[]);
+});
+
+test('a seated witness does not erase the conversational axis when both leads look at a prop',()=>{
+  const shots=[card('talk'),card('look',reverse)];
+  const f=fixture(...shots);
+  f.hall.actors.witness={position:[0,.5,0],height:1.68};
+  for (const s of shots) {
+    delete s.shot.location;
+    s.visual.character.push('witness');
+  }
+  f.hall.cameras={talk:front,look:reverse};
+  f.hall.changes.look=['guest','host'].map(actor=>({phase:'start',kind:'look',actor,target:'lamp',reason:'The bulb flickers.'}));
+  assert.match(f.plan().issues.join(),/spatial_axis_crossed guest\/host talk/);
+});

@@ -10,6 +10,13 @@ allowed-tools: ["mcp__social-flow__composition_check", "mcp__plugin_social-flow_
 
 Use [the shared set and observation example](../storyboard/references/spatial-continuity.md). Inspect the actual start, action and landing in order. Record missing images as unverified. Reject an unexplained seat swap, missing witness or changed window even when prompt and Blender agree. Compare the previous cycle before accepting the first reverse.
 
+Inspect an object turn in three states. Track wrist rotation, the thumb and the opposite
+fingers through the edge-on view. A changed label on an identical grip is a conflict.
+Identify who can actually see the printed side. An actor may react to the gift or a
+spoken invitation without reading the outward face. If the line depends on reading,
+stage a credible reading angle. Log `propSpans` on returns to a fixed setup and check
+`joinChecks` even when a different fault has already disqualified a frame.
+
 The full report runs on request. Always check the selected picture against its intended instant before accepting it during generation.
 Use `composition_check` for the current shot and its incoming cut. Follow [composition review](../review-composition/SKILL.md) for evidence and scope.
 Follow [the production order](../_shared/production-workflow.md).

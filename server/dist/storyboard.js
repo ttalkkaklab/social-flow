@@ -944,6 +944,7 @@ export const compositionCheckSchema = z.object({
         shotId: nonEmpty, slot: nonEmpty, basis: z.string().regex(/^[a-f0-9]{64}$/), sha256: z.string().regex(/^[a-f0-9]{64}$/),
         reviewer: nonEmpty, observation: z.string().trim().min(12), momentId: nonEmpty.optional(),
         verdict: z.enum(['consistent', 'conflict', 'inconclusive']),
+        propSpans: z.array(z.object({ id: nonEmpty, width: z.number().positive().max(1) }).strict()).optional(),
         hands: z.array(z.object({ actor: nonEmpty, side: z.enum(['left', 'right']), holding: nonEmpty.optional(), state: nonEmpty.optional(),
             height: z.enum(['below_waist', 'waist', 'chest', 'face', 'above_head']).optional() }).strict()).optional(),
     }).strict()).optional(),
@@ -987,7 +988,41 @@ export const scenarioCheckSchema = z.union([
     z.object({ synopses: z.array(z.unknown()), format: z.enum(['shorts-9x16', 'youtube-long-16x9']).optional() }).strict(),
 ]);
 export const productionSchema = z.object({ mode: tuple([...V.PRODUCTION_MODES, 'hook_only', 'stills_only', 'hybrid']).optional(), renderRatioVersion: z.literal(1).optional() }).passthrough();
+const xyz = z.array(z.number().finite()).length(3);
+const focusMarkSchema = z.object({
+    distanceM: z.number().positive(), ids: z.array(nonEmpty).min(1),
+    props: z.record(z.union([xyz, z.object({
+            position: xyz, normal: xyz, readers: z.array(nonEmpty).min(1).describe('Use camera and the IDs of any actors who must read this face.'),
+        }).strict()])).optional(),
+}).strict();
+const cameraMarkSchema = z.object({
+    position: xyz, target: xyz.optional(), rotationQuaternion: z.array(z.number().finite()).length(4).optional(),
+    lensMm: z.number().positive(), at: z.number().min(0).max(1).optional(), guideFrame: z.number().int().positive().optional(),
+    width: z.number().positive().optional(), height: z.number().positive().optional(), rollDeg: z.number().optional(),
+}).passthrough().refine(c => !!c.target || !!c.rotationQuaternion, 'Supply the lens target or its rotation quaternion');
+const verticalMark = z.enum(['up', 'level', 'down']);
+const personMarkSchema = z.object({
+    position: xyz, height: z.number().positive(), seat: nonEmpty.optional(), headRadiusM: z.number().positive().optional(),
+    target: nonEmpty.nullable().optional(), vertical: verticalMark.optional(), exited: z.boolean().optional(),
+}).passthrough();
+export const spatialContinuitySchema = z.object({
+    version: z.literal(1), places: z.record(z.object({
+        actors: z.record(personMarkSchema), landmarks: z.record(xyz).optional(), landmarkRadiiM: z.record(z.number().positive()).optional(),
+        changes: z.record(z.array(personMarkSchema.partial().extend({
+            actor: nonEmpty, phase: z.enum(['start', 'middle', 'end']), kind: z.enum(['enter', 'exit', 'move', 'look']), reason: nonEmpty,
+        }))).optional(),
+        cameras: z.record(z.union([cameraMarkSchema, z.array(cameraMarkSchema).min(3)])).optional(),
+        focusMarks: z.record(z.record(focusMarkSchema)).optional(),
+    }).strict()),
+}).strict();
 const globalsSchema = z.record(z.string().regex(/^[A-Z][A-Z0-9_]*$/, 'a window.* global is UPPER_CASE'), z.unknown()).superRefine((value, ctx) => {
+    const registry = value.SB_DOC?.spatialContinuity;
+    if (registry !== undefined) {
+        const result = spatialContinuitySchema.safeParse(registry);
+        if (!result.success)
+            for (const issue of result.error.issues)
+                ctx.addIssue({ ...issue, path: ['SB_DOC', 'spatialContinuity', ...issue.path] });
+    }
     if (value.PRODUCTION === undefined)
         return;
     const parsed = productionSchema.safeParse(value.PRODUCTION);
@@ -4712,8 +4747,8 @@ export function shotImageRequest(args) {
     if (unshot.length)
         throw new Error(`action_shot_missing: scene ${owner.no} has no shot for ${unshot.join(', ')}. Add them with story_shot completeScene before drawing its pictures.`);
     locationContract().requireStoryboardPreviz(win, dirname(scenesPath(args.path)), card.scene);
-    if (args.guideFrame && (args.role || args.frame === 'end' || args.editExisting || args.reframe || args.sourceCrop || args.faceCharacter || args.fixProportion || args.proportionCharacters || args.preserve))
-        throw new Error('shot_image_guide_scope: select a guideFrame by itself to compose a version from the current references');
+    if (args.guideFrame && (args.role || args.frame === 'end' || args.reframe || args.sourceCrop || args.faceCharacter || args.fixProportion || args.proportionCharacters || args.preserve && !args.editExisting))
+        throw new Error('shot_image_guide_scope: select the guide by number. Use editExisting and a prompt for a local correction.');
     requireDirection(win, [card]);
     const guide = args.guideFrame ? card.visual?.guideFrames?.[args.guideFrame - 1] : undefined;
     if (args.guideFrame && !guide)
@@ -4898,7 +4933,7 @@ function buildShotImageRequest(args, win) {
     if (args.editExisting) {
         if (args.location || args.props)
             throw new Error('image_edit_scope: update location and prop metadata before editing; omit location and props here');
-        const source = frames[args.frame];
+        const source = mark ? mark.path ?? (isOpening(mark) ? frames.start : undefined) : frames[args.frame];
         if (!source)
             throw new Error(`image_edit_source_missing: ${args.id} has no saved ${args.frame} image`);
         let input = resolve(boardDir, source);
@@ -4931,7 +4966,8 @@ function buildShotImageRequest(args, win) {
         const staleBeat = args.role && beatImageStatus(shot, owner, args.role, source) === 'stale';
         const opening = pictureOpening(shot, owner);
         const face = args.faceCharacter ? registeredFace(boardDir, args.faceCharacter) : undefined;
-        const guide = stagedPreview(shot)?.[args.frame];
+        const preview = stagedPreview(shot);
+        const guide = preview && stagedGuide(preview, stagedPictureKey(shot, args.frame, args.guideFrame));
         const warnings = [];
         const assets = propRefs(win, visibleProps, args.id, args.frame, warnings).refs;
         const sourceLabel = guide ? 'Image 2' : 'Image 1';

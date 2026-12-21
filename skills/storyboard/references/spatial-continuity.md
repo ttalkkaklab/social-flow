@@ -8,6 +8,8 @@
 - [Portable camera plans and evidence](#portable-camera-plans-and-evidence)
 - [Measure before drawing](#measure-before-drawing)
 - [Check the edges and the join](#check-the-edges-and-the-join)
+- [Check a focus change and an eyeline](#check-a-focus-change-and-an-eyeline)
+- [Resolve a hidden mark and a repeated view](#resolve-a-hidden-mark-and-a-repeated-view)
 
 ## Establish the room
 
@@ -140,8 +142,8 @@ The Blender sample at the exact frame takes precedence when available.
 
 Read `metrics.axes` as the signed side of a world line between two actors. A reply keeps
 the same side. A sign flip calls for a visible bridge and a documented `shot.lineCrossing`.
-Measure a reverse from that original line, with the lens looking perpendicular at zero
-azimuth. Overhead has no reliable face azimuth. Compare the actor's body turn with the
+Measure a reverse from that original line, with the lens perpendicular to it at 90 degrees.
+Use 0 and 180 degrees for views along the line from opposite ends. Overhead has no reliable face azimuth. Compare the actor's body turn with the
 eyes separately. Positive `downDeg` is pitch down from the horizontal. Aim at the actual
 contact height. Framing a low object does not itself make a high angle on a face.
 Use head-to-root `bodySpan` as an estimate for standing subjects, then inspect the crop.
@@ -186,3 +188,80 @@ Submit both adjacent shots' picture reads together. In each observed hand row, g
 If a prop changes height, follow the lift across the cut and inspect both ends of the move.
 `stillContinuity` concerns supplied picture anchors only. `continuityDecision` still
 requires the action and ending samples. Never fill those from a single held image.
+
+## Check a focus change and an eyeline
+
+Keep `shot.depth.focus` readable. Give the corresponding stable `shot.depth.focusId`
+for a shallow setup. Where a prop must also be sharp, register its measured world
+position. For a rack, put both settings under the same shot in the place map.
+
+```json
+{"focusMarks":{"s0004":{
+  "start":{"distanceM":1.3,"ids":["pass"],"props":{"pass":[-0.1,-0.7,1.2]}},
+  "end":{"distanceM":2,"ids":["guest"]}
+}}}
+```
+
+Specify the camera f-stop. Include every subject meant to be sharp in each list.
+A guide-specific key such as `guide-2` takes precedence over its phase. A missing
+phase inherits the opening mark. Add `middle` to measure an intermediate hold.
+Compare `metrics.focusTargets` with `metrics.focusRange` at each stop. Name the
+audible or visible cue and the hold before the shift. Match the arrival to its own
+image. Recheck the move in the take. A diagram cannot certify that focus arrived on time.
+
+`shot.eyeline` names the defining look of the shot. The carried target stays in force
+until a timed `look` changes it. If that change introduces the defining target, the
+tool checks the eyeline there. Otherwise it checks the opening. A `target:null` with
+`vertical:"down"` can mark a glance at the hands. Write `shot_dialogue.shots[].lines[].to` once. The server stores it on the matching
+`performance` dialogue turn, linked by group. Check `dialogueTurns` on the camera packet.
+Keep the addressee unchanged until
+the speaker actually addresses someone else. Reserve `self`, `audience` and
+`unidentified` for self-address, direct address and a deliberately undisclosed
+listener. None is a substitute for a named off-screen partner.
+
+A simple XYZ prop mark measures focus distance only. For lettering, replace its
+coordinate array with an oriented surface. Here the printed side must face the lens.
+
+```json
+{"position":[0,-0.7,1.2],"normal":[0,-1,0],"readers":["camera"]}
+```
+
+Point the normal out of the printed side in Blender coordinates. Add every actor who
+must actually read it to `readers`. A dot product of 0.25 or less flags a grazing or
+hidden face. It does not certify contrast or print size. When the holder also has to
+read, angle it toward both sightlines or give the holder and audience separate views.
+Inspect the knuckles, wrist and print through the turn. Compare the prop centre
+in `observations[].frames[].points` for each oriented mark. An edge-on insert needs
+a separate focus mark and an account of the edge. A change of label or graphic with
+no physical turn or replacement is a conflict. Recheck light, grain and background
+separation after stopping down. A calculated range cannot authenticate a rendered f-stop.
+
+## Resolve a hidden mark and a repeated view
+
+For a portable camera without Blender samples, measure the radius of a head proxy in
+metres and set `headRadiusM` on that actor before drawing. A straight ray to a point
+landmark can hit this sphere at the head mark. Check `blockedBy` against the actual
+Blender silhouette. A measured Blender ray takes precedence. Give a wide object several
+marks so a hidden centre does not erase it. A proxy never hides a cast member.
+
+For an over-the-shoulder frame set `visual.camera.view.mode` to `ots` and name the
+`viewerId` and `subjectId`. Plan the near silhouette from the blocking render. Say
+whether the crop cuts through hair, cheek, shoulder or back. When the near actor faces
+away, report their visible portion as `partial:true` and leave their unseen eyes out.
+The visible subject still needs a look. Never request a visible gaze from a back view.
+
+Measure a rigid, square-on prop on the uncropped original. Divide its width by the full
+image width. For example, record `"propSpans":[{"id":"pass","width":0.09}]` in the
+corresponding `pictureReads` item. Omit a foreshortened or clipped view. Include the
+earlier reads when selecting one shot. A return to the same camera more than 15 percent
+away from the first measurement raises `prop_scale_change` even after a cutaway.
+Check the measured distance to the lens and the object's orientation before redrawing.
+The comparison signals a review, not a physical measurement. A missing measurement
+does not certify scale.
+
+A cut to a face does not erase an earlier handoff. Supply reads in the same
+request for the full exchange. Inspect `gripSources` to find the last observed
+holder of each item in that place. A shared hold can bridge two owners. A close
+insert can establish the grip while leaving absolute height unknown. Compare
+it with a wider contact view before asserting a match. For a hold on the same
+axis, a third witness and a shared glance down need no new camera bank.

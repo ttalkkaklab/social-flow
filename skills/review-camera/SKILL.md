@@ -92,9 +92,11 @@ reveal. Compare image direction with the visible plane. Mark timing unverified o
 
 Judge pitch against the action, including the hand plane. A high position looks down and keeps
 depth visible. Overhead looks vertically down. At eye level avoid an angle that hides the contact.
-Read `optics` as the intended lens, aperture and focus distance. Match the lens to the Blender
+Read `shot_icons.shots[].optics` as the intended lens, aperture and focus distance.
+Check each planned focus mark and prop face against the named readers. If the aperture
+changes, recheck exposure and the visible blur before accepting the plan. Match the lens to the Blender
 sensor and camera. Check the observed blur and subject separation independently. A 50 mm lens
-does not prove shallow focus. Measure azimuth from the original shared frame. Looking over a
+does not prove shallow focus. Measure azimuth on the original line. The perpendicular master is 90 degrees. Looking over a
 partner on screen right from that side gives a value between 0 and 90 degrees. Compare the
 actual sightline and background before accepting the label.
 

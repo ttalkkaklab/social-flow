@@ -2960,6 +2960,10 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.deepEqual(current,expected);
     assert.equal(status().validatedRevisions.storyboard,reviewed);
     await assert.rejects(ROUTES.shot_image(duplicate.complete),/request_stale/);
+    const retouch=shotImageRequest({path:dir,id,frame:'start',guideFrame:2,editExisting:true,
+      prompt:'Restore the brass finish.',preserve:'Keep the hand position.'});
+    assert.ok(retouch.inputs.includes(join(dir,current.visual.guideFrames[1].path)));
+    assert.ok(!retouch.inputs.includes(join(dir,current.visual.guideFrames[2].path)));
     const edited = await capture(2);
     writeFileSync(join(dir,'images',edited.requestId+'.png'),png);
     const file = join(dir,expected.visual.guideFrames[1].path);
@@ -3632,6 +3636,15 @@ describe('images and the video prompt follow the icon attributes', () => {
     arrival.hands[0].actor='guest';
     arrival.hands[0].side='right';
     assert.deepEqual(joinRead(),['prop_height_change slip waist chest']);
+    arrival.verdict='conflict';
+    assert.deepEqual(joinRead(),['prop_height_change slip waist chest']);
+    arrival.verdict='consistent';
+    reads[0].hands=landing.hands;
+    delete landing.hands;
+    assert.deepEqual(joinRead(),['prop_height_change slip waist chest']);
+    const carry=checkComposition({...args,pictureReads:[...reads,arrival]}).shots[0].gripSources;
+    assert.equal(carry[0].slot,reads[0].slot);
+    assert.equal(carry[0].from,a.id);
     assert.equal(audit().pictureReview,'consistent');
     assert.notEqual(audit().continuityDecision,'consistent');
     reads[0].verdict='conflict';
@@ -3647,6 +3660,30 @@ describe('images and the video prompt follow the icon attributes', () => {
     a.visual.guideFrames[1].path='absent.png';
     writeFileSync(file,serializeBoard(win));
     assert.equal(checkComposition(args).shots[0].review,'unverified');
+  });
+  it('checks prop width on returning to the same measured camera and rejects stale measurements',()=>{
+    const {dir}=pictureBoard();
+    icons(dir);
+    const {file,win}=readBoard(dir);
+    const [a,b]=win.SCENES;
+    const cam={position:[0,-3,1.5],target:[0,0,1.5],lensMm:50};
+    for (const shot of [a,b]) {
+      shot.locationId='room';
+      shot.visual.locationId='room';
+      shot.referenceImage=shot.id+'.png';
+      writeFileSync(join(dir,shot.referenceImage),png);
+    }
+    win.SB_DOC.spatialContinuity={version:1,places:{room:{
+      actors:{mina:{height:1.65,position:[0,0,0]}},cameras:{[a.id]:cam,[b.id]:cam}}}};
+    writeFileSync(file,serializeBoard(win));
+    const pictureReads=checkComposition({path:dir}).shots.map((s,i)=>({
+      shotId:s.id,slot:s.pictureChecks[0].slot,basis:s.basis,sha256:s.pictureChecks[0].sha256,
+      reviewer:'reader',verdict:'consistent',observation:'The envelope spans both marks.',
+      propSpans:[{id:'envelope',width:i ? .18 : .1}]}));
+    const joins=()=>checkComposition({path:dir,shotId:b.id,pictureReads}).shots[0].joinChecks;
+    assert.match(joins().join(),/prop_scale_change envelope/);
+    pictureReads[0].basis='0'.repeat(64);
+    assert.deepEqual(joins(),[]);
   });
   it('distinguishes reciprocal shoulders from a closer same-side view and binds both ends of the cut', () => {
     const {dir} = pictureBoard();
@@ -4790,4 +4827,12 @@ it('a v2 intent revision needs visual direction or a renewed reason for a comple
     assert.deepEqual(saveIntents(next,after),[]);
     assert.equal(readyIntent(after.SCENES[0]),ready);
   }
+});
+
+it('validates shared room marks at the storyboard_apply boundary without restricting other globals',()=>{
+  const hall={actors:{guest:{position:[0,1,0],height:1.7}},cameras:{s0001:{lensMm:35,position:[0,-1,2],target:[0,0,1]}}};
+  const data={path:'x',globals:{SB_DOC:{characters:[],spatialContinuity:{version:1,places:{hall}}},THEME:{}}};
+  assert.deepEqual(storyboardApplySchema.parse(data).globals,data.globals);
+  hall.actors.guest.position.pop();
+  assert.equal(storyboardApplySchema.safeParse(data).success,false);
 });

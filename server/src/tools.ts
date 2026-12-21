@@ -30,7 +30,7 @@ import { characterFieldsProperty } from './character-manage.js';
 import { CHANNEL_SLUG_RE } from './config.js';
 import { landingSchema, momentsSchema, boundaryBeforeSchema } from './shot-composition.js';
 import { actionGuidesSchema } from './msr-opening.js';
-import { storyMusicSchema, guideFramesSchema, openingSoundSchema, pictureBeatsSchema, titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, audienceEndForSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, sceneSchema, scenePatchSchema, sceneExitSchema, partEntrySchema, audienceEffectsSchema, sfxEntriesSchema, techniqueContract, cameraContract, motionThemeContract, motionGraphicTypes, stillCameraEffectList, shotViewContract, contract as storyboardContract } from './storyboard.js';
+import { spatialContinuitySchema, storyMusicSchema, guideFramesSchema, openingSoundSchema, pictureBeatsSchema, titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, audienceEndForSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, sceneSchema, scenePatchSchema, sceneExitSchema, partEntrySchema, audienceEffectsSchema, sfxEntriesSchema, techniqueContract, cameraContract, motionThemeContract, motionGraphicTypes, stillCameraEffectList, shotViewContract, contract as storyboardContract } from './storyboard.js';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { MUSIC_GENERATION_MODES, MUSIC_SCALES } from './music-client.js';
 import { storyCatharsisSchema, storyEmotionSchema, storyIntensitySchema } from './story-devices.js';
@@ -5231,7 +5231,7 @@ Do NOT inspect here. Use storyboard_read. still_camera and generated_video requi
       type: 'object', additionalProperties: false,
       properties: {
         momentId: {type:'string',description:'Choose the picture of an acting moment on a shot-video v2 board.'},
-        guideFrame: {type:'integer', minimum:1, description:'One-based index in visual.guideFrames. Compose this row from its English picture or an explicit English prompt and adopt the versioned file into this row’s path. Include the same index on completion. Omit frame, role and editExisting.'},
+        guideFrame: {type:'integer', minimum:1, description:'One-based index in visual.guideFrames. Compose this row from its English picture or an explicit English prompt and adopt the versioned file into this row’s path. Include the same index on completion. Omit frame and role. To correct only this saved row, include editExisting and an English change prompt.'},
         path: { type: 'string', description: 'The storyboard directory or its scenes.js, e.g. data/channel/episodes/topic/storyboard' },
         id: { type: 'string', pattern: '^s\\d{4,}$', description: 'Stable shot id, e.g. s0001' },
         frame: { type: 'string', enum: ['start', 'end'], default: 'start', description: 'start: the first image · end: the last image of a first_last shot. On a shot-video board a generated shot has no end image (shot_video_owner): compose a later composition of the same shot as one of its guide frames with guideFrame.' },
@@ -5359,7 +5359,11 @@ Returns: the file written or not, counts, and findings (! violation · warning).
         removeShotIds: { type: 'array', items: { type: 'string', pattern: '^s\\d{4,}$', description: 'A stable shot id' }, description: 'Shot ids to drop (resolved before inserts). Not with the position fields in the same patch' },
         removeScenes: { type: 'array', items: { type: 'number', description: 'Scene number' }, description: 'Scene numbers to drop from STRUCTURE.scenes and from every sequence' },
         removeSequences: { type: 'array', items: { type: 'string', description: 'Sequence id' }, description: 'Sequence ids to drop' },
-        globals: { type: 'object', description: 'Other window.* blocks to set — FORMAT, THEME (motionGraphicTheme: {id: auto or theme id, context?, reason?} sets the common motion theme; explicit shot ids or contexts override it), COMPREHENSION, STORY, PRODUCTION, MUSIC, SFX, VOICE, MOTION_POLICY. CLICHES belongs to story_cliche and cannot be changed here (cliche_record); PRODUCTION.clicheUse keeps the value the board has (cliche_choice_kept), and a PRODUCTION patch that changes whether clichés apply by default is reported (cliche_mode_changed). MUSIC.$mix is optional sound-design metadata; SFX keeps logical asset ids only. PRODUCTION.mode: full_video, video_80, video_50, video_30, video_lt10, no_video (hook_only/stills_only/hybrid are legacy). New selections write renderRatioVersion:1.' },
+        globals: { type: 'object', properties:{
+          SB_DOC:{type:'object',additionalProperties:true,properties:{
+            spatialContinuity:zodToJsonSchema(spatialContinuitySchema,{$refStrategy:'none'}),
+          }},
+        },additionalProperties:true,description: 'Other window.* blocks to set — FORMAT, THEME (motionGraphicTheme: {id: auto or theme id, context?, reason?} sets the common motion theme; explicit shot ids or contexts override it), COMPREHENSION, STORY, PRODUCTION, MUSIC, SFX, VOICE, MOTION_POLICY. CLICHES belongs to story_cliche and cannot be changed here (cliche_record); PRODUCTION.clicheUse keeps the value the board has (cliche_choice_kept), and a PRODUCTION patch that changes whether clichés apply by default is reported (cliche_mode_changed). MUSIC.$mix is optional sound-design metadata; SFX keeps logical asset ids only. PRODUCTION.mode: full_video, video_80, video_50, video_30, video_lt10, no_video (hook_only/stills_only/hybrid are legacy). New selections write renderRatioVersion:1.' },
         expectedSha256: { type: 'string', pattern: '^[a-f0-9]{64}$', description: 'Current scenes.js hash from storyboard_read; required when editing propSheet on an existing board.' },
         assetSearch: {type:'object', description:'Standalone with expectedSha256. Only when all search tools including host are unavailable, ask once and record the explicit reply for subsequent props, outfits and backgrounds on this board. Never infer consent from too few results. Restore to require search again.', additionalProperties:false, required:['action'], properties:{
           action:{type:'string',enum:['skip','restore']}, hostSearchUnavailable:{type:'boolean'}, confirmWithoutSearch:{type:'boolean'}, reason:{type:'string'}, userReply:{type:'string'}
@@ -5398,6 +5402,9 @@ Returns: the file written or not, counts, and findings (! violation · warning).
         type:'object',additionalProperties:false,required:['shotId','slot','basis','sha256','reviewer','observation','verdict'],properties:{
           shotId:{type:'string'},slot:{type:'string'},basis:{type:'string',pattern:'^[a-f0-9]{64}$'},sha256:{type:'string',pattern:'^[a-f0-9]{64}$'},
           reviewer:{type:'string'},observation:{type:'string',minLength:12},momentId:{type:'string'},verdict:{type:'string',enum:['consistent','conflict','inconclusive']},
+          propSpans:{type:'array',description:'Full width divided by original frame width for comparable props facing camera. Omit clipped or foreshortened edges.',items:{
+            type:'object',additionalProperties:false,required:['id','width'],properties:{id:{type:'string'},width:{type:'number',exclusiveMinimum:0,maximum:1}},
+          }},
           hands:{type:'array',items:{type:'object',additionalProperties:false,required:['actor','side'],properties:{
             actor:{type:'string'},side:{type:'string',enum:['left','right']},holding:{type:'string'},state:{type:'string'},
             height:{type:'string',enum:['below_waist','waist','chest','face','above_head']},

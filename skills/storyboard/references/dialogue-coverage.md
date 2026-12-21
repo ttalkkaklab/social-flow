@@ -1,5 +1,12 @@
 # Dialogue coverage for generated shots
 
+Write the listener in `shot_dialogue.shots[].lines[].to`. The matching `performance`
+turn stores the listener. Read the saved turn by its dialogue group before changing
+any eyeline. Use an actual cast ID for a partner heard off screen. Reserve `self` for
+self-address, `audience` for direct address and `unidentified` for a hidden listener.
+A speaker can look away while still addressing the same partner. Stage the reason.
+
+
 ## Contents
 
 - [Speakers and cuts](#speakers-and-cuts)

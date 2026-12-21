@@ -50183,7 +50183,7 @@ function cameraPredicates(prose2) {
   const imperative = /^(?:(?:then|do not|never|slowly|steadily|quickly|gently) )*(?:static frame|locked[- ]off (?:frame|shot)|lock off|hold (?:the |a )?(?:static |fixed |locked )frame|pan|dolly|push in|push past|pull back|crane|tilt|zoom|truck|orbit|arc|circle|track|follow|whip[- ]pan|crash[- ]zoom|glide|move (?:closer|back|forward|alongside|laterally|sideways)|retreat|rise|descend|dive|fly|ride|slide)\b/i;
   const predicates = [];
   for (const sentence2 of prose2.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, " ").split(/[.!?;\n]+/)) {
-    const start = sentence2.trim().replace(/^\[Shot \d+\]\s*/i, "");
+    const start = sentence2.trim().replace(/^\[Shot \d+\]\s*/i, "").replace(/^move the camera (?:straight )?back(?:wards?)?\b(?: along (?:its|the) track)?/i, "Dolly out").replace(/^move the camera (?:straight )?forwards?\b(?: along (?:its|the) track)?/i, "Dolly in");
     if (/^follow (?:the |these )?(?:subsequent |ordered |visible |following )*(?:states|guides|references|instructions|pictures)\b|^follow the changes? in order\b/i.test(start)) continue;
     if (/^follow (?:directly )?from the (?:previous|preceding) (?:clause|line|sentence)\b/i.test(start) && !/\bcamera\b/i.test(start)) continue;
     const subject2 = /\b(?:(?:static|locked(?:[- ]off)?|fixed|handheld|body-mounted) )?camera\b|\bshot (?=tracking|panning|tilting|following|moving|zooming)/i.exec(start);
@@ -60427,6 +60427,7 @@ var compositionCheckSchema = external_exports.object({
     observation: external_exports.string().trim().min(12),
     momentId: nonEmpty2.optional(),
     verdict: external_exports.enum(["consistent", "conflict", "inconclusive"]),
+    propSpans: external_exports.array(external_exports.object({ id: nonEmpty2, width: external_exports.number().positive().max(1) }).strict()).optional(),
     hands: external_exports.array(external_exports.object({
       actor: nonEmpty2,
       side: external_exports.enum(["left", "right"]),
@@ -60480,7 +60481,60 @@ var scenarioCheckSchema = external_exports.union([
   external_exports.object({ synopses: external_exports.array(external_exports.unknown()), format: external_exports.enum(["shorts-9x16", "youtube-long-16x9"]).optional() }).strict()
 ]);
 var productionSchema = external_exports.object({ mode: tuple([...V.PRODUCTION_MODES, "hook_only", "stills_only", "hybrid"]).optional(), renderRatioVersion: external_exports.literal(1).optional() }).passthrough();
+var xyz = external_exports.array(external_exports.number().finite()).length(3);
+var focusMarkSchema = external_exports.object({
+  distanceM: external_exports.number().positive(),
+  ids: external_exports.array(nonEmpty2).min(1),
+  props: external_exports.record(external_exports.union([xyz, external_exports.object({
+    position: xyz,
+    normal: xyz,
+    readers: external_exports.array(nonEmpty2).min(1).describe("Use camera and the IDs of any actors who must read this face.")
+  }).strict()])).optional()
+}).strict();
+var cameraMarkSchema = external_exports.object({
+  position: xyz,
+  target: xyz.optional(),
+  rotationQuaternion: external_exports.array(external_exports.number().finite()).length(4).optional(),
+  lensMm: external_exports.number().positive(),
+  at: external_exports.number().min(0).max(1).optional(),
+  guideFrame: external_exports.number().int().positive().optional(),
+  width: external_exports.number().positive().optional(),
+  height: external_exports.number().positive().optional(),
+  rollDeg: external_exports.number().optional()
+}).passthrough().refine((c) => !!c.target || !!c.rotationQuaternion, "Supply the lens target or its rotation quaternion");
+var verticalMark = external_exports.enum(["up", "level", "down"]);
+var personMarkSchema = external_exports.object({
+  position: xyz,
+  height: external_exports.number().positive(),
+  seat: nonEmpty2.optional(),
+  headRadiusM: external_exports.number().positive().optional(),
+  target: nonEmpty2.nullable().optional(),
+  vertical: verticalMark.optional(),
+  exited: external_exports.boolean().optional()
+}).passthrough();
+var spatialContinuitySchema = external_exports.object({
+  version: external_exports.literal(1),
+  places: external_exports.record(external_exports.object({
+    actors: external_exports.record(personMarkSchema),
+    landmarks: external_exports.record(xyz).optional(),
+    landmarkRadiiM: external_exports.record(external_exports.number().positive()).optional(),
+    changes: external_exports.record(external_exports.array(personMarkSchema.partial().extend({
+      actor: nonEmpty2,
+      phase: external_exports.enum(["start", "middle", "end"]),
+      kind: external_exports.enum(["enter", "exit", "move", "look"]),
+      reason: nonEmpty2
+    }))).optional(),
+    cameras: external_exports.record(external_exports.union([cameraMarkSchema, external_exports.array(cameraMarkSchema).min(3)])).optional(),
+    focusMarks: external_exports.record(external_exports.record(focusMarkSchema)).optional()
+  }).strict())
+}).strict();
 var globalsSchema = external_exports.record(external_exports.string().regex(/^[A-Z][A-Z0-9_]*$/, "a window.* global is UPPER_CASE"), external_exports.unknown()).superRefine((value, ctx) => {
+  const registry = value.SB_DOC?.spatialContinuity;
+  if (registry !== void 0) {
+    const result = spatialContinuitySchema.safeParse(registry);
+    if (!result.success) for (const issue of result.error.issues)
+      ctx.addIssue({ ...issue, path: ["SB_DOC", "spatialContinuity", ...issue.path] });
+  }
   if (value.PRODUCTION === void 0) return;
   const parsed = productionSchema.safeParse(value.PRODUCTION);
   if (!parsed.success) for (const issue of parsed.error.issues) ctx.addIssue({ ...issue, path: ["PRODUCTION", ...issue.path] });

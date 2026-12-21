@@ -58,9 +58,71 @@ function inspectPictures(shot, basis, reads) {
       if (read.verdict!=='consistent') findings.push('picture_'+read.verdict);
     }
     checks.push({slot,sha256:hash,momentIds:guide.momentIds,hands:guide.visibleHands,findings,
-      ...(read ? {reviewer:read.reviewer,observation:read.observation,observedHands:read.hands} : {})});
+      ...(read ? {reviewer:read.reviewer,observation:read.observation,observedHands:read.hands,propSpans:read.propSpans} : {})});
   }
   return checks;
+}
+
+// Compare returns to the same camera, even through intervening inserts.
+// A change in span calls for a check of prop depth and orientation before
+// blaming a resized prop. Never compare unrelated lenses or stale reads.
+function propScale(history,shot,checks) {
+  const findings=new Set();
+  for (const check of checks) {
+    if (!currentRead(check) || !check.propSpans?.length) continue;
+    const index=Number(check.slot.split('-')[1]);
+    const phase=check.slot==='end' || shot.guides[index-1]?.landing ? 'end' : 'start';
+    if (index>1 && phase!=='end') continue;
+    const camera=shot.spatial?.frames.find(f=>f.phase===phase)?.camera;
+    if (!camera?.position || !camera.lensMm || !(camera.target || camera.rotationQuaternion)) continue;
+    for (const span of check.propSpans) {
+      const key=JSON.stringify([shot.spatial.place,camera.position,camera.rotationQuaternion ?? camera.target,
+        camera.rollDeg ?? 0,camera.lensMm,camera.width,camera.height,span.id]);
+      const prior=history.get(key);
+      if (!prior) history.set(key,{width:span.width,id:shot.id});
+      else if (Math.max(prior.width,span.width)>1.15*Math.min(prior.width,span.width))
+        findings.add('prop_scale_change '+span.id+' '+prior.id+' '+prior.width+' '+span.width);
+    }
+  }
+  return [...findings];
+}
+
+// An unrelated acting or staging conflict does not invalidate observed
+// hands. A stale file or an observation of a different instant does.
+function currentRead(check) {
+  return check && !check.findings.some(f=>['picture_unverified','picture_read_stale','picture_wrong_instant'].includes(f));
+}
+
+// A cut to a face or another room leaves the last observed hold intact.
+// Compare the first sighting after the cut, then carry the final visible
+// state of each prop. A shared grip can establish a change of owner.
+function compareGrips(grips,id,checks,findings) {
+  const sources=[];
+  if (!grips) return sources;
+  for (const picture of checks) {
+    if (!currentRead(picture)) continue;
+    const held=(picture.observedHands || []).filter(h=>h.holding && h.holding!=='empty');
+    for (const prop of new Set(held.map(h=>h.holding))) {
+      const hands=held.filter(h=>h.holding===prop);
+      const prior=grips.get(prop);
+      grips.set(prop,{hands,id,slot:picture.slot});
+      if (!prior || prior.id===id) continue;
+      sources.push({prop,from:prior.id,slot:prior.slot,to:picture.slot});
+      let shared=false;
+      for (const hand of hands) {
+        const old=prior.hands.find(h=>h.actor===hand.actor && h.side===hand.side);
+        if (!old) continue;
+        shared=true;
+        if (old.state && hand.state && old.state!==hand.state)
+          findings.push('prop_state_change '+prop+' '+old.state+' '+hand.state);
+        if (!!old.height!==!!hand.height) findings.push('prop_height_unknown '+prop);
+        if (old.height && hand.height && old.height!==hand.height)
+          findings.push('prop_height_change '+prop+' '+old.height+' '+hand.height);
+      }
+      if (!shared) findings.push('prop_transfer_unseen '+prop);
+    }
+  }
+  return sources;
 }
 
 function prepare(win, dir, options = {}) {
@@ -138,9 +200,17 @@ function prepare(win, dir, options = {}) {
   if (withId && snapshots.filter(s => s.id === options.shotId).length !== 1)
     throw new Error('composition_shot_unknown: select a unique shot in playback');
   const shots = [];
+  const history = new Map(), grips=new Map();
   for (const [index, shot] of snapshots.entries()) {
-    if (!selected(shot)) continue;
     const previous = snapshots[index - 1];
+    const basis = hash([shot, previous || null]);
+    const pictureChecks = inspectPictures(shot,basis,options.pictureReads);
+    const joinChecks = propScale(history,shot,pictureChecks);
+    const place=shot.spatial?.place || shot.location;
+    if (win.SCENES[shot.no-1]?.shot?.location?.continuityBreak) grips.delete(place);
+    if (place && !grips.has(place)) grips.set(place,new Map());
+    const gripSources=compareGrips(grips.get(place),shot.id,pictureChecks,joinChecks);
+    if (!selected(shot)) continue;
     const samePlace = !!shot.location && previous?.location === shot.location;
     const reverse = samePlace && reciprocal(previous.direction.view, shot.direction.view);
     const findings = [];
@@ -164,10 +234,8 @@ function prepare(win, dir, options = {}) {
     const incoming = previous ? {id: previous.id, no: previous.no, location: previous.location,
       image: previous.image, end: previous.end, guides:previous.guides, eyeline:previous.direction.eyeline, card: previous.card, view: previous.direction.view,
       closing: previous.direction.closing, samePlace, reverse} : null;
-    const basis = hash([shot, previous || null]);
     const prior = options.reviewed?.find(row => row.shotId === shot.id);
     const observation = options.observations?.find(o=>o.shotId===shot.id);
-    const pictureChecks = inspectPictures(shot,basis,options.pictureReads);
     const unmapped = !shot.spatial && !shot.card && (shot.direction.cast?.length>1 || previous?.spatial && !shot.location);
     const result = unmapped ? ['spatial_unmapped'] : observation && observation.basis!==basis ? ['spatial_observation_stale'] :
       spatial.compare(shot.spatial,observation?.frames);
@@ -184,28 +252,14 @@ function prepare(win, dir, options = {}) {
       frame.phase==='end' && shot.guides.some(g=>g.landing) || frame.guideFrame || frame.matchedGuide);
     const stillFindings = anchored?.length && observation?.basis===basis
       ? spatial.compare({...shot.spatial,frames:anchored},observation.frames) : [];
-    const stillContinuity = decision.pictureReview==='conflict' || decision.spatialReview==='conflict'
-      ? 'conflict' : decision.pictureReview==='consistent' && anchored?.length &&
-        observation?.basis===basis && !stillFindings.length ? 'consistent' : 'unverified';
-    const priorReads = previous && samePlace ? inspectPictures(previous,hash([previous,snapshots[index-2] || null]),options.pictureReads) : [];
-    const last = priorReads.at(-1), first=pictureChecks[0];
-    const joinChecks = [];
-    if (last && !last.findings.length && !first?.findings.length) {
-      for (const hand of first?.observedHands || []) {
-        if (!hand.holding || hand.holding==='empty') continue;
-        const owners = last.observedHands?.filter(h=>h.holding===hand.holding) ?? [];
-        const old = owners.find(h=>h.actor===hand.actor && h.side===hand.side);
-        const shared = first.observedHands.some(h=>owners.some(o=>o.actor===h.actor && o.side===h.side && o.holding===h.holding));
-        if (owners.length && !old && !shared) joinChecks.push('prop_transfer_unseen '+hand.holding);
-        if (old?.height && hand.height && old.height!==hand.height)
-          joinChecks.push('prop_height_change '+hand.holding+' '+old.height+' '+hand.height);
-      }
-    }
     const continuityDecision = decision.pictureReview==='conflict' || decision.spatialReview==='conflict' ||
       findings.some(f=>['different_production_opening','reverse_same_background_panel'].includes(f))
       ? 'conflict' : !joinChecks.length && decision.pictureReview==='consistent' && decision.spatialReview==='consistent'
         ? 'consistent' : 'unverified';
-    shots.push({...shot, incoming, reverseFromOpening, findings, basis,pictureChecks,...decision,continuityDecision,stillContinuity,joinChecks,
+    const stillContinuity = continuityDecision==='conflict' ? 'conflict' :
+      !joinChecks.length && decision.pictureReview==='consistent' && anchored?.length &&
+      observation?.basis===basis && !stillFindings.length ? 'consistent' : 'unverified';
+    shots.push({...shot, incoming, reverseFromOpening, findings, basis,pictureChecks,...decision,continuityDecision,stillContinuity,joinChecks,gripSources,
       review: unavailable ? 'unverified' : !prior ? 'not_reviewed' :
         prior.basis === basis ? 'evidence_current' : 'stale'});
   }

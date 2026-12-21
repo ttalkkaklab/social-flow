@@ -106859,6 +106859,7 @@ var require_structure_contract = __commonJS({
           mode: { type: "string", enum: ["shallow", "deep", "none"], description: "shallow = one plane sharp, the rest soft; deep = every named plane sharp at once; none = not applicable" },
           reads: { type: "integer", minimum: 1, description: "How many separate things the viewer must read in this frame at the same time (a face, a document, a person in the doorway)" },
           focus: { type: "string", minLength: 1, description: "shallow: the sharp subject or subjects on the same focal plane" },
+          focusId: { type: "string", minLength: 1, description: "Measured focus subject ID in the shared set. Use focus for the photographic intent." },
           planes: { type: "array", minItems: 2, maxItems: 3, items: { type: "string", minLength: 1 }, description: "deep: what reads on each plane, listed front to back" },
           sound: { type: "string", enum: ["near", "full"], description: "Historical input. Record new listening choices in sound.perspective independently of optical depth" },
           reason: { type: "string", minLength: 1, description: "Optional visual intent. Required for none to explain why optical depth does not apply" }
@@ -138798,7 +138799,7 @@ function cameraPredicates(prose2) {
   const imperative = /^(?:(?:then|do not|never|slowly|steadily|quickly|gently) )*(?:static frame|locked[- ]off (?:frame|shot)|lock off|hold (?:the |a )?(?:static |fixed |locked )frame|pan|dolly|push in|push past|pull back|crane|tilt|zoom|truck|orbit|arc|circle|track|follow|whip[- ]pan|crash[- ]zoom|glide|move (?:closer|back|forward|alongside|laterally|sideways)|retreat|rise|descend|dive|fly|ride|slide)\b/i;
   const predicates = [];
   for (const sentence2 of prose2.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, " ").split(/[.!?;\n]+/)) {
-    const start = sentence2.trim().replace(/^\[Shot \d+\]\s*/i, "");
+    const start = sentence2.trim().replace(/^\[Shot \d+\]\s*/i, "").replace(/^move the camera (?:straight )?back(?:wards?)?\b(?: along (?:its|the) track)?/i, "Dolly out").replace(/^move the camera (?:straight )?forwards?\b(?: along (?:its|the) track)?/i, "Dolly in");
     if (/^follow (?:the |these )?(?:subsequent |ordered |visible |following )*(?:states|guides|references|instructions|pictures)\b|^follow the changes? in order\b/i.test(start)) continue;
     if (/^follow (?:directly )?from the (?:previous|preceding) (?:clause|line|sentence)\b/i.test(start) && !/\bcamera\b/i.test(start)) continue;
     const subject2 = /\b(?:(?:static|locked(?:[- ]off)?|fixed|handheld|body-mounted) )?camera\b|\bshot (?=tracking|panning|tilting|following|moving|zooming)/i.exec(start);
@@ -165947,6 +165948,7 @@ var compositionCheckSchema = external_exports.object({
     observation: external_exports.string().trim().min(12),
     momentId: nonEmpty2.optional(),
     verdict: external_exports.enum(["consistent", "conflict", "inconclusive"]),
+    propSpans: external_exports.array(external_exports.object({ id: nonEmpty2, width: external_exports.number().positive().max(1) }).strict()).optional(),
     hands: external_exports.array(external_exports.object({
       actor: nonEmpty2,
       side: external_exports.enum(["left", "right"]),
@@ -166007,7 +166009,60 @@ var scenarioCheckSchema = external_exports.union([
   external_exports.object({ synopses: external_exports.array(external_exports.unknown()), format: external_exports.enum(["shorts-9x16", "youtube-long-16x9"]).optional() }).strict()
 ]);
 var productionSchema = external_exports.object({ mode: tuple([...V.PRODUCTION_MODES, "hook_only", "stills_only", "hybrid"]).optional(), renderRatioVersion: external_exports.literal(1).optional() }).passthrough();
+var xyz = external_exports.array(external_exports.number().finite()).length(3);
+var focusMarkSchema = external_exports.object({
+  distanceM: external_exports.number().positive(),
+  ids: external_exports.array(nonEmpty2).min(1),
+  props: external_exports.record(external_exports.union([xyz, external_exports.object({
+    position: xyz,
+    normal: xyz,
+    readers: external_exports.array(nonEmpty2).min(1).describe("Use camera and the IDs of any actors who must read this face.")
+  }).strict()])).optional()
+}).strict();
+var cameraMarkSchema = external_exports.object({
+  position: xyz,
+  target: xyz.optional(),
+  rotationQuaternion: external_exports.array(external_exports.number().finite()).length(4).optional(),
+  lensMm: external_exports.number().positive(),
+  at: external_exports.number().min(0).max(1).optional(),
+  guideFrame: external_exports.number().int().positive().optional(),
+  width: external_exports.number().positive().optional(),
+  height: external_exports.number().positive().optional(),
+  rollDeg: external_exports.number().optional()
+}).passthrough().refine((c) => !!c.target || !!c.rotationQuaternion, "Supply the lens target or its rotation quaternion");
+var verticalMark = external_exports.enum(["up", "level", "down"]);
+var personMarkSchema = external_exports.object({
+  position: xyz,
+  height: external_exports.number().positive(),
+  seat: nonEmpty2.optional(),
+  headRadiusM: external_exports.number().positive().optional(),
+  target: nonEmpty2.nullable().optional(),
+  vertical: verticalMark.optional(),
+  exited: external_exports.boolean().optional()
+}).passthrough();
+var spatialContinuitySchema = external_exports.object({
+  version: external_exports.literal(1),
+  places: external_exports.record(external_exports.object({
+    actors: external_exports.record(personMarkSchema),
+    landmarks: external_exports.record(xyz).optional(),
+    landmarkRadiiM: external_exports.record(external_exports.number().positive()).optional(),
+    changes: external_exports.record(external_exports.array(personMarkSchema.partial().extend({
+      actor: nonEmpty2,
+      phase: external_exports.enum(["start", "middle", "end"]),
+      kind: external_exports.enum(["enter", "exit", "move", "look"]),
+      reason: nonEmpty2
+    }))).optional(),
+    cameras: external_exports.record(external_exports.union([cameraMarkSchema, external_exports.array(cameraMarkSchema).min(3)])).optional(),
+    focusMarks: external_exports.record(external_exports.record(focusMarkSchema)).optional()
+  }).strict())
+}).strict();
 var globalsSchema = external_exports.record(external_exports.string().regex(/^[A-Z][A-Z0-9_]*$/, "a window.* global is UPPER_CASE"), external_exports.unknown()).superRefine((value2, ctx) => {
+  const registry2 = value2.SB_DOC?.spatialContinuity;
+  if (registry2 !== void 0) {
+    const result2 = spatialContinuitySchema.safeParse(registry2);
+    if (!result2.success) for (const issue2 of result2.error.issues)
+      ctx.addIssue({ ...issue2, path: ["SB_DOC", "spatialContinuity", ...issue2.path] });
+  }
   if (value2.PRODUCTION === void 0) return;
   const parsed = productionSchema.safeParse(value2.PRODUCTION);
   if (!parsed.success) for (const issue2 of parsed.error.issues) ctx.addIssue({ ...issue2, path: ["PRODUCTION", ...issue2.path] });
@@ -169309,8 +169364,8 @@ function shotImageRequest(args) {
   const unshot = owner ? actionExchanges2().missingShots(owner, cards.filter((member) => member.scene === owner.no)) : [];
   if (unshot.length) throw new Error(`action_shot_missing: scene ${owner.no} has no shot for ${unshot.join(", ")}. Add them with story_shot completeScene before drawing its pictures.`);
   locationContract().requireStoryboardPreviz(win, dirname12(scenesPath(args.path)), card.scene);
-  if (args.guideFrame && (args.role || args.frame === "end" || args.editExisting || args.reframe || args.sourceCrop || args.faceCharacter || args.fixProportion || args.proportionCharacters || args.preserve))
-    throw new Error("shot_image_guide_scope: select a guideFrame by itself to compose a version from the current references");
+  if (args.guideFrame && (args.role || args.frame === "end" || args.reframe || args.sourceCrop || args.faceCharacter || args.fixProportion || args.proportionCharacters || args.preserve && !args.editExisting))
+    throw new Error("shot_image_guide_scope: select the guide by number. Use editExisting and a prompt for a local correction.");
   requireDirection(win, [card]);
   const guide = args.guideFrame ? card.visual?.guideFrames?.[args.guideFrame - 1] : void 0;
   if (args.guideFrame && !guide) throw new Error("shot_image_guide_missing: select a planned guideFrame on this shot");
@@ -169462,7 +169517,7 @@ function buildShotImageRequest(args, win) {
   ].filter(Boolean).join(" ");
   if (args.editExisting) {
     if (args.location || args.props) throw new Error("image_edit_scope: update location and prop metadata before editing; omit location and props here");
-    const source3 = frames2[args.frame];
+    const source3 = mark ? mark.path ?? (isOpening(mark) ? frames2.start : void 0) : frames2[args.frame];
     if (!source3) throw new Error(`image_edit_source_missing: ${args.id} has no saved ${args.frame} image`);
     let input2 = resolve12(boardDir, source3);
     if (!existsSync40(input2)) throw new Error(`image_input_missing: ${input2}`);
@@ -169491,7 +169546,8 @@ function buildShotImageRequest(args, win) {
     const staleBeat = args.role && beatImageStatus(shot2, owner, args.role, source3) === "stale";
     const opening2 = pictureOpening(shot2, owner);
     const face2 = args.faceCharacter ? registeredFace(boardDir, args.faceCharacter) : void 0;
-    const guide2 = stagedPreview(shot2)?.[args.frame];
+    const preview3 = stagedPreview(shot2);
+    const guide2 = preview3 && stagedGuide(preview3, stagedPictureKey(shot2, args.frame, args.guideFrame));
     const warnings2 = [];
     const assets = propRefs(win, visibleProps, args.id, args.frame, warnings2).refs;
     const sourceLabel = guide2 ? "Image 2" : "Image 1";
@@ -179653,15 +179709,15 @@ var GENAI_TOOLS = [
 // src/sheet-previz.ts
 init_zod();
 var id5 = external_exports.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,54}$/);
-var xyz = external_exports.array(external_exports.number().finite()).length(3);
+var xyz2 = external_exports.array(external_exports.number().finite()).length(3);
 var metres = external_exports.number().positive().max(20);
 var dimensions = external_exports.array(metres).length(3);
 var propPart = external_exports.object({
   name: id5,
   shape: external_exports.enum(["box", "cylinder", "sphere"]),
   size: dimensions,
-  center: xyz,
-  rotationDeg: xyz.optional(),
+  center: xyz2,
+  rotationDeg: xyz2.optional(),
   color: external_exports.string().regex(/^#[a-fA-F0-9]{6}$/).optional()
 }).strict().describe("One solid in prop-local metres. Example: a book cover centred at [0,0,0.032]. Cylinders point along Z.");
 var at = external_exports.number().min(0).max(1).describe("Fraction of this preview shot, 0 opening, 1 landing.");
@@ -179694,7 +179750,7 @@ var sheetAssetSchema = external_exports.discriminatedUnion("kind", [
     version: version2,
     size: dimensions,
     color: external_exports.string().regex(/^#[a-fA-F0-9]{6}$/),
-    grip: xyz.describe("Grip point in metres relative to the prop root, e.g. [0,0,0.08]."),
+    grip: xyz2.describe("Grip point in metres relative to the prop root, e.g. [0,0,0.08]."),
     source: source2.optional(),
     parts: external_exports.array(propPart).min(1).max(64).optional().describe("Build a compound silhouette instead of a single box. Use either parts or source.")
   }).strict()
@@ -179704,14 +179760,14 @@ var cameraKey = external_exports.union([
   external_exports.object({ at: external_exports.literal(0), fromShot: external_exports.literal(true), rollDeg }).strict().describe("Frame the opening from this shot\u2019s size, angle, viewpoint and blocked subjects."),
   external_exports.object({
     at,
-    position: xyz,
-    target: xyz,
+    position: xyz2,
+    target: xyz2,
     lensMm: external_exports.number().min(10).max(300),
     rollDeg,
     guideFrame: external_exports.number().int().positive().optional().describe("One-based via guide on this shot. Use when extra camera keys stage holds or travel between guides.")
   }).strict()
 ]);
-var handPath = external_exports.object({ side: side2, keys: keys3(external_exports.object({ at, position: xyz }).strict()) }).strict();
+var handPath = external_exports.object({ side: side2, keys: keys3(external_exports.object({ at, position: xyz2 }).strict()) }).strict();
 var actor2 = external_exports.object({
   id: id5,
   version: version2,
@@ -179720,14 +179776,14 @@ var actor2 = external_exports.object({
   hands: external_exports.array(handPath).max(2).optional(),
   via: external_exports.array(external_exports.object({
     at,
-    position: xyz,
+    position: xyz2,
     rotationZDeg: external_exports.number().finite(),
     gazeTarget: id5.optional().describe("Switch the eyeline to this staged actor, object or prop from this mark until the next look.")
   }).strict()).max(32).optional()
 }).strict();
 var propKey = external_exports.discriminatedUnion("space", [
-  external_exports.object({ at, space: external_exports.literal("world"), position: xyz, rotationDeg: xyz.optional() }).strict(),
-  external_exports.object({ at, space: external_exports.literal("hand"), actor: id5, side: side2, rotationDeg: xyz.optional() }).strict()
+  external_exports.object({ at, space: external_exports.literal("world"), position: xyz2, rotationDeg: xyz2.optional() }).strict(),
+  external_exports.object({ at, space: external_exports.literal("hand"), actor: id5, side: side2, rotationDeg: xyz2.optional() }).strict()
 ]);
 var stagingSchema = external_exports.object({
   cue: external_exports.string().trim().min(1).describe("Observable trigger, e.g. Mara raises the letter."),
@@ -189423,7 +189479,7 @@ Do NOT inspect here. Use storyboard_read. still_camera and generated_video requi
       additionalProperties: false,
       properties: {
         momentId: { type: "string", description: "Choose the picture of an acting moment on a shot-video v2 board." },
-        guideFrame: { type: "integer", minimum: 1, description: "One-based index in visual.guideFrames. Compose this row from its English picture or an explicit English prompt and adopt the versioned file into this row\u2019s path. Include the same index on completion. Omit frame, role and editExisting." },
+        guideFrame: { type: "integer", minimum: 1, description: "One-based index in visual.guideFrames. Compose this row from its English picture or an explicit English prompt and adopt the versioned file into this row\u2019s path. Include the same index on completion. Omit frame and role. To correct only this saved row, include editExisting and an English change prompt." },
         path: { type: "string", description: "The storyboard directory or its scenes.js, e.g. data/channel/episodes/topic/storyboard" },
         id: { type: "string", pattern: "^s\\d{4,}$", description: "Stable shot id, e.g. s0001" },
         frame: { type: "string", enum: ["start", "end"], default: "start", description: "start: the first image \xB7 end: the last image of a first_last shot. On a shot-video board a generated shot has no end image (shot_video_owner): compose a later composition of the same shot as one of its guide frames with guideFrame." },
@@ -189572,7 +189628,11 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
         removeShotIds: { type: "array", items: { type: "string", pattern: "^s\\d{4,}$", description: "A stable shot id" }, description: "Shot ids to drop (resolved before inserts). Not with the position fields in the same patch" },
         removeScenes: { type: "array", items: { type: "number", description: "Scene number" }, description: "Scene numbers to drop from STRUCTURE.scenes and from every sequence" },
         removeSequences: { type: "array", items: { type: "string", description: "Sequence id" }, description: "Sequence ids to drop" },
-        globals: { type: "object", description: "Other window.* blocks to set \u2014 FORMAT, THEME (motionGraphicTheme: {id: auto or theme id, context?, reason?} sets the common motion theme; explicit shot ids or contexts override it), COMPREHENSION, STORY, PRODUCTION, MUSIC, SFX, VOICE, MOTION_POLICY. CLICHES belongs to story_cliche and cannot be changed here (cliche_record); PRODUCTION.clicheUse keeps the value the board has (cliche_choice_kept), and a PRODUCTION patch that changes whether clich\xE9s apply by default is reported (cliche_mode_changed). MUSIC.$mix is optional sound-design metadata; SFX keeps logical asset ids only. PRODUCTION.mode: full_video, video_80, video_50, video_30, video_lt10, no_video (hook_only/stills_only/hybrid are legacy). New selections write renderRatioVersion:1." },
+        globals: { type: "object", properties: {
+          SB_DOC: { type: "object", additionalProperties: true, properties: {
+            spatialContinuity: zodToJsonSchema(spatialContinuitySchema, { $refStrategy: "none" })
+          } }
+        }, additionalProperties: true, description: "Other window.* blocks to set \u2014 FORMAT, THEME (motionGraphicTheme: {id: auto or theme id, context?, reason?} sets the common motion theme; explicit shot ids or contexts override it), COMPREHENSION, STORY, PRODUCTION, MUSIC, SFX, VOICE, MOTION_POLICY. CLICHES belongs to story_cliche and cannot be changed here (cliche_record); PRODUCTION.clicheUse keeps the value the board has (cliche_choice_kept), and a PRODUCTION patch that changes whether clich\xE9s apply by default is reported (cliche_mode_changed). MUSIC.$mix is optional sound-design metadata; SFX keeps logical asset ids only. PRODUCTION.mode: full_video, video_80, video_50, video_30, video_lt10, no_video (hook_only/stills_only/hybrid are legacy). New selections write renderRatioVersion:1." },
         expectedSha256: { type: "string", pattern: "^[a-f0-9]{64}$", description: "Current scenes.js hash from storyboard_read; required when editing propSheet on an existing board." },
         assetSearch: { type: "object", description: "Standalone with expectedSha256. Only when all search tools including host are unavailable, ask once and record the explicit reply for subsequent props, outfits and backgrounds on this board. Never infer consent from too few results. Restore to require search again.", additionalProperties: false, required: ["action"], properties: {
           action: { type: "string", enum: ["skip", "restore"] },
@@ -189630,6 +189690,12 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
           observation: { type: "string", minLength: 12 },
           momentId: { type: "string" },
           verdict: { type: "string", enum: ["consistent", "conflict", "inconclusive"] },
+          propSpans: { type: "array", description: "Full width divided by original frame width for comparable props facing camera. Omit clipped or foreshortened edges.", items: {
+            type: "object",
+            additionalProperties: false,
+            required: ["id", "width"],
+            properties: { id: { type: "string" }, width: { type: "number", exclusiveMinimum: 0, maximum: 1 } }
+          } },
           hands: { type: "array", items: { type: "object", additionalProperties: false, required: ["actor", "side"], properties: {
             actor: { type: "string" },
             side: { type: "string", enum: ["left", "right"] },
