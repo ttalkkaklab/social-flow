@@ -106213,7 +106213,7 @@ var require_story_performance = __commonJS({
           };
         }).sort((a, b) => a.moment - b.moment || a.j - b.j);
       }
-      function shotEvents(win, s2) {
+      function shotEvents(win, s2, origins) {
         const authored = Array.isArray(s2?.performance) ? s2.performance : [];
         if (authored.length || win?.STORY?.authoring !== "story-first" || !object8(s2)) return authored;
         const routing = typeof module === "object" && module.exports ? require_render_routing() : root.RENDER_ROUTING;
@@ -106240,6 +106240,7 @@ var require_story_performance = __commonJS({
             const passage = excerpts.at(-1) || (sentences.length === s2.moments.length ? sentences[i2] : visible2);
             const index2 = passage ? action2.indexOf(passage, offset) : -1;
             if (index2 >= 0) {
+              if (origins instanceof Map) origins.set(rows2.length, m2);
               rows2.push({ kind: "action", text: action2.slice(offset, index2 + passage.length).trim() });
               offset = index2 + passage.length;
             }
@@ -106255,6 +106256,9 @@ var require_story_performance = __commonJS({
               end++;
             }
             if (actual === expected) {
+              if (origins instanceof Map) {
+                for (let k = next; k < end; k++) origins.set(rows2.length + k - next, m2);
+              }
               rows2.push(...spoken.slice(next, end));
               next = end;
             }
