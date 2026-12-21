@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ROUTES } from '../dist/handlers.js';
 import { TOOLS } from '../dist/tools.js';
-import { reviewedFixture, setupProject, synopsisFixture, storyStages, fictionRead } from './workflow-fixture.mjs';
+import { reviewedFixture, setupProject, synopsisFixture, storyStages, fictionRead, cycle, ticketCutReview } from './workflow-fixture.mjs';
 import { manageProject } from '../dist/project.js';
 import { readBoard } from '../dist/storyboard.js';
 import glossary from '../../skills/_shared/episode-authoring/glossary.js';
@@ -237,7 +237,8 @@ async function reviewedSequence(t) {
   assert.equal((await call('story_read',{episode})).synopsisPresentation,plan.presentation);
   const workflow = args => call('production_workflow',{episode,...args});
   const status = async () => (await workflow({action:'status'})).authoringStatus;
-  const complete = (authoringStage,expectedRevision) => workflow({action:'complete',authoringStage,expectedRevision,decisionRead:fictionRead(expectedRevision)});
+  const complete = (authoringStage,expectedRevision) => workflow({action:'complete',authoringStage,expectedRevision,decisionRead:{
+    ...fictionRead(expectedRevision),...(authoringStage==='storyboard' && {cutReview:ticketCutReview()})}});
   await assert.rejects(workflow({action:'complete',authoringStage:'story',expectedRevision:(await status()).storyRevision}),/knowledge_read/);
   await complete('story',(await status()).storyRevision);
   const board = async (name,args) => {
@@ -450,6 +451,8 @@ test('Canonical storyboard routes hand a reviewed episode to the prompt writer',
   await changeExit({transition:'end'});
   await assert.rejects(complete('storyboard',(await status()).boardRevision), /blender_previz_required/);
   t.mock.method(locations,'requireStoryboardPreviz',()=>{});
+  await assert.rejects(complete('storyboard',(await status()).boardRevision), /cut_review_plan/);
+  writeFileSync(join(dir,'story-cycles.json'),JSON.stringify({version:1,cycles:[cycle('first',['s0001'])]}));
   await complete('storyboard',(await status()).boardRevision);
   const read = () => call('prompt_read',{episode});
   const reviewed = await read();

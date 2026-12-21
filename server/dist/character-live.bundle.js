@@ -34655,6 +34655,8 @@ function requireEpisodeDispatch(kind, output, args) {
     let dir = canonicalPath(path3.resolve(file2));
     while (!visited.has(dir)) {
       visited.add(dir);
+      if (kind === "video" && path3.basename(dir) === "production-units" && path3.basename(path3.dirname(path3.dirname(dir))) === "data" && existsSync3(path3.join(dir, "../episodes")))
+        throw Error("asset_route_required: submit production-unit shots through the reviewed source episode.");
       if (existsSync3(path3.join(dir, "storyboard/scenes.js")) || path3.basename(path3.dirname(dir)) === "assets" && ["props", "locations"].includes(path3.basename(dir)))
         throw Error("asset_route_required: use shot_image or image_plan for an asset sheet and video_plan for episode videos.");
       dir = path3.dirname(dir);

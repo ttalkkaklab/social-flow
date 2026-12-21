@@ -28,6 +28,8 @@ Follow [host evaluation](../_shared/host-review.md) for every requested review.
 
 # Storyboard: make the story understandable, then plan its images
 
+Before splitting a fiction cycle, [try removing each line and action](references/cut-review.md). Block the shortest readable exchange first. Never map one script row to one shot by default. Explain what changes for the viewer in `shot.info` in your own words. Test the join with both neighbours before locking a reaction, a pause or an insert.
+
 For physical action use `action_rehearse` with the selected tool and model. Compare support, path, response and the next opening. Follow the [rehearsal and guarded edit procedure](references/action-direction.md#rehearse-a-physical-change). Keep its advice out of the submitted prompt.
 
 For serialized fiction, [load character memory](../_shared/character-memory.md) before drafting or changing what a character knows. Check the approved prefix and each role separately. Preview changes after the cut. Only explicit editorial approval of the reviewed edition permits character_memory_accept.

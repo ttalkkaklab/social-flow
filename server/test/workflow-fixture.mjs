@@ -97,3 +97,18 @@ export function fictionRead(revision,passage) {
     reason:'She sees the other rider.',unknown:'Will anyone help?',verdict:'supported',
     evidence:[{source:'fare',via:'seen',quote:cue}]}]};
 }
+
+export function cycle(id,shotIds) {
+  const names=['goal','attempt','discovery','judgment','choice','consequence'];
+  return {id,title:'Catch the bus',actor:'Courier',shotIds,...Object.fromEntries(names.map((name,i)=>
+    [name,{text:name,shots:[shotIds[i<4?0:shotIds.length-1]]}]))};
+}
+
+export function ticketCutReview(count=1) {
+  const {events}=synopsisFixture();
+  return [{cycle:'first',stakes:'One rider will walk.',shorterVersion:'Start as she pays his fare.',
+    earlierRevealCost:'We never wonder who gets to ride.',shots:[
+      {id:'s0001',quote:events[0].text,change:'Two riders need the same coin.',loss:'Her choice would seem free.',verdict:'keep'},
+      {id:'s0002',quote:events[1].text,change:'The child rides alone.',loss:'We would never see who pays.',verdict:'keep'},
+    ].slice(0,count)}];
+}

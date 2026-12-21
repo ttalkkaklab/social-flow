@@ -134847,6 +134847,8 @@ function requireEpisodeDispatch(kind2, output3, args) {
     let dir = canonicalPath(path7.resolve(file3));
     while (!visited.has(dir)) {
       visited.add(dir);
+      if (kind2 === "video" && path7.basename(dir) === "production-units" && path7.basename(path7.dirname(path7.dirname(dir))) === "data" && existsSync8(path7.join(dir, "../episodes")))
+        throw Error("asset_route_required: submit production-unit shots through the reviewed source episode.");
       if (existsSync8(path7.join(dir, "storyboard/scenes.js")) || path7.basename(path7.dirname(dir)) === "assets" && ["props", "locations"].includes(path7.basename(dir)))
         throw Error("asset_route_required: use shot_image or image_plan for an asset sheet and video_plan for episode videos.");
       dir = path7.dirname(dir);
@@ -157373,7 +157375,22 @@ var knowledgeReadSchema = external_exports.array(external_exports.object({
   reason: evidenceText,
   verdict: external_exports.enum(["supported", "unclear", "unsupported"])
 }).strict()).describe("After the blind read, account for each knowledge check. Quote the full performance of this stage, including each source.");
+var cutReviewSchema = external_exports.array(external_exports.object({
+  cycle: evidenceText,
+  stakes: evidenceText,
+  shorterVersion: evidenceText,
+  earlierRevealCost: evidenceText,
+  shots: external_exports.array(external_exports.object({
+    id: evidenceText,
+    quote: evidenceText,
+    change: evidenceText,
+    loss: evidenceText,
+    verdict: external_exports.enum(["keep", "cut", "merge", "unclear"])
+  }).strict()).min(1)
+}).strict()).min(1).describe("Independent omission test per cycle in playback order. Quote a retained cue per shot and state what would be lost without it. Repair cuts and merges before resubmitting.");
+var legacyCutReadSchema = external_exports.object({ readerId: evidenceText, cutReview: cutReviewSchema }).strict();
 var decisionReadSchema = external_exports.object({
+  cutReview: cutReviewSchema.optional(),
   knowledge: knowledgeReadSchema.optional(),
   pacingRead: pacingReadSchema.optional(),
   promiseRead: promiseReadSchema.optional(),
@@ -157391,10 +157408,17 @@ var decisionReadSchema = external_exports.object({
   cost: external_exports.string().min(1),
   unresolved: external_exports.array(external_exports.string())
 }).strict();
-var stateSchema = external_exports.object({ version: external_exports.literal(2), completed: external_exports.array(recordSchema), authoring: external_exports.object({ story: external_exports.string().optional(), storyboard: external_exports.string().optional(), storyRead: decisionReadSchema.optional(), storyboardRead: decisionReadSchema.optional() }).optional(), active: recordSchema.optional() }).passthrough();
+var stateSchema = external_exports.object({
+  version: external_exports.literal(2),
+  completed: external_exports.array(recordSchema),
+  authoring: external_exports.object({ story: external_exports.string().optional(), storyboard: external_exports.string().optional(), storyRead: decisionReadSchema.optional(), storyboardRead: decisionReadSchema.optional() }).optional(),
+  active: recordSchema.optional(),
+  legacyCutRead: legacyCutReadSchema.extend({ revision: evidenceText }).optional()
+}).passthrough();
 var workflowSchema = external_exports.object({
   episode: external_exports.string().min(1),
-  action: external_exports.enum(["status", "begin", "complete", "rewind"]),
+  action: external_exports.enum(["status", "begin", "complete", "rewind", "review_cuts"]),
+  legacyCutRead: legacyCutReadSchema.optional(),
   expectedRevision: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
   decisionRead: decisionReadSchema.optional(),
   authoringStage: external_exports.enum(["story", "storyboard"]).optional(),
@@ -157435,6 +157459,9 @@ function boardSource2(episode) {
 }
 function authoringStatus(episode, state2, board) {
   const { tab, stage: stage3, nextTask, nextRole, validatedRevisions, storyRevision, boardRevision, documentHashes } = shared2("../../skills/_shared/episode-authoring/index.js").episodeAuthoring(path33.join(episode, "storyboard"), board, state2.authoring);
+  const cutRead = state2.authoring ? state2.authoring.storyboardRead : state2.legacyCutRead;
+  const needsRead = cutChecks().narrativeBoard(path33.join(episode, "storyboard"), board, !!(state2.authoring || state2.legacyCutRead));
+  const current2 = cutRead?.revision === boardRevision && !!cutRead?.cutReview && (!state2.authoring || validatedRevisions.storyboard === boardRevision);
   return {
     tab,
     stage: stage3,
@@ -157443,10 +157470,12 @@ function authoringStatus(episode, state2, board) {
     validatedRevisions,
     storyRevision,
     boardRevision,
+    ...needsRead && { cutReview: current2 ? "recorded" : "required" },
     documentHashes,
     tracked: state2.authoring !== void 0
   };
 }
+var cutChecks = () => shared2("../../skills/storyboard/references/cut-review.js");
 function episodePerformance(dir, board, flowTakes) {
   const file3 = path33.join(dir, "scenario.md");
   const { state: state2 } = readState(path33.dirname(dir));
@@ -157502,17 +157531,31 @@ function requireTiming(findings) {
 function requireCycleHandoff(episode, board, requested) {
   const dir = path33.join(episode, "storyboard");
   const timing3 = shared2("../../skills/storyboard/references/story-pacing.js");
-  if (!timing3.cyclePolicy(dir)) return;
+  const policy2 = timing3.cyclePolicy(dir);
   const current2 = board ?? boardSource2(episode).board;
-  const { status, files: files3 } = authoringGuard(episode, current2);
-  const flowTakes = requested?.();
+  const { state: state2, hash: hash13 } = readState(episode);
+  const narrative = cutChecks().narrativeBoard(dir, current2, !!(state2.authoring || state2.legacyCutRead));
+  if (!policy2 && !narrative) return;
+  const status = authoringStatus(episode, state2, current2);
+  const files3 = { [stateFile(episode)]: hash13 };
+  for (const [name2, value2] of Object.entries(status.documentHashes)) files3[path33.join(dir, name2)] = value2;
+  const flowTakes = policy2 ? requested?.() : void 0;
   const cycles = shared2("../../skills/storyboard/references/story-cycles.js").readCycles(dir, current2, void 0, flowTakes);
-  const { pacing } = episodePerformance(dir, current2, flowTakes);
-  if (!pacing) throw Error("pacing_required: supply a complete fantasy pacing plan in scenario.md");
-  if (cycles.sha256 !== status.documentHashes["story-cycles.json"]) throw Error("head_moved: reread the cycle plan");
-  requireTiming([...cycles.findings, ...pacing.findings]);
-  if (status.stage !== "prompts" || pacing.status !== "reviewed")
-    throw Error("cycle_review_required: complete the current story and storyboard pacing reads before production");
+  if (cycles.sha256 !== (status.documentHashes["story-cycles.json"] ?? null)) throw Error("head_moved: reread the cycle plan");
+  if (policy2) {
+    const { pacing } = episodePerformance(dir, current2, flowTakes);
+    if (!pacing) throw Error("pacing_required: supply a complete fantasy pacing plan in scenario.md");
+    requireTiming([...cycles.findings, ...pacing.findings]);
+    if (status.stage !== "prompts" || pacing.status !== "reviewed")
+      throw Error("cycle_review_required: complete the current story and storyboard pacing reads before production");
+  }
+  if (narrative) {
+    if (status.tracked && status.stage !== "prompts")
+      throw Error("authoring_out_of_order: cut_review_required: complete the current story and directed storyboard with an independent cut review.");
+    if (status.cutReview !== "recorded") throw Error("cut_review_required: " + (status.tracked ? "Complete the directed storyboard with decisionRead.cutReview for the current cycle plan." : "Record the independent review with production_workflow review_cuts for the current boardRevision."));
+    const read4 = state2.authoring ? state2.authoring.storyboardRead : state2.legacyCutRead;
+    cutChecks().requireCutReview(current2, cycles, read4?.cutReview);
+  }
   return files3;
 }
 function requirePromptHandoff(episode, board) {
@@ -157538,10 +157581,15 @@ function manageWorkflow(raw) {
   if (input2.action !== "status") requireReadyProject(input2.episode);
   const episode = fs20.realpathSync(input2.episode);
   if (input2.decisionRead && (!input2.authoringStage || input2.action !== "complete")) throw Error("Use decisionRead with authoringStage completion.");
-  if (input2.expectedRevision && (input2.action !== "complete" || !input2.authoringStage)) throw new Error("Use expectedRevision with authoringStage completion.");
+  if (input2.decisionRead?.cutReview && input2.authoringStage !== "storyboard")
+    throw Error("cut_review_input: submit cutReview with the directed storyboard.");
+  const legacy = input2.action === "review_cuts";
+  if (legacy !== !!input2.legacyCutRead || legacy && (input2.stage || input2.authoringStage || !input2.expectedRevision))
+    throw Error("cut_review_input: use review_cuts with expectedRevision and legacyCutRead only for untracked cycle boards.");
+  if (!legacy && input2.expectedRevision && (input2.action !== "complete" || !input2.authoringStage)) throw new Error("Use expectedRevision with authoringStage completion.");
   if (input2.action === "status") return progress(episode, readState(episode).state);
   if (input2.authoringStage && (input2.stage || !["complete", "rewind"].includes(input2.action))) throw new Error("Use authoringStage alone with complete or rewind.");
-  if (!input2.stage && !input2.authoringStage) throw new Error("workflow_stage_required");
+  if (!legacy && !input2.stage && !input2.authoringStage) throw new Error("workflow_stage_required");
   const folder = path33.join(episode, ".work");
   fs20.mkdirSync(folder, { recursive: true });
   const lock3 = path33.join(folder, "production-workflow.lock");
@@ -157552,13 +157600,25 @@ function manageWorkflow(raw) {
     throw new Error("workflow_busy: retry after the current transition");
   }
   try {
-    const { state: state2 } = readState(episode);
-    if (input2.authoringStage) {
+    const { state: state2, hash: workflowHash } = readState(episode);
+    if (input2.authoringStage || legacy) {
       const name2 = input2.authoringStage;
       const saved = { ...state2.authoring };
-      const sources2 = {};
+      const sources2 = { [stateFile(episode)]: workflowHash };
       const dir = path33.join(episode, "storyboard");
-      if (input2.action === "rewind") {
+      if (legacy) {
+        const { board, hash: hash13 } = boardSource2(episode);
+        const status = authoringStatus(episode, state2, board);
+        if (status.tracked || !status.cutReview || !status.documentHashes["story-cycles.json"])
+          throw Error("cut_review_scope: review_cuts is only for untracked narrative cycle boards.");
+        if (!status.boardRevision || input2.expectedRevision !== status.boardRevision) throw Error("head_moved: reread the board");
+        const cycles = shared2("../../skills/storyboard/references/story-cycles.js").readCycles(dir, board);
+        if (cycles.sha256 !== status.documentHashes["story-cycles.json"]) throw Error("head_moved: reread the cycle plan");
+        cutChecks().requireCutReview(board, cycles, input2.legacyCutRead.cutReview);
+        for (const [file3, value2] of Object.entries(status.documentHashes)) sources2[path33.join(dir, file3)] = value2;
+        sources2[path33.join(dir, "scenes.js")] = hash13;
+        state2.legacyCutRead = { ...input2.legacyCutRead, revision: status.boardRevision };
+      } else if (input2.action === "rewind") {
         if (name2 === "story") {
           delete saved.story;
           delete saved.storyRead;
@@ -157597,7 +157657,7 @@ function manageWorkflow(raw) {
           });
           requireTiming([...report?.findings ?? [], ...knowledge?.findings ?? []]);
         };
-        if ("story-cycles.json" in status.documentHashes) {
+        if (shared2("../../skills/storyboard/references/story-pacing.js").cyclePolicy(dir)) {
           if (name2 === "storyboard") {
             const cycles = shared2("../../skills/storyboard/references/story-cycles.js").readCycles(dir, board);
             requireTiming(cycles.findings);
@@ -157670,11 +157730,16 @@ function manageWorkflow(raw) {
             saved.storyboardRead = input2.decisionRead;
           }
           shared2("../../skills/storyboard/references/location-assets.js").requireStoryboardPreviz(board, dir);
+          if (status.cutReview) {
+            const cycles = shared2("../../skills/storyboard/references/story-cycles.js").readCycles(dir, board);
+            if (cycles.sha256 !== (status.documentHashes["story-cycles.json"] ?? null)) throw Error("head_moved: reread the cycle plan");
+            cutChecks().requireCutReview(board, cycles, saved.storyboardRead?.cutReview);
+          }
         }
         if (name2 === "story" && saved.story !== revision2) delete saved.storyboard;
         saved[name2] = revision2;
       }
-      state2.authoring = saved;
+      if (!legacy) state2.authoring = saved;
       fs20.mkdirSync(dir, { recursive: true });
       const temporary = path33.join(folder, randomUUID14() + ".tmp");
       try {
@@ -164360,6 +164425,7 @@ async function executeImage(raw, dispatch2, shot2, verifyShot) {
   const currentShot = () => {
     const pending2 = JSON.parse(fs23.readFileSync(plan2.pendingShot, "utf8"));
     if (!verifyShot || pending2.completed || pending2.id !== plan2.assetId || routingHash(pending2.request) !== plan2.pendingShotHash || canonicalPath(pending2.path) !== path38.resolve(path38.dirname(plan2.pendingShot), "../scenes.js") || canonicalPath(pending2.request.file) !== plan2.outputFile) throw new Error("shot_image_request_mismatch");
+    requireCycleHandoff(directory4);
     verifyShot(pending2.path, plan2.assetId, pending2.request);
     return pending2.request;
   };
@@ -171527,10 +171593,13 @@ function readStory({ episode }) {
   const synopsis = readDocument(join25(dir, "synopsis.md"));
   const plans = load25(join25(PLUGIN_ROOT, "skills/_shared/episode-authoring/synopsis-plan.js"));
   const { pacing, knowledge, archived } = episodePerformance(dir);
+  const cuts = load25(join25(REFERENCES_DIR, "cut-review.js"));
+  const units = cuts.scriptUnits(detail.content);
   const preview3 = synopsis.content && plans.savedSynopsis(synopsis.content, { archived });
   const stageFile = readDocument(join25(dir, "story-stages.json"));
   const { episodeCoverage } = load25(join25(PLUGIN_ROOT, "skills/_shared/episode-authoring/story-promises.js"));
   return {
+    ...units && { cutReview: { events: units.map((u) => u.id), findings: cuts.inspectCuts(units) } },
     ...knowledge && { knowledge },
     ...pacing && { pacing },
     ...synopsis.content || detail.content ? { promiseCoverage: episodeCoverage(dir, { synopsis: synopsis.content, scenario: detail.content }) } : {},
@@ -171715,7 +171784,7 @@ var episodeAuthoringTools = [
   authoringTool("character_memory_stage", "Stage draft history", "Save an unpublished prefix for a dependent draft or historical correction. Copy the returned memory pin into the next scenario. Never advances the approved head.", memoryPreview, stageMemory),
   authoringTool("character_memory_accept", "Accept reviewed series history", "Only after explicit editorial approval. Repeat the preview input with expectedDigest and independent review. Publishes the complete edition atomically.", memoryAccept, acceptMemory),
   authoringTool("shot_composition_preview", "Preview continuous shots", "Save viewer feel and evidence info first with storyboard_shot. Preview the ordered draft with those saved IDs. Choose size, why, angle, cameraWork and depth together from feel and info, and inspect directingGuides and cross-scene/cycle findings before saving. Group visible moments by camera run up to 14 seconds. Send a ready proposalId and the same draft to storyboard_shot.", compositionPreviewSchema, previewShotComposition),
-  authoringTool("story_read", "Read episode story", "Read the five storyStages, episode synopsis, detailed story and their revision hashes. Inspect knowledge for the evidence behind each character\u2019s decisions. Read promiseCoverage for the question, performed evidence and open series questions. Show synopsisPresentation for a reviewed synopsis. Use synopsisFindings to repair a draft.", episodeSchema, readStory),
+  authoringTool("story_read", "Read episode story", "Check cutReview for the ordered fiction events and possible repetitions. Read the five storyStages, episode synopsis, detailed story and their revision hashes. Inspect knowledge for the evidence behind each character\u2019s decisions. Read promiseCoverage for the question, performed evidence and open series questions. Show synopsisPresentation for a reviewed synopsis. Use synopsisFindings to repair a draft.", episodeSchema, readStory),
   authoringTool("story_write", "Write episode story", "Before writing prose, save storyStages alone with expectedStoryStagesSha256 (null for a new plan). Then save the synopsis or detail against the returned stage file hash. For fiction mark character access and uncertainty on performed events. Inspect story_read.knowledge. For fast fiction include scenario-json.pacing. Resolve story_read.pacing findings with the writer before handoff. Use detail.lineEdit with 1-based beat and event positions, the current hashes and the replacement text.", storyWrite, writeStory),
   authoringTool("scene_camera_review", "Review scene camera direction", "Prepare one scene for independent camera review or record the decision against its revision. Inspect crossSceneContext and unresolvedConflicts across scene boundaries and cycles. Give separate observations and alternatives for different viewer intentions. Before recording ready, revise consequential unresolved conflicts on the board or supply shot-specific conflictResolutions for intentional holds. Cover all parts before authoring prompts. Use observe to save measured playback intervals without rewriting the board.", cameraReview, reviewCamera),
   authoringTool("prompt_read", "Read episode prompts", "Read image drafts, video prompts and revisions. For videoPromptScope=shot (STORY.shotVideoVersion 1 or 2), videoPrompts lists one row per generated shot with its shot ID in part. Only scene_or_part boards share a prompt across a scene or part. Match sceneNo and part to videoCameraPlans for holds, cues, paths and landings. sceneCameraRanges gives inclusive storyboard shot numbers. cameraPromptIssue identifies missing or conflicting directions.", episodeSchema, readPrompts),
@@ -187475,10 +187544,11 @@ Returns: a text block with the saved .wav path, model, duration, and generation 
     name: "production_workflow",
     title: "Record production stage progress",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-    description: "Record an episode's progress through the stages characters, text_storyboard, blender_composition, music_spotting, context_review, props, backgrounds, camera_review, image_storyboard, image_review, video and video_review. Production stages may complete independently. complete stores the hashes of the registered files. begin registers a stage's files; complete records them; rewind drops a stage's record. The story-v2 text_storyboard stage needs each shot\u2019s story and characters. The director handoff requires current Blender staging sheets covering all shots (blender_previz_required). Use authoringStage with complete or rewind for the ordered story \u2192 storyboard \u2192 prompts handoff. Read authoringStatus.nextRole, nextTask and validatedRevisions before handing work to the next agent. Supply decisionRead.knowledge from the independent read for all knowledge checks on this stage. Complete each new authoring revision with its independent decisionRead (revision, readerId, retelling, one performed beatQuotes excerpt per synopsis turn, cost excerpt and unresolved findings). Translated shot actions also require independent adaptations comparisons against their sourceAction and shot passage from storyboard_read.scenarioContinuity.beatCoverage. A structured story with different spoken words, speakers or delivery on the board reports scenario_speech_changed. Local files only.",
+    description: "Record an episode's progress through the stages characters, text_storyboard, blender_composition, music_spotting, context_review, props, backgrounds, camera_review, image_storyboard, image_review, video and video_review. Production stages may complete independently. complete stores the hashes of the registered files. begin registers a stage's files; complete records them; rewind drops a stage's record. The story-v2 text_storyboard stage needs each shot\u2019s story and characters. The director handoff requires current Blender staging sheets covering all shots (blender_previz_required). Supply decisionRead.cutReview at the narrative storyboard handoff. Only untracked narrative cycle boards use review_cuts with expectedRevision and legacyCutRead. Use authoringStage with complete or rewind for the ordered story \u2192 storyboard \u2192 prompts handoff. Read authoringStatus.nextRole, nextTask and validatedRevisions before handing work to the next agent. Supply decisionRead.knowledge from the independent read for all knowledge checks on this stage. Complete each new authoring revision with its independent decisionRead (revision, readerId, retelling, one performed beatQuotes excerpt per synopsis turn, cost excerpt and unresolved findings). Translated shot actions also require independent adaptations comparisons against their sourceAction and shot passage from storyboard_read.scenarioContinuity.beatCoverage. A structured story with different spoken words, speakers or delivery on the board reports scenario_speech_changed. Local files only.",
     inputSchema: { type: "object", additionalProperties: false, required: ["episode", "action"], properties: {
       episode: { type: "string", description: "Absolute episode directory." },
-      action: { type: "string", description: "Inspect, register, finish or invalidate a stage.", enum: ["status", "begin", "complete", "rewind"] },
+      action: { type: "string", description: "Inspect, register, finish or invalidate a stage.", enum: ["status", "begin", "complete", "rewind", "review_cuts"] },
+      legacyCutRead: zodToJsonSchema(legacyCutReadSchema, { $refStrategy: "none" }),
       expectedRevision: { type: "string", pattern: "^[a-f0-9]{64}$", description: "Required for authoringStage completion. Pass the storyRevision or boardRevision read with the draft being handed off." },
       decisionRead: zodToJsonSchema(decisionReadSchema, { $refStrategy: "none" }),
       authoringStage: { type: "string", enum: ["story", "storyboard"], description: "Complete a reviewed authoring draft or rewind it and its dependent handoff. Omit stage. Story needs a synopsis.md draft and a detailed scenario.md; storyboard requires directed shots." },
@@ -188455,7 +188525,7 @@ Returns revision, ordered matching lines with generationPlan and voice/audio has
     name: "storyboard_read",
     title: "Read storyboard cycles and shots",
     annotations: HINT.local,
-    description: `Read storyCycles. Use it to trace shots to choices. Edit story-cycles.json with revise-story-documents.js and both SHAs.
+    description: `Use it to check storyCycles.cutReview.groups and findings for the omission test. Edit story-cycles.json with revise-story-documents.js and both SHAs.
 Match shot.techniques:[{id,reason}] to camera, size and angle using techniqueCatalog.
 Check videoPromptScope (shot or scene_or_part), authoring.nextTask, nextRole and validatedRevisions. Use prompt_read and prompt_write for generation text. Before scenes.js exists, read production_workflow status. Use level=outline for edits or level=full for raw shots.
 Check character access in knowledge.checks. Trace the opening question, payoff and optional cliffhanger in scenarioContinuity.promiseCoverage. Compare source speech in scenarioContinuity.dialogue, editorial ranges in sequenceGroups and shot bindings in pictureCoverage. Each dependency names its scenario evidence, picture, shot and written performance.

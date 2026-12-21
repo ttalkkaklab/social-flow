@@ -3,7 +3,7 @@ import { GENERATIONS_ROUTE, GenaiRequestError, astraGenaiBaseUrl } from './astra
 import { checkedAssetResearch, researchDirection, type SheetAsset } from './asset-research.js';
 import { requireReadyProject } from './project.js';
 import { buildNativeImageBody, isNativeH3Image, nativeImageRoute, recoverNativeImage } from './astra-genai-native-image.js';
-import { workflowEpisode } from './production-workflow.js';
+import { requireCycleHandoff, workflowEpisode } from './production-workflow.js';
 import * as fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -331,6 +331,7 @@ export async function executeImage(raw: unknown, dispatch: ImageDispatch, shot?:
     if (!verifyShot || pending.completed || pending.id !== plan.assetId || routingHash(pending.request) !== plan.pendingShotHash ||
         canonicalPath(pending.path) !== path.resolve(path.dirname(plan.pendingShot!),'../scenes.js') ||
         canonicalPath(pending.request.file) !== plan.outputFile) throw new Error('shot_image_request_mismatch');
+    requireCycleHandoff(directory);
     verifyShot(pending.path,plan.assetId,pending.request);
     return pending.request;
   };
