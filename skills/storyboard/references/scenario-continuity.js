@@ -7,7 +7,7 @@ const {readContract, scenarioPrerequisites} = require('./scenario-v2.js');
 const {storyPerformance} = require('./story-performance.js');
 const {playbackEntries} = require('./shot-direction.js');
 const {performedShotAction} = require('./render-routing.js');
-const {compareScenarioSpeech, speechWords} = require('./scenario-speech.js');
+const {compareScenarioSpeech, speechWords, spokenForm} = require('./scenario-speech.js');
 
 const words = s => speechWords(s.normalize('NFKC').toLowerCase().replace(/\p{P}+/gu,' '));
 
@@ -245,7 +245,7 @@ function spokenPositions(keys, events, owner, tokens, occupied) {
   for (const key of keys) {
     const event = events.get(key);
     if (!event || event.kind === 'action') continue;
-    const target = words(event.text);
+    const target = words(spokenForm(event));
     const candidates = [];
     // Start at the cited line. Its uninterrupted continuation may occupy
     // unkeyed groups in this shot or the next one.
@@ -274,7 +274,9 @@ function spokenPositions(keys, events, owner, tokens, occupied) {
     });
     // The same words can occur on an earlier shot outside the cited passage.
     const shotsFor = (passage, quote = passage) => {
-      const excerpt = spokenExcerpt(event.text,span,passage);
+      // A pronunciation can change token count. Bind a complete source
+      // quote to the complete spoken span, never guess a partial offset.
+      const excerpt = passage===event.text ? span : spokenExcerpt(spokenForm(event),span,passage);
       const cited = quote === passage ? excerpt : spokenExcerpt(passage,excerpt,quote);
       return [...new Set(cited.map(token => token.card.id))];
     };

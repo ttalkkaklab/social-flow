@@ -3623,6 +3623,15 @@ describe('images and the video prompt follow the icon attributes', () => {
     const reads=original.pictureChecks.map(check=>({shotId:a.id,basis:original.basis,slot:check.slot,
       sha256:check.sha256,reviewer:'Host',observation:'The envelope stays under the glass.',verdict:'consistent'}));
     const audit=()=>checkComposition({path:dir,shotId:a.id,pictureReads:reads}).shots[0];
+    const landing=reads.at(-1);
+    landing.hands=[{actor:'guest',side:'right',holding:'slip',height:'waist'}];
+    const arrival={...landing,shotId:b.id,basis:before.basis,slot:before.pictureChecks[0].slot,
+      sha256:before.pictureChecks[0].sha256,hands:[{actor:'mina',side:'left',holding:'slip',height:'chest'}]};
+    const joinRead=()=>checkComposition({...args,pictureReads:[...reads,arrival]}).shots[0].joinChecks;
+    assert.deepEqual(joinRead(),['prop_transfer_unseen slip']);
+    arrival.hands[0].actor='guest';
+    arrival.hands[0].side='right';
+    assert.deepEqual(joinRead(),['prop_height_change slip waist chest']);
     assert.equal(audit().pictureReview,'consistent');
     assert.notEqual(audit().continuityDecision,'consistent');
     reads[0].verdict='conflict';

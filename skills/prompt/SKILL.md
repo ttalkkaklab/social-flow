@@ -8,6 +8,12 @@ allowed-tools: ["mcp__social-flow__action_rehearse", "mcp__plugin_social-flow_so
 
 # Prompt
 
+**Choose the board version first.** On a new v2 board use shot moments and shot camera
+work. Skip legacy scene or part fields, including scene-level H3 pacing. On an older board
+without `shotVideoVersion`, use its saved scene workflow. A portable projection is a
+planning aid. Render the required Blender preview before any production image request.
+
+
 Read [the shared set and per-camera checks](../storyboard/references/spatial-continuity.md) before describing positions. Pin each visible person to their own side, target and height at this instant. Name the fixed detail behind them, the sharp plane and what stays hidden. Give a move one cue, trajectory and landing. Check that the selected character inputs and Blender guide show the same witnesses.
 
 For physical action use `action_rehearse` with the selected tool and model. Compare support, path, response and the next opening. Follow the [rehearsal and guarded edit procedure](../storyboard/references/action-direction.md#rehearse-a-physical-change). Keep its advice out of the submitted prompt.

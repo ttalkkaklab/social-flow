@@ -37,9 +37,14 @@ function turns(cards) {
       const matched = eye && ((eye.subject === to && eye.target === turn.character) ||
         (eye.subject === turn.character && eye.target === to));
       const addressable = (castOf(card) ?? people(card)).filter(id=>!card.visual?.bystanders?.includes(id));
-      if (!['self','audience','unidentified'].includes(to) && !offscreen &&
-          (changed || addressable.length >= 3) && !deliberate(eye) && eye?.mode !== 'lens' &&
-          (!to || (!matched && !paired))) {
+      // A listener reaction can carry off-screen dialogue. Still verify the
+      // addressed pair. Excluding a speaker from frame never changes the line.
+      const explicitPair = !!to && (eye?.mode==='look' || view?.mode==='ots');
+      const conflicting = explicitPair && !matched && !paired &&
+        (addressable.length===2 || offscreen || changed || addressable.includes(turn.character));
+      const unanchored = !offscreen && (changed || addressable.length>=3) && (!to || (!matched && !paired));
+      if (!['self','audience','unidentified'].includes(to) && !deliberate(eye) &&
+          eye?.mode!=='lens' && (conflicting || unanchored)) {
         conflicts.push({code:'listener_ambiguous',message:
           (turn.key || card.id)+' '+turn.character+' addresses '+(to || 'an unspecified listener')+
           (changed ? ' after '+from.to+' in '+from.shotId : '')+

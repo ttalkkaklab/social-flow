@@ -165947,7 +165947,13 @@ var compositionCheckSchema = external_exports.object({
     observation: external_exports.string().trim().min(12),
     momentId: nonEmpty2.optional(),
     verdict: external_exports.enum(["consistent", "conflict", "inconclusive"]),
-    hands: external_exports.array(external_exports.object({ actor: nonEmpty2, side: external_exports.enum(["left", "right"]), holding: nonEmpty2.optional(), state: nonEmpty2.optional() }).strict()).optional()
+    hands: external_exports.array(external_exports.object({
+      actor: nonEmpty2,
+      side: external_exports.enum(["left", "right"]),
+      holding: nonEmpty2.optional(),
+      state: nonEmpty2.optional(),
+      height: external_exports.enum(["below_waist", "waist", "chest", "face", "above_head"]).optional()
+    }).strict()).optional()
   }).strict()).optional(),
   observations: external_exports.array(external_exports.object({
     shotId: nonEmpty2,
@@ -165957,6 +165963,8 @@ var compositionCheckSchema = external_exports.object({
       x: external_exports.number().min(0).max(1),
       y: external_exports.number().min(0).max(1),
       look: external_exports.enum(["left", "center", "right"]).optional(),
+      vertical: external_exports.enum(["up", "level", "down"]).optional(),
+      crop: external_exports.enum(["head", "shoulders", "chest", "waist", "thigh", "knees", "full", "detail"]).optional(),
       partial: external_exports.boolean().optional()
     }).strict()) }).strict())
   }).strict()).optional(),
@@ -185020,6 +185028,7 @@ var storyboardShotInput = {
   required: ["type"],
   description: "Complete scenes-schema.md playback shot. On upsert, supply the complete shot; fields are not deep-merged. Extra visual and machine fields are preserved.",
   properties: {
+    moments: zodToJsonSchema(momentsSchema, { $refStrategy: "none" }),
     id: { type: "string", pattern: "^s\\d{4,}$", description: "Stable shot id. storyboard_apply assigns it; preserve it and do not edit it by hand." },
     type: enumInput(storyboardVocabulary?.TYPES, "Playback role, distinct from the scene render route and the camera preset."),
     scene: { type: "integer", minimum: 1, description: "Parent scene number in STRUCTURE." },
@@ -185032,6 +185041,7 @@ var storyboardShotInput = {
       additionalProperties: true,
       description: "Shot framing, action and execution details. The director sets the production route on scenes[].render.",
       properties: {
+        cameraWork: zodToJsonSchema(shotCameraWorkInputSchema, { $refStrategy: "none" }),
         techniques: { type: "array", description: "Authored choices from storyboard_read techniqueCatalog. Persist each technique id and this shot\u2019s reason. Match size/angle/camera fields to its fields; provider prompts consume its instructions. Icons do not verify actual footage.", items: { type: "object", additionalProperties: false, required: ["id", "reason"], properties: {
           id: { type: "string", ...techniqueIds.length ? { enum: techniqueIds } : {}, description: "Stable semantic technique id, including independent focus and viewpoint choices." },
           reason: { type: "string", minLength: 1, description: "The visible information or action that motivates this selection." },
@@ -189624,7 +189634,8 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
             actor: { type: "string" },
             side: { type: "string", enum: ["left", "right"] },
             holding: { type: "string" },
-            state: { type: "string" }
+            state: { type: "string" },
+            height: { type: "string", enum: ["below_waist", "waist", "chest", "face", "above_head"] }
           } } }
         }
       } },
@@ -189643,6 +189654,8 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
               x: { type: "number", minimum: 0, maximum: 1 },
               y: { type: "number", minimum: 0, maximum: 1 },
               look: { type: "string", enum: ["left", "center", "right"] },
+              vertical: { type: "string", enum: ["up", "level", "down"] },
+              crop: { type: "string", enum: ["head", "shoulders", "chest", "waist", "thigh", "knees", "full", "detail"] },
               partial: { type: "boolean" }
             } } }
           } } }

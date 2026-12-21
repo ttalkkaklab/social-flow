@@ -165,3 +165,43 @@ test('portable keyed cameras validate the complete path and report a stopped mov
   keys.splice(2,1);
   assert.match(f.plan().issues.join(),/spatial_path_invalid/);
 });
+
+test('a globe just above the frame still contributes a rim and a submitted crop can contradict the plan',()=>{
+  const c=card('angle');
+  const f=fixture(c);
+  f.hall.cameras={angle:front};
+  f.hall.landmarks={globe:[0,0,2.67]};
+  f.hall.landmarkRadiiM={globe:.12};
+  delete c.shot.location.staging;
+  c.shot.eyeline={mode:'look',subject:'guest',target:'host',horizontal:'right'};
+  c.shot.size='fs';
+  const p=f.plan();
+  assert.ok(p.frames[0].points.find(p=>p.id==='globe').edge);
+  assert.match(spatial.promptFor(p,'start',['guest','host']),/globe along the top edge/);
+  const seen=structuredClone(p.frames);
+  for (const frame of seen) Object.assign(frame.points.find(p=>p.id==='globe'),{partial:true,y:.01});
+  assert.deepEqual(spatial.compare(p,seen),[]);
+  Object.assign(seen[0].points.find(p=>p.id==='guest'),{crop:'chest',vertical:'up'});
+  seen[1].points=seen[1].points.filter(p=>p.id!=='globe');
+  const issues=spatial.compare(p,seen).join();
+  assert.match(issues,/vertical start guest/);
+  assert.match(issues,/crop start guest/);
+  assert.match(issues,/missing middle globe/);
+  c.shot.angle='high';
+  c.shot.size='cu';
+  c.shot.depth={mode:'deep'};
+  c.visual.camera={focusDistanceM:.6,fStop:1.4};
+  for (const code of ['angle_mismatch','size_mismatch','focus_miss']) assert.ok(f.plan().issues.join().includes(code));
+});
+test('addressing a wrong third person does not become valid with only two actors in view',async()=>{
+  const {turns}=await import('../../skills/storyboard/references/shot-geography.js').then(m=>m.default);
+  const shot=card('two');
+  shot.shot.eyeline={mode:'look',subject:'guest',target:'host',horizontal:'right',vertical:'level',targetDistance:'near'};
+  shot.performance=[{kind:'dialogue',character:'guest',to:'stranger',group:1}];
+  for (const delivery of ['on_screen','off_screen']) {
+    shot.narration=[{speaker:'guest',delivery}];
+    assert.ok(turns([shot])[0].conflicts.some(c=>c.code==='listener_ambiguous'));
+  }
+  shot.performance[0].to='host';
+  assert.deepEqual(turns([shot])[0].conflicts,[]);
+});

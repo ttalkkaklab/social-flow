@@ -60427,7 +60427,13 @@ var compositionCheckSchema = external_exports.object({
     observation: external_exports.string().trim().min(12),
     momentId: nonEmpty2.optional(),
     verdict: external_exports.enum(["consistent", "conflict", "inconclusive"]),
-    hands: external_exports.array(external_exports.object({ actor: nonEmpty2, side: external_exports.enum(["left", "right"]), holding: nonEmpty2.optional(), state: nonEmpty2.optional() }).strict()).optional()
+    hands: external_exports.array(external_exports.object({
+      actor: nonEmpty2,
+      side: external_exports.enum(["left", "right"]),
+      holding: nonEmpty2.optional(),
+      state: nonEmpty2.optional(),
+      height: external_exports.enum(["below_waist", "waist", "chest", "face", "above_head"]).optional()
+    }).strict()).optional()
   }).strict()).optional(),
   observations: external_exports.array(external_exports.object({
     shotId: nonEmpty2,
@@ -60437,6 +60443,8 @@ var compositionCheckSchema = external_exports.object({
       x: external_exports.number().min(0).max(1),
       y: external_exports.number().min(0).max(1),
       look: external_exports.enum(["left", "center", "right"]).optional(),
+      vertical: external_exports.enum(["up", "level", "down"]).optional(),
+      crop: external_exports.enum(["head", "shoulders", "chest", "waist", "thigh", "knees", "full", "detail"]).optional(),
       partial: external_exports.boolean().optional()
     }).strict()) }).strict())
   }).strict()).optional(),

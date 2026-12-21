@@ -818,6 +818,7 @@ const storyboardShotInput = {
     type: 'object', additionalProperties: true, required: ['type'],
     description: 'Complete scenes-schema.md playback shot. On upsert, supply the complete shot; fields are not deep-merged. Extra visual and machine fields are preserved.',
     properties: {
+        moments: zodToJsonSchema(momentsSchema, { $refStrategy: 'none' }),
         id: { type: 'string', pattern: '^s\\d{4,}$', description: 'Stable shot id. storyboard_apply assigns it; preserve it and do not edit it by hand.' },
         type: enumInput(storyboardVocabulary?.TYPES, 'Playback role, distinct from the scene render route and the camera preset.'),
         scene: { type: 'integer', minimum: 1, description: 'Parent scene number in STRUCTURE.' },
@@ -829,6 +830,7 @@ const storyboardShotInput = {
             type: 'object', additionalProperties: true,
             description: 'Shot framing, action and execution details. The director sets the production route on scenes[].render.',
             properties: {
+                cameraWork: zodToJsonSchema(shotCameraWorkInputSchema, { $refStrategy: 'none' }),
                 techniques: { type: 'array', description: 'Authored choices from storyboard_read techniqueCatalog. Persist each technique id and this shot’s reason. Match size/angle/camera fields to its fields; provider prompts consume its instructions. Icons do not verify actual footage.', items: { type: 'object', additionalProperties: false, required: ['id', 'reason'], properties: {
                             id: { type: 'string', ...(techniqueIds.length ? { enum: techniqueIds } : {}), description: 'Stable semantic technique id, including independent focus and viewpoint choices.' },
                             reason: { type: 'string', minLength: 1, description: 'The visible information or action that motivates this selection.' },
@@ -5182,6 +5184,7 @@ Returns: the file written or not, counts, and findings (! violation · warning).
                             reviewer: { type: 'string' }, observation: { type: 'string', minLength: 12 }, momentId: { type: 'string' }, verdict: { type: 'string', enum: ['consistent', 'conflict', 'inconclusive'] },
                             hands: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['actor', 'side'], properties: {
                                         actor: { type: 'string' }, side: { type: 'string', enum: ['left', 'right'] }, holding: { type: 'string' }, state: { type: 'string' },
+                                        height: { type: 'string', enum: ['below_waist', 'waist', 'chest', 'face', 'above_head'] },
                                     } } },
                         }
                     } },
@@ -5193,7 +5196,9 @@ Returns: the file written or not, counts, and findings (! violation · warning).
                                         guideFrame: { type: 'integer', minimum: 1, description: 'Copy only for additional middle samples marked with guideFrame.' },
                                         points: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['id', 'x', 'y'], properties: {
                                                     id: { type: 'string' }, x: { type: 'number', minimum: 0, maximum: 1 }, y: { type: 'number', minimum: 0, maximum: 1 },
-                                                    look: { type: 'string', enum: ['left', 'center', 'right'] }, partial: { type: 'boolean' },
+                                                    look: { type: 'string', enum: ['left', 'center', 'right'] }, vertical: { type: 'string', enum: ['up', 'level', 'down'] },
+                                                    crop: { type: 'string', enum: ['head', 'shoulders', 'chest', 'waist', 'thigh', 'knees', 'full', 'detail'] },
+                                                    partial: { type: 'boolean' },
                                                 } } },
                                     } } },
                         }

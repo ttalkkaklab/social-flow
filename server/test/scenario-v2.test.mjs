@@ -191,3 +191,18 @@ test('compare the complete scenario soundtrack across cuts and repeats, includin
   assert.equal(compareScenarioSpeech([{events:[thought]}],legacy).status,'matched');
   assert.equal(compareScenarioSpeech([null], board),null);
 });
+
+test('explicit scenario pronunciation controls the audible line without relaxing the assigned voice',()=>{
+  const {compareScenarioSpeech} = createRequire(import.meta.url)('../../skills/storyboard/references/scenario-speech.js');
+  const event={kind:'dialogue',character:'guest',delivery:'off_screen',text:'H08.',tts:'H zero eight.'};
+  const line={speaker:'guest',delivery:'off_screen',sub:'H08.',tts:'H zero eight.'};
+  const read=()=>compareScenarioSpeech([{events:[event]}],{SCENES:[{id:'s0001',type:'points',narration:[line]}]});
+  assert.equal(read().status,'matched');
+  line.speaker='clerk';
+  assert.equal(read().status,'different');
+  line.speaker='guest';
+  line.tts='H zero seven.';
+  assert.equal(read().status,'different');
+  delete event.tts;
+  assert.equal(read().status,'different');
+});

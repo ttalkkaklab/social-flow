@@ -103,6 +103,8 @@ function sceneState(board) {
     }
     const changes = lookup(spec?.changes,card.id) || [];
     const plan = {place,previous,changes,frames:[],issues:[]};
+    const lensTest = !!spec && !loc.staging;
+    const radii = spec?.landmarkRadiiM;
     if (spec && !roster.size && cast.length && !changes.some(c=>c.kind==='enter')) warn('spatial_roster_missing');
     if (spec && !actors.length && !keys.length && !samples.length) warn('spatial_camera_missing start');
     const shape = board.FORMAT?.aspect ?? board.FORMAT;
@@ -122,7 +124,7 @@ function sceneState(board) {
           roster.set(change.actor,{...old,position:change.position,height:change.height ?? old?.height,seat:change.seat,
             target:change.target ?? old?.target,exited:false});
         }
-        if (change.kind === 'look') roster.set(change.actor,{...old,target:change.target});
+        if (change.kind === 'look') roster.set(change.actor,{...old,target:change.target,vertical:change.vertical});
       }
       const seats = new Set();
       const points = [], world = new Map();
@@ -132,10 +134,18 @@ function sceneState(board) {
         if (!p) { warn('spatial_camera_missing '+phase); return; }
         const ray = lookup(person ? sample?.subjects : sample?.landmarks,id);
         const occluder = ray?.inFrame && ray.blockedBy;
-        const visible = ray ? ray.inFrame && !occluder : p.inFrame;
+        // A globe or sign can cross the frame edge with its origin outside.
+        // Test the projected envelope before declaring it absent.
+        const radius = !person && lookup(radii,id);
+        const rx = radius>0 && p.depth>radius ? radius*camera.lensMm/(36*p.depth) : 0;
+        const ry = rx*(camera.width && camera.height ? camera.width/camera.height : aspect);
+        const distance = v=>Math.max(-v,0,v-1);
+        const rim = rx>0 && !p.inFrame && Math.hypot(distance(p.xy[0])/rx,distance(p.xy[1])/ry)<1;
+        const visible = !occluder && (rim || (ray ? ray.inFrame : p.inFrame));
         const xy = ray?.xy || p.xy;
         const point = {id,kind:person?'actor':'landmark',seat,x:round(xy[0]),y:round(1-xy[1]),
           depth:round(ray?.depth ?? p.depth),visible:!!visible,blockedBy:occluder || undefined};
+        if (rim) Object.assign(point,{edge:true,radiusX:round(rx),radiusY:round(ry)});
         world.set(id,pos);
         if (ray && p.inFrame && ray.inFrame && Math.abs(ray.xy[0]-p.xy[0])>.13 && (!person || i===0))
           warn('spatial_projection_mismatch '+phase+' '+id);
@@ -177,6 +187,7 @@ function sceneState(board) {
         const target = a.target ?? gaze ?? (authored ? eye.target : null);
         if (a.target && gaze && gaze!==a.target) warn('spatial_target_changed '+phase+' '+actor.id);
         if (authored && target && target!==eye.target) warn('spatial_target_mismatch '+actor.id);
+        if (a.vertical) actor.vertical=a.vertical;
         if (!target || !world.has(target)) continue;
         actor.target=target;
         // Project a point along the gaze ray, in front of the eyes. Dividing
@@ -187,7 +198,7 @@ function sceneState(board) {
         const ahead=project(camera,origin.map((v,k)=>v+t*(aim[k]-v)),aspect);
         actor.look=horizontal(here.xy[0],ahead.xy[0]);
         const slope=ahead.xy[1]-here.xy[1];
-        actor.vertical=Math.abs(slope)<.065 ? 'level' : slope>0 ? 'up' : 'down';
+        actor.vertical=a.vertical || (Math.abs(slope)<.065 ? 'level' : slope>0 ? 'up' : 'down');
         if (authored && eye.vertical && actor.vertical!=='level' && eye.vertical!==actor.vertical)
           warn('spatial_vertical_mismatch '+actor.id);
         if (authored && eye.horizontal && eye.horizontal!==actor.look) warn('spatial_gaze_reversed '+actor.id);
@@ -209,12 +220,31 @@ function sceneState(board) {
           warn('spatial_axis_crossed '+key+' '+old.shotId+' '+phase);
         if (side!==undefined) room.banks.set(key,{side,shotId:card.id});
       }
+      if (lensTest && !i) {
+        const angle=card.shot?.angle, pitch=metrics.downDeg;
+        if ((angle==='high' && pitch<8) || (angle==='low' && pitch>-8) ||
+          (angle==='overhead' && pitch<80) || (angle==='eye' && Math.abs(pitch)>15))
+          warn('spatial_angle_mismatch '+angle+' '+pitch);
+        const range=metrics.focusRange;
+        const main=guide?.framing?.subjectId || visual.camera?.view?.subjectId || eye?.subject;
+        const size=card.shot?.size;
+        for (const p of points.filter(p=>p.visible && p.kind==='actor')) {
+          if (p.id===main && size) {
+            p.size=size;
+            if ((size==='cu' && p.bodySpan<1.95) || (['fs','ls','ws'].includes(size) && p.bodySpan>1.1))
+              warn('spatial_size_mismatch '+size+' '+p.id);
+          }
+          const sharp=card.shot?.depth?.mode==='deep' || card.shot?.depth?.focus===p.id;
+          if (range && sharp && (p.depth<range.nearM || range.farM!==null && p.depth>range.farM))
+            warn('spatial_focus_miss '+p.id);
+        }
+      }
       plan.frames.push({phase,camera,metrics,frame:sample?.frame,...(guideFrame ? {guideFrame} : matchedGuide ? {matchedGuide} : {}),points:points.sort((a,b)=>a.x-b.x)});
     }
     if (!spec) for (const a of actors) if (vector(a.end?.position) && roster.has(a.id))
       roster.set(a.id,{...roster.get(a.id),position:a.end.position,target:a.end.gazeTarget ?? roster.get(a.id).target});
     plan.issues=[...issues];
-    plan.carry={actors:Object.fromEntries(roster),landmarks:room.landmarks};
+    plan.carry={actors:Object.fromEntries(roster),landmarks:room.landmarks,...(radii ? {landmarkRadiiM:radii} : {})};
     results.set(card.id,plan);
     room.last = card.id;
   }
@@ -248,6 +278,11 @@ function promptFor(plan,phase,cast,text='',guideFrame) {
         (look && p.look && p.look!=='center' && look[1].toLowerCase()!==p.look))
         throw Error('spatial_prompt_reversed '+phase+' '+p.id);
     }
+    if (p.edge) {
+      const edge=p.y<0 ? 'top' : p.y>1 ? 'bottom' : p.x<0 ? 'left' : 'right';
+      labels.push('a partial view of '+p.id+' along the '+edge+' edge');
+      continue;
+    }
     labels.push(p.id+' at '+Math.round(p.x*100)+'% from left'+(p.look?', looking '+p.look+' toward '+p.target:''));
   }
   return labels.length ? 'Keep the projected order and seats from this camera. From left to right, '+labels.join('; ')+'.' : '';
@@ -280,6 +315,17 @@ function compare(plan,observations) {
       if (!actual) {problems.push('spatial_missing '+label+' '+p.id); continue;}
       if (p.look && !actual.look) problems.push('spatial_unverified gaze '+label+' '+p.id);
       else if (p.look && actual.look!==p.look) problems.push('spatial_gaze '+label+' '+p.id);
+      if (p.vertical && actual.vertical && actual.vertical!==p.vertical)
+        problems.push('spatial_vertical '+label+' '+p.id);
+      const crops={cu:['head','shoulders'],mcu:['chest'],ms:['waist'],mfs:['thigh','knees'],fs:['full'],ws:['full']};
+      if (actual.crop && crops[p.size] && !crops[p.size].includes(actual.crop))
+        problems.push('spatial_crop '+label+' '+p.id);
+      if (p.edge && !actual.partial) problems.push('spatial_edge '+label+' '+p.id);
+      if (p.edge && actual.partial) {
+        if (Math.abs(p.x-actual.x)>p.radiusX+.025 || Math.abs(p.y-actual.y)>p.radiusY+.025)
+          problems.push('spatial_drift '+label+' '+p.id);
+        continue;
+      }
       if (actual.partial && p.kind==='landmark') {
         problems.push('spatial_unverified landmark '+label+' '+p.id);
         continue;

@@ -944,13 +944,16 @@ export const compositionCheckSchema = z.object({
         shotId: nonEmpty, slot: nonEmpty, basis: z.string().regex(/^[a-f0-9]{64}$/), sha256: z.string().regex(/^[a-f0-9]{64}$/),
         reviewer: nonEmpty, observation: z.string().trim().min(12), momentId: nonEmpty.optional(),
         verdict: z.enum(['consistent', 'conflict', 'inconclusive']),
-        hands: z.array(z.object({ actor: nonEmpty, side: z.enum(['left', 'right']), holding: nonEmpty.optional(), state: nonEmpty.optional() }).strict()).optional(),
+        hands: z.array(z.object({ actor: nonEmpty, side: z.enum(['left', 'right']), holding: nonEmpty.optional(), state: nonEmpty.optional(),
+            height: z.enum(['below_waist', 'waist', 'chest', 'face', 'above_head']).optional() }).strict()).optional(),
     }).strict()).optional(),
     observations: z.array(z.object({
         shotId: nonEmpty, basis: z.string().regex(/^[a-f0-9]{64}$/),
         frames: z.array(z.object({ phase: z.enum(['start', 'middle', 'end']), guideFrame: z.number().int().positive().optional(), points: z.array(z.object({
                 id: nonEmpty, x: z.number().min(0).max(1), y: z.number().min(0).max(1),
-                look: z.enum(['left', 'center', 'right']).optional(), partial: z.boolean().optional(),
+                look: z.enum(['left', 'center', 'right']).optional(), vertical: z.enum(['up', 'level', 'down']).optional(),
+                crop: z.enum(['head', 'shoulders', 'chest', 'waist', 'thigh', 'knees', 'full', 'detail']).optional(),
+                partial: z.boolean().optional(),
             }).strict()) }).strict()),
     }).strict()).optional(),
     path: z.string().min(1), shotId: z.string().min(1).optional(), sceneNo: z.number().int().positive().optional(),

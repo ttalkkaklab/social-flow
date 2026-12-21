@@ -58,7 +58,7 @@ function inspectPictures(shot, basis, reads) {
       if (read.verdict!=='consistent') findings.push('picture_'+read.verdict);
     }
     checks.push({slot,sha256:hash,momentIds:guide.momentIds,hands:guide.visibleHands,findings,
-      ...(read ? {reviewer:read.reviewer,observation:read.observation} : {})});
+      ...(read ? {reviewer:read.reviewer,observation:read.observation,observedHands:read.hands} : {})});
   }
   return checks;
 }
@@ -178,11 +178,34 @@ function prepare(win, dir, options = {}) {
       ...(unmapped ? {spatialReview:'unverified'} : shot.spatial ? {spatialReview:result.some(f=>!f.startsWith('spatial_unverified') && !f.startsWith('spatial_observation_stale'))
         ? 'conflict' : result.length || unavailable ? 'unverified' : 'consistent'} : {}),
     };
+    // A held frame has no compulsory middle still. Its observed anchors
+    // can agree while the intervening performance remains unknown.
+    const anchored = shot.spatial?.frames.filter(frame=>frame.phase==='start' ||
+      frame.phase==='end' && shot.guides.some(g=>g.landing) || frame.guideFrame || frame.matchedGuide);
+    const stillFindings = anchored?.length && observation?.basis===basis
+      ? spatial.compare({...shot.spatial,frames:anchored},observation.frames) : [];
+    const stillContinuity = decision.pictureReview==='conflict' || decision.spatialReview==='conflict'
+      ? 'conflict' : decision.pictureReview==='consistent' && anchored?.length &&
+        observation?.basis===basis && !stillFindings.length ? 'consistent' : 'unverified';
+    const priorReads = previous && samePlace ? inspectPictures(previous,hash([previous,snapshots[index-2] || null]),options.pictureReads) : [];
+    const last = priorReads.at(-1), first=pictureChecks[0];
+    const joinChecks = [];
+    if (last && !last.findings.length && !first?.findings.length) {
+      for (const hand of first?.observedHands || []) {
+        if (!hand.holding || hand.holding==='empty') continue;
+        const owners = last.observedHands?.filter(h=>h.holding===hand.holding) ?? [];
+        const old = owners.find(h=>h.actor===hand.actor && h.side===hand.side);
+        const shared = first.observedHands.some(h=>owners.some(o=>o.actor===h.actor && o.side===h.side && o.holding===h.holding));
+        if (owners.length && !old && !shared) joinChecks.push('prop_transfer_unseen '+hand.holding);
+        if (old?.height && hand.height && old.height!==hand.height)
+          joinChecks.push('prop_height_change '+hand.holding+' '+old.height+' '+hand.height);
+      }
+    }
     const continuityDecision = decision.pictureReview==='conflict' || decision.spatialReview==='conflict' ||
       findings.some(f=>['different_production_opening','reverse_same_background_panel'].includes(f))
-      ? 'conflict' : decision.pictureReview==='consistent' && decision.spatialReview==='consistent'
+      ? 'conflict' : !joinChecks.length && decision.pictureReview==='consistent' && decision.spatialReview==='consistent'
         ? 'consistent' : 'unverified';
-    shots.push({...shot, incoming, reverseFromOpening, findings, basis,pictureChecks,...decision,continuityDecision,
+    shots.push({...shot, incoming, reverseFromOpening, findings, basis,pictureChecks,...decision,continuityDecision,stillContinuity,joinChecks,
       review: unavailable ? 'unverified' : !prior ? 'not_reviewed' :
         prior.basis === basis ? 'evidence_current' : 'stale'});
   }

@@ -7,6 +7,7 @@
 - [Compare the return](#compare-the-return)
 - [Portable camera plans and evidence](#portable-camera-plans-and-evidence)
 - [Measure before drawing](#measure-before-drawing)
+- [Check the edges and the join](#check-the-edges-and-the-join)
 
 ## Establish the room
 
@@ -160,3 +161,28 @@ the lens, trace wrist to fingertips and identify the thumb side. For the opposit
 the test. Check the owning sleeve and any rotation through contact before naming the hand.
 If two readers disagree, keep both observations and settle the reference point or request a new
 view. Keep an uncertain hand or partially visible landmark unverified.
+
+## Check the edges and the join
+
+For a globe or sign centred just beyond the crop, put its measured radius in metres in
+`places.hall.landmarkRadiiM`, keyed by the same ID as the landmark. A projected `edge`
+means part of it can show. Mark the visible rim with `partial:true` and coordinates inside
+the picture. Use multiple marks for a long or irregular structure. Confirm occlusion in
+Blender. A spherical bound alone cannot establish the silhouette.
+
+Use `vertical` on a `look` change to specify `up`, `level` or `down` when turning to an
+object outside the cast. Record `observations[].frames[].points[].vertical` and `crop`
+where readable. Accepted crop boundaries include `head`, `shoulders`, `chest`, `waist`,
+`thigh`, `knees`, `full` and `detail`. Never assign a hidden eye to a target by guesswork.
+A slight pitch down to the hands can still be at hand level. For portable cameras the
+review flags high or low angles with less than eight degrees of tilt and overhead views
+below eighty degrees. These are review tolerances. Compare the visible surfaces and
+emotional effect too. At a macro distance even f/8 may give a very thin sharp plane.
+Check that each subject required in focus lies inside the estimated range.
+
+Submit both adjacent shots' picture reads together. In each observed hand row, give
+`height` when visible (`below_waist`, `waist`, `chest`, `face`, `above_head`). Compare
+`joinChecks` against the blocking. A change of owner needs the shared hold and the release.
+If a prop changes height, follow the lift across the cut and inspect both ends of the move.
+`stillContinuity` concerns supplied picture anchors only. `continuityDecision` still
+requires the action and ending samples. Never fill those from a single held image.
