@@ -801,8 +801,12 @@ test('one resolution cannot cover two different unreadable moments, and required
   writeFileSync(receipt,JSON.stringify({...approved,assessments:[assess]}));
   assert.equal(packet().status,'stale');
   assert.match(packet().advice.join(' '),/conflict_unresolved/);
-  card.moments[1].requiresRead=true;
+  card.moments[1].pictureNeed='required';
   card.moments[1].readWindow={start:1,end:2};
+  save();
+  assert.throws(()=>record(both),/timed required picture/);
+  card.moments[1].pictureNeed='optional';
+  card.moments[1].requiresRead=true;
   save();
   assert.throws(()=>record(both),/requiresRead:true/);
   card.moments[1].pictureNeed='none';
@@ -822,4 +826,45 @@ test('one resolution cannot cover two different unreadable moments, and required
   assert.equal(packet().unresolvedConflicts,undefined);
   record();
   assert.equal(packet().status,'ready');
+});
+
+test('the pre-prompt reader sees listener changes, explicit looks and the optical cue', t=>{
+  const episode=mkdtempSync(join(tmpdir(),'sf-looks-'));
+  t.after(()=>rmSync(episode,{recursive:true,force:true}));
+  mkdirSync(join(episode,'storyboard'));
+  const eye=(subject,target,horizontal)=>({mode:'look',subject,target,horizontal,vertical:'level',targetDistance:'near'});
+  const pair=(id,subject,target)=>({id,scene:1,type:'points',duration:4,
+    visual:{character:['guest','host','clerk'],camera:{lensMm:50,fStop:2.8,focusDistanceM:2}},
+    shot:{size:'ms',angle:'eye',feel:'Distrust.',info:'Who answers?',eyeline:eye(subject,target,'right'),
+      cameraWork:{technique:'camera.static',reason:'Hold the argument.'}},
+    performance:[{key:id,kind:'dialogue',character:subject,to:target}]});
+  const a=pair('s0001','guest','host'), b=pair('s0002','host','guest'), c=pair('s0003','guest','host');
+  c.performance[0].to='clerk';
+  const board={STORY:{shotVideoVersion:2},STRUCTURE:{scenes:[{no:1,render:{mode:'generated_video'}}]},SCENES:[a,b,c]};
+  const prepare=()=>cameraReviewPacket(episode,board,1);
+  const result=prepare();
+  assert.equal(result.shots[2].dialogueTurns[0].previous.to,'host');
+  assert.match(result.shots[0].optics,/50 mm lens.*f\/2.8.*2 m/);
+  for (const code of ['eyeline_parallel','listener_ambiguous']) assert.ok(result.unresolvedConflicts.some(f=>f.code===code));
+  c.performance[0].group=1;
+  c.narration=[{speaker:'guest',tts:'One reply.',delivery:'off_screen'}];
+  assert.ok(prepare().unresolvedConflicts?.some(f=>f.code==='listener_ambiguous'));
+  c.shot.eyeline={mode:'none',reason:'Only the ticket is visible.'};
+  assert.ok(prepare().unresolvedConflicts?.some(f=>f.code==='listener_ambiguous'));
+  c.shot.eyeline=eye('clerk','guest','right');
+  assert.ok(!prepare().unresolvedConflicts?.some(f=>f.code==='listener_ambiguous'));
+  delete c.narration;
+  delete c.performance[0].group;
+  b.shot.eyeline.horizontal='left';
+  c.shot.eyeline=eye('guest','clerk','left');
+  assert.ok(!prepare().unresolvedConflicts?.some(f=>['listener_ambiguous','eyeline_parallel'].includes(f.code)));
+  c.shot.techniques=[{id:'camera.rack-focus',from:'Guest',to:'Clerk',on:'The reply'}];
+  c.shot.depth={mode:'shallow',focus:'Guest'};
+  assert.match(prepare().cameraCoverage.routeProblems.join(),/camera_rack_settle/);
+  delete c.performance;
+  c.moments=[{id:'cue',visible:'The reply starts.'},{id:'settle',visible:'Nothing changes.',readWindow:{start:2,end:3}}];
+  assert.match(prepare().cameraCoverage.routeProblems.join(),/camera_rack_anchor/);
+  c.moments[1].visible='Clerk comes into focus.';
+  c.visual.guideFrames=[{triggers:['result'],momentIds:['settle']}];
+  assert.doesNotMatch(prepare().cameraCoverage.routeProblems.join(),/camera_rack_/);
 });

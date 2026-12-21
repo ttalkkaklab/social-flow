@@ -11,6 +11,12 @@ function speechWords(text) {
     .flatMap(token => token.split(unspaced).filter(Boolean));
 }
 
+// A source line may supply an explicit pronunciation of a printed seat,
+// name or number. Never derive one by rewriting the board's own words.
+function spokenForm(event) {
+  return typeof event.tts==='string' && event.tts.trim() ? event.tts : event.text;
+}
+
 // Match the words the soundtrack receives, including repeats. A change of shot may
 // split a line; a delivery or speaker change may not silently absorb its words.
 function compareScenarioSpeech(beats, board) {
@@ -21,7 +27,7 @@ function compareScenarioSpeech(beats, board) {
   })) return null;
   const expected = beats.flatMap((beat, i) => orderedPerformance(beat.events || [])
     .filter(({e}) => ['dialogue', 'narration'].includes(e.kind))
-    .map(({e, j}) => ({beat:i + 1, event:j + 1, speaker:e.character, delivery:e.delivery, voiceoverKind:e.voiceoverKind, optional:beat.item === 'CTA', text:e.text})));
+    .map(({e, j}) => ({beat:i + 1, event:j + 1, speaker:e.character, delivery:e.delivery, voiceoverKind:e.voiceoverKind, optional:beat.item === 'CTA', text:spokenForm(e)})));
   const narrator = board.SB_DOC?.narratorCharacterId;
   const spoken = playbackEntries(Array.isArray(board.SCENES) ? board.SCENES : [])
     .filter(({s, unscheduled}) => !unscheduled && s.type !== 'outro' && s.beat !== 'cta')
@@ -77,4 +83,4 @@ function speechFindings(comparison) {
   }));
 }
 
-module.exports = {compareScenarioSpeech, speechFindings, speechWords};
+module.exports = {compareScenarioSpeech, speechFindings, speechWords, spokenForm};

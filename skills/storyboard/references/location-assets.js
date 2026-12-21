@@ -106,7 +106,8 @@ function context(win,index,dir){
   if(win.FORMAT&&Math.abs(camera.width/camera.height-ratio)>.002)throw new Error('location camera aspect differs from episode FORMAT');
   const resolved=C.resolvedObjects(m,b.stateId);
   if(b.mustShow.some(id=>resolved.find(o=>o.id===id)?.visible===false))throw new Error('mustShow landmark hidden by location state');
-  return {s,b,m,p,camera,sheetModels,scene,waypoints};
+  const room=win.SB_DOC?.spatialContinuity?.places?.[b.continuityGroup || b.id];
+  return {s,b,m,p,camera,sheetModels,scene,waypoints,room};
 }
 // What the set render holds, for the image prompt: inventory, state, invariants, landmarks and which proxy is whom.
 // english keeps out any name in another script, which an image model may letter into the picture.
@@ -272,7 +273,7 @@ function guideSubjects(ctx){
   return guideMarks;
 }
 function signature(ctx){return digest({...(ctx.b.staging?{staging:ctx.b.staging,portraitFit:portraitFit(ctx),openingSubjects:openingSubjects(ctx.s),
-  guideSubjects:guideSubjects(ctx),
+  guideSubjects:guideSubjects(ctx),...(ctx.room?{room:ctx.room}:{}),
   action:[ctx.s.summary,ctx.s.timeline?.action,ctx.s.visual?.action,ctx.s.performance,
     ctx.s.shot?.videoDesign?.before,ctx.s.shot?.videoDesign?.action,ctx.s.shot?.videoDesign?.after,
     ctx.s.shot?.videoDesign?.motion,ctx.s.visual?.frames?.endState,ctx.s.visual?.video?.promptSource?.action,

@@ -7,7 +7,7 @@ const {readContract, scenarioPrerequisites} = require('./scenario-v2.js');
 const {storyPerformance} = require('./story-performance.js');
 const {playbackEntries} = require('./shot-direction.js');
 const {performedShotAction} = require('./render-routing.js');
-const {compareScenarioSpeech, speechWords} = require('./scenario-speech.js');
+const {compareScenarioSpeech, speechWords, spokenForm} = require('./scenario-speech.js');
 
 const words = s => speechWords(s.normalize('NFKC').toLowerCase().replace(/\p{P}+/gu,' '));
 
@@ -245,7 +245,7 @@ function spokenPositions(keys, events, owner, tokens, occupied) {
   for (const key of keys) {
     const event = events.get(key);
     if (!event || event.kind === 'action') continue;
-    const target = words(event.text);
+    const target = words(spokenForm(event));
     const candidates = [];
     // Start at the cited line. Its uninterrupted continuation may occupy
     // unkeyed groups in this shot or the next one.
@@ -274,7 +274,9 @@ function spokenPositions(keys, events, owner, tokens, occupied) {
     });
     // The same words can occur on an earlier shot outside the cited passage.
     const shotsFor = (passage, quote = passage) => {
-      const excerpt = spokenExcerpt(event.text,span,passage);
+      // A pronunciation can change token count. Bind a complete source
+      // quote to the complete spoken span, never guess a partial offset.
+      const excerpt = passage===event.text ? span : spokenExcerpt(spokenForm(event),span,passage);
       const cited = quote === passage ? excerpt : spokenExcerpt(passage,excerpt,quote);
       return [...new Set(cited.map(token => token.card.id))];
     };
@@ -292,7 +294,7 @@ function spokenPositions(keys, events, owner, tokens, occupied) {
 
 // The shot action can contain several passages with dialogue between them.
 // Walk the same events as the blind export to compare the action and speech clocks.
-function performanceEnd(owner, spoken, passage, previous, event) {
+function performanceEnd(owner, spoken, passage, previous, event, key) {
   const here = previous?.index === owner.index ? previous : null;
   const rows = owner.performance;
   const start = spoken?.firstPosition ?? here?.position ?? 0;
@@ -303,8 +305,14 @@ function performanceEnd(owner, spoken, passage, previous, event) {
     const simultaneous = here && here.event.beat === event.beat && here.event.moment === event.moment;
     if (!simultaneous && here?.together && row.together === here.together) return;
     if (spoken) return {index:spoken.lastShot,position:spoken.lastPosition,together:spoken.lastTogether,event};
-    const offset = row.text.indexOf(passage,here?.position === i ? here.end : 0);
-    if (offset >= 0) return {index:owner.index,position:i,end:offset+passage.length,together:row.together,event};
+    // The image instruction may be translated. synopsisCoverage already
+    // checked it against the shot action. Use the original words only when
+    // the performed action independently carries the exact same event key.
+    const from = here?.position === i ? here.end : 0;
+    const quote = row.key===key && event.text?.trim() && !row.text.includes(passage)
+      ? event.text : passage;
+    const offset = row.text.indexOf(quote,from);
+    if (offset >= 0) return {index:owner.index,position:i,end:offset+quote.length,together:row.together,event};
   }
 }
 
@@ -329,7 +337,7 @@ function promiseShots(board, keys, events, placements = picturePlacements(board,
     }
     if (spoken?.castMatches === false || !(row.shotIds ?? [row.shotId]).every(id => id && unique.get(id))) row.passages = [];
     if (row.passages.length) {
-      const end = performanceEnd(pictures[0].owners[0],spoken,row.passages[0],previous,events.get(row.key));
+      const end = performanceEnd(pictures[0].owners[0],spoken,row.passages[0],previous,events.get(row.key),row.key);
       if (end) {
         previous = end;
         // A short passage can belong to a longer performed action. Keep the

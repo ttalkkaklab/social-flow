@@ -627,8 +627,18 @@ test('sheet rigs, a wrist handover and marked set cameras survive a two-shot sto
       execFileSync(blenderBin,['-b',source,'--python-expr',"import bpy; s=bpy.context.scene; c=s.camera.copy(); s.collection.objects.link(c); c.location=(25,25,25); s.timeline_markers.new('sheet',frame=2).camera=c; bpy.ops.wm.save_as_mainfile(filepath=bpy.data.filepath)"]);
       location.assets.blend.sha256=L.fileHash(source);fs.writeFileSync(manifest,JSON.stringify(location));
       setupProject(dir);
-      const makeShot=id=>({id,scene:1,pictureBeat:id,type:'points',summary:'Two people exchange a case.',shot:{size:id==='s0001'?'fs':'cu',angle:id==='s0001'?'eye':'dutch',render:{mode:'generated_video'}},
-        visual:{camera:{movement:'static'},character:[],props:['case'],frames:{mode:'first_frame'}}});
+      for(const id of ['giver','receiver']){
+        const folder=path.join(dir,'assets','characters',id),panels={};
+        fs.mkdirSync(folder,{recursive:true});
+        for(const name of ['face','front','back']){
+          const file=name+'.png';
+          fs.writeFileSync(path.join(folder,file),png);
+          panels[name]={file};
+        }
+        fs.writeFileSync(path.join(folder,'panels.json'),JSON.stringify({panels}));
+      }
+      const makeShot=id=>({id,scene:1,pictureBeat:id,type:'points',summary:'Two people exchange a case.',shot:{size:id==='s0001'?'mfs':'cu',angle:id==='s0001'?'eye':'dutch',render:{mode:'generated_video'}},
+        visual:{camera:{movement:'static'},character:id==='s0001'?['giver','receiver']:[],props:['case'],frames:{mode:'first_frame'}}});
       L.saveBoard(board,{FORMAT:'youtube-long-16x9',STRUCTURE:{version:STRUCTURE_VERSION,sequences:[{id:'q1',title:'Exchange',purpose:'Show the exchange',scenes:[1]}],scenes:[{no:1,place:'Workshop',locationId:m.id,time:'Noon',event:'They exchange a case',summary:'A handover.',charge:{open:'-',close:'+'},turn:'The receiver takes the case',directionDefaults:{cameraMoves:[{pictureBeat:'s0001',technique:'camera.dolly-in',cue:'The case rises.',target:'The case',path:'Move closer.',end:'Both hands fill the frame.'}]},videoDirection:{durationSeconds:3},parts:[{from:'s0002',videoDirection:{durationSeconds:1}}]}]},
         SB_DOC:{locations:[{id:m.id,name:'Workshop'}],characters:[{id:'giver'},{id:'receiver'}],props:[{id:'case',imageUrl:'red-study.png'}]},SCENES:[makeShot('s0001'),makeShot('s0002')]});
       offline(path.dirname(board));
@@ -896,16 +906,6 @@ test('sheet rigs, a wrist handover and marked set cameras survive a two-shot sto
       assert.deepEqual(cropped.shots[0].contact.portraitFit.actors.map(a=>a.id),['receiver']);
       assert.notEqual(cropped.shots[0].firstFrame,preview.start.path);
       L.saveBoard(board,staged);
-      for(const id of twoShot.visual.character){
-        const folder=path.join(dir,'assets','characters',id),panels={};
-        fs.mkdirSync(folder,{recursive:true});
-        for(const name of ['face','front','back']){
-          const file=name+'.png';
-          fs.writeFileSync(path.join(folder,file),png);
-          panels[name]={file};
-        }
-        fs.writeFileSync(path.join(folder,'panels.json'),JSON.stringify({panels}));
-      }
       const shotArgs={path:directory,id:vertical.id,frame:'start',prompt:'Two people exchange the case.'};
       const planned=shotImageRequest(shotArgs);
       assert.equal(planned.inputs[0],path.resolve(directory,preview.start.path));
@@ -938,15 +938,10 @@ test('sheet rigs, a wrist handover and marked set cameras survive a two-shot sto
       L.saveBoard(board,markedBoard);
       await manageLocation({action:'animatic',board,sceneNo:1});
       const onMark=guideFrame=>shotImageRequest({path:directory,id:marked.id,frame:'start',guideFrame});
-      const single=onMark(1);
-      assert.ok(single.warnings.some(w=>/guide_subject_mismatch:.*receiver/.test(w.what)));
-      assert.doesNotMatch(single.prompt,/receiver|Also in this frame/);
-      assert.ok(!single.refs.some(r=>r.role==='bystander'));
-      const furniture=onMark(2);
-      assert.match(furniture.prompt,/Set landmarks: cabinet centre/);
-      assert.ok(furniture.warnings.some(w=>/guide_subject_mismatch:.*giver.*receiver/.test(w.what)));
-      assert.doesNotMatch(furniture.prompt,/giver|receiver|Also in this frame/);
-      assert.ok(!furniture.refs.some(r=>['character','bystander'].includes(r.role)));
+      // Both the bystander and the principals survive narrow cast selections.
+      // A different camera or a real exit is needed to omit a visible person.
+      assert.throws(()=>onMark(1),/spatial_guide_missing start receiver/);
+      assert.throws(()=>onMark(2),/spatial_guide_missing end giver.*spatial_guide_missing end receiver/);
       L.saveBoard(board,withPlate);
       twoShot.shot.location.mustShow=[];
       assert.doesNotThrow(ask);

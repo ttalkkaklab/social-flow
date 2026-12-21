@@ -24,7 +24,7 @@ function layoutKey(card, preview) {
 }
 
 function landmarks(ctx) {
-  const selected = new Set([...(ctx.b.mustShow ?? []), ...(ctx.s.visual?.guideFrames ?? []).flatMap(g => g.visibleSubjects ?? [])]);
+  const selected = new Set([...Object.keys(ctx.room?.landmarks ?? {}), ...(ctx.b.mustShow ?? []), ...(ctx.s.visual?.guideFrames ?? []).flatMap(g => g.visibleSubjects ?? [])]);
   return ctx.m.objects.filter(o => selected.has(o.id)).map(o => o.id);
 }
 

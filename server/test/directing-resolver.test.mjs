@@ -110,6 +110,7 @@ test('quiet inserts stay unforced in action scenes while sequence checks flag ch
   assert.equal(report.shots.s0002.findings.some(f => f.code === 'action_vertical_pan_risk'), false);
   // s0004 quiet insert has zero action framing findings.
   assert.deepEqual(report.shots.s0004.findings, []);
+  assert.equal(report.shots.s0004.opening.size, "ecu");
   // Sequence findings catch missing geography setup + 3-shot tight Chaos Cinema run.
   assert.ok(report.sequenceFindings.some(f => f.code === 'action_missing_geography_setup'));
   assert.ok(report.sequenceFindings.some(f => f.code === 'action_chaos_cinema_run'));

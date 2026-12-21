@@ -180,6 +180,8 @@ test('compare a repeated move with its planned pace and visible landing',()=>{
 });
 
 test('cameraDrift names a hand-written prompt that drops or locks the board move', async () => {
+  assert.equal(cameraDrift('Move the camera straight back along its track 1.35 m.', 'dolly out'), null);
+  assert.equal(cameraDrift('Move the camera forward along the track.', 'dolly out'), 'contradicted');
   assert.equal(cameraDrift('Camera: dolly in. Bo points.', 'dolly in'), null);
   assert.equal(cameraDrift('The camera slowly zooms in on the subject from a fixed position.', 'zoom in'), null);
   assert.equal(cameraDrift('Camera stays locked so their movements are unmistakable.', 'dolly in'), 'contradicted');

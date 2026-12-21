@@ -315,6 +315,7 @@
       mode: { type: 'string', enum: ['shallow', 'deep', 'none'], description: 'shallow = one plane sharp, the rest soft; deep = every named plane sharp at once; none = not applicable' },
       reads: { type: 'integer', minimum: 1, description: 'How many separate things the viewer must read in this frame at the same time (a face, a document, a person in the doorway)' },
       focus: { type: 'string', minLength: 1, description: 'shallow: the sharp subject or subjects on the same focal plane' },
+      focusId: { type: 'string', minLength: 1, description: 'Measured focus subject ID in the shared set. Use focus for the photographic intent.' },
       planes: { type: 'array', minItems: 2, maxItems: 3, items: { type: 'string', minLength: 1 }, description: 'deep: what reads on each plane, listed front to back' },
       sound: { type: 'string', enum: ['near', 'full'], description: 'Historical input. Record new listening choices in sound.perspective independently of optical depth' },
       reason: { type: 'string', minLength: 1, description: 'Optional visual intent. Required for none to explain why optical depth does not apply' }
@@ -1171,8 +1172,8 @@
           if (!text(crossing.reason))
             bad('shot ' + x.no, 'shot.lineCrossing.reason says what makes the new side legible');
           if (crossing.method === 'neutral') {
-            const bridge = xs.find(y => y.no === crossing.bridgeShot);
-            if (!Number.isInteger(crossing.bridgeShot) || !bridge || bridge.no >= x.no || bridge.no <= previousNo || !(bridge.s.shot && bridge.s.shot.lineNeutral === true))
+            const bridge = xs.find(y => typeof crossing.bridgeShot === 'string' ? y.s.id === crossing.bridgeShot : y.no === crossing.bridgeShot);
+            if (!bridge || bridge.no >= x.no || bridge.no <= previousNo || !(bridge.s.shot && bridge.s.shot.lineNeutral === true))
               bad('shot ' + x.no, `a neutral crossing names a bridgeShot between the last shot on the old side (${previousNo}) and this shot, with shot.lineNeutral true`);
           } else if (crossing.bridgeShot !== undefined) {
             bad('shot ' + x.no, 'bridgeShot belongs only to a neutral crossing');

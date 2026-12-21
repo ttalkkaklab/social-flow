@@ -30,7 +30,7 @@ import { characterFieldsProperty } from './character-manage.js';
 import { CHANNEL_SLUG_RE } from './config.js';
 import { landingSchema, momentsSchema, boundaryBeforeSchema } from './shot-composition.js';
 import { actionGuidesSchema } from './msr-opening.js';
-import { sequencePatch, storySequenceSchema, storyMusicSchema, guideFramesSchema, openingSoundSchema, pictureBeatsSchema, titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, audienceEndForSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, sceneSchema, scenePatchSchema, sceneExitSchema, partEntrySchema, audienceEffectsSchema, sfxEntriesSchema, techniqueContract, cameraContract, motionThemeContract, motionGraphicTypes, stillCameraEffectList, shotViewContract, contract as storyboardContract } from './storyboard.js';
+import { compositionCheckSchema, lineCrossingSchema, coverageSchema, storyboardApplySchema, spatialContinuitySchema, sequencePatch, storySequenceSchema, storyMusicSchema, guideFramesSchema, openingSoundSchema, pictureBeatsSchema, titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, audienceEndForSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, sceneSchema, scenePatchSchema, sceneExitSchema, partEntrySchema, audienceEffectsSchema, sfxEntriesSchema, techniqueContract, cameraContract, motionThemeContract, motionGraphicTypes, stillCameraEffectList, shotViewContract, contract as storyboardContract } from './storyboard.js';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { MUSIC_GENERATION_MODES, MUSIC_SCALES } from './music-client.js';
 import { storyCatharsisSchema, storyEmotionSchema, storyIntensitySchema } from './story-devices.js';
@@ -918,7 +918,8 @@ const THREADS_SEARCH_OUTPUT: OutputSchema = {
 
 // Keep tool discovery available even when an install has lost its reference tree.
 const eyelineInput = (() => {
-  try { return { type: 'object', additionalProperties: true, description: 'Optional gaze plan. Use the directing skill for recommended fields; only a supplied shot reference must resolve.', properties: { matchShot: { type: 'integer', minimum: 1, description: 'Referenced shot position, one-based; must resolve when supplied' } } }; }
+  try { return { type: 'object', additionalProperties: true, description: 'Screen-relative eye target, independent of body yaw. Link reciprocal looks by one-based shot position.',
+    properties: storyboardContract().EYELINE_SCHEMA.properties }; }
   catch { return { type: 'object', description: 'Eyeline contract unavailable: restore skills/storyboard/references/structure-contract.js' }; }
 })();
 const compositionInput = (() => {
@@ -926,7 +927,8 @@ const compositionInput = (() => {
   catch { return { type: 'object', description: 'Composition contract unavailable: restore skills/storyboard/references/structure-contract.js' }; }
 })();
 const depthInput = (() => {
-  try { return { type: 'object', additionalProperties: true, description: 'Optical depth chosen from feel, info and the staged distances. Name the sharp subject (shallow) or list the simultaneously sharp planes front to back (deep). Use reason for the intended discovery or reaction.' }; }
+  try { return { type: 'object', additionalProperties: true, description: 'Choose the focal planes from viewer discovery order. Name one sharp subject or near-to-far planes.',
+    properties: storyboardContract().DEPTH_SCHEMA.properties }; }
   catch { return { type: 'object', description: 'Depth contract unavailable: restore skills/storyboard/references/structure-contract.js' }; }
 })();
 const shotViewInput = (() => {
@@ -966,6 +968,7 @@ const storyboardShotInput = {
   type: 'object', additionalProperties: true, required: ['type'],
   description: 'Complete scenes-schema.md playback shot. On upsert, supply the complete shot; fields are not deep-merged. Extra visual and machine fields are preserved.',
   properties: {
+    moments:zodToJsonSchema(momentsSchema, {$refStrategy:'none'}),
     id: { type: 'string', pattern: '^s\\d{4,}$', description: 'Stable shot id. storyboard_apply assigns it; preserve it and do not edit it by hand.' },
     performance: { type:'array',items:{type:'object',additionalProperties:true},description:'Ordered performed actions with key, kind and text, or speech with key, kind and 1-based group. Keep visible and spoken evidence in the shot.' },
     type: enumInput(storyboardVocabulary?.TYPES, 'Playback role, distinct from the scene render route and the camera preset.'),
@@ -978,19 +981,25 @@ const storyboardShotInput = {
       type: 'object', additionalProperties: true,
       description: 'Shot framing, action and execution details. The director sets the production route on scenes[].render.',
       properties: {
+        cameraWork:zodToJsonSchema(shotCameraWorkInputSchema, {$refStrategy:'none'}),
         techniques: { type: 'array', description: 'Authored choices from storyboard_read techniqueCatalog. Persist each technique id and this shot’s reason. Match size/angle/camera fields to its fields; provider prompts consume its instructions. Icons do not verify actual footage.', items: { type: 'object', additionalProperties: false, required: ['id','reason'], properties: {
           id: { type: 'string', ...(techniqueIds.length ? { enum: techniqueIds } : {}), description: 'Stable semantic technique id, including independent focus and viewpoint choices.' },
           reason: { type: 'string', minLength: 1, description: 'The visible information or action that motivates this selection.' },
+          fromId:{type:'string',minLength:1,description:'Stable ID in the opening focus marks.'},
+          toId:{type:'string',minLength:1,description:'Stable ID in the receiving focus marks.'},
           from: { type: 'string', minLength: 1, description: 'camera.rack-focus: the subject sharp first, in English' },
           to: { type: 'string', minLength: 1, description: 'camera.rack-focus: the subject sharp last, in English' },
-          on: { type: 'string', minLength: 1, description: 'camera.speed-ramp / camera.impact-shake: the moment the accent fires on, in English' },
+          on: { type: 'string', minLength: 1, description: 'camera.rack-focus, camera.speed-ramp or camera.impact-shake cue in English. For a rack use the same words in a moment before the guided arrival.' },
         } } },
-        size: { type: 'string', description: 'Canonical framing size: mfs=mid-thigh, ms=waist-up. Use arrangement, cutRole and visual.camera.view for other framing choices.' },
+        size: { type: 'string', description: 'Opening size from wide to tight: els, ls, ws, fs, mfs (mid-thigh), ms (waist), mcu, cu, choker, ecu. Use arrangement, cutRole and visual.camera.view for other framing choices.' },
         arrangement: enumInput(['single','two','three','group'], 'Participant arrangement in the frame'),
         cutRole: enumInput(['insert','reaction','cutaway'], 'Editorial function of the shot'),
         angle: { type: 'string', description: 'Camera angle. Recommended vocabulary is in the directing skill.' },
         infoType: { type: 'string', description: 'Information carried by the shot; must agree with its purpose. Recommended vocabulary is in the directing skill.' },
         landing:zodToJsonSchema(landingSchema,{$refStrategy:'none'}),
+        lineNeutral:{const:true,description:'A measured view on the axis.'},
+        lineCrossing:zodToJsonSchema(lineCrossingSchema,{$refStrategy:'none'}),
+        coverage:zodToJsonSchema(coverageSchema,{$refStrategy:'none'}),
         info: { type: 'string', description: 'What the viewer learns from this shot and who notices it first.' },
         feel: { type: 'string', description: 'What the viewer expects and how a visible cue changes that feeling. Set before choosing framing and movement.' },
         motionGraphic: {
@@ -5151,6 +5160,11 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
           info: {...storyboardShotInput.properties.shot.properties.info,type:['string','null']},
           why: {type:['string','null'],description:'Why this crop shows the cue better than another size.'},
           landing:zodToJsonSchema(landingSchema.nullable(),{$refStrategy:'none'}),
+          space:{type:'object',additionalProperties:false,properties:{line:{type:['string','null'],minLength:1}},
+            description:'Update only the axis label. A neutral view clears the previous label. A crossing sets its destination.'},
+          lineNeutral:{enum:[true,null],description:'A measured view on the axis. Clear with null.'},
+          lineCrossing:{anyOf:[storyboardShotInput.properties.shot.properties.lineCrossing,{type:'null'}],
+            description:'Name both sides and explain the change. For neutral use the bridge ID or board number.'},
           arrangement:{type:['string','null'],enum:['single','two','three','group',null]},
           cutRole:{type:['string','null'],enum:['insert','reaction','cutaway',null]},
           soundPerspective:{type:['string','null'],enum:['near','full',null],description:'Shot listening perspective, independent of optical depth. Null restores the scene default.'},
@@ -5173,6 +5187,8 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
           } },
           focus: { type: ['object', 'null'], additionalProperties: false, required: ['id', 'reason'], description: 'Focus technique (camera.rack-focus); null removes it', properties: {
             id: { type: 'string', description: 'camera.rack-focus' }, reason: { type: 'string', description: 'Which subject hands focus to which, and why' },
+            fromId:{type:'string',minLength:1,description:'Stable ID in the opening focus marks.'},
+            toId:{type:'string',minLength:1,description:'Stable ID in the receiving focus marks.'},
             on: {type:'string',description:'Action, sound or line that cues the focus change, in English'},
             from: { type: 'string', description: 'The subject sharp first, in English (the start image stages it in focus)' },
             to: { type: 'string', description: 'The subject sharp last, in English' },
@@ -5222,7 +5238,7 @@ Do NOT inspect here. Use storyboard_read. still_camera and generated_video requi
       type: 'object', additionalProperties: false,
       properties: {
         momentId: {type:'string',description:'Choose the picture of an acting moment on a shot-video v2 board.'},
-        guideFrame: {type:'integer', minimum:1, description:'One-based index in visual.guideFrames. Compose this row from its English picture or an explicit English prompt and adopt the versioned file into this row’s path. Include the same index on completion. Omit frame, role and editExisting.'},
+        guideFrame: {type:'integer', minimum:1, description:'One-based index in visual.guideFrames. Compose this row from its English picture or an explicit English prompt and adopt the versioned file into this row’s path. Include the same index on completion. Omit frame and role. To correct only this saved row, include editExisting and an English change prompt.'},
         path: { type: 'string', description: 'The storyboard directory or its scenes.js, e.g. data/channel/episodes/topic/storyboard' },
         id: { type: 'string', pattern: '^s\\d{4,}$', description: 'Stable shot id, e.g. s0001' },
         frame: { type: 'string', enum: ['start', 'end'], default: 'start', description: 'start: the first image · end: the last image of a first_last shot. On a shot-video board a generated shot has no end image (shot_video_owner): compose a later composition of the same shot as one of its guide frames with guideFrame.' },
@@ -5326,13 +5342,7 @@ Returns: the file written or not, counts, and findings (! violation · warning).
         shots: { type: 'array', items: { type: 'object', description: 'One positional upsert', properties: { no: { type: 'number', description: '1-based position' }, shot: storyboardShotInput }, required: ['no', 'shot'] }, description: 'Upsert shots by 1-based position; no = length + 1 appends. Not with the id fields in the same patch' },
         audienceEffects: zodToJsonSchema(audienceEffectsSchema, { $refStrategy: 'none' }),
         sfxEntries: zodToJsonSchema(sfxEntriesSchema, { $refStrategy: 'none' }),
-        imagePromptDrafts: { type: 'array', minItems: 1, description: 'Store planned image prompts without generating a frame. Include the board’s expectedSha256.', items: {
-          type: 'object', additionalProperties: false, required: ['id','role','prompt'], properties: {
-            id: {type:'string', pattern:'^s\\d{4,}$'},
-            role: {type:'string', enum:['start','end','shot_reference','scene_start','scene_end']},
-            prompt: {type:'string', minLength:1, description:'What this frame should show, in English.'},
-          },
-        } },
+        imagePromptDrafts: zodToJsonSchema(storyboardApplySchema.shape.imagePromptDrafts.unwrap(),{$refStrategy:'none'}),
         shotsById: { type: 'array', items: { type: 'object', description: 'One upsert by id', properties: { id: { type: 'string', pattern: '^s\\d{4,}$', description: 'The stable shot id (s0007) to replace' }, shot: storyboardShotInput }, required: ['id', 'shot'] }, description: 'Replace shots by their stable id — the shot keeps that id, an unknown id writes nothing. Preferred over shots once the board has ids: positions shift with every insert, ids do not' },
         insertShots: { type: 'array', items: { type: 'object', description: 'One insert', properties: { after: { type: 'number', description: '1-based position to insert after; 0 = at the start' }, afterId: { type: 'string', pattern: '^s\\d{4,}$', description: 'The shot id to insert after — instead of after' }, shots: { type: 'array', items: storyboardShotInput, description: 'Shots to insert, in order' } }, required: ['shots'] }, description: 'Insert shots after a 1-based position (0 = at the start) or after the shot with afterId — exactly one of the two per entry' },
         transitions: {
@@ -5350,7 +5360,11 @@ Returns: the file written or not, counts, and findings (! violation · warning).
         removeShotIds: { type: 'array', items: { type: 'string', pattern: '^s\\d{4,}$', description: 'A stable shot id' }, description: 'Shot ids to drop (resolved before inserts). Not with the position fields in the same patch' },
         removeScenes: { type: 'array', items: { type: 'number', description: 'Scene number' }, description: 'Scene numbers to drop from STRUCTURE.scenes and from every sequence' },
         removeSequences: { type: 'array', items: { type: 'string', description: 'Sequence id' }, description: 'Sequence ids to drop' },
-        globals: { type: 'object', description: 'Other window.* blocks to set — FORMAT, THEME (motionGraphicTheme: {id: auto or theme id, context?, reason?} sets the common motion theme; explicit shot ids or contexts override it), COMPREHENSION, STORY, PRODUCTION, MUSIC, SFX, VOICE, MOTION_POLICY. CLICHES belongs to story_cliche and cannot be changed here (cliche_record); PRODUCTION.clicheUse keeps the value the board has (cliche_choice_kept), and a PRODUCTION patch that changes whether clichés apply by default is reported (cliche_mode_changed). MUSIC.$mix is optional sound-design metadata; SFX keeps logical asset ids only. PRODUCTION.mode: full_video, video_80, video_50, video_30, video_lt10, no_video (hook_only/stills_only/hybrid are legacy). New selections write renderRatioVersion:1.' },
+        globals: { type: 'object', properties:{
+          SB_DOC:{type:'object',additionalProperties:true,properties:{
+            spatialContinuity:zodToJsonSchema(spatialContinuitySchema,{$refStrategy:'none'}),
+          }},
+        },additionalProperties:true,description: 'Other window.* blocks to set — FORMAT, THEME (motionGraphicTheme: {id: auto or theme id, context?, reason?} sets the common motion theme; explicit shot ids or contexts override it), COMPREHENSION, STORY, PRODUCTION, MUSIC, SFX, VOICE, MOTION_POLICY. CLICHES belongs to story_cliche and cannot be changed here (cliche_record); PRODUCTION.clicheUse keeps the value the board has (cliche_choice_kept), and a PRODUCTION patch that changes whether clichés apply by default is reported (cliche_mode_changed). MUSIC.$mix is optional sound-design metadata; SFX keeps logical asset ids only. PRODUCTION.mode: full_video, video_80, video_50, video_30, video_lt10, no_video (hook_only/stills_only/hybrid are legacy). New selections write renderRatioVersion:1.' },
         expectedSha256: { type: 'string', pattern: '^[a-f0-9]{64}$', description: 'Current scenes.js hash from storyboard_read; required when editing propSheet on an existing board.' },
         assetSearch: {type:'object', description:'Standalone with expectedSha256. Only when all search tools including host are unavailable, ask once and record the explicit reply for subsequent props, outfits and backgrounds on this board. Never infer consent from too few results. Restore to require search again.', additionalProperties:false, required:['action'], properties:{
           action:{type:'string',enum:['skip','restore']}, hostSearchUnavailable:{type:'boolean'}, confirmWithoutSearch:{type:'boolean'}, reason:{type:'string'}, userReply:{type:'string'}
@@ -5380,11 +5394,54 @@ Returns: the file written or not, counts, and findings (! violation · warning).
     name: 'composition_check',
     title: 'Compare shot compositions across a cut',
     annotations: HINT.local,
-    description: 'Read shot images and plan metadata as a review packet in playback order. Returns local image locators and byte hashes, incoming shot, camera, blocking, landmark and prop cues, and reverse angles sharing a background panel. Call before generation to inspect the reference choices, or after generation to open the original pictures and compare them. Pass reviewed shot IDs and basis hashes to detect replaced sources and changed adjacent plans. An evidence match does not rate visual quality. No model call or file write.',
+    description: 'Read shot images and plan metadata as a review packet in playback order. Returns local image locators and byte hashes, incoming shot, camera, blocking, landmark and prop cues, and reverse angles sharing a background panel. Call before generation to inspect the reference choices, or after generation to open the original pictures and compare them. Check spatial.carry for the next sequence. Compare observed start, middle and end points against projected actors, gaze and landmarks with observations. Pass reviewed shot IDs and basis hashes to detect replaced sources and changed adjacent plans. An evidence match does not rate visual quality. No model call or file write.',
     inputSchema: {type:'object', additionalProperties:false, required:['path'], properties:{
       path:{type:'string',minLength:1,description:'Storyboard directory or scenes.js.'},
       shotId:{type:'string',minLength:1,description:'One stable shot ID; includes its incoming cut.'},
       sceneNo:{type:'integer',minimum:1,description:'Restrict displayed rows to this scene.'},
+      pictureReads:{type:'array',description:'Blind original-image inspection. Record the observed moment, hand, prop ID and condition separately for each pictureChecks slot. The tool checks evidence and never infers acceptance from filenames.',items:{
+        type:'object',additionalProperties:false,required:['shotId','slot','basis','sha256','reviewer','observation','verdict'],properties:{
+          shotId:{type:'string'},slot:{type:'string'},basis:{type:'string',pattern:'^[a-f0-9]{64}$'},sha256:{type:'string',pattern:'^[a-f0-9]{64}$'},
+          reviewer:{type:'string'},observation:{type:'string',minLength:12},momentId:{type:'string'},verdict:{type:'string',enum:['consistent','conflict','inconclusive']},
+          details:{type:'object',additionalProperties:false,required:['wardrobe','prop','set'],description:'Compare visible fastenings, edges, graphics and set details with the incoming picture. Mark hidden details separately.',
+            properties:Object.fromEntries(['wardrobe','prop','set'].map(key=>[key,{type:'string',enum:['match','changed','hidden']}]))},
+          departures:{type:'array',description:'Previously seen grips leaving this crop. Record the edge and visible cause. This never proves an unseen transfer.',items:{
+            type:'object',additionalProperties:false,required:['actor','side','holding','edge','cue'],properties:{
+              actor:{type:'string'},side:{type:'string',enum:['left','right']},holding:{type:'string'},
+              edge:{type:'string',enum:['top','bottom','left','right']},cue:{type:'string',minLength:1},
+          }}},
+          propSpans:{type:'array',description:'Full width divided by original frame width for comparable props facing camera. Omit clipped or foreshortened edges.',items:{
+            type:'object',additionalProperties:false,required:['id','width'],properties:{id:{type:'string'},width:{type:'number',exclusiveMinimum:0,maximum:1}},
+          }},
+          hands:zodToJsonSchema(compositionCheckSchema.shape.pictureReads.unwrap().element.shape.hands.unwrap(),{$refStrategy:'none'}),
+        }}},
+      measurements:{type:'array',description:'Optional measurements.json from the local reader. Recompute 41-pixel contrast patches on the bound PNG.',items:{
+        type:'object',additionalProperties:false,required:['shotId','basis','sha256','phase','width','height','samples'],properties:{
+          shotId:{type:'string'},basis:{type:'string',pattern:'^[a-f0-9]{64}$'},sha256:{type:'string',pattern:'^[a-f0-9]{64}$'},
+          phase:{type:'string',enum:['start','middle','end']},guideFrame:{type:'integer',minimum:1},
+          width:{type:'integer',minimum:1},height:{type:'integer',minimum:1},
+          samples:{type:'array',maxItems:128,items:{type:'object',additionalProperties:false,required:['id','left','top','size','rms'],properties:{
+            id:{type:'string'},left:{type:'integer',minimum:0},top:{type:'integer',minimum:0},
+            size:{type:'integer',enum:[41]},rms:{type:'number',minimum:0},
+          }}},
+        }}},
+      observations:{type:'array',description:'Independent observations of original pictures or video frames for this basis. Coordinates range from 0 to 1 from top left. Leave unseen phases out.',items:{
+        type:'object',additionalProperties:false,required:['shotId','basis','frames'],properties:{
+          shotId:{type:'string'},basis:{type:'string',pattern:'^[a-f0-9]{64}$'},
+          frames:{type:'array',items:{type:'object',additionalProperties:false,required:['phase','points'],properties:{
+            phase:{type:'string',enum:['start','middle','end']},
+            guideFrame:{type:'integer',minimum:1,description:'Copy only for additional middle samples marked with guideFrame.'},
+            points:{type:'array',items:{type:'object',additionalProperties:false,required:['id','x','y'],properties:{
+              id:{type:'string'},x:{type:'number',minimum:0,maximum:1},y:{type:'number',minimum:0,maximum:1},
+              look:{type:'string',enum:['left','center','right']},vertical:{type:'string',enum:['up','level','down']},
+              eyesClosed:{type:'boolean',description:'Observed eyelids. Omit if hidden. Closed eyes have no visible gaze direction.'},
+              crop:{type:'string',enum:['head','shoulders','chest','waist','thigh','knees','full','detail']},
+              edgeOn:{type:'boolean',description:'Only a thin edge is visible.'},focus:{type:'string',enum:['sharp','soft']},
+              changed:{type:'string',minLength:1,description:'Describe an unmotivated appearance change, such as reversed lettering or a different grille.'},
+              partial:{type:'boolean'},
+            }}},
+          }}},
+        }}},
       reviewed:{type:'array',description:'Previously inspected incoming cuts.',items:{type:'object',additionalProperties:false,required:['shotId','basis'],properties:{shotId:{type:'string',minLength:1},basis:{type:'string',pattern:'^[a-f0-9]{64}$'}}}},
     }},
   },

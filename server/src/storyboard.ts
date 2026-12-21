@@ -178,6 +178,7 @@ function shotDirection(): { facts(board: unknown): Record<string, unknown>; dige
 export const techniqueSelectionSchema = z.array(z.object({
   id: nonEmptyTechniqueId(),
   reason: z.string().trim().min(1).optional().describe('Why this technique serves this shot’s information or action; camera.static may go without one'),
+  fromId: z.string().trim().min(1).optional(), toId: z.string().trim().min(1).optional(),
   from: z.string().trim().min(1).optional().describe('Rack focus: the subject sharp first, in English'),
   to: z.string().trim().min(1).optional().describe('Rack focus: the subject sharp last, in English'),
   on: z.string().trim().min(1).optional().describe('Action, line or sound that cues a focus change or beat accent, in English'),
@@ -443,7 +444,7 @@ export const structureSchema = z
   .strict();
 export type Structure = z.infer<typeof structureSchema>;
 
-const coverageSchema = z.object({
+export const coverageSchema = z.object({
   viewDescription: nonEmpty.optional().describe('English camera placement, foreground and readable faces for the intended viewer response'),
   angleReason: nonEmpty.optional().describe('Why this viewpoint serves shot.feel and reveals shot.info'),
   referenceUse: z.enum(['composition','continuity']).optional().describe('Use continuity for wardrobe and setting when the reference comes from a different setup'),
@@ -452,13 +453,14 @@ const coverageSchema = z.object({
   action: z.string().trim().min(1).optional().describe('Visible action that carries this cut when no 30° or two-step change is used'),
 }).passthrough();
 
-const lineCrossingSchema = z.object({
+export const lineCrossingSchema = z.object({
   method: z.enum(['camera_move', 'subject_move', 'neutral', 'intentional']),
   from: nonEmpty.describe('The previous space.line value'),
   to: nonEmpty.describe('The new space.line value'),
   reason: nonEmpty.describe('What the viewer sees that makes the new side legible'),
-  bridgeShot: z.number().int().positive().optional().describe('Earlier neutral shot number; required only for method "neutral"'),
-}).strict();
+  bridgeShot: z.union([nonEmpty,z.number().int().positive()]).optional().describe('Stable neutral shot ID or its one-based board number, only for a neutral crossing'),
+}).strict().refine(c=>c.from!==c.to && (c.method==='neutral')===(c.bridgeShot!==undefined),
+  'Name different sides and supply a bridge only for a neutral crossing.');
 
 /** The grammar half of a shot is exact; the visual plan and the machine layer pass through (scenes-schema.md owns them). */
 export const compositionSchema = z.record(z.unknown());
@@ -486,6 +488,14 @@ const usesCameraStates = (scene?: {directionDefaults?: SceneDefaults}) => {
   return !!defaults && (defaults.cameraHolds !== undefined || defaults.cameraRest !== undefined ||
     !!defaults.cameraMoves?.some(move => move.amplitude !== undefined || move.scale !== undefined));
 };
+const gripView = {
+  form:z.enum(['flat','solid']).optional().describe('For a held object, distinguish a sheet with two faces from a solid object such as a tool.'),
+  forearmFrom:z.enum(['left','lower_left','below','lower_right','right','upper_right','above','upper_left']).optional()
+    .describe('Direction from the grip back toward the elbow in this picture. Omit if the wrist and sleeve are hidden.'),
+  thumb:z.enum(['near','far','edge']).optional().describe('Where the thumb contacts a flat prop relative to the lens.'),
+  face:z.enum(['front','back','edge']).optional().describe('Which physical face of a flat prop the camera sees. Keep front tied to the same identifying detail across reverses.'),
+  height:z.enum(['below_waist','waist','chest','face','above_head']).optional().describe('Height relative to the holder. Omit if the crop hides the reference.'),
+};
 export const guideFramesSchema = z.array(z.object({
   imageDirection: imageDirectionSchema.optional(),
   id: nonEmpty.optional(), momentIds: momentIdsSchema.optional(),
@@ -495,7 +505,7 @@ export const guideFramesSchema = z.array(z.object({
   prompt: nonEmpty.optional().describe('Saved image prompt for this guide, authored through prompt_write'),
   cameraAnchor: z.enum(['start','via','end']).optional().describe('A composition along the scene move on this pictureBeat. Add a via only when the route needs it. These pictures stay in a single shot.'),
   visibleSubjects: z.array(nonEmpty).optional().describe('IDs of actors, props or set objects that must be visible at this camera mark. Use an empty list for a deliberately empty view.'),
-  visibleHands: z.array(z.object({actor:nonEmpty,side:z.enum(['left','right','either'])}).strict()).nonempty().optional().describe('The staged wrists that the camera must show for an acting cue or handover.'),
+  visibleHands: z.array(z.object({actor:nonEmpty,side:z.enum(['left','right','either']),holding:nonEmpty.optional(),state:nonEmpty.optional(),...gripView}).strict()).nonempty().optional().describe('The staged wrists that the camera must show for an acting cue or handover.'),
   visibleRegions: z.array(z.object({actor:nonEmpty,part:z.enum(['head','face','eyes','mouth','chest','feet']),center:z.boolean().optional()}).strict()).nonempty().optional().describe('An actor and body region required in the picture. Set center when the feature is framed in the middle.'),
   framing: z.object({
     subjectId:nonEmpty,
@@ -579,7 +589,7 @@ export const shotSchema = z
         depth: depthSchema.optional(),
         coverage: coverageSchema.optional(),
         lineNeutral: z.literal(true).optional(),
-        lineCrossing: z.record(z.unknown()).optional(),
+        lineCrossing: lineCrossingSchema.optional(),
         motionGraphic: z.object({
           version: z.literal(1),
           type: z.string().refine(value => motionGraphicTypes().includes(value), 'unknown motion graphic type'),
@@ -1045,6 +1055,7 @@ export function readStoryboard(args: z.infer<typeof storyboardReadSchema>): Reco
       techniques: scene.shot?.techniques || [], findings: techniqueContract().findings(scene) })),
   };
   const doc = win.SB_DOC as Record<string, unknown> | undefined;
+  if (doc?.spatialContinuity) result.spatialContinuity = doc.spatialContinuity;
   if (doc?.props || doc?.propContinuity) result.propSheet = { props: doc.props, continuity: doc.propContinuity };
   result.inspection = { mediaViewed: false, evidenceStatus: 'not_verified',
     note: 'This response reads plans and recorded reviews only. Open referenced assets and verify current evidence before reporting visual quality or review validity.' };
@@ -1092,7 +1103,40 @@ export function readStoryboard(args: z.infer<typeof storyboardReadSchema>): Reco
   return result;
 }
 
+const spatialContinuity = () => loadFromHere(join(REFERENCES_DIR,'spatial-continuity.js')) as {
+  sceneState(board:Board):Map<string,unknown>;
+  promptFor(plan:unknown,phase:string,cast:string[],text:string,guideFrame?:number):string;
+};
+
 export const compositionCheckSchema = z.object({
+  measurements:z.array(z.object({
+    shotId:nonEmpty,basis:z.string().regex(/^[a-f0-9]{64}$/),sha256:z.string().regex(/^[a-f0-9]{64}$/),
+    phase:z.enum(['start','middle','end']),guideFrame:z.number().int().positive().optional(),
+    width:z.number().int().positive(),height:z.number().int().positive(),
+    samples:z.array(z.object({id:nonEmpty,left:z.number().int().nonnegative(),top:z.number().int().nonnegative(),
+      size:z.literal(41),rms:z.number().finite().nonnegative()}).strict()).max(128),
+  }).strict()).optional(),
+  pictureReads:z.array(z.object({
+    shotId:nonEmpty,slot:nonEmpty,basis:z.string().regex(/^[a-f0-9]{64}$/),sha256:z.string().regex(/^[a-f0-9]{64}$/),
+    reviewer:nonEmpty,observation:z.string().trim().min(12),momentId:nonEmpty.optional(),
+    verdict:z.enum(['consistent','conflict','inconclusive']),
+    details:z.object({wardrobe:z.enum(['match','changed','hidden']),prop:z.enum(['match','changed','hidden']),
+      set:z.enum(['match','changed','hidden'])}).strict().optional(),
+    departures:z.array(z.object({actor:nonEmpty,side:z.enum(['left','right']),holding:nonEmpty,
+      edge:z.enum(['top','bottom','left','right']),cue:nonEmpty}).strict()).optional(),
+    propSpans:z.array(z.object({id:nonEmpty,width:z.number().positive().max(1)}).strict()).optional(),
+    hands:z.array(z.object({actor:nonEmpty,side:z.enum(['left','right']),holding:nonEmpty.optional(),state:nonEmpty.optional(),...gripView}).strict()).optional(),
+  }).strict()).optional(),
+  observations:z.array(z.object({
+    shotId:nonEmpty,basis:z.string().regex(/^[a-f0-9]{64}$/),
+    frames:z.array(z.object({phase:z.enum(['start','middle','end']),guideFrame:z.number().int().positive().optional(),points:z.array(z.object({
+      id:nonEmpty,x:z.number().min(0).max(1),y:z.number().min(0).max(1),
+      look:z.enum(['left','center','right']).optional(),vertical:z.enum(['up','level','down']).optional(),
+      crop:z.enum(['head','shoulders','chest','waist','thigh','knees','full','detail']).optional(),
+      edgeOn:z.boolean().optional(),focus:z.enum(['sharp','soft']).optional(),changed:nonEmpty.optional(),
+      partial:z.boolean().optional(),eyesClosed:z.boolean().optional(),
+    }).strict())}).strict()),
+  }).strict()).optional(),
   path: z.string().min(1), shotId: z.string().min(1).optional(), sceneNo: z.number().int().positive().optional(),
   reviewed: z.array(z.object({shotId: z.string().min(1), basis: z.string().regex(/^[a-f0-9]{64}$/)}).strict()).optional(),
 }).strict();
@@ -1132,7 +1176,46 @@ export const scenarioCheckSchema = z.union([
 ]);
 
 export const productionSchema = z.object({ mode: tuple([...V.PRODUCTION_MODES, 'hook_only', 'stills_only', 'hybrid']).optional(), renderRatioVersion: z.literal(1).optional() }).passthrough();
+const xyz = z.array(z.number().finite()).length(3);
+const focusMarkSchema = z.object({
+  distanceM:z.number().positive(),ids:z.array(nonEmpty).min(1),
+  fStop:z.number().positive().optional().describe('Aperture at this mark. Otherwise use the shot aperture.'),
+  props:z.record(z.union([xyz,z.object({
+    position:xyz,normal:xyz,readers:z.array(nonEmpty).describe('Use camera and the IDs of any actors who must read this face.'),
+    face:z.enum(['front','back']).optional().describe('Physical side the normal points out of, even when only the edge is visible.'),
+    edgeOn:z.boolean().optional(),
+  }).strict()])).optional(),
+}).strict();
+const cameraMarkSchema = z.object({
+  position:xyz,target:xyz.optional(),rotationQuaternion:z.array(z.number().finite()).length(4).optional(),
+  lensMm:z.number().positive(),at:z.number().min(0).max(1).optional(),guideFrame:z.number().int().positive().optional(),
+  width:z.number().positive().optional(),height:z.number().positive().optional(),rollDeg:z.number().optional(),
+}).strict().refine(c=>!!c.target || !!c.rotationQuaternion,'Supply the lens target or its rotation quaternion');
+const verticalMark=z.enum(['up','level','down']);
+const personMarkSchema=z.object({
+  position:xyz,height:z.number().positive(),seat:nonEmpty.optional(),headRadiusM:z.number().positive().optional(),
+  target:nonEmpty.nullable().optional(),vertical:verticalMark.optional(),eyesClosed:z.boolean().optional(),exited:z.boolean().optional(),
+}).strict();
+export const spatialContinuitySchema=z.object({
+  version:z.literal(1),places:z.record(z.object({
+    actors:z.record(personMarkSchema),landmarks:z.record(xyz).optional(),landmarkRadiiM:z.record(z.number().positive()).optional(),
+    changes:z.record(z.array(personMarkSchema.partial().extend({
+      actor:nonEmpty,phase:z.enum(['start','middle','end']),kind:z.enum(['enter','exit','move','look','pose']),reason:nonEmpty,
+      headOffsetM:xyz.optional().describe('Pose only. Absolute eye displacement from the upright mark in world metres. Keep feet and seat fixed.'),
+      guideFrame:z.number().int().positive().optional(),
+    }))).optional(),
+    cameras:z.record(z.union([cameraMarkSchema,z.array(cameraMarkSchema).min(3)])).optional(),
+    focusMarks:z.record(z.record(focusMarkSchema)).optional(),
+  }).strict()),
+}).strict();
+
 const globalsSchema = z.record(z.string().regex(/^[A-Z][A-Z0-9_]*$/, 'a window.* global is UPPER_CASE'), z.unknown()).superRefine((value, ctx) => {
+  const registry=(value.SB_DOC as {spatialContinuity?:unknown} | null)?.spatialContinuity;
+  if (registry!==undefined) {
+    const result=spatialContinuitySchema.safeParse(registry);
+    if (!result.success) for (const issue of result.error.issues)
+      ctx.addIssue({...issue,path:['SB_DOC','spatialContinuity',...issue.path]});
+  }
   if (value.PRODUCTION === undefined) return;
   const parsed = productionSchema.safeParse(value.PRODUCTION);
   if (!parsed.success) for (const issue of parsed.error.issues) ctx.addIssue({ ...issue, path: ['PRODUCTION', ...issue.path] });
@@ -1207,7 +1290,7 @@ export const storyboardApplySchema = z.object({
     z.object({id:shotIdSchema, role:imagePromptRole, prompt:nonEmpty}).strict(),
     z.object({id:shotIdSchema, guideFrame:z.number().int().positive(), prompt:nonEmpty}).strict(),
   ])).min(1).optional()
-    .describe('Save planned image text by shot and frame role before generation. Supply the current expectedSha256.'),
+    .describe('Supply the current expectedSha256. For each draft, select the shot ID and either a frame role or a one-based guideFrame.'),
   insertShots: z.array(z.object({
     after: z.number().int().min(0).optional(),
     afterId: shotIdSchema.optional(),
@@ -1565,16 +1648,28 @@ export function patchImageDrafts(shots: Shot[], scenes: Scene[], drafts: NonNull
   for (const draft of drafts) {
     const {id,prompt} = draft;
     const at = shotIndex(shots, id, 'imagePromptDrafts');
-    const key = id + ':' + ('role' in draft ? draft.role : 'guide-' + draft.guideFrame);
+    const shot = shots[at];
+    const scene = scenes.find(scene=>scene.no===shot.scene);
+    const opening = openingMark(shot);
+    const shared = shotOwned && shotVideo().isGeneratedShot(scene,shot) &&
+      ('role' in draft ? draft.role==='start' || draft.role==='shot_reference' :
+        !!opening && opening===shot.visual?.guideFrames?.[draft.guideFrame-1]);
+    const key = id + ':' + (shared ? 'shot_reference' : 'role' in draft ? draft.role : 'guide-' + draft.guideFrame);
     if (draftTargets.has(key)) throw new Error('imagePromptDrafts: duplicate frame ' + key);
     draftTargets.add(key);
-    const shot = shots[at];
+    // Keep existing aliases in sync without creating extra drafts for a new frame.
+    const visual = {...shot.visual};
+    if (shared && visual.imagePromptDrafts) {
+      visual.imagePromptDrafts = {...visual.imagePromptDrafts};
+      for (const role of ['start','shot_reference'] as const)
+        if (visual.imagePromptDrafts[role]!==undefined) visual.imagePromptDrafts[role]=prompt;
+    }
     if ('guideFrame' in draft) {
       const guides = shot.visual?.guideFrames?.slice();
       const index = draft.guideFrame-1;
       if (!guides?.[index]) throw new Error('shot_image_guide_missing: ' + key);
       guides[index] = {...guides[index],prompt};
-      shots[at] = {...shot, visual:{...shot.visual,guideFrames:guides}};
+      shots[at] = {...shot, visual:{...visual,guideFrames:guides}};
       continue;
     }
     const {role} = draft;
@@ -1585,7 +1680,9 @@ export function patchImageDrafts(shots: Shot[], scenes: Scene[], drafts: NonNull
         (!scenes.some(scene => scene.no === shot.scene) ||
           (role === 'scene_start' && members[0] !== shot) || (role === 'scene_end' && members.at(-1) !== shot)))
       throw new Error('scene_image_scope: choose the shot that owns this scene frame');
-    shots[at] = {...shot, visual:{...shot.visual, imagePromptDrafts:{...shot.visual?.imagePromptDrafts, [role]:prompt}}};
+    if (shared && opening?.prompt)
+      visual.guideFrames=visual.guideFrames?.map(g=>g===opening ? {...g,prompt} : g);
+    shots[at] = {...shot, visual:{...visual, imagePromptDrafts:{...visual.imagePromptDrafts, [role]:prompt}}};
   }
 }
 
@@ -3947,6 +4044,8 @@ export const shotIconsSchema = z.object({
     motionGraphic: shotSchema.shape.shot.unwrap().shape.motionGraphic.unwrap().nullable().optional(),
     ...viewerIntent,
     arrangement: arrangementSchema.nullable().optional(), cutRole: cutRoleSchema.nullable().optional(),
+    space:z.object({line:nonEmpty.nullable()}).strict().optional(),
+    lineNeutral:z.literal(true).nullable().optional(), lineCrossing:lineCrossingSchema.nullable().optional(),
     angle: tuple(V.ANGLES.filter(angle => angle !== 'over')).optional().describe('Camera angle. An over-the-shoulder viewpoint belongs in view.mode.'),
     optics:z.object({lensMm:z.number().positive().optional(), fStop:z.number().positive().optional(), focusDistanceM:z.number().positive().optional()}).strict().nullable().optional().describe('Measured or intended shot optics, only when specified'),
     soundPerspective:perspectiveSchema.nullable().optional(),
@@ -3962,7 +4061,7 @@ export const shotIconsSchema = z.object({
     }).strict()
       .refine((v) => v.id === 'camera.static' || !!v.reason, 'a camera move carries its reason; only camera.static may go without one').nullable().optional()
       .describe('A camera technique with a movement; on a still_camera cut, the still effect (push, pan, focus-in, hold …). On a shot-video board this is the shot\'s camera work and every generated shot states one: a move gives on (its cue), target, path and end, with speed slow, steady or fast; amplitude "micro" is a barely noticed move with on and target, and a micro dolly adds scale; {id:"camera.static", reason} holds the frame. null is refused there.'),
-    focus: choice.extend({ from: nonEmpty.optional(), to: nonEmpty.optional(), on: nonEmpty.optional() }).strict().nullable().optional()
+    focus: choice.extend({ fromId: nonEmpty.optional(), toId: nonEmpty.optional(), from: nonEmpty.optional(), to: nonEmpty.optional(), on: nonEmpty.optional() }).strict().nullable().optional()
       .describe('A camera technique with a focus field (camera.rack-focus) and the subjects it hands focus between. Set on for the action, line or sound that cues the shift. null removes it'),
     accents: z.array(choice.extend({ on: nonEmpty.optional() }).strict()).optional()
       .describe('Beat accents laid over the move (camera.speed-ramp, camera.impact-shake), each with the moment it fires on in English; [] removes them'),
@@ -4006,17 +4105,17 @@ export function writeShotIcons(args: z.infer<typeof shotIconsSchema>): ApplyResu
   const notes: Finding[] = [], unreasoned: string[] = [];
   // A 9:16 board gets each chosen value's vertical note back as a warning — advice for the choice, never a refusal.
   const vertical = !/16x9/.test(String(win.FORMAT ?? ''));
-  for (const { id, render, motionGraphic, size, arrangement, cutRole, feel, info, why, landing, angle, view, backgroundView, backgroundPlate, optics, move: requestedMove, focus, accents, depth, soundPerspective, frames, next } of args.shots) {
+  for (const { id, render, motionGraphic, size, arrangement, cutRole, feel, info, why, landing, angle, space, lineNeutral, lineCrossing, view, backgroundView, backgroundPlate, optics, move: requestedMove, focus, accents, depth, soundPerspective, frames, next } of args.shots) {
     const index = shotIndex(shots, id, 'shot_icons');
     if (render && (shots[index].scene === undefined || !renderRouting().isDirectedCard(shots[index])))
       shots[index] = renderRouting().withSceneRender(shots[index], render);
     const plan = { ...(shots[index].shot ?? {}) } as Record<string, unknown>;
     const visual = { ...(shots[index].visual ?? {}) } as Record<string, unknown>;
     // The image prompt's composition, camera and focus inputs; changed rack endpoints matter even with the same technique id.
-    const framing = () => JSON.stringify([plan.size, plan.arrangement, plan.angle, plan.depth, plan.space, plan.composition, plan.eyeline, visual.camera,
-      (plan.render as { camera?: unknown } | undefined)?.camera, ((Array.isArray(plan.techniques) ? plan.techniques : []) as Array<{ id: string; from?: string; to?: string }>)
+    const framing = () => JSON.stringify([plan.size, plan.arrangement, plan.angle, plan.lineNeutral, plan.lineCrossing, plan.depth, plan.space, plan.composition, plan.eyeline, visual.camera,
+      (plan.render as { camera?: unknown } | undefined)?.camera, ((Array.isArray(plan.techniques) ? plan.techniques : []) as Array<{ id: string; from?: string; to?: string; fromId?: string; toId?: string }>)
       .filter((t) => { const entry = catalog[t.id] as { category?: string; fields?: Record<string, unknown> } | undefined;
-        return !!entry && (entry.category === 'framing' || !!entry.fields?.focus || !!entry.fields?.viewpoint || !!entry.fields?.angle); }).map((t) => [t.id, t.from, t.to])]);
+        return !!entry && (entry.category === 'framing' || !!entry.fields?.focus || !!entry.fields?.viewpoint || !!entry.fields?.angle); }).map((t) => [t.id, t.from, t.to, t.fromId, t.toId])]);
     const framedBefore = framing();
     if (motionGraphic === null) delete plan.motionGraphic;
     else if (motionGraphic) plan.motionGraphic = motionGraphic;
@@ -4051,6 +4150,23 @@ export function writeShotIcons(args: z.infer<typeof shotIconsSchema>): ApplyResu
       visual.camera = { ...camera, ...optics };
     }
     if (angle) plan.angle = angle;
+    if (lineNeutral && (space?.line || lineCrossing) ||
+        lineCrossing && space && space.line !== lineCrossing.to)
+      throw new Error('shot_axis_conflict: a neutral view has no side, and a crossing lands on its named destination');
+    if (lineNeutral || lineCrossing || space) {
+      const updated = {...plan.space as Record<string,unknown>};
+      const line = lineCrossing?.to ?? space?.line;
+      if (line) updated.line = line;
+      else delete updated.line;
+      if (Object.keys(updated).length) plan.space = updated;
+      else delete plan.space;
+      if (line) delete plan.lineNeutral;
+      if (lineNeutral || space && !lineCrossing && (plan.lineCrossing as {to?:string})?.to !== line) delete plan.lineCrossing;
+    }
+    if (lineNeutral === null) delete plan.lineNeutral;
+    else if (lineNeutral) plan.lineNeutral = true;
+    if (lineCrossing === null) delete plan.lineCrossing;
+    else if (lineCrossing) plan.lineCrossing = lineCrossing;
     if (backgroundPlate !== undefined) {
       const camera = { ...(visual.camera as Record<string, unknown> | undefined) };
       if (backgroundPlate === null) delete camera.backgroundPlate;
@@ -4555,7 +4671,7 @@ function shotImageSourceBasis(path: string, id: string, request: ShotImageReques
   const ledger = (doc.propContinuity ?? {}) as Record<string, unknown>;
   const cast = contract().castOf(shot) ?? [];
   const extras = request.sceneImageRole && request.sceneImageRole !== 'scene_start' && request.stagingVersion!==4 ? [] : request.bystanders ?? bystandersOf(shot);
-  const assets = { location: rows(doc.locations).find(entry => entry.id === request.location),
+  const assets = { spatial:spatialContinuity().sceneState(win).get(id), location: rows(doc.locations).find(entry => entry.id === request.location),
     props: rows(doc.props).filter(entry => request.props.includes(String(entry.id))),
     characters: [...cast,...extras].map(character => castEntry(win, character)),
     continuity: request.props.length ? { version: ledger.version, timelineId: ledger.timelineId,
@@ -4656,8 +4772,8 @@ export function shotImageRequest(args: z.infer<typeof shotImageSchema>): ShotIma
   const unshot = owner ? actionExchanges().missingShots(owner, cards.filter(member => member.scene === owner.no)) : [];
   if (unshot.length) throw new Error(`action_shot_missing: scene ${owner!.no} has no shot for ${unshot.join(', ')}. Add them with story_shot completeScene before drawing its pictures.`);
   locationContract().requireStoryboardPreviz(win,dirname(scenesPath(args.path)),card.scene);
-  if (args.guideFrame && (args.role || args.frame === 'end' || args.editExisting || args.reframe || args.sourceCrop || args.faceCharacter || args.fixProportion || args.proportionCharacters || args.preserve))
-    throw new Error('shot_image_guide_scope: select a guideFrame by itself to compose a version from the current references');
+  if (args.guideFrame && (args.role || args.frame === 'end' || args.reframe || args.sourceCrop || args.faceCharacter || args.fixProportion || args.proportionCharacters || args.preserve && !args.editExisting))
+    throw new Error('shot_image_guide_scope: select the guide by number. Use editExisting and a prompt for a local correction.');
   requireDirection(win,[card]);
   const guide = args.guideFrame ? card.visual?.guideFrames?.[args.guideFrame - 1] : undefined;
   if (args.guideFrame && !guide) throw new Error('shot_image_guide_missing: select a planned guideFrame on this shot');
@@ -4809,9 +4925,27 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
   if (args.reframe && (!args.editExisting || args.frame !== 'start')) throw new Error('image_edit_scope: reframe requires editExisting and frame:start');
   if (args.sourceCrop && !args.reframe) throw new Error('image_edit_scope: sourceCrop requires reframe');
   const imageContextWords = sceneImageDirection(win, shot, args.frame);
+  const continuityPlan = spatialContinuity().sceneState(win).get(args.id);
+  const guideAnchor = args.guideFrame ? shot.visual?.guideFrames?.[args.guideFrame-1] : undefined;
+  const finalMoment = shot.moments?.at(-1)?.id;
+  const result = guideAnchor?.triggers?.includes('result') && finalMoment && guideAnchor.momentIds?.includes(finalMoment);
+  const phase = guideAnchor && !isOpening(guideAnchor) ? guideAnchor.cameraAnchor==='end' || result ? 'end' : 'middle' : args.frame;
+  const optics = loadFromHere(join(REFERENCES_DIR,'scene-direction.js')).opticsWords(visual.camera);
+  const pose = guideAnchor ?? (phase==='start' ? openingMark(shot) : shot.visual?.guideFrames?.find(g=>g.cameraAnchor==='end') ??
+    shot.visual?.guideFrames?.find(g=>!isOpening(g) && g.triggers.includes('result') && finalMoment && g.momentIds?.includes(finalMoment)));
+  const wrists = (pose?.visibleHands ?? []).filter(h=>h.forearmFrom || h.thumb || h.face || h.height).map(h=>{
+    const owner = h.actor + (h.side==='either' ? ' hand' : ' '+h.side+' hand');
+    const direction = h.forearmFrom && 'forearm approaches the grip from '+h.forearmFrom.replace('_',' ')+' in this view';
+    const thumb = h.thumb && 'thumb on the '+(h.thumb==='edge' ? 'edge' : h.thumb+' face')+' of the prop';
+    const surface = h.face && 'camera sees the '+h.face+' of '+(h.holding || 'the prop');
+    const level = h.height && 'hold at '+h.height.replace('_',' ')+' level';
+    return owner+': '+[direction,thumb,surface,level].filter(Boolean).join(', ')+'.';
+  });
+  const spatialWords = (actors:string[]) => [spatialContinuity().promptFor(continuityPlan,phase,actors,args.prompt,args.guideFrame),
+    ...wrists,optics && 'Photograph with '+optics+'.'].filter(Boolean).join(' ');
   if (args.editExisting) {
     if (args.location || args.props) throw new Error('image_edit_scope: update location and prop metadata before editing; omit location and props here');
-    const source = frames[args.frame];
+    const source = mark ? mark.path ?? (isOpening(mark) ? frames.start : undefined) : frames[args.frame];
     if (!source) throw new Error(`image_edit_source_missing: ${args.id} has no saved ${args.frame} image`);
     let input = resolve(boardDir, source);
     if (!existsSync(input)) throw new Error(`image_input_missing: ${input}`);
@@ -4840,7 +4974,8 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
     const staleBeat = args.role && beatImageStatus(shot,owner,args.role,source) === 'stale';
     const opening = pictureOpening(shot,owner);
     const face = args.faceCharacter ? registeredFace(boardDir, args.faceCharacter) : undefined;
-    const guide = stagedPreview(shot)?.[args.frame];
+    const preview = stagedPreview(shot);
+    const guide = preview && stagedGuide(preview,stagedPictureKey(shot,args.frame,args.guideFrame));
     const warnings: Finding[] = [];
     const assets=propRefs(win,visibleProps,args.id,args.frame,warnings).refs;
     const sourceLabel = guide ? 'Image 2' : 'Image 1';
@@ -4898,7 +5033,7 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
         );
       }
     }
-    const prompt = [guide ? 'Image 1 sets the camera, frame edges and staged positions. Keep these boundaries in the edited picture.' : '',
+    const prompt = [spatialWords([...cast,...seen]),guide ? 'Image 1 sets the camera, frame edges and staged positions. Keep these boundaries in the edited picture.' : '',
       args.sourceCrop ? sourceLabel + ' is already cropped to the required opening composition. Keep its exact frame boundaries and subject scale. Refine image detail and apply the opening action below without widening the view.'
       : args.reframe ? 'Reframe ' + sourceLabel + ' to the following opening composition. Zoom and crop the subject to these boundaries; the input image supplies identity, clothing, place and light, not the crop or expression.'
       : args.fixProportion ? 'Edit ' + sourceLabel + ' to correct character head-to-body proportions ONLY. ' + args.prompt : 'Edit ' + sourceLabel + '. Change only: ' + args.prompt,
@@ -5194,9 +5329,10 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
     args.frame==='start' && composition.length && (first || set?.guideImage) ? measured.imageText ?? set?.screenLayout : '',
     placementWords(measured,figures)].filter(Boolean).join(' ');
   const cameraWords = painted ? imagePrompts.assemble({...instant,tail:'',scene:'',noPerson:!figures.length && !extras}).prompt : '';
-  const prompt = painted ? [painted.prompt,cameraWords,placement].filter(Boolean).join(' ') : [args.guideFrame && !first ? 'Compose the selected storyboard guide. Use its described instant, viewpoint, crop and pose.'
+  const geographyWords = spatialWords([...drawn,...drawnSeen]);
+  const prompt = painted ? [painted.prompt,cameraWords,placement,geographyWords].filter(Boolean).join(' ') : [args.guideFrame && !first ? 'Compose the selected storyboard guide. Use its described instant, viewpoint, crop and pose.'
     : args.frame === 'start' && view ? `Create one opening image with this required crop: ${view.crop}.` : ordered.length ? 'Compose one picture from these images.' : '', roles, args.guideFrame && !first ? '' : lock,
-    placement, layoutWords, research, heightSentence(win, figures), heads.text, ...proportionPlan.guidance, ...outfits,
+    placement, geographyWords, layoutWords, research, heightSentence(win, figures), heads.text, ...proportionPlan.guidance, ...outfits,
     drawnSeen.length ? `Also in this frame, without a line: ${drawnSeen.join(' and ')}, ${ordered.some((ref) => (ref as ImageRef).role === 'bystander') ? 'drawn from the reference images that name them' : 'drawn as described below'} and placed as the description below says.` : '',
     extras && subjectsAtMark?.length !== 0 ? `Unnamed people in the frame, drawn without a reference: ${extras.replace(/[.\s]+$/, '')}.` : '',
     view ? 'Character panels identify the subject; include only the body regions named by the crop. A face reference does not require a face in the output.' : '',

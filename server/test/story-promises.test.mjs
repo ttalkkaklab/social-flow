@@ -446,3 +446,22 @@ test('a quotation follows its actual words across the cut in a spoken answer',()
   current.SCENES[2].beat='cta';
   assert.equal(compare('s0003').status,'needs_attention');
 });
+
+test('a translated picture cue still needs the keyed source action in performance order',async()=>{
+  const {promiseShots}=await import('../../skills/storyboard/references/scenario-continuity.js');
+  const source='Elle prend le billet.', evidence='She takes the ticket.';
+  const row={kind:'action',key:'take',text:source};
+  const owner={id:'s1',index:0,playback:0,action:evidence,performance:[row]};
+  const placements=new Map([['take',[{scene:1,owners:[owner],evidence,position:0,picture:0}]]]);
+  const events=new Map([['take',{kind:'action',text:source}]]);
+  const find=()=>promiseShots({SCENES:[{id:'s1'}]},['take'],events,placements).get('take').passages;
+  assert.deepEqual(find(),[evidence]);
+  row.key='return';
+  assert.deepEqual(find(),[]);
+  row.key='take';
+  row.text='Elle attend.';
+  assert.deepEqual(find(),[]);
+  row.text=source;
+  owner.action='She drops the ticket.';
+  assert.deepEqual(find(),[]);
+});

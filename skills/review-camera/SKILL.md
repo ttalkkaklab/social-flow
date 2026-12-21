@@ -1,12 +1,34 @@
 ---
 name: review-camera
 description: >
-  Reviews and improves cut direction; stops before images. Use only when the user asks for a camera review.
+  Checks a scene before prompts or reviews direction on request. Stops before images.
 argument-hint: "[episode-or-storyboard-path]"
 allowed-tools: ["mcp__social-flow__scene_camera_review", "mcp__plugin_social-flow_social-flow__scene_camera_review", "mcp__social-flow__composition_check", "mcp__plugin_social-flow_social-flow__composition_check", "Read", "Write", "Edit", "Bash", "Agent", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__shot_icons", "mcp__plugin_social-flow_social-flow__shot_icons", "mcp__social-flow__storyboard_scene", "mcp__plugin_social-flow_social-flow__storyboard_scene", "mcp__social-flow__storyboard_apply", "mcp__plugin_social-flow_social-flow__storyboard_apply"]
 ---
 
 # Review Camera
+
+For final picture selection read the full location history with
+[composition review](../review-composition/SKILL.md). A conflict blocks the
+shot. Keep `selection:unverified` out of the approved set too. Recover earlier
+reads, missing native detail or hidden contact before requesting a retake.
+Camera planning may continue before images exist. Inspect the earliest failing
+frame and repeat the incoming and outgoing joins after each repair.
+
+Check the lens height against the actors’ eyes as well as the tilt. Compare the
+scene policy with the individual moves. On a dolly [check the focus distances at
+each camera pose](../storyboard/references/spatial-continuity.md#a-change-between-keys).
+If the only way to hold a face and a much nearer object is to stop down several stops,
+check the available light and exposure. Move the object into the eye plane, isolate
+it in an insert or pull focus on the reveal. Judge sharpness again in the images.
+
+Set `requiresRead:true` and a `readWindow` in shot seconds for every discovery
+that the edit must protect. The reviewer cannot excuse a framing conflict for
+that moment or a timed `pictureNeed:"required"` with prose. Put the emotional
+turn in a readable view. If a later wide shot shows the consequence, name what
+can be seen at that distance. For a hold before a track, compare the opening,
+last stationary frame, travel and landing against the same fixed landmarks.
+
 
 The full episode review runs on request. Every scene receives the following scoped check before its image or video prompts are authored.
 
@@ -74,7 +96,51 @@ viewer first notices, angle/size, focus endpoints, motivated movement or hold, a
 prop state, eyelines, action cue and final composition. Check consecutive cuts and missing
 coverage of causal events; do not equate a camera technique name with executable direction.
 
-Use an independent reviewer with fresh context. The author updates generated moves with `storyboard_scene`, sets framing and render options with `shot_icons`, and repairs guide compositions, blocking and eyelines with `storyboard_apply`. The reviewer then checks the entire affected sequence.
+Use an independent reviewer with fresh context. On a shot-video board, correct each move or hold with `shot_icons.move`. Use `storyboard_scene` for moves only on a legacy board without `shotVideoVersion`. Set framing and render options with `shot_icons`. Repair guides, blocking and eyelines with `storyboard_apply`. Keep a locked reaction on the same camera. If a new look or grip carries the turn, bind its final moment to a second guide with `triggers:["result"]`. The reviewer then checks the entire affected sequence.
 If a missing event changes the story, fix the story layer first. Stop before image generation.
 
 For each change of viewpoint, choose the face or action the audience needs to read from the saved feel and info. Record the reason in shot.coverage.angleReason and describe the visible face and foreground in viewDescription. Measure azimuth within one side of the action axis, from the screen-right end (0 degrees) through broadside (90) to the screen-left end (180). Keep shot.angle for elevation. Inspect the opening image independently and record referenceAzimuth when known. A different setup requires a new opening or referenceUse continuity in Ingredients mode. Compare the exact flow_session diff prompt and attachments to this plan before submission. Reject contradictory face directions or a prior setup treated as the new composition.
+
+## Read the scene without the dialogue
+
+Use [the shared set](../storyboard/references/spatial-continuity.md) and inspect `dialogueTurns`
+in order. Identify the listener at each switch before reading the line. Challenge
+`listener_ambiguous`, `eyeline_parallel` and `eyeline_match` with the exact visible bridge.
+For a scale change locate a start and landing with the subject at the directed size. For a
+rack focus name the last sharp frame of the first subject, the cue word or gesture, the
+first sharp frame of the second subject and its dwell. A pull before the cue can spoil a
+reveal. Compare image direction with the visible plane. Mark timing unverified on stills.
+
+
+Judge pitch against the action, including the hand plane. A high position looks down and keeps
+depth visible. Overhead looks vertically down. At eye level avoid an angle that hides the contact.
+Write the lens, aperture and opening focus distance with `shot_icons.shots[].optics`.
+Read them back on `visual.camera` as `lensMm`, `fStop` and `focusDistanceM`.
+That distance describes the opening. Set later planes in the place's `focusMarks`.
+A dolly can keep the same face sharp while changing distance. A rack changes the
+subject of attention and needs distinct optical planes on a mapped shot.
+A camera review marked `ready` authorizes drawing only. After generation check the
+image verdict with `composition_check.selection`. A blocked frame needs repair
+even if the shooting plan is current.
+Read `shot.coverage` on the full shot in `storyboard_apply`. The fields
+`angleReason`, `viewDescription` and `referenceAzimuth` belong there.
+Read `requiresRead`, `readWindow` and `pictureNeed` on the story moments.
+Use `scene_camera_review` for `dialogueTurns`, cue and landing checks and
+the assessment fields `modelDiscretion` and `conflictResolutions`.
+Check each planned focus mark and prop face against the named readers. If the aperture
+changes, record the new `fStop` at that focus mark. Count stops from the
+actual starting aperture. Closing from f/2.8 to f/11 costs four stops at the
+same shutter and sensitivity. Check the lighting change and visible blur.
+Match the lens to the Blender
+sensor and camera. Check the observed blur and subject separation independently. A 50 mm lens
+does not prove shallow focus. Measure azimuth on the original line. The perpendicular master is 90 degrees. Looking over a
+partner on screen right from that side gives a value between 0 and 90 degrees. Compare the
+actual sightline and background before accepting the label.
+
+A planned end guide without bytes is normal before generation. Keep a missing scale-change
+anchor open until the director adds the guide. Require the actual landing for picture review.
+For a rack, read the entry in `shot.techniques`. Set `shot_icons.shots[].focus` with `id:"camera.rack-focus"`, `reason`, `from`, `to`, `fromId`, `toId` and `on`. Use stable IDs for the opening and landing focus marks. Start
+shallow on `from` and mark the receiving moment's `readWindow` in seconds within the shot.
+Quote the English `on` phrase in the earlier moment’s `visible`. Include the English `to`
+phrase in the later `visible`. Bind a separate guide to that moment and set its `readWindow`.
+Check the settled interval against the trigger in playback.

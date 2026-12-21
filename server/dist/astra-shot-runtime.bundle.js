@@ -50311,7 +50311,7 @@ function cameraPredicates(prose2) {
   const imperative = /^(?:(?:then|do not|never|slowly|steadily|quickly|gently) )*(?:static frame|locked[- ]off (?:frame|shot)|lock off|hold (?:the |a )?(?:static |fixed |locked )frame|pan|dolly|push in|push past|pull back|crane|tilt|zoom|truck|orbit|arc|circle|track|follow|whip[- ]pan|crash[- ]zoom|glide|move (?:closer|back|forward|alongside|laterally|sideways)|retreat|rise|descend|dive|fly|ride|slide)\b/i;
   const predicates = [];
   for (const sentence2 of prose2.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, " ").split(/[.!?;\n]+/)) {
-    const start = sentence2.trim().replace(/^\[Shot \d+\]\s*/i, "");
+    const start = sentence2.trim().replace(/^\[Shot \d+\]\s*/i, "").replace(/^move the camera (?:straight )?back(?:wards?)?\b(?: along (?:its|the) track)?/i, "Dolly out").replace(/^move the camera (?:straight )?forwards?\b(?: along (?:its|the) track)?/i, "Dolly in");
     if (/^follow (?:the |these )?(?:subsequent |ordered |visible |following )*(?:states|guides|references|instructions|pictures)\b|^follow the changes? in order\b/i.test(start)) continue;
     if (/^follow (?:directly )?from the (?:previous|preceding) (?:clause|line|sentence)\b/i.test(start) && !/\bcamera\b/i.test(start)) continue;
     const subject2 = /\b(?:(?:static|locked(?:[- ]off)?|fixed|handheld|body-mounted) )?camera\b|\bshot (?=tracking|panning|tilting|following|moving|zooming)/i.exec(start);
@@ -60155,6 +60155,8 @@ function techniqueContract() {
 var techniqueSelectionSchema = external_exports.array(external_exports.object({
   id: nonEmptyTechniqueId(),
   reason: external_exports.string().trim().min(1).optional().describe("Why this technique serves this shot\u2019s information or action; camera.static may go without one"),
+  fromId: external_exports.string().trim().min(1).optional(),
+  toId: external_exports.string().trim().min(1).optional(),
   from: external_exports.string().trim().min(1).optional().describe("Rack focus: the subject sharp first, in English"),
   to: external_exports.string().trim().min(1).optional().describe("Rack focus: the subject sharp last, in English"),
   on: external_exports.string().trim().min(1).optional().describe("Action, line or sound that cues a focus change or beat accent, in English")
@@ -60422,8 +60424,11 @@ var lineCrossingSchema = external_exports.object({
   from: nonEmpty2.describe("The previous space.line value"),
   to: nonEmpty2.describe("The new space.line value"),
   reason: nonEmpty2.describe("What the viewer sees that makes the new side legible"),
-  bridgeShot: external_exports.number().int().positive().optional().describe('Earlier neutral shot number; required only for method "neutral"')
-}).strict();
+  bridgeShot: external_exports.union([nonEmpty2, external_exports.number().int().positive()]).optional().describe("Stable neutral shot ID or its one-based board number, only for a neutral crossing")
+}).strict().refine(
+  (c) => c.from !== c.to && c.method === "neutral" === (c.bridgeShot !== void 0),
+  "Name different sides and supply a bridge only for a neutral crossing."
+);
 var compositionSchema = external_exports.record(external_exports.unknown());
 var eyelineSchema = external_exports.object({ matchShot: external_exports.number().int().positive().optional() }).passthrough();
 var depthSchema = external_exports.record(external_exports.unknown());
@@ -60434,6 +60439,13 @@ var cameraSchema = external_exports.record(external_exports.unknown()).superRefi
     ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message });
 });
 var imagePromptRole = external_exports.enum(["start", "end", "shot_reference", "scene_start", "scene_end"]);
+var gripView = {
+  form: external_exports.enum(["flat", "solid"]).optional().describe("For a held object, distinguish a sheet with two faces from a solid object such as a tool."),
+  forearmFrom: external_exports.enum(["left", "lower_left", "below", "lower_right", "right", "upper_right", "above", "upper_left"]).optional().describe("Direction from the grip back toward the elbow in this picture. Omit if the wrist and sleeve are hidden."),
+  thumb: external_exports.enum(["near", "far", "edge"]).optional().describe("Where the thumb contacts a flat prop relative to the lens."),
+  face: external_exports.enum(["front", "back", "edge"]).optional().describe("Which physical face of a flat prop the camera sees. Keep front tied to the same identifying detail across reverses."),
+  height: external_exports.enum(["below_waist", "waist", "chest", "face", "above_head"]).optional().describe("Height relative to the holder. Omit if the crop hides the reference.")
+};
 var guideFramesSchema = external_exports.array(external_exports.object({
   imageDirection: imageDirectionSchema.optional(),
   id: nonEmpty2.optional(),
@@ -60445,7 +60457,7 @@ var guideFramesSchema = external_exports.array(external_exports.object({
   prompt: nonEmpty2.optional().describe("Saved image prompt for this guide, authored through prompt_write"),
   cameraAnchor: external_exports.enum(["start", "via", "end"]).optional().describe("A composition along the scene move on this pictureBeat. Add a via only when the route needs it. These pictures stay in a single shot."),
   visibleSubjects: external_exports.array(nonEmpty2).optional().describe("IDs of actors, props or set objects that must be visible at this camera mark. Use an empty list for a deliberately empty view."),
-  visibleHands: external_exports.array(external_exports.object({ actor: nonEmpty2, side: external_exports.enum(["left", "right", "either"]) }).strict()).nonempty().optional().describe("The staged wrists that the camera must show for an acting cue or handover."),
+  visibleHands: external_exports.array(external_exports.object({ actor: nonEmpty2, side: external_exports.enum(["left", "right", "either"]), holding: nonEmpty2.optional(), state: nonEmpty2.optional(), ...gripView }).strict()).nonempty().optional().describe("The staged wrists that the camera must show for an acting cue or handover."),
   visibleRegions: external_exports.array(external_exports.object({ actor: nonEmpty2, part: external_exports.enum(["head", "face", "eyes", "mouth", "chest", "feet"]), center: external_exports.boolean().optional() }).strict()).nonempty().optional().describe("An actor and body region required in the picture. Set center when the feature is framed in the middle."),
   framing: external_exports.object({
     subjectId: nonEmpty2,
@@ -60527,7 +60539,7 @@ var shotSchema = external_exports.object({
     depth: depthSchema.optional(),
     coverage: coverageSchema.optional(),
     lineNeutral: external_exports.literal(true).optional(),
-    lineCrossing: external_exports.record(external_exports.unknown()).optional(),
+    lineCrossing: lineCrossingSchema.optional(),
     motionGraphic: external_exports.object({
       version: external_exports.literal(1),
       type: external_exports.string().refine((value) => motionGraphicTypes().includes(value), "unknown motion graphic type"),
@@ -60616,6 +60628,63 @@ var storyboardReadSchema = external_exports.object({
   includeContext: external_exports.boolean().default(true).describe("Include STORY, PRODUCTION and SB_DOC as unverified review context")
 });
 var compositionCheckSchema = external_exports.object({
+  measurements: external_exports.array(external_exports.object({
+    shotId: nonEmpty2,
+    basis: external_exports.string().regex(/^[a-f0-9]{64}$/),
+    sha256: external_exports.string().regex(/^[a-f0-9]{64}$/),
+    phase: external_exports.enum(["start", "middle", "end"]),
+    guideFrame: external_exports.number().int().positive().optional(),
+    width: external_exports.number().int().positive(),
+    height: external_exports.number().int().positive(),
+    samples: external_exports.array(external_exports.object({
+      id: nonEmpty2,
+      left: external_exports.number().int().nonnegative(),
+      top: external_exports.number().int().nonnegative(),
+      size: external_exports.literal(41),
+      rms: external_exports.number().finite().nonnegative()
+    }).strict()).max(128)
+  }).strict()).optional(),
+  pictureReads: external_exports.array(external_exports.object({
+    shotId: nonEmpty2,
+    slot: nonEmpty2,
+    basis: external_exports.string().regex(/^[a-f0-9]{64}$/),
+    sha256: external_exports.string().regex(/^[a-f0-9]{64}$/),
+    reviewer: nonEmpty2,
+    observation: external_exports.string().trim().min(12),
+    momentId: nonEmpty2.optional(),
+    verdict: external_exports.enum(["consistent", "conflict", "inconclusive"]),
+    details: external_exports.object({
+      wardrobe: external_exports.enum(["match", "changed", "hidden"]),
+      prop: external_exports.enum(["match", "changed", "hidden"]),
+      set: external_exports.enum(["match", "changed", "hidden"])
+    }).strict().optional(),
+    departures: external_exports.array(external_exports.object({
+      actor: nonEmpty2,
+      side: external_exports.enum(["left", "right"]),
+      holding: nonEmpty2,
+      edge: external_exports.enum(["top", "bottom", "left", "right"]),
+      cue: nonEmpty2
+    }).strict()).optional(),
+    propSpans: external_exports.array(external_exports.object({ id: nonEmpty2, width: external_exports.number().positive().max(1) }).strict()).optional(),
+    hands: external_exports.array(external_exports.object({ actor: nonEmpty2, side: external_exports.enum(["left", "right"]), holding: nonEmpty2.optional(), state: nonEmpty2.optional(), ...gripView }).strict()).optional()
+  }).strict()).optional(),
+  observations: external_exports.array(external_exports.object({
+    shotId: nonEmpty2,
+    basis: external_exports.string().regex(/^[a-f0-9]{64}$/),
+    frames: external_exports.array(external_exports.object({ phase: external_exports.enum(["start", "middle", "end"]), guideFrame: external_exports.number().int().positive().optional(), points: external_exports.array(external_exports.object({
+      id: nonEmpty2,
+      x: external_exports.number().min(0).max(1),
+      y: external_exports.number().min(0).max(1),
+      look: external_exports.enum(["left", "center", "right"]).optional(),
+      vertical: external_exports.enum(["up", "level", "down"]).optional(),
+      crop: external_exports.enum(["head", "shoulders", "chest", "waist", "thigh", "knees", "full", "detail"]).optional(),
+      edgeOn: external_exports.boolean().optional(),
+      focus: external_exports.enum(["sharp", "soft"]).optional(),
+      changed: nonEmpty2.optional(),
+      partial: external_exports.boolean().optional(),
+      eyesClosed: external_exports.boolean().optional()
+    }).strict()) }).strict())
+  }).strict()).optional(),
   path: external_exports.string().min(1),
   shotId: external_exports.string().min(1).optional(),
   sceneNo: external_exports.number().int().positive().optional(),
@@ -60648,7 +60717,66 @@ var scenarioCheckSchema = external_exports.union([
   external_exports.object({ synopses: external_exports.array(external_exports.unknown()), format: external_exports.enum(["shorts-9x16", "youtube-long-16x9"]).optional() }).strict()
 ]);
 var productionSchema = external_exports.object({ mode: tuple([...V.PRODUCTION_MODES, "hook_only", "stills_only", "hybrid"]).optional(), renderRatioVersion: external_exports.literal(1).optional() }).passthrough();
+var xyz = external_exports.array(external_exports.number().finite()).length(3);
+var focusMarkSchema = external_exports.object({
+  distanceM: external_exports.number().positive(),
+  ids: external_exports.array(nonEmpty2).min(1),
+  fStop: external_exports.number().positive().optional().describe("Aperture at this mark. Otherwise use the shot aperture."),
+  props: external_exports.record(external_exports.union([xyz, external_exports.object({
+    position: xyz,
+    normal: xyz,
+    readers: external_exports.array(nonEmpty2).describe("Use camera and the IDs of any actors who must read this face."),
+    face: external_exports.enum(["front", "back"]).optional().describe("Physical side the normal points out of, even when only the edge is visible."),
+    edgeOn: external_exports.boolean().optional()
+  }).strict()])).optional()
+}).strict();
+var cameraMarkSchema = external_exports.object({
+  position: xyz,
+  target: xyz.optional(),
+  rotationQuaternion: external_exports.array(external_exports.number().finite()).length(4).optional(),
+  lensMm: external_exports.number().positive(),
+  at: external_exports.number().min(0).max(1).optional(),
+  guideFrame: external_exports.number().int().positive().optional(),
+  width: external_exports.number().positive().optional(),
+  height: external_exports.number().positive().optional(),
+  rollDeg: external_exports.number().optional()
+}).strict().refine((c) => !!c.target || !!c.rotationQuaternion, "Supply the lens target or its rotation quaternion");
+var verticalMark = external_exports.enum(["up", "level", "down"]);
+var personMarkSchema = external_exports.object({
+  position: xyz,
+  height: external_exports.number().positive(),
+  seat: nonEmpty2.optional(),
+  headRadiusM: external_exports.number().positive().optional(),
+  target: nonEmpty2.nullable().optional(),
+  vertical: verticalMark.optional(),
+  eyesClosed: external_exports.boolean().optional(),
+  exited: external_exports.boolean().optional()
+}).strict();
+var spatialContinuitySchema = external_exports.object({
+  version: external_exports.literal(1),
+  places: external_exports.record(external_exports.object({
+    actors: external_exports.record(personMarkSchema),
+    landmarks: external_exports.record(xyz).optional(),
+    landmarkRadiiM: external_exports.record(external_exports.number().positive()).optional(),
+    changes: external_exports.record(external_exports.array(personMarkSchema.partial().extend({
+      actor: nonEmpty2,
+      phase: external_exports.enum(["start", "middle", "end"]),
+      kind: external_exports.enum(["enter", "exit", "move", "look", "pose"]),
+      reason: nonEmpty2,
+      headOffsetM: xyz.optional().describe("Pose only. Absolute eye displacement from the upright mark in world metres. Keep feet and seat fixed."),
+      guideFrame: external_exports.number().int().positive().optional()
+    }))).optional(),
+    cameras: external_exports.record(external_exports.union([cameraMarkSchema, external_exports.array(cameraMarkSchema).min(3)])).optional(),
+    focusMarks: external_exports.record(external_exports.record(focusMarkSchema)).optional()
+  }).strict())
+}).strict();
 var globalsSchema = external_exports.record(external_exports.string().regex(/^[A-Z][A-Z0-9_]*$/, "a window.* global is UPPER_CASE"), external_exports.unknown()).superRefine((value, ctx) => {
+  const registry = value.SB_DOC?.spatialContinuity;
+  if (registry !== void 0) {
+    const result = spatialContinuitySchema.safeParse(registry);
+    if (!result.success) for (const issue of result.error.issues)
+      ctx.addIssue({ ...issue, path: ["SB_DOC", "spatialContinuity", ...issue.path] });
+  }
   if (value.PRODUCTION === void 0) return;
   const parsed = productionSchema.safeParse(value.PRODUCTION);
   if (!parsed.success) for (const issue of parsed.error.issues) ctx.addIssue({ ...issue, path: ["PRODUCTION", ...issue.path] });
@@ -60677,7 +60805,7 @@ var storyboardApplySchema = external_exports.object({
   imagePromptDrafts: external_exports.array(external_exports.union([
     external_exports.object({ id: shotIdSchema, role: imagePromptRole, prompt: nonEmpty2 }).strict(),
     external_exports.object({ id: shotIdSchema, guideFrame: external_exports.number().int().positive(), prompt: nonEmpty2 }).strict()
-  ])).min(1).optional().describe("Save planned image text by shot and frame role before generation. Supply the current expectedSha256."),
+  ])).min(1).optional().describe("Supply the current expectedSha256. For each draft, select the shot ID and either a frame role or a one-based guideFrame."),
   insertShots: external_exports.array(external_exports.object({
     after: external_exports.number().int().min(0).optional(),
     afterId: shotIdSchema.optional(),
@@ -60982,6 +61110,9 @@ var shotIconsSchema = external_exports.object({
     ...viewerIntent,
     arrangement: arrangementSchema.nullable().optional(),
     cutRole: cutRoleSchema.nullable().optional(),
+    space: external_exports.object({ line: nonEmpty2.nullable() }).strict().optional(),
+    lineNeutral: external_exports.literal(true).nullable().optional(),
+    lineCrossing: lineCrossingSchema.nullable().optional(),
     angle: tuple(V.ANGLES.filter((angle) => angle !== "over")).optional().describe("Camera angle. An over-the-shoulder viewpoint belongs in view.mode."),
     optics: external_exports.object({ lensMm: external_exports.number().positive().optional(), fStop: external_exports.number().positive().optional(), focusDistanceM: external_exports.number().positive().optional() }).strict().nullable().optional().describe("Measured or intended shot optics, only when specified"),
     soundPerspective: perspectiveSchema.nullable().optional(),
@@ -61000,7 +61131,7 @@ var shotIconsSchema = external_exports.object({
       scale: external_exports.number().min(0.9).max(1.1).optional(),
       speed: external_exports.enum(["very slow", "slow", "steady", "fast", "very fast"]).optional()
     }).strict().refine((v) => v.id === "camera.static" || !!v.reason, "a camera move carries its reason; only camera.static may go without one").nullable().optional().describe(`A camera technique with a movement; on a still_camera cut, the still effect (push, pan, focus-in, hold \u2026). On a shot-video board this is the shot's camera work and every generated shot states one: a move gives on (its cue), target, path and end, with speed slow, steady or fast; amplitude "micro" is a barely noticed move with on and target, and a micro dolly adds scale; {id:"camera.static", reason} holds the frame. null is refused there.`),
-    focus: choice.extend({ from: nonEmpty2.optional(), to: nonEmpty2.optional(), on: nonEmpty2.optional() }).strict().nullable().optional().describe("A camera technique with a focus field (camera.rack-focus) and the subjects it hands focus between. Set on for the action, line or sound that cues the shift. null removes it"),
+    focus: choice.extend({ fromId: nonEmpty2.optional(), toId: nonEmpty2.optional(), from: nonEmpty2.optional(), to: nonEmpty2.optional(), on: nonEmpty2.optional() }).strict().nullable().optional().describe("A camera technique with a focus field (camera.rack-focus) and the subjects it hands focus between. Set on for the action, line or sound that cues the shift. null removes it"),
     accents: external_exports.array(choice.extend({ on: nonEmpty2.optional() }).strict()).optional().describe("Beat accents laid over the move (camera.speed-ramp, camera.impact-shake), each with the moment it fires on in English; [] removes them"),
     depth: depthSchema.optional(),
     frames: external_exports.object({ mode: external_exports.enum(["first", "first_last", "reference"]), reason: nonEmpty2.optional(), endState: nonEmpty2.optional() }).strict().optional().describe("Frame plan: reference is MSR (subject images + start image)"),
