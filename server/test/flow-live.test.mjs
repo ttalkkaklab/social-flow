@@ -301,3 +301,17 @@ test('revoking a camera review during browser preparation stops generation with 
   assert.deepEqual(result, { state: 'not_sent', reason: 'flow_review_changed' });
   assert.equal(clicks.some(c => c.includes('생성 시작')), false);
 });
+
+test('off-screen voices must be active audio mentions in speaker order',()=>{
+  const voiceLinks=['Mina','Kim'].map(name=>({name,id:randomUUID(),standalone:true}));
+  const job={mode:'ingredients',voiceLinks};
+  const mentions=voiceLinks.map(({id,name})=>({audioId:id,name}));
+  const draft={mentions,voiceChips:[true,true]};
+  const materials=voiceLinks.map(v=>v.id);
+  verifyCast(job,draft,materials);
+  assert.throws(()=>verifyCast(job,draft),/voice_attachment/);
+  assert.throws(()=>verifyCast(job,draft,[...materials].reverse()),/voice_attachment/);
+  assert.throws(()=>verifyCast(job,{...draft,voiceChips:[true,false]},materials),/voice_attachment/);
+  assert.throws(()=>verifyCast(job,{...draft,mentions:[...mentions].reverse()},materials),/attachment_changed/);
+  assert.throws(()=>verifyCast({...job,mode:'frames'},draft),/voice_ingredients/);
+});

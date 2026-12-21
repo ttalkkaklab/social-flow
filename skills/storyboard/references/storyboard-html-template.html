@@ -7158,7 +7158,12 @@ window.STORYBOARD_READY = (async function () {
       h += '<div class="cs-info"><header class="cs-head"><h3 class="cast-name">' + esc(name) + "</h3><code>" + esc(c.id) + "</code></header>";
       var lead = c.role && c.role !== name ? c.role : idField(c, "identity", "summary");
       if (lead) h += '<p class="cast-role">' + mark(lead) + "</p>";
-      var tts = c.tts && [c.tts.engine, c.tts.voiceId].filter(Boolean).join(" / ");
+      var sample = (window.REVIEW_FLOW_VOICES || {})[c.id];
+      if (sample && sample.url) {
+        h += '<audio controls preload="none" style="width:100%" aria-label="' + esc(name + ' · Google Flow') +
+          '" src="' + esc(sample.url) + '"></audio><p class="cast-note">' + esc(sample.text) + '</p>';
+      }
+      var tts = sample ? (sample.stale ? (LANG === "ko" ? "음성 재동기화 필요" : "Voice needs sync") : "Google Flow · " + sample.name) : c.tts && [c.tts.engine, c.tts.voiceId].filter(Boolean).join(" / ");
       var facts = factHtml(T.castWant, c.want !== lead && c.want) +
         factHtml(T.castVoice, c.voice || idField(c, "speech", "timbre")) +
         factHtml(T.castTts, tts) +

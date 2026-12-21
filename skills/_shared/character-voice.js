@@ -100,7 +100,7 @@ function identityVoice(source, { optional = false } = {}) {
   return result;
 }
 
-function boardVoiceErrors(win) {
+function boardVoiceErrors(win, boardDir) {
   if (!win || typeof win !== 'object') return ['Storyboard must be an object'];
   const errors = require('./character-identity.js').boardIdentityErrors(win);
   const entries = win.SB_DOC?.characters;
@@ -132,8 +132,16 @@ function boardVoiceErrors(win) {
   for (const id of ids) {
     const matches = characters.filter(c => c?.id === id);
     if (!id || matches.length !== 1) errors.push(`Character ${id || '(missing id)'} needs exactly one SB_DOC.characters entry with its own tts`);
-    else if (require('./character-identity.js').requiresSpeech(win, id) || matches[0].tts != null)
+    else if (require('./character-identity.js').requiresSpeech(win, id) || matches[0].tts != null) {
+      // A verified episode reference is valid on the board but never enables separate TTS.
+      try {
+        if (boardDir && require('./flow-voice.js').episodeVoice(boardDir, id)) continue;
+      } catch {
+        errors.push(`Character ${id}: re-sync the Flow voice`);
+        continue;
+      }
       errors.push(...voiceErrors(matches[0].tts).map(e => `Character ${id}: ${e}`));
+    }
   }
   return errors;
 }

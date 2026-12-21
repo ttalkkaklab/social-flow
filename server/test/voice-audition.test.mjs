@@ -182,3 +182,18 @@ test('three local voice designs can audition on the same VoxCPM2 weights', async
   assert.deepEqual(plan.candidates.map(c => c.compiled.generation.instructions), voices.map(c => c.tts.voiceDirection));
   assert.throws(() => voiceAuditionSchema.parse({action:'plan', identityPath, candidates:[voices[0], voices[1], voices[0]]}), /distinct/);
 }));
+
+test('bound channels route auditions to Flow before spending, including aliased sheet paths',async()=>fixture(async ({dir,original,calls})=>{
+  const folder=path.join(dir,'assets/characters/mina');
+  mkdirSync(folder,{recursive:true});
+  const identityPath=path.join(folder,'identity.md');
+  writeFileSync(identityPath,original);
+  mkdirSync(path.join(dir,'.work/google-flow'),{recursive:true});
+  writeFileSync(path.join(dir,'.work/google-flow/session.json'),JSON.stringify({binding:{project:'bound'}}));
+  const alias=path.join(dir,'alias.md');
+  require('node:fs').symlinkSync(identityPath,alias);
+  assert.equal((await call({action:'plan',identityPath})).sheetSampleModel.engine,'google-flow');
+  for(const file of [identityPath,alias])
+    await assert.rejects(call({action:'create',identityPath:file,sampleText:'Hello.',candidates:[candidates[0]]}),/flow_voice_required/);
+  assert.equal(calls.length,0);
+}));
