@@ -324,20 +324,18 @@ function prepare(win, dir, options = {}) {
   if (withId && snapshots.filter(s => s.id === options.shotId).length !== 1)
     throw new Error('composition_shot_unknown: select a unique shot in playback');
   const shots = [];
-  const history = new Map(), grips=new Map(), returnsByCamera=new Map();
+  const rooms=new Map();
   for (const [index, shot] of snapshots.entries()) {
     const previous = snapshots[index - 1];
     const basis = hash([shot, previous || null]);
     const pictureChecks = inspectPictures(shot,basis,options.pictureReads);
-    const joinChecks = propScale(history,shot,pictureChecks);
     const place=shot.spatial?.place || shot.location;
-    if (win.SCENES[shot.no-1]?.shot?.location?.continuityBreak) {
-      grips.delete(place);
-      returnsByCamera.clear();
-    }
-    joinChecks.push(...returns(returnsByCamera,shot,basis,options.observations));
-    if (place && !grips.has(place)) grips.set(place,new Map());
-    const gripSources=compareGrips(grips.get(place),shot.id,pictureChecks,joinChecks);
+    if (!rooms.has(place) || win.SCENES[shot.no-1]?.shot?.location?.continuityBreak)
+      rooms.set(place,{spans:new Map(),heads:new Map(),grips:place ? new Map() : undefined});
+    const room=rooms.get(place);
+    const joinChecks=propScale(room.spans,shot,pictureChecks);
+    joinChecks.push(...returns(room.heads,shot,basis,options.observations));
+    const gripSources=compareGrips(room.grips,shot.id,pictureChecks,joinChecks);
     if (!selected(shot)) continue;
     const samePlace = !!shot.location && previous?.location === shot.location;
     const reverse = samePlace && reciprocal(previous.direction.view, shot.direction.view);

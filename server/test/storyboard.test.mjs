@@ -3738,6 +3738,21 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.ok(measure().findings.includes('measurement_size start'));
     mark.basis='0'.repeat(64);
     assert.ok(measure().findings.includes('measurement_stale start'));
+    const insert=structuredClone(b);
+    insert.id='s0099';
+    insert.locationId=insert.visual.locationId='elsewhere';
+    insert.shot.location={id:'elsewhere',continuityBreak:'Later at the station.'};
+    win.SCENES.splice(1,0,insert);
+    writeFileSync(file,serializeBoard(win));
+    const returning=()=>{
+      const shots=checkComposition({path:dir}).shots;
+      const observed=observations.map(o=>({...o,basis:shots.find(s=>s.id===o.shotId).basis}));
+      return checkComposition({path:dir,shotId:b.id,observations:observed}).shots[0].joinChecks;
+    };
+    assert.match(returning().join(),/actor_return_shift mina/);
+    b.shot.location={id:'room',continuityBreak:'A different day.'};
+    writeFileSync(file,serializeBoard(win));
+    assert.deepEqual(returning(),[]);
   });
   it('distinguishes reciprocal shoulders from a closer same-side view and binds both ends of the cut', () => {
     const {dir} = pictureBoard();
