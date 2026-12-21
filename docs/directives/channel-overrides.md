@@ -16,7 +16,7 @@ sheets, outfit previews, shot references, covers and channel art. The channel's
 image choice takes precedence over the general Flow default and earlier model
 choices. When resuming an older episode, preserve its snapshot and apply the
 channel choice to new image requests with a scoped override if needed.
-Verify the original pixel dimensions and keep the image at its native size.
+Verify the original pixel dimensions and save only the native-size image.
 If the tool is unavailable or the output does not match 2K, report the limitation
 and ask before changing the tool or resolution.
 
