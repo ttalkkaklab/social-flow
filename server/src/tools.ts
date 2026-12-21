@@ -4924,6 +4924,7 @@ Returns: the file written or not, counts, and findings (! violation · warning).
       properties: {
         path: { type: 'string', description: 'The storyboard directory or its scenes.js' },
         expectedSha256:{type:'string',pattern:'^[a-f0-9]{64}$'},
+        actionSpec:{type:["object","null"],description:"Use null only for a reviewed exit. Repeat the exact resolved actionSpec from composition preview with its proposalId."},
         actionRehearsal:{type:'object',description:'Repeat the exact action_rehearse input with boardRevision and initialTracks or resetReason.'},
         preserveAction:{type:'boolean',description:'Repeat from preview for an additive edit of an existing continuous scene. Keep all card IDs, summaries and moments.'},
         proposalId:{type:'string',pattern:'^[a-f0-9]{64}$', description:'The approved composition preview for the same ordered shots and board hash.'},

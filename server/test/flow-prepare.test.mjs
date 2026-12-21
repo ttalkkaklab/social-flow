@@ -302,3 +302,37 @@ test('prepareFlow reports camera review readiness outside hashed digests and con
   assert.equal(escaped.cameraReviews[0].status,'invalid');
   assert.match(escaped.cameraReviews[0].reason ?? '',/outside_channel/);
 });
+
+test('structured Flow places native lines at the selected beat and rejects ambiguous cues',async t=>{
+  const {board,scene,shot,run}=fixture(t);
+  const {resolveAction,actionReceipts,actionResidual}=await import('../dist/action-spec.js');
+  const {bindScenePrompt,boardCameraDirections}=await import('../dist/storyboard.js');
+  scene.pictureBeats=shot.moments.map((m,i)=>{
+    m.beatKey='case'+i;
+    return {key:m.beatKey,opening:m.visible,summary:m.visible,setupId:'table',...(i===2?{scenarioEvents:['response']}:{})};
+  });
+  shot.narration=[{speaker:'mina',delivery:'off_screen',tts:'Wait.',scenarioLine:'response'},
+    {speaker:'mina',delivery:'off_screen',tts:'Now.'}];
+  const draft={version:1,source:'The case is closed.',entities:{latch:'the latch'},
+    motions:[{id:'slide',actor:'latch',shot:shot.id,moment:'m1',kind:'solo',profiles:[],verb:'advance',path:'forward',rhythm:'carry',effects:[]}]};
+  const result=resolveAction(board,sha('a'),{path:'.',expectedSha256:sha('a'),sceneNo:1,draft,route:'google_flow'});
+  scene.actionSpec=result.draft;
+  board.STORY.actionReceipts=actionReceipts(board);
+  shot.moments=result.shots[0].moments;
+  shot.shot.videoDesign.action=shot.moments[1].visible;
+  const bind=()=>{
+    shot.videoDirection.prompt=bindScenePrompt(scene,[shot],boardCameraDirections(board).cameraParts[0],actionResidual(scene,shot.id));
+    shot.videoPromptBasis=shotAssignment(board,1,shot.id);
+  };
+  bind();
+  const unit=run();
+  assert.match(unit.prompt.rendered,/advances forward smoothly\.\s+"Wait\."\s+"Now\."\s+Then The case opens\./);
+  assert.equal(unit.prompt.nodes.filter(n=>n.kind==='line').length,2);
+  assert.doesNotMatch(unit.prompt.rendered,/One soft click/);
+  assert.ok(unit.blockers.includes('pinned_voice_unsupported'));
+  scene.pictureBeats[1].scenarioEvents=['response'];
+  bind();
+  assert.ok(run().blockers.includes('action_projection_drift'));
+  delete scene.actionSpec;
+  assert.throws(()=>run(),/adoption record/);
+});
