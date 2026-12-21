@@ -59401,7 +59401,23 @@ var knowledgeReadSchema = external_exports.array(external_exports.object({
   verdict: external_exports.enum(["supported", "unclear", "unsupported"])
 }).strict()).describe("After the blind read, account for each knowledge check. Quote the full performance of this stage, including each source.");
 var cutReviewSchema = external_exports.array(external_exports.object({
-  cycle: evidenceText,
+  cycle: evidenceText.optional(),
+  sequence: evidenceText.optional(),
+  comparison: external_exports.object({
+    previous: evidenceText.optional(),
+    before: evidenceText,
+    after: evidenceText,
+    axis: external_exports.enum(["expectation", "choice", "relationship", "agency", "cost", "setup", "emotion"]),
+    firstChange: external_exports.object({ id: evidenceText, quote: evidenceText }).strict(),
+    verdict: external_exports.enum(["keep", "merge", "cut", "restore", "unclear"])
+  }).strict().optional(),
+  understanding: external_exports.array(external_exports.object({
+    before: evidenceText,
+    inference: evidenceText,
+    quotes: external_exports.array(evidenceText).min(1),
+    verdict: external_exports.enum(["clear", "missing", "unclear"])
+  }).strict()).optional(),
+  reveals: external_exports.array(external_exports.object({ event: evidenceText, quote: evidenceText, verdict: external_exports.enum(["held", "leaked", "unclear"]) }).strict()).optional(),
   stakes: evidenceText,
   shorterVersion: evidenceText,
   earlierRevealCost: evidenceText,
@@ -59412,7 +59428,7 @@ var cutReviewSchema = external_exports.array(external_exports.object({
     loss: evidenceText,
     verdict: external_exports.enum(["keep", "cut", "merge", "unclear"])
   }).strict()).min(1)
-}).strict()).min(1).describe("Independent omission test per cycle in playback order. Quote a retained cue per shot and state what would be lost without it. Repair cuts and merges before resubmitting.");
+}).strict()).min(1).describe("Independent omission test per sequence in playback order. Quote a retained cue per shot and state what would be lost without it. Repair cuts and merges before resubmitting.");
 var legacyCutReadSchema = external_exports.object({ readerId: evidenceText, cutReview: cutReviewSchema }).strict();
 var decisionReadSchema = external_exports.object({
   cutReview: cutReviewSchema.optional(),
@@ -60196,17 +60212,70 @@ var sceneSchema = external_exports.object({
   videoOpeningSha256: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
   audienceSound: audienceDecisionSchema.optional()
 }).strict();
+var eventRefs = external_exports.array(nonEmpty2).min(1);
+var noteSchema = external_exports.object({ origin: nonEmpty2, text: nonEmpty2, shots: eventRefs, events: eventRefs.optional() }).strict();
+var stepSchema = external_exports.union([eventRefs, external_exports.object({
+  text: nonEmpty2.optional(),
+  shots: eventRefs.optional(),
+  events: eventRefs.optional()
+}).strict(), external_exports.object({ notes: external_exports.array(noteSchema).min(1) }).strict()]);
+var sequenceSteps = external_exports.object({
+  goal: stepSchema,
+  attempt: stepSchema,
+  discovery: stepSchema,
+  judgment: stepSchema,
+  choice: stepSchema,
+  consequence: stepSchema
+}).partial().strict();
 var sequenceSchema = external_exports.object({
   id: nonEmpty2.describe('Stable id, e.g. "q1"'),
   title: external_exports.string().optional().describe("The heading the approval page draws"),
+  legacySources: external_exports.array(external_exports.object({
+    id: nonEmpty2,
+    title: nonEmpty2,
+    actor: nonEmpty2,
+    phase: external_exports.enum(["plan", "edit"]).optional(),
+    first: nonEmpty2,
+    last: nonEmpty2
+  }).strict()).optional().describe("Read-only provenance of the archived originals."),
+  actor: nonEmpty2.optional(),
+  phase: external_exports.enum(["plan", "edit"]).optional(),
+  stakes: nonEmpty2.optional(),
+  answerEvent: nonEmpty2.optional().describe("Key of the first performed answer. Keep the reaction that follows."),
+  steps: sequenceSteps.optional().describe("Cite performance keys for six functions. Several functions may share the same event."),
+  mustUnderstand: external_exports.array(external_exports.object({ before: nonEmpty2, fact: nonEmpty2, evidence: eventRefs }).strict()).optional(),
+  withholdUntil: external_exports.array(external_exports.object({ event: nonEmpty2, fact: nonEmpty2 }).strict()).optional(),
+  payoffLinks: external_exports.array(external_exports.object({ from: nonEmpty2, to: nonEmpty2 }).strict()).optional(),
   fromShot: nonEmpty2.nullable().optional().describe("First story shot of the editorial sequence. Omit or clear to use its first shooting scene."),
   purpose: external_exports.string().optional().describe("The one purpose that binds these scenes \u2014 two purposes are two sequences"),
   question: nonEmpty2.optional().describe("The question this stretch opens: a dramatic one, or on a claim-led episode whether the promised result is real"),
   payoff: external_exports.number().int().positive().optional().describe("The scene number that answers the question or shows the proof"),
   scenes: external_exports.array(external_exports.number().int().positive()).describe("Scene numbers in playback order")
 }).strict();
+var clearStep = stepSchema.nullish();
+var sequencePatch = sequenceSchema.omit({ legacySources: true }).partial({ scenes: true }).extend({
+  title: nonEmpty2.optional(),
+  purpose: nonEmpty2.nullish(),
+  question: nonEmpty2.nullish(),
+  actor: nonEmpty2.nullish(),
+  phase: sequenceSchema.shape.phase.nullable(),
+  stakes: nonEmpty2.nullish(),
+  answerEvent: nonEmpty2.nullish(),
+  payoff: sequenceSchema.shape.payoff.nullable(),
+  mustUnderstand: sequenceSchema.shape.mustUnderstand.nullable(),
+  withholdUntil: sequenceSchema.shape.withholdUntil.nullable(),
+  payoffLinks: sequenceSchema.shape.payoffLinks.nullable(),
+  steps: external_exports.object({
+    goal: clearStep,
+    attempt: clearStep,
+    discovery: clearStep,
+    judgment: clearStep,
+    choice: clearStep,
+    consequence: clearStep
+  }).strict().nullish()
+});
 var structureSchema = external_exports.object({
-  version: external_exports.literal(STRUCTURE_VERSION),
+  version: external_exports.union([external_exports.literal(STRUCTURE_VERSION), external_exports.literal("structure-v2")]),
   nextShotId: external_exports.number().int().positive().optional(),
   sequences: external_exports.array(sequenceSchema),
   scenes: external_exports.array(sceneSchema)
@@ -60471,7 +60540,7 @@ var storyboardApplySchema = external_exports.object({
   draft: external_exports.boolean().default(false).describe("The story pass (storyboard \xA74a) \u2014 camera-continuity records (lineCrossing, coverage) are deferred, not violations"),
   set: external_exports.object({ structure: structureSchema.optional(), shots: external_exports.array(shotSchema).min(1) }).optional().describe("Replace the whole board \u2014 the structure and every shot. The way a new board is written"),
   structure: structureSchema.optional().describe("Replace window.STRUCTURE only"),
-  sequences: external_exports.array(sequenceSchema).optional().describe("Upsert sequences by id"),
+  sequences: external_exports.array(sequencePatch).optional().describe("Patch sequences by ID. Keep omitted roles and scenes."),
   scenes: external_exports.array(scenePatchSchema).optional().describe("Upsert scenes by no. Use {no, render:null} to clear a superseded medium on a supplied scene."),
   sceneExits: external_exports.array(external_exports.object({ no: external_exports.number().int().positive(), exitTransition: sceneExitSchema }).strict()).min(1).optional().describe("Replace only the outgoing edits on the named scenes."),
   shots: external_exports.array(external_exports.object({ no: external_exports.number().int().positive(), shot: shotSchema })).optional().describe("Upsert shots by 1-based position; no = length + 1 appends"),
@@ -60567,14 +60636,7 @@ var storySequenceSchema = external_exports.object({
   previousPrimaryHookType: primaryHookTypeSchema.nullable().optional(),
   expectedSha256: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
   language: external_exports.string().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/, 'a BCP-47 tag such as "en", "ja" or "zh-Hans"').optional().describe("The language the story and its lines are written in"),
-  sequences: external_exports.array(external_exports.object({
-    id: nonEmpty2.describe('Stable id, e.g. "q1"'),
-    title: nonEmpty2.describe("The heading the approval page draws"),
-    purpose: nonEmpty2.describe("The one purpose that binds its scenes"),
-    fromShot: sequenceSchema.shape.fromShot,
-    question: nonEmpty2.optional().describe("The question this stretch opens: a dramatic one, or on a claim-led episode whether the promised result is real"),
-    payoff: external_exports.number().int().positive().optional().describe("The scene number that answers the question or shows the proof")
-  }).strict()).min(1),
+  sequences: external_exports.array(sequencePatch.omit({ scenes: true })).min(1),
   opening: external_exports.object({
     promise: nonEmpty2.describe("What the opening commits to, in the viewer's words: the event, doubt or result the episode then pays"),
     firstFrame: nonEmpty2.describe("What the first picture shows at 0 s: the subject already in its changed state or mid-action"),

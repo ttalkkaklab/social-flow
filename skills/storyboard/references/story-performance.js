@@ -28,7 +28,7 @@ function orderedPerformance(raw) {
 
 // A story-first board writes each shot's action and lines once, where the video model reads them.
 // With no authored performance, the shot's events are that action and then its lines in order.
-function shotEvents(win, s) {
+function shotEvents(win, s, origins) {
   const authored = Array.isArray(s?.performance) ? s.performance : [];
   if (authored.length || win?.STORY?.authoring !== 'story-first' || !object(s)) return authored;
   const routing = typeof module === 'object' && module.exports ? require('./render-routing.js') : root.RENDER_ROUTING;
@@ -54,6 +54,8 @@ function shotEvents(win, s) {
       const passage = excerpts.at(-1) || (sentences.length===s.moments.length ? sentences[i] : visible);
       const index = passage ? action.indexOf(passage,offset) : -1;
       if (index>=0) {
+        // Keep the source window beside the private index, never in the audience packet.
+        if (origins instanceof Map) origins.set(rows.length,m);
         rows.push({kind:'action',text:action.slice(offset,index+passage.length).trim()});
         offset = index+passage.length;
       } // A guide picture alone cannot add an action to the performed text.
@@ -69,6 +71,9 @@ function shotEvents(win, s) {
         end++;
       }
       if (actual===expected) {
+        if (origins instanceof Map) {
+          for (let k=next;k<end;k++) origins.set(rows.length+k-next,m);
+        }
         rows.push(...spoken.slice(next,end));
         next = end;
       }

@@ -809,7 +809,7 @@
       return out;
     }
     if (!st || typeof st !== 'object' || Array.isArray(st)) { bad('structure', 'window.STRUCTURE is not an object'); return out; }
-    if (st.version !== VERSION) bad('structure', `STRUCTURE.version must be "${VERSION}"`);
+    if (st.version !== VERSION && st.version !== 'structure-v2') bad('structure', `STRUCTURE.version must be "${VERSION}"`);
     if (!Array.isArray(st.scenes) || !st.scenes.length) { bad('structure', 'STRUCTURE.scenes is empty — a board has at least one scene'); return out; }
     if (!Array.isArray(st.sequences) || !st.sequences.length) { bad('structure', 'STRUCTURE.sequences is empty — a board has at least one sequence, even when it has only one'); return out; }
 
@@ -872,7 +872,8 @@
       if (!text(q.title)) bad(where, 'sequence.title is empty — the heading the approval page draws');
       else if (st.sequences.some((o, j) => j !== i && o && compact(o.title) === compact(q.title)))
         warn(where, `sequence.title "${q.title.trim()}" repeats another sequence's — the shot label \`sequence\` and the approval page find a sequence by its title, so two alike draw the wrong purpose`);
-      if (!text(q.purpose)) bad(where, 'sequence.purpose is empty — one purpose binds its scenes; two purposes are two sequences');
+      if (!text(q.purpose) && q.steps?.goal && st.version==='structure-v2') { /* derived from performed goal */ }
+      else if (!text(q.purpose)) bad(where, 'sequence.purpose is empty — one purpose binds its scenes; two purposes are two sequences');
       else if (SUMMARY_RE.test(q.purpose.trim()))
         warn(where, `purpose "${q.purpose.trim()}" says what the viewer learns — write the tension the stretch carries (셋을 한 팀으로 만든다), not a delivery`);
       else if (text(q.question) && overlap(q.purpose, q.question) >= 0.6)
@@ -895,7 +896,7 @@
         if (!posInt(q.payoff)) bad(where, 'sequence.payoff is the number of the scene that answers the question');
         else if (!(anchored ? editorial.ranges.find(r => r.id === q.id)?.sceneNumbers : q.scenes)?.includes(q.payoff)) bad(where, `sequence.payoff names scene ${q.payoff}, which is outside this sequence`);
       }
-      if (text(q.question) && q.payoff === undefined)
+      if (text(q.question) && q.payoff === undefined && !q.answerEvent)
         warn(where, 'sequence.question opened with no payoff scene — every loop names its payer (scenario-craft §5)');
       if (posInt(q.payoff) && q.scenes.length >= 2 && q.payoff === q.scenes[0])
         warn(where, `payoff is scene ${q.payoff}, the sequence's first — a question answered on arrival is the cover's hook, not this sequence's; the sequence question is the one its later scenes pay`);
@@ -979,7 +980,7 @@
       shotScenes.push(s.scene);
       if (s.sceneSlug !== undefined && text(sc.place) && text(sc.time) && compact(s.sceneSlug) !== compact(slugOf(sc)))
         bad(where, `sceneSlug "${s.sceneSlug}" differs from scene ${s.scene} ("${slugOf(sc)}") — sync it, or drop the field and let the structure own it`);
-      const owner = editorial.ranges.find(r => r.first <= no && no <= r.last) || owned.get(s.scene);
+      const owner = editorial.ranges.find(r => r.numbers?.includes(no) ?? (r.first <= no && no <= r.last)) || owned.get(s.scene);
       if (owner && s.sequence !== undefined && compact(s.sequence) !== compact(owner.title))
         bad(where, `sequence "${s.sequence}" differs from this shot's sequence ("${owner.title}")`);
     });
@@ -1475,10 +1476,13 @@
   // and take numbers intact. Shot numbers here always refer to the original cards.
   function sequenceRanges(win) {
     const sequences = Array.isArray(win.STRUCTURE?.sequences) ? win.STRUCTURE.sequences.filter(Boolean) : [];
-    const cards = (win.SCENES || []).flatMap((s, i) => PLACED(s) ? [{shot:s, no:i + 1}] : []);
+    const unified = win.STRUCTURE?.version==='structure-v2';
+    const direction = unified && (typeof module==='object' && module.exports ? require('./shot-direction.js') : root.SHOT_DIRECTION);
+    const cards = direction ? direction.playbackEntries(win.SCENES || []).filter(r=>!r.unscheduled && r.s.type!=='outro')
+      .map(({s,i})=>({shot:s,no:i+1})) : (win.SCENES || []).flatMap((s, i) => PLACED(s) ? [{shot:s, no:i + 1}] : []);
     const findings = [];
     const starts = sequences.map(q => {
-      if (q.fromShot == null) return cards.findIndex(c => Array.isArray(q.scenes) && q.scenes.includes(c.shot.scene));
+      if (q.fromShot == null) return cards.findIndex(c => PLACED(c.shot) && Array.isArray(q.scenes) && q.scenes.includes(c.shot.scene));
       const start = cards.findIndex(c => c.shot.id === q.fromShot);
       if (start < 0 || cards.some((c,i) => i > start && c.shot.id === q.fromShot))
         findings.push({level:'warn', where:'sequence ' + q.id, what:'fromShot must identify one existing story shot: ' + q.fromShot});
@@ -1495,7 +1499,8 @@
       if (!members.length) return [];
       const first = members[0], last = members[members.length - 1];
       return [{id:q.id, title:q.title, purpose:q.purpose, question:q.question, payoff:q.payoff, first:first.no, last:last.no,
-        firstShotId:first.shot.id || null, lastShotId:last.shot.id || null, shots:members.length, sceneNumbers:[...new Set(members.map(c => c.shot.scene))]}];
+        firstShotId:first.shot.id || null, lastShotId:last.shot.id || null, shots:members.length,
+        ...(unified && {numbers:members.map(c=>c.no)}), sceneNumbers:[...new Set(members.filter(c=>PLACED(c.shot)).map(c => c.shot.scene))]}];
     });
     return {ranges, findings};
   }
@@ -1513,7 +1518,7 @@
       const sc = byNo.get(s.scene);
       if (!sc || !text(sc.place) || !text(sc.time)) return;
       s.sceneSlug = slugOf(sc);
-      const owner = ranges.find(r => r.first <= i+1 && i+1 <= r.last) || ownerOf(st, s.scene);
+      const owner = ranges.find(r => r.numbers?.includes(i+1) ?? (r.first <= i+1 && i+1 <= r.last)) || ownerOf(st, s.scene);
       if (multi && owner && text(owner.title)) s.sequence = owner.title;
       else delete s.sequence;
       n++;
@@ -1587,7 +1592,7 @@
           if (!scene) return {no,missing:true};
           return range ? {...scene,shots:scene.shots.filter(row => {
             const at = typeof row === 'number' ? row : row.no;
-            return at >= range.first && at <= range.last;
+            return range.numbers?.includes(at) ?? (at >= range.first && at <= range.last);
           })} : scene;
         })};
     });

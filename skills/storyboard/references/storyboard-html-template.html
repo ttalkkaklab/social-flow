@@ -6638,10 +6638,15 @@ window.STORYBOARD_READY = (async function () {
   var editorialRanges = stSeqs.some(function (q) { return q.fromShot != null; })
     ? window.STRUCTURE_CONTRACT.sequenceRanges(window).ranges : [];
   var editorialStarts = new Map(editorialRanges.map(function (range) { return [range.first, range]; }));
+  function editorialShotLabel(range) {
+    var rest = range.numbers && range.numbers.some(function (no,i) { return no !== range.first+i; })
+      ? ', ' + range.numbers.slice(1).join(', ') : range.first === range.last ? '' : '–' + range.last;
+    return esc(T.shotCap(range.first) + rest);
+  }
   if (editorialRanges.length) {
     h += '<nav class="scene-jumps" aria-label="' + esc(T.seqKicker) + '">' + editorialRanges.map(function (range) {
       return '<a href="#shot-' + range.first + '">' + copy(range.title) + ' · ' +
-        esc(T.shotCap(range.first)) + '–' + range.last + '</a>';
+        editorialShotLabel(range) + '</a>';
     }).join(' · ') + '</nav>';
   }
   if (!editorialRanges.length && stSeqs.length === 1 && !shotGroups.some(function (g) { return g.sequence; }))
@@ -6761,7 +6766,7 @@ window.STORYBOARD_READY = (async function () {
     var editorialStart = editorialStarts.get(no);
     if (editorialStart) {
       h += '<header class="seq-head" data-sequence-start="' + esc(editorialStart.firstShotId) + '"><div class="seq-main"><span class="seq-kicker">' +
-        esc(T.seqKicker) + ' · ' + esc(T.shotCap(no)) + '–' + editorialStart.last + '</span><strong class="seq-title">' +
+        esc(T.seqKicker) + ' · ' + editorialShotLabel(editorialStart) + '</span><strong class="seq-title">' +
         copy(editorialStart.title) + '</strong><span class="seq-purpose">' + copy(editorialStart.purpose || '') + '</span>' +
         (editorialStart.question ? '<span class="seq-question">' + copy(editorialStart.question) +
           (editorialStart.payoff ? ' <b>→ S#' + esc(String(reviewNumbers.get(editorialStart.payoff) ?? editorialStart.payoff)) + '</b>' : '') + '</span>' : '') + '</div></header>';

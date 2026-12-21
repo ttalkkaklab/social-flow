@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ROUTES } from '../dist/handlers.js';
 import { TOOLS } from '../dist/tools.js';
-import { reviewedFixture, setupProject, synopsisFixture, storyStages, fictionRead, cycle, ticketCutReview } from './workflow-fixture.mjs';
+import { reviewedFixture, setupProject, synopsisFixture, storyStages, fictionRead, ticketCutReview } from './workflow-fixture.mjs';
 import { manageProject } from '../dist/project.js';
 import { readBoard } from '../dist/storyboard.js';
 import glossary from '../../skills/_shared/episode-authoring/glossary.js';
@@ -237,8 +237,14 @@ async function reviewedSequence(t) {
   assert.equal((await call('story_read',{episode})).synopsisPresentation,plan.presentation);
   const workflow = args => call('production_workflow',{episode,...args});
   const status = async () => (await workflow({action:'status'})).authoringStatus;
+  const [review]=ticketCutReview();
+  delete review.cycle;
+  const cutReview=[{...review,sequence:'q1',
+    comparison:{before:'Both need the bus.',after:'Only the child rides.',axis:'choice',
+      firstChange:{id:'s0001',quote:plan.events[1].text},verdict:'keep'},
+    understanding:[{before:'gift',quotes:[plan.events[0].text],inference:'The single fare cannot cover both riders.',verdict:'clear'}]}];
   const complete = (authoringStage,expectedRevision) => workflow({action:'complete',authoringStage,expectedRevision,decisionRead:{
-    ...fictionRead(expectedRevision),...(authoringStage==='storyboard' && {cutReview:ticketCutReview()})}});
+    ...fictionRead(expectedRevision),...(authoringStage==='storyboard' && {cutReview})}});
   await assert.rejects(workflow({action:'complete',authoringStage:'story',expectedRevision:(await status()).storyRevision}),/knowledge_read/);
   await complete('story',(await status()).storyRevision);
   const board = async (name,args) => {
@@ -452,7 +458,21 @@ test('Canonical storyboard routes hand a reviewed episode to the prompt writer',
   await assert.rejects(complete('storyboard',(await status()).boardRevision), /blender_previz_required/);
   t.mock.method(locations,'requireStoryboardPreviz',()=>{});
   await assert.rejects(complete('storyboard',(await status()).boardRevision), /cut_review_plan/);
-  writeFileSync(join(dir,'story-cycles.json'),JSON.stringify({version:1,cycles:[cycle('first',['s0001'])]}));
+  const first=readBoard(dir);
+  assert.equal(first.win.STRUCTURE.version,'structure-v2');
+  await board('storyboard_apply',{draft:true,expectedSha256:first.sha256,shotsById:[{id:'s0001',
+    shot:{...first.win.SCENES[0],performance:synopsisFixture().events.map(({key,kind,text})=>({key,kind,text}))}}]});
+  const expectedSha256=readBoard(dir).sha256;
+  await board('storyboard_sequence',{expectedSha256,sequences:[{id:'q1',question:'Who rides?',stakes:'One will walk.',
+    actor:'Courier',answerEvent:'gift',mustUnderstand:[{before:'gift',fact:'There is one fare.',evidence:['fare']}],
+    steps:{goal:['fare'],attempt:['fare'],discovery:['fare'],judgment:['gift'],choice:['gift'],consequence:['gift']}}]});
+  const next=readBoard(dir);
+  assert.notEqual(next.sha256,expectedSha256);
+  await board('storyboard_sequence',{expectedSha256:next.sha256,sequences:[{id:'q1',steps:{judgment:{text:'She can walk.',events:['gift']}}}]});
+  const directed=await call('storyboard_read',{path:dir,level:'direction'});
+  assert.equal(directed.sequences[0].steps.goal.text,synopsisFixture().events[0].text);
+  assert.equal(directed.sequences[0].steps.judgment.text,'She can walk.');
+  assert.equal(directed.sequences[0].question,'Who rides?');
   await complete('storyboard',(await status()).boardRevision);
   const read = () => call('prompt_read',{episode});
   const reviewed = await read();

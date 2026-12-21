@@ -8,32 +8,32 @@ Edit only `<title>` and the marked `SB_DOC` metadata block. Scene data stays in
 
 The episode detail opens on Story, with the five story properties first, followed by the synopsis and detailed scenario. Storyboard shows the directed shots, frames, dialogue, playback and take status. Keep all image and video prompt text, including submitted requests and revision comparisons, in Prompt. On a shot-video board, give each shot its own prompt card and navigation link in playback order. Put its image drafts, guides and video request together and link back to that shot. Older boards that render a scene or part in one call keep the shared prompt on one card for that call. Glossary stays available from every stage and includes all supported visual styles. Floating review buttons follow Story → Storyboard → Prompts. Offline navigation remembers the reader’s place in the browser. The production workflow records authoring handoffs on disk. Older exports and local callers can load the shared authoring module through [episode-authoring.js](episode-authoring.js).
 
-## Direct every board as episode → cycles → shots
+## Direct every board as episode → sequences → shots
 
-For fiction and adaptations, [rehearse the shortest credible cut](cut-review.md) before dividing the action. Keep the risk alive until the choice lands. Use the six functions to describe the result. Several can happen in one shot. Record the independent omission test with the board handoff.
+For fiction and adaptations, [rehearse the shortest credible cut](cut-review.md) before dividing the action. Try ending on the last consequence already earned. Test the first new consequence without any intervening business. Keep a pause when losing it would hide a change of mind. Name one question the audience can follow. Map the six functions onto that performance afterwards.
 
-Define a cycle by the choice that changes what can happen next. A location change or a model call never sets its boundary. For a factual piece, follow the presenter's question, competing explanations, observed result, revised judgment, decision and consequence. Keep the audience text free of the director's answers.
-
-Save `story-cycles.json` alongside `scenes.js` after assigning persistent shot IDs. Read `storyboard_read.storyCycles` before revising. Send the complete versioned document using the command below with the board's `sha256` and `storyCycles.sha256`. Recheck after every insertion, move, split or deletion. An example for a three-shot story follows.
+Use `storyboard_sequence` to direct a sequence in `STRUCTURE.sequences`. Start with title, purpose, question, actor and stakes. Patch by ID with the latest `storyboard_read.sha256` as `expectedSha256`. After directing scenes and shots, cite ordered event keys. Use one key for as many functions as it carries. Send only changed roles. Omitted fields survive. Clear an optional field or role explicitly with null. Each role replaces its whole evidence entry. Keep the text and shot evidence when revising an older entry. A complete sequence input might read as follows.
 
 ```json
-{"version":1,"cycles":[{
-  "id":"C01","title":"A light under the door","actor":"Mina","phase":"plan",
-  "shotIds":["s0001","s0002","s0003"],
-  "goal":{"text":"Get the letter back before her father wakes.","shots":["s0001"]},
-  "attempt":{"text":"She eases the key around in the lock.","shots":["s0001"]},
-  "discovery":{"text":"A strip of light appears under the door.","shots":["s0002"]},
-  "judgment":{"text":"Her hand stops. Someone is awake.","shots":["s0002"]},
-  "choice":{"text":"She slips the key into her pocket and knocks.","shots":["s0003"],"events":["knock"]},
-  "consequence":{"text":"Her father calls her by name.","shots":["s0003"]}
-}]}
+{"id":"q1","title":"The key","purpose":"Force Mina to ask for help.",
+ "actor":"Mina","phase":"plan","question":"Will she get in without waking Dad?",
+ "stakes":"Dad will find out she missed curfew.","answerEvent":"dadCalls",
+ "mustUnderstand":[{"before":"knock","fact":"Dad is awake.","evidence":["light"]}],
+ "withholdUntil":[{"event":"dadCalls","fact":"He knows who is at the door."}],
+ "payoffLinks":[{"from":"turnKey","to":"dadCalls"}],
+ "steps":{"goal":["turnKey"],"attempt":["turnKey"],"discovery":["light"],
+ "judgment":["knock"],"choice":["knock"],"consequence":["dadCalls"]}}
 ```
 
-Each cycle has a stable unique ID, title, actor and ordered shot IDs. Optional `phase` is `plan` or `edit`. Each of the six entries cites one or more shots in that cycle. A single shot can show several changes. Include each shot exactly once in playback order, including inserts at their playback position. Keep the channel outro separate. Inventory the visible or audible evidence before deciding a cycle works. Read the consequence into the next goal.
+Keep `scenes` as the production list assigned by `storyboard_scene`. An optional `fromShot` starts the editorial range inside a scene. Clear it with null. The range continues through the last reaction before the next sequence. Inserts follow their host. The outro stays separate. Read `storyboard_read.sequences` for computed shot IDs, answer scene, role evidence and timing. A production call can cross a boundary. Use a distinct purpose when it differs from the goal. The first answer can precede the consequence.
 
-For a new choice, cite its exact `performance[].key` values in `events`. Any step can use this optional field. Each key must occur once among the cited shots and every cited shot must carry an event. In the example, bind `knock` to the performed action and give it `requires: ["light"]` in the scenario. Keep that link when the light and the knock fall in different cycles. Mark when the light is readable in the shot's `moments[].readWindow`, before she knocks. Leave an independent action independent. Older plans without event keys remain readable.
+Keep the script keys in `performance[].key`, or bind speech with `scenarioLine` and an action with an exact `scenarioEvidence` passage in its placed picture beat. Save a direct board's ordered performance with the full shot via `storyboard_apply`. A spoken entry refers to its 1-based group. A single scenario line can continue across adjacent shots of the same speaker and scene. A gesture can overlap its delivery. Other speech breaks the link. A visible action carries text. Reuse the actual scenario dependency in `requires`. A prior sequence may supply the evidence. The viewer must have it before the choice, even inside a shot. Keep a future reveal separate from necessary facts. Check each character's own access independently. Verify `requiresRead` and `readWindow` against the selected edit at normal speed.
 
-Read `storyCycles.choiceGaps` for choices with no binding or no declared cue. Follow `viewerLinks` from each response back to the earlier words or visible action. They trace declared dependencies only. A planned window is an estimate. Check the selected edit at normal speed, including any sound that starts before a cut. If the cue is absent or late, change the action, line or edit and read it again. Keep the earlier version available separately.
+After any change inspect `sequenceReview.findings` and `viewerLinks`. Drafts can lack bindings. Repair missing, late or trimmed evidence and complete the independent read before handoff. Treat questions, judgments, private identities, cue notes and the answer as director material. Exclude them from the blind packet and generation prompts.
+
+### Older boards
+
+V1 readers still accept `story-cycles.json`. Preview a conversion with `node skills/storyboard/references/migrate-sequences.js PATH/TO/storyboard`. Inspect its findings, especially combined sequences. Repeat with `--apply TOKEN` using the exact preview token only for an intentional conversion. It archives both originals in the returned directory, leaves one active structure and invalidates earlier reviews. To revert before further edits, restore both original files together with writers stopped. Keep any later edits separately. Never add a sidecar to a unified board. Resolve crossing boundaries before converting. Review missing keys and differing actors or phases explicitly. Old IDs are bookmarks, never separate approvals.
 
 `judgment` belongs to the character. Record what the audience should feel in each `shot.feel` and what they learn in `shot.info`. Carry both into shot size, movement, depth and the speed of the move. The viewer may fear a trap while the character feels relief.
 

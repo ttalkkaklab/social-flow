@@ -8,7 +8,7 @@ allowed-tools: ["mcp__social-flow__character_memory_read", "mcp__plugin_social-f
 
 # Story
 
-For every fiction pitch or revision, even a single cycle in chat, [test the shortest complete version](../storyboard/references/cut-review.md) before showing it. Start on pressure, preserve the cost of the choice and try the next consequence without the intervening business. Six causal functions can share one action.
+For every fiction pitch or revision, even a single cycle in chat, [test the shortest complete version](../storyboard/references/cut-review.md) before showing it. Start on pressure, preserve the cost of the choice and try the next consequence without the intervening business. Six causal functions can share one action. Before an inline draft compare stopping at the prior payoff, starting at the first new consequence and keeping the proposal. Cut a second resolution even with new wording. Restore any clue or silent reaction a first-time viewer needs before the choice.
 
 **Story language.** Read `project_manage status` before drafting. Write every story artifact (`story-stages.json`, `synopsis.md`, `scenario.md`, spoken lines, beats, and promises) in one resolved language: (1) the language the user names for this episode, else (2) the saved `languages.speech`, else (3) the channel's existing language (`profile.md`, cast `tts.language`, earlier episodes), else (4) the language of the user's request. Keep a resumed story in its existing language. Talk to the user and present reviews in the user's language even when the story uses another. Follow [story language and review translations](../storyboard/references/review-localization.md).
 
@@ -22,7 +22,7 @@ For `isekai-minimap`, [time each cycle](../storyboard/references/story-pacing.md
 
 For pivotal choices, test the version without the setup first. Record what the person knows, how they learned it, what they just tried and what remains a guess in the [choice review](../storyboard/references/story-pacing.md#test-the-choice-before-writing-the-setup).
 
-Hand off each cycle’s goal, attempt against resistance, clue or surprise, change of judgment, choice and consequence. The director [links these to shots](../storyboard/references/storyboard-design.md#direct-every-board-as-episode--cycles--shots). Keep these planning notes out of the blind read.
+Hand off each sequence’s goal, attempt against resistance, clue or surprise, change of judgment, choice and consequence. The director [links these to shots](../storyboard/references/storyboard-design.md#direct-every-board-as-episode--sequences--shots). Keep these planning notes out of the blind read.
 
 Start with the motive a first-time viewer can see. Write `pacing.links` before dividing the action into shots. Have a blind reader locate each answer and the choice it forces. A quicker cycle brings that choice forward while keeping the performance intact.
 

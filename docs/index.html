@@ -56,7 +56,7 @@
 </tr>
 <tr>
 <td>Revise the shots, check the images and watch the video before moving on</td>
-<td><a href="#making-an-episode-review-one-cycle-at-a-time">Review one cycle at a time</a></td>
+<td><a href="#making-an-episode-review-one-sequence-at-a-time">Review one sequence at a time</a></td>
 </tr>
 <tr>
 <td>Render a shot in Google Flow or use a selected model such as Meta Muse Video 2</td>
@@ -292,7 +292,7 @@ OPENAI_API_KEY=
 </article>
 <article id="making-an-episode"><h1>Making an episode</h1>
 <p>This walkthrough continues <a href="#getting-started">Window Light</a>. Use the same channel (<code>field-notes</code>) and episode (<code>window-light</code>) to resume. Both hosts accept the requests in plain language. The slash commands are for Claude Code.</p>
-<p>Plan the whole episode first. Once you have a storyboard, <a href="#making-an-episode-review-one-cycle-at-a-time">review one cycle at a time</a>.</p>
+<p>Plan the whole episode first. Once you have a storyboard, <a href="#making-an-episode-review-one-sequence-at-a-time">review one sequence at a time</a>.</p>
 <h2 id="making-an-episode-from-synopsis-to-story">From synopsis to story</h2>
 <p>If you want options before committing to the first idea, ask for three different endings or three entirely different stories.</p>
 <blockquote>
@@ -307,32 +307,35 @@ OPENAI_API_KEY=
 </code></pre>
 <ol>
 <li><strong>Check the cast.</strong> Each visible performer needs an identity and face, front and back panels. A voice-only role needs an identity. Approve any spending on missing sheets first. The first voice sample on a new sheet uses ElevenLabs <code>eleven_v4</code>. Keep existing voice choices. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/channel/SKILL.md">Character setup</a></li>
-<li><strong>Follow the story cycles.</strong> A cycle connects a goal, an attempt, a clue, a change of judgment, a choice and its consequence. The potter tilts the cup but glare still hides the glaze. Seeing softer light near the window prompts the move. Check which shot shows each step and why its answer leads to the next choice. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/storyboard/references/storyboard-design.md">Cycle design</a></li>
+<li><strong>Follow the story sequences.</strong> A sequence connects a goal, an attempt, a clue, a change of judgment, a choice and its consequence. The potter tilts the cup but glare still hides the glaze. Seeing softer light near the window prompts the move. Check which shot shows each step and why its answer leads to the next choice. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/storyboard/references/storyboard-design.md">Sequence design</a></li>
 <li><strong>Read the camera plan.</strong> Each shot records what the viewer should feel (<code>feel</code>) and learn (<code>info</code>). Use both to judge shot size, movement and depth of field. Keep the hand and rim visible together until the glare clears. A close-up can then reveal the glaze. Check the local Blender preview for the actual camera positions and movement.</li>
-<li><strong>Open the board.</strong> Open <code>data/field-notes/episodes/window-light/storyboard/storyboard.html</code> with its sibling files in place. Follow a cycle to its shots. Check the order, framing, speech and sound. Ask for a correction by shot ID. A storyboard request ends at the board, preview and review page.</li>
+<li><strong>Open the board.</strong> Open <code>data/field-notes/episodes/window-light/storyboard/storyboard.html</code> with its sibling files in place. Follow a sequence to its shots. Check the order, framing, speech and sound. Ask for a correction by shot ID. A storyboard request ends at the board, preview and review page.</li>
 </ol>
-<p>New generated boards use shot-video version 2. A scene describes a place, time and event. A shot holds one continuous camera run up to 14 seconds, including replies or a reframe that stays in the same view. The opening image and ordered guides show what changes. A story cycle can span several shots. Model calls follow the saved shot or group boundaries.</p>
+<p>New generated boards use shot-video version 2. A scene describes a place, time and event. A shot holds one continuous camera run up to 14 seconds, including replies or a reframe that stays in the same view. The opening image and ordered guides show what changes. A story sequence can span several shots. Model calls follow the saved shot or group boundaries.</p>
 <p>To check a term, try <code>/social-flow:glossary match cut</code>. For a single prompt, ask <code>/social-flow:prompt field-notes window-light — Draft the first shot’s video prompt only.</code> The shot composition preview (<code>shot_composition_preview</code>) helps the director check how the action fits in one camera run before committing the shots.</p>
-<h2 id="making-an-episode-review-one-cycle-at-a-time">Review one cycle at a time</h2>
-<p>Open the <strong>Storyboard</strong> tab and find <strong>Cycle 01</strong>. Follow the shot links beside each step. Can you tell why the potter moves the cup just from what you see and hear? If the answer is only in the notes, fix the shots before generating images.</p>
+<p><a id="making-an-episode-review-one-cycle-at-a-time"></a></p>
+<h2 id="making-an-episode-review-one-sequence-at-a-time">Review one sequence at a time</h2>
+<p>First try ending on the previous answer. Then start on the first new consequence. If a shorter cut hides why the potter changes course, restore the reflection or the glance that explains the choice. A single action can carry several steps.</p>
+<p>New narrative boards keep the plan in <code>STRUCTURE.sequences</code> in <code>scenes.js</code>. An older board can still display <strong>Cycle 01</strong> and read its companion <code>story-cycles.json</code>. Preview a <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/storyboard/references/storyboard-design.md#older-boards">conversion</a> before changing an archive.</p>
+<p>Open the <strong>Storyboard</strong> tab and find <strong>Sequence 01</strong>. Follow the shot links beside each step. Can you tell why the potter moves the cup just from what you see and hear? If the answer is only in the notes, fix the shots before generating images.</p>
 <p><strong>Revise the plan.</strong> Describe what you missed and where. For example, if the move seems arbitrary, try this request.</p>
 <blockquote>
-<p>In cycle 1, show the reflection moving across the glaze as the potter tilts the cup. Let the potter notice the softer light by the window before moving. Show me the revised shots first.</p>
+<p>In sequence 1, show the reflection moving across the glaze as the potter tilts the cup. Let the potter notice the softer light by the window before moving. Show me the revised shots first.</p>
 </blockquote>
-<p><strong>Review the pictures.</strong> After approving the board, prepare the background and prop sheets. Reuse them across cycles. For <a href="#shot-production-google-flow">Google Flow</a>, register everyone who appears on screen in the episode before starting any shot work.</p>
+<p><strong>Review the pictures.</strong> After approving the board, prepare the background and prop sheets. Reuse them across sequences. For <a href="#shot-production-google-flow">Google Flow</a>, register everyone who appears on screen in the episode before starting any shot work.</p>
 <blockquote>
-<p>Show me the studio from both directions and the cup's prop sheet. Then generate only this cycle's shot images. Check which hand holds the cup, where the handle points and which side the light comes from. Stop before video.</p>
+<p>Show me the studio from both directions and the cup's prop sheet. Then generate only this sequence's shot images. Check which hand holds the cup, where the handle points and which side the light comes from. Stop before video.</p>
 </blockquote>
 <p><strong>Watch the takes.</strong> Check the references, exact dialogue, delivery and price for the listed shots. Once you approve the plan, request video for those shots only. Play the clips with sound and <a href="#shot-production-check-the-take-against-the-edit">choose a take</a> for each shot.</p>
-<p><strong>Check the transition.</strong> Use <strong>Next cycle</strong> on the board or ask in the same conversation.</p>
+<p><strong>Check the transition.</strong> Use <strong>Next sequence</strong> on the board or ask in the same conversation.</p>
 <blockquote>
-<p>Show me the next cycle. Compare its opening with the last frame and sound of the previous cycle's selected take. What did the potter just learn, and how does that explain the next action? Flag any mismatch before making new images.</p>
+<p>Show me the next sequence. Compare its opening with the last frame and sound of the previous sequence's selected take. What did the potter just learn, and how does that explain the next action? Flag any mismatch before making new images.</p>
 </blockquote>
-<p>Repeat the picture and video reviews for each cycle. After the last one, ask to assemble the selected takes and <a href="#making-an-episode-find-the-files">play the finished episode</a> before publishing.</p>
+<p>Repeat the picture and video reviews for each sequence. After the last one, ask to assemble the selected takes and <a href="#making-an-episode-find-the-files">play the finished episode</a> before publishing.</p>
 <h2 id="making-an-episode-produce-and-review">Produce and review</h2>
 <pre><code class="language-text">/social-flow:produce field-notes window-light
 </code></pre>
-<p>Use this command for the whole approved board. To work on a smaller selection, name the cycle or shot IDs in your request. The assistant prepares prop and location sheets, then the shot images. An independent camera check covers the current scene before prompt writing. Inspect the prompt, references, sound and estimate before approving video. <a href="#shot-production">Rendering and choosing a take</a></p>
+<p>Use this command for the whole approved board. To work on a smaller selection, name the sequence or shot IDs in your request. The assistant prepares prop and location sheets, then the shot images. An independent camera check covers the current scene before prompt writing. Inspect the prompt, references, sound and estimate before approving video. <a href="#shot-production">Rendering and choosing a take</a></p>
 <p>For every spoken line, give the video model the speaker, exact words and delivery. This includes off-camera dialogue, narration and inner thoughts. Check that only the visible speaker moves their lips. A revised line requires a new take with native audio. Keep the original until you select the replacement.</p>
 <h2 id="making-an-episode-score-the-edit">Score the edit</h2>
 <blockquote>
@@ -366,7 +369,7 @@ OPENAI_API_KEY=
 <td>Story plan, synopsis and detailed story in the storyboard folder</td>
 </tr>
 <tr>
-<td><code>storyboard/cast.json</code>, <code>story-cycles.json</code> and <code>scenes.js</code></td>
+<td><code>storyboard/cast.json</code> and <code>scenes.js</code></td>
 <td>Cast, connections between choices and shots, and shot directions</td>
 </tr>
 <tr>

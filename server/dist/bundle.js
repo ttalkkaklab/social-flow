@@ -107381,7 +107381,7 @@ var require_structure_contract = __commonJS({
           bad("structure", "window.STRUCTURE is not an object");
           return out;
         }
-        if (st.version !== VERSION2) bad("structure", `STRUCTURE.version must be "${VERSION2}"`);
+        if (st.version !== VERSION2 && st.version !== "structure-v2") bad("structure", `STRUCTURE.version must be "${VERSION2}"`);
         if (!Array.isArray(st.scenes) || !st.scenes.length) {
           bad("structure", "STRUCTURE.scenes is empty \u2014 a board has at least one scene");
           return out;
@@ -107455,7 +107455,8 @@ var require_structure_contract = __commonJS({
           if (!text6(q.title)) bad(where, "sequence.title is empty \u2014 the heading the approval page draws");
           else if (st.sequences.some((o, j) => j !== i2 && o && compact5(o.title) === compact5(q.title)))
             warn(where, `sequence.title "${q.title.trim()}" repeats another sequence's \u2014 the shot label \`sequence\` and the approval page find a sequence by its title, so two alike draw the wrong purpose`);
-          if (!text6(q.purpose)) bad(where, "sequence.purpose is empty \u2014 one purpose binds its scenes; two purposes are two sequences");
+          if (!text6(q.purpose) && q.steps?.goal && st.version === "structure-v2") {
+          } else if (!text6(q.purpose)) bad(where, "sequence.purpose is empty \u2014 one purpose binds its scenes; two purposes are two sequences");
           else if (SUMMARY_RE.test(q.purpose.trim()))
             warn(where, `purpose "${q.purpose.trim()}" says what the viewer learns \u2014 write the tension the stretch carries (\uC14B\uC744 \uD55C \uD300\uC73C\uB85C \uB9CC\uB4E0\uB2E4), not a delivery`);
           else if (text6(q.question) && overlap2(q.purpose, q.question) >= 0.6)
@@ -107481,7 +107482,7 @@ var require_structure_contract = __commonJS({
             if (!posInt(q.payoff)) bad(where, "sequence.payoff is the number of the scene that answers the question");
             else if (!(anchored ? editorial.ranges.find((r5) => r5.id === q.id)?.sceneNumbers : q.scenes)?.includes(q.payoff)) bad(where, `sequence.payoff names scene ${q.payoff}, which is outside this sequence`);
           }
-          if (text6(q.question) && q.payoff === void 0)
+          if (text6(q.question) && q.payoff === void 0 && !q.answerEvent)
             warn(where, "sequence.question opened with no payoff scene \u2014 every loop names its payer (scenario-craft \xA75)");
           if (posInt(q.payoff) && q.scenes.length >= 2 && q.payoff === q.scenes[0])
             warn(where, `payoff is scene ${q.payoff}, the sequence's first \u2014 a question answered on arrival is the cover's hook, not this sequence's; the sequence question is the one its later scenes pay`);
@@ -107565,7 +107566,7 @@ var require_structure_contract = __commonJS({
           shotScenes.push(s2.scene);
           if (s2.sceneSlug !== void 0 && text6(sc.place) && text6(sc.time) && compact5(s2.sceneSlug) !== compact5(slugOf(sc)))
             bad(where, `sceneSlug "${s2.sceneSlug}" differs from scene ${s2.scene} ("${slugOf(sc)}") \u2014 sync it, or drop the field and let the structure own it`);
-          const owner = editorial.ranges.find((r5) => r5.first <= no && no <= r5.last) || owned.get(s2.scene);
+          const owner = editorial.ranges.find((r5) => r5.numbers?.includes(no) ?? (r5.first <= no && no <= r5.last)) || owned.get(s2.scene);
           if (owner && s2.sequence !== void 0 && compact5(s2.sequence) !== compact5(owner.title))
             bad(where, `sequence "${s2.sequence}" differs from this shot's sequence ("${owner.title}")`);
         });
@@ -108044,10 +108045,12 @@ var require_structure_contract = __commonJS({
       }
       function sequenceRanges(win) {
         const sequences = Array.isArray(win.STRUCTURE?.sequences) ? win.STRUCTURE.sequences.filter(Boolean) : [];
-        const cards = (win.SCENES || []).flatMap((s2, i2) => PLACED(s2) ? [{ shot: s2, no: i2 + 1 }] : []);
+        const unified = win.STRUCTURE?.version === "structure-v2";
+        const direction2 = unified && (typeof module === "object" && module.exports ? require_shot_direction() : root.SHOT_DIRECTION);
+        const cards = direction2 ? direction2.playbackEntries(win.SCENES || []).filter((r5) => !r5.unscheduled && r5.s.type !== "outro").map(({ s: s2, i: i2 }) => ({ shot: s2, no: i2 + 1 })) : (win.SCENES || []).flatMap((s2, i2) => PLACED(s2) ? [{ shot: s2, no: i2 + 1 }] : []);
         const findings = [];
         const starts = sequences.map((q) => {
-          if (q.fromShot == null) return cards.findIndex((c) => Array.isArray(q.scenes) && q.scenes.includes(c.shot.scene));
+          if (q.fromShot == null) return cards.findIndex((c) => PLACED(c.shot) && Array.isArray(q.scenes) && q.scenes.includes(c.shot.scene));
           const start = cards.findIndex((c) => c.shot.id === q.fromShot);
           if (start < 0 || cards.some((c, i2) => i2 > start && c.shot.id === q.fromShot))
             findings.push({ level: "warn", where: "sequence " + q.id, what: "fromShot must identify one existing story shot: " + q.fromShot });
@@ -108074,7 +108077,8 @@ var require_structure_contract = __commonJS({
             firstShotId: first.shot.id || null,
             lastShotId: last.shot.id || null,
             shots: members.length,
-            sceneNumbers: [...new Set(members.map((c) => c.shot.scene))]
+            ...unified && { numbers: members.map((c) => c.no) },
+            sceneNumbers: [...new Set(members.filter((c) => PLACED(c.shot)).map((c) => c.shot.scene))]
           }];
         });
         return { ranges, findings };
@@ -108091,7 +108095,7 @@ var require_structure_contract = __commonJS({
           const sc = byNo.get(s2.scene);
           if (!sc || !text6(sc.place) || !text6(sc.time)) return;
           s2.sceneSlug = slugOf(sc);
-          const owner = ranges.find((r5) => r5.first <= i2 + 1 && i2 + 1 <= r5.last) || ownerOf(st, s2.scene);
+          const owner = ranges.find((r5) => r5.numbers?.includes(i2 + 1) ?? (r5.first <= i2 + 1 && i2 + 1 <= r5.last)) || ownerOf(st, s2.scene);
           if (multi && owner && text6(owner.title)) s2.sequence = owner.title;
           else delete s2.sequence;
           n++;
@@ -108178,7 +108182,7 @@ var require_structure_contract = __commonJS({
               if (!scene) return { no, missing: true };
               return range ? { ...scene, shots: scene.shots.filter((row2) => {
                 const at2 = typeof row2 === "number" ? row2 : row2.no;
-                return at2 >= range.first && at2 <= range.last;
+                return range.numbers?.includes(at2) ?? (at2 >= range.first && at2 <= range.last);
               }) } : scene;
             })
           };
@@ -137911,6 +137915,13 @@ function readBoardCycleGroups(board, storyboardDir, snapshot2) {
     }
     return groups;
   };
+  if (board.STRUCTURE?.version === "structure-v2") {
+    try {
+      return extractGroups(load2("../../skills/storyboard/references/story-sequences.js").resolveSequences(board, []));
+    } catch {
+      return [];
+    }
+  }
   try {
     const file3 = storyboardDir && join15(storyboardDir, "story-cycles.json");
     const bytes = snapshot2 !== void 0 ? snapshot2 : file3 && statSync11(file3, { throwIfNoEntry: false })?.isFile() ? readFileSync19(file3) : null;
@@ -144728,6 +144739,7 @@ function cameraReviewPacket(episode, board, sceneNo, confineRoot) {
     localRevision,
     touchingCycles,
     sequenceEvidence,
+    ...board.STRUCTURE?.version === "structure-v2" ? [board.STRUCTURE.sequences] : [],
     sequenceEvidence.length ? crossSceneContext : void 0
   ]) : localRevision;
   const revision2 = routingHash([directionRevision, pictures, ...notes.hash ? [notes.hash] : []]);
@@ -157627,7 +157639,23 @@ var knowledgeReadSchema = external_exports.array(external_exports.object({
   verdict: external_exports.enum(["supported", "unclear", "unsupported"])
 }).strict()).describe("After the blind read, account for each knowledge check. Quote the full performance of this stage, including each source.");
 var cutReviewSchema = external_exports.array(external_exports.object({
-  cycle: evidenceText,
+  cycle: evidenceText.optional(),
+  sequence: evidenceText.optional(),
+  comparison: external_exports.object({
+    previous: evidenceText.optional(),
+    before: evidenceText,
+    after: evidenceText,
+    axis: external_exports.enum(["expectation", "choice", "relationship", "agency", "cost", "setup", "emotion"]),
+    firstChange: external_exports.object({ id: evidenceText, quote: evidenceText }).strict(),
+    verdict: external_exports.enum(["keep", "merge", "cut", "restore", "unclear"])
+  }).strict().optional(),
+  understanding: external_exports.array(external_exports.object({
+    before: evidenceText,
+    inference: evidenceText,
+    quotes: external_exports.array(evidenceText).min(1),
+    verdict: external_exports.enum(["clear", "missing", "unclear"])
+  }).strict()).optional(),
+  reveals: external_exports.array(external_exports.object({ event: evidenceText, quote: evidenceText, verdict: external_exports.enum(["held", "leaked", "unclear"]) }).strict()).optional(),
   stakes: evidenceText,
   shorterVersion: evidenceText,
   earlierRevealCost: evidenceText,
@@ -157638,7 +157666,7 @@ var cutReviewSchema = external_exports.array(external_exports.object({
     loss: evidenceText,
     verdict: external_exports.enum(["keep", "cut", "merge", "unclear"])
   }).strict()).min(1)
-}).strict()).min(1).describe("Independent omission test per cycle in playback order. Quote a retained cue per shot and state what would be lost without it. Repair cuts and merges before resubmitting.");
+}).strict()).min(1).describe("Independent omission test per sequence in playback order. Quote a retained cue per shot and state what would be lost without it. Repair cuts and merges before resubmitting.");
 var legacyCutReadSchema = external_exports.object({ readerId: evidenceText, cutReview: cutReviewSchema }).strict();
 var decisionReadSchema = external_exports.object({
   cutReview: cutReviewSchema.optional(),
@@ -157786,13 +157814,15 @@ function requireCycleHandoff(episode, board, requested) {
   const current2 = board ?? boardSource2(episode).board;
   const { state: state2, hash: hash13 } = readState(episode);
   const narrative = cutChecks().narrativeBoard(dir, current2, !!(state2.authoring || state2.legacyCutRead));
-  if (!policy2 && !narrative) return;
+  const unified = shared2("../../skills/storyboard/references/story-sequences.js").unified(current2);
+  if (!policy2 && !narrative && !unified) return;
   const status = authoringStatus(episode, state2, current2);
   const files3 = { [stateFile(episode)]: hash13 };
   for (const [name2, value2] of Object.entries(status.documentHashes)) files3[path33.join(dir, name2)] = value2;
   const flowTakes = policy2 ? requested?.() : void 0;
   const cycles = shared2("../../skills/storyboard/references/story-cycles.js").readCycles(dir, current2, void 0, flowTakes);
   if (cycles.sha256 !== (status.documentHashes["story-cycles.json"] ?? null)) throw Error("head_moved: reread the cycle plan");
+  if (unified) requireTiming(cycles.findings);
   if (policy2) {
     const { pacing } = episodePerformance(dir, current2, flowTakes);
     if (!pacing) throw Error("pacing_required: supply a complete fantasy pacing plan in scenario.md");
@@ -157860,11 +157890,11 @@ function manageWorkflow(raw) {
       if (legacy) {
         const { board, hash: hash13 } = boardSource2(episode);
         const status = authoringStatus(episode, state2, board);
-        if (status.tracked || !status.cutReview || !status.documentHashes["story-cycles.json"])
+        if (status.tracked || !status.cutReview || !("story-cycles.json" in status.documentHashes))
           throw Error("cut_review_scope: review_cuts is only for untracked narrative cycle boards.");
         if (!status.boardRevision || input2.expectedRevision !== status.boardRevision) throw Error("head_moved: reread the board");
         const cycles = shared2("../../skills/storyboard/references/story-cycles.js").readCycles(dir, board);
-        if (cycles.sha256 !== status.documentHashes["story-cycles.json"]) throw Error("head_moved: reread the cycle plan");
+        if (cycles.sha256 !== (status.documentHashes["story-cycles.json"] ?? null)) throw Error("head_moved: reread the cycle plan");
         cutChecks().requireCutReview(board, cycles, input2.legacyCutRead.cutReview);
         for (const [file3, value2] of Object.entries(status.documentHashes)) sources2[path33.join(dir, file3)] = value2;
         sources2[path33.join(dir, "scenes.js")] = hash13;
@@ -157912,7 +157942,7 @@ function manageWorkflow(raw) {
           if (name2 === "storyboard") {
             const cycles = shared2("../../skills/storyboard/references/story-cycles.js").readCycles(dir, board);
             requireTiming(cycles.findings);
-            if (cycles.sha256 !== status.documentHashes["story-cycles.json"]) throw Error("head_moved: reread the cycle plan");
+            if (cycles.sha256 !== (status.documentHashes["story-cycles.json"] ?? null)) throw Error("head_moved: reread the cycle plan");
           }
           if (saved[name2] === revision2 && !input2.decisionRead) {
             const { pacing } = episodePerformance(dir, name2 === "storyboard" ? board : void 0);
@@ -157981,6 +158011,8 @@ function manageWorkflow(raw) {
             saved.storyboardRead = input2.decisionRead;
           }
           shared2("../../skills/storyboard/references/location-assets.js").requireStoryboardPreviz(board, dir);
+          if (!status.cutReview && shared2("../../skills/storyboard/references/story-sequences.js").unified(board))
+            requireTiming(shared2("../../skills/storyboard/references/story-cycles.js").readCycles(dir, board).findings);
           if (status.cutReview) {
             const cycles = shared2("../../skills/storyboard/references/story-cycles.js").readCycles(dir, board);
             if (cycles.sha256 !== (status.documentHashes["story-cycles.json"] ?? null)) throw Error("head_moved: reread the cycle plan");
@@ -165157,17 +165189,91 @@ var sceneSchema = external_exports.object({
   videoOpeningSha256: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
   audienceSound: audienceDecisionSchema.optional()
 }).strict();
+var eventRefs = external_exports.array(nonEmpty2).min(1);
+var noteSchema = external_exports.object({ origin: nonEmpty2, text: nonEmpty2, shots: eventRefs, events: eventRefs.optional() }).strict();
+var stepSchema = external_exports.union([eventRefs, external_exports.object({
+  text: nonEmpty2.optional(),
+  shots: eventRefs.optional(),
+  events: eventRefs.optional()
+}).strict(), external_exports.object({ notes: external_exports.array(noteSchema).min(1) }).strict()]);
+var sequenceSteps = external_exports.object({
+  goal: stepSchema,
+  attempt: stepSchema,
+  discovery: stepSchema,
+  judgment: stepSchema,
+  choice: stepSchema,
+  consequence: stepSchema
+}).partial().strict();
 var sequenceSchema = external_exports.object({
   id: nonEmpty2.describe('Stable id, e.g. "q1"'),
   title: external_exports.string().optional().describe("The heading the approval page draws"),
+  legacySources: external_exports.array(external_exports.object({
+    id: nonEmpty2,
+    title: nonEmpty2,
+    actor: nonEmpty2,
+    phase: external_exports.enum(["plan", "edit"]).optional(),
+    first: nonEmpty2,
+    last: nonEmpty2
+  }).strict()).optional().describe("Read-only provenance of the archived originals."),
+  actor: nonEmpty2.optional(),
+  phase: external_exports.enum(["plan", "edit"]).optional(),
+  stakes: nonEmpty2.optional(),
+  answerEvent: nonEmpty2.optional().describe("Key of the first performed answer. Keep the reaction that follows."),
+  steps: sequenceSteps.optional().describe("Cite performance keys for six functions. Several functions may share the same event."),
+  mustUnderstand: external_exports.array(external_exports.object({ before: nonEmpty2, fact: nonEmpty2, evidence: eventRefs }).strict()).optional(),
+  withholdUntil: external_exports.array(external_exports.object({ event: nonEmpty2, fact: nonEmpty2 }).strict()).optional(),
+  payoffLinks: external_exports.array(external_exports.object({ from: nonEmpty2, to: nonEmpty2 }).strict()).optional(),
   fromShot: nonEmpty2.nullable().optional().describe("First story shot of the editorial sequence. Omit or clear to use its first shooting scene."),
   purpose: external_exports.string().optional().describe("The one purpose that binds these scenes \u2014 two purposes are two sequences"),
   question: nonEmpty2.optional().describe("The question this stretch opens: a dramatic one, or on a claim-led episode whether the promised result is real"),
   payoff: external_exports.number().int().positive().optional().describe("The scene number that answers the question or shows the proof"),
   scenes: external_exports.array(external_exports.number().int().positive()).describe("Scene numbers in playback order")
 }).strict();
+var clearStep = stepSchema.nullish();
+var sequencePatch = sequenceSchema.omit({ legacySources: true }).partial({ scenes: true }).extend({
+  title: nonEmpty2.optional(),
+  purpose: nonEmpty2.nullish(),
+  question: nonEmpty2.nullish(),
+  actor: nonEmpty2.nullish(),
+  phase: sequenceSchema.shape.phase.nullable(),
+  stakes: nonEmpty2.nullish(),
+  answerEvent: nonEmpty2.nullish(),
+  payoff: sequenceSchema.shape.payoff.nullable(),
+  mustUnderstand: sequenceSchema.shape.mustUnderstand.nullable(),
+  withholdUntil: sequenceSchema.shape.withholdUntil.nullable(),
+  payoffLinks: sequenceSchema.shape.payoffLinks.nullable(),
+  steps: external_exports.object({
+    goal: clearStep,
+    attempt: clearStep,
+    discovery: clearStep,
+    judgment: clearStep,
+    choice: clearStep,
+    consequence: clearStep
+  }).strict().nullish()
+});
+function mergeSequences(saved, changes) {
+  if (new Set(changes.map((q) => q.id)).size !== changes.length) throw Error("sequence_duplicate: use one patch per ID");
+  function patchFields(base3, patch2) {
+    const result2 = { ...base3 };
+    for (const [key, value2] of Object.entries(patch2)) {
+      if (value2 === null) delete result2[key];
+      else if (value2 !== void 0) result2[key] = value2;
+    }
+    return result2;
+  }
+  return upsertBy(saved, changes.map((q) => {
+    const old = saved.find((row2) => row2.id === q.id);
+    const merged = patchFields(old ?? {}, q);
+    if (q.steps) merged.steps = patchFields(old?.steps ?? {}, q.steps);
+    if (q.fromShot === null) merged.fromShot = null;
+    return { ...merged, id: q.id, scenes: q.scenes ?? old?.scenes ?? [] };
+  }), "id");
+}
+function hasSequencePlan(q) {
+  return !!(q.actor || q.phase || q.steps || q.stakes || q.answerEvent || q.mustUnderstand || q.withholdUntil || q.payoffLinks);
+}
 var structureSchema = external_exports.object({
-  version: external_exports.literal(STRUCTURE_VERSION),
+  version: external_exports.union([external_exports.literal(STRUCTURE_VERSION), external_exports.literal("structure-v2")]),
   nextShotId: external_exports.number().int().positive().optional(),
   sequences: external_exports.array(sequenceSchema),
   scenes: external_exports.array(sceneSchema)
@@ -165665,9 +165771,12 @@ function readStoryboard(args) {
   const { sceneCameraRanges, videoPromptScope } = boardCameraDirections(win);
   const { pacing, knowledge } = episodePerformance(dirname12(file3), win);
   const storyCycles = loadFromHere2(join22(REFERENCES_DIR, "story-cycles.js")).readCycles(dirname12(file3), win, pacing);
+  const { sequenceView } = loadFromHere2(join22(REFERENCES_DIR, "story-sequences.js"));
+  const { cycles: _groups, ...sequenceReview } = storyCycles;
+  const grouping = storyCycles.unified ? { sequenceReview } : { storyCycles };
   if (args.level === "direction") {
     const sceneExits = contract2().sceneEditReview(win, void 0, placedJoinAudio(win, dirname12(file3)));
-    return { file: file3, sha256: sha2565, storyCycles, format: String(win.FORMAT ?? "shorts-9x16"), direction: shotDirection().facts(win), videoPromptScope, sceneCameraRanges, sceneExits, sceneExitFindings: contract2().sceneEditFindings(sceneExits) };
+    return { file: file3, sha256: sha2565, ...grouping, ...storyCycles.unified && { sequences: sequenceView(win.STRUCTURE.sequences, storyCycles) }, format: String(win.FORMAT ?? "shorts-9x16"), direction: shotDirection().facts(win), videoPromptScope, sceneCameraRanges, sceneExits, sceneExitFindings: contract2().sceneEditFindings(sceneExits) };
   }
   const result2 = contract2().outline(win, args.level);
   result2.videoPromptScope = videoPromptScope;
@@ -165813,7 +165922,8 @@ function readStoryboard(args) {
   });
   result2.guideCoverage = loadFromHere2(join22(REFERENCES_DIR, "guide-frames.js")).guideCoverage(win, dirname12(file3));
   result2.scenarioContinuity = scenarioContinuity(file3, win);
-  result2.storyCycles = storyCycles;
+  Object.assign(result2, grouping);
+  if (storyCycles.unified) result2.sequences = sequenceView(result2.sequences ?? win.STRUCTURE.sequences, storyCycles);
   if (pacing) result2.pacing = pacing;
   if (knowledge) result2.knowledge = knowledge;
   result2.boundaryReview = boundaryReview(win, result2.playback, result2.videoTiming, sceneTimings, dirname12(file3));
@@ -165980,7 +166090,7 @@ var storyboardApplySchema = external_exports.object({
   draft: external_exports.boolean().default(false).describe("The story pass (storyboard \xA74a) \u2014 camera-continuity records (lineCrossing, coverage) are deferred, not violations"),
   set: external_exports.object({ structure: structureSchema.optional(), shots: external_exports.array(shotSchema).min(1) }).optional().describe("Replace the whole board \u2014 the structure and every shot. The way a new board is written"),
   structure: structureSchema.optional().describe("Replace window.STRUCTURE only"),
-  sequences: external_exports.array(sequenceSchema).optional().describe("Upsert sequences by id"),
+  sequences: external_exports.array(sequencePatch).optional().describe("Patch sequences by ID. Keep omitted roles and scenes."),
   scenes: external_exports.array(scenePatchSchema).optional().describe("Upsert scenes by no. Use {no, render:null} to clear a superseded medium on a supplied scene."),
   sceneExits: external_exports.array(external_exports.object({ no: external_exports.number().int().positive(), exitTransition: sceneExitSchema }).strict()).min(1).optional().describe("Replace only the outgoing edits on the named scenes."),
   shots: external_exports.array(external_exports.object({ no: external_exports.number().int().positive(), shot: shotSchema })).optional().describe("Upsert shots by 1-based position; no = length + 1 appends"),
@@ -166405,7 +166515,7 @@ function applyPatch(win, patch2, opts = {}) {
     return { win: next, findings: [{ level: "bad", where: "structure", what: "STRUCTURE.sequences and STRUCTURE.scenes are arrays of objects \u2014 this board was hand-edited into a shape the tools cannot patch; rewrite it with `set`" }], synced: 0 };
   let sequences = st.sequences.slice();
   let scenes = st.scenes.slice();
-  if (patch2.sequences) sequences = upsertBy(sequences, patch2.sequences, "id");
+  if (patch2.sequences) sequences = mergeSequences(sequences, patch2.sequences);
   if (patch2.scenes) scenes = upsertBy(scenes, patch2.scenes.map((change2) => {
     const old = scenes.find((existing) => existing.no === change2.no);
     const { render, ...fields3 } = change2;
@@ -166457,7 +166567,7 @@ function applyPatch(win, patch2, opts = {}) {
     sequences = sequences.filter((q) => !drop.has(q.id));
   }
   if (patch2.sequences || patch2.scenes || patch2.removeScenes || patch2.removeSequences || next.STRUCTURE)
-    next.STRUCTURE = { version: st.version ?? STRUCTURE_VERSION, ...st.nextShotId === void 0 ? {} : { nextShotId: st.nextShotId }, sequences, scenes };
+    next.STRUCTURE = { version: next.STORY?.kind !== "evidence" && sequences.some(hasSequencePlan) ? "structure-v2" : st.version ?? STRUCTURE_VERSION, ...st.nextShotId === void 0 ? {} : { nextShotId: st.nextShotId }, sequences, scenes };
   let shots = Array.isArray(next.SCENES) ? next.SCENES.slice() : [];
   const byPosition = Boolean(patch2.shots || patch2.removeShots || patch2.insertShots?.some((e2) => e2.after !== void 0));
   const byId = Boolean(patch2.shotsById || patch2.removeShotIds || patch2.insertShots?.some((e2) => e2.afterId !== void 0));
@@ -166952,6 +167062,19 @@ function applyStoryboard(args, opts = {}) {
       throw new Error("story_music: edit existing passages and recordings through story_music");
   }
   const { win: next, findings, synced } = applyPatch(win, args, { ...opts, creating: !exists2, referenceDirectory: dirname12(file3) });
+  if (win.STRUCTURE?.version === "structure-v2" && next.STRUCTURE?.version !== "structure-v2")
+    throw Error("sequence_version: cannot downgrade a unified board");
+  if (next.STRUCTURE?.version === "structure-v2") {
+    if (existsSync40(join22(dirname12(file3), "story-cycles.json")) || next.STORY?.cycles)
+      throw Error("sequence_conflict: migrate the old plan before directing sequences");
+    if (exists2 && JSON.stringify(win.STRUCTURE?.sequences) !== JSON.stringify(next.STRUCTURE.sequences) && args.expectedSha256 !== originalHash)
+      throw Error("head_moved: reread sequences before editing");
+    if (win.STRUCTURE?.version === "structure-v2" && (args.structure || args.set?.structure) && !opts.outline) {
+      const direction2 = (sequences) => sequences.map(({ scenes, ...plan2 }) => plan2);
+      if (sameShape(direction2(win.STRUCTURE.sequences)) !== sameShape(direction2(next.STRUCTURE.sequences)))
+        throw Error("sequence_loss: patch individual sequences or use removeSequences explicitly");
+    }
+  }
   if (changesProps || incomingDoc) checkSheetChanges(previousDoc, next.SB_DOC, dirname12(file3));
   const priorInventory = win.STORY?.assetInventoryVersion;
   const story = next.STORY;
@@ -167163,6 +167286,7 @@ function applyStoryboard(args, opts = {}) {
     recordCameraGuides(next, dirname12(file3));
     writeFileSync20(tmp, serializeBoard(next, header), "utf8");
     const sources2 = { ...opts.musicEvidence?.files, ...editing.files, [file3]: exists2 ? originalHash : null };
+    if (next.STRUCTURE?.version === "structure-v2") sources2[join22(dirname12(file3), "story-cycles.json")] = null;
     if (hook.selectedHash !== void 0) {
       const scenarioFile = join22(dirname12(file3), "scenario.md");
       if (Object.hasOwn(sources2, scenarioFile) && sources2[scenarioFile] !== hook.selectedHash)
@@ -167198,14 +167322,7 @@ var storySequenceSchema = external_exports.object({
   previousPrimaryHookType: primaryHookTypeSchema.nullable().optional(),
   expectedSha256: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
   language: external_exports.string().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/, 'a BCP-47 tag such as "en", "ja" or "zh-Hans"').optional().describe("The language the story and its lines are written in"),
-  sequences: external_exports.array(external_exports.object({
-    id: nonEmpty2.describe('Stable id, e.g. "q1"'),
-    title: nonEmpty2.describe("The heading the approval page draws"),
-    purpose: nonEmpty2.describe("The one purpose that binds its scenes"),
-    fromShot: sequenceSchema.shape.fromShot,
-    question: nonEmpty2.optional().describe("The question this stretch opens: a dramatic one, or on a claim-led episode whether the promised result is real"),
-    payoff: external_exports.number().int().positive().optional().describe("The scene number that answers the question or shows the proof")
-  }).strict()).min(1),
+  sequences: external_exports.array(sequencePatch.omit({ scenes: true })).min(1),
   opening: external_exports.object({
     promise: nonEmpty2.describe("What the opening commits to, in the viewer's words: the event, doubt or result the episode then pays"),
     firstFrame: nonEmpty2.describe("What the first picture shows at 0 s: the subject already in its changed state or mid-action"),
@@ -167452,7 +167569,17 @@ function writeOutline(path55, sha2565, win, structure, shots, language, opening,
 function writeStorySequences(args) {
   const { win, st, sha256: sha2565 } = readOutline(args.path);
   requireEpisodeCast(args.path, win);
-  const sequences = upsertBy(st.sequences, args.sequences.map((q) => ({ ...st.sequences.find((old) => old.id === q.id), ...q, scenes: st.sequences.find((old) => old.id === q.id)?.scenes ?? [] })), "id");
+  const sequences = mergeSequences(st.sequences, args.sequences);
+  if (!win.STRUCTURE) {
+    const scenario = join22(dirname12(scenesPath(args.path)), "scenario.md");
+    if (existsSync40(scenario) && readFileSync50(scenario, "utf8").includes("```scenario-json")) {
+      const data = loadFromHere2(join22(REFERENCES_DIR, "scenario-v2.js")).readContract(readFileSync50(scenario, "utf8"));
+      if (["fiction", "adapted"].includes(data?.kind)) st.version = "structure-v2";
+    }
+  }
+  for (const q of sequences) if (args.sequences.some((item) => item.id === q.id) && (!q.title || !q.purpose && !q.steps?.goal)) throw Error("sequence_outline: include title and purpose or goal");
+  if (win.STRUCTURE && (st.version === "structure-v2" || sequences.some(hasSequencePlan)) && args.expectedSha256 !== sha2565)
+    throw Error("head_moved: pass the current expectedSha256 for a sequence edit");
   const ranges = sequences.some((q) => q.fromShot) ? contract2().sequenceRanges({ ...win, STRUCTURE: { ...st, sequences } }).ranges : [];
   const notes = sequences.filter((q) => q.payoff !== void 0 && q.scenes.length && !(ranges.find((r5) => r5.id === q.id)?.sceneNumbers ?? q.scenes).includes(q.payoff)).map((q) => ({ level: "warn", where: `sequence ${q.id}`, what: `payoff names scene ${q.payoff}, which is outside this sequence \u2014 fix it with story_sequence or story_scene` }));
   if (args.expectedSha256 !== void 0 && args.expectedSha256 !== sha2565) throw new Error("head_moved: reread storyboard");
@@ -172055,7 +172182,7 @@ var episodeAuthoringTools = [
   )
 ];
 var storyboardAliases = [
-  { name: "storyboard_sequence", source: "story_sequence", description: "Create or revise the episode sequences and their story purposes. For a new generated board, next call storyboard_scene with shotVideoVersion: 2 and scenes: [] before adding shots. Keep the saved version on existing episodes." },
+  { name: "storyboard_sequence", source: "story_sequence", description: "Write one sequence per change. Include actor, question, stakes, answerEvent, mustUnderstand and six steps by performance key. Patch by ID with expectedSha256. Read sequences and sequenceReview. For a new generated board, next call storyboard_scene with shotVideoVersion: 2 and scenes: [] before adding shots. Keep the saved version on existing episodes." },
   { name: "storyboard_scene", source: "story_scene", description: 'After storyboard_sequence on a new generated board, call with shotVideoVersion: 2 and scenes: [] before adding shots. Then direct the scenes and their outgoing edits. Put cameraWork on each shot. For staged action set videoDirection.stagedAction and plan each exchange as start, change and reaction pictureBeats with action {exchange, phase}. Only on boards without shotVideoVersion, give each picture beat a camera state in directionDefaults: a full move in cameraMoves with technique, cue, target, physical path and end; a micro move (amplitude "micro", scale on a dolly) for a wordless realization or decision; a reasoned hold in cameraHolds; cameraRest locked or unset for the rest. Pass sceneCameraVersion: 2 to raise a version 1 board. Set scenes[].render with mode, purpose and a visible reason. Read sceneRenderFindings. Read the last action into the next opening picture and sound. Set exitTransition on the scene, entryTransition on an incoming part, and transitionCue on an incoming shot within a take. A reaction can cut directly. For a J-cut place the incoming line or storyboard_shot openingSound inside the lead and leave a moving outgoing reaction. Use a dissolve for a visual link, a black or white dip for a motivated break, or a directional effect with a clear landing. Give every effect except cut or end a reason. The final scene takes cut, end or a dip. Inspect storyboard_read level=direction for sceneExits and sceneExitFindings before handoff.' },
   { name: "storyboard_shot", source: "story_shot", description: "First save each generated shot with scene, summary, place, feel and info alone. Then use its saved id and the same intent to choose opening size, why and cameraWork. On a v2 board group ordered moments on one continuous shot, including action references and dialogue up to 14 seconds. State boundaryBefore for real cuts. completeScene checks coverage. Legacy boards keep one opening per beat. Write guideFrames with cameraAnchor start, optional via, and end for its scene move. A guide card adds no cut, duration or repeated speech. Plan one opening image per shot. Write continuous action, reaction and outcome as video direction. Give a new camera setup its own shot and opening. For a native sound leading a J-cut, give openingSound its audible event and onset in seconds." }
 ];
@@ -184924,6 +185051,7 @@ var storyboardShotInput = {
   description: "Complete scenes-schema.md playback shot. On upsert, supply the complete shot; fields are not deep-merged. Extra visual and machine fields are preserved.",
   properties: {
     id: { type: "string", pattern: "^s\\d{4,}$", description: "Stable shot id. storyboard_apply assigns it; preserve it and do not edit it by hand." },
+    performance: { type: "array", items: { type: "object", additionalProperties: true }, description: "Ordered performed actions with key, kind and text, or speech with key, kind and 1-based group. Keep visible and spoken evidence in the shot." },
     type: enumInput(storyboardVocabulary?.TYPES, "Playback role, distinct from the scene render route and the camera preset."),
     scene: { type: "integer", minimum: 1, description: "Parent scene number in STRUCTURE." },
     duration: { type: "number", exclusiveMinimum: 0, description: "On a shot-video board: only the seconds of a staged action that runs longer than the shot's lines; the shot's own call is sized from its lines. On other boards: shot duration for routes that time individual shots; on gateway H3 omit this field and set h3Pacing.seconds on the scene or part." },
@@ -188780,11 +188908,11 @@ Returns revision, ordered matching lines with generationPlan and voice/audio has
   },
   {
     name: "storyboard_read",
-    title: "Read storyboard cycles and shots",
+    title: "Read storyboard sequences and shots",
     annotations: HINT.local,
-    description: `Use it to check storyCycles.cutReview.groups and findings for the omission test. Edit story-cycles.json with revise-story-documents.js and both SHAs.
+    description: `Use it to inspect sequenceReview.cutReview.groups. Edit sequences with storyboard_sequence and expectedSha256.
 Match shot.techniques:[{id,reason}] to camera, size and angle using techniqueCatalog.
-Check videoPromptScope (shot or scene_or_part), authoring.nextTask, nextRole and validatedRevisions. Use prompt_read and prompt_write for generation text. Before scenes.js exists, read production_workflow status. Use level=outline for edits or level=full for raw shots.
+Check videoPromptScope, authoring.nextTask, nextRole and validatedRevisions. Use prompt_read and prompt_write for generation text. Before scenes.js exists, read production_workflow status. Use level=outline for edits or level=full for raw shots.
 Check character access in knowledge.checks. Trace the opening question, payoff and optional cliffhanger in scenarioContinuity.promiseCoverage. Compare source speech in scenarioContinuity.dialogue, editorial ranges in sequenceGroups and shot bindings in pictureCoverage. Each dependency names its scenario evidence, picture, shot and written performance.
 audienceSpotting lists scene decisions, reasons and missing or conflicting cues. A use plan may include perspective, shift and exit. Read level=shots for timing and music or catalog sources. Older scenes may be unrecorded.
 level=direction shows shot order, framing and lengths. sceneCameraRanges groups each move by part and shot range. Compare heldBeats (action, lines, framing, held.copiedReason) with movingBeats (move, cue, path, landing). sceneExits pairs departing and arriving pictures and sound with part joins, timing and source. Read sceneExitFindings before handoff.
@@ -188800,7 +188928,7 @@ boundaryReview (shot-boundaries-v1) records playback joins, full performance, ca
 
 Includes videoTiming for generated shots: selected route, planned source coverage, frame grid, maximum seconds, and fits/split_required/timing_unknown/limits_unknown. This is not measured speech or output duration. boundaryReview.shots[].performanceTiming times a line nobody timed from its syllables in the board's language (STORY.language; speechRate "uncalibrated" outside Korean, whose rate alone was measured) and gives storedExcessSeconds: the seconds the stored duration holds beyond its lines and timed actions, which a native-speech clip (MSR) plays as silent acting around the line.
 
-Returns: JSON \u2014 { file, mediaBaseDirectory, sha256, version, format, shots, storyCycles, sequences[\u2026scenes[\u2026shots]], unplacedShots, splicedShots (broll \xB7 outro), playback (actual insertion order), unscheduledShots, propSheet?, inspection, runtime, imageFraming, boundaryReview, sceneVideoTiming, videoTiming, videoPromptScope, reviewContext?, selectedShot? }.`,
+Returns: JSON \u2014 { file, mediaBaseDirectory, sha256, version, format, shots, sequenceReview or legacy storyCycles, sequences[\u2026scenes[\u2026shots]], unplacedShots, splicedShots (broll \xB7 outro), playback (actual insertion order), unscheduledShots, propSheet?, inspection, runtime, imageFraming, boundaryReview, sceneVideoTiming, videoTiming, videoPromptScope, reviewContext?, selectedShot? }.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -188863,18 +188991,11 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
         path: { type: "string", description: "The storyboard directory (data/<channel>/episodes/<topic>/storyboard/) or its scenes.js" },
         primaryHookType: { type: "string", enum: primaryHookTypeIds, description: "One primary opening hook for the episode. Inherited from the selected scenario when present." },
         hookFactors: hookFactorsProperty,
-        expectedSha256: { type: "string", pattern: "^[a-f0-9]{64}$", description: "Current scenes.js hash from storyboard_read for an intentional change to the saved hook." },
+        expectedSha256: { type: "string", pattern: "^[a-f0-9]{64}$", description: "Current scenes.js hash from storyboard_read for sequence edits or a change to the saved hook." },
         previousPrimaryHookType: { anyOf: [{ type: "string", enum: primaryHookTypeIds }, { type: "null" }], description: "Expected old selection for a deliberate change. Use null to enroll an existing unclassified board." },
         language: { type: "string", description: `The language the story and its lines are written in, as a BCP-47 tag ("en", "ja", "zh-Hans", "es", "fr", "de", "vi", "ko"): the one the user asked for, else the saved languages.speech, else the language the channel already works in (profile, cast voices, earlier episodes), else the language of the user's request. Recorded once as STORY.language; a new episode board without it takes the saved languages.speech, and a board that has one or already has shots keeps its language (a different value warns). Line timing reads it.` },
         titlePlan: zodToJsonSchema(titlePlanSchema, { $refStrategy: "none" }),
-        sequences: { type: "array", minItems: 1, description: "Sequences in playback order", items: { type: "object", additionalProperties: false, required: ["id", "title", "purpose"], properties: {
-          id: { type: "string", description: 'Stable id, e.g. "q1"' },
-          title: { type: "string", description: "The heading the review page draws" },
-          purpose: { type: "string", description: "The one purpose that binds its scenes; two purposes are two sequences" },
-          fromShot: { type: ["string", "null"], description: "Optional stable shot ID where this editorial group begins. Null restores its first shooting scene. Keeps scene and take numbers." },
-          question: { type: "string", description: "The one question the viewer holds across these scenes \u2014 specific and answerable (who, why, how, whether). Claim-led work (explainer, tutorial, review, advertisement): whether the promised result is real" },
-          payoff: { type: "integer", minimum: 1, description: "The scene number that answers the question or shows the proof \u2014 a later scene of this sequence" }
-        } } },
+        sequences: zodToJsonSchema(storySequenceSchema.shape.sequences, { $refStrategy: "none" }),
         opening: { type: "object", additionalProperties: false, required: ["promise", "firstFrame"], description: "The opening plan for the board FORMAT and the enabled platforms, recorded as STORY.opening (a new value replaces it). Short-form: one opening for every platform, built for the earliest window (Reels 3 s). Long-form: packaging first, then 0\u201330 s confirms it and opens a bigger question. Every board write prints a reading of it; nothing is refused.", properties: {
           promise: { type: "string", minLength: 1, description: "What the opening commits to, in the viewer's words: the event, doubt or result the episode then pays" },
           firstFrame: { type: "string", minLength: 1, description: "What the first picture shows at 0 s: the subject already in its changed state or mid-action" },
@@ -189417,13 +189538,13 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
           type: "object",
           description: "Replace the whole board \u2014 how a new board is written",
           properties: {
-            structure: { type: "object", description: '{ version: "structure-v1", sequences: [...], scenes: [...] }' },
+            structure: { type: "object", description: '{ version: "structure-v2", sequences: [...], scenes: [...] }. Keep v1 on archives.' },
             shots: { type: "array", items: storyboardShotInput, description: "Every shot in playback order \u2014 the scenes-schema.md shot object; each playback shot carries `scene`" }
           },
           required: ["shots"]
         },
         structure: { type: "object", description: "Replace window.STRUCTURE only" },
-        sequences: { type: "array", items: { type: "object", description: "{ id, title, purpose, question?, payoff?, scenes }" }, description: "Upsert sequences by id" },
+        sequences: { type: "array", items: zodToJsonSchema(sequencePatch, { $refStrategy: "none" }), description: "Patch sequences by ID with expectedSha256." },
         scenes: { type: "array", items: zodToJsonSchema(scenePatchSchema, { $refStrategy: "none" }), description: "Upsert scenes by no. Supply just no and render to change an existing scene\u2019s production route, or just no and audienceSound to record its audience-sound decision; either keeps the rest of the directed scene. With any other field, send the whole scene. Use render:null to clear it for supplied footage. Set exitTransition on each new scene. Omit music or audienceSound to keep its existing decision. Supplying audienceSound replaces the whole plan, including its optional perspective, shift and exit." },
         sceneExits: { type: "array", minItems: 1, description: "Change just the outgoing scene edit by scene number, after its last generation part. Keeps its shots, parts and other scene settings.", items: {
           type: "object",

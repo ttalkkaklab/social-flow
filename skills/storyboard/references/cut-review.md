@@ -15,6 +15,10 @@ generation prompts. Chat-only pitches need no files or workflow calls.
 
 ## Start with the change
 
+Before even an inline pitch, compare three endings with the same context. Stop on the previous payoff, enter at the first new consequence, then try the full proposal. Ask what new choice, expectation, relationship, cost, control, setup or feeling would be lost. A different address and another apology can repeat an acceptance the audience already saw. A former opponent suddenly setting the wedding date can take the decision away from the couple. Keep their silent glance if it is the first evidence that neither was consulted. Remove anything whose only purpose is to fill time.
+
+For a file-free check pipe JSON to `node skills/storyboard/references/compare-ending.js`. Use `previous` for the last performed unit (omit at the opening), `rows` for the proposal and `comparison` as below. Each unit has `id` and `cues: [{quote}]`. Use only heard words or visible actions. The reader supplies the meaning. An unchanged ending calls for a shorter version even when the words differ. A missing clue calls for restoration. A retained quote alone cannot prove comprehension.
+
 1. Read the previous ending. What does the audience already know? Who still lacks
    that information? What does someone stand to lose **now**?
 2. Name the choice and the first event it causes. If removing this entire cycle
@@ -69,20 +73,22 @@ Never submit the author's intended emotion as the reader's observation.
 1. In the manuscript, inspect `story_read.cutReview.events` and its findings.
    A repeated line can be a callback. Check what changes for its listener.
    Fix the story before breaking it into shots. Keep the existing story read.
-2. Save the [cycle plan](storyboard-design.md#direct-every-board-as-episode--cycles--shots)
+2. Save the [sequence plan](storyboard-design.md#direct-every-board-as-episode--sequences--shots)
    with the directed board. One shot can carry all six functions. Use
    `node skills/storyboard/references/check-story.js <storyboard-directory> --text --cuts`
    for the independent read. The command includes surviving words and actions.
+   The coordinator adds `--before-event=KEY` for each decision and passes only
+   the resulting text to the reader. Simultaneous actions stay with the decision.
    A visible state with unspecified order cannot establish that one cue preceded
    another. Check the native cut when timing matters. Keep private identities
    out of a blind packet. Use the existing prefix reads for knowledge checks.
-3. After that read, use `storyboard_read.storyCycles.cutReview.groups` to map each
-   observation to the shot IDs in viewing order. Inspect `storyCycles.findings`
+3. After that read, use `storyboard_read.sequenceReview.cutReview.groups` to map each
+   observation to the shot IDs in viewing order. Inspect `sequenceReview.findings`
    for repeated cues, long exchanges, copied dialogue, uncited shots and late
    discoveries. These warnings invite a second look. They never order a cut.
 4. For a tracked board include `decisionRead.cutReview` with the existing
    `production_workflow` storyboard completion and its current `expectedRevision`.
-   Give each narrative cycle its stakes, a specific shorter alternative and
+   Give each narrative sequence its stakes, a specific shorter alternative and
    what moving the reveal forward would cost. Quote a retained line or visible
    cue for each shot. Identify what changes and what the shorter cut loses.
    For example, a single silent shot could earn its place like this.
@@ -90,7 +96,19 @@ Never submit the author's intended emotion as the reader's observation.
 ```json
 [
   {
-    "cycle": "C02",
+    "sequence": "q2",
+    "comparison": {
+      "previous": "The bus pulls up.",
+      "before": "She has the only fare.",
+      "after": "She gives up her own ride.",
+      "axis": "choice",
+      "firstChange": {"id":"s0007","quote":"She puts her last coin in his palm."},
+      "verdict": "keep"
+    },
+    "understanding": [
+      {"before":"giveCoin","quotes":["He turns his empty pockets out."],
+       "inference":"He cannot pay his fare.","verdict":"clear"}
+    ],
     "stakes": "The child will miss the last bus unless somebody gives up a ride.",
     "shorterVersion": "Start on the child boarding alone.",
     "earlierRevealCost": "We would know who rides before seeing her decide.",
@@ -106,6 +124,8 @@ Never submit the author's intended emotion as the reader's observation.
   }
 ]
 ```
+
+For each `mustUnderstand` item stop the audience-only prefix before the decision. Record what the reader actually inferred and quote the supporting cues in order. Mark `missing` or `unclear` and repair the scene if the reader needed author knowledge. For `withholdUntil` supply matching `reveals` entries with event, quote and verdict (`held`, `leaked` or `unclear`). Omit `comparison.previous` only at the opening. V1 uses `cycle` and the original shot review. It requires no conversion.
 
 Use `cut`, `merge` or `unclear` for unresolved passages. If the shorter version
 works better, revise the source and review the new performance. Completion
