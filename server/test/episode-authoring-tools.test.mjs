@@ -316,6 +316,9 @@ test('a reviewed v2 proposal writes one shot for multiple story beats with no pe
   const longer = [{...draft[0],duration:337/24}];
   assert.equal((await preview(longer)).status,'blocked');
   assert.equal((await preview([{...draft[0],duration:null}])).status,'needs_direction');
+  assert.equal((await preview([{...draft[0],actionGuides:['palm','pass','gift']}])).status,'ready');
+  assert.equal((await preview([{...draft[0],actionGuides:['pass','palm']}])).status,'blocked');
+  assert.equal((await preview([{...draft[0],actionGuides:['palm','unknown']}])).status,'blocked');
   await assert.rejects(confirm([{...draft[0],duration:13}],proposed.proposalId), /shot_plan_stale/);
   await assert.rejects(board('storyboard_shot',{completeScene:1,shots:[]}), /moment_missing/);
   assert.equal(readBoard(dir).sha256,expectedSha256);
@@ -367,6 +370,20 @@ test('a reviewed v2 proposal writes one shot for multiple story beats with no pe
   assert.deepEqual(readBoard(dir).win.SCENES[0].visual.guideFrames,baseCard.visual.guideFrames);
   await assert.rejects(confirm(draft,proposed.proposalId),/head_moved/);
   await assert.rejects(preview(draft),/head_moved/);
+  {
+    const cur=readBoard(dir).sha256;
+    const optedDraft=[{...draft[0],size:win.SCENES[0].shot.size,why:win.SCENES[0].shot.why,actionGuides:['opening','pass','gift']}];
+    const optedPreview=await call('shot_composition_preview',{path:dir,sceneNo:1,expectedSha256:cur,draft:optedDraft});
+    assert.equal(optedPreview.status,'ready');
+    await board('storyboard_shot',{shots:optedDraft,completeScene:1,expectedSha256:cur,proposalId:optedPreview.proposalId});
+    assert.deepEqual(readBoard(dir).win.SCENES[0].videoDirection,{actionGuides:['opening','pass','gift']});
+    const afterOpt=readBoard(dir).sha256;
+    const clearedDraft=[{...optedDraft[0],actionGuides:null}];
+    const clearedPreview=await call('shot_composition_preview',{path:dir,sceneNo:1,expectedSha256:afterOpt,draft:clearedDraft});
+    assert.equal(clearedPreview.status,'ready');
+    await board('storyboard_shot',{shots:clearedDraft,completeScene:1,expectedSha256:afterOpt,proposalId:clearedPreview.proposalId});
+    assert.equal(readBoard(dir).win.SCENES[0].videoDirection,undefined);
+  }
   const landing={subject:'The closed fist',crop:'Both wrists still visible.'};
   const observedReads={mediaSha256:'a'.repeat(64),windows:[{momentId:'gift',start:2,end:3}]};
   await board('shot_characters',{shots:[{id:win.SCENES[0].id,characters:[]}]});

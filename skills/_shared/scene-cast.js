@@ -559,8 +559,14 @@ function projectShotSheets(cards, scene, board, boardDir, selection, preview, na
   });
   if (opening) compositions.push(canonical(opening));
   if (scene?.frames?.end) compositions.push(canonical(scene.frames.end));
-  const guides = cards.flatMap(card => (card.visual?.guideFrames ?? []).filter(frame =>
-    frame.path && (frame.required || frame.cameraAnchor)).map(frame => canonical(frame.path)));
+  const explicitActionGuides = gateway && model === 'minimax-h3' && cards.length === 1 ? (cards[0].videoDirection?.actionGuides ?? scene?.videoDirection?.actionGuides) : undefined;
+  let selectedActionSet;
+  if (explicitActionGuides) {
+    try { selectedActionSet = require('../storyboard/references/shot-moments.js').resolveActionGuides(cards[0], explicitActionGuides)?.indexSet; }
+    catch { selectedActionSet = undefined; }
+  }
+  const guides = cards.flatMap(card => (card.visual?.guideFrames ?? []).filter((frame, index) =>
+    frame.path && (selectedActionSet ? selectedActionSet.has(index) : frame.required || frame.cameraAnchor)).map(frame => canonical(frame.path)));
   const reserved = seedance ? compositions.length : new Set(compositions).size;
   const slots = limits?.slots ?? adapter?.modelConstraints?.[model]?.maxReferenceImages ?? adapter?.modelConstraints?.[model]?.imageLimit ?? 9;
   const shared = slots - otherSlots - (engine === 'veo' ? 0 : reserved);

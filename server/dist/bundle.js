@@ -108905,8 +108905,8 @@ var require_shot_video = __commonJS({
         if (version3 !== void 0 && !isShotVideo(board)) throw new Error("shot_video_version: unsupported shot video version " + version3);
       }
       const SCENE_SHARED_KEYS = ["stagedAction", "sound", "dialogueVoice", "fps"];
-      const SCENE_CALL_KEYS = ["prompt", "durationSeconds", "h3Pacing", "referenceContinuity", "keyframes", "oneTake", "audio", "sourceVideoPath", "motionReferencePaths", "continuation", "action", "camera"];
-      const SHOT_CALL_KEYS = ["prompt", "emotion", "sound", "sourceVideoPath", "motionReferencePaths", "continuation"];
+      const SCENE_CALL_KEYS = ["prompt", "durationSeconds", "h3Pacing", "referenceContinuity", "keyframes", "oneTake", "audio", "sourceVideoPath", "motionReferencePaths", "continuation", "actionGuides", "action", "camera"];
+      const SHOT_CALL_KEYS = ["prompt", "emotion", "sound", "sourceVideoPath", "motionReferencePaths", "continuation", "actionGuides"];
       const CAMERA_ROWS = ["cameraMoves", "cameraHolds", "cameraRest", "camera"];
       const SCENE_ONLY_DEFAULTS = ["cameraPolicy", ...CAMERA_ROWS];
       const CALL_STATES = ["before", "action", "after"];
@@ -109229,6 +109229,77 @@ var require_shot_moments = __commonJS({
           }] : [];
         });
       }
+      function resolveActionGuides(card, requested = card?.videoDirection?.actionGuides) {
+        if (requested == null) return null;
+        const where = card?.id ?? "new shot";
+        const fail6 = (code2, detail) => {
+          throw new Error(code2 + ": " + where + " " + detail);
+        };
+        if (!Array.isArray(requested) || !requested.length)
+          fail6("action_guide_missing", "actionGuides must list at least the opening still in order.");
+        if (requested.length > 9)
+          fail6("shot_capacity_exceeded", "actionGuides lists " + requested.length + " stills; gateway H3 accepts at most 9 pictures in total.");
+        const rows2 = (card?.visual?.guideFrames ?? []).filter((row2) => !(row2?.derived && row2.cameraAnchor === "end"));
+        if (!Array.isArray(card?.moments) || !card.moments.length || !rows2.length)
+          fail6("action_guide_missing", "bind ordered moments and guideFrames before selecting actionGuides.");
+        const effectivePath = (row2, index2) => index2 === 0 ? card.referenceImage ?? row2?.path : row2?.path;
+        const entries2 = [];
+        const seenIndices = /* @__PURE__ */ new Set();
+        const seenPaths = /* @__PURE__ */ new Map();
+        let lastIndex = -1;
+        for (const raw of requested) {
+          const token = typeof raw === "string" ? raw.trim() : "";
+          if (!token) fail6("action_guide_missing", "each actionGuides entry must be a non-empty guide ID, moment ID or path.");
+          const matches = [];
+          rows2.forEach((row3, index3) => {
+            if (!row3) return;
+            if (row3.id === token || row3.momentIds?.includes(token) || index3 === 0 && token === "opening" || effectivePath(row3, index3) === token || "guide-" + (index3 + 1) === token) matches.push(index3);
+          });
+          if (!matches.length)
+            fail6("action_guide_missing", 'actionGuides selects "' + token + '", which matches no guide frame on this shot.');
+          if (matches.length > 1)
+            fail6("action_picture_duplicate", 'actionGuides selector "' + token + '" matches multiple guide frames; give each guide a distinct ID and picture.');
+          const index2 = matches[0];
+          if (seenIndices.has(index2))
+            fail6("action_picture_duplicate", 'actionGuides selects "' + token + '" more than once.');
+          if (!entries2.length && index2 !== 0)
+            fail6("moment_order", "actionGuides must start with the opening guide picture.");
+          if (index2 <= lastIndex)
+            fail6("moment_order", 'actionGuides must list guide frames in performance order ("' + token + '").');
+          const row2 = rows2[index2];
+          if (!row2.momentIds?.length && !row2.cameraAnchor)
+            fail6("moment_invalid", 'selected guide "' + token + '" must bind to a moment or camera anchor.');
+          const path55 = effectivePath(row2, index2);
+          if (text6(path55)) {
+            if (seenPaths.has(path55))
+              fail6("action_picture_duplicate", 'actionGuides reuses "' + path55 + '" across "' + seenPaths.get(path55) + '" and "' + token + '".');
+            seenPaths.set(path55, token);
+          }
+          seenIndices.add(index2);
+          lastIndex = index2;
+          entries2.push({ token, index: index2, row: row2, ...text6(path55) ? { path: path55 } : {} });
+        }
+        const work = card.shot?.cameraWork;
+        if (work?.technique && work.technique !== "camera.static" && work.amplitude !== "micro") {
+          rows2.forEach((row2, index2) => {
+            if (row2?.cameraAnchor && !seenIndices.has(index2))
+              fail6("scene_camera_anchor_unbound", row2.cameraAnchor + ' camera guide "' + (row2.id ?? "guide-" + (index2 + 1)) + '" must be included in actionGuides for this camera move.');
+          });
+        }
+        const indices = entries2.map((entry3) => entry3.index);
+        const momentIds = new Set(entries2.flatMap((entry3) => entry3.row.momentIds ?? []));
+        return { indices, indexSet: seenIndices, momentIds, entries: entries2 };
+      }
+      function requiredGuideIndices(card) {
+        let selected;
+        if (card.videoDirection?.actionGuides) {
+          try {
+            selected = new Set(resolveActionGuides(card).entries.map((entry3) => entry3.row));
+          } catch {
+          }
+        }
+        return (card.visual?.guideFrames ?? []).flatMap((row2, index2) => !row2.triggers.includes("opening") && (row2.required || row2.cameraAnchor || selected?.has(row2)) ? [index2] : []);
+      }
       function cameraEndpoint(card, end) {
         const location2 = card?.shot?.location;
         const key = location2?.staging?.camera?.at(end ? -1 : 0);
@@ -109429,6 +109500,17 @@ var require_shot_moments = __commonJS({
             linked.add(id6);
           }
         }
+        if (card.videoDirection?.actionGuides !== void 0) {
+          try {
+            resolveActionGuides(card);
+          } catch (error2) {
+            const colon = error2.message.indexOf(":");
+            const code2 = colon > 0 ? error2.message.slice(0, colon) : "moment_invalid";
+            const prefix = code2 + ": " + (card.id ?? "new shot") + " ";
+            const detail = error2.message.startsWith(prefix) ? error2.message.slice(prefix.length) : error2.message.slice(colon + 1).trim();
+            issue2(code2, detail);
+          }
+        }
         if (!issues.some((row2) => row2.level === "bad")) {
           try {
             samplePositions(card, time3.frames);
@@ -109536,6 +109618,8 @@ var require_shot_moments = __commonJS({
         samplePositions,
         guides,
         phases,
+        resolveActionGuides,
+        requiredGuideIndices,
         sameCamera,
         directionProse,
         pictureClock,
@@ -111877,7 +111961,16 @@ var require_scene_cast = __commonJS({
       });
       if (opening) compositions.push(canonical5(opening));
       if (scene?.frames?.end) compositions.push(canonical5(scene.frames.end));
-      const guides = cards.flatMap((card) => (card.visual?.guideFrames ?? []).filter((frame2) => frame2.path && (frame2.required || frame2.cameraAnchor)).map((frame2) => canonical5(frame2.path)));
+      const explicitActionGuides = gateway2 && model3 === "minimax-h3" && cards.length === 1 ? cards[0].videoDirection?.actionGuides ?? scene?.videoDirection?.actionGuides : void 0;
+      let selectedActionSet;
+      if (explicitActionGuides) {
+        try {
+          selectedActionSet = require_shot_moments().resolveActionGuides(cards[0], explicitActionGuides)?.indexSet;
+        } catch {
+          selectedActionSet = void 0;
+        }
+      }
+      const guides = cards.flatMap((card) => (card.visual?.guideFrames ?? []).filter((frame2, index2) => frame2.path && (selectedActionSet ? selectedActionSet.has(index2) : frame2.required || frame2.cameraAnchor)).map((frame2) => canonical5(frame2.path)));
       const reserved2 = seedance2 ? compositions.length : new Set(compositions).size;
       const slots = limits?.slots ?? adapter2?.modelConstraints?.[model3]?.maxReferenceImages ?? adapter2?.modelConstraints?.[model3]?.imageLimit ?? 9;
       const shared6 = slots - otherSlots - (engine2 === "veo" ? 0 : reserved2);
@@ -115524,6 +115617,32 @@ var require_video_selection = __commonJS({
         return files3.has(normalized2) || /^previz\/.*\.(?:mov|mp4)$/i.test(relative6) || /\/(?:locations\/s\d+-(?:stage-|[^/]+-previz-)[^/]+\/[^/]+|animatic-[^/]+\/(?:animatic|part-[^/]+)|previz\/previz)\.(?:mov|mp4)$/i.test(normalized2) || /^(?:previz|animatic)\.(?:mp4|mov)$/i.test(path55.basename(normalized2));
       };
     }
+    function reviewStills(board = {}, directory4 = ".") {
+      const previews = (board.SCENES ?? []).flatMap((s2) => {
+        const { stagingPreview: p, video: video2, location: location2 } = s2?.visual ?? {};
+        const legacy = video2?.previz;
+        const frames2 = legacy?.locationBinding || location2?.renderer === "blender" ? location2?.frames : void 0;
+        return [
+          p,
+          p?.start,
+          p?.middle,
+          p?.end,
+          ...Object.values(p?.waypoints ?? {}),
+          { path: legacy?.firstFrame, sha256: legacy?.locationBinding?.frameSha256 },
+          frames2?.start,
+          frames2?.end
+        ];
+      }).filter(Boolean);
+      const files3 = new Set(previews.filter((p) => typeof p.path === "string").map((p) => path55.resolve(directory4, p.path)));
+      const hashes = new Set(previews.map((p) => p.sha256).filter(Boolean));
+      return (file3, sha2565) => {
+        if (sha2565 && hashes.has(sha2565)) return true;
+        if (typeof file3 !== "string") return false;
+        const normalized2 = path55.resolve(directory4, file3.split(/[?#]/)[0]).replaceAll("\\", "/");
+        const relative6 = path55.relative(directory4, normalized2).replaceAll("\\", "/");
+        return files3.has(normalized2) || /^previz\/.*\.(?:png|jpe?g|webp|avif)$/i.test(relative6) || /(?:^|\/)(?:locations\/s\d+-(?:stage-|[^/]+-previz-)[^/]+\/[^/]+|animatic-[^/]+\/[^/]+)\.(?:png|jpe?g|webp|avif)$/i.test(relative6) || /^(?:previz|animatic|proxy)(?:[-_].*)?\.(?:png|jpe?g|webp|avif)$/i.test(path55.basename(normalized2));
+      };
+    }
     var proxyPrompt = (text6) => /\b(?:clay[- ]model previz|model in video 1 is|proxies|(?:blender|3D) previ[sz]|previ[sz] (?:video|clip))\b/i.test(text6);
     function assertGenerationMedia(board, directory4, args, inputs2 = {}) {
       const review2 = reviewMovies(board, directory4);
@@ -115898,7 +116017,7 @@ var require_video_selection = __commonJS({
         shot: shot2
       };
     }
-    module.exports = { proxyPrompt, reviewMovies, assertGenerationMedia, omniSpeechLine, readVideoContext, readVideoSnapshot, speechRenderSelection, MissingSceneDirection, selectOperation, seedanceMedia };
+    module.exports = { proxyPrompt, reviewMovies, reviewStills, assertGenerationMedia, omniSpeechLine, readVideoContext, readVideoSnapshot, speechRenderSelection, MissingSceneDirection, selectOperation, seedanceMedia };
   }
 });
 
@@ -139356,9 +139475,11 @@ var sceneContinuationSchema = external_exports.union([
   external_exports.object({ sourceVideoPath: external_exports.string().trim().min(1) }).strict(),
   external_exports.object({ previousVideoId: external_exports.string().trim().min(1) }).strict()
 ]).describe("Explicit continuation from a prior clip (local path or verified provider video ID). Strict XOR.");
+var actionGuidesSchema = external_exports.array(external_exports.string().trim().min(1)).min(1).max(9).describe("Ordered production stills for one continuous gateway H3 shot (matching guideFrames[].id, momentIds[0], guide-N or storyboard-relative path, starting with the opening).");
 var sceneVideoDirectionSchema = external_exports.object({
   actionPace: external_exports.enum(["continuous", "authored"]).optional(),
   actionKind: external_exports.enum(["directed", "collision", "solo", "sustained", "noncontact", "ensemble", "stillness"]).optional(),
+  actionGuides: actionGuidesSchema.optional(),
   stagedAction: external_exports.boolean().optional().describe("Set true for a fight, chase, sports play or other staged contact, and plan each exchange in pictureBeats as start, change and reaction with action {exchange, phase}. Version 2 keeps the phases on one shot with distinct required moment pictures when the camera continues within 14 seconds. Legacy boards give each phase its own shot and picture. Every new scene requires a decision. Set false when no contact is staged."),
   referenceContinuity: referenceContinuitySchema.optional().describe("For scene-based gateway H3 requests, plan the endpoint compositions, visible bridge and story beats before shot images. Shot video keeps these on each shot."),
   durationSeconds: external_exports.number().finite().positive().optional().describe("Total generation time for this scene or part, across its ordered shots."),
@@ -139387,7 +139508,7 @@ var sceneVideoDirectionSchema = external_exports.object({
   sound: sceneText.optional().describe("Room tone or sound from an essential action."),
   camera: sceneText.optional().describe("Scene camera rule on older boards. Use directionDefaults.cameraPolicy for new work.")
 }).strict();
-var shotVideoDirectionSchema = sceneVideoDirectionSchema.pick({ prompt: true, emotion: true, sound: true, sourceVideoPath: true, motionReferencePaths: true, continuation: true }).partial().strict();
+var shotVideoDirectionSchema = sceneVideoDirectionSchema.pick({ prompt: true, emotion: true, sound: true, sourceVideoPath: true, motionReferencePaths: true, continuation: true, actionGuides: true }).partial().strict();
 function sceneCastProse(prompt, positions, speakers) {
   const aliases = /* @__PURE__ */ new Map();
   for (const { speaker, name: name2 } of speakers) {
@@ -139598,7 +139719,8 @@ function orderedStates(card, labelFor, localPoses = false, tempoHints = false, b
   const layouts = momentLayouts(card);
   return guideHeading + (card.moments ?? []).map((moment, i2) => {
     const label = labelFor?.(moment.id);
-    if (labelFor && !label && (moment.pictureNeed === "opening" || moment.pictureNeed === "required" && !localPoses))
+    const mustBind = typeof localPoses !== "boolean" ? moment.pictureNeed === "opening" || localPoses.has(moment.id) : moment.pictureNeed === "opening" || moment.pictureNeed === "required" && !localPoses;
+    if (labelFor && !label && mustBind)
       throw new Error("moment_image_unbound: " + card.id + "/" + moment.id);
     const role3 = label && moment.referenceUse === "pose" ? " (pose only, keep the opening camera and setting)" : "";
     const layout = layouts.get(moment.id);
@@ -139742,6 +139864,8 @@ function shotAssignment(board, sceneNo, id6) {
   const lines = reference("../../skills/storyboard/references/scene-direction.js").orderedSpeech(card);
   const { digest: digest9 } = reference("../../skills/_shared/episode-authoring/revision.js");
   const layouts = guideLayouts(card);
+  const actionGuides = "actionGuides" in direction2 ? direction2.actionGuides : void 0;
+  const selected = actionGuides ? shotComposition().resolveActionGuides(card, actionGuides)?.indexSet : void 0;
   return digest9({
     ...layouts.some(Boolean) ? { layouts } : {},
     shot: card.shot,
@@ -139757,7 +139881,7 @@ function shotAssignment(board, sceneNo, id6) {
     speakers: scene.speakers,
     moments: card.moments,
     beats: scene.pictureBeats?.filter((beat2) => card.moments.some((m2) => m2.beatKey === beat2.key)),
-    pictures: card.visual?.guideFrames?.filter((g) => g.required || g.cameraAnchor).map(({ prompt: _words, path: _file2, basis: _basis, sha256: _digest, ...role3 }) => role3),
+    pictures: card.visual?.guideFrames?.filter((g, i2) => g.required || g.cameraAnchor || selected?.has(i2)).map(({ prompt: _words, path: _file2, basis: _basis, sha256: _digest, ...role3 }) => role3),
     speech: lines.filter((line2) => line2.tts?.trim()).map((line2) => [
       line2.sentenceId ?? line2.id,
       line2.speaker,
@@ -139963,7 +140087,7 @@ function compositionPreview(board, boardSha256, sceneNo, draft, timings, directo
           message: "Review this join with " + cards[index2 - 1].id + ". Keep any intentional cut."
         });
     }
-    const poses = card.visual?.guideFrames?.filter((g) => (g.required || g.cameraAnchor) && !g.triggers.includes("opening")).length ?? 0;
+    const poses = shotComposition().requiredGuideIndices(card).length;
     return {
       sourceShotIds,
       momentIds: card.moments?.map((m2) => m2.id) ?? ["opening"],
@@ -154604,6 +154728,9 @@ async function checkSceneDeployment(request2, tool2, args, requiredSeconds) {
     fail6("Selected Desktop model does not offer a duration covering the whole scene at this resolution, frame rate and aspect ratio");
 }
 
+// src/h3-scene.ts
+init_image_media();
+
 // src/h3-action.ts
 function frameArea(clause) {
   const edges = clause.matchAll(/\b(top|bottom|left|right)(?: edge| side)? of (?:the |this |that )?(?:frame|screen|image)\b|\b(?:frame|screen)[ -](top|bottom|left|right)\b/gi);
@@ -155034,7 +155161,10 @@ function composeH3Scene(episode, board, cards, direction2, backgroundMusic, opti
     result: "result",
     continuity: "next pose"
   };
-  const localPoses = !!(direction2.actionKind || board.STORY?.actionPolicyVersion);
+  if (direction2.actionGuides && (!continuous || cards.length !== 1))
+    throw new Error("action_guides_scope: actionGuides requires a single continuous shot on a shotVideoVersion 2 board.");
+  const explicitGuides = direction2.actionGuides ? shotComposition().resolveActionGuides(cards[0], direction2.actionGuides) : null;
+  const localPoses = !explicitGuides && !!(direction2.actionKind || board.STORY?.actionPolicyVersion);
   const bindCamera = continuous && board.STORY?.actionPolicyVersion === 1;
   const orderedFrames = cards.flatMap((card, shotIndex2) => {
     const frames2 = card.visual?.guideFrames ?? [];
@@ -155050,10 +155180,55 @@ function composeH3Scene(episode, board, cards, direction2, backgroundMusic, opti
   const identities = load14("../../skills/storyboard/references/guide-frames.js").pictureIdentities([...picturesByPath.keys(), ...frameFiles.values()]);
   const boundPictures = new Map([...picturesByPath].map(([file3, label]) => [identities.get(file3), label]));
   const slotCount = [...cast.values()].reduce((n, member) => n + member.images.length, 0) + references.size + guidePictures.length;
-  let remaining = Math.min(H3_SCENE_PICTURES - slotCount, direction2.sourceVideoPath ? 12 - slotCount - voices.size - 1 - (direction2.motionReferencePaths?.length ?? 0) : H3_SCENE_PICTURES - slotCount);
+  const pictureCap = Math.min(H3_SCENE_PICTURES, direction2.sourceVideoPath ? 12 - voices.size - 1 - (direction2.motionReferencePaths?.length ?? 0) : H3_SCENE_PICTURES);
+  let remaining = pictureCap - slotCount;
   const usedIds = /* @__PURE__ */ new Set([...references.keys(), ...cast.keys(), ...shots.map((shot2) => shot2.id), ...guidePictures.map((pic) => pic.id)]);
   const rank = (tags) => tags.some((t2) => ["speaker", "angle", "action_start", "reaction", "result"].includes(t2)) ? 0 : 1;
-  for (const frame2 of [...orderedFrames].sort((a, b) => Number(!!(b.required || b.cameraAnchor)) - Number(!!(a.required || a.cameraAnchor)) || (continuous ? 0 : rank(a.triggers) - rank(b.triggers)) || a.index - b.index || a.shotIndex - b.shotIndex)) {
+  const authoredFrames = orderedFrames.filter((frame2) => !(frame2.derived && frame2.cameraAnchor === "end"));
+  if (explicitGuides) {
+    if (endpoints && explicitGuides.indices.length > 1)
+      throw new Error("scene_endpoint_inputs: endpoint-only mode cannot carry non-opening actionGuides.");
+    const { reviewStills } = load14("../../skills/_shared/video-selection.js");
+    const isPrevizStill = reviewStills(board, dir);
+    for (const member of cast.values()) for (const img of member.images) {
+      if (isPrevizStill(img.imagePath, readImageMetadata(img.imagePath).sha256))
+        throw new Error("previz_local_only: " + member.id + " uses a Blender previz or proxy image; supply an approved character sheet.");
+    }
+    for (const ref of [...references.values(), ...guidePictures]) {
+      if (isPrevizStill(ref.imagePath, readImageMetadata(ref.imagePath).sha256))
+        throw new Error("previz_local_only: " + ref.id + " uses a Blender previz or proxy still; supply an approved production image.");
+    }
+    const pixelCache = /* @__PURE__ */ new Map();
+    const seenSelectedPixels = /* @__PURE__ */ new Map();
+    const seenSelectedIdentities = /* @__PURE__ */ new Map();
+    for (const idx of explicitGuides.indices) {
+      const frame2 = authoredFrames[idx];
+      const frameLabel = frame2?.momentIds?.[0] ?? frame2?.id ?? frame2?.cameraAnchor ?? "guide-" + (idx + 1);
+      if (frame2?.path && isPrevizStill(path28.resolve(dir, frame2.path)))
+        throw new Error("previz_local_only: " + cards[0].id + "/" + frameLabel + " uses a Blender previz or proxy still; supply an approved production image.");
+      const file3 = frame2 && frameFiles.get(frame2);
+      if (!frame2 || !file3)
+        throw new Error("moment_image_missing: " + cards[0].id + "/" + frameLabel + " is selected in actionGuides but its image file is missing.");
+      const meta = readImageMetadata(file3);
+      if (isPrevizStill(file3, meta.sha256))
+        throw new Error("previz_local_only: " + frame2.shotId + "/" + frameLabel + " uses a Blender previz or proxy still; supply an approved production image.");
+      const identity = identities.get(file3);
+      const pixels2 = pixelCache.get(meta.sha256) ?? imagePixelHash(file3);
+      pixelCache.set(meta.sha256, pixels2);
+      const prior = seenSelectedIdentities.get(identity) ?? seenSelectedPixels.get(pixels2);
+      if (prior)
+        throw new Error("action_picture_duplicate: " + frame2.shotId + "/" + frameLabel + " duplicates " + prior + "; give each selected action guide a distinct production still.");
+      if (idx > 0 && boundPictures.has(identity))
+        throw new Error("action_picture_duplicate: " + frame2.shotId + "/" + frameLabel + " reuses an already bound reference picture; give each selected action guide a distinct production still.");
+      seenSelectedIdentities.set(identity, frame2.shotId + "/" + frameLabel);
+      seenSelectedPixels.set(pixels2, frame2.shotId + "/" + frameLabel);
+    }
+    const extraRequested = explicitGuides.indices.length - 1;
+    if (remaining < 0 || extraRequested > remaining)
+      throw new Error("shot_capacity_exceeded: " + cards[0].id + " requests " + explicitGuides.indices.length + " actionGuides still(s) plus " + (slotCount - 1) + " cast/reference picture(s) (" + (slotCount - 1 + explicitGuides.indices.length) + " total), exceeding H3's " + pictureCap + "-picture limit.");
+  }
+  const candidates = explicitGuides ? explicitGuides.indices.map((i2) => authoredFrames[i2]) : [...orderedFrames].sort((a, b) => Number(!!(b.required || b.cameraAnchor)) - Number(!!(a.required || a.cameraAnchor)) || (continuous ? 0 : rank(a.triggers) - rank(b.triggers)) || a.index - b.index || a.shotIndex - b.shotIndex);
+  for (const frame2 of candidates) {
     if (localPoses && !frame2.triggers.includes("opening") && !(bindCamera && frame2.cameraAnchor)) continue;
     const file3 = frameFiles.get(frame2);
     if (!file3) continue;
@@ -155063,7 +155238,7 @@ function composeH3Scene(episode, board, cards, direction2, backgroundMusic, opti
       continue;
     }
     if (endpoints || remaining <= 0) {
-      if (continuous && (frame2.required || frame2.cameraAnchor))
+      if (explicitGuides || continuous && (frame2.required || frame2.cameraAnchor))
         throw new Error("shot_capacity_exceeded: " + frame2.shotId + " needs " + (frame2.momentIds?.[0] ?? frame2.cameraAnchor) + " but this request has no free image input. Review optional references.");
       continue;
     }
@@ -155091,7 +155266,7 @@ function composeH3Scene(episode, board, cards, direction2, backgroundMusic, opti
     if (!camera?.planned) return "";
     if (!camera.route) return cameraHold;
     if (localPoses && !bindCamera) return attributeWords("camera", camera);
-    const anchors = orderedFrames.filter((frame2) => frame2.shotIndex === index2 && frame2.cameraAnchor);
+    const anchors = orderedFrames.filter((frame2) => frame2.shotIndex === index2 && frame2.cameraAnchor && !(explicitGuides && frame2.derived));
     if (!anchors.length && camera.route.amplitude === "micro") return attributeWords("camera", camera);
     if (anchors.length < 2 || anchors[0].cameraAnchor !== "start" || anchors.at(-1)?.cameraAnchor !== "end" || anchors.slice(1, -1).some((frame2) => frame2.cameraAnchor !== "via"))
       throw new Error("scene_camera_anchors: " + cards[index2].id + " needs ordered start, optional via, and end pictures.");
@@ -155108,7 +155283,7 @@ function composeH3Scene(episode, board, cards, direction2, backgroundMusic, opti
   const guideFor = (card, index2, speech) => orderedStates(card, (id7) => {
     const frame2 = orderedFrames.find((row2) => row2.shotIndex === index2 && row2.momentIds?.includes(id7));
     return frame2 && selectedGuides.get(frame2);
-  }, localPoses, false, speech);
+  }, explicitGuides?.momentIds ?? localPoses, false, speech);
   const guideNotes = continuous ? cards.map((card, index2) => guideFor(card, index2)) : [...guideCues].map(([shotId, cues2]) => "Shot " + (timeline.shotIds.indexOf(shotId) + 1) + " follows these visual states in order: " + cues2.join(", ") + ".");
   const castVoices = [...cast.keys()].flatMap((id7) => voices.has(id7) ? [voices.get(id7)] : []);
   const guidance = castVoices.map((speaker, i2) => {
@@ -155378,6 +155553,18 @@ function composeH3Scene(episode, board, cards, direction2, backgroundMusic, opti
   const pace = load14("../../skills/storyboard/references/action-exchanges.js").actionLead({ ...owner, videoDirection: direction2 }, cards);
   const prompt = [directed, pace && !directed.includes(pace) ? pace : "", sourceSound].filter(Boolean).join("\n");
   if (!backgroundMusic) assertUnscoredPrompt(prompt, [...spoken]);
+  if (explicitGuides) {
+    const { proxyPrompt } = load14("../../skills/_shared/video-selection.js");
+    if (proxyPrompt(prompt))
+      throw new Error("previz_local_only: remove the preview movie or proxy prompt binding before generating video");
+    for (const idx of explicitGuides.indices) {
+      const frame2 = authoredFrames[idx];
+      const label = frame2 && selectedGuides.get(frame2);
+      const frameLabel = frame2?.momentIds?.[0] ?? frame2?.id ?? frame2?.cameraAnchor ?? "guide-" + (idx + 1);
+      if (!label || !prompt.includes(label))
+        throw new Error("moment_image_unbound: " + cards[0].id + "/" + frameLabel + " is selected in actionGuides but is missing from the compiled H3 prompt.");
+    }
+  }
   if (stored !== void 0) {
     for (const ref of references.values()) if (!prompt.includes("{" + ref.id + "."))
       warnings.push(`h3_picture_unnamed: ${ref.id} is sent as a reference that the stored prompt never names.`);
@@ -156321,6 +156508,9 @@ function takeOpening(board, card) {
   return first?.id === card.id ? scene?.frames?.start : scene?.parts?.find((part) => part.from === card.id)?.frames?.start;
 }
 function microGuide(storyboard, board, card) {
+  const ownGuides = card.videoDirection?.actionGuides;
+  const callGuides = board.STRUCTURE?.scenes?.find((scene) => scene.no === card.scene)?.videoDirection?.actionGuides;
+  if (ownGuides || callGuides) return;
   const move = microDollyMove(board, card), picture2 = move && (contract().shotImage(board, card) || card.referenceImage || takeOpening(board, card));
   if (!move || !picture2 || !fs19.existsSync(path32.resolve(storyboard, picture2))) return;
   const guide = deriveCameraGuide(storyboard, card, move, picture2);
@@ -158910,6 +159100,9 @@ function resolvePlanContext(input2, proposal) {
   if (!proposal) requirePromptHandoff(input2.episode);
   const context3 = routingContext(input2.episode, void 0, input2.sceneNo, false, input2.part, !proposal, proposal);
   const saved = context3.storedBoard;
+  const guided2 = saved.SCENES?.some((card) => context3.shotIds?.includes(card.id) && card.videoDirection?.actionGuides);
+  if ((guided2 || context3.sceneDirection?.actionGuides) && (!shotComposition().composed(saved) || context3.shotIds?.length !== 1 || context3.selection.engine !== "astra-genai" || context3.selection.model !== "minimax-h3" || !context3.sceneDirection?.actionGuides))
+    throw new Error("action_guides_scope: select one continuous gateway H3 shot or clear actionGuides before changing routes.");
   requireDirection(saved, (saved.SCENES ?? []).filter((c) => c.scene === input2.sceneNo && (!context3.shotIds?.length || context3.shotIds.includes(c.id))));
   if (shotComposition().composed(context3.board)) {
     const board = context3.storedBoard;
@@ -159382,22 +159575,30 @@ function verifyMomentPictures(context3, board, sceneNo) {
   const seen = /* @__PURE__ */ new Map();
   const exchangeImages = /* @__PURE__ */ new Map();
   const decoded = context3.picturePixels = /* @__PURE__ */ new Map();
+  const { reviewStills } = load20(shared3);
+  const isPrevizStill = reviewStills(board, dir);
   for (const source3 of shots) {
-    for (const row2 of source3.visual?.guideFrames ?? []) {
+    const own = members.has(source3.id);
+    const explicit = own && source3.videoDirection?.actionGuides ? shotComposition().resolveActionGuides(source3, source3.videoDirection.actionGuides) : null;
+    for (const [rowIndex, row2] of (source3.visual?.guideFrames ?? []).entries()) {
       const id6 = row2.momentIds?.[0];
       const moment = source3.moments?.find((m2) => m2.id === id6);
-      if (!moment && !row2.cameraAnchor) continue;
+      const selected = !!explicit?.indexSet.has(rowIndex);
+      if (!moment && !row2.cameraAnchor && !selected) continue;
       const phase = moment && owner.pictureBeats?.find((b) => b.key === moment.beatKey)?.action;
-      const own = members.has(source3.id);
       if (!own && !phase) continue;
       const image2 = moment?.pictureNeed === "opening" ? source3.referenceImage : row2.path;
       const file3 = image2 && path36.resolve(dir, image2);
-      const label = source3.id + "/" + (id6 ?? row2.id ?? row2.cameraAnchor);
+      const label = source3.id + "/" + (id6 ?? row2.id ?? row2.cameraAnchor ?? "guide-" + (rowIndex + 1));
+      if (selected && file3 && isPrevizStill(file3))
+        throw new Error("previz_local_only: " + label + " uses a Blender previz or proxy still; supply an approved production image.");
       if (!file3 || !fs21.existsSync(file3)) {
-        if (own && (row2.required || row2.cameraAnchor)) throw new Error("moment_image_missing: draw " + label + " before planning this shot");
+        if (own && (row2.required || row2.cameraAnchor || selected)) throw new Error("moment_image_missing: draw " + label + " before planning this shot");
         continue;
       }
       const digest9 = readImageMetadata(file3).sha256;
+      if (selected && isPrevizStill(file3, digest9))
+        throw new Error("previz_local_only: " + label + " uses a Blender previz or proxy still; supply an approved production image.");
       const pixels2 = decoded.get(digest9) ?? imagePixelHash(file3);
       decoded.set(digest9, pixels2);
       if (own) {
@@ -159476,11 +159677,28 @@ function requiredPictureInputs(plan2, context3) {
     const beat2 = board.STRUCTURE?.scenes?.find((scene) => scene.no === source3.scene)?.pictureBeats?.find((beat3) => beat3.key === source3.pictureBeat);
     if (beat2?.sourceSpeech && source3.narration?.map((line2) => line2.tts).join(" ").trim() !== beat2.sourceSpeech.text.trim())
       throw new Error("shot_source_speech_changed: restore the locked words on " + shotId);
+    const keptBoard = context3.storedBoard ?? board;
+    const keptSource = keptBoard.SCENES?.find((shot2) => shot2.id === shotId) ?? source3;
+    const actionGuides = keptSource.videoDirection?.actionGuides ?? (cards.length === 1 ? context3.sceneDirection?.actionGuides : void 0);
+    const explicitGuides = actionGuides ? shotComposition().resolveActionGuides(keptSource, actionGuides) : null;
     const opening = source3.referenceImage || contract3.shotImage(board, source3) || !index2 && context3.speechRoute?.opening;
+    let authoredIndex = -1;
     const pictures = [
       ...requireOpenings ? [{ role: "opening", path: opening }] : [],
       ...(source3.visual?.guideFrames ?? []).flatMap((guide, i2) => {
+        const derived = !!guide.derived;
+        if (!(derived && guide.cameraAnchor === "end")) authoredIndex++;
         if (continuous && guide.triggers.includes("opening")) return [];
+        if (explicitGuides) {
+          if (derived && guide.cameraAnchor === "end") return [];
+          if (!explicitGuides.indexSet.has(authoredIndex)) {
+            if (guide.required && !(localPosePolicy(plan2, board) && source3.moments?.some((m2) => m2.id === guide.momentIds?.[0] && m2.referenceUse === "pose" && m2.pictureNeed === "required")))
+              throw new Error("moment_image_unbound: include required composition " + shotId + "/guide-" + (i2 + 1) + " in actionGuides.");
+            return [];
+          }
+          const role3 = (structured && guide.cameraAnchor ? "camera-" + guide.cameraAnchor + "-" : "guide-") + (i2 + 1);
+          return [{ role: role3, path: guide.path }];
+        }
         if (continuous && localPosePolicy(plan2, board)) {
           if (guide.cameraAnchor) return [{ role: "camera-" + guide.cameraAnchor + "-" + (i2 + 1), path: guide.path }];
           if (guide.required && !source3.moments?.some((m2) => m2.id === guide.momentIds?.[0] && m2.referenceUse === "pose" && m2.pictureNeed === "required"))
@@ -159488,7 +159706,7 @@ function requiredPictureInputs(plan2, context3) {
           return [];
         }
         if (board.STORY?.actionPolicyVersion || owner?.videoDirection?.actionKind) return [];
-        if (structured && guide.cameraAnchor) return [{ role: "camera-" + guide.cameraAnchor + "-" + (i2 + 1), path: guide.path, derived: guide.derived }];
+        if (structured && guide.cameraAnchor) return [{ role: "camera-" + guide.cameraAnchor + "-" + (i2 + 1), path: guide.path, derived }];
         return requireOpenings && guide.required ? [{ role: "guide-" + (i2 + 1), path: guide.path }] : [];
       })
     ];
@@ -166019,6 +166237,7 @@ var storyCardSchema = external_exports.object({
   boundaryBefore: boundaryBeforeSchema.optional(),
   pictureBeat: nonEmpty2.nullable().optional().describe("Legacy single picture key. For version 2 use moments[].beatKey on the shot that covers the run."),
   guideFrames: guideFramesSchema.optional(),
+  actionGuides: actionGuidesSchema.nullable().optional().describe("Ordered production stills for one continuous gateway H3 shot (matching guideFrames[].id, momentIds[0], guide-N or path, starting with the opening). Pass null to restore the default picture selection."),
   openingSound: openingSoundSchema.optional(),
   id: shotIdSchema.optional().describe("Revise this shot; without it a new shot is added at the end of its scene"),
   scene: external_exports.number().int().positive().describe("The scene number \u2014 written first with story_scene"),
@@ -166111,12 +166330,19 @@ function checkPreservedAction(win, input2) {
     }
   }
 }
+function shotActionGuidesPatch(old, actionGuides) {
+  if (actionGuides === void 0) return {};
+  const next = { ...old?.videoDirection };
+  if (actionGuides === null) delete next.actionGuides;
+  else next.actionGuides = [...actionGuides];
+  return { videoDirection: Object.keys(next).length ? next : void 0 };
+}
 function previewShotComposition(input2) {
   const { win, sha256: sha2565 } = readBoard(input2.path);
   if (sha2565 !== input2.expectedSha256) throw new Error("head_moved: reread storyboard");
   if (input2.preserveAction !== true && input2.actionRehearsal) throw new Error("Use preserveAction with actionRehearsal");
   if (input2.preserveAction) checkPreservedAction(win, input2);
-  const draft = input2.draft?.map(({ guideFrames, cameraWork, size: size2, feel, info, why, landing, ...entry3 }) => {
+  const draft = input2.draft?.map(({ guideFrames, actionGuides, cameraWork, size: size2, feel, info, why, landing, ...entry3 }) => {
     const key = entry3.moments?.[0]?.beatKey;
     const old = win.SCENES?.find((c) => entry3.id ? c.id === entry3.id : c.scene === entry3.scene && !!key && shotComposition().keys(c).includes(key));
     if (entry3.scene !== input2.sceneNo || entry3.id && old?.scene !== entry3.scene)
@@ -166126,8 +166352,10 @@ function previewShotComposition(input2) {
       ...old,
       ...entry3,
       ...shotDirectionPatch(old, { cameraWork, size: size2, feel, info, why, landing }, entry3.moments, guideFrames),
+      ...shotActionGuidesPatch(old, actionGuides),
       ...guideFrames ? { visual: { ...old?.visual, guideFrames } } : {}
     };
+    if (card.videoDirection === void 0) delete card.videoDirection;
     if (input2.preserveAction && old) checkActionMerge(old, withMomentGuides(card));
     if (entry3.duration === null) delete card.duration;
     if (entry3.timeline) {
@@ -166464,8 +166692,8 @@ function writeStoryShots(args) {
     return picture2 ? { guideFrames: [{ triggers: ["opening"], picture: picture2 }] } : void 0;
   };
   const origin = /* @__PURE__ */ new Map();
-  for (const { id: id6, pictureBeat, guideFrames, transitionCue, cameraWork, size: size2, feel, info, why, landing, ...entry3 } of args.shots) {
-    if (!composed && (cameraWork || entry3.moments || entry3.boundaryBefore))
+  for (const { id: id6, pictureBeat, guideFrames, actionGuides, transitionCue, cameraWork, size: size2, feel, info, why, landing, ...entry3 } of args.shots) {
+    if (!composed && (cameraWork || entry3.moments || entry3.boundaryBefore || actionGuides !== void 0))
       throw new Error("shot_video_version: select shotVideoVersion 2 before writing camera runs with moments.");
     if (composed && pictureBeat) throw new Error("moment_invalid: use moments on a continuous shot.");
     const owner = st.scenes.find((scene) => scene.no === entry3.scene);
@@ -166486,7 +166714,8 @@ function writeStoryShots(args) {
     if (id6 || index2 >= 0) {
       if (index2 < 0) throw new Error(`story_shot: no shot with id ${id6} on this board`);
       const [old] = shots.splice(index2, 1), revised = { ...old, ...story };
-      Object.assign(revised, shotDirectionPatch(old, { cameraWork, size: size2, feel, info, why, landing }, entry3.moments, guideFrames));
+      Object.assign(revised, shotDirectionPatch(old, { cameraWork, size: size2, feel, info, why, landing }, entry3.moments, guideFrames), shotActionGuidesPatch(old, actionGuides));
+      if (revised.videoDirection === void 0) delete revised.videoDirection;
       if (story.duration === null) delete revised.duration;
       if (guideFrames) revised.visual = { ...old.visual, guideFrames };
       if (pictureBeat && ["broll", "outro"].includes(old.type))
@@ -166501,7 +166730,9 @@ function writeStoryShots(args) {
       continue;
     }
     const visual = guideFrames ? { guideFrames } : plannedOpening(owner, pictureBeat);
-    shots.splice(endOf(story.scene), 0, withMomentGuides({ type: "points", ...story, ...shotDirectionPatch(void 0, { cameraWork, size: size2, feel, info, why, landing }, entry3.moments, guideFrames), ...pictureBeat ? { pictureBeat } : {}, ...visual ? { visual } : {} }));
+    const created = { type: "points", ...story, ...shotDirectionPatch(void 0, { cameraWork, size: size2, feel, info, why, landing }, entry3.moments, guideFrames), ...shotActionGuidesPatch(void 0, actionGuides), ...pictureBeat ? { pictureBeat } : {}, ...visual ? { visual } : {} };
+    if (created.videoDirection === void 0) delete created.videoDirection;
+    shots.splice(endOf(story.scene), 0, withMomentGuides(created));
   }
   if (args.completeScene !== void 0) {
     const scene = st.scenes.find((row2) => row2.no === args.completeScene);
@@ -187720,6 +187951,7 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
           moments: zodToJsonSchema(momentsSchema, { $refStrategy: "none" }),
           boundaryBefore: zodToJsonSchema(boundaryBeforeSchema, { $refStrategy: "none" }),
           guideFrames: zodToJsonSchema(guideFramesSchema, { $refStrategy: "none" }),
+          actionGuides: zodToJsonSchema(actionGuidesSchema.nullable(), { $refStrategy: "none" }),
           pictureBeat: { type: ["string", "null"], description: "Legacy picture beat. On version 2 put beatKey on each moment instead." },
           id: { type: "string", pattern: "^s\\d{4,}$", description: "Stable shot id to revise; omit to add a shot" },
           scene: { type: "integer", minimum: 1, description: "The scene number" },

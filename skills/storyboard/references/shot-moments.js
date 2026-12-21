@@ -194,6 +194,83 @@ function phases(scene, card) {
       required:wanted(m), image:pathFor(card,m) ?? null}] : [];
   });
 }
+
+/**
+ * Resolve an explicit opt-in ordered list of production stills (`videoDirection.actionGuides`)
+ * against `card.visual.guideFrames` without inventing timing or silently dropping entries.
+ */
+function resolveActionGuides(card, requested = card?.videoDirection?.actionGuides) {
+  if (requested == null) return null;
+  const where = card?.id ?? 'new shot';
+  const fail = (code, detail) => { throw new Error(code + ': ' + where + ' ' + detail); };
+  if (!Array.isArray(requested) || !requested.length)
+    fail('action_guide_missing', 'actionGuides must list at least the opening still in order.');
+  if (requested.length > 9)
+    fail('shot_capacity_exceeded', 'actionGuides lists ' + requested.length + ' stills; gateway H3 accepts at most 9 pictures in total.');
+  const rows = (card?.visual?.guideFrames ?? []).filter(row => !(row?.derived && row.cameraAnchor === 'end'));
+  if (!Array.isArray(card?.moments) || !card.moments.length || !rows.length)
+    fail('action_guide_missing', 'bind ordered moments and guideFrames before selecting actionGuides.');
+  const effectivePath = (row, index) => index === 0 ? (card.referenceImage ?? row?.path) : row?.path;
+  const entries = [];
+  const seenIndices = new Set();
+  const seenPaths = new Map();
+  let lastIndex = -1;
+  for (const raw of requested) {
+    const token = typeof raw === 'string' ? raw.trim() : '';
+    if (!token) fail('action_guide_missing', 'each actionGuides entry must be a non-empty guide ID, moment ID or path.');
+    const matches = [];
+    rows.forEach((row, index) => {
+      if (!row) return;
+      if (row.id === token || row.momentIds?.includes(token) || (index === 0 && token === 'opening') ||
+          effectivePath(row, index) === token || 'guide-' + (index + 1) === token) matches.push(index);
+    });
+    if (!matches.length)
+      fail('action_guide_missing', 'actionGuides selects "' + token + '", which matches no guide frame on this shot.');
+    if (matches.length > 1)
+      fail('action_picture_duplicate', 'actionGuides selector "' + token + '" matches multiple guide frames; give each guide a distinct ID and picture.');
+    const index = matches[0];
+    if (seenIndices.has(index))
+      fail('action_picture_duplicate', 'actionGuides selects "' + token + '" more than once.');
+    if (!entries.length && index !== 0)
+      fail('moment_order', 'actionGuides must start with the opening guide picture.');
+    if (index <= lastIndex)
+      fail('moment_order', 'actionGuides must list guide frames in performance order ("' + token + '").');
+    const row = rows[index];
+    if (!row.momentIds?.length && !row.cameraAnchor)
+      fail('moment_invalid', 'selected guide "' + token + '" must bind to a moment or camera anchor.');
+    const path = effectivePath(row, index);
+    if (text(path)) {
+      if (seenPaths.has(path))
+        fail('action_picture_duplicate', 'actionGuides reuses "' + path + '" across "' + seenPaths.get(path) + '" and "' + token + '".');
+      seenPaths.set(path, token);
+    }
+    seenIndices.add(index);
+    lastIndex = index;
+    entries.push({token, index, row, ...(text(path) ? {path} : {})});
+  }
+  const work = card.shot?.cameraWork;
+  if (work?.technique && work.technique !== 'camera.static' && work.amplitude !== 'micro') {
+    rows.forEach((row, index) => {
+      if (row?.cameraAnchor && !seenIndices.has(index))
+        fail('scene_camera_anchor_unbound', row.cameraAnchor + ' camera guide "' + (row.id ?? 'guide-' + (index + 1)) + '" must be included in actionGuides for this camera move.');
+    });
+  }
+  const indices = entries.map(entry => entry.index);
+  const momentIds = new Set(entries.flatMap(entry => entry.row.momentIds ?? []));
+  return {indices, indexSet:seenIndices, momentIds, entries};
+}
+
+// Authoring requires local poses as well as the production pictures selected for submission.
+function requiredGuideIndices(card) {
+  let selected;
+  if (card.videoDirection?.actionGuides) {
+    try { selected = new Set(resolveActionGuides(card).entries.map(entry => entry.row)); }
+    catch { /* cardIssues reports the invalid selection. Keep the default counts visible. */ }
+  }
+  return (card.visual?.guideFrames ?? []).flatMap((row, index) =>
+    !row.triggers.includes('opening') && (row.required || row.cameraAnchor || selected?.has(row)) ? [index] : []);
+}
+
 function cameraEndpoint(card, end) {
   const location = card?.shot?.location;
   const key = location?.staging?.camera?.at(end ? -1 : 0);
@@ -409,6 +486,16 @@ function cardIssues(scene, card, language, first) {
       linked.add(id);
     }
   }
+  if (card.videoDirection?.actionGuides !== undefined) {
+    try { resolveActionGuides(card); }
+    catch (error) {
+      const colon = error.message.indexOf(':');
+      const code = colon > 0 ? error.message.slice(0, colon) : 'moment_invalid';
+      const prefix = code + ': ' + (card.id ?? 'new shot') + ' ';
+      const detail = error.message.startsWith(prefix) ? error.message.slice(prefix.length) : error.message.slice(colon + 1).trim();
+      issue(code, detail);
+    }
+  }
   if (!issues.some(row => row.level === 'bad')) {
     try { samplePositions(card,time.frames); }
     catch (error) {
@@ -492,7 +579,7 @@ function sceneIssues(scene, cards, language, complete = false, timings) {
 }
 
 const api = {LIMIT, cuts, needs, supplied, joinLimit, composed, keys, beatFor, frameFor, pathFor, sourceIds, wanted, entersLater, guideShowsActor, measuredPortrait, performanceMoments,
-  timing, reviewTiming, timingEvidence, samplePositions, guides, phases, sameCamera, directionProse, pictureClock, timedPictureDirection, attentionIssues, cardIssues, sceneIssues};
+  timing, reviewTiming, timingEvidence, samplePositions, guides, phases, resolveActionGuides, requiredGuideIndices, sameCamera, directionProse, pictureClock, timedPictureDirection, attentionIssues, cardIssues, sceneIssues};
 if (commonJS) module.exports = api;
 else root.SHOT_MOMENTS = api;
 })(typeof window === 'object' ? window : globalThis);

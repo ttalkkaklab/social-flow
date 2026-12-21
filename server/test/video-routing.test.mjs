@@ -3388,6 +3388,238 @@ test('a v2 continuous shot binds its ordered poses to one H3 request and checks 
  assert.throws(plan,/moment_image_stale/);
 });
 
+test('H3 guide selection rejects ambiguous slots and counts selected stills alongside local poses', async t => {
+ const {f,card,moments,pics,dir}=await ballShot(t);
+ const {compositionPreview,shotComposition}=await import('../dist/shot-composition.js');
+ const {guideCoverage}=require('../../skills/storyboard/references/guide-frames.js');
+ moments[1].pictureNeed='optional';
+ pics[1].required=false;
+ moments[2].referenceUse='pose';
+ f.board.STORY.actionPolicyVersion=1;
+ card.videoDirection={actionGuides:['opening','guide-2']};
+ const preview=()=>compositionPreview(f.board,'a'.repeat(64),1);
+ assert.equal(preview().groups[0].requiredImages,3);
+ assert.equal(guideCoverage(f.board,dir).parts[0].target,3);
+ pics[2].id='guide-2';
+ assert.throws(()=>shotComposition().resolveActionGuides(card),/action_picture_duplicate/);
+ assert.ok(preview().findings.some(issue=>issue.code==='action_picture_duplicate'));
+});
+
+test('H3 actionGuides opts a continuous v2 action shot into seven ordered production stills across two exchanges while preserving default camera anchors', async t => {
+ const {guideImageBasis} = await import('../dist/shot-image-basis.js');
+ const {shotComposition,compositionPreview} = await import('../dist/shot-composition.js');
+ const f=await pinnedSpeakerScene(t,'reference',['hero','rival'],
+   {engine:'astra-genai',model:'minimax-h3',resolution:'544x960'},undefined,1,{engine:'none'});
+ const dir=path.join(f.episode,'storyboard');
+ const paint=(rel,color)=>{
+   const full=path.join(dir,rel);
+   fs.mkdirSync(path.dirname(full),{recursive:true});
+   execFileSync('ffmpeg',['-y','-v','error','-f','lavfi','-i','color='+color+':s=32x32','-frames:v','1',full]);
+   return full;
+ };
+ const beatSpecs=[
+   ['e1-start','clash','start','Hero lunges low toward the stone pillar.','Rival pivots into high guard.'],
+   ['e1-change','clash','change','Hero blade strikes rival vambrace in a burst of sparks.','Rival forearm buckles backward.'],
+   ['e1-reaction','clash','reaction','Rival slides back half a step across the flagstones.','Hero torque carries the blade down.'],
+   ['e2-start','counter','start','Rival drives a counter-slash off the back foot.','Hero raises the crossguard to meet it.'],
+   ['e2-change','counter','change','Rival edge locks against hero crossguard at chest height.','Hero boots skid on the wet stone.'],
+   ['e2-reaction','counter','reaction','Hero breaks the lock and spins clear into low guard as dust billows.','Rival holds the pillar line.'],
+ ];
+ const [scene]=f.board.STRUCTURE.scenes;
+ Object.assign(f.board.STRUCTURE,{version:'structure-v1',sequences:[{id:'duel',title:'Courtyard duel',scenes:[1]}]});
+ delete scene.frames;
+ delete scene.videoDirection.referenceContinuity;
+ Object.assign(scene,{
+   place:'Courtyard',time:'Dusk',event:'Hero and rival trade two blade exchanges.',summary:'Two rapid exchanges around the pillar.',
+   speakers:[],
+   pictureBeats:beatSpecs.map(([key,exchange,phase,opening])=>({key,summary:opening,opening,setupId:'courtyard',action:{exchange,phase}})),
+   videoDirection:{stagedAction:true,actionKind:'directed',openingPositions:[],fps:24,emotion:'Fierce courtyard duel.'},
+ });
+ const moments=beatSpecs.map(([beatKey,,,visible,response],i)=>({
+   id:'m'+(i+1),beatKey,visible,pictureNeed:i?'required':'opening',
+   actionCue:i%3===2?{consequence:response}:{response},
+ }));
+ const card={
+   id:'s0001',type:'points',scene:1,duration:8,narration:[],referenceImage:'images/duel-1.png',
+   boundaryBefore:{kind:'scene_start',reason:'Keep both exchanges on one uninterrupted 8s arc.'},
+   shot:{
+     size:'ws',angle:'eye',feel:'Pressure',info:'Both fighters trade initiative around the pillar.',why:'Keep footwork and blade distance legible.',
+     cameraWork:{technique:'camera.arc',cue:'Sparks fly on the first parry.',target:'Both fighters',
+       path:'Arc clockwise past the stone pillar as they circle.',end:'Hero crouched low on the left and rival holding by the pillar.'},
+     videoDesign:{before:moments[0].visible,action:'Hero and rival trade two continuous sword exchanges around the pillar.',after:moments[5].visible},
+   },
+   visual:{character:['hero','rival'],video:{openingPositions:[]}},
+   moments,
+ };
+ const rows=card.visual.guideFrames=shotComposition().guides(card);
+ rows[0].cameraAnchor='start';
+ rows.splice(3,0,{id:'cam-via',triggers:['angle'],cameraAnchor:'via',required:true,picture:'Arc midpoint passing the stone pillar between exchanges.'});
+ rows[6].cameraAnchor='end';
+ assert.equal(rows.length,7);
+ const colors=['0x112233','0x224466','0x336699','0x4488aa','0x55aa77','0x887744','0xaa4433'];
+ f.board.STORY={version:'story-v2',authoring:'story-first',shotVideoVersion:2,shotBoundaryVersion:1,actionDecisionVersion:1,actionPolicyVersion:1,language:'en',title:'Duel'};
+ f.board.SCENES=[card];
+ const refresh=()=>{
+   rows.forEach((row,i)=>{
+     row.path=i===0?card.referenceImage:'images/duel-'+(i+1)+'.png';
+     const full=path.join(dir,row.path);
+     if(!fs.existsSync(full)) paint(row.path,colors[i]);
+     row.sha256=digest(fs.readFileSync(full));
+     row.basis=guideImageBasis(card,row,f.board);
+   });
+ };
+ refresh();
+ const plan=(reqId='duel-plan')=>{ f.save(); return planVideo({episode:f.episode,sceneNo:1,part:card.id,requestId:reqId,maxCostUsd:2},false); };
+
+ // Default H3 planning sends all camera anchors and discloses the four local poses.
+ for (const m of moments.slice(1,-1)) m.referenceUse='pose';
+ refresh();
+ const defaultPlan=plan('duel-default');
+ assert.equal(defaultPlan.args.shots.length,1);
+ assert.equal(defaultPlan.args.shots[0].frames,192);
+ assert.equal(defaultPlan.sceneDurationSeconds,8);
+ assert.deepEqual(defaultPlan.args.cast.map(c=>c.id),['hero','rival']);
+ assert.deepEqual(defaultPlan.args.references.map(r=>r.id),['s0001','s0001-guide-4','s0001-guide-7']);
+ assert.deepEqual(defaultPlan.guideFrameInputs.map(g=>g.status),['in_request','board_only','board_only','in_request','board_only','board_only','in_request']);
+ assert.deepEqual(defaultPlan.actionReferenceCoverage.shots.map(s=>[s.momentId,s.fileInRequest]),
+   [['m1',true],['m2',false],['m3',false],['m4',false],['m5',false],['m6',true]]);
+ let prevAt=-1;
+ for(const [,,,visible] of beatSpecs) {
+   const at=defaultPlan.sceneRequest.prompt.indexOf(visible);
+   assert.ok(at>prevAt,'missing ordered beat in default prompt: '+visible);
+   prevAt=at;
+ }
+
+ // A partial selection still discloses each unsubmitted pose for approval.
+ card.videoDirection={actionGuides:['opening','guide-2','cam-via','images/duel-7.png']};
+ const partial=plan('duel-partial');
+ assert.deepEqual(partial.actionReferenceCoverage.shots.filter(s=>s.delivery==='local_pose_only').map(s=>s.momentId),['m3','m4','m5']);
+ assert.deepEqual(partial.args.references.map(r=>r.id),['s0001','s0001-guide-2','s0001-guide-4','s0001-guide-7']);
+
+ // 2. Opt-in via actionGuides sends all seven expressly selected production stills in order alongside the two cast faces (2 + 7 = 9).
+ for (const m of moments.slice(1,-1)) delete m.referenceUse;
+ refresh();
+ assert.throws(()=>plan('duel-omitted-composition'),/moment_image_unbound/);
+ const sevenGuides=['opening','m2','m3','cam-via','m4','m5','m6'];
+ card.videoDirection={actionGuides:sevenGuides};
+ assert.equal(compositionPreview(f.board,'a'.repeat(64),1).status,'ready');
+ const opted=plan('duel-opted');
+ assert.equal(opted.args.shots.length,1);
+ assert.equal(opted.args.shots[0].frames,192);
+ assert.equal(opted.args.cast.reduce((n,c)=>n+c.images.length,0),2);
+ assert.deepEqual(opted.args.references.map(r=>r.id),
+   ['s0001','s0001-guide-2','s0001-guide-3','s0001-guide-4','s0001-guide-5','s0001-guide-6','s0001-guide-7']);
+ assert.deepEqual(opted.args.references.map(r=>path.basename(r.imagePath)),
+   ['duel-1.png','duel-2.png','duel-3.png','duel-4.png','duel-5.png','duel-6.png','duel-7.png']);
+ assert.deepEqual(opted.guideFrameInputs.map(g=>g.status),Array(7).fill('in_request'));
+ assert.deepEqual(opted.requiredPictures.map(p=>p.role),
+   ['opening','guide-2','guide-3','camera-via-4','guide-5','guide-6','camera-end-7']);
+ assert.equal(opted.actionReferenceCoverage.distinctInputPictures,9);
+ assert.deepEqual(opted.actionReferenceCoverage.exchanges.map(e=>[e.exchange,e.shots.map(s=>s.phase)]),
+   [['clash',['start','change','reaction']],['counter',['start','change','reaction']]]);
+ assert.ok(opted.actionReferenceCoverage.shots.every(s=>s.fileInRequest));
+
+ const wirePrompt=opted.sceneRequest.prompt;
+ assert.match(wirePrompt,/One uninterrupted camera move: start <Picture 3>, via <Picture 6>, end <Picture 9>\./);
+ const statesLine=wirePrompt.split('Keep one uninterrupted shot. Follow these states in order without cuts: ')[1].split('\n')[0];
+ assert.doesNotMatch(statesLine,/\d+\s*(?:s\b|sec|seconds|frames|초)|\d+:\d+/);
+ const expectedMomentPictures=['<Picture 3>','<Picture 4>','<Picture 5>','<Picture 7>','<Picture 8>','<Picture 9>'];
+ let cursor=-1;
+ expectedMomentPictures.forEach((pic,i)=>{
+   const clause=(i?'Then ':'Open on ')+pic+' '+beatSpecs[i][3];
+   const at=statesLine.indexOf(clause);
+   assert.ok(at>cursor,'expected ordered binding: '+clause+' in '+statesLine);
+   cursor=at;
+ });
+
+ // 3. Subset opt-in keeps an unselected 8th board guide local (board_only) while still enforcing an expressly selected optional guide.
+ paint('images/duel-m3b.png','0x6633aa');
+ moments.splice(3,0,{id:'m3b',beatKey:'e1-reaction',visible:'Hero adjusts grip behind the pillar.',pictureNeed:'optional'});
+ rows.splice(4,0,{id:'m3b',momentIds:['m3b'],triggers:['continuity'],required:false,picture:'Hero adjusts grip behind the pillar.',
+   path:'images/duel-m3b.png',sha256:digest(fs.readFileSync(path.join(dir,'images/duel-m3b.png')))});
+ rows.forEach(row=>{ if(row.path) row.basis=guideImageBasis(card,row,f.board); });
+ const subsetPlan=plan('duel-subset');
+ assert.equal(subsetPlan.args.references.length,7);
+ assert.deepEqual(subsetPlan.guideFrameInputs.map(g=>g.status),
+   ['in_request','in_request','in_request','in_request','board_only','in_request','in_request','in_request']);
+ assert.match(subsetPlan.sceneRequest.prompt,/Then Hero adjusts grip behind the pillar\. Then <Picture 7>/);
+ // Selecting that optional guide without a file is refused (never silently omitted).
+ delete rows[4].path;
+ card.visual.character=['hero'];
+ rows.forEach(row=>{ if(row.path) row.basis=guideImageBasis(card,row,f.board); });
+ card.videoDirection={actionGuides:['opening','m2','m3','cam-via','m3b','m4','m5','m6']};
+ assert.throws(()=>plan('duel-optional-missing'),/moment_image_missing/);
+ card.visual.character=['hero','rival'];
+ moments.splice(3,1);
+ rows.splice(4,1);
+ card.videoDirection={actionGuides:sevenGuides};
+ refresh();
+
+ // 4. Clear refusals before submission: missing selector, missing file, bad order, missing camera anchor, duplicate, previz/proxy, over-cap.
+ card.videoDirection={actionGuides:['opening','no-such-guide']};
+ assert.throws(()=>plan('duel-missing-id'),/action_guide_missing/);
+
+ card.videoDirection={actionGuides:['m2','opening','m3','cam-via','m4','m5','m6']};
+ assert.throws(()=>plan('duel-no-open'),/moment_order/);
+
+ card.videoDirection={actionGuides:['opening','m3','m2','cam-via','m4','m5','m6']};
+ assert.throws(()=>plan('duel-disordered'),/moment_order/);
+
+ card.videoDirection={actionGuides:['opening','m2','m3','m4','m5','m6']};
+ assert.throws(()=>plan('duel-missing-via'),/scene_camera_anchor_unbound/);
+
+ card.videoDirection={actionGuides:['opening','m2','m2','cam-via','m4','m5','m6']};
+ assert.throws(()=>plan('duel-dup-id'),/action_picture_duplicate/);
+
+ card.videoDirection={actionGuides:sevenGuides};
+ const g5File=path.join(dir,rows[4].path), g5Saved=fs.readFileSync(g5File);
+ fs.rmSync(g5File);
+ assert.throws(()=>plan('duel-missing-file'),/moment_image_missing/);
+
+ // Duplicate decoded pixels across two distinct files are refused.
+ execFileSync('ffmpeg',['-y','-v','error','-f','lavfi','-i','color='+colors[1]+':s=32x32','-frames:v','1','-compression_level','0',g5File]);
+ rows[4].sha256=digest(fs.readFileSync(g5File));
+ assert.throws(()=>plan('duel-dup-pixels'),/action_picture_duplicate/);
+ fs.writeFileSync(g5File,g5Saved);
+ rows[4].sha256=digest(g5Saved);
+
+ // Blender stagingPreview / previz proxy stills are refused in actionGuides.
+ const proxyFile=paint('previz/proxy-via.png','0xabcdef');
+ const proxySha=digest(fs.readFileSync(proxyFile));
+ const oldViaPath=rows[3].path, oldViaSha=rows[3].sha256;
+ rows[3].path='previz/proxy-via.png';
+ rows[3].sha256=proxySha;
+ assert.throws(()=>plan('duel-previz-path'),/previz_local_only/);
+ rows[3].path=oldViaPath;
+ rows[3].sha256=oldViaSha;
+ card.visual.stagingPreview={start:{path:'staging/start.png',sha256:'1'.repeat(64)},middle:{path:'staging/mid.png',sha256:'2'.repeat(64)},
+   end:{path:'staging/end.png',sha256:'3'.repeat(64)},waypoints:{4:{path:'staging/via.png',sha256:oldViaSha}}};
+ assert.throws(()=>plan('duel-staging-proxy'),/previz_local_only/);
+ delete card.visual.stagingPreview;
+ card.visual.video.previz={renderer:'blender',firstFrame:'locations/old/start.png',locationBinding:{frameSha256:oldViaSha}};
+ assert.throws(()=>plan('duel-legacy-previz-copy'),/previz_local_only/);
+ delete card.visual.video.previz;
+ const {reviewStills}=require('../../skills/_shared/video-selection.js');
+ const legacy={renderer:'blender',frames:{end:{path:'locations/old/end.png',sha256:oldViaSha}}};
+ assert.ok(reviewStills({SCENES:[{visual:{location:legacy}}]},dir)(oldViaPath,oldViaSha));
+
+ // Exceeding H3's 9-picture cap (2 cast + 1 prop + 7 selected guides = 10, or 2 cast + 8 selected guides = 10) is refused rather than silently omitting a guide.
+ paint('prop-banner.png','0x991144');
+ card.visual.references=[{id:'war-banner',role:'prop',use:'video',path:'prop-banner.png',purpose:'Keep the torn banner.'}];
+ card.visual.props=['war-banner'];
+ f.board.SB_DOC={...f.board.SB_DOC,props:[{id:'war-banner',imageUrl:'prop-banner.png',research:research(dir)}]};
+ refresh();
+ assert.throws(()=>plan('duel-over-cap'),/shot_capacity_exceeded/);
+ delete card.visual.references;
+ delete card.visual.props;
+ moments.splice(3,0,{id:'m3b',beatKey:'e1-reaction',visible:'Hero adjusts grip behind the pillar.',pictureNeed:'optional'});
+ rows.splice(4,0,{id:'m3b',momentIds:['m3b'],triggers:['continuity'],required:false,picture:'Hero adjusts grip behind the pillar.',
+   path:'images/duel-m3b.png',sha256:digest(fs.readFileSync(path.join(dir,'images/duel-m3b.png')))});
+ rows.forEach(row=>{ if(row.path) row.basis=guideImageBasis(card,row,f.board); });
+ card.videoDirection={actionGuides:['opening','m2','m3','cam-via','m3b','m4','m5','m6']};
+ assert.throws(()=>plan('duel-8-guides-over-cap'),/shot_capacity_exceeded/);
+});
+
 test('an action exchange sends its start, change and reaction pictures with their phase sentences, or the plan is refused', async t => {
  const f=fixture(t,{operation:'reference',engine:'astra-genai',model:'minimax-h3',resolution:'544x960'}), dir=path.join(f.episode,'storyboard');
  const paint=(file,color)=>execFileSync('ffmpeg',['-y','-v','error','-f','lavfi','-i','color='+color+':s=16x16','-frames:v','1',path.join(dir,file+'.png')]);
