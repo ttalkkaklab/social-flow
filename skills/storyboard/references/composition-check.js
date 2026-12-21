@@ -491,10 +491,7 @@ function prepare(win, dir, options = {}) {
     const gripSources=compareGrips(room.grips,shot,pictureChecks,joins,marks);
     const priorGap=place && room.gap;
     const historyChecks=priorGap ? ['history_unverified '+priorGap] : [];
-    if (place && !room.gap && pictureChecks.some(c=>!currentRead(c) || !c.details ||
-        c.findings.length || c.unknownForms?.length)) room.gap=shot.id;
     const joinChecks=[...new Set(joins)];
-    if (!selected(shot)) continue;
     const samePlace = !!shot.location && previous?.location === shot.location;
     const reverse = samePlace && reciprocal(previous.direction.view, shot.direction.view);
     const findings = pictureChecks.flatMap(c=>c.findings.filter(f=>f.startsWith('guide_binding_conflict ')));
@@ -558,6 +555,10 @@ function prepare(win, dir, options = {}) {
     const detailCoverage=pictureChecks.length>0 && pictureChecks.every(c=>currentRead(c) && c.details);
     const selection=stillContinuity==='conflict' ? 'blocked' :
       stillContinuity==='consistent' && detailCoverage ? 'reviewed' : 'unverified';
+    // A scoped result still depends on the full review of earlier frames
+    // in this place. Never promote a cut with a missing or blocked source.
+    if (place && !room.gap && selection!=='reviewed' && !shot.card) room.gap=shot.id;
+    if (!selected(shot)) continue;
     shots.push({...shot, incoming, reverseFromOpening, findings, basis,pictureChecks,...decision,continuityDecision,stillContinuity,joinChecks,historyChecks,gripSources,
       selection,detailCoverage,motionChecks,motionContinuity,
       review: unavailable ? 'unverified' : !prior ? 'not_reviewed' :

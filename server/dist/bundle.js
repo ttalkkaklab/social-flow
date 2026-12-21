@@ -169626,6 +169626,7 @@ var shotIconsSchema = external_exports.object({
     ...viewerIntent,
     arrangement: arrangementSchema.nullable().optional(),
     cutRole: cutRoleSchema.nullable().optional(),
+    space: external_exports.object({ line: nonEmpty2.nullable() }).strict().optional(),
     lineNeutral: external_exports.literal(true).nullable().optional(),
     lineCrossing: lineCrossingSchema.nullable().optional(),
     angle: tuple(V.ANGLES.filter((angle) => angle !== "over")).optional().describe("Camera angle. An over-the-shoulder viewpoint belongs in view.mode."),
@@ -169678,7 +169679,7 @@ function writeShotIcons(args) {
   const shots = sceneRenderShots({ ...win, STRUCTURE: structure }).slice();
   const notes = [], unreasoned = [];
   const vertical = !/16x9/.test(String(win.FORMAT ?? ""));
-  for (const { id: id7, render, motionGraphic, size: size2, arrangement, cutRole, feel, info, why, landing, angle, lineNeutral, lineCrossing, view, backgroundView, backgroundPlate, optics, move: requestedMove, focus, accents, depth, soundPerspective, frames: frames2, next } of args.shots) {
+  for (const { id: id7, render, motionGraphic, size: size2, arrangement, cutRole, feel, info, why, landing, angle, space, lineNeutral, lineCrossing, view, backgroundView, backgroundPlate, optics, move: requestedMove, focus, accents, depth, soundPerspective, frames: frames2, next } of args.shots) {
     const index2 = shotIndex(shots, id7, "shot_icons");
     if (render && (shots[index2].scene === void 0 || !renderRouting().isDirectedCard(shots[index2])))
       shots[index2] = renderRouting().withSceneRender(shots[index2], render);
@@ -169699,7 +169700,7 @@ function writeShotIcons(args) {
       (Array.isArray(plan2.techniques) ? plan2.techniques : []).filter((t2) => {
         const entry3 = catalog2[t2.id];
         return !!entry3 && (entry3.category === "framing" || !!entry3.fields?.focus || !!entry3.fields?.viewpoint || !!entry3.fields?.angle);
-      }).map((t2) => [t2.id, t2.from, t2.to])
+      }).map((t2) => [t2.id, t2.from, t2.to, t2.fromId, t2.toId])
     ]);
     const framedBefore = framing();
     if (motionGraphic === null) delete plan2.motionGraphic;
@@ -169736,8 +169737,20 @@ function writeShotIcons(args) {
       visual.camera = { ...camera, ...optics };
     }
     if (angle) plan2.angle = angle;
+    if (lineNeutral && (space?.line || lineCrossing) || lineCrossing && space && space.line !== lineCrossing.to)
+      throw new Error("shot_axis_conflict: a neutral view has no side, and a crossing lands on its named destination");
+    if (lineNeutral || lineCrossing || space) {
+      const updated = { ...plan2.space };
+      const line2 = lineCrossing?.to ?? space?.line;
+      if (line2) updated.line = line2;
+      else delete updated.line;
+      if (Object.keys(updated).length) plan2.space = updated;
+      else delete plan2.space;
+      if (line2) delete plan2.lineNeutral;
+      if (lineNeutral || space && !lineCrossing && plan2.lineCrossing?.to !== line2) delete plan2.lineCrossing;
+    }
     if (lineNeutral === null) delete plan2.lineNeutral;
-    else if (lineNeutral) plan2.lineNeutral = lineNeutral;
+    else if (lineNeutral) plan2.lineNeutral = true;
     if (lineCrossing === null) delete plan2.lineCrossing;
     else if (lineCrossing) plan2.lineCrossing = lineCrossing;
     if (backgroundPlate !== void 0) {
@@ -186400,6 +186413,8 @@ var storyboardShotInput = {
         techniques: { type: "array", description: "Authored choices from storyboard_read techniqueCatalog. Persist each technique id and this shot\u2019s reason. Match size/angle/camera fields to its fields; provider prompts consume its instructions. Icons do not verify actual footage.", items: { type: "object", additionalProperties: false, required: ["id", "reason"], properties: {
           id: { type: "string", ...techniqueIds.length ? { enum: techniqueIds } : {}, description: "Stable semantic technique id, including independent focus and viewpoint choices." },
           reason: { type: "string", minLength: 1, description: "The visible information or action that motivates this selection." },
+          fromId: { type: "string", minLength: 1, description: "Stable ID in the opening focus marks." },
+          toId: { type: "string", minLength: 1, description: "Stable ID in the receiving focus marks." },
           from: { type: "string", minLength: 1, description: "camera.rack-focus: the subject sharp first, in English" },
           to: { type: "string", minLength: 1, description: "camera.rack-focus: the subject sharp last, in English" },
           on: { type: "string", minLength: 1, description: "camera.rack-focus, camera.speed-ramp or camera.impact-shake cue in English. For a rack use the same words in a moment before the guided arrival." }
@@ -190702,6 +190717,12 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
           info: { ...storyboardShotInput.properties.shot.properties.info, type: ["string", "null"] },
           why: { type: ["string", "null"], description: "Why this crop shows the cue better than another size." },
           landing: zodToJsonSchema(landingSchema.nullable(), { $refStrategy: "none" }),
+          space: {
+            type: "object",
+            additionalProperties: false,
+            properties: { line: { type: ["string", "null"], minLength: 1 } },
+            description: "Update only the axis label. A neutral view clears the previous label. A crossing sets its destination."
+          },
           lineNeutral: { enum: [true, null], description: "A measured view on the axis. Clear with null." },
           lineCrossing: {
             anyOf: [storyboardShotInput.properties.shot.properties.lineCrossing, { type: "null" }],

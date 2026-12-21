@@ -35,7 +35,9 @@ picture reads**. Pass the export as `pictureReads` with the other two arrays.
 A lock without an account supports positions only. Reopen the originals for a
 new blind read if you locked before writing the account.
 
-Pass earlier reads from the same place even when requesting one shot. The scope
+The interactive reader needs projected points. Without a projection, recover the
+set and camera first. A manual account alone cannot verify placement.
+Pass earlier reads and observations from the same place even when requesting one shot. The scope
 filter changes the returned shots. It does not supply their history. Resolve
 `history_unverified` on the named earlier shot first. A repeated mark with no
 detail in its native patch cannot confirm sharp focus. Inspect a textured edge

@@ -3104,6 +3104,23 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.ok(!end.inputs.includes(join(dir, 'places/room.png')));
     assert.equal(shotIconsSchema.safeParse({ path: dir, shots: [{ id: 's0002', backgroundView: 'left' }] }).success, false);
   });
+  it('updates an axis label and clears mutually exclusive neutral and crossing claims',()=>{
+    const {dir}=pictureBoard();
+    icons(dir);
+    const write=patch=>writeShotIcons(shotIconsSchema.parse({path:dir,shots:[{id:'s0002',...patch}]}));
+    const read=()=>readBoard(dir).win.SCENES[1].shot;
+    const lineCrossing={method:'neutral',from:'old bank',to:'new bank',reason:'On-axis bridge.',bridgeShot:'s0001'};
+    write({space:{line:'old bank'}});
+    assert.equal(read().space.line,'old bank');
+    write({lineNeutral:true});
+    assert.equal(read().space?.line,undefined);
+    write({lineCrossing});
+    assert.equal(read().space.line,'new bank');
+    assert.equal(read().lineNeutral,undefined);
+    assert.throws(()=>write({lineNeutral:true,lineCrossing}),/shot_axis_conflict/);
+    write({lineNeutral:true});
+    assert.equal(read().lineCrossing,undefined);
+  });
   it('content-led view survives icon writes and image planning, replaces legacy direction and invalidates saved media', () => {
     const { dir } = pictureBoard();
     icons(dir);
@@ -3832,6 +3849,8 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.match(claim[0].motionChecks.join(),/prop_form_unknown/);
     assert.ok(claim[1].pictureChecks[0].findings.includes('picture_form_conflict slip'));
     assert.ok(read(.1,.1,rows=>rows.splice(0,1))[1].historyChecks.includes('history_unverified '+a.id));
+    const unseen=read(.1,.1,rows=>{for (const r of rows) r.details={wardrobe:'match',set:'match',prop:'match'};});
+    assert.ok(unseen[1].historyChecks.includes('history_unverified '+a.id));
     hall.cameras[b.id].position=[0,-3.0001,1.5];
     const moved=read(.1,.1,rows=>{rows.at(-1).hands[0].face='front'});
     assert.match(moved[1].joinChecks.join(),/prop_grip_change slip mina forearmFrom/);
@@ -4245,7 +4264,10 @@ describe('tool surface', () => {
     const icons=TOOLS.find(t=>t.name==='shot_icons').inputSchema.properties.shots.items.properties;
     assert.deepEqual(icons.backgroundView.enum,['front','back']);
     assert.ok(icons.lineCrossing.anyOf[0].properties.bridgeShot && icons.lineNeutral);
-    assert.ok(icons.focus.properties.fromId && icons.focus.properties.toId);
+    assert.ok(icons.focus.properties.fromId && icons.focus.properties.toId && icons.space.properties.line);
+    const applied=TOOLS.find(t=>t.name==='storyboard_apply').inputSchema.properties.set.properties.shots.items;
+    const technique=applied.properties.shot.properties.techniques.items.properties;
+    assert.ok(technique.fromId && technique.toId);
     // The needs the tool advertises are the ones the skill module picks by.
     assert.deepEqual(TOOLS.find((t) => t.name === 'story_cliche').inputSchema.properties.uses.items.properties.need.enum,
       Object.keys(createRequire(import.meta.url)('../../skills/storyboard/references/cliches.js').NEEDS));

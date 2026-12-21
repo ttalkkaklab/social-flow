@@ -61110,6 +61110,7 @@ var shotIconsSchema = external_exports.object({
     ...viewerIntent,
     arrangement: arrangementSchema.nullable().optional(),
     cutRole: cutRoleSchema.nullable().optional(),
+    space: external_exports.object({ line: nonEmpty2.nullable() }).strict().optional(),
     lineNeutral: external_exports.literal(true).nullable().optional(),
     lineCrossing: lineCrossingSchema.nullable().optional(),
     angle: tuple(V.ANGLES.filter((angle) => angle !== "over")).optional().describe("Camera angle. An over-the-shoulder viewpoint belongs in view.mode."),

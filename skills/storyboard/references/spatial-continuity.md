@@ -419,7 +419,9 @@ original before blaming an actor. A camera directly on the dialogue line keeps t
 previous bank. A neutral bridge must show that same pair on the line. Give
 `lineCrossing.bridgeShot` the ID of the measured neutral shot in this scene.
 A one-based board number is also accepted. Prefer the ID across reorders.
-Use `shot_icons` for `lineNeutral` and `lineCrossing`. State the previous and
+Set `space.line` in `shot_icons`. A neutral view clears the label and the
+previous crossing. A new `lineCrossing` writes its `to` label and clears
+`lineNeutral`. Keep the previous and
 next `space.line` exactly for an intentional break. Compare the measured pair
 before accepting a change. A prop insert alone cannot reset the line.
 For a solid object set `form:solid` in the planned hand and the independent

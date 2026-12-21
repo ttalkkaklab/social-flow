@@ -835,6 +835,8 @@ const storyboardShotInput = {
                 techniques: { type: 'array', description: 'Authored choices from storyboard_read techniqueCatalog. Persist each technique id and this shot’s reason. Match size/angle/camera fields to its fields; provider prompts consume its instructions. Icons do not verify actual footage.', items: { type: 'object', additionalProperties: false, required: ['id', 'reason'], properties: {
                             id: { type: 'string', ...(techniqueIds.length ? { enum: techniqueIds } : {}), description: 'Stable semantic technique id, including independent focus and viewpoint choices.' },
                             reason: { type: 'string', minLength: 1, description: 'The visible information or action that motivates this selection.' },
+                            fromId: { type: 'string', minLength: 1, description: 'Stable ID in the opening focus marks.' },
+                            toId: { type: 'string', minLength: 1, description: 'Stable ID in the receiving focus marks.' },
                             from: { type: 'string', minLength: 1, description: 'camera.rack-focus: the subject sharp first, in English' },
                             to: { type: 'string', minLength: 1, description: 'camera.rack-focus: the subject sharp last, in English' },
                             on: { type: 'string', minLength: 1, description: 'camera.rack-focus, camera.speed-ramp or camera.impact-shake cue in English. For a rack use the same words in a moment before the guided arrival.' },
@@ -4942,6 +4944,8 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
                             info: { ...storyboardShotInput.properties.shot.properties.info, type: ['string', 'null'] },
                             why: { type: ['string', 'null'], description: 'Why this crop shows the cue better than another size.' },
                             landing: zodToJsonSchema(landingSchema.nullable(), { $refStrategy: 'none' }),
+                            space: { type: 'object', additionalProperties: false, properties: { line: { type: ['string', 'null'], minLength: 1 } },
+                                description: 'Update only the axis label. A neutral view clears the previous label. A crossing sets its destination.' },
                             lineNeutral: { enum: [true, null], description: 'A measured view on the axis. Clear with null.' },
                             lineCrossing: { anyOf: [storyboardShotInput.properties.shot.properties.lineCrossing, { type: 'null' }],
                                 description: 'Name both sides and explain the change. For neutral use the bridge ID or board number.' },

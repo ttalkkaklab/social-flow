@@ -139,7 +139,7 @@ actual sightline and background before accepting the label.
 
 A planned end guide without bytes is normal before generation. Keep a missing scale-change
 anchor open until the director adds the guide. Require the actual landing for picture review.
-For a rack, read the entry in `shot.techniques`. Set `shot_icons.shots[].focus` with `id:"camera.rack-focus"`, `reason`, `from`, `to` and `on`, start
+For a rack, read the entry in `shot.techniques`. Set `shot_icons.shots[].focus` with `id:"camera.rack-focus"`, `reason`, `from`, `to`, `fromId`, `toId` and `on`. Use stable IDs for the opening and landing focus marks. Start
 shallow on `from` and mark the receiving moment's `readWindow` in seconds within the shot.
 Quote the English `on` phrase in the earlier moment’s `visible`. Include the English `to`
 phrase in the later `visible`. Bind a separate guide to that moment and set its `readWindow`.

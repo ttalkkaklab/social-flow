@@ -4163,6 +4163,7 @@ export const shotIconsSchema = z.object({
         motionGraphic: shotSchema.shape.shot.unwrap().shape.motionGraphic.unwrap().nullable().optional(),
         ...viewerIntent,
         arrangement: arrangementSchema.nullable().optional(), cutRole: cutRoleSchema.nullable().optional(),
+        space: z.object({ line: nonEmpty.nullable() }).strict().optional(),
         lineNeutral: z.literal(true).nullable().optional(), lineCrossing: lineCrossingSchema.nullable().optional(),
         angle: tuple(V.ANGLES.filter(angle => angle !== 'over')).optional().describe('Camera angle. An over-the-shoulder viewpoint belongs in view.mode.'),
         optics: z.object({ lensMm: z.number().positive().optional(), fStop: z.number().positive().optional(), focusDistanceM: z.number().positive().optional() }).strict().nullable().optional().describe('Measured or intended shot optics, only when specified'),
@@ -4226,7 +4227,7 @@ export function writeShotIcons(args) {
     const notes = [], unreasoned = [];
     // A 9:16 board gets each chosen value's vertical note back as a warning — advice for the choice, never a refusal.
     const vertical = !/16x9/.test(String(win.FORMAT ?? ''));
-    for (const { id, render, motionGraphic, size, arrangement, cutRole, feel, info, why, landing, angle, lineNeutral, lineCrossing, view, backgroundView, backgroundPlate, optics, move: requestedMove, focus, accents, depth, soundPerspective, frames, next } of args.shots) {
+    for (const { id, render, motionGraphic, size, arrangement, cutRole, feel, info, why, landing, angle, space, lineNeutral, lineCrossing, view, backgroundView, backgroundPlate, optics, move: requestedMove, focus, accents, depth, soundPerspective, frames, next } of args.shots) {
         const index = shotIndex(shots, id, 'shot_icons');
         if (render && (shots[index].scene === undefined || !renderRouting().isDirectedCard(shots[index])))
             shots[index] = renderRouting().withSceneRender(shots[index], render);
@@ -4238,7 +4239,7 @@ export function writeShotIcons(args) {
                 .filter((t) => {
                 const entry = catalog[t.id];
                 return !!entry && (entry.category === 'framing' || !!entry.fields?.focus || !!entry.fields?.viewpoint || !!entry.fields?.angle);
-            }).map((t) => [t.id, t.from, t.to])]);
+            }).map((t) => [t.id, t.from, t.to, t.fromId, t.toId])]);
         const framedBefore = framing();
         if (motionGraphic === null)
             delete plan.motionGraphic;
@@ -4289,10 +4290,29 @@ export function writeShotIcons(args) {
         }
         if (angle)
             plan.angle = angle;
+        if (lineNeutral && (space?.line || lineCrossing) ||
+            lineCrossing && space && space.line !== lineCrossing.to)
+            throw new Error('shot_axis_conflict: a neutral view has no side, and a crossing lands on its named destination');
+        if (lineNeutral || lineCrossing || space) {
+            const updated = { ...plan.space };
+            const line = lineCrossing?.to ?? space?.line;
+            if (line)
+                updated.line = line;
+            else
+                delete updated.line;
+            if (Object.keys(updated).length)
+                plan.space = updated;
+            else
+                delete plan.space;
+            if (line)
+                delete plan.lineNeutral;
+            if (lineNeutral || space && !lineCrossing && plan.lineCrossing?.to !== line)
+                delete plan.lineCrossing;
+        }
         if (lineNeutral === null)
             delete plan.lineNeutral;
         else if (lineNeutral)
-            plan.lineNeutral = lineNeutral;
+            plan.lineNeutral = true;
         if (lineCrossing === null)
             delete plan.lineCrossing;
         else if (lineCrossing)
