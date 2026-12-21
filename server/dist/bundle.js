@@ -112393,6 +112393,9 @@ var require_scene_voice = __commonJS({
     }
     function resolveCharacterVoice2(character, boardDir, shot2, warnings, archived = false) {
       const id6 = text6(character.id);
+      const flow = require_flow_voice();
+      const pin = flow.episodeVoice(boardDir, id6);
+      if (!pin && !archived && flow.boundEpisode(boardDir)) throw new Error("flow_voice_sync_required:" + id6);
       if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id6)) return character;
       const channel = channelRoot(boardDir);
       const required2 = requiredCharacters2(shot2).find((person) => person.character === id6);
@@ -112400,9 +112403,6 @@ var require_scene_voice = __commonJS({
       const file3 = source3 && path55.resolve(boardDir, source3);
       const folder = file3 ? panelRegistration(file3)?.folder ?? path55.dirname(file3) : path55.join(channel, "assets/characters", id6);
       const identity = path55.join(folder, "identity.md");
-      const flow = require_flow_voice();
-      const pin = flow.episodeVoice(boardDir, id6);
-      if (!pin && !archived && flow.boundEpisode(boardDir)) throw new Error("flow_voice_sync_required:" + id6);
       const imagePaths = character.voiceReference?.imagePaths;
       let resolved = pin ? { ...character, ...pin, voiceReference: { ...pin.voiceReference, ...imagePaths ? { imagePaths } : {} } } : character;
       const pinnedSettings = Object.keys(object8(character.tts)).length > 0;
