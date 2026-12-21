@@ -247,6 +247,8 @@ test('detect unbridged camera banks through an insert and measure focus, pitch a
   centre.shot.lineNeutral=true;
   const bridged=fixture(a,centre,b);
   assert.deepEqual(bridged.plan().issues,[]);
+  b.shot.lineCrossing.bridgeShot=2;
+  assert.deepEqual(bridged.plan().issues,[]);
   b.shot.lineCrossing.bridgeShot='wrong';
   assert.match(bridged.plan().issues.join(),/spatial_axis_crossed/);
   assert.ok(f.plan().frames[0].points.find(p=>p.id==='guest').bodySpan>.65);
@@ -372,6 +374,12 @@ test('staged rack focus checks a prop mark and the landing plane even with prose
   marks.end.fStop=1.4;
   const pull=f.plan();
   assert.deepEqual(pull.issues,[]);
+  s.shot.techniques[0].fromId='host';
+  assert.ok(f.plan().issues.includes('spatial_rack_target start host'));
+  s.shot.techniques[0].fromId='stamp';
+  marks.middle={distanceM:3,ids:['stamp'],props:marks.start.props,fStop:11};
+  assert.ok(f.plan().issues.includes('spatial_rack_overlap middle host'));
+  delete marks.middle;
   const seen=structuredClone(pull.frames);
   const last=seen.at(-1).points.find(p=>p.id==='stamp');
   assert.match(spatial.compare(pull,seen).join(),/unverified rack_focus end stamp/);
@@ -411,6 +419,19 @@ test('a face-on card can address the audience while the holder sees its back',()
   assert.match(f.plan().issues.join(),/spatial_prop_facing start pass host/);
   pass.normal=[2,-1,0];
   assert.deepEqual(f.plan().issues,[]);
+});
+
+test('a seated lean changes the projected head while preserving the seat',()=>{
+  const f=fixture(card('lean'));
+  const pose={actor:'guest',kind:'pose',phase:'end',headOffsetM:[.18,0,-.1],reason:'Rest on the next shoulder.'};
+  f.hall.changes.lean=[pose];
+  const plan=f.plan();
+  assert.deepEqual(plan.issues,[]);
+  const head=i=>plan.frames[i].points.find(p=>p.id==='guest');
+  assert.equal(head(2).seat,head(0).seat);
+  assert.ok(head(2).x>head(0).x && head(2).y>head(0).y);
+  pose.position=[2,0,0];
+  assert.ok(f.plan().issues.includes('spatial_pose_invalid guest'));
 });
 
 test('a seated witness does not erase the conversational axis when both leads look at a prop',()=>{

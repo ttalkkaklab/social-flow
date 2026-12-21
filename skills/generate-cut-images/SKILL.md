@@ -9,6 +9,11 @@ allowed-tools: ["mcp__social-flow__composition_check", "mcp__plugin_social-flow_
 
 # Generate Cut Images
 
+Match the preview's field of view and crop marks. Its 36 mm horizontal gate
+becomes 36 × 64 mm at 9:16. A virtual 50 mm lens gives the vertical view of
+about 28 mm on a 36 mm tall sensor. Describe subject size and visible edges
+before the lens number. Recheck depth on the actual format.
+
 **Choose the route once.** Follow the user's choice for this job, then current channel
 and repository instructions. Use the Google Flow steps only on the Flow route.
 Use the Codex host steps only when the selected route is Codex. A reference handoff

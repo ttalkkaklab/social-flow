@@ -302,8 +302,8 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number, 
   const { boardDirection } = load('../../skills/_shared/episode-authoring/storyboard.js');
   const contract = load('../../skills/storyboard/references/structure-contract.js');
   const geography = load('../../skills/storyboard/references/shot-geography.js');
-  const turns = geography.turns(board.SCENES ?? []) as {lines:unknown[]; eyeline?:unknown; conflicts:{code:string;message:string}[]}[];
   const spatial = load('../../skills/storyboard/references/spatial-continuity.js').sceneState(board);
+  const turns = geography.turns(board.SCENES ?? [],spatial) as {lines:unknown[]; eyeline?:unknown; conflicts:{code:string;message:string}[]}[];
   const related = cards.map(card => turns[board.SCENES!.indexOf(card)]);
   const spatialEvidence = cards.map(c=>spatial.get(c.id)).filter(Boolean);
   const edits = contract.sceneEditReview(board,undefined,placedJoinAudio(board,join(episode,'storyboard')));
@@ -373,6 +373,8 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number, 
         directionProblems.push('camera_lens_mismatch: '+id+' set uses '+lens+' mm, shot asks for '+optics.lensMm+' mm.');
       const rack = card.shot?.techniques?.find(t=>t.id==='camera.rack-focus');
       if (rack) {
+        if (!spatial.get(id)?.frames?.length)
+          directionProblems.push('camera_focus_map: '+id+' supply the camera and both measured focus planes before a rack.');
         const states = card.moments ?? [];
         const mentions = (state:string | undefined, phrase:string | undefined) =>
           !!phrase?.trim() && state?.toLowerCase().includes(phrase.trim().toLowerCase());

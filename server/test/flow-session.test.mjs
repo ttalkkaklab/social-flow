@@ -659,7 +659,7 @@ test('a silent movement guide needs Ingredients, exact duration and verified sou
 });
 
 test('Flow binds the shot depth and focus cue to the outgoing prompt',async t=>{
-  const {call,shot,write,episode}=await fixture(t);
+  const {call,shot,write,episode,board}=await fixture(t);
   shot.shot.feel='The viewer wonders where the ripple will land.';
   shot.shot.info='The viewer discovers the shore as the boat turns.';
   shot.shot.depth={mode:'shallow',focus:'the boat',reason:'Keep the shore soft until the boat turns'};
@@ -673,12 +673,24 @@ test('Flow binds the shot depth and focus cue to the outgoing prompt',async t=>{
   execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=blue:s=36x64','-frames:v','1',join(episode,'storyboard',end.path)]);
   shot.shot.directedFor=shot.shot.intentKey=intentKey(shot);
   write();
+  assert.ok((await call('diff',scope)).blockers.includes('camera_review_required'));
+  shot.place='lake';
+  Object.assign(shot.shot.techniques[0],{fromId:'boat',toId:'shore'});
+  const props={boat:[0,0,1],shore:[.5,6,1]};
+  board.SB_DOC={spatialContinuity:{version:1,places:{lake:{
+    actors:{},cameras:{[shot.id]:{position:[0,-3,1],target:[0,0,1],lensMm:50}},
+    focusMarks:{[shot.id]:{start:{ids:['boat'],props,distanceM:3,fStop:2},
+      end:{ids:['shore'],props,distanceM:9,fStop:2}}}
+  }}}};
+  write();
   const sharedDiscovery=await call('diff',scope);
   assert.deepEqual(sharedDiscovery.blockers,[]);
   assert.match(sharedDiscovery.prompt,/Opening focus\. Shallow depth of field: only the boat is sharp/);
   assert.match(sharedDiscovery.prompt,/Rack focus from the boat to the shore, cued by the boat turns/);
 
   shot.shot.info='The viewer sees the shore before the boat turns.';
+  const deep={ids:['boat','shore'],props,distanceM:4.5,fStop:16};
+  board.SB_DOC.spatialContinuity.places.lake.focusMarks[shot.id]={start:deep,end:deep};
   shot.shot.depth={mode:'deep',planes:['the boat','the shore']};
   shot.shot.techniques=[];
   shot.shot.directedFor=shot.shot.intentKey=intentKey(shot);

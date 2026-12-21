@@ -64,7 +64,21 @@ function checkPixels(shot,basis,checks,dimensions,measurements,dir,observations)
   }
   if (sizes.size>1) findings.push('native_size_differs '+[...sizes].join(' '));
   const seen=new Set();
-  for (const m of measurements || []) {
+  const inputs=(measurements || []).filter(m=>m.shotId===shot.id);
+  // A missing export cannot turn a blank frame into a sharp subject.
+  // Always measure the original at the observed point. A supplied patch is
+  // an additional cross-check, never the source of the measured value.
+  const active=observations?.find(o=>o.shotId===shot.id && o.basis===basis);
+  for (const check of checks) {
+    const frame=viewAt(shot,check.slot);
+    const seenFrame=frame && active?.frames.find(f=>f.phase===frame.phase && f.guideFrame===frame.guideFrame);
+    if (!seenFrame || !currentRead(check)) continue;
+    if (!check.nativeSize) {findings.push('measurement_unsupported '+check.slot);continue;}
+    if (!inputs.some(m=>m.phase===frame.phase && m.guideFrame===frame.guideFrame))
+      inputs.push({shotId:shot.id,basis,phase:frame.phase,guideFrame:frame.guideFrame,
+        sha256:check.sha256,...check.nativeSize,samples:[]});
+  }
+  for (const m of inputs) {
     if (m.shotId!==shot.id) continue;
     const frame=shot.spatial?.frames.find(f=>f.phase===m.phase && f.guideFrame===m.guideFrame);
     const index=m.guideFrame ?? frame?.matchedGuide;
@@ -88,15 +102,24 @@ function checkPixels(shot,basis,checks,dimensions,measurements,dir,observations)
     const observed=observations?.find(o=>o.shotId===shot.id && o.basis===basis)?.frames
       .find(f=>f.phase===m.phase && f.guideFrame===m.guideFrame);
     const sampled=new Set();
-    for (const s of m.samples) {
-      if (s.left+41>png.width || s.top+41>png.height) {problem('bounds');continue;}
+    const missing=(observed?.points || []).filter(p=>!m.samples.some(s=>s.id===p.id)).map(p=>({
+      id:p.id,left:Math.round(p.x*png.width)-20,top:Math.round(p.y*png.height)-20,size:41}));
+    for (const s of [...m.samples,...missing]) {
+      if (s.left<0 || s.top<0 || s.left+41>png.width || s.top+41>png.height) {
+        if (!observed?.points.some(p=>p.id===s.id && p.partial) || s.rms!==undefined) problem('bounds');
+        continue;
+      }
       const point=observed?.points.find(p=>p.id===s.id);
       if (sampled.has(s.id)) problem('duplicate_point '+s.id);
       sampled.add(s.id);
       if (observations && (!point || Math.abs(point.x*png.width-s.left-20)>1 ||
           Math.abs(point.y*png.height-s.top-20)>1)) problem('point '+s.id);
       const rms=contrast(png,s.left,s.top);
-      if (Math.abs(rms-s.rms)>.1) problem('contrast '+s.id);
+      if (s.rms!==undefined && Math.abs(rms-s.rms)>.1) problem('contrast '+s.id);
+      if (rms===0 && (point?.focus==='sharp' || frame.metrics?.focusTargets?.some(t=>t.id===s.id)))
+        problem('no_detail '+s.id);
+      if (point && !point.focus && frame.metrics?.focusTargets?.some(t=>t.id===s.id))
+        problem('focus_unread '+s.id);
       patches.push({...s,rms});
     }
     const check=m.phase==='middle' ? checks.find(c=>c.slot==='guide-'+index) :
@@ -293,8 +316,13 @@ function compareGrips(grips,shot,checks,findings,focus) {
       const surface=sideOfPlane(mark?.position,normal,view?.camera);
       const flat=!!normal || prior?.flat || hands.some(h=>h.face || h.thumb || h.form==='flat') ||
         picture.hands?.some(h=>h.holding===prop && h.form==='flat');
-      if (flat && hands.some(h=>h.form==='solid')) picture.findings.push('picture_form_conflict '+prop);
-      if (!flat && hands.some(h=>h.form!=='solid')) {
+      const planned=picture.hands?.find(h=>h.holding===prop && h.form)?.form;
+      const declared=hands.find(h=>h.form)?.form || planned;
+      if (flat && (hands.some(h=>h.form==='solid') || prior?.form==='solid') ||
+          prior?.form && declared && declared!==prior.form) picture.findings.push('picture_form_conflict '+prop);
+      // A read cannot exempt itself from the plane test. A solid must be
+      // identified in the shot plan and confirmed independently on screen.
+      if (!flat && (planned!=='solid' || hands.some(h=>h.form!=='solid'))) {
         (picture.unknownForms ??=[]).push(prop);
       }
       const contacts=new Map();
@@ -312,7 +340,7 @@ function compareGrips(grips,shot,checks,findings,focus) {
           picture.findings.push('picture_surface_conflict '+prop+' '+hand.face);
         if (!hand.height) findings.push('prop_height_unknown '+prop);
       }
-      grips.set(prop,{hands,id,slot:picture.slot,setup,normal,contacts,flat,surface,position:mark?.position});
+      grips.set(prop,{hands,id,slot:picture.slot,setup,normal,contacts,flat,form:declared || prior?.form,surface,camera:view?.camera,position:mark?.position});
       if (!prior) continue;
       sources.push({prop,from:prior.id,slot:prior.slot,to:picture.slot});
       // A reverse changes screen directions but cannot rotate a physical
@@ -340,7 +368,21 @@ function compareGrips(grips,shot,checks,findings,focus) {
           if (locked || !prior.surface || !side || prior.surface===side)
             findings.push('prop_turn_unverified '+prop+' '+old.face+' '+hand.face);
         }
-        if (locked) for (const field of ['forearmFrom','thumb']) {
+        // A tiny lens translation is not a change of side. Across a real
+        // reverse compare physical contact, not a screen-relative arm.
+        const a=prior.camera?.position,b=view?.camera?.position;
+        const near=a && b && Math.hypot(...a.map((v,i)=>v-b[i]))<.01 &&
+          Math.abs((prior.camera.rollDeg || 0)-(view.camera.rollDeg || 0))<1;
+        const sameFace=old.face && old.face!=='edge' && old.face===hand.face;
+        const sameSide=prior.surface && prior.surface===sideOfPlane(prior.position,prior.normal,view?.camera);
+        for (const field of ['forearmFrom','thumb']) {
+          if (!locked && !near) {
+            if (!sameFace && !sameSide) continue;
+            if (field==='forearmFrom') {
+              const compass=['above','upper_right','right','lower_right','below','lower_left','left','upper_left'];
+              if (!old[field] || !hand[field] || Math.abs(compass.indexOf(old[field])-compass.indexOf(hand[field]))!==4) continue;
+            }
+          }
           // A matching direction in the script cannot bridge a jump. For
           // the thumb, a visible edge may connect two sides of a turn.
           if (field==='thumb' && staged(field) && (old.face==='edge' || hand.face==='edge')) continue;
@@ -447,6 +489,10 @@ function prepare(win, dir, options = {}) {
     joins.push(...returns(room.heads,shot,basis,options.observations));
     const marks=win.SB_DOC?.spatialContinuity?.places?.[place]?.focusMarks?.[shot.id];
     const gripSources=compareGrips(room.grips,shot,pictureChecks,joins,marks);
+    const priorGap=place && room.gap;
+    const historyChecks=priorGap ? ['history_unverified '+priorGap] : [];
+    if (place && !room.gap && pictureChecks.some(c=>!currentRead(c) || !c.details ||
+        c.findings.length || c.unknownForms?.length)) room.gap=shot.id;
     const joinChecks=[...new Set(joins)];
     if (!selected(shot)) continue;
     const samePlace = !!shot.location && previous?.location === shot.location;
@@ -459,7 +505,7 @@ function prepare(win, dir, options = {}) {
     if (incomplete(previous)) findings.push('incoming_guide_unavailable_or_changed');
     const unavailable = (shot.card ? !shot.card.sha256 : !shot.image?.sha256) || findings.length>0;
     if (unavailable) findings.push('source_unavailable');
-    findings.push(...pixelChecks);
+    findings.push(...pixelChecks,...historyChecks);
     const panel = shot.references.panel, priorPanel = previous?.references.panel;
     const samePanel = panel && priorPanel
       ? panel.path === priorPanel.path || !!panel.sha256 && panel.sha256 === priorPanel.sha256
@@ -500,18 +546,19 @@ function prepare(win, dir, options = {}) {
     const motionChecks=[...joinChecks,...result].filter(hiddenInterval).concat(missingForms);
     const motionContinuity=result.some(f=>f.startsWith('spatial_motion_missing ') || f.startsWith('spatial_pair_scale '))
       ? 'conflict' : 'unverified';
-    const continuityDecision = decision.pictureReview==='conflict' || decision.spatialReview==='conflict' ||
+    const contradiction=joinChecks.some(f=>/^prop_(?:scale_change|track_scale|grip_change|contact_change|face_change) /.test(f));
+    const continuityDecision = contradiction || decision.pictureReview==='conflict' || decision.spatialReview==='conflict' ||
       findings.some(f=>['different_production_opening','reverse_same_background_panel'].includes(f))
-      ? 'conflict' : !missingForms.length && !joinChecks.length && decision.pictureReview==='consistent' && decision.spatialReview==='consistent'
+      ? 'conflict' : !historyChecks.length && !missingForms.length && !joinChecks.length && decision.pictureReview==='consistent' && decision.spatialReview==='consistent'
         ? 'consistent' : 'unverified';
     const stillContinuity = continuityDecision==='conflict' ? 'conflict' :
-      !joinChecks.length && !motionChecks.length && decision.pictureReview==='consistent' && anchored?.length &&
+      !historyChecks.length && !joinChecks.length && !motionChecks.length && decision.pictureReview==='consistent' && anchored?.length &&
       !pixelChecks.some(f=>f.startsWith('measurement_')) &&
       observation?.basis===basis && !stillFindings.length ? 'consistent' : 'unverified';
     const detailCoverage=pictureChecks.length>0 && pictureChecks.every(c=>currentRead(c) && c.details);
     const selection=stillContinuity==='conflict' ? 'blocked' :
       stillContinuity==='consistent' && detailCoverage ? 'reviewed' : 'unverified';
-    shots.push({...shot, incoming, reverseFromOpening, findings, basis,pictureChecks,...decision,continuityDecision,stillContinuity,joinChecks,gripSources,
+    shots.push({...shot, incoming, reverseFromOpening, findings, basis,pictureChecks,...decision,continuityDecision,stillContinuity,joinChecks,historyChecks,gripSources,
       selection,detailCoverage,motionChecks,motionContinuity,
       review: unavailable ? 'unverified' : !prior ? 'not_reviewed' :
         prior.basis === basis ? 'evidence_current' : 'stale'});

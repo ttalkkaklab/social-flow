@@ -8,6 +8,13 @@ allowed-tools: ["mcp__social-flow__composition_check", "mcp__plugin_social-flow_
 
 # Review Cut Images
 
+For final picture selection read the full location history with
+[composition review](../review-composition/SKILL.md). A conflict blocks the
+shot. Keep `selection:unverified` out of the approved set too. Recover earlier
+reads, missing native detail or hidden contact before requesting a retake.
+Camera planning may continue before images exist. Inspect the earliest failing
+frame and repeat the incoming and outgoing joins after each repair.
+
 Use the [waypoint and surface checks](../storyboard/references/spatial-continuity.md#a-change-between-keys).
 Mark a changed graphic, missing set detail or soft focus target as a conflict even
 when the hand and actor IDs match. Compare the original opening, every grip change

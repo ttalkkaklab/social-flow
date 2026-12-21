@@ -60155,6 +60155,8 @@ function techniqueContract() {
 var techniqueSelectionSchema = external_exports.array(external_exports.object({
   id: nonEmptyTechniqueId(),
   reason: external_exports.string().trim().min(1).optional().describe("Why this technique serves this shot\u2019s information or action; camera.static may go without one"),
+  fromId: external_exports.string().trim().min(1).optional(),
+  toId: external_exports.string().trim().min(1).optional(),
   from: external_exports.string().trim().min(1).optional().describe("Rack focus: the subject sharp first, in English"),
   to: external_exports.string().trim().min(1).optional().describe("Rack focus: the subject sharp last, in English"),
   on: external_exports.string().trim().min(1).optional().describe("Action, line or sound that cues a focus change or beat accent, in English")
@@ -60422,8 +60424,11 @@ var lineCrossingSchema = external_exports.object({
   from: nonEmpty2.describe("The previous space.line value"),
   to: nonEmpty2.describe("The new space.line value"),
   reason: nonEmpty2.describe("What the viewer sees that makes the new side legible"),
-  bridgeShot: external_exports.number().int().positive().optional().describe('Earlier neutral shot number; required only for method "neutral"')
-}).strict();
+  bridgeShot: external_exports.union([nonEmpty2, external_exports.number().int().positive()]).optional().describe("Stable neutral shot ID or its one-based board number, only for a neutral crossing")
+}).strict().refine(
+  (c) => c.from !== c.to && c.method === "neutral" === (c.bridgeShot !== void 0),
+  "Name different sides and supply a bridge only for a neutral crossing."
+);
 var compositionSchema = external_exports.record(external_exports.unknown());
 var eyelineSchema = external_exports.object({ matchShot: external_exports.number().int().positive().optional() }).passthrough();
 var depthSchema = external_exports.record(external_exports.unknown());
@@ -60534,7 +60539,7 @@ var shotSchema = external_exports.object({
     depth: depthSchema.optional(),
     coverage: coverageSchema.optional(),
     lineNeutral: external_exports.literal(true).optional(),
-    lineCrossing: external_exports.record(external_exports.unknown()).optional(),
+    lineCrossing: lineCrossingSchema.optional(),
     motionGraphic: external_exports.object({
       version: external_exports.literal(1),
       type: external_exports.string().refine((value) => motionGraphicTypes().includes(value), "unknown motion graphic type"),
@@ -60756,8 +60761,9 @@ var spatialContinuitySchema = external_exports.object({
     changes: external_exports.record(external_exports.array(personMarkSchema.partial().extend({
       actor: nonEmpty2,
       phase: external_exports.enum(["start", "middle", "end"]),
-      kind: external_exports.enum(["enter", "exit", "move", "look"]),
+      kind: external_exports.enum(["enter", "exit", "move", "look", "pose"]),
       reason: nonEmpty2,
+      headOffsetM: xyz.optional().describe("Pose only. Absolute eye displacement from the upright mark in world metres. Keep feet and seat fixed."),
       guideFrame: external_exports.number().int().positive().optional()
     }))).optional(),
     cameras: external_exports.record(external_exports.union([cameraMarkSchema, external_exports.array(cameraMarkSchema).min(3)])).optional(),
@@ -61104,6 +61110,8 @@ var shotIconsSchema = external_exports.object({
     ...viewerIntent,
     arrangement: arrangementSchema.nullable().optional(),
     cutRole: cutRoleSchema.nullable().optional(),
+    lineNeutral: external_exports.literal(true).nullable().optional(),
+    lineCrossing: lineCrossingSchema.nullable().optional(),
     angle: tuple(V.ANGLES.filter((angle) => angle !== "over")).optional().describe("Camera angle. An over-the-shoulder viewpoint belongs in view.mode."),
     optics: external_exports.object({ lensMm: external_exports.number().positive().optional(), fStop: external_exports.number().positive().optional(), focusDistanceM: external_exports.number().positive().optional() }).strict().nullable().optional().describe("Measured or intended shot optics, only when specified"),
     soundPerspective: perspectiveSchema.nullable().optional(),
@@ -61122,7 +61130,7 @@ var shotIconsSchema = external_exports.object({
       scale: external_exports.number().min(0.9).max(1.1).optional(),
       speed: external_exports.enum(["very slow", "slow", "steady", "fast", "very fast"]).optional()
     }).strict().refine((v) => v.id === "camera.static" || !!v.reason, "a camera move carries its reason; only camera.static may go without one").nullable().optional().describe(`A camera technique with a movement; on a still_camera cut, the still effect (push, pan, focus-in, hold \u2026). On a shot-video board this is the shot's camera work and every generated shot states one: a move gives on (its cue), target, path and end, with speed slow, steady or fast; amplitude "micro" is a barely noticed move with on and target, and a micro dolly adds scale; {id:"camera.static", reason} holds the frame. null is refused there.`),
-    focus: choice.extend({ from: nonEmpty2.optional(), to: nonEmpty2.optional(), on: nonEmpty2.optional() }).strict().nullable().optional().describe("A camera technique with a focus field (camera.rack-focus) and the subjects it hands focus between. Set on for the action, line or sound that cues the shift. null removes it"),
+    focus: choice.extend({ fromId: nonEmpty2.optional(), toId: nonEmpty2.optional(), from: nonEmpty2.optional(), to: nonEmpty2.optional(), on: nonEmpty2.optional() }).strict().nullable().optional().describe("A camera technique with a focus field (camera.rack-focus) and the subjects it hands focus between. Set on for the action, line or sound that cues the shift. null removes it"),
     accents: external_exports.array(choice.extend({ on: nonEmpty2.optional() }).strict()).optional().describe("Beat accents laid over the move (camera.speed-ramp, camera.impact-shake), each with the moment it fires on in English; [] removes them"),
     depth: depthSchema.optional(),
     frames: external_exports.object({ mode: external_exports.enum(["first", "first_last", "reference"]), reason: nonEmpty2.optional(), endState: nonEmpty2.optional() }).strict().optional().describe("Frame plan: reference is MSR (subject images + start image)"),

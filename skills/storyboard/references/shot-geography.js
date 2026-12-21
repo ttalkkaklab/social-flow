@@ -8,7 +8,7 @@ const horizontal = (a,b) => Math.abs(b-a) < .035 ? 'center' : b>a ? 'right' : 'l
 
 // A line has an addressee even when the speaker is looking elsewhere. Keep the
 // dramatic turn separate from the camera-relative look and the body's yaw.
-function turns(cards) {
+function turns(cards,spatial) {
   const last = new Map();
   let previousLook;
   const checks = checkEyelines(cards,false);
@@ -55,15 +55,22 @@ function turns(cards) {
       }
       if (to) last.set(turn.character,line);
     }
-    if (previousLook && eye?.mode === 'look' && !card.shot.lineCrossing) {
+    // Only a measured transition may excuse parallel looks. A declaration
+    // alone cannot cancel an established line, even over an insert.
+    const plan=spatial?.get(card.id);
+    const crossing=card.shot?.lineCrossing;
+    const verified=plan?.crossings?.length && !plan.issues.some(x=>x.startsWith('spatial_axis'));
+    const neutral=card.shot?.lineNeutral && plan?.frames?.length &&
+      plan.frames.every(f=>f.metrics?.axes?.length && f.metrics.axes.every(a=>a.side===0));
+    if (previousLook && eye?.mode === 'look' && !(crossing && verified)) {
       const prior = previousLook.shot.eyeline;
       if (prior?.mode === 'look' && cards[i-1].scene === card.scene && prior.subject === eye.target &&
           prior.target === eye.subject && eye.horizontal !== 'center' && prior.horizontal === eye.horizontal)
         conflicts.push({code:'eyeline_parallel',message:previousLook.id+' and '+card.id+' look '+eye.horizontal+
           ' at one another. Show the axis change or reverse one look.'});
     }
-    if (card.shot?.lineCrossing || card.shot?.lineNeutral) previousLook=undefined;
-    else if (eye && eye.mode!=='none') previousLook=card;
+    if (neutral) previousLook=undefined;
+    else if (eye?.mode==='look' && !card.shot?.lineNeutral) previousLook=card;
     return {eyeline:eye,lines,conflicts};
   });
 }

@@ -106,8 +106,11 @@ function sampleTimes(card,keys,samples,warn) {
       continue;
     }
     if (!sample && !key && (keys.length>1 || samples.length>1)) warn('spatial_waypoint_missing '+guideFrame);
-    const time = sample && frames>1 ? (sample.frame-1)/(frames-1) : key?.at ?? .5;
-    times.push({phase:'middle',i:1,sample,camera:sample?.camera || key || times[1].camera,guide,guideFrame,time});
+    const cue=card.moments?.find(m=>guide.momentIds?.includes(m.id))?.readWindow;
+    const inferred=cue && card.duration>0 ? (cue.start+cue.end)/(2*card.duration) : .5;
+    const time = sample && frames>1 ? (sample.frame-1)/(frames-1) : key?.at ?? inferred;
+    const camera=sample?.camera || key || (keys.length>1 ? cameraAt(keys,time) : times[1].camera);
+    times.push({phase:'middle',i:1,sample,camera,guide,guideFrame,time});
   }
   return times.sort((a,b)=>a.time-b.time);
 }
@@ -214,10 +217,23 @@ function sceneState(board) {
         !times.some(t=>t.guideFrame===change.guideFrame || t.matchedGuide===change.guideFrame)))
         warn('spatial_change_waypoint '+change.actor);
       if (!phases.includes(change.phase) || !safe(change.actor) || !change.reason?.trim() ||
-        !['enter','exit','move','look'].includes(change.kind)) warn('spatial_change_invalid');
+        (!['enter','exit','move','look','pose'].includes(change.kind) ||
+          change.kind!=='pose' && change.headOffsetM!==undefined)) warn('spatial_change_invalid');
     }
     const focusPlan=lookup(spec?.focusMarks,card.id);
-    const rack=spec && card.shot?.techniques?.some(t=>t.id==='camera.rack-focus');
+    const rack=card.shot?.techniques?.find(t=>t.id==='camera.rack-focus');
+    if (rack && focusPlan) {
+      const ids=new Set(Object.values(focusPlan).flatMap(f=>f.ids || []));
+      for (const [field,phase] of [['from','start'],['to','end']]) {
+        const name=rack[field]?.trim().toLowerCase();
+        const explicit=rack[field+'Id'];
+        const known=[...ids].find(id=>id.toLowerCase()===name);
+        const target=explicit || known;
+        if (target && (!focusPlan[phase]?.ids?.includes(target) || known && known!==target))
+          warn('spatial_rack_target '+phase+' '+target);
+        if (!target && name) warn('spatial_rack_id_missing '+phase);
+      }
+    }
     if (rack &&
       (!focusPlan?.start || !focusPlan?.end || focusPlan.start.distanceM===focusPlan.end.distanceM ||
         !focusPlan.end.ids?.some(id=>!focusPlan.start.ids?.includes(id))))
@@ -239,6 +255,11 @@ function sceneState(board) {
           if (change.kind === 'enter' && old && !old.exited) warn('spatial_duplicate_entry '+change.actor);
           roster.set(change.actor,{...old,position:change.position,height:change.height ?? old?.height,seat:change.seat,
             target:change.target ?? old?.target,exited:false});
+        }
+        if (change.kind === 'pose') {
+          if (!vector(change.headOffsetM) || change.position || change.seat || change.height ||
+            Math.hypot(...change.headOffsetM)>old.height*.5) warn('spatial_pose_invalid '+change.actor);
+          else roster.set(change.actor,{...old,headOffsetM:change.headOffsetM});
         }
         if (change.kind === 'look') roster.set(change.actor,{...old,target:change.target,vertical:change.vertical,
           eyesClosed:change.eyesClosed});
@@ -338,7 +359,8 @@ function sceneState(board) {
         const between=i===1 && (!explicitlyMapped || inTransit);
         const floor=between && (route.length || item?.end) && floorPosition(item,route,time);
         const [x,y,z] = floor || (!explicitlyMapped && i && vector(pose?.position) ? pose.position : a.position);
-        pin(id,[x,y,(pose?.position?.[2] ?? z)+a.height*.92],true,a.seat);
+        const [dx,dy,dz]=a.headOffsetM || [0,0,0];
+        pin(id,[x+dx,y+dy,(pose?.position?.[2] ?? z)+a.height*.92+dz],true,a.seat);
       }
       for (const [id,pos] of Object.entries(room.landmarks)) pin(id,pos,false);
       const eye = card.shot?.eyeline;
@@ -411,16 +433,21 @@ function sceneState(board) {
         if (side===0 && card.shot?.lineNeutral && old)
           room.banks.set(key,{...old,bridge:card.id,bridgeScene:card.scene});
         if (side && old && old.side!==side) {
+          const reference=Number.isInteger(crossing?.bridgeShot) ? cards[crossing.bridgeShot-1]?.id : crossing?.bridgeShot;
           const bridge=old.bridge && old.bridgeScene===card.scene &&
-            (!crossing || crossing.method==='neutral' && crossing.bridgeShot===old.bridge);
+            (!crossing || crossing.method==='neutral' && reference===old.bridge && crossing.reason?.trim() &&
+              crossing.from && crossing.to && crossing.from!==crossing.to);
           const continuous=old.shotId===card.id && (crossing?.method==='camera_move' &&
             old.position.some((v,i)=>Math.abs(v-camera.position[i])>.001) ||
             crossing?.method==='subject_move' && changes.some(c=>c.kind==='move' && pair.includes(c.actor)));
           const declared=crossing?.reason?.trim() && crossing.from && crossing.to && crossing.from!==crossing.to;
-          if (!bridge && !(declared && (continuous || crossing.method==='intentional')))
+          const intentional=declared && crossing.method==='intentional' &&
+            crossing.from===old.line && crossing.to===card.shot?.space?.line;
+          if (!bridge && !(declared && continuous) && !intentional)
             warn('spatial_axis_crossed '+key+' '+old.shotId+' '+phase);
+          else (plan.crossings ??=[]).push({pair:key,phase,method:crossing?.method || 'neutral'});
         }
-        if (side) room.banks.set(key,{side,shotId:card.id,position:camera.position});
+        if (side) room.banks.set(key,{side,shotId:card.id,position:camera.position,line:card.shot?.space?.line});
       }
       if (spec) {
         const angle=card.shot?.angle, pitch=metrics.downDeg;
@@ -462,8 +489,12 @@ function sceneState(board) {
           }
           // A visible subject relinquishing focus must leave the sharp
           // plane. Checking only that the new mark is sharp misses a deep hold.
-          if (rack && phase!=='middle') {
-            const other=focusPlan?.[phase==='start'?'end':'start'];
+          // A guide on a completed intermediate plane is evidence too.
+          // An unmarked transit has no required sharp subject.
+          if (rack && (phase!=='middle' || focusKey && focusPlan?.['guide-'+focusKey] || focusPlan?.middle)) {
+            const other=phase==='middle' ?
+              {ids:new Set([...(focusPlan?.start?.ids || []),...(focusPlan?.end?.ids || [])])} :
+              focusPlan?.[phase==='start'?'end':'start'];
             metrics.rackSoft=[];
             for (const id of other?.ids || []) {
               if (targets.has(id)) continue;

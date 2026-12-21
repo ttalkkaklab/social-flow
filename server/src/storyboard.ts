@@ -178,6 +178,7 @@ function shotDirection(): { facts(board: unknown): Record<string, unknown>; dige
 export const techniqueSelectionSchema = z.array(z.object({
   id: nonEmptyTechniqueId(),
   reason: z.string().trim().min(1).optional().describe('Why this technique serves this shot’s information or action; camera.static may go without one'),
+  fromId: z.string().trim().min(1).optional(), toId: z.string().trim().min(1).optional(),
   from: z.string().trim().min(1).optional().describe('Rack focus: the subject sharp first, in English'),
   to: z.string().trim().min(1).optional().describe('Rack focus: the subject sharp last, in English'),
   on: z.string().trim().min(1).optional().describe('Action, line or sound that cues a focus change or beat accent, in English'),
@@ -452,13 +453,14 @@ export const coverageSchema = z.object({
   action: z.string().trim().min(1).optional().describe('Visible action that carries this cut when no 30° or two-step change is used'),
 }).passthrough();
 
-const lineCrossingSchema = z.object({
+export const lineCrossingSchema = z.object({
   method: z.enum(['camera_move', 'subject_move', 'neutral', 'intentional']),
   from: nonEmpty.describe('The previous space.line value'),
   to: nonEmpty.describe('The new space.line value'),
   reason: nonEmpty.describe('What the viewer sees that makes the new side legible'),
-  bridgeShot: z.number().int().positive().optional().describe('Earlier neutral shot number; required only for method "neutral"'),
-}).strict();
+  bridgeShot: z.union([nonEmpty,z.number().int().positive()]).optional().describe('Stable neutral shot ID or its one-based board number, only for a neutral crossing'),
+}).strict().refine(c=>c.from!==c.to && (c.method==='neutral')===(c.bridgeShot!==undefined),
+  'Name different sides and supply a bridge only for a neutral crossing.');
 
 /** The grammar half of a shot is exact; the visual plan and the machine layer pass through (scenes-schema.md owns them). */
 export const compositionSchema = z.record(z.unknown());
@@ -587,7 +589,7 @@ export const shotSchema = z
         depth: depthSchema.optional(),
         coverage: coverageSchema.optional(),
         lineNeutral: z.literal(true).optional(),
-        lineCrossing: z.record(z.unknown()).optional(),
+        lineCrossing: lineCrossingSchema.optional(),
         motionGraphic: z.object({
           version: z.literal(1),
           type: z.string().refine(value => motionGraphicTypes().includes(value), 'unknown motion graphic type'),
@@ -1198,7 +1200,8 @@ export const spatialContinuitySchema=z.object({
   version:z.literal(1),places:z.record(z.object({
     actors:z.record(personMarkSchema),landmarks:z.record(xyz).optional(),landmarkRadiiM:z.record(z.number().positive()).optional(),
     changes:z.record(z.array(personMarkSchema.partial().extend({
-      actor:nonEmpty,phase:z.enum(['start','middle','end']),kind:z.enum(['enter','exit','move','look']),reason:nonEmpty,
+      actor:nonEmpty,phase:z.enum(['start','middle','end']),kind:z.enum(['enter','exit','move','look','pose']),reason:nonEmpty,
+      headOffsetM:xyz.optional().describe('Pose only. Absolute eye displacement from the upright mark in world metres. Keep feet and seat fixed.'),
       guideFrame:z.number().int().positive().optional(),
     }))).optional(),
     cameras:z.record(z.union([cameraMarkSchema,z.array(cameraMarkSchema).min(3)])).optional(),
@@ -4041,6 +4044,7 @@ export const shotIconsSchema = z.object({
     motionGraphic: shotSchema.shape.shot.unwrap().shape.motionGraphic.unwrap().nullable().optional(),
     ...viewerIntent,
     arrangement: arrangementSchema.nullable().optional(), cutRole: cutRoleSchema.nullable().optional(),
+    lineNeutral:z.literal(true).nullable().optional(), lineCrossing:lineCrossingSchema.nullable().optional(),
     angle: tuple(V.ANGLES.filter(angle => angle !== 'over')).optional().describe('Camera angle. An over-the-shoulder viewpoint belongs in view.mode.'),
     optics:z.object({lensMm:z.number().positive().optional(), fStop:z.number().positive().optional(), focusDistanceM:z.number().positive().optional()}).strict().nullable().optional().describe('Measured or intended shot optics, only when specified'),
     soundPerspective:perspectiveSchema.nullable().optional(),
@@ -4056,7 +4060,7 @@ export const shotIconsSchema = z.object({
     }).strict()
       .refine((v) => v.id === 'camera.static' || !!v.reason, 'a camera move carries its reason; only camera.static may go without one').nullable().optional()
       .describe('A camera technique with a movement; on a still_camera cut, the still effect (push, pan, focus-in, hold …). On a shot-video board this is the shot\'s camera work and every generated shot states one: a move gives on (its cue), target, path and end, with speed slow, steady or fast; amplitude "micro" is a barely noticed move with on and target, and a micro dolly adds scale; {id:"camera.static", reason} holds the frame. null is refused there.'),
-    focus: choice.extend({ from: nonEmpty.optional(), to: nonEmpty.optional(), on: nonEmpty.optional() }).strict().nullable().optional()
+    focus: choice.extend({ fromId: nonEmpty.optional(), toId: nonEmpty.optional(), from: nonEmpty.optional(), to: nonEmpty.optional(), on: nonEmpty.optional() }).strict().nullable().optional()
       .describe('A camera technique with a focus field (camera.rack-focus) and the subjects it hands focus between. Set on for the action, line or sound that cues the shift. null removes it'),
     accents: z.array(choice.extend({ on: nonEmpty.optional() }).strict()).optional()
       .describe('Beat accents laid over the move (camera.speed-ramp, camera.impact-shake), each with the moment it fires on in English; [] removes them'),
@@ -4100,14 +4104,14 @@ export function writeShotIcons(args: z.infer<typeof shotIconsSchema>): ApplyResu
   const notes: Finding[] = [], unreasoned: string[] = [];
   // A 9:16 board gets each chosen value's vertical note back as a warning — advice for the choice, never a refusal.
   const vertical = !/16x9/.test(String(win.FORMAT ?? ''));
-  for (const { id, render, motionGraphic, size, arrangement, cutRole, feel, info, why, landing, angle, view, backgroundView, backgroundPlate, optics, move: requestedMove, focus, accents, depth, soundPerspective, frames, next } of args.shots) {
+  for (const { id, render, motionGraphic, size, arrangement, cutRole, feel, info, why, landing, angle, lineNeutral, lineCrossing, view, backgroundView, backgroundPlate, optics, move: requestedMove, focus, accents, depth, soundPerspective, frames, next } of args.shots) {
     const index = shotIndex(shots, id, 'shot_icons');
     if (render && (shots[index].scene === undefined || !renderRouting().isDirectedCard(shots[index])))
       shots[index] = renderRouting().withSceneRender(shots[index], render);
     const plan = { ...(shots[index].shot ?? {}) } as Record<string, unknown>;
     const visual = { ...(shots[index].visual ?? {}) } as Record<string, unknown>;
     // The image prompt's composition, camera and focus inputs; changed rack endpoints matter even with the same technique id.
-    const framing = () => JSON.stringify([plan.size, plan.arrangement, plan.angle, plan.depth, plan.space, plan.composition, plan.eyeline, visual.camera,
+    const framing = () => JSON.stringify([plan.size, plan.arrangement, plan.angle, plan.lineNeutral, plan.lineCrossing, plan.depth, plan.space, plan.composition, plan.eyeline, visual.camera,
       (plan.render as { camera?: unknown } | undefined)?.camera, ((Array.isArray(plan.techniques) ? plan.techniques : []) as Array<{ id: string; from?: string; to?: string }>)
       .filter((t) => { const entry = catalog[t.id] as { category?: string; fields?: Record<string, unknown> } | undefined;
         return !!entry && (entry.category === 'framing' || !!entry.fields?.focus || !!entry.fields?.viewpoint || !!entry.fields?.angle); }).map((t) => [t.id, t.from, t.to])]);
@@ -4145,6 +4149,10 @@ export function writeShotIcons(args: z.infer<typeof shotIconsSchema>): ApplyResu
       visual.camera = { ...camera, ...optics };
     }
     if (angle) plan.angle = angle;
+    if (lineNeutral === null) delete plan.lineNeutral;
+    else if (lineNeutral) plan.lineNeutral = lineNeutral;
+    if (lineCrossing === null) delete plan.lineCrossing;
+    else if (lineCrossing) plan.lineCrossing = lineCrossing;
     if (backgroundPlate !== undefined) {
       const camera = { ...(visual.camera as Record<string, unknown> | undefined) };
       if (backgroundPlate === null) delete camera.backgroundPlate;

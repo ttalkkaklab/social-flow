@@ -8,6 +8,11 @@ allowed-tools: ["mcp__social-flow__action_resolve", "mcp__plugin_social-flow_soc
 
 # Prompt
 
+Match the preview's field of view and crop marks. Its 36 mm horizontal gate
+becomes 36 × 64 mm at 9:16. A virtual 50 mm lens gives the vertical view of
+about 28 mm on a 36 mm tall sensor. Describe subject size and visible edges
+before the lens number. Recheck depth on the actual format.
+
 **Choose the board version first.** On a new v2 board use shot moments and shot camera
 work. Skip legacy scene or part fields, including scene-level H3 pacing. On an older board
 without `shotVideoVersion`, use its saved scene workflow. A portable projection is a

@@ -20,6 +20,10 @@ aside label,aside p,aside button{grid-column:span 2}aside label.pair{grid-column
 p{margin:0;font-size:14px}#log{max-height:290px;overflow:auto}#log button{margin:3px 4px 3px 0;color:#9ce8d3}
 #report{white-space:pre-wrap;font-variant-numeric:tabular-nums;color:#ffd4a1}
 @media(max-width:780px){article{display:block}aside{margin-top:12px}#stage{min-height:180px}header label{width:100%}}
+#reading{border-top:1px solid #405050;padding:14px 0;display:grid;gap:12px}
+#reading section>*{flex:1 1 105px}#reading textarea{resize:vertical;background:#20282b;border:1px solid #515d5f;
+border-radius:5px;color:inherit;padding:10px;font:inherit}#reading fieldset{border:0;padding:0;margin:0;min-width:0}
+#reading section{margin:8px 0;align-items:end}#reading button{flex:0 0 auto}#reading small{color:#aabbba}
 </style>
 <main>
 <header><h1>Composition reader</h1>
@@ -31,7 +35,20 @@ p{margin:0;font-size:14px}#log{max-height:290px;overflow:auto}#log button{margin
 <div id="stage"><p id="empty">Open a composition_check result and the original images. Each still must match the recorded SHA-256.</p><canvas id="view" hidden></canvas></div>
 <footer><button id="compare" disabled>Lock and reveal plan</button><button id="clear" disabled>Remove selected mark</button>
 <button id="save" disabled>Save observations</button><button id="metrics" disabled>Save measurements</button></footer>
-<p id="message" role="status"></p></div>
+<p id="message" role="status"></p>
+<div id="reading" hidden>
+<label>What do you see before the cut? Describe the subjects, gesture and any change.
+<textarea id="account" rows="3"></textarea></label>
+<fieldset id="evidence">
+<section id="details"></section>
+<div id="contacts"></div><section><button id="hand">Add hand</button><button id="span">Add prop width</button>
+<button id="exit">Add departure</button></section>
+<small>Use anatomical sides. Measure width as a fraction of the full frame. Record a departure only if the grip leaves the crop.</small>
+</fieldset>
+<section id="decision" hidden><label>Reviewer<input id="reader"></label><label>Observed moment<select id="moment"></select></label>
+<label>Verdict<select id="verdict"><option>inconclusive</option><option>conflict</option><option>consistent</option></select></label>
+<button id="readings">Save picture reads</button></section>
+</div></div>
 <aside><p>Select or type a subject ID. Click its head, hinge or landmark on the original. Mark only what you can see.</p>
 <label>Subject ID<input id="name" list="names" autocomplete="off"><datalist id="names"></datalist></label>
 <label class="pair">Screen gaze<select id="look"><option value="">Unseen</option><option>left</option><option>center</option><option>right</option></select></label>
@@ -65,7 +82,10 @@ function packetRows(packet){
       const phase=guide.landing || guide.cameraAnchor==='end' ? 'end' : opening ? 'start' : 'middle';
       const frame=frames.find(f=>f.phase===phase && (phase!=='middle' || (f.guideFrame??f.matchedGuide)===i+1));
       if(!frame || !/^[a-f0-9]{64}$/.test(hash) || !/^[a-f0-9]{64}$/.test(shot.basis))continue;
-      result.push({shotId:shot.id,basis:shot.basis,frame,hash,marks:new Map(),locked:false,
+      const slot=shot.guides?.[i] ? 'guide-'+(i+1) : phase;
+      const check=shot.pictureChecks?.find(c=>c.slot===slot);
+      result.push({shotId:shot.id,basis:shot.basis,frame,hash,slot,moments:check?.momentIds || [],
+        notes:{details:{},hands:[],propSpans:[],departures:[],observation:'',verdict:'inconclusive'},marks:new Map(),locked:false,
         label:shot.id+' · '+phase+(phase==='middle'?' · guide '+(i+1):'')});
     }
   }
@@ -80,6 +100,66 @@ function observations(){
   }
   return Array.from(shots.values());
 }
+const handFields={actor:null,side:['left','right'],holding:null,state:null,form:['flat','solid'],
+  thumb:['near','far','edge'],face:['front','back','edge'],height:['below_waist','waist','chest','face','above_head'],
+  forearmFrom:['left','lower_left','below','lower_right','right','upper_right','above','upper_left']};
+const groups={hands:handFields,propSpans:{id:null,width:null},departures:{actor:null,side:handFields.side,
+  holding:null,edge:['top','bottom','left','right'],cue:null}};
+function controls(parent,record,schema){
+  for(const [key,options] of Object.entries(schema)){
+    const label=document.createElement('label'),field=document.createElement(options?'select':'input');
+    label.textContent=key.replace(/[A-Z]/g,c=>' '+c.toLowerCase());
+    if(options)for(const text of ['',...options])field.add(new Option(text,text));
+    if(key==='width'){field.type='number';field.min='0.0001';field.max='1';field.step='any'}
+    field.value=record[key]??'';
+    field.oninput=()=>{
+      if(!field.value.trim())delete record[key];
+      else record[key]=key==='width'?Number(field.value):field.value.trim();
+    };
+    label.append(field);parent.append(label);
+  }
+}
+function showRead(row,image){
+  el('reading').hidden=!image;
+  if(!image)return;
+  const n=row.notes;
+  el('account').value=n.observation;
+  el('account').disabled=el('evidence').disabled=row.locked;
+  const detail=['match','changed','hidden'];
+  el('details').replaceChildren();
+  controls(el('details'),n.details,{wardrobe:detail,prop:detail,set:detail});
+  el('contacts').replaceChildren();
+  for(const [key,schema] of Object.entries(groups))for(const entry of n[key]){
+    const line=document.createElement('section'),remove=document.createElement('button');
+    controls(line,entry,schema);
+    remove.textContent='Remove';
+    remove.onclick=()=>{n[key].splice(n[key].indexOf(entry),1);showRead(row,image)};
+    line.append(remove);el('contacts').append(line);
+  }
+  el('decision').hidden=!row.locked;
+  el('moment').replaceChildren(new Option('Unassigned',''));
+  if(row.locked)for(const id of row.moments)el('moment').add(new Option(id,id));
+  el('moment').value=n.momentId||'';
+  el('verdict').value=n.verdict;
+}
+function pictureReads(){
+  const reviewer=el('reader').value.trim();
+  if(!reviewer)throw Error('Enter the reviewer name.');
+  return rows.filter(r=>r.locked).map(r=>{
+    const n=r.notes;
+    pictureReadsForLock(r);
+    if(r.moments.length && !n.momentId)throw Error('Choose the observed moment for '+r.label+'.');
+    return {shotId:r.shotId,slot:r.slot,sha256:r.hash,basis:r.basis,reviewer,...n};
+  });
+}
+el('account').oninput=()=>{current.notes.observation=el('account').value};
+el('moment').onchange=()=>{current.notes.momentId=el('moment').value||undefined};
+el('verdict').onchange=()=>{current.notes.verdict=el('verdict').value};
+for(const [control,group] of Object.entries({hand:'hands',span:'propSpans',exit:'departures'}))
+  el(control).onclick=()=>{current.notes[group].push({});showRead(current,true)};
+el('readings').onclick=()=>{
+  try{download(pictureReads(),'pictureReads.json')}catch(e){el('message').textContent=e.message}
+};
 function selectPoint(id){
   const p=current?.marks.get(id);
   el('name').value=id;
@@ -124,6 +204,7 @@ function draw(){
   el('log').replaceChildren();
   el('report').textContent='';
   el('texture').hidden=!row.locked;
+  showRead(row,image);
   el('empty').hidden=!!image;
   canvas.hidden=!image;
   if(!image){
@@ -173,7 +254,7 @@ function show(i){
 el('packet').onchange=async e=>{
   const file=e.target.files[0];
   if(!file)return;
-  if(rows.some(r=>r.locked || r.marks.size) && !confirm('Discard this inspection and open another packet?'))return;
+  if(rows.some(r=>r.locked || r.marks.size || r.notes.observation || r.notes.hands.length) && !confirm('Discard this inspection and open another packet?'))return;
   const request=++revision;
   try{
     const fresh=packetRows(JSON.parse(await file.text()));
@@ -216,7 +297,20 @@ for(const key of [...fields,...flags])el(key).onchange=()=>{
   const p=current?.marks.get(el('name').value.trim());
   if(p)updatePoint(p.x,p.y);
 };
-el('compare').onclick=()=>{current.locked=true;draw()};
+el('compare').onclick=()=>{
+  const n=current.notes;
+  if(n.observation || Object.keys(n.details).length || n.hands.length || n.propSpans.length || n.departures.length){
+    try{pictureReadsForLock(current)}catch(e){el('message').textContent=e.message;return}
+  }
+  current.locked=true;draw();
+};
+function pictureReadsForLock(r){
+  const n=r.notes;
+  if(n.observation.trim().length<12 || Object.keys(n.details).length!==3 ||
+    n.hands.some(h=>!h.actor || !h.side) || n.propSpans.some(p=>!p.id || !(p.width>0 && p.width<=1)) ||
+    n.departures.some(d=>Object.keys(d).length!==5))
+    throw Error('Finish this account and all three comparisons before locking.');
+}
 el('clear').onclick=()=>{current.marks.delete(el('name').value.trim());selectPoint('');draw()};
 el('prev').onclick=()=>show(index-1);
 el('next').onclick=()=>show(index+1);

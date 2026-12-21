@@ -3812,7 +3812,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.equal(jump.pictureReview,'consistent');
     assert.ok(jump.joinChecks.includes('prop_grip_change slip mina forearmFrom left upper_right'));
     assert.ok(jump.joinChecks.includes('prop_turn_unverified slip front back'));
-    assert.notEqual(jump.selection,'reviewed');
+    assert.equal(jump.selection,'blocked');
     delete hall.focusMarks;
     delete a.visual.guideFrames;
     const bare=read(.1,.1,rows=>{for (const r of rows) {
@@ -3820,6 +3820,21 @@ describe('images and the video prompt follow the icon attributes', () => {
       delete r.hands[0].face;
     }});
     assert.ok(bare[0].motionChecks.some(x=>x.startsWith('prop_form_unknown slip ')));
+    const claim=read(.1,.1,rows=>{
+      for (const r of rows.slice(0,1)) {
+        const h=r.hands[0];
+        delete h.face;
+        delete h.thumb;
+        h.form='solid';
+      }
+      rows[1].hands[0].form='flat';
+    });
+    assert.match(claim[0].motionChecks.join(),/prop_form_unknown/);
+    assert.ok(claim[1].pictureChecks[0].findings.includes('picture_form_conflict slip'));
+    assert.ok(read(.1,.1,rows=>rows.splice(0,1))[1].historyChecks.includes('history_unverified '+a.id));
+    hall.cameras[b.id].position=[0,-3.0001,1.5];
+    const moved=read(.1,.1,rows=>{rows.at(-1).hands[0].face='front'});
+    assert.match(moved[1].joinChecks.join(),/prop_grip_change slip mina forearmFrom/);
     assert.ok(read(.1,.1)[1].motionChecks.includes('prop_turn_unverified slip front back'));
   });
   it('keeps thumb contact through an edge and compares a facing prop over a dolly',()=>{
@@ -3902,6 +3917,13 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.ok(marked().includes('measurement_point mina start'));
     mark.samples[0].top=mark.samples[0].left=12;
     assert.ok(!marked().includes('measurement_point mina start'));
+    observations[0].frames[0].points[0].focus='sharp';
+    assert.ok(marked().includes('measurement_no_detail mina start'));
+    const noExport=checkComposition({path:dir,shotId:a.id,observations,pictureReads:[{
+      shotId:a.id,basis:orig.basis,sha256:orig.image.sha256,slot:orig.pictureChecks[0].slot,
+      reviewer:'Host',observation:'The surface looks sharp.',verdict:'consistent'}]}).shots[0];
+    assert.ok(noExport.findings.includes('measurement_no_detail mina start'));
+    assert.notEqual(noExport.selection,'reviewed');
     mark.samples[0].rms=20;
     assert.ok(measure().findings.includes('measurement_contrast mina start'));
     mark.width=65;
@@ -4220,7 +4242,10 @@ describe('tool surface', () => {
       assert.match(tool.description, /Do NOT/);
       assert.match(tool.description, /Returns:/);
     }
-    assert.deepEqual(TOOLS.find((t) => t.name === 'shot_icons').inputSchema.properties.shots.items.properties.backgroundView.enum, ['front', 'back']);
+    const icons=TOOLS.find(t=>t.name==='shot_icons').inputSchema.properties.shots.items.properties;
+    assert.deepEqual(icons.backgroundView.enum,['front','back']);
+    assert.ok(icons.lineCrossing.anyOf[0].properties.bridgeShot && icons.lineNeutral);
+    assert.ok(icons.focus.properties.fromId && icons.focus.properties.toId);
     // The needs the tool advertises are the ones the skill module picks by.
     assert.deepEqual(TOOLS.find((t) => t.name === 'story_cliche').inputSchema.properties.uses.items.properties.need.enum,
       Object.keys(createRequire(import.meta.url)('../../skills/storyboard/references/cliches.js').NEEDS));

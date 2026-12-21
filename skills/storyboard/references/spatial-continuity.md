@@ -78,6 +78,12 @@ endpoint. Match a turn or a stop along the way to its own guide. If two heads tr
 in the measured preview, inspect their projections in that camera before rewriting gaze
 directions. A reverse camera changes the expected order too.
 
+For a seated lean on an offline board, keep the seat and add a change such as
+`{"actor":"guest","phase":"end","kind":"pose","headOffsetM":[0.18,0,-0.1],"reason":"Rest on the next shoulder."}`.
+Use the absolute displacement from the upright eyes in world metres. Key a return
+with `[0,0,0]`. Check the head and the stationary seat against different features.
+A pose cannot move the feet. A Blender read still needs its measured pose keys.
+
 A deep bow can move the head past the seat. Use measured pose keys for the bend
 and keep the floor coordinates fixed unless the actor steps. A `poseOffsetM` on
 the projected point estimates how far a lowered head moved from its upright mark.
@@ -126,7 +132,11 @@ the cut. A hole must appear after contact, and an object must leave one hand bef
 For an offline board without a Blender preview, add `cameras` to the place. One entry
 `"s0001":{"position":[0,-4,1.5],"target":[0,0,1.5],"lensMm":36}` describes a locked
 camera. Use width and height for a custom gate, and `rollDeg` for rotation. The Blender
-renderer fixes its horizontal sensor at 36 mm even in portrait orientation. At vertical
+renderer fixes its horizontal sensor at 36 mm even in portrait orientation.
+At 9:16 this gives a virtual 36 × 64 mm gate. To reproduce the field on a rotated
+full-frame sensor with a 36 mm long edge, multiply the virtual focal length by
+36/64. A 50 mm preview corresponds to about 28 mm for that vertical angle.
+Recompute depth for the real aperture and sensor. At vertical
 incidence supply the planned roll to resolve the viewing side. Camera moves need measured
 sampled poses. A plan cannot substitute for the Blender preview on a production route.
 `spatial_unmapped` means recover the shot's place and camera before judging a group.
@@ -272,6 +282,13 @@ requires the action and ending samples. Never fill those from a single held imag
 
 ## Check a focus change and an eyeline
 
+For a rack, supply `focus.fromId` and `focus.toId` on `shot_icons` alongside
+the descriptive `from`, `to` and `on`. Map those IDs to the sharp marks under
+`focusMarks[shotId].start` and `.end`. Keep both planes measurable at both ends.
+Give a held intermediate plane its own distance and IDs at the guide. Check
+`metrics.rackSoft` and whether the intended subject actually comes into focus
+in each original. A cue word alone cannot prove a pull.
+
 Keep `shot.depth.focus` readable. Give the corresponding stable `shot.depth.focusId`
 for a shallow setup. Where a prop must also be sharp, register its measured world
 position. For a rack, put both settings under the same shot in the place map.
@@ -401,6 +418,12 @@ percent of a frame between observed positions. Check the lens and crop against t
 original before blaming an actor. A camera directly on the dialogue line keeps the
 previous bank. A neutral bridge must show that same pair on the line. Give
 `lineCrossing.bridgeShot` the ID of the measured neutral shot in this scene.
+A one-based board number is also accepted. Prefer the ID across reorders.
+Use `shot_icons` for `lineNeutral` and `lineCrossing`. State the previous and
+next `space.line` exactly for an intentional break. Compare the measured pair
+before accepting a change. A prop insert alone cannot reset the line.
+For a solid object set `form:solid` in the planned hand and the independent
+read. A solid claim from the read alone cannot waive a missing paper plane.
 For a camera or subject crossing, show the change of side within the shot.
 
 At each guide including the middle, compare full, face-on prop spans at the same

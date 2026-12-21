@@ -30,7 +30,7 @@ import { characterFieldsProperty } from './character-manage.js';
 import { CHANNEL_SLUG_RE } from './config.js';
 import { landingSchema, momentsSchema, boundaryBeforeSchema } from './shot-composition.js';
 import { actionGuidesSchema } from './msr-opening.js';
-import { compositionCheckSchema, coverageSchema, storyboardApplySchema, spatialContinuitySchema, sequencePatch, storySequenceSchema, storyMusicSchema, guideFramesSchema, openingSoundSchema, pictureBeatsSchema, titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, audienceEndForSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, sceneSchema, scenePatchSchema, sceneExitSchema, partEntrySchema, audienceEffectsSchema, sfxEntriesSchema, techniqueContract, cameraContract, motionThemeContract, motionGraphicTypes, stillCameraEffectList, shotViewContract, contract as storyboardContract } from './storyboard.js';
+import { compositionCheckSchema, lineCrossingSchema, coverageSchema, storyboardApplySchema, spatialContinuitySchema, sequencePatch, storySequenceSchema, storyMusicSchema, guideFramesSchema, openingSoundSchema, pictureBeatsSchema, titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, audienceEndForSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, sceneSchema, scenePatchSchema, sceneExitSchema, partEntrySchema, audienceEffectsSchema, sfxEntriesSchema, techniqueContract, cameraContract, motionThemeContract, motionGraphicTypes, stillCameraEffectList, shotViewContract, contract as storyboardContract } from './storyboard.js';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { MUSIC_GENERATION_MODES, MUSIC_SCALES } from './music-client.js';
 import { storyCatharsisSchema, storyEmotionSchema, storyIntensitySchema } from './story-devices.js';
@@ -995,6 +995,8 @@ const storyboardShotInput = {
         angle: { type: 'string', description: 'Camera angle. Recommended vocabulary is in the directing skill.' },
         infoType: { type: 'string', description: 'Information carried by the shot; must agree with its purpose. Recommended vocabulary is in the directing skill.' },
         landing:zodToJsonSchema(landingSchema,{$refStrategy:'none'}),
+        lineNeutral:{const:true,description:'A measured view on the axis.'},
+        lineCrossing:zodToJsonSchema(lineCrossingSchema,{$refStrategy:'none'}),
         coverage:zodToJsonSchema(coverageSchema,{$refStrategy:'none'}),
         info: { type: 'string', description: 'What the viewer learns from this shot and who notices it first.' },
         feel: { type: 'string', description: 'What the viewer expects and how a visible cue changes that feeling. Set before choosing framing and movement.' },
@@ -5156,6 +5158,9 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
           info: {...storyboardShotInput.properties.shot.properties.info,type:['string','null']},
           why: {type:['string','null'],description:'Why this crop shows the cue better than another size.'},
           landing:zodToJsonSchema(landingSchema.nullable(),{$refStrategy:'none'}),
+          lineNeutral:{enum:[true,null],description:'A measured view on the axis. Clear with null.'},
+          lineCrossing:{anyOf:[storyboardShotInput.properties.shot.properties.lineCrossing,{type:'null'}],
+            description:'Name both sides and explain the change. For neutral use the bridge ID or board number.'},
           arrangement:{type:['string','null'],enum:['single','two','three','group',null]},
           cutRole:{type:['string','null'],enum:['insert','reaction','cutaway',null]},
           soundPerspective:{type:['string','null'],enum:['near','full',null],description:'Shot listening perspective, independent of optical depth. Null restores the scene default.'},
@@ -5178,6 +5183,8 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
           } },
           focus: { type: ['object', 'null'], additionalProperties: false, required: ['id', 'reason'], description: 'Focus technique (camera.rack-focus); null removes it', properties: {
             id: { type: 'string', description: 'camera.rack-focus' }, reason: { type: 'string', description: 'Which subject hands focus to which, and why' },
+            fromId:{type:'string',minLength:1,description:'Stable ID in the opening focus marks.'},
+            toId:{type:'string',minLength:1,description:'Stable ID in the receiving focus marks.'},
             on: {type:'string',description:'Action, sound or line that cues the focus change, in English'},
             from: { type: 'string', description: 'The subject sharp first, in English (the start image stages it in focus)' },
             to: { type: 'string', description: 'The subject sharp last, in English' },

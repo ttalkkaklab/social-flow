@@ -28,7 +28,20 @@ happened between those frames. The reader measures edge contrast in a 41 × 41
 pixel square at each interior mark. Compare the same texture, exposure and scale
 between retakes. Save measurements separately with the pixel dimensions, patch
 coordinates and source hashes. A flat wall or an area of grain cannot establish
-the focal plane. Keep `pictureReads` for the separate action review.
+the focal plane. For a picture read, enter the account, wardrobe, prop and set
+comparisons before locking. Add each visible hand, width or departure. After
+locking, match the moment, enter the reviewer and verdict and choose **Save
+picture reads**. Pass the export as `pictureReads` with the other two arrays.
+A lock without an account supports positions only. Reopen the originals for a
+new blind read if you locked before writing the account.
+
+Pass earlier reads from the same place even when requesting one shot. The scope
+filter changes the returned shots. It does not supply their history. Resolve
+`history_unverified` on the named earlier shot first. A repeated mark with no
+detail in its native patch cannot confirm sharp focus. Inspect a textured edge
+on the same plane. The server measures visible marks even without an export.
+A blank patch on a sharp subject raises `measurement_no_detail`. Compare the
+originals for anatomy, a sleeve changing sides and an occluded grip.
 
 Pass the saved array from `measurements.json` as `measurements` to `composition_check`.
 For a bound, non-interlaced 8-bit RGB or RGBA PNG up to 24 megapixels the tool

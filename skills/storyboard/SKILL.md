@@ -78,6 +78,16 @@ An intentional mystery can stay open until the scene that uses its answer.
 
 ## The viewer follows only what a frame shows or a voice says
 
+Set the first speaking pair and each new listener on the room map. On a turn
+over an insert, show who receives the next line before cutting away. Name the
+bridge by stable ID when the camera changes banks. Use a measured neutral view
+or show the crossing. Keep an intentional disorientation explicit in both
+space lines. For a rack, bind the opening and receiving IDs to the moment and
+focus marks. Follow [the camera and grip checks](references/spatial-continuity.md).
+Before handing stills to video, keep the current whole-location picture review
+with the board. Return blocked and unverified frames for inspection. The
+read-only check cannot enforce that handoff in a separate video request.
+
 Before writing shot prompts, compare the outgoing and incoming actions in `storyboard_read(level:"direction").sceneExits`. Direct their picture and sound using the [scene exit guide](references/scenes-schema.md#scene-exits-and-cuts-within-a-take).
 
 Card fields are for the author. `scene.time`, `event`, `turn`, `STORY.*` and the

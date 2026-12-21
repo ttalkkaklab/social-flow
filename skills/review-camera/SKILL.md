@@ -8,6 +8,13 @@ allowed-tools: ["mcp__social-flow__scene_camera_review", "mcp__plugin_social-flo
 
 # Review Camera
 
+For final picture selection read the full location history with
+[composition review](../review-composition/SKILL.md). A conflict blocks the
+shot. Keep `selection:unverified` out of the approved set too. Recover earlier
+reads, missing native detail or hidden contact before requesting a retake.
+Camera planning may continue before images exist. Inspect the earliest failing
+frame and repeat the incoming and outgoing joins after each repair.
+
 Check the lens height against the actors’ eyes as well as the tilt. Compare the
 scene policy with the individual moves. On a dolly [check the focus distances at
 each camera pose](../storyboard/references/spatial-continuity.md#a-change-between-keys).

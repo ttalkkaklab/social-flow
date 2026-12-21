@@ -107760,8 +107760,8 @@ var require_structure_contract = __commonJS({
               if (!text6(crossing.reason))
                 bad("shot " + x2.no, "shot.lineCrossing.reason says what makes the new side legible");
               if (crossing.method === "neutral") {
-                const bridge = xs.find((y) => y.no === crossing.bridgeShot);
-                if (!Number.isInteger(crossing.bridgeShot) || !bridge || bridge.no >= x2.no || bridge.no <= previousNo || !(bridge.s.shot && bridge.s.shot.lineNeutral === true))
+                const bridge = xs.find((y) => typeof crossing.bridgeShot === "string" ? y.s.id === crossing.bridgeShot : y.no === crossing.bridgeShot);
+                if (!bridge || bridge.no >= x2.no || bridge.no <= previousNo || !(bridge.s.shot && bridge.s.shot.lineNeutral === true))
                   bad("shot " + x2.no, `a neutral crossing names a bridgeShot between the last shot on the old side (${previousNo}) and this shot, with shot.lineNeutral true`);
               } else if (crossing.bridgeShot !== void 0) {
                 bad("shot " + x2.no, "bridgeShot belongs only to a neutral crossing");
@@ -145172,8 +145172,8 @@ function cameraReviewPacket(episode, board, sceneNo, confineRoot) {
   const { boardDirection } = load10("../../skills/_shared/episode-authoring/storyboard.js");
   const contract3 = load10("../../skills/storyboard/references/structure-contract.js");
   const geography = load10("../../skills/storyboard/references/shot-geography.js");
-  const turns = geography.turns(board.SCENES ?? []);
   const spatial = load10("../../skills/storyboard/references/spatial-continuity.js").sceneState(board);
+  const turns = geography.turns(board.SCENES ?? [], spatial);
   const related = cards.map((card) => turns[board.SCENES.indexOf(card)]);
   const spatialEvidence = cards.map((c) => spatial.get(c.id)).filter(Boolean);
   const edits = contract3.sceneEditReview(board, void 0, placedJoinAudio(board, join17(episode, "storyboard")));
@@ -145243,6 +145243,8 @@ function cameraReviewPacket(episode, board, sceneNo, confineRoot) {
         directionProblems.push("camera_lens_mismatch: " + id7 + " set uses " + lens + " mm, shot asks for " + optics.lensMm + " mm.");
       const rack = card.shot?.techniques?.find((t2) => t2.id === "camera.rack-focus");
       if (rack) {
+        if (!spatial.get(id7)?.frames?.length)
+          directionProblems.push("camera_focus_map: " + id7 + " supply the camera and both measured focus planes before a rack.");
         const states = card.moments ?? [];
         const mentions = (state3, phrase) => !!phrase?.trim() && state3?.toLowerCase().includes(phrase.trim().toLowerCase());
         const cue = states.findIndex((m2) => mentions(m2.visible, rack.on));
@@ -165756,6 +165758,8 @@ function shotDirection() {
 var techniqueSelectionSchema = external_exports.array(external_exports.object({
   id: nonEmptyTechniqueId(),
   reason: external_exports.string().trim().min(1).optional().describe("Why this technique serves this shot\u2019s information or action; camera.static may go without one"),
+  fromId: external_exports.string().trim().min(1).optional(),
+  toId: external_exports.string().trim().min(1).optional(),
   from: external_exports.string().trim().min(1).optional().describe("Rack focus: the subject sharp first, in English"),
   to: external_exports.string().trim().min(1).optional().describe("Rack focus: the subject sharp last, in English"),
   on: external_exports.string().trim().min(1).optional().describe("Action, line or sound that cues a focus change or beat accent, in English")
@@ -166049,8 +166053,11 @@ var lineCrossingSchema = external_exports.object({
   from: nonEmpty2.describe("The previous space.line value"),
   to: nonEmpty2.describe("The new space.line value"),
   reason: nonEmpty2.describe("What the viewer sees that makes the new side legible"),
-  bridgeShot: external_exports.number().int().positive().optional().describe('Earlier neutral shot number; required only for method "neutral"')
-}).strict();
+  bridgeShot: external_exports.union([nonEmpty2, external_exports.number().int().positive()]).optional().describe("Stable neutral shot ID or its one-based board number, only for a neutral crossing")
+}).strict().refine(
+  (c) => c.from !== c.to && c.method === "neutral" === (c.bridgeShot !== void 0),
+  "Name different sides and supply a bridge only for a neutral crossing."
+);
 var compositionSchema = external_exports.record(external_exports.unknown());
 var eyelineSchema = external_exports.object({ matchShot: external_exports.number().int().positive().optional() }).passthrough();
 var depthSchema = external_exports.record(external_exports.unknown());
@@ -166167,7 +166174,7 @@ var shotSchema = external_exports.object({
     depth: depthSchema.optional(),
     coverage: coverageSchema.optional(),
     lineNeutral: external_exports.literal(true).optional(),
-    lineCrossing: external_exports.record(external_exports.unknown()).optional(),
+    lineCrossing: lineCrossingSchema.optional(),
     motionGraphic: external_exports.object({
       version: external_exports.literal(1),
       type: external_exports.string().refine((value2) => motionGraphicTypes().includes(value2), "unknown motion graphic type"),
@@ -166906,8 +166913,9 @@ var spatialContinuitySchema = external_exports.object({
     changes: external_exports.record(external_exports.array(personMarkSchema.partial().extend({
       actor: nonEmpty2,
       phase: external_exports.enum(["start", "middle", "end"]),
-      kind: external_exports.enum(["enter", "exit", "move", "look"]),
+      kind: external_exports.enum(["enter", "exit", "move", "look", "pose"]),
       reason: nonEmpty2,
+      headOffsetM: xyz.optional().describe("Pose only. Absolute eye displacement from the upright mark in world metres. Keep feet and seat fixed."),
       guideFrame: external_exports.number().int().positive().optional()
     }))).optional(),
     cameras: external_exports.record(external_exports.union([cameraMarkSchema, external_exports.array(cameraMarkSchema).min(3)])).optional(),
@@ -169618,6 +169626,8 @@ var shotIconsSchema = external_exports.object({
     ...viewerIntent,
     arrangement: arrangementSchema.nullable().optional(),
     cutRole: cutRoleSchema.nullable().optional(),
+    lineNeutral: external_exports.literal(true).nullable().optional(),
+    lineCrossing: lineCrossingSchema.nullable().optional(),
     angle: tuple(V.ANGLES.filter((angle) => angle !== "over")).optional().describe("Camera angle. An over-the-shoulder viewpoint belongs in view.mode."),
     optics: external_exports.object({ lensMm: external_exports.number().positive().optional(), fStop: external_exports.number().positive().optional(), focusDistanceM: external_exports.number().positive().optional() }).strict().nullable().optional().describe("Measured or intended shot optics, only when specified"),
     soundPerspective: perspectiveSchema.nullable().optional(),
@@ -169636,7 +169646,7 @@ var shotIconsSchema = external_exports.object({
       scale: external_exports.number().min(0.9).max(1.1).optional(),
       speed: external_exports.enum(["very slow", "slow", "steady", "fast", "very fast"]).optional()
     }).strict().refine((v) => v.id === "camera.static" || !!v.reason, "a camera move carries its reason; only camera.static may go without one").nullable().optional().describe(`A camera technique with a movement; on a still_camera cut, the still effect (push, pan, focus-in, hold \u2026). On a shot-video board this is the shot's camera work and every generated shot states one: a move gives on (its cue), target, path and end, with speed slow, steady or fast; amplitude "micro" is a barely noticed move with on and target, and a micro dolly adds scale; {id:"camera.static", reason} holds the frame. null is refused there.`),
-    focus: choice.extend({ from: nonEmpty2.optional(), to: nonEmpty2.optional(), on: nonEmpty2.optional() }).strict().nullable().optional().describe("A camera technique with a focus field (camera.rack-focus) and the subjects it hands focus between. Set on for the action, line or sound that cues the shift. null removes it"),
+    focus: choice.extend({ fromId: nonEmpty2.optional(), toId: nonEmpty2.optional(), from: nonEmpty2.optional(), to: nonEmpty2.optional(), on: nonEmpty2.optional() }).strict().nullable().optional().describe("A camera technique with a focus field (camera.rack-focus) and the subjects it hands focus between. Set on for the action, line or sound that cues the shift. null removes it"),
     accents: external_exports.array(choice.extend({ on: nonEmpty2.optional() }).strict()).optional().describe("Beat accents laid over the move (camera.speed-ramp, camera.impact-shake), each with the moment it fires on in English; [] removes them"),
     depth: depthSchema.optional(),
     frames: external_exports.object({ mode: external_exports.enum(["first", "first_last", "reference"]), reason: nonEmpty2.optional(), endState: nonEmpty2.optional() }).strict().optional().describe("Frame plan: reference is MSR (subject images + start image)"),
@@ -169668,7 +169678,7 @@ function writeShotIcons(args) {
   const shots = sceneRenderShots({ ...win, STRUCTURE: structure }).slice();
   const notes = [], unreasoned = [];
   const vertical = !/16x9/.test(String(win.FORMAT ?? ""));
-  for (const { id: id7, render, motionGraphic, size: size2, arrangement, cutRole, feel, info, why, landing, angle, view, backgroundView, backgroundPlate, optics, move: requestedMove, focus, accents, depth, soundPerspective, frames: frames2, next } of args.shots) {
+  for (const { id: id7, render, motionGraphic, size: size2, arrangement, cutRole, feel, info, why, landing, angle, lineNeutral, lineCrossing, view, backgroundView, backgroundPlate, optics, move: requestedMove, focus, accents, depth, soundPerspective, frames: frames2, next } of args.shots) {
     const index2 = shotIndex(shots, id7, "shot_icons");
     if (render && (shots[index2].scene === void 0 || !renderRouting().isDirectedCard(shots[index2])))
       shots[index2] = renderRouting().withSceneRender(shots[index2], render);
@@ -169678,6 +169688,8 @@ function writeShotIcons(args) {
       plan2.size,
       plan2.arrangement,
       plan2.angle,
+      plan2.lineNeutral,
+      plan2.lineCrossing,
       plan2.depth,
       plan2.space,
       plan2.composition,
@@ -169724,6 +169736,10 @@ function writeShotIcons(args) {
       visual.camera = { ...camera, ...optics };
     }
     if (angle) plan2.angle = angle;
+    if (lineNeutral === null) delete plan2.lineNeutral;
+    else if (lineNeutral) plan2.lineNeutral = lineNeutral;
+    if (lineCrossing === null) delete plan2.lineCrossing;
+    else if (lineCrossing) plan2.lineCrossing = lineCrossing;
     if (backgroundPlate !== void 0) {
       const camera = { ...visual.camera };
       if (backgroundPlate === null) delete camera.backgroundPlate;
@@ -186394,6 +186410,8 @@ var storyboardShotInput = {
         angle: { type: "string", description: "Camera angle. Recommended vocabulary is in the directing skill." },
         infoType: { type: "string", description: "Information carried by the shot; must agree with its purpose. Recommended vocabulary is in the directing skill." },
         landing: zodToJsonSchema(landingSchema, { $refStrategy: "none" }),
+        lineNeutral: { const: true, description: "A measured view on the axis." },
+        lineCrossing: zodToJsonSchema(lineCrossingSchema, { $refStrategy: "none" }),
         coverage: zodToJsonSchema(coverageSchema, { $refStrategy: "none" }),
         info: { type: "string", description: "What the viewer learns from this shot and who notices it first." },
         feel: { type: "string", description: "What the viewer expects and how a visible cue changes that feeling. Set before choosing framing and movement." },
@@ -190684,6 +190702,11 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
           info: { ...storyboardShotInput.properties.shot.properties.info, type: ["string", "null"] },
           why: { type: ["string", "null"], description: "Why this crop shows the cue better than another size." },
           landing: zodToJsonSchema(landingSchema.nullable(), { $refStrategy: "none" }),
+          lineNeutral: { enum: [true, null], description: "A measured view on the axis. Clear with null." },
+          lineCrossing: {
+            anyOf: [storyboardShotInput.properties.shot.properties.lineCrossing, { type: "null" }],
+            description: "Name both sides and explain the change. For neutral use the bridge ID or board number."
+          },
           arrangement: { type: ["string", "null"], enum: ["single", "two", "three", "group", null] },
           cutRole: { type: ["string", "null"], enum: ["insert", "reaction", "cutaway", null] },
           soundPerspective: { type: ["string", "null"], enum: ["near", "full", null], description: "Shot listening perspective, independent of optical depth. Null restores the scene default." },
@@ -190707,6 +190730,8 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
           focus: { type: ["object", "null"], additionalProperties: false, required: ["id", "reason"], description: "Focus technique (camera.rack-focus); null removes it", properties: {
             id: { type: "string", description: "camera.rack-focus" },
             reason: { type: "string", description: "Which subject hands focus to which, and why" },
+            fromId: { type: "string", minLength: 1, description: "Stable ID in the opening focus marks." },
+            toId: { type: "string", minLength: 1, description: "Stable ID in the receiving focus marks." },
             on: { type: "string", description: "Action, sound or line that cues the focus change, in English" },
             from: { type: "string", description: "The subject sharp first, in English (the start image stages it in focus)" },
             to: { type: "string", description: "The subject sharp last, in English" }
