@@ -12,6 +12,7 @@ import {execFileSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {pcmToWav} from '../dist/media-utils.js';
 import {flowSession} from '../dist/flow-session.js';
 import {cameraReviewPacket,recordSceneCameraReview} from '../dist/scene-camera-review.js';
 import {routingHash} from '../dist/routing-files.js';
@@ -75,6 +76,12 @@ async function fixture(t,scoped=false) {
     assert.equal(profile,'Test');
     calls.push(job.action);
     switch(job.action) {
+      case 'voice': {
+        if(options.lost)throw new Error('interrupted');
+        const {sample,metadata}=options.preview;
+        fs.writeFileSync(job.file,sample);
+        return {...metadata,characterId:job.characterId};
+      }
       case 'balance':return {credits:31};
       case 'character':return {...(job.expected??{id:randomUUID(),key:randomUUID()}),
         ...(job.body?{bodyKey:options.changed?randomUUID():job.expected?.bodyKey??randomUUID()}:{})};
@@ -387,10 +394,10 @@ test('an approved batch resumes a pending ID and rejects duplicate entries and s
   assert.equal(calls.filter(a=>a==='download').length,1);
 });
 
-test('native voice direction keeps the pinned source local and ties speech review to its revision',async t=>{
+test('Flow requires an episode voice for native speech and keeps the original reference across mirror changes',async t=>{
   const {episode,dir,call,board,shot,write,options,resultId}=await fixture(t);
   const tts={language:'en',engine:'elevenlabs',model:'eleven_v4'};
-  const sample=Buffer.from('RIFF0000WAVEdata');
+  const sample=pcmToWav(Buffer.alloc(48000,20),24000,1);
   const folder=join(episode,'../../assets/characters/mina');
   fs.mkdirSync(folder,{recursive:true});
   fs.writeFileSync(join(folder,'identity.md'),'# Mina');
@@ -404,7 +411,7 @@ test('native voice direction keeps the pinned source local and ties speech revie
   shot.videoDirection.prompt='Mina private inner voice, lips still in the voice of {mina.voice}: "Wait." The sign reads "EXIT".';
   write();
   const direction={speaker:'mina',sampleSha256,direction:'Quiet low register.'};
-  const settings={...scope,voiceDirections:[direction]};
+  const settings={...scope,mode:'ingredients',voiceDirections:[direction]};
   // A recurring character still needs a registered portrait when heard off camera.
   person.voiceOnly=false;
   write();
@@ -419,6 +426,32 @@ test('native voice direction keeps the pinned source local and ties speech revie
   person.voiceOnly=true;
   board.SB_DOC.characters={mina:person};
   write();
+  assert.ok((await call('diff',settings)).blockers.includes('voice_sync_required:mina'));
+  const sheets=await call('sheets');
+  assert.deepEqual(sheets.pendingVoices,['mina']);
+  const {currentSceneVoice}=await import('../dist/video-voice.js');
+  assert.throws(()=>currentSceneVoice(board,dir,shot,'mina',[]),/flow_voice_sync_required:mina/);
+  const legacy={SB_DOC:{characters:[{...person,id:'Mina_1'}]}};
+  assert.throws(()=>currentSceneVoice(legacy,dir,shot,'Mina_1',[]),/flow_voice_sync_required:Mina_1/);
+  const voiceName='Mina',flowAudioId=randomUUID();
+  const metadata={voiceName,flowAudioId,audioSha256:sampleSha256,sampleText:'Good morning.',direction:'Gentle.'};
+  const input={spaceId,owner:'mina',revision:sheets.voiceStatus[0].revision,
+    voice:{operation:'sync',voiceName,flowAudioId,audioSha256:sampleSha256,language:'en',rights:true}};
+  options.preview={sample,metadata:{...metadata,flowAudioId:randomUUID()}};
+  await assert.rejects(call('voice',input),/preview_changed/);
+  assert.equal(fs.existsSync(join(dir,'flow-voices.json')),false);
+  options.preview={sample,metadata};
+  const saved=await call('voice',input);
+  assert.equal(saved.status,'pinned');
+  assert.equal(currentSceneVoice(board,dir,shot,'mina',[]).path,saved.audioPath);
+  assert.deepEqual((await call('sheets')).pendingVoices,[]);
+  assert.ok(fs.readFileSync(join(dir,'review-files.js'),'utf8').includes('flow-'+sampleSha256+'/sample.wav'));
+  await assert.rejects(call('voice',input),/revision_changed/);
+  assert.ok((await call('diff',scope)).blockers.includes('voice_ingredients_required'));
+  const synced=await call('diff',{...scope,mode:'ingredients'});
+  assert.deepEqual(synced.blockers,[]);
+  assert.deepEqual(synced.voiceLinks.map(v=>[v.id,v.standalone]),[[flowAudioId,true]]);
+  assert.match(synced.prompt,/Mina \(voice of mina\)/);
   assert.deepEqual((await call('diff',settings)).blockers,[]);
   board.SB_DOC.characters=[person];
   write();
@@ -438,12 +471,15 @@ test('native voice direction keeps the pinned source local and ties speech revie
   assert.match(plan.prompt,/wordless facial reactions without mouthing dialogue/);
   assert.doesNotMatch(plan.prompt,/Only an on-screen speaker moves their lips/);
   assert.doesNotMatch(plan.prompt,/voice\.wav|\{mina.voice\}/);
-  assert.equal(plan.voices[0].localOnly,true);
+  assert.equal(plan.voices[0].localOnly,false);
   assert.equal(plan.items.length,1);
-  const entry={...settings,requestId,manifest:plan.manifest,maxCredits:12};
+  const entry={...scope,mode:'ingredients',compositionGuide:true,requestId,manifest:(await call('diff',{...scope,mode:'ingredients'})).manifest,maxCredits:12};
   options.submitted={state:'candidate',id:resultId,promptMatches:true};
   const response=await call('batch',{spaceId,entries:[entry],maxTotalCredits:12,rights:true,confirmDirect:true,confirmCharge:true});
   const output=response.completed[0].output;
+  const job=JSON.parse(fs.readFileSync(join(episode,'../../.work/google-flow/session.json'))).jobs[requestId];
+  assert.deepEqual(job.speakers,['mina']);
+  assert.equal(job.source.voiceDirections,undefined);
   const read=()=>readVideoProduction(episode).candidates[0];
   assert.equal(read().nativeSceneDialogue[0].text,'Wait.');
   assert.equal(read().nativeSceneDialogue[0].lineId,undefined);
@@ -457,6 +493,8 @@ test('native voice direction keeps the pinned source local and ties speech revie
   assert.equal(read().nativeSceneDialogue,undefined);
   fs.writeFileSync(file,original);
   fs.writeFileSync(join(folder,'voice.wav'),'changed');
+  assert.equal(read().nativeSceneDialogue[0].text,'Wait.');
+  fs.writeFileSync(saved.audioPath,'changed');
   assert.equal(read().nativeSceneDialogue,undefined);
   assert.ok((await call('diff',settings)).blockers.length);
 });
@@ -1169,4 +1207,121 @@ test('Flow enforces ready camera review on new shot sync, draft, generate and ba
   const noVid=await call('diff',scope);
   assert.ok(noVid.blockers.includes('no_video'));
   await assert.rejects(call('sync',{...scope,spaceId,rights:true,manifest:noVid.manifest,images:noVid.items.map(i=>i.sha256)}),/no_video/);
+});
+
+test('a lost Flow preview is not recreated and never replaces a sheet',async t=>{
+  const {episode,dir,call,board,write,options,calls}=await fixture(t);
+  const folder=join(episode,'../../assets/characters/narrator');
+  fs.mkdirSync(folder,{recursive:true});
+  fs.writeFileSync(join(folder,'identity.md'),'# Speaker');
+  const cast={characters:[{id:'narrator',voiceOnly:true}]};
+  fs.writeFileSync(join(dir,'cast.json'),JSON.stringify(cast));
+  board.SB_DOC=cast;
+  write();
+  const voice={operation:'create',preset:'Kore',voiceName:'Nora',direction:'Soft and friendly',
+    sampleText:'What a morning!',language:'en',confirmCreate:true,rights:true,requestId:'voice-one'};
+  const input={spaceId,owner:'narrator',revision:(await call('sheets')).voiceStatus[0].revision,voice};
+  options.lost=true;
+  await assert.rejects(call('voice',input),/interrupted/);
+  await assert.rejects(call('voice',input),/request_used/);
+  assert.equal(calls.filter(action=>action==='voice').length,1);
+  assert.equal(fs.existsSync(join(folder,'voice.wav')),false);
+  assert.equal(fs.existsSync(join(dir,'flow-voices.json')),false);
+});
+
+test('a visible speaker uses the active character and refuses stale bindings and corrupt previews',async t=>{
+  const {episode,dir,call,shot,board,write,options}=await fixture(t);
+  const owner='mina',folder=join(episode,'../../assets/characters',owner);
+  fs.mkdirSync(folder,{recursive:true});
+  fs.writeFileSync(join(folder,'identity.md'),'# Mina');
+  fs.copyFileSync(join(dir,'boat.png'),join(folder,'face.png'));
+  fs.writeFileSync(join(folder,'panels.json'),JSON.stringify({panels:{face:{file:'face.png'}}}));
+  fs.writeFileSync(join(dir,'cast.json'),JSON.stringify({characters:[{id:owner}]}));
+  board.SB_DOC={characters:[{id:owner}]};
+  shot.visual.character=[owner];
+  shot.narration=[{speaker:owner,delivery:'on_screen',tts:'Hello.'}];
+  shot.videoDirection.prompt='Mina speaks with {mina.voice}: "Hello."';
+  write();
+  const sheets=await call('sheets'),face=sheets.requiredCharacters[0].face;
+  await call('sync',{spaceId,sheets:true,manifest:sheets.manifest,images:[face],rights:true});
+  const actor=await call('character',{spaceId,manifest:sheets.manifest,rights:true,owner,face,name:'Mina'});
+  const sample=pcmToWav(Buffer.alloc(288000,15),24000,1);
+  const metadata={voiceName:'Mina B',flowAudioId:randomUUID(),audioSha256:createHash('sha256').update(sample).digest('hex'),
+    sampleText:'Hello.',direction:'Clear.'};
+  const row=async()=>(await call('sheets')).voiceStatus[0];
+  const {voiceName,flowAudioId,audioSha256}=metadata;
+  const voice={operation:'attach',voiceName,flowAudioId,audioSha256,language:'en',rights:true,confirmAttach:true};
+  const sync=async()=>call('voice',{spaceId,owner,revision:(await row()).revision,voice});
+  options.preview={metadata,sample:sample.subarray(0,500)};
+  await assert.rejects(sync(),/sample_changed/);
+  options.preview={metadata,sample};
+  assert.equal((await sync()).characterId,actor.id);
+  const settings={...scope,mode:'ingredients'};
+  const diff=await call('diff',settings);
+  assert.deepEqual(diff.blockers,[]);
+  assert.deepEqual(diff.voiceLinks,[{owner,id:flowAudioId,sha256:audioSha256,name:voiceName,characterId:actor.id,standalone:false}]);
+  const path=join(dir,'flow-voices.json'),pins=JSON.parse(fs.readFileSync(path));
+  for(const [key,field,status] of [['characterId',randomUUID(),'variant_changed'],['project',randomUUID(),'stale'],['account','b'.repeat(64),'stale']]){
+    fs.writeFileSync(path,JSON.stringify({mina:{...pins.mina,[key]:field}}));
+    assert.equal((await row()).status,status);
+    assert.ok((await call('diff',settings)).blockers.length);
+  }
+});
+
+test('structured Flow sends the projected motion and its required outcome once to the editor',async t=>{
+  const {board,shot,write,dir,call}=await fixture(t);
+  const {resolveAction,actionReceipts,actionResidual}=await import('../dist/action-spec.js');
+  const {bindScenePrompt,boardCameraDirections}=await import('../dist/storyboard.js');
+  const {shotAssignment}=await import('../dist/shot-composition.js');
+  const scene=board.STRUCTURE.scenes[0];
+  scene.videoDirection.stagedAction=true;
+  shot.shot.size='fs';
+  shot.shot.info="See the closing distance between the hull and rock.";
+  scene.pictureBeats=shot.moments.map((m,i)=>{
+    m.beatKey='beat'+i;
+    if(i)m.pictureNeed='required';
+    return {key:m.beatKey,opening:m.visible,summary:m.visible,setupId:'water',action:{exchange:'rock',phase:['start','change','reaction'][i]}};
+  });
+  shot.shot.directedFor=shot.shot.intentKey=intentKey(shot,scene);
+  const draft={version:1,source:'One boat rests on water.',entities:{boat:'the boat',rock:'the rock',shore:'the shore'},
+    motions:[{id:'move',actor:'boat',shot:shot.id,moment:'m1',kind:'directed',profiles:[],verb:'advance',path:'forward',rhythm:'carry',
+      effects:[{id:'hit',shot:shot.id,moment:'m2',target:'rock',outcome:'contact',sound:'stone',witness:'shore'}]}]};
+  const answer=resolveAction(board,hex,{draft,path:dir,expectedSha256:hex,sceneNo:1,route:'google_flow'});
+  assert.equal(answer.status,'preview_ready');
+  assert.match(answer.requirements,/storyImages/);
+  scene.actionSpec=answer.draft;
+  board.STORY.actionReceipts=actionReceipts(board);
+  shot.moments=answer.shots[0].moments;
+  shot.shot.videoDesign.action=shot.moments[1].visible; shot.shot.videoDesign.after=shot.moments[2].visible;
+  shot.shot.directedFor=shot.shot.intentKey=intentKey(shot,scene);
+  Object.assign(shot,withMomentGuides(shot));
+  shot.visual.guideFrames.slice(1).forEach((g,i)=>{
+    g.path='rock'+i+'.png';
+    execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s=16x'+(8+i*2),'-frames:v','1',join(dir,g.path)]);
+  });
+  write();
+  const loaded=readBoard(join(dir,'scenes.js')).win;
+  shot.videoDirection.prompt=bindScenePrompt(loaded.STRUCTURE.scenes[0],loaded.SCENES,boardCameraDirections(loaded).cameraParts[0],actionResidual(scene,shot.id));
+  shot.videoPromptBasis=shotAssignment(loaded,1,shot.id);
+  write();
+  const settings={...scope,mode:'ingredients',noPreviz:true};
+  const local=await call('diff',settings);
+  assert.ok(local.blockers.includes('action_story_images_required'),JSON.stringify(local.blockers));
+  const storyImages=[...local.items,...local.localGuides].map(a=>a.sha256);
+  const unit={...settings,storyImages};
+  const plan=await call('diff',unit);
+  assert.deepEqual(plan.blockers,[]);
+  assert.deepEqual(plan.items.map(a=>a.sha256),storyImages);
+  assert.equal(plan.prompt.split('The boat advances forward smoothly.').length,2);
+  assert.match(plan.prompt,/Then Image 3 The boat strikes the rock/);
+  assert.equal(plan.prompt.split('The boat strikes the rock by the shore.').length,2);
+  assert.match(plan.prompt,/Stone cracks/);
+  assert.doesNotMatch(plan.prompt,/Lapping water/);
+  const sync={...unit,spaceId,rights:true,manifest:plan.manifest,images:storyImages};
+  await call('sync',sync);
+  const job=await call('draft',{...unit,...request,rights:true,manifest:plan.manifest,compositionGuide:true});
+  assert.equal(job.prompt,plan.prompt);
+  shot.videoDirection.prompt='The boat flies away. '+shot.videoDirection.prompt;
+  write();
+  assert.ok((await call('diff',unit)).blockers.includes('action_projection_drift'));
 });

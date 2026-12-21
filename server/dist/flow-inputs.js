@@ -263,8 +263,15 @@ export function flowInputs(files, board, localBlocking = false, previousCast = f
                 continue;
             const voice = load('../../skills/_shared/character-voice.js');
             let reference = object(person.voiceReference), settings = person.tts;
+            let flowAudioId;
             try {
-                if (!reference.path && source) {
+                const pin = load('../../skills/_shared/flow-voice.js').episodeVoice(files.directory, id);
+                if (pin) {
+                    flowAudioId = pin.flowVoice.flowAudioId;
+                    reference = pin.voiceReference;
+                    settings = pin.tts;
+                }
+                else if (!reference.path && source) {
                     const pinned = voice.identityVoice(source);
                     if (settings && !isDeepStrictEqual(settings, pinned))
                         throw new Error();
@@ -273,13 +280,13 @@ export function flowInputs(files, board, localBlocking = false, previousCast = f
                     reference = object(selected.voiceReference);
                 }
                 if (!reference.sha256 || !settings || !isDeepStrictEqual(reference.tts, settings) ||
-                    object(person.voiceSelection).audioSha256 && object(person.voiceSelection).audioSha256 !== reference.sha256)
+                    !pin && object(person.voiceSelection).audioSha256 && object(person.voiceSelection).audioSha256 !== reference.sha256)
                     throw new Error();
             }
             catch {
                 blockers.add('voice_pin_unverified');
             }
-            const sample = add('voice', id, id + '.voice', reference.path, reference.sha256, { localOnly: true });
+            const sample = add('voice', id, id + '.voice', reference.path, reference.sha256, flowAudioId ? { localOnly: false, flowAudioId } : { localOnly: true });
             if (sample.source && !sample.problem) {
                 try {
                     // The shared resolver also reads the audition and optional transcript.

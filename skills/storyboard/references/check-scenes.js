@@ -627,7 +627,7 @@ function check(win, fmt, opts) {
   const machine = (where, what) => out.push({ level: draft ? 'later' : 'bad', where, what });
   const warn = (where, what) => out.push({ level: 'warn', where, what });
 
-  require('../../_shared/character-voice.js').boardVoiceErrors(win)
+  require('../../_shared/character-voice.js').boardVoiceErrors(win, opts?.boardDir)
     .forEach(message => bad('character voice', message));
 
   const pacing = fmt.pacing || {};

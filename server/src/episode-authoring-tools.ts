@@ -1,3 +1,4 @@
+import { actionResolveSchema, resolveAction, actionResidual, verifyActionBoard } from './action-spec.js';
 import { spawnSync } from 'node:child_process';
 import type {Board, Scene} from './storyboard.js';
 import { createHash, randomUUID } from 'node:crypto';
@@ -169,6 +170,7 @@ function readPrompts({episode}: z.infer<typeof episodeSchema>) {
       const issue=cards[0] && actionDraftIssue(cards[0],scene,prompt ?? '');
       const actionCues=cards[0]?.moments?.filter(m=>m.actionCue).map(m=>({id:m.id,visible:m.visible,...m.actionCue}));
       return {sceneNo:plan.sceneNo, part:plan.part,
+        ...(actionResidual(scene,plan.part)?{structuredPrompt:actionResidual(scene,plan.part),actionSpec:scene.actionSpec}:{}),
         ...(issue ? {actionDraftIssue:issue} : {}),
         ...(actionCues?.length ? {actionCues} : {}),
         ...(staleShotPrompt(win,plan.sceneNo,plan.part) ? {refreshRequired:true} : {}),
@@ -213,16 +215,19 @@ function writePrompts(input: z.infer<typeof promptWrite>) {
       sceneNo + ' (' + cameraParts.filter(row => row.sceneNo === sceneNo).map(row => row.part).join(', ') + ').');
     if (!holder || !plan || !shotOwned && part && !scene.parts?.length) throw new Error('Unknown scene part ' + key);
     if (holder === scene && !scene.videoDirection) throw new Error('Set the scene video direction with storyboard_scene before its prompt');
+    const residual=actionResidual(scene,part);
+    if(residual&&prompt!==residual)throw Error('action_projection_drift: copy structuredPrompt from prompt_read');
     if (shotOwned) checkActionDraft(cards[0],scene,prompt);
     const draft = bindScenePrompt(scene,cards,plan,prompt);
     if (shotOwned && staleShotPrompt(win,sceneNo,part)) {
-      if (draft === holder.videoDirection?.prompt)
+      if (!residual && draft === holder.videoDirection?.prompt)
         throw new Error('shot_prompt_stale: revise the draft to reflect the new direction for ' + part);
-      if (!cards[0].moments?.some(m=>m.actionCue)) requireRevisedDirection(cards[0],draft);
+      if (!residual && !cards[0].moments?.some(m=>m.actionCue)) requireRevisedDirection(cards[0],draft);
     }
     holder.videoDirection = {...holder.videoDirection, prompt:draft};
     if (shotOwned) bindShotDraft(win,cards[0]);
   }
+  verifyActionBoard(win);
   const reviewedScenes = (input.videoPrompts ?? []).map(p=>p.sceneNo);
   for (const draft of input.imagePromptDrafts ?? []) {
     const shot = win.SCENES?.find(card=>card.id === draft.id);
@@ -244,7 +249,7 @@ function writePrompts(input: z.infer<typeof promptWrite>) {
 }
 
 function authoringTool<T extends z.ZodTypeAny>(name: string, title: string, description: string, schema: T, run: (input:z.output<T>) => unknown) {
-  const readOnly = name==='action_rehearse' || name==='character_memory_preview' || name.endsWith('_read') || name === 'shot_composition_preview';
+  const readOnly = name==='action_resolve' || name==='action_rehearse' || name==='character_memory_preview' || name.endsWith('_read') || name === 'shot_composition_preview';
   const tool: Tool = {name, title, description,
     annotations:{readOnlyHint:readOnly, openWorldHint:false, ...(readOnly ? {} : {destructiveHint:false, idempotentHint:true})},
     inputSchema:zodToJsonSchema(schema, {$refStrategy:'none'}) as Tool['inputSchema']};
@@ -252,6 +257,10 @@ function authoringTool<T extends z.ZodTypeAny>(name: string, title: string, desc
 }
 
 export const episodeAuthoringTools = [
+  authoringTool('action_resolve','Resolve action attributes','Read-only v2. Start with path, sceneNo and expectedSha256. Supply a draft with source, named entities and motions. Resolve the earliest missing slots, inspect the clauses and pass draft as actionSpec and shots as draft to shot_composition_preview. Route advice never selects a provider.',actionResolveSchema,input=>{
+    const {win,sha256}=readBoard(input.path);
+    return resolveAction(win,sha256,input);
+  }),
   authoringTool('action_rehearse','Rehearse physical action','Read-only. Specify the exact video tool and model, or google_flow_frames or google_flow_ingredients. Compare ordered beats across cuts, declared duration and prop tracks. Copy current visible as motion. Review suggested additions, then preview and save existing v2 shots with preserveAction. No approval, model selection or generation.',rehearsalSchema,rehearse),
   authoringTool('character_memory_read','Read series memory','Read the approved head for an episode and series. Supply holder and roleOnly for actor-safe memories before an exclusive causal tick. Omit holder for world facts. Use edition for historical replay.',memoryRead,readMemory),
   authoringTool('character_memory_preview','Preview memory changes','Replay ordered episode entries without saving. Pin expectedHead, null initially. Use replaceFrom with the full corrected suffix. Review claims and reasons before acceptance.',memoryPreview,previewMemory),

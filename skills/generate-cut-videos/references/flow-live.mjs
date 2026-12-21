@@ -1,5 +1,6 @@
 // Imported by the fixed Ego Lite Node program. Only the visible desktop
 // editor is used. Neither account labels nor media URLs leave this module.
+import {flowVoice,insertVoices,verifyVoiceLinks,materialIds} from './flow-voice.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync, existsSync } from 'node:fs';
 const sha = bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -248,21 +249,28 @@ export function editorBoundary(guard) {
     const media=[...document.querySelectorAll('flow-grid-tile-container img[data-media-id],flow-video-tile img.thumbnail')];
     const ingredients=[...document.querySelectorAll('button.chip-container')];
     const isCharacter=el=>!!el.closest('flow-character-ingredient-chip');
+    const isVoice=el=>!!el.closest('flow-audio-ingredient-chip');
+    const voiceChips=ingredients.filter(isVoice).map(el=>!el.disabled && !el.querySelector('.inactive') &&
+      !el.innerText.includes('error') && el.ariaBusy!=='true' ? el.style?.cssText || true : null);
     const portraits=ingredients.filter(isCharacter).map(el=>{
       const img=el.querySelector('img');
       return !el.disabled && !el.querySelector('.inactive') && !el.innerText.includes('error') &&
         el.ariaBusy!=='true' && img?.naturalWidth ? img.src.split('=')[0] : null;
     });
     const mentions=boxes.length===1 ? [...boxes[0].querySelectorAll('.mention-chip')].map(el=>
-      el.classList.contains('mention-chip-invalid') || el.dataset.referenceType!=='entity' ||
+      el.classList.contains('mention-chip-invalid') ? null :
+      el.dataset.referenceType==='audio' && el.dataset.audioId && el.dataset.audioId===el.dataset.mentionId ?
+        {audioId:el.dataset.audioId,name:el.innerText} :
+      el.dataset.referenceType!=='entity' ||
       !el.dataset.entityId || el.dataset.entityId!==el.dataset.mentionId ? null :
       {id:el.dataset.entityId,name:el.innerText}) : [];
-    const chips=ingredients.filter(el=>!isCharacter(el)).map(el=>{
+    const chips=ingredients.filter(el=>!isCharacter(el) && !isVoice(el)).map(el=>{
       const img=el.querySelector('img');
       const owners=media.filter(i=>i.src===img?.src);
       return owners.length===1 && img.naturalWidth && el.ariaBusy!=='true'?(owners[0].dataset.mediaId || owners[0].closest('flow-grid-tile-container')?.ariaLabel.replace(/\.mp4$/,'')):null;
     });
     const state={text:boxes.length===1?[...boxes[0].children].map(p=>p.innerText).join('\n').replace(/\r/g,'').trim():null,
+      ...(voiceChips.length?{voiceChips}:{}),
       ...(portraits.length || mentions.length ? {portraits,mentions} : {}),
       chips,agent:document.querySelector('button[aria-label="Flow 에이전트"]')?.getAttribute('aria-pressed') ?? (document.querySelector('button[aria-label="명령어 삭제"]')?'false':null),
       end:[...document.querySelectorAll('button')].some(b=>b.innerText==='종료'),
@@ -418,15 +426,19 @@ export async function insertCast(page,job) {
     await page.keyboard.insertText('('+owner+')'+separator);
     suffix=suffix.slice(1);
   }
-  await page.keyboard.insertText(suffix);
+  await page.keyboard.insertText(await insertVoices(page,job,suffix));
 }
 
-export function verifyCast(job,draft) {
+export function verifyCast(job,draft,materials=[]) {
   const cast=job.characters ?? [];
   check(!cast.length || job.mode==='ingredients','character_ingredients_required');
   check(cast.length<=3,'character_limit_exceeded');
+  const voices=(job.voiceLinks??[]).filter(v=>v.standalone);
+  check(!job.voiceLinks?.length || job.mode==='ingredients','voice_ingredients_required');
+  check((draft.voiceChips?.length??0)===voices.length && !draft.voiceChips?.some(active=>!active) &&
+    same(materials,voices.map(v=>v.id)),'voice_attachment_changed');
   check(new Set(cast.map(c=>c.id)).size===cast.length &&
-    same(draft.mentions ?? [],cast.map(({id,name})=>({id,name}))) &&
+    same(draft.mentions ?? [],[...cast.map(({id,name})=>({id,name})),...voices.map(({id,name})=>({audioId:id,name}))]) &&
     (draft.portraits?.length ?? 0)===cast.length && !draft.portraits?.some(src=>!src),
     'character_attachment_changed');
 }
@@ -455,7 +467,7 @@ export async function prepareEditor(page,job,edit) {
   await ensureEditor(page,job);
   const initial=await composition(page);
   check(initial.agent==='false','agent_enabled');
-  if (edit) check(initial.text==='' && !initial.chips.length && !initial.portraits?.length,'existing_draft');
+  if (edit) check(initial.text==='' && !initial.chips.length && !initial.portraits?.length && !initial.voiceChips?.length,'existing_draft');
   const motion=job.items.find(i=>i.name.endsWith('.mp4'));
   if(edit && motion)check(await matches(page,motion,job)===motion.id,'motion_unverified');
   if (edit) {
@@ -468,12 +480,12 @@ export async function prepareEditor(page,job,edit) {
   }
   const quote=await options(page,job,false);
   const draft=await composition(page);
-  verifyCast(job,draft);
+  verifyCast(job,draft,await materialIds(page,job));
   check(draft.text===job.prompt && draft.agent==='false' && draft.ready && draft.summary===quote.summary,'prompt_changed');
   check(same(draft.chips,job.items.map(i=>i===motion?i.name.slice(0,-4):i.id)) && (job.mode!=='frames'||draft.end===(job.items.length===1)),'attachments_changed');
   await verify(page,job);
   if(motion) {
-    const src=await page.evaluate(()=>[...document.querySelectorAll('button.chip-container img')].filter(i=>!i.closest('flow-character-ingredient-chip')).at(-1)?.src);
+    const src=await page.evaluate(()=>[...document.querySelectorAll('button.chip-container img')].filter(i=>!i.closest('flow-character-ingredient-chip,flow-audio-ingredient-chip')).at(-1)?.src);
     check(src,'motion_unverified');
     draft.motionThumbnail=sha(src);
   }
@@ -482,7 +494,7 @@ export async function prepareEditor(page,job,edit) {
   const before=tiles.map(t=>t.id);
   check(before.every(id=>key.test(id)||/^[a-f0-9]{64}$/.test(id)),'busy_project');
   const {motionThumbnail,...editorState}=draft;
-  return {...(job.protectedAction || (job.action==='generate' && job.characters?.length)?{editor:editorState,model:quote.model,chosen:quote.chosen}:{}),credits:quote.credits,before,readback:sha(JSON.stringify({quote,draft,before}))};
+  return {...(job.protectedAction || (job.action==='generate' && (job.characters?.length || job.voiceLinks?.length))?{editor:editorState,model:quote.model,chosen:quote.chosen}:{}),credits:quote.credits,before,readback:sha(JSON.stringify({quote,draft,before,...(job.voiceLinks?.length?{voiceLinks:job.voiceLinks}:{})}))};
 }
 
 async function balance(page,job) {
@@ -507,11 +519,12 @@ async function balance(page,job) {
   }
 }
 
-export async function drive(page,job) {
+export async function drive(page,job,newPage) {
   if((job.action==='draft'||job.action==='generate') && job.characters?.length)
     check(job.mode==='ingredients','character_ingredients_required');
   const binding=await enter(page,job);
   if(binding) return binding;
+  if(job.action==='voice')return flowVoice(page,job);
   if(job.action==='balance')return balance(page,job);
   if(job.action==='character')return character(page,job);
   if(job.action==='inventory') return {items:(await grid(page)).filter(r=>/^sf-[\da-f]{24}\.(png|jpg|webp)$/.test(r.name) || r.type==='video' && /^sf-[\da-f]{24}(?:\.mp4)?$/.test(r.name) && key.test(r.id))};
@@ -519,12 +532,16 @@ export async function drive(page,job) {
     check(verifyEvidence(job),'review_changed');
     return sync(page,job);
   }
-  if(job.action==='draft') return prepareEditor(page,job,!job.resume);
+  if(job.action==='draft') {
+    await verifyVoiceLinks(job,newPage);
+    return prepareEditor(page,job,!job.resume);
+  }
   if(job.action==='generate') {
     let proof;
     try {
       const available=await balance(page,job);
       check(available.credits>=job.approved.credits,'insufficient_credits');
+      await verifyVoiceLinks(job,newPage);
       proof=await prepareEditor(page,job,false);
       check(job.approved.readback===proof.readback && proof.credits===job.approved.credits &&
         proof.credits<=job.maxCredits && Date.now()<job.approved.expiresAt,'quote_changed');
@@ -534,7 +551,7 @@ export async function drive(page,job) {
       // A failure before the only click is distinguishable from a lost reply.
       return {state:'not_sent',reason:/^flow_[a-z_]+$/.test(error.message)?error.message:'flow_preflight_failed'};
     }
-    if(job.protectedAction || job.characters?.length) {
+    if(job.protectedAction || job.characters?.length || job.voiceLinks?.length) {
       if(!await guardedClick(page,job,proof)) return {state:'not_sent',reason:verifyEvidence(job)?'flow_revision_changed':'flow_review_changed'};
     } else {
       if(!verifyEvidence(job)) return {state:'not_sent',reason:'flow_review_changed'};
@@ -606,7 +623,7 @@ async function observe(page,job) {
       let found;
       try { found=await inspectTile(page,{...job,action:'observe'},current,i); }
       catch(error) {
-        if(/^flow_result_(characters|prompt|images)$/.test(error.message))continue;
+        if(/^flow_result_(characters|prompt|images|voices)$/.test(error.message))continue;
         throw error;
       }
       if(found.state!=='candidate')continue;
@@ -672,29 +689,45 @@ async function inspectTile(page,job,current,index) {
 async function detail(page,job,refs,portraits) {
   const history='[aria-label="기록"] .prompt-text';
   await page.waitForSelector(history,{timeout:15000});
-  const proof=await page.evaluate(({history,prompt,refs,characters,names,portraits})=>{
+  const proof=await page.evaluate(({history,prompt,refs,characters,names,portraits,voices})=>{
     const account=[...document.querySelectorAll('a[aria-label*="@"]')].filter(a=>a.ariaLabel.includes('Google'));
     const prompts=[...document.querySelectorAll(history)];
     const chips=[...document.querySelectorAll('[aria-label="기록"] img.chip-image')]
-      .filter(img=>!img.closest('flow-character-ingredient-chip'));
-    const ids=[...document.querySelectorAll(history+' .mention-chip')].map(e=>e.dataset.entityId);
+       .filter(img=>!img.closest('flow-character-ingredient-chip,flow-audio-ingredient-chip'));
+    const mentions=[...document.querySelectorAll(history+' .mention-chip')];
+    const ids=mentions.filter(e=>!e.dataset.audioId).map(e=>e.dataset.entityId);
+    const audio=mentions.filter(e=>e.dataset.audioId).map(e=>e.dataset.audioId);
     const tags=[...document.querySelectorAll(history+' .reference-chip')].map(t=>t.textContent);
     const faces=[...document.querySelectorAll('[aria-label="기록"] flow-character-ingredient-chip img')].map(i=>i.src.split('=')[0]);
     // Some history views replace editor entity IDs with ordered tags and portraits.
     // Never substitute labels when an ID is present but mismatched.
     const match=ids.length===0 && portraits.length===characters.length && portraits.every(Boolean) &&
-      new Set(portraits).size===characters.length && JSON.stringify(names)===JSON.stringify(tags) &&
+      new Set(portraits).size===characters.length && JSON.stringify([...names,...voices.map(v=>v.name)])===JSON.stringify(tags) &&
       JSON.stringify(faces)===JSON.stringify(portraits);
-    return {cast:JSON.stringify(ids)===JSON.stringify(characters) || match,
+    // Names are reusable. A history view without audio IDs cannot prove which voice was used.
+    const materials=[...document.querySelectorAll('[aria-label="기록"] flow-audio-ingredient-chip')];
+    const idsFromAudio=materials.map(el=>{
+      const source=el.querySelector('audio')?.currentSrc;
+      const url=source && new URL(source);
+      return url?.origin==='https://flow-content.google' && url.pathname.match(/^\/audio\/([a-f0-9-]{36})$/i)?.[1];
+    });
+    const voiceProof=(mentions.length ? JSON.stringify(audio)===JSON.stringify(voices.map(v=>v.id)) :
+      JSON.stringify(tags)===JSON.stringify([...names,...voices.map(v=>v.name)])) &&
+      materials.length===voices.length && idsFromAudio.every((id,i)=>!id || id===voices[i].id);
+    return {voiceProof,cast:JSON.stringify(ids)===JSON.stringify(characters) || match,
       account:account.length===1 && account[0].ariaLabel.match(/[^\s()<>]+@[^\s()<>]+/)?.[0],
       exact:prompts.length===1 && prompts[0].textContent===prompt,
       images:chips.length===refs.length && chips.every((img,i)=>img.src===refs[i]),
       origin:location.origin,path:location.pathname};
-  },{history,prompt:job.prompt,refs,portraits,names:(job.characters??[]).map(c=>c.name),characters:(job.characters??[]).map(c=>c.id)});
+  },{history,voices:(job.voiceLinks??[]).filter(v=>v.standalone),prompt:job.prompt,refs,portraits,names:(job.characters??[]).map(c=>c.name),characters:(job.characters??[]).map(c=>c.id)});
   const [,section,project,view,id,...extra]=proof.path.split('/');
   check(proof.origin===home && section==='project' && project===job.binding.project && view==='edit' &&
     !extra.length && key.test(id) && proof.account && sha(proof.account.toLowerCase())===job.binding.account,'result_scope');
   if(job.characters?.length)check(proof.cast,'result_characters');
+  if(job.voiceLinks?.some(v=>v.standalone)) {
+    check(proof.voiceProof,'result_voices');
+    await materialIds(page,job,true);
+  }
   check(proof.exact,'result_prompt');
   check(proof.images,'result_images');
   return id;

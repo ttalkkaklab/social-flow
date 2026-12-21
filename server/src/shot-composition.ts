@@ -1,3 +1,4 @@
+import { actionSlice } from './action-spec.js';
 import {cropScale, isComposition} from './shot-size.js';
 import {intentKey,intentMessage} from './viewer-intent.js';
 import { buildBoardDirectingContext, sceneShotKeys } from './directing-context.js';
@@ -405,6 +406,7 @@ export function shotAssignment(board:Board, sceneNo:number, id?:string) {
   const selected = actionGuides ? shotComposition().resolveActionGuides(card,actionGuides)?.indexSet : undefined;
   return digest({
     ...(layouts.some(Boolean) ? {layouts} : {}),
+    ...(actionSlice(scene,id)?{actionBasis:actionSlice(scene,id,board)}:{}),
     shot:card.shot, performance:card.performance, sound:card.sound, direction,
     defaults:scene.directionDefaults, exit:scene.exitTransition, music:scene.music,
     camera:card.visual?.camera, characters:card.visual?.character ?? card.visual?.characters,

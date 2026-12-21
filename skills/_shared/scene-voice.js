@@ -22,8 +22,11 @@ function channelRoot(boardDir) {
 }
 
 /** Story-first boards can carry only a cast id and name; resolve their selected voice at planning time. */
-function resolveCharacterVoice(character, boardDir, shot, warnings) {
+function resolveCharacterVoice(character, boardDir, shot, warnings, archived = false) {
   const id = text(character.id);
+  const flow = require('./flow-voice.js');
+  const pin = flow.episodeVoice(boardDir,id);
+  if (!pin && !archived && flow.boundEpisode(boardDir)) throw new Error('flow_voice_sync_required:'+id);
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) return character;
   const channel = channelRoot(boardDir);
   const required = requiredCharacters(shot).find(person => person.character === id);
@@ -31,9 +34,10 @@ function resolveCharacterVoice(character, boardDir, shot, warnings) {
   const file = source && path.resolve(boardDir, source);
   const folder = file ? panelRegistration(file)?.folder ?? path.dirname(file) : path.join(channel, 'assets/characters', id);
   const identity = path.join(folder, 'identity.md');
-  let resolved = character;
+  const imagePaths = character.voiceReference?.imagePaths;
+  let resolved = pin ? {...character,...pin,voiceReference:{...pin.voiceReference,...(imagePaths?{imagePaths}:{})}} : character;
   const pinnedSettings = Object.keys(object(character.tts)).length > 0;
-  if ((!pinnedSettings || !object(character.voiceReference).path) && existsSync(identity)) {
+  if (!pin && (!pinnedSettings || !object(character.voiceReference).path) && existsSync(identity)) {
     try {
       const current = handoff(identity, { voiceOnly: character.voiceOnly === true });
       if (!pinnedSettings || sameSettings(current.tts,character.tts)) {
@@ -136,14 +140,14 @@ function voiceReference(character, boardDir, warnings, shot, storyLanguage) {
   return { path: absolute, sha256, provenance, ...(sampleText ? {sampleText,sampleTextSource} : {}) };
 }
 
-function currentSceneVoice(board,boardDir,shot,id,warnings) {
+function currentSceneVoice(board,boardDir,shot,id,warnings,archived=false) {
   const cast = board?.SB_DOC?.characters;
   const matches = Array.isArray(cast) ? cast.filter(character => character?.id === id) :
     cast && Object.hasOwn(cast,id) ? [{...cast[id],id}] : [];
   if (matches.length > 1) throw new Error('voice_reference_ambiguous: duplicate cast entries for ' + id);
   if (!matches.length) return undefined;
   const issues=[];
-  const character=resolveCharacterVoice(matches[0],boardDir,shot,issues);
+  const character=resolveCharacterVoice(matches[0],boardDir,shot,issues,archived);
   const ref=voiceReference(character,boardDir,issues,shot,board?.STORY?.language);
   if (warnings) warnings.push(...issues);
   else if (!ref && issues.length) throw new Error('voice_reference_stale: ' + issues.join(' '));

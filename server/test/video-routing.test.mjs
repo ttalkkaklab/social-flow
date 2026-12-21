@@ -7812,3 +7812,77 @@ test('marked H3 keeps verified acting poses local, preserves cue order and expos
  pics[1].sha256='b'.repeat(64);
  assert.throws(plan,/moment_image_stale/);
 });
+
+test('structured H3 action survives planning and rejects a competing prefix even with the same prompt basis',async t=>{
+ const {f,scene,card,plan,refresh}=await ballShot(t);
+ const {resolveAction,actionResidual,actionReceipts}=await import('../dist/action-spec.js');
+ const {shotAssignment}=await import('../dist/shot-composition.js');
+ const {protectedCameraDraft}=await import('../dist/video-prompt.js');
+ const draft={version:1,source:'The ball leaves',entities:{ball:'the ball',line:'the white line',post:'the post'},
+   motions:[{id:'arc',actor:'ball',shot:card.id,moment:'m0',kind:'solo',profiles:[],verb:'leap',path:'upward',rhythm:'drive',
+     effects:[{id:'drop',shot:card.id,moment:'m1',target:'line',outcome:'land',witness:'post'}]}]};
+ const resolved=resolveAction(f.board,'a'.repeat(64),{draft,sceneNo:1,expectedSha256:'a'.repeat(64),path:''});
+ scene.actionSpec=resolved.draft;
+ f.board.STORY.actionReceipts=actionReceipts(f.board);
+ card.moments=resolved.shots[0].moments;
+ for(const [i,g] of card.visual.guideFrames.entries())g.picture=card.moments[i].visible;
+ const body=actionResidual(scene,card.id);
+ card.videoDirection={prompt:protectedCameraDraft(scene,card,body)};
+ f.save();
+ card.videoPromptBasis=shotAssignment(f.board,1,card.id);
+ refresh();
+ const planned=plan();
+ for(const text of [planned.sceneRequest.prompt,planned.args.prompt]){
+   assert.match(text,/ball lands on the white line/);
+   assert.equal(text.split('The ball leaps upward rapidly.').length,2);
+ }
+ const spec=scene.actionSpec;
+ delete scene.actionSpec;
+ assert.throws(plan,/action adoption record|shot_prompt_stale/);
+ scene.actionSpec=spec;
+ card.videoDirection.prompt='The ball strikes the player. '+card.videoDirection.prompt;
+ assert.throws(plan,/action_projection_drift|scene_camera_stale/);
+});
+
+test('structured H3 action refreshes unchanged residuals with native speech and dispatches the guide once',async t=>{
+ const {f,card,make}=await departureStory(t);
+ const {resolveAction,actionReceipts}=await import('../dist/action-spec.js');
+ const scene=f.board.STRUCTURE.scenes[0];
+ const draft={version:1,source:'A guest takes the key.',entities:{guest:'the guest'},
+   motions:[{id:'walk',actor:'guest',shot:card.id,moment:'m1',kind:'solo',profiles:[],verb:'advance',path:'forward',rhythm:'carry',effects:[]}]};
+ const r=resolveAction(f.board,'a'.repeat(64),{draft,sceneNo:1,expectedSha256:'a'.repeat(64),path:''});
+ scene.actionSpec=r.draft;
+ f.board.STORY.actionReceipts=actionReceipts(f.board);
+ card.moments=r.shots[0].moments;
+ card.visual.guideFrames[1].picture=card.moments[1].visible;
+ for(const g of card.visual.guideFrames)g.basis=guideImageBasis(card,g);
+ scene.pictureBeats[2].scenarioEvents=['door-response'];
+ card.narration[1].scenarioLine='door-response';
+ card.narration[2].acting={visual:'He nods sharply.',leadInSeconds:.25};
+ f.save();
+ const episode=f.episode;
+ async function write(){
+    const {sha256,boardRevision,videoPrompts}=JSON.parse((await ROUTES.prompt_read({episode})).content[0].text);
+    const result=await ROUTES.prompt_write({episode,expectedSha256:sha256,expectedBoardRevision:boardRevision,
+      videoPrompts:[{sceneNo:1,part:card.id,prompt:videoPrompts[0].structuredPrompt}]});
+    assert.ok(!result.isError,result.content[0].text);
+ }
+ await write();
+ const first=await make('structured-native');
+ const file=path.join(episode,'storyboard/scenes.js');
+ fs.writeFileSync(file,fs.readFileSync(file,'utf8').replace(/("videoPromptBasis"\s*:\s*")[a-f0-9]{64}/,'$1'+'a'.repeat(64)));
+ await write();
+ const plan=await make('structured-refresh');
+ for(const text of [first.sceneRequest.prompt,plan.args.prompt]){
+   assert.equal(text.split('The guest advances forward smoothly.').length,2);
+   assert.equal(text.split('"Yes."').length,3);
+   assert.ok(text.indexOf('He nods sharply.')>text.indexOf('The guest advances'),text);
+ }
+ let calls=0;
+ await f.execute(plan,async(_,args)=>{
+   calls++;
+   assert.equal(args.prompt.split('The guest advances forward smoothly.').length,2);
+   return {isError:true,terminal:true,content:[]};
+ });
+ assert.equal(calls,1);
+});

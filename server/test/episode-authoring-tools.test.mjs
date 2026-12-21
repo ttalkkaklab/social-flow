@@ -433,6 +433,25 @@ test('a reviewed v2 proposal writes one shot for multiple story beats with no pe
   await assert.rejects(icons({feel:null}),/viewer_intent_required/);
   assert.equal(readBoard(dir).win.SCENES[0].shot.feel,draft[0].feel);
   assert.equal(readBoard(dir).win.SCENES[0].observedReads,undefined);
+  const spec={version:1,source:'The child takes the coin.',entities:{coin:'the coin',child:'the child',palm:'the palm'},
+    motions:[{id:'give',shot:saved.id,moment:'pass',actor:'coin',kind:'solo',profiles:[],verb:'slide',
+      path:'forward',rhythm:'carry',effects:[{id:'take',shot:saved.id,moment:'gift',outcome:'travel',target:'child',witness:'palm'}]}]};
+  const request={path:dir,sceneNo:1,expectedSha256:before};
+  const result=await call('action_resolve',{...request,draft:spec});
+  assert.equal(result.status,'preview_ready');
+  const approval=await call('shot_composition_preview',{...request,actionSpec:result.draft,draft:result.shots});
+  assert.equal(approval.status,'ready',JSON.stringify(approval.findings));
+  const write={expectedSha256:before,proposalId:approval.proposalId,shots:result.shots};
+  await assert.rejects(board('storyboard_shot',{...write,actionSpec:{...spec,texture:'crisp'}}),/shot_plan_stale/);
+  await board('storyboard_shot',{...write,actionSpec:result.draft});
+  assert.deepEqual(readBoard(dir).win.STRUCTURE.scenes[0].actionSpec,result.draft);
+  assert.match((await call('prompt_read',{episode})).videoPrompts[0].structuredPrompt,/location sound/);
+  await assert.rejects(board('storyboard_shot',{shots:[],completeScene:1,actionSpec:spec}),/shot_plan_stale/);
+  await assert.rejects(board('storyboard_shot',{shots:[{id:saved.id,scene:1,summary:saved.summary,moments:saved.moments}]}),/projection drift/);
+  const exit={...request,expectedSha256:readBoard(dir).sha256,actionSpec:null};
+  const released=await call('shot_composition_preview',{...exit,draft:result.shots});
+  await board('storyboard_shot',{shots:result.shots,actionSpec:null,expectedSha256:exit.expectedSha256,proposalId:released.proposalId});
+  assert.equal(readBoard(dir).win.STRUCTURE.scenes[0].actionSpec,undefined);
 });
 
 test('Canonical storyboard routes hand a reviewed episode to the prompt writer', async t => {
