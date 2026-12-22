@@ -90584,15 +90584,22 @@ function decodeReply(a, raw, requestId3) {
   return r5;
 }
 async function requestImage(a, wire, progress2) {
-  let requestId3;
+  let requestId3, responseId;
+  const observe = (event) => {
+    responseId ??= event.responseId;
+    try {
+      progress2?.(event);
+    } catch {
+    }
+  };
   try {
     const res2 = await openaiHttp(wire.route, wire.body);
     requestId3 = safeId(res2.headers.get("x-request-id"));
-    const raw = a.stream ? await events(res2, wire, progress2) : JSON.parse(await boundedText(res2));
+    const raw = a.stream ? await events(res2, wire, observe) : JSON.parse(await boundedText(res2));
     return decodeReply(a, raw, requestId3);
   } catch (e2) {
     if (e2 instanceof OpenAIError) return { ...base(a, e2.id), error: e2.message, terminal: e2.terminal };
-    return { ...base(a, requestId3), error: "openai_response_unconfirmed", terminal: false };
+    return { ...base(a, requestId3), responseId, error: "openai_response_unconfirmed", terminal: false };
   }
 }
 var remoteId, safeId, count, units, usage, item, imageResponse2, response, call, mimeFor, OpenAIError;
@@ -90613,7 +90620,7 @@ var init_openai_transport = __esm({
       input_tokens_details: units.optional(),
       output_tokens_details: units.optional()
     });
-    item = external_exports.object({ b64_json: external_exports.string().optional(), encrypted_edit_state: external_exports.string().optional(), revised_prompt: external_exports.string().optional() });
+    item = external_exports.object({ b64_json: external_exports.string().optional(), encrypted_edit_state: external_exports.string().optional(), revised_prompt: external_exports.string().nullish().transform((v) => v ?? void 0) });
     imageResponse2 = external_exports.object({
       model: external_exports.string().optional(),
       size: external_exports.string().optional(),
@@ -121124,6 +121131,10 @@ function imageStatus(raw) {
     imageTransaction(directory5, void 0, (state3) => {
       const job = Object.hasOwn(state3.jobs, input2.requestId) ? state3.jobs[input2.requestId] : void 0;
       if (!job || !["submitting", "submission_unknown", "failed"].includes(job.status)) throw new Error("image_reconciliation_requires_unknown_terminal_request");
+      if (job.openai?.batchKey && job.status !== "failed" && job.evidence !== "image_batch_missing_line")
+        throw new Error("image_use_batch_status");
+      if (job.openai && job.status !== "failed" && fs25.existsSync(privateFile(directory5, job.planId + ".delivery.json")))
+        throw new Error("image_refresh_delivery_first");
       if (job.status === "submitting") {
         if (input2.executorStopped !== true) throw new Error("image_reconciliation_requires_executor_stopped");
         if (job.ownerHost === os3.hostname() && job.ownerPid) {
@@ -121137,7 +121148,8 @@ function imageStatus(raw) {
           if (job.ownerPid) throw new Error("image_executor_still_running");
         }
       }
-      if (input2.retainReservation && (!job.apiApproval && !job.openai || !job.openai && job.providerId || job.openai?.responseId || job.spentUsd !== void 0 || job.status === "failed" || !input2.executorStopped))
+      const canRefresh = input2.retainReservation && job.openai?.responseId && loadPlan(directory5, job.planId).openai?.store;
+      if (input2.retainReservation && (!job.apiApproval && !job.openai || !job.openai && job.providerId || canRefresh || job.spentUsd !== void 0 || job.status === "failed" || !input2.executorStopped))
         throw new Error("image_reconciliation_requires_stopped_stateless_attempt");
       job.status = "failed";
       job.spentUsd = input2.spentUsd;
@@ -161665,18 +161677,27 @@ async function collect(dir, batch, files3) {
       continue;
     }
     const row2 = rows2.get(id8);
+    const providerId = safeId(row2?.response?.request_id);
+    let evidence = row2 ? "image_batch_line_failed" : "image_batch_missing_line";
     if (row2?.response?.status_code === 200 && !row2.error) {
-      const reply = decodeReply(p.args, row2.response.body, safeId(row2.response.request_id));
-      await exclusiveOpenAI(dir, id8, async () => finishOpenAI(p, reply));
-    } else {
-      const failed = updateJob(p, (j) => {
-        j.status = row2 || batch.status !== "completed" ? "failed" : "submission_unknown";
-        j.providerId = safeId(row2?.response?.request_id);
-        j.evidence = row2 ? "image_batch_line_failed" : "image_batch_missing_line";
-        if (!row2 && ["cancelled", "expired", "failed"].includes(batch.status)) j.evidence = "image_batch_unconfirmed_spend";
-      });
-      recordOpenAIUsage(p, failed);
+      let reply;
+      try {
+        reply = decodeReply(p.args, row2.response.body, providerId);
+      } catch (error2) {
+        if (!(error2 instanceof external_exports.ZodError)) throw error2;
+        evidence = "image_batch_invalid_response";
+      }
+      if (reply) {
+        await exclusiveOpenAI(dir, id8, async () => finishOpenAI(p, reply));
+        continue;
+      }
     }
+    const failed = updateJob(p, (j) => {
+      j.status = row2 || batch.status !== "completed" ? "failed" : "submission_unknown";
+      j.providerId = providerId;
+      j.evidence = !row2 && batch.status !== "completed" ? "image_batch_unconfirmed_spend" : evidence;
+    });
+    recordOpenAIUsage(p, failed);
   }
 }
 async function listMatching(route2, match2) {

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { policySchema, prepareOpenAI, savePrivate, readPrivate } from './openai-input.js';
+import { policySchema, prepareOpenAI, savePrivate, readPrivate, privateFile } from './openai-input.js';
 import { cachedJob, runOpenAI, recoverOpenAI, savePlan, loadPlan } from './openai-job.js';
 import { managedDispatch } from './episode-dispatch.js';
 import { GENERATIONS_ROUTE, GenaiRequestError, astraGenaiBaseUrl } from './astra-genai-client.js';
@@ -585,6 +585,10 @@ export function imageStatus(raw) {
             const job = Object.hasOwn(state.jobs, input.requestId) ? state.jobs[input.requestId] : undefined;
             if (!job || !['submitting', 'submission_unknown', 'failed'].includes(job.status))
                 throw new Error('image_reconciliation_requires_unknown_terminal_request');
+            if (job.openai?.batchKey && job.status !== 'failed' && job.evidence !== 'image_batch_missing_line')
+                throw new Error('image_use_batch_status');
+            if (job.openai && job.status !== 'failed' && fs.existsSync(privateFile(directory, job.planId + '.delivery.json')))
+                throw new Error('image_refresh_delivery_first');
             if (job.status === 'submitting') {
                 if (input.executorStopped !== true)
                     throw new Error('image_reconciliation_requires_executor_stopped');
@@ -603,7 +607,8 @@ export function imageStatus(raw) {
                         throw new Error('image_executor_still_running');
                 }
             }
-            if (input.retainReservation && ((!job.apiApproval && !job.openai) || (!job.openai && job.providerId) || job.openai?.responseId || job.spentUsd !== undefined ||
+            const canRefresh = input.retainReservation && job.openai?.responseId && loadPlan(directory, job.planId).openai?.store;
+            if (input.retainReservation && ((!job.apiApproval && !job.openai) || (!job.openai && job.providerId) || canRefresh || job.spentUsd !== undefined ||
                 job.status === 'failed' || !input.executorStopped))
                 throw new Error('image_reconciliation_requires_stopped_stateless_attempt');
             job.status = 'failed';

@@ -50176,7 +50176,7 @@ var usage = external_exports.object({
   input_tokens_details: units.optional(),
   output_tokens_details: units.optional()
 });
-var item = external_exports.object({ b64_json: external_exports.string().optional(), encrypted_edit_state: external_exports.string().optional(), revised_prompt: external_exports.string().optional() });
+var item = external_exports.object({ b64_json: external_exports.string().optional(), encrypted_edit_state: external_exports.string().optional(), revised_prompt: external_exports.string().nullish().transform((v) => v ?? void 0) });
 var imageResponse = external_exports.object({
   model: external_exports.string().optional(),
   size: external_exports.string().optional(),

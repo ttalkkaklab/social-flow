@@ -145,6 +145,72 @@ test('Responses background keeps the mainline and image IDs separate, refresh an
   assert.equal(f.calls.length,3);
 });
 
+const streamArgs=store=>({api:'responses',stream:true,responses:{model:'mainline',action:'generate',store,maxOutputTokens:500}});
+const created={type:'response.created',response:{id:'resp_stream'}};
+const completed={type:'response.completed',response:{id:'resp_stream',status:'completed',output:[
+  {type:'image_generation_call',id:'ig_stream',status:'completed',result:b64}]}};
+const stream=(...events)=>new Response(events.map(e=>'data: '+JSON.stringify(e)+'\n\n').join(''));
+
+test('a busy state writer cannot drop the final stream event or a stored recovery ID',async t=>{
+  const f=fixture(t),lock=path.join(f.directory,'.work/image-routing/state.lock');
+  for(const key of ['complete','interrupted']){
+    const p=f.plan(key,streamArgs(true),'text',key);
+    f.respond((url,o)=>{
+      if(o.method==='GET'){
+        assert.equal(url,'/responses/resp_stream');
+        return json(completed.response);
+      }
+      fs.writeFileSync(lock,'test');
+      return key==='complete'?stream(created,completed):stream(created);
+    });
+    await assert.rejects(f.run(p),/image_state_busy/);
+    fs.rmSync(lock);
+    assert.throws(()=>f.status(key,'reconcile',{spentUsd:0,evidence:'connection closed'}),/refresh_delivery_first/);
+    const recovered=await f.status(key,'refresh');
+    assert.equal(recovered.openai.responseId,'resp_stream');
+    if(key==='complete')assert.equal(recovered.status,'completed');
+    else{
+      assert.throws(()=>f.status(key,'reconcile',{executorStopped:true,retainReservation:true,evidence:'interrupted'}),/stopped_stateless/);
+      assert.equal((await f.status(key,'refresh')).status,'completed');
+    }
+  }
+  assert.equal(f.calls.length,3);
+});
+
+test('unstored interrupted Responses free a stopped slot while retaining the charge',async t=>{
+  const f=fixture(t),p=f.plan('unstored',streamArgs(false));
+  f.respond(()=>stream(created));
+  await f.run(p);
+  assert.equal(f.status('unstored').openai.responseId,'resp_stream');
+  await assert.rejects(f.status('unstored','refresh'),/refresh_unsupported/);
+  const job=f.status('unstored','reconcile',{executorStopped:true,retainReservation:true,evidence:'connection closed'});
+  assert.equal(job.status,'failed');assert.equal(job.reserveUsd,1);assert.equal(job.spentUsd,undefined);
+  f.respond(()=>json(generation));
+  assert.equal((await f.run(f.plan('next'))).structuredContent.status,'completed');
+  assert.equal(f.calls.length,2);
+});
+
+test('malformed Batch replies hold the reserve without blocking valid siblings or nullable prompts',async t=>{
+  const f=fixture(t,'gpt-image-2.5-flare');
+  const plans=['malformed','nullable','valid'].map(key=>f.plan(key,{mode:'batch'},'text',key));
+  const {batchKey}=await imageBatch({action:'plan',directory:f.directory,planIds:plans.map(p=>p.id)});
+  const call=action=>imageBatch({action,directory:f.directory,batchKey});
+  f.respond(url=>{
+    if(url==='/files')return json({id:'file-input',purpose:'batch'});
+    if(url==='/batches')return json({id:'batch_a'});
+    if(url==='/batches/batch_a')return json({id:'batch_a',input_file_id:'file-input',status:'completed',output_file_id:'file-output'});
+    if(url==='/files/file-output/content')return new Response(plans.map((p,i)=>JSON.stringify({custom_id:p.id,
+      response:{status_code:200,request_id:'req_'+i,body:[{data:'invalid'},{data:[{b64_json:b64,revised_prompt:null}]},generation][i]}})).join('\n'));
+    assert.fail(url);
+  });
+  await call('submit');
+  await call('refresh');
+  const failed=f.status('malformed');
+  assert.equal(failed.status,'failed');assert.equal(failed.providerId,'req_0');assert.equal(failed.evidence,'image_batch_invalid_response');
+  assert.equal(failed.spentUsd,undefined);assert.equal(failed.reserveUsd,1);
+  for(const key of ['nullable','valid'])assert.equal(f.status(key).status,'completed');
+});
+
 test('Batch claims every member once, adopts a lost acknowledgement and joins reverse-order output by ID',async t=>{
   const f=fixture(t,'gpt-image-2.5-flare');
   const plans=['one','two'].map(key=>f.plan(key,{mode:'batch'},'text',key));
@@ -166,6 +232,9 @@ test('Batch claims every member once, adopts a lost acknowledgement and joins re
   });
   await assert.rejects(call('submit',{batchKey}),/submission_unknown/);
   await assert.rejects(call('submit',{batchKey}),/already_claimed/);
+  for(const charge of [{retainReservation:true},{spentUsd:0}]){
+    assert.throws(()=>f.status('one','reconcile',{executorStopped:true,evidence:'lost acknowledgement',...charge}),/use_batch_status/);
+  }
   assert.equal((await call('refresh',{batchKey})).status,'completed');
   assert.equal(f.status('one').providerId,'req_one');assert.equal(f.status('two').providerId,'req_two');
   assert.equal(f.calls.filter(url=>url.endsWith('/batches')).length,1);

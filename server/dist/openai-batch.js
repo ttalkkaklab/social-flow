@@ -74,20 +74,29 @@ async function collect(dir, batch, files) {
             continue;
         }
         const row = rows.get(id);
+        const providerId = safeId(row?.response?.request_id);
+        let evidence = row ? 'image_batch_line_failed' : 'image_batch_missing_line';
         if (row?.response?.status_code === 200 && !row.error) {
-            const reply = decodeReply(p.args, row.response.body, safeId(row.response.request_id));
-            await exclusiveOpenAI(dir, id, async () => finishOpenAI(p, reply));
+            let reply;
+            try {
+                reply = decodeReply(p.args, row.response.body, providerId);
+            }
+            catch (error) {
+                if (!(error instanceof z.ZodError))
+                    throw error;
+                evidence = 'image_batch_invalid_response';
+            }
+            if (reply) {
+                await exclusiveOpenAI(dir, id, async () => finishOpenAI(p, reply));
+                continue;
+            }
         }
-        else {
-            const failed = updateJob(p, j => {
-                j.status = row || batch.status !== 'completed' ? 'failed' : 'submission_unknown';
-                j.providerId = safeId(row?.response?.request_id);
-                j.evidence = row ? 'image_batch_line_failed' : 'image_batch_missing_line';
-                if (!row && ['cancelled', 'expired', 'failed'].includes(batch.status))
-                    j.evidence = 'image_batch_unconfirmed_spend';
-            });
-            recordOpenAIUsage(p, failed);
-        }
+        const failed = updateJob(p, j => {
+            j.status = row || batch.status !== 'completed' ? 'failed' : 'submission_unknown';
+            j.providerId = providerId;
+            j.evidence = !row && batch.status !== 'completed' ? 'image_batch_unconfirmed_spend' : evidence;
+        });
+        recordOpenAIUsage(p, failed);
     }
 }
 async function listMatching(route, match) {

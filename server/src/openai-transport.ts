@@ -13,7 +13,7 @@ const count=z.number().int().nonnegative().safe();
 const units=z.object({image_tokens:count.optional(),text_tokens:count.optional(),cached_tokens:count.optional(),reasoning_tokens:count.optional()});
 const usage=z.object({input_tokens:count.optional(),output_tokens:count.optional(),total_tokens:count.optional(),
   input_tokens_details:units.optional(),output_tokens_details:units.optional()});
-const item=z.object({b64_json:z.string().optional(),encrypted_edit_state:z.string().optional(),revised_prompt:z.string().optional()});
+const item=z.object({b64_json:z.string().optional(),encrypted_edit_state:z.string().optional(),revised_prompt:z.string().nullish().transform(v=>v??undefined)});
 const imageResponse=z.object({model:z.string().optional(),size:z.string().optional(),quality:z.string().optional(),
   output_format:z.string().optional(),usage:usage.optional(),svg_usage:usage.extend({model:remoteId.optional()}).optional(),data:z.array(item).max(10)});
 const response=z.object({id:remoteId,status:z.string(),usage:usage.optional(),output:z.array(z.unknown()).optional()});
@@ -189,15 +189,20 @@ export function decodeReply(a:Img2ImgRequest,raw:unknown,requestId?:string):Imag
   return r;
 }
 export async function requestImage(a:Img2ImgRequest,wire:Wire,progress?:Progress):Promise<ImageReply>{
-  let requestId:string|undefined;
+  let requestId:string|undefined,responseId:string|undefined;
+  const observe:Progress=event=>{
+    responseId??=event.responseId;
+    // A busy state writer must not stop us reading the paid result.
+    try{progress?.(event);}catch{/* The final delivery also carries the response ID. */}
+  };
   try{
     const res=await openaiHttp(wire.route,wire.body);
     requestId=safeId(res.headers.get('x-request-id'));
-    const raw=a.stream?await events(res,wire,progress):JSON.parse(await boundedText(res));
+    const raw=a.stream?await events(res,wire,observe):JSON.parse(await boundedText(res));
     return decodeReply(a,raw,requestId);
   }catch(e){
     if(e instanceof OpenAIError) return {...base(a,e.id),error:e.message,terminal:e.terminal};
-    return {...base(a,requestId),error:'openai_response_unconfirmed',terminal:false};
+    return {...base(a,requestId),responseId,error:'openai_response_unconfirmed',terminal:false};
   }
 }
 export function generateFromText(a:Text2ImageRequest){return requestImage(a,encodeOpenAI(a,false));}
