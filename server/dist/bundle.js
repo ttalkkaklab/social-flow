@@ -163900,7 +163900,14 @@ function cohortRate(row2) {
   } else {
     if (!followUp || followUp.releaseId === row2.releaseId) return unavailable("distinct_followup_required");
     const week = 168 * 36e5, published = Date.parse(followUp.publicUtc);
-    const offset = published - Date.parse(followUp.sourceUtc) - week;
+    const source4 = Date.parse(followUp.sourceUtc);
+    const offset = published - source4 - week;
+    const calendar = new Intl.DateTimeFormat("en-CA", { timeZone: row2.timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
+    const dayAt = (ms) => {
+      const fields3 = Object.fromEntries(calendar.formatToParts(ms).map((part) => [part.type, part.value]));
+      return [fields3.year, fields3.month, fields3.day].join("-");
+    };
+    if (row2.startDate !== dayAt(source4) || row2.endDate !== dayAt(published + week - 1) || dayAt(Date.parse(followUp.dataThroughUtc)) < row2.endDate) return unavailable("release_date_mismatch");
     if (Math.abs(offset) > 9e5 || Date.parse(followUp.dataThroughUtc) < published + week)
       return unavailable("outside_pilot_window");
   }
@@ -164504,6 +164511,7 @@ var cutRole = external_exports.object({
 }).strict();
 var actions2 = {
   status: external_exports.object({}).strict(),
+  setReviewState: external_exports.object({ state: external_exports.enum(["suspended", "recovering", "informal"]), expectedHead: revision2.nullable(), reason: answer }).strict(),
   catalog: external_exports.object({}).strict(),
   withdrawInput: external_exports.object({ evidenceId: external_exports.string().regex(/^[A-Za-z0-9_-]{1,128}$/), expectedHead: revision2.nullable() }).strict(),
   selectCut: external_exports.object({ platform, file: answer, expectedHead: revision2.nullable() }).strict(),
@@ -164538,6 +164546,7 @@ var returnReview = external_exports.object({
   episode: episodeSchema.shape.episode.optional(),
   action: external_exports.enum(actionNames),
   data: external_exports.union([
+    actions2.setReviewState,
     actions2.withdrawInput,
     actions2.selectCut,
     actions2.recordCutCheck,
@@ -164558,8 +164567,24 @@ function reviewReturn({ action: action2, episode, data = {} }) {
   if (!episode) throw Error("Supply the episode directory");
   const dir = directoryFor(episode);
   const ledger = load26("../../skills/_shared/episode-authoring/return-review-ledger.js");
-  const state3 = ledger.read(dir);
+  let state3;
+  try {
+    state3 = ledger.read(dir);
+  } catch (error2) {
+    if (action2 !== "status") throw error2;
+    return {
+      verification: "suspended",
+      writable: false,
+      ...ledger.tier("suspended"),
+      ...returns.episode(dir, bytesAt(join24(dir, "scenes.js")) ? readBoard(dir).win : void 0)
+    };
+  }
   const save4 = (payload) => ({ head: ledger.append(dir, { action: action2, ...payload }, state3), action: action2 });
+  if (action2 === "setReviewState") {
+    const request3 = actions2.setReviewState.parse(data);
+    if (request3.state === "recovering" && state3.verification !== "suspended" || request3.state === "informal" && state3.verification !== "recovering") throw Error("Invalid review state transition");
+    return { ...save4(request3), verification: request3.state };
+  }
   if (action2 === "withdrawInput") {
     const request3 = actions2.withdrawInput.parse(data);
     if (state3.withdrawn.has(request3.evidenceId)) return { head: state3.head, action: action2, alreadyWithdrawn: true };
@@ -164575,7 +164600,8 @@ function reviewReturn({ action: action2, episode, data = {} }) {
   if (action2 === "status") return {
     head: state3.head,
     returnCoverage: coverage2,
-    verification: "informal",
+    verification: state3.verification,
+    ...ledger.tier(state3.verification),
     deliveries: coverage2?.stage === "storyboard" ? coverage2.deliveries : ledger.deliveries(dir, state3, null, null)
   };
   if (!coverage2) throw Error("Save a reviewed returnPlan first");
@@ -164593,7 +164619,7 @@ function reviewReturn({ action: action2, episode, data = {} }) {
   return save4({ ...request2, editionDigest: selection2.editionDigest, planDigest: load26("../../skills/_shared/episode-authoring/revision.js").digest(coverage2.plan) });
 }
 var episodeAuthoringTools = [
-  authoringTool("story_return_review", "Review reasons to return", "Use catalog for motive selection. For an episode read status, then send action-specific data with expectedHead to save informalNote, withdrawInput by evidenceId, selectCut by platform and episode-relative file, or recordCutCheck. Compare mature segment exports via compareRetention or matched counts via cohortRate. No publication or automatic verification.", returnReview, reviewReturn),
+  authoringTool("story_return_review", "Review reasons to return", "Use catalog for motive selection. For an episode read status, then send action-specific data with expectedHead to save informalNote, setReviewState for the channel (suspended, recovering, informal), withdrawInput by evidenceId, selectCut by platform and episode-relative file, or recordCutCheck. Compare mature segment exports via compareRetention or matched counts via cohortRate. No publication or automatic verification.", returnReview, reviewReturn),
   authoringTool("action_resolve", "Resolve action attributes", "Read-only v2. Start with path, sceneNo and expectedSha256. Supply a draft with source, named entities and motions. Resolve the earliest missing slots, inspect the clauses and pass draft as actionSpec and shots as draft to shot_composition_preview. Route advice never selects a provider.", actionResolveSchema, (input2) => {
     const { win, sha256: sha2565 } = readBoard(input2.path);
     return resolveAction(win, sha2565, input2);

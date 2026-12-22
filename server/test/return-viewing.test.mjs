@@ -73,6 +73,8 @@ test('saved informal feedback, pre-comparison withdrawal and per-platform delive
   assert.equal((await call('story_read',{episode})).returnCoverage.informalReads[0].reasonOrNull,null);
   await assert.rejects(run('withdrawInput',{expectedHead:null,evidenceId:'vote2'}),/head_moved/);
   writeFileSync(join(dir,'scenes.js'),'window.SCENES=[];window.STORY={};');
+  assert.equal((await run('status')).returnCoverage.stage,'synopsis');
+  writeFileSync(join(dir,'scenes.js'),'window.SCENES=[{id:"s0001",scene:1,type:"main"}];window.STORY={};');
   writeFileSync(join(episode,'a.mp4'),'a');
   writeFileSync(join(episode,'b.mp4'),'b');
   const a=await run('selectCut',{expectedHead:head,platform:'youtube',file:'a.mp4'});
@@ -85,4 +87,27 @@ test('saved informal feedback, pre-comparison withdrawal and per-platform delive
   assert.deepEqual((await run('status')).deliveries.map(d=>d.status),['removed','unchecked']);
   writeFileSync(join(episode,'a.mp4'),'changed');
   assert.equal((await run('status')).deliveries[0].status,'stale');
+});
+
+test('channel suspension and recovery project pending even without a local comparison',async t=>{
+  const workspace=mkdtempSync(join(tmpdir(),'return-status-'));
+  t.after(()=>rmSync(workspace,{recursive:true,force:true}));
+  setupProject(workspace);
+  const create=topic=>manageProject({action:'episode',workspace,topic}).episode;
+  const episode=create('a'),other=create('b');
+  const fixture=synopsisFixture({promises,returnPlan});
+  writeFileSync(join(other,'storyboard','synopsis.md'),fixture.document);
+  let head=null;
+  for (const state of ['suspended','recovering','informal']) {
+    const saved=await call('story_return_review',{episode,action:'setReviewState',data:{state,expectedHead:head,reason:'Audit'}});
+    head=saved.head;
+    const status=await call('story_return_review',{episode:other,action:'status'});
+    assert.equal(status.verification,state);
+    assert.equal(status.returnCoverage.review?.status,state==='informal'?undefined:'pending');
+    assert.deepEqual(status.returnCoverage.review,status.review);
+  }
+  writeFileSync(join(episode,'..','..','.work','return-reviews','000000000000.json'),'{}');
+  const broken=await call('story_return_review',{episode:other,action:'status'});
+  assert.equal(broken.writable,false);
+  assert.equal(broken.returnCoverage.review.status,'pending');
 });

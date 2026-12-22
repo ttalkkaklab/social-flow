@@ -26,3 +26,13 @@ test('same day plays cannot replace a complete first-view cohort or certified fo
   for (const patch of [{denominator:0},{numerator:41},{dataThrough:'2026-11-13'},{metric:'strand_continuation'}])
     assert.equal((await measure(patch)).status,'unavailable');
 });
+
+test('matched continuation requires the release dates in the channel time zone',async()=>{
+  const cohort={...base,metric:'strand_continuation',numerator:4,denominator:8,endDate:'2026-11-15',dataThrough:'2026-11-16',
+    followUp:{releaseId:'next',editionDigest:'c'.repeat(64),certifiedLaterDate:true,sourceUtc:'2026-11-01T01:00:00Z',
+      publicUtc:'2026-11-08T01:15:00Z',dataThroughUtc:'2026-11-16T00:00:00Z'}};
+  const measure=patch=>metric('cohortRate',{cohort:{...cohort,...patch}});
+  assert.equal((await measure({})).rate,0.5);
+  assert.equal((await measure({startDate:'2026-10-01',endDate:'2026-10-15'})).status,'unavailable');
+  assert.equal((await measure({followUp:{...cohort.followUp,publicUtc:'2026-11-08T01:15:01Z'}})).status,'unavailable');
+});

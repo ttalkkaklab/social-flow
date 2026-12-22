@@ -123,6 +123,7 @@ function episode(dir,board,{publicView=false}={}) {
   const p = selected.option?.returnPlan;
   if (!p || !selected.presentation) return {};
   const scenario = read('scenario.md');
+  if (!board?.SCENES?.length) board = undefined;
   const stage = board?'storyboard':scenario?'story':'synopsis';
   const story = digest([synopsis,scenario]);
   const revision = board ? require('./storyboard.js').performanceRevision(dir,board,story,scenario) :
@@ -132,7 +133,7 @@ function episode(dir,board,{publicView=false}={}) {
     const sibling = require('./story-promises.js').selectedSibling(dir,p.callback);
     const {beat,quote} = p.callback.anchor;
     if (sibling && unique(sibling.selected.option.beats[beat-1]?.quote,quote))
-      report.history = {status:'matched',sourceRevision:sibling.saved.story,releaseVerified:false};
+      report.history = {status:'unverified',quoteMatched:true,observedRevision:sibling.saved.story,releaseVerified:false};
     else report.findings.push({code:'callback_unverified',repair:'Check the completed sibling and exact source quote.'});
   }
   if (scenario) {
@@ -165,7 +166,10 @@ function episode(dir,board,{publicView=false}={}) {
     report.findings.push({code:'cue_unmapped',role:a.role,repair:'Check the action or line in viewing order.'});
   const ledger = require('./return-review-ledger.js');
   try { ledger.apply(dir,report,ledger.read(dir),publicView); }
-  catch { Object.assign(report,ledger.tier('suspended')); }
+  catch {
+    const pending = ledger.tier('suspended');
+    Object.assign(report,{...pending,findings:[...report.findings,...pending.findings]});
+  }
   return {returnCoverage:report};
 }
 module.exports.episode = episode;

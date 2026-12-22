@@ -62,7 +62,16 @@ export function cohortRate(row) {
         if (!followUp || followUp.releaseId === row.releaseId)
             return unavailable('distinct_followup_required');
         const week = 168 * 3600000, published = Date.parse(followUp.publicUtc);
-        const offset = published - Date.parse(followUp.sourceUtc) - week;
+        const source = Date.parse(followUp.sourceUtc);
+        const offset = published - source - week;
+        const calendar = new Intl.DateTimeFormat('en-CA', { timeZone: row.timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
+        const dayAt = (ms) => {
+            const fields = Object.fromEntries(calendar.formatToParts(ms).map(part => [part.type, part.value]));
+            return [fields.year, fields.month, fields.day].join('-');
+        };
+        if (row.startDate !== dayAt(source) || row.endDate !== dayAt(published + week - 1) ||
+            dayAt(Date.parse(followUp.dataThroughUtc)) < row.endDate)
+            return unavailable('release_date_mismatch');
         if (Math.abs(offset) > 900000 || Date.parse(followUp.dataThroughUtc) < published + week)
             return unavailable('outside_pilot_window');
     }

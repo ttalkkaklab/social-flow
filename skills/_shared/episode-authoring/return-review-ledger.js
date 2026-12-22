@@ -44,7 +44,8 @@ function read(dir) {
   }
   const slug = path.basename(path.dirname(dir));
   const withdrawn = new Set(records.filter(r=>r.action==='withdrawInput').map(r=>r.evidenceId));
-  return {head,count:records.length,withdrawn,records:records.filter(r=>r.episode===slug)};
+  const verification = records.findLast(r=>r.action==='setReviewState')?.state ?? 'informal';
+  return {head,count:records.length,withdrawn,verification,records:records.filter(r=>r.episode===slug)};
 }
 const filename = n => String(n).padStart(12,'0')+'.json';
 
@@ -66,18 +67,30 @@ function append(dir, input, state) {
   return hash;
 }
 
-function cutHash(dir,relative) {
+const cutCache = new Map();
+function cutHash(dir,relative,allowCache=false) {
   const root = fs.realpathSync(path.dirname(dir));
   if (!relative || path.isAbsolute(relative) || relative.split(/[\\/]/).some(v=>!v || v==='.' || v==='..') ||
       !/\.(mp4|mov|m4v|webm)$/i.test(relative)) throw Error('Expected episode-relative video');
   const file = path.join(root,relative);
   if (fs.realpathSync(file)!==file || !fs.lstatSync(file).isFile()) throw Error('Expected regular episode video');
+  const signature = () => {
+    const {dev,ino,size,mtimeNs,ctimeNs} = fs.statSync(file,{bigint:true});
+    return [dev,ino,size,mtimeNs,ctimeNs].join(':');
+  };
+  const version = signature();
+  const cached = cutCache.get(file);
+  if (allowCache && cached?.version===version) return cached.hash;
   const fd = fs.openSync(file,'r');
   try {
     const hash = createHash('sha256'), chunk = Buffer.allocUnsafe(1024*1024);
     let bytes;
     while ((bytes=fs.readSync(fd,chunk,0,chunk.length,null))) hash.update(chunk.subarray(0,bytes));
-    return hash.digest('hex');
+    if (signature()!==version) throw Error('cut_changed: reread the file');
+    if (cutCache.size>=32) cutCache.delete(cutCache.keys().next().value);
+    const value = hash.digest('hex');
+    cutCache.set(file,{version,hash:value});
+    return value;
   } finally { fs.closeSync(fd); }
 }
 
@@ -95,7 +108,7 @@ function deliveries(dir,state,boardRevision,planDigest) {
   return Array.from(selections(state).values(),({selection,check})=>{
     const {platform,editionDigest} = selection;
     let current = false;
-    try { current = cutHash(dir,selection.file)===editionDigest; } catch { /* Missing media invalidates evidence. */ }
+    try { current = cutHash(dir,selection.file,true)===editionDigest; } catch { /* Missing media invalidates evidence. */ }
     const row = {platform,selectionDigest:selection.hash,editionDigest,roles:[]};
     if (!current || check && (check.boardRevision!==boardRevision || check.planDigest!==planDigest))
       return {...row,status:'stale'};
@@ -111,7 +124,7 @@ function tier(status) {
 }
 
 function apply(dir,report,state,publicView) {
-  const mode = tier(state.records.findLast(r=>r.action==='suspend')?'suspended':'unenrolled');
+  const mode = tier(state.verification);
   report.tier = mode.tier;
   report.review = mode.review;
   report.findings.push(...mode.findings);

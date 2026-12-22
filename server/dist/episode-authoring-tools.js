@@ -290,6 +290,7 @@ const cutRole = z.object({
 }).strict();
 const actions = {
     status: z.object({}).strict(),
+    setReviewState: z.object({ state: z.enum(['suspended', 'recovering', 'informal']), expectedHead: revision.nullable(), reason: answer }).strict(),
     catalog: z.object({}).strict(),
     withdrawInput: z.object({ evidenceId: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/), expectedHead: revision.nullable() }).strict(),
     selectCut: z.object({ platform, file: answer, expectedHead: revision.nullable() }).strict(),
@@ -305,7 +306,7 @@ const actions = {
 const actionNames = Object.keys(actions);
 const returnReview = z.object({
     episode: episodeSchema.shape.episode.optional(), action: z.enum(actionNames),
-    data: z.union([actions.withdrawInput, actions.selectCut, actions.recordCutCheck, actions.informalNote,
+    data: z.union([actions.setReviewState, actions.withdrawInput, actions.selectCut, actions.recordCutCheck, actions.informalNote,
         actions.compareRetention, actions.cohortRate, actions.status]).optional(),
 }).strict();
 function reviewReturn({ action, episode, data = {} }) {
@@ -322,8 +323,24 @@ function reviewReturn({ action, episode, data = {} }) {
         throw Error('Supply the episode directory');
     const dir = directoryFor(episode);
     const ledger = load('../../skills/_shared/episode-authoring/return-review-ledger.js');
-    const state = ledger.read(dir);
+    let state;
+    try {
+        state = ledger.read(dir);
+    }
+    catch (error) {
+        if (action !== 'status')
+            throw error;
+        return { verification: 'suspended', writable: false, ...ledger.tier('suspended'),
+            ...returns.episode(dir, bytesAt(join(dir, 'scenes.js')) ? readBoard(dir).win : undefined) };
+    }
     const save = (payload) => ({ head: ledger.append(dir, { action, ...payload }, state), action });
+    if (action === 'setReviewState') {
+        const request = actions.setReviewState.parse(data);
+        if (request.state === 'recovering' && state.verification !== 'suspended' ||
+            request.state === 'informal' && state.verification !== 'recovering')
+            throw Error('Invalid review state transition');
+        return { ...save(request), verification: request.state };
+    }
     // Withdrawal remains available before comparison and after a plan is removed.
     if (action === 'withdrawInput') {
         const request = actions.withdrawInput.parse(data);
@@ -339,7 +356,7 @@ function reviewReturn({ action, episode, data = {} }) {
     const board = bytesAt(join(dir, 'scenes.js')) ? readBoard(dir).win : undefined;
     const coverage = returns.episode(dir, board).returnCoverage;
     if (action === 'status')
-        return { head: state.head, returnCoverage: coverage, verification: 'informal',
+        return { head: state.head, returnCoverage: coverage, verification: state.verification, ...ledger.tier(state.verification),
             deliveries: coverage?.stage === 'storyboard' ? coverage.deliveries : ledger.deliveries(dir, state, null, null) };
     if (!coverage)
         throw Error('Save a reviewed returnPlan first');
@@ -364,7 +381,7 @@ function reviewReturn({ action, episode, data = {} }) {
     return save({ ...request, editionDigest: selection.editionDigest, planDigest: load('../../skills/_shared/episode-authoring/revision.js').digest(coverage.plan) });
 }
 export const episodeAuthoringTools = [
-    authoringTool('story_return_review', 'Review reasons to return', 'Use catalog for motive selection. For an episode read status, then send action-specific data with expectedHead to save informalNote, withdrawInput by evidenceId, selectCut by platform and episode-relative file, or recordCutCheck. Compare mature segment exports via compareRetention or matched counts via cohortRate. No publication or automatic verification.', returnReview, reviewReturn),
+    authoringTool('story_return_review', 'Review reasons to return', 'Use catalog for motive selection. For an episode read status, then send action-specific data with expectedHead to save informalNote, setReviewState for the channel (suspended, recovering, informal), withdrawInput by evidenceId, selectCut by platform and episode-relative file, or recordCutCheck. Compare mature segment exports via compareRetention or matched counts via cohortRate. No publication or automatic verification.', returnReview, reviewReturn),
     authoringTool('action_resolve', 'Resolve action attributes', 'Read-only v2. Start with path, sceneNo and expectedSha256. Supply a draft with source, named entities and motions. Resolve the earliest missing slots, inspect the clauses and pass draft as actionSpec and shots as draft to shot_composition_preview. Route advice never selects a provider.', actionResolveSchema, input => {
         const { win, sha256 } = readBoard(input.path);
         return resolveAction(win, sha256, input);
