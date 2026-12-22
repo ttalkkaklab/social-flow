@@ -1,6 +1,9 @@
-# Persistent locations (v1)
+# Persistent locations
 
-A location is an immutable 3D set plus semantic JSON, not a collection of independently generated angles. Use the existing storyboard/produce skills; `location_manage` is the bundled local tool. It never calls paid providers. `build` uses Blender when it is installed (`source.blend` and `preview.glb`), or three.js with `renderer:"threejs"` or without Blender (`preview.glb` alone). Either way `shot_image` frames each shot with the set's three.js composition guide; the per-shot `render` references and `previz` clips need a Blender build.
+Start with [whole Blender locations](whole-location-sets.md). The local `location_manage`
+tool uses one authored set per physical site, even for a single shot. The detailed
+master supplies neutral survey and composition renders. A lightweight derivative supplies
+the animatic. Older primitive and three.js sets remain readable for legacy boards.
 
 ## Contents
 
@@ -14,28 +17,21 @@ A location is an immutable 3D set plus semantic JSON, not a collection of indepe
 
 ## Sets for shared places and their sheet panels
 
-A place two or more picture shots use gets a set before its shot images, in the backgrounds
-step of the production order. Without one each picture recomposes the room from its sheet panel
-and the prompt, and the camera and the people's places drift from shot to shot; `shot_image`
-says so with `location_set_recommended` and still generates. A place in one shot may keep its
-sheet picture alone.
+List the channel's sites before creating a background. Reuse the same restaurant
+for its street, entrance, kitchen and dining tables. Direct another camera in that
+world when the story moves. Check the plan, both views of every zone and detail
+renders before shooting. Correct the design and repeat the review as needed.
 
 Before placing an identifiable sign, posted form or other real-world fixture in the set,
 use the location sheet's [real pictures and visual observations](prop-research.md).
 Use the pictures to place the fixture and its mounting in the model, then check its
 visible face, proportions and lettering in each painted panel.
 
-Author the spec from the location sheet (its description, `layout` and panels): walls, floor,
-openings, fixed furniture and the props people touch, in metres. Build it, write the manifest
-path on the sheet (`SB_DOC.locations[].manifest`, relative to the storyboard) and align its
-`cameras.front` with the sheet's establishing view.
-
-Then make the sheet's panels from the set, so the real pictures and the set agree:
-`location_manage {action:"match", board, locationId}` renders the set from the front camera
-and from the same camera turned 180° round its target (brought inside the wall it would stand
-behind), each at the panel's size. Edit each guide into the real place with the saved image
-model — keep its camera, horizon and every object where it stands; paint materials and light —
-save it as `panels.front` or `panels.back`, and run `match` again. For each view it returns the
+Pin the reviewed site on the sheet. For every filmed zone, call
+`location_manage {action:"match", board, locationId, zoneId}`. It returns the measured
+front and reverse guides. Within the authorized image workflow align materials,
+lighting and perspective. Save the matching views as `panels["<zone>-front"]` and
+`panels["<zone>-back"]`. Run `match` again. For each view it returns the
 guide, the panel's score, an overlay and a status: `aligned`, `misaligned` (under 0.25) or
 `panel_missing`, with the next step in `next`. Results are cached by their inputs under
 `storyboard/locations/<id>-<view>-<fingerprint>/`; the board is not written. Before a shot
@@ -115,18 +111,19 @@ compare generated opening/closing frames and actual clip playback with these ref
 
 ## Author and build
 
-Write a JSON spec with schemaVersion:1, safe `id`, positive `revision`, `name`, `description`, `units:"metres"`, `up:"Z"`, provenance `{kind:"authored"|"measured"|"reconstructed",notes}`, nonempty `invariants`, `objects`, `states` and `cameras`.
-Objects have permanent `id`, `label`, kind box/cylinder/sphere, position/size xyz in metres, optional rotation xyz degrees, hex color, optional role `wall`. Model recognizable assemblies (tabletop + legs, window frame + sill), not labelled boxes. Record inferred geometry in provenance.
-States map IDs to `{label,light:0..5,objects:{objectId:{position?,rotation?,visible?}}}`. Do not move fixed architecture for a state; publish a new revision. Cameras map IDs to `{position,target,lensMm,width,height,end?}`. `end` may supply a second position/target for a linear path. A 36mm horizontal sensor fixes projection across Blender and the web viewer.
+Follow the [Blender handoff](whole-location-sets.md#blender-handoff). Call
+`location_manage {action:"build", spec:"/absolute/spec.json", sourceBlend:"/absolute/site.blend", root:"/absolute/data/channel/assets/locations"}`.
+Review the returned survey with `review_site`. Pin the returned path and hash
+in the episode's background sheet. Keep fixed architecture in place across states.
+Publish a higher revision for repairs. Use `upgrade_site` to migrate the episode.
 
-Call `location_manage` with `{action:"build",spec:"/absolute/spec.json",root:"/absolute/data/channel/assets/locations"}`. It creates `id/vN/location.json`, `preview.glb` and hashes, plus `source.blend` when Blender builds it. Existing versions are never overwritten. Change the spec and increment revision for edits. GLB is the browser preview. A Blender build's own renders are the appearance authority for `render`, `sheet` and
-`previz`; shot images take their composition from the set's guide and their look from the place picture. Do not edit generated files in place. Write the returned manifest path on the background sheet (`SB_DOC.locations[].manifest`, relative to the storyboard directory, through `storyboard_apply` globals) so the sheet's detail page opens the set; bump that path when a new revision replaces it.
+For an additional angle sheet or an older asset, use the following command.
 
 `{action:"sheet",manifest:".../location.json",stateId:"day"}` renders the set's angle sheet: every registered camera, eight compass angles (`orbit-n` … `orbit-nw`, named for the side the camera stands on, +Y being north) and a plan view (`top`), framed on the standing objects so a large ground plane does not push the cameras away. Without `output` it replaces `vN/angles/<stateId>/` with the PNGs and a `sheet.json` (manifest hash, camera of each frame, hashes); the storyboard's background card and the library detail page list those images. One state takes about 20–50 s locally. `cameras:{"view-1":{position,target,lensMm,width,height}}` adds an angle that later calls keep, and `null` removes one; the 3D viewer's "이 각도 내보내기" button downloads such a file from the angle being viewed. With `output` the call writes a one-off sheet into a new directory instead. Inspect these real images before committing to a set.
 
 ## Bind and render a shot
 
-`{action:"bind",board:".../storyboard/scenes.js",shotId:"s0001",manifest:".../location.json",stateId:"day",cameraId:"wide",mustShow:["door"]}` writes `shot.location`. `worldId` still controls the episode's world/style; location controls physical space. `visual.camera` remains the narrative camera direction; numerical location camera coordinates are not reconstructed from that prose.
+`{action:"bind",board:".../storyboard/scenes.js",shotId:"s0001",manifest:".../location.json",zoneId:"hall",stateId:"day",cameraId:"hall-front",mustShow:["door"]}` writes `shot.location`. `worldId` still controls the episode's world/style; location controls physical space. `visual.camera` remains the narrative camera direction; numerical location camera coordinates are not reconstructed from that prose.
 
 `{action:"render",board:".../scenes.js",shotId:"s0001"}` writes clean start/end PNGs and `visual.location` evidence. Inspect the actual renders, then record the inspection with the `approve` action (`reviewer` and observed `notes`); this is an inspection record, not a spending approval. The record binds to manifest bytes, state, camera, required landmarks and visual.camera. Changing any input makes evidence stale. A stale image may still be displayed in old HTML, but cannot enter new generation. Refresh the board after every change.
 
@@ -197,7 +194,7 @@ it as Image 2, the place's materials, colours, light and fixed details but never
 or framing; then the character panels for appearance. A model that packs late references into
 one sheet (Codex) thus keeps the guide and the real place whole. When the saved model has no
 room, the characters' back panels give way first (unless the crop shows a back), then the
-sheet picture. Any flat dark area past the set's edge is to be painted as the place continuing. On a `dutch`
+sheet picture. If a shot sees past the designed perimeter, extend the set and review it again. On a `dutch`
 shot the prompt drops the horizon from what Image 1 fixes and asks for the tilt, since the
 render is level.
 It adds the set inventory, invariants, state and which proxy colour is whom. Set names, state
@@ -212,7 +209,7 @@ the moving camera's landing. Endpoint transforms participate in the render cache
 The render rides as
 `role:"composition"`, `use:"image"`, so it never reaches a video call, and
 `visual.locationFrame` records the set, state, camera, fingerprint and render hashes.
-Without a manifest the sheet picture leads as before, with a warning that its angle is not the
+On legacy boards without a manifest the sheet picture leads as before, with a warning that its angle is not the
 shot's (`location_set_recommended` when two or more shots use the place).
 
 When a start image made from a set is recorded — a server run, or a host image adopted with

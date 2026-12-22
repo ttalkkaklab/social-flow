@@ -25,49 +25,28 @@ silently bypassed. Required real-object evidence must be ready before drawing th
   and locally recognizable fixtures. Save `research: {query, sources: [{url, image, observed}], observed}`
   for every set. Use its ID
   for the panel plans and compare each visible fixture with the saved photos in both views.
-  Write canonical `SB_DOC.locations` in `scenes.js`, including
-  one-off backgrounds and abstract stages. Each entry has `id`, `name`, `description`,
-  `layout` (entrances, landmarks, actor/object positions and movement space), `lighting`
-  (time/weather/light), `invariants` (what stays consistent), `panels: {front, back}`
-  (image paths relative to the storyboard), and optional legacy `imageUrl`, `sheetPath`,
-  `manifest`. Generate **both front and back camera views by default**, as separate images,
-  with the saved image model and existing spending authorization. Plan and quote both calls.
-  Define front as the establishing camera looking into the space; back looks across that same
-  space from the opposite side, 180 degrees around it. Describe both camera positions, look
-  targets and visible landmarks in `layout` before generating. Make the front first, then
-  use it as a reference for the back with the opposite viewpoint explicitly described:
-  preserve architecture, object world positions, materials, time and light; reveal the
-  opposite side, never mirror the front image. Follow [image routing](../../_shared/image-routing.md)
-  for the saved model's reference support; never switch models silently. Inspect both images
-  and save their paths in `panels.front` and `panels.back`. `imageUrl` may alias the front for
-  older readers. Explicit text-only requests record the two planned views without generating.
-  Reuse existing panels; report a missing direction and generate it within authorization.
-  Missing media is reported with the background sheet. Use `visual.locationId` to reference
-  this planning sheet. For each shot, choose `shot_icons.backgroundView:"front"|"back"`
-  from its opening camera position relative to this layout. It saves
-  `visual.camera.backgroundView`; omission keeps the earlier choice, initially `front`.
-  A reverse shot uses `back` when it looks toward the opposite side of this space;
-  a character turning around, a high/low angle or camera movement alone does not change it.
-  `shot_image` selects that panel, never both opposing views. Legacy `imageUrl` is reused
-  with a missing-view warning only for legacy front-only sheets. A missing back panel or a
-  missing selected panel on a directional sheet refuses generation without a built set. It does not replace the production `visual.location` binding.
-  For built sets, also follow [location assets](location-assets.md); link the real manifest
-  and its shared views. For a built set, align `cameras.front` (or the first manifest camera
-  when unnamed) with the sheet's establishing front view. Its horizontal position-to-target
-  axis defines front; back is the opposite direction. `shot_image` uses `backgroundView`
-  (default front) when rendering the opening camera. An authored subject view or POV/OTS
-  on the opposite side reports `background_view_conflict`; correct the view, background
-  direction or blocking rather than rotating the actor or substituting a picture silently.
-  A place one shot uses needs no 3D set; a place two or more picture shots share gets one before
-  its shot images, and its panels are then painted from the set's guides with `location_manage`
-  `match` instead of being drawn free ([location assets](location-assets.md#sets-for-shared-places-and-their-sheet-panels)).
-- **Channel-shared backgrounds:** a place every episode returns to (a series set on one
-  island, one house) may be written once at `assets/locations/<id>/background.json` — the
-  same fields as an `SB_DOC.locations` entry, its paths relative to that folder, the folder
-  name as its `id`. Pass this folder as `image_plan.directory` for its panels, with the
-  reference pictures relative to the folder. The channel library lists these before episode sheets. An episode that
-  uses the place still copies the entry into its own `SB_DOC.locations`, pointing `panels`
-  at the shared files, so its board stays self-contained.
+  Resolve one [whole Blender location](whole-location-sets.md) per physical site,
+  including a site used by one shot. Record the shared site once in `SB_DOC.locations`
+  with its `id`, `name`, `description`, `layout`, `lighting`, `invariants`, research,
+  `siteKey`, board-relative `manifest` and `manifestSha256`. Include the entrances,
+  landmarks, movement space, camera marks and time of day. Keep rooms inside the site.
+  A planning sheet's `visual.locationId` links the site. Bind the shot separately to
+  the same revision with `zoneId`. Text-only drafts plan the views and defer generation.
+- **Direction panels** come from the reviewed set. For each filmed zone, run
+  [match](location-assets.md#sets-for-shared-places-and-their-sheet-panels). Inspect the
+  establishing view and its reverse from the same world. Under existing authorization,
+  plan and quote both views and follow [image routing](../../_shared/image-routing.md).
+  Match each guide's exact perspective and reveal the opposite wall on the reverse.
+  Check both against research and save board-relative paths such as `panels["hall-front"]`
+  and `panels["hall-back"]`. Reuse verified panels. Report missing views.
+  Choose `shot_icons.backgroundView:"front"|"back"` from the zone's opening camera.
+  It saves `visual.camera.backgroundView` and defaults to front. Turning an actor or
+  changing camera height alone keeps this direction. Correct any
+  `background_view_conflict` in the camera, direction or blocking.
+- **Channel sharing** reuses the same revision and panel files across episodes.
+  Keep older `background.json`, `imageUrl` and `panels.front` or `panels.back` sheets
+  readable for legacy boards. For an abstract stage record the appropriate sheet
+  or the explicit reason below.
 
 If a category has no subjects, set `SB_DOC.assetSheetNotes.characters`, `.props` or
 `.locations` to an explicit not-applicable reason. Do not manufacture a character for a

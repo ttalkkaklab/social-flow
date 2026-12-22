@@ -70,7 +70,9 @@ new version and select it explicitly when rebinding a shot.
 ## Choose the shot before writing coordinates
 
 1. Read the scene actions, cast IDs, prop ledger and the preceding shot's closing
-   state. Read the location manifest's camera coordinates and object positions.
+   state. Resolve the [reviewed site](whole-location-sets.md) and choose its working
+   zone. Read the zone's camera coordinates and object positions. Keep the world origin
+   for each room. For a through move include the ordered route and a key in each zone.
    Identify what the audience should see first, which action changes their
    attention, and what they must see at the cut. Put the first decision in the
    board's opening view and the other two in `staging.cue` and `staging.landing`.
@@ -97,7 +99,7 @@ new version and select it explicitly when rebinding a shot.
 ## Bind and play
 
 This example assumes two registered character sheets (`mara` and `eli`), a
-registered `case` and an existing set with state `day` and camera `wide`. The
+registered `case` and an existing set with state `day` and camera `hall-front` in zone `hall`. The
 camera passes to the side; both hands meet in front of the actors. Replace the room
 marks with measurements from the actual location. A single camera key at 0 holds;
 multiple camera keys span 0 to 1. Give each `cameraAnchor:"via"` guide its own
@@ -109,7 +111,7 @@ the authored board keeps its scene or part length and its action-based cut cues.
 ```json
 {
   "action":"bind","board":"/show/episodes/exchange/storyboard/scenes.js","shotId":"s0001",
-  "manifest":"/show/assets/locations/office/v1/location.json","stateId":"day","cameraId":"wide",
+  "manifest":"/show/assets/locations/office/v1/location.json","zoneId":"hall","stateId":"day","cameraId":"hall-front",
   "continuityGroup":"desk-exchange","assetRoot":"/show/assets",
   "blocking":{"axis":["mara","eli"],"actors":[
     {"id":"mara","height":1.70,"color":"#cb7342","start":{"position":[-0.43,0,0],"rotationZDeg":90,"gazeTarget":"eli"}},

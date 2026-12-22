@@ -312,7 +312,9 @@ export function flowInputs(files, board, localBlocking = false, previousCast = f
                 }
             }
         }
-        const location = word(v.locationId) || (previousAssets ? '' : word(card.locationId) || word(scene.locationId));
+        const binding = object(card.shot?.location);
+        const zone = previousAssets ? '' : word(binding.zoneId);
+        const location = word(v.locationId) || (previousAssets ? '' : word(card.locationId) || word(scene.locationId) || (zone && word(binding.id)));
         if (location) {
             const places = locations.filter(p => p.id === location);
             let sharedFolder = '';
@@ -324,7 +326,7 @@ export function flowInputs(files, board, localBlocking = false, previousCast = f
             }
             const place = places[0] ?? {};
             const panels = object(place.panels);
-            const view = word(v.locationView);
+            const view = zone ? zone + '-' + (word(object(v.camera).backgroundView) || 'front') : word(v.locationView);
             const linked = refs.filter(r => ['background', 'location'].includes(word(r.role)));
             const panel = view ? panels[view] : place.imageUrl || place.referenceImage;
             const path = linked.length === 1 ? linked[0].path : sharedFolder && word(panel) ? resolve(sharedFolder, word(panel)) : panel;

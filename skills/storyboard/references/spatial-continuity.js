@@ -152,7 +152,7 @@ function sceneState(board) {
   const order = board.STRUCTURE?.scenes?.length ? outline(board,'shots').playback.map(row=>cards[row.no-1]) : cards;
   for (const card of order) {
     const loc = card.shot?.location || {}, visual = card.visual || {};
-    const place = loc.continuityGroup || loc.id || visual.locationId || card.locationId || scenes.get(card.scene)?.locationId || card.place;
+    const place = loc.zoneId ? loc.id+'/'+loc.zoneId : loc.continuityGroup || loc.id || visual.locationId || card.locationId || scenes.get(card.scene)?.locationId || card.place;
     const cast = people(card);
     const shared = cast.length>1 && board.STORY?.shotVideoVersion===2 && !visual.slide;
     if (!place) {

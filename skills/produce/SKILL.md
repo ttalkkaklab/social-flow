@@ -307,7 +307,7 @@ them, so its `storyboard/images/` fills here. **Skip the whole section on the sh
 recording); a **mixed** episode still generates the stills its generated scenes name. Slide
 scenes have no still here either — their screen is HTML, authored at §3.6.
 
-**Persistent locations.** Bind the shared set to each shot’s own camera and blocking. Render the required [Blender storyboard animatic](../compose-blender/SKILL.md) before requesting shot images. Cast sheets supply appearance. Use `location_manage previz` only for local playback on explicit request.
+**Persistent locations.** Reuse one [complete Blender site](../storyboard/references/whole-location-sets.md) across episodes. Check its survey review and revision. Bind each shot’s zone, camera and blocking within that world. Render the required [Blender storyboard animatic](../compose-blender/SKILL.md) before requesting shot images. Cast sheets supply appearance. Use `location_manage previz` only for local playback on explicit request.
 
 **The plan clears rule 13 first.** Go through each `bgPrompt` and the footage stills against
 absolute rule 13's list with profile.md §3 open for the target person — no still life as a

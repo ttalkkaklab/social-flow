@@ -17,16 +17,17 @@
   function validate(m){
     const e=[];
     if(!m||typeof m!=='object') return ['location must be an object'];
-    if(m.schemaVersion!==1||!id(m.id)||!Number.isInteger(m.revision)||m.revision<1) e.push('schemaVersion=1, safe id and positive revision required');
+    if(![1,2].includes(m.schemaVersion)||!id(m.id)||!Number.isInteger(m.revision)||m.revision<1) e.push('schemaVersion=1 or 2, safe id and positive revision required');
     if(typeof m.name!=='string'||!m.name.trim()||typeof m.description!=='string'||!m.description.trim()) e.push('name and description required');
     if(m.units!=='metres'||m.up!=='Z') e.push('location uses metres and Z up');
     if(!m.provenance||!['authored','measured','reconstructed'].includes(m.provenance.kind)||!m.provenance.notes) e.push('provenance kind and notes required');
+    if((m.schemaVersion===2)!==!!m.site) e.push('Only version 2 sets carry a site');
     const objects=m.objects;
-    if(!Array.isArray(objects)||!objects.length||objects.length>1000) return [...e,'objects must contain 1..1000 meshes'];
+    if(!Array.isArray(objects)||!objects.length||objects.length>(m.site?50000:1000)) return [...e,'invalid set mesh count'];
     const ids=new Set();
     objects.forEach(o=>{
       if(!o||!id(o.id)||ids.has(o.id)){e.push('invalid or duplicate object id');return;} ids.add(o.id);
-      if(!['box','cylinder','sphere'].includes(o.kind)||!vec(o.position)||!vec(o.size)||o.size.some(x=>x<=0)||!vec(o.rotation||[0,0,0])) e.push(o.id+': invalid geometry');
+      if(!(m.site?['mesh']:['box','cylinder','sphere']).includes(o.kind)||!vec(o.position)||!vec(o.size)||o.size.some(x=>x<=0)||!vec(o.rotation||[0,0,0])) e.push(o.id+': invalid geometry');
       if(!/^#[a-f0-9]{6}$/i.test(o.color||'')) e.push(o.id+': hex color required');
       if(o.fixed!==undefined&&typeof o.fixed!=='boolean')e.push(o.id+': fixed must be boolean');
       if(o.visible!==undefined&&typeof o.visible!=='boolean')e.push(o.id+': visible must be boolean');
@@ -80,7 +81,20 @@
     }
     return e;
   }
-  function resolvedObjects(m,stateId){return m.objects.map(o=>({...o,...(m.states[stateId]?.objects?.[o.id]||{})}));}
+  function resolvedObjects(m,stateId){
+    return m.objects.map(o=>{
+      const obj={...o,...(m.states[stateId]?.objects?.[o.id]||{})};
+      if(o.pivot && obj.rotation){
+        const arm=[...o.pivot];
+        for(let axis=0;axis<3;axis++){
+          const i=(axis+1)%3,j=(i+1)%3,angle=obj.rotation[axis]*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+          [arm[i],arm[j]]=[arm[i]*c-arm[j]*s,arm[i]*s+arm[j]*c];
+        }
+        obj.position=obj.position.map((v,i)=>v+o.pivot[i]-arm[i]);
+      }
+      return obj;
+    });
+  }
   // Blender interpolates world anchors linearly. Intersect the whole segment
   // with fixed boxes and leave 2 mm of tolerance for surface contact.
   function crossesSolid(a,b,box){
