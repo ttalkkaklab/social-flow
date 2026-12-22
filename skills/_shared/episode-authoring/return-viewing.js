@@ -109,7 +109,7 @@ function project(plan,stage,revision) {
 
 module.exports = {catalog,schema,validate,project,unique};
 
-function episode(dir,board,{publicView=false}={}) {
+function episode(dir,board,{publicView=false,state}={}) {
   const fs = require('node:fs'), path = require('node:path');
   const {digest} = require('./revision.js');
   const read = name=>{
@@ -165,7 +165,7 @@ function episode(dir,board,{publicView=false}={}) {
   for (const a of report.anchors) if (a.status!=='mapped')
     report.findings.push({code:'cue_unmapped',role:a.role,repair:'Check the action or line in viewing order.'});
   const ledger = require('./return-review-ledger.js');
-  try { ledger.apply(dir,report,ledger.read(dir),publicView); }
+  try { ledger.apply(dir,report,state ?? ledger.read(dir),publicView); }
   catch {
     const pending = ledger.tier('suspended');
     Object.assign(report,{...pending,findings:[...report.findings,...pending.findings]});

@@ -354,7 +354,7 @@ function reviewReturn({ action, episode, data = {} }) {
         return { ...save({ ...request, editionDigest }), editionDigest };
     }
     const board = bytesAt(join(dir, 'scenes.js')) ? readBoard(dir).win : undefined;
-    const coverage = returns.episode(dir, board).returnCoverage;
+    const coverage = returns.episode(dir, board, { state }).returnCoverage;
     if (action === 'status')
         return { head: state.head, returnCoverage: coverage, verification: state.verification, ...ledger.tier(state.verification),
             deliveries: coverage?.stage === 'storyboard' ? coverage.deliveries : ledger.deliveries(dir, state, null, null) };

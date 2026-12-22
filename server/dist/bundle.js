@@ -164596,7 +164596,7 @@ function reviewReturn({ action: action2, episode, data = {} }) {
     return { ...save4({ ...request3, editionDigest }), editionDigest };
   }
   const board = bytesAt(join24(dir, "scenes.js")) ? readBoard(dir).win : void 0;
-  const coverage2 = returns.episode(dir, board).returnCoverage;
+  const coverage2 = returns.episode(dir, board, { state: state3 }).returnCoverage;
   if (action2 === "status") return {
     head: state3.head,
     returnCoverage: coverage2,
