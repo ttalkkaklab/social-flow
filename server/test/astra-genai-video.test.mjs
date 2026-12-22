@@ -686,6 +686,28 @@ test('a new plan of the same scene sends its own request ID, so a retry after a 
   assert.equal(ids.length, 2);
   assert.notEqual(ids[0], ids[1]);
   assert.ok(ids.every(id => /^scene-[a-f0-9]{64}$/.test(id)));
+
+  // A status read must not start another submission while the first is waiting to retry.
+  const cancelled = new AbortController(), sleep = genaiProductionWait.sleep;
+  t.after(() => { genaiProductionWait.sleep = sleep; });
+  const receiptPath = path.join(dir, 'held.mp4.astra-genai.json');
+  const fetch = globalThis.fetch;
+  let submissions = 0, savedRequest;
+  globalThis.fetch = async (url, options) => {
+    if (route(url) === '/v1/generations' && ++submissions === 1)
+      return Response.json({error:{code:'service_unavailable',message:'production_priority: busy'}},
+        {status:503,headers:{'Retry-After':'120'}});
+    return fetch(url, options);
+  };
+  genaiProductionWait.sleep = async () => {
+    savedRequest = JSON.parse(fs.readFileSync(receiptPath)).requestPath;
+    await assert.rejects(getGenaiVideoStatus({receiptPath, download:false}), {code:'ELOCKED'});
+    cancelled.abort();
+  };
+  await assert.rejects(generateGenaiVideo('scene', scene('held.mp4'), cancelled.signal), {name:'AbortError'});
+  assert.equal(submissions, 1);
+  assert.equal(fs.existsSync(receiptPath), false);
+  assert.equal(fs.existsSync(savedRequest), false);
 });
 
 test('a scene download must have the native 8k+1 frames and is cut back to the storyboard frames', async t => {

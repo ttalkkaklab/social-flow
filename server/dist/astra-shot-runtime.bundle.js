@@ -1355,68 +1355,68 @@ var require_lockfile = __commonJS({
       });
     }
     function updateLock(file2, options) {
-      const lock2 = locks[file2];
-      if (lock2.updateTimeout) {
+      const lock3 = locks[file2];
+      if (lock3.updateTimeout) {
         return;
       }
-      lock2.updateDelay = lock2.updateDelay || options.update;
-      lock2.updateTimeout = setTimeout(() => {
-        lock2.updateTimeout = null;
-        options.fs.stat(lock2.lockfilePath, (err, stat2) => {
-          const isOverThreshold = lock2.lastUpdate + options.stale < Date.now();
+      lock3.updateDelay = lock3.updateDelay || options.update;
+      lock3.updateTimeout = setTimeout(() => {
+        lock3.updateTimeout = null;
+        options.fs.stat(lock3.lockfilePath, (err, stat2) => {
+          const isOverThreshold = lock3.lastUpdate + options.stale < Date.now();
           if (err) {
             if (err.code === "ENOENT" || isOverThreshold) {
-              return setLockAsCompromised(file2, lock2, Object.assign(err, { code: "ECOMPROMISED" }));
+              return setLockAsCompromised(file2, lock3, Object.assign(err, { code: "ECOMPROMISED" }));
             }
-            lock2.updateDelay = 1e3;
+            lock3.updateDelay = 1e3;
             return updateLock(file2, options);
           }
-          const isMtimeOurs = lock2.mtime.getTime() === stat2.mtime.getTime();
+          const isMtimeOurs = lock3.mtime.getTime() === stat2.mtime.getTime();
           if (!isMtimeOurs) {
             return setLockAsCompromised(
               file2,
-              lock2,
+              lock3,
               Object.assign(
                 new Error("Unable to update lock within the stale threshold"),
                 { code: "ECOMPROMISED" }
               )
             );
           }
-          const mtime = mtimePrecision.getMtime(lock2.mtimePrecision);
-          options.fs.utimes(lock2.lockfilePath, mtime, mtime, (err2) => {
-            const isOverThreshold2 = lock2.lastUpdate + options.stale < Date.now();
-            if (lock2.released) {
+          const mtime = mtimePrecision.getMtime(lock3.mtimePrecision);
+          options.fs.utimes(lock3.lockfilePath, mtime, mtime, (err2) => {
+            const isOverThreshold2 = lock3.lastUpdate + options.stale < Date.now();
+            if (lock3.released) {
               return;
             }
             if (err2) {
               if (err2.code === "ENOENT" || isOverThreshold2) {
-                return setLockAsCompromised(file2, lock2, Object.assign(err2, { code: "ECOMPROMISED" }));
+                return setLockAsCompromised(file2, lock3, Object.assign(err2, { code: "ECOMPROMISED" }));
               }
-              lock2.updateDelay = 1e3;
+              lock3.updateDelay = 1e3;
               return updateLock(file2, options);
             }
-            lock2.mtime = mtime;
-            lock2.lastUpdate = Date.now();
-            lock2.updateDelay = null;
+            lock3.mtime = mtime;
+            lock3.lastUpdate = Date.now();
+            lock3.updateDelay = null;
             updateLock(file2, options);
           });
         });
-      }, lock2.updateDelay);
-      if (lock2.updateTimeout.unref) {
-        lock2.updateTimeout.unref();
+      }, lock3.updateDelay);
+      if (lock3.updateTimeout.unref) {
+        lock3.updateTimeout.unref();
       }
     }
-    function setLockAsCompromised(file2, lock2, err) {
-      lock2.released = true;
-      if (lock2.updateTimeout) {
-        clearTimeout(lock2.updateTimeout);
+    function setLockAsCompromised(file2, lock3, err) {
+      lock3.released = true;
+      if (lock3.updateTimeout) {
+        clearTimeout(lock3.updateTimeout);
       }
-      if (locks[file2] === lock2) {
+      if (locks[file2] === lock3) {
         delete locks[file2];
       }
-      lock2.options.onCompromised(err);
+      lock3.options.onCompromised(err);
     }
-    function lock(file2, options, callback) {
+    function lock2(file2, options, callback) {
       options = {
         stale: 1e4,
         update: null,
@@ -1446,7 +1446,7 @@ var require_lockfile = __commonJS({
             if (err2) {
               return callback(operation.mainError());
             }
-            const lock2 = locks[file3] = {
+            const lock3 = locks[file3] = {
               lockfilePath: getLockFile(file3, options),
               mtime,
               mtimePrecision: mtimePrecision2,
@@ -1455,7 +1455,7 @@ var require_lockfile = __commonJS({
             };
             updateLock(file3, options);
             callback(null, (releasedCallback) => {
-              if (lock2.released) {
+              if (lock3.released) {
                 return releasedCallback && releasedCallback(Object.assign(new Error("Lock is already released"), { code: "ERELEASED" }));
               }
               unlock(file3, { ...options, realpath: false }, releasedCallback);
@@ -1474,12 +1474,12 @@ var require_lockfile = __commonJS({
         if (err) {
           return callback(err);
         }
-        const lock2 = locks[file3];
-        if (!lock2) {
+        const lock3 = locks[file3];
+        if (!lock3) {
           return callback(Object.assign(new Error("Lock is not acquired/owned by you"), { code: "ENOTACQUIRED" }));
         }
-        lock2.updateTimeout && clearTimeout(lock2.updateTimeout);
-        lock2.released = true;
+        lock3.updateTimeout && clearTimeout(lock3.updateTimeout);
+        lock3.released = true;
         delete locks[file3];
         removeLock(file3, options, callback);
       });
@@ -1516,7 +1516,7 @@ var require_lockfile = __commonJS({
         }
       }
     });
-    module.exports.lock = lock;
+    module.exports.lock = lock2;
     module.exports.unlock = unlock;
     module.exports.check = check;
     module.exports.getLocks = getLocks;
@@ -1594,7 +1594,7 @@ var require_proper_lockfile = __commonJS({
     "use strict";
     var lockfile3 = require_lockfile();
     var { toPromise, toSync, toSyncOptions } = require_adapter();
-    async function lock(file2, options) {
+    async function lock2(file2, options) {
       const release = await toPromise(lockfile3.lock)(file2, options);
       return toPromise(release);
     }
@@ -1614,8 +1614,8 @@ var require_proper_lockfile = __commonJS({
     function checkSync(file2, options) {
       return toSync(lockfile3.check)(file2, toSyncOptions(options));
     }
-    module.exports = lock;
-    module.exports.lock = lock;
+    module.exports = lock2;
+    module.exports.lock = lock2;
     module.exports.unlock = unlock;
     module.exports.lockSync = lockSync;
     module.exports.unlockSync = unlockSync;
@@ -50163,6 +50163,12 @@ function atomicJson(file2, value) {
     if (fs.existsSync(temporary)) fs.unlinkSync(temporary);
   }
 }
+function canonicalPath(file2) {
+  if (fs.existsSync(file2)) return fs.realpathSync(file2);
+  const parent = path.dirname(file2);
+  if (parent === file2) throw new Error("Cannot resolve path");
+  return path.join(canonicalPath(parent), path.basename(file2));
+}
 
 // src/viewer-intent.ts
 var loadIntentContract = createRequire2(import.meta.url);
@@ -58102,6 +58108,7 @@ import { createHash as createHash9, randomUUID as randomUUID5 } from "node:crypt
 import * as fs7 from "node:fs";
 import * as path10 from "node:path";
 import { execFileSync as execFileSync9 } from "node:child_process";
+var import_proper_lockfile3 = __toESM(require_proper_lockfile(), 1);
 
 // src/astra-genai-upload.ts
 var GENAI_FILE_SCHEME = "genai-file://";
@@ -58395,6 +58402,14 @@ var STATUS = { queued: "pending", running: "processing", succeeded: "completed",
 var genaiVideoStatusSchema = external_exports.object({ receiptPath: external_exports.string().min(1), download: external_exports.boolean().default(false) }).strict();
 var SUBMIT_TIMEOUT_MS2 = 15 * 6e4;
 var accepted = (response2) => external_exports.object({ id: external_exports.string().min(1) }).passthrough().parse(response2).id;
+async function withSceneSubmission(file2, submit) {
+  const release = await (0, import_proper_lockfile3.lock)(canonicalPath(file2), { realpath: false, stale: 24e4, update: 1e4, retries: 0 });
+  try {
+    return await submit();
+  } finally {
+    await release();
+  }
+}
 async function replayScene(receipt, receiptPath, signal) {
   if (!receipt.requestId || !receipt.requestPath || !fs7.existsSync(receipt.requestPath))
     throw new Error("GenAI submission identity is unknown; inspect server usage before retrying.");
@@ -58444,7 +58459,12 @@ async function getGenaiVideoStatus(input, planned, binding) {
   if (receipt.baseUrl !== astraGenaiBaseUrl()) throw new Error("GenAI receipt belongs to a different server; restore ASTRA_GENAI_URL before recovery.");
   if (!receipt.jobId) {
     if (!["scene", "video2video", "h3-upscale"].includes(receipt.operation)) throw new Error("GenAI submission identity is unknown; inspect server usage before retrying.");
-    receipt = await replayScene(receipt, input.receiptPath, input.signal);
+    receipt = await withSceneSubmission(input.receiptPath, async () => {
+      const current = receiptSchema4.parse(JSON.parse(fs7.readFileSync(input.receiptPath, "utf8")));
+      if (current.requestId !== receipt.requestId || current.requestPath !== receipt.requestPath || current.baseUrl !== receipt.baseUrl || current.videoPath !== receipt.videoPath || current.fingerprint !== receipt.fingerprint)
+        throw new Error("GenAI receipt changed before recovery. Check the current submission.");
+      return current.jobId ? current : replayScene(current, input.receiptPath, input.signal);
+    });
     if (binding?.jobId && binding.jobId !== receipt.jobId) throw new Error("GenAI recovery job ID mismatch");
   }
   const jobId = receipt.jobId;
