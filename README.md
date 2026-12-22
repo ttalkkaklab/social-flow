@@ -141,7 +141,7 @@ The plugin ships 42 skills. The links open the instructions and accepted argumen
 
 ## MCP tool surface
 
-The bundled Model Context Protocol server defines **235 tools**. The host's `tools/list` response reflects available platform credentials, the tool profile and disabled tools. A listed adapter can still need credentials or refuse a request under the current production rules. Use `SOCIAL_FLOW_TOOL_PROFILE` to adjust discovery. See [tool contracts](docs/tool-contracts.md), [definitions](server/src/tools.ts) and [handlers](server/src/handlers.ts).
+The bundled Model Context Protocol server defines **236 tools**. The host's `tools/list` response reflects available platform credentials, the tool profile and disabled tools. A listed adapter can still need credentials or refuse a request under the current production rules. Use `SOCIAL_FLOW_TOOL_PROFILE` to adjust discovery. See [tool contracts](docs/tool-contracts.md), [definitions](server/src/tools.ts) and [handlers](server/src/handlers.ts).
 
 <details>
 <summary>All tool names by task</summary>
@@ -153,7 +153,7 @@ The bundled Model Context Protocol server defines **235 tools**. The host's `too
 | Public data | `datago_search` · `datago_detail` · `datago_file_download` · `datago_file_fetch` · `datago_api_call` |
 | Cast and locations | `character_manage` · `character_panel` · `character_proportion` · `character_voice_audition` · `location_manage` |
 | Series memory | `character_memory_read` · `character_memory_preview` · `character_memory_stage` · `character_memory_accept` |
-| Story and opening | `story_read` · `story_write` · `story_intensity_plan` · `story_catharsis_plan` · `story_emotion_plan` · `story_cliche` · `scenario_check` · `story_opening_review` · `glossary_read` |
+| Story and opening | `story_read` · `story_write` · `story_return_review` · `story_intensity_plan` · `story_catharsis_plan` · `story_emotion_plan` · `story_cliche` · `scenario_check` · `story_opening_review` · `glossary_read` |
 | Novel compilation and release | `novel_source_collect` · `novel_manage` · `novel_chapter_write` · `novel_check` · `novel_package` · `novel_release` |
 | Storyboard | `storyboard_sequence` · `storyboard_scene` · `storyboard_shot` · `storyboard_read` · `storyboard_apply` · `storyboard_check` · `story_sequence` · `story_scene` · `story_shot` |
 | Shot direction | `action_resolve` · `action_rehearse` · `shot_composition_preview` · `shot_characters` · `shot_dialogue` · `shot_icons` · `shot_image` · `shot_prompt` · `composition_check` · `scene_camera_review` · `prompt_read` · `prompt_write` |

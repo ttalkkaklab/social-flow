@@ -61385,6 +61385,7 @@ var shotPromptSchema = external_exports.object({
 var scenarioCheckResultSchema = external_exports.object({
   knowledge: external_exports.record(external_exports.unknown()).optional(),
   pacing: external_exports.record(external_exports.unknown()).optional(),
+  returnCoverage: external_exports.record(external_exports.unknown()).optional(),
   promiseCoverage: external_exports.record(external_exports.unknown()).optional(),
   files: external_exports.array(external_exports.string()),
   violations: external_exports.number().int().nonnegative(),

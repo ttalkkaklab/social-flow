@@ -7,7 +7,7 @@ description: >
   writes a chart-first HTML report under data/[channel]/growth/review-recent.html, and
   opens it.
 argument-hint: "<channel> [limit]"
-allowed-tools: ["mcp__social-flow__episode_packaging", "mcp__plugin_social-flow_social-flow__episode_packaging", "Read", "Write", "Glob", "Bash", "AskUserQuestion", "mcp__social-flow__content_feedback", "mcp__plugin_social-flow_social-flow__content_feedback"]
+allowed-tools: ["mcp__social-flow__story_return_review", "mcp__plugin_social-flow_social-flow__story_return_review", "mcp__social-flow__episode_packaging", "mcp__plugin_social-flow_social-flow__episode_packaging", "Read", "Write", "Glob", "Bash", "AskUserQuestion", "mcp__social-flow__content_feedback", "mcp__plugin_social-flow_social-flow__content_feedback"]
 ---
 
 For CTR questions use episode_packaging diagnose with [verified Studio rows](../generate-cover/references/title-pairs.md). Keep missing data unknown. Separate Shorts feed behavior from thumbnail CTR.
@@ -16,6 +16,8 @@ For CTR questions use episode_packaging diagnose with [verified Studio rows](../
 
 
 # Feedback on recent posts — HTML report
+
+For a return-viewing request, use the [return viewing guide](../story/return-viewing.md). Compare only matching reported segments. Mark unavailable cohorts explicitly.
 
 Scores the latest YouTube and Instagram posts **in separate platform sections**. Don't
 spell the scores out in chat. Write an HTML built around tables, funnels and bar

@@ -16,6 +16,39 @@ function shotPromptItems(visual, includeVideo, word) {
   ];
   return items.filter(([,text]) => typeof text === 'string' && text.trim());
 }
+function showReturnViewing(story, report, word) {
+  if (!report) return;
+  const panel = document.createElement('details');
+  panel.className = 'ep-prose ep-promises';
+  story.append(panel);
+  const add = (tag,value)=>{
+    const element = document.createElement(tag);
+    element.textContent = value;
+    panel.append(element);
+    return element;
+  };
+  const label = {
+    mapped:word('연결됨','Mapped'), pending:word('확인 전','Pending'), unchecked:word('미확인','Unchecked'),
+    removed:word('누락','Removed'), present:word('확인함','Present'), stale:word('다시 확인','Recheck'),
+    recognition:word('익숙한 행동','Recognition'), change:word('이번 변화','Change'),
+    matched:word('원문 일치','Source matched'),unverified:word('출처 미확인','Unverified')
+  };
+  add('summary',word('다시 찾아올 이유','Why come back?')+' · '+report.motives.map(m=>word(m.ko,m.en)).join(' + '));
+  add('p',report.review ? word('독립 검증 보류','Verification pending') : word('작가의 예상 · 실제 재방문 미측정','Author hypothesis · return not measured'));
+  for (const motive of report.motives) add('h3',word(motive.question.ko,motive.question.en));
+  add('p',word('반복할 경험','Repeat')+' · '+report.plan.repeat);
+  add('p',word('이번 편의 변화','Variation')+' · '+report.plan.variation);
+  add('p',report.plan.reason).className='ep-stage-question';
+  for (const a of report.anchors) {
+    add('h3',[label[a.role],word('비트 ','Beat ')+a.beat,...a.eventKeys,...a.shotIds,label[a.status]].join(' · '));
+    add('p',a.sourcePassage);
+    if (a.performedPassage && a.performedPassage!==a.sourcePassage) add('p',word('연출','Performed')+' · '+a.performedPassage);
+  }
+  if (report.plan.callback) add('p',report.plan.callback.episode+' · '+label[report.history.status]);
+  for (const cut of report.deliveries) add('p',[cut.platform,label[cut.status],...cut.roles.map(r=>label[r.role]+' '+label[r.status])].join(' · '));
+  for (const f of report.findings) add('p',f.code+' · '+f.repair).className='ep-promise-finding';
+}
+
 function showPromises(story, report, cards, word) {
   if (!report || report.status === 'not_recorded') return;
   const add = (parent,tag,value) => {
@@ -929,6 +962,7 @@ function mountEpisodeStages({cards, byShot, content, storyLang, mergePlans, bind
   story.append(plan);
   prose(word('시놉시스','Synopsis'), data.synopsis, 'synopsis.md', word('시놉시스 초안을 기다리고 있습니다.','Awaiting the synopsis draft.'));
   showPromises(story,data.promiseCoverage,window.SCENES || [],word);
+  showReturnViewing(story,data.returnCoverage,word);
   showPacing(story,data.pacing,window.SCENES || [],word);
   if (data.editOutdated) {
     const warning = document.createElement('p');
