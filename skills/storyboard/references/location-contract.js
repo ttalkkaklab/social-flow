@@ -58,6 +58,21 @@
     if(b.continuityGroup!==undefined&&(typeof b.continuityGroup!=='string'||!b.continuityGroup.trim()))e.push('continuityGroup must be nonempty');
     if(b.continuityBreak!==undefined&&(typeof b.continuityBreak!=='string'||!b.continuityBreak.trim()))e.push('continuityBreak needs an observed story reason');
     e.push(...blockingErrors(b.blocking,m,b.staging?.props));
+    if(b.staging?.props?.length && Object.hasOwn(m.states,b.stateId)){
+      const end=resolvedObjects(m,b.endStateId||b.stateId);
+      const solids=resolvedObjects(m,b.stateId).filter((o,i)=>o.kind==='box' && o.visible!==false &&
+        end[i].visible!==false && o.position.every((x,j)=>x===end[i].position[j]) &&
+        !o.rotation?.some(Boolean) && !end[i].rotation?.some(Boolean));
+      for(const prop of b.staging.props){
+        const keys=prop.keys||[];
+        for(let i=1;i<keys.length;i++){
+          const a=keys[i-1],z=keys[i];
+          if(a.space!=='world'||z.space!=='world'||!vec(a.position)||!vec(z.position))continue;
+          const hit=solids.find(o=>crossesSolid(a.position,z.position,o));
+          if(hit)e.push('prop_path_blocked: '+prop.id+' enters '+hit.id+' between '+a.at+' and '+z.at+'. Move clear before lowering or add a waypoint.');
+        }
+      }
+    }
     const targets=new Set([...(b.blocking?.actors||[]),...m.objects,...(b.staging?.props||[])].map(item=>item?.id));
     for(const actor of b.staging?.actors||[])for(const mark of actor.via||[]){
       if(mark.gazeTarget!==undefined&&(!targets.has(mark.gazeTarget)||mark.gazeTarget===actor.id))
@@ -66,6 +81,24 @@
     return e;
   }
   function resolvedObjects(m,stateId){return m.objects.map(o=>({...o,...(m.states[stateId]?.objects?.[o.id]||{})}));}
+  // Blender interpolates world anchors linearly. Intersect the whole segment
+  // with fixed boxes and leave 2 mm of tolerance for surface contact.
+  function crossesSolid(a,b,box){
+    let enter=0,exit=1;
+    for(let i=0;i<3;i++){
+      const half=box.size[i]/2-.002,offset=a[i]-box.position[i],delta=b[i]-a[i];
+      if(half<=0)return false;
+      if(delta===0){
+        if(Math.abs(offset)>=half)return false;
+        continue;
+      }
+      const u=(-half-offset)/delta,v=(half-offset)/delta;
+      enter=Math.max(enter,Math.min(u,v));
+      exit=Math.min(exit,Math.max(u,v));
+      if(enter>=exit)return false;
+    }
+    return true;
+  }
   function blockingErrors(blocking,m,props=[]){
     if(blocking===undefined)return [];
     if(!blocking||!Array.isArray(blocking.actors)||blocking.actors.length>32)return ['blocking.actors must contain 0..32 actors'];

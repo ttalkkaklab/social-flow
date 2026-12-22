@@ -108144,6 +108144,34 @@ function hasDistinctIntents(run2) {
   }
   return false;
 }
+function repeatedEnsemble(run2) {
+  const first = run2[0];
+  if (!first.camera.size || !hasDistinctIntents(run2)) return false;
+  const axes2 = [];
+  let shared6;
+  let set;
+  for (const [i2, shot2] of run2.entries()) {
+    const camera = shot2.camera;
+    if (shot2.intentionalHoldMotif || !isStatic(camera.cameraTechnique) || camera.rackFocus || camera.size !== first.camera.size || camera.depthMode !== first.camera.depthMode || i2 && isReciprocalOts(run2[i2 - 1].camera, camera)) return false;
+    const location2 = shot2.card.shot?.location;
+    if (!location2?.id || set && location2.id !== set) return false;
+    set = location2.id;
+    const staging = location2.staging;
+    if (!Array.isArray(staging?.actors)) return false;
+    const actors = new Set(staging.actors.map((a) => a?.id).filter(Boolean));
+    shared6 = shared6 ? shared6.filter((id8) => actors.has(id8)) : [...actors];
+    if (shared6.length < 2) return false;
+    const key = staging.camera?.[0];
+    if (!key || ![key.position, key.target].every((v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite))) return false;
+    const axis2 = key.target.map((x2, j) => x2 - key.position[j]);
+    const length2 = Math.hypot(...axis2);
+    if (!length2) return false;
+    const unit2 = axis2.map((x2) => x2 / length2);
+    if (axes2.some((other) => other.reduce((dot, x2, j) => dot + x2 * unit2[j], 0) <= Math.cos(Math.PI / 6))) return false;
+    axes2.push(unit2);
+  }
+  return true;
+}
 function evaluateNarrativeCameraProgression(ctx, active2, group) {
   const findings = [];
   const narrative = active2.filter((s2) => s2.cutRole !== "insert");
@@ -108215,6 +108243,23 @@ function evaluateNarrativeCameraProgression(ctx, active2, group) {
     run2.push(shot2);
   }
   flushNarrativeRun();
+  for (let i2 = 2; i2 < narrative.length; i2++) {
+    const shotId = narrative[i2].shotId;
+    const trio = narrative.slice(i2 - 2, i2 + 1);
+    if (!repeatedEnsemble(trio)) continue;
+    flatlineCoveredShots.add(shotId);
+    const relatedShotIds = trio.map((s2) => s2.shotId);
+    findings.push({
+      code: "staged_ensemble_repeat",
+      level: "warn",
+      scope: "sequence",
+      consequential: true,
+      shotId,
+      relatedShotIds,
+      ...group?.cycleId ? { cycleId: group.cycleId } : {},
+      message: `${relatedShotIds.join(", ")} hold the same scale on shared actors with Blender viewing directions less than 30 degrees apart. Compare a different setup at the emotional turn or explain what the repeated view reveals.`
+    });
+  }
   for (let i2 = 1; i2 < narrative.length; i2++) {
     const prev = narrative[i2 - 1];
     const curr = narrative[i2];
@@ -109963,6 +110008,9 @@ function assertConsequentialConflictsReviewed(packet, review2, recorded) {
   const conflicts = packet.unresolvedConflicts ?? [];
   if (!conflicts.length) return;
   for (const conflict of conflicts) {
+    if (conflict.code === "staged_ensemble_repeat") {
+      throw new Error(`camera_review_conflict_unresolved: ${conflict.shotId} ${conflict.message} Revise the staging or document an intentional visual callback in the shot direction before approval.`);
+    }
     if (conflict.code === "moment_coverage_conflict" && conflict.requiresRead) {
       throw new Error(
         `camera_review_conflict_unresolved: ${conflict.shotId}/${conflict.momentId ?? "moment"} has requiresRead:true or a timed required picture while moment_coverage_conflict remains open (${conflict.message}). Revise size, cameraWork or landing on the board before recording ready.`
@@ -149523,6 +149571,19 @@ var require_location_contract = __commonJS({
         if (b.continuityGroup !== void 0 && (typeof b.continuityGroup !== "string" || !b.continuityGroup.trim())) e2.push("continuityGroup must be nonempty");
         if (b.continuityBreak !== void 0 && (typeof b.continuityBreak !== "string" || !b.continuityBreak.trim())) e2.push("continuityBreak needs an observed story reason");
         e2.push(...blockingErrors(b.blocking, m2, b.staging?.props));
+        if (b.staging?.props?.length && Object.hasOwn(m2.states, b.stateId)) {
+          const end = resolvedObjects(m2, b.endStateId || b.stateId);
+          const solids = resolvedObjects(m2, b.stateId).filter((o, i2) => o.kind === "box" && o.visible !== false && end[i2].visible !== false && o.position.every((x2, j) => x2 === end[i2].position[j]) && !o.rotation?.some(Boolean) && !end[i2].rotation?.some(Boolean));
+          for (const prop of b.staging.props) {
+            const keys5 = prop.keys || [];
+            for (let i2 = 1; i2 < keys5.length; i2++) {
+              const a = keys5[i2 - 1], z = keys5[i2];
+              if (a.space !== "world" || z.space !== "world" || !vec(a.position) || !vec(z.position)) continue;
+              const hit = solids.find((o) => crossesSolid(a.position, z.position, o));
+              if (hit) e2.push("prop_path_blocked: " + prop.id + " enters " + hit.id + " between " + a.at + " and " + z.at + ". Move clear before lowering or add a waypoint.");
+            }
+          }
+        }
         const targets = new Set([...b.blocking?.actors || [], ...m2.objects, ...b.staging?.props || []].map((item2) => item2?.id));
         for (const actor3 of b.staging?.actors || []) for (const mark of actor3.via || []) {
           if (mark.gazeTarget !== void 0 && (!targets.has(mark.gazeTarget) || mark.gazeTarget === actor3.id))
@@ -149532,6 +149593,22 @@ var require_location_contract = __commonJS({
       }
       function resolvedObjects(m2, stateId) {
         return m2.objects.map((o) => ({ ...o, ...m2.states[stateId]?.objects?.[o.id] || {} }));
+      }
+      function crossesSolid(a, b, box) {
+        let enter = 0, exit = 1;
+        for (let i2 = 0; i2 < 3; i2++) {
+          const half = box.size[i2] / 2 - 2e-3, offset = a[i2] - box.position[i2], delta2 = b[i2] - a[i2];
+          if (half <= 0) return false;
+          if (delta2 === 0) {
+            if (Math.abs(offset) >= half) return false;
+            continue;
+          }
+          const u = (-half - offset) / delta2, v = (half - offset) / delta2;
+          enter = Math.max(enter, Math.min(u, v));
+          exit = Math.min(exit, Math.max(u, v));
+          if (enter >= exit) return false;
+        }
+        return true;
       }
       function blockingErrors(blocking, m2, props = []) {
         if (blocking === void 0) return [];

@@ -16,6 +16,19 @@ const L=require('../../skills/storyboard/references/location-assets.js');
 const C=require('../../skills/storyboard/references/location-contract.js');
 const {spec,example}=require('../../skills/storyboard/references/location-example.js');
 const {readScenes}=require('../../skills/autoproduce/references/cost-preview.js');
+test('world prop paths must clear fixed furniture between marks, with surface contact allowed',()=>{
+  const m=structuredClone(spec);
+  m.objects=[{id:'desk',kind:'box',position:[0,0,.62],size:[1.4,.62,.06]}];
+  const keys=[[0,0,.68],[0,.51,.5]].map((position,at)=>({at,position,space:'world'}));
+  const b={id:m.id,revision:1,manifestSha256:'a'.repeat(64),stateId:'day',cameraId:'wide',mustShow:[],
+    staging:{props:[{id:'seat',keys}]}};
+  assert.match(C.bindingErrors(b,m).join(),/prop_path_blocked: seat enters desk/);
+  m.states.day.objects.desk={visible:false};
+  assert.deepEqual(C.bindingErrors(b,m),[]);
+  delete m.states.day.objects.desk;
+  keys.splice(1,0,{at:.5,position:[0,.51,.65],space:'world'});
+  assert.deepEqual(C.bindingErrors(b,m),[]);
+});
 function fixture(fn){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-location-'));try{const files=example(dir),win=readScenes(files.board);const asset=path.join(dir,'asset');fs.mkdirSync(asset);const m=structuredClone(spec);m.assets={};for(const [k,n]of [['blend','source.blend'],['glb','preview.glb']]){fs.writeFileSync(path.join(asset,n),k);m.assets[k]={path:n,sha256:L.fileHash(path.join(asset,n))};}const manifest=path.join(asset,'location.json');fs.writeFileSync(manifest,JSON.stringify(m));const boardDir=path.dirname(files.board);L.bind(win,0,boardDir,{manifest,stateId:'day',cameraId:'wide',mustShow:['door']});fn({dir,boardDir,win,manifest,m});}finally{fs.rmSync(dir,{recursive:true,force:true});}}
 function ready(f){const fingerprint=L.signature(L.context(f.win,0,f.boardDir));fs.mkdirSync(path.join(f.boardDir,'locations'));const frames={};for(const k of ['start','end']){const name='locations/'+k+'.png';fs.writeFileSync(path.join(f.boardDir,name),'fixture '+k);frames[k]={path:name,sha256:L.fileHash(path.join(f.boardDir,name))};}f.win.SCENES[0].visual.location={fingerprint,frames};L.approve(f.win,0,f.boardDir,{reviewer:'test',notes:'Synthetic fixture, not visual evidence'});}
 test('generation requires renders but permits honestly unreviewed references',()=>fixture(f=>{assert.throws(()=>L.references(f.win,0,f.boardDir),/stale/);ready(f);delete f.win.SCENES[0].visual.location.approval;assert.equal(L.references(f.win,0,f.boardDir).approved,false);assert.deepEqual(L.check(f.win,f.boardDir,{ready:true}).map(x=>x.level),['warn']);}));

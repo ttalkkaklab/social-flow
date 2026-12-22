@@ -19,6 +19,7 @@ import {
 } from './directing-context.js';
 import {
   sameCameraSetup,
+  isReciprocalOts,
   sameIntentMeaning,
   scaleBand,
   scaleRank,
@@ -60,6 +61,7 @@ export interface DirectingFinding {
     | 'moment_coverage_conflict'
     | 'cross_scene_setup_repeat'
     | 'cycle_camera_flatline'
+    | 'staged_ensemble_repeat'
     | 'action_chaos_cinema_run'
     | 'action_missing_geography_setup'
     | 'action_vertical_pan_risk'
@@ -386,6 +388,41 @@ function hasDistinctIntents(run: readonly ShotDirectingContext[]): boolean {
   return false;
 }
 
+// A change of pitch can leave the same two people at the same apparent scale.
+// Compare the optical axes in the shared set, including across scene boundaries.
+function repeatedEnsemble(run: readonly ShotDirectingContext[]): boolean {
+  const first = run[0];
+  if (!first.camera.size || !hasDistinctIntents(run)) return false;
+  const axes: number[][] = [];
+  let shared: string[] | undefined;
+  let set: string | undefined;
+  for (const [i, shot] of run.entries()) {
+    const camera = shot.camera;
+    if (shot.intentionalHoldMotif || !isStatic(camera.cameraTechnique) || camera.rackFocus ||
+        camera.size !== first.camera.size || camera.depthMode !== first.camera.depthMode ||
+        (i && isReciprocalOts(run[i-1].camera, camera))) return false;
+    const location = shot.card.shot?.location as {id?:string; staging?:{
+      actors?: {id:string}[]; camera?: {position:number[]; target:number[]}[]
+    }} | undefined;
+    if (!location?.id || (set && location.id !== set)) return false;
+    set = location.id;
+    const staging = location.staging;
+    if (!Array.isArray(staging?.actors)) return false;
+    const actors = new Set(staging.actors.map(a => a?.id).filter(Boolean));
+    shared = shared ? shared.filter(id => actors.has(id)) : [...actors];
+    if (shared.length < 2) return false;
+    const key = staging.camera?.[0];
+    if (!key || ![key.position,key.target].every(v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite))) return false;
+    const axis = key.target.map((x,j) => x - key.position[j]);
+    const length = Math.hypot(...axis);
+    if (!length) return false;
+    const unit = axis.map(x => x/length);
+    if (axes.some(other => other.reduce((dot,x,j) => dot + x*unit[j],0) <= Math.cos(Math.PI/6))) return false;
+    axes.push(unit);
+  }
+  return true;
+}
+
 function evaluateNarrativeCameraProgression(
   ctx: SequenceDirectingContext,
   active: readonly ShotDirectingContext[],
@@ -475,6 +512,19 @@ function evaluateNarrativeCameraProgression(
     run.push(shot);
   }
   flushNarrativeRun();
+
+  for (let i = 2; i < narrative.length; i++) {
+    const shotId = narrative[i].shotId;
+    const trio = narrative.slice(i-2,i+1);
+    if (!repeatedEnsemble(trio)) continue;
+    flatlineCoveredShots.add(shotId);
+    const relatedShotIds = trio.map(s => s.shotId);
+    findings.push({
+      code:'staged_ensemble_repeat', level:'warn', scope:'sequence', consequential:true,
+      shotId, relatedShotIds, ...(group?.cycleId ? {cycleId:group.cycleId} : {}),
+      message:`${relatedShotIds.join(', ')} hold the same scale on shared actors with Blender viewing directions less than 30 degrees apart. Compare a different setup at the emotional turn or explain what the repeated view reveals.`,
+    });
+  }
 
   // Cross-scene adjacent repeated setup (even for 2-shot transitions across scene boundaries).
   for (let i = 1; i < narrative.length; i++) {

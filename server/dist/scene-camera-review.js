@@ -715,6 +715,9 @@ function assertConsequentialConflictsReviewed(packet, review, recorded) {
     if (!conflicts.length)
         return;
     for (const conflict of conflicts) {
+        if (conflict.code === 'staged_ensemble_repeat') {
+            throw new Error(`camera_review_conflict_unresolved: ${conflict.shotId} ${conflict.message} Revise the staging or document an intentional visual callback in the shot direction before approval.`);
+        }
         if (conflict.code === 'moment_coverage_conflict' && conflict.requiresRead) {
             throw new Error(`camera_review_conflict_unresolved: ${conflict.shotId}/${conflict.momentId ?? 'moment'} has requiresRead:true or a timed required picture while moment_coverage_conflict remains open (${conflict.message}). Revise size, cameraWork or landing on the board before recording ready.`);
         }
