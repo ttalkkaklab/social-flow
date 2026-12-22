@@ -144,8 +144,21 @@ test('a production-priority 503 waits Retry-After and re-sends the same POST; ot
   await assert.rejects(requestGenai('POST', '/v1/generations', {}), error => error.httpStatus === 503 && error.terminal === false);
   assert.equal(calls, 3); assert.deepEqual(waits, [120_000, 120_000]);
 
-  calls = 0;
-  globalThis.fetch = async () => { calls++; return new Response('upstream down', { status: 503, headers: { 'Retry-After': '5' } }); };
-  await assert.rejects(requestGenai('POST', '/v1/generations', {}), error => error.httpStatus === 503);
-  assert.equal(calls, 1);
+  const error = {code:'service_unavailable', message:'production_priority: busy'};
+  for (const payload of [
+    'upstream down', {error:{...error, message:'upstream mentioned production_priority: busy'}},
+    {error:{...error, code:'provider_error'}}, {request_id:'charged', status:'failed', error},
+    {id:'job-1', status:'running', error}, {error, job_id:'job-1'},
+  ]) {
+    calls = 0;
+    globalThis.fetch = async () => { calls++; return Response.json(payload, {status:503, headers:{'Retry-After':'30'}}); };
+    await assert.rejects(requestGenai('POST', '/v1/generations', {}), e => e.httpStatus === 503);
+    assert.equal(calls, 1);
+  }
+  for (const [method, route] of [['GET','/v1/generations/job-1'], ['POST','/v1/chat/completions']]) {
+    calls = 0;
+    globalThis.fetch = async () => { calls++; return held(); };
+    await assert.rejects(requestGenai(method, route), e => e.httpStatus === 503);
+    assert.equal(calls, 1);
+  }
 });

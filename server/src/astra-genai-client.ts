@@ -74,18 +74,37 @@ export const genaiProductionWait = {
   sleep: (ms: number, signal?: AbortSignal) => sleep(ms, undefined, { signal }),
 };
 
+// Reject any accompanying job ID or provider status. Only an explicit refusal is safe to replay.
+const productionHoldSchema = z.object({
+  error: z.object({ code: z.literal('service_unavailable'), message: z.string().startsWith('production_priority:') }).strict(),
+}).strict();
+class ProductionHold extends GenaiRequestError {}
+
+/** A fresh submission stopped before dispatch or after an explicit refusal. */
+export class GenaiSubmissionCancelled extends Error {
+  override name = 'AbortError';
+  constructor() { super('GenAI submission cancelled before acceptance'); }
+}
+
 /** No automatic POST retries (a disconnected request may already be generating), except a production-priority hold. */
 export async function requestGenai(method: 'GET' | 'POST', route: string, body?: unknown, timeoutMs = 60_000, onResponse?: (headers: Headers) => void, signal?: AbortSignal, requestId?: string, credentialRoute = route): Promise<unknown> {
+  const submitting = method === 'POST' && route === GENERATIONS_ROUTE;
   let waited = 0;
   for (;;) {
-    try { return await requestGenaiOnce(method, route, body, timeoutMs, onResponse, signal, requestId, credentialRoute); }
+    // Once sent, wait for the job ID even if the caller cancels during the POST.
+    if (submitting && signal?.aborted) throw new GenaiSubmissionCancelled();
+    try { return await requestGenaiOnce(method, route, body, timeoutMs, onResponse, submitting ? undefined : signal, requestId, credentialRoute); }
     catch (error) {
-      if (!(error instanceof GenaiRequestError) || error.httpStatus !== 503 || !error.message.includes('production_priority')) throw error;
+      if (!submitting || !(error instanceof ProductionHold)) throw error;
       const seconds = Math.min(Math.max(error.retryAfterSeconds ?? 120, 30), 600);
       if (waited + seconds > genaiProductionWait.maxSeconds)
         throw new GenaiRequestError(`${error.message} (still held after ${waited} s of production-priority waits)`, false, 503, seconds);
       waited += seconds;
-      await genaiProductionWait.sleep(seconds * 1000, signal);
+      try { await genaiProductionWait.sleep(seconds * 1000, signal); }
+      catch (cause) {
+        if (signal?.aborted) throw new GenaiSubmissionCancelled();
+        throw cause;
+      }
     }
   }
 }
@@ -100,13 +119,16 @@ async function requestGenaiOnce(method: 'GET' | 'POST', route: string, body: unk
   const text = await response.text();
   if (!response.ok) {
     const detail = text.replaceAll(key, '[redacted]').slice(0, 2000);
+    let priorityHold = false;
     let terminal = response.status >= 400 && response.status < 500 && ![408, 409, 425].includes(response.status);
     try {
       const evidence = JSON.parse(text);
+      priorityHold = response.status === 503 && productionHoldSchema.safeParse(evidence).success;
       terminal ||= typeof evidence.request_id === 'string' && ['failed', 'FAILED', 'error'].includes(evidence.status ?? evidence.output?.task_status);
     } catch { /* A gateway error page is not terminal provider evidence. */ }
     const retryAfter = response.headers.get('retry-after');
-    throw new GenaiRequestError(`ASTRA GenAI HTTP ${response.status}: ${detail}`, terminal, response.status,
+    const Failure = priorityHold ? ProductionHold : GenaiRequestError;
+    throw new Failure(`ASTRA GenAI HTTP ${response.status}: ${detail}`, terminal, response.status,
       retryAfter !== null && /^\d+$/.test(retryAfter) ? Number(retryAfter) : undefined);
   }
   onResponse?.(response.headers);

@@ -13,7 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { refreshUpscaledReview } from './video-review.js';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { bareFilenameSchema, resolveOutputFile } from './media-utils.js';
-import { GENAI_SCENE_REPLAY_WINDOW_MS, GENERATIONS_ROUTE, GenaiRequestError, astraGenaiBaseUrl, downloadGenaiResult, generationSchema, pollGenaiJob, requestGenai, requireAstraGenaiKey, requestGenaiMedia, genaiImageUriSchema, genaiSourceUri, genaiAudioUri } from './astra-genai-client.js';
+import { GENAI_SCENE_REPLAY_WINDOW_MS, GENERATIONS_ROUTE, GenaiRequestError, GenaiSubmissionCancelled, astraGenaiBaseUrl, downloadGenaiResult, generationSchema, pollGenaiJob, requestGenai, requireAstraGenaiKey, requestGenaiMedia, genaiImageUriSchema, genaiSourceUri, genaiAudioUri } from './astra-genai-client.js';
 import { atomicJson } from './routing-files.js';
 import { GENAI_MSR_INLINE_MAX_BYTES, GENAI_FILE_GONE, GENAI_FILE_SCHEME, UPLOAD_MAX_BYTES, forgetGenaiUploads, genaiUploadable, uploadGenaiFile } from './astra-genai-upload.js';
 import { recordVideoSubmission } from './video-events.js';
@@ -420,13 +420,13 @@ const accepted = (response: unknown) => z.object({ id: z.string().min(1) }).pass
 
 /** Find the job of a scene whose response was lost: the same X-Request-Id with the same body returns the job the first
  * request made, or makes it if that request never arrived. Either way one render exists. */
-async function replayScene(receipt: Receipt, receiptPath: string) {
+async function replayScene(receipt: Receipt, receiptPath: string, signal?: AbortSignal) {
   if (!receipt.requestId || !receipt.requestPath || !fs.existsSync(receipt.requestPath))
     throw new Error('GenAI submission identity is unknown; inspect server usage before retrying.');
   if (!receipt.submittedAt || !(Date.now() - Date.parse(receipt.submittedAt) < GENAI_SCENE_REPLAY_WINDOW_MS))
     throw new Error('genai_replay_window_passed: the gateway may no longer tie request ' + receipt.requestId + ' to its job; check GET /v1/jobs before planning again');
   const body = JSON.parse(fs.readFileSync(receipt.requestPath, 'utf8'));
-  const jobId = accepted(await requestGenai('POST', GENERATIONS_ROUTE, body, SUBMIT_TIMEOUT_MS, undefined, undefined, receipt.requestId));
+  const jobId = accepted(await requestGenai('POST', GENERATIONS_ROUTE, body, SUBMIT_TIMEOUT_MS, undefined, signal, receipt.requestId));
   const linked = { ...receipt, jobId, status: 'submitted' as const };
   atomicJson(receiptPath, linked);
   recordVideoSubmission(jobId);
@@ -441,7 +441,7 @@ function deliverScene(native: string, expected: MediaContract, cut: string) {
     ...(expected.audio ? ['-c:a', 'aac', '-b:a', '192k'] : ['-an']), '-movflags', '+faststart', cut], { timeout: 120_000 });
 }
 
-export async function getGenaiVideoStatus(input: z.infer<typeof genaiVideoStatusSchema> & {onJobCompleted?: () => void}, planned?:MediaContract, binding?:{target:string; jobId?:string}): Promise<{
+export async function getGenaiVideoStatus(input: z.infer<typeof genaiVideoStatusSchema> & {onJobCompleted?: () => void; signal?: AbortSignal}, planned?:MediaContract, binding?:{target:string; jobId?:string}): Promise<{
   jobId:string; status:string; videoPath?:string; nativePath?:string; downloaded:boolean; review:'not_reviewed'; storyboardUpdate?:Awaited<ReturnType<typeof refreshUpscaledReview>>;
 }> {
   let receipt = receiptSchema.parse(JSON.parse(fs.readFileSync(input.receiptPath, 'utf8')));
@@ -453,7 +453,7 @@ export async function getGenaiVideoStatus(input: z.infer<typeof genaiVideoStatus
   if (receipt.baseUrl !== astraGenaiBaseUrl()) throw new Error('GenAI receipt belongs to a different server; restore ASTRA_GENAI_URL before recovery.');
   if (!receipt.jobId) {
     if (!['scene','video2video','h3-upscale'].includes(receipt.operation)) throw new Error('GenAI submission identity is unknown; inspect server usage before retrying.');
-    receipt = await replayScene(receipt, input.receiptPath);
+    receipt = await replayScene(receipt, input.receiptPath, input.signal);
     if (binding?.jobId && binding.jobId !== receipt.jobId) throw new Error('GenAI recovery job ID mismatch');
   }
   const jobId = receipt.jobId!;
@@ -631,7 +631,7 @@ export async function generateGenaiVideo(operation: Operation, input: unknown, s
   const videoPath = resolveOutputFile(args.outputPath || process.cwd(), args.filename || `genai-${Date.now()}.mp4`, 'video');
   const receiptPath = videoPath + '.astra-genai.json';
   const finish = async () => {
-    const result = await pollGenaiJob(() => getGenaiVideoStatus({ receiptPath, download: true, onJobCompleted: polling.onJobCompleted }, msrOutputContract(operation,args)),
+    const result = await pollGenaiJob(() => getGenaiVideoStatus({ receiptPath, download: true, signal, onJobCompleted: polling.onJobCompleted }, msrOutputContract(operation,args)),
       `GenAI video is still pending; recover using receiptPath ${receiptPath}, never resubmit.`, signal, polling.statusRetries);
     return { ...result, receiptPath };
   };
@@ -666,7 +666,7 @@ export async function generateGenaiVideo(operation: Operation, input: unknown, s
   if (!claimReceipt(receiptPath, receipt)) return followSubmission();
   let response: unknown;
   try {
-    try { response = await requestGenai('POST', GENERATIONS_ROUTE, submitted, SUBMIT_TIMEOUT_MS); }
+    try { response = await requestGenai('POST', GENERATIONS_ROUTE, submitted, SUBMIT_TIMEOUT_MS, undefined, signal); }
     catch (error) {
       // The gateway no longer knows an uploaded id (expired, restarted). That refusal created no job: upload again and resubmit once.
       if (!JSON.stringify(submitted).includes(GENAI_FILE_SCHEME) || !(error instanceof GenaiRequestError && [400, 422].includes(error.httpStatus) && GENAI_FILE_GONE.test(error.message))) throw error;
@@ -674,11 +674,11 @@ export async function generateGenaiVideo(operation: Operation, input: unknown, s
       let again: unknown;
       try { again = await prepareGenaiSources(body); }
       catch (uploadError) { fs.rmSync(receiptPath, { force: true }); throw uploadError; }
-      response = await requestGenai('POST', GENERATIONS_ROUTE, again, SUBMIT_TIMEOUT_MS);
+      response = await requestGenai('POST', GENERATIONS_ROUTE, again, SUBMIT_TIMEOUT_MS, undefined, signal);
     }
   } catch (error) {
     // An explicit rejection created no job; free the output name so a corrected request can retry it.
-    if (error instanceof GenaiRequestError && error.terminal) fs.rmSync(receiptPath, { force: true });
+    if (error instanceof GenaiSubmissionCancelled || (error instanceof GenaiRequestError && error.terminal)) fs.rmSync(receiptPath, { force: true });
     throw error;
   }
   const jobId = accepted(response);
@@ -712,7 +712,7 @@ async function generateGenaiScene(args: GenaiSceneArgs, signal?: AbortSignal, po
   const receiptPath = videoPath + '.astra-genai.json';
   const expected = msrOutputContract('scene', args);
   const finish = async () => {
-    const result = await pollGenaiJob(() => getGenaiVideoStatus({ receiptPath, download: true, onJobCompleted: polling.onJobCompleted }, expected),
+    const result = await pollGenaiJob(() => getGenaiVideoStatus({ receiptPath, download: true, signal, onJobCompleted: polling.onJobCompleted }, expected),
       `GenAI scene is still pending; recover using receiptPath ${receiptPath}, never resubmit.`, signal,
       polling.statusRetries ?? (args.model === 'minimax-h3' ? H3_STATUS_RETRIES : undefined));
     return { ...result, receiptPath };
@@ -735,6 +735,7 @@ async function generateGenaiScene(args: GenaiSceneArgs, signal?: AbortSignal, po
     throw new GenaiRequestError((error instanceof Error ? error.message : String(error)) + '; no generation was requested', true,
       error instanceof GenaiRequestError ? error.httpStatus : 422);
   }
+  signal?.throwIfAborted();
   const requestPath = `${videoPath}.${randomUUID()}.generation.json`;
   fs.writeFileSync(requestPath, JSON.stringify(submitted), { flag: 'wx', mode: 0o600 });
   // The ID names this output as well as the body. The gateway ties an ID to its first job even after that job fails, so a
@@ -743,13 +744,12 @@ async function generateGenaiScene(args: GenaiSceneArgs, signal?: AbortSignal, po
   const receipt = { version: 1 as const, baseUrl: astraGenaiBaseUrl(), operation:local.mode, fingerprint, videoPath, expected,
     ...(args.model === 'minimax-h3' ? {model:args.model, ...(args.sourceVideoPath ? {} : {h3Stage:0})} : {}),
     native: sceneNativeContract(args), requestId, requestPath, submittedAt: new Date().toISOString(), status: 'submitting' as const };
-  signal?.throwIfAborted();
   if (!claimReceipt(receiptPath, receipt)) { fs.rmSync(requestPath, { force: true }); return finish(); }
   let jobId: string;
-  try { jobId = accepted(await requestGenai('POST', GENERATIONS_ROUTE, submitted, SUBMIT_TIMEOUT_MS, undefined, undefined, requestId)); }
+  try { jobId = accepted(await requestGenai('POST', GENERATIONS_ROUTE, submitted, SUBMIT_TIMEOUT_MS, undefined, signal, requestId)); }
   catch (error) {
     // An explicit refusal made no job. Anything else leaves the receipt, and video_status replays the same request.
-    if (error instanceof GenaiRequestError && error.terminal) { fs.rmSync(receiptPath, { force: true }); fs.rmSync(requestPath, { force: true }); }
+    if (error instanceof GenaiSubmissionCancelled || (error instanceof GenaiRequestError && error.terminal)) { fs.rmSync(receiptPath, { force: true }); fs.rmSync(requestPath, { force: true }); }
     throw error;
   }
   atomicJson(receiptPath, { ...receipt, jobId, status: 'submitted' });
