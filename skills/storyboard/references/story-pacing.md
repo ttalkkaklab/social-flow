@@ -1,7 +1,7 @@
 # Pacing a story around what the viewer can predict
 
 Use this pass on new or substantially rewritten fast serial fiction, and when
-the user asks for a cycle limit or genre pacing. Apply it to the writing before
+the user asks for a sequence limit or genre pacing. Apply it to the writing before
 locking speech. For an inline idea show the plan in prose. For an episode store
 `pacing` in the existing `scenario-json` object. Outside the channel rule below,
 existing boards, small repairs,
@@ -10,7 +10,7 @@ silently remove the plan to clear a finding.
 
 ## Contents
 
-- [Time the Isekai Minimap cycles](#time-the-isekai-minimap-cycles)
+- [Time each sequence](#time-each-sequence)
 - [Write the consequence before deciding how many shots to use](#write-the-consequence-before-deciding-how-many-shots-to-use)
 - [Connect local answers to the next action](#connect-local-answers-to-the-next-action)
 - [Check the actual changes of view](#check-the-actual-changes-of-view)
@@ -19,18 +19,19 @@ silently remove the plan to clear a finding.
 - [Check the first reading and the rereading](#check-the-first-reading-and-the-rereading)
 - [Board, prompts and the finished edit](#board-prompts-and-the-finished-edit)
 
-## Time the Isekai Minimap cycles
+## Time each sequence
 
-For episodes in `data/isekai-minimap/episodes/`, including production copies,
-write a version 2 `pacing` plan with the `fantasy` profile. Rehearse the goal,
+Every channel uses one ordered set of six steps per sequence. The extra
+version 2 `pacing` plan with the `fantasy` profile applies to episodes in
+`data/isekai-minimap/episodes/`, including production copies. Rehearse the goal,
 attempt, discovery, judgment, choice and consequence before locking dialogue.
-Give each complete cycle 30–80 seconds, including both endpoints. Choose a
+Give each complete sequence 30–80 seconds, including both endpoints. Choose a
 length that lets the attempt, choice and consequence play clearly. Combine
-related actions or develop the obstacle if a cycle finishes too quickly.
+related actions or develop the obstacle if a sequence finishes too quickly.
 Show what the person wants early.
 If a skill demonstration changes what the hero can do and the next problem is
 buying clothes, finish the demonstration with its own consequence. Let that
-result motivate the purchase. Check that each cycle earns a distinct choice.
+result motivate the purchase. Check that each sequence earns a distinct choice.
 
 Block the exchange in continuous views up to 14 seconds where the model
 allows it. Keep several lines and their responses in the same view while
@@ -45,12 +46,12 @@ Save the [shot evidence](storyboard-design.md) and read
   inserts. Untrimmed shots keep their generated tails when the model is known.
   An unresolved shot stays unknown. Fix it before approving the board.
 - `steps` locates the first evidence shot for each stage in seconds from the
-  start of the cycle. Several stages may share a shot. Ask a cold reader when
+  start of the sequence. Several stages may share a shot. Ask a cold reader when
   they understood the change. Check a goal first shown after 10 seconds.
 
 Check both the shot groups and the time between witnessed answers. A complete
-cycle outside 30–80 seconds blocks handoff even with a pacing hold. Count the
-closing reaction in the final cycle. Keep the timestamp of the actual choice.
+sequence outside 30–80 seconds blocks handoff even with a pacing hold. Count the
+closing reaction in the final sequence. Keep the timestamp of the actual choice.
 Splitting the shot list alone cannot shorten the wait.
 Flow checks requested clip lengths across a batch before the first submission
 and checks accumulated takes again on each new request. Drafts remain editable.
@@ -58,7 +59,7 @@ A longer raw take can pass with explicit trims. For views of the same clip
 use ordered source intervals. For example, keep seconds 0–4 and 4–8 in two
 views of an eight-second take. Check that speech, clues and reactions survive.
 Flow requires untrimmed shots for new submissions. Choose request lengths that
-fit the cycle before sending them. Use trims only on routes that support them.
+fit the sequence before sending them. Use trims only on routes that support them.
 Compare the selected cut with the estimate using the measured read below.
 After a change to a sequence, review the updated storyboard revision.
 Keep prior takes and review notes available while repairing older episodes.
@@ -321,7 +322,7 @@ move, music cue or paraphrase alone cannot restart a clock.
 
 - A `micro` cue changes a prediction or a relationship. More than 10 seconds
   without one warns. Look at the reaction before shortening the hold.
-- A `cycle` changes the situation by answering a live question. It also closes
+- The sequence clock (stored as `cycle` for compatibility) changes the situation by answering a live question. It also closes
   the micro interval. Aim at 22 seconds with the 30-second preset. Other targets
   scale with the maximum. Isekai Minimap uses its full range without a fixed
   target. A local overrun calls for a rewrite.

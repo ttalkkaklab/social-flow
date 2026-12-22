@@ -8,7 +8,7 @@
 | Write a restrained farewell with no revelation | Select `bittersweet-letting-go` or `restrained-grief` and preserve the quiet parting without inventing a hidden secret. |
 | Draft a documentary about an unresolved disappearance | Preserve documented uncertainty and real reactions; do not invent a reunion or closure. |
 | A daughter discovers the truth and refuses reconciliation | Preserve her agency and boundary; do not force forgiveness to manufacture warmth. |
-| Write a single-cycle silent short | Keep the complete existing cycle intact with one planted cue and a legible physical response. |
+| Write a single-sequence silent short | Keep the complete existing sequence intact with one planted cue and a legible physical response. |
 | Improve the emotional impact of a locked board | Preserve locked causes, dialogue and ending; return any missing story evidence to the writer rather than rewriting locked facts in direction. |
 | Score a bittersweet ending with an established leitmotif | Respect existing channel music direction instead of mandating silence when a returning motif carries the meaning. |
 | Send an emotional episode to the blind reviewer | Withhold intended emotion, archetype and music notes until the initial blind account is frozen; treat subjective emotional advice as editorial notes outside completion gates. |

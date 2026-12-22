@@ -35,13 +35,13 @@ To check a term, try `/social-flow:glossary match cut`. For a single prompt, ask
 
 ## From story cycles to sequences
 
-Starting with 0.136.12, the sequence includes what earlier boards called a **story cycle**. Plan and review the **goal → attempt → discovery → judgment → choice → consequence** together in one sequence. Several steps can share a shot.
+Starting with 0.136.12, one sequence corresponds to one former **story cycle**. Its edited length is 30–80 seconds inclusive on every channel. Plan and review the **goal → attempt → discovery → judgment → choice → consequence** together in one sequence. Several steps can share a shot.
 
 For example, the potter wants to show the glaze and tilts the cup. The glare stays. A glance at the window tells us the potter has spotted softer light. Moving the cup there reveals the glaze. That whole turn is one sequence, even if you cut to a close-up for the reveal.
 
 **New narrative boards** keep the plan in `STRUCTURE.sequences` in `storyboard/scenes.js`. Use `storyboard_sequence` to edit it and `storyboard_read` to inspect `sequences` and `sequenceReview`. A sequence can span scenes or start partway through a scene. Keep the six steps on the sequence itself and leave out `story-cycles.json`.
 
-**Older boards** with `story-cycles.json` still open without conversion. Several old cycles can belong to one sequence, so match them by their shots. [Preview the conversion](../skills/storyboard/references/storyboard-design.md#older-boards) before applying it. Applying it backs up the originals and requires a fresh review.
+**Older boards** with `story-cycles.json` still open without conversion. If several independent turns shared a heading, separate them at their original shot boundaries and review each six-step sequence. [Preview the conversion](../skills/storyboard/references/storyboard-design.md#older-boards) before applying it. Applying it backs up the originals and requires a fresh review.
 
 <a id="review-one-cycle-at-a-time"></a>
 

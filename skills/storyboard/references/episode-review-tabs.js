@@ -307,7 +307,7 @@ function mountCycles(board, report, word, mergePlans, bindTabs) {
   const planned = report?.unified && valid ? report.cycles : reviewSequences(structure,
     shots.map((s,i) => ({id:s.id,scene:Number(articles[i].closest('[data-production-scene]')?.dataset.productionScene ?? s.scene)})));
   const unified = !!(planned || report?.unified || structure?.length);
-  const unit = unified ? 'Sequence' : word('사이클','Cycle');
+  const unit = unified ? 'Sequence' : word('시퀀스','Sequence');
   nav.setAttribute('aria-label',unit + ', Scene, Shot');
   const assigned = !!planned || (!unified && valid);
   const cycles = planned || (assigned ? report.cycles :
@@ -369,7 +369,7 @@ function mountCycles(board, report, word, mergePlans, bindTabs) {
   const history = legacy.length ? document.createElement('details') : null;
   if (history) {
     history.className = 'cycle-production';
-    add(history,'summary','',word('기존 사이클 연출 메모','Original cycle notes') + ' · ' + legacy.length);
+    add(history,'summary','',word('이전 연출 메모','Original notes') + ' · ' + legacy.length);
     archive.before(history);
   }
   const rangeOf = members => members.every((item,j) => Number(item.no) === Number(members[0].no) + j)
@@ -415,7 +415,8 @@ function mountCycles(board, report, word, mergePlans, bindTabs) {
       return panel;
     }
     const body = tab('shots','Scenes',true);
-    const fold = tab('notes',word('연출 메모와 샷별 감정','Direction notes and viewer feelings'),false);
+    const fold = tab('notes',report?.unified ? word('6단계와 샷별 감정','Six steps and viewer feelings') :
+      word('연출 메모와 샷별 감정','Direction notes and viewer feelings'),false);
     bindTabs(tabs);
     renderNotes(fold,head,cycle,cycles,i,unified,members,unified && !report?.unified ? null : report);
     for (const run of runs) {
@@ -468,7 +469,7 @@ function mountCycles(board, report, word, mergePlans, bindTabs) {
       anchor(meta,group.id,assigned ? unit+' ' + num(i+1) : cycle.title);
       anchor(meta,ref.run.section.id,ref.run.label);
       const record = records.get(shot.id);
-      if (record) anchor(meta,'cycle-'+record.c.id,word('사이클 ','Cycle ')+num(record.i+1));
+      if (record) anchor(meta,'cycle-'+record.c.id,word('이전 메모 ','Original note ')+num(record.i+1));
       const evidenceSource = record?.c || cycle;
       const proven = Object.keys(labels).filter(key => evidenceSource[key]?.shots.includes(shot.id));
       if (proven.length) {
@@ -511,7 +512,7 @@ function mountCycles(board, report, word, mergePlans, bindTabs) {
     const group = add(history,'details','cycle-band');
     group.id = 'cycle-' + cycle.id;
     const head = add(group,'summary');
-    add(head,'span','cycle-number',word('사이클 ','Cycle ')+num(i+1));
+    add(head,'span','cycle-number',word('이전 메모 ','Original note ')+num(i+1));
     add(head,'strong','',cycle.title);
     renderNotes(group,head,cycle,legacy,i,false,cycle.shotIds.map(id=>lookup.get(id)),report);
   }
@@ -524,7 +525,8 @@ function mountCycles(board, report, word, mergePlans, bindTabs) {
       cycle.phase === 'edit' ? word('편집본','Edit') : cycle.phase === 'plan' ? word('기획','Plan') : word('초안','Draft'));
     const overview = add(group,'div','cycle-overview');
     const notes = add(overview,'div');
-    add(notes,'h3','',cycle.actor || word('인물 미지정','Character not set'));
+    const actor = window.STORY?.cast?.find?.(person=>person.id===cycle.actor);
+    add(notes,'h3','',actor?.name || cycle.actor || word('인물 미지정','Character not set'));
     if (isSequence) {
       if (cycle.legacySources?.length) {
         const history=add(notes,'details','cycle-context');
@@ -548,6 +550,7 @@ function mountCycles(board, report, word, mergePlans, bindTabs) {
         finding.missing.map(role=>labels[role]).join(', ') : finding.ko ? word(finding.ko,finding.what) : finding.what;
       add(notes,'p','cycle-issue',finding.where===cycle.id ? message : finding.where+' · '+message);
     }
+    if (isSequence && report?.unified) add(notes,'h4','',word('시퀀스 6단계','Six steps in this sequence'));
     const steps = isSequence && !report?.unified ? null : add(notes,'dl','cycle-steps');
     if (steps) for (const [key,label] of Object.entries(labels)) {
       const step = cycle[key];
@@ -591,7 +594,7 @@ function mountCycles(board, report, word, mergePlans, bindTabs) {
       }
     }
     const next = siblings[i+1];
-    if (next) anchor(notes,(isSequence ? 'sequence-' : 'cycle-') + next.id,(isSequence ? 'Next Sequence · ' : word('다음 사이클 · ','Next cycle · ')) + next.title + ' →').className = 'cycle-next';
+    if (next) anchor(notes,(isSequence ? 'sequence-' : 'cycle-') + next.id,(isSequence ? 'Next Sequence · ' : word('다음 메모 · ','Next note · ')) + next.title + ' →').className = 'cycle-next';
     const flow = add(overview,'div','cycle-flow');
     add(flow,'h3','',word('샷별 시청자 감정','Viewer feeling by shot'));
     for (const ref of members) {

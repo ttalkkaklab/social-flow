@@ -4,7 +4,7 @@ Use for dialogue-led scenes and revisions of existing stories. These are editori
 questions, not required fields, joke quotas or execution gates. Keep the user's genre:
 clarity is not a demand to explain every inference or make every character prudent.
 
-Check [each speaker’s evidence](story-knowledge.md) before drafting the exchange. Use the same test for a short pitch or an isolated cycle.
+Check [each speaker’s evidence](story-knowledge.md) before drafting the exchange. Use the same test for a short pitch or an isolated sequence.
 
 ## Contents
 

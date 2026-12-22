@@ -120029,7 +120029,7 @@ function selectedFlowDurations(state3) {
   return durations;
 }
 function requireTiming(findings) {
-  const priority = (f3) => Number(f3.code === "pacing_required" || f3.code === "cycle_overrun");
+  const priority = (f3) => Number(f3.code === "pacing_required" || f3.code === "cycle_overrun" || f3.code === "sequence_overrun");
   const errors = findings.filter((f3) => f3.level === "bad").sort((a, b) => priority(b) - priority(a));
   if (errors.length) throw Error(errors.slice(0, 6).map((f3) => f3.code + " " + f3.where + " " + f3.what).join(" / "));
 }
@@ -120045,9 +120045,9 @@ function requireCycleHandoff(episode, board, requested) {
   const status = authoringStatus(episode, state3, current2);
   const files3 = { [stateFile(episode)]: hash13 };
   for (const [name2, value2] of Object.entries(status.documentHashes)) files3[path38.join(dir, name2)] = value2;
-  const flowTakes = policy2 ? requested?.() : void 0;
+  const flowTakes = policy2 || unified ? requested?.() : void 0;
   const cycles = shared3("../../skills/storyboard/references/story-cycles.js").readCycles(dir, current2, void 0, flowTakes);
-  if (cycles.sha256 !== (status.documentHashes["story-cycles.json"] ?? null)) throw Error("head_moved: reread the cycle plan");
+  if (cycles.sha256 !== (status.documentHashes["story-cycles.json"] ?? null)) throw Error("head_moved: reread the sequence plan");
   if (unified) requireTiming(cycles.findings);
   if (policy2) {
     const { pacing } = episodePerformance(dir, current2, flowTakes);
@@ -120059,7 +120059,7 @@ function requireCycleHandoff(episode, board, requested) {
   if (narrative) {
     if (status.tracked && status.stage !== "prompts")
       throw Error("authoring_out_of_order: cut_review_required: complete the current story and directed storyboard with an independent cut review.");
-    if (status.cutReview !== "recorded") throw Error("cut_review_required: " + (status.tracked ? "Complete the directed storyboard with decisionRead.cutReview for the current cycle plan." : "Record the independent review with production_workflow review_cuts for the current boardRevision."));
+    if (status.cutReview !== "recorded") throw Error("cut_review_required: " + (status.tracked ? "Complete the directed storyboard with decisionRead.cutReview for the current sequence plan." : "Record the independent review with production_workflow review_cuts for the current boardRevision."));
     const read5 = state3.authoring ? state3.authoring.storyboardRead : state3.legacyCutRead;
     cutChecks().requireCutReview(current2, cycles, read5?.cutReview);
   }
@@ -120092,7 +120092,7 @@ function manageWorkflow(raw) {
     throw Error("cut_review_input: submit cutReview with the directed storyboard.");
   const legacy = input2.action === "review_cuts";
   if (legacy !== !!input2.legacyCutRead || legacy && (input2.stage || input2.authoringStage || !input2.expectedRevision))
-    throw Error("cut_review_input: use review_cuts with expectedRevision and legacyCutRead only for untracked cycle boards.");
+    throw Error("cut_review_input: use review_cuts with expectedRevision and legacyCutRead only for untracked legacy boards.");
   if (!legacy && input2.expectedRevision && (input2.action !== "complete" || !input2.authoringStage)) throw new Error("Use expectedRevision with authoringStage completion.");
   if (input2.action === "status") return progress(episode, readState(episode).state);
   if (input2.authoringStage && (input2.stage || !["complete", "rewind"].includes(input2.action))) throw new Error("Use authoringStage alone with complete or rewind.");
@@ -120117,10 +120117,10 @@ function manageWorkflow(raw) {
         const { board, hash: hash13 } = boardSource2(episode);
         const status = authoringStatus(episode, state3, board);
         if (status.tracked || !status.cutReview || !("story-cycles.json" in status.documentHashes))
-          throw Error("cut_review_scope: review_cuts is only for untracked narrative cycle boards.");
+          throw Error("cut_review_scope: review_cuts is only for untracked legacy narrative boards.");
         if (!status.boardRevision || input2.expectedRevision !== status.boardRevision) throw Error("head_moved: reread the board");
         const cycles = shared3("../../skills/storyboard/references/story-cycles.js").readCycles(dir, board);
-        if (cycles.sha256 !== (status.documentHashes["story-cycles.json"] ?? null)) throw Error("head_moved: reread the cycle plan");
+        if (cycles.sha256 !== (status.documentHashes["story-cycles.json"] ?? null)) throw Error("head_moved: reread the sequence plan");
         cutChecks().requireCutReview(board, cycles, input2.legacyCutRead.cutReview);
         for (const [file3, value2] of Object.entries(status.documentHashes)) sources2[path38.join(dir, file3)] = value2;
         sources2[path38.join(dir, "scenes.js")] = hash13;
@@ -120164,12 +120164,13 @@ function manageWorkflow(raw) {
           });
           requireTiming([...report2?.findings ?? [], ...knowledge?.findings ?? []]);
         };
-        if (shared3("../../skills/storyboard/references/story-pacing.js").cyclePolicy(dir)) {
-          if (name2 === "storyboard") {
-            const cycles = shared3("../../skills/storyboard/references/story-cycles.js").readCycles(dir, board);
-            requireTiming(cycles.findings);
-            if (cycles.sha256 !== (status.documentHashes["story-cycles.json"] ?? null)) throw Error("head_moved: reread the cycle plan");
-          }
+        const channelPolicy = shared3("../../skills/storyboard/references/story-pacing.js").cyclePolicy(dir);
+        if (name2 === "storyboard" && (channelPolicy || saved[name2] === revision3 && !input2.decisionRead && shared3("../../skills/storyboard/references/story-sequences.js").unified(board))) {
+          const report2 = shared3("../../skills/storyboard/references/story-cycles.js").readCycles(dir, board);
+          requireTiming(report2.findings);
+          if (report2.sha256 !== (status.documentHashes["story-cycles.json"] ?? null)) throw Error("head_moved: reread the sequence plan");
+        }
+        if (channelPolicy) {
           if (saved[name2] === revision3 && !input2.decisionRead) {
             const { pacing } = episodePerformance(dir, name2 === "storyboard" ? board : void 0);
             requireTiming(pacing?.findings ?? []);
@@ -120241,7 +120242,7 @@ function manageWorkflow(raw) {
             requireTiming(shared3("../../skills/storyboard/references/story-cycles.js").readCycles(dir, board).findings);
           if (status.cutReview) {
             const cycles = shared3("../../skills/storyboard/references/story-cycles.js").readCycles(dir, board);
-            if (cycles.sha256 !== (status.documentHashes["story-cycles.json"] ?? null)) throw Error("head_moved: reread the cycle plan");
+            if (cycles.sha256 !== (status.documentHashes["story-cycles.json"] ?? null)) throw Error("head_moved: reread the sequence plan");
             cutChecks().requireCutReview(board, cycles, saved.storyboardRead?.cutReview);
           }
         }

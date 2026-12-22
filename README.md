@@ -82,7 +82,7 @@ Restart the CLI in your content folder and repeat the connection check above. [C
 
 ## First episode
 
-Plan the whole episode, then make it one sequence at a time. A sequence follows a character from a goal to a choice and its consequence. Review the images and video for that sequence before starting the next.
+Plan the whole episode, then make it one sequence at a time. Each sequence lasts 30–80 edited seconds and contains six steps in order, from goal and attempt through discovery and judgment to choice and consequence. Review the images and video for that sequence before starting the next.
 
 Send these requests one at a time from your content folder. Replace the potter and cup with your own idea.
 

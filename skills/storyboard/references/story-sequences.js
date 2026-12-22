@@ -221,6 +221,20 @@ function resolveSequences(board, draftIssues) {
       local(link.to);
       ordered(link.from,link.to);
     }
+    // Compare the first cue of each step. A single action may serve several steps.
+    let previous;
+    for (const role of fields) {
+      const key = steps[role].events?.[0];
+      if (!key) continue;
+      const row = roleRef(key);
+      if (previous && previous.row.position > row.position &&
+          !(previous.row.id===row.id && row.together && row.together===previous.row.together)) {
+        const what = q.id+' '+role+' precedes '+previous.role;
+        if (draftIssues) draftIssues.push({where:q.id,what});
+        else fail(what);
+      }
+      previous = {role,row};
+    }
     return {...q,shotIds,...steps,unavailable:distinct(unavailable),purpose:q.purpose ?? steps.goal.text,
       ...(answer && {payoff:answer.scene,answerShot:answer.id})};
   }
@@ -249,7 +263,8 @@ function sequenceFindings(groups,missingIntent) {
     if (q.legacySources?.length>1 && Object.values(q.steps ?? {}).some(step=>step?.notes))
       bad(q.id,'Resolve the imported roles against this sequence before approval.','이전 기록을 바탕으로 여섯 역할의 근거를 확인해 주세요.');
     if (!q.answerEvent) bad(q.id,'Bind the first answer to retained performance.','답이 처음 드러나는 행동이나 대사를 연결해 주세요.');
-    if (!q.choice.events?.length) bad(q.id,'Bind each choice to a performed event.','선택이 드러나는 행동이나 대사를 연결해 주세요.');
+    for (const role of fields) if (!q[role].events?.length)
+      bad(q.id,'Bind '+role+' to a performed event.',role+' 단계의 근거가 되는 행동이나 대사를 연결해 주세요.');
     for (const key of q.choice.events ?? []) {
       if (!q.mustUnderstand?.some(need=>need.before===key))
         bad(q.id,'Identify the prior cue that makes '+key+' understandable.',key+' 선택을 이해하려면 앞서 어떤 단서가 필요한가요?');

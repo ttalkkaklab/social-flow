@@ -3137,11 +3137,11 @@ function main() {
     const report = require('./story-cycles.js').readCycles(dir,win,pacing);
     for (const f of [...report.findings,...(pacing?.findings?.filter(f=>f.code==='pacing_required') || [])])
       cycleAdvice.push(draft ? {...f,level:'warn'} : f);
-    const warn = (code,what) => cycleAdvice.push({level:'warn',where:report.unified ? 'sequences' : 'story-cycles.json',code,what});
-    if (report.draft && !pacing && !report.unified) warn('cycle_draft','Map the shots to story cycles before director handoff.');
+    const warn = (code,what) => cycleAdvice.push({level:'warn',where:report.unified ? 'sequences' : 'story-cycles.json',code:report.unified ? code.replace(/^cycle_/,'sequence_') : code,what});
+    if (report.draft && !pacing && !report.unified) warn('cycle_draft','Map the shots to sequences before director handoff.');
     if (report.issue && !pacing) warn('cycle_plan',report.issue);
     if (report.continuityStatus === 'unreadable')
-      warn('cycle_context',report.continuityIssue || 'Cannot trace the scenario cues for this cycle plan.');
+      warn('cycle_context',report.continuityIssue || 'Cannot trace the scenario cues for this sequence plan.');
     for (const gap of report.choiceGaps || []) {
       warn('cycle_choice',gap.cycle + ' · ' + gap.id + ' · ' + (gap.key || gap.state) +
         '. Identify the performed choice and check whether it needs an earlier cue.');
@@ -3156,13 +3156,15 @@ function main() {
   const promiseFindings = report => report.findings
     .filter(f => f.code !== 'promise_shot_missing' || win.SCENES?.length)
     .map(f => ({...f,what:f.code + ' · ' + f.what}));
-  if (executionProblems.length) {
+  // Camera and pacing advice must not stop validation of the remaining board.
+  if (executionProblems.some(f=>f.level==='bad')) {
     const advice = promiseFindings(require('../../_shared/episode-authoring/story-promises.js')
       .episodeCoverage(path.dirname(scenesPath),{board:win}));
     advice.push(...cycleAdvice);
+    const findings = executionProblems.concat(advice);
     const result = { shots: Array.isArray(win.SCENES) ? win.SCENES.length : 0, draft,
-      violations: executionProblems.length + advice.filter(f=>f.level==='bad').length,
-      warnings: advice.filter(f=>f.level!=='bad').length, deferred: 0, findings: executionProblems.concat(advice) };
+      violations: findings.filter(f=>f.level==='bad').length,
+      warnings: findings.filter(f=>f.level!=='bad').length, deferred: 0, findings };
     process.stdout.write(argv.includes('--json') ? JSON.stringify(result, null, 2) + '\n'
       : result.findings.map(f => f.where + ': ' + f.what).join('\n') + '\n');
     process.exitCode = 1;

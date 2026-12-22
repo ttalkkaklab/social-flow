@@ -11,6 +11,7 @@ const {playbackEntries} = require('./shot-direction.js');
 const {timing} = require('./shot-moments.js');
 
 const limits = {short_comedy:10,short_drama:15,fast_serial_drama:30,fantasy:30,mystery:30,romance:40,emotional_drama:60};
+const sequenceLimits = Object.freeze({minimum:30,maximum:80});
 // The project path, including production copies under an episode, owns the
 // policy. Neither a missing scenario nor an editable genre can switch it off.
 function cyclePolicy(directory) {
@@ -19,7 +20,7 @@ function cyclePolicy(directory) {
   const canonical = fs.existsSync(dir) ? fs.realpathSync.native(dir) : dir;
   const scoped = /(?:^|[/\\])data[/\\]isekai-minimap[/\\]episodes[/\\][^/\\]+(?:[/\\]|$)/i;
   if (scoped.test(canonical) || scoped.test(dir))
-    return {profile:'fantasy',minimum:30,maximum:80};
+    return {profile:'fantasy',...sequenceLimits};
 }
 const levels = ['micro','cycle','major'];
 const text = s => typeof s === 'string' && !!s.trim();
@@ -942,4 +943,4 @@ function reviewViews({views,durationSeconds,source}) {
 }
 
 module.exports = {analysePacing,pacingReport,hasPacing,savedStoryReading,savedDecisionRead,playbackSettings,reviewViews,
-  cyclePolicy,cycleClocks,storyEntries};
+  sequenceLimits,cyclePolicy,cycleClocks,storyEntries};
