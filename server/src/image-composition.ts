@@ -1,16 +1,12 @@
 /** Translate one framed picture into the selected engine's native arguments.
  * Both character sheets and storyboard frames use this contract. */
-import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname } from 'node:path';
 import { GENERATIONS_ROUTE } from './astra-genai-client.js';
 import { isNativeH3Image, nativeImageRoute, H3_REFERENCE_LIMIT } from './astra-genai-native-image.js';
 import { flowImageHandoff } from './flow-image.js';
 import { defaultImageTier, GEMINI_IMAGE_SPECS, geminiAspectRatio, geminiPixels } from './gemini-image.js';
 import { gptImageContract, mlxImageFamily } from './image-models.js';
 import { IDEOGRAM_COMPOSE_STEPS, IDEOGRAM_MAX_INPUTS } from './ideogram-local.js';
-import { readImageMetadata } from './image-media.js';
 
 export interface ImageSelection { engine: string; model?: string; quality?: string; host?: string; imageSize?: string }
 export interface Picture {
@@ -31,22 +27,6 @@ interface Composition {
 const output = (file: string) => ({outputPath: dirname(file), filename: basename(file)});
 const sources = ([imagePath,...refImagePaths]: string[]) => imagePath ? {imagePath, refImagePaths} : {};
 const pixels = ({width,height}: Picture) => width + 'x' + height;
-
-// All inputs to one GPT edit must carry the same MIME type.
-function uniformImages(paths: string[], folder: string) {
-  const types = paths.map(file => readImageMetadata(file).mimeType);
-  if (new Set(types).size <= 1) return paths;
-  return paths.map((file, index) => {
-    if (types[index] === 'image/png') return file;
-    const out = join(folder, 'inputs', createHash('sha256').update(readFileSync(file)).digest('hex').slice(0,16) + '.png');
-    if (!existsSync(out)) {
-      mkdirSync(dirname(out), {recursive:true});
-      try { execFileSync('ffmpeg', ['-v','error','-y','-i',file,out], {timeout:60_000}); }
-      catch { throw new Error('image_inputs_mixed_format: could not convert ' + file + ' to PNG'); }
-    }
-    return out;
-  });
-}
 
 function gemini(model: string): Composition {
   const spec = GEMINI_IMAGE_SPECS[model];
@@ -99,10 +79,9 @@ export const COMPOSITIONS = {
   mlx,
   'astra-genai': () => ({max:1, render:p => ({...output(p.file), size:p.width+'*'+p.height,
     ...(p.inputs.length ? {mode:'img2img',imagePath:p.inputs[0]} : {})})}),
-  'gpt-image': (model: string) => ({max:16, fixedSize:!gptImageContract(model)?.flexibleSize, prepare:uniformImages,
+  'gpt-image': (model: string) => ({max:16, fixedSize:!gptImageContract(model)?.flexibleSize,
     render:p => ({savePath:p.file,size:pixels(p),...(p.inputs.length ? {
-      sourceImagesBase64:p.inputs.map(file => readFileSync(file).toString('base64')),
-      sourceMimeType:readImageMetadata(p.inputs[0]).mimeType} : {})})}),
+      sources:p.inputs.map((value,i)=>({kind:'path',value,role:i?'reference':'target'}))} : {})})}),
   zimage: () => ({max:0, render:p => ({...output(p.file),width:p.width,height:p.height})}),
   'ideogram-local': () => ({max:IDEOGRAM_MAX_INPUTS, render:p => ({...output(p.file),width:p.width,height:p.height,
     ...sources(p.inputs), ...(p.inputs.length ? {steps:IDEOGRAM_COMPOSE_STEPS,snapback:false} : {})})}),

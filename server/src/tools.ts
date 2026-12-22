@@ -1,3 +1,6 @@
+import {text2ImageSchema,img2ImgSchema,openaiFrameOptions} from './image-client.js';
+import {batchQuery} from './openai-batch.js';
+import {fileQuery,accessQuery} from './openai-resources.js';
 import { packagingSchema } from './packaging.js';
 import { legacyCutReadSchema, decisionReadSchema, pacingReadSchema, promisesSchema, promiseReadSchema } from './production-workflow.js';
 import { episodeAuthoringTools, storyboardAliases } from './episode-authoring-tools.js';
@@ -1361,6 +1364,8 @@ Use for a new character's panels or a requested redo. The face uses physical.app
 Returns the file, ordered inputs, prompt and warnings, including head_count_missing when physical.proportions holds no head count such as "7.5 heads tall". A host selection returns the generation and registration instructions.
 Do NOT use it for scene images (shot_image) or text-bearing art. Refused (character_panel_missing) when a default reference panel does not exist yet, and (image_references_unsupported) when the saved model cannot take that many pictures — ask the user before changing models. A story-first board picks the new files up on its next story or shot write, which syncs SB_DOC.characters panels from the character's panels.json; an older board updates its SB_DOC.characters panels by hand.`,
     inputSchema: { type: 'object', additionalProperties: false, required: ['identityPath', 'view'], properties: {
+      action:{type:'string',enum:['generate','plan','select']},openai:zodToJsonSchema(openaiFrameOptions,{$refStrategy:'none'}),
+      planId:{type:'string'},index:{type:'integer',minimum:0,maximum:9},
       identityPath: { type: 'string', description: 'Absolute <channel>/assets/characters/<id>/identity.md' },
       view: { type: 'string', enum: ['face', 'front', 'back'], description: 'face: 1:1 head close-up · front / back: 2:3 headless body' },
       imageSize:imageTier, size:imagePixels,
@@ -1574,130 +1579,31 @@ Do NOT use for independent body posing or to read an arbitrary .blend — use bl
 
   // ── Image generation (OpenAI GPT Image) ──
   {
-    name: 'gpt_image_text2img',
-    title: 'Image generation (text → image)',
-    annotations: HINT.generate,
-    description: 'Generate one image with the selected OpenAI GPT Image API model. Use for a new image; use gpt_image_img2img for references or masks. OPENAI_API_KEY required; billed text/image input and output. Saved image selection takes precedence over default recommendations. GPT Image 2 transparency is preview; retired models fail without substitution. Returns base64 image, saved path when requested, and provider usage receipt. For configured production use image_plan/image_execute or imageContext.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        prompt: {
-          type: 'string',
-          description: 'Image generation prompt (max 32,000 characters)',
-          maxLength: 32000,
-        },
-        model: {
-          type: 'string',
-          description: 'OpenAI GPT Image model (default: "gpt-image-2")',
-          enum: AVAILABLE_GPT_IMAGE_MODELS,
-          default: 'gpt-image-2',
-        },
-        size: {
-          type: 'string',
-          description:
-            'Output size (default: "auto"). Presets: "1024x1024" / "1536x1024" / "1024x1536" / "auto". Custom "WIDTHxHEIGHT" is gpt-image-2 only (edges multiple of 16, aspect 1:3–3:1, max edge 3840px, total pixels 655,360–8,294,400).',
-          default: 'auto',
-        },
-        quality: {
-          type: 'string',
-          description: 'Generation quality (default: "auto")',
-          enum: ['low', 'medium', 'high', 'auto'],
-          default: 'auto',
-        },
-        background: {
-          type: 'string',
-          description:
-            'Background mode (default: "opaque"). "transparent" requires PNG/WebP; GPT Image 2 support is preview.',
-          enum: ['opaque', 'transparent', 'auto'],
-          default: 'opaque',
-        },
-        outputFormat: {
-          type: 'string',
-          description: 'Output image format (default: "png")',
-          enum: ['png', 'jpeg', 'webp'],
-          default: 'png',
-        },
-        savePath: {
-          type: 'string',
-          description: 'Absolute file path to save the generated image; its extension matches outputFormat (.png, .jpg/.jpeg or .webp). An existing file is never replaced. Parent directories are created automatically.',
-        },
-      },
-      required: ['prompt'],
-    },
+    name:'gpt_image_text2img',title:'Generate images with OpenAI',annotations:HINT.generate,
+    description:'Generate with an explicitly selected OpenAI model and a funded imageContext. Use image_plan for multiple outputs, SVG, GIF or asynchronous work. Use gpt_image_img2img for edits.',
+    inputSchema:zodToJsonSchema(text2ImageSchema,{$refStrategy:'none'}) as Tool['inputSchema'],
   },
   {
-    name: 'gpt_image_img2img',
-    title: 'Image edit & compose (image → image)',
-    annotations: HINT.generate,
-    description: 'Edit or compose an image with up to 16 references and an optional PNG mask using OpenAI GPT Image. Use gpt_image_text2img for text-only generation. OPENAI_API_KEY required; billed input and output. inputFidelity: low/high for 1 and 1.5, low only for mini, omit for 2. Transparent output requires PNG/WebP. Returns image and provider usage. Saved selection is binding; use imageContext for configured production.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        prompt: {
-          type: 'string',
-          description: 'Edit / composition prompt (max 32,000 characters)',
-          maxLength: 32000,
-        },
-        sourceImagesBase64: {
-          type: 'array',
-          description: 'Base64-encoded reference images (1 to 16 entries)',
-          items: { type: 'string' },
-          minItems: 1,
-          maxItems: 16,
-        },
-        sourceMimeType: {
-          type: 'string',
-          description: 'MIME type of each source image (default: "image/png")',
-          enum: ['image/png', 'image/jpeg', 'image/webp'],
-          default: 'image/png',
-        },
-        maskBase64: {
-          type: 'string',
-          description: 'Optional base64-encoded PNG mask with alpha channel; transparent pixels are repainted. Must match the first source image dimensions.',
-        },
-        model: {
-          type: 'string',
-          description: 'OpenAI GPT Image model (default: "gpt-image-2")',
-          enum: AVAILABLE_GPT_IMAGE_MODELS,
-          default: 'gpt-image-2',
-        },
-        size: {
-          type: 'string',
-          description:
-            'Output size (default: "auto"). Presets: "1024x1024" / "1536x1024" / "1024x1536" / "auto". Custom "WIDTHxHEIGHT" is gpt-image-2 only (edges multiple of 16, aspect 1:3–3:1, max edge 3840px, total pixels 655,360–8,294,400).',
-          default: 'auto',
-        },
-        quality: {
-          type: 'string',
-          description: 'Generation quality (default: "auto")',
-          enum: ['low', 'medium', 'high', 'auto'],
-          default: 'auto',
-        },
-        background: {
-          type: 'string',
-          description:
-            'Background mode (default: "opaque"). "transparent" requires PNG/WebP; GPT Image 2 support is preview.',
-          enum: ['opaque', 'transparent', 'auto'],
-          default: 'opaque',
-        },
-        outputFormat: {
-          type: 'string',
-          description: 'Output image format (default: "png")',
-          enum: ['png', 'jpeg', 'webp'],
-          default: 'png',
-        },
-        inputFidelity: {
-          type: 'string',
-          description: 'How strongly to preserve fine details (faces, logos, layout) of the input images. Use low/high for gpt-image-1 or 1.5, low only for mini. Omit for gpt-image-2 and its snapshot (always high fidelity).',
-          enum: ['high', 'low'],
-        },
-        savePath: {
-          type: 'string',
-          description: 'Absolute file path to save the edited image; its extension matches outputFormat (.png, .jpg/.jpeg or .webp). An existing file is never replaced.',
-        },
-      },
-      required: ['prompt', 'sourceImagesBase64'],
-    },
+    name:'gpt_image_img2img',title:'Edit images with OpenAI',annotations:HINT.generate,
+    description:'Edit up to 16 ordered references with a funded imageContext. Put the target first for a PNG mask or markup. See image_catalog for model support. Use image_plan to continue a saved result.',
+    inputSchema:zodToJsonSchema(img2ImgSchema,{$refStrategy:'none'}) as Tool['inputSchema'],
+  },
+  {
+    name:'image_access',title:'Check OpenAI image model visibility',annotations:{readOnlyHint:true,openWorldHint:true},
+    description:'Check model visibility with the configured OpenAI project. This diagnostic sends no image and cannot verify specific options.',
+    inputSchema:zodToJsonSchema(accessQuery,{$refStrategy:'none'}) as Tool['inputSchema'],
+  },
+  {
+    name:'image_files',title:'Manage scoped OpenAI image references',
+    annotations:{readOnlyHint:false,openWorldHint:true,destructiveHint:true,idempotentHint:false},
+    description:'Register a verified existing vision file or upload a local source. Read local metadata by fileId. ⚠️ HITL approval is required for upload, registration and deletion. Only owned files may be deleted.',
+    inputSchema:zodToJsonSchema(fileQuery,{$refStrategy:'none'}) as Tool['inputSchema'],
+  },
+  {
+    name:'image_batch',title:'Manage an OpenAI image batch',
+    annotations:{readOnlyHint:false,openWorldHint:true,destructiveHint:true,idempotentHint:false},
+    description:'Plan independent image_plan IDs, then submit one funded batch by batchKey. Read locally or refresh results without resubmitting. ⚠️ HITL approval is required to cancel work or abandon an orphaned upload.',
+    inputSchema:zodToJsonSchema(batchQuery,{$refStrategy:'none'}) as Tool['inputSchema'],
   },
   {
     name: 'image_local_generate',
@@ -5242,7 +5148,8 @@ Do NOT inspect here. Use storyboard_read. still_camera and generated_video requi
         path: { type: 'string', description: 'The storyboard directory or its scenes.js, e.g. data/channel/episodes/topic/storyboard' },
         id: { type: 'string', pattern: '^s\\d{4,}$', description: 'Stable shot id, e.g. s0001' },
         frame: { type: 'string', enum: ['start', 'end'], default: 'start', description: 'start: the first image · end: the last image of a first_last shot. On a shot-video board a generated shot has no end image (shot_video_owner): compose a later composition of the same shot as one of its guide frames with guideFrame.' },
-        action: { type: 'string', enum: ['generate', 'complete'], default: 'generate', description: 'generate requests a new image; complete adopts an existing host output without generating' },
+        action: {type:'string',enum:['generate','complete','plan','select'],default:'generate',description:'Plan a managed OpenAI frame or select one verified candidate by planId and zero-based index. Complete adopts a host output.'},
+        openai:zodToJsonSchema(openaiFrameOptions,{$refStrategy:'none'}),planId:{type:'string'},index:{type:'integer',minimum:0,maximum:9},
         requestId: { type: 'string', description: 'Exact host handoff requestId for action:complete, e.g. s0001-start-v2' },
         prompt: { type: 'string', description: 'What the frame shows, in English: position, action, gaze and light. A new generation can omit this when the shot has a saved draft for the same frame role. Supply the requested change for editExisting.' },
         usedReferenceImages: { type: 'array', items: { type: 'string' }, description: 'For completion, the ordered paths actually attached to the host image call. Required for new handoffs with reference images.' },
@@ -5695,6 +5602,11 @@ const imageContextSchema = { type: 'object' as const, additionalProperties: fals
 for (const tool of TOOLS) {
   if (!IMAGE_ADAPTERS[tool.name]) continue;
   tool.inputSchema.properties = { ...tool.inputSchema.properties, imageContext: { ...imageContextSchema, description: 'Managed image context: binds saved selection, spending limits and duplicate protection.' } };
+  if(tool.name.startsWith('gpt_image_')){
+    Object.assign(tool.inputSchema.properties.model as object,{enum:AVAILABLE_GPT_IMAGE_MODELS});
+    Object.assign(tool.inputSchema.properties.prompt as object,{maxLength:32000});
+    tool.inputSchema.required=[...(tool.inputSchema.required??[]),'imageContext'];
+  }
   if (tool.name.startsWith('mlx_image_')) {
     Object.assign(tool.inputSchema.properties, { transparent: { type: 'boolean', description: 'Qwen-Image-2.1 only; preserve native PNG alpha. Requires compatible installed backend.' } });
     const steps = tool.inputSchema.properties.steps as Record<string, unknown>;
@@ -5707,6 +5619,7 @@ TOOLS.push(
     description: 'Read installed image adapter contracts, model retirement dates and capability boundaries. Name an engine, and an operation to narrow it, for those adapters with their parameters as JSON Schema: parameters.common holds the names that mean the same across image adapters and parameters.options the adapter\'s own. No provider request or model loading. Research-only APIs are listed as unimplemented. Use image_plan to validate a concrete request.',
     inputSchema: { type: 'object', properties: {
       engine: { type: 'string', enum: [...new Set(Object.values(IMAGE_ADAPTERS).map(adapter => adapter.engine))], description: 'Image engine as saved in models.image.engine, e.g. astra-genai.' },
+      model:{type:'string',enum:AVAILABLE_GPT_IMAGE_MODELS},api:{type:'string',enum:['images','responses']},
       operation: { type: 'string', enum: ['text', 'edit'], description: 'One operation of that engine. Needs engine.' } },
       additionalProperties: false }, annotations: { readOnlyHint: true, openWorldHint: false } },
   { name: 'image_plan', title: 'Plan an image with saved selection',
@@ -5724,9 +5637,9 @@ TOOLS.push(
       flowLimit:zodToJsonSchema(flowLimitSchema,{$refStrategy:'none'}),apiApproval:zodToJsonSchema(apiApprovalSchema,{$refStrategy:'none'}) }, required: ['directory', 'planId'] },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true } },
   { name: 'image_status', title: 'Inspect or reconcile an image receipt',
-    description: 'Read, refresh or reconcile a managed image receipt. Read is local. Refresh recovers the existing provider result and updates the receipt. A lost H3 acknowledgement can be recovered within 23 hours with the exact body and idempotency key. The gateway returns the existing job or accepts the first submission if it never arrived. Reconcile requires terminal and billing evidence plus spentUsd. For a stopped stateless Gemini attempt with no ID, use retainReservation instead of spentUsd only with explicit operator authorization and evidence. Use image_plan and image_execute for a distinct attempt. Do not reconcile a request still running at the provider.',
-    inputSchema: { type: 'object', additionalProperties: false, properties: { directory: { type: 'string', description: 'Absolute directory.' }, requestId: { type: 'string', description: 'Original request ID.' }, action: { type: 'string', enum: ['read', 'reconcile', 'refresh'], description: 'Defaults to local read. Refresh recovers an existing GenAI image request. An unacknowledged H3 request can replay the exact submission under the same key.' }, executorStopped: { type: 'boolean', description: 'Required true to reconcile submitting: verify the executor has exited and provider is terminal. A live local owner is rejected.' }, evidence: { type: 'string', description: 'For reconcile: actual terminal status and billing evidence reference.' }, retainReservation: { type:'boolean', const:true, description:'Close an uncertain Gemini call without a remote ID. Requires executorStopped and operator evidence. Keep the reservation until billing is verified.' }, spentUsd: { type: 'number', minimum: 0, description: 'For reconcile: verified total charge, including failed generation.' } }, required: ['directory', 'requestId'] },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } },
+    description: '⚠️ HITL approval is required to cancel background work or delete a stored Responses result. Read, refresh or reconcile a managed image receipt. Read is local. Refresh recovers the existing provider result and updates the receipt. A lost H3 acknowledgement can be recovered within 23 hours with the exact body and idempotency key. The gateway returns the existing job or accepts the first submission if it never arrived. Reconcile requires terminal and billing evidence plus spentUsd. For a stopped stateless Gemini attempt with no ID, use retainReservation instead of spentUsd only with explicit operator authorization and evidence. Use image_plan and image_execute for a distinct attempt. Do not reconcile a request still running at the provider.',
+    inputSchema: { type: 'object', additionalProperties: false, properties: { directory: { type: 'string', description: 'Absolute directory.' }, requestId: { type: 'string', description: 'Original request ID.' }, action: { type: 'string', enum: ['read', 'reconcile', 'refresh','cancel','delete'], description: 'Defaults to local read. Refresh recovers an existing GenAI image request. An unacknowledged H3 request can replay the exact submission under the same key.' }, executorStopped: { type: 'boolean', description: 'Required true to reconcile submitting: verify the executor has exited and provider is terminal. A live local owner is rejected.' }, evidence: { type: 'string', description: 'For reconcile: actual terminal status and billing evidence reference.' }, retainReservation: { type:'boolean', const:true, description:'Close an uncertain Gemini call without a remote ID. Requires executorStopped and operator evidence. Keep the reservation until billing is verified.' }, spentUsd: { type: 'number', minimum: 0, description: 'For reconcile: verified total charge, including failed generation.' } }, required: ['directory', 'requestId'] },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true } },
 );
 
 TOOLS.push(...episodeAuthoringTools.map(entry => entry.tool));

@@ -126,6 +126,14 @@ For upscale use `upscale:true` with `imageSize` set to `2K`, `4K` or `8K`. Omit 
 reference pictures, aspect ratio and background. See [model IDs, limits and costs](../../docs/research/2026-12-13-gemini-media/README.md).
 The readable-text rule above still applies.
 
+## Explicit OpenAI requests
+
+An authorized `gpt-image` selection can use GPT Image 2.6 or 2.5 Sunburst and Flare, dated 2.5 snapshots and GPT Image 2 until shutdown. Keep the routing rules above. Do not enable this route merely because credentials exist.
+
+Use `image_catalog` for offline checks. Pass `imageContext` on both GPT adapters. Use `image_plan` and `image_execute` for direct edits, multi-output requests or Responses. In a storyboard call `shot_image`. For a sheet call `character_panel`. Keep the edit target first. After a multi-output render record only an explicitly selected verified candidate by `planId` and zero-based `index`.
+
+See [OpenAI image settings and recovery](../../docs/blueprints/018-openai-images/implementation.md) for the exact authorization fields, Batch, stored edits, files and format limits. Never restart an uncertain paid call.
+
 ## Selection and planning
 
 `directory` is an absolute episode or workspace directory. Episode snapshots win over
@@ -191,12 +199,11 @@ always needs explicit consent after the quote. Other routes can reuse an existin
 authorization within its scope. Legacy video approval is not silently
 reinterpreted as an image budget. If old image events/tallies exist, reconcile their
 cost into `openingSpendUsd` before the first managed call; do not set it to zero merely
-to pass the gate. Standalone calls outside configured production, except Gemini images, remain compatible
-but have no workspace budget protection.
+to pass the gate. OpenAI and Gemini image requests require managed context even outside a configured workspace.
 
 Transactions reserve cost and concurrency before dispatch, including ambiguous calls.
-OpenAI SDK retries are disabled. Returned usage and provider request IDs are preserved;
-reported token counts use dated Standard prices with no assumed cache discount.
+The OpenAI transport sends no implicit retries. It preserves typed usage counters and provider request IDs.
+Direct token counts use Standard or eligible Batch prices without an assumed cache discount.
 Unmetered success keeps its reservation as an estimate. If reported cost exceeds the
 reservation it is recorded in full and reduces the next available budget. Original
 usage is evidence, while the conversion to USD is still a price-based calculation.

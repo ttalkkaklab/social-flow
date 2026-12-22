@@ -183,3 +183,30 @@ test('another native gateway model does not inherit Qwen panel guidance', t => {
   assert.equal(result.args.negativePrompt, undefined);
   assert.match(result.prompt, /Exclude: beard/);
 });
+
+test('OpenAI panel candidates stay inactive until explicit verified selection',async t=>{
+  const {root,identityPath}=orc(t);
+  const current=settings.readSettings(root);
+  settings.saveSettings(root,{...current.config.models,image:{engine:'gpt-image',model:'gpt-image-2.6-sunburst',quality:'max'}},
+    {expectedRevision:current.revision,request:'Fixture panel selection'});
+  const {ROUTES}=await import('../dist/handlers.js');
+  const {config}=await import('../dist/config.js');
+  const prev=config.openaiApiKey;
+  config.openaiApiKey='test-only';
+  process.env.OPENAI_PROJECT_ID='proj_fixture';
+  t.after(()=>{config.openaiApiKey=prev;delete process.env.OPENAI_PROJECT_ID;});
+  writeFileSync(join(root,'.social-flow/image-authorization.json'),JSON.stringify({reference:'fixture',maxUsd:2,
+    openai:{project:'proj_fixture',maxOutputs:2,reservePerOutputUsd:0.2}}));
+  const b64_json=execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s=1024x1024','-frames:v','1','-f','image2pipe','-vcodec','png','-']).toString('base64');
+  const post=t.mock.method(globalThis,'fetch',async()=>Response.json({data:[{b64_json},{b64_json}]}));
+  const face={identityPath,view:'face'};
+  const result=await ROUTES.character_panel({...face,openai:{n:2},reserveUsd:1});
+  assert.equal(result.structuredContent?.status,'completed',JSON.stringify(result.content).slice(0,200));
+  const {planId}=result.structuredContent;
+  const file=join(root,'data/c/assets/characters/kardum/panels.json');
+  const panels=()=>{try{return JSON.parse(readFileSync(file,'utf8')).panels;}catch{return {};}};
+  assert.equal(panels().face?.file,undefined);
+  await ROUTES.character_panel({...face,action:'select',planId,index:1});
+  assert.match(panels().face.file,/-02.png$/);
+  assert.equal(post.mock.callCount(),1);
+});

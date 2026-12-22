@@ -943,11 +943,11 @@ var require_retry_operation = __commonJS({
       for (var i2 = 0; i2 < this._errors.length; i2++) {
         var error = this._errors[i2];
         var message = error.message;
-        var count = (counts[message] || 0) + 1;
-        counts[message] = count;
-        if (count >= mainErrorCount) {
+        var count2 = (counts[message] || 0) + 1;
+        counts[message] = count2;
+        if (count2 >= mainErrorCount) {
           mainError = error;
-          mainErrorCount = count;
+          mainErrorCount = count2;
         }
       }
       return mainError;
@@ -1915,10 +1915,10 @@ var require_common = __commonJS({
         }
         return Function.prototype[Symbol.hasInstance].call(_GaxiosError, instance);
       }
-      constructor(message, config2, response2, cause) {
+      constructor(message, config2, response3, cause) {
         super(message, { cause });
         this.config = config2;
-        this.response = response2;
+        this.response = response3;
         this.error = cause instanceof Error ? cause : void 0;
         this.config = (0, extend_1.default)(true, {}, config2);
         if (this.response) {
@@ -5944,10 +5944,10 @@ var require_ponyfill_es2018 = __commonJS({
         return ctor;
       }
       const DOMException3 = getFromGlobal() || createPolyfill();
-      function ReadableStreamPipeTo(source, dest, preventClose, preventAbort, preventCancel, signal) {
-        const reader = AcquireReadableStreamDefaultReader(source);
+      function ReadableStreamPipeTo(source2, dest, preventClose, preventAbort, preventCancel, signal) {
+        const reader = AcquireReadableStreamDefaultReader(source2);
         const writer = AcquireWritableStreamDefaultWriter(dest);
-        source._disturbed = true;
+        source2._disturbed = true;
         let shuttingDown = false;
         let currentWrite = promiseResolvedWith(void 0);
         return newPromise((resolve7, reject) => {
@@ -5966,8 +5966,8 @@ var require_ponyfill_es2018 = __commonJS({
               }
               if (!preventCancel) {
                 actions2.push(() => {
-                  if (source._state === "readable") {
-                    return ReadableStreamCancel(source, error);
+                  if (source2._state === "readable") {
+                    return ReadableStreamCancel(source2, error);
                   }
                   return promiseResolvedWith(void 0);
                 });
@@ -6009,7 +6009,7 @@ var require_ponyfill_es2018 = __commonJS({
               });
             });
           }
-          isOrBecomesErrored(source, reader._closedPromise, (storedError) => {
+          isOrBecomesErrored(source2, reader._closedPromise, (storedError) => {
             if (!preventAbort) {
               shutdownWithAction(() => WritableStreamAbort(dest, storedError), true, storedError);
             } else {
@@ -6019,13 +6019,13 @@ var require_ponyfill_es2018 = __commonJS({
           });
           isOrBecomesErrored(dest, writer._closedPromise, (storedError) => {
             if (!preventCancel) {
-              shutdownWithAction(() => ReadableStreamCancel(source, storedError), true, storedError);
+              shutdownWithAction(() => ReadableStreamCancel(source2, storedError), true, storedError);
             } else {
               shutdown(true, storedError);
             }
             return null;
           });
-          isOrBecomesClosed(source, reader._closedPromise, () => {
+          isOrBecomesClosed(source2, reader._closedPromise, () => {
             if (!preventClose) {
               shutdownWithAction(() => WritableStreamDefaultWriterCloseWithErrorPropagation(writer));
             } else {
@@ -6036,7 +6036,7 @@ var require_ponyfill_es2018 = __commonJS({
           if (WritableStreamCloseQueuedOrInFlight(dest) || dest._state === "closed") {
             const destClosed = new TypeError("the destination writable stream closed before all data could be piped to it");
             if (!preventCancel) {
-              shutdownWithAction(() => ReadableStreamCancel(source, destClosed), true, destClosed);
+              shutdownWithAction(() => ReadableStreamCancel(source2, destClosed), true, destClosed);
             } else {
               shutdown(true, destClosed);
             }
@@ -6672,11 +6672,11 @@ var require_ponyfill_es2018 = __commonJS({
       function isReadableStreamLike(stream) {
         return typeIsObject(stream) && typeof stream.getReader !== "undefined";
       }
-      function ReadableStreamFrom(source) {
-        if (isReadableStreamLike(source)) {
-          return ReadableStreamFromDefaultReader(source.getReader());
+      function ReadableStreamFrom(source2) {
+        if (isReadableStreamLike(source2)) {
+          return ReadableStreamFromDefaultReader(source2.getReader());
         }
-        return ReadableStreamFromIterable(source);
+        return ReadableStreamFromIterable(source2);
       }
       function ReadableStreamFromIterable(asyncIterable) {
         let stream;
@@ -6763,9 +6763,9 @@ var require_ponyfill_es2018 = __commonJS({
         stream = CreateReadableStream(startAlgorithm, pullAlgorithm, cancelAlgorithm, 0);
         return stream;
       }
-      function convertUnderlyingDefaultOrByteSource(source, context) {
-        assertDictionary(source, context);
-        const original = source;
+      function convertUnderlyingDefaultOrByteSource(source2, context) {
+        assertDictionary(source2, context);
+        const original = source2;
         const autoAllocateChunkSize = original === null || original === void 0 ? void 0 : original.autoAllocateChunkSize;
         const cancel = original === null || original === void 0 ? void 0 : original.cancel;
         const pull = original === null || original === void 0 ? void 0 : original.pull;
@@ -9085,9 +9085,9 @@ var init_response = __esm({
         });
       }
       static error() {
-        const response2 = new _Response(null, { status: 0, statusText: "" });
-        response2[INTERNALS2].type = "error";
-        return response2;
+        const response3 = new _Response(null, { status: 0, statusText: "" });
+        response3[INTERNALS2].type = "error";
+        return response3;
       }
       static json(data = void 0, init = {}) {
         const body = JSON.stringify(data);
@@ -9530,23 +9530,23 @@ async function fetch2(url, options_) {
     }
     if (parsedURL.protocol === "data:") {
       const data = dist_default(request.url);
-      const response3 = new Response(data, { headers: { "Content-Type": data.typeFull } });
-      resolve7(response3);
+      const response4 = new Response(data, { headers: { "Content-Type": data.typeFull } });
+      resolve7(response4);
       return;
     }
     const send = (parsedURL.protocol === "https:" ? https : http2).request;
     const { signal } = request;
-    let response2 = null;
+    let response3 = null;
     const abort = () => {
       const error = new AbortError("The operation was aborted.");
       reject(error);
       if (request.body && request.body instanceof Stream2.Readable) {
         request.body.destroy(error);
       }
-      if (!response2 || !response2.body) {
+      if (!response3 || !response3.body) {
         return;
       }
-      response2.body.emit("error", error);
+      response3.body.emit("error", error);
     };
     if (signal && signal.aborted) {
       abort();
@@ -9571,8 +9571,8 @@ async function fetch2(url, options_) {
       finalize();
     });
     fixResponseChunkedTransferBadEnding(request_, (error) => {
-      if (response2 && response2.body) {
-        response2.body.destroy(error);
+      if (response3 && response3.body) {
+        response3.body.destroy(error);
       }
     });
     if (process.version < "v14") {
@@ -9582,10 +9582,10 @@ async function fetch2(url, options_) {
           endedWithEventsCount = s2._eventsCount;
         });
         s2.prependListener("close", (hadError) => {
-          if (response2 && endedWithEventsCount < s2._eventsCount && !hadError) {
+          if (response3 && endedWithEventsCount < s2._eventsCount && !hadError) {
             const error = new Error("Premature close");
             error.code = "ERR_STREAM_PREMATURE_CLOSE";
-            response2.body.emit("error", error);
+            response3.body.emit("error", error);
           }
         });
       });
@@ -9674,7 +9674,7 @@ async function fetch2(url, options_) {
       if (process.version < "v12.10") {
         response_.on("aborted", abortAndFinalize);
       }
-      const responseOptions = {
+      const responseOptions2 = {
         url: request.url,
         status: response_.statusCode,
         statusText: response_.statusMessage,
@@ -9685,8 +9685,8 @@ async function fetch2(url, options_) {
       };
       const codings = headers2.get("Content-Encoding");
       if (!request.compress || request.method === "HEAD" || codings === null || response_.statusCode === 204 || response_.statusCode === 304) {
-        response2 = new Response(body, responseOptions);
-        resolve7(response2);
+        response3 = new Response(body, responseOptions2);
+        resolve7(response3);
         return;
       }
       const zlibOptions = {
@@ -9699,8 +9699,8 @@ async function fetch2(url, options_) {
             reject(error);
           }
         });
-        response2 = new Response(body, responseOptions);
-        resolve7(response2);
+        response3 = new Response(body, responseOptions2);
+        resolve7(response3);
         return;
       }
       if (codings === "deflate" || codings === "x-deflate") {
@@ -9723,13 +9723,13 @@ async function fetch2(url, options_) {
               }
             });
           }
-          response2 = new Response(body, responseOptions);
-          resolve7(response2);
+          response3 = new Response(body, responseOptions2);
+          resolve7(response3);
         });
         raw.once("end", () => {
-          if (!response2) {
-            response2 = new Response(body, responseOptions);
-            resolve7(response2);
+          if (!response3) {
+            response3 = new Response(body, responseOptions2);
+            resolve7(response3);
           }
         });
         return;
@@ -9740,12 +9740,12 @@ async function fetch2(url, options_) {
             reject(error);
           }
         });
-        response2 = new Response(body, responseOptions);
-        resolve7(response2);
+        response3 = new Response(body, responseOptions2);
+        resolve7(response3);
         return;
       }
-      response2 = new Response(body, responseOptions);
-      resolve7(response2);
+      response3 = new Response(body, responseOptions2);
+      resolve7(response3);
     });
     writeToStream(request_, request).catch(reject);
   });
@@ -9755,8 +9755,8 @@ function fixResponseChunkedTransferBadEnding(request, errorCallback) {
   let isChunkedTransfer = false;
   let properLastChunkReceived = false;
   let previousChunk;
-  request.on("response", (response2) => {
-    const { headers: headers2 } = response2;
+  request.on("response", (response3) => {
+    const { headers: headers2 } = response3;
     isChunkedTransfer = headers2["transfer-encoding"] === "chunked" && !headers2["content-length"];
   });
   request.on("socket", (socket) => {
@@ -9923,11 +9923,11 @@ var require_gaxios = __commonJS({
           }
           if (!opts.validateStatus(translatedResponse.status)) {
             if (opts.responseType === "stream") {
-              const response2 = [];
+              const response3 = [];
               for await (const chunk of translatedResponse.data) {
-                response2.push(chunk);
+                response3.push(chunk);
               }
-              translatedResponse.data = Buffer.concat(response2.map((c) => typeof c === "string" ? Buffer.from(c) : c)).toString("utf8");
+              translatedResponse.data = Buffer.concat(response3.map((c) => typeof c === "string" ? Buffer.from(c) : c)).toString("utf8");
             }
             const errorInfo = common_js_1.GaxiosError.extractAPIErrorFromResponse(translatedResponse, `Request failed with status code ${translatedResponse.status}`);
             throw new common_js_1.GaxiosError(errorInfo?.message, opts, translatedResponse, errorInfo);
@@ -10035,8 +10035,8 @@ var require_gaxios = __commonJS({
        *
        * @returns {Promise<GaxiosOptionsPrepared>} Promise that resolves to the set of options or response after interceptors are applied.
        */
-      async #applyResponseInterceptors(response2) {
-        let promiseChain = Promise.resolve(response2);
+      async #applyResponseInterceptors(response3) {
+        let promiseChain = Promise.resolve(response3);
         for (const interceptor of this.interceptors.response.values()) {
           if (interceptor) {
             promiseChain = promiseChain.then(interceptor.resolved, interceptor.rejected);
@@ -10170,23 +10170,23 @@ var require_gaxios = __commonJS({
        * @param {Response} response the HTTP response.
        * @returns a promise that resolves to the response data.
        */
-      async getResponseDataFromContentType(response2) {
-        let contentType = response2.headers.get("Content-Type");
+      async getResponseDataFromContentType(response3) {
+        let contentType = response3.headers.get("Content-Type");
         if (contentType === null) {
-          return response2.text();
+          return response3.text();
         }
         contentType = contentType.toLowerCase();
         if (contentType.includes("application/json")) {
-          let data = await response2.text();
+          let data = await response3.text();
           try {
             data = JSON.parse(data);
           } catch {
           }
           return data;
         } else if (contentType.match(/^text\//)) {
-          return response2.text();
+          return response3.text();
         } else {
-          return response2.blob();
+          return response3.blob();
         }
       }
       /**
@@ -10877,7 +10877,7 @@ var require_bignumber = __commonJS({
             return q;
           };
         })();
-        function format(n, i2, rm, id4) {
+        function format(n, i2, rm, id5) {
           var c0, e2, ne, len, str2;
           if (rm == null) rm = ROUNDING_MODE;
           else intCheck(rm, 0, 8);
@@ -10886,17 +10886,17 @@ var require_bignumber = __commonJS({
           ne = n.e;
           if (i2 == null) {
             str2 = coeffToString(n.c);
-            str2 = id4 == 1 || id4 == 2 && (ne <= TO_EXP_NEG || ne >= TO_EXP_POS) ? toExponential(str2, ne) : toFixedPoint(str2, ne, "0");
+            str2 = id5 == 1 || id5 == 2 && (ne <= TO_EXP_NEG || ne >= TO_EXP_POS) ? toExponential(str2, ne) : toFixedPoint(str2, ne, "0");
           } else {
             n = round2(new BigNumber2(n), i2, rm);
             e2 = n.e;
             str2 = coeffToString(n.c);
             len = str2.length;
-            if (id4 == 1 || id4 == 2 && (i2 <= e2 || e2 <= TO_EXP_NEG)) {
+            if (id5 == 1 || id5 == 2 && (i2 <= e2 || e2 <= TO_EXP_NEG)) {
               for (; len < i2; str2 += "0", len++) ;
               str2 = toExponential(str2, e2);
             } else {
-              i2 -= ne + (id4 === 2 && e2 > ne);
+              i2 -= ne + (id5 === 2 && e2 > ne);
               str2 = toFixedPoint(str2, e2, "0");
               if (e2 + 1 > len) {
                 if (--i2 > 0) for (str2 += "."; i2--; str2 += "0") ;
@@ -12028,9 +12028,9 @@ var require_parse = __commonJS({
             return ch >= "0" && ch <= "9" ? number() : word2();
         }
       };
-      return function(source, reviver) {
+      return function(source2, reviver) {
         var result;
-        text3 = source + "";
+        text3 = source2 + "";
         at = 0;
         ch = " ";
         result = value();
@@ -12109,10 +12109,10 @@ var require_gcp_residency = __commonJS({
     }
     function isGoogleComputeEngineMACAddress() {
       const interfaces = (0, os_1.networkInterfaces)();
-      for (const item of Object.values(interfaces)) {
-        if (!item)
+      for (const item2 of Object.values(interfaces)) {
+        if (!item2)
           continue;
-        for (const { mac } of item) {
+        for (const { mac } of item2) {
           if (GCE_MAC_ADDRESS_REGEX.test(mac)) {
             return true;
           }
@@ -12585,7 +12585,7 @@ var require_src4 = __commonJS({
       }
       return new URL(exports.BASE_PATH, baseUrl).href;
     }
-    function validate(options) {
+    function validate2(options) {
       Object.keys(options).forEach((key) => {
         switch (key) {
           case "params":
@@ -12616,7 +12616,7 @@ var require_src4 = __commonJS({
       if (typeof options === "string") {
         metadataKey += `/${options}`;
       } else {
-        validate(options);
+        validate2(options);
         if (options.property) {
           metadataKey += `/${options.property}`;
         }
@@ -12667,10 +12667,10 @@ var require_src4 = __commonJS({
     }
     async function bulk(properties) {
       const r2 = {};
-      await Promise.all(properties.map((item) => {
+      await Promise.all(properties.map((item2) => {
         return (async () => {
-          const res2 = await metadataAccessor(item);
-          const key = item.metadataKey;
+          const res2 = await metadataAccessor(item2);
+          const key = item2.metadataKey;
           r2[key] = res2;
         })();
       }));
@@ -12895,8 +12895,8 @@ var require_crypto = __commonJS({
         const outputBuffer = await window.crypto.subtle.digest("SHA-256", inputBuffer);
         return base64js.fromByteArray(new Uint8Array(outputBuffer));
       }
-      randomBytesBase64(count) {
-        const array = new Uint8Array(count);
+      randomBytesBase64(count2) {
+        const array = new Uint8Array(count2);
         window.crypto.getRandomValues(array);
         return base64js.fromByteArray(array);
       }
@@ -12983,8 +12983,8 @@ var require_crypto2 = __commonJS({
       async sha256DigestBase64(str2) {
         return crypto2.createHash("sha256").update(str2).digest("base64");
       }
-      randomBytesBase64(count) {
-        return crypto2.randomBytes(count).toString("base64");
+      randomBytesBase64(count2) {
+        return crypto2.randomBytes(count2).toString("base64");
       }
       async verify(pubkey, data, signature) {
         const verifier = crypto2.createVerify("RSA-SHA256");
@@ -13369,12 +13369,12 @@ var require_util2 = __commonJS({
        * @param key the key to retrieve
        */
       get(key) {
-        const item = this.#cache.get(key);
-        if (!item)
+        const item2 = this.#cache.get(key);
+        if (!item2)
           return;
-        this.#moveToEnd(key, item.value);
+        this.#moveToEnd(key, item2.value);
         this.#evict();
-        return item.value;
+        return item2.value;
       }
       /**
        * Maintain the cache based on capacity and TTL.
@@ -13654,9 +13654,9 @@ var require_authclient = __commonJS({
        * @param source the headers to source from
        * @returns the target headers
        */
-      addUserProjectAndAuthHeaders(target, source) {
-        const xGoogUserProject = source.get("x-goog-user-project");
-        const authorizationHeader = source.get("authorization");
+      addUserProjectAndAuthHeaders(target, source2) {
+        const xGoogUserProject = source2.get("x-goog-user-project");
+        const authorizationHeader = source2.get("authorization");
         if (xGoogUserProject) {
           target.set("x-goog-user-project", xGoogUserProject);
         }
@@ -13698,19 +13698,19 @@ var require_authclient = __commonJS({
         }
       };
       static DEFAULT_RESPONSE_INTERCEPTOR = {
-        resolved: async (response2) => {
+        resolved: async (response3) => {
           try {
-            const symbols = response2.config;
+            const symbols = response3.config;
             const methodName = symbols[_AuthClient.RequestMethodNameSymbol];
             const logId = symbols[_AuthClient.RequestLogIdSymbol];
             if (methodName) {
-              _AuthClient.log.info("%s [%s] response %j", methodName, logId, response2.data);
+              _AuthClient.log.info("%s [%s] response %j", methodName, logId, response3.data);
             } else {
-              _AuthClient.log.info("[%s] response %j", logId, response2.data);
+              _AuthClient.log.info("[%s] response %j", logId, response3.data);
             }
           } catch (e2) {
           }
-          return response2;
+          return response3;
         },
         rejected: async (error) => {
           try {
@@ -14247,8 +14247,8 @@ var require_oauth2client = __commonJS({
         if (!options.idToken) {
           throw new Error("The verifyIdToken method requires an ID Token");
         }
-        const response2 = await this.getFederatedSignonCertsAsync();
-        const login = await this.verifySignedJwtWithCertsAsync(options.idToken, response2.certs, options.audience, this.issuers, options.maxExpiry);
+        const response3 = await this.getFederatedSignonCertsAsync();
+        const login = await this.verifySignedJwtWithCertsAsync(options.idToken, response3.certs, options.audience, this.issuers, options.maxExpiry);
         return login;
       }
       /**
@@ -15317,8 +15317,8 @@ var require_getToken = __commonJS({
       }
       try {
         const gaxiosOptions = generateRequestOptions(tokenOptions);
-        const response2 = await tokenOptions.transporter.request(gaxiosOptions);
-        return response2.data;
+        const response3 = await tokenOptions.transporter.request(gaxiosOptions);
+        return response3.data;
       } catch (e2) {
         const err = e2;
         const errorData = err.response?.data;
@@ -16629,9 +16629,9 @@ var require_stscredentials = __commonJS({
         authclient_1.AuthClient.setMethodName(opts, "exchangeToken");
         this.applyClientAuthenticationOptions(opts);
         try {
-          const response2 = await this.transporter.request(opts);
-          const stsSuccessfulResponse = response2.data;
-          stsSuccessfulResponse.res = response2;
+          const response3 = await this.transporter.request(opts);
+          const stsSuccessfulResponse = response3.data;
+          stsSuccessfulResponse.res = response3;
           return stsSuccessfulResponse;
         } catch (error) {
           if (error instanceof gaxios_1.GaxiosError && error.response) {
@@ -16846,8 +16846,8 @@ var require_baseexternalclient = __commonJS({
             responseType: "json"
           };
           authclient_1.AuthClient.setMethodName(opts, "getProjectId");
-          const response2 = await this.transporter.request(opts);
-          this.projectId = response2.data.projectId;
+          const response3 = await this.transporter.request(opts);
+          this.projectId = response3.data.projectId;
           return this.projectId;
         }
         return null;
@@ -16860,12 +16860,12 @@ var require_baseexternalclient = __commonJS({
        * @return A promise that resolves with the successful response.
        */
       async requestAsync(opts, reAuthRetried = false) {
-        let response2;
+        let response3;
         try {
           const requestHeaders = await this.getRequestHeaders();
           opts.headers = gaxios_1.Gaxios.mergeHeaders(opts.headers);
           this.addUserProjectAndAuthHeaders(opts.headers, requestHeaders);
-          response2 = await this.transporter.request(opts);
+          response3 = await this.transporter.request(opts);
         } catch (e2) {
           const res2 = e2.response;
           if (res2) {
@@ -16879,7 +16879,7 @@ var require_baseexternalclient = __commonJS({
           }
           throw e2;
         }
-        return response2;
+        return response3;
       }
       /**
        * Forces token refresh, even if unexpired tokens are currently cached.
@@ -16986,13 +16986,13 @@ var require_baseexternalclient = __commonJS({
           responseType: "json"
         };
         authclient_1.AuthClient.setMethodName(opts, "getImpersonatedAccessToken");
-        const response2 = await this.transporter.request(opts);
-        const successResponse = response2.data;
+        const response3 = await this.transporter.request(opts);
+        const successResponse = response3.data;
         return {
           access_token: successResponse.accessToken,
           // Convert from ISO format to timestamp.
           expiry_date: new Date(successResponse.expireTime).getTime(),
-          res: response2
+          res: response3
         };
       }
       /**
@@ -17135,11 +17135,11 @@ var require_urlsubjecttokensupplier = __commonJS({
         authclient_1.AuthClient.setMethodName(opts, "getSubjectToken");
         let subjectToken;
         if (this.formatType === "text") {
-          const response2 = await context.transporter.request(opts);
-          subjectToken = response2.data;
+          const response3 = await context.transporter.request(opts);
+          subjectToken = response3.data;
         } else if (this.formatType === "json" && this.subjectTokenFieldName) {
-          const response2 = await context.transporter.request(opts);
-          subjectToken = response2.data[this.subjectTokenFieldName];
+          const response3 = await context.transporter.request(opts);
+          subjectToken = response3.data[this.subjectTokenFieldName];
         }
         if (!subjectToken) {
           throw new Error("Unable to parse the subject_token from the credential_source URL");
@@ -17649,8 +17649,8 @@ var require_defaultawssecuritycredentialssupplier = __commonJS({
           headers: metadataHeaders
         };
         authclient_1.AuthClient.setMethodName(opts, "getAwsRegion");
-        const response2 = await context.transporter.request(opts);
-        return response2.data.substr(0, response2.data.length - 1);
+        const response3 = await context.transporter.request(opts);
+        return response3.data.substr(0, response3.data.length - 1);
       }
       /**
        * Returns AWS security credentials. This first checks to see if the credentials
@@ -17690,8 +17690,8 @@ var require_defaultawssecuritycredentialssupplier = __commonJS({
           headers: { "x-aws-ec2-metadata-token-ttl-seconds": "300" }
         };
         authclient_1.AuthClient.setMethodName(opts, "#getImdsV2SessionToken");
-        const response2 = await transporter.request(opts);
-        return response2.data;
+        const response3 = await transporter.request(opts);
+        return response3.data;
       }
       /**
        * @param headers The headers to be used in the metadata request.
@@ -17711,8 +17711,8 @@ var require_defaultawssecuritycredentialssupplier = __commonJS({
           headers: headers2
         };
         authclient_1.AuthClient.setMethodName(opts, "#getAwsRoleName");
-        const response2 = await transporter.request(opts);
-        return response2.data;
+        const response3 = await transporter.request(opts);
+        return response3.data;
       }
       /**
        * Retrieves the temporary AWS credentials by calling the security-credentials
@@ -17731,8 +17731,8 @@ var require_defaultawssecuritycredentialssupplier = __commonJS({
           responseType: "json"
         };
         authclient_1.AuthClient.setMethodName(opts, "#retrieveAwsSecurityCredentials");
-        const response2 = await transporter.request(opts);
-        return response2.data;
+        const response3 = await transporter.request(opts);
+        return response3.data;
       }
       get #regionFromEnv() {
         return process.env["AWS_REGION"] || process.env["AWS_DEFAULT_REGION"] || null;
@@ -18066,8 +18066,8 @@ var require_pluggable_auth_handler = __commonJS({
             if (code === 0) {
               try {
                 const responseJson = JSON.parse(output);
-                const response2 = new executable_response_1.ExecutableResponse(responseJson);
-                return resolve7(response2);
+                const response3 = new executable_response_1.ExecutableResponse(responseJson);
+                return resolve7(response3);
               } catch (error) {
                 if (error instanceof executable_response_1.ExecutableResponseError) {
                   return reject(error);
@@ -18105,8 +18105,8 @@ var require_pluggable_auth_handler = __commonJS({
         }
         try {
           const responseJson = JSON.parse(responseString);
-          const response2 = new executable_response_1.ExecutableResponse(responseJson);
-          if (response2.isValid()) {
+          const response3 = new executable_response_1.ExecutableResponse(responseJson);
+          if (response3.isValid()) {
             return new executable_response_1.ExecutableResponse(responseJson);
           }
           return void 0;
@@ -18364,9 +18364,9 @@ var require_externalAccountAuthorizedUserClient = __commonJS({
         authclient_1.AuthClient.setMethodName(opts, "refreshToken");
         this.applyClientAuthenticationOptions(opts);
         try {
-          const response2 = await this.transporter.request(opts);
-          const tokenRefreshResponse = response2.data;
-          tokenRefreshResponse.res = response2;
+          const response3 = await this.transporter.request(opts);
+          const tokenRefreshResponse = response3.data;
+          tokenRefreshResponse.res = response3;
           return tokenRefreshResponse;
         } catch (error) {
           if (error instanceof gaxios_1.GaxiosError && error.response) {
@@ -18449,12 +18449,12 @@ var require_externalAccountAuthorizedUserClient = __commonJS({
        * @return A promise that resolves with the successful response.
        */
       async requestAsync(opts, reAuthRetried = false) {
-        let response2;
+        let response3;
         try {
           const requestHeaders = await this.getRequestHeaders();
           opts.headers = gaxios_1.Gaxios.mergeHeaders(opts.headers);
           this.addUserProjectAndAuthHeaders(opts.headers, requestHeaders);
-          response2 = await this.transporter.request(opts);
+          response3 = await this.transporter.request(opts);
         } catch (e2) {
           const res2 = e2.response;
           if (res2) {
@@ -18468,7 +18468,7 @@ var require_externalAccountAuthorizedUserClient = __commonJS({
           }
           throw e2;
         }
-        return response2;
+        return response3;
       }
       /**
        * Forces token refresh, even if unexpired tokens are currently cached.
@@ -19742,12 +19742,12 @@ var require_downscopedclient = __commonJS({
        * @return A promise that resolves with the successful response.
        */
       async requestAsync(opts, reAuthRetried = false) {
-        let response2;
+        let response3;
         try {
           const requestHeaders = await this.getRequestHeaders();
           opts.headers = gaxios_1.Gaxios.mergeHeaders(opts.headers);
           this.addUserProjectAndAuthHeaders(opts.headers, requestHeaders);
-          response2 = await this.transporter.request(opts);
+          response3 = await this.transporter.request(opts);
         } catch (e2) {
           const res2 = e2.response;
           if (res2) {
@@ -19761,7 +19761,7 @@ var require_downscopedclient = __commonJS({
           }
           throw e2;
         }
-        return response2;
+        return response3;
       }
       /**
        * Forces token refresh, even if unexpired tokens are currently cached.
@@ -22511,7 +22511,7 @@ var require_wrap_handler = __commonJS({
       }
     };
     function toRawHeaderValue(value) {
-      return Array.isArray(value) ? value.map((item) => Buffer.from(item, "latin1")) : Buffer.from(value, "latin1");
+      return Array.isArray(value) ? value.map((item2) => Buffer.from(item2, "latin1")) : Buffer.from(value, "latin1");
     }
   }
 });
@@ -24985,21 +24985,21 @@ var require_util4 = __commonJS({
     var { isUint8Array } = __require("node:util/types");
     var { webidl } = require_webidl();
     var { isomorphicEncode, collectASequenceOfCodePoints, removeChars } = require_infra();
-    function responseURL(response2) {
-      const urlList = response2.urlList;
+    function responseURL(response3) {
+      const urlList = response3.urlList;
       const length = urlList.length;
       return length === 0 ? null : urlList[length - 1].toString();
     }
-    function responseLocationURL(response2, requestFragment) {
-      if (!redirectStatusSet.has(response2.status)) {
+    function responseLocationURL(response3, requestFragment) {
+      if (!redirectStatusSet.has(response3.status)) {
         return null;
       }
-      let location2 = response2.headersList.get("location", true);
+      let location2 = response3.headersList.get("location", true);
       if (location2 !== null && isValidHeaderValue(location2)) {
         if (!isValidEncodedURL(location2)) {
           location2 = normalizeBinaryStringToUtf8(location2);
         }
-        location2 = new URL(location2, responseURL(response2));
+        location2 = new URL(location2, responseURL(response3));
       }
       if (location2 && !location2.hash) {
         location2.hash = requestFragment;
@@ -26301,17 +26301,17 @@ var require_body = __commonJS({
       }
       assert(webidl.is.ReadableStream(stream));
       let action2 = null;
-      let source = null;
+      let source2 = null;
       let length = null;
       let type = null;
       if (typeof object4 === "string") {
-        source = object4;
+        source2 = object4;
         type = "text/plain;charset=UTF-8";
       } else if (webidl.is.URLSearchParams(object4)) {
-        source = object4.toString();
+        source2 = object4.toString();
         type = "application/x-www-form-urlencoded;charset=UTF-8";
       } else if (webidl.is.BufferSource(object4)) {
-        source = webidl.util.getCopyOfBytesHeldByBufferSource(object4);
+        source2 = webidl.util.getCopyOfBytesHeldByBufferSource(object4);
       } else if (webidl.is.FormData(object4)) {
         const boundary = `----formdata-undici-0${`${random(1e11)}`.padStart(11, "0")}`;
         const prefix = `--${boundary}\r
@@ -26350,7 +26350,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
         if (hasUnknownSizeValue) {
           length = null;
         }
-        source = object4;
+        source2 = object4;
         action2 = async function* () {
           for (const part of blobParts) {
             if (part.stream) {
@@ -26362,7 +26362,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
         };
         type = `multipart/form-data; boundary=${boundary}`;
       } else if (webidl.is.Blob(object4)) {
-        source = object4;
+        source2 = object4;
         length = object4.size;
         if (object4.type) {
           type = object4.type;
@@ -26378,10 +26378,10 @@ Content-Type: ${value.type || "application/octet-stream"}\r
         }
         stream = webidl.is.ReadableStream(object4) ? object4 : ReadableStreamFrom(object4);
       }
-      if (typeof source === "string" || isUint8Array(source)) {
+      if (typeof source2 === "string" || isUint8Array(source2)) {
         action2 = () => {
-          length = typeof source === "string" ? Buffer.byteLength(source) : source.length;
-          return source;
+          length = typeof source2 === "string" ? Buffer.byteLength(source2) : source2.length;
+          return source2;
         };
       }
       if (action2 != null) {
@@ -26402,7 +26402,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
           queueMicrotask(() => readableStreamClose(controller));
         })();
       }
-      const body = { stream, source, length };
+      const body = { stream, source: source2, length };
       return [body, type];
     }
     function safelyExtractBody(object4, keepalive = false) {
@@ -28029,8 +28029,8 @@ var require_client_h2 = __commonJS({
       this[kSocket][kError] = err;
       this[kClient][kOnError](err);
     }
-    function onHttp2FrameError(type, code, id4) {
-      if (id4 === 0) {
+    function onHttp2FrameError(type, code, id5) {
+      if (id5 === 0) {
         const err = new InformationalError(`HTTP/2: "frameError" received - type ${type}, code ${code}`);
         this[kSocket][kError] = err;
         this[kClient][kOnError](err);
@@ -29187,12 +29187,12 @@ var require_pool_base = __commonJS({
         const queue = this[kQueue];
         let needDrain = false;
         while (!needDrain) {
-          const item = queue.shift();
-          if (!item) {
+          const item2 = queue.shift();
+          if (!item2) {
             break;
           }
           this[kQueued]--;
-          needDrain = !client.dispatch(item.opts, item.handler);
+          needDrain = !client.dispatch(item2.opts, item2.handler);
         }
         client[kNeedDrain] = needDrain;
         if (!needDrain && this[kNeedDrain]) {
@@ -29278,11 +29278,11 @@ var require_pool_base = __commonJS({
       }
       [kDestroy](err) {
         while (true) {
-          const item = this[kQueue].shift();
-          if (!item) {
+          const item2 = this[kQueue].shift();
+          if (!item2) {
             break;
           }
-          item.handler.onError(err);
+          item2.handler.onError(err);
         }
         const destroyAll = new Array(this[kClients].length);
         for (let i2 = 0; i2 < this[kClients].length; i2++) {
@@ -33054,11 +33054,11 @@ var require_mock_interceptor = __commonJS({
         this[kDefaultTrailers] = {};
         this[kContentLength] = false;
       }
-      createMockScopeDispatchData({ statusCode, data, responseOptions }) {
+      createMockScopeDispatchData({ statusCode, data, responseOptions: responseOptions2 }) {
         const responseData = getResponseData(data);
         const contentLength = this[kContentLength] ? { "content-length": responseData.length } : {};
-        const headers2 = { ...this[kDefaultHeaders], ...contentLength, ...responseOptions.headers };
-        const trailers = { ...this[kDefaultTrailers], ...responseOptions.trailers };
+        const headers2 = { ...this[kDefaultHeaders], ...contentLength, ...responseOptions2.headers };
+        const trailers = { ...this[kDefaultTrailers], ...responseOptions2.trailers };
         return { statusCode, data, headers: headers2, trailers };
       }
       validateReplyParameters(replyParameters) {
@@ -33897,7 +33897,7 @@ var require_snapshot_recorder = __commonJS({
        * @param {SnapshotEntryResponse} response - Response data to record
        * @return {Promise<void>} - Resolves when the recording is complete
        */
-      async record(requestOpts, response2) {
+      async record(requestOpts, response3) {
         if (!this.shouldRecord(requestOpts)) {
           return;
         }
@@ -33906,12 +33906,12 @@ var require_snapshot_recorder = __commonJS({
         }
         const request = formatRequestKey(requestOpts, this.#headerFilters, this.matchOptions);
         const hash3 = createRequestHash(request);
-        const normalizedHeaders = normalizeHeaders(response2.headers);
+        const normalizedHeaders = normalizeHeaders(response3.headers);
         const responseData = {
-          statusCode: response2.statusCode,
+          statusCode: response3.statusCode,
           headers: filterHeadersForStorage(normalizedHeaders, this.#headerFilters, this.matchOptions),
-          body: Buffer.isBuffer(response2.body) ? response2.body.toString("base64") : Buffer.from(String(response2.body || "")).toString("base64"),
-          trailers: response2.trailers
+          body: Buffer.isBuffer(response3.body) ? response3.body.toString("base64") : Buffer.from(String(response3.body || "")).toString("base64"),
+          trailers: response3.trailers
         };
         if (this.#snapshots.size >= this.#maxSnapshots && !this.#snapshots.has(hash3)) {
           const oldestKey = this.#snapshots.keys().next().value;
@@ -34296,7 +34296,7 @@ var require_snapshot_agent = __commonJS({
        */
       #replaySnapshot(snapshot, handler) {
         try {
-          const { response: response2 } = snapshot;
+          const { response: response3 } = snapshot;
           const controller = {
             pause() {
             },
@@ -34310,10 +34310,10 @@ var require_snapshot_agent = __commonJS({
             paused: false
           };
           handler.onRequestStart(controller);
-          handler.onResponseStart(controller, response2.statusCode, response2.headers);
-          const body = Buffer.from(response2.body, "base64");
+          handler.onResponseStart(controller, response3.statusCode, response3.headers);
+          const body = Buffer.from(response3.body, "base64");
           handler.onResponseData(controller, body);
-          handler.onResponseEnd(controller, response2.trailers);
+          handler.onResponseEnd(controller, response3.trailers);
         } catch (error) {
           handler.onError?.(error);
         }
@@ -34355,10 +34355,10 @@ var require_snapshot_agent = __commonJS({
        */
       #setupMockInterceptors() {
         for (const snapshot of this[kSnapshotRecorder].getSnapshots()) {
-          const { request, responses, response: response2 } = snapshot;
+          const { request, responses, response: response3 } = snapshot;
           const url = new URL(request.url);
           const mockPool = this.get(url.origin);
-          const responseData = responses ? responses[0] : response2;
+          const responseData = responses ? responses[0] : response3;
           if (!responseData) continue;
           mockPool.intercept({
             path: url.pathname + url.search,
@@ -39334,28 +39334,28 @@ var require_response = __commonJS({
       /**
        * @param {Response} response
        */
-      static getResponseHeaders(response2) {
-        return response2.#headers;
+      static getResponseHeaders(response3) {
+        return response3.#headers;
       }
       /**
        * @param {Response} response
        * @param {Headers} newHeaders
        */
-      static setResponseHeaders(response2, newHeaders) {
-        response2.#headers = newHeaders;
+      static setResponseHeaders(response3, newHeaders) {
+        response3.#headers = newHeaders;
       }
       /**
        * @param {Response} response
        */
-      static getResponseState(response2) {
-        return response2.#state;
+      static getResponseState(response3) {
+        return response3.#state;
       }
       /**
        * @param {Response} response
        * @param {any} newState
        */
-      static setResponseState(response2, newState) {
-        response2.#state = newState;
+      static setResponseState(response3, newState) {
+        response3.#state = newState;
       }
     };
     var { getResponseHeaders, setResponseHeaders, getResponseState, setResponseState } = Response2;
@@ -39385,16 +39385,16 @@ var require_response = __commonJS({
       redirect: kEnumerableProperty,
       error: kEnumerableProperty
     });
-    function cloneResponse(response2) {
-      if (response2.internalResponse) {
+    function cloneResponse(response3) {
+      if (response3.internalResponse) {
         return filterResponse(
-          cloneResponse(response2.internalResponse),
-          response2.type
+          cloneResponse(response3.internalResponse),
+          response3.type
         );
       }
-      const newResponse = makeResponse({ ...response2, body: null });
-      if (response2.body != null) {
-        newResponse.body = cloneBody(response2.body);
+      const newResponse = makeResponse({ ...response3, body: null });
+      if (response3.body != null) {
+        newResponse.body = cloneBody(response3.body);
       }
       return newResponse;
     }
@@ -39423,19 +39423,19 @@ var require_response = __commonJS({
         aborted: reason && reason.name === "AbortError"
       });
     }
-    function isNetworkError(response2) {
+    function isNetworkError(response3) {
       return (
         // A network error is a response whose type is "error",
-        response2.type === "error" && // status is 0
-        response2.status === 0
+        response3.type === "error" && // status is 0
+        response3.status === 0
       );
     }
-    function makeFilteredResponse(response2, state2) {
+    function makeFilteredResponse(response3, state2) {
       state2 = {
-        internalResponse: response2,
+        internalResponse: response3,
         ...state2
       };
-      return new Proxy(response2, {
+      return new Proxy(response3, {
         get(target, p) {
           return p in state2 ? state2[p] : target[p];
         },
@@ -39446,19 +39446,19 @@ var require_response = __commonJS({
         }
       });
     }
-    function filterResponse(response2, type) {
+    function filterResponse(response3, type) {
       if (type === "basic") {
-        return makeFilteredResponse(response2, {
+        return makeFilteredResponse(response3, {
           type: "basic",
-          headersList: response2.headersList
+          headersList: response3.headersList
         });
       } else if (type === "cors") {
-        return makeFilteredResponse(response2, {
+        return makeFilteredResponse(response3, {
           type: "cors",
-          headersList: response2.headersList
+          headersList: response3.headersList
         });
       } else if (type === "opaque") {
-        return makeFilteredResponse(response2, {
+        return makeFilteredResponse(response3, {
           type: "opaque",
           urlList: [],
           status: 0,
@@ -39466,7 +39466,7 @@ var require_response = __commonJS({
           body: null
         });
       } else if (type === "opaqueredirect") {
-        return makeFilteredResponse(response2, {
+        return makeFilteredResponse(response3, {
           type: "opaqueredirect",
           status: 0,
           statusText: "",
@@ -39481,7 +39481,7 @@ var require_response = __commonJS({
       assert(isCancelled(fetchParams));
       return isAborted2(fetchParams) ? makeNetworkError(Object.assign(new DOMException("The operation was aborted.", "AbortError"), { cause: err })) : makeNetworkError(Object.assign(new DOMException("Request was cancelled."), { cause: err }));
     }
-    function initializeResponse(response2, init, body) {
+    function initializeResponse(response3, init, body) {
       if (init.status !== null && (init.status < 200 || init.status > 599)) {
         throw new RangeError('init["status"] must be in the range of 200 to 599, inclusive.');
       }
@@ -39491,38 +39491,38 @@ var require_response = __commonJS({
         }
       }
       if ("status" in init && init.status != null) {
-        getResponseState(response2).status = init.status;
+        getResponseState(response3).status = init.status;
       }
       if ("statusText" in init && init.statusText != null) {
-        getResponseState(response2).statusText = init.statusText;
+        getResponseState(response3).statusText = init.statusText;
       }
       if ("headers" in init && init.headers != null) {
-        fill(getResponseHeaders(response2), init.headers);
+        fill(getResponseHeaders(response3), init.headers);
       }
       if (body) {
-        if (nullBodyStatus.includes(response2.status)) {
+        if (nullBodyStatus.includes(response3.status)) {
           throw webidl.errors.exception({
             header: "Response constructor",
-            message: `Invalid response status code ${response2.status}`
+            message: `Invalid response status code ${response3.status}`
           });
         }
-        getResponseState(response2).body = body.body;
-        if (body.type != null && !getResponseState(response2).headersList.contains("content-type", true)) {
-          getResponseState(response2).headersList.append("content-type", body.type, true);
+        getResponseState(response3).body = body.body;
+        if (body.type != null && !getResponseState(response3).headersList.contains("content-type", true)) {
+          getResponseState(response3).headersList.append("content-type", body.type, true);
         }
       }
     }
     function fromInnerResponse(innerResponse, guard) {
-      const response2 = new Response2(kConstruct);
-      setResponseState(response2, innerResponse);
+      const response3 = new Response2(kConstruct);
+      setResponseState(response3, innerResponse);
       const headers2 = new Headers3(kConstruct);
-      setResponseHeaders(response2, headers2);
+      setResponseHeaders(response3, headers2);
       setHeadersList(headers2, innerResponse.headersList);
       setHeadersGuard(headers2, guard);
       if (innerResponse.urlList.length !== 0 && innerResponse.body?.stream) {
-        streamRegistry.register(response2, new WeakRef(innerResponse.body.stream));
+        streamRegistry.register(response3, new WeakRef(innerResponse.body.stream));
       }
-      return response2;
+      return response3;
     }
     webidl.converters.XMLHttpRequestBodyInit = function(V2, prefix, name2) {
       if (typeof V2 === "string") {
@@ -40376,9 +40376,9 @@ var require_subresource_integrity = __commonJS({
         return true;
       }
       const metadata = getStrongestMetadata(parsedMetadata);
-      for (const item of metadata) {
-        const algorithm = item.alg;
-        const expectedValue = item.val;
+      for (const item2 of metadata) {
+        const algorithm = item2.alg;
+        const expectedValue = item2.val;
         const actualValue = applyAlgorithmToBytes(algorithm, bytes);
         if (caseSensitiveMatch(actualValue, expectedValue)) {
           return true;
@@ -40389,11 +40389,11 @@ var require_subresource_integrity = __commonJS({
     function getStrongestMetadata(metadataList) {
       const result = [];
       let strongest = null;
-      for (const item of metadataList) {
-        assert(isValidSRIHashAlgorithm(item.alg), "Invalid SRI hash algorithm token");
+      for (const item2 of metadataList) {
+        assert(isValidSRIHashAlgorithm(item2.alg), "Invalid SRI hash algorithm token");
         if (result.length === 0) {
-          result.push(item);
-          strongest = item;
+          result.push(item2);
+          strongest = item2;
           continue;
         }
         const currentAlgorithm = (
@@ -40401,24 +40401,24 @@ var require_subresource_integrity = __commonJS({
           strongest.alg
         );
         const currentAlgorithmIndex = getSRIHashAlgorithmIndex(currentAlgorithm);
-        const newAlgorithm = item.alg;
+        const newAlgorithm = item2.alg;
         const newAlgorithmIndex = getSRIHashAlgorithmIndex(newAlgorithm);
         if (newAlgorithmIndex < currentAlgorithmIndex) {
           continue;
         } else if (newAlgorithmIndex > currentAlgorithmIndex) {
-          strongest = item;
-          result[0] = item;
+          strongest = item2;
+          result[0] = item2;
           result.length = 1;
         } else {
-          result.push(item);
+          result.push(item2);
         }
       }
       return result;
     }
     function parseMetadata(metadata) {
       const result = [];
-      for (const item of metadata.split(" ")) {
-        const expressionAndOptions = item.split("?", 1);
+      for (const item2 of metadata.split(" ")) {
+        const expressionAndOptions = item2.split("?", 1);
         const algorithmExpression = expressionAndOptions[0];
         let base64Value = "";
         const algorithmAndValue = [algorithmExpression.slice(0, 6), algorithmExpression.slice(7)];
@@ -40580,8 +40580,8 @@ var require_fetch = __commonJS({
         this.emit("terminated", error);
       }
     };
-    function handleFetchDone(response2) {
-      finalizeAndReportTiming(response2, "fetch");
+    function handleFetchDone(response3) {
+      finalizeAndReportTiming(response3, "fetch");
     }
     function fetch3(input, init = void 0) {
       webidl.argumentLengthCheck(arguments, 1, "globalThis.fetch");
@@ -40615,19 +40615,19 @@ var require_fetch = __commonJS({
           abortFetch(p, request, realResponse, requestObject.signal.reason, controller.controller);
         }
       );
-      const processResponse = (response2) => {
+      const processResponse = (response3) => {
         if (locallyAborted) {
           return;
         }
-        if (response2.aborted) {
+        if (response3.aborted) {
           abortFetch(p, request, responseObject, controller.serializedAbortReason, controller.controller);
           return;
         }
-        if (response2.type === "error") {
-          p.reject(new TypeError("fetch failed", { cause: response2.error }));
+        if (response3.type === "error") {
+          p.reject(new TypeError("fetch failed", { cause: response3.error }));
           return;
         }
-        responseObject = new WeakRef(fromInnerResponse(response2, "immutable"));
+        responseObject = new WeakRef(fromInnerResponse(response3, "immutable"));
         p.resolve(responseObject.deref());
         p = null;
       };
@@ -40643,30 +40643,30 @@ var require_fetch = __commonJS({
       });
       return p.promise;
     }
-    function finalizeAndReportTiming(response2, initiatorType = "other") {
-      if (response2.type === "error" && response2.aborted) {
+    function finalizeAndReportTiming(response3, initiatorType = "other") {
+      if (response3.type === "error" && response3.aborted) {
         return;
       }
-      if (!response2.urlList?.length) {
+      if (!response3.urlList?.length) {
         return;
       }
-      const originalURL = response2.urlList[0];
-      let timingInfo = response2.timingInfo;
-      let cacheState = response2.cacheState;
+      const originalURL = response3.urlList[0];
+      let timingInfo = response3.timingInfo;
+      let cacheState = response3.cacheState;
       if (!urlIsHttpHttpsScheme(originalURL)) {
         return;
       }
       if (timingInfo === null) {
         return;
       }
-      if (!response2.timingAllowPassed) {
+      if (!response3.timingAllowPassed) {
         timingInfo = createOpaqueTimingInfo({
           startTime: timingInfo.startTime
         });
         cacheState = "";
       }
       timingInfo.endTime = coarsenedSharedCurrentTime();
-      response2.timingInfo = timingInfo;
+      response3.timingInfo = timingInfo;
       markResourceTiming(
         timingInfo,
         originalURL.href,
@@ -40675,7 +40675,7 @@ var require_fetch = __commonJS({
         cacheState,
         "",
         // bodyType
-        response2.status
+        response3.status
       );
     }
     var markResourceTiming = performance.markResourceTiming;
@@ -40694,8 +40694,8 @@ var require_fetch = __commonJS({
       if (responseObject == null) {
         return;
       }
-      const response2 = getResponseState(responseObject);
-      if (response2.body?.stream != null && isReadable(response2.body.stream)) {
+      const response3 = getResponseState(responseObject);
+      if (response3.body?.stream != null && isReadable(response3.body.stream)) {
         controller.error(error);
       }
     }
@@ -40770,13 +40770,13 @@ var require_fetch = __commonJS({
     async function mainFetch(fetchParams, recursive) {
       try {
         const request = fetchParams.request;
-        let response2 = null;
+        let response3 = null;
         if (request.localURLsOnly && !urlIsLocal(requestCurrentURL(request))) {
-          response2 = makeNetworkError("local URLs only");
+          response3 = makeNetworkError("local URLs only");
         }
         tryUpgradeRequestToAPotentiallyTrustworthyURL(request);
         if (requestBadPort(request) === "blocked") {
-          response2 = makeNetworkError("bad port");
+          response3 = makeNetworkError("bad port");
         }
         if (request.referrerPolicy === "") {
           request.referrerPolicy = request.policyContainer.referrerPolicy;
@@ -40784,7 +40784,7 @@ var require_fetch = __commonJS({
         if (request.referrer !== "no-referrer") {
           request.referrer = determineRequestsReferrer2(request);
         }
-        if (response2 === null) {
+        if (response3 === null) {
           const currentURL = requestCurrentURL(request);
           if (
             // - request’s current URL’s origin is same origin with request’s origin,
@@ -40794,59 +40794,59 @@ var require_fetch = __commonJS({
             (request.mode === "navigate" || request.mode === "websocket")
           ) {
             request.responseTainting = "basic";
-            response2 = await schemeFetch(fetchParams);
+            response3 = await schemeFetch(fetchParams);
           } else if (request.mode === "same-origin") {
-            response2 = makeNetworkError('request mode cannot be "same-origin"');
+            response3 = makeNetworkError('request mode cannot be "same-origin"');
           } else if (request.mode === "no-cors") {
             if (request.redirect !== "follow") {
-              response2 = makeNetworkError(
+              response3 = makeNetworkError(
                 'redirect mode cannot be "follow" for "no-cors" request'
               );
             } else {
               request.responseTainting = "opaque";
-              response2 = await schemeFetch(fetchParams);
+              response3 = await schemeFetch(fetchParams);
             }
           } else if (!urlIsHttpHttpsScheme(requestCurrentURL(request))) {
-            response2 = makeNetworkError("URL scheme must be a HTTP(S) scheme");
+            response3 = makeNetworkError("URL scheme must be a HTTP(S) scheme");
           } else {
             request.responseTainting = "cors";
-            response2 = await httpFetch(fetchParams);
+            response3 = await httpFetch(fetchParams);
           }
         }
         if (recursive) {
-          return response2;
+          return response3;
         }
-        if (response2.status !== 0 && !response2.internalResponse) {
+        if (response3.status !== 0 && !response3.internalResponse) {
           if (request.responseTainting === "cors") {
           }
           if (request.responseTainting === "basic") {
-            response2 = filterResponse(response2, "basic");
+            response3 = filterResponse(response3, "basic");
           } else if (request.responseTainting === "cors") {
-            response2 = filterResponse(response2, "cors");
+            response3 = filterResponse(response3, "cors");
           } else if (request.responseTainting === "opaque") {
-            response2 = filterResponse(response2, "opaque");
+            response3 = filterResponse(response3, "opaque");
           } else {
             assert(false);
           }
         }
-        let internalResponse = response2.status === 0 ? response2 : response2.internalResponse;
+        let internalResponse = response3.status === 0 ? response3 : response3.internalResponse;
         if (internalResponse.urlList.length === 0) {
           internalResponse.urlList.push(...request.urlList);
         }
         if (!request.timingAllowFailed) {
-          response2.timingAllowPassed = true;
+          response3.timingAllowPassed = true;
         }
-        if (response2.type === "opaque" && internalResponse.status === 206 && internalResponse.rangeRequested && !request.headers.contains("range", true)) {
-          response2 = internalResponse = makeNetworkError();
+        if (response3.type === "opaque" && internalResponse.status === 206 && internalResponse.rangeRequested && !request.headers.contains("range", true)) {
+          response3 = internalResponse = makeNetworkError();
         }
-        if (response2.status !== 0 && (request.method === "HEAD" || request.method === "CONNECT" || nullBodyStatus.includes(internalResponse.status))) {
+        if (response3.status !== 0 && (request.method === "HEAD" || request.method === "CONNECT" || nullBodyStatus.includes(internalResponse.status))) {
           internalResponse.body = null;
           fetchParams.controller.dump = true;
         }
         if (request.integrity) {
           const processBodyError = (reason) => fetchFinale(fetchParams, makeNetworkError(reason));
-          if (request.responseTainting === "opaque" || response2.body == null) {
-            processBodyError(response2.error);
+          if (request.responseTainting === "opaque" || response3.body == null) {
+            processBodyError(response3.error);
             return;
           }
           const processBody = (bytes) => {
@@ -40854,12 +40854,12 @@ var require_fetch = __commonJS({
               processBodyError("integrity mismatch");
               return;
             }
-            response2.body = safelyExtractBody(bytes)[0];
-            fetchFinale(fetchParams, response2);
+            response3.body = safelyExtractBody(bytes)[0];
+            fetchFinale(fetchParams, response3);
           };
-          fullyReadBody(response2.body, processBody, processBodyError);
+          fullyReadBody(response3.body, processBody, processBodyError);
         } else {
-          fetchFinale(fetchParams, response2);
+          fetchFinale(fetchParams, response3);
         }
       } catch (err) {
         fetchParams.controller.terminate(err);
@@ -40887,18 +40887,18 @@ var require_fetch = __commonJS({
           if (request.method !== "GET" || !webidl.is.Blob(blob)) {
             return Promise.resolve(makeNetworkError("invalid method"));
           }
-          const response2 = makeResponse();
+          const response3 = makeResponse();
           const fullLength = blob.size;
           const serializedFullLength = isomorphicEncode(`${fullLength}`);
           const type = blob.type;
           if (!request.headersList.contains("range", true)) {
             const bodyWithType = extractBody(blob);
-            response2.statusText = "OK";
-            response2.body = bodyWithType[0];
-            response2.headersList.set("content-length", serializedFullLength, true);
-            response2.headersList.set("content-type", type, true);
+            response3.statusText = "OK";
+            response3.body = bodyWithType[0];
+            response3.headersList.set("content-length", serializedFullLength, true);
+            response3.headersList.set("content-type", type, true);
           } else {
-            response2.rangeRequested = true;
+            response3.rangeRequested = true;
             const rangeHeader = request.headersList.get("range", true);
             const rangeValue = simpleRangeHeaderValue(rangeHeader, true);
             if (rangeValue === "failure") {
@@ -40918,16 +40918,16 @@ var require_fetch = __commonJS({
             }
             const slicedBlob = blob.slice(rangeStart, rangeEnd + 1, type);
             const slicedBodyWithType = extractBody(slicedBlob);
-            response2.body = slicedBodyWithType[0];
+            response3.body = slicedBodyWithType[0];
             const serializedSlicedLength = isomorphicEncode(`${slicedBlob.size}`);
             const contentRange = buildContentRange(rangeStart, rangeEnd, fullLength);
-            response2.status = 206;
-            response2.statusText = "Partial Content";
-            response2.headersList.set("content-length", serializedSlicedLength, true);
-            response2.headersList.set("content-type", type, true);
-            response2.headersList.set("content-range", contentRange, true);
+            response3.status = 206;
+            response3.statusText = "Partial Content";
+            response3.headersList.set("content-length", serializedSlicedLength, true);
+            response3.headersList.set("content-type", type, true);
+            response3.headersList.set("content-range", contentRange, true);
           }
-          return Promise.resolve(response2);
+          return Promise.resolve(response3);
         }
         case "data:": {
           const currentURL = requestCurrentURL(request);
@@ -40956,13 +40956,13 @@ var require_fetch = __commonJS({
         }
       }
     }
-    function finalizeResponse(fetchParams, response2) {
+    function finalizeResponse(fetchParams, response3) {
       fetchParams.request.done = true;
       if (fetchParams.processResponseDone != null) {
-        queueMicrotask(() => fetchParams.processResponseDone(response2));
+        queueMicrotask(() => fetchParams.processResponseDone(response3));
       }
     }
-    function fetchFinale(fetchParams, response2) {
+    function fetchFinale(fetchParams, response3) {
       let timingInfo = fetchParams.timingInfo;
       const processResponseEndOfBody = () => {
         const unsafeEndTime = Date.now();
@@ -40974,16 +40974,16 @@ var require_fetch = __commonJS({
             return;
           }
           timingInfo.endTime = unsafeEndTime;
-          let cacheState = response2.cacheState;
-          const bodyInfo = response2.bodyInfo;
-          if (!response2.timingAllowPassed) {
+          let cacheState = response3.cacheState;
+          const bodyInfo = response3.bodyInfo;
+          if (!response3.timingAllowPassed) {
             timingInfo = createOpaqueTimingInfo(timingInfo);
             cacheState = "";
           }
           let responseStatus = 0;
-          if (fetchParams.request.mode !== "navigate" || !response2.hasCrossOriginRedirects) {
-            responseStatus = response2.status;
-            const mimeType = extractMimeType(response2.headersList);
+          if (fetchParams.request.mode !== "navigate" || !response3.hasCrossOriginRedirects) {
+            responseStatus = response3.status;
+            const mimeType = extractMimeType(response3.headersList);
             if (mimeType !== "failure") {
               bodyInfo.contentType = minimizeSupportedMimeType(mimeType);
             }
@@ -40995,7 +40995,7 @@ var require_fetch = __commonJS({
         const processResponseEndOfBodyTask = () => {
           fetchParams.request.done = true;
           if (fetchParams.processResponseEndOfBody != null) {
-            queueMicrotask(() => fetchParams.processResponseEndOfBody(response2));
+            queueMicrotask(() => fetchParams.processResponseEndOfBody(response3));
           }
           if (fetchParams.request.initiatorType != null) {
             fetchParams.controller.reportTimingSteps();
@@ -41005,11 +41005,11 @@ var require_fetch = __commonJS({
       };
       if (fetchParams.processResponse != null) {
         queueMicrotask(() => {
-          fetchParams.processResponse(response2);
+          fetchParams.processResponse(response3);
           fetchParams.processResponse = null;
         });
       }
-      const internalResponse = response2.type === "error" ? response2 : response2.internalResponse ?? response2;
+      const internalResponse = response3.type === "error" ? response3 : response3.internalResponse ?? response3;
       if (internalResponse.body == null) {
         processResponseEndOfBody();
       } else {
@@ -41020,24 +41020,24 @@ var require_fetch = __commonJS({
     }
     async function httpFetch(fetchParams) {
       const request = fetchParams.request;
-      let response2 = null;
+      let response3 = null;
       let actualResponse = null;
       const timingInfo = fetchParams.timingInfo;
       if (request.serviceWorkers === "all") {
       }
-      if (response2 === null) {
+      if (response3 === null) {
         if (request.redirect === "follow") {
           request.serviceWorkers = "none";
         }
-        actualResponse = response2 = await httpNetworkOrCacheFetch(fetchParams);
-        if (request.responseTainting === "cors" && corsCheck(request, response2) === "failure") {
+        actualResponse = response3 = await httpNetworkOrCacheFetch(fetchParams);
+        if (request.responseTainting === "cors" && corsCheck(request, response3) === "failure") {
           return makeNetworkError("cors failure");
         }
-        if (TAOCheck(request, response2) === "failure") {
+        if (TAOCheck(request, response3) === "failure") {
           request.timingAllowFailed = true;
         }
       }
-      if ((request.responseTainting === "opaque" || response2.type === "opaque") && crossOriginResourcePolicyCheck(
+      if ((request.responseTainting === "opaque" || response3.type === "opaque") && crossOriginResourcePolicyCheck(
         request.origin,
         request.client,
         request.destination,
@@ -41050,21 +41050,21 @@ var require_fetch = __commonJS({
           fetchParams.controller.connection.destroy(void 0, false);
         }
         if (request.redirect === "error") {
-          response2 = makeNetworkError("unexpected redirect");
+          response3 = makeNetworkError("unexpected redirect");
         } else if (request.redirect === "manual") {
-          response2 = actualResponse;
+          response3 = actualResponse;
         } else if (request.redirect === "follow") {
-          response2 = await httpRedirectFetch(fetchParams, response2);
+          response3 = await httpRedirectFetch(fetchParams, response3);
         } else {
           assert(false);
         }
       }
-      response2.timingInfo = timingInfo;
-      return response2;
+      response3.timingInfo = timingInfo;
+      return response3;
     }
-    function httpRedirectFetch(fetchParams, response2) {
+    function httpRedirectFetch(fetchParams, response3) {
       const request = fetchParams.request;
-      const actualResponse = response2.internalResponse ? response2.internalResponse : response2;
+      const actualResponse = response3.internalResponse ? response3.internalResponse : response3;
       let locationURL;
       try {
         locationURL = responseLocationURL(
@@ -41072,7 +41072,7 @@ var require_fetch = __commonJS({
           requestCurrentURL(request).hash
         );
         if (locationURL == null) {
-          return response2;
+          return response3;
         }
       } catch (err) {
         return Promise.resolve(makeNetworkError(err));
@@ -41125,7 +41125,7 @@ var require_fetch = __commonJS({
       const request = fetchParams.request;
       let httpFetchParams = null;
       let httpRequest = null;
-      let response2 = null;
+      let response3 = null;
       const httpCache = null;
       const revalidatingFlag = false;
       if (request.window === "no-window" && request.redirect === "error") {
@@ -41201,7 +41201,7 @@ var require_fetch = __commonJS({
       }
       if (httpRequest.cache !== "no-store" && httpRequest.cache !== "reload") {
       }
-      if (response2 == null) {
+      if (response3 == null) {
         if (httpRequest.cache === "only-if-cached") {
           return makeNetworkError("only if cached");
         }
@@ -41214,19 +41214,19 @@ var require_fetch = __commonJS({
         }
         if (revalidatingFlag && forwardResponse.status === 304) {
         }
-        if (response2 == null) {
-          response2 = forwardResponse;
+        if (response3 == null) {
+          response3 = forwardResponse;
         }
       }
-      response2.urlList = [...httpRequest.urlList];
+      response3.urlList = [...httpRequest.urlList];
       if (httpRequest.headersList.contains("range", true)) {
-        response2.rangeRequested = true;
+        response3.rangeRequested = true;
       }
-      response2.requestIncludesCredentials = includeCredentials;
-      if (response2.status === 401 && httpRequest.responseTainting !== "cors" && includeCredentials && (request.useURLCredentials !== void 0 || isTraversableNavigable(request.traversableForUserPrompts))) {
+      response3.requestIncludesCredentials = includeCredentials;
+      if (response3.status === 401 && httpRequest.responseTainting !== "cors" && includeCredentials && (request.useURLCredentials !== void 0 || isTraversableNavigable(request.traversableForUserPrompts))) {
         if (request.body != null) {
           if (request.body.source == null) {
-            return response2;
+            return response3;
           }
           request.body = safelyExtractBody(request.body.source)[0];
         }
@@ -41234,12 +41234,12 @@ var require_fetch = __commonJS({
           if (isCancelled(fetchParams)) {
             return makeAppropriateNetworkError(fetchParams);
           }
-          return response2;
+          return response3;
         }
         fetchParams.controller.connection.destroy();
-        response2 = await httpNetworkOrCacheFetch(fetchParams, true);
+        response3 = await httpNetworkOrCacheFetch(fetchParams, true);
       }
-      if (response2.status === 407) {
+      if (response3.status === 407) {
         if (request.window === "no-window") {
           return makeNetworkError();
         }
@@ -41250,7 +41250,7 @@ var require_fetch = __commonJS({
       }
       if (
         // response’s status is 421
-        response2.status === 421 && // isNewConnectionFetch is false
+        response3.status === 421 && // isNewConnectionFetch is false
         !isNewConnectionFetch && // request’s body is null, or request’s body is non-null and request’s body’s source is non-null
         (request.body == null || request.body.source != null)
       ) {
@@ -41258,7 +41258,7 @@ var require_fetch = __commonJS({
           return makeAppropriateNetworkError(fetchParams);
         }
         fetchParams.controller.connection.destroy();
-        response2 = await httpNetworkOrCacheFetch(
+        response3 = await httpNetworkOrCacheFetch(
           fetchParams,
           isAuthenticationFetch,
           true
@@ -41266,7 +41266,7 @@ var require_fetch = __commonJS({
       }
       if (isAuthenticationFetch) {
       }
-      return response2;
+      return response3;
     }
     async function httpNetworkFetch(fetchParams, includeCredentials = false, forceNewConnection = false) {
       assert(!fetchParams.controller.connection || fetchParams.controller.connection.destroyed);
@@ -41283,7 +41283,7 @@ var require_fetch = __commonJS({
         }
       };
       const request = fetchParams.request;
-      let response2 = null;
+      let response3 = null;
       const timingInfo = fetchParams.timingInfo;
       const httpCache = null;
       if (httpCache == null) {
@@ -41336,11 +41336,11 @@ var require_fetch = __commonJS({
       try {
         const { body, status, statusText, headersList, socket } = await dispatch2({ body: requestBody });
         if (socket) {
-          response2 = makeResponse({ status, statusText, headersList, socket });
+          response3 = makeResponse({ status, statusText, headersList, socket });
         } else {
           const iterator = body[Symbol.asyncIterator]();
           fetchParams.controller.next = () => iterator.next();
-          response2 = makeResponse({ status, statusText, headersList });
+          response3 = makeResponse({ status, statusText, headersList });
         }
       } catch (err) {
         if (err.name === "AbortError") {
@@ -41367,7 +41367,7 @@ var require_fetch = __commonJS({
           type: "bytes"
         }
       );
-      response2.body = { stream, source: null, length: null };
+      response3.body = { stream, source: null, length: null };
       if (!fetchParams.controller.resume) {
         fetchParams.controller.on("terminated", onAborted);
       }
@@ -41391,7 +41391,7 @@ var require_fetch = __commonJS({
           }
           if (bytes === void 0) {
             readableStreamClose(fetchParams.controller.controller);
-            finalizeResponse(fetchParams, response2);
+            finalizeResponse(fetchParams, response3);
             return;
           }
           timingInfo.decodedBodySize += bytes?.byteLength ?? 0;
@@ -41414,7 +41414,7 @@ var require_fetch = __commonJS({
       };
       function onAborted(reason) {
         if (isAborted2(fetchParams)) {
-          response2.aborted = true;
+          response3.aborted = true;
           if (isReadable(stream)) {
             fetchParams.controller.controller.error(
               fetchParams.controller.serializedAbortReason
@@ -41429,7 +41429,7 @@ var require_fetch = __commonJS({
         }
         fetchParams.controller.connection.destroy();
       }
-      return response2;
+      return response3;
       function dispatch2({ body }) {
         const url = requestCurrentURL(request);
         const agent = fetchParams.controller.dispatcher;
@@ -41747,14 +41747,14 @@ var require_cache3 = __commonJS({
           const responsePromise = createDeferredPromise();
           fetchControllers.push(fetching({
             request: r2,
-            processResponse(response2) {
-              if (response2.type === "error" || response2.status === 206 || response2.status < 200 || response2.status > 299) {
+            processResponse(response3) {
+              if (response3.type === "error" || response3.status === 206 || response3.status < 200 || response3.status > 299) {
                 responsePromise.reject(webidl.errors.exception({
                   header: "Cache.addAll",
                   message: "Received an invalid status code or the request failed."
                 }));
-              } else if (response2.headersList.contains("vary")) {
-                const fieldValues = getFieldValues(response2.headersList.get("vary"));
+              } else if (response3.headersList.contains("vary")) {
+                const fieldValues = getFieldValues(response3.headersList.get("vary"));
                 for (const fieldValue of fieldValues) {
                   if (fieldValue === "*") {
                     responsePromise.reject(webidl.errors.exception({
@@ -41769,12 +41769,12 @@ var require_cache3 = __commonJS({
                 }
               }
             },
-            processResponseEndOfBody(response2) {
-              if (response2.aborted) {
+            processResponseEndOfBody(response3) {
+              if (response3.aborted) {
                 responsePromise.reject(new DOMException("aborted", "AbortError"));
                 return;
               }
-              responsePromise.resolve(response2);
+              responsePromise.resolve(response3);
             }
           }));
           responsePromises.push(responsePromise.promise);
@@ -41783,13 +41783,13 @@ var require_cache3 = __commonJS({
         const responses = await p;
         const operations2 = [];
         let index = 0;
-        for (const response2 of responses) {
+        for (const response3 of responses) {
           const operation = {
             type: "put",
             // 7.3.2
             request: requestList[index],
             // 7.3.3
-            response: response2
+            response: response3
             // 7.3.4
           };
           operations2.push(operation);
@@ -41811,12 +41811,12 @@ var require_cache3 = __commonJS({
         });
         return cacheJobPromise.promise;
       }
-      async put(request, response2) {
+      async put(request, response3) {
         webidl.brandCheck(this, _Cache);
         const prefix = "Cache.put";
         webidl.argumentLengthCheck(arguments, 2, prefix);
         request = webidl.converters.RequestInfo(request);
-        response2 = webidl.converters.Response(response2, prefix, "response");
+        response3 = webidl.converters.Response(response3, prefix, "response");
         let innerRequest = null;
         if (webidl.is.Request(request)) {
           innerRequest = getRequestState(request);
@@ -41829,7 +41829,7 @@ var require_cache3 = __commonJS({
             message: "Expected an http/s scheme when method is not GET"
           });
         }
-        const innerResponse = getResponseState(response2);
+        const innerResponse = getResponseState(response3);
         if (innerResponse.status === 206) {
           throw webidl.errors.exception({
             header: prefix,
@@ -42089,7 +42089,7 @@ var require_cache3 = __commonJS({
        * @param {import('../../../types/cache').CacheQueryOptions | undefined} options
        * @returns {boolean}
        */
-      #requestMatchesCachedItem(requestQuery, request, response2 = null, options) {
+      #requestMatchesCachedItem(requestQuery, request, response3 = null, options) {
         const queryURL = new URL(requestQuery.url);
         const cachedURL = new URL(request.url);
         if (options?.ignoreSearch) {
@@ -42099,10 +42099,10 @@ var require_cache3 = __commonJS({
         if (!urlEquals(queryURL, cachedURL, true)) {
           return false;
         }
-        if (response2 == null || options?.ignoreVary || !response2.headersList.contains("vary")) {
+        if (response3 == null || options?.ignoreVary || !response3.headersList.contains("vary")) {
           return true;
         }
-        const fieldValues = getFieldValues(response2.headersList.get("vary"));
+        const fieldValues = getFieldValues(response3.headersList.get("vary"));
         for (const fieldValue of fieldValues) {
           if (fieldValue === "*") {
             return false;
@@ -42139,8 +42139,8 @@ var require_cache3 = __commonJS({
           }
         }
         const responseList = [];
-        for (const response2 of responses) {
-          const responseObject = fromInnerResponse(cloneResponse(response2), "immutable");
+        for (const response3 of responses) {
+          const responseObject = fromInnerResponse(cloneResponse(response3), "immutable");
           responseList.push(responseObject);
           if (responseList.length >= maxResponses) {
             break;
@@ -42234,9 +42234,9 @@ var require_cachestorage = __commonJS({
         } else {
           for (const cacheList of this.#caches.values()) {
             const cache = new Cache(kConstruct, cacheList);
-            const response2 = await cache.match(request, options);
-            if (response2 !== void 0) {
-              return response2;
+            const response3 = await cache.match(request, options);
+            if (response3 !== void 0) {
+              return response3;
             }
           }
         }
@@ -42848,7 +42848,7 @@ var require_events = __commonJS({
         }
         return this.#eventInit.ports;
       }
-      initMessageEvent(type, bubbles = false, cancelable = false, data = null, origin = "", lastEventId = "", source = null, ports = []) {
+      initMessageEvent(type, bubbles = false, cancelable = false, data = null, origin = "", lastEventId = "", source2 = null, ports = []) {
         webidl.brandCheck(this, _MessageEvent);
         webidl.argumentLengthCheck(arguments, 1, "MessageEvent.initMessageEvent");
         return new _MessageEvent(type, {
@@ -42857,7 +42857,7 @@ var require_events = __commonJS({
           data,
           origin,
           lastEventId,
-          source,
+          source: source2,
           ports
         });
       }
@@ -43453,40 +43453,40 @@ var require_connection = __commonJS({
         request,
         useParallelQueue: true,
         dispatcher: options.dispatcher,
-        processResponse(response2) {
-          if (response2.type === "error" || response2.status !== 101) {
-            if (response2.socket?.session == null) {
-              failWebsocketConnection(handler, 1002, "Received network error or non-101 status code.", response2.error);
+        processResponse(response3) {
+          if (response3.type === "error" || response3.status !== 101) {
+            if (response3.socket?.session == null) {
+              failWebsocketConnection(handler, 1002, "Received network error or non-101 status code.", response3.error);
               return;
             }
-            if (response2.status !== 200) {
-              failWebsocketConnection(handler, 1002, "Received network error or non-200 status code.", response2.error);
+            if (response3.status !== 200) {
+              failWebsocketConnection(handler, 1002, "Received network error or non-200 status code.", response3.error);
               return;
             }
           }
-          if (warningEmitted === false && response2.socket?.session != null) {
+          if (warningEmitted === false && response3.socket?.session != null) {
             process.emitWarning("WebSocket over HTTP2 is experimental, and subject to change.", "ExperimentalWarning");
             warningEmitted = true;
           }
-          if (protocols.length !== 0 && !response2.headersList.get("Sec-WebSocket-Protocol")) {
+          if (protocols.length !== 0 && !response3.headersList.get("Sec-WebSocket-Protocol")) {
             failWebsocketConnection(handler, 1002, "Server did not respond with sent protocols.");
             return;
           }
-          if (response2.socket.session == null && response2.headersList.get("Upgrade")?.toLowerCase() !== "websocket") {
+          if (response3.socket.session == null && response3.headersList.get("Upgrade")?.toLowerCase() !== "websocket") {
             failWebsocketConnection(handler, 1002, 'Server did not set Upgrade header to "websocket".');
             return;
           }
-          if (response2.socket.session == null && response2.headersList.get("Connection")?.toLowerCase() !== "upgrade") {
+          if (response3.socket.session == null && response3.headersList.get("Connection")?.toLowerCase() !== "upgrade") {
             failWebsocketConnection(handler, 1002, 'Server did not set Connection header to "upgrade".');
             return;
           }
-          const secWSAccept = response2.headersList.get("Sec-WebSocket-Accept");
+          const secWSAccept = response3.headersList.get("Sec-WebSocket-Accept");
           const digest2 = crypto2.hash("sha1", keyValue + uid, "base64");
           if (secWSAccept !== digest2) {
             failWebsocketConnection(handler, 1002, "Incorrect hash received in Sec-WebSocket-Accept header.");
             return;
           }
-          const secExtension = response2.headersList.get("Sec-WebSocket-Extensions");
+          const secExtension = response3.headersList.get("Sec-WebSocket-Extensions");
           let extensions;
           if (secExtension !== null) {
             extensions = parseExtensions(secExtension);
@@ -43495,7 +43495,7 @@ var require_connection = __commonJS({
               return;
             }
           }
-          const secProtocol = response2.headersList.get("Sec-WebSocket-Protocol");
+          const secProtocol = response3.headersList.get("Sec-WebSocket-Protocol");
           if (secProtocol !== null) {
             const requestProtocols = getDecodeSplit("sec-websocket-protocol", request.headersList);
             if (requestProtocols === null || !requestProtocols.includes(secProtocol)) {
@@ -43503,19 +43503,19 @@ var require_connection = __commonJS({
               return;
             }
           }
-          response2.socket.on("data", handler.onSocketData);
-          response2.socket.on("close", handler.onSocketClose);
-          response2.socket.on("error", handler.onSocketError);
+          response3.socket.on("data", handler.onSocketData);
+          response3.socket.on("close", handler.onSocketClose);
+          response3.socket.on("error", handler.onSocketError);
           handler.wasEverConnected = true;
-          handler.onConnectionEstablished(response2, extensions);
+          handler.onConnectionEstablished(response3, extensions);
         }
       });
       return controller;
     }
-    function closeWebSocketConnection(object4, code, reason, validate = false) {
+    function closeWebSocketConnection(object4, code, reason, validate2 = false) {
       code ??= null;
       reason ??= "";
-      if (validate) validateCloseCodeAndReason(code, reason);
+      if (validate2) validateCloseCodeAndReason(code, reason);
       if (isClosed(object4.readyState) || isClosing(object4.readyState)) {
       } else if (!isEstablished(object4.readyState)) {
         failWebsocketConnection(object4);
@@ -44026,30 +44026,30 @@ var require_sender = __commonJS({
       constructor(socket) {
         this.#socket = socket;
       }
-      add(item, cb, hint) {
+      add(item2, cb, hint) {
         if (hint !== sendHints.blob) {
           if (!this.#running) {
             if (hint === sendHints.text) {
-              const { 0: head, 1: body } = WebsocketFrameSend.createFastTextFrame(item);
+              const { 0: head, 1: body } = WebsocketFrameSend.createFastTextFrame(item2);
               this.#socket.cork();
               this.#socket.write(head);
               this.#socket.write(body, cb);
               this.#socket.uncork();
             } else {
-              this.#socket.write(createFrame(item, hint), cb);
+              this.#socket.write(createFrame(item2, hint), cb);
             }
           } else {
             const node2 = {
               promise: null,
               callback: cb,
-              frame: createFrame(item, hint)
+              frame: createFrame(item2, hint)
             };
             this.#queue.push(node2);
           }
           return;
         }
         const node = {
-          promise: item.arrayBuffer().then((ab) => {
+          promise: item2.arrayBuffer().then((ab) => {
             node.promise = null;
             node.frame = createFrame(ab, hint);
           }),
@@ -44143,7 +44143,7 @@ var require_websocket = __commonJS({
       #sendQueue;
       /** @type {Handler} */
       #handler = {
-        onConnectionEstablished: (response2, extensions) => this.#onConnectionEstablished(response2, extensions),
+        onConnectionEstablished: (response3, extensions) => this.#onConnectionEstablished(response3, extensions),
         onMessage: (opcode, data) => this.#onMessage(opcode, data),
         onParserError: (err) => failWebsocketConnection(this.#handler, null, err.message),
         onParserDrain: () => this.#onParserDrain(),
@@ -44380,8 +44380,8 @@ var require_websocket = __commonJS({
       /**
        * @see https://websockets.spec.whatwg.org/#feedback-from-the-protocol
        */
-      #onConnectionEstablished(response2, parsedExtensions) {
-        this.#handler.socket = response2.socket;
+      #onConnectionEstablished(response3, parsedExtensions) {
+        this.#handler.socket = response3.socket;
         const webSocketOptions = this.#handler.controller.dispatcher?.webSocketOptions;
         const maxFragments = webSocketOptions?.maxFragments;
         const maxPayloadSize = webSocketOptions?.maxPayloadSize;
@@ -44392,27 +44392,27 @@ var require_websocket = __commonJS({
         parser.on("drain", () => this.#handler.onParserDrain());
         parser.on("error", (err) => this.#handler.onParserError(err));
         this.#parser = parser;
-        this.#sendQueue = new SendQueue(response2.socket);
+        this.#sendQueue = new SendQueue(response3.socket);
         this.#handler.readyState = states.OPEN;
-        const extensions = response2.headersList.get("sec-websocket-extensions");
+        const extensions = response3.headersList.get("sec-websocket-extensions");
         if (extensions !== null) {
           this.#extensions = extensions;
         }
-        const protocol = response2.headersList.get("sec-websocket-protocol");
+        const protocol = response3.headersList.get("sec-websocket-protocol");
         if (protocol !== null) {
           this.#protocol = protocol;
         }
         fireEvent("open", this);
         if (channels.open.hasSubscribers) {
-          const headers2 = response2.headersList.entries;
+          const headers2 = response3.headersList.entries;
           channels.open.publish({
-            address: getSocketAddress(response2.socket),
+            address: getSocketAddress(response3.socket),
             protocol: this.#protocol,
             extensions: this.#extensions,
             websocket: this,
             handshakeResponse: {
-              status: response2.status,
-              statusText: response2.statusText,
+              status: response3.status,
+              statusText: response3.statusText,
               headers: headers2
             }
           });
@@ -44702,7 +44702,7 @@ var require_websocketstream = __commonJS({
       /** @type {import('../websocket').Handler} */
       #handler = {
         // https://whatpr.org/websockets/48/7b748d3...d5570f3.html#feedback-to-websocket-stream-from-the-protocol
-        onConnectionEstablished: (response2, extensions) => this.#onConnectionEstablished(response2, extensions),
+        onConnectionEstablished: (response3, extensions) => this.#onConnectionEstablished(response3, extensions),
         onMessage: (opcode, data) => this.#onMessage(opcode, data),
         onParserError: (err) => failWebsocketConnection(this.#handler, null, err.message),
         onParserDrain: () => this.#handler.socket.resume(),
@@ -44830,8 +44830,8 @@ var require_websocketstream = __commonJS({
         return promise.promise;
       }
       /** @type {import('../websocket').Handler['onConnectionEstablished']} */
-      #onConnectionEstablished(response2, parsedExtensions) {
-        this.#handler.socket = response2.socket;
+      #onConnectionEstablished(response3, parsedExtensions) {
+        this.#handler.socket = response3.socket;
         const maxFragments = this.#handler.controller.dispatcher?.webSocketOptions?.maxFragments;
         const maxPayloadSize = this.#handler.controller.dispatcher?.webSocketOptions?.maxPayloadSize;
         const parser = new ByteParser(this.#handler, parsedExtensions, {
@@ -44843,7 +44843,7 @@ var require_websocketstream = __commonJS({
         this.#parser = parser;
         this.#handler.readyState = states.OPEN;
         const extensions = parsedExtensions ?? "";
-        const protocol = response2.headersList.get("sec-websocket-protocol") ?? "";
+        const protocol = response3.headersList.get("sec-websocket-protocol") ?? "";
         const readable = new ReadableStream({
           start: (controller) => {
             this.#readableStreamController = controller;
@@ -45287,15 +45287,15 @@ ${value}`;
           pos = 0;
         }
       }
-      discardLeadingBytes(count) {
-        while (count > 0 && this.lineChunkIndex < this.chunks.length) {
+      discardLeadingBytes(count2) {
+        while (count2 > 0 && this.lineChunkIndex < this.chunks.length) {
           const chunk = this.chunks[this.lineChunkIndex];
           const remaining = chunk.length - this.linePos;
-          if (count < remaining) {
-            this.linePos += count;
-            count = 0;
+          if (count2 < remaining) {
+            this.linePos += count2;
+            count2 = 0;
           } else {
-            count -= remaining;
+            count2 -= remaining;
             this.lineChunkIndex++;
             this.linePos = 0;
           }
@@ -45460,15 +45460,15 @@ var require_eventsource = __commonJS({
           request: this.#request,
           dispatcher: this.#dispatcher
         };
-        const processEventSourceEndOfBody = (response2) => {
-          if (!isNetworkError(response2)) {
+        const processEventSourceEndOfBody = (response3) => {
+          if (!isNetworkError(response3)) {
             return this.#reconnect();
           }
         };
         fetchParams.processResponseEndOfBody = processEventSourceEndOfBody;
-        fetchParams.processResponse = (response2) => {
-          if (isNetworkError(response2)) {
-            if (response2.aborted) {
+        fetchParams.processResponse = (response3) => {
+          if (isNetworkError(response3)) {
+            if (response3.aborted) {
               this.close();
               this.dispatchEvent(new Event("error"));
               return;
@@ -45477,17 +45477,17 @@ var require_eventsource = __commonJS({
               return;
             }
           }
-          const contentType = response2.headersList.get("content-type", true);
+          const contentType = response3.headersList.get("content-type", true);
           const mimeType = contentType !== null ? parseMIMEType(contentType) : "failure";
           const contentTypeValid = mimeType !== "failure" && mimeType.essence === "text/event-stream";
-          if (response2.status !== 200 || contentTypeValid === false) {
+          if (response3.status !== 200 || contentTypeValid === false) {
             this.close();
             this.dispatchEvent(new Event("error"));
             return;
           }
           this.#readyState = OPEN;
           this.dispatchEvent(new Event("open"));
-          this.#state.origin = response2.urlList[response2.urlList.length - 1].origin;
+          this.#state.origin = response3.urlList[response3.urlList.length - 1].origin;
           const eventSourceStream = new EventSourceStream({
             eventSourceSettings: this.#state,
             push: (event) => {
@@ -45498,7 +45498,7 @@ var require_eventsource = __commonJS({
             }
           });
           pipeline2(
-            response2.body.stream,
+            response3.body.stream,
             eventSourceStream,
             (error) => {
               if (error?.aborted === false) {
@@ -45910,9 +45910,6 @@ var require_video_duration = __commonJS({
   }
 });
 
-// src/action-spec.ts
-import { createRequire } from "node:module";
-
 // node_modules/zod/v3/external.js
 var external_exports = {};
 __export(external_exports, {
@@ -46039,8 +46036,8 @@ var util;
   util2.assertNever = assertNever;
   util2.arrayToEnum = (items) => {
     const obj = {};
-    for (const item of items) {
-      obj[item] = item;
+    for (const item2 of items) {
+      obj[item2] = item2;
     }
     return obj;
   };
@@ -46067,9 +46064,9 @@ var util;
     return keys3;
   };
   util2.find = (arr, checker) => {
-    for (const item of arr) {
-      if (checker(item))
-        return item;
+    for (const item2 of arr) {
+      if (checker(item2))
+        return item2;
     }
     return void 0;
   };
@@ -48209,14 +48206,14 @@ var ZodArray = class _ZodArray extends ZodType {
       }
     }
     if (ctx.common.async) {
-      return Promise.all([...ctx.data].map((item, i2) => {
-        return def.type._parseAsync(new ParseInputLazyPath(ctx, item, ctx.path, i2));
+      return Promise.all([...ctx.data].map((item2, i2) => {
+        return def.type._parseAsync(new ParseInputLazyPath(ctx, item2, ctx.path, i2));
       })).then((result2) => {
         return ParseStatus.mergeArray(status, result2);
       });
     }
-    const result = [...ctx.data].map((item, i2) => {
-      return def.type._parseSync(new ParseInputLazyPath(ctx, item, ctx.path, i2));
+    const result = [...ctx.data].map((item2, i2) => {
+      return def.type._parseSync(new ParseInputLazyPath(ctx, item2, ctx.path, i2));
     });
     return ParseStatus.mergeArray(status, result);
   }
@@ -48276,7 +48273,7 @@ function deepPartialify(schema) {
   } else if (schema instanceof ZodNullable) {
     return ZodNullable.create(deepPartialify(schema.unwrap()));
   } else if (schema instanceof ZodTuple) {
-    return ZodTuple.create(schema.items.map((item) => deepPartialify(item)));
+    return ZodTuple.create(schema.items.map((item2) => deepPartialify(item2)));
   } else {
     return schema;
   }
@@ -48940,11 +48937,11 @@ var ZodTuple = class _ZodTuple extends ZodType {
       });
       status.dirty();
     }
-    const items = [...ctx.data].map((item, itemIndex) => {
+    const items = [...ctx.data].map((item2, itemIndex) => {
       const schema = this._def.items[itemIndex] || this._def.rest;
       if (!schema)
         return null;
-      return schema._parse(new ParseInputLazyPath(ctx, item, ctx.path, itemIndex));
+      return schema._parse(new ParseInputLazyPath(ctx, item2, ctx.path, itemIndex));
     }).filter((x2) => !!x2);
     if (ctx.common.async) {
       return Promise.all(items).then((results) => {
@@ -49144,7 +49141,7 @@ var ZodSet = class _ZodSet extends ZodType {
       }
       return { status: status.value, value: parsedSet };
     }
-    const elements = [...ctx.data.values()].map((item, i2) => valueType._parse(new ParseInputLazyPath(ctx, item, ctx.path, i2)));
+    const elements = [...ctx.data.values()].map((item2, i2) => valueType._parse(new ParseInputLazyPath(ctx, item2, ctx.path, i2)));
     if (ctx.common.async) {
       return Promise.all(elements).then((elements2) => finalizeSet(elements2));
     } else {
@@ -49954,8 +49951,367 @@ var coerce = {
 };
 var NEVER = INVALID;
 
+// src/image-models.ts
+var GPT_IMAGE_MODELS = [
+  "gpt-image-2.6-sunburst",
+  "gpt-image-2.6-flare",
+  "gpt-image-2.5-sunburst",
+  "gpt-image-2.5-flare",
+  "gpt-image-2.5-sunburst-2026-09-08",
+  "gpt-image-2.5-flare-2026-09-08",
+  "gpt-image-2",
+  "gpt-image-2-2026-04-21",
+  "gpt-image-1.5",
+  "gpt-image-1",
+  "gpt-image-1-mini",
+  "gpt-image-1.5-2025-12-16"
+];
+var GPT_IMAGE_QUALITIES = ["low", "medium", "high", "auto", "xhigh", "max"];
+var GPT_IMAGE_FORMATS = ["png", "jpeg", "webp", "svg", "gif"];
+var snapshots = {
+  "gpt-image-2.5-sunburst-2026-09-08": "gpt-image-2.5-sunburst",
+  "gpt-image-2.5-flare-2026-09-08": "gpt-image-2.5-flare",
+  "gpt-image-2-2026-04-21": "gpt-image-2",
+  "gpt-image-1.5-2025-12-16": "gpt-image-1.5"
+};
+function gptImageFamily(model3) {
+  return Object.hasOwn(snapshots, model3) ? snapshots[model3] : model3;
+}
+var common = {
+  flexibleSize: true,
+  transparency: "supported",
+  fidelity: [],
+  rates: { text: 5, image: 8, output: 30 },
+  qualities: GPT_IMAGE_QUALITIES,
+  formats: GPT_IMAGE_FORMATS.slice(0, 3),
+  markup: true,
+  complexity: false,
+  batch: true,
+  stored: false,
+  encrypted: false,
+  shutdown: null
+};
+var v26 = { ...common, formats: [...GPT_IMAGE_FORMATS], complexity: true, batch: false, encrypted: true };
+var GPT_IMAGE_CONTRACTS = {
+  "gpt-image-2.6-sunburst": { ...v26, stored: true },
+  "gpt-image-2.6-flare": v26,
+  "gpt-image-2.5-sunburst": common,
+  "gpt-image-2.5-flare": common,
+  "gpt-image-2": {
+    ...common,
+    shutdown: "2027-02-10",
+    qualities: GPT_IMAGE_QUALITIES.slice(0, 4),
+    transparency: "preview",
+    markup: false,
+    batch: false
+  },
+  "gpt-image-1.5": { shutdown: "2026-12-01", flexibleSize: false, transparency: "supported", fidelity: ["low", "high"], rates: { text: 5, image: 8, output: 32 } },
+  "gpt-image-1": { shutdown: "2026-10-23", flexibleSize: false, transparency: "supported", fidelity: ["low", "high"], rates: { text: 5, image: 10, output: 40 } },
+  "gpt-image-1-mini": { shutdown: "2026-12-01", flexibleSize: false, transparency: "supported", fidelity: ["low"], rates: { text: 2, image: 2.5, output: 8 } }
+};
+function gptImageContract(model3) {
+  const family = gptImageFamily(model3);
+  return Object.hasOwn(GPT_IMAGE_CONTRACTS, family) ? GPT_IMAGE_CONTRACTS[family] : void 0;
+}
+function mlxImageFamily(model3 = "") {
+  if (/^(?:[^/]+\/)?MiniMax-H3-Image(?:-MLX-Serve-(?:4|8)bit)?$/i.test(model3)) return "h3-image";
+  if (/qwen.*image.*2[.-]1/i.test(model3)) return "qwen-2.1";
+  if (/mage[-_]?flow/i.test(model3)) return /edit/i.test(model3) ? "mage-edit" : "mage";
+  if (/krea[-_]?2/i.test(model3)) return "krea";
+  if (/flux[.-]?2[-_]?klein/i.test(model3)) return "flux-klein";
+  return "unknown";
+}
+function validateMlxImageOperation(model3, operation, args) {
+  const family = mlxImageFamily(model3);
+  if (operation === "edit" && !["flux-klein", "mage-edit", "qwen-2.1", "h3-image"].includes(family))
+    throw new Error("image_operation_unsupported: select an identified editing pack");
+  if (operation === "variation" && !["flux-klein", "krea"].includes(family))
+    throw new Error("image_operation_unsupported: this pack has no verified strength-based variation");
+  if (args.transparent === true && family !== "qwen-2.1")
+    throw new Error("image_transparency_unsupported: transparent requires Qwen-Image-2.1");
+  const refs = Array.isArray(args.refImagePaths) ? args.refImagePaths.length : 0;
+  if (refs > (family === "qwen-2.1" || family === "h3-image" ? 9 : 3)) throw new Error("image_reference_limit");
+  if (family === "h3-image") {
+    if (args.steps !== void 0 || args.transparent !== void 0 || args.strength !== void 0)
+      throw new Error("image_operation_unsupported: H3 Image uses its six-step schedule; omit steps, transparent and strength");
+    if (operation === "edit" && (args.width !== void 0 || args.height !== void 0))
+      throw new Error("image_edit_size: H3 Image takes the source dimensions; omit width and height");
+  }
+  if (family === "qwen-2.1" && /turbo/i.test(model3 || "") && args.steps !== void 0 && args.steps !== 8)
+    throw new Error("image_schedule_fixed: Qwen Turbo uses its saved 8-step schedule");
+}
+
+// src/config.ts
+import { accessSync, constants, existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { homedir } from "node:os";
+import { delimiter, join } from "node:path";
+function loadEnvFile(file2 = join(process.env.SNS_TOKEN_DIR || join(homedir(), ".config", "social-flow"), ".env")) {
+  for (const [key, value] of Object.entries(process.env)) {
+    if (value && /^\$\{[A-Za-z_][A-Za-z0-9_]*(:-[^}]*)?\}$/.test(value)) delete process.env[key];
+  }
+  let text3;
+  try {
+    text3 = readFileSync(file2, "utf8");
+  } catch {
+    return [];
+  }
+  const filled = [];
+  for (const raw of text3.split("\n")) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    const eq = line.indexOf("=");
+    if (eq <= 0) continue;
+    const key = line.slice(0, eq).replace(/^export\s+/, "").trim();
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) continue;
+    let value = line.slice(eq + 1).trim();
+    const quote = value[0];
+    if ((quote === '"' || quote === "'") && value.length >= 2 && value.endsWith(quote)) value = value.slice(1, -1);
+    if (process.env[key]) continue;
+    process.env[key] = value;
+    filled.push(key);
+  }
+  return filled;
+}
+loadEnvFile();
+var config = {
+  /** SerpApi key (required by the serp_* research/fact-check tools) — https://serpapi.com/manage-api-key */
+  serpApiKey: process.env.SERPAPI_API_KEY || "",
+  /** Naver Open API credentials (required by the naver_search tool) — https://developers.naver.com/apps */
+  naverClientId: process.env.NAVER_CLIENT_ID || "",
+  naverClientSecret: process.env.NAVER_CLIENT_SECRET || "",
+  /** data.go.kr auth key (required by datago_file_fetch/datago_api_call — search/detail/download need no auth) */
+  dataGoKrApiKey: process.env.DATA_GO_KR_API_KEY || "",
+  /** Pexels API key (optional — stock_search skips Pexels without it) — https://www.pexels.com/api/ */
+  pexelsApiKey: process.env.PEXELS_API_KEY || "",
+  /** Pixabay API key (optional — stock_search skips Pixabay without it) — https://pixabay.com/api/docs/ */
+  pixabayApiKey: process.env.PIXABAY_API_KEY || "",
+  /** Gemini API key (shared requirement of the tts_* speech and music_* music tools) — https://aistudio.google.com/apikey */
+  geminiApiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "",
+  /** OpenAI API key (required by the gpt_image_* image generation tools) — https://platform.openai.com/api-keys */
+  openaiApiKey: process.env.OPENAI_API_KEY || "",
+  /** BytePlus ModelArk API key (required by the seedance_* video generation tools) — https://ai.byteplus.com/ark/region:ap-southeast-1/apikey */
+  arkApiKey: process.env.ARK_API_KEY || "",
+  /** Hosted video vendors (vendor-video.ts): the official LTX API, MiniMax H3, HeyGen Video 1 and Meta Muse Video 2. */
+  googleCloudProject: process.env.GOOGLE_CLOUD_PROJECT || "",
+  ltxApiKey: process.env.LTX_API_KEY || "",
+  minimaxApiKey: process.env.MINIMAX_API_KEY || "",
+  heygenApiKey: process.env.HEYGEN_API_KEY || "",
+  metaModelApiKey: process.env.META_MODEL_API_KEY || "",
+  metaModelBaseUrl: (process.env.META_MODEL_BASE_URL || "https://api.meta.ai/v1").replace(/\/+$/, ""),
+  /** fal.ai Queue API key (required by wan_* and kling_* tools, plus kling_voice_register) */
+  falApiKey: process.env.FAL_KEY || "",
+  falQueueBaseUrl: (process.env.FAL_QUEUE_BASE_URL || "https://queue.fal.run").replace(/\/+$/, ""),
+  falRestBaseUrl: (process.env.FAL_REST_BASE_URL || "https://rest.fal.ai").replace(/\/+$/, ""),
+  /**
+   * Suno API key (required by the suno_* music tools) — https://sunoapi.org/api-key
+   *
+   * Not an official Suno Inc. key. sunoapi.org (Kie.ai family) is a third-party
+   * REST wrapper. Lyria (`music_*`) keeps working on GEMINI_API_KEY without this.
+   */
+  sunoApiKey: process.env.SUNO_API_KEY || "",
+  /**
+   * ElevenLabs API key (required by the tts_elevenlabs_* speech tools) — https://elevenlabs.io/app/settings/api-keys
+   *
+   * The hosted speech lane alongside Gemini (tts_generate).
+   * Keys can be restricted per permission — synthesis needs
+   * `text_to_speech`, the voice listing needs `voices_read`.
+   */
+  elevenLabsApiKey: process.env.ELEVENLABS_API_KEY || "",
+  /**
+   * ASTRA video API key (required by the astra_* video generation tools).
+   *
+   * The self-hosted LTX lane — our own box, so there is no vendor bill and no vendor
+   * policy, but also only one render at a time. The env name has no _API_KEY suffix
+   * because that is what the server's operators issue it under.
+   */
+  astraVideoApiKey: process.env.ASTRA_VIDEO || "",
+  /** Unified gateway token; never substitute the legacy ASTRA_VIDEO key. */
+  astraGenaiApiKey: process.env.ASTRA_GENAI_API_KEY || "",
+  /**
+   * YouTube Data API key (youtube_topic_scout's preferred public-query path).
+   * Unlike OAuth it doesn't spend your channel's quota. Without it, falls back to
+   * channel OAuth (youtube.readonly).
+   * https://console.cloud.google.com/apis/credentials
+   */
+  youtubeApiKey: process.env.YOUTUBE_API_KEY || "",
+  requestTimeoutMs: 15e3
+};
+var snsTokenDir = process.env.SNS_TOKEN_DIR || join(homedir(), ".config", "social-flow");
+var defaultSnsCredentialFiles = {
+  THREADS: process.env.THREADS_TOKEN_FILE || join(snsTokenDir, "threads_token"),
+  INSTAGRAM: process.env.INSTAGRAM_TOKEN_FILE || join(snsTokenDir, "instagram_token"),
+  FACEBOOK: process.env.FACEBOOK_PAGE_TOKEN_FILE || join(snsTokenDir, "facebook_page_token"),
+  YOUTUBE: process.env.YOUTUBE_OAUTH_FILE || join(snsTokenDir, "youtube-oauth-client.json"),
+  TIKTOK: process.env.TIKTOK_OAUTH_FILE || join(snsTokenDir, "tiktok-oauth.json")
+};
+var disabledToolsFile = join(snsTokenDir, "disabled-tools.json");
+function requireGeminiKey() {
+  if (!config.geminiApiKey) {
+    throw new Error(
+      "GEMINI_API_KEY (or GOOGLE_API_KEY) is not set. Gemini media tools require a key from https://aistudio.google.com/apikey."
+    );
+  }
+  return config.geminiApiKey;
+}
+function astraVideoBaseUrl() {
+  return (process.env.ASTRA_VIDEO_URL || "https://video.astravision.co.kr").replace(/\/+$/, "");
+}
+function requireAstraVideoKey() {
+  if (!config.astraVideoApiKey) {
+    throw new Error(
+      "ASTRA_VIDEO is not set. astra_* video generation tools talk to the self-hosted ASTRA video API (https://video.astravision.co.kr) and it rejects every route but /healthz without a key. Ask the server operator for a key and export ASTRA_VIDEO; point ASTRA_VIDEO_URL at another host only if you run a second box of the same server. Without it, astra_genai_* (ASTRA_GENAI_API_KEY), seedance_* (ARK_API_KEY) and ltx_video_generate (on-device) still work."
+    );
+  }
+  return config.astraVideoApiKey;
+}
+
+// src/openai-transport.ts
+var remoteId = external_exports.string().regex(/^[a-zA-Z0-9_-]{1,200}$/);
+var count = external_exports.number().int().nonnegative().safe();
+var units = external_exports.object({ image_tokens: count.optional(), text_tokens: count.optional(), cached_tokens: count.optional(), reasoning_tokens: count.optional() });
+var usage = external_exports.object({
+  input_tokens: count.optional(),
+  output_tokens: count.optional(),
+  total_tokens: count.optional(),
+  input_tokens_details: units.optional(),
+  output_tokens_details: units.optional()
+});
+var item = external_exports.object({ b64_json: external_exports.string().optional(), encrypted_edit_state: external_exports.string().optional(), revised_prompt: external_exports.string().optional() });
+var imageResponse = external_exports.object({
+  model: external_exports.string().optional(),
+  size: external_exports.string().optional(),
+  quality: external_exports.string().optional(),
+  output_format: external_exports.string().optional(),
+  usage: usage.optional(),
+  svg_usage: usage.extend({ model: remoteId.optional() }).optional(),
+  data: external_exports.array(item).max(10)
+});
+var response = external_exports.object({ id: remoteId, status: external_exports.string(), usage: usage.optional(), output: external_exports.array(external_exports.unknown()).optional() });
+var call = external_exports.object({
+  type: external_exports.literal("image_generation_call"),
+  status: external_exports.string(),
+  id: remoteId,
+  result: external_exports.string().nullish(),
+  action: external_exports.string().nullish(),
+  revised_prompt: external_exports.string().nullish(),
+  output_format: external_exports.string().nullish(),
+  svg_usage: imageResponse.shape.svg_usage
+});
+
+// src/image-client.ts
+var VALID_GPT_IMAGE_BACKGROUNDS = ["opaque", "transparent", "auto"];
+var VALID_GPT_IMAGE_INPUT_MIME = ["image/png", "image/jpeg", "image/webp"];
+var VALID_GPT_IMAGE_INPUT_FIDELITY = ["high", "low"];
+var GPT_IMAGE_SIZE_PRESETS = ["auto", "1024x1024", "1536x1024", "1024x1536"];
+var locator = external_exports.object({
+  kind: external_exports.enum(["path", "dataUrl", "fileId"]),
+  value: external_exports.string().min(1)
+}).strict();
+var source = locator.extend({ role: external_exports.enum(["target", "guide", "reference"]) });
+var id = external_exports.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/);
+var turn = external_exports.discriminatedUnion("kind", [
+  external_exports.object({ kind: external_exports.enum(["save", "capture"]) }).strict(),
+  external_exports.object({ kind: external_exports.enum(["stored", "state", "response", "item"]), requestId: id, index: external_exports.number().int().min(0).max(9) }).strict()
+]);
+var responseOptions = external_exports.object({
+  model: id.refine((m2) => !m2.startsWith("gpt-image-"), "Choose a mainline model for Responses"),
+  action: external_exports.enum(["auto", "generate", "edit"]),
+  store: external_exports.boolean(),
+  maxOutputTokens: external_exports.number().int().positive()
+}).strict();
+var openaiFrameOptions = external_exports.object({
+  quality: external_exports.enum(GPT_IMAGE_QUALITIES).optional(),
+  complexity: external_exports.enum(["low", "medium", "high"]).optional(),
+  moderation: external_exports.enum(["auto", "low"]).optional(),
+  n: external_exports.number().int().min(1).max(10).optional(),
+  mask: locator.optional(),
+  markup: locator.optional(),
+  api: external_exports.enum(["images", "responses"]).optional(),
+  responses: responseOptions.optional(),
+  mode: external_exports.enum(["sync", "batch", "background"]).optional(),
+  stream: external_exports.boolean().optional(),
+  partialImages: external_exports.number().int().min(0).max(3).optional()
+}).strict();
+var common2 = openaiFrameOptions.omit({ mask: true, markup: true }).extend({
+  model: external_exports.enum(GPT_IMAGE_MODELS).default("gpt-image-2"),
+  prompt: external_exports.string().regex(/\S/).refine((p) => Array.from(p).length <= 32e3, "image_prompt_too_long"),
+  api: external_exports.enum(["images", "responses"]).default("images"),
+  mode: external_exports.enum(["sync", "batch", "background"]).default("sync"),
+  encoding: external_exports.enum(["multipart", "json"]).optional(),
+  size: external_exports.string().regex(/^(auto|[1-9]\d{0,3}x[1-9]\d{0,3})$/).default("auto"),
+  quality: external_exports.enum(GPT_IMAGE_QUALITIES).default("auto"),
+  background: external_exports.enum(VALID_GPT_IMAGE_BACKGROUNDS).default("opaque"),
+  outputFormat: external_exports.enum(GPT_IMAGE_FORMATS).default("png"),
+  outputCompression: external_exports.number().int().min(0).max(100).optional(),
+  n: external_exports.number().int().min(1).max(10).default(1),
+  frameCount: external_exports.number().int().min(2).max(16).optional(),
+  frameDurationMs: external_exports.number().int().min(20).max(2e3).optional(),
+  svg: external_exports.object({ model: id, reasoning: external_exports.object({ effort: external_exports.enum(["none", "minimal", "low", "medium", "high", "xhigh", "max"]) }).strict().optional() }).strict().optional(),
+  continuation: turn.optional(),
+  savePath: external_exports.string().min(1).optional()
+});
+var editing = common2.extend({
+  sources: external_exports.array(source).min(1).max(16).optional(),
+  sourceImagesBase64: external_exports.array(external_exports.string().min(1)).min(1).max(16).optional(),
+  sourceMimeType: external_exports.enum(VALID_GPT_IMAGE_INPUT_MIME).optional(),
+  maskBase64: external_exports.string().min(1).optional(),
+  mask: locator.optional(),
+  markup: locator.optional(),
+  inputFidelity: external_exports.enum(VALID_GPT_IMAGE_INPUT_FIDELITY).optional()
+});
+function validate(a, edit2, ctx) {
+  const c = gptImageContract(a.model);
+  const issue = (key, why) => ctx.addIssue({ code: "custom", path: [key], message: why });
+  const gif = a.outputFormat === "gif", svg = a.outputFormat === "svg", responses = a.api === "responses";
+  const kind2 = a.continuation?.kind;
+  const mask = a.mask || a.maskBase64;
+  const sources = a.sources ?? [];
+  const count2 = sources.length + (a.sourceImagesBase64?.length ?? 0);
+  const special = "formats" in c;
+  if (special && !c.qualities.includes(a.quality)) issue("quality", "Unsupported quality for the selected model");
+  if (special && !c.formats.includes(a.outputFormat)) issue("outputFormat", "Unsupported format for the selected model");
+  if (a.complexity && !(special && c.complexity)) issue("complexity", "Requires GPT Image 2.6");
+  if (a.markup && !(special && c.markup)) issue("markup", "Requires GPT Image 2.5 or 2.6");
+  if (a.inputFidelity && !c.fidelity.includes(a.inputFidelity)) issue("inputFidelity", "Omit inputFidelity on GPT Image 2 and later");
+  if (a.size !== "auto") {
+    const [w, h2] = a.size.split("x").map(Number);
+    if (!c.flexibleSize && !GPT_IMAGE_SIZE_PRESETS.some((size) => size === a.size) || w % 16 || h2 % 16 || Math.max(w, h2) > 3840 || !gif && (w * h2 < 655360 || w * h2 > 8294400 || Math.max(w, h2) > 3 * Math.min(w, h2)))
+      issue("size", "Use multiples of 16, up to 3840 per edge. Stills need 655360\u20138294400 pixels and an aspect within 1:3\u20133:1.");
+  }
+  if (a.background === "transparent" && !["png", "webp"].includes(a.outputFormat)) issue("background", "Use PNG or WebP for transparency");
+  if (a.outputCompression !== void 0 && !["jpeg", "webp"].includes(a.outputFormat)) issue("outputCompression", "Only JPEG and WebP support compression");
+  if (a.partialImages && !a.stream) issue("partialImages", "Streaming is required");
+  if (a.svg && !svg) issue("svg", "Choose SVG output");
+  if (svg && (a.stream || a.partialImages || a.n !== 1)) issue("svg", "Request a single non-streamed SVG");
+  if (!gif && (a.frameCount || a.frameDurationMs)) issue("frameCount", "Only GIF accepts timing and frame controls");
+  if (gif && (mask || a.partialImages || a.stream && !responses)) issue("outputFormat", "GIF cannot use masks, partial images or direct streaming");
+  if (a.sources && a.sourceImagesBase64 || a.sourceMimeType && !a.sourceImagesBase64) issue("sources", "Choose one source representation");
+  if (a.mask && a.maskBase64 || mask && a.markup) issue("mask", "Choose one mask or markup");
+  if (sources.slice(1).some((s2) => s2.role === "target") || (mask || a.markup) && (sources[0]?.role !== "target" && !a.sourceImagesBase64))
+    issue("sources", "The first image must be the only edit target");
+  if (edit2 && !count2 && !["stored", "state", "response", "item"].includes(kind2 || "")) issue("sources", "Supply images or a previous edit");
+  if (responses !== !!a.responses || responses && (a.markup || a.n !== 1 || a.mode === "batch" || (edit2 ? a.responses?.action !== "edit" : a.responses?.action === "edit")))
+    issue("responses", "Use one matching Responses tool call without markup or Batch");
+  if (a.mode === "background" && !responses) issue("mode", "Background requires Responses");
+  if (a.mode === "batch" && (!(special && c.batch) || a.stream || kind2)) issue("mode", "Batch needs an eligible independent non-streaming request");
+  if (kind2 && (responses !== ["response", "item"].includes(kind2) || !edit2 && kind2 !== "capture")) issue("continuation", "Wrong continuation protocol");
+  if (kind2 === "save" || kind2 === "stored") {
+    if (!(special && c.stored) || kind2 === "stored" && count2 || a.n !== 1 || a.stream || svg || gif)
+      issue("continuation", "Use a single eligible JSON edit. Omit images on a stored follow-up.");
+  }
+  if (kind2 === "capture" || kind2 === "state") {
+    if (!(special && c.encrypted) || svg || gif || a.n !== 1 || a.stream || mask || a.markup || count2 > 2 || kind2 === "state" && (count2 > 1 || count2 && sources[0]?.role !== "reference"))
+      issue("continuation", "Encrypted state requires one unchanged result and at most one added reference");
+  }
+  if (a.encoding === "multipart" && (!edit2 || responses || a.mode === "batch" || kind2 === "stored" || kind2 === "save" || [...sources, a.mask, a.markup].some((l) => l?.kind === "fileId")))
+    issue("encoding", "This combination requires JSON");
+}
+var text2ImageSchema = common2.superRefine((a, ctx) => validate(a, false, ctx));
+var img2ImgSchema = editing.superRefine((a, ctx) => validate(a, true, ctx));
+
 // src/action-spec.ts
-var id = external_exports.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/);
+import { createRequire } from "node:module";
+var id2 = external_exports.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/);
 var label = external_exports.string().regex(/^[A-Za-z][A-Za-z'-]*( [A-Za-z][A-Za-z'-]*){0,3}$/);
 var revision = external_exports.string().regex(/^[a-f0-9]{64}$/);
 var words = {
@@ -50025,40 +50381,40 @@ var outcomes = {
   hidden: "disappears behind"
 };
 var sounds = { air: "Air whistles past", stone: "Stone cracks", metal: "Metal rings", cloth: "Fabric rustles", step: "A footstep sounds", wood: "Wood snaps", breath: "A breath catches" };
-var response = { recoil: "recoils", brace: "braces", duck: "ducks", step: "steps back", turn: "turns aside", hold: "holds still", stagger: "staggers", fall: "falls" };
+var response2 = { recoil: "recoils", brace: "braces", duck: "ducks", step: "steps back", turn: "turns aside", hold: "holds still", stagger: "staggers", fall: "falls" };
 var keys = (v) => Object.keys(v);
-var delta = external_exports.object({ entity: id, property: external_exports.enum(["pose", "custody", "support", "location"]), before: id, after: id, observed: external_exports.boolean().optional(), gapReason: external_exports.string().trim().min(1).max(160).optional() }).strict();
+var delta = external_exports.object({ entity: id2, property: external_exports.enum(["pose", "custody", "support", "location"]), before: id2, after: id2, observed: external_exports.boolean().optional(), gapReason: external_exports.string().trim().min(1).max(160).optional() }).strict();
 var effect = external_exports.object({
-  id,
-  shot: id,
-  moment: id,
-  target: id.optional(),
+  id: id2,
+  shot: id2,
+  moment: id2,
+  target: id2.optional(),
   outcome: external_exports.enum(keys(outcomes)).optional(),
-  witness: id.optional(),
-  response: external_exports.enum(keys(response)).optional(),
+  witness: id2.optional(),
+  response: external_exports.enum(keys(response2)).optional(),
   sound: external_exports.enum(keys(sounds)).optional(),
   deltas: external_exports.array(delta).max(8).optional()
 }).strict();
 var motion = external_exports.object({
-  id,
-  shot: id,
-  moment: id,
-  actor: id.optional(),
-  prop: id.optional(),
-  cause: id.optional(),
+  id: id2,
+  shot: id2,
+  moment: id2,
+  actor: id2.optional(),
+  prop: id2.optional(),
+  cause: id2.optional(),
   kind: external_exports.enum(["directed", "collision", "solo", "sustained", "noncontact", "ensemble", "stillness"]).optional(),
   profiles: external_exports.array(external_exports.enum(profileNames)).max(12).optional(),
   verb: external_exports.enum(keys(actions)).optional(),
   path: external_exports.enum(["left", "right", "forward", "backward", "upward", "downward", "in a rising arc", "in a downward arc", "in place"]).optional(),
   rhythm: external_exports.enum(["load", "drive", "brake", "carry", "hold"]).optional(),
-  attributes: external_exports.record(id, id.or(external_exports.string().max(32))).optional(),
-  roster: external_exports.array(external_exports.object({ entity: id, role: external_exports.enum(words.role) }).strict()).max(24).optional(),
+  attributes: external_exports.record(id2, id2.or(external_exports.string().max(32))).optional(),
+  roster: external_exports.array(external_exports.object({ entity: id2, role: external_exports.enum(words.role) }).strict()).max(24).optional(),
   effects: external_exports.array(effect).max(16).optional()
 }).strict();
 var actionSpecSchema = external_exports.object({
   version: external_exports.literal(1),
   source: external_exports.string().trim().min(1).max(480).optional(),
-  entities: external_exports.record(id, label),
+  entities: external_exports.record(id2, label),
   motions: external_exports.array(motion).min(1).max(256),
   locks: external_exports.array(external_exports.object({ path: external_exports.string().min(1).max(160), value: external_exports.string().max(120), evidence: external_exports.string().trim().min(1).max(240) }).strict()).max(128).optional(),
   reset: external_exports.object({
@@ -50223,7 +50579,7 @@ var sentence = (value) => {
   return !s2 ? "" : /[.!?]["'”’)]+$/.test(capped2) ? capped2 : capped2.replace(/[.!?]*$/, "") + ".";
 };
 function expressionWords(shot2, names = {}) {
-  return Object.entries(object(object(shot2.visual).expression)).filter(([, cue]) => text(cue)).map(([id4, cue]) => `${names[id4] && !nonEnglishOutsideQuotes(names[id4]) ? names[id4] : id4}: ${text(cue).replace(/[.\s]+$/, "")}`).join("; ");
+  return Object.entries(object(object(shot2.visual).expression)).filter(([, cue]) => text(cue)).map(([id5, cue]) => `${names[id5] && !nonEnglishOutsideQuotes(names[id5]) ? names[id5] : id5}: ${text(cue).replace(/[.\s]+$/, "")}`).join("; ");
 }
 var heldMove = /^(?:static|fixed|locked(?:[- ]off)?)(?: (?:camera|frame|shot))?[.!]?$/i;
 var microMoves = {
@@ -50468,7 +50824,7 @@ function sceneShotNotes(card, concise = false, productionOnly = false, untimed =
     beats: [...notes.beats, ...notes.motion].map(english).filter(Boolean)
   };
 }
-function compileVideoPrompt(shot2, source, names = {}, options = {}) {
+function compileVideoPrompt(shot2, source2, names = {}, options = {}) {
   const plan = object(shot2.shot), visual = object(shot2.visual), frames = object(visual.frames), camera = object(visual.camera);
   const msr = frames.mode === "reference";
   const { viewWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, accentWords, openingView } = shotVisualDirection(shot2);
@@ -50481,10 +50837,10 @@ function compileVideoPrompt(shot2, source, names = {}, options = {}) {
   const acting = load4("../../skills/_shared/scene-acting.js");
   const beats = acting.performanceBeats(performance2.performance, mode, !msr && !options.bindDialogueSeparately);
   const worn = expressionWords(shot2, names);
-  const called = (id4) => names[id4] && !nonEnglishOutsideQuotes(names[id4]) ? names[id4] : id4;
+  const called = (id5) => names[id5] && !nonEnglishOutsideQuotes(names[id5]) ? names[id5] : id5;
   const seen = (Array.isArray(visual.bystanders) ? visual.bystanders : []).map(text).filter(Boolean), extras = text(visual.extras);
   const plain = (value) => text(value).replace(/[.\s]+$/, "").toLowerCase();
-  const actionInBeat = performance2.performance.some((event) => event.kind === "action" && plain(event.videoDirection || event.text) === plain(source.action));
+  const actionInBeat = performance2.performance.some((event) => event.kind === "action" && plain(event.videoDirection || event.text) === plain(source2.action));
   const attributes = options.sceneAttributes ?? resolvedDirection({}, [shot2]).shots[0];
   const shared3 = Object.entries(attributes).filter(([key]) => !["camera", "soundPerspective", "continuityChange"].includes(key)).map(([key, row]) => attributeWords(key, row));
   const listening = attributes.soundPerspective && attributeWords("soundPerspective", attributes.soundPerspective);
@@ -50498,25 +50854,25 @@ function compileVideoPrompt(shot2, source, names = {}, options = {}) {
     // A beat accent (speed ramp, impact shake) names the moment it fires on.
     ...accentWords,
     ...openingView,
-    actionInBeat ? "" : sentence(source.action),
+    actionInBeat ? "" : sentence(source2.action),
     seen.length ? sentence(`The opening picture also shows ${seen.map(called).join(" and ")}, who ${seen.length > 1 ? "stay" : "stays"} in the frame and never speaks`) : "",
     extras ? sentence(`Unnamed people in the frame: ${extras}`) : "",
     ...step2 >= 1 ? [] : ["before", "after", "continuity"].map((key) => text(design[key]) ? sentence(`${key}: ${text(design[key])}`) : ""),
-    ...step2 >= 1 ? [] : states.filter((state2) => ![source.action, design.before, design.after, design.continuity].includes(state2)).map((state2) => sentence(`Visible state: ${state2}`)),
+    ...step2 >= 1 ? [] : states.filter((state2) => ![source2.action, design.before, design.after, design.continuity].includes(state2)).map((state2) => sentence(`Visible state: ${state2}`)),
     !lines.length && beats.length ? "Perform the planned action without invented speech or voiceover." : "",
     ...step2 >= 2 ? acting.performanceBeats(performance2.performance, mode, !msr && !options.bindDialogueSeparately, { brief: true }) : beats,
     // The model's default face is pleasant; the authored state has to be named and held (LTX guide: physical cues, state after the action).
     worn && step2 < 3 ? sentence(`Expressions, held to the last frame unless the action changes them: ${worn}`) : "",
-    frames.mode === "first_last" ? sentence(`End on the given last frame${source.end ? ": " + source.end : ""}`) : source.end ? sentence(`End on ${source.end}`) : "",
+    frames.mode === "first_last" ? sentence(`End on the given last frame${source2.end ? ": " + source2.end : ""}`) : source2.end ? sentence(`End on ${source2.end}`) : "",
     listening,
-    sentence(`Audio: ${source.sound ? source.sound + (/\b(music|soundtrack|score|bgm|melody|orchestral|song)\b/i.test(source.sound) ? "" : ", no music") : "no music"}`),
+    sentence(`Audio: ${source2.sound ? source2.sound + (/\b(music|soundtrack|score|bgm|melody|orchestral|song)\b/i.test(source2.sound) ? "" : ", no music") : "no music"}`),
     acting.VIDEO_TEXT_POLICY
   ].filter(Boolean);
   const limit = options.maxCharacters, dropped = ["design notes and visible states", "acting fields of the beats", "expressions"];
   let step = 0, prompt = parts(0).join(" ");
   while (limit && prompt.length > limit && step < dropped.length) prompt = parts(++step).join(" ");
   const fitWarnings = !limit || !step ? [] : [prompt.length > limit ? `prompt_over_limit: ${prompt.length} characters after leaving out the ${dropped.slice(0, step).join(", ")}; the adapter takes ${limit}. Shorten the action, end or sound in shot_prompt` : `prompt_fitted: left out the ${dropped.slice(0, step).join(", ")} to fit the adapter's ${limit} characters; the camera, action and lines are whole`];
-  for (const value of [source.action, source.end, source.sound]) if (value) checkVoiceoverDirection(value, lines);
+  for (const value of [source2.action, source2.end, source2.sound]) if (value) checkVoiceoverDirection(value, lines);
   if (mode === "voiceover") checkVoiceoverDirection(prompt, lines, true);
   const foreign = nonEnglishOutsideQuotes(prompt);
   if (foreign && options.validateLanguage !== false) throw new Error(`video_prompt_language: "${foreign}" sits outside quotation marks; write action and direction in English`);
@@ -50545,7 +50901,7 @@ function compileVideoPrompt(shot2, source, names = {}, options = {}) {
   return { prompt, performance: performance2, directionBindings: bindings.filter((b) => b.value !== void 0), warnings: [
     ...performance2.warnings,
     ...fitWarnings,
-    ...cameraDrift([source.action, source.end].filter(Boolean).join("\n"), movement) === "contradicted" ? ["camera_move_contradicted: shot_prompt action or end conflicts with the camera direction. Reconcile the action cue and landing with visual.camera."] : [],
+    ...cameraDrift([source2.action, source2.end].filter(Boolean).join("\n"), movement) === "contradicted" ? ["camera_move_contradicted: shot_prompt action or end conflicts with the camera direction. Reconcile the action cue and landing with visual.camera."] : [],
     // An unchosen move leaves the camera to the model; on mochi_bo 29 of 33 shots of one episode went out so.
     ...movement || options.cameraUnset ? [] : ["camera_move_unset: no camera move is chosen, so the video model decides the camera \u2014 set shot_icons move (camera.static for a deliberate hold)"],
     ...movement && cameraMoveUnknown(movement) ? [cameraMoveUnknownWarning(movement)] : [],
@@ -50691,8 +51047,8 @@ var openingPositionsSchema = external_exports.array(external_exports.object({
 }).strict(), { required_error: "openingPositions required: inspect the opening image and describe each character and its reference images" }).describe("Required with MSR references. Identify every character in the opening scene, including silent listeners. Use [] only for a character-free scene.");
 var sceneText = external_exports.string().trim().min(1).refine((value) => !nonEnglishOutsideQuotes(value), "Write scene direction in English" + QUOTED_WORDS);
 var load5 = createRequire6(import.meta.url);
-var movingTechniqueOr = (whereAHoldGoes) => sceneText.refine((id4) => {
-  const move = load5("../../skills/storyboard/references/scene-direction.js").movement(id4);
+var movingTechniqueOr = (whereAHoldGoes) => sceneText.refine((id5) => {
+  const move = load5("../../skills/storyboard/references/scene-direction.js").movement(id5);
   return !!move && move !== "static";
 }, "Choose a moving camera technique. " + whereAHoldGoes);
 var movingTechnique = movingTechniqueOr("A beat that holds goes in cameraHolds or follows cameraRest.");
@@ -50755,7 +51111,7 @@ var sceneDefaultsSchema = external_exports.object({
     "Give each held beat one reason"
   ).optional().describe("Beats that hold for a stated reason: a spoken line, words to read on screen, a composition that repeats. Needs sceneCameraVersion 2."),
   cameraRest: external_exports.enum(["locked", "unset"]).optional().describe("What a beat in neither list gets. locked (default) sends the static-frame sentence; unset sends no camera sentence and leaves the camera to the video model. Needs sceneCameraVersion 2."),
-  camera: sceneText.refine((id4) => !!load5("../../skills/storyboard/references/scene-direction.js").movement(id4), "Choose a movement ID from the camera catalogue").optional(),
+  camera: sceneText.refine((id5) => !!load5("../../skills/storyboard/references/scene-direction.js").movement(id5), "Choose a movement ID from the camera catalogue").optional(),
   cameraPolicy: sceneText.optional(),
   depthPolicy: sceneText.optional(),
   lensPolicy: sceneText.optional(),
@@ -50911,8 +51267,8 @@ function validateOpening(prompt, positions, references, issue, maxChars = 2e3) {
 
 // src/shot-composition.ts
 var reference = nodeModule.createRequire(import.meta.url);
-var id2 = external_exports.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/);
-var momentIdsSchema = external_exports.array(id2).length(1);
+var id3 = external_exports.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/);
+var momentIdsSchema = external_exports.array(id3).length(1);
 var frameSize = external_exports.enum(["els", "ls", "ws", "fs", "mfs", "ms", "mcu", "cu", "choker", "ecu"]);
 var pictureWords = external_exports.string().trim().min(1).refine((words2) => !nonEnglishOutsideQuotes(words2), "Use English picture direction.");
 var landingSchema = external_exports.object({
@@ -50922,7 +51278,7 @@ var landingSchema = external_exports.object({
 var observedReadsSchema = external_exports.object({
   mediaSha256: external_exports.string().regex(/^[a-f0-9]{64}$/),
   windows: external_exports.array(external_exports.object({
-    momentId: id2,
+    momentId: id3,
     start: external_exports.number().finite().nonnegative(),
     end: external_exports.number().finite().positive(),
     observedSize: frameSize.optional().describe("Actual crop in the selected clip during this interval. Report drift from the planned camera size.")
@@ -50930,7 +51286,7 @@ var observedReadsSchema = external_exports.object({
 }).strict().describe("Observed readable intervals in seconds on the selected single-shot file, bound to its SHA-256. Recheck after replacing the take.");
 var playbackNotes = () => reference("../../skills/storyboard/references/observed-reads.js");
 var momentSchema = external_exports.object({
-  id: id2,
+  id: id3,
   beatKey: external_exports.string().trim().min(1),
   atFrame: external_exports.number().int().nonnegative().nullable().optional().describe("Optional Blender preview sample. Omit it for ordered descriptions. Never a model time constraint."),
   actionCue: external_exports.object({
@@ -50948,7 +51304,7 @@ var momentSchema = external_exports.object({
   }).strict().refine((w) => w.end > w.start, "End the visible interval after its start.").optional().describe("Seconds in the untrimmed shot during which the audience must see this evidence. Editorial review only. Concurrent evidence may overlap."),
   referenceUse: external_exports.enum(["composition", "pose"]).optional().describe("Use pose for a body state from another angle. Only a composition can establish framing."),
   sourceShotId: external_exports.string().regex(/^s\d{4,}$/).optional(),
-  sourceMomentId: id2.optional()
+  sourceMomentId: id3.optional()
 }).strict();
 var momentsSchema = external_exports.array(momentSchema).min(1);
 var boundaryBeforeSchema = external_exports.object({
@@ -50976,8 +51332,8 @@ function checkSourceCoverage(beats, ctx) {
     }
     positions.set(span.sentenceId, { source: span.source, end: span.end, speaker: span.speaker });
   }
-  for (const [id4, last] of positions) if (last.source.slice(last.end).trim())
-    ctx.addIssue({ code: "custom", message: "Missing final words of locked sentence " + id4 });
+  for (const [id5, last] of positions) if (last.source.slice(last.end).trim())
+    ctx.addIssue({ code: "custom", message: "Missing final words of locked sentence " + id5 });
 }
 var storedSources = external_exports.array(external_exports.object({ sourceSpeech: sourceSpeechSchema.optional() })).superRefine(checkSourceCoverage);
 
@@ -51044,130 +51400,6 @@ var dispatch = new AsyncLocalStorage();
 
 // src/character-proportion.ts
 import { createRequire as createRequire11 } from "node:module";
-
-// src/config.ts
-import { accessSync, constants, existsSync as existsSync2, readFileSync as readFileSync2, readdirSync, statSync as statSync2 } from "node:fs";
-import { homedir } from "node:os";
-import { delimiter, join } from "node:path";
-function loadEnvFile(file2 = join(process.env.SNS_TOKEN_DIR || join(homedir(), ".config", "social-flow"), ".env")) {
-  for (const [key, value] of Object.entries(process.env)) {
-    if (value && /^\$\{[A-Za-z_][A-Za-z0-9_]*(:-[^}]*)?\}$/.test(value)) delete process.env[key];
-  }
-  let text3;
-  try {
-    text3 = readFileSync2(file2, "utf8");
-  } catch {
-    return [];
-  }
-  const filled = [];
-  for (const raw of text3.split("\n")) {
-    const line = raw.trim();
-    if (!line || line.startsWith("#")) continue;
-    const eq = line.indexOf("=");
-    if (eq <= 0) continue;
-    const key = line.slice(0, eq).replace(/^export\s+/, "").trim();
-    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) continue;
-    let value = line.slice(eq + 1).trim();
-    const quote = value[0];
-    if ((quote === '"' || quote === "'") && value.length >= 2 && value.endsWith(quote)) value = value.slice(1, -1);
-    if (process.env[key]) continue;
-    process.env[key] = value;
-    filled.push(key);
-  }
-  return filled;
-}
-loadEnvFile();
-var config = {
-  /** SerpApi key (required by the serp_* research/fact-check tools) — https://serpapi.com/manage-api-key */
-  serpApiKey: process.env.SERPAPI_API_KEY || "",
-  /** Naver Open API credentials (required by the naver_search tool) — https://developers.naver.com/apps */
-  naverClientId: process.env.NAVER_CLIENT_ID || "",
-  naverClientSecret: process.env.NAVER_CLIENT_SECRET || "",
-  /** data.go.kr auth key (required by datago_file_fetch/datago_api_call — search/detail/download need no auth) */
-  dataGoKrApiKey: process.env.DATA_GO_KR_API_KEY || "",
-  /** Pexels API key (optional — stock_search skips Pexels without it) — https://www.pexels.com/api/ */
-  pexelsApiKey: process.env.PEXELS_API_KEY || "",
-  /** Pixabay API key (optional — stock_search skips Pixabay without it) — https://pixabay.com/api/docs/ */
-  pixabayApiKey: process.env.PIXABAY_API_KEY || "",
-  /** Gemini API key (shared requirement of the tts_* speech and music_* music tools) — https://aistudio.google.com/apikey */
-  geminiApiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "",
-  /** OpenAI API key (required by the gpt_image_* image generation tools) — https://platform.openai.com/api-keys */
-  openaiApiKey: process.env.OPENAI_API_KEY || "",
-  /** BytePlus ModelArk API key (required by the seedance_* video generation tools) — https://ai.byteplus.com/ark/region:ap-southeast-1/apikey */
-  arkApiKey: process.env.ARK_API_KEY || "",
-  /** Hosted video vendors (vendor-video.ts): the official LTX API, MiniMax H3, HeyGen Video 1 and Meta Muse Video 2. */
-  googleCloudProject: process.env.GOOGLE_CLOUD_PROJECT || "",
-  ltxApiKey: process.env.LTX_API_KEY || "",
-  minimaxApiKey: process.env.MINIMAX_API_KEY || "",
-  heygenApiKey: process.env.HEYGEN_API_KEY || "",
-  metaModelApiKey: process.env.META_MODEL_API_KEY || "",
-  metaModelBaseUrl: (process.env.META_MODEL_BASE_URL || "https://api.meta.ai/v1").replace(/\/+$/, ""),
-  /** fal.ai Queue API key (required by wan_* and kling_* tools, plus kling_voice_register) */
-  falApiKey: process.env.FAL_KEY || "",
-  falQueueBaseUrl: (process.env.FAL_QUEUE_BASE_URL || "https://queue.fal.run").replace(/\/+$/, ""),
-  falRestBaseUrl: (process.env.FAL_REST_BASE_URL || "https://rest.fal.ai").replace(/\/+$/, ""),
-  /**
-   * Suno API key (required by the suno_* music tools) — https://sunoapi.org/api-key
-   *
-   * Not an official Suno Inc. key. sunoapi.org (Kie.ai family) is a third-party
-   * REST wrapper. Lyria (`music_*`) keeps working on GEMINI_API_KEY without this.
-   */
-  sunoApiKey: process.env.SUNO_API_KEY || "",
-  /**
-   * ElevenLabs API key (required by the tts_elevenlabs_* speech tools) — https://elevenlabs.io/app/settings/api-keys
-   *
-   * The hosted speech lane alongside Gemini (tts_generate).
-   * Keys can be restricted per permission — synthesis needs
-   * `text_to_speech`, the voice listing needs `voices_read`.
-   */
-  elevenLabsApiKey: process.env.ELEVENLABS_API_KEY || "",
-  /**
-   * ASTRA video API key (required by the astra_* video generation tools).
-   *
-   * The self-hosted LTX lane — our own box, so there is no vendor bill and no vendor
-   * policy, but also only one render at a time. The env name has no _API_KEY suffix
-   * because that is what the server's operators issue it under.
-   */
-  astraVideoApiKey: process.env.ASTRA_VIDEO || "",
-  /** Unified gateway token; never substitute the legacy ASTRA_VIDEO key. */
-  astraGenaiApiKey: process.env.ASTRA_GENAI_API_KEY || "",
-  /**
-   * YouTube Data API key (youtube_topic_scout's preferred public-query path).
-   * Unlike OAuth it doesn't spend your channel's quota. Without it, falls back to
-   * channel OAuth (youtube.readonly).
-   * https://console.cloud.google.com/apis/credentials
-   */
-  youtubeApiKey: process.env.YOUTUBE_API_KEY || "",
-  requestTimeoutMs: 15e3
-};
-var snsTokenDir = process.env.SNS_TOKEN_DIR || join(homedir(), ".config", "social-flow");
-var defaultSnsCredentialFiles = {
-  THREADS: process.env.THREADS_TOKEN_FILE || join(snsTokenDir, "threads_token"),
-  INSTAGRAM: process.env.INSTAGRAM_TOKEN_FILE || join(snsTokenDir, "instagram_token"),
-  FACEBOOK: process.env.FACEBOOK_PAGE_TOKEN_FILE || join(snsTokenDir, "facebook_page_token"),
-  YOUTUBE: process.env.YOUTUBE_OAUTH_FILE || join(snsTokenDir, "youtube-oauth-client.json"),
-  TIKTOK: process.env.TIKTOK_OAUTH_FILE || join(snsTokenDir, "tiktok-oauth.json")
-};
-var disabledToolsFile = join(snsTokenDir, "disabled-tools.json");
-function requireGeminiKey() {
-  if (!config.geminiApiKey) {
-    throw new Error(
-      "GEMINI_API_KEY (or GOOGLE_API_KEY) is not set. Gemini media tools require a key from https://aistudio.google.com/apikey."
-    );
-  }
-  return config.geminiApiKey;
-}
-function astraVideoBaseUrl() {
-  return (process.env.ASTRA_VIDEO_URL || "https://video.astravision.co.kr").replace(/\/+$/, "");
-}
-function requireAstraVideoKey() {
-  if (!config.astraVideoApiKey) {
-    throw new Error(
-      "ASTRA_VIDEO is not set. astra_* video generation tools talk to the self-hosted ASTRA video API (https://video.astravision.co.kr) and it rejects every route but /healthz without a key. Ask the server operator for a key and export ASTRA_VIDEO; point ASTRA_VIDEO_URL at another host only if you run a second box of the same server. Without it, astra_genai_* (ASTRA_GENAI_API_KEY), seedance_* (ARK_API_KEY) and ltx_video_generate (on-device) still work."
-    );
-  }
-  return config.astraVideoApiKey;
-}
 
 // src/image-media.ts
 import { createHash as createHash2 } from "node:crypto";
@@ -51253,7 +51485,7 @@ function describeEvaluationError(error, filename) {
   wrapped.cause = error;
   return wrapped;
 }
-function evaluateWindowScript(source, options = {}) {
+function evaluateWindowScript(source2, options = {}) {
   const timeout = options.timeoutMs ?? SCENES_VM_POLICY.timeoutMs;
   const filename = options.filename ?? "scenes.js";
   const context = vm.createContext(/* @__PURE__ */ Object.create(null), {
@@ -51265,7 +51497,7 @@ function evaluateWindowScript(source, options = {}) {
       context,
       { timeout }
     );
-    vm.runInContext(source, context, { filename, timeout });
+    vm.runInContext(source2, context, { filename, timeout });
     const json = vm.runInContext("JSON.stringify(window)", context, { timeout });
     if (typeof json !== "string") throw new Error("the script did not leave a window object");
     const plain = JSON.parse(json);
@@ -51578,8 +51810,8 @@ function genaiSceneFrames(frames, model3, holdToMinDuration = false) {
 }
 var LIMITS = { subjects: 4, backgrounds: 1, voices: 2 };
 var H3_SCENE_PICTURES = 9;
-var id3 = external_exports.string().regex(/^[A-Za-z0-9_-]{1,64}$/, "Use 1-64 characters of A-Z, a-z, 0-9, _ and -");
-var role = id3.refine((value) => !["voice", "image"].includes(value), "voice and image name other inputs");
+var id4 = external_exports.string().regex(/^[A-Za-z0-9_-]{1,64}$/, "Use 1-64 characters of A-Z, a-z, 0-9, _ and -");
+var role = id4.refine((value) => !["voice", "image"].includes(value), "voice and image name other inputs");
 var file = external_exports.string().min(1);
 var h3InferenceSteps = external_exports.number().int().min(6).max(50).describe("H3 scene drafts use six steps. Source video edits take 8..50 steps and default to 16.");
 var h3ReferenceImageShortEdge = external_exports.number().int().min(256).max(2048).describe("Reference image short edge for an H3 source video edit. A scene draft determines its own reference size.");
@@ -51588,15 +51820,15 @@ var genaiSceneSchema = external_exports.object({
   model: external_exports.enum(GENAI_SCENE_MODELS),
   prompt: external_exports.string().min(1).max(16e3).describe("The whole scene in one prompt. Name inputs with placeholders: {cast.role}, {cast.image} for a cast member with one picture, {cast.voice} and {reference.image}; write {{ and }} for literal braces. The gateway numbers them."),
   cast: external_exports.array(external_exports.object({
-    id: id3,
+    id: id4,
     images: external_exports.array(external_exports.object({ role, imagePath: file }).strict()).min(1).max(genai_scene_limits_default.maxCharacterImages),
     voicePath: file.optional().describe("Pinned voice sample; it rides on the member's first picture.")
   }).strict()).max(genai_scene_limits_default.maxReferencedCharacters, "scene_cast_exceeded: the model supports at most two speaking people in the scene").default([]),
-  references: external_exports.array(external_exports.object({ id: id3, role: external_exports.enum(["background", "object"]), imagePath: file }).strict()).max(9).default([]),
+  references: external_exports.array(external_exports.object({ id: id4, role: external_exports.enum(["background", "object"]), imagePath: file }).strict()).max(9).default([]),
   sourceVideoPath: file.optional(),
   motionReferencePaths: external_exports.array(file).min(1).max(2).optional(),
   shots: external_exports.array(external_exports.object({
-    id: id3,
+    id: id4,
     frames: external_exports.number().int().positive(),
     imagePath: file.optional().describe("The picture the shot opens on. The first is the opening frame; a later one guides the model."),
     strength: external_exports.number().min(0).max(1).optional()
@@ -51886,7 +52118,7 @@ import { join as join3 } from "node:path";
 var FASTH3_OMNI_MODEL = "ddalcu/FastH3-Omni-MLX-Serve-8bit";
 var MLX_H3_REF2VA_MODEL = "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit";
 var LOCAL_H3_MODELS = [FASTH3_OMNI_MODEL, MLX_H3_REF2VA_MODEL];
-var isLocalH3Model = (id4) => LOCAL_H3_MODELS.some((model3) => model3 === id4);
+var isLocalH3Model = (id5) => LOCAL_H3_MODELS.some((model3) => model3 === id5);
 var FASTH3_FRAME_LIMITS = { min: 124, max: 362, step: 17, frameRate: 24, frameOffset: 5 };
 var FASTH3_MAX_RGB_BYTES = 256 * 1024 * 1024;
 var MAX_REQUEST_BYTES = 60 * 1024 * 1024;
@@ -51954,8 +52186,8 @@ function buildFasth3Body(raw) {
       const prefix = `video-${i2}-`;
       ffmpeg(["-i", file2, "-an", "-vf", "fps=24,scale=768:768:force_original_aspect_ratio=decrease", "-frames:v", "362", join3(temp, prefix + "%04d.jpg")]);
       const files = readdirSync2(temp).filter((f3) => f3.startsWith(prefix)).sort();
-      const count = Math.min(files.length, r2.numFrames);
-      const accepted2 = count - (count - 5) % 17;
+      const count2 = Math.min(files.length, r2.numFrames);
+      const accepted2 = count2 - (count2 - 5) % 17;
       if (accepted2 < 5) throw new Error("Reference video has too few decoded frames");
       if (accepted2 < files.length && !r2.trimReferenceVideos) throw new Error("Reference video must fit the requested output frame count and 17k+5 ladder; trim it explicitly before submitting");
       return { frames: files.slice(0, accepted2).map((f3) => encode(join3(temp, f3))), ...meta.hasAudio ? { audio: audio(file2, `video-audio-${i2}`, accepted2 / 24) } : {} };
@@ -52044,8 +52276,8 @@ import { randomUUID as randomUUID2 } from "node:crypto";
 // src/video-events.ts
 import { AsyncLocalStorage as AsyncLocalStorage2 } from "node:async_hooks";
 var videoEvents = new AsyncLocalStorage2();
-function recordVideoSubmission(id4, meta) {
-  if (id4) videoEvents.getStore()?.submitted(id4, meta);
+function recordVideoSubmission(id5, meta) {
+  if (id5) videoEvents.getStore()?.submitted(id5, meta);
 }
 
 // src/vendor-video.ts
@@ -52059,16 +52291,16 @@ var VendorHttpError = class extends Error {
   terminal;
 };
 async function vendorJson(url, init) {
-  const response2 = await fetch(url, { ...init, signal: AbortSignal.timeout(init.timeoutMs ?? 12e4) });
-  const body = await response2.text();
-  if (!response2.ok) {
-    const terminal = response2.status >= 400 && response2.status < 500 && ![408, 409, 425, 429].includes(response2.status);
-    throw new VendorHttpError(`HTTP ${response2.status}: ${body.slice(0, 500)}`, response2.status, terminal);
+  const response3 = await fetch(url, { ...init, signal: AbortSignal.timeout(init.timeoutMs ?? 12e4) });
+  const body = await response3.text();
+  if (!response3.ok) {
+    const terminal = response3.status >= 400 && response3.status < 500 && ![408, 409, 425, 429].includes(response3.status);
+    throw new VendorHttpError(`HTTP ${response3.status}: ${body.slice(0, 500)}`, response3.status, terminal);
   }
   try {
     return JSON.parse(body);
   } catch {
-    throw new VendorHttpError(`Non-JSON response: ${body.slice(0, 200)}`, response2.status, false);
+    throw new VendorHttpError(`Non-JSON response: ${body.slice(0, 200)}`, response3.status, false);
   }
 }
 var MIME = {
@@ -52103,9 +52335,9 @@ async function runVendorJob(job) {
   } catch (error) {
     return { success: false, error: error instanceof Error ? error.message : String(error), terminal: true };
   }
-  let id4;
+  let id5;
   try {
-    id4 = await job.submit();
+    id5 = await job.submit();
   } catch (error) {
     return {
       success: false,
@@ -52113,27 +52345,27 @@ async function runVendorJob(job) {
       terminal: error instanceof VendorHttpError && error.terminal
     };
   }
-  recordVideoSubmission(id4, job.appId ? { appId: job.appId } : void 0);
+  recordVideoSubmission(id5, job.appId ? { appId: job.appId } : void 0);
   const maxPolls = job.maxPolls ?? 180, interval = job.intervalMs ?? 1e4;
   let retried = false;
   for (let poll = 1; poll <= maxPolls; poll += 1) {
     await sleep(interval);
     let status;
     try {
-      status = await job.poll(id4);
+      status = await job.poll(id5);
       retried = false;
     } catch (error) {
-      if (retried) return { success: false, error: `${job.vendor} status check failed: ${error instanceof Error ? error.message : String(error)}`, terminal: false, providerId: id4 };
+      if (retried) return { success: false, error: `${job.vendor} status check failed: ${error instanceof Error ? error.message : String(error)}`, terminal: false, providerId: id5 };
       retried = true;
       continue;
     }
     if (status.state === "running") continue;
-    if (status.state === "failed") return { success: false, error: `${job.vendor} job ${id4} failed: ${status.error}`, terminal: true, providerId: id4 };
-    return saveVendorOutput(status, target, id4, job.verify);
+    if (status.state === "failed") return { success: false, error: `${job.vendor} job ${id5} failed: ${status.error}`, terminal: true, providerId: id5 };
+    return saveVendorOutput(status, target, id5, job.verify);
   }
-  return { success: false, error: `${job.vendor} job ${id4} still running after ${maxPolls * interval / 6e4} minutes; check it at the vendor and settle the request with video_status action:reconcile \u2014 do not resubmit`, terminal: false, providerId: id4 };
+  return { success: false, error: `${job.vendor} job ${id5} still running after ${maxPolls * interval / 6e4} minutes; check it at the vendor and settle the request with video_status action:reconcile \u2014 do not resubmit`, terminal: false, providerId: id5 };
 }
-async function saveVendorOutput(status, target, id4, verify) {
+async function saveVendorOutput(status, target, id5, verify) {
   const temporary = target + "." + randomUUID2() + ".tmp";
   try {
     let bytes;
@@ -52147,9 +52379,9 @@ async function saveVendorOutput(status, target, id4, verify) {
     fs3.writeFileSync(temporary, bytes, { flag: "wx" });
     if (verify) await verify(temporary);
     fs3.renameSync(temporary, target);
-    return { success: true, videoPath: target, providerId: id4, meta: status.meta ?? {} };
+    return { success: true, videoPath: target, providerId: id5, meta: status.meta ?? {} };
   } catch (error) {
-    return { success: false, terminal: false, providerId: id4, error: "Output download or save failed: " + String(error) + "; recover the existing job, do not resubmit" };
+    return { success: false, terminal: false, providerId: id5, error: "Output download or save failed: " + String(error) + "; recover the existing job, do not resubmit" };
   } finally {
     fs3.rmSync(temporary, { force: true });
   }
@@ -52172,7 +52404,7 @@ function ltxApiSeconds(model3, resolution3, fps = 24) {
   return long ? [6, 8, 10, 12, 14, 16, 18, 20] : [6, 8, 10];
 }
 var ltxApiAudioMax = (model3, resolution3) => model3 === "ltx-2-5-fast" && ["720p", "1080p"].includes(ltxApiTier(resolution3) ?? "") ? 20 : 10;
-var common = {
+var common3 = {
   prompt: external_exports.string().max(5e3).describe("English action, camera and sound."),
   model: external_exports.enum(LTX_API_MODELS).default("ltx-2-5-pro").describe("LTX API model id."),
   resolution: external_exports.string().refine((value) => Boolean(ltxApiTier(value)), "Use a WIDTHxHEIGHT the LTX API lists, e.g. 1920x1080").default("1920x1080").describe("Output size, e.g. 1920x1080 or 1080x1920."),
@@ -52184,8 +52416,8 @@ var common = {
   filename: bareFilenameSchema("video").optional().describe("MP4 filename.")
 };
 var ltxApiImg2VideoSchema = external_exports.object({
-  ...common,
-  prompt: common.prompt.min(1),
+  ...common3,
+  prompt: common3.prompt.min(1),
   durationSeconds: external_exports.number().int().default(6).describe("6, 8 or 10 seconds (Fast at 720p/1080p, 24/25 fps: up to 20)."),
   generateAudio: external_exports.boolean().default(false).describe("Generate a soundtrack; false for cuts whose sound comes from assembly.")
 }).strict().superRefine((v, ctx) => {
@@ -52193,9 +52425,9 @@ var ltxApiImg2VideoSchema = external_exports.object({
     ctx.addIssue({ code: "custom", path: ["durationSeconds"], message: `${v.model} at ${v.resolution}/${v.fps} fps takes ${ltxApiSeconds(v.model, v.resolution, v.fps).join(", ")} seconds` });
 });
 var ltxApiAudio2VideoSchema = external_exports.object({
-  ...common,
-  sourceImagePath: common.sourceImagePath.optional(),
-  prompt: common.prompt.default(""),
+  ...common3,
+  sourceImagePath: common3.sourceImagePath.optional(),
+  prompt: common3.prompt.default(""),
   audioPath: external_exports.string().min(1).describe("The composed pinned-voice track; its length sets the clip length (2\u201310 s, Fast at 720p/1080p up to 20 s).")
 }).strict().superRefine((args, ctx) => {
   if (!args.sourceImagePath && (!args.prompt.trim() || args.lastImagePath))
@@ -52231,9 +52463,9 @@ function ltxApiStatus(json) {
   if (status === "failed") return { state: "failed", error: json.error?.message ?? "failed" };
   return { state: "running" };
 }
-async function pollLtxApi(endpoint2, id4) {
+async function pollLtxApi(endpoint2, id5) {
   return ltxApiStatus(await vendorJson(
-    LTX_API_BASE_URL + "/v2/" + endpoint2 + "/" + encodeURIComponent(id4),
+    LTX_API_BASE_URL + "/v2/" + endpoint2 + "/" + encodeURIComponent(id5),
     { headers: { Authorization: "Bearer " + config.ltxApiKey, "Content-Type": "application/json" } }
   ));
 }
@@ -52257,7 +52489,7 @@ async function generateLtxApiVideo(request) {
       if (typeof json.id !== "string" || !json.id) throw new Error("No job id in LTX response");
       return json.id;
     },
-    poll: (id4) => pollLtxApi("audioPath" in request ? "audio-to-video" : "image-to-video", id4)
+    poll: (id5) => pollLtxApi("audioPath" in request ? "audio-to-video" : "image-to-video", id5)
   });
 }
 
@@ -52291,9 +52523,9 @@ function streamRotationDegrees(stream) {
     const n = Number(tag);
     if (Number.isFinite(n) && n % 360 !== 0) return n;
   }
-  for (const item of stream.side_data_list ?? []) {
-    if (item.rotation !== void 0 && item.rotation !== "") {
-      const n = Number(item.rotation);
+  for (const item2 of stream.side_data_list ?? []) {
+    if (item2.rotation !== void 0 && item2.rotation !== "") {
+      const n = Number(item2.rotation);
       if (Number.isFinite(n) && n % 360 !== 0) return n;
     }
   }
@@ -52435,21 +52667,21 @@ async function uploadGeminiFile(filePath, mimeType) {
 async function geminiRequest(resource, body) {
   const key = requireGeminiKey();
   const download = resource.endsWith(":download?alt=media");
-  let response2 = await fetch(geminiOrigin + "/" + resource, {
+  let response3 = await fetch(geminiOrigin + "/" + resource, {
     method: body ? "POST" : "GET",
     body,
     redirect: download ? "manual" : "error",
     signal: AbortSignal.timeout(3e5),
     headers: { "x-goog-api-key": key, "Content-Type": "application/json", "Api-Revision": "2026-05-20" }
   });
-  if (download && [301, 302, 303, 307, 308].includes(response2.status)) {
-    const target = new URL(response2.headers.get("location") ?? "", geminiOrigin);
+  if (download && [301, 302, 303, 307, 308].includes(response3.status)) {
+    const target = new URL(response3.headers.get("location") ?? "", geminiOrigin);
     if (target.protocol !== "https:" || target.username || target.password || target.port || !/\.(googleapis|googleusercontent)\.com$/.test(target.hostname)) throw new Error("Unexpected Gemini download redirect");
-    response2 = await fetch(target, { method: "GET", redirect: "error", signal: AbortSignal.timeout(3e5) });
+    response3 = await fetch(target, { method: "GET", redirect: "error", signal: AbortSignal.timeout(3e5) });
   }
-  if (!response2.ok) {
-    const status = response2.status;
-    const details = await response2.json().catch(() => null);
+  if (!response3.ok) {
+    const status = response3.status;
+    const details = await response3.json().catch(() => null);
     const message = String(details?.error?.message ?? "").replaceAll(key, "[redacted]").slice(0, 350);
     throw new VendorHttpError(
       "Gemini HTTP " + status + ": " + message,
@@ -52457,7 +52689,7 @@ async function geminiRequest(resource, body) {
       status >= 400 && status < 500 && ![408, 409, 425, 429].includes(status)
     );
   }
-  return response2;
+  return response3;
 }
 var geminiPart = external_exports.object({ type: external_exports.string(), mime_type: external_exports.string().optional(), data: external_exports.string().optional(), uri: external_exports.string().optional() });
 function validImagePart(part) {
@@ -52481,18 +52713,18 @@ var imageOutputPart = external_exports.record(external_exports.unknown()).refine
 function geminiOutput(result, type) {
   const schema = type === "image" ? imageOutputPart : geminiPart;
   const outputs = (result.steps ?? []).filter((step) => step.type === "model_output").flatMap((step) => external_exports.array(schema).parse(step.content));
-  const parts = outputs.filter((item) => item.type === type);
+  const parts = outputs.filter((item2) => item2.type === type);
   if (parts.length !== 1) throw new Error("Expected one Gemini " + type + " output, received " + parts.length);
   return parts[0];
 }
-function geminiUsageUsd(usage, type, rates) {
-  const count = external_exports.number().int().nonnegative();
+function geminiUsageUsd(usage2, type, rates) {
+  const count2 = external_exports.number().int().nonnegative();
   const parsed = external_exports.object({
-    total_input_tokens: count,
-    total_output_tokens: count,
-    total_thought_tokens: count.default(0),
-    output_tokens_by_modality: external_exports.array(external_exports.object({ modality: external_exports.string(), tokens: count }))
-  }).safeParse(usage);
+    total_input_tokens: count2,
+    total_output_tokens: count2,
+    total_thought_tokens: count2.default(0),
+    output_tokens_by_modality: external_exports.array(external_exports.object({ modality: external_exports.string(), tokens: count2 }))
+  }).safeParse(usage2);
   if (!parsed.success) return;
   const u = parsed.data;
   let media = 0, audio = 0, text3 = 0;
@@ -52663,10 +52895,10 @@ async function readVideo(uri) {
   if (file2.state !== "ACTIVE") throw new Error("Gemini file unavailable: " + file2.state);
   return Buffer.from(await (await geminiRequest(resource + ":download?alt=media")).arrayBuffer());
 }
-async function pollOmni(id4, prompt) {
-  const response2 = await geminiRequest("interactions/" + encodeURIComponent(id4));
-  const result = geminiInteraction.parse(await response2.json());
-  if (result.id !== id4 || result.model && result.model !== OMNI_MODEL) throw new Error("Gemini interaction mismatch");
+async function pollOmni(id5, prompt) {
+  const response3 = await geminiRequest("interactions/" + encodeURIComponent(id5));
+  const result = geminiInteraction.parse(await response3.json());
+  if (result.id !== id5 || result.model && result.model !== OMNI_MODEL) throw new Error("Gemini interaction mismatch");
   if (["queued", "in_progress"].includes(result.status)) return { state: "running" };
   if (["failed", "cancelled", "canceled"].includes(result.status)) return { state: "failed", error: "Gemini interaction " + result.status };
   if (result.status !== "completed") throw new Error("Unexpected Gemini status: " + result.status);
@@ -52704,10 +52936,10 @@ async function generateOmni(args) {
     outputPath: args.outputPath ?? process.cwd(),
     filename: args.filename ?? "omni-" + Date.now() + ".mp4",
     submit: async () => {
-      const response2 = await geminiRequest("interactions", body);
-      return external_exports.object({ id: external_exports.string().min(1) }).parse(await response2.json()).id;
+      const response3 = await geminiRequest("interactions", body);
+      return external_exports.object({ id: external_exports.string().min(1) }).parse(await response3.json()).id;
     },
-    poll: (id4) => pollOmni(id4, args.prompt)
+    poll: (id5) => pollOmni(id5, args.prompt)
   });
 }
 
@@ -52735,7 +52967,7 @@ function veoSubjectIssue(assets, model3 = standard, owners = [], registered) {
   const limit = VEO_CONSTRAINTS[model3]?.maxAssetImages ?? 0;
   if (!limit || !assets.length || assets.length > limit)
     return model3 + " accepts " + (limit ? "1 to " + limit : "no") + " subject images";
-  const subjects = new Set(owners.map((id4) => "character:" + id4));
+  const subjects = new Set(owners.map((id5) => "character:" + id5));
   const folders = /* @__PURE__ */ new Set();
   const roles = /* @__PURE__ */ new Set();
   for (const asset of assets) {
@@ -52744,14 +52976,14 @@ function veoSubjectIssue(assets, model3 = standard, owners = [], registered) {
     if (role2 !== "continuity") roles.add(role2);
     if (asset.character) subjects.add("character:" + asset.character);
     const identities = registered?.get(asset.path);
-    for (const id4 of identities ?? []) subjects.add(id4);
+    for (const id5 of identities ?? []) subjects.add(id5);
     const dir = path5.dirname(asset.path);
     if (path5.basename(path5.dirname(dir)) === "characters") subjects.add("character:" + path5.basename(dir));
     else if (!identities?.size && fs5.existsSync(path5.join(dir, "panels.json"))) folders.add(dir);
   }
   if (subjects.size > 1 || folders.size > 1 || roles.size > 1) return "Veo asset references must show the same subject";
 }
-var common2 = {
+var common4 = {
   model: external_exports.enum(VEO_MODELS).default(standard),
   prompt: external_exports.string().trim().min(1),
   resolution: external_exports.enum(["720p", "1080p", "4k"]).default("720p"),
@@ -52772,10 +53004,10 @@ var checkResolution = (v, ctx) => {
   if ((v.resolution === "1080p" || v.resolution === "4k") && v.durationSeconds !== void 0 && v.durationSeconds !== 8)
     ctx.addIssue({ code: "custom", path: ["durationSeconds"], message: "1080p and 4k require durationSeconds: 8" });
 };
-var veoTextSchema = external_exports.object({ ...common2, ...duration }).strict().superRefine(checkResolution);
-var veoImageSchema = external_exports.object({ ...common2, ...duration, sourceImagePath: external_exports.string().min(1), lastImagePath: external_exports.string().min(1).optional() }).strict().superRefine(checkResolution);
+var veoTextSchema = external_exports.object({ ...common4, ...duration }).strict().superRefine(checkResolution);
+var veoImageSchema = external_exports.object({ ...common4, ...duration, sourceImagePath: external_exports.string().min(1), lastImagePath: external_exports.string().min(1).optional() }).strict().superRefine(checkResolution);
 var veoReferenceSchema = external_exports.object({
-  ...common2,
+  ...common4,
   durationSeconds: external_exports.literal(8).default(8),
   referenceImagePaths: external_exports.array(external_exports.string().min(1)).min(1).max(3)
 }).strict().superRefine((v, ctx) => {
@@ -52783,9 +53015,9 @@ var veoReferenceSchema = external_exports.object({
   if (v.model === lite) ctx.addIssue({ code: "custom", path: ["model"], message: "Veo Lite does not accept asset reference images" });
 });
 var veoExtendSchema = external_exports.object({
-  ...common2,
-  resolution: common2.resolution.removeDefault().optional(),
-  aspectRatio: common2.aspectRatio.removeDefault().optional(),
+  ...common4,
+  resolution: common4.resolution.removeDefault().optional(),
+  aspectRatio: common4.aspectRatio.removeDefault().optional(),
   sourceVideoPath: external_exports.string().min(1)
 }).strict().superRefine(checkResolution);
 function image(file2) {
@@ -52862,10 +53094,10 @@ async function headers() {
   const authorization = token ? { Authorization: "Bearer " + token } : Object.fromEntries(await auth.getRequestHeaders());
   return { ...authorization, "Content-Type": "application/json" };
 }
-function veoStatus(response2) {
-  if (response2.error) return { state: "failed", error: String(response2.error.message ?? "Google Cloud operation failed") };
-  if (response2.done !== true) return { state: "running" };
-  const result = response2.response;
+function veoStatus(response3) {
+  if (response3.error) return { state: "failed", error: String(response3.error.message ?? "Google Cloud operation failed") };
+  if (response3.done !== true) return { state: "running" };
+  const result = response3.response;
   const video = result?.videos?.[0];
   if (!video?.bytesBase64Encoded || video.mimeType !== "video/mp4")
     return { state: "failed", error: "No MP4 returned; filtered outputs: " + (result?.raiMediaFilteredCount ?? 0) };
@@ -52873,11 +53105,11 @@ function veoStatus(response2) {
   if (bytes.length < 12 || bytes.toString("ascii", 4, 8) !== "ftyp") return { state: "failed", error: "Invalid inline MP4 in completed Veo response" };
   return { state: "done", bytes };
 }
-async function pollVeo(model3, id4) {
+async function pollVeo(model3, id5) {
   const resource = modelResource(model3);
-  if (!id4.startsWith(resource + "/operations/") || !/^[a-zA-Z0-9_-]+$/.test(id4.slice((resource + "/operations/").length)))
+  if (!id5.startsWith(resource + "/operations/") || !/^[a-zA-Z0-9_-]+$/.test(id5.slice((resource + "/operations/").length)))
     throw new Error("Operation does not belong to the selected Google Cloud project and model");
-  return veoStatus(await vendorJson(endpoint(resource) + ":fetchPredictOperation", { method: "POST", headers: await headers(), body: JSON.stringify({ operationName: id4 }) }));
+  return veoStatus(await vendorJson(endpoint(resource) + ":fetchPredictOperation", { method: "POST", headers: await headers(), body: JSON.stringify({ operationName: id5 }) }));
 }
 async function generateVeo(request) {
   let body, resource, submitHeaders;
@@ -52897,7 +53129,7 @@ async function generateVeo(request) {
       if (typeof op.name !== "string" || !op.name.startsWith(resource + "/operations/")) throw new Error("Missing Google Cloud operation name");
       return op.name;
     },
-    poll: (id4) => pollVeo(request.model, id4)
+    poll: (id5) => pollVeo(request.model, id5)
   });
 }
 function veoPriceKey(model3, resolution3, audio) {
@@ -53473,8 +53705,8 @@ async function uploadMuseFile(entry2) {
     body: form,
     timeoutMs: 5 * 6e4
   });
-  const id4 = json.id, returnedBytes = json.bytes, purpose = json.purpose, createdAt = json.created_at, expiresAt = json.expires_at;
-  if (typeof id4 !== "string" || !id4) throw new Error("Meta Files API response missing id");
+  const id5 = json.id, returnedBytes = json.bytes, purpose = json.purpose, createdAt = json.created_at, expiresAt = json.expires_at;
+  if (typeof id5 !== "string" || !id5) throw new Error("Meta Files API response missing id");
   if (typeof returnedBytes === "number" && returnedBytes !== bytes.length) {
     throw new Error(`Meta Files API byte mismatch for ${basename4(entry2.path)}: expected ${bytes.length}, got ${returnedBytes}`);
   }
@@ -53484,7 +53716,7 @@ async function uploadMuseFile(entry2) {
   if (typeof expiresAt !== "number" || !Number.isFinite(expiresAt) || typeof createdAt === "number" && expiresAt < createdAt + 3600 - 60) {
     throw new Error("Meta Files API did not confirm file expiration policy; failing closed to protect team storage");
   }
-  return id4;
+  return id5;
 }
 async function buildMuseWireBody(prepared, upload) {
   const uploadedFileIds = [];
@@ -53493,9 +53725,9 @@ async function buildMuseWireBody(prepared, upload) {
     if (actualSha !== entry2.sha256) {
       throw new Error(`input_changed_after_approval: ${basename4(entry2.path)} changed after validation (expected ${entry2.sha256.slice(0, 12)}, got ${actualSha.slice(0, 12)})`);
     }
-    const id4 = await upload(entry2);
-    uploadedFileIds.push(id4);
-    return id4;
+    const id5 = await upload(entry2);
+    uploadedFileIds.push(id5);
+    return id5;
   };
   const body = {
     model: prepared.model,
@@ -53529,20 +53761,20 @@ function formatMuseError(err) {
   const retry = typeof e2.retryable === "boolean" ? ` (retryable=${e2.retryable})` : "";
   return [typeof e2.code === "string" && e2.code, typeof e2.message === "string" && e2.message].filter(Boolean).join(": ") + reasons + retry || "Meta Muse job failed";
 }
-async function pollMuse(id4, ctx = {}) {
+async function pollMuse(id5, ctx = {}) {
   const now = ctx.now ?? Date.now;
   let json;
   try {
-    json = await vendorJson(`${config.metaModelBaseUrl}/videos/${encodeURIComponent(id4)}`, { headers: museHeaders() });
+    json = await vendorJson(`${config.metaModelBaseUrl}/videos/${encodeURIComponent(id5)}`, { headers: museHeaders() });
   } catch (error) {
     if (error instanceof VendorHttpError && error.status === 404 && typeof ctx.acceptedAt === "number") {
       const elapsedMs = now() - ctx.acceptedAt;
       if (elapsedMs < MUSE_FRESH_404_GRACE_MS) return { state: "running" };
-      throw new VendorHttpError(`Meta Muse job ${id4} returned HTTP 404 after ${Math.round(elapsedMs / 1e3)}s grace window`, 404, false);
+      throw new VendorHttpError(`Meta Muse job ${id5} returned HTTP 404 after ${Math.round(elapsedMs / 1e3)}s grace window`, 404, false);
     }
     throw error;
   }
-  if (typeof json.id === "string" && json.id !== id4) throw new Error(`Meta Muse job ID mismatch: expected ${id4}, got ${json.id}`);
+  if (typeof json.id === "string" && json.id !== id5) throw new Error(`Meta Muse job ID mismatch: expected ${id5}, got ${json.id}`);
   if (ctx.expectedModel && typeof json.model === "string" && json.model !== ctx.expectedModel) {
     throw new Error(`Meta Muse model mismatch: expected ${ctx.expectedModel}, got ${json.model}`);
   }
@@ -53552,14 +53784,14 @@ async function pollMuse(id4, ctx = {}) {
   if (status !== "completed") throw new Error(`Unexpected Meta Muse status: ${status || "empty"}`);
   const secondsRaw = json.seconds;
   const seconds2 = typeof secondsRaw === "string" && /^[1-9]\d*$/.test(secondsRaw) ? Number(secondsRaw) : typeof secondsRaw === "number" && Number.isInteger(secondsRaw) && secondsRaw > 0 ? secondsRaw : void 0;
-  const response2 = await fetch(`${config.metaModelBaseUrl}/videos/${encodeURIComponent(id4)}/content`, {
+  const response3 = await fetch(`${config.metaModelBaseUrl}/videos/${encodeURIComponent(id5)}/content`, {
     headers: museHeaders(),
     signal: AbortSignal.timeout(10 * 6e4)
   });
-  if (!response2.ok) {
-    throw new VendorHttpError(`Meta Muse content download failed (HTTP ${response2.status})`, response2.status, false);
+  if (!response3.ok) {
+    throw new VendorHttpError(`Meta Muse content download failed (HTTP ${response3.status})`, response3.status, false);
   }
-  const bytes = Buffer.from(await response2.arrayBuffer());
+  const bytes = Buffer.from(await response3.arrayBuffer());
   if (bytes.length < 12 || bytes.toString("ascii", 4, 8) !== "ftyp") {
     throw new Error("Invalid Meta Muse MP4 output (missing ftyp header)");
   }
@@ -53567,7 +53799,7 @@ async function pollMuse(id4, ctx = {}) {
     state: "done",
     bytes,
     meta: {
-      providerId: id4,
+      providerId: id5,
       model: typeof json.model === "string" ? json.model : ctx.expectedModel ?? MUSE_DEFAULT_MODEL,
       size: typeof json.size === "string" ? json.size : void 0,
       seconds: seconds2,
@@ -53601,9 +53833,9 @@ async function verifyMuseVideo(file2, expected) {
   }
 }
 async function cleanupUploadedFiles(fileIds) {
-  for (const id4 of fileIds) {
+  for (const id5 of fileIds) {
     try {
-      await fetch(`${config.metaModelBaseUrl}/files/${encodeURIComponent(id4)}`, {
+      await fetch(`${config.metaModelBaseUrl}/files/${encodeURIComponent(id5)}`, {
         method: "DELETE",
         headers: museHeaders(),
         signal: AbortSignal.timeout(15e3)
@@ -53664,7 +53896,7 @@ async function generateMuseVideo(tool, rawArgs, ctx = {}) {
       acceptedAt = now();
       return json.id;
     },
-    poll: (id4) => pollMuse(id4, { acceptedAt, now, expectedModel: prepared.model })
+    poll: (id5) => pollMuse(id5, { acceptedAt, now, expectedModel: prepared.model })
   });
   if (result.success) {
     await cleanupUploadedFiles(wire.uploadedFileIds);
@@ -54121,7 +54353,7 @@ async function runFalVideoJob(params) {
       params.onAccepted?.({ ...submitted, acceptedAt });
       return submitted.requestId;
     },
-    poll: (id4) => pollFalVideoJob(appId, id4, { ...opts, acceptedAt, model: params.model, endpointId: params.endpointId })
+    poll: (id5) => pollFalVideoJob(appId, id5, { ...opts, acceptedAt, model: params.model, endpointId: params.endpointId })
   });
 }
 
@@ -54220,7 +54452,7 @@ function buildWanSchemas(catalog = WAN_CONSTRAINTS) {
   const promptField = external_exports.string().trim().min(1).max(maxPrompt).describe("English video prompt. Reference inputs as Image 1..50, Video 1..10, Audio 1..10.");
   const durField = external_exports.number().int().min(minDur).max(maxDur).optional().describe("Output duration in whole seconds (2\u201345; default: 5).");
   const audioField = external_exports.boolean().optional().describe("Generate synchronized audio track (default: true; set false for silent output).");
-  const common8 = {
+  const common10 = {
     model: modelEnum,
     prompt: promptField,
     resolution: resEnum,
@@ -54259,16 +54491,16 @@ function buildWanSchemas(catalog = WAN_CONSTRAINTS) {
     }
   };
   return {
-    text: external_exports.object({ ...common8, durationSeconds: durField, aspectRatio: ratioEnum }).strict().superRefine(checkModelOp("text")),
+    text: external_exports.object({ ...common10, durationSeconds: durField, aspectRatio: ratioEnum }).strict().superRefine(checkModelOp("text")),
     image: external_exports.object({
-      ...common8,
+      ...common10,
       sourceImagePath: external_exports.string().trim().min(1).describe("Local opening frame image (PNG/JPEG/WebP)."),
       lastImagePath: external_exports.string().trim().min(1).optional().describe("Optional local ending frame image."),
       durationSeconds: durField,
       aspectRatio: ratioEnum
     }).strict().superRefine(checkModelOp("image")),
     reference: external_exports.object({
-      ...common8,
+      ...common10,
       referenceImagePaths: external_exports.array(external_exports.string().trim().min(1)).max(maxImgs).optional().describe("Up to 50 ordered reference images (Image 1..50)."),
       referenceVideoPaths: external_exports.array(external_exports.string().trim().min(1)).max(maxVids).optional().describe("Up to 10 reference videos (Video 1..10, 2\u201345 s each, \u226445 s total)."),
       referenceAudioPaths: external_exports.array(external_exports.string().trim().min(1)).max(maxAuds).optional().describe("Up to 10 WAV/MP3 voice/audio clips (Audio 1..10, 2\u201345 s each, \u226415 MB, \u226445 s total)."),
@@ -54276,14 +54508,14 @@ function buildWanSchemas(catalog = WAN_CONSTRAINTS) {
       aspectRatio: ratioEnum
     }).strict().superRefine(checkModelOp("reference")),
     edit: external_exports.object({
-      ...common8,
+      ...common10,
       sourceVideoPath: external_exports.string().trim().min(1).describe("Local source video to edit (Video 1). Output follows source length."),
       referenceImagePaths: external_exports.array(external_exports.string().trim().min(1)).max(maxImgs).optional().describe("Up to 50 ordered reference images (Image 1..50)."),
       referenceVideoPaths: external_exports.array(external_exports.string().trim().min(1)).max(maxExtraVids).optional().describe("Up to 9 extra reference videos (Video 2..10; combined with source \u226445 s)."),
       referenceAudioPaths: external_exports.array(external_exports.string().trim().min(1)).max(maxAuds).optional().describe("Up to 10 WAV/MP3 audio clips (standalone/non-episode only).")
     }).strict().superRefine(checkModelOp("edit")),
     extend: external_exports.object({
-      ...common8,
+      ...common10,
       sourceVideoPath: external_exports.string().trim().min(1).describe("Local source video to extend (Video 1)."),
       referenceVideoPaths: external_exports.array(external_exports.string().trim().min(1)).max(maxExtraVids).optional().describe("Up to 9 extra reference videos (Video 2..10; combined with source \u226445 s)."),
       durationSeconds: durField
@@ -55304,16 +55536,16 @@ async function buildKlingWireBody(prepared, upload) {
           ...el.voiceId ? { voice_id: el.voiceId } : {}
         });
       } else {
-        const item = {
+        const item2 = {
           frontal_image_url: await upload(el.frontalImage)
         };
         if (el.referenceImages?.length) {
           const refs = [];
           for (const r2 of el.referenceImages) refs.push(await upload(r2));
-          item.reference_image_urls = refs;
+          item2.reference_image_urls = refs;
         }
-        if (el.voiceId) item.voice_id = el.voiceId;
-        serialized.push(item);
+        if (el.voiceId) item2.voice_id = el.voiceId;
+        serialized.push(item2);
       }
     }
     body.elements = serialized;
@@ -55518,7 +55750,7 @@ async function requestGenai(method, route, body, timeoutMs = 6e4, onResponse, si
 }
 async function requestGenaiOnce(method, route, body, timeoutMs, onResponse, signal, requestId, credentialRoute) {
   const key = requireAstraGenaiKey(credentialRoute);
-  const response2 = await fetch(astraGenaiBaseUrl(credentialRoute) + route, {
+  const response3 = await fetch(astraGenaiBaseUrl(credentialRoute) + route, {
     method,
     redirect: "error",
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs),
@@ -55526,27 +55758,27 @@ async function requestGenaiOnce(method, route, body, timeoutMs, onResponse, sign
     headers: { Authorization: `Bearer ${key}`, ...requestId ? { "X-Request-ID": requestId } : {}, ...body === void 0 ? {} : { "Content-Type": "application/json" } },
     ...body === void 0 ? {} : { body: JSON.stringify(body) }
   });
-  const text3 = await response2.text();
-  if (!response2.ok) {
+  const text3 = await response3.text();
+  if (!response3.ok) {
     const detail = text3.replaceAll(key, "[redacted]").slice(0, 2e3);
     let priorityHold = false;
-    let terminal = response2.status >= 400 && response2.status < 500 && ![408, 409, 425].includes(response2.status);
+    let terminal = response3.status >= 400 && response3.status < 500 && ![408, 409, 425].includes(response3.status);
     try {
       const evidence = JSON.parse(text3);
-      priorityHold = response2.status === 503 && productionHoldSchema.safeParse(evidence).success;
+      priorityHold = response3.status === 503 && productionHoldSchema.safeParse(evidence).success;
       terminal ||= typeof evidence.request_id === "string" && ["failed", "FAILED", "error"].includes(evidence.status ?? evidence.output?.task_status);
     } catch {
     }
-    const retryAfter = response2.headers.get("retry-after");
+    const retryAfter = response3.headers.get("retry-after");
     const Failure = priorityHold ? ProductionHold : GenaiRequestError;
     throw new Failure(
-      `ASTRA GenAI HTTP ${response2.status}: ${detail}`,
+      `ASTRA GenAI HTTP ${response3.status}: ${detail}`,
       terminal,
-      response2.status,
+      response3.status,
       retryAfter !== null && /^\d+$/.test(retryAfter) ? Number(retryAfter) : void 0
     );
   }
-  onResponse?.(response2.headers);
+  onResponse?.(response3.headers);
   try {
     return JSON.parse(text3);
   } catch {
@@ -55574,9 +55806,9 @@ async function pollGenaiJob(check, pending, signal, statusRetries = 1) {
 async function downloadGenaiResult(uri) {
   const url = new URL(uri, astraGenaiBaseUrl() + "/");
   if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) throw new Error("Invalid GenAI result URL");
-  const response2 = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(12e4) });
-  if (!response2.ok) throw new Error(`ASTRA GenAI result download failed (HTTP ${response2.status}); reuse the existing job, do not regenerate.`);
-  return Buffer.from(await response2.arrayBuffer());
+  const response3 = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(12e4) });
+  if (!response3.ok) throw new Error(`ASTRA GenAI result download failed (HTTP ${response3.status}); reuse the existing job, do not regenerate.`);
+  return Buffer.from(await response3.arrayBuffer());
 }
 var genaiImageUriSchema = external_exports.string().min(1).refine((value) => {
   if (/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(value)) return true;
@@ -55592,7 +55824,7 @@ async function requestGenaiMedia(route, body, credentialRoute = route, signal) {
     throw new Error("Unsupported private gateway media route");
   const key = requireAstraGenaiKey(credentialRoute);
   const form = body instanceof FormData;
-  const response2 = await fetch(astraGenaiBaseUrl(credentialRoute) + route, {
+  const response3 = await fetch(astraGenaiBaseUrl(credentialRoute) + route, {
     method: body === void 0 ? "GET" : "POST",
     redirect: "error",
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(30 * 6e4)]) : AbortSignal.timeout(30 * 6e4),
@@ -55600,16 +55832,16 @@ async function requestGenaiMedia(route, body, credentialRoute = route, signal) {
     headers: { Authorization: `Bearer ${key}`, ...body && !form ? { "Content-Type": "application/json" } : {} },
     ...body === void 0 ? {} : { body: form ? body : JSON.stringify(body) }
   });
-  if (!response2.ok) {
-    const retryAfter = response2.headers.get("retry-after");
+  if (!response3.ok) {
+    const retryAfter = response3.headers.get("retry-after");
     throw new GenaiRequestError(
-      `ASTRA GenAI HTTP ${response2.status}: ${(await response2.text()).replaceAll(key, "[redacted]").slice(0, 2e3)}`,
-      response2.status >= 400 && response2.status < 500 && ![408, 409, 425].includes(response2.status),
-      response2.status,
-      response2.status === 429 && retryAfter !== null && /^\d+$/.test(retryAfter) ? Number(retryAfter) : void 0
+      `ASTRA GenAI HTTP ${response3.status}: ${(await response3.text()).replaceAll(key, "[redacted]").slice(0, 2e3)}`,
+      response3.status >= 400 && response3.status < 500 && ![408, 409, 425].includes(response3.status),
+      response3.status,
+      response3.status === 429 && retryAfter !== null && /^\d+$/.test(retryAfter) ? Number(retryAfter) : void 0
     );
   }
-  return Buffer.from(await response2.arrayBuffer());
+  return Buffer.from(await response3.arrayBuffer());
 }
 var genaiCatalogKind = external_exports.enum(["image", "speech", "common", "video", "desktop_video", "loras", "contracts"]);
 var genaiJobsSchema = external_exports.object({
@@ -55628,7 +55860,7 @@ var local = {
   outputPath: external_exports.string().optional(),
   filename: bareFilenameSchema("video").refine((n) => n.endsWith(".mp4")).optional()
 };
-var common3 = external_exports.object({
+var common5 = external_exports.object({
   model: model2,
   prompt: external_exports.string().trim().min(1),
   resolution: resolution2,
@@ -55638,14 +55870,14 @@ var common3 = external_exports.object({
   cameraMotion: external_exports.enum(["none", "dolly_in", "dolly_out", "dolly_left", "dolly_right", "jib_up", "jib_down", "static", "focus_shift"]).optional(),
   ...local
 }).strict();
-var desktopTextSchema = common3.extend({ duration: duration2, aspectRatio: aspect.default("16:9"), loras: loras.optional() }).strict();
-var desktopImageSchema = common3.extend({
+var desktopTextSchema = common5.extend({ duration: duration2, aspectRatio: aspect.default("16:9"), loras: loras.optional() }).strict();
+var desktopImageSchema = common5.extend({
   duration: duration2,
   aspectRatio: external_exports.union([aspect, external_exports.literal("auto")]).default("auto"),
   imagePath: external_exports.string().min(1),
   lastFramePath: external_exports.string().min(1).optional()
 }).strict();
-var desktopAudioSchema = common3.extend({
+var desktopAudioSchema = common5.extend({
   resolution: resolution2.default("540p"),
   prompt: external_exports.string().trim().default(""),
   seed: external_exports.number().int().safe().nullish(),
@@ -55743,7 +55975,7 @@ var LOCAL_DESKTOP_ENGINE = "ltx-desktop-local";
 var modelId = external_exports.string().regex(/^ltx-[a-z0-9.-]+$/i);
 var aspect2 = external_exports.enum(["21:9", "16:9", "3:2", "4:3", "1:1", "4:5", "9:16"]);
 var res = external_exports.enum(["270p", "360p", "540p", "720p", "1080p", "1440p", "2160p"]);
-var common4 = external_exports.object({
+var common6 = external_exports.object({
   model: modelId,
   prompt: external_exports.string().trim().min(1),
   resolution: res,
@@ -55753,7 +55985,7 @@ var common4 = external_exports.object({
   filename: bareFilenameSchema("video").refine((s2) => s2.endsWith(".mp4")).optional()
 }).strict();
 var DESKTOP_SECONDS = [2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 18, 20];
-var picture = common4.extend({
+var picture = common6.extend({
   durationSeconds: external_exports.number().int().refine((n) => DESKTOP_SECONDS.includes(n)).default(2)
 });
 var localTextSchema = picture.extend({ aspectRatio: aspect2.default("16:9") });
@@ -55762,7 +55994,7 @@ var localImageSchema = picture.extend({
   imagePath: external_exports.string().min(1),
   lastFramePath: external_exports.string().min(1).optional()
 });
-var localAudioSchema = common4.extend({
+var localAudioSchema = common6.extend({
   aspectRatio: aspect2.default("16:9"),
   audioPath: external_exports.string().min(1),
   imagePath: external_exports.string().min(1).optional()
@@ -55813,7 +56045,7 @@ async function callDesktop(endpoint2, body) {
   const origin = localOrigin();
   const key = process.env.LTX_DESKTOP_API_KEY;
   if (!key) throw new Error("Set LTX_DESKTOP_API_KEY to the local Desktop backend credential.");
-  const response2 = await fetch(origin + endpoint2, {
+  const response3 = await fetch(origin + endpoint2, {
     method: body === void 0 ? "GET" : "POST",
     headers: {
       Authorization: "Bearer " + key,
@@ -55823,16 +56055,16 @@ async function callDesktop(endpoint2, body) {
     redirect: "error",
     signal: AbortSignal.timeout(6e4)
   });
-  if (!response2.ok) {
-    await response2.body?.cancel();
-    const status = response2.status;
+  if (!response3.ok) {
+    await response3.body?.cancel();
+    const status = response3.status;
     throw new VendorHttpError(
       "LTX Desktop " + endpoint2 + " returned HTTP " + status,
       status,
       status >= 400 && status < 500 && ![408, 409, 425, 429].includes(status)
     );
   }
-  return response2;
+  return response3;
 }
 async function localDesktopCatalog() {
   const specs = localSpecs.parse(await (await callDesktop("/api/generate/models-specs")).json());
@@ -55858,8 +56090,8 @@ function validateDesktopFiles(args) {
   if ("audioPath" in args) desktopAudioWindow(args, ltxApiAudioSeconds(args.audioPath));
 }
 var identifier = external_exports.string().regex(/^[a-zA-Z0-9_-]+$/);
-async function pollLocalDesktop(id4) {
-  const raw = await (await callDesktop("/api/generations/" + identifier.parse(id4))).json();
+async function pollLocalDesktop(id5) {
+  const raw = await (await callDesktop("/api/generations/" + identifier.parse(id5))).json();
   const job = external_exports.object({
     id: identifier,
     lane: external_exports.literal("local"),
@@ -55867,15 +56099,15 @@ async function pollLocalDesktop(id4) {
     error_code: external_exports.string().nullable().optional(),
     outputs: external_exports.array(external_exports.object({ id: identifier, media_kind: external_exports.string() }))
   }).parse(raw);
-  if (job.id !== id4) throw new Error("Desktop returned a different generation ID.");
+  if (job.id !== id5) throw new Error("Desktop returned a different generation ID.");
   if (["failed", "canceled", "cancelled"].includes(job.status))
     return { state: "failed", error: job.error_code || job.status };
   if (["queued", "running", "cancelling"].includes(job.status)) return { state: "running" };
   if (job.status !== "succeeded") throw new Error("Unrecognized Desktop generation status: " + job.status);
-  const asset = job.outputs.find((item) => item.media_kind === "video");
+  const asset = job.outputs.find((item2) => item2.media_kind === "video");
   if (!asset) throw new Error("Desktop returned no video asset.");
-  const response2 = await callDesktop("/api/assets/" + asset.id + "/bytes");
-  const bytes = Buffer.from(await response2.arrayBuffer());
+  const response3 = await callDesktop("/api/assets/" + asset.id + "/bytes");
+  const bytes = Buffer.from(await response3.arrayBuffer());
   if (bytes.toString("ascii", 4, 8) !== "ftyp") throw new Error("Desktop output is not an MP4.");
   return {
     state: "done",
@@ -55885,7 +56117,7 @@ async function pollLocalDesktop(id4) {
 }
 async function checkDesktopOffering(args, minimumSeconds) {
   const catalog = await localDesktopCatalog();
-  const model3 = catalog.models.find((item) => item.id === args.model);
+  const model3 = catalog.models.find((item2) => item2.id === args.model);
   const audio = typeof args.audioPath === "string";
   const operation = audio ? "a2v" : args.imagePath ? "i2v" : "t2v";
   if (catalog.unavailableReason || !model3?.capabilities?.[operation])
@@ -55994,7 +56226,7 @@ var omni2 = {
   configured: () => Boolean(config.geminiApiKey),
   modelConstraints: OMNI_CONSTRAINTS,
   seconds: omniSeconds,
-  poll: (args, id4) => pollOmni(id4, String(args.prompt))
+  poll: (args, id5) => pollOmni(id5, String(args.prompt))
 };
 var veo2 = {
   engine: "veo",
@@ -56003,14 +56235,14 @@ var veo2 = {
   configured: () => Boolean(config.googleCloudProject),
   modelConstraints: VEO_CONSTRAINTS,
   soundtrack: true,
-  poll: (args, id4) => pollVeo(String(args.model), id4)
+  poll: (args, id5) => pollVeo(String(args.model), id5)
 };
 var desktop = {
   engine: LOCAL_DESKTOP_ENGINE,
   deployment: "native-desktop-loopback",
   configured: localDesktopConfigured,
   modelConstraints: { discovery: "video_catalog with engine ltx-desktop-local", note: "Use a downloaded offering on this machine." },
-  poll: (_, id4) => pollLocalDesktop(id4)
+  poll: (_, id5) => pollLocalDesktop(id5)
 };
 var muse2 = {
   engine: "muse",
@@ -56018,7 +56250,7 @@ var muse2 = {
   configured: () => Boolean(config.metaModelApiKey),
   modelConstraints: MUSE_CONSTRAINTS,
   seconds: (args) => museSeconds(String(args.model ?? MUSE_DEFAULT_MODEL)),
-  poll: (args, id4, ctx) => pollMuse(id4, { acceptedAt: ctx?.acceptedAt, expectedModel: String(args.model ?? MUSE_DEFAULT_MODEL) }),
+  poll: (args, id5, ctx) => pollMuse(id5, { acceptedAt: ctx?.acceptedAt, expectedModel: String(args.model ?? MUSE_DEFAULT_MODEL) }),
   verify: (file2, args) => {
     const model3 = String(args.model ?? MUSE_DEFAULT_MODEL);
     const spec = museModelSpec(model3);
@@ -56044,7 +56276,7 @@ var wan2 = {
   modelConstraints: WAN_CONSTRAINTS,
   soundtrack: true,
   seconds: (args) => wanSeconds(String(args.model ?? WAN_DEFAULT_MODEL)),
-  poll: (args, id4, ctx) => pollWan(String(args.model ?? WAN_DEFAULT_MODEL), id4, { acceptedAt: ctx?.acceptedAt, appId: ctx?.appId }),
+  poll: (args, id5, ctx) => pollWan(String(args.model ?? WAN_DEFAULT_MODEL), id5, { acceptedAt: ctx?.acceptedAt, appId: ctx?.appId }),
   verify: (file2, args) => {
     const model3 = String(args.model ?? WAN_DEFAULT_MODEL);
     const spec = wanModelSpec(model3);
@@ -56066,7 +56298,7 @@ var kling2 = {
   configured: () => Boolean(config.falApiKey),
   modelConstraints: KLING_CONSTRAINTS,
   seconds: (args) => klingSeconds(String(args.model ?? KLING_DEFAULT_MODEL)),
-  poll: (args, id4, ctx) => pollKling(String(args.model ?? KLING_DEFAULT_MODEL), id4, { acceptedAt: ctx?.acceptedAt, appId: ctx?.appId }),
+  poll: (args, id5, ctx) => pollKling(String(args.model ?? KLING_DEFAULT_MODEL), id5, { acceptedAt: ctx?.acceptedAt, appId: ctx?.appId }),
   verify: async (file2, args) => {
     const model3 = String(args.model ?? KLING_DEFAULT_MODEL);
     const spec = klingModelSpec(model3);
@@ -56091,7 +56323,7 @@ var HOSTED_VIDEO_ROUTES = {
     deployment: "genai-gateway-higgsfield-mcp",
     operation: "reference",
     voice: "reference",
-    pinnedVoices: Object.fromEntries(Object.entries(HIGGSFIELD_MODELS).map(([id4, spec]) => [id4, spec.audioLimit])),
+    pinnedVoices: Object.fromEntries(Object.entries(HIGGSFIELD_MODELS).map(([id5, spec]) => [id5, spec.audioLimit])),
     modelConstraints: HIGGSFIELD_MODELS,
     schema: higgsfieldOptions,
     seconds: () => Array.from({ length: 27 }, (_, i2) => i2 + 4),
@@ -56145,7 +56377,7 @@ var HOSTED_VIDEO_ROUTES = {
     title: "Generate an LTX API video from a start frame",
     description: "Generate from a first and optional last frame using LTX_API_KEY. Use audio-to-video for supplied speech.",
     seconds: (a) => ltxApiSeconds(String(a.model ?? "ltx-2-5-pro"), String(a.resolution ?? "1920x1080"), Number(a.fps ?? 24)),
-    poll: (_, id4) => pollLtxApi("image-to-video", id4)
+    poll: (_, id5) => pollLtxApi("image-to-video", id5)
   },
   ltx_api_audio2video: {
     ...ltx,
@@ -56154,7 +56386,7 @@ var HOSTED_VIDEO_ROUTES = {
     voice: "supplied",
     title: "Generate an LTX API video from a voice track",
     description: "The supplied audio controls the clip length and speech. Supply a prompt or a first image, or both. Requires LTX_API_KEY.",
-    poll: (_, id4) => pollLtxApi("audio-to-video", id4)
+    poll: (_, id5) => pollLtxApi("audio-to-video", id5)
   },
   gemini_omni_text2video: {
     ...omni2,
@@ -56358,57 +56590,6 @@ import { createRequire as createRequire15 } from "node:module";
 // src/mlx-serve-client.ts
 import { existsSync as existsSync4, mkdtempSync as mkdtempSync3, readFileSync as readFileSync11, rmSync as rmSync4, writeFileSync as writeFileSync3 } from "node:fs";
 var import_undici3 = __toESM(require_undici(), 1);
-
-// src/image-models.ts
-var GPT_IMAGE_MODELS = [
-  "gpt-image-2",
-  "gpt-image-1.5",
-  "gpt-image-1",
-  "gpt-image-1-mini",
-  "gpt-image-2-2026-04-21",
-  "gpt-image-1.5-2025-12-16"
-];
-function gptImageFamily(model3) {
-  if (model3 === "gpt-image-2-2026-04-21") return "gpt-image-2";
-  if (model3 === "gpt-image-1.5-2025-12-16") return "gpt-image-1.5";
-  return model3;
-}
-var GPT_IMAGE_CONTRACTS = {
-  "gpt-image-2": { shutdown: null, flexibleSize: true, transparency: "preview", fidelity: [], rates: { text: 5, image: 8, output: 30 } },
-  "gpt-image-1.5": { shutdown: "2026-12-01", flexibleSize: false, transparency: "supported", fidelity: ["low", "high"], rates: { text: 5, image: 8, output: 32 } },
-  "gpt-image-1": { shutdown: "2026-10-23", flexibleSize: false, transparency: "supported", fidelity: ["low", "high"], rates: { text: 5, image: 10, output: 40 } },
-  "gpt-image-1-mini": { shutdown: "2026-12-01", flexibleSize: false, transparency: "supported", fidelity: ["low"], rates: { text: 2, image: 2.5, output: 8 } }
-};
-function gptImageContract(model3) {
-  return GPT_IMAGE_CONTRACTS[gptImageFamily(model3)];
-}
-function mlxImageFamily(model3 = "") {
-  if (/^(?:[^/]+\/)?MiniMax-H3-Image(?:-MLX-Serve-(?:4|8)bit)?$/i.test(model3)) return "h3-image";
-  if (/qwen.*image.*2[.-]1/i.test(model3)) return "qwen-2.1";
-  if (/mage[-_]?flow/i.test(model3)) return /edit/i.test(model3) ? "mage-edit" : "mage";
-  if (/krea[-_]?2/i.test(model3)) return "krea";
-  if (/flux[.-]?2[-_]?klein/i.test(model3)) return "flux-klein";
-  return "unknown";
-}
-function validateMlxImageOperation(model3, operation, args) {
-  const family = mlxImageFamily(model3);
-  if (operation === "edit" && !["flux-klein", "mage-edit", "qwen-2.1", "h3-image"].includes(family))
-    throw new Error("image_operation_unsupported: select an identified editing pack");
-  if (operation === "variation" && !["flux-klein", "krea"].includes(family))
-    throw new Error("image_operation_unsupported: this pack has no verified strength-based variation");
-  if (args.transparent === true && family !== "qwen-2.1")
-    throw new Error("image_transparency_unsupported: transparent requires Qwen-Image-2.1");
-  const refs = Array.isArray(args.refImagePaths) ? args.refImagePaths.length : 0;
-  if (refs > (family === "qwen-2.1" || family === "h3-image" ? 9 : 3)) throw new Error("image_reference_limit");
-  if (family === "h3-image") {
-    if (args.steps !== void 0 || args.transparent !== void 0 || args.strength !== void 0)
-      throw new Error("image_operation_unsupported: H3 Image uses its six-step schedule; omit steps, transparent and strength");
-    if (operation === "edit" && (args.width !== void 0 || args.height !== void 0))
-      throw new Error("image_edit_size: H3 Image takes the source dimensions; omit width and height");
-  }
-  if (family === "qwen-2.1" && /turbo/i.test(model3 || "") && args.steps !== void 0 && args.steps !== 8)
-    throw new Error("image_schedule_fixed: Qwen Turbo uses its saved 8-step schedule");
-}
 
 // src/http.ts
 var import_undici2 = __toESM(require_undici(), 1);
@@ -56654,7 +56835,7 @@ var LOCAL_VIDEO_MODELS = {
     schema: mlxVideoGenerateSchema,
     defaultFrames: DEFAULT_MLX_VIDEO_FRAMES,
     frames: { min: MIN_MLX_VIDEO_FRAMES, max: MAX_MLX_VIDEO_FRAMES, step: MLX_VIDEO_FRAME_STEP, frameRate: MLX_VIDEO_FPS },
-    acceptsModel: (id4) => /ltx/i.test(id4),
+    acceptsModel: (id5) => /ltx/i.test(id5),
     prepare: (raw) => buildLtxVideoBody(mlxVideoGenerateSchema.parse(raw))
   },
   fasth3_omni_reference: {
@@ -56942,10 +57123,10 @@ import { createRequire as createRequire14 } from "node:module";
 import { execFile as execFile2 } from "node:child_process";
 import { promisify as promisify3 } from "node:util";
 import { fileURLToPath } from "node:url";
-async function refreshUpscaledReview(source, verification = []) {
+async function refreshUpscaledReview(source2, verification = []) {
   const helper2 = fileURLToPath(new URL("../../skills/storyboard/references/scene-delivery.js", import.meta.url));
   try {
-    const { stdout } = await promisify3(execFile2)(process.execPath, [helper2, source, ...verification]);
+    const { stdout } = await promisify3(execFile2)(process.execPath, [helper2, source2, ...verification]);
     return { boards: JSON.parse(stdout) };
   } catch (error) {
     return { warning: "The upscale is saved. Storyboard delivery refresh failed: " + (error instanceof Error ? error.message : String(error)) };
@@ -57842,11 +58023,11 @@ function authHeaders() {
 function jobsUrl(suffix = "") {
   return `${astraVideoBaseUrl()}/v1/jobs${suffix}`;
 }
-async function withBackoff(what, call, baseDelayMs = 2e3) {
+async function withBackoff(what, call2, baseDelayMs = 2e3) {
   let delay = baseDelayMs;
   let last;
   for (let attempt = 0; attempt < 4; attempt += 1) {
-    const result = await call();
+    const result = await call2();
     if (result.ok || result.status !== 429 && result.status !== 503) return result;
     last = result;
     await sleep3(delay);
@@ -57887,13 +58068,13 @@ async function uploadFile(filePath) {
   const headers2 = authHeaders();
   const result = await withBackoff("upload", async () => {
     try {
-      const response2 = await fetch(`${astraVideoBaseUrl()}/v1/uploads`, {
+      const response3 = await fetch(`${astraVideoBaseUrl()}/v1/uploads`, {
         method: "POST",
         headers: { ...headers2, "Content-Type": contentType },
         body: contents,
         signal: AbortSignal.timeout(TRANSFER_TIMEOUT_MS)
       });
-      return { ok: response2.ok, status: response2.status, body: await response2.text() };
+      return { ok: response3.ok, status: response3.status, body: await response3.text() };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       return { ok: false, status: 502, body: `Upload unreachable: ${message}` };
@@ -57957,14 +58138,14 @@ async function awaitResult(jobId, signal) {
     if (job.status === "succeeded") {
       const download = await withBackoff("result download", async () => {
         try {
-          const response2 = await fetch(jobsUrl(`/${jobId}/result`), {
+          const response3 = await fetch(jobsUrl(`/${jobId}/result`), {
             headers: authHeaders(),
             signal: AbortSignal.timeout(TRANSFER_TIMEOUT_MS)
           });
           return {
-            ok: response2.ok,
-            status: response2.status,
-            bytes: Buffer.from(await response2.arrayBuffer())
+            ok: response3.ok,
+            status: response3.status,
+            bytes: Buffer.from(await response3.arrayBuffer())
           };
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
@@ -58020,11 +58201,11 @@ async function runJob(mode, prompt, body, outputPath, filename, signal, conditio
     throw error;
   });
   atomicVideoFile(videoPath, bytes);
-  const response2 = { videoPath, jobId, mode, prompt, bytes: bytes.length, elapsedSeconds, ...request ? { request } : {} };
-  writeReceipt({ ...submitted, ...response2, sha256: createHash8("sha256").update(bytes).digest("hex"), status: "completed", completedAt: (/* @__PURE__ */ new Date()).toISOString() });
-  return response2;
+  const response3 = { videoPath, jobId, mode, prompt, bytes: bytes.length, elapsedSeconds, ...request ? { request } : {} };
+  writeReceipt({ ...submitted, ...response3, sha256: createHash8("sha256").update(bytes).digest("hex"), status: "completed", completedAt: (/* @__PURE__ */ new Date()).toISOString() });
+  return response3;
 }
-async function generateFromImage(args, signal) {
+async function generateFromImage2(args, signal) {
   signal?.throwIfAborted();
   const first = await uploadFile(args.firstFramePath);
   const images = [{ uploadId: first.uploadId, frameIdx: 0, strength: args.strength ?? 1 }];
@@ -58401,7 +58582,7 @@ var receiptSchema4 = external_exports.object({
 var STATUS = { queued: "pending", running: "processing", succeeded: "completed", failed: "failed", cancelled: "cancelled" };
 var genaiVideoStatusSchema = external_exports.object({ receiptPath: external_exports.string().min(1), download: external_exports.boolean().default(false) }).strict();
 var SUBMIT_TIMEOUT_MS2 = 15 * 6e4;
-var accepted = (response2) => external_exports.object({ id: external_exports.string().min(1) }).passthrough().parse(response2).id;
+var accepted = (response3) => external_exports.object({ id: external_exports.string().min(1) }).passthrough().parse(response3).id;
 async function withSceneSubmission(file2, submit) {
   const release = await (0, import_proper_lockfile3.lock)(canonicalPath(file2), { realpath: false, stale: 24e4, update: 1e4, retries: 0 });
   try {
@@ -58527,9 +58708,9 @@ async function getGenaiVideoStatus(input, planned, binding) {
     const final = fs7.readFileSync(delivered), sha256 = createHash9("sha256").update(final).digest("hex");
     const nativePath = delivered !== temp ? receipt.videoPath + ".native.mp4" : void 0;
     const nativeSha256 = receipt.native ? createHash9("sha256").update(bytes).digest("hex") : void 0;
-    for (const [source, target, digest2] of [[delivered, receipt.videoPath, sha256], ...nativePath ? [[temp, nativePath, nativeSha256]] : []]) {
+    for (const [source2, target, digest2] of [[delivered, receipt.videoPath, sha256], ...nativePath ? [[temp, nativePath, nativeSha256]] : []]) {
       try {
-        fs7.linkSync(source, target);
+        fs7.linkSync(source2, target);
       } catch (error) {
         if (error.code !== "EEXIST") throw error;
         if (createHash9("sha256").update(fs7.readFileSync(target)).digest("hex") !== digest2)
@@ -58673,7 +58854,7 @@ var MINIMAX_MODELS = {
 };
 var MINIMAX_MAX_SECONDS = 15;
 var MINIMAX_RATIOS = ["adaptive", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16"];
-var common5 = {
+var common7 = {
   prompt: external_exports.string().min(1).max(7e3).describe("English scene, action and sound; quoted dialogue in the video's language."),
   model: external_exports.enum(Object.keys(MINIMAX_MODELS)).default("MiniMax-H3").describe("MiniMax H3 model id, e.g. MiniMax-H3."),
   resolution: external_exports.enum(["480P", "768P", "2K"]).default("768P").describe("Output resolution; 2K only on MiniMax-H3."),
@@ -58688,12 +58869,12 @@ function checkModel(v, ctx) {
   if (v.durationSeconds < spec.minSeconds) ctx.addIssue({ code: "custom", path: ["durationSeconds"], message: `${v.model} needs at least ${spec.minSeconds} seconds` });
 }
 var minimaxImg2VideoSchema = external_exports.object({
-  ...common5,
+  ...common7,
   sourceImagePath: external_exports.string().min(1).describe("First frame image (PNG/JPEG/WEBP)."),
   lastImagePath: external_exports.string().min(1).optional().describe("Optional last frame image.")
 }).strict().superRefine(checkModel);
 var minimaxReferenceSchema = external_exports.object({
-  ...common5,
+  ...common7,
   ratio: external_exports.enum(MINIMAX_RATIOS).default("adaptive").describe("Output ratio; MiniMax-H3-Lite needs a concrete ratio."),
   referenceImagePaths: external_exports.array(external_exports.string().min(1)).min(1).max(9).describe('Reference pictures, numbered "reference image N" in the prompt.'),
   referenceAudioPaths: external_exports.array(external_exports.string().min(1)).max(3).default([]).describe('Voice samples (WAV/MP3, 2\u201315 s each, 15 s total), "reference audio N" in the prompt.')
@@ -58706,7 +58887,7 @@ var minimaxReferenceSchema = external_exports.object({
 var HEYGEN_MODEL = "heygen-video-1";
 var HEYGEN_SECONDS = { min: 5, max: 15 };
 var HEYGEN_RATIOS = ["adaptive", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16"];
-var common6 = {
+var common8 = {
   prompt: external_exports.string().min(1).max(16e3).describe("English scene, action and sound; quoted dialogue in the video's language. References are <Picture N> and <Audio N>."),
   model: external_exports.literal(HEYGEN_MODEL).default(HEYGEN_MODEL).describe("HeyGen model id."),
   // 1080p and 2k have no published standard price after the launch promotion, so they stay out.
@@ -58717,12 +58898,12 @@ var common6 = {
   filename: bareFilenameSchema("video").optional().describe("MP4 filename.")
 };
 var heygenImg2VideoSchema = external_exports.object({
-  ...common6,
+  ...common8,
   sourceImagePath: external_exports.string().min(1).describe("First frame image; the clip opens on it exactly."),
   lastImagePath: external_exports.string().min(1).optional().describe("Optional end image the clip moves toward.")
 }).strict();
 var heygenReferenceSchema = external_exports.object({
-  ...common6,
+  ...common8,
   ratio: external_exports.enum(HEYGEN_RATIOS).default("adaptive").describe("Output ratio; adaptive follows the first picture."),
   referenceImagePaths: external_exports.array(external_exports.string().min(1)).min(1).max(9).describe("Reference pictures, <Picture N> in the prompt."),
   referenceAudioPaths: external_exports.array(external_exports.string().min(1)).max(3).default([]).describe("Voice samples, <Audio N> in the prompt.")
@@ -58882,17 +59063,17 @@ var VIDEO_ADAPTERS = Object.freeze({
     bindCharacterSources(args, cast) {
       const originals = /* @__PURE__ */ new Map();
       for (const person of cast) {
-        const id4 = person.face?.taskId;
-        if (!id4) continue;
-        if (originals.has(id4) && originals.get(id4) !== person.character)
+        const id5 = person.face?.taskId;
+        if (!id5) continue;
+        if (originals.has(id5) && originals.get(id5) !== person.character)
           throw new Error("character_face_source_ambiguous: each facial reference needs one identifiable character");
-        originals.set(id4, person.character);
+        originals.set(id5, person.character);
       }
       const taskIds = [...originals.keys()];
       if (args.realFaceInput === false && taskIds.length || taskIds.length && args.referenceVideoTaskIds !== void 0 && JSON.stringify(args.referenceVideoTaskIds) !== JSON.stringify(taskIds))
         throw new Error("character_inputs_mismatch: use the face sources declared on the storyboard");
       const videos = [args.referenceVideoPaths, args.referenceVideoUrls];
-      const offset = videos.reduce((count, files) => count + (Array.isArray(files) ? files.length : 0), 0);
+      const offset = videos.reduce((count2, files) => count2 + (Array.isArray(files) ? files.length : 0), 0);
       const label2 = (index) => formatReferenceLabel(scenePromptProfile("seedance_reference", args.model).referenceLabels, "video", index);
       const notes = [...originals.values()].map((character, index) => `Use ${label2(offset + index + 1)} only for ${character} facial identity, hair and headwear. Follow the new shot framing, action and dialogue.`);
       return {
@@ -59108,7 +59289,7 @@ function speechVideoCapabilities(provider, model3, operation, subjectReferences 
   const localReference = provider === "mlx" && LOCAL_VIDEO_MODELS.fasth3_omni_reference.acceptsModel(model3);
   if (operation === "reference" && (localReference || ["minimax", "heygen", "higgsfield"].includes(provider))) return { provider, model: model3, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, evidence: "Native speech from the prompt dialogue with an optional voice sample; voice identity is imitation, not preserved audio" };
   if (provider === "astra-genai" && (operation === "reference" || operation === "image" && model3 === "ltx-2.5-22b-distilled" && subjectReferences)) return { provider, model: model3, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, evidence: "MSR speaks the prompt dialogue with lip movement into its own soundtrack; it takes no line audio" };
-  if (operation === "audio" && (provider === "astra" || provider === "astra-genai-desktop" || provider === "ltx-api" || provider === "ltx-desktop-local" || provider === "astra-genai" && GENAI_VIDEO_MODELS.some((id4) => id4 === model3)))
+  if (operation === "audio" && (provider === "astra" || provider === "astra-genai-desktop" || provider === "ltx-api" || provider === "ltx-desktop-local" || provider === "astra-genai" && GENAI_VIDEO_MODELS.some((id5) => id5 === model3)))
     return { provider, model: model3, audioConditioning: true, lipSync: false, postLipSync: false, evidence: "The supplied track conditions video generation. Mouth movement and phoneme alignment require output review." };
   if (provider === "seedance" && operation === "reference")
     return { provider, model: model3, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, evidence: "Seedance speaks the authored dialogue with an optional voice reference. The sample guides timbre and does not fix phoneme timing." };
@@ -59886,7 +60067,7 @@ var nativeImageEditSchema = nativeImageSchema.extend({
   strength: external_exports.number().finite().gt(0).max(1).optional(),
   refResolution: external_exports.number().int().min(256).max(1024).optional()
 }).strict();
-var imageResponse = external_exports.object({ data: external_exports.array(external_exports.object({ b64_json: external_exports.string().min(1) })).length(1) }).passthrough();
+var imageResponse2 = external_exports.object({ data: external_exports.array(external_exports.object({ b64_json: external_exports.string().min(1) })).length(1) }).passthrough();
 var nativeReceiptSchema = external_exports.object({
   baseUrl: external_exports.string(),
   imagePath: external_exports.string(),
@@ -59935,7 +60116,7 @@ var IDEOGRAM_COMPOSE_STEPS = 12;
 var IDEOGRAM_MAX_INPUTS = 10;
 var side = external_exports.number().int().min(256).max(2048).refine((v) => v % 16 === 0, "width/height must be a multiple of 16 (9:16 is 1088x1920)");
 var steps = external_exports.number().int().min(1).max(50);
-var common7 = {
+var common9 = {
   prompt: external_exports.string().min(1).max(32e3),
   seed: external_exports.number().int().min(0).max(2 ** 31 - 1).optional(),
   model: external_exports.literal(IDEOGRAM_MODEL).optional(),
@@ -59943,13 +60124,13 @@ var common7 = {
   filename: bareFilenameSchema("image").optional()
 };
 var ideogramGenerateSchema = external_exports.object({
-  ...common7,
+  ...common9,
   width: side.default(1024),
   height: side.default(1024),
   steps: steps.default(IDEOGRAM_TEXT_STEPS)
 });
 var ideogramEditSchema = external_exports.object({
-  ...common7,
+  ...common9,
   imagePath: external_exports.string().min(1),
   refImagePaths: external_exports.array(external_exports.string().min(1)).max(IDEOGRAM_MAX_INPUTS - 1).optional(),
   width: side.optional(),
@@ -59961,119 +60142,6 @@ var ideogramEditSchema = external_exports.object({
   return { ...args, steps: args.steps ?? (local3 ? IDEOGRAM_EDIT_STEPS : IDEOGRAM_COMPOSE_STEPS), snapback: args.snapback ?? local3 };
 });
 var CONFIG = join6(homedir2(), ".config/social-flow/ideogram46.json");
-
-// src/image-client.ts
-var VALID_GPT_IMAGE_MODELS = GPT_IMAGE_MODELS;
-var DEFAULT_MODEL = "gpt-image-2";
-var GPT_IMAGE_SIZE_PRESETS = [
-  "auto",
-  "1024x1024",
-  "1536x1024",
-  // landscape
-  "1024x1536"
-  // portrait
-];
-var WH_SIZE_RE = /^(\d+)x(\d+)$/;
-var GPT_IMAGE_MAX_EDGE = 3840;
-var GPT_IMAGE_MIN_TOTAL_PIXELS = 655360;
-var GPT_IMAGE_MAX_TOTAL_PIXELS = 8294400;
-var GPT_IMAGE_MAX_ASPECT = 3;
-var GptImageSizeSchema = external_exports.string().refine(
-  (s2) => GPT_IMAGE_SIZE_PRESETS.includes(s2) || WH_SIZE_RE.test(s2),
-  {
-    message: 'size must be one of auto/1024x1024/1536x1024/1024x1536, or a custom "WIDTHxHEIGHT" string (e.g. "1536x864").'
-  }
-);
-var VALID_GPT_IMAGE_QUALITIES = ["low", "medium", "high", "auto"];
-var VALID_GPT_IMAGE_BACKGROUNDS = ["opaque", "transparent", "auto"];
-var VALID_GPT_IMAGE_FORMATS = ["png", "jpeg", "webp"];
-var VALID_GPT_IMAGE_INPUT_FIDELITY = ["high", "low"];
-var VALID_GPT_IMAGE_INPUT_MIME = ["image/png", "image/jpeg", "image/webp"];
-function validateSizeAgainstModel(model3, size, ctx) {
-  if (GPT_IMAGE_SIZE_PRESETS.includes(size)) return;
-  const match = WH_SIZE_RE.exec(size);
-  if (!match) return;
-  if (!gptImageContract(model3)?.flexibleSize) {
-    ctx.addIssue({
-      code: external_exports.ZodIssueCode.custom,
-      path: ["size"],
-      message: `Custom resolutions ("${size}") are only supported on gpt-image-2. On other models use ${GPT_IMAGE_SIZE_PRESETS.join(" / ")} only.`
-    });
-    return;
-  }
-  const width = Number(match[1]);
-  const height = Number(match[2]);
-  const violations = [];
-  if (width % 16 !== 0 || height % 16 !== 0) {
-    violations.push("width and height must be multiples of 16");
-  }
-  if (Math.max(width, height) > GPT_IMAGE_MAX_EDGE) {
-    violations.push(`the longest edge must be at most ${GPT_IMAGE_MAX_EDGE}px`);
-  }
-  const shortEdge = Math.min(width, height);
-  if (shortEdge === 0 || Math.max(width, height) / shortEdge > GPT_IMAGE_MAX_ASPECT) {
-    violations.push("the aspect ratio must be within 1:3 ~ 3:1");
-  }
-  const totalPixels = width * height;
-  if (totalPixels < GPT_IMAGE_MIN_TOTAL_PIXELS || totalPixels > GPT_IMAGE_MAX_TOTAL_PIXELS) {
-    violations.push(
-      `the total pixel count must be within ${GPT_IMAGE_MIN_TOTAL_PIXELS.toLocaleString()}~${GPT_IMAGE_MAX_TOTAL_PIXELS.toLocaleString()}`
-    );
-  }
-  if (violations.length > 0) {
-    ctx.addIssue({
-      code: external_exports.ZodIssueCode.custom,
-      path: ["size"],
-      message: `Custom resolution "${size}" violates constraints: ${violations.join(", ")}`
-    });
-  }
-}
-function validateBackground(background, outputFormat, ctx) {
-  if (background !== "transparent") return;
-  if (outputFormat === "jpeg") {
-    ctx.addIssue({
-      code: external_exports.ZodIssueCode.custom,
-      path: ["outputFormat"],
-      message: "Transparent backgrounds are only possible with png or webp output (not jpeg)."
-    });
-  }
-}
-var text2ImageSchema = external_exports.object({
-  prompt: external_exports.string().min(1, "Prompt is required").max(32e3, "Prompt exceeds the 32,000-character limit for GPT Image models"),
-  model: external_exports.enum(VALID_GPT_IMAGE_MODELS).optional().default(DEFAULT_MODEL),
-  size: GptImageSizeSchema.optional().default("auto"),
-  quality: external_exports.enum(VALID_GPT_IMAGE_QUALITIES).optional().default("auto"),
-  background: external_exports.enum(VALID_GPT_IMAGE_BACKGROUNDS).optional().default("opaque"),
-  outputFormat: external_exports.enum(VALID_GPT_IMAGE_FORMATS).optional().default("png"),
-  savePath: external_exports.string().optional()
-}).superRefine((data, ctx) => {
-  validateSizeAgainstModel(data.model, data.size, ctx);
-  validateBackground(data.background, data.outputFormat, ctx);
-});
-var img2ImgSchema = external_exports.object({
-  prompt: external_exports.string().min(1, "Prompt is required").max(32e3, "Prompt exceeds the 32,000-character limit for GPT Image models"),
-  sourceImagesBase64: external_exports.array(external_exports.string().min(1)).min(1, "At least one source image is required").max(16, "At most 16 source images are supported"),
-  sourceMimeType: external_exports.enum(VALID_GPT_IMAGE_INPUT_MIME).optional().default("image/png"),
-  maskBase64: external_exports.string().optional(),
-  model: external_exports.enum(VALID_GPT_IMAGE_MODELS).optional().default(DEFAULT_MODEL),
-  size: GptImageSizeSchema.optional().default("auto"),
-  quality: external_exports.enum(VALID_GPT_IMAGE_QUALITIES).optional().default("auto"),
-  background: external_exports.enum(VALID_GPT_IMAGE_BACKGROUNDS).optional().default("opaque"),
-  outputFormat: external_exports.enum(VALID_GPT_IMAGE_FORMATS).optional().default("png"),
-  inputFidelity: external_exports.enum(VALID_GPT_IMAGE_INPUT_FIDELITY).optional(),
-  savePath: external_exports.string().optional()
-}).superRefine((data, ctx) => {
-  validateSizeAgainstModel(data.model, data.size, ctx);
-  validateBackground(data.background, data.outputFormat, ctx);
-  const allowed = gptImageContract(data.model)?.fidelity ?? [];
-  if (data.inputFidelity && !allowed.includes(data.inputFidelity)) {
-    ctx.addIssue({
-      code: external_exports.ZodIssueCode.custom,
-      path: ["inputFidelity"],
-      message: allowed.length ? `${data.model} accepts inputFidelity ${allowed.join("/")} only.` : `${data.model} does not accept inputFidelity (fixed high fidelity). Omit the parameter.`
-    });
-  }
-});
 
 // src/zimage-client.ts
 var DEFAULT_ZIMAGE_STEPS = 9;
@@ -60121,7 +60189,23 @@ var imageJobSchema = external_exports.object({
   requestId: external_exports.string(),
   assetId: external_exports.string(),
   tool: external_exports.string(),
-  status: external_exports.enum(["submitting", "submission_unknown", "completed", "failed"]),
+  status: external_exports.enum(["submitting", "submission_unknown", "pending", "completed", "failed"]),
+  openai: external_exports.object({
+    scope: external_exports.string(),
+    paths: external_exports.array(external_exports.string()),
+    responseId: external_exports.string().optional(),
+    itemId: external_exports.string().optional(),
+    firstSavedAt: external_exports.number().optional(),
+    privateDigest: external_exports.string().optional(),
+    batchKey: external_exports.string().optional(),
+    outputs: external_exports.array(external_exports.object({ path: external_exports.string(), sha256: external_exports.string(), index: external_exports.number().int() }).passthrough()).optional(),
+    preview: external_exports.object({ index: external_exports.number(), sha256: external_exports.string() }).optional(),
+    deleted: external_exports.boolean().optional(),
+    reportedModel: external_exports.string().optional(),
+    stageDigest: external_exports.string().optional(),
+    continuationUnavailable: external_exports.boolean().optional(),
+    selected: external_exports.number().int().optional()
+  }).strict().optional(),
   apiApproval: apiApprovalSchema.optional(),
   ownerPid: external_exports.number().int().positive().optional(),
   ownerHost: external_exports.string().optional(),
@@ -60134,7 +60218,52 @@ var imageJobSchema = external_exports.object({
   evidence: external_exports.string().optional(),
   updatedAt: external_exports.string()
 }).strict();
-var stateSchema2 = external_exports.object({ version: external_exports.literal(1), openingSpendUsd: money, jobs: external_exports.record(imageJobSchema) }).strict();
+var stateSchema2 = external_exports.object({ version: external_exports.union([external_exports.literal(1), external_exports.literal(2)]), openingSpendUsd: money, jobs: external_exports.record(imageJobSchema) }).strict();
+
+// src/openai-media.ts
+var staticSvg = String.raw`
+import sys, re, json, xml.etree.ElementTree as ET
+s=sys.stdin.buffer.read().decode('utf-8-sig').strip()
+s=re.sub(r'^<\?xml\s+[^?]*\?>','',s)
+if '<!' in s or '<?' in s or '\x00' in s: raise ValueError()
+root=ET.fromstring(s)
+ns='{http://www.w3.org/2000/svg}'
+if root.tag != ns+'svg': raise ValueError()
+tags='svg g path rect circle ellipse line polyline polygon defs title desc text tspan clipPath mask linearGradient radialGradient stop pattern marker symbol use'.split()
+for e in root.iter():
+    if not e.tag.startswith(ns) or e.tag[len(ns):] not in tags: raise ValueError()
+    for k,v in e.attrib.items():
+        key=k.split('}')[-1].lower()
+        if key.startswith('on') or key in ['style','src','base'] or re.search(r'[\\@]|/\*|javascript:|data:|https?:|//',v,re.I): raise ValueError()
+        if key=='href' and not re.fullmatch('#[a-zA-Z0-9_.-]+',v): raise ValueError()
+        if 'url' in v.lower() and not re.fullmatch(r'url\(#[a-zA-Z0-9_.-]+\)',v): raise ValueError()
+b=root.get('viewBox','').replace(',',' ').split()
+def side(key,i):
+    raw=root.get(key)
+    n=float(raw.removesuffix('px')) if raw else float(b[i])
+    if not 0<n<=16384 or n!=int(n): raise ValueError()
+    return int(n)
+print(json.dumps([side('width',2),side('height',3)]))
+`;
+
+// src/openai-input.ts
+var policySchema2 = external_exports.object({
+  project: external_exports.string().min(1),
+  zdr: external_exports.boolean().optional(),
+  storage: external_exports.boolean().optional(),
+  files: external_exports.boolean().optional(),
+  batch: external_exports.boolean().optional(),
+  background: external_exports.boolean().optional(),
+  responses: external_exports.array(external_exports.string()).optional(),
+  svg: external_exports.boolean().optional(),
+  svgAuthors: external_exports.record(external_exports.array(external_exports.string())).optional(),
+  gif: external_exports.boolean().optional(),
+  maxOutputs: external_exports.number().int().min(1).max(10).optional(),
+  maxBatchItems: external_exports.number().int().min(1).max(16).optional(),
+  reservePerOutputUsd: external_exports.number().finite().positive().optional(),
+  secondaryReserveUsd: external_exports.number().finite().positive().optional(),
+  maxOutputTokens: external_exports.number().int().positive().optional()
+}).strict();
 
 // src/image-routing.ts
 import { createRequire as createRequire27 } from "node:module";
@@ -60160,6 +60289,7 @@ var imageExecuteSchema = external_exports.object({
   apiApproval: apiApprovalSchema.optional()
 }).strict();
 var authorizationSchema = external_exports.object({
+  openai: policySchema2.optional(),
   reference: external_exports.string().min(1),
   maxUsd: external_exports.number().finite().nonnegative(),
   maxConcurrent: external_exports.number().int().min(1).max(16).default(1),
@@ -60882,11 +61012,11 @@ function scenesPath(target) {
   if (basename11(abs) === "scenes.js") return abs;
   return join7(abs, "scenes.js");
 }
-function readBoard(target, source) {
+function readBoard(target, source2) {
   const file2 = scenesPath(target);
   if (!existsSync7(file2)) throw new Error(`no scenes.js at ${file2}`);
   if (!statSync12(file2).isFile()) throw new Error(`${file2} is not a file`);
-  const src = source ?? readFileSync14(file2, "utf8");
+  const src = source2 ?? readFileSync14(file2, "utf8");
   const header = [];
   for (const line of src.split("\n")) {
     if (/^\s*\/\//.test(line)) header.push(line.trim());
@@ -61182,7 +61312,10 @@ var shotIconsSchema = external_exports.object({
 var shotImageSchema = external_exports.object({
   path: outlinePath,
   id: shotIdSchema,
-  action: external_exports.enum(["generate", "complete"]).default("generate").describe("generate plans/runs a new image; complete adopts a saved host output without generating"),
+  openai: openaiFrameOptions.optional(),
+  planId: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
+  index: external_exports.number().int().min(0).max(9).optional(),
+  action: external_exports.enum(["generate", "complete", "plan", "select"]).default("generate").describe("generate plans/runs a new image; complete adopts a saved host output without generating"),
   requestId: nonEmpty2.optional().describe("The host handoff requestId to complete"),
   frame: external_exports.enum(["start", "end"]).default("start").describe("start: the first image; end: the last image of a first_last shot"),
   momentId: nonEmpty2.optional().describe("Select the required picture of one moment on a continuous shot."),
@@ -61515,9 +61648,9 @@ function manageSpeech(args, options = {}) {
   const doc = object3(win.SB_DOC);
   const rawCharacters = doc.characters;
   const voiceWarnings = [];
-  const characters = (Array.isArray(rawCharacters) ? rawCharacters : Object.entries(object3(rawCharacters)).map(([id4, c]) => ({ ...object3(c), id: id4 }))).map((c) => bound ? object3(c) : resolveCharacterVoice(object3(c), { episode: dirname7(dirname7(file2)), board: win, shot: {} }, voiceWarnings));
-  const character = (id4) => characters.find((c) => c.id === id4);
-  const audioCharacter = (id4) => characterSpeechContract().characterSpeech(character(id4), { boardDir: dirname7(file2), board: win });
+  const characters = (Array.isArray(rawCharacters) ? rawCharacters : Object.entries(object3(rawCharacters)).map(([id5, c]) => ({ ...object3(c), id: id5 }))).map((c) => bound ? object3(c) : resolveCharacterVoice(object3(c), { episode: dirname7(dirname7(file2)), board: win, shot: {} }, voiceWarnings));
+  const character = (id5) => characters.find((c) => c.id === id5);
+  const audioCharacter = (id5) => characterSpeechContract().characterSpeech(character(id5), { boardDir: dirname7(file2), board: win });
   const scenes = win.SCENES;
   const timedShot = (scene) => actingContract().withThoughtClock(scene, object3(win.STRUCTURE).scenes);
   let changed = false;
@@ -61624,7 +61757,7 @@ function manageSpeech(args, options = {}) {
     changed = true;
   }
   if (args.action === "retime") {
-    const scene = scenes.find((item) => item.id === args.shotId);
+    const scene = scenes.find((item2) => item2.id === args.shotId);
     if (!scene || args.lineId || args.speaker || args.query) throw new Error("Retime one complete shot by shotId");
     for (const line of scene.narration || []) {
       if (!currentAudio(line, character(line.speaker))) throw new Error("Attach current speech before retiming");
@@ -61656,13 +61789,13 @@ function manageSpeech(args, options = {}) {
     if (args.tool === "wan_edit")
       throw new Error("wan_edit_speech_unsupported: episode speech must use wan_reference; wan_edit is for non-speaking V2V edits or standalone use");
     if (args.tool && !Object.hasOwn(VIDEO_ADAPTERS, args.tool)) throw new Error("video_tool_unknown: " + args.tool);
-    const scene = scenes.find((item) => item.id === args.shotId);
+    const scene = scenes.find((item2) => item2.id === args.shotId);
     if (!args.shotId || !scene) throw new Error("Select one existing shot");
     if (selected.some(({ line }) => !line.id || !line.speaker || !line.delivery)) throw new Error("Prepare explicit speech before planning video");
     if (args.lineId || args.speaker || args.query) throw new Error("Video planning uses all lines in the shot; remove line filters");
     for (const { line } of selected) actingSchema.nullable().optional().parse(line.acting);
     const episode = dirname7(dirname7(file2));
-    const owner = win.STRUCTURE?.scenes?.find((item) => item.no === scene.scene);
+    const owner = win.STRUCTURE?.scenes?.find((item2) => item2.no === scene.scene);
     const selectedVideo = object3(scene.visual?.video);
     speechContract().assertNoPostLipSync({
       direction: owner?.videoDirection,
@@ -61727,8 +61860,8 @@ function manageSpeech(args, options = {}) {
       for (const card of scenes) {
         const video2 = object3(card.visual?.video), binding = object3(video2.speechBinding);
         if (!binding.videoSha256 && !speechContract().hasPostLipSync(binding)) continue;
-        const source = binding.videoPath ?? video2.clip ?? video2.src;
-        const original = typeof source === "string" ? resolve6(dirname7(file2), source) : void 0;
+        const source2 = binding.videoPath ?? video2.clip ?? video2.src;
+        const original = typeof source2 === "string" ? resolve6(dirname7(file2), source2) : void 0;
         const matches = binding.videoSha256 ? binding.videoSha256 === videoSha256 : original && (original === videoPath || existsSync8(original) && hash2(readFileSync15(original)) === videoSha256);
         if (!matches) continue;
         speechContract().assertNoPostLipSync(binding);
@@ -61910,7 +62043,7 @@ function manageSpeech(args, options = {}) {
       ids.add(line.id);
       const actor = character(line.speaker);
       if (actor?.tts) continue;
-      const owner = win.STRUCTURE?.scenes?.find((item) => item.no === scene.scene);
+      const owner = win.STRUCTURE?.scenes?.find((item2) => item2.no === scene.scene);
       if (!actor || !["on_screen", "off_screen"].includes(line.delivery ?? "") || owner?.videoDirection?.dialogueVoice !== "model_generated")
         throw new Error(`Missing pinned voice for ${line.speaker}`);
     }
@@ -62083,7 +62216,7 @@ export {
   astraImg2VideoSchema,
   astraKeyframeVideoSchema,
   generateFromAudio,
-  generateFromImage,
+  generateFromImage2 as generateFromImage,
   generateFromKeyframes,
   h3UploadPath,
   manageSpeech,

@@ -21,7 +21,7 @@ export function imageQuote(engine: string, model: string | undefined, reserveUsd
     return { reserveUsd: 0, basis: 'No separate API bill; hardware/subscription excluded', revision: '2026-10-18' };
   }
   if (!Number.isFinite(reserveUsd) || (reserveUsd ?? 0) <= 0) throw new Error('image_quote_required: supply a positive reserveUsd including text, reference inputs and output');
-  return { reserveUsd: reserveUsd as number, basis: 'Caller estimate; application reservation, not provider invoice cap', revision: '2026-10-18', rates: gptImageContract(model || '')?.rates };
+  return { reserveUsd: reserveUsd as number, basis: 'Caller reservation including inputs and every output. Actual billing may exceed the estimate.', revision: '2026-12-22', rates: gptImageContract(model || '')?.rates };
 }
 /** Estimate from reported tokens at published Standard rates; no assumed cache discount. */
 export function imageUsageUsd(model: string, usage: unknown): number | undefined {
@@ -31,6 +31,7 @@ export function imageUsageUsd(model: string, usage: unknown): number | undefined
   const details = u.input_tokens_details as Record<string, unknown> | undefined;
   const values = [details?.text_tokens, details?.image_tokens, u.output_tokens];
   if (!values.every(v => typeof v === 'number' && Number.isFinite(v) && v >= 0)) return undefined;
+  if(u.input_tokens!==undefined&&u.input_tokens!==(values[0] as number)+(values[1] as number))return undefined;
   const rates = gptImageContract(model)?.rates;
   if (!rates) return undefined;
   return ((values[0] as number) * rates.text + (values[1] as number) * rates.image + (values[2] as number) * rates.output) / 1e6;

@@ -36,6 +36,8 @@
       ],
       "env": {
         "OPENAI_API_KEY": "${user_config.openai_api_key}",
+        "OPENAI_PROJECT_ID": "${user_config.openai_project_id}",
+        "OPENAI_ORG_ID": "${user_config.openai_org_id}",
         "GEMINI_API_KEY": "${user_config.gemini_api_key}",
         "ARK_API_KEY": "${user_config.ark_api_key}",
         "SERPAPI_API_KEY": "${user_config.serpapi_api_key}",
@@ -50,6 +52,18 @@
     }
   },
   "user_config": {
+    "openai_project_id": {
+      "type": "string",
+      "title": "OpenAI project ID",
+      "description": "Project for authorized image file, batch and conversation operations.",
+      "required": false
+    },
+    "openai_org_id": {
+      "type": "string",
+      "title": "OpenAI organization ID",
+      "description": "Organization for image edit continuations.",
+      "required": false
+    },
     "openai_api_key": {
       "type": "string",
       "title": "OpenAI API key",

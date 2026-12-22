@@ -7,14 +7,21 @@ import { IMAGE_ADAPTERS } from './image-registry.js';
 const money = z.number().finite().nonnegative();
 export const imageJobSchema = z.object({
     outputFile: z.string(), planId: z.string(), requestId: z.string(), assetId: z.string(), tool: z.string(),
-    status: z.enum(['submitting', 'submission_unknown', 'completed', 'failed']),
+    status: z.enum(['submitting', 'submission_unknown', 'pending', 'completed', 'failed']),
+    openai: z.object({
+        scope: z.string(), paths: z.array(z.string()), responseId: z.string().optional(), itemId: z.string().optional(),
+        firstSavedAt: z.number().optional(), privateDigest: z.string().optional(), batchKey: z.string().optional(),
+        outputs: z.array(z.object({ path: z.string(), sha256: z.string(), index: z.number().int() }).passthrough()).optional(),
+        preview: z.object({ index: z.number(), sha256: z.string() }).optional(), deleted: z.boolean().optional(),
+        reportedModel: z.string().optional(), stageDigest: z.string().optional(), continuationUnavailable: z.boolean().optional(), selected: z.number().int().optional(),
+    }).strict().optional(),
     apiApproval: apiApprovalSchema.optional(),
     ownerPid: z.number().int().positive().optional(), ownerHost: z.string().optional(),
     reserveUsd: money, spentUsd: money.optional(), usage: z.unknown().optional(), providerId: z.string().optional(),
     result: z.record(z.unknown()).optional(), output: z.record(z.unknown()).optional(),
     evidence: z.string().optional(), updatedAt: z.string(),
 }).strict();
-const stateSchema = z.object({ version: z.literal(1), openingSpendUsd: money, jobs: z.record(imageJobSchema) }).strict();
+const stateSchema = z.object({ version: z.union([z.literal(1), z.literal(2)]), openingSpendUsd: money, jobs: z.record(imageJobSchema) }).strict();
 export function readImageState(directory) {
     const file = path.join(directory, '.work/image-routing/state.json');
     return fs.existsSync(file) ? stateSchema.parse(JSON.parse(fs.readFileSync(file, 'utf8'))) : undefined;
@@ -50,7 +57,16 @@ export function imageTransaction(directory, openingSpendUsd, update) {
                 throw new Error('image_history_unreconciled: record openingSpendUsd from existing image receipts');
             state = { version: 1, openingSpendUsd: openingSpendUsd ?? 0, jobs: {} };
         }
+        const legacyInFlight = state.version === 1 && Object.values(state.jobs).some(job => ['submitting', 'submission_unknown', 'pending'].includes(job.status));
         const result = update(state);
+        if (state.version === 1 && Object.values(state.jobs).some(job => job.openai)) {
+            if (legacyInFlight)
+                throw new Error('image_state_busy: let active v1 submissions finish before upgrading');
+            const old = path.join(folder, 'state.json'), backup = path.join(folder, 'state.v1.json');
+            if (fs.existsSync(old) && !fs.existsSync(backup))
+                fs.copyFileSync(old, backup, fs.constants.COPYFILE_EXCL);
+            state.version = 2;
+        }
         atomicJson(path.join(folder, 'state.json'), stateSchema.parse(state));
         return result;
     }

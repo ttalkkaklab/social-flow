@@ -1,3 +1,10 @@
+import {basename,dirname} from 'node:path';
+import {realpathSync} from 'node:fs';
+import {readImageState} from './image-state.js';
+import {loadPlan,cachedJob,selectOutput} from './openai-job.js';
+import {loadFrame,imageContext} from './image-routing.js';
+import {imageBatch} from './openai-batch.js';
+import {imageAccess,imageFiles} from './openai-resources.js';
 import { episodeAuthoringTools, storyboardAliases } from './episode-authoring-tools.js';
 import { NOVEL_ROUTES } from './novel.js';
 import { RESEARCH_ROUTES } from './tools-research.js';
@@ -37,7 +44,6 @@ import { reviewActing, actingReviewSchema } from './acting-review.js';
 import { createThreadsDraft, submitThreadsReview, checkThreadsGate, checkThreadsEpisode, gateCall } from './threads-gate.js';
 import { z } from 'zod';
 import * as elevenlabs from './elevenlabs-client.js';
-import * as image from './image-client.js';
 import * as music from './music-client.js';
 import * as qwen3asr from './qwen3-asr-client.js';
 import * as suno from './suno-client.js';
@@ -69,7 +75,7 @@ import { generateGenaiImage } from './astra-genai-image.js';
 import { contentFeedback } from './content-feedback.js';
 import { youtubeTopicScout } from './youtube-topic-scout.js';
 import * as snsScout from './sns-issue-scout.js';
-import { formatError, formatFileSize, saveBase64Image } from './media-utils.js';
+import { formatError } from './media-utils.js';
 import type { ApiResult } from './http.js';
 import { renderCapabilityStatus } from './capability-status.js';
 import { CHANNEL_SLUG_RE } from './config.js';
@@ -106,16 +112,6 @@ function ideogramResult(result: Awaited<ReturnType<typeof ideogram.generateIdeog
   return text(`Image generated locally with Ideogram 4.6 Dev (MLX).\n\nFile: ${result.imagePath}\nSize: ${result.width}x${result.height}\n` +
     `Steps: ${result.steps}\nSeed: ${result.seed}\nPictures sent: ${result.pictures}${result.pictures ? ` (snapback ${result.snapback ? 'on' : 'off'})` : ''}\n` +
     `Generation time: ${result.elapsedSeconds}s`);
-}
-
-/** Generated-image response — base64 image block + summary text block. */
-function imageResult(message: string, base64Data: string, mimeType: string): ToolResult {
-  return {
-    content: [
-      { type: 'image', data: base64Data, mimeType },
-      { type: 'text', text: message },
-    ],
-  };
 }
 
 /**
@@ -683,49 +679,8 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
   // ── image generation (OpenAI GPT Image) — returns base64 image block + summary text ──
   gemini_image_text2img: args => generateGeminiImage(geminiImageSchema.parse(args)),
   gemini_image_img2img: args => generateGeminiImage(geminiEditSchema.parse(args)),
-  gpt_image_text2img: async (args) => {
-    const request = parseArgs(image.text2ImageSchema, args);
-    // Refuse before the paid call: the save never replaces an earlier file.
-    if (request.savePath && existsSync(request.savePath)) return { ...text(`Output already exists; choose a new savePath: ${request.savePath}`, true), terminal: true };
-    const result = await image.generateFromText(request);
-    if (!result.success || !result.base64) {
-      return { ...text(`Image generation failed: ${result.error}`, true), terminal: result.terminal === true };
-    }
-    let summary = `Image generated successfully\n\nModel: ${result.model}\nSize: ${result.size ?? 'auto'}\nQuality: ${result.quality ?? 'auto'}\nMIME Type: ${result.mimeType}\nPrompt: ${result.prompt}`;
-    if (result.revisedPrompt) summary += `\nRevised Prompt: ${result.revisedPrompt}`;
-    if (request.savePath) {
-      try {
-        const saved = await saveBase64Image(result.base64, request.savePath);
-        summary += `\nSaved to: ${saved.filePath} (${formatFileSize(saved.size)})`;
-      } catch (saveError) {
-        summary += `\nFile save failed: ${formatError(saveError)}`;
-      }
-    }
-    return { ...imageResult(summary, result.base64, result.mimeType), imageReceipt: { usage: result.usage, requestId: result.requestId } };
-  },
-  gpt_image_img2img: async (args) => {
-    const request = parseArgs(image.img2ImgSchema, args);
-    // Refuse before the paid call: the save never replaces an earlier file.
-    if (request.savePath && existsSync(request.savePath)) return { ...text(`Output already exists; choose a new savePath: ${request.savePath}`, true), terminal: true };
-    const result = await image.generateFromImage(request);
-    if (!result.success || !result.base64) {
-      return { ...text(`Image editing failed: ${result.error}`, true), terminal: result.terminal === true };
-    }
-    let summary = `Image edited successfully\n\nModel: ${result.model}\nSize: ${result.size ?? 'auto'}\nQuality: ${result.quality ?? 'auto'}\nReference Images: ${request.sourceImagesBase64.length}\nMask: ${request.maskBase64 ? 'yes' : 'no'}\nInput Fidelity: ${request.inputFidelity ?? 'default'}\nMIME Type: ${result.mimeType}\nPrompt: ${result.prompt}`;
-    if (result.revisedPrompt) summary += `\nRevised Prompt: ${result.revisedPrompt}`;
-    if (request.savePath) {
-      try {
-        const saved = await saveBase64Image(result.base64, request.savePath);
-        summary += `\nSaved to: ${saved.filePath} (${formatFileSize(saved.size)})`;
-      } catch (saveError) {
-        summary += `\nFile save failed: ${formatError(saveError)}`;
-      }
-    }
-    return { ...imageResult(summary, result.base64, result.mimeType), imageReceipt: { usage: result.usage, requestId: result.requestId } };
-  },
-  // Local generation (Z-Image Turbo) — runs on-device as a subprocess. No key, network, or billing.
-  // Unlike gpt_image it carries no base64 block — this tool always writes a local
-  // file, so the caller reads it by path; echoing a 9:16 PNG as base64 just burns context.
+  gpt_image_text2img: async()=>{throw new Error('image_context_required');},
+  gpt_image_img2img: async()=>{throw new Error('image_context_required');},
   image_local_generate: async (args) => {
     const request = parseArgs(zimage.zimageGenerateSchema, args);
     const result = await zimage.generateLocalImage(request);
@@ -1662,11 +1617,16 @@ ROUTES.video_status = async args => text(JSON.stringify(await videoStatus(args),
 
 // Existing tools are compatibility entrypoints into the same image service.
 const imageDispatch = Object.fromEntries(Object.keys(IMAGE_ADAPTERS).map(name => [name, ROUTES[name]]));
-const dispatchImage = (name: string, args: Record<string, unknown>) => imageDispatch[name](args);
+const dispatchImage = (name:string,args:Record<string,unknown>,perform?:()=>Promise<ToolResult>) => perform?perform():imageDispatch[name](args);
 for (const name of Object.keys(IMAGE_ADAPTERS)) ROUTES[name] = args => routeLegacyImage(name, args, dispatchImage);
+ROUTES.image_access=async args=>text(JSON.stringify(await imageAccess(args)));
+ROUTES.image_files=async args=>text(JSON.stringify(await imageFiles(args)));
+ROUTES.image_batch=async args=>text(JSON.stringify(await imageBatch(args)));
 ROUTES.image_catalog = async args => {
-  const { engine, operation } = catalogQuery('operation').parse(args ?? {});
-  return text(JSON.stringify(engine ? imageAdapterContracts(engine, operation) : imageCatalog(), null, 2));
+  const {model,api,...filters}=z.object({model:z.string().min(1).optional(),api:z.enum(['images','responses']).optional()}).passthrough().parse(args??{});
+  const {engine,operation}=catalogQuery('operation').parse(filters);
+  if((model||api)&&engine!=='gpt-image')throw new Error('catalog_engine_required: specify gpt-image');
+  return text(JSON.stringify(engine ? imageAdapterContracts(engine,operation,model,api) : imageCatalog(), null, 2));
 };
 ROUTES.image_plan = async args => text(JSON.stringify(imagePlanSummary(planImage(args)), null, 2));
 ROUTES.image_execute = args => executeImage(args, dispatchImage, undefined, storyboard.verifyShotImageInputs);
@@ -1678,17 +1638,51 @@ function imageHandoff(plan:ReturnType<typeof planImage>) {
     (tier === '4K' || tier === '8K' ? ' via a native 2K image and the requested upscale' : '')+
     '. Check the downloaded original and all reference images.';
 }
+function selectOpenAIFrame(kind:'panel'|'shot',dir:string,input:Record<string,unknown>){
+  const directory=realpathSync(dir),plan=loadPlan(directory,String(input.planId));
+  const frame=loadFrame(plan),index=input.index;
+  if(!plan.openai||!frame||frame.kind!==kind||typeof index!=='number'||
+    imageContext(directory,plan.assetId).revision!==plan.contextRevision)throw new Error('image_frame_mismatch');
+  const keys=kind==='shot'?['path','id','frame','momentId','guideFrame']:['identityPath','view'];
+  if(keys.some(key=>frame.input[key]!==input[key])||Object.keys(input).some(k=>!keys.includes(k)&&!['action','index','planId'].includes(k)))
+    throw new Error('image_frame_selection_scope');
+  const job=readImageState(directory)?.jobs[plan.requestId],output=job?.openai?.outputs?.[index];
+  if(job?.planId!==plan.id||job.status!=='completed'||!output)throw new Error('image_frame_pending_or_missing');
+  cachedJob(plan,job);
+  const file=output.path;
+  let result= text('Selected '+file);
+  if(kind==='shot'){
+    const request=frame.request as unknown as storyboard.ShotImageRequest;
+    const applied=storyboard.recordShotImage(storyboard.shotImageSchema.parse(frame.input),{...request,file});
+    result=text(storyboard.renderApply(applied),applied.findings.some(f=>f.level==='bad'));
+  }else{
+    const request=frame.request as unknown as ReturnType<typeof characterPanelRequest>;
+    recordCharacterPanel({...request,file,panel:{...request.panel,file:basename(file)}});
+  }
+  if(!result.isError)selectOutput(plan,index);
+  return result;
+}
+function bindFrame(input:{openai?:object;action?:string;planId?:string;index?:number},request:{tool?:string;args:Record<string,unknown>}){
+  if(input.planId!==undefined||input.index!==undefined)throw new Error('image_frame_selection_scope');
+  if((input.openai||input.action==='plan')&&!request.tool?.startsWith('gpt_image_')&&!request.args.savePath)
+    throw new Error('image_frame_openai_selection_required');
+  Object.assign(request.args,input.openai);
+}
 // character_panel plans and runs one sheet panel from the identity, then records it in panels.json.
 ROUTES.character_panel = async args => {
   const input = parseArgs(characterPanelSchema, args);
-  requireReadyProject(input.identityPath);
+  const project=requireReadyProject(input.identityPath);
+  if(input.action==='select')return selectOpenAIFrame('panel',project.workspace,input);
   const request = characterPanelRequest(input);
+  bindFrame(input,request);
   const plan = planImage({ directory: request.workspace, assetId: `${request.id}-${request.view}`, requestId: request.requestId, operation: request.operation,
-    ...(request.tool ? { tool: request.tool } : {}), ...(input.reserveUsd !== undefined ? { reserveUsd: input.reserveUsd } : {}), args: request.args });
+    ...(request.tool ? { tool: request.tool } : {}), ...(input.reserveUsd !== undefined ? { reserveUsd: input.reserveUsd } : {}), args: request.args },undefined,{kind:'panel',input,request});
+  if(input.action==='plan'||plan.openai?.mode==='batch')return text(JSON.stringify(imagePlanSummary(plan)));
   const dimensions: string[] = [];
   if (plan.execution === 'server') {
     const result = await executeImage({ directory: plan.directory, planId: plan.id }, dispatchImage);
-    if (result.isError) return result;
+    if (result.isError||plan.openai&&(result.structuredContent?.status!=='completed'||plan.openai.n>1||plan.openai.mode!=='sync')) return result;
+    if(plan.openai)loadFrame(plan);
     const output = result.structuredContent?.output as {width:number; height:number} | undefined;
     if (output) dimensions.push(`Saved panel: ${output.width}x${output.height} pixels.`);
     recordCharacterPanel(request);
@@ -1703,16 +1697,22 @@ ROUTES.character_panel = async args => {
 ROUTES.shot_image = async args => {
   storyboard.contract();
   const input = parseArgs(storyboard.shotImageSchema, args);
+  if(input.action==='select')return selectOpenAIFrame('shot',dirname(dirname(storyboard.scenesPath(input.path))),input);
+  if((input.openai?.mask||input.openai?.markup)&&!input.editExisting)throw new Error('image_frame_edit_target_required');
+  if(input.action==='complete'&&(input.openai||input.planId||input.index!==undefined))throw new Error('image_frame_selection_scope');
   if (input.action === 'complete') {
     const result = storyboard.completeShotImage(input);
     return text(storyboard.renderApply(result), result.findings.some(f => f.level === 'bad'));
   }
   const request = storyboard.shotImageRequest(input);
+  bindFrame(input,request);
   const plan = planImage({ directory: request.episode, assetId: request.assetId, requestId: request.requestId, operation: request.operation,
-    ...(request.tool ? { tool: request.tool } : {}), ...(input.reserveUsd !== undefined ? { reserveUsd: input.reserveUsd } : {}), args: request.args }, request);
+    ...(request.tool ? { tool: request.tool } : {}), ...(input.reserveUsd !== undefined ? { reserveUsd: input.reserveUsd } : {}), args: request.args }, request,{kind:'shot',input,request:{...request}});
+  if(input.action==='plan'||plan.openai?.mode==='batch')return text(JSON.stringify(imagePlanSummary(plan)));
   if (plan.execution === 'server') {
-    const result = await executeImage({ directory: plan.directory, planId: plan.id }, dispatchImage, request);
-    if (result.isError) return result;
+    const result = await executeImage({ directory: plan.directory, planId: plan.id }, dispatchImage, request,storyboard.verifyShotImageInputs);
+    if (result.isError||plan.openai&&(result.structuredContent?.status!=='completed'||plan.openai.n>1||plan.openai.mode!=='sync')) return result;
+    if(plan.openai)loadFrame(plan);
   }
   if (plan.execution === 'host_handoff') storyboard.deferShotImage(input, request);
   const r = plan.execution === 'server' ? storyboard.recordShotImage(input, request) : null;
