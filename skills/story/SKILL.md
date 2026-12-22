@@ -22,7 +22,7 @@ For `isekai-minimap`, [time each cycle](../storyboard/references/story-pacing.md
 
 For pivotal choices, test the version without the setup first. Record what the person knows, how they learned it, what they just tried and what remains a guess in the [choice review](../storyboard/references/story-pacing.md#test-the-choice-before-writing-the-setup).
 
-Hand off each sequence’s goal, attempt against resistance, clue or surprise, change of judgment, choice and consequence. The director [links these to shots](../storyboard/references/storyboard-design.md#direct-every-board-as-episode--sequences--shots). Keep these planning notes out of the blind read.
+Hand off each sequence’s goal, attempt against resistance, clue or surprise, change of judgment, choice and consequence. The director [links these to shots](../storyboard/references/storyboard-design.md#direct-every-board-as-episode--sequences--scenes--shots). Keep these planning notes out of the blind read.
 
 Start with the motive a first-time viewer can see. Write `pacing.links` before dividing the action into shots. Have a blind reader locate each answer and the choice it forces. A quicker cycle brings that choice forward while keeping the performance intact.
 

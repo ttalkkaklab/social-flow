@@ -42,7 +42,7 @@ To revise it, submit the whole replacement and review the cover against the new 
 
 ## storyboard.md
 
-Follow the [sequence plan](storyboard-design.md#direct-every-board-as-episode--sequences--shots) in `STRUCTURE.sequences`.
+Follow the [sequence plan](storyboard-design.md#direct-every-board-as-episode--sequences--scenes--shots) in `STRUCTURE.sequences`.
 
 The document a human reviews and approves. With per-shot tables and generated images embedded,
 **this document alone must let you picture the final video**. The source of truth for units is
@@ -80,11 +80,18 @@ created: <YYYY-MM-DD>
 - Consequence — <what the choice sets in motion for the next sequence>
 
 Cite the performed event keys on each line. Read the derived shot IDs in playback order.
-Repeat the sequence and its shots until the episode ends. Keep the channel sign-off separate.
+Repeat the scenes within each sequence and the shots within each scene. Keep the channel sign-off separate.
 
 **Camera through the sequence** — <opening position and landmark, action that starts the camera, subject and route, visible change and landing. For a hold, describe what changes inside the frame.>
 
 Read the guide pictures in order. At each join, identify a continuous move or the cut to a new setup. For example: truck beside a rampart until the near tower clears the distant keep. Cut to the wagon at axle height. Rise until the traveler looks up at the arch. The wheel and the face can be two guides for one crane move.
+
+### Scene 01 — <place> · <time> · <shot range>
+
+- Event — <what happens here and what changes by the end>
+- Continuity — <positions, eyelines and the action or transition into the next scene>
+
+Keep the scene number when a new sequence starts within it. Mark the second fragment as continued and list only its shots.
 
 **Video** — on earlier boards use one request per scene or generation part. On a shot-video board (`STORY.shotVideoVersion`) one request renders one shot. On version 2 put ordered, untimed acting references on the same shot for an uninterrupted run of up to 14 seconds. In both versions each shot states its length, its opening positions (`shot_prompt`) and any prompt of its own, and the scene's `videoDirection` keeps what its shots share (`stagedAction`, `sound`, `dialogueVoice`, `fps`) and its emotional arc, which is sent to no call.
 - Opening image and positions — <cast ID, subject panels, viewer’s side, depth, posture and landmark for each person, including silent listeners>
@@ -98,7 +105,7 @@ For example, follow Jin-su while the joined hands hold still, hear his confidenc
 and let the sound end before the start call. For `decision:"none"`, give the reason the scene plays better without a cue.
 When using a cue, give its shot, the visible trigger, what the viewer hears and where it releases. Mark the timing as planned until the accepted cut sets the placement. In the HTML review, open the scene’s sound design player to play its audience track on the storyboard clock, or jump to a single cue. A generated source with pending timing can be auditioned on its own.
 
-### Shot 1 — cover · medium close-up · eye level
+#### Shot 1 — cover · medium close-up · eye level
 
 - Viewer feeling (shot.feel) — <expectation and the cue that changes it>
 - New information (shot.info) — <what the viewer learns and when>
@@ -124,7 +131,7 @@ When using a cue, give its shot, the visible trigger, what the viewer hears and 
 | narration ② | tts: "…" · sub: "…" |
 | background prompt | <bgPrompt summary> |
 
-### Shot 2 — points · close-up
+#### Shot 2 — points · close-up
 (same format — bullets table, reveal order stated. Same S# means the scene isn't split)
 
 …more shots…

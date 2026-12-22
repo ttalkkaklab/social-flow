@@ -73,7 +73,7 @@ Never submit the author's intended emotion as the reader's observation.
 1. In the manuscript, inspect `story_read.cutReview.events` and its findings.
    A repeated line can be a callback. Check what changes for its listener.
    Fix the story before breaking it into shots. Keep the existing story read.
-2. Save the [sequence plan](storyboard-design.md#direct-every-board-as-episode--sequences--shots)
+2. Save the [sequence plan](storyboard-design.md#direct-every-board-as-episode--sequences--scenes--shots)
    with the directed board. One shot can carry all six functions. Use
    `node skills/storyboard/references/check-story.js <storyboard-directory> --text --cuts`
    for the independent read. The command includes surviving words and actions.

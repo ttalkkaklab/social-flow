@@ -214,17 +214,48 @@ function showPacing(story, report, cards, word) {
   }
 }
 
+// A legacy cycle can span several scenes or end midway through one.
+// Read sequence starts in playback order without migrating the saved evidence.
+function reviewSequences(sequences, shots) {
+  if (!sequences?.length || new Set(sequences.map(q => q?.id)).size !== sequences.length) return;
+  const owners = sequences.map(q => new Set((q?.scenes || []).map(String)));
+  const starts = sequences.map((q,i) => q?.fromShot != null
+    ? shots.findIndex(s => s.id === q.fromShot)
+    : shots.findIndex(s => owners[i].has(String(s.scene))));
+  if (starts.some((at,i) => !sequences[i]?.id || (i ? at <= starts[i-1] : at !== 0))) return;
+  const known = new Set(owners.flatMap(set => [...set]));
+  const groups = sequences.map((q,i) => {
+    const members = shots.slice(starts[i],starts[i+1]);
+    // A later editorial start may leave the beginning of its scene in this range.
+    const next = sequences[i+1];
+    const split = next?.fromShot != null ? shots[starts[i+1]].scene : null;
+    if (members.some(s => (known.size && !known.has(String(s.scene))) ||
+        (q.fromShot == null && !owners[i].has(String(s.scene)) && s.scene !== split))) return;
+    return {...q,shotIds:members.map(s => s.id)};
+  });
+  if (groups.every(Boolean)) return groups;
+}
+
+function sceneRuns(members) {
+  const runs = [];
+  for (const ref of members) {
+    if (!runs.length || runs.at(-1).scene !== ref.scene) runs.push({scene:ref.scene,items:[]});
+    runs.at(-1).items.push(ref);
+  }
+  return runs;
+}
+
 function cyclePosition(entries, limit, atEnd) {
   const seen = atEnd ? entries.at(-1) :
     entries.findLast(entry => entry.group.getBoundingClientRect().top <= limit) || entries[0];
-  const shot = seen.group.open ? (atEnd ? seen.members.at(-1) :
+  const shot = seen.group.open && !seen.body?.hidden ? (atEnd ? seen.members.at(-1) :
     seen.members.findLast(item => item.node.getBoundingClientRect().top <= limit)) : undefined;
   return {seen,shot};
 }
 
 // Each shot keeps its own media controls, dialogs and anchor. Leave production
 // notes and take players at their original addresses, with links to the shots.
-function mountCycles(board, report, word) {
+function mountCycles(board, report, word, mergePlans, bindTabs) {
   const scenes = board.querySelector('.review-shots');
   const nav = board.querySelector('.shot-nav');
   if (!scenes || !nav) return;
@@ -240,6 +271,17 @@ function mountCycles(board, report, word) {
     link.href = '#' + id;
     return link;
   };
+  function markLevel(node, path) {
+    if (!node) return;
+    const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('aria-hidden','true');
+    svg.setAttribute('viewBox','0 0 24 24');
+    svg.setAttribute('class','level-icon');
+    const shape = document.createElementNS(svg.namespaceURI,'path');
+    shape.setAttribute('d',path);
+    svg.append(shape);
+    node.prepend(svg);
+  }
   const cards = [...scenes.querySelectorAll('article.scene[id^="shot-"]')];
   const source = node => window.SCENES[Number(node.id.slice(5))-1];
   const articles = cards.filter(node => source(node)?.type !== 'outro');
@@ -259,17 +301,22 @@ function mountCycles(board, report, word) {
     const ends = [...new Set([feel(members[0]),feel(members.at(-1))])];
     add(main,'span','scene-feeling',word('시청자 감정 · ','Viewer feeling · ') + ends.join(' → '));
   }
-  const unified=report?.unified;
-  const unit=unified ? word('시퀀스','Sequence') : word('사이클','Cycle');
-  if (unified) nav.setAttribute('aria-label',word('시퀀스와 샷 바로가기','Sequence and shot navigation'));
   const order = report?.cycles?.flatMap(c => c.shotIds);
-  const assigned = order?.length === articles.length && order.every((id,i) => shots[i].id === id);
-  const cycles = assigned ? report.cycles : [{id:'unassigned',title:unit+word(' 초안 · 샷 배정 전',' draft · shots awaiting assignment'),shotIds:shots.map(s=>s.id)}];
-  if (!assigned && (order || report?.issue)) {
+  const valid = report?.cycles?.every(c => c.shotIds?.length) && order?.length === articles.length && order.every((id,i) => shots[i].id === id);
+  const structure = window.STRUCTURE?.sequences;
+  const planned = report?.unified && valid ? report.cycles : reviewSequences(structure,
+    shots.map((s,i) => ({id:s.id,scene:Number(articles[i].closest('[data-production-scene]')?.dataset.productionScene ?? s.scene)})));
+  const unified = !!(planned || report?.unified || structure?.length);
+  const unit = unified ? 'Sequence' : word('사이클','Cycle');
+  nav.setAttribute('aria-label',unit + ', Scene, Shot');
+  const assigned = !!planned || (!unified && valid);
+  const cycles = planned || (assigned ? report.cycles :
+    [{id:'unassigned',title:unit+word(' 초안 · 샷 배정 전',' draft · shots awaiting assignment'),shotIds:shots.map(s=>s.id)}]);
+  if ((!valid && (order || report?.issue)) || (!assigned && structure?.length)) {
     const warning = document.createElement('p');
     warning.className = 'cycle-issue';
     warning.textContent = word('샷 구성이 바뀌었습니다. 연결을 다시 확인해 주세요.',
-      'The shot list changed. Check the references.') + (report.issue ? ' ' + report.issue : '');
+      'The shot list changed. Check the references.') + (report?.issue ? ' ' + report.issue : '');
     nav.after(warning);
   }
   const labels = {
@@ -281,10 +328,10 @@ function mountCycles(board, report, word) {
   };
   const num = n => String(n).padStart(2,'0');
   const lookup = new Map(articles.map((node,i) => {
-    const scene = node.closest('[id^="scene-"]');
+    const scene = node.closest('[data-production-scene][id^="scene-"]');
     const no = num(node.id.slice(5));
     if (scene) {
-      const link = anchor(scene,node.id,word('샷 ','Shot ') + no);
+      const link = anchor(scene,node.id,'Shot ' + no);
       link.className = 'production-shot-link';
       node.before(link);
     }
@@ -306,7 +353,7 @@ function mountCycles(board, report, word) {
     const details = add(list,'details','cycle-setup');
     const summary = add(details,'summary','',word('도입부와 영상 정보','Opening and video details'));
     const count = assigned ? unit+' · '+cycles.length+' · ' : '';
-    add(summary,'span','cycle-range',count + word(shots.length + '샷',shots.length + ' shots'));
+    add(summary,'span','cycle-range',count + 'Shot · ' + shots.length);
     details.append(...setup);
   }
   scenes.before(list,archive);
@@ -315,23 +362,160 @@ function mountCycles(board, report, word) {
   add(index,'span','shot-nav-label',unit);
   const links = add(index,'div','shot-nav-links');
   const entries = [];
+  const seenScenes = new Set();
+  const legacy = unified && valid && !report.unified ? report.cycles : [];
+  const records = new Map();
+  for (const [i,c] of legacy.entries()) for (const id of c.shotIds) records.set(id,{c,i});
+  const history = legacy.length ? document.createElement('details') : null;
+  if (history) {
+    history.className = 'cycle-production';
+    add(history,'summary','',word('기존 사이클 연출 메모','Original cycle notes') + ' · ' + legacy.length);
+    archive.before(history);
+  }
+  const rangeOf = members => members.every((item,j) => Number(item.no) === Number(members[0].no) + j)
+    ? [...new Set([members[0].no,members.at(-1).no])].join('–') : members.map(item => item.no).join(', ');
   for (const [i,cycle] of cycles.entries()) {
     const group = add(list,'details','cycle-band');
     group.open = true;
     group.id = (unified ? 'sequence-' : 'cycle-') + cycle.id;
     const members = cycle.shotIds.map(id => lookup.get(id));
     const head = add(group,'summary');
-    if (assigned) add(head,'span','cycle-number',unit+' ' + num(i+1));
-    add(head,'strong','',cycle.title);
-    if (unified) for (const {id} of cycle.legacySources ?? []) {
+    if (assigned) markLevel(add(head,'span','cycle-number',unit+' ' + num(i+1)),
+      'M2 7l10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5');
+    const heading = add(head,'strong','',cycle.title);
+    heading.setAttribute('role','heading');
+    heading.setAttribute('aria-level','2');
+    if (unified && !legacy.length) for (const {id} of cycle.legacySources ?? []) {
       const bookmark=add(head,'span','');
       bookmark.id='cycle-'+id;
       bookmark.hidden=true;
     }
-    const contiguous = members.every((item,j) => Number(item.no) === Number(members[0].no) + j);
-    const range = contiguous ? [...new Set([members[0].no,members.at(-1).no])].join('–') :
-      members.map(item => item.no).join(', ');
-    add(head,'span','cycle-range',word('샷 ','Shots ') + range);
+    const runs = sceneRuns(members);
+    const count = new Set(runs.map(r => r.scene).filter(Boolean)).size;
+    const sceneCount = count ? (count === 1 ? '1 Scene' : count + ' Scenes') + ' · ' : '';
+    add(head,'span','cycle-range',sceneCount + 'Shot ' + rangeOf(members));
+    if (cycle.purpose) add(group,'p','review-purpose',cycle.purpose);
+    const tabs = add(group,'div','sequence-tabs');
+    tabs.setAttribute('role','tablist');
+    tabs.setAttribute('aria-label',unit + ' ' + num(i+1) + ' · ' + cycle.title);
+    function tab(key,label,active) {
+      const button = add(tabs,'button','',label);
+      const panel = add(group,'div','cycle-' + key);
+      panel.id = group.id + '-' + key;
+      button.id = panel.id + '-tab';
+      button.type = 'button';
+      button.setAttribute('role','tab');
+      button.setAttribute('aria-controls',panel.id);
+      button.setAttribute('aria-selected',String(active));
+      button.tabIndex = active ? 0 : -1;
+      panel.setAttribute('role','tabpanel');
+      panel.setAttribute('aria-labelledby',button.id);
+      panel.tabIndex = 0;
+      panel.hidden = !active;
+      return panel;
+    }
+    const body = tab('shots','Scenes',true);
+    const fold = tab('notes',word('연출 메모와 샷별 감정','Direction notes and viewer feelings'),false);
+    bindTabs(tabs);
+    renderNotes(fold,head,cycle,cycles,i,unified,members,unified && !report?.unified ? null : report);
+    for (const run of runs) {
+      const {scene,items} = run;
+      const section = add(body,'section','review-scene');
+      section.id = 'review-scene-' + items[0].no;
+      const number = scene?.id.slice(6);
+      const info = window.STRUCTURE?.scenes?.find(s => String(s.no) === scene?.dataset.productionScene);
+      const label = number ? 'Scene ' + num(number) : 'Scene —';
+      const title = add(section,'header','review-scene-head');
+      const name = add(title,'h3','',label + (seenScenes.has(scene) ? word(' · 계속',' · continued') : ''));
+      markLevel(name,'M3 10h18v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M3 10l-1-4 18-4 1 4z M8 5l3 3 M14 3.5l3 3');
+      if (scene) seenScenes.add(scene);
+      name.id = section.id + '-title';
+      section.setAttribute('aria-labelledby',name.id);
+      add(title,'span','cycle-range','Shot ' + rangeOf(items));
+      if (scene) anchor(title,scene.id,word('제작 자료와 테이크','Production notes and takes'));
+      const place = [info?.place,info?.time].filter(Boolean).join(' · ');
+      if (place) add(title,'span','review-setting',place);
+      const synopsis = info?.summary || info?.event || info?.title;
+      if (synopsis) add(title,'p','',synopsis);
+      for (const plan of mergePlans) {
+        const refs = plan.sourceShotIds.map(id => lookup.get(id));
+        const start = items.indexOf(refs[0]);
+        if (start < 0 || !refs.every((ref,i) => ref && items[start+i] === ref)) continue;
+        const note = add(refs[0].node,'div','review-merge');
+        refs[0].node.prepend(note);
+        add(note,'strong','',word('한 샷으로 통합 검토 · ','Review as one shot · '));
+        for (const [i,ref] of refs.entries()) {
+          if (i) note.append(' + ');
+          anchor(note,ref.node.id,'Shot '+ref.no);
+        }
+        note.append(word(' · 예상 '+plan.estimatedSeconds+'초',' · Estimated '+plan.estimatedSeconds+'s'));
+        add(note,'p','',word('첫 구도를 유지하고 이후 동작은 참조 이미지와 한 프롬프트에 담습니다.',
+          'Keep the opening view and describe later actions with ordered references in one prompt.'));
+      }
+      run.section = section;
+      run.label = label;
+      run.number = number;
+      for (const ref of items) {
+        section.append(ref.node);
+        ref.run = run;
+      }
+    }
+    for (const ref of members) {
+      const shot = ref.shot;
+      markLevel(ref.node.querySelector('.scene-head .scene-no'),
+        'M3 9V4h5 M16 4h5v5 M21 15v5h-5 M8 20H3v-5 M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0');
+      const meta = add(ref.node.querySelector('.scene-head') || ref.node,'span','cycle-meta');
+      anchor(meta,group.id,assigned ? unit+' ' + num(i+1) : cycle.title);
+      anchor(meta,ref.run.section.id,ref.run.label);
+      const record = records.get(shot.id);
+      if (record) anchor(meta,'cycle-'+record.c.id,word('사이클 ','Cycle ')+num(record.i+1));
+      const evidenceSource = record?.c || cycle;
+      const proven = Object.keys(labels).filter(key => evidenceSource[key]?.shots.includes(shot.id));
+      if (proven.length) {
+        const evidence = document.createElement('div');
+        evidence.className = 'cycle-evidence';
+        for (const key of proven) {
+          const text = evidenceSource[key].text;
+          if (!text) add(evidence,'span','',labels[key]);
+          else {
+            const detail = add(evidence,'div');
+            add(detail,'strong','',labels[key]);
+            add(detail,'p','',text);
+          }
+        }
+        ref.node.querySelector('.viewer-intent')?.before(evidence);
+      }
+    }
+    const jump = anchor(links,group.id,num(i+1));
+    jump.title = cycle.title;
+    jump.setAttribute('aria-label',unit+' ' + (i+1) + ' · ' + cycle.title);
+    const strip = add(nav,'div','shot-nav-row cycle-index cycle-members scene-index');
+    add(strip,'span','shot-nav-label','Scene');
+    const numbers = add(strip,'div','shot-nav-links');
+    for (const run of runs) {
+      run.jump = anchor(numbers,run.section.id,run.number ? num(run.number) : run.label);
+      run.jump.setAttribute('aria-label',run.label + ' · ' + 'Shot ' + rangeOf(run.items));
+      run.strip = add(nav,'div','shot-nav-row cycle-index cycle-members');
+      run.strip.hidden = i !== 0 || run !== runs[0];
+      add(run.strip,'span','shot-nav-label','Shot');
+      const shotLinks = add(run.strip,'div','shot-nav-links');
+      for (const ref of run.items) {
+        ref.jump = anchor(shotLinks,ref.node.id,ref.no);
+        ref.jump.setAttribute('aria-label','Shot ' + ref.no);
+      }
+    }
+    strip.hidden = i > 0;
+    entries.push({jump,group,strip,members,runs,body});
+  }
+  for (const [i,cycle] of legacy.entries()) {
+    const group = add(history,'details','cycle-band');
+    group.id = 'cycle-' + cycle.id;
+    const head = add(group,'summary');
+    add(head,'span','cycle-number',word('사이클 ','Cycle ')+num(i+1));
+    add(head,'strong','',cycle.title);
+    renderNotes(group,head,cycle,legacy,i,false,cycle.shotIds.map(id=>lookup.get(id)),report);
+  }
+  function renderNotes(group,head,cycle,siblings,i,isSequence,members,report) {
     const timing = report?.timing?.find(row=>row.id===cycle.id);
     const seconds = value=>value==null ? word('미정','Unknown') :
       Number(value.toFixed(2))+word('초','s');
@@ -341,7 +525,7 @@ function mountCycles(board, report, word) {
     const overview = add(group,'div','cycle-overview');
     const notes = add(overview,'div');
     add(notes,'h3','',cycle.actor || word('인물 미지정','Character not set'));
-    if (unified) {
+    if (isSequence) {
       if (cycle.legacySources?.length) {
         const history=add(notes,'details','cycle-context');
         add(history,'summary','',word('이전 기록','Original records'));
@@ -349,11 +533,10 @@ function mountCycles(board, report, word) {
           add(history,'p','',[source.id,source.title,source.actor,source.phase,source.first+'–'+source.last].filter(Boolean).join(' · '));
       }
       if (cycle.question) add(notes,'strong','',cycle.question);
-      if (cycle.purpose && cycle.purpose!==cycle.goal?.text) add(notes,'p','',cycle.purpose);
       if (cycle.stakes) add(notes,'p','',word('걸린 것 · ','At stake · ')+cycle.stakes);
       const answer=lookup.get(cycle.answerShot);
-      if (answer) anchor(notes,answer.node.id,word('답이 드러나는 샷 ','Answer in shot ')+answer.no);
-      else if (cycle.payoff) add(notes,'p','',word('답이 드러나는 씬 ','Answer in scene ')+cycle.payoff);
+      if (answer) anchor(notes,answer.node.id,word('답이 드러나는 Shot ','Answer in Shot ')+answer.no);
+      else if (cycle.payoff) add(notes,'p','',word('답이 드러나는 Scene ','Answer in Scene ')+num(cycle.payoff));
       for (const need of cycle.mustUnderstand ?? []) add(notes,'p','cycle-meta',word('선택 전에 알아야 할 것 · ','Before the decision · ')+need.fact);
       for (const hold of cycle.withholdUntil ?? []) add(notes,'p','cycle-meta',hold.event+' · '+hold.fact);
     }
@@ -365,16 +548,16 @@ function mountCycles(board, report, word) {
         finding.missing.map(role=>labels[role]).join(', ') : finding.ko ? word(finding.ko,finding.what) : finding.what;
       add(notes,'p','cycle-issue',finding.where===cycle.id ? message : finding.where+' · '+message);
     }
-    const steps = add(notes,'dl','cycle-steps');
-    for (const [key,label] of Object.entries(labels)) {
+    const steps = isSequence && !report?.unified ? null : add(notes,'dl','cycle-steps');
+    if (steps) for (const [key,label] of Object.entries(labels)) {
       const step = cycle[key];
       const row = add(steps,'div');
       const name = add(row,'dt','',label);
-      const start = timing?.steps[key]?.start;
+      const start = timing?.steps?.[key]?.start;
       if (start!=null) add(name,'span','cycle-range',' +'+seconds(start));
       for (const id of step?.shots || []) {
         const ref = lookup.get(id);
-        if (ref) anchor(name,ref.node.id,word('샷 ','Shot ') + ref.no);
+        if (ref) anchor(name,ref.node.id,'Shot ' + ref.no);
       }
       add(row,'dd','',step?.text || word('미작성','Not set'));
     }
@@ -382,11 +565,11 @@ function mountCycles(board, report, word) {
       if (gap.cycle !== cycle.id) continue;
       const note = add(notes,'p','cycle-issue');
       const ref = lookup.get(gap.id);
-      anchor(note,ref.node.id,word('샷 ','Shot ') + ref.no);
+      if (ref) anchor(note,ref.node.id,'Shot ' + ref.no);
       note.append(gap.key ? ' · ' + gap.key + word(' 앞에 어떤 단서가 필요한가요?', ' · Does this choice need an earlier cue?') :
         word(' · 선택이 드러나는 대사나 행동을 연결해 주세요.', ' · Identify the line or action that carries the choice.'));
     }
-    const cues = report?.viewerLinks?.filter(({from,to}) => cycle.shotIds.includes(to.id || from.id));
+    const cues = report?.viewerLinks?.filter(({from,to}) => cycle.shotIds.includes(to.id) || cycle.shotIds.includes(from.id));
     if (cues?.length) {
       const panel = add(notes,'details','cycle-context');
       const problems = cues.filter(c => !['planned','verify_playback'].includes(c.state));
@@ -398,7 +581,7 @@ function mountCycles(board, report, word) {
         for (const end of [from,to]) {
           if (end === to) row.append(' → ');
           const ref = lookup.get(end.id);
-          if (ref) anchor(row,ref.node.id,word('샷 ','Shot ') + ref.no);
+          if (ref) anchor(row,ref.node.id,'Shot ' + ref.no);
           row.append(' ' + (end.text || end.key));
         }
         add(row,'small','',state === 'planned' ? word(' · 대본 기준',' · Script only') :
@@ -407,34 +590,12 @@ function mountCycles(board, report, word) {
           word(' · 연결 확인',' · Check link') + ' (' + state + ')');
       }
     }
-    const next = cycles[i+1];
-    if (next) anchor(notes,(unified ? 'sequence-' : 'cycle-') + next.id,(unified ? word('다음 시퀀스 · ','Next sequence · ') : word('다음 사이클 · ','Next cycle · ')) + next.title + ' →').className = 'cycle-next';
+    const next = siblings[i+1];
+    if (next) anchor(notes,(isSequence ? 'sequence-' : 'cycle-') + next.id,(isSequence ? 'Next Sequence · ' : word('다음 사이클 · ','Next cycle · ')) + next.title + ' →').className = 'cycle-next';
     const flow = add(overview,'div','cycle-flow');
     add(flow,'h3','',word('샷별 시청자 감정','Viewer feeling by shot'));
-    const body = add(group,'div','cycle-shots');
-    if (!assigned) {
-      const fold = document.createElement('details');
-      fold.className = 'cycle-draft';
-      add(fold,'summary','',word('연출 메모와 시청자 감정','Direction notes and viewer feelings'));
-      overview.before(fold);
-      fold.append(overview);
-    }
     for (const ref of members) {
-      body.append(ref.node);
       const shot = ref.shot;
-      const meta = add(ref.node.querySelector('.scene-head') || ref.node,'span','cycle-meta');
-      anchor(meta,group.id,assigned ? unit+' ' + num(i+1) : cycle.title);
-      if (ref.scene) anchor(meta,ref.scene.id,word('제작 자료','Production'));
-      const proven = Object.keys(labels).filter(key => cycle[key]?.shots.includes(shot.id));
-      if (proven.length) {
-        const evidence = document.createElement('div');
-        evidence.className = 'cycle-evidence';
-        for (const key of proven) {
-          const tag = add(evidence,'span','',labels[key]);
-          tag.title = cycle[key].text;
-        }
-        ref.node.querySelector('.viewer-intent')?.before(evidence);
-      }
       const link = anchor(flow,ref.node.id);
       const picture = ref.node.querySelector('.shot-media img[src],.shot-frame img[src]');
       if (picture) {
@@ -445,18 +606,9 @@ function mountCycles(board, report, word) {
         img.src = picture.src;
       } else link.className = 'no-image';
       const desc = add(link,'span');
-      add(desc,'b','',[word('샷 ','Shot ') + ref.no,shot.cutCode].filter(Boolean).join(' · '));
+      add(desc,'b','',['Shot ' + ref.no,shot.cutCode].filter(Boolean).join(' · '));
       desc.append(feel(shot));
     }
-    const jump = anchor(links,group.id,num(i+1));
-    jump.title = cycle.title;
-    jump.setAttribute('aria-label',unit+' ' + (i+1) + ' · ' + cycle.title);
-    const strip = add(nav,'div','shot-nav-row cycle-index cycle-members');
-    add(strip,'span','shot-nav-label',word('샷','Shot'));
-    const numbers = add(strip,'div','shot-nav-links');
-    for (const ref of members) ref.jump = anchor(numbers,ref.node.id,ref.no);
-    strip.hidden = i > 0;
-    entries.push({jump,group,strip,members});
   }
   // Preserve the unnumbered channel sign-off, which is outside the story.
   const outro = scenes.querySelector('.review-outro');
@@ -471,15 +623,24 @@ function mountCycles(board, report, word) {
     add(strip,'span','cycle-range',group.querySelector('h3')?.textContent || word('끝인사','Outro'));
     entries.push({jump,group,strip,members:[]});
   }
-  let current = entries[0], currentShot, frame;
+  let current = entries[0], currentShot, currentScene = current.runs[0], frame;
+  currentScene?.jump.setAttribute('aria-current','location');
   current.jump.setAttribute('aria-current','location');
   function track() {
     frame = 0;
     if (!nav.offsetHeight) return;
     const limit = nav.getBoundingClientRect().bottom + 32;
     const atEnd = window.scrollY > 0 && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
-    const {seen,shot} = cyclePosition(entries,limit,atEnd);
-    if (seen === current && shot === currentShot) return;
+    const {seen,shot: visible} = cyclePosition(entries,limit,atEnd);
+    const scene = (seen.group.open && !seen.body?.hidden && (atEnd ? seen.runs?.at(-1) :
+      seen.runs?.findLast(r => r.section.getBoundingClientRect().top <= limit))) || seen.runs?.[0];
+    const shot = visible?.run === scene ? visible : seen.group.open && !seen.body?.hidden ? scene?.items[0] : undefined;
+    if (seen === current && shot === currentShot && scene === currentScene) return;
+    currentScene?.jump?.removeAttribute('aria-current');
+    if (currentScene) currentScene.strip.hidden = true;
+    currentScene = scene;
+    if (scene) scene.strip.hidden = false;
+    currentScene?.jump.setAttribute('aria-current','location');
     currentShot?.jump.removeAttribute('aria-current');
     currentShot = shot;
     shot?.jump.setAttribute('aria-current','location');
@@ -488,7 +649,7 @@ function mountCycles(board, report, word) {
     current?.jump.removeAttribute('aria-current');
     current = seen;
     seen.jump.setAttribute('aria-current','location');
-    for (const item of [seen.jump,shot?.jump].filter(Boolean)) {
+    for (const item of [seen.jump,currentScene?.jump,shot?.jump].filter(Boolean)) {
       const row = item.parentElement;
       const rect = item.getBoundingClientRect(), bounds = row.getBoundingClientRect();
       if (rect.left < bounds.left) row.scrollLeft += rect.left - bounds.left;
@@ -499,10 +660,177 @@ function mountCycles(board, report, word) {
   window.addEventListener('scroll',schedule,{passive:true});
   new ResizeObserver(schedule).observe(nav);
   list.addEventListener('toggle',schedule,true);
+  for (const entry of entries) {
+    const tabs = entry.group.querySelector(':scope > .sequence-tabs');
+    tabs?.addEventListener('click',schedule);
+    tabs?.addEventListener('keydown',schedule);
+  }
   schedule();
 }
 
-function mountEpisodeStages({cards, byShot, content, storyLang}) {
+// Keep the fragment IDs stable for offline bookmarks and older review exports.
+function mountKnowledge(settings, word) {
+  function element(parent, tag, text) {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    parent.append(node);
+    return node;
+  }
+  const terms = settings.querySelector('.ep-prose');
+  const catalog = settings.querySelector('.view-setup-body');
+  const nav = element(settings,'nav');
+  const label = word('지식사전 목차','Knowledge index');
+  nav.setAttribute('aria-label',label);
+  element(nav,'strong',word('바로 찾기','Quick links'));
+  const body = element(settings,'div');
+  body.className = 'knowledge-body';
+  const entries = [];
+  function index(node,id,name) {
+    node.id = 'knowledge-' + id;
+    const link = element(nav,'a',name);
+    link.href = '#' + node.id;
+    entries.push({node,link});
+  }
+  const guide = element(body,'section');
+  guide.className = 'direction-guide';
+  element(guide,'h2',word('장면별 연출','Directing a scene'));
+  element(guide,'p',word('같은 장소에서 카메라가 끊김 없이 이어지고 연기가 14초 이내라면 한 샷으로 찍습니다. 첫 구도와 이후 동작의 참조 이미지를 순서대로 놓고 프롬프트 하나에 담습니다.',
+    'Keep a continuous camera take in one location together for up to 14 seconds. Order the opening frame and action references in a single prompt.'));
+  function genre(id,name,rows) {
+    const section = element(guide,'section');
+    index(section,id,name);
+    element(section,'h3',name);
+    const list = element(section,'dl');
+    for (const [term,description] of rows) {
+      element(list,'dt',term);
+      element(list,'dd',description);
+    }
+  }
+  genre('drama',word('드라마','Drama'),[
+    [word('관계와 거리','Distance'),word('두 사람이 문턱을 사이에 두고 선 모습을 투 샷으로 잡습니다. 한 사람이 비켜서야 다른 사람이 들어올 수 있게 배치합니다.',
+      'Frame both people across a doorway. One must step aside before the other can enter.')],
+    [word('시선과 반응','Reaction'),word('“들어와도 돼요?”라는 말이 끝나도 듣는 사람을 봅니다. 손잡이를 쥔 손이 풀리고 시선이 마주칠 때까지 기다립니다.',
+      'Stay on the listener after “May I come in?” Hold until their grip loosens on the door handle and their eyes meet.')],
+    [word('컷을 바꿀 때','When to cut'),word('화자가 바뀌어도 두 사람의 표정이 보이면 구도를 유지합니다. 손에 숨긴 열쇠가 거절의 이유라면 열쇠를 별도 인서트로 보여줍니다.',
+      'Keep both faces in frame as speakers change. Cut to an insert of the hidden key if it explains the refusal.')]
+  ]);
+  genre('action',word('액션','Action'),[
+    [word('공간과 방향','Geography'),word('와이드 샷으로 달리는 사람과 추격자, 출구를 함께 보여줍니다. 다음 구도에서도 출구를 향하는 방향을 유지합니다.',
+      'Show the runner, pursuer and exit in a wide shot. Preserve the direction toward the exit across cuts.')],
+    [word('동작과 결과','Cause and effect'),word('추격자가 소매를 잡자 달리던 사람이 발을 디디고 몸을 틉니다. 소매가 빠지면서 추격자의 무게가 앞으로 쏠리는 순간까지 이어 갑니다.',
+      'The pursuer grabs a sleeve. The runner plants a foot and turns. Follow the release until the pursuer pitches forward.')],
+    [word('컷을 바꿀 때','When to cut'),word('손이 닿고 풀리는 과정이 보이면 한 샷으로 갑니다. 접촉이 몸에 가리면 손이 보이는 각도로 바꾸고 앞 샷의 발 위치와 균형을 이어 갑니다.',
+      'Hold the take if the grip and release are visible. If the body hides contact, change angle and match foot placement and balance.')]
+  ]);
+  if (terms) {
+    body.append(terms);
+    const heading = document.createElement('h2');
+    heading.textContent = word('이야기 용어','Story terms');
+    terms.prepend(heading);
+    index(terms,'story',heading.textContent);
+  }
+  if (catalog) {
+    body.append(catalog);
+    const ids = ['style','size','angle','movement','focus','depth','transition','render'];
+    [...catalog.children].forEach((node,i) => {
+      const name = node.matches('.style-card') ? word('화풍','Visual style') : node.querySelector('.kt')?.textContent;
+      if (name) index(node,ids[i] || i,name.split(' · ')[0]);
+    });
+  }
+  let active, frame;
+  function track() {
+    frame = 0;
+    if (settings.hidden || !nav.offsetWidth) return;
+    const top = getComputedStyle(nav).position === 'sticky' && nav.offsetWidth >= settings.clientWidth - 40 ? nav.offsetHeight : 0;
+    const end = window.scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
+    const visible = entries.filter(({node}) => node.getBoundingClientRect().top <= top + 36);
+    const selected = entries.find(({node}) => node.matches(':target') && node.getBoundingClientRect().bottom > top &&
+      (end || node.getBoundingClientRect().top <= top + 36));
+    const current = selected || (end ? entries.at(-1) : visible.at(-1)) || entries[0];
+    if (active === current) return;
+    active?.link.removeAttribute('aria-current');
+    active = current;
+    active.link.setAttribute('aria-current','location');
+    const rect = active.link.getBoundingClientRect(), bounds = nav.getBoundingClientRect();
+    if (rect.left < bounds.left || rect.right > bounds.right) nav.scrollLeft += rect.left - bounds.left;
+    if (rect.top < bounds.top || rect.bottom > bounds.bottom) nav.scrollTop += rect.top - bounds.top;
+  }
+  const schedule = () => { if (!frame) frame = requestAnimationFrame(track); };
+  window.addEventListener('scroll',schedule,{passive:true});
+  window.addEventListener('hashchange',schedule);
+  new ResizeObserver(schedule).observe(nav);
+}
+
+function mountShotTabs(card,word,bindTabs) {
+  const head = card.querySelector(':scope > .scene-head');
+  const body = card.querySelector(':scope > .shot-body');
+  if (!head || !body) return;
+  const intent = [...card.querySelectorAll(':scope > :is(.viewer-intent,.cycle-evidence)')];
+  const hook = head.querySelectorAll('.beat-hooktype');
+  if (hook.length) {
+    const notes = document.createElement('div');
+    notes.className = 'shot-hook-notes';
+    notes.append(...hook);
+    intent.push(notes);
+  }
+  const guide = card.querySelector(':scope > .shot-guides');
+  const takes = [...card.querySelectorAll(':scope > :is(.scene-take-gallery,.production-review)')];
+  const assets = [...card.children].filter(n => n.matches('.prop-shot') || n.querySelector(':scope > .shot-references img, :scope > .shot-references .shot-references__item'));
+  const sections = [
+    ['view',word('화면','View'),[body]],
+    ['intent',word('연출 의도','Intent'),intent],
+    ['guides',word('보조 구도','Guides'),guide ? [guide] : []],
+    ['takes',word('테이크','Takes'),takes],
+    ['assets',word('자료','Assets'),assets]
+  ].filter(([, ,nodes]) => nodes.length);
+  if (sections.length < 2) return;
+  const list = document.createElement('div');
+  list.className = 'shot-tabs';
+  list.setAttribute('role','tablist');
+  list.setAttribute('aria-label',head.querySelector('.scene-title')?.textContent || card.id);
+  head.after(list);
+  let last = list;
+  for (const [key,title,nodes] of sections) {
+    const button = document.createElement('button'), panel = document.createElement('div');
+    panel.id = card.id + '-' + key;
+    button.id = panel.id + '-tab';
+    button.type = 'button';
+    button.textContent = title;
+    button.setAttribute('role','tab');
+    button.setAttribute('aria-controls',panel.id);
+    button.setAttribute('aria-selected',String(key === 'view'));
+    button.tabIndex = key === 'view' ? 0 : -1;
+    panel.setAttribute('role','tabpanel');
+    panel.setAttribute('aria-labelledby',button.id);
+    panel.className = 'shot-panel';
+    panel.tabIndex = 0;
+    panel.hidden = key !== 'view';
+    list.append(button);
+    last.after(panel);
+    last = panel;
+    for (const node of nodes) {
+      if (node.matches('details.shot-guides,details.production-review,details.prop-shot')) {
+        const group = document.createElement('div');
+        group.className = node.className;
+        Object.assign(group.dataset,node.dataset);
+        if (node.id) group.id = node.id;
+        const summary = node.querySelector(':scope > summary');
+        if (summary && node.matches('.prop-shot')) {
+          const title = document.createElement('strong');
+          title.textContent = summary.textContent;
+          group.append(title);
+        }
+        summary?.remove();
+        group.append(...node.childNodes);
+        node.remove();
+        panel.append(group);
+      } else panel.append(node);
+    }
+  }
+  bindTabs(list);
+}
+
+function mountEpisodeStages({cards, byShot, content, storyLang, mergePlans, bindTabs}) {
   const board = document.getElementById('app');
   const workflow = document.createElement('section');
   board.before(workflow);
@@ -525,10 +853,11 @@ function mountEpisodeStages({cards, byShot, content, storyLang}) {
   const channel = document.querySelector('.review-sidebar .review-channel');
   if (channel?.textContent.includes('{{')) channel.remove();
   const episodeTitle = heading.querySelector('.doc-title');
+  let useStageTitle = false;
   if (episodeTitle && (!episodeTitle.textContent.trim() || episodeTitle.textContent.includes('{{'))) {
     const draftTitle = /^# (.+)$/m.exec(data.synopsis || data.scenario || '');
-    episodeTitle.textContent = draftTitle?.[1] || word('에피소드 스토리','Episode story');
-    document.title = episodeTitle.textContent;
+    useStageTitle = !draftTitle;
+    if (draftTitle) document.title = episodeTitle.textContent = draftTitle[1];
   }
   function prose(title, text, file, empty) {
     const section = document.createElement('section');
@@ -606,6 +935,7 @@ function mountEpisodeStages({cards, byShot, content, storyLang}) {
     }
     settings.prepend(terms);
   }
+  mountKnowledge(settings,word);
   workflow.append(settings);
   setup?.remove();
   for (const finding of data.dialogueFindings || []) {
@@ -644,7 +974,9 @@ function mountEpisodeStages({cards, byShot, content, storyLang}) {
     '<path d="M5 18V5a2 2 0 0 1 2-2h12v17H7a2 2 0 1 1 0-4h12M9 8h6m-6 3h4"/>'
   ];
   const tabs = definitions.map((tab,i) => {
-    const label = word(tab.ko,tab.en), icon = icons[i];
+    // Exported episodes can still carry the previous label in their saved tab list.
+    const label = tab.id === 'glossary' ? word('지식사전','Knowledge Base') : word(tab.ko,tab.en);
+    const icon = icons[i];
     const button = document.createElement('button');
     button.type = 'button'; button.id = 'ep-tab-' + keys[i];
     button.innerHTML = '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + icon + '</svg>';
@@ -659,9 +991,12 @@ function mountEpisodeStages({cards, byShot, content, storyLang}) {
     list.append(button); return button;
   });
   function show(i) {
+    if (useStageTitle) document.title = episodeTitle.textContent = tabs[i].textContent;
     action.hidden = i >= actions.length || !data.storyRevision || (i === 1 && !data.boardRevision);
     if (!action.hidden) {
       next.firstElementChild.textContent = actions[i];
+      next.setAttribute('aria-label',actions[i]);
+      next.dataset.short = word('프롬프트','Prompts');
       next.dataset.target = String(i + 1);
     }
     panels.forEach((panel,n) => {
@@ -671,8 +1006,10 @@ function mountEpisodeStages({cards, byShot, content, storyLang}) {
     });
     if (i === 1) {
       const bar = board.querySelector('.shot-nav');
+      if (bar?.querySelector('.cycle-index') && action.parentNode !== bar) bar.append(action);
       if (bar?.offsetHeight) document.documentElement.style.setProperty('--shot-nav-offset',(bar.offsetHeight + 24) + 'px');
     }
+    if (i !== 1 && action.parentNode !== document.body) document.body.append(action);
     if (i === 2) scheduleScene();
     if (i !== 1) board.querySelectorAll('audio,video').forEach(media => { if (!media.paused) media.pause(); });
   }
@@ -696,7 +1033,8 @@ function mountEpisodeStages({cards, byShot, content, storyLang}) {
     const target = id.startsWith('cycle-') && rawTarget?.closest?.('details.cycle-band') || rawTarget;
     const owner = target ? panels.findIndex(panel => panel.contains(target)) : -1;
     show(tab >= 0 ? tab : owner >= 0 ? owner : lastViewed);
-    if (!target || tab >= 0) return;
+    if (tab >= 0) { window.scrollTo(0,0); return; }
+    if (!target) return;
     if (/^scene-\d+$/.test(id)) target.querySelector('details.scene-band')?.setAttribute('open','');
     for (let node = target; node; node = node.parentElement) {
       if (node.tagName === 'DETAILS') node.open = true;
@@ -728,7 +1066,7 @@ function mountEpisodeStages({cards, byShot, content, storyLang}) {
   const nav = document.createElement('nav');
   nav.className = 'shot-nav';
   nav.setAttribute('aria-label',byShot ? word('샷별 프롬프트 바로가기','Jump to shot prompts') : word('프롬프트 씬 바로가기','Prompt scenes'));
-  const unit = byShot ? word('샷','Shot') : word('씬','Scene');
+  const unit = byShot ? 'Shot' : 'Scene';
   nav.innerHTML = '<div class="shot-nav-row"><span class="shot-nav-label">' + unit + '</span><div class="shot-nav-links"></div></div>';
   const strip = nav.querySelector('.shot-nav-links');
   const entries = new Map();
@@ -814,7 +1152,8 @@ function mountEpisodeStages({cards, byShot, content, storyLang}) {
     empty.textContent = word('샷을 연출한 뒤 제작 프롬프트를 작성합니다.','Production prompts follow shot direction.');
     prompts.append(empty);
   }
-  mountCycles(board,data.storyCycles,word);
+  mountCycles(board,data.storyCycles,word,mergePlans,bindTabs);
+  if (bindTabs) for (const card of board.querySelectorAll('article.scene[data-shot-id]')) mountShotTabs(card,word,bindTabs);
   // Library copies have a different asset base URL. Fragment links belong to the visible document,
   // including when the reader copies a link or opens it in another tab.
   for (const link of document.querySelectorAll('a[href^="#"]')) {

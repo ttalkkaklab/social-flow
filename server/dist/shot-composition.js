@@ -568,6 +568,7 @@ export function compositionPreview(board, boardSha256, sceneNo, draft, timings, 
         issues.push(...contract.continuityReviews(reviewed, sceneNo, timings));
     }
     const findings = issues.map(row => ({ code: row.code, level: row.level, message: row.what,
+        ...(row.mergePlan && { mergePlan: row.mergePlan }),
         scope: row.where === 'scene ' + sceneNo ? 'scene' : 'shot', shotId: row.where, momentId: row.momentId }));
     const groups = cards.map((card, index) => {
         const time = shotComposition().reviewTiming(card, scene, language);
