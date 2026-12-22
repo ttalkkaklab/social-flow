@@ -2,7 +2,7 @@
   "$schema": "https://open-plugin-spec.org/schema/v1/plugin.json",
   "id": "com.ttalkkaklab.social-flow",
   "name": "social-flow",
-  "version": "0.136.12",
+  "version": "0.136.13",
   "description": "Plan short videos and long-form episodes with recurring characters. Review storyboards, render shots with native dialogue, score the edit and publish approved posts to YouTube, TikTok, Instagram, Facebook Pages and Threads.",
   "author": "Zeans",
   "license": "Apache-2.0",
