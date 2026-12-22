@@ -903,7 +903,7 @@ universal 5% inset. Check the actual final crop and moving-shot endpoints.
 
 ## L11 — Deep focus and shallow depth of field
 
-Choose the subject or planes the audience should see sharply. Two faces on one plane can both be sharp in a shallow shot. Record any focus handoff with its subjects and an action or sound cue. Set listening perspective separately. Review both the focus change and the sound against the finished take. The still-camera focus effect uses a mask and can show edge artifacts.
+Leave depth unset unless the story depends on which subjects or planes are sharp. Two faces on one plane can both be sharp in a shallow shot. Record any focus handoff with its subjects and an action or sound cue. Set listening perspective separately. Review both the focus change and the sound against the finished take. The still-camera focus effect uses a mask and can show edge artifacts.
 
 ## L13–L15 — Camera moves: pan and tilt, dolly and truck, dolly zoom
 

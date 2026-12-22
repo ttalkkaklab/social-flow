@@ -21,7 +21,7 @@ test('the visible cue determines which part of the same emotion needs the frame'
 test('matching a crop alone never borrows the direction of another emotion', () => {
   const danger = directingFromIntent({feel:'Tension',info:'A stranger appears behind her in the corridor.'});
   assert.equal(danger.size,'ws');
-  assert.equal(danger.recommendedDepth,'deep');
+  assert.equal(danger.recommendedDepth,undefined);
   assert.doesNotMatch(JSON.stringify(danger),/void|emptiness|grief/);
   const retreat = directingFromIntent({feel:'Anger',info:'She steps back.'});
   assert.equal(retreat.size,'mfs');
@@ -38,7 +38,7 @@ test('directing hints, size mismatch, emotional shift and detail insert advice s
   ]) {
     const hint = directingFromIntent({feel,info});
     assert.equal(hint?.size, expectedSize, feel);
-    assert.ok(hint?.angleHint && hint?.moveHint && hint?.depthHint);
+    assert.ok(hint?.angleHint && hint?.moveHint);
   }
   // Authored wide size mismatch triggers non-blocking advice even when size is already set.
   const wideHurt = {shot:{feel:'모찌의 서운함',info:'눈빛이 흔들린다',size:'mfs',why:'Keep context.'}};
@@ -127,7 +127,8 @@ test('regression guards: off-screen cues, wide-to-tight landing, pose guides, an
   // Facial shock in a corridor resolves to facial close-up rather than getting swallowed into ws by "복도".
   const corridorShock = directingFromIntent({ feel: '충격과 당혹', info: '복도에서 그 모습을 보고 표정이 굳는다' });
   assert.equal(corridorShock?.size, 'cu');
-  assert.equal(corridorShock?.recommendedDepth, 'shallow');
+  assert.equal(corridorShock?.recommendedDepth, undefined);
+  assert.equal(corridorShock?.depthHint, undefined);
 
   // Depth alignment flags shallow focus when feel/info depends on spatial emptiness, unless rack-focus bridges planes.
   assert.equal(depthIntentFindings({

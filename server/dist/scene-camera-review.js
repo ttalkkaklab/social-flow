@@ -404,7 +404,6 @@ export function cameraReviewPacket(episode, board, sceneNo, confineRoot) {
                 !plan?.feel?.trim() && 'feel', !plan?.info?.trim() && 'info',
                 !contract.VOCAB.SCALES.includes(plan?.size) && 'size',
                 (!contract.VOCAB.ANGLES.includes(plan?.angle) || plan?.angle === 'over') && 'angle',
-                !depth && 'depth',
             ].filter(Boolean);
             if (missing.length)
                 directionProblems.push(`camera_direction_incomplete: ${id} needs ${missing.join(', ')} before review.`);
@@ -425,9 +424,6 @@ export function cameraReviewPacket(episode, board, sceneNo, confineRoot) {
             if (!isV2)
                 for (const error of contract.shotDepthErrors(card))
                     advice.push('camera_depth_invalid: ' + id + ' ' + error);
-        }
-        if (photographic && (card.shot?.feel || card.shot?.info) && !depth) {
-            advice.push('camera_depth_unset: ' + id + ' needs a sharp subject or planes that support its viewer response and discovery order.');
         }
         if (photographic && (card.shot?.feel || card.shot?.info) && !card.shot?.angle) {
             advice.push('camera_angle_unset: ' + id + ' needs an authored camera angle (eye, low, high, dutch, overhead or ground) that serves its viewer response and discovery order.');

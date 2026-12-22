@@ -170,7 +170,7 @@ function evaluateShot(ctx, shot) {
         why: 'Make the decisive detail legible without revealing the next state.',
         angleHint: 'Choose a clear line to the contact point. Use overhead for surface geometry.',
         moveHint: 'Hold through contact unless a shift uncovers the evidence.',
-        depthHint: 'Keep both edges of the interaction legible. Separate overlapping hands.',
+        ...(shot.card.shot?.depth && shot.card.shot.depth.mode !== 'none' ? { depthHint: 'Keep both edges of the interaction legible. Separate overlapping hands.' } : {}),
     } : undefined;
     const opening = insert ?? physical ?? directingFromIntent(shot.card.shot, first?.visible);
     const basis = {

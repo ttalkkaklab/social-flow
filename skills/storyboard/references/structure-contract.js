@@ -310,7 +310,7 @@
   // Focus describes distances. Several readable subjects can occupy the same focal plane.
   const DEPTH_SCHEMA = {
     type: 'object', additionalProperties: false, required: ['mode'],
-    description: 'Optical depth in this shot. Name the sharp plane or the subjects that remain clear across distances. Several people can share a plane.',
+    description: 'Optional optical depth. Omit unless the shot depends on focus. Name the sharp plane or the subjects that remain clear across distances. Several people can share a plane.',
     properties: {
       mode: { type: 'string', enum: ['shallow', 'moderate', 'deep', 'none'], description: 'shallow isolates a plane, moderate keeps the action clear, deep connects near and far planes, none skips optical depth' },
       reads: { type: 'integer', minimum: 1, description: 'How many separate things the viewer must read in this frame at the same time (a face, a document, a person in the doorway)' },
@@ -392,9 +392,7 @@
     const sh = s && s.shot || {}, r = sh.render || {};
     if (!PLACED(s) || !photoRoute(r.mode)) return false;
     const effect = r.mode === 'still_camera' && r.camera && r.camera.effect;
-    const frame = framingOf(s);
-    return FOCUS_EFFECTS.includes(effect) || ['mcu','cu','choker','ecu'].includes(frame.size) || frame.cutRole === 'insert' ||
-      frame.viewpoint === 'ots' || ['two','three','group'].includes(frame.arrangement);
+    return FOCUS_EFFECTS.includes(effect);
   }
   function checkDepths(shots, draft) {
     const out = [];
@@ -404,13 +402,13 @@
       if (!photoRoute(r.mode)) return;
       const add = (msg, level) => out.push({ level: level || (draft ? 'later' : 'bad'), where: 'shot ' + (i + 1), what: 'shot.depth: ' + msg });
       if (d === undefined) {
-        if (depthNeeded(s)) add('name the sharp subject or planes and record shallow, moderate or deep, or none with a reason', s.scene && shots.some(x => x && x.scene === s.scene && x.shot && x.shot.depth) ? undefined : 'warn');
+        if (depthNeeded(s)) add('a still-camera focus effect needs shallow depth and a sharp subject');
         return;
       }
       const errors = validateDepth(d);
       const targets = depthTargetErrors(d);
       errors.forEach(msg => add(msg, targets.includes(msg) ? 'warn' : 'bad'));
-      if (!d || d.mode === 'none') return;
+      if (!d) return;
       const effect = r.mode === 'still_camera' && r.camera && r.camera.effect;
       if (d.mode !== 'shallow' && FOCUS_EFFECTS.includes(effect)) add(effect + ' blurs every plane but one. Choose pull, pan, push or a hold, or declare shallow');
 

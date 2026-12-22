@@ -223,6 +223,10 @@ export function directingFromIntent(plan, opening = '') {
         return;
     if (plan.techniques?.some(t => t.id === 'camera.rack-focus'))
         return { ...hint, recommendedDepth: 'rack', depthHint: 'Keep the opening plane sharp until the cue, then settle on the receiving detail.' };
+    if (!plan.depth || plan.depth.mode === 'none') {
+        const { depthHint, recommendedDepth, ...framing } = hint;
+        return framing;
+    }
     const evidence = focusEvidence(plan, opening);
     if (evidence.layered)
         return { ...hint, recommendedDepth: 'deep', depthHint: 'Keep the near and far clues sharp together.' };
@@ -326,8 +330,10 @@ export function physicalOpening(plan, opening, phase, kind) {
         size: kind === 'ensemble' || scaleContrast.test(opening) ? 'ws' : 'fs',
         angleHint: 'choose a clear side or three-quarter view that separates the silhouettes and shows ' + cue,
         moveHint: 'hold or track along the action axis without losing ' + cue,
-        depthHint: 'keep the active subjects and spatial landmarks legible across the required planes',
-        recommendedDepth: 'deep',
+        ...(plan?.depth && plan.depth.mode !== 'none' ? {
+            depthHint: 'keep the active subjects and spatial landmarks legible across the required planes',
+            recommendedDepth: 'deep',
+        } : {}),
         why: 'Keep ' + cue + ' legible before tightening onto a reaction.',
     };
 }
@@ -586,7 +592,7 @@ export function sizeIntentFindings(card) {
                 findings.push({
                     consequential: true,
                     message: `Shot size ${p.size} is ${dir} than feel/info suggests (${hint.size}). ` +
-                        `Confirm why ${p.size} keeps the cue legible, or align size (${hint.size}), angle (${hint.angleHint}), movement (${hint.moveHint}) and depth (${hint.depthHint}) together.`,
+                        `Confirm why ${p.size} keeps the cue legible, or align size (${hint.size}), angle (${hint.angleHint}), and movement (${hint.moveHint}) together.`,
                 });
             }
         }
