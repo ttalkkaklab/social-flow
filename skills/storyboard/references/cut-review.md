@@ -1,7 +1,7 @@
 # What would the audience lose?
 
 Use this pass on fiction and adaptations, including an inline idea, a chat-only shot
-breakdown, a request to show six stages, a rewrite, an existing cycle and a retake.
+breakdown, a request to show six stages, a rewrite, an existing sequence and a retake.
 Keep the response within the requested scope. Rehearse before showing a draft. Verify
 the recorded board review before spending on shot images or video. Keep notes out of
 audience exports and generation prompts. Chat-only pitches write no episode files or
@@ -25,7 +25,7 @@ For a file-free check pipe JSON to `node skills/storyboard/references/compare-en
 
 1. Read the previous ending. What does the audience already know? Who still lacks
    that information? What does someone stand to lose **now**?
-2. Name the choice and the first event it causes. If removing this entire cycle
+2. Name the choice and the first event it causes. If removing this entire sequence
    leaves the next choice, relationship and audience expectation intact, combine
    it with its neighbour or drop it. Keep a necessary change of place legible.
 3. Rehearse the shortest version that still makes that choice believable. Enter
@@ -45,7 +45,7 @@ For a file-free check pipe JSON to `node skills/storyboard/references/compare-en
    be the point. Keep it when that is the promised emotional payoff.
 
 Respect the user's latest cuts across revisions. Write them back to the source
-used for the next cycle. Reconcile the changed performance with the board and
+used for the next sequence. Reconcile the changed performance with the board and
 selected edit. Do not restore a removed exchange from an older outline. Protect
 locked lines and takes. Report any conflict before changing locked material.
 
@@ -65,7 +65,7 @@ locked lines and takes. Report any conflict before changing locked material.
 ## Independent read
 
 Give a fresh reader only the performed actions, sounds and words in viewing
-order, including the join with the previous cycle. Before revealing the plan,
+order, including the join with the previous sequence. Before revealing the plan,
 record where their expectation changed, the first moment they knew the answer,
 any stretch they would cut or merge, and any deliberate hold they would protect.
 Then map the account to the source IDs. Challenge even unflagged passages.
@@ -143,4 +143,4 @@ Read `production_workflow` status. When `authoringStatus.cutReview` is
 Reuse a `recorded` review for that revision. Changing the plan or losing a
 cue invalidates the read. Existing timing and knowledge checks still apply.
 Follow the channel's duration rules and any narrower cut the user requested.
-When a cycle is too short, try joining the next causal turn before adding time.
+When a sequence is too short, try joining the next causal turn before adding time.

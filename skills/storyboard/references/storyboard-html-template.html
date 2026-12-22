@@ -5392,7 +5392,10 @@ window.STORYBOARD_READY = (async function () {
 
   SCENES.forEach(function (s, i) {
     var v = (s && s.visual) || {}, sl = v.slide;
-    if (window.RENDER_ROUTING) window.RENDER_ROUTING.checkScene(s, { production: window.PRODUCTION }).forEach(function (message) { flag("bad", T.shotCap(i + 1), message); });
+    // A sequence draft can have a chosen medium before it has generation inputs.
+    var planning = ["story", "storyboard"].includes(window.EPISODE_AUTHORING?.stage);
+    var pendingVideo = planning && s.shot?.render?.mode === "generated_video" && !sl && !v.video && v.reuse === undefined;
+    if (window.RENDER_ROUTING) window.RENDER_ROUTING.checkScene(s, { production: window.PRODUCTION, draft: pendingVideo }).forEach(function (message) { flag("bad", T.shotCap(i + 1), message); });
     else flag("bad", T.shotCap(i + 1), "Missing render-routing.js; copy it with the storyboard template");
     var infoType = s && s.shot && s.shot.infoType;
     var infoTypes = ["other", "timeline", "statistic", "principle"];
@@ -7946,7 +7949,7 @@ window.STORYBOARD_READY = window.STORYBOARD_READY.then(async function (promptRev
   if (document.querySelector('.review-shots article.scene[id^="shot-"]')) {
     const nav = document.createElement('nav');
     nav.className = 'shot-nav';
-    nav.setAttribute('aria-label', document.documentElement.lang === 'ko' ? '사이클과 샷 바로가기' : 'Cycle and shot navigation');
+    nav.setAttribute('aria-label', document.documentElement.lang === 'ko' ? '시퀀스와 샷 바로가기' : 'Sequence and shot navigation');
     function measureNav() {
       // A return link scrolls before ResizeObserver sees the storyboard tab again.
       if (!nav.offsetHeight) return;

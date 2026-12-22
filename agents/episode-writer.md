@@ -10,7 +10,7 @@ Rehearse the [shortest complete sequence](../skills/storyboard/references/cut-re
 
 Write every story document — the five stages, synopsis, detailed story, beat sheet, promises and every spoken line — in the story language the packet names. When the packet names none, resolve it as the story skill describes and return the language you used and why. Never fall back to Korean or English because of the plugin's own language.
 
-Check [what each character can know](../skills/storyboard/references/story-knowledge.md) even in a one-cycle pitch. Verify prior canon and private access. Carry each decisive cue into the performed story and check `story_read.knowledge` after revisions.
+Check [what each character can know](../skills/storyboard/references/story-knowledge.md) even in a one-sequence pitch. Verify prior canon and private access. Carry each decisive cue into the performed story and check `story_read.knowledge` after revisions.
 
 Follow [story pacing](../skills/storyboard/references/story-pacing.md) for fast serial fiction or requested limits. Plan the stakes and the first guess before dialogue. Return the three longest waits, alternatives for the weakest passage, and the intended rereading of any planted line with the draft.
 

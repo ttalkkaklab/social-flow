@@ -1,6 +1,6 @@
 # Production order
 
-For fiction and adaptations run the [cut review](../storyboard/references/cut-review.md) on the performed story and again on the directed board before shot images. Include inline plans, resumed cycles and direct provider requests. Never use a scratch script or a production copy to evade the source episode's review. Keep recovery of existing jobs available.
+For fiction and adaptations run the [cut review](../storyboard/references/cut-review.md) on the performed story and again on the directed board before shot images. Include inline plans, resumed sequences and direct provider requests. Never use a scratch script or a production copy to evade the source episode's review. Keep recovery of existing jobs available.
 
 Direct [sequences](../storyboard/references/storyboard-design.md#direct-every-board-as-episode--sequences--scenes--shots) in `storyboard_sequence` and read `sequenceReview`. Production calls may cross boundaries. Preserve playback order.
 

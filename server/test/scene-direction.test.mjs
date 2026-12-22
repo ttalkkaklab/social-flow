@@ -104,6 +104,10 @@ test('staged camera keys give the size change, travel and turn the review shows'
 
 test('one generated framing can name its role and viewpoint without introducing a cut', () => {
   for (const words of [
+    'No captions, music or cuts.',
+    'No dialogue, music, subtitles or cuts.',
+    'No music, subtitles, cuts or extra dialogue.',
+    'No other people, voices, music, text, cuts or camera movements.',
     'Close-up of the subject, from ground level, the lens just above the floor, insert shot.',
     'Close-up, the face and the top of the shoulders, crown lightly cropped, at eye level, reaction shot.',
     'Opening crop: Full shot from head to toe with room on both sides. Opening viewpoint: frontal view of the subject; gaze follows the action, not automatically the lens.',

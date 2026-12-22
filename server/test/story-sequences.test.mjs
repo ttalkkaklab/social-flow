@@ -91,6 +91,7 @@ test('one source drives playback including inserts, answer, role cues, timing an
 
 test('the audience needs a retained cue before a decision, even inside a single shot',t=>{
   const {dir,board,shots,q,review}=draft(t);
+  shots[0].duration=shots[3].duration=12;
   const report=groups.readCycles(dir,board);
   assert.equal(report.issue,undefined);
   writeFileSync(join(dir,'scenes.js'),serializeBoard(board));
@@ -337,4 +338,29 @@ test('blind prefix checks speech endpoints and unkeyed, aliased or duplicated ac
   delete window.readWindow;
   window.requiresRead=false;
   assert.throws(prefix,/cannot verify/);
+});
+
+test('every channel checks the six ordered steps and the inclusive edited sequence length',t=>{
+  const {dir,board,shots,q}=draft(t);
+  const report=()=>groups.readCycles(dir,board);
+  const errors=()=>report().findings.filter(f=>f.level==='bad').map(f=>f.code);
+  for (const seconds of [30,80,29.99,80.01]) {
+    for (const shot of shots) shot.duration=seconds/4;
+    assert.equal(report().timing[0].editedSeconds,seconds);
+    assert.equal(errors().includes('sequence_underrun'),seconds<30);
+    assert.equal(errors().includes('sequence_overrun'),seconds>80);
+    assert.ok(!errors().includes('pacing_required'));
+  }
+  for (const shot of shots) {
+    shot.edit={in:0,out:10};
+    shot.performance[0].durationSeconds=6;
+  }
+  assert.equal(report().timing[0].editedSeconds,40);
+  assert.deepEqual(errors(),[],report().issue);
+  q.steps.attempt=['gift'];
+  assert.match(report().issue,/discovery precedes attempt/);
+  q.steps.attempt={shots:['s0001'],text:'Asks about the fare.'};
+  assert.ok(errors().includes('sequence_incomplete'));
+  delete q.steps.attempt;
+  assert.ok(errors().includes('sequence_plan'));
 });

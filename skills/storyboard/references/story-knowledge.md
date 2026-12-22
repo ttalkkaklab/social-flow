@@ -1,6 +1,6 @@
 # What each character can know
 
-Before pitching even a single cycle in chat, read the last approved exchange and the relevant world rules. Answer **how does this person know that, at this instant?** Trace the person who acts and each person who responds separately. The writer, viewer and other characters may have different information.
+Before pitching even a single sequence in chat, read the last approved exchange and the relevant world rules. Answer **how does this person know that, at this instant?** Trace the person who acts and each person who responds separately. The writer, viewer and other characters may have different information.
 
 ## Write the turn
 

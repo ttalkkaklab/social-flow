@@ -413,6 +413,8 @@
     let prose = text(words).replace(/"[^"\n]*"|“[^”\n]*”|「[^」\n]*」|『[^』\n]*』|«[^»\n]*»|‘[^\n]*?’(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])'[^\n]*?'(?![\p{L}\p{N}])/gu,' ');
     const edit = /\b(?:cut(?:s|ting)? (?:to|away|back)|(?:jump|hard|match) cut\b|(?:dissolve|fade|switch)(?:s)? to (?:a |the )?(?:shot|view|close[- ]?up|insert|reverse)|(?:take|show|switch to) (?:a |the )?(?:reverse angle|insert shot))\b|(?:^|[.!?;:]\s*|,\s*(?:then\s+)?|\bthen\s+)(?:reverse (?:angle|to)|insert (?:shot|close[- ]?up))\b/gi;
     if (singleShot) {
+      // A negative list can end in "cuts" or name it between two other exclusions.
+      prose = prose.replace(/\bno\s+(?:(?:other people|voices?|dialogue|music|captions?|subtitles?|text)(?:\s*,\s*|\s+)(?:(?:or|and)\s+)?)+cuts\b(?=\s*(?:[,.!?;]|or\b|and\b|$))/gi,'no cuts');
       // The compiler appends a cut role to one scale and angle. Keep the
       // scale in the check so a subsequent unmotivated setup is still visible.
       prose = prose.replace(/(^|[.!?;\n])(\s*(?:(?:extreme|big|medium|tight)[ -])?(?:close[- ]?up|(?:long|wide|full|medium|medium full) shot)\b[^.!?;\n]{0,220}),\s*(?:insert|reaction) shot(?=\s*(?:[.!?;\n]|$))/gi,
