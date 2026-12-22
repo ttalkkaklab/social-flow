@@ -114550,15 +114550,15 @@ function flowInputs(files3, board, localBlocking = false, previousCast = false, 
         blockers.add("invalid_character_id");
         continue;
       }
-      const binding = cast.filter((p) => p.id === id8), matches = people.filter((p) => p.id === id8);
-      if (binding.length !== 1 || matches.length > 1) blockers.add("cast_binding_unverified");
-      const person = { ...binding[0], ...matches[0] };
+      const binding2 = cast.filter((p) => p.id === id8), matches = people.filter((p) => p.id === id8);
+      if (binding2.length !== 1 || matches.length > 1) blockers.add("cast_binding_unverified");
+      const person = { ...binding2[0], ...matches[0] };
       const folder = join20(files3.channel, "assets/characters", id8);
       const identity2 = join20(folder, "identity.md");
       let source4 = "";
       try {
         source4 = files3.read(identity2);
-        if ([binding[0]?.source, person.source].some((p) => word2(p).endsWith("identity.md") && files3.locate(word2(p)) !== files3.locate(identity2)) || person.identitySha256 && person.identitySha256 !== hash4(Buffer.from(source4))) blockers.add("identity_changed");
+        if ([binding2[0]?.source, person.source].some((p) => word2(p).endsWith("identity.md") && files3.locate(word2(p)) !== files3.locate(identity2)) || person.identitySha256 && person.identitySha256 !== hash4(Buffer.from(source4))) blockers.add("identity_changed");
       } catch {
         blockers.add("identity_unverified");
       }
@@ -114658,7 +114658,9 @@ function flowInputs(files3, board, localBlocking = false, previousCast = false, 
         }
       }
     }
-    const location2 = word2(v.locationId) || (previousAssets ? "" : word2(card.locationId) || word2(scene.locationId));
+    const binding = object6(card.shot?.location);
+    const zone = previousAssets ? "" : word2(binding.zoneId);
+    const location2 = word2(v.locationId) || (previousAssets ? "" : word2(card.locationId) || word2(scene.locationId) || zone && word2(binding.id));
     if (location2) {
       const places = locations.filter((p) => p.id === location2);
       let sharedFolder = "";
@@ -114669,7 +114671,7 @@ function flowInputs(files3, board, localBlocking = false, previousCast = false, 
       }
       const place = places[0] ?? {};
       const panels = object6(place.panels);
-      const view = word2(v.locationView);
+      const view = zone ? zone + "-" + (word2(object6(v.camera).backgroundView) || "front") : word2(v.locationView);
       const linked = refs.filter((r5) => ["background", "location"].includes(word2(r5.role)));
       const panel = view ? panels[view] : place.imageUrl || place.referenceImage;
       const path56 = linked.length === 1 ? linked[0].path : sharedFolder && word2(panel) ? resolve11(sharedFolder, word2(panel)) : panel;
@@ -125470,7 +125472,7 @@ function buildShotImageRequest(args, win) {
       level: "warn",
       code: "location_panel_missing",
       where: args.id,
-      what: `location_panel_missing: the ${location2} set has no ${backgroundView} panel, so its look comes from the style and prompt alone \u2014 make the panel from the set's guide (location_manage match) and save it as panels.${backgroundView}`
+      what: `location_panel_missing: the ${location2} set has no ${backgroundView} panel, so its look comes from the style and prompt alone \u2014 make the panel from the set's guide (location_manage match) and save it as ${zone ? `panels["${zone}-${backgroundView}"]` : `panels.${backgroundView}`}`
     });
     else if (!plate) {
       try {
@@ -151615,7 +151617,7 @@ var require_location_assets = __commonJS({
           throw Error("whole_set_required: changed survey guide for " + view + " in " + relative6);
         result2.views[side3] = { ...r5, status: !panel ? "panel_missing" : r5.score < G.WARN_BELOW ? "misaligned" : "aligned" };
       }
-      result2.next = Object.entries(result2.views).filter(([, v]) => v.status !== "aligned").map(([view, v]) => `${view}: ${v.status === "panel_missing" ? "no panel" : "score " + v.score + " is under " + G.WARN_BELOW}; make the ${view} panel by editing ${v.guide} into the real place (keep its camera, horizon and every object where it stands; paint materials and light), save it as panels.${view} and run match again`);
+      result2.next = Object.entries(result2.views).filter(([, v]) => v.status !== "aligned").map(([view, v]) => `${view}: ${v.status === "panel_missing" ? "no panel" : "score " + v.score + " is under " + G.WARN_BELOW}; make the ${view} panel by editing ${v.guide} into the real place (keep its camera, horizon and every object where it stands; paint materials and light), save it as ${m2.site ? `panels["${sites.panel(zoneId, view)}"]` : `panels.${view}`} and run match again`);
       return result2;
     }
     function approve(win, index2, dir, { reviewer, notes }) {

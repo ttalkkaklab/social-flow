@@ -5124,7 +5124,7 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
   // The real place picture beside a set: missing, or painted from another layout than the set's, it fights the guide.
   if (set && location && args.frame === 'start') {
     if (typeof selected !== 'string' || !selected) warnings.push({ level: 'warn', code: 'location_panel_missing', where: args.id,
-      what: `location_panel_missing: the ${location} set has no ${backgroundView} panel, so its look comes from the style and prompt alone — make the panel from the set's guide (location_manage match) and save it as panels.${backgroundView}` });
+      what: `location_panel_missing: the ${location} set has no ${backgroundView} panel, so its look comes from the style and prompt alone — make the panel from the set's guide (location_manage match) and save it as ${zone ? `panels["${zone}-${backgroundView}"]` : `panels.${backgroundView}`}` });
     else if (!plate) {
       try {
         const matched = locationContract().panelMatch(win, boardDir, location, [backgroundView], zone).views[backgroundView];

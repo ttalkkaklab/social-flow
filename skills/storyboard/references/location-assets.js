@@ -1051,7 +1051,7 @@ function panelMatch(win,dir,locationId,views=['front','back'],zoneId){
       throw Error('whole_set_required: changed survey guide for '+view+' in '+relative);
     result.views[side]={...r,status:!panel?'panel_missing':r.score<G.WARN_BELOW?'misaligned':'aligned'};
   }
-  result.next=Object.entries(result.views).filter(([,v])=>v.status!=='aligned').map(([view,v])=>`${view}: ${v.status==='panel_missing'?'no panel':'score '+v.score+' is under '+G.WARN_BELOW}; make the ${view} panel by editing ${v.guide} into the real place (keep its camera, horizon and every object where it stands; paint materials and light), save it as panels.${view} and run match again`);
+  result.next=Object.entries(result.views).filter(([,v])=>v.status!=='aligned').map(([view,v])=>`${view}: ${v.status==='panel_missing'?'no panel':'score '+v.score+' is under '+G.WARN_BELOW}; make the ${view} panel by editing ${v.guide} into the real place (keep its camera, horizon and every object where it stands; paint materials and light), save it as ${m.site?`panels["${sites.panel(zoneId,view)}"]`:`panels.${view}`} and run match again`);
   return result;
 }
 function approve(win,index,dir,{reviewer,notes}){

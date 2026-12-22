@@ -516,6 +516,28 @@ function stagePicture({dir,board,shot,write}){
   return pin;
 }
 
+test('Flow selects the bound zone and camera side without changing earlier paid attachments',async t=>{
+  const f=await fixture(t),{episode,board,shot}=f;
+  const scene=board.STRUCTURE.scenes[0];
+  stagePicture(f);
+  Object.assign(shot.shot.location,{id:'dock',zoneId:'pier'});
+  shot.visual.locationId='dock';
+  shot.visual.locationView='front';
+  shot.visual.references=[{role:'background',use:'image',path:'boat.png'}];
+  board.SB_DOC={locations:[{id:'dock',panels:{front:'boat.png','pier-front':'boat.png','pier-back':'guide.png'}}]};
+  const background=previous=>flowInputs(localSources(episode),board,false,false,false,false,previous)
+    (shot,scene,true,[],new Set()).inputs.find(i=>i.role==='background');
+  delete shot.visual.locationView;
+  assert.equal(background(false).detail.view,'pier-front');
+  shot.visual.locationView='front';
+  shot.visual.camera={backgroundView:'back'};
+  assert.equal(background(false).detail.view,'pier-back');
+  assert.match(background(false).source.path,/guide\.png$/);
+  assert.equal(background(true).detail.view,'front');
+  delete board.SB_DOC.locations[0].panels['pier-back'];
+  assert.equal(background(false).problem,'source_missing');
+});
+
 test('an earlier paid Flow request keeps its staged opening without newly inferred sheet references',async t=>{
   const f=await fixture(t),{episode,board,shot}=f;
   const scene=board.STRUCTURE.scenes[0];

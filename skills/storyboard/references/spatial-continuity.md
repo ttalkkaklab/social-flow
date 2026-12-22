@@ -17,7 +17,9 @@ Before shot prompts, put the occupants, seat marks and fixed landmarks of a cont
 `SB_DOC.spatialContinuity`. Keep the same map through scene changes, cutaways and sequences.
 Use `storyboard_read` to retrieve it. With `storyboard_apply`, merge the property into the complete
 existing `globals.SB_DOC` and supply the current `expectedSha256`. Preserve cast, props and places.
-Use the Blender location ID as the place key, or the stable `shot.location.continuityGroup` if set.
+For a whole site, key each place by `<site>/<zone>`, such as `market/dining`. Keep every
+zone in the same Blender coordinate system. On legacy boards use the Blender location ID
+or the stable `shot.location.continuityGroup` if set.
 Use a different group for a different physical set. Cameras on opposite sides of a table share
 one world. Converting two local origins requires measuring them against common set marks.
 
