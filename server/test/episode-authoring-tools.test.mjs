@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ROUTES } from '../dist/handlers.js';
 import { TOOLS } from '../dist/tools.js';
-import { reviewedFixture, setupProject, synopsisFixture, storyStages, fictionRead } from './workflow-fixture.mjs';
+import { reviewedFixture, setupProject, synopsisFixture, storyStages, fictionRead, ticketCutReview } from './workflow-fixture.mjs';
 import { manageProject } from '../dist/project.js';
 import { readBoard } from '../dist/storyboard.js';
 import glossary from '../../skills/_shared/episode-authoring/glossary.js';
@@ -237,7 +237,14 @@ async function reviewedSequence(t) {
   assert.equal((await call('story_read',{episode})).synopsisPresentation,plan.presentation);
   const workflow = args => call('production_workflow',{episode,...args});
   const status = async () => (await workflow({action:'status'})).authoringStatus;
-  const complete = (authoringStage,expectedRevision) => workflow({action:'complete',authoringStage,expectedRevision,decisionRead:fictionRead(expectedRevision)});
+  const [review]=ticketCutReview();
+  delete review.cycle;
+  const cutReview=[{...review,sequence:'q1',
+    comparison:{before:'Both need the bus.',after:'Only the child rides.',axis:'choice',
+      firstChange:{id:'s0001',quote:plan.events[1].text},verdict:'keep'},
+    understanding:[{before:'gift',quotes:[plan.events[0].text],inference:'The single fare cannot cover both riders.',verdict:'clear'}]}];
+  const complete = (authoringStage,expectedRevision) => workflow({action:'complete',authoringStage,expectedRevision,decisionRead:{
+    ...fictionRead(expectedRevision),...(authoringStage==='storyboard' && {cutReview})}});
   await assert.rejects(workflow({action:'complete',authoringStage:'story',expectedRevision:(await status()).storyRevision}),/knowledge_read/);
   await complete('story',(await status()).storyRevision);
   const board = async (name,args) => {
@@ -316,6 +323,9 @@ test('a reviewed v2 proposal writes one shot for multiple story beats with no pe
   const longer = [{...draft[0],duration:337/24}];
   assert.equal((await preview(longer)).status,'blocked');
   assert.equal((await preview([{...draft[0],duration:null}])).status,'needs_direction');
+  assert.equal((await preview([{...draft[0],actionGuides:['palm','pass','gift']}])).status,'ready');
+  assert.equal((await preview([{...draft[0],actionGuides:['pass','palm']}])).status,'blocked');
+  assert.equal((await preview([{...draft[0],actionGuides:['palm','unknown']}])).status,'blocked');
   await assert.rejects(confirm([{...draft[0],duration:13}],proposed.proposalId), /shot_plan_stale/);
   await assert.rejects(board('storyboard_shot',{completeScene:1,shots:[]}), /moment_missing/);
   assert.equal(readBoard(dir).sha256,expectedSha256);
@@ -338,8 +348,55 @@ test('a reviewed v2 proposal writes one shot for multiple story beats with no pe
   assert.equal(win.SCENES[0].shot.info,draft[0].info);
   assert.deepEqual(win.SCENES[0].visual.guideFrames.map(g=>g.momentIds),[['palm'],['pass'],['gift']]);
   assert.equal(win.SCENES[0].shot.cameraWork.technique,'camera.static');
+  const current=readBoard(dir);
+  const baseCard=current.win.SCENES[0];
+  const actionRehearsal={tool:'seedance_img2video',model:'dreamina-seedance-2-0-260128',kind:'sustained',
+    boardRevision:current.sha256,resetReason:'First scene of the fare exchange.',
+    shots:[{id:baseCard.id,duration:14,beats:baseCard.moments.map((m,i)=>({id:m.id,motion:m.visible,rhythm:'carry',
+      ...(i===2 && {consequence:'The coin is no longer visible.'})}))}]};
+  const enriched=await call('action_rehearse',actionRehearsal);
+  const changes=[{id:baseCard.id,scene:baseCard.scene,summary:baseCard.summary,moments:baseCard.moments.map((m,i)=>({...m,...enriched.proposals[0].moments[i]}))}];
+  const guard={expectedSha256:current.sha256,preserveAction:true,actionRehearsal};
+  const previewEdit=(more={})=>call('shot_composition_preview',{path:dir,sceneNo:1,draft:changes,...guard,...more});
+  const locked=await previewEdit();
+  assert.equal(locked.status,'ready',JSON.stringify(locked.findings));
+  await assert.rejects(previewEdit({actionRehearsal:{...actionRehearsal,tool:'google_flow_frames'}}),/Flow editor/);
+  const supported=structuredClone(actionRehearsal);
+  supported.shots[0].beats[0].support='Her arm rests on the rail.';
+  await assert.rejects(previewEdit({actionRehearsal:supported}),/omit support/);
+  await assert.rejects(previewEdit({draft:[{...changes[0],place:'Side street'}]}),/action_changed/);
+  await assert.rejects(previewEdit({actionRehearsal:{...actionRehearsal,pace:'continuous'}}),/action_changed/);
+  await assert.rejects(previewEdit({actionRehearsal:{...actionRehearsal,shots:[{...actionRehearsal.shots[0],duration:6}]}}),/action_changed/);
+  const lost=structuredClone(changes);lost[0].moments[1].visible='She drops the fare.';
+  await assert.rejects(previewEdit({draft:lost}),/action_changed/);
+  await assert.rejects(previewEdit({actionRehearsal:{...actionRehearsal,tool:'seedance_reference'}}),/action_changed/);
+  await assert.rejects(board('storyboard_shot',{shots:changes,proposalId:locked.proposalId,expectedSha256:current.sha256}),/shot_plan_stale/);
+  assert.equal(readBoard(dir).sha256,current.sha256);
+  await board('storyboard_shot',{...guard,shots:changes,proposalId:locked.proposalId});
+  assert.deepEqual(readBoard(dir).win.SCENES[0].moments,changes[0].moments);
+  assert.deepEqual(readBoard(dir).win.SCENES[0].visual.guideFrames,baseCard.visual.guideFrames);
   await assert.rejects(confirm(draft,proposed.proposalId),/head_moved/);
   await assert.rejects(preview(draft),/head_moved/);
+  {
+    const cur=readBoard(dir).sha256;
+    const optedDraft=[{...draft[0],size:win.SCENES[0].shot.size,why:win.SCENES[0].shot.why,actionGuides:['opening','pass','gift']}];
+    const optedPreview=await call('shot_composition_preview',{path:dir,sceneNo:1,expectedSha256:cur,draft:optedDraft});
+    assert.equal(optedPreview.status,'ready');
+    await board('storyboard_shot',{shots:optedDraft,completeScene:1,expectedSha256:cur,proposalId:optedPreview.proposalId});
+    assert.deepEqual(readBoard(dir).win.SCENES[0].videoDirection,{actionGuides:['opening','pass','gift']});
+    const afterOpt=readBoard(dir).sha256;
+    const motionDraft=[{...optedDraft[0],actionGuides:null,motionReferencePaths:['motion/s0001-cuboid.mp4']}];
+    const motionPreview=await call('shot_composition_preview',{path:dir,sceneNo:1,expectedSha256:afterOpt,draft:motionDraft});
+    assert.equal(motionPreview.status,'ready');
+    await board('storyboard_shot',{shots:motionDraft,completeScene:1,expectedSha256:afterOpt,proposalId:motionPreview.proposalId});
+    assert.deepEqual(readBoard(dir).win.SCENES[0].videoDirection,{motionReferencePaths:motionDraft[0].motionReferencePaths});
+    const afterMotion=readBoard(dir).sha256;
+    const clearedDraft=[{...motionDraft[0],motionReferencePaths:null}];
+    const clearedPreview=await call('shot_composition_preview',{path:dir,sceneNo:1,expectedSha256:afterMotion,draft:clearedDraft});
+    assert.equal(clearedPreview.status,'ready');
+    await board('storyboard_shot',{shots:clearedDraft,completeScene:1,expectedSha256:afterMotion,proposalId:clearedPreview.proposalId});
+    assert.equal(readBoard(dir).win.SCENES[0].videoDirection,undefined);
+  }
   const landing={subject:'The closed fist',crop:'Both wrists still visible.'};
   const observedReads={mediaSha256:'a'.repeat(64),windows:[{momentId:'gift',start:2,end:3}]};
   await board('shot_characters',{shots:[{id:win.SCENES[0].id,characters:[]}]});
@@ -376,6 +433,25 @@ test('a reviewed v2 proposal writes one shot for multiple story beats with no pe
   await assert.rejects(icons({feel:null}),/viewer_intent_required/);
   assert.equal(readBoard(dir).win.SCENES[0].shot.feel,draft[0].feel);
   assert.equal(readBoard(dir).win.SCENES[0].observedReads,undefined);
+  const spec={version:1,source:'The child takes the coin.',entities:{coin:'the coin',child:'the child',palm:'the palm'},
+    motions:[{id:'give',shot:saved.id,moment:'pass',actor:'coin',kind:'solo',profiles:[],verb:'slide',
+      path:'forward',rhythm:'carry',effects:[{id:'take',shot:saved.id,moment:'gift',outcome:'travel',target:'child',witness:'palm'}]}]};
+  const request={path:dir,sceneNo:1,expectedSha256:before};
+  const result=await call('action_resolve',{...request,draft:spec});
+  assert.equal(result.status,'preview_ready');
+  const approval=await call('shot_composition_preview',{...request,actionSpec:result.draft,draft:result.shots});
+  assert.equal(approval.status,'ready',JSON.stringify(approval.findings));
+  const write={expectedSha256:before,proposalId:approval.proposalId,shots:result.shots};
+  await assert.rejects(board('storyboard_shot',{...write,actionSpec:{...spec,texture:'crisp'}}),/shot_plan_stale/);
+  await board('storyboard_shot',{...write,actionSpec:result.draft});
+  assert.deepEqual(readBoard(dir).win.STRUCTURE.scenes[0].actionSpec,result.draft);
+  assert.match((await call('prompt_read',{episode})).videoPrompts[0].structuredPrompt,/location sound/);
+  await assert.rejects(board('storyboard_shot',{shots:[],completeScene:1,actionSpec:spec}),/shot_plan_stale/);
+  await assert.rejects(board('storyboard_shot',{shots:[{id:saved.id,scene:1,summary:saved.summary,moments:saved.moments}]}),/projection drift/);
+  const exit={...request,expectedSha256:readBoard(dir).sha256,actionSpec:null};
+  const released=await call('shot_composition_preview',{...exit,draft:result.shots});
+  await board('storyboard_shot',{shots:result.shots,actionSpec:null,expectedSha256:exit.expectedSha256,proposalId:released.proposalId});
+  assert.equal(readBoard(dir).win.STRUCTURE.scenes[0].actionSpec,undefined);
 });
 
 test('Canonical storyboard routes hand a reviewed episode to the prompt writer', async t => {
@@ -400,6 +476,22 @@ test('Canonical storyboard routes hand a reviewed episode to the prompt writer',
   await changeExit({transition:'end'});
   await assert.rejects(complete('storyboard',(await status()).boardRevision), /blender_previz_required/);
   t.mock.method(locations,'requireStoryboardPreviz',()=>{});
+  await assert.rejects(complete('storyboard',(await status()).boardRevision), /cut_review_plan/);
+  const first=readBoard(dir);
+  assert.equal(first.win.STRUCTURE.version,'structure-v2');
+  await board('storyboard_apply',{draft:true,expectedSha256:first.sha256,shotsById:[{id:'s0001',
+    shot:{...first.win.SCENES[0],performance:synopsisFixture().events.map(({key,kind,text})=>({key,kind,text}))}}]});
+  const expectedSha256=readBoard(dir).sha256;
+  await board('storyboard_sequence',{expectedSha256,sequences:[{id:'q1',question:'Who rides?',stakes:'One will walk.',
+    actor:'Courier',answerEvent:'gift',mustUnderstand:[{before:'gift',fact:'There is one fare.',evidence:['fare']}],
+    steps:{goal:['fare'],attempt:['fare'],discovery:['fare'],judgment:['gift'],choice:['gift'],consequence:['gift']}}]});
+  const next=readBoard(dir);
+  assert.notEqual(next.sha256,expectedSha256);
+  await board('storyboard_sequence',{expectedSha256:next.sha256,sequences:[{id:'q1',steps:{judgment:{text:'She can walk.',events:['gift']}}}]});
+  const directed=await call('storyboard_read',{path:dir,level:'direction'});
+  assert.equal(directed.sequences[0].steps.goal.text,synopsisFixture().events[0].text);
+  assert.equal(directed.sequences[0].steps.judgment.text,'She can walk.');
+  assert.equal(directed.sequences[0].question,'Who rides?');
   await complete('storyboard',(await status()).boardRevision);
   const read = () => call('prompt_read',{episode});
   const reviewed = await read();

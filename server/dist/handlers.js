@@ -27,6 +27,7 @@ import { designGeminiVoice, voiceDesignSchema } from './voice-design.js';
 import { reviewActing as reviewTtsActing, actingReviewSchema as ttsActingReviewSchema } from './tts-acting-review.js';
 import { manageVoiceAudition, voiceAuditionSchema } from './voice-audition.js';
 import { manageLocation } from './location.js';
+import { episodePackaging, packagingSchema } from './packaging.js';
 import { episodeCoverSchema, setCover, renderCover, readCover } from './cover.js';
 import { manageProject, requireReadyProject } from './project.js';
 import { planStoryCatharsis, planStoryEmotion, planStoryIntensity, storyCatharsisSchema, storyEmotionSchema, storyIntensitySchema } from './story-devices.js';
@@ -418,13 +419,14 @@ const ytDescription = z
         `Korean is 3 bytes per character, so the effective limit is about ${Math.floor(YT_DESCRIPTION_MAX_BYTES / 3)} characters.`,
 }));
 const youtubePublishSchema = z.object({
+    thumbnailSha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
     h3DeliveryLevel: z.union([z.literal(1), z.literal(2)]).optional(),
     videoFilePath: z.string().min(1),
     title: z
         .string()
         .min(1)
-        .max(100)
-        .regex(/^[^<>]*$/, 'YouTube rejects angle brackets in titles'),
+        .regex(/^[^<>]*$/, 'YouTube rejects angle brackets in titles')
+        .refine(value => Array.from(value).length <= 100, 'Maximum 100 characters'),
     // YouTube measures the description in **bytes** (5000) — not characters.
     // z.string().max(5000) counts UTF-16 code units, so it would pass 5000 Korean
     // characters — which is 15,000 bytes and the API rejects it. Long-form carries the
@@ -1372,6 +1374,14 @@ export const ROUTES = {
     },
     production_workflow: async (args) => text(JSON.stringify(manageWorkflow(args), null, 2)),
     // ── Storyboard ──
+    episode_packaging: async (args) => {
+        try {
+            return text(JSON.stringify(episodePackaging(parseArgs(packagingSchema, args)), null, 2));
+        }
+        catch (error) {
+            return text(error.message, true);
+        }
+    },
     episode_cover: async (args) => {
         const { path, action, decision } = parseArgs(episodeCoverSchema, args);
         if (action === 'set') {

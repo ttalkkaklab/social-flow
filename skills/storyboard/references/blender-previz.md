@@ -8,7 +8,7 @@ location source images. It avoids independently rebuilding the room for each cut
 The bridge below remains the articulated acting path; its output should be compared
 with the bound location references. A standalone clip does not certify cross-shot geography.
 
-Render preview movies only when the user explicitly requests local playback. Never send a preview movie to a video model.
+Keep review movies local. Follow [action references by model](action-direction.md#action-references-by-model) for H3 change pictures and dedicated Blender cuboid motion clips on premium routes.
 
 Use [sheet staging](sheet-staging.md) for all normal storyboard work. The contact sheet
 and the image model's composition PNGs require no movie. A saved renderer only selects

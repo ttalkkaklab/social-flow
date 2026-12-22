@@ -357,9 +357,9 @@ var require_legacy_streams = __commonJS({
         this.mode = 438;
         this.bufferSize = 64 * 1024;
         options = options || {};
-        var keys2 = Object.keys(options);
-        for (var index = 0, length = keys2.length; index < length; index++) {
-          var key = keys2[index];
+        var keys3 = Object.keys(options);
+        for (var index = 0, length = keys3.length; index < length; index++) {
+          var key = keys3[index];
           this[key] = options[key];
         }
         if (this.encoding) this.setEncoding(this.encoding);
@@ -405,9 +405,9 @@ var require_legacy_streams = __commonJS({
         this.mode = 438;
         this.bytesWritten = 0;
         options = options || {};
-        var keys2 = Object.keys(options);
-        for (var index = 0, length = keys2.length; index < length; index++) {
-          var key = keys2[index];
+        var keys3 = Object.keys(options);
+        for (var index = 0, length = keys3.length; index < length; index++) {
+          var key = keys3[index];
           this[key] = options[key];
         }
         if (this.start !== void 0) {
@@ -1123,7 +1123,7 @@ var require_signal_exit = __commonJS({
         }
         assert.equal(typeof cb, "function", "a callback must be provided for exit handler");
         if (loaded === false) {
-          load21();
+          load23();
         }
         var ev = "exit";
         if (opts && opts.alwaysLast) {
@@ -1183,7 +1183,7 @@ var require_signal_exit = __commonJS({
         return signals;
       };
       loaded = false;
-      load21 = function load22() {
+      load23 = function load24() {
         if (loaded || !processOk(global.process)) {
           return;
         }
@@ -1200,7 +1200,7 @@ var require_signal_exit = __commonJS({
         process2.emit = processEmit;
         process2.reallyExit = processReallyExit;
       };
-      module.exports.load = load21;
+      module.exports.load = load23;
       originalProcessReallyExit = process2.reallyExit;
       processReallyExit = function processReallyExit2(code) {
         if (!processOk(global.process)) {
@@ -1236,7 +1236,7 @@ var require_signal_exit = __commonJS({
     var emit;
     var sigListeners;
     var loaded;
-    var load21;
+    var load23;
     var originalProcessReallyExit;
     var processReallyExit;
     var originalProcessEmit;
@@ -1355,68 +1355,68 @@ var require_lockfile = __commonJS({
       });
     }
     function updateLock(file2, options) {
-      const lock2 = locks[file2];
-      if (lock2.updateTimeout) {
+      const lock3 = locks[file2];
+      if (lock3.updateTimeout) {
         return;
       }
-      lock2.updateDelay = lock2.updateDelay || options.update;
-      lock2.updateTimeout = setTimeout(() => {
-        lock2.updateTimeout = null;
-        options.fs.stat(lock2.lockfilePath, (err, stat2) => {
-          const isOverThreshold = lock2.lastUpdate + options.stale < Date.now();
+      lock3.updateDelay = lock3.updateDelay || options.update;
+      lock3.updateTimeout = setTimeout(() => {
+        lock3.updateTimeout = null;
+        options.fs.stat(lock3.lockfilePath, (err, stat2) => {
+          const isOverThreshold = lock3.lastUpdate + options.stale < Date.now();
           if (err) {
             if (err.code === "ENOENT" || isOverThreshold) {
-              return setLockAsCompromised(file2, lock2, Object.assign(err, { code: "ECOMPROMISED" }));
+              return setLockAsCompromised(file2, lock3, Object.assign(err, { code: "ECOMPROMISED" }));
             }
-            lock2.updateDelay = 1e3;
+            lock3.updateDelay = 1e3;
             return updateLock(file2, options);
           }
-          const isMtimeOurs = lock2.mtime.getTime() === stat2.mtime.getTime();
+          const isMtimeOurs = lock3.mtime.getTime() === stat2.mtime.getTime();
           if (!isMtimeOurs) {
             return setLockAsCompromised(
               file2,
-              lock2,
+              lock3,
               Object.assign(
                 new Error("Unable to update lock within the stale threshold"),
                 { code: "ECOMPROMISED" }
               )
             );
           }
-          const mtime = mtimePrecision.getMtime(lock2.mtimePrecision);
-          options.fs.utimes(lock2.lockfilePath, mtime, mtime, (err2) => {
-            const isOverThreshold2 = lock2.lastUpdate + options.stale < Date.now();
-            if (lock2.released) {
+          const mtime = mtimePrecision.getMtime(lock3.mtimePrecision);
+          options.fs.utimes(lock3.lockfilePath, mtime, mtime, (err2) => {
+            const isOverThreshold2 = lock3.lastUpdate + options.stale < Date.now();
+            if (lock3.released) {
               return;
             }
             if (err2) {
               if (err2.code === "ENOENT" || isOverThreshold2) {
-                return setLockAsCompromised(file2, lock2, Object.assign(err2, { code: "ECOMPROMISED" }));
+                return setLockAsCompromised(file2, lock3, Object.assign(err2, { code: "ECOMPROMISED" }));
               }
-              lock2.updateDelay = 1e3;
+              lock3.updateDelay = 1e3;
               return updateLock(file2, options);
             }
-            lock2.mtime = mtime;
-            lock2.lastUpdate = Date.now();
-            lock2.updateDelay = null;
+            lock3.mtime = mtime;
+            lock3.lastUpdate = Date.now();
+            lock3.updateDelay = null;
             updateLock(file2, options);
           });
         });
-      }, lock2.updateDelay);
-      if (lock2.updateTimeout.unref) {
-        lock2.updateTimeout.unref();
+      }, lock3.updateDelay);
+      if (lock3.updateTimeout.unref) {
+        lock3.updateTimeout.unref();
       }
     }
-    function setLockAsCompromised(file2, lock2, err) {
-      lock2.released = true;
-      if (lock2.updateTimeout) {
-        clearTimeout(lock2.updateTimeout);
+    function setLockAsCompromised(file2, lock3, err) {
+      lock3.released = true;
+      if (lock3.updateTimeout) {
+        clearTimeout(lock3.updateTimeout);
       }
-      if (locks[file2] === lock2) {
+      if (locks[file2] === lock3) {
         delete locks[file2];
       }
-      lock2.options.onCompromised(err);
+      lock3.options.onCompromised(err);
     }
-    function lock(file2, options, callback) {
+    function lock2(file2, options, callback) {
       options = {
         stale: 1e4,
         update: null,
@@ -1446,7 +1446,7 @@ var require_lockfile = __commonJS({
             if (err2) {
               return callback(operation.mainError());
             }
-            const lock2 = locks[file3] = {
+            const lock3 = locks[file3] = {
               lockfilePath: getLockFile(file3, options),
               mtime,
               mtimePrecision: mtimePrecision2,
@@ -1455,7 +1455,7 @@ var require_lockfile = __commonJS({
             };
             updateLock(file3, options);
             callback(null, (releasedCallback) => {
-              if (lock2.released) {
+              if (lock3.released) {
                 return releasedCallback && releasedCallback(Object.assign(new Error("Lock is already released"), { code: "ERELEASED" }));
               }
               unlock(file3, { ...options, realpath: false }, releasedCallback);
@@ -1474,12 +1474,12 @@ var require_lockfile = __commonJS({
         if (err) {
           return callback(err);
         }
-        const lock2 = locks[file3];
-        if (!lock2) {
+        const lock3 = locks[file3];
+        if (!lock3) {
           return callback(Object.assign(new Error("Lock is not acquired/owned by you"), { code: "ENOTACQUIRED" }));
         }
-        lock2.updateTimeout && clearTimeout(lock2.updateTimeout);
-        lock2.released = true;
+        lock3.updateTimeout && clearTimeout(lock3.updateTimeout);
+        lock3.released = true;
         delete locks[file3];
         removeLock(file3, options, callback);
       });
@@ -1516,7 +1516,7 @@ var require_lockfile = __commonJS({
         }
       }
     });
-    module.exports.lock = lock;
+    module.exports.lock = lock2;
     module.exports.unlock = unlock;
     module.exports.check = check;
     module.exports.getLocks = getLocks;
@@ -1594,7 +1594,7 @@ var require_proper_lockfile = __commonJS({
     "use strict";
     var lockfile3 = require_lockfile();
     var { toPromise, toSync, toSyncOptions } = require_adapter();
-    async function lock(file2, options) {
+    async function lock2(file2, options) {
       const release = await toPromise(lockfile3.lock)(file2, options);
       return toPromise(release);
     }
@@ -1614,8 +1614,8 @@ var require_proper_lockfile = __commonJS({
     function checkSync(file2, options) {
       return toSync(lockfile3.check)(file2, toSyncOptions(options));
     }
-    module.exports = lock;
-    module.exports.lock = lock;
+    module.exports = lock2;
+    module.exports.lock = lock2;
     module.exports.unlock = unlock;
     module.exports.lockSync = lockSync;
     module.exports.unlockSync = unlockSync;
@@ -1915,10 +1915,10 @@ var require_common = __commonJS({
         }
         return Function.prototype[Symbol.hasInstance].call(_GaxiosError, instance);
       }
-      constructor(message, config2, response, cause) {
+      constructor(message, config2, response2, cause) {
         super(message, { cause });
         this.config = config2;
-        this.response = response;
+        this.response = response2;
         this.error = cause instanceof Error ? cause : void 0;
         this.config = (0, extend_1.default)(true, {}, config2);
         if (this.response) {
@@ -2492,7 +2492,7 @@ var require_browser = __commonJS({
   "node_modules/debug/src/browser.js"(exports, module) {
     exports.formatArgs = formatArgs;
     exports.save = save;
-    exports.load = load21;
+    exports.load = load23;
     exports.useColors = useColors;
     exports.storage = localstorage();
     exports.destroy = /* @__PURE__ */ (() => {
@@ -2628,7 +2628,7 @@ var require_browser = __commonJS({
       } catch (error) {
       }
     }
-    function load21() {
+    function load23() {
       let r2;
       try {
         r2 = exports.storage.getItem("debug") || exports.storage.getItem("DEBUG");
@@ -2666,7 +2666,7 @@ var require_node = __commonJS({
     exports.log = log;
     exports.formatArgs = formatArgs;
     exports.save = save;
-    exports.load = load21;
+    exports.load = load23;
     exports.useColors = useColors;
     exports.destroy = util2.deprecate(
       () => {
@@ -2808,14 +2808,14 @@ var require_node = __commonJS({
         delete process.env.DEBUG;
       }
     }
-    function load21() {
+    function load23() {
       return process.env.DEBUG;
     }
     function init(debug) {
       debug.inspectOpts = {};
-      const keys2 = Object.keys(exports.inspectOpts);
-      for (let i2 = 0; i2 < keys2.length; i2++) {
-        debug.inspectOpts[keys2[i2]] = exports.inspectOpts[keys2[i2]];
+      const keys3 = Object.keys(exports.inspectOpts);
+      for (let i2 = 0; i2 < keys3.length; i2++) {
+        debug.inspectOpts[keys3[i2]] = exports.inspectOpts[keys3[i2]];
       }
     }
     module.exports = require_common2()(exports);
@@ -3301,11 +3301,11 @@ var require_dist2 = __commonJS({
     function resume(socket) {
       socket.resume();
     }
-    function omit(obj, ...keys2) {
+    function omit(obj, ...keys3) {
       const ret = {};
       let key;
       for (key in obj) {
-        if (!keys2.includes(key)) {
+        if (!keys3.includes(key)) {
           ret[key] = obj[key];
         }
       }
@@ -4153,9 +4153,9 @@ var require_ponyfill_es2018 = __commonJS({
           if (this._closeRequested) {
             throw new TypeError("The stream has already been closed; do not close it again!");
           }
-          const state = this._controlledReadableByteStream._state;
-          if (state !== "readable") {
-            throw new TypeError(`The stream (in ${state} state) is not in the readable state and cannot be closed`);
+          const state2 = this._controlledReadableByteStream._state;
+          if (state2 !== "readable") {
+            throw new TypeError(`The stream (in ${state2} state) is not in the readable state and cannot be closed`);
           }
           ReadableByteStreamControllerClose(this);
         }
@@ -4176,9 +4176,9 @@ var require_ponyfill_es2018 = __commonJS({
           if (this._closeRequested) {
             throw new TypeError("stream is closed or draining");
           }
-          const state = this._controlledReadableByteStream._state;
-          if (state !== "readable") {
-            throw new TypeError(`The stream (in ${state} state) is not in the readable state and cannot be enqueued to`);
+          const state2 = this._controlledReadableByteStream._state;
+          if (state2 !== "readable") {
+            throw new TypeError(`The stream (in ${state2} state) is not in the readable state and cannot be enqueued to`);
           }
           ReadableByteStreamControllerEnqueue(this, chunk);
         }
@@ -4496,8 +4496,8 @@ var require_ponyfill_es2018 = __commonJS({
       function ReadableByteStreamControllerRespondInternal(controller, bytesWritten) {
         const firstDescriptor = controller._pendingPullIntos.peek();
         ReadableByteStreamControllerInvalidateBYOBRequest(controller);
-        const state = controller._controlledReadableByteStream._state;
-        if (state === "closed") {
+        const state2 = controller._controlledReadableByteStream._state;
+        if (state2 === "closed") {
           ReadableByteStreamControllerRespondInClosedState(controller, firstDescriptor);
         } else {
           ReadableByteStreamControllerRespondInReadableState(controller, bytesWritten, firstDescriptor);
@@ -4623,19 +4623,19 @@ var require_ponyfill_es2018 = __commonJS({
         return controller._byobRequest;
       }
       function ReadableByteStreamControllerGetDesiredSize(controller) {
-        const state = controller._controlledReadableByteStream._state;
-        if (state === "errored") {
+        const state2 = controller._controlledReadableByteStream._state;
+        if (state2 === "errored") {
           return null;
         }
-        if (state === "closed") {
+        if (state2 === "closed") {
           return 0;
         }
         return controller._strategyHWM - controller._queueTotalSize;
       }
       function ReadableByteStreamControllerRespond(controller, bytesWritten) {
         const firstDescriptor = controller._pendingPullIntos.peek();
-        const state = controller._controlledReadableByteStream._state;
-        if (state === "closed") {
+        const state2 = controller._controlledReadableByteStream._state;
+        if (state2 === "closed") {
           if (bytesWritten !== 0) {
             throw new TypeError("bytesWritten must be 0 when calling respond() on a closed stream");
           }
@@ -4652,8 +4652,8 @@ var require_ponyfill_es2018 = __commonJS({
       }
       function ReadableByteStreamControllerRespondWithNewView(controller, view) {
         const firstDescriptor = controller._pendingPullIntos.peek();
-        const state = controller._controlledReadableByteStream._state;
-        if (state === "closed") {
+        const state2 = controller._controlledReadableByteStream._state;
+        if (state2 === "closed") {
           if (view.byteLength !== 0) {
             throw new TypeError("The view's length must be 0 when calling respondWithNewView() on a closed stream");
           }
@@ -5160,15 +5160,15 @@ var require_ponyfill_es2018 = __commonJS({
         }
         stream._writableStreamController._abortReason = reason;
         (_a2 = stream._writableStreamController._abortController) === null || _a2 === void 0 ? void 0 : _a2.abort(reason);
-        const state = stream._state;
-        if (state === "closed" || state === "errored") {
+        const state2 = stream._state;
+        if (state2 === "closed" || state2 === "errored") {
           return promiseResolvedWith(void 0);
         }
         if (stream._pendingAbortRequest !== void 0) {
           return stream._pendingAbortRequest._promise;
         }
         let wasAlreadyErroring = false;
-        if (state === "erroring") {
+        if (state2 === "erroring") {
           wasAlreadyErroring = true;
           reason = void 0;
         }
@@ -5188,9 +5188,9 @@ var require_ponyfill_es2018 = __commonJS({
         return promise;
       }
       function WritableStreamClose(stream) {
-        const state = stream._state;
-        if (state === "closed" || state === "errored") {
-          return promiseRejectedWith(new TypeError(`The stream (in ${state} state) is not in the writable state and cannot be closed`));
+        const state2 = stream._state;
+        if (state2 === "closed" || state2 === "errored") {
+          return promiseRejectedWith(new TypeError(`The stream (in ${state2} state) is not in the writable state and cannot be closed`));
         }
         const promise = newPromise((resolve7, reject) => {
           const closeRequest = {
@@ -5200,7 +5200,7 @@ var require_ponyfill_es2018 = __commonJS({
           stream._closeRequest = closeRequest;
         });
         const writer = stream._writer;
-        if (writer !== void 0 && stream._backpressure && state === "writable") {
+        if (writer !== void 0 && stream._backpressure && state2 === "writable") {
           defaultWriterReadyPromiseResolve(writer);
         }
         WritableStreamDefaultControllerClose(stream._writableStreamController);
@@ -5217,8 +5217,8 @@ var require_ponyfill_es2018 = __commonJS({
         return promise;
       }
       function WritableStreamDealWithRejection(stream, error) {
-        const state = stream._state;
-        if (state === "writable") {
+        const state2 = stream._state;
+        if (state2 === "writable") {
           WritableStreamStartErroring(stream, error);
           return;
         }
@@ -5278,8 +5278,8 @@ var require_ponyfill_es2018 = __commonJS({
       function WritableStreamFinishInFlightClose(stream) {
         stream._inFlightCloseRequest._resolve(void 0);
         stream._inFlightCloseRequest = void 0;
-        const state = stream._state;
-        if (state === "erroring") {
+        const state2 = stream._state;
+        if (state2 === "erroring") {
           stream._storedError = void 0;
           if (stream._pendingAbortRequest !== void 0) {
             stream._pendingAbortRequest._resolve();
@@ -5350,18 +5350,18 @@ var require_ponyfill_es2018 = __commonJS({
           }
           this._ownerWritableStream = stream;
           stream._writer = this;
-          const state = stream._state;
-          if (state === "writable") {
+          const state2 = stream._state;
+          if (state2 === "writable") {
             if (!WritableStreamCloseQueuedOrInFlight(stream) && stream._backpressure) {
               defaultWriterReadyPromiseInitialize(this);
             } else {
               defaultWriterReadyPromiseInitializeAsResolved(this);
             }
             defaultWriterClosedPromiseInitialize(this);
-          } else if (state === "erroring") {
+          } else if (state2 === "erroring") {
             defaultWriterReadyPromiseInitializeAsRejected(this, stream._storedError);
             defaultWriterClosedPromiseInitialize(this);
-          } else if (state === "closed") {
+          } else if (state2 === "closed") {
             defaultWriterReadyPromiseInitializeAsResolved(this);
             defaultWriterClosedPromiseInitializeAsResolved(this);
           } else {
@@ -5507,11 +5507,11 @@ var require_ponyfill_es2018 = __commonJS({
       }
       function WritableStreamDefaultWriterCloseWithErrorPropagation(writer) {
         const stream = writer._ownerWritableStream;
-        const state = stream._state;
-        if (WritableStreamCloseQueuedOrInFlight(stream) || state === "closed") {
+        const state2 = stream._state;
+        if (WritableStreamCloseQueuedOrInFlight(stream) || state2 === "closed") {
           return promiseResolvedWith(void 0);
         }
-        if (state === "errored") {
+        if (state2 === "errored") {
           return promiseRejectedWith(stream._storedError);
         }
         return WritableStreamDefaultWriterClose(writer);
@@ -5532,11 +5532,11 @@ var require_ponyfill_es2018 = __commonJS({
       }
       function WritableStreamDefaultWriterGetDesiredSize(writer) {
         const stream = writer._ownerWritableStream;
-        const state = stream._state;
-        if (state === "errored" || state === "erroring") {
+        const state2 = stream._state;
+        if (state2 === "errored" || state2 === "erroring") {
           return null;
         }
-        if (state === "closed") {
+        if (state2 === "closed") {
           return 0;
         }
         return WritableStreamDefaultControllerGetDesiredSize(stream._writableStreamController);
@@ -5556,14 +5556,14 @@ var require_ponyfill_es2018 = __commonJS({
         if (stream !== writer._ownerWritableStream) {
           return promiseRejectedWith(defaultWriterLockException("write to"));
         }
-        const state = stream._state;
-        if (state === "errored") {
+        const state2 = stream._state;
+        if (state2 === "errored") {
           return promiseRejectedWith(stream._storedError);
         }
-        if (WritableStreamCloseQueuedOrInFlight(stream) || state === "closed") {
+        if (WritableStreamCloseQueuedOrInFlight(stream) || state2 === "closed") {
           return promiseRejectedWith(new TypeError("The stream is closing or closed and cannot be written to"));
         }
-        if (state === "erroring") {
+        if (state2 === "erroring") {
           return promiseRejectedWith(stream._storedError);
         }
         const promise = WritableStreamAddWriteRequest(stream);
@@ -5611,8 +5611,8 @@ var require_ponyfill_es2018 = __commonJS({
           if (!IsWritableStreamDefaultController(this)) {
             throw defaultControllerBrandCheckException$2("error");
           }
-          const state = this._controlledWritableStream._state;
-          if (state !== "writable") {
+          const state2 = this._controlledWritableStream._state;
+          if (state2 !== "writable") {
             return;
           }
           WritableStreamDefaultControllerError(this, e2);
@@ -5747,8 +5747,8 @@ var require_ponyfill_es2018 = __commonJS({
         if (stream._inFlightWriteRequest !== void 0) {
           return;
         }
-        const state = stream._state;
-        if (state === "erroring") {
+        const state2 = stream._state;
+        if (state2 === "erroring") {
           WritableStreamFinishErroring(stream);
           return;
         }
@@ -5787,9 +5787,9 @@ var require_ponyfill_es2018 = __commonJS({
         const sinkWritePromise = controller._writeAlgorithm(chunk);
         uponPromise(sinkWritePromise, () => {
           WritableStreamFinishInFlightWrite(stream);
-          const state = stream._state;
+          const state2 = stream._state;
           DequeueValue(controller);
-          if (!WritableStreamCloseQueuedOrInFlight(stream) && state === "writable") {
+          if (!WritableStreamCloseQueuedOrInFlight(stream) && state2 === "writable") {
             const backpressure = WritableStreamDefaultControllerGetBackpressure(controller);
             WritableStreamUpdateBackpressure(stream, backpressure);
           }
@@ -5955,9 +5955,9 @@ var require_ponyfill_es2018 = __commonJS({
           if (signal !== void 0) {
             abortAlgorithm = () => {
               const error = signal.reason !== void 0 ? signal.reason : new DOMException3("Aborted", "AbortError");
-              const actions = [];
+              const actions2 = [];
               if (!preventAbort) {
-                actions.push(() => {
+                actions2.push(() => {
                   if (dest._state === "writable") {
                     return WritableStreamAbort(dest, error);
                   }
@@ -5965,14 +5965,14 @@ var require_ponyfill_es2018 = __commonJS({
                 });
               }
               if (!preventCancel) {
-                actions.push(() => {
+                actions2.push(() => {
                   if (source._state === "readable") {
                     return ReadableStreamCancel(source, error);
                   }
                   return promiseResolvedWith(void 0);
                 });
               }
-              shutdownWithAction(() => Promise.all(actions.map((action2) => action2())), true, error);
+              shutdownWithAction(() => Promise.all(actions2.map((action2) => action2())), true, error);
             };
             if (signal.aborted) {
               abortAlgorithm();
@@ -6288,11 +6288,11 @@ var require_ponyfill_es2018 = __commonJS({
         ReadableStreamError(stream, e2);
       }
       function ReadableStreamDefaultControllerGetDesiredSize(controller) {
-        const state = controller._controlledReadableStream._state;
-        if (state === "errored") {
+        const state2 = controller._controlledReadableStream._state;
+        if (state2 === "errored") {
           return null;
         }
-        if (state === "closed") {
+        if (state2 === "closed") {
           return 0;
         }
         return controller._strategyHWM - controller._queueTotalSize;
@@ -6304,8 +6304,8 @@ var require_ponyfill_es2018 = __commonJS({
         return true;
       }
       function ReadableStreamDefaultControllerCanCloseOrEnqueue(controller) {
-        const state = controller._controlledReadableStream._state;
-        if (!controller._closeRequested && state === "readable") {
+        const state2 = controller._controlledReadableStream._state;
+        if (!controller._closeRequested && state2 === "readable") {
           return true;
         }
         return false;
@@ -7497,8 +7497,8 @@ var require_ponyfill_es2018 = __commonJS({
           const backpressureChangePromise = stream._backpressureChangePromise;
           return transformPromiseWith(backpressureChangePromise, () => {
             const writable = stream._writable;
-            const state = writable._state;
-            if (state === "erroring") {
+            const state2 = writable._state;
+            if (state2 === "erroring") {
               throw writable._storedError;
             }
             return TransformStreamDefaultControllerPerformTransform(controller, chunk);
@@ -8329,7 +8329,7 @@ var init_multipart_parser = __esm({
         let i2 = 0;
         const length_ = data.length;
         let previousIndex = this.index;
-        let { lookbehind, boundary, boundaryChars, index, state, flags } = this;
+        let { lookbehind, boundary, boundaryChars, index, state: state2, flags } = this;
         const boundaryLength = this.boundary.length;
         const boundaryEnd = boundaryLength - 1;
         const bufferLength = data.length;
@@ -8361,7 +8361,7 @@ var init_multipart_parser = __esm({
         };
         for (i2 = 0; i2 < length_; i2++) {
           c = data[i2];
-          switch (state) {
+          switch (state2) {
             case S.START_BOUNDARY:
               if (index === boundary.length - 2) {
                 if (c === HYPHEN) {
@@ -8373,12 +8373,12 @@ var init_multipart_parser = __esm({
                 break;
               } else if (index - 1 === boundary.length - 2) {
                 if (flags & F.LAST_BOUNDARY && c === HYPHEN) {
-                  state = S.END;
+                  state2 = S.END;
                   flags = 0;
                 } else if (!(flags & F.LAST_BOUNDARY) && c === LF) {
                   index = 0;
                   callback("onPartBegin");
-                  state = S.HEADER_FIELD_START;
+                  state2 = S.HEADER_FIELD_START;
                 } else {
                   return;
                 }
@@ -8392,14 +8392,14 @@ var init_multipart_parser = __esm({
               }
               break;
             case S.HEADER_FIELD_START:
-              state = S.HEADER_FIELD;
+              state2 = S.HEADER_FIELD;
               mark("onHeaderField");
               index = 0;
             // falls through
             case S.HEADER_FIELD:
               if (c === CR) {
                 clear("onHeaderField");
-                state = S.HEADERS_ALMOST_DONE;
+                state2 = S.HEADERS_ALMOST_DONE;
                 break;
               }
               index++;
@@ -8411,7 +8411,7 @@ var init_multipart_parser = __esm({
                   return;
                 }
                 dataCallback("onHeaderField", true);
-                state = S.HEADER_VALUE_START;
+                state2 = S.HEADER_VALUE_START;
                 break;
               }
               cl = lower(c);
@@ -8424,30 +8424,30 @@ var init_multipart_parser = __esm({
                 break;
               }
               mark("onHeaderValue");
-              state = S.HEADER_VALUE;
+              state2 = S.HEADER_VALUE;
             // falls through
             case S.HEADER_VALUE:
               if (c === CR) {
                 dataCallback("onHeaderValue", true);
                 callback("onHeaderEnd");
-                state = S.HEADER_VALUE_ALMOST_DONE;
+                state2 = S.HEADER_VALUE_ALMOST_DONE;
               }
               break;
             case S.HEADER_VALUE_ALMOST_DONE:
               if (c !== LF) {
                 return;
               }
-              state = S.HEADER_FIELD_START;
+              state2 = S.HEADER_FIELD_START;
               break;
             case S.HEADERS_ALMOST_DONE:
               if (c !== LF) {
                 return;
               }
               callback("onHeadersEnd");
-              state = S.PART_DATA_START;
+              state2 = S.PART_DATA_START;
               break;
             case S.PART_DATA_START:
-              state = S.PART_DATA;
+              state2 = S.PART_DATA;
               mark("onPartData");
             // falls through
             case S.PART_DATA:
@@ -8485,13 +8485,13 @@ var init_multipart_parser = __esm({
                     flags &= ~F.PART_BOUNDARY;
                     callback("onPartEnd");
                     callback("onPartBegin");
-                    state = S.HEADER_FIELD_START;
+                    state2 = S.HEADER_FIELD_START;
                     break;
                   }
                 } else if (flags & F.LAST_BOUNDARY) {
                   if (c === HYPHEN) {
                     callback("onPartEnd");
-                    state = S.END;
+                    state2 = S.END;
                     flags = 0;
                   } else {
                     index = 0;
@@ -8513,14 +8513,14 @@ var init_multipart_parser = __esm({
             case S.END:
               break;
             default:
-              throw new Error(`Unexpected state entered: ${state}`);
+              throw new Error(`Unexpected state entered: ${state2}`);
           }
         }
         dataCallback("onHeaderField");
         dataCallback("onHeaderValue");
         dataCallback("onPartData");
         this.index = index;
-        this.state = state;
+        this.state = state2;
         this.flags = flags;
       }
       end() {
@@ -9085,9 +9085,9 @@ var init_response = __esm({
         });
       }
       static error() {
-        const response = new _Response(null, { status: 0, statusText: "" });
-        response[INTERNALS2].type = "error";
-        return response;
+        const response2 = new _Response(null, { status: 0, statusText: "" });
+        response2[INTERNALS2].type = "error";
+        return response2;
       }
       static json(data = void 0, init = {}) {
         const body = JSON.stringify(data);
@@ -9530,23 +9530,23 @@ async function fetch2(url, options_) {
     }
     if (parsedURL.protocol === "data:") {
       const data = dist_default(request.url);
-      const response2 = new Response(data, { headers: { "Content-Type": data.typeFull } });
-      resolve7(response2);
+      const response3 = new Response(data, { headers: { "Content-Type": data.typeFull } });
+      resolve7(response3);
       return;
     }
     const send = (parsedURL.protocol === "https:" ? https : http2).request;
     const { signal } = request;
-    let response = null;
+    let response2 = null;
     const abort = () => {
       const error = new AbortError("The operation was aborted.");
       reject(error);
       if (request.body && request.body instanceof Stream2.Readable) {
         request.body.destroy(error);
       }
-      if (!response || !response.body) {
+      if (!response2 || !response2.body) {
         return;
       }
-      response.body.emit("error", error);
+      response2.body.emit("error", error);
     };
     if (signal && signal.aborted) {
       abort();
@@ -9571,8 +9571,8 @@ async function fetch2(url, options_) {
       finalize();
     });
     fixResponseChunkedTransferBadEnding(request_, (error) => {
-      if (response && response.body) {
-        response.body.destroy(error);
+      if (response2 && response2.body) {
+        response2.body.destroy(error);
       }
     });
     if (process.version < "v14") {
@@ -9582,10 +9582,10 @@ async function fetch2(url, options_) {
           endedWithEventsCount = s2._eventsCount;
         });
         s2.prependListener("close", (hadError) => {
-          if (response && endedWithEventsCount < s2._eventsCount && !hadError) {
+          if (response2 && endedWithEventsCount < s2._eventsCount && !hadError) {
             const error = new Error("Premature close");
             error.code = "ERR_STREAM_PREMATURE_CLOSE";
-            response.body.emit("error", error);
+            response2.body.emit("error", error);
           }
         });
       });
@@ -9685,8 +9685,8 @@ async function fetch2(url, options_) {
       };
       const codings = headers2.get("Content-Encoding");
       if (!request.compress || request.method === "HEAD" || codings === null || response_.statusCode === 204 || response_.statusCode === 304) {
-        response = new Response(body, responseOptions);
-        resolve7(response);
+        response2 = new Response(body, responseOptions);
+        resolve7(response2);
         return;
       }
       const zlibOptions = {
@@ -9699,8 +9699,8 @@ async function fetch2(url, options_) {
             reject(error);
           }
         });
-        response = new Response(body, responseOptions);
-        resolve7(response);
+        response2 = new Response(body, responseOptions);
+        resolve7(response2);
         return;
       }
       if (codings === "deflate" || codings === "x-deflate") {
@@ -9723,13 +9723,13 @@ async function fetch2(url, options_) {
               }
             });
           }
-          response = new Response(body, responseOptions);
-          resolve7(response);
+          response2 = new Response(body, responseOptions);
+          resolve7(response2);
         });
         raw.once("end", () => {
-          if (!response) {
-            response = new Response(body, responseOptions);
-            resolve7(response);
+          if (!response2) {
+            response2 = new Response(body, responseOptions);
+            resolve7(response2);
           }
         });
         return;
@@ -9740,12 +9740,12 @@ async function fetch2(url, options_) {
             reject(error);
           }
         });
-        response = new Response(body, responseOptions);
-        resolve7(response);
+        response2 = new Response(body, responseOptions);
+        resolve7(response2);
         return;
       }
-      response = new Response(body, responseOptions);
-      resolve7(response);
+      response2 = new Response(body, responseOptions);
+      resolve7(response2);
     });
     writeToStream(request_, request).catch(reject);
   });
@@ -9755,8 +9755,8 @@ function fixResponseChunkedTransferBadEnding(request, errorCallback) {
   let isChunkedTransfer = false;
   let properLastChunkReceived = false;
   let previousChunk;
-  request.on("response", (response) => {
-    const { headers: headers2 } = response;
+  request.on("response", (response2) => {
+    const { headers: headers2 } = response2;
     isChunkedTransfer = headers2["transfer-encoding"] === "chunked" && !headers2["content-length"];
   });
   request.on("socket", (socket) => {
@@ -9923,11 +9923,11 @@ var require_gaxios = __commonJS({
           }
           if (!opts.validateStatus(translatedResponse.status)) {
             if (opts.responseType === "stream") {
-              const response = [];
+              const response2 = [];
               for await (const chunk of translatedResponse.data) {
-                response.push(chunk);
+                response2.push(chunk);
               }
-              translatedResponse.data = Buffer.concat(response.map((c) => typeof c === "string" ? Buffer.from(c) : c)).toString("utf8");
+              translatedResponse.data = Buffer.concat(response2.map((c) => typeof c === "string" ? Buffer.from(c) : c)).toString("utf8");
             }
             const errorInfo = common_js_1.GaxiosError.extractAPIErrorFromResponse(translatedResponse, `Request failed with status code ${translatedResponse.status}`);
             throw new common_js_1.GaxiosError(errorInfo?.message, opts, translatedResponse, errorInfo);
@@ -10035,8 +10035,8 @@ var require_gaxios = __commonJS({
        *
        * @returns {Promise<GaxiosOptionsPrepared>} Promise that resolves to the set of options or response after interceptors are applied.
        */
-      async #applyResponseInterceptors(response) {
-        let promiseChain = Promise.resolve(response);
+      async #applyResponseInterceptors(response2) {
+        let promiseChain = Promise.resolve(response2);
         for (const interceptor of this.interceptors.response.values()) {
           if (interceptor) {
             promiseChain = promiseChain.then(interceptor.resolved, interceptor.rejected);
@@ -10170,23 +10170,23 @@ var require_gaxios = __commonJS({
        * @param {Response} response the HTTP response.
        * @returns a promise that resolves to the response data.
        */
-      async getResponseDataFromContentType(response) {
-        let contentType = response.headers.get("Content-Type");
+      async getResponseDataFromContentType(response2) {
+        let contentType = response2.headers.get("Content-Type");
         if (contentType === null) {
-          return response.text();
+          return response2.text();
         }
         contentType = contentType.toLowerCase();
         if (contentType.includes("application/json")) {
-          let data = await response.text();
+          let data = await response2.text();
           try {
             data = JSON.parse(data);
           } catch {
           }
           return data;
         } else if (contentType.match(/^text\//)) {
-          return response.text();
+          return response2.text();
         } else {
-          return response.blob();
+          return response2.blob();
         }
       }
       /**
@@ -10877,7 +10877,7 @@ var require_bignumber = __commonJS({
             return q;
           };
         })();
-        function format(n, i2, rm, id3) {
+        function format(n, i2, rm, id4) {
           var c0, e2, ne, len, str2;
           if (rm == null) rm = ROUNDING_MODE;
           else intCheck(rm, 0, 8);
@@ -10886,17 +10886,17 @@ var require_bignumber = __commonJS({
           ne = n.e;
           if (i2 == null) {
             str2 = coeffToString(n.c);
-            str2 = id3 == 1 || id3 == 2 && (ne <= TO_EXP_NEG || ne >= TO_EXP_POS) ? toExponential(str2, ne) : toFixedPoint(str2, ne, "0");
+            str2 = id4 == 1 || id4 == 2 && (ne <= TO_EXP_NEG || ne >= TO_EXP_POS) ? toExponential(str2, ne) : toFixedPoint(str2, ne, "0");
           } else {
             n = round2(new BigNumber2(n), i2, rm);
             e2 = n.e;
             str2 = coeffToString(n.c);
             len = str2.length;
-            if (id3 == 1 || id3 == 2 && (i2 <= e2 || e2 <= TO_EXP_NEG)) {
+            if (id4 == 1 || id4 == 2 && (i2 <= e2 || e2 <= TO_EXP_NEG)) {
               for (; len < i2; str2 += "0", len++) ;
               str2 = toExponential(str2, e2);
             } else {
-              i2 -= ne + (id3 === 2 && e2 > ne);
+              i2 -= ne + (id4 === 2 && e2 > ne);
               str2 = toFixedPoint(str2, e2, "0");
               if (e2 + 1 > len) {
                 if (--i2 > 0) for (str2 += "."; i2--; str2 += "0") ;
@@ -11923,7 +11923,7 @@ var require_parse = __commonJS({
         while (ch && ch <= " ") {
           next();
         }
-      }, word = function() {
+      }, word2 = function() {
         switch (ch) {
           case "t":
             next("t");
@@ -12025,7 +12025,7 @@ var require_parse = __commonJS({
           case "-":
             return number();
           default:
-            return ch >= "0" && ch <= "9" ? number() : word();
+            return ch >= "0" && ch <= "9" ? number() : word2();
         }
       };
       return function(source, reviver) {
@@ -13698,19 +13698,19 @@ var require_authclient = __commonJS({
         }
       };
       static DEFAULT_RESPONSE_INTERCEPTOR = {
-        resolved: async (response) => {
+        resolved: async (response2) => {
           try {
-            const symbols = response.config;
+            const symbols = response2.config;
             const methodName = symbols[_AuthClient.RequestMethodNameSymbol];
             const logId = symbols[_AuthClient.RequestLogIdSymbol];
             if (methodName) {
-              _AuthClient.log.info("%s [%s] response %j", methodName, logId, response.data);
+              _AuthClient.log.info("%s [%s] response %j", methodName, logId, response2.data);
             } else {
-              _AuthClient.log.info("[%s] response %j", logId, response.data);
+              _AuthClient.log.info("[%s] response %j", logId, response2.data);
             }
           } catch (e2) {
           }
-          return response;
+          return response2;
         },
         rejected: async (error) => {
           try {
@@ -14247,8 +14247,8 @@ var require_oauth2client = __commonJS({
         if (!options.idToken) {
           throw new Error("The verifyIdToken method requires an ID Token");
         }
-        const response = await this.getFederatedSignonCertsAsync();
-        const login = await this.verifySignedJwtWithCertsAsync(options.idToken, response.certs, options.audience, this.issuers, options.maxExpiry);
+        const response2 = await this.getFederatedSignonCertsAsync();
+        const login = await this.verifySignedJwtWithCertsAsync(options.idToken, response2.certs, options.audience, this.issuers, options.maxExpiry);
         return login;
       }
       /**
@@ -15317,8 +15317,8 @@ var require_getToken = __commonJS({
       }
       try {
         const gaxiosOptions = generateRequestOptions(tokenOptions);
-        const response = await tokenOptions.transporter.request(gaxiosOptions);
-        return response.data;
+        const response2 = await tokenOptions.transporter.request(gaxiosOptions);
+        return response2.data;
       } catch (e2) {
         const err = e2;
         const errorData = err.response?.data;
@@ -16542,11 +16542,11 @@ var require_oauth2common = __commonJS({
       }
       const newError = new Error(message);
       if (err) {
-        const keys2 = Object.keys(err);
+        const keys3 = Object.keys(err);
         if (err.stack) {
-          keys2.push("stack");
+          keys3.push("stack");
         }
-        keys2.forEach((key) => {
+        keys3.forEach((key) => {
           if (key !== "message") {
             Object.defineProperty(newError, key, {
               value: err[key],
@@ -16629,9 +16629,9 @@ var require_stscredentials = __commonJS({
         authclient_1.AuthClient.setMethodName(opts, "exchangeToken");
         this.applyClientAuthenticationOptions(opts);
         try {
-          const response = await this.transporter.request(opts);
-          const stsSuccessfulResponse = response.data;
-          stsSuccessfulResponse.res = response;
+          const response2 = await this.transporter.request(opts);
+          const stsSuccessfulResponse = response2.data;
+          stsSuccessfulResponse.res = response2;
           return stsSuccessfulResponse;
         } catch (error) {
           if (error instanceof gaxios_1.GaxiosError && error.response) {
@@ -16846,8 +16846,8 @@ var require_baseexternalclient = __commonJS({
             responseType: "json"
           };
           authclient_1.AuthClient.setMethodName(opts, "getProjectId");
-          const response = await this.transporter.request(opts);
-          this.projectId = response.data.projectId;
+          const response2 = await this.transporter.request(opts);
+          this.projectId = response2.data.projectId;
           return this.projectId;
         }
         return null;
@@ -16860,12 +16860,12 @@ var require_baseexternalclient = __commonJS({
        * @return A promise that resolves with the successful response.
        */
       async requestAsync(opts, reAuthRetried = false) {
-        let response;
+        let response2;
         try {
           const requestHeaders = await this.getRequestHeaders();
           opts.headers = gaxios_1.Gaxios.mergeHeaders(opts.headers);
           this.addUserProjectAndAuthHeaders(opts.headers, requestHeaders);
-          response = await this.transporter.request(opts);
+          response2 = await this.transporter.request(opts);
         } catch (e2) {
           const res2 = e2.response;
           if (res2) {
@@ -16879,7 +16879,7 @@ var require_baseexternalclient = __commonJS({
           }
           throw e2;
         }
-        return response;
+        return response2;
       }
       /**
        * Forces token refresh, even if unexpired tokens are currently cached.
@@ -16986,13 +16986,13 @@ var require_baseexternalclient = __commonJS({
           responseType: "json"
         };
         authclient_1.AuthClient.setMethodName(opts, "getImpersonatedAccessToken");
-        const response = await this.transporter.request(opts);
-        const successResponse = response.data;
+        const response2 = await this.transporter.request(opts);
+        const successResponse = response2.data;
         return {
           access_token: successResponse.accessToken,
           // Convert from ISO format to timestamp.
           expiry_date: new Date(successResponse.expireTime).getTime(),
-          res: response
+          res: response2
         };
       }
       /**
@@ -17135,11 +17135,11 @@ var require_urlsubjecttokensupplier = __commonJS({
         authclient_1.AuthClient.setMethodName(opts, "getSubjectToken");
         let subjectToken;
         if (this.formatType === "text") {
-          const response = await context.transporter.request(opts);
-          subjectToken = response.data;
+          const response2 = await context.transporter.request(opts);
+          subjectToken = response2.data;
         } else if (this.formatType === "json" && this.subjectTokenFieldName) {
-          const response = await context.transporter.request(opts);
-          subjectToken = response.data[this.subjectTokenFieldName];
+          const response2 = await context.transporter.request(opts);
+          subjectToken = response2.data[this.subjectTokenFieldName];
         }
         if (!subjectToken) {
           throw new Error("Unable to parse the subject_token from the credential_source URL");
@@ -17649,8 +17649,8 @@ var require_defaultawssecuritycredentialssupplier = __commonJS({
           headers: metadataHeaders
         };
         authclient_1.AuthClient.setMethodName(opts, "getAwsRegion");
-        const response = await context.transporter.request(opts);
-        return response.data.substr(0, response.data.length - 1);
+        const response2 = await context.transporter.request(opts);
+        return response2.data.substr(0, response2.data.length - 1);
       }
       /**
        * Returns AWS security credentials. This first checks to see if the credentials
@@ -17690,8 +17690,8 @@ var require_defaultawssecuritycredentialssupplier = __commonJS({
           headers: { "x-aws-ec2-metadata-token-ttl-seconds": "300" }
         };
         authclient_1.AuthClient.setMethodName(opts, "#getImdsV2SessionToken");
-        const response = await transporter.request(opts);
-        return response.data;
+        const response2 = await transporter.request(opts);
+        return response2.data;
       }
       /**
        * @param headers The headers to be used in the metadata request.
@@ -17711,8 +17711,8 @@ var require_defaultawssecuritycredentialssupplier = __commonJS({
           headers: headers2
         };
         authclient_1.AuthClient.setMethodName(opts, "#getAwsRoleName");
-        const response = await transporter.request(opts);
-        return response.data;
+        const response2 = await transporter.request(opts);
+        return response2.data;
       }
       /**
        * Retrieves the temporary AWS credentials by calling the security-credentials
@@ -17731,8 +17731,8 @@ var require_defaultawssecuritycredentialssupplier = __commonJS({
           responseType: "json"
         };
         authclient_1.AuthClient.setMethodName(opts, "#retrieveAwsSecurityCredentials");
-        const response = await transporter.request(opts);
-        return response.data;
+        const response2 = await transporter.request(opts);
+        return response2.data;
       }
       get #regionFromEnv() {
         return process.env["AWS_REGION"] || process.env["AWS_DEFAULT_REGION"] || null;
@@ -18066,8 +18066,8 @@ var require_pluggable_auth_handler = __commonJS({
             if (code === 0) {
               try {
                 const responseJson = JSON.parse(output);
-                const response = new executable_response_1.ExecutableResponse(responseJson);
-                return resolve7(response);
+                const response2 = new executable_response_1.ExecutableResponse(responseJson);
+                return resolve7(response2);
               } catch (error) {
                 if (error instanceof executable_response_1.ExecutableResponseError) {
                   return reject(error);
@@ -18105,8 +18105,8 @@ var require_pluggable_auth_handler = __commonJS({
         }
         try {
           const responseJson = JSON.parse(responseString);
-          const response = new executable_response_1.ExecutableResponse(responseJson);
-          if (response.isValid()) {
+          const response2 = new executable_response_1.ExecutableResponse(responseJson);
+          if (response2.isValid()) {
             return new executable_response_1.ExecutableResponse(responseJson);
           }
           return void 0;
@@ -18364,9 +18364,9 @@ var require_externalAccountAuthorizedUserClient = __commonJS({
         authclient_1.AuthClient.setMethodName(opts, "refreshToken");
         this.applyClientAuthenticationOptions(opts);
         try {
-          const response = await this.transporter.request(opts);
-          const tokenRefreshResponse = response.data;
-          tokenRefreshResponse.res = response;
+          const response2 = await this.transporter.request(opts);
+          const tokenRefreshResponse = response2.data;
+          tokenRefreshResponse.res = response2;
           return tokenRefreshResponse;
         } catch (error) {
           if (error instanceof gaxios_1.GaxiosError && error.response) {
@@ -18449,12 +18449,12 @@ var require_externalAccountAuthorizedUserClient = __commonJS({
        * @return A promise that resolves with the successful response.
        */
       async requestAsync(opts, reAuthRetried = false) {
-        let response;
+        let response2;
         try {
           const requestHeaders = await this.getRequestHeaders();
           opts.headers = gaxios_1.Gaxios.mergeHeaders(opts.headers);
           this.addUserProjectAndAuthHeaders(opts.headers, requestHeaders);
-          response = await this.transporter.request(opts);
+          response2 = await this.transporter.request(opts);
         } catch (e2) {
           const res2 = e2.response;
           if (res2) {
@@ -18468,7 +18468,7 @@ var require_externalAccountAuthorizedUserClient = __commonJS({
           }
           throw e2;
         }
-        return response;
+        return response2;
       }
       /**
        * Forces token refresh, even if unexpired tokens are currently cached.
@@ -19742,12 +19742,12 @@ var require_downscopedclient = __commonJS({
        * @return A promise that resolves with the successful response.
        */
       async requestAsync(opts, reAuthRetried = false) {
-        let response;
+        let response2;
         try {
           const requestHeaders = await this.getRequestHeaders();
           opts.headers = gaxios_1.Gaxios.mergeHeaders(opts.headers);
           this.addUserProjectAndAuthHeaders(opts.headers, requestHeaders);
-          response = await this.transporter.request(opts);
+          response2 = await this.transporter.request(opts);
         } catch (e2) {
           const res2 = e2.response;
           if (res2) {
@@ -19761,7 +19761,7 @@ var require_downscopedclient = __commonJS({
           }
           throw e2;
         }
-        return response;
+        return response2;
       }
       /**
        * Forces token refresh, even if unexpired tokens are currently cached.
@@ -21162,8 +21162,8 @@ var require_util3 = __commonJS({
       if (body == null) {
         return 0;
       } else if (isStream(body)) {
-        const state = body._readableState;
-        return state && state.objectMode === false && state.ended === true && Number.isFinite(state.length) ? state.length : null;
+        const state2 = body._readableState;
+        return state2 && state2.objectMode === false && state2.ended === true && Number.isFinite(state2.length) ? state2.length : null;
       } else if (isBlobLike(body)) {
         return body.size != null ? body.size : null;
       } else if (isBuffer(body)) {
@@ -22220,9 +22220,9 @@ var require_request = __commonJS({
               processHeader(this, header[0], header[1]);
             }
           } else {
-            const keys2 = Object.keys(headers2);
-            for (let i2 = 0; i2 < keys2.length; ++i2) {
-              processHeader(this, keys2[i2], headers2[keys2[i2]]);
+            const keys3 = Object.keys(headers2);
+            for (let i2 = 0; i2 < keys3.length; ++i2) {
+              processHeader(this, keys3[i2], headers2[keys3[i2]]);
             }
           }
         } else if (headers2 != null) {
@@ -24626,8 +24626,8 @@ var require_webidl = __commonJS({
         }
         const result = {};
         if (!types3.isProxy(O)) {
-          const keys3 = [...Object.getOwnPropertyNames(O), ...Object.getOwnPropertySymbols(O)];
-          for (const key of keys3) {
+          const keys4 = [...Object.getOwnPropertyNames(O), ...Object.getOwnPropertySymbols(O)];
+          for (const key of keys4) {
             const keyName = webidl.util.Stringify(key);
             const typedKey = keyConverter(key, prefix, `Key ${keyName} in ${argument}`);
             const typedValue = valueConverter(O[key], prefix, `${argument}[${keyName}]`);
@@ -24635,8 +24635,8 @@ var require_webidl = __commonJS({
           }
           return result;
         }
-        const keys2 = Reflect.ownKeys(O);
-        for (const key of keys2) {
+        const keys3 = Reflect.ownKeys(O);
+        for (const key of keys3) {
           const desc = Reflect.getOwnPropertyDescriptor(O, key);
           if (desc?.enumerable) {
             const typedKey = keyConverter(key, prefix, argument);
@@ -24985,21 +24985,21 @@ var require_util4 = __commonJS({
     var { isUint8Array } = __require("node:util/types");
     var { webidl } = require_webidl();
     var { isomorphicEncode, collectASequenceOfCodePoints, removeChars } = require_infra();
-    function responseURL(response) {
-      const urlList = response.urlList;
+    function responseURL(response2) {
+      const urlList = response2.urlList;
       const length = urlList.length;
       return length === 0 ? null : urlList[length - 1].toString();
     }
-    function responseLocationURL(response, requestFragment) {
-      if (!redirectStatusSet.has(response.status)) {
+    function responseLocationURL(response2, requestFragment) {
+      if (!redirectStatusSet.has(response2.status)) {
         return null;
       }
-      let location2 = response.headersList.get("location", true);
+      let location2 = response2.headersList.get("location", true);
       if (location2 !== null && isValidHeaderValue(location2)) {
         if (!isValidEncodedURL(location2)) {
           location2 = normalizeBinaryStringToUtf8(location2);
         }
-        location2 = new URL(location2, responseURL(response));
+        location2 = new URL(location2, responseURL(response2));
       }
       if (location2 && !location2.hash) {
         location2.hash = requestFragment;
@@ -25318,9 +25318,9 @@ var require_util4 = __commonJS({
          * @param {unknown} target
          * @param {'key' | 'value' | 'key+value'} kind
          */
-        constructor(target, kind) {
+        constructor(target, kind2) {
           this.#target = target;
-          this.#kind = kind;
+          this.#kind = kind2;
           this.#index = 0;
         }
         next() {
@@ -25369,8 +25369,8 @@ var require_util4 = __commonJS({
         },
         next: { writable: true, enumerable: true, configurable: true }
       });
-      return function(target, kind) {
-        return new FastIterableIterator(target, kind);
+      return function(target, kind2) {
+        return new FastIterableIterator(target, kind2);
       };
     }
     function iteratorMixin(name2, object4, kInternalIterator, keyIndex = 0, valueIndex = 1) {
@@ -25380,7 +25380,7 @@ var require_util4 = __commonJS({
           writable: true,
           enumerable: true,
           configurable: true,
-          value: function keys2() {
+          value: function keys3() {
             webidl.brandCheck(this, object4);
             return makeIterator(this, "key");
           }
@@ -25831,7 +25831,7 @@ var require_formdata = __commonJS({
         }
       }
       [nodeUtil.inspect.custom](depth, options) {
-        const state = this.#state.reduce((a, b) => {
+        const state2 = this.#state.reduce((a, b) => {
           if (a[b.name]) {
             if (Array.isArray(a[b.name])) {
               a[b.name].push(b.value);
@@ -25845,7 +25845,7 @@ var require_formdata = __commonJS({
         }, { __proto__: null });
         options.depth ??= depth;
         options.colors ??= true;
-        const output = nodeUtil.formatWithOptions(options, state);
+        const output = nodeUtil.formatWithOptions(options, state2);
         return `FormData ${output.slice(output.indexOf("]") + 2)}`;
       }
       /**
@@ -28005,10 +28005,10 @@ var require_client_h2 = __commonJS({
       this[kClient][kResume]();
     }
     function onHttp2SendPing(session) {
-      const state = session[kHTTP2SessionState];
-      if ((session.closed || session.destroyed) && state.ping.interval != null) {
-        clearInterval(state.ping.interval);
-        state.ping.interval = null;
+      const state2 = session[kHTTP2SessionState];
+      if ((session.closed || session.destroyed) && state2.ping.interval != null) {
+        clearInterval(state2.ping.interval);
+        state2.ping.interval = null;
         return;
       }
       session.ping(onPing.bind(session));
@@ -28029,8 +28029,8 @@ var require_client_h2 = __commonJS({
       this[kSocket][kError] = err;
       this[kClient][kOnError](err);
     }
-    function onHttp2FrameError(type, code, id3) {
-      if (id3 === 0) {
+    function onHttp2FrameError(type, code, id4) {
+      if (id4 === 0) {
         const err = new InformationalError(`HTTP/2: "frameError" received - type ${type}, code ${code}`);
         this[kSocket][kError] = err;
         this[kClient][kOnError](err);
@@ -28081,14 +28081,14 @@ var require_client_h2 = __commonJS({
       client[kResume]();
     }
     function onHttp2SessionClose() {
-      const { [kClient]: client, [kHTTP2SessionState]: state } = this;
+      const { [kClient]: client, [kHTTP2SessionState]: state2 } = this;
       const { [kSocket]: socket } = client;
       const err = this[kSocket][kError] || this[kError] || new SocketError("closed", util2.getSocketInfo(socket));
       client[kSocket] = null;
       client[kHTTPContext] = null;
-      if (state.ping.interval != null) {
-        clearInterval(state.ping.interval);
-        state.ping.interval = null;
+      if (state2.ping.interval != null) {
+        clearInterval(state2.ping.interval);
+        state2.ping.interval = null;
       }
       if (client.destroyed) {
         assert(client[kPending] === 0);
@@ -31068,7 +31068,7 @@ var require_retry_handler = __commonJS({
       onRequestUpgrade(controller, statusCode, headers2, socket) {
         this.handler.onRequestUpgrade?.(controller, statusCode, headers2, socket);
       }
-      static [kRetryHandlerDefaultRetry](err, { state, opts }, cb) {
+      static [kRetryHandlerDefaultRetry](err, { state: state2, opts }, cb) {
         const { statusCode, code, headers: headers2 } = err;
         const { method, retryOptions } = opts;
         const {
@@ -31080,7 +31080,7 @@ var require_retry_handler = __commonJS({
           errorCodes,
           methods
         } = retryOptions;
-        const { counter } = state;
+        const { counter } = state2;
         if (code && code !== "UND_ERR_REQ_RETRY" && !errorCodes.includes(code)) {
           cb(err);
           return;
@@ -31650,19 +31650,19 @@ var require_readable = __commonJS({
       if (consume2.body === null) {
         return;
       }
-      const { _readableState: state } = consume2.stream;
-      if (state.bufferIndex) {
-        const start = state.bufferIndex;
-        const end = state.buffer.length;
+      const { _readableState: state2 } = consume2.stream;
+      if (state2.bufferIndex) {
+        const start = state2.bufferIndex;
+        const end = state2.buffer.length;
         for (let n = start; n < end; n++) {
-          consumePush(consume2, state.buffer[n]);
+          consumePush(consume2, state2.buffer[n]);
         }
       } else {
-        for (const chunk of state.buffer) {
+        for (const chunk of state2.buffer) {
           consumePush(consume2, chunk);
         }
       }
-      if (state.endEmitted) {
+      if (state2.endEmitted) {
         consumeEnd(this[kConsume], this._readableState.encoding);
       } else {
         consume2.stream.on("end", function() {
@@ -32805,10 +32805,10 @@ var require_mock_utils = __commonJS({
       };
     }
     function generateKeyValues(data) {
-      const keys2 = Object.keys(data);
+      const keys3 = Object.keys(data);
       const result = [];
-      for (let i2 = 0; i2 < keys2.length; ++i2) {
-        const key = keys2[i2];
+      for (let i2 = 0; i2 < keys3.length; ++i2) {
+        const key = keys3[i2];
         const value = data[key];
         const name2 = Buffer.from(`${key}`);
         if (Array.isArray(value)) {
@@ -33897,7 +33897,7 @@ var require_snapshot_recorder = __commonJS({
        * @param {SnapshotEntryResponse} response - Response data to record
        * @return {Promise<void>} - Resolves when the recording is complete
        */
-      async record(requestOpts, response) {
+      async record(requestOpts, response2) {
         if (!this.shouldRecord(requestOpts)) {
           return;
         }
@@ -33906,12 +33906,12 @@ var require_snapshot_recorder = __commonJS({
         }
         const request = formatRequestKey(requestOpts, this.#headerFilters, this.matchOptions);
         const hash3 = createRequestHash(request);
-        const normalizedHeaders = normalizeHeaders(response.headers);
+        const normalizedHeaders = normalizeHeaders(response2.headers);
         const responseData = {
-          statusCode: response.statusCode,
+          statusCode: response2.statusCode,
           headers: filterHeadersForStorage(normalizedHeaders, this.#headerFilters, this.matchOptions),
-          body: Buffer.isBuffer(response.body) ? response.body.toString("base64") : Buffer.from(String(response.body || "")).toString("base64"),
-          trailers: response.trailers
+          body: Buffer.isBuffer(response2.body) ? response2.body.toString("base64") : Buffer.from(String(response2.body || "")).toString("base64"),
+          trailers: response2.trailers
         };
         if (this.#snapshots.size >= this.#maxSnapshots && !this.#snapshots.has(hash3)) {
           const oldestKey = this.#snapshots.keys().next().value;
@@ -34296,7 +34296,7 @@ var require_snapshot_agent = __commonJS({
        */
       #replaySnapshot(snapshot, handler) {
         try {
-          const { response } = snapshot;
+          const { response: response2 } = snapshot;
           const controller = {
             pause() {
             },
@@ -34310,10 +34310,10 @@ var require_snapshot_agent = __commonJS({
             paused: false
           };
           handler.onRequestStart(controller);
-          handler.onResponseStart(controller, response.statusCode, response.headers);
-          const body = Buffer.from(response.body, "base64");
+          handler.onResponseStart(controller, response2.statusCode, response2.headers);
+          const body = Buffer.from(response2.body, "base64");
           handler.onResponseData(controller, body);
-          handler.onResponseEnd(controller, response.trailers);
+          handler.onResponseEnd(controller, response2.trailers);
         } catch (error) {
           handler.onError?.(error);
         }
@@ -34355,10 +34355,10 @@ var require_snapshot_agent = __commonJS({
        */
       #setupMockInterceptors() {
         for (const snapshot of this[kSnapshotRecorder].getSnapshots()) {
-          const { request, responses, response } = snapshot;
+          const { request, responses, response: response2 } = snapshot;
           const url = new URL(request.url);
           const mockPool = this.get(url.origin);
-          const responseData = responses ? responses[0] : response;
+          const responseData = responses ? responses[0] : response2;
           if (!responseData) continue;
           mockPool.intercept({
             path: url.pathname + url.search,
@@ -35224,12 +35224,12 @@ var require_dns = __commonJS({
       #controller = null;
       #newOrigin = null;
       #firstTry = true;
-      constructor(state, { origin, handler, dispatch: dispatch2, newOrigin }, opts) {
+      constructor(state2, { origin, handler, dispatch: dispatch2, newOrigin }, opts) {
         super(handler);
         this.#origin = origin;
         this.#newOrigin = newOrigin;
         this.#opts = { ...opts };
-        this.#state = state;
+        this.#state = state2;
         this.#dispatch = dispatch2;
       }
       onResponseError(controller, err) {
@@ -38137,19 +38137,19 @@ var require_deduplication_handler = __commonJS({
           pendingTrailers: null,
           done: false
         };
-        const state = {
+        const state2 = {
           aborted: false,
           paused: false,
           reason: null
         };
         waitingHandler.controller = {
           resume: () => {
-            if (state.aborted) {
+            if (state2.aborted) {
               return;
             }
-            state.paused = false;
+            state2.paused = false;
             this.#flushWaitingHandler(waitingHandler);
-            if (this.#completed && waitingHandler.pendingTrailers && waitingHandler.bufferedChunks.length === 0 && !state.paused && !state.aborted) {
+            if (this.#completed && waitingHandler.pendingTrailers && waitingHandler.bufferedChunks.length === 0 && !state2.paused && !state2.aborted) {
               try {
                 waitingHandler.handler.onResponseEnd?.(waitingHandler.controller, waitingHandler.pendingTrailers);
               } catch {
@@ -38160,22 +38160,22 @@ var require_deduplication_handler = __commonJS({
             this.#pruneDoneWaitingHandlers();
           },
           pause: () => {
-            if (!state.aborted) {
-              state.paused = true;
+            if (!state2.aborted) {
+              state2.paused = true;
             }
           },
           get paused() {
-            return state.paused;
+            return state2.paused;
           },
           get aborted() {
-            return state.aborted;
+            return state2.aborted;
           },
           get reason() {
-            return state.reason;
+            return state2.reason;
           },
           abort: (reason) => {
-            state.aborted = true;
-            state.reason = reason ?? null;
+            state2.aborted = true;
+            state2.reason = reason ?? null;
             waitingHandler.done = true;
             waitingHandler.pendingTrailers = null;
             waitingHandler.bufferedChunks = [];
@@ -38736,9 +38736,9 @@ var require_headers = __commonJS({
           appendHeader(headers2, header[0], header[1]);
         }
       } else if (typeof object4 === "object" && object4 !== null) {
-        const keys2 = Object.keys(object4);
-        for (let i2 = 0; i2 < keys2.length; ++i2) {
-          appendHeader(headers2, keys2[i2], object4[keys2[i2]]);
+        const keys3 = Object.keys(object4);
+        for (let i2 = 0; i2 < keys3.length; ++i2) {
+          appendHeader(headers2, keys3[i2], object4[keys3[i2]]);
         }
       } else {
         throw webidl.errors.conversionFailed({
@@ -39334,28 +39334,28 @@ var require_response = __commonJS({
       /**
        * @param {Response} response
        */
-      static getResponseHeaders(response) {
-        return response.#headers;
+      static getResponseHeaders(response2) {
+        return response2.#headers;
       }
       /**
        * @param {Response} response
        * @param {Headers} newHeaders
        */
-      static setResponseHeaders(response, newHeaders) {
-        response.#headers = newHeaders;
+      static setResponseHeaders(response2, newHeaders) {
+        response2.#headers = newHeaders;
       }
       /**
        * @param {Response} response
        */
-      static getResponseState(response) {
-        return response.#state;
+      static getResponseState(response2) {
+        return response2.#state;
       }
       /**
        * @param {Response} response
        * @param {any} newState
        */
-      static setResponseState(response, newState) {
-        response.#state = newState;
+      static setResponseState(response2, newState) {
+        response2.#state = newState;
       }
     };
     var { getResponseHeaders, setResponseHeaders, getResponseState, setResponseState } = Response2;
@@ -39385,16 +39385,16 @@ var require_response = __commonJS({
       redirect: kEnumerableProperty,
       error: kEnumerableProperty
     });
-    function cloneResponse(response) {
-      if (response.internalResponse) {
+    function cloneResponse(response2) {
+      if (response2.internalResponse) {
         return filterResponse(
-          cloneResponse(response.internalResponse),
-          response.type
+          cloneResponse(response2.internalResponse),
+          response2.type
         );
       }
-      const newResponse = makeResponse({ ...response, body: null });
-      if (response.body != null) {
-        newResponse.body = cloneBody(response.body);
+      const newResponse = makeResponse({ ...response2, body: null });
+      if (response2.body != null) {
+        newResponse.body = cloneBody(response2.body);
       }
       return newResponse;
     }
@@ -39423,42 +39423,42 @@ var require_response = __commonJS({
         aborted: reason && reason.name === "AbortError"
       });
     }
-    function isNetworkError(response) {
+    function isNetworkError(response2) {
       return (
         // A network error is a response whose type is "error",
-        response.type === "error" && // status is 0
-        response.status === 0
+        response2.type === "error" && // status is 0
+        response2.status === 0
       );
     }
-    function makeFilteredResponse(response, state) {
-      state = {
-        internalResponse: response,
-        ...state
+    function makeFilteredResponse(response2, state2) {
+      state2 = {
+        internalResponse: response2,
+        ...state2
       };
-      return new Proxy(response, {
+      return new Proxy(response2, {
         get(target, p) {
-          return p in state ? state[p] : target[p];
+          return p in state2 ? state2[p] : target[p];
         },
         set(target, p, value) {
-          assert(!(p in state));
+          assert(!(p in state2));
           target[p] = value;
           return true;
         }
       });
     }
-    function filterResponse(response, type) {
+    function filterResponse(response2, type) {
       if (type === "basic") {
-        return makeFilteredResponse(response, {
+        return makeFilteredResponse(response2, {
           type: "basic",
-          headersList: response.headersList
+          headersList: response2.headersList
         });
       } else if (type === "cors") {
-        return makeFilteredResponse(response, {
+        return makeFilteredResponse(response2, {
           type: "cors",
-          headersList: response.headersList
+          headersList: response2.headersList
         });
       } else if (type === "opaque") {
-        return makeFilteredResponse(response, {
+        return makeFilteredResponse(response2, {
           type: "opaque",
           urlList: [],
           status: 0,
@@ -39466,7 +39466,7 @@ var require_response = __commonJS({
           body: null
         });
       } else if (type === "opaqueredirect") {
-        return makeFilteredResponse(response, {
+        return makeFilteredResponse(response2, {
           type: "opaqueredirect",
           status: 0,
           statusText: "",
@@ -39481,7 +39481,7 @@ var require_response = __commonJS({
       assert(isCancelled(fetchParams));
       return isAborted2(fetchParams) ? makeNetworkError(Object.assign(new DOMException("The operation was aborted.", "AbortError"), { cause: err })) : makeNetworkError(Object.assign(new DOMException("Request was cancelled."), { cause: err }));
     }
-    function initializeResponse(response, init, body) {
+    function initializeResponse(response2, init, body) {
       if (init.status !== null && (init.status < 200 || init.status > 599)) {
         throw new RangeError('init["status"] must be in the range of 200 to 599, inclusive.');
       }
@@ -39491,38 +39491,38 @@ var require_response = __commonJS({
         }
       }
       if ("status" in init && init.status != null) {
-        getResponseState(response).status = init.status;
+        getResponseState(response2).status = init.status;
       }
       if ("statusText" in init && init.statusText != null) {
-        getResponseState(response).statusText = init.statusText;
+        getResponseState(response2).statusText = init.statusText;
       }
       if ("headers" in init && init.headers != null) {
-        fill(getResponseHeaders(response), init.headers);
+        fill(getResponseHeaders(response2), init.headers);
       }
       if (body) {
-        if (nullBodyStatus.includes(response.status)) {
+        if (nullBodyStatus.includes(response2.status)) {
           throw webidl.errors.exception({
             header: "Response constructor",
-            message: `Invalid response status code ${response.status}`
+            message: `Invalid response status code ${response2.status}`
           });
         }
-        getResponseState(response).body = body.body;
-        if (body.type != null && !getResponseState(response).headersList.contains("content-type", true)) {
-          getResponseState(response).headersList.append("content-type", body.type, true);
+        getResponseState(response2).body = body.body;
+        if (body.type != null && !getResponseState(response2).headersList.contains("content-type", true)) {
+          getResponseState(response2).headersList.append("content-type", body.type, true);
         }
       }
     }
     function fromInnerResponse(innerResponse, guard) {
-      const response = new Response2(kConstruct);
-      setResponseState(response, innerResponse);
+      const response2 = new Response2(kConstruct);
+      setResponseState(response2, innerResponse);
       const headers2 = new Headers3(kConstruct);
-      setResponseHeaders(response, headers2);
+      setResponseHeaders(response2, headers2);
       setHeadersList(headers2, innerResponse.headersList);
       setHeadersGuard(headers2, guard);
       if (innerResponse.urlList.length !== 0 && innerResponse.body?.stream) {
-        streamRegistry.register(response, new WeakRef(innerResponse.body.stream));
+        streamRegistry.register(response2, new WeakRef(innerResponse.body.stream));
       }
-      return response;
+      return response2;
     }
     webidl.converters.XMLHttpRequestBodyInit = function(V2, prefix, name2) {
       if (typeof V2 === "string") {
@@ -40580,8 +40580,8 @@ var require_fetch = __commonJS({
         this.emit("terminated", error);
       }
     };
-    function handleFetchDone(response) {
-      finalizeAndReportTiming(response, "fetch");
+    function handleFetchDone(response2) {
+      finalizeAndReportTiming(response2, "fetch");
     }
     function fetch3(input, init = void 0) {
       webidl.argumentLengthCheck(arguments, 1, "globalThis.fetch");
@@ -40615,19 +40615,19 @@ var require_fetch = __commonJS({
           abortFetch(p, request, realResponse, requestObject.signal.reason, controller.controller);
         }
       );
-      const processResponse = (response) => {
+      const processResponse = (response2) => {
         if (locallyAborted) {
           return;
         }
-        if (response.aborted) {
+        if (response2.aborted) {
           abortFetch(p, request, responseObject, controller.serializedAbortReason, controller.controller);
           return;
         }
-        if (response.type === "error") {
-          p.reject(new TypeError("fetch failed", { cause: response.error }));
+        if (response2.type === "error") {
+          p.reject(new TypeError("fetch failed", { cause: response2.error }));
           return;
         }
-        responseObject = new WeakRef(fromInnerResponse(response, "immutable"));
+        responseObject = new WeakRef(fromInnerResponse(response2, "immutable"));
         p.resolve(responseObject.deref());
         p = null;
       };
@@ -40643,30 +40643,30 @@ var require_fetch = __commonJS({
       });
       return p.promise;
     }
-    function finalizeAndReportTiming(response, initiatorType = "other") {
-      if (response.type === "error" && response.aborted) {
+    function finalizeAndReportTiming(response2, initiatorType = "other") {
+      if (response2.type === "error" && response2.aborted) {
         return;
       }
-      if (!response.urlList?.length) {
+      if (!response2.urlList?.length) {
         return;
       }
-      const originalURL = response.urlList[0];
-      let timingInfo = response.timingInfo;
-      let cacheState = response.cacheState;
+      const originalURL = response2.urlList[0];
+      let timingInfo = response2.timingInfo;
+      let cacheState = response2.cacheState;
       if (!urlIsHttpHttpsScheme(originalURL)) {
         return;
       }
       if (timingInfo === null) {
         return;
       }
-      if (!response.timingAllowPassed) {
+      if (!response2.timingAllowPassed) {
         timingInfo = createOpaqueTimingInfo({
           startTime: timingInfo.startTime
         });
         cacheState = "";
       }
       timingInfo.endTime = coarsenedSharedCurrentTime();
-      response.timingInfo = timingInfo;
+      response2.timingInfo = timingInfo;
       markResourceTiming(
         timingInfo,
         originalURL.href,
@@ -40675,7 +40675,7 @@ var require_fetch = __commonJS({
         cacheState,
         "",
         // bodyType
-        response.status
+        response2.status
       );
     }
     var markResourceTiming = performance.markResourceTiming;
@@ -40694,8 +40694,8 @@ var require_fetch = __commonJS({
       if (responseObject == null) {
         return;
       }
-      const response = getResponseState(responseObject);
-      if (response.body?.stream != null && isReadable(response.body.stream)) {
+      const response2 = getResponseState(responseObject);
+      if (response2.body?.stream != null && isReadable(response2.body.stream)) {
         controller.error(error);
       }
     }
@@ -40770,13 +40770,13 @@ var require_fetch = __commonJS({
     async function mainFetch(fetchParams, recursive) {
       try {
         const request = fetchParams.request;
-        let response = null;
+        let response2 = null;
         if (request.localURLsOnly && !urlIsLocal(requestCurrentURL(request))) {
-          response = makeNetworkError("local URLs only");
+          response2 = makeNetworkError("local URLs only");
         }
         tryUpgradeRequestToAPotentiallyTrustworthyURL(request);
         if (requestBadPort(request) === "blocked") {
-          response = makeNetworkError("bad port");
+          response2 = makeNetworkError("bad port");
         }
         if (request.referrerPolicy === "") {
           request.referrerPolicy = request.policyContainer.referrerPolicy;
@@ -40784,7 +40784,7 @@ var require_fetch = __commonJS({
         if (request.referrer !== "no-referrer") {
           request.referrer = determineRequestsReferrer2(request);
         }
-        if (response === null) {
+        if (response2 === null) {
           const currentURL = requestCurrentURL(request);
           if (
             // - request’s current URL’s origin is same origin with request’s origin,
@@ -40794,59 +40794,59 @@ var require_fetch = __commonJS({
             (request.mode === "navigate" || request.mode === "websocket")
           ) {
             request.responseTainting = "basic";
-            response = await schemeFetch(fetchParams);
+            response2 = await schemeFetch(fetchParams);
           } else if (request.mode === "same-origin") {
-            response = makeNetworkError('request mode cannot be "same-origin"');
+            response2 = makeNetworkError('request mode cannot be "same-origin"');
           } else if (request.mode === "no-cors") {
             if (request.redirect !== "follow") {
-              response = makeNetworkError(
+              response2 = makeNetworkError(
                 'redirect mode cannot be "follow" for "no-cors" request'
               );
             } else {
               request.responseTainting = "opaque";
-              response = await schemeFetch(fetchParams);
+              response2 = await schemeFetch(fetchParams);
             }
           } else if (!urlIsHttpHttpsScheme(requestCurrentURL(request))) {
-            response = makeNetworkError("URL scheme must be a HTTP(S) scheme");
+            response2 = makeNetworkError("URL scheme must be a HTTP(S) scheme");
           } else {
             request.responseTainting = "cors";
-            response = await httpFetch(fetchParams);
+            response2 = await httpFetch(fetchParams);
           }
         }
         if (recursive) {
-          return response;
+          return response2;
         }
-        if (response.status !== 0 && !response.internalResponse) {
+        if (response2.status !== 0 && !response2.internalResponse) {
           if (request.responseTainting === "cors") {
           }
           if (request.responseTainting === "basic") {
-            response = filterResponse(response, "basic");
+            response2 = filterResponse(response2, "basic");
           } else if (request.responseTainting === "cors") {
-            response = filterResponse(response, "cors");
+            response2 = filterResponse(response2, "cors");
           } else if (request.responseTainting === "opaque") {
-            response = filterResponse(response, "opaque");
+            response2 = filterResponse(response2, "opaque");
           } else {
             assert(false);
           }
         }
-        let internalResponse = response.status === 0 ? response : response.internalResponse;
+        let internalResponse = response2.status === 0 ? response2 : response2.internalResponse;
         if (internalResponse.urlList.length === 0) {
           internalResponse.urlList.push(...request.urlList);
         }
         if (!request.timingAllowFailed) {
-          response.timingAllowPassed = true;
+          response2.timingAllowPassed = true;
         }
-        if (response.type === "opaque" && internalResponse.status === 206 && internalResponse.rangeRequested && !request.headers.contains("range", true)) {
-          response = internalResponse = makeNetworkError();
+        if (response2.type === "opaque" && internalResponse.status === 206 && internalResponse.rangeRequested && !request.headers.contains("range", true)) {
+          response2 = internalResponse = makeNetworkError();
         }
-        if (response.status !== 0 && (request.method === "HEAD" || request.method === "CONNECT" || nullBodyStatus.includes(internalResponse.status))) {
+        if (response2.status !== 0 && (request.method === "HEAD" || request.method === "CONNECT" || nullBodyStatus.includes(internalResponse.status))) {
           internalResponse.body = null;
           fetchParams.controller.dump = true;
         }
         if (request.integrity) {
           const processBodyError = (reason) => fetchFinale(fetchParams, makeNetworkError(reason));
-          if (request.responseTainting === "opaque" || response.body == null) {
-            processBodyError(response.error);
+          if (request.responseTainting === "opaque" || response2.body == null) {
+            processBodyError(response2.error);
             return;
           }
           const processBody = (bytes) => {
@@ -40854,12 +40854,12 @@ var require_fetch = __commonJS({
               processBodyError("integrity mismatch");
               return;
             }
-            response.body = safelyExtractBody(bytes)[0];
-            fetchFinale(fetchParams, response);
+            response2.body = safelyExtractBody(bytes)[0];
+            fetchFinale(fetchParams, response2);
           };
-          fullyReadBody(response.body, processBody, processBodyError);
+          fullyReadBody(response2.body, processBody, processBodyError);
         } else {
-          fetchFinale(fetchParams, response);
+          fetchFinale(fetchParams, response2);
         }
       } catch (err) {
         fetchParams.controller.terminate(err);
@@ -40887,18 +40887,18 @@ var require_fetch = __commonJS({
           if (request.method !== "GET" || !webidl.is.Blob(blob)) {
             return Promise.resolve(makeNetworkError("invalid method"));
           }
-          const response = makeResponse();
+          const response2 = makeResponse();
           const fullLength = blob.size;
           const serializedFullLength = isomorphicEncode(`${fullLength}`);
           const type = blob.type;
           if (!request.headersList.contains("range", true)) {
             const bodyWithType = extractBody(blob);
-            response.statusText = "OK";
-            response.body = bodyWithType[0];
-            response.headersList.set("content-length", serializedFullLength, true);
-            response.headersList.set("content-type", type, true);
+            response2.statusText = "OK";
+            response2.body = bodyWithType[0];
+            response2.headersList.set("content-length", serializedFullLength, true);
+            response2.headersList.set("content-type", type, true);
           } else {
-            response.rangeRequested = true;
+            response2.rangeRequested = true;
             const rangeHeader = request.headersList.get("range", true);
             const rangeValue = simpleRangeHeaderValue(rangeHeader, true);
             if (rangeValue === "failure") {
@@ -40918,16 +40918,16 @@ var require_fetch = __commonJS({
             }
             const slicedBlob = blob.slice(rangeStart, rangeEnd + 1, type);
             const slicedBodyWithType = extractBody(slicedBlob);
-            response.body = slicedBodyWithType[0];
+            response2.body = slicedBodyWithType[0];
             const serializedSlicedLength = isomorphicEncode(`${slicedBlob.size}`);
             const contentRange = buildContentRange(rangeStart, rangeEnd, fullLength);
-            response.status = 206;
-            response.statusText = "Partial Content";
-            response.headersList.set("content-length", serializedSlicedLength, true);
-            response.headersList.set("content-type", type, true);
-            response.headersList.set("content-range", contentRange, true);
+            response2.status = 206;
+            response2.statusText = "Partial Content";
+            response2.headersList.set("content-length", serializedSlicedLength, true);
+            response2.headersList.set("content-type", type, true);
+            response2.headersList.set("content-range", contentRange, true);
           }
-          return Promise.resolve(response);
+          return Promise.resolve(response2);
         }
         case "data:": {
           const currentURL = requestCurrentURL(request);
@@ -40956,13 +40956,13 @@ var require_fetch = __commonJS({
         }
       }
     }
-    function finalizeResponse(fetchParams, response) {
+    function finalizeResponse(fetchParams, response2) {
       fetchParams.request.done = true;
       if (fetchParams.processResponseDone != null) {
-        queueMicrotask(() => fetchParams.processResponseDone(response));
+        queueMicrotask(() => fetchParams.processResponseDone(response2));
       }
     }
-    function fetchFinale(fetchParams, response) {
+    function fetchFinale(fetchParams, response2) {
       let timingInfo = fetchParams.timingInfo;
       const processResponseEndOfBody = () => {
         const unsafeEndTime = Date.now();
@@ -40974,16 +40974,16 @@ var require_fetch = __commonJS({
             return;
           }
           timingInfo.endTime = unsafeEndTime;
-          let cacheState = response.cacheState;
-          const bodyInfo = response.bodyInfo;
-          if (!response.timingAllowPassed) {
+          let cacheState = response2.cacheState;
+          const bodyInfo = response2.bodyInfo;
+          if (!response2.timingAllowPassed) {
             timingInfo = createOpaqueTimingInfo(timingInfo);
             cacheState = "";
           }
           let responseStatus = 0;
-          if (fetchParams.request.mode !== "navigate" || !response.hasCrossOriginRedirects) {
-            responseStatus = response.status;
-            const mimeType = extractMimeType(response.headersList);
+          if (fetchParams.request.mode !== "navigate" || !response2.hasCrossOriginRedirects) {
+            responseStatus = response2.status;
+            const mimeType = extractMimeType(response2.headersList);
             if (mimeType !== "failure") {
               bodyInfo.contentType = minimizeSupportedMimeType(mimeType);
             }
@@ -40995,7 +40995,7 @@ var require_fetch = __commonJS({
         const processResponseEndOfBodyTask = () => {
           fetchParams.request.done = true;
           if (fetchParams.processResponseEndOfBody != null) {
-            queueMicrotask(() => fetchParams.processResponseEndOfBody(response));
+            queueMicrotask(() => fetchParams.processResponseEndOfBody(response2));
           }
           if (fetchParams.request.initiatorType != null) {
             fetchParams.controller.reportTimingSteps();
@@ -41005,11 +41005,11 @@ var require_fetch = __commonJS({
       };
       if (fetchParams.processResponse != null) {
         queueMicrotask(() => {
-          fetchParams.processResponse(response);
+          fetchParams.processResponse(response2);
           fetchParams.processResponse = null;
         });
       }
-      const internalResponse = response.type === "error" ? response : response.internalResponse ?? response;
+      const internalResponse = response2.type === "error" ? response2 : response2.internalResponse ?? response2;
       if (internalResponse.body == null) {
         processResponseEndOfBody();
       } else {
@@ -41020,24 +41020,24 @@ var require_fetch = __commonJS({
     }
     async function httpFetch(fetchParams) {
       const request = fetchParams.request;
-      let response = null;
+      let response2 = null;
       let actualResponse = null;
       const timingInfo = fetchParams.timingInfo;
       if (request.serviceWorkers === "all") {
       }
-      if (response === null) {
+      if (response2 === null) {
         if (request.redirect === "follow") {
           request.serviceWorkers = "none";
         }
-        actualResponse = response = await httpNetworkOrCacheFetch(fetchParams);
-        if (request.responseTainting === "cors" && corsCheck(request, response) === "failure") {
+        actualResponse = response2 = await httpNetworkOrCacheFetch(fetchParams);
+        if (request.responseTainting === "cors" && corsCheck(request, response2) === "failure") {
           return makeNetworkError("cors failure");
         }
-        if (TAOCheck(request, response) === "failure") {
+        if (TAOCheck(request, response2) === "failure") {
           request.timingAllowFailed = true;
         }
       }
-      if ((request.responseTainting === "opaque" || response.type === "opaque") && crossOriginResourcePolicyCheck(
+      if ((request.responseTainting === "opaque" || response2.type === "opaque") && crossOriginResourcePolicyCheck(
         request.origin,
         request.client,
         request.destination,
@@ -41050,21 +41050,21 @@ var require_fetch = __commonJS({
           fetchParams.controller.connection.destroy(void 0, false);
         }
         if (request.redirect === "error") {
-          response = makeNetworkError("unexpected redirect");
+          response2 = makeNetworkError("unexpected redirect");
         } else if (request.redirect === "manual") {
-          response = actualResponse;
+          response2 = actualResponse;
         } else if (request.redirect === "follow") {
-          response = await httpRedirectFetch(fetchParams, response);
+          response2 = await httpRedirectFetch(fetchParams, response2);
         } else {
           assert(false);
         }
       }
-      response.timingInfo = timingInfo;
-      return response;
+      response2.timingInfo = timingInfo;
+      return response2;
     }
-    function httpRedirectFetch(fetchParams, response) {
+    function httpRedirectFetch(fetchParams, response2) {
       const request = fetchParams.request;
-      const actualResponse = response.internalResponse ? response.internalResponse : response;
+      const actualResponse = response2.internalResponse ? response2.internalResponse : response2;
       let locationURL;
       try {
         locationURL = responseLocationURL(
@@ -41072,7 +41072,7 @@ var require_fetch = __commonJS({
           requestCurrentURL(request).hash
         );
         if (locationURL == null) {
-          return response;
+          return response2;
         }
       } catch (err) {
         return Promise.resolve(makeNetworkError(err));
@@ -41125,7 +41125,7 @@ var require_fetch = __commonJS({
       const request = fetchParams.request;
       let httpFetchParams = null;
       let httpRequest = null;
-      let response = null;
+      let response2 = null;
       const httpCache = null;
       const revalidatingFlag = false;
       if (request.window === "no-window" && request.redirect === "error") {
@@ -41201,7 +41201,7 @@ var require_fetch = __commonJS({
       }
       if (httpRequest.cache !== "no-store" && httpRequest.cache !== "reload") {
       }
-      if (response == null) {
+      if (response2 == null) {
         if (httpRequest.cache === "only-if-cached") {
           return makeNetworkError("only if cached");
         }
@@ -41214,19 +41214,19 @@ var require_fetch = __commonJS({
         }
         if (revalidatingFlag && forwardResponse.status === 304) {
         }
-        if (response == null) {
-          response = forwardResponse;
+        if (response2 == null) {
+          response2 = forwardResponse;
         }
       }
-      response.urlList = [...httpRequest.urlList];
+      response2.urlList = [...httpRequest.urlList];
       if (httpRequest.headersList.contains("range", true)) {
-        response.rangeRequested = true;
+        response2.rangeRequested = true;
       }
-      response.requestIncludesCredentials = includeCredentials;
-      if (response.status === 401 && httpRequest.responseTainting !== "cors" && includeCredentials && (request.useURLCredentials !== void 0 || isTraversableNavigable(request.traversableForUserPrompts))) {
+      response2.requestIncludesCredentials = includeCredentials;
+      if (response2.status === 401 && httpRequest.responseTainting !== "cors" && includeCredentials && (request.useURLCredentials !== void 0 || isTraversableNavigable(request.traversableForUserPrompts))) {
         if (request.body != null) {
           if (request.body.source == null) {
-            return response;
+            return response2;
           }
           request.body = safelyExtractBody(request.body.source)[0];
         }
@@ -41234,12 +41234,12 @@ var require_fetch = __commonJS({
           if (isCancelled(fetchParams)) {
             return makeAppropriateNetworkError(fetchParams);
           }
-          return response;
+          return response2;
         }
         fetchParams.controller.connection.destroy();
-        response = await httpNetworkOrCacheFetch(fetchParams, true);
+        response2 = await httpNetworkOrCacheFetch(fetchParams, true);
       }
-      if (response.status === 407) {
+      if (response2.status === 407) {
         if (request.window === "no-window") {
           return makeNetworkError();
         }
@@ -41250,7 +41250,7 @@ var require_fetch = __commonJS({
       }
       if (
         // response’s status is 421
-        response.status === 421 && // isNewConnectionFetch is false
+        response2.status === 421 && // isNewConnectionFetch is false
         !isNewConnectionFetch && // request’s body is null, or request’s body is non-null and request’s body’s source is non-null
         (request.body == null || request.body.source != null)
       ) {
@@ -41258,7 +41258,7 @@ var require_fetch = __commonJS({
           return makeAppropriateNetworkError(fetchParams);
         }
         fetchParams.controller.connection.destroy();
-        response = await httpNetworkOrCacheFetch(
+        response2 = await httpNetworkOrCacheFetch(
           fetchParams,
           isAuthenticationFetch,
           true
@@ -41266,7 +41266,7 @@ var require_fetch = __commonJS({
       }
       if (isAuthenticationFetch) {
       }
-      return response;
+      return response2;
     }
     async function httpNetworkFetch(fetchParams, includeCredentials = false, forceNewConnection = false) {
       assert(!fetchParams.controller.connection || fetchParams.controller.connection.destroyed);
@@ -41283,7 +41283,7 @@ var require_fetch = __commonJS({
         }
       };
       const request = fetchParams.request;
-      let response = null;
+      let response2 = null;
       const timingInfo = fetchParams.timingInfo;
       const httpCache = null;
       if (httpCache == null) {
@@ -41336,11 +41336,11 @@ var require_fetch = __commonJS({
       try {
         const { body, status, statusText, headersList, socket } = await dispatch2({ body: requestBody });
         if (socket) {
-          response = makeResponse({ status, statusText, headersList, socket });
+          response2 = makeResponse({ status, statusText, headersList, socket });
         } else {
           const iterator = body[Symbol.asyncIterator]();
           fetchParams.controller.next = () => iterator.next();
-          response = makeResponse({ status, statusText, headersList });
+          response2 = makeResponse({ status, statusText, headersList });
         }
       } catch (err) {
         if (err.name === "AbortError") {
@@ -41367,7 +41367,7 @@ var require_fetch = __commonJS({
           type: "bytes"
         }
       );
-      response.body = { stream, source: null, length: null };
+      response2.body = { stream, source: null, length: null };
       if (!fetchParams.controller.resume) {
         fetchParams.controller.on("terminated", onAborted);
       }
@@ -41391,7 +41391,7 @@ var require_fetch = __commonJS({
           }
           if (bytes === void 0) {
             readableStreamClose(fetchParams.controller.controller);
-            finalizeResponse(fetchParams, response);
+            finalizeResponse(fetchParams, response2);
             return;
           }
           timingInfo.decodedBodySize += bytes?.byteLength ?? 0;
@@ -41414,7 +41414,7 @@ var require_fetch = __commonJS({
       };
       function onAborted(reason) {
         if (isAborted2(fetchParams)) {
-          response.aborted = true;
+          response2.aborted = true;
           if (isReadable(stream)) {
             fetchParams.controller.controller.error(
               fetchParams.controller.serializedAbortReason
@@ -41429,7 +41429,7 @@ var require_fetch = __commonJS({
         }
         fetchParams.controller.connection.destroy();
       }
-      return response;
+      return response2;
       function dispatch2({ body }) {
         const url = requestCurrentURL(request);
         const agent = fetchParams.controller.dispatcher;
@@ -41747,14 +41747,14 @@ var require_cache3 = __commonJS({
           const responsePromise = createDeferredPromise();
           fetchControllers.push(fetching({
             request: r2,
-            processResponse(response) {
-              if (response.type === "error" || response.status === 206 || response.status < 200 || response.status > 299) {
+            processResponse(response2) {
+              if (response2.type === "error" || response2.status === 206 || response2.status < 200 || response2.status > 299) {
                 responsePromise.reject(webidl.errors.exception({
                   header: "Cache.addAll",
                   message: "Received an invalid status code or the request failed."
                 }));
-              } else if (response.headersList.contains("vary")) {
-                const fieldValues = getFieldValues(response.headersList.get("vary"));
+              } else if (response2.headersList.contains("vary")) {
+                const fieldValues = getFieldValues(response2.headersList.get("vary"));
                 for (const fieldValue of fieldValues) {
                   if (fieldValue === "*") {
                     responsePromise.reject(webidl.errors.exception({
@@ -41769,12 +41769,12 @@ var require_cache3 = __commonJS({
                 }
               }
             },
-            processResponseEndOfBody(response) {
-              if (response.aborted) {
+            processResponseEndOfBody(response2) {
+              if (response2.aborted) {
                 responsePromise.reject(new DOMException("aborted", "AbortError"));
                 return;
               }
-              responsePromise.resolve(response);
+              responsePromise.resolve(response2);
             }
           }));
           responsePromises.push(responsePromise.promise);
@@ -41783,13 +41783,13 @@ var require_cache3 = __commonJS({
         const responses = await p;
         const operations2 = [];
         let index = 0;
-        for (const response of responses) {
+        for (const response2 of responses) {
           const operation = {
             type: "put",
             // 7.3.2
             request: requestList[index],
             // 7.3.3
-            response
+            response: response2
             // 7.3.4
           };
           operations2.push(operation);
@@ -41811,12 +41811,12 @@ var require_cache3 = __commonJS({
         });
         return cacheJobPromise.promise;
       }
-      async put(request, response) {
+      async put(request, response2) {
         webidl.brandCheck(this, _Cache);
         const prefix = "Cache.put";
         webidl.argumentLengthCheck(arguments, 2, prefix);
         request = webidl.converters.RequestInfo(request);
-        response = webidl.converters.Response(response, prefix, "response");
+        response2 = webidl.converters.Response(response2, prefix, "response");
         let innerRequest = null;
         if (webidl.is.Request(request)) {
           innerRequest = getRequestState(request);
@@ -41829,7 +41829,7 @@ var require_cache3 = __commonJS({
             message: "Expected an http/s scheme when method is not GET"
           });
         }
-        const innerResponse = getResponseState(response);
+        const innerResponse = getResponseState(response2);
         if (innerResponse.status === 206) {
           throw webidl.errors.exception({
             header: prefix,
@@ -42089,7 +42089,7 @@ var require_cache3 = __commonJS({
        * @param {import('../../../types/cache').CacheQueryOptions | undefined} options
        * @returns {boolean}
        */
-      #requestMatchesCachedItem(requestQuery, request, response = null, options) {
+      #requestMatchesCachedItem(requestQuery, request, response2 = null, options) {
         const queryURL = new URL(requestQuery.url);
         const cachedURL = new URL(request.url);
         if (options?.ignoreSearch) {
@@ -42099,10 +42099,10 @@ var require_cache3 = __commonJS({
         if (!urlEquals(queryURL, cachedURL, true)) {
           return false;
         }
-        if (response == null || options?.ignoreVary || !response.headersList.contains("vary")) {
+        if (response2 == null || options?.ignoreVary || !response2.headersList.contains("vary")) {
           return true;
         }
-        const fieldValues = getFieldValues(response.headersList.get("vary"));
+        const fieldValues = getFieldValues(response2.headersList.get("vary"));
         for (const fieldValue of fieldValues) {
           if (fieldValue === "*") {
             return false;
@@ -42139,8 +42139,8 @@ var require_cache3 = __commonJS({
           }
         }
         const responseList = [];
-        for (const response of responses) {
-          const responseObject = fromInnerResponse(cloneResponse(response), "immutable");
+        for (const response2 of responses) {
+          const responseObject = fromInnerResponse(cloneResponse(response2), "immutable");
           responseList.push(responseObject);
           if (responseList.length >= maxResponses) {
             break;
@@ -42234,9 +42234,9 @@ var require_cachestorage = __commonJS({
         } else {
           for (const cacheList of this.#caches.values()) {
             const cache = new Cache(kConstruct, cacheList);
-            const response = await cache.match(request, options);
-            if (response !== void 0) {
-              return response;
+            const response2 = await cache.match(request, options);
+            if (response2 !== void 0) {
+              return response2;
             }
           }
         }
@@ -42289,8 +42289,8 @@ var require_cachestorage = __commonJS({
        */
       async keys() {
         webidl.brandCheck(this, _CacheStorage);
-        const keys2 = this.#caches.keys();
-        return [...keys2];
+        const keys3 = this.#caches.keys();
+        return [...keys3];
       }
     };
     Object.defineProperties(CacheStorage.prototype, {
@@ -43453,40 +43453,40 @@ var require_connection = __commonJS({
         request,
         useParallelQueue: true,
         dispatcher: options.dispatcher,
-        processResponse(response) {
-          if (response.type === "error" || response.status !== 101) {
-            if (response.socket?.session == null) {
-              failWebsocketConnection(handler, 1002, "Received network error or non-101 status code.", response.error);
+        processResponse(response2) {
+          if (response2.type === "error" || response2.status !== 101) {
+            if (response2.socket?.session == null) {
+              failWebsocketConnection(handler, 1002, "Received network error or non-101 status code.", response2.error);
               return;
             }
-            if (response.status !== 200) {
-              failWebsocketConnection(handler, 1002, "Received network error or non-200 status code.", response.error);
+            if (response2.status !== 200) {
+              failWebsocketConnection(handler, 1002, "Received network error or non-200 status code.", response2.error);
               return;
             }
           }
-          if (warningEmitted === false && response.socket?.session != null) {
+          if (warningEmitted === false && response2.socket?.session != null) {
             process.emitWarning("WebSocket over HTTP2 is experimental, and subject to change.", "ExperimentalWarning");
             warningEmitted = true;
           }
-          if (protocols.length !== 0 && !response.headersList.get("Sec-WebSocket-Protocol")) {
+          if (protocols.length !== 0 && !response2.headersList.get("Sec-WebSocket-Protocol")) {
             failWebsocketConnection(handler, 1002, "Server did not respond with sent protocols.");
             return;
           }
-          if (response.socket.session == null && response.headersList.get("Upgrade")?.toLowerCase() !== "websocket") {
+          if (response2.socket.session == null && response2.headersList.get("Upgrade")?.toLowerCase() !== "websocket") {
             failWebsocketConnection(handler, 1002, 'Server did not set Upgrade header to "websocket".');
             return;
           }
-          if (response.socket.session == null && response.headersList.get("Connection")?.toLowerCase() !== "upgrade") {
+          if (response2.socket.session == null && response2.headersList.get("Connection")?.toLowerCase() !== "upgrade") {
             failWebsocketConnection(handler, 1002, 'Server did not set Connection header to "upgrade".');
             return;
           }
-          const secWSAccept = response.headersList.get("Sec-WebSocket-Accept");
+          const secWSAccept = response2.headersList.get("Sec-WebSocket-Accept");
           const digest2 = crypto2.hash("sha1", keyValue + uid, "base64");
           if (secWSAccept !== digest2) {
             failWebsocketConnection(handler, 1002, "Incorrect hash received in Sec-WebSocket-Accept header.");
             return;
           }
-          const secExtension = response.headersList.get("Sec-WebSocket-Extensions");
+          const secExtension = response2.headersList.get("Sec-WebSocket-Extensions");
           let extensions;
           if (secExtension !== null) {
             extensions = parseExtensions(secExtension);
@@ -43495,7 +43495,7 @@ var require_connection = __commonJS({
               return;
             }
           }
-          const secProtocol = response.headersList.get("Sec-WebSocket-Protocol");
+          const secProtocol = response2.headersList.get("Sec-WebSocket-Protocol");
           if (secProtocol !== null) {
             const requestProtocols = getDecodeSplit("sec-websocket-protocol", request.headersList);
             if (requestProtocols === null || !requestProtocols.includes(secProtocol)) {
@@ -43503,11 +43503,11 @@ var require_connection = __commonJS({
               return;
             }
           }
-          response.socket.on("data", handler.onSocketData);
-          response.socket.on("close", handler.onSocketClose);
-          response.socket.on("error", handler.onSocketError);
+          response2.socket.on("data", handler.onSocketData);
+          response2.socket.on("close", handler.onSocketClose);
+          response2.socket.on("error", handler.onSocketError);
           handler.wasEverConnected = true;
-          handler.onConnectionEstablished(response, extensions);
+          handler.onConnectionEstablished(response2, extensions);
         }
       });
       return controller;
@@ -44143,7 +44143,7 @@ var require_websocket = __commonJS({
       #sendQueue;
       /** @type {Handler} */
       #handler = {
-        onConnectionEstablished: (response, extensions) => this.#onConnectionEstablished(response, extensions),
+        onConnectionEstablished: (response2, extensions) => this.#onConnectionEstablished(response2, extensions),
         onMessage: (opcode, data) => this.#onMessage(opcode, data),
         onParserError: (err) => failWebsocketConnection(this.#handler, null, err.message),
         onParserDrain: () => this.#onParserDrain(),
@@ -44380,8 +44380,8 @@ var require_websocket = __commonJS({
       /**
        * @see https://websockets.spec.whatwg.org/#feedback-from-the-protocol
        */
-      #onConnectionEstablished(response, parsedExtensions) {
-        this.#handler.socket = response.socket;
+      #onConnectionEstablished(response2, parsedExtensions) {
+        this.#handler.socket = response2.socket;
         const webSocketOptions = this.#handler.controller.dispatcher?.webSocketOptions;
         const maxFragments = webSocketOptions?.maxFragments;
         const maxPayloadSize = webSocketOptions?.maxPayloadSize;
@@ -44392,27 +44392,27 @@ var require_websocket = __commonJS({
         parser.on("drain", () => this.#handler.onParserDrain());
         parser.on("error", (err) => this.#handler.onParserError(err));
         this.#parser = parser;
-        this.#sendQueue = new SendQueue(response.socket);
+        this.#sendQueue = new SendQueue(response2.socket);
         this.#handler.readyState = states.OPEN;
-        const extensions = response.headersList.get("sec-websocket-extensions");
+        const extensions = response2.headersList.get("sec-websocket-extensions");
         if (extensions !== null) {
           this.#extensions = extensions;
         }
-        const protocol = response.headersList.get("sec-websocket-protocol");
+        const protocol = response2.headersList.get("sec-websocket-protocol");
         if (protocol !== null) {
           this.#protocol = protocol;
         }
         fireEvent("open", this);
         if (channels.open.hasSubscribers) {
-          const headers2 = response.headersList.entries;
+          const headers2 = response2.headersList.entries;
           channels.open.publish({
-            address: getSocketAddress(response.socket),
+            address: getSocketAddress(response2.socket),
             protocol: this.#protocol,
             extensions: this.#extensions,
             websocket: this,
             handshakeResponse: {
-              status: response.status,
-              statusText: response.statusText,
+              status: response2.status,
+              statusText: response2.statusText,
               headers: headers2
             }
           });
@@ -44702,7 +44702,7 @@ var require_websocketstream = __commonJS({
       /** @type {import('../websocket').Handler} */
       #handler = {
         // https://whatpr.org/websockets/48/7b748d3...d5570f3.html#feedback-to-websocket-stream-from-the-protocol
-        onConnectionEstablished: (response, extensions) => this.#onConnectionEstablished(response, extensions),
+        onConnectionEstablished: (response2, extensions) => this.#onConnectionEstablished(response2, extensions),
         onMessage: (opcode, data) => this.#onMessage(opcode, data),
         onParserError: (err) => failWebsocketConnection(this.#handler, null, err.message),
         onParserDrain: () => this.#handler.socket.resume(),
@@ -44830,8 +44830,8 @@ var require_websocketstream = __commonJS({
         return promise.promise;
       }
       /** @type {import('../websocket').Handler['onConnectionEstablished']} */
-      #onConnectionEstablished(response, parsedExtensions) {
-        this.#handler.socket = response.socket;
+      #onConnectionEstablished(response2, parsedExtensions) {
+        this.#handler.socket = response2.socket;
         const maxFragments = this.#handler.controller.dispatcher?.webSocketOptions?.maxFragments;
         const maxPayloadSize = this.#handler.controller.dispatcher?.webSocketOptions?.maxPayloadSize;
         const parser = new ByteParser(this.#handler, parsedExtensions, {
@@ -44843,7 +44843,7 @@ var require_websocketstream = __commonJS({
         this.#parser = parser;
         this.#handler.readyState = states.OPEN;
         const extensions = parsedExtensions ?? "";
-        const protocol = response.headersList.get("sec-websocket-protocol") ?? "";
+        const protocol = response2.headersList.get("sec-websocket-protocol") ?? "";
         const readable = new ReadableStream({
           start: (controller) => {
             this.#readableStreamController = controller;
@@ -45460,15 +45460,15 @@ var require_eventsource = __commonJS({
           request: this.#request,
           dispatcher: this.#dispatcher
         };
-        const processEventSourceEndOfBody = (response) => {
-          if (!isNetworkError(response)) {
+        const processEventSourceEndOfBody = (response2) => {
+          if (!isNetworkError(response2)) {
             return this.#reconnect();
           }
         };
         fetchParams.processResponseEndOfBody = processEventSourceEndOfBody;
-        fetchParams.processResponse = (response) => {
-          if (isNetworkError(response)) {
-            if (response.aborted) {
+        fetchParams.processResponse = (response2) => {
+          if (isNetworkError(response2)) {
+            if (response2.aborted) {
               this.close();
               this.dispatchEvent(new Event("error"));
               return;
@@ -45477,17 +45477,17 @@ var require_eventsource = __commonJS({
               return;
             }
           }
-          const contentType = response.headersList.get("content-type", true);
+          const contentType = response2.headersList.get("content-type", true);
           const mimeType = contentType !== null ? parseMIMEType(contentType) : "failure";
           const contentTypeValid = mimeType !== "failure" && mimeType.essence === "text/event-stream";
-          if (response.status !== 200 || contentTypeValid === false) {
+          if (response2.status !== 200 || contentTypeValid === false) {
             this.close();
             this.dispatchEvent(new Event("error"));
             return;
           }
           this.#readyState = OPEN;
           this.dispatchEvent(new Event("open"));
-          this.#state.origin = response.urlList[response.urlList.length - 1].origin;
+          this.#state.origin = response2.urlList[response2.urlList.length - 1].origin;
           const eventSourceStream = new EventSourceStream({
             eventSourceSettings: this.#state,
             push: (event) => {
@@ -45498,7 +45498,7 @@ var require_eventsource = __commonJS({
             }
           });
           pipeline2(
-            response.body.stream,
+            response2.body.stream,
             eventSourceStream,
             (error) => {
               if (error?.aborted === false) {
@@ -45910,100 +45910,8 @@ var require_video_duration = __commonJS({
   }
 });
 
-// src/viewer-intent.ts
+// src/action-spec.ts
 import { createRequire } from "node:module";
-
-// src/routing-files.ts
-import * as fs from "node:fs";
-import path from "node:path";
-import { createHash, randomUUID } from "node:crypto";
-function atomicJson(file2, value) {
-  fs.mkdirSync(path.dirname(file2), { recursive: true });
-  const temporary = file2 + "." + randomUUID() + ".tmp";
-  try {
-    const fd = fs.openSync(temporary, "wx", 384);
-    try {
-      fs.writeFileSync(fd, JSON.stringify(value, null, 2) + "\n");
-      fs.fsyncSync(fd);
-    } finally {
-      fs.closeSync(fd);
-    }
-    fs.renameSync(temporary, file2);
-  } finally {
-    if (fs.existsSync(temporary)) fs.unlinkSync(temporary);
-  }
-}
-
-// src/viewer-intent.ts
-var loadIntentContract = createRequire(import.meta.url);
-
-// src/shot-size.ts
-var fear = /공포|두려|불안|긴장|불길|무서|초조|\b(fear(?:ful|ing|s)?|afraid|dread|terror|terrified|uneasy|unease|anxiety|anxious|suspense|tension|panic\w*)\b/i;
-var loss = /슬픔|슬프|상실|고독|외로|외롭|쓸쓸|절망|소외|연민|\b(grief|griev\w*|sad\w*|loss|lonel\w*|isolat\w*|despair|compassion)\b/i;
-var face = /얼굴|표정|눈물|눈빛|시선|입술|미소|\b(face|expression|gaze|eyes|tears?|lips?|smile)\b/i;
-var rules = [
-  {
-    intent: /경외|압도|무력|\b(awe|overwhelmed|powerless\w*)\b/i,
-    cue: /풍경|지평선|광활|거대|\b(vast|tiny|dwarfed|horizon|landscape)\b/i,
-    size: "els",
-    why: "Keep a human reference against the full expanse. A closer view loses the scale difference."
-  },
-  {
-    intent: loss,
-    cue: /빈자리|빈 의자|텅 빈|혼자|홀로|\b(alone|empty|vacant|apart)\b/i,
-    size: "ws",
-    why: "Let the audience discover the absence in the space around the person. A face alone hides it."
-  },
-  {
-    intent: fear,
-    cue: /배경|뒤편|뒤에서|뒷문|복도|\b(background|behind|doorway|corridor|hallway)\b/i,
-    size: "ws",
-    why: "Keep the possible danger and the unaware person visible together so the audience can notice it first."
-  },
-  {
-    intent: /웃음|코미디|민망|환희|기쁨|해방|\b(comedy|amusement|embarrass\w*|joy|triumph|freedom)\b/i,
-    cue: /전신|발걸음|넘어|달려|춤|\b(trips?|falls?|runs?|danc\w*|feet|whole body)\b/i,
-    size: "fs",
-    why: "Keep the feet and the outcome of the movement in view. A face crop loses the physical payoff."
-  },
-  {
-    intent: /분노|위압|대립|갈등|\b(anger|angry|rage|intimidat\w*|conflict)\b/i,
-    cue: /다가|물러|뒤로|걸음|\b(steps?|advances?|backs away|recoils?)\b/i,
-    size: "mfs",
-    why: "Keep the change of stance and distance legible before isolating the reaction."
-  },
-  {
-    intent: fear,
-    cue: /손끝|초침|동공|땀방울|\b(fingertip|second hand|pupil|bead of sweat)\b/i,
-    size: "ecu",
-    why: "Isolate the minute change that sustains anticipation. It would disappear in a wider view."
-  },
-  {
-    intent: /설렘|친밀|사랑|신뢰|긴장|갈등|위험|\b(love|trust|intima\w*|tension|conflict|danger)\b/i,
-    cue: /두 사람|두 인물|둘이|\b(both (people|characters|riders|actors)|the pair|each other|between them)\b/i,
-    size: "ms",
-    why: "Hold both people and their gestures together so the audience can compare their reactions."
-  },
-  {
-    intent: /안도|안심|설렘|망설|수치|죄책|\b(relief|relieved|hesitat\w*|shame|guilt|longing)\b/i,
-    cue: /어깨|숨|호흡|고개|시선|\b(shoulders?|breath\w*|exhale\w*|gaze|head)\b/i,
-    size: "mcu",
-    why: "Read the expression and the release or hesitation in the upper body together. A tighter crop loses the posture."
-  },
-  ...[fear, loss, /분노|사랑|충격|경악|결심|\b(anger|love|shock\w*|resolve|determination)\b/i].map((intent) => ({
-    intent,
-    cue: face,
-    size: "cu",
-    why: "Let the audience read the change in expression. A wider shot would make that reaction harder to see."
-  }))
-];
-
-// src/directing-context.ts
-import { createRequire as createRequire2 } from "node:module";
-var load = createRequire2(import.meta.url);
-
-// src/shot-composition.ts
-import * as nodeModule from "node:module";
 
 // node_modules/zod/v3/external.js
 var external_exports = {};
@@ -46150,13 +46058,13 @@ var util;
     });
   };
   util2.objectKeys = typeof Object.keys === "function" ? (obj) => Object.keys(obj) : (object4) => {
-    const keys2 = [];
+    const keys3 = [];
     for (const key in object4) {
       if (Object.prototype.hasOwnProperty.call(object4, key)) {
-        keys2.push(key);
+        keys3.push(key);
       }
     }
-    return keys2;
+    return keys3;
   };
   util2.find = (arr, checker) => {
     for (const item of arr) {
@@ -47677,13 +47585,13 @@ var ZodNumber = class _ZodNumber extends ZodType {
   lt(value, message) {
     return this.setLimit("max", value, false, errorUtil.toString(message));
   }
-  setLimit(kind, value, inclusive, message) {
+  setLimit(kind2, value, inclusive, message) {
     return new _ZodNumber({
       ...this._def,
       checks: [
         ...this._def.checks,
         {
-          kind,
+          kind: kind2,
           value,
           inclusive,
           message: errorUtil.toString(message)
@@ -47893,13 +47801,13 @@ var ZodBigInt = class _ZodBigInt extends ZodType {
   lt(value, message) {
     return this.setLimit("max", value, false, errorUtil.toString(message));
   }
-  setLimit(kind, value, inclusive, message) {
+  setLimit(kind2, value, inclusive, message) {
     return new _ZodBigInt({
       ...this._def,
       checks: [
         ...this._def.checks,
         {
-          kind,
+          kind: kind2,
           value,
           inclusive,
           message: errorUtil.toString(message)
@@ -48384,8 +48292,8 @@ var ZodObject = class _ZodObject extends ZodType {
     if (this._cached !== null)
       return this._cached;
     const shape = this._def.shape();
-    const keys2 = util.objectKeys(shape);
-    this._cached = { shape, keys: keys2 };
+    const keys3 = util.objectKeys(shape);
+    this._cached = { shape, keys: keys3 };
     return this._cached;
   }
   _parse(input) {
@@ -49566,7 +49474,7 @@ var ZodEffects = class extends ZodType {
   }
   _parse(input) {
     const { status, ctx } = this._processInputParams(input);
-    const effect = this._def.effect || null;
+    const effect2 = this._def.effect || null;
     const checkCtx = {
       addIssue: (arg) => {
         addIssueToContext(ctx, arg);
@@ -49581,8 +49489,8 @@ var ZodEffects = class extends ZodType {
       }
     };
     checkCtx.addIssue = checkCtx.addIssue.bind(checkCtx);
-    if (effect.type === "preprocess") {
-      const processed = effect.transform(ctx.data, checkCtx);
+    if (effect2.type === "preprocess") {
+      const processed = effect2.transform(ctx.data, checkCtx);
       if (ctx.common.async) {
         return Promise.resolve(processed).then(async (processed2) => {
           if (status.value === "aborted")
@@ -49617,9 +49525,9 @@ var ZodEffects = class extends ZodType {
         return result;
       }
     }
-    if (effect.type === "refinement") {
+    if (effect2.type === "refinement") {
       const executeRefinement = (acc) => {
-        const result = effect.refinement(acc, checkCtx);
+        const result = effect2.refinement(acc, checkCtx);
         if (ctx.common.async) {
           return Promise.resolve(result);
         }
@@ -49652,7 +49560,7 @@ var ZodEffects = class extends ZodType {
         });
       }
     }
-    if (effect.type === "transform") {
+    if (effect2.type === "transform") {
       if (ctx.common.async === false) {
         const base = this._def.schema._parseSync({
           data: ctx.data,
@@ -49661,7 +49569,7 @@ var ZodEffects = class extends ZodType {
         });
         if (!isValid(base))
           return INVALID;
-        const result = effect.transform(base.value, checkCtx);
+        const result = effect2.transform(base.value, checkCtx);
         if (result instanceof Promise) {
           throw new Error(`Asynchronous transform encountered during synchronous parse operation. Use .parseAsync instead.`);
         }
@@ -49670,21 +49578,21 @@ var ZodEffects = class extends ZodType {
         return this._def.schema._parseAsync({ data: ctx.data, path: ctx.path, parent: ctx }).then((base) => {
           if (!isValid(base))
             return INVALID;
-          return Promise.resolve(effect.transform(base.value, checkCtx)).then((result) => ({
+          return Promise.resolve(effect2.transform(base.value, checkCtx)).then((result) => ({
             status: status.value,
             value: result
           }));
         });
       }
     }
-    util.assertNever(effect);
+    util.assertNever(effect2);
   }
 };
-ZodEffects.create = (schema, effect, params) => {
+ZodEffects.create = (schema, effect2, params) => {
   return new ZodEffects({
     schema,
     typeName: ZodFirstPartyTypeKind.ZodEffects,
-    effect,
+    effect: effect2,
     ...processCreateParams(params)
   });
 };
@@ -50046,8 +49954,234 @@ var coerce = {
 };
 var NEVER = INVALID;
 
-// src/prompt-language.ts
+// src/action-spec.ts
+var id = external_exports.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/);
+var label = external_exports.string().regex(/^[A-Za-z][A-Za-z'-]*( [A-Za-z][A-Za-z'-]*){0,3}$/);
+var revision = external_exports.string().regex(/^[a-f0-9]{64}$/);
+var words = {
+  limb: ["hand", "forearm", "elbow", "knee", "foot"],
+  side: ["left", "right", "both"],
+  grip: ["left hand", "right hand", "both hands"],
+  exit: ["left", "right", "upward", "downward"],
+  reach: ["extended", "close"],
+  pivot: ["inward", "outward", "none"],
+  recovery: ["retract", "land", "continue"],
+  gap: ["closing", "steady", "opening"],
+  phase: ["rising", "apex", "descending", "landing"],
+  medium: ["light", "water", "fire", "air"],
+  spread: ["ray", "area", "projectile"],
+  load: ["heavy", "light", "restrained"],
+  role: ["active", "waiting", "down", "offscreen", "supporting"],
+  traction: ["gripping", "drifting", "regaining"],
+  flight: ["released", "in flight"]
+};
+var profiles = {
+  unarmed: ["limb", "side", "support", "recovery"],
+  sword: ["prop", "grip", "exit"],
+  polearm: ["prop", "grip", "reach", "tip"],
+  kick: ["side", "support", "pivot", "recovery"],
+  dodge_counter: ["threat", "clearance", "reply"],
+  rush_chase: ["destination", "gap"],
+  aerial: ["phase", "support", "recovery"],
+  magic: ["source", "medium", "spread"],
+  giant: ["comparator", "load"],
+  group: ["roster"],
+  projectile: ["launcher", "object", "flight"],
+  vehicle: ["vehicle", "road", "traction"]
+};
+var profileNames = Object.keys(profiles);
+var actions = {
+  extract: "pulls free",
+  swing: "swings",
+  thrust: "thrusts",
+  kick: "kicks",
+  punch: "punches",
+  advance: "advances",
+  evade: "sidesteps",
+  leap: "leaps",
+  land: "lands",
+  cast: "casts",
+  release: "releases",
+  drive: "drives",
+  hold: "holds position",
+  turn: "turns",
+  fall: "falls",
+  brace: "braces",
+  carry: "carries",
+  slide: "slides",
+  descend: "descends",
+  raise: "raises"
+};
+var outcomes = {
+  miss: "clears",
+  block: "stops against",
+  deflect: "glances off",
+  contact: "strikes",
+  sustain: "stays against",
+  release: "leaves",
+  land: "lands on",
+  travel: "reaches",
+  hold: "stays beside",
+  hidden: "disappears behind"
+};
+var sounds = { air: "Air whistles past", stone: "Stone cracks", metal: "Metal rings", cloth: "Fabric rustles", step: "A footstep sounds", wood: "Wood snaps", breath: "A breath catches" };
+var response = { recoil: "recoils", brace: "braces", duck: "ducks", step: "steps back", turn: "turns aside", hold: "holds still", stagger: "staggers", fall: "falls" };
+var keys = (v) => Object.keys(v);
+var delta = external_exports.object({ entity: id, property: external_exports.enum(["pose", "custody", "support", "location"]), before: id, after: id, observed: external_exports.boolean().optional(), gapReason: external_exports.string().trim().min(1).max(160).optional() }).strict();
+var effect = external_exports.object({
+  id,
+  shot: id,
+  moment: id,
+  target: id.optional(),
+  outcome: external_exports.enum(keys(outcomes)).optional(),
+  witness: id.optional(),
+  response: external_exports.enum(keys(response)).optional(),
+  sound: external_exports.enum(keys(sounds)).optional(),
+  deltas: external_exports.array(delta).max(8).optional()
+}).strict();
+var motion = external_exports.object({
+  id,
+  shot: id,
+  moment: id,
+  actor: id.optional(),
+  prop: id.optional(),
+  cause: id.optional(),
+  kind: external_exports.enum(["directed", "collision", "solo", "sustained", "noncontact", "ensemble", "stillness"]).optional(),
+  profiles: external_exports.array(external_exports.enum(profileNames)).max(12).optional(),
+  verb: external_exports.enum(keys(actions)).optional(),
+  path: external_exports.enum(["left", "right", "forward", "backward", "upward", "downward", "in a rising arc", "in a downward arc", "in place"]).optional(),
+  rhythm: external_exports.enum(["load", "drive", "brake", "carry", "hold"]).optional(),
+  attributes: external_exports.record(id, id.or(external_exports.string().max(32))).optional(),
+  roster: external_exports.array(external_exports.object({ entity: id, role: external_exports.enum(words.role) }).strict()).max(24).optional(),
+  effects: external_exports.array(effect).max(16).optional()
+}).strict();
+var actionSpecSchema = external_exports.object({
+  version: external_exports.literal(1),
+  source: external_exports.string().trim().min(1).max(480).optional(),
+  entities: external_exports.record(id, label),
+  motions: external_exports.array(motion).min(1).max(256),
+  locks: external_exports.array(external_exports.object({ path: external_exports.string().min(1).max(160), value: external_exports.string().max(120), evidence: external_exports.string().trim().min(1).max(240) }).strict()).max(128).optional(),
+  reset: external_exports.object({
+    keys: external_exports.array(external_exports.string().regex(/^[a-zA-Z0-9_-]+[.](pose|custody|location|support)$/)).min(1).max(64),
+    evidence: external_exports.string().trim().min(1).max(240)
+  }).strict().optional(),
+  texture: external_exports.enum(["natural", "muted", "crisp"]).optional()
+}).strict();
+var editValue = external_exports.union([external_exports.string().max(480), motion.shape.profiles.unwrap(), motion.shape.roster.unwrap(), motion.shape.effects.unwrap()]).nullable();
+var actionResolveSchema = external_exports.object({
+  path: external_exports.string().min(1),
+  sceneNo: external_exports.number().int().positive(),
+  expectedSha256: revision,
+  draft: actionSpecSchema.optional(),
+  route: external_exports.enum(["gateway_h3", "google_flow", "higgsfield_wan3_0", "other"]).optional(),
+  previousDigest: revision.optional(),
+  edits: external_exports.array(external_exports.object({ path: external_exports.string().max(160), before: editValue, value: editValue }).strict()).min(1).max(64).optional()
+}).strict();
+var load = createRequire(import.meta.url);
+
+// src/shot-size.ts
+var fear = /공포|두려|불안|긴장|불길|무서|초조|\b(fear(?:ful|ing|s)?|afraid|dread|terror|terrified|uneasy|unease|anxiety|anxious|suspense|tension|panic\w*)\b/i;
+var loss = /슬픔|슬프|상실|고독|외로|외롭|쓸쓸|절망|소외|연민|\b(grief|griev\w*|sad\w*|loss|lonel\w*|isolat\w*|despair|compassion)\b/i;
+var face = /얼굴|표정|눈물|눈빛|시선|입술|미소|\b(face|expression|gaze|eyes|tears?|lips?|smile)\b/i;
+var rules = [
+  {
+    intent: /경외|압도|무력|\b(awe|overwhelmed|powerless\w*)\b/i,
+    cue: /풍경|지평선|광활|거대|\b(vast|tiny|dwarfed|horizon|landscape)\b/i,
+    size: "els",
+    why: "Keep a human reference against the full expanse. A closer view loses the scale difference."
+  },
+  {
+    intent: loss,
+    cue: /빈자리|빈 의자|텅 빈|혼자|홀로|\b(alone|empty|vacant|apart)\b/i,
+    size: "ws",
+    why: "Let the audience discover the absence in the space around the person. A face alone hides it."
+  },
+  {
+    intent: fear,
+    cue: /배경|뒤편|뒤에서|뒷문|복도|\b(background|behind|doorway|corridor|hallway)\b/i,
+    size: "ws",
+    why: "Keep the possible danger and the unaware person visible together so the audience can notice it first."
+  },
+  {
+    intent: /웃음|코미디|민망|환희|기쁨|해방|\b(comedy|amusement|embarrass\w*|joy|triumph|freedom)\b/i,
+    cue: /전신|발걸음|넘어|달려|춤|\b(trips?|falls?|runs?|danc\w*|feet|whole body)\b/i,
+    size: "fs",
+    why: "Keep the feet and the outcome of the movement in view. A face crop loses the physical payoff."
+  },
+  {
+    intent: /분노|위압|대립|갈등|\b(anger|angry|rage|intimidat\w*|conflict)\b/i,
+    cue: /다가|물러|뒤로|걸음|\b(steps?|advances?|backs away|recoils?)\b/i,
+    size: "mfs",
+    why: "Keep the change of stance and distance legible before isolating the reaction."
+  },
+  {
+    intent: fear,
+    cue: /손끝|초침|동공|땀방울|\b(fingertip|second hand|pupil|bead of sweat)\b/i,
+    size: "ecu",
+    why: "Isolate the minute change that sustains anticipation. It would disappear in a wider view."
+  },
+  {
+    intent: /설렘|친밀|사랑|신뢰|긴장|갈등|위험|\b(love|trust|intima\w*|tension|conflict|danger)\b/i,
+    cue: /두 사람|두 인물|둘이|\b(both (people|characters|riders|actors)|the pair|each other|between them)\b/i,
+    size: "ms",
+    why: "Hold both people and their gestures together so the audience can compare their reactions."
+  },
+  {
+    intent: /안도|안심|설렘|망설|수치|죄책|\b(relief|relieved|hesitat\w*|shame|guilt|longing)\b/i,
+    cue: /어깨|숨|호흡|고개|시선|\b(shoulders?|breath\w*|exhale\w*|gaze|head)\b/i,
+    size: "mcu",
+    why: "Read the expression and the release or hesitation in the upper body together. A tighter crop loses the posture."
+  },
+  ...[fear, loss, /분노|사랑|충격|경악|결심|\b(anger|love|shock\w*|resolve|determination)\b/i].map((intent) => ({
+    intent,
+    cue: face,
+    size: "cu",
+    why: "Let the audience read the change in expression. A wider shot would make that reaction harder to see."
+  }))
+];
+
+// src/viewer-intent.ts
+import { createRequire as createRequire2 } from "node:module";
+
+// src/routing-files.ts
+import * as fs from "node:fs";
+import path from "node:path";
+import { createHash, randomUUID } from "node:crypto";
+function atomicJson(file2, value) {
+  fs.mkdirSync(path.dirname(file2), { recursive: true });
+  const temporary = file2 + "." + randomUUID() + ".tmp";
+  try {
+    const fd = fs.openSync(temporary, "wx", 384);
+    try {
+      fs.writeFileSync(fd, JSON.stringify(value, null, 2) + "\n");
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+    fs.renameSync(temporary, file2);
+  } finally {
+    if (fs.existsSync(temporary)) fs.unlinkSync(temporary);
+  }
+}
+function canonicalPath(file2) {
+  if (fs.existsSync(file2)) return fs.realpathSync(file2);
+  const parent = path.dirname(file2);
+  if (parent === file2) throw new Error("Cannot resolve path");
+  return path.join(canonicalPath(parent), path.basename(file2));
+}
+
+// src/viewer-intent.ts
+var loadIntentContract = createRequire2(import.meta.url);
+
+// src/directing-context.ts
 import { createRequire as createRequire3 } from "node:module";
+var load2 = createRequire3(import.meta.url);
+
+// src/shot-composition.ts
+import * as nodeModule from "node:module";
+
+// src/prompt-language.ts
+import { createRequire as createRequire4 } from "node:module";
 var QUOTED_SEGMENT = /"[^"\n]*"|“[^”\n]*”|「[^」\n]*」|『[^』\n]*』|«[^»\n]*»|‘[^\n]*?’(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])'[^\n]*?'(?![\p{L}\p{N}])/gu;
 var delimiters = [['"', '"'], ["\u201C", "\u201D"], ["\u300C", "\u300D"], ["\u300E", "\u300F"], ["\xAB", "\xBB"], ["\u2018", "\u2019"], ["'", "'"]];
 function quotedSegments(prompt, lines = []) {
@@ -50066,30 +50200,30 @@ function nonEnglishOutsideQuotes(prompt, lines = []) {
   const match = prompt.slice(start).match(NON_LATIN_RUN);
   return match ? match[0] : null;
 }
-var load2 = createRequire3(import.meta.url);
+var load3 = createRequire4(import.meta.url);
 function checkVoiceoverDirection(direction, lines, compiled = false) {
-  const contract2 = load2("../../skills/_shared/voiceover-direction.js");
+  const contract2 = load3("../../skills/_shared/voiceover-direction.js");
   contract2.checkVoiceoverDirection(direction, lines, compiled);
   if (compiled && lines.some((line) => line.voiceoverKind === "inner_thought") && lines.every((line) => line.delivery === "voiceover"))
     contract2.checkThoughtPerformance(direction);
 }
 
 // src/video-prompt.ts
-import { createRequire as createRequire4 } from "node:module";
-var load3 = createRequire4(import.meta.url);
+import { createRequire as createRequire5 } from "node:module";
+var load4 = createRequire5(import.meta.url);
 var object = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : {};
 var text = (value) => typeof value === "string" ? value.trim() : "";
-function planVideoPerformance(shot, options = {}) {
-  const acting = load3("../../skills/_shared/scene-acting.js");
-  const timeline = acting.planScenePerformance(shot, options.measureAudio);
+function planVideoPerformance(shot2, options = {}) {
+  const acting = load4("../../skills/_shared/scene-acting.js");
+  const timeline = acting.planScenePerformance(shot2, options.measureAudio);
   return { ...timeline, timing: options.mode === "native" && timeline.timing === "needs_audio_duration" ? "model_timed" : timeline.timing };
 }
 var sentence = (value) => {
   const s2 = value.trim(), capped2 = s2.charAt(0).toUpperCase() + s2.slice(1);
   return !s2 ? "" : /[.!?]["'”’)]+$/.test(capped2) ? capped2 : capped2.replace(/[.!?]*$/, "") + ".";
 };
-function expressionWords(shot, names = {}) {
-  return Object.entries(object(object(shot.visual).expression)).filter(([, cue]) => text(cue)).map(([id3, cue]) => `${names[id3] && !nonEnglishOutsideQuotes(names[id3]) ? names[id3] : id3}: ${text(cue).replace(/[.\s]+$/, "")}`).join("; ");
+function expressionWords(shot2, names = {}) {
+  return Object.entries(object(object(shot2.visual).expression)).filter(([, cue]) => text(cue)).map(([id4, cue]) => `${names[id4] && !nonEnglishOutsideQuotes(names[id4]) ? names[id4] : id4}: ${text(cue).replace(/[.\s]+$/, "")}`).join("; ");
 }
 var heldMove = /^(?:static|fixed|locked(?:[- ]off)?)(?: (?:camera|frame|shot))?[.!]?$/i;
 var microMoves = {
@@ -50118,7 +50252,7 @@ function cameraMoveWords(camera) {
     const size = wording === "h3" ? " with small amplitude at slow speed" : wording === "seedance25" ? " slightly" : "";
     return sentence("The camera " + micro[0] + size + " " + micro[1] + " " + (target || "the subject") + micro[2]);
   }
-  const catalogue = load3("../../skills/storyboard/references/film-techniques.js");
+  const catalogue = load4("../../skills/storyboard/references/film-techniques.js");
   const name2 = movement.toLowerCase().replace(/-/g, " ");
   const simpleMoves = { pan: "pans", tilt: "tilts", tracking: "tracks" };
   const entry2 = catalogue.entries.find((entry3) => entry3.fields.movement?.replace(/-/g, " ") === name2);
@@ -50139,7 +50273,7 @@ function cameraMoveWords(camera) {
 function cameraMoveUnknown(movement) {
   const value = movement.trim(), name2 = value.toLowerCase().replace(/-/g, " ");
   if (!name2 || heldMove.test(value) || ["pan", "tilt", "tracking", "dolly zoom in", "dolly zoom out"].includes(name2)) return false;
-  const catalogue = load3("../../skills/storyboard/references/film-techniques.js");
+  const catalogue = load4("../../skills/storyboard/references/film-techniques.js");
   return !catalogue.entries.some((entry2) => entry2.fields.movement?.replace(/-/g, " ") === name2);
 }
 function cameraMoveUnknownWarning(movement) {
@@ -50176,14 +50310,14 @@ var cameraMoves = [
   ["pan", /\bpan(?:s|ning)?\b/i],
   ["tilt", /\btilt(?:s|ing)?\b/i]
 ];
-var moveFamily = (words) => cameraMoves.find(([, evidence]) => evidence.test(words))?.[0];
+var moveFamily = (words2) => cameraMoves.find(([, evidence]) => evidence.test(words2))?.[0];
 var cameraNegated = /^(?:camera[: ]+)?(?:never|do(?:es)? not|doesn't|don't|must not)\b/i;
 var holdsCamera = (s2) => !/\bzoom/i.test(s2) && /^(?:static|locked(?:[- ]off)?|fixed) (?:camera|frame|shot)\b|^(?:lock off|hold (?:the |a )?(?:static |fixed |locked )frame)\b|\bcamera[: ]+(?:(?:is|stays?|remains?) |holds? (?:a |the )?)?(?:steady|still|static|fixed|locked|put)\b|\bcamera (?:does not|doesn't|never) moves?\b/i.test(s2);
-function cameraPredicates(prose) {
+function cameraPredicates(prose2) {
   const imperative = /^(?:(?:then|do not|never|slowly|steadily|quickly|gently) )*(?:static frame|locked[- ]off (?:frame|shot)|lock off|hold (?:the |a )?(?:static |fixed |locked )frame|pan|dolly|push in|push past|pull back|crane|tilt|zoom|truck|orbit|arc|circle|track|follow|whip[- ]pan|crash[- ]zoom|glide|move (?:closer|back|forward|alongside|laterally|sideways)|retreat|rise|descend|dive|fly|ride|slide)\b/i;
   const predicates = [];
-  for (const sentence2 of prose.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, " ").split(/[.!?;\n]+/)) {
-    const start = sentence2.trim().replace(/^\[Shot \d+\]\s*/i, "");
+  for (const sentence2 of prose2.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, " ").split(/[.!?;\n]+/)) {
+    const start = sentence2.trim().replace(/^\[Shot \d+\]\s*/i, "").replace(/^move the camera (?:straight )?back(?:wards?)?\b(?: along (?:its|the) track)?/i, "Dolly out").replace(/^move the camera (?:straight )?forwards?\b(?: along (?:its|the) track)?/i, "Dolly in");
     if (/^follow (?:the |these )?(?:subsequent |ordered |visible |following )*(?:states|guides|references|instructions|pictures)\b|^follow the changes? in order\b/i.test(start)) continue;
     if (/^follow (?:directly )?from the (?:previous|preceding) (?:clause|line|sentence)\b/i.test(start) && !/\bcamera\b/i.test(start)) continue;
     const subject2 = /\b(?:(?:static|locked(?:[- ]off)?|fixed|handheld|body-mounted) )?camera\b|\bshot (?=tracking|panning|tilting|following|moving|zooming)/i.exec(start);
@@ -50198,9 +50332,9 @@ function cameraPredicates(prose) {
 }
 function cameraDrift(prompt, movement) {
   if (!movement.trim()) return null;
-  const prose = prompt.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, " ");
-  const clauses = prose.split(/[.!?;\n]+/);
-  const said = cameraPredicates(prose);
+  const prose2 = prompt.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, " ");
+  const clauses = prose2.split(/[.!?;\n]+/);
+  const said = cameraPredicates(prose2);
   const dollyZoom = /^dolly[- ]zoom (in|out)$/i.exec(movement.trim());
   const moving = said.filter((s2) => !holdsCamera(s2) && !cameraNegated.test(s2));
   const families = moving.map(moveFamily).filter((family) => !!family);
@@ -50259,24 +50393,24 @@ function bearingWords(value) {
   const position = a === 90 ? "broadside to the action axis" : Math.abs(90 - a) + " degrees off broadside toward the " + (a < 90 ? "screen-right" : "screen-left") + " end of the axis";
   return "Horizontal camera bearing " + a + " degrees, " + position + ". " + (description ? sentence(description) : "Stay on the established side.");
 }
-function shotVisualDirection(shot, concise = false) {
-  const plan = object(shot.shot), camera = object(object(shot.visual).camera);
-  const words = load3("../../skills/storyboard/references/assemble-bg-prompt.js");
-  const views = load3("../../skills/storyboard/references/shot-view.js");
+function shotVisualDirection(shot2, concise = false) {
+  const plan = object(shot2.shot), camera = object(object(shot2.visual).camera);
+  const words2 = load4("../../skills/storyboard/references/assemble-bg-prompt.js");
+  const views = load4("../../skills/storyboard/references/shot-view.js");
   const viewWords = camera.view === void 0 ? "" : views.instructions(camera.view);
   if (viewWords && nonEnglishOutsideQuotes(viewWords))
-    throw new Error(`video_prompt_language: ${shot.id || "shot"} view.subject, view.crop and viewerId must be English`);
-  const catalogue = load3("../../skills/storyboard/references/film-techniques.js");
-  const contract2 = load3("../../skills/storyboard/references/structure-contract.js");
-  const frame2 = directions().framing(shot);
-  const inputs2 = object(shot.visual).characterInputs;
-  const detail = views.detailOnly(shot) || Array.isArray(inputs2) && inputs2.length > 0 && inputs2.every((person) => ["hands_only", "body_only"].includes(text(object(person).visibility)));
-  const noPerson = detail || views.withoutPeople(shot);
+    throw new Error(`video_prompt_language: ${shot2.id || "shot"} view.subject, view.crop and viewerId must be English`);
+  const catalogue = load4("../../skills/storyboard/references/film-techniques.js");
+  const contract2 = load4("../../skills/storyboard/references/structure-contract.js");
+  const frame2 = directions().framing(shot2);
+  const inputs2 = object(shot2.visual).characterInputs;
+  const detail = views.detailOnly(shot2) || Array.isArray(inputs2) && inputs2.length > 0 && inputs2.every((person) => ["hands_only", "body_only"].includes(text(object(person).visibility)));
+  const noPerson = detail || views.withoutPeople(shot2);
   const framingCamera = detail ? { ...camera, view: { ...object(camera.view), subjectType: "detail" } } : camera;
-  const timedFraming = text(object(shot.timeline).framing);
+  const timedFraming = text(object(shot2.timeline).framing);
   if (timedFraming && frame2.size) {
     const conflicts = views.framingConflicts(frame2.size, { subjectType: object(framingCamera.view).subjectType }, views.openingFraming(timedFraming), noPerson);
-    if (conflicts.length) throw new Error(`shot_framing_conflict: ${shot.id || "shot"} timeline.framing conflicts with size ${frame2.size}. Revise its opening crop and keep the remaining composition notes. ${conflicts.join(". ")}`);
+    if (conflicts.length) throw new Error(`shot_framing_conflict: ${shot2.id || "shot"} timeline.framing conflicts with size ${frame2.size}. Revise its opening crop and keep the remaining composition notes. ${conflicts.join(". ")}`);
   }
   const picked = (Array.isArray(plan.techniques) ? plan.techniques : []).map(object).map((t2) => ({
     id: text(t2.id),
@@ -50288,9 +50422,9 @@ function shotVisualDirection(shot, concise = false) {
   const movement = text(camera.movement), settle = cameraLanding(camera), moveWords = cameraMoveWords(camera);
   const rack = picked.find((t2) => t2.entry?.fields.focus);
   const focusWords = !rack ? "" : sentence((rack.from && rack.to ? `Rack focus from ${rack.from} to ${rack.to}` : rack.entry.label.en) + (rack.on ? ", cued by " + rack.on : ""));
-  const size = words.frameSizeWords(frame2.size, framingCamera, noPerson, frame2.cutRole) || !viewWords && frame2.crop || "", angle = words.ANGLE_WORDS[frame2.angle];
+  const size = words2.frameSizeWords(frame2.size, framingCamera, noPerson, frame2.cutRole) || !viewWords && frame2.crop || "", angle = words2.ANGLE_WORDS[frame2.angle];
   const sizeWords = sentence(size || ""), angleWords = sentence(angle || "");
-  const framing = sentence([concise ? size?.split(",")[0] : size, angle, ...directions().framingTerms(shot)].filter(Boolean).join(", "));
+  const framing = sentence([concise ? size?.split(",")[0] : size, angle, ...directions().framingTerms(shot2)].filter(Boolean).join(", "));
   const depth = plan.depth ? contract2.depthText(plan.depth) : "";
   const depthWords = sentence(depth && rack ? "Opening focus. " + depth : depth);
   const other = picked.filter((t2) => t2.entry && ["camera", "framing"].includes(t2.entry.category) && !t2.entry.fields.movement && !t2.entry.fields.focus && !t2.entry.fields.size && !t2.entry.fields.angle && !(viewWords && t2.entry.fields.viewpoint));
@@ -50308,7 +50442,7 @@ function shotVisualDirection(shot, concise = false) {
   ].filter(Boolean);
   return { viewWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, other, accentWords, openingView };
 }
-var directions = () => load3("../../skills/storyboard/references/scene-direction.js");
+var directions = () => load4("../../skills/storyboard/references/scene-direction.js");
 function resolvedDirection(scene, cards) {
   return directions().resolve(scene, cards);
 }
@@ -50322,36 +50456,36 @@ function attributeWords(key, row, camera = {}) {
 function sceneShotNotes(card, concise = false, productionOnly = false, untimed = false) {
   const english = (s2) => s2 && !nonEnglishOutsideQuotes(s2) ? s2 : "";
   const notes = directions().notes(card, (cue) => Boolean(english(cue)), true, concise, true, productionOnly, untimed);
-  const actions = notes.actions.map(english).filter(Boolean);
+  const actions2 = notes.actions.map(english).filter(Boolean);
   const states = card.moments;
   const blocking = states?.[0]?.visible === notes.blocking ? "" : english(notes.blocking);
   const end = states?.at(-1)?.visible === notes.end ? "" : english(notes.end);
   return {
-    action: actions.join(" ") || notes.fallback.map(english).find(Boolean) || "",
+    action: actions2.join(" ") || notes.fallback.map(english).find(Boolean) || "",
     sound: english(notes.sound),
     blocking,
     end,
     beats: [...notes.beats, ...notes.motion].map(english).filter(Boolean)
   };
 }
-function compileVideoPrompt(shot, source, names = {}, options = {}) {
-  const plan = object(shot.shot), visual = object(shot.visual), frames = object(visual.frames), camera = object(visual.camera);
+function compileVideoPrompt(shot2, source, names = {}, options = {}) {
+  const plan = object(shot2.shot), visual = object(shot2.visual), frames = object(visual.frames), camera = object(visual.camera);
   const msr = frames.mode === "reference";
-  const { viewWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, accentWords, openingView } = shotVisualDirection(shot);
-  const lines = (Array.isArray(shot.narration) ? shot.narration : []).map(object);
+  const { viewWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, accentWords, openingView } = shotVisualDirection(shot2);
+  const lines = (Array.isArray(shot2.narration) ? shot2.narration : []).map(object);
   const mode = options.mode ?? (lines.some((line) => line.delivery === "on_screen" || line.delivery === "off_screen") ? "native" : "voiceover");
   const design = object(plan.videoDesign);
-  const motion = object(design.motion);
-  const states = [...new Set((Array.isArray(motion.beats) ? motion.beats : []).map((beat) => text(object(beat).state)).filter(Boolean))];
-  const performance2 = planVideoPerformance(shot, { ...options, mode });
-  const acting = load3("../../skills/_shared/scene-acting.js");
+  const motion2 = object(design.motion);
+  const states = [...new Set((Array.isArray(motion2.beats) ? motion2.beats : []).map((beat2) => text(object(beat2).state)).filter(Boolean))];
+  const performance2 = planVideoPerformance(shot2, { ...options, mode });
+  const acting = load4("../../skills/_shared/scene-acting.js");
   const beats = acting.performanceBeats(performance2.performance, mode, !msr && !options.bindDialogueSeparately);
-  const worn = expressionWords(shot, names);
-  const called = (id3) => names[id3] && !nonEnglishOutsideQuotes(names[id3]) ? names[id3] : id3;
+  const worn = expressionWords(shot2, names);
+  const called = (id4) => names[id4] && !nonEnglishOutsideQuotes(names[id4]) ? names[id4] : id4;
   const seen = (Array.isArray(visual.bystanders) ? visual.bystanders : []).map(text).filter(Boolean), extras = text(visual.extras);
   const plain = (value) => text(value).replace(/[.\s]+$/, "").toLowerCase();
   const actionInBeat = performance2.performance.some((event) => event.kind === "action" && plain(event.videoDirection || event.text) === plain(source.action));
-  const attributes = options.sceneAttributes ?? resolvedDirection({}, [shot]).shots[0];
+  const attributes = options.sceneAttributes ?? resolvedDirection({}, [shot2]).shots[0];
   const shared3 = Object.entries(attributes).filter(([key]) => !["camera", "soundPerspective", "continuityChange"].includes(key)).map(([key, row]) => attributeWords(key, row));
   const listening = attributes.soundPerspective && attributeWords("soundPerspective", attributes.soundPerspective);
   const parts = (step2) => [
@@ -50368,7 +50502,7 @@ function compileVideoPrompt(shot, source, names = {}, options = {}) {
     seen.length ? sentence(`The opening picture also shows ${seen.map(called).join(" and ")}, who ${seen.length > 1 ? "stay" : "stays"} in the frame and never speaks`) : "",
     extras ? sentence(`Unnamed people in the frame: ${extras}`) : "",
     ...step2 >= 1 ? [] : ["before", "after", "continuity"].map((key) => text(design[key]) ? sentence(`${key}: ${text(design[key])}`) : ""),
-    ...step2 >= 1 ? [] : states.filter((state) => ![source.action, design.before, design.after, design.continuity].includes(state)).map((state) => sentence(`Visible state: ${state}`)),
+    ...step2 >= 1 ? [] : states.filter((state2) => ![source.action, design.before, design.after, design.continuity].includes(state2)).map((state2) => sentence(`Visible state: ${state2}`)),
     !lines.length && beats.length ? "Perform the planned action without invented speech or voiceover." : "",
     ...step2 >= 2 ? acting.performanceBeats(performance2.performance, mode, !msr && !options.bindDialogueSeparately, { brief: true }) : beats,
     // The model's default face is pleasant; the authored state has to be named and held (LTX guide: physical cues, state after the action).
@@ -50405,7 +50539,7 @@ function compileVideoPrompt(shot, source, names = {}, options = {}) {
       via: !t2.entry ? "unmapped" : t2.entry.category === "character" ? "image" : t2.entry.category === "timing" ? "guidance" : t2.entry.category === "framing" || t2.entry.fields.angle ? msr ? "prompt" : "image" : "prompt",
       instruction: t2.entry?.instruction
     })),
-    { attribute: "transition", value: shot.transition, via: "assembly" },
+    { attribute: "transition", value: shot2.transition, via: "assembly" },
     ...beats.length ? [{ attribute: "performance", value: performance2, via: "prompt", instruction: beats.join("\n") }] : []
   ];
   return { prompt, performance: performance2, directionBindings: bindings.filter((b) => b.value !== void 0), warnings: [
@@ -50505,17 +50639,17 @@ function scenePromptProfile(tool, model3) {
 function usesGeneratedVoice(tool, dialogueVoice) {
   return dialogueVoice === "model_generated" && scenePromptProfile(tool).allowsGeneratedVoice;
 }
-function formatReferenceLabel(style, kind, index) {
+function formatReferenceLabel(style, kind2, index) {
   if (style === "kling_compact") {
-    const mapped = kind === "audio" ? "Voice" : kind[0].toUpperCase() + kind.slice(1);
+    const mapped = kind2 === "audio" ? "Voice" : kind2[0].toUpperCase() + kind2.slice(1);
     return "@" + mapped + index;
   }
-  const normalized2 = kind === "voice" ? "audio" : kind === "element" ? "image" : kind;
-  const label = normalized2[0].toUpperCase() + normalized2.slice(1);
-  if (style === "picture_audio_tags") return "<" + (normalized2 === "image" ? "Picture" : label) + " " + index + ">";
+  const normalized2 = kind2 === "voice" ? "audio" : kind2 === "element" ? "image" : kind2;
+  const label2 = normalized2[0].toUpperCase() + normalized2.slice(1);
+  if (style === "picture_audio_tags") return "<" + (normalized2 === "image" ? "Picture" : label2) + " " + index + ">";
   if (style === "reference_indexed") return "reference " + normalized2 + " " + index;
-  if (style === "at_compact") return "@" + label + index;
-  return (style === "at_indexed" ? "@" : "") + label + " " + index;
+  if (style === "at_compact") return "@" + label2 + index;
+  return (style === "at_indexed" ? "@" : "") + label2 + " " + index;
 }
 
 // src/scene-prompt.ts
@@ -50548,7 +50682,7 @@ var shotTimeOffset = String.raw`(?:${shotSecondRange}|${shotSeconds}|${bracketed
 var shotClock = new RegExp(String.raw`\b(?:at|by|for|over|within|after|from)\s+(?:about\s+)?${shotTimeOffset}(?:\s+into (?:this|the) (?:shot|scene|take))?|\[\s*${shotSecondRange}\s*\]|\b${shotSecondRange}|${bracketedCode}`, "gi");
 
 // src/msr-opening.ts
-import { createRequire as createRequire5 } from "node:module";
+import { createRequire as createRequire6 } from "node:module";
 var QUOTED_WORDS = '. Words the picture shows or a character says keep their own language inside quotation marks, e.g. a note reading "\u2026"';
 var openingPositionsSchema = external_exports.array(external_exports.object({
   character: external_exports.string().trim().min(1).describe("Cast ID, or an English character name for a standalone render."),
@@ -50556,9 +50690,9 @@ var openingPositionsSchema = external_exports.array(external_exports.object({
   position: external_exports.string().trim().min(1).refine((value) => !nonEnglishOutsideQuotes(value), "Describe the opening position in English" + QUOTED_WORDS).describe("Where the viewer sees this person at the start: side, depth, posture or orientation, and a visible landmark. Describe an off-screen start explicitly.")
 }).strict(), { required_error: "openingPositions required: inspect the opening image and describe each character and its reference images" }).describe("Required with MSR references. Identify every character in the opening scene, including silent listeners. Use [] only for a character-free scene.");
 var sceneText = external_exports.string().trim().min(1).refine((value) => !nonEnglishOutsideQuotes(value), "Write scene direction in English" + QUOTED_WORDS);
-var load4 = createRequire5(import.meta.url);
-var movingTechniqueOr = (whereAHoldGoes) => sceneText.refine((id3) => {
-  const move = load4("../../skills/storyboard/references/scene-direction.js").movement(id3);
+var load5 = createRequire6(import.meta.url);
+var movingTechniqueOr = (whereAHoldGoes) => sceneText.refine((id4) => {
+  const move = load5("../../skills/storyboard/references/scene-direction.js").movement(id4);
   return !!move && move !== "static";
 }, "Choose a moving camera technique. " + whereAHoldGoes);
 var movingTechnique = movingTechniqueOr("A beat that holds goes in cameraHolds or follows cameraRest.");
@@ -50621,7 +50755,7 @@ var sceneDefaultsSchema = external_exports.object({
     "Give each held beat one reason"
   ).optional().describe("Beats that hold for a stated reason: a spoken line, words to read on screen, a composition that repeats. Needs sceneCameraVersion 2."),
   cameraRest: external_exports.enum(["locked", "unset"]).optional().describe("What a beat in neither list gets. locked (default) sends the static-frame sentence; unset sends no camera sentence and leaves the camera to the video model. Needs sceneCameraVersion 2."),
-  camera: sceneText.refine((id3) => !!load4("../../skills/storyboard/references/scene-direction.js").movement(id3), "Choose a movement ID from the camera catalogue").optional(),
+  camera: sceneText.refine((id4) => !!load5("../../skills/storyboard/references/scene-direction.js").movement(id4), "Choose a movement ID from the camera catalogue").optional(),
   cameraPolicy: sceneText.optional(),
   depthPolicy: sceneText.optional(),
   lensPolicy: sceneText.optional(),
@@ -50653,21 +50787,21 @@ var shotTimelineSchema = external_exports.object({
     cue: sceneText.optional(),
     strength: external_exports.number().min(0).max(1).optional()
   }).strict()).optional()
-}).strict().superRefine((shot, ctx) => {
+}).strict().superRefine((shot2, ctx) => {
   const issue = (message) => ctx.addIssue({ code: "custom", message });
-  if (shot.startFrame >= shot.endFrame) issue("Shot needs a positive frame interval");
-  if (["whip_pan", "foreground_wipe"].includes(shot.transition) && !shot.transitionCue)
-    issue("Write a transitionCue for " + shot.transition);
-  if (shot.transition === "open" && shot.transitionCue) issue("An opening shot has no incoming transition");
+  if (shot2.startFrame >= shot2.endFrame) issue("Shot needs a positive frame interval");
+  if (["whip_pan", "foreground_wipe"].includes(shot2.transition) && !shot2.transitionCue)
+    issue("Write a transitionCue for " + shot2.transition);
+  if (shot2.transition === "open" && shot2.transitionCue) issue("An opening shot has no incoming transition");
   const lines = /* @__PURE__ */ new Set();
-  for (const cue of shot.dialogueCues ?? []) {
-    if (cue.frame < shot.startFrame || cue.frame >= shot.endFrame) issue("Dialogue cue outside its shot: " + cue.lineId);
+  for (const cue of shot2.dialogueCues ?? []) {
+    if (cue.frame < shot2.startFrame || cue.frame >= shot2.endFrame) issue("Dialogue cue outside its shot: " + cue.lineId);
     if (lines.has(cue.lineId)) issue("Repeated dialogue cue: " + cue.lineId);
     lines.add(cue.lineId);
   }
-  for (const image2 of shot.images ?? []) {
-    if (image2.frame < shot.startFrame || image2.frame >= shot.endFrame) issue("Image frame outside its shot: " + image2.path);
-    if (image2.role === "start" && image2.frame !== shot.startFrame) issue("Start image must anchor the first frame of its shot");
+  for (const image2 of shot2.images ?? []) {
+    if (image2.frame < shot2.startFrame || image2.frame >= shot2.endFrame) issue("Image frame outside its shot: " + image2.path);
+    if (image2.role === "start" && image2.frame !== shot2.startFrame) issue("Start image must anchor the first frame of its shot");
     if (["face", "outfit"].includes(image2.role) && !image2.character) issue("Identify the owner of a face or outfit reference");
   }
 });
@@ -50707,9 +50841,11 @@ var sceneContinuationSchema = external_exports.union([
   external_exports.object({ sourceVideoPath: external_exports.string().trim().min(1) }).strict(),
   external_exports.object({ previousVideoId: external_exports.string().trim().min(1) }).strict()
 ]).describe("Explicit continuation from a prior clip (local path or verified provider video ID). Strict XOR.");
+var actionGuidesSchema = external_exports.array(external_exports.string().trim().min(1)).min(1).max(9).describe("Ordered production stills for one continuous gateway H3 shot (matching guideFrames[].id, momentIds[0], guide-N or storyboard-relative path, starting with the opening).");
 var sceneVideoDirectionSchema = external_exports.object({
   actionPace: external_exports.enum(["continuous", "authored"]).optional(),
   actionKind: external_exports.enum(["directed", "collision", "solo", "sustained", "noncontact", "ensemble", "stillness"]).optional(),
+  actionGuides: actionGuidesSchema.optional(),
   stagedAction: external_exports.boolean().optional().describe("Set true for a fight, chase, sports play or other staged contact, and plan each exchange in pictureBeats as start, change and reaction with action {exchange, phase}. Version 2 keeps the phases on one shot with distinct required moment pictures when the camera continues within 14 seconds. Legacy boards give each phase its own shot and picture. Every new scene requires a decision. Set false when no contact is staged."),
   referenceContinuity: referenceContinuitySchema.optional().describe("For scene-based gateway H3 requests, plan the endpoint compositions, visible bridge and story beats before shot images. Shot video keeps these on each shot."),
   durationSeconds: external_exports.number().finite().positive().optional().describe("Total generation time for this scene or part, across its ordered shots."),
@@ -50738,7 +50874,7 @@ var sceneVideoDirectionSchema = external_exports.object({
   sound: sceneText.optional().describe("Room tone or sound from an essential action."),
   camera: sceneText.optional().describe("Scene camera rule on older boards. Use directionDefaults.cameraPolicy for new work.")
 }).strict();
-var shotVideoDirectionSchema = sceneVideoDirectionSchema.pick({ prompt: true, emotion: true, sound: true, sourceVideoPath: true, motionReferencePaths: true, continuation: true }).partial().strict();
+var shotVideoDirectionSchema = sceneVideoDirectionSchema.pick({ prompt: true, emotion: true, sound: true, sourceVideoPath: true, motionReferencePaths: true, continuation: true, actionGuides: true }).partial().strict();
 function openingPrompt(prompt, positions = [], imageLabel = (index) => "Image " + index) {
   if (!positions.length) return prompt;
   const header = positions.map(({ character, images, position }) => {
@@ -50775,9 +50911,10 @@ function validateOpening(prompt, positions, references, issue, maxChars = 2e3) {
 
 // src/shot-composition.ts
 var reference = nodeModule.createRequire(import.meta.url);
-var id = external_exports.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/);
-var momentIdsSchema = external_exports.array(id).length(1);
-var pictureWords = external_exports.string().trim().min(1).refine((words) => !nonEnglishOutsideQuotes(words), "Use English picture direction.");
+var id2 = external_exports.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/);
+var momentIdsSchema = external_exports.array(id2).length(1);
+var frameSize = external_exports.enum(["els", "ls", "ws", "fs", "mfs", "ms", "mcu", "cu", "choker", "ecu"]);
+var pictureWords = external_exports.string().trim().min(1).refine((words2) => !nonEnglishOutsideQuotes(words2), "Use English picture direction.");
 var landingSchema = external_exports.object({
   subject: pictureWords.describe("The person, detail or space the audience sees at the end."),
   crop: pictureWords.describe("Final shot size or visible bounds, including context that must stay in frame.")
@@ -50785,14 +50922,15 @@ var landingSchema = external_exports.object({
 var observedReadsSchema = external_exports.object({
   mediaSha256: external_exports.string().regex(/^[a-f0-9]{64}$/),
   windows: external_exports.array(external_exports.object({
-    momentId: id,
+    momentId: id2,
     start: external_exports.number().finite().nonnegative(),
-    end: external_exports.number().finite().positive()
+    end: external_exports.number().finite().positive(),
+    observedSize: frameSize.optional().describe("Actual crop in the selected clip during this interval. Report drift from the planned camera size.")
   }).strict().refine((w) => w.end > w.start, "Use a positive interval on the untrimmed source.")).min(1)
 }).strict().describe("Observed readable intervals in seconds on the selected single-shot file, bound to its SHA-256. Recheck after replacing the take.");
 var playbackNotes = () => reference("../../skills/storyboard/references/observed-reads.js");
 var momentSchema = external_exports.object({
-  id,
+  id: id2,
   beatKey: external_exports.string().trim().min(1),
   atFrame: external_exports.number().int().nonnegative().nullable().optional().describe("Optional Blender preview sample. Omit it for ordered descriptions. Never a model time constraint."),
   actionCue: external_exports.object({
@@ -50801,6 +50939,7 @@ var momentSchema = external_exports.object({
   }).strict().optional().describe("For directed action, keep the cause in visible and its response and lasting result here. Omit per-action timestamps; reflect speed in the shot duration."),
   visible: external_exports.string().trim().min(1).describe("The visible action or physical rebound chain at this beat in English, in the same continuous view (for physical action, write concrete limb, footwork, weapon-rebound and follow-through mechanics connecting straight into the next beat rather than a static frozen pose)."),
   pictureNeed: external_exports.enum(["opening", "required", "optional", "none"]),
+  cameraSize: frameSize.optional().describe("Planned crop at this moment in the continuous take, especially during travel when a picture only supplies a pose. Must agree with any composition guide, opening or landing."),
   caption: external_exports.string().trim().min(1).optional().describe("Short local-language description below this reference, in performance order."),
   requiresRead: external_exports.boolean().optional().describe("Mark a decisive number, reveal or reaction whose readable interval must survive editing. Supply readWindow with it."),
   readWindow: external_exports.object({
@@ -50809,7 +50948,7 @@ var momentSchema = external_exports.object({
   }).strict().refine((w) => w.end > w.start, "End the visible interval after its start.").optional().describe("Seconds in the untrimmed shot during which the audience must see this evidence. Editorial review only. Concurrent evidence may overlap."),
   referenceUse: external_exports.enum(["composition", "pose"]).optional().describe("Use pose for a body state from another angle. Only a composition can establish framing."),
   sourceShotId: external_exports.string().regex(/^s\d{4,}$/).optional(),
-  sourceMomentId: id.optional()
+  sourceMomentId: id2.optional()
 }).strict();
 var momentsSchema = external_exports.array(momentSchema).min(1);
 var boundaryBeforeSchema = external_exports.object({
@@ -50828,8 +50967,8 @@ var sourceSpeechSchema = external_exports.object({
 }).strict().refine((span) => span.end <= span.source.length && span.source.slice(span.start, span.end) === span.text, "Use UTF-16 offsets into the exact source sentence");
 function checkSourceCoverage(beats, ctx) {
   const positions = /* @__PURE__ */ new Map();
-  for (const [i2, beat] of beats.entries()) {
-    const span = beat.sourceSpeech;
+  for (const [i2, beat2] of beats.entries()) {
+    const span = beat2.sourceSpeech;
     if (!span) continue;
     const prior = positions.get(span.sentenceId);
     if (prior && (prior.source !== span.source || prior.speaker !== span.speaker) || span.start < (prior?.end ?? 0) || span.source.slice(prior?.end ?? 0, span.start).trim()) {
@@ -50837,14 +50976,14 @@ function checkSourceCoverage(beats, ctx) {
     }
     positions.set(span.sentenceId, { source: span.source, end: span.end, speaker: span.speaker });
   }
-  for (const [id3, last] of positions) if (last.source.slice(last.end).trim())
-    ctx.addIssue({ code: "custom", message: "Missing final words of locked sentence " + id3 });
+  for (const [id4, last] of positions) if (last.source.slice(last.end).trim())
+    ctx.addIssue({ code: "custom", message: "Missing final words of locked sentence " + id4 });
 }
 var storedSources = external_exports.array(external_exports.object({ sourceSpeech: sourceSpeechSchema.optional() })).superRefine(checkSourceCoverage);
 
 // src/shot-image-direction.ts
-import { createRequire as createRequire7 } from "node:module";
-var load5 = createRequire7(import.meta.url);
+import { createRequire as createRequire8 } from "node:module";
+var load6 = createRequire8(import.meta.url);
 var visible = external_exports.string().trim().min(1).refine((s2) => !nonEnglishOutsideQuotes(s2), "Write visible cues in English.");
 var imageDirectionSchema = external_exports.object({
   evidence: visible.optional().describe("The detail the viewer should notice now, in English. Leave later discoveries out."),
@@ -50853,8 +50992,8 @@ var imageDirectionSchema = external_exports.object({
 }).strict();
 
 // src/shot-image-basis.ts
-import { createRequire as createRequire8 } from "node:module";
-var load6 = createRequire8(import.meta.url);
+import { createRequire as createRequire9 } from "node:module";
+var load7 = createRequire9(import.meta.url);
 
 // src/background-action.ts
 var otherDirections = [
@@ -50880,8 +51019,8 @@ var stillness = [
 var intentionalPause = /\b(?:pause|wait|halt|stop)s?\b|\b(?:stunned|suspended|unchanged|at attention|mid-gesture)\b/i;
 var normalized = (text3) => text3.normalize("NFKC").replace(/\s+/g, " ");
 function silentDirection(text3) {
-  const words = normalized(text3);
-  return /[a-z]/i.test(words) && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(text3) && !/[{}\[\]<>:"“”]/.test(words) && !nonEnglishOutsideQuotes(words) && ![...quotedSegments(words)].length && !otherDirections.some((pattern) => pattern.test(words));
+  const words2 = normalized(text3);
+  return /[a-z]/i.test(words2) && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(text3) && !/[{}\[\]<>:"“”]/.test(words2) && !nonEnglishOutsideQuotes(words2) && ![...quotedSegments(words2)].length && !otherDirections.some((pattern) => pattern.test(words2));
 }
 var backgroundAction = external_exports.discriminatedUnion("mode", [
   external_exports.object({ mode: external_exports.literal("absent") }).strict(),
@@ -50891,11 +51030,11 @@ var backgroundAction = external_exports.discriminatedUnion("mode", [
   ) }).strict()
 ]).superRefine((action2, ctx) => {
   if (action2.mode === "absent") return;
-  const words = normalized(action2.cue);
-  const fixed = stillness.some((pattern) => pattern.test(words));
+  const words2 = normalized(action2.cue);
+  const fixed = stillness.some((pattern) => pattern.test(words2));
   if (action2.mode === "motion" && fixed)
     ctx.addIssue({ code: "custom", path: ["cue"], message: "Describe a visible change for motion. Use hold for deliberate stillness." });
-  if (action2.mode === "hold" && !fixed && !intentionalPause.test(words))
+  if (action2.mode === "hold" && !fixed && !intentionalPause.test(words2))
     ctx.addIssue({ code: "custom", path: ["cue"], message: "Name the people who hold still and the reason for the pause." });
 });
 
@@ -50904,7 +51043,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 var dispatch = new AsyncLocalStorage();
 
 // src/character-proportion.ts
-import { createRequire as createRequire10 } from "node:module";
+import { createRequire as createRequire11 } from "node:module";
 
 // src/config.ts
 import { accessSync, constants, existsSync as existsSync2, readFileSync as readFileSync2, readdirSync, statSync as statSync2 } from "node:fs";
@@ -51061,17 +51200,17 @@ function imageMetadata(bytes) {
     }
   } else if (bytes.length >= 30 && bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP") {
     mimeType = "image/webp";
-    const kind = bytes.toString("ascii", 12, 16);
-    if (kind === "VP8X") {
+    const kind2 = bytes.toString("ascii", 12, 16);
+    if (kind2 === "VP8X") {
       width = bytes.readUIntLE(24, 3) + 1;
       height = bytes.readUIntLE(27, 3) + 1;
     }
-    if (kind === "VP8L" && bytes[20] === 47) {
+    if (kind2 === "VP8L" && bytes[20] === 47) {
       const bits = bytes.readUInt32LE(21);
       width = (bits & 16383) + 1;
       height = (bits >>> 14 & 16383) + 1;
     }
-    if (kind === "VP8 " && bytes.subarray(23, 26).equals(Buffer.from([157, 1, 42]))) {
+    if (kind2 === "VP8 " && bytes.subarray(23, 26).equals(Buffer.from([157, 1, 42]))) {
       width = bytes.readUInt16LE(26) & 16383;
       height = bytes.readUInt16LE(28) & 16383;
     }
@@ -51090,8 +51229,8 @@ function verifyImageFile(file2) {
 
 // src/scenes-vm.ts
 import vm from "node:vm";
-import { createRequire as createRequire9 } from "node:module";
-var loadSceneRuntime = createRequire9(import.meta.url);
+import { createRequire as createRequire10 } from "node:module";
+var loadSceneRuntime = createRequire10(import.meta.url);
 var SCENES_VM_POLICY = Object.freeze({
   timeoutMs: 5e3,
   codeGeneration: Object.freeze({ strings: false, wasm: false })
@@ -51143,7 +51282,7 @@ function evaluateWindowScript(source, options = {}) {
 }
 
 // src/character-proportion.ts
-var load7 = createRequire10(import.meta.url);
+var load8 = createRequire11(import.meta.url);
 var FRAMINGS = [
   "full_body",
   "three_quarter_body",
@@ -51375,7 +51514,7 @@ var characterProportionSchema = external_exports.discriminatedUnion("action", [
 ]);
 
 // src/h3-scene.ts
-import { createRequire as createRequire18 } from "node:module";
+import { createRequire as createRequire19 } from "node:module";
 
 // ../skills/_shared/genai-scene-limits.json
 var genai_scene_limits_default = {
@@ -51408,17 +51547,17 @@ function validateFilePath(filePath, options) {
     }
   }
 }
-function resolveOutputFile(outputDir, filename, kind) {
+function resolveOutputFile(outputDir, filename, kind2) {
   if (/[/\\]/.test(filename) || filename.includes("..")) {
     throw new Error(`filename must be a bare file name without path separators: "${filename}"`);
   }
-  validateFilePath(filename, { allowedExtensions: ALLOWED_EXTENSIONS[kind] });
+  validateFilePath(filename, { allowedExtensions: ALLOWED_EXTENSIONS[kind2] });
   const dir = path2.resolve(outputDir);
   fs2.mkdirSync(dir, { recursive: true });
   return path2.join(dir, filename);
 }
-function bareFilenameSchema(kind) {
-  const allowed = ALLOWED_EXTENSIONS[kind];
+function bareFilenameSchema(kind2) {
+  const allowed = ALLOWED_EXTENSIONS[kind2];
   return external_exports.string().min(1).refine((name2) => !/[/\\]/.test(name2) && !name2.includes(".."), {
     message: "filename must be a bare file name without path separators (use outputPath for the directory)"
   }).refine((name2) => allowed.includes(path2.extname(name2).toLowerCase()), {
@@ -51439,8 +51578,8 @@ function genaiSceneFrames(frames, model3, holdToMinDuration = false) {
 }
 var LIMITS = { subjects: 4, backgrounds: 1, voices: 2 };
 var H3_SCENE_PICTURES = 9;
-var id2 = external_exports.string().regex(/^[A-Za-z0-9_-]{1,64}$/, "Use 1-64 characters of A-Z, a-z, 0-9, _ and -");
-var role = id2.refine((value) => !["voice", "image"].includes(value), "voice and image name other inputs");
+var id3 = external_exports.string().regex(/^[A-Za-z0-9_-]{1,64}$/, "Use 1-64 characters of A-Z, a-z, 0-9, _ and -");
+var role = id3.refine((value) => !["voice", "image"].includes(value), "voice and image name other inputs");
 var file = external_exports.string().min(1);
 var h3InferenceSteps = external_exports.number().int().min(6).max(50).describe("H3 scene drafts use six steps. Source video edits take 8..50 steps and default to 16.");
 var h3ReferenceImageShortEdge = external_exports.number().int().min(256).max(2048).describe("Reference image short edge for an H3 source video edit. A scene draft determines its own reference size.");
@@ -51449,15 +51588,15 @@ var genaiSceneSchema = external_exports.object({
   model: external_exports.enum(GENAI_SCENE_MODELS),
   prompt: external_exports.string().min(1).max(16e3).describe("The whole scene in one prompt. Name inputs with placeholders: {cast.role}, {cast.image} for a cast member with one picture, {cast.voice} and {reference.image}; write {{ and }} for literal braces. The gateway numbers them."),
   cast: external_exports.array(external_exports.object({
-    id: id2,
+    id: id3,
     images: external_exports.array(external_exports.object({ role, imagePath: file }).strict()).min(1).max(genai_scene_limits_default.maxCharacterImages),
     voicePath: file.optional().describe("Pinned voice sample; it rides on the member's first picture.")
   }).strict()).max(genai_scene_limits_default.maxReferencedCharacters, "scene_cast_exceeded: the model supports at most two speaking people in the scene").default([]),
-  references: external_exports.array(external_exports.object({ id: id2, role: external_exports.enum(["background", "object"]), imagePath: file }).strict()).max(9).default([]),
+  references: external_exports.array(external_exports.object({ id: id3, role: external_exports.enum(["background", "object"]), imagePath: file }).strict()).max(9).default([]),
   sourceVideoPath: file.optional(),
   motionReferencePaths: external_exports.array(file).min(1).max(2).optional(),
   shots: external_exports.array(external_exports.object({
-    id: id2,
+    id: id3,
     frames: external_exports.number().int().positive(),
     imagePath: file.optional().describe("The picture the shot opens on. The first is the opening frame; a later one guides the model."),
     strength: external_exports.number().min(0).max(1).optional()
@@ -51486,7 +51625,7 @@ var genaiSceneSchema = external_exports.object({
   if (args.motionReferencePaths && !args.sourceVideoPath) issue("Motion clips on gateway H3 require an explicit source video edit.");
   if (args.sourceVideoPath && args.model !== "minimax-h3") issue("The selected GenAI scene model does not support source video edits.");
   if (args.model === "minimax-h3") {
-    const pictures = characterImages + args.references.length + args.shots.filter((shot) => shot.imagePath).length;
+    const pictures = characterImages + args.references.length + args.shots.filter((shot2) => shot2.imagePath).length;
     if (pictures < 1 || pictures > H3_SCENE_PICTURES) issue(`H3 scene mode takes 1..${H3_SCENE_PICTURES} pictures including the opening picture of each shot. Keep the scene intact and reduce optional references.`);
     if (args.sourceVideoPath) {
       const clips = [args.sourceVideoPath, ...args.motionReferencePaths ?? []];
@@ -51501,7 +51640,7 @@ var genaiSceneSchema = external_exports.object({
       issue("H3 drafts use 24 fps and a landscape or portrait canvas.");
     const frames = genaiSceneFrames(sceneFrames(args), args.model, args.holdToMinDuration);
     if (frames < H3_FRAMES.min || frames > H3_FRAMES.max) issue("H3 renders 124..345 frames on its 17k+5 grid. Adjust the scene length, or generate a longer scene in parts (story_scene parts).");
-    if (args.shots.some((shot) => shot.strength !== void 0 && shot.strength !== 1)) issue("H3 shot pictures are untimed references and take no strength.");
+    if (args.shots.some((shot2) => shot2.strength !== void 0 && shot2.strength !== 1)) issue("H3 shot pictures are untimed references and take no strength.");
     return;
   }
   const roundedWidth = Math.ceil(width / 64) * 64, roundedHeight = Math.ceil(height / 64) * 64;
@@ -51517,7 +51656,7 @@ function h3DraftResolution(resolution3) {
   if (width === height) throw new Error("H3 drafts require a landscape or portrait canvas");
   return width > height ? "960x544" : "544x960";
 }
-var sceneFrames = (args) => args.shots.reduce((sum, shot) => sum + shot.frames, 0);
+var sceneFrames = (args) => args.shots.reduce((sum, shot2) => sum + shot2.frames, 0);
 var sceneValidationSchema = external_exports.object({
   resolved: external_exports.object({
     num_frames: external_exports.number().int(),
@@ -51530,14 +51669,14 @@ var sceneValidationSchema = external_exports.object({
 });
 
 // src/scene-camera-review.ts
-import { createRequire as createRequire12 } from "node:module";
+import { createRequire as createRequire13 } from "node:module";
 
 // src/opening-review.ts
 import * as nodeModule2 from "node:module";
 var import_proper_lockfile = __toESM(require_proper_lockfile(), 1);
-var load8 = nodeModule2.createRequire(import.meta.url);
+var load9 = nodeModule2.createRequire(import.meta.url);
 function hookFactorsContract() {
-  return load8("../../skills/storyboard/references/hook-factors.js");
+  return load9("../../skills/storyboard/references/hook-factors.js");
 }
 var hookFactorIds = (() => {
   try {
@@ -51632,59 +51771,65 @@ var openingReviewSchema = external_exports.object({
   requestId: name.optional(),
   candidates: external_exports.array(candidateKey).nonempty().optional()
 }).strict();
-var keys = (...names) => Object.fromEntries(names.map((key) => [key, true]));
-var eventFields = keys("kind", "text", "character", "to", "group", "withGroup", "durationSeconds");
+var keys2 = (...names) => Object.fromEntries(names.map((key) => [key, true]));
+var eventFields = keys2("kind", "text", "character", "to", "group", "withGroup", "durationSeconds");
 var narrationFields = {
-  ...keys("id", "tts", "speaker", "delivery", "voiceoverKind", "estimatedSeconds"),
-  acting: keys("leadInSeconds", "tailOutSeconds", "direction", "tags"),
-  audio: keys("path", "sha256", "revision")
+  ...keys2("id", "tts", "speaker", "delivery", "voiceoverKind", "estimatedSeconds"),
+  acting: keys2("leadInSeconds", "tailOutSeconds", "direction", "tags"),
+  audio: keys2("path", "sha256", "revision")
 };
-var frameFields = keys("start", "end");
+var frameFields = keys2("start", "end");
 var timelineFields = {
-  ...keys("startFrame", "endFrame", "transition", "framing", "action"),
-  dialogueCues: keys("lineId", "frame"),
-  images: keys("frame", "cue", "role", "path", "character"),
-  openingPositions: keys("character", "position", "images")
+  ...keys2("startFrame", "endFrame", "transition", "framing", "action"),
+  dialogueCues: keys2("lineId", "frame"),
+  images: keys2("frame", "cue", "role", "path", "character"),
+  openingPositions: keys2("character", "position", "images")
 };
 var shotFields = {
-  ...keys("id", "type", "after", "scene", "duration", "transition", "referenceImage"),
+  ...keys2("id", "type", "after", "scene", "duration", "transition", "referenceImage"),
   visual: {
-    ...keys("action", "picture", "overlay", "bg", "src", "locationId", "source", "sync", "clip"),
+    ...keys2("action", "picture", "overlay", "bg", "src", "locationId", "source", "sync", "clip"),
     frames: frameFields,
-    reuse: keys("source", "path", "clip", "sourceRange"),
+    reuse: keys2("source", "path", "clip", "sourceRange"),
     camera: {
-      ...keys("preset", "move", "lensMm"),
-      view: { ...keys("mode", "subject", "subjectId", "crop", "subjectType", "viewerId"), target: keys("point", "span") },
-      end: keys("x", "y", "scale", "pan", "tilt", "zoom", "focus")
+      ...keys2("preset", "move", "lensMm"),
+      view: { ...keys2("mode", "subject", "subjectId", "crop", "subjectType", "viewerId"), target: keys2("point", "span") },
+      end: keys2("x", "y", "scale", "pan", "tilt", "zoom", "focus")
     }
   },
   shot: {
-    ...keys("size", "angle"),
-    render: keys("mode"),
-    composition: keys("mode", "subject", "subjectKind", "position", "eyeHeight", "headroom", "lookRoom", "movement", "leadRoom"),
-    videoDesign: keys("before", "action", "after")
+    ...keys2("size", "angle"),
+    render: keys2("mode"),
+    composition: keys2("mode", "subject", "subjectKind", "position", "eyeHeight", "headroom", "lookRoom", "movement", "leadRoom"),
+    videoDesign: keys2("before", "action", "after")
   },
-  edit: keys("in", "out", "pre", "post", "transitionSeconds"),
+  edit: keys2("in", "out", "pre", "post", "transitionSeconds"),
   timeline: timelineFields,
   performance: eventFields,
   narration: narrationFields,
-  sound: keys("audioSource", "musicGain")
+  sound: keys2("audioSource", "musicGain")
 };
 var effectFields = {
-  ...keys("id", "sfx", "description", "trigger", "atSeconds", "sourceStartSeconds", "fadeInSeconds", "fadeOutSeconds", "separationLu", "intensity", "delivery"),
-  end: keys("shotId", "atSeconds"),
-  audience: keys("intent", "timingBasis")
+  ...keys2("id", "sfx", "description", "trigger", "atSeconds", "sourceStartSeconds", "fadeInSeconds", "fadeOutSeconds", "separationLu", "intensity", "delivery"),
+  end: keys2("shotId", "atSeconds"),
+  audience: keys2("intent", "timingBasis")
 };
 
 // src/scene-camera-review.ts
-var load9 = createRequire12(import.meta.url);
+var load10 = createRequire13(import.meta.url);
 var text2 = external_exports.string().trim().min(1);
+var conflictResolution = external_exports.object({
+  code: text2.describe("Exact conflict code from packet.unresolvedConflicts on this shot."),
+  momentId: text2.optional().describe("Copy the momentId for each moment conflict. Give each conflicting moment its own resolution."),
+  justification: text2.describe("Specific visual reason this staging preserves readability and emotional intent without revising the board.")
+}).strict();
 var assessment = external_exports.object({
   shotIds: external_exports.array(text2).min(1),
   observation: text2,
   alternative: text2,
   reason: text2,
-  modelDiscretion: external_exports.literal(true).optional().describe("For one legacy shot without a camera decision, explicitly leave its camera to the model and explain why.")
+  modelDiscretion: external_exports.literal(true).optional().describe("For one legacy shot without a camera decision, explicitly leave its camera to the model and explain why."),
+  conflictResolutions: external_exports.array(conflictResolution).min(1).optional().describe("Required per unresolved conflict on this shot before recording ready without revising the board.")
 }).strict();
 var cameraAssessment = external_exports.object({
   reviewer: text2,
@@ -51741,7 +51886,7 @@ import { join as join3 } from "node:path";
 var FASTH3_OMNI_MODEL = "ddalcu/FastH3-Omni-MLX-Serve-8bit";
 var MLX_H3_REF2VA_MODEL = "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit";
 var LOCAL_H3_MODELS = [FASTH3_OMNI_MODEL, MLX_H3_REF2VA_MODEL];
-var isLocalH3Model = (id3) => LOCAL_H3_MODELS.some((model3) => model3 === id3);
+var isLocalH3Model = (id4) => LOCAL_H3_MODELS.some((model3) => model3 === id4);
 var FASTH3_FRAME_LIMITS = { min: 124, max: 362, step: 17, frameRate: 24, frameOffset: 5 };
 var FASTH3_MAX_RGB_BYTES = 256 * 1024 * 1024;
 var MAX_REQUEST_BYTES = 60 * 1024 * 1024;
@@ -51838,7 +51983,7 @@ function buildFasth3Body(raw) {
 }
 
 // src/scene-video.ts
-import { createRequire as createRequire17 } from "node:module";
+import { createRequire as createRequire18 } from "node:module";
 
 // src/higgsfield-contract.ts
 var HIGGSFIELD_ORIGIN = "https://genai.astravision.co.kr";
@@ -51899,8 +52044,8 @@ import { randomUUID as randomUUID2 } from "node:crypto";
 // src/video-events.ts
 import { AsyncLocalStorage as AsyncLocalStorage2 } from "node:async_hooks";
 var videoEvents = new AsyncLocalStorage2();
-function recordVideoSubmission(id3, meta) {
-  if (id3) videoEvents.getStore()?.submitted(id3, meta);
+function recordVideoSubmission(id4, meta) {
+  if (id4) videoEvents.getStore()?.submitted(id4, meta);
 }
 
 // src/vendor-video.ts
@@ -51914,16 +52059,16 @@ var VendorHttpError = class extends Error {
   terminal;
 };
 async function vendorJson(url, init) {
-  const response = await fetch(url, { ...init, signal: AbortSignal.timeout(init.timeoutMs ?? 12e4) });
-  const body = await response.text();
-  if (!response.ok) {
-    const terminal = response.status >= 400 && response.status < 500 && ![408, 409, 425, 429].includes(response.status);
-    throw new VendorHttpError(`HTTP ${response.status}: ${body.slice(0, 500)}`, response.status, terminal);
+  const response2 = await fetch(url, { ...init, signal: AbortSignal.timeout(init.timeoutMs ?? 12e4) });
+  const body = await response2.text();
+  if (!response2.ok) {
+    const terminal = response2.status >= 400 && response2.status < 500 && ![408, 409, 425, 429].includes(response2.status);
+    throw new VendorHttpError(`HTTP ${response2.status}: ${body.slice(0, 500)}`, response2.status, terminal);
   }
   try {
     return JSON.parse(body);
   } catch {
-    throw new VendorHttpError(`Non-JSON response: ${body.slice(0, 200)}`, response.status, false);
+    throw new VendorHttpError(`Non-JSON response: ${body.slice(0, 200)}`, response2.status, false);
   }
 }
 var MIME = {
@@ -51958,9 +52103,9 @@ async function runVendorJob(job) {
   } catch (error) {
     return { success: false, error: error instanceof Error ? error.message : String(error), terminal: true };
   }
-  let id3;
+  let id4;
   try {
-    id3 = await job.submit();
+    id4 = await job.submit();
   } catch (error) {
     return {
       success: false,
@@ -51968,27 +52113,27 @@ async function runVendorJob(job) {
       terminal: error instanceof VendorHttpError && error.terminal
     };
   }
-  recordVideoSubmission(id3, job.appId ? { appId: job.appId } : void 0);
+  recordVideoSubmission(id4, job.appId ? { appId: job.appId } : void 0);
   const maxPolls = job.maxPolls ?? 180, interval = job.intervalMs ?? 1e4;
   let retried = false;
   for (let poll = 1; poll <= maxPolls; poll += 1) {
     await sleep(interval);
     let status;
     try {
-      status = await job.poll(id3);
+      status = await job.poll(id4);
       retried = false;
     } catch (error) {
-      if (retried) return { success: false, error: `${job.vendor} status check failed: ${error instanceof Error ? error.message : String(error)}`, terminal: false, providerId: id3 };
+      if (retried) return { success: false, error: `${job.vendor} status check failed: ${error instanceof Error ? error.message : String(error)}`, terminal: false, providerId: id4 };
       retried = true;
       continue;
     }
     if (status.state === "running") continue;
-    if (status.state === "failed") return { success: false, error: `${job.vendor} job ${id3} failed: ${status.error}`, terminal: true, providerId: id3 };
-    return saveVendorOutput(status, target, id3, job.verify);
+    if (status.state === "failed") return { success: false, error: `${job.vendor} job ${id4} failed: ${status.error}`, terminal: true, providerId: id4 };
+    return saveVendorOutput(status, target, id4, job.verify);
   }
-  return { success: false, error: `${job.vendor} job ${id3} still running after ${maxPolls * interval / 6e4} minutes; check it at the vendor and settle the request with video_status action:reconcile \u2014 do not resubmit`, terminal: false, providerId: id3 };
+  return { success: false, error: `${job.vendor} job ${id4} still running after ${maxPolls * interval / 6e4} minutes; check it at the vendor and settle the request with video_status action:reconcile \u2014 do not resubmit`, terminal: false, providerId: id4 };
 }
-async function saveVendorOutput(status, target, id3, verify) {
+async function saveVendorOutput(status, target, id4, verify) {
   const temporary = target + "." + randomUUID2() + ".tmp";
   try {
     let bytes;
@@ -52002,9 +52147,9 @@ async function saveVendorOutput(status, target, id3, verify) {
     fs3.writeFileSync(temporary, bytes, { flag: "wx" });
     if (verify) await verify(temporary);
     fs3.renameSync(temporary, target);
-    return { success: true, videoPath: target, providerId: id3, meta: status.meta ?? {} };
+    return { success: true, videoPath: target, providerId: id4, meta: status.meta ?? {} };
   } catch (error) {
-    return { success: false, terminal: false, providerId: id3, error: "Output download or save failed: " + String(error) + "; recover the existing job, do not resubmit" };
+    return { success: false, terminal: false, providerId: id4, error: "Output download or save failed: " + String(error) + "; recover the existing job, do not resubmit" };
   } finally {
     fs3.rmSync(temporary, { force: true });
   }
@@ -52086,9 +52231,9 @@ function ltxApiStatus(json) {
   if (status === "failed") return { state: "failed", error: json.error?.message ?? "failed" };
   return { state: "running" };
 }
-async function pollLtxApi(endpoint2, id3) {
+async function pollLtxApi(endpoint2, id4) {
   return ltxApiStatus(await vendorJson(
-    LTX_API_BASE_URL + "/v2/" + endpoint2 + "/" + encodeURIComponent(id3),
+    LTX_API_BASE_URL + "/v2/" + endpoint2 + "/" + encodeURIComponent(id4),
     { headers: { Authorization: "Bearer " + config.ltxApiKey, "Content-Type": "application/json" } }
   ));
 }
@@ -52112,7 +52257,7 @@ async function generateLtxApiVideo(request) {
       if (typeof json.id !== "string" || !json.id) throw new Error("No job id in LTX response");
       return json.id;
     },
-    poll: (id3) => pollLtxApi("audioPath" in request ? "audio-to-video" : "image-to-video", id3)
+    poll: (id4) => pollLtxApi("audioPath" in request ? "audio-to-video" : "image-to-video", id4)
   });
 }
 
@@ -52278,33 +52423,33 @@ async function uploadGeminiFile(filePath, mimeType) {
   }).parse(await finish.json()).file;
   const match = /^files\/([a-zA-Z0-9_-]+)$/.exec(uploaded.name);
   if (!match) throw new Error("Unexpected Gemini Files resource name");
-  let state = uploaded.state;
-  for (let i2 = 0; state === "PROCESSING" && i2 < 60; i2++) {
+  let state2 = uploaded.state;
+  for (let i2 = 0; state2 === "PROCESSING" && i2 < 60; i2++) {
     await new Promise((resolve7) => setTimeout(resolve7, 2e3));
     const status = await (await geminiRequest("files/" + match[1])).json();
-    state = status.state;
+    state2 = status.state;
   }
-  if (state && state !== "ACTIVE") throw new Error("Gemini uploaded file unavailable: " + state);
+  if (state2 && state2 !== "ACTIVE") throw new Error("Gemini uploaded file unavailable: " + state2);
   return { name: uploaded.name, uri: uploaded.uri };
 }
 async function geminiRequest(resource, body) {
   const key = requireGeminiKey();
   const download = resource.endsWith(":download?alt=media");
-  let response = await fetch(geminiOrigin + "/" + resource, {
+  let response2 = await fetch(geminiOrigin + "/" + resource, {
     method: body ? "POST" : "GET",
     body,
     redirect: download ? "manual" : "error",
     signal: AbortSignal.timeout(3e5),
     headers: { "x-goog-api-key": key, "Content-Type": "application/json", "Api-Revision": "2026-05-20" }
   });
-  if (download && [301, 302, 303, 307, 308].includes(response.status)) {
-    const target = new URL(response.headers.get("location") ?? "", geminiOrigin);
+  if (download && [301, 302, 303, 307, 308].includes(response2.status)) {
+    const target = new URL(response2.headers.get("location") ?? "", geminiOrigin);
     if (target.protocol !== "https:" || target.username || target.password || target.port || !/\.(googleapis|googleusercontent)\.com$/.test(target.hostname)) throw new Error("Unexpected Gemini download redirect");
-    response = await fetch(target, { method: "GET", redirect: "error", signal: AbortSignal.timeout(3e5) });
+    response2 = await fetch(target, { method: "GET", redirect: "error", signal: AbortSignal.timeout(3e5) });
   }
-  if (!response.ok) {
-    const status = response.status;
-    const details = await response.json().catch(() => null);
+  if (!response2.ok) {
+    const status = response2.status;
+    const details = await response2.json().catch(() => null);
     const message = String(details?.error?.message ?? "").replaceAll(key, "[redacted]").slice(0, 350);
     throw new VendorHttpError(
       "Gemini HTTP " + status + ": " + message,
@@ -52312,7 +52457,7 @@ async function geminiRequest(resource, body) {
       status >= 400 && status < 500 && ![408, 409, 425, 429].includes(status)
     );
   }
-  return response;
+  return response2;
 }
 var geminiPart = external_exports.object({ type: external_exports.string(), mime_type: external_exports.string().optional(), data: external_exports.string().optional(), uri: external_exports.string().optional() });
 function validImagePart(part) {
@@ -52415,8 +52560,8 @@ var omniExtendSchema = external_exports.object({
   durationSeconds: external_exports.number().int().min(3).max(10).default(8),
   sourceVideoPath: external_exports.string().min(1)
 }).strict();
-function probeOmniMp4(file2, maxSeconds, label) {
-  if (!/\.mp4$/i.test(file2)) throw new Error(label + " requires an MP4 file");
+function probeOmniMp4(file2, maxSeconds, label2) {
+  if (!/\.mp4$/i.test(file2)) throw new Error(label2 + " requires an MP4 file");
   const probe3 = JSON.parse(execFileSync4("ffprobe", [
     "-v",
     "error",
@@ -52430,7 +52575,7 @@ function probeOmniMp4(file2, maxSeconds, label) {
   ], { encoding: "utf8", timeout: 15e3 }));
   const duration3 = Number(probe3.format?.duration);
   if (!probe3.format?.format_name?.split(",").includes("mp4") || !(duration3 > 0 && duration3 <= maxSeconds + 0.1))
-    throw new Error(label + " requires an MP4 up to " + maxSeconds + " seconds");
+    throw new Error(label2 + " requires an MP4 up to " + maxSeconds + " seconds");
 }
 function videoPart(file2, uploaded, allowOversized = false) {
   const uri = uploaded?.get(file2);
@@ -52518,10 +52663,10 @@ async function readVideo(uri) {
   if (file2.state !== "ACTIVE") throw new Error("Gemini file unavailable: " + file2.state);
   return Buffer.from(await (await geminiRequest(resource + ":download?alt=media")).arrayBuffer());
 }
-async function pollOmni(id3, prompt) {
-  const response = await geminiRequest("interactions/" + encodeURIComponent(id3));
-  const result = geminiInteraction.parse(await response.json());
-  if (result.id !== id3 || result.model && result.model !== OMNI_MODEL) throw new Error("Gemini interaction mismatch");
+async function pollOmni(id4, prompt) {
+  const response2 = await geminiRequest("interactions/" + encodeURIComponent(id4));
+  const result = geminiInteraction.parse(await response2.json());
+  if (result.id !== id4 || result.model && result.model !== OMNI_MODEL) throw new Error("Gemini interaction mismatch");
   if (["queued", "in_progress"].includes(result.status)) return { state: "running" };
   if (["failed", "cancelled", "canceled"].includes(result.status)) return { state: "failed", error: "Gemini interaction " + result.status };
   if (result.status !== "completed") throw new Error("Unexpected Gemini status: " + result.status);
@@ -52559,10 +52704,10 @@ async function generateOmni(args) {
     outputPath: args.outputPath ?? process.cwd(),
     filename: args.filename ?? "omni-" + Date.now() + ".mp4",
     submit: async () => {
-      const response = await geminiRequest("interactions", body);
-      return external_exports.object({ id: external_exports.string().min(1) }).parse(await response.json()).id;
+      const response2 = await geminiRequest("interactions", body);
+      return external_exports.object({ id: external_exports.string().min(1) }).parse(await response2.json()).id;
     },
-    poll: (id3) => pollOmni(id3, args.prompt)
+    poll: (id4) => pollOmni(id4, args.prompt)
   });
 }
 
@@ -52590,7 +52735,7 @@ function veoSubjectIssue(assets, model3 = standard, owners = [], registered) {
   const limit = VEO_CONSTRAINTS[model3]?.maxAssetImages ?? 0;
   if (!limit || !assets.length || assets.length > limit)
     return model3 + " accepts " + (limit ? "1 to " + limit : "no") + " subject images";
-  const subjects = new Set(owners.map((id3) => "character:" + id3));
+  const subjects = new Set(owners.map((id4) => "character:" + id4));
   const folders = /* @__PURE__ */ new Set();
   const roles = /* @__PURE__ */ new Set();
   for (const asset of assets) {
@@ -52599,7 +52744,7 @@ function veoSubjectIssue(assets, model3 = standard, owners = [], registered) {
     if (role2 !== "continuity") roles.add(role2);
     if (asset.character) subjects.add("character:" + asset.character);
     const identities = registered?.get(asset.path);
-    for (const id3 of identities ?? []) subjects.add(id3);
+    for (const id4 of identities ?? []) subjects.add(id4);
     const dir = path5.dirname(asset.path);
     if (path5.basename(path5.dirname(dir)) === "characters") subjects.add("character:" + path5.basename(dir));
     else if (!identities?.size && fs5.existsSync(path5.join(dir, "panels.json"))) folders.add(dir);
@@ -52717,10 +52862,10 @@ async function headers() {
   const authorization = token ? { Authorization: "Bearer " + token } : Object.fromEntries(await auth.getRequestHeaders());
   return { ...authorization, "Content-Type": "application/json" };
 }
-function veoStatus(response) {
-  if (response.error) return { state: "failed", error: String(response.error.message ?? "Google Cloud operation failed") };
-  if (response.done !== true) return { state: "running" };
-  const result = response.response;
+function veoStatus(response2) {
+  if (response2.error) return { state: "failed", error: String(response2.error.message ?? "Google Cloud operation failed") };
+  if (response2.done !== true) return { state: "running" };
+  const result = response2.response;
   const video = result?.videos?.[0];
   if (!video?.bytesBase64Encoded || video.mimeType !== "video/mp4")
     return { state: "failed", error: "No MP4 returned; filtered outputs: " + (result?.raiMediaFilteredCount ?? 0) };
@@ -52728,11 +52873,11 @@ function veoStatus(response) {
   if (bytes.length < 12 || bytes.toString("ascii", 4, 8) !== "ftyp") return { state: "failed", error: "Invalid inline MP4 in completed Veo response" };
   return { state: "done", bytes };
 }
-async function pollVeo(model3, id3) {
+async function pollVeo(model3, id4) {
   const resource = modelResource(model3);
-  if (!id3.startsWith(resource + "/operations/") || !/^[a-zA-Z0-9_-]+$/.test(id3.slice((resource + "/operations/").length)))
+  if (!id4.startsWith(resource + "/operations/") || !/^[a-zA-Z0-9_-]+$/.test(id4.slice((resource + "/operations/").length)))
     throw new Error("Operation does not belong to the selected Google Cloud project and model");
-  return veoStatus(await vendorJson(endpoint(resource) + ":fetchPredictOperation", { method: "POST", headers: await headers(), body: JSON.stringify({ operationName: id3 }) }));
+  return veoStatus(await vendorJson(endpoint(resource) + ":fetchPredictOperation", { method: "POST", headers: await headers(), body: JSON.stringify({ operationName: id4 }) }));
 }
 async function generateVeo(request) {
   let body, resource, submitHeaders;
@@ -52752,7 +52897,7 @@ async function generateVeo(request) {
       if (typeof op.name !== "string" || !op.name.startsWith(resource + "/operations/")) throw new Error("Missing Google Cloud operation name");
       return op.name;
     },
-    poll: (id3) => pollVeo(request.model, id3)
+    poll: (id4) => pollVeo(request.model, id4)
   });
 }
 function veoPriceKey(model3, resolution3, audio) {
@@ -53328,8 +53473,8 @@ async function uploadMuseFile(entry2) {
     body: form,
     timeoutMs: 5 * 6e4
   });
-  const id3 = json.id, returnedBytes = json.bytes, purpose = json.purpose, createdAt = json.created_at, expiresAt = json.expires_at;
-  if (typeof id3 !== "string" || !id3) throw new Error("Meta Files API response missing id");
+  const id4 = json.id, returnedBytes = json.bytes, purpose = json.purpose, createdAt = json.created_at, expiresAt = json.expires_at;
+  if (typeof id4 !== "string" || !id4) throw new Error("Meta Files API response missing id");
   if (typeof returnedBytes === "number" && returnedBytes !== bytes.length) {
     throw new Error(`Meta Files API byte mismatch for ${basename4(entry2.path)}: expected ${bytes.length}, got ${returnedBytes}`);
   }
@@ -53339,7 +53484,7 @@ async function uploadMuseFile(entry2) {
   if (typeof expiresAt !== "number" || !Number.isFinite(expiresAt) || typeof createdAt === "number" && expiresAt < createdAt + 3600 - 60) {
     throw new Error("Meta Files API did not confirm file expiration policy; failing closed to protect team storage");
   }
-  return id3;
+  return id4;
 }
 async function buildMuseWireBody(prepared, upload) {
   const uploadedFileIds = [];
@@ -53348,9 +53493,9 @@ async function buildMuseWireBody(prepared, upload) {
     if (actualSha !== entry2.sha256) {
       throw new Error(`input_changed_after_approval: ${basename4(entry2.path)} changed after validation (expected ${entry2.sha256.slice(0, 12)}, got ${actualSha.slice(0, 12)})`);
     }
-    const id3 = await upload(entry2);
-    uploadedFileIds.push(id3);
-    return id3;
+    const id4 = await upload(entry2);
+    uploadedFileIds.push(id4);
+    return id4;
   };
   const body = {
     model: prepared.model,
@@ -53384,20 +53529,20 @@ function formatMuseError(err) {
   const retry = typeof e2.retryable === "boolean" ? ` (retryable=${e2.retryable})` : "";
   return [typeof e2.code === "string" && e2.code, typeof e2.message === "string" && e2.message].filter(Boolean).join(": ") + reasons + retry || "Meta Muse job failed";
 }
-async function pollMuse(id3, ctx = {}) {
+async function pollMuse(id4, ctx = {}) {
   const now = ctx.now ?? Date.now;
   let json;
   try {
-    json = await vendorJson(`${config.metaModelBaseUrl}/videos/${encodeURIComponent(id3)}`, { headers: museHeaders() });
+    json = await vendorJson(`${config.metaModelBaseUrl}/videos/${encodeURIComponent(id4)}`, { headers: museHeaders() });
   } catch (error) {
     if (error instanceof VendorHttpError && error.status === 404 && typeof ctx.acceptedAt === "number") {
       const elapsedMs = now() - ctx.acceptedAt;
       if (elapsedMs < MUSE_FRESH_404_GRACE_MS) return { state: "running" };
-      throw new VendorHttpError(`Meta Muse job ${id3} returned HTTP 404 after ${Math.round(elapsedMs / 1e3)}s grace window`, 404, false);
+      throw new VendorHttpError(`Meta Muse job ${id4} returned HTTP 404 after ${Math.round(elapsedMs / 1e3)}s grace window`, 404, false);
     }
     throw error;
   }
-  if (typeof json.id === "string" && json.id !== id3) throw new Error(`Meta Muse job ID mismatch: expected ${id3}, got ${json.id}`);
+  if (typeof json.id === "string" && json.id !== id4) throw new Error(`Meta Muse job ID mismatch: expected ${id4}, got ${json.id}`);
   if (ctx.expectedModel && typeof json.model === "string" && json.model !== ctx.expectedModel) {
     throw new Error(`Meta Muse model mismatch: expected ${ctx.expectedModel}, got ${json.model}`);
   }
@@ -53407,14 +53552,14 @@ async function pollMuse(id3, ctx = {}) {
   if (status !== "completed") throw new Error(`Unexpected Meta Muse status: ${status || "empty"}`);
   const secondsRaw = json.seconds;
   const seconds2 = typeof secondsRaw === "string" && /^[1-9]\d*$/.test(secondsRaw) ? Number(secondsRaw) : typeof secondsRaw === "number" && Number.isInteger(secondsRaw) && secondsRaw > 0 ? secondsRaw : void 0;
-  const response = await fetch(`${config.metaModelBaseUrl}/videos/${encodeURIComponent(id3)}/content`, {
+  const response2 = await fetch(`${config.metaModelBaseUrl}/videos/${encodeURIComponent(id4)}/content`, {
     headers: museHeaders(),
     signal: AbortSignal.timeout(10 * 6e4)
   });
-  if (!response.ok) {
-    throw new VendorHttpError(`Meta Muse content download failed (HTTP ${response.status})`, response.status, false);
+  if (!response2.ok) {
+    throw new VendorHttpError(`Meta Muse content download failed (HTTP ${response2.status})`, response2.status, false);
   }
-  const bytes = Buffer.from(await response.arrayBuffer());
+  const bytes = Buffer.from(await response2.arrayBuffer());
   if (bytes.length < 12 || bytes.toString("ascii", 4, 8) !== "ftyp") {
     throw new Error("Invalid Meta Muse MP4 output (missing ftyp header)");
   }
@@ -53422,7 +53567,7 @@ async function pollMuse(id3, ctx = {}) {
     state: "done",
     bytes,
     meta: {
-      providerId: id3,
+      providerId: id4,
       model: typeof json.model === "string" ? json.model : ctx.expectedModel ?? MUSE_DEFAULT_MODEL,
       size: typeof json.size === "string" ? json.size : void 0,
       seconds: seconds2,
@@ -53456,9 +53601,9 @@ async function verifyMuseVideo(file2, expected) {
   }
 }
 async function cleanupUploadedFiles(fileIds) {
-  for (const id3 of fileIds) {
+  for (const id4 of fileIds) {
     try {
-      await fetch(`${config.metaModelBaseUrl}/files/${encodeURIComponent(id3)}`, {
+      await fetch(`${config.metaModelBaseUrl}/files/${encodeURIComponent(id4)}`, {
         method: "DELETE",
         headers: museHeaders(),
         signal: AbortSignal.timeout(15e3)
@@ -53519,7 +53664,7 @@ async function generateMuseVideo(tool, rawArgs, ctx = {}) {
       acceptedAt = now();
       return json.id;
     },
-    poll: (id3) => pollMuse(id3, { acceptedAt, now, expectedModel: prepared.model })
+    poll: (id4) => pollMuse(id4, { acceptedAt, now, expectedModel: prepared.model })
   });
   if (result.success) {
     await cleanupUploadedFiles(wire.uploadedFileIds);
@@ -53631,7 +53776,7 @@ function isAllowedCdnHost(hostname) {
   const lower2 = hostname.toLowerCase();
   return ALLOWED_CDN_SUFFIXES.some((suffix) => lower2.endsWith(suffix) && lower2.length > suffix.length);
 }
-async function validateAndResolveUrl(rawUrl, kind, allowInsecureLocalhost = false) {
+async function validateAndResolveUrl(rawUrl, kind2, allowInsecureLocalhost = false) {
   let parsed;
   try {
     parsed = new URL(rawUrl);
@@ -53652,7 +53797,7 @@ async function validateAndResolveUrl(rawUrl, kind, allowInsecureLocalhost = fals
   if (parsed.port && parsed.port !== "443") {
     throw new Error(`Non-standard HTTPS port blocked: ${redactUrlForError(rawUrl)}`);
   }
-  if (kind === "fal_cdn" && !isAllowedCdnHost(host)) {
+  if (kind2 === "fal_cdn" && !isAllowedCdnHost(host)) {
     throw new Error(`Untrusted fal storage/CDN host blocked: ${host}`);
   }
   if (net.isIP(host)) {
@@ -53705,11 +53850,11 @@ async function rawPinnedRequest(parsed, pinnedAddress, pinnedFamily, req) {
     request.end();
   });
 }
-async function validatedFalRequest(rawUrl, kind, req, opts = {}) {
+async function validatedFalRequest(rawUrl, kind2, req, opts = {}) {
   const timeoutMs = req.timeoutMs ?? 6e4;
   const maxResponseBytes = req.maxResponseBytes ?? 8 * 1024 * 1024;
   let currentUrl = rawUrl;
-  let currentKind = kind;
+  let currentKind = kind2;
   let headers2 = { ...req.headers ?? {} };
   for (let hop = 0; hop <= FAL_MAX_REDIRECTS; hop += 1) {
     if (currentKind === "fal_cdn") {
@@ -53976,7 +54121,7 @@ async function runFalVideoJob(params) {
       params.onAccepted?.({ ...submitted, acceptedAt });
       return submitted.requestId;
     },
-    poll: (id3) => pollFalVideoJob(appId, id3, { ...opts, acceptedAt, model: params.model, endpointId: params.endpointId })
+    poll: (id4) => pollFalVideoJob(appId, id4, { ...opts, acceptedAt, model: params.model, endpointId: params.endpointId })
   });
 }
 
@@ -54869,7 +55014,7 @@ function probeDuration2(media, file2) {
   if (!Number.isFinite(raw) || raw <= 0) throw new Error("Cannot determine media duration: " + basename7(file2));
   return raw;
 }
-function validateKlingImage(file2, slot, role2, spec, label) {
+function validateKlingImage(file2, slot, role2, spec, label2) {
   const real = realpathSync4(file2);
   const mimeType = mediaType(real, IMAGE_EXT4);
   const { sha256, bytes } = sha256File3(real);
@@ -54884,9 +55029,9 @@ function validateKlingImage(file2, slot, role2, spec, label) {
   if (ratio < spec.imageBounds.ratioRange[0] || ratio > spec.imageBounds.ratioRange[1]) {
     throw new Error(`${basename7(real)} aspect ratio ${ratio.toFixed(2)} outside Kling ${spec.imageBounds.ratioRange[0]}\u2013${spec.imageBounds.ratioRange[1]} range`);
   }
-  return { slot, label: label ?? `@Image${slot}`, role: role2, path: real, sha256, bytes, mimeType, width: meta.width, height: meta.height };
+  return { slot, label: label2 ?? `@Image${slot}`, role: role2, path: real, sha256, bytes, mimeType, width: meta.width, height: meta.height };
 }
-function validateKlingVideo(file2, slot, role2, spec, probeFn, label) {
+function validateKlingVideo(file2, slot, role2, spec, probeFn, label2) {
   const real = realpathSync4(file2);
   const mimeType = mediaType(real, VIDEO_EXT3);
   const { sha256, bytes } = sha256File3(real);
@@ -54915,7 +55060,7 @@ function validateKlingVideo(file2, slot, role2, spec, probeFn, label) {
   } else if (durationSeconds < spec.minReferenceVideoSeconds - 0.01 || durationSeconds > spec.maxCombinedVideoSeconds) {
     throw new Error(`${basename7(real)} runs ${durationSeconds.toFixed(2)} s; Kling reference video requires ${spec.minReferenceVideoSeconds}\u2013${spec.maxCombinedVideoSeconds} s`);
   }
-  return { slot, label, role: role2, path: real, sha256, bytes, mimeType, width: video.width, height: video.height, durationSeconds, fps };
+  return { slot, label: label2, role: role2, path: real, sha256, bytes, mimeType, width: video.width, height: video.height, durationSeconds, fps };
 }
 function assertVerifiedKlingDraftReceipt(receipt, draftId, accountFingerprint, nowMs) {
   if (!receipt) {
@@ -55334,9 +55479,46 @@ var GenaiRequestError = class extends Error {
   httpStatus;
   retryAfterSeconds;
 };
+var genaiProductionWait = {
+  maxSeconds: 60 * 60,
+  sleep: (ms, signal) => sleep2(ms, void 0, { signal })
+};
+var productionHoldSchema = external_exports.object({
+  error: external_exports.object({ code: external_exports.literal("service_unavailable"), message: external_exports.string().startsWith("production_priority:") }).strict()
+}).strict();
+var ProductionHold = class extends GenaiRequestError {
+};
+var GenaiSubmissionCancelled = class extends Error {
+  name = "AbortError";
+  constructor() {
+    super("GenAI submission cancelled before acceptance");
+  }
+};
 async function requestGenai(method, route, body, timeoutMs = 6e4, onResponse, signal, requestId, credentialRoute = route) {
+  const submitting = method === "POST" && route === GENERATIONS_ROUTE;
+  let waited = 0;
+  for (; ; ) {
+    if (submitting && signal?.aborted) throw new GenaiSubmissionCancelled();
+    try {
+      return await requestGenaiOnce(method, route, body, timeoutMs, onResponse, submitting ? void 0 : signal, requestId, credentialRoute);
+    } catch (error) {
+      if (!submitting || !(error instanceof ProductionHold)) throw error;
+      const seconds2 = Math.min(Math.max(error.retryAfterSeconds ?? 120, 30), 600);
+      if (waited + seconds2 > genaiProductionWait.maxSeconds)
+        throw new GenaiRequestError(`${error.message} (still held after ${waited} s of production-priority waits)`, false, 503, seconds2);
+      waited += seconds2;
+      try {
+        await genaiProductionWait.sleep(seconds2 * 1e3, signal);
+      } catch (cause) {
+        if (signal?.aborted) throw new GenaiSubmissionCancelled();
+        throw cause;
+      }
+    }
+  }
+}
+async function requestGenaiOnce(method, route, body, timeoutMs, onResponse, signal, requestId, credentialRoute) {
   const key = requireAstraGenaiKey(credentialRoute);
-  const response = await fetch(astraGenaiBaseUrl(credentialRoute) + route, {
+  const response2 = await fetch(astraGenaiBaseUrl(credentialRoute) + route, {
     method,
     redirect: "error",
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs),
@@ -55344,18 +55526,27 @@ async function requestGenai(method, route, body, timeoutMs = 6e4, onResponse, si
     headers: { Authorization: `Bearer ${key}`, ...requestId ? { "X-Request-ID": requestId } : {}, ...body === void 0 ? {} : { "Content-Type": "application/json" } },
     ...body === void 0 ? {} : { body: JSON.stringify(body) }
   });
-  const text3 = await response.text();
-  if (!response.ok) {
+  const text3 = await response2.text();
+  if (!response2.ok) {
     const detail = text3.replaceAll(key, "[redacted]").slice(0, 2e3);
-    let terminal = response.status >= 400 && response.status < 500 && ![408, 409, 425].includes(response.status);
+    let priorityHold = false;
+    let terminal = response2.status >= 400 && response2.status < 500 && ![408, 409, 425].includes(response2.status);
     try {
       const evidence = JSON.parse(text3);
+      priorityHold = response2.status === 503 && productionHoldSchema.safeParse(evidence).success;
       terminal ||= typeof evidence.request_id === "string" && ["failed", "FAILED", "error"].includes(evidence.status ?? evidence.output?.task_status);
     } catch {
     }
-    throw new GenaiRequestError(`ASTRA GenAI HTTP ${response.status}: ${detail}`, terminal, response.status);
+    const retryAfter = response2.headers.get("retry-after");
+    const Failure = priorityHold ? ProductionHold : GenaiRequestError;
+    throw new Failure(
+      `ASTRA GenAI HTTP ${response2.status}: ${detail}`,
+      terminal,
+      response2.status,
+      retryAfter !== null && /^\d+$/.test(retryAfter) ? Number(retryAfter) : void 0
+    );
   }
-  onResponse?.(response.headers);
+  onResponse?.(response2.headers);
   try {
     return JSON.parse(text3);
   } catch {
@@ -55383,9 +55574,9 @@ async function pollGenaiJob(check, pending, signal, statusRetries = 1) {
 async function downloadGenaiResult(uri) {
   const url = new URL(uri, astraGenaiBaseUrl() + "/");
   if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) throw new Error("Invalid GenAI result URL");
-  const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(12e4) });
-  if (!response.ok) throw new Error(`ASTRA GenAI result download failed (HTTP ${response.status}); reuse the existing job, do not regenerate.`);
-  return Buffer.from(await response.arrayBuffer());
+  const response2 = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(12e4) });
+  if (!response2.ok) throw new Error(`ASTRA GenAI result download failed (HTTP ${response2.status}); reuse the existing job, do not regenerate.`);
+  return Buffer.from(await response2.arrayBuffer());
 }
 var genaiImageUriSchema = external_exports.string().min(1).refine((value) => {
   if (/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(value)) return true;
@@ -55401,7 +55592,7 @@ async function requestGenaiMedia(route, body, credentialRoute = route, signal) {
     throw new Error("Unsupported private gateway media route");
   const key = requireAstraGenaiKey(credentialRoute);
   const form = body instanceof FormData;
-  const response = await fetch(astraGenaiBaseUrl(credentialRoute) + route, {
+  const response2 = await fetch(astraGenaiBaseUrl(credentialRoute) + route, {
     method: body === void 0 ? "GET" : "POST",
     redirect: "error",
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(30 * 6e4)]) : AbortSignal.timeout(30 * 6e4),
@@ -55409,16 +55600,16 @@ async function requestGenaiMedia(route, body, credentialRoute = route, signal) {
     headers: { Authorization: `Bearer ${key}`, ...body && !form ? { "Content-Type": "application/json" } : {} },
     ...body === void 0 ? {} : { body: form ? body : JSON.stringify(body) }
   });
-  if (!response.ok) {
-    const retryAfter = response.headers.get("retry-after");
+  if (!response2.ok) {
+    const retryAfter = response2.headers.get("retry-after");
     throw new GenaiRequestError(
-      `ASTRA GenAI HTTP ${response.status}: ${(await response.text()).replaceAll(key, "[redacted]").slice(0, 2e3)}`,
-      response.status >= 400 && response.status < 500 && ![408, 409, 425].includes(response.status),
-      response.status,
-      response.status === 429 && retryAfter !== null && /^\d+$/.test(retryAfter) ? Number(retryAfter) : void 0
+      `ASTRA GenAI HTTP ${response2.status}: ${(await response2.text()).replaceAll(key, "[redacted]").slice(0, 2e3)}`,
+      response2.status >= 400 && response2.status < 500 && ![408, 409, 425].includes(response2.status),
+      response2.status,
+      response2.status === 429 && retryAfter !== null && /^\d+$/.test(retryAfter) ? Number(retryAfter) : void 0
     );
   }
-  return Buffer.from(await response.arrayBuffer());
+  return Buffer.from(await response2.arrayBuffer());
 }
 var genaiCatalogKind = external_exports.enum(["image", "speech", "common", "video", "desktop_video", "loras", "contracts"]);
 var genaiJobsSchema = external_exports.object({
@@ -55622,7 +55813,7 @@ async function callDesktop(endpoint2, body) {
   const origin = localOrigin();
   const key = process.env.LTX_DESKTOP_API_KEY;
   if (!key) throw new Error("Set LTX_DESKTOP_API_KEY to the local Desktop backend credential.");
-  const response = await fetch(origin + endpoint2, {
+  const response2 = await fetch(origin + endpoint2, {
     method: body === void 0 ? "GET" : "POST",
     headers: {
       Authorization: "Bearer " + key,
@@ -55632,16 +55823,16 @@ async function callDesktop(endpoint2, body) {
     redirect: "error",
     signal: AbortSignal.timeout(6e4)
   });
-  if (!response.ok) {
-    await response.body?.cancel();
-    const status = response.status;
+  if (!response2.ok) {
+    await response2.body?.cancel();
+    const status = response2.status;
     throw new VendorHttpError(
       "LTX Desktop " + endpoint2 + " returned HTTP " + status,
       status,
       status >= 400 && status < 500 && ![408, 409, 425, 429].includes(status)
     );
   }
-  return response;
+  return response2;
 }
 async function localDesktopCatalog() {
   const specs = localSpecs.parse(await (await callDesktop("/api/generate/models-specs")).json());
@@ -55667,8 +55858,8 @@ function validateDesktopFiles(args) {
   if ("audioPath" in args) desktopAudioWindow(args, ltxApiAudioSeconds(args.audioPath));
 }
 var identifier = external_exports.string().regex(/^[a-zA-Z0-9_-]+$/);
-async function pollLocalDesktop(id3) {
-  const raw = await (await callDesktop("/api/generations/" + identifier.parse(id3))).json();
+async function pollLocalDesktop(id4) {
+  const raw = await (await callDesktop("/api/generations/" + identifier.parse(id4))).json();
   const job = external_exports.object({
     id: identifier,
     lane: external_exports.literal("local"),
@@ -55676,15 +55867,15 @@ async function pollLocalDesktop(id3) {
     error_code: external_exports.string().nullable().optional(),
     outputs: external_exports.array(external_exports.object({ id: identifier, media_kind: external_exports.string() }))
   }).parse(raw);
-  if (job.id !== id3) throw new Error("Desktop returned a different generation ID.");
+  if (job.id !== id4) throw new Error("Desktop returned a different generation ID.");
   if (["failed", "canceled", "cancelled"].includes(job.status))
     return { state: "failed", error: job.error_code || job.status };
   if (["queued", "running", "cancelling"].includes(job.status)) return { state: "running" };
   if (job.status !== "succeeded") throw new Error("Unrecognized Desktop generation status: " + job.status);
   const asset = job.outputs.find((item) => item.media_kind === "video");
   if (!asset) throw new Error("Desktop returned no video asset.");
-  const response = await callDesktop("/api/assets/" + asset.id + "/bytes");
-  const bytes = Buffer.from(await response.arrayBuffer());
+  const response2 = await callDesktop("/api/assets/" + asset.id + "/bytes");
+  const bytes = Buffer.from(await response2.arrayBuffer());
   if (bytes.toString("ascii", 4, 8) !== "ftyp") throw new Error("Desktop output is not an MP4.");
   return {
     state: "done",
@@ -55803,7 +55994,7 @@ var omni2 = {
   configured: () => Boolean(config.geminiApiKey),
   modelConstraints: OMNI_CONSTRAINTS,
   seconds: omniSeconds,
-  poll: (args, id3) => pollOmni(id3, String(args.prompt))
+  poll: (args, id4) => pollOmni(id4, String(args.prompt))
 };
 var veo2 = {
   engine: "veo",
@@ -55812,14 +56003,14 @@ var veo2 = {
   configured: () => Boolean(config.googleCloudProject),
   modelConstraints: VEO_CONSTRAINTS,
   soundtrack: true,
-  poll: (args, id3) => pollVeo(String(args.model), id3)
+  poll: (args, id4) => pollVeo(String(args.model), id4)
 };
 var desktop = {
   engine: LOCAL_DESKTOP_ENGINE,
   deployment: "native-desktop-loopback",
   configured: localDesktopConfigured,
   modelConstraints: { discovery: "video_catalog with engine ltx-desktop-local", note: "Use a downloaded offering on this machine." },
-  poll: (_, id3) => pollLocalDesktop(id3)
+  poll: (_, id4) => pollLocalDesktop(id4)
 };
 var muse2 = {
   engine: "muse",
@@ -55827,7 +56018,7 @@ var muse2 = {
   configured: () => Boolean(config.metaModelApiKey),
   modelConstraints: MUSE_CONSTRAINTS,
   seconds: (args) => museSeconds(String(args.model ?? MUSE_DEFAULT_MODEL)),
-  poll: (args, id3, ctx) => pollMuse(id3, { acceptedAt: ctx?.acceptedAt, expectedModel: String(args.model ?? MUSE_DEFAULT_MODEL) }),
+  poll: (args, id4, ctx) => pollMuse(id4, { acceptedAt: ctx?.acceptedAt, expectedModel: String(args.model ?? MUSE_DEFAULT_MODEL) }),
   verify: (file2, args) => {
     const model3 = String(args.model ?? MUSE_DEFAULT_MODEL);
     const spec = museModelSpec(model3);
@@ -55853,7 +56044,7 @@ var wan2 = {
   modelConstraints: WAN_CONSTRAINTS,
   soundtrack: true,
   seconds: (args) => wanSeconds(String(args.model ?? WAN_DEFAULT_MODEL)),
-  poll: (args, id3, ctx) => pollWan(String(args.model ?? WAN_DEFAULT_MODEL), id3, { acceptedAt: ctx?.acceptedAt, appId: ctx?.appId }),
+  poll: (args, id4, ctx) => pollWan(String(args.model ?? WAN_DEFAULT_MODEL), id4, { acceptedAt: ctx?.acceptedAt, appId: ctx?.appId }),
   verify: (file2, args) => {
     const model3 = String(args.model ?? WAN_DEFAULT_MODEL);
     const spec = wanModelSpec(model3);
@@ -55875,7 +56066,7 @@ var kling2 = {
   configured: () => Boolean(config.falApiKey),
   modelConstraints: KLING_CONSTRAINTS,
   seconds: (args) => klingSeconds(String(args.model ?? KLING_DEFAULT_MODEL)),
-  poll: (args, id3, ctx) => pollKling(String(args.model ?? KLING_DEFAULT_MODEL), id3, { acceptedAt: ctx?.acceptedAt, appId: ctx?.appId }),
+  poll: (args, id4, ctx) => pollKling(String(args.model ?? KLING_DEFAULT_MODEL), id4, { acceptedAt: ctx?.acceptedAt, appId: ctx?.appId }),
   verify: async (file2, args) => {
     const model3 = String(args.model ?? KLING_DEFAULT_MODEL);
     const spec = klingModelSpec(model3);
@@ -55900,7 +56091,7 @@ var HOSTED_VIDEO_ROUTES = {
     deployment: "genai-gateway-higgsfield-mcp",
     operation: "reference",
     voice: "reference",
-    pinnedVoices: Object.fromEntries(Object.entries(HIGGSFIELD_MODELS).map(([id3, spec]) => [id3, spec.audioLimit])),
+    pinnedVoices: Object.fromEntries(Object.entries(HIGGSFIELD_MODELS).map(([id4, spec]) => [id4, spec.audioLimit])),
     modelConstraints: HIGGSFIELD_MODELS,
     schema: higgsfieldOptions,
     seconds: () => Array.from({ length: 27 }, (_, i2) => i2 + 4),
@@ -55954,7 +56145,7 @@ var HOSTED_VIDEO_ROUTES = {
     title: "Generate an LTX API video from a start frame",
     description: "Generate from a first and optional last frame using LTX_API_KEY. Use audio-to-video for supplied speech.",
     seconds: (a) => ltxApiSeconds(String(a.model ?? "ltx-2-5-pro"), String(a.resolution ?? "1920x1080"), Number(a.fps ?? 24)),
-    poll: (_, id3) => pollLtxApi("image-to-video", id3)
+    poll: (_, id4) => pollLtxApi("image-to-video", id4)
   },
   ltx_api_audio2video: {
     ...ltx,
@@ -55963,7 +56154,7 @@ var HOSTED_VIDEO_ROUTES = {
     voice: "supplied",
     title: "Generate an LTX API video from a voice track",
     description: "The supplied audio controls the clip length and speech. Supply a prompt or a first image, or both. Requires LTX_API_KEY.",
-    poll: (_, id3) => pollLtxApi("audio-to-video", id3)
+    poll: (_, id4) => pollLtxApi("audio-to-video", id4)
   },
   gemini_omni_text2video: {
     ...omni2,
@@ -56162,7 +56353,7 @@ var HOSTED_VIDEO_ROUTES = {
 };
 
 // src/video-registry.ts
-import { createRequire as createRequire14 } from "node:module";
+import { createRequire as createRequire15 } from "node:module";
 
 // src/mlx-serve-client.ts
 import { existsSync as existsSync4, mkdtempSync as mkdtempSync3, readFileSync as readFileSync11, rmSync as rmSync4, writeFileSync as writeFileSync3 } from "node:fs";
@@ -56463,7 +56654,7 @@ var LOCAL_VIDEO_MODELS = {
     schema: mlxVideoGenerateSchema,
     defaultFrames: DEFAULT_MLX_VIDEO_FRAMES,
     frames: { min: MIN_MLX_VIDEO_FRAMES, max: MAX_MLX_VIDEO_FRAMES, step: MLX_VIDEO_FRAME_STEP, frameRate: MLX_VIDEO_FPS },
-    acceptsModel: (id3) => /ltx/i.test(id3),
+    acceptsModel: (id4) => /ltx/i.test(id4),
     prepare: (raw) => buildLtxVideoBody(mlxVideoGenerateSchema.parse(raw))
   },
   fasth3_omni_reference: {
@@ -56747,7 +56938,7 @@ var seedanceReferenceSchema = external_exports.object({
 }).transform((data) => ({ ...data, durationSeconds: data.durationSeconds ?? (data.omniReferenceTaskType === "edit" ? -1 : DEFAULT_SEEDANCE_DURATION) }));
 
 // src/video-review.ts
-import { createRequire as createRequire13 } from "node:module";
+import { createRequire as createRequire14 } from "node:module";
 import { execFile as execFile2 } from "node:child_process";
 import { promisify as promisify3 } from "node:util";
 import { fileURLToPath } from "node:url";
@@ -56760,7 +56951,7 @@ async function refreshUpscaledReview(source, verification = []) {
     return { warning: "The upscale is saved. Storyboard delivery refresh failed: " + (error instanceof Error ? error.message : String(error)) };
   }
 }
-var review = () => createRequire13(import.meta.url)("../../skills/storyboard/references/video-production.js");
+var review = () => createRequire14(import.meta.url)("../../skills/storyboard/references/video-production.js");
 function refreshVideoReview(episode) {
   try {
     review().write(episode);
@@ -56777,7 +56968,7 @@ import * as path9 from "node:path";
 // package.json
 var package_default = {
   name: "@zeans/social-flow-mcp-server",
-  version: "0.136.11",
+  version: "0.136.12",
   license: "Apache-2.0",
   description: "Bundled MCP server for Social Flow. Manage channels, write stories, direct shots, review generated media and publish to YouTube, TikTok, Instagram, Facebook Pages and Threads.",
   type: "module",
@@ -56915,9 +57106,9 @@ function pearson(a, b, lag) {
   const va = saa - sa * sa / n, vb = sbb - sb * sb / n;
   return va > 0 && vb > 0 ? (sab - sa * sb / n) / Math.sqrt(va * vb) : 0;
 }
-function bestSync(motion, env) {
+function bestSync(motion2, env) {
   let score = -1, lag = 0;
-  for (const series of motion) for (const l of LAGS) {
+  for (const series of motion2) for (const l of LAGS) {
     const r2 = pearson(series, env, l);
     if (r2 > score) {
       score = r2;
@@ -56941,9 +57132,9 @@ function capped(series) {
   const cap = [...series].sort((a, b) => a - b)[Math.floor(MOTION_CAP * (series.length - 1))] ?? 0;
   return series.map((v) => Math.min(v, cap));
 }
-function syncMeasure(motion, env) {
-  const frames = Math.min(env.length, motion[0]?.length ?? 0);
-  const clipped = motion.map((s2) => movingMean(capped(s2.slice(0, frames)), SMOOTH_FRAMES));
+function syncMeasure(motion2, env) {
+  const frames = Math.min(env.length, motion2[0]?.length ?? 0);
+  const clipped = motion2.map((s2) => movingMean(capped(s2.slice(0, frames)), SMOOTH_FRAMES));
   const audio = movingMean(env.slice(0, frames), SMOOTH_FRAMES);
   const { score, lag } = bestSync(clipped, audio);
   const nulls = [];
@@ -57455,8 +57646,8 @@ var astraVideoRetakeSchema = external_exports.object({
 });
 function uploadKindIssue(filePath, kinds, name2) {
   try {
-    const { kind } = uploadContentType(filePath);
-    return kinds.includes(kind) ? null : `${name2} must be ${kinds.join(" or ")} (got ${kind})`;
+    const { kind: kind2 } = uploadContentType(filePath);
+    return kinds.includes(kind2) ? null : `${name2} must be ${kinds.join(" or ")} (got ${kind2})`;
   } catch (error) {
     return error instanceof Error ? error.message : String(error);
   }
@@ -57684,11 +57875,11 @@ function uploadContentType(filePath) {
 async function uploadFile(filePath) {
   const resolved = path9.resolve(filePath);
   if (!fs6.existsSync(resolved)) throw new Error(`File not found: ${filePath}`);
-  const { contentType, kind } = uploadContentType(resolved);
+  const { contentType, kind: kind2 } = uploadContentType(resolved);
   const bytes = fs6.statSync(resolved).size;
-  const limit = ASTRA_VIDEO_UPLOAD_LIMITS[kind];
+  const limit = ASTRA_VIDEO_UPLOAD_LIMITS[kind2];
   if (bytes > limit) {
-    throw new Error(`${path9.basename(resolved)} is ${bytes} bytes; the ${kind} upload ceiling is ${limit} bytes.`);
+    throw new Error(`${path9.basename(resolved)} is ${bytes} bytes; the ${kind2} upload ceiling is ${limit} bytes.`);
   }
   await waitForUploadSlot();
   const contents = fs6.readFileSync(resolved);
@@ -57696,13 +57887,13 @@ async function uploadFile(filePath) {
   const headers2 = authHeaders();
   const result = await withBackoff("upload", async () => {
     try {
-      const response = await fetch(`${astraVideoBaseUrl()}/v1/uploads`, {
+      const response2 = await fetch(`${astraVideoBaseUrl()}/v1/uploads`, {
         method: "POST",
         headers: { ...headers2, "Content-Type": contentType },
         body: contents,
         signal: AbortSignal.timeout(TRANSFER_TIMEOUT_MS)
       });
-      return { ok: response.ok, status: response.status, body: await response.text() };
+      return { ok: response2.ok, status: response2.status, body: await response2.text() };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       return { ok: false, status: 502, body: `Upload unreachable: ${message}` };
@@ -57766,14 +57957,14 @@ async function awaitResult(jobId, signal) {
     if (job.status === "succeeded") {
       const download = await withBackoff("result download", async () => {
         try {
-          const response = await fetch(jobsUrl(`/${jobId}/result`), {
+          const response2 = await fetch(jobsUrl(`/${jobId}/result`), {
             headers: authHeaders(),
             signal: AbortSignal.timeout(TRANSFER_TIMEOUT_MS)
           });
           return {
-            ok: response.ok,
-            status: response.status,
-            bytes: Buffer.from(await response.arrayBuffer())
+            ok: response2.ok,
+            status: response2.status,
+            bytes: Buffer.from(await response2.arrayBuffer())
           };
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
@@ -57829,9 +58020,9 @@ async function runJob(mode, prompt, body, outputPath, filename, signal, conditio
     throw error;
   });
   atomicVideoFile(videoPath, bytes);
-  const response = { videoPath, jobId, mode, prompt, bytes: bytes.length, elapsedSeconds, ...request ? { request } : {} };
-  writeReceipt({ ...submitted, ...response, sha256: createHash8("sha256").update(bytes).digest("hex"), status: "completed", completedAt: (/* @__PURE__ */ new Date()).toISOString() });
-  return response;
+  const response2 = { videoPath, jobId, mode, prompt, bytes: bytes.length, elapsedSeconds, ...request ? { request } : {} };
+  writeReceipt({ ...submitted, ...response2, sha256: createHash8("sha256").update(bytes).digest("hex"), status: "completed", completedAt: (/* @__PURE__ */ new Date()).toISOString() });
+  return response2;
 }
 async function generateFromImage(args, signal) {
   signal?.throwIfAborted();
@@ -57917,6 +58108,7 @@ import { createHash as createHash9, randomUUID as randomUUID5 } from "node:crypt
 import * as fs7 from "node:fs";
 import * as path10 from "node:path";
 import { execFileSync as execFileSync9 } from "node:child_process";
+var import_proper_lockfile3 = __toESM(require_proper_lockfile(), 1);
 
 // src/astra-genai-upload.ts
 var GENAI_FILE_SCHEME = "genai-file://";
@@ -58209,14 +58401,22 @@ var receiptSchema4 = external_exports.object({
 var STATUS = { queued: "pending", running: "processing", succeeded: "completed", failed: "failed", cancelled: "cancelled" };
 var genaiVideoStatusSchema = external_exports.object({ receiptPath: external_exports.string().min(1), download: external_exports.boolean().default(false) }).strict();
 var SUBMIT_TIMEOUT_MS2 = 15 * 6e4;
-var accepted = (response) => external_exports.object({ id: external_exports.string().min(1) }).passthrough().parse(response).id;
-async function replayScene(receipt, receiptPath) {
+var accepted = (response2) => external_exports.object({ id: external_exports.string().min(1) }).passthrough().parse(response2).id;
+async function withSceneSubmission(file2, submit) {
+  const release = await (0, import_proper_lockfile3.lock)(canonicalPath(file2), { realpath: false, stale: 24e4, update: 1e4, retries: 0 });
+  try {
+    return await submit();
+  } finally {
+    await release();
+  }
+}
+async function replayScene(receipt, receiptPath, signal) {
   if (!receipt.requestId || !receipt.requestPath || !fs7.existsSync(receipt.requestPath))
     throw new Error("GenAI submission identity is unknown; inspect server usage before retrying.");
   if (!receipt.submittedAt || !(Date.now() - Date.parse(receipt.submittedAt) < GENAI_SCENE_REPLAY_WINDOW_MS))
     throw new Error("genai_replay_window_passed: the gateway may no longer tie request " + receipt.requestId + " to its job; check GET /v1/jobs before planning again");
   const body = JSON.parse(fs7.readFileSync(receipt.requestPath, "utf8"));
-  const jobId = accepted(await requestGenai("POST", GENERATIONS_ROUTE, body, SUBMIT_TIMEOUT_MS2, void 0, void 0, receipt.requestId));
+  const jobId = accepted(await requestGenai("POST", GENERATIONS_ROUTE, body, SUBMIT_TIMEOUT_MS2, void 0, signal, receipt.requestId));
   const linked = { ...receipt, jobId, status: "submitted" };
   atomicJson(receiptPath, linked);
   recordVideoSubmission(jobId);
@@ -58259,7 +58459,12 @@ async function getGenaiVideoStatus(input, planned, binding) {
   if (receipt.baseUrl !== astraGenaiBaseUrl()) throw new Error("GenAI receipt belongs to a different server; restore ASTRA_GENAI_URL before recovery.");
   if (!receipt.jobId) {
     if (!["scene", "video2video", "h3-upscale"].includes(receipt.operation)) throw new Error("GenAI submission identity is unknown; inspect server usage before retrying.");
-    receipt = await replayScene(receipt, input.receiptPath);
+    receipt = await withSceneSubmission(input.receiptPath, async () => {
+      const current = receiptSchema4.parse(JSON.parse(fs7.readFileSync(input.receiptPath, "utf8")));
+      if (current.requestId !== receipt.requestId || current.requestPath !== receipt.requestPath || current.baseUrl !== receipt.baseUrl || current.videoPath !== receipt.videoPath || current.fingerprint !== receipt.fingerprint)
+        throw new Error("GenAI receipt changed before recovery. Check the current submission.");
+      return current.jobId ? current : replayScene(current, input.receiptPath, input.signal);
+    });
     if (binding?.jobId && binding.jobId !== receipt.jobId) throw new Error("GenAI recovery job ID mismatch");
   }
   const jobId = receipt.jobId;
@@ -58609,7 +58814,7 @@ function resolveVideoDuration(tool, input) {
 var ALPHA_NUMERIC = new Set("ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvxyz0123456789");
 
 // src/video-registry.ts
-var load10 = createRequire14(import.meta.url);
+var load11 = createRequire15(import.meta.url);
 var guided = (slots, people) => ({ start: "guide", slots, ...people ? { people } : {} });
 var OPENING_ONLY = { "*": { start: "first_frame", slots: 0 } };
 var seedanceSlots = Object.entries(SEEDANCE_MODEL_SPECS).map(([model3, spec]) => [model3, spec.referenceImages[1]]);
@@ -58677,19 +58882,19 @@ var VIDEO_ADAPTERS = Object.freeze({
     bindCharacterSources(args, cast) {
       const originals = /* @__PURE__ */ new Map();
       for (const person of cast) {
-        const id3 = person.face?.taskId;
-        if (!id3) continue;
-        if (originals.has(id3) && originals.get(id3) !== person.character)
+        const id4 = person.face?.taskId;
+        if (!id4) continue;
+        if (originals.has(id4) && originals.get(id4) !== person.character)
           throw new Error("character_face_source_ambiguous: each facial reference needs one identifiable character");
-        originals.set(id3, person.character);
+        originals.set(id4, person.character);
       }
       const taskIds = [...originals.keys()];
       if (args.realFaceInput === false && taskIds.length || taskIds.length && args.referenceVideoTaskIds !== void 0 && JSON.stringify(args.referenceVideoTaskIds) !== JSON.stringify(taskIds))
         throw new Error("character_inputs_mismatch: use the face sources declared on the storyboard");
       const videos = [args.referenceVideoPaths, args.referenceVideoUrls];
       const offset = videos.reduce((count, files) => count + (Array.isArray(files) ? files.length : 0), 0);
-      const label = (index) => formatReferenceLabel(scenePromptProfile("seedance_reference", args.model).referenceLabels, "video", index);
-      const notes = [...originals.values()].map((character, index) => `Use ${label(offset + index + 1)} only for ${character} facial identity, hair and headwear. Follow the new shot framing, action and dialogue.`);
+      const label2 = (index) => formatReferenceLabel(scenePromptProfile("seedance_reference", args.model).referenceLabels, "video", index);
+      const notes = [...originals.values()].map((character, index) => `Use ${label2(offset + index + 1)} only for ${character} facial identity, hair and headwear. Follow the new shot framing, action and dialogue.`);
       return {
         ...args,
         realFaceInput: cast.some((person) => person.face) || args.realFaceInput === true,
@@ -58903,7 +59108,7 @@ function speechVideoCapabilities(provider, model3, operation, subjectReferences 
   const localReference = provider === "mlx" && LOCAL_VIDEO_MODELS.fasth3_omni_reference.acceptsModel(model3);
   if (operation === "reference" && (localReference || ["minimax", "heygen", "higgsfield"].includes(provider))) return { provider, model: model3, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, evidence: "Native speech from the prompt dialogue with an optional voice sample; voice identity is imitation, not preserved audio" };
   if (provider === "astra-genai" && (operation === "reference" || operation === "image" && model3 === "ltx-2.5-22b-distilled" && subjectReferences)) return { provider, model: model3, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, evidence: "MSR speaks the prompt dialogue with lip movement into its own soundtrack; it takes no line audio" };
-  if (operation === "audio" && (provider === "astra" || provider === "astra-genai-desktop" || provider === "ltx-api" || provider === "ltx-desktop-local" || provider === "astra-genai" && GENAI_VIDEO_MODELS.some((id3) => id3 === model3)))
+  if (operation === "audio" && (provider === "astra" || provider === "astra-genai-desktop" || provider === "ltx-api" || provider === "ltx-desktop-local" || provider === "astra-genai" && GENAI_VIDEO_MODELS.some((id4) => id4 === model3)))
     return { provider, model: model3, audioConditioning: true, lipSync: false, postLipSync: false, evidence: "The supplied track conditions video generation. Mouth movement and phoneme alignment require output review." };
   if (provider === "seedance" && operation === "reference")
     return { provider, model: model3, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, evidence: "Seedance speaks the authored dialogue with an optional voice reference. The sample guides timbre and does not fix phoneme timing." };
@@ -58915,35 +59120,35 @@ function speechVideoCapabilities(provider, model3, operation, subjectReferences 
 }
 
 // src/video-image-inputs.ts
-import { createRequire as createRequire15 } from "node:module";
+import { createRequire as createRequire16 } from "node:module";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
-var load11 = createRequire15(import.meta.url);
-var imageRouting = () => load11(fileURLToPath2(new URL("../../skills/storyboard/references/render-routing.js", import.meta.url)));
-function hasVideoSubjectReferences(shot) {
-  return imageRouting().imageReferences(shot).some((ref) => ref.role !== "background" && ["video", "both"].includes(ref.use));
+var load12 = createRequire16(import.meta.url);
+var imageRouting = () => load12(fileURLToPath2(new URL("../../skills/storyboard/references/render-routing.js", import.meta.url)));
+function hasVideoSubjectReferences(shot2) {
+  return imageRouting().imageReferences(shot2).some((ref) => ref.role !== "background" && ["video", "both"].includes(ref.use));
 }
 
 // src/video-voice.ts
 import path11 from "node:path";
-import { createRequire as createRequire16 } from "node:module";
+import { createRequire as createRequire17 } from "node:module";
 var speakerBindingSchema = external_exports.object({
   speaker: external_exports.string().trim().min(1),
   screenPosition: external_exports.enum(["left", "center", "right"]),
   description: external_exports.string().trim().min(1)
 }).strict();
-var load12 = createRequire16(import.meta.url);
+var load13 = createRequire17(import.meta.url);
 function resolveCharacterVoice(character, context, warnings) {
-  return load12("../../skills/_shared/scene-voice.js").resolveCharacterVoice(character, path11.join(context.episode, "storyboard"), context.shot, warnings);
+  return load13("../../skills/_shared/scene-voice.js").resolveCharacterVoice(character, path11.join(context.episode, "storyboard"), context.shot, warnings);
 }
 
 // src/scene-video.ts
-var load13 = createRequire17(import.meta.url);
-
-// src/h3-scene.ts
 var load14 = createRequire18(import.meta.url);
 
+// src/h3-scene.ts
+var load15 = createRequire19(import.meta.url);
+
 // src/video-routing.ts
-import { createRequire as createRequire24 } from "node:module";
+import { createRequire as createRequire26 } from "node:module";
 import { fileURLToPath as fileURLToPath5 } from "node:url";
 
 // src/video-pricing.ts
@@ -59022,29 +59227,29 @@ function priceOf(tool, args = {}) {
     const model3 = str(args.model, MUSE_DEFAULT_MODEL);
     try {
       const spec = museModelSpec(model3);
-      const keys2 = musePriceKeys(model3);
+      const keys3 = musePriceKeys(model3);
       const outSeconds = tool === "muse_audio2video" && args.durationSeconds === void 0 ? (() => {
         const s2 = probeSeconds(str(args.audioPath, ""));
         return s2 === null ? null : Math.max(spec.durationRange[0], Math.ceil(s2));
       })() : num(args.durationSeconds, spec.defaultDurationSeconds);
-      if (outSeconds === null) return { key: keys2.output, quantity: null, note: "audio length unreadable" };
+      if (outSeconds === null) return { key: keys3.output, quantity: null, note: "audio length unreadable" };
       const videos = [
         ...Array.isArray(args.referenceVideoPaths) ? args.referenceVideoPaths : [],
         ...typeof args.sourceVideoPath === "string" ? [args.sourceVideoPath] : []
       ].filter((v) => typeof v === "string");
       if (!videos.length && typeof args.previousVideoId !== "string") {
-        return { key: keys2.output, quantity: outSeconds, note: "Meta Muse output seconds" };
+        return { key: keys3.output, quantity: outSeconds, note: "Meta Muse output seconds" };
       }
       if (typeof args.previousVideoId === "string") {
-        return { key: keys2.output, quantity: outSeconds, note: "Meta Muse output seconds; remote previousVideoId input billed separately on settlement" };
+        return { key: keys3.output, quantity: outSeconds, note: "Meta Muse output seconds; remote previousVideoId input billed separately on settlement" };
       }
       let inputSeconds = 0;
       for (const file2 of videos) {
         const s2 = probeSeconds(file2);
-        if (s2 === null) return { key: keys2.output, quantity: outSeconds, note: "Meta Muse output seconds; input video duration unreadable" };
+        if (s2 === null) return { key: keys3.output, quantity: outSeconds, note: "Meta Muse output seconds; input video duration unreadable" };
         inputSeconds += s2;
       }
-      return { key: keys2.output, quantity: +(outSeconds + inputSeconds).toFixed(6), note: `Meta Muse ${outSeconds}s output + ${inputSeconds.toFixed(2)}s input video (same $0.08/s rate)` };
+      return { key: keys3.output, quantity: +(outSeconds + inputSeconds).toFixed(6), note: `Meta Muse ${outSeconds}s output + ${inputSeconds.toFixed(2)}s input video (same $0.08/s rate)` };
     } catch {
       return { key: null, quantity: null, note: `unmapped muse model: ${model3}` };
     }
@@ -59229,8 +59434,8 @@ function charUnits(args) {
 var PRICE_FILE = fileURLToPath3(new URL("../../skills/autoproduce/references/prices.tsv", import.meta.url));
 
 // src/camera-guide.ts
-import { createRequire as createRequire19 } from "node:module";
-var load15 = createRequire19(import.meta.url);
+import { createRequire as createRequire20 } from "node:module";
+var load16 = createRequire20(import.meta.url);
 
 // src/project.ts
 import * as nodeModule3 from "node:module";
@@ -59364,7 +59569,38 @@ var knowledgeReadSchema = external_exports.array(external_exports.object({
   reason: evidenceText,
   verdict: external_exports.enum(["supported", "unclear", "unsupported"])
 }).strict()).describe("After the blind read, account for each knowledge check. Quote the full performance of this stage, including each source.");
+var cutReviewSchema = external_exports.array(external_exports.object({
+  cycle: evidenceText.optional(),
+  sequence: evidenceText.optional(),
+  comparison: external_exports.object({
+    previous: evidenceText.optional(),
+    before: evidenceText,
+    after: evidenceText,
+    axis: external_exports.enum(["expectation", "choice", "relationship", "agency", "cost", "setup", "emotion"]),
+    firstChange: external_exports.object({ id: evidenceText, quote: evidenceText }).strict(),
+    verdict: external_exports.enum(["keep", "merge", "cut", "restore", "unclear"])
+  }).strict().optional(),
+  understanding: external_exports.array(external_exports.object({
+    before: evidenceText,
+    inference: evidenceText,
+    quotes: external_exports.array(evidenceText).min(1),
+    verdict: external_exports.enum(["clear", "missing", "unclear"])
+  }).strict()).optional(),
+  reveals: external_exports.array(external_exports.object({ event: evidenceText, quote: evidenceText, verdict: external_exports.enum(["held", "leaked", "unclear"]) }).strict()).optional(),
+  stakes: evidenceText,
+  shorterVersion: evidenceText,
+  earlierRevealCost: evidenceText,
+  shots: external_exports.array(external_exports.object({
+    id: evidenceText,
+    quote: evidenceText,
+    change: evidenceText,
+    loss: evidenceText,
+    verdict: external_exports.enum(["keep", "cut", "merge", "unclear"])
+  }).strict()).min(1)
+}).strict()).min(1).describe("Independent omission test per sequence in playback order. Quote a retained cue per shot and state what would be lost without it. Repair cuts and merges before resubmitting.");
+var legacyCutReadSchema = external_exports.object({ readerId: evidenceText, cutReview: cutReviewSchema }).strict();
 var decisionReadSchema = external_exports.object({
+  cutReview: cutReviewSchema.optional(),
   knowledge: knowledgeReadSchema.optional(),
   pacingRead: pacingReadSchema.optional(),
   promiseRead: promiseReadSchema.optional(),
@@ -59382,10 +59618,17 @@ var decisionReadSchema = external_exports.object({
   cost: external_exports.string().min(1),
   unresolved: external_exports.array(external_exports.string())
 }).strict();
-var stateSchema = external_exports.object({ version: external_exports.literal(2), completed: external_exports.array(recordSchema), authoring: external_exports.object({ story: external_exports.string().optional(), storyboard: external_exports.string().optional(), storyRead: decisionReadSchema.optional(), storyboardRead: decisionReadSchema.optional() }).optional(), active: recordSchema.optional() }).passthrough();
+var stateSchema = external_exports.object({
+  version: external_exports.literal(2),
+  completed: external_exports.array(recordSchema),
+  authoring: external_exports.object({ story: external_exports.string().optional(), storyboard: external_exports.string().optional(), storyRead: decisionReadSchema.optional(), storyboardRead: decisionReadSchema.optional() }).optional(),
+  active: recordSchema.optional(),
+  legacyCutRead: legacyCutReadSchema.extend({ revision: evidenceText }).optional()
+}).passthrough();
 var workflowSchema = external_exports.object({
   episode: external_exports.string().min(1),
-  action: external_exports.enum(["status", "begin", "complete", "rewind"]),
+  action: external_exports.enum(["status", "begin", "complete", "rewind", "review_cuts"]),
+  legacyCutRead: legacyCutReadSchema.optional(),
   expectedRevision: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
   decisionRead: decisionReadSchema.optional(),
   authoringStage: external_exports.enum(["story", "storyboard"]).optional(),
@@ -59393,19 +59636,65 @@ var workflowSchema = external_exports.object({
   entries: external_exports.array(entrySchema).optional(),
   notApplicable: external_exports.string().optional()
 }).strict();
-var load16 = nodeModule4.createRequire(import.meta.url);
+var load17 = nodeModule4.createRequire(import.meta.url);
 
 // src/higgsfield-scene.ts
-import { createRequire as createRequire22 } from "node:module";
-var load17 = createRequire22(import.meta.url);
-
-// src/flow-inputs.ts
 import { createRequire as createRequire23 } from "node:module";
 var load18 = createRequire23(import.meta.url);
+
+// src/flow-inputs.ts
+import { createRequire as createRequire24 } from "node:module";
+var load19 = createRequire24(import.meta.url);
 var MAX_BYTES = 64 * 1024 * 1024;
 
+// src/action-rehearsal.ts
+import { createRequire as createRequire25 } from "node:module";
+var load20 = createRequire25(import.meta.url);
+var word = external_exports.string().trim().min(1).max(100);
+var prose = external_exports.string().trim().min(1).max(480);
+var kind = sceneVideoDirectionSchema.shape.actionKind.unwrap();
+var rhythm = external_exports.enum(["load", "drive", "brake", "carry", "hold"]);
+var state = external_exports.object({ key: word, value: word, observed: external_exports.boolean().optional() }).strict();
+var track = external_exports.object({ key: word, before: word, after: word, observationGap: prose.optional() }).strict();
+var beat = external_exports.object({
+  id: momentSchema.shape.id,
+  kind: kind.optional(),
+  incidental: external_exports.boolean().optional(),
+  rhythm,
+  counterRhythm: rhythm.optional(),
+  support: prose.optional(),
+  motion: external_exports.string().min(1).max(480).refine((s2) => !!s2.trim(), "Supply motion"),
+  response: prose.optional(),
+  consequence: prose.optional(),
+  tracks: external_exports.array(track).max(8).optional()
+}).strict();
+var shot = external_exports.object({
+  id: momentSchema.shape.id,
+  duration: external_exports.number().positive().finite().max(120),
+  beats: external_exports.array(beat).min(1).max(32),
+  speechFloorSeconds: external_exports.number().nonnegative().finite().optional(),
+  reservedSeconds: external_exports.number().nonnegative().finite().optional()
+}).strict();
+var rehearsalSchema = external_exports.object({
+  tool: word,
+  model: external_exports.string().trim().min(1).max(160).optional(),
+  kind,
+  pace: sceneVideoDirectionSchema.shape.actionPace,
+  aspect: word.optional(),
+  width: external_exports.number().int().positive().max(16384).optional(),
+  height: external_exports.number().int().positive().max(16384).optional(),
+  standalone: external_exports.boolean().optional(),
+  grouped: external_exports.boolean().optional(),
+  sourceSeconds: external_exports.number().positive().finite().optional(),
+  conflict: prose.optional(),
+  resetReason: prose.optional(),
+  initialTracks: external_exports.array(state).max(64).optional(),
+  boardRevision: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
+  shots: external_exports.array(shot).min(1).max(8).optional()
+}).strict().refine((v) => !!v.width === !!v.height, "Supply width and height together");
+
 // src/video-routing.ts
-var load19 = createRequire24(import.meta.url);
+var load21 = createRequire26(import.meta.url);
 var shared = fileURLToPath5(new URL("../../skills/_shared/video-selection.js", import.meta.url));
 var modelSettings = fileURLToPath5(new URL("../../skills/_shared/model-settings.js", import.meta.url));
 var structurePath = fileURLToPath5(new URL("../../skills/storyboard/references/structure-contract.js", import.meta.url));
@@ -59436,7 +59725,7 @@ var videoPlanSchema = external_exports.object({
 }).strict();
 var videoExecuteSchema = external_exports.object({ episode: external_exports.string().min(1), planId: external_exports.string().regex(/^[a-f0-9]{64}$/) }).strict();
 function assertSpeechRenderCapacity(tool, model3, scene, cards, route, generateAudio) {
-  load19("../../skills/_shared/scene-cast.js").assertRenderVoiceCapacity({
+  load21("../../skills/_shared/scene-cast.js").assertRenderVoiceCapacity({
     tool,
     model: model3,
     scene,
@@ -59447,6 +59736,7 @@ function assertSpeechRenderCapacity(tool, model3, scene, cards, route, generateA
   });
 }
 var videoApproveSchema = external_exports.object({
+  localPoseIds: external_exports.array(external_exports.string().min(1)).min(1).optional(),
   extraAttempt: external_exports.union([external_exports.literal(true), external_exports.literal(7)]).optional(),
   attemptNumber: external_exports.number().int().positive().optional(),
   episode: external_exports.string().min(1),
@@ -59847,9 +60137,9 @@ var imageJobSchema = external_exports.object({
 var stateSchema2 = external_exports.object({ version: external_exports.literal(1), openingSpendUsd: money, jobs: external_exports.record(imageJobSchema) }).strict();
 
 // src/image-routing.ts
-import { createRequire as createRequire25 } from "node:module";
+import { createRequire as createRequire27 } from "node:module";
 import { fileURLToPath as fileURLToPath6 } from "node:url";
-var load20 = createRequire25(import.meta.url);
+var load22 = createRequire27(import.meta.url);
 var selectionHelper = fileURLToPath6(new URL("../../skills/_shared/image-selection.js", import.meta.url));
 var idSchema2 = external_exports.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/);
 var imagePlanSchema = external_exports.object({
@@ -59906,6 +60196,8 @@ function techniqueContract() {
 var techniqueSelectionSchema = external_exports.array(external_exports.object({
   id: nonEmptyTechniqueId(),
   reason: external_exports.string().trim().min(1).optional().describe("Why this technique serves this shot\u2019s information or action; camera.static may go without one"),
+  fromId: external_exports.string().trim().min(1).optional(),
+  toId: external_exports.string().trim().min(1).optional(),
   from: external_exports.string().trim().min(1).optional().describe("Rack focus: the subject sharp first, in English"),
   to: external_exports.string().trim().min(1).optional().describe("Rack focus: the subject sharp last, in English"),
   on: external_exports.string().trim().min(1).optional().describe("Action, line or sound that cues a focus change or beat accent, in English")
@@ -60043,13 +60335,13 @@ var pictureBeatsSchema = external_exports.array(external_exports.object({
   setupId: nonEmpty2.optional().describe("Camera setup for this opening. A cut to a different setup begins a new picture beat."),
   action: external_exports.object({
     exchange: nonEmpty2.describe("Stable key of one cause and effect in this scene: a strike, a throw, a shot at goal"),
-    phase: external_exports.enum(["start", "change", "reaction"]).describe("start: the move begins, nothing touched yet. change: the instant of contact. reaction: its visible result on the one who received it.")
+    phase: external_exports.enum(["start", "change", "reaction"]).describe("Start with the cue, show the decisive change and its visible reaction. For a collision the change is contact. For noncontact it is closest approach.")
   }).strict().optional().describe("On a staged action scene, the phase of an exchange this picture shows. Every exchange has one start, one change and at least one reaction, in that order, each on its own beat."),
   boundaryReasons: external_exports.array(external_exports.enum(["speaker", "sentence", "setup", "visual"])).nonempty().optional(),
   sourceSpeech: sourceSpeechSchema.optional(),
   scenarioEvidence: external_exports.record(nonEmpty2, nonEmpty2).optional().describe("For a translated or adapted action, map its scenario event key to the exact visible action phrase on its owning shot."),
   scenarioEvents: external_exports.array(nonEmpty2).optional().describe("Keys of actions or lines from the selected scenario first delivered in this shot, in performance order. Several events can share one shot.")
-}).strict()).refine((beats) => new Set(beats.map((beat) => beat.key)).size === beats.length, "Use each picture beat key once").superRefine(checkSourceCoverage);
+}).strict()).refine((beats) => new Set(beats.map((beat2) => beat2.key)).size === beats.length, "Use each picture beat key once").superRefine(checkSourceCoverage);
 var renderPurposeIds = (() => {
   try {
     return renderPurposes();
@@ -60084,6 +60376,7 @@ var sceneSchema = external_exports.object({
   speakers: sceneSpeakersSchema.optional(),
   speakerReferences: sceneSpeakerReferencesSchema.optional(),
   frames: sceneFramesSchema.optional(),
+  actionSpec: actionSpecSchema.optional(),
   pictureBeats: pictureBeatsSchema.optional(),
   directionDefaults: sceneDefaultsSchema.optional(),
   videoDirection: sceneVideoDirectionSchema.optional(),
@@ -60091,17 +60384,70 @@ var sceneSchema = external_exports.object({
   videoOpeningSha256: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
   audienceSound: audienceDecisionSchema.optional()
 }).strict();
+var eventRefs = external_exports.array(nonEmpty2).min(1);
+var noteSchema = external_exports.object({ origin: nonEmpty2, text: nonEmpty2, shots: eventRefs, events: eventRefs.optional() }).strict();
+var stepSchema = external_exports.union([eventRefs, external_exports.object({
+  text: nonEmpty2.optional(),
+  shots: eventRefs.optional(),
+  events: eventRefs.optional()
+}).strict(), external_exports.object({ notes: external_exports.array(noteSchema).min(1) }).strict()]);
+var sequenceSteps = external_exports.object({
+  goal: stepSchema,
+  attempt: stepSchema,
+  discovery: stepSchema,
+  judgment: stepSchema,
+  choice: stepSchema,
+  consequence: stepSchema
+}).partial().strict();
 var sequenceSchema = external_exports.object({
   id: nonEmpty2.describe('Stable id, e.g. "q1"'),
   title: external_exports.string().optional().describe("The heading the approval page draws"),
+  legacySources: external_exports.array(external_exports.object({
+    id: nonEmpty2,
+    title: nonEmpty2,
+    actor: nonEmpty2,
+    phase: external_exports.enum(["plan", "edit"]).optional(),
+    first: nonEmpty2,
+    last: nonEmpty2
+  }).strict()).optional().describe("Read-only provenance of the archived originals."),
+  actor: nonEmpty2.optional(),
+  phase: external_exports.enum(["plan", "edit"]).optional(),
+  stakes: nonEmpty2.optional(),
+  answerEvent: nonEmpty2.optional().describe("Key of the first performed answer. Keep the reaction that follows."),
+  steps: sequenceSteps.optional().describe("Cite performance keys for six functions. Several functions may share the same event."),
+  mustUnderstand: external_exports.array(external_exports.object({ before: nonEmpty2, fact: nonEmpty2, evidence: eventRefs }).strict()).optional(),
+  withholdUntil: external_exports.array(external_exports.object({ event: nonEmpty2, fact: nonEmpty2 }).strict()).optional(),
+  payoffLinks: external_exports.array(external_exports.object({ from: nonEmpty2, to: nonEmpty2 }).strict()).optional(),
   fromShot: nonEmpty2.nullable().optional().describe("First story shot of the editorial sequence. Omit or clear to use its first shooting scene."),
   purpose: external_exports.string().optional().describe("The one purpose that binds these scenes \u2014 two purposes are two sequences"),
   question: nonEmpty2.optional().describe("The question this stretch opens: a dramatic one, or on a claim-led episode whether the promised result is real"),
   payoff: external_exports.number().int().positive().optional().describe("The scene number that answers the question or shows the proof"),
   scenes: external_exports.array(external_exports.number().int().positive()).describe("Scene numbers in playback order")
 }).strict();
+var clearStep = stepSchema.nullish();
+var sequencePatch = sequenceSchema.omit({ legacySources: true }).partial({ scenes: true }).extend({
+  title: nonEmpty2.optional(),
+  purpose: nonEmpty2.nullish(),
+  question: nonEmpty2.nullish(),
+  actor: nonEmpty2.nullish(),
+  phase: sequenceSchema.shape.phase.nullable(),
+  stakes: nonEmpty2.nullish(),
+  answerEvent: nonEmpty2.nullish(),
+  payoff: sequenceSchema.shape.payoff.nullable(),
+  mustUnderstand: sequenceSchema.shape.mustUnderstand.nullable(),
+  withholdUntil: sequenceSchema.shape.withholdUntil.nullable(),
+  payoffLinks: sequenceSchema.shape.payoffLinks.nullable(),
+  steps: external_exports.object({
+    goal: clearStep,
+    attempt: clearStep,
+    discovery: clearStep,
+    judgment: clearStep,
+    choice: clearStep,
+    consequence: clearStep
+  }).strict().nullish()
+});
 var structureSchema = external_exports.object({
-  version: external_exports.literal(STRUCTURE_VERSION),
+  version: external_exports.union([external_exports.literal(STRUCTURE_VERSION), external_exports.literal("structure-v2")]),
   nextShotId: external_exports.number().int().positive().optional(),
   sequences: external_exports.array(sequenceSchema),
   scenes: external_exports.array(sceneSchema)
@@ -60119,8 +60465,11 @@ var lineCrossingSchema = external_exports.object({
   from: nonEmpty2.describe("The previous space.line value"),
   to: nonEmpty2.describe("The new space.line value"),
   reason: nonEmpty2.describe("What the viewer sees that makes the new side legible"),
-  bridgeShot: external_exports.number().int().positive().optional().describe('Earlier neutral shot number; required only for method "neutral"')
-}).strict();
+  bridgeShot: external_exports.union([nonEmpty2, external_exports.number().int().positive()]).optional().describe("Stable neutral shot ID or its one-based board number, only for a neutral crossing")
+}).strict().refine(
+  (c) => c.from !== c.to && c.method === "neutral" === (c.bridgeShot !== void 0),
+  "Name different sides and supply a bridge only for a neutral crossing."
+);
 var compositionSchema = external_exports.record(external_exports.unknown());
 var eyelineSchema = external_exports.object({ matchShot: external_exports.number().int().positive().optional() }).passthrough();
 var depthSchema = external_exports.record(external_exports.unknown());
@@ -60131,6 +60480,13 @@ var cameraSchema = external_exports.record(external_exports.unknown()).superRefi
     ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message });
 });
 var imagePromptRole = external_exports.enum(["start", "end", "shot_reference", "scene_start", "scene_end"]);
+var gripView = {
+  form: external_exports.enum(["flat", "solid"]).optional().describe("For a held object, distinguish a sheet with two faces from a solid object such as a tool."),
+  forearmFrom: external_exports.enum(["left", "lower_left", "below", "lower_right", "right", "upper_right", "above", "upper_left"]).optional().describe("Direction from the grip back toward the elbow in this picture. Omit if the wrist and sleeve are hidden."),
+  thumb: external_exports.enum(["near", "far", "edge"]).optional().describe("Where the thumb contacts a flat prop relative to the lens."),
+  face: external_exports.enum(["front", "back", "edge"]).optional().describe("Which physical face of a flat prop the camera sees. Keep front tied to the same identifying detail across reverses."),
+  height: external_exports.enum(["below_waist", "waist", "chest", "face", "above_head"]).optional().describe("Height relative to the holder. Omit if the crop hides the reference.")
+};
 var guideFramesSchema = external_exports.array(external_exports.object({
   imageDirection: imageDirectionSchema.optional(),
   id: nonEmpty2.optional(),
@@ -60142,7 +60498,7 @@ var guideFramesSchema = external_exports.array(external_exports.object({
   prompt: nonEmpty2.optional().describe("Saved image prompt for this guide, authored through prompt_write"),
   cameraAnchor: external_exports.enum(["start", "via", "end"]).optional().describe("A composition along the scene move on this pictureBeat. Add a via only when the route needs it. These pictures stay in a single shot."),
   visibleSubjects: external_exports.array(nonEmpty2).optional().describe("IDs of actors, props or set objects that must be visible at this camera mark. Use an empty list for a deliberately empty view."),
-  visibleHands: external_exports.array(external_exports.object({ actor: nonEmpty2, side: external_exports.enum(["left", "right", "either"]) }).strict()).nonempty().optional().describe("The staged wrists that the camera must show for an acting cue or handover."),
+  visibleHands: external_exports.array(external_exports.object({ actor: nonEmpty2, side: external_exports.enum(["left", "right", "either"]), holding: nonEmpty2.optional(), state: nonEmpty2.optional(), ...gripView }).strict()).nonempty().optional().describe("The staged wrists that the camera must show for an acting cue or handover."),
   visibleRegions: external_exports.array(external_exports.object({ actor: nonEmpty2, part: external_exports.enum(["head", "face", "eyes", "mouth", "chest", "feet"]), center: external_exports.boolean().optional() }).strict()).nonempty().optional().describe("An actor and body region required in the picture. Set center when the feature is framed in the middle."),
   framing: external_exports.object({
     subjectId: nonEmpty2,
@@ -60224,7 +60580,7 @@ var shotSchema = external_exports.object({
     depth: depthSchema.optional(),
     coverage: coverageSchema.optional(),
     lineNeutral: external_exports.literal(true).optional(),
-    lineCrossing: external_exports.record(external_exports.unknown()).optional(),
+    lineCrossing: lineCrossingSchema.optional(),
     motionGraphic: external_exports.object({
       version: external_exports.literal(1),
       type: external_exports.string().refine((value) => motionGraphicTypes().includes(value), "unknown motion graphic type"),
@@ -60313,6 +60669,63 @@ var storyboardReadSchema = external_exports.object({
   includeContext: external_exports.boolean().default(true).describe("Include STORY, PRODUCTION and SB_DOC as unverified review context")
 });
 var compositionCheckSchema = external_exports.object({
+  measurements: external_exports.array(external_exports.object({
+    shotId: nonEmpty2,
+    basis: external_exports.string().regex(/^[a-f0-9]{64}$/),
+    sha256: external_exports.string().regex(/^[a-f0-9]{64}$/),
+    phase: external_exports.enum(["start", "middle", "end"]),
+    guideFrame: external_exports.number().int().positive().optional(),
+    width: external_exports.number().int().positive(),
+    height: external_exports.number().int().positive(),
+    samples: external_exports.array(external_exports.object({
+      id: nonEmpty2,
+      left: external_exports.number().int().nonnegative(),
+      top: external_exports.number().int().nonnegative(),
+      size: external_exports.literal(41),
+      rms: external_exports.number().finite().nonnegative()
+    }).strict()).max(128)
+  }).strict()).optional(),
+  pictureReads: external_exports.array(external_exports.object({
+    shotId: nonEmpty2,
+    slot: nonEmpty2,
+    basis: external_exports.string().regex(/^[a-f0-9]{64}$/),
+    sha256: external_exports.string().regex(/^[a-f0-9]{64}$/),
+    reviewer: nonEmpty2,
+    observation: external_exports.string().trim().min(12),
+    momentId: nonEmpty2.optional(),
+    verdict: external_exports.enum(["consistent", "conflict", "inconclusive"]),
+    details: external_exports.object({
+      wardrobe: external_exports.enum(["match", "changed", "hidden"]),
+      prop: external_exports.enum(["match", "changed", "hidden"]),
+      set: external_exports.enum(["match", "changed", "hidden"])
+    }).strict().optional(),
+    departures: external_exports.array(external_exports.object({
+      actor: nonEmpty2,
+      side: external_exports.enum(["left", "right"]),
+      holding: nonEmpty2,
+      edge: external_exports.enum(["top", "bottom", "left", "right"]),
+      cue: nonEmpty2
+    }).strict()).optional(),
+    propSpans: external_exports.array(external_exports.object({ id: nonEmpty2, width: external_exports.number().positive().max(1) }).strict()).optional(),
+    hands: external_exports.array(external_exports.object({ actor: nonEmpty2, side: external_exports.enum(["left", "right"]), holding: nonEmpty2.optional(), state: nonEmpty2.optional(), ...gripView }).strict()).optional()
+  }).strict()).optional(),
+  observations: external_exports.array(external_exports.object({
+    shotId: nonEmpty2,
+    basis: external_exports.string().regex(/^[a-f0-9]{64}$/),
+    frames: external_exports.array(external_exports.object({ phase: external_exports.enum(["start", "middle", "end"]), guideFrame: external_exports.number().int().positive().optional(), points: external_exports.array(external_exports.object({
+      id: nonEmpty2,
+      x: external_exports.number().min(0).max(1),
+      y: external_exports.number().min(0).max(1),
+      look: external_exports.enum(["left", "center", "right"]).optional(),
+      vertical: external_exports.enum(["up", "level", "down"]).optional(),
+      crop: external_exports.enum(["head", "shoulders", "chest", "waist", "thigh", "knees", "full", "detail"]).optional(),
+      edgeOn: external_exports.boolean().optional(),
+      focus: external_exports.enum(["sharp", "soft"]).optional(),
+      changed: nonEmpty2.optional(),
+      partial: external_exports.boolean().optional(),
+      eyesClosed: external_exports.boolean().optional()
+    }).strict()) }).strict())
+  }).strict()).optional(),
   path: external_exports.string().min(1),
   shotId: external_exports.string().min(1).optional(),
   sceneNo: external_exports.number().int().positive().optional(),
@@ -60345,7 +60758,66 @@ var scenarioCheckSchema = external_exports.union([
   external_exports.object({ synopses: external_exports.array(external_exports.unknown()), format: external_exports.enum(["shorts-9x16", "youtube-long-16x9"]).optional() }).strict()
 ]);
 var productionSchema = external_exports.object({ mode: tuple([...V.PRODUCTION_MODES, "hook_only", "stills_only", "hybrid"]).optional(), renderRatioVersion: external_exports.literal(1).optional() }).passthrough();
+var xyz = external_exports.array(external_exports.number().finite()).length(3);
+var focusMarkSchema = external_exports.object({
+  distanceM: external_exports.number().positive(),
+  ids: external_exports.array(nonEmpty2).min(1),
+  fStop: external_exports.number().positive().optional().describe("Aperture at this mark. Otherwise use the shot aperture."),
+  props: external_exports.record(external_exports.union([xyz, external_exports.object({
+    position: xyz,
+    normal: xyz,
+    readers: external_exports.array(nonEmpty2).describe("Use camera and the IDs of any actors who must read this face."),
+    face: external_exports.enum(["front", "back"]).optional().describe("Physical side the normal points out of, even when only the edge is visible."),
+    edgeOn: external_exports.boolean().optional()
+  }).strict()])).optional()
+}).strict();
+var cameraMarkSchema = external_exports.object({
+  position: xyz,
+  target: xyz.optional(),
+  rotationQuaternion: external_exports.array(external_exports.number().finite()).length(4).optional(),
+  lensMm: external_exports.number().positive(),
+  at: external_exports.number().min(0).max(1).optional(),
+  guideFrame: external_exports.number().int().positive().optional(),
+  width: external_exports.number().positive().optional(),
+  height: external_exports.number().positive().optional(),
+  rollDeg: external_exports.number().optional()
+}).strict().refine((c) => !!c.target || !!c.rotationQuaternion, "Supply the lens target or its rotation quaternion");
+var verticalMark = external_exports.enum(["up", "level", "down"]);
+var personMarkSchema = external_exports.object({
+  position: xyz,
+  height: external_exports.number().positive(),
+  seat: nonEmpty2.optional(),
+  headRadiusM: external_exports.number().positive().optional(),
+  target: nonEmpty2.nullable().optional(),
+  vertical: verticalMark.optional(),
+  eyesClosed: external_exports.boolean().optional(),
+  exited: external_exports.boolean().optional()
+}).strict();
+var spatialContinuitySchema = external_exports.object({
+  version: external_exports.literal(1),
+  places: external_exports.record(external_exports.object({
+    actors: external_exports.record(personMarkSchema),
+    landmarks: external_exports.record(xyz).optional(),
+    landmarkRadiiM: external_exports.record(external_exports.number().positive()).optional(),
+    changes: external_exports.record(external_exports.array(personMarkSchema.partial().extend({
+      actor: nonEmpty2,
+      phase: external_exports.enum(["start", "middle", "end"]),
+      kind: external_exports.enum(["enter", "exit", "move", "look", "pose"]),
+      reason: nonEmpty2,
+      headOffsetM: xyz.optional().describe("Pose only. Absolute eye displacement from the upright mark in world metres. Keep feet and seat fixed."),
+      guideFrame: external_exports.number().int().positive().optional()
+    }))).optional(),
+    cameras: external_exports.record(external_exports.union([cameraMarkSchema, external_exports.array(cameraMarkSchema).min(3)])).optional(),
+    focusMarks: external_exports.record(external_exports.record(focusMarkSchema)).optional()
+  }).strict())
+}).strict();
 var globalsSchema = external_exports.record(external_exports.string().regex(/^[A-Z][A-Z0-9_]*$/, "a window.* global is UPPER_CASE"), external_exports.unknown()).superRefine((value, ctx) => {
+  const registry = value.SB_DOC?.spatialContinuity;
+  if (registry !== void 0) {
+    const result = spatialContinuitySchema.safeParse(registry);
+    if (!result.success) for (const issue of result.error.issues)
+      ctx.addIssue({ ...issue, path: ["SB_DOC", "spatialContinuity", ...issue.path] });
+  }
   if (value.PRODUCTION === void 0) return;
   const parsed = productionSchema.safeParse(value.PRODUCTION);
   if (!parsed.success) for (const issue of parsed.error.issues) ctx.addIssue({ ...issue, path: ["PRODUCTION", ...issue.path] });
@@ -60366,7 +60838,7 @@ var storyboardApplySchema = external_exports.object({
   draft: external_exports.boolean().default(false).describe("The story pass (storyboard \xA74a) \u2014 camera-continuity records (lineCrossing, coverage) are deferred, not violations"),
   set: external_exports.object({ structure: structureSchema.optional(), shots: external_exports.array(shotSchema).min(1) }).optional().describe("Replace the whole board \u2014 the structure and every shot. The way a new board is written"),
   structure: structureSchema.optional().describe("Replace window.STRUCTURE only"),
-  sequences: external_exports.array(sequenceSchema).optional().describe("Upsert sequences by id"),
+  sequences: external_exports.array(sequencePatch).optional().describe("Patch sequences by ID. Keep omitted roles and scenes."),
   scenes: external_exports.array(scenePatchSchema).optional().describe("Upsert scenes by no. Use {no, render:null} to clear a superseded medium on a supplied scene."),
   sceneExits: external_exports.array(external_exports.object({ no: external_exports.number().int().positive(), exitTransition: sceneExitSchema }).strict()).min(1).optional().describe("Replace only the outgoing edits on the named scenes."),
   shots: external_exports.array(external_exports.object({ no: external_exports.number().int().positive(), shot: shotSchema })).optional().describe("Upsert shots by 1-based position; no = length + 1 appends"),
@@ -60374,7 +60846,7 @@ var storyboardApplySchema = external_exports.object({
   imagePromptDrafts: external_exports.array(external_exports.union([
     external_exports.object({ id: shotIdSchema, role: imagePromptRole, prompt: nonEmpty2 }).strict(),
     external_exports.object({ id: shotIdSchema, guideFrame: external_exports.number().int().positive(), prompt: nonEmpty2 }).strict()
-  ])).min(1).optional().describe("Save planned image text by shot and frame role before generation. Supply the current expectedSha256."),
+  ])).min(1).optional().describe("Supply the current expectedSha256. For each draft, select the shot ID and either a frame role or a one-based guideFrame."),
   insertShots: external_exports.array(external_exports.object({
     after: external_exports.number().int().min(0).optional(),
     afterId: shotIdSchema.optional(),
@@ -60431,16 +60903,16 @@ function readBoard(target, source) {
 }
 var GLOBAL_ORDER = ["FORMAT", "VOICE", "THEME", "COMPREHENSION", "STORY", "PRODUCTION", "MOTION_POLICY", "MUSIC", "SFX", "STRUCTURE", "SCENES"];
 function serializeBoard(win, header = []) {
-  const keys2 = Object.keys(win).filter((k) => win[k] !== void 0);
-  keys2.sort((a, b) => {
+  const keys3 = Object.keys(win).filter((k) => win[k] !== void 0);
+  keys3.sort((a, b) => {
     const ia = GLOBAL_ORDER.indexOf(a), ib = GLOBAL_ORDER.indexOf(b);
     if (ia !== -1 || ib !== -1) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
     return a.localeCompare(b);
   });
   const lines = header.filter((h2) => !/^\/\/\s*approved:/.test(h2));
   if (lines.length) lines.push("");
-  for (const k of keys2) {
-    const value = k === "SCENES" && Array.isArray(win[k]) ? sceneRenderShots(win, true).map((shot) => shot.id === void 0 ? shot : { id: shot.id, ...shot }) : win[k];
+  for (const k of keys3) {
+    const value = k === "SCENES" && Array.isArray(win[k]) ? sceneRenderShots(win, true).map((shot2) => shot2.id === void 0 ? shot2 : { id: shot2.id, ...shot2 }) : win[k];
     lines.push(`window.${k} = ${JSON.stringify(value, null, 2)};`);
   }
   return lines.join("\n") + "\n";
@@ -60462,14 +60934,7 @@ var storySequenceSchema = external_exports.object({
   previousPrimaryHookType: primaryHookTypeSchema.nullable().optional(),
   expectedSha256: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
   language: external_exports.string().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/, 'a BCP-47 tag such as "en", "ja" or "zh-Hans"').optional().describe("The language the story and its lines are written in"),
-  sequences: external_exports.array(external_exports.object({
-    id: nonEmpty2.describe('Stable id, e.g. "q1"'),
-    title: nonEmpty2.describe("The heading the approval page draws"),
-    purpose: nonEmpty2.describe("The one purpose that binds its scenes"),
-    fromShot: sequenceSchema.shape.fromShot,
-    question: nonEmpty2.optional().describe("The question this stretch opens: a dramatic one, or on a claim-led episode whether the promised result is real"),
-    payoff: external_exports.number().int().positive().optional().describe("The scene number that answers the question or shows the proof")
-  }).strict()).min(1),
+  sequences: external_exports.array(sequencePatch.omit({ scenes: true })).min(1),
   opening: external_exports.object({
     promise: nonEmpty2.describe("What the opening commits to, in the viewer's words: the event, doubt or result the episode then pays"),
     firstFrame: nonEmpty2.describe("What the first picture shows at 0 s: the subject already in its changed state or mid-action"),
@@ -60527,6 +60992,8 @@ var storyCardSchema = external_exports.object({
   boundaryBefore: boundaryBeforeSchema.optional(),
   pictureBeat: nonEmpty2.nullable().optional().describe("Legacy single picture key. For version 2 use moments[].beatKey on the shot that covers the run."),
   guideFrames: guideFramesSchema.optional(),
+  motionReferencePaths: sceneVideoDirectionSchema.shape.motionReferencePaths.nullable().describe("Shot motion files relative to storyboard. For premium action use motion/<shot>-cuboid.mp4. Pass null to clear."),
+  actionGuides: actionGuidesSchema.nullable().optional().describe("Ordered production stills for one continuous gateway H3 shot (matching guideFrames[].id, momentIds[0], guide-N or path, starting with the opening). Pass null to restore the default picture selection."),
   openingSound: openingSoundSchema.optional(),
   id: shotIdSchema.optional().describe("Revise this shot; without it a new shot is added at the end of its scene"),
   scene: external_exports.number().int().positive().describe("The scene number \u2014 written first with story_scene"),
@@ -60542,6 +61009,9 @@ var storyShotSchema = external_exports.object({
   path: outlinePath,
   expectedSha256: reviewedBoardSchema,
   proposalId: reviewedBoardSchema,
+  actionSpec: actionSpecSchema.nullable().optional(),
+  preserveAction: external_exports.boolean().optional(),
+  actionRehearsal: external_exports.record(external_exports.unknown()).optional(),
   completeScene: external_exports.number().int().positive().optional(),
   shots: external_exports.array(storyCardSchema)
 }).strict().refine((input) => input.shots.length > 0 || input.completeScene !== void 0, "Supply shot stories or complete a scene picture plan");
@@ -60549,7 +61019,10 @@ var compositionPreviewSchema = external_exports.object({
   path: outlinePath,
   sceneNo: external_exports.number().int().positive(),
   expectedSha256: reviewedBoardSchema.unwrap(),
-  draft: external_exports.array(storyCardSchema).min(1).optional()
+  draft: external_exports.array(storyCardSchema).min(1).optional(),
+  actionSpec: actionSpecSchema.nullable().optional(),
+  preserveAction: external_exports.boolean().optional(),
+  actionRehearsal: external_exports.record(external_exports.unknown()).optional()
 }).strict();
 var musicSeconds = external_exports.number().finite().nonnegative();
 var cueRoles = external_exports.array(external_exports.enum(["underscore", "leitmotif", "ostinato", "stinger"])).nonempty();
@@ -60645,6 +61118,7 @@ var shotDialogueSchema = external_exports.object({
     id: shotIdSchema,
     lines: external_exports.array(external_exports.object({
       id: nonEmpty2.optional().describe("Stable line id to revise; omitted ids are assigned"),
+      scenarioLine: nonEmpty2.nullable().optional().describe("Scenario event key for this line in the picture beat. Omit to keep it when id, speaker and words match. Null removes it."),
       sentenceId: nonEmpty2.optional().describe("Shared original sentence ID for consecutive fragments"),
       spokenSeconds: external_exports.number().finite().positive().optional().describe("Measured or rehearsed delivery of these words, including internal pauses"),
       speaker: nonEmpty2.describe("The character who speaks \u2014 a narrator is a character too"),
@@ -60677,6 +61151,9 @@ var shotIconsSchema = external_exports.object({
     ...viewerIntent,
     arrangement: arrangementSchema.nullable().optional(),
     cutRole: cutRoleSchema.nullable().optional(),
+    space: external_exports.object({ line: nonEmpty2.nullable() }).strict().optional(),
+    lineNeutral: external_exports.literal(true).nullable().optional(),
+    lineCrossing: lineCrossingSchema.nullable().optional(),
     angle: tuple(V.ANGLES.filter((angle) => angle !== "over")).optional().describe("Camera angle. An over-the-shoulder viewpoint belongs in view.mode."),
     optics: external_exports.object({ lensMm: external_exports.number().positive().optional(), fStop: external_exports.number().positive().optional(), focusDistanceM: external_exports.number().positive().optional() }).strict().nullable().optional().describe("Measured or intended shot optics, only when specified"),
     soundPerspective: perspectiveSchema.nullable().optional(),
@@ -60695,7 +61172,7 @@ var shotIconsSchema = external_exports.object({
       scale: external_exports.number().min(0.9).max(1.1).optional(),
       speed: external_exports.enum(["very slow", "slow", "steady", "fast", "very fast"]).optional()
     }).strict().refine((v) => v.id === "camera.static" || !!v.reason, "a camera move carries its reason; only camera.static may go without one").nullable().optional().describe(`A camera technique with a movement; on a still_camera cut, the still effect (push, pan, focus-in, hold \u2026). On a shot-video board this is the shot's camera work and every generated shot states one: a move gives on (its cue), target, path and end, with speed slow, steady or fast; amplitude "micro" is a barely noticed move with on and target, and a micro dolly adds scale; {id:"camera.static", reason} holds the frame. null is refused there.`),
-    focus: choice.extend({ from: nonEmpty2.optional(), to: nonEmpty2.optional(), on: nonEmpty2.optional() }).strict().nullable().optional().describe("A camera technique with a focus field (camera.rack-focus) and the subjects it hands focus between. Set on for the action, line or sound that cues the shift. null removes it"),
+    focus: choice.extend({ fromId: nonEmpty2.optional(), toId: nonEmpty2.optional(), from: nonEmpty2.optional(), to: nonEmpty2.optional(), on: nonEmpty2.optional() }).strict().nullable().optional().describe("A camera technique with a focus field (camera.rack-focus) and the subjects it hands focus between. Set on for the action, line or sound that cues the shift. null removes it"),
     accents: external_exports.array(choice.extend({ on: nonEmpty2.optional() }).strict()).optional().describe("Beat accents laid over the move (camera.speed-ramp, camera.impact-shake), each with the moment it fires on in English; [] removes them"),
     depth: depthSchema.optional(),
     frames: external_exports.object({ mode: external_exports.enum(["first", "first_last", "reference"]), reason: nonEmpty2.optional(), endState: nonEmpty2.optional() }).strict().optional().describe("Frame plan: reference is MSR (subject images + start image)"),
@@ -60787,8 +61264,8 @@ function compileActing(text3, acting, voice) {
 }
 
 // src/tts-models.ts
-import { createRequire as createRequire28 } from "node:module";
-var shared2 = () => createRequire28(import.meta.url)("../../skills/_shared/tts-models.js");
+import { createRequire as createRequire30 } from "node:module";
+var shared2 = () => createRequire30(import.meta.url)("../../skills/_shared/tts-models.js");
 function resolveTtsModel(provider, model3) {
   return shared2().resolveTtsModel(provider, model3);
 }
@@ -61020,24 +61497,27 @@ function speechVideoPlan(input, capabilities, sceneNo) {
 function manageSpeech(args, options = {}) {
   args = speechManageSchema.parse(args);
   const { file: file2, win, header } = readBoard(args.path);
+  const bound = nodeModule7.createRequire(import.meta.url)("../../skills/_shared/flow-voice.js").boundBoard(file2);
+  if (bound && (args.action === "attach_audio" || args.action === "plan_audio"))
+    throw new Error("flow_native_audio_required: use the video soundtrack");
   const before = readFileSync15(file2, "utf8");
-  const revision = hash2(before);
+  const revision2 = hash2(before);
   const mutates = ["prepare", "update", "attach_audio", "attach_video", "retime"].includes(args.action);
-  if (mutates && args.expectedRevision !== revision) throw new Error("Read speech first and supply its current expectedRevision; the storyboard may have changed");
+  if (mutates && args.expectedRevision !== revision2) throw new Error("Read speech first and supply its current expectedRevision; the storyboard may have changed");
   function checkSpeakers(targets) {
-    for (const shot of targets ?? []) {
-      const issue = contract().shotSpeakerFinding(win, shot, win.SCENES.indexOf(shot));
+    for (const shot2 of targets ?? []) {
+      const issue = contract().shotSpeakerFinding(win, shot2, win.SCENES.indexOf(shot2));
       if (issue) throw new Error(issue.what);
     }
   }
   if (!["list", "update", "prepare"].includes(args.action))
-    checkSpeakers(win.SCENES?.filter((shot) => !args.shotId || shot.id === args.shotId));
+    checkSpeakers(win.SCENES?.filter((shot2) => !args.shotId || shot2.id === args.shotId));
   const doc = object3(win.SB_DOC);
   const rawCharacters = doc.characters;
   const voiceWarnings = [];
-  const characters = (Array.isArray(rawCharacters) ? rawCharacters : Object.entries(object3(rawCharacters)).map(([id3, c]) => ({ ...object3(c), id: id3 }))).map((c) => resolveCharacterVoice(object3(c), { episode: dirname7(dirname7(file2)), board: win, shot: {} }, voiceWarnings));
-  const character = (id3) => characters.find((c) => c.id === id3);
-  const audioCharacter = (id3) => characterSpeechContract().characterSpeech(character(id3), { boardDir: dirname7(file2), board: win });
+  const characters = (Array.isArray(rawCharacters) ? rawCharacters : Object.entries(object3(rawCharacters)).map(([id4, c]) => ({ ...object3(c), id: id4 }))).map((c) => bound ? object3(c) : resolveCharacterVoice(object3(c), { episode: dirname7(dirname7(file2)), board: win, shot: {} }, voiceWarnings));
+  const character = (id4) => characters.find((c) => c.id === id4);
+  const audioCharacter = (id4) => characterSpeechContract().characterSpeech(character(id4), { boardDir: dirname7(file2), board: win });
   const scenes = win.SCENES;
   const timedShot = (scene) => actingContract().withThoughtClock(scene, object3(win.STRUCTURE).scenes);
   let changed = false;
@@ -61243,7 +61723,7 @@ function manageSpeech(args, options = {}) {
       const receipts = speechContract().episodeVideoReceipts(scenes, dirname7(file2), videoPath);
       const recordedDriver = speechContract().assertVideoSpeechProvenance(videoPath, videoSha256, { ...plan, sourceShot: scene, boardDir: dirname7(file2), board: win }, receipts);
       const renderedScene = receipts.sceneRenders.get(videoPath);
-      const renderedShot = renderedScene && renderedScene.shots.length > 1 && renderedScene.shots.find((shot) => shot.shot_id === scene.id);
+      const renderedShot = renderedScene && renderedScene.shots.length > 1 && renderedScene.shots.find((shot2) => shot2.shot_id === scene.id);
       for (const card of scenes) {
         const video2 = object3(card.visual?.video), binding = object3(video2.speechBinding);
         if (!binding.videoSha256 && !speechContract().hasPostLipSync(binding)) continue;
@@ -61252,7 +61732,7 @@ function manageSpeech(args, options = {}) {
         const matches = binding.videoSha256 ? binding.videoSha256 === videoSha256 : original && (original === videoPath || existsSync8(original) && hash2(readFileSync15(original)) === videoSha256);
         if (!matches) continue;
         speechContract().assertNoPostLipSync(binding);
-        const other = renderedShot && renderedScene?.shots.find((shot) => shot.shot_id === card.id);
+        const other = renderedShot && renderedScene?.shots.find((shot2) => shot2.shot_id === card.id);
         const separateShot = other && renderedShot && (other.end_frame <= renderedShot.start_frame || renderedShot.end_frame <= other.start_frame);
         const separatePicture = separateShot && (binding.mode === "voiceover" || plan.mode === "voiceover");
         if (physical && binding.videoSha256 && (binding.provider && binding.provider !== plan.provider || binding.model && binding.model !== plan.model || binding.mode && binding.mode !== plan.mode && !separatePicture))
@@ -61401,14 +61881,14 @@ function manageSpeech(args, options = {}) {
           if (typeof end === "number" && !(end <= (boundSeconds ?? videoSeconds(videoPath)) + 1e-3))
             throw new Error("The replacement cannot cover edit.out; keep the current source or revise the authored trim before attaching it.");
         } else if (status === "signal") {
-          const next = scenes.slice(scenes.indexOf(scene) + 1).find((shot) => shot.type !== "broll" && shot.type !== "outro");
+          const next = scenes.slice(scenes.indexOf(scene) + 1).find((shot2) => shot2.type !== "broll" && shot2.type !== "outro");
           const exits = contract().sceneExitPlan(win).incoming;
-          const transition = (shot) => shot ? String(exits.get(scenes.indexOf(shot))?.transition ?? shot.transition ?? "cut") : "";
+          const transition = (shot2) => shot2 ? String(exits.get(scenes.indexOf(shot2))?.transition ?? shot2.transition ?? "cut") : "";
           if (!bindGeneratedSoundtrack(scene, transition(scene), transition(next), boundSeconds, videoSha256, plan.warnings, dirname7(file2)))
             plan.warnings.push("This edit does not use the clip as sync footage. Carry its sound into the separate assembly audio or add post effects and ambience.");
         } else if (status === "silent" || status === "missing") {
           const reason = status === "missing" ? "has no audio stream" : "has a silent audio stream";
-          if (sound.audioSource === "video" && (object3(scene.edit).out !== void 0 || Array.isArray(sound.effects) && sound.effects.some((effect) => ["native", "input"].includes(String(object3(effect).delivery)))))
+          if (sound.audioSource === "video" && (object3(scene.edit).out !== void 0 || Array.isArray(sound.effects) && sound.effects.some((effect2) => ["native", "input"].includes(String(object3(effect2).delivery)))))
             throw new Error(`The replacement ${reason}; keep the current source or revise the authored soundtrack and trim before attaching it.`);
           const silentSound = { ...sound };
           delete silentSound.audioSource;
@@ -61436,10 +61916,10 @@ function manageSpeech(args, options = {}) {
     }
     const work = resolve6(dirname7(file2), "../.work/speech-history");
     mkdirSync4(work, { recursive: true });
-    const backup = join8(work, revision + ".js");
+    const backup = join8(work, revision2 + ".js");
     if (!existsSync8(backup)) writeFileSync7(backup, before);
     const nextSource = serializeBoard(win, header);
-    if (hash2(readFileSync15(file2)) !== revision) throw new Error("Storyboard changed during speech edit");
+    if (hash2(readFileSync15(file2)) !== revision2) throw new Error("Storyboard changed during speech edit");
     const tmp = file2 + "." + randomUUID7() + ".tmp";
     writeFileSync7(tmp, nextSource);
     renameSync4(tmp, file2);
@@ -61447,7 +61927,7 @@ function manageSpeech(args, options = {}) {
   }
   const audioPlans = args.action === "plan_audio" ? selected.map(({ scene, line }) => {
     const result = speechAudioPlan(line, character(line.speaker), { boardDir: dirname7(file2), board: win });
-    const speechContext = { path: file2, lineId: line.id, expectedRevision: revision };
+    const speechContext = { path: file2, lineId: line.id, expectedRevision: revision2 };
     const generation = { ...result.generation, ...["tts_astra_genai", "tts_local_voxcpm2"].includes(result.generator) ? {
       speechContext
     } : {} };
@@ -61514,9 +61994,9 @@ function prepareVideoSound(tool, input, sound = {}) {
   else if (input.prompt !== void 0) external_exports.string().min(1).parse(input.prompt);
   const promptCorpus = hasMultiPrompt ? input.multiPrompt.map((s2) => String(s2?.prompt ?? "")).join("\n") : String(input.prompt ?? "");
   const effects = external_exports.array(effectSchema).parse(sound.effects ?? []);
-  for (const effect of effects) if (effect.audience && effect.description && promptCorpus.toLowerCase().includes(effect.description.toLowerCase()))
+  for (const effect2 of effects) if (effect2.audience && effect2.description && promptCorpus.toLowerCase().includes(effect2.description.toLowerCase()))
     throw new Error("audience_delivery_conflict: remove the post cue description from the video prompt");
-  const ids = effects.flatMap((effect) => effect.id ? [effect.id] : []);
+  const ids = effects.flatMap((effect2) => effect2.id ? [effect2.id] : []);
   if (new Set(ids).size !== ids.length) throw new Error("Effect ids must be unique within the shot");
   if (sound.audioSource !== void 0 && !["video", "speech"].includes(String(sound.audioSource)))
     throw new Error("sound.audioSource must be video or speech");
@@ -61531,12 +62011,12 @@ function prepareVideoSound(tool, input, sound = {}) {
   }
   const warnings = [];
   const canGenerateEffects = nativeAudio && input.generateAudio !== false && sound.audioSource !== "speech";
-  const resolved = effects.flatMap((effect) => {
-    if (effect.audience && (effect.delivery === "input" || effect.delivery === "native"))
-      throw new Error("audience_delivery_conflict: " + effect.id + " belongs in post");
-    const delivery2 = effect.audience ? "post" : effect.delivery === "input" ? "input" : "native";
-    if (!effect.audience && effect.delivery !== "native" && effect.delivery !== "input" && (!canGenerateEffects || !effect.description || !effect.trigger)) {
-      warnings.push(`Scene effect ${effect.id ?? effect.sfx ?? "(unnamed)"} omitted from post. Describe its action for a video model with native audio.`);
+  const resolved = effects.flatMap((effect2) => {
+    if (effect2.audience && (effect2.delivery === "input" || effect2.delivery === "native"))
+      throw new Error("audience_delivery_conflict: " + effect2.id + " belongs in post");
+    const delivery2 = effect2.audience ? "post" : effect2.delivery === "input" ? "input" : "native";
+    if (!effect2.audience && effect2.delivery !== "native" && effect2.delivery !== "input" && (!canGenerateEffects || !effect2.description || !effect2.trigger)) {
+      warnings.push(`Scene effect ${effect2.id ?? effect2.sfx ?? "(unnamed)"} omitted from post. Describe its action for a video model with native audio.`);
       return [];
     }
     if (delivery2 === "native" && (!nativeAudio || input.generateAudio === false))
@@ -61545,12 +62025,12 @@ function prepareVideoSound(tool, input, sound = {}) {
       throw new Error("Input SFX require ASTRA audio2video; reference audio is not a preserved soundtrack");
     if (delivery2 !== "post" && sound.audioSource === "speech")
       throw new Error("Native/input SFX require audioSource=video; replacing it with speech discards the effects");
-    if (delivery2 !== "post" && (!effect.description || !effect.trigger))
+    if (delivery2 !== "post" && (!effect2.description || !effect2.trigger))
       throw new Error("Native/input effects need description and trigger");
-    return [{ ...effect, delivery: delivery2 }];
+    return [{ ...effect2, delivery: delivery2 }];
   });
-  const native = resolved.filter((effect) => effect.delivery === "native");
-  const conditioned = resolved.filter((effect) => effect.delivery === "input");
+  const native = resolved.filter((effect2) => effect2.delivery === "native");
+  const conditioned = resolved.filter((effect2) => effect2.delivery === "input");
   if (sound.audioSource === "video" && (input.generateAudio === false || !nativeAudio && !fixedInput))
     throw new Error("audioSource=video conflicts with a silent output; select speech/post or enable supported audio");
   if (native.length && /Audio:\s*silent\b/i.test(promptCorpus))
@@ -61573,17 +62053,17 @@ ${clause}`;
     if (!existing.includes(clause)) args.prompt = existing ? `${existing}
 ${clause}` : clause;
   };
-  const clauses = native.map((effect) => `${effect.trigger}: ${effect.description}.`);
+  const clauses = native.map((effect2) => `${effect2.trigger}: ${effect2.description}.`);
   const nativePrompt = `Audio: ${clauses.join(" ")} Only diegetic scene sounds.`;
   if (clauses.length && !promptCorpus.includes(nativePrompt)) appendClause(nativePrompt);
-  const inputPrompt = `The supplied non-speech sounds come from these actions, not mouths: ${conditioned.map((effect) => `${effect.trigger}: ${effect.description}`).join("; ")}.`;
+  const inputPrompt = `The supplied non-speech sounds come from these actions, not mouths: ${conditioned.map((effect2) => `${effect2.trigger}: ${effect2.description}`).join("; ")}.`;
   if (conditioned.length && !promptCorpus.includes(inputPrompt)) appendClause(inputPrompt);
   const parsed = schema.parse(args);
   const unknown = Object.keys(args).filter((key) => !(key in parsed));
   if (unknown.length) throw new Error("Unsupported adapter arguments: " + unknown.join(", "));
   const audioSource = native.length || conditioned.length ? "video" : sound.audioSource;
   if (conditioned.length) warnings.push("Input effects must already be mixed into audioPath. This planner does not synthesize or mix them; inspect their action and mouth alignment.");
-  if (resolved.some((effect) => effect.delivery === "post" && (!effect.sfx || effect.atSeconds === void 0)))
+  if (resolved.some((effect2) => effect2.delivery === "post" && (!effect2.sfx || effect2.atSeconds === void 0)))
     warnings.push("Audience effects need an asset and an observed shot-relative atSeconds before assembly.");
   if (native.length) warnings.push("Native audio is a mixed soundtrack. Do not overlay a second dialogue track; inspect missing or unwanted effects before acceptance.");
   return {

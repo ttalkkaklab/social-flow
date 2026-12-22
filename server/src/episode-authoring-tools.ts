@@ -1,3 +1,4 @@
+import { actionResolveSchema, resolveAction, actionResidual, verifyActionBoard } from './action-spec.js';
 import { spawnSync } from 'node:child_process';
 import type {Board, Scene} from './storyboard.js';
 import { createHash, randomUUID } from 'node:crypto';
@@ -17,6 +18,7 @@ import { replaceBoardFile } from './routing-files.js';
 import { previewShotComposition, compositionPreviewSchema, bindScenePrompt, boardCameraDirections, episodeCameraWording, patchImageDrafts, PLUGIN_ROOT, promptHolder, readBoard, REFERENCES_DIR, serializeBoard, storyboardApplySchema } from './storyboard.js';
 import { bindShotDraft, checkActionDraft, actionDraftIssue, requireRevisedDirection, staleShotPrompt } from './shot-composition.js';
 import {memoryRead,memoryPreview,memoryAccept,readMemory,previewMemory,stageMemory,acceptMemory} from './character-memory.js';
+import { rehearsalSchema, rehearse } from './action-rehearsal.js';
 
 const load = nodeModule.createRequire(import.meta.url);
 const hash = (bytes: Buffer | string) => createHash('sha256').update(bytes).digest('hex');
@@ -93,10 +95,12 @@ function readStory({episode}: z.infer<typeof episodeSchema>) {
   const synopsis = readDocument(join(dir,'synopsis.md'));
   const plans = load(join(PLUGIN_ROOT,'skills/_shared/episode-authoring/synopsis-plan.js'));
   const {pacing,knowledge,archived} = episodePerformance(dir);
+  const cuts = load(join(REFERENCES_DIR,'cut-review.js'));
+  const units = cuts.scriptUnits(detail.content);
   const preview = synopsis.content && plans.savedSynopsis(synopsis.content,{archived});
   const stageFile = readDocument(join(dir,'story-stages.json'));
   const {episodeCoverage} = load(join(PLUGIN_ROOT,'skills/_shared/episode-authoring/story-promises.js'));
-  return {...(knowledge && {knowledge}), ...(pacing && {pacing}), ...(synopsis.content || detail.content ? {promiseCoverage:episodeCoverage(dir,{synopsis:synopsis.content,scenario:detail.content})} : {}),
+  return {...(units && {cutReview:{events:units.map((u:{id:string})=>u.id), findings:cuts.inspectCuts(units)}}), ...(knowledge && {knowledge}), ...(pacing && {pacing}), ...(synopsis.content || detail.content ? {promiseCoverage:episodeCoverage(dir,{synopsis:synopsis.content,scenario:detail.content})} : {}),
     ...plans.readStoryStages(stageFile.content), storyStagesSha256:stageFile.sha256,
     synopsis, ...(preview ? (preview.presentation ? {synopsisPresentation:preview.presentation} : {synopsisFindings:preview.findings}) : {}), detail, ...(detail.content?.includes('{{dialogue:') ? {renderedDetail:prose} : {}), ...(findings.length ? {dialogueFindings:findings} : {}),
     boardSha256:board === null ? null : hash(board)};
@@ -166,6 +170,7 @@ function readPrompts({episode}: z.infer<typeof episodeSchema>) {
       const issue=cards[0] && actionDraftIssue(cards[0],scene,prompt ?? '');
       const actionCues=cards[0]?.moments?.filter(m=>m.actionCue).map(m=>({id:m.id,visible:m.visible,...m.actionCue}));
       return {sceneNo:plan.sceneNo, part:plan.part,
+        ...(actionResidual(scene,plan.part)?{structuredPrompt:actionResidual(scene,plan.part),actionSpec:scene.actionSpec}:{}),
         ...(issue ? {actionDraftIssue:issue} : {}),
         ...(actionCues?.length ? {actionCues} : {}),
         ...(staleShotPrompt(win,plan.sceneNo,plan.part) ? {refreshRequired:true} : {}),
@@ -210,16 +215,19 @@ function writePrompts(input: z.infer<typeof promptWrite>) {
       sceneNo + ' (' + cameraParts.filter(row => row.sceneNo === sceneNo).map(row => row.part).join(', ') + ').');
     if (!holder || !plan || !shotOwned && part && !scene.parts?.length) throw new Error('Unknown scene part ' + key);
     if (holder === scene && !scene.videoDirection) throw new Error('Set the scene video direction with storyboard_scene before its prompt');
+    const residual=actionResidual(scene,part);
+    if(residual&&prompt!==residual)throw Error('action_projection_drift: copy structuredPrompt from prompt_read');
     if (shotOwned) checkActionDraft(cards[0],scene,prompt);
     const draft = bindScenePrompt(scene,cards,plan,prompt);
     if (shotOwned && staleShotPrompt(win,sceneNo,part)) {
-      if (draft === holder.videoDirection?.prompt)
+      if (!residual && draft === holder.videoDirection?.prompt)
         throw new Error('shot_prompt_stale: revise the draft to reflect the new direction for ' + part);
-      if (!cards[0].moments?.some(m=>m.actionCue)) requireRevisedDirection(cards[0],draft);
+      if (!residual && !cards[0].moments?.some(m=>m.actionCue)) requireRevisedDirection(cards[0],draft);
     }
     holder.videoDirection = {...holder.videoDirection, prompt:draft};
     if (shotOwned) bindShotDraft(win,cards[0]);
   }
+  verifyActionBoard(win);
   const reviewedScenes = (input.videoPrompts ?? []).map(p=>p.sceneNo);
   for (const draft of input.imagePromptDrafts ?? []) {
     const shot = win.SCENES?.find(card=>card.id === draft.id);
@@ -241,7 +249,7 @@ function writePrompts(input: z.infer<typeof promptWrite>) {
 }
 
 function authoringTool<T extends z.ZodTypeAny>(name: string, title: string, description: string, schema: T, run: (input:z.output<T>) => unknown) {
-  const readOnly = name==='character_memory_preview' || name.endsWith('_read') || name === 'shot_composition_preview';
+  const readOnly = name==='action_resolve' || name==='action_rehearse' || name==='character_memory_preview' || name.endsWith('_read') || name === 'shot_composition_preview';
   const tool: Tool = {name, title, description,
     annotations:{readOnlyHint:readOnly, openWorldHint:false, ...(readOnly ? {} : {destructiveHint:false, idempotentHint:true})},
     inputSchema:zodToJsonSchema(schema, {$refStrategy:'none'}) as Tool['inputSchema']};
@@ -249,14 +257,19 @@ function authoringTool<T extends z.ZodTypeAny>(name: string, title: string, desc
 }
 
 export const episodeAuthoringTools = [
+  authoringTool('action_resolve','Resolve action attributes','Read-only v2. Start with path, sceneNo and expectedSha256. Supply a draft with source, named entities and motions. Resolve the earliest missing slots, inspect the clauses and pass draft as actionSpec and shots as draft to shot_composition_preview. Route advice never selects a provider.',actionResolveSchema,input=>{
+    const {win,sha256}=readBoard(input.path);
+    return resolveAction(win,sha256,input);
+  }),
+  authoringTool('action_rehearse','Rehearse physical action','Read-only. Specify the exact video tool and model, or google_flow_frames or google_flow_ingredients. Compare ordered beats across cuts, declared duration and prop tracks. Copy current visible as motion. Review suggested additions, then preview and save existing v2 shots with preserveAction. No approval, model selection or generation.',rehearsalSchema,rehearse),
   authoringTool('character_memory_read','Read series memory','Read the approved head for an episode and series. Supply holder and roleOnly for actor-safe memories before an exclusive causal tick. Omit holder for world facts. Use edition for historical replay.',memoryRead,readMemory),
   authoringTool('character_memory_preview','Preview memory changes','Replay ordered episode entries without saving. Pin expectedHead, null initially. Use replaceFrom with the full corrected suffix. Review claims and reasons before acceptance.',memoryPreview,previewMemory),
   authoringTool('character_memory_stage','Stage draft history','Save an unpublished prefix for a dependent draft or historical correction. Copy the returned memory pin into the next scenario. Never advances the approved head.',memoryPreview,stageMemory),
   authoringTool('character_memory_accept','Accept reviewed series history','Only after explicit editorial approval. Repeat the preview input with expectedDigest and independent review. Publishes the complete edition atomically.',memoryAccept,acceptMemory),
-  authoringTool('shot_composition_preview','Preview continuous shots','Save viewer feel and evidence info first with storyboard_shot. Preview the ordered draft with those saved IDs. Choose size and why from feel and info alongside cameraWork. Check the opening cue and landing in groups. Group visible moments by camera run up to 14 seconds. Send a ready proposalId and the same draft to storyboard_shot.',compositionPreviewSchema,previewShotComposition),
-  authoringTool('story_read', 'Read episode story', 'Read the five storyStages, episode synopsis, detailed story and their revision hashes. Inspect knowledge for the evidence behind each character’s decisions. Read promiseCoverage for the question, performed evidence and open series questions. Show synopsisPresentation for a reviewed synopsis. Use synopsisFindings to repair a draft.', episodeSchema, readStory),
+  authoringTool('shot_composition_preview','Preview continuous shots','Save viewer feel and evidence info first with storyboard_shot. Preview the ordered draft with those saved IDs. Choose size, why, angle, cameraWork and depth together from feel and info, and inspect directingGuides and cross-scene/cycle findings before saving. Group visible moments by camera run up to 14 seconds. Send a ready proposalId and the same draft to storyboard_shot.',compositionPreviewSchema,previewShotComposition),
+  authoringTool('story_read', 'Read episode story', 'Check cutReview for the ordered fiction events and possible repetitions. Read the five storyStages, episode synopsis, detailed story and their revision hashes. Inspect knowledge for the evidence behind each character’s decisions. Read promiseCoverage for the question, performed evidence and open series questions. Show synopsisPresentation for a reviewed synopsis. Use synopsisFindings to repair a draft.', episodeSchema, readStory),
   authoringTool('story_write', 'Write episode story', 'Before writing prose, save storyStages alone with expectedStoryStagesSha256 (null for a new plan). Then save the synopsis or detail against the returned stage file hash. For fiction mark character access and uncertainty on performed events. Inspect story_read.knowledge. For fast fiction include scenario-json.pacing. Resolve story_read.pacing findings with the writer before handoff. Use detail.lineEdit with 1-based beat and event positions, the current hashes and the replacement text.', storyWrite, writeStory),
-  authoringTool('scene_camera_review', 'Review scene camera direction', 'Prepare one scene for independent camera review or record the decision against its revision. Give separate observations and alternatives for different viewer intentions. Cover all parts before authoring prompts. Use observe to save measured playback intervals without rewriting the board.', cameraReview, reviewCamera),
+  authoringTool('scene_camera_review', 'Review scene camera direction', 'Prepare one scene for independent camera review or record the decision against its revision. Inspect crossSceneContext and unresolvedConflicts across scene boundaries and cycles. Give separate observations and alternatives for different viewer intentions. V2 photographic shots need viewer intent, size, angle, camera work and valid depth. Fix missing evidence and requiresRead conflicts before ready. For a deliberate exception give a separate visual justification per shot, code and momentId in conflictResolutions. Cover all parts before authoring prompts. Use observe to save measured playback intervals without rewriting the board.', cameraReview, reviewCamera),
   authoringTool('prompt_read', 'Read episode prompts', 'Read image drafts, video prompts and revisions. For videoPromptScope=shot (STORY.shotVideoVersion 1 or 2), videoPrompts lists one row per generated shot with its shot ID in part. Only scene_or_part boards share a prompt across a scene or part. Match sceneNo and part to videoCameraPlans for holds, cues, paths and landings. sceneCameraRanges gives inclusive storyboard shot numbers. cameraPromptIssue identifies missing or conflicting directions.', episodeSchema, readPrompts),
   authoringTool('prompt_write', 'Write episode prompts', 'Save image and video drafts against the reviewed board and refresh its existing review page. Copy sceneNo and part from prompt_read.videoPrompts. For videoPromptScope=shot every video prompt requires a shot ID in part (scene_shot_required). Save its opening image under shot_reference and later images by guideFrame. The Prompt tab shows generation text and history. A reviewWarning means the save succeeded and the display needs a refresh.', promptWrite, writePrompts),
   authoringTool('glossary_read', 'Read the filmmaking glossary', 'Look up setup, payoff, cliffhanger, visual styles, filming techniques and their usage guides.', z.object({}).strict(),
@@ -264,7 +277,7 @@ export const episodeAuthoringTools = [
 ];
 
 export const storyboardAliases = [
-  {name:'storyboard_sequence', source:'story_sequence', description:'Create or revise the episode sequences and their story purposes. For a new generated board, next call storyboard_scene with shotVideoVersion: 2 and scenes: [] before adding shots. Keep the saved version on existing episodes.'},
+  {name:'storyboard_sequence', source:'story_sequence', description:'Write one sequence per change. Include actor, question, stakes, answerEvent, mustUnderstand and six steps by performance key. Patch by ID with expectedSha256. Read sequences and sequenceReview. For a new generated board, next call storyboard_scene with shotVideoVersion: 2 and scenes: [] before adding shots. Keep the saved version on existing episodes.'},
   {name:'storyboard_scene', source:'story_scene', description:'After storyboard_sequence on a new generated board, call with shotVideoVersion: 2 and scenes: [] before adding shots. Then direct the scenes and their outgoing edits. Put cameraWork on each shot. For staged action set videoDirection.stagedAction and plan each exchange as start, change and reaction pictureBeats with action {exchange, phase}. Only on boards without shotVideoVersion, give each picture beat a camera state in directionDefaults: a full move in cameraMoves with technique, cue, target, physical path and end; a micro move (amplitude "micro", scale on a dolly) for a wordless realization or decision; a reasoned hold in cameraHolds; cameraRest locked or unset for the rest. Pass sceneCameraVersion: 2 to raise a version 1 board. Set scenes[].render with mode, purpose and a visible reason. Read sceneRenderFindings. Read the last action into the next opening picture and sound. Set exitTransition on the scene, entryTransition on an incoming part, and transitionCue on an incoming shot within a take. A reaction can cut directly. For a J-cut place the incoming line or storyboard_shot openingSound inside the lead and leave a moving outgoing reaction. Use a dissolve for a visual link, a black or white dip for a motivated break, or a directional effect with a clear landing. Give every effect except cut or end a reason. The final scene takes cut, end or a dip. Inspect storyboard_read level=direction for sceneExits and sceneExitFindings before handoff.'},
   {name:'storyboard_shot', source:'story_shot', description:'First save each generated shot with scene, summary, place, feel and info alone. Then use its saved id and the same intent to choose opening size, why and cameraWork. On a v2 board group ordered moments on one continuous shot, including action references and dialogue up to 14 seconds. State boundaryBefore for real cuts. completeScene checks coverage. Legacy boards keep one opening per beat. Write guideFrames with cameraAnchor start, optional via, and end for its scene move. A guide card adds no cut, duration or repeated speech. Plan one opening image per shot. Write continuous action, reaction and outcome as video direction. Give a new camera setup its own shot and opening. For a native sound leading a J-cut, give openingSound its audible event and onset in seconds.'},
 ];

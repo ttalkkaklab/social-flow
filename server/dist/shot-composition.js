@@ -1,5 +1,7 @@
+import { actionSlice } from './action-spec.js';
+import { cropScale, isComposition } from './shot-size.js';
 import { intentKey, intentMessage } from './viewer-intent.js';
-import { buildSequenceDirectingContext } from './directing-context.js';
+import { buildBoardDirectingContext, sceneShotKeys } from './directing-context.js';
 import { resolveSequenceDirecting } from './directing-resolver.js';
 import { createHash } from 'node:crypto';
 import { closeSync, openSync, readFileSync, readSync, realpathSync, statSync } from 'node:fs';
@@ -15,6 +17,9 @@ const reference = nodeModule.createRequire(import.meta.url);
 export const shotComposition = () => reference('../../skills/storyboard/references/shot-moments.js');
 const id = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/);
 export const momentIdsSchema = z.array(id).length(1);
+const frameSize = z.enum(['els', 'ls', 'ws', 'fs', 'mfs', 'ms', 'mcu', 'cu', 'choker', 'ecu']);
+const frameWords = { els: 'extreme long shot', ls: 'long shot', ws: 'wide shot', fs: 'full shot', mfs: 'medium full shot',
+    ms: 'medium shot', mcu: 'medium close-up', cu: 'close-up', choker: 'tight close-up', ecu: 'extreme close-up' };
 const pictureWords = z.string().trim().min(1).refine(words => !nonEnglishOutsideQuotes(words), 'Use English picture direction.');
 export const landingSchema = z.object({
     subject: pictureWords.describe('The person, detail or space the audience sees at the end.'),
@@ -25,6 +30,7 @@ export const observedReadsSchema = z.object({
     mediaSha256: z.string().regex(/^[a-f0-9]{64}$/),
     windows: z.array(z.object({
         momentId: id, start: z.number().finite().nonnegative(), end: z.number().finite().positive(),
+        observedSize: frameSize.optional().describe('Actual crop in the selected clip during this interval. Report drift from the planned camera size.'),
     }).strict().refine(w => w.end > w.start, 'Use a positive interval on the untrimmed source.')).min(1),
 }).strict().describe('Observed readable intervals in seconds on the selected single-shot file, bound to its SHA-256. Recheck after replacing the take.');
 export function selectedSourceMatches(directory, card, expected) {
@@ -86,10 +92,22 @@ export function observedReadIssues(directory, card, read, planned) {
         if (issue.where === where && issue.code === 'moment_read_trim' && windows.some(w => w.momentId === issue.momentId))
             issue.level = 'warn';
     }
-    return playbackNotes().lost(card, windows).map(({ momentId, start, end }) => ({
-        level: 'bad', code: 'observed_read_trim', where, momentId,
-        what: 'observed_read_trim: ' + where + ' needs ' + momentId + ' from ' + start + 's to ' + end + 's in the selected clip. Check the cut and the next shot.'
-    }));
+    const drift = [];
+    for (const { momentId, observedSize } of windows) {
+        if (!observedSize)
+            continue;
+        const moment = card.moments?.find(m => m.id === momentId);
+        const guide = card.visual?.guideFrames?.find(g => isComposition(card, g) && g.momentIds?.includes(momentId));
+        const expected = moment?.cameraSize ?? guide?.framing?.size ??
+            (moment === card.moments?.[0] ? card.shot?.size : moment === card.moments?.at(-1) ? cropScale(card.shot?.landing?.crop) : undefined);
+        if (expected && expected !== observedSize && !(['ls', 'ws'].includes(expected) && ['ls', 'ws'].includes(observedSize)))
+            drift.push({ level: 'warn', code: 'observed_size_drift', where, momentId,
+                what: `observed_size_drift: ${where}/${momentId} was planned as ${expected} and plays as ${observedSize}. Check the cue and both edited joins before keeping the take.` });
+    }
+    return [...drift, ...playbackNotes().lost(card, windows).map(({ momentId, start, end }) => ({
+            level: 'bad', code: 'observed_read_trim', where, momentId,
+            what: 'observed_read_trim: ' + where + ' needs ' + momentId + ' from ' + start + 's to ' + end + 's in the selected clip. Check the cut and the next shot.'
+        }))];
 }
 export const momentSchema = z.object({
     id, beatKey: z.string().trim().min(1),
@@ -100,6 +118,7 @@ export const momentSchema = z.object({
     }).strict().optional().describe('For directed action, keep the cause in visible and its response and lasting result here. Omit per-action timestamps; reflect speed in the shot duration.'),
     visible: z.string().trim().min(1).describe('The visible action or physical rebound chain at this beat in English, in the same continuous view (for physical action, write concrete limb, footwork, weapon-rebound and follow-through mechanics connecting straight into the next beat rather than a static frozen pose).'),
     pictureNeed: z.enum(['opening', 'required', 'optional', 'none']),
+    cameraSize: frameSize.optional().describe('Planned crop at this moment in the continuous take, especially during travel when a picture only supplies a pose. Must agree with any composition guide, opening or landing.'),
     caption: z.string().trim().min(1).optional().describe('Short local-language description below this reference, in performance order.'),
     requiresRead: z.boolean().optional().describe('Mark a decisive number, reveal or reaction whose readable interval must survive editing. Supply readWindow with it.'),
     readWindow: z.object({
@@ -135,6 +154,8 @@ function momentLayouts(card) {
 }
 function performanceText(moment, layout) {
     const parts = [moment.visible];
+    if (moment.cameraSize)
+        parts.push('Keep the continuous view in ' + frameWords[moment.cameraSize] + ' framing at this instant.');
     if (layout)
         parts.push(layout);
     for (const cue of [moment.actionCue?.response, moment.actionCue?.consequence])
@@ -188,16 +209,21 @@ export function actionDraftIssue(card, scene, draft) {
     }
 }
 /** A performance cue survives even when it uses no picture and the author supplies a separate action. */
-export function orderedStates(card, labelFor, localPoses = false, tempoHints = false) {
+export function orderedStates(card, labelFor, localPoses = false, tempoHints = false, beforeMoment) {
     const layouts = momentLayouts(card);
     return guideHeading + (card.moments ?? []).map((moment, i) => {
         const label = labelFor?.(moment.id);
-        if (labelFor && !label && (moment.pictureNeed === 'opening' || moment.pictureNeed === 'required' && !localPoses))
+        const mustBind = typeof localPoses !== 'boolean'
+            ? moment.pictureNeed === 'opening' || localPoses.has(moment.id)
+            : moment.pictureNeed === 'opening' || moment.pictureNeed === 'required' && !localPoses;
+        if (labelFor && !label && mustBind)
             throw new Error('moment_image_unbound: ' + card.id + '/' + moment.id);
         const role = label && moment.referenceUse === 'pose' ? ' (pose only, keep the opening camera and setting)' : '';
         const layout = layouts.get(moment.id);
-        return (tempoHints ? onset(moment) : '') + (i ? 'Then ' : 'Open on ') + (label ? label + role + ' ' : '') + performanceText(moment, layout);
-    }).join(' ');
+        const speech = beforeMoment?.get(moment.id);
+        const lead = speech ? '\n' + speech + '\n' : i ? ' ' : '';
+        return lead + (tempoHints ? onset(moment) : '') + (i ? 'Then ' : 'Open on ') + (label ? label + role + ' ' : '') + performanceText(moment, layout);
+    }).join('');
 }
 // Treat a whole quote as one token. A spoken line cannot perform an action,
 // but a direction such as 'The sign reads "Open".' still needs its exact text.
@@ -346,17 +372,21 @@ export function shotAssignment(board, sceneNo, id) {
     const lines = reference('../../skills/storyboard/references/scene-direction.js').orderedSpeech(card);
     const { digest } = reference('../../skills/_shared/episode-authoring/revision.js');
     const layouts = guideLayouts(card);
+    const actionGuides = 'actionGuides' in direction ? direction.actionGuides : undefined;
+    const selected = actionGuides ? shotComposition().resolveActionGuides(card, actionGuides)?.indexSet : undefined;
     return digest({
         ...(layouts.some(Boolean) ? { layouts } : {}),
+        ...(actionSlice(scene, id) ? { actionBasis: actionSlice(scene, id, board) } : {}),
         shot: card.shot, performance: card.performance, sound: card.sound, direction,
         defaults: scene.directionDefaults, exit: scene.exitTransition, music: scene.music,
         camera: card.visual?.camera, characters: card.visual?.character ?? card.visual?.characters,
         bystanders: card.visual?.bystanders, speakers: scene.speakers, moments: card.moments,
         beats: scene.pictureBeats?.filter(beat => card.moments.some(m => m.beatKey === beat.key)),
-        pictures: card.visual?.guideFrames?.filter(g => g.required || g.cameraAnchor)
+        pictures: card.visual?.guideFrames?.filter((g, i) => g.required || g.cameraAnchor || selected?.has(i))
             .map(({ prompt: _words, path: _file, basis: _basis, sha256: _digest, ...role }) => role),
         speech: lines.filter(line => line.tts?.trim()).map(line => [line.sentenceId ?? line.id, line.speaker, line.tts, line.delivery, line.voiceoverKind, line.acting,
-            ...(line.spokenSeconds == null ? [] : [line.spokenSeconds])])
+            ...(line.spokenSeconds == null ? [] : [line.spokenSeconds]),
+            ...(line.scenarioLine == null ? [] : [{ scenarioLine: line.scenarioLine }])])
     });
 }
 /** Keep a stale draft readable. A new approval must never revive it. */
@@ -490,7 +520,9 @@ export function compositionPreview(board, boardSha256, sceneNo, draft, timings, 
         issues.push({ level: 'warn', where: 'scene ' + sceneNo, code: 'observed_read_stale',
             what: 'observed_read_stale: cannot read the scene playback notes. Recover the file before recording new observations.' });
     const notes = receipt?.shots ?? {};
-    const directingReport = current ? resolveSequenceDirecting(buildSequenceDirectingContext(board, scene, cards)) : undefined;
+    const ctx = current ? buildBoardDirectingContext(board, { storyboardDir: directory, draftScene: { sceneNo, cards } }) : undefined;
+    const keys = ctx && sceneShotKeys(ctx, cards);
+    const directingReport = ctx && resolveSequenceDirecting(ctx);
     if (current)
         for (const [index, card] of cards.entries()) {
             if (draft && board.STORY?.authoring === 'story-first' && !contract.castOf(card) &&
@@ -505,7 +537,7 @@ export function compositionPreview(board, boardSha256, sceneNo, draft, timings, 
                 if (!key || !prior || prior.shot?.intentKey !== key || intentKey(prior, scene) !== key)
                     issues.push({ level: 'bad', code: 'viewer_intent_required', where: card.id ?? 'new shot', what: intentMessage });
             }
-            const shotId = card.id ?? 'shot-' + (index + 1);
+            const shotId = keys?.byCard.get(card)?.shotId ?? '';
             for (const finding of directingReport?.shots[shotId]?.findings ?? []) {
                 issues.push({ level: finding.level, code: finding.code, where: card.id ?? 'new shot ' + (index + 1), momentId: finding.momentId, what: finding.message });
             }
@@ -517,14 +549,26 @@ export function compositionPreview(board, boardSha256, sceneNo, draft, timings, 
             if (speaker)
                 issues.push(speaker);
         }
-    if (current) {
+    if (current && keys) {
+        const sceneShotIds = keys.labels;
+        const seenSeqWhat = new Set();
         for (const finding of directingReport?.sequenceFindings ?? []) {
-            issues.push({ level: finding.level, code: finding.code, where: finding.shotId ?? 'scene ' + sceneNo, what: finding.message });
+            const touchesScene = (finding.shotId && sceneShotIds.has(finding.shotId)) ||
+                Boolean(finding.relatedShotIds?.some(id => sceneShotIds.has(id)));
+            if (!touchesScene)
+                continue;
+            const where = (finding.shotId && sceneShotIds.get(finding.shotId)) || 'scene ' + sceneNo;
+            const dedupeKey = `${finding.code}:${where}:${finding.message}`;
+            if (seenSeqWhat.has(dedupeKey))
+                continue;
+            seenSeqWhat.add(dedupeKey);
+            issues.push({ level: finding.level, code: finding.code, where, what: finding.message });
         }
         const reviewed = draft ? { ...board, SCENES: (board.SCENES ?? []).filter(s => s.scene !== sceneNo).concat(cards) } : board;
         issues.push(...contract.continuityReviews(reviewed, sceneNo, timings));
     }
     const findings = issues.map(row => ({ code: row.code, level: row.level, message: row.what,
+        ...(row.mergePlan && { mergePlan: row.mergePlan }),
         scope: row.where === 'scene ' + sceneNo ? 'scene' : 'shot', shotId: row.where, momentId: row.momentId }));
     const groups = cards.map((card, index) => {
         const time = shotComposition().reviewTiming(card, scene, language);
@@ -545,7 +589,7 @@ export function compositionPreview(board, boardSha256, sceneNo, draft, timings, 
                 findings.push({ code: 'shot_merge_candidate', level: 'warn', shotId: card.id, momentId: undefined, scope: 'join',
                     message: 'Review this join with ' + cards[index - 1].id + '. Keep any intentional cut.' });
         }
-        const poses = card.visual?.guideFrames?.filter(g => (g.required || g.cameraAnchor) && !g.triggers.includes('opening')).length ?? 0;
+        const poses = shotComposition().requiredGuideIndices(card).length;
         return { sourceShotIds, momentIds: card.moments?.map(m => m.id) ?? ['opening'], seconds: time.seconds,
             size: card.shot?.size, angle: card.shot?.angle, endSize: card.visual?.guideFrames?.find(g => g.cameraAnchor === 'end')?.framing?.size,
             feel: card.shot?.feel, info: card.shot?.info, why: card.shot?.why, landing: card.shot?.landing, cameraWork: card.shot?.cameraWork,
@@ -570,6 +614,9 @@ export function compositionPreview(board, boardSha256, sceneNo, draft, timings, 
         findings.some(f => ['shot_time_unknown', 'shot_path_discontinuous', 'shot_camera_required'].includes(f.code ?? '')) ? 'needs_direction' : 'ready';
     const proposalId = status === 'ready' ? createHash('sha256').update(JSON.stringify([2, boardSha256, sceneNo, groups, cards])).digest('hex') : null;
     const missingIntent = issues.some(issue => issue.code === 'viewer_intent_required');
+    const scopedDirectingGuides = directingReport && keys
+        ? Object.fromEntries([...keys.labels].map(([key, label]) => [label, directingReport.shots[key]]))
+        : undefined;
     return { status, proposalId, boardSha256, groups: missingIntent ? [] : groups, findings,
-        ...(directingReport && !missingIntent ? { directingGuides: directingReport.shots } : {}) };
+        ...(scopedDirectingGuides && !missingIntent ? { directingGuides: scopedDirectingGuides } : {}) };
 }

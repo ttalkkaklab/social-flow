@@ -100,3 +100,62 @@ test('local background evidence separates motion from camera drift and refuses a
    await assert.rejects(hostReview({...request,motionChecks:[{...check,...bad}]}));
  await assert.rejects(hostReview({...request,action:'record',motionChecks:[check]}),/require prepare/);
 });
+
+test('native action indices use decoded PTS and reject stale marks',async t=>{
+ const dir=mkdtempSync(path.join(tmpdir(),'trace-'));
+ t.after(()=>rmSync(dir,{recursive:true,force:true}));
+ const file=path.join(dir,'arc.mp4');
+ execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','testsrc2=s=240x120:r=12:d=1','-vf',"select='not(eq(n,2))',setsar=1",'-fps_mode','vfr','-c:v','libx264','-bf','2',file]);
+ const req={mediaPath:file,brief:'Check the planted foot.',mode:'video'};
+ const prep=await hostReview({...req,actionFrames:[0,2,10]});
+ const {pts,stills}=prep.actionEvidence;
+ assert.equal(pts.length,11);
+ assert.equal(pts[2],.25);
+ assert.equal(stills.length,3);
+ assert.equal(readFileSync(stills[1].path).readUInt32BE(16),240);
+ const marks=[0,1,2].map(frame=>({frame,subject:{x:.3+frame*.05,y:.5},a:{x:.1+.05*frame,y:.2},b:{x:.7+.05*frame,y:.6}}));
+ const input={...req,mediaSha256:prep.mediaSha256,actionTrace:{marks,view:'translating',label:'foot',markSource:'manual_estimate',clickTolerancePx:1}};
+ const checked=await hostReview(input);
+ assert.deepEqual(checked.actionEvidence.stills.map(s=>s.frame),[0,1,2]);
+ assert.ok(checked.actionEvidence.trace.intervals.every(i=>i.pixelsPerSecond<1e-8));
+ await assert.rejects(hostReview({...input,mediaSha256:'0'.repeat(64)}),/SHA256/);
+ await assert.rejects(hostReview({...req,actionFrames:[11]}),/outside/);
+ await assert.rejects(hostReview({...input,action:'record'}),/prepare/);
+ for(const ratio of [0,2]){
+   const mediaPath=path.join(dir,'sar-'+ratio+'.mp4');
+   execFileSync('ffmpeg',['-v','error','-i',file,'-vf','setsar='+ratio,'-c:v','libx264','-fps_mode','vfr',mediaPath]);
+   const request={...req,mediaPath,actionFrames:[2]};
+   if(ratio===2)await assert.rejects(hostReview(request),/square pixels/);
+   else{
+     const raw=await hostReview(request);
+     assert.equal(raw.actionEvidence.pixelAspect,'unknown');
+     assert.match(raw.actionEvidence.warning,/Do not measure/);
+     assert.equal(raw.actionEvidence.stills[0].seconds,.25);
+     await assert.rejects(hostReview({...input,mediaPath,mediaSha256:raw.mediaSha256}),/square pixels/);
+   }
+ }
+ const long=path.join(dir,'too-many.mp4');
+ execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s=16x16:r=25:d=52','-c:v','libx264','-preset','ultrafast',long]);
+ await assert.rejects(hostReview({...req,mediaPath:long,actionFrames:[0]}),/1200 decoded frames/);
+});
+
+test('landmark checks distinguish cumulative drift, opposing motion and cuts',async()=>{
+ const {traceMotion}=await import('../dist/action-trace.js');
+ const p=(x,y=0)=>({x:x/1000,y:y/500});
+ const check=(view,marks)=>traceMotion({view,marks,clickTolerancePx:2,label:'heel',markSource:'native_pixel_picker'},[0,1/6,1/3],1000,500).intervals;
+ const moves=(dx,dy=dx)=>[0,1,2].map(frame=>({frame,subject:p(200+16*frame),a:p(100+dx*frame),b:p(400+dy*frame)}));
+ const pan=check('translating',moves(10));
+ assert.equal(pan[0].pixelsPerSecond,36);
+ assert.ok(pan[0].uncertaintyPxPerSecond>48);
+ assert.match(check('locked',moves(3))[1].inconclusive,/lock drift/);
+ assert.match(check('translating',moves(6,-6))[0].inconclusive,/disagree/);
+ const roll=moves(0);
+ const turn=.05;
+ roll[0].a=p(100,100);roll[0].b=p(400,100);
+ roll[1].a=p(250-150*Math.cos(turn),100-150*Math.sin(turn));
+ roll[1].b=p(250+150*Math.cos(turn),100+150*Math.sin(turn));
+ assert.equal(check('translating',roll)[0].pixelsPerSecond,undefined);
+ const cut=moves(0);cut[1].breakBefore=true;
+ assert.equal(check('locked',cut)[0].inconclusive,'declared break');
+ assert.equal(check('locked',cut)[1].pixelsPerSecond,96);
+});

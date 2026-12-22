@@ -97,7 +97,7 @@ function guideCoverage(win, directory) {
       sceneSeconds = sceneSeconds !== null && Number.isFinite(seconds) && seconds > 0 ? sceneSeconds + seconds : null;
       const generated = shots.filter(shot => shot.needsOpening);
       // A camera anchor that also shows an acting moment occupies one input.
-      const matched = card ? frames.filter(f => !f.triggers.includes('opening') && (f.required || f.cameraAnchor)) : [];
+      const matched = card ? video.moments.requiredGuideIndices(card).map(index => frames[index]) : [];
       const target = generated.length + matched.length;
       const openings = {total:generated.length, present:generated.filter(shot => shot.opening?.file).length};
       const planned = new Set(frames.map(f => f.picture).filter(Boolean)).size;

@@ -15,6 +15,8 @@ limits, what the planner writes for this family and what was tested.
 
 On a [version 2 shot-video board](../../storyboard/references/scenes-schema.md#continuous-shots), one uninterrupted camera run of up to 14 seconds is one shot and one call. Keep the performance in `moments` with ordered descriptions and the necessary pictures. Give the run one duration and leave times off the pictures. The planner derives the request length from the performance. State a longer staged `duration` on the shot. Keep each gesture and voice cue beside the corresponding spoken turn. Check the final plan for ordered pictures, action and closing state even with a saved prompt. Both versions of `STORY.shotVideoVersion` keep camera work, opening positions, reference pictures and the optional prompt on the shot. Instructions for scene or part requests, including `h3Pacing` and `referenceContinuity`, apply only to boards without the marker.
 
+For a new H3 action take, use [ordered pictures of visible changes](../../storyboard/references/action-direction.md#action-references-by-model). Inspect the contact or release image in the actual reference list, including on retakes. On a route without multiple picture slots, disclose the missing guide before proceeding. Reserve source video for a requested edit.
+
 ## Keep the room and the reveal separate
 
 Use the [per-camera staging checks](../../storyboard/references/screen-layout.md).
@@ -50,6 +52,10 @@ also mentioned actor IDs. This trial cannot isolate the cause of that leak
 or establish that markers always transfer.
 
 ## Plan the shot
+
+For a gateway H3 edit, check the approved source clip, the pictures and the actual voice paths on the plan. A source edit requires stereo samples at 32 kHz. The planner keeps the pinned file and makes a separate stereo input when needed. Both channels carry the same voice when the pin is mono. The existing draft sample stays available. Review the rendered words and their timing again after an edit.
+
+For a short on-screen line during one continuous H3 shot, check where the voice actually lands in playback. If the line comes before the approach or after the landing, move the complete generated turn (acting cue and speaker attribution with the exact quoted words) into the ordered guide. Put it on its own lines immediately before the corresponding `Then` sentence. Remove the old copy. Keep every movement sentence intact. Set `scenarioLine` with `shot_dialogue` to the event key listed in `scenarioEvents` on exactly one non-opening moment's picture beat. Changing that binding requires a fresh prompt. Place all eligible turns in script order. Grouped shots keep their existing paragraphs. Check that the submitted prompt and soundtrack each carry the line once. The text position is a cue and does not pin a frame.
 
 For gateway H3, the planner reads the same ordered shot direction as the other scene adapters.
 It sends one scene duration, the opening and closing compositions as untimed references, and

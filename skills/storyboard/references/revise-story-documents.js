@@ -97,6 +97,7 @@ function prepare(directory, request) {
     if (doc.name === 'review-localization.json') validate(JSON.parse(doc.content));
     if (doc.name === 'story-cycles.json') {
       const board = require('../../autoproduce/references/cost-preview.js').readScenes(path.join(directory,'scenes.js'));
+      if (require('./story-sequences.js').unified(board)) throw Error('sequence_conflict: edit STRUCTURE.sequences with storyboard_sequence');
       const {validateCycles,cycleTiming} = require('./story-cycles.js');
       const plan = JSON.parse(doc.content);
       const missing = validateCycles(plan, board);

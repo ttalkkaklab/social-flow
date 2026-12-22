@@ -214,6 +214,9 @@ function checkPath(target, { authoring = false, source, synopsisSource, draft = 
       for (const finding of report?.findings ?? []) findings.push({...finding,where:file+' '+finding.where,
         level:draft ? 'warn' : finding.level});
     }
+    const {scriptUnits,inspectCuts} = require('./cut-review.js');
+    const units = scriptUnits(src);
+    if (units) findings.push(...inspectCuts(units));
     const {pacingReport,cyclePolicy} = require('./story-pacing.js');
     if (result.data?.pacing !== undefined || cyclePolicy(directory)) {
       const report = pacingReport(src,{dir:directory,reading:saved?.pacingRead});

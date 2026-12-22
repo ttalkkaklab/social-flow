@@ -98,4 +98,10 @@ test('an episode scratch directory or reference cannot bypass the managed provid
   assert.throws(()=>requireEpisodeDispatch('video',tmpdir(),{refImagePaths:[output]}),/asset_route_required/);
   managedDispatch('image',attempt);
   assert.throws(attempt,/asset_route_required/);
+  const channel=join(directory(t),'data/c'), copy=join(channel,'production-units/take/clip.mp4');
+  mkdirSync(join(channel,'episodes'),{recursive:true});
+  const rawVideo=()=>requireEpisodeDispatch('video',copy,{});
+  assert.throws(rawVideo,/reviewed source episode/);
+  managedDispatch('video',rawVideo);
+  requireEpisodeDispatch('image',join(channel,'production-units/cover.png'),{});
 });

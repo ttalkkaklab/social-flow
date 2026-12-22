@@ -183,7 +183,9 @@ function cameraPredicates(prose) {
     const imperative = /^(?:(?:then|do not|never|slowly|steadily|quickly|gently) )*(?:static frame|locked[- ]off (?:frame|shot)|lock off|hold (?:the |a )?(?:static |fixed |locked )frame|pan|dolly|push in|push past|pull back|crane|tilt|zoom|truck|orbit|arc|circle|track|follow|whip[- ]pan|crash[- ]zoom|glide|move (?:closer|back|forward|alongside|laterally|sideways)|retreat|rise|descend|dive|fly|ride|slide)\b/i;
     const predicates = [];
     for (const sentence of prose.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, ' ').split(/[.!?;\n]+/)) {
-        const start = sentence.trim().replace(/^\[Shot \d+\]\s*/i, '');
+        const start = sentence.trim().replace(/^\[Shot \d+\]\s*/i, '')
+            .replace(/^move the camera (?:straight )?back(?:wards?)?\b(?: along (?:its|the) track)?/i, 'Dolly out')
+            .replace(/^move the camera (?:straight )?forwards?\b(?: along (?:its|the) track)?/i, 'Dolly in');
         if (/^follow (?:the |these )?(?:subsequent |ordered |visible |following )*(?:states|guides|references|instructions|pictures)\b|^follow the changes? in order\b/i.test(start))
             continue;
         // A continuation cue for a line split across two shots can also begin with "Follow".
@@ -784,4 +786,9 @@ export function compileVideoPrompt(shot, source, names = {}, options = {}) {
             ...bindings.filter(b => b.value !== undefined && b.via === 'unmapped' && b.attribute !== 'move').map(b => `No prompt mapping for ${b.attribute}: ${JSON.stringify(b.value)}`),
             ...(rack && !(rack.from && rack.to) ? ['the rack focus names no subjects — give focus.from and focus.to in shot_icons'] : []),
         ] };
+}
+/** Rebuild only from the planned camera and typed residual, never a saved prefix. */
+export function protectedCameraDraft(owner, card, residual, wording) {
+    const rows = resolvedDirection(owner, [card]).shots;
+    return bindDraftCamera(residual, [microSetup(directions().cameraSetup(card, rows[0].camera), wording)]);
 }

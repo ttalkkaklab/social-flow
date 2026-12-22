@@ -252,6 +252,9 @@
       if (/^shot on$/i.test(term[0]) && /^\s+(?:an? |the )?(?:[\w.-]+ ){0,3}(?:lens|camera|film|video|mm)\b/i.test(prose.slice(term.index+term[0].length))) continue;
       const front = prose.slice(Math.max(0,term.index - 400),term.index);
       const lead = front.split(/[.!?;\n]/).at(-1);
+      // The opening viewpoint describes the same subject as the crop just above it.
+      if (/^\s*Opening viewpoint:\s*frontal\s*$/i.test(lead) && /^view of$/i.test(term[0]) &&
+          /^\s+the subject\b/i.test(prose.slice(term.index+term[0].length))) continue;
       if (/\b(?:no|not|never|avoid|without|instead of|rather than)\b[^,;]*$/i.test(lead) ||
           /\b(?:same|this|that|keep the|hold the|stay on the|match the|until the|before the next|for the next)\s*$/i.test(lead)) continue;
       const implicit = /^(?:one|another)$/i.test(term[1]);
@@ -274,6 +277,9 @@
   function separateFramings(prose) {
     const seen = new Map();
     let travel = false;
+    // The ordered performance repeats the framing at each moment. These
+    // markers belong to the same path and must not consume its travel cue.
+    prose = prose.replace(/\bKeep the continuous view in (?:(?:extreme long|long|wide|full|medium full|medium) shot|(?:(?:medium|tight|extreme) )?close-up) framing at this instant\./g,'');
     // An adapter may list the opening size below an action or a media label.
     for (const [number,sentence] of prose.split(/[.!?;](?=\s|$)|\n/).entries()) {
       const moving = travelVerb.test(sentence.replace(/\b(?:the|a|his|her|their)\s+(?:tracks?|pan|crane|dolly|orbit|slide|swing|circle|arc|lens|approach)\b/gi,'')) || movesInFrame.test(sentence);
@@ -407,6 +413,10 @@
     let prose = text(words).replace(/"[^"\n]*"|“[^”\n]*”|「[^」\n]*」|『[^』\n]*』|«[^»\n]*»|‘[^\n]*?’(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])'[^\n]*?'(?![\p{L}\p{N}])/gu,' ');
     const edit = /\b(?:cut(?:s|ting)? (?:to|away|back)|(?:jump|hard|match) cut\b|(?:dissolve|fade|switch)(?:s)? to (?:a |the )?(?:shot|view|close[- ]?up|insert|reverse)|(?:take|show|switch to) (?:a |the )?(?:reverse angle|insert shot))\b|(?:^|[.!?;:]\s*|,\s*(?:then\s+)?|\bthen\s+)(?:reverse (?:angle|to)|insert (?:shot|close[- ]?up))\b/gi;
     if (singleShot) {
+      // The compiler appends a cut role to one scale and angle. Keep the
+      // scale in the check so a subsequent unmotivated setup is still visible.
+      prose = prose.replace(/(^|[.!?;\n])(\s*(?:(?:extreme|big|medium|tight)[ -])?(?:close[- ]?up|(?:long|wide|full|medium|medium full) shot)\b[^.!?;\n]{0,220}),\s*(?:insert|reaction) shot(?=\s*(?:[.!?;\n]|$))/gi,
+        (all, boundary, framing) => /\b(?:then|next|another|now|cut|followed by|switch|to an?)\b|→|->/i.test(framing) ? all : boundary + framing);
       // Remove drink servings before counting shots and their abbreviated repeats.
       prose = prose.replace(/\b(?:shots?|one)\s+of\s+(?:an? |the )?(?:hot |cold |iced |strong |double |single )?(?:espresso|coffee|whiske?y|tequila|vodka|rum|liquor|milk|syrup|ginger|juice)\b/gi,'a drink');
       if (timeBreak(prose) || repeatedSubjects(prose) || separateFramings(prose)) return true;
@@ -772,6 +782,81 @@
         (closing.length >= 2 ? ', ' + closing.length + ' of them on the last shot of a scene (scenes ' + closing.map(row => row.sceneNo).join(', ') + ')' : '') +
         '. A repeated move reads as a habit; check that each one answers its own cue.');
     }
+    const SCALE_RANK = {els:0, ls:1, ws:1, fs:2, mfs:3, ms:4, mcu:5, cu:6, choker:7, ecu:8};
+    const scaleBand = size => {
+      const r = size && Object.hasOwn(SCALE_RANK, size) ? SCALE_RANK[size] : undefined;
+      return r === undefined ? undefined : r <= 1 ? 'wide' : r <= 4 ? 'medium' : 'close';
+    };
+    const HOLD_MOTIF = /\b(callback|recurring|parallel|match[- ]?frame|deadpan|time[- ]?lapse|returning\s+composition|fixed\s+tableau|bookend|mirror(?:ed)?\s+frame)\b|반복\s*구도|동일\s*(?:프레임|구도)|수미상관|대칭\s*구도|고정\s*대비/iu;
+    const normIntent = s => text(s).normalize('NFC').toLowerCase().replace(/[\s\p{P}]+/gu, '');
+    const sceneMap = new Map(scenes.map(s => [s.no, s]));
+    const orderedNos = [];
+    const seenNos = new Set();
+    for (const seq of win?.STRUCTURE?.sequences || []) for (const no of seq.scenes || []) if (!seenNos.has(no)) { seenNos.add(no); orderedNos.push(no); }
+    for (const s of scenes) if (!seenNos.has(s.no)) { seenNos.add(s.no); orderedNos.push(s.no); }
+    const orderedShots = orderedNos.flatMap(no => cards.filter(c => c.scene === no)).filter(card => {
+      const sc = sceneMap.get(card.scene);
+      const mode = sc?.render?.mode ?? card.shot?.render?.mode ?? 'generated_video';
+      return (mode === 'generated_video' || mode === 'still_camera') && card.shot?.cutRole !== 'insert';
+    });
+    let flatRun = [];
+    const flushCrossSceneRun = () => {
+      if (flatRun.length >= 3) {
+        const runScenes = [...new Set(flatRun.map(r => r.card.scene).filter(n => typeof n === 'number'))];
+        const intents = new Set(flatRun.map(r => r.intent).filter(Boolean));
+        if (runScenes.length >= 2 && intents.size >= 2) {
+          const sizes = [...new Set(flatRun.map(r => r.size))].join('/');
+          add('cycle_camera_flatline', runScenes.at(-1), flatRun.map(r => r.card),
+            'Consecutive shots across scenes ' + runScenes.join(', ') + ' (' + ids(flatRun.map(r => r.card)) + ') keep the same ' +
+            flatRun[0].angle + ' angle, ' + sizes + ' scale band and ' + flatRun[0].tech +
+            ' posture while feel/info shifts. Vary distance (e.g. mcu/cu for emotional turns or ws for spatial context), angle, optical depth, or motivate a camera move; keep camera.static with a specific reason where stillness is earned.');
+        }
+      }
+      flatRun = [];
+    };
+    for (const card of orderedShots) {
+      const sc = sceneMap.get(card.scene);
+      const f = framing(card);
+      const size = f.size || text(card.shot?.size);
+      const rank = size && Object.hasOwn(SCALE_RANK, size) ? SCALE_RANK[size] : undefined;
+      const feel = normIntent(card.shot?.feel), info = normIntent(card.shot?.info);
+      const planned = plannedCamera(sc, card);
+      const tech = (planned?.id || text(card.shot?.cameraWork?.technique) || text(card.visual?.camera?.movement) || 'camera.static').toLowerCase();
+      const angle = f.angle || text(card.shot?.angle) || 'unset';
+      const holdReason = text(card.shot?.cameraWork?.reason) || text(planned?.reason) || text(card.shot?.why);
+      const endGuide = (card.visual?.guideFrames || []).find(g => g.cameraAnchor === 'end' && g.referenceUse !== 'pose');
+      const endSize = text(endGuide?.framing?.size);
+      const hasRack = Array.isArray(card.shot?.techniques) && card.shot.techniques.some(t => t?.id === 'camera.rack-focus');
+      const view = card.visual?.camera?.view || {};
+      if (rank === undefined || !feel || !info || HOLD_MOTIF.test(holdReason) || hasRack || (endSize && scaleBand(endSize) && scaleBand(endSize) !== scaleBand(size))) {
+        flushCrossSceneRun();
+        continue;
+      }
+      const entry = {card, size, rank, band:scaleBand(size), angle, tech, depth:text(card.shot?.depth?.mode), intent:feel + '|' + info, viewMode:text(view.mode).toLowerCase(), subjectId:text(view.subjectId), viewerId:text(view.viewerId)};
+      if (!flatRun.length) {
+        flatRun.push(entry);
+      } else {
+        const prev = flatRun.at(-1);
+        const reciprocalOts = prev.viewMode === 'ots' && entry.viewMode === 'ots' && prev.subjectId && entry.subjectId && prev.subjectId !== entry.subjectId;
+        const canExtend = run => {
+          if (reciprocalOts || entry.angle !== run[0].angle || entry.tech !== run[0].tech) return false;
+          const candidate = [...run, entry];
+          const ranks = candidate.map(r => r.rank);
+          const spread = Math.max(...ranks) - Math.min(...ranks);
+          const bands = new Set(candidate.map(r => r.band));
+          const depths = new Set(candidate.map(r => r.depth).filter(Boolean));
+          return depths.size <= 1 && (spread <= 1 || bands.size === 1);
+        };
+        if (!canExtend(flatRun)) {
+          const suffix = flatRun.slice(1);
+          flushCrossSceneRun();
+          flatRun = suffix;
+          while (flatRun.length && !canExtend(flatRun)) flatRun.shift();
+        }
+        flatRun.push(entry);
+      }
+    }
+    flushCrossSceneRun();
     return advice;
   }
   const api = {labels, statedCameraWork, plannedCamera, cameraState, microDolly, cameraAdvice, cameraMeasure, cameraStateNote, measureCameraKeys, cameraPlanProblems, cutsWithinMove, movement, scales, arrangements, cutRoles, framing, framingTerms, opticsWords, openingSoundWords, closingState, notes, base, resolve, cameraSetup, sceneCameraPlan, withCameraDefaults, actingFields, actingPauses, orderedSpeech, repeatsShotDescription};

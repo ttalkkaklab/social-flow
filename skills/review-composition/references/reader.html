@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Composition reader</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#121617;color:#ecede5;font:15px/1.5 system-ui,sans-serif}
+main{max-width:1530px;margin:auto;padding:2vw 3vw}header,nav,section,footer{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+h1{font:500 32px/1.2 Georgia,serif;margin:0 auto 0 0}nav{margin:22px 0 12px}footer{margin-top:16px}
+label{display:grid;gap:4px;font-size:13px;color:#c9cecf}button,input,select{background:#252d30;color:inherit;border:1px solid #515d5f;
+padding:9px;border-radius:5px;font:inherit;max-width:100%;min-width:0}button,select{cursor:pointer}button:disabled{opacity:.48;cursor:default}
+button:enabled:hover,select:hover{border-color:#d8b482}button:focus-visible,:focus-visible{outline:2px solid #ffd394}
+#save{background:#ffc17c;color:#251e19;font-weight:600}#message,#status{color:#ebc699}#status{margin-left:auto}
+article{display:grid;grid-template-columns:minmax(0,1fr) 288px;gap:18px}
+#stage{background:#080d0e;min-height:320px;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;text-align:center}
+#stage p{max-width:36ch;padding:10px;color:#b3c1be}canvas{max-width:100%;max-height:78vh;cursor:crosshair;display:block}
+[hidden]{display:none}aside{display:grid;align-content:start;grid-template-columns:1fr 1fr;gap:12px}
+aside label,aside p,aside button{grid-column:span 2}aside label.pair{grid-column:span 1}label.flag{display:flex;align-items:center}
+p{margin:0;font-size:14px}#log{max-height:290px;overflow:auto}#log button{margin:3px 4px 3px 0;color:#9ce8d3}
+#report{white-space:pre-wrap;font-variant-numeric:tabular-nums;color:#ffd4a1}
+@media(max-width:780px){article{display:block}aside{margin-top:12px}#stage{min-height:180px}header label{width:100%}}
+#reading{border-top:1px solid #405050;padding:14px 0;display:grid;gap:12px}
+#reading section>*{flex:1 1 105px}#reading textarea{resize:vertical;background:#20282b;border:1px solid #515d5f;
+border-radius:5px;color:inherit;padding:10px;font:inherit}#reading fieldset{border:0;padding:0;margin:0;min-width:0}
+#reading section{margin:8px 0;align-items:end}#reading button{flex:0 0 auto}#reading small{color:#aabbba}
+</style>
+<main>
+<header><h1>Composition reader</h1>
+<label>1 · Composition packet<input id="packet" type="file" accept=".json"></label>
+<label>2 · Original stills<input id="files" type="file" accept="image/*" multiple disabled></label></header>
+<nav><button id="prev" disabled>←</button><select id="cut" aria-label="Shot and phase"></select><button id="next" disabled>→</button>
+<span id="status" aria-live="polite">Local files only</span></nav>
+<article><div>
+<div id="stage"><p id="empty">Open a composition_check result and the original images. Each still must match the recorded SHA-256.</p><canvas id="view" hidden></canvas></div>
+<footer><button id="compare" disabled>Lock and reveal plan</button><button id="clear" disabled>Remove selected mark</button>
+<button id="save" disabled>Save observations</button><button id="metrics" disabled>Save measurements</button></footer>
+<p id="message" role="status"></p>
+<div id="reading" hidden>
+<label>What do you see before the cut? Describe the subjects, gesture and any change.
+<textarea id="account" rows="3"></textarea></label>
+<fieldset id="evidence">
+<section id="details"></section>
+<div id="contacts"></div><section><button id="hand">Add hand</button><button id="span">Add prop width</button>
+<button id="exit">Add departure</button></section>
+<small>Use anatomical sides. Measure width as a fraction of the full frame. Record a departure only if the grip leaves the crop.</small>
+</fieldset>
+<section id="decision" hidden><label>Reviewer<input id="reader"></label><label>Observed moment<select id="moment"></select></label>
+<label>Verdict<select id="verdict"><option>inconclusive</option><option>conflict</option><option>consistent</option></select></label>
+<button id="readings">Save picture reads</button></section>
+</div></div>
+<aside><p>Select or type a subject ID. Click its head, hinge or landmark on the original. Mark only what you can see.</p>
+<label>Subject ID<input id="name" list="names" autocomplete="off"><datalist id="names"></datalist></label>
+<label class="pair">Screen gaze<select id="look"><option value="">Unseen</option><option>left</option><option>center</option><option>right</option></select></label>
+<label class="pair">Eye level<select id="vertical"><option value="">Unseen</option><option>up</option><option>level</option><option>down</option></select></label>
+<label class="pair">Focus<select id="focus"><option value="">Unknown</option><option>sharp</option><option>soft</option></select></label>
+<label class="pair">Crop<select id="crop"><option value="">Unknown</option><option>head</option><option>shoulders</option><option>chest</option><option>waist</option><option>thigh</option><option>knees</option><option>full</option><option>detail</option></select></label>
+<label class="flag"><input type="checkbox" id="partial">Partial view</label>
+<label class="flag"><input type="checkbox" id="eyesClosed">Eyes closed</label>
+<label class="flag"><input type="checkbox" id="edgeOn">Thin edge only</label>
+<label>Unexpected change<input id="changed" placeholder="Describe any change"></label>
+<p id="log"></p><p id="report"></p>
+<p id="texture" hidden>Edge contrast uses 41 native pixels around a mark. Compare the same feature at the same scale. Lighting, grain and texture affect the number.</p></aside></article>
+</main>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const fields=['look','vertical','focus','crop','changed'];
+const flags=['partial','edgeOn','eyesClosed'];
+const canvas=el('view'), ctx=canvas.getContext('2d');
+const pictures=new Map();
+let rows=[], current, index=0, revision=0;
+function packetRows(packet){
+  const result=[];
+  for(const shot of packet.shots){
+    const frames=shot.spatial?.frames || [];
+    const guides=shot.guides?.length ? [...shot.guides] : [{image:shot.image}];
+    if(shot.end?.sha256 && !guides.some(g=>g.landing || g.cameraAnchor==='end'))guides.push({image:shot.end,landing:true});
+    for(const [i,guide] of guides.entries()){
+      const hash=guide.image?.sha256;
+      const opening=guide.cameraAnchor==='start' || guide.triggers?.includes('opening') || i===0;
+      const phase=guide.landing || guide.cameraAnchor==='end' ? 'end' : opening ? 'start' : 'middle';
+      const frame=frames.find(f=>f.phase===phase && (phase!=='middle' || (f.guideFrame??f.matchedGuide)===i+1));
+      if(!frame || !/^[a-f0-9]{64}$/.test(hash) || !/^[a-f0-9]{64}$/.test(shot.basis))continue;
+      const slot=shot.guides?.[i] ? 'guide-'+(i+1) : phase;
+      const check=shot.pictureChecks?.find(c=>c.slot===slot);
+      result.push({shotId:shot.id,basis:shot.basis,frame,hash,slot,moments:check?.momentIds || [],
+        notes:{details:{},hands:[],propSpans:[],departures:[],observation:'',verdict:'inconclusive'},marks:new Map(),locked:false,
+        label:shot.id+' · '+phase+(phase==='middle'?' · guide '+(i+1):'')});
+    }
+  }
+  return result;
+}
+function observations(){
+  const shots=new Map();
+  for(const row of rows.filter(r=>r.locked)){
+    if(!shots.has(row.shotId)) shots.set(row.shotId,{shotId:row.shotId,basis:row.basis,frames:[]});
+    const {phase,guideFrame}=row.frame;
+    shots.get(row.shotId).frames.push({phase,guideFrame,points:Array.from(row.marks.values())});
+  }
+  return Array.from(shots.values());
+}
+const handFields={actor:null,side:['left','right'],holding:null,state:null,form:['flat','solid'],
+  thumb:['near','far','edge'],face:['front','back','edge'],height:['below_waist','waist','chest','face','above_head'],
+  forearmFrom:['left','lower_left','below','lower_right','right','upper_right','above','upper_left']};
+const groups={hands:handFields,propSpans:{id:null,width:null},departures:{actor:null,side:handFields.side,
+  holding:null,edge:['top','bottom','left','right'],cue:null}};
+function controls(parent,record,schema){
+  for(const [key,options] of Object.entries(schema)){
+    const label=document.createElement('label'),field=document.createElement(options?'select':'input');
+    label.textContent=key.replace(/[A-Z]/g,c=>' '+c.toLowerCase());
+    if(options)for(const text of ['',...options])field.add(new Option(text,text));
+    if(key==='width'){field.type='number';field.min='0.0001';field.max='1';field.step='any'}
+    field.value=record[key]??'';
+    field.oninput=()=>{
+      if(!field.value.trim())delete record[key];
+      else record[key]=key==='width'?Number(field.value):field.value.trim();
+    };
+    label.append(field);parent.append(label);
+  }
+}
+function showRead(row,image){
+  el('reading').hidden=!image;
+  if(!image)return;
+  const n=row.notes;
+  el('account').value=n.observation;
+  el('account').disabled=el('evidence').disabled=row.locked;
+  const detail=['match','changed','hidden'];
+  el('details').replaceChildren();
+  controls(el('details'),n.details,{wardrobe:detail,prop:detail,set:detail});
+  el('contacts').replaceChildren();
+  for(const [key,schema] of Object.entries(groups))for(const entry of n[key]){
+    const line=document.createElement('section'),remove=document.createElement('button');
+    controls(line,entry,schema);
+    remove.textContent='Remove';
+    remove.onclick=()=>{n[key].splice(n[key].indexOf(entry),1);showRead(row,image)};
+    line.append(remove);el('contacts').append(line);
+  }
+  el('decision').hidden=!row.locked;
+  el('moment').replaceChildren(new Option('Unassigned',''));
+  if(row.locked)for(const id of row.moments)el('moment').add(new Option(id,id));
+  el('moment').value=n.momentId||'';
+  el('verdict').value=n.verdict;
+}
+function pictureReads(){
+  const reviewer=el('reader').value.trim();
+  if(!reviewer)throw Error('Enter the reviewer name.');
+  return rows.filter(r=>r.locked).map(r=>{
+    const n=r.notes;
+    pictureReadsForLock(r);
+    if(r.moments.length && !n.momentId)throw Error('Choose the observed moment for '+r.label+'.');
+    return {shotId:r.shotId,slot:r.slot,sha256:r.hash,basis:r.basis,reviewer,...n};
+  });
+}
+el('account').oninput=()=>{current.notes.observation=el('account').value};
+el('moment').onchange=()=>{current.notes.momentId=el('moment').value||undefined};
+el('verdict').onchange=()=>{current.notes.verdict=el('verdict').value};
+for(const [control,group] of Object.entries({hand:'hands',span:'propSpans',exit:'departures'}))
+  el(control).onclick=()=>{current.notes[group].push({});showRead(current,true)};
+el('readings').onclick=()=>{
+  try{download(pictureReads(),'pictureReads.json')}catch(e){el('message').textContent=e.message}
+};
+function selectPoint(id){
+  const p=current?.marks.get(id);
+  el('name').value=id;
+  for(const key of fields) el(key).value=p?.[key]??'';
+  for(const key of flags) el(key).checked=Boolean(p?.[key]);
+  el('clear').disabled=!p || current.locked;
+}
+function updatePoint(x,y){
+  const id=el('name').value.trim();
+  if(!current || current.locked || !id || !pictures.has(current.hash))return;
+  const p={id,x,y};
+  for(const key of fields)if(el(key).value.trim())p[key]=el(key).value.trim();
+  for(const key of flags)if(el(key).checked)p[key]=true;
+  current.marks.set(id,p);
+  draw();
+}
+// RMS of the four-neighbour luminance Laplacian, in 8-bit intensity
+// units. Read the unmarked image. Do not interpret this as a lens value.
+function edgeContrast(rgba,width,height){
+  const light=new Float32Array(width*height);
+  for(let i=0;i<light.length;i++)light[i]=.2126*rgba[i*4]+.7152*rgba[i*4+1]+.0722*rgba[i*4+2];
+  let sum=0;
+  for(let y=1;y<height-1;y++)for(let x=1;x<width-1;x++){
+    const i=y*width+x;
+    sum+=(4*light[i]-light[i-1]-light[i+1]-light[i-width]-light[i+width])**2;
+  }
+  return Math.sqrt(sum/((width-2)*(height-2))).toFixed(1);
+}
+function draw(){
+  const row=current;
+  const image=pictures.get(row.hash);
+  for(const key of [...fields,...flags])el(key).disabled=row.locked || !image;
+  el('message').textContent='';
+  el('prev').disabled=index===0;
+  el('next').disabled=index===rows.length-1;
+  el('cut').selectedIndex=index;
+  el('compare').disabled=!image || row.locked;
+  el('clear').disabled=row.locked || !row.marks.has(el('name').value.trim());
+  el('save').disabled=!rows.some(r=>r.locked);
+  el('metrics').disabled=el('save').disabled;
+  el('status').textContent=rows.filter(r=>r.locked).length+' / '+rows.length+' locked';
+  el('log').replaceChildren();
+  el('report').textContent='';
+  el('texture').hidden=!row.locked;
+  showRead(row,image);
+  el('empty').hidden=!!image;
+  canvas.hidden=!image;
+  if(!image){
+    el('empty').textContent='Missing original · '+row.hash.slice(0,12);
+    return;
+  }
+  canvas.width=image.width;canvas.height=image.height;
+  ctx.drawImage(image,0,0);
+  const contrast=[],samples=[];
+  if(row.locked)for(const p of row.marks.values()){
+    const x=Math.round(p.x*image.width)-20,y=Math.round(p.y*image.height)-20;
+    if(x<0 || y<0 || x+41>image.width || y+41>image.height)continue;
+    const rms=edgeContrast(ctx.getImageData(x,y,41,41).data,41,41);
+    contrast.push(p.id+'   '+rms);
+    samples.push({id:p.id,left:x,top:y,size:41,rms:Number(rms)});
+  }
+  if(row.locked)row.measurements={shotId:row.shotId,basis:row.basis,sha256:row.hash,
+    phase:row.frame.phase,guideFrame:row.frame.guideFrame,width:image.width,height:image.height,samples};
+  const radius=Math.max(image.width,image.height)/120;
+  function dot(p,color,r){
+    ctx.beginPath();ctx.arc(p.x*image.width,p.y*image.height,r,0,Math.PI*2);
+    ctx.strokeStyle=color;ctx.lineWidth=radius*.25;ctx.stroke();
+  }
+  for(const p of row.marks.values()){
+    dot(p,'#56fbd0',radius*.64);
+    const button=document.createElement('button');
+    button.textContent=p.id;
+    button.onclick=()=>selectPoint(p.id);
+    el('log').append(button);
+  }
+  if(row.locked){
+    const lines=['Measured − plan in pixels'];
+    for(const p of row.frame.points.filter(a=>a.visible)){
+      dot(p,'#ffb45e',radius);
+      const a=row.marks.get(p.id);
+      lines.push(p.id+'   '+(a ? Math.round((a.x-p.x)*image.width)+' / '+Math.round((a.y-p.y)*image.height) : 'unmarked'));
+    }
+    if(contrast.length)lines.push('','Edge contrast',...contrast);
+    el('report').textContent=lines.join('\n');
+  }
+  el('message').textContent=row.locked?'Mint marks are yours. Gold rings show the plan. A match does not certify continuity.':'Lock only after inspecting this frame. Empty observations report no visible marks.';
+}
+function show(i){
+  if(i<0 || i>=rows.length)return;
+  current=rows[i];index=i;selectPoint('');draw();
+}
+el('packet').onchange=async e=>{
+  const file=e.target.files[0];
+  if(!file)return;
+  if(rows.some(r=>r.locked || r.marks.size || r.notes.observation || r.notes.hands.length) && !confirm('Discard this inspection and open another packet?'))return;
+  const request=++revision;
+  try{
+    const fresh=packetRows(JSON.parse(await file.text()));
+    if(request!==revision)return;
+    if(!fresh.length)throw Error('No projected guides with current file hashes.');
+    for(const image of pictures.values())image.close();
+    pictures.clear();rows=fresh;
+    el('cut').replaceChildren(...rows.map(r=>new Option(r.label)));
+    const names=new Set(rows.flatMap(r=>r.frame.points.map(p=>p.id)));
+    el('names').replaceChildren(...Array.from(names,k=>new Option(k,k)));
+    el('files').disabled=false;el('files').value='';show(0);
+  }catch(error){el('message').textContent='Cannot load packet. '+error.message}
+};
+el('files').onchange=async e=>{
+  const request=revision;
+  let skipped=0;
+  for(const file of Array.from(e.target.files)){
+    try{
+      const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
+      if(!rows.some(r=>r.hash===hash)){skipped++;continue}
+      const image=await createImageBitmap(file);
+      if(request!==revision){image.close();return}
+      pictures.get(hash)?.close();pictures.set(hash,image);
+    }catch{skipped++}
+  }
+  if(request!==revision)return;
+  draw();
+  if(skipped)el('message').textContent=skipped+' file(s) unreadable or absent from this packet.';
+};
+canvas.onclick=e=>{
+  if(!el('name').value.trim()){el('name').focus();return}
+  const r=canvas.getBoundingClientRect();
+  const coord=n=>Math.max(0,Math.min(1,n));
+  updatePoint(coord((e.clientX-r.left)/r.width),coord((e.clientY-r.top)/r.height));
+};
+el('name').onchange=()=>selectPoint(el('name').value.trim());
+for(const key of [...fields,...flags])el(key).onchange=()=>{
+  if(key==='eyesClosed' && el(key).checked) el('look').value=el('vertical').value='';
+  if((key==='look' || key==='vertical') && el(key).value) el('eyesClosed').checked=false;
+  const p=current?.marks.get(el('name').value.trim());
+  if(p)updatePoint(p.x,p.y);
+};
+el('compare').onclick=()=>{
+  const n=current.notes;
+  if(n.observation || Object.keys(n.details).length || n.hands.length || n.propSpans.length || n.departures.length){
+    try{pictureReadsForLock(current)}catch(e){el('message').textContent=e.message;return}
+  }
+  current.locked=true;draw();
+};
+function pictureReadsForLock(r){
+  const n=r.notes;
+  if(n.observation.trim().length<12 || Object.keys(n.details).length!==3 ||
+    n.hands.some(h=>!h.actor || !h.side) || n.propSpans.some(p=>!p.id || !(p.width>0 && p.width<=1)) ||
+    n.departures.some(d=>Object.keys(d).length!==5))
+    throw Error('Finish this account and all three comparisons before locking.');
+}
+el('clear').onclick=()=>{current.marks.delete(el('name').value.trim());selectPoint('');draw()};
+el('prev').onclick=()=>show(index-1);
+el('next').onclick=()=>show(index+1);
+el('cut').onchange=()=>show(el('cut').selectedIndex);
+function download(data,name){
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+  link.download=name;link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+}
+el('save').onclick=()=>download(observations(),'observations.json');
+el('metrics').onclick=()=>download(rows.filter(r=>r.locked).map(r=>r.measurements),'measurements.json');
+</script>
+</html>

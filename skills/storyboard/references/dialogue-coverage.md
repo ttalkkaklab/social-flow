@@ -1,5 +1,12 @@
 # Dialogue coverage for generated shots
 
+Write the listener in `shot_dialogue.shots[].lines[].to`. The matching `performance`
+turn stores the listener. Read the saved turn by its dialogue group before changing
+any eyeline. Use an actual cast ID for a partner heard off screen. Reserve `self` for
+self-address, `audience` for direct address and `unidentified` for a hidden listener.
+A speaker can look away while still addressing the same partner. Stage the reason.
+
+
 ## Contents
 
 - [Speakers and cuts](#speakers-and-cuts)
@@ -100,3 +107,41 @@ Re-export the canonical storyboard. Already usable clips remain reusable; these 
 do not authorize paid regeneration. When a review is requested, inspect actual frames,
 voices, mouth movement, thought timing, joins and omitted/duplicated lines. A successful
 request or text-plan score is not proof of generated-media quality.
+
+## A listener changes
+
+On the same side of the line, keep the left actor looking right and the right actor looking
+left for a mutual exchange. Match an upward look with a downward reply. A speaker addressing
+two people on the same side needs a visible pivot, a distinguishable foreground shoulder or
+a wider reset. Plan the turn before the new line. Cut on the listener's recognition when
+the audience should discover its meaning there. Hold the shared frame for a choice that
+depends on both hands. Use a high insert when overlap hides the cause, then a single when
+the cost belongs to one face. Preserve [the same set](spatial-continuity.md) across sequences.
+
+Use one existing listener ID for `to` on a line to a named person. For a group,
+stage the people together, identify the person receiving the deciding word and
+describe the others' reactions in the action. Do not invent a combined ID. Use
+`audience` only when the speaker actually addresses the audience. If an off-screen
+speaker changes listeners over a detail with no eyeline, establish the new pair
+before the insert or cut to the new listener on the change.
+
+## A shoulder does not speak
+
+Keep the OTS foreground witness in the cast and bind the correct shoulder. When the mouth is
+outside the crop or hidden behind the head, explicitly set the speaking turn to `off_screen`
+even if that person's hair or jacket is visible. The other mouth stays closed. Check the saved
+turn after `shot_dialogue`. If a visible speaking mouth is essential, change the camera.
+
+For each addressee change in a held shot mark the old target, the turn, and the new target.
+Give the pivot and landing their own moments and a visible cue such as eye travel or a shoulder
+entering. Set the corresponding `look` changes on the shared set. When an actor moves the axis,
+show that move before cutting to singles. Record which actor crossed and where the new line lies.
+
+When the speaker shifts attention within one line, identify the word or gesture
+at the turn. Keep one delivery. Assign the first target at the opening and the
+second with a numbered `look` change. Only split the line if it has two deliveries.
+For simultaneous replies, identify each voice and its addressee independently.
+Distinguish a group address from a change of target. Use an establishing group
+view when a single eyeline would point to two people. After an insert, restore
+the partner with a new `look` on the visible lift. A null target carried into
+the next shot does not recover a previous eyeline.

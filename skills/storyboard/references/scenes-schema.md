@@ -2533,7 +2533,7 @@ alone stays on image-to-video. The full contract is produce `video-model-selecti
 §Seedance per-cut selection. Check-scenes validates it and cost-preview returns the exact
 resolved generation settings.
 
-Render preview movies only when the user explicitly requests local playback. Never send a preview movie to a video model.
+Keep review movies local. Follow [action references by model](action-direction.md#action-references-by-model) for H3 change pictures and dedicated Blender cuboid motion clips on premium routes.
 A local `visual.video.previz` record keeps the renderer, clip, first frame, SHA-256,
 fps, seconds and camera movement. Use `handoff: "local"`. Legacy records remain
 readable. See [local review](blender-previz.md#6-local-review).
@@ -3947,8 +3947,18 @@ after a change. `completeScene` checks coverage. It cannot invent extra shots.
 
 Inspect the opening and record it with `shot_image`. Use its one-based `guideFrame`
 for each later picture. A required image must have a verified file and matching staging.
+On `STORY.actionPolicyVersion: 1` boards, gateway H3 sends the opening, each change phase,
+required compositions and camera anchors in order. Other acting poses stay local.
+For premium models with motion inputs, attach the [dedicated cuboid clip](action-direction.md#action-references-by-model)
+in `shots[].motionReferencePaths`. Pass null to clear it before selecting H3.
+To choose production stills for a single continuous H3 shot, set `shots[].actionGuides`
+in `storyboard_shot`. The shot stores the list in `videoDirection.actionGuides`.
+Start with the opening. List guide IDs, moment IDs, one-based `guide-N` selectors or
+storyboard-relative paths in performance order. Include all required compositions and
+camera anchors. Count cast and other references toward H3's nine pictures. Exclude
+Blender previews and proxies. Pass `actionGuides: null` to clear the selection.
 Check `video_plan` for that `sceneNo` and `part` equal to the shot ID. Check
-`requiredPictures`, the bound labels in the final prompt, model capacity and approvals.
+`requiredPictures`, `guideFrameInputs`, the bound labels in the final prompt, model capacity and approvals.
 Recheck after any input changes. The model's frame grid may add a handle beyond the
 authored run. Decide the trim from playback.
 

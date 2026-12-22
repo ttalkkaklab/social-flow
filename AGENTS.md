@@ -10,8 +10,8 @@ descriptions, so the writer holds the style line with the D8 scan quoted there.
 For outfit previews and shots that show a character's body, follow the
 [character build instructions](docs/directives/character-and-assets.md#character-build-across-outfits-user-directive-2026-11-29).
 
-For every channel, generate the first voice sample on a new character sheet with
-ElevenLabs `eleven_v4`. Follow the [character sheet voice instructions](docs/directives/character-and-assets.md#character-sheet-voice-samples-owner-directive-2026-12-01).
+On channels bound to Google Flow, create and sync every character sample with
+`flow_session voice`. On unbound channels use ElevenLabs `eleven_v4` for the first sample. Follow the [character sheet voice instructions](docs/directives/character-and-assets.md#character-sheet-voice-samples-owner-directive-2026-12-01).
 
 Before any Google Flow work on an episode — including shot image generation, shot sync,
 drafts, video generation, batches, or direct Flow editor prompting — register every
@@ -21,7 +21,9 @@ non-`voiceOnly` episode character in the bound Flow project first via `flow_sess
 
 ## Codex image routing
 
-Generate and edit images in Google Flow through Ego Lite. Default to Nano Banana at 2K. Verify the selected model and output resolution. If unavailable, report the limitation and ask before switching tools or resolution. This overrides older image routing instructions, including host defaults and readable text rules.
+For 쫑긋클럽 (`ears-up-club`, channel slug `dancegirl`), default to local Qwen-Image 2.1 Turbo on MLX-Serve for batches of image drafts. Use **864×1536** for 9:16 and **1536×864** for 16:9. Use Codex's built-in `image_gen` at 2K for all other images and edits, including final versions of selected drafts. Follow the [channel image directive](docs/directives/channel-overrides.md#ears-up-club-images-user-directive-2026-12-21). Google Flow remains the video provider for this channel.
+
+For all other channels, generate and edit images in Google Flow through Ego Lite. Default to Nano Banana at 2K. Verify the selected model and output resolution. If unavailable, report the limitation and ask before switching tools or resolution. This overrides older image routing instructions, including host defaults and readable text rules.
 
 ## Contribution language
 

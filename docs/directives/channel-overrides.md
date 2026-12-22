@@ -4,8 +4,28 @@
 
 ## Contents
 
+- [Ears Up Club images (user directive, 2026-12-21)](#ears-up-club-images-user-directive-2026-12-21)
 - [Ears Up Club Google Flow video default (user directive, 2026-12-19)](#ears-up-club-google-flow-video-default-user-directive-2026-12-19)
 - [Isekai Minimap channel branding (owner directive, 2026-12-06)](#isekai-minimap-channel-branding-owner-directive-2026-12-06)
+
+## Ears Up Club images (user directive, 2026-12-21)
+
+For 쫑긋클럽 (`/Volumes/data/story/ears-up-club`, slug `dancegirl`), choose the image
+model by purpose. These defaults take precedence over the general Flow default
+and older episode settings.
+
+- **Draft batches.** Generate candidates for comparison locally with Qwen-Image
+  2.1 Turbo on MLX-Serve (`ddalcu/Qwen-Image-2.1-Turbo-MLX-Serve-8bit`).
+  Use **864×1536** for portrait (9:16) and **1536×864** for landscape (16:9),
+  about 1.33 megapixels each. Scope the `mlx` override to the draft assets.
+- **All other images and edits.** Use Codex's built-in `image_gen` at **2K**.
+  This includes character sheets, outfit previews, shot references, covers and
+  channel art. Recreate a selected draft at native 2K before registering or
+  using it in production. Never enlarge the draft for that purpose.
+
+Preserve the saved channel settings and episode snapshots. Verify the model
+and the original pixel dimensions for each output. If the requested model or
+size is unavailable, explain why and ask before switching.
 
 ## Ears Up Club Google Flow video default (user directive, 2026-12-19)
 

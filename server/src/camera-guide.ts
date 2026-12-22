@@ -76,6 +76,9 @@ function takeOpening(board: Board, card: Card): string | undefined {
 
 /** The micro dolly's two pictures in viewing order, or nothing when the shot has no such move or no picture yet. */
 export function microGuide(storyboard: string, board: Board, card: Card): {start: string; end: string; guide: CameraGuide} | undefined {
+  const ownGuides = (card as {videoDirection?: {actionGuides?: unknown}}).videoDirection?.actionGuides;
+  const callGuides = (board.STRUCTURE?.scenes?.find(scene => scene.no === card.scene) as {videoDirection?: {actionGuides?: unknown}} | undefined)?.videoDirection?.actionGuides;
+  if (ownGuides || callGuides) return;
   const move = microDollyMove(board, card), picture = move && (contract().shotImage(board, card) || card.referenceImage || takeOpening(board, card));
   if (!move || !picture || !fs.existsSync(path.resolve(storyboard, picture))) return;
   const guide = deriveCameraGuide(storyboard, card, move, picture);

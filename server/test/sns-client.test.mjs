@@ -185,6 +185,9 @@ test('YouTube sets a Short cover only after processing succeeds; long-form does 
     throw new Error(`unexpected ${url}`);
   });
   const input = { title: 't', description: 'd', thumbnailFilePath: thumb, channel };
+  const changed = await publishYoutube({ ...input, videoFilePath: clip('drift.mp4', '640x360'), thumbnailSha256: '0'.repeat(64) }, fast);
+  assert.match(changed.body, /thumbnail_changed/);
+  assert.deepEqual(events, []);
   const short = JSON.parse((await publishYoutube({ ...input, videoFilePath: clip('short.mp4', '360x640') }, fast)).body);
   assert.deepEqual(events, ['poll', 'poll', 'thumbnail']);
   assert.equal(short.processingNote, undefined);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {applyIntentSize, directingFromIntent, emotionShiftAdvice, insertDetailAdvice, sizeAdvice, sizeFromIntent} from '../dist/shot-size.js';
-import {compareShotDirection, effectiveShotDirection} from '../dist/viewer-intent.js';
+import {applyIntentSize, depthIntentFindings, directingFromIntent, emotionShiftAdvice, insertDetailAdvice, sizeAdvice, sizeFromIntent} from '../dist/shot-size.js';
+import {compareShotDirection, directionRegressionWarnings, effectiveShotDirection, similarCameraSetup} from '../dist/viewer-intent.js';
 
 test('the visible cue determines which part of the same emotion needs the frame', () => {
   for (const [feel,info,expected] of [
@@ -16,6 +16,16 @@ test('the visible cue determines which part of the same emotion needs the frame'
   ]) assert.equal(sizeFromIntent({feel,info})?.size,expected,info);
   assert.equal(sizeFromIntent({feel:'긴장',info:'두 손을 함께 잡는다'},'Both hands hold a coin.'),undefined);
   assert.equal(sizeFromIntent({feel:'Fear',info:'Her face changes.'},'A corridor.')?.size,undefined);
+});
+
+test('matching a crop alone never borrows the direction of another emotion', () => {
+  const danger = directingFromIntent({feel:'Tension',info:'A stranger appears behind her in the corridor.'});
+  assert.equal(danger.size,'ws');
+  assert.equal(danger.recommendedDepth,'deep');
+  assert.doesNotMatch(JSON.stringify(danger),/void|emptiness|grief/);
+  const retreat = directingFromIntent({feel:'Anger',info:'She steps back.'});
+  assert.equal(retreat.size,'mfs');
+  assert.doesNotMatch(JSON.stringify(retreat),/pursuer|follow matching/);
 });
 
 test('directing hints, size mismatch, emotional shift and detail insert advice stay contextual and precise', () => {
@@ -113,4 +123,69 @@ test('regression guards: off-screen cues, wide-to-tight landing, pose guides, an
   });
   const diff = compareShotDirection(before, after);
   assert.ok(diff.regressions.some(r => r.includes('closing framing widened')));
+
+  // Facial shock in a corridor resolves to facial close-up rather than getting swallowed into ws by "복도".
+  const corridorShock = directingFromIntent({ feel: '충격과 당혹', info: '복도에서 그 모습을 보고 표정이 굳는다' });
+  assert.equal(corridorShock?.size, 'cu');
+  assert.equal(corridorShock?.recommendedDepth, 'shallow');
+
+  // Depth alignment flags shallow focus when feel/info depends on spatial emptiness, unless rack-focus bridges planes.
+  assert.equal(depthIntentFindings({
+    shot: { feel: '상실감', info: '텅 빈 의자와 혼자 남은 방', size: 'ws', depth: { mode: 'shallow', focus: 'hero' } },
+  })[0]?.consequential, true);
+  assert.deepEqual(depthIntentFindings({
+    shot: {
+      feel: '상실감', info: '텅 빈 의자와 혼자 남은 방', size: 'ws',
+      depth: { mode: 'shallow', focus: 'hero' },
+      techniques: [{ id: 'camera.rack-focus', from: 'hero', to: 'empty chair' }],
+    },
+  }), []);
+
+  // similarCameraSetup groups eye-level static fs/mfs/ms observer postures while respecting reciprocal OTS and tight landings.
+  const snapFs = effectiveShotDirection(undefined, { id: 'a', shot: { size: 'fs', angle: 'eye', cameraWork: { technique: 'camera.static', reason: 'Hold.' } } });
+  const snapMs = effectiveShotDirection(undefined, { id: 'b', shot: { size: 'ms', angle: 'eye', cameraWork: { technique: 'camera.static', reason: 'Hold.' } } });
+  const snapCu = effectiveShotDirection(undefined, { id: 'c', shot: { size: 'cu', angle: 'eye', cameraWork: { technique: 'camera.static', reason: 'Hold.' } } });
+  assert.equal(similarCameraSetup(snapFs, snapMs), true);
+  assert.equal(similarCameraSetup(snapMs, snapCu), false);
+
+  // Cross-scene setup convergence warns when an edit flattens scene 2 to copy scene 1 across distinct feel/info.
+  const prevBoard = {
+    STORY: { shotVideoVersion: 2 },
+    STRUCTURE: { scenes: [{ no: 1 }, { no: 2 }] },
+    SCENES: [
+      { id: 's0001', scene: 1, shot: { feel: '기대', info: '문을 연다', size: 'mfs', angle: 'eye', cameraWork: { technique: 'camera.static', reason: 'Hold.' } } },
+      { id: 's0002', scene: 2, shot: { feel: '충격', info: '눈빛이 흔들린다', size: 'cu', angle: 'high', cameraWork: { technique: 'camera.static', reason: 'React.' } } },
+    ],
+  };
+  const nextBoard = structuredClone(prevBoard);
+  nextBoard.SCENES[1].shot.size = 'mfs';
+  nextBoard.SCENES[1].shot.angle = 'eye';
+  const regWarnings = directionRegressionWarnings(prevBoard, nextBoard);
+  assert.ok(regWarnings.some(w => w.code === 'camera_setup_copied' && w.where === 's0002' && /across scenes 1 -> 2/.test(w.what)));
+});
+
+test('an authored action phase and its pose guide cannot pull the automatic opening into a facial close-up', () => {
+  const scene = {videoDirection:{actionKind:'noncontact'}, pictureBeats:[{key:'step',action:{phase:'start'}}]};
+  const plan = {feel:'분노',info:'얼굴을 노려보며 달려든다'};
+  const visible = plan.info;
+  const moments = [{id:'a',beatKey:'step',visible}];
+  const choose = (extra,guide) => {
+    const shot = {...plan,...extra};
+    applyIntentSize(shot,undefined,visible,guide ? [guide] : [],scene,moments);
+    return shot;
+  };
+  const guide = {momentIds:['a'],triggers:['opening'],framing:{subjectId:'rival',size:'ms'}};
+  assert.equal(choose({}).size,'fs');
+  assert.match(choose({}).why,/gap/);
+  assert.equal(choose({size:'cu'}).size,'cu');
+  assert.equal(choose({cutRole:'reaction'}).size,'cu');
+  assert.equal(choose({},guide).size,'ms');
+  assert.equal(choose({},{...guide,referenceUse:'pose'}).size,'fs');
+  for (const [crop,scale] of [['medium close-up','mcu'],['extreme close up','ecu'],['waist-up','ms'],
+    ['cu on Mina, hands out of frame','cu'],['close-up without headroom','cu'],
+    ['cu on Mina (hands out of frame)','cu'],['cu — doorway off-screen','cu'],
+    ['Mina, waist-up, hands out of frame','ms'],['medium shot (not a close-up)','ms'],
+    ['full length','fs'],['head to toe','fs'],['medium full shot','mfs'],['no close-up',undefined]]) {
+    assert.equal(effectiveShotDirection(undefined,{shot:{landing:{subject:'the rival',crop}}}).closingSize,scale);
+  }
 });

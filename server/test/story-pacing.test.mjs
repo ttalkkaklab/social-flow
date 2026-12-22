@@ -14,7 +14,7 @@ import pacing from '../../skills/storyboard/references/story-pacing.js';
 import cycles from '../../skills/storyboard/references/story-cycles.js';
 import {ROUTES} from '../dist/handlers.js';
 import {manageProject} from '../dist/project.js';
-import {setupProject,synopsisFixture,fictionRead} from './workflow-fixture.mjs';
+import {setupProject,synopsisFixture,fictionRead,cycle,ticketCutReview} from './workflow-fixture.mjs';
 import {manageWorkflow,requirePromptHandoff,selectedFlowDurations} from '../dist/production-workflow.js';
 
 const {analysePacing} = pacing;
@@ -474,12 +474,6 @@ test('a repeated interpretation, lost interest, spoiled secret or missed acting 
   assert.ok(codes(check()).includes('pacing_reinterpretation'));
 });
 
-function cycle(id,shotIds) {
-  const names=['goal','attempt','discovery','judgment','choice','consequence'];
-  return {id,title:'Catch the bus',actor:'Courier',shotIds,...Object.fromEntries(names.map((name,i)=>
-    [name,{text:name,shots:[shotIds[i<4?0:shotIds.length-1]]}]))};
-}
-
 test('the last reaction belongs to the final cycle without moving its witnessed choice',()=>{
   const dir=join(tmpdir(),'data','isekai-minimap','episodes','pilot','storyboard');
   for (const [choice,reaction] of [[26,6],[70,10],[76,6],[20,9]]) {
@@ -848,7 +842,7 @@ test('the fantasy channel requires reviewed pacing and binds the handoff to the 
       links:[{from:null,at:'fare',quote:plan.events[0].text,cue:plan.events[0].text,
         motive:'She needs a ride.',reason:'She has a single fare.',clarity:'clear'}]};
     return manageWorkflow({episode,action:'complete',authoringStage,expectedRevision,
-      decisionRead:{...fictionRead(expectedRevision),pacingRead}});
+      decisionRead:{...fictionRead(expectedRevision),pacingRead,...(authoringStage==='storyboard' && {cutReview:ticketCutReview(2)})}});
   };
   saveScript();
   assert.throws(()=>complete('story'),/pacing_required/);
@@ -941,11 +935,14 @@ test('episode tools bind the cold read to the revision, keep notes private and r
   assert.ok(codes(await tool('scenario_check',{path,pacingTiming})).includes('pacing_measurement'));
   const {board,save}=ticketBoard(dir,plan);
   save();
+  writeFileSync(join(dir,'story-cycles.json'),JSON.stringify({version:1,cycles:[cycle('first',['s0001'])]}));
   const boardRevision=manageWorkflow({episode,action:'status'}).authoringStatus.boardRevision;
   const handoff={episode,action:'complete',authoringStage:'storyboard',expectedRevision:boardRevision,
     decisionRead:fictionRead(boardRevision)};
   await assert.rejects(tool('production_workflow',handoff),/pacing_read/);
   handoff.decisionRead.pacingRead={observations};
+  await assert.rejects(tool('production_workflow',handoff),/cut_review_required/);
+  handoff.decisionRead.cutReview=ticketCutReview();
   await tool('production_workflow',handoff);
   const readPacing=async()=> (await tool('storyboard_read',{path:dir,level:'scenes',includeTechniques:false})).pacing;
   assert.equal((await readPacing()).status,'reviewed');

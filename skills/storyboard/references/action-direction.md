@@ -6,6 +6,17 @@ On a [version 2 board](scenes-schema.md#continuous-shots), one uninterrupted cam
 
 Use the same check on every channel, provider and retake. Start from the approved instruction. Record who acts, what changes, why it changes and what the viewer sees afterward. Keep the requested cause, roles and outcome through every rewrite. A mutual collision or an unexplained fall changes a directed event. Only stage a collision when the source calls for one.
 
+## Rehearse a physical change
+
+Use `action_rehearse` before drawing the next setup. Copy the selected tool and model exactly. For the Flow editor use `google_flow_frames` or `google_flow_ingredients`. Read the operation and picture roles before proposing new coverage. A diagnostic cannot choose a provider.
+
+1. Give each beat its moment ID, rhythm and English motion. Name the support, the path past a fixed mark and the lasting result. Use incidental for an accidental brush. Let a miss clear the silhouette. Use a separate kind on the counter, then show weight transfer before the fall. State two simultaneous motions once with a counterRhythm. Do not add an event to fill extra frames.
+2. Use one track key per invariant. Compare the last visible state with the next opening, including the people who wait and the props left behind. Pass `finalTracks` as `initialTracks` for the next run. Mark an unseen interval with `observationGap`. A mismatched state still needs a visible handoff or a deliberate editorial reset. Record conflicts and return the decision to the writer.
+3. Supply the speech floor and seconds reserved for serial activity on each shot. Keep exact dialogue on the board. Read the result aloud and rehearse at normal speed. Compare held beats with authored pace. Preserve a fast drive, a slower brake and the cost of landing when the story calls for all three.
+4. For a new scene use ordinary authoring. To enrich an existing continuous scene copy each current visible as motion and retain all existing cues. Omit support when enriching existing shots. The writer checks every proposed response and outcome. Reject duplicate actions. Keep every other moment field intact.
+5. For an additive edit of one complete v2 scene on one verified route, pass the same rehearsal input as `actionRehearsal` with `preserveAction:true` to both `shot_composition_preview` and `storyboard_shot`. Include boardRevision equal to the current board SHA and either inherited tracks or a reason for starting fresh. Patch only id, scene, unchanged summary and complete moments. Match the grouping, pace, expectedSha256 and returned proposalId. Revise the scene separately if the pace must change. Repeat on a fresh board revision. Ordinary rewrites require their own review.
+6. Compare the final unsigned actionDirection with the plan, picture slots and compiled words. A `local_pose_only` guide stays off the wire. Inspect the written event without its guide. Disclose these local pictures with the prompt and cost. After the user approves that plan, repeat its sorted shotId/momentId list in `video_approve.localPoseIds`. Preserve existing speech, camera, selection and attempt rules.
+
 ## Write the performance before the prompt
 
 1. Identify what each participant wants to keep, what changes their expectation and how the viewer can see the cost. Keep the private motive in the plan. Put the glance, posture, breath or loss of balance on screen. Use the approved tone. Deliberate comic timing, stillness and slow motion are valid choices.
@@ -27,17 +38,46 @@ For example, on a six-second shot a courier and a porter struggle to save a parc
 
 In this example the short draft adds the rattle of wheels, a skid and a muffled thump. The compiler adds the three events exactly where the board places them. Keep the approved action and ending sentences in the moments. Do not paste another account of the same events into the draft.
 
+### Action references by model
+
+Choose the provider from the user or channel before preparing inputs. Apply the same method to retakes. Keep explicit source edits and custom guide lists intact.
+
+**Gateway MiniMax H3.** On a continuous v2 shot, draw each decisive change as a finished production picture at the planned angle. Mark contact with `pictureBeats[].action.phase: "change"` and link its key to a required moment. For a release, reveal or other change outside an exchange use `pictureNeed: "required"` and `referenceUse: "composition"`. Record the pictures with `shot_image`. With action policy 1, planning selects the opening, changes, required compositions and camera anchors in order. Additional pose studies stay local unless selected. Inspect the submitted labels, appearance and order within the nine-picture limit including cast. Never attach a motion movie to a new H3 shot or pin a change to an exact frame.
+
+**Premium video reference models.** For staged action on Higgsfield, Wan, Seedance, Muse or Kling with video reference support, render a separate [cuboid motion track](cuboid-motion.py). Use the approved duration, aspect ratio, stage coordinates and camera work. Give each participant one colored block. Key anticipation, contact, recoil and settling separately. Preserve bystanders, depth order, props and the final positions of fallen actors. Keep the camera on the planned path through contact. Inspect the whole movie for sliding, intersections, timing and framing. Never use the review animatic or articulated mannequin render as this input.
+
+Run from the storyboard directory with the plugin root in `PLUGIN_ROOT`. Write the shot-specific track first. Coordinates are metres, Z up. Each block key holds a zero-based frame, centre XYZ and XYZ rotation in degrees. Camera keys hold a frame, position and look target. Include the first and last camera keys. This compact example shows one push.
+
+```json
+{"size":[960,540],"fps":24,"frames":96,"lensMm":35,
+ "camera":[[0,[0,-6,1.3],[0,0,1]],[40,[0.45,-5.6,1.1],[0,0,1]],[72,[1,-5.8,1.7],[0.95,0,0.85]],[95,[1.1,-6.1,1.9],[0.95,0,0.85]]],
+ "blocks":{
+   "lead":{"size":[0.5,0.4,1.8],"color":[0.04,0.11,0.6],"keys":[[0,[-1,0,0.9],[0,0,0]],[40,[-0.25,0,0.93],[0,6,0]],[65,[-0.4,0,0.9],[0,0,0]]]},
+   "rival":{"size":[0.5,0.4,1.8],"color":[0.7,0.1,0.04],"keys":[[0,[0.4,0,0.9],[0,0,0]],[40,[0.4,0,0.9],[0,0,0]],[58,[1,0,0.82],[0,45,0]],[72,[1.6,0,0.25],[0,90,0]]]}}}
+```
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P "$PLUGIN_ROOT/skills/storyboard/references/cuboid-motion.py" -- motion/s0001.json motion/s0001-cuboid.mp4
+```
+
+Attach `motionReferencePaths:["motion/s0001-cuboid.mp4"]` on the same row in `shot_composition_preview.draft` and `storyboard_shot.shots`. Give revised clips a fresh filename ending in `-cuboid.mp4`. Clear obsolete `actionGuides` or `motionReferencePaths` with null when changing routes. Verify the video role, approved shot pictures, character images and voice references in the outgoing request. Use the movie only for blocking, timing and camera movement. Render the intended appearance throughout, with no visible blocks or unplanned cuts.
+
+When the user or channel specifies Higgsfield MCP Wan 3.0 (`wan3_0`), use that MCP directly. Inspect its current limits, attach the silent track as a video reference and the production pictures as image references, and identify each role in the prompt. Keep native dialogue and voice bindings. Check the quote and the actual output. The gateway Higgsfield catalog and HappyWan have separate model identifiers. Do not substitute either for this MCP selection.
+
 ### Camera and motion
-- **Anchor on one shared opening image, not multi-still pose hopping**: Establish both fighters, their weapons, outfits and shared space in a single opening reference image (`Start` / `referenceImage`), keeping intermediate pose guides local (`noPreviz: true`) so the video model is driven by continuous motion text instead of freezing between static stills.
+- **Establish the action in one opening picture.** Show both fighters, their weapons and the shared space. Write each phase in order in `pictureBeats[]` and `moments[]`. On gateway H3 include the decisive change in the same framing as the action. In Flow keep `noPreviz: true`.
+- **Choose extra H3 guides for one continuous shot.** When the author approves multiple production stills, set `storyboard_shot` → `shots[].actionGuides` on a version 2 board. List the opening first, then each guide in performance order. Use a guide ID, moment ID, one-based `guide-N` or storyboard-relative path. Include required compositions and every camera anchor. Two portraits leave room for seven pictures in H3's nine slots. Record each picture with `shot_image` and verify its label in the compiled prompt. Use one duration for the whole shot. Leave Blender previews and proxies out. Set `actionGuides: null` to restore the default.
 - **Carry the reaction forward.** Preserve the established scale. Let the larger figure's movement take time to settle while the second figure starts reacting. Keep the effect of one event visible until another event changes it.
 - **Move for a reason.** Choose one move or an intentional hold. Keep enough ground visible to read a change of balance. A camera that perfectly tracks both people can hide their travel. Use background parallax or let the view catch up.
 - **Describe what moves.** Let the opening picture establish appearance. Put movement in the ordered moments and use the draft for additional visual or sound cues. Use a visible change in the surroundings to make travel legible.
 - **Start in the pictured state.** Never ask someone to enter a pose they already hold. Preserve identity and the current object state. Avoid theatrical resets between events.
 - **Evaluate each moment along opening → path → landing.** In a continuous v2 shot (up to 14 s), a single camera run may open wide (`fs`/`mfs`) for spatial relation and contact (`start`/`change`), hold body consequence, and push in to a tight non-pose landing (`cu`) for the emotional reaction. Never force a quiet insert inside an action scene into wide framing, and never let three or more consecutive tight action shots run without a spatial reset.
 - **Stage 9:16 vertical action along depth (Z-axis) and height (Y-axis).** Avoid fast horizontal pans (`camera.pan-left`/`pan-right`/`whip-pan`) across narrow vertical frames; stage foreground-to-midground depth, vertical tilts, or motivated push-ins/pull-outs while keeping primary contact and faces inside the central 30%–70% vertical band.
+For a change during travel, set the moment's `cameraSize` to the planned crop in the continuous video or bind a composition guide with `momentIds`, `framing.subjectId` and `framing.size`. Keep any required action pictures. The crop describes the video even when a guide serves only as a pose. A close landing cannot establish the framing of an earlier impact. For a decisive read, set `requiresRead` and its source `readWindow`. Check the visible support foot on kicks, the gap at closest approach on misses and the grip through sustained action. Keep a single run when each moment reads.
+
 Respect an explicitly requested tempo, fixed view or noncontact event. Choose a camera path that reveals the cause and lands on the consequence. Check both silhouettes at the decisive moment. Keep a continuous setup together within the model limit and the 14-second board limit when one uninterrupted run is intended.
 
-Inspect the resolved request, including inherited text, reference order and native dialogue. Render preview movies only when the user explicitly requests local playback. Never send a preview movie to a video model. Ask an independent reader what happened before showing the intended answer. Verify the retained playback at normal speed with and without sound. Hold submission or selection if the account differs from the source or evidence is missing.
+Inspect the resolved request, including inherited text, reference order and native dialogue. Keep review movies local. Follow [action references by model](#action-references-by-model) for H3 change pictures and dedicated Blender cuboid motion clips on premium routes. Ask an independent reader what happened before showing the intended answer. Verify the retained playback at normal speed with and without sound. Hold submission or selection if the account differs from the source or evidence is missing.
 
 ## Contents
 
@@ -98,7 +138,7 @@ explain a choice. Scene state does not rewrite the baseline character identity.
    on routes that support it. Make the references agree on identity, wardrobe,
    light and geography. For overlapping characters, location changes or difficult
    camera movement, inspect the staged Blender stills.
-   Use only explicitly supplied footage for motion references. For an edit of a specific source MP4 on gateway H3, set `videoDirection.sourceVideoPath`. The source guides the performance throughout that edit. Other reference routes can take `motionReferencePaths` for camera movement and timing. On a picture-only route, draw the needed pose from the clip into the composition.
+   Use the directed cuboid track or explicitly supplied footage for motion references. For an edit of a specific source MP4 on gateway H3, set `videoDirection.sourceVideoPath`. The source guides the performance throughout that edit. Other reference routes can take `motionReferencePaths` for camera movement and timing. On a picture-only route, draw the needed pose from the clip into the composition.
 4. Use the same shot fields on every model. In `shot_prompt`, describe the initial
    pose and positions in `start`, the visible change and camera cue in `action`,
    the resulting pose or continuing motion in `end`, and the sound at its visible
@@ -430,3 +470,12 @@ Stage both participants in one coordinate system. Read their confirmed standing 
 For image-conditioned video, give each visible participant a consistent position and a concrete verb. Describe camera travel, changes in the surroundings and their order. Assign each reference a job. Keep proxy shapes out of the live-action appearance. Use [Google’s motion guidance](https://docs.cloud.google.com/gemini/platform/models/video/best-practice) and [Flow reference instructions](https://support.google.com/flow/answer/16353334). A single continuous camera path can cover multiple moments. Duration alone never proves that it works.
 
 Play the candidate at normal speed without sound. Find the first movement, the shared change and the visible reaction. Step through each boundary for separation, sliding, delayed response and changes in body size. Play with sound and check synchronization. Reject a missed interaction, inert counterpart, disappearing pose, unintended change of size, visible proxies or a camera that hides the event. Judge physical plausibility separately from whether the requested event happened, as in [VideoPhy-2](https://arxiv.org/abs/2503.06800).
+
+## Resolve action attributes
+
+For a new physical performance on an existing continuous v2 scene, rehearse a structured alternative with `action_resolve`. Keep other boards unchanged. Only adopt after reading the proposed changes. Use route `gateway_h3` or `google_flow` for an individual continuous shot. Both consume the same reviewed motion, outcomes and speech order. Other operations are preview only. Respect channel routing. In particular, Isekai Minimap combat uses the external Higgsfield Wan 3.0 handoff with its cuboid track unless explicitly overridden.
+
+1. Read the current board. Pass path, sceneNo and expectedSha256. The result lists profiles, vocabulary and moment IDs. Supply a draft with version 1, source (a literal scene event or summary excerpt), entities (stable IDs to short English nouns), motions and optional locks. Each motion uses id, shot, moment, actor, kind, profiles, verb, path, rhythm, optional prop and attributes, and effects. Supply multiple motions on one moment for simultaneous actions. Use cause for a later reply. Keep the scene's other moments intact.
+2. Follow earliestStage. Choose only evidenced values. A motion may activate several profiles. Use an empty profile list for generic mechanics. Outcomes belong to their target. Use one swing with a miss and a later stone contact. Each effect needs its own id, shot, moment, target, outcome and witness landmark. Record state changes with deltas. Omit sound on a silent effect. A lock binds a leaf such as swing.effects.guard.outcome to its value and a literal evidence span. To revise a leaf send the returned draft and previousDigest with edits containing path, before and value. Otherwise resubmit the full draft.
+3. Inspect clauses against the script, camera and retained moments. At preview_ready pass returned draft as actionSpec and shots as draft to shot_composition_preview. Send those same shots and actionSpec with expectedSha256 and proposalId to storyboard_shot. Keep this separate from preserveAction enrichment. Read actionChange.clearPromptIds. Saving the reviewed rewrite clears exactly those superseded drafts. To exit, preview actionSpec set to null with the complete unchanged scene and repeat it at save.
+4. Save only the structuredPrompt returned by prompt_read via prompt_write. The selected adapter supplies the ordered motion and native turns. For Flow, inspect flow_prepare and the flow_session diff. When a required intermediate or closing picture is present, use Ingredients, noPreviz and storyImages in attachment order. Keep the opening first. Never drop a required picture to fit the editor. Inspect the final plan and delivered composition stills. A preview does not authorize an external submission or certify physical motion. Review muted, then with native audio.

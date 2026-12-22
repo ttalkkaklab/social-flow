@@ -28,11 +28,11 @@ function assertVersion(board) {
 // whole-scene call.
 const SCENE_SHARED_KEYS = ['stagedAction', 'sound', 'dialogueVoice', 'fps'];
 // Keys of a scene's videoDirection that one model call needed. On a shot-video board the shot states each of these.
-const SCENE_CALL_KEYS = ['prompt', 'durationSeconds', 'h3Pacing', 'referenceContinuity', 'keyframes', 'oneTake', 'audio', 'sourceVideoPath', 'motionReferencePaths', 'continuation', 'action', 'camera'];
+const SCENE_CALL_KEYS = ['prompt', 'durationSeconds', 'h3Pacing', 'referenceContinuity', 'keyframes', 'oneTake', 'audio', 'sourceVideoPath', 'motionReferencePaths', 'continuation', 'actionGuides', 'action', 'camera'];
 // Keys a shot may state for its own call beside its card (card.videoDirection): the authored prompt, the
 // sentence the call opens on and a sound of this shot alone. The board schema (msr-opening.ts
 // shotVideoDirectionSchema) takes exactly these, and the call is sent no other.
-const SHOT_CALL_KEYS = ['prompt', 'emotion', 'sound', 'sourceVideoPath', 'motionReferencePaths', 'continuation'];
+const SHOT_CALL_KEYS = ['prompt', 'emotion', 'sound', 'sourceVideoPath', 'motionReferencePaths', 'continuation', 'actionGuides'];
 // Camera rows a scene owned by picture beat. The scene keeps its policies in words; the shot states the camera.
 const CAMERA_ROWS = ['cameraMoves', 'cameraHolds', 'cameraRest', 'camera'];
 // The cut plan is the scene's. A shot call is sent that shot's own camera work.
@@ -146,7 +146,7 @@ const callCard = card => !hasAllStates(card) || !card.performance?.some(event =>
 const shotUnits = cards => cards.map(card => ({key:card.id, shotIds:[card.id]}));
 
 /** The scene direction one shot call receives: what the scene shares, then what the shot states. */
-function shotCallDirection(scene, card, language) {
+function shotCallDirection(scene, card, language, actionPolicyVersion) {
   const design = statedStates(card), own = card.videoDirection ?? {};
   const stated = hasAllStates(card), seconds = callSeconds(card, language, scene);
   // A call's opening sentence names what this shot shows; the scene's emotional arc covers shots it does not.
@@ -154,6 +154,8 @@ function shotCallDirection(scene, card, language) {
   return {
     ...Object.fromEntries(Object.entries(scene.videoDirection ?? {}).filter(([key]) => SCENE_SHARED_KEYS.includes(key))),
     ...(card.moments ? {stagedAction:moments.phases(scene,card).length > 0} : {}),
+    ...(actionPolicyVersion===1 && card.moments && (scene.videoDirection?.actionPace==='authored' || scene.videoDirection?.actionKind==='stillness') &&
+      moments.phases(scene,card).length ? {actionPace:'authored'} : {}),
     ...(emotion ? {emotion} : {}),
     ...(stated ? {referenceContinuity:{opening:design.before, bridge:design.action, closing:design.after,
       groups:[{throughCard:1, action:design.action}]}} : {}),
@@ -229,7 +231,7 @@ function shotCallView(board, sceneNo, shotId) {
   view.frames = start ? {start} : {};
   // callCard removes the acting cues already represented in the action prose.
   // Calculate the duration on the original event list before that projection.
-  view.videoDirection = shotCallDirection(scene, original, board.STORY?.language);
+  view.videoDirection = shotCallDirection(scene, original, board.STORY?.language,board.STORY?.actionPolicyVersion);
   view.part = shotId;
   view.shotUnit = true;
   return {...board,

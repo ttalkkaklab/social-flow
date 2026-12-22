@@ -32,7 +32,7 @@ function episodeAuthoring(dir, board = {}, saved = {}, {interactiveEvidence = fa
   const selectedPlan = reviewed?.option?.storyStages;
   const needsSynopsis = selectedPlan && !sameStoryStages(selectedPlan,storyStages);
   const storyRevision = draft && detail && !needsSynopsis ? digest([synopsis, scenario]) : null;
-  const cycleHashes = cycleDocuments(dir);
+  const cycleHashes = cycleDocuments(dir,board);
   const boardRevision = board.SCENES?.length ? performanceRevision(dir,board,storyRevision,scenario,cycleHashes) : null;
   // A pinned draft loses its approval when the approved prefix changes.
   let memoryCurrent = true;

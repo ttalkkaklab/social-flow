@@ -1,14 +1,36 @@
 ---
 name: review-cut-images
 description: >
-  Reviews and improves cut images; stops before video generation. Use only when the user asks for an image review.
+  Reviews cut images on request. Stops before video generation.
 argument-hint: "[episode-or-storyboard-path]"
 allowed-tools: ["mcp__social-flow__composition_check", "mcp__plugin_social-flow_social-flow__composition_check", "mcp__social-flow__character_proportion", "mcp__plugin_social-flow_social-flow__character_proportion", "Read", "Write", "Edit", "Bash", "Agent", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__shot_icons", "mcp__plugin_social-flow_social-flow__shot_icons", "mcp__social-flow__shot_image", "mcp__plugin_social-flow_social-flow__shot_image"]
 ---
 
 # Review Cut Images
 
-Runs only when the user asks for it (user directive 2026-10-31); no other step waits on it.
+For final picture selection read the full location history with
+[composition review](../review-composition/SKILL.md). A conflict blocks the
+shot. Keep `selection:unverified` out of the approved set too. Recover earlier
+reads, missing native detail or hidden contact before requesting a retake.
+Camera planning may continue before images exist. Inspect the earliest failing
+frame and repeat the incoming and outgoing joins after each repair.
+
+Use the [waypoint and surface checks](../storyboard/references/spatial-continuity.md#a-change-between-keys).
+Mark a changed graphic, missing set detail or soft focus target as a conflict even
+when the hand and actor IDs match. Compare the original opening, every grip change
+and the first view after release. Name the specific detail to repair.
+
+
+Use [the shared set and observation example](../storyboard/references/spatial-continuity.md). Inspect the actual start, action and landing in order. Record missing images as unverified. Reject an unexplained seat swap, missing witness or changed window even when prompt and Blender agree. Compare the previous sequence before accepting the first reverse.
+
+Inspect an object turn in three states. Track wrist rotation, the thumb and the opposite
+fingers through the edge-on view. A changed label on an identical grip is a conflict.
+Identify who can actually see the printed side. An actor may react to the gift or a
+spoken invitation without reading the outward face. If the line depends on reading,
+stage a credible reading angle. Log `propSpans` on returns to a fixed setup and check
+`joinChecks` even when a different fault has already disqualified a frame.
+
+The full report runs on request. Always check the selected picture against its intended instant before accepting it during generation.
 Use `composition_check` for the current shot and its incoming cut. Follow [composition review](../review-composition/SKILL.md) for evidence and scope.
 Follow [the production order](../_shared/production-workflow.md).
 
@@ -28,3 +50,20 @@ head-to-body or head-to-shoulder proportion mismatches with `character_proportio
 re-review, or `resolve_manual` for uncertain poses). Preserve old media and
 failed reports, and reuse unaffected files. Never spend beyond existing authorization to
 chase a pass. Stop after the review.
+
+## Return to the incoming frame
+
+For each original submit `pictureReads[].details` with `wardrobe`, `prop` and `set`.
+Use `match`, `changed` or `hidden` for each. Compare the same visible span of
+buttons, fastenings and seams. A button outside the new crop proves nothing.
+Compare the paper edges, holes, printed side and silhouette at the same angle.
+Inspect the set on both sides of a window. Use `changed` for an unexplained
+difference, name it in the observation and inspect the retake again. Treat
+`selection:blocked` as a failed image review. A missing check stays unverified.
+Do not use the camera design receipt to accept a picture.
+
+When the last visible grip leaves frame, record `departures` on the new picture
+with the actor, side, held prop, exit edge and cue. For example
+`[{"actor":"host","side":"left","holding":"slip","edge":"bottom","cue":"Both wrists fall below the counter."}]`.
+The same grip at another height then needs a path review. A different owner still
+needs evidence of the transfer. Leave any invisible interval unverified.

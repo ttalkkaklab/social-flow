@@ -94,9 +94,16 @@ function save(file, value) {
 function preview(audition) {
     return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Voice audition</title><style>body{font:18px system-ui;max-width:800px;margin:40px auto;padding:24px;color:#17212b;background:#f5f3ee}article{padding:24px;margin:20px 0;background:white;border:1px solid #d8d4cc;border-radius:12px}audio{width:100%}small{color:#52616b}</style><h1>${audition.candidates.length} voice candidates</h1><p>Listen to the same line and choose your preferred candidate number in chat. The character voice is not locked until you select one.</p><blockquote>${escape(audition.sampleText)}</blockquote>${audition.candidates.map(c => `<article><h2>${c.id}. ${escape(c.label)}</h2><p>${escape(c.reason)}</p><audio controls preload="metadata" src="candidate-${c.id}.wav"></audio><small>${escape(c.tts.engine)} · ${escape(c.tts.model || '')} · ${escape(c.tts.voiceId)}</small></article>`).join('')}</html>`;
 }
+const flowSheet = (file) => createRequire(import.meta.url)('../../skills/_shared/flow-voice.js').boundSheet(file);
+function requireLocalCasting(file) {
+    if (flowSheet(file))
+        throw new Error('flow_voice_required: use flow_session voice on the bound channel');
+}
 /** Create paid previews, or apply only the candidate explicitly selected by the user. */
 export async function manageVoiceAudition(args) {
     args = voiceAuditionSchema.parse(args);
+    if (args.identityPath && ['bind_registered', 'create'].includes(args.action))
+        requireLocalCasting(args.identityPath);
     if (args.action === 'bind_registered')
         return bindRegisteredVoice(args);
     if (args.action === 'create' || args.action === 'plan') {
@@ -121,6 +128,11 @@ export async function manageVoiceAudition(args) {
             const compiled = args.sampleText ? compileSample(args.sampleText, args.acting, tts, args.sampleTurns) : undefined;
             return { ...choice, tts, match: compareVoiceMetadata(target, choice.metadata), ...(compiled ? { compiled } : {}) };
         });
+        if (args.action === 'plan' && flowSheet(identityPath))
+            return {
+                identityPath, identitySha256: hash(source), target, review: 'not_reviewed', sheetSampleModel: { engine: 'google-flow' },
+                instruction: 'Use flow_session sheets and voice. Inspect or create a Flow custom voice, then pin the verified preview for this episode.'
+            };
         const previousSelection = blocks.some(block => typeof block.voiceSelection?.audioSha256 === 'string');
         const hasLegacySample = blocks.some(block => block.tts) && existsSync(join(dirname(identityPath), 'voice.wav'));
         const firstSample = !previousSelection && !hasLegacySample;
@@ -242,6 +254,7 @@ function bindRegisteredVoice(args) {
 /** Pin one generated candidate: identity tts and voiceSelection, the sheet's voice.wav and sample.txt. */
 function selectCandidate(auditionPath, candidateId, userSelection) {
     const audition = JSON.parse(readFileSync(auditionPath, 'utf8'));
+    requireLocalCasting(audition.identityPath);
     if (audition.status !== 'ready' || ![1, 3].includes(audition.candidates.length))
         throw new Error('Select only from a complete, unselected audition or sample');
     const chosen = audition.candidates.find(c => c.id === candidateId);

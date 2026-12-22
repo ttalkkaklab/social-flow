@@ -30,6 +30,8 @@ generation. A real time jump or new event can earn a cut in the same room.
 
 ## Compare the uninterrupted performance first
 
+Minimize calls at each continuous setup. A new state ID can describe the next pose at the same camera. Compare the actual camera endpoints and the place before requesting another call. Rehearse the performance without per-card padding, including any necessary silence and simultaneous gestures. Keep each run through 14 seconds inclusive or the lower route ceiling in one shot. Resolve `shot_merge_candidate` by keeping one opening and staging later changes as ordered reference images and action in the same prompt. A longer independent action or hold needs explicit timing or a concrete cut reason. Review `shot_run_review` separately when a presenter continues over different pictures. Preserve time jumps, deliberate reveals and supplied takes.
+
 1. Read each complete scene's ordered speech and physical actions without its proposed
    shot breaks. Mark the discovery, decision or consequence that changes attention.
 2. Call `storyboard_read` and use `boundaryReview.shots` and `boundaries` in **playback**

@@ -389,7 +389,8 @@ describe('beat references through public shot edits', () => {
       return read();
     };
     const opening = {speaker:'guard',tts:'Check the time.'};
-    let board = await edit([opening,probe,admitted]);
+    let board = await edit([opening,{...probe,scenarioLine:'ask-for-form'},admitted]);
+    assert.equal(board.SCENES[0].narration[1].scenarioLine,'ask-for-form');
     const inserted = board.SCENES[0].narration[0].id;
     assert.equal(inserted,'s0001-l3');
     assert.deepEqual(board.SCENES[0].performance.map(e=>e.group ?? e.withGroup),[1,2,3,3]);
@@ -400,11 +401,13 @@ describe('beat references through public shot edits', () => {
     assert.deepEqual(board.STORY.beats[1],secondBeat);
     assert.deepEqual(board.SCENES[1].performance,second.performance);
     board = await edit([admitted,{...opening,id:inserted},probe]);
+    assert.equal(board.SCENES[0].narration[2].scenarioLine,'ask-for-form');
     assert.deepEqual(board.STORY.payoff,ref(1,1,admitted.tts));
     assert.equal(board.SCENES[0].performance[3].withGroup,1);
     assert.deepEqual(board.SCENES[0].performance[0].audience,{speaker:'The guard'});
     assert.deepEqual(board.STORY.beats[0].start,{shot:1,event:4});
-    board = await edit([{...opening,id:inserted},probe]);
+    board = await edit([{...opening,id:inserted},{...probe,scenarioLine:null}]);
+    assert.ok(!('scenarioLine' in board.SCENES[0].narration[1]));
     assert.equal(board.SCENES[0].performance.at(-1).withGroup,0);
     assert.equal(board.STORY.beats[0].start.event,0);
     assert.equal(board.STORY.payoff.event,0);
@@ -424,6 +427,12 @@ describe('beat references through public shot edits', () => {
     assert.deepEqual(board.STORY.payoff,ref(1,2,probe.tts));
     assert.equal(board.SCENES[0].performance.at(-1).withGroup,2);
     assert.deepEqual(board.STORY.beats[0].start,{shot:1,event:3});
+    const revised = board.SCENES[0].narration.map(({id,speaker,tts})=>({id,speaker,tts}));
+    const result = writeShotDialogue({path:dir,shots:[{id:first.id,lines:[{...revised[0],scenarioLine:'unknown-key'},revised[1]]}]});
+    assert.ok(result.findings.some(row=>row.level==='warn' && row.what.includes('unknown-key')));
+    assert.equal(read().SCENES[0].narration[0].scenarioLine,'unknown-key');
+    board = await edit([{...revised[0],tts:'Look at the seal.'},revised[1]]);
+    assert.ok(!('scenarioLine' in board.SCENES[0].narration[0]));
   });
 
   it('shot_dialogue carries the actual listener into a new story-first performance and keeps private IDs out of the audience export', async () => {
@@ -1762,7 +1771,7 @@ describe('clichés are chosen for the story and recorded on the board', () => {
     // A scene removed later leaves a reference the report and the digest name.
     writeStoryScenes({ path: second, scenes: [{ sequence: 'q1', no: 1, place: '숲', time: '낮', event: 'e', summary: '씬 1' }] });
     writeStoryCliches({ path: second, uses: [{ id: plain.id, scenes: [1] }] });
-    const gone = applyStoryboard({ path: second, draft: true, removeScenes: [1] }, { outline: true });
+    const gone = applyStoryboard({ path: second, draft: true, expectedSha256:readBoard(second).sha256, removeScenes: [1] }, { outline: true });
     assert.match(gone.board.join('\n'), /names scene 1, which is not on the board/);
     assert.ok(writeStoryCliches({ path: second }).findings.some((f) => f.code === 'cliche_scene_missing' && /scene 1/.test(f.what)));
   });
@@ -1826,7 +1835,7 @@ describe('icon attributes come after every shot\'s characters', () => {
       {id:'s0002',shot:{...shots()[1],shot:{...shots()[1].shot,size:'mcu',angle:'high',depth:{mode:'shallow',focus:'Mochi eyes'},techniques:[{id:'camera.rack-focus',reason:'Shift focus',from:'Mochi eyes',to:'the bracelet'}],cameraWork:{technique:'camera.dolly-out',cue:'She looks down.',target:'Mochi face',path:'Pull back slowly.',end:'Mochi alone.'}}}},
     ]});
     assert.equal(directed.written,true,JSON.stringify(directed.findings));
-    // Flatten s0002 to copy s0001's camera while keeping feel/info unchanged -> emits both regression and copied-setup warnings (non-blocking).
+    // Matching distance and angle weakens the reaction, but focus still distinguishes the setups.
     const flattened=applyStoryboard({path:dir,draft:true,shotsById:[
       {id:'s0002',shot:{...shots()[1],shot:{...shots()[1].shot,size:'mfs',angle:'eye',depth:{mode:'shallow',focus:'the door'},techniques:[],cameraWork:{technique:'camera.static',reason:'Keep eyeline.'}}}},
     ]});
@@ -1834,7 +1843,12 @@ describe('icon attributes come after every shot\'s characters', () => {
     const reg=flattened.findings.find(f=>f.code==='direction_emotion_regression' && f.where==='s0002');
     assert.ok(reg && reg.level==='warn');
     assert.match(reg.what,/size widened.*angle flattened.*movement flattened.*focus target changed.*rack-focus removed/);
-    assert.ok(flattened.findings.some(f=>f.code==='camera_setup_copied' && f.where==='s0002' && f.level==='warn'));
+    assert.ok(!flattened.findings.some(f=>f.code==='camera_setup_copied'));
+    const copied=applyStoryboard({path:dir,draft:true,shotsById:[
+      {id:'s0002',shot:{...shots()[1],shot:{...shots()[1].shot,depth:shots()[0].shot.depth}}},
+    ]});
+    assert.equal(copied.written,true,JSON.stringify(copied.findings));
+    assert.ok(copied.findings.some(f=>f.code==='camera_setup_copied' && f.where==='s0002' && f.level==='warn'));
 
     // Symmetrical reverse OTS (different subjectId/viewerId) does NOT trigger camera_setup_copied.
     const reverseOts=applyStoryboard({path:dir,draft:true,shotsById:[
@@ -2765,6 +2779,8 @@ describe('images and the video prompt follow the icon attributes', () => {
     scene.pictureBeats=states.map((opening,i)=>({key:'b'+i,summary:opening,opening,
       action:{exchange:'window',phase:['start','change','reaction'][i]}}));
     const card=win.SCENES[1];
+    card.shot.angle ??= 'eye';
+    card.shot.depth ??= {mode:'shallow',focus:'the brass latch'};
     card.shot.cameraWork={technique:'camera.static',reason:'Her hand and the latch stay in view.'};
     card.shot.videoDesign={before:'Mina holds the wrong key.',action:'She opens the window.',after:states[2]};
     card.edit={in:0.1,out:4.5};
@@ -2857,6 +2873,8 @@ describe('images and the video prompt follow the icon attributes', () => {
     const prior=structuredClone(second);
     prior.id='s0001';
     prior.scene=2;
+    const {intentKey}=await import('../dist/viewer-intent.js');
+    prior.shot.directedFor=prior.shot.intentKey=intentKey(prior);
     changed.STRUCTURE.scenes.unshift({...structuredClone(changed.STRUCTURE.scenes[0]),no:2});
     prior.visual.guideFrames.at(-1).path='places/key.png';
     prior.visual.guideFrames.at(-1).sha256=createHash('sha256').update(png).digest('hex');
@@ -2942,6 +2960,10 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.deepEqual(current,expected);
     assert.equal(status().validatedRevisions.storyboard,reviewed);
     await assert.rejects(ROUTES.shot_image(duplicate.complete),/request_stale/);
+    const retouch=shotImageRequest({path:dir,id,frame:'start',guideFrame:2,editExisting:true,
+      prompt:'Restore the brass finish.',preserve:'Keep the hand position.'});
+    assert.ok(retouch.inputs.includes(join(dir,current.visual.guideFrames[1].path)));
+    assert.ok(!retouch.inputs.includes(join(dir,current.visual.guideFrames[2].path)));
     const edited = await capture(2);
     writeFileSync(join(dir,'images',edited.requestId+'.png'),png);
     const file = join(dir,expected.visual.guideFrames[1].path);
@@ -3081,6 +3103,23 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.equal(end.inputs[0], start.file);
     assert.ok(!end.inputs.includes(join(dir, 'places/room.png')));
     assert.equal(shotIconsSchema.safeParse({ path: dir, shots: [{ id: 's0002', backgroundView: 'left' }] }).success, false);
+  });
+  it('updates an axis label and clears mutually exclusive neutral and crossing claims',()=>{
+    const {dir}=pictureBoard();
+    icons(dir);
+    const write=patch=>writeShotIcons(shotIconsSchema.parse({path:dir,shots:[{id:'s0002',...patch}]}));
+    const read=()=>readBoard(dir).win.SCENES[1].shot;
+    const lineCrossing={method:'neutral',from:'old bank',to:'new bank',reason:'On-axis bridge.',bridgeShot:'s0001'};
+    write({space:{line:'old bank'}});
+    assert.equal(read().space.line,'old bank');
+    write({lineNeutral:true});
+    assert.equal(read().space?.line,undefined);
+    write({lineCrossing});
+    assert.equal(read().space.line,'new bank');
+    assert.equal(read().lineNeutral,undefined);
+    assert.throws(()=>write({lineNeutral:true,lineCrossing}),/shot_axis_conflict/);
+    write({lineNeutral:true});
+    assert.equal(read().lineCrossing,undefined);
   });
   it('content-led view survives icon writes and image planning, replaces legacy direction and invalidates saved media', () => {
     const { dir } = pictureBoard();
@@ -3584,6 +3623,348 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.equal(finalImage.inputs[0],finalOpening.file);
     assert.match(finalImage.prompt,/final shot’s opening composition/);
   });
+  it('retains the incoming landing and invalidates a cut when only waypoint bytes or focus change', () => {
+    const {dir}=pictureBoard();
+    icons(dir);
+    const {file,win}=readBoard(dir);
+    const [a,b]=win.SCENES;
+    for (const name of ['start','via','end','other']) writeFileSync(join(dir,name+'.png'),name);
+    a.referenceImage='start.png';
+    b.referenceImage='other.png';
+    a.visual.guideFrames=['start','via','end'].map(cameraAnchor=>({cameraAnchor,required:true,
+      triggers:[cameraAnchor==='start'?'opening':'continuity'],picture:cameraAnchor,path:cameraAnchor+'.png'}));
+    writeFileSync(file,serializeBoard(win));
+    const args={path:dir,shotId:b.id};
+    const before=checkComposition(args).shots[0];
+    assert.equal(before.incoming.end.path,'end.png');
+    assert.equal(before.incoming.guides[1].image.path,'via.png');
+    args.reviewed=[{shotId:b.id,basis:before.basis}];
+    const original=checkComposition({path:dir,shotId:a.id}).shots[0];
+    assert.equal(original.pictureReview,'unverified');
+    const reads=original.pictureChecks.map(check=>({shotId:a.id,basis:original.basis,slot:check.slot,
+      sha256:check.sha256,reviewer:'Host',observation:'The envelope stays under the glass.',verdict:'consistent'}));
+    const audit=()=>checkComposition({path:dir,shotId:a.id,pictureReads:reads}).shots[0];
+    const landing=reads.at(-1);
+    landing.hands=[{actor:'guest',side:'right',holding:'slip',height:'waist'}];
+    const arrival={...landing,shotId:b.id,basis:before.basis,slot:before.pictureChecks[0].slot,
+      sha256:before.pictureChecks[0].sha256,hands:[{actor:'mina',side:'left',holding:'slip',height:'chest'}]};
+    const joinRead=()=>checkComposition({...args,pictureReads:[...reads,arrival]}).shots[0].joinChecks;
+    assert.deepEqual(joinRead(),['prop_transfer_unseen slip']);
+    arrival.hands.push({...landing.hands[0]});
+    assert.deepEqual(joinRead(),['prop_contact_unverified slip']);
+    arrival.hands.pop();
+    arrival.hands[0].actor='guest';
+    arrival.hands[0].side='right';
+    assert.deepEqual(joinRead(),['prop_height_change slip waist chest']);
+    arrival.verdict='conflict';
+    assert.deepEqual(joinRead(),['prop_height_change slip waist chest']);
+    arrival.verdict='consistent';
+    reads[0].hands=landing.hands;
+    delete landing.hands;
+    assert.deepEqual(joinRead(),['prop_height_change slip waist chest']);
+    const carry=checkComposition({...args,pictureReads:[...reads,arrival]}).shots[0].gripSources;
+    assert.equal(carry[0].slot,reads[0].slot);
+    assert.equal(carry[0].from,a.id);
+    landing.departures=[{actor:'guest',side:'right',holding:'slip',edge:'bottom',cue:'The hand dips below the rail.'}];
+    assert.deepEqual(joinRead(),['prop_path_unverified slip bottom']);
+    landing.departures[0].side='left';
+    assert.equal(audit().selection,'blocked');
+    delete landing.departures;
+    reads[0].details={wardrobe:'changed',prop:'match',set:'hidden'};
+    assert.equal(audit().selection,'blocked');
+    assert.equal(audit().pictureReview,'conflict');
+    assert.equal(checkComposition({path:dir,shotId:a.id,pictureReads:reads}).selection,'blocked');
+    delete reads[0].details;
+    assert.equal(audit().selection,'unverified');
+    assert.equal(audit().pictureReview,'consistent');
+    assert.notEqual(audit().continuityDecision,'consistent');
+    reads[0].verdict='conflict';
+    assert.equal(audit().continuityDecision,'conflict');
+    reads[0].verdict='consistent';
+    writeFileSync(join(dir,'via.png'),'a different picture');
+    assert.equal(audit().pictureReview,'unverified');
+    assert.equal(checkComposition(args).shots[0].review,'stale');
+    writeFileSync(join(dir,'via.png'),'via');
+    a.shot.depth={mode:'shallow',focus:'The envelope'};
+    writeFileSync(file,serializeBoard(win));
+    assert.equal(checkComposition(args).shots[0].review,'stale');
+    a.visual.guideFrames[1].path='absent.png';
+    writeFileSync(file,serializeBoard(win));
+    assert.equal(checkComposition(args).shots[0].review,'unverified');
+  });
+  it('keeps the anatomical hand separate from sleeve direction and thumb contact on each guide',()=>{
+    const schema=name=>TOOLS.find(t=>t.name===name).inputSchema.properties;
+    const planned=schema('storyboard_shot').shots.items.properties.guideFrames.items.properties.visibleHands.items.properties;
+    const observed=schema('composition_check').pictureReads.items.properties.hands.items.properties;
+    for(const field of ['forearmFrom','thumb','face','height','form']) {
+      assert.ok(planned[field].enum.length);
+      assert.deepEqual(observed[field].enum,planned[field].enum);
+    }
+    const {dir}=pictureBoard();
+    icons(dir);
+    const {file,win}=readBoard(dir);
+    const a=win.SCENES[0];
+    const hand={actor:'mina',side:'left',holding:'key'};
+    const approach={...hand,forearmFrom:'lower_left',thumb:'near',face:'front',height:'chest'};
+    const turn={...hand,forearmFrom:'lower_right',thumb:'far',face:'back',height:'chest'};
+    a.visual.guideFrames=[approach,turn].map((pose,i)=>({triggers:[i?'continuity':'opening'],
+      visibleHands:[pose],picture:'Mina turns the key.',path:i?'turn.png':'reach.png'}));
+    for (const guide of a.visual.guideFrames) writeFileSync(join(dir,guide.path),png);
+    writeFileSync(file,serializeBoard(win));
+    reviewCamera(dir);
+    const args={path:dir,id:a.id,frame:'start',prompt:'Mina grips the key.'};
+    assert.match(shotImageRequest(args).prompt,/mina left hand: forearm approaches the grip from lower left .*thumb on the near face/);
+    assert.match(shotImageRequest({...args,guideFrame:2}).prompt,/lower right .*thumb on the far face/);
+    assert.match(shotImageRequest({...args,guideFrame:2}).prompt,/camera sees the back of key, hold at chest level/);
+    const check=pictureReads=>checkComposition({path:dir,shotId:a.id,pictureReads}).shots[0];
+    const board=check();
+    const reads=board.pictureChecks.map((c,i)=>({shotId:a.id,basis:board.basis,slot:c.slot,
+      sha256:c.sha256,reviewer:'Host',observation:'Mina pinches the key in her left hand.',
+      verdict:'consistent',hands:[i ? turn : approach]}));
+    assert.equal(check(reads).pictureReview,'consistent');
+    reads[1].hands=[hand];
+    assert.equal(check(reads).pictureReview,'unverified');
+    reads[1].hands=[approach];
+    const wrong=check(reads);
+    assert.equal(wrong.selection,'blocked');
+    assert.deepEqual(wrong.pictureChecks[1].findings,[
+      'picture_grip_conflict mina left forearmFrom lower_right lower_left',
+      'picture_grip_conflict mina left thumb far near',
+      'picture_grip_conflict mina left face back front']);
+  });
+  it('rejects competing opening drafts and updates the same image through any existing shot alias',async()=>{
+    const {patchImageDrafts}=await import('../dist/storyboard.js');
+    const variants=TOOLS.find(t=>t.name==='storyboard_apply').inputSchema.properties.imagePromptDrafts.items.anyOf;
+    assert.deepEqual(variants.map(v=>v.required),[['id','role','prompt'],['id','guideFrame','prompt']]);
+    const id='s0001',scene={no:1,render:{mode:'generated_video'}};
+    const card={id,scene:1,shot:{render:{mode:'generated_video'}},visual:{
+      guideFrames:[{triggers:['opening'],prompt:'Old.'},{triggers:['reaction'],prompt:'Separate.'}],
+      imagePromptDrafts:{start:'First.',shot_reference:'Second.'}}};
+    const change=(shots,...drafts)=>patchImageDrafts(shots,[scene],drafts,true);
+    const aliases=[{guideFrame:1},{role:'shot_reference'},{role:'start'}];
+    for(const alias of aliases) {
+      const shots=[structuredClone(card)];
+      const draft={id,...alias,prompt:'Mina turns left.'};
+      change(shots,draft);
+      const {imagePromptDrafts,guideFrames}=shots[0].visual;
+      assert.deepEqual(Object.values(imagePromptDrafts),[draft.prompt,draft.prompt]);
+      assert.deepEqual(guideFrames.map(g=>g.prompt),[draft.prompt,'Separate.']);
+      for(const other of aliases)
+        assert.throws(()=>change([structuredClone(card)],draft,{id,...other,prompt:'Mina turns right.'}),/duplicate frame/);
+    }
+  });
+  it('blocks a read of different bytes from the production opening or end',()=>{
+    const {dir}=pictureBoard();
+    icons(dir);
+    const {file,win}=readBoard(dir);
+    const a=win.SCENES[0];
+    for (const name of ['start','end','other']) writeFileSync(join(dir,name+'.png'),name);
+    a.referenceImage='start.png';
+    a.visual.frames={mode:'first_last',start:'start.png',end:'end.png'};
+    a.visual.guideFrames=['start','end'].map(cameraAnchor=>({cameraAnchor,required:true,
+      triggers:[cameraAnchor==='start'?'opening':'result'],picture:cameraAnchor,path:'other.png'}));
+    writeFileSync(file,serializeBoard(win));
+    const check=()=>checkComposition({path:dir,shotId:a.id}).shots[0];
+    const row=check();
+    for(const phase of ['start','end']) assert.ok(row.findings.includes('guide_binding_conflict '+phase));
+    assert.equal(row.selection,'blocked');
+    a.visual.guideFrames[1].path='end.png';
+    writeFileSync(join(dir,'other.png'),'start');
+    writeFileSync(file,serializeBoard(win));
+    assert.ok(!check().findings.some(f=>f.startsWith('guide_binding_conflict ')));
+  });
+  it('checks a held prop at a waypoint and compares its face across a cut independently of the viewing side',()=>{
+    const {dir}=pictureBoard();
+    icons(dir);
+    const {file,win}=readBoard(dir);
+    const [a,b]=win.SCENES;
+    for(const shot of [a,b]){
+      shot.visual.locationId='room';
+      shot.referenceImage=shot.id+'.png';
+      writeFileSync(join(dir,shot.referenceImage),png);
+    }
+    const cam={position:[0,-3,1.5],target:[0,0,1.5],lensMm:50};
+    const front={position:[0,-.5,1.3],normal:[0,-1,0],readers:['camera']};
+    const hall={actors:{mina:{height:1.65,position:[0,0,0]}},
+      cameras:{[a.id]:cam,[b.id]:{...cam,position:[0,-3.0000001,1.5]}},
+      focusMarks:{[a.id]:{start:{props:{slip:front}}},
+        [b.id]:{start:{props:{slip:{...front,normal:[0,1,0],readers:['mina']}}}}}};
+    win.SB_DOC.spatialContinuity={version:1,places:{room:hall}};
+    a.visual.guideFrames=['opening','continuity'].map(trigger=>({triggers:[trigger],picture:'Mina holds the slip.',path:a.referenceImage}));
+    const read=(via=.18,arrival=.1,edit=()=>{})=>{
+      writeFileSync(file,serializeBoard(win));
+      const pictureReads=checkComposition({path:dir}).shots.flatMap(s=>s.pictureChecks.map(c=>({
+        shotId:s.id,basis:s.basis,sha256:c.sha256,slot:c.slot,reviewer:'Host',verdict:'consistent',
+        observation:'The slip rests between two fingertips.',
+        hands:[{actor:'mina',holding:'slip',side:'left',forearmFrom:s.id===a.id?'left':'right',thumb:s.id===a.id?'near':'far',
+          face:s.id===a.id?'front':'back',height:'chest'}],
+        propSpans:[{id:'slip',width:s.id===b.id ? arrival : c.slot==='guide-2' ? via : .1}]})));
+      edit(pictureReads);
+      return checkComposition({path:dir,pictureReads}).shots;
+    };
+    const first=read();
+    assert.match(first[0].joinChecks.join(),/prop_scale_change slip/);
+    assert.match(first[1].joinChecks.join(),/prop_grip_change slip mina forearmFrom.*prop_grip_change slip mina thumb/);
+    assert.match(first[1].joinChecks.join(),/prop_face_change slip/);
+    assert.ok(first[1].joinChecks.includes('prop_turn_unverified slip front back'));
+    assert.match(read(.09,.112)[1].joinChecks.join(),/prop_scale_change slip s0001 0.09 0.112/);
+    hall.cameras[b.id].position=[0,3,1.5];
+    hall.focusMarks[b.id].start.props.slip={...front,readers:['mina']};
+    assert.deepEqual(read()[1].joinChecks,[]);
+    const missing=read(.1,.1,rows=>{
+      for (const r of rows) {
+        delete r.hands[0].thumb;
+        delete r.hands[0].face;
+      }
+    });
+    assert.ok(missing[0].joinChecks.includes('prop_contact_unknown slip mina'));
+    hall.cameras[b.id].position=[1,-3,1.5];
+    hall.focusMarks[b.id].start.props.slip={...front,face:'front'};
+    const sameSide=read(.1,.1)[1];
+    assert.ok(sameSide.joinChecks.includes('prop_turn_unverified slip front back'));
+    assert.equal(sameSide.selection,'blocked');
+    a.visual.guideFrames.forEach((g,i)=>g.visibleHands=[{actor:'mina',side:'left',holding:'slip',
+      height:'chest',face:i?'back':'front',thumb:i?'far':'near',forearmFrom:i?'upper_right':'left'}]);
+    const jump=read(.1,.1,rows=>{ rows[1].hands=a.visual.guideFrames[1].visibleHands; })[0];
+    assert.equal(jump.pictureReview,'consistent');
+    assert.ok(jump.joinChecks.includes('prop_grip_change slip mina forearmFrom left upper_right'));
+    assert.ok(jump.joinChecks.includes('prop_turn_unverified slip front back'));
+    assert.equal(jump.selection,'blocked');
+    delete hall.focusMarks;
+    delete a.visual.guideFrames;
+    const bare=read(.1,.1,rows=>{for (const r of rows) {
+      delete r.hands[0].thumb;
+      delete r.hands[0].face;
+    }});
+    assert.ok(bare[0].motionChecks.some(x=>x.startsWith('prop_form_unknown slip ')));
+    const claim=read(.1,.1,rows=>{
+      for (const r of rows.slice(0,1)) {
+        const h=r.hands[0];
+        delete h.face;
+        delete h.thumb;
+        h.form='solid';
+      }
+      rows[1].hands[0].form='flat';
+    });
+    assert.match(claim[0].motionChecks.join(),/prop_form_unknown/);
+    assert.ok(claim[1].pictureChecks[0].findings.includes('picture_form_conflict slip'));
+    assert.ok(read(.1,.1,rows=>rows.splice(0,1))[1].historyChecks.includes('history_unverified '+a.id));
+    const unseen=read(.1,.1,rows=>{for (const r of rows) r.details={wardrobe:'match',set:'match',prop:'match'};});
+    assert.ok(unseen[1].historyChecks.includes('history_unverified '+a.id));
+    hall.cameras[b.id].position=[0,-3.0001,1.5];
+    const moved=read(.1,.1,rows=>{rows.at(-1).hands[0].face='front'});
+    assert.match(moved[1].joinChecks.join(),/prop_grip_change slip mina forearmFrom/);
+    assert.ok(read(.1,.1)[1].motionChecks.includes('prop_turn_unverified slip front back'));
+  });
+  it('keeps thumb contact through an edge and compares a facing prop over a dolly',()=>{
+    const {dir}=pictureBoard();
+    icons(dir);
+    const {file,win}=readBoard(dir);
+    const a=win.SCENES[0];
+    a.visual.locationId='room';
+    a.referenceImage=a.id+'.png';
+    writeFileSync(join(dir,a.referenceImage),png);
+    const cam={position:[0,-3,1.5],target:[0,0,1.5],lensMm:50};
+    const end={...cam,position:[0,-6,1.5],at:1};
+    const mark={position:[0,0,1.5],normal:[0,-1,0],readers:['camera']};
+    const focus=(distanceM,slip)=>({distanceM,ids:['slip'],props:{slip}});
+    win.SB_DOC.spatialContinuity={version:1,places:{room:{
+      actors:{mina:{height:1.65,position:[0,0,0]}},
+      cameras:{[a.id]:[{...cam,at:0},{...cam,at:.5,guideFrame:2},end]},
+      focusMarks:{[a.id]:{start:focus(3,mark),middle:focus(3,{...mark,normal:[0,0,1],edgeOn:true,readers:[]}),end:focus(6,mark)}}
+    }}};
+    a.visual.guideFrames=['start','via','end'].map((cameraAnchor,i)=>({cameraAnchor,
+      triggers:[i?'continuity':'opening'],picture:'Mina turns the slip.',path:a.referenceImage}));
+    writeFileSync(file,serializeBoard(win));
+    const args={path:dir,shotId:a.id};
+    const row=checkComposition(args).shots[0];
+    const pictureReads=row.pictureChecks.map((c,i)=>({
+      shotId:a.id,basis:row.basis,sha256:c.sha256,slot:c.slot,reviewer:'Host',verdict:'consistent',
+      observation:'The print faces away after the turn.',
+      hands:[{actor:'mina',side:'left',holding:'slip',height:'chest',face:['front','edge','back'][i],thumb:['near','edge','near'][i]}],
+      propSpans:i===1 ? undefined : [{id:'slip',width:.1}]}));
+    const audit=()=>checkComposition({...args,pictureReads}).shots[0];
+    assert.ok(audit().joinChecks.includes('prop_contact_change slip mina left front back'));
+    assert.ok(audit().joinChecks.includes('prop_track_scale slip guide-1 guide-3'));
+    const last=pictureReads.at(-1);
+    last.hands[0].thumb='far';
+    last.propSpans[0].width=.05;
+    assert.ok(!audit().joinChecks.some(f=>/prop_contact_change|prop_track_scale/.test(f)));
+    delete last.hands[0].height;
+    assert.ok(audit().motionChecks.includes('prop_height_unknown slip'));
+    assert.notEqual(audit().selection,'reviewed');
+  });
+  it('checks prop width on returning to the same measured camera and rejects stale measurements',()=>{
+    const {dir}=pictureBoard();
+    icons(dir);
+    const {file,win}=readBoard(dir);
+    const [a,b]=win.SCENES;
+    const cam={position:[0,-3,1.5],target:[0,0,1.5],lensMm:50};
+    for (const shot of [a,b]) {
+      shot.locationId='room';
+      shot.visual.locationId='room';
+      shot.referenceImage=shot.id+'.png';
+      writeFileSync(join(dir,shot.referenceImage),png);
+    }
+    win.SB_DOC.spatialContinuity={version:1,places:{room:{
+      actors:{mina:{height:1.65,position:[0,0,0]}},cameras:{[a.id]:cam,[b.id]:cam}}}};
+    writeFileSync(file,serializeBoard(win));
+    const pictureReads=checkComposition({path:dir}).shots.map((s,i)=>({
+      shotId:s.id,slot:s.pictureChecks[0].slot,basis:s.basis,sha256:s.pictureChecks[0].sha256,
+      reviewer:'reader',verdict:'consistent',observation:'The envelope spans both marks.',
+      propSpans:[{id:'envelope',width:i ? .18 : .1}]}));
+    const joins=()=>checkComposition({path:dir,shotId:b.id,pictureReads}).shots[0].joinChecks;
+    assert.match(joins().join(),/prop_scale_change envelope/);
+    pictureReads[0].basis='0'.repeat(64);
+    assert.deepEqual(joins(),[]);
+    const observations=pictureReads.map((r,i)=>({shotId:r.shotId,basis:r.basis,
+      frames:[{phase:'start',points:[{id:'mina',x:i ? .45 : .5,y:.5}]}]}));
+    const read=()=>checkComposition({path:dir,shotId:b.id,observations}).shots[0];
+    assert.deepEqual(read().joinChecks,[]);
+    observations[0].basis=checkComposition({path:dir,shotId:a.id}).shots[0].basis;
+    assert.match(read().joinChecks.join(),/actor_return_shift mina/);
+    execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=black:s=64x64','-frames:v','1',
+      '-pix_fmt','rgb24','-threads','1','-y',join(dir,a.referenceImage)]);
+    const orig=checkComposition({path:dir,shotId:a.id}).shots[0];
+    assert.deepEqual(orig.pictureChecks[0].nativeSize,{width:64,height:64});
+    const mark={shotId:a.id,basis:orig.basis,sha256:orig.image.sha256,phase:'start',width:64,height:64,
+      samples:[{id:'mina',size:41,top:1,left:1,rms:0}]};
+    const measure=()=>checkComposition({path:dir,shotId:a.id,measurements:[mark]}).shots[0];
+    assert.equal(measure().pictureChecks[0].measuredPatches[0].rms,0);
+    observations[0].basis=orig.basis;
+    const marked=()=>checkComposition({path:dir,shotId:a.id,measurements:[mark],observations}).shots[0].findings;
+    assert.ok(marked().includes('measurement_point mina start'));
+    mark.samples[0].top=mark.samples[0].left=12;
+    assert.ok(!marked().includes('measurement_point mina start'));
+    observations[0].frames[0].points[0].focus='sharp';
+    assert.ok(marked().includes('measurement_no_detail mina start'));
+    const noExport=checkComposition({path:dir,shotId:a.id,observations,pictureReads:[{
+      shotId:a.id,basis:orig.basis,sha256:orig.image.sha256,slot:orig.pictureChecks[0].slot,
+      reviewer:'Host',observation:'The surface looks sharp.',verdict:'consistent'}]}).shots[0];
+    assert.ok(noExport.findings.includes('measurement_no_detail mina start'));
+    assert.notEqual(noExport.selection,'reviewed');
+    mark.samples[0].rms=20;
+    assert.ok(measure().findings.includes('measurement_contrast mina start'));
+    mark.width=65;
+    assert.ok(measure().findings.includes('measurement_size start'));
+    mark.basis='0'.repeat(64);
+    assert.ok(measure().findings.includes('measurement_stale start'));
+    const insert=structuredClone(b);
+    insert.id='s0099';
+    insert.locationId=insert.visual.locationId='elsewhere';
+    insert.shot.location={id:'elsewhere',continuityBreak:'Later at the station.'};
+    win.SCENES.splice(1,0,insert);
+    writeFileSync(file,serializeBoard(win));
+    const returning=()=>{
+      const shots=checkComposition({path:dir}).shots;
+      const observed=observations.map(o=>({...o,basis:shots.find(s=>s.id===o.shotId).basis}));
+      return checkComposition({path:dir,shotId:b.id,observations:observed}).shots[0].joinChecks;
+    };
+    assert.match(returning().join(),/actor_return_shift mina/);
+    b.shot.location={id:'room',continuityBreak:'A different day.'};
+    writeFileSync(file,serializeBoard(win));
+    assert.deepEqual(returning(),[]);
+  });
   it('distinguishes reciprocal shoulders from a closer same-side view and binds both ends of the cut', () => {
     const {dir} = pictureBoard();
     icons(dir);
@@ -3880,7 +4261,13 @@ describe('tool surface', () => {
       assert.match(tool.description, /Do NOT/);
       assert.match(tool.description, /Returns:/);
     }
-    assert.deepEqual(TOOLS.find((t) => t.name === 'shot_icons').inputSchema.properties.shots.items.properties.backgroundView.enum, ['front', 'back']);
+    const icons=TOOLS.find(t=>t.name==='shot_icons').inputSchema.properties.shots.items.properties;
+    assert.deepEqual(icons.backgroundView.enum,['front','back']);
+    assert.ok(icons.lineCrossing.anyOf[0].properties.bridgeShot && icons.lineNeutral);
+    assert.ok(icons.focus.properties.fromId && icons.focus.properties.toId && icons.space.properties.line);
+    const applied=TOOLS.find(t=>t.name==='storyboard_apply').inputSchema.properties.set.properties.shots.items;
+    const technique=applied.properties.shot.properties.techniques.items.properties;
+    assert.ok(technique.fromId && technique.toId);
     // The needs the tool advertises are the ones the skill module picks by.
     assert.deepEqual(TOOLS.find((t) => t.name === 'story_cliche').inputSchema.properties.uses.items.properties.need.enum,
       Object.keys(createRequire(import.meta.url)('../../skills/storyboard/references/cliches.js').NEEDS));
@@ -4707,4 +5094,46 @@ it('requires a named outgoing scene edit in the public tool and keeps it through
   const {sequence,...edit} = record;
   applyStoryboard({path:dir,scenes:[{...edit,summary:'A bell rings.'}]});
   assert.deepEqual(readBoard(dir).win.STRUCTURE.scenes[0].exitTransition,exitTransition);
+});
+
+it('a v2 intent revision needs visual direction or a renewed reason for a complete setup',async()=>{
+  const {intentKey,readyIntent,saveIntents}=await import('../dist/viewer-intent.js');
+  const card={id:'s0001',type:'points',scene:1,shot:{feel:'Shyness',info:'Her eyes drop.',why:'Keep both eyes in view.',
+    size:'mcu',angle:'eye',depth:{mode:'shallow',focus:'her eyes'},cameraWork:{technique:'camera.static',reason:'Wait for the blink.'}}};
+  card.shot.directedFor=card.shot.intentKey=intentKey(card);
+  const board={STORY:{shotVideoVersion:2},STRUCTURE:{scenes:[{no:1}]},SCENES:[card]};
+  const next=structuredClone(board);
+  next.SCENES[0].shot.feel='A sudden release of tension';
+  assert.deepEqual(saveIntents(board,next),[]);
+  assert.equal(readyIntent(next.SCENES[0]),false);
+  for(const [patch,ready] of [[{sound:{diegetic:'Rain.'}},false],[{shot:{why:'OK'}},false],
+    [{shot:{why:'Keep her shoulders and eyes together as she exhales.'}},true],[{shot:{angle:'high'}},true]]){
+    const after=structuredClone(next);
+    Object.assign(after.SCENES[0],patch,{shot:{...next.SCENES[0].shot,...patch.shot}});
+    assert.deepEqual(saveIntents(next,after),[]);
+    assert.equal(readyIntent(after.SCENES[0]),ready);
+  }
+});
+
+it('validates shared room marks at the storyboard_apply boundary without restricting other globals',()=>{
+  const plan=TOOLS.find(t=>t.name==='storyboard_apply').inputSchema.properties.shotsById.items.properties.shot.properties.shot.properties;
+  const fields=plan.coverage.properties;
+  assert.equal(fields.angleReason.type,'string');
+  assert.equal(fields.viewDescription.type,'string');
+  assert.equal(fields.referenceAzimuth.maximum,180);
+  const hall={actors:{guest:{position:[0,1,0],height:1.7}},cameras:{s0001:{lensMm:35,position:[0,-1,2],target:[0,0,1]}}};
+  const data={path:'x',globals:{SB_DOC:{characters:[],spatialContinuity:{version:1,places:{hall}}},THEME:{}}};
+  assert.deepEqual(storyboardApplySchema.parse(data).globals,data.globals);
+  for (const mark of [hall.actors.guest,hall.cameras.s0001]) {
+    mark.postion=[1,1,0];
+    assert.equal(storyboardApplySchema.safeParse(data).success,false);
+    delete mark.postion;
+  }
+  hall.focusMarks={s0001:{start:{distanceM:2,ids:['guest'],fStop:8}}};
+  assert.equal(storyboardApplySchema.safeParse(data).success,true);
+  hall.focusMarks.s0001.start.fStop=0;
+  assert.equal(storyboardApplySchema.safeParse(data).success,false);
+  delete hall.focusMarks;
+  hall.actors.guest.position.pop();
+  assert.equal(storyboardApplySchema.safeParse(data).success,false);
 });

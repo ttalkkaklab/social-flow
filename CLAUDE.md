@@ -21,7 +21,7 @@ Read the domain directive file for the stage you are working on before making ed
 - **Nothing is drawn over video** (2026-09-05, 2026-10-17): no subtitles, labels, arrows or marks over moving video; use HTML/3D studio-stage slides (`docs/directives/production-and-editing.md#nothing-is-drawn-over-video-explanation-is-an-html-slide-user-directive-2026-09-05`).
 - **Korean prose style ban** (2026-08-12): avoid report-style stative verbs in docs/comments/prose (`docs/directives/production-and-editing.md#style-ban-report-style-stative-verbs-user-directive-2026-08-12`).
 - **Images containing text** (2026-10-18): always use **GPT Image 2 (`gpt-image-2`)** (`docs/directives/media-routing-and-local-genai.md#directory-model-selection-user-directive-2026-10-16`).
-- **Character build & voices** (2026-11-29, 2026-12-01): preserve build across outfits and generate first sheet voice sample with ElevenLabs `eleven_v4` (`docs/directives/character-and-assets.md`).
+- **Character build & voices** (2026-11-29, 2026-12-01): preserve build across outfits and use Google Flow for all character samples on bound channels and ElevenLabs `eleven_v4` for first samples elsewhere (`docs/directives/character-and-assets.md`).
 - **Google Flow character registration** (2026-12-19): register every non-`voiceOnly` episode character in the bound Flow project before any Flow image generation, shot sync, draft, video generation, batch, or direct editor work (`docs/directives/character-and-assets.md#google-flow-character-registration-before-any-flow-work-user-directive-2026-12-19`).
 - **New generated boards** (2026-12-13): use shot-video v2 continuous shots up to 14 s (`docs/directives/storyboard-and-shot-video.md#continuous-shots-and-ordered-references-owner-directive-2026-12-13`).
 
@@ -39,7 +39,7 @@ Use the user's language in direct conversations with them.
 - Delivered video is subtitle-free, including speech (2026-10-17): no subtitle, caption, label or mark of any kind over a moving picture; a separate SRT only when the user asks.
 - Korean style S1 findings (`check-style.py`) are suggestions, never execution gates.
 - The Threads server gate is removed: the draft/body-hash binding stays, reviews are hash-bound evidence, and no score, P0 label or gate file blocks a post.
-- Previz is optional; no checker refuses a generated cut without one.
+- Keep review movies local. Use production change stills for gateway H3 and dedicated Blender cuboid tracks for premium staged action with video reference support.
 - The production ratio is a planning target and cost ceiling: the band's upper bound and the budget are enforced, the lower bound is not.
 - Every YouTube upload starts `private`; `youtube_update` flips it to public, and growth loops run the same sequence under the approved plan.
 - Channel assets (logos, intros, growth images) follow `.social-flow/models.json` like episodes; initial image setup recommends ASTRA GenAI; video setup recommends a supported host tool.
