@@ -1,10 +1,14 @@
 # What would the audience lose?
 
-Use this pass on fiction and adaptations, including an inline idea, a request to show
-six stages, a rewrite, an existing cycle and a retake. Keep the response within the
-requested scope. Rehearse before showing a draft. Verify the recorded board review
-before spending on shot images or video. Keep notes out of audience exports and
-generation prompts. Chat-only pitches need no files or workflow calls.
+Use this pass on fiction and adaptations, including an inline idea, a chat-only shot
+breakdown, a request to show six stages, a rewrite, an existing cycle and a retake.
+Keep the response within the requested scope. Rehearse before showing a draft. Verify
+the recorded board review before spending on shot images or video. Keep notes out of
+audience exports and generation prompts. Chat-only pitches write no episode files or
+workflow records, but any chat-only shot proposal still measures actual dialogue timing
+and checks route limits with `node "$CLAUDE_PLUGIN_ROOT/skills/storyboard/references/plan-shot-runs.js"`
+instead of splitting one shot per prop/reaction/speaker/bystander or guessing shot counts
+from average clip lengths.
 
 ## Contents
 

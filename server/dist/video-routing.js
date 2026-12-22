@@ -143,7 +143,7 @@ export function sceneVideoTiming(board, episode, only) {
     try {
         snapshot = reader.readVideoSnapshot(episode)?.config.models.video;
         // A newly authored standalone board can live under project settings without an episode snapshot.
-        if (!snapshot && board.STORY?.scenePlaceVersion === 1) {
+        if (!snapshot && (board.STORY?.scenePlaceVersion === 1 || shotVideo().isShotVideo(board))) {
             try {
                 snapshot = requireReadyProject(episode).config?.models?.video;
             }

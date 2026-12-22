@@ -795,6 +795,16 @@ function boundaryReview(win: Board, playback: Array<{ no: number }>, videoTiming
       const silentAction = (shot: typeof left) => Array.isArray(shot.narration) && shot.narration.length === 0 &&
         (shot.action !== null || (Array.isArray(shot.performance) && shot.performance.some(beat => record(beat).kind === 'action')));
       if (silentAction(left) && silentAction(right)) signals.push('consecutive_silent_actions');
+      const leftPerfSec = typeof left.performanceTiming.durationSeconds === 'number' ? left.performanceTiming.durationSeconds : left.estimatedSeconds;
+      const rightPerfSec = typeof right.performanceTiming.durationSeconds === 'number' ? right.performanceTiming.durationSeconds : right.estimatedSeconds;
+      const rightCard = source[right.no - 1];
+      const hasVisualConstraint = shotComposition().hasVisualCutConstraint?.(rightCard?.boundaryBefore?.keepCutReason ?? '');
+      if (typeof leftPerfSec === 'number' && typeof rightPerfSec === 'number' &&
+          leftPerfSec + rightPerfSec <= shotComposition().LIMIT && !hasVisualConstraint &&
+          rightCard?.boundaryBefore?.kind !== 'time_cut' &&
+          (silentAction(left) !== silentAction(right) || right.cutRole === 'reaction' || continuingSpeaker === false)) {
+        signals.push('co_stage_exchange');
+      }
     }
     const card = source[right.no - 1];
     const scene = Array.isArray(win.STRUCTURE?.scenes) ? win.STRUCTURE.scenes.find(row => row?.no === right.scene) : undefined;
@@ -2843,7 +2853,27 @@ export function previewShotComposition(input:z.infer<typeof compositionPreviewSc
     if(input.preserveAction||!draft)throw Error('action_spec_conflict: use a separate reviewed rewrite');
     checkProjection(win,input.sceneNo,input.actionSpec,draft);
   }
-  const preview=compositionPreview(win,sha256,input.sceneNo,draft,sceneVideoTiming(win,timingEpisode(scenesPath(input.path))),dirname(scenesPath(input.path)));
+  const draftCards = draft?.map(withMomentGuides);
+  const timingBoard: Board = draftCards
+    ? {
+        ...win,
+        SCENES: (() => {
+          const existing = win.SCENES ?? [];
+          const out: Shot[] = [];
+          let inserted = false;
+          for (const c of existing) {
+            if (c.scene === input.sceneNo && !['outro', 'broll'].includes(c.type)) {
+              if (!inserted) { out.push(...draftCards); inserted = true; }
+            } else {
+              out.push(c);
+            }
+          }
+          if (!inserted) out.push(...draftCards);
+          return out;
+        })(),
+      }
+    : win;
+  const preview=compositionPreview(win,sha256,input.sceneNo,draft,sceneVideoTiming(timingBoard,timingEpisode(scenesPath(input.path))),dirname(scenesPath(input.path)));
   if(input.actionSpec!==undefined && preview.proposalId)preview.proposalId=actionDigest(['actionSpec.v1',preview.proposalId,input.actionSpec]);
   if(input.preserveAction && preview.proposalId)preview.proposalId=createHash('sha256').update('preserveAction:'+preview.proposalId+JSON.stringify(rehearsalSchema.parse(input.actionRehearsal))).digest('hex');
   const projectedBoard={...win,SCENES:win.SCENES?.map(c=>draft?.find(d=>d.id===c.id)??c)};

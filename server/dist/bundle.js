@@ -102864,9 +102864,9 @@ function emotionShiftAdvice(card, isV2 = false) {
     endSize && (TIGHT_SCALES.has(endSize) || endSize === "mcu") || ["cu", "mcu", "choker", "ecu"].includes(cropScale(p.landing?.crop) ?? "")
   );
   if (p.cutRole === "reaction" || !isStatic2 && tightLanding || !isWide && (!isStatic2 || tightLanding)) return advice;
-  const contractNote = isV2 ? ' On v2 boards, preserve a justified short cut with boundaryBefore.kind "editorial_cut" or "setup_cut" plus a specific keepCutReason, restaged via shot_composition_preview without duplicating beats or lines (save new shot feel/info first).' : "";
+  const contractNote = isV2 ? ' On v2 boards, test co-staging in this continuous shot first; preserve a justified short cut with boundaryBefore.kind "editorial_cut" or "setup_cut" plus a specific keepCutReason naming what the shared view hides or makes unreadable, restaged via shot_composition_preview without duplicating beats or lines (save new shot feel/info first).' : "";
   advice.push(
-    `Emotional shift detected in "${p.feel}" while staged as ${p.size ?? "unspecified"}/${p.cameraWork?.technique ?? "unspecified"}. Evaluate splitting a reaction cut (cutRole: "reaction") or motivating a camera move/reframe so the turning expression reads clearly.` + contractNote
+    `Emotional shift detected in "${p.feel}" while staged as ${p.size ?? "unspecified"}/${p.cameraWork?.technique ?? "unspecified"}. First test staging the cause and turning expression together in this continuous run (closer shared framing, motivated camera move/reframe or tight landing) before splitting a reaction cut (cutRole: "reaction").` + contractNote
   );
   return advice;
 }
@@ -102921,9 +102921,9 @@ function insertDetailAdvice(card, isV2 = false) {
     missing.push(spec.label);
   }
   if (!missing.length) return [];
-  const contractNote = isV2 ? ' On v2 boards, preserve a justified short insert with boundaryBefore.kind "editorial_cut" or "setup_cut" plus keepCutReason, restaged via shot_composition_preview without duplicating beats or lines (save new shot feel/info first).' : "";
+  const contractNote = isV2 ? ' On v2 boards, test co-staging in this continuous shot first; preserve a justified short insert with boundaryBefore.kind "editorial_cut" or "setup_cut" plus keepCutReason naming what the shared view hides or cannot keep legible, restaged via shot_composition_preview without duplicating beats or lines (save new shot feel/info first).' : "";
   return [
-    `Narrative detail (${missing.join(", ")}) appears in info/moments/props, but ${p?.size ?? "current"} framing does not isolate it clearly. Evaluate a dedicated insert cut (cutRole: "insert", tight cu/ecu) or foreground framing with readable timing.` + contractNote
+    `Narrative detail (${missing.join(", ")}) appears in info/moments/props, but ${p?.size ?? "current"} framing does not isolate it clearly. First test foreground framing, rack focus or a tight continuous landing/guide with readable timing before splitting a dedicated insert cut (cutRole: "insert", tight cu/ecu).` + contractNote
   ];
 }
 function depthIntentFindings(card, opening = "", hint = directingFromIntent(card.shot, opening)) {
@@ -108911,6 +108911,32 @@ function compositionPreview(board, boardSha256, sceneNo, draft, timings, directo
         message: "Choose a held camera or a continuous move before confirming this run."
       });
   }
+  const sceneRouteRows = Array.isArray(timings) ? timings.filter((t2) => t2.sceneNo === sceneNo) : [];
+  let routeTiming;
+  if (sceneRouteRows.length) {
+    const caps = sceneRouteRows.map((r5) => r5.maxSeconds).filter((n) => typeof n === "number" && Number.isFinite(n) && n > 0);
+    const maxSeconds = caps.length ? Math.min(...caps) : null;
+    const unverified2 = maxSeconds === null || sceneRouteRows.some((r5) => ["not_verified", "limits_unknown"].includes(r5.status));
+    routeTiming = {
+      status: unverified2 ? "unverified" : "verified",
+      maxSeconds,
+      effectiveMaxSeconds: maxSeconds === null ? shotComposition().LIMIT : Math.min(shotComposition().LIMIT, maxSeconds),
+      boardLimitSeconds: shotComposition().LIMIT,
+      ...sceneRouteRows[0].engine ? { engine: sceneRouteRows[0].engine } : {},
+      ...sceneRouteRows[0].model ? { model: sceneRouteRows[0].model } : {},
+      ...sceneRouteRows[0].tool ? { tool: sceneRouteRows[0].tool } : {}
+    };
+    if (unverified2 && (current2 || draft)) {
+      findings.push({
+        code: "route_limit_unverified",
+        level: "warn",
+        scope: "scene",
+        shotId: "scene " + sceneNo,
+        momentId: void 0,
+        message: "route_limit_unverified: video route ceiling is unverified for scene " + sceneNo + ". Check project_manage status or video_catalog before finalizing cuts instead of assuming an average or default duration."
+      });
+    }
+  }
   const status = findings.some((f3) => f3.level === "bad") ? "blocked" : !current2 || !groups.length || findings.some((f3) => ["shot_time_unknown", "shot_path_discontinuous", "shot_camera_required"].includes(f3.code ?? "")) ? "needs_direction" : "ready";
   const proposalId = status === "ready" ? createHash27("sha256").update(JSON.stringify(
     [2, boardSha256, sceneNo, groups, cards]
@@ -108923,6 +108949,7 @@ function compositionPreview(board, boardSha256, sceneNo, draft, timings, directo
     boardSha256,
     groups: missingIntent ? [] : groups,
     findings,
+    ...routeTiming ? { routeTiming } : {},
     ...scopedDirectingGuides && !missingIntent ? { directingGuides: scopedDirectingGuides } : {}
   };
 }
@@ -115222,7 +115249,7 @@ function sceneVideoTiming(board, episode, only) {
   let selectionError;
   try {
     snapshot2 = reader.readVideoSnapshot(episode)?.config.models.video;
-    if (!snapshot2 && board.STORY?.scenePlaceVersion === 1) {
+    if (!snapshot2 && (board.STORY?.scenePlaceVersion === 1 || shotVideo().isShotVideo(board))) {
       try {
         snapshot2 = requireReadyProject(episode).config?.models?.video;
       } catch {
@@ -121664,6 +121691,13 @@ function boundaryReview(win, playback, videoTiming, sceneTimings, directory5) {
       if (samePrincipals === true && left.principals.length > 0) signals.push("same_principals");
       const silentAction = (shot2) => Array.isArray(shot2.narration) && shot2.narration.length === 0 && (shot2.action !== null || Array.isArray(shot2.performance) && shot2.performance.some((beat3) => record4(beat3).kind === "action"));
       if (silentAction(left) && silentAction(right)) signals.push("consecutive_silent_actions");
+      const leftPerfSec = typeof left.performanceTiming.durationSeconds === "number" ? left.performanceTiming.durationSeconds : left.estimatedSeconds;
+      const rightPerfSec = typeof right.performanceTiming.durationSeconds === "number" ? right.performanceTiming.durationSeconds : right.estimatedSeconds;
+      const rightCard = source4[right.no - 1];
+      const hasVisualConstraint = shotComposition().hasVisualCutConstraint?.(rightCard?.boundaryBefore?.keepCutReason ?? "");
+      if (typeof leftPerfSec === "number" && typeof rightPerfSec === "number" && leftPerfSec + rightPerfSec <= shotComposition().LIMIT && !hasVisualConstraint && rightCard?.boundaryBefore?.kind !== "time_cut" && (silentAction(left) !== silentAction(right) || right.cutRole === "reaction" || continuingSpeaker === false)) {
+        signals.push("co_stage_exchange");
+      }
     }
     const card = source4[right.no - 1];
     const scene = Array.isArray(win.STRUCTURE?.scenes) ? win.STRUCTURE.scenes.find((row2) => row2?.no === right.scene) : void 0;
@@ -123349,7 +123383,28 @@ function previewShotComposition(input2) {
     if (input2.preserveAction || !draft) throw Error("action_spec_conflict: use a separate reviewed rewrite");
     checkProjection(win, input2.sceneNo, input2.actionSpec, draft);
   }
-  const preview4 = compositionPreview(win, sha2565, input2.sceneNo, draft, sceneVideoTiming(win, timingEpisode(scenesPath(input2.path))), dirname12(scenesPath(input2.path)));
+  const draftCards = draft?.map(withMomentGuides);
+  const timingBoard = draftCards ? {
+    ...win,
+    SCENES: (() => {
+      const existing = win.SCENES ?? [];
+      const out = [];
+      let inserted = false;
+      for (const c of existing) {
+        if (c.scene === input2.sceneNo && !["outro", "broll"].includes(c.type)) {
+          if (!inserted) {
+            out.push(...draftCards);
+            inserted = true;
+          }
+        } else {
+          out.push(c);
+        }
+      }
+      if (!inserted) out.push(...draftCards);
+      return out;
+    })()
+  } : win;
+  const preview4 = compositionPreview(win, sha2565, input2.sceneNo, draft, sceneVideoTiming(timingBoard, timingEpisode(scenesPath(input2.path))), dirname12(scenesPath(input2.path)));
   if (input2.actionSpec !== void 0 && preview4.proposalId) preview4.proposalId = actionDigest(["actionSpec.v1", preview4.proposalId, input2.actionSpec]);
   if (input2.preserveAction && preview4.proposalId) preview4.proposalId = createHash41("sha256").update("preserveAction:" + preview4.proposalId + JSON.stringify(rehearsalSchema.parse(input2.actionRehearsal))).digest("hex");
   const projectedBoard = { ...win, SCENES: win.SCENES?.map((c) => draft?.find((d) => d.id === c.id) ?? c) };
@@ -137208,7 +137263,8 @@ var require_structure_contract = __commonJS({
           }
           const geography = sceneGeography(win, no);
           const locationConflict = geography.findings.some((f3) => f3.code === "scene_location_conflict");
-          const durations = shots.map((card) => shotCoverageSeconds(card, scene?.videoDirection?.fps ?? 24));
+          const v2Composed = shotVideo4()?.moments?.composed(win);
+          const durations = shots.map((card) => shotCoverageSeconds(card, scene?.videoDirection?.fps ?? 24) ?? (v2Composed ? shotVideo4().moments.reviewTiming(card, scene, win.STORY?.language).seconds ?? void 0 : void 0));
           const seconds2 = durations.length && durations.every(Number.isFinite) ? durations.reduce((a, b) => a + b, 0) : null;
           return {
             no,
@@ -139716,7 +139772,9 @@ var require_shot_moments = __commonJS({
           issue2("moment_read_review", "rehearse " + card.moments.length + " states in " + Number((end - start).toFixed(3)) + "s. Mark the first readable clue, its change and the response with readWindow. Keep simultaneous cues together.", void 0, "warn");
         return issues;
       }
-      function cardIssues(scene, card, language2, first) {
+      const VISUAL_CUT_CONSTRAINT = /\b(?:hid(?:e|es|den|ing)|conceal\w*|occlud\w*|obstruct\w*|block(?:s|ed|ing)|out of (?:sight|view|frame)|off[- ]?(?:screen|axis)|cannot (?:see|read|show)|can't (?:see|read|show)|illegible|unreadable|too (?:small|far|wide|distant)|fine print|small (?:text|print|date|number|detail|lettering)|read(?:able)? (?:date|text|number|clasp|inscription|mark|screen|note)|engrav\w*|clasp|withhold\w*|without revealing|before revealing|spoil\w*|unseen by|behind (?:him|her|them|the)|back turned|opposite (?:side|angle|direction)|reverse (?:view|angle) reveals)\b|가려|가리|보이지\s*않|안\s*보이|숨기|숨겨|읽을\s*수\s*없|읽히지\s*않|글씨|글자|작아|판독|식별|각인|잠금장치|시선\s*밖|프레임\s*밖|화면\s*밖|등\s*뒤|반대편|먼저\s*노출|스포일러|몰래/iu;
+      const hasVisualCutConstraint = (words2) => text6(words2) && VISUAL_CUT_CONSTRAINT.test(words2);
+      function cardIssues(scene, card, language2, first, timings) {
         const issues = [];
         const issue2 = (code2, detail, momentId, level = "bad") => issues.push({
           code: code2,
@@ -139751,8 +139809,11 @@ var require_shot_moments = __commonJS({
           return issues;
         }
         if (!time3.seconds) issue2("shot_time_unknown", "stage the action or supply its lines before planning a take.", void 0, "warn");
+        const routeLimit = timings?.length ? joinLimit([card], timings) : LIMIT3;
         if (time3.frames > time3.fps * LIMIT3 || time3.edited > LIMIT3)
           issue2("shot_over_14s", "exceeds 14 seconds. Choose a natural cut after a complete thought or action.");
+        else if (routeLimit > 0 && routeLimit < LIMIT3 && (time3.seconds != null && time3.seconds > routeLimit + 1e-9 || time3.edited != null && time3.edited > routeLimit + 1e-9))
+          issue2("shot_over_route_limit", "exceeds the selected video route ceiling of " + routeLimit + " seconds. Split at a completed thought or action.");
         issues.push(...attentionIssues(scene, card, language2, time3));
         const cameras = card.shot?.location?.staging?.camera ?? [];
         if (card.shot?.cameraWork?.technique === "camera.static") {
@@ -139928,13 +139989,32 @@ var require_shot_moments = __commonJS({
         if (scene?.render?.mode && scene.render.mode !== "generated_video") return found;
         const runs = reviewCameraRuns(scene, cards, language2, timings);
         const covered = new Set(runs.flatMap((r5) => r5.ids.slice(1)));
+        const generatedCards = [];
+        let fragRun = [], fragSeconds = 0;
+        function flushFragmented() {
+          if (fragRun.length >= 3) {
+            const ceiling = joinLimit(fragRun, timings) || LIMIT3;
+            const ids2 = fragRun.map((s2) => s2.id ?? "new shot");
+            found.push({
+              level: "warn",
+              code: "fragmented_exchange_review",
+              where: ids2[0],
+              ids: ids2,
+              what: "fragmented_exchange_review: " + ids2.join(" \u2192 ") + " splits one continuous place into " + fragRun.length + " short cuts (~" + Number(fragSeconds.toFixed(2)) + "s total; route ceiling " + ceiling + "s). Test staging speaker, listener reaction, handled prop and bystander together in one shared view, continuous camera move or ordered moments first; keep only cuts whose evidence a shared view hides or makes illegible and state that visual constraint in boundaryBefore.keepCutReason."
+            });
+          }
+          fragRun = [];
+          fragSeconds = 0;
+        }
         for (const card of cards.filter(main2)) {
           if (!video2().isGeneratedShot(scene, card)) {
+            flushFragmented();
             for (const key of keys5(card)) seen.add(key);
             previous = null;
             continue;
           }
-          found.push(...cardIssues(scene, card, language2, previous === void 0));
+          generatedCards.push(card);
+          found.push(...cardIssues(scene, card, language2, previous === void 0, timings));
           const issue2 = (code2, what, level = "bad") => found.push({
             code: code2,
             level,
@@ -139944,6 +140024,28 @@ var require_shot_moments = __commonJS({
           const cut = card.boundaryBefore?.kind;
           const from = previous?.shot?.location, to = card.shot?.location;
           const samePlace = from?.id && to?.id ? from.id === to.id && (from.endStateId ?? from.stateId) === to.stateId : text6(scene.place) || text6(scene.locationId);
+          if (!scene?.videoDirection?.stagedAction && !supplied(card)) {
+            const cardTime = reviewTiming(card, scene, language2).seconds;
+            const prevTime = previous && !supplied(previous) ? reviewTiming(previous, scene, language2).seconds : null;
+            const ceiling = previous ? joinLimit([previous, card], timings) : LIMIT3;
+            const justifiedCut = cut === "time_cut" || hasVisualCutConstraint(card.boundaryBefore?.keepCutReason) || card.shot?.cutRole === "insert" && (card.moments?.some((m2) => m2?.requiresRead) || hasVisualCutConstraint([card.boundaryBefore?.reason, card.shot?.why, card.shot?.info].filter(Boolean).join(" ")));
+            if (previous && samePlace && !justifiedCut && cardTime && prevTime && prevTime + cardTime <= ceiling + 1e-9) {
+              if (!fragRun.length) {
+                fragRun.push(previous);
+                fragSeconds = prevTime;
+              }
+              fragRun.push(card);
+              fragSeconds += cardTime;
+            } else {
+              flushFragmented();
+              if (cardTime) {
+                fragRun = [card];
+                fragSeconds = cardTime;
+              }
+            }
+          } else {
+            flushFragmented();
+          }
           if (previous && !covered.has(card.id) && !supplied(previous) && !supplied(card) && !text6(card.boundaryBefore?.keepCutReason) && (cut === "duration_cut" || cut === "setup_cut" && (sameCamera(previous, card, scene) || samePlace && !scene?.videoDirection?.stagedAction))) {
             const left = reviewTiming(previous, scene, language2), right = reviewTiming(card, scene, language2);
             if (!!left.seconds !== !!right.seconds) {
@@ -139977,6 +140079,19 @@ var require_shot_moments = __commonJS({
             issue2("moment_replayed", "check for a repeated action across the cut from " + previous.id + ".", "warn");
           previous = card;
         }
+        flushFragmented();
+        if (generatedCards.length >= 3 && generatedCards.every((c) => !supplied(c) && Number.isFinite(c.duration) && c.duration > 0 && !(c.narration ?? []).some((l) => text6(l?.tts)) && !keys5(c).some((k) => text6(beatFor(scene, k)?.sourceSpeech?.text)) && !(c.performance ?? []).some((e2) => e2?.kind === "action" && Number.isFinite(e2.durationSeconds)))) {
+          const uniqueDurations = new Set(generatedCards.map((c) => Number(c.duration.toFixed(3))));
+          if (uniqueDurations.size === 1) {
+            const firstId = generatedCards[0].id ?? "scene " + scene.no;
+            found.push({
+              level: "warn",
+              code: "uniform_duration_guess",
+              where: firstId,
+              what: "uniform_duration_guess: " + generatedCards.map((c) => c.id ?? "shot").join(", ") + " assign identical " + generatedCards[0].duration + "s typed durations without timed dialogue or action beats. Time the actual spoken lines and overlapping actions against the verified route ceiling instead of dividing total runtime by an average shot length."
+            });
+          }
+        }
         if (complete) {
           for (const beat3 of plan2) if (!seen.has(beat3.key))
             found.push({
@@ -140006,6 +140121,7 @@ var require_shot_moments = __commonJS({
         guideShowsActor,
         measuredPortrait,
         performanceMoments,
+        hasVisualCutConstraint,
         timing: timing3,
         reviewTiming,
         timingEvidence,
@@ -163544,7 +163660,7 @@ var episodeAuthoringTools = [
   authoringTool("character_memory_preview", "Preview memory changes", "Replay ordered episode entries without saving. Pin expectedHead, null initially. Use replaceFrom with the full corrected suffix. Review claims and reasons before acceptance.", memoryPreview, previewMemory),
   authoringTool("character_memory_stage", "Stage draft history", "Save an unpublished prefix for a dependent draft or historical correction. Copy the returned memory pin into the next scenario. Never advances the approved head.", memoryPreview, stageMemory),
   authoringTool("character_memory_accept", "Accept reviewed series history", "Only after explicit editorial approval. Repeat the preview input with expectedDigest and independent review. Publishes the complete edition atomically.", memoryAccept, acceptMemory),
-  authoringTool("shot_composition_preview", "Preview continuous shots", "Save viewer feel and evidence info first with storyboard_shot. Preview the ordered draft with those saved IDs. Choose size, why, angle, cameraWork and depth together from feel and info, and inspect directingGuides and cross-scene/cycle findings before saving. Group visible moments by camera run up to 14 seconds. Send a ready proposalId and the same draft to storyboard_shot.", compositionPreviewSchema, previewShotComposition),
+  authoringTool("shot_composition_preview", "Preview continuous shots", "Before splitting shots, time the actual spoken lines (via pictureBeats[].sourceSpeech, narration or plan-shot-runs.js) and check routeTiming against the verified video route ceiling \u2014 never guess shot counts from average clip lengths. Save viewer feel and evidence info first with storyboard_shot, then preview the ordered draft with those saved IDs. Test co-staging speakers, listener reactions, props and bystanders in one continuous shot up to min(14s, route maxSeconds) before cutting; preserve justified cuts with a specific visual/legibility keepCutReason. Choose size, why, angle, cameraWork and depth together from feel and info, and inspect directingGuides and cross-scene/cycle findings before saving. Send a ready proposalId and the same draft to storyboard_shot.", compositionPreviewSchema, previewShotComposition),
   authoringTool("story_read", "Read episode story", "Check cutReview for the ordered fiction events and possible repetitions. Read the five storyStages, episode synopsis, detailed story and their revision hashes. Inspect knowledge for the evidence behind each character\u2019s decisions. Read promiseCoverage for the question, performed evidence and open series questions. Show synopsisPresentation for a reviewed synopsis. Use synopsisFindings to repair a draft.", episodeSchema, readStory),
   authoringTool("story_write", "Write episode story", "Before writing prose, save storyStages alone with expectedStoryStagesSha256 (null for a new plan). Then save the synopsis or detail against the returned stage file hash. For fiction mark character access and uncertainty on performed events. Inspect story_read.knowledge. For fast fiction include scenario-json.pacing. Resolve story_read.pacing findings with the writer before handoff. Use detail.lineEdit with 1-based beat and event positions, the current hashes and the replacement text.", storyWrite, writeStory),
   authoringTool("scene_camera_review", "Review scene camera direction", "Prepare one scene for independent camera review or record the decision against its revision. Inspect crossSceneContext and unresolvedConflicts across scene boundaries and cycles. Give separate observations and alternatives for different viewer intentions. V2 photographic shots need viewer intent, size, angle, camera work and valid depth. Fix missing evidence and requiresRead conflicts before ready. For a deliberate exception give a separate visual justification per shot, code and momentId in conflictResolutions. Cover all parts before authoring prompts. Use observe to save measured playback intervals without rewriting the board.", cameraReview, reviewCamera),
@@ -163561,7 +163677,7 @@ var episodeAuthoringTools = [
 var storyboardAliases = [
   { name: "storyboard_sequence", source: "story_sequence", description: "Write one sequence per change. Include actor, question, stakes, answerEvent, mustUnderstand and six steps by performance key. Patch by ID with expectedSha256. Read sequences and sequenceReview. For a new generated board, next call storyboard_scene with shotVideoVersion: 2 and scenes: [] before adding shots. Keep the saved version on existing episodes." },
   { name: "storyboard_scene", source: "story_scene", description: 'After storyboard_sequence on a new generated board, call with shotVideoVersion: 2 and scenes: [] before adding shots. Then direct the scenes and their outgoing edits. Put cameraWork on each shot. For staged action set videoDirection.stagedAction and plan each exchange as start, change and reaction pictureBeats with action {exchange, phase}. Only on boards without shotVideoVersion, give each picture beat a camera state in directionDefaults: a full move in cameraMoves with technique, cue, target, physical path and end; a micro move (amplitude "micro", scale on a dolly) for a wordless realization or decision; a reasoned hold in cameraHolds; cameraRest locked or unset for the rest. Pass sceneCameraVersion: 2 to raise a version 1 board. Set scenes[].render with mode, purpose and a visible reason. Read sceneRenderFindings. Read the last action into the next opening picture and sound. Set exitTransition on the scene, entryTransition on an incoming part, and transitionCue on an incoming shot within a take. A reaction can cut directly. For a J-cut place the incoming line or storyboard_shot openingSound inside the lead and leave a moving outgoing reaction. Use a dissolve for a visual link, a black or white dip for a motivated break, or a directional effect with a clear landing. Give every effect except cut or end a reason. The final scene takes cut, end or a dip. Inspect storyboard_read level=direction for sceneExits and sceneExitFindings before handoff.' },
-  { name: "storyboard_shot", source: "story_shot", description: "First save each generated shot with scene, summary, place, feel and info alone. Then use its saved id and the same intent to choose opening size, why and cameraWork. On a v2 board group ordered moments on one continuous shot, including action references and dialogue up to 14 seconds. State boundaryBefore for real cuts. completeScene checks coverage. Legacy boards keep one opening per beat. Write guideFrames with cameraAnchor start, optional via, and end for its scene move. A guide card adds no cut, duration or repeated speech. Plan one opening image per shot. Write continuous action, reaction and outcome as video direction. Give a new camera setup its own shot and opening. For a native sound leading a J-cut, give openingSound its audible event and onset in seconds." }
+  { name: "storyboard_shot", source: "story_shot", description: "Time actual dialogue lines and check verified route limits before allocating shot IDs \u2014 never map one beat/prop/reaction/bystander per shot or guess shot counts from average durations. First save each planned continuous run with scene, summary, place, feel and info alone. Then use its saved id and the same intent to choose opening size, why and cameraWork. On a v2 board group ordered moments (including speaker turns, co-staged listener reactions, prop handling, bystanders and action references) on one continuous shot up to min(14s, route maxSeconds). State boundaryBefore and a concrete visual/legibility keepCutReason for justified cuts. completeScene checks coverage. Legacy boards keep one opening per beat. Write guideFrames with cameraAnchor start, optional via, and end for its scene move. A guide card adds no cut, duration or repeated speech. Plan one opening image per shot. Write continuous action, reaction and outcome as video direction. Give a new camera setup its own shot and opening. For a native sound leading a J-cut, give openingSound its audible event and onset in seconds." }
 ];
 
 // src/tools-research.ts

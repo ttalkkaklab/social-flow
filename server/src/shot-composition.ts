@@ -44,6 +44,7 @@ export const shotComposition = () => reference('../../skills/storyboard/referenc
   entersLater(card:Shot,id:string):boolean;
   guideShowsActor(frame:Guide,id:string):boolean;
   performanceMoments(card:Shot):Shot['moments'];
+  hasVisualCutConstraint?(words:string):boolean;
   pictureClock(words:string):boolean;
   timedPictureDirection(words:string):boolean;
 };
@@ -629,6 +630,26 @@ export function compositionPreview(board: Board, boardSha256: string, sceneNo: n
       findings.push({code:'shot_camera_required',level:'warn',scope:'shot',shotId:card.id ?? 'new shot',momentId:undefined,
         message:'Choose a held camera or a continuous move before confirming this run.'});
   }
+  const sceneRouteRows = Array.isArray(timings) ? timings.filter(t => t.sceneNo === sceneNo) : [];
+  let routeTiming: {status:'verified'|'unverified'; maxSeconds:number|null; effectiveMaxSeconds:number; boardLimitSeconds:number; engine?:string; model?:string; tool?:string} | undefined;
+  if (sceneRouteRows.length) {
+    const caps = sceneRouteRows.map(r => r.maxSeconds).filter((n): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0);
+    const maxSeconds = caps.length ? Math.min(...caps) : null;
+    const unverified = maxSeconds === null || sceneRouteRows.some(r => ['not_verified', 'limits_unknown'].includes(r.status));
+    routeTiming = {
+      status: unverified ? 'unverified' : 'verified',
+      maxSeconds,
+      effectiveMaxSeconds: maxSeconds === null ? shotComposition().LIMIT : Math.min(shotComposition().LIMIT, maxSeconds),
+      boardLimitSeconds: shotComposition().LIMIT,
+      ...(sceneRouteRows[0].engine ? {engine: sceneRouteRows[0].engine} : {}),
+      ...(sceneRouteRows[0].model ? {model: sceneRouteRows[0].model} : {}),
+      ...(sceneRouteRows[0].tool ? {tool: sceneRouteRows[0].tool} : {}),
+    };
+    if (unverified && (current || draft)) {
+      findings.push({code:'route_limit_unverified',level:'warn',scope:'scene',shotId:'scene ' + sceneNo,momentId:undefined,
+        message:'route_limit_unverified: video route ceiling is unverified for scene ' + sceneNo + '. Check project_manage status or video_catalog before finalizing cuts instead of assuming an average or default duration.'});
+    }
+  }
   const status = findings.some(f => f.level === 'bad') ? 'blocked' : !current || !groups.length ||
     findings.some(f => ['shot_time_unknown','shot_path_discontinuous','shot_camera_required'].includes(f.code ?? '')) ? 'needs_direction' : 'ready';
   const proposalId = status === 'ready' ? createHash('sha256').update(JSON.stringify(
@@ -638,5 +659,6 @@ export function compositionPreview(board: Board, boardSha256: string, sceneNo: n
     ? Object.fromEntries([...keys.labels].map(([key,label]) => [label, directingReport.shots[key]]))
     : undefined;
   return {status,proposalId,boardSha256,groups:missingIntent?[]:groups,findings,
+    ...(routeTiming ? {routeTiming} : {}),
     ...(scopedDirectingGuides && !missingIntent ? {directingGuides:scopedDirectingGuides} : {})};
 }
