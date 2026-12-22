@@ -972,3 +972,28 @@ test('measured action compression is visible even if the overall runtime is unch
   measurement.ends.turn=2;
   assert.deepEqual(check(),[]);
 });
+
+test('a single local edit replaces the speech estimate only for playback',t=>{
+  const dir=mkdtempSync(join(tmpdir(),'edit-clock-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const card={id:'s0001',scene:1,type:'points',duration:1,narration:[{tts:'This line was delivered much faster in the final version of the bulletin.'}]};
+  const board={STORY:{shotVideoVersion:2,language:'en'},STRUCTURE:{scenes:[{no:1}]},SCENES:[card],
+    SB_DOC:{shotReviewClips:{s0001:['Bulletin','clip.mp4']}}};
+  const q=cycle('one',[card.id]);
+  q.phase='edit';
+  const read=takes=>cycles.cycleTiming(dir,board,[q],takes).timing[0];
+  const estimate=read().editedSeconds;
+  assert.ok(estimate>2);
+  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s=32x32:r=8:d=2','-c:v','mpeg4',join(dir,'clip.mp4')]);
+  assert.equal(read().editedSeconds,2);
+  assert.equal(read().plannedSeconds,estimate);
+  assert.equal(read(new Map([[card.id,6]])).editedSeconds,6);
+  card.edit={out:1.25};
+  assert.equal(read().editedSeconds,1.25);
+  delete card.edit;
+  q.phase='plan';
+  assert.equal(read().editedSeconds,estimate);
+  q.phase='edit';
+  board.SB_DOC.shotReviewClips.s0002=['shared','clip.mp4'];
+  assert.equal(read().editedSeconds,estimate);
+});

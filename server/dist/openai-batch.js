@@ -25,7 +25,7 @@ async function compile(directory, ids) {
         const frame = loadFrame(p);
         const shot = frame?.kind === 'shot' ? frame.request : undefined;
         if (shot) {
-            requireCycleHandoff(directory);
+            requireCycleHandoff(directory, undefined, undefined, [p.assetId]);
             (await import('./storyboard.js')).verifyShotImageInputs(String(frame.input.path), p.assetId, shot);
         }
         const fresh = planImage({ directory, assetId: p.assetId, requestId: p.requestId, tool: p.tool, reserveUsd: p.quote.reserveUsd, args: p.sourceArgs }, shot, frame);

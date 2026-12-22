@@ -587,7 +587,7 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
     }
     try {
       Object.assign(evidenceGuard,requireCycleHandoff(episode,win,()=>
-        flowDurations(episode,state,new Map(first.shotIds.map(id=>[id,seconds])))));
+        flowDurations(episode,state,new Map(first.shotIds.map(id=>[id,seconds]))),first.shotIds));
     } catch (error) {
       failures.add('cycle_review: '+(error as Error).message);
     }
@@ -742,7 +742,7 @@ async function runBatch(input:Extract<Input,{action:'batch'}>,drive:Driver,root:
       check(!prior || prior.episode===episode && prior.manifest===entry.manifest,'request_conflict');
       if (!recover) for (const id of plan.shotIds) requests.set(id,entry.seconds);
     }
-    if (requests.size) requireCycleHandoff(episode,undefined,()=>flowDurations(episode,state,requests));
+    if (requests.size) requireCycleHandoff(episode,undefined,()=>flowDurations(episode,state,requests),[...requests.keys()]);
     const until=Date.now()+input.waitSeconds*1000;
     const completed:ReturnType<typeof publicJob>[]=[];
     const step=(action:string,args:object)=>flowSession({action,episode,spaceId,...args},drive) as Promise<ReturnType<typeof publicJob>>;

@@ -293,6 +293,19 @@ It's orthogonal to the grammar axis.
 
 ## Structure — `window.STRUCTURE` (sequences and scenes)
 
+On structure-v2 boards, a shot request checks the length, step order and choice
+evidence of every sequence it touches. Unknown shot IDs, episode reviews and
+channels with a separate episode pacing policy keep the full check. A shared
+scene can cross a sequence boundary. The shot IDs in playback order determine
+which sequences the request touches. Story approval and the independent cut
+review still apply to the current board revision.
+
+For an edit with an estimated spoken duration, the playback check can measure
+the video stream of a single local `SB_DOC.shotReviewClips` file with ffprobe.
+Explicit out points and supplied Flow durations take precedence. The planned
+time stays visible. The sum of individual clips excludes transitions that exist
+only in the assembled export.
+
 The two units above the shot are objects, not labels. `SCENES[]` stays flat because produce
 reads it by index; the hierarchy sits beside it, and `storyboard_apply` writes the two derived
 shot labels (`sceneSlug`, `sequence`) from it on every save. The rules are in

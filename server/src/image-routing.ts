@@ -434,7 +434,7 @@ export async function executeImage(raw: unknown, dispatch: ImageDispatch, shot?:
   if(frame?.kind==='shot'){
     shot=frame.request as unknown as ShotRequest;
     if(!verifyShot)throw new Error('shot_image_required');
-    requireCycleHandoff(directory);
+    requireCycleHandoff(directory,undefined,undefined,[plan.assetId]);
     verifyShot(String(frame.input.path),plan.assetId,frame.request as unknown as import('./storyboard.js').ShotImageRequest);
   }
   const context = imageContext(directory, plan.assetId);
@@ -445,7 +445,7 @@ export async function executeImage(raw: unknown, dispatch: ImageDispatch, shot?:
     if (!verifyShot || pending.completed || pending.id !== plan.assetId || routingHash(pending.request) !== plan.pendingShotHash ||
         canonicalPath(pending.path) !== path.resolve(path.dirname(plan.pendingShot!),'../scenes.js') ||
         canonicalPath(pending.request.file) !== plan.outputFile) throw new Error('shot_image_request_mismatch');
-    requireCycleHandoff(directory);
+    requireCycleHandoff(directory,undefined,undefined,[plan.assetId]);
     verifyShot(pending.path,plan.assetId,pending.request);
     return pending.request;
   };

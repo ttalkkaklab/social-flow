@@ -204,7 +204,7 @@ function requireTiming(findings) {
 }
 /** Check the current episode, including untracked production copies, before new work.
  * Return the exact documents to guard during Flow's asynchronous editor operations. */
-export function requireCycleHandoff(episode, board, requested) {
+export function requireCycleHandoff(episode, board, requested, shotIds) {
     const dir = path.join(episode, 'storyboard');
     const timing = shared('../../skills/storyboard/references/story-pacing.js');
     const policy = timing.cyclePolicy(dir);
@@ -219,7 +219,7 @@ export function requireCycleHandoff(episode, board, requested) {
     for (const [name, value] of Object.entries(status.documentHashes))
         files[path.join(dir, name)] = value;
     const flowTakes = policy || unified ? requested?.() : undefined;
-    const cycles = shared('../../skills/storyboard/references/story-cycles.js').readCycles(dir, current, undefined, flowTakes);
+    const cycles = shared('../../skills/storyboard/references/story-cycles.js').readCycles(dir, current, undefined, flowTakes, policy ? undefined : shotIds);
     if (cycles.sha256 !== (status.documentHashes['story-cycles.json'] ?? null))
         throw Error('head_moved: reread the sequence plan');
     if (unified)
@@ -244,8 +244,8 @@ export function requireCycleHandoff(episode, board, requested) {
     }
     return files;
 }
-export function requirePromptHandoff(episode, board) {
-    requireCycleHandoff(episode, board);
+export function requirePromptHandoff(episode, board, shotIds) {
+    requireCycleHandoff(episode, board, undefined, shotIds);
     const { state } = readState(episode);
     const status = authoringStatus(episode, state, board ?? (state.authoring ? boardSource(episode).board : {}));
     if (status.tracked && status.stage !== 'prompts')

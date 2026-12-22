@@ -193,7 +193,11 @@ function writePrompts(input: z.infer<typeof promptWrite>) {
   const snapshotFile = join(dirname(dir), '.work/model-settings.json');
   const snapshot = bytesAt(snapshotFile);
   const {status, files} = authoringGuard(dirname(dir), win);
-  requireCycleHandoff(dirname(dir),win);
+  const requestedShots = [
+    ...(input.imagePromptDrafts ?? []).map(draft=>draft.id),
+    ...(input.videoPrompts ?? []).flatMap(({sceneNo,part})=>promptHolder(win,win,sceneNo,part).cards.map(card=>card.id)),
+  ];
+  requireCycleHandoff(dirname(dir),win,undefined,requestedShots);
   if (status.tracked && status.stage !== 'prompts') throw new Error('authoring_out_of_order: complete the directed storyboard before writing prompts');
   if (input.expectedBoardRevision !== status.boardRevision) throw new Error('head_moved: reread the directed storyboard');
   const reviewBoard: Board = {

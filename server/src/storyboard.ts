@@ -2526,10 +2526,10 @@ export function applyStoryboard(args: StoryboardApplyArgs, opts: { actionScene?:
       }), ...designated];
     }
   }
-  const {changedPromptScenes} = loadFromHere(join(PLUGIN_ROOT, 'skills/_shared/episode-authoring/prompt.js'));
+  const {changedPromptScenes,changedPromptShots} = loadFromHere(join(PLUGIN_ROOT, 'skills/_shared/episode-authoring/prompt.js'));
   const promptScenes: (number|undefined)[] = changedPromptScenes(win, next);
   if (promptScenes.length) {
-    requireCycleHandoff(episode,next);
+    requireCycleHandoff(episode,next,undefined,changedPromptShots(win,next));
     const videoChanges: number[] = changedPromptScenes(win, next, true);
     for (const scene of next.STRUCTURE?.scenes ?? []) {
       if (!videoChanges.includes(scene.no)) continue;
@@ -4844,7 +4844,7 @@ export function shotImageRequest(args: z.infer<typeof shotImageSchema>): ShotIma
   if (args.usedReferenceImages !== undefined) throw new Error('shot_image_completion_scope: usedReferenceImages belongs to host completion');
   const {win} = readOutline(args.path);
   requireShotPicture(win, args);
-  const handoff = requirePromptHandoff(timingEpisode(scenesPath(args.path)), win);
+  const handoff = requirePromptHandoff(timingEpisode(scenesPath(args.path)), win, [args.id]);
   const cards = win.SCENES ?? [];
   const card = cards[shotIndex(cards,args.id,'shot_image')];
   const owner = win.STRUCTURE?.scenes.find(scene=>scene.no === card.scene);
@@ -5599,7 +5599,7 @@ export function recordShotImage(args: z.infer<typeof shotImageSchema>, request: 
     visual.guideFrames = guideFrames;
     shots[index] = {...shots[index], visual:{...shots[index].visual, guideFrames}};
     if (!request.sceneImageRole) {
-      const result = applyShotPromptEdits(args.path,sha256,win,st,shots,request.boardRevision);
+      const result = applyShotPromptEdits(args.path,sha256,win,st,shots,request.boardRevision,args.id);
       return {...result, findings:[...result.findings,...notes]};
     }
   }
@@ -5658,7 +5658,7 @@ export function recordShotImage(args: z.infer<typeof shotImageSchema>, request: 
       if (sharedGuide && take === owner) pictureSources.scene_start = pin;
       shots[index] = {...card, pictureSources};
     }
-    const result = applyShotPromptEdits(args.path,sha256,win,st,shots,request.boardRevision);
+    const result = applyShotPromptEdits(args.path,sha256,win,st,shots,request.boardRevision,args.id);
     return { ...result, findings: [...result.findings, ...notes] };
   }
   if (args.frame === 'start') {
@@ -5688,13 +5688,13 @@ export function recordShotImage(args: z.infer<typeof shotImageSchema>, request: 
   }
   visual.frames = frames;
   shots[index] = { ...shots[index], visual } as Shot;
-  const result = applyShotPromptEdits(args.path,sha256,win,st,shots,request.boardRevision);
+  const result = applyShotPromptEdits(args.path,sha256,win,st,shots,request.boardRevision,args.id);
   return { ...result, findings: [...result.findings, ...notes] };
 }
 
 // Explicit edits to shot action and inspected opening positions.
-function applyShotPromptEdits(path: string, sha256: string, win: Board, structure: Structure, shots: Shot[], revision?: string) {
-  const handoff = requirePromptHandoff(timingEpisode(scenesPath(path)), win);
+function applyShotPromptEdits(path: string, sha256: string, win: Board, structure: Structure, shots: Shot[], revision: string|undefined, id:string) {
+  const handoff = requirePromptHandoff(timingEpisode(scenesPath(path)), win, [id]);
   if (handoff.tracked) requireReviewedBoard(revision, handoff.boardRevision);
   return writeOutline(path, sha256, win, structure, shots, undefined, undefined, undefined, undefined, undefined, revision, true);
 }

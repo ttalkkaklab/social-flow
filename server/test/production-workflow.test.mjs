@@ -9,6 +9,7 @@ import { ROUTES } from '../dist/handlers.js';
 import { readBoard } from '../dist/storyboard.js';
 import { manageWorkflow, requirePromptHandoff } from '../dist/production-workflow.js';
 import { reviewedFixture, setupProject, synopsisFixture, readFixture, cycle, ticketCutReview } from './workflow-fixture.mjs';
+import prompts from '../../skills/_shared/episode-authoring/prompt.js';
 import authoring from '../../skills/storyboard/references/episode-authoring.js';
 
 test('text storyboard completion checks the stored hook and reports an unreviewed opening honestly', t => {
@@ -327,6 +328,10 @@ test('renumbering a later directed scene carries its exact prompts through a spl
   const before = board(2,'Return the letter.');
   assert.equal(authoring.changedPrompts(before,board(3,'Return the letter.')),false);
   assert.equal(authoring.changedPrompts(before,board(3,'Open the letter.')),true);
+  assert.deepEqual(prompts.changedPromptShots(before,board(3,'Open the letter.')),['s0002','s0003']);
+  const after = structuredClone(before);
+  after.SCENES[1].visual={prompt:'Only the broken seal is visible.'};
+  assert.deepEqual(prompts.changedPromptShots(before,after),['s0003']);
 });
 
 test('a legacy cut review follows the cycle and retained clue without enrolling the episode in authoring',t=>{
