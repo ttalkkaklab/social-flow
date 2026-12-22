@@ -57,11 +57,13 @@ For each consequential response, locate the shot where its actor sees or hears
 the evidence. If either event has no picture or plays too late, correct the plan
 before rendering that sequence. A single take can carry the evidence and response.
 
+After a rewrite, inspect the current location and its shared Blender alternatives with [Compose Blender](../compose-blender/SKILL.md). Compare the opening, route and landing with the model before writing the image prompt. Resolve `legacy_site_required` and `stationary_travel` at the source. Keep the original shot ID across retakes and model overrides.
+
 Before any shot image, including edits and guide frames, obtain the current [Blender animatic](../compose-blender/SKILL.md) for its scene. On `blender_previz_required`, bind the shots, render the animatic and resume. For the staged shot, use the composition PNG returned by `shot_image`: it pins the same camera and grip
 state as the preview. Keep the approved panels for identity, outfit and prop
 appearance. After changing the staging, refresh the preview before comparing the cut.
 
-Start each storyboard image or edit with `shot_image`. A staged opening always takes its current Blender PNG as Image 1. Use the ordered handoff even on a direct editor route. On the Google Flow route use Ego Lite after character registration. Verify the selected Nano Banana model, requested tier (default 2K for Nano Banana 3), aspect and actual references. For a confirmed limit follow the [API quote and consent steps](../_shared/image-routing.md#gemini-images). Save the downloaded original at the reserved path. Complete `shot_image` with `usedReferenceImages` in attachment order. A generic image plan or a manually linked file cannot establish this chain.
+Start each storyboard image or edit with `shot_image`. A new picture takes the matching Blender PNG first. For a GPT edit of an existing picture, keep the verified edit target first and its current Blender guide second. Never substitute the opening for a missing camera waypoint. Use the ordered handoff even on a direct editor route. On the Google Flow route use Ego Lite after character registration. Verify the selected Nano Banana model, requested tier (default 2K for Nano Banana 3), aspect and actual references. For a confirmed limit follow the [API quote and consent steps](../_shared/image-routing.md#gemini-images). Save the downloaded original at the reserved path. Complete `shot_image` with `usedReferenceImages` in attachment order. A generic image plan or a manually linked file cannot establish this chain.
 
 For portrait shots inspect both side edges on the actual image. Check that each protected figure keeps the five percent margin from the staged guide. If the picture moves a subject outside the crop, correct the image before signing the video Start.
 

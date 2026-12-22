@@ -24,7 +24,7 @@ import { config } from '../dist/config.js';
 import { refreshGenaiVideoCatalog } from '../dist/astra-genai-video.js';
 import { dispatchVideo, ROUTES } from '../dist/handlers.js';
 import {readBoard} from '../dist/storyboard.js';
-import { guideImageBasis, sceneImageDirection, startImageBasis } from '../dist/shot-image-basis.js';
+import { guideImageBasis, sceneImageDirection, startImageBasis, stagedPictureBasis, stagedPictureKey } from '../dist/shot-image-basis.js';
 import { TOOLS } from '../dist/tools.js';
 import { astraGenaiBaseUrl } from '../dist/astra-genai-client.js';
 import { verifyHiggsfieldOutput } from '../dist/higgsfield-video.js';
@@ -575,6 +575,22 @@ test('a three-shot GenAI scene is one scene-mode request carrying the prompt its
  assert.ok(!authored.args.prompt.includes(sentence) && authored.args.prompt.includes('{guest.voice}'));
  assert.equal(numbered(authored),authored.sceneRequest.prompt);
  assert.throws(()=>planVideo({...input,requestId:'reworded',prompt:composed.promptTemplate.replace('You came.','You made it.')},false),/scene_dialogue_mismatch/);
+});
+
+test('a later staged card in a continuous scene checks only the actual submitted marks',async t=>{
+ const f=await pinnedSpeakerScene(t);
+ const card=f.board.SCENES[1],dir=path.join(f.episode,'storyboard');
+ const guide={path:'layout.png',sha256:'1'.repeat(64)};
+ card.shot.location={staging:{camera:[{at:0,fromShot:true}]}};
+ card.visual.stagingPreview={start:guide,middle:guide,end:guide,fingerprint:'current'};
+ f.save();
+ const make=()=>planVideo({episode:f.episode,sceneNo:1,requestId:'shared-opening',args:{reserveUsd:0}},false);
+ const plan=make();
+ assert.deepEqual(plan.shotIds,['s1','s2']);
+ assert.equal(plan.args.shots[1].imagePath,undefined);
+ card.referenceImage='guest.png';
+ f.save();
+ assert.throws(make,/staged_picture_required/);
 });
 
 test('a plan saved under a retired rendering mode never reaches the gateway, and the job it submitted is still collected', async t => {
@@ -2050,9 +2066,20 @@ test('H3 sends the measured screen layout with its own image even when the camer
  card.shot.location={id:'hall',staging:{camera:[{at:0,fromShot:true},{at:.2,guideFrame:2},{at:1}]},blocking:{actors:[{id:'guest'},{id:'hero'}]}};
  const preview=card.visual.stagingPreview={frames:192,renderKey:'camera-run',contact:{samples:[
    sample(1,[],point(.2,2),point(.8,3)),sample(40,[2],point(.1,2),point(.9,3)),sample(96,[3],point(.5,3),point(.6,2)),sample(192,[3],point(.8,3),point(.2,2))]}};
+ const layout=path.join(dir,'layout.png');
+ execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=navy:s=16x16','-frames:v','1',layout]);
+ const guide={path:'layout.png',sha256:digest(fs.readFileSync(layout))};
+ Object.assign(preview,{start:guide,middle:guide,end:guide,waypoints:{2:guide,3:guide},fingerprint:'axis'});
  preview.layoutKey=layoutKey(card,preview);
  for(const row of rows)row.basis=guideImageBasis(card,row,f.board);
  const before=shotAssignment(f.board,1,card.id);
+ f.save();
+ await assert.rejects(async()=>make('no-pins'),/staged_picture_required/);
+ card.visual.stagedPictures=Object.fromEntries(rows.map((row,i)=>{
+   const key=stagedPictureKey(card,'start',i+1);
+   return [key,{shotId:card.id,guide:guide.sha256,fingerprint:preview.fingerprint,
+     image:row.sha256,basis:stagedPictureBasis(card,f.board,key)}];
+ }));
  f.save();
  const plan=await make('axis');
  for(const prompt of [plan.sceneRequest.prompt,plan.promptTemplate]){
@@ -2064,6 +2091,14 @@ test('H3 sends the measured screen layout with its own image even when the camer
  }
  preview.contact.samples[3].subjects.guest.xy=[.9,.5];
  assert.notEqual(shotAssignment(f.board,1,card.id),before);
+});
+
+test('clearing every staging field leaves the shot tied to its on-disk Blender measurement',async t=>{
+ const {dir,card,make}=await departureStory(t);
+ const folder=path.join(dir,'locations',card.id+'-stage-1234abcd');
+ fs.mkdirSync(folder,{recursive:true});
+ fs.writeFileSync(path.join(folder,'staging.json'),'{}');
+ await assert.rejects(async()=>make('cleared'),/blender_previz_required/);
 });
 
 test('a continuous shot keeps literal braces in native dialogue through gateway resolution',async t=>{
@@ -7249,7 +7284,7 @@ test('Gemini Omni records a channel asset interaction before the first status ch
 test('a Blender pullback carries one, two, then three people into the marked pictures and the H3 request',
  {skip:!fs.existsSync(process.env.BLENDER||'/Applications/Blender.app/Contents/MacOS/Blender'),timeout:120000},async t=>{
   const {manageLocation}=await import('../dist/location.js');
-  const {shotImageRequest}=await import('../dist/storyboard.js');
+  const {shotImageRequest,recordShotImage}=await import('../dist/storyboard.js');
   const {shotComposition}=await import('../dist/shot-composition.js');
   const L=require('../../skills/storyboard/references/location-assets.js');
   const spec=structuredClone(require('../../skills/storyboard/references/location-example.js').spec);
@@ -7275,7 +7310,7 @@ test('a Blender pullback carries one, two, then three people into the marked pic
   const {manifest}=L.build({spec,root:path.join(f.root,'locations')});
   const moments=['Maya waits.','Toni appears on the right.','Leo comes into view on the left.'].map((visible,i)=>({
     id:'m'+i,beatKey:'b'+i,visible,pictureNeed:i?'required':'opening'}));
-  const scene={no:1,locationId:spec.id,place:'Workshop',time:'Day',event:'Three friends wait.',speakers:[],videoDirection:{fps:24,openingPositions:[]},
+  const scene={no:1,locationId:spec.id,place:'Workshop',time:'Day',event:'Three friends wait.',speakers:[],videoDirection:{fps:24,openingPositions:[],emotion:'Quiet anticipation.'},
     pictureBeats:moments.map(m=>({key:m.beatKey,summary:m.visible,opening:m.visible,setupId:'workshop'}))};
   const card={id:'s0001',scene:1,duration:6,narration:[],type:'points',boundaryBefore:{kind:'scene_start',reason:'Show who is already here.'},
     moments,referenceImage:'opening.png',visual:{character:cast,camera:{}},shot:{size:'ms',angle:'eye',depth:{mode:'deep',planes:['Maya','friends']},render:{mode:'generated_video'},
@@ -7286,7 +7321,8 @@ test('a Blender pullback carries one, two, then three people into the marked pic
   card.visual.guideFrames[0].imageDirection={evidence:'A crease above her brow.',focus:'her eyes',expression:{maya:'Lips pursed.'}};
   card.visual.guideFrames[1].imageDirection={expression:{maya:'Jaw slack.'}};
   Object.assign(f.board,{FORMAT:'youtube-long-16x9',STORY:{shotVideoVersion:2,shotBoundaryVersion:1,language:'en'},
-    SB_DOC:{locations:[{id:spec.id,name:'Workshop',research:research(dir)}],characters:cast.map(id=>({id}))},SCENES:[card],STRUCTURE:{scenes:[scene]}});
+    SB_DOC:{locations:[{id:spec.id,name:'Workshop',research:research(dir)}],characters:cast.map(id=>({id}))},SCENES:[card],
+    STRUCTURE:{version:'structure-v1',sequences:[{id:'arrival',title:'Arrival',scenes:[1]}],scenes:[scene]}});
   f.save();
   const camera=[-.3,-2.6,-5].map((y,i)=>({at:i/2,position:[0,y,1.45],target:[0,1.8,1.35],lensMm:35,...(i===1?{guideFrame:2}:{})}));
   await manageLocation({action:'bind',board,shotId:card.id,manifest,stateId:'day',cameraId:'wide',assetRoot,blocking:{actors},
@@ -7322,16 +7358,15 @@ test('a Blender pullback carries one, two, then three people into the marked pic
     assert.ok(!request.warnings.some(w=>w.what.includes('guide_subject_mismatch')));
     if(i===2)assert.match(request.prompt,/Set landmarks: shelf/);
     layouts.push(words);
-    // Use the rendered guide itself for this offline adapter test.
     const image=[preview.start,preview.waypoints[2],preview.end][i];
-    if(i===0)measured.referenceImage=image.path;
-    row.path=image.path;
-    row.sha256=image.sha256;
+    assert.equal(request.inputs[0],path.resolve(dir,image.path));
+    execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color='+colors[i]+':s=640x360','-frames:v','1',request.file]);
+    const kept=recordShotImage({path:dir,id:card.id,frame:'start',guideFrame:i+1},request);
+    assert.ok(kept.written,JSON.stringify(kept.findings.filter(f=>f.level==='bad')));
+    reviewedFixture(f.episode,readBoard(dir).win);
   }
-  f.board.SCENES=[measured];
-  for(const row of measured.visual.guideFrames) row.basis=guideImageBasis(measured,row,f.board);
-  f.save();
-  const plan=planVideo({episode:f.episode,sceneNo:1,part:card.id,requestId:'pullback',maxCostUsd:0},false);
+  const planPullback=()=>planVideo({episode:f.episode,sceneNo:1,part:card.id,requestId:'pullback',maxCostUsd:0},false);
+  const plan=planPullback();
   for(const prompt of [plan.promptTemplate,plan.sceneRequest.prompt]){
     let at=-1;
     for(const text of layouts){
@@ -7341,6 +7376,21 @@ test('a Blender pullback carries one, two, then three people into the marked pic
     }
     assert.match(prompt,/Set landmarks: shelf/);
   }
+  Object.assign(f.board,readBoard(dir).win);
+  const saved=f.board.SCENES[0];
+  const evidence=path.join(dir,path.dirname(preview.start.path),'staging.json');
+  const original=fs.readFileSync(evidence);
+  fs.writeFileSync(evidence,'{}');
+  assert.throws(planPullback,/blender_previz_required/);
+  fs.writeFileSync(evidence,original);
+  delete saved.visual.stagedPictures.end;
+  f.save();
+  assert.throws(planPullback,/staged_picture_required/);
+  delete saved.visual.stagedPictures;
+  delete saved.visual.stagingPreview;
+  delete f.board.SB_DOC.stagingAnimatics;
+  L.saveBoard(board,f.board);
+  assert.throws(()=>L.requireStoryboardPreviz(readBoard(dir).win,dir,1),/blender_previz_required/);
 });
 
 test('Meta Muse channel assets enforce requestId, APFS case-alias target locks, and crash recovery without duplicate POST', async t => {

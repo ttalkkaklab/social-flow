@@ -35,9 +35,11 @@ posters, product labels, packaging, lettered clothing and wordmarks. It override
 workspace/snapshot image defaults and host-first recommendations for these assets.
 Before planning and quoting, record this standing directive as the actual request
 in an explicit scoped override: `image: {engine:'gpt-image', model:'gpt-image-2'}`.
-Use a shot override whose `shotId` matches `assetId` in the episode or workspace
-board; the selector also uses stable IDs for branding assets. Keep the scope narrow;
-do not change the workspace default for unrelated images. A host tool can serve the
+For a shot, match `shotId` to the existing storyboard ID and use `shot_image` for
+each framing and retake. An override only selects the model. The selector
+also accepts registered asset IDs for sheets and stable IDs for branding.
+Keep shot destinations reserved for compiled shot requests. Preserve the
+workspace default for unrelated images. A host tool can serve the
 asset only if its actual model is verifiably GPT Image 2; `host-managed` alone is
 not evidence. Use the plugin adapter otherwise. Never substitute another model
 when GPT Image 2 is unavailable; report the missing capability or credential.

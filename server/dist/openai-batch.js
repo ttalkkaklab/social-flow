@@ -175,6 +175,11 @@ async function handleBatch(input, directory) {
             batch.uploadStarted = true;
             persist();
             batch.inputId = (await upload(bytes, 'batch', 'application/jsonl', key + '.jsonl')).id;
+            // Uploading a large input can outlive a board edit. Recheck every shot
+            // and destination before authorizing the paid operation.
+            const current = await compile(directory, batch.definition.ids);
+            if (!current.bytes.equals(bytes) || routingHash(current.definition) !== key)
+                throw new Error('image_batch_stale');
             batch.status = 'submitting';
             batch.submissionStarted = true;
             persist();
@@ -187,10 +192,10 @@ async function handleBatch(input, directory) {
             persist();
         }
         catch (error) {
-            if (error instanceof OpenAIError && error.terminal) {
+            if (batch.inputId && !batch.submissionStarted || error instanceof OpenAIError && error.terminal) {
                 // Journal the rejection first so refresh can finish releasing a busy group offline.
                 batch.status = 'rejected';
-                batch.rejection = { evidence: error.message, providerId: error.id };
+                batch.rejection = error instanceof OpenAIError ? { evidence: error.message, providerId: error.id } : { evidence: 'image_batch_stale' };
                 persist();
                 settleRejection(directory, batch);
                 throw error;

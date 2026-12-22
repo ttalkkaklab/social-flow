@@ -14,6 +14,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pcmToWav} from '../dist/media-utils.js';
 import {flowSession} from '../dist/flow-session.js';
+import {drive as liveDriver} from '../../skills/generate-cut-videos/references/flow-live.mjs';
 import {cameraReviewPacket,recordSceneCameraReview} from '../dist/scene-camera-review.js';
 import {routingHash} from '../dist/routing-files.js';
 import {withMomentGuides} from '../dist/shot-composition.js';
@@ -586,6 +587,55 @@ test('staged Flow uses the reviewed portrait as Start and rejects substitutions 
   assert.ok(swapped.blockers.includes('staged_picture_required'));
 });
 
+test('a cleared legacy shot still needs its on-disk Blender scene for a new upload',async t=>{
+  const {call,dir,shot,write,sync,calls}=await fixture(t);
+  const stage=join(dir,'locations',shot.id+'-stage-old');
+  fs.mkdirSync(stage,{recursive:true});
+  fs.writeFileSync(join(stage,'staging.json'),'{}');
+  for(const legacy of [true,false]){
+    if(legacy)shot.visual.locationFrame={manifest:'old/location.json',renderer:'blender'};
+    else delete shot.visual.locationFrame;
+    write();
+    const plan=await call('diff',scope);
+    assert.ok(plan.blockers.includes('staged_preview_stale'));
+    await assert.rejects(call('sync',{...sync,manifest:plan.manifest}),/staged_preview_stale/);
+  }
+  assert.ok(!calls.includes('sync'));
+});
+
+test('Flow binds the measured report, guide, opening and manifest until dispatch without blocking paid recovery',async t=>{
+  assert.ok(!('runEgo' in await import('../dist/flow-session.js')));
+  const f=await fixture(t),{dir,call,shot,write,episode}=f;
+  const start=stagePicture(f),settings={...scope,reviewedStart:start.image};
+  const preview=shot.visual.stagingPreview, report=join(dir,'staging.json');
+  preview.contact={samples:[]};
+  preview.evidenceKey=locations.renderEvidence(preview);
+  preview.layoutKey=layout.layoutKey(shot,preview);
+  write();
+  assert.ok((await call('diff',settings)).blockers.includes('staged_preview_stale'));
+  fs.writeFileSync(report,JSON.stringify(preview.contact));
+  const plan=await call('diff',settings);
+  assert.deepEqual(plan.blockers,[]);
+  const {manifest,evidenceGuard}=plan;
+  for(const file of [report,join(dir,'guide.png'),join(dir,'boat.png')])
+    assert.equal(evidenceGuard[file],locations.fileHash(file));
+  const sync={...settings,spaceId,rights:true,manifest,images:[start.image]};
+  await assert.rejects(flowSession({action:'sync',episode,...sync},async (_space,_profile,job)=>{
+    assert.equal(job.manifest,manifest);
+    fs.writeFileSync(report,'{"samples":[{}]}');
+    return liveDriver(null,job);
+  }),/flow_review_changed/);
+  assert.ok((await call('diff',settings)).blockers.includes('staged_preview_stale'));
+  fs.writeFileSync(report,JSON.stringify(preview.contact));
+  await call('sync',sync);
+  const draft=await call('draft',{...settings,...request,rights:true,manifest});
+  const approve={...request,planId:draft.planId,confirmCharge:true,confirmDirect:true,maxCredits:12,maxTotalCredits:12};
+  assert.equal((await call('generate',approve)).phase,'processing');
+  fs.unlinkSync(report);
+  fs.unlinkSync(join(dir,'guide.png'));
+  assert.equal((await call('observe',request)).phase,'candidate');
+});
+
 test('a staged moment promoted to End keeps its own guide and requires the finished picture',async t=>{
   const f=await fixture(t),{dir,call,board,shot,write}=f;
   shot.moments[2].pictureNeed='required';
@@ -610,6 +660,40 @@ test('a staged moment promoted to End keeps its own guide and requires the finis
   delete shot.visual.stagedPictures[key];
   write();
   assert.ok((await call('diff',settings)).blockers.includes('staged_picture_required'));
+  const end={id:'landing',triggers:['angle'],cameraAnchor:'end',required:true,picture:'The boat reaches shore.',path:'land.png'};
+  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=green:s=36x64','-frames:v','1',join(dir,end.path)]);
+  end.sha256=locations.fileHash(join(dir,end.path));
+  shot.shot.cameraWork={technique:'camera.arc',cue:'The boat moves.',target:'The boat',
+    path:'Arc around the boat at the dock.',end:end.picture};
+  shot.videoDirection.prompt='Arc around the boat. No voices. Lapping water.';
+  shot.shot.directedFor=shot.shot.intentKey=intentKey(shot,board.STRUCTURE.scenes[0]);
+  shot.visual.guideFrames[0].cameraAnchor='start';
+  row.cameraAnchor='via';
+  shot.visual.guideFrames.push(end);
+  row.basis=guideImageBasis(shot,row,board);
+  preview.layoutKey=layout.layoutKey(shot,preview);
+  start.basis=stagedPictureBasis(shot,board,'start');
+  shot.visual.stagedPictures[key]={...start,image,basis:stagedPictureBasis(shot,board,key)};
+  shot.visual.stagedPictures.end={...start,image:end.sha256,basis:stagedPictureBasis(shot,board,'end')};
+  write();
+  assert.ok((await call('diff',settings)).blockers.includes('staged_end_required'));
+  assert.ok((await call('diff',{...settings,noPreviz:true,endFrame:undefined})).blockers.includes('staged_end_required'));
+  assert.deepEqual((await call('diff',{...settings,endFrame:end.sha256})).blockers,[]);
+});
+
+test('a continuity reference can accompany a staged opening but cannot replace its framing',async t=>{
+  const f=await fixture(t),{dir,call,shot,write}=f;
+  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=blue:s=36x64','-frames:v','1',join(dir,'water.png')]);
+  shot.visual.references=[{id:'water',role:'continuity',use:'video',path:'water.png'}];
+  const start=stagePicture(f),settings={...scope,mode:'ingredients',reviewedStart:start.image};
+  const plan=await call('diff',settings);
+  assert.deepEqual(plan.blockers,[]);
+  assert.deepEqual(plan.items.map(a=>a.uses[0].role),['start','reference']);
+  shot.shot.coverage={azimuth:145,referenceAzimuth:35,referenceUse:'continuity',
+    viewDescription:'See the boat from shore.',angleReason:'Reveal the dock.'};
+  start.basis=stagedPictureBasis(shot,f.board,'start');
+  write();
+  assert.ok((await call('diff',settings)).blockers.includes('staged_opening_required'));
 });
 
 test('Frames accepts only the exact set of sheet revisions incorporated into the opening',async t=>{

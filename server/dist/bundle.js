@@ -109202,7 +109202,7 @@ var init_shot_composition = __esm({
 
 // src/shot-image-basis.ts
 import { createHash as createHash28 } from "node:crypto";
-import { existsSync as existsSync31 } from "node:fs";
+import { existsSync as existsSync31, readdirSync as readdirSync3 } from "node:fs";
 import { resolve as resolve9 } from "node:path";
 import { createRequire as createRequire19 } from "node:module";
 function bystandersOf(shot2) {
@@ -109290,13 +109290,61 @@ function pictureBasis(card, guide, state3, board, previousDepth = false) {
 function stagedPreview(card) {
   return card.visual?.stagingPreview;
 }
+function needsScenePreviz(win, card, dir, includeUnbound = true) {
+  const location2 = card.shot?.location;
+  if (location2?.manifest || card.visual?.requiresStaging || card.visual?.locationFrame?.manifest) return true;
+  if (!load9("../../skills/storyboard/references/sheet-previz.js").needsStaging(card)) return false;
+  const sites = load9("../../skills/storyboard/references/location-assets.js");
+  if (includeUnbound && sites.physical(win, card) || sites.hasStudyCandidate(win, card, dir)) return true;
+  const doc = win.SB_DOC;
+  const id8 = location2?.id ?? card.visual?.locationId ?? card.locationId ?? win.STRUCTURE?.scenes.find((s2) => s2.no === card.scene)?.locationId;
+  if (id8 && doc?.locations?.some((row2) => row2.id === id8 && row2.manifest)) return true;
+  const folder = resolve9(dir, "locations");
+  return !!card.id && existsSync31(folder) && readdirSync3(folder).some((name2) => name2.startsWith(card.id + "-stage-") && existsSync31(resolve9(folder, name2, "staging.json")));
+}
+function requiresStagedPicture(win, card, dir, includeUnbound = true) {
+  return !!(card.shot?.location?.staging || stagedPreview(card) || card.visual?.stagedPictures || needsScenePreviz(win, card, dir, includeUnbound));
+}
 function stagedPictureKey(card, frame2, guideFrame) {
   if (!guideFrame) return frame2;
   const mark = card.visual?.guideFrames?.[guideFrame - 1];
+  if (!mark) throw Error("shot_image_guide_missing: select an authored mark on " + card.id);
   return isOpening(mark) ? "start" : mark?.cameraAnchor === "end" ? "end" : "guide-" + guideFrame;
 }
+function pictureSlots(win, card, includeScene = true) {
+  const slots = [];
+  const add = (key, file3, sceneFrame = false) => {
+    if (typeof file3 === "string" && file3) slots.push({ key, file: file3, sceneFrame });
+  };
+  const frames2 = card.visual?.frames;
+  add("start", card.referenceImage);
+  add("start", card.visual?.bg);
+  add("start", frames2?.start);
+  add("end", frames2?.end);
+  card.visual?.guideFrames?.forEach((g, i2) => add(stagedPictureKey(card, "start", i2 + 1), g.path));
+  const scene = win.STRUCTURE?.scenes.find((s2) => s2.no === card.scene);
+  if (includeScene && scene) {
+    const members = win.SCENES?.filter((s2) => s2.scene === card.scene && !["broll", "outro"].includes(s2.type)) ?? [];
+    const index2 = members.indexOf(card);
+    if (index2 >= 0) {
+      const part = scene.parts?.find((p) => p.from === card.id);
+      if (!index2) add("start", scene.frames?.start, true);
+      add("start", part?.frames?.start, true);
+      if (index2 === members.length - 1 || scene.parts?.some((p) => p.from === members[index2 + 1]?.id)) {
+        const last = members.slice(0, index2 + 1).reverse().find((s2) => scene.parts?.some((p) => p.from === s2.id));
+        add("end", last ? scene.parts?.find((p) => p.from === last.id)?.frames?.end : scene.frames?.end, true);
+      }
+    }
+  }
+  return slots;
+}
 function stagedGuide(preview4, key) {
-  return key === "start" ? preview4.start : key === "end" ? preview4.end : preview4.waypoints?.[Number(key.slice(6))] ?? preview4.start;
+  return key === "start" ? preview4.start : key === "end" ? preview4.end : preview4.waypoints?.[Number(key.slice(6))];
+}
+function matchesStagedPicture(win, card, key, imageSha256, guideDigest, previousDepth = false) {
+  const pins = card.visual?.stagedPictures;
+  const preview4 = stagedPreview(card), pin = pins?.[key], guide = preview4 && stagedGuide(preview4, key);
+  return !!(preview4 && guide && pin && pin.shotId === card.id && pin.fingerprint === preview4.fingerprint && pin.guide === guide.sha256 && pin.image === imageSha256 && guideDigest(guide.path) === pin.guide && pin.basis === stagedPictureBasis(card, win, key, previousDepth) && ![preview4.start, preview4.middle, preview4.end, ...Object.values(preview4.waypoints ?? {})].some((g) => g?.sha256 === imageSha256));
 }
 function stagedPictureBasis(card, win, key, previousDepth = false) {
   const row2 = key === "end" ? card.visual?.guideFrames?.find((g) => g.cameraAnchor === "end") : key.startsWith("guide-") ? card.visual?.guideFrames?.[Number(key.slice(6)) - 1] : void 0;
@@ -114513,7 +114561,7 @@ var init_higgsfield_video = __esm({
 
 // src/flow-inputs.ts
 import { createHash as createHash37 } from "node:crypto";
-import { closeSync as closeSync8, constants as constants9, fstatSync as fstatSync2, openSync as openSync8, readFileSync as readFileSync47, readdirSync as readdirSync3, realpathSync as realpathSync20 } from "node:fs";
+import { closeSync as closeSync8, constants as constants9, fstatSync as fstatSync2, openSync as openSync8, readFileSync as readFileSync47, readdirSync as readdirSync4, realpathSync as realpathSync20 } from "node:fs";
 import { createRequire as createRequire28 } from "node:module";
 import { basename as basename15, dirname as dirname10, join as join20, relative, resolve as resolve11, sep as sep3 } from "node:path";
 import { isDeepStrictEqual as isDeepStrictEqual2 } from "node:util";
@@ -114833,7 +114881,7 @@ function sheetInventory(files3, board) {
   function directories(group) {
     const folder = join20(files3.channel, "assets", group);
     try {
-      return readdirSync3(files3.locate(folder), { withFileTypes: true }).filter((entry3) => entry3.isDirectory() && !entry3.name.startsWith(".")).map((e2) => e2.name).sort();
+      return readdirSync4(files3.locate(folder), { withFileTypes: true }).filter((entry3) => entry3.isDirectory() && !entry3.name.startsWith(".")).map((e2) => e2.name).sort();
     } catch (e2) {
       if (e2.code !== "ENOENT") throw e2;
       return [];
@@ -116410,10 +116458,58 @@ function checkActionDelivery(context3) {
       throw Error("action_projection_drift: refresh the protected camera and sound draft");
   }
 }
+function checkStagedMedia(plan2, context3) {
+  const board = context3.storedBoard ?? context3.board;
+  const dir = path37.join(plan2.episode, "storyboard"), checked = /* @__PURE__ */ new Set();
+  const files3 = planPictureFiles(plan2);
+  const hashes = /* @__PURE__ */ new Map();
+  const digest11 = (file3) => {
+    const full = path37.resolve(dir, file3);
+    if (!hashes.has(full)) hashes.set(full, mediaHash(full));
+    return hashes.get(full);
+  };
+  for (const [index2, member] of (context3.sceneMembers ?? [context3.shot]).entries()) {
+    const card = board.SCENES?.find((c) => c.id === member.id);
+    if (!card || !requiresStagedPicture(board, card, dir)) continue;
+    if (!checked.has(card.scene) && needsScenePreviz(board, card, dir)) {
+      load20("../../skills/storyboard/references/location-assets.js").requireStoryboardPreviz(board, dir, card.scene);
+      checked.add(card.scene);
+    }
+    const preview4 = stagedPreview(card);
+    if (!preview4?.start || !card.shot?.location?.staging)
+      throw Error("blender_previz_required: render the current staging sheet for " + card.id);
+    const raw = new Set([preview4.start, preview4.middle, preview4.end, ...Object.values(preview4.waypoints ?? {})].map((g) => g?.sha256));
+    for (const file3 of files3) if (raw.has(digest11(file3)))
+      throw Error("staged_proxy_input: replace the Blender guide with a finished image for " + card.id);
+    const verified = /* @__PURE__ */ new Map();
+    for (const { key, file: file3 } of pictureSlots(board, card)) {
+      const local4 = path37.resolve(dir, file3);
+      if (!fs23.existsSync(local4)) continue;
+      const source4 = fs23.realpathSync(local4);
+      if (!files3.has(source4)) continue;
+      const image2 = digest11(source4);
+      if (plan2.inputs[source4] && plan2.inputs[source4] !== image2 || !matchesStagedPicture(board, card, key, image2, digest11))
+        throw Error("staged_picture_required: remake " + card.id + " " + key + " with its current Blender guide");
+      verified.set(source4, key);
+    }
+    if (!index2 && ![...verified.values()].includes("start"))
+      throw Error("staged_picture_required: send the finished opening for " + card.id);
+    for (const pin of plan2.requiredPictures ?? []) {
+      if (pin.shotId === card.id && (!verified.has(pin.path) || digest11(pin.path) !== pin.sha256))
+        throw Error("staged_picture_required: check " + card.id + " " + pin.role + " against the approved mark");
+    }
+    for (const pin of plan2.sceneRequest?.images ?? []) {
+      if (pin.shotId !== card.id || !files3.has(pin.path)) continue;
+      if (pin.role === "start" && verified.get(pin.path) !== "start" || pin.role === "end" && verified.get(pin.path) !== "end" && card.visual?.guideFrames?.some((g) => g.cameraAnchor === "end"))
+        throw Error("staged_picture_required: restore the authored " + pin.role + " for " + card.id);
+    }
+  }
+}
 function checkGenerationMedia(plan2, context3) {
   checkActionDelivery(context3);
   const board = context3.storedBoard ?? context3.board;
   load20(shared2).assertGenerationMedia(board, path37.join(plan2.episode, "storyboard"), plan2.args, plan2.inputs);
+  checkStagedMedia(plan2, context3);
   const ids2 = plan2.shotIds?.length ? plan2.shotIds : plan2.shotId ? [plan2.shotId] : void 0;
   assertBoardProportionGate(plan2.episode, board, ids2, resolvedProportionInputs(plan2, board));
 }
@@ -116543,10 +116639,10 @@ function buildFittedPlan(input2, resolved, persist, historical = false) {
   for (let step = 0; ; step++) {
     try {
       let plan2 = buildVideoPlan(input2, resolved, persist, step);
-      if (!historical) checkGenerationMedia(plan2, resolved.context);
       plan2 = bindShotCharacters(plan2, resolved.context);
       plan2 = requiredPictureInputs(plan2, resolved.context);
       plan2 = withGuideFrameInputs(plan2, resolved.context);
+      if (!historical) checkGenerationMedia(plan2, resolved.context);
       const cueCards = resolved.context.sceneMembers ?? [resolved.context.shot];
       if (!historical && plan2.args.generateAudio !== false && VIDEO_ADAPTERS[plan2.tool]?.voice !== "supplied") {
         const words2 = cueCards.flatMap((card) => Array.isArray(card.narration) ? card.narration.map((line2) => String(line2?.tts ?? "")).filter(Boolean) : []);
@@ -120884,26 +120980,96 @@ function targetRevision(directory5, outputFile) {
 function unresolved(directory5, assetId) {
   return Object.values(readImageState(directory5)?.jobs ?? {}).some((job) => job.assetId === assetId && ["submitting", "submission_unknown", "pending"].includes(job.status));
 }
+function enclosingBoard(file3) {
+  for (let dir = path39.dirname(file3); ; dir = path39.dirname(dir)) {
+    if (fs25.existsSync(path39.join(dir, "storyboard/scenes.js"))) return dir;
+    if (path39.dirname(dir) === dir) return;
+  }
+}
+function panelOutput(file3, assetId) {
+  const folder = path39.dirname(file3), id8 = path39.basename(folder);
+  return ["face", "front", "back"].some((view) => assetId === id8 + "-" + view) && path39.basename(path39.dirname(folder)) === "characters" && path39.basename(path39.dirname(path39.dirname(folder))) === "assets" && fs25.existsSync(path39.join(folder, "identity.md"));
+}
+function checkImageScope(input2, context3, shot2, frame2, slot2) {
+  const { assetId, requestId: requestId3, args } = input2;
+  const fail7 = () => {
+    throw new Error("shot_image_required: compose storyboard shot images through shot_image so intent, camera review and guides are verified");
+  };
+  if (shot2) {
+    if (assetId !== shot2.assetId || requestId3 !== shot2.requestId || context3.directory !== fs25.realpathSync(shot2.episode) || routingHash(args) !== routingHash(shot2.args)) fail7();
+    return;
+  }
+  const folder = typeof args.outputPath === "string" ? args.outputPath : ".work/images";
+  const ext = args.outputFormat === "jpeg" ? "jpg" : String(args.outputFormat || "png");
+  const name2 = typeof args.filename === "string" ? args.filename : requestId3 + "." + ext;
+  const output3 = slot2 ?? path39.resolve(context3.directory, typeof args.savePath === "string" ? args.savePath : path39.join(folder, name2));
+  const final = canonicalPath(output3);
+  for (const file3 of /* @__PURE__ */ new Set([output3, final])) {
+    const owner = enclosingBoard(file3);
+    if (!owner || owner === context3.directory) continue;
+    const board = imageContext(owner, assetId);
+    if (!board.managedShots?.length) continue;
+    if (!context3.sheets.length || !withinDirectory(path39.join(owner, "assets"), file3)) fail7();
+    context3 = { ...board, sheets: context3.sheets };
+  }
+  const ids2 = /* @__PURE__ */ new Set([...context3.managedShots ?? [], ...context3.stagedShots ?? []]);
+  if (!ids2.size) return;
+  for (const dir of ["storyboard/images", "storyboard/frames"]) {
+    const reserved2 = path39.join(context3.directory, dir);
+    if (withinDirectory(reserved2, output3) || withinDirectory(canonicalPath(reserved2), final)) fail7();
+  }
+  if (context3.shotOutputs?.some((p) => p === output3 || canonicalPath(p) === final)) fail7();
+  const cover = /^(?:s\d{4,}[-_.])?cover(?:$|[-_.])/i;
+  const shotLabel2 = [assetId, requestId3, path39.basename(output3), path39.basename(final)].some((label3) => {
+    const stem = path39.parse(label3).name.toLowerCase();
+    if (ids2.has(label3.toLowerCase()) || ids2.has(stem)) return true;
+    const id8 = label3.match(/^(s\d{4,})[-_.]/i)?.[1]?.toLowerCase();
+    return id8 && ids2.has(id8) && !cover.test(label3);
+  });
+  if (shotLabel2) fail7();
+  if (context3.nonShotAsset || context3.sheets.length || cover.test(assetId) || frame2?.kind === "panel" || panelOutput(final, assetId) || /^(?:logo|avatar|banner|branding)(?:$|[-_.])/i.test(assetId)) return;
+  if (context3.managedEpisode || context3.source === "shot_override" || (args.outputPath || args.savePath) && withinDirectory(path39.join(context3.directory, ".work"), final)) fail7();
+}
+function assertShotOutputOrigin(episodeDir, file3) {
+  const directory5 = fs25.realpathSync(episodeDir);
+  const workspace = load22(selectionHelper).findImageWorkspace(directory5);
+  const roots = /* @__PURE__ */ new Set([directory5]);
+  if (workspace) roots.add(workspace);
+  if (path39.basename(path39.dirname(directory5)) === "episodes") roots.add(path39.resolve(directory5, "../.."));
+  for (const root of [...roots]) {
+    for (const [group, record4] of Object.entries({ locations: "background.json", props: "prop.json", characters: "identity.md" })) {
+      const folder = path39.join(root, "assets", group);
+      if (!fs25.existsSync(folder)) continue;
+      for (const id8 of fs25.readdirSync(folder)) {
+        const asset2 = path39.join(folder, id8);
+        if (fs25.existsSync(path39.join(asset2, record4))) roots.add(asset2);
+      }
+    }
+  }
+  const jobs = [...roots].flatMap((root) => Object.values(readImageState(root)?.jobs ?? {}).map((job) => ({ root, job })));
+  if (!jobs.length) return;
+  const digest11 = createHash40("sha256").update(fs25.readFileSync(file3)).digest("hex");
+  const target = fs25.realpathSync(file3);
+  let known = false;
+  for (const { root, job } of jobs) {
+    const outputs = job.openai?.outputs ?? [{ path: job.outputFile, sha256: job.output?.sha256 }];
+    const matches = outputs.filter((o) => o.sha256 === digest11);
+    if (!matches.length) continue;
+    known = true;
+    if (root !== directory5 || job.status !== "completed" || !matches.some((o) => o.path === target)) continue;
+    if (!/^[a-f0-9]{64}$/.test(job.planId) || !fs25.existsSync(path39.join(directory5, ".work/image-routing/plans", job.planId + ".json"))) continue;
+    const plan2 = loadPlan(directory5, job.planId);
+    if (!(plan2.openai?.paths ?? [plan2.outputFile]).includes(target)) continue;
+    if (plan2.compiledShot || plan2.pendingShotHash || plan2.frameDigest && readPrivate(directory5, plan2.id + ".frame.json", plan2.frameDigest).kind === "shot") return;
+  }
+  if (known) throw new Error("shot_image_origin_mismatch: this output was not generated for the reserved shot. Use shot_image with the current guide.");
+}
 function planImage(raw, shot2, frame2) {
   gate("image_plan");
   const input2 = imagePlanSchema.parse(raw);
   requireReadyProject(input2.directory);
   const context3 = imageContext(input2.directory, input2.assetId);
-  const names = [input2.assetId, input2.requestId, input2.args.filename, input2.args.savePath].filter((s2) => typeof s2 === "string").flatMap((s2) => {
-    const base4 = path39.basename(s2);
-    const prefixed = base4.match(/^(s[0-9]{4,})(?:$|[-_.])/i)?.[1]?.toLowerCase();
-    const stem = path39.basename(s2, path39.extname(s2)).toLowerCase();
-    return prefixed ? [prefixed, stem] : [stem];
-  });
-  const requiredShotIds = new Set([...context3.stagedShots ?? [], ...context3.managedShots ?? []].map((id8) => id8.toLowerCase()));
-  const rawDestDir = typeof input2.args.savePath === "string" ? path39.dirname(path39.resolve(context3.directory, input2.args.savePath)) : typeof input2.args.outputPath === "string" ? path39.resolve(context3.directory, input2.args.outputPath) : void 0;
-  const destDir = rawDestDir ? canonicalPath(rawDestDir) : void 0;
-  const shotDirs = [canonicalPath(path39.resolve(context3.directory, "storyboard/images")), canonicalPath(path39.resolve(context3.directory, "storyboard/frames"))];
-  const intoShotDir = Boolean(
-    context3.managedShots?.length && destDir && !context3.sheets.length && shotDirs.some((dir) => destDir === dir || destDir.startsWith(dir + path39.sep))
-  );
-  if ((names.some((id8) => requiredShotIds.has(id8)) || intoShotDir) && (!shot2 || input2.assetId !== shot2.assetId || input2.requestId !== shot2.requestId || context3.directory !== fs25.realpathSync(shot2.episode) || routingHash(input2.args) !== routingHash(shot2.args)))
-    throw new Error("shot_image_required: compose storyboard shot images through shot_image so intent, camera review and guides are verified");
+  checkImageScope(input2, context3, shot2, frame2);
   const { selection: selection2 } = context3;
   assertSelection("image", selection2, input2);
   let tool2 = input2.tool;
@@ -120971,6 +121137,9 @@ function planImage(raw, shot2, frame2) {
     inputs2,
     context3.authorization ? authorizationSchema.parse(context3.authorization).openai : void 0
   ).summary : void 0;
+  if (!shot2 && outputFile) {
+    for (const file3 of openai?.paths ?? [outputFile]) checkImageScope(input2, context3, void 0, frame2, file3);
+  }
   if (openai && frame2 && (!outputFile || args.outputFormat !== "png")) throw new Error("image_frame_requires_png");
   const flow = adapter2.handoff?.(args);
   if (flow && unresolved(context3.directory, input2.assetId)) throw new Error("image_asset_pending: reconcile the earlier submission first");
@@ -121006,6 +121175,7 @@ function planImage(raw, shot2, frame2) {
     ...route2 ? { gateway: astraGenaiBaseUrl(route2) } : {},
     ...route2 === GENERATIONS_ROUTE ? { gatewayRoute: route2 } : {},
     ...openai ? { openai, ...frame2 ? { frameDigest: routingHash(frame2), targetRevision: targetRevision(context3.directory, outputFile) } : {} } : {},
+    ...shot2 && !openai && !flow ? { compiledShot: true } : {},
     ...flow ? { flow, targetRevision: targetRevision(context3.directory, outputFile) } : {},
     ...pendingShot ? { pendingShot, pendingShotHash: routingHash(shot2) } : {},
     ...outputFile ? { outputFile } : {},
@@ -123226,17 +123396,7 @@ function applyStoryboard(args, opts = {}) {
   if (priorInventory && story?.assetInventoryVersion !== priorInventory) throw Error("asset_inventory_required: preserve the inventory version");
   if (story?.shotVideoVersion === 2 && win.STORY?.shotVideoVersion !== 2)
     story.assetInventoryVersion = 1;
-  if (!opts.completingShotImage && !args.dryRun) {
-    const prior = new Map(win.SCENES?.map((c) => [c.id, c]));
-    const images = (card) => [
-      card?.referenceImage,
-      card?.visual?.bg,
-      ...Object.values(card?.visual?.frames ?? {}).filter((value2) => typeof value2 === "string" && /\.(png|webp|jpe?g)$/i.test(value2)),
-      ...(card?.visual?.guideFrames ?? []).map((g) => g.path)
-    ].filter(Boolean);
-    const adopted = (next.SCENES ?? []).filter((c) => images(c).some((p) => !images(prior.get(c.id)).includes(p))).map((c) => c.id);
-    if (adopted.length) requireAssets(next, dirname12(file3), adopted);
-  }
+  if (!opts.completingShotImage && !args.dryRun) checkPictureAdoption(win, next, dirname12(file3));
   const hook = hookContract().resolveBoardHook(win, next, args, { directory: dirname12(file3), outline: opts.outline, ...opts.hookChange });
   if (hook.issue) findings.push(hook.issue);
   if (hook.story) next.STORY = hook.story;
@@ -124949,6 +125109,41 @@ function writeShotIcons(args) {
   const result2 = writeOutline(args.path, sha2565, win, structure, shots);
   return { ...result2, findings: [...result2.findings, ...notes] };
 }
+function checkPictureAdoption(before, next, dir) {
+  const prior = new Map(before.SCENES?.map((c) => [c.id, c]));
+  const adopted = [];
+  for (const card of next.SCENES ?? []) {
+    const old = prior.get(card.id);
+    const choice2 = (c) => c?.shot?.location?.studyChoice;
+    if (choice2(card) && sameShape(choice2(card)) !== sameShape(choice2(old)))
+      throw Error("legacy_site_required: compare locations and record the choice with location_manage select_study");
+    const wasStaged = old && requiresStagedPicture(before, old, dir, false);
+    const staged = requiresStagedPicture(next, card, dir, false);
+    if (wasStaged && !staged)
+      card.visual = { ...card.visual, requiresStaging: true };
+    const pins = (c) => c?.visual?.stagedPictures;
+    for (const [key, value2] of Object.entries(pins(card) ?? {})) {
+      if (sameShape(value2) !== sameShape(pins(old)?.[key]))
+        throw Error("staged_picture_required: record " + card.id + " " + key + " with shot_image");
+    }
+    const previous = old ? pictureSlots(before, old, wasStaged) : [];
+    const added = pictureSlots(next, card, staged || !!wasStaged).filter(({ key, file: file3, sceneFrame }) => {
+      if (!sceneFrame) return !previous.some((p) => !p.sceneFrame && p.key === key && p.file === file3);
+      const owner = before.STRUCTURE?.scenes.find((s2) => s2.no === (old?.scene ?? card.scene));
+      return ![owner, ...owner?.parts ?? []].some((take) => take?.frames?.[key] === file3);
+    });
+    if (!added.length) continue;
+    adopted.push(card.id);
+    if (!staged && !wasStaged) continue;
+    locationContract().requireStoryboardPreviz(next, dir, card.scene);
+    const digest11 = (file3) => createHash41("sha256").update(readFileSync51(resolve12(dir, file3))).digest("hex");
+    for (const { key, file: file3 } of added) {
+      if (!existsSync41(resolve12(dir, file3)) || !matchesStagedPicture(next, card, key, digest11(file3), digest11))
+        throw Error("staged_picture_required: generate " + card.id + " " + key + " with its Blender guide using shot_image");
+    }
+  }
+  if (adopted.length) requireAssets(next, dir, adopted);
+}
 function beatImageStatus(shot2, scene, role3, image2) {
   const source4 = shot2.pictureSources?.[role3];
   if (!source4 || source4.image !== image2) return "unknown";
@@ -125313,13 +125508,7 @@ function shotImageRequest(args) {
     ...args.guideFrame ? { guideFrame: args.guideFrame } : {},
     ...adoptRole ? { sceneImageRole: adoptRole, sceneNo: card.scene } : {}
   };
-  const preview4 = stagedPreview(card);
-  if (preview4) {
-    const key = stagedPictureKey(card, frame2, args.guideFrame);
-    const expected = stagedGuide(preview4, key);
-    if (!expected || request2.inputs[0] !== resolve12(dirname12(scenesPath(args.path)), expected.path))
-      throw new Error("shot_image_guide_required: attach the current Blender camera image first");
-  }
+  if (stagedPreview(card)) request2.stagedFrame = frame2;
   if (owner) for (const what of picturePlanAdvice(owner, win))
     request2.warnings.push({ level: "warn", code: "picture_coverage", where: `scene ${owner.no}`, what });
   const continuity2 = scenarioContinuity(scenesPath(args.path), win);
@@ -125342,7 +125531,9 @@ function shotImageRequest(args) {
   }
   const evidence = requireAssets(win, dirname12(scenesPath(args.path)), [args.id]);
   const sourceBasis = shotImageSourceBasis(args.path, args.id, request2, win);
-  return { ...request2, sourceBasis, ...handoff.tracked ? { boardRevision: handoff.boardRevision } : {}, inputHashes: Object.fromEntries([.../* @__PURE__ */ new Set([...Object.keys(evidence), ...request2.inputs, ...request2.originalInputs ?? []])].map((file3) => [file3, createHash41("sha256").update(readFileSync51(file3)).digest("hex")])) };
+  const planned = { ...request2, sourceBasis, ...handoff.tracked ? { boardRevision: handoff.boardRevision } : {}, inputHashes: Object.fromEntries([.../* @__PURE__ */ new Set([...Object.keys(evidence), ...request2.inputs, ...request2.originalInputs ?? []])].map((file3) => [file3, createHash41("sha256").update(readFileSync51(file3)).digest("hex")])) };
+  verifyStagedInputs(win, card, dirname12(scenesPath(args.path)), planned);
+  return planned;
 }
 function buildShotImageRequest(args, win) {
   const shots = win.SCENES ?? [];
@@ -125550,6 +125741,7 @@ function buildShotImageRequest(args, win) {
       episode,
       assetId: args.id,
       ...call4,
+      ...preview4 ? { editSource: resolve12(boardDir, source4) } : {},
       ...face2 ? { faceCharacter: args.faceCharacter } : {},
       ...proportionBaselines.length ? { proportionBaselines } : {},
       originalInputs: [resolve12(boardDir, source4), ...call4.originalInputs],
@@ -125962,6 +126154,23 @@ function guideCheck(boardDir, file3, frame2, id8) {
     return { findings: [{ level: "warn", code: "composition_check_unavailable", where: id8, what: `composition_check_unavailable: ${error2.message}` }] };
   }
 }
+function verifyStagedInputs(win, card, dir, request2) {
+  const preview4 = stagedPreview(card);
+  if (!preview4) return;
+  const frame2 = request2.stagedFrame ?? (/-end-v\d+$/.test(request2.requestId) || request2.sceneImageRole === "scene_end" ? "end" : "start");
+  const key = stagedPictureKey(card, frame2, request2.guideFrame), guide = stagedGuide(preview4, key);
+  const sources2 = request2.args.sources;
+  const slot2 = request2.editSource && sources2?.[0]?.role === "target" ? 1 : 0;
+  const file3 = request2.inputs[slot2];
+  if (!guide || file3 !== resolve12(dir, guide.path) || request2.inputHashes?.[file3] !== guide.sha256 || sources2 && sources2[slot2]?.value !== file3 || request2.args.imagePath && request2.args.imagePath !== file3 || Array.isArray(request2.args.referenceImages) && request2.args.referenceImages[0] !== file3)
+    throw Error("shot_image_guide_required: restore the current Blender guide for " + card.id + " " + key);
+  if (request2.editSource) {
+    const hash13 = (file4) => request2.inputHashes?.[resolve12(dir, file4)] ?? "";
+    if (slot2 && (sources2?.[0]?.value !== request2.inputs[0] || !hash13(request2.inputs[0])) || !matchesStagedPicture(win, card, key, hash13(request2.editSource), hash13))
+      throw Error("staged_picture_required: edit the current finished picture for " + card.id + " " + key);
+  }
+  return { guide, key };
+}
 function verifyShotImageInputs(path56, id8, request2, win = readOutline(path56).win, collecting = false) {
   if (request2.sourceBasis && request2.sourceBasis !== shotImageSourceBasis(path56, id8, request2, win))
     throw new Error("shot_image_request_stale: the shot or asset plan changed after generation was requested; keep the output and plan a new request");
@@ -125971,6 +126180,8 @@ function verifyShotImageInputs(path56, id8, request2, win = readOutline(path56).
   }
   const card = (win.SCENES ?? []).find((c) => c.id === id8);
   if (card) {
+    locationContract().requireStoryboardPreviz(win, dirname12(scenesPath(path56)), card.scene);
+    const staged = verifyStagedInputs(win, card, dirname12(scenesPath(path56)), request2);
     requireAssets(win, dirname12(scenesPath(path56)), [id8]);
     requireDirection(win, [card]);
     const episode = workflowEpisode(dirname12(scenesPath(path56)));
@@ -125978,6 +126189,7 @@ function verifyShotImageInputs(path56, id8, request2, win = readOutline(path56).
       if (card.scene === void 0) throw new Error("camera_review_scene_missing: place shot " + id8 + " in a scene");
       requireSceneCameraReviews(episode, win, [card.scene], void 0, collecting && !!request2.sourceBasis);
     }
+    return staged;
   }
 }
 function recordShotImage(args, request2) {
@@ -125985,10 +126197,9 @@ function recordShotImage(args, request2) {
   const output3 = verifyImageFile(request2.file);
   checkImageResolution(request2.args, output3);
   const { win, st, sha256: sha2565 } = readOutline(args.path);
-  verifyShotImageInputs(args.path, args.id, request2, win, true);
+  const staged = verifyShotImageInputs(args.path, args.id, request2, win, true);
   const shots = (win.SCENES ?? []).slice();
   const index2 = shotIndex(shots, args.id, "shot_image");
-  locationContract().requireStoryboardPreviz(win, dirname12(scenesPath(args.path)), shots[index2].scene);
   const visual = { ...shots[index2].visual ?? {} };
   const rel = relative2(dirname12(scenesPath(args.path)), request2.file);
   const frames2 = { ...visual.frames, [args.frame]: rel };
@@ -126007,10 +126218,11 @@ function recordShotImage(args, request2) {
   }
   const preview4 = stagedPreview(shots[index2]);
   if (preview4) {
+    assertShotOutputOrigin(request2.episode, request2.file);
     const key = stagedPictureKey(shots[index2], request2.sceneImageRole === "scene_end" ? "end" : request2.sceneImageRole ? "start" : args.frame, request2.guideFrame);
-    const guide = stagedGuide(preview4, key);
-    if (!guide || request2.inputs[0] !== resolve12(dirname12(scenesPath(args.path)), guide.path) || request2.inputHashes?.[request2.inputs[0]] !== guide.sha256)
+    if (!staged || staged.key !== key)
       throw new Error("shot_image_guide_required: replan from the current Blender guide");
+    const { guide } = staged;
     if ([preview4.start, preview4.middle, preview4.end, ...Object.values(preview4.waypoints ?? {})].some((g) => g?.sha256 === output3.sha256))
       throw new Error("shot_image_proxy: save the finished image instead of the Blender reference");
     const card = { ...shots[index2], visual: {
@@ -150629,12 +150841,210 @@ var require_location_assets = __commonJS({
       if (conflict) throw Error(conflict.what);
       if (reviewed) sites.verify(m2, p, siteIO, true);
     }
+    function legacyInventory(root, boardSheets = [], dir, inspect3 = true) {
+      if (!root || !fs38.existsSync(root)) return [];
+      const rows2 = [];
+      for (const entry3 of fs38.readdirSync(root, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+        if (!entry3.isDirectory()) continue;
+        const id8 = entry3.name, folder = path56.join(root, id8), file3 = path56.join(folder, "background.json");
+        const registered = boardSheets.find((row2) => row2.id === id8 && row2.manifest && (row2.sheetPath || row2.panels || row2.siteKey));
+        let sheet2 = { id: id8 };
+        try {
+          if (fs38.existsSync(file3)) sheet2 = read5(safe(folder, "background.json"));
+          else if (registered) sheet2 = { ...registered, manifest: path56.relative(folder, path56.resolve(dir, registered.manifest)) };
+          else continue;
+          if (!sheet2.manifest) continue;
+          const manifest3 = safe(folder, sheet2.manifest), spec = read5(manifest3);
+          if (spec.schemaVersion === 2 || !spec.assets?.blend) continue;
+          const m2 = inspect3 ? load35(manifest3) : spec, manifestSha256 = fileHash2(manifest3);
+          if (sheet2.id !== id8 || m2.id !== id8 || manifest3 !== path56.join(folder, "v" + m2.revision, "location.json") || sheet2.manifestSha256 && sheet2.manifestSha256 !== manifestSha256) throw Error("inconsistent sheet or revision");
+          const site = {
+            legacy: true,
+            id: id8,
+            name: sheet2.name || m2.name,
+            revision: m2.revision,
+            manifest: manifest3,
+            manifestSha256,
+            sheetSha256: digest11(sheet2),
+            sourceBlend: safe(path56.dirname(manifest3), m2.assets.blend.path),
+            sourceSha256: m2.assets.blend.sha256,
+            cameras: Object.keys(m2.cameras),
+            states: Object.keys(m2.states)
+          };
+          rows2.push({ site, sheet: sheet2 });
+        } catch (error2) {
+          rows2.push({ id: id8, sheet: sheet2 || { id: id8 }, error: error2.message });
+        }
+      }
+      return rows2;
+    }
+    function legacySites(root) {
+      return legacyInventory(path56.resolve(root)).flatMap((row2) => row2.site ? [row2.site] : []);
+    }
+    function wholeInventory(root, rows2) {
+      const matches = [];
+      const catalogue = sites.catalogue(root, (manifest3, error2) => {
+        const id8 = path56.basename(path56.dirname(path56.dirname(manifest3)));
+        matches.push({ id: id8, sheet: { id: id8 }, error: error2.message });
+      });
+      for (const row2 of catalogue) {
+        const { id: id8, key, aliases, manifest: manifest3 } = row2;
+        const sheet2 = { id: id8, siteKey: key, aliases };
+        try {
+          const m2 = read5(safe(root, path56.relative(root, manifest3)));
+          const board = rows2.find((entry3) => entry3.id === id8);
+          const background = path56.join(root, id8, "background.json");
+          const disk = fs38.existsSync(background) ? read5(safe(root, path56.relative(root, background))) : null;
+          const sources2 = [m2, m2.site, board, disk].flatMap((item2) => item2?.research?.sources || []);
+          sheet2.research = { sources: sources2 };
+          const site = { ...row2, legacy: false, manifestSha256: fileHash2(manifest3), sheetSha256: digest11(sheet2) };
+          matches.push({ site, sheet: sheet2 });
+        } catch (error2) {
+          matches.push({ id: id8, sheet: sheet2, error: error2.message });
+        }
+      }
+      return matches;
+    }
+    function channelStudies(win, dir, marksOnly = false) {
+      const base4 = path56.resolve(dir);
+      if (path56.basename(path56.dirname(path56.dirname(base4))) !== "episodes") return { sites: [] };
+      const root = path56.resolve(base4, "../../../assets/locations"), episode = path56.basename(path56.dirname(base4));
+      const rows2 = win.SB_DOC?.locations || [];
+      const sites2 = marksOnly ? [] : [...legacyInventory(root, rows2, base4, false), ...wholeInventory(root, rows2)];
+      let marks;
+      function studiesForShot(shotId) {
+        if (!marks) {
+          marks = /* @__PURE__ */ new Map();
+          for (const row2 of rows2) {
+            if (!row2.id?.startsWith(episode + "-") || !row2.manifest) continue;
+            const manifest3 = path56.resolve(base4, row2.manifest);
+            try {
+              const spec = read5(safe(root, path56.relative(root, manifest3)));
+              if (spec.id !== row2.id || spec.schemaVersion !== 1 || !spec.assets?.blend || manifest3 !== path56.join(root, row2.id, "v" + spec.revision, "location.json")) continue;
+              for (const key of Object.keys(spec.cameras)) {
+                if (Object.hasOwn(spec.states, key + "_start")) marks.set(key, [...marks.get(key) || [], row2.id]);
+              }
+            } catch {
+              continue;
+            }
+          }
+        }
+        return marks.get(shotId) || [];
+      }
+      return { sites: sites2, studiesForShot };
+    }
+    function studyOptions(win, index2, dir, inventory = channelStudies(win, dir), inspect3 = true) {
+      const card = win.SCENES[index2], b = card.shot?.location;
+      const scene = win.STRUCTURE?.scenes?.find((row2) => row2.no === card.scene);
+      const ids2 = [b?.id, card.visual?.locationId, card.locationId, scene?.locationId].filter(Boolean);
+      if (!ids2.length && inventory.sites.length) ids2.push(...inventory.studiesForShot(card.id));
+      const sheets2 = [...win.SB_DOC?.locations || [], ...inventory.sites.map((row2) => row2.sheet)].filter((row2) => ids2.includes(row2.id));
+      const aliases = (sheet2) => Array.isArray(sheet2.aliases) ? sheet2.aliases : [];
+      const normalize2 = (value2) => typeof value2 === "string" ? value2.normalize("NFKC").toLowerCase().replace(/[\s_-]+/g, "") : "";
+      const keys5 = new Set([...ids2, ...sheets2.flatMap((row2) => [row2.siteKey, ...aliases(row2)])].map(normalize2).filter(Boolean));
+      const originals = (sheet2) => Array.isArray(sheet2.research?.sources) ? sheet2.research.sources.map((source4) => source4?.originalUrl).filter(Boolean) : [];
+      const images = new Set(sheets2.flatMap(originals));
+      const selected = b?.manifest ? { id: b.id, revision: b.revision, manifest: path56.resolve(dir, b.manifest), manifestSha256: b.manifestSha256 } : null;
+      const candidates = [];
+      for (const item2 of inventory.sites) {
+        const { site, sheet: sheet2, id: id8, error: error2 } = item2;
+        const key = [site?.id || id8, sheet2.siteKey, ...aliases(sheet2)].find((value2) => keys5.has(normalize2(value2)));
+        const originalUrl = originals(sheet2).find((url) => images.has(url));
+        if (!key && (!originalUrl || sheet2.siteKey && sheets2.some((row2) => row2.siteKey && row2.siteKey !== sheet2.siteKey))) continue;
+        if (error2) throw Error("legacy_site_required: inspect " + id8 + " for " + card.id + " (" + error2 + ")");
+        if (inspect3 && !item2.checked) {
+          const m2 = load35(site.manifest), source4 = m2.assets.master || m2.assets.blend;
+          Object.assign(site, {
+            sourceBlend: safe(path56.dirname(site.manifest), source4.path),
+            sourceSha256: source4.sha256,
+            cameras: Object.keys(m2.cameras),
+            states: Object.keys(m2.states)
+          });
+          item2.checked = true;
+        }
+        if (site.manifest === selected?.manifest && site.manifestSha256 === selected.manifestSha256) continue;
+        candidates.push({ ...site, evidence: key ? { key } : { originalUrl } });
+      }
+      const basis = digest11({ shotId: card.id, selected, candidates });
+      return { selected, candidates, basis };
+    }
+    function legacyPhysical(card) {
+      const routing = require_render_routing();
+      return sheets.needsStaging(card) && !card.visual?.slide && card.visual?.source !== "stock" && routing.isDirectedCard(card);
+    }
+    function hasStudyCandidate(win, card, dir) {
+      if (card.shot?.location?.manifest || !legacyPhysical(card)) return false;
+      try {
+        const scene = win.STRUCTURE?.scenes?.find((row2) => row2.no === card.scene);
+        if (!(card.shot?.location?.id || card.visual?.locationId || card.locationId || scene?.locationId))
+          return !!channelStudies(win, dir, true).studiesForShot?.(card.id).length;
+        const inventory = channelStudies(win, dir);
+        if (!inventory.sites.length) return false;
+        return studyOptions({ ...win, SCENES: [card] }, 0, dir, inventory, false).candidates.length > 0;
+      } catch {
+        return true;
+      }
+    }
+    function studyEvidence({ selected, candidates, basis }) {
+      return { basis, selected, candidates: candidates.map(({ id: id8, revision: revision3, manifest: manifest3, manifestSha256, sheetSha256, sourceSha256, evidence }) => ({ id: id8, revision: revision3, manifest: manifest3, manifestSha256, sheetSha256, sourceSha256, evidence })) };
+    }
+    function selectStudy(win, index2, dir, { manifestSha256, basis, reason }) {
+      const options = studyOptions(win, index2, dir), b = win.SCENES[index2].shot?.location;
+      if (!options.candidates.length || !options.selected || b.zoneId || physical(win, win.SCENES[index2]) || basis !== options.basis || manifestSha256 !== b.manifestSha256 || !reason?.trim())
+        throw Error("legacy_site_required: inspect current sites for this shot and give the author\u2019s reason for keeping the bound study");
+      const m2 = load35(options.selected.manifest);
+      assert3(C.bindingErrors(b, m2));
+      if (m2.site || fileHash2(options.selected.manifest) !== manifestSha256) throw Error("legacy_site_required: rebind the changed study");
+      b.studyChoice = { ...studyEvidence(options), reason: reason.trim() };
+      return b.studyChoice;
+    }
+    function requireTravel(win, s2, b, camera = b?.camera) {
+      if (!b) return;
+      const scene = win.STRUCTURE?.scenes?.find((row2) => row2.no === s2.scene);
+      const plan3 = require_scene_direction().plannedCamera(scene, s2);
+      const tracking = plan3?.route?.amplitude !== "micro" && ["camera.follow", "camera.reverse-tracking", "camera.side-tracking"].includes(plan3?.id);
+      const view = s2.visual?.camera?.view;
+      const actors = b.blocking?.actors || [];
+      const moving = new Set(actors.filter((a) => a.travel === true).map((a) => a.id));
+      if (tracking && view?.subjectType === "person" && view.subjectId) moving.add(view.subjectId);
+      const place = b.zoneId ? b.id + "/" + b.zoneId : b.continuityGroup || b.id;
+      for (const change2 of win.SB_DOC?.spatialContinuity?.places?.[place]?.changes?.[s2.id] || []) {
+        if (change2.kind === "move" && ["middle", "end"].includes(change2.phase)) moving.add(change2.actor);
+      }
+      const travels = (points) => points.some((p) => p?.position?.some((v, i2) => Math.abs(v - points[0]?.position?.[i2]) > 1e-6));
+      for (const id8 of moving) {
+        const actor3 = actors.find((a) => a.id === id8), via = b.staging?.actors?.find((a) => a.id === id8)?.via || [];
+        if (!travels([actor3?.start, ...via, actor3?.end]))
+          throw Error("stationary_travel: " + s2.id + " needs a measured position change for " + id8 + " at an intermediate or closing mark");
+      }
+      const keys5 = b.staging?.camera || camera && [camera, camera.end];
+      if (keys5 && (tracking || new Set(b.route).size > 1) && !(keys5.length > 1 && keys5[0].fromShot) && !travels(keys5))
+        throw Error("stationary_travel: " + s2.id + " needs a measured camera path");
+    }
     function requireSites(win, dir, ids2) {
       const cache = /* @__PURE__ */ new Map();
-      for (const s2 of win.SCENES || []) {
+      let inventory;
+      for (const [index2, s2] of (win.SCENES || []).entries()) {
         if (ids2 && !ids2.includes(s2.id)) continue;
         const b = s2.shot?.location;
-        if (!physical(win, s2) && !b?.zoneId) continue;
+        if (!physical(win, s2) && !b?.zoneId) {
+          if (!b?.manifest && !legacyPhysical(s2)) continue;
+          inventory ??= channelStudies(win, dir);
+          if (inventory.sites.length || b?.studyChoice) {
+            const options = studyOptions(win, index2, dir, inventory);
+            const { reason, ...saved } = b?.studyChoice || {};
+            if ((options.candidates.length || b?.studyChoice) && (!options.selected || !options.candidates.length || !reason?.trim() || digest11(saved) !== digest11(studyEvidence(options))))
+              throw Error("legacy_site_required: " + s2.id + " inspect sites with board and shotId. Bind the shared location or select_study with a reason. Ask the owner if unclear.");
+            if (b?.studyChoice) {
+              const p2 = options.selected.manifest;
+              if (!cache.has(p2)) cache.set(p2, load35(p2));
+              assert3(C.bindingErrors(b, cache.get(p2)));
+              if (fileHash2(p2) !== b.manifestSha256) throw Error("legacy_site_required: rebind the changed study");
+            }
+          }
+          requireTravel(win, s2, b);
+          continue;
+        }
         if (!b?.manifest || path56.isAbsolute(b.manifest) || !b.zoneId)
           throw Error("whole_set_required: bind " + s2.id + " to a reviewed site and zone");
         const p = path56.resolve(dir, b.manifest);
@@ -150643,6 +151053,7 @@ var require_location_assets = __commonJS({
         if (!m2.site || fileHash2(p) !== b.manifestSha256) throw Error("whole_set_required: changed or legacy set for " + s2.id);
         assert3(C.bindingErrors(b, m2));
         sitePin(win, s2, dir, p, m2, true);
+        requireTravel(win, s2, b, b.camera || m2.cameras[b.cameraId]);
         if (!b.staging?.camera?.some((k) => k.fromShot)) sites.checkCamera(m2, b, b.camera || m2.cameras[b.cameraId]);
       }
     }
@@ -150721,6 +151132,7 @@ var require_location_assets = __commonJS({
           }
         }
       }
+      requireTravel(win, s2, b, camera);
       const ratio = win.FORMAT === "youtube-long-16x9" ? 16 / 9 : 9 / 16;
       if (win.FORMAT && Math.abs(camera.width / camera.height - ratio) > 2e-3) throw new Error("location camera aspect differs from episode FORMAT");
       const zones = m2.site ? sites.checkCamera(m2, b, camera) : [];
@@ -151083,6 +151495,7 @@ var require_location_assets = __commonJS({
     function currentPreview(ctx, dir, fingerprint, frames2, fps2, clips) {
       const preview5 = ctx.s.visual?.stagingPreview;
       if (!preview5 || preview5.fingerprint !== fingerprint || preview5.frames !== frames2 || preview5.fps !== fps2) return false;
+      if (preview5.renderKey && (!sameEvidence(dir, preview5) || preview5.layoutKey !== layout.layoutKey(ctx.s, preview5))) return false;
       if (!preview5.clip && needsClip(ctx, clips)) return false;
       return previewFiles(ctx, dir, preview5, needsClip(ctx, clips));
     }
@@ -151615,7 +152028,7 @@ var require_location_assets = __commonJS({
       if (typeof manifest3 !== "string" || path56.isAbsolute(manifest3)) throw new Error("location manifest must be relative to storyboard");
       const p = path56.resolve(dir, manifest3), m2 = load35(p), s2 = win.SCENES?.[index2];
       if (!s2?.id || !/^s\d{4,}$/.test(s2.id)) throw new Error("stable shot id required");
-      if (m2.site || physical(win, s2)) requireSites(win, dir, [s2.id]);
+      requireSites(win, dir, [s2.id]);
       const warnings = [], b = s2.shot?.location, bound = b && b.id === m2.id && b.revision === m2.revision ? b : null;
       if ((m2.site || b?.staging) && (!bound || path56.resolve(dir, b.manifest) !== p))
         throw new Error("Staged shot and location sheet name different manifests; rebind this shot");
@@ -151800,6 +152213,7 @@ var require_location_assets = __commonJS({
       return win.SCENES[index2].visual.location.approval;
     }
     function references(win, index2, dir) {
+      requireSites(win, dir, [win.SCENES[index2].id]);
       const p = plan2(win, index2, dir, { ready: true });
       if (!p) return null;
       return { ...p, spatialPaths: p.spatial ? Object.values(p.frames).map((f3) => path56.resolve(dir, f3.path)) : [], paths: [path56.resolve(dir, p.frames.start.path)], endPaths: [path56.resolve(dir, p.frames.end.path)], roles: ["location geometry, camera and authored character blocking; excludes character appearance"], binding: { fingerprint: p.fingerprint, manifestSha256: p.manifestSha256, frameSha256: p.frames.start.sha256 } };
@@ -152039,7 +152453,7 @@ var require_location_assets = __commonJS({
       const { action: action2 } = args;
       if (action2 === "sheet_asset") return sheets.register(args, buildProxy, blender);
       if (action2 === "sheet_assets") return sheets.catalog(args.assetRoot);
-      if (action2 === "sites") return sites.catalogue(path56.resolve(args.root));
+      if (action2 === "sites" && !args.board) return [...sites.catalogue(path56.resolve(args.root)), ...legacySites(args.root)];
       if (action2 === "review_site") return sites.review(args, siteIO);
       if (action2 === "build") {
         const spec = typeof args.spec === "string" ? read5(args.spec) : args.spec;
@@ -152049,9 +152463,11 @@ var require_location_assets = __commonJS({
       if (action2 === "sheet") return sheet(args);
       if (action2 === "read") return load35(args.manifest);
       const p = path56.resolve(args.board), dir = path56.dirname(p), initialHash = fileHash2(p), win = readBoard2(p), index2 = win.SCENES.findIndex((s2) => s2.id === args.shotId);
-      if (["bind", "render", "previz", "approve", "references", "receipt", "review"].includes(action2) && index2 < 0) throw new Error("unknown shot id");
+      if (["sites", "select_study", "bind", "render", "previz", "approve", "references", "receipt", "review"].includes(action2) && index2 < 0) throw new Error("unknown shot id");
       let result2;
-      if (action2 === "upgrade_site") result2 = upgradeSite(win, dir, args);
+      if (action2 === "sites") return studyOptions(win, index2, dir);
+      if (action2 === "select_study") result2 = selectStudy(win, index2, dir, args);
+      else if (action2 === "upgrade_site") result2 = upgradeSite(win, dir, args);
       else if (action2 === "animatic") result2 = stageAnimatic(win, dir, args);
       else if (action2 === "bind") result2 = bind2(win, index2, dir, args);
       else if (action2 === "render") result2 = render(win, index2, dir);
@@ -152079,7 +152495,7 @@ var require_location_assets = __commonJS({
     function detailFilename(topic, id8) {
       return digest11([topic, id8]).slice(0, 24) + ".html";
     }
-    module.exports = { requireSites, portraitFit, renderEvidence, stageAnimatic, requireStoryboardPreviz, reviewAnimatics, detailFilename, panelMatch, screenPeople, screenPlacement, angleCameras, shotCamera, shotViewpoint, shotFrame, locationPrompt, digest: digest11, fileHash: fileHash2, load: load35, build, sheet, sheetView, context: context3, signature, plan: plan2, bind: bind2, render, previz, renderJob, approve, references, receipt, reviewResult, applyCamera, check: check3, preview: preview4, run: run2, saveBoard };
+    module.exports = { physical, hasStudyCandidate, legacySites, studyOptions, requireSites, portraitFit, renderEvidence, stageAnimatic, requireStoryboardPreviz, reviewAnimatics, detailFilename, panelMatch, screenPeople, screenPlacement, angleCameras, shotCamera, shotViewpoint, shotFrame, locationPrompt, digest: digest11, fileHash: fileHash2, load: load35, build, sheet, sheetView, context: context3, signature, plan: plan2, bind: bind2, render, previz, renderJob, approve, references, receipt, reviewResult, applyCamera, check: check3, preview: preview4, run: run2, saveBoard };
     if (__require.main === module) run2(read5(process.argv[2])).then((r5) => console.log(JSON.stringify(r5, null, 2))).catch((e2) => {
       console.error(e2.message);
       process.exitCode = 1;
@@ -162610,6 +163026,8 @@ async function handleBatch(input2, directory5) {
       batch.uploadStarted = true;
       persist();
       batch.inputId = (await upload(bytes, "batch", "application/jsonl", key + ".jsonl")).id;
+      const current2 = await compile(directory5, batch.definition.ids);
+      if (!current2.bytes.equals(bytes) || routingHash(current2.definition) !== key) throw new Error("image_batch_stale");
       batch.status = "submitting";
       batch.submissionStarted = true;
       persist();
@@ -162620,9 +163038,9 @@ async function handleBatch(input2, directory5) {
       batch.status = "pending";
       persist();
     } catch (error2) {
-      if (error2 instanceof OpenAIError && error2.terminal) {
+      if (batch.inputId && !batch.submissionStarted || error2 instanceof OpenAIError && error2.terminal) {
         batch.status = "rejected";
-        batch.rejection = { evidence: error2.message, providerId: error2.id };
+        batch.rejection = error2 instanceof OpenAIError ? { evidence: error2.message, providerId: error2.id } : { evidence: "image_batch_stale" };
         persist();
         settleRejection(directory5, batch);
         throw error2;
@@ -170909,19 +171327,59 @@ function sheetPlan(files3, state3) {
     destination: binding ? { project: binding.project, name: binding.name } : null
   };
 }
-function checkStagedImages(card, board, files3, items, input2, aspect3, failures, previousDepth) {
-  const preview4 = stagedPreview(card);
-  const pictures = card.visual?.stagedPictures;
-  const staging = card.shot?.location?.staging;
-  if (!staging && !preview4 && !pictures) return;
+function checkStagedImages(card, board, files3, items, input2, aspect3, failures, evidence) {
   const load35 = createRequire41(import.meta.url);
-  const layout = load35("../../skills/storyboard/references/screen-layout.js");
   const locations = load35("../../skills/storyboard/references/location-assets.js");
-  if (!staging || !preview4?.start || !preview4.evidenceKey || locations.renderEvidence(preview4) !== preview4.evidenceKey || layout.layoutKey(card, preview4) !== preview4.layoutKey) {
+  if (!requiresStagedPicture(board, card, files3.directory)) {
+    try {
+      locations.requireSites(board, files3.directory, [card.id]);
+    } catch (error2) {
+      failures.add("staged_preview_stale: " + error2.message);
+    }
+    return;
+  }
+  const preview4 = stagedPreview(card);
+  const location2 = card.shot?.location;
+  const layout = load35("../../skills/storyboard/references/screen-layout.js");
+  if (!location2?.staging || !preview4?.start || !preview4.evidenceKey || locations.renderEvidence(preview4) !== preview4.evidenceKey || layout.layoutKey(card, preview4) !== preview4.layoutKey) {
     failures.add("staged_preview_stale");
     return;
   }
-  const raw = new Set([preview4.start, preview4.middle, preview4.end, ...Object.values(preview4.waypoints ?? {})].map((g) => g?.sha256));
+  const guides = [preview4.start, preview4.middle, preview4.end, ...Object.values(preview4.waypoints ?? {})];
+  const raw = new Set(guides.map((g) => g?.sha256));
+  try {
+    const real = needsScenePreviz(board, card, files3.directory);
+    if (real) locations.requireStoryboardPreviz(board, files3.directory, card.scene);
+    if (real || preview4.contact) {
+      const report2 = files3.locate(path44.join(path44.dirname(preview4.start.path), "staging.json"));
+      const contents = files3.read(report2);
+      if (!preview4.contact || locations.digest(JSON.parse(contents)) !== locations.digest(preview4.contact))
+        throw Error("staging_report_changed");
+      evidence[report2] = sha5(contents);
+    }
+    if (location2.manifest && location2.manifestSha256) {
+      const file3 = files3.locate(location2.manifest);
+      evidence[file3] = location2.manifestSha256;
+      const model3 = JSON.parse(files3.read(file3)).assets?.blend;
+      if (model3) evidence[files3.locate(model3.path, path44.dirname(file3))] = model3.sha256;
+    }
+    for (const pin of location2.staging.pins ?? []) {
+      const file3 = files3.locate(pin.manifest);
+      evidence[file3] = pin.sha256;
+      evidence[files3.locate("source.blend", path44.dirname(file3))] = JSON.parse(files3.read(file3)).sha256;
+    }
+    for (const guide of guides) {
+      if (files3.inspect(guide.path).sha256 !== guide.sha256) throw Error("guide_changed");
+      evidence[files3.locate(guide.path)] = guide.sha256;
+    }
+  } catch (error2) {
+    failures.add("staged_preview_stale");
+    if (error2 instanceof Error && error2.message.startsWith("blender_previz_required:")) failures.add(error2.message);
+    return;
+  }
+  const landing = card.visual?.guideFrames?.some((row2) => row2.cameraAnchor === "end" && row2.required) || pictureSlots(board, card).some((slot2) => slot2.key === "end");
+  if (card.shot?.coverage?.referenceUse === "continuity") failures.add("staged_opening_required");
+  let hasLanding = false;
   let reviewed;
   for (const item2 of items) {
     if (raw.has(item2.sha256) || item2.sha256 === preview4.sha256) failures.add("staged_proxy_input");
@@ -170929,11 +171387,14 @@ function checkStagedImages(card, board, files3, items, input2, aspect3, failures
       if (use.role !== "start" && use.role !== "end" && use.role !== "guide") continue;
       const index2 = Number(use.slot.match(/-guide-([0-9]+)\.image$/)?.[1]);
       const key = index2 ? stagedPictureKey(card, "start", index2) : use.role;
-      const pin = pictures?.[key], guide = stagedGuide(preview4, key);
+      if (key === "end") hasLanding = true;
+      if ((landing || card.shot?.landing) && use.role === "end" && key !== "end") failures.add("staged_end_required");
       try {
-        if (!pin || !guide || pin.shotId !== card.id || pin.fingerprint !== preview4.fingerprint || pin.guide !== guide.sha256 || files3.inspect(guide.path).sha256 !== pin.guide || pin.image !== item2.sha256 || pin.basis !== stagedPictureBasis(card, board, key, previousDepth))
+        if (!matchesStagedPicture(board, card, key, item2.sha256, (file4) => files3.inspect(file4).sha256))
           failures.add("staged_picture_required");
-        const image2 = readImageMetadata(files3.locate(item2.path, files3.channel));
+        const file3 = files3.locate(use.path, files3.channel);
+        const image2 = readImageMetadata(file3);
+        evidence[file3] = item2.sha256;
         if (image2.sha256 !== item2.sha256 || Math.abs(image2.width / image2.height / (aspect3 === "9:16" ? 9 / 16 : 16 / 9) - 1) > 0.01)
           failures.add("staged_aspect_mismatch");
       } catch {
@@ -170946,6 +171407,7 @@ function checkStagedImages(card, board, files3, items, input2, aspect3, failures
       }
     }
   }
+  if (landing && !hasLanding) failures.add("staged_end_required");
   if (!reviewed || [...failures].some((code2) => code2.startsWith("staged_"))) return;
   return reviewed;
 }
@@ -171010,7 +171472,8 @@ function manifest(input2, binding, state3, replay, skipEligibility = !!replay, p
   const registrations = all.flatMap((asset2) => asset2.uses.map((u) => u.role === "reference" ? { ...u, role: references.get(u.slot) ?? u.role } : u).filter((u) => ["face", "outfit", "background", "prop"].includes(u.role)).map(({ owner, role: role3, slot: slot2 }) => ({ owner, role: role3, slot: slot2, sha256: asset2.sha256, id: asset2.id })));
   if (report2.units.length > 1 || first.shotIds.length > 1) {
     const ids2 = new Set(report2.units.flatMap((u) => u.shotIds));
-    if (!replay && win.SCENES?.some((c) => ids2.has(c.id) && (stagedPreview(c) || c.visual?.stagedPictures || c.shot?.location?.staging))) failures.add("staged_single_unit_required");
+    if (!skipEligibility && win.SCENES?.some((c) => ids2.has(c.id) && requiresStagedPicture(win, c, files3.directory)))
+      failures.add("staged_single_unit_required");
   }
   const episodeAspect = win.FORMAT ? /16x9/.test(String(win.FORMAT)) ? "16:9" : "9:16" : void 0;
   const aspect3 = input2.aspect ?? (replay ? "16:9" : episodeAspect ?? "16:9");
@@ -171113,9 +171576,10 @@ function manifest(input2, binding, state3, replay, skipEligibility = !!replay, p
   if (motion2?.id && state3.motionSeconds?.[motion2.sha256] !== seconds2) failures.add("motion_duration_unverified");
   if (motion2 && mode !== "ingredients") failures.add("motion_ingredients_required");
   if (motion2 && items.at(-1) !== motion2) failures.add("motion_order");
-  const reviewedStart = !replay && card ? checkStagedImages(card, win, files3, items, input2, aspect3, failures, previousDepth) : void 0;
-  if (!replay && input2.reviewedStart && !reviewedStart) failures.add("staged_review_mismatch");
-  if (!replay && card && stagedPreview(card) && !reviewedStart) failures.add("staged_start_review_required");
+  const evidenceGuard = {};
+  const reviewedStart = replay ? void 0 : skipEligibility ? input2.reviewedStart : card ? checkStagedImages(card, win, files3, items, input2, aspect3, failures, evidenceGuard) : void 0;
+  if (!skipEligibility && input2.reviewedStart && !reviewedStart) failures.add("staged_review_mismatch");
+  if (!skipEligibility && card && stagedPreview(card) && !reviewedStart) failures.add("staged_start_review_required");
   if (visible2.size && mode === "frames") failures.add("character_ingredients_required");
   const labels = items.map((a, i2) => {
     if (a === motion2) return replay ? "Video 1 supplies only timing, camera path and body movement. Replace the proxies with the live-action subjects in the images." : "Video 1 supplies only timing, camera path and body movement. Keep the subjects from the finished pictures.";
@@ -171233,7 +171697,6 @@ function manifest(input2, binding, state3, replay, skipEligibility = !!replay, p
   const revision3 = routingHash({ root: episode, binding, settings, ...cast, ...input2.noPreviz ? { noPreviz: true } : {}, ...endFrame ? { endFrame } : {}, source: report2.inspectionSha256, text: text6, ...directions3 ? { directions: directions3 } : {}, ...embedded.length ? { openingContains: input2.openingContains } : {} });
   const cameraReviews = [];
   const proportionIssues = [];
-  const evidenceGuard = {};
   if (!skipEligibility) {
     evidenceGuard[path44.join(files3.directory, "scenes.js")] = loaded.sha256;
     if (voiceLinks.length) {
@@ -171529,7 +171992,19 @@ async function flowSession(raw, drive = runEgo) {
       save4();
       return { ...publicJob(job2), remoteCancel: false };
     }
-    const call3 = (action2, body = {}) => drive(input2.spaceId, binding.profileId, { ...body, action: action2, binding, stop });
+    const call3 = async (action2, body = {}, manifest3) => {
+      const job2 = { ...body, action: action2, binding, stop };
+      if (!["sync", "draft", "generate"].includes(action2)) return drive(input2.spaceId, binding.profileId, job2);
+      check2(hex.safeParse(manifest3).success, "manifest_required");
+      const prepared = { ...job2, manifest: manifest3, handoff: randomUUID24(), handoffExpires: Date.now() + 18e4 };
+      const receipt = path44.join(root, "dispatch-" + prepared.handoff + ".sha256");
+      fs33.writeFileSync(receipt, sha5(JSON.stringify(prepared)), { flag: "wx", mode: 384 });
+      try {
+        return await drive(input2.spaceId, binding.profileId, prepared);
+      } finally {
+        fs33.rmSync(receipt, { force: true });
+      }
+    };
     if (input2.action === "voice") {
       const win = readBoard(path44.join(files3.directory, "scenes.js"), files3.read("scenes.js")).win;
       const required2 = castRequirements(files3, state3, win);
@@ -171613,7 +172088,7 @@ async function flowSession(raw, drive = runEgo) {
                 "motion_invalid"
               );
             } else check2(media2.streams.length === 1 && picture2?.codec_type === "video" && picture2.width && picture2.height && ["mjpeg", "png", "webp"].includes(picture2.codec_name) && Number(picture2.nb_read_frames) === 1, "image_invalid");
-            const { items } = external_exports.object({ items: external_exports.array(external_exports.object({ id: uuid3, sha256: external_exports.literal(item2.sha256), uploaded: external_exports.boolean() })).length(1) }).parse(await call3("sync", { rights: true, ...!input2.sheets && plan4.evidenceGuard ? { evidenceGuard: plan4.evidenceGuard } : {}, items: [{ name: item2.name, id: item2.id, sha256: item2.sha256, file: target, pair: input2.pair?.[item2.sha256] }] }));
+            const { items } = external_exports.object({ items: external_exports.array(external_exports.object({ id: uuid3, sha256: external_exports.literal(item2.sha256), uploaded: external_exports.boolean() })).length(1) }).parse(await call3("sync", { rights: true, ...!input2.sheets && plan4.evidenceGuard ? { evidenceGuard: plan4.evidenceGuard } : {}, items: [{ name: item2.name, id: item2.id, sha256: item2.sha256, file: target, pair: input2.pair?.[item2.sha256] }] }, plan4.manifest));
             const paired = input2.pair?.[item2.sha256];
             check2((!item2.id || items[0].id === item2.id) && (!paired || items[0].id === paired) && !Object.entries(state3.assets).some(([digest11, id8]) => digest11 !== item2.sha256 && id8 === items[0].id), "remote_media_changed");
             if (motion2) (state3.motionSeconds ??= {})[item2.sha256] = input2.seconds;
@@ -171641,7 +172116,7 @@ async function flowSession(raw, drive = runEgo) {
         resume: input2.resumeDraft,
         ...requiredCharacters3.length ? { requiredCharacters: requiredCharacters3 } : {},
         ...plan3.evidenceGuard ? { evidenceGuard: plan3.evidenceGuard } : {}
-      }));
+      }, plan3.manifest));
       const now = Date.now();
       const attempt = { sceneNo: plan3.sceneNo, part: plan3.part, shotIds: plan3.shotIds, sourceShotIds: plan3.sourceShotIds, sourceBeatKeys: plan3.sourceBeatKeys };
       const draft = {
@@ -171734,7 +172209,7 @@ async function flowSession(raw, drive = runEgo) {
       }, "defer");
     } else check2(active(job), "no_submission");
     try {
-      const response3 = result.parse(await call3(input2.action, { ...payload, ...input2.action === "generate" ? { maxCredits: input2.maxCredits } : {} }));
+      const response3 = result.parse(await call3(input2.action, { ...payload, ...input2.action === "generate" ? { maxCredits: input2.maxCredits } : {} }, plan2.manifest));
       if (response3.state === "not_sent" && input2.action === "generate") {
         job.phase = "not_sent";
         job.reason = response3.reason;
@@ -178380,7 +178855,7 @@ Use register_baseline to store approved versioned references (full_body with sho
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     description: `Create and update local 3D location sets, shot blocking and spatial previz. Build the storyboard set in Blender. Bind each directed shot and render its staging sheet before shot images.
 
-Before shots, list sites with root set to the channel assets/locations. Reuse one site across episodes, scenes and rooms. To build, supply a packed sourceBlend and a schemaVersion 2 site spec per skills/storyboard/references/whole-location-sets.md. Inspect the survey, then review_site with manifest, manifestSha256, reviewer, verdict and observations per camera and plan. Bind and match with zoneId. upgrade_site takes board, manifest, manifestSha256 and optional patch by shot ID to advance every pin for that site atomically. Never register a table, room or angle as its own place.
+Before shots, list sites with root set to the channel assets/locations. Inspect legacy Blender rows separately. For a legacy shot use sites with board and shotId to compare the bound study and shared candidates. Bind the shared set when it fits. Only to retain a competing study use select_study with board, shotId, selected manifestSha256, basis and the author's reason. Ask the owner if unclear. Reuse one site across episodes, scenes and rooms. To build, supply a packed sourceBlend and a schemaVersion 2 site spec per skills/storyboard/references/whole-location-sets.md. Inspect the survey, then review_site with manifest, manifestSha256, reviewer, verdict and observations per camera and plan. Bind and match with zoneId. upgrade_site takes board, manifest, manifestSha256 and optional patch by shot ID to advance every pin for that site atomically. Never register a table, room or angle as its own place.
 
 Use for recurring locations, floor plans, actor facing/gaze and shot continuity before storyboard images. build writes root/id/vN; bind stores manifest/stateId/cameraId plus optional blocking/endStateId/continuityGroup on board/shotId; render writes clean start/end, top/side images and spatial.json (world coordinates, actor distances, five camera visibility samples and gaze blockers on authored meshes); sheet renders the registered cameras plus eight compass angles and a plan view of one state into the set's angle sheet; previz uses the same set, camera and actors to write a silent H.264 clip, first/middle/last PNGs and a shot previz record (seconds required, fps defaults to 24). No paid calls.
 For the required storyboard animatic: sheet_asset with assetRoot + asset builds an immutable character rig or prop with a grip under its sheet; sheet_assets lists available IDs, versions and dimensions. bind with assetRoot + staging pins the 3D sources, camera keys, actor wrist targets and prop handovers. Use {at:0,fromShot:true} for the authored size and angle, then key the planned movement. animatic stages every shot of sceneNo (omit for the board) in board order and returns one contact sheet per scene or part (a row per shot: opening, middle and closing frame), the storyboard HTML, frame ranges, endpoint guides and contact findings. Render stills only by default, even for camera moves. Only when the user asks to watch a local preview, set clips to "moves" or "all". Never send a preview movie to video generation. A shot whose set, camera, blocking and staged subjects are unchanged keeps its rendered frames, so a reworded card is restaged without Blender. It uses local Blender and ffmpeg; it does not generate episode footage.
@@ -178388,11 +178863,13 @@ match renders the set from the location sheet's front and back cameras (board + 
 Returns: build {manifest,sha256,renderer}; match {views:{front,back:{guide,panel,score,overlay,status}},next}; render {fingerprint,frames}; previz {clip,blend,firstFrame,sha256,fps,seconds,locationBinding}; references absolute image paths/roles/hashes plus spatial report and spatialPaths for LLM inspection; check ordered findings with level/where/what. Whole sites require a current survey review before staging. The extra per-shot inspection record remains optional. Coordinates: metres, Z up, actors face -Y at zero rotation.
 Do NOT use for independent body posing or to read an arbitrary .blend \u2014 use blender_pose_key or blender_scene_read. Read an existing location with action read; see skills/storyboard/references/location-assets.md for camera proposals and generation receipts.`,
     inputSchema: { type: "object", required: ["action"], additionalProperties: false, properties: {
-      action: { type: "string", description: "Operation; build/sheet/render/previz/match write local assets, bind/camera/approve/receipt update the board, read/references/check are read-only", enum: ["sites", "review_site", "upgrade_site", "build", "read", "sheet", "bind", "render", "previz", "approve", "references", "camera", "check", "receipt", "review", "match", "sheet_asset", "sheet_assets", "animatic"] },
+      action: { type: "string", description: "Operation. build/sheet/render/previz/match write local assets, bind/select_study/camera/approve/receipt update the board, sites/read/references/check are read-only", enum: ["sites", "select_study", "review_site", "upgrade_site", "build", "read", "sheet", "bind", "render", "previz", "approve", "references", "camera", "check", "receipt", "review", "match", "sheet_asset", "sheet_assets", "animatic"] },
       sourceBlend: { type: "string", description: "Packed Blender master of the whole physical site" },
       zoneId: { type: "string", description: "Zone within the shared site, used by bind and match" },
       route: { type: "array", items: { type: "string" }, description: "Ordered zones for an unbroken move, starting at zoneId" },
-      manifestSha256: { type: "string", description: "Exact site revision inspected for review_site" },
+      manifestSha256: { type: "string", description: "Exact manifest inspected for review_site or selected for select_study" },
+      basis: { type: "string", description: "Current comparison hash returned by sites for this board and shotId" },
+      reason: { type: "string", minLength: 1, description: "Author\u2019s reason for keeping the selected study after inspecting the alternatives" },
       observations: { type: "object", additionalProperties: { type: "string" }, description: "Observed site condition by zone-front, zone-back and plan" },
       assetRoot: { type: "string", description: "Channel assets directory containing characters/ and props/, e.g. /channel/assets. Required for sheet operations and binding sheet actors or props." },
       asset: zodToJsonSchema(sheetAssetSchema, { $refStrategy: "none" }),
@@ -178424,6 +178901,7 @@ Do NOT use for independent body posing or to read an arbitrary .blend \u2014 use
       blocking: { type: "object", additionalProperties: false, required: ["actors"], description: "Shared world-space actor states; keep off-camera actors in the set. End omitted holds the complete start pose.", properties: {
         axis: { type: "array", minItems: 2, maxItems: 2, items: { type: "string" }, description: "Ordered action-axis endpoints, e.g. [A,B]; actor or set-object IDs" },
         actors: { type: "array", maxItems: 32, description: "Persistent actor IDs matching cast IDs, e.g. A; body proxies and head gaze, without limb acting", items: { type: "object", additionalProperties: false, required: ["id", "height", "color", "start"], properties: {
+          travel: { type: "boolean", description: "Set true for movement across the set. Stage a distinct end or intermediate via position." },
           id: { type: "string", description: "Stable cast ID distinct from set object IDs, e.g. A" },
           height: { type: "number", minimum: 0.1, maximum: 10, description: "Height in metres, e.g. 1.7" },
           color: { type: "string", pattern: "^#[a-fA-F0-9]{6}$", description: "Proxy colour, e.g. #d0342c; appearance comes from cast sheets" },
@@ -184535,12 +185013,15 @@ var blockingSchema = external_exports.object({
     height: external_exports.number().min(0.1).max(10),
     color: external_exports.string().regex(/^#[a-f0-9]{6}$/i),
     start: actorPoseSchema,
-    end: actorPoseSchema.optional()
+    end: actorPoseSchema.optional(),
+    travel: external_exports.boolean().optional()
   }).strict()).max(32),
   axis: external_exports.tuple([external_exports.string().min(1), external_exports.string().min(1)]).optional()
 }).strict();
 var locationSchema = external_exports.object({
-  action: external_exports.enum(["sites", "review_site", "upgrade_site", "sheet_asset", "sheet_assets", "animatic", "build", "read", "sheet", "bind", "render", "previz", "approve", "references", "camera", "check", "receipt", "review", "match"]),
+  action: external_exports.enum(["sites", "select_study", "review_site", "upgrade_site", "sheet_asset", "sheet_assets", "animatic", "build", "read", "sheet", "bind", "render", "previz", "approve", "references", "camera", "check", "receipt", "review", "match"]),
+  basis: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
+  reason: external_exports.string().trim().min(1).optional(),
   sourceBlend: external_exports.string().min(1).optional(),
   zoneId: external_exports.string().min(1).optional(),
   route: external_exports.array(external_exports.string().min(1)).min(1).optional(),

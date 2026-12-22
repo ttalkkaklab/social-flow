@@ -40,6 +40,35 @@ function blocking(){return {axis:['A','B'],actors:[
   {id:'A',height:1.7,color:'#d0342c',start:{position:[-1,0,0],rotationZDeg:90,gazeTarget:'B'},end:{position:[-.5,0,0],rotationZDeg:90,gazeTarget:'B',holds:['toolbox']}},
   {id:'B',height:1.7,color:'#346cbe',start:{position:[1,0,0],rotationZDeg:-90,gazeTarget:'A'}}
 ]};}
+test('explicit travel needs a displaced floor mark, while turns, lens changes and returning paths remain valid',()=>fixture(f=>{
+  const card=f.win.SCENES[0],loc=card.shot.location;
+  const check=()=>L.requireSites(f.win,f.boardDir,[card.id]);
+  loc.blocking=blocking();
+  const actor=loc.blocking.actors[1];
+  actor.end={...actor.start,rotationZDeg:30};
+  const mark={at:.5,position:actor.start.position,rotationZDeg:0};
+  loc.staging={cue:'Walk past the stairs',landing:'Hold at the doorway',
+    actors:[{id:'B',via:[mark]}],camera:[{at:0,position:[0,1,1],lensMm:35},{at:1,position:[0,1,1],lensMm:50}]};
+  assert.doesNotThrow(check);
+  actor.travel=true;
+  assert.ok(locationSchema.safeParse({action:'bind',blocking:loc.blocking}).success);
+  assert.throws(check,/stationary_travel.*B/);
+  mark.position=[.5,0,0];
+  assert.doesNotThrow(check);
+  delete actor.travel;
+  mark.position=actor.start.position;
+  f.win.SB_DOC={spatialContinuity:{version:1,places:{workshop:{changes:{[card.id]:[{actor:'B',kind:'move',phase:'end'}]}}}}};
+  assert.throws(check,/stationary_travel.*B/);
+  delete f.win.SB_DOC;
+  card.shot.render.mode='generated_video';
+  card.shot.cameraWork={technique:'camera.follow'};
+  card.visual.camera.view={subjectType:'person',subjectId:'B'};
+  assert.throws(check,/stationary_travel.*B/);
+  mark.position=[1,1,0];
+  assert.throws(check,/stationary_travel.*camera/);
+  loc.staging.camera.splice(1,0,{at:.5,position:[.5,1,1]});
+  assert.doesNotThrow(check);
+}));
 test('MCP location schema accepts shared blocking/previz and refuses malformed endpoint poses',()=>{
   assert.ok(locationSchema.safeParse({action:'bind',blocking:blocking(),endStateId:'open',continuityGroup:'conversation'}).success);
   assert.ok(locationSchema.safeParse({action:'previz',seconds:2,fps:24}).success);

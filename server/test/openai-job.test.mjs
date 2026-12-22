@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {setupProject,png} from './workflow-fixture.mjs';
 import {config} from '../dist/config.js';
-import {planImage,imagePlanSummary,executeImage,imageStatus,routeLegacyImage} from '../dist/image-routing.js';
+import {assertShotOutputOrigin,planImage,imagePlanSummary,executeImage,imageStatus,routeLegacyImage} from '../dist/image-routing.js';
 import {imageBatch} from '../dist/openai-batch.js';
 import {imageAccess,imageFiles} from '../dist/openai-resources.js';
 import {imageTransaction} from '../dist/image-state.js';
@@ -56,11 +56,36 @@ test('managed OpenAI slots keep secrets private, reject budget gaps and replay e
   assert.equal(r.structuredContent.outputs.length,2);
   assert.equal(r.structuredContent.output,null);assert.equal(r.structuredContent.outputPath,null);
   assert.match(r.structuredContent.outputs[1].path,/two-02.png$/);
+  assert.throws(()=>assertShotOutputOrigin(f.directory,p.openai.paths[1]),/shot_image_origin_mismatch/);
   assert.doesNotMatch(JSON.stringify(f.status('two')),/private prompt|b64_json|encrypted_edit_state/);
   assert.equal((await f.run(p)).structuredContent.outputs.length,2);
   fs.writeFileSync(p.openai.paths[1],Buffer.concat([png,Buffer.from('different')]));
   await assert.rejects(f.run(p),/cached_output_changed/);
   assert.equal(f.calls.length,1);
+});
+
+test('managed shots are rechecked on direct calls, execution and batch submission before billing',async t=>{
+  const f=fixture(t,'gpt-image-2.5-sunburst'),directory=f.directory;
+  const pending=f.plan('draft',{},'text','roof12-start'),batch=f.plan('roof',{mode:'batch'},'text','roof12-end');
+  const {batchKey}=await imageBatch({action:'plan',directory,planIds:[batch.id]});
+  fs.mkdirSync(path.join(directory,'storyboard'),{recursive:true});
+  fs.writeFileSync(path.join(directory,'storyboard/scenes.js'),'window.STORY={authoring:"story-first"};window.SCENES=[{id:"s0001"}];window.SB_DOC={props:[{id:"cup"}]}');
+  const imageContext={directory,assetId:'cup',requestId:'direct',reserveUsd:1};
+  await assert.rejects(routeLegacyImage('gpt_image_img2img',{imageContext,prompt:'edit',sources:[f.target],
+    savePath:path.join(directory,'storyboard/frames/edit.png')},()=>assert.fail('dispatched')),/shot_image_required/);
+  await assert.rejects(f.run(pending),/shot_image_required/);
+  await assert.rejects(imageBatch({action:'submit',directory,batchKey}),/shot_image_required/);
+  assert.equal(f.calls.length,0);
+  const board=path.join(directory,'storyboard/scenes.js'),source=fs.readFileSync(board);
+  fs.unlinkSync(board);
+  f.respond(url=>{
+    assert.equal(url,'/files');
+    fs.writeFileSync(board,source);
+    return json({id:'file-input',purpose:'batch'});
+  });
+  await assert.rejects(imageBatch({action:'submit',directory,batchKey}),/shot_image_required/);
+  assert.equal(f.calls.length,1);
+  assert.equal(f.status('roof').spentUsd,0);
 });
 
 test('v1 in-flight job blocks v2 migration until the old writer finishes',async t=>{

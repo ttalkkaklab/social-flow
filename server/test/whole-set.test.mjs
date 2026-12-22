@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { manageLocation } from '../dist/location.js';
+import { requiresStagedPicture } from '../dist/shot-image-basis.js';
 const require=createRequire(import.meta.url);
 const L=require('../../skills/storyboard/references/location-assets.js');
 const S=require('../../skills/storyboard/references/whole-set.js');
@@ -20,6 +21,92 @@ test('a table cannot be registered as a new v1 site or adopted on a new board',a
   assert.throws(()=>L.requireSites(win,'.'),/whole_set_required/);
   assert.throws(()=>L.requireStoryboardPreviz(win,'.'),/blender_previz_required.*whole_set_required/);
   assert.doesNotThrow(()=>L.requireSites({...win,STORY:{}},'.'));
+});
+
+test('a competing channel Blender sheet needs an explicit study choice tied to the current evidence',async t=>{
+  const channel=fs.mkdtempSync(path.join(os.tmpdir(),'sf-study-'));
+  t.after(()=>fs.rmSync(channel,{recursive:true,force:true}));
+  const root=path.join(channel,'assets','locations'),dir=path.join(channel,'episodes','ep01','storyboard');
+  const board=path.join(dir,'scenes.js'),shotId='s0001';
+  fs.mkdirSync(dir,{recursive:true});
+  function place(id,revision,details={}){
+    const base=path.join(root,id,'v'+revision),manifest=path.join(base,'location.json'),assets={};
+    fs.mkdirSync(base,{recursive:true});
+    for(const [kind,file] of [['blend','source.blend'],['glb','preview.glb']]){
+      fs.writeFileSync(path.join(base,file),id+revision+kind);
+      assets[kind]={path:file,sha256:L.fileHash(path.join(base,file))};
+    }
+    fs.writeFileSync(manifest,JSON.stringify({...spec,id,revision,assets,...details}));
+    return manifest;
+  }
+  const manifest=place('door-study',1),shared=place('district',3);
+  const originalUrl='https://example.org/landing.jpg',research={sources:[{originalUrl}]};
+  const background=path.join(root,'district','background.json');
+  const register=changes=>fs.writeFileSync(background,JSON.stringify({id:'district',manifest:'v3/location.json',research,...changes}));
+  register({});
+  // Same display name and camera names alone cannot link another site.
+  place('unrelated',2);
+  fs.writeFileSync(path.join(root,'unrelated','background.json'),JSON.stringify({id:'unrelated',manifest:'v2/location.json'}));
+  const win={STORY:{},SB_DOC:{locations:[{id:'door-study',manifest:path.relative(dir,manifest),research}]},
+    SCENES:[{id:shotId,visual:{locationId:'door-study'}}]};
+  L.bind(win,0,dir,{manifest,stateId:'day',cameraId:'wide'});
+  L.saveBoard(board,win);
+  const rows=await manageLocation({action:'sites',root});
+  assert.deepEqual(rows.map(row=>row.id),['district','unrelated']);
+  assert.equal(rows[0].legacy,true);
+  assert.deepEqual(rows[0].cameras,Object.keys(spec.cameras));
+  assert.equal(rows[0].manifest,shared);
+  assert.equal(rows[0].sourceSha256,L.fileHash(rows[0].sourceBlend));
+  assert.deepEqual(S.catalogue(root),[]);
+  const options=await manageLocation({action:'sites',board,shotId});
+  assert.deepEqual(options.candidates.map(row=>row.id),['district']);
+  assert.deepEqual(options.candidates[0].evidence,{originalUrl});
+  assert.throws(()=>L.requireSites(win,dir),/legacy_site_required/);
+  assert.throws(()=>L.references(win,0,dir),/legacy_site_required/);
+  const unbound={SCENES:[{id:shotId,visual:{locationId:'district'}}]};
+  assert.equal(L.hasStudyCandidate(unbound,unbound.SCENES[0],dir),true);
+  assert.equal(requiresStagedPicture(unbound,unbound.SCENES[0],dir,false),true);
+  assert.equal(L.hasStudyCandidate(win,win.SCENES[0],dir),false);
+  assert.throws(()=>L.requireSites(unbound,dir),/legacy_site_required/);
+  unbound.SCENES[0].visual.locationId='another-location';
+  assert.equal(L.hasStudyCandidate(unbound,unbound.SCENES[0],dir),false);
+  assert.doesNotThrow(()=>L.requireSites(unbound,dir));
+  delete unbound.SCENES[0].visual.locationId;
+  const marks={cameras:{s0001:spec.cameras.wide},states:{s0001_start:spec.states.day}};
+  const study=id=>({id,research,manifest:path.relative(dir,place(id,1,marks))});
+  unbound.SB_DOC={locations:[study('ep02-door')]};
+  assert.equal(L.hasStudyCandidate(unbound,unbound.SCENES[0],dir),false);
+  assert.doesNotThrow(()=>L.requireSites(unbound,dir));
+  unbound.SB_DOC.locations.push(study('ep01-door'));
+  assert.equal(L.hasStudyCandidate(unbound,unbound.SCENES[0],dir),true);
+  assert.throws(()=>L.requireSites(unbound,dir),/legacy_site_required/);
+  unbound.SCENES[0].visual.slide={};
+  assert.doesNotThrow(()=>L.requireSites(unbound,dir));
+  const choose={action:'select_study',board,shotId,basis:options.basis,manifestSha256:options.selected.manifestSha256};
+  await assert.rejects(manageLocation(choose),/author/);
+  choose.reason='Only the doorway interior is visible from this angle.';
+  await assert.rejects(manageLocation({...choose,manifestSha256:rows[0].manifestSha256}),/legacy_site_required/);
+  const record=await manageLocation(choose);
+  const saved=require('../../skills/autoproduce/references/cost-preview.js').readScenes(board);
+  assert.deepEqual(saved.SCENES[0].shot.location.studyChoice,record);
+  assert.equal(record.reason,choose.reason);
+  assert.equal(record.candidates[0].manifestSha256,L.fileHash(shared));
+  assert.doesNotThrow(()=>L.requireSites(saved,dir));
+  const bytes=fs.readFileSync(manifest);
+  fs.appendFileSync(manifest,' ');
+  assert.throws(()=>L.requireSites(saved,dir),/changed study/);
+  fs.writeFileSync(manifest,bytes);
+  register({name:'Revised district'});
+  assert.throws(()=>L.requireSites(saved,dir),/legacy_site_required/);
+  await assert.rejects(manageLocation(choose),/legacy_site_required/);
+  register({research:{sources:[]}});
+  assert.throws(()=>L.requireSites(saved,dir),/legacy_site_required/);
+  register({aliases:['door-study'],research:{sources:[]}});
+  assert.throws(()=>L.requireSites(win,dir),/legacy_site_required/);
+  L.bind(win,0,dir,{manifest:shared,stateId:'day',cameraId:'wide'});
+  assert.doesNotThrow(()=>L.requireSites(win,dir));
+  fs.appendFileSync(rows[0].sourceBlend,'changed');
+  assert.throws(()=>L.requireSites(saved,dir),/changed location blend/);
 });
 
 test('a moving door turns around the measured hinge and returns to its rest position',()=>{
@@ -72,6 +159,29 @@ test('one real Blender master supplies two episodes and rejects a sealed entranc
     assert.equal(m.assets.master.sha256,L.fileHash(path.join(temp,'restaurant.blend')));
     assert.notEqual(m.assets.blend.sha256,m.assets.master.sha256);
     assert.equal((await manageLocation({action:'sites',root})).length,1);
+    const legacyDir=path.join(temp,'episodes','older','storyboard');
+    const card={id:'s0007',visual:{}},legacy={SCENES:[card]};
+    assert.equal(fs.existsSync(path.join(root,m.id,'background.json')),false);
+    for(const key of [m.id,m.site.key,...m.site.aliases]){
+      card.visual.locationId=key;
+      assert.equal(L.hasStudyCandidate(legacy,card,legacyDir),true);
+      const candidate=L.studyOptions(legacy,0,legacyDir).candidates[0];
+      assert.equal(candidate.legacy,false);
+      assert.equal(candidate.manifestSha256,sha256);
+      assert.equal(candidate.sourceSha256,m.assets.master.sha256);
+      assert.throws(()=>L.requireSites(legacy,legacyDir),/legacy_site_required/);
+    }
+    for(const visual of [{source:'stock'},{slide:{}}]){
+      card.visual={locationId:m.id,...visual};
+      assert.equal(L.hasStudyCandidate(legacy,card,legacyDir),false);
+      assert.doesNotThrow(()=>L.requireSites(legacy,legacyDir));
+    }
+    card.visual={locationId:'a-different-set'};
+    assert.equal(L.hasStudyCandidate(legacy,card,legacyDir),false);
+    const research={sources:[{originalUrl:'https://example.org/original.jpg'}]};
+    legacy.SB_DOC={locations:[{id:card.visual.locationId,research},{id:m.id,research}]};
+    assert.equal(L.hasStudyCandidate(legacy,card,legacyDir),true);
+    assert.throws(()=>L.requireSites(legacy,legacyDir),/legacy_site_required/);
     await assert.rejects(build('restaurant',{...spec,id:'market-kitchen'}),/reuse market/);
     await assert.rejects(build('restaurant',{...spec,id:'alias',site:{...spec.site,key:'shop-near-market'}}),/reuse market/);
     const review={action:'review_site',reviewer:'test only',verdict:'pass',manifest,manifestSha256:sha256,
