@@ -161654,6 +161654,18 @@ async function compile(directory5, ids2) {
   const definition = { directory: directory5, ids: ids2, endpoint: "/v1" + head.openai.route, model: head.args.model, scope: scope(), reserveUsd, length: bytes.length };
   return { definition, plans, bytes, auth: auth2 };
 }
+function settleRejection(dir, batch) {
+  const { evidence, providerId } = batch.rejection;
+  for (const id8 of batch.definition.ids) {
+    const plan2 = loadPlan(dir, id8);
+    const job = updateJob(plan2, (j) => {
+      if (j.openai?.batchKey !== batch.batchKey) throw new Error("image_batch_receipt");
+      Object.assign(j, { status: "failed", spentUsd: 0, evidence, providerId });
+    });
+    recordOpenAIUsage(plan2, job);
+  }
+  return batch;
+}
 async function collect(dir, batch, files3) {
   const ids2 = batch.definition.ids;
   const rows2 = /* @__PURE__ */ new Map();
@@ -161738,6 +161750,7 @@ async function handleBatch(input2, directory5) {
   if (input2.action === "read") return batch;
   if (batch.definition.scope !== scope()) throw new Error("image_batch_scope");
   const persist = () => savePrivate(directory5, name2, batch);
+  if (input2.action === "refresh" && batch.status === "rejected" && batch.rejection) return settleRejection(directory5, batch);
   if (input2.action === "submit") {
     if (batch.status !== "planned") throw new Error("image_batch_already_claimed");
     const { definition, plans, auth: auth2, bytes } = await compile(directory5, batch.definition.ids);
@@ -161759,7 +161772,14 @@ async function handleBatch(input2, directory5) {
       batch.batchId = remote2.id;
       batch.status = "pending";
       persist();
-    } catch {
+    } catch (error2) {
+      if (error2 instanceof OpenAIError && error2.terminal) {
+        batch.status = "rejected";
+        batch.rejection = { evidence: error2.message, providerId: error2.id };
+        persist();
+        settleRejection(directory5, batch);
+        throw error2;
+      }
       batch.status = "submission_unknown";
       persist();
       for (const p of plans) updateJob(p, (j) => {

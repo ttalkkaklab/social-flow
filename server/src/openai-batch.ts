@@ -5,7 +5,7 @@ import {imageContext,planImage,authorizationSchema,claimOpenAI,loadFrame,preflig
 import {readImageState,imageTransaction} from './image-state.js';
 import {loadPlan,finishOpenAI,updateJob,recoverOpenAI,recordOpenAIUsage} from './openai-job.js';
 import {exclusiveOpenAI,scope,privateFile,savePrivate,readPrivate} from './openai-input.js';
-import {openaiHttp,boundedText,decodeReply,safeId} from './openai-transport.js';
+import {openaiHttp,boundedText,decodeReply,safeId,OpenAIError} from './openai-transport.js';
 import {upload} from './openai-resources.js';
 import type {Img2ImgRequest} from './image-client.js';
 import {requireCycleHandoff} from './production-workflow.js';
@@ -43,7 +43,20 @@ async function compile(directory:string,ids:string[]){
   const definition={directory,ids,endpoint:'/v1'+head.openai!.route,model:head.args.model,scope:scope(),reserveUsd,length:bytes.length};
   return {definition,plans,bytes,auth};
 }
-type Batch={definition:Awaited<ReturnType<typeof compile>>['definition'];status:string;submissionStarted?:boolean;uploadStarted?:boolean;batchId?:string;inputId?:string;batchKey:string};
+type Batch={definition:Awaited<ReturnType<typeof compile>>['definition'];status:string;submissionStarted?:boolean;uploadStarted?:boolean;batchId?:string;inputId?:string;batchKey:string;
+  rejection?:{evidence:string;providerId?:string}};
+function settleRejection(dir:string,batch:Batch){
+  const {evidence,providerId}=batch.rejection!;
+  for(const id of batch.definition.ids){
+    const plan=loadPlan(dir,id);
+    const job=updateJob(plan,j=>{
+      if(j.openai?.batchKey!==batch.batchKey)throw new Error('image_batch_receipt');
+      Object.assign(j,{status:'failed',spentUsd:0,evidence,providerId});
+    });
+    recordOpenAIUsage(plan,job);
+  }
+  return batch;
+}
 async function collect(dir:string,batch:Batch,files:unknown[]){
   const ids=batch.definition.ids;
   const rows=new Map<string,{response?:{status_code:number;request_id?:string;body:unknown};error?:unknown}>();
@@ -123,6 +136,7 @@ async function handleBatch(input:z.infer<typeof batchQuery>,directory:string){
   if(input.action==='read')return batch;
   if(batch.definition.scope!==scope())throw new Error('image_batch_scope');
   const persist=()=>savePrivate(directory,name,batch);
+  if(input.action==='refresh'&&batch.status==='rejected'&&batch.rejection)return settleRejection(directory,batch);
   if(input.action==='submit'){
     if(batch.status!=='planned')throw new Error('image_batch_already_claimed');
     const {definition,plans,auth,bytes}=await compile(directory,batch.definition.ids);
@@ -137,7 +151,15 @@ async function handleBatch(input:z.infer<typeof batchQuery>,directory:string){
       if(!safeId(remote.id)||!remote.id.startsWith('batch_'))throw new Error();
       batch.batchId=remote.id;
       batch.status='pending';persist();
-    }catch{
+    }catch(error){
+      if(error instanceof OpenAIError && error.terminal){
+        // Journal the rejection first so refresh can finish releasing a busy group offline.
+        batch.status='rejected';
+        batch.rejection={evidence:error.message,providerId:error.id};
+        persist();
+        settleRejection(directory,batch);
+        throw error;
+      }
       batch.status='submission_unknown';persist();
       for(const p of plans)updateJob(p,j=>{j.status='submission_unknown';});
       throw new Error('image_batch_submission_unknown');

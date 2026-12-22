@@ -5,7 +5,7 @@ import { imageContext, planImage, authorizationSchema, claimOpenAI, loadFrame, p
 import { readImageState, imageTransaction } from './image-state.js';
 import { loadPlan, finishOpenAI, updateJob, recoverOpenAI, recordOpenAIUsage } from './openai-job.js';
 import { exclusiveOpenAI, scope, privateFile, savePrivate, readPrivate } from './openai-input.js';
-import { openaiHttp, boundedText, decodeReply, safeId } from './openai-transport.js';
+import { openaiHttp, boundedText, decodeReply, safeId, OpenAIError } from './openai-transport.js';
 import { upload } from './openai-resources.js';
 import { requireCycleHandoff } from './production-workflow.js';
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
@@ -44,6 +44,19 @@ async function compile(directory, ids) {
         throw new Error('image_budget_exceeded');
     const definition = { directory, ids, endpoint: '/v1' + head.openai.route, model: head.args.model, scope: scope(), reserveUsd, length: bytes.length };
     return { definition, plans, bytes, auth };
+}
+function settleRejection(dir, batch) {
+    const { evidence, providerId } = batch.rejection;
+    for (const id of batch.definition.ids) {
+        const plan = loadPlan(dir, id);
+        const job = updateJob(plan, j => {
+            if (j.openai?.batchKey !== batch.batchKey)
+                throw new Error('image_batch_receipt');
+            Object.assign(j, { status: 'failed', spentUsd: 0, evidence, providerId });
+        });
+        recordOpenAIUsage(plan, job);
+    }
+    return batch;
 }
 async function collect(dir, batch, files) {
     const ids = batch.definition.ids;
@@ -147,6 +160,8 @@ async function handleBatch(input, directory) {
     if (batch.definition.scope !== scope())
         throw new Error('image_batch_scope');
     const persist = () => savePrivate(directory, name, batch);
+    if (input.action === 'refresh' && batch.status === 'rejected' && batch.rejection)
+        return settleRejection(directory, batch);
     if (input.action === 'submit') {
         if (batch.status !== 'planned')
             throw new Error('image_batch_already_claimed');
@@ -171,7 +186,15 @@ async function handleBatch(input, directory) {
             batch.status = 'pending';
             persist();
         }
-        catch {
+        catch (error) {
+            if (error instanceof OpenAIError && error.terminal) {
+                // Journal the rejection first so refresh can finish releasing a busy group offline.
+                batch.status = 'rejected';
+                batch.rejection = { evidence: error.message, providerId: error.id };
+                persist();
+                settleRejection(directory, batch);
+                throw error;
+            }
             batch.status = 'submission_unknown';
             persist();
             for (const p of plans)

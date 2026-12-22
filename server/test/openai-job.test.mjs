@@ -313,13 +313,46 @@ test('unacknowledged upload reconciles by exact filename and is abandoned only b
   assert.equal(f.status('orphan').spentUsd,0);
 });
 
+for(const rejected of ['/files','/batches']){
+  test('definitive '+rejected+' rejection releases the whole group and refresh never resubmits',async t=>{
+    const f=fixture(t,'gpt-image-2.5-flare');
+    const keys=['a','b','c'];
+    const compile=suffix=>imageBatch({action:'plan',directory:f.directory,planIds:
+      keys.map(k=>f.plan(k+suffix,{mode:'batch'},'text',k).id)});
+    const {batchKey}=await compile('1');
+    const call=action=>imageBatch({action,directory:f.directory,batchKey});
+    const lock=path.join(f.directory,'.work/image-routing/state.lock');
+    f.respond(url=>{
+      if(url===rejected){
+        if(rejected==='/batches')fs.writeFileSync(lock,'busy');
+        return Response.json({error:{code:'bad_input',message:'private prompt'}},{status:400,headers:{'x-request-id':'req_bad'}});
+      }
+      if(url==='/files')return json({purpose:'batch',id:'file-input'});
+      assert.fail(url);
+    });
+    await assert.rejects(call('submit'),rejected==='/files'?/openai_http_400_bad_input/:/image_state_busy/);
+    if(rejected==='/batches')fs.rmSync(lock);
+    assert.equal((await call('refresh')).status,'rejected');
+    await assert.rejects(call('submit'),/already_claimed/);
+    for(const k of keys){
+      const job=f.status(k+'1');
+      assert.equal(job.status,'failed');assert.equal(job.providerId,'req_bad');
+      assert.equal(job.evidence,'openai_http_400_bad_input');assert.equal(job.spentUsd,0);
+    }
+    assert.equal(f.calls.length,rejected==='/files'?1:2);
+    const retry=await compile('2');
+    f.respond(url=>url==='/files'?json({purpose:'batch',id:'file-next'}):json({id:'batch_next'}));
+    assert.equal((await imageBatch({action:'submit',directory:f.directory,batchKey:retry.batchKey})).status,'pending');
+  });
+}
+
 test('a temporarily invisible submitted batch keeps its reservation and cannot be abandoned',async t=>{
   const f=fixture(t,'gpt-image-2.5-sunburst'),p=f.plan('submitted',{mode:'batch'});
   const {batchKey}=await imageBatch({action:'plan',directory:f.directory,planIds:[p.id]});
   const call=action=>imageBatch({action,directory:f.directory,batchKey});
   f.respond(url=>{
     if(url==='/files')return json({purpose:'batch',id:'file-existing'});
-    if(url==='/batches')throw new Error('unknown acceptance');
+    if(url==='/batches')return Response.json({error:{}},{status:503});
     if(url.startsWith('/batches?'))return json({data:[],has_more:false});
     assert.fail(url);
   });
