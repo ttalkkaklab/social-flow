@@ -396,6 +396,11 @@
   }
   function checkDepths(shots, draft) {
     const out = [];
+    const pictures = shots.filter(s => s && PLACED(s) && photoRoute(s.shot?.render?.mode) && !depthNeeded(s));
+    const directed = pictures.filter(s => ['shallow','moderate','deep'].includes(s.shot?.depth?.mode));
+    if (pictures.length >= 4 && directed.length * 4 >= pictures.length * 3)
+      out.push({level:'warn', where:'storyboard', what:'camera_depth_overuse: ' + directed.length + '/' + pictures.length +
+        ' shots specify depth. Remove routine focus instructions unless each changes how the audience feels or discovers a cue.'});
     shots.forEach((s, i) => {
       if (!s) return;
       const sh = s.shot || {}, d = sh.depth, r = sh.render || {};

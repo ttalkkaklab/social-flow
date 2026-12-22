@@ -7,7 +7,7 @@ const stripQuotes = (s) => s.replace(/"[^"\n]*"|“[^”\n]*”|「[^」\n]*」|
 // The author reads the full scene in any language. These conservative defaults cover
 // missing opening decisions only. Never infer the opening from the last picture.
 const fear = /공포|두려|불안|긴장|불길|무서|초조|\b(fear(?:ful|ing|s)?|afraid|dread|terror|terrified|uneasy|unease|anxiety|anxious|suspense|tension|panic\w*)\b/i;
-const loss = /슬픔|슬프|상실|고독|외로|외롭|쓸쓸|절망|소외|연민|\b(grief|griev\w*|sad\w*|loss|lonel\w*|isolat\w*|despair|compassion)\b/i;
+const loss = /슬픔|슬프|상실|고립|고독|외로|외롭|쓸쓸|절망|소외|연민|\b(grief|griev\w*|sad\w*|loss|lonel\w*|isolat\w*|despair|compassion)\b/i;
 const face = /얼굴|표정|눈물|눈빛|시선|입술|미소|\b(face|expression|gaze|eyes|tears?|lips?|smile)\b/i;
 const rules = [
     { intent: /경외|압도|무력|\b(awe|overwhelmed|powerless\w*)\b/i, cue: /풍경|지평선|광활|거대|\b(vast|tiny|dwarfed|horizon|landscape)\b/i,
@@ -215,6 +215,36 @@ function focusEvidence(plan, opening) {
     });
     return { same, layered, action };
 }
+// An emotion or a crop alone cannot justify an optical effect. These suggestions
+// describe a possible reading of the shot and never populate the shot plan.
+function selectiveDepth(plan, opening) {
+    const feel = stripQuotes(plan.feel ?? '');
+    const info = stripQuotes(plan.info ?? '');
+    const start = stripQuotes(opening || info);
+    if (plan.depth?.mode === 'none' || sharedPlane.test(info) || sharedPlane.test(start))
+        return {};
+    const reaction = (s) => face.test(s) || expression.test(s);
+    const distant = (s) => farCue.test(s) || /문간|출입구|문쪽|문 앞|문가|\bdoorway\b/i.test(s);
+    const audienceFirst = /(?:관객|시청자).{0,12}먼저|\b(?:viewer|audience)\b.{0,32}\b(?:first|before)\b/i.test(info);
+    if ((fear.test(feel) || discovery.test(feel)) && reaction(start) && reaction(info) && distant(info) &&
+        /(?:눈빛|표정|얼굴|시선|\b(?:eyes|face|gaze)\b).{0,48}(?:그때|순간|소리에|돌리자|그다음|\b(?:then|when|on the cue)\b).{0,48}(?:배경|뒤편|문간|문가|문 앞|\b(?:doorway|background|behind)\b)/i.test(info) && !audienceFirst)
+        return { recommendedDepth: 'rack', depthHint: 'For shared discovery, consider shifting from the reaction to the distant cue on the turn or sound. Check the two distances and landing time first.' };
+    if (laterCue.test(info) && !audienceFirst)
+        return {};
+    if (fear.test(feel) && audienceFirst && distant(info) && distant(start))
+        return { recommendedDepth: 'deep', depthHint: 'For suspense, let the viewer see the distant threat and the unaware character at once.' };
+    if (loss.test(feel) && /빈자리|빈 의자|\b(?:empty|vacant) (?:seat|chair)\b/i.test(info) &&
+        distant(info) && distant(start) && simultaneous.test(info))
+        return { recommendedDepth: 'deep', depthHint: 'Let the viewer feel the absence by holding the person and the distant empty seat in focus together.' };
+    if ((shy.test(feel) || hurt.test(feel)) && simultaneous.test(info) && focusEvidence({ info }, '').action &&
+        gesture.test(start) && reaction(start))
+        return { recommendedDepth: 'moderate', depthHint: 'Keep the gesture and expression readable together if the tension depends on their contrast at different distances.' };
+    if ((loss.test(feel) || shy.test(feel) || hurt.test(feel) || /친밀|\bintima\w*/i.test(feel)) &&
+        reaction(start) && reaction(info) && !simultaneous.test(info) && !distant(info) &&
+        /(?:눈빛|표정|얼굴|눈물|입술|미소)(?:에|을|이)?만|\bonly (?:\w+ ){0,2}(?:eyes|expression|face|tears|smile)\b/i.test(info))
+        return { recommendedDepth: 'shallow', depthHint: 'Consider isolating the small reaction to bring the viewer into the character’s experience. Preserve any competing story cue.' };
+    return {};
+}
 export function directingFromIntent(plan, opening = '') {
     if (!plan?.feel || !plan.info)
         return;
@@ -225,7 +255,7 @@ export function directingFromIntent(plan, opening = '') {
         return { ...hint, recommendedDepth: 'rack', depthHint: 'Keep the opening plane sharp until the cue, then settle on the receiving detail.' };
     if (!plan.depth || plan.depth.mode === 'none') {
         const { depthHint, recommendedDepth, ...framing } = hint;
-        return framing;
+        return { ...framing, ...selectiveDepth(plan, opening) };
     }
     const evidence = focusEvidence(plan, opening);
     if (evidence.layered)

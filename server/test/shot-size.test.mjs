@@ -18,6 +18,23 @@ test('the visible cue determines which part of the same emotion needs the frame'
   assert.equal(sizeFromIntent({feel:'Fear',info:'Her face changes.'},'A corridor.')?.size,undefined);
 });
 
+test('ordinary shots stay neutral and only a specific emotional reading suggests optional focus', () => {
+  for (const [feel,info,expected] of [
+    ['긴장','복도에서 얼굴이 굳는다.'], ['슬픔','눈물이 흐른다.'], ['설렘','두 사람이 나란히 걷는다.'],
+    ['고립감','표정만 읽힌다.','shallow'], ['Tension','The audience sees the figure behind her first.','deep'],
+    ['상실감','그와 뒤편 빈 의자가 동시에 보인다.','deep'],
+    ['어색함','내민 손과 굳은 미소가 동시에 보인다.','moderate'],
+    ['불안','얼굴을 보다가 고개를 돌리자 문간에 사람이 보인다.','rack'],
+    ['Fear','Her eyes widen. Later a stranger appears behind her.'],
+    ['Shyness','Her hand and smile appear together on the same plane.'],
+  ]) {
+    const plan={feel,info};
+    assert.equal(directingFromIntent(plan)?.recommendedDepth,expected,info);
+    assert.equal(plan.depth,undefined);
+    assert.equal(directingFromIntent({...plan,depth:{mode:'none',reason:'No optical cue.'}})?.recommendedDepth,undefined);
+  }
+});
+
 test('matching a crop alone never borrows the direction of another emotion', () => {
   const danger = directingFromIntent({feel:'Tension',info:'A stranger appears behind her in the corridor.'});
   assert.equal(danger.size,'ws');
