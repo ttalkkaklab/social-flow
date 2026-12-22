@@ -229,7 +229,8 @@ function selectiveDepth(plan, opening) {
     if ((fear.test(feel) || discovery.test(feel)) && reaction(start) && reaction(info) && distant(info) &&
         /(?:눈빛|표정|얼굴|시선|\b(?:eyes|face|gaze)\b).{0,48}(?:그때|순간|소리에|돌리자|그다음|\b(?:then|when|on the cue)\b).{0,48}(?:배경|뒤편|문간|문가|문 앞|\b(?:doorway|background|behind)\b)/i.test(info) && !audienceFirst)
         return { recommendedDepth: 'rack', depthHint: 'For shared discovery, consider shifting from the reaction to the distant cue on the turn or sound. Check the two distances and landing time first.' };
-    if (laterCue.test(info) && !audienceFirst)
+    // "Before the character" can describe an early warning. Never promote a later reveal.
+    if (laterCue.test(audienceFirst ? info.replace(/\bbefore\b/i, '') : info))
         return {};
     if (fear.test(feel) && audienceFirst && distant(info) && distant(start))
         return { recommendedDepth: 'deep', depthHint: 'For suspense, let the viewer see the distant threat and the unaware character at once.' };

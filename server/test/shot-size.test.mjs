@@ -26,6 +26,7 @@ test('ordinary shots stay neutral and only a specific emotional reading suggests
     ['어색함','내민 손과 굳은 미소가 동시에 보인다.','moderate'],
     ['불안','얼굴을 보다가 고개를 돌리자 문간에 사람이 보인다.','rack'],
     ['Fear','Her eyes widen. Later a stranger appears behind her.'],
+    ['긴장','관객은 먼저 얼굴을 본다. 나중에 뒤편에 낯선 사람이 보인다.'],
     ['Shyness','Her hand and smile appear together on the same plane.'],
   ]) {
     const plan={feel,info};
