@@ -130,7 +130,8 @@ const depthForms = [
     ' in the middle ground )?to '+depthField+' in the background, all at once',
 ];
 const depthSentence = new RegExp(String.raw`(^|(?<=[.!?\n])\s*)(?:Opening focus\.\s+)?(?:`+
-  depthForms.join('|')+')(?:; depth intent: '+depthField+String.raw`)?\.(?=\s|$)`, 'gi');
+  depthForms.join('|')+')(?:; depth intent: '+depthField+String.raw`)?\.(?: Opening focus detail: `+
+  depthField+String.raw`\.)?(?=\s|$)`, 'gi');
 function depthSlot(prompt:string, script:string[], blockers:Set<string>) {
   return promptSpans(prompt,script).map(span=>{
     if (span.quoted) return span.text;

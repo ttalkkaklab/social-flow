@@ -15,7 +15,7 @@ import { checkForBackgroundPeople } from './background-action.js';
 import { actionQuotation, checkNativeTurns, onScreenInscription, quotedSegments } from './prompt-language.js';
 import { landingIssues, observedReadIssues, observedReadsSchema, playbackNotes, selectedSourceMatches } from './shot-composition.js';
 import { withoutShotClocks } from './scene-prompt.js';
-import { cameraDetailConflict, cameraDrift, cameraPromptSections, resolvedDirection, sceneCameraMoves, sceneTurnDirection } from './video-prompt.js';
+import { cameraDetailConflict, cameraDrift, cameraPromptSections, rackTiming, resolvedDirection, sceneCameraMoves, sceneTurnDirection } from './video-prompt.js';
 const load = createRequire(import.meta.url);
 const text = z.string().trim().min(1);
 const conflictResolution = z.object({
@@ -388,13 +388,8 @@ export function cameraReviewPacket(episode, board, sceneNo, confineRoot) {
             if (rack) {
                 if (!spatial.get(id)?.frames?.length)
                     directionProblems.push('camera_focus_map: ' + id + ' supply the camera and both measured focus planes before a rack.');
-                const states = card.moments ?? [];
-                const mentions = (state, phrase) => !!phrase?.trim() && state?.toLowerCase().includes(phrase.trim().toLowerCase());
-                const cue = states.findIndex(m => mentions(m.visible, rack.on));
-                const landing = states.find((m, index) => index > cue && index > 0 && m.readWindow && m.readWindow.start > 0 &&
-                    mentions(m.visible, rack.to));
-                if (cue < 0 || !landing || !card.visual?.guideFrames?.some(g => g.momentIds?.includes(landing.id) &&
-                    !g.triggers?.includes('opening') && g.cameraAnchor !== 'start'))
+                const { cue, landing, guide } = rackTiming(card);
+                if (cue < 0 || !landing || !guide)
                     directionProblems.push('camera_rack_anchor: ' + id + ' put the English on cue in an earlier moment, then name the receiving subject in a separate guided moment.');
                 if (!rack.from || !rack.to || !rack.on || rack.from === rack.to || depth?.mode !== 'shallow' || depth.focus !== rack.from)
                     directionProblems.push('camera_rack_planes: ' + id + ' name different from/to planes, shallow opening focus and the exact on cue.');

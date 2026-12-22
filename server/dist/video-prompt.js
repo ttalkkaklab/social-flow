@@ -524,6 +524,19 @@ export function checkBearing(value, prose) {
         if (typeof view.azimuth === 'number' && Number(match[1]) !== view.azimuth)
             return 'shot_azimuth_conflict';
 }
+// Resolve the same cued receiving instant for review, video and playback.
+// The camera may keep moving after the focus has settled.
+export function rackTiming(card) {
+    const rack = card.shot?.techniques?.find(t => t.id === 'camera.rack-focus');
+    const states = card.moments ?? [];
+    const mentions = (state, phrase) => !!phrase?.trim() && state?.toLowerCase().includes(phrase.trim().toLowerCase());
+    const cue = states.findIndex(m => mentions(m.visible, rack?.on));
+    const index = states.findIndex((m, i) => i > cue && i > 0 && m.readWindow && m.readWindow.start > 0 && mentions(m.visible, rack?.to));
+    const landing = states[index];
+    const guide = landing && card.visual?.guideFrames?.find(g => g.momentIds?.includes(landing.id) &&
+        !g.triggers?.includes('opening') && g.cameraAnchor !== 'start');
+    return { cue, index, landing, guide };
+}
 export function shotVisualDirection(shot, concise = false, previousDepth = false) {
     const plan = object(shot.shot), camera = object(object(shot.visual).camera);
     const words = load('../../skills/storyboard/references/assemble-bg-prompt.js');
@@ -559,7 +572,8 @@ export function shotVisualDirection(shot, concise = false, previousDepth = false
     }
     const guides = shot.visual?.guideFrames ?? [];
     const opening = guides.find(g => g.cameraAnchor === 'start' || g.triggers?.includes('opening'))?.imageDirection?.focus;
-    const landing = guides.find(g => g.cameraAnchor === 'end')?.imageDirection?.focus;
+    const receiving = rack && !previousDepth ? rackTiming(shot) : undefined;
+    const landing = (receiving?.guide ?? guides.find(g => g.cameraAnchor === 'end'))?.imageDirection?.focus;
     const arrival = !previousDepth && rack && landing ? ' After the pull, keep ' +
         (Array.isArray(landing) ? landing.join(' and ') + ' sharp together' : landing + ' sharp') + '.' : '';
     const focusWords = !rack ? '' : sentence((rack.from && rack.to ? `Rack focus from ${rack.from} to ${rack.to}` : rack.entry.label.en) +
@@ -567,10 +581,16 @@ export function shotVisualDirection(shot, concise = false, previousDepth = false
     const size = words.frameSizeWords(frame.size, framingCamera, noPerson, frame.cutRole) || (!viewWords && frame.crop) || '', angle = words.ANGLE_WORDS[frame.angle];
     const sizeWords = sentence(size || ''), angleWords = sentence(angle || '');
     const framing = sentence([concise ? size?.split(',')[0] : size, angle, ...directions().framingTerms(shot)].filter(Boolean).join(', '));
+    // A still may pick out a detail within a wider band of sustained action.
     const firstTarget = opening ?? rack?.from;
-    const initial = !previousDepth && firstTarget ? contract.guideDepth(object(plan.depth).mode, firstTarget, rack) : plan.depth;
+    const initial = !previousDepth && firstTarget && (rack || !plan.depth)
+        ? contract.guideDepth(object(plan.depth).mode, firstTarget, rack) : plan.depth;
     const depth = contract.depthText(initial, previousDepth);
-    const depthWords = sentence(depth && rack ? 'Opening focus. ' + depth : depth);
+    const planned = object(plan.depth);
+    const openingNote = !previousDepth && !rack && depth && plan.depth && opening &&
+        JSON.stringify(opening) !== JSON.stringify(planned.planes ?? planned.focus)
+        ? ' ' + sentence('Opening focus detail: ' + (Array.isArray(opening) ? opening.join(' and ') : opening)) : '';
+    const depthWords = sentence(depth && rack ? 'Opening focus. ' + depth : depth) + openingNote;
     // Viewpoint and framing techniques were previously displayed as icons but omitted from shot_prompt.
     const other = picked.filter(t => t.entry && ['camera', 'framing'].includes(t.entry.category) &&
         !t.entry.fields.movement && !t.entry.fields.focus && !t.entry.fields.size && !t.entry.fields.angle && !(viewWords && t.entry.fields.viewpoint));

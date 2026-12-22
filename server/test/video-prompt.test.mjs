@@ -434,7 +434,9 @@ test('the still and video compilers agree about moderate action and a two-plane 
   assert.match(at(start),/Moderate.*the offered hand/);
   assert.match(at(end),/Moderate.*the smile and the observer/);
   const words=()=>shotVisualWords(card,{}, {},'');
-  assert.match(words(),/Moderate.*the offered hand/);
+  assert.match(words(),/Moderate.*hand and sleeve crisp.*Opening focus detail: the offered hand/);
+  card.shot.depth={mode:'moderate',planes:['the palm','the smile']};
+  assert.match(words(),/the palm and the smile crisp.*Opening focus detail: the offered hand/);
   assert.doesNotMatch(words(),/Hide the reveal/);
   card.shot.depth={mode:'shallow',focus:'the offered hand'};
   card.shot.techniques=[{id:'camera.rack-focus',from:'the offered hand',to:'the smile',on:'the latch clicks'}];
@@ -443,6 +445,12 @@ test('the still and video compilers agree about moderate action and a two-plane 
   assert.doesNotMatch(at(end),/offered hand|latch/);
   assert.match(words(),/Rack focus from the offered hand to the smile, cued by the latch clicks\. After the pull, keep the smile and the observer sharp together/);
   assert.match(words(),/Opening focus\. Shallow.*offered hand/);
+  const midway={triggers:['continuity'],momentIds:['arrival'],imageDirection:{focus:['the smile','the witness']}};
+  card.moments=[{id:'cue',visible:'The latch clicks.'},{id:'arrival',visible:'The smile slips.',readWindow:{start:2,end:3}},
+    {id:'close',visible:'The camera settles.'}];
+  card.visual.guideFrames.splice(1,0,midway);
+  assert.match(words(),/After the pull, keep the smile and the witness sharp together/);
+  assert.doesNotMatch(words(),/observer/);
   delete start.imageDirection.focus;
   card.shot.depth={mode:'moderate',focus:'the sleeve'};
   assert.match(words(),/Opening focus\. Shallow.*offered hand/);

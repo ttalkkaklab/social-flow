@@ -34,3 +34,11 @@ Two minor follow-ups covered honorifics with periods and the Korean name for
 a sculpted bust. Local tests also check that the verb in “face each other”
 does not imply an expression. These checks cover planning and prompt output.
 The production takes did not change.
+
+## Pull request review
+
+A separate reviewer tested two additional timing cases. A single opening
+detail could replace the ongoing action band, and a focus change could land
+before the end of the camera move. The video now keeps the shot's sustained
+targets and labels any opening detail separately. The camera reviewer, prompt
+compiler and playback check share the same cue and receiving moment.

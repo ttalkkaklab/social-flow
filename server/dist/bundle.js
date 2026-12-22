@@ -104614,6 +104614,16 @@ function checkBearing(value2, prose2) {
   for (const match2 of words2.matchAll(/\b(?:horizontal (?:camera )?bearing|azimuth)\s*(?:of |: *)?(\d+(?:\.\d+)?)/gi))
     if (typeof view.azimuth === "number" && Number(match2[1]) !== view.azimuth) return "shot_azimuth_conflict";
 }
+function rackTiming(card) {
+  const rack = card.shot?.techniques?.find((t2) => t2.id === "camera.rack-focus");
+  const states = card.moments ?? [];
+  const mentions = (state3, phrase) => !!phrase?.trim() && state3?.toLowerCase().includes(phrase.trim().toLowerCase());
+  const cue = states.findIndex((m2) => mentions(m2.visible, rack?.on));
+  const index2 = states.findIndex((m2, i2) => i2 > cue && i2 > 0 && m2.readWindow && m2.readWindow.start > 0 && mentions(m2.visible, rack?.to));
+  const landing = states[index2];
+  const guide = landing && card.visual?.guideFrames?.find((g) => g.momentIds?.includes(landing.id) && !g.triggers?.includes("opening") && g.cameraAnchor !== "start");
+  return { cue, index: index2, landing, guide };
+}
 function shotVisualDirection(shot2, concise = false, previousDepth = false) {
   const plan2 = object4(shot2.shot), camera = object4(object4(shot2.visual).camera);
   const words2 = load5("../../skills/storyboard/references/assemble-bg-prompt.js");
@@ -104648,16 +104658,19 @@ function shotVisualDirection(shot2, concise = false, previousDepth = false) {
   }
   const guides = shot2.visual?.guideFrames ?? [];
   const opening = guides.find((g) => g.cameraAnchor === "start" || g.triggers?.includes("opening"))?.imageDirection?.focus;
-  const landing = guides.find((g) => g.cameraAnchor === "end")?.imageDirection?.focus;
+  const receiving = rack && !previousDepth ? rackTiming(shot2) : void 0;
+  const landing = (receiving?.guide ?? guides.find((g) => g.cameraAnchor === "end"))?.imageDirection?.focus;
   const arrival = !previousDepth && rack && landing ? " After the pull, keep " + (Array.isArray(landing) ? landing.join(" and ") + " sharp together" : landing + " sharp") + "." : "";
   const focusWords = !rack ? "" : sentence((rack.from && rack.to ? `Rack focus from ${rack.from} to ${rack.to}` : rack.entry.label.en) + (rack.on ? ", cued by " + rack.on : "")) + arrival;
   const size2 = words2.frameSizeWords(frame2.size, framingCamera, noPerson, frame2.cutRole) || !viewWords && frame2.crop || "", angle = words2.ANGLE_WORDS[frame2.angle];
   const sizeWords = sentence(size2 || ""), angleWords = sentence(angle || "");
   const framing = sentence([concise ? size2?.split(",")[0] : size2, angle, ...directions().framingTerms(shot2)].filter(Boolean).join(", "));
   const firstTarget = opening ?? rack?.from;
-  const initial = !previousDepth && firstTarget ? contract3.guideDepth(object4(plan2.depth).mode, firstTarget, rack) : plan2.depth;
+  const initial = !previousDepth && firstTarget && (rack || !plan2.depth) ? contract3.guideDepth(object4(plan2.depth).mode, firstTarget, rack) : plan2.depth;
   const depth = contract3.depthText(initial, previousDepth);
-  const depthWords = sentence(depth && rack ? "Opening focus. " + depth : depth);
+  const planned = object4(plan2.depth);
+  const openingNote = !previousDepth && !rack && depth && plan2.depth && opening && JSON.stringify(opening) !== JSON.stringify(planned.planes ?? planned.focus) ? " " + sentence("Opening focus detail: " + (Array.isArray(opening) ? opening.join(" and ") : opening)) : "";
+  const depthWords = sentence(depth && rack ? "Opening focus. " + depth : depth) + openingNote;
   const other = picked.filter((t2) => t2.entry && ["camera", "framing"].includes(t2.entry.category) && !t2.entry.fields.movement && !t2.entry.fields.focus && !t2.entry.fields.size && !t2.entry.fields.angle && !(viewWords && t2.entry.fields.viewpoint));
   const accentWords = other.map((t2) => sentence(t2.entry.fields.accent && t2.entry.prompt ? t2.entry.prompt.replace("{cue}", t2.on || t2.entry.fields.cue) : t2.entry.instruction));
   const openingView = [
@@ -108521,15 +108534,17 @@ function observedReadIssues(directory5, card, read5, planned, board) {
     where,
     what: "observed_focus_stale: " + where + " recheck the selected take against the new camera or focus marks."
   });
+  const rack = card.shot?.techniques?.find((t2) => t2.id === "camera.rack-focus");
+  const timing3 = rack && rackTiming(card);
   for (const { momentId, observedSize, observedFocus } of windows) {
-    const moment = card.moments?.find((m2) => m2.id === momentId);
+    const momentIndex = card.moments?.findIndex((m2) => m2.id === momentId) ?? -1;
+    const moment = card.moments?.[momentIndex];
     const guide = card.visual?.guideFrames?.find((g) => isComposition(card, g) && g.momentIds?.includes(momentId));
-    const rack = card.shot?.techniques?.find((t2) => t2.id === "camera.rack-focus");
     const depth = card.shot?.depth;
     const first = moment === card.moments?.[0], last = moment === card.moments?.at(-1);
     const anchor = card.visual?.guideFrames?.find((g) => isComposition(card, g) && (first ? g.cameraAnchor === "start" || g.triggers?.includes("opening") : last && g.cameraAnchor === "end"));
     const specified = guide?.imageDirection?.focus ?? anchor?.imageDirection?.focus;
-    const receiving = rack && !first && (last || guide?.cameraAnchor === "end" || moment?.readWindow && [rack.to, rack.toId].some((name2) => name2 && moment.visible.toLowerCase().includes(name2.toLowerCase())));
+    const receiving = rack && timing3 && !first && (last || guide?.cameraAnchor === "end" || timing3.index > 0 && momentIndex >= timing3.index);
     const target = specified ?? (rack ? receiving ? rack.to : rack.from : depth?.planes ?? depth?.focus);
     const names = (Array.isArray(target) ? target : [target]).filter((name2) => typeof name2 === "string");
     const ids2 = rack ? [receiving ? rack.toId : rack.fromId] : depth?.planes && Array.isArray(depth.planeIds) ? depth.planeIds : [depth?.focusId];
@@ -109765,11 +109780,8 @@ function cameraReviewPacket(episode, board, sceneNo, confineRoot) {
       if (rack) {
         if (!spatial.get(id8)?.frames?.length)
           directionProblems.push("camera_focus_map: " + id8 + " supply the camera and both measured focus planes before a rack.");
-        const states = card.moments ?? [];
-        const mentions = (state3, phrase) => !!phrase?.trim() && state3?.toLowerCase().includes(phrase.trim().toLowerCase());
-        const cue = states.findIndex((m2) => mentions(m2.visible, rack.on));
-        const landing = states.find((m2, index2) => index2 > cue && index2 > 0 && m2.readWindow && m2.readWindow.start > 0 && mentions(m2.visible, rack.to));
-        if (cue < 0 || !landing || !card.visual?.guideFrames?.some((g) => g.momentIds?.includes(landing.id) && !g.triggers?.includes("opening") && g.cameraAnchor !== "start"))
+        const { cue, landing, guide } = rackTiming(card);
+        if (cue < 0 || !landing || !guide)
           directionProblems.push("camera_rack_anchor: " + id8 + " put the English on cue in an earlier moment, then name the receiving subject in a separate guided moment.");
         if (!rack.from || !rack.to || !rack.on || rack.from === rack.to || depth?.mode !== "shallow" || depth.focus !== rack.from)
           directionProblems.push("camera_rack_planes: " + id8 + " name different from/to planes, shallow opening focus and the exact on cue.");
@@ -170303,7 +170315,7 @@ var depthForms = [
   "Moderate depth of field: keep " + depthField + " crisp throughout the action, with gentle separation from the distant background",
   "Deep depth of field: sharp focus from " + depthField + " in the foreground (?:through " + depthField + " in the middle ground )?to " + depthField + " in the background, all at once"
 ];
-var depthSentence = new RegExp(String.raw`(^|(?<=[.!?\n])\s*)(?:Opening focus\.\s+)?(?:` + depthForms.join("|") + ")(?:; depth intent: " + depthField + String.raw`)?\.(?=\s|$)`, "gi");
+var depthSentence = new RegExp(String.raw`(^|(?<=[.!?\n])\s*)(?:Opening focus\.\s+)?(?:` + depthForms.join("|") + ")(?:; depth intent: " + depthField + String.raw`)?\.(?: Opening focus detail: ` + depthField + String.raw`\.)?(?=\s|$)`, "gi");
 function depthSlot(prompt, script, blockers) {
   return promptSpans(prompt, script).map((span) => {
     if (span.quoted) return span.text;

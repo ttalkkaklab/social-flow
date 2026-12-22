@@ -1386,7 +1386,7 @@ test('new Flow keeps a single optical direction outside quoted text and blocks c
   shot.videoDirection.prompt=original+'\nDeep depth of field: keep the whole shore sharp.';
   write();
   assert.ok((await call('diff',scope)).blockers.includes('shot_depth_conflict'));
-  shot.videoDirection.prompt=original+' '+old+' '+current.replace('boat','Dr. Kim at 1.5 m')+'\nOpening focus. Deep depth of field: sharp focus from water in the foreground through boat in the middle ground to shore in the background, all at once; depth intent: Establish the lake.';
+  shot.videoDirection.prompt=original+' '+old+' '+current.replace('boat','Dr. Kim at 1.5 m')+'\nOpening focus. Deep depth of field: sharp focus from water in the foreground through boat in the middle ground to shore in the background, all at once; depth intent: Establish the lake. Opening focus detail: the bow.';
   shot.shot.info='The oar and the paddle touch the water together.';
   shot.shot.directedFor=shot.shot.intentKey=intentKey(shot);
   shot.shot.depth={mode:'moderate',planes:['oar','paddle']};

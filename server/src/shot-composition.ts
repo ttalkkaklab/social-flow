@@ -9,7 +9,7 @@ import { join, sep } from 'node:path';
 import * as nodeModule from 'node:module';
 import { z } from 'zod';
 import { checkSpeechInstructions, nonEnglishOutsideQuotes } from './prompt-language.js';
-import { landingExclusion } from './video-prompt.js';
+import { landingExclusion, rackTiming } from './video-prompt.js';
 import { promptSpans } from './scene-prompt.js';
 import { shotCameraWorkSchema } from './msr-opening.js';
 import type { Board, Finding, Scene, Shot } from './storyboard.js';
@@ -129,17 +129,19 @@ export function observedReadIssues(directory:string|undefined, card:Shot, read:R
   const staleSet = windows.some(w=>w.observedFocus) && read.focusSet!==playbackNotes().focusSet(board,card);
   if (staleSet) drift.push({level:'warn',code:'observed_focus_stale',where,
     what:'observed_focus_stale: '+where+' recheck the selected take against the new camera or focus marks.'});
+  const rack = card.shot?.techniques?.find(t=>t.id==='camera.rack-focus');
+  const timing = rack && rackTiming(card);
   for (const {momentId,observedSize,observedFocus} of windows) {
-    const moment = card.moments?.find(m=>m.id===momentId);
+    const momentIndex = card.moments?.findIndex(m=>m.id===momentId) ?? -1;
+    const moment = card.moments?.[momentIndex];
     const guide = card.visual?.guideFrames?.find(g=>isComposition(card,g) && g.momentIds?.includes(momentId));
-    const rack = card.shot?.techniques?.find(t=>t.id==='camera.rack-focus');
     const depth = card.shot?.depth;
     const first = moment===card.moments?.[0], last = moment===card.moments?.at(-1);
     const anchor = card.visual?.guideFrames?.find(g=>isComposition(card,g) &&
       (first ? g.cameraAnchor==='start' || g.triggers?.includes('opening') : last && g.cameraAnchor==='end'));
     const specified = guide?.imageDirection?.focus ?? anchor?.imageDirection?.focus;
-    const receiving = rack && !first && (last || guide?.cameraAnchor==='end' || moment?.readWindow &&
-      [rack.to,rack.toId].some(name=>name && moment.visible.toLowerCase().includes(name.toLowerCase())));
+    const receiving = rack && timing && !first && (last || guide?.cameraAnchor==='end' ||
+      timing.index>0 && momentIndex>=timing.index);
     const target = specified ?? (rack ? (receiving ? rack.to : rack.from) : depth?.planes ?? depth?.focus);
     const names = (Array.isArray(target) ? target : [target]).filter((name):name is string=>typeof name==='string');
     const ids = rack ? [receiving ? rack.toId : rack.fromId] :
