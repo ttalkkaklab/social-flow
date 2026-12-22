@@ -402,9 +402,11 @@ location **before registration**. If no plugin or host search exists, read the e
 `assetSearch` decision and ask once if unresolved. Follow [prop research](references/prop-research.md)
 for consent, sources and visual verification. Read `storyboard_read` at `level:"assets"` to
 review each shot, link visible sheets, track payments and outfit changes and record the current
-`visual.assetReview.basis` before generation. Generate front
-and back camera views for each background by default (`panels.front`, `panels.back` in
-`SB_DOC.locations`), preserving the same space from opposite sides. Set each shot's
+`visual.assetReview.basis` before generation. Resolve one [whole Blender set](references/whole-location-sets.md) for
+each physical site before staging. Design the complete location from research, including
+areas outside this episode. Inspect the plan, all reverses and close detail in the rendered
+master. Repair weak areas and review again. For each filmed zone, save the matching
+front and reverse panels in `SB_DOC.locations` as `<zone>-front` and `<zone>-back`. Set each shot's
 `shot_icons.backgroundView` from that layout so `shot_image` uses the matching panel;
 follow [asset sheets](references/asset-sheets.md). Missing images are
 reported and do not authorize paid generation; a missing real-object reference holds the affected image. Do not proceed with an applicable sheet category silently omitted.
@@ -561,9 +563,7 @@ with `shot_dialogue` and `shot_image`. The third step, once every shot has its c
 icon row shows with `shot_icons` (§4): size, angle, focus, depth
 and frame plan. The incoming generated shot carries its model cue. The outgoing scene carries its edit. Supply a moving setup’s start and landing with `storyboard_shot.guideFrames`. Once a scene has its directed shots, render and inspect its Blender animatic. After the prop and background sheets are ready, make each
 picture shot's start image with `shot_image` from its characters' sheet panels, place and
-props. Render each required move composition with the one-based `shot_image.guideFrame`. The legacy `first_last` mode has its own endpoint slot. A place two or more picture shots share gets a 3D set before its shot images
-([location assets](references/location-assets.md#sets-for-shared-places-and-their-sheet-panels)),
-and its sheet panels are painted from the set's guides. Each shot image then starts from the
+props. Render each required move composition with the one-based `shot_image.guideFrame`. The legacy `first_last` mode has its own endpoint slot. Build and review the whole physical site even for one shot. Use [location assets](references/location-assets.md#sets-for-shared-places-and-their-sheet-panels) to match its zone panels. Each shot image then starts from the
 set's composition guide at the shot's size and angle, with the real place picture as Image 2,
 so block the cast with `location_manage bind` first when their places matter. For the fifth step, read the prompt scope. On a shot-video board, inspect each shot's opening and guides and write its own action and camera instructions with the prompt skill. Keep scene-wide camera moves, picture endpoints and audio bindings off these shots. Use one moment per guide. A second instant needs its own guide. On legacy scene calls only, inspect the scene opening, describe the actors against a landmark and plan by `sceneNo` with `storyboard_scene`. See [scene generation](../generate-cut-videos/SKILL.md).
 Inside an episode a new board starts with `storyboard_sequence`; `storyboard_apply` does not create
@@ -816,8 +816,8 @@ A listener's off-screen reaction is not delivered unless another planned shot sh
 or its sound conveys the intended information. A prop cannot already be received in the
 source image when the shot needs to show its handoff.
 
-For recurring places, dialogue, entrances, travel or prop handoffs, plan one shared set.
-Build the Blender set with [location assets](references/location-assets.md) and compose each shot from its own camera.
+Reuse one [whole location](references/whole-location-sets.md) across scenes and episodes.
+Bind every shot to its own zone, operating state and camera on that same set.
 A saved renderer sets how to render a requested local preview.
 Bind each shot's camera and complete actor start/end blocking, including off-camera actors,
 body facing and gaze. Within a `continuityGroup`, carry the previous cut's end state into the

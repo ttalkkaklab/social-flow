@@ -110,10 +110,19 @@ function view(e,host){
   const cam=new THREE.PerspectiveCamera(50,1,0.01,1000);cam.up.set(0,0,1);
   const orbit=new OrbitControls(cam,renderer.domElement);orbit.enableDamping=false;
   const actorModel=createActors(e.blocking?.actors||[]);scene.add(actorModel.group);let actorTime=0,showGaze=true,scrubbing=false;
+  function stateObject(o,stateId){
+    const spec={...o,...e.states[stateId].objects?.[o.id]};
+    if(o.pivot && spec.rotation){
+      const arm=new THREE.Vector3(...o.pivot);
+      const angles=new THREE.Euler(...spec.rotation.map(THREE.MathUtils.degToRad),'ZYX');
+      spec.position=new THREE.Vector3(...spec.position).add(arm).sub(arm.applyEuler(angles)).toArray();
+    }
+    return spec;
+  }
   function actorObjects(){return (e.baseObjects||e.objects).map(o=>{
-    const a={...o,...e.states[scrubbing?e.stateId:selectedState].objects?.[o.id]};
+    const a=stateObject(o,scrubbing?e.stateId:selectedState);
     if(!scrubbing)return a;
-    const b={...o,...e.states[e.endStateId||e.stateId].objects?.[o.id]};
+    const b=stateObject(o,e.endStateId||e.stateId);
     return {...(actorTime===1?b:a),position:a.position.map((v,i)=>v+(b.position[i]-v)*actorTime),rotation:(a.rotation||[0,0,0]).map((v,i)=>v+((b.rotation||[0,0,0])[i]-v)*actorTime)};
   });}
   function refreshActors(){updateActors(actorModel,e.startActors||[],e.endActors||[],actorTime,actorObjects(),showGaze);}
@@ -128,12 +137,33 @@ function view(e,host){
   function showCamera(){stopWalk();shotView=true;lens.value=original.lensMm;setCamera(original);size();label();}
   if(e.sheet){const camLabel=node('label',word('등록 카메라','Registered camera'),controls),camSelect=node('select',null,camLabel);
     Object.keys(e.cameras||{}).forEach(id=>{node('option',id,camSelect).value=id;});
-    camSelect.onchange=()=>{original=structuredClone({...e.cameras[camSelect.value],end:undefined});showCamera();};}
+    camSelect.onchange=()=>{original=structuredClone({...e.cameras[camSelect.value],end:undefined});showCamera();};
+    if(e.site && e.frames?.plan){
+      const plan=node('div',null,controls);
+      const zones=e.site.zones;
+      const volumes=zones.flatMap(z=>[z.bounds,...(z.extensions||[])]);
+      const axes=[0,1].map(i=>[Math.min(...volumes.map(b=>b[0][i])),Math.max(...volumes.map(b=>b[1][i]))]);
+      const span=Math.max(...axes.map(([a,b])=>b-a))*1.05;
+      const position=(z,i)=>50+100*(z.anchor[i]-(axes[i][0]+axes[i][1])/2)/span*(i===0?1:-1);
+      Object.assign(plan.style,{position:'relative',aspectRatio:'1',width:'100%',backgroundSize:'contain',backgroundImage:'url("'+url(e.frames.plan.path)+'")'});
+      zones.forEach((z,i)=>{
+        const jump=side=>{hidden=false;applyState(selectedState);camSelect.value=z.id+'-'+side;camSelect.onchange();};
+        const mark=button(String(i+1),plan,()=>jump('front'));
+        mark.title=z.name;
+        Object.assign(mark.style,{position:'absolute',left:position(z,0)+'%',top:position(z,1)+'%',transform:'translate(-50%,-50%)',padding:'2px 5px',minWidth:'0'});
+        const row=node('div',null,controls);
+        button((i+1)+' · '+z.name,row,()=>jump('front'));
+        button(word('역방향','Reverse'),row,()=>jump('back'));
+      });
+    }
+  }
   else button(word('촬영 카메라','Shot camera'),controls,showCamera);
   // Walk mode: the reviewer stands in the set at eye height; drag looks around, keys move on the floor plane.
   const walkButton=button(word('걸어서 둘러보기','Walk through'),controls,()=>walking?stopWalk():startWalk());
   const walkHint=node('p','',controls);
-  function startWalk(){walking=true;shotView=false;const c=original;eye.set(c.position[0],c.position[1],1.6);cam.position.copy(eye);
+  function startWalk(){walking=true;shotView=false;const c=original;
+    const zone=e.site?.zones.find(z=>['front','back'].some(side=>e.cameras[z.id+'-'+side]?.position.every((v,i)=>v===c.position[i])));
+    eye.set(c.position[0],c.position[1],(zone?.anchor[2]??0)+1.6);cam.position.copy(eye);
     const dir=new THREE.Vector3(c.target[0]-c.position[0],c.target[1]-c.position[1],0);if(dir.lengthSq()<1e-6)dir.set(0,1,0);dir.normalize();
     orbit.target.copy(eye).addScaledVector(dir,.5);orbit.enableZoom=false;orbit.enablePan=false;orbit.rotateSpeed=-.35;orbit.update();lens.value=24;size();
     walkButton.textContent=word('둘러보기 끝내기','Stop walking');walkHint.textContent=word('W·A·S·D 또는 화살표로 이동, 드래그로 둘러보기, Shift 로 빠르게, Esc 로 종료','WASD or arrows move, drag looks, Shift runs, Esc stops');label();renderer.domElement.focus();}
@@ -147,9 +177,26 @@ function view(e,host){
   renderer.domElement.addEventListener('keydown',ev=>{if(!walking)return;if(ev.key==='Escape'){stopWalk();return;}keys.add(ev.key);if(/^Arrow/.test(ev.key)||ev.key===' ')ev.preventDefault();});
   renderer.domElement.addEventListener('keyup',ev=>keys.delete(ev.key));
   renderer.domElement.addEventListener('blur',()=>keys.clear());
-  button(word('평면도','Top view'),controls,()=>{stopWalk();shotView=false;cam.position.set(0,0,12);orbit.target.set(0,0,0);orbit.update();size();label();});
-  button(word('벽 숨기기 / 복원','Hide / show walls'),controls,()=>{hidden=!hidden;if(model)model.traverse(o=>{const id=o.userData.locationId||o.name;const spec=actorObjects().find(v=>v.id===id);if(spec?.role==='wall')o.visible=!hidden&&spec.visible!==false;});});
-  button(word('측면도','Side view'),controls,()=>{stopWalk();shotView=false;cam.position.set(12,0,2);orbit.target.set(0,0,1);orbit.update();size();label();});
+  function overview(top){
+    stopWalk();
+    shotView=false;
+    const center=new THREE.Vector3(),radius=new THREE.Vector3();
+    if(e.site){
+      const box=new THREE.Box3();
+      for(const z of e.site.zones)for(const bounds of [z.bounds,...(z.extensions||[])])
+        for(const point of bounds)box.expandByPoint(new THREE.Vector3(...point));
+      box.getCenter(center);
+      box.getSize(radius);
+    }
+    const distance=Math.max(12,radius.length()*1.5);
+    orbit.target.copy(center);
+    cam.position.copy(center).add(top?new THREE.Vector3(0,-.001,distance):new THREE.Vector3(distance,0,2));
+    if(e.site && top){hidden=true;applyState(selectedState);}
+    orbit.update();size();label();
+  }
+  button(word('평면도','Top view'),controls,()=>overview(true));
+  button(word('벽 숨기기 / 복원','Hide / show walls'),controls,()=>{hidden=!hidden;applyState(selectedState);});
+  button(word('측면도','Side view'),controls,()=>overview(false));
   button(word('시선 표시 / 숨기기','Show / hide gaze'),controls,()=>{showGaze=!showGaze;refreshActors();});
   const phaseLabel=node('label',word('인물 배치','Actor blocking'),controls),phase=node('select',null,phaseLabel);shotOnly.push(phaseLabel);phase.setAttribute('aria-label',word('인물 배치','Actor blocking'));
   node('option',word('시작','Start'),phase).value='start';node('option',word('끝','End'),phase).value='end';
@@ -181,13 +228,14 @@ function view(e,host){
   orbit.addEventListener('start',()=>{if(walking)return;shotView=false;size();label();});
   setCamera(original);label();size();const observer=new ResizeObserver(size);observer.observe(stage);
   function applyState(stateId){
-    model?.traverse(o=>{const id=o.userData.locationId||o.name,spec=actorObjects().find(v=>v.id===id);if(!spec)return;
+    const objects=new Map(actorObjects().map(obj=>[obj.id,obj]));
+    model?.traverse(o=>{const id=o.userData.locationId||o.name,spec=objects.get(id);if(!spec)return;
       // Exported root transforms are glTF Y-up. Apply state coordinates at that boundary.
       o.position.set(spec.position[0],spec.position[2],-spec.position[1]);
       const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(...(spec.rotation||[0,0,0]).map(THREE.MathUtils.degToRad),'ZYX'));
       const basis=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-Math.PI/2);
       o.quaternion.copy(basis.clone().multiply(q).multiply(basis.clone().invert()));
-      o.visible=spec.visible!==false&&!(hidden&&spec.role==='wall');
+      o.visible=spec.visible!==false&&!(hidden&&(spec.role==='wall'||spec.role==='roof'));
     });
     for(const lamp of scene.children.filter(o=>o.isLight))lamp.intensity=(lamp.isHemisphereLight?2:3)*e.states[stateId].light;
   }

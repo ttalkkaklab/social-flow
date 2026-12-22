@@ -81,7 +81,8 @@ export function assetCoverage(board, dir, shotIds) {
         const attachments = (v.references ?? []).filter(r => r.use === 'video' || r.use === 'both');
         const attachedProps = attachments.filter(r => r.role === 'prop');
         const attachedPlaces = attachments.filter(r => r.role === 'background' || r.role === 'location');
-        const basis = routingHash({ attachments, id: card.id, words, cast, staged, active, location, linked, usage: v.propUsage, subjects: marks.map(m => m.visibleSubjects) });
+        const pin = card.shot?.location;
+        const basis = routingHash({ attachments, zone: pin?.zoneId, route: pin?.route, siteRevision: pin?.zoneId ? pin.manifestSha256 : undefined, id: card.id, words, cast, staged, active, location, linked, usage: v.propUsage, subjects: marks.map(m => m.visibleSubjects) });
         const current = v.assetReview?.basis === basis;
         const issues = [];
         if ((strict || v.assetReview) && !current)
@@ -170,7 +171,8 @@ export function assetCoverage(board, dir, shotIds) {
             if (entry) {
                 if (entry.id && entry.id !== location)
                     issues.push('background ID mismatch for ' + location);
-                const panels = strings([entry.imageUrl, entry.referenceImage, ...Object.values(entry.panels ?? {})]);
+                const panels = pin?.zoneId ? strings((pin.route ?? [pin.zoneId]).flatMap(zone => ['front', 'back'].map(side => entry.panels?.[zone + '-' + side])))
+                    : strings([entry.imageUrl, entry.referenceImage, ...Object.values(entry.panels ?? {})]);
                 for (const ref of attachedPlaces) {
                     if (!ref.path || !panels.some(file => path.resolve(root, file) === path.resolve(dir, ref.path)))
                         issues.push('bind the video background reference to a registered panel of ' + location);
@@ -187,6 +189,8 @@ export function assetCoverage(board, dir, shotIds) {
     return { reports, evidence };
 }
 export function requireAssets(board, dir, ids) {
+    const locations = createRequire(import.meta.url)('../../skills/storyboard/references/location-assets.js');
+    locations.requireSites(board, dir, ids);
     const { reports, evidence } = assetCoverage(board, dir, ids);
     const gaps = reports.filter(r => r.issues.length);
     if (gaps.length)

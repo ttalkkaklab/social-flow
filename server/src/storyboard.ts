@@ -2109,6 +2109,8 @@ export function applyPatch(win: Board, patch: StoryboardApplyArgs, opts: { outli
   }
   if ((win.STORY as {shotBoundaryVersion?:number})?.shotBoundaryVersion === 1 && (next.STORY as {shotBoundaryVersion?:number})?.shotBoundaryVersion !== 1)
     findings.push({level:'bad', code:'shot_boundary_version', where:'STORY', what:'Keep shotBoundaryVersion on a board with required shot openings.'});
+  if ((win.STORY as {wholeSetVersion?:number})?.wholeSetVersion === 1 && (next.STORY as {wholeSetVersion?:number})?.wholeSetVersion !== 1)
+    findings.push({level:'bad',code:'whole_set_required',where:'STORY',what:'Keep wholeSetVersion on boards that require complete physical sets.'});
   if ((win.STORY as {scenePlaceVersion?:number})?.scenePlaceVersion === 1 && (next.STORY as {scenePlaceVersion?:number})?.scenePlaceVersion !== 1)
     findings.push({level:'bad', code:'scene_place_version', where:'STORY', what:'Keep scenePlaceVersion on a board written with per-shot filming locations.'});
   if (!shots.length && !opts.outline) findings.push({ level: 'bad', where: 'board', what: 'the board has no shots' });
@@ -2914,7 +2916,7 @@ function writeOutline(path: string, sha256: string, win: Board, structure: Struc
   const takesLanguage = !!language && story?.language === undefined && !written;
   const editorial = { ...(opening ? { opening } : {}), ...(titlePlan ? { titlePlan } : {}) };
   const globals = story ? (takesLanguage || opening || titlePlan ? { STORY: { ...story, ...(takesLanguage ? { language } : {}), ...editorial } } : undefined) : {
-    STORY: { version: 'story-v2', authoring: 'story-first', ...(!written ? {sceneCameraVersion:2, shotBoundaryVersion:1, scenePlaceVersion:1, pictureCoverageVersion:1, scenarioContinuityVersion:1, actionDecisionVersion:1, actionPolicyVersion:1} : {}), ...(speech ? { language: speech } : {}), ...editorial },
+    STORY: { version: 'story-v2', authoring: 'story-first', ...(!written ? {sceneCameraVersion:2, shotBoundaryVersion:1, scenePlaceVersion:1, wholeSetVersion:1, pictureCoverageVersion:1, scenarioContinuityVersion:1, actionDecisionVersion:1, actionPolicyVersion:1} : {}), ...(speech ? { language: speech } : {}), ...editorial },
     ...(handoff?.FORMAT && win.FORMAT === undefined ? { FORMAT: handoff.FORMAT } : {}),
     ...(handoff?.PRODUCTION && win.PRODUCTION === undefined ? { PRODUCTION: handoff.PRODUCTION } : {}),
     // A type that applies clichés by default starts with an open record, so each write says it is undecided
@@ -3320,7 +3322,7 @@ export function writeStoryShots(args: z.infer<typeof storyShotSchema>): ApplyRes
     else delete owner.actionSpec;
   }
   const result = writeOutline(args.path, sha256, win, st, renumbered,undefined,undefined,undefined,undefined,undefined,undefined,false,actionScene);
-  result.board?.push('As each scene takes shape, bind its shot cameras and blocking with location_manage and render its Blender staging sheet (action animatic) before shot images.');
+  result.board?.push('As each scene takes shape, bind its shot cameras and blocking with location_manage on a complete channel site (whole-location-sets.md) and render its Blender staging sheet (action animatic) before shot images.');
   return result;
 }
 
@@ -4480,7 +4482,7 @@ function packImageReferences(boardDir: string, files: string[], columns: number)
   }
   return packed;
 }
-type ShotFrame = { id: string; name: string; revision: number; manifest: string; manifestSha256: string; stateId: string; camera: { lensMm: number } & Record<string, unknown>; endCamera: ({ lensMm: number } & Record<string, unknown>) | null;
+type ShotFrame = { id: string; name: string; zoneId?: string; revision: number; manifest: string; manifestSha256: string; stateId: string; camera: { lensMm: number } & Record<string, unknown>; endCamera: ({ lensMm: number } & Record<string, unknown>) | null;
   blocked: boolean; fingerprint: string; guideImage?: { path: string; sha256: string }; start: { path: string; sha256: string }; end: { path: string; sha256: string }; prompt: string; endPrompt: string; warnings: string[];
   renderer: 'blender' | 'threejs'; masks: { start?: string; end?: string }; people: { id: string; color: string }[]; placement: string;
   screenLayout?: string; setLandmarks?: string; selected?: string[];
@@ -4492,7 +4494,7 @@ type PanelMatch = { views: Record<string, { status: 'aligned' | 'misaligned' | '
 const locationContract = () => loadFromHere(join(REFERENCES_DIR, 'location-assets.js')) as {
   requireStoryboardPreviz(win: Board, dir: string, sceneNo?: number): void;
   shotFrame(win: Board, index: number, dir: string, o: { manifest: string; guideFrame?: number; cast: string[]; size: unknown; angle: unknown; width: number; height: number }): ShotFrame;
-  panelMatch(win: Board, dir: string, locationId: string, views?: string[]): PanelMatch;
+  panelMatch(win: Board, dir: string, locationId: string, views?: string[], zoneId?: string): PanelMatch;
 };
 type GuideCheck = { score: number | null; recall: number; chance: number; metric: string; warnBelow: number; overlay?: string;
   aspect: { mismatch: boolean } };
@@ -4906,7 +4908,7 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
     throw new Error(`shot_image: ${args.id} is a ${route ?? 'unrouted'} cut; only still_camera and generated_video cuts take a start image`);
   const geography = contract().sceneGeography(win, shot.scene, {id: args.id, location: args.location});
   if (geography.findings.length) throw new Error(geography.findings[0].what);
-  const binding = shot.shot?.location as { id?: string; manifest?: string; staging?: unknown } | undefined;
+  const binding = shot.shot?.location as { id?: string; manifest?: string; zoneId?:string; route?:string[]; staging?: unknown } | undefined;
   const staged = binding?.staging ? binding : undefined;
   const location = args.location ?? shot.locationId ?? owner?.locationId ?? (typeof visual.locationId === 'string' ? visual.locationId :
     staged?.id ?? (continuous && typeof priorLocation === 'string' ? priorLocation : undefined));
@@ -5092,12 +5094,18 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
   if (Math.abs(width / height - (wide ? 16 / 9 : 9 / 16)) > 0.001)
     warnings.push({ level: 'warn', where: args.id, what: `image_aspect_mismatch: ${width}x${height} differs from the ${wide ? '16:9' : '9:16'} delivery frame; inspect the final crop, including hands and feet, before video generation` });
   const backgroundView = (visual.camera as { backgroundView?: string } | undefined)?.backgroundView ?? 'front';
-  const panels = entry?.panels as { front?: string; back?: string } | undefined;
-  const plate = (visual.camera as { backgroundPlate?: string } | undefined)?.backgroundPlate;
-  const selected = plate || (backgroundView === 'back' ? panels?.back : panels?.front);
+  const panels = entry?.panels as Record<string,string> | undefined;
+  if (staged && staged.id !== location)
+    throw new Error('Staged camera and requested location differ; rebind this shot before generating');
+  const setManifest = staged?.manifest ?? entry?.manifest;
+  const set = typeof setManifest === 'string' ? locationContract().shotFrame(win, shots.indexOf(shot), boardDir,
+    { manifest: setManifest, guideFrame: args.guideFrame, cast, size: plan.size, angle: plan.angle, width, height }) : null;
+  const zone = args.frame==='end' ? binding?.route?.at(-1) ?? binding?.zoneId : set?.zoneId ?? binding?.zoneId;
+  const plate = zone && zone!==binding?.zoneId ? undefined : (visual.camera as { backgroundPlate?: string } | undefined)?.backgroundPlate;
+  const selected = plate || panels?.[zone ? zone+'-'+backgroundView : backgroundView];
   if (entry && (args.frame === 'start' || independentEnd) && !entry.manifest && !selected && (backgroundView === 'back' || panels))
     throw new Error(`background_view_missing: ${location} needs its ${backgroundView} panel before generating the opening image; generate or register that direction instead of substituting imageUrl`);
-  const place = typeof selected === 'string' && selected ? selected : entry?.imageUrl;
+  const place = typeof selected === 'string' && selected ? selected : zone ? undefined : entry?.imageUrl;
   if (entry && !selected && args.frame === 'start')
     warnings.push({ level: 'warn', where: args.id, what: `background_view_missing: ${location} has no ${backgroundView} panel; ${place ? 'its legacy imageUrl supplies the look' : 'no background image is available'} — generate front and back panels on the location sheet` });
   const view = (visual.camera as { view?: ShotView } | undefined)?.view;
@@ -5105,17 +5113,9 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
     shotViewSchema.parse(view);
     if (nonEnglishOutsideQuotes(view.subject + ' ' + view.crop)) throw new Error('image_prompt_language: view.subject and view.crop must be English');
   } else if (args.frame === 'start') warnings.push({ level: 'warn', where: args.id, what: 'no content-led opening view: choose the attention subject, crop and viewpoint with shot_icons view before making a new production image; legacy framing is used' });
-  // A sheet with a built set (SB_DOC.locations[].manifest) is rendered from this shot's own camera — its size and
-  // angle, aimed at its blocked cast — and that render is the picture's composition; the sheet image only gives the look.
-  if (staged && staged.id !== location)
-    throw new Error('Staged camera and requested location differ; rebind this shot before generating');
-  // Multiple shots can pin different revisions of one place. Verify the exact set that rendered the guide.
-  const setManifest = staged?.manifest ?? entry?.manifest;
-  const set = typeof setManifest === 'string' ? locationContract().shotFrame(win, shots.indexOf(shot), boardDir,
-    { manifest: setManifest, guideFrame: args.guideFrame, cast, size: plan.size, angle: plan.angle, width, height }) : null;
   if (set) warnings.push(...set.warnings.map((what) => ({ level: 'warn' as const, where: args.id, what })));
   else if (location && args.frame === 'start') {
-    // A place two or more pictures share gets a set first (location-assets.md): without one each picture recomposes the room.
+    // A legacy board can still have a painted background with no physical set.
     const uses = shots.filter(other => other === shot || (other.visual as { locationId?: unknown } | undefined)?.locationId === location).length;
     warnings.push(uses > 1
       ? { level: 'warn', code: 'location_set_recommended', where: args.id, what: `location_set_recommended: ${uses} shots use ${location} and its sheet names no built set, so each picture recomposes the room from its ${backgroundView} view and the prompt, and the camera and people's places drift between shots — build the set (location_manage build), write its manifest on the sheet, and each shot gets a composition guide from its own camera` }
@@ -5127,7 +5127,7 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
       what: `location_panel_missing: the ${location} set has no ${backgroundView} panel, so its look comes from the style and prompt alone — make the panel from the set's guide (location_manage match) and save it as panels.${backgroundView}` });
     else if (!plate) {
       try {
-        const matched = locationContract().panelMatch(win, boardDir, location, [backgroundView]).views[backgroundView];
+        const matched = locationContract().panelMatch(win, boardDir, location, [backgroundView], zone).views[backgroundView];
         if (matched?.status === 'misaligned') warnings.push({ level: 'warn', code: 'location_panel_misaligned', where: args.id,
           what: `location_panel_misaligned: the ${location} ${backgroundView} panel keeps ${matched.score} of the set's layout seen from the sheet camera (overlay ${matched.overlay}), so it may pull the picture away from the guide — repaint it from ${matched.guide} (location_manage match)` });
       } catch (error) {
@@ -5136,7 +5136,8 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
     }
   }
   const invariantList = Array.isArray(entry?.invariants) ? entry.invariants : [entry?.invariants];
-  const layout = latin(entry?.layout), invariants = invariantList.map(latin).filter(Boolean).join(' ');
+  const layout = zone ? 'Camera in '+zone : latin(entry?.layout);
+  const invariants = zone ? '' : invariantList.map(latin).filter(Boolean).join(' ');
   const authoredGeography = [entry?.layout, ...invariantList, ...['axis','continuity'].map(key => imageDirections(win, shot)?.[key]?.value)];
   if (authoredGeography.some(value => typeof value === 'string' && value.trim() && !latin(value))) {
     warnings.push({level:'warn', where:args.id, what:'spatial_translation_required: copy the staging and landmarks from the board into the English image prompt; localized geography is not sent verbatim'});
@@ -5147,7 +5148,8 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
     warnings.push({ level: 'warn', where: args.id, what: 'scene_staging_missing: before composing a multi-shot scene, record where actors sit or stand, their facing, fixed landmarks and the camera side in story_scene.directionDefaults.axis or continuity' });
   }
   let anchor: ImageRef | undefined;
-  if (continuous && otherShot && priorLocation === location && !set?.blocked) {
+  const priorZone = (otherShot?.shot?.location as {zoneId?:string} | undefined)?.zoneId;
+  if (continuous && otherShot && priorLocation === location && (!zone || zone===priorZone) && !set?.blocked) {
     if (opener?.image && existsSync(resolve(boardDir, opener.image))) {
       anchor = { id: `${args.id}-scene-geography`, path: opener.image, role: 'continuity', use: 'image',
         purpose: `the opening view of this scene (${otherShot.id}). Read it for world layout, seats or standing marks, actor separation and fixed landmarks. Use the current shot’s crop, camera side, visible cast, action phase and prop state` };
@@ -5158,7 +5160,8 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
   const openingLabel = staged && frames.start ? 'Image 2' : 'Image 1';
   const lens = set ? `${set.camera.lensMm} mm lens` : '', dutch = plan.angle === 'dutch', guide = set?.renderer === 'threejs';
   const composition: ImageRef[] = set && (args.frame === 'start' || set.endCamera) ? [{ id: `${args.id}-set`, path: (set.guideImage ?? set[args.frame]).path, role: 'composition', use: 'image',
-    purpose: args.frame === 'end' ? `${guide ? 'a composition guide of ' : ''}the ${set.name} set from the closing camera (${set.endCamera!.lensMm} mm lens), where every object${set.blocked ? ' and figure' : ''} stands when it ends`
+    purpose: zone ? 'Composition only. Match the camera, scale, depth, occlusion and subject placements. Ignore proxy surfaces, colours and studio light.'
+      : args.frame === 'end' ? `${guide ? 'a composition guide of ' : ''}the ${set.name} set from the closing camera (${set.endCamera!.lensMm} mm lens), where every object${set.blocked ? ' and figure' : ''} stands when it ends`
       : guide ? `a composition guide of the ${set.name} set seen from this shot's camera (${lens}): flat grey blocks stand for the architecture and furniture${set.blocked ? ' and each coloured figure for one person' : ''}; it fixes the viewpoint, framing${dutch ? '' : ', horizon'} and where every object${set.blocked ? ' and person' : ''} stands, and none of its colours or surfaces`
       : `the ${set.name} set seen from this shot's camera (${lens}): its viewpoint, framing${dutch ? '' : ' and horizon'}, the architecture and where every object${set.blocked ? ' and coloured figure' : ''} stands; its plain unpainted surfaces are placeholders` }] : [];
   const propPictures = propRefs(win, visibleProps, args.id, args.guideFrame && !first ? 'guide' : args.frame, warnings);
@@ -5323,9 +5326,9 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
     : view ? `The location and character sheets supply appearance and identity only. Recompose them to the authored ${args.frame === 'end' ? 'closing' : 'opening'} crop and viewpoint; the sheet pose and camera do not constrain this shot.` : '') : args.frame === 'end'
     ? composition.length ? `Use ${at(composition[0])}'s closing camera, lens, framing and final object and figure positions. ${openingLabel} supplies the look and every identity. Its opening camera leaves this closing view free.`
       : `Image 1 supplies the opening appearance and identities. Follow the closing camera direction below while preserving the set's world layout.`
-    : `Keep Image 1's camera position, ${lens}${dutch ? '' : ', horizon'} and world layout, and keep every object${set.blocked ? ' and figure' : ''} at its world position in Image 1.${set.blocked ? ' Its coloured figures mark position, facing and height only; their head size and build are placeholders.' : ''} ${guide
+    : `Keep Image 1's camera position, ${lens}${dutch ? '' : ', horizon'} and world layout, and keep every object${set.blocked ? ' and figure' : ''} at its world position in Image 1.${set.blocked ? ' Its coloured figures mark position, facing and height only; their head size and build are placeholders.' : ''} ${zone ? 'Use the Blender guide only for framing, proportions, depth and occlusion. Source appearance from the location references and shot direction. Ignore all proxy colours, materials and lighting.' : guide
       ? `Image 1 is already framed to the authored crop: keep its framing, headroom and each person's place on screen.${set.placement ? ` ${set.placement}` : ''} `
-      : 'The authored composition below controls the final crop, headroom and subject screen placement. '}${guide
+      : 'The authored composition below controls the final crop, headroom and subject screen placement. '}${zone ? '' : guide
       ? `Image 1 is a layout guide, not a look: paint its grey blocks as the real place and each figure as the person it marks, and continue the place into the dark area past the set's edge.`
       : `Paint its plain unpainted surfaces as the real place, and continue the place into any flat dark area past the set's edge.`}`
       + (dutch && set.camera.rollDeg ? ' Preserve the camera roll shown in Image 1.' : dutch ? ' Image 1 is level; tilt the whole picture to the dutch angle described below.' : '')

@@ -59,10 +59,16 @@ def apply_state(state_id):
     for base in m['objects']:
         spec = {**base, **state.get('objects', {}).get(base['id'], {})}
         ob = bpy.data.objects[base['id']]
+        if m.get('site'):
+            from whole_set import pose
+            pose(ob, base, state)
+            continue
         ob.location = spec['position']
         ob.rotation_euler = [math.radians(x) for x in
                              spec.get('rotation', [0, 0, 0])]
         ob.hide_render = not spec.get('visible', True)
+    if m.get('site'):
+        return
     for name, energy in [('key', 1100), ('fill', 550)]:
         bpy.data.lights[name].energy = energy * state['light']
     background = bpy.context.scene.world.node_tree.nodes['Background']
@@ -245,6 +251,12 @@ def render_previz(actors, stage):
         if frame in marks:
             stage.observe(actors, frame, [i for i, at in waypoints.items() if at == frame])
 
+    previous = None
+    if m.get('site'):
+        from whole_set import clear_segment, check_props
+        scene.frame_set(1)
+        solids = [ob for ob in scene.objects if ob.get('role') in ('wall', 'door', 'roof', 'floor')]
+        check_props(solids, staging)
     # Sample the target point each frame so gaze and camera aiming share the path.
     for frame in range(1, scene.frame_end + 1):
         scene.frame_set(frame)
@@ -256,6 +268,13 @@ def render_previz(actors, stage):
             c.update(camera_sample(camera_keys, t, staging.get('cameraInterpolation')))
             if (Vector(c['position'])-Vector(c['target'])).length < 1e-5:
                 raise ValueError('Camera passes through its aim point at frame ' + str(frame))
+        if m.get('site'):
+            eye = Vector(c['position'])
+            if previous is not None:
+                clear_segment(solids, previous, eye, 'camera crosses architecture')
+            sight = Vector(c['target']) - eye
+            clear_segment(solids, eye, eye+sight.normalized()*min(.06,sight.length*.5), 'blocked camera')
+            previous = eye
         cam = camera(c)
         for data_path in ['location', 'rotation_euler']:
             cam.keyframe_insert(data_path=data_path, frame=frame)
@@ -413,6 +432,9 @@ def spatial_report(actors, phase, spec, state_id):
 
 if job['action'] == 'sheet_asset':
     package(job, material)
+elif job['action'] == 'site':
+    from whole_set import build
+    build(job, camera)
 elif job['action'] == 'build':
     bpy.ops.wm.read_factory_settings(use_empty=True)
     for spec in m['objects']:
@@ -458,7 +480,7 @@ elif job['action'] == 'build':
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, 'source.blend'))
     bpy.ops.export_scene.gltf(filepath=os.path.join(out, 'preview.glb'), export_format='GLB', export_extras=True, export_cameras=False, export_lights=False)
 else:
-    bpy.ops.wm.open_mainfile(filepath=job['blend'])
+    bpy.ops.wm.open_mainfile(filepath=job['blend'], load_ui=False, use_scripts=False)
     scene = bpy.context.scene
     for marker in list(scene.timeline_markers):
         if marker.camera:

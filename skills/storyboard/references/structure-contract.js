@@ -447,7 +447,7 @@
         (v2Composed ? (shotVideo().moments.reviewTiming(card, scene, win.STORY?.language).seconds ?? undefined) : undefined));
       const seconds = durations.length && durations.every(Number.isFinite) ? durations.reduce((a, b) => a + b, 0) : null;
       return { no, exitTransition:scene?.exitTransition, firstShot:source.indexOf(shots[0]), lastShot:source.indexOf(shots.at(-1)), ...(scene?.referenceSplitFrom ? {referenceSplitFrom:scene.referenceSplitFrom} : {}), place: scene?.place, time: scene?.time, timeCue: scene?.timeCue, event: scene?.event, turn: scene?.turn,
-        locationId: geography.locationId ?? null, locationConflict,
+        locationId: geography.locationId ?? null, zone:shots[0]?.shot?.location?.zoneId, endZone:shots.at(-1)?.shot?.location?.route?.at(-1)??shots.at(-1)?.shot?.location?.zoneId, locationConflict,
         firstAction: [firstAction, scene?.summary, scene?.event].find(text) ?? null,
         lastAction: [lastAction, scene?.out, scene?.summary, scene?.event].find(text) ?? null, seconds,
         shotIds: shots.map(shot => shot.id ?? null), speakers: [...speakers], speakersKnown: identified };
@@ -461,7 +461,7 @@
       const speakers = [...new Set([...left.speakers, ...right.speakers])];
       const referenceSplit = right.referenceSplitFrom && right.referenceSplitFrom === (left.referenceSplitFrom ?? left.no);
       const samePlace = left.locationConflict || right.locationConflict ? null :
-        left.locationId && right.locationId ? left.locationId === right.locationId : same(left.place, right.place);
+        left.locationId && right.locationId ? left.locationId === right.locationId && left.endZone===right.zone : same(left.place, right.place);
       const sameTime = same(left.time, right.time);
       const timeContinues = continuesTime(normalize(right.time));
       const leftTiming = timings.get(left.no), rightTiming = timings.get(right.no);
@@ -1820,7 +1820,7 @@
       bad(sceneLabel, 'the slugline lists multiple places');
     if (scene.locationId && sheet && scene.locationId !== sheet.id)
       bad(sceneLabel, 'the slugline identifies ' + sheet.id + ' but the scene selects ' + scene.locationId);
-    let locationId = anchor, setId;
+    let locationId = anchor, setId, lastZone;
     for (const card of Array.isArray(win.SCENES) ? win.SCENES : []) {
       if (!card || card.scene !== no) continue;
       const where = card.id || sceneLabel;
@@ -1836,6 +1836,10 @@
         }
       }
       const binding = card.shot?.location;
+      if(binding?.zoneId){
+        if(lastZone && lastZone!==binding.zoneId)bad(where,'use a connected route or a new scene to leave '+lastZone);
+        lastZone=binding.route?.at(-1)||binding.zoneId;
+      }
       const sheetForSet = binding?.manifest && sheets.find(entry => entry.manifest === binding.manifest);
       const ids = [card.locationId, card.visual?.locationId, sheetForSet?.id || (versioned || scene.locationId ? binding?.id : undefined), proposed && proposed.id === card.id && proposed.location].filter(text);
       if (versioned && (PLACED(card) || card.shot?.render?.mode === 'generated_video' || card.shot?.render?.mode === 'still_camera') && !declared && !ids.some(id => id === anchor || normalize(id) === place))

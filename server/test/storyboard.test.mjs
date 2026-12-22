@@ -934,7 +934,7 @@ describe('story first, then characters and lines', () => {
     writeStorySequences({ path: dir, primaryHookType: 'in_medias_res', sequences });
     assert.equal(readBoard(dir).win.STORY.language, undefined);   // a board nobody named a language for reads as before
     writeStorySequences({ path: dir, language: 'ja', sequences });
-    assert.deepEqual(readBoard(dir).win.STORY, { version: 'story-v2', authoring: 'story-first', sceneCameraVersion: 2, shotBoundaryVersion: 1, scenePlaceVersion: 1, pictureCoverageVersion: 1, scenarioContinuityVersion: 1, actionDecisionVersion: 1, actionPolicyVersion: 1, language: 'ja', audienceSoundVersion: 1, hookContractVersion: 1, primaryHookType: 'in_medias_res' });
+    assert.deepEqual(readBoard(dir).win.STORY, { version: 'story-v2', authoring: 'story-first', sceneCameraVersion: 2, shotBoundaryVersion: 1, scenePlaceVersion: 1, wholeSetVersion: 1, pictureCoverageVersion: 1, scenarioContinuityVersion: 1, actionDecisionVersion: 1, actionPolicyVersion: 1, language: 'ja', audienceSoundVersion: 1, hookContractVersion: 1, primaryHookType: 'in_medias_res' });
     const other = writeStorySequences({ path: dir, language: 'en', sequences });
     assert.equal(readBoard(dir).win.STORY.language, 'ja');
     assert.ok(other.findings.some((f) => f.level === 'warn' && /^story_language/.test(f.what)));
@@ -1001,7 +1001,9 @@ describe('story first, then characters and lines', () => {
     assert.equal(readStoryboard(storyboardReadSchema.parse({ path: dir })).title, 'EP-L01 · Winter song');
   });
 
-  it('camera states need a version 2 board, which an older board reaches once and keeps', () => {
+  it('camera states need a version 2 board, which an older board reaches once and keeps', t => {
+    // The synthetic guide adoption exercises camera migration, without a Blender scene.
+    t.mock.method(createRequire(import.meta.url)('../../skills/storyboard/references/location-assets.js'), 'requireSites', () => {});
     const dir = tmp();
     writeStorySequences({ path: dir, primaryHookType: 'in_medias_res', sequences: [{ id: 'q1', title: 'Open', purpose: 'Meet' }] });
     const pictureBeats = ['arrive', 'notice', 'decide'].map(key => ({ key, summary: key, opening: 'A ' + key + ' frame.' }));
@@ -2160,7 +2162,11 @@ describe('icon attributes come after every shot\'s characters', () => {
 
 describe('images and the video prompt follow the icon attributes', () => {
   // These image-adapter tests isolate composition and adoption. location.test renders the real prerequisite.
-  beforeEach(t => t.mock.method(createRequire(import.meta.url)('../../skills/storyboard/references/location-assets.js'), 'requireStoryboardPreviz', () => {}));
+  beforeEach(t => {
+    const locations=createRequire(import.meta.url)('../../skills/storyboard/references/location-assets.js');
+    t.mock.method(locations,'requireStoryboardPreviz',()=>{});
+    t.mock.method(locations,'requireSites',()=>{}); // These images isolate icon routing from the shared physical site.
+  });
   // A project whose episode board has an MSR shot and a first_last shot with mina, her sheet panels and a room.
   const reviewCamera = dir => reviewedFixture(join(dir, '..'));
   const pictureBoard = () => {

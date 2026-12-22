@@ -480,6 +480,22 @@ function exportChannel(channelDirectory, { check = false, onlyBoard, onlyCharact
     try { return [{ board: { topic: '', title: '채널 공용', shared: true }, folder, entries: [{ ...JSON.parse(fs.readFileSync(source, 'utf8')), id }] }]; }
     catch (error) { const message = 'assets/locations/' + id + '/background.json: ' + error.message; warnings.push(message); structuralWarnings.push(message); return []; }
   });
+  // Show a full site once even if the episode catalogue already references it.
+  const sites = require('../../storyboard/references/whole-set.js').catalogue(sharedRoot,(p,e)=>warnings.push(path.relative(dir,p)+': '+e.message));
+  const latestSites = new Map();
+  for (const site of sites) if (!latestSites.has(site.id)) latestSites.set(site.id,site);
+  for (const site of latestSites.values()) {
+    let group = shared.find(g=>g.entries[0].id===site.id);
+    if (!group) {
+      group = {board:{topic:'',title:'Channel',shared:true},folder:path.dirname(site.manifest),entries:[{}]};
+      shared.push(group);
+    }
+    const entry = group.entries[0], root = group.folder;
+    const m = JSON.parse(fs.readFileSync(site.manifest,'utf8'));
+    Object.assign(entry, {id:site.id,siteKey:site.key,name:site.name,description:m.description,
+      layout:site.zones.map(z=>z.name).join(' · '), manifest:path.relative(root,site.manifest),
+      imageUrl:path.relative(root,path.resolve(path.dirname(site.manifest),m.survey.plan.path))});
+  }
   const sheetCounts = {};
   for (const [kind, ko, en, anchor] of [
     ['props', '소품 시트', 'Prop sheets', 'props'],
@@ -492,6 +508,11 @@ function exportChannel(channelDirectory, { check = false, onlyBoard, onlyCharact
       const entries = Array.isArray(listed) ? listed : [];
       for (const entry of entries) {
         if (!entry || typeof entry !== 'object') continue;
+        const site = kind==='locations' && latestSites.get(entry.id);
+        const usesSite = (e,base) => site && e?.id===site.id && e.siteKey===site.key &&
+          sites.some(s=>s.id===site.id && localRef(base,e.manifest)===s.manifest);
+        if (!board.shared && usesSite(entry,folder)) continue;
+        const usage = site && board.shared ? groups.filter(g=>Array.isArray(g.entries) && g.entries.some(e=>usesSite(e,g.folder))) : [];
         count++;
         const name = entry.name || entry.id || '—';
         const reference = (kind === 'locations' && entry.panels?.front) || entry.imageUrl || (Array.isArray(entry.references) ? entry.references.find(ref => ref && !ref.condition)?.path : '');
@@ -506,7 +527,14 @@ function exportChannel(channelDirectory, { check = false, onlyBoard, onlyCharact
           const detailFile = path.join(dir, 'assets', 'locations', 'details', locations.detailFilename(board.topic, entry.id));
           const win = boardWindows.get(board.topic);
           const shotIds = new Set((win?.SCENES || []).filter(s => s.shot?.location?.id === entry.id || s.visual?.locationId === entry.id).map(s => s.id));
-          const views = locations.preview(win || {}, folder).filter(v => shotIds.has(v.shotId)).map(v => {
+          const shots = board.shared && site ? usage.flatMap(g=>{
+            const w=boardWindows.get(g.board.topic);
+            const keys=new Set((w?.SCENES||[]).filter(s=>s.shot?.location?.id===entry.id).map(s=>s.id));
+            return locations.preview(w||{},g.folder).filter(v=>keys.has(v.shotId))
+              .map(v=>({...v,title:g.board.title+' · '+v.title,base:g.folder}));
+          }) : locations.preview(win || {}, folder).filter(v => shotIds.has(v.shotId));
+          const views = shots.map(({base,...v}) => {
+            const folder=base || path.dirname(source);
             if (v.error) return v;
             return {...v, glb: rel(detailFile, path.resolve(folder, v.glb)),
               frames: Object.fromEntries(Object.entries(v.frames).map(([k,f]) => [k,{...f,path:rel(detailFile,path.resolve(folder,f.path))}])),
@@ -521,13 +549,14 @@ function exportChannel(channelDirectory, { check = false, onlyBoard, onlyCharact
               frames: Object.fromEntries(Object.entries(set.frames).map(([k, f]) => [k, {...f, path: rel(detailFile, f.path)}]))});
           }
           for (const name of ['location-review-runtime.js','location-review.css']) put(path.join(dir,'assets','review',name), fs.readFileSync(path.join(LOCATION_ASSETS,name)));
-          const directional = ['front', 'back'].map(view => {
+          const directional = (site && board.shared ? Object.keys(entry.panels||{}) : ['front','back']).map(view => {
             const panel = localRef(folder, entry.panels?.[view]);
-            return panel && regular(dir, panel) ? `<figure>${zoomImage(detailFile, panel, name)}<figcaption>${view === 'front' ? t('전면 카메라', 'Front camera') : t('후면 카메라', 'Back camera')}</figcaption></figure>` : '';
+            return panel && regular(dir, panel) ? `<figure>${zoomImage(detailFile, panel, name)}<figcaption>${site && board.shared ? esc(view) : view === 'front' ? t('전면 카메라', 'Front camera') : t('후면 카메라', 'Back camera')}</figcaption></figure>` : '';
           }).join('');
+          const usageLinks = usage.map(g=>'<a href="'+rel(detailFile,path.join(g.folder,'storyboard.html'))+'#location-sheets">'+esc(g.board.title)+'</a>').join(' · ');
           const media = directional || (target && regular(dir,target) ? zoomImage(detailFile,target,name) : empty('참조 이미지 대기','Reference image pending'));
           const viewer = views.length ? '<div id="location-viewer-host"></div>' : empty('연결된 3D 세트가 없습니다. location_manage build 로 세트를 만들고 시트의 manifest 에 적거나 샷에 연결하세요.','No bound 3D set. Build a location with location_manage, then write its manifest on the sheet or bind a shot.');
-          render(detailFile, name, 'locations', heading(esc(name),esc(entry.description || '')) + media + viewer + '<dl>'+details+'</dl>'+
+          render(detailFile, name, 'locations', heading(esc(name),esc(entry.description || '')) + media + (usageLinks?'<p>'+usageLinks+'</p>':'') + viewer + '<dl>'+details+'</dl>'+
             `<p><a href="${rel(detailFile,file)}">${t('배경 시트 목록','Background sheets')}</a></p>`+
             `<link rel="stylesheet" href="${rel(detailFile,path.join(dir,'assets/review/location-review.css'))}">`+
             // file:// pages cannot fetch a GLB; the page carries each set's bytes keyed by the path its entry names.

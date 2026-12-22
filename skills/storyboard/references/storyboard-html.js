@@ -79,7 +79,7 @@ function storyboardHtml(directory, check = false) {
   // file:// pages cannot fetch a GLB, so the data file carries each set's bytes, keyed by the path an entry names.
   const glbs = {};
   for (const v of locationData) if (v.glb && !glbs[v.glb]) glbs[v.glb] = fs.readFileSync(path.resolve(dir, v.glb)).toString('base64');
-  const locationLinks=Object.fromEntries((win?.SB_DOC?.locations||[]).map(e=>[e.id,'../../../assets/locations/details/'+require('./location-assets.js').detailFilename(path.basename(path.dirname(dir)),e.id)]));
+  const locationLinks=Object.fromEntries((win?.SB_DOC?.locations||[]).map(e=>[e.id,'../../../assets/locations/details/'+require('./location-assets.js').detailFilename(e.siteKey?'':path.basename(path.dirname(dir)),e.id)]));
   const portraits = {};
   const typeLabels = Object.fromEntries(require('../../_shared/video-types.json').types.map(type => [type.id, type.label]));
   const hookLabels = Object.fromEntries(require('./opening-hook-types.json').map(({id, en, ko}) => [id, {en, ko}]));

@@ -303,6 +303,8 @@ approval the user did not give.
 
 ## Location composition from a set (user directive, 2026-12-03)
 
+2026-12-22 update. Design each physical place as a [complete filming set](../../skills/storyboard/references/whole-location-sets.md) from the first shot. Keep one editable Blender master across the property. A restaurant includes its surroundings, street access, parking, entrance, dining and service areas, kitchen and toilets. Resolve the site once across episodes and move the camera within it. Use Blender for composition only. Give the authoring model freedom to design the architecture, working fixtures and sight lines. Leave colour, materials and lighting to the shot and photographic references. Inspect the full site, including future angles, and repair weak areas before shooting.
+
 Shot images kept moving the camera and the people: no channel had built a set (0 of 319 boards),
 so each picture recomposed the room from one sheet panel and the prompt, and the front and back
 panels were drawn as two different rooms. Build shared sets in Blender before the storyboard animatic. Bind camera and blocking per shot. The staged endpoints guide image composition and the sheets supply appearance. The standalone three.js guide remains available for location planning. `location_manage match`

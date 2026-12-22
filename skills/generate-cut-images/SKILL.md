@@ -131,8 +131,8 @@ seen in the frame with `props`; later calls keep them. Read the location's front
 layout and the shot's `visual.camera.backgroundView` before calling. Set the opening
 camera direction with `shot_icons.backgroundView` during icon authoring (or correct it
 there before generation): `front` for the establishing direction, `back` for the opposite
-side. `shot_image` selects `SB_DOC.locations[].panels.front` or `.back`, defaulting to front;
-character facing, shot height and camera motion do not choose a background direction.
+side. `shot_image` selects the bound zone's `<zone>-front` or `<zone>-back`
+panel. Legacy sheets use `panels.front` and `panels.back`. The default direction is front. Character facing, shot height and camera motion do not choose a background direction.
 Without a built set, a missing back panel or a missing selected panel on a directional
 sheet stops with `background_view_missing`; complete that view within existing authorization.
 Only legacy front-only sheets may reuse `imageUrl` with a warning. Built sets use the
@@ -177,9 +177,8 @@ an out-of-spec frame with `shot_image {editExisting:true, fixProportion:true}` (
 `character_proportion action:"plan_correction"` for outfit previews and external images)
 so facial identity, outfit and shot composition stay intact while only head/body scale is
 adjusted, then re-review the new version with `previousImageSha256`. The saved spatial frame, matching location view or built set supplies the composition reference.
-A place two or more picture shots share gets a set first
-([location assets](../storyboard/references/location-assets.md#sets-for-shared-places-and-their-sheet-panels));
-on a set the shot's composition guide is Image 1 and the real place picture Image 2. After the
+Use a [reviewed whole site](../storyboard/references/whole-location-sets.md) even for a single picture shot.
+Check the pinned zone and its own panels. On a set the shot's composition guide is Image 1 and the real place picture Image 2. After the
 picture is recorded, open its overlay (`visual.locationFrame.check.overlay`): each guide
 figure is outlined in its colour over the picture, so check each person against their outline there; the score
 reads the room's layout only. `composition_off_guide` means the camera or the room moved; remake the picture within
