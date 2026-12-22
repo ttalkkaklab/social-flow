@@ -1875,22 +1875,29 @@
 #ep-settings {display:grid;grid-template-columns:158px minmax(0,1fr);gap:24px;align-items:start;
   overflow:visible;padding:24px;margin-top:20px;word-break:keep-all;overflow-wrap:anywhere}
 #ep-settings > nav {position:sticky;top:20px;display:grid;gap:4px;max-height:calc(100vh - 40px);overflow:auto;scrollbar-width:thin}
-#ep-settings > nav strong {padding:5px 12px 9px;color:var(--muted);font-size:12px}
-#ep-settings > nav a {padding:8px 12px;color:var(--muted);font-size:13px;line-height:1.5;text-decoration:none;border-radius:9px}
+#ep-settings > nav > div {display:grid;gap:2px}
+#ep-settings > nav > div + div {margin-top:7px;padding-top:10px;border-top:1px solid var(--hair)}
+#ep-settings > nav strong {padding:3px 10px;color:var(--text);font-size:13px}
+#ep-settings > nav > div > a {padding:5px 10px 5px 22px}
+.knowledge-body > section + section,.knowledge-body .view-setup-body > section {margin-top:16px}
+.knowledge-body h2 {padding:10px 14px;background:#f2f3f5;border-radius:9px}
+#ep-settings > nav a {color:var(--muted);font-size:13px;line-height:1.5;text-decoration:none;border-radius:9px}
 #ep-settings > nav a:hover {background:var(--sunk)}
-#ep-settings > nav a[aria-current] {color:var(--accent-ink);background:#edf3fd;font-weight:700}
+#ep-settings > nav a[aria-current] {color:var(--text);background:#eaedf1;font-weight:700}
 .knowledge-body [id^="knowledge-"] {scroll-margin-top:24px}
 .knowledge-body h2,.knowledge-body h3,.knowledge-body p,.knowledge-body dl,.knowledge-body dd {margin:0}
 .knowledge-body h2 {font-size:18px;letter-spacing:-.02em}
 .knowledge-body :is(p,dd) {font-size:14px;line-height:1.7;color:var(--muted)}
-.direction-guide > p {margin:8px 0 20px}
+.direction-guide > p {margin:14px 0 18px}
 .direction-guide > section {padding:18px 0;border-top:1px solid var(--hair)}
-.direction-guide h3 {font-size:16px;margin-bottom:12px;color:var(--accent-ink)}
+.direction-guide h3 {font-size:16px;margin-bottom:12px;color:var(--text)}
 .direction-guide dl,#ep-settings .ep-prose {display:grid;grid-template-columns:7rem minmax(0,1fr);gap:12px 16px}
 .direction-guide dt,#ep-settings .ep-prose h3 {font-size:14px;line-height:1.7;font-weight:650}
 #ep-settings .ep-prose h2 {grid-column:1/-1}
 #ep-settings .view-setup-body {padding:0}
-#ep-settings :is(.style-card,.size-key,.ep-prose) {margin:0;padding:22px 0;background:none;border-radius:0;border-top:1px solid var(--hair)}
+#ep-settings :is(.style-card,.size-key) {margin:0;padding:20px 0;background:none;border-radius:0}
+#ep-settings .size-key + .size-key,#ep-settings .style-card + .size-key {border-top:1px solid var(--hair)}
+#ep-settings .ep-prose {padding-bottom:12px}
 #ep-settings .size-key > .kt {font-size:15px;color:var(--text);letter-spacing:0}
 #ep-settings .style-all {display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));border:0}
 #ep-settings .style-all .kt {grid-column:1/-1}
@@ -1899,9 +1906,11 @@
 @media(max-width:1000px) {
   #ep-settings {display:block;padding:0 16px 12px}
   #ep-settings > nav {top:0;z-index:4;display:flex;margin:0 -16px 16px;padding:10px 14px;background:var(--card);border-radius:18px 18px 0 0;border-bottom:1px solid var(--hair)}
-  #ep-settings > nav strong {display:none}
-  #ep-settings > nav a {flex:none;padding:8px 10px}
-  .knowledge-body [id^="knowledge-"] {scroll-margin-top:72px}
+  #ep-settings > nav > div {display:flex;flex-wrap:wrap;flex:none;width:max-content;gap:0 4px}
+  #ep-settings > nav > div + div {margin:0 0 0 12px;padding:0;border:0}
+  #ep-settings > nav strong {flex-basis:100%;font-size:11px;padding:0 8px;color:var(--muted)}
+  #ep-settings > nav > div > a {padding:6px 8px}
+  .knowledge-body [id^="knowledge-"] {scroll-margin-top:86px}
 }
 @media(max-width:660px) {
   .direction-guide dl,#ep-settings .ep-prose {grid-template-columns:1fr;gap:4px}
@@ -4620,28 +4629,28 @@ window.STORYBOARD_READY = (async function () {
   function sizeKey() {
     var order = window.SCENE_DIRECTION.scales;
     var routes = ["generated_video", "stock_video", "still_camera", "character_html", "object_html", "data_graph", "motion_html", "editorial_html", "recording", "asset"];
-    return '<div class="size-key"><span class="kt">' + esc(T.sizeKey) + "</span>" +
+    return '<div class="size-key" data-topic="size"><span class="kt">' + esc(T.sizeKey) + "</span>" +
       order.map(function (k) {
         return '<span class="k" data-tip="' + esc(sizeTitle(k)) + '">' + sizeIcon(k) + '<span>' + esc(sizeName(k)) + "</span></span>";
       }).join("") + "</div>" +
-      '<div class="size-key"><span class="kt">' + esc(T.angleKey) + "</span>" +
+      '<div class="size-key" data-topic="angle"><span class="kt">' + esc(T.angleKey) + "</span>" +
       ["eye", "high", "low", "overhead", "dutch", "ground"].map(function (k) {
         return '<span class="k" data-tip="' + esc(angleTitle(k)) + '">' + angleIcon(k) + '<span>' + esc(T.angle[k] || k) + "</span></span>";
       }).join("") + "</div>" +
-      '<div class="size-key cam-keys"><span class="kt">' + esc(T.camMoveKey) + "</span>" +
+      '<div class="size-key cam-keys" data-topic="movement"><span class="kt">' + esc(T.camMoveKey) + "</span>" +
       CAM_GROUPS.map(function (g) {
         return '<div class="cam-group"><span class="kt">' + esc(T.camGroup[g[0]]) + "</span>" + g[1].map(camKeyTile).join("") + "</div>";
       }).join("") + "</div>" +
-      '<div class="size-key"><span class="kt">' + esc(T.camFocusKey) + "</span>" + camKeyTile("camera.rack-focus") + "</div>" +
-      '<div class="size-key"><span class="kt">' + esc(T.depthKey) + "</span>" +
+      '<div class="size-key" data-topic="focus"><span class="kt">' + esc(T.camFocusKey) + "</span>" + camKeyTile("camera.rack-focus") + "</div>" +
+      '<div class="size-key" data-topic="depth"><span class="kt">' + esc(T.depthKey) + "</span>" +
       ["shallow", "deep", "none"].map(function (k) {
         return '<span class="k" tabindex="0" data-tip="' + esc(depthTitle(k)) + '">' + depthIcon(k) + '<span>' + esc(T.depth[k]) + "</span></span>";
       }).join("") + "</div>" +
-      '<div class="size-key joins"><span class="kt">' + esc(T.transitionKey) + "</span>" +
+      '<div class="size-key joins" data-topic="transition"><span class="kt">' + esc(T.transitionKey) + "</span>" +
       JOIN_KINDS.map(function (k) {
         return '<span class="k" tabindex="0" data-tip="' + esc(joinTitle(k)) + '">' + joinIcon(k === "push" || k === "whip" ? k + ":l2r" : k) + '<span>' + esc(T.transitionNames[k]) + "</span></span>";
       }).join("") + "</div>" +
-      '<div class="size-key routes"><span class="kt">' + esc(T.renderKey) + "</span>" +
+      '<div class="size-key routes" data-topic="render"><span class="kt">' + esc(T.renderKey) + "</span>" +
       routes.map(function (k) {
         return '<span class="k" data-tip="' + esc(renderTitle(k)) + '">' + renderIcon(k) + '<span>' + esc(T.render[k] || k) + "</span></span>";
       }).join("") + "</div>";

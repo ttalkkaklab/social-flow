@@ -681,24 +681,33 @@ function mountKnowledge(settings, word) {
   const nav = element(settings,'nav');
   const label = word('지식사전 목차','Knowledge index');
   nav.setAttribute('aria-label',label);
-  element(nav,'strong',word('바로 찾기','Quick links'));
   const body = element(settings,'div');
   body.className = 'knowledge-body';
   const entries = [];
-  function index(node,id,name) {
+  function category(title,section = element(body,'section')) {
+    const links = element(nav,'div');
+    links.setAttribute('role','group');
+    links.setAttribute('aria-label',title);
+    element(links,'strong',title);
+    const heading = document.createElement('h2');
+    heading.textContent = title;
+    section.prepend(heading);
+    return {links,section};
+  }
+  function index(group,node,id,name) {
     node.id = 'knowledge-' + id;
-    const link = element(nav,'a',name);
+    const link = element(group.links,'a',name);
     link.href = '#' + node.id;
     entries.push({node,link});
   }
-  const guide = element(body,'section');
+  const direction = category(word('장면별 연출','Directing a scene'));
+  const guide = direction.section;
   guide.className = 'direction-guide';
-  element(guide,'h2',word('장면별 연출','Directing a scene'));
   element(guide,'p',word('같은 장소에서 카메라가 끊김 없이 이어지고 연기가 14초 이내라면 한 샷으로 찍습니다. 첫 구도와 이후 동작의 참조 이미지를 순서대로 놓고 프롬프트 하나에 담습니다.',
     'Keep a continuous camera take in one location together for up to 14 seconds. Order the opening frame and action references in a single prompt.'));
   function genre(id,name,rows) {
     const section = element(guide,'section');
-    index(section,id,name);
+    index(direction,section,id,name);
     element(section,'h3',name);
     const list = element(section,'dl');
     for (const [term,description] of rows) {
@@ -724,18 +733,26 @@ function mountKnowledge(settings, word) {
   ]);
   if (terms) {
     body.append(terms);
-    const heading = document.createElement('h2');
-    heading.textContent = word('이야기 용어','Story terms');
-    terms.prepend(heading);
-    index(terms,'story',heading.textContent);
+    terms.id = 'knowledge-story';
+    const story = category(word('이야기 구성','Story structure'),terms);
+    for (const term of terms.querySelectorAll('h3')) index(story,term,term.dataset.term,term.textContent);
   }
   if (catalog) {
     body.append(catalog);
-    const ids = ['style','size','angle','movement','focus','depth','transition','render'];
-    [...catalog.children].forEach((node,i) => {
-      const name = node.matches('.style-card') ? word('화풍','Visual style') : node.querySelector('.kt')?.textContent;
-      if (name) index(node,ids[i] || i,name.split(' · ')[0]);
-    });
+    const categories = new Map();
+    for (const node of [...catalog.children]) {
+      const style = node.matches('.style-card');
+      const id = style ? 'style' : node.dataset.topic;
+      const name = style ? word('화풍','Visual style') : node.querySelector('.kt')?.textContent;
+      if (!name || !id) continue;
+      const title = ['style','size','angle'].includes(id) ? word('화면 구성','Composition') :
+        ['movement','focus','depth'].includes(id) ? word('카메라 연출','Camera direction') :
+        word('편집과 출력','Editing and output');
+      if (!categories.has(title)) categories.set(title,category(title,element(catalog,'section')));
+      const group = categories.get(title);
+      group.section.append(node);
+      index(group,node,id,name.split(' · ')[0]);
+    }
   }
   let active, frame;
   function track() {
@@ -929,6 +946,7 @@ function mountEpisodeStages({cards, byShot, content, storyLang, mergePlans, bind
     terms.className = 'ep-prose';
     for (const item of data.storyTerms) {
       const term = document.createElement('h3'), use = document.createElement('p');
+      term.dataset.term = item.term.toLowerCase().replace(/\s+/g,'-');
       term.textContent = word(item.ko,item.term);
       use.textContent = word(item.koUse,item.use);
       terms.append(term,use);
