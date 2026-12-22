@@ -941,3 +941,69 @@ test('a shared room alone does not escalate a presenter review for two distinct 
   assert.equal(result.findings.find(f=>f.code==='shot_run_review').level,'warn');
   assert.ok(!result.findings.some(f=>f.code==='shot_merge_candidate'));
 });
+
+test('fragmented micro-cuts, uniform average guesses and route-ceiling overruns surface at composition preview while preserving visual-constraint cuts', () => {
+  const scene = {
+    no: 1,
+    place: 'Office',
+    time: 'Day',
+    render: { mode: 'generated_video' },
+    videoDirection: { fps: 24, stagedAction: false },
+    pictureBeats: ['b0', 'b1', 'b2', 'b3', 'b4'].map(key => ({ key, opening: 'Beat ' + key, summary: 'Beat ' + key })),
+  };
+  const makeCard = (i, extra = {}) => withMomentGuides({
+    id: 's000' + (i + 1),
+    scene: 1,
+    place: 'Office',
+    type: 'points',
+    shot: {
+      feel: '긴장',
+      info: '계약서 확인 ' + i,
+      size: 'ms',
+      angle: 'eye',
+      why: 'Hold desk.',
+      cameraWork: { technique: 'camera.static', reason: 'Hold office desk.' },
+      ...extra.shot,
+    },
+    boundaryBefore: {
+      kind: i === 0 ? 'scene_start' : 'editorial_cut',
+      reason: ['Open office', 'Show paper', 'Show startled face', 'Show bystander', 'Read printed date'][i],
+      ...extra.boundaryBefore,
+    },
+    moments: [{ id: 'm' + i, beatKey: 'b' + i, visible: 'Action ' + i, pictureNeed: 'opening', ...extra.moment }],
+    ...extra.card,
+  });
+
+  // 1. Uniform guessed durations without dialogue or timed actions emit uniform_duration_guess + fragmented_exchange_review.
+  const guessedCards = Array.from({ length: 4 }, (_, i) => makeCard(i, { card: { duration: 3 } }));
+  const guessedBoard = { STORY: { shotVideoVersion: 2, language: 'ko' }, STRUCTURE: { scenes: [scene] }, SCENES: guessedCards };
+  const guessedPreview = compositionPreview(guessedBoard, 'a'.repeat(64), 1, undefined,
+    [{ sceneNo: 1, status: 'not_verified', maxSeconds: null }]);
+  assert.equal(guessedPreview.routeTiming.status, 'unverified');
+  assert.ok(guessedPreview.findings.some(f => f.code === 'route_limit_unverified'));
+  assert.ok(guessedPreview.findings.some(f => f.code === 'uniform_duration_guess'));
+  assert.ok(guessedPreview.findings.some(f => f.code === 'fragmented_exchange_review'));
+
+  // 2. Justified micro-legibility insert (printed date illegible in two-shot) breaks fragmentation cleanly, and shorter 8s route ceiling blocks a 10s shot.
+  const spokenCards = [
+    makeCard(0, { card: { narration: [{ speaker: 'a', tts: '계약서 발효 날짜 다시 확인했어요?', delivery: 'on_screen' }] } }),
+    makeCard(1, {
+      shot: { cutRole: 'insert', size: 'ecu', why: 'Printed date text is illegible in the two-shot.' },
+      boundaryBefore: { kind: 'editorial_cut', reason: 'Isolate printed date.', keepCutReason: 'Small printed date is illegible in the wider two-shot.' },
+      moment: { requiresRead: true, readWindow: { start: 0, end: 1.5 } },
+      card: { duration: 2 },
+    }),
+    makeCard(2, {
+      boundaryBefore: { kind: 'setup_cut', reason: 'Return to desk.', keepCutReason: 'Return from macro insert to show both faces obscured by the close crop.' },
+      card: { duration: 10 },
+    }),
+  ];
+  const routeBoard = { STORY: { shotVideoVersion: 2, language: 'ko' }, STRUCTURE: { scenes: [scene] }, SCENES: spokenCards };
+  const routePreview = compositionPreview(routeBoard, 'b'.repeat(64), 1, undefined,
+    spokenCards.map(c => ({ sceneNo: 1, shotIds: [c.id], status: 'fits', maxSeconds: 8, engine: 'veo', model: 'veo-3.1' })));
+  assert.equal(routePreview.routeTiming.status, 'verified');
+  assert.equal(routePreview.routeTiming.effectiveMaxSeconds, 8);
+  assert.ok(!routePreview.findings.some(f => f.code === 'fragmented_exchange_review'));
+  assert.equal(routePreview.status, 'blocked');
+  assert.ok(routePreview.findings.some(f => f.code === 'shot_over_route_limit' && f.shotId === 's0003'));
+});

@@ -395,11 +395,11 @@ export function emotionShiftAdvice(card: Shot, isV2 = false): string[] {
   );
   if (p.cutRole === 'reaction' || (!isStatic && tightLanding) || (!isWide && (!isStatic || tightLanding))) return advice;
   const contractNote = isV2
-    ? ' On v2 boards, preserve a justified short cut with boundaryBefore.kind "editorial_cut" or "setup_cut" plus a specific keepCutReason, restaged via shot_composition_preview without duplicating beats or lines (save new shot feel/info first).'
+    ? ' On v2 boards, test co-staging in this continuous shot first; preserve a justified short cut with boundaryBefore.kind "editorial_cut" or "setup_cut" plus a specific keepCutReason naming what the shared view hides or makes unreadable, restaged via shot_composition_preview without duplicating beats or lines (save new shot feel/info first).'
     : '';
   advice.push(
     `Emotional shift detected in "${p.feel}" while staged as ${p.size ?? 'unspecified'}/${p.cameraWork?.technique ?? 'unspecified'}. ` +
-    'Evaluate splitting a reaction cut (cutRole: "reaction") or motivating a camera move/reframe so the turning expression reads clearly.' + contractNote,
+    'First test staging the cause and turning expression together in this continuous run (closer shared framing, motivated camera move/reframe or tight landing) before splitting a reaction cut (cutRole: "reaction").' + contractNote,
   );
   return advice;
 }
@@ -483,11 +483,11 @@ export function insertDetailAdvice(card: Shot, isV2 = false): string[] {
   }
   if (!missing.length) return [];
   const contractNote = isV2
-    ? ' On v2 boards, preserve a justified short insert with boundaryBefore.kind "editorial_cut" or "setup_cut" plus keepCutReason, restaged via shot_composition_preview without duplicating beats or lines (save new shot feel/info first).'
+    ? ' On v2 boards, test co-staging in this continuous shot first; preserve a justified short insert with boundaryBefore.kind "editorial_cut" or "setup_cut" plus keepCutReason naming what the shared view hides or cannot keep legible, restaged via shot_composition_preview without duplicating beats or lines (save new shot feel/info first).'
     : '';
   return [
     `Narrative detail (${missing.join(', ')}) appears in info/moments/props, but ${p?.size ?? 'current'} framing does not isolate it clearly. ` +
-    'Evaluate a dedicated insert cut (cutRole: "insert", tight cu/ecu) or foreground framing with readable timing.' + contractNote,
+    'First test foreground framing, rack focus or a tight continuous landing/guide with readable timing before splitting a dedicated insert cut (cutRole: "insert", tight cu/ecu).' + contractNote,
   ];
 }
 

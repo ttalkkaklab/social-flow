@@ -610,6 +610,26 @@ export function compositionPreview(board, boardSha256, sceneNo, draft, timings, 
                 findings.push({ code: 'shot_camera_required', level: 'warn', scope: 'shot', shotId: card.id ?? 'new shot', momentId: undefined,
                     message: 'Choose a held camera or a continuous move before confirming this run.' });
         }
+    const sceneRouteRows = Array.isArray(timings) ? timings.filter(t => t.sceneNo === sceneNo) : [];
+    let routeTiming;
+    if (sceneRouteRows.length) {
+        const caps = sceneRouteRows.map(r => r.maxSeconds).filter((n) => typeof n === 'number' && Number.isFinite(n) && n > 0);
+        const maxSeconds = caps.length ? Math.min(...caps) : null;
+        const unverified = maxSeconds === null || sceneRouteRows.some(r => ['not_verified', 'limits_unknown'].includes(r.status));
+        routeTiming = {
+            status: unverified ? 'unverified' : 'verified',
+            maxSeconds,
+            effectiveMaxSeconds: maxSeconds === null ? shotComposition().LIMIT : Math.min(shotComposition().LIMIT, maxSeconds),
+            boardLimitSeconds: shotComposition().LIMIT,
+            ...(sceneRouteRows[0].engine ? { engine: sceneRouteRows[0].engine } : {}),
+            ...(sceneRouteRows[0].model ? { model: sceneRouteRows[0].model } : {}),
+            ...(sceneRouteRows[0].tool ? { tool: sceneRouteRows[0].tool } : {}),
+        };
+        if (unverified && (current || draft)) {
+            findings.push({ code: 'route_limit_unverified', level: 'warn', scope: 'scene', shotId: 'scene ' + sceneNo, momentId: undefined,
+                message: 'route_limit_unverified: video route ceiling is unverified for scene ' + sceneNo + '. Check project_manage status or video_catalog before finalizing cuts instead of assuming an average or default duration.' });
+        }
+    }
     const status = findings.some(f => f.level === 'bad') ? 'blocked' : !current || !groups.length ||
         findings.some(f => ['shot_time_unknown', 'shot_path_discontinuous', 'shot_camera_required'].includes(f.code ?? '')) ? 'needs_direction' : 'ready';
     const proposalId = status === 'ready' ? createHash('sha256').update(JSON.stringify([2, boardSha256, sceneNo, groups, cards])).digest('hex') : null;
@@ -618,5 +638,6 @@ export function compositionPreview(board, boardSha256, sceneNo, draft, timings, 
         ? Object.fromEntries([...keys.labels].map(([key, label]) => [label, directingReport.shots[key]]))
         : undefined;
     return { status, proposalId, boardSha256, groups: missingIntent ? [] : groups, findings,
+        ...(routeTiming ? { routeTiming } : {}),
         ...(scopedDirectingGuides && !missingIntent ? { directingGuides: scopedDirectingGuides } : {}) };
 }
