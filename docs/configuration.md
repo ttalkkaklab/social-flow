@@ -15,7 +15,7 @@ For the walkthrough, keep a supported video choice from setup, select the host i
 | Episode speech | Set `models.speech` to `{"engine":"none"}`. Give the video model the exact words and delivery for dialogue, narration and inner thoughts. Keep location sound in the take. |
 | Character sample | Supply `ELEVENLABS_API_KEY`. Use `tts_elevenlabs_voices` to cast and `character_voice_audition` to pin the first sample with `eleven_v4`. If unavailable, leave it pending. The sample guides timbre independently of episode speech. |
 | Score | Use `models.music` with `{"engine":"ace"}` for new music or `{"engine":"none"}` to reuse music or leave a passage unscored. Connect ACE Music separately. Before writing lyrics, read its `get_skill` guide with `name` set to `lyrics`. [Cue selection](making-an-episode.md#score-the-edit) |
-| Images | Codex can use the built-in image tool. Readable text requires verified GPT Image 2 (`gpt-image-2`). The OpenAI adapter uses `OPENAI_API_KEY`. For other available engines, check `image_catalog`. |
+| Images | Codex can use the built-in image tool. Readable text requires verified GPT Image 2 (`gpt-image-2`). The [OpenAI adapter](blueprints/018-openai-images/implementation.md) uses `OPENAI_API_KEY` and a funded image context. Scoped features also use `OPENAI_PROJECT_ID` and edit chains use `OPENAI_ORG_ID`. For other available engines, check `image_catalog`. |
 | Publishing | Keep credentials in the target channel's directory. Use `sns_account_check` before uploading. [Publishing](publishing.md) |
 
 ### Provider and runtime reference

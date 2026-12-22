@@ -1,3 +1,4 @@
+import { openaiFrameOptions } from './image-client.js';
 /**
  * character_panel — makes one sheet panel (face close-up, headless front or back) of a shared
  * character from its identity.md: the sheet's body words (height, weight, scale, build,
@@ -13,6 +14,8 @@ import { IMAGE_TIERS } from './gemini-image.js';
 const load = createRequire(import.meta.url);
 const shared = (file) => load(`../../skills/${file}`);
 export const characterPanelSchema = z.object({
+    action: z.enum(['generate', 'plan', 'select']).default('generate'), openai: openaiFrameOptions.optional(),
+    planId: z.string().regex(/^[a-f0-9]{64}$/).optional(), index: z.number().int().min(0).max(9).optional(),
     identityPath: z.string().min(1).describe('<channel>/assets/characters/<id>/identity.md'),
     view: z.enum(['face', 'front', 'back']),
     imageSize: z.enum(IMAGE_TIERS).optional(),

@@ -1,0 +1,690 @@
+[
+  {
+    "name": "studio", "valid": true,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "studio",
+      "engine": "gpt-image",
+      "model": "gpt-image-2.6-sunburst",
+      "operation": "text",
+      "reserveUsd": 1,
+      "args": {"api":"images","mode":"sync","encoding":"json","prompt":"A brass lamp on a pale oak desk, photographed at eye level.","size":"2048x1152","quality":"max","background":"opaque","outputFormat":"png","n":4,"complexity":"high"}
+    }
+  },
+  {
+    "name": "marked", "valid": true,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "marked",
+      "engine": "gpt-image",
+      "model": "gpt-image-2.6-flare",
+      "operation": "edit",
+      "reserveUsd": 1,
+      "args": {"api":"images","mode":"sync","encoding":"multipart","prompt":"Change only the brass lamp to blue. Keep the room and lighting.","size":"2048x1152","quality":"high","background":"opaque","outputFormat":"png","n":1,"sources":[{"role":"target","kind":"path","value":"assets/lamp.png"},{"role":"guide","kind":"path","value":"assets/guide.jpg"}],"markup":{"kind":"path","value":"assets/circle.png"}}
+    }
+  },
+  {
+    "name": "mask", "valid": true,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "mask",
+      "engine": "gpt-image",
+      "model": "gpt-image-2.5-sunburst",
+      "operation": "edit",
+      "reserveUsd": 1,
+      "args": {"api":"images","mode":"sync","encoding":"json","prompt":"Change only the brass lamp to blue. Keep the room and lighting.","size":"2048x1152","quality":"high","background":"transparent","outputFormat":"png","n":1,"sources":[{"role":"target","kind":"path","value":"assets/lamp.png"}],"mask":{"kind":"path","value":"assets/metal.png"}}
+    }
+  },
+  {
+    "name": "preview", "valid": true,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "preview",
+      "engine": "gpt-image",
+      "model": "gpt-image-2.5-flare",
+      "operation": "text",
+      "reserveUsd": 1,
+      "args": {"api":"images","mode":"sync","encoding":"json","prompt":"A brass lamp on a pale oak desk, photographed at eye level.","size":"2048x1152","quality":"xhigh","background":"opaque","outputFormat":"webp","n":1,"outputCompression":0,"stream":true,"partialImages":2}
+    }
+  },
+  {
+    "name": "batch", "valid": true,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "batch",
+      "engine": "gpt-image",
+      "model": "gpt-image-2.5-sunburst-2026-09-08",
+      "operation": "edit",
+      "reserveUsd": 1,
+      "args": {"api":"images","mode":"batch","encoding":"json","prompt":"Change only the brass lamp to blue. Keep the room and lighting.","size":"2048x1152","quality":"high","background":"opaque","outputFormat":"png","n":1,"sources":[{"role":"target","kind":"fileId","value":"file-lamp"}]}
+    }
+  },
+  {
+    "name": "older-pin", "valid": true,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "older-pin",
+      "engine": "gpt-image",
+      "model": "gpt-image-2.5-flare-2026-09-08",
+      "operation": "text",
+      "reserveUsd": 1,
+      "args": {"api":"images","mode":"batch","encoding":"json","prompt":"A brass lamp on a pale oak desk, photographed at eye level.","size":"2048x1152","quality":"high","background":"opaque","outputFormat":"png","n":1}
+    }
+  },
+  {
+    "name": "legacy", "valid": true,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "legacy",
+      "engine": "gpt-image",
+      "model": "gpt-image-2",
+      "operation": "text",
+      "reserveUsd": 1,
+      "args": {"api":"images","mode":"sync","encoding":"json","prompt":"A brass lamp on a pale oak desk, photographed at eye level.","size":"2048x1152","quality":"high","background":"opaque","outputFormat":"png","n":1}
+    }
+  },
+  {
+    "name": "legacy-pin", "valid": true,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "legacy-pin",
+      "engine": "gpt-image",
+      "model": "gpt-image-2-2026-04-21",
+      "operation": "edit",
+      "reserveUsd": 1,
+      "args": {"api":"images","mode":"sync","encoding":"multipart","prompt":"Change only the brass lamp to blue. Keep the room and lighting.","size":"2048x1152","quality":"high","background":"opaque","outputFormat":"png","n":1,"sources":[{"role":"target","kind":"path","value":"assets/lamp.png"}]}
+    }
+  },
+  {
+    "name": "store", "valid": true,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "store",
+      "engine": "gpt-image",
+      "model": "gpt-image-2.6-sunburst",
+      "operation": "edit",
+      "reserveUsd": 1,
+      "args": {"api":"images","mode":"sync","encoding":"json","prompt":"Change only the brass lamp to blue. Keep the room and lighting.","size":"2048x1152","quality":"high","background":"opaque","outputFormat":"png","n":1,"sources":[{"role":"target","kind":"path","value":"assets/lamp.png"}],"continuation":{"kind":"save"}}
+    }
+  },
+  {
+    "name": "continued", "valid": true,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "continued",
+      "engine": "gpt-image",
+      "model": "gpt-image-2.6-sunburst",
+      "operation": "edit",
+      "reserveUsd": 1,
+      "args": {"api":"images","mode":"sync","encoding":"json","prompt":"Change only the brass lamp to blue. Keep the room and lighting.","size":"2048x1152","quality":"high","background":"opaque","outputFormat":"png","n":1,"continuation":{"kind":"stored","requestId":"prior","index":0}}
+    }
+  },
+  {
+    "name": "first-turn", "valid": true,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "first-turn",
+      "engine": "gpt-image",
+      "model": "gpt-image-2.6-flare",
+      "operation": "text",
+      "reserveUsd": 1,
+      "args": {"api":"images","mode":"sync","encoding":"json","prompt":"A brass lamp on a pale oak desk, photographed at eye level.","size":"2048x1152","quality":"high","background":"opaque","outputFormat":"png","n":1,"continuation":{"kind":"capture"}}
+    }
+  },
+  {
+    "name": "encrypted", "valid": true,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "encrypted",
+      "engine": "gpt-image",
+      "model": "gpt-image-2.6-flare",
+      "operation": "edit",
+      "reserveUsd": 1,
+      "args": {"api":"images","mode":"sync","encoding":"json","prompt":"Change only the brass lamp to blue. Keep the room and lighting.","size":"2048x1152","quality":"high","background":"opaque","outputFormat":"png","n":1,"continuation":{"kind":"state","requestId":"prior","index":0}}
+    }
+  },
+  {
+    "name": "converse", "valid": true,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "converse",
+      "engine": "gpt-image",
+      "model": "gpt-image-2.5-sunburst",
+      "operation": "edit",
+      "reserveUsd": 1,
+      "args": {"api":"responses","mode":"sync","encoding":"json","prompt":"Change only the brass lamp to blue. Keep the room and lighting.","size":"2048x1152","quality":"high","background":"opaque","outputFormat":"png","n":1,"responses":{"model":"gpt-6.3-astra","store":true,"action":"edit","maxOutputTokens":4096},"continuation":{"kind":"response","requestId":"prior","index":0}}
+    }
+  },
+  {
+    "name": "item-ref", "valid": true,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "item-ref",
+      "engine": "gpt-image",
+      "model": "gpt-image-2.5-flare",
+      "operation": "edit",
+      "reserveUsd": 1,
+      "args": {"api":"responses","mode":"sync","encoding":"json","prompt":"Change only the brass lamp to blue. Keep the room and lighting.","size":"2048x1152","quality":"high","background":"opaque","outputFormat":"png","n":1,"responses":{"model":"gpt-6.3-astra","store":true,"action":"edit","maxOutputTokens":4096},"continuation":{"kind":"item","requestId":"prior","index":0}}
+    }
+  },
+  {
+    "name": "animated", "valid": true,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "animated",
+      "engine": "gpt-image",
+      "model": "gpt-image-2.6-flare",
+      "operation": "text",
+      "reserveUsd": 1,
+      "args": {"api":"images","mode":"sync","encoding":"json","prompt":"A brass lamp on a pale oak desk, photographed at eye level.","size":"512x512","quality":"high","background":"opaque","outputFormat":"gif","n":1,"frameCount":8,"frameDurationMs":100}
+    }
+  },
+  {
+    "name": "vector", "valid": true,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "vector",
+      "engine": "gpt-image",
+      "model": "gpt-image-2.6-sunburst",
+      "operation": "text",
+      "reserveUsd": 1,
+      "args": {"api":"images","mode":"sync","encoding":"json","prompt":"A brass lamp on a pale oak desk, photographed at eye level.","size":"2048x1152","quality":"high","background":"opaque","outputFormat":"svg","n":1}
+    }
+  },
+  {
+    "name": "retired", "valid": false,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "retired",
+      "engine": "gpt-image",
+      "model": "dall-e-2",
+      "operation": "text",
+      "reserveUsd": 1,
+      "args": {"api":"images","mode":"sync","encoding":"json","prompt":"A brass lamp on a pale oak desk, photographed at eye level.","size":"2048x1152","quality":"high","background":"opaque","outputFormat":"png","n":1}
+    }
+  },
+  {
+    "name": "invented-pin", "valid": false,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "invented-pin",
+      "engine": "gpt-image",
+      "model": "gpt-image-2.6-sunburst-2026-11-04",
+      "operation": "text",
+      "reserveUsd": 1,
+      "args": {"api":"images","mode":"sync","encoding":"json","prompt":"A brass lamp on a pale oak desk, photographed at eye level.","size":"2048x1152","quality":"high","background":"opaque","outputFormat":"png","n":1}
+    }
+  },
+  {
+    "name": "masked-text", "valid": false,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "masked-text",
+      "engine": "gpt-image",
+      "model": "gpt-image-2.6-sunburst",
+      "operation": "text",
+      "reserveUsd": 1,
+      "args": {"api":"images","mode":"sync","encoding":"json","prompt":"A brass lamp on a pale oak desk, photographed at eye level.","size":"2048x1152","quality":"high","background":"opaque","outputFormat":"png","n":1,"mask":{"kind":"path","value":"assets/metal.png"}}
+    }
+  },
+  {
+    "name": "two-guides", "valid": false,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "two-guides",
+      "engine": "gpt-image",
+      "model": "gpt-image-2.6-flare",
+      "operation": "edit",
+      "reserveUsd": 1,
+      "args": {"api":"images","mode":"sync","encoding":"json","prompt":"Change only the brass lamp to blue. Keep the room and lighting.","size":"2048x1152","quality":"high","background":"opaque","outputFormat":"png","n":1,"sources":[{"role":"target","kind":"path","value":"assets/lamp.png"}],"mask":{"kind":"path","value":"assets/metal.png"},"markup":{"kind":"path","value":"assets/circle.png"}}
+    }
+  },
+  {
+    "name": "wrong-first", "valid": false,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "wrong-first",
+      "engine": "gpt-image",
+      "model": "gpt-image-2.5-sunburst",
+      "operation": "edit",
+      "reserveUsd": 1,
+      "args": {"api":"images","mode":"sync","encoding":"json","prompt":"Change only the brass lamp to blue. Keep the room and lighting.","size":"2048x1152","quality":"high","background":"opaque","outputFormat":"png","n":1,"sources":[{"role":"guide","kind":"path","value":"assets/guide.jpg"},{"role":"target","kind":"path","value":"assets/lamp.png"}],"mask":{"kind":"path","value":"assets/metal.png"}}
+    }
+  },
+  {
+    "name": "large-set", "valid": false,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "large-set",
+      "engine": "gpt-image",
+      "model": "gpt-image-2.6-flare",
+      "operation": "edit",
+      "reserveUsd": 1,
+      "args": {"api":"images","mode":"sync","encoding":"json","prompt":"Change only the brass lamp to blue. Keep the room and lighting.","size":"2048x1152","quality":"high","background":"opaque","outputFormat":"png","n":1,"sources":[{"role":"target","kind":"path","value":"assets/lamp.png"},{"role":"target","kind":"path","value":"assets/lamp.png"},{"role":"target","kind":"path","value":"assets/lamp.png"},{"role":"target","kind":"path","value":"assets/lamp.png"},{"role":"target","kind":"path","value":"assets/lamp.png"},{"role":"target","kind":"path","value":"assets/lamp.png"},{"role":"target","kind":"path","value":"assets/lamp.png"},{"role":"target","kind":"path","value":"assets/lamp.png"},{"role":"target","kind":"path","value":"assets/lamp.png"},{"role":"target","kind":"path","value":"assets/lamp.png"},{"role":"target","kind":"path","value":"assets/lamp.png"},{"role":"target","kind":"path","value":"assets/lamp.png"},{"role":"target","kind":"path","value":"assets/lamp.png"},{"role":"target","kind":"path","value":"assets/lamp.png"},{"role":"target","kind":"path","value":"assets/lamp.png"},{"role":"target","kind":"path","value":"assets/lamp.png"},{"role":"target","kind":"path","value":"assets/lamp.png"}]}
+    }
+  },
+  {
+    "name": "empty-edit", "valid": false,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "empty-edit",
+      "engine": "gpt-image",
+      "model": "gpt-image-2.6-sunburst",
+      "operation": "edit",
+      "reserveUsd": 1,
+      "args": {"api":"images","mode":"sync","encoding":"json","prompt":"Change only the brass lamp to blue. Keep the room and lighting.","size":"2048x1152","quality":"high","background":"opaque","outputFormat":"png","n":1}
+    }
+  },
+  {
+    "name": "legacy-max", "valid": false,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "legacy-max",
+      "engine": "gpt-image",
+      "model": "gpt-image-2",
+      "operation": "text",
+      "reserveUsd": 1,
+      "args": {"api":"images","mode":"sync","encoding":"json","prompt":"A brass lamp on a pale oak desk, photographed at eye level.","size":"2048x1152","quality":"max","background":"opaque","outputFormat":"png","n":1}
+    }
+  },
+  {
+    "name": "old-plan", "valid": false,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "old-plan",
+      "engine": "gpt-image",
+      "model": "gpt-image-2.5-sunburst",
+      "operation": "text",
+      "reserveUsd": 1,
+      "args": {"api":"images","mode":"sync","encoding":"json","prompt":"A brass lamp on a pale oak desk, photographed at eye level.","size":"2048x1152","quality":"high","background":"opaque","outputFormat":"png","n":1,"complexity":"low"}
+    }
+  },
+  {
+    "name": "wrong-alpha", "valid": false,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "wrong-alpha",
+      "engine": "gpt-image",
+      "model": "gpt-image-2.6-sunburst",
+      "operation": "text",
+      "reserveUsd": 1,
+      "args": {"api":"images","mode":"sync","encoding":"json","prompt":"A brass lamp on a pale oak desk, photographed at eye level.","size":"2048x1152","quality":"high","background":"transparent","outputFormat":"jpeg","n":1}
+    }
+  },
+  {
+    "name": "compress-png", "valid": false,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "compress-png",
+      "engine": "gpt-image",
+      "model": "gpt-image-2.6-flare",
+      "operation": "text",
+      "reserveUsd": 1,
+      "args": {"api":"images","mode":"sync","encoding":"json","prompt":"A brass lamp on a pale oak desk, photographed at eye level.","size":"2048x1152","quality":"high","background":"opaque","outputFormat":"png","n":1,"outputCompression":100}
+    }
+  },
+  {
+    "name": "too-many", "valid": false,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "too-many",
+      "engine": "gpt-image",
+      "model": "gpt-image-2.5-sunburst",
+      "operation": "text",
+      "reserveUsd": 1,
+      "args": {"api":"images","mode":"sync","encoding":"json","prompt":"A brass lamp on a pale oak desk, photographed at eye level.","size":"2048x1152","quality":"high","background":"opaque","outputFormat":"png","n":11}
+    }
+  },
+  {
+    "name": "no-stream", "valid": false,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "no-stream",
+      "engine": "gpt-image",
+      "model": "gpt-image-2.6-flare",
+      "operation": "text",
+      "reserveUsd": 1,
+      "args": {"api":"images","mode":"sync","encoding":"json","prompt":"A brass lamp on a pale oak desk, photographed at eye level.","size":"2048x1152","quality":"high","background":"opaque","outputFormat":"png","n":1,"partialImages":1}
+    }
+  },
+  {
+    "name": "wrong-markup", "valid": false,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "wrong-markup",
+      "engine": "gpt-image",
+      "model": "gpt-image-2.6-sunburst",
+      "operation": "edit",
+      "reserveUsd": 1,
+      "args": {"api":"responses","mode":"sync","encoding":"json","prompt":"Change only the brass lamp to blue. Keep the room and lighting.","size":"2048x1152","quality":"high","background":"opaque","outputFormat":"png","n":1,"responses":{"model":"gpt-6.3-astra","store":true,"action":"edit","maxOutputTokens":4096},"markup":{"kind":"path","value":"assets/circle.png"},"sources":[{"role":"target","kind":"path","value":"assets/lamp.png"}]}
+    }
+  },
+  {
+    "name": "saved-and-source", "valid": false,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "saved-and-source",
+      "engine": "gpt-image",
+      "model": "gpt-image-2.6-sunburst",
+      "operation": "edit",
+      "reserveUsd": 1,
+      "args": {"api":"images","mode":"sync","encoding":"json","prompt":"Change only the brass lamp to blue. Keep the room and lighting.","size":"2048x1152","quality":"high","background":"opaque","outputFormat":"png","n":1,"continuation":{"kind":"stored","requestId":"prior","index":0},"sources":[{"role":"target","kind":"path","value":"assets/lamp.png"}]}
+    }
+  },
+  {
+    "name": "encrypted-stream", "valid": false,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "encrypted-stream",
+      "engine": "gpt-image",
+      "model": "gpt-image-2.6-flare",
+      "operation": "edit",
+      "reserveUsd": 1,
+      "args": {"api":"images","mode":"sync","encoding":"json","prompt":"Change only the brass lamp to blue. Keep the room and lighting.","size":"2048x1152","quality":"high","background":"opaque","outputFormat":"png","n":1,"stream":true,"continuation":{"kind":"state","requestId":"prior","index":0}}
+    }
+  },
+  {
+    "name": "gif-mask", "valid": false,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "gif-mask",
+      "engine": "gpt-image",
+      "model": "gpt-image-2.6-sunburst",
+      "operation": "edit",
+      "reserveUsd": 1,
+      "args": {"api":"images","mode":"sync","encoding":"json","prompt":"Change only the brass lamp to blue. Keep the room and lighting.","size":"2048x1152","quality":"high","background":"opaque","outputFormat":"gif","n":1,"mask":{"kind":"path","value":"assets/metal.png"},"sources":[{"role":"target","kind":"path","value":"assets/lamp.png"}]}
+    }
+  },
+  {
+    "name": "svg-too-many", "valid": false,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "svg-too-many",
+      "engine": "gpt-image",
+      "model": "gpt-image-2.6-sunburst",
+      "operation": "text",
+      "reserveUsd": 1,
+      "args": {"api":"images","mode":"sync","encoding":"json","prompt":"A brass lamp on a pale oak desk, photographed at eye level.","size":"2048x1152","quality":"high","background":"opaque","outputFormat":"svg","n":2}
+    }
+  },
+  {
+    "name": "blocked-batch", "valid": false,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "blocked-batch",
+      "engine": "gpt-image",
+      "model": "gpt-image-2.6-flare",
+      "operation": "text",
+      "reserveUsd": 1,
+      "args": {"api":"images","mode":"batch","encoding":"json","prompt":"A brass lamp on a pale oak desk, photographed at eye level.","size":"2048x1152","quality":"high","background":"opaque","outputFormat":"png","n":1}
+    }
+  },
+  {
+    "name": "wrong-mainline", "valid": false,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "wrong-mainline",
+      "engine": "gpt-image",
+      "model": "gpt-image-2.5-flare",
+      "operation": "text",
+      "reserveUsd": 1,
+      "args": {"api":"responses","mode":"sync","encoding":"json","prompt":"A brass lamp on a pale oak desk, photographed at eye level.","size":"2048x1152","quality":"high","background":"opaque","outputFormat":"png","n":1,"responses":{"model":"gpt-image-2.5-sunburst","store":true,"action":"generate","maxOutputTokens":4096}}
+    }
+  },
+  {
+    "name": "unsupported-fidelity", "valid": false,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "unsupported-fidelity",
+      "engine": "gpt-image",
+      "model": "gpt-image-2.6-sunburst",
+      "operation": "edit",
+      "reserveUsd": 1,
+      "args": {"api":"images","mode":"sync","encoding":"json","prompt":"Change only the brass lamp to blue. Keep the room and lighting.","size":"2048x1152","quality":"high","background":"opaque","outputFormat":"png","n":1,"inputFidelity":"high","sources":[{"role":"target","kind":"path","value":"assets/lamp.png"}]}
+    }
+  },
+  {
+    "name": "completed", "valid": true,
+    "value": {
+      "version": 2,
+      "status": "completed",
+      "requestId": "mask",
+      "providerId": "req_fixture",
+      "outputPath": "images/lamp.png",
+      "output": {"width":2048,"height":1152,"bytes":412334,"mimeType":"image/png","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+      "outputs": [{"index":0,"state":"verified","path":"images/lamp.png","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","mimeType":"image/png","width":2048,"height":1152,"bytes":412334}],
+      "billing": {"reserveUsd":1,"spentUsd":0.069,"basis":"reported_tokens","components":[{"kind":"image","amountUsd":0.069}]},
+      "usage": {"input_tokens_details":{"text_tokens":200,"image_tokens":1000},"output_tokens":2000},
+      "readiness": {"file":"verified","visualReview":"not_reviewed"}
+    }
+  },
+  {
+    "name": "incomplete", "valid": false,
+    "value": {
+      "version": 2,
+      "status": "completed",
+      "requestId": "mask",
+      "providerId": "req_fixture",
+      "outputPath": "images/lamp.png",
+      "output": {"width":2048,"height":1152,"bytes":412334,"mimeType":"image/png","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+      "outputs": [{"index":0,"state":"missing","path":"images/lamp.png","reason":"No terminal bytes"}],
+      "billing": {"reserveUsd":1,"spentUsd":0.069,"basis":"reported_tokens","components":[{"kind":"image","amountUsd":0.069}]},
+      "usage": {"input_tokens_details":{"text_tokens":200,"image_tokens":1000},"output_tokens":2000},
+      "readiness": {"file":"verified","visualReview":"not_reviewed"}
+    }
+  },
+  {
+    "name": "leaked-bytes", "valid": false,
+    "value": {
+      "version": 2,
+      "status": "completed",
+      "requestId": "mask",
+      "providerId": "req_fixture",
+      "outputPath": "images/lamp.png",
+      "output": {"width":2048,"height":1152,"bytes":412334,"mimeType":"image/png","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","base64":"invalid"},
+      "outputs": [{"index":0,"state":"verified","path":"images/lamp.png","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","mimeType":"image/png","width":2048,"height":1152,"bytes":412334}],
+      "billing": {"reserveUsd":1,"spentUsd":0.069,"basis":"reported_tokens","components":[{"kind":"image","amountUsd":0.069}]},
+      "usage": {"input_tokens_details":{"text_tokens":200,"image_tokens":1000},"output_tokens":2000},
+      "readiness": {"file":"verified","visualReview":"not_reviewed"}
+    }
+  },
+  {
+    "name": "leaked-state", "valid": false,
+    "value": {
+      "version": 2,
+      "status": "completed",
+      "requestId": "mask",
+      "providerId": "req_fixture",
+      "outputPath": "images/lamp.png",
+      "output": {"width":2048,"height":1152,"bytes":412334,"mimeType":"image/png","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+      "outputs": [{"index":0,"state":"verified","path":"images/lamp.png","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","mimeType":"image/png","width":2048,"height":1152,"bytes":412334}],
+      "billing": {"reserveUsd":1,"spentUsd":0.069,"basis":"reported_tokens","components":[{"kind":"image","amountUsd":0.069}]},
+      "usage": {"input_tokens_details":{"text_tokens":200,"image_tokens":1000},"output_tokens":2000,"encrypted_edit_state":"invalid"},
+      "readiness": {"file":"verified","visualReview":"not_reviewed"}
+    }
+  },
+  {
+    "name": "leaked-details", "valid": false,
+    "value": {
+      "version": 2,
+      "status": "completed",
+      "requestId": "mask",
+      "providerId": "req_fixture",
+      "outputPath": "images/lamp.png",
+      "output": {"width":2048,"height":1152,"bytes":412334,"mimeType":"image/png","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+      "outputs": [{"index":0,"state":"verified","path":"images/lamp.png","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","mimeType":"image/png","width":2048,"height":1152,"bytes":412334}],
+      "billing": {"reserveUsd":1,"spentUsd":0.069,"basis":"reported_tokens","components":[{"kind":"image","amountUsd":0.069}]},
+      "usage": {"input_tokens_details":{"text_tokens":200,"image_tokens":1000,"arbitrary":true},"output_tokens":2000},
+      "readiness": {"file":"verified","visualReview":"not_reviewed"}
+    }
+  },
+  {
+    "name": "null-alias", "valid": false,
+    "value": {
+      "version": 2,
+      "status": "completed",
+      "requestId": "mask",
+      "providerId": "req_fixture",
+      "outputPath": null,
+      "output": null,
+      "outputs": [{"index":0,"state":"verified","path":"images/lamp.png","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","mimeType":"image/png","width":2048,"height":1152,"bytes":412334}],
+      "billing": {"reserveUsd":1,"spentUsd":0.069,"basis":"reported_tokens","components":[{"kind":"image","amountUsd":0.069}]},
+      "usage": {"input_tokens_details":{"text_tokens":200,"image_tokens":1000},"output_tokens":2000},
+      "readiness": {"file":"verified","visualReview":"not_reviewed"}
+    }
+  },
+  {
+    "name": "completed-error", "valid": false,
+    "value": {
+      "version": 2,
+      "status": "completed",
+      "requestId": "mask",
+      "providerId": "req_fixture",
+      "outputPath": "images/lamp.png",
+      "output": {"width":2048,"height":1152,"bytes":412334,"mimeType":"image/png","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+      "outputs": [{"index":0,"state":"verified","path":"images/lamp.png","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","mimeType":"image/png","width":2048,"height":1152,"bytes":412334}],
+      "billing": {"reserveUsd":1,"spentUsd":0.069,"basis":"reported_tokens","components":[{"kind":"image","amountUsd":0.069}]},
+      "usage": {"input_tokens_details":{"text_tokens":200,"image_tokens":1000},"output_tokens":2000},
+      "readiness": {"file":"verified","visualReview":"not_reviewed"},
+      "error": {"code":"invalid","stage":"output"}
+    }
+  },
+  {
+    "name": "outside-slot", "valid": false,
+    "value": {
+      "version": 2,
+      "status": "completed",
+      "requestId": "mask",
+      "providerId": "req_fixture",
+      "outputPath": "images/lamp.png",
+      "output": {"width":2048,"height":1152,"bytes":412334,"mimeType":"image/png","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+      "outputs": [{"index":0,"state":"verified","path":"images/lamp.png","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","mimeType":"image/png","width":2048,"height":1152,"bytes":412334}],
+      "billing": {"reserveUsd":1,"spentUsd":0.069,"basis":"reported_tokens","components":[{"kind":"image","amountUsd":0.069}]},
+      "usage": {"input_tokens_details":{"text_tokens":200,"image_tokens":1000},"output_tokens":2000},
+      "readiness": {"file":"verified","visualReview":"not_reviewed"},
+      "selectedIndex": 9
+    }
+  },
+  {
+    "name": "repeated-slot", "valid": false,
+    "value": {
+      "version": 2,
+      "status": "completed",
+      "requestId": "mask",
+      "providerId": "req_fixture",
+      "outputPath": "images/lamp.png",
+      "output": {"width":2048,"height":1152,"bytes":412334,"mimeType":"image/png","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+      "outputs": [{"index":0,"state":"verified","path":"images/lamp.png","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","mimeType":"image/png","width":2048,"height":1152,"bytes":412334},{"index":0,"state":"verified","path":"images/lamp.png","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","mimeType":"image/png","width":2048,"height":1152,"bytes":412334}],
+      "billing": {"reserveUsd":1,"spentUsd":0.069,"basis":"reported_tokens","components":[{"kind":"image","amountUsd":0.069}]},
+      "usage": {"input_tokens_details":{"text_tokens":200,"image_tokens":1000},"output_tokens":2000},
+      "readiness": {"file":"verified","visualReview":"not_reviewed"}
+    }
+  },
+  {
+    "name": "duplicate-target", "valid": false,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "marked",
+      "engine": "gpt-image",
+      "model": "gpt-image-2.6-flare",
+      "operation": "edit",
+      "reserveUsd": 1,
+      "args": {"api":"images","mode":"sync","encoding":"multipart","prompt":"Change only the brass lamp to blue. Keep the room and lighting.","size":"2048x1152","quality":"high","background":"opaque","outputFormat":"png","n":1,"sources":[{"role":"target","kind":"path","value":"assets/lamp.png"},{"role":"target","kind":"path","value":"assets/guide.jpg"}],"markup":{"kind":"path","value":"assets/circle.png"}}
+    }
+  },
+  {
+    "name": "multipart-id", "valid": false,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "marked",
+      "engine": "gpt-image",
+      "model": "gpt-image-2.6-flare",
+      "operation": "edit",
+      "reserveUsd": 1,
+      "args": {"api":"images","mode":"sync","encoding":"multipart","prompt":"Change only the brass lamp to blue. Keep the room and lighting.","size":"2048x1152","quality":"high","background":"opaque","outputFormat":"png","n":1,"sources":[{"role":"target","kind":"fileId","value":"file-lamp"},{"role":"guide","kind":"path","value":"assets/guide.jpg"}],"markup":{"kind":"path","value":"assets/circle.png"}}
+    }
+  },
+  {
+    "name": "multipart-url", "valid": false,
+    "value": {
+      "directory": "/example/studio",
+      "assetId": "lamp",
+      "requestId": "marked",
+      "engine": "gpt-image",
+      "model": "gpt-image-2.6-flare",
+      "operation": "edit",
+      "reserveUsd": 1,
+      "args": {"api":"images","mode":"sync","encoding":"multipart","prompt":"Change only the brass lamp to blue. Keep the room and lighting.","size":"2048x1152","quality":"high","background":"opaque","outputFormat":"png","n":1,"sources":[{"role":"target","kind":"path","value":"assets/lamp.png"},{"role":"guide","kind":"path","value":"assets/guide.jpg"}],"markup":{"kind":"https","value":"https://example.org/circle.png"}}
+    }
+  },
+  {
+    "name": "pending-unknown", "valid": true,
+    "value": {
+      "version": 2,
+      "status": "submission_unknown",
+      "requestId": "mask",
+      "providerId": null,
+      "outputPath": null,
+      "output": null,
+      "outputs": [{"path":"images/lamp.png","index":0,"state":"reserved"}],
+      "billing": {"reserveUsd":1,"basis":"reserved"},
+      "usage": null,
+      "readiness": {"file":"not_verified","visualReview":"not_reviewed"},
+      "error": {"code":"image_submission_unknown","stage":"dispatch","retryableRead":false,"retainedUsd":1}
+    }
+  },
+  {
+    "name": "choices", "valid": true,
+    "value": {
+      "version": 2,
+      "status": "completed",
+      "requestId": "mask",
+      "providerId": "req_fixture",
+      "outputPath": null,
+      "output": null,
+      "outputs": [{"index":0,"state":"verified","path":"images/lamp.png","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","mimeType":"image/png","width":2048,"height":1152,"bytes":412334},{"index":1,"state":"verified","path":"images/lamp-02.png","sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","mimeType":"image/png","width":2048,"height":1152,"bytes":412334}],
+      "billing": {"reserveUsd":1,"spentUsd":0.069,"basis":"reported_tokens","components":[{"kind":"image","amountUsd":0.069}]},
+      "usage": {"input_tokens_details":{"text_tokens":200,"image_tokens":1000},"output_tokens":2000},
+      "readiness": {"file":"verified","visualReview":"not_reviewed"}
+    }
+  }
+]

@@ -4228,7 +4228,29 @@ describe('images and the video prompt follow the icon attributes', () => {
     const resized = writeShotIcons({ path: dir, shots: [{ id: 's0001', size: 'ecu' }] });
     assert.ok(resized.findings.some((f) => f.where === 's0001' && /start image was made for the previous size/.test(f.what)));
   });
-  it('GPT Image gets a mixed PNG and JPEG set as PNG copies', () => {
+  it('OpenAI shot planning binds the original board before execution and candidate selection',async t=>{
+    const {dir}=pictureBoard();icons(dir);
+    chooseEpisodeImage(dir,{engine:'gpt-image',model:'gpt-image-2.5-flare',quality:'xhigh'},'Fixture shot selection');
+    const {ROUTES}=await import('../dist/handlers.js');
+    const {config}=await import('../dist/config.js');
+    const old=config.openaiApiKey;
+    config.openaiApiKey='test-only';process.env.OPENAI_PROJECT_ID='proj_example';
+    t.after(()=>{config.openaiApiKey=old;delete process.env.OPENAI_PROJECT_ID;});
+    const board=readBoard(dir);
+    applyStoryboard({path:dir,draft:true,globals:{PRODUCTION:{...board.win.PRODUCTION,imageAuthorization:{
+      reference:'unit test',maxUsd:3,openai:{project:'proj_example',maxOutputs:2,reservePerOutputUsd:0.1}}}}});
+    const shot={path:dir,id:'s0001',frame:'start'};
+    const r=await ROUTES.shot_image({...shot,action:'plan',openai:{n:2},reserveUsd:1,prompt:'Mina waits.',location:'room'});
+    const plan=JSON.parse(r.content[0].text);
+    const b64_json=execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s='+plan.openai.size,'-frames:v','1','-f','image2pipe','-vcodec','png','-']).toString('base64');
+    const request=t.mock.method(globalThis,'fetch',async()=>Response.json({data:[{b64_json},{b64_json}]}));
+    const result=await ROUTES.image_execute({directory:plan.directory,planId:plan.id});
+    assert.equal(result.structuredContent?.status,'completed',JSON.stringify(result.content).slice(0,200));
+    await ROUTES.shot_image({...shot,action:'select',planId:plan.id,index:0});
+    assert.match(JSON.stringify(readBoard(dir).win.SCENES[0].visual),/-01.png/);
+    assert.equal(request.mock.callCount(),1);
+  });
+  it('GPT Image preserves mixed PNG and JPEG bytes and tracks changes', () => {
     const { root, dir } = pictureBoard();
     icons(dir);
     execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=gray:s=16x16', '-frames:v', '1', join(dir, 'places/yard.jpg')]);
@@ -4236,13 +4258,11 @@ describe('images and the video prompt follow the icon attributes', () => {
     applyStoryboard({ path: dir, draft: true, globals: { SB_DOC: { ...doc, locations: doc.locations.map(entry => ({...entry,imageUrl:'places/yard.jpg'})) } } });
     chooseEpisodeImage(dir, { engine: 'gpt-image', model: 'gpt-image-2', quality: 'low' }, 'Fixture: GPT Image');
     const ask = () => shotImageRequest({ path: dir, id: 's0001', frame: 'start', prompt: 'Mina in the room.', location: 'room' });
-    const path = process.env.PATH;
-    process.env.PATH = '';
-    try { assert.throws(ask, /image_inputs_mixed_format/); } finally { process.env.PATH = path; }
     const request = ask();
-    assert.match(request.inputs[0], /images\/inputs\/[0-9a-f]{16}\.png$/);
-    assert.equal(request.args.sourceMimeType, 'image/png');
     const original = join(dir, 'places/yard.jpg');
+    assert.equal(request.inputs[0],original);
+    assert.equal(request.args.sources[0].role,'target');
+    assert.deepEqual(request.args.sources.map(s=>s.value),request.inputs);
     writeFileSync(request.file, png);
     writeFileSync(original, Buffer.concat([readFileSync(original), Buffer.from('changed')]));
     assert.throws(() => recordShotImage({ path: dir, id: 's0001', frame: 'start' }, request), /input_changed/);

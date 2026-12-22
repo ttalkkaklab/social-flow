@@ -28,8 +28,7 @@ function retiredVideo(choice) {
 function retiredImage(choice, today = new Date().toISOString().slice(0, 10)) {
   if (!choice || choice.engine !== 'gpt-image' || typeof choice.model !== 'string') return false;
   const contracts = require('./image-catalog.json').gptContracts;
-  const family = Object.keys(contracts).filter(key => choice.model === key || choice.model.startsWith(key + '-'))
-    .sort((a, b) => b.length - a.length)[0];
+  const family = require('./image-catalog.json').gptFamilies[choice.model];
   const shutdown = family && contracts[family].shutdown;
   return Boolean(shutdown) && today >= shutdown;
 }
@@ -167,7 +166,8 @@ function validateModels(models, partial = false, allowRetired = false) {
       if (choice.engine === 'gpt-image') {
         const catalog = require('./image-catalog.json');
         if (!catalog.gptModels.includes(choice.model)) throw new Error('Unsupported image model; consult image_catalog');
-        if (choice.quality !== undefined && !['auto', 'low', 'medium', 'high'].includes(choice.quality)) throw new Error('Invalid image quality');
+        const contract = catalog.gptContracts[catalog.gptFamilies[choice.model]];
+        if (choice.quality !== undefined && !(contract.qualities || ['auto', 'low', 'medium', 'high']).includes(choice.quality)) throw new Error('Invalid image quality');
       } else if (choice.engine !== 'host' && choice.quality !== undefined) {
         throw new Error('Image quality tiers are not supported by the selected adapter');
       }

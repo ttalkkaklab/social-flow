@@ -27,6 +27,8 @@
         "GEMINI_API_KEY",
         "GOOGLE_API_KEY",
         "OPENAI_API_KEY",
+        "OPENAI_PROJECT_ID",
+        "OPENAI_ORG_ID",
         "ARK_API_KEY",
         "BYTEPLUS_ACCESS_KEY_ID",
         "BYTEPLUS_SECRET_ACCESS_KEY",

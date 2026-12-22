@@ -1,3 +1,4 @@
+import {openaiFrameOptions} from './image-client.js';
 import { actionResidual, scriptedDraft, actionReceipts, verifyActionReceipts, actionDigest, actionSpecSchema, actionSlice, checkProjection, verifyActionBoard } from './action-spec.js';
 import {saveIntents,requireDirection,missingDirections,intentMessage,directionRegressionWarnings} from './viewer-intent.js';
 import { readMusicMetadata } from './music-media.js';
@@ -4396,7 +4397,8 @@ export function writeShotIcons(args: z.infer<typeof shotIconsSchema>): ApplyResu
 export const shotImageSchema = z.object({
   path: outlinePath,
   id: shotIdSchema,
-  action: z.enum(['generate', 'complete']).default('generate').describe('generate plans/runs a new image; complete adopts a saved host output without generating'),
+  openai:openaiFrameOptions.optional(),planId:z.string().regex(/^[a-f0-9]{64}$/).optional(),index:z.number().int().min(0).max(9).optional(),
+  action: z.enum(['generate','complete','plan','select']).default('generate').describe('generate plans/runs a new image; complete adopts a saved host output without generating'),
   requestId: nonEmpty.optional().describe('The host handoff requestId to complete'),
   frame: z.enum(['start', 'end']).default('start').describe('start: the first image; end: the last image of a first_last shot'),
   momentId:nonEmpty.optional().describe('Select the required picture of one moment on a continuous shot.'),
@@ -5008,7 +5010,8 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
     const guide = preview && stagedGuide(preview,stagedPictureKey(shot,args.frame,args.guideFrame));
     const warnings: Finding[] = [];
     const assets=propRefs(win,visibleProps,args.id,args.frame,warnings).refs;
-    const sourceLabel = guide ? 'Image 2' : 'Image 1';
+    const targetFirst=selectedImage.engine==='gpt-image';
+    const sourceLabel = guide&&!targetFirst ? 'Image 2' : 'Image 1';
     const proportionEditInputs: string[] = [];
     const proportionEditLines: string[] = [];
     const proportionBaselines: Array<{ id: string; version: string; referenceSha256: string; file: string }> = [];
@@ -5063,7 +5066,7 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
         );
       }
     }
-    const prompt = [spatialWords([...cast,...seen]),guide ? 'Image 1 sets the camera, frame edges and staged positions. Keep these boundaries in the edited picture.' : '',
+    const prompt = [spatialWords([...cast,...seen]),guide ? (targetFirst?'Image 2':'Image 1')+' sets the camera, frame edges and staged positions. Keep these boundaries in the edited picture.' : '',
       args.sourceCrop ? sourceLabel + ' is already cropped to the required opening composition. Keep its exact frame boundaries and subject scale. Refine image detail and apply the opening action below without widening the view.'
       : args.reframe ? 'Reframe ' + sourceLabel + ' to the following opening composition. Zoom and crop the subject to these boundaries; the input image supplies identity, clothing, place and light, not the crop or expression.'
       : args.fixProportion ? 'Edit ' + sourceLabel + ' to correct character head-to-body proportions ONLY. ' + args.prompt : 'Edit ' + sourceLabel + '. Change only: ' + args.prompt,
@@ -5075,7 +5078,7 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
       : args.fixProportion ? 'Preserve exact facial identity, hair, outfit/garment cut and layers, body pose, expression, camera framing, lighting, background and all unaffected people.' : 'Preserve all other visible details, identities, composition, lighting and rendering style unless the requested change requires otherwise.',
       ...assets.map((ref,i)=>'Image '+(2+Number(!!guide)+Number(!!face)+proportionEditInputs.length+i)+' shows '+ref.purpose+'.'),
       args.preserve ? 'Preserve explicitly: ' + args.preserve : '', research].filter(Boolean).join('\n');
-    const call = imageCall({ directory: episode, assetId: args.id, inputs: [...(guide ? [resolve(boardDir, guide.path)] : []), input, ...(face ? [resolve(boardDir, face)] : []), ...proportionEditInputs, ...assets.map(a=>resolve(boardDir,a.path))], prompt,
+    const call = imageCall({ directory: episode, assetId: args.id, inputs: [...(targetFirst?[input]:[]),...(guide ? [resolve(boardDir, guide.path)] : []), ...(targetFirst?[]:[input]), ...(face ? [resolve(boardDir, face)] : []), ...proportionEditInputs, ...assets.map(a=>resolve(boardDir,a.path))], prompt,
       size:args.size, imageSize:args.imageSize, width: editWidth, height: editHeight, outDir: join(boardDir, 'images'), stem: `${args.id}-${args.role ?? args.frame}`, what: 'this frame edit' });
     if (staleBeat || imageFramingStatus(shot, win).status === 'stale') warnings.push({ level: 'warn', where: args.id, what: 'image_framing_stale: this edit inherits an image made from older shot inputs; normal generation rebuilds all current references and framing' });
     if (Math.abs(editWidth / editHeight - (wide ? 16 / 9 : 9 / 16)) > 0.001)
