@@ -419,10 +419,17 @@ export function cameraReviewPacket(episode, board, sceneNo, confineRoot) {
                     for (const issue of work.error.issues)
                         directionProblems.push(`camera_work_invalid: ${id} ${issue.path.join('.')} ${issue.message}`);
             }
-            if (depth)
-                for (const error of contract.validateDepth(depth)) {
-                    directionProblems.push(`camera_depth_invalid: ${id} ${error}`);
-                }
+            for (const error of contract.shotDepthErrors(card)) {
+                directionProblems.push(`camera_depth_invalid: ${id} ${error}`);
+            }
+        }
+        if (photographic && depth && depth.mode !== 'none') {
+            const measured = spatial.get(id)?.frames?.[0]?.metrics;
+            if (!measured?.focusRange || (measured.focusTargets?.length ?? 0) < (Array.isArray(depth.planes) ? depth.planes.length : 1))
+                advice.push('camera_focus_unverified: ' + id + ' check the named details in the picture. The opening has no measured range bound to those targets.');
+            if (!isV2)
+                for (const error of contract.shotDepthErrors(card))
+                    advice.push('camera_depth_invalid: ' + id + ' ' + error);
         }
         if (photographic && (card.shot?.feel || card.shot?.info) && !depth) {
             advice.push('camera_depth_unset: ' + id + ' needs a sharp subject or planes that support its viewer response and discovery order.');
@@ -482,7 +489,7 @@ export function cameraReviewPacket(episode, board, sceneNo, confineRoot) {
         }
         if (scene && isV2 && card.moments?.length) {
             const planned = moments.attentionIssues(scene, card, board.STORY.language);
-            const observed = observedReadIssues(join(episode, 'storyboard'), card, notes.shots[card.id ?? ''], planned);
+            const observed = observedReadIssues(join(episode, 'storyboard'), card, notes.shots[card.id ?? ''], planned, board);
             for (const issue of [...planned, ...landingIssues(card), ...observed]) {
                 if (issue.level === 'bad')
                     (coverage.routeProblems ??= []).push(issue.what);
@@ -689,7 +696,8 @@ export function recordObservation(episode, board, sceneNo, expectedRevision, inp
         throw new Error('observed_read_moment: choose a shot with visible moments.');
     const { shotId, observedReads } = input;
     if (observedReads) {
-        const note = { ...observedReads, basis: playbackNotes().basis(card) };
+        const note = { ...observedReads, basis: playbackNotes().basis(card, observedReads.windows),
+            ...(observedReads.windows.some(w => w.observedFocus) ? { focusSet: playbackNotes().focusSet(board, card) } : {}) };
         if (!playbackNotes().intervals(card, note, observedReads.mediaSha256))
             throw new Error('observed_read_moment: choose a current moment on ' + shotId);
         if (!selectedSourceMatches(directory, card, observedReads.mediaSha256))

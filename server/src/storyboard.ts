@@ -104,6 +104,8 @@ interface Contract {
   validateEyeline(value: unknown): string[];
   DEPTH_SCHEMA: Record<string, unknown>;
   validateDepth(value: unknown): string[];
+  depthTargetErrors(value: unknown): string[];
+  shotDepthErrors(card: Shot): string[];
   VOCAB: {
     SCALES: string[]; SIZES: string[]; ANGLES: string[]; TYPES: string[]; BEATS: string[]; INFO_TYPES: string[];
     SHARE_TYPES: string[]; HOOK_TYPES: string[]; HOOK_FORMS: string[]; ARCS: string[];
@@ -2054,6 +2056,15 @@ export function applyPatch(win: Board, patch: StoryboardApplyArgs, opts: { outli
       throw new Error('shot_size: use a physical scale for size and set viewpoint, arrangement and cutRole independently');
     if (plan?.angle === 'over' && original?.shot?.angle !== 'over')
       throw new Error('shot_angle: set an over-the-shoulder viewpoint with view.mode');
+    // A dialogue or timing edit must not force a rewrite of historical framing labels.
+    const targetKey = (card?: Shot) => JSON.stringify([card?.shot?.depth?.mode,card?.shot?.depth?.focus,card?.shot?.depth?.planes,
+      card?.shot?.depth?.focusId,card?.shot?.depth?.planeIds,
+      card?.visual?.guideFrames?.flatMap(g=>g.imageDirection?.focus === undefined ? [] : [g.imageDirection.focus]) ?? [],
+      card?.shot?.techniques?.filter(t=>t.id==='camera.rack-focus').map(t=>[t.from,t.to]) ?? []]);
+    if (targetKey(shot) !== targetKey(original)) {
+      const errors = contract().shotDepthErrors(shot);
+      if (errors.length) throw new Error('shot_depth_invalid: '+shot.id+' '+errors.join('. '));
+    }
     if (plan?.depth?.sound && plan.depth.sound !== original?.shot?.depth?.sound) {
       const { sound, ...depth } = plan.depth;
       shot.sound = { ...shot.sound, perspective: shot.sound?.perspective ?? sound };

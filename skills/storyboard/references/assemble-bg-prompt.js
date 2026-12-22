@@ -295,13 +295,16 @@ function spaceSentence(opts) {
   const line = (opts.line || "").trim();
   const light = (opts.light || "").trim();
   const bits = [];
-  const eye = require("./structure-contract.js").eyelineText(opts.eyeline);
+  const contract = require("./structure-contract.js");
+  const eye = contract.eyelineText(opts.eyeline);
   if (layout) bits.push(layout.replace(/^from the camera[,:]\s*/i, ""));
   if (facing) bits.push(facing);
   if (eye && opts.eyeline.mode !== "none") bits.push(eye);
-  const composition = require("./structure-contract.js").compositionText(opts.composition);
+  const composition = contract.compositionText(opts.composition);
   if (composition) bits.push(composition);
-  const depth = require("./structure-contract.js").depthText(opts.depth);
+  const errors = opts.depth ? contract.validateDepth(opts.depth) : [];
+  if (errors.length) throw new Error('shot_depth_invalid: '+errors.join('. '));
+  const depth = contract.depthText(opts.depth);
   if (depth) bits.push(depth);
   if (line) bits.push("keep " + line + " true in this frame");
   if (light) bits.push(light);
@@ -326,13 +329,16 @@ function frameOptions(scene, frame = 'start') {
   const end = frame === 'end', moving = camera.movement && !/^(static|fixed|locked)/i.test(String(camera.movement).trim());
   const endpoint = end && !!(camera.end || moving);
   const rack = require('./film-techniques.js').selected(scene).find(t => t.entry?.fields.focus === 'rack');
-  const depth = rack && (end ? rack.to : rack.from)
+  const guide = visual.guideFrames?.find(g=>end ? g.cameraAnchor==='end' : g.cameraAnchor==='start' || g.triggers?.includes('opening'));
+  const focus = guide?.imageDirection?.focus;
+  const depth = focus ? require('./structure-contract.js').guideDepth(sh.depth?.mode,focus,rack)
+    : rack && (end ? rack.to : rack.from)
     ? { mode: 'shallow', reads: 1, focus: end ? rack.to : rack.from }
     : sh.depth;
   const scope = require('./scene-direction.js');
   const framing = scope.framing(scene);
   return { frame, noPerson:require('./shot-view.js').withoutPeople(scene), cutRole:framing.cutRole, framingTerms:endpoint ? [] : scope.framingTerms(scene), omitFraming: endpoint, size: endpoint ? undefined : framing.size, angle: endpoint ? undefined : framing.angle,
-    techniques: sh.techniques, depth, camera, stillCamera: sh.render?.mode === 'still_camera' ? sh.render.camera : null,
+    techniques: focus && rack ? sh.techniques.filter(t=>t.id!==rack.id) : sh.techniques, depth, camera, stillCamera: sh.render?.mode === 'still_camera' ? sh.render.camera : null,
     ...(end ? { endState: scope.closingState(scene) } : { layout: sp.layout, facing: sp.facing, line: sp.line, light: sp.light,
       composition: sh.composition, eyeline: sh.eyeline }),
     // A view replaces camera crop/orientation, not actor placement or interaction.
@@ -348,6 +354,7 @@ function imageOptions(card, mark, focus, lensMm) {
   const end = mark?.cameraAnchor === 'end';
   const options = start ? frameOptions(card) : {omitFraming:true, camera:{}};
   const row = mark || card.visual?.guideFrames?.find(g=>g.triggers?.includes('opening') || g.cameraAnchor==='start');
+  focus ??= row?.imageDirection?.focus;
   const plan = require('./scene-direction.js').plannedCamera(undefined,card);
   const camera = {...options.camera};
   if (lensMm) camera.lensMm = lensMm;
@@ -361,7 +368,7 @@ function imageOptions(card, mark, focus, lensMm) {
     options.techniques = options.techniques?.filter(t=>t.id!==rack.id);
     if (end && rack.to) focus ??= rack.to;
   }
-  if (focus) options.depth = Array.isArray(focus) ? {mode:'deep',planes:focus} : {mode:'shallow',focus};
+  if (focus) options.depth = require('./structure-contract.js').guideDepth(card.shot?.depth?.mode, focus,rack);
   if (options.depth) {
     const {reason, ...depth} = options.depth;
     options.depth = depth;

@@ -398,7 +398,8 @@ function sceneState(board) {
       for (const item of actors) if (spec && !roster.has(item.id) && (i===2 || sample?.subjects?.[item.id]?.inFrame))
         warn('spatial_unregistered '+phase+' '+item.id);
       const focusKey=guideFrame || matchedGuide;
-      const focus=(focusKey && lookup(focusPlan,'guide-'+focusKey)) || lookup(focusPlan,phase) || focusPlan?.start;
+      const currentMark=(focusKey && lookup(focusPlan,'guide-'+focusKey)) || lookup(focusPlan,phase);
+      const focus=currentMark || focusPlan?.start;
       const settings=focus?.distanceM===undefined ? visual.camera : {...visual.camera,focusDistanceM:focus.distanceM,
         fStop:focus.fStop ?? visual.camera?.fStop};
       const metrics = {downDeg:tilt(camera),focusRange:optics(camera,settings),axes:[]};
@@ -459,7 +460,13 @@ function sceneState(board) {
         const size=guide?.framing?.size || (i===2 && card.shot?.landing?.size) || card.shot?.size;
         const depth=card.shot?.depth;
         const intended=depth?.focusId ?? (depth?.mode==='shallow' ? main : undefined);
-        const targets=new Set(focus?.ids ?? (intended ? [intended] : []));
+        const planes=phase==='start' && Array.isArray(depth?.planeIds) ? depth.planeIds : undefined;
+        const measure=depth?.planeIds ? currentMark : focus;
+        const mapped=planes ?? (depth?.focusId ? [depth.focusId] : undefined);
+        const targets=new Set(measure?.ids ?? mapped ?? (intended ? [intended] : []));
+        if (phase==='start' && mapped?.some(id=>!targets.has(id)))
+          warn('spatial_focus_binding '+phase+' '+mapped.join(' '));
+        if (depth?.planeIds && (planes || measure)) metrics.requireFocus=true;
         const inRange=(id,d)=>{
           if (range && (d<range.nearM || range.farM!==null && d>range.farM))
             warn('spatial_focus_miss '+id+' '+phase);
@@ -469,7 +476,7 @@ function sceneState(board) {
         const marks=Object.keys(focus?.props || {});
         for (const id of marks) if (faces.has(id) && vector(focus.props[id]))
           warn('spatial_prop_orientation_missing '+phase+' '+id);
-        if (focus || depth?.focusId) {
+        if (measure || mapped) {
           if (!range) warn('spatial_focus_optics_missing '+phase);
           metrics.focusTargets=[];
           for (const id of new Set([...targets,...marks])) {
@@ -486,6 +493,12 @@ function sceneState(board) {
             if (!distance) {warn('spatial_focus_target_missing '+phase+' '+id);continue;}
             metrics.focusTargets.push({id,depth:distance});
             inRange(id,distance);
+          }
+          if (phase==='start' && planes) {
+            const depths=planes.map(id=>metrics.focusTargets.find(t=>t.id===id)?.depth);
+            if (depths.some(value=>!Number.isFinite(value))) warn('spatial_focus_binding '+phase+' '+planes.join(' '));
+            else if (depths.some((value,index)=>index>0 && value<depths[index-1]))
+              warn('spatial_focus_order '+phase+' '+planes.join(' '));
           }
           // A visible subject relinquishing focus must leave the sharp
           // plane. Checking only that the new mark is sharp misses a deep hold.
@@ -523,7 +536,7 @@ function sceneState(board) {
             if (limits && (p.bodySpan<limits[0]-allowance || p.bodySpan>limits[1]+allowance))
               warn('spatial_size_mismatch '+size+' '+p.id);
           }
-          if (!focus && (depth?.mode==='deep' || depth?.focus===p.id || intended===p.id))
+          if (!focus && !mapped && !depth?.planeIds && (depth?.mode==='deep' || depth?.focus===p.id || intended===p.id))
             inRange(p.id,p.depth);
         }
       }
@@ -640,7 +653,10 @@ function compare(plan,observations) {
       if (!actual) {problems.push('spatial_missing '+label+' '+p.id); continue;}
       if (p.edgeOn && !actual.edgeOn) problems.push('spatial_prop_edge '+label+' '+p.id);
       if (actual.edgeOn && p.incidence?.camera!==undefined) problems.push('spatial_prop_facing '+label+' '+p.id);
-      if (actual.focus==='soft' && frame.metrics?.focusTargets?.some(t=>t.id===p.id))
+      const required=frame.metrics?.focusTargets?.some(t=>t.id===p.id);
+      if (required && frame.metrics.requireFocus && !actual.focus)
+        problems.push('spatial_unverified focus '+label+' '+p.id);
+      if (actual.focus==='soft' && required)
         problems.push('spatial_focus_soft '+label+' '+p.id);
       if (frame.metrics?.rackSoft) {
         if (actual.focus==='sharp' && frame.metrics.rackSoft.includes(p.id))

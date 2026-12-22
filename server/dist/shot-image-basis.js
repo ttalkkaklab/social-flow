@@ -50,22 +50,22 @@ export function pictureOpening(shot, scene) {
     return shot.moments?.[0]?.visible ?? boundPictureBeat(shot, scene)?.opening ?? '';
 }
 /** A camera mark need not stand for an acting moment. It still belongs to one setup. */
-export function guideImageBasis(card, guide, board) {
+export function guideImageBasis(card, guide, board, previousDepth = false) {
     const id = guide.momentIds?.[0];
     if (id)
-        return momentImageBasis(card, id, board);
-    return pictureBasis(card, guide, { id: guide.id, visible: guide.picture }, board);
+        return momentImageBasis(card, id, board, previousDepth);
+    return pictureBasis(card, guide, { id: guide.id, visible: guide.picture }, board, previousDepth);
 }
 /** A reference is valid for this camera and this instant, independent of the guide's array index. */
-export function momentImageBasis(card, momentId, board) {
+export function momentImageBasis(card, momentId, board, previousDepth = false) {
     const moment = card.moments?.find(m => m.id === momentId);
     if (!moment)
         throw new Error('moment_missing: no moment ' + momentId + ' on ' + card.id);
     const guide = card.visual?.guideFrames?.find(row => row.momentIds?.includes(momentId));
     const { id, beatKey, visible, atFrame, referenceUse } = moment;
-    return pictureBasis(card, guide, { id, beatKey, visible, atFrame, referenceUse }, board);
+    return pictureBasis(card, guide, { id, beatKey, visible, atFrame, referenceUse }, board, previousDepth);
 }
-function pictureBasis(card, guide, state, board) {
+function pictureBasis(card, guide, state, board, previousDepth = false) {
     const { shot, visual } = card;
     if (guide && card.moments?.length) {
         const scene = board?.STRUCTURE?.scenes.find(row => row.no === card.scene);
@@ -78,8 +78,11 @@ function pictureBasis(card, guide, state, board) {
         if (sample != null && sample > 0 && sample < 1)
             state.sample = sample;
     }
+    const rack = shot?.techniques?.find(t => t.id === 'camera.rack-focus');
     return createHash('sha256').update(JSON.stringify({ ...state,
+        ...(!previousDepth && guide?.cameraAnchor === 'end' && !guide.imageDirection && rack?.to ? { landingFocus: rack.to } : {}),
         ...(guide?.imageDirection ? { mark: imageMarkBasis(card, guide), extras: visual?.extras,
+            ...(!previousDepth && !rack && !isOpening(guide) && guide.imageDirection.focus && shot?.depth?.mode === 'moderate' ? { depthMode: 'moderate' } : {}),
             ...(isOpening(guide) ? { expression: visual?.expression, depth: shot?.depth, optics: visual?.camera, techniques: shot?.techniques } :
                 guide?.cameraAnchor === 'end' ? { landing: shot?.landing, techniques: shot?.techniques } : {}) } : {}),
         camera: shot?.cameraWork, location: shot?.location, angle: shot?.angle, size: shot?.size, azimuth: shot?.coverage?.azimuth, viewDescription: shot?.coverage?.viewDescription,
@@ -102,13 +105,13 @@ export function stagedGuide(preview, key) {
 }
 // Keep guide bytes separate from generated pixels. The reviewer attests to
 // visual quality later, against the digest of the actual video input.
-export function stagedPictureBasis(card, win, key) {
+export function stagedPictureBasis(card, win, key, previousDepth = false) {
     const row = key === 'end' ? card.visual?.guideFrames?.find(g => g.cameraAnchor === 'end') :
         key.startsWith('guide-') ? card.visual?.guideFrames?.[Number(key.slice(6)) - 1] : undefined;
     const scene = win.STRUCTURE?.scenes.find(s => s.no === card.scene);
     // A scene-level move (including micro.scale) can change the opening lens
     // even when every authored shot key and the saved guide remain unchanged.
-    const basis = row ? guideImageBasis(card, row, win) : startImageBasis(card, win.FORMAT, sceneImageDirection(win, card));
+    const basis = row ? guideImageBasis(card, row, win, previousDepth) : startImageBasis(card, win.FORMAT, sceneImageDirection(win, card));
     return routingHash({ basis, format: win.FORMAT, scene: card.scene, beat: card.pictureBeat,
         direction: scene?.directionDefaults, location: scene?.locationId,
         framing: card.timeline?.framing, characters: card.visual?.characterInputs,

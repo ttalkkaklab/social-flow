@@ -422,3 +422,32 @@ test('horizontal bearing and reference roles distinguish a reverse from a repeat
   assert.equal(checkBearing(view,'From thirty four degrees nearer his front. From 34 degrees closer to profile.'),'shot_azimuth_conflict');
   assert.equal(checkBearing(view,'Horizontal camera bearing 35 degrees'),'shot_azimuth_conflict');
 });
+
+test('the still and video compilers agree about moderate action and a two-plane rack landing',async()=>{
+  const {default:stills}=await import('../../skills/storyboard/references/assemble-bg-prompt.js');
+  const {default:contract}=await import('../../skills/storyboard/references/structure-contract.js');
+  const start={triggers:['opening'],cameraAnchor:'start',imageDirection:{focus:'the offered hand'}};
+  const end={triggers:['result'],cameraAnchor:'end',imageDirection:{focus:['the smile','the observer']}};
+  const card={shot:{depth:{mode:'moderate',focus:'the hand and sleeve',reason:'Hide the reveal'}},
+    visual:{guideFrames:[start,end]}};
+  const at=mark=>contract.depthText(stills.imageOptions(card,mark,mark.imageDirection.focus).depth);
+  assert.match(at(start),/Moderate.*the offered hand/);
+  assert.match(at(end),/Moderate.*the smile and the observer/);
+  const words=()=>shotVisualWords(card,{}, {},'');
+  assert.match(words(),/Moderate.*the offered hand/);
+  assert.doesNotMatch(words(),/Hide the reveal/);
+  card.shot.depth={mode:'shallow',focus:'the offered hand'};
+  card.shot.techniques=[{id:'camera.rack-focus',from:'the offered hand',to:'the smile',on:'the latch clicks'}];
+  assert.doesNotMatch(at(start),/smile|observer|latch/);
+  assert.match(at(end),/Deep.*smile.*observer/);
+  assert.doesNotMatch(at(end),/offered hand|latch/);
+  assert.match(words(),/Rack focus from the offered hand to the smile, cued by the latch clicks\. After the pull, keep the smile and the observer sharp together/);
+  assert.match(words(),/Opening focus\. Shallow.*offered hand/);
+  delete start.imageDirection.focus;
+  card.shot.depth={mode:'moderate',focus:'the sleeve'};
+  assert.match(words(),/Opening focus\. Shallow.*offered hand/);
+  assert.match(at(end),/Deep.*smile.*observer/);
+  assert.match(contract.depthText(stills.frameOptions(card,'end').depth),/Deep.*smile.*observer/);
+  end.imageDirection.focus='medium shot';
+  assert.throws(words,/shot_depth_invalid/);
+});

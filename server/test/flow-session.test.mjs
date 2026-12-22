@@ -707,7 +707,7 @@ test('Flow binds the shot depth and focus cue to the outgoing prompt',async t=>{
   write();
   const sharedDiscovery=await call('diff',scope);
   assert.deepEqual(sharedDiscovery.blockers,[]);
-  assert.match(sharedDiscovery.prompt,/Opening focus\. Shallow depth of field: only the boat is sharp/);
+  assert.match(sharedDiscovery.prompt,/Opening focus\. Shallow depth of field: keep the boat crisp/);
   assert.match(sharedDiscovery.prompt,/Rack focus from the boat to the shore, cued by the boat turns/);
 
   shot.shot.info='The viewer sees the shore before the boat turns.';
@@ -1365,4 +1365,69 @@ test('structured Flow sends the projected motion and its required outcome once t
   shot.videoDirection.prompt='The boat flies away. '+shot.videoDirection.prompt;
   write();
   assert.ok((await call('diff',unit)).blockers.includes('action_projection_drift'));
+});
+
+test('new Flow keeps a single optical direction outside quoted text and blocks conflicting templates',async t=>{
+  const {call,shot,write}=await fixture(t);
+  const original=shot.videoDirection.prompt;
+  const old='Shallow depth of field: only boat is sharp, everything nearer and farther falls softly out of focus.';
+  const current='Shallow depth of field: keep boat crisp with natural texture and gentle separation from the surroundings.';
+  shot.videoDirection.prompt=[original,old,old.toUpperCase(),current].join('\n');
+  write();
+  const plan=await call('diff',scope);
+  assert.equal(plan.prompt.split(current).length,2);
+  assert.doesNotMatch(plan.prompt,/falls softly/i);
+  assert.deepEqual(plan.blockers,[]);
+  shot.videoDirection.prompt=original+'\nThe sign reads "'+current+'".';
+  write();
+  const quoted=await call('diff',scope);
+  assert.ok(quoted.prompt.includes('"'+current+'"'));
+  assert.equal(quoted.prompt.split(current).length,3);
+  shot.videoDirection.prompt=original+'\nDeep depth of field: keep the whole shore sharp.';
+  write();
+  assert.ok((await call('diff',scope)).blockers.includes('shot_depth_conflict'));
+  shot.videoDirection.prompt=original+' '+old+' '+current.replace('boat','Dr. Kim at 1.5 m')+'\nOpening focus. Deep depth of field: sharp focus from water in the foreground through boat in the middle ground to shore in the background, all at once; depth intent: Establish the lake.';
+  shot.shot.info='The oar and the paddle touch the water together.';
+  shot.shot.directedFor=shot.shot.intentKey=intentKey(shot);
+  shot.shot.depth={mode:'moderate',planes:['oar','paddle']};
+  write();
+  const revised=await call('diff',scope);
+  assert.deepEqual(revised.blockers,[]);
+  assert.match(revised.prompt,/Moderate depth of field: keep oar and paddle crisp/);
+  assert.equal(revised.prompt.match(/depth of field/gi).length,1);
+  assert.doesNotMatch(revised.prompt,/Opening focus|Establish the lake|Dr\. Kim/);
+  shot.videoDirection.prompt=original+' Old note. Shallow depth of field: keep the room bright. A hand stays crisp with natural texture and gentle separation from the surroundings.';
+  write();
+  const partial=await call('diff',scope);
+  assert.ok(partial.blockers.includes('shot_depth_conflict'));
+  assert.match(partial.prompt,/A hand stays crisp/);
+});
+
+test('an invalid old framing label blocks dispatch but its signed Flow job can still finish',async t=>{
+  const {episode,call,shot,board,write,prepare,calls,resultId}=await fixture(t);
+  const {settings}=await call('diff',scope);
+  await call('generate',await prepare());
+  shot.shot.depth={mode:'shallow',focus:'민혁 미디엄'};
+  board.STORY.language='ko';
+  write();
+  const current=await call('diff',scope);
+  assert.ok(current.blockers.includes('shot_depth_invalid'));
+  assert.doesNotMatch(current.prompt,/only 민혁 미디엄/);
+  const file=join(episode,'../../.work/google-flow/session.json');
+  const state=JSON.parse(fs.readFileSync(file,'utf8'));
+  const job=state.jobs[requestId];
+  // Frozen with the 0.136.13 compiler, before the target check or wording change.
+  const source='f87efa7d9dbfb0d71a10246ec275201d1aefadaf38aedad9695f2a5df57e77b1';
+  const text=['The camera holds a static frame.','Hold still. No voices. Lapping water.',
+    'Close-up, the face and the top of the shoulders, crown lightly cropped, at eye level.',
+    'Shallow depth of field: only 민혁 미디엄 is sharp, everything nearer and farther falls softly out of focus.',
+    'Keep one uninterrupted shot. Follow these states in order without cuts: Open on Start One boat rests on water. Then It glides to the right. Then A ripple reaches the shore.'].join('\n');
+  const manifest=routingHash({root:episode,binding:state.binding,settings,source,text});
+  job.source.manifest=job.manifest=manifest;
+  const {phase,planId,...signed}=job;
+  job.planId=routingHash(signed);
+  fs.writeFileSync(file,JSON.stringify(state));
+  assert.equal((await call('observe',request)).phase,'candidate');
+  assert.equal((await call('download',{...request,resultId})).phase,'completed');
+  assert.equal(calls.filter(c=>c==='generate').length,1);
 });

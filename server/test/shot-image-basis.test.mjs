@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sceneImageDirection, startImageBasis } from '../dist/shot-image-basis.js';
+import { guideImageBasis, sceneImageDirection, startImageBasis } from '../dist/shot-image-basis.js';
 
 test('the card a writer is about to save reads the scene direction of the board card it replaces', () => {
   const card = { id: 's1', scene: 1, shot: { size: 'ms' }, visual: {} };
@@ -14,4 +14,20 @@ test('the card a writer is about to save reads the scene direction of the board 
 test('a horizontal camera change invalidates a prior opening even at the same crop and height',()=>{
   const basis=azimuth=>startImageBasis({shot:{size:'mcu',angle:'eye',coverage:{azimuth}}},'9x16','');
   assert.notEqual(basis(35),basis(145));
+});
+
+test('a changed landing target invalidates the still while the previous Flow basis stays reproducible',()=>{
+  const rack={id:'camera.rack-focus',from:'palm',to:'smile'};
+  const guide={cameraAnchor:'end',picture:'He waits.'};
+  const card={id:'s1',shot:{techniques:[rack]},visual:{guideFrames:[guide]}};
+  const basis=old=>guideImageBasis(card,guide,undefined,old);
+  const legacy=basis(true),before=basis();
+  rack.to='eyes';
+  assert.notEqual(basis(),before);
+  assert.equal(basis(true),legacy);
+  card.shot.techniques=[];
+  guide.imageDirection={focus:'hand'};
+  const single=basis();
+  card.shot.depth={mode:'moderate',focus:'fingers'};
+  assert.notEqual(basis(),single);
 });

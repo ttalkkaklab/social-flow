@@ -5223,7 +5223,7 @@ test('a GenAI scene sends one cast for the speakers of all its shots, by the pan
   f.save();
   const fitted = planVideo({episode:f.episode, sceneNo:1, requestId:'pooled', args:{reserveUsd:0}}, false);
   assert.match(fitted.directionWarnings.find(warning => warning.startsWith('scene_prompt_fitted')),
-    /cap the scene leaves out repeated sentences and the long panel sentence; depth and lighting notes; vocal directions and delivery labels; shot expressions$/);
+    /cap the scene leaves out repeated sentences and the long panel sentence; lighting and attention notes; vocal directions and delivery labels; shot expressions$/);
   assert.doesNotMatch(fitted.args.prompt, /hall lamp|brows raised/);
   assert.match(fitted.args.prompt, /The host waits\.[\s\S]*The guest steps in\./);
   const fittedWire = genaiSceneBody(fitted.args, file => 'asset://' + path.basename(file)).input.prompt;

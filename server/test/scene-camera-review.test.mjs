@@ -368,6 +368,41 @@ test('the selected source has its own clock and a replacement invalidates its me
   card.moments[1].readWindow={start:5,end:5.5};
   assert.equal(preview().status,'ready');
   assert.doesNotMatch((packet().cameraCoverage.routeProblems??[]).join(),/moment_read_trim/);
+  card.shot.depth={mode:'moderate',planes:['digits','indicator']};
+  const windows=[{momentId:'last',start:4.125,end:4.167,observedFocus:[{subject:'digits',sharpness:'soft'}]}];
+  writeFileSync(notes.receipt(directory,1).file,JSON.stringify({[card.id]:{
+    basis:notes.basis(card,windows),mediaSha256:sha256,windows}}));
+  assert.match(packet().advice.join(),/observed_focus_soft.*digits/);
+  assert.match(packet().advice.join(),/observed_focus_unverified.*indicator/);
+  assert.ok(preview().findings.some(f=>f.code==='observed_focus_soft'));
+  board.SB_DOC={spatialContinuity:{version:1,places:{desk:{focusMarks:{[card.id]:{start:{ids:['timer'],distanceM:3}}}}}}};
+  card.place='desk';
+  assert.ok(preview().findings.some(f=>f.code==='observed_focus_stale'));
+  assert.ok(!preview().findings.some(f=>f.code==='observed_focus_soft'));
+  delete card.place;
+  delete board.SB_DOC;
+  for (const edit of [c=>c.shot.depth.planes.reverse(),c=>c.visual={camera:{fStop:4}},
+    c=>c.shot.techniques=[{id:'camera.rack-focus',on:'ring'}],c=>c.moments[1].readWindow.start=4,
+    c=>c.visual={guideFrames:[{imageDirection:{focus:'hour hand'}}]}]) {
+    const changed=structuredClone(card);
+    edit(changed);
+    assert.equal(notes.intervals(changed,notes.receipt(directory,1).shots[card.id],sha256),undefined);
+  }
+  const saved=card.shot;
+  const pull={id:'camera.rack-focus',from:'the watch',to:'the dial',fromId:'watch',toId:'dial'};
+  card.shot={...card.shot,techniques:[pull],depth:{mode:'shallow',focus:pull.from}};
+  const observe=subjects=>{
+    const windows=[{momentId:'last',start:4.125,end:4.167,observedFocus:subjects.map(subject=>({subject,sharpness:'sharp'}))}];
+    writeFileSync(notes.receipt(directory,1).file,JSON.stringify({[card.id]:{
+      basis:notes.basis(card,windows),mediaSha256:sha256,windows}}));
+    return preview().findings.filter(f=>f.code==='observed_focus_unverified').map(f=>f.message).join();
+  };
+  assert.equal(observe(['dial']),'');
+  card.visual={guideFrames:[{cameraAnchor:'end',triggers:['result'],imageDirection:{focus:['the dial','the hand']}}]};
+  assert.match(observe(['the dial']),/the hand/);
+  assert.equal(observe(['the dial','the hand']),'');
+  delete card.visual;
+  card.shot=saved;
   card.edit.out=3.25;
   writeFileSync(join(directory,clip),'another take');
   assert.match(packet().cameraCoverage.routeProblems.join(),/moment_read_trim/);

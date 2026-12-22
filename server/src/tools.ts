@@ -930,7 +930,7 @@ const compositionInput = (() => {
   catch { return { type: 'object', description: 'Composition contract unavailable: restore skills/storyboard/references/structure-contract.js' }; }
 })();
 const depthInput = (() => {
-  try { return { type: 'object', additionalProperties: true, description: 'Choose the focal planes from viewer discovery order. Name one sharp subject or near-to-far planes.',
+  try { return { type: 'object', additionalProperties: true, description: 'Name concrete details. Choose shallow for one plane, moderate for shared action, deep for near and far clues.',
     properties: storyboardContract().DEPTH_SCHEMA.properties }; }
   catch { return { type: 'object', description: 'Depth contract unavailable: restore skills/storyboard/references/structure-contract.js' }; }
 })();

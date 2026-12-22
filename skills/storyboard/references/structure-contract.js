@@ -312,16 +312,18 @@
     type: 'object', additionalProperties: false, required: ['mode'],
     description: 'Optical depth in this shot. Name the sharp plane or the subjects that remain clear across distances. Several people can share a plane.',
     properties: {
-      mode: { type: 'string', enum: ['shallow', 'deep', 'none'], description: 'shallow = one plane sharp, the rest soft; deep = every named plane sharp at once; none = not applicable' },
+      mode: { type: 'string', enum: ['shallow', 'moderate', 'deep', 'none'], description: 'shallow isolates a plane, moderate keeps the action clear, deep connects near and far planes, none skips optical depth' },
       reads: { type: 'integer', minimum: 1, description: 'How many separate things the viewer must read in this frame at the same time (a face, a document, a person in the doorway)' },
-      focus: { type: 'string', minLength: 1, description: 'shallow: the sharp subject or subjects on the same focal plane' },
+      focus: { type: 'string', minLength: 1, description: 'Visible detail on one plane for shallow focus or within the action for moderate focus. Do not use a framing label' },
       focusId: { type: 'string', minLength: 1, description: 'Measured focus subject ID in the shared set. Use focus for the photographic intent.' },
-      planes: { type: 'array', minItems: 2, maxItems: 3, items: { type: 'string', minLength: 1 }, description: 'deep: what reads on each plane, listed front to back' },
+      planes: { type: 'array', minItems: 2, maxItems: 3, items: { type: 'string', minLength: 1 }, description: 'deep or moderate: what reads on each plane, listed front to back' },
+      planeIds: { type: 'array', minItems: 2, maxItems: 3, items: { type: 'string', minLength: 1 }, description: 'Optional spatial IDs in the same order as planes' },
       sound: { type: 'string', enum: ['near', 'full'], description: 'Historical input. Record new listening choices in sound.perspective independently of optical depth' },
       reason: { type: 'string', minLength: 1, description: 'Optional visual intent. Required for none to explain why optical depth does not apply' }
     },
     allOf: [
       { if: { properties: { mode: { const: 'shallow' } } }, then: { required: ['focus'] } },
+      { if: { properties: { mode: { const: 'moderate' } } }, then: { oneOf: [{required:['focus']}, {required:['planes']}] } },
       { if: { properties: { mode: { const: 'deep' } } }, then: { required: ['planes'] } },
       { if: { properties: { mode: { const: 'none' } } }, then: { required: ['reason'] } }
     ]
@@ -329,7 +331,26 @@
   const PHOTO_MODES = ['still_camera', 'generated_video', 'stock_video'];
   const FOCUS_EFFECTS = ['focus-in', 'rack-focus'];
   const photoRoute = mode => !mode || PHOTO_MODES.includes(mode);
-  function validateDepth(d) {
+  // Match a framing label at the end, including a subject followed by its shot size.
+  // Distance phrases like "the hand at medium distance" name an actual target.
+  const FRAME_CODE = /(?:^|[\s:·,(/-])(?:e?cu|mcu|m?fs|els|ls|ws|ms|ots|pov)$/i;
+  const FRAME_EN = /(?:^|[\s:·,(/-])(?:(?:extreme[ -]?)?(?:medium[ -]?)?close[ -]?up(?:[ -]?shot)?|(?:extreme[ -]?)?(?:wide|long|medium|full|two|three|group|bust|establishing|over[ -]the[ -]shoulder)[ -]?shot|(?:low|high|eye[ -]?level)[ -]?angle)$|^(?:medium|wide|full|long)$/i;
+  const FRAME_KO = /(?:^|[\s:·,(/-])(?:(?:익스트림\s*)?(?:미디[엄움]\s*)?(?:클로즈[ -]?업|클로즈|미디[엄움]|와이드|웨이스트|오버\s*숄더)(?:\s*[숏샷])?|(?:바스트|풀|롱|투|쓰리|그룹)\s*[숏샷]|(?:낮은|높은|고정|로우|하이|눈높이)\s*(?:시점|구도|앵글)|시점|구도)$|^바스트$/;
+  function depthTargetErrors(d) {
+    const errors = [];
+    for (const raw of [d?.focus, ...(Array.isArray(d?.planes) ? d.planes : [])]) {
+      const label = typeof raw==='string' && raw.trim().replace(/[).!。]+$/, '');
+      if (label && (FRAME_CODE.test(label) || FRAME_EN.test(label) || FRAME_KO.test(label)))
+        errors.push('"' + raw.trim() + '" describes framing. Name the visible detail to keep sharp.');
+    }
+    for (const key of ['planes','planeIds']) {
+      const values = d?.[key];
+      if (Array.isArray(values) && new Set(values.map(v=>String(v).trim().toLowerCase())).size !== values.length)
+        errors.push(key + ' must name distinct targets in near-to-far order');
+    }
+    return errors;
+  }
+  function validateDepth(d, historical = false) {
     if (!d || typeof d !== 'object' || Array.isArray(d)) return ['depth must be an object'];
     const errors = [], required = new Set(DEPTH_SCHEMA.required);
     Object.keys(d).forEach(k => {
@@ -340,11 +361,31 @@
       if (r.type === 'integer' && !posInt(v)) errors.push(k + ' must be a positive integer');
       if (r.type === 'array' && (!Array.isArray(v) || v.length < r.minItems || v.length > r.maxItems || v.some(x => !text(x)))) errors.push(k + ' lists two or three planes, front to back, each nonempty text');
     });
-    DEPTH_SCHEMA.allOf.forEach(b => { if (b.if.properties.mode.const === d.mode) b.then.required.forEach(k => required.add(k)); });
+    DEPTH_SCHEMA.allOf.forEach(b => { if (b.if.properties.mode.const === d.mode) b.then.required?.forEach(k => required.add(k)); });
     required.forEach(k => { if (d[k] === undefined) errors.push(k + ' is required for ' + (d.mode || 'depth')); });
     if (d.mode === 'none' && Object.keys(d).some(k => !['mode', 'reason'].includes(k))) errors.push('none carries only mode and reason');
     if (d.mode === 'shallow' && d.planes !== undefined) errors.push('shallow names one focus, not planes');
     if (d.mode === 'deep' && d.focus !== undefined) errors.push('deep names planes, not one focus');
+    if (d.mode === 'moderate' && (d.focus === undefined) === (d.planes === undefined))
+      errors.push('moderate requires either focus or planes');
+    if (d.planeIds !== undefined && (!Array.isArray(d.planes) || d.planes.length !== d.planeIds?.length || d.focusId !== undefined))
+      errors.push('planeIds must match planes one-to-one and replace focusId');
+    if (historical && (d.mode === 'moderate' || d.planeIds !== undefined)) errors.push('unknown historical depth');
+    return historical ? errors : errors.concat(depthTargetErrors(d));
+  }
+  function guideDepth(mode, focus, rack = false) {
+    const planes = Array.isArray(focus);
+    return {mode:!rack && mode === 'moderate' ? mode : planes ? 'deep' : 'shallow', ...(planes ? {planes:focus} : {focus})};
+  }
+  function shotDepthErrors(card) {
+    const depth = card.shot?.depth;
+    const errors = depth ? validateDepth(depth) : [];
+    for (const guide of card.visual?.guideFrames || []) {
+      const focus = guide.imageDirection?.focus;
+      if (focus !== undefined) errors.push(...validateDepth(guideDepth(depth?.mode, focus)));
+    }
+    const rack = card.shot?.techniques?.find(t=>t.id==='camera.rack-focus');
+    if (rack) for (const focus of [rack.from,rack.to]) errors.push(...depthTargetErrors({focus}));
     return errors;
   }
   function depthNeeded(s) {
@@ -363,21 +404,27 @@
       if (!photoRoute(r.mode)) return;
       const add = (msg, level) => out.push({ level: level || (draft ? 'later' : 'bad'), where: 'shot ' + (i + 1), what: 'shot.depth: ' + msg });
       if (d === undefined) {
-        if (depthNeeded(s)) add('name the sharp subject or planes and record shallow or deep, or none with a reason', s.scene && shots.some(x => x && x.scene === s.scene && x.shot && x.shot.depth) ? undefined : 'warn');
+        if (depthNeeded(s)) add('name the sharp subject or planes and record shallow, moderate or deep, or none with a reason', s.scene && shots.some(x => x && x.scene === s.scene && x.shot && x.shot.depth) ? undefined : 'warn');
         return;
       }
       const errors = validateDepth(d);
-      errors.forEach(msg => add(msg, 'bad'));
-      if (errors.length || d.mode === 'none') return;
+      const targets = depthTargetErrors(d);
+      errors.forEach(msg => add(msg, targets.includes(msg) ? 'warn' : 'bad'));
+      if (!d || d.mode === 'none') return;
       const effect = r.mode === 'still_camera' && r.camera && r.camera.effect;
-      if (d.mode === 'deep' && FOCUS_EFFECTS.includes(effect)) add(effect + ' blurs every plane but one; deep focus keeps them all sharp — choose pull, pan, push or a hold, or declare shallow');
+      if (d.mode !== 'shallow' && FOCUS_EFFECTS.includes(effect)) add(effect + ' blurs every plane but one. Choose pull, pan, push or a hold, or declare shallow');
 
     });
     return out;
   }
-  function depthText(d) {
-    if (!d || validateDepth(d).length || d.mode === 'none') return '';
-    const intent = d.reason ? '; depth intent: ' + d.reason : '';
+  // Only signed Flow recovery requests the previous wording, including the old reason.
+  function depthText(d, historical = false) {
+    if (!d || validateDepth(d, historical).length || d.mode === 'none') return '';
+    if (d.mode === 'moderate') return 'Moderate depth of field: keep ' + (d.focus || d.planes.join(' and ')) +
+      ' crisp throughout the action, with gentle separation from the distant background';
+    if (d.mode === 'shallow' && !historical) return 'Shallow depth of field: keep ' + d.focus +
+      ' crisp with natural texture and gentle separation from the surroundings';
+    const intent = historical && d.reason ? '; depth intent: ' + d.reason : '';
     if (d.mode === 'shallow') return 'Shallow depth of field: only ' + d.focus + ' is sharp, everything nearer and farther falls softly out of focus' + intent;
     // "deep focus" is in neither the LTX nor the Vertex prompt guide; both read the planes spelled out front to back.
     const p = d.planes, middle = p.length > 2 ? ' through ' + p.slice(1, -1).join(' and ') + ' in the middle ground' : '';
@@ -2108,7 +2155,7 @@
     return blockers.concat(check(win, opts).map(f => ({...f, level: f.level === 'later' ? 'later' : 'warn'})));
   }
   const PRODUCTION_MODES = ['full_video','video_80','video_50','video_30','video_lt10','no_video'];
-  const api = { VERSION, MOVING_JOIN_SECONDS, photoRoute, episodeTitle, COMPOSITION_SCHEMA, validateComposition, compositionNeeded, checkCompositions, compositionText, DEPTH_SCHEMA, validateDepth, depthNeeded, checkDepths, depthText, EYELINE_SCHEMA, validateEyeline, checkEyelines, eyelineNeeded, eyelineText, VOCAB: { SCALES: SIZES.slice(0, SIZES.indexOf('insert')), SIZES, ANGLES, TYPES, BEATS, INFO_TYPES, SHARE_TYPES, HOOK_TYPES, HOOK_FORMS, ARCS,
+  const api = { VERSION, MOVING_JOIN_SECONDS, photoRoute, episodeTitle, COMPOSITION_SCHEMA, validateComposition, compositionNeeded, checkCompositions, compositionText, DEPTH_SCHEMA, guideDepth, shotDepthErrors, depthTargetErrors, validateDepth, depthNeeded, checkDepths, depthText, EYELINE_SCHEMA, validateEyeline, checkEyelines, eyelineNeeded, eyelineText, VOCAB: { SCALES: SIZES.slice(0, SIZES.indexOf('insert')), SIZES, ANGLES, TYPES, BEATS, INFO_TYPES, SHARE_TYPES, HOOK_TYPES, HOOK_FORMS, ARCS,
                                   RENDER_MODES, PRODUCTION_MODES, CHARGES_OPEN, CHARGES_CLOSE, TRANSITION_RE },
                 check, sequenceRanges, replayReferences, sceneGeography, sceneBoundaries, joinOwner, modelJoin, sceneExitPlan, boundPictureBeat, sceneEditReview, sceneEditFindings, sceneBoundaryFindings, continuityReviews, timeMoves, timeDigest, actionLoad, shotCoverageSeconds, shotSpeakerFinding, shotBoundaryFinding, shotSentenceFinding, executionCheck, guidedCheck, castOf, outlineGaps, castGaps, iconGaps, imageGaps, shotImage, promptBasis, promptDrift, videoLines, sync, outline, slugOf, ownerOf };
   if (typeof module === 'object' && module.exports) module.exports = api;

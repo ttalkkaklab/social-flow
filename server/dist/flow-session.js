@@ -183,7 +183,7 @@ function sheetPlan(files, state) {
 }
 // A staged picture has two independent witnesses. shot_image records what
 // it composed from, and the reviewer selects the exact finished pixels.
-function checkStagedImages(card, board, files, items, input, aspect, failures) {
+function checkStagedImages(card, board, files, items, input, aspect, failures, previousDepth) {
     const preview = stagedPreview(card);
     const pictures = card.visual?.stagedPictures;
     const staging = card.shot?.location?.staging;
@@ -212,7 +212,7 @@ function checkStagedImages(card, board, files, items, input, aspect, failures) {
             try {
                 if (!pin || !guide || pin.shotId !== card.id || pin.fingerprint !== preview.fingerprint ||
                     pin.guide !== guide.sha256 || files.inspect(guide.path).sha256 !== pin.guide ||
-                    pin.image !== item.sha256 || pin.basis !== stagedPictureBasis(card, board, key))
+                    pin.image !== item.sha256 || pin.basis !== stagedPictureBasis(card, board, key, previousDepth))
                     failures.add('staged_picture_required');
                 const image = readImageMetadata(files.locate(item.path, files.channel));
                 if (image.sha256 !== item.sha256 || Math.abs(image.width / image.height / (aspect === '9:16' ? 9 / 16 : 16 / 9) - 1) > .01)
@@ -256,7 +256,7 @@ function flowDurations(episode, state, requests) {
         durations.set(id, seconds);
     return durations;
 }
-function manifest(input, binding, state, replay, skipEligibility = !!replay, previousAssets = !!replay) {
+function manifest(input, binding, state, replay, skipEligibility = !!replay, previousAssets = !!replay, previousDepth = previousAssets || !!replay) {
     const legacy = replay === 'legacy';
     const { episode, sceneNo, part, mode, resolution, seconds } = input;
     const previous = !!replay && replay !== 'preI2v';
@@ -264,7 +264,7 @@ function manifest(input, binding, state, replay, skipEligibility = !!replay, pre
     const loaded = readBoard(path.join(files.directory, 'scenes.js'), files.read('scenes.js'));
     const win = loaded.win;
     // Recover current jobs with the same input filters used at dispatch, even after review receipts expire.
-    const report = prepareFlow({ action: 'inspect', episode, sceneNo, part }, input.noPreviz === true, legacy, replay === 'timed' || legacy, previous && replay !== 'previousPrompt' && replay !== 'registrationOnly', previous, !!replay, { ...loaded, previousAssets }, skipEligibility);
+    const report = prepareFlow({ action: 'inspect', episode, sceneNo, part }, input.noPreviz === true, legacy, replay === 'timed' || legacy, previous && replay !== 'previousPrompt' && replay !== 'registrationOnly', previous, !!replay, { ...loaded, previousAssets, previousDepth }, skipEligibility);
     const images = new Map();
     const failures = new Set();
     const visible = new Set();
@@ -439,7 +439,7 @@ function manifest(input, binding, state, replay, skipEligibility = !!replay, pre
         failures.add('motion_ingredients_required');
     if (motion && items.at(-1) !== motion)
         failures.add('motion_order');
-    const reviewedStart = !replay && card ? checkStagedImages(card, win, files, items, input, aspect, failures) : undefined;
+    const reviewedStart = !replay && card ? checkStagedImages(card, win, files, items, input, aspect, failures, previousDepth) : undefined;
     if (!replay && input.reviewedStart && !reviewedStart)
         failures.add('staged_review_mismatch');
     if (!replay && card && stagedPreview(card) && !reviewedStart)
@@ -696,6 +696,9 @@ function recoverPlan(source, binding, state, expected) {
     const current = manifest(source, binding, state, undefined, true);
     if (current.manifest === expected)
         return current;
+    const previousDepth = manifest(source, binding, state, undefined, true, false, true);
+    if (previousDepth.manifest === expected)
+        return previousDepth;
     // Retain reviewed Start, aspect and footage filters for jobs predating asset binding.
     const previousAssets = manifest(source, binding, state, undefined, true, true);
     if (previousAssets.manifest === expected)

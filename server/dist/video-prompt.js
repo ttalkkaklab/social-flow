@@ -524,7 +524,7 @@ export function checkBearing(value, prose) {
         if (typeof view.azimuth === 'number' && Number(match[1]) !== view.azimuth)
             return 'shot_azimuth_conflict';
 }
-export function shotVisualDirection(shot, concise = false) {
+export function shotVisualDirection(shot, concise = false, previousDepth = false) {
     const plan = object(shot.shot), camera = object(object(shot.visual).camera);
     const words = load('../../skills/storyboard/references/assemble-bg-prompt.js');
     const views = load('../../skills/storyboard/references/shot-view.js');
@@ -552,12 +552,24 @@ export function shotVisualDirection(shot, concise = false) {
     }));
     const movement = text(camera.movement), settle = cameraLanding(camera), moveWords = cameraMoveWords(camera);
     const rack = picked.find(t => t.entry?.fields.focus);
+    if (!previousDepth) {
+        const errors = contract.shotDepthErrors(shot);
+        if (errors.length)
+            throw new Error('shot_depth_invalid: ' + shot.id + ' ' + errors.join('. '));
+    }
+    const guides = shot.visual?.guideFrames ?? [];
+    const opening = guides.find(g => g.cameraAnchor === 'start' || g.triggers?.includes('opening'))?.imageDirection?.focus;
+    const landing = guides.find(g => g.cameraAnchor === 'end')?.imageDirection?.focus;
+    const arrival = !previousDepth && rack && landing ? ' After the pull, keep ' +
+        (Array.isArray(landing) ? landing.join(' and ') + ' sharp together' : landing + ' sharp') + '.' : '';
     const focusWords = !rack ? '' : sentence((rack.from && rack.to ? `Rack focus from ${rack.from} to ${rack.to}` : rack.entry.label.en) +
-        (rack.on ? ', cued by ' + rack.on : ''));
+        (rack.on ? ', cued by ' + rack.on : '')) + arrival;
     const size = words.frameSizeWords(frame.size, framingCamera, noPerson, frame.cutRole) || (!viewWords && frame.crop) || '', angle = words.ANGLE_WORDS[frame.angle];
     const sizeWords = sentence(size || ''), angleWords = sentence(angle || '');
     const framing = sentence([concise ? size?.split(',')[0] : size, angle, ...directions().framingTerms(shot)].filter(Boolean).join(', '));
-    const depth = plan.depth ? contract.depthText(plan.depth) : '';
+    const firstTarget = opening ?? rack?.from;
+    const initial = !previousDepth && firstTarget ? contract.guideDepth(object(plan.depth).mode, firstTarget, rack) : plan.depth;
+    const depth = contract.depthText(initial, previousDepth);
     const depthWords = sentence(depth && rack ? 'Opening focus. ' + depth : depth);
     // Viewpoint and framing techniques were previously displayed as icons but omitted from shot_prompt.
     const other = picked.filter(t => t.entry && ['camera', 'framing'].includes(t.entry.category) &&
@@ -671,8 +683,10 @@ export function sceneShotNotes(card, concise = false, productionOnly = false, un
     return { action: actions.join(' ') || notes.fallback.map(english).find(Boolean) || '', sound: english(notes.sound), blocking,
         end, beats: [...notes.beats, ...notes.motion].map(english).filter(Boolean) };
 }
-export function shotVisualParts(shot, rows, common, end, framing, concise = false, localized = false) {
-    const dir = shotVisualDirection(shot, concise), visual = object(shot.visual), camera = object(visual.camera);
+export function shotVisualParts(shot, rows, common, end, framing, concise = false, localized = false, previousDepth = false) {
+    const dir = shotVisualDirection(shot, concise, previousDepth), visual = object(shot.visual), camera = object(visual.camera);
+    if (!localized && [dir.depthWords, dir.focusWords].some(words => words && nonEnglishOutsideQuotes(words)))
+        throw new Error('video_prompt_language: ' + shot.id + ' write optical targets in English for this video route.');
     const expression = expressionWords(shot);
     // Keep an authored opening once if the timeline and structured view describe the identical crop.
     const crop = text(object(camera.view).crop).replace(/[.\s]+$/, '');
@@ -680,7 +694,9 @@ export function shotVisualParts(shot, rows, common, end, framing, concise = fals
     // Lighting and attention are design notes; the screen axis and continuity keep the space.
     const rowKind = (key) => key === 'camera' ? 'camera' : ['lighting', 'shotLight', 'attention'].includes(key) ? 'design' : 'space';
     const parts = [{ kind: 'framing', text: repeatsCrop(framing) ? '' : framing }, { kind: 'framing', text: dir.framing },
-        ...dir.openingView.map(text => ({ kind: 'view', text })), { kind: 'focus', text: dir.focusWords }, { kind: 'depth', text: dir.depthWords },
+        ...dir.openingView.map(text => ({ kind: 'view', text })),
+        ...(previousDepth ? [{ kind: 'focus', text: dir.focusWords }, { kind: 'depth', text: dir.depthWords }] :
+            [{ kind: 'depth', text: dir.depthWords }, { kind: 'focus', text: dir.focusWords }]),
         ...dir.accentWords.map(text => ({ kind: 'accent', text })),
         ...Object.entries(rows).filter(([key, row]) => key !== 'soundPerspective' && !common[key] &&
             !(key === 'continuityChange' && heldMove.test(text(camera.movement)) && repeatsCrop(row.value))).map(([key, row]) => ({ kind: rowKind(key), text: attributeWords(key, row, camera) })),

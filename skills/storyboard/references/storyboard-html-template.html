@@ -2246,9 +2246,10 @@ window.STORYBOARD_READY = (async function () {
       depthKey: "depth of field",
       camMoveKey: "camera move · one per shot", camFocusKey: "focus · adds to a move",
       camGroup: { fix: "Locked", travel: "Travel", lens: "Lens", turn: "Rotate", follow: "Follow", rise: "Orbit · height", body: "Body-mounted", accent: "Beat accent" },
-      depth: { shallow: "shallow depth", deep: "deep focus", none: "no depth choice", unset: "depth not planned" },
+      depth: { shallow: "shallow depth", moderate: "moderate depth", deep: "deep focus", none: "no depth choice", unset: "depth not planned" },
       depthHint: {
         shallow: "One plane stays sharp and the rest falls soft. Name the sharp target: whose eye, which object. A blurred background is never the default.",
+        moderate: "Keep the expression and gesture clear across the action. Separate the distant background gently.",
         deep: "Every named plane is sharp, listed front to back. Stage the viewing order with movement, a line or light.",
         none: "No depth to choose, as on a flat chart or a text plate.",
         unset: "No depth plan is recorded for this shot."
@@ -2640,9 +2641,10 @@ window.STORYBOARD_READY = (async function () {
       depthKey: "심도",
       camMoveKey: "카메라 이동 · 샷당 하나", camFocusKey: "초점 · 이동에 더함",
       camGroup: { fix: "고정", travel: "앞뒤 이동", lens: "렌즈", turn: "회전", follow: "따라가기", rise: "궤도·높이", body: "몸에 붙은 카메라", accent: "순간 강조" },
-      depth: { shallow: "얕은 심도", deep: "딥포커스", none: "심도 선택 없음", unset: "심도 미설정" },
+      depth: { shallow: "얕은 심도", moderate: "중간 심도", deep: "딥포커스", none: "심도 선택 없음", unset: "심도 미설정" },
       depthHint: {
         shallow: "한 면만 선명하고 나머지는 부드럽게 흐려집니다. 누구의 눈인지, 어떤 물건인지 선명한 대상을 적으세요. 배경 흐림은 기본값이 아닙니다.",
+        moderate: "인물이 움직여도 표정과 손짓이 함께 선명하게 보입니다. 먼 배경만 살짝 흐려집니다.",
         deep: "이름을 적은 모든 면이 앞부터 뒤까지 선명합니다. 움직임, 시선, 빛으로 보는 순서를 만드세요.",
         none: "평면 그래프나 글자 판처럼 심도를 고르지 않는 컷입니다.",
         unset: "이 샷에는 심도 계획이 기록되지 않았습니다."
@@ -4355,6 +4357,7 @@ window.STORYBOARD_READY = (async function () {
   var DEPTH_FAR = '<circle cx="22.5" cy="9" r="2.4"/><path d="M18.2 17.4c.6-3 2.3-4.3 4.3-4.3s3.7 1.3 4.3 4.3"/>';
   var DEPTH_ICON = {
     shallow: DEPTH_NEAR + '<g style="opacity:.32">' + DEPTH_FAR + "</g>",
+    moderate: DEPTH_NEAR + '<g style="opacity:.65">' + DEPTH_FAR + "</g>",
     deep: DEPTH_NEAR + DEPTH_FAR,
     none: '<rect x="6" y="8" width="20" height="16" rx="3"/><path d="M8 26L24 6"/>',
     unset: '<circle cx="16" cy="16" r="9" stroke-dasharray="3 3.2"/><circle cx="16" cy="16" r="1.6" class="ico-fill"/>'
@@ -4513,7 +4516,7 @@ window.STORYBOARD_READY = (async function () {
     return (T.transitionNames[kind] || kind) + " — " + (T.transitionHint[kind] || "") +
       (kind === "push" || kind === "whip" ? "\n" + T.transitionDirKey : "") + "\n" + kind + (kind === "push" || kind === "whip" ? ":l2r|r2l|u2d|d2u" : "");
   }
-  function depthTitle(mode) { var g = window.FILM_TECHNIQUES.guide("depth", mode); return (T.depth[mode] || mode) + " — " + (LANG === "ko" && g ? guideTip(g) : (T.depthHint[mode] || "")) + (mode === "shallow" || mode === "deep" ? "\n" + T.depthRule : ""); }
+  function depthTitle(mode) { var g = window.FILM_TECHNIQUES.guide("depth", mode); return (T.depth[mode] || mode) + " — " + (LANG === "ko" && g ? guideTip(g) : (T.depthHint[mode] || "")) + (mode === "shallow" || mode === "moderate" || mode === "deep" ? "\n" + T.depthRule : ""); }
   /* Render-route pictograms — what makes the picture move: an AI clip, an HTML animation,
      or a camera over a photo. Same tile and the same 2px line as the size icons. */
   var RENDER_ICON = {
@@ -4643,7 +4646,7 @@ window.STORYBOARD_READY = (async function () {
       }).join("") + "</div>" +
       '<div class="size-key" data-topic="focus"><span class="kt">' + esc(T.camFocusKey) + "</span>" + camKeyTile("camera.rack-focus") + "</div>" +
       '<div class="size-key" data-topic="depth"><span class="kt">' + esc(T.depthKey) + "</span>" +
-      ["shallow", "deep", "none"].map(function (k) {
+      ["shallow", "moderate", "deep", "none"].map(function (k) {
         return '<span class="k" tabindex="0" data-tip="' + esc(depthTitle(k)) + '">' + depthIcon(k) + '<span>' + esc(T.depth[k]) + "</span></span>";
       }).join("") + "</div>" +
       '<div class="size-key joins" data-topic="transition"><span class="kt">' + esc(T.transitionKey) + "</span>" +
@@ -7048,7 +7051,7 @@ window.STORYBOARD_READY = (async function () {
       dtip = (LANG === 'ko' ? '심도: ' : 'Depth: ') + dlabel;
       if (depth && typeof depth.reads === 'number') dtip += LANG === 'ko' ? ' · 읽을 정보 ' + depth.reads + '개' : ' · ' + depth.reads + ' thing(s) to read';
       if (depth && dc) { var dtext = dc.depthText(depth); if (dtext) dtip += '\n' + dtext; }
-      if (depth && depth.reason && dmode === 'none') dtip += '\n' + depth.reason;
+      if (depth && depth.reason) dtip += '\n' + depth.reason;
       var deff = s.shot && s.shot.render && s.shot.render.camera && s.shot.render.camera.effect;
       if (deff === 'focus-in' || deff === 'rack-focus') dtip += LANG === 'ko' ? '\n스틸 레인의 초점은 타원 마스크 흉내입니다. 같은 거리의 물체가 다르게 흐려지면 그 컷은 초점 효과 대상이 아닙니다.' : '\nThe still lane fakes focus with an elliptical mask. If objects at the same distance blur differently, this cut is not a focus-effect cut.';
       dtip += LANG === 'ko' ? '\n계획 검사입니다. 실제 초점은 이미지·영상에서 확인합니다.' : '\nPlan check. Confirm the actual focus in the image and video.';
