@@ -994,6 +994,9 @@ test('a single local edit replaces the speech estimate only for playback',t=>{
   q.phase='plan';
   assert.equal(read().editedSeconds,estimate);
   q.phase='edit';
-  board.SB_DOC.shotReviewClips.s0002=['shared','clip.mp4'];
-  assert.equal(read().editedSeconds,estimate);
+  symlinkSync('clip.mp4',join(dir,'alias.mp4'));
+  for (const file of ['clip.mp4','./clip.mp4','alias.mp4']) {
+    board.SB_DOC.shotReviewClips.s0002=['shared',file];
+    assert.equal(read().editedSeconds,estimate);
+  }
 });
