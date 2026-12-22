@@ -1356,68 +1356,68 @@ var require_lockfile = __commonJS({
       });
     }
     function updateLock(file3, options) {
-      const lock4 = locks[file3];
-      if (lock4.updateTimeout) {
+      const lock5 = locks[file3];
+      if (lock5.updateTimeout) {
         return;
       }
-      lock4.updateDelay = lock4.updateDelay || options.update;
-      lock4.updateTimeout = setTimeout(() => {
-        lock4.updateTimeout = null;
-        options.fs.stat(lock4.lockfilePath, (err4, stat5) => {
-          const isOverThreshold = lock4.lastUpdate + options.stale < Date.now();
+      lock5.updateDelay = lock5.updateDelay || options.update;
+      lock5.updateTimeout = setTimeout(() => {
+        lock5.updateTimeout = null;
+        options.fs.stat(lock5.lockfilePath, (err4, stat5) => {
+          const isOverThreshold = lock5.lastUpdate + options.stale < Date.now();
           if (err4) {
             if (err4.code === "ENOENT" || isOverThreshold) {
-              return setLockAsCompromised(file3, lock4, Object.assign(err4, { code: "ECOMPROMISED" }));
+              return setLockAsCompromised(file3, lock5, Object.assign(err4, { code: "ECOMPROMISED" }));
             }
-            lock4.updateDelay = 1e3;
+            lock5.updateDelay = 1e3;
             return updateLock(file3, options);
           }
-          const isMtimeOurs = lock4.mtime.getTime() === stat5.mtime.getTime();
+          const isMtimeOurs = lock5.mtime.getTime() === stat5.mtime.getTime();
           if (!isMtimeOurs) {
             return setLockAsCompromised(
               file3,
-              lock4,
+              lock5,
               Object.assign(
                 new Error("Unable to update lock within the stale threshold"),
                 { code: "ECOMPROMISED" }
               )
             );
           }
-          const mtime = mtimePrecision.getMtime(lock4.mtimePrecision);
-          options.fs.utimes(lock4.lockfilePath, mtime, mtime, (err5) => {
-            const isOverThreshold2 = lock4.lastUpdate + options.stale < Date.now();
-            if (lock4.released) {
+          const mtime = mtimePrecision.getMtime(lock5.mtimePrecision);
+          options.fs.utimes(lock5.lockfilePath, mtime, mtime, (err5) => {
+            const isOverThreshold2 = lock5.lastUpdate + options.stale < Date.now();
+            if (lock5.released) {
               return;
             }
             if (err5) {
               if (err5.code === "ENOENT" || isOverThreshold2) {
-                return setLockAsCompromised(file3, lock4, Object.assign(err5, { code: "ECOMPROMISED" }));
+                return setLockAsCompromised(file3, lock5, Object.assign(err5, { code: "ECOMPROMISED" }));
               }
-              lock4.updateDelay = 1e3;
+              lock5.updateDelay = 1e3;
               return updateLock(file3, options);
             }
-            lock4.mtime = mtime;
-            lock4.lastUpdate = Date.now();
-            lock4.updateDelay = null;
+            lock5.mtime = mtime;
+            lock5.lastUpdate = Date.now();
+            lock5.updateDelay = null;
             updateLock(file3, options);
           });
         });
-      }, lock4.updateDelay);
-      if (lock4.updateTimeout.unref) {
-        lock4.updateTimeout.unref();
+      }, lock5.updateDelay);
+      if (lock5.updateTimeout.unref) {
+        lock5.updateTimeout.unref();
       }
     }
-    function setLockAsCompromised(file3, lock4, err4) {
-      lock4.released = true;
-      if (lock4.updateTimeout) {
-        clearTimeout(lock4.updateTimeout);
+    function setLockAsCompromised(file3, lock5, err4) {
+      lock5.released = true;
+      if (lock5.updateTimeout) {
+        clearTimeout(lock5.updateTimeout);
       }
-      if (locks[file3] === lock4) {
+      if (locks[file3] === lock5) {
         delete locks[file3];
       }
-      lock4.options.onCompromised(err4);
+      lock5.options.onCompromised(err4);
     }
-    function lock3(file3, options, callback) {
+    function lock4(file3, options, callback) {
       options = {
         stale: 1e4,
         update: null,
@@ -1447,7 +1447,7 @@ var require_lockfile = __commonJS({
             if (err5) {
               return callback(operation.mainError());
             }
-            const lock4 = locks[file4] = {
+            const lock5 = locks[file4] = {
               lockfilePath: getLockFile(file4, options),
               mtime,
               mtimePrecision: mtimePrecision2,
@@ -1456,7 +1456,7 @@ var require_lockfile = __commonJS({
             };
             updateLock(file4, options);
             callback(null, (releasedCallback) => {
-              if (lock4.released) {
+              if (lock5.released) {
                 return releasedCallback && releasedCallback(Object.assign(new Error("Lock is already released"), { code: "ERELEASED" }));
               }
               unlock(file4, { ...options, realpath: false }, releasedCallback);
@@ -1475,12 +1475,12 @@ var require_lockfile = __commonJS({
         if (err4) {
           return callback(err4);
         }
-        const lock4 = locks[file4];
-        if (!lock4) {
+        const lock5 = locks[file4];
+        if (!lock5) {
           return callback(Object.assign(new Error("Lock is not acquired/owned by you"), { code: "ENOTACQUIRED" }));
         }
-        lock4.updateTimeout && clearTimeout(lock4.updateTimeout);
-        lock4.released = true;
+        lock5.updateTimeout && clearTimeout(lock5.updateTimeout);
+        lock5.released = true;
         delete locks[file4];
         removeLock(file4, options, callback);
       });
@@ -1517,7 +1517,7 @@ var require_lockfile = __commonJS({
         }
       }
     });
-    module.exports.lock = lock3;
+    module.exports.lock = lock4;
     module.exports.unlock = unlock;
     module.exports.check = check3;
     module.exports.getLocks = getLocks;
@@ -1595,7 +1595,7 @@ var require_proper_lockfile = __commonJS({
     "use strict";
     var lockfile3 = require_lockfile();
     var { toPromise, toSync, toSyncOptions } = require_adapter();
-    async function lock3(file3, options) {
+    async function lock4(file3, options) {
       const release = await toPromise(lockfile3.lock)(file3, options);
       return toPromise(release);
     }
@@ -1615,8 +1615,8 @@ var require_proper_lockfile = __commonJS({
     function checkSync(file3, options) {
       return toSync(lockfile3.check)(file3, toSyncOptions(options));
     }
-    module.exports = lock3;
-    module.exports.lock = lock3;
+    module.exports = lock4;
+    module.exports.lock = lock4;
     module.exports.unlock = unlock;
     module.exports.lockSync = lockSync;
     module.exports.unlockSync = unlockSync;
@@ -110132,7 +110132,7 @@ var require_scene_acting = __commonJS({
         const view = require_shot_view().checked(camera.view);
         const catalogue = require_film_techniques();
         const directed = view ? { ...scene, shot: { ...scene.shot, techniques: (scene.shot?.techniques || []).filter((t2) => catalogue.byId[t2.id]?.category !== "framing" && !catalogue.byId[t2.id]?.fields.viewpoint) } } : scene;
-        const lock3 = cameraLock(camera);
+        const lock4 = cameraLock(camera);
         const actions2 = new Set(performance3.filter((event) => event.kind === "action").map((event) => event.videoDirection || event.text));
         const keys5 = ["before", "action", "after", "continuity"].filter((key) => design2[key] && !(key === "action" && actions2.has(design2[key])));
         const seen = new Set(keys5.map((key) => design2[key]));
@@ -110148,8 +110148,8 @@ var require_scene_acting = __commonJS({
           ...states,
           catalogue.instructions(directed),
           ...view ? [require_shot_view().instructions(view)] : [],
-          ...[...view ? [] : ["framing"], "movement", ...lock3 ? [] : ["speed", "cue", "target", "path"], "end"].filter((key) => camera[key]).map((key) => `Camera ${key}: ${camera[key]}`),
-          ...lock3 ? [lock3] : []
+          ...[...view ? [] : ["framing"], "movement", ...lock4 ? [] : ["speed", "cue", "target", "path"], "end"].filter((key) => camera[key]).map((key) => `Camera ${key}: ${camera[key]}`),
+          ...lock4 ? [lock4] : []
         ].join("\n");
       }
       const VIDEO_TEXT_POLICY = "Keep the entire video image text-free: no subtitles, captions, dialogue text, typography, letters, logos or watermarks, including during speech.";
@@ -115364,8 +115364,8 @@ var require_model_settings = __commonJS({
       const file3 = settingsPath(workspace);
       if (selectedWorkspace !== void 0 && selectedWorkspace !== fs34.realpathSync(workspace)) throw new Error("Selected workspace differs from the settings directory");
       fs34.mkdirSync(path55.dirname(file3), { recursive: true });
-      const lock3 = `${file3}.lock`;
-      fs34.mkdirSync(lock3);
+      const lock4 = `${file3}.lock`;
+      fs34.mkdirSync(lock4);
       try {
         const current2 = readSettings(workspace);
         if (expectedRevision === void 0 && current2.config) throw new Error("Settings already exist; use update with the current revision and explicit user request");
@@ -115392,7 +115392,7 @@ var require_model_settings = __commonJS({
         writeJson(file3, config3);
         return readSettings(workspace);
       } finally {
-        fs34.rmdirSync(lock3);
+        fs34.rmdirSync(lock4);
       }
     }
     function snapshotSettings(workspace, episode, { orderedAuthoring = false } = {}) {
@@ -134924,10 +134924,10 @@ function withinDirectory(root, file3) {
   const relative6 = path6.relative(root, file3);
   return relative6 === "" || !relative6.startsWith(".." + path6.sep) && relative6 !== ".." && !path6.isAbsolute(relative6);
 }
-function staleFileLock(lock3) {
+function staleFileLock(lock4) {
   try {
-    if (Date.now() - fs7.statSync(lock3).mtimeMs > 6e4) return true;
-    const [pid, host2] = fs7.readFileSync(lock3, "utf8").split("@");
+    if (Date.now() - fs7.statSync(lock4).mtimeMs > 6e4) return true;
+    const [pid, host2] = fs7.readFileSync(lock4, "utf8").split("@");
     if (host2 !== os.hostname() || !/^\d+$/.test(pid)) return false;
     try {
       process.kill(Number(pid), 0);
@@ -135113,18 +135113,36 @@ var genaiProductionWait = {
   maxSeconds: 60 * 60,
   sleep: (ms, signal) => sleep4(ms, void 0, { signal })
 };
+var productionHoldSchema = external_exports.object({
+  error: external_exports.object({ code: external_exports.literal("service_unavailable"), message: external_exports.string().startsWith("production_priority:") }).strict()
+}).strict();
+var ProductionHold = class extends GenaiRequestError {
+};
+var GenaiSubmissionCancelled = class extends Error {
+  name = "AbortError";
+  constructor() {
+    super("GenAI submission cancelled before acceptance");
+  }
+};
 async function requestGenai(method, route2, body, timeoutMs = 6e4, onResponse, signal, requestId3, credentialRoute = route2) {
+  const submitting = method === "POST" && route2 === GENERATIONS_ROUTE;
   let waited = 0;
   for (; ; ) {
+    if (submitting && signal?.aborted) throw new GenaiSubmissionCancelled();
     try {
-      return await requestGenaiOnce(method, route2, body, timeoutMs, onResponse, signal, requestId3, credentialRoute);
+      return await requestGenaiOnce(method, route2, body, timeoutMs, onResponse, submitting ? void 0 : signal, requestId3, credentialRoute);
     } catch (error2) {
-      if (!(error2 instanceof GenaiRequestError) || error2.httpStatus !== 503 || !error2.message.includes("production_priority")) throw error2;
+      if (!submitting || !(error2 instanceof ProductionHold)) throw error2;
       const seconds2 = Math.min(Math.max(error2.retryAfterSeconds ?? 120, 30), 600);
       if (waited + seconds2 > genaiProductionWait.maxSeconds)
         throw new GenaiRequestError(`${error2.message} (still held after ${waited} s of production-priority waits)`, false, 503, seconds2);
       waited += seconds2;
-      await genaiProductionWait.sleep(seconds2 * 1e3, signal);
+      try {
+        await genaiProductionWait.sleep(seconds2 * 1e3, signal);
+      } catch (cause) {
+        if (signal?.aborted) throw new GenaiSubmissionCancelled();
+        throw cause;
+      }
     }
   }
 }
@@ -135141,14 +135159,17 @@ async function requestGenaiOnce(method, route2, body, timeoutMs, onResponse, sig
   const text6 = await response2.text();
   if (!response2.ok) {
     const detail = text6.replaceAll(key, "[redacted]").slice(0, 2e3);
+    let priorityHold = false;
     let terminal = response2.status >= 400 && response2.status < 500 && ![408, 409, 425].includes(response2.status);
     try {
       const evidence = JSON.parse(text6);
+      priorityHold = response2.status === 503 && productionHoldSchema.safeParse(evidence).success;
       terminal ||= typeof evidence.request_id === "string" && ["failed", "FAILED", "error"].includes(evidence.status ?? evidence.output?.task_status);
     } catch {
     }
     const retryAfter = response2.headers.get("retry-after");
-    throw new GenaiRequestError(
+    const Failure = priorityHold ? ProductionHold : GenaiRequestError;
+    throw new Failure(
       `ASTRA GenAI HTTP ${response2.status}: ${detail}`,
       terminal,
       response2.status,
@@ -137312,9 +137333,9 @@ function compileAction(board, scene, spec, tracks) {
   }
   if (!spec.source) need("S0", "source", source3, "Choose a literal source span from the scene or shot.");
   else if (!source3.some((s2) => s2?.includes(spec.source))) fail3("source evidence changed");
-  for (const lock3 of [...scene.actionSpec?.locks ?? [], ...spec.locks ?? []]) {
-    const { row: row2, key } = editLeaf(spec, lock3.path);
-    if (row2[key] !== lock3.value || !source3.some((s2) => s2?.includes(lock3.evidence)) || !spec.locks?.some((l) => actionDigest(l) === actionDigest(lock3))) fail3("locked fact " + lock3.path);
+  for (const lock4 of [...scene.actionSpec?.locks ?? [], ...spec.locks ?? []]) {
+    const { row: row2, key } = editLeaf(spec, lock4.path);
+    if (row2[key] !== lock4.value || !source3.some((s2) => s2?.includes(lock4.evidence)) || !spec.locks?.some((l) => actionDigest(l) === actionDigest(lock4))) fail3("locked fact " + lock4.path);
   }
   const clauses = [];
   const ids2 = /* @__PURE__ */ new Map(), names = Object.keys(spec.entities);
@@ -150787,9 +150808,9 @@ async function register(raw, expectedSha256) {
   if (expectedSha256 && expectedSha256 !== digest10)
     throw new Error("modelark_asset_stale: the sheet no longer matches the approved image");
   const { project: project2, scope: scope2 } = libraryScope();
-  const lock3 = path20.join(folder, ".modelark-portrait.lock");
-  const release = await import_proper_lockfile2.default.lock(identity, { lockfilePath: lock3, stale: 12e4, update: 1e4, retries: 0 }).catch((error2) => {
-    if (error2.code === "ELOCKED") throw new Error("modelark_asset_busy: another registration holds " + lock3);
+  const lock4 = path20.join(folder, ".modelark-portrait.lock");
+  const release = await import_proper_lockfile2.default.lock(identity, { lockfilePath: lock4, stale: 12e4, update: 1e4, retries: 0 }).catch((error2) => {
+    if (error2.code === "ELOCKED") throw new Error("modelark_asset_busy: another registration holds " + lock4);
     throw error2;
   });
   try {
@@ -153115,6 +153136,7 @@ import * as path24 from "node:path";
 import { execFileSync as execFileSync20 } from "node:child_process";
 init_media_utils();
 import { setTimeout as sleep9 } from "node:timers/promises";
+var import_proper_lockfile3 = __toESM(require_proper_lockfile(), 1);
 
 // src/astra-genai-upload.ts
 init_zod();
@@ -153661,13 +153683,21 @@ var STATUS = { queued: "pending", running: "processing", succeeded: "completed",
 var genaiVideoStatusSchema = external_exports.object({ receiptPath: external_exports.string().min(1), download: external_exports.boolean().default(false) }).strict();
 var SUBMIT_TIMEOUT_MS2 = 15 * 6e4;
 var accepted = (response2) => external_exports.object({ id: external_exports.string().min(1) }).passthrough().parse(response2).id;
-async function replayScene(receipt, receiptPath2) {
+async function withSceneSubmission(file3, submit) {
+  const release = await (0, import_proper_lockfile3.lock)(canonicalPath(file3), { realpath: false, stale: 24e4, update: 1e4, retries: 0 });
+  try {
+    return await submit();
+  } finally {
+    await release();
+  }
+}
+async function replayScene(receipt, receiptPath2, signal) {
   if (!receipt.requestId || !receipt.requestPath || !fs16.existsSync(receipt.requestPath))
     throw new Error("GenAI submission identity is unknown; inspect server usage before retrying.");
   if (!receipt.submittedAt || !(Date.now() - Date.parse(receipt.submittedAt) < GENAI_SCENE_REPLAY_WINDOW_MS))
     throw new Error("genai_replay_window_passed: the gateway may no longer tie request " + receipt.requestId + " to its job; check GET /v1/jobs before planning again");
   const body = JSON.parse(fs16.readFileSync(receipt.requestPath, "utf8"));
-  const jobId = accepted(await requestGenai("POST", GENERATIONS_ROUTE, body, SUBMIT_TIMEOUT_MS2, void 0, void 0, receipt.requestId));
+  const jobId = accepted(await requestGenai("POST", GENERATIONS_ROUTE, body, SUBMIT_TIMEOUT_MS2, void 0, signal, receipt.requestId));
   const linked = { ...receipt, jobId, status: "submitted" };
   atomicJson(receiptPath2, linked);
   recordVideoSubmission(jobId);
@@ -153710,7 +153740,12 @@ async function getGenaiVideoStatus(input2, planned, binding) {
   if (receipt.baseUrl !== astraGenaiBaseUrl()) throw new Error("GenAI receipt belongs to a different server; restore ASTRA_GENAI_URL before recovery.");
   if (!receipt.jobId) {
     if (!["scene", "video2video", "h3-upscale"].includes(receipt.operation)) throw new Error("GenAI submission identity is unknown; inspect server usage before retrying.");
-    receipt = await replayScene(receipt, input2.receiptPath);
+    receipt = await withSceneSubmission(input2.receiptPath, async () => {
+      const current2 = receiptSchema4.parse(JSON.parse(fs16.readFileSync(input2.receiptPath, "utf8")));
+      if (current2.requestId !== receipt.requestId || current2.requestPath !== receipt.requestPath || current2.baseUrl !== receipt.baseUrl || current2.videoPath !== receipt.videoPath || current2.fingerprint !== receipt.fingerprint)
+        throw new Error("GenAI receipt changed before recovery. Check the current submission.");
+      return current2.jobId ? current2 : replayScene(current2, input2.receiptPath, input2.signal);
+    });
     if (binding?.jobId && binding.jobId !== receipt.jobId) throw new Error("GenAI recovery job ID mismatch");
   }
   const jobId = receipt.jobId;
@@ -153890,7 +153925,7 @@ async function generateGenaiVideo(operation, input2, signal, polling = {}) {
   const receiptPath2 = videoPath + ".astra-genai.json";
   const finish = async () => {
     const result2 = await pollGenaiJob(
-      () => getGenaiVideoStatus({ receiptPath: receiptPath2, download: true, onJobCompleted: polling.onJobCompleted }, msrOutputContract(operation, args)),
+      () => getGenaiVideoStatus({ receiptPath: receiptPath2, download: true, signal, onJobCompleted: polling.onJobCompleted }, msrOutputContract(operation, args)),
       `GenAI video is still pending; recover using receiptPath ${receiptPath2}, never resubmit.`,
       signal,
       polling.statusRetries
@@ -153935,7 +153970,7 @@ async function generateGenaiVideo(operation, input2, signal, polling = {}) {
   let response2;
   try {
     try {
-      response2 = await requestGenai("POST", GENERATIONS_ROUTE, submitted, SUBMIT_TIMEOUT_MS2);
+      response2 = await requestGenai("POST", GENERATIONS_ROUTE, submitted, SUBMIT_TIMEOUT_MS2, void 0, signal);
     } catch (error2) {
       if (!JSON.stringify(submitted).includes(GENAI_FILE_SCHEME) || !(error2 instanceof GenaiRequestError && [400, 422].includes(error2.httpStatus) && GENAI_FILE_GONE.test(error2.message))) throw error2;
       forgetGenaiUploads();
@@ -153946,10 +153981,10 @@ async function generateGenaiVideo(operation, input2, signal, polling = {}) {
         fs16.rmSync(receiptPath2, { force: true });
         throw uploadError;
       }
-      response2 = await requestGenai("POST", GENERATIONS_ROUTE, again, SUBMIT_TIMEOUT_MS2);
+      response2 = await requestGenai("POST", GENERATIONS_ROUTE, again, SUBMIT_TIMEOUT_MS2, void 0, signal);
     }
   } catch (error2) {
-    if (error2 instanceof GenaiRequestError && error2.terminal) fs16.rmSync(receiptPath2, { force: true });
+    if (error2 instanceof GenaiSubmissionCancelled || error2 instanceof GenaiRequestError && error2.terminal) fs16.rmSync(receiptPath2, { force: true });
     throw error2;
   }
   const jobId = accepted(response2);
@@ -153980,7 +154015,7 @@ async function generateGenaiScene(args, signal, polling = {}) {
   const expected = msrOutputContract("scene", args);
   const finish = async () => {
     const result2 = await pollGenaiJob(
-      () => getGenaiVideoStatus({ receiptPath: receiptPath2, download: true, onJobCompleted: polling.onJobCompleted }, expected),
+      () => getGenaiVideoStatus({ receiptPath: receiptPath2, download: true, signal, onJobCompleted: polling.onJobCompleted }, expected),
       `GenAI scene is still pending; recover using receiptPath ${receiptPath2}, never resubmit.`,
       signal,
       polling.statusRetries ?? (args.model === "minimax-h3" ? H3_STATUS_RETRIES : void 0)
@@ -154006,40 +154041,42 @@ async function generateGenaiScene(args, signal, polling = {}) {
       error2 instanceof GenaiRequestError ? error2.httpStatus : 422
     );
   }
-  const requestPath = `${videoPath}.${randomUUID12()}.generation.json`;
-  fs16.writeFileSync(requestPath, JSON.stringify(submitted), { flag: "wx", mode: 384 });
-  const requestId3 = "scene-" + createHash26("sha256").update(fingerprint + "\n" + videoPath).digest("hex");
-  const receipt = {
-    version: 1,
-    baseUrl: astraGenaiBaseUrl(),
-    operation: local4.mode,
-    fingerprint,
-    videoPath,
-    expected,
-    ...args.model === "minimax-h3" ? { model: args.model, ...args.sourceVideoPath ? {} : { h3Stage: 0 } } : {},
-    native: sceneNativeContract(args),
-    requestId: requestId3,
-    requestPath,
-    submittedAt: (/* @__PURE__ */ new Date()).toISOString(),
-    status: "submitting"
-  };
-  signal?.throwIfAborted();
-  if (!claimReceipt(receiptPath2, receipt)) {
-    fs16.rmSync(requestPath, { force: true });
-    return finish();
-  }
-  let jobId;
-  try {
-    jobId = accepted(await requestGenai("POST", GENERATIONS_ROUTE, submitted, SUBMIT_TIMEOUT_MS2, void 0, void 0, requestId3));
-  } catch (error2) {
-    if (error2 instanceof GenaiRequestError && error2.terminal) {
-      fs16.rmSync(receiptPath2, { force: true });
+  await withSceneSubmission(receiptPath2, async () => {
+    signal?.throwIfAborted();
+    const requestPath = `${videoPath}.${randomUUID12()}.generation.json`;
+    fs16.writeFileSync(requestPath, JSON.stringify(submitted), { flag: "wx", mode: 384 });
+    const requestId3 = "scene-" + createHash26("sha256").update(fingerprint + "\n" + videoPath).digest("hex");
+    const receipt = {
+      version: 1,
+      baseUrl: astraGenaiBaseUrl(),
+      operation: local4.mode,
+      fingerprint,
+      videoPath,
+      expected,
+      ...args.model === "minimax-h3" ? { model: args.model, ...args.sourceVideoPath ? {} : { h3Stage: 0 } } : {},
+      native: sceneNativeContract(args),
+      requestId: requestId3,
+      requestPath,
+      submittedAt: (/* @__PURE__ */ new Date()).toISOString(),
+      status: "submitting"
+    };
+    if (!claimReceipt(receiptPath2, receipt)) {
       fs16.rmSync(requestPath, { force: true });
+      throw new Error("GenAI receipt appeared during validation. Resume the existing submission.");
     }
-    throw error2;
-  }
-  atomicJson(receiptPath2, { ...receipt, jobId, status: "submitted" });
-  recordVideoSubmission(jobId);
+    let jobId;
+    try {
+      jobId = accepted(await requestGenai("POST", GENERATIONS_ROUTE, submitted, SUBMIT_TIMEOUT_MS2, void 0, signal, requestId3));
+    } catch (error2) {
+      if (error2 instanceof GenaiSubmissionCancelled || error2 instanceof GenaiRequestError && error2.terminal) {
+        fs16.rmSync(receiptPath2, { force: true });
+        fs16.rmSync(requestPath, { force: true });
+      }
+      throw error2;
+    }
+    atomicJson(receiptPath2, { ...receipt, jobId, status: "submitted" });
+    recordVideoSubmission(jobId);
+  });
   return finish();
 }
 function requireH3Origin() {
@@ -157982,10 +158019,10 @@ function historicalSpend(episode) {
   }
   return total;
 }
-function staleLock(lock3) {
+function staleLock(lock4) {
   try {
-    if (Date.now() - fs17.statSync(lock3).mtimeMs > 6e4) return true;
-    const [pid, host2] = fs17.readFileSync(lock3, "utf8").split("@");
+    if (Date.now() - fs17.statSync(lock4).mtimeMs > 6e4) return true;
+    const [pid, host2] = fs17.readFileSync(lock4, "utf8").split("@");
     if (host2 !== os2.hostname() || !/^\d+$/.test(pid)) return false;
     try {
       process.kill(Number(pid), 0);
@@ -158000,15 +158037,15 @@ function staleLock(lock3) {
 function videoTransaction(episode, update, openingSpendUsd) {
   const directory5 = path30.join(episode, ".work/video-routing");
   fs17.mkdirSync(directory5, { recursive: true });
-  const lock3 = path30.join(directory5, "state.lock");
+  const lock4 = path30.join(directory5, "state.lock");
   let fd;
   try {
-    fd = fs17.openSync(lock3, "wx", 384);
+    fd = fs17.openSync(lock4, "wx", 384);
   } catch {
-    if (!staleLock(lock3)) throw new Error("video_state_busy: another transaction holds the lock; retry this local operation");
-    fs17.rmSync(lock3, { force: true });
+    if (!staleLock(lock4)) throw new Error("video_state_busy: another transaction holds the lock; retry this local operation");
+    fs17.rmSync(lock4, { force: true });
     try {
-      fd = fs17.openSync(lock3, "wx", 384);
+      fd = fs17.openSync(lock4, "wx", 384);
     } catch {
       throw new Error("video_state_busy: another transaction holds the lock; retry this local operation");
     }
@@ -158036,7 +158073,7 @@ function videoTransaction(episode, update, openingSpendUsd) {
     return result2;
   } finally {
     fs17.closeSync(fd);
-    fs17.unlinkSync(lock3);
+    fs17.unlinkSync(lock4);
   }
 }
 
@@ -158664,10 +158701,10 @@ function manageWorkflow(raw) {
   if (!legacy && !input2.stage && !input2.authoringStage) throw new Error("workflow_stage_required");
   const folder = path33.join(episode, ".work");
   fs20.mkdirSync(folder, { recursive: true });
-  const lock3 = path33.join(folder, "production-workflow.lock");
+  const lock4 = path33.join(folder, "production-workflow.lock");
   let fd;
   try {
-    fd = fs20.openSync(lock3, "wx");
+    fd = fs20.openSync(lock4, "wx");
   } catch {
     throw new Error("workflow_busy: retry after the current transition");
   }
@@ -158854,7 +158891,7 @@ function manageWorkflow(raw) {
     return { ...progress(episode, state3), ...openingReview && { openingReview } };
   } finally {
     fs20.closeSync(fd);
-    fs20.unlinkSync(lock3);
+    fs20.unlinkSync(lock4);
   }
 }
 function requireStoryOutline(episode, existing) {
@@ -163823,8 +163860,8 @@ var assetContextSchema = external_exports.object({ requestId: idSchema }).strict
 function assetTransaction(assets, update) {
   const workDir = path36.join(assets, ".work");
   const file3 = path36.join(workDir, "asset-state.json");
-  const lock3 = path36.join(workDir, "asset-state.lock");
-  return withFileLock(lock3, "asset_state_busy", () => {
+  const lock4 = path36.join(workDir, "asset-state.lock");
+  return withFileLock(lock4, "asset_state_busy", () => {
     const state3 = fs21.existsSync(file3) ? JSON.parse(fs21.readFileSync(file3, "utf8")) : { version: 1, requests: {}, targets: {} };
     if (state3.version !== 1 || !state3.requests || !state3.targets) {
       throw new Error("Corrupt channel asset state; repair explicitly");
@@ -165169,10 +165206,10 @@ function hasHistory(directory5) {
 function imageTransaction(directory5, openingSpendUsd, update) {
   const folder = path37.join(directory5, ".work/image-routing");
   fs22.mkdirSync(folder, { recursive: true });
-  const lock3 = path37.join(folder, "state.lock");
+  const lock4 = path37.join(folder, "state.lock");
   let fd;
   try {
-    fd = fs22.openSync(lock3, "wx", 384);
+    fd = fs22.openSync(lock4, "wx", 384);
   } catch {
     throw new Error("image_state_busy: retry local operation; never steal another process lock");
   }
@@ -165187,7 +165224,7 @@ function imageTransaction(directory5, openingSpendUsd, update) {
     return result2;
   } finally {
     fs22.closeSync(fd);
-    fs22.unlinkSync(lock3);
+    fs22.unlinkSync(lock4);
   }
 }
 
@@ -170906,7 +170943,7 @@ function buildShotImageRequest(args, win) {
     where: args.id,
     what: `head_count_missing: ${heads.missing.join(", ")} ${heads.missing.length > 1 ? "have" : "has"} no head count on the sheet, so nothing sizes the face panel's head against the headless body \u2014 write it in physical.proportions with character_manage, e.g. "7.5 heads tall"`
   });
-  const lock3 = ambiguousReverse ? "Reverse the camera to look past the new observer toward the named subject. The opening image and location sheet supply room materials and continuity only. Compose the background from the current camera and the landmarks in the shot direction." : mainAnchor ? `Keep ${at2(mainAnchor)}'s physical arrangement and the seating or standing positions that continue into this shot. Reframe them with the authored camera, crop and eyelines. Keep off-screen people out and use this shot\u2019s own opening action and prop state.` : independentEnd ? composition.length ? "Follow the closing camera, framing and final positions in the set render." : "Compose the closing view from the final action, camera direction and scene lighting." : !set ? selected && args.frame === "start" ? `Preserve the selected background's ${plate ? "camera-matched" : backgroundView} directional geography and the spatial relationships of visible landmarks. The authored crop, camera height and subject viewpoint control the output; do not copy the background sheet's wide framing. Landmarks outside that crop stay outside the frame. The character sheets supply appearance and identity only; their panel poses do not constrain this shot.` : view ? `The location and character sheets supply appearance and identity only. Recompose them to the authored ${args.frame === "end" ? "closing" : "opening"} crop and viewpoint; the sheet pose and camera do not constrain this shot.` : "" : args.frame === "end" ? composition.length ? `Use ${at2(composition[0])}'s closing camera, lens, framing and final object and figure positions. ${openingLabel} supplies the look and every identity. Its opening camera leaves this closing view free.` : `Image 1 supplies the opening appearance and identities. Follow the closing camera direction below while preserving the set's world layout.` : `Keep Image 1's camera position, ${lens}${dutch ? "" : ", horizon"} and world layout, and keep every object${set.blocked ? " and figure" : ""} at its world position in Image 1.${set.blocked ? " Its coloured figures mark position, facing and height only; their head size and build are placeholders." : ""} ${guide ? `Image 1 is already framed to the authored crop: keep its framing, headroom and each person's place on screen.${set.placement ? ` ${set.placement}` : ""} ` : "The authored composition below controls the final crop, headroom and subject screen placement. "}${guide ? `Image 1 is a layout guide, not a look: paint its grey blocks as the real place and each figure as the person it marks, and continue the place into the dark area past the set's edge.` : `Paint its plain unpainted surfaces as the real place, and continue the place into any flat dark area past the set's edge.`}` + (dutch && set.camera.rollDeg ? " Preserve the camera roll shown in Image 1." : dutch ? " Image 1 is level; tilt the whole picture to the dutch angle described below." : "") + (look.some((ref) => ordered2.includes(ref)) ? guide ? ` Take the place's materials, colours, light and fixed details from ${at2(look[0])}; its own camera and framing do not apply.` : ` Take only materials, colours and light from ${at2(look[0])}.` : "");
+  const lock4 = ambiguousReverse ? "Reverse the camera to look past the new observer toward the named subject. The opening image and location sheet supply room materials and continuity only. Compose the background from the current camera and the landmarks in the shot direction." : mainAnchor ? `Keep ${at2(mainAnchor)}'s physical arrangement and the seating or standing positions that continue into this shot. Reframe them with the authored camera, crop and eyelines. Keep off-screen people out and use this shot\u2019s own opening action and prop state.` : independentEnd ? composition.length ? "Follow the closing camera, framing and final positions in the set render." : "Compose the closing view from the final action, camera direction and scene lighting." : !set ? selected && args.frame === "start" ? `Preserve the selected background's ${plate ? "camera-matched" : backgroundView} directional geography and the spatial relationships of visible landmarks. The authored crop, camera height and subject viewpoint control the output; do not copy the background sheet's wide framing. Landmarks outside that crop stay outside the frame. The character sheets supply appearance and identity only; their panel poses do not constrain this shot.` : view ? `The location and character sheets supply appearance and identity only. Recompose them to the authored ${args.frame === "end" ? "closing" : "opening"} crop and viewpoint; the sheet pose and camera do not constrain this shot.` : "" : args.frame === "end" ? composition.length ? `Use ${at2(composition[0])}'s closing camera, lens, framing and final object and figure positions. ${openingLabel} supplies the look and every identity. Its opening camera leaves this closing view free.` : `Image 1 supplies the opening appearance and identities. Follow the closing camera direction below while preserving the set's world layout.` : `Keep Image 1's camera position, ${lens}${dutch ? "" : ", horizon"} and world layout, and keep every object${set.blocked ? " and figure" : ""} at its world position in Image 1.${set.blocked ? " Its coloured figures mark position, facing and height only; their head size and build are placeholders." : ""} ${guide ? `Image 1 is already framed to the authored crop: keep its framing, headroom and each person's place on screen.${set.placement ? ` ${set.placement}` : ""} ` : "The authored composition below controls the final crop, headroom and subject screen placement. "}${guide ? `Image 1 is a layout guide, not a look: paint its grey blocks as the real place and each figure as the person it marks, and continue the place into the dark area past the set's edge.` : `Paint its plain unpainted surfaces as the real place, and continue the place into any flat dark area past the set's edge.`}` + (dutch && set.camera.rollDeg ? " Preserve the camera roll shown in Image 1." : dutch ? " Image 1 is level; tilt the whole picture to the dutch angle described below." : "") + (look.some((ref) => ordered2.includes(ref)) ? guide ? ` Take the place's materials, colours, light and fixed details from ${at2(look[0])}; its own camera and framing do not apply.` : ` Take only materials, colours and light from ${at2(look[0])}.` : "");
   const overStagedFrame = stagedOpening;
   const painted = !overStagedFrame ? void 0 : loadFromHere2(join22(REFERENCES_DIR, "staged-frame-prompt.js")).stagedFramePrompt({
     figures: set.figures.map((f3) => f3.gaze && !figures.includes(String(f3.gaze)) ? { ...f3, gaze: void 0 } : f3),
@@ -170954,7 +170991,7 @@ function buildShotImageRequest(args, win) {
   const prompt = painted ? [painted.prompt, cameraWords, placement, geographyWords].filter(Boolean).join(" ") : [
     args.guideFrame && !first ? "Compose the selected storyboard guide. Use its described instant, viewpoint, crop and pose." : args.frame === "start" && view ? `Create one opening image with this required crop: ${view.crop}.` : ordered2.length ? "Compose one picture from these images." : "",
     roles,
-    args.guideFrame && !first ? "" : lock3,
+    args.guideFrame && !first ? "" : lock4,
     placement,
     geographyWords,
     layoutWords,
@@ -175188,16 +175225,16 @@ async function atomicJson2(file3, value2) {
 }
 async function locked(file3, run2) {
   await mkdir2(dirname16(file3), { recursive: true, mode: 448 });
-  const lock3 = `${file3}.lock`;
+  const lock4 = `${file3}.lock`;
   try {
-    await mkdir2(lock3, { mode: 448 });
+    await mkdir2(lock4, { mode: 448 });
   } catch {
     throw new Error("TikTok operation already locked. Wait for it to finish; after a crash inspect the receipt before removing its lock.");
   }
   try {
     return await run2();
   } finally {
-    await rm(lock3, { recursive: true, force: true });
+    await rm(lock4, { recursive: true, force: true });
   }
 }
 function record3(value2) {
@@ -178569,8 +178606,8 @@ function controlUpscale(args) {
     if (["queued", "running"].includes(String(status.status))) fs27.writeFileSync(path42.join(dir, "cancel"), "requested\n");
     return { ...status, cancellationRequested: fs27.existsSync(path42.join(dir, "cancel")) };
   }
-  const lock3 = path42.join(dir, "resume.lock");
-  fs27.mkdirSync(lock3);
+  const lock4 = path42.join(dir, "resume.lock");
+  fs27.mkdirSync(lock4);
   try {
     const latest = upscaleStatus(dir);
     if (latest.processAlive || latest.status === "completed") return latest;
@@ -178580,7 +178617,7 @@ function controlUpscale(args) {
     launch(dir, String(request2.pythonPath));
     return upscaleStatus(dir);
   } finally {
-    fs27.rmdirSync(lock3);
+    fs27.rmdirSync(lock4);
   }
 }
 var schema = (value2) => zodToJsonSchema(value2, { $refStrategy: "none" });
@@ -179012,7 +179049,7 @@ async function syncFlowVoice(files3, binding, target, voice, root, call2) {
 }
 
 // src/flow-session.ts
-var import_proper_lockfile3 = __toESM(require_proper_lockfile(), 1);
+var import_proper_lockfile4 = __toESM(require_proper_lockfile(), 1);
 init_zod();
 import { createRequire as createRequire41 } from "node:module";
 
@@ -180168,7 +180205,7 @@ async function runBatch(input2, drive, root, file3) {
   const { episode, spaceId, entries: entries2, maxTotalCredits } = input2;
   check2(fs29.existsSync(file3), "binding_required");
   check2(!fs29.existsSync(path43.join(root, "STOP")), "stopped");
-  const release = await (0, import_proper_lockfile3.lock)(file3, { lockfilePath: path43.join(root, "batch.guard"), stale: 24e4, update: 1e4, retries: 0 });
+  const release = await (0, import_proper_lockfile4.lock)(file3, { lockfilePath: path43.join(root, "batch.guard"), stale: 24e4, update: 1e4, retries: 0 });
   try {
     const files3 = localSources(episode);
     const state3 = files3.optional(file3);
@@ -180244,7 +180281,7 @@ async function flowSession(raw, drive = runEgo) {
     if (!fs29.existsSync(stop)) fs29.writeFileSync(stop, "stop\n", { mode: 384, flag: "wx" });
     return { stopped: true, remoteCancel: false };
   }
-  const release = await (0, import_proper_lockfile3.lock)(root, { lockfilePath: path43.join(root, "session.guard"), stale: 24e4, update: 1e4, retries: 0 });
+  const release = await (0, import_proper_lockfile4.lock)(root, { lockfilePath: path43.join(root, "session.guard"), stale: 24e4, update: 1e4, retries: 0 });
   try {
     const state3 = files3.optional(file3) ?? { version: 1, assets: {}, jobs: {} };
     check2(state3.version === 1 && state3.jobs && state3.assets, "state_invalid");
@@ -183317,9 +183354,9 @@ async function generateCheckedSpeech(input2, dependencies) {
   const output3 = path46.resolve(request2.outputPath, request2.filename), proofFile = output3 + ".quality.json";
   mkdirSync24(path46.dirname(output3), { recursive: true });
   const lockFile = proofFile + ".lock";
-  let lock3;
+  let lock4;
   try {
-    lock3 = openSync11(lockFile, "wx");
+    lock4 = openSync11(lockFile, "wx");
   } catch {
     return { success: false, status: "unverified", error: "This audio has an active review lock. Wait for it; after a crashed process, inspect the lock before removing it." };
   }
@@ -183463,7 +183500,7 @@ async function generateCheckedSpeech(input2, dependencies) {
   } catch (error2) {
     return save4("unverified", { error: error2 instanceof Error ? error2.message : String(error2) });
   } finally {
-    closeSync11(lock3);
+    closeSync11(lock4);
     rmSync33(lockFile, { force: true });
   }
 }
@@ -191774,20 +191811,20 @@ function hasHistory2(directory5) {
   return fs31.existsSync(tally) && /^music\./m.test(fs31.readFileSync(tally, "utf8"));
 }
 var STALE_LOCK_MS = 3e4;
-function openLock(lock3) {
+function openLock(lock4) {
   try {
-    return fs31.openSync(lock3, "wx", 384);
+    return fs31.openSync(lock4, "wx", 384);
   } catch (error2) {
     if (error2.code !== "EEXIST") throw error2;
   }
   let stale = false;
   try {
-    stale = Date.now() - fs31.statSync(lock3).mtimeMs > STALE_LOCK_MS;
+    stale = Date.now() - fs31.statSync(lock4).mtimeMs > STALE_LOCK_MS;
   } catch {
   }
-  if (stale) fs31.rmSync(lock3, { force: true });
+  if (stale) fs31.rmSync(lock4, { force: true });
   try {
-    return fs31.openSync(lock3, "wx", 384);
+    return fs31.openSync(lock4, "wx", 384);
   } catch {
     throw new Error("music_state_busy: retry local operation; never steal another process lock");
   }
@@ -191795,8 +191832,8 @@ function openLock(lock3) {
 function musicTransaction(directory5, openingSpendUsd, update) {
   const folder = path47.join(directory5, ".work/music-routing");
   fs31.mkdirSync(folder, { recursive: true });
-  const lock3 = path47.join(folder, "state.lock");
-  const fd = openLock(lock3);
+  const lock4 = path47.join(folder, "state.lock");
+  const fd = openLock(lock4);
   try {
     let state3 = readMusicState(directory5);
     if (!state3) {
@@ -191808,7 +191845,7 @@ function musicTransaction(directory5, openingSpendUsd, update) {
     return result2;
   } finally {
     fs31.closeSync(fd);
-    fs31.unlinkSync(lock3);
+    fs31.unlinkSync(lock4);
   }
 }
 
@@ -194388,9 +194425,9 @@ async function reviewActing2(input2, deps) {
       return { ...ACTING_REVIEW_ADVISORY, ...unverified([`Invalid cached receipt: ${error2 instanceof Error ? error2.message : String(error2)}`]), receiptPath: receiptPath2, reused: true };
     }
   }
-  const lock3 = `${receiptPath2}.lock`;
+  const lock4 = `${receiptPath2}.lock`;
   try {
-    writeFileSync37(lock3, JSON.stringify({ pid: process.pid, startedAt: (/* @__PURE__ */ new Date()).toISOString() }), { flag: "wx" });
+    writeFileSync37(lock4, JSON.stringify({ pid: process.pid, startedAt: (/* @__PURE__ */ new Date()).toISOString() }), { flag: "wx" });
   } catch {
     throw new Error("An identical review is running or was interrupted; inspect its lock instead of issuing another paid review");
   }
@@ -194449,7 +194486,7 @@ async function reviewActing2(input2, deps) {
   };
   const temporary = `${receiptPath2}.${randomUUID28()}.tmp`;
   try {
-    writeFileSync37(lock3, JSON.stringify({ phase: "evaluated", receipt }), { flag: "w" });
+    writeFileSync37(lock4, JSON.stringify({ phase: "evaluated", receipt }), { flag: "w" });
     writeFileSync37(temporary, JSON.stringify(receipt, null, 2) + "\n", { flag: "wx" });
     renameSync18(temporary, receiptPath2);
   } catch (error2) {
@@ -194457,12 +194494,12 @@ async function reviewActing2(input2, deps) {
       rmSync37(temporary, { force: true });
     } catch {
     }
-    throw new Error(`Could not persist paid acting review; preserved lock at ${lock3}: ${error2 instanceof Error ? error2.message : String(error2)}`);
+    throw new Error(`Could not persist paid acting review; preserved lock at ${lock4}: ${error2 instanceof Error ? error2.message : String(error2)}`);
   }
   try {
-    rmSync37(lock3, { force: true });
+    rmSync37(lock4, { force: true });
   } catch {
-    console.error(`[acting_review] Receipt saved; stale lock can be removed: ${lock3}`);
+    console.error(`[acting_review] Receipt saved; stale lock can be removed: ${lock4}`);
   }
   return { ...receipt, ...ACTING_REVIEW_ADVISORY, receiptPath: receiptPath2, reused: false };
 }
@@ -196772,9 +196809,9 @@ async function reviewFinalSpeech(input2, deps) {
   }
   const { transcriptCheck, segments, ...identity } = request2;
   const proofPath = media2 + ".speech-quality.json", lockPath = proofPath + ".lock";
-  let lock3;
+  let lock4;
   try {
-    lock3 = openSync13(lockPath, "wx");
+    lock4 = openSync13(lockPath, "wx");
   } catch {
     return { success: false, status: "unverified", error: "Final speech review is already locked" };
   }
@@ -196836,7 +196873,7 @@ async function reviewFinalSpeech(input2, deps) {
     return singleReviewStarted ? save4("unverified", failure2) : { success: false, status: "unverified", proofPath, ...failure2 };
   } finally {
     rmSync38(temp, { recursive: true, force: true });
-    closeSync13(lock3);
+    closeSync13(lock4);
     rmSync38(lockPath, { force: true });
   }
 }

@@ -91,7 +91,7 @@ function validateCycles(plan, board) {
   const owners = new Set(), ids = new Set();
   let index = 0;
   for (const cycle of plan.cycles) {
-    if (!text(cycle?.id) || !/^[a-zA-Z0-9_-]+$/.test(cycle.id) || ids.has(cycle.id) ||
+    if (!text(cycle?.id) || (!unified(board) && !/^[a-zA-Z0-9_-]+$/.test(cycle.id)) || ids.has(cycle.id) ||
         !text(cycle.title) || !text(cycle.actor) || !Array.isArray(cycle.shotIds) || !cycle.shotIds.length)
       throw Error('cycle_identity: supply a unique ID, title, actor and shots for each cycle');
     if (cycle.phase !== undefined && !['plan','edit'].includes(cycle.phase))
