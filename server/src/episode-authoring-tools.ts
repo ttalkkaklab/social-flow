@@ -1,3 +1,4 @@
+import { retentionPoint, cohort, compareRetention, cohortRate } from './return-metrics.js';
 import { actionResolveSchema, resolveAction, actionResidual, verifyActionBoard } from './action-spec.js';
 import { spawnSync } from 'node:child_process';
 import type {Board, Scene} from './storyboard.js';
@@ -21,6 +22,9 @@ import {memoryRead,memoryPreview,memoryAccept,readMemory,previewMemory,stageMemo
 import { rehearsalSchema, rehearse } from './action-rehearsal.js';
 
 const load = nodeModule.createRequire(import.meta.url);
+function returnViewing() { return load('../../skills/_shared/episode-authoring/return-viewing.js'); }
+export const returnPlanSchema = lstatSync(join(PLUGIN_ROOT,'skills/_shared/episode-authoring/return-viewing.js'),{throwIfNoEntry:false})
+  ? returnViewing().schema : {type:'object'};
 const hash = (bytes: Buffer | string) => createHash('sha256').update(bytes).digest('hex');
 const revision = z.string().regex(/^[a-f0-9]{64}$/);
 const episodeSchema = z.object({episode:z.string().min(1).describe("Episode directory under the configured project's episodes folder.")}).strict();
@@ -100,7 +104,7 @@ function readStory({episode}: z.infer<typeof episodeSchema>) {
   const preview = synopsis.content && plans.savedSynopsis(synopsis.content,{archived});
   const stageFile = readDocument(join(dir,'story-stages.json'));
   const {episodeCoverage} = load(join(PLUGIN_ROOT,'skills/_shared/episode-authoring/story-promises.js'));
-  return {...(units && {cutReview:{events:units.map((u:{id:string})=>u.id), findings:cuts.inspectCuts(units)}}), ...(knowledge && {knowledge}), ...(pacing && {pacing}), ...(synopsis.content || detail.content ? {promiseCoverage:episodeCoverage(dir,{synopsis:synopsis.content,scenario:detail.content})} : {}),
+  return {...returnViewing().episode(dir), ...(units && {cutReview:{events:units.map((u:{id:string})=>u.id), findings:cuts.inspectCuts(units)}}), ...(knowledge && {knowledge}), ...(pacing && {pacing}), ...(synopsis.content || detail.content ? {promiseCoverage:episodeCoverage(dir,{synopsis:synopsis.content,scenario:detail.content})} : {}),
     ...plans.readStoryStages(stageFile.content), storyStagesSha256:stageFile.sha256,
     synopsis, ...(preview ? (preview.presentation ? {synopsisPresentation:preview.presentation} : {synopsisFindings:preview.findings}) : {}), detail, ...(detail.content?.includes('{{dialogue:') ? {renderedDetail:prose} : {}), ...(findings.length ? {dialogueFindings:findings} : {}),
     boardSha256:board === null ? null : hash(board)};
@@ -256,7 +260,96 @@ function authoringTool<T extends z.ZodTypeAny>(name: string, title: string, desc
   return {tool, call:(args:unknown) => run(schema.parse(args))};
 }
 
+
+const platform = z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/);
+const timestamp = z.number().int().nonnegative().safe();
+const cutRole = z.object({
+  role:z.enum(['recognition','change']), status:z.enum(['present','removed']),
+  startMs:timestamp.nullable(),endMs:timestamp.nullable(),
+}).strict();
+const actions = {
+  status:z.object({}).strict(),
+  setReviewState:z.object({state:z.enum(['suspended','recovering','informal']),expectedHead:revision.nullable(),reason:answer}).strict(),
+  catalog:z.object({}).strict(),
+  withdrawInput:z.object({evidenceId:z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),expectedHead:revision.nullable()}).strict(),
+  selectCut:z.object({platform,file:answer,expectedHead:revision.nullable()}).strict(),
+  recordCutCheck:z.object({platform,selectionDigest:revision,boardRevision:revision,
+    expectedHead:revision.nullable(),editorId:answer,durationMs:timestamp.positive(),
+    openingMs:timestamp.nullable(),payoffMs:timestamp.nullable(),roles:z.array(cutRole).length(2)}).strict(),
+  informalNote:z.object({expectedHead:revision.nullable(),stage:z.enum(['synopsis','story','storyboard']),
+    revision, note:z.object({readerLabel:answer,outcome:answer,missingContext:z.array(answer),
+      reasonOrNull:answer.nullable(),observations:z.array(z.object({quote:answer,text:answer}).strict())}).strict()}).strict(),
+  compareRetention:z.object({left:retentionPoint,right:retentionPoint}).strict(),
+  cohortRate:z.object({cohort}).strict(),
+};
+const actionNames = Object.keys(actions) as [keyof typeof actions,...(keyof typeof actions)[]];
+const returnReview = z.object({
+  episode:episodeSchema.shape.episode.optional(),action:z.enum(actionNames),
+  data:z.union([actions.setReviewState,actions.withdrawInput,actions.selectCut,actions.recordCutCheck,actions.informalNote,
+    actions.compareRetention,actions.cohortRate,actions.status]).optional(),
+}).strict();
+
+function reviewReturn({action,episode,data={}}:z.infer<typeof returnReview>) {
+  const returns = returnViewing();
+  if (action==='catalog') return {version:1,motives:returns.catalog};
+  if (action==='compareRetention') {
+    const {left,right} = actions.compareRetention.parse(data);
+    return compareRetention(left,right);
+  }
+  if (action==='cohortRate') return cohortRate(actions.cohortRate.parse(data).cohort);
+  if (!episode) throw Error('Supply the episode directory');
+  const dir = directoryFor(episode);
+  const ledger = load('../../skills/_shared/episode-authoring/return-review-ledger.js');
+  let state;
+  try { state = ledger.read(dir); }
+  catch (error) {
+    if (action!=='status') throw error;
+    return {verification:'suspended',writable:false,...ledger.tier('suspended'),
+      ...returns.episode(dir,bytesAt(join(dir,'scenes.js')) ? readBoard(dir).win : undefined)};
+  }
+  const save = (payload:object) => ({head:ledger.append(dir,{action,...payload},state),action});
+  if (action==='setReviewState') {
+    const request = actions.setReviewState.parse(data);
+    if (request.state==='recovering' && state.verification!=='suspended' ||
+        request.state==='informal' && state.verification!=='recovering') throw Error('Invalid review state transition');
+    return {...save(request),verification:request.state};
+  }
+  // Withdrawal remains available before comparison and after a plan is removed.
+  if (action==='withdrawInput') {
+    const request = actions.withdrawInput.parse(data);
+    if (state.withdrawn.has(request.evidenceId)) return {head:state.head,action,alreadyWithdrawn:true};
+    return save(request);
+  }
+  if (action==='selectCut') {
+    const request = actions.selectCut.parse(data);
+    const editionDigest = ledger.cutHash(dir,request.file);
+    return {...save({...request,editionDigest}),editionDigest};
+  }
+  const board = bytesAt(join(dir,'scenes.js')) ? readBoard(dir).win : undefined;
+  const coverage = returns.episode(dir,board,{state}).returnCoverage;
+  if (action==='status') return {head:state.head,returnCoverage:coverage,verification:state.verification,...ledger.tier(state.verification),
+    deliveries:coverage?.stage==='storyboard' ? coverage.deliveries : ledger.deliveries(dir,state,null,null)};
+  if (!coverage) throw Error('Save a reviewed returnPlan first');
+  if (action==='informalNote') {
+    const request = actions.informalNote.parse(data);
+    if (request.stage!==coverage.stage || request.revision!==coverage.revision) throw Error('stale_return_read');
+    return save(request);
+  }
+  const request = actions.recordCutCheck.parse(data);
+  const selection = ledger.selections(state).get(request.platform)?.selection;
+  if (!selection || selection.hash!==request.selectionDigest || ledger.cutHash(dir,selection.file)!==selection.editionDigest)
+    throw Error('cut_changed: select the current file for this platform');
+  if (coverage.stage!=='storyboard' || request.boardRevision!==coverage.revision) throw Error('stale_return_read');
+  if (new Set(request.roles.map(r=>r.role)).size!==2 ||
+      [request.openingMs,request.payoffMs].some(ms=>ms!==null && ms>=request.durationMs) ||
+      request.roles.some(({status,startMs,endMs})=>status==='present'
+        ? startMs===null || endMs===null || startMs>=endMs || endMs>request.durationMs
+        : startMs!==null || endMs!==null)) throw Error('Check both cut roles and timeline bounds');
+  return save({...request,editionDigest:selection.editionDigest,planDigest:load('../../skills/_shared/episode-authoring/revision.js').digest(coverage.plan)});
+}
+
 export const episodeAuthoringTools = [
+  authoringTool('story_return_review','Review reasons to return','Use catalog for motive selection. For an episode read status, then send action-specific data with expectedHead to save informalNote, setReviewState for the channel (suspended, recovering, informal), withdrawInput by evidenceId, selectCut by platform and episode-relative file, or recordCutCheck. Compare mature segment exports via compareRetention or matched counts via cohortRate. No publication or automatic verification.',returnReview,reviewReturn),
   authoringTool('action_resolve','Resolve action attributes','Read-only v2. Start with path, sceneNo and expectedSha256. Supply a draft with source, named entities and motions. Resolve the earliest missing slots, inspect the clauses and pass draft as actionSpec and shots as draft to shot_composition_preview. Route advice never selects a provider.',actionResolveSchema,input=>{
     const {win,sha256}=readBoard(input.path);
     return resolveAction(win,sha256,input);

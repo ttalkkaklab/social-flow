@@ -110,6 +110,7 @@ function storyboardHtml(directory, check = false) {
     saved,board:win?.SCENES?.length ? win : undefined,
   });
   const directed = !!win?.SCENES?.length;
+  Object.assign(authoring,require('../../_shared/episode-authoring/return-viewing.js').episode(dir,directed ? win : undefined,{publicView:true}));
   const reading = directed ? saved?.storyboardRead : saved?.storyRead;
   const revision = directed ? authoring.validatedRevisions.storyboard : authoring.validatedRevisions.story;
   const scenario = path.join(dir,'scenario.md');

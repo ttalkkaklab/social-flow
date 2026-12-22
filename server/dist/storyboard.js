@@ -6017,6 +6017,7 @@ export function writeShotPrompt(args) {
 const scenarioCheckResultSchema = z.object({
     knowledge: z.record(z.unknown()).optional(),
     pacing: z.record(z.unknown()).optional(),
+    returnCoverage: z.record(z.unknown()).optional(),
     promiseCoverage: z.record(z.unknown()).optional(),
     files: z.array(z.string()),
     violations: z.number().int().nonnegative(),

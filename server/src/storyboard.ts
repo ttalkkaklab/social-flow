@@ -5784,6 +5784,7 @@ export interface ScenarioCheckResult {
   synopses?: Array<{ direction: string; text: string; primaryHookType: string; hookFactors?: string[] }>;
   hookPractices?: Record<string, HookPractice[]>;
   reviewPackets?: Record<string, {revision:string; audienceText:string}>;
+  returnCoverage?: Record<string,unknown>;
   promiseCoverage?: Record<string,unknown>;
   handoffs?: Record<string, {revision:string; presentation:string; document:string}>;
 }
@@ -5791,6 +5792,7 @@ export interface ScenarioCheckResult {
 const scenarioCheckResultSchema = z.object({
   knowledge:z.record(z.unknown()).optional(),
   pacing:z.record(z.unknown()).optional(),
+  returnCoverage: z.record(z.unknown()).optional(),
   promiseCoverage: z.record(z.unknown()).optional(),
   files: z.array(z.string()),
   violations: z.number().int().nonnegative(),

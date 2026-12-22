@@ -75,6 +75,9 @@ function prepare(directory, request) {
       throw Error('synopsis.md needs a prose draft');
     if (doc.name === 'synopsis.md') {
       const result = savedSynopsis(doc.content,{archived:before.sha256 === afterSha256});
+      if (before.sha256 !== afterSha256 && !result.presentation &&
+          (result.option?.returnPlan !== undefined || /"returnPlan"\s*:/.test(doc.content)))
+        throw Error('invalid_return_plan: '+result.findings.map(f=>f.where+' '+f.what).join(' / '));
       if (result.presentation && !result.option.storyStages && before.sha256 !== afterSha256)
         throw Error('story_stages_required: check the submitted synopsis with the current five properties');
       if (result.option?.storyStages && !sameStoryStages(result.option.storyStages,plan))
