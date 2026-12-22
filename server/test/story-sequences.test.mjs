@@ -42,7 +42,7 @@ test('one source drives playback including inserts, answer, role cues, timing an
   const insert={id:'s0005',type:'broll',after:0,duration:1,shot:{feel:'Curious',info:'Coin'},
     performance:[{kind:'action',key:'insert',text:'The edge is chipped.'}]};
   shots.push(insert,{id:'s0006',type:'outro'});
-  const second={...q,scenes:[],fromShot:insert.id,id:'next',steps:{...q.steps,goal:['insert'],attempt:['insert']}};
+  const second={...q,scenes:[],fromShot:insert.id,id:'시퀀스.2',steps:{...q.steps,goal:['insert'],attempt:['insert']}};
   const first={...q,answerEvent:'fare',payoffLinks:[],withholdUntil:[],mustUnderstand:[],
     steps:Object.fromEntries(sequences.fields.map(k=>[k,['fare']]))};
   board.STRUCTURE.sequences=[first,second];
@@ -59,7 +59,7 @@ test('one source drives playback including inserts, answer, role cues, timing an
     assert.equal(view.sequences[1].answerShot,'s0003');
     assert.deepEqual(view.sequences[1].steps.choice.shots,['s0003']);
     assert.equal(view.sequences[1].timing.editedSeconds,10);
-    assert.equal(view.sequenceReview.cutReview.groups[1].sequence,'next');
+    assert.equal(view.sequenceReview.cutReview.groups[1].sequence,second.id);
   }
   second.withholdUntil=[{event:'wave',fact:'The last ride.'}];
   // The choice in the first range cannot require a fact held for the next one.
@@ -78,7 +78,7 @@ test('one source drives playback including inserts, answer, role cues, timing an
   assert.equal(partial.timing.length,2);
   assert.equal(partial.cycles[0].choice.shots[0],'s0001');
   assert.equal(readBoardCycleGroups(board)[1].shotIds[0],insert.id);
-  assert.ok(partial.findings.some(f=>f.where==='next' && f.level==='bad'));
+  assert.ok(partial.findings.some(f=>f.where===second.id && f.level==='bad'));
   assert.throws(()=>cuts.requireCutReview(board,partial,[]),/cut_review_plan/);
   second.steps=complete;
   second.fromShot='s0001';
@@ -205,13 +205,14 @@ test('compare the previous ending with the complete omission and protect a chang
 test('legacy conversion keeps both sources byte for byte, combines notes, refuses stale inputs and a second writer',t=>{
   const {dir,shots,board}=draft(t);
   board.STRUCTURE.version='structure-v1';
-  const old={id:'q1',title:'One ride',purpose:'A sacrifice',scenes:[1],question:'Who rides?',payoff:1};
+  const old={id:'첫 번째',title:'One ride',purpose:'A sacrifice',scenes:[1],question:'Who rides?',payoff:1};
   board.STRUCTURE.sequences=[old];
   const plan={version:1,cycles:[cycle('c1',shots.slice(0,2).map(s=>s.id)),cycle('c2',shots.slice(2).map(s=>s.id))]};
   const file=join(dir,'scenes.js'), side=join(dir,'story-cycles.json');
   const original=serializeBoard(board);
   writeFileSync(file,original);
   writeFileSync(side,JSON.stringify(plan));
+  assert.throws(()=>migration.migrate(board,{...plan,cycles:[{...plan.cycles[0],id:old.id},plan.cycles[1]]}),/cycle_identity/);
   const preview=migration.runLocked(dir);
   assert.equal(readFileSync(file,'utf8'),original);
   writeFileSync(side,JSON.stringify(plan)+'\n');
@@ -223,6 +224,7 @@ test('legacy conversion keeps both sources byte for byte, combines notes, refuse
   assert.deepEqual(JSON.parse(readFileSync(join(result.archive,'story-cycles.json'))),plan);
   const {win,sha256}=readBoard(dir);
   const q=structureSchema.parse(win.STRUCTURE).sequences[0];
+  assert.equal(q.id,old.id);
   assert.deepEqual(q.legacySources.map(source=>source.id),['c1','c2']);
   assert.equal(q.legacySources[1].title,plan.cycles[1].title);
   assert.equal(q.legacySources[0].last,shots[1].id);
@@ -254,7 +256,7 @@ test('legacy conversion keeps both sources byte for byte, combines notes, refuse
   assert.throws(()=>storySequenceSchema.parse({path:dir,sequences:[q]}));
   delete old.title;
   assert.equal(migration.migrate(board,plan).candidate.STRUCTURE.sequences[0].title,plan.cycles[0].title);
-  const evidence=applyPatch({...board,STORY:{kind:'evidence'}},{draft:true,sequences:[{id:'q1',stakes:'Check proof'}]}).win;
+  const evidence=applyPatch({...board,STORY:{kind:'evidence'}},{draft:true,sequences:[{id:old.id,stakes:'Check proof'}]}).win;
   assert.equal(evidence.STRUCTURE.version,'structure-v1');
   board.STRUCTURE.sequences.push({...old,id:'q2',fromShot:'s0002',scenes:[]});
   assert.throws(()=>migration.migrate(board,plan),/sequence_crossing/);
