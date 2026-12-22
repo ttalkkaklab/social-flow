@@ -150561,12 +150561,12 @@ var require_location_assets = __commonJS({
       const zone = phase === "end" ? b.route?.at(-1) || b.zoneId : b.zoneId;
       const inventory = [...new Set(C.resolvedObjects(m2, stateId).filter((o) => o.visible !== false && (!zone || o.zoneId === zone && !["roof", "floor", "wall", "detail"].includes(o.role) || b.mustShow?.includes(o.id))).map((o) => o.label))].filter(keep2), invariants = m2.invariants.filter(keep2), state3 = m2.states[stateId].label;
       return [
-        composition ? "Keep exactly the supplied location composition and object inventory. Surface texture polish may not add plants, furniture, art, openings or props." : "Preserve the location object inventory and world layout while following the planned closing camera. Surface texture polish may not add plants, furniture, art, openings or props.",
+        zone ? "Use the Blender guide for framing, scale, depth and occlusion. Preserve the openings, clearances and visible silhouettes. Take colour, materials and lighting from the shot direction and photographic references." : composition ? "Keep exactly the supplied location composition and object inventory. Surface texture polish may not add plants, furniture, art, openings or props." : "Preserve the location object inventory and world layout while following the planned closing camera. Surface texture polish may not add plants, furniture, art, openings or props.",
         zone ? `Camera zone: ${zone}. Only show fixtures in view.` : "",
         inventory.length ? `Visible set inventory: ${inventory.join(", ")}.` : "",
         `Location ${keep2(m2.name) ? m2.name : m2.id}, revision ${m2.revision}.`,
         keep2(state3) ? `State: ${state3}.` : "",
-        "The location reference controls architecture, fixed objects, materials and their spatial relationships.",
+        zone ? "" : "The location reference controls architecture, fixed objects, materials and their spatial relationships.",
         invariants.length ? `Preserve: ${invariants.join("; ")}.` : "",
         b.mustShow?.length ? `Required landmarks: ${b.mustShow.join(", ")}.` : "",
         C.blockingPrompt(b.blocking, phase)
