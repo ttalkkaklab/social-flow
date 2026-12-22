@@ -115,6 +115,34 @@ function timedShots({path,shots}) {
   return writeStoryShots({path,shots:shots.map((shot,i)=>({...shot,id:cards[i].id}))});
 }
 
+it('guards staged picture roles and pins across a draft rewrite', () => {
+  const dir=tmp(), id='s0001', start='start.png', end='end.png';
+  const card={id,type:'points',scene:1,visual:{frames:{start,end},stagingPreview:{fingerprint:'old'}}};
+  writeFileSync(join(dir,'scenes.js'),serializeBoard({STRUCTURE:structure([scene(1)]),SCENES:[card]},[]));
+  const change=visual=>applyStoryboard({path:dir,draft:true,shotsById:[{id,shot:{...card,visual}}]});
+  assert.throws(()=>change({...card.visual,stagedPictures:{start:{image:'invented'}}}),/staged_picture_required/);
+  assert.throws(()=>change({frames:{start:end,end:start}}),/blender_previz_required/);
+  assert.ok(change({frames:{start,end}}).written);
+  assert.equal(readBoard(dir).win.SCENES[0].visual.requiresStaging,true);
+  assert.throws(()=>change({frames:{start:'another.png'}}),/blender_previz_required/);
+});
+
+it('can move a staged scene boundary before the new camera is ready',()=>{
+  const dir=tmp(), original=scene(1,{frames:{start:'prior.png',end:'landing.png'}});
+  const shots=['s0001','s0002'].map(id=>({id,type:'points',scene:1,visual:{stagingPreview:{fingerprint:'prior'}}}));
+  writeFileSync(join(dir,'scenes.js'),serializeBoard({STORY:{primaryHookType:'in_medias_res',hookContractVersion:1},STRUCTURE:structure([original]),SCENES:shots}));
+  const write=frames=>applyStoryboard({path:dir,draft:true,set:{structure:structure([{...original,frames}]),shots:[shots[1],shots[0]]}});
+  const moved=write(original.frames); assert.ok(moved.written,JSON.stringify(moved.findings));
+  assert.deepEqual(readBoard(dir).win.SCENES.map(c=>c.id),['s0002','s0001']);
+  assert.throws(()=>write({...original.frames,start:'replacement.png'}),/blender_previz_required/);
+  const revised=applyStoryboard({path:dir,draft:true,set:{
+    structure:structure([scene(1),{...original,no:2}]),
+    shots:[{type:'points',scene:1},...shots.map(card=>({...card,scene:2}))],
+  }});
+  assert.ok(revised.written,JSON.stringify(revised.findings));
+  assert.equal(readBoard(dir).win.STRUCTURE.scenes[1].frames.start,'prior.png');
+});
+
 describe('beat references through public shot edits', () => {
   it('keeps ranges attached to moved events and concurrent actions and flags a removed or ambiguous boundary', () => {
     const dir = tmp();
@@ -4255,6 +4283,33 @@ describe('images and the video prompt follow the icon attributes', () => {
     await ROUTES.shot_image({...shot,action:'select',planId:plan.id,index:0});
     assert.match(JSON.stringify(readBoard(dir).win.SCENES[0].visual),/-01.png/);
     assert.equal(request.mock.callCount(),1);
+  });
+  it('an existing staged GPT edit keeps the verified target first and the guide second',async()=>{
+    const {stagedPictureBasis}=await import('../dist/shot-image-basis.js');
+    const {dir}=pictureBoard();
+    icons(dir);
+    chooseEpisodeImage(dir,{engine:'gpt-image',model:'gpt-image-2',quality:'low'},'Fixture edit');
+    const saved=make(dir,'s0001','start',{location:'room'});
+    const board=readBoard(dir),card=board.win.SCENES[0];
+    const guide=join(dir,'places','measured.png');
+    execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=gray:s=36x64','-frames:v','1',guide]);
+    const mark={path:relative(dir,guide),sha256:readImageMetadata(guide).sha256};
+    card.visual.stagingPreview={start:mark,middle:mark,end:mark,fingerprint:'current'};
+    const pin={shotId:card.id,guide:mark.sha256,fingerprint:'current',image:readImageMetadata(saved.file).sha256,
+      basis:stagedPictureBasis(card,board.win,'start')};
+    card.visual.stagedPictures={start:pin};
+    writeFileSync(board.file,serializeBoard(board.win,board.header));
+    reviewCamera(dir);
+    const input={path:dir,id:card.id,frame:'start',editExisting:true,prompt:'Soften the shadow.'};
+    const request=shotImageRequest(input);
+    assert.deepEqual(request.inputs.slice(0,2),[saved.file,guide]);
+    assert.deepEqual(request.args.sources.slice(0,2).map(s=>s.value),[saved.file,guide]);
+    const swapped=structuredClone(request);
+    swapped.args.sources.reverse();
+    assert.throws(()=>storyboardImages.verifyShotImageInputs(dir,card.id,swapped),/shot_image_guide_required/);
+    writeFileSync(saved.file,readFileSync(guide));
+    reviewCamera(dir);
+    assert.throws(()=>shotImageRequest(input),/staged_picture_required/);
   });
   it('GPT Image preserves mixed PNG and JPEG bytes and tracks changes', () => {
     const { root, dir } = pictureBoard();

@@ -16,7 +16,7 @@ import { evaluateSceneCameraReadiness, type SceneCameraReadiness } from './scene
 import { evaluateBoardProportionGate, type ProportionGateIssue, type ResolvedVideoPicture } from './character-proportion.js';
 import { episodeCast, localSources, sheetInventory } from './flow-inputs.js';
 import { readImageMetadata } from './image-media.js';
-import { stagedPreview, stagedPictureBasis, stagedGuide, stagedPictureKey } from './shot-image-basis.js';
+import { matchesStagedPicture, needsScenePreviz, pictureSlots, requiresStagedPicture, stagedPreview, stagedPictureKey } from './shot-image-basis.js';
 import { readBoard, type Board, type Shot } from './storyboard.js';
 import { atomicJson, routingHash } from './routing-files.js';
 import { videoTransaction, type VideoState } from './video-state.js';
@@ -93,7 +93,7 @@ const stage = new URL('../../skills/generate-cut-videos/references/flow-live.mjs
 
 // No user-authored code, shell, URL or selector is executed. The plugin only
 // attaches to the agent's dedicated page on the requested Ego Lite profile.
-export const runEgo:Driver=(spaceId,profileId,job)=>new Promise((resolve,reject)=>{
+const runEgo:Driver=(spaceId,profileId,job)=>new Promise((resolve,reject)=>{
   const data=Buffer.from(JSON.stringify({spaceId,profileId,job})).toString('base64url');
   const program=[
     'const {spaceId,profileId,job}=JSON.parse(Buffer.from("'+data+'","base64url"));',
@@ -190,20 +190,59 @@ function sheetPlan(files:ReturnType<typeof localSources>,state:State) {
 // A staged picture has two independent witnesses. shot_image records what
 // it composed from, and the reviewer selects the exact finished pixels.
 function checkStagedImages(card:Shot, board:Board, files:ReturnType<typeof localSources>, items:Asset[],
-                           input:UnitInput, aspect:string, failures:Set<string>,previousDepth:boolean) {
-  const preview=stagedPreview(card);
-  const pictures=card.visual?.stagedPictures as Record<string,{shotId:string;guide:string;fingerprint:string;image:string;basis:string}>|undefined;
-  const staging=(card.shot?.location as {staging?:unknown}|undefined)?.staging;
-  if(!staging && !preview && !pictures) return;
+                           input:UnitInput, aspect:string, failures:Set<string>,evidence:Record<string,string|null>) {
   const load=createRequire(import.meta.url);
-  const layout=load('../../skills/storyboard/references/screen-layout.js');
   const locations=load('../../skills/storyboard/references/location-assets.js');
-  if(!staging || !preview?.start || !preview.evidenceKey || locations.renderEvidence(preview)!==preview.evidenceKey ||
+  if(!requiresStagedPicture(board,card,files.directory)) {
+    // A legacy study can still name this shot's camera after a rewrite removed the binding.
+    try { locations.requireSites(board,files.directory,[card.id]); }
+    catch(error) { failures.add('staged_preview_stale: '+(error as Error).message); }
+    return;
+  }
+  const preview=stagedPreview(card);
+  const location=card.shot?.location as {staging?:{pins?:{manifest:string;sha256:string}[]};manifest?:string;manifestSha256?:string}|undefined;
+  const layout=load('../../skills/storyboard/references/screen-layout.js');
+  if(!location?.staging || !preview?.start || !preview.evidenceKey || locations.renderEvidence(preview)!==preview.evidenceKey ||
       layout.layoutKey(card,preview)!==preview.layoutKey) {
     failures.add('staged_preview_stale');
     return;
   }
-  const raw=new Set([preview.start,preview.middle,preview.end,...Object.values(preview.waypoints??{})].map(g=>g?.sha256));
+  const guides=[preview.start,preview.middle,preview.end,...Object.values(preview.waypoints??{})];
+  const raw=new Set(guides.map(g=>g?.sha256));
+  try {
+    const real=needsScenePreviz(board,card,files.directory);
+    if(real)locations.requireStoryboardPreviz(board,files.directory,card.scene);
+    if(real || preview.contact) {
+      const report=files.locate(path.join(path.dirname(preview.start.path),'staging.json'));
+      const contents=files.read(report);
+      if(!preview.contact || locations.digest(JSON.parse(contents))!==locations.digest(preview.contact))
+        throw Error('staging_report_changed');
+      evidence[report]=sha(contents);
+    }
+    if(location.manifest && location.manifestSha256) {
+      const file=files.locate(location.manifest);
+      evidence[file]=location.manifestSha256;
+      const model=JSON.parse(files.read(file)).assets?.blend;
+      if(model)evidence[files.locate(model.path,path.dirname(file))]=model.sha256;
+    }
+    for(const pin of location.staging.pins??[]) {
+      const file=files.locate(pin.manifest);
+      evidence[file]=pin.sha256;
+      evidence[files.locate('source.blend',path.dirname(file))]=JSON.parse(files.read(file)).sha256;
+    }
+    for(const guide of guides) {
+      if(files.inspect(guide.path).sha256!==guide.sha256)throw Error('guide_changed');
+      evidence[files.locate(guide.path)]=guide.sha256;
+    }
+  } catch (error) {
+    failures.add('staged_preview_stale');
+    if(error instanceof Error && error.message.startsWith('blender_previz_required:'))failures.add(error.message);
+    return;
+  }
+  const landing=card.visual?.guideFrames?.some(row=>row.cameraAnchor==='end' && row.required) ||
+    pictureSlots(board,card).some(slot=>slot.key==='end');
+  if(card.shot?.coverage?.referenceUse==='continuity')failures.add('staged_opening_required');
+  let hasLanding=false;
   let reviewed:string|undefined;
   for(const item of items) {
     if(raw.has(item.sha256) || item.sha256===preview.sha256) failures.add('staged_proxy_input');
@@ -212,13 +251,14 @@ function checkStagedImages(card:Shot, board:Board, files:ReturnType<typeof local
       const index=Number(use.slot.match(/-guide-([0-9]+)\.image$/)?.[1]);
       // Promotion to End changes the editor slot, not the origin of the still.
       const key=index ? stagedPictureKey(card,'start',index) : use.role;
-      const pin=pictures?.[key], guide=stagedGuide(preview,key);
+      if(key==='end')hasLanding=true;
+      if((landing || card.shot?.landing) && use.role==='end' && key!=='end')failures.add('staged_end_required');
       try {
-        if(!pin || !guide || pin.shotId!==card.id || pin.fingerprint!==preview.fingerprint ||
-            pin.guide!==guide.sha256 || files.inspect(guide.path).sha256!==pin.guide ||
-            pin.image!==item.sha256 || pin.basis!==stagedPictureBasis(card,board,key,previousDepth))
+        if(!matchesStagedPicture(board,card,key,item.sha256,file=>files.inspect(file).sha256))
           failures.add('staged_picture_required');
-        const image=readImageMetadata(files.locate(item.path,files.channel));
+        const file=files.locate(use.path,files.channel);
+        const image=readImageMetadata(file);
+        evidence[file]=item.sha256;
         if(image.sha256!==item.sha256 || Math.abs(image.width/image.height/(aspect==='9:16'?9/16:16/9)-1)>.01)
           failures.add('staged_aspect_mismatch');
       } catch {failures.add('staged_picture_required');}
@@ -229,6 +269,7 @@ function checkStagedImages(card:Shot, board:Board, files:ReturnType<typeof local
       }
     }
   }
+  if(landing && !hasLanding)failures.add('staged_end_required');
   if(!reviewed || [...failures].some(code=>code.startsWith('staged_')))return;
   return reviewed;
 }
@@ -294,8 +335,8 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
     .map(({owner,role,slot})=>({owner,role,slot,sha256:asset.sha256,id:asset.id})));
   if(report.units.length>1 || first.shotIds.length>1) {
     const ids=new Set(report.units.flatMap(u=>u.shotIds));
-    if(!replay && win.SCENES?.some(c=>ids.has(c.id!) && (stagedPreview(c) || c.visual?.stagedPictures ||
-        (c.shot?.location as {staging?:unknown}|undefined)?.staging)))failures.add('staged_single_unit_required');
+    if(!skipEligibility && win.SCENES?.some(c=>ids.has(c.id!) && requiresStagedPicture(win,c,files.directory)))
+      failures.add('staged_single_unit_required');
   }
   const episodeAspect=win.FORMAT ? (/16x9/.test(String(win.FORMAT))?'16:9':'9:16') : undefined;
   const aspect=input.aspect ?? (replay ? '16:9' : episodeAspect ?? '16:9');
@@ -411,9 +452,13 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
   if (motion?.id && state.motionSeconds?.[motion.sha256]!==seconds) failures.add('motion_duration_unverified');
   if (motion && mode!=='ingredients') failures.add('motion_ingredients_required');
   if (motion && items.at(-1)!==motion) failures.add('motion_order');
-  const reviewedStart=!replay && card ? checkStagedImages(card,win,files,items,input,aspect,failures,previousDepth) : undefined;
-  if(!replay && input.reviewedStart && !reviewedStart)failures.add('staged_review_mismatch');
-  if(!replay && card && stagedPreview(card) && !reviewedStart)failures.add('staged_start_review_required');
+  const evidenceGuard: Record<string, string | null> = {};
+  // An already submitted job has a signed opening. Recovery rebuilds its exact
+  // payload without reauthorizing it against a possibly changed local render.
+  const reviewedStart=replay ? undefined : skipEligibility ? input.reviewedStart :
+    card ? checkStagedImages(card,win,files,items,input,aspect,failures,evidenceGuard) : undefined;
+  if(!skipEligibility && input.reviewedStart && !reviewedStart)failures.add('staged_review_mismatch');
+  if(!skipEligibility && card && stagedPreview(card) && !reviewedStart)failures.add('staged_start_review_required');
   // Omni's /animate invalidates entity mentions even when Start contains the whole cast.
   if(visible.size && mode==='frames') failures.add('character_ingredients_required');
   const labels=items.map((a,i)=>{
@@ -533,7 +578,6 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
   // historical paid-job recovery stays exact while every new shot sync/draft/generate/batch enforces ready reviews.
   const cameraReviews: Array<Omit<SceneCameraReadiness, 'evidenceFiles'>> = [];
   const proportionIssues: ProportionGateIssue[] = [];
-  const evidenceGuard: Record<string, string | null> = {};
   if (!skipEligibility) {
     evidenceGuard[path.join(files.directory, 'scenes.js')] = loaded.sha256;
     if(voiceLinks.length) {
@@ -798,7 +842,18 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
       job.phase='closed';save();
       return {...publicJob(job),remoteCancel:false};
     }
-    const call=(action:string,body:Record<string,unknown>={})=>drive(input.spaceId,binding.profileId,{...body,action,binding,stop});
+    const call=async(action:string,body:Record<string,unknown>={},manifest?:string)=>{
+      const job={...body,action,binding,stop};
+      if(!['sync','draft','generate'].includes(action))return drive(input.spaceId,binding.profileId,job);
+      check(hex.safeParse(manifest).success,'manifest_required');
+      // The browser process consumes this single-use receipt before opening the
+      // editor. Bind the entire payload, including the ordered items and guard.
+      const prepared={...job,manifest,handoff:randomUUID(),handoffExpires:Date.now()+180000};
+      const receipt=path.join(root,'dispatch-'+prepared.handoff+'.sha256');
+      fs.writeFileSync(receipt,sha(JSON.stringify(prepared)),{flag:'wx',mode:0o600});
+      try{return await drive(input.spaceId,binding.profileId,prepared);}
+      finally{fs.rmSync(receipt,{force:true});}
+    };
     if(input.action==='voice') {
       const win=readBoard(path.join(files.directory,'scenes.js'),files.read('scenes.js')).win;
       const required=castRequirements(files,state,win);
@@ -884,7 +939,7 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
             } else check(media.streams.length===1 && picture?.codec_type==='video' && picture.width && picture.height &&
               ['mjpeg','png','webp'].includes(picture.codec_name) && Number(picture.nb_read_frames)===1,'image_invalid');
             const {items}=z.object({items:z.array(z.object({id:uuid,sha256:z.literal(item.sha256),uploaded:z.boolean()})).length(1)})
-              .parse(await call('sync',{rights:true,...(!input.sheets && (plan as Plan).evidenceGuard ? {evidenceGuard:(plan as Plan).evidenceGuard} : {}),items:[{name:item.name,id:item.id,sha256:item.sha256,file:target,pair:input.pair?.[item.sha256]}]}));
+              .parse(await call('sync',{rights:true,...(!input.sheets && (plan as Plan).evidenceGuard ? {evidenceGuard:(plan as Plan).evidenceGuard} : {}),items:[{name:item.name,id:item.id,sha256:item.sha256,file:target,pair:input.pair?.[item.sha256]}]},plan.manifest));
             const paired=input.pair?.[item.sha256];
             check((!item.id || items[0].id===item.id) && (!paired || items[0].id===paired) &&
               !Object.entries(state.assets).some(([digest,id])=>digest!==item.sha256 && id===items[0].id),'remote_media_changed');
@@ -903,7 +958,7 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
       const proof=z.object({credits:z.number().int().nonnegative().safe(),before:z.array(z.union([uuid,hex])),readback:hex}).strict()
         .parse(await call('draft',{...plan.settings,items:plan.items,characters:plan.characters,voiceLinks:plan.voiceLinks,prompt:plan.prompt,resume:input.resumeDraft,
           ...(requiredCharacters.length?{requiredCharacters}:{}),
-          ...(plan.evidenceGuard?{evidenceGuard:plan.evidenceGuard}:{})}));
+          ...(plan.evidenceGuard?{evidenceGuard:plan.evidenceGuard}:{})},plan.manifest));
       const now=Date.now();
       // Use the board's resolved scope even when a single-shot scene needed no filter.
       const attempt={sceneNo:plan.sceneNo,part:plan.part,shotIds:plan.shotIds,sourceShotIds:plan.sourceShotIds,sourceBeatKeys:plan.sourceBeatKeys};
@@ -980,7 +1035,7 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
       },'defer');
     } else check(active(job),'no_submission');
     try {
-      const response=result.parse(await call(input.action,{...payload,...(input.action==='generate'?{maxCredits:input.maxCredits}:{})}));
+      const response=result.parse(await call(input.action,{...payload,...(input.action==='generate'?{maxCredits:input.maxCredits}:{})},plan.manifest));
       if(response.state==='not_sent' && input.action==='generate') {
         job.phase='not_sent';job.reason=response.reason;
       } else if(response.state==='candidate' && response.id && response.promptMatches && (!job.resultId||response.id===job.resultId)) {

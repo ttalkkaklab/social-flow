@@ -91,12 +91,205 @@ function sitePin(win,card,dir,p,m,reviewed){
   if(conflict) throw Error(conflict.what);
   if(reviewed)sites.verify(m,p,siteIO,true);
 }
+// Legacy channel sheets register a particular Blender revision. A folder full of
+// episode studies is not a registry. Keep these rows out of v2 reservations.
+function legacyInventory(root,boardSheets=[],dir,inspect=true){
+  if(!root || !fs.existsSync(root))return [];
+  const rows=[];
+  for(const entry of fs.readdirSync(root,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name))){
+    if(!entry.isDirectory())continue;
+    const id=entry.name,folder=path.join(root,id),file=path.join(folder,'background.json');
+    const registered=boardSheets.find(row=>row.id===id && row.manifest && (row.sheetPath || row.panels || row.siteKey));
+    let sheet={id};
+    try{
+      if(fs.existsSync(file))sheet=read(safe(folder,'background.json'));
+      else if(registered)sheet={...registered,manifest:path.relative(folder,path.resolve(dir,registered.manifest))};
+      else continue;
+      if(!sheet.manifest)continue;
+      const manifest=safe(folder,sheet.manifest),spec=read(manifest);
+      if(spec.schemaVersion===2 || !spec.assets?.blend)continue;
+      const m=inspect?load(manifest):spec,manifestSha256=fileHash(manifest);
+      if(sheet.id!==id || m.id!==id || manifest!==path.join(folder,'v'+m.revision,'location.json') ||
+        (sheet.manifestSha256 && sheet.manifestSha256!==manifestSha256))throw Error('inconsistent sheet or revision');
+      const site={legacy:true,id,name:sheet.name||m.name,revision:m.revision,manifest,manifestSha256,
+        sheetSha256:digest(sheet),sourceBlend:safe(path.dirname(manifest),m.assets.blend.path),sourceSha256:m.assets.blend.sha256,
+        cameras:Object.keys(m.cameras),states:Object.keys(m.states)};
+      rows.push({site,sheet});
+    }catch(error){
+      // A damaged related sheet needs attention. Other sets remain usable.
+      rows.push({id,sheet:sheet||{id},error:error.message});
+    }
+  }
+  return rows;
+}
+function legacySites(root){
+  return legacyInventory(path.resolve(root)).flatMap(row=>row.site?[row.site]:[]);
+}
+// A v2 revision owns its own registration, even without a background sheet.
+// Check the heavy Blender and survey files only after matching this shot.
+function wholeInventory(root,rows){
+  const matches=[];
+  const catalogue=sites.catalogue(root,(manifest,error)=>{
+    const id=path.basename(path.dirname(path.dirname(manifest)));
+    matches.push({id,sheet:{id},error:error.message});
+  });
+  for(const row of catalogue){
+    const {id,key,aliases,manifest}=row;
+    const sheet={id,siteKey:key,aliases};
+    try{
+      const m=read(safe(root,path.relative(root,manifest)));
+      const board=rows.find(entry=>entry.id===id);
+      const background=path.join(root,id,'background.json');
+      const disk=fs.existsSync(background)?read(safe(root,path.relative(root,background))):null;
+      const sources=[m,m.site,board,disk].flatMap(item=>item?.research?.sources||[]);
+      sheet.research={sources};
+      const site={...row,legacy:false,manifestSha256:fileHash(manifest),sheetSha256:digest(sheet)};
+      matches.push({site,sheet});
+    }catch(error){matches.push({id,sheet,error:error.message});}
+  }
+  return matches;
+}
+function channelStudies(win,dir,marksOnly=false){
+  const base=path.resolve(dir);
+  if(path.basename(path.dirname(path.dirname(base)))!=='episodes')return {sites:[]};
+  const root=path.resolve(base,'../../../assets/locations'),episode=path.basename(path.dirname(base));
+  const rows=win.SB_DOC?.locations||[];
+  const sites=marksOnly?[]:[...legacyInventory(root,rows,base,false),...wholeInventory(root,rows)];
+  // Some old boards lost a binding during a rewrite. The episode's own
+  // studies may still register both a camera and an opening state for it.
+  let marks;
+  function studiesForShot(shotId){
+    if(!marks){
+      marks=new Map();
+      for(const row of rows){
+        if(!row.id?.startsWith(episode+'-') || !row.manifest)continue;
+        const manifest=path.resolve(base,row.manifest);
+        try{
+          const spec=read(safe(root,path.relative(root,manifest)));
+          if(spec.id!==row.id || spec.schemaVersion!==1 || !spec.assets?.blend ||
+            manifest!==path.join(root,row.id,'v'+spec.revision,'location.json'))continue;
+          for(const key of Object.keys(spec.cameras)){
+            if(Object.hasOwn(spec.states,key+'_start'))marks.set(key,[...(marks.get(key)||[]),row.id]);
+          }
+        }catch{continue;}
+      }
+    }
+    return marks.get(shotId)||[];
+  }
+  return {sites,studiesForShot};
+}
+function studyOptions(win,index,dir,inventory=channelStudies(win,dir),inspect=true){
+  const card=win.SCENES[index],b=card.shot?.location;
+  const scene=win.STRUCTURE?.scenes?.find(row=>row.no===card.scene);
+  const ids=[b?.id,card.visual?.locationId,card.locationId,scene?.locationId].filter(Boolean);
+  if(!ids.length && inventory.sites.length)ids.push(...inventory.studiesForShot(card.id));
+  const sheets=[...(win.SB_DOC?.locations||[]),...inventory.sites.map(row=>row.sheet)].filter(row=>ids.includes(row.id));
+  const aliases=sheet=>Array.isArray(sheet.aliases)?sheet.aliases:[];
+  const normalize=value=>typeof value==='string'?value.normalize('NFKC').toLowerCase().replace(/[\s_-]+/g,''):'';
+  const keys=new Set([...ids,...sheets.flatMap(row=>[row.siteKey,...aliases(row)])].map(normalize).filter(Boolean));
+  const originals=sheet=>Array.isArray(sheet.research?.sources)?sheet.research.sources.map(source=>source?.originalUrl).filter(Boolean):[];
+  const images=new Set(sheets.flatMap(originals));
+  const selected=b?.manifest?{id:b.id,revision:b.revision,manifest:path.resolve(dir,b.manifest),manifestSha256:b.manifestSha256}:null;
+  const candidates=[];
+  for(const item of inventory.sites){
+    const {site,sheet,id,error}=item;
+    const key=[site?.id||id,sheet.siteKey,...aliases(sheet)].find(value=>keys.has(normalize(value)));
+    const originalUrl=originals(sheet).find(url=>images.has(url));
+    // Shared research flags a possible conflict for human review. It never
+    // establishes that two locations are the same, or authorizes a rebind.
+    if(!key && (!originalUrl || (sheet.siteKey && sheets.some(row=>row.siteKey && row.siteKey!==sheet.siteKey))))continue;
+    if(error)throw Error('legacy_site_required: inspect '+id+' for '+card.id+' ('+error+')');
+    if(inspect && !item.checked){
+      const m=load(site.manifest),source=m.assets.master||m.assets.blend;
+      Object.assign(site,{sourceBlend:safe(path.dirname(site.manifest),source.path),sourceSha256:source.sha256,
+        cameras:Object.keys(m.cameras),states:Object.keys(m.states)});
+      item.checked=true;
+    }
+    if(site.manifest===selected?.manifest && site.manifestSha256===selected.manifestSha256)continue;
+    candidates.push({...site,evidence:key?{key}:{originalUrl}});
+  }
+  const basis=digest({shotId:card.id,selected,candidates});
+  return {selected,candidates,basis};
+}
+function legacyPhysical(card){
+  const routing=require('./render-routing.js');
+  return sheets.needsStaging(card) && !card.visual?.slide && card.visual?.source!=='stock' && routing.isDirectedCard(card);
+}
+function hasStudyCandidate(win,card,dir){
+  if(card.shot?.location?.manifest || !legacyPhysical(card))return false;
+  try{
+    const scene=win.STRUCTURE?.scenes?.find(row=>row.no===card.scene);
+    if(!(card.shot?.location?.id || card.visual?.locationId || card.locationId || scene?.locationId))
+      return !!channelStudies(win,dir,true).studiesForShot?.(card.id).length;
+    const inventory=channelStudies(win,dir);
+    if(!inventory.sites.length)return false;
+    return studyOptions({...win,SCENES:[card]},0,dir,inventory,false).candidates.length>0;
+  }catch{return true;}
+}
+function studyEvidence({selected,candidates,basis}){
+  return {basis,selected,candidates:candidates.map(({id,revision,manifest,manifestSha256,sheetSha256,sourceSha256,evidence})=>
+    ({id,revision,manifest,manifestSha256,sheetSha256,sourceSha256,evidence}))};
+}
+function selectStudy(win,index,dir,{manifestSha256,basis,reason}){
+  const options=studyOptions(win,index,dir),b=win.SCENES[index].shot?.location;
+  if(!options.candidates.length || !options.selected || b.zoneId || physical(win,win.SCENES[index]) ||
+     basis!==options.basis || manifestSha256!==b.manifestSha256 || !reason?.trim())
+    throw Error('legacy_site_required: inspect current sites for this shot and give the author’s reason for keeping the bound study');
+  const m=load(options.selected.manifest);
+  assert(C.bindingErrors(b,m));
+  if(m.site || fileHash(options.selected.manifest)!==manifestSha256)throw Error('legacy_site_required: rebind the changed study');
+  b.studyChoice={...studyEvidence(options),reason:reason.trim()};
+  return b.studyChoice;
+}
+function requireTravel(win,s,b,camera=b?.camera){
+  if(!b)return;
+  const scene=win.STRUCTURE?.scenes?.find(row=>row.no===s.scene);
+  const plan=require('./scene-direction.js').plannedCamera(scene,s);
+  const tracking=plan?.route?.amplitude!=='micro' && ['camera.follow','camera.reverse-tracking','camera.side-tracking'].includes(plan?.id);
+  const view=s.visual?.camera?.view;
+  const actors=b.blocking?.actors||[];
+  const moving=new Set(actors.filter(a=>a.travel===true).map(a=>a.id));
+  if(tracking && view?.subjectType==='person' && view.subjectId)moving.add(view.subjectId);
+  const place=b.zoneId?b.id+'/'+b.zoneId:b.continuityGroup||b.id;
+  for(const change of win.SB_DOC?.spatialContinuity?.places?.[place]?.changes?.[s.id]||[]){
+    if(change.kind==='move' && ['middle','end'].includes(change.phase))moving.add(change.actor);
+  }
+  // Count intermediate excursions, including a return to the opening mark.
+  const travels=points=>points.some(p=>p?.position?.some((v,i)=>Math.abs(v-points[0]?.position?.[i])>1e-6));
+  for(const id of moving){
+    const actor=actors.find(a=>a.id===id),via=b.staging?.actors?.find(a=>a.id===id)?.via||[];
+    if(!travels([actor?.start,...via,actor?.end]))
+      throw Error('stationary_travel: '+s.id+' needs a measured position change for '+id+' at an intermediate or closing mark');
+  }
+  const keys=b.staging?.camera||(camera && [camera,camera.end]);
+  if(keys && (tracking || new Set(b.route).size>1) && !(keys.length>1 && keys[0].fromShot) && !travels(keys))
+    throw Error('stationary_travel: '+s.id+' needs a measured camera path');
+}
 function requireSites(win,dir,ids){
   const cache=new Map();
-  for(const s of win.SCENES||[]){
+  let inventory;
+  for(const [index,s] of (win.SCENES||[]).entries()){
     if(ids && !ids.includes(s.id))continue;
     const b=s.shot?.location;
-    if(!physical(win,s) && !b?.zoneId)continue;
+    if(!physical(win,s) && !b?.zoneId){
+      if(!b?.manifest && !legacyPhysical(s))continue;
+      inventory??=channelStudies(win,dir);
+      if(inventory.sites.length || b?.studyChoice){
+        const options=studyOptions(win,index,dir,inventory);
+        const {reason,...saved}=b?.studyChoice||{};
+        if((options.candidates.length || b?.studyChoice) && (!options.selected || !options.candidates.length ||
+          !reason?.trim() || digest(saved)!==digest(studyEvidence(options))))
+          throw Error('legacy_site_required: '+s.id+' inspect sites with board and shotId. Bind the shared location or select_study with a reason. Ask the owner if unclear.');
+        if(b?.studyChoice){
+          const p=options.selected.manifest;
+          if(!cache.has(p))cache.set(p,load(p));
+          assert(C.bindingErrors(b,cache.get(p)));
+          if(fileHash(p)!==b.manifestSha256)throw Error('legacy_site_required: rebind the changed study');
+        }
+      }
+      requireTravel(win,s,b);
+      continue;
+    }
     if(!b?.manifest || path.isAbsolute(b.manifest) || !b.zoneId)
       throw Error('whole_set_required: bind '+s.id+' to a reviewed site and zone');
     const p=path.resolve(dir,b.manifest);
@@ -105,6 +298,7 @@ function requireSites(win,dir,ids){
     if(!m.site || fileHash(p)!==b.manifestSha256)throw Error('whole_set_required: changed or legacy set for '+s.id);
     assert(C.bindingErrors(b,m));
     sitePin(win,s,dir,p,m,true);
+    requireTravel(win,s,b,b.camera||m.cameras[b.cameraId]);
     if(!b.staging?.camera?.some(k=>k.fromShot))sites.checkCamera(m,b,b.camera||m.cameras[b.cameraId]);
   }
 }
@@ -171,6 +365,7 @@ function context(win,index,dir){
       }
     }
   }
+  requireTravel(win,s,b,camera);
   const ratio=win.FORMAT==='youtube-long-16x9'?16/9:9/16;
   if(win.FORMAT&&Math.abs(camera.width/camera.height-ratio)>.002)throw new Error('location camera aspect differs from episode FORMAT');
   const zones=m.site?sites.checkCamera(m,b,camera):[];
@@ -442,6 +637,7 @@ function previewFiles(ctx,dir,preview,clip){
 function currentPreview(ctx,dir,fingerprint,frames,fps,clips){
   const preview=ctx.s.visual?.stagingPreview;
   if(!preview||preview.fingerprint!==fingerprint||preview.frames!==frames||preview.fps!==fps)return false;
+  if(preview.renderKey && (!sameEvidence(dir,preview) || preview.layoutKey!==layout.layoutKey(ctx.s,preview)))return false;
   if(!preview.clip && needsClip(ctx,clips))return false;
   return previewFiles(ctx,dir,preview,needsClip(ctx,clips));
 }
@@ -924,7 +1120,7 @@ function shotFrame(win,index,dir,{manifest,guideFrame,cast=[],size,angle,width,h
   if(typeof manifest!=='string'||path.isAbsolute(manifest))throw new Error('location manifest must be relative to storyboard');
   const p=path.resolve(dir,manifest),m=load(p),s=win.SCENES?.[index];
   if(!s?.id||!/^s\d{4,}$/.test(s.id))throw new Error('stable shot id required');
-  if(m.site || physical(win,s))requireSites(win,dir,[s.id]);
+  requireSites(win,dir,[s.id]);
   const warnings=[],b=s.shot?.location,bound=b&&b.id===m.id&&b.revision===m.revision?b:null;
   if((m.site || b?.staging) && (!bound || path.resolve(dir,b.manifest)!==p))
     throw new Error('Staged shot and location sheet name different manifests; rebind this shot');
@@ -1059,6 +1255,7 @@ function approve(win,index,dir,{reviewer,notes}){
   win.SCENES[index].visual.location.approval={fingerprint:p.fingerprint,evidenceSha256:digest({frames:win.SCENES[index].visual.location.frames,renderer:win.SCENES[index].visual.location.renderer||null}),reviewer,notes,at:new Date().toISOString()};return win.SCENES[index].visual.location.approval;
 }
 function references(win,index,dir){
+  requireSites(win,dir,[win.SCENES[index].id]);
   const p=plan(win,index,dir,{ready:true});if(!p)return null;
   return {...p,spatialPaths:p.spatial?Object.values(p.frames).map(f=>path.resolve(dir,f.path)):[],paths:[path.resolve(dir,p.frames.start.path)],endPaths:[path.resolve(dir,p.frames.end.path)],roles:['location geometry, camera and authored character blocking; excludes character appearance'],binding:{fingerprint:p.fingerprint,manifestSha256:p.manifestSha256,frameSha256:p.frames.start.sha256}};
 }
@@ -1218,7 +1415,7 @@ async function run(args,buildProxy){
   const {action}=args;
   if(action==='sheet_asset')return sheets.register(args,buildProxy,blender);
   if(action==='sheet_assets')return sheets.catalog(args.assetRoot);
-  if(action==='sites')return sites.catalogue(path.resolve(args.root));
+  if(action==='sites'&&!args.board)return [...sites.catalogue(path.resolve(args.root)),...legacySites(args.root)];
   if(action==='review_site')return sites.review(args,siteIO);
   if(action==='build'){
     const spec=typeof args.spec==='string'?read(args.spec):args.spec;
@@ -1228,9 +1425,11 @@ async function run(args,buildProxy){
   if(action==='sheet')return sheet(args);
   if(action==='read')return load(args.manifest);
   const p=path.resolve(args.board),dir=path.dirname(p),initialHash=fileHash(p),win=readBoard(p),index=win.SCENES.findIndex(s=>s.id===args.shotId);
-  if(['bind','render','previz','approve','references','receipt','review'].includes(action)&&index<0)throw new Error('unknown shot id');
+  if(['sites','select_study','bind','render','previz','approve','references','receipt','review'].includes(action)&&index<0)throw new Error('unknown shot id');
   let result;
-  if(action==='upgrade_site')result=upgradeSite(win,dir,args);
+  if(action==='sites')return studyOptions(win,index,dir);
+  if(action==='select_study')result=selectStudy(win,index,dir,args);
+  else if(action==='upgrade_site')result=upgradeSite(win,dir,args);
   else if(action==='animatic')result=stageAnimatic(win,dir,args);
   else if(action==='bind')result=bind(win,index,dir,args);
   else if(action==='render')result=render(win,index,dir);
@@ -1256,5 +1455,5 @@ async function run(args,buildProxy){
   return result;
 }
 function detailFilename(topic,id){return digest([topic,id]).slice(0,24)+'.html';}
-module.exports={requireSites,portraitFit,renderEvidence,stageAnimatic,requireStoryboardPreviz,reviewAnimatics,detailFilename,panelMatch,screenPeople,screenPlacement,angleCameras,shotCamera,shotViewpoint,shotFrame,locationPrompt,digest,fileHash,load,build,sheet,sheetView,context,signature,plan,bind,render,previz,renderJob,approve,references,receipt,reviewResult,applyCamera,check,preview,run,saveBoard};
+module.exports={physical,hasStudyCandidate,legacySites,studyOptions,requireSites,portraitFit,renderEvidence,stageAnimatic,requireStoryboardPreviz,reviewAnimatics,detailFilename,panelMatch,screenPeople,screenPlacement,angleCameras,shotCamera,shotViewpoint,shotFrame,locationPrompt,digest,fileHash,load,build,sheet,sheetView,context,signature,plan,bind,render,previz,renderJob,approve,references,receipt,reviewResult,applyCamera,check,preview,run,saveBoard};
 if(require.main===module)run(read(process.argv[2])).then(r=>console.log(JSON.stringify(r,null,2))).catch(e=>{console.error(e.message);process.exitCode=1;});

@@ -2,7 +2,8 @@
 // editor is used. Neither account labels nor media URLs leave this module.
 import {flowVoice,insertVoices,verifyVoiceLinks,materialIds} from './flow-voice.mjs';
 import { createHash } from 'node:crypto';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, unlinkSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 const sha = bytes=>createHash('sha256').update(bytes).digest('hex');
 const key = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const fail = code=>{ throw new Error('flow_'+code); };
@@ -14,6 +15,20 @@ const settings = button('설정 트리거');
 const click = (page,target,label)=>page.click(target,{label});
 const esc = page=>page.keyboard.press('Escape');
 const same = (a,b)=>JSON.stringify(a)===JSON.stringify(b);
+
+function consumeHandoff(job) {
+  check(key.test(job.handoff) && /^[a-f0-9]{64}$/.test(job.manifest) &&
+    Number.isSafeInteger(job.handoffExpires) && Date.now()<job.handoffExpires &&
+    typeof job.stop==='string','handoff_required');
+  const receipt=join(dirname(job.stop),'dispatch-'+job.handoff+'.sha256');
+  let expected;
+  try {
+    expected=readFileSync(receipt,'utf8');
+    // Only one caller can remove the receipt, even across browser processes.
+    unlinkSync(receipt);
+  } catch { fail('handoff_required'); }
+  check(expected===sha(JSON.stringify(job)),'handoff_changed');
+}
 
 function verifyEvidence(job) {
   const guard = job?.evidenceGuard;
@@ -169,6 +184,7 @@ async function sync(page,job) {
     await click(page,hasMediaMenu?'loc=role:menuitem[name*="업로드"]':'loc=role:button[name*="미디어 업로드"]','Choose approved project image');
     const chooser=await waiting;
     await verify(page,job);
+    check(verifyEvidence(job),'review_changed');
     check(sha(readFileSync(item.file))===item.sha256,'image_changed');
     await chooser.setFiles(item.file);
     await page.waitForFunction(name=>document.querySelector('[role=dialog]') ||
@@ -522,6 +538,13 @@ async function balance(page,job) {
 export async function drive(page,job,newPage) {
   if((job.action==='draft'||job.action==='generate') && job.characters?.length)
     check(job.mode==='ingredients','character_ingredients_required');
+  if(['sync','draft','generate'].includes(job.action)) {
+    consumeHandoff(job);
+    if(!verifyEvidence(job)) {
+      if(job.action==='generate')return {state:'not_sent',reason:'flow_review_changed'};
+      fail('review_changed');
+    }
+  }
   const binding=await enter(page,job);
   if(binding) return binding;
   if(job.action==='voice')return flowVoice(page,job);
@@ -534,6 +557,7 @@ export async function drive(page,job,newPage) {
   }
   if(job.action==='draft') {
     await verifyVoiceLinks(job,newPage);
+    check(verifyEvidence(job),'review_changed');
     return prepareEditor(page,job,!job.resume);
   }
   if(job.action==='generate') {

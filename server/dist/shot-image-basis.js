@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { imageMarkBasis, isOpening, openingMark } from './shot-image-direction.js';
 import { routingHash } from './routing-files.js';
 import { shotComposition } from './shot-composition.js';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { attributeWords, resolvedDirection } from './video-prompt.js';
@@ -94,14 +94,76 @@ function pictureBasis(card, guide, state, board, previousDepth = false) {
 export function stagedPreview(card) {
     return card.visual?.stagingPreview;
 }
+// The renderer keeps one directory per shot and revision. Its measurement survives
+// a script that removes both the board's contact sheet and the shot's preview.
+export function needsScenePreviz(win, card, dir, includeUnbound = true) {
+    const location = card.shot?.location;
+    if (location?.manifest || card.visual?.requiresStaging || card.visual?.locationFrame?.manifest)
+        return true;
+    if (!load('../../skills/storyboard/references/sheet-previz.js').needsStaging(card))
+        return false;
+    const sites = load('../../skills/storyboard/references/location-assets.js');
+    if ((includeUnbound && sites.physical(win, card)) || sites.hasStudyCandidate(win, card, dir))
+        return true;
+    const doc = win.SB_DOC;
+    const id = location?.id ?? card.visual?.locationId ?? card.locationId ?? win.STRUCTURE?.scenes.find(s => s.no === card.scene)?.locationId;
+    if (id && doc?.locations?.some(row => row.id === id && row.manifest))
+        return true;
+    const folder = resolve(dir, 'locations');
+    return !!card.id && existsSync(folder) && readdirSync(folder).some(name => name.startsWith(card.id + '-stage-') && existsSync(resolve(folder, name, 'staging.json')));
+}
+export function requiresStagedPicture(win, card, dir, includeUnbound = true) {
+    return !!(card.shot?.location?.staging || stagedPreview(card) ||
+        card.visual?.stagedPictures || needsScenePreviz(win, card, dir, includeUnbound));
+}
 export function stagedPictureKey(card, frame, guideFrame) {
     if (!guideFrame)
         return frame;
     const mark = card.visual?.guideFrames?.[guideFrame - 1];
+    if (!mark)
+        throw Error('shot_image_guide_missing: select an authored mark on ' + card.id);
     return isOpening(mark) ? 'start' : mark?.cameraAnchor === 'end' ? 'end' : 'guide-' + guideFrame;
 }
+/** A path can move from an opening to a landing without changing its filename. */
+export function pictureSlots(win, card, includeScene = true) {
+    const slots = [];
+    const add = (key, file, sceneFrame = false) => {
+        if (typeof file === 'string' && file)
+            slots.push({ key, file, sceneFrame });
+    };
+    const frames = card.visual?.frames;
+    add('start', card.referenceImage);
+    add('start', card.visual?.bg);
+    add('start', frames?.start);
+    add('end', frames?.end);
+    card.visual?.guideFrames?.forEach((g, i) => add(stagedPictureKey(card, 'start', i + 1), g.path));
+    const scene = win.STRUCTURE?.scenes.find(s => s.no === card.scene);
+    if (includeScene && scene) {
+        const members = win.SCENES?.filter(s => s.scene === card.scene && !['broll', 'outro'].includes(s.type)) ?? [];
+        const index = members.indexOf(card);
+        if (index >= 0) {
+            const part = scene.parts?.find(p => p.from === card.id);
+            if (!index)
+                add('start', scene.frames?.start, true);
+            add('start', part?.frames?.start, true);
+            if (index === members.length - 1 || scene.parts?.some(p => p.from === members[index + 1]?.id)) {
+                const last = members.slice(0, index + 1).reverse().find(s => scene.parts?.some(p => p.from === s.id));
+                add('end', last ? scene.parts?.find(p => p.from === last.id)?.frames?.end : scene.frames?.end, true);
+            }
+        }
+    }
+    return slots;
+}
 export function stagedGuide(preview, key) {
-    return key === 'start' ? preview.start : key === 'end' ? preview.end : preview.waypoints?.[Number(key.slice(6))] ?? preview.start;
+    return key === 'start' ? preview.start : key === 'end' ? preview.end : preview.waypoints?.[Number(key.slice(6))];
+}
+export function matchesStagedPicture(win, card, key, imageSha256, guideDigest, previousDepth = false) {
+    const pins = card.visual?.stagedPictures;
+    const preview = stagedPreview(card), pin = pins?.[key], guide = preview && stagedGuide(preview, key);
+    return !!(preview && guide && pin && pin.shotId === card.id && pin.fingerprint === preview.fingerprint &&
+        pin.guide === guide.sha256 && pin.image === imageSha256 && guideDigest(guide.path) === pin.guide &&
+        pin.basis === stagedPictureBasis(card, win, key, previousDepth) &&
+        ![preview.start, preview.middle, preview.end, ...Object.values(preview.waypoints ?? {})].some(g => g?.sha256 === imageSha256));
 }
 // Keep guide bytes separate from generated pixels. The reviewer attests to
 // visual quality later, against the digest of the actual video input.

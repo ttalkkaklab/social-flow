@@ -6,7 +6,7 @@ import * as fs from 'node:fs';
 import os from 'node:os';
 import {execFileSync} from 'node:child_process';
 import path from 'node:path';
-import { planImage, imagePlanSummary, executeImage, imageStatus, routeLegacyImage } from '../dist/image-routing.js';
+import { assertShotOutputOrigin, planImage, imagePlanSummary, executeImage, imageStatus, routeLegacyImage } from '../dist/image-routing.js';
 import { imageTransaction } from '../dist/image-state.js';
 import { config } from '../dist/config.js';
 function fixture(t, image = { engine: 'zimage' }, auth) {
@@ -35,8 +35,88 @@ test('generic image calls cannot replace shot_image for a staged shot or a pendi
   assert.throws(()=>f.plan('a',{}, {assetId:'s0001'}),/shot_image_required/);
   assert.throws(()=>f.plan('s0001-shot_reference-v2'),/shot_image_required/);
   assert.throws(()=>f.plan('b',{filename:'s0001-opening.png'}),/shot_image_required/);
+  assert.throws(()=>f.plan('roof12-start',{outputPath:'.work/studies'}),/shot_image_required/);
   await assert.rejects(f.run(prior,()=>assert.fail('dispatched')),/shot_image_required/);
   assert.doesNotThrow(()=>f.plan('room-front'));
+});
+
+test('an override cannot create a shot alias and a sheet cannot own a shot destination',async t=>{
+  const f=fixture(t),dir=path.join(f.dir,'storyboard');
+  f.board.modelSettings.overrides=['roof12-start','shop-front','s0001-cover'].map(shotId=>({
+    scope:'shot',shotId,image:{engine:'zimage'},request:'Use this model'}));
+  f.write();
+  const plan=(assetId,args={})=>f.plan(assetId+'-v1',args,{assetId});
+  const pending=plan('roof12-start',{outputPath:'.work/roof'});
+  fs.appendFileSync(path.join(dir,'scenes.js'),';window.STORY={authoring:"story-first"};window.SCENES=[{id:"s0001",visual:{bg:"../output/pinned.png"}}];window.SB_DOC={locations:[{id:"shop"}]}');
+  offline(dir);
+  fs.mkdirSync(path.join(dir,'frames'));
+  fs.symlinkSync(path.join(dir,'frames'),path.join(f.dir,'alias'),'dir');
+  for (const asset of ['roof12-start','unrelated'])
+    assert.throws(()=>plan(asset,{outputPath:'.work/roof'}),/shot_image_required/);
+  await assert.rejects(f.run(pending,()=>assert.fail('dispatched')),/shot_image_required/);
+  for (const outputPath of ['storyboard/images','storyboard/frames/sub','alias/sub'])
+    assert.throws(()=>plan('shop-front',{outputPath}),/shot_image_required/);
+  assert.throws(()=>plan('shop-front',{outputPath:'output',filename:'pinned.png'}),/shot_image_required/);
+  assert.throws(()=>plan('shop-front',{filename:'s0001-start.png'}),/shot_image_required/);
+  assert.throws(()=>planImage({directory:dir,assetId:'cover',requestId:'test',args:{prompt:'Override',outputPath:'images'}}),/shot_image_required/);
+  assert.doesNotThrow(()=>plan('shop-front'));
+  assert.doesNotThrow(()=>plan('s0001-cover'));
+  assert.doesNotThrow(()=>plan('cover-bg'));
+});
+
+test('a registered non-shot output cannot become a shot through a copy or rename',async t=>{
+  const f=fixture(t),p=f.plan('cover-v1',{}, {assetId:'cover-bg'});
+  await f.run(p,async(_,args)=>output(args));
+  const check=file=>assert.throws(()=>assertShotOutputOrigin(f.dir,file),/shot_image_origin_mismatch/);
+  check(p.outputFile);
+  const file=path.join(f.dir,'s0001-start.png');
+  fs.copyFileSync(p.outputFile,file);
+  check(file);
+  const episode=path.join(f.dir,'episodes/next');
+  fs.mkdirSync(episode,{recursive:true});
+  const imported=path.join(episode,'opening.png');
+  fs.copyFileSync(file,imported);
+  assert.throws(()=>assertShotOutputOrigin(episode,imported),/shot_image_origin_mismatch/);
+  fs.unlinkSync(file);
+  fs.renameSync(p.outputFile,file);
+  check(file);
+  fs.appendFileSync(file,'other download');
+  assert.doesNotThrow(()=>assertShotOutputOrigin(f.dir,file));
+  const request={episode:f.dir,assetId:'s0001',requestId:'s0001-start-v2',args:{prompt:'a cup',outputPath:'storyboard/images'}};
+  const shot=planImage({directory:f.dir,operation:'text',assetId:request.assetId,requestId:request.requestId,args:request.args},request);
+  await executeImage({directory:f.dir,planId:shot.id},async(_,args)=>output(args),request);
+  assert.doesNotThrow(()=>assertShotOutputOrigin(f.dir,shot.outputFile));
+});
+
+test('a managed episode can request declared inserts and slide art without granting access to shots',t=>{
+  const f=fixture(t);
+  const scenes=[{id:'s0001',type:'points',visual:{slide:{arts:[{file:'slides/assets/s1-stamp.png'},{id:'map',file:'slides/assets/s1-map.png'}]}}},
+    {id:'insert',type:'broll',after:0}];
+  fs.appendFileSync(path.join(f.dir,'storyboard/scenes.js'),';window.STORY={authoring:"story-first"};window.SCENES='+JSON.stringify(scenes));
+  const plan=(assetId,args={})=>f.plan(assetId+'-v1',args,{assetId});
+  for (const assetId of ['insert','s1-stamp','map']) {
+    assert.doesNotThrow(()=>plan(assetId));
+    assert.throws(()=>plan(assetId,{outputPath:'storyboard/images'}),/shot_image_required/);
+    assert.throws(()=>plan(assetId,{filename:'s0001-start.png'}),/shot_image_required/);
+  }
+  for (const assetId of ['insert-copy','broll-fake','s1-stamp-extra','slide-map'])
+    assert.throws(()=>plan(assetId),/shot_image_required/);
+});
+
+test('the episode detects copied output receipts billed directly to registered channel sheets',async t=>{
+  for (const [group,name] of [['locations','background.json'],['props','prop.json']]) {
+    const f=fixture(t),channel=path.join(f.dir,'data/c'),episode=path.join(channel,'episodes/e1');
+    const directory=path.join(channel,'assets',group,'gate');
+    fs.mkdirSync(directory,{recursive:true});
+    fs.mkdirSync(episode,{recursive:true});
+    fs.writeFileSync(path.join(directory,name),JSON.stringify({id:'gate'}));
+    offline(directory);
+    const p=planImage({directory,assetId:'gate',requestId:'gate-v1',operation:'text',args:{prompt:'Gate.'}});
+    await executeImage({directory,planId:p.id},async(_,args)=>output(args));
+    const file=path.join(episode,'opening.png');
+    fs.copyFileSync(p.outputFile,file);
+    assert.throws(()=>assertShotOutputOrigin(episode,file),/shot_image_origin_mismatch/);
+  }
 });
 
 test('recognized sheet images require searched visual evidence and pass the observations to the selected engine', async t => {

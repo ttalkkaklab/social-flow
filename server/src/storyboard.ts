@@ -5,7 +5,7 @@ import { readMusicMetadata } from './music-media.js';
 import { applyIntentSize } from './shot-size.js';
 import { landingSchema, checkContinuousPrompt, bindShotDraft, boundaryBeforeSchema, checkSourceCoverage, sourceSpeechSchema, checkShotRun, shotComposition, compositionPreview, momentIdsSchema, momentsSchema, withMomentGuides } from './shot-composition.js';
 import { backgroundAction } from './background-action.js';
-import { stagedPreview, stagedGuide, stagedPictureBasis, stagedPictureKey, guideImageBasis, bystandersOf, imageDirections, sceneImageDirection, sceneRuleWords, pictureOpening, openingImageStale, startImageBasis, imageFramingStatus, productionEvents } from './shot-image-basis.js';
+import { stagedPreview, stagedGuide, stagedPictureBasis, stagedPictureKey, pictureSlots, matchesStagedPicture, requiresStagedPicture, guideImageBasis, bystandersOf, imageDirections, sceneImageDirection, sceneRuleWords, pictureOpening, openingImageStale, startImageBasis, imageFramingStatus, productionEvents } from './shot-image-basis.js';
 import { canonicalPath, replaceBoardFile, withinDirectory } from './routing-files.js';
 import { actionGuidesSchema, openingPositionsSchema, sceneDefaultsSchema, sceneVideoDirectionSchema, shotCameraWorkInputSchema, shotCameraWorkSchema, shotVideoDirectionSchema, shotTimelineSchema, transitionCueSchema, type SceneDefaults } from './msr-opening.js';
 import { readShotVideoTiming, sceneDurationFindings, sceneVideoTiming } from './video-routing.js';
@@ -19,7 +19,7 @@ import { authoringGuard, episodePerformance, pacingReadSchema, readAuthoringStat
 import { assetCoverage, requireAssets } from './asset-coverage.js';
 import { assetSearchStatus, checkSheetChanges, saveSearchDecision, checkedAssetResearch, researchDirection } from './asset-research.js';
 import { readImageState } from './image-state.js';
-import { imageCall, imageContext } from './image-routing.js';
+import { assertShotOutputOrigin, imageCall, imageContext } from './image-routing.js';
 import { nonEnglishOutsideQuotes } from './prompt-language.js';
 import { speakerBindingSchema } from './video-voice.js';
 import {imageActing, imageMarkBasis, imageDirectionSchema, imageProjection, isOpening, openingMark, placementWords} from './shot-image-direction.js';
@@ -2421,13 +2421,7 @@ export function applyStoryboard(args: StoryboardApplyArgs, opts: { actionScene?:
   if (priorInventory && story?.assetInventoryVersion!==priorInventory) throw Error('asset_inventory_required: preserve the inventory version');
   if (story?.shotVideoVersion===2 && (win.STORY as typeof story)?.shotVideoVersion!==2)
     story.assetInventoryVersion=1;
-  if (!opts.completingShotImage && !args.dryRun) {
-    const prior=new Map(win.SCENES?.map(c=>[c.id,c]));
-    const images=(card?:Shot)=>[card?.referenceImage,card?.visual?.bg,
-      ...(Object.values(card?.visual?.frames??{}).filter((value):value is string=>typeof value==='string' && /\.(png|webp|jpe?g)$/i.test(value))),...(card?.visual?.guideFrames??[]).map(g=>g.path)].filter(Boolean);
-    const adopted=(next.SCENES??[]).filter(c=>images(c).some(p=>!images(prior.get(c.id)).includes(p))).map(c=>c.id!);
-    if (adopted.length) requireAssets(next,dirname(file),adopted);
-  }
+  if (!opts.completingShotImage && !args.dryRun) checkPictureAdoption(win,next,dirname(file));
   const hook = hookContract().resolveBoardHook(win, next, args, { directory: dirname(file), outline: opts.outline, ...opts.hookChange });
   if (hook.issue) findings.push(hook.issue);
   if (hook.story) next.STORY = hook.story;
@@ -4437,7 +4431,49 @@ export const shotImageSchema = z.object({
   reserveUsd: z.number().finite().nonnegative().optional(),
 }).strict();
 type ImageRef = { id: string; path: string; role: string; use: string; purpose: string; wardrobe?: 'fitting'; defaultOutfit?: string };
+function checkPictureAdoption(before:Board, next:Board, dir:string) {
+  const prior=new Map(before.SCENES?.map(c=>[c.id,c]));
+  const adopted:string[]=[];
+  for (const card of next.SCENES??[]) {
+    const old=prior.get(card.id);
+    const choice=(c?:Shot)=>(c?.shot?.location as {studyChoice?:unknown}|undefined)?.studyChoice;
+    if (choice(card) && sameShape(choice(card))!==sameShape(choice(old)))
+      throw Error('legacy_site_required: compare locations and record the choice with location_manage select_study');
+    const wasStaged=old && requiresStagedPicture(before,old,dir,false);
+    const staged=requiresStagedPicture(next,card,dir,false);
+    if(wasStaged && !staged)
+      card.visual={...card.visual,requiresStaging:true};
+    // Clearing stale pins is fine. Only the generation receipt can add one.
+    const pins=(c?:Shot)=>c?.visual?.stagedPictures as Record<string,unknown>|undefined;
+    for (const [key,value] of Object.entries(pins(card)??{})) {
+      if (sameShape(value)!==sameShape(pins(old)?.[key]))
+        throw Error('staged_picture_required: record '+card.id+' '+key+' with shot_image');
+    }
+    // A draft can name a scene opening before its first shot or set exists.
+    const previous=old ? pictureSlots(before,old,wasStaged) : [];
+    const added=pictureSlots(next,card,staged || !!wasStaged).filter(({key,file,sceneFrame})=>{
+      if (!sceneFrame) return !previous.some(p=>!p.sceneFrame && p.key===key && p.file===file);
+      // Moving a boundary changes which shot will need a fresh picture. Preserve
+      // an untouched scene slot during planning and verify its new owner at use.
+      const owner=before.STRUCTURE?.scenes.find(s=>s.no===(old?.scene??card.scene));
+      return ![owner,...(owner?.parts??[])].some(take=>take?.frames?.[key as 'start'|'end']===file);
+    });
+    if (!added.length) continue;
+    adopted.push(card.id!);
+    if (!staged && !wasStaged) continue;
+    locationContract().requireStoryboardPreviz(next,dir,card.scene);
+    const digest=(file:string)=>createHash('sha256').update(readFileSync(resolve(dir,file))).digest('hex');
+    for (const {key,file} of added) {
+      if (!existsSync(resolve(dir,file)) || !matchesStagedPicture(next,card,key,digest(file),digest))
+        throw Error('staged_picture_required: generate '+card.id+' '+key+' with its Blender guide using shot_image');
+    }
+  }
+  if (adopted.length) requireAssets(next,dir,adopted);
+}
+
 export interface ShotImageRequest {
+  stagedFrame?: 'start'|'end';
+  editSource?: string;
   guideFrame?: number;
   continuity?: { shotId: string; index: number }[];
   boardRevision?: string;
@@ -4860,13 +4896,7 @@ export function shotImageRequest(args: z.infer<typeof shotImageSchema>): ShotIma
   const request: ShotImageRequest = {...buildShotImageRequest({...args, frame, role, prompt},win), stagingVersion: 4,
     ...(args.guideFrame ? {guideFrame:args.guideFrame} : {}),
     ...(adoptRole ? {sceneImageRole:adoptRole,sceneNo:card.scene} : {})};
-  const preview = stagedPreview(card);
-  if (preview) {
-    const key = stagedPictureKey(card,frame,args.guideFrame);
-    const expected = stagedGuide(preview,key);
-    if (!expected || request.inputs[0] !== resolve(dirname(scenesPath(args.path)),expected.path))
-      throw new Error('shot_image_guide_required: attach the current Blender camera image first');
-  }
+  if (stagedPreview(card)) request.stagedFrame=frame;
   if (owner) for (const what of picturePlanAdvice(owner, win))
     request.warnings.push({level:'warn', code:'picture_coverage', where:`scene ${owner.no}`, what});
   const continuity = scenarioContinuity(scenesPath(args.path), win);
@@ -4886,8 +4916,10 @@ export function shotImageRequest(args: z.infer<typeof shotImageSchema>): ShotIma
   }
   const evidence=requireAssets(win,dirname(scenesPath(args.path)),[args.id]);
   const sourceBasis = shotImageSourceBasis(args.path, args.id, request, win);
-  return { ...request, sourceBasis, ...(handoff.tracked ? {boardRevision:handoff.boardRevision} : {}), inputHashes: Object.fromEntries([...new Set([...Object.keys(evidence),...request.inputs, ...(request.originalInputs ?? [])])].map(file =>
+  const planned={ ...request, sourceBasis, ...(handoff.tracked ? {boardRevision:handoff.boardRevision} : {}), inputHashes: Object.fromEntries([...new Set([...Object.keys(evidence),...request.inputs, ...(request.originalInputs ?? [])])].map(file =>
     [file, createHash('sha256').update(readFileSync(file)).digest('hex')])) };
+  verifyStagedInputs(win,card,dirname(scenesPath(args.path)),planned);
+  return planned;
 }
 
 function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt: string }, win: Board): ShotImageRequest {
@@ -5096,7 +5128,7 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
     if (staleBeat || imageFramingStatus(shot, win).status === 'stale') warnings.push({ level: 'warn', where: args.id, what: 'image_framing_stale: this edit inherits an image made from older shot inputs; normal generation rebuilds all current references and framing' });
     if (Math.abs(editWidth / editHeight - (wide ? 16 / 9 : 9 / 16)) > 0.001)
       warnings.push({ level: 'warn', where: args.id, what: `image_aspect_mismatch: ${editWidth}x${editHeight} differs from the delivery aspect; inspect its final crop` });
-    return { episode, assetId: args.id, ...call, ...(face ? { faceCharacter: args.faceCharacter } : {}), ...(proportionBaselines.length ? { proportionBaselines } : {}), originalInputs: [resolve(boardDir, source), ...call.originalInputs], refs: (visual.references ?? []) as ImageRef[],
+    return { episode, assetId: args.id, ...call, ...(preview ? {editSource:resolve(boardDir,source)} : {}), ...(face ? { faceCharacter: args.faceCharacter } : {}), ...(proportionBaselines.length ? { proportionBaselines } : {}), originalInputs: [resolve(boardDir, source), ...call.originalInputs], refs: (visual.references ?? []) as ImageRef[],
       ...(location ? { location } : {}), ...(visual.locationFrame ? { locationFrame: visual.locationFrame as Record<string, unknown> } : {}), props, prompt,
       startBasis: frames.startBasis,
       warnings };
@@ -5470,6 +5502,27 @@ function guideCheck(boardDir: string, file: string, frame: Record<string, unknow
   }
 }
 
+function verifyStagedInputs(win:Board,card:Shot,dir:string,request:ShotImageRequest) {
+  const preview=stagedPreview(card);
+  if (!preview) return; // requireStoryboardPreviz checks scene eligibility, including cleared previews.
+  const frame=request.stagedFrame ?? (/-end-v\d+$/.test(request.requestId) || request.sceneImageRole==='scene_end' ? 'end' : 'start');
+  const key=stagedPictureKey(card,frame,request.guideFrame), guide=stagedGuide(preview,key);
+  const sources=request.args.sources as {role:string;value:string}[]|undefined;
+  const slot=request.editSource && sources?.[0]?.role==='target' ? 1 : 0;
+  const file=request.inputs[slot];
+  if (!guide || file!==resolve(dir,guide.path) || request.inputHashes?.[file]!==guide.sha256 ||
+      sources && sources[slot]?.value!==file || request.args.imagePath && request.args.imagePath!==file ||
+      Array.isArray(request.args.referenceImages) && request.args.referenceImages[0]!==file)
+    throw Error('shot_image_guide_required: restore the current Blender guide for '+card.id+' '+key);
+  if (request.editSource) {
+    const hash=(file:string)=>request.inputHashes?.[resolve(dir,file)] ?? '';
+    if (slot && (sources?.[0]?.value!==request.inputs[0] || !hash(request.inputs[0])) ||
+        !matchesStagedPicture(win,card,key,hash(request.editSource),hash))
+      throw Error('staged_picture_required: edit the current finished picture for '+card.id+' '+key);
+  }
+  return {guide,key};
+}
+
 /** Use the same asset selection check before charging and before adopting a shot. */
 export function verifyShotImageInputs(path:string, id:string, request:ShotImageRequest, win = readOutline(path).win, collecting = false) {
   if (request.sourceBasis && request.sourceBasis !== shotImageSourceBasis(path, id, request, win))
@@ -5480,6 +5533,8 @@ export function verifyShotImageInputs(path:string, id:string, request:ShotImageR
   }
   const card = (win.SCENES ?? []).find(c => c.id === id);
   if (card) {
+    locationContract().requireStoryboardPreviz(win,dirname(scenesPath(path)),card.scene);
+    const staged=verifyStagedInputs(win,card,dirname(scenesPath(path)),request);
     requireAssets(win,dirname(scenesPath(path)),[id]);
     requireDirection(win, [card]);
     const episode = workflowEpisode(dirname(scenesPath(path)));
@@ -5487,6 +5542,7 @@ export function verifyShotImageInputs(path:string, id:string, request:ShotImageR
       if (card.scene === undefined) throw new Error('camera_review_scene_missing: place shot ' + id + ' in a scene');
       requireSceneCameraReviews(episode, win, [card.scene], undefined, collecting && !!request.sourceBasis);
     }
+    return staged;
   }
 }
 
@@ -5496,10 +5552,9 @@ export function recordShotImage(args: z.infer<typeof shotImageSchema>, request: 
   const output = verifyImageFile(request.file);
   checkImageResolution(request.args,output);
   const { win, st, sha256 } = readOutline(args.path);
-  verifyShotImageInputs(args.path,args.id,request,win,true);
+  const staged=verifyShotImageInputs(args.path,args.id,request,win,true);
   const shots = (win.SCENES ?? []).slice();
   const index = shotIndex(shots, args.id, 'shot_image');
-  locationContract().requireStoryboardPreviz(win,dirname(scenesPath(args.path)),shots[index].scene);
   const visual = { ...(shots[index].visual ?? {}) } as Record<string, unknown>;
   const rel = relative(dirname(scenesPath(args.path)), request.file);
   const frames: Record<string, unknown> = { ...(visual.frames as object | undefined), [args.frame]: rel };
@@ -5519,12 +5574,12 @@ export function recordShotImage(args: z.infer<typeof shotImageSchema>, request: 
   }
   const preview = stagedPreview(shots[index]);
   if (preview) {
+    assertShotOutputOrigin(request.episode,request.file);
     const key = stagedPictureKey(shots[index],request.sceneImageRole === 'scene_end' ? 'end' :
       request.sceneImageRole ? 'start' : args.frame, request.guideFrame);
-    const guide = stagedGuide(preview,key);
-    if (!guide || request.inputs[0] !== resolve(dirname(scenesPath(args.path)),guide.path) ||
-        request.inputHashes?.[request.inputs[0]] !== guide.sha256)
+    if (!staged || staged.key!==key)
       throw new Error('shot_image_guide_required: replan from the current Blender guide');
+    const {guide}=staged;
     if ([preview.start,preview.middle,preview.end,...Object.values(preview.waypoints ?? {})].some(g=>g?.sha256===output.sha256))
       throw new Error('shot_image_proxy: save the finished image instead of the Blender reference');
     const card = {...shots[index],visual:{...visual,...(request.location ? {locationId:request.location} : {}),

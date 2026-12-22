@@ -6,6 +6,26 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {verifyCast,drive,restoreMotionTile,insertedTile,sharedCandidates} from '../../skills/generate-cut-videos/references/flow-live.mjs';
 
+function handoff(dir,job) {
+  const prepared={...job,stop:join(dir,'STOP'),manifest:'b'.repeat(64),handoff:randomUUID(),handoffExpires:Date.now()+60000};
+  writeFileSync(join(dir,'dispatch-'+prepared.handoff+'.sha256'),createHash('sha256').update(JSON.stringify(prepared)).digest('hex'));
+  return prepared;
+}
+
+test('the editor consumes one prepared manifest and refuses direct, changed and replayed requests before opening Flow',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'flow-handoff-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  for(const action of ['sync','draft','generate']){
+    const job={action,items:[{sha256:'c'.repeat(64)}],prompt:'Keep the original angle.'};
+    await assert.rejects(drive(null,job),/flow_handoff_required/);
+    for(const change of [{manifest:'f'.repeat(64)},{items:[]},{prompt:'Change the angle.'}]){
+      const original=handoff(dir,job);
+      await assert.rejects(drive(null,{...original,...change}),/flow_handoff_changed/);
+      await assert.rejects(drive(null,original),/flow_handoff_required/);
+    }
+  }
+});
+
 test('observation can see progress without a video ID but never guesses between results or across a changed gallery',async()=>{
   const project=randomUUID(),original=randomUUID(),name='QA',account='test@example.invalid';
   const binding={project,name,account:createHash('sha256').update(account).digest('hex')};
@@ -28,7 +48,9 @@ test('observation can see progress without a video ID but never guesses between 
   await assert.rejects(invoke([],{origin:'https://flow.google.com.invalid'}),/project_unverified/);
 });
 
-test('a missing, ambiguous or insufficient account balance cannot send a request or open a purchase',async()=>{
+test('a missing, ambiguous or insufficient account balance cannot send a request or open a purchase',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'flow-balance-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
   const project=randomUUID(),account='test@example.invalid',name='QA';
   const binding={project,name,account:createHash('sha256').update(account).digest('hex')};
   async function run(values,action='generate',backdrop=true) {
@@ -38,7 +60,7 @@ test('a missing, ambiguous or insufficient account balance cannot send a request
     const result=await drive({url:async()=>identity.origin+'/project/'+project,
       evaluate:async()=>replies.shift(),waitForFunction:async()=>{},
       click:async selector=>clicks.push(selector),mouse:{click:async()=>assert.equal(backdrop,true)}},
-      {action,binding,approved:{credits:15},stop:'/does-not-exist/STOP'});
+      action==='generate'?handoff(dir,{action,binding,approved:{credits:15}}):{action,binding,stop:join(dir,'STOP')});
     assert.deepEqual(clicks,['[aria-label="계정 세부정보"]']);
     return result;
   }
@@ -78,7 +100,9 @@ test('the unsaved character form must belong to the bound account and project be
   assert.equal(clicks.filter(c=>c.includes(item.name)).length,1);
 });
 
-test('an opaque motion thumbnail requires the original media ID on the bound edit page',async()=>{
+test('an opaque motion thumbnail requires the original media ID on the bound edit page',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'flow-motion-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
   const project=randomUUID(),account='owner@example.invalid',origin='https://flow.google.com',name='QA';
   const identity={origin,project,account,name};
   const binding={project,name,account:createHash('sha256').update(account).digest('hex')};
@@ -91,7 +115,7 @@ test('an opaque motion thumbnail requires the original media ID on the bound edi
     let open=false;
     return drive({url:async()=>origin+(open?path:'/project/'+project),
       evaluate:async()=>replies.shift(),waitForFunction:async()=>{},waitForSelector:async()=>{},
-      click:async()=>{open=!open;}},job);
+      click:async()=>{open=!open;}},handoff(dir,job));
   };
   assert.deepEqual((await run({})).items,[{id:item.id,sha256:item.sha256,uploaded:false}]);
   await assert.rejects(run({ids:[randomUUID()]}),/remote_media_changed/);
@@ -283,7 +307,7 @@ test('revoking a camera review during browser preparation stops generation with 
     waitForSelector: async () => {},
     mouse: { click: async () => {} },
     keyboard: { press: async () => {} },
-  }, {
+  }, handoff(dir,{
     action: 'generate',
     binding,
     stop: '/does-not-exist/STOP',
@@ -297,7 +321,7 @@ test('revoking a camera review during browser preparation stops generation with 
     approved: { credits: 12, readback, before: [mediaId], expiresAt: Date.now() + 60000 },
     maxCredits: 12,
     evidenceGuard: { [receiptFile]: receiptSha },
-  });
+  }));
   assert.deepEqual(result, { state: 'not_sent', reason: 'flow_review_changed' });
   assert.equal(clicks.some(c => c.includes('생성 시작')), false);
 });

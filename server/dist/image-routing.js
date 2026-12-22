@@ -143,33 +143,132 @@ function unresolved(directory, assetId) {
     return Object.values(readImageState(directory)?.jobs ?? {}).some(job => job.assetId === assetId &&
         ['submitting', 'submission_unknown', 'pending'].includes(job.status));
 }
+function enclosingBoard(file) {
+    for (let dir = path.dirname(file);; dir = path.dirname(dir)) {
+        if (fs.existsSync(path.join(dir, 'storyboard/scenes.js')))
+            return dir;
+        if (path.dirname(dir) === dir)
+            return;
+    }
+}
+function panelOutput(file, assetId) {
+    const folder = path.dirname(file), id = path.basename(folder);
+    return ['face', 'front', 'back'].some(view => assetId === id + '-' + view) &&
+        path.basename(path.dirname(folder)) === 'characters' && path.basename(path.dirname(path.dirname(folder))) === 'assets' &&
+        fs.existsSync(path.join(folder, 'identity.md'));
+}
+// Check both the caller's path and the final destination. The directory used
+// for billing can be a channel or a subdirectory, not the owning episode.
+function checkImageScope(input, context, shot, frame, slot) {
+    const { assetId, requestId, args } = input;
+    const fail = () => { throw new Error('shot_image_required: compose storyboard shot images through shot_image so intent, camera review and guides are verified'); };
+    if (shot) {
+        if (assetId !== shot.assetId || requestId !== shot.requestId ||
+            context.directory !== fs.realpathSync(shot.episode) || routingHash(args) !== routingHash(shot.args))
+            fail();
+        return;
+    }
+    const folder = typeof args.outputPath === 'string' ? args.outputPath : '.work/images';
+    const ext = args.outputFormat === 'jpeg' ? 'jpg' : String(args.outputFormat || 'png');
+    const name = typeof args.filename === 'string' ? args.filename : requestId + '.' + ext;
+    const output = slot ?? path.resolve(context.directory, typeof args.savePath === 'string' ? args.savePath : path.join(folder, name));
+    const final = canonicalPath(output);
+    for (const file of new Set([output, final])) {
+        const owner = enclosingBoard(file);
+        if (!owner || owner === context.directory)
+            continue;
+        const board = imageContext(owner, assetId);
+        if (!board.managedShots?.length)
+            continue;
+        // A shared asset directory can live under a workspace with its own board.
+        if (!context.sheets.length || !withinDirectory(path.join(owner, 'assets'), file))
+            fail();
+        context = { ...board, sheets: context.sheets };
+    }
+    const ids = new Set([...(context.managedShots ?? []), ...(context.stagedShots ?? [])]);
+    if (!ids.size)
+        return;
+    for (const dir of ['storyboard/images', 'storyboard/frames']) {
+        const reserved = path.join(context.directory, dir);
+        if (withinDirectory(reserved, output) || withinDirectory(canonicalPath(reserved), final))
+            fail();
+    }
+    if (context.shotOutputs?.some(p => p === output || canonicalPath(p) === final))
+        fail();
+    const cover = /^(?:s\d{4,}[-_.])?cover(?:$|[-_.])/i;
+    const shotLabel = [assetId, requestId, path.basename(output), path.basename(final)].some(label => {
+        const stem = path.parse(label).name.toLowerCase();
+        if (ids.has(label.toLowerCase()) || ids.has(stem))
+            return true;
+        const id = label.match(/^(s\d{4,})[-_.]/i)?.[1]?.toLowerCase();
+        return id && ids.has(id) && !cover.test(label);
+    });
+    if (shotLabel)
+        fail();
+    // A model override names an asset, it does not introduce a new shot.
+    // Sheets, covers and channel art may have their own per-asset overrides.
+    if (context.nonShotAsset || context.sheets.length || cover.test(assetId) || frame?.kind === 'panel' || panelOutput(final, assetId) ||
+        /^(?:logo|avatar|banner|branding)(?:$|[-_.])/i.test(assetId))
+        return;
+    if (context.managedEpisode || context.source === 'shot_override' ||
+        (args.outputPath || args.savePath) && withinDirectory(path.join(context.directory, '.work'), final))
+        fail();
+}
+// A generic image receipt remains a generic image receipt after a copy,
+// rename or hard link. Browser downloads may have no image service receipt.
+export function assertShotOutputOrigin(episodeDir, file) {
+    const directory = fs.realpathSync(episodeDir);
+    const workspace = load(selectionHelper).findImageWorkspace(directory);
+    const roots = new Set([directory]);
+    if (workspace)
+        roots.add(workspace);
+    if (path.basename(path.dirname(directory)) === 'episodes')
+        roots.add(path.resolve(directory, '../..'));
+    // Sheet tools can bill a single registered asset instead of the channel.
+    for (const root of [...roots]) {
+        for (const [group, record] of Object.entries({ locations: 'background.json', props: 'prop.json', characters: 'identity.md' })) {
+            const folder = path.join(root, 'assets', group);
+            if (!fs.existsSync(folder))
+                continue;
+            for (const id of fs.readdirSync(folder)) {
+                const asset = path.join(folder, id);
+                if (fs.existsSync(path.join(asset, record)))
+                    roots.add(asset);
+            }
+        }
+    }
+    const jobs = [...roots].flatMap(root => Object.values(readImageState(root)?.jobs ?? {}).map(job => ({ root, job })));
+    if (!jobs.length)
+        return;
+    const digest = createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+    const target = fs.realpathSync(file);
+    let known = false;
+    for (const { root, job } of jobs) {
+        const outputs = job.openai?.outputs ?? [{ path: job.outputFile, sha256: job.output?.sha256 }];
+        const matches = outputs.filter(o => o.sha256 === digest);
+        if (!matches.length)
+            continue;
+        known = true;
+        if (root !== directory || job.status !== 'completed' || !matches.some(o => o.path === target))
+            continue;
+        if (!/^[a-f0-9]{64}$/.test(job.planId) || !fs.existsSync(path.join(directory, '.work/image-routing/plans', job.planId + '.json')))
+            continue;
+        const plan = loadPlan(directory, job.planId);
+        if (!(plan.openai?.paths ?? [plan.outputFile]).includes(target))
+            continue;
+        if (plan.compiledShot || plan.pendingShotHash ||
+            plan.frameDigest && readPrivate(directory, plan.id + '.frame.json', plan.frameDigest).kind === 'shot')
+            return;
+    }
+    if (known)
+        throw new Error('shot_image_origin_mismatch: this output was not generated for the reserved shot. Use shot_image with the current guide.');
+}
 export function planImage(raw, shot, frame) {
     gate('image_plan');
     const input = imagePlanSchema.parse(raw);
     requireReadyProject(input.directory);
     const context = imageContext(input.directory, input.assetId);
-    const names = [input.assetId, input.requestId, input.args.filename, input.args.savePath]
-        .filter((s) => typeof s === 'string')
-        .flatMap(s => {
-        const base = path.basename(s);
-        const prefixed = base.match(/^(s[0-9]{4,})(?:$|[-_.])/i)?.[1]?.toLowerCase();
-        const stem = path.basename(s, path.extname(s)).toLowerCase();
-        return prefixed ? [prefixed, stem] : [stem];
-    });
-    const requiredShotIds = new Set([...(context.stagedShots ?? []), ...(context.managedShots ?? [])].map(id => id.toLowerCase()));
-    const rawDestDir = typeof input.args.savePath === 'string'
-        ? path.dirname(path.resolve(context.directory, input.args.savePath))
-        : typeof input.args.outputPath === 'string'
-            ? path.resolve(context.directory, input.args.outputPath)
-            : undefined;
-    const destDir = rawDestDir ? canonicalPath(rawDestDir) : undefined;
-    const shotDirs = [canonicalPath(path.resolve(context.directory, 'storyboard/images')), canonicalPath(path.resolve(context.directory, 'storyboard/frames'))];
-    const intoShotDir = Boolean(context.managedShots?.length && destDir && !context.sheets.length &&
-        shotDirs.some(dir => destDir === dir || destDir.startsWith(dir + path.sep)));
-    if ((names.some(id => requiredShotIds.has(id)) || intoShotDir) &&
-        (!shot || input.assetId !== shot.assetId || input.requestId !== shot.requestId ||
-            context.directory !== fs.realpathSync(shot.episode) || routingHash(input.args) !== routingHash(shot.args)))
-        throw new Error('shot_image_required: compose storyboard shot images through shot_image so intent, camera review and guides are verified');
+    checkImageScope(input, context, shot, frame);
     const { selection } = context;
     assertSelection('image', selection, input);
     let tool = input.tool;
@@ -243,6 +342,10 @@ export function planImage(raw, shot, frame) {
         for (const picture of item.pictures)
             inputs[picture.file] = picture.sha256;
     const openai = selection.engine === 'gpt-image' ? prepareOpenAI(context.directory, input.assetId, args, tool === 'gpt_image_img2img', inputs, context.authorization ? authorizationSchema.parse(context.authorization).openai : undefined).summary : undefined;
+    if (!shot && outputFile) {
+        for (const file of openai?.paths ?? [outputFile])
+            checkImageScope(input, context, undefined, frame, file);
+    }
     if (openai && frame && (!outputFile || args.outputFormat !== 'png'))
         throw new Error('image_frame_requires_png');
     const flow = adapter.handoff?.(args);
@@ -272,6 +375,7 @@ export function planImage(raw, shot, frame) {
         inputs, ...(research.length ? { research } : {}), ...(selection.engine === 'mlx' && mlxImageFamily(selection.model) === 'h3-image' ? { mlxEndpoint: mlxServeUrl(), mlxSize: h3ImageSize(args) } : {}),
         ...(route ? { gateway: astraGenaiBaseUrl(route) } : {}), ...(route === GENERATIONS_ROUTE ? { gatewayRoute: route } : {}),
         ...(openai ? { openai, ...(frame ? { frameDigest: routingHash(frame), targetRevision: targetRevision(context.directory, outputFile) } : {}) } : {}),
+        ...(shot && !openai && !flow ? { compiledShot: true } : {}),
         ...(flow ? { flow, targetRevision: targetRevision(context.directory, outputFile) } : {}), ...(pendingShot ? { pendingShot, pendingShotHash: routingHash(shot) } : {}),
         ...(outputFile ? { outputFile } : {}), quote, execution: flow || selection.engine === 'host' ? 'host_handoff' : 'server' };
     const plan = { ...body, id: routingHash(body) };

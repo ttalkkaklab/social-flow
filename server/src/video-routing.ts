@@ -6,7 +6,7 @@ import type { Board, Finding, Shot } from './storyboard.js';
 import { assertBoardProportionGate, type ResolvedVideoPicture } from './character-proportion.js';
 import { backgroundAdvice } from './background-action.js';
 import { checkContinuousPrompt, checkOrderedStates, checkShotRun, completeShotDirection, guideHeading, guideLayouts, orderedStates, shotAssignment, shotComposition, staleShotPrompt } from './shot-composition.js';
-import { actionPhase, guideImageBasis, openingImageStale } from './shot-image-basis.js';
+import { actionPhase, guideImageBasis, openingImageStale, matchesStagedPicture, needsScenePreviz, pictureSlots, requiresStagedPicture, stagedPreview } from './shot-image-basis.js';
 import { assertUnscoredPrompt, composeH3Scene } from './h3-scene.js';
 import { cuboidDirection, bindRegisteredPanels, prepareSceneRequest, SCENE_FIT_STEPS, SceneInputError, bindSceneAdapter, checkSceneDeployment, compileSceneTimeline, sceneCoverage, mapSceneInputs, sceneImageBindings, sceneTimelineWords, type SceneRequest } from './scene-video.js';
 import { checkSceneValidation, checkSceneVoices, GENAI_SCENE_FRAMES, GENAI_SCENE_MODELS, genaiSceneFrames, genaiSceneSchema, h3InferenceSteps, h3ReferenceImageShortEdge, resolveScenePrompt as resolveScenePlaceholders, sceneArgsFromComposed, sceneLabels } from './genai-scene.js';
@@ -1219,10 +1219,64 @@ function checkActionDelivery(context:Context){
       throw Error('action_projection_drift: refresh the protected camera and sound draft');
   }
 }
+// Check the inputs the adapter actually kept. A character panel or a continuity
+// reference cannot stand in for the shot's own finished opening.
+function checkStagedMedia(plan:VideoPlan,context:Context) {
+  const board=(context.storedBoard??context.board) as Board;
+  const dir=path.join(plan.episode,'storyboard'), checked=new Set<number|undefined>();
+  const files=planPictureFiles(plan);
+  const hashes=new Map<string,string>();
+  const digest=(file:string)=>{
+    const full=path.resolve(dir,file);
+    if (!hashes.has(full)) hashes.set(full,mediaHash(full));
+    return hashes.get(full)!;
+  };
+  for (const [index,member] of (context.sceneMembers??[context.shot]).entries()) {
+    const card=board.SCENES?.find(c=>c.id===member.id);
+    if (!card || !requiresStagedPicture(board,card,dir)) continue;
+    if (!checked.has(card.scene) && needsScenePreviz(board,card,dir)) {
+      load('../../skills/storyboard/references/location-assets.js').requireStoryboardPreviz(board,dir,card.scene);
+      checked.add(card.scene);
+    }
+    const preview=stagedPreview(card);
+    if (!preview?.start || !(card.shot?.location as {staging?:unknown})?.staging)
+      throw Error('blender_previz_required: render the current staging sheet for '+card.id);
+    const raw=new Set([preview.start,preview.middle,preview.end,...Object.values(preview.waypoints??{})].map(g=>g?.sha256));
+    for (const file of files) if (raw.has(digest(file)))
+      throw Error('staged_proxy_input: replace the Blender guide with a finished image for '+card.id);
+    const verified=new Map<string,string>();
+    for (const {key,file} of pictureSlots(board,card)) {
+      const local=path.resolve(dir,file);
+      if (!fs.existsSync(local)) continue;
+      const source=fs.realpathSync(local);
+      if (!files.has(source)) continue;
+      const image=digest(source);
+      if (plan.inputs[source] && plan.inputs[source]!==image || !matchesStagedPicture(board,card,key,image,digest))
+        throw Error('staged_picture_required: remake '+card.id+' '+key+' with its current Blender guide');
+      verified.set(source,key);
+    }
+    // A scene call can run continuously across later cards. Check each
+    // submitted composition without inventing extra openings for those cards.
+    if (!index && ![...verified.values()].includes('start'))
+      throw Error('staged_picture_required: send the finished opening for '+card.id);
+    for (const pin of plan.requiredPictures??[]) {
+      if (pin.shotId===card.id && (!verified.has(pin.path) || digest(pin.path)!==pin.sha256))
+        throw Error('staged_picture_required: check '+card.id+' '+pin.role+' against the approved mark');
+    }
+    for (const pin of plan.sceneRequest?.images??[]) {
+      if (pin.shotId!==card.id || !files.has(pin.path)) continue;
+      if (pin.role==='start' && verified.get(pin.path)!=='start' ||
+          pin.role==='end' && verified.get(pin.path)!=='end' && card.visual?.guideFrames?.some(g=>g.cameraAnchor==='end'))
+        throw Error('staged_picture_required: restore the authored '+pin.role+' for '+card.id);
+    }
+  }
+}
+
 function checkGenerationMedia(plan:VideoPlan,context:Context) {
   checkActionDelivery(context);
   const board = (context.storedBoard ?? context.board) as Record<string, unknown>;
   load(shared).assertGenerationMedia(board, path.join(plan.episode,'storyboard'), plan.args, plan.inputs);
+  checkStagedMedia(plan,context);
   const ids = (plan.shotIds?.length ? plan.shotIds : plan.shotId ? [plan.shotId] : undefined);
   assertBoardProportionGate(plan.episode, board, ids, resolvedProportionInputs(plan, board));
 }
@@ -1369,10 +1423,10 @@ function buildFittedPlan(input: PlanInput, resolved: ReturnType<typeof resolvePl
   for (let step = 0; ; step++) {
     try {
       let plan = buildVideoPlan(input, resolved, persist, step);
-      if (!historical) checkGenerationMedia(plan,resolved.context);
       plan = bindShotCharacters(plan, resolved.context);
       plan = requiredPictureInputs(plan,resolved.context);
       plan = withGuideFrameInputs(plan,resolved.context);
+      if (!historical) checkGenerationMedia(plan,resolved.context);
       const cueCards = resolved.context.sceneMembers ?? [resolved.context.shot];
       if (!historical && plan.args.generateAudio !== false && VIDEO_ADAPTERS[plan.tool]?.voice !== 'supplied') {
         const words = cueCards.flatMap(card => Array.isArray(card.narration)
