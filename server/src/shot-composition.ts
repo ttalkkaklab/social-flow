@@ -15,7 +15,10 @@ import { shotCameraWorkSchema } from './msr-opening.js';
 import type { Board, Finding, Scene, Shot } from './storyboard.js';
 
 type Guide = NonNullable<NonNullable<Shot['visual']>['guideFrames']>[number];
-type Issue = Finding & {momentId?:string};
+type Issue = Finding & {momentId?:string; mergePlan?:{
+  sourceShotIds:string[]; estimatedSeconds:number; maxSeconds:number;
+  pictures:{shotId:string; momentId:string; beatKey:string; role:'opening'|'guide'}[];
+}};
 type Time = {seconds:number|null; frames:number|null; fps:number; source:string; edited:number|null};
 type Phase = {exchange:string; phase:string; beat:string; momentId:string; opening:string; required:boolean; image:string|null};
 type ResolvedActionGuides = {
@@ -585,6 +588,7 @@ export function compositionPreview(board: Board, boardSha256: string, sceneNo: n
     issues.push(...contract.continuityReviews(reviewed,sceneNo,timings));
   }
   const findings = issues.map(row => ({code:row.code, level:row.level, message:row.what,
+    ...(row.mergePlan && {mergePlan:row.mergePlan}),
     scope:row.where === 'scene ' + sceneNo ? 'scene' : 'shot', shotId:row.where, momentId:row.momentId}));
   const groups = cards.map((card,index) => {
     const time = shotComposition().reviewTiming(card,scene,language);

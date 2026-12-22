@@ -313,18 +313,47 @@
   .shot-nav-label { font-size: var(--t-cap); font-weight: 700; color: var(--faint); }
   .shot-nav-links { display: flex; gap: 4px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
   .shot-nav a {
-    display: inline-flex; align-items: center; justify-content: center;
-    flex: none; min-width: 44px; min-height: 44px; padding: 4px 8px;
-    border: 1px solid var(--hair); border-radius: 8px;
-    background: var(--sunk); color: var(--text); text-decoration: none;
-    font-size: var(--t-cap); font-weight: 700; font-variant-numeric: tabular-nums;
+    display:inline-flex; align-items:center; justify-content:center; flex:none;
+    min-width:38px; min-height:36px; padding:4px 7px; border-radius:8px;
+    color:var(--muted); text-decoration:none; font-size:13px; font-weight:600;
+    font-variant-numeric:tabular-nums;
   }
-  .shot-nav a:hover, .shot-nav a[aria-current="location"] {
-    color: var(--accent-ink); border-color: var(--accent); background: var(--card);
+  .shot-nav a:hover {background:var(--sunk); color:var(--text)}
+  .shot-nav a[aria-current="location"] {background:#25354a; color:white}
+  .shot-nav a:focus-visible {outline:2px solid var(--accent); outline-offset:-3px}
+  .shot-nav .cycle-index {grid-template-columns:max-content minmax(0,1fr) auto; min-height:40px; gap:10px}
+  .shot-nav .cycle-index .shot-nav-links {gap:10px;padding:3px 0;scroll-snap-type:x proximity}
+  .shot-nav .cycle-index a {scroll-snap-align:start}
+  .shot-nav .cycle-index a:not([aria-current]):not(:hover) {background:#f4f6fa}
+  .shot-nav .cycle-index .shot-nav-label {min-width:4.6em; color:var(--muted)}
+  .shot-nav .scene-index .shot-nav-label {min-width:auto}
+  .shot-nav .ep-actions {position:static; grid-area:1/3; align-self:center}
+  .shot-nav .ep-next {background:none; color:var(--accent-ink); border:0; box-shadow:none;
+    min-height:36px; padding:0 2px; font-size:var(--t-cap); gap:4px}
+  .shot-nav .ep-next svg {width:16px; height:16px; padding:1px}
+  .shot-nav .ep-next:hover {background:var(--sunk)}
+  .review-board .shot-nav:has(.cycle-members) {padding:6px 16px; gap:2px 22px; grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;
+    box-shadow:0 3px 12px #14294308}
+  .shot-nav .cycle-members:not(.scene-index) {grid-column:1/-1; border-top:1px solid var(--hair); padding-top:3px}
+  @media(max-width:940px) {
+    .review-board .shot-nav:has(.cycle-members) {padding:4px 8px; gap:4px 10px; grid-template-columns:minmax(0,1.12fr) minmax(0,1fr) auto}
+    .shot-nav .cycle-index {grid-template-columns:max-content minmax(0,1fr); gap:4px}
+    .shot-nav .cycle-index .shot-nav-label {min-width:auto}
+    .shot-nav .cycle-index .shot-nav-links {gap:7px}
+    .shot-nav a {min-width:34px; padding-inline:5px}
   }
-  .shot-nav a[aria-current="location"] { box-shadow: inset 0 0 0 1px var(--accent); }
-  .shot-nav a:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
-  .shot-nav .cycle-index {grid-template-columns:4em minmax(0,1fr); min-height:44px}
+  @media(max-width:590px) {
+    .review-board .shot-nav:has(.cycle-members) {grid-template-columns:minmax(0,1fr) auto}
+    .shot-nav .cycle-index {grid-template-columns:58px minmax(0,1fr); min-height:36px}
+    .shot-nav .cycle-index .shot-nav-links {padding:0}
+    .shot-nav .scene-index {grid-column:1/-1}
+    .shot-nav .ep-actions {grid-area:1/2}
+    .shot-nav .ep-next {justify-content:center; width:auto; height:36px; background:var(--sunk); border-radius:8px}
+    .shot-nav .ep-next span {position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden}
+    .shot-nav .ep-next::before {content:attr(data-short); font-size:11px}
+    .shot-nav .ep-next svg {display:none}
+    .shot-nav .cycle-index .shot-nav-label {font-size:11px}
+  }
   .shot-nav .cycle-index[hidden] {display:none}
   .cycle-list, .cycle-band, .cycle-shots, .cycle-production {scroll-margin-top:var(--shot-nav-offset, 134px)}
   .production-shot-link {display:inline-block; padding:8px 12px; font-weight:600}
@@ -342,7 +371,16 @@
   .cycle-number {color:var(--accent-ink); font-weight:750; font-variant-numeric:tabular-nums}
   .cycle-range,.cycle-meta {font-size:var(--t-cap); color:var(--muted); font-variant-numeric:tabular-nums}
   .cycle-phase {color:var(--accent-ink); background:var(--sunk); padding:3px 8px; border-radius:6px; font-size:var(--t-cap); font-weight:650}
-  .cycle-draft > summary {font-size:var(--t-aux); cursor:pointer; padding:8px 20px; color:var(--accent-ink)}
+  .sequence-tabs {display:flex; flex-wrap:wrap; gap:4px 20px; padding:0 var(--gutter); background:white; border-bottom:1px solid #e2e4e8}
+  .sequence-tabs button {font:inherit; font-size:13px; font-weight:600; color:var(--muted); padding:10px 0; cursor:pointer; border:0; background:transparent}
+  .sequence-tabs button:hover {color:var(--accent-ink)}
+  .sequence-tabs button[aria-selected=true] {color:#252a31; box-shadow:inset 0 -2px #363b44}
+  .cycle-notes {background:var(--card); border-radius:0 0 16px 16px}
+  .cycle-band > [role=tabpanel][hidden] {display:none}
+  @media print {
+    .sequence-tabs {display:none}
+    .cycle-band > [role=tabpanel][hidden] {display:block}
+  }
   .cycle-overview {border-top:1px solid var(--hair); padding:16px 20px; display:grid; grid-template-columns:minmax(0,1.08fr) minmax(0,1fr); gap:24px; align-items:start}
   .cycle-overview h3 {font-size:var(--t-aux); margin:0 0 10px; color:var(--text)}
   .cycle-steps,.cycle-steps dd {margin:0}
@@ -358,9 +396,97 @@
   .cycle-flow b {display:block; color:var(--accent-ink); font-size:var(--t-cap)}
   .cycle-flow a.no-image {grid-template-columns:1fr}
   .cycle-next {display:inline-block; font-weight:650; font-size:var(--t-aux)}
-  .cycle-shots {padding:0 clamp(8px,1.5vw,20px) 10px}
+  .review-scene {scroll-margin-top:var(--shot-nav-offset,180px); min-width:0; background:#f2f3f5;
+    border:1px solid #e0e2e6; border-radius:14px; padding-bottom:var(--step)}
+  .review-scene + .review-scene {margin-top:var(--s5)}
+  .review-scene-head {display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px;
+    padding:16px var(--step); overflow-wrap:anywhere}
+  .review-scene-head h3,.review-scene-head p {margin:0; line-height:1.5}
+  .review-scene-head h3 {color:var(--text); font-size:1.15rem; letter-spacing:-.03em}
+  .review-scene-head > p {font-size:15px; font-weight:500}
+  .review-scene-head > a:hover {text-decoration:underline}
+  .review-scene-head a {margin-inline-start:auto; font-size:var(--t-cap); font-weight:650; color:#46566c}
+  .review-merge {flex-basis:100%; margin-top:6px; padding:10px 14px; border-radius:10px; background:#f0f5fa; color:#364862; font-size:var(--t-aux); line-height:1.7}
+  .review-merge a {font-size:inherit; text-decoration:underline; text-underline-offset:3px}
+  .review-scene-head p,.review-setting {flex-basis:100%; word-break:keep-all}
+  .review-setting {color:#5b626d; font-size:var(--t-aux)}
+  .cycle-band .cycle-meta {flex-wrap:wrap}
+  .cycle-list > .cycle-band {--gutter:clamp(14px,2vw,22px); --step:20px; background:#fff; border-color:#d9dde2; box-shadow:0 4px 14px #2036560a; border-radius:16px}
+  .cycle-list > .cycle-band > summary {padding:18px var(--gutter) 10px; color:#202329}
+  .cycle-list > .cycle-band:not([open]) > summary {padding-bottom:20px}
+  .cycle-list > .cycle-band > summary strong {font-size:clamp(19px,2vw,24px); flex-basis:7em}
+  .cycle-list .level-icon {flex:none; width:1.16em; height:1.16em; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+  .cycle-list .cycle-number {display:inline-flex; align-items:center; gap:8px; font-size:15px; color:white; letter-spacing:-.01em;
+    border-radius:9px; background:#32373f; border:1px solid transparent; padding:7px 11px}
+  .cycle-list > .cycle-band > summary .cycle-range {color:#5d646e; font-size:13px}
+  .cycle-list > .cycle-band > summary::after {border-color:#5d646e; margin-inline:4px}
+  .cycle-list > .cycle-band > .review-purpose {color:#505660; padding-bottom:16px; font-size:14px}
+  .cycle-list > .cycle-band > summary:not(:has(+ .review-purpose)) {padding-bottom:18px}
+  .cycle-list .review-scene-head h3 {display:inline-flex; align-items:center; gap:8px; color:#282d34; font-size:19px}
+  .review-scene-head .cycle-range {font-weight:600; color:#626973; font-size:12px}
+  .shot-hook-notes {display:flex; flex-wrap:wrap; gap:6px 14px; margin-top:12px}
+  .review-scene .scene-head .beat-hook {letter-spacing:0; color:#535a65; background:#eff0f2; padding:3px 7px; border-radius:6px}
+  .cycle-list .review-purpose {padding-inline:var(--gutter)}
+  .cycle-shots {padding:var(--step) 12px var(--step) calc(var(--gutter) + var(--step)); background:#fff; border-radius:0 0 16px 16px}
+  .review-board .review-scene > .scene {margin:0 10px 0 calc(var(--step) * 1.6); --shot-pad:16px; padding:0 var(--shot-pad) 18px; background:var(--card);
+    border:1px solid #dedfe3; border-radius:12px; box-shadow:0 2px 5px #1e344706}
+  .review-board .review-scene > .scene + .scene {margin-top:16px}
+  .review-scene .scene-head {margin-inline:calc(-1 * var(--shot-pad)); padding:13px var(--shot-pad); background:#fff; border-radius:12px 12px 0 0; border-bottom:1px solid #e9eaed; gap:8px 12px}
+  .review-scene .shot-tabs {margin-top:0}
+  @container (max-width:620px) {
+    .cycle-list > .cycle-band {--step:10px; --gutter:12px}
+    .cycle-shots {padding-inline:10px 4px}
+    .review-board .review-scene > .scene {margin-inline:10px 3px; --shot-pad:10px}
+    .review-scene-head {gap:6px 8px; padding-block:12px}
+    .review-scene .scene-head {gap:4px 6px; padding-block:10px}
+    .review-board .review-scene .scene-head .scene-title {font-size:15px; overflow-wrap:anywhere}
+    .review-board .review-scene .scene-head .scene-no :is(small,b) {font-size:13px}
+    .review-scene .scene-head .cycle-meta a {font-size:11px}
+    .review-scene .scene-head .beat-hook {padding:2px 5px; font-size:10px}
+    .cycle-list .cycle-number {padding:5px 7px; font-size:13px; gap:5px}
+    .cycle-list .review-scene-head h3 {font-size:16px; gap:5px}
+    .review-scene-head .cycle-range {font-size:11px}
+    .review-scene-head > a {font-size:11px}
+    .review-scene .shot-refs-head {flex-wrap:wrap; gap:4px}
+    .review-scene .shot-refs-head > span:not(.shot-refs-count) {order:1; flex-basis:100%}
+  }
+  .review-board .review-scene .scene-title {font-size:17px; font-weight:650}
+  .review-board .review-scene .scene-no {display:flex; gap:4px; align-items:center; width:auto; height:auto; padding:0; color:#414954; background:none}
+  .review-scene .scene-no :is(small,b) {color:inherit; font-size:15px; font-weight:750; margin:0; letter-spacing:-.015em}
+  .review-scene .viewer-intent dt {color:var(--muted)}
+  .review-scene .cycle-meta a {background:none; color:var(--muted); padding:3px 0}
+  .review-scene .cycle-meta a:hover {text-decoration:underline}
+  .review-scene .cycle-evidence {margin-top:6px; gap:12px}
+  .review-scene .viewer-intent {margin:6px 0}
+  .review-scene .shot-attribute-row .scene-direction-icon {--tone:#46586d; --tint:#f1f4f8; border-color:transparent; border-radius:9px}
+  .review-scene .shot-attribute-row .scene-direction-icon:hover {border-color:var(--line)}
+  .review-scene .shot-attribute-row .scene-direction-icon > svg {width:21px; height:21px}
+  .review-scene .shot-attribute-row .scene-direction-icon:has(.generation-label) > svg {width:16px; height:16px}
+  .review-scene .shot-attribute-row[data-row="call"] .scene-direction-icon {--tone:#265e57; --tint:#eaf4f1}
+  .review-scene .cycle-meta a:not(:last-child)::after {content:" /"; color:var(--faint); margin-inline-start:4px}
+  .review-board :is(.review-scene, .review-scene > article.scene, .cycle-band):focus-visible {outline:none}
+  .review-scene:focus-visible > header h3,.review-scene > article.scene:focus-visible .scene-no,.cycle-band:focus-visible > summary strong {
+    text-decoration:underline; text-decoration-color:currentColor; text-underline-offset:5px}
+  .review-scene .shot-body:has(> .shot-attributes + .shot-media:last-child) > .shot-media {grid-row:1; grid-column:1}
+  @container (min-width:761px) {
+    .review-scene .shot-body:has(> .shot-attributes + .shot-media:last-child) > .shot-attributes {grid-column:2; grid-row:1; padding-top:22px}
+  }
+  @container (max-width:520px) {
+    .cycle-list > .cycle-band > summary {display:grid; grid-template-columns:auto 1fr auto}
+    .cycle-list > .cycle-band > summary::after {grid-area:1/3}
+    .cycle-list > .cycle-band > summary .cycle-range {grid-column:1/-1}
+    .review-scene .cycle-meta {margin:0; flex-basis:100%}
+    .review-scene .viewer-intent div {grid-template-columns:5.7em 1fr; gap:6px}
+    .review-scene .cycle-meta a:is([href*="#sequence-"],[href*="#review-scene-"]) {display:none}
+    .review-scene .cycle-meta:has(a[href*="#cycle-"]) {flex-basis:auto; margin-inline-start:auto}
+    .review-scene .cycle-meta:not(:has(a[href*="#cycle-"])) {display:none}
+    .review-scene .shot-body {margin-top:10px}
+    .review-scene .shot-attribute-row {grid-template-columns:3em minmax(0,1fr)}
+  }
   .cycle-meta {display:flex; align-items:center; gap:8px; margin-inline-start:auto}
   .cycle-evidence {display:flex; gap:6px; flex-wrap:wrap; margin-top:10px}
+  .review-purpose {margin:0; padding:0 20px 8px; font-size:var(--t-aux); line-height:1.55; word-break:keep-all}
+  .cycle-evidence p {margin:6px 0 0; font-size:var(--t-aux)}
   .cycle-evidence span {background:var(--sunk); color:var(--muted); font-size:var(--t-cap); padding:3px 7px; border-radius:5px}
   .viewer-intent {display:grid; gap:4px; margin:12px 0}
   .viewer-intent div {display:grid; grid-template-columns:6.1em 1fr; gap:8px}
@@ -645,7 +771,7 @@
     transform: translateY(-3px) rotate(45deg); transition: transform .15s;
   }
   .seq:not([open]) .seq-stats::after { transform: rotate(-45deg); }
-  .seq-body { padding: var(--s2) 0 0 var(--s5); margin-left: 23px; border-left: 2px solid color-mix(in srgb, var(--accent) 18%, transparent); }
+  .seq-body { padding: var(--s2) 0 0 var(--s5); margin-left: 0; }
   @media (max-width: 720px) {
     .seq-head { flex-wrap: wrap; padding: 18px 16px; border-radius: 20px; gap: var(--s3); }
     .seq-no { width: 40px; height: 40px; border-radius: 12px; font-size: 1rem; }
@@ -992,12 +1118,14 @@
   .shot-refs { padding: var(--s3); border-radius: var(--ds-radius-panel); background: var(--sunk); }
   .shot-refs-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: var(--s2); font-size: var(--t-cap); color: var(--muted); }
   .shot-refs-head b { color: var(--text); }
+  .shot-refs-head b, .shot-refs-count { white-space: nowrap; }
   .shot-refs-count { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); }
   .shot-refs.msr { padding: var(--s4, 16px); }
   .ref-slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
   .ref-slot { position: relative; margin: 0; min-width: 0; cursor: default; }
   .ref-slot img, .ref-slot .ref-missing, .ref-slot.empty { display: block; width: 100%; aspect-ratio: 1; border-radius: 10px; object-fit: cover; background: var(--card); }
   .ref-slot figcaption { margin-top: 4px; font-size: 10.5px; line-height: 1.3; color: var(--muted); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .review-scene .ref-slot figcaption {white-space:normal; overflow-wrap:anywhere}
   .ref-pick { position: absolute; inset: 0; width: 100%; border: 0; border-radius: 10px; background: transparent; cursor: pointer; }
   .ref-slot:has(.ref-pick:hover) img { box-shadow: 0 0 0 2px var(--muted); }
   .ref-slot:has(.ref-pick[aria-pressed="true"]) img { box-shadow: 0 0 0 3px var(--accent-ink); opacity: 1; }
@@ -1055,6 +1183,7 @@
   /* location-review-runtime.js mounts its background / cast / composition images here; the shot
      body above already shows what the video takes, so the mount stays (the runtime needs it) but hidden */
   [id^="image-references-"] { display: none; }
+  .shot-panel > [id^="image-references-"] {display:block}
   @container (max-width: 760px) { .shot-body { grid-template-columns: 1fr; } }
   /* The reveal label sits one step above body text (15px vs 13px) so it does not read at
      the same level as the bold screen copy */
@@ -1177,7 +1306,7 @@
 
   /* A shot that is its own model call: its attributes in three labelled rows of square icons — camera, acting, call */
   .camera-pair { grid-column: 1 / -1; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px;
-    padding: 9px 12px; border-inline-start: 3px solid #358475; border-radius: 5px; background: #e1f0ea; color: #20594f; font-size: var(--t-cap); }
+    padding: 9px 12px; border-radius: 5px; background: #e1f0ea; color: #20594f; font-size: var(--t-cap); }
   .camera-pair a { color: inherit; font-weight: 700; text-decoration: underline; }
   .camera-pair details { min-width: 0; overflow-wrap: anywhere; }
   .camera-pair summary { cursor: pointer; }
@@ -1191,6 +1320,7 @@
   .shot-attribute-row[data-row="call"] .scene-direction-icon { --tone: #28675c; --tint: #e1f0ea; }
   .shot-attribute-row .scene-direction-icon:has(.generation-label) { display: inline-grid; width: 40px; gap: 1px; padding: 4px; }
   .shot-attribute-row .scene-direction-icon:has(.generation-label) > svg { width: 18px; height: 18px; }
+  .shot-attribute-row .scene-direction-icon:has(.attribute-value) {width:auto; min-width:40px; padding:0 8px; white-space:nowrap}
   .shot-attribute-row .generation-label, .attribute-value { font-size: 10px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
   .shot-attribute-row .scene-direction-icon[data-attribute$="-missing"] { border: 1.5px dashed var(--warn, #d9480f); color: var(--warn, #d9480f); background: none; }
   /* A person as a profile square, on a shot's acting row and in its scene's cast: dimmed when seen without a line */
@@ -1599,7 +1729,25 @@
 
   .shot-opening-caption { margin: 0; color: var(--muted); }
   .shot-guides { margin: 0.6rem 0; }
-  .shot-guides summary { cursor: pointer; }
+  .shot-tabs {display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:10px;border-bottom:1px solid var(--hair)}
+  .shot-tabs button {border:0;background:none;color:var(--muted);padding:9px 4px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+  .shot-tabs button:hover {color:var(--accent-ink)}
+  .shot-tabs button[aria-selected=true] {color:var(--text);box-shadow:inset 0 -2px var(--text)}
+  .shot-panel {min-width:0;scroll-margin-top:var(--shot-nav-offset, 140px)}
+  .shot-panel[hidden] {display:none}
+  .shot-panel .cycle-evidence {display:grid;margin:14px 0;font-size:var(--t-aux)}
+  .shot-panel .cycle-evidence p {margin:3px 0}
+  .shot-panel .viewer-intent {padding:10px 0}
+  .shot-panel .shot-guides ol {padding-inline-start:1.4em}
+  .shot-panel .shot-opening-caption {order:2}
+  @container (max-width:520px) {
+    .shot-tabs {gap:3px 8px}
+    .shot-tabs button {font-size:12px;padding:10px 3px}
+  }
+  @media print {
+    .shot-tabs {display:none}
+    .shot-panel[hidden] {display:block}
+  }
   .shot-guides li { padding: .3rem 0; }
   .shot-guides img { max-width: 100%; height: auto; vertical-align: middle; margin-right: .6rem; }
   .shot-guides small { margin-right: .6rem; }
@@ -1724,6 +1872,54 @@
 .ep-tabs button[aria-selected=true] {background:var(--review-white);color:var(--review-fg);box-shadow:0 1px 4px var(--review-rim),inset 0 0 0 1px var(--review-rim)}
 .ep-tabs button:focus-visible {outline:2px solid var(--review-primary);outline-offset:1px}
 .ep-tabs svg {width:18px;height:18px;flex:none}
+#ep-settings {display:grid;grid-template-columns:158px minmax(0,1fr);gap:24px;align-items:start;
+  overflow:visible;padding:24px;margin-top:20px;word-break:keep-all;overflow-wrap:anywhere}
+#ep-settings > nav {position:sticky;top:20px;display:grid;gap:4px;max-height:calc(100vh - 40px);overflow:auto;scrollbar-width:thin}
+#ep-settings > nav > div {display:grid;gap:2px}
+#ep-settings > nav > div + div {margin-top:7px;padding-top:10px;border-top:1px solid var(--hair)}
+#ep-settings > nav strong {padding:3px 10px;color:var(--text);font-size:13px}
+#ep-settings > nav > div > a {padding:5px 10px 5px 22px}
+.knowledge-body > section + section,.knowledge-body .view-setup-body > section {margin-top:16px}
+.knowledge-body h2 {padding:10px 14px;background:#f2f3f5;border-radius:9px}
+#ep-settings > nav a {color:var(--muted);font-size:13px;line-height:1.5;text-decoration:none;border-radius:9px}
+#ep-settings > nav a:hover {background:var(--sunk)}
+#ep-settings > nav a[aria-current] {color:var(--text);background:#eaedf1;font-weight:700}
+.knowledge-body [id^="knowledge-"] {scroll-margin-top:24px}
+.knowledge-body h2,.knowledge-body h3,.knowledge-body p,.knowledge-body dl,.knowledge-body dd {margin:0}
+.knowledge-body h2 {font-size:18px;letter-spacing:-.02em}
+.knowledge-body :is(p,dd) {font-size:14px;line-height:1.7;color:var(--muted)}
+.direction-guide > p {margin:14px 0 18px}
+.direction-guide > section {padding:18px 0;border-top:1px solid var(--hair)}
+.direction-guide h3 {font-size:16px;margin-bottom:12px;color:var(--text)}
+.direction-guide dl,#ep-settings .ep-prose {display:grid;grid-template-columns:7rem minmax(0,1fr);gap:12px 16px}
+.direction-guide dt,#ep-settings .ep-prose h3 {font-size:14px;line-height:1.7;font-weight:650}
+#ep-settings .ep-prose h2 {grid-column:1/-1}
+#ep-settings .view-setup-body {padding:0}
+#ep-settings :is(.style-card,.size-key) {margin:0;padding:20px 0;background:none;border-radius:0}
+#ep-settings .size-key + .size-key,#ep-settings .style-card + .size-key {border-top:1px solid var(--hair)}
+#ep-settings .ep-prose {padding-bottom:12px}
+#ep-settings .size-key > .kt {font-size:15px;color:var(--text);letter-spacing:0}
+#ep-settings .style-all {display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));border:0}
+#ep-settings .style-all .kt {grid-column:1/-1}
+#ep-settings .style-all .k {width:auto}
+#ep-settings .k {font-size:12px;line-height:1.4}
+@media(max-width:1000px) {
+  #ep-settings {display:block;padding:0 16px 12px}
+  #ep-settings > nav {top:0;z-index:4;display:flex;margin:0 -16px 16px;padding:10px 14px;background:var(--card);border-radius:18px 18px 0 0;border-bottom:1px solid var(--hair)}
+  #ep-settings > nav > div {display:flex;flex-wrap:wrap;flex:none;width:max-content;gap:0 4px}
+  #ep-settings > nav > div + div {margin:0 0 0 12px;padding:0;border:0}
+  #ep-settings > nav strong {flex-basis:100%;font-size:11px;padding:0 8px;color:var(--muted)}
+  #ep-settings > nav > div > a {padding:6px 8px}
+  .knowledge-body [id^="knowledge-"] {scroll-margin-top:86px}
+}
+@media(max-width:660px) {
+  .direction-guide dl,#ep-settings .ep-prose {grid-template-columns:1fr;gap:4px}
+  .direction-guide dd + dt,#ep-settings .ep-prose h3 {margin-top:10px}
+  #ep-settings .style-card .pic {width:80px;height:80px}
+  #ep-settings .style-card .st b small {display:block;margin:2px 0}
+  #ep-settings .style-all {grid-template-columns:repeat(4,minmax(0,1fr))}
+  #ep-settings .style-all .k img {width:100%;height:auto;aspect-ratio:1}
+}
 #ep-settings[hidden],.ep-pane[hidden],#app[hidden] {display:none!important}
 .ep-pane {max-width:84ch}
 .ep-prose + .ep-prose {margin-top:2rem;border-top:1px solid var(--review-line);padding-top:1rem}
@@ -2248,7 +2444,7 @@ window.STORYBOARD_READY = (async function () {
 
       // ── shot cards ──
       shotsHead: "Shots", shotsAside: "one item = one shot · a reveal is the screen changing inside that shot",
-      viewSetupHead: "Glossary",
+      viewSetupHead: "Knowledge Base",
       legend: "dotted = where the text sits · hatched = what the subtitles and app buttons cover · channel color = AI video · outline only = HTML staging",
       sequence: function (v) { return "Sequence · " + v; },
       seqKicker: "Sequence", seqStats: function (sc, sh) { return sc + " scenes · " + sh + " shots"; },
@@ -2637,7 +2833,7 @@ window.STORYBOARD_READY = (async function () {
 
       // ── shot cards ──
       shotsHead: "샷 구성", shotsAside: "항목 하나 = 샷 하나 · 공개는 그 샷 안에서 화면이 바뀌는 것",
-      viewSetupHead: "용어사전",
+      viewSetupHead: "지식사전",
       legend: "점선 = 글자가 놓이는 자리 · 빗금 = 자막과 앱 버튼이 덮는 아래쪽 · 채널색 = AI 영상 · 테두리만 = HTML 연출",
       sequence: function (v) { return "시퀀스 · " + v; },
       seqKicker: "시퀀스", seqStats: function (sc, sh) { return sc + "씬 · " + sh + "샷"; },
@@ -4433,28 +4629,28 @@ window.STORYBOARD_READY = (async function () {
   function sizeKey() {
     var order = window.SCENE_DIRECTION.scales;
     var routes = ["generated_video", "stock_video", "still_camera", "character_html", "object_html", "data_graph", "motion_html", "editorial_html", "recording", "asset"];
-    return '<div class="size-key"><span class="kt">' + esc(T.sizeKey) + "</span>" +
+    return '<div class="size-key" data-topic="size"><span class="kt">' + esc(T.sizeKey) + "</span>" +
       order.map(function (k) {
         return '<span class="k" data-tip="' + esc(sizeTitle(k)) + '">' + sizeIcon(k) + '<span>' + esc(sizeName(k)) + "</span></span>";
       }).join("") + "</div>" +
-      '<div class="size-key"><span class="kt">' + esc(T.angleKey) + "</span>" +
+      '<div class="size-key" data-topic="angle"><span class="kt">' + esc(T.angleKey) + "</span>" +
       ["eye", "high", "low", "overhead", "dutch", "ground"].map(function (k) {
         return '<span class="k" data-tip="' + esc(angleTitle(k)) + '">' + angleIcon(k) + '<span>' + esc(T.angle[k] || k) + "</span></span>";
       }).join("") + "</div>" +
-      '<div class="size-key cam-keys"><span class="kt">' + esc(T.camMoveKey) + "</span>" +
+      '<div class="size-key cam-keys" data-topic="movement"><span class="kt">' + esc(T.camMoveKey) + "</span>" +
       CAM_GROUPS.map(function (g) {
         return '<div class="cam-group"><span class="kt">' + esc(T.camGroup[g[0]]) + "</span>" + g[1].map(camKeyTile).join("") + "</div>";
       }).join("") + "</div>" +
-      '<div class="size-key"><span class="kt">' + esc(T.camFocusKey) + "</span>" + camKeyTile("camera.rack-focus") + "</div>" +
-      '<div class="size-key"><span class="kt">' + esc(T.depthKey) + "</span>" +
+      '<div class="size-key" data-topic="focus"><span class="kt">' + esc(T.camFocusKey) + "</span>" + camKeyTile("camera.rack-focus") + "</div>" +
+      '<div class="size-key" data-topic="depth"><span class="kt">' + esc(T.depthKey) + "</span>" +
       ["shallow", "deep", "none"].map(function (k) {
         return '<span class="k" tabindex="0" data-tip="' + esc(depthTitle(k)) + '">' + depthIcon(k) + '<span>' + esc(T.depth[k]) + "</span></span>";
       }).join("") + "</div>" +
-      '<div class="size-key joins"><span class="kt">' + esc(T.transitionKey) + "</span>" +
+      '<div class="size-key joins" data-topic="transition"><span class="kt">' + esc(T.transitionKey) + "</span>" +
       JOIN_KINDS.map(function (k) {
         return '<span class="k" tabindex="0" data-tip="' + esc(joinTitle(k)) + '">' + joinIcon(k === "push" || k === "whip" ? k + ":l2r" : k) + '<span>' + esc(T.transitionNames[k]) + "</span></span>";
       }).join("") + "</div>" +
-      '<div class="size-key routes"><span class="kt">' + esc(T.renderKey) + "</span>" +
+      '<div class="size-key routes" data-topic="render"><span class="kt">' + esc(T.renderKey) + "</span>" +
       routes.map(function (k) {
         return '<span class="k" data-tip="' + esc(renderTitle(k)) + '">' + renderIcon(k) + '<span>' + esc(T.render[k] || k) + "</span></span>";
       }).join("") + "</div>";
@@ -5265,8 +5461,12 @@ window.STORYBOARD_READY = (async function () {
                        Number.isFinite(Number(MP.generatedVideoMax))
     ? Number(MP.generatedVideoMax) : FMT.videoMax;
   // The sequence → scene → shot rules, the same ones storyboard_apply and check-scenes.js run.
+  var mergePlans = [];
   if (window.STRUCTURE !== undefined && window.STRUCTURE_CONTRACT)
-    window.STRUCTURE_CONTRACT.guidedCheck(window).forEach(function (f) { flag(f.level === "bad" ? "bad" : "warn", f.where, f.what); });
+    window.STRUCTURE_CONTRACT.guidedCheck(window).forEach(function (f) {
+      if (f.mergePlan) mergePlans.push(f.mergePlan);
+      flag(f.level === "bad" ? "bad" : "warn", f.where, f.what);
+    });
   else if (window.STRUCTURE !== undefined)
     flag("bad", "structure", "Missing structure-contract.js — copy it beside scenes.js; without it the sequence → scene → shot rules are not checked");
   if (window.PRODUCTION_MODE && window.PRODUCTION_MODE.cameraDirectionWarnings)
@@ -6772,7 +6972,7 @@ window.STORYBOARD_READY = (async function () {
           (editorialStart.payoff ? ' <b>→ S#' + esc(String(reviewNumbers.get(editorialStart.payoff) ?? editorialStart.payoff)) + '</b>' : '') + '</span>' : '') + '</div></header>';
     }
     h += '<article class="scene" id="shot-' + no + '"' + (s.id ? ' data-shot-id="' + esc(s.id) + '"' : '') + '><div class="scene-head">';
-    h += '<span class="scene-no" title="' + esc(T.shotCap(no) + " · " + (T.type[s.type] || s.type)) + '"><small>' + (LANG === "ko" ? "샷" : "SHOT") + "</small><b>" + (no < 10 ? "0" : "") + no + "</b></span>";
+    h += '<span class="scene-no" title="' + esc(T.shotCap(no) + " · " + (T.type[s.type] || s.type)) + '"><small>Shot</small><b>' + (no < 10 ? "0" : "") + no + "</b></span>";
     if (s.visual && s.visual.video && s.visual.video.speechStatus === 'stale')
       h += '<span class="cut-carry">' + (LANG === 'ko' ? '이전 영상 참고용 · 대사 변경 후 재제작 필요' : 'Previous take only · dialogue changed, rebuild required') + '</span>';
     if (!(sc && sc.videoDirection)) h += videoApprovalHtml(s);
@@ -6853,7 +7053,7 @@ window.STORYBOARD_READY = (async function () {
     }
     // A shot with no title (screen text only when needed — scenes-schema) builds its header from badges alone
     var headTitle = s.title || (s.type === "quote" ? s.text : "");
-    if (headTitle) h += '<span class="scene-title">' + mark(headTitle) + "</span>";
+    if (headTitle) h += '<span class="scene-title" role="heading" aria-level="4">' + mark(headTitle) + "</span>";
     var beat = beatOf(s);
     if (beat && T.beat[beat])
       h += '<span class="scene-beat beat-' + beat + '">' + esc(T.beat[beat]) + "</span>";
@@ -6960,6 +7160,14 @@ window.STORYBOARD_READY = (async function () {
         attributeValue('—'), LANG === 'ko' ? '대사와 동작의 길이를 정하면 요청 길이를 계산합니다.' : 'Stage the action and dialogue to calculate this shot’s length.');
       else if (pair) attrs.add('call', 'length', (LANG === 'ko' ? '샷 길이 · ' : 'Shot length · ') + durTxt(heldLength),
         attributeValue(durTxt(heldLength)), pairLabel(pair) + ' · H3 · ' + durTxt(Math.round(pair.frames / 24 * 100) / 100));
+      else if (held && heldLength !== takeLength) {
+        attrs.add('call','length',(LANG === 'ko' ? '샷 길이 · ' : 'Shot length · ') + durTxt(heldLength),
+          attributeValue((LANG === 'ko' ? '샷 ' : 'Shot ') + durTxt(heldLength)),basis);
+        attrs.add('call','request-length',(LANG === 'ko' ? '모델 요청 길이 · ' : 'Model request · ') + durTxt(takeLength),
+          attributeValue((LANG === 'ko' ? '요청 ' : 'Call ') + durTxt(takeLength)),
+          LANG === 'ko' ? '모델이 지원하는 프레임 수에 맞춘 길이입니다. 편집할 때 실제 테이크를 보고 끝점을 정합니다.' :
+            'The model rounds up to a supported frame count. Choose the edit point after reviewing the take.');
+      }
       else attrs.add('call', 'length', (LANG === 'ko' ? '요청 길이 · ' : 'Requested length · ') + durTxt(takeLength), attributeValue(durTxt(Math.round(takeLength * 10) / 10)),
         (LANG === 'ko' ? '기준 · ' + basis + '\n호출은 샷에 든 것(대사 또는 적어 둔 행동 길이)만큼을 모델의 프레임 격자에 맞춰 한 번 렌더합니다.'
           : 'From · ' + basis + '\nThe call renders what the shot holds, its lines or a stated action, once on the model\'s frame grid.') +
@@ -7520,14 +7728,14 @@ window.STORYBOARD_READY = (async function () {
       app.querySelectorAll('audio, video').forEach(function (other) { if (other !== media && !other.paused) other.pause(); });
     });
   });
-  app.querySelectorAll(".scene-tab-list").forEach(function (list) {
+  function bindTabs(list) {
     var tabs = Array.from(list.querySelectorAll('[role="tab"]'));
     function selectTab(selected) {
       tabs.forEach(function (tab) {
         var active = tab === selected, panel = document.getElementById(tab.getAttribute("aria-controls"));
         tab.setAttribute("aria-selected", String(active));
         tab.tabIndex = active ? 0 : -1;
-        if (!active && !panel.hidden) panel.querySelectorAll("audio").forEach(function (audio) { audio.pause(); });
+        if (!active && !panel.hidden) panel.querySelectorAll("audio,video").forEach(function (media) { media.pause(); });
         panel.hidden = !active;
       });
     }
@@ -7546,7 +7754,8 @@ window.STORYBOARD_READY = (async function () {
         selectTab(tabs[next]); tabs[next].focus();
       });
     });
-  });
+  }
+  app.querySelectorAll(".scene-tab-list").forEach(bindTabs);
   app.querySelectorAll(".scene-sound-player").forEach(function (panel) {
     var audio = panel.querySelector(".scene-sound-mix"), timer = 0;
     function clearStop() { clearTimeout(timer); timer = 0; }
@@ -7707,7 +7916,7 @@ window.STORYBOARD_READY = (async function () {
   }
   var who = DOC.channelName || DOC.channel || THEME.brand || "";
   document.title = (visibleTitle || "Storyboard") + (who ? " — Storyboard · " + who : " — Storyboard");
-  return {cards: promptCards, byShot: SHOT_VIDEO_BOARD || !hasSceneField, content: CONTENT, storyLang: ACTIVE_CONTENT_LANG};
+  return {bindTabs: bindTabs, cards: promptCards, mergePlans: mergePlans, byShot: SHOT_VIDEO_BOARD || !hasSceneField, content: CONTENT, storyLang: ACTIVE_CONTENT_LANG};
 })();
 </script>
 <link rel="stylesheet" href="./location-review.css">

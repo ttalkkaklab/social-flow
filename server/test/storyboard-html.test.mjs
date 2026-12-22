@@ -21,6 +21,10 @@ test('the final shot stays reachable when there is no room to scroll it to the t
   const entries = [0,500].map(y=>({group:mark(y),members:[{node:mark(y+50)},{node:mark(y+120)}]}));
   assert.equal(locate(entries,90,false).shot,entries[0].members[0]);
   assert.equal(locate(entries,90,true).shot,entries[1].members[1]);
+  entries[1].body = {hidden:true};
+  assert.equal(locate(entries,90,true).shot,undefined);
+  entries[1].body.hidden = false;
+  assert.equal(locate(entries,90,true).shot,entries[1].members[1]);
   entries[1].group.open = false;
   assert.equal(locate(entries,90,true).shot,undefined);
   const outro = {group:mark(660),members:[]};
@@ -1312,8 +1316,10 @@ test('a fragment opens its owning review tab and the collapsed scene before movi
   const target = {parentElement:band,hasAttribute:()=>false,scrollIntoView(){ assert.ok(band.open); },focus(){ this.focused=true; }};
   const prompt = {hasAttribute:()=>false,scrollIntoView(){},focus(){ this.focused=true; }};
   let shown;
+  const scrolls = [];
   const location = {hash:'#shot-2'};
   const follow = runInNewContext(source + '\nfollowLocation', {keys:['story','storyboard','prompt','glossary'],
+    window:{scrollTo:(x,y)=>scrolls.push([x,y])},
     panels:[null,target,prompt,null].map(child => ({contains:node=>node===child})),lastViewed:0,show:stage=>shown=stage,location,
     document:{getElementById:id=>id==='shot-2' && target,querySelector:selector=>selector==='[data-prompt-scene="14"]' && prompt}});
   follow();
@@ -1326,6 +1332,7 @@ test('a fragment opens its owning review tab and the collapsed scene before movi
   for (const [fragment, expected] of [['storyboard',1],['board',1],['prompt',2],['prompts',2],['glossary',3],['settings',3]]) {
     location.hash = '#stage-' + fragment; follow(); assert.equal(shown,expected);
   }
+  assert.deepEqual(scrolls,Array(6).fill([0,0]));
   location.hash = '#missing'; follow(); assert.equal(shown,0);
   location.hash = '#%'; follow(); assert.equal(shown,0);
 });
@@ -1363,4 +1370,21 @@ test('storyboard-html-template STRINGS.en and STRINGS.ko maintain recursive key 
     return out;
   };
   assert.deepEqual(keyPaths(strings.ko), keyPaths(strings.en));
+});
+
+test('review groups shots by production scene inside editorial ranges, including a continued scene',()=>{
+  const script = readFileSync(new URL('../../skills/storyboard/references/episode-review-tabs.js',import.meta.url),'utf8');
+  const {reviewSequences,sceneRuns}=runInNewContext(script+'\n({reviewSequences,sceneRuns})');
+  const shots=[1,1,2,3].map((scene,i)=>({scene,id:'s'+i}));
+  const plan=[{id:'a',scenes:[1,2]},{id:'b',scenes:[3]}];
+  const groups=()=>Array.from(reviewSequences(plan,shots),g=>Array.from(g.shotIds));
+  assert.deepEqual(groups(),[['s0','s1','s2'],['s3']]);
+  plan[1].fromShot='s1';
+  assert.deepEqual(groups(),[['s0'],['s1','s2','s3']]);
+  assert.deepEqual(Array.from(sceneRuns(shots),r=>r.items.length),[2,1,1]);
+  plan[1].fromShot='s3';
+  assert.equal(reviewSequences([{id:'a',scenes:['1']},plan[1]],shots),undefined);
+  assert.equal(reviewSequences([{id:'a',scenes:['1','2']},plan[1]],shots).length,2);
+  plan[1].fromShot='stale';
+  assert.equal(reviewSequences(plan,shots),undefined);
 });

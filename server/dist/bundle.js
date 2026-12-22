@@ -109409,8 +109409,11 @@ var require_shot_moments = __commonJS({
       function sameCamera(left, right, scene) {
         const a = cameraEndpoint(left, true), b = cameraEndpoint(right, false);
         const aa = left?.shot?.location, bb = right?.shot?.location;
-        if (aa && bb && (aa.id !== bb.id || (aa.endStateId ?? aa.stateId) !== bb.stateId)) return false;
+        if (aa && bb && aa.id !== bb.id) return false;
+        if ((!aa || !bb) && left?.place && right?.place && left.place !== right.place) return false;
         if (!a || !b) {
+          if (aa && bb && (aa.endStateId ?? aa.stateId) !== bb.stateId) return false;
+          if (!a && !b && aa?.id && aa.id === bb?.id && aa.cameraId && bb.cameraId) return aa.cameraId === bb.cameraId;
           const setup = beatFor(scene, keys5(left).at(-1))?.setupId;
           return !!setup && setup === beatFor(scene, keys5(right)[0])?.setupId;
         }
@@ -109628,11 +109631,79 @@ var require_shot_moments = __commonJS({
         if (["engine", "model", "resolution", "tool", "fps"].some((k) => new Set(rows2.map((t2) => t2[k]).filter(Boolean)).size > 1)) return 0;
         return Math.min(LIMIT3, ...rows2.map((t2) => t2.maxSeconds).filter((n) => Number.isFinite(n) && n > 0));
       }
+      function reviewCameraRuns(scene, cards, language2, timings) {
+        const findings = [];
+        let run2 = [], seconds2 = 0, continuous = true;
+        function flush() {
+          if (run2.length > 1) {
+            const limit2 = joinLimit(run2, timings);
+            const ids2 = run2.map((s2) => s2.id);
+            const code2 = continuous ? "shot_merge_candidate" : "shot_run_review";
+            const instruction = continuous ? "Use one shot, one opening and ordered reference images in one prompt. If a longer hold is essential, document it in keepCutReason." : "Rehearse one continuous presentation with ordered picture guides. Check framing, holds and the final reaction.";
+            const mergePlan = continuous ? {
+              sourceShotIds: ids2,
+              estimatedSeconds: Number(seconds2.toFixed(3)),
+              maxSeconds: limit2,
+              pictures: run2.flatMap((s2) => (s2.moments ?? []).filter((m2) => wanted(m2)).map((m2) => ({
+                shotId: s2.id,
+                momentId: m2.id,
+                beatKey: m2.beatKey,
+                role: s2 === run2[0] && m2.pictureNeed === "opening" ? "opening" : "guide"
+              })))
+            } : void 0;
+            findings.push({
+              level: continuous ? "bad" : "warn",
+              code: code2,
+              where: ids2[0],
+              ids: ids2,
+              ...mergePlan && { mergePlan },
+              what: code2 + ": " + ids2.join(" \u2192 ") + " needs about " + Number(seconds2.toFixed(3)) + "s of performance within " + limit2 + "s. " + instruction
+            });
+          }
+          run2 = [];
+          seconds2 = 0;
+          continuous = true;
+        }
+        function presenter(card) {
+          const speaker = card.narration?.[0]?.speaker;
+          return speaker && card.narration.every((l) => l.speaker === speaker && ["on_screen", "off_screen", "voiceover"].includes(l.delivery)) ? speaker : void 0;
+        }
+        const rows2 = cards.map((card) => {
+          if (!card?.id || !video2().isGeneratedShot(scene, card) || supplied(card) || card.timeline || card.edit?.in != null || card.edit?.out != null || card.visual?.video?.path || !Array.isArray(card.moments) || !card.moments.length || card.moments?.some((m2) => m2.requiresRead || m2.readWindow) || card.narration?.some((l) => !text6(l?.tts) || l.voiceoverKind === "inner_thought")) return;
+          const time3 = reviewTiming(card.narration?.length ? { ...card, duration: void 0 } : card, scene, language2);
+          if (time3.seconds) return { card, seconds: time3.seconds };
+        });
+        function compatible(left, right) {
+          const boundary = right?.card.boundaryBefore;
+          return left && right && ["setup_cut", "duration_cut"].includes(boundary?.kind) && !text6(boundary.keepCutReason) && left.card.scene === right.card.scene && !(left.card.sequence && right.card.sequence && left.card.sequence !== right.card.sequence) && left.seconds + right.seconds <= joinLimit([left.card, right.card], timings) + 1e-9;
+        }
+        const fixed = rows2.map((row2, i2) => compatible(rows2[i2 - 1], row2) && sameCamera(rows2[i2 - 1].card, row2.card, scene));
+        for (const [i2, row2] of rows2.entries()) {
+          if (!row2) {
+            flush();
+            continue;
+          }
+          const { card } = row2;
+          const prev = run2.at(-1);
+          if (prev) {
+            const voice = presenter(card);
+            const shared6 = !fixed[i2 - 1] && !fixed[i2 + 1] && voice && presenter(prev) === voice && [prev, card].some((s2) => s2.narration.some((l) => l.delivery !== "on_screen"));
+            if (!compatible(rows2[i2 - 1], row2) || !fixed[i2] && !shared6 || seconds2 + row2.seconds > joinLimit([...run2, card], timings) + 1e-9) flush();
+            else continuous = fixed[i2];
+          }
+          run2.push(card);
+          seconds2 += row2.seconds;
+        }
+        flush();
+        return findings;
+      }
       function sceneIssues(scene, cards, language2, complete = false, timings) {
         const found = [], seen = /* @__PURE__ */ new Set(), sources2 = /* @__PURE__ */ new Set();
         const plan2 = scene?.pictureBeats ?? [], order = new Map(plan2.map((b, i2) => [b.key, i2]));
         let last = -1, previous;
         if (scene?.render?.mode && scene.render.mode !== "generated_video") return found;
+        const runs = reviewCameraRuns(scene, cards, language2, timings);
+        const covered = new Set(runs.flatMap((r5) => r5.ids.slice(1)));
         for (const card of cards.filter(main2)) {
           if (!video2().isGeneratedShot(scene, card)) {
             for (const key of keys5(card)) seen.add(key);
@@ -109649,7 +109720,7 @@ var require_shot_moments = __commonJS({
           const cut = card.boundaryBefore?.kind;
           const from = previous?.shot?.location, to = card.shot?.location;
           const samePlace = from?.id && to?.id ? from.id === to.id && (from.endStateId ?? from.stateId) === to.stateId : text6(scene.place) || text6(scene.locationId);
-          if (previous && !supplied(previous) && !supplied(card) && !scene?.videoDirection?.stagedAction && (cut === "duration_cut" || cut === "setup_cut" && !text6(card.boundaryBefore.keepCutReason) && (sameCamera(previous, card, scene) || samePlace))) {
+          if (previous && !covered.has(card.id) && !supplied(previous) && !supplied(card) && !text6(card.boundaryBefore?.keepCutReason) && (cut === "duration_cut" || cut === "setup_cut" && (sameCamera(previous, card, scene) || samePlace && !scene?.videoDirection?.stagedAction))) {
             const left = reviewTiming(previous, scene, language2), right = reviewTiming(card, scene, language2);
             if (!!left.seconds !== !!right.seconds) {
               const known = left.seconds ? previous : card, missing = left.seconds ? card : previous;
@@ -109691,6 +109762,7 @@ var require_shot_moments = __commonJS({
               what: "moment_missing: assign " + beat3.key + " to a shot in scene " + scene.no
             });
         }
+        found.push(...runs);
         return found;
       }
       const api2 = {
@@ -141396,6 +141468,7 @@ function compositionPreview(board, boardSha256, sceneNo, draft, timings, directo
     code: row2.code,
     level: row2.level,
     message: row2.what,
+    ...row2.mergePlan && { mergePlan: row2.mergePlan },
     scope: row2.where === "scene " + sceneNo ? "scene" : "shot",
     shotId: row2.where,
     momentId: row2.momentId
