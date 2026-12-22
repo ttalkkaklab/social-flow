@@ -133967,6 +133967,7 @@ var require_scene_direction = __commonJS({
         let prose2 = text6(words2).replace(/"[^"\n]*"|“[^”\n]*”|「[^」\n]*」|『[^』\n]*』|«[^»\n]*»|‘[^\n]*?’(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])'[^\n]*?'(?![\p{L}\p{N}])/gu, " ");
         const edit2 = /\b(?:cut(?:s|ting)? (?:to|away|back)|(?:jump|hard|match) cut\b|(?:dissolve|fade|switch)(?:s)? to (?:a |the )?(?:shot|view|close[- ]?up|insert|reverse)|(?:take|show|switch to) (?:a |the )?(?:reverse angle|insert shot))\b|(?:^|[.!?;:]\s*|,\s*(?:then\s+)?|\bthen\s+)(?:reverse (?:angle|to)|insert (?:shot|close[- ]?up))\b/gi;
         if (singleShot) {
+          prose2 = prose2.replace(/\bno\s+(?:(?:other people|voices?|dialogue|music|captions?|subtitles?|text)(?:\s*,\s*|\s+)(?:(?:or|and)\s+)?)+cuts\b(?=\s*(?:[,.!?;]|or\b|and\b|$))/gi, "no cuts");
           prose2 = prose2.replace(
             /(^|[.!?;\n])(\s*(?:(?:extreme|big|medium|tight)[ -])?(?:close[- ]?up|(?:long|wide|full|medium|medium full) shot)\b[^.!?;\n]{0,220}),\s*(?:insert|reaction) shot(?=\s*(?:[.!?;\n]|$))/gi,
             (all, boundary, framing2) => /\b(?:then|next|another|now|cut|followed by|switch|to an?)\b|→|->/i.test(framing2) ? all : boundary + framing2
