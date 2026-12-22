@@ -133,7 +133,7 @@ function view(e,host){
   function setCamera(c){cam.position.fromArray(c.position);orbit.target.fromArray(c.target);cam.fov=THREE.MathUtils.radToDeg(2*Math.atan(36/(2*c.lensMm)))/(1);cam.aspect=c.width/c.height; // vertical FOV from horizontal sensor
     cam.fov=THREE.MathUtils.radToDeg(2*Math.atan(36/(2*c.lensMm)/cam.aspect));cam.updateProjectionMatrix();orbit.update();}
   function size(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h);cam.aspect=shotView?original.width/original.height:w/h;cam.fov=THREE.MathUtils.radToDeg(2*Math.atan(36/(2*Number(lens.value))/cam.aspect));cam.updateProjectionMatrix();}
-  function label(){info.textContent=walking?word('걷기 · 눈높이 1.6 m · 촬영 구도 유지','Walking · eye height 1.6 m · shot unchanged'):shotView?word('촬영 카메라 · 저장된 구도','Shot camera · saved composition'):word('자유 관찰 · 촬영 구도 유지','Explore · shot unchanged');}
+  function label(){info.textContent=walking?word('자유 이동','Free movement')+' · XYZ '+eye.toArray().map(n=>n.toFixed(2)).join(' / ')+' m':shotView?word('촬영 카메라 · 저장된 구도','Shot camera · saved composition'):word('자유 관찰 · 촬영 구도 유지','Explore · shot unchanged');}
   function showCamera(){stopWalk();shotView=true;lens.value=original.lensMm;setCamera(original);size();label();}
   if(e.sheet){const camLabel=node('label',word('등록 카메라','Registered camera'),controls),camSelect=node('select',null,camLabel);
     Object.keys(e.cameras||{}).forEach(id=>{node('option',id,camSelect).value=id;});
@@ -158,25 +158,57 @@ function view(e,host){
     }
   }
   else button(word('촬영 카메라','Shot camera'),controls,showCamera);
-  // Walk mode: the reviewer stands in the set at eye height; drag looks around, keys move on the floor plane.
-  const walkButton=button(word('걸어서 둘러보기','Walk through'),controls,()=>walking?stopWalk():startWalk());
-  const walkHint=node('p','',controls);
-  function startWalk(){walking=true;shotView=false;const c=original;
-    const zone=e.site?.zones.find(z=>['front','back'].some(side=>e.cameras[z.id+'-'+side]?.position.every((v,i)=>v===c.position[i])));
-    eye.set(c.position[0],c.position[1],(zone?.anchor[2]??0)+1.6);cam.position.copy(eye);
-    const dir=new THREE.Vector3(c.target[0]-c.position[0],c.target[1]-c.position[1],0);if(dir.lengthSq()<1e-6)dir.set(0,1,0);dir.normalize();
-    orbit.target.copy(eye).addScaledVector(dir,.5);orbit.enableZoom=false;orbit.enablePan=false;orbit.rotateSpeed=-.35;orbit.update();lens.value=24;size();
-    walkButton.textContent=word('둘러보기 끝내기','Stop walking');walkHint.textContent=word('W·A·S·D 또는 화살표로 이동, 드래그로 둘러보기, Shift 로 빠르게, Esc 로 종료','WASD or arrows move, drag looks, Shift runs, Esc stops');label();renderer.domElement.focus();}
-  function stopWalk(){if(!walking)return;walking=false;keys.clear();orbit.enableZoom=true;orbit.enablePan=true;orbit.rotateSpeed=1;walkButton.textContent=word('걸어서 둘러보기','Walk through');walkHint.textContent='';label();}
-  function step(forward,right){const f=new THREE.Vector3().subVectors(orbit.target,cam.position);f.z=0;if(f.lengthSq()<1e-9)f.set(0,1,0);f.normalize();const d=new THREE.Vector3(f.y,-f.x,0).multiplyScalar(right).addScaledVector(f,forward);eye.add(d);cam.position.copy(eye);orbit.target.add(d);}
-  // ponytail: no collision with walls or furniture; add a floor-plane raycast if walking through a bench matters.
-  function walk(dt){if(!walking)return;const dir=new THREE.Vector3().subVectors(orbit.target,cam.position).normalize();cam.position.copy(eye);orbit.target.copy(eye).addScaledVector(dir,.5);
-    const has=(...k)=>k.some(v=>keys.has(v)),speed=(keys.has('Shift')?3:1.5)*dt;
-    const forward=(has('w','W','ArrowUp')?1:0)-(has('s','S','ArrowDown')?1:0),right=(has('d','D','ArrowRight')?1:0)-(has('a','A','ArrowLeft')?1:0);
-    if(forward||right)step(forward*speed,right*speed);}
-  renderer.domElement.addEventListener('keydown',ev=>{if(!walking)return;if(ev.key==='Escape'){stopWalk();return;}keys.add(ev.key);if(/^Arrow/.test(ev.key)||ev.key===' ')ev.preventDefault();});
-  renderer.domElement.addEventListener('keyup',ev=>keys.delete(ev.key));
-  renderer.domElement.addEventListener('blur',()=>keys.clear());
+  // Keep the current view, including its floor and pitch. Allow passage through closed sets.
+  if(e.sheet)button(word('등록 구도로 복귀','Reset view'),controls,showCamera);
+  const walkButton=button(word('키보드로 이동','Move with keyboard'),controls,()=>walking?stopWalk():startWalk());
+  const walkHint=node('p',word('화면을 클릭하고 WASD로 이동 · Q/E 하강·상승','Click the view, then WASD to move · Q/E down/up'),controls);
+  const idleHint=walkHint.textContent;
+  function startWalk(){
+    walking=true;shotView=false;eye.copy(cam.position);
+    orbit.target.copy(eye).addScaledVector(cam.getWorldDirection(new THREE.Vector3()),.5);
+    orbit.enableZoom=false;orbit.enablePan=false;orbit.rotateSpeed=-.35;orbit.update();size();
+    walkButton.textContent=word('이동 끝내기','Stop moving');
+    walkHint.textContent=word('WASD 이동 · Q/E 하강·상승 · 드래그나 방향키로 시선 회전 · Shift 가속 · R 초기화 · Esc 종료','WASD move · Q/E down/up · drag or arrows to look · Shift faster · R reset · Esc stop');
+    label();renderer.domElement.focus({preventScroll:true});
+  }
+  function stopWalk(){
+    if(!walking)return;
+    walking=false;keys.clear();orbit.enableZoom=true;orbit.enablePan=true;orbit.rotateSpeed=1;
+    walkButton.textContent=word('키보드로 이동','Move with keyboard');walkHint.textContent=idleHint;label();
+  }
+  const direction=new THREE.Vector3(),delta=new THREE.Vector3();
+  const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b));
+  function walk(dt){
+    if(!walking)return;
+    direction.subVectors(orbit.target,cam.position).normalize();
+    const yaw=Math.atan2(direction.y,direction.x)+axis('ArrowLeft','ArrowRight')*dt*1.6;
+    const pitch=THREE.MathUtils.clamp(Math.asin(direction.z)+axis('ArrowUp','ArrowDown')*dt*1.6,-1.569,1.569);
+    const x=Math.cos(yaw),y=Math.sin(yaw),f=axis('KeyW','KeyS'),r=axis('KeyD','KeyA');
+    delta.set(x*f+y*r,y*f-x*r,axis('KeyE','KeyQ'));
+    if(delta.lengthSq()){
+      eye.addScaledVector(delta.normalize(),dt*(keys.has('ShiftLeft')||keys.has('ShiftRight')?6:1.5));
+      label();
+    }
+    direction.set(x*Math.cos(pitch),y*Math.cos(pitch),Math.sin(pitch));
+    cam.position.copy(eye);orbit.target.copy(eye).addScaledVector(direction,.5);cam.lookAt(orbit.target);
+  }
+  const canvas=renderer.domElement;
+  canvas.addEventListener('pointerdown',()=>canvas.focus({preventScroll:true}));
+  canvas.addEventListener('keydown',ev=>{
+    if(ev.metaKey||ev.altKey||ev.ctrlKey)return;
+    const move=/^Key[WASDQE]$/.test(ev.code);
+    if(!walking&&!move&&ev.code!=='KeyR')return;
+    if(!move&&!/^(Arrow(Up|Down|Left|Right)|Shift(Left|Right)|Escape|KeyR)$/.test(ev.code))return;
+    ev.preventDefault();ev.stopPropagation();
+    if(ev.code==='Escape'){stopWalk();return;}
+    if(ev.code==='KeyR'){showCamera();return;}
+    if(!walking)startWalk();
+    keys.add(ev.code);
+  });
+  canvas.addEventListener('keyup',ev=>keys.delete(ev.code));
+  const clearKeys=()=>keys.clear();
+  canvas.addEventListener('blur',clearKeys);
+  window.addEventListener('blur',clearKeys);
   function overview(top){
     stopWalk();
     shotView=false;
@@ -256,6 +288,6 @@ function view(e,host){
   else node('p',word('공간 정보가 없습니다. 장소를 다시 렌더하면 생성됩니다.','No spatial evidence. Render this location to generate it.'),spatial);
   const compare=node('div',null,host,'location-compare');for(const [kind,frame] of Object.entries(e.frames||{})){const fig=node('figure',null,compare);const image=node('img',null,fig);image.src=url(frame.path);image.alt=e.name+' '+kind;node('figcaption',({start:word('촬영 · 시작','Shot · start'),end:word('촬영 · 끝','Shot · end'),'start-top':word('평면 · 시작','Top · start'),'end-top':word('평면 · 끝','Top · end'),'start-side':word('측면 · 시작','Side · start'),'end-side':word('측면 · 끝','Side · end')})[kind]||kind,fig);}
   if(e.resultImage){const fig=node('figure',null,compare);const image=node('img',null,fig);image.src=url(e.resultImage);image.alt=word('생성 결과','Generated result');node('figcaption',e.resultReview ? word('생성 검수: ','Result review: ')+e.resultReview.verdict+' · '+e.resultReview.notes : word('생성 결과 · 별도 검수','Generated result · review separately'),fig);}
-  return ()=>{disposed=true;cancelAnimationFrame(raf);observer.disconnect();orbit.dispose();scene.traverse(o=>{o.geometry?.dispose();for(const mat of (Array.isArray(o.material)?o.material:[o.material])){if(mat){for(const v of Object.values(mat))if(v?.isTexture)v.dispose();mat.dispose();}}});renderer.dispose();};
+  return ()=>{disposed=true;window.removeEventListener('blur',clearKeys);cancelAnimationFrame(raf);observer.disconnect();orbit.dispose();scene.traverse(o=>{o.geometry?.dispose();for(const mat of (Array.isArray(o.material)?o.material:[o.material])){if(mat){for(const v of Object.values(mat))if(v?.isTexture)v.dispose();mat.dispose();}}});renderer.dispose();};
 }
 mount();

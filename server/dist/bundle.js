@@ -175729,6 +175729,7 @@ init_config();
 init_media_utils();
 import { execFile as execFile12 } from "node:child_process";
 import { existsSync as existsSync54, mkdtempSync as mkdtempSync11, readFileSync as readFileSync64, rmSync as rmSync37, writeFileSync as writeFileSync33 } from "node:fs";
+import { fileURLToPath as fileURLToPath13 } from "node:url";
 import { tmpdir as tmpdir10 } from "node:os";
 import { dirname as dirname19, extname as extname15, join as join35, resolve as resolve16 } from "node:path";
 var BLENDER_PROXY_KINDS = ["person", "dog", "car", "box", "cylinder", "sphere"];
@@ -176034,8 +176035,9 @@ async function runBridgeUnlocked(job, timeoutMs) {
   const script = join35(dir, "bridge.py");
   const jobPath = join35(dir, "job.json");
   const resultPath = join35(dir, "result.json");
+  const walkScript = fileURLToPath13(new URL("../../skills/storyboard/references/walk_camera.py", import.meta.url));
   writeFileSync33(script, BRIDGE_PY, "utf-8");
-  writeFileSync33(jobPath, JSON.stringify({ ...job, resultPath }), "utf-8");
+  writeFileSync33(jobPath, JSON.stringify({ ...job, resultPath, walkScript }), "utf-8");
   try {
     const run2 = await new Promise((resolveRun) => {
       execFile12(
@@ -176259,8 +176261,10 @@ def open_blend(path):
     bpy.ops.wm.open_mainfile(filepath=path, load_ui=False)
 
 
-def save_blend(path):
+def save_blend(path, job):
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    import runpy
+    runpy.run_path(job["walkScript"])["walk_camera"]()
     bpy.ops.wm.save_as_mainfile(filepath=path, compress=True)
 
 
@@ -177261,7 +177265,7 @@ def op_build(job):
     for spec in job["proxies"]:
         make_proxy(spec)
         built.append({"name": spec["name"], "kind": spec["kind"]})
-    save_blend(path)
+    save_blend(path, job)
     res = summary(path)
     res["built"] = built
     return res
@@ -177526,25 +177530,25 @@ def main():
         elif op == "camera":
             open_blend(path)
             info = op_camera(job)
-            save_blend(path)
+            save_blend(path, job)
             res = summary(path)
             res["applied"] = info
         elif op == "animate":
             open_blend(path)
             info = op_animate(job)
-            save_blend(path)
+            save_blend(path, job)
             res = summary(path)
             res["applied"] = info
         elif op == "pose":
             open_blend(path)
             info = op_pose(job)
-            save_blend(path)
+            save_blend(path, job)
             res = summary(path)
             res["applied"] = info
         elif op == "motion":
             open_blend(path)
             info = op_motion(job)
-            save_blend(path)
+            save_blend(path, job)
             res = summary(path)
             res["applied"] = info
         elif op == "render":
@@ -183683,7 +183687,7 @@ import path49 from "node:path";
 import os5 from "node:os";
 import { execFileSync as execFileSync35 } from "node:child_process";
 import { createRequire as createRequire43 } from "node:module";
-import { fileURLToPath as fileURLToPath13 } from "node:url";
+import { fileURLToPath as fileURLToPath14 } from "node:url";
 init_music_song_client();
 init_adapter_parameters();
 
@@ -183771,9 +183775,9 @@ init_tool_gate();
 init_usage_ledger();
 init_video_review();
 var load31 = createRequire43(import.meta.url);
-var selectionHelper2 = fileURLToPath13(new URL("../../skills/_shared/music-selection.js", import.meta.url));
-var spottingHelper = fileURLToPath13(new URL("../../skills/_shared/music-spotting.js", import.meta.url));
-var boardReader = fileURLToPath13(new URL("../../skills/_shared/scenes-vm.js", import.meta.url));
+var selectionHelper2 = fileURLToPath14(new URL("../../skills/_shared/music-selection.js", import.meta.url));
+var spottingHelper = fileURLToPath14(new URL("../../skills/_shared/music-spotting.js", import.meta.url));
+var boardReader = fileURLToPath14(new URL("../../skills/_shared/scenes-vm.js", import.meta.url));
 function refreshAudienceOutput(directory5, file3) {
   if (path49.dirname(file3) === path49.join(directory5, ".work/music/audience")) refreshAudienceReview(path49.join(directory5, "storyboard"));
 }
@@ -183869,7 +183873,7 @@ function planAceMusic(raw) {
     if (Object.keys(input2.args).some((key) => key !== "seconds") || seconds2 !== void 0 && (typeof seconds2 !== "number" || !Number.isFinite(seconds2) || seconds2 <= 0))
       return blocked("edit_direction", "Merge requested changes into story_music direction. Review again without a prompt suffix or lyrics.");
     const root = path49.dirname(boardFile2);
-    const evidence = load31(fileURLToPath13(new URL("../../skills/_shared/music-evidence.js", import.meta.url)));
+    const evidence = load31(fileURLToPath14(new URL("../../skills/_shared/music-evidence.js", import.meta.url)));
     const { trace } = evidence.passageEvidence(board, root, projectMusic(root).direction);
     const uses = trace.passages.filter((p) => p.cue === input2.assetId);
     if (!uses.length) return blocked("unplaced_score", "Spot the passages before composing their music.");
@@ -186471,7 +186475,7 @@ init_config();
 import { createHash as createHash64, randomUUID as randomUUID30 } from "node:crypto";
 import { appendFileSync as appendFileSync6, mkdirSync as mkdirSync33, readFileSync as readFileSync71, realpathSync as realpathSync36, renameSync as renameSync19, statSync as statSync42, writeFileSync as writeFileSync39 } from "node:fs";
 import { dirname as dirname22, join as join40, resolve as resolve20 } from "node:path";
-import { fileURLToPath as fileURLToPath14 } from "node:url";
+import { fileURLToPath as fileURLToPath15 } from "node:url";
 import { spawnSync as spawnSync5 } from "node:child_process";
 var nonempty = external_exports.string().trim().min(1);
 var channelSchema2 = external_exports.string().regex(CHANNEL_SLUG_RE);
@@ -186594,7 +186598,7 @@ function checkThreadsGate(input2) {
     if (input2.replyToId !== draft.replyToId) throw new Error("Draft reply target mismatch");
     const bodyHash = threadsBodyHash(input2.caption, input2.selfReply);
     if (bodyHash !== draft.bodyHash) throw new Error("Publish body hash mismatch");
-    const checker = resolve20(dirname22(fileURLToPath14(import.meta.url)), "../../skills/platform-guide/references/check-style.py");
+    const checker = resolve20(dirname22(fileURLToPath15(import.meta.url)), "../../skills/platform-guide/references/check-style.py");
     const styleWarnings = [];
     for (const [body, surface] of [[input2.caption, input2.replyToId ? "reply" : "threads"], [input2.selfReply, "reply"]]) {
       if (!body) continue;

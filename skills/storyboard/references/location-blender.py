@@ -11,6 +11,7 @@ from bpy_extras.object_utils import world_to_camera_view
 args = sys.argv[sys.argv.index('--') + 1:]
 job = json.load(open(args[0], encoding='utf-8'))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from walk_camera import walk_camera
 from sheet_staging import SheetStage, package, sample, camera_sample
 m = job.get('manifest')
 out = job['output']
@@ -313,6 +314,7 @@ def render_previz(actors, stage):
         stage.report(out)
     scene['locationFingerprint'] = job['fingerprint']
     scene.frame_set(1)
+    walk_camera()
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, 'previz.blend'))
     ims = scene.render.image_settings
     # Only explicit requests for local playback enable a movie.
@@ -477,6 +479,7 @@ elif job['action'] == 'build':
     bpy.context.scene.cycles.samples = 16
     bpy.context.scene.cycles.use_denoising = True
     bpy.context.scene.view_settings.view_transform = 'AgX'
+    walk_camera()
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, 'source.blend'))
     bpy.ops.export_scene.gltf(filepath=os.path.join(out, 'preview.glb'), export_format='GLB', export_extras=True, export_cameras=False, export_lights=False)
 else:
