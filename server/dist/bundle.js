@@ -94353,7 +94353,7 @@ var init_package = __esm({
   "package.json"() {
     package_default = {
       name: "@zeans/social-flow-mcp-server",
-      version: "0.136.12",
+      version: "0.136.13",
       license: "Apache-2.0",
       description: "Bundled MCP server for Social Flow. Manage channels, write stories, direct shots, review generated media and publish to YouTube, TikTok, Instagram, Facebook Pages and Threads.",
       type: "module",
@@ -191202,7 +191202,7 @@ init_video_registry();
 init_usage_ledger();
 import { readFileSync as readFinalRequest } from "node:fs";
 var server = new Server(
-  { name: "social-flow", version: "0.136.12" },
+  { name: "social-flow", version: "0.136.13" },
   { capabilities: { tools: {} }, instructions: SERVER_INSTRUCTIONS }
 );
 server.setRequestHandler(ListToolsRequestSchema, async () => {
