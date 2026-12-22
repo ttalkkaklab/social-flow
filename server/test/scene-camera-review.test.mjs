@@ -753,11 +753,14 @@ function cameraCase(t) {
   return {episode,board,scene,card,receipt,packet,assess,record,save};
 }
 
-test('v2 review requires camera decisions, a visible focal subject and a specific assessment on both read and write', t=>{
+test('v2 review requires camera decisions, valid authored focus and a specific assessment on both read and write', t=>{
   const {card,packet,record,assess,episode,board,receipt,save}=cameraCase(t);
   assert.equal(packet().shots[0].directingBasis.videoType,'drama');
   assert.equal(packet().shots[0].directingBasis.priority,'viewer');
-  for (const key of ['feel','info','angle','depth','size']) {
+  delete card.shot.depth;
+  save();
+  assert.doesNotThrow(()=>record());
+  for (const key of ['feel','info','angle','size']) {
     const value=card.shot[key];
     delete card.shot[key];
     assert.throws(()=>record(),/camera_direction_incomplete/);

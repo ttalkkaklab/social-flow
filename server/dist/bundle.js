@@ -102746,12 +102746,37 @@ function focusEvidence(plan2, opening) {
   });
   return { same: same2, layered, action: action2 };
 }
+function selectiveDepth(plan2, opening) {
+  const feel = stripQuotes(plan2.feel ?? "");
+  const info = stripQuotes(plan2.info ?? "");
+  const start = stripQuotes(opening || info);
+  if (plan2.depth?.mode === "none" || sharedPlane.test(info) || sharedPlane.test(start)) return {};
+  const reaction = (s2) => face.test(s2) || expression.test(s2);
+  const distant = (s2) => farCue.test(s2) || /문간|출입구|문쪽|문 앞|문가|\bdoorway\b/i.test(s2);
+  const audienceFirst = /(?:관객|시청자).{0,12}먼저|\b(?:viewer|audience)\b.{0,32}\b(?:first|before)\b/i.test(info);
+  if ((fear.test(feel) || discovery.test(feel)) && reaction(start) && reaction(info) && distant(info) && /(?:눈빛|표정|얼굴|시선|\b(?:eyes|face|gaze)\b).{0,48}(?:그때|순간|소리에|돌리자|그다음|\b(?:then|when|on the cue)\b).{0,48}(?:배경|뒤편|문간|문가|문 앞|\b(?:doorway|background|behind)\b)/i.test(info) && !audienceFirst)
+    return { recommendedDepth: "rack", depthHint: "For shared discovery, consider shifting from the reaction to the distant cue on the turn or sound. Check the two distances and landing time first." };
+  if (laterCue.test(audienceFirst ? info.replace(/\bbefore\b/i, "") : info)) return {};
+  if (fear.test(feel) && audienceFirst && distant(info) && distant(start))
+    return { recommendedDepth: "deep", depthHint: "For suspense, let the viewer see the distant threat and the unaware character at once." };
+  if (loss.test(feel) && /빈자리|빈 의자|\b(?:empty|vacant) (?:seat|chair)\b/i.test(info) && distant(info) && distant(start) && simultaneous.test(info))
+    return { recommendedDepth: "deep", depthHint: "Let the viewer feel the absence by holding the person and the distant empty seat in focus together." };
+  if ((shy.test(feel) || hurt.test(feel)) && simultaneous.test(info) && focusEvidence({ info }, "").action && gesture.test(start) && reaction(start))
+    return { recommendedDepth: "moderate", depthHint: "Keep the gesture and expression readable together if the tension depends on their contrast at different distances." };
+  if ((loss.test(feel) || shy.test(feel) || hurt.test(feel) || /친밀|\bintima\w*/i.test(feel)) && reaction(start) && reaction(info) && !simultaneous.test(info) && !distant(info) && /(?:눈빛|표정|얼굴|눈물|입술|미소)(?:에|을|이)?만|\bonly (?:\w+ ){0,2}(?:eyes|expression|face|tears|smile)\b/i.test(info))
+    return { recommendedDepth: "shallow", depthHint: "Consider isolating the small reaction to bring the viewer into the character\u2019s experience. Preserve any competing story cue." };
+  return {};
+}
 function directingFromIntent(plan2, opening = "") {
   if (!plan2?.feel || !plan2.info) return;
   const hint = openingHint(plan2, opening);
   if (!hint) return;
   if (plan2.techniques?.some((t2) => t2.id === "camera.rack-focus"))
     return { ...hint, recommendedDepth: "rack", depthHint: "Keep the opening plane sharp until the cue, then settle on the receiving detail." };
+  if (!plan2.depth || plan2.depth.mode === "none") {
+    const { depthHint, recommendedDepth, ...framing } = hint;
+    return { ...framing, ...selectiveDepth(plan2, opening) };
+  }
   const evidence = focusEvidence(plan2, opening);
   if (evidence.layered)
     return { ...hint, recommendedDepth: "deep", depthHint: "Keep the near and far clues sharp together." };
@@ -102825,8 +102850,10 @@ function physicalOpening(plan2, opening, phase, kind2) {
     size: kind2 === "ensemble" || scaleContrast.test(opening) ? "ws" : "fs",
     angleHint: "choose a clear side or three-quarter view that separates the silhouettes and shows " + cue,
     moveHint: "hold or track along the action axis without losing " + cue,
-    depthHint: "keep the active subjects and spatial landmarks legible across the required planes",
-    recommendedDepth: "deep",
+    ...plan2?.depth && plan2.depth.mode !== "none" ? {
+      depthHint: "keep the active subjects and spatial landmarks legible across the required planes",
+      recommendedDepth: "deep"
+    } : {},
     why: "Keep " + cue + " legible before tightening onto a reaction."
   };
 }
@@ -103017,7 +103044,7 @@ function sizeIntentFindings(card) {
         const dir = actualRank < hintRank ? "wider" : "closer";
         findings.push({
           consequential: true,
-          message: `Shot size ${p.size} is ${dir} than feel/info suggests (${hint.size}). Confirm why ${p.size} keeps the cue legible, or align size (${hint.size}), angle (${hint.angleHint}), movement (${hint.moveHint}) and depth (${hint.depthHint}) together.`
+          message: `Shot size ${p.size} is ${dir} than feel/info suggests (${hint.size}). Confirm why ${p.size} keeps the cue legible, or align size (${hint.size}), angle (${hint.angleHint}), and movement (${hint.moveHint}) together.`
         });
       }
     }
@@ -103044,7 +103071,7 @@ var init_shot_size = __esm({
     TIGHT_SCALES = /* @__PURE__ */ new Set(["cu", "choker", "ecu"]);
     stripQuotes = (s2) => s2.replace(/"[^"\n]*"|“[^”\n]*”|「[^」\n]*」|『[^』\n]*』|'[^'\n]*'/gu, " ");
     fear = /공포|두려|불안|긴장|불길|무서|초조|\b(fear(?:ful|ing|s)?|afraid|dread|terror|terrified|uneasy|unease|anxiety|anxious|suspense|tension|panic\w*)\b/i;
-    loss = /슬픔|슬프|상실|고독|외로|외롭|쓸쓸|절망|소외|연민|\b(grief|griev\w*|sad\w*|loss|lonel\w*|isolat\w*|despair|compassion)\b/i;
+    loss = /슬픔|슬프|상실|고립|고독|외로|외롭|쓸쓸|절망|소외|연민|\b(grief|griev\w*|sad\w*|loss|lonel\w*|isolat\w*|despair|compassion)\b/i;
     face = /얼굴|표정|눈물|눈빛|시선|입술|미소|\b(face|expression|gaze|eyes|tears?|lips?|smile)\b/i;
     rules = [
       {
@@ -103373,7 +103400,7 @@ function visualDirection(card) {
 }
 function renewedFraming(card, old) {
   const p = card.shot;
-  return !!(p?.why && clean(p.why) !== clean(old?.shot?.why) && p.size && p.angle && p.depth && p.cameraWork && usable(clean(p.why)) && !/^(ok|okay|same|keep|유지|그대로)$/i.test(clean(p.why)));
+  return !!(p?.why && clean(p.why) !== clean(old?.shot?.why) && p.size && p.angle && p.cameraWork && usable(clean(p.why)) && !/^(ok|okay|same|keep|유지|그대로)$/i.test(clean(p.why)));
 }
 function sceneDirection(s2) {
   const v = s2?.videoDirection;
@@ -108084,7 +108111,7 @@ function evaluateShot(ctx, shot2) {
     why: "Make the decisive detail legible without revealing the next state.",
     angleHint: "Choose a clear line to the contact point. Use overhead for surface geometry.",
     moveHint: "Hold through contact unless a shift uncovers the evidence.",
-    depthHint: "Keep both edges of the interaction legible. Separate overlapping hands."
+    ...shot2.card.shot?.depth && shot2.card.shot.depth.mode !== "none" ? { depthHint: "Keep both edges of the interaction legible. Separate overlapping hands." } : {}
   } : void 0;
   const opening = insert ?? physical ?? directingFromIntent(shot2.card.shot, first?.visible);
   const basis = {
@@ -109844,8 +109871,7 @@ function cameraReviewPacket(episode, board, sceneNo, confineRoot) {
         !plan2?.feel?.trim() && "feel",
         !plan2?.info?.trim() && "info",
         !contract3.VOCAB.SCALES.includes(plan2?.size) && "size",
-        (!contract3.VOCAB.ANGLES.includes(plan2?.angle) || plan2?.angle === "over") && "angle",
-        !depth && "depth"
+        (!contract3.VOCAB.ANGLES.includes(plan2?.angle) || plan2?.angle === "over") && "angle"
       ].filter(Boolean);
       if (missing.length) directionProblems.push(`camera_direction_incomplete: ${id8} needs ${missing.join(", ")} before review.`);
       if (generated2 && plan2?.cameraWork) {
@@ -109863,9 +109889,6 @@ function cameraReviewPacket(episode, board, sceneNo, confineRoot) {
         advice.push("camera_focus_unverified: " + id8 + " check the named details in the picture. The opening has no measured range bound to those targets.");
       if (!isV2) for (const error2 of contract3.shotDepthErrors(card))
         advice.push("camera_depth_invalid: " + id8 + " " + error2);
-    }
-    if (photographic && (card.shot?.feel || card.shot?.info) && !depth) {
-      advice.push("camera_depth_unset: " + id8 + " needs a sharp subject or planes that support its viewer response and discovery order.");
     }
     if (photographic && (card.shot?.feel || card.shot?.info) && !card.shot?.angle) {
       advice.push("camera_angle_unset: " + id8 + " needs an authored camera angle (eye, low, high, dutch, overhead or ground) that serves its viewer response and discovery order.");
@@ -137542,7 +137565,7 @@ var require_structure_contract = __commonJS({
         type: "object",
         additionalProperties: false,
         required: ["mode"],
-        description: "Optical depth in this shot. Name the sharp plane or the subjects that remain clear across distances. Several people can share a plane.",
+        description: "Optional optical depth. Omit unless the shot depends on focus. Name the sharp plane or the subjects that remain clear across distances. Several people can share a plane.",
         properties: {
           mode: { type: "string", enum: ["shallow", "moderate", "deep", "none"], description: "shallow isolates a plane, moderate keeps the action clear, deep connects near and far planes, none skips optical depth" },
           reads: { type: "integer", minimum: 1, description: "How many separate things the viewer must read in this frame at the same time (a face, a document, a person in the doorway)" },
@@ -137629,24 +137652,27 @@ var require_structure_contract = __commonJS({
         const sh = s2 && s2.shot || {}, r5 = sh.render || {};
         if (!PLACED(s2) || !photoRoute(r5.mode)) return false;
         const effect2 = r5.mode === "still_camera" && r5.camera && r5.camera.effect;
-        const frame2 = framingOf(s2);
-        return FOCUS_EFFECTS.includes(effect2) || ["mcu", "cu", "choker", "ecu"].includes(frame2.size) || frame2.cutRole === "insert" || frame2.viewpoint === "ots" || ["two", "three", "group"].includes(frame2.arrangement);
+        return FOCUS_EFFECTS.includes(effect2);
       }
       function checkDepths(shots, draft) {
         const out = [];
+        const pictures = shots.filter((s2) => s2 && PLACED(s2) && photoRoute(s2.shot?.render?.mode) && !depthNeeded(s2));
+        const directed = pictures.filter((s2) => ["shallow", "moderate", "deep"].includes(s2.shot?.depth?.mode));
+        if (pictures.length >= 4 && directed.length * 4 >= pictures.length * 3)
+          out.push({ level: "warn", where: "storyboard", what: "camera_depth_overuse: " + directed.length + "/" + pictures.length + " shots specify depth. Remove routine focus instructions unless each changes how the audience feels or discovers a cue." });
         shots.forEach((s2, i2) => {
           if (!s2) return;
           const sh = s2.shot || {}, d = sh.depth, r5 = sh.render || {};
           if (!photoRoute(r5.mode)) return;
           const add = (msg, level) => out.push({ level: level || (draft ? "later" : "bad"), where: "shot " + (i2 + 1), what: "shot.depth: " + msg });
           if (d === void 0) {
-            if (depthNeeded(s2)) add("name the sharp subject or planes and record shallow, moderate or deep, or none with a reason", s2.scene && shots.some((x2) => x2 && x2.scene === s2.scene && x2.shot && x2.shot.depth) ? void 0 : "warn");
+            if (depthNeeded(s2)) add("a still-camera focus effect needs shallow depth and a sharp subject");
             return;
           }
           const errors = validateDepth(d);
           const targets = depthTargetErrors(d);
           errors.forEach((msg) => add(msg, targets.includes(msg) ? "warn" : "bad"));
-          if (!d || d.mode === "none") return;
+          if (!d) return;
           const effect2 = r5.mode === "still_camera" && r5.camera && r5.camera.effect;
           if (d.mode !== "shallow" && FOCUS_EFFECTS.includes(effect2)) add(effect2 + " blurs every plane but one. Choose pull, pan, push or a hold, or declare shallow");
         });
@@ -165047,10 +165073,10 @@ var episodeAuthoringTools = [
   authoringTool("character_memory_preview", "Preview memory changes", "Replay ordered episode entries without saving. Pin expectedHead, null initially. Use replaceFrom with the full corrected suffix. Review claims and reasons before acceptance.", memoryPreview, previewMemory),
   authoringTool("character_memory_stage", "Stage draft history", "Save an unpublished prefix for a dependent draft or historical correction. Copy the returned memory pin into the next scenario. Never advances the approved head.", memoryPreview, stageMemory),
   authoringTool("character_memory_accept", "Accept reviewed series history", "Only after explicit editorial approval. Repeat the preview input with expectedDigest and independent review. Publishes the complete edition atomically.", memoryAccept, acceptMemory),
-  authoringTool("shot_composition_preview", "Preview continuous shots", "Before splitting shots, time the actual spoken lines (via pictureBeats[].sourceSpeech, narration or plan-shot-runs.js) and check routeTiming against the verified video route ceiling \u2014 never guess shot counts from average clip lengths. Save viewer feel and evidence info first with storyboard_shot, then preview the ordered draft with those saved IDs. Test co-staging speakers, listener reactions, props and bystanders in one continuous shot up to min(14s, route maxSeconds) before cutting; preserve justified cuts with a specific visual/legibility keepCutReason. Choose size, why, angle, cameraWork and depth together from feel and info, and inspect directingGuides and cross-scene/cycle findings before saving. Send a ready proposalId and the same draft to storyboard_shot.", compositionPreviewSchema, previewShotComposition),
+  authoringTool("shot_composition_preview", "Preview continuous shots", "Before splitting shots, time the actual spoken lines (via pictureBeats[].sourceSpeech, narration or plan-shot-runs.js) and check routeTiming against the verified video route ceiling \u2014 never guess shot counts from average clip lengths. Save viewer feel and evidence info first with storyboard_shot, then preview the ordered draft with those saved IDs. Test co-staging speakers, listener reactions, props and bystanders in one continuous shot up to min(14s, route maxSeconds) before cutting; preserve justified cuts with a specific visual/legibility keepCutReason. Choose size, why, angle and cameraWork from feel and info. Omit depth unless the beat depends on focus, and inspect directingGuides and cross-scene/cycle findings before saving. Send a ready proposalId and the same draft to storyboard_shot.", compositionPreviewSchema, previewShotComposition),
   authoringTool("story_read", "Read episode story", "Check cutReview for the ordered fiction events and possible repetitions. Read the five storyStages, episode synopsis, detailed story and their revision hashes. Inspect knowledge for the evidence behind each character\u2019s decisions. Read promiseCoverage for the question, performed evidence and open series questions. Show synopsisPresentation for a reviewed synopsis. Use synopsisFindings to repair a draft.", episodeSchema, readStory),
   authoringTool("story_write", "Write episode story", "Before writing prose, save storyStages alone with expectedStoryStagesSha256 (null for a new plan). Then save the synopsis or detail against the returned stage file hash. For fiction mark character access and uncertainty on performed events. Inspect story_read.knowledge. For fast fiction include scenario-json.pacing. Resolve story_read.pacing findings with the writer before handoff. Use detail.lineEdit with 1-based beat and event positions, the current hashes and the replacement text.", storyWrite, writeStory),
-  authoringTool("scene_camera_review", "Review scene camera direction", "Prepare one scene for independent camera review or record the decision against its revision. Inspect crossSceneContext and unresolvedConflicts across scene boundaries and cycles. Give separate observations and alternatives for different viewer intentions. V2 photographic shots need viewer intent, size, angle, camera work and valid depth. Fix missing evidence and requiresRead conflicts before ready. For a deliberate exception give a separate visual justification per shot, code and momentId in conflictResolutions. Cover all parts before authoring prompts. Use observe to save measured playback intervals without rewriting the board.", cameraReview, reviewCamera),
+  authoringTool("scene_camera_review", "Review scene camera direction", "Prepare one scene for independent camera review or record the decision against its revision. Inspect crossSceneContext and unresolvedConflicts across scene boundaries and cycles. Give separate observations and alternatives for different viewer intentions. V2 photographic shots need viewer intent, size, angle and camera work. Validate depth when specified or required by a focus effect. Fix missing evidence and requiresRead conflicts before ready. For a deliberate exception give a separate visual justification per shot, code and momentId in conflictResolutions. Cover all parts before authoring prompts. Use observe to save measured playback intervals without rewriting the board.", cameraReview, reviewCamera),
   authoringTool("prompt_read", "Read episode prompts", "Read image drafts, video prompts and revisions. For videoPromptScope=shot (STORY.shotVideoVersion 1 or 2), videoPrompts lists one row per generated shot with its shot ID in part. Only scene_or_part boards share a prompt across a scene or part. Match sceneNo and part to videoCameraPlans for holds, cues, paths and landings. sceneCameraRanges gives inclusive storyboard shot numbers. cameraPromptIssue identifies missing or conflicting directions.", episodeSchema, readPrompts),
   authoringTool("prompt_write", "Write episode prompts", "Save image and video drafts against the reviewed board and refresh its existing review page. Copy sceneNo and part from prompt_read.videoPrompts. For videoPromptScope=shot every video prompt requires a shot ID in part (scene_shot_required). Save its opening image under shot_reference and later images by guideFrame. The Prompt tab shows generation text and history. A reviewWarning means the save succeeded and the display needs a refresh.", promptWrite, writePrompts),
   authoringTool(
@@ -178375,7 +178401,7 @@ var depthInput = (() => {
     return {
       type: "object",
       additionalProperties: true,
-      description: "Name concrete details. Choose shallow for one plane, moderate for shared action, deep for near and far clues.",
+      description: "Omit by default. Specify only when focus controls what the viewer discovers. Choose shallow for one plane, moderate for shared action, deep for near and far clues.",
       properties: contract2().DEPTH_SCHEMA.properties
     };
   } catch {
@@ -182687,13 +182713,13 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
     name: "shot_icons",
     title: "Set each shot's icon attributes (step 3)",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    description: `Use it after every shot has its story and characters (story_shot \u2192 shot_characters), normally after shot_dialogue, to set its size, angle, opening view, move, focus, depth, frame plan and any edit between separate cards. Local file only; generates no media. Do NOT generate images or video here.
+    description: `Use it after every shot has its story and characters (story_shot \u2192 shot_characters), normally after shot_dialogue, to set its size, angle, opening view, move, optional focus and depth, frame plan and any edit between separate cards. Local file only; generates no media. Do NOT generate images or video here.
 
 For motion_html, use shots[].motionGraphic for each shot\u2019s design. Choose the medium with storyboard_scene. Read shot-view.md and storyboard_read.techniqueCatalog for the visible subject, crop, viewpoint and reason.
 
 Set feel (viewer response) and info (discovery). Set view with subject, crop, mode and reason. Give why for size and view.reason for viewpoint. Missing reasons are advisory. Use landing for the final subject and crop. Subject and crop are English provider text. This view supersedes old opening framing, rear/pov flags and viewpoint/framing techniques in the image and video prompts. Left/right name the visible side of the subject; angle separately controls height. Set subjectId for a blocked actor or set object; ots also needs a different viewerId, pov only viewerId (what it sees stays in subject when no id stands for it). Built-set body inserts/ecu need target with the actual staged world point and vertical span; objects use their subjectId. Use storyboard_apply for blocking and closing camera endpoints.
 
-Use feel, info and staged distances to choose which subjects read together. For a rack focus, match depth.focus to focus.from and give focus.to and focus.on in English.
+Omit depth by default, including on close-ups. Add it only when focus or simultaneous clarity across planes serves feel and info. For a rack focus, match depth.focus to focus.from and give focus.to and focus.on in English.
 
 Size is distance (els \u2026 ecu). Record single/two/three/group in arrangement and insert/reaction/cutaway in cutRole. Set size and view.crop together when changing the crop. Person shots keep anatomical size boundaries even with a view; set view.subjectType to object or detail when the subject is a prop or body detail despite a character being in the cast. Explicit contradictory crop declarations fail image planning with shot_framing_conflict. Composition labels two/three/ots/pov/back/cutaway/reaction carry no crop; new boards use a distance with view. The catalogue includes guidance for adjacent shots and vertical framing.
 
@@ -182897,7 +182923,7 @@ Do NOT inspect here. Use storyboard_read. still_camera and generated_video requi
 
 A new episode board starts with its story (story_sequence \u2192 story_scene \u2192 story_shot), then each shot's characters and lines (shot_characters \u2192 shot_dialogue), then its icon attributes (shot_icons), its structured action and sound. Image and video requests follow separately; storyboard_apply refuses to create a board inside an episode. Use it after those steps to add camera endpoints, blocking and visual plans (storyboard \xA74), and to change one thing later (scenes / sequences by key, shots by id \u2014 shotsById \xB7 insertShots.afterId \xB7 removeShotIds \u2014 or by position, globals for FORMAT \xB7 THEME \xB7 COMPREHENSION \xB7 STORY \xB7 PRODUCTION \xB7 MUSIC \xB7 SFX). Address shots by id once the board has them (every board written by this tool does): a review note names s0007, and positions shift with every insert; a patch mixes id and position addressing at its own peril \u2014 it is refused. Set sceneExits after scenes and parts[].entryTransition on incoming takes. Choose from both pictures and sound. Cut for an immediate answer. Dip when the fade marks a break. Use audienceEffects to plan, place or remove one audience-only post cue and sfxEntries to register its material. To generate one new cue with the saved music model on an older board, pass source:"music" in that cue\u2019s plan. Both edits require expectedSha256. Read level shots for currentTimingBasis, or audienceEndFor for a proposed end shot. One call carries the whole change \u2014 do not write scenes.js by hand and do not call this once per shot. dryRun:true validates without writing.
 storyboard_apply assigns stable shot ids (s0001\u2026) and advances STRUCTURE.nextShotId; preserve those ids and do not edit them by hand.
-Set scenes[].render once for all member shots. Shot creation, upserts and inserts expose type, shot.videoDesign, visual.camera and the three plan records shot.eyeline \xB7 shot.composition \xB7 shot.depth in the input schema. shot.depth names the sharp subject or planes. Set listening perspective in sound.perspective, participant arrangement and cutRole separately from size. For a drone shot choose preset:"drone-flythrough", variant:"cinematic" or "fpv", and the trajectory. The preset does not change the episode style or select a paid model.
+Set scenes[].render once for all member shots. Shot creation, upserts and inserts expose type, shot.videoDesign, visual.camera and the three plan records shot.eyeline \xB7 shot.composition \xB7 shot.depth in the input schema. Omit shot.depth unless the shot needs a particular sharp subject or planes. Set listening perspective in sound.perspective, participant arrangement and cutRole separately from size. For a drone shot choose preset:"drone-flythrough", variant:"cinematic" or "fpv", and the trajectory. The preset does not change the episode style or select a paid model.
 Do NOT pass a shot's visual plan through a summary \u2014 pass the object scenes-schema.md defines (visual \xB7 shot.space \xB7 visual.camera \xB7 visual.video \u2026); unknown keys on a shot pass through untouched. Nonblocking edit_* findings expose performed-speech changes, removed actions, inherited images and dangling prop-event shot ids. They require an editorial comparison, not regeneration or approval. Editing a board drops its stale \`// approved:\` line; existing task authorization is unchanged.
 
 Scene: { no, place, time, event, summary, charge: { open: "+"|"-", close: "+"|"-"|"++"|"--" }, turn, out? } \u2014 on a story-first board a scene without its one-sentence summary is refused (story_order). Production GenAI boards keep their authored scene boundaries and report the voice limit when a third speaker enters. Preview a user-requested reference split with splitReferenceScenes and dryRun. A one-take or single shot over the limit reports its cast and shot ID. Sequence: { id, title, purpose, question?, payoff?, scenes: [no\u2026] }. The reasons for each field are in scenes-schema.md \xA7structure.

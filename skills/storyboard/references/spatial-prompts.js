@@ -12,7 +12,7 @@ const { cameraLock } = require('../../_shared/scene-acting.js');
 const LOOKS = {
   miniature: 'An architectural exhibition miniature diorama with articulated objects, matte materials, soft contact shadows and restrained fine detail.',
   architectural: 'A precise architectural cutaway model with believable thickness, connected parts, legible spatial relationships and softly lit material surfaces.',
-  realistic: 'A physically believable location with natural textures, coherent perspective, detailed stone and foliage, and restrained depth of field.',
+  realistic: 'A physically believable location with natural textures, coherent perspective, and detailed stone and foliage.',
   webtoon: 'A coherent drawn webtoon scene with expressive linework, cel shading and illustrated depth.',
   clay: 'A sculpted plasticine scene on a handcrafted set, thumbprinted matte surfaces and warm tactile light.',
   papercut: 'A layered cut-paper diorama with fibre edges, separated depth layers and soft shadows between them.',

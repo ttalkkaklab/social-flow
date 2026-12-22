@@ -56,7 +56,7 @@ function visualDirection(card) {
 }
 function renewedFraming(card, old) {
     const p = card.shot;
-    return !!(p?.why && clean(p.why) !== clean(old?.shot?.why) && p.size && p.angle && p.depth && p.cameraWork &&
+    return !!(p?.why && clean(p.why) !== clean(old?.shot?.why) && p.size && p.angle && p.cameraWork &&
         usable(clean(p.why)) && !/^(ok|okay|same|keep|유지|그대로)$/i.test(clean(p.why)));
 }
 function sceneDirection(s) {

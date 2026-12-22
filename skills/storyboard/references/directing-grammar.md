@@ -903,7 +903,14 @@ universal 5% inset. Check the actual final crop and moving-shot endpoints.
 
 ## L11 — Deep focus and shallow depth of field
 
-Choose the subject or planes the audience should see sharply. Two faces on one plane can both be sharp in a shallow shot. Record any focus handoff with its subjects and an action or sound cue. Set listening perspective separately. Review both the focus change and the sound against the finished take. The still-camera focus effect uses a mask and can show edge artifacts.
+Start with the feeling and the visible evidence that causes it. Try blocking, light and framing first. Record a focus choice only if changing what stays sharp would change the experience.
+
+- **Subjective isolation.** When the surrounding action competes with a private reaction, consider a shallow plane. [James Laxton on The Underground Railroad](https://britishcinematographer.co.uk/james-laxton-asc-the-underground-railroad/) describes drawing the audience into Cora’s perspective with framing or selective focus. A sad face alone needs no optical instruction.
+- **Unease or intimacy between people.** If a gesture contradicts a smile, keep both legible through the movement. Use only as much depth as their actual separation needs. [Bruno de Keyzer on The Princess of Montpensier](https://theasc.com/post/the-film-book/princess-of-montpensier-2-bruno-de-keyzer-bsc/) discusses keeping both performances sharp while reducing background emphasis.
+- **Anticipation or absence.** Keep foreground and background readable together when the audience must notice danger first or feel the gap between a person and an empty chair. [Gregg Toland on Citizen Kane](https://theasc.com/article/realism-for-citizen-kane/) describes staging equally important action at both distances.
+- **A change in empathy or discovery.** When attention must move on a precise cue within one take, consider a rack. [Laxton on If Beale Street Could Talk](https://filmmakermagazine.com/106532-laxton/) describes moving focus to Daniel at an emotional turn. Confirm separate planes and enough time to read the landing.
+
+Leave depth unset unless the story depends on which subjects or planes are sharp. Two faces on one plane can both be sharp in a shallow shot. Record any focus handoff with its subjects and an action or sound cue. Set listening perspective separately. Review both the focus change and the sound against the finished take. The still-camera focus effect uses a mask and can show edge artifacts.
 
 ## L13–L15 — Camera moves: pan and tilt, dolly and truck, dolly zoom
 

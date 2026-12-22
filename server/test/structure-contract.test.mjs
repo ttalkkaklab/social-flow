@@ -141,11 +141,11 @@ test('coverage checks respect frame scale, participant arrangement, viewpoint an
   const checks = s => [structure.compositionNeeded(s), structure.depthNeeded(s), structure.eyelineNeeded(s)];
   for (const arrangement of ['two','three']) {
     assert.deepEqual(checks(card({size:'ms',arrangement})), checks(card({size:arrangement})));
-    assert.deepEqual(checks(card({size:'ms',arrangement})), [true,true,false]);
+    assert.deepEqual(checks(card({size:'ms',arrangement})), [true,false,false]);
   }
   assert.deepEqual(checks(card({size:'ms',cutRole:'reaction'})), checks(card({size:'reaction'})));
   assert.deepEqual(checks(card({size:'ms',cutRole:'insert'})), checks(card({size:'insert'})));
-  assert.deepEqual(checks(card({size:'ms'}, {mode:'ots'})), [false,true,true]);
+  assert.deepEqual(checks(card({size:'ms'}, {mode:'ots'})), [false,false,true]);
   const view = id => ({subjectId:id, subject:id, mode:'front', crop:'waist up', reason:'recognition'});
   const shots = [card({size:'ms'},view('mina')), card({size:'ms'},view('jun'))];
   const board = {STRUCTURE:{version:'structure-v1',scenes:[{no:1}],sequences:[{id:'q1',scenes:[1]}]},SCENES:shots};
@@ -360,6 +360,11 @@ test('optical targets name a detail, including a shared band of action', () => {
     assert.equal(structure.depthText(d),'');
   }
   assert.equal(structure.depthText({mode:'none',reason:'Flat card'}),'');
+  assert.deepEqual(structure.checkDepths([{scene:1,shot:{size:'cu'}},{scene:1,shot:{depth:band}}]),[]);
+  const group = Array.from({length:4},(_,i)=>({scene:i+1,type:'points',shot:{size:'cu'}}));
+  assert.deepEqual(structure.checkDepths(group),[]);
+  for (const card of group.slice(0,3)) card.shot.depth=band;
+  assert.deepEqual(structure.checkDepths(group).map(f=>[f.where,f.level]),[['storyboard','warn']]);
   for (const effect of ['rack-focus','focus-in']) {
     const shot={depth:band,render:{mode:'still_camera',camera:{effect}}};
     assert.match(structure.checkDepths([{shot}])[0].what,/blurs every plane/);

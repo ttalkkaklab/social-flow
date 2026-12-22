@@ -278,7 +278,7 @@ prompt, camera or dialogue work happens in it. The second step sets each shot's 
 `shot_characters` (at most two, or none), then each character's lines with `shot_dialogue`. The
 scene owns the production route (`storyboard_scene.scenes[].render`), shown on its heading. The
 third step sets the shot attributes the review shows with `shot_icons`: size,
-angle, camera move, focus, depth and frame plan. Use `next` for separately assembled cards. Inside a generated take the incoming shot’s `transitionCue` directs the video model. The scene’s `exitTransition` directs the editor once after the last part. The generation icon names the primary input (T2V, I2V, A2V or V2V). A saved LTX request can also show MSR conditioning in its details. Each tool refuses a layer
+angle, camera move and frame plan. Omit depth by default on live-action shots. Specify it only when the viewer must discover a cue through selective focus, read several planes together or follow a focus change. Use `next` for separately assembled cards. Inside a generated take the incoming shot’s `transitionCue` directs the video model. The scene’s `exitTransition` directs the editor once after the last part. The generation icon names the primary input (T2V, I2V, A2V or V2V). A saved LTX request can also show MSR conditioning in its details. Each tool refuses a layer
 whose parent is missing (`story_order`); `shot_characters` waits for a story with no gaps and
 `shot_icons` for every shot's characters. Inside an episode a new board starts with
 `story_sequence` — `storyboard_apply` does not create one — and carries
