@@ -206,6 +206,8 @@ describe('blender round trip', { skip: !blenderBin() && 'no Blender on this mach
     assert.ok(existsSync(blendPath));
     const names = built.scene.objects.map((o) => o.name);
     assert.ok(names.includes('man') && names.includes('dog') && names.includes('can') && names.includes('Floor'), names.join(','));
+    assert.equal(built.scene.camera, null);
+    assert.deepEqual(built.scene.cameras, ['SF Walk']);
     assert.equal(built.scene.frame.fps, 24);
     assert.deepEqual(built.scene.resolution, [216, 384]);
     // a person is a root, a 19-bone armature and one mannequin mesh that stands the given height
@@ -248,6 +250,7 @@ describe('blender round trip', { skip: !blenderBin() && 'no Blender on this mach
       ),
     ]);
     assert.ok(cam.success, cam.success ? '' : cam.error);
+    assert.deepEqual(cam.scene.cameras.slice().sort(), ['Camera', 'SF Walk']);
     assert.equal(cam.scene.camera?.name, 'Camera');
     assert.deepEqual(cam.scene.camera?.keyframes, [1, 12]);
     assert.ok(thrown.success, thrown.success ? '' : thrown.error);

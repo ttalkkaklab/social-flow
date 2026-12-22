@@ -9,6 +9,7 @@ import re
 import bpy
 from mathutils import Euler, Matrix, Vector
 from mathutils.bvhtree import BVHTree
+from walk_camera import walk_camera
 
 
 def require(condition, message):
@@ -410,6 +411,8 @@ def build(job, camera):
         pose(scene.objects[row["id"]], row, state)
     bpy.context.view_layer.update()
     render_file = os.path.join(out, "render.blend")
+    entry = next(iter(m["cameras"].values()))
+    walk_camera(scene, entry["position"], entry["target"])
     bpy.ops.wm.save_as_mainfile(filepath=render_file, compress=True)
     for row in objects:
         ob = scene.objects[row["id"]]
@@ -454,6 +457,7 @@ def build(job, camera):
         export_cameras=False,
         export_lights=False,
     )
+    walk_camera(scene, entry["position"], entry["target"])
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, "staging.blend"), compress=True)
     bpy.ops.wm.open_mainfile(filepath=render_file, load_ui=False, use_scripts=False)
     survey(bpy.context.scene, m, out, camera)

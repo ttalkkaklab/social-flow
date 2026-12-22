@@ -666,7 +666,18 @@ test('sheet rigs, a wrist handover and marked set cameras survive a two-shot sto
       const {manifest}=L.build({spec:m,root:path.join(dir,'locations')});
       // A camera marker in a reusable background sheet must never switch the shot camera.
       const location=JSON.parse(fs.readFileSync(manifest)),source=path.join(path.dirname(manifest),'source.blend');
-      execFileSync(blenderBin,['-b',source,'--python-expr',"import bpy; s=bpy.context.scene; c=s.camera.copy(); s.collection.objects.link(c); c.location=(25,25,25); s.timeline_markers.new('sheet',frame=2).camera=c; bpy.ops.wm.save_as_mainfile(filepath=bpy.data.filepath)"]);
+      execFileSync(blenderBin,['-b',source,'--python-exit-code','1','--python-expr',`
+import bpy
+s = bpy.context.scene
+v = next(a.spaces.active for a in bpy.data.screens['Layout'].areas if a.type == 'VIEW_3D')
+assert v.use_local_camera and v.camera != s.camera and v.camera.get('sfWalkCamera')
+assert v.lock_camera and v.region_3d.view_perspective == 'CAMERA'
+c = s.camera.copy()
+s.collection.objects.link(c)
+c.location = (25,25,25)
+s.timeline_markers.new('sheet', frame=2).camera = c
+bpy.ops.wm.save_as_mainfile(filepath=bpy.data.filepath)
+`]);
       location.assets.blend.sha256=L.fileHash(source);fs.writeFileSync(manifest,JSON.stringify(location));
       setupProject(dir);
       for(const id of ['giver','receiver']){

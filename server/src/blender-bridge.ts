@@ -34,6 +34,7 @@
 
 import { execFile } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, resolve } from 'node:path';
 import { z } from 'zod';
@@ -538,8 +539,9 @@ async function runBridgeUnlocked<T>(job: Record<string, unknown>, timeoutMs: num
   const script = join(dir, 'bridge.py');
   const jobPath = join(dir, 'job.json');
   const resultPath = join(dir, 'result.json');
+  const walkScript = fileURLToPath(new URL('../../skills/storyboard/references/walk_camera.py', import.meta.url));
   writeFileSync(script, BRIDGE_PY, 'utf-8');
-  writeFileSync(jobPath, JSON.stringify({ ...job, resultPath }), 'utf-8');
+  writeFileSync(jobPath, JSON.stringify({ ...job, resultPath, walkScript }), 'utf-8');
 
   try {
     const run = await new Promise<{ code: number | null; timedOut: boolean; tail: string }>((resolveRun) => {
@@ -780,8 +782,10 @@ def open_blend(path):
     bpy.ops.wm.open_mainfile(filepath=path, load_ui=False)
 
 
-def save_blend(path):
+def save_blend(path, job):
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    import runpy
+    runpy.run_path(job["walkScript"])["walk_camera"]()
     bpy.ops.wm.save_as_mainfile(filepath=path, compress=True)
 
 
@@ -1782,7 +1786,7 @@ def op_build(job):
     for spec in job["proxies"]:
         make_proxy(spec)
         built.append({"name": spec["name"], "kind": spec["kind"]})
-    save_blend(path)
+    save_blend(path, job)
     res = summary(path)
     res["built"] = built
     return res
@@ -2047,25 +2051,25 @@ def main():
         elif op == "camera":
             open_blend(path)
             info = op_camera(job)
-            save_blend(path)
+            save_blend(path, job)
             res = summary(path)
             res["applied"] = info
         elif op == "animate":
             open_blend(path)
             info = op_animate(job)
-            save_blend(path)
+            save_blend(path, job)
             res = summary(path)
             res["applied"] = info
         elif op == "pose":
             open_blend(path)
             info = op_pose(job)
-            save_blend(path)
+            save_blend(path, job)
             res = summary(path)
             res["applied"] = info
         elif op == "motion":
             open_blend(path)
             info = op_motion(job)
-            save_blend(path)
+            save_blend(path, job)
             res = summary(path)
             res["applied"] = info
         elif op == "render":

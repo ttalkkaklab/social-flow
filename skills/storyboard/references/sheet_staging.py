@@ -2,6 +2,8 @@
 import json
 import math
 import os
+import tempfile
+from walk_camera import walk_camera
 
 import bpy
 import numpy as np
@@ -54,7 +56,16 @@ def package(job, material):
     bounds = {key:[round(fn(p[i] for p in points), 5) for i in range(3)] for key, fn in [('min',min),('max',max)]}
     with open(os.path.join(job['output'],'bounds.json'),'w',encoding='utf-8') as stream:
         json.dump(bounds, stream)
-    bpy.data.libraries.write(os.path.join(job['output'], 'source.blend'), objects, compress=True)
+    # Isolate the asset from the artist's other scenes and cameras before saving a navigable file.
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, 'asset.blend')
+        bpy.data.libraries.write(path, objects)
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        load_model({'source': path, 'object': job['object']})
+    center = (Vector(bounds['min']) + Vector(bounds['max'])) * .5
+    distance = max(.1, (Vector(bounds['max']) - Vector(bounds['min'])).length * 1.5)
+    walk_camera(position=center + Vector((0, -distance, 0)), target=center)
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(job['output'], 'source.blend'), compress=True)
 
 
 def load_model(model):
