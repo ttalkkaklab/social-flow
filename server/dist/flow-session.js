@@ -661,7 +661,7 @@ function manifest(input, binding, state, replay, skipEligibility = !!replay, pre
                     evidenceGuard[files.locate(v.path, files.channel)] = v.sha256;
         }
         try {
-            Object.assign(evidenceGuard, requireCycleHandoff(episode, win, () => flowDurations(episode, state, new Map(first.shotIds.map(id => [id, seconds])))));
+            Object.assign(evidenceGuard, requireCycleHandoff(episode, win, () => flowDurations(episode, state, new Map(first.shotIds.map(id => [id, seconds]))), first.shotIds));
         }
         catch (error) {
             failures.add('cycle_review: ' + error.message);
@@ -832,7 +832,7 @@ async function runBatch(input, drive, root, file) {
                     requests.set(id, entry.seconds);
         }
         if (requests.size)
-            requireCycleHandoff(episode, undefined, () => flowDurations(episode, state, requests));
+            requireCycleHandoff(episode, undefined, () => flowDurations(episode, state, requests), [...requests.keys()]);
         const until = Date.now() + input.waitSeconds * 1000;
         const completed = [];
         const step = (action, args) => flowSession({ action, episode, spaceId, ...args }, drive);

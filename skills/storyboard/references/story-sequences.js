@@ -230,7 +230,7 @@ function resolveSequences(board, draftIssues) {
       if (previous && previous.row.position > row.position &&
           !(previous.row.id===row.id && row.together && row.together===previous.row.together)) {
         const what = q.id+' '+role+' precedes '+previous.role;
-        if (draftIssues) draftIssues.push({where:q.id,what});
+        if (draftIssues) draftIssues.push({where:q.id,what,stepOrder:true});
         else fail(what);
       }
       previous = {role,row};

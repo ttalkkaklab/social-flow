@@ -116187,9 +116187,9 @@ function resolvePlanContext(input2, proposal) {
   if (["shots", "shotIds", "prompts"].some((key) => Object.hasOwn(input2.args, key)))
     throw new Error("scene_split_required: video_plan takes one complete authored scene with every shot in its original order.");
   requireReadyProject(input2.episode, { allowVideoSnapshot: true });
-  if (!proposal) requirePromptHandoff(input2.episode);
   const context3 = routingContext(input2.episode, void 0, input2.sceneNo, false, input2.part, !proposal, proposal);
   const saved = context3.storedBoard;
+  if (!proposal) requirePromptHandoff(input2.episode, saved, context3.shotIds);
   applyActionReferences(context3, saved, input2.sceneNo);
   const guided2 = saved.SCENES?.some((card) => context3.shotIds?.includes(card.id) && card.videoDirection?.actionGuides);
   if ((guided2 || context3.sceneDirection?.actionGuides) && (!shotComposition().composed(saved) || context3.shotIds?.length !== 1 || context3.selection.engine !== "astra-genai" || context3.selection.model !== "minimax-h3" || !context3.sceneDirection?.actionGuides))
@@ -116573,7 +116573,7 @@ function assertSceneMembers(context3, plan2) {
     const boardFile2 = path37.join(parent, "storyboard/scenes.js");
     const { evaluateWindowScript: evaluateWindowScript2 } = load20("../../skills/_shared/scenes-vm.js");
     const original = evaluateWindowScript2(fs23.readFileSync(boardFile2, "utf8"), { filename: boardFile2 });
-    requireCycleHandoff(parent, original);
+    requireCycleHandoff(parent, original, void 0, plan2.shotIds);
     if (shotComposition().composed(original) || shotComposition().composed(context3.board)) {
       for (const id8 of plan2.shotIds ?? []) {
         checkShotRun(original, plan2.sceneNo, id8, sceneVideoTiming(original, parent));
@@ -118555,7 +118555,7 @@ function approveVideo(raw) {
     if (JSON.stringify(poses) !== JSON.stringify(input2.localPoseIds ?? []))
       throw new Error("local_pose_review: disclose the local-only guides and repeat the sorted shotId/momentId list with this approval");
     const context3 = approvedContext(plan2);
-    requireCycleHandoff(episode, context3.storedBoard);
+    requireCycleHandoff(episode, context3.storedBoard, void 0, context3.shotIds);
     checkGenerationMedia(plan2, context3);
     if (!plan2.speechRoute || hash5(plan2.speechRoute) !== hash5(context3.speechRoute) || plan2.tool !== sceneVideoTool(context3.selection, context3.speechRoute.operation))
       throw new Error("video_plan_stale: the stored operation conflicts with the scene speakers");
@@ -118936,7 +118936,7 @@ async function executeVideo(raw, dispatch2) {
     const existing = state3.jobs[plan2.requestId];
     if (!existing) checkGenerationMedia(plan2, context3);
     if (!existing || plan2.higgsfieldQuote && existing.status === "reserved" && !existing.providerId)
-      requireCycleHandoff(episode);
+      requireCycleHandoff(episode, void 0, void 0, plan2.shotIds);
     if (existing) {
       if (existing.planId !== id8) throw new Error("request_id_conflict: same request ID has a different plan");
       if (existing.status === "completed") return { result: existing.result, providerId: existing.providerId };
@@ -119714,7 +119714,7 @@ async function videoStatus(raw) {
         throw new Error("scene_dialogue_mismatch: replay the take and correct the observed transcript or select a different take.");
       (state4.selectedTakes ??= {})[takeKey(selected.sceneNo, candidate2.part)] = selected;
       if (state4.jobs[requestId3]?.tool === "google_flow_video")
-        requireCycleHandoff(episode, board, () => selectedFlowDurations(state4));
+        requireCycleHandoff(episode, board, () => selectedFlowDurations(state4), selected.shotIds);
     });
     return { selected };
   }
@@ -120319,7 +120319,7 @@ function requireTiming(findings) {
   const errors = findings.filter((f3) => f3.level === "bad").sort((a, b) => priority(b) - priority(a));
   if (errors.length) throw Error(errors.slice(0, 6).map((f3) => f3.code + " " + f3.where + " " + f3.what).join(" / "));
 }
-function requireCycleHandoff(episode, board, requested) {
+function requireCycleHandoff(episode, board, requested, shotIds) {
   const dir = path38.join(episode, "storyboard");
   const timing3 = shared3("../../skills/storyboard/references/story-pacing.js");
   const policy2 = timing3.cyclePolicy(dir);
@@ -120332,7 +120332,7 @@ function requireCycleHandoff(episode, board, requested) {
   const files3 = { [stateFile(episode)]: hash13 };
   for (const [name2, value2] of Object.entries(status.documentHashes)) files3[path38.join(dir, name2)] = value2;
   const flowTakes = policy2 || unified ? requested?.() : void 0;
-  const cycles = shared3("../../skills/storyboard/references/story-cycles.js").readCycles(dir, current2, void 0, flowTakes);
+  const cycles = shared3("../../skills/storyboard/references/story-cycles.js").readCycles(dir, current2, void 0, flowTakes, policy2 ? void 0 : shotIds);
   if (cycles.sha256 !== (status.documentHashes["story-cycles.json"] ?? null)) throw Error("head_moved: reread the sequence plan");
   if (unified) requireTiming(cycles.findings);
   if (policy2) {
@@ -120351,8 +120351,8 @@ function requireCycleHandoff(episode, board, requested) {
   }
   return files3;
 }
-function requirePromptHandoff(episode, board) {
-  requireCycleHandoff(episode, board);
+function requirePromptHandoff(episode, board, shotIds) {
+  requireCycleHandoff(episode, board, void 0, shotIds);
   const { state: state3 } = readState(episode);
   const status = authoringStatus(episode, state3, board ?? (state3.authoring ? boardSource2(episode).board : {}));
   if (status.tracked && status.stage !== "prompts")
@@ -121323,7 +121323,7 @@ async function executeImage(raw, dispatch2, shot2, verifyShot) {
   if (frame2?.kind === "shot") {
     shot2 = frame2.request;
     if (!verifyShot) throw new Error("shot_image_required");
-    requireCycleHandoff(directory5);
+    requireCycleHandoff(directory5, void 0, void 0, [plan2.assetId]);
     verifyShot(String(frame2.input.path), plan2.assetId, frame2.request);
   }
   const context3 = imageContext(directory5, plan2.assetId);
@@ -121332,7 +121332,7 @@ async function executeImage(raw, dispatch2, shot2, verifyShot) {
   const currentShot = () => {
     const pending2 = JSON.parse(fs25.readFileSync(plan2.pendingShot, "utf8"));
     if (!verifyShot || pending2.completed || pending2.id !== plan2.assetId || routingHash(pending2.request) !== plan2.pendingShotHash || canonicalPath(pending2.path) !== path39.resolve(path39.dirname(plan2.pendingShot), "../scenes.js") || canonicalPath(pending2.request.file) !== plan2.outputFile) throw new Error("shot_image_request_mismatch");
-    requireCycleHandoff(directory5);
+    requireCycleHandoff(directory5, void 0, void 0, [plan2.assetId]);
     verifyShot(pending2.path, plan2.assetId, pending2.request);
     return pending2.request;
   };
@@ -123523,10 +123523,10 @@ function applyStoryboard(args, opts = {}) {
       }), ...designated];
     }
   }
-  const { changedPromptScenes } = loadFromHere2(join21(PLUGIN_ROOT, "skills/_shared/episode-authoring/prompt.js"));
+  const { changedPromptScenes, changedPromptShots } = loadFromHere2(join21(PLUGIN_ROOT, "skills/_shared/episode-authoring/prompt.js"));
   const promptScenes = changedPromptScenes(win, next);
   if (promptScenes.length) {
-    requireCycleHandoff(episode, next);
+    requireCycleHandoff(episode, next, void 0, changedPromptShots(win, next));
     const videoChanges = changedPromptScenes(win, next, true);
     for (const scene of next.STRUCTURE?.scenes ?? []) {
       if (!videoChanges.includes(scene.no)) continue;
@@ -125487,7 +125487,7 @@ function shotImageRequest(args) {
   if (args.usedReferenceImages !== void 0) throw new Error("shot_image_completion_scope: usedReferenceImages belongs to host completion");
   const { win } = readOutline(args.path);
   requireShotPicture(win, args);
-  const handoff = requirePromptHandoff(timingEpisode(scenesPath(args.path)), win);
+  const handoff = requirePromptHandoff(timingEpisode(scenesPath(args.path)), win, [args.id]);
   const cards = win.SCENES ?? [];
   const card = cards[shotIndex(cards, args.id, "shot_image")];
   const owner = win.STRUCTURE?.scenes.find((scene) => scene.no === card.scene);
@@ -126279,7 +126279,7 @@ function recordShotImage(args, request2) {
     visual.guideFrames = guideFrames;
     shots[index2] = { ...shots[index2], visual: { ...shots[index2].visual, guideFrames } };
     if (!request2.sceneImageRole) {
-      const result3 = applyShotPromptEdits(args.path, sha2565, win, st, shots, request2.boardRevision);
+      const result3 = applyShotPromptEdits(args.path, sha2565, win, st, shots, request2.boardRevision, args.id);
       return { ...result3, findings: [...result3.findings, ...notes] };
     }
   }
@@ -126347,7 +126347,7 @@ function recordShotImage(args, request2) {
       if (sharedGuide && take === owner) pictureSources.scene_start = pin;
       shots[index2] = { ...card2, pictureSources };
     }
-    const result3 = applyShotPromptEdits(args.path, sha2565, win, st, shots, request2.boardRevision);
+    const result3 = applyShotPromptEdits(args.path, sha2565, win, st, shots, request2.boardRevision, args.id);
     return { ...result3, findings: [...result3.findings, ...notes] };
   }
   if (args.frame === "start") {
@@ -126381,11 +126381,11 @@ function recordShotImage(args, request2) {
   }
   visual.frames = frames2;
   shots[index2] = { ...shots[index2], visual };
-  const result2 = applyShotPromptEdits(args.path, sha2565, win, st, shots, request2.boardRevision);
+  const result2 = applyShotPromptEdits(args.path, sha2565, win, st, shots, request2.boardRevision, args.id);
   return { ...result2, findings: [...result2.findings, ...notes] };
 }
-function applyShotPromptEdits(path56, sha2565, win, structure, shots, revision3) {
-  const handoff = requirePromptHandoff(timingEpisode(scenesPath(path56)), win);
+function applyShotPromptEdits(path56, sha2565, win, structure, shots, revision3, id8) {
+  const handoff = requirePromptHandoff(timingEpisode(scenesPath(path56)), win, [id8]);
   if (handoff.tracked) requireReviewedBoard(revision3, handoff.boardRevision);
   return writeOutline(path56, sha2565, win, structure, shots, void 0, void 0, void 0, void 0, void 0, revision3, true);
 }
@@ -162932,7 +162932,7 @@ async function compile(directory5, ids2) {
     const frame2 = loadFrame(p);
     const shot2 = frame2?.kind === "shot" ? frame2.request : void 0;
     if (shot2) {
-      requireCycleHandoff(directory5);
+      requireCycleHandoff(directory5, void 0, void 0, [p.assetId]);
       (await Promise.resolve().then(() => (init_storyboard(), storyboard_exports))).verifyShotImageInputs(String(frame2.input.path), p.assetId, shot2);
     }
     const fresh = planImage({ directory: directory5, assetId: p.assetId, requestId: p.requestId, tool: p.tool, reserveUsd: p.quote.reserveUsd, args: p.sourceArgs }, shot2, frame2);
@@ -164878,7 +164878,11 @@ function writePrompts(input2) {
   const snapshotFile = join24(dirname15(dir), ".work/model-settings.json");
   const snapshot2 = bytesAt(snapshotFile);
   const { status, files: files3 } = authoringGuard(dirname15(dir), win);
-  requireCycleHandoff(dirname15(dir), win);
+  const requestedShots = [
+    ...(input2.imagePromptDrafts ?? []).map((draft) => draft.id),
+    ...(input2.videoPrompts ?? []).flatMap(({ sceneNo, part }) => promptHolder(win, win, sceneNo, part).cards.map((card) => card.id))
+  ];
+  requireCycleHandoff(dirname15(dir), win, void 0, requestedShots);
   if (status.tracked && status.stage !== "prompts") throw new Error("authoring_out_of_order: complete the directed storyboard before writing prompts");
   if (input2.expectedBoardRevision !== status.boardRevision) throw new Error("head_moved: reread the directed storyboard");
   const reviewBoard = {
@@ -171969,7 +171973,7 @@ function manifest(input2, binding, state3, replay, skipEligibility = !!replay, p
       for (const v of voices) if (v.path && v.sha256) evidenceGuard[files3.locate(v.path, files3.channel)] = v.sha256;
     }
     try {
-      Object.assign(evidenceGuard, requireCycleHandoff(episode, win, () => flowDurations(episode, state3, new Map(first.shotIds.map((id8) => [id8, seconds2])))));
+      Object.assign(evidenceGuard, requireCycleHandoff(episode, win, () => flowDurations(episode, state3, new Map(first.shotIds.map((id8) => [id8, seconds2]))), first.shotIds));
     } catch (error2) {
       failures.add("cycle_review: " + error2.message);
     }
@@ -172144,7 +172148,7 @@ async function runBatch(input2, drive, root, file3) {
       check2(!prior || prior.episode === episode && prior.manifest === entry3.manifest, "request_conflict");
       if (!recover3) for (const id8 of plan2.shotIds) requests.set(id8, entry3.seconds);
     }
-    if (requests.size) requireCycleHandoff(episode, void 0, () => flowDurations(episode, state3, requests));
+    if (requests.size) requireCycleHandoff(episode, void 0, () => flowDurations(episode, state3, requests), [...requests.keys()]);
     const until = Date.now() + input2.waitSeconds * 1e3;
     const completed = [];
     const step = (action2, args) => flowSession({ action: action2, episode, spaceId, ...args }, drive);

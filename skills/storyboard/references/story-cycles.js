@@ -150,7 +150,7 @@ function cycleTiming(directory,board,cycles,flowTakes) {
   const issue = (code,where,what,level='bad') => findings.push({
     code:(sequence ? 'sequence_' : 'cycle_')+(code==='duration' ? 'take_duration' : code),where:String(where),what,level:policy ? level : 'warn',
   });
-  const clocks = cycleClocks(board,directory,issue,flowTakes);
+  const clocks = cycleClocks(board,directory,issue,flowTakes,cycles);
   const byId = new Map(clocks.map(c=>[c.s.id,c]));
   const round = n=>n===null ? null : Math.round(n*1000)/1000;
   const timing = cycles.map(cycle=>{
@@ -188,8 +188,8 @@ function cycleTiming(directory,board,cycles,flowTakes) {
   return {timing,findings,...(policy && {policy})};
 }
 
-function readCycles(directory, board, pacing, flowTakes) {
-  const report=readPlan(directory,board,pacing,flowTakes);
+function readCycles(directory, board, pacing, flowTakes, shotIds) {
+  const report=readPlan(directory,board,pacing,flowTakes,shotIds);
   const {narrativeBoard,cutPacket}=require('./cut-review.js');
   if (!narrativeBoard(directory,board,true)) return report;
   const {units,findings}=cutPacket(board,report.draft ? undefined : report.cycles);
@@ -210,7 +210,9 @@ function readCycles(directory, board, pacing, flowTakes) {
   return report;
 }
 
-function readPlan(directory, board, pacing, flowTakes) {
+// Local work may proceed past editorial notes on other sequences. Keep structural
+// errors, ambiguous ownership and all episode-wide checks on the full board.
+function readPlan(directory, board, pacing, flowTakes, shotIds) {
   const file = path.join(directory, 'story-cycles.json');
   const absent = (issue)=>({findings:cyclePolicy(directory) ? [{level:'bad',code:'cycle_plan',where:'story-cycles.json',
     what:issue || 'Save a complete story-cycles.json before handing off the board.'}] : []});
@@ -219,8 +221,13 @@ function readPlan(directory, board, pacing, flowTakes) {
     const stat = fs.lstatSync(file, {throwIfNoEntry:false});
     if (unified(board)) {
       if (stat || board.STORY?.cycles) throw Error('sequence_conflict: two active sources for the same board');
-      const issues=[];
-      const cycles = resolveSequences(board,issues);
+      const planIssues=[];
+      const cycles = resolveSequences(board,planIssues);
+      const owners = new Map(cycles.flatMap(q=>q.shotIds.map(id=>[id,q.id])));
+      const scoped = shotIds?.length && shotIds.every(id=>owners.has(id));
+      const targets = scoped ? new Set(shotIds.map(id=>owners.get(id))) : null;
+      const unrelated = id=>targets && !targets.has(id) && cycles.some(q=>q.id===id);
+      const issues = planIssues.filter(f=>!f.stepOrder || !unrelated(f.where));
       let missing=missingIntent(board);
       if (!issues.length) {
         try { missing=validateCycles({version:1,cycles},board); }
@@ -233,6 +240,10 @@ function readPlan(directory, board, pacing, flowTakes) {
         report.findings.push(...issues.map(issue=>({...issue,level:'bad',code:'sequence_plan'})));
       }
       report.findings.push(...sequenceFindings(cycles,missing));
+      if (targets) {
+        const local = new Set(['sequence_overrun','sequence_underrun','sequence_incomplete']);
+        report.findings = report.findings.filter(f=>!local.has(f.code) || !unrelated(f.where));
+      }
       const links = audienceLinks(directory,board,cycles);
       const events = require('./story-sequences.js').audienceEvents(board);
       for (const q of cycles) for (const need of q.mustUnderstand ?? []) for (const key of need.evidence) {

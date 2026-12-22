@@ -90,7 +90,7 @@ function shotClocks(board, cards, issue, measured) {
       }
     }
     const seconds = clock.seconds;
-    clocks.push({s,seconds:positive(seconds) ? seconds : 0,groups:[]});
+    clocks.push({s,source:clock.source,seconds:positive(seconds) ? seconds : 0,groups:[]});
   }
   return clocks;
 }
@@ -236,8 +236,50 @@ function resolvePlayback(board,clocks,dir,issue,flowTakes) {
   }
 }
 
-function cycleClocks(board,dir,issue,flowTakes) {
+// A finished single-shot edit can be shorter than the estimated spoken line.
+// Never apply a review clip to a new request, a pair or a shared source.
+function reviewFile(dir,relative) {
+  if (!dir || typeof relative !== 'string' || path.isAbsolute(relative) || !/\.(mp4|mov|m4v)$/i.test(relative)) return;
+  try {
+    const root=fs.realpathSync(dir);
+    const file=fs.realpathSync(path.resolve(root,relative));
+    if (!file.startsWith(root+path.sep)) return;
+    const stat=fs.statSync(file,{bigint:true});
+    if (stat.isFile()) return {file,key:stat.dev+'/'+stat.ino};
+  } catch { /* A missing review file leaves the estimate in place. */ }
+}
+
+function reviewSeconds(file) {
+  try {
+    const seconds=Number(require('node:child_process').execFileSync('ffprobe',[
+      '-v','error','-protocol_whitelist','file','-f','mov','-select_streams','v:0',
+      '-show_entries','stream=duration','-of','csv=p=0',file
+    ], {encoding:'utf8',timeout:3000,stdio:['ignore','pipe','ignore']}));
+    if (positive(seconds)) return seconds;
+  } catch { /* Keep the performance estimate when no local video can be measured. */ }
+}
+
+function cycleClocks(board,dir,issue,flowTakes,cycles=[]) {
   const clocks = shotClocks(board,storyEntries(board,true),issue,false);
+  const editShots = new Set(cycles.filter(q=>q.phase==='edit').flatMap(q=>q.shotIds));
+  if (editShots.size) {
+    const clips = board.SB_DOC?.shotReviewClips ?? {};
+    const files = new Map(), counts = new Map();
+    for (const [id,row] of Object.entries(clips)) {
+      const ref = Array.isArray(row) && reviewFile(dir,row[1]);
+      if (!ref) continue;
+      files.set(id,ref);
+      counts.set(ref.key,(counts.get(ref.key) ?? 0)+1);
+    }
+    flowTakes = new Map(flowTakes);
+    for (const {s,source} of clocks) {
+      if (!editShots.has(s.id) || source!=='speech_estimate' || s.edit?.out!=null || flowTakes.has(s.id)) continue;
+      const ref = files.get(s.id);
+      if (!ref || counts.get(ref.key)!==1) continue;
+      const seconds = reviewSeconds(ref.file);
+      if (seconds) flowTakes.set(s.id,seconds);
+    }
+  }
   resolvePlayback(board,clocks,dir,issue,flowTakes);
   return clocks;
 }

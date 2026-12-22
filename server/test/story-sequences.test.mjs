@@ -364,3 +364,27 @@ test('every channel checks the six ordered steps and the inclusive edited sequen
   delete q.steps.attempt;
   assert.ok(errors().includes('sequence_plan'));
 });
+
+test('shot requests keep local sequence checks and the full review still reports unrelated errors',t=>{
+  const {dir,board,shots,q}=draft(t);
+  shots[0].duration=32;
+  const first={...q,answerEvent:'fare',payoffLinks:[],withholdUntil:[],
+    mustUnderstand:[],steps:Object.fromEntries(sequences.fields.map(k=>[k,['fare']]))};
+  const second={...q,scenes:[],fromShot:'s0002',id:'next',mustUnderstand:[],payoffLinks:[],
+    steps:{...q.steps,goal:['empty'],attempt:['gift']}};
+  board.STRUCTURE.sequences=[first,second];
+  const check=ids=>groups.readCycles(dir,board,undefined,undefined,ids);
+  const errors=ids=>check(ids).findings.filter(f=>f.level==='bad').map(f=>f.code);
+  const full=errors();
+  for (const code of ['sequence_plan','sequence_underrun','sequence_incomplete']) assert.ok(full.includes(code));
+  for (const ids of [[],['unknown'],['s0001','s0002']]) assert.deepEqual(errors(ids),full);
+  assert.deepEqual(errors(['s0001']),['sequence_incomplete']);
+  shots[0].performance.unshift({kind:'action',key:'look',text:'An empty purse.'});
+  first.mustUnderstand=[{before:'fare',fact:'No money.',evidence:['look']}];
+  assert.deepEqual(errors(['s0001']),[]);
+  assert.deepEqual(check(['s0001']).cycles.map(c=>c.id),['first','next']);
+  assert.deepEqual(errors(['s0002']),errors());
+  assert.equal(errors().length,3);
+  second.steps.discovery=['missing'];
+  assert.ok(errors(['s0001']).includes('sequence_plan'));
+});

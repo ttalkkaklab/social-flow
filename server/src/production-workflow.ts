@@ -214,7 +214,7 @@ function requireTiming(findings:CycleFinding[]) {
 
 /** Check the current episode, including untracked production copies, before new work.
  * Return the exact documents to guard during Flow's asynchronous editor operations. */
-export function requireCycleHandoff(episode:string, board?:object, requested?:()=>Map<string,number>) {
+export function requireCycleHandoff(episode:string, board?:object, requested?:()=>Map<string,number>, shotIds?:readonly (string|undefined)[]) {
   const dir = path.join(episode,'storyboard');
   const timing = shared('../../skills/storyboard/references/story-pacing.js');
   const policy = timing.cyclePolicy(dir);
@@ -227,7 +227,7 @@ export function requireCycleHandoff(episode:string, board?:object, requested?:()
   const files:Record<string,string|null> = {[stateFile(episode)]:hash};
   for (const [name,value] of Object.entries(status.documentHashes)) files[path.join(dir,name)]=value;
   const flowTakes = policy || unified ? requested?.() : undefined;
-  const cycles = shared('../../skills/storyboard/references/story-cycles.js').readCycles(dir,current,undefined,flowTakes);
+  const cycles = shared('../../skills/storyboard/references/story-cycles.js').readCycles(dir,current,undefined,flowTakes,policy ? undefined : shotIds);
   if (cycles.sha256 !== (status.documentHashes['story-cycles.json'] ?? null)) throw Error('head_moved: reread the sequence plan');
   if (unified) requireTiming(cycles.findings);
   if (policy) {
@@ -249,8 +249,8 @@ export function requireCycleHandoff(episode:string, board?:object, requested?:()
   return files;
 }
 
-export function requirePromptHandoff(episode: string, board?: object) {
-  requireCycleHandoff(episode,board);
+export function requirePromptHandoff(episode: string, board?: object, shotIds?:readonly (string|undefined)[]) {
+  requireCycleHandoff(episode,board,undefined,shotIds);
   const {state} = readState(episode);
   const status = authoringStatus(episode, state, board ?? (state.authoring ? boardSource(episode).board : {}));
   if (status.tracked && status.stage !== 'prompts')

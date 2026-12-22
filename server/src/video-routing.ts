@@ -920,10 +920,10 @@ function resolvePlanContext(input: PlanInput, proposal?:unknown) {
   if (['shots','shotIds','prompts'].some(key => Object.hasOwn(input.args,key)))
     throw new Error('scene_split_required: video_plan takes one complete authored scene with every shot in its original order.');
   requireReadyProject(input.episode, { allowVideoSnapshot: true });
-  if (!proposal) requirePromptHandoff(input.episode);
   // A micro dolly's second composition is cropped from its shot picture here, so every adapter below binds it like a drawn anchor.
   const context = routingContext(input.episode, undefined, input.sceneNo, false, input.part, !proposal, proposal);
   const saved=context.storedBoard as Board;
+  if (!proposal) requirePromptHandoff(input.episode,saved,context.shotIds);
   applyActionReferences(context, saved, input.sceneNo);
   const guided = saved.SCENES?.some(card => context.shotIds?.includes(card.id!) && card.videoDirection?.actionGuides);
   if ((guided || context.sceneDirection?.actionGuides) && (!shotComposition().composed(saved) ||
@@ -1317,7 +1317,7 @@ function assertSceneMembers(context: Context, plan: Pick<VideoPlan, 'sceneNo' | 
     const boardFile = path.join(parent,'storyboard/scenes.js');
     const { evaluateWindowScript } = load('../../skills/_shared/scenes-vm.js');
     const original:Board = evaluateWindowScript(fs.readFileSync(boardFile,'utf8'),{filename:boardFile});
-    requireCycleHandoff(parent,original);
+    requireCycleHandoff(parent,original,undefined,plan.shotIds);
     if (shotComposition().composed(original) || shotComposition().composed(context.board)) {
       for (const id of plan.shotIds ?? []) {
         checkShotRun(original,plan.sceneNo!,id,sceneVideoTiming(original,parent));
@@ -3292,7 +3292,7 @@ export function approveVideo(raw: unknown): Approvals {
       throw new Error('local_pose_review: disclose the local-only guides and repeat the sorted shotId/momentId list with this approval');
     // A yes covers the plan the user saw; a plan whose shot changed since cannot run (video_execute), so it takes none.
     const context = approvedContext(plan);
-    requireCycleHandoff(episode,context.storedBoard);
+    requireCycleHandoff(episode,context.storedBoard,undefined,context.shotIds);
     checkGenerationMedia(plan, context);
     if (!plan.speechRoute || hash(plan.speechRoute) !== hash(context.speechRoute) || plan.tool !== sceneVideoTool(context.selection, context.speechRoute!.operation))
       throw new Error('video_plan_stale: the stored operation conflicts with the scene speakers');
@@ -3713,7 +3713,7 @@ export async function executeVideo(raw: unknown, dispatch: VideoDispatch): Promi
     const existing = state.jobs[plan.requestId];
     if (!existing) checkGenerationMedia(plan, context);
     if (!existing || (plan.higgsfieldQuote && existing.status==='reserved' && !existing.providerId))
-      requireCycleHandoff(episode);
+      requireCycleHandoff(episode,undefined,undefined,plan.shotIds);
     if (existing) {
       if (existing.planId !== id) throw new Error('request_id_conflict: same request ID has a different plan');
       if (existing.status === 'completed') return {result:existing.result as ToolResult, providerId:existing.providerId};
@@ -4456,7 +4456,7 @@ export async function videoStatus(raw: unknown): Promise<Record<string, unknown>
       // Check the proposed set under the same transaction before writing the pin.
       // Two retakes that fit separately can exceed the cycle budget together.
       if (state.jobs[requestId]?.tool==='google_flow_video')
-        requireCycleHandoff(episode,board,()=>selectedFlowDurations(state));
+        requireCycleHandoff(episode,board,()=>selectedFlowDurations(state),selected.shotIds);
     });
     return {selected};
   }
