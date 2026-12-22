@@ -294,3 +294,25 @@ test('an unpictured view still compares the opening crop to its focus, excluding
     assert.ok(problems().includes('shot_static_travel'),reason);
   }
 });
+
+test('a seated ensemble stays visually repetitive across pitch labels and a scene cut', () => {
+  const cards = ['eye','low','high'].map((angle,i) => ({
+    id:'s'+i,scene:i===2?2:1,
+    shot:{size:'ms',angle,feel:['doubt','relief','trust'][i],info:'beat '+i,why:'Read the exchange.',
+      directedFor:String(i),depth:{mode:'deep',planes:['table','door']},
+      cameraWork:{technique:'camera.static',reason:'Keep both hands visible.'},
+      location:{id:'room',staging:{actors:(i===1?['a','b','c']:['a','b']).map(id=>({id})),
+        camera:[{position:[[.13,-1.91,1.13],[.66,-2.57,.85],[0,-1.91,1.28]][i],target:[0,.1,1]}]}}},
+    moments:[{id:'start',visible:'The two guests look up.'}]
+  }));
+  const board={FORMAT:'shorts-9x16',STORY:{shotVideoVersion:2},SCENES:cards,
+    STRUCTURE:{sequences:[{id:'q1',scenes:[1,2]}],scenes:[1,2].map(no=>({no,render:{mode:'generated_video'}}))}};
+  const run=()=>resolveSequenceDirecting(buildBoardDirectingContext(board)).sequenceFindings.find(f=>f.code==='staged_ensemble_repeat');
+  assert.deepEqual(run()?.relatedShotIds,['s0','s1','s2']);
+  assert.equal(run()?.consequential,true);
+  cards[2].shot.size='cu';
+  assert.equal(run(),undefined);
+  cards[2].shot.size='ms';
+  cards[2].shot.location.staging.camera[0].position=[0,2,1];
+  assert.equal(run(),undefined);
+});
