@@ -67,3 +67,27 @@ test('the blind cut review preserves silent reveals and contradictions without e
   board.SCENES[0].edit={in:2,out:4};
   assert.equal(cuts.cutPerformance(board).some(e=>e.shot===1),false);
 });
+
+test('cut review catches dialogue runs fragmented by silent reaction, prop and bystander cuts on v2 speech-timed shots',()=>{
+  const board={
+    STORY:{shotVideoVersion:2,language:'ko'},
+    STRUCTURE:{scenes:[{no:1,place:'Office',time:'Day'}]},
+    SCENES:[
+      {id:'s0001',scene:1,narration:[{speaker:'lead',tts:'이번 계약서 날짜 봤어요?',delivery:'on_screen'}],moments:[{id:'m1',beatKey:'b1',visible:'Lead speaks.',pictureNeed:'opening'}]},
+      {id:'s0002',scene:1,duration:2,moments:[{id:'m2',beatKey:'b2',visible:'Contract paper slides across desk.',pictureNeed:'opening'}]},
+      {id:'s0003',scene:1,duration:2,moments:[{id:'m3',beatKey:'b3',visible:'Startled face of Minji.',pictureNeed:'opening'}]},
+      {id:'s0004',scene:1,duration:2,moments:[{id:'m4',beatKey:'b4',visible:'Bystander glances from next desk.',pictureNeed:'opening'}]},
+      {id:'s0005',scene:1,narration:[{speaker:'minji',tts:'작년 날짜로 잘못 찍혀 있네요!',delivery:'on_screen'}],moments:[{id:'m5',beatKey:'b5',visible:'Minji replies.',pictureNeed:'opening'}]},
+    ],
+  };
+  const group=cycle('office',board.SCENES.map(s=>s.id));
+  const {findings}=cuts.cutPacket(board,[group]);
+  const runFinding=findings.find(f=>f.code==='cut_dialogue_run');
+  assert.ok(runFinding);
+  assert.deepEqual(runFinding.ids,['s0001','s0002','s0003','s0004','s0005']);
+
+  // A specific visual/legibility keepCutReason protects a justified cut without silencing remaining micro-cut runs.
+  board.SCENES[2].boundaryBefore={kind:'editorial_cut',reason:'Date detail',keepCutReason:'Printed date text is illegible in the two-shot.'};
+  const afterJustified=cuts.cutPacket(board,[group]).findings.find(f=>f.code==='cut_dialogue_run');
+  assert.equal(afterJustified,undefined);
+});

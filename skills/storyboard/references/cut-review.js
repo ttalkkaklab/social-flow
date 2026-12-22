@@ -98,16 +98,21 @@ function boardUnits(board,cycles) {
     if (!events.has(row.shot)) events.set(row.shot,[]);
     events.get(row.shot).push(row);
   }
+  const moments=require('./shot-moments.js');
+  const language=board.STORY?.language;
   return storyEntries(board).filter(({s})=>narrative(s))
     .map(({s,i})=>{
       const scene=scenes.get(s.scene);
       const protectedBeat=s.type==='broll' || windows(s).some(m=>m?.requiresRead) ||
-        s.boundaryBefore?.keepCutReason || scene?.videoDirection?.stagedAction ||
+        moments.hasVisualCutConstraint(s.boundaryBefore?.keepCutReason) || scene?.videoDirection?.stagedAction ||
         s.narration?.some(l=>l.voiceoverKind==='inner_thought');
+      const inferredSeconds=Number.isFinite(s.duration) && s.duration>0
+        ? s.duration
+        : moments.reviewTiming(s,scene,language).seconds ?? undefined;
       return {id:s.id,group:groups.get(s.id),cues:events.get(i+1) ?? [],info:s.shot?.info,
         lostWindow:retainedWindows(s).includes(false),
         outside:!protectedBeat && groups.has(s.id) && !cited.has(s.id),
-        scene:protectedBeat ? undefined : s.scene,seconds:s.duration,protectedBeat};
+        scene:protectedBeat ? undefined : s.scene,seconds:inferredSeconds,protectedBeat};
     });
 }
 
@@ -119,17 +124,18 @@ function inspectCuts(units) {
   const echoes=[], uncited=[], missing=[];
   let run=[];
   function flush() {
-    if (run.length>=4) warn('cut_dialogue_run',run.map(u=>u.id),
-      'Try the exchange in a shared view. Which response changes the decision or needs a separate angle?');
+    if (run.length>=4 && run.some(u=>u.cues.some(spoken))) warn('cut_dialogue_run',run.map(u=>u.id),
+      'Try the exchange in a shared view, including silent listener reactions, handled props and bystanders. Which response changes the decision or needs a separate angle?');
     run=[];
   }
   const recent=new Map();
   for (const [i,u] of units.entries()) {
     const lines=u.cues.filter(spoken);
     const previous=run.at(-1);
-    if (lines.length!==1 || u.scene==null || previous && (previous.scene!==u.scene ||
-        previous.group!==u.group || previous.seconds+u.seconds>14)) flush();
-    if (lines.length===1 && u.scene!=null) run.push(u);
+    const pairExceedsLimit=previous && Number.isFinite(previous.seconds) && Number.isFinite(u.seconds) && previous.seconds+u.seconds>14;
+    if (lines.length>1 || u.scene==null || previous && (previous.scene!==u.scene ||
+        previous.group!==u.group || pairExceedsLimit)) flush();
+    if (lines.length<=1 && u.scene!=null) run.push(u);
     const info=normalize(u.info);
     if (u.lostWindow || !u.cues.some(c=>text(c.quote))) missing.push(u.id);
     if (info && lines.some(l=>normalize(l.quote)===info)) echoes.push(u.id);

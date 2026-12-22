@@ -442,7 +442,9 @@
       }
       const geography = sceneGeography(win, no);
       const locationConflict = geography.findings.some(f => f.code === 'scene_location_conflict');
-      const durations = shots.map(card => shotCoverageSeconds(card, scene?.videoDirection?.fps ?? 24));
+      const v2Composed = shotVideo()?.moments?.composed(win);
+      const durations = shots.map(card => shotCoverageSeconds(card, scene?.videoDirection?.fps ?? 24) ??
+        (v2Composed ? (shotVideo().moments.reviewTiming(card, scene, win.STORY?.language).seconds ?? undefined) : undefined));
       const seconds = durations.length && durations.every(Number.isFinite) ? durations.reduce((a, b) => a + b, 0) : null;
       return { no, exitTransition:scene?.exitTransition, firstShot:source.indexOf(shots[0]), lastShot:source.indexOf(shots.at(-1)), ...(scene?.referenceSplitFrom ? {referenceSplitFrom:scene.referenceSplitFrom} : {}), place: scene?.place, time: scene?.time, timeCue: scene?.timeCue, event: scene?.event, turn: scene?.turn,
         locationId: geography.locationId ?? null, locationConflict,

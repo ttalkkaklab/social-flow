@@ -271,11 +271,10 @@ Reject invented historical evidence as a repair for an abstract or uncertain sta
 
 Judge shot changes by what the audience needs to notice, not a coverage quota.
 Read `storyboard_read.boundaryReview` as unverified evidence, not a verdict. Challenge
-every actual playback join against holding/reframing the whole scene. Apply
-`skills/storyboard/references/shot-boundaries.md`, including its preservation audit and
+every actual playback join — including chat-only or inline shot proposals — against holding or reframing the whole scene. Apply
+`skills/storyboard/references/shot-boundaries.md` and `plan-shot-runs.js`, including its preservation audit and
 adversarial cases. Cite the information lost by merging or the redundancy kept by cutting.
-On version 2 boards keep a continuous camera run of up to 14 seconds together across turns. A reveal,
-reaction, viewpoint change or necessary spatial clarification can earn a cut. Identify the
+On version 2 boards keep a continuous camera run of up to `min(14 s, route maxSeconds)` together across turns. Flag micro-cut fragmentation that splits one continuous exchange into separate cards for a prop (paper), startled listener face, speaker turn and bystander without testing shared staging, and flag shot counts or uniform durations guessed from average clip lengths without timed dialogue and verified route limits. Equally preserve justified cuts where a shared view hides the evidence, leaves small text/detail (such as a printed date) illegible, spoils a reveal, crosses time/place, or hits a verified route duration or voice ceiling. Identify the
 opening, change and consequence; flag idle tails and repeated setup rather than demanding
 shortness everywhere. Check estimated duration against the whole performance, including
 overlapping action and intentional silence, without fixed seconds per size or speaker.

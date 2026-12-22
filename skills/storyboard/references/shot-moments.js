@@ -390,7 +390,10 @@ function attentionIssues(scene, card, language, time = timing(card,scene,languag
   return issues;
 }
 
-function cardIssues(scene, card, language, first) {
+const VISUAL_CUT_CONSTRAINT = /\b(?:hid(?:e|es|den|ing)|conceal\w*|occlud\w*|obstruct\w*|block(?:s|ed|ing)|out of (?:sight|view|frame)|off[- ]?(?:screen|axis)|cannot (?:see|read|show)|can't (?:see|read|show)|illegible|unreadable|too (?:small|far|wide|distant)|fine print|small (?:text|print|date|number|detail|lettering)|read(?:able)? (?:date|text|number|clasp|inscription|mark|screen|note)|engrav\w*|clasp|withhold\w*|without revealing|before revealing|spoil\w*|unseen by|behind (?:him|her|them|the)|back turned|opposite (?:side|angle|direction)|reverse (?:view|angle) reveals)\b|가려|가리|보이지\s*않|안\s*보이|숨기|숨겨|읽을\s*수\s*없|읽히지\s*않|글씨|글자|작아|판독|식별|각인|잠금장치|시선\s*밖|프레임\s*밖|화면\s*밖|등\s*뒤|반대편|먼저\s*노출|스포일러|몰래/iu;
+const hasVisualCutConstraint = words => text(words) && VISUAL_CUT_CONSTRAINT.test(words);
+
+function cardIssues(scene, card, language, first, timings) {
   const issues = [];
   const issue = (code, detail, momentId, level = 'bad') => issues.push({code,level,where:card.id ?? 'new shot',
     what:code + ': ' + (card.id ?? 'new shot') + ' ' + detail, ...(momentId ? {momentId} : {})});
@@ -413,8 +416,11 @@ function cardIssues(scene, card, language, first) {
     return issues;
   }
   if (!time.seconds) issue('shot_time_unknown', 'stage the action or supply its lines before planning a take.',undefined,'warn');
+  const routeLimit = timings?.length ? joinLimit([card], timings) : LIMIT;
   if (time.frames > time.fps * LIMIT || time.edited > LIMIT)
     issue('shot_over_14s', 'exceeds 14 seconds. Choose a natural cut after a complete thought or action.');
+  else if (routeLimit > 0 && routeLimit < LIMIT && ((time.seconds != null && time.seconds > routeLimit + 1e-9) || (time.edited != null && time.edited > routeLimit + 1e-9)))
+    issue('shot_over_route_limit', 'exceeds the selected video route ceiling of ' + routeLimit + ' seconds. Split at a completed thought or action.');
   issues.push(...attentionIssues(scene,card,language,time));
   const cameras = card.shot?.location?.staging?.camera ?? [];
   if (card.shot?.cameraWork?.technique === 'camera.static') {
@@ -608,19 +614,53 @@ function sceneIssues(scene, cards, language, complete = false, timings) {
   // Do not turn a presenter review into a blocking merge merely because
   // two different cameras share a room and both calls happen to be short.
   const covered = new Set(runs.flatMap(r => r.ids.slice(1)));
+  const generatedCards = [];
+  let fragRun = [], fragSeconds = 0;
+  function flushFragmented() {
+    if (fragRun.length >= 3) {
+      const ceiling = joinLimit(fragRun, timings) || LIMIT;
+      const ids = fragRun.map(s => s.id ?? 'new shot');
+      found.push({level:'warn',code:'fragmented_exchange_review',where:ids[0],ids,
+        what:'fragmented_exchange_review: ' + ids.join(' → ') + ' splits one continuous place into ' +
+          fragRun.length + ' short cuts (~' + Number(fragSeconds.toFixed(2)) + 's total; route ceiling ' + ceiling +
+          's). Test staging speaker, listener reaction, handled prop and bystander together in one shared view, continuous camera move or ordered moments first; keep only cuts whose evidence a shared view hides or makes illegible and state that visual constraint in boundaryBefore.keepCutReason.'});
+    }
+    fragRun = [];
+    fragSeconds = 0;
+  }
   for (const card of cards.filter(main)) {
     if (!video().isGeneratedShot(scene,card)) {
+      flushFragmented();
       for (const key of keys(card)) seen.add(key);
       previous = null;
       continue;
     }
-    found.push(...cardIssues(scene,card,language,previous === undefined));
+    generatedCards.push(card);
+    found.push(...cardIssues(scene,card,language,previous === undefined,timings));
     const issue = (code,what,level = 'bad') => found.push({code,level,where:card.id,
       what:code + ': ' + card.id + ' ' + what});
     const cut = card.boundaryBefore?.kind;
     const from = previous?.shot?.location, to = card.shot?.location;
     const samePlace = from?.id && to?.id ? from.id === to.id &&
       (from.endStateId ?? from.stateId) === to.stateId : text(scene.place) || text(scene.locationId);
+    if (!scene?.videoDirection?.stagedAction && !supplied(card)) {
+      const cardTime = reviewTiming(card,scene,language).seconds;
+      const prevTime = previous && !supplied(previous) ? reviewTiming(previous,scene,language).seconds : null;
+      const ceiling = previous ? joinLimit([previous,card],timings) : LIMIT;
+      const justifiedCut = cut === 'time_cut' || hasVisualCutConstraint(card.boundaryBefore?.keepCutReason) ||
+        (card.shot?.cutRole === 'insert' && (card.moments?.some(m => m?.requiresRead) ||
+          hasVisualCutConstraint([card.boundaryBefore?.reason, card.shot?.why, card.shot?.info].filter(Boolean).join(' '))));
+      if (previous && samePlace && !justifiedCut && cardTime && prevTime && prevTime + cardTime <= ceiling + 1e-9) {
+        if (!fragRun.length) { fragRun.push(previous); fragSeconds = prevTime; }
+        fragRun.push(card);
+        fragSeconds += cardTime;
+      } else {
+        flushFragmented();
+        if (cardTime) { fragRun = [card]; fragSeconds = cardTime; }
+      }
+    } else {
+      flushFragmented();
+    }
     if (previous && !covered.has(card.id) && !supplied(previous) && !supplied(card) &&
         !text(card.boundaryBefore?.keepCutReason) && (cut === 'duration_cut' || cut === 'setup_cut' &&
           (sameCamera(previous,card,scene) || (samePlace && !scene?.videoDirection?.stagedAction)))) {
@@ -656,6 +696,18 @@ function sceneIssues(scene, cards, language, complete = false, timings) {
       issue('moment_replayed','check for a repeated action across the cut from ' + previous.id + '.', 'warn');
     previous = card;
   }
+  flushFragmented();
+  if (generatedCards.length >= 3 && generatedCards.every(c => !supplied(c) && Number.isFinite(c.duration) && c.duration > 0 &&
+      !(c.narration ?? []).some(l => text(l?.tts)) && !keys(c).some(k => text(beatFor(scene,k)?.sourceSpeech?.text)) &&
+      !(c.performance ?? []).some(e => e?.kind === 'action' && Number.isFinite(e.durationSeconds)))) {
+    const uniqueDurations = new Set(generatedCards.map(c => Number(c.duration.toFixed(3))));
+    if (uniqueDurations.size === 1) {
+      const firstId = generatedCards[0].id ?? 'scene ' + scene.no;
+      found.push({level:'warn',code:'uniform_duration_guess',where:firstId,
+        what:'uniform_duration_guess: ' + generatedCards.map(c => c.id ?? 'shot').join(', ') +
+          ' assign identical ' + generatedCards[0].duration + 's typed durations without timed dialogue or action beats. Time the actual spoken lines and overlapping actions against the verified route ceiling instead of dividing total runtime by an average shot length.'});
+    }
+  }
   if (complete) for (const beat of plan) if (!seen.has(beat.key))
     found.push({level:'bad',code:'moment_missing',where:'scene ' + scene.no,
       what:'moment_missing: assign ' + beat.key + ' to a shot in scene ' + scene.no});
@@ -663,7 +715,7 @@ function sceneIssues(scene, cards, language, complete = false, timings) {
   return found;
 }
 
-const api = {LIMIT, cuts, needs, supplied, joinLimit, composed, keys, beatFor, frameFor, pathFor, sourceIds, wanted, entersLater, guideShowsActor, measuredPortrait, performanceMoments,
+const api = {LIMIT, cuts, needs, supplied, joinLimit, composed, keys, beatFor, frameFor, pathFor, sourceIds, wanted, entersLater, guideShowsActor, measuredPortrait, performanceMoments, hasVisualCutConstraint,
   timing, reviewTiming, timingEvidence, samplePositions, guides, phases, resolveActionGuides, requiredGuideIndices, sameCamera, directionProse, pictureClock, timedPictureDirection, attentionIssues, cardIssues, sceneIssues};
 if (commonJS) module.exports = api;
 else root.SHOT_MOMENTS = api;
