@@ -20,6 +20,11 @@ import { museModelSpec } from './muse-video.js';
 import { wanModelSpec } from './wan-video.js';
 import { klingModelSpec } from './kling-video.js';
 import { currentSceneVoice } from './video-voice.js';
+export function cuboidDirection(label) {
+    return 'Use ' + label + ' only for trajectories, contact timing, weight transfer and camera movement. ' +
+        'Use the production images for appearance and setting from the first frame through the last. ' +
+        'Never show blocks, mannequins or a change of visual style. Keep the scripted dialogue.';
+}
 const load = createRequire(import.meta.url);
 const temporal = (image) => ['start', 'keyframe', 'end'].includes(image.role) && !image.reference;
 function projectedReferences(images, firstShotId) {
@@ -200,8 +205,10 @@ export function compileSceneTimeline(raw, scene, episode, board, coverage = scen
         (image.role !== 'start' || openingFrames?.mode !== 'reference' || openingFrames.storyboardKeyframes?.length ||
             members[0]?.timeline?.images?.some(pin => pin.role === 'start')));
     if (options.orderedGuides && !usesEndpoints) {
+        const cuboid = scene.motionReferencePaths?.some(file => file.endsWith('-cuboid.mp4'));
         const candidates = members.flatMap((member, index) => (member.visual?.guideFrames ?? []).flatMap((frame, order) => {
-            if (!frame.path || ((scene.actionKind || board?.STORY?.actionPolicyVersion) &&
+            if (!frame.path || (cuboid && !frame.required && !frame.cameraAnchor) || (!cuboid &&
+                (scene.actionKind || board?.STORY?.actionPolicyVersion) &&
                 !frame.triggers.includes('opening')))
                 return [];
             const file = path.resolve(episode, 'storyboard', frame.path);

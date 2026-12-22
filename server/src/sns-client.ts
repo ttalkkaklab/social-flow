@@ -1160,6 +1160,7 @@ export interface YoutubePublishInput {
   /** Spoken language of the default audio track, BCP-47 (snippet.defaultAudioLanguage) — e.g. vi */
   defaultAudioLanguage?: string;
   thumbnailFilePath?: string;
+  thumbnailSha256?: string;
   /**
    * Absolute path to a caption file (.srt) — captions are uploaded separately
    * rather than burned into the video, as a rule (they can be replaced after
@@ -1666,6 +1667,7 @@ export async function publishYoutube(input: YoutubePublishInput, opts?: PollOpts
 
   // Validate the thumbnail before uploading — rejecting it afterwards wastes the upload
   // quota already spent plus the transfer time (tens of MB)
+  if (input.thumbnailSha256 && !input.thumbnailFilePath) return fail(400, 'thumbnailFilePath required for a selected thumbnail');
   let thumb: { bytes: Buffer; mimeType: string } | undefined;
   if (input.thumbnailFilePath) {
     const thumbMime = YT_THUMB_MIME_BY_EXT[extname(input.thumbnailFilePath).toLowerCase()];
@@ -1678,6 +1680,8 @@ export async function publishYoutube(input: YoutubePublishInput, opts?: PollOpts
     } catch (error) {
       return fail(400, `Cannot read thumbnail file: ${error instanceof Error ? error.message : String(error)}`);
     }
+    if (input.thumbnailSha256 && createHash('sha256').update(thumbBytes).digest('hex') !== input.thumbnailSha256)
+      return fail(400, 'thumbnail_changed: read the selected package again before uploading');
     if (thumbBytes.byteLength > YT_THUMB_MAX_BYTES) {
       return fail(400, `Thumbnail exceeds 50MB: ${input.thumbnailFilePath} (${thumbBytes.byteLength} bytes)`);
     }

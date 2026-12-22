@@ -72,6 +72,23 @@ test('camera advice reports and never refuses', () => {
   thought[1].narration = [{delivery:'on_screen', tts:'Take it.'}];
   const turn = direction.cameraAdvice(board({...scene({cameraMoves:[]}), turn:'She understands the gift.'}, thought)).find(row => row.code === 'camera_turn_held');
   assert.deepEqual(turn.shots, ['s0003']);
+  // Three consecutive single-shot scenes locked at eye level in fs/mfs/ms across distinct feel/info report cycle_camera_flatline; stepping closer clears it.
+  const crossFlat = {
+    STORY:{shotVideoVersion:2},
+    STRUCTURE:{scenes:[{no:1},{no:2},{no:3}]},
+    SCENES:[
+      {id:'s0001',scene:1,shot:{size:'fs',angle:'eye',feel:'기대',info:'도착한다',cameraWork:{technique:'camera.static',reason:'Hold.'}}},
+      {id:'s0002',scene:2,shot:{size:'mfs',angle:'eye',feel:'탐색',info:'다가간다',cameraWork:{technique:'camera.static',reason:'Hold.'}}},
+      {id:'s0003',scene:3,shot:{size:'ms',angle:'eye',feel:'서운함',info:'멈춰 선다',cameraWork:{technique:'camera.static',reason:'Hold.'}}},
+    ],
+  };
+  assert.deepEqual(codes(crossFlat), ['cycle_camera_flatline']);
+  const extended = structuredClone(crossFlat);
+  extended.STRUCTURE.scenes.unshift({no:4});
+  extended.SCENES.unshift({id:'s0004',scene:4,shot:{...extended.SCENES[0].shot,size:'ws'}});
+  assert.deepEqual(codes(extended), ['cycle_camera_flatline']);
+  crossFlat.SCENES[2].shot.size = 'cu';
+  assert.deepEqual(codes(crossFlat), []);
 });
 
 test('staged camera keys give the size change, travel and turn the review shows', () => {
@@ -83,4 +100,19 @@ test('staged camera keys give the size change, travel and turn the review shows'
   assert.deepEqual(note, {state:'micro', label:'Micro move', detail:['scale 1.06', '106% · 0.14 m · 0°'], measured:{sizePercent:106, travelM:0.14, rotationDeg:0}});
   assert.equal(direction.cameraStateNote(scene({cameraMoves:[], cameraHolds:[{pictureBeat:'speak', reason:'Her line.'}]}), cards()[1]).detail[0], 'Her line.');
   assert.equal(direction.cameraStateNote(scene({cameraMoves:[]}), cards()[0], 'ko').state, 'locked');
+});
+
+test('one generated framing can name its role and viewpoint without introducing a cut', () => {
+  for (const words of [
+    'Close-up of the subject, from ground level, the lens just above the floor, insert shot.',
+    'Close-up, the face and the top of the shoulders, crown lightly cropped, at eye level, reaction shot.',
+    'Opening crop: Full shot from head to toe with room on both sides. Opening viewpoint: frontal view of the subject; gaze follows the action, not automatically the lens.',
+  ]) {
+    assert.equal(direction.cutsWithinMove(words,true),false,words);
+    for (const edit of ['Cut to her partner.', 'Then a wide shot of the stage.', 'Insert shot of the key.'])
+      assert.equal(direction.cutsWithinMove(words+' '+edit,true),true,edit);
+  }
+  for (const words of ['Close-up, then insert shot.', 'Close-up of her hands. Reaction shot of the audience.',
+    'Opening crop: Full shot from head to toe. Cut to a frontal view of the subject.'])
+    assert.equal(direction.cutsWithinMove(words,true),true,words);
 });

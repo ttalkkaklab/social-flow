@@ -2,10 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { intentKey } from '../dist/viewer-intent.js';
 import { compositionPreview } from '../dist/shot-composition.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { assertCameraPrompt, cameraReviewPacket, recordSceneCameraReview, requireSceneCameraReviews } from '../dist/scene-camera-review.js';
+import { assertCameraPrompt, cameraReviewPacket, evaluateSceneCameraReadiness, recordSceneCameraReview, requireSceneCameraReviews } from '../dist/scene-camera-review.js';
 import { cameraMoveWords, withSceneCamera } from '../dist/video-prompt.js';
 
 test('a ready verdict needs an actual camera decision for each shot, including later parts', t => {
@@ -247,6 +248,7 @@ test('camera_move_overload and camera_landing_unpinned advise without blocking r
     SCENES: [{
       id: 'clash', scene: 1, type: 'points', duration: 6,
       shot: {
+        feel:'Anticipation', info:'The fighters close the distance.', depth:{mode:'deep', planes:['fighters','road']},
         size: 'fs', angle: 'low', view: 'Full shot on the road.',
         cameraWork: {
           technique: 'camera.dolly-in',
@@ -266,6 +268,7 @@ test('camera_move_overload and camera_landing_unpinned advise without blocking r
       ]
     }]
   };
+  for (const c of board.SCENES) c.shot.directedFor=c.shot.intentKey=intentKey(c);
   mkdirSync(join(dir, 'storyboard'), { recursive: true });
   writeFileSync(join(dir, 'storyboard', 'scenes.js'), `window.STORY=${JSON.stringify(board.STORY)};window.STRUCTURE=${JSON.stringify(board.STRUCTURE)};window.SCENES=${JSON.stringify(board.SCENES)};`);
   const packet = cameraReviewPacket(dir, board, 1);
@@ -274,7 +277,7 @@ test('camera_move_overload and camera_landing_unpinned advise without blocking r
   assert.ok(!(packet.cameraCoverage.routeProblems ?? []).some(p => p.startsWith('camera_move_overload') || p.startsWith('camera_landing_unpinned')));
   const receipt = recordSceneCameraReview(dir, board, 1, packet.revision, {
     reviewer: 'tester', independent: true, verdict: 'ready',
-    assessments: [{ shotIds: ['clash'], observation: 'ok', alternative: 'static', reason: 'push fits beat' }]
+    assessments: [{ shotIds: ['clash'], observation: 'Both fighters enter the road.', alternative: 'Hold at full length.', reason: 'The push closes the gap at impact.' }]
   });
   assert.equal(receipt.verdict, 'ready');
   const card=board.SCENES[0], prepare=()=>cameraReviewPacket(dir,board,1);
@@ -310,9 +313,10 @@ test('camera_move_overload and camera_landing_unpinned advise without blocking r
   }),/camera_review_intent/);
   board.SCENES=['clash','other'].map((id,i)=>{
     const subject=i?'The clock':'The watch';
-    return {id,scene:1,type:'points',duration:3,shot:{info:subject,cameraWork:{technique:'camera.static',reason:'Read the time.'}},
+    return {id,scene:1,type:'points',duration:3,shot:{feel:'Anticipation',info:subject,size:'cu',angle:'eye',depth:{mode:'shallow',focus:subject},cameraWork:{technique:'camera.static',reason:'Read the time.'}},
       visual:{camera:{view:{subject}}},moments:[{id:'opening',visible:subject,pictureNeed:'opening'}]};
   });
+  for (const c of board.SCENES) c.shot.directedFor=c.shot.intentKey=intentKey(c);
   const grouped=recordSceneCameraReview(dir,board,1,prepare().revision,{
     reviewer:'tester',independent:true,verdict:'ready',
     assessments:[{shotIds:['clash','other'],observation:'The hands agree.',alternative:'Follow the runner.',reason:'Both dials read noon.'}]
@@ -352,6 +356,11 @@ test('the selected source has its own clock and a replacement invalidates its me
   assert.match(packet().cameraCoverage.routeProblems.join(),/observed_read_trim/);
   assert.ok(preview().findings.some(f=>f.code==='observed_read_trim'));
   card.edit.out=4.167;
+  card.moments[1].cameraSize='mcu';
+  writeFileSync(notes.receipt(directory,1).file,JSON.stringify({[card.id]:{
+    basis:notes.basis(card),mediaSha256:sha256,windows:[{momentId:'last',start:4.125,end:4.167,observedSize:'fs'}]}}));
+  assert.match(packet().advice.join(),/observed_size_drift/);
+  assert.ok(preview().findings.some(f=>f.code==='observed_size_drift'));
   assert.equal(preview().status,'ready');
   assert.ok(!preview().findings.some(f=>f.code==='observed_read_trim'));
   assert.doesNotMatch((packet().cameraCoverage.routeProblems??[]).join(),/observed_read_trim/);
@@ -363,9 +372,11 @@ test('the selected source has its own clock and a replacement invalidates its me
   writeFileSync(join(directory,clip),'another take');
   assert.match(packet().cameraCoverage.routeProblems.join(),/moment_read_trim/);
   assert.match(packet().advice.join(),/observed_read_stale/);
+  assert.doesNotMatch(packet().advice.join(),/observed_size_drift/);
   assert.ok(!preview().findings.some(f=>f.code==='observed_read_trim'));
   writeFileSync(notes.receipt(directory,1).file,'null');
   assert.match(packet().advice.join(),/observed_read_stale/);
+  assert.doesNotMatch(packet().advice.join(),/observed_size_drift/);
   assert.ok(preview().findings.some(f=>f.code==='observed_read_stale'));
 });
 
@@ -410,10 +421,30 @@ test('camera review preserves approved baseline across multi-step flattening, ca
   assert.match(initial.advice.join('\n'),/emotion_shift_cut_review: s0001/);
   assert.match(initial.advice.join('\n'),/insert_cut_review: s0001/);
   assert.ok(initial.shots[1].directingHint?.size === 'mcu');
-  recordSceneCameraReview(episode,board,1,initial.revision,{
+  // Unaddressed consequential conflicts on s0001 cannot be rubber-stamped to ready.
+  assert.throws(() => recordSceneCameraReview(episode,board,1,initial.revision,{
     reviewer:'Second director',independent:true,verdict:'ready',
     assessments:[
       {shotIds:['s0001'],observation:'Hallway setup.',alternative:'Add bracelet insert.',reason:'Keep establish first.'},
+      {shotIds:['s0002'],observation:'High MCU dolly-out emphasizes hurt.',alternative:'Eye level static.',reason:'Preserve emotional weight.'},
+    ],
+  }), /camera_review_conflict_unresolved: s0001/);
+  s1.shot.why = 'Establish the hallway distance before isolating Mochi in the immediate follow-up cut.';
+  save();
+  const withWhy = cameraReviewPacket(episode,board,1);
+  recordSceneCameraReview(episode,board,1,withWhy.revision,{
+    reviewer:'Second director',independent:true,verdict:'ready',
+    assessments:[
+      {
+        shotIds:['s0001'],
+        observation:'Hallway setup.',
+        alternative:'Add bracelet insert.',
+        reason:'Keep establish first.',
+        conflictResolutions:[
+          {code:'shot_size_intent',justification:'s0001 holds the hallway geography briefly while s0002 immediately isolates the emotional reaction in MCU.'},
+          {code:'emotion_shift_cut_review',justification:'The shock beat hands off directly to s0002 high-angle MCU dolly-out so the facial turn is not lost.'},
+        ],
+      },
       {shotIds:['s0002'],observation:'High MCU dolly-out emphasizes hurt.',alternative:'Eye level static.',reason:'Preserve emotional weight.'},
     ],
   });
@@ -445,6 +476,7 @@ test('camera review preserves approved baseline across multi-step flattening, ca
   });
   s2.shot.size='mfs';
   s2.shot.angle='eye';
+  s2.shot.depth=structuredClone(s1.shot.depth);
   s2.shot.cameraWork={technique:'camera.static',reason:'Match shot 1.'};
   save();
   const flattened=cameraReviewPacket(episode,board,1);
@@ -452,4 +484,387 @@ test('camera review preserves approved baseline across multi-step flattening, ca
   assert.match(flattened.advice.join('\n'),/camera_emotion_regression: s0002.*size widened \(mcu -> mfs\).*angle flattened \(high -> eye\).*movement flattened/);
   assert.match(flattened.advice.join('\n'),/camera_setup_repeated_review: s0001 and s0002/);
   assert.ok(flattened.directionChanges?.s0002?.regressions.length >= 3);
+});
+
+test('six consecutive single-shot eye-level scenes in a cycle flag flatline and unresolved emotional/moment conflicts, and resolve via static closer reactions without motion quotas', t => {
+  const episode = mkdtempSync(join(tmpdir(), 'sf-cross-scene-flatline-'));
+  const directory = join(episode, 'storyboard');
+  t.after(() => rmSync(episode, { recursive: true, force: true }));
+  mkdirSync(directory, { recursive: true });
+
+  const specs = [
+    { no: 1, id: 's0001', size: 'mfs', feel: '기대감', info: '벤치 앞에서 기다린다', visible: 'Mochi waits in front of the park bench.' },
+    { no: 2, id: 's0002', size: 'ms', feel: '조심스러운 탐색', info: '선물 상자를 꺼내 든다', visible: 'Mochi lifts a small wrapped box.' },
+    { no: 3, id: 's0003', size: 'mfs', feel: '의아한 발견', info: '보가 다른 쪽을 본 채 멈춰 선다', visible: 'Bo stops several paces away facing aside.' },
+    { no: 4, id: 's0004', size: 'fs', feel: '어색한 긴장', info: '두 사람 사이 거리가 좁혀지지 않는다', visible: 'Neither steps across the pavement gap.' },
+    { no: 5, id: 's0005', size: 'ms', feel: '망설임과 선택', info: '상자를 등 뒤로 감춘다', visible: 'Mochi hides the box behind her back.' },
+    { no: 6, id: 's0006', size: 'mfs', feel: '설렘에서 서운함과 충격', info: '미소가 굳고 눈가에 눈물이 맺힌 얼굴', visible: 'Mochi freezes as tears gather in her eyes.' },
+  ];
+
+  const board = {
+    FORMAT: 'shorts-9x16',
+    STORY: { shotVideoVersion: 2, language: 'ko' },
+    STRUCTURE: {
+      sequences: [{ id: 'seq1', scenes: specs.map(s => s.no) }],
+      scenes: specs.map(s => ({
+        no: s.no,
+        place: 'park',
+        render: { mode: 'generated_video' },
+        pictureBeats: [{ key: 'b0', opening: s.visible, summary: s.info }],
+      })),
+    },
+    SCENES: specs.map(s => ({
+      id: s.id,
+      scene: s.no,
+      type: 'points',
+      duration: 4,
+      boundaryBefore: { kind: 'scene_start', reason: 'Open scene ' + s.no },
+      shot: {
+        feel: s.feel,
+        info: s.info,
+        size: s.size,
+        why: 'Keep character and park bench context.',
+        angle: 'eye',
+        depth: { mode: 'deep', planes: ['character', 'bench'] },
+        cameraWork: { technique: 'camera.static', reason: 'Hold frame on scene ' + s.no + '.' },
+      },
+      moments: [{ id: 'm0', beatKey: 'b0', visible: s.visible, pictureNeed: 'opening' }],
+      visual: {
+        guideFrames: [{ id: 'g0', triggers: ['opening'], momentIds: ['m0'], framing: { size: s.size }, picture: s.visible }],
+      },
+    })),
+  };
+
+  for (const card of board.SCENES) card.shot.directedFor=card.shot.intentKey=intentKey(card);
+
+  const cycles = {
+    version: 1,
+    cycles: [{
+      id: 'C01',
+      title: 'Missed confession at the bench',
+      actor: 'mochi',
+      shotIds: specs.map(s => s.id),
+      goal: { text: 'Give the gift.', shots: ['s0001'] },
+      attempt: { text: 'Bring out the box.', shots: ['s0002'] },
+      discovery: { text: 'Notice Bo looking away.', shots: ['s0003'] },
+      judgment: { text: 'Sense the distance.', shots: ['s0004'] },
+      choice: { text: 'Hide the box.', shots: ['s0005'] },
+      consequence: { text: 'Swallow tears.', shots: ['s0006'] },
+    }],
+  };
+  writeFileSync(join(directory, 'story-cycles.json'), JSON.stringify(cycles, null, 2));
+  const save = () => writeFileSync(join(directory, 'scenes.js'), 'window.SCENES=' + JSON.stringify(board.SCENES) + ';');
+  save();
+
+  // Preview and camera review packet on Scene 6 surface cross-scene cycle flatline + size/emotion/moment conflicts.
+  const preview6 = compositionPreview(board, 'a'.repeat(64), 6, undefined, undefined, directory);
+  assert.ok(preview6.findings.some(f => f.code === 'cycle_camera_flatline'));
+  assert.ok(preview6.findings.some(f => f.code === 'shot_size_intent'));
+  assert.ok(preview6.findings.some(f => f.code === 'emotion_shift_cut_review'));
+  assert.ok(preview6.findings.some(f => f.code === 'moment_coverage_conflict'));
+
+  const packet6 = cameraReviewPacket(episode, board, 6);
+  assert.equal(packet6.crossSceneContext?.previousShot?.id, 's0005');
+  assert.equal(packet6.crossSceneContext?.cycles?.[0]?.cycleId, 'C01');
+  const codes6 = new Set((packet6.unresolvedConflicts ?? []).map(c => c.code));
+  for (const expected of ['cycle_camera_flatline', 'shot_size_intent', 'emotion_shift_cut_review', 'moment_coverage_conflict']) {
+    assert.ok(codes6.has(expected), `missing ${expected} in ${[...codes6].join(', ')}`);
+  }
+
+  // Rubber-stamping ready without addressing unresolved conflicts is rejected.
+  assert.throws(() => recordSceneCameraReview(episode, board, 6, packet6.revision, {
+    reviewer: 'Independent reader',
+    independent: true,
+    verdict: 'ready',
+    assessments: [{ shotIds: ['s0006'], observation: 'Wide park frame.', alternative: 'Move closer.', reason: 'Static keeps geography.' }],
+  }), /camera_review_conflict_unresolved.*s0006/);
+
+  // Superficial boilerplate conflictResolutions are rejected.
+  assert.throws(() => recordSceneCameraReview(episode, board, 6, packet6.revision, {
+    reviewer: 'Independent reader',
+    independent: true,
+    verdict: 'ready',
+    assessments: [{
+      shotIds: ['s0006'],
+      observation: 'Wide park frame.',
+      alternative: 'Move closer.',
+      reason: 'Static keeps geography.',
+      conflictResolutions: packet6.unresolvedConflicts.map(({code,momentId}) => ({ code, momentId, justification: 'intentional hold' })),
+    }],
+  }), /camera_review_conflict_superficial/);
+
+  // Decisive requiresRead moments with moment_coverage_conflict cannot be overridden without fixing the board.
+  board.SCENES[5].moments[0].requiresRead = true;
+  board.SCENES[5].moments[0].readWindow = { start: 0.5, end: 3.5 };
+  save();
+  const packetWithReqRead = cameraReviewPacket(episode, board, 6);
+  assert.throws(() => recordSceneCameraReview(episode, board, 6, packetWithReqRead.revision, {
+    reviewer: 'Independent reader',
+    independent: true,
+    verdict: 'ready',
+    assessments: [{
+      shotIds: ['s0006'],
+      observation: 'Wide park frame.',
+      alternative: 'Move closer.',
+      reason: 'Static keeps geography.',
+      conflictResolutions: [...codes6].map(code => ({
+        code,
+        justification: `Specific trade-off explanation for ${code} keeping the empty park bench around Mochi.`,
+      })),
+    }],
+  }), /camera_review_conflict_unresolved.*requiresRead:true/);
+
+  // An unnamed reaction still belongs to this scene, even without an intent draft.
+  const draft = structuredClone(board);
+  for (const card of draft.SCENES) delete card.id;
+  delete draft.SCENES[5].shot.feel;
+  delete draft.SCENES[5].shot.info;
+  const unnamed = cameraReviewPacket(episode, draft, 6);
+  assert.equal(unnamed.crossSceneContext?.nextShot, undefined);
+  assert.ok(unnamed.unresolvedConflicts?.some(c => c.shotId === 'shot-1' && c.requiresRead));
+  const preview = compositionPreview(draft, 'a'.repeat(64), 6, undefined, undefined, directory);
+  assert.ok(preview.directingGuides['shot-1'].findings.some(f => f.code === 'moment_coverage_conflict'));
+
+  // Fixing discovery (s0003 -> mcu, shallow) and emotional climax (s0006 -> cu, high angle, shallow) while keeping
+  // ALL SIX shots camera.static resolves every conflict without imposing any camera-motion quota.
+  board.SCENES[2].shot.size = 'mcu';
+  board.SCENES[2].shot.depth = { mode: 'shallow', focus: 'Mochi eyes noticing Bo' };
+  board.SCENES[2].visual.guideFrames[0].framing.size = 'mcu';
+
+  board.SCENES[5].shot.size = 'cu';
+  board.SCENES[5].shot.angle = 'high';
+  board.SCENES[5].shot.cutRole = 'reaction';
+  board.SCENES[5].shot.depth = { mode: 'shallow', focus: 'Mochi eyes and trembling lips' };
+  board.SCENES[5].visual.guideFrames[0].framing.size = 'cu';
+  save();
+
+  const fixedPacket6 = cameraReviewPacket(episode, board, 6);
+  assert.equal(fixedPacket6.unresolvedConflicts, undefined);
+  const receipt = recordSceneCameraReview(episode, board, 6, fixedPacket6.revision, {
+    reviewer: 'Independent reader',
+    independent: true,
+    verdict: 'ready',
+    assessments: [{
+      shotIds: ['s0006'],
+      observation: 'High-angle static CU with shallow focus isolates Mochi gathering tears.',
+      alternative: 'Dolly-in from MS.',
+      reason: 'Immediate static cut into CU lands the emotional turn cleanly without extra motion.',
+    }],
+  });
+  assert.equal(receipt.verdict, 'ready');
+});
+
+test('a prior setup or cycle edit can invalidate and resolve the current scene review', t => {
+  const episode = mkdtempSync(join(tmpdir(), 'camera-adjacency-'));
+  t.after(() => rmSync(episode, {recursive:true,force:true}));
+  const dir = join(episode,'storyboard');
+  mkdirSync(dir);
+  const card = (scene,size,feel,info) => ({scene,id:'s'+scene,type:'points',
+    shot:{size,angle:'eye',feel,info,depth:{mode:'shallow',focus:'courier'},cameraWork:{technique:'camera.static',reason:'Let the actor pause.'}}});
+  const board = {STORY:{shotVideoVersion:2},STRUCTURE:{scenes:[{no:1},{no:2}]},
+    SCENES:[card(1,'ws','Anticipation','The door opens'),card(2,'cu','Unease','The courier steps away')]};
+  for (const c of board.SCENES) c.shot.directedFor=c.shot.intentKey=intentKey(c);
+  const packet = () => cameraReviewPacket(episode,board,2);
+  const save = () => writeFileSync(join(dir,'scenes.js'),'window.SCENES='+JSON.stringify(board.SCENES)+';');
+  save();
+  const ready = {independent:true,reviewer:'Reader',verdict:'ready',assessments:[{shotIds:['s2'],
+    observation:'The courier retreats.',alternative:'Follow the exit.',reason:'He stops at the gate.'}]};
+  const first = packet();
+  recordSceneCameraReview(episode,board,2,first.revision,ready);
+  const cycleFile = join(dir,'story-cycles.json');
+  const guards = {};
+  requireSceneCameraReviews(episode,board,[2],guards);
+  assert.equal(guards[cycleFile],null);
+  board.SCENES[0].shot.size = 'cu';
+  save();
+  const repeat = packet();
+  assert.equal(repeat.status,'stale');
+  assert.ok(repeat.unresolvedConflicts.some(f => f.code === 'cross_scene_setup_repeat'));
+  assert.throws(() => recordSceneCameraReview(episode,board,2,first.revision,ready),/camera_review_stale/);
+  recordSceneCameraReview(episode,board,2,repeat.revision,{...ready,verdict:'needs_changes'});
+  board.SCENES[0].shot.size = 'ws';
+  save();
+  recordSceneCameraReview(episode,board,2,packet().revision,{...ready,corrections:'Restored the wider entrance.'});
+  const source = JSON.stringify({cycles:[{id:'C1',shotIds:['s1','s2']}]});
+  writeFileSync(cycleFile,source);
+  const status = evaluateSceneCameraReadiness(episode,board,2,episode);
+  assert.equal(status.status,'stale');
+  assert.equal(status.evidenceFiles[cycleFile],createHash('sha256').update(source).digest('hex'));
+  assert.equal(status.revision,packet().revision);
+});
+
+function cameraCase(t) {
+  const episode=mkdtempSync(join(tmpdir(),'camera-evidence-'));
+  t.after(()=>rmSync(episode,{recursive:true,force:true}));
+  mkdirSync(join(episode,'storyboard'));
+  mkdirSync(join(episode,'.work'));
+  writeFileSync(join(episode,'.work/model-settings.json'),JSON.stringify({config:{videoType:{id:'drama'}}}));
+  const scene={no:1,videoDirection:{stagedAction:false},pictureBeats:[{key:'a',opening:'She blushes.'}]};
+  const card={id:'s0001',scene:1,type:'points',duration:5,shot:{feel:'Shyness',info:'Her cheeks turn red.',
+    size:'mcu',angle:'high',depth:{mode:'shallow',focus:'her eyes'},
+    cameraWork:{technique:'camera.static',reason:'Hold instead of a dolly-in to see the blush.'}},
+    moments:[{id:'open',beatKey:'a',visible:'She blushes.',pictureNeed:'opening'}]};
+  card.shot.directedFor=card.shot.intentKey=intentKey(card,scene);
+  const board={STORY:{shotVideoVersion:2},STRUCTURE:{scenes:[scene]},SCENES:[card]};
+  const file=join(episode,'storyboard/scenes.js');
+  const receipt=join(episode,'.work/scene-camera-reviews/1.json');
+  const packet=()=>cameraReviewPacket(episode,board,1);
+  const assess={shotIds:[card.id],observation:'The blush reaches her ears.',alternative:'Move back to show both hands.',
+    reason:'The hesitation in her eyes changes the meaning of her reply.'};
+  const record=(row=assess)=>recordSceneCameraReview(episode,board,1,packet().revision,
+    {reviewer:'Reader',independent:true,verdict:'ready',assessments:[row]});
+  const save=()=>writeFileSync(file,'window.SCENES='+JSON.stringify(board.SCENES)+';');
+  save();
+  return {episode,board,scene,card,receipt,packet,assess,record,save};
+}
+
+test('v2 review requires camera decisions, a visible focal subject and a specific assessment on both read and write', t=>{
+  const {card,packet,record,assess,episode,board,receipt,save}=cameraCase(t);
+  assert.equal(packet().shots[0].directingBasis.videoType,'drama');
+  assert.equal(packet().shots[0].directingBasis.priority,'viewer');
+  for (const key of ['feel','info','angle','depth','size']) {
+    const value=card.shot[key];
+    delete card.shot[key];
+    assert.throws(()=>record(),/camera_direction_incomplete/);
+    card.shot[key]=value;
+  }
+  delete card.shot.intentKey;
+  delete card.shot.directedFor;
+  assert.throws(()=>record(),/camera_intent_stale/);
+  card.shot.directedFor=card.shot.intentKey=intentKey(card);
+  card.shot.depth={mode:'deep',focus:'eyes'};
+  assert.throws(()=>record(),/camera_depth_invalid/);
+  card.shot.depth={mode:'shallow',focus:'the back wall'};
+  card.shot.angle='overhead';
+  assert.deepEqual(packet().unresolvedConflicts.map(c=>c.code).sort(),['shot_angle_intent','shot_focus_intent']);
+  assert.throws(()=>record(),/conflict_unresolved/);
+  card.shot.depth.focus='her eyes';
+  card.shot.angle='high';
+  card.shot.cameraWork.reason='Dolly from full length to a portrait.';
+  assert.throws(()=>record(),/shot_static_travel/);
+  card.shot.cameraWork.reason='No dolly-in. Hold for the blush.';
+  save();
+  assert.throws(()=>record({...assess,observation:'OK!'}),/camera_review_superficial/);
+  const good=record();
+  assert.equal(packet().status,'ready');
+  const invalidate=old=>writeFileSync(receipt,JSON.stringify(old));
+  invalidate({...good,assessments:[{...assess,reason:'확인'}]});
+  assert.equal(packet().status,'stale');
+  assert.equal(evaluateSceneCameraReadiness(episode,board,1).status,'stale');
+  assert.throws(()=>requireSceneCameraReviews(episode,board,[1]),/camera_review_required/);
+  invalidate(good);
+  assert.equal(packet().status,'ready');
+  card.shot.angle='low';
+  assert.throws(()=>requireSceneCameraReviews(episode,board,[1],undefined,true),/camera_review_required/);
+});
+
+test('camera review follows the same scene route as v2 viewer intent when a shot retains old render metadata', t=>{
+  const {scene,card,packet}=cameraCase(t);
+  delete card.shot.directedFor;
+  delete card.shot.cameraWork;
+  card.shot.render={mode:'still_camera',camera:{effect:'hold'}};
+  scene.render={mode:'generated_video'};
+  const generated=packet().cameraCoverage;
+  assert.match(generated.routeProblems.join(' '),/camera_intent_stale/);
+  assert.deepEqual(generated.unresolvedShotIds,[card.id]);
+  scene.render={mode:'still_camera'};
+  const still=packet().cameraCoverage;
+  assert.doesNotMatch((still.routeProblems ?? []).join(' '),/camera_intent_stale/);
+  assert.deepEqual(still.unresolvedShotIds,[]);
+  scene.render={mode:'generated_video'};
+  card.type='broll';
+  assert.deepEqual(packet().cameraCoverage.unresolvedShotIds,[]);
+});
+
+test('one resolution cannot cover two different unreadable moments, and required movement evidence cannot be waived', t=>{
+  const {card,scene,packet,record,assess,save,receipt}=cameraCase(t);
+  scene.videoDirection={stagedAction:true,actionKind:'noncontact'};
+  scene.pictureBeats=['start','change','change','reaction'].map((phase,i)=>({key:'beat'+i,action:{phase,exchange:'dodge'}}));
+  Object.assign(card.shot,{size:'fs',angle:'eye',feel:'Alarm',info:'The runner dodges twice.',
+    depth:{mode:'deep',planes:['runner','arch']},landing:{subject:'runner',crop:'chest up'},
+    cameraWork:{technique:'camera.dolly-in',cue:'The runner swerves.',target:'runner',path:'Approach past the arch.',end:'Chest up on the runner.'}});
+  card.shot.directedFor=card.shot.intentKey=intentKey(card,scene);
+  card.moments=['She enters.','She ducks.','She swerves.','Her eyes close.'].map((visible,i)=>({
+    id:'m'+i,visible,beatKey:'beat'+i,pictureNeed:i?'optional':'opening'}));
+  card.visual={guideFrames:[{cameraAnchor:'start',triggers:['opening'],picture:'She enters.',momentIds:['m0']},
+    {cameraAnchor:'end',triggers:['result'],picture:'Her eyes close.',momentIds:['m3']}]};
+  save();
+  assert.equal(packet().shots[0].directingBasis.priority,'physical');
+  assert.deepEqual(packet().unresolvedConflicts.map(c=>c.momentId),['m1','m2']);
+  const first={code:'moment_coverage_conflict',momentId:'m1',justification:'The duck stays below the arch in a full view at the first dodge.'};
+  const second={...first,momentId:'m2',justification:'The second gap stays visible between both shoulders as the runner swerves.'};
+  assert.throws(()=>record({...assess,conflictResolutions:[first]}),/conflict_unresolved/);
+  assert.throws(()=>record({...assess,conflictResolutions:[{...first,momentId:undefined}]}),/conflict_invalid/);
+  const both={...assess,conflictResolutions:[first,second]};
+  const approved=record(both);
+  assert.equal(packet().status,'ready');
+  writeFileSync(receipt,JSON.stringify({...approved,assessments:[assess]}));
+  assert.equal(packet().status,'stale');
+  assert.match(packet().advice.join(' '),/conflict_unresolved/);
+  card.moments[1].pictureNeed='required';
+  card.moments[1].readWindow={start:1,end:2};
+  save();
+  assert.throws(()=>record(both),/timed required picture/);
+  card.moments[1].pictureNeed='optional';
+  card.moments[1].requiresRead=true;
+  save();
+  assert.throws(()=>record(both),/requiresRead:true/);
+  card.moments[1].pictureNeed='none';
+  card.moments[1].cameraSize='fs';
+  card.moments[2].referenceUse='pose';
+  card.moments[2].cameraSize='fs';
+  assert.equal(packet().unresolvedConflicts,undefined);
+  card.moments[1].cameraSize='mcu';
+  assert.throws(()=>record(),/requiresRead:true/);
+  delete card.moments[1].cameraSize;
+  delete card.moments[2].cameraSize;
+  card.moments[1].pictureNeed='optional';
+  card.moments[2].referenceUse='composition';
+  card.visual.guideFrames.splice(1,0,...[1,2].map(i=>({momentIds:['m'+i],picture:card.moments[i].visible,
+    triggers:['continuity'],framing:{subjectId:'runner',size:'fs'}})));
+  save();
+  assert.equal(packet().unresolvedConflicts,undefined);
+  record();
+  assert.equal(packet().status,'ready');
+});
+
+test('the pre-prompt reader sees listener changes, explicit looks and the optical cue', t=>{
+  const episode=mkdtempSync(join(tmpdir(),'sf-looks-'));
+  t.after(()=>rmSync(episode,{recursive:true,force:true}));
+  mkdirSync(join(episode,'storyboard'));
+  const eye=(subject,target,horizontal)=>({mode:'look',subject,target,horizontal,vertical:'level',targetDistance:'near'});
+  const pair=(id,subject,target)=>({id,scene:1,type:'points',duration:4,
+    visual:{character:['guest','host','clerk'],camera:{lensMm:50,fStop:2.8,focusDistanceM:2}},
+    shot:{size:'ms',angle:'eye',feel:'Distrust.',info:'Who answers?',eyeline:eye(subject,target,'right'),
+      cameraWork:{technique:'camera.static',reason:'Hold the argument.'}},
+    performance:[{key:id,kind:'dialogue',character:subject,to:target}]});
+  const a=pair('s0001','guest','host'), b=pair('s0002','host','guest'), c=pair('s0003','guest','host');
+  c.performance[0].to='clerk';
+  const board={STORY:{shotVideoVersion:2},STRUCTURE:{scenes:[{no:1,render:{mode:'generated_video'}}]},SCENES:[a,b,c]};
+  const prepare=()=>cameraReviewPacket(episode,board,1);
+  const result=prepare();
+  assert.equal(result.shots[2].dialogueTurns[0].previous.to,'host');
+  assert.match(result.shots[0].optics,/50 mm lens.*f\/2.8.*2 m/);
+  for (const code of ['eyeline_parallel','listener_ambiguous']) assert.ok(result.unresolvedConflicts.some(f=>f.code===code));
+  c.performance[0].group=1;
+  c.narration=[{speaker:'guest',tts:'One reply.',delivery:'off_screen'}];
+  assert.ok(prepare().unresolvedConflicts?.some(f=>f.code==='listener_ambiguous'));
+  c.shot.eyeline={mode:'none',reason:'Only the ticket is visible.'};
+  assert.ok(prepare().unresolvedConflicts?.some(f=>f.code==='listener_ambiguous'));
+  c.shot.eyeline=eye('clerk','guest','right');
+  assert.ok(!prepare().unresolvedConflicts?.some(f=>f.code==='listener_ambiguous'));
+  delete c.narration;
+  delete c.performance[0].group;
+  b.shot.eyeline.horizontal='left';
+  c.shot.eyeline=eye('guest','clerk','left');
+  assert.ok(!prepare().unresolvedConflicts?.some(f=>['listener_ambiguous','eyeline_parallel'].includes(f.code)));
+  c.shot.techniques=[{id:'camera.rack-focus',from:'Guest',to:'Clerk',on:'The reply'}];
+  c.shot.depth={mode:'shallow',focus:'Guest'};
+  assert.match(prepare().cameraCoverage.routeProblems.join(),/camera_rack_settle/);
+  delete c.performance;
+  c.moments=[{id:'cue',visible:'The reply starts.'},{id:'settle',visible:'Nothing changes.',readWindow:{start:2,end:3}}];
+  assert.match(prepare().cameraCoverage.routeProblems.join(),/camera_rack_anchor/);
+  c.moments[1].visible='Clerk comes into focus.';
+  c.visual.guideFrames=[{triggers:['result'],momentIds:['settle']}];
+  assert.doesNotMatch(prepare().cameraCoverage.routeProblems.join(),/camera_rack_/);
 });

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { config } from '../dist/config.js';
-import { astraGenaiBaseUrl } from '../dist/astra-genai-client.js';
+import { astraGenaiBaseUrl, genaiProductionWait } from '../dist/astra-genai-client.js';
 import { genaiTextToVideoSchema, genaiImageToVideoSchema, buildGenaiVideoBody, generateGenaiVideo, getGenaiVideoStatus, h3UploadPath } from '../dist/astra-genai-video.js';
 import { parseVideoArgs, speechVideoCapabilities } from '../dist/video-registry.js';
 const base = { prompt: 'Clouds cross the sky.', model: 'ltx-2.5-22b-distilled', duration: 5, resolution: '1280x704', reserveUsd: 0 };
@@ -211,6 +211,36 @@ test('a rejected submission frees its output name; one status 5xx is polled thro
   await assert.rejects(generateGenaiVideo('text-to-video', args, undefined, {statusRetries:3}), error => error.terminal && error.httpStatus === 200);
   assert.equal(recoveryGets, 4);
 });
+test('cancelling a refused generation stops the retry but an in-flight acceptance still gets a receipt', async t => {
+  const dir = setup(t), args = { ...base, outputPath: dir, filename: 'held.mp4' };
+  const receipt = path.join(dir, 'held.mp4.astra-genai.json');
+  const sleep = genaiProductionWait.sleep;
+  t.after(() => { genaiProductionWait.sleep = sleep; });
+  const cancelled = new AbortController();
+  let posts = 0, waitSignal;
+  genaiProductionWait.sleep = async (_, signal) => { waitSignal = signal; cancelled.abort(); };
+  globalThis.fetch = async (_url, options) => {
+    if (options.method === 'GET') return Response.json({data:[]});
+    if (++posts > 1) return Response.json({id:'unexpected'});
+    return Response.json({error:{code:'service_unavailable', message:'production_priority: busy'}},
+      {status:503, headers:{'Retry-After':'120'}});
+  };
+  await assert.rejects(generateGenaiVideo('text-to-video', args, cancelled.signal), {name:'AbortError'});
+  assert.equal(posts, 1);
+  assert.equal(waitSignal, cancelled.signal);
+  assert.equal(fs.existsSync(receipt), false);
+
+  const accepted = new AbortController();
+  globalThis.fetch = async (_url, options) => {
+    if (options.method === 'GET') return Response.json({data:[]});
+    accepted.abort();
+    options.signal.throwIfAborted();
+    return Response.json({id:'accepted'});
+  };
+  await assert.rejects(generateGenaiVideo('text-to-video', args, accepted.signal), {name:'AbortError'});
+  assert.equal(JSON.parse(fs.readFileSync(receipt)).jobId, 'accepted');
+});
+
 test('two live preparations follow the same accepted job after racing to claim its filename', async t => {
   const dir = setup(t), args = { ...base, outputPath: dir, filename: 'shared.mp4' };
   let posts = 0;
@@ -601,6 +631,22 @@ test('a scene receipt without a job is linked by one replay of its saved request
   const receipt = { version: 1, baseUrl: astraGenaiBaseUrl(), operation: 'scene', fingerprint: 'f', videoPath: path.join(dir, 'scene.mp4'),
     requestId: 'scene-f', requestPath, submittedAt: new Date().toISOString(), status: 'submitting' };
   fs.writeFileSync(receiptPath, JSON.stringify(receipt));
+  // Cancelling recovery cannot establish whether the original submission was accepted.
+  const cancelled = new AbortController();
+  const sleep = genaiProductionWait.sleep;
+  t.after(() => { genaiProductionWait.sleep = sleep; });
+  genaiProductionWait.sleep = async (_, signal) => { cancelled.abort(); signal.throwIfAborted(); };
+  let attempts = 0;
+  globalThis.fetch = async () => {
+    attempts++;
+    return Response.json({error:{code:'service_unavailable',message:'production_priority: busy'}},
+      {status:503,headers:{'Retry-After':'120'}});
+  };
+  await assert.rejects(getGenaiVideoStatus({receiptPath, download:false, signal:cancelled.signal}), {name:'AbortError'});
+  assert.equal(attempts, 1);
+  assert.deepEqual(JSON.parse(fs.readFileSync(receiptPath)), receipt);
+  assert.deepEqual(JSON.parse(fs.readFileSync(requestPath)), saved);
+
   const posts = [];
   globalThis.fetch = async (url, options) => {
     if (options.method === 'POST') {
@@ -640,6 +686,28 @@ test('a new plan of the same scene sends its own request ID, so a retry after a 
   assert.equal(ids.length, 2);
   assert.notEqual(ids[0], ids[1]);
   assert.ok(ids.every(id => /^scene-[a-f0-9]{64}$/.test(id)));
+
+  // A status read must not start another submission while the first is waiting to retry.
+  const cancelled = new AbortController(), sleep = genaiProductionWait.sleep;
+  t.after(() => { genaiProductionWait.sleep = sleep; });
+  const receiptPath = path.join(dir, 'held.mp4.astra-genai.json');
+  const fetch = globalThis.fetch;
+  let submissions = 0, savedRequest;
+  globalThis.fetch = async (url, options) => {
+    if (route(url) === '/v1/generations' && ++submissions === 1)
+      return Response.json({error:{code:'service_unavailable',message:'production_priority: busy'}},
+        {status:503,headers:{'Retry-After':'120'}});
+    return fetch(url, options);
+  };
+  genaiProductionWait.sleep = async () => {
+    savedRequest = JSON.parse(fs.readFileSync(receiptPath)).requestPath;
+    await assert.rejects(getGenaiVideoStatus({receiptPath, download:false}), {code:'ELOCKED'});
+    cancelled.abort();
+  };
+  await assert.rejects(generateGenaiVideo('scene', scene('held.mp4'), cancelled.signal), {name:'AbortError'});
+  assert.equal(submissions, 1);
+  assert.equal(fs.existsSync(receiptPath), false);
+  assert.equal(fs.existsSync(savedRequest), false);
 });
 
 test('a scene download must have the native 8k+1 frames and is cut back to the storyboard frames', async t => {

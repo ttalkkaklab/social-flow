@@ -1,3 +1,4 @@
+import { cropScale, isComposition } from './shot-size.js';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { isDeepStrictEqual } from 'node:util';
@@ -45,6 +46,19 @@ function direction(card) {
         card?.narration?.map(l => l.acting).filter(Boolean) ?? [], v?.camera, v?.guideFrames?.filter(g => g.cameraAnchor || g.framing || g.momentIds) ?? [], v?.action, v?.expression, v?.lighting,
         v?.characterInputs, v?.composition, v?.blocking, v?.frames, card?.sound, card?.openingSound, card?.transitionCue]);
 }
+// A renewed framing rationale can preserve the setup. A sound edit alone cannot.
+function visualDirection(card) {
+    const p = card?.shot, v = card?.visual;
+    return [p?.size, p?.angle, p?.arrangement, p?.cutRole, p?.depth, p?.techniques, p?.cameraWork, p?.coverage,
+        p?.landing, p?.eyeline, p?.composition, p?.space, p?.videoDesign, card?.moments, v?.camera,
+        v?.guideFrames?.map(g => [g.momentIds, g.cameraAnchor, g.framing, g.picture, g.imageDirection]),
+        v?.action, v?.expression, v?.lighting, v?.blocking, v?.composition];
+}
+function renewedFraming(card, old) {
+    const p = card.shot;
+    return !!(p?.why && clean(p.why) !== clean(old?.shot?.why) && p.size && p.angle && p.depth && p.cameraWork &&
+        usable(clean(p.why)) && !/^(ok|okay|same|keep|유지|그대로)$/i.test(clean(p.why)));
+}
 function sceneDirection(s) {
     const v = s?.videoDirection;
     const defaults = Object.entries(s?.directionDefaults ?? {}).filter(([, value]) => Array.isArray(value) ? value.length : !!value);
@@ -70,7 +84,9 @@ export function saveIntents(before, after) {
             const prior = key && old && key === intentKey(old, before.STRUCTURE?.scenes.find(s => s.no === old.scene)) && old.shot?.intentKey === key;
             const shotChange = direction(card) !== direction(old);
             const directed = shotChange || sceneChange;
-            const revised = shotChange || sceneChange && (!isDeepStrictEqual(scene.directionDefaults, oldScene?.directionDefaults) ||
+            const visualChange = shotChange && (after.STORY?.shotVideoVersion !== 2 ||
+                renewedFraming(card, old) || !isDeepStrictEqual(visualDirection(card), visualDirection(old)));
+            const revised = visualChange || sceneChange && (!isDeepStrictEqual(scene.directionDefaults, oldScene?.directionDefaults) ||
                 scene.videoDirection?.action !== oldScene?.videoDirection?.action);
             const prompt = card.videoDirection?.prompt !== old?.videoDirection?.prompt || card.referenceImage !== old?.referenceImage ||
                 !isDeepStrictEqual(card.visual?.video, old?.visual?.video) || !isDeepStrictEqual(card.visual?.imagePromptDrafts, old?.visual?.imagePromptDrafts);
@@ -98,8 +114,37 @@ const SCALE_ORDER = {
     els: 0, ls: 1, ws: 1, fs: 2, mfs: 3, ms: 4, mcu: 5, cu: 6, choker: 7, ecu: 8,
 };
 const EXPRESSIVE_ANGLES = new Set(['high', 'low', 'dutch', 'overhead', 'ground']);
+const INTENTIONAL_HOLD_MOTIF_RE = /\b(callback|recurring|parallel|match[- ]?frame|deadpan|time[- ]?lapse|returning\s+composition|fixed\s+tableau|bookend|mirror(?:ed)?\s+frame|formal\s+repetition|same\s+frame\s+across)\b|반복\s*구도|동일\s*(?:프레임|구도)|수미상관|대칭\s*구도|고정\s*대비|같은\s*자리에서\s*대비/iu;
 const isStaticCamera = (technique) => !technique ||
     technique === 'camera.static' || /^(?:static|fixed|locked(?:[- ]off)?|hold)$/i.test(technique.trim());
+export function scaleRank(size) {
+    return size && Object.hasOwn(SCALE_ORDER, size) ? SCALE_ORDER[size] : undefined;
+}
+export function scaleBand(size) {
+    const rank = scaleRank(size);
+    if (rank === undefined)
+        return undefined;
+    if (rank <= 1)
+        return 'wide';
+    if (rank <= 4)
+        return 'medium';
+    return 'close';
+}
+export function isStaticCameraTechnique(technique) {
+    return isStaticCamera(technique);
+}
+export function holdReasonOf(scene, card) {
+    const shotReason = trimText(card.shot?.cameraWork?.reason);
+    if (shotReason)
+        return shotReason;
+    const beat = card.pictureBeat;
+    const hold = beat ? scene?.directionDefaults?.cameraHolds?.find(h => h.pictureBeat === beat) : undefined;
+    return trimText(hold?.reason);
+}
+export function hasIntentionalHoldMotif(card, scene) {
+    const candidates = [holdReasonOf(scene, card), trimText(card.shot?.why)].filter((v) => Boolean(v));
+    return candidates.some(text => INTENTIONAL_HOLD_MOTIF_RE.test(text));
+}
 export function effectiveShotDirection(scene, card) {
     const dir = loadIntentContract('../../skills/storyboard/references/scene-direction.js');
     const plan = card.shot;
@@ -120,9 +165,9 @@ export function effectiveShotDirection(scene, card) {
     const rackFocus = rack ? [trimText(rack.from), trimText(rack.to)].filter(Boolean).join(' -> ') || 'rack-focus' : undefined;
     const view = card.visual?.camera?.view;
     const landing = plan?.landing ? [trimText(plan.landing.subject), trimText(plan.landing.crop)].filter(Boolean).join(' / ') || undefined : undefined;
-    const endGuide = (card.visual?.guideFrames ?? []).find(g => g.cameraAnchor === 'end' && g.referenceUse !== 'pose');
+    const endGuide = (card.visual?.guideFrames ?? []).find(g => g.cameraAnchor === 'end' && isComposition(card, g));
     const closingSize = trimText(endGuide?.framing?.size)
-        ?? (plan?.landing?.crop ? trimText(plan.landing.crop.toLowerCase().match(/\b(els|ls|ws|fs|mfs|ms|mcu|cu|choker|ecu)\b/)?.[1]) : undefined);
+        ?? cropScale(plan?.landing?.crop);
     const closingSubject = trimText(plan?.landing?.subject)
         ?? trimText(endGuide?.imageDirection?.evidence)
         ?? trimText(endGuide?.picture);
@@ -158,12 +203,25 @@ export function sameIntentMeaning(a, b) {
         return false;
     return clean(a.feel) === clean(b.feel) && clean(a.info) === clean(b.info);
 }
+export function isReciprocalOts(a, b) {
+    if (clean(a.viewMode) !== 'ots' || clean(b.viewMode) !== 'ots')
+        return false;
+    if (!a.viewSubjectId || !b.viewSubjectId || a.viewSubjectId === b.viewSubjectId)
+        return false;
+    if (a.viewViewerId && b.viewViewerId) {
+        return a.viewSubjectId === b.viewViewerId && b.viewSubjectId === a.viewViewerId;
+    }
+    return true;
+}
 export function sameCameraSetup(a, b) {
     if (!a.size || !b.size || a.size !== b.size)
         return false;
     if (a.angle !== b.angle)
         return false;
     if (clean(a.cameraTechnique) !== clean(b.cameraTechnique))
+        return false;
+    if (clean(a.depthMode) !== clean(b.depthMode) || clean(a.focusTarget) !== clean(b.focusTarget) ||
+        clean(a.rackFocus) !== clean(b.rackFocus))
         return false;
     // Symmetrical reverse OTS (different subjectId/viewerId) or distinct viewpoints are NOT copied setups.
     if (clean(a.viewMode) !== clean(b.viewMode))
@@ -173,6 +231,31 @@ export function sameCameraSetup(a, b) {
     if ((a.viewViewerId || b.viewViewerId) && a.viewViewerId !== b.viewViewerId)
         return false;
     if (a.azimuth !== undefined && b.azimuth !== undefined && a.azimuth !== b.azimuth)
+        return false;
+    return true;
+}
+export function similarCameraSetup(a, b) {
+    const rankA = scaleRank(a.size);
+    const rankB = scaleRank(b.size);
+    if (rankA === undefined || rankB === undefined)
+        return false;
+    const bandA = scaleBand(a.size);
+    const bandB = scaleBand(b.size);
+    if (Math.abs(rankA - rankB) > 1 && bandA !== bandB)
+        return false;
+    if (a.angle !== b.angle)
+        return false;
+    if (clean(a.cameraTechnique) !== clean(b.cameraTechnique))
+        return false;
+    if (a.closingSize && scaleBand(a.closingSize) && scaleBand(a.closingSize) !== bandA)
+        return false;
+    if (b.closingSize && scaleBand(b.closingSize) && scaleBand(b.closingSize) !== bandB)
+        return false;
+    if (a.rackFocus || b.rackFocus)
+        return false;
+    if (isReciprocalOts(a, b))
+        return false;
+    if (a.azimuth !== undefined && b.azimuth !== undefined && Math.abs(a.azimuth - b.azimuth) >= 30)
         return false;
     return true;
 }
@@ -253,12 +336,25 @@ export function directionRegressionWarnings(before, after) {
     const priorCards = new Map((before.SCENES ?? []).map(c => [c.id, c]));
     const changedShotIds = new Set();
     const currentSnaps = new Map();
-    for (const scene of after.STRUCTURE?.scenes ?? []) {
+    const orderedGenerated = [];
+    const seenScenes = new Set();
+    const sceneOrder = [
+        ...(after.STRUCTURE?.sequences ?? []).flatMap(seq => seq.scenes ?? []),
+        ...(after.STRUCTURE?.scenes ?? []).map(s => s.no),
+    ];
+    for (const sceneNo of sceneOrder) {
+        if (seenScenes.has(sceneNo))
+            continue;
+        seenScenes.add(sceneNo);
+        const scene = after.STRUCTURE?.scenes?.find(s => s.no === sceneNo);
+        if (!scene)
+            continue;
         const oldScene = oldScenes.get(scene.no);
         const cards = (after.SCENES ?? []).filter(c => c.scene === scene.no && generated(scene, c));
         for (const card of cards) {
             if (!card.id)
                 continue;
+            orderedGenerated.push(card);
             const now = effectiveShotDirection(scene, card);
             currentSnaps.set(card.id, now);
             const old = priorCards.get(card.id);
@@ -277,32 +373,36 @@ export function directionRegressionWarnings(before, after) {
                 });
             }
         }
-        // Detect newly converged setups between adjacent shots with distinct viewer intent (whichever neighbor changed).
-        for (let i = 1; i < cards.length; i++) {
-            const left = cards[i - 1], right = cards[i];
-            if (!left.id || !right.id)
-                continue;
-            if (!changedShotIds.has(left.id) && !changedShotIds.has(right.id))
-                continue;
-            const leftSnap = currentSnaps.get(left.id);
-            const rightSnap = currentSnaps.get(right.id);
-            if (!validIntentMeaning(leftSnap) || !validIntentMeaning(rightSnap))
-                continue;
-            if (sameIntentMeaning(leftSnap, rightSnap))
-                continue;
-            if (!sameCameraSetup(leftSnap, rightSnap))
-                continue;
-            const oldLeft = priorCards.get(left.id), oldRight = priorCards.get(right.id);
-            const wasSameBefore = Boolean(oldLeft && oldRight &&
-                sameCameraSetup(effectiveShotDirection(oldScenes.get(oldLeft.scene ?? -1), oldLeft), effectiveShotDirection(oldScenes.get(oldRight.scene ?? -1), oldRight)));
-            if (!wasSameBefore) {
-                warnings.push({
-                    level: 'warn',
-                    code: 'camera_setup_copied',
-                    where: right.id,
-                    what: `camera_setup_copied: ${left.id} and ${right.id} have distinct feel/info but now share the exact same camera setup (${rightSnap.size}, ${rightSnap.angle}, ${rightSnap.cameraTechnique ?? 'static'}). Confirm continuity edits did not erase emotional staging.`,
-                });
-            }
+    }
+    // Detect newly converged setups between adjacent shots (including across scene boundaries) with distinct viewer intent.
+    for (let i = 1; i < orderedGenerated.length; i++) {
+        const left = orderedGenerated[i - 1], right = orderedGenerated[i];
+        if (!left.id || !right.id)
+            continue;
+        if (!changedShotIds.has(left.id) && !changedShotIds.has(right.id))
+            continue;
+        const leftSnap = currentSnaps.get(left.id);
+        const rightSnap = currentSnaps.get(right.id);
+        if (!validIntentMeaning(leftSnap) || !validIntentMeaning(rightSnap))
+            continue;
+        if (sameIntentMeaning(leftSnap, rightSnap))
+            continue;
+        if (!sameCameraSetup(leftSnap, rightSnap))
+            continue;
+        const rightScene = after.STRUCTURE?.scenes?.find(s => s.no === right.scene);
+        if (hasIntentionalHoldMotif(right, rightScene))
+            continue;
+        const oldLeft = priorCards.get(left.id), oldRight = priorCards.get(right.id);
+        const wasSameBefore = Boolean(oldLeft && oldRight &&
+            sameCameraSetup(effectiveShotDirection(oldScenes.get(oldLeft.scene ?? -1), oldLeft), effectiveShotDirection(oldScenes.get(oldRight.scene ?? -1), oldRight)));
+        if (!wasSameBefore) {
+            const crossScene = left.scene !== right.scene ? ` across scenes ${left.scene} -> ${right.scene}` : '';
+            warnings.push({
+                level: 'warn',
+                code: 'camera_setup_copied',
+                where: right.id,
+                what: `camera_setup_copied: ${left.id} and ${right.id}${crossScene} have distinct feel/info but now share the exact same camera setup (${rightSnap.size}, ${rightSnap.angle}, ${rightSnap.cameraTechnique ?? 'static'}). Confirm continuity edits did not erase emotional staging.`,
+            });
         }
     }
     return warnings;

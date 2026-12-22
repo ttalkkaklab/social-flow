@@ -356,7 +356,7 @@ export function prepareVideoImages(tool: string, input: Record<string, unknown>,
     } else {
       const label = (i: number) => referenceLabel(tool, 'image', i, args.model);
       const guidance = [...sent.map((ref, i) => `${label(i + 1)} (${ref.scope === 'shot_guide' ? ref.role : ref.id + ', ' + ref.role}): ${referenceDescription(ref)}`),
-        ...(start ? [`${label(sent.length + 1)} (start, opening picture): the characters, place and props as the shot begins; open on this composition.`] : [])].join('\n');
+        ...(start ? [`${tool === 'kling_reference' ? 'Pinned first frame' : label(sent.length + 1)} (start, opening picture): the characters, place and props as the shot begins; open on this composition.`] : [])].join('\n');
       args.prompt = String(args.prompt ?? '') + '\nImage reference roles:\n' + guidance;
     }
   } else if (keyframes && !genaiPins) {

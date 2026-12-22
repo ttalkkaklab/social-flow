@@ -194,6 +194,83 @@ function phases(scene, card) {
       required:wanted(m), image:pathFor(card,m) ?? null}] : [];
   });
 }
+
+/**
+ * Resolve an explicit opt-in ordered list of production stills (`videoDirection.actionGuides`)
+ * against `card.visual.guideFrames` without inventing timing or silently dropping entries.
+ */
+function resolveActionGuides(card, requested = card?.videoDirection?.actionGuides) {
+  if (requested == null) return null;
+  const where = card?.id ?? 'new shot';
+  const fail = (code, detail) => { throw new Error(code + ': ' + where + ' ' + detail); };
+  if (!Array.isArray(requested) || !requested.length)
+    fail('action_guide_missing', 'actionGuides must list at least the opening still in order.');
+  if (requested.length > 9)
+    fail('shot_capacity_exceeded', 'actionGuides lists ' + requested.length + ' stills; gateway H3 accepts at most 9 pictures in total.');
+  const rows = (card?.visual?.guideFrames ?? []).filter(row => !(row?.derived && row.cameraAnchor === 'end'));
+  if (!Array.isArray(card?.moments) || !card.moments.length || !rows.length)
+    fail('action_guide_missing', 'bind ordered moments and guideFrames before selecting actionGuides.');
+  const effectivePath = (row, index) => index === 0 ? (card.referenceImage ?? row?.path) : row?.path;
+  const entries = [];
+  const seenIndices = new Set();
+  const seenPaths = new Map();
+  let lastIndex = -1;
+  for (const raw of requested) {
+    const token = typeof raw === 'string' ? raw.trim() : '';
+    if (!token) fail('action_guide_missing', 'each actionGuides entry must be a non-empty guide ID, moment ID or path.');
+    const matches = [];
+    rows.forEach((row, index) => {
+      if (!row) return;
+      if (row.id === token || row.momentIds?.includes(token) || (index === 0 && token === 'opening') ||
+          effectivePath(row, index) === token || 'guide-' + (index + 1) === token) matches.push(index);
+    });
+    if (!matches.length)
+      fail('action_guide_missing', 'actionGuides selects "' + token + '", which matches no guide frame on this shot.');
+    if (matches.length > 1)
+      fail('action_picture_duplicate', 'actionGuides selector "' + token + '" matches multiple guide frames; give each guide a distinct ID and picture.');
+    const index = matches[0];
+    if (seenIndices.has(index))
+      fail('action_picture_duplicate', 'actionGuides selects "' + token + '" more than once.');
+    if (!entries.length && index !== 0)
+      fail('moment_order', 'actionGuides must start with the opening guide picture.');
+    if (index <= lastIndex)
+      fail('moment_order', 'actionGuides must list guide frames in performance order ("' + token + '").');
+    const row = rows[index];
+    if (!row.momentIds?.length && !row.cameraAnchor)
+      fail('moment_invalid', 'selected guide "' + token + '" must bind to a moment or camera anchor.');
+    const path = effectivePath(row, index);
+    if (text(path)) {
+      if (seenPaths.has(path))
+        fail('action_picture_duplicate', 'actionGuides reuses "' + path + '" across "' + seenPaths.get(path) + '" and "' + token + '".');
+      seenPaths.set(path, token);
+    }
+    seenIndices.add(index);
+    lastIndex = index;
+    entries.push({token, index, row, ...(text(path) ? {path} : {})});
+  }
+  const work = card.shot?.cameraWork;
+  if (work?.technique && work.technique !== 'camera.static' && work.amplitude !== 'micro') {
+    rows.forEach((row, index) => {
+      if (row?.cameraAnchor && !seenIndices.has(index))
+        fail('scene_camera_anchor_unbound', row.cameraAnchor + ' camera guide "' + (row.id ?? 'guide-' + (index + 1)) + '" must be included in actionGuides for this camera move.');
+    });
+  }
+  const indices = entries.map(entry => entry.index);
+  const momentIds = new Set(entries.flatMap(entry => entry.row.momentIds ?? []));
+  return {indices, indexSet:seenIndices, momentIds, entries};
+}
+
+// Authoring requires local poses as well as the production pictures selected for submission.
+function requiredGuideIndices(card) {
+  let selected;
+  if (card.videoDirection?.actionGuides) {
+    try { selected = new Set(resolveActionGuides(card).entries.map(entry => entry.row)); }
+    catch { /* cardIssues reports the invalid selection. Keep the default counts visible. */ }
+  }
+  return (card.visual?.guideFrames ?? []).flatMap((row, index) =>
+    !row.triggers.includes('opening') && (row.required || row.cameraAnchor || selected?.has(row)) ? [index] : []);
+}
+
 function cameraEndpoint(card, end) {
   const location = card?.shot?.location;
   const key = location?.staging?.camera?.at(end ? -1 : 0);
@@ -209,9 +286,15 @@ function cameraEndpoint(card, end) {
 function sameCamera(left, right, scene) {
   const a = cameraEndpoint(left,true), b = cameraEndpoint(right,false);
   const aa = left?.shot?.location, bb = right?.shot?.location;
-  if (aa && bb && (aa.id !== bb.id || (aa.endStateId ?? aa.stateId) !== bb.stateId)) return false;
+  if (aa && bb && aa.id !== bb.id) return false;
+  if ((!aa || !bb) && left?.place && right?.place && left.place !== right.place) return false;
+  // A pose or prop change may have a new state ID in the very same view.
+  // Explicit endpoints establish camera continuity independently of those IDs.
+  // Without coordinates, never infer continuity from the setup name across states.
   // Before staging there may be no coordinates. Reuse the director's named camera setup.
   if (!a || !b) {
+    if (aa && bb && (aa.endStateId ?? aa.stateId) !== bb.stateId) return false;
+    if (!a && !b && aa?.id && aa.id === bb?.id && aa.cameraId && bb.cameraId) return aa.cameraId === bb.cameraId;
     const setup = beatFor(scene, keys(left).at(-1))?.setupId;
     return !!setup && setup === beatFor(scene, keys(right)[0])?.setupId;
   }
@@ -409,6 +492,16 @@ function cardIssues(scene, card, language, first) {
       linked.add(id);
     }
   }
+  if (card.videoDirection?.actionGuides !== undefined) {
+    try { resolveActionGuides(card); }
+    catch (error) {
+      const colon = error.message.indexOf(':');
+      const code = colon > 0 ? error.message.slice(0, colon) : 'moment_invalid';
+      const prefix = code + ': ' + (card.id ?? 'new shot') + ' ';
+      const detail = error.message.startsWith(prefix) ? error.message.slice(prefix.length) : error.message.slice(colon + 1).trim();
+      issue(code, detail);
+    }
+  }
   if (!issues.some(row => row.level === 'bad')) {
     try { samplePositions(card,time.frames); }
     catch (error) {
@@ -432,12 +525,89 @@ function joinLimit(pair,timings=[]) {
   return Math.min(LIMIT,...rows.map(t=>t.maxSeconds).filter(n=>Number.isFinite(n) && n>0));
 }
 
+// Rehearse the performance before accepting the durations of the separate calls.
+// Require consolidation for a shared camera. Different pictures with a shared
+// presenter only warrant a review. Never shorten a take or change the generation clock.
+function reviewCameraRuns(scene, cards, language, timings) {
+  const findings = [];
+  let run = [], seconds = 0, continuous = true;
+  function flush() {
+    if (run.length > 1) {
+      const limit = joinLimit(run,timings);
+      const ids = run.map(s => s.id);
+      const code = continuous ? 'shot_merge_candidate' : 'shot_run_review';
+      const instruction = continuous
+        ? 'Use one shot, one opening and ordered reference images in one prompt. If a longer hold is essential, document it in keepCutReason.'
+        : 'Rehearse one continuous presentation with ordered picture guides. Check framing, holds and the final reaction.';
+      const mergePlan = continuous ? {
+        sourceShotIds:ids, estimatedSeconds:Number(seconds.toFixed(3)), maxSeconds:limit,
+        pictures:run.flatMap(s => (s.moments ?? []).filter(m => wanted(m)).map(m => ({
+          shotId:s.id, momentId:m.id, beatKey:m.beatKey,
+          role:s === run[0] && m.pictureNeed === 'opening' ? 'opening' : 'guide'
+        })))
+      } : undefined;
+      findings.push({level:continuous ? 'bad' : 'warn',code,where:ids[0],ids,...(mergePlan && {mergePlan}),
+        what:code + ': ' + ids.join(' → ') + ' needs about ' + Number(seconds.toFixed(3)) +
+          's of performance within ' + limit + 's. ' + instruction});
+    }
+    run = [];
+    seconds = 0;
+    continuous = true;
+  }
+  function presenter(card) {
+    const speaker = card.narration?.[0]?.speaker;
+    return speaker && card.narration.every(l => l.speaker === speaker &&
+      ['on_screen','off_screen','voiceover'].includes(l.delivery)) ? speaker : undefined;
+  }
+  const rows = cards.map(card => {
+    if (!card?.id || !video().isGeneratedShot(scene,card) || supplied(card) || card.timeline ||
+        card.edit?.in != null || card.edit?.out != null || card.visual?.video?.path ||
+        !Array.isArray(card.moments) || !card.moments.length ||
+        card.moments?.some(m => m.requiresRead || m.readWindow) ||
+        card.narration?.some(l => !text(l?.tts) || l.voiceoverKind === 'inner_thought')) return;
+    // Silent action has no speech clock. Preserve the staged length in full.
+    const time = reviewTiming(card.narration?.length ? {...card,duration:undefined} : card,scene,language);
+    if (time.seconds) return {card,seconds:time.seconds};
+  });
+  function compatible(left,right) {
+    const boundary = right?.card.boundaryBefore;
+    return left && right && ['setup_cut','duration_cut'].includes(boundary?.kind) &&
+      !text(boundary.keepCutReason) && left.card.scene === right.card.scene &&
+      !(left.card.sequence && right.card.sequence && left.card.sequence !== right.card.sequence) &&
+      left.seconds + right.seconds <= joinLimit([left.card,right.card],timings) + 1e-9;
+  }
+  // Reserve same-camera joins before considering a presenter over cutaways.
+  // Otherwise a preceding cutaway can swallow the first half of a required join.
+  const fixed = rows.map((row,i) => compatible(rows[i-1],row) && sameCamera(rows[i-1].card,row.card,scene));
+  for (const [i,row] of rows.entries()) {
+    if (!row) { flush(); continue; }
+    const {card} = row;
+    const prev = run.at(-1);
+    if (prev) {
+      const voice = presenter(card);
+      const shared = !fixed[i-1] && !fixed[i+1] && voice && presenter(prev) === voice &&
+        [prev,card].some(s => s.narration.some(l => l.delivery !== 'on_screen'));
+      if (!compatible(rows[i-1],row) || (!fixed[i] && !shared) ||
+          seconds + row.seconds > joinLimit([...run,card],timings) + 1e-9) flush();
+      else continuous = fixed[i];
+    }
+    run.push(card);
+    seconds += row.seconds;
+  }
+  flush();
+  return findings;
+}
+
 /** Read the stored scene, before the adapter detaches the other shots. */
 function sceneIssues(scene, cards, language, complete = false, timings) {
   const found = [], seen = new Set(), sources = new Set();
   const plan = scene?.pictureBeats ?? [], order = new Map(plan.map((b,i) => [b.key,i]));
   let last = -1, previous;
   if (scene?.render?.mode && scene.render.mode !== 'generated_video') return found;
+  const runs = reviewCameraRuns(scene,cards,language,timings);
+  // Do not turn a presenter review into a blocking merge merely because
+  // two different cameras share a room and both calls happen to be short.
+  const covered = new Set(runs.flatMap(r => r.ids.slice(1)));
   for (const card of cards.filter(main)) {
     if (!video().isGeneratedShot(scene,card)) {
       for (const key of keys(card)) seen.add(key);
@@ -451,8 +621,9 @@ function sceneIssues(scene, cards, language, complete = false, timings) {
     const from = previous?.shot?.location, to = card.shot?.location;
     const samePlace = from?.id && to?.id ? from.id === to.id &&
       (from.endStateId ?? from.stateId) === to.stateId : text(scene.place) || text(scene.locationId);
-    if (previous && !supplied(previous) && !supplied(card) && !scene?.videoDirection?.stagedAction && (cut === 'duration_cut' || cut === 'setup_cut' &&
-        !text(card.boundaryBefore.keepCutReason) && (sameCamera(previous,card,scene) || samePlace))) {
+    if (previous && !covered.has(card.id) && !supplied(previous) && !supplied(card) &&
+        !text(card.boundaryBefore?.keepCutReason) && (cut === 'duration_cut' || cut === 'setup_cut' &&
+          (sameCamera(previous,card,scene) || (samePlace && !scene?.videoDirection?.stagedAction)))) {
       const left = reviewTiming(previous,scene,language), right = reviewTiming(card,scene,language);
       // Planning either side depends on the length of this whole run. The
       // unresolved card already has its own warning from cardIssues.
@@ -488,11 +659,12 @@ function sceneIssues(scene, cards, language, complete = false, timings) {
   if (complete) for (const beat of plan) if (!seen.has(beat.key))
     found.push({level:'bad',code:'moment_missing',where:'scene ' + scene.no,
       what:'moment_missing: assign ' + beat.key + ' to a shot in scene ' + scene.no});
+  found.push(...runs);
   return found;
 }
 
 const api = {LIMIT, cuts, needs, supplied, joinLimit, composed, keys, beatFor, frameFor, pathFor, sourceIds, wanted, entersLater, guideShowsActor, measuredPortrait, performanceMoments,
-  timing, reviewTiming, timingEvidence, samplePositions, guides, phases, sameCamera, directionProse, pictureClock, timedPictureDirection, attentionIssues, cardIssues, sceneIssues};
+  timing, reviewTiming, timingEvidence, samplePositions, guides, phases, resolveActionGuides, requiredGuideIndices, sameCamera, directionProse, pictureClock, timedPictureDirection, attentionIssues, cardIssues, sceneIssues};
 if (commonJS) module.exports = api;
 else root.SHOT_MOMENTS = api;
 })(typeof window === 'object' ? window : globalThis);

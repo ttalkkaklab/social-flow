@@ -151,7 +151,7 @@ If approval is missing, wait. A timeout, silence or a cheaper estimate is not a 
 
 ### Renderer and video model come from the saved settings
 
-Render preview movies only when the user explicitly requests local playback. Never send a preview movie to a video model.
+Keep review movies local. Follow [action references by model](action-direction.md#action-references-by-model) for H3 change pictures and dedicated Blender cuboid motion clips on premium routes.
 
 **Which renderer.** Reuse `.social-flow/models.json` `production.previzRenderer`, which the
 project handoff already copies into `PRODUCTION.previz = { renderer, selection }` with

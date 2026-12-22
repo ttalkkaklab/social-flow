@@ -230,6 +230,9 @@ export function speechVideoPlan(input: Line[] | {narration?: Line[]; [key: strin
 export function manageSpeech(args: z.infer<typeof speechManageSchema>, options: {registeredNativeAttachment?:boolean} = {}) {
   args = speechManageSchema.parse(args);
   const { file, win, header } = readBoard(args.path);
+  const bound=nodeModule.createRequire(import.meta.url)('../../skills/_shared/flow-voice.js').boundBoard(file);
+  if(bound && (args.action==='attach_audio' || args.action==='plan_audio'))
+    throw new Error('flow_native_audio_required: use the video soundtrack');
   const before = readFileSync(file, 'utf8');
   const revision = hash(before);
   const mutates = ['prepare', 'update', 'attach_audio', 'attach_video', 'retime'].includes(args.action);
@@ -246,7 +249,7 @@ export function manageSpeech(args: z.infer<typeof speechManageSchema>, options: 
   const rawCharacters = doc.characters;
   const voiceWarnings: string[] = [];
   const characters = (Array.isArray(rawCharacters) ? rawCharacters : Object.entries(object(rawCharacters)).map(([id, c]) => ({ ...object(c), id })))
-    .map(c => resolveCharacterVoice(object(c), { episode: dirname(dirname(file)), board: win, shot: {} }, voiceWarnings)) as Character[];
+    .map(c => bound ? object(c) : resolveCharacterVoice(object(c), { episode: dirname(dirname(file)), board: win, shot: {} }, voiceWarnings)) as Character[];
   const character = (id: string | undefined) => characters.find(c => c.id === id);
   const audioCharacter = (id: string | undefined) => characterSpeechContract().characterSpeech(character(id), {boardDir: dirname(file), board: win});
   const scenes = win.SCENES!;

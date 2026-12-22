@@ -61,9 +61,18 @@ const copySchema = z.object({
   text: z.string().trim().min(1).max(80).describe('The cover copy in the episode language, drawn by code (never by an image model)'),
   emphasis: z.string().min(1).optional().describe('One part of text drawn in the accent colour'),
   caption: z.string().trim().min(1).max(100).optional().describe('Lower title on a stacked headline cover; defaults to the unnumbered board headline'),
-  placement: z.literal('top-center').optional().describe('Center the copy at the top of the cover'),
+  placement: z.enum(['top-center', 'left', 'right', 'lower-left', 'bottom-band', 'foot-left']).optional(),
+  accent: z.enum(['gold', 'lime', 'ice']).optional(),
+  font: z.enum(['paperlogy', 'pretendard', 'blackhansans']).optional(),
+  shade: z.boolean().optional(),
+  tileMaxPx: z.number().int().min(10).max(22).optional(),
+}).strict();
+const artSchema = z.object({
+  kind: z.literal('art'), file: z.string().regex(/^[a-zA-Z0-9_-][a-zA-Z0-9._-]*\.(png|jpe?g)$/i),
+  sha256: z.string().regex(/^[a-f0-9]{64}$/),
 }).strict();
 const sourceSchema = z.discriminatedUnion('kind', [
+  artSchema,
   z.object({ kind: z.literal('shot'), shotId: shotIdSchema }).strict(),
   z.object({ kind: z.literal('frame'), video: z.string().min(1), seconds: z.number().min(0), shotId: shotIdSchema.optional() }).strict(),
   z.object({ kind: z.literal('image'), requestId: z.string().min(1) }).strict(),
@@ -85,7 +94,7 @@ export const episodeCoverSchema = z.object({
 }).strict();
 
 type SourceInput = z.infer<typeof sourceSchema>;
-type Source = ({ kind: 'shot'; shotId: string } | { kind: 'frame'; video: string; seconds: number; shotId?: string } | { kind: 'image'; requestId: string })
+type Source = (z.infer<typeof artSchema> | { kind: 'shot'; shotId: string } | { kind: 'frame'; video: string; seconds: number; shotId?: string } | { kind: 'image'; requestId: string })
   & { path: string; sha256: string };
 type Copy = z.infer<typeof copySchema> | null;
 type Look = { source: Source; focus: { x: number; y: number }; copy: Copy };
@@ -133,7 +142,7 @@ function inside(episode: string, file: string, what: string): string {
   if (real !== root && !real.startsWith(root + sep)) throw new Error(`cover_source_outside: ${what} ${file} is outside the episode ${episode}`);
   return real;
 }
-function sha256File(file: string): string {
+export function sha256File(file: string): string {
   const hash = createHash('sha256'), fd = openSync(file, 'r'), buf = Buffer.alloc(1 << 20);
   try { for (let n; (n = readSync(fd, buf, 0, buf.length, null)) > 0;) hash.update(buf.subarray(0, n)); } finally { closeSync(fd); }
   return hash.digest('hex');
@@ -159,6 +168,17 @@ function episodeLanguage(ep: Episode): string {
   return 'ko';
 }
 type ShotLike = { id?: string; visual?: { frames?: { start?: string; mode?: string } } };
+function checkArt(ep: Episode, input: z.infer<typeof artSchema>): string {
+  const path = join(ep.storyboard, 'cover-art', input.file);
+  if (inside(ep.episode, path, 'cover art') !== path || sha256File(path) !== input.sha256)
+    throw new Error('cover_art_changed: supply a regular cover-art file and its current digest');
+  const bytes = Buffer.alloc(8), fd = openSync(path, 'r');
+  try { readSync(fd, bytes, 0, bytes.length, 0); } finally { closeSync(fd); }
+  const signature = /\.png$/i.test(path) ? '89504e470d0a1a0a' : 'ffd8ff';
+  if (!bytes.toString('hex').startsWith(signature)) throw new Error('cover_art_format: expected PNG or JPEG');
+  return path;
+}
+
 function resolveSource(ep: Episode, input: SourceInput, warnings: Warning[]): { source: Source; size: { width: number; height: number } } {
   const shots = (ep.board.win.SCENES ?? []) as ShotLike[];
   const shotOf = (id: string) => {
@@ -188,6 +208,10 @@ function resolveSource(ep: Episode, input: SourceInput, warnings: Warning[]): { 
       const path = relative(ep.episode, file);
       return { size: probe(still), source: { ...input, video: path, path, sha256: sha256File(file) } };
     } finally { rmSync(probeDir, { recursive: true, force: true }); }
+  }
+  if (input.kind === 'art') {
+    const file = checkArt(ep, input);
+    return { size: probe(file), source: { ...input, path: relative(ep.episode, file) } };
   }
   const job = Object.values(readImageState(ep.episode)?.jobs ?? {}).find(j => j.requestId === input.requestId);
   if (!job || job.status !== 'completed') throw new Error(`cover_image_receipt_missing: no completed image_execute receipt for ${input.requestId} in ${ep.episode}`);
@@ -261,7 +285,12 @@ export function setCover(path: string, input: z.infer<typeof coverDecisionSchema
     if (look.copy) {
       if (look.copy.caption && template !== 'stacked-headline') throw new Error('cover_layout_mismatch: a lower caption needs the stacked headline template');
       const caption = coverCaption(template, look.copy, titleBrief);
-      pickFont([look.copy.text, caption].filter(Boolean).join(' '), language);
+      if (look.copy.shade && look.copy.placement !== 'foot-left') throw new Error('cover_layout_mismatch: lower shading requires foot-left');
+      if (look.copy.accent && template === 'stacked-headline') throw new Error('cover_layout_mismatch: stacked headlines use the channel accent');
+      if ((look.copy.tileMaxPx || (look.copy.placement && look.copy.placement !== 'top-center')) &&
+          (!landscape(ep.spec) || template || look.copy.placement === 'top-center'))
+        throw new Error('cover_layout_mismatch: manual headline position and size require a free landscape layout');
+      pickFont([look.copy.text, caption].filter(Boolean).join(' '), language, look.copy.font);
     }
     warnings.push(...copyWarnings(ep, look.copy, language, i ? `variant ${VARIANT_LABELS[i]}: ` : ''));
   }
@@ -291,9 +320,14 @@ function readDecision(ep: Episode): CoverDecision | undefined {
   const decision = parsed.data as CoverDecision;
   if (decision.template && (decision.layout || !channelTemplatesSchema.safeParse({ [decision.format]: decision.template }).success))
     throw new Error(`cover_decision_unreadable: ${file}: template does not match the format or layout; write it again with episode_cover set`);
+  for (const { source } of [decision, ...decision.variants]) {
+    if (source.kind === 'art' && relative(ep.episode, checkArt(ep, source)) !== source.path)
+      throw new Error('cover_art_path: expected the pinned artwork');
+  }
   return decision;
 }
 const storedSourceSchema = z.union([
+  artSchema,
   z.object({ kind: z.literal('shot'), shotId: shotIdSchema }).strict(),
   z.object({ kind: z.literal('frame'), video: z.string().min(1), seconds: z.number().min(0), shotId: shotIdSchema.optional() }).strict(),
   z.object({ kind: z.literal('image'), requestId: z.string().min(1) }).strict(),
@@ -345,12 +379,12 @@ function regionFor(spec: CoverFormat, focus: { x: number; y: number }, topCenter
 
 // ── fonts ────────────────────────────────────────────────────────────────
 type FontEntry = { file: string; family: string; weight: number; axes: { wght?: number[] }; coverage: [number, number][] };
-function pickFont(text: string, language: string): { id: string; file: string; weight: number } {
+function pickFont(text: string, language: string, requested?: string): { id: string; file: string; weight: number } {
   const motion = load(join(PLUGIN_ROOT, 'skills', 'storyboard', 'references', 'motion-font-data.js')) as Record<string, FontEntry>;
   const cjk = load(join(COVER_REFS, 'cover-font-data.js')) as Record<string, FontEntry>;
   const all: Record<string, FontEntry> = { ...motion, ...cjk };
   const lang = language.split('-')[0];
-  const order = lang === 'ja' ? ['notosansjp', 'pretendard']
+  const order = requested ? [requested] : lang === 'ja' ? ['notosansjp', 'pretendard']
     : lang === 'zh' ? ['notosanssc', 'notosanstc']
       : /[\u1100-\u11ff\u3130-\u318f\uac00-\ud7a3]/.test(text) ? ['paperlogy', 'pretendard'] : ['pretendard', 'paperlogy'];
   const covers = (f: FontEntry) => Array.from(text.normalize('NFC')).every(ch => /\s/.test(ch) || f.coverage.some(([a, b]) => ch.codePointAt(0)! >= a && ch.codePointAt(0)! <= b));
@@ -515,7 +549,11 @@ export async function renderCover(path: string): Promise<{ dir: string; render: 
       const filter = crop.pictureHeight
         ? `${scale},pad=${crop.outW}:${crop.outH}:0:(oh-ih)/2:color=0x17191c`
         : `crop=${crop.w}:${crop.h}:${crop.x}:${crop.y},${scale}`;
-      ffmpeg(['-i', still, '-vf', filter, '-frames:v', '1', bg]);
+      // Apply the gradient to the same background used for the contrast reading.
+      const gain = '1-0.56*clip((Y/H-0.55)*4,0,1)*clip((1-X/W)*4,0,1)';
+      const shade = look.copy?.shade ? ',format=gbrp,geq=' +
+        ['r', 'g', 'b'].map(c => `${c}='${c}(X,Y)*(${gain})'`).join(':') : '';
+      ffmpeg(['-i', still, '-vf', filter + shade, '-frames:v', '1', bg]);
       const focus = { x: (look.focus.x * src.width - crop.x) / crop.w, y: (look.focus.y * src.height - crop.y) / crop.h };
       const pictureTop = (crop.outH - pictureH) / (2 * crop.outH);
       if (crop.pictureHeight) focus.y = pictureTop + focus.y * pictureH / crop.outH;
@@ -523,14 +561,23 @@ export async function renderCover(path: string): Promise<{ dir: string; render: 
       const region = crop.pictureHeight
         ? { ...ep.spec.bands!.x, y0: Math.max(ep.spec.bands!.outer.y0, pictureTop - 0.11), y1: pictureTop - 0.008, align: 'center' }
         : regionFor(ep.spec, focus, topCenter, decision.template === 'right-headline');
+      if (kind === 'landscape' && !decision.template && look.copy?.placement && !topCenter) {
+        const right = look.copy.placement === 'right';
+        Object.assign(region, { x0: right ? .52 : .04, x1: right ? .96 : .48, align: right ? 'right' : 'left' });
+        if (look.copy.placement === 'foot-left') Object.assign(region, { x0: .035, x1: .77, y0: .67, y1: .93, align: 'left' });
+        if (look.copy.placement === 'bottom-band') Object.assign(region, { x0: .04, x1: .96, y0: .57, y1: .82, align: 'center' });
+        if (look.copy.placement === 'lower-left') Object.assign(region, { y0: .38, y1: .90 });
+      }
       const caption = coverCaption(decision.template, look.copy, decision.titleBrief);
-      const font = look.copy ? pickFont([look.copy.text, caption].filter(Boolean).join(' '), decision.language) : undefined;
+      const font = look.copy ? pickFont([look.copy.text, caption].filter(Boolean).join(' '), decision.language, look.copy.font) : undefined;
       if (font) fonts[relative(PLUGIN_ROOT, font.file)] = sha256File(font.file);
+      const accent = look.copy?.accent === 'lime' ? [165, 255, 46] : look.copy?.accent === 'ice' ? [93, 241, 255] : FILL.emphasis;
       const config = {
+        accent,
         width: crop.outW, height: crop.outH, background: pathToFileURL(bg).href,
         text: look.copy?.text ?? null, emphasis: look.copy?.emphasis ?? null, caption, align: region.align, region,
         font: font ? { url: pathToFileURL(font.file).href, weight: font.weight } : null,
-        maxFont: Math.round(topCenter ? 0.066 * crop.outH : kind === 'landscape' ? 0.2 * crop.outH : 0.14 * crop.outW),
+        maxFont: Math.round(look.copy?.tileMaxPx ? look.copy.tileMaxPx * crop.outW / TILE_WIDTH[kind] : topCenter ? 0.066 * crop.outH : kind === 'landscape' ? 0.2 * crop.outH : 0.14 * crop.outW),
         minFont: Math.round(topCenter ? 0.04 * crop.outH : (MIN_TILE_FONT_PX * crop.outW) / TILE_WIDTH[kind]),
       };
       const page = join(work, `page-${canvas.id}${suffix}.html`);
@@ -565,9 +612,11 @@ export async function renderCover(path: string): Promise<{ dir: string; render: 
       if (look.copy && m.copy) {
         const box = m.copy.box;
         const tilePx = (m.copy.fontPx * TILE_WIDTH[kind]) / crop.outW;
-        const inkRows = m.copy.inkRows ?? [{ box, fills: look.copy.emphasis ? [FILL.text, FILL.emphasis] : [FILL.text] }];
+        const inkRows = m.copy.inkRows ?? [{ box, fills: look.copy.emphasis ? [FILL.text, accent] : [FILL.text] }];
         const contrast = Math.min(...inkRows.map(row => contrastBehind(bg, row.box, crop.outW, crop.outH, row.fills)));
-        Object.assign(measure, { font: font!.id, fontPx: m.copy.fontPx, lines: m.copy.lines, box, tileFontPx: +tilePx.toFixed(1), tileWidth: TILE_WIDTH[kind],
+        const overlapsFocus = focus.x >= box.x0 && focus.x <= box.x1 && focus.y >= box.y0 && focus.y <= box.y1;
+        if (overlapsFocus) warnings.push({ code: 'cover_copy_over_focus', message: say + 'the headline crosses the subject focus point' });
+        Object.assign(measure, { font: font!.id, fontWeight: font!.weight, accent, overlapsFocus, placement: look.copy.placement ?? region.align, fontPx: m.copy.fontPx, lines: m.copy.lines, box, tileFontPx: +tilePx.toFixed(1), tileWidth: TILE_WIDTH[kind],
           minTileFontPx: MIN_TILE_FONT_PX, contrast: +contrast.toFixed(2), minContrast: 3 });
         if (!m.copy.fits) warnings.push({ code: 'cover_copy_overflow', message: `${say}the copy exceeds its template's text area or line count at the smallest legible size; shorten it` });
         if (tilePx < MIN_TILE_FONT_PX) warnings.push({ code: 'cover_copy_small', message: `${say}the copy is ${tilePx.toFixed(1)} px tall on a ${TILE_WIDTH[kind]} px tile; ${MIN_TILE_FONT_PX} px or more reads` });

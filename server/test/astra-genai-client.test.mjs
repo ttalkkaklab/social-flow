@@ -126,3 +126,39 @@ test('job history asks the gateway that took the request and marks an active-onl
   await assert.rejects(genaiJobs({ gateway: 'speech' }), /HTTP 401/);
   await assert.rejects(genaiJobs({ limit: 101 }));
 });
+
+test('a production-priority 503 waits Retry-After and re-sends the same POST; other 503s are not retried', async t => {
+  const { genaiProductionWait } = await import('../dist/astra-genai-client.js');
+  const original = globalThis.fetch, key = config.astraGenaiApiKey, sleep = genaiProductionWait.sleep, max = genaiProductionWait.maxSeconds;
+  t.after(() => { globalThis.fetch = original; config.astraGenaiApiKey = key; genaiProductionWait.sleep = sleep; genaiProductionWait.maxSeconds = max; });
+  config.astraGenaiApiKey = 'fixture-gateway-key';
+  const waits = []; genaiProductionWait.sleep = async ms => { waits.push(ms); };
+  const held = () => new Response(JSON.stringify({ error: { code: 'service_unavailable', message: 'production_priority: production services come first, retry later (node memory available 9%)' } }), { status: 503, headers: { 'Retry-After': '120' } });
+  let calls = 0;
+  globalThis.fetch = async () => (++calls < 3 ? held() : new Response(JSON.stringify({ id: 'job-1' }), { status: 202 }));
+  assert.deepEqual(await requestGenai('POST', '/v1/generations', { kind: 'video' }), { id: 'job-1' });
+  assert.equal(calls, 3); assert.deepEqual(waits, [120_000, 120_000]);
+
+  calls = 0; waits.length = 0; genaiProductionWait.maxSeconds = 300;
+  globalThis.fetch = async () => { calls++; return held(); };
+  await assert.rejects(requestGenai('POST', '/v1/generations', {}), error => error.httpStatus === 503 && error.terminal === false);
+  assert.equal(calls, 3); assert.deepEqual(waits, [120_000, 120_000]);
+
+  const error = {code:'service_unavailable', message:'production_priority: busy'};
+  for (const payload of [
+    'upstream down', {error:{...error, message:'upstream mentioned production_priority: busy'}},
+    {error:{...error, code:'provider_error'}}, {request_id:'charged', status:'failed', error},
+    {id:'job-1', status:'running', error}, {error, job_id:'job-1'},
+  ]) {
+    calls = 0;
+    globalThis.fetch = async () => { calls++; return Response.json(payload, {status:503, headers:{'Retry-After':'30'}}); };
+    await assert.rejects(requestGenai('POST', '/v1/generations', {}), e => e.httpStatus === 503);
+    assert.equal(calls, 1);
+  }
+  for (const [method, route] of [['GET','/v1/generations/job-1'], ['POST','/v1/chat/completions']]) {
+    calls = 0;
+    globalThis.fetch = async () => { calls++; return held(); };
+    await assert.rejects(requestGenai(method, route), e => e.httpStatus === 503);
+    assert.equal(calls, 1);
+  }
+});

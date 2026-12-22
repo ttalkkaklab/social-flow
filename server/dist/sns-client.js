@@ -1424,6 +1424,8 @@ export async function publishYoutube(input, opts) {
     }
     // Validate the thumbnail before uploading — rejecting it afterwards wastes the upload
     // quota already spent plus the transfer time (tens of MB)
+    if (input.thumbnailSha256 && !input.thumbnailFilePath)
+        return fail(400, 'thumbnailFilePath required for a selected thumbnail');
     let thumb;
     if (input.thumbnailFilePath) {
         const thumbMime = YT_THUMB_MIME_BY_EXT[extname(input.thumbnailFilePath).toLowerCase()];
@@ -1437,6 +1439,8 @@ export async function publishYoutube(input, opts) {
         catch (error) {
             return fail(400, `Cannot read thumbnail file: ${error instanceof Error ? error.message : String(error)}`);
         }
+        if (input.thumbnailSha256 && createHash('sha256').update(thumbBytes).digest('hex') !== input.thumbnailSha256)
+            return fail(400, 'thumbnail_changed: read the selected package again before uploading');
         if (thumbBytes.byteLength > YT_THUMB_MAX_BYTES) {
             return fail(400, `Thumbnail exceeds 50MB: ${input.thumbnailFilePath} (${thumbBytes.byteLength} bytes)`);
         }

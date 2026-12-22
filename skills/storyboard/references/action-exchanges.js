@@ -162,6 +162,7 @@ const continuousLead = 'Dynamic, fast-paced action in real time. Vary the rhythm
 // A scene can interleave action exchanges and a quiet insert. A whole-call lead
 // would override the insert, or a shot's own authored action cues.
 function actionLead(scene, cards = []) {
+  if (scene?.actionSpec?.motions?.some(m=>cards.some(c=>c.id===m.shot||m.effects?.some(e=>e.shot===c.id)))) return '';
   if (cards.some(card => card.moments?.some(m=>m.actionCue))) return '';
   const d=scene?.videoDirection;
   if (planned(scene).length && cards.some(card => card.moments?.length && !moments().phases(scene,card).length)) return '';

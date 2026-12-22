@@ -90,7 +90,8 @@ reused in two or more episodes; single-episode artifacts go in the topic's `.wor
    - Fact-check policy (informational=research required / creative·daily-life=skip)
 
 3. **Set up voices.** During channel setup or project-init, leave new character voices
-   pending. When creating a character sheet in any channel, generate its first
+   pending. For bound channels follow [Flow voice sync](../_shared/flow-voice.md)
+   for every sample. On unbound channels generate the first
    sample with ElevenLabs `eleven_v4`, even when the project's episode speech uses
    another engine or is disabled. Look up the account's voices with
    `tts_elevenlabs_voices` and choose one for the character's language, age and
@@ -237,7 +238,11 @@ Use a fitted T-shirt and short mid-thigh shorts for the front and matching back
 when the character can wear them. Keep the usual scene clothes in `physical.outfit`.
 Pass `wardrobe:"character"` for an integral costume or a specific outfit requested for the sheet.
 
-Every confirmed character sheet includes its selected `tts` in the identity JSON.
+On bound channels use [Flow voice sync](../_shared/flow-voice.md). The sheet reads its
+verified `flow-voice.json` and each episode keeps its own pin. Skip the standalone
+audition steps below.
+
+On unbound channels each confirmed character sheet includes its selected `tts` in the identity JSON.
 Before the voice audition (requested character work), the draft keeps `tts: null`; do not
 substitute the following example as a confirmed voice. After selection, the block includes:
 
@@ -330,7 +335,7 @@ when copying it to another machine. Design source and limits:
 
 ## Character voice age and identity changes
 
-For a new sheet or an ElevenLabs recast, match the intended age and timbre using
+For a bound channel use [Flow voice sync](../_shared/flow-voice.md). Otherwise, for a new sheet or an ElevenLabs recast, match the intended age and timbre using
 `tts_elevenlabs_voices`. For an existing Gemini voice, follow
 [Gemini voice design](../_shared/gemini-voice-design.md). Route sample-only edits
 to the character identity and sheet; do not rebuild episode media unless requested.

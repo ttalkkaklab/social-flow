@@ -15,13 +15,25 @@ export function reviewedFixture(episode, board, sceneNo) {
     const packet = cameraReviewPacket(episode, board, no);
     if (packet.status === 'ready') continue;
     const unresolved = new Set(packet.cameraCoverage.unresolvedShotIds);
-    const assessments = packet.shots.map(shot => ({shotIds:[shot.id],
-        observation:'The opening and landing match the fixture action.',
+    const assessments = packet.shots.map(shot => {
+      const conflicts = [...new Map((shot.conflicts ?? []).map(c => [[c.code,c.momentId].join('/'), c])).values()];
+      return {
+        shotIds:[shot.id],
+        observation:'The opening and landing match the fixture action on '+shot.id+'.',
         alternative:'A held shot would keep the opening composition.',
         reason:unresolved.has(shot.id) ? 'Preserve the legacy fixture’s model-directed shot.' : 'Keep the camera coverage specified by this test.',
-        ...(unresolved.has(shot.id) && packet.cameraCoverage.allowsModelDiscretion ? {modelDiscretion:true} : {})}));
+        ...(unresolved.has(shot.id) && packet.cameraCoverage.allowsModelDiscretion ? {modelDiscretion:true} : {}),
+        ...(conflicts.length ? {
+          conflictResolutions: conflicts.map(({code,momentId}) => ({
+            code,momentId,
+            justification: `Preserve synthetic media-routing fixture staging on ${shot.id} (${code}/${momentId ?? 'setup'}) to test downstream compilation.`,
+          })),
+        } : {}),
+      };
+    });
     recordSceneCameraReview(episode, board, no, packet.revision, {
       reviewer:'Independent fixture reviewer', independent:true, verdict:'ready', assessments,
+      ...(packet.lastReview?.verdict === 'needs_changes' ? {corrections:'Verified updated fixture staging.'} : {}),
     });
   }
 }
@@ -84,4 +96,19 @@ export function fictionRead(revision,passage) {
   return {...read,knowledge:[{at:'gift',actor:'courier',quote:passage ?? choice,stance:'fact',
     reason:'She sees the other rider.',unknown:'Will anyone help?',verdict:'supported',
     evidence:[{source:'fare',via:'seen',quote:cue}]}]};
+}
+
+export function cycle(id,shotIds) {
+  const names=['goal','attempt','discovery','judgment','choice','consequence'];
+  return {id,title:'Catch the bus',actor:'Courier',shotIds,...Object.fromEntries(names.map((name,i)=>
+    [name,{text:name,shots:[shotIds[i<4?0:shotIds.length-1]]}]))};
+}
+
+export function ticketCutReview(count=1) {
+  const {events}=synopsisFixture();
+  return [{cycle:'first',stakes:'One rider will walk.',shorterVersion:'Start as she pays his fare.',
+    earlierRevealCost:'We never wonder who gets to ride.',shots:[
+      {id:'s0001',quote:events[0].text,change:'Two riders need the same coin.',loss:'Her choice would seem free.',verdict:'keep'},
+      {id:'s0002',quote:events[1].text,change:'The child rides alone.',loss:'We would never see who pays.',verdict:'keep'},
+    ].slice(0,count)}];
 }

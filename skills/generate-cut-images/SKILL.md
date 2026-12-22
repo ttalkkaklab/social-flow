@@ -3,11 +3,39 @@ name: generate-cut-images
 description: >
   Makes or corrects shot images with character sheets. Stops before video. Uses the character sheets, place and props to compose shot images and scene endpoints. Use when images are requested or the episode order reaches them.
 argument-hint: "[episode-or-storyboard-path]"
-allowed-tools: ["mcp__social-flow__flow_session", "mcp__plugin_social-flow_social-flow__flow_session", "mcp__social-flow__location_manage", "mcp__plugin_social-flow_social-flow__location_manage", "mcp__social-flow__scene_camera_review", "mcp__plugin_social-flow_social-flow__scene_camera_review", "mcp__social-flow__prompt_read", "mcp__plugin_social-flow_social-flow__prompt_read", "mcp__social-flow__prompt_write", "mcp__plugin_social-flow_social-flow__prompt_write", "WebSearch", "WebFetch", "mcp__social-flow__naver_search", "mcp__plugin_social-flow_social-flow__naver_search", "mcp__social-flow__serp_image_search", "mcp__plugin_social-flow_social-flow__serp_image_search", "mcp__social-flow__serp_web_search", "mcp__plugin_social-flow_social-flow__serp_web_search",
+allowed-tools: ["mcp__social-flow__composition_check", "mcp__plugin_social-flow_social-flow__composition_check", "mcp__social-flow__flow_session", "mcp__plugin_social-flow_social-flow__flow_session", "mcp__social-flow__location_manage", "mcp__plugin_social-flow_social-flow__location_manage", "mcp__social-flow__scene_camera_review", "mcp__plugin_social-flow_social-flow__scene_camera_review", "mcp__social-flow__prompt_read", "mcp__plugin_social-flow_social-flow__prompt_read", "mcp__social-flow__prompt_write", "mcp__plugin_social-flow_social-flow__prompt_write", "WebSearch", "WebFetch", "mcp__social-flow__naver_search", "mcp__plugin_social-flow_social-flow__naver_search", "mcp__social-flow__serp_image_search", "mcp__plugin_social-flow_social-flow__serp_image_search", "mcp__social-flow__serp_web_search", "mcp__plugin_social-flow_social-flow__serp_web_search",
   "Read", "Write", "Edit", "Bash", "Agent", "mcp__social-flow__shot_icons", "mcp__plugin_social-flow_social-flow__shot_icons", "mcp__social-flow__shot_image", "mcp__plugin_social-flow_social-flow__shot_image", "mcp__social-flow__character_proportion", "mcp__plugin_social-flow_social-flow__character_proportion", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__image_catalog", "mcp__plugin_social-flow_social-flow__image_catalog", "mcp__social-flow__image_status", "mcp__plugin_social-flow_social-flow__image_status", "mcp__social-flow__astra_genai_jobs", "mcp__plugin_social-flow_social-flow__astra_genai_jobs", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow"]
 ---
 
 # Generate Cut Images
+
+Match the preview's field of view and crop marks. Its 36 mm horizontal gate
+becomes 36 × 64 mm at 9:16. A virtual 50 mm lens gives the vertical view of
+about 28 mm on a 36 mm tall sensor. Describe subject size and visible edges
+before the lens number. Recheck depth on the actual format.
+
+**Choose the route once.** Follow the user's choice for this job, then current channel
+and repository instructions. Use the Google Flow steps only on the Flow route.
+Use the Codex host steps only when the selected route is Codex. A reference handoff
+does not itself authorize a route change. Stop on a provider or resolution mismatch.
+
+**Choose the board version first.** On a new v2 board use shot moments and shot camera
+work. Skip legacy scene or part fields, including scene-level H3 pacing. On an older board
+without `shotVideoVersion`, use its saved scene workflow. A portable projection is a
+planning aid. Render the required Blender preview before any production image request.
+
+
+Before requesting a picture, [recover the last shared positions](../storyboard/references/spatial-continuity.md)
+and compare each projected witness with the Blender preview and character inputs. Check the
+intended instant against `moments[0].visible` or the selected guide's moment. On return open
+the native image. Identify the first visible action before reading the planned consequence.
+Check the side of each hand, who holds each prop, its current condition and the fixed background.
+The contact, a pause short of contact and a completed handover need different pictures. Keep a
+mismatch out of the selected opening. Preserve the rejected original and inspect the repaired
+cut with its two neighbours. An optional full review report does not replace this check.
+
+
+Before new fiction shot work, including a direct provider request, check the source episode’s [independent cut review](../storyboard/references/cut-review.md). Resolve outstanding cuts or merges on the board before spending. Reuse the existing review only for its current revision. Leave pending job recovery available.
 
 **Google Flow prerequisite:** When generating or editing shot images in Google Flow (including Nano Banana openings via Ego Lite), bind the channel's Flow project and register every non-`voiceOnly` episode character first via `flow_session` (`sheets` → `sync {sheets: true}` → `character`) until `pendingCharacters` is empty, before generating any image or entering a prompt in Flow. For every visible character, use @ to select the registered Character in the bound project. Verify the entity ID against the registration and check that its material is active before generating. Stop if the editor cannot bind it. Names, voice assets and raw face images alone do not qualify. See [Google Flow with Ego Lite](../generate-cut-videos/SKILL.md#google-flow-with-ego-lite).
 
@@ -33,7 +61,7 @@ Before any shot image, including edits and guide frames, obtain the current [Ble
 state as the preview. Keep the approved panels for identity, outfit and prop
 appearance. After changing the staging, refresh the preview before comparing the cut.
 
-Start each storyboard image or edit with `shot_image`. A staged opening always takes its current Blender PNG as Image 1. Use the ordered handoff even on a direct editor route. In Codex use Google Flow via Ego Lite after character registration. Verify the selected Nano Banana model, requested tier (default 2K for Nano Banana 3), aspect and actual references. For a confirmed limit follow the [API quote and consent steps](../_shared/image-routing.md#gemini-images). Save the downloaded original at the reserved path. Complete `shot_image` with `usedReferenceImages` in attachment order. A generic image plan or a manually linked file cannot establish this chain.
+Start each storyboard image or edit with `shot_image`. A staged opening always takes its current Blender PNG as Image 1. Use the ordered handoff even on a direct editor route. On the Google Flow route use Ego Lite after character registration. Verify the selected Nano Banana model, requested tier (default 2K for Nano Banana 3), aspect and actual references. For a confirmed limit follow the [API quote and consent steps](../_shared/image-routing.md#gemini-images). Save the downloaded original at the reserved path. Complete `shot_image` with `usedReferenceImages` in attachment order. A generic image plan or a manually linked file cannot establish this chain.
 
 For portrait shots inspect both side edges on the actual image. Check that each protected figure keeps the five percent margin from the staged guide. If the picture moves a subject outside the crop, correct the image before signing the video Start.
 
@@ -43,7 +71,9 @@ handing it to video prompting. Correct the plan first if the intended coverage c
 
 Step 6 of [the production order](../_shared/production-workflow.md) (user directive
 2026-10-31): after every shot has its icon attributes and the props and backgrounds exist,
-compose the shot pictures with `shot_image`. On gateway MiniMax H3 boards without `shotVideoVersion`, use the existing opening or compose it with `role:"scene_start"`, including silent cast as `bystanders`. H3 receives that picture as an untimed composition. An opening without bystanders can also use `role:"shot_reference"`. Attach `role:"shot_reference"` to each later card, including the last. A single-shot H3 scene uses its opening picture. A directed camera move can also use its marked waypoints and landing. On a shot-video board (`STORY.shotVideoVersion`) a scene has no opening or ending picture. `shot_image` draws each generated shot's own start image (`role:"shot_reference"`, the default there) and a later composition of the same shot as one of its guide frames (`guideFrame`). `scene_start`, `scene_end` and an end frame of a generated shot are refused (`shot_video_owner`), and no picture is drawn of a scene that still has a generated shot without camera work (`shot_camera_required`).
+compose the shot pictures with `shot_image`. On gateway MiniMax H3 boards without `shotVideoVersion`, use the existing opening or compose it with `role:"scene_start"`, including silent cast as `bystanders`. H3 receives that picture as an untimed composition. An opening without bystanders can also use `role:"shot_reference"`. Attach `role:"shot_reference"` to each later card, including the last. A single-shot H3 scene uses its opening picture. A directed camera move can also use its marked waypoints and landing. Check the saved board version before applying any provider instructions. On generated shot-video calls use the shot opening and one-based `guideFrame` for each later state, including a landing. Skip the legacy scene endpoint instructions below even if the provider accepts endpoints. Keep the project’s approved image route for every guide, including readable signs and tickets. Check actual lettering at native scale. If the chosen route cannot deliver the text, report it before changing providers.
+
+On a shot-video board (`STORY.shotVideoVersion`) a scene has no opening or ending picture. `shot_image` draws each generated shot's own start image (`role:"shot_reference"`, the default there) and a later composition of the same shot as one of its guide frames (`guideFrame`). `scene_start`, `scene_end` and an end frame of a generated shot are refused (`shot_video_owner`), and no picture is drawn of a scene that still has a generated shot without camera work (`shot_camera_required`).
 
 On a shot-video board (`STORY.shotVideoVersion`) every generated shot has its own start image: `shot_image {id}`, with no words of the caller's when the shot states its opening state in English. A staged shot's picture is painted over its staged frame. The request (`staged-frame-prompt.js`) sends that frame as Image 1 and names each stand-in by its place in the frame, the pictures that give each person's face and body, the first instant from the shot's opening state, the scene's continuity and lighting, and the place picture. The staging decides the composition, so correct a wrong frame by rebinding the shot and not by adding words. Read the two reports the request returns before a batch: `staged_figure_unnamed` names a stand-in the card does not name, and `staged_cast_outside` a named person the frame shows neither as it opens nor as it closes. Someone who enters during the shot stands outside the staged opening frame and whole inside the closing one: the picture leaves them out, and the shot's own call still references them. A scene's wardrobe change reaches the picture through its `continuity` sentence and the wardrobe pictures on the prop sheets. Other boards and unstaged shots keep the request described below.
 
@@ -51,7 +81,7 @@ For a new story, read `storyboard_read.pictureCoverage` before the first image. 
 
 For a staged action scene, compose each new shot from the approved identities, wardrobe, location and recurring props. Draw the opening distance and screen sides, the changed pose at the main action, and the outgoing pose used by the next shot. When splitting multi-opponent combat per active attacker (such as on explicit Wan 3.0 / `wan` takes), give every camera setup its own separate reference image and carry front/back depth positions, exact outfits, already-downed figures on the floor, bystanders, screen axis, eyelines and prop state into the next setup's frame (and into both endpoint frames when using `first_last` on `wan_img2video`). For a dynamic action `start` image, already frame the intended low/close combat camera angle and proximity in Frame 0 (drop the horizon low and fill the vertical frame with the combatants rather than generating a distant, symmetrical eye-level wide shot with empty sky, which locks I2V camera travel). When the first contact (`change`) arrives within 0.7 seconds of shot start, draw the `start` image mid-swing (e.g., blade already 45° downward and front boot planting) rather than at the top of the wind-up so the video model does not spend the first second lifting the weapon. Explicitly place the defender's weapon clear of the upcoming parry zone (e.g., low at the hip or cocked back, never already raised across the chest) so the video model has real travel to animate an active block rather than letting the attacker strike a stationary guard. Use a distinct composition when the action, viewpoint or visible result changes. Attach each picture to the card it depicts. If the video model takes only an opening image, put both leads, their silhouettes and the landmark in that image. [Action direction](../storyboard/references/action-direction.md#stage-a-fictional-fight)
 
-On routes that support temporal endpoints, use `role:"scene_start"` for the opening and `role:"scene_end"` when the scene needs an end frame. For transformation, destruction, or disintegration VFX (`first_last` / `endFrame`), derive the closing frame via inpainting/edit from the opening frame at the exact same focal length, horizon, and subject scale so interpolation avoids muddy mid-clip warping. Keep readable HUD/UI text out of video-bound plates by authoring legible text with `gpt-image-2` or `motion_html` slides. The opening covers the first card. Attach a composition to every other generated shot. A still-camera card uses its own source image. Older boards may keep their per-shot frame plans. Check `storyboard_read.readiness.shotImageGaps` and inspect all shot cards before delivery. Read [still generation](../produce/references/still-generation.md)
+Only on legacy scene calls without `STORY.shotVideoVersion` that support temporal endpoints, use `role:"scene_start"` for the opening and `role:"scene_end"` when the scene needs an end frame. For transformation, destruction, or disintegration VFX (`first_last` / `endFrame`), derive the closing frame via inpainting/edit from the opening frame at the exact same focal length, horizon, and subject scale so interpolation avoids muddy mid-clip warping. For a separate HUD or text overlay use a `motion_html` slide. Where the story requires legible lettering on a physical prop, keep the selected image route and inspect the exact letters in the original. The opening covers the first card. Attach a composition to every other generated shot. A still-camera card uses its own source image. Older boards may keep their per-shot frame plans. Check `storyboard_read.readiness.shotImageGaps` and inspect all shot cards before delivery. Read [still generation](../produce/references/still-generation.md)
 and [image routing](../_shared/image-routing.md).
 
 Read `storyboard_read.sceneVideoTiming` before making images. A location change needs its own scene. For a reverse angle, use the same location identity and locate the opposite subject against actual landmarks. Translate the scene axis, staging and fixed landmarks into the English shot prompt. Resolve any reported duration excess with the author before rendering.
@@ -68,7 +98,7 @@ the scene opening or the first card's own composition image. The follow-up reque
 carry seating, actor spacing and world landmarks. A reverse angle still starts from its own
 directional view or camera-matched set. Keep the focus, opening action, cast in frame and
 prop state of the current card. A tight opening may show only part of the space, so save the
-wider layout in the scene and location plan. On Codex, the planner keeps the leading
+wider layout in the scene and location plan. On the Codex image route, the planner keeps the leading
 images separate and arranges references beyond the fourth in a fifth image, with matching
 row and column labels. Use the ordered handoff exactly as returned.
 
@@ -161,7 +191,7 @@ to 16, astra-genai-native and an MLX Qwen-Image-2.1 pack up to 10, MLX FLUX.2 kl
 Mage-Flow Edit up to 4; never switch silently. GPT Image takes one format per request, so a
 mixed PNG/JPEG set goes up as PNG copies in `storyboard/images/inputs/`. A host selection
 returns the inputs, save path and `requestId` without replacing the active frame. Generate
-with the selected host tool. For Codex pass the ordered inputs to `referenced_image_paths`, including any packed reference sheet. Save the exact requested file, inspect it, then call
+with the selected host tool. Only on the Codex route, pass the ordered inputs to `referenced_image_paths`, including any packed reference sheet. Save the exact requested file, inspect it, then call
 `shot_image {path, id, frame, action:"complete", requestId, usedReferenceImages}`. Copy the paths from the actual host call in order. If they differ from the handoff, regenerate with the required inputs.
 Completion decodes the output and verifies that the saved request still matches its inputs;
 it does not generate or charge again. If the request is stale, retain the candidate file
@@ -228,7 +258,14 @@ For a match across a cut, pass `matchShot` with the earlier shot ID whose last
 picture shows the same cast and wardrobe. Check those pictures before reuse.
 The current guide controls the pose, framing and who appears.
 
-For a correction to an existing frame, call `shot_image` with `editExisting:true`.
+For a saved guide, pass its one-based `guideFrame`, `editExisting:true`, a specific
+English change in `prompt` and optional `preserve`. Omit frame and role. Keep the
+same guide index on completion. The staged guide goes first when present, followed
+by the saved picture for that exact row. Do not combine with reframe, a crop, a
+face panel or proportion correction. If the guide has no picture, compose it first.
+Check the neighbouring pictures again for contact, focus, position and prop scale.
+
+For a correction to an existing start or end frame, call `shot_image` with `editExisting:true`.
 Write only the requested change in `prompt`; use `preserve` for explicit invariants.
 For facial identity or character likeness corrections, also pass `faceCharacter` with the visible character ID. The model receives the saved frame first and the registered face panel second. Keep the frame’s wardrobe and composition. For a new shot, compose with the cast panels even when the previous shot supplies continuity. For other targeted edits the saved frame is the sole image input. Its dimensions are reused unless `size` is
 specified, and the output is a new version. Omit `location` and `props`; update their

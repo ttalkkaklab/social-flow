@@ -1,6 +1,7 @@
-import { buildSequenceDirectingContext } from './directing-context.js';
+import { shotCameraWorkSchema } from './msr-opening.js';
+import { buildBoardDirectingContext, isPhotographicShot, readBoardCycleGroups, sceneShotKeys } from './directing-context.js';
 import { resolveSequenceDirecting } from './directing-resolver.js';
-import { compareShotDirection, effectiveShotDirection, sameCameraSetup, sameIntentMeaning, validIntentMeaning, type ShotDirectionSnapshot } from './viewer-intent.js';
+import { readyIntent, compareShotDirection, effectiveShotDirection, hasIntentionalHoldMotif, sameCameraSetup, sameIntentMeaning, validIntentMeaning, type ShotDirectionSnapshot } from './viewer-intent.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { closeSync, constants, fstatSync, mkdirSync, openSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -19,8 +20,15 @@ import { cameraDetailConflict, cameraDrift, cameraPromptSections, resolvedDirect
 
 const load = createRequire(import.meta.url);
 const text = z.string().trim().min(1);
+const conflictResolution = z.object({
+  code:text.describe('Exact conflict code from packet.unresolvedConflicts on this shot.'),
+  momentId:text.optional().describe('Copy the momentId for each moment conflict. Give each conflicting moment its own resolution.'),
+  justification:text.describe('Specific visual reason this staging preserves readability and emotional intent without revising the board.'),
+}).strict();
 const assessment = z.object({shotIds:z.array(text).min(1), observation:text, alternative:text, reason:text,
-  modelDiscretion:z.literal(true).optional().describe('For one legacy shot without a camera decision, explicitly leave its camera to the model and explain why.')}).strict();
+  modelDiscretion:z.literal(true).optional().describe('For one legacy shot without a camera decision, explicitly leave its camera to the model and explain why.'),
+  conflictResolutions:z.array(conflictResolution).min(1).optional().describe('Required per unresolved conflict on this shot before recording ready without revising the board.'),
+}).strict();
 export const cameraAssessment = z.object({
   reviewer:text, independent:z.literal(true), verdict:z.enum(['ready','needs_changes']), assessments:z.array(assessment).min(1),
   corrections:text.optional().describe('How the current scene resolves the previous open review.'),
@@ -180,13 +188,16 @@ function cameraCoverage(board:Board, scene:Scene|undefined, cards:Shot[]) {
   const parts = new Map(scene?.parts?.map(part => [part.from,part]));
   // On a shot-video board a shot is decided once it states its own camera work; no scene rule decides for it.
   const shotOwned = load('../../skills/storyboard/references/shot-video.js').isShotVideo(board) as boolean;
+  const isV2 = load('../../skills/storyboard/references/shot-moments.js').composed(board);
   const hasMove = (value:unknown) => typeof value === 'string' &&
     (/^(?:hold|fixed|static|locked(?:[- ]off)?)[.!]?$/i.test(value.trim()) || sceneCameraMoves(value).length > 0);
   let partCamera = scene?.videoDirection?.camera;
   const unresolvedShotIds = cards.flatMap((card,index) => {
     const part = card.id && parts.get(card.id);
     if (part) partCamera = part.videoDirection?.camera ?? scene?.videoDirection?.camera;
-    const mode = card.shot?.render?.mode;
+    // On v2 boards the scene route owns the shot, as it does when saving viewer intent.
+    if (isV2 && !isPhotographicShot(scene,card)) return [];
+    const mode = (isV2 ? scene?.render?.mode : undefined) ?? card.shot?.render?.mode;
     if (mode && mode !== 'generated_video' && mode !== 'still_camera') return [];
     const camera = resolvedDirection(scene,[card]).shots[0]?.camera;
     const still = card.shot?.render?.camera as {effect?:string}|undefined;
@@ -273,19 +284,37 @@ function sceneDirectionSnapshots(scene:Scene|undefined, cards:Shot[]): Record<st
   return entries;
 }
 
+export interface CameraReviewConflict {
+  code: string;
+  shotId: string;
+  momentId?: string;
+  relatedShotIds?: readonly string[];
+  scenes?: readonly number[];
+  cycleId?: string;
+  requiresRead?: boolean;
+  message: string;
+}
+
 export function cameraReviewPacket(episode:string, board:Board, sceneNo:number, confineRoot?:string) {
   const scene = board.STRUCTURE?.scenes?.find(s => s.no === sceneNo);
   const cards = (board.SCENES ?? []).filter(s => s.scene === sceneNo);
   if (!cards.length) throw new Error('camera_review_scene_missing: no shots in scene ' + sceneNo);
   const { boardDirection } = load('../../skills/_shared/episode-authoring/storyboard.js');
   const contract = load('../../skills/storyboard/references/structure-contract.js');
+  const geography = load('../../skills/storyboard/references/shot-geography.js');
+  const spatial = load('../../skills/storyboard/references/spatial-continuity.js').sceneState(board);
+  const turns = geography.turns(board.SCENES ?? [],spatial) as {lines:unknown[]; eyeline?:unknown; conflicts:{code:string;message:string}[]}[];
+  const related = cards.map(card => turns[board.SCENES!.indexOf(card)]);
+  const spatialEvidence = cards.map(c=>spatial.get(c.id)).filter(Boolean);
   const edits = contract.sceneEditReview(board,undefined,placedJoinAudio(board,join(episode,'storyboard')));
   const edit = edits.find((row:{scene:number}) => row.scene === sceneNo);
   const nextOpening = edit?.incoming && board.SCENES?.find(shot => shot.scene === edit.nextScene && !['broll','outro'].includes(shot.type ?? ''));
   const nextScene = edit?.nextScene && board.STRUCTURE?.scenes.find(row => row.no === edit.nextScene);
   const notes = playbackNotes().receipt(join(episode,'storyboard'),sceneNo);
-  const directionRevision = routingHash([boardDirection({FORMAT:board.FORMAT, STRUCTURE:{scenes:scene ? [scene] : []}, SCENES:cards}),
+  const localRevision = routingHash([boardDirection({FORMAT:board.FORMAT, STRUCTURE:{scenes:scene ? [scene] : []}, SCENES:cards}),
     ...(edit ? [edit] : []),
+    ...(related.some(t => t.lines.length || t.eyeline) ? [related] : []),
+    ...(spatialEvidence.length ? [spatialEvidence] : []),
     ...(nextOpening ? [boardDirection({SCENES:[nextOpening]}),
       startImageBasis(nextOpening,board.FORMAT,sceneImageDirection(board,nextOpening))] : []),
     // A picture bound to the current planned opening fills an empty slot; only an opening
@@ -302,29 +331,110 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number, 
   const coverage = cameraCoverage(board,scene,cards);
   const pictures = registeredPictures(episode,scene,cards,nextOpening,nextScene,confineRoot);
   const advice:string[] = [];
+  const unresolvedConflicts: CameraReviewConflict[] = [];
+  const directionProblems:string[] = [];
   if (notes.invalid) advice.push('observed_read_stale: recover the unreadable scene playback notes before marking the clip.');
   const moments = load('../../skills/storyboard/references/shot-moments.js');
   const views = load('../../skills/storyboard/references/shot-view.js');
   const isV2 = moments.composed(board) as boolean;
-  const directingReport = resolveSequenceDirecting(buildSequenceDirectingContext(board, scene, cards));
+  const shotVideoRules = load('../../skills/storyboard/references/shot-video.js') as {
+    isShotVideo(board:unknown):boolean; isGeneratedShot(scene:unknown,card:unknown):boolean; callCard(card:unknown):unknown;
+  };
+  const cycleFile = join(episode, 'storyboard', 'story-cycles.json');
+  const cycleBytes = readBoundedBytes(cycleFile, confineRoot);
+  const cycleHash = cycleBytes ? createHash('sha256').update(cycleBytes).digest('hex') : null;
+  const boardCtx = buildBoardDirectingContext(board, {
+    storyboardDir:join(episode,'storyboard'),
+    cycleGroups: readBoardCycleGroups(board, undefined, cycleBytes),
+  });
+  const directingReport = resolveSequenceDirecting(boardCtx);
   const currentDirections = sceneDirectionSnapshots(scene, cards);
+  const {byCard, labels:sceneShotIds} = sceneShotKeys(boardCtx, cards);
   const baseline = record?.approvedBaseline ?? record?.shotDirections;
   const directionChanges: Record<string, { changes: string[]; regressions: string[] }> = {};
   for (const [idx, card] of cards.entries()) {
     const id = card.id ?? 'shot-' + (idx + 1);
     const depth = card.shot?.depth;
-    const mode = scene?.render?.mode ?? card.shot?.render?.mode ?? 'generated_video';
-    const photographic = !['broll', 'outro'].includes(card.type ?? '') && (mode === 'generated_video' || mode === 'still_camera');
+    const photographic = byCard.get(card)?.photographic === true;
+    if (photographic) for (const issue of related[idx].conflicts) {
+      advice.push(issue.code+': '+id+' '+issue.message);
+      if (isV2) unresolvedConflicts.push({...issue,shotId:id});
+    }
+    if (photographic && isV2) {
+      for (const issue of spatial.get(id)?.issues ?? []) {
+        // Existing footage can be reviewed without a recoverable set. A new
+        // image still requires the map in the request builder.
+        if (issue.startsWith('spatial_unmapped')) advice.push(id+' '+issue+' before requesting new images.');
+        else directionProblems.push(id+' '+issue);
+      }
+      const optics = card.visual?.camera as {lensMm?:number}|undefined;
+      const lens = spatial.get(id)?.frames[0]?.camera?.lensMm;
+      if (optics?.lensMm && lens && Math.abs(lens-optics.lensMm)>1)
+        directionProblems.push('camera_lens_mismatch: '+id+' set uses '+lens+' mm, shot asks for '+optics.lensMm+' mm.');
+      const rack = card.shot?.techniques?.find(t=>t.id==='camera.rack-focus');
+      if (rack) {
+        if (!spatial.get(id)?.frames?.length)
+          directionProblems.push('camera_focus_map: '+id+' supply the camera and both measured focus planes before a rack.');
+        const states = card.moments ?? [];
+        const mentions = (state:string | undefined, phrase:string | undefined) =>
+          !!phrase?.trim() && state?.toLowerCase().includes(phrase.trim().toLowerCase());
+        const cue = states.findIndex(m=>mentions(m.visible,rack.on));
+        const landing = states.find((m,index)=>index>cue && index>0 && m.readWindow && m.readWindow.start>0 &&
+          mentions(m.visible,rack.to));
+        if (cue<0 || !landing || !card.visual?.guideFrames?.some(g=>g.momentIds?.includes(landing.id) &&
+            !g.triggers?.includes('opening') && g.cameraAnchor!=='start'))
+          directionProblems.push('camera_rack_anchor: '+id+' put the English on cue in an earlier moment, then name the receiving subject in a separate guided moment.');
+        if (!rack.from || !rack.to || !rack.on || rack.from===rack.to || depth?.mode!=='shallow' || depth.focus!==rack.from)
+          directionProblems.push('camera_rack_planes: '+id+' name different from/to planes, shallow opening focus and the exact on cue.');
+        if (!landing || landing.readWindow!.end<=landing.readWindow!.start || landing.readWindow!.end>(card.duration ?? 0))
+          directionProblems.push('camera_rack_settle: '+id+' mark the readable interval after the pull in a later moment.readWindow.');
+      }
+      const plan = card.shot;
+      const generated = shotVideoRules.isGeneratedShot(scene,card);
+      if (generated && !readyIntent(card,scene))
+        directionProblems.push(`camera_intent_stale: ${id} needs direction based on its current saved feel and info.`);
+      const missing = [
+        !plan?.feel?.trim() && 'feel', !plan?.info?.trim() && 'info',
+        !contract.VOCAB.SCALES.includes(plan?.size) && 'size',
+        (!contract.VOCAB.ANGLES.includes(plan?.angle) || plan?.angle === 'over') && 'angle',
+        !depth && 'depth',
+      ].filter(Boolean);
+      if (missing.length) directionProblems.push(`camera_direction_incomplete: ${id} needs ${missing.join(', ')} before review.`);
+      if (generated && plan?.cameraWork) {
+        const work = shotCameraWorkSchema.safeParse(plan.cameraWork);
+        if (!work.success) for (const issue of work.error.issues)
+          directionProblems.push(`camera_work_invalid: ${id} ${issue.path.join('.')} ${issue.message}`);
+      }
+      if (depth) for (const error of contract.validateDepth(depth)) {
+        directionProblems.push(`camera_depth_invalid: ${id} ${error}`);
+      }
+    }
     if (photographic && (card.shot?.feel || card.shot?.info) && !depth) {
       advice.push('camera_depth_unset: '+id+' needs a sharp subject or planes that support its viewer response and discovery order.');
     }
     if (photographic && (card.shot?.feel || card.shot?.info) && !card.shot?.angle) {
       advice.push('camera_angle_unset: '+id+' needs an authored camera angle (eye, low, high, dutch, overhead or ground) that serves its viewer response and discovery order.');
     }
-    if (photographic && (card.shot?.feel || card.shot?.info)) {
-      const guide = directingReport.shots[id];
+    const key = byCard.get(card)?.shotId;
+    if (photographic && key) {
+      const guide = directingReport.shots[key];
       for (const finding of guide?.findings ?? []) {
         advice.push(`${finding.code}: ${id} ${finding.message}`);
+        if (finding.consequential) {
+          if (isV2 && (finding.code === 'shot_static_travel' || finding.code === 'moment_framing_mismatch')) directionProblems.push(`${finding.code}: ${id} ${finding.message}`);
+          const moment = finding.code === 'moment_coverage_conflict' && finding.momentId
+            ? card.moments?.find(m => m.id === finding.momentId) : undefined;
+          // A required picture with a timed read is still a commitment if the
+          // separate flag was omitted. An optional cutaway can be justified.
+          const reqRead = moment?.requiresRead || moment?.pictureNeed==='required' && moment.readWindow;
+          unresolvedConflicts.push({
+            code: finding.code,
+            shotId: id,
+            ...(finding.momentId ? { momentId: finding.momentId } : {}),
+            ...(reqRead ? { requiresRead: true } : {}),
+            message: finding.message,
+          });
+        }
       }
     }
     if (baseline?.[id]) {
@@ -332,17 +442,26 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number, 
       if (diff.changes.length) {
         directionChanges[id] = diff;
         if (sameIntentMeaning(baseline[id], currentDirections[id]) && diff.regressions.length) {
-          advice.push(`camera_emotion_regression: ${id} changed direction while feel/info stayed unchanged (${diff.regressions.join('; ')}). Confirm emotional staging was not flattened.`);
+          const msg = `${id} changed direction while feel/info stayed unchanged (${diff.regressions.join('; ')}). Confirm emotional staging was not flattened.`;
+          advice.push(`camera_emotion_regression: ${msg}`);
+          unresolvedConflicts.push({ code: 'camera_emotion_regression', shotId: id, message: msg });
         }
       }
     }
-    if (idx > 0 && photographic) {
+    if (idx > 0 && photographic && !hasIntentionalHoldMotif(card, scene)) {
       const prevId = cards[idx - 1].id ?? 'shot-' + idx;
       const prevSnap = currentDirections[prevId];
       const currSnap = currentDirections[id];
       if (prevSnap && currSnap && validIntentMeaning(prevSnap) && validIntentMeaning(currSnap) &&
           !sameIntentMeaning(prevSnap, currSnap) && sameCameraSetup(prevSnap, currSnap)) {
-        advice.push(`camera_setup_repeated_review: ${prevId} and ${id} have distinct feel/info but share identical camera staging (${currSnap.size}, ${currSnap.angle}, ${currSnap.cameraTechnique ?? 'static'}). Verify continuity edits did not erase emotional contrast.`);
+        const msg = `${prevId} and ${id} have distinct feel/info but share identical camera staging (${currSnap.size}, ${currSnap.angle}, ${currSnap.cameraTechnique ?? 'static'}). Verify continuity edits did not erase emotional contrast.`;
+        advice.push(`camera_setup_repeated_review: ${msg}`);
+        unresolvedConflicts.push({
+          code: 'camera_setup_repeated_review',
+          shotId: id,
+          relatedShotIds: [prevId, id],
+          message: msg,
+        });
       }
     }
     if (scene && isV2 && card.moments?.length) {
@@ -355,7 +474,11 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number, 
     }
     if (card.shot?.size && card.visual?.camera?.view) {
       const conflicts = views.framingConflicts(card.shot.size,card.visual.camera.view,'',views.withoutPeople(card));
-      if (conflicts.length) advice.push('shot_framing_conflict: '+card.id+' '+conflicts.join('. '));
+      if (conflicts.length) {
+        const msg = conflicts.join('. ');
+        advice.push('shot_framing_conflict: '+id+' '+msg);
+        unresolvedConflicts.push({ code: 'shot_framing_conflict', shotId: id, message: msg });
+      }
     }
     let previous: string | null | undefined;
     (card.visual?.guideFrames ?? []).forEach((guide,index) => {
@@ -374,33 +497,119 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number, 
     }
     if (cw?.end && /\b(?:tight|close-up|closer|mcu|cu|near the dirt)\b/i.test(cw.end) && /\b(?:wide|full shot|establishing|ws|els|fs|ls)\b/i.test(`${card.shot?.size ?? ''} ${(card.visual?.camera?.view as {crop?:string})?.crop ?? ''}`)) {
       const hasEndAnchor = Boolean((card.visual?.frames as {end?:string}|undefined)?.end || card.visual?.guideFrames?.some(g => g.cameraAnchor === 'end' && g.path));
+      if (isV2 && !card.visual?.guideFrames?.some(g=>g.cameraAnchor==='end') && !hasEndAnchor)
+        directionProblems.push('camera_landing_missing: '+id+' plan an end guide for this change of scale before prompts.');
       if (!hasEndAnchor) advice.push(
         `camera_landing_unpinned: ${card.id} requests a tight landing in cameraWork.end without a bound End composition image.`);
     }
   }
+  const seenAdvice = new Set(advice);
+  const sequenceEvidence = [];
   for (const finding of directingReport.sequenceFindings) {
-    advice.push(`${finding.code}: ${finding.shotId ? finding.shotId + ' ' : ''}${finding.message}`);
+    const ownsShot = Boolean(finding.shotId && sceneShotIds.has(finding.shotId));
+    const touchesScene = ownsShot || Boolean(finding.relatedShotIds?.some(id => sceneShotIds.has(id)));
+    if (!touchesScene) continue;
+    if (ownsShot && finding.consequential) sequenceEvidence.push(finding);
+    const line = `${finding.code}: ${finding.shotId ? finding.shotId + ' ' : ''}${finding.message}`;
+    if (!seenAdvice.has(line)) {
+      seenAdvice.add(line);
+      advice.push(line);
+    }
+    if (ownsShot && finding.consequential && finding.shotId) {
+      unresolvedConflicts.push({
+        code: finding.code,
+        shotId: sceneShotIds.get(finding.shotId)!,
+        ...(finding.relatedShotIds ? { relatedShotIds: finding.relatedShotIds } : {}),
+        ...(finding.scenes ? { scenes: finding.scenes } : {}),
+        ...(finding.cycleId ? { cycleId: finding.cycleId } : {}),
+        message: finding.message,
+      });
+    }
   }
+
+  // Expose surrounding cross-scene shots and cycle context so an independent scene reviewer sees neighboring setups.
+  const photographicBoardShots = boardCtx.shots.filter(s => s.photographic);
+  const firstSceneBoardIdx = photographicBoardShots.findIndex(s => sceneShotIds.has(s.shotId));
+  let lastSceneBoardIdx = -1;
+  for (let i = photographicBoardShots.length - 1; i >= 0; i--) {
+    if (sceneShotIds.has(photographicBoardShots[i].shotId)) { lastSceneBoardIdx = i; break; }
+  }
+  const summarizeNeighbor = (s: typeof photographicBoardShots[number] | undefined) => s ? {
+    id: s.shotId,
+    ...(s.sceneNo !== undefined ? { sceneNo: s.sceneNo } : {}),
+    ...(s.cycleId ? { cycleId: s.cycleId } : {}),
+    ...(s.cycleSteps?.length ? { cycleSteps: s.cycleSteps } : {}),
+    ...(s.camera.size ? { size: s.camera.size } : {}),
+    ...(s.closingSize ? { closingSize: s.closingSize } : {}),
+    angle: s.camera.angle,
+    ...(s.camera.cameraTechnique ? { cameraTechnique: s.camera.cameraTechnique } : {}),
+    ...(s.camera.depthMode ? { depthMode: s.camera.depthMode } : {}),
+    ...(s.camera.focusTarget ? { focusTarget: s.camera.focusTarget } : {}),
+    ...(s.camera.rackFocus ? { rackFocus: s.camera.rackFocus } : {}),
+    ...(s.feel ? { feel: s.feel } : {}),
+    ...(s.info ? { info: s.info } : {}),
+  } : undefined;
+  const previousNeighbor = firstSceneBoardIdx > 0 ? summarizeNeighbor(photographicBoardShots[firstSceneBoardIdx - 1]) : undefined;
+  const nextNeighbor = lastSceneBoardIdx >= 0 && lastSceneBoardIdx < photographicBoardShots.length - 1
+    ? summarizeNeighbor(photographicBoardShots[lastSceneBoardIdx + 1])
+    : undefined;
+  const touchingCycles = boardCtx.cycleGroups
+    .filter(g => g.shotIds.some(id => sceneShotIds.has(id)))
+    .map(g => ({
+      cycleId: g.cycleId,
+      ...(g.title ? { title: g.title } : {}),
+      shotIds: g.shotIds,
+      sceneShotIds: g.shotIds.filter(id => sceneShotIds.has(id)),
+      ...(g.stepShots ? {
+        stepsOnScene: Object.fromEntries(
+          Object.entries(g.stepShots)
+            .map(([step, ids]) => [step, (ids ?? []).filter(id => sceneShotIds.has(id))] as const)
+            .filter(([, ids]) => ids.length > 0),
+        ),
+      } : {}),
+    }));
+  const crossSceneContext = (previousNeighbor || nextNeighbor || touchingCycles.length)
+    ? {
+        ...(previousNeighbor ? { previousShot: previousNeighbor } : {}),
+        ...(nextNeighbor ? { nextShot: nextNeighbor } : {}),
+        ...(touchingCycles.length ? { cycles: touchingCycles } : {}),
+      }
+    : undefined;
+  // A change outside this scene can add or resolve a conflict. Exclude
+  // receipt-dependent advice so recording an approval cannot stale itself.
+  const directionRevision = touchingCycles.length || sequenceEvidence.length
+    ? routingHash([localRevision, touchingCycles, sequenceEvidence,
+        ...(board.STRUCTURE?.version==='structure-v2' ? [board.STRUCTURE.sequences] : []),
+        sequenceEvidence.length ? crossSceneContext : undefined]) : localRevision;
   const revision = routingHash([directionRevision,pictures,...(notes.hash ? [notes.hash] : [])]);
   // A newly named composition changes the model's reference set. An ordinary
   // first picture in an existing frame slot can still be completed after review.
   const newComposition = Object.keys(pictures).some(slot=>slot.includes('-composition-') && !record?.pictures?.[slot]);
   const current = record?.directionRevision === directionRevision && record.pictures && !newComposition &&
     Object.entries(record.pictures).every(([slot,seen])=>pictures[slot]?.path === seen.path && pictures[slot]?.sha256 === seen.sha256);
-  const stale = !current || (record?.verdict === 'ready' && (!!coverage.routeProblems?.length || missingCameraDecisions(coverage,record).length > 0));
-  const status = !record ? 'missing' : stale ? 'stale' : record.verdict;
-  const shotVideoRules = load('../../skills/storyboard/references/shot-video.js') as {isShotVideo(board:unknown):boolean; callCard(card:unknown):unknown};
+  // A matched paid image can still be collected when only new review checks fail.
+  const reviewedInputs = !!current && record?.verdict === 'ready' && !coverage.routeProblems?.length &&
+    !missingCameraDecisions(coverage,record).length;
+  if (directionProblems.length) (coverage.routeProblems ??= []).push(...directionProblems);
   const shotCard = (card:Shot) => shotVideoRules.isShotVideo(board) ? shotVideoRules.callCard(card) : card;
   const shots = cards.map((s,i) => {
     const id = s.id ?? 'shot-' + (i+1);
-    const guide = directingReport.shots[id];
+    const shotCtx = byCard.get(s);
+    const guide = shotCtx && directingReport.shots[shotCtx.shotId];
     const hint = guide?.opening;
+    const shotConflicts = unresolvedConflicts.filter(c => c.shotId === id);
     return {
     id, action:s.summary ?? s.title, camera:s.visual?.camera, framing:s.shot?.size,
+    eyeline:related[i].eyeline, dialogueTurns:related[i].lines, spatial:spatial.get(id),
+    optics:load('../../skills/storyboard/references/scene-direction.js').opticsWords(s.visual?.camera) || undefined,
     coverage:s.shot?.coverage, authoredPrompt:s.videoDirection?.prompt,
     feel:s.shot?.feel, info:s.shot?.info, why:s.shot?.why, angle:s.shot?.angle, observedReads:notes.shots[s.id ?? ''],
+    ...(shotCtx?.cycleId ? {cycleId:shotCtx.cycleId} : {}),
+    ...(shotCtx?.cycleSteps?.length ? {cycleSteps:shotCtx.cycleSteps} : {}),
+    ...(guide?.basis ? {directingBasis:guide.basis} : {}),
     ...(hint ? {directingHint:hint} : {}),
     ...(guide?.moments.length ? {momentRequirements:guide.moments} : {}),
+    ...(shotConflicts.length ? {conflicts:shotConflicts} : {}),
     arrangement:s.shot?.arrangement, cutRole:s.shot?.cutRole, landing:s.shot?.landing,
     cast:contract.castOf(s), bystanders:s.visual?.bystanders, expressions:s.visual?.expression,
     imageMarks:s.visual?.guideFrames?.map((row,i)=>({guideFrame:i+1,picture:row.picture,
@@ -416,8 +625,23 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number, 
     design:s.shot?.videoDesign, guideFrames:s.visual?.guideFrames, opening:(s.visual?.frames as {start?:string}|undefined)?.start,
     transition:s.timeline?.transitionCue ?? s.transitionCue ?? s.timeline?.transition, edit:s.edit,
   };});
-  return {sceneNo, revision, directionRevision, pictures, status, cameraCoverage:coverage,
+  let stale = !current;
+  if (current && record?.verdict === 'ready') {
+    try {
+      validateReview({shots,cameraCoverage:coverage,unresolvedConflicts},record,isV2,true);
+    } catch (error) {
+      stale = true;
+      advice.push((error as Error).message);
+    }
+  }
+  const status = !record ? 'missing' : stale ? 'stale' : record.verdict;
+  return {sceneNo, revision, directionRevision, cycleHash, pictures, status, cameraCoverage:coverage,
+    scope:'Camera plan only. Use composition_check for picture and continuity evidence.',
+    continuityDecision:'unverified' as const,
+    ...(reviewedInputs && stale ? {reviewedInputs:true} : {}),
     ...(advice.length ? {advice} : {}),
+    ...(unresolvedConflicts.length ? {unresolvedConflicts} : {}),
+    ...(crossSceneContext ? {crossSceneContext} : {}),
     ...(Object.keys(directionChanges).length ? {directionChanges} : {}),
     sceneEdit:edit, sceneEditFindings:edit ? contract.sceneEditFindings([edit]) : [], scene:{place:scene?.place, event:scene?.event, turn:scene?.turn,
     emotion:scene?.videoDirection?.emotion,
@@ -458,18 +682,102 @@ export function recordObservation(episode:string, board:Board, sceneNo:number, e
   return cameraReviewPacket(episode,board,sceneNo);
 }
 
-export function recordSceneCameraReview(episode:string, board:Board, sceneNo:number, expectedRevision:string, input:Review, expectedFileHash?:string) {
-  const review = cameraAssessment.parse(input);
-  const previous = receiptAt(episode,sceneNo);
-  const notes = playbackNotes().receipt(join(episode,'storyboard'),sceneNo);
-  const packet = cameraReviewPacket(episode,board,sceneNo);
-  if (packet.revision !== expectedRevision) throw new Error('camera_review_stale: prepare the current scene before recording its review');
+const SUPERFICIAL_RESOLUTION_RE = /^(?:ok|okay|fine|good|valid|pass|approved?|intentional(?:\s+hold)?|keep(?:\s+as\s+is|\s+static|\s+hold)?|no\s+change(?:\s+needed)?|acceptable|confirmed|looks?\s+(?:good|fine|ok))\.?$/iu;
+
+function assertConsequentialConflictsReviewed(
+  packet: ReviewInput,
+  review: Review,
+  recorded: boolean,
+) {
+  const conflicts = packet.unresolvedConflicts ?? [];
+  if (!conflicts.length) return;
+
+  for (const conflict of conflicts) {
+    if (conflict.code === 'moment_coverage_conflict' && conflict.requiresRead) {
+      throw new Error(
+        `camera_review_conflict_unresolved: ${conflict.shotId}/${conflict.momentId ?? 'moment'} has requiresRead:true or a timed required picture while moment_coverage_conflict remains open (${conflict.message}). Revise size, cameraWork or landing on the board before recording ready.`,
+      );
+    }
+  }
+
+  const byShot = new Map<string, CameraReviewConflict[]>();
+  for (const c of conflicts) {
+    const list = byShot.get(c.shotId) ?? [];
+    list.push(c);
+    byShot.set(c.shotId, list);
+  }
+
+  const normText = (s: string) => s.normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' ').replace(/[.!?]+$/, '');
+  const seenAcrossShots = new Map<string, string>();
+
+  for (const [shotId, shotConflicts] of byShot) {
+    const key = (c:{code:string;momentId?:string}) => c.momentId ? c.code + '/' + c.momentId : c.code;
+    const uniqueCodes = [...new Set(shotConflicts.map(key))];
+    const codeSet = new Set(uniqueCodes);
+    const rows = review.assessments.filter(r => r.shotIds.includes(shotId));
+    if (rows.length !== 1 || rows[0].shotIds.length !== 1) {
+      throw new Error(
+        `camera_review_conflict_unresolved: ${shotId} has unresolved directing conflicts (${uniqueCodes.join(', ')}); review ${shotId} in its own single-shot assessment or record verdict "needs_changes".`,
+      );
+    }
+    const row = rows[0];
+    // Approval resets the comparison baseline. Its regression no longer appears on the next read.
+    const resolutions = (row.conflictResolutions ?? []).filter(r =>
+      !(recorded && r.code === 'camera_emotion_regression' && !codeSet.has(r.code)));
+    const seenCodes = new Set<string>();
+    for (const res of resolutions) {
+      if (!codeSet.has(key(res)) || seenCodes.has(key(res))) {
+        throw new Error(
+          `camera_review_conflict_invalid: ${shotId} conflictResolutions must list only active conflict codes on ${shotId} (${uniqueCodes.join(', ')}) once each.`,
+        );
+      }
+      seenCodes.add(key(res));
+    }
+    const missingCodes = uniqueCodes.filter(code => !seenCodes.has(code));
+    if (missingCodes.length) {
+      const details = shotConflicts.filter(c => missingCodes.includes(key(c))).map(c => `${c.code}: ${c.message}`).join(' | ');
+      throw new Error(
+        `camera_review_conflict_unresolved: ${shotId} leaves ${missingCodes.join(', ')} unaddressed (${details}). Record verdict "needs_changes" and revise size, angle, movement or depth to serve feel/info, or supply a shot-specific conflictResolutions justification explaining why an intentional hold keeps the cue legible.`,
+      );
+    }
+    const rowBase = new Set([normText(row.observation), normText(row.alternative), normText(row.reason)]);
+    for (const res of resolutions) {
+      const compact = res.justification.trim().replace(/\s+/g, ' ');
+      const words = compact.split(/[\s,.;:!?()[\]{}"'“”‘’/]+/).filter(Boolean);
+      const normalized = normText(compact);
+      if (compact.length < 20 || words.length < 4 || SUPERFICIAL_RESOLUTION_RE.test(compact)) {
+        throw new Error(
+          `camera_review_conflict_superficial: ${shotId} (${res.code}) needs a concrete visual justification explaining how the cue remains legible without revising the board.`,
+        );
+      }
+      if (rowBase.has(normalized)) {
+        throw new Error(
+          `camera_review_conflict_superficial: ${shotId} (${res.code}) repeats generic assessment text instead of explaining the specific conflict trade-off.`,
+        );
+      }
+      const priorOwner = seenAcrossShots.get(normalized);
+      if (priorOwner) {
+        throw new Error(
+          `camera_review_conflict_superficial: ${shotId} (${res.code}) copies the same conflict justification used on ${priorOwner}; evaluate each shot's visual evidence independently.`,
+        );
+      }
+      seenAcrossShots.set(normalized, shotId + '/' + key(res));
+    }
+  }
+}
+interface ReviewInput {
+  shots: {id:string;feel?:string;info?:string;camera?:NonNullable<Shot['visual']>['camera'];landing?:NonNullable<Shot['shot']>['landing']}[];
+  cameraCoverage:ReturnType<typeof cameraCoverage>;
+  unresolvedConflicts?:CameraReviewConflict[];
+}
+
+function validateReview(packet:ReviewInput, review:Review, isV2:boolean, recorded=false) {
   const ids = new Set(packet.shots.map(s=>s.id));
   const assessed = new Set(review.assessments.flatMap(row=>row.shotIds));
   if (assessed.size !== ids.size || [...ids].some(id=>!assessed.has(id)))
     throw new Error('camera_review_coverage: cover exactly the shots in the prepared scene');
   // A single approval for several different discoveries hides which cue the reviewer saw.
-  if (review.verdict === 'ready' && load('../../skills/storyboard/references/shot-moments.js').composed(board)) {
+  if (review.verdict === 'ready' && isV2) {
     const normalize = (value?:string) => value?.normalize('NFC').trim().toLowerCase().replace(/\s+/g,' ').replace(/[.!?]+$/,'') || '';
     const intentions = new Map(packet.shots.map(s=>{
       const info = normalize(s.info);
@@ -492,13 +800,39 @@ export function recordSceneCameraReview(episode:string, board:Board, sceneNo:num
       ? 'state the camera work of ' + missing.join(', ') + ' with shot_icons move. A held frame is camera.static with its reason.'
       : 'choose a camera move, a deliberate hold or an applicable scene or part camera policy for ' +
         missing.join(', ') + (coverage.allowsModelDiscretion ? '. To leave a legacy shot to the model, explain that decision in its own assessment with modelDiscretion:true.' : '.')));
+  if (review.verdict !== 'ready') return;
+  assertConsequentialConflictsReviewed(packet,review,recorded);
+  const normalize = (s:string) => s.normalize('NFC').toLowerCase().replace(/[\p{P}\s]+/gu,' ').trim();
+  const seenRows = new Set<string>();
+  const seenShots = new Set<string>();
+  for (const row of review.assessments) {
+    const fields = [row.observation,row.alternative,row.reason].map(normalize);
+    if (fields.some(s => !s || SUPERFICIAL_RESOLUTION_RE.test(s) || /^(?:n a|none|tbd|todo|확인|좋음|통과|적절|이상 없음|문제 없음|오케이|승인)$/u.test(s)) ||
+        new Set(fields).size !== fields.length || (isV2 && seenRows.has(JSON.stringify(fields)))) {
+      throw new Error('camera_review_superficial: '+row.shotIds.join(', ')+' needs a visible cue, a different framing or move, and a reason tied to the cue.');
+    }
+    seenRows.add(JSON.stringify(fields));
+    for (const id of row.shotIds) {
+      if (seenShots.has(id)) throw new Error('camera_review_coverage: assess '+id+' once.');
+      seenShots.add(id);
+    }
+  }
+}
+
+export function recordSceneCameraReview(episode:string, board:Board, sceneNo:number, expectedRevision:string, input:Review, expectedFileHash?:string) {
+  const review = cameraAssessment.parse(input);
+  const previous = receiptAt(episode,sceneNo);
+  const notes = playbackNotes().receipt(join(episode,'storyboard'),sceneNo);
+  const packet = cameraReviewPacket(episode,board,sceneNo);
+  if (packet.revision !== expectedRevision) throw new Error('camera_review_stale: prepare the current scene before recording its review');
+  validateReview(packet,review,load('../../skills/storyboard/references/shot-moments.js').composed(board));
+  const sceneObj = board.STRUCTURE?.scenes?.find(s => s.no === sceneNo);
+  const sceneCards = (board.SCENES ?? []).filter(s => s.scene === sceneNo);
   if (review.verdict === 'ready' && previous.record?.verdict === 'needs_changes' && previous.record.revision === packet.revision)
     throw new Error('camera_review_unresolved: revise the scene and recheck the outstanding findings');
   const resolves = review.verdict === 'ready' && previous.record?.verdict === 'needs_changes';
   if (resolves && !review.corrections)
     throw new Error('camera_review_resolution_required: describe the correction verified against the previous findings');
-  const sceneObj = board.STRUCTURE?.scenes?.find(s => s.no === sceneNo);
-  const sceneCards = (board.SCENES ?? []).filter(s => s.scene === sceneNo);
   const shotDirections = sceneDirectionSnapshots(sceneObj, sceneCards);
   const approvedBaseline = review.verdict === 'ready'
     ? shotDirections
@@ -515,7 +849,8 @@ export function recordSceneCameraReview(episode:string, board:Board, sceneNo:num
   const temporary = previous.file + '.' + randomUUID() + '.tmp';
   try {
     writeFileSync(temporary,JSON.stringify(record,null,2)+'\n',{flag:'wx',mode:0o600});
-    replaceBoardFile(directory,temporary,previous.file,{...observed,[previous.file]:previous.hash,[notes.file]:notes.hash,
+    replaceBoardFile(directory,temporary,previous.file,{...observed,
+      [join(directory,'story-cycles.json')]:packet.cycleHash,[previous.file]:previous.hash,[notes.file]:notes.hash,
       [file]:expectedFileHash ?? createHash('sha256').update(readFileSync(file)).digest('hex')});
   } finally { rmSync(temporary,{force:true}); }
   return record;
@@ -537,6 +872,7 @@ export function evaluateSceneCameraReadiness(episode:string, board:Board, sceneN
     const before = receiptAt(episode, sceneNo, confineRoot);
     const notes = playbackNotes().receipt(join(episode,'storyboard'), sceneNo);
     const packet = cameraReviewPacket(episode, board, sceneNo, confineRoot);
+    evidenceFiles[join(episode,'storyboard','story-cycles.json')] = packet.cycleHash;
     evidenceFiles[before.file] = before.hash;
     evidenceFiles[notes.file] = notes.hash;
     const scenesFile = join(episode,'storyboard','scenes.js');
@@ -554,14 +890,15 @@ export function evaluateSceneCameraReadiness(episode:string, board:Board, sceneN
 }
 
 /** Check the same receipt again under the board writer's compare-and-replace lock. */
-export function requireSceneCameraReviews(episode:string, board:Board, sceneNumbers:Iterable<number>, guards?:Record<string,string|null>) {
+export function requireSceneCameraReviews(episode:string, board:Board, sceneNumbers:Iterable<number>, guards?:Record<string,string|null>, collectingMatchedImage = false) {
   for (const sceneNo of new Set(sceneNumbers)) {
     const before = receiptAt(episode,sceneNo);
     const notes = playbackNotes().receipt(join(episode,'storyboard'),sceneNo);
-    const {status} = cameraReviewPacket(episode,board,sceneNo);
-    if (status !== 'ready') throw new Error('camera_review_required: scene ' + sceneNo + ' is ' + status +
+    const {status,cycleHash,reviewedInputs} = cameraReviewPacket(episode,board,sceneNo);
+    if (status !== 'ready' && !(collectingMatchedImage && reviewedInputs)) throw new Error('camera_review_required: scene ' + sceneNo + ' is ' + status +
       '. Use scene_camera_review prepare, independently review the camera, resolve findings, and record the current scene before drafting prompts.');
     if (guards) {
+      guards[join(episode,'storyboard','story-cycles.json')] = cycleHash;
       guards[before.file] = before.hash;
       guards[notes.file] = notes.hash;
       for (const picture of Object.values(before.record?.pictures ?? {}))

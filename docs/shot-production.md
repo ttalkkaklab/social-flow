@@ -18,7 +18,7 @@ Use this workflow for a direct Google Flow request. It needs Ego Lite on macOS a
 6. **Approve the cost.** Inspect the draft and credit quote. Confirm direct generation, the per-request limit and the channel total. Generate once with the same request ID. A batch needs an approved list and limits. It stops on a failed or uncertain request.
 7. **Download and select.** Observe the result, download the original and play it with sound. Check the visible speaker, exact words, timing and the last action. Choose a take explicitly and replay it on the storyboard.
 
-**Voice matching has a limit.** The pinned WAV stays local. If you accept an approximate match, the assistant listens to the sample and sends a performance description for each speaker. For an exact match, hold the shot. Flow cannot use the WAV as a direct voice reference.
+**Check the voices.** [Sync the custom Flow voice](../skills/_shared/flow-voice.md) for each speaker. Listen to the downloaded WAV on the storyboard cast card. Spoken shots require Ingredients. Verify the voice on each visible character and use an audio mention for off-screen speakers. Review the native soundtrack before selecting the take.
 
 If a request stalls, keep the `flow-` request ID. Check `flow_session` with `status` and then `observe` in the bound project. Resume the same request before considering another charge. The `stop` action blocks further local work. A remote render may still finish. [Flow procedure](../skills/generate-cut-videos/SKILL.md#google-flow-with-ego-lite)
 

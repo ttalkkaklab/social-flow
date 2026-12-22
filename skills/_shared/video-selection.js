@@ -51,6 +51,28 @@ function reviewMovies(board = {}, directory = '.') {
   };
 }
 
+// Blender staging stills and proxy frames stay local to composition work and never ride as opted-in production stills.
+function reviewStills(board = {}, directory = '.') {
+  const previews = (board.SCENES ?? []).flatMap(s => {
+    const {stagingPreview: p, video, location} = s?.visual ?? {};
+    const legacy = video?.previz;
+    const frames = legacy?.locationBinding || location?.renderer === 'blender' ? location?.frames : undefined;
+    return [p, p?.start, p?.middle, p?.end, ...Object.values(p?.waypoints ?? {}),
+      {path:legacy?.firstFrame, sha256:legacy?.locationBinding?.frameSha256}, frames?.start, frames?.end];
+  }).filter(Boolean);
+  const files = new Set(previews.filter(p => typeof p.path === 'string').map(p => path.resolve(directory, p.path)));
+  const hashes = new Set(previews.map(p => p.sha256).filter(Boolean));
+  return (file, sha256) => {
+    if (sha256 && hashes.has(sha256)) return true;
+    if (typeof file !== 'string') return false;
+    const normalized = path.resolve(directory, file.split(/[?#]/)[0]).replaceAll('\\', '/');
+    const relative = path.relative(directory, normalized).replaceAll('\\', '/');
+    return files.has(normalized) || /^previz\/.*\.(?:png|jpe?g|webp|avif)$/i.test(relative) ||
+      /(?:^|\/)(?:locations\/s\d+-(?:stage-|[^/]+-previz-)[^/]+\/[^/]+|animatic-[^/]+\/[^/]+)\.(?:png|jpe?g|webp|avif)$/i.test(relative) ||
+      /^(?:previz|animatic|proxy)(?:[-_].*)?\.(?:png|jpe?g|webp|avif)$/i.test(path.basename(normalized));
+  };
+}
+
 const proxyPrompt = text => /\b(?:clay[- ]model previz|model in video 1 is|proxies|(?:blender|3D) previ[sz]|previ[sz] (?:video|clip))\b/i.test(text);
 function assertGenerationMedia(board, directory, args, inputs = {}) {
   const review = reviewMovies(board,directory);
@@ -433,4 +455,4 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
     // `board` is the view one call sees. A picture's record is checked against the board as it is stored.
     lines: videoLines(shot), production, board, storedBoard: stored, shot };
 }
-module.exports = { proxyPrompt, reviewMovies, assertGenerationMedia, omniSpeechLine, readVideoContext, readVideoSnapshot, speechRenderSelection, MissingSceneDirection, selectOperation, seedanceMedia };
+module.exports = { proxyPrompt, reviewMovies, reviewStills, assertGenerationMedia, omniSpeechLine, readVideoContext, readVideoSnapshot, speechRenderSelection, MissingSceneDirection, selectOperation, seedanceMedia };

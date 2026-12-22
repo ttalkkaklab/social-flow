@@ -32,6 +32,7 @@ const CONFIG = /*COVER_CONFIG*/null;
   await new Promise((ok, fail) => { bg.onload = ok; bg.onerror = () => fail(new Error('the background did not load: ' + CONFIG.background)); bg.src = CONFIG.background; });
   const result = { width: CONFIG.width, height: CONFIG.height, copy: null };
   if (CONFIG.text) {
+    if (CONFIG.text.includes('\n')) copy.style.whiteSpace = 'pre-line';
     const face = new FontFace('CoverFace', `url("${CONFIG.font.url}")`, { weight: String(CONFIG.font.weight) });
     document.fonts.add(await face.load());
     copy.style.fontFamily = 'CoverFace'; copy.style.fontWeight = String(CONFIG.font.weight);
@@ -40,6 +41,8 @@ const CONFIG = /*COVER_CONFIG*/null;
     const span = (text, cls) => { const s = document.createElement('span'); if (cls) s.className = cls; s.textContent = text; return s; };
     if (at >= 0) copy.append(span(CONFIG.text.slice(0, at)), span(CONFIG.emphasis, 'em'), span(CONFIG.text.slice(at + CONFIG.emphasis.length)));
     else copy.append(span(CONFIG.text));
+    const emphasis = copy.querySelector('.em');
+    if (emphasis && CONFIG.accent) emphasis.style.color = 'rgb(' + CONFIG.accent.join(',') + ')';
     const r = CONFIG.region, W = CONFIG.width, H = CONFIG.height;
     const box = { left: r.x0 * W, top: r.y0 * H, width: (r.x1 - r.x0) * W, height: (r.y1 - r.y0) * H };
     copy.style.left = box.left + 'px'; copy.style.width = box.width + 'px';

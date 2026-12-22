@@ -3,12 +3,28 @@ name: prompt
 description: >
   Writes shot image and video prompts from a directed board. Stops at text. Use for 프롬프트, image prompt drafts or video prompt revisions, including older scene and part drafts.
 argument-hint: "[episode] [shot, scene or part] [image or video]"
-allowed-tools: ["mcp__social-flow__scene_camera_review", "mcp__plugin_social-flow_social-flow__scene_camera_review", "Read", "Agent", "mcp__social-flow__prompt_read", "mcp__plugin_social-flow_social-flow__prompt_read", "mcp__social-flow__prompt_write", "mcp__plugin_social-flow_social-flow__prompt_write", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow"]
+allowed-tools: ["mcp__social-flow__action_resolve", "mcp__plugin_social-flow_social-flow__action_resolve", "mcp__social-flow__action_rehearse", "mcp__plugin_social-flow_social-flow__action_rehearse", "mcp__social-flow__scene_camera_review", "mcp__plugin_social-flow_social-flow__scene_camera_review", "Read", "Agent", "mcp__social-flow__prompt_read", "mcp__plugin_social-flow_social-flow__prompt_read", "mcp__social-flow__prompt_write", "mcp__plugin_social-flow_social-flow__prompt_write", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow"]
 ---
 
 # Prompt
 
-For every channel and video model, [preserve the requested action](../storyboard/references/action-direction.md#preserve-the-requested-action). Before writing action prose, [plan the performance](../storyboard/references/action-direction.md#write-the-performance-before-the-prompt). Check each participant's goal, visible response, change in position and what carries into the next moment. Return missing events or a changed duration to the storyboard author before drafting. Render preview movies only when the user explicitly requests local playback. Never send a preview movie to a video model.
+Match the preview's field of view and crop marks. Its 36 mm horizontal gate
+becomes 36 × 64 mm at 9:16. A virtual 50 mm lens gives the vertical view of
+about 28 mm on a 36 mm tall sensor. Describe subject size and visible edges
+before the lens number. Recheck depth on the actual format.
+
+**Choose the board version first.** On a new v2 board use shot moments and shot camera
+work. Skip legacy scene or part fields, including scene-level H3 pacing. On an older board
+without `shotVideoVersion`, use its saved scene workflow. A portable projection is a
+planning aid. Render the required Blender preview before any production image request.
+
+Read [the shared set and per-camera checks](../storyboard/references/spatial-continuity.md) before describing positions. Pin each visible person to their own side, target and height at this instant. Name the fixed detail behind them, the sharp plane and what stays hidden. Give a move one cue, trajectory and landing. Check that the selected character inputs and Blender guide show the same witnesses.
+
+For structured v2 action start with `action_resolve` and follow the [attribute workflow](../storyboard/references/action-direction.md#resolve-action-attributes). Keep the generated motion and use the exact structuredPrompt from prompt_read.
+
+For physical action use `action_rehearse` with the selected tool and model. Compare support, path, response and the next opening. Follow the [rehearsal and guarded edit procedure](../storyboard/references/action-direction.md#rehearse-a-physical-change). Keep its advice out of the submitted prompt.
+
+For every channel and video model, [preserve the requested action](../storyboard/references/action-direction.md#preserve-the-requested-action). Before writing action prose, [plan the performance](../storyboard/references/action-direction.md#write-the-performance-before-the-prompt). Check each participant's goal, visible response, change in position and what carries into the next moment. Return missing events or a changed duration to the storyboard author before drafting. Keep review movies local. Follow [action references by model](../storyboard/references/action-direction.md#action-references-by-model) for H3 change pictures and dedicated Blender cuboid motion clips on premium routes.
 
 For a [paced board](../storyboard/references/story-pacing.md#direct-the-performance-and-sound), check each `performances` cue in the final provider text and the dialogue direction after compression. In the shot action, direct the speaker's immediate tactic and the listener's visible choice. Keep the writer's private motive, clocks, reader notes and payoff out of the request. Check the compiled wording preserves the triggering line, who speaks it and when the listener moves.
 
@@ -23,7 +39,7 @@ Inspect the actual opening, guide and closing pictures for background people, ev
 
 For [continuous shots](../storyboard/references/scenes-schema.md#continuous-shots) describe one opening and a single camera route. Write a distinct picture prompt for every required visible change. Show important held objects and their owners in the opening. State which references show only a pose. Use ordered descriptions without per-picture times, cut labels or text painted onto the images. Keep the closing state consistent with the following shot. Bind each line once, including replies within the same view. When editing a saved H3 prompt, keep each acting cue on its own line just before the speaker attribution. After a delivery change, refresh that turn from the board. If `prompt_read` returns `refreshRequired`, it keeps the old draft for comparison. Use `prompt_write` to save a revised version before requesting a new plan. Keep the current action and closing sentences verbatim in the ordered moments for structured action. For a legacy draft include them in the prompt. Keep the acting and camera in sync with this revision.
 
-For an opening image on a generated shot with `videoPromptScope:"shot"`, save `imagePromptDrafts:[{id,role:"shot_reference",prompt}]`. An existing `start` draft names that same opening. For a later composition use `{id,guideFrame,prompt}` with a one-based guide number. The tool refuses `scene_start`, `scene_end` and `end` for these shots (`shot_video_owner`).
+For an opening image on a generated shot with `videoPromptScope:"shot"`, use `prompt_write` with `imagePromptDrafts:[{id,role:"shot_reference",prompt}]`. An existing `start` draft names that same opening. For a later composition use `prompt_write` with `{id,guideFrame,prompt}` in that array and a one-based guide number. The tool refuses `scene_start`, `scene_end` and `end` for these shots (`shot_video_owner`).
 
 Before drafting any image or video prompt, check the relevant scene with `scene_camera_review` (`action:"prepare"`). A fresh reviewer challenges the camera against the action, available holds or alternative moves, geography, cut points and intended landing. Follow [the pre-prompt review](../review-camera/SKILL.md#before-authoring-prompts) to repair and recheck an issue. Start drafting only with a ready receipt for the current scene revision. Compare the resulting shot paragraph with its assigned segment of the camera route. Keep start, via and landing guides inside one shot. Give the cue, travel relative to a landmark and landing. Keep every spoken turn once. On scene-based calls, use `referenceContinuity.groups[].action` for what the subjects do across the named setups. A cut belongs at the next shot boundary. Use each setup’s own camera guides for its opening and landing. Check the final video plan's `requiredPictures` for each camera anchor and its adapter field.
 

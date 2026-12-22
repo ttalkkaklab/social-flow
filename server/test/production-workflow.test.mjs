@@ -7,8 +7,8 @@ import { join } from 'node:path';
 import { manageProject } from '../dist/project.js';
 import { ROUTES } from '../dist/handlers.js';
 import { readBoard } from '../dist/storyboard.js';
-import { manageWorkflow } from '../dist/production-workflow.js';
-import { reviewedFixture, setupProject, synopsisFixture, readFixture } from './workflow-fixture.mjs';
+import { manageWorkflow, requirePromptHandoff } from '../dist/production-workflow.js';
+import { reviewedFixture, setupProject, synopsisFixture, readFixture, cycle, ticketCutReview } from './workflow-fixture.mjs';
 import authoring from '../../skills/storyboard/references/episode-authoring.js';
 
 test('text storyboard completion checks the stored hook and reports an unreviewed opening honestly', t => {
@@ -327,4 +327,53 @@ test('renumbering a later directed scene carries its exact prompts through a spl
   const before = board(2,'Return the letter.');
   assert.equal(authoring.changedPrompts(before,board(3,'Return the letter.')),false);
   assert.equal(authoring.changedPrompts(before,board(3,'Open the letter.')),true);
+});
+
+test('a legacy cut review follows the cycle and retained clue without enrolling the episode in authoring',t=>{
+  const workspace=mkdtempSync(join(tmpdir(),'sf-cuts-'));
+  t.after(()=>rmSync(workspace,{recursive:true,force:true}));
+  setupProject(workspace);
+  const {episode}=manageProject({action:'episode',workspace,topic:'fare'});
+  const dir=join(episode,'storyboard'), file=join(episode,'.work/model-settings.json');
+  const snapshot=JSON.parse(readFileSync(file,'utf8'));
+  delete snapshot.authoringVersion;
+  writeFileSync(file,JSON.stringify(snapshot));
+  mkdirSync(dir,{recursive:true});
+  const status=()=>manageWorkflow({episode,action:'status'}).authoringStatus;
+  const cue=synopsisFixture().events[0].text;
+  const shot={id:'s0001',scene:1,type:'points',duration:6,moments:[
+    {id:'coin',visible:cue,requiresRead:true,readWindow:{start:1,end:3}}]};
+  const save=()=>writeFileSync(join(dir,'scenes.js'),'window.STORY={kind:"fiction"};window.SCENES='+JSON.stringify([shot])+';');
+  const plan=join(dir,'story-cycles.json');
+  const group=cycle('first',[shot.id]);
+  const writePlan=()=>writeFileSync(plan,JSON.stringify({version:1,cycles:[group]}));
+  save();
+  assert.equal(status().cutReview,undefined);
+  writePlan();
+  assert.equal(status().cutReview,'required');
+  assert.throws(()=>requirePromptHandoff(episode),/cut_review_required/);
+  const expectedRevision=status().boardRevision;
+  const record=()=>manageWorkflow({episode,action:'review_cuts',expectedRevision,
+    legacyCutRead:{readerId:'reader',cutReview:ticketCutReview()}});
+  const result=record();
+  assert.equal(result.authoring,undefined);
+  assert.equal(result.authoringStatus.tracked,false);
+  assert.equal(result.authoringStatus.cutReview,'recorded');
+  shot.edit={in:0.5,out:4};
+  save();
+  assert.equal(status().boardRevision,expectedRevision);
+  requirePromptHandoff(episode);
+  shot.edit.out=2;
+  save();
+  assert.notEqual(status().boardRevision,expectedRevision);
+  assert.throws(record,/head_moved/);
+  assert.throws(()=>requirePromptHandoff(episode),/cut_review_required/);
+  delete shot.edit;
+  save();
+  group.choice.text='He offers the last fare.';
+  writePlan();
+  assert.notEqual(status().boardRevision,expectedRevision);
+  assert.throws(()=>requirePromptHandoff(episode),/cut_review_required/);
+  rmSync(plan);
+  assert.throws(()=>requirePromptHandoff(episode),/cut_review_required/);
 });
