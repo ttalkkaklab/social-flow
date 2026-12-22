@@ -25,7 +25,7 @@ The writer starts with what the character lacks, wants, faces, chooses and chang
 ```
 
 1. **Check the cast.** Each visible performer needs an identity and face, front and back panels. A voice-only role needs an identity. Approve any spending on missing sheets first. On a bound channel, [sync every sample from Flow](../skills/_shared/flow-voice.md). Elsewhere use ElevenLabs `eleven_v4` for the first sample. Keep existing voice choices. [Character setup](../skills/channel/SKILL.md)
-2. **Follow the story sequences.** A sequence connects a goal, an attempt, a clue, a change of judgment, a choice and its consequence. The potter tilts the cup but glare still hides the glaze. Seeing softer light near the window prompts the move. Check which shot shows each step and why its answer leads to the next choice. [Sequence design](../skills/storyboard/references/storyboard-design.md)
+2. **Follow the [sequences](#from-story-cycles-to-sequences).** Find the shot that explains why the potter changes course. Does the result of that choice lead naturally to the next sequence? [Sequence design](../skills/storyboard/references/storyboard-design.md)
 3. **Read the camera plan.** Each shot records what the viewer should feel (`feel`) and learn (`info`). Use both to judge shot size, movement and depth of field. Keep the hand and rim visible together until the glare clears. A close-up can then reveal the glaze. Check the local Blender preview for the actual camera positions and movement.
 4. **Open the board.** Open `data/field-notes/episodes/window-light/storyboard/storyboard.html` with its sibling files in place. Follow a sequence to its shots. Check the order, framing, speech and sound. Ask for a correction by shot ID. A storyboard request ends at the board, preview and review page.
 
@@ -33,15 +33,23 @@ New generated boards use shot-video version 2. A scene describes a place, time a
 
 To check a term, try `/social-flow:glossary match cut`. For a single prompt, ask `/social-flow:prompt field-notes window-light — Draft the first shot’s video prompt only.` The shot composition preview (`shot_composition_preview`) helps the director check how the action fits in one camera run before committing the shots.
 
+## From story cycles to sequences
+
+Starting with 0.136.12, the sequence includes what earlier boards called a **story cycle**. Plan and review the **goal → attempt → discovery → judgment → choice → consequence** together in one sequence. Several steps can share a shot.
+
+For example, the potter wants to show the glaze and tilts the cup. The glare stays. A glance at the window tells us the potter has spotted softer light. Moving the cup there reveals the glaze. That whole turn is one sequence, even if you cut to a close-up for the reveal.
+
+**New narrative boards** keep the plan in `STRUCTURE.sequences` in `storyboard/scenes.js`. Use `storyboard_sequence` to edit it and `storyboard_read` to inspect `sequences` and `sequenceReview`. A sequence can span scenes or start partway through a scene. Keep the six steps on the sequence itself and leave out `story-cycles.json`.
+
+**Older boards** with `story-cycles.json` still open without conversion. Several old cycles can belong to one sequence, so match them by their shots. [Preview the conversion](../skills/storyboard/references/storyboard-design.md#older-boards) before applying it. Applying it backs up the originals and requires a fresh review.
+
 <a id="review-one-cycle-at-a-time"></a>
 
 ## Review one sequence at a time
 
-First try ending on the previous answer. Then start on the first new consequence. If a shorter cut hides why the potter changes course, restore the reflection or the glance that explains the choice. A single action can carry several steps.
+First try ending on the previous answer. Then start on the first new consequence. If a shorter cut hides why the potter changes course, restore the reflection or the glance that explains the choice.
 
-New narrative boards keep the plan in `STRUCTURE.sequences` in `scenes.js`. An older board can still display **Cycle 01** and read its companion `story-cycles.json`. Preview a [conversion](../skills/storyboard/references/storyboard-design.md#older-boards) before changing an archive.
-
-Open the **Storyboard** tab and find **Sequence 01**. Follow the shot links beside each step. Can you tell why the potter moves the cup just from what you see and hear? If the answer is only in the notes, fix the shots before generating images.
+Open **Storyboard → Sequence 01 → Scenes** to see the shots in order. Switch to **Direction notes and viewer feelings** and follow the shot links beside each step. Can you tell why the potter moves the cup just from what you see and hear? If the answer is only in the notes, fix the shots before generating images.
 
 **Revise the plan.** Describe what you missed and where. For example, if the move seems arbitrary, try this request.
 
@@ -53,7 +61,7 @@ Open the **Storyboard** tab and find **Sequence 01**. Follow the shot links besi
 
 **Watch the takes.** Check the references, exact dialogue, delivery and price for the listed shots. Once you approve the plan, request video for those shots only. Play the clips with sound and [choose a take](shot-production.md#check-the-take-against-the-edit) for each shot.
 
-**Check the transition.** Use **Next sequence** on the board or ask in the same conversation.
+**Check the transition.** Use **Next Sequence** on the board or ask in the same conversation.
 
 > Show me the next sequence. Compare its opening with the last frame and sound of the previous sequence's selected take. What did the potter just learn, and how does that explain the next action? Flag any mismatch before making new images.
 
