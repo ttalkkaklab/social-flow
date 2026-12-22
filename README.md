@@ -6,12 +6,14 @@ Paid generation waits for you to approve the plan and its cost. Publishing needs
 
 [User manual](https://ttalkkaklab.github.io/social-flow/) · [Install](#install) · [Update](#update) · [First episode](#first-episode) · [Skills](#skills) · [MCP tools](#mcp-tools) · [Contributing](CONTRIBUTING.md)
 
+> **Story cycles and sequences are now one unit.** As of 0.136.12, use **sequence** for both story planning and storyboard review. Follow **Episode → Sequence → Scene → Shot**. On a new board, try “Show me sequence 1, shot by shot.” [Working with an older board?](docs/making-an-episode.md#from-story-cycles-to-sequences) You can open it without converting it.
+
 ## What it does
 
 | Stage | What you get |
 | --- | --- |
 | Story | Synopses to choose from, then a detailed story with actions and exact dialogue. Character sheets, voices and series memory carry over to later episodes. |
-| Storyboard | The episode split into story cycles and shots. Each shot records its acting, dialogue, camera work and what viewers should feel and learn. You review it on a local HTML page. |
+| Storyboard | A sequence-by-sequence view of the episode, with scenes and shots in playback order. Each shot records its acting, dialogue, camera work and what viewers should feel and learn. You review it on a local HTML page. |
 | Shots | Shot images, then video takes from the video model saved in the project, such as Veo, Meta Muse Video 2, Kling, HappyWan or Seedance, with native audio where the model supports it. Google Flow runs as a separate browser workflow. A continuous camera run stays in one shot of up to 14 seconds. |
 | Edit | The selected takes, assembled into a subtitle-free master with an ACE Music score. Explanations go on separate HTML slides, never over moving video. |
 | Delivery | Covers and copy for YouTube, TikTok, Instagram, Facebook Pages and Threads, then performance reports and comment replies. |
@@ -80,7 +82,7 @@ Restart the CLI in your content folder and repeat the connection check above. [C
 
 ## First episode
 
-Plan the whole episode, then make it one story cycle at a time. A cycle follows a character from a goal to a decision and its result. Review the pictures and the video of one cycle before starting the next.
+Plan the whole episode, then make it one sequence at a time. A sequence follows a character from a goal to a choice and its consequence. Review the images and video for that sequence before starting the next.
 
 Send these requests one at a time from your content folder. Replace the potter and cup with your own idea.
 
@@ -91,15 +93,15 @@ Send these requests one at a time from your content folder. Replace the potter a
 3. **Write it and prepare the cast.** Character images and voice samples may cost credits.
    > I choose synopsis 2. Write the full story with actions and exact dialogue, complete the character sheets and list the locations and props. Ask before spending credits.
 4. **Storyboard the episode.**
-   > Storyboard the whole episode. Summarize each cycle in one line, then show me cycle 1 shot by shot. Stop before shot images.
-5. **Draw one cycle.**
-   > Generate shot images for this cycle only and check that the potter, cup and room match across shots. Hold off on video.
-6. **Film it.** Choose a take for each shot, then ask for the next cycle and repeat steps 5 and 6.
-   > For this cycle, show me the video prompts, spoken lines and cost, and wait for my approval. Then generate the approved shots with native audio and play them in order with sound.
+   > Storyboard the whole episode. Summarize each sequence in one line, then show me the scenes and shots in sequence 1. Stop before shot images.
+5. **Draw one sequence.**
+   > Generate shot images for this sequence only and check that the potter, cup and room match across shots. Hold off on video.
+6. **Film it.** Choose a take for each shot, then ask for the next sequence and repeat steps 5 and 6.
+   > For this sequence, show me the video prompts, spoken lines and cost, and wait for my approval. Then generate the approved shots with native audio and play them in order with sound.
 7. **Assemble.**
    > Assemble the selected takes and show me the finished episode. Do not publish it.
 
-[Making an episode](docs/making-an-episode.md#review-one-cycle-at-a-time) explains what to check at each step and [where the files go](docs/making-an-episode.md#find-the-files). In Claude Code each step also has a slash command, such as `/social-flow:storyboard field-notes window-light`. To plan and produce in one unattended run, give [autoproduce](skills/autoproduce/SKILL.md) a complete project and your spending authorization with its limits.
+[Making an episode](docs/making-an-episode.md#review-one-sequence-at-a-time) explains what to check at each step and [where the files go](docs/making-an-episode.md#find-the-files). In Claude Code each step also has a slash command, such as `/social-flow:storyboard field-notes window-light`. To plan and produce in one unattended run, give [autoproduce](skills/autoproduce/SKILL.md) a complete project and your spending authorization with its limits.
 
 ## Requirements
 
