@@ -23,7 +23,8 @@ function readScenarioContinuity(directory, board) {
     const promiseCoverage = require('../../_shared/episode-authoring/story-promises.js').episodeCoverage(directory,{
       board, shots:(keys,events) => promiseShots(board,keys,events,placements),
     });
-    return {source, status, links, findings, dialogue, ...(beatCoverage ? {beatCoverage} : {}), promiseCoverage};
+    const returns = require('../../_shared/episode-authoring/return-viewing.js').episode(directory,board);
+    return {...returns,source, status, links, findings, dialogue, ...(beatCoverage ? {beatCoverage} : {}), promiseCoverage};
   };
   const newBoard = board.STORY?.scenarioContinuityVersion === 1;
   const hasBindings = board.STRUCTURE?.scenes?.some(scene => scene.pictureBeats?.some(beat => beat.scenarioEvents?.length));

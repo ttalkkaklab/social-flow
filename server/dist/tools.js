@@ -3,7 +3,7 @@ import { batchQuery } from './openai-batch.js';
 import { fileQuery, accessQuery } from './openai-resources.js';
 import { packagingSchema } from './packaging.js';
 import { legacyCutReadSchema, decisionReadSchema, pacingReadSchema, promisesSchema, promiseReadSchema } from './production-workflow.js';
-import { episodeAuthoringTools, storyboardAliases } from './episode-authoring-tools.js';
+import { returnPlanSchema, episodeAuthoringTools, storyboardAliases } from './episode-authoring-tools.js';
 import { RESEARCH_TOOLS } from './tools-research.js';
 import { sceneDefaultsSchema, sceneVideoDirectionSchema, shotCameraWorkInputSchema, shotTimelineSchema, transitionCueSchema } from './msr-opening.js';
 import { TIKTOK_TOOLS } from './tiktok-tools.js';
@@ -5204,6 +5204,7 @@ Returns: counts (violations · warnings · deferred) and two lists — structure
                             beats: { type: 'array', minItems: 2, items: { type: 'object', additionalProperties: false, required: ['functions', 'name', 'quote', 'turn'],
                                     properties: { functions: { type: 'array', minItems: 1, uniqueItems: true, items: { type: 'string', enum: beatFunctions.map(row => row[0]) } }, name: passageProperty, quote: passageProperty, turn: passageProperty } } },
                             storyStages: storyStagesProperty,
+                            returnPlan: returnPlanSchema,
                             promises: zodToJsonSchema(promisesSchema, { $refStrategy: 'none' }),
                             reading: synopsisReading,
                         },

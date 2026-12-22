@@ -26,7 +26,7 @@ describe('tool profiles partition & counts', () => {
       counts[group] = (counts[group] ?? 0) + 1;
     }
     assert.deepEqual(counts, {
-      G1_core: 120,
+      G1_core: 121,
       G2_platform_sns: 17,
       G3_image_adapters: 13,
       G4a_video_adapters: 55,
@@ -160,9 +160,9 @@ describe('installed bundle subprocess profile verification', () => {
 
     const { tools } = await client.listTools();
     const zeroCredFullCount = TOOLS.length - Object.keys(SNS_PLATFORM_BY_TOOL).length;
-    assert.equal(zeroCredFullCount, 218);
-    assert.equal(tools.length, 127);
-    for (const name of ['action_resolve','action_rehearse','episode_packaging'])
+    assert.equal(zeroCredFullCount, 219);
+    assert.equal(tools.length, 128);
+    for (const name of ['action_resolve','action_rehearse','story_return_review','episode_packaging'])
       assert.ok(tools.some(tool => tool.name === name), name);
     assert.equal(tools.some((x) => x.name === 'seedance_text2video'), false);
     assert.equal(tools.some((x) => x.name === 'video_plan'), true);

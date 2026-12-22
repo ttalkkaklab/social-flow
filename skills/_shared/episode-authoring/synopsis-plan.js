@@ -54,6 +54,8 @@ function assessSynopsis(option, {archived = false} = {}) {
   const manuscript = readStory(typeof text === 'string' ? text : '');
   const findings = archived && option.storyStages === undefined ? [] : storyStageFindings(option.storyStages);
   const fail = (code, where, what) => findings.push(problem(code, where, what));
+  try { require('./return-viewing.js').validate(option); }
+  catch (error) { fail('invalid_return_plan',error.message,'Check the return motive, cited passage and episode promise.'); }
   if (!manuscript.prose || manuscript.synopsisPlans.length || manuscript.contracts.length)
     fail('synopsis_text','text','Supply the visible synopsis prose on its own.');
   if (!Array.isArray(beats) || !beats.length)
@@ -99,6 +101,7 @@ function assessSynopsis(option, {archived = false} = {}) {
   const sources = [manuscript.prose,option.direction,option.primaryHookType,option.hookFactors ?? [],model,beats];
   if (option.storyStages) sources.push(option.storyStages);
   if (option.promises !== undefined) sources.push(option.promises);
+  if (option.returnPlan !== undefined) sources.push(option.returnPlan);
   const revision = digest(sources);
   const promises = require('./story-promises.js');
   const promiseCoverage = promises.coverage({option,reading,revision});

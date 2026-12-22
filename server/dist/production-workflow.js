@@ -260,7 +260,8 @@ function progress(episode, state, completedStage) {
         board: completedStage !== 'story' && state.authoring?.story && board.SCENES?.length ? board : undefined,
         saved: state.authoring,
     });
-    return { ...state, promiseCoverage, authoringStatus: authoringStatus(episode, state, board), next: state.active?.stage ?? STAGES.find(name => !done.has(name)) ?? 'done', episode };
+    const returns = shared('../../skills/_shared/episode-authoring/return-viewing.js').episode(path.join(episode, 'storyboard'), completedStage !== 'story' && board.SCENES?.length ? board : undefined);
+    return { ...state, ...returns, promiseCoverage, authoringStatus: authoringStatus(episode, state, board), next: state.active?.stage ?? STAGES.find(name => !done.has(name)) ?? 'done', episode };
 }
 export function manageWorkflow(raw) {
     const input = workflowSchema.parse(raw);
