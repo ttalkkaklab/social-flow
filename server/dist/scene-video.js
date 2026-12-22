@@ -341,16 +341,16 @@ export function prepareSceneRequest(sceneNo, members, scene, episode, dialogue, 
 }
 /**
  * A GenAI scene over its model's prompt cap is composed again with fewer optional words (user's choice 2026-11-25). Step 1
- * says each direction once and shortens the panel sentence; 2 leaves out depth and lighting notes; 3 vocal directions
+ * says each direction once and shortens the panel sentence; 2 leaves out lighting and attention notes; 3 vocal directions
  * and delivery labels; 4 shot expressions; 5 per-shot sound. Opening evidence, composition, movement, blocking, action
  * beats and closing states stay. If they cannot fit, the plan reports the prompt limit.
  */
-export const SCENE_FIT_STEPS = ['repeated sentences and the long panel sentence', 'depth and lighting notes', 'vocal directions and delivery labels',
+export const SCENE_FIT_STEPS = ['repeated sentences and the long panel sentence', 'lighting and attention notes', 'vocal directions and delivery labels',
     'shot expressions', 'per-shot sound'];
 function fitSceneTimeline(timeline, members, scene, coverage, concise, step) {
     // Match an entire direction. A phrase quoted or negated in another direction is a separate instruction.
     const body = (text) => text.trim().replace(/[.\s]+$/, '');
-    const drop = new Set([...(step >= 2 ? ['depth', 'design'] : []),
+    const drop = new Set([...(step >= 2 ? ['design'] : []),
         ...(step >= 4 ? ['expression'] : [])]);
     return { ...timeline, shots: timeline.shots.map((shot, index) => {
             const card = members[index], notes = sceneShotNotes(card, concise), said = new Set();

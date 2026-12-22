@@ -115,9 +115,34 @@ function bindTurnCues(prompt, turns) {
     }
     return prompt;
 }
+// Match only compiler sentences, independent of the previous subject and mode.
+// Retain surrounding action, dialogue, and quoted inscriptions verbatim.
+// A period inside an honorific, an initial or a decimal belongs to the target.
+// Stop at a sentence boundary so a partial instruction cannot eat the next action.
+const depthField = String.raw `(?:[^\r\n.!?]|(?<=\b(?:Mr|Mrs|Ms|Dr|Prof|Sr|Jr|[A-Z]))\.|(?<=\d)\.(?=\d))+?`;
+const depthForms = [
+    'Shallow depth of field: only ' + depthField + ' is sharp, everything nearer and farther falls softly out of focus',
+    'Shallow depth of field: keep ' + depthField + ' crisp with natural texture and gentle separation from the surroundings',
+    'Moderate depth of field: keep ' + depthField + ' crisp throughout the action, with gentle separation from the distant background',
+    'Deep depth of field: sharp focus from ' + depthField + ' in the foreground (?:through ' + depthField +
+        ' in the middle ground )?to ' + depthField + ' in the background, all at once',
+];
+const depthSentence = new RegExp(String.raw `(^|(?<=[.!?\n])\s*)(?:Opening focus\.\s+)?(?:` +
+    depthForms.join('|') + ')(?:; depth intent: ' + depthField + String.raw `)?\.(?: Opening focus detail: ` +
+    depthField + String.raw `\.)?(?=\s|$)`, 'gi');
+function depthSlot(prompt, script, blockers) {
+    return promptSpans(prompt, script).map(span => {
+        if (span.quoted)
+            return span.text;
+        const prose = span.text.replace(depthSentence, '$1');
+        if (/(?:^|[.!?]\s+|\n\s*)(?:shallow|moderate|deep)\s+depth of field\s*:/i.test(prose))
+            blockers.add('shot_depth_conflict');
+        return prose;
+    }).join('').trimEnd();
+}
 // Keep authored words and quoted inscriptions separate from editor mentions.
 // These are review nodes only. A text label never proves a remote selection.
-function previewPrompt(card, scene, template, plan, inputs, turns, blockers, localBlocking = false, legacy = false, replayTiming = false, previousPrompt = false, replay = false) {
+function previewPrompt(card, scene, template, plan, inputs, turns, blockers, localBlocking = false, legacy = false, replayTiming = false, previousPrompt = false, replay = false, previousDepth = false) {
     const residual = previousPrompt || replay ? undefined : actionResidual(scene, card.id);
     let embedded;
     if (!template.trim()) {
@@ -153,16 +178,24 @@ function previewPrompt(card, scene, template, plan, inputs, turns, blockers, loc
             const notes = sceneShotNotes(card, false, true, true);
             const rows = { ...coverage.common, ...coverage.shots[0] };
             // The camera binder below owns travel and arrival, even on a held shot.
-            const parts = shotVisualParts(card, rows, {}, residual ? '' : notes.end, card.timeline?.framing, false, true)
-                .filter(p => p.kind !== 'camera' || !plan.shots[0]?.movement).map(p => p.text);
+            const parts = shotVisualParts(card, rows, {}, residual ? '' : notes.end, card.timeline?.framing, false, true, previousDepth)
+                .filter(p => p.kind !== 'camera' || !plan.shots[0]?.movement);
+            if (!previousDepth && (card.shot?.depth || parts.some(p => p.kind === 'depth')))
+                prompt = depthSlot(prompt, script, blockers);
+            for (const part of parts) {
+                if (!previousDepth && part.kind === 'depth' && blockers.has('shot_depth_conflict'))
+                    continue;
+                if ((!previousDepth && part.kind === 'depth') || !prompt.includes(part.text))
+                    prompt += '\n' + part.text;
+            }
             const performance = residual ? [] : [notes.blocking, ...(!card.moments?.length ? [notes.action] : []), ...notes.beats, notes.sound, card.sound?.diegetic];
-            const extra = [...parts, ...performance, rows.soundPerspective && attributeWords('soundPerspective', rows.soundPerspective)];
+            const extra = [...performance, rows.soundPerspective && attributeWords('soundPerspective', rows.soundPerspective)];
             for (const words of new Set(extra))
                 if (typeof words === 'string' && words && !prompt.includes(words))
                     prompt += '\n' + words;
         }
         if (previousPrompt && !legacy && (card.shot?.depth || card.shot?.techniques?.some(technique => technique.id === 'camera.rack-focus'))) {
-            const { depthWords, focusWords } = shotVisualDirection(card);
+            const { depthWords, focusWords } = shotVisualDirection(card, false, true);
             const optics = [depthWords, focusWords].filter(words => words && !template.includes(words)).join(' ');
             if (optics)
                 prompt += '\n' + optics;
@@ -273,7 +306,8 @@ export function prepareFlow(args, localBlocking = false, legacy = false, replayT
     const video = load('../../skills/storyboard/references/shot-video.js');
     const { suppliedFootage } = load('../../skills/storyboard/references/render-routing.js');
     const shotBoard = video.isShotVideo(board);
-    const inputsFor = flowInputs(files, board, localBlocking, previousCast, legacy, replay, preloaded?.previousAssets);
+    const previousDepth = previousPrompt || replay || !!preloaded?.previousDepth;
+    const inputsFor = flowInputs(files, board, localBlocking, previousCast, legacy, replay, preloaded?.previousAssets, previousDepth);
     const snapshot = files.optional(join(files.base, '.work/model-settings.json'));
     const savedSpeechEngine = snapshot?.config?.models?.speech?.engine ?? null;
     let plans = [];
@@ -325,7 +359,7 @@ export function prepareFlow(args, localBlocking = false, legacy = false, replayT
                     const camera = plans.find(p => p.sceneNo === scene.no && p.part === c.id);
                     if (!legacy && shotBoard && staleShotPrompt(board, scene.no, c.id))
                         issues.add('shot_prompt_stale');
-                    const prompt = shotBoard ? previewPrompt(c, scene, c.videoDirection?.prompt ?? '', camera, sources.inputs, turns, issues, localBlocking, legacy, replayTiming, previousPrompt, replay) : null;
+                    const prompt = shotBoard ? previewPrompt(c, scene, c.videoDirection?.prompt ?? '', camera, sources.inputs, turns, issues, localBlocking, legacy, replayTiming, previousPrompt, replay, previousDepth) : null;
                     let length = null;
                     try {
                         length = timing(c, scene, story?.language, edit.find(e => cards[e.card] === c)?.handle, true, issues);
@@ -390,7 +424,7 @@ export function prepareFlow(args, localBlocking = false, legacy = false, replayT
                         !inputs.some(i => i.role === 'guide' && i.source && !i.problem && Array.isArray(i.detail?.momentIds) && i.detail.momentIds.includes(m.id)))
                         blockers.add('action_delivery_missing');
             }
-            const prompt = previewPrompt(card, owner, direction?.prompt ?? '', plan, inputs, turns, blockers, localBlocking, legacy, replayTiming, previousPrompt, replay);
+            const prompt = previewPrompt(card, owner, direction?.prompt ?? '', plan, inputs, turns, blockers, localBlocking, legacy, replayTiming, previousPrompt, replay, previousDepth);
             if (prompt && heights.length > 1) {
                 const text = 'Scale reference: ' + heights.map(h => h.id + ' ' + h.cm + ' cm').join(', ') +
                     '. Let perspective shift naturally with lunges, closing distance and posture.';

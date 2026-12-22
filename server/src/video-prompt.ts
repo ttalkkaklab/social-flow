@@ -1,3 +1,4 @@
+import type { Shot } from './storyboard.js';
 import type { ScenePromptProfile } from './scene-prompt-profile.js';
 import type { SceneVideoDirection } from './msr-opening.js';
 import { createRequire } from 'node:module';
@@ -535,7 +536,22 @@ export function checkBearing(value:unknown, prose:string) {
     if (typeof view.azimuth==='number' && Number(match[1])!==view.azimuth) return 'shot_azimuth_conflict';
 }
 
-export function shotVisualDirection(shot: Record<string, unknown>, concise = false) {
+// Resolve the same cued receiving instant for review, video and playback.
+// The camera may keep moving after the focus has settled.
+export function rackTiming(card:Shot) {
+  const rack=card.shot?.techniques?.find(t=>t.id==='camera.rack-focus');
+  const states=card.moments ?? [];
+  const mentions=(state:string|undefined,phrase:string|undefined)=>
+    !!phrase?.trim() && state?.toLowerCase().includes(phrase.trim().toLowerCase());
+  const cue=states.findIndex(m=>mentions(m.visible,rack?.on));
+  const index=states.findIndex((m,i)=>i>cue && i>0 && m.readWindow && m.readWindow.start>0 && mentions(m.visible,rack?.to));
+  const landing=states[index];
+  const guide=landing && card.visual?.guideFrames?.find(g=>g.momentIds?.includes(landing.id) &&
+    !g.triggers?.includes('opening') && g.cameraAnchor!=='start');
+  return {cue,index,landing,guide};
+}
+
+export function shotVisualDirection(shot: Record<string, unknown>, concise = false, previousDepth = false) {
   const plan = object(shot.shot), camera = object(object(shot.visual).camera);
   const words = load('../../skills/storyboard/references/assemble-bg-prompt.js') as { frameSizeWords(size:string, camera:unknown, noPerson:boolean, cutRole:string):string; ANGLE_WORDS: Record<string, string> };
   const views = load('../../skills/storyboard/references/shot-view.js') as { instructions(view: unknown): string; detailOnly(card:unknown):boolean; withoutPeople(card:unknown):boolean; openingFraming(timeline:string):string; framingConflicts(size:string, view:unknown, scene:string, noPerson:boolean):string[] };
@@ -562,13 +578,31 @@ export function shotVisualDirection(shot: Record<string, unknown>, concise = fal
   }));
   const movement = text(camera.movement), settle = cameraLanding(camera), moveWords = cameraMoveWords(camera);
   const rack = picked.find(t => t.entry?.fields.focus);
+  if (!previousDepth) {
+    const errors = contract.shotDepthErrors(shot);
+    if (errors.length) throw new Error('shot_depth_invalid: '+shot.id+' '+errors.join('. '));
+  }
+  const guides = (shot as Shot).visual?.guideFrames ?? [];
+  const opening = guides.find(g=>g.cameraAnchor==='start' || g.triggers?.includes('opening'))?.imageDirection?.focus;
+  const receiving = rack && !previousDepth ? rackTiming(shot as Shot) : undefined;
+  const landing = (receiving?.guide ?? guides.find(g=>g.cameraAnchor==='end'))?.imageDirection?.focus;
+  const arrival = !previousDepth && rack && landing ? ' After the pull, keep ' +
+    (Array.isArray(landing) ? landing.join(' and ') + ' sharp together' : landing + ' sharp') + '.' : '';
   const focusWords = !rack ? '' : sentence((rack.from && rack.to ? `Rack focus from ${rack.from} to ${rack.to}` : rack.entry.label.en) +
-    (rack.on ? ', cued by ' + rack.on : ''));
+    (rack.on ? ', cued by ' + rack.on : '')) + arrival;
   const size = words.frameSizeWords(frame.size, framingCamera, noPerson, frame.cutRole) || (!viewWords && frame.crop) || '', angle = words.ANGLE_WORDS[frame.angle];
   const sizeWords = sentence(size || ''), angleWords = sentence(angle || '');
   const framing = sentence([concise ? size?.split(',')[0] : size, angle, ...directions().framingTerms(shot)].filter(Boolean).join(', '));
-  const depth = plan.depth ? contract.depthText(plan.depth) : '';
-  const depthWords = sentence(depth && rack ? 'Opening focus. ' + depth : depth);
+  // A still may pick out a detail within a wider band of sustained action.
+  const firstTarget = opening ?? rack?.from;
+  const initial = !previousDepth && firstTarget && (rack || !plan.depth)
+    ? contract.guideDepth(object(plan.depth).mode,firstTarget,rack) : plan.depth;
+  const depth = contract.depthText(initial, previousDepth);
+  const planned = object(plan.depth);
+  const openingNote = !previousDepth && !rack && depth && plan.depth && opening &&
+    JSON.stringify(opening)!==JSON.stringify(planned.planes ?? planned.focus)
+    ? ' '+sentence('Opening focus detail: '+(Array.isArray(opening) ? opening.join(' and ') : opening)) : '';
+  const depthWords = sentence(depth && rack ? 'Opening focus. ' + depth : depth) + openingNote;
   // Viewpoint and framing techniques were previously displayed as icons but omitted from shot_prompt.
   const other = picked.filter(t => t.entry && ['camera', 'framing'].includes(t.entry.category) &&
     !t.entry.fields.movement && !t.entry.fields.focus && !t.entry.fields.size && !t.entry.fields.angle && !(viewWords && t.entry.fields.viewpoint));
@@ -682,8 +716,10 @@ export function sceneShotNotes(card: Record<string,unknown>, concise = false, pr
 }
 /** What a sentence of a shot's picture direction is, so a scene over its model's prompt cap can let the optional ones go. */
 export type VisualPartKind = 'framing' | 'view' | 'focus' | 'depth' | 'accent' | 'camera' | 'design' | 'space' | 'settle' | 'expression' | 'end';
-export function shotVisualParts(shot: Record<string,unknown>, rows:ResolvedRows, common:ResolvedRows, end:string, framing?:string, concise = false, localized=false) {
-  const dir = shotVisualDirection(shot, concise), visual = object(shot.visual), camera = object(visual.camera);
+export function shotVisualParts(shot: Record<string,unknown>, rows:ResolvedRows, common:ResolvedRows, end:string, framing?:string, concise = false, localized=false, previousDepth=false) {
+  const dir = shotVisualDirection(shot, concise, previousDepth), visual = object(shot.visual), camera = object(visual.camera);
+  if (!localized && [dir.depthWords,dir.focusWords].some(words=>words && nonEnglishOutsideQuotes(words)))
+    throw new Error('video_prompt_language: '+shot.id+' write optical targets in English for this video route.');
   const expression = expressionWords(shot);
   // Keep an authored opening once if the timeline and structured view describe the identical crop.
   const crop = text(object(camera.view).crop).replace(/[.\s]+$/, '');
@@ -691,7 +727,9 @@ export function shotVisualParts(shot: Record<string,unknown>, rows:ResolvedRows,
   // Lighting and attention are design notes; the screen axis and continuity keep the space.
   const rowKind = (key: string): VisualPartKind => key === 'camera' ? 'camera' : ['lighting', 'shotLight', 'attention'].includes(key) ? 'design' : 'space';
   const parts: {kind: VisualPartKind; text: unknown}[] = [{kind:'framing', text:repeatsCrop(framing) ? '' : framing}, {kind:'framing', text:dir.framing},
-    ...dir.openingView.map(text => ({kind:'view' as const, text})), {kind:'focus', text:dir.focusWords}, {kind:'depth', text:dir.depthWords},
+    ...dir.openingView.map(text => ({kind:'view' as const, text})),
+    ...(previousDepth ? [{kind:'focus',text:dir.focusWords},{kind:'depth',text:dir.depthWords}] as const :
+      [{kind:'depth',text:dir.depthWords},{kind:'focus',text:dir.focusWords}] as const),
     ...dir.accentWords.map(text => ({kind:'accent' as const, text})),
     ...Object.entries(rows).filter(([key, row]) => key !== 'soundPerspective' && !common[key] &&
       !(key === 'continuityChange' && heldMove.test(text(camera.movement)) && repeatsCrop(row.value))).map(([key,row]) => ({kind:rowKind(key), text:attributeWords(key,row,camera)})),

@@ -457,6 +457,10 @@ test('scene camera returns to its default after the insert and every shot cue re
     assert.match(shotText(checked,1) + ' ' + (checked.shots[1].closingState ?? ''),/claw around the sapphire/);
     cards[1].shot.techniques = [];
   }
+  cards[1].shot.depth = {mode:'moderate',planes:['the brass bell','the claw']};
+  const scoped=build(cards).request;
+  assert.match(shotText(scoped,1),/Moderate depth.*brass bell and the claw/);
+  for (const index of [0,2]) assert.doesNotMatch(shotText(scoped,index),/brass bell/);
   delete board.STRUCTURE.scenes[0].directionDefaults;
   scene.camera='Keep the camera locked throughout.';
   const legacy = build(cards).request;

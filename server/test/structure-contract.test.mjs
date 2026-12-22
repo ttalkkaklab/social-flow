@@ -338,3 +338,40 @@ test('director review pairs the outgoing picture with the next sound and identif
   delete board.SCENES[1].transition;
   assert.equal(review()[0].source,'inferred');
 });
+
+test('optical targets name a detail, including a shared band of action', () => {
+  const band={mode:'moderate',planes:['offered palm','faltering smile'],planeIds:['palm','host'],reason:'Conceal the witness.'};
+  for (const d of [band,{mode:'moderate',focus:'the hand at medium distance'},
+    {mode:'shallow',focus:'both faces on one plane',reads:2},{mode:'shallow',focus:'the shot glass'},
+    {mode:'shallow',focus:'marble bust'},{mode:'shallow',focus:'eyes open wide'},{mode:'moderate',focus:'이슬 맺힌 풀'},{mode:'shallow',focus:'석고 바스트'}])
+    assert.deepEqual(structure.validateDepth(d),[]);
+  assert.match(structure.depthText(band),/Moderate.*offered palm and faltering smile.*crisp/);
+  assert.doesNotMatch(structure.depthText(band),/witness|out of focus/);
+  for (const d of [{mode:'moderate'},{...band,focus:'hand'},{...band,planeIds:['palm']},
+      {...band,planes:['Palm',' palm ']},{...band,planeIds:['a','a']},{...band,mode:'none'},
+      {mode:'deep',planes:['투비와 이준 투 샷','Mina']},{mode:'deep',focus:'a hand'}]) {
+    assert.ok(structure.validateDepth(d).length);
+    assert.equal(structure.depthText(d),'');
+  }
+  for (const focus of ['민혁 미디엄','바스트 샷','이준을 따라가는 미디엄','바닥 낮은 시점','손과 설명서 클로즈업',
+      '눈금 높이 고정 구도','CU','Mina medium shot','two-shot','Medium close-up','wide shot']) {
+    const d={mode:'shallow',focus};
+    assert.match(structure.validateDepth(d).join(),/framing/,focus);
+    assert.equal(structure.depthText(d),'');
+  }
+  assert.equal(structure.depthText({mode:'none',reason:'Flat card'}),'');
+  for (const effect of ['rack-focus','focus-in']) {
+    const shot={depth:band,render:{mode:'still_camera',camera:{effect}}};
+    assert.match(structure.checkDepths([{shot}])[0].what,/blurs every plane/);
+  }
+});
+
+test('an old framing label remains readable until a focus edit or new generation', () => {
+  const old={id:'s0001',type:'points',scene:1,shot:{depth:{mode:'shallow',focus:'민혁 미디엄'}}};
+  const patch=shot=>applyPatch({SCENES:[old]},storyboardApplySchema.parse({path:'unused',draft:true,shotsById:[{id:old.id,shot}]}));
+  assert.equal(structure.checkDepths([old])[0].level,'warn');
+  assert.equal(patch({...old,summary:'Changed line.'}).win.SCENES[0].shot.depth.focus,old.shot.depth.focus);
+  assert.throws(()=>patch({...old,shot:{depth:{mode:'shallow',focus:'hands close-up'}}}),/shot_depth_invalid/);
+  assert.deepEqual(patch({...old,shot:{depth:{mode:'moderate',focus:'the offered palm'}}}).win.SCENES[0].shot.depth,
+    {mode:'moderate',focus:'the offered palm'});
+});

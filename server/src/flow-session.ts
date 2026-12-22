@@ -190,7 +190,7 @@ function sheetPlan(files:ReturnType<typeof localSources>,state:State) {
 // A staged picture has two independent witnesses. shot_image records what
 // it composed from, and the reviewer selects the exact finished pixels.
 function checkStagedImages(card:Shot, board:Board, files:ReturnType<typeof localSources>, items:Asset[],
-                           input:UnitInput, aspect:string, failures:Set<string>) {
+                           input:UnitInput, aspect:string, failures:Set<string>,previousDepth:boolean) {
   const preview=stagedPreview(card);
   const pictures=card.visual?.stagedPictures as Record<string,{shotId:string;guide:string;fingerprint:string;image:string;basis:string}>|undefined;
   const staging=(card.shot?.location as {staging?:unknown}|undefined)?.staging;
@@ -216,7 +216,7 @@ function checkStagedImages(card:Shot, board:Board, files:ReturnType<typeof local
       try {
         if(!pin || !guide || pin.shotId!==card.id || pin.fingerprint!==preview.fingerprint ||
             pin.guide!==guide.sha256 || files.inspect(guide.path).sha256!==pin.guide ||
-            pin.image!==item.sha256 || pin.basis!==stagedPictureBasis(card,board,key))
+            pin.image!==item.sha256 || pin.basis!==stagedPictureBasis(card,board,key,previousDepth))
           failures.add('staged_picture_required');
         const image=readImageMetadata(files.locate(item.path,files.channel));
         if(image.sha256!==item.sha256 || Math.abs(image.width/image.height/(aspect==='9:16'?9/16:16/9)-1)>.01)
@@ -251,7 +251,7 @@ function flowDurations(episode:string,state:State,requests:Map<string,number>) {
   return durations;
 }
 
-function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'previousPrompt'|'registrationOnly'|'previousCast'|'timed'|'legacy',skipEligibility=!!replay,previousAssets=!!replay) {
+function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'previousPrompt'|'registrationOnly'|'previousCast'|'timed'|'legacy',skipEligibility=!!replay,previousAssets=!!replay,previousDepth=previousAssets || !!replay) {
   const legacy=replay==='legacy';
   const {episode,sceneNo,part,mode,resolution,seconds}=input;
   const previous=!!replay && replay!=='preI2v';
@@ -260,7 +260,7 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
   const win=loaded.win;
   // Recover current jobs with the same input filters used at dispatch, even after review receipts expire.
   const report=prepareFlow({action:'inspect',episode,sceneNo,part},input.noPreviz===true,
-    legacy,replay==='timed'||legacy,previous && replay!=='previousPrompt' && replay!=='registrationOnly',previous,!!replay,{...loaded,previousAssets},skipEligibility);
+    legacy,replay==='timed'||legacy,previous && replay!=='previousPrompt' && replay!=='registrationOnly',previous,!!replay,{...loaded,previousAssets,previousDepth},skipEligibility);
   const images=new Map<string,Asset>();
   const failures=new Set<string>();
   const visible=new Set<string>();
@@ -411,7 +411,7 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
   if (motion?.id && state.motionSeconds?.[motion.sha256]!==seconds) failures.add('motion_duration_unverified');
   if (motion && mode!=='ingredients') failures.add('motion_ingredients_required');
   if (motion && items.at(-1)!==motion) failures.add('motion_order');
-  const reviewedStart=!replay && card ? checkStagedImages(card,win,files,items,input,aspect,failures) : undefined;
+  const reviewedStart=!replay && card ? checkStagedImages(card,win,files,items,input,aspect,failures,previousDepth) : undefined;
   if(!replay && input.reviewedStart && !reviewedStart)failures.add('staged_review_mismatch');
   if(!replay && card && stagedPreview(card) && !reviewedStart)failures.add('staged_start_review_required');
   // Omni's /animate invalidates entity mentions even when Start contains the whole cast.
@@ -628,6 +628,8 @@ const resultKey=(plan:Plan)=>routingHash({prompt:plan.prompt,items:plan.items.ma
 function recoverPlan(source:UnitInput,binding:Binding,state:State,expected:string) {
   const current=manifest(source,binding,state,undefined,true);
   if (current.manifest===expected) return current;
+  const previousDepth=manifest(source,binding,state,undefined,true,false,true);
+  if (previousDepth.manifest===expected) return previousDepth;
   // Retain reviewed Start, aspect and footage filters for jobs predating asset binding.
   const previousAssets=manifest(source,binding,state,undefined,true,true);
   if (previousAssets.manifest===expected) return previousAssets;

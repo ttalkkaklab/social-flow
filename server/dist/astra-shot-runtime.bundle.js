@@ -50749,7 +50749,17 @@ function bearingWords(value) {
   const position = a === 90 ? "broadside to the action axis" : Math.abs(90 - a) + " degrees off broadside toward the " + (a < 90 ? "screen-right" : "screen-left") + " end of the axis";
   return "Horizontal camera bearing " + a + " degrees, " + position + ". " + (description ? sentence(description) : "Stay on the established side.");
 }
-function shotVisualDirection(shot2, concise = false) {
+function rackTiming(card) {
+  const rack = card.shot?.techniques?.find((t2) => t2.id === "camera.rack-focus");
+  const states = card.moments ?? [];
+  const mentions = (state2, phrase) => !!phrase?.trim() && state2?.toLowerCase().includes(phrase.trim().toLowerCase());
+  const cue = states.findIndex((m2) => mentions(m2.visible, rack?.on));
+  const index = states.findIndex((m2, i2) => i2 > cue && i2 > 0 && m2.readWindow && m2.readWindow.start > 0 && mentions(m2.visible, rack?.to));
+  const landing = states[index];
+  const guide = landing && card.visual?.guideFrames?.find((g) => g.momentIds?.includes(landing.id) && !g.triggers?.includes("opening") && g.cameraAnchor !== "start");
+  return { cue, index, landing, guide };
+}
+function shotVisualDirection(shot2, concise = false, previousDepth = false) {
   const plan = object(shot2.shot), camera = object(object(shot2.visual).camera);
   const words2 = load4("../../skills/storyboard/references/assemble-bg-prompt.js");
   const views = load4("../../skills/storyboard/references/shot-view.js");
@@ -50777,12 +50787,25 @@ function shotVisualDirection(shot2, concise = false) {
   }));
   const movement = text(camera.movement), settle = cameraLanding(camera), moveWords = cameraMoveWords(camera);
   const rack = picked.find((t2) => t2.entry?.fields.focus);
-  const focusWords = !rack ? "" : sentence((rack.from && rack.to ? `Rack focus from ${rack.from} to ${rack.to}` : rack.entry.label.en) + (rack.on ? ", cued by " + rack.on : ""));
+  if (!previousDepth) {
+    const errors = contract2.shotDepthErrors(shot2);
+    if (errors.length) throw new Error("shot_depth_invalid: " + shot2.id + " " + errors.join(". "));
+  }
+  const guides = shot2.visual?.guideFrames ?? [];
+  const opening = guides.find((g) => g.cameraAnchor === "start" || g.triggers?.includes("opening"))?.imageDirection?.focus;
+  const receiving = rack && !previousDepth ? rackTiming(shot2) : void 0;
+  const landing = (receiving?.guide ?? guides.find((g) => g.cameraAnchor === "end"))?.imageDirection?.focus;
+  const arrival = !previousDepth && rack && landing ? " After the pull, keep " + (Array.isArray(landing) ? landing.join(" and ") + " sharp together" : landing + " sharp") + "." : "";
+  const focusWords = !rack ? "" : sentence((rack.from && rack.to ? `Rack focus from ${rack.from} to ${rack.to}` : rack.entry.label.en) + (rack.on ? ", cued by " + rack.on : "")) + arrival;
   const size = words2.frameSizeWords(frame2.size, framingCamera, noPerson, frame2.cutRole) || !viewWords && frame2.crop || "", angle = words2.ANGLE_WORDS[frame2.angle];
   const sizeWords = sentence(size || ""), angleWords = sentence(angle || "");
   const framing = sentence([concise ? size?.split(",")[0] : size, angle, ...directions().framingTerms(shot2)].filter(Boolean).join(", "));
-  const depth = plan.depth ? contract2.depthText(plan.depth) : "";
-  const depthWords = sentence(depth && rack ? "Opening focus. " + depth : depth);
+  const firstTarget = opening ?? rack?.from;
+  const initial = !previousDepth && firstTarget && (rack || !plan.depth) ? contract2.guideDepth(object(plan.depth).mode, firstTarget, rack) : plan.depth;
+  const depth = contract2.depthText(initial, previousDepth);
+  const planned = object(plan.depth);
+  const openingNote = !previousDepth && !rack && depth && plan.depth && opening && JSON.stringify(opening) !== JSON.stringify(planned.planes ?? planned.focus) ? " " + sentence("Opening focus detail: " + (Array.isArray(opening) ? opening.join(" and ") : opening)) : "";
+  const depthWords = sentence(depth && rack ? "Opening focus. " + depth : depth) + openingNote;
   const other = picked.filter((t2) => t2.entry && ["camera", "framing"].includes(t2.entry.category) && !t2.entry.fields.movement && !t2.entry.fields.focus && !t2.entry.fields.size && !t2.entry.fields.angle && !(viewWords && t2.entry.fields.viewpoint));
   const accentWords = other.map((t2) => sentence(t2.entry.fields.accent && t2.entry.prompt ? t2.entry.prompt.replace("{cue}", t2.on || t2.entry.fields.cue) : t2.entry.instruction));
   const openingView = [
@@ -51281,6 +51304,10 @@ var observedReadsSchema = external_exports.object({
     momentId: id3,
     start: external_exports.number().finite().nonnegative(),
     end: external_exports.number().finite().positive(),
+    observedFocus: external_exports.array(external_exports.object({
+      subject: external_exports.string().trim().min(1),
+      sharpness: external_exports.enum(["sharp", "soft", "unverified"])
+    }).strict()).min(1).optional().describe("Inspect each required detail during playback. Use the exact target name from the guide or shot."),
     observedSize: frameSize.optional().describe("Actual crop in the selected clip during this interval. Report drift from the planned camera size.")
   }).strict().refine((w) => w.end > w.start, "Use a positive interval on the untrimmed source.")).min(1)
 }).strict().describe("Observed readable intervals in seconds on the selected single-shot file, bound to its SHA-256. Recheck after replacing the take.");

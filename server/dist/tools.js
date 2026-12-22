@@ -730,7 +730,7 @@ const compositionInput = (() => {
 })();
 const depthInput = (() => {
     try {
-        return { type: 'object', additionalProperties: true, description: 'Choose the focal planes from viewer discovery order. Name one sharp subject or near-to-far planes.',
+        return { type: 'object', additionalProperties: true, description: 'Name concrete details. Choose shallow for one plane, moderate for shared action, deep for near and far clues.',
             properties: storyboardContract().DEPTH_SCHEMA.properties };
     }
     catch {

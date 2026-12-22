@@ -102735,7 +102735,31 @@ function sizeFromIntent(plan2, opening = "") {
   const { size: size2, why } = matches[0];
   return { size: size2, why };
 }
+function focusEvidence(plan2, opening) {
+  const cues2 = [plan2.info, plan2.why, opening].flatMap((value2) => stripQuotes(value2 ?? "").split(/[.!?。;\n]+/)).filter((clause) => !excludedCue.test(clause) && !laterCue.test(clause));
+  const same2 = cues2.some((c) => sharedPlane.test(c));
+  const layered = cues2.some((c) => separateDistances.test(c) || simultaneous.test(c) && farCue.test(c));
+  const action2 = cues2.some((c) => {
+    if (!gesture.test(c)) return false;
+    const visible2 = c.replace(/\bface\s+(?:each other|one another|(?:the )?(?:camera|door|window|wall)|(?:screen )?(?:left|right))\b/gi, "");
+    return face.test(visible2) || expression.test(visible2);
+  });
+  return { same: same2, layered, action: action2 };
+}
 function directingFromIntent(plan2, opening = "") {
+  if (!plan2?.feel || !plan2.info) return;
+  const hint = openingHint(plan2, opening);
+  if (!hint) return;
+  if (plan2.techniques?.some((t2) => t2.id === "camera.rack-focus"))
+    return { ...hint, recommendedDepth: "rack", depthHint: "Keep the opening plane sharp until the cue, then settle on the receiving detail." };
+  const evidence = focusEvidence(plan2, opening);
+  if (evidence.layered)
+    return { ...hint, recommendedDepth: "deep", depthHint: "Keep the near and far clues sharp together." };
+  if (evidence.action && !evidence.same)
+    return { ...hint, recommendedDepth: "moderate", depthHint: "Keep the expression and gesturing hand crisp together throughout the movement." };
+  return hint;
+}
+function openingHint(plan2, opening = "") {
   if (!plan2?.feel || !plan2.info) return;
   const exact = sizeFromIntent(plan2, opening);
   const feelText = stripQuotes(plan2.feel);
@@ -102747,12 +102771,12 @@ function directingFromIntent(plan2, opening = "") {
   );
   if (exact) {
     const matched = base4?.size === exact.size ? base4 : void 0;
-    const defaultDepth = TIGHT_SCALES.has(exact.size) || exact.size === "mcu" ? "shallow" : "deep";
+    const defaultDepth = TIGHT_SCALES.has(exact.size) ? "shallow" : "moderate";
     return {
       size: exact.size,
       angleHint: matched?.angleHint ?? "choose angle from power/vulnerability and visual evidence",
       moveHint: matched?.moveHint ?? "hold when performance carries the beat, or motivate a single move on the cue",
-      depthHint: matched?.depthHint ?? (defaultDepth === "shallow" ? "shallow focus isolating the primary cue" : "deep focus preserving spatial relationships"),
+      depthHint: matched?.depthHint ?? (defaultDepth === "shallow" ? "shallow focus isolating the primary cue" : "moderate focus keeping the action readable"),
       recommendedDepth: matched?.recommendedDepth ?? defaultDepth,
       ...matched?.recommendedAngles ? { recommendedAngles: matched.recommendedAngles } : {},
       why: exact.why
@@ -102928,24 +102952,30 @@ function insertDetailAdvice(card, isV2 = false) {
 }
 function depthIntentFindings(card, opening = "", hint = directingFromIntent(card.shot, opening)) {
   const p = card.shot;
-  if (!p?.feel || !p.info || !p.depth) return [];
+  if (!p?.depth || !p.info || p.cutRole === "insert" || p.techniques?.some((t2) => t2.id === "camera.rack-focus")) return [];
   const depth = p.depth;
-  if (!depth.mode) return [];
-  if (!hint?.recommendedDepth) return [];
-  const hasRackFocus = (p.techniques ?? []).some((t2) => t2.id === "camera.rack-focus");
-  const infoText = stripQuotes(p.info);
   const findings = [];
-  if (hint.recommendedDepth === "deep" && MULTI_PLANE_CUE.test(infoText) && depth.mode === "shallow" && !hasRackFocus) {
+  const evidence = focusEvidence(p, opening);
+  const info = stripQuotes(p.info);
+  const spatial = hint?.recommendedDepth === "deep" && !excludedCue.test(info) && !laterCue.test(info) && (pureSpatialCue.test(info) || farCue.test(info));
+  if (depth.mode === "shallow" && (evidence.layered || spatial)) {
     findings.push({
       consequential: true,
-      message: `Shallow focus conflicts with the spatial or multi-plane evidence in feel/info (${hint.depthHint}); use deep focus across the relevant planes or motivate a camera.rack-focus shift.`
+      message: "Shallow focus conflicts with simultaneous spatial evidence. Keep the required near and far details sharp or motivate a camera.rack-focus shift."
     });
-  } else if (hint.recommendedDepth === "shallow" && p.size && (TIGHT_SCALES.has(p.size) || p.size === "mcu") && depth.mode === "deep" && !(Array.isArray(depth.planes) && depth.planes.length >= 2 && depth.reason?.trim())) {
+  } else if (depth.mode === "shallow" && evidence.action && !evidence.same && !sharedPlane.test(depth.reason ?? "") && !sharedPlane.test(depth.focus ?? "")) {
+    findings.push({
+      consequential: true,
+      message: "The expression and hand gesture must read together. Use moderate depth across the action or explain how a single plane keeps both sharp."
+    });
+  } else if (hint?.recommendedDepth === "shallow" && !evidence.action && !evidence.layered && p.size && (TIGHT_SCALES.has(p.size) || p.size === "mcu") && depth.mode === "deep" && !(Array.isArray(depth.planes) && depth.planes.length >= 2 && depth.reason?.trim())) {
     findings.push({
       consequential: false,
       message: `Deep focus on an intimate ${p.size} reaction keeps background detail competing with the primary expression; prefer shallow focus (${hint.depthHint}) or explain the required second plane in depth.reason.`
     });
   }
+  if (typeof depth.focus === "string" && (depth.focus.length >= 10 || /다[.!?]?$/.test(depth.focus)) && [card.title, card.summary, p.info, opening].some((text6) => typeof text6 === "string" && text6.trim() === depth.focus?.trim()))
+    findings.push({ consequential: false, message: "The focus repeats a title or action. Check that it identifies a visible detail at this instant." });
   return findings;
 }
 function sizeIntentFindings(card) {
@@ -102994,7 +103024,7 @@ function sizeIntentFindings(card) {
   }
   return findings;
 }
-var SCALE_RANK, WIDE_SCALES, TIGHT_SCALES, stripQuotes, fear, loss, face, rules, excludedCue, hurt, shy, discovery, pursuit, spatialCue, pureSpatialCue, advisoryRules, openingScale, scaleContrast, EMOTION_POLES, NEGATED_SHIFT, PIVOT_REVERSAL, NARRATIVE_DETAILS, MULTI_PLANE_CUE;
+var SCALE_RANK, WIDE_SCALES, TIGHT_SCALES, stripQuotes, fear, loss, face, rules, excludedCue, hurt, shy, discovery, pursuit, spatialCue, pureSpatialCue, advisoryRules, laterCue, gesture, expression, sharedPlane, simultaneous, separateDistances, farCue, openingScale, scaleContrast, EMOTION_POLES, NEGATED_SHIFT, PIVOT_REVERSAL, NARRATIVE_DETAILS;
 var init_shot_size = __esm({
   "src/shot-size.ts"() {
     "use strict";
@@ -103153,8 +103183,8 @@ var init_shot_size = __esm({
         size: "ms",
         angleHint: "eye level for balanced relational footing",
         moveHint: "static hold or subtle micro-move keeping both reactions readable",
-        depthHint: "medium-deep focus holding both faces sharp",
-        recommendedDepth: "deep",
+        depthHint: "keep both faces sharp across the action, or use a single plane if they share one",
+        recommendedDepth: "moderate",
         recommendedAngles: ["eye"],
         why: "Hold both people and their shared space together so the audience can compare reactions."
       },
@@ -103173,8 +103203,8 @@ var init_shot_size = __esm({
         size: "mcu",
         angleHint: "eye level at an intimate distance (avoid detached wide framing)",
         moveHint: "static hold or slow micro push-in as the line lands",
-        depthHint: "shallow focus keeping eyes and mouth sharp while softening background",
-        recommendedDepth: "shallow",
+        depthHint: "keep the expression and the accompanying gesture readable together",
+        recommendedDepth: "moderate",
         recommendedAngles: ["eye"],
         why: "Shyness and confession depend on subtle eye, mouth and shoulder cues lost in medium-full or wide crops."
       },
@@ -103219,6 +103249,13 @@ var init_shot_size = __esm({
         why: "Keep facial grief legible unless surrounding emptiness is the primary visual cue."
       }
     ];
+    laterCue = /나중|이후|차례로|뒤늦게|옮긴|그다음|다음에|\b(then|later|after|until|before|eventually|rack focus|in turn)\b/i;
+    gesture = /(?:손(?!님|해|실|가락질)|주먹|악수)|\b(hands?|fingers?|palm|fist|handshake|gesture)\b/i;
+    expression = /웃음|입꼬리|눈매|눈동자|\b(smil(?:e[sd]?|ing)|grin\w*|frown\w*)\b/i;
+    sharedPlane = /같은 (?:거리|초점면)|나란히|\b(same (?:distance|plane)|side by side)\b/i;
+    simultaneous = /동시에|함께|한꺼번에|한 화면|같이|\b(both|together|simultaneously|at once|while)\b/i;
+    separateDistances = /전경.{0,40}배경|앞쪽.{0,40}뒤쪽|서로 다른 거리|\b(foreground.{0,60}background|different distances)\b/i;
+    farCue = /배경|뒤편|뒤에서|멀리|\b(background|behind|far away)\b/i;
     openingScale = (marks, card) => marks?.find((g) => isComposition(card ?? {}, g) && (g.cameraAnchor === "start" || g.triggers?.includes("opening")))?.framing?.size;
     scaleContrast = /거대|괴수|거인|절벽|초고층|발밑|수백\s*미터|까마득|\b(giant|coloss\w*|kaiju|titan|towering|cliff|skyscraper|abyss|dwarfed|hundreds?\s+of\s+meters?)\b/i;
     EMOTION_POLES = [
@@ -103252,7 +103289,6 @@ var init_shot_size = __esm({
         covered: /시계|초침|\b(watches?|clocks?|second\s*hand)\b/i
       }
     ];
-    MULTI_PLANE_CUE = /빈자리|빈 의자|텅 빈|배경|뒤편|뒤에서|반대 방향|전경과 배경|두 사람|두 인물|\b(empty|vacant|background|behind|opposite direction|both (?:people|characters|planes)|foreground and background)\b/i;
   }
 });
 
@@ -104578,7 +104614,17 @@ function checkBearing(value2, prose2) {
   for (const match2 of words2.matchAll(/\b(?:horizontal (?:camera )?bearing|azimuth)\s*(?:of |: *)?(\d+(?:\.\d+)?)/gi))
     if (typeof view.azimuth === "number" && Number(match2[1]) !== view.azimuth) return "shot_azimuth_conflict";
 }
-function shotVisualDirection(shot2, concise = false) {
+function rackTiming(card) {
+  const rack = card.shot?.techniques?.find((t2) => t2.id === "camera.rack-focus");
+  const states = card.moments ?? [];
+  const mentions = (state3, phrase) => !!phrase?.trim() && state3?.toLowerCase().includes(phrase.trim().toLowerCase());
+  const cue = states.findIndex((m2) => mentions(m2.visible, rack?.on));
+  const index2 = states.findIndex((m2, i2) => i2 > cue && i2 > 0 && m2.readWindow && m2.readWindow.start > 0 && mentions(m2.visible, rack?.to));
+  const landing = states[index2];
+  const guide = landing && card.visual?.guideFrames?.find((g) => g.momentIds?.includes(landing.id) && !g.triggers?.includes("opening") && g.cameraAnchor !== "start");
+  return { cue, index: index2, landing, guide };
+}
+function shotVisualDirection(shot2, concise = false, previousDepth = false) {
   const plan2 = object4(shot2.shot), camera = object4(object4(shot2.visual).camera);
   const words2 = load5("../../skills/storyboard/references/assemble-bg-prompt.js");
   const views = load5("../../skills/storyboard/references/shot-view.js");
@@ -104606,12 +104652,25 @@ function shotVisualDirection(shot2, concise = false) {
   }));
   const movement = text(camera.movement), settle2 = cameraLanding(camera), moveWords = cameraMoveWords(camera);
   const rack = picked.find((t2) => t2.entry?.fields.focus);
-  const focusWords = !rack ? "" : sentence((rack.from && rack.to ? `Rack focus from ${rack.from} to ${rack.to}` : rack.entry.label.en) + (rack.on ? ", cued by " + rack.on : ""));
+  if (!previousDepth) {
+    const errors = contract3.shotDepthErrors(shot2);
+    if (errors.length) throw new Error("shot_depth_invalid: " + shot2.id + " " + errors.join(". "));
+  }
+  const guides = shot2.visual?.guideFrames ?? [];
+  const opening = guides.find((g) => g.cameraAnchor === "start" || g.triggers?.includes("opening"))?.imageDirection?.focus;
+  const receiving = rack && !previousDepth ? rackTiming(shot2) : void 0;
+  const landing = (receiving?.guide ?? guides.find((g) => g.cameraAnchor === "end"))?.imageDirection?.focus;
+  const arrival = !previousDepth && rack && landing ? " After the pull, keep " + (Array.isArray(landing) ? landing.join(" and ") + " sharp together" : landing + " sharp") + "." : "";
+  const focusWords = !rack ? "" : sentence((rack.from && rack.to ? `Rack focus from ${rack.from} to ${rack.to}` : rack.entry.label.en) + (rack.on ? ", cued by " + rack.on : "")) + arrival;
   const size2 = words2.frameSizeWords(frame2.size, framingCamera, noPerson, frame2.cutRole) || !viewWords && frame2.crop || "", angle = words2.ANGLE_WORDS[frame2.angle];
   const sizeWords = sentence(size2 || ""), angleWords = sentence(angle || "");
   const framing = sentence([concise ? size2?.split(",")[0] : size2, angle, ...directions().framingTerms(shot2)].filter(Boolean).join(", "));
-  const depth = plan2.depth ? contract3.depthText(plan2.depth) : "";
-  const depthWords = sentence(depth && rack ? "Opening focus. " + depth : depth);
+  const firstTarget = opening ?? rack?.from;
+  const initial = !previousDepth && firstTarget && (rack || !plan2.depth) ? contract3.guideDepth(object4(plan2.depth).mode, firstTarget, rack) : plan2.depth;
+  const depth = contract3.depthText(initial, previousDepth);
+  const planned = object4(plan2.depth);
+  const openingNote = !previousDepth && !rack && depth && plan2.depth && opening && JSON.stringify(opening) !== JSON.stringify(planned.planes ?? planned.focus) ? " " + sentence("Opening focus detail: " + (Array.isArray(opening) ? opening.join(" and ") : opening)) : "";
+  const depthWords = sentence(depth && rack ? "Opening focus. " + depth : depth) + openingNote;
   const other = picked.filter((t2) => t2.entry && ["camera", "framing"].includes(t2.entry.category) && !t2.entry.fields.movement && !t2.entry.fields.focus && !t2.entry.fields.size && !t2.entry.fields.angle && !(viewWords && t2.entry.fields.viewpoint));
   const accentWords = other.map((t2) => sentence(t2.entry.fields.accent && t2.entry.prompt ? t2.entry.prompt.replace("{cue}", t2.on || t2.entry.fields.cue) : t2.entry.instruction));
   const openingView = [
@@ -104710,9 +104769,11 @@ function sceneShotNotes(card, concise = false, productionOnly = false, untimed =
     beats: [...notes.beats, ...notes.motion].map(english2).filter(Boolean)
   };
 }
-function shotVisualParts(shot2, rows2, common10, end, framing, concise = false, localized = false) {
-  const dir = shotVisualDirection(shot2, concise), visual = object4(shot2.visual), camera = object4(visual.camera);
-  const expression = expressionWords(shot2);
+function shotVisualParts(shot2, rows2, common10, end, framing, concise = false, localized = false, previousDepth = false) {
+  const dir = shotVisualDirection(shot2, concise, previousDepth), visual = object4(shot2.visual), camera = object4(visual.camera);
+  if (!localized && [dir.depthWords, dir.focusWords].some((words2) => words2 && nonEnglishOutsideQuotes(words2)))
+    throw new Error("video_prompt_language: " + shot2.id + " write optical targets in English for this video route.");
+  const expression2 = expressionWords(shot2);
   const crop = text(object4(camera.view).crop).replace(/[.\s]+$/, "");
   const repeatsCrop = (value2) => !!crop && text(value2).replace(/[.\s]+$/, "") === crop;
   const rowKind = (key) => key === "camera" ? "camera" : ["lighting", "shotLight", "attention"].includes(key) ? "design" : "space";
@@ -104720,12 +104781,11 @@ function shotVisualParts(shot2, rows2, common10, end, framing, concise = false, 
     { kind: "framing", text: repeatsCrop(framing) ? "" : framing },
     { kind: "framing", text: dir.framing },
     ...dir.openingView.map((text6) => ({ kind: "view", text: text6 })),
-    { kind: "focus", text: dir.focusWords },
-    { kind: "depth", text: dir.depthWords },
+    ...previousDepth ? [{ kind: "focus", text: dir.focusWords }, { kind: "depth", text: dir.depthWords }] : [{ kind: "depth", text: dir.depthWords }, { kind: "focus", text: dir.focusWords }],
     ...dir.accentWords.map((text6) => ({ kind: "accent", text: text6 })),
     ...Object.entries(rows2).filter(([key, row2]) => key !== "soundPerspective" && !common10[key] && !(key === "continuityChange" && heldMove.test(text(camera.movement)) && repeatsCrop(row2.value))).map(([key, row2]) => ({ kind: rowKind(key), text: attributeWords(key, row2, camera) })),
     { kind: "settle", text: dir.settle && sentence("Closing frame: " + dir.settle) },
-    { kind: "expression", text: expression && sentence("Expressions: " + expression) },
+    { kind: "expression", text: expression2 && sentence("Expressions: " + expression2) },
     { kind: "end", text: end && sentence("End on " + end) }
   ];
   const seen = /* @__PURE__ */ new Set();
@@ -108456,7 +108516,7 @@ function landingIssues(card) {
     what: "shot_landing_conflict: " + where + " excludes a subject shown in the final composition. Reconcile cameraWork.end and the final picture."
   }];
 }
-function observedReadIssues(directory5, card, read5, planned) {
+function observedReadIssues(directory5, card, read5, planned, board) {
   if (!directory5 || !read5) return [];
   const where = card.id ?? "new shot";
   const windows = playbackNotes().intervals(card, read5, read5.mediaSha256);
@@ -108467,10 +108527,47 @@ function observedReadIssues(directory5, card, read5, planned) {
       issue2.level = "warn";
   }
   const drift = [];
-  for (const { momentId, observedSize } of windows) {
-    if (!observedSize) continue;
-    const moment = card.moments?.find((m2) => m2.id === momentId);
+  const staleSet = windows.some((w) => w.observedFocus) && read5.focusSet !== playbackNotes().focusSet(board, card);
+  if (staleSet) drift.push({
+    level: "warn",
+    code: "observed_focus_stale",
+    where,
+    what: "observed_focus_stale: " + where + " recheck the selected take against the new camera or focus marks."
+  });
+  const rack = card.shot?.techniques?.find((t2) => t2.id === "camera.rack-focus");
+  const timing3 = rack && rackTiming(card);
+  for (const { momentId, observedSize, observedFocus } of windows) {
+    const momentIndex = card.moments?.findIndex((m2) => m2.id === momentId) ?? -1;
+    const moment = card.moments?.[momentIndex];
     const guide = card.visual?.guideFrames?.find((g) => isComposition(card, g) && g.momentIds?.includes(momentId));
+    const depth = card.shot?.depth;
+    const first = moment === card.moments?.[0], last = moment === card.moments?.at(-1);
+    const anchor = card.visual?.guideFrames?.find((g) => isComposition(card, g) && (first ? g.cameraAnchor === "start" || g.triggers?.includes("opening") : last && g.cameraAnchor === "end"));
+    const specified = guide?.imageDirection?.focus ?? anchor?.imageDirection?.focus;
+    const receiving = rack && timing3 && !first && (last || guide?.cameraAnchor === "end" || timing3.index > 0 && momentIndex >= timing3.index);
+    const target = specified ?? (rack ? receiving ? rack.to : rack.from : depth?.planes ?? depth?.focus);
+    const names = (Array.isArray(target) ? target : [target]).filter((name2) => typeof name2 === "string");
+    const ids2 = rack ? [receiving ? rack.toId : rack.fromId] : depth?.planes && Array.isArray(depth.planeIds) ? depth.planeIds : [depth?.focusId];
+    const observations = staleSet ? void 0 : observedFocus;
+    for (const focus of observations ?? []) if (focus.sharpness !== "sharp") {
+      const code2 = "observed_focus_" + focus.sharpness;
+      drift.push({
+        level: "warn",
+        code: code2,
+        where,
+        momentId,
+        what: code2 + ": " + where + "/" + momentId + " " + focus.subject + " is " + focus.sharpness + " in the selected take."
+      });
+    }
+    const missing = names.filter((name2, index2) => !observations?.some((f3) => f3.subject === name2 || specified === void 0 && f3.subject === ids2[index2]));
+    if (missing.length) drift.push({
+      level: "warn",
+      code: "observed_focus_unverified",
+      where,
+      momentId,
+      what: "observed_focus_unverified: " + where + "/" + momentId + " verify " + missing.join(", ") + " during playback."
+    });
+    if (!observedSize) continue;
     const expected = moment?.cameraSize ?? guide?.framing?.size ?? (moment === card.moments?.[0] ? card.shot?.size : moment === card.moments?.at(-1) ? cropScale(card.shot?.landing?.crop) : void 0);
     if (expected && expected !== observedSize && !(["ls", "ws"].includes(expected) && ["ls", "ws"].includes(observedSize)))
       drift.push({
@@ -108840,11 +108937,13 @@ function compositionPreview(board, boardSha256, sceneNo, draft, timings, directo
       if (!key || !prior || prior.shot?.intentKey !== key || intentKey(prior, scene) !== key)
         issues.push({ level: "bad", code: "viewer_intent_required", where: card.id ?? "new shot", what: intentMessage });
     }
+    for (const error2 of contract3.shotDepthErrors(card))
+      issues.push({ level: draft ? "bad" : "warn", code: "shot_depth_invalid", where: card.id ?? "new shot", what: error2 });
     const shotId = keys5?.byCard.get(card)?.shotId ?? "";
     for (const finding of directingReport?.shots[shotId]?.findings ?? []) {
       issues.push({ level: finding.level, code: finding.code, where: card.id ?? "new shot " + (index2 + 1), momentId: finding.momentId, what: finding.message });
     }
-    issues.push(...landingIssues(card), ...observedReadIssues(directory5, card, notes[card.id ?? ""], issues));
+    issues.push(...landingIssues(card), ...observedReadIssues(directory5, card, notes[card.id ?? ""], issues, board));
     const boundary = contract3.shotBoundaryFinding(board, card, index2, !!draft);
     const speaker = contract3.shotSpeakerFinding(board, card, index2);
     if (boundary) issues.push(boundary);
@@ -109043,6 +109142,10 @@ var init_shot_composition = __esm({
         momentId: id4,
         start: external_exports.number().finite().nonnegative(),
         end: external_exports.number().finite().positive(),
+        observedFocus: external_exports.array(external_exports.object({
+          subject: external_exports.string().trim().min(1),
+          sharpness: external_exports.enum(["sharp", "soft", "unverified"])
+        }).strict()).min(1).optional().describe("Inspect each required detail during playback. Use the exact target name from the guide or shot."),
         observedSize: frameSize.optional().describe("Actual crop in the selected clip during this interval. Report drift from the planned camera size.")
       }).strict().refine((w) => w.end > w.start, "Use a positive interval on the untrimmed source.")).min(1)
     }).strict().describe("Observed readable intervals in seconds on the selected single-shot file, bound to its SHA-256. Recheck after replacing the take.");
@@ -109134,19 +109237,19 @@ function pictureOpening(shot2, scene) {
   const { boundPictureBeat } = load9("../../skills/storyboard/references/structure-contract.js");
   return shot2.moments?.[0]?.visible ?? boundPictureBeat(shot2, scene)?.opening ?? "";
 }
-function guideImageBasis(card, guide, board) {
+function guideImageBasis(card, guide, board, previousDepth = false) {
   const id8 = guide.momentIds?.[0];
-  if (id8) return momentImageBasis(card, id8, board);
-  return pictureBasis(card, guide, { id: guide.id, visible: guide.picture }, board);
+  if (id8) return momentImageBasis(card, id8, board, previousDepth);
+  return pictureBasis(card, guide, { id: guide.id, visible: guide.picture }, board, previousDepth);
 }
-function momentImageBasis(card, momentId, board) {
+function momentImageBasis(card, momentId, board, previousDepth = false) {
   const moment = card.moments?.find((m2) => m2.id === momentId);
   if (!moment) throw new Error("moment_missing: no moment " + momentId + " on " + card.id);
   const guide = card.visual?.guideFrames?.find((row2) => row2.momentIds?.includes(momentId));
   const { id: id8, beatKey, visible: visible2, atFrame, referenceUse } = moment;
-  return pictureBasis(card, guide, { id: id8, beatKey, visible: visible2, atFrame, referenceUse }, board);
+  return pictureBasis(card, guide, { id: id8, beatKey, visible: visible2, atFrame, referenceUse }, board, previousDepth);
 }
-function pictureBasis(card, guide, state3, board) {
+function pictureBasis(card, guide, state3, board, previousDepth = false) {
   const { shot: shot2, visual } = card;
   if (guide && card.moments?.length) {
     const scene = board?.STRUCTURE?.scenes.find((row2) => row2.no === card.scene);
@@ -109157,11 +109260,14 @@ function pictureBasis(card, guide, state3, board) {
     const sample2 = plan2.samplePositions(card, frames2).get(index2 + 1);
     if (sample2 != null && sample2 > 0 && sample2 < 1) state3.sample = sample2;
   }
+  const rack = shot2?.techniques?.find((t2) => t2.id === "camera.rack-focus");
   return createHash28("sha256").update(JSON.stringify({
     ...state3,
+    ...!previousDepth && guide?.cameraAnchor === "end" && !guide.imageDirection && rack?.to ? { landingFocus: rack.to } : {},
     ...guide?.imageDirection ? {
       mark: imageMarkBasis(card, guide),
       extras: visual?.extras,
+      ...!previousDepth && !rack && !isOpening(guide) && guide.imageDirection.focus && shot2?.depth?.mode === "moderate" ? { depthMode: "moderate" } : {},
       ...isOpening(guide) ? { expression: visual?.expression, depth: shot2?.depth, optics: visual?.camera, techniques: shot2?.techniques } : guide?.cameraAnchor === "end" ? { landing: shot2?.landing, techniques: shot2?.techniques } : {}
     } : {},
     camera: shot2?.cameraWork,
@@ -109192,10 +109298,10 @@ function stagedPictureKey(card, frame2, guideFrame) {
 function stagedGuide(preview4, key) {
   return key === "start" ? preview4.start : key === "end" ? preview4.end : preview4.waypoints?.[Number(key.slice(6))] ?? preview4.start;
 }
-function stagedPictureBasis(card, win, key) {
+function stagedPictureBasis(card, win, key, previousDepth = false) {
   const row2 = key === "end" ? card.visual?.guideFrames?.find((g) => g.cameraAnchor === "end") : key.startsWith("guide-") ? card.visual?.guideFrames?.[Number(key.slice(6)) - 1] : void 0;
   const scene = win.STRUCTURE?.scenes.find((s2) => s2.no === card.scene);
-  const basis = row2 ? guideImageBasis(card, row2, win) : startImageBasis(card, win.FORMAT, sceneImageDirection(win, card));
+  const basis = row2 ? guideImageBasis(card, row2, win, previousDepth) : startImageBasis(card, win.FORMAT, sceneImageDirection(win, card));
   return routingHash({
     basis,
     format: win.FORMAT,
@@ -109674,11 +109780,8 @@ function cameraReviewPacket(episode, board, sceneNo, confineRoot) {
       if (rack) {
         if (!spatial.get(id8)?.frames?.length)
           directionProblems.push("camera_focus_map: " + id8 + " supply the camera and both measured focus planes before a rack.");
-        const states = card.moments ?? [];
-        const mentions = (state3, phrase) => !!phrase?.trim() && state3?.toLowerCase().includes(phrase.trim().toLowerCase());
-        const cue = states.findIndex((m2) => mentions(m2.visible, rack.on));
-        const landing = states.find((m2, index2) => index2 > cue && index2 > 0 && m2.readWindow && m2.readWindow.start > 0 && mentions(m2.visible, rack.to));
-        if (cue < 0 || !landing || !card.visual?.guideFrames?.some((g) => g.momentIds?.includes(landing.id) && !g.triggers?.includes("opening") && g.cameraAnchor !== "start"))
+        const { cue, landing, guide } = rackTiming(card);
+        if (cue < 0 || !landing || !guide)
           directionProblems.push("camera_rack_anchor: " + id8 + " put the English on cue in an earlier moment, then name the receiving subject in a separate guided moment.");
         if (!rack.from || !rack.to || !rack.on || rack.from === rack.to || depth?.mode !== "shallow" || depth.focus !== rack.from)
           directionProblems.push("camera_rack_planes: " + id8 + " name different from/to planes, shallow opening focus and the exact on cue.");
@@ -109702,9 +109805,16 @@ function cameraReviewPacket(episode, board, sceneNo, confineRoot) {
         if (!work.success) for (const issue2 of work.error.issues)
           directionProblems.push(`camera_work_invalid: ${id8} ${issue2.path.join(".")} ${issue2.message}`);
       }
-      if (depth) for (const error2 of contract3.validateDepth(depth)) {
+      for (const error2 of contract3.shotDepthErrors(card)) {
         directionProblems.push(`camera_depth_invalid: ${id8} ${error2}`);
       }
+    }
+    if (photographic && depth && depth.mode !== "none") {
+      const measured = spatial.get(id8)?.frames?.[0]?.metrics;
+      if (!measured?.focusRange || (measured.focusTargets?.length ?? 0) < (Array.isArray(depth.planes) ? depth.planes.length : 1))
+        advice.push("camera_focus_unverified: " + id8 + " check the named details in the picture. The opening has no measured range bound to those targets.");
+      if (!isV2) for (const error2 of contract3.shotDepthErrors(card))
+        advice.push("camera_depth_invalid: " + id8 + " " + error2);
     }
     if (photographic && (card.shot?.feel || card.shot?.info) && !depth) {
       advice.push("camera_depth_unset: " + id8 + " needs a sharp subject or planes that support its viewer response and discovery order.");
@@ -109759,7 +109869,7 @@ function cameraReviewPacket(episode, board, sceneNo, confineRoot) {
     }
     if (scene && isV2 && card.moments?.length) {
       const planned = moments.attentionIssues(scene, card, board.STORY.language);
-      const observed = observedReadIssues(join19(episode, "storyboard"), card, notes.shots[card.id ?? ""], planned);
+      const observed = observedReadIssues(join19(episode, "storyboard"), card, notes.shots[card.id ?? ""], planned, board);
       for (const issue2 of [...planned, ...landingIssues(card), ...observed]) {
         if (issue2.level === "bad") (coverage2.routeProblems ??= []).push(issue2.what);
         else advice.push(issue2.what);
@@ -109990,7 +110100,11 @@ function recordObservation(episode, board, sceneNo, expectedRevision, input2, bo
   if (!card?.moments?.length) throw new Error("observed_read_moment: choose a shot with visible moments.");
   const { shotId, observedReads } = input2;
   if (observedReads) {
-    const note = { ...observedReads, basis: playbackNotes().basis(card) };
+    const note = {
+      ...observedReads,
+      basis: playbackNotes().basis(card, observedReads.windows),
+      ...observedReads.windows.some((w) => w.observedFocus) ? { focusSet: playbackNotes().focusSet(board, card) } : {}
+    };
     if (!playbackNotes().intervals(card, note, observedReads.mediaSha256))
       throw new Error("observed_read_moment: choose a current moment on " + shotId);
     if (!selectedSourceMatches(directory5, card, observedReads.mediaSha256))
@@ -111930,7 +112044,7 @@ function prepareSceneRequest(sceneNo, members, scene, episode, dialogue, options
 function fitSceneTimeline(timeline, members, scene, coverage2, concise, step) {
   const body = (text6) => text6.trim().replace(/[.\s]+$/, "");
   const drop = /* @__PURE__ */ new Set([
-    ...step >= 2 ? ["depth", "design"] : [],
+    ...step >= 2 ? ["design"] : [],
     ...step >= 4 ? ["expression"] : []
   ]);
   return { ...timeline, shots: timeline.shots.map((shot2, index2) => {
@@ -112334,7 +112448,7 @@ var init_scene_video = __esm({
     english = (value2) => value2 && !nonEnglishOutsideQuotes(value2) ? value2 : "";
     SCENE_FIT_STEPS = [
       "repeated sentences and the long panel sentence",
-      "depth and lighting notes",
+      "lighting and attention notes",
       "vocal directions and delivery labels",
       "shot expressions",
       "per-shot sound"
@@ -114449,15 +114563,15 @@ function localSources(episode) {
   }
   return { directory: directory5, base: base4, channel, read: read5, optional: optional2, inspect: inspect3, locate: locate2 };
 }
-function staleGuideBasis(card, guide, board) {
+function staleGuideBasis(card, guide, board, previousDepth) {
   if (typeof guide.basis !== "string" || !guide.basis) return false;
   try {
-    return guide.basis !== guideImageBasis(card, guide, board);
+    return guide.basis !== guideImageBasis(card, guide, board, previousDepth);
   } catch {
     return true;
   }
 }
-function flowInputs(files3, board, localBlocking = false, previousCast = false, legacy = false, replay = false, previousAssets = replay) {
+function flowInputs(files3, board, localBlocking = false, previousCast = false, legacy = false, replay = false, previousAssets = replay, previousDepth = replay) {
   const review2 = load18("../../skills/_shared/video-selection.js").reviewMovies(board, files3.directory);
   const footage = (file3) => {
     if (replay) return true;
@@ -114502,7 +114616,7 @@ function flowInputs(files3, board, localBlocking = false, previousCast = false, 
     const start = shotBoard ? card.referenceImage : scene.frames?.start || frames2.start || card.referenceImage;
     const first = add("start", card.id, card.id + ".image", start, opening?.sha256, { momentIds: opening?.momentIds });
     if (!legacy && word2(start) && openingImageStale(board, card, word2(start))) blockers.add("shot_image_stale");
-    if (!legacy && opening && staleGuideBasis(card, opening, board)) blockers.add("moment_image_stale");
+    if (!legacy && opening && staleGuideBasis(card, opening, board, previousDepth)) blockers.add("moment_image_stale");
     if (opening?.path && opening.path !== start) blockers.add("opening_conflict");
     if (shotBoard && (frames2.end || scene.frames?.end)) blockers.add("shot_end_unsupported");
     if (!shotBoard && (scene.frames?.end || frames2.end))
@@ -114522,7 +114636,7 @@ function flowInputs(files3, board, localBlocking = false, previousCast = false, 
         g.sha256,
         { guideId: g.id, momentIds: g.momentIds, required: g.required }
       );
-      if (!legacy && staleGuideBasis(card, g, board)) blockers.add("moment_image_stale");
+      if (!legacy && staleGuideBasis(card, g, board, previousDepth)) blockers.add("moment_image_stale");
     }
     for (const m2 of card.moments ?? []) if (m2.pictureNeed === "required" && !textOnly.has(m2.id) && !inputs2.some((input2) => input2.role === "guide" && ids(input2.detail?.momentIds).includes(m2.id))) blockers.add("moment_image_unbound");
     const explicit = list(v.characterInputs).map(object6);
@@ -122781,6 +122895,19 @@ function applyPatch(win, patch2, opts = {}) {
       throw new Error("shot_size: use a physical scale for size and set viewpoint, arrangement and cutRole independently");
     if (plan2?.angle === "over" && original?.shot?.angle !== "over")
       throw new Error("shot_angle: set an over-the-shoulder viewpoint with view.mode");
+    const targetKey = (card) => JSON.stringify([
+      card?.shot?.depth?.mode,
+      card?.shot?.depth?.focus,
+      card?.shot?.depth?.planes,
+      card?.shot?.depth?.focusId,
+      card?.shot?.depth?.planeIds,
+      card?.visual?.guideFrames?.flatMap((g) => g.imageDirection?.focus === void 0 ? [] : [g.imageDirection.focus]) ?? [],
+      card?.shot?.techniques?.filter((t2) => t2.id === "camera.rack-focus").map((t2) => [t2.from, t2.to]) ?? []
+    ]);
+    if (targetKey(shot2) !== targetKey(original)) {
+      const errors = contract2().shotDepthErrors(shot2);
+      if (errors.length) throw new Error("shot_depth_invalid: " + shot2.id + " " + errors.join(". "));
+    }
     if (plan2?.depth?.sound && plan2.depth.sound !== original?.shot?.depth?.sound) {
       const { sound, ...depth } = plan2.depth;
       shot2.sound = { ...shot2.sound, perspective: shot2.sound?.perspective ?? sound };
@@ -124335,14 +124462,14 @@ function writeShotCharacters(args) {
   const known = castRegistry(args.path, win);
   const shots = (win.SCENES ?? []).slice();
   const notes = [];
-  for (const { id: id8, characters, expression, bystanders: asked, extras: askedExtras } of args.shots) {
+  for (const { id: id8, characters, expression: expression2, bystanders: asked, extras: askedExtras } of args.shots) {
     const index2 = shotIndex(shots, id8, "shot_characters");
     const bystanders = (asked ?? bystandersOf(shots[index2])).filter((character) => asked || !characters.includes(character));
     const extras = (askedExtras ?? String(shots[index2].visual?.extras ?? "")).trim();
     if (bystanders.some((character) => characters.includes(character))) throw new Error(`shot_bystander_listed: a bystander of ${id8} is also among its characters \u2014 list each person once`);
     if (characters.length + bystanders.length > 4) throw new Error(`character_limit: ${id8} shows ${characters.length + bystanders.length} of the cast; at most four \u2014 describe anyone else in extras`);
     if (nonEnglishOutsideQuotes(extras)) throw new Error(`image_prompt_language: ${id8}'s extras must be English; they go into the image and video prompts`);
-    for (const [character, cue] of Object.entries(expression ?? {})) {
+    for (const [character, cue] of Object.entries(expression2 ?? {})) {
       if (!characters.includes(character) && !bystanders.includes(character)) throw new Error(`shot_expression_unknown: ${character} is not among ${id8}'s characters`);
       if (nonEnglishOutsideQuotes(cue)) throw new Error(`image_prompt_language: ${id8}'s expression for ${character} must be English; it goes into the image and video prompts`);
     }
@@ -124361,7 +124488,7 @@ function writeShotCharacters(args) {
     const gone = (before ?? []).filter((character) => !characters.includes(character));
     const theirs = (ref2) => gone.some((character) => String(ref2.path ?? "").match(/characters\/([^/]+)\//)?.[1] === character || ["face", "front", "back"].some((view) => ref2.id === `${id8}-${character}-${view}`));
     const references = Array.isArray(visual.references) && gone.length ? visual.references.filter((ref2) => ref2?.role !== "character" || !theirs(ref2)) : visual.references;
-    const states = { ...visual.expression, ...expression };
+    const states = { ...visual.expression, ...expression2 };
     const worn = Object.fromEntries([...characters, ...bystanders].filter((character) => states[character]).map((character) => [character, states[character]]));
     const { expression: _old, bystanders: _seen, extras: _crowd, ...rest } = visual;
     const others = JSON.stringify([bystandersOf(shots[index2]), String(visual.extras ?? "").trim()]) !== JSON.stringify([bystanders, extras]);
@@ -133526,6 +133653,7 @@ var require_film_techniques = __commonJS({
         },
         "depth": {
           "shallow": { "label": { "ko": "\uC595\uC740 \uC2EC\uB3C4", "en": "Shallow focus" }, "use": "\uD55C \uBA74\uB9CC \uC120\uBA85\uD558\uAC8C \uB450\uC5B4 \uC778\uBB3C\uC774\uB098 \uC0AC\uBB3C\uC744 \uBC30\uACBD\uC5D0\uC11C \uB5BC\uC5B4 \uB0B8\uB2E4.", "avoid": "\uAE30\uBCF8\uAC12\uC73C\uB85C \uAE54\uAE30(\uD750\uB9B0 \uBC30\uACBD\uC740 \uAE30\uBCF8\uAC12\uC774 \uC544\uB2C8\uB2E4). \uAC19\uC740 \uAC70\uB9AC\uC5D0 \uC788\uB294 \uB450 \uC5BC\uAD74\uC740 \uD568\uAED8 \uC120\uBA85\uD558\uAC8C \uB2F4\uC744 \uC218 \uC788\uB2E4.", "specify": "\uC120\uBA85\uD55C \uB300\uC0C1(\uB204\uAD6C\uC758 \uC5B4\uB290 \uB208, \uC5B4\uB5A4 \uBB3C\uCCB4)\uACFC \uD750\uB824\uC9C8 \uAC83, \uC7A5\uCD08\uC810 \uB80C\uC988." },
+          "moderate": { "label": { "ko": "\uC911\uAC04 \uC2EC\uB3C4", "en": "Moderate depth" }, "use": "\uD45C\uC815\uACFC \uB0B4\uBBFC \uC190\uC774 \uD568\uAED8 \uBCF4\uC774\uB3C4\uB85D \uCD08\uC810 \uBC94\uC704\uB97C \uB113\uD78C\uB2E4.", "avoid": "\uBA40\uB9AC \uC788\uB294 \uB2E8\uC11C\uAE4C\uC9C0 \uC120\uBA85\uD558\uAC8C \uBCF4\uC5EC \uC918\uC57C \uD560 \uB54C.", "specify": "\uB3D9\uC791 \uC911\uC5D0\uB3C4 \uC120\uBA85\uD574\uC57C \uD560 \uBD80\uBD84\uC744 \uAC00\uAE4C\uC6B4 \uC21C\uC11C\uB85C \uC801\uB294\uB2E4." },
           "deep": { "label": { "ko": "\uB525\uD3EC\uCEE4\uC2A4", "en": "Deep focus" }, "use": "\uC55E\uACFC \uB4A4\uC758 \uD589\uB3D9\uC744 \uCEF7 \uC5C6\uC774 \uD55C \uD654\uBA74\uC5D0 \uB2F4\uC544 \uAD00\uAC1D\uC774 \uC7A5\uBA74\uC744 \uC77D\uAC8C \uD55C\uB2E4.", "avoid": "\uBCFC \uC21C\uC11C\uB97C \uC5F0\uCD9C\uD558\uC9C0 \uC54A\uC740 \uB525\uD3EC\uCEE4\uC2A4. \uB300\uC0AC\xB7\uC6C0\uC9C1\uC784\xB7\uBE5B\uC73C\uB85C \uC2DC\uC120 \uC21C\uC11C\uB97C \uC9E0\uB2E4.", "specify": "\uC55E\xB7\uC911\uAC04\xB7\uB4A4 \uBA74\uC744 \uD480\uC5B4 \uC4F4\uB2E4(sharp focus from A in the foreground through B to C in the background), \uBA3C\uC800 \uBCFC \uB300\uC0C1\uACFC \uADF8 \uACC4\uAE30." },
           "none": { "label": { "ko": "\uC2EC\uB3C4 \uC120\uD0DD \uC5C6\uC74C", "en": "No depth choice" }, "use": "\uD3C9\uBA74 \uB3C4\uD45C\xB7\uAE00\uC790 \uD310\uCC98\uB7FC \uCD08\uC810\uBA74\uC774 \uC5C6\uB294 \uADF8\uB9BC.", "avoid": "3D \uC624\uBE0C\uC81D\uD2B8\uB97C \uB80C\uB354\uD558\uB294 \uC2AC\uB77C\uC774\uB4DC(\uC2EC\uB3C4\uB97C \uACE0\uB97C \uC218 \uC788\uB2E4).", "specify": "\uC2EC\uB3C4 \uB0B1\uB9D0\uC744 \uB123\uC9C0 \uC54A\uB294\uB2E4." }
         },
@@ -137199,16 +137327,18 @@ var require_structure_contract = __commonJS({
         required: ["mode"],
         description: "Optical depth in this shot. Name the sharp plane or the subjects that remain clear across distances. Several people can share a plane.",
         properties: {
-          mode: { type: "string", enum: ["shallow", "deep", "none"], description: "shallow = one plane sharp, the rest soft; deep = every named plane sharp at once; none = not applicable" },
+          mode: { type: "string", enum: ["shallow", "moderate", "deep", "none"], description: "shallow isolates a plane, moderate keeps the action clear, deep connects near and far planes, none skips optical depth" },
           reads: { type: "integer", minimum: 1, description: "How many separate things the viewer must read in this frame at the same time (a face, a document, a person in the doorway)" },
-          focus: { type: "string", minLength: 1, description: "shallow: the sharp subject or subjects on the same focal plane" },
+          focus: { type: "string", minLength: 1, description: "Visible detail on one plane for shallow focus or within the action for moderate focus. Do not use a framing label" },
           focusId: { type: "string", minLength: 1, description: "Measured focus subject ID in the shared set. Use focus for the photographic intent." },
-          planes: { type: "array", minItems: 2, maxItems: 3, items: { type: "string", minLength: 1 }, description: "deep: what reads on each plane, listed front to back" },
+          planes: { type: "array", minItems: 2, maxItems: 3, items: { type: "string", minLength: 1 }, description: "deep or moderate: what reads on each plane, listed front to back" },
+          planeIds: { type: "array", minItems: 2, maxItems: 3, items: { type: "string", minLength: 1 }, description: "Optional spatial IDs in the same order as planes" },
           sound: { type: "string", enum: ["near", "full"], description: "Historical input. Record new listening choices in sound.perspective independently of optical depth" },
           reason: { type: "string", minLength: 1, description: "Optional visual intent. Required for none to explain why optical depth does not apply" }
         },
         allOf: [
           { if: { properties: { mode: { const: "shallow" } } }, then: { required: ["focus"] } },
+          { if: { properties: { mode: { const: "moderate" } } }, then: { oneOf: [{ required: ["focus"] }, { required: ["planes"] }] } },
           { if: { properties: { mode: { const: "deep" } } }, then: { required: ["planes"] } },
           { if: { properties: { mode: { const: "none" } } }, then: { required: ["reason"] } }
         ]
@@ -137216,7 +137346,24 @@ var require_structure_contract = __commonJS({
       const PHOTO_MODES = ["still_camera", "generated_video", "stock_video"];
       const FOCUS_EFFECTS = ["focus-in", "rack-focus"];
       const photoRoute = (mode) => !mode || PHOTO_MODES.includes(mode);
-      function validateDepth(d) {
+      const FRAME_CODE = /(?:^|[\s:·,(/-])(?:e?cu|mcu|m?fs|els|ls|ws|ms|ots|pov)$/i;
+      const FRAME_EN = /(?:^|[\s:·,(/-])(?:(?:extreme[ -]?)?(?:medium[ -]?)?close[ -]?up(?:[ -]?shot)?|(?:extreme[ -]?)?(?:wide|long|medium|full|two|three|group|bust|establishing|over[ -]the[ -]shoulder)[ -]?shot|(?:low|high|eye[ -]?level)[ -]?angle)$|^(?:medium|wide|full|long)$/i;
+      const FRAME_KO = /(?:^|[\s:·,(/-])(?:(?:익스트림\s*)?(?:미디[엄움]\s*)?(?:클로즈[ -]?업|클로즈|미디[엄움]|와이드|웨이스트|오버\s*숄더)(?:\s*[숏샷])?|(?:바스트|풀|롱|투|쓰리|그룹)\s*[숏샷]|(?:낮은|높은|고정|로우|하이|눈높이)\s*(?:시점|구도|앵글)|시점|구도)$|^바스트$/;
+      function depthTargetErrors(d) {
+        const errors = [];
+        for (const raw of [d?.focus, ...Array.isArray(d?.planes) ? d.planes : []]) {
+          const label3 = typeof raw === "string" && raw.trim().replace(/[).!。]+$/, "");
+          if (label3 && (FRAME_CODE.test(label3) || FRAME_EN.test(label3) || FRAME_KO.test(label3)))
+            errors.push('"' + raw.trim() + '" describes framing. Name the visible detail to keep sharp.');
+        }
+        for (const key of ["planes", "planeIds"]) {
+          const values = d?.[key];
+          if (Array.isArray(values) && new Set(values.map((v) => String(v).trim().toLowerCase())).size !== values.length)
+            errors.push(key + " must name distinct targets in near-to-far order");
+        }
+        return errors;
+      }
+      function validateDepth(d, historical = false) {
         if (!d || typeof d !== "object" || Array.isArray(d)) return ["depth must be an object"];
         const errors = [], required2 = new Set(DEPTH_SCHEMA.required);
         Object.keys(d).forEach((k) => {
@@ -137231,7 +137378,7 @@ var require_structure_contract = __commonJS({
           if (r5.type === "array" && (!Array.isArray(v) || v.length < r5.minItems || v.length > r5.maxItems || v.some((x2) => !text6(x2)))) errors.push(k + " lists two or three planes, front to back, each nonempty text");
         });
         DEPTH_SCHEMA.allOf.forEach((b) => {
-          if (b.if.properties.mode.const === d.mode) b.then.required.forEach((k) => required2.add(k));
+          if (b.if.properties.mode.const === d.mode) b.then.required?.forEach((k) => required2.add(k));
         });
         required2.forEach((k) => {
           if (d[k] === void 0) errors.push(k + " is required for " + (d.mode || "depth"));
@@ -137239,6 +137386,26 @@ var require_structure_contract = __commonJS({
         if (d.mode === "none" && Object.keys(d).some((k) => !["mode", "reason"].includes(k))) errors.push("none carries only mode and reason");
         if (d.mode === "shallow" && d.planes !== void 0) errors.push("shallow names one focus, not planes");
         if (d.mode === "deep" && d.focus !== void 0) errors.push("deep names planes, not one focus");
+        if (d.mode === "moderate" && d.focus === void 0 === (d.planes === void 0))
+          errors.push("moderate requires either focus or planes");
+        if (d.planeIds !== void 0 && (!Array.isArray(d.planes) || d.planes.length !== d.planeIds?.length || d.focusId !== void 0))
+          errors.push("planeIds must match planes one-to-one and replace focusId");
+        if (historical && (d.mode === "moderate" || d.planeIds !== void 0)) errors.push("unknown historical depth");
+        return historical ? errors : errors.concat(depthTargetErrors(d));
+      }
+      function guideDepth(mode, focus, rack = false) {
+        const planes = Array.isArray(focus);
+        return { mode: !rack && mode === "moderate" ? mode : planes ? "deep" : "shallow", ...planes ? { planes: focus } : { focus } };
+      }
+      function shotDepthErrors(card) {
+        const depth = card.shot?.depth;
+        const errors = depth ? validateDepth(depth) : [];
+        for (const guide of card.visual?.guideFrames || []) {
+          const focus = guide.imageDirection?.focus;
+          if (focus !== void 0) errors.push(...validateDepth(guideDepth(depth?.mode, focus)));
+        }
+        const rack = card.shot?.techniques?.find((t2) => t2.id === "camera.rack-focus");
+        if (rack) for (const focus of [rack.from, rack.to]) errors.push(...depthTargetErrors({ focus }));
         return errors;
       }
       function depthNeeded(s2) {
@@ -137256,20 +137423,23 @@ var require_structure_contract = __commonJS({
           if (!photoRoute(r5.mode)) return;
           const add = (msg, level) => out.push({ level: level || (draft ? "later" : "bad"), where: "shot " + (i2 + 1), what: "shot.depth: " + msg });
           if (d === void 0) {
-            if (depthNeeded(s2)) add("name the sharp subject or planes and record shallow or deep, or none with a reason", s2.scene && shots.some((x2) => x2 && x2.scene === s2.scene && x2.shot && x2.shot.depth) ? void 0 : "warn");
+            if (depthNeeded(s2)) add("name the sharp subject or planes and record shallow, moderate or deep, or none with a reason", s2.scene && shots.some((x2) => x2 && x2.scene === s2.scene && x2.shot && x2.shot.depth) ? void 0 : "warn");
             return;
           }
           const errors = validateDepth(d);
-          errors.forEach((msg) => add(msg, "bad"));
-          if (errors.length || d.mode === "none") return;
+          const targets = depthTargetErrors(d);
+          errors.forEach((msg) => add(msg, targets.includes(msg) ? "warn" : "bad"));
+          if (!d || d.mode === "none") return;
           const effect2 = r5.mode === "still_camera" && r5.camera && r5.camera.effect;
-          if (d.mode === "deep" && FOCUS_EFFECTS.includes(effect2)) add(effect2 + " blurs every plane but one; deep focus keeps them all sharp \u2014 choose pull, pan, push or a hold, or declare shallow");
+          if (d.mode !== "shallow" && FOCUS_EFFECTS.includes(effect2)) add(effect2 + " blurs every plane but one. Choose pull, pan, push or a hold, or declare shallow");
         });
         return out;
       }
-      function depthText(d) {
-        if (!d || validateDepth(d).length || d.mode === "none") return "";
-        const intent = d.reason ? "; depth intent: " + d.reason : "";
+      function depthText(d, historical = false) {
+        if (!d || validateDepth(d, historical).length || d.mode === "none") return "";
+        if (d.mode === "moderate") return "Moderate depth of field: keep " + (d.focus || d.planes.join(" and ")) + " crisp throughout the action, with gentle separation from the distant background";
+        if (d.mode === "shallow" && !historical) return "Shallow depth of field: keep " + d.focus + " crisp with natural texture and gentle separation from the surroundings";
+        const intent = historical && d.reason ? "; depth intent: " + d.reason : "";
         if (d.mode === "shallow") return "Shallow depth of field: only " + d.focus + " is sharp, everything nearer and farther falls softly out of focus" + intent;
         const p = d.planes, middle = p.length > 2 ? " through " + p.slice(1, -1).join(" and ") + " in the middle ground" : "";
         return "Deep depth of field: sharp focus from " + p[0] + " in the foreground" + middle + " to " + p[p.length - 1] + " in the background, all at once" + intent;
@@ -139061,6 +139231,9 @@ var require_structure_contract = __commonJS({
         checkCompositions,
         compositionText,
         DEPTH_SCHEMA,
+        guideDepth,
+        shotDepthErrors,
+        depthTargetErrors,
         validateDepth,
         depthNeeded,
         checkDepths,
@@ -140815,7 +140988,7 @@ var require_character_identity = __commonJS({
     var BODY_FIELDS = ["heightCm", "weightKg", "build", "proportions", "outfit"];
     var EXPRESSION = /\b(?:smil|grin|laugh)\w*/i;
     function panelPrompt(character, view, { includeOutfit = true } = {}) {
-      const physical = character?.physical || {}, skipped = [], expression = [];
+      const physical = character?.physical || {}, skipped = [], expression2 = [];
       const words2 = (view === "face" ? ["appearance"] : BODY_FIELDS).flatMap((key) => {
         const field2 = physical[key];
         if (field2?.status !== "confirmed" || key === "outfit" && !includeOutfit) return [];
@@ -140823,11 +140996,11 @@ var require_character_identity = __commonJS({
         if (key === "weightKg") return [`about ${field2.value} kg`];
         const value2 = (Array.isArray(field2.value) ? field2.value.join(", ") : String(field2.value)).trim();
         const clauses = view === "face" ? value2.split(/(?<=[.;,])\s+/) : [];
-        expression.push(...clauses.filter((clause) => EXPRESSION.test(clause)));
+        expression2.push(...clauses.filter((clause) => EXPRESSION.test(clause)));
         const text7 = view === "face" ? clauses.filter((clause) => !EXPRESSION.test(clause)).join(" ").replace(/[,;]$/, ".") : value2.split(/\s*[,;]\s*/).filter((clause) => !/^head not oversized[.!]?$/i.test(clause)).join(", ");
         return text7 ? [text7] : [];
       });
-      return { text: words2.join("; "), skipped, expression };
+      return { text: words2.join("; "), skipped, expression: expression2 };
     }
     function sheetPanelPrompt(character, view, wardrobe, front) {
       if (view === "face") return panelPrompt(character, view);
@@ -150080,7 +150253,7 @@ var require_location_guide = __commonJS({
       if (!found) throw new Error("location_guide_chrome_missing: the three.js guide needs Chrome or Chromium \u2014 set CHROME to the binary");
       return found;
     }
-    async function inChrome(expression) {
+    async function inChrome(expression2) {
       const profile = fs38.mkdtempSync(path56.join(os7.tmpdir(), "sf-guide-"));
       const child2 = spawn5(
         chrome2(),
@@ -150141,7 +150314,7 @@ var require_location_guide = __commonJS({
           return r5.result.value;
         };
         await run2(fs38.readFileSync(RUNTIME, "utf8") + ";0");
-        return await run2(expression);
+        return await run2(expression2);
       } finally {
         clearTimeout(timer);
         child2.kill("SIGKILL");
@@ -170135,7 +170308,24 @@ function bindTurnCues(prompt, turns) {
   }
   return prompt;
 }
-function previewPrompt(card, scene, template, plan2, inputs2, turns, blockers, localBlocking = false, legacy = false, replayTiming = false, previousPrompt = false, replay = false) {
+var depthField = String.raw`(?:[^\r\n.!?]|(?<=\b(?:Mr|Mrs|Ms|Dr|Prof|Sr|Jr|[A-Z]))\.|(?<=\d)\.(?=\d))+?`;
+var depthForms = [
+  "Shallow depth of field: only " + depthField + " is sharp, everything nearer and farther falls softly out of focus",
+  "Shallow depth of field: keep " + depthField + " crisp with natural texture and gentle separation from the surroundings",
+  "Moderate depth of field: keep " + depthField + " crisp throughout the action, with gentle separation from the distant background",
+  "Deep depth of field: sharp focus from " + depthField + " in the foreground (?:through " + depthField + " in the middle ground )?to " + depthField + " in the background, all at once"
+];
+var depthSentence = new RegExp(String.raw`(^|(?<=[.!?\n])\s*)(?:Opening focus\.\s+)?(?:` + depthForms.join("|") + ")(?:; depth intent: " + depthField + String.raw`)?\.(?: Opening focus detail: ` + depthField + String.raw`\.)?(?=\s|$)`, "gi");
+function depthSlot(prompt, script, blockers) {
+  return promptSpans(prompt, script).map((span) => {
+    if (span.quoted) return span.text;
+    const prose2 = span.text.replace(depthSentence, "$1");
+    if (/(?:^|[.!?]\s+|\n\s*)(?:shallow|moderate|deep)\s+depth of field\s*:/i.test(prose2))
+      blockers.add("shot_depth_conflict");
+    return prose2;
+  }).join("").trimEnd();
+}
+function previewPrompt(card, scene, template, plan2, inputs2, turns, blockers, localBlocking = false, legacy = false, replayTiming = false, previousPrompt = false, replay = false, previousDepth = false) {
   const residual = previousPrompt || replay ? void 0 : actionResidual(scene, card.id);
   let embedded;
   if (!template.trim()) {
@@ -170166,13 +170356,19 @@ function previewPrompt(card, scene, template, plan2, inputs2, turns, blockers, l
       const coverage2 = resolvedDirection(scene, [card]);
       const notes = sceneShotNotes(card, false, true, true);
       const rows2 = { ...coverage2.common, ...coverage2.shots[0] };
-      const parts = shotVisualParts(card, rows2, {}, residual ? "" : notes.end, card.timeline?.framing, false, true).filter((p) => p.kind !== "camera" || !plan2.shots[0]?.movement).map((p) => p.text);
+      const parts = shotVisualParts(card, rows2, {}, residual ? "" : notes.end, card.timeline?.framing, false, true, previousDepth).filter((p) => p.kind !== "camera" || !plan2.shots[0]?.movement);
+      if (!previousDepth && (card.shot?.depth || parts.some((p) => p.kind === "depth")))
+        prompt = depthSlot(prompt, script, blockers);
+      for (const part of parts) {
+        if (!previousDepth && part.kind === "depth" && blockers.has("shot_depth_conflict")) continue;
+        if (!previousDepth && part.kind === "depth" || !prompt.includes(part.text)) prompt += "\n" + part.text;
+      }
       const performance3 = residual ? [] : [notes.blocking, ...!card.moments?.length ? [notes.action] : [], ...notes.beats, notes.sound, card.sound?.diegetic];
-      const extra = [...parts, ...performance3, rows2.soundPerspective && attributeWords("soundPerspective", rows2.soundPerspective)];
+      const extra = [...performance3, rows2.soundPerspective && attributeWords("soundPerspective", rows2.soundPerspective)];
       for (const words2 of new Set(extra)) if (typeof words2 === "string" && words2 && !prompt.includes(words2)) prompt += "\n" + words2;
     }
     if (previousPrompt && !legacy && (card.shot?.depth || card.shot?.techniques?.some((technique2) => technique2.id === "camera.rack-focus"))) {
-      const { depthWords, focusWords } = shotVisualDirection(card);
+      const { depthWords, focusWords } = shotVisualDirection(card, false, true);
       const optics = [depthWords, focusWords].filter((words2) => words2 && !template.includes(words2)).join(" ");
       if (optics) prompt += "\n" + optics;
     }
@@ -170269,7 +170465,8 @@ function prepareFlow(args, localBlocking = false, legacy = false, replayTiming =
   const video2 = load29("../../skills/storyboard/references/shot-video.js");
   const { suppliedFootage } = load29("../../skills/storyboard/references/render-routing.js");
   const shotBoard = video2.isShotVideo(board);
-  const inputsFor = flowInputs(files3, board, localBlocking, previousCast, legacy, replay, preloaded?.previousAssets);
+  const previousDepth = previousPrompt || replay || !!preloaded?.previousDepth;
+  const inputsFor = flowInputs(files3, board, localBlocking, previousCast, legacy, replay, preloaded?.previousAssets, previousDepth);
   const snapshot2 = files3.optional(join31(files3.base, ".work/model-settings.json"));
   const savedSpeechEngine = snapshot2?.config?.models?.speech?.engine ?? null;
   let plans = [];
@@ -170317,7 +170514,7 @@ function prepareFlow(args, localBlocking = false, legacy = false, replayTiming =
           checkVoiceInputs(sources2.inputs, issues);
           const camera = plans.find((p) => p.sceneNo === scene.no && p.part === c.id);
           if (!legacy && shotBoard && staleShotPrompt(board, scene.no, c.id)) issues.add("shot_prompt_stale");
-          const prompt2 = shotBoard ? previewPrompt(c, scene, c.videoDirection?.prompt ?? "", camera, sources2.inputs, turns2, issues, localBlocking, legacy, replayTiming, previousPrompt, replay) : null;
+          const prompt2 = shotBoard ? previewPrompt(c, scene, c.videoDirection?.prompt ?? "", camera, sources2.inputs, turns2, issues, localBlocking, legacy, replayTiming, previousPrompt, replay, previousDepth) : null;
           let length3 = null;
           try {
             length3 = timing2(c, scene, story?.language, edit2.find((e2) => cards[e2.card] === c)?.handle, true, issues);
@@ -170370,7 +170567,7 @@ function prepareFlow(args, localBlocking = false, legacy = false, replayTiming =
         for (const m2 of card.moments ?? []) if (m2.pictureNeed === "required" && !inputs2.some((i2) => i2.role === "guide" && i2.source && !i2.problem && Array.isArray(i2.detail?.momentIds) && i2.detail.momentIds.includes(m2.id)))
           blockers.add("action_delivery_missing");
       }
-      const prompt = previewPrompt(card, owner, direction2?.prompt ?? "", plan2, inputs2, turns, blockers, localBlocking, legacy, replayTiming, previousPrompt, replay);
+      const prompt = previewPrompt(card, owner, direction2?.prompt ?? "", plan2, inputs2, turns, blockers, localBlocking, legacy, replayTiming, previousPrompt, replay, previousDepth);
       if (prompt && heights.length > 1) {
         const text6 = "Scale reference: " + heights.map((h2) => h2.id + " " + h2.cm + " cm").join(", ") + ". Let perspective shift naturally with lunges, closing distance and posture.";
         prompt.nodes.push({ kind: "text", text: "\n" + text6 });
@@ -170712,7 +170909,7 @@ function sheetPlan(files3, state3) {
     destination: binding ? { project: binding.project, name: binding.name } : null
   };
 }
-function checkStagedImages(card, board, files3, items, input2, aspect3, failures) {
+function checkStagedImages(card, board, files3, items, input2, aspect3, failures, previousDepth) {
   const preview4 = stagedPreview(card);
   const pictures = card.visual?.stagedPictures;
   const staging = card.shot?.location?.staging;
@@ -170734,7 +170931,7 @@ function checkStagedImages(card, board, files3, items, input2, aspect3, failures
       const key = index2 ? stagedPictureKey(card, "start", index2) : use.role;
       const pin = pictures?.[key], guide = stagedGuide(preview4, key);
       try {
-        if (!pin || !guide || pin.shotId !== card.id || pin.fingerprint !== preview4.fingerprint || pin.guide !== guide.sha256 || files3.inspect(guide.path).sha256 !== pin.guide || pin.image !== item2.sha256 || pin.basis !== stagedPictureBasis(card, board, key))
+        if (!pin || !guide || pin.shotId !== card.id || pin.fingerprint !== preview4.fingerprint || pin.guide !== guide.sha256 || files3.inspect(guide.path).sha256 !== pin.guide || pin.image !== item2.sha256 || pin.basis !== stagedPictureBasis(card, board, key, previousDepth))
           failures.add("staged_picture_required");
         const image2 = readImageMetadata(files3.locate(item2.path, files3.channel));
         if (image2.sha256 !== item2.sha256 || Math.abs(image2.width / image2.height / (aspect3 === "9:16" ? 9 / 16 : 16 / 9) - 1) > 0.01)
@@ -170767,7 +170964,7 @@ function flowDurations(episode, state3, requests) {
   for (const [id8, seconds2] of requests) durations.set(id8, seconds2);
   return durations;
 }
-function manifest(input2, binding, state3, replay, skipEligibility = !!replay, previousAssets = !!replay) {
+function manifest(input2, binding, state3, replay, skipEligibility = !!replay, previousAssets = !!replay, previousDepth = previousAssets || !!replay) {
   const legacy = replay === "legacy";
   const { episode, sceneNo, part, mode, resolution: resolution3, seconds: seconds2 } = input2;
   const previous = !!replay && replay !== "preI2v";
@@ -170782,7 +170979,7 @@ function manifest(input2, binding, state3, replay, skipEligibility = !!replay, p
     previous && replay !== "previousPrompt" && replay !== "registrationOnly",
     previous,
     !!replay,
-    { ...loaded, previousAssets },
+    { ...loaded, previousAssets, previousDepth },
     skipEligibility
   );
   const images = /* @__PURE__ */ new Map();
@@ -170916,7 +171113,7 @@ function manifest(input2, binding, state3, replay, skipEligibility = !!replay, p
   if (motion2?.id && state3.motionSeconds?.[motion2.sha256] !== seconds2) failures.add("motion_duration_unverified");
   if (motion2 && mode !== "ingredients") failures.add("motion_ingredients_required");
   if (motion2 && items.at(-1) !== motion2) failures.add("motion_order");
-  const reviewedStart = !replay && card ? checkStagedImages(card, win, files3, items, input2, aspect3, failures) : void 0;
+  const reviewedStart = !replay && card ? checkStagedImages(card, win, files3, items, input2, aspect3, failures, previousDepth) : void 0;
   if (!replay && input2.reviewedStart && !reviewedStart) failures.add("staged_review_mismatch");
   if (!replay && card && stagedPreview(card) && !reviewedStart) failures.add("staged_start_review_required");
   if (visible2.size && mode === "frames") failures.add("character_ingredients_required");
@@ -171146,6 +171343,8 @@ var resultKey = (plan2) => routingHash({ prompt: plan2.prompt, items: plan2.item
 function recoverPlan(source4, binding, state3, expected) {
   const current2 = manifest(source4, binding, state3, void 0, true);
   if (current2.manifest === expected) return current2;
+  const previousDepth = manifest(source4, binding, state3, void 0, true, false, true);
+  if (previousDepth.manifest === expected) return previousDepth;
   const previousAssets = manifest(source4, binding, state3, void 0, true, true);
   if (previousAssets.manifest === expected) return previousAssets;
   const preI2v = manifest(source4, binding, state3, "preI2v", true);
@@ -177459,7 +177658,7 @@ var depthInput = (() => {
     return {
       type: "object",
       additionalProperties: true,
-      description: "Choose the focal planes from viewer discovery order. Name one sharp subject or near-to-far planes.",
+      description: "Name concrete details. Choose shallow for one plane, moderate for shared action, deep for near and far clues.",
       properties: contract2().DEPTH_SCHEMA.properties
     };
   } catch {

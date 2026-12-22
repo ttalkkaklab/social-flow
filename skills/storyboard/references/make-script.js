@@ -156,10 +156,11 @@ const KO = {
   feel: "느낌", feelMissing: "(적히지 않음 — 스토리보드에서 shot.feel 을 먼저 적는다)",
   sizeAngle: "사이즈·앵글", place: "자리", placePrefix: "카메라 기준 — ", line: v => `선: ${v}`,
   lens: "렌즈 설정", rackFocus: "초점 이동", compositionL: "구도",
-  depthModes: { shallow: "얕은 심도", deep: "딥포커스", none: "심도 선택 없음" },
+  depthModes: { shallow: "얕은 심도", moderate: "중간 심도", deep: "딥포커스", none: "심도 선택 없음" },
   depthL: "심도", depthReads: n => ` · 읽을 정보 ${n}개`, depthFocus: f => ` · 초점 ${f}`,
   depthPlanes: p => ` · 앞에서 뒤로 ${p}`, depthIntent: "심도 의도", depthKnob: "심도 손잡이",
   depthShallow: "조리개를 열거나 피사체에 붙거나 망원으로 당기거나 배경을 뒤로 뗀다 — 후보정 흐림으로 대신하지 않는다.",
+  depthModerate: "손이 가장 멀리 뻗을 때도 표정과 손이 함께 선명하도록 조리개와 초점 거리를 조절한다.",
   depthDeep: "조리개를 조이고 빛을 더 준다 — 전경·중경·원경이 한 프레임에서 같이 읽혀야 한다.",
   soundPerspective: "소리의 원근", near: "인물 가까이", full: "공간 전체",
   eyelineL: "시선", matchShot: n => ` · 연결 컷 ${n}`, eyelineIntent: "시선 의도", eyelineMarker: "시선 기준물",
@@ -279,10 +280,11 @@ don't fix sentences here, fix the storyboard.
   feel: "Feel", feelMissing: "(not written — write shot.feel on the storyboard first)",
   sizeAngle: "Size · angle", place: "Positions", placePrefix: "from camera — ", line: v => `line: ${v}`,
   lens: "Lens settings", rackFocus: "Rack focus", compositionL: "Composition",
-  depthModes: { shallow: "shallow depth", deep: "deep focus", none: "no depth choice" },
+  depthModes: { shallow: "shallow depth", moderate: "moderate depth", deep: "deep focus", none: "no depth choice" },
   depthL: "Depth", depthReads: n => ` · ${n} things to read`, depthFocus: f => ` · focus ${f}`,
   depthPlanes: p => ` · front to back ${p}`, depthIntent: "Depth intent", depthKnob: "Depth controls",
   depthShallow: "Open the aperture, get close, go longer or separate the background — don't fake it with post blur.",
+  depthModerate: "Set the aperture and focus distance so the face and gesture stay sharp at full reach.",
   depthDeep: "Stop down and add light — foreground, middle and background must read in one frame.",
   soundPerspective: "Sound perspective", near: "close to the subject", full: "whole space",
   eyelineL: "Eyeline", matchShot: n => ` · matching cut ${n}`, eyelineIntent: "Eyeline intent", eyelineMarker: "Eyeline marker",
@@ -399,9 +401,10 @@ const shotLine = s => {
   const depth = sh.depth;
   if (depth) {
     const modeLabel = L.depthModes[depth.mode] || depth.mode;
-    out += `**${L.depthL}**: ${modeLabel}${depth.reads ? L.depthReads(depth.reads) : ""}${depth.mode === "shallow" ? L.depthFocus(depth.focus) : depth.mode === "deep" && Array.isArray(depth.planes) ? L.depthPlanes(depth.planes.join(" / ")) : ""}\n`;
+    out += `**${L.depthL}**: ${modeLabel}${depth.reads ? L.depthReads(depth.reads) : ""}${depth.focus ? L.depthFocus(depth.focus) : Array.isArray(depth.planes) ? L.depthPlanes(depth.planes.join(" / ")) : ""}\n`;
     if (depth.reason) out += `**${L.depthIntent}**: ${depth.reason}\n`;
     if (depth.mode === "shallow") out += `**${L.depthKnob}**: ${L.depthShallow}\n`;
+    if (depth.mode === "moderate") out += `**${L.depthKnob}**: ${L.depthModerate}\n`;
     if (depth.mode === "deep") out += `**${L.depthKnob}**: ${L.depthDeep}\n`;
   }
   const perspective = rows.soundPerspective?.value || s.sound?.perspective || depth?.sound;

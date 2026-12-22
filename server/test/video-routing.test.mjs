@@ -5223,7 +5223,7 @@ test('a GenAI scene sends one cast for the speakers of all its shots, by the pan
   f.save();
   const fitted = planVideo({episode:f.episode, sceneNo:1, requestId:'pooled', args:{reserveUsd:0}}, false);
   assert.match(fitted.directionWarnings.find(warning => warning.startsWith('scene_prompt_fitted')),
-    /cap the scene leaves out repeated sentences and the long panel sentence; depth and lighting notes; vocal directions and delivery labels; shot expressions$/);
+    /cap the scene leaves out repeated sentences and the long panel sentence; lighting and attention notes; vocal directions and delivery labels; shot expressions$/);
   assert.doesNotMatch(fitted.args.prompt, /hall lamp|brows raised/);
   assert.match(fitted.args.prompt, /The host waits\.[\s\S]*The guest steps in\./);
   const fittedWire = genaiSceneBody(fitted.args, file => 'asset://' + path.basename(file)).input.prompt;
@@ -5961,10 +5961,11 @@ test('a video request composes scene rules, shot choices and beat triggers from 
   owner.directionDefaults = {camera:'camera.static',cameraPolicy:'Move only after the latch opens.',
     lighting:'Amber window light.',axis:'Keep the door on screen left.',attention:'Withhold the seal until the reveal.',
     continuity:'The letter stays on the table.',depthPolicy:'Keep the doorway legible.',lensPolicy:'Use spherical lenses.',soundPerspective:'full'};
-  a.shot = {...a.shot,size:'ms',angle:'eye',arrangement:'two',cutRole:'reaction',depth:{mode:'shallow',focus:'both eyes on the same plane',reads:2},
+  a.shot = {...a.shot,size:'ms',angle:'eye',arrangement:'two',cutRole:'reaction',depth:{mode:'shallow',focus:'the latch'},
     techniques:[{id:'camera.rack-focus',from:'the latch',to:'the seal',on:'the bell rings'}],videoDesign:{continuity:'The envelope is open.'}};
   a.visual.camera = {...a.visual.camera,movement:'dolly in',target:'the envelope',cue:'the latch opens',lensMm:50,fStop:2,focusDistanceM:1.5};
   a.sound = {...a.sound,perspective:'near',diegetic:'A hinge creaks.'};
+  b.shot = {...b.shot,depth:{mode:'shallow',focus:'both eyes on the same plane',reads:2}};
   b.visual.video = {...b.visual.video,prompt:'Obsolete rainstorm.',promptSource:{action:'Obsolete stage action.'}};
   f.save();
   const input = {episode:f.episode,sceneNo:1,requestId:'attributes',wholeScene:true,args:{reserveUsd:0}};
@@ -5976,6 +5977,9 @@ test('a video request composes scene rules, shot choices and beat triggers from 
   assert.doesNotMatch(body,/Obsolete/);
   assert.match(first.sound,/close to the subject/);
   assert.match(second.sound,/whole room/);
+  assert.match(first.framing,/Opening focus.*keep the latch crisp/);
+  assert.doesNotMatch(first.framing,/both eyes/);
+  assert.match(second.framing,/both eyes on the same plane/);
   assert.doesNotMatch(second.framing,/bell rings|envelope is open|50 mm/);
   a.visual.camera.lensMm = 35;
   f.save();

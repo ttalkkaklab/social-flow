@@ -1833,7 +1833,7 @@ describe('icon attributes come after every shot\'s characters', () => {
       {id:'s0002',shot:{...shots()[1],shot:{...shots()[1].shot,feel:'모찌의 서운함',info:'서운한 표정으로 고개를 떨군다'}}},
     ]}).written);
     const directed=applyStoryboard({path:dir,draft:true,shotsById:[
-      {id:'s0001',shot:{...shots()[0],shot:{...shots()[0].shot,size:'mfs',angle:'eye',depth:{mode:'deep',planes:['hallway']},cameraWork:{technique:'camera.static',reason:'Hold hallway.'}}}},
+      {id:'s0001',shot:{...shots()[0],shot:{...shots()[0].shot,size:'mfs',angle:'eye',depth:{mode:'deep',planes:['the hand','the hallway']},cameraWork:{technique:'camera.static',reason:'Hold hallway.'}}}},
       {id:'s0002',shot:{...shots()[1],shot:{...shots()[1].shot,size:'mcu',angle:'high',depth:{mode:'shallow',focus:'Mochi eyes'},techniques:[{id:'camera.rack-focus',reason:'Shift focus',from:'Mochi eyes',to:'the bracelet'}],cameraWork:{technique:'camera.dolly-out',cue:'She looks down.',target:'Mochi face',path:'Pull back slowly.',end:'Mochi alone.'}}}},
     ]});
     assert.equal(directed.written,true,JSON.stringify(directed.findings));
@@ -4095,7 +4095,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.match(end.prompt, /Closing composition: an overhead close-up of the key on the table/);
     assert.match(end.prompt, /Closing story state: the key lies on the table/);
     assert.match(end.prompt, /the key in sharp focus/);
-    assert.match(end.prompt, /only the key is sharp/);
+    assert.match(end.prompt, /keep the key crisp/);
     assert.doesNotMatch(end.prompt, /chest up|at eye level|Mina eyes in sharp focus|only Mina eyes is sharp|Opening composition/);
     const changed = writeShotIcons({ path: dir, shots: [{ id: 's0002', focus: { id: 'camera.rack-focus', reason: 'find the window', from: 'Mina eyes', to: 'the window' } }] });
     assert.ok(changed.findings.some(f => f.where === 's0002' && /start image/.test(f.what)));

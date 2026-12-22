@@ -529,3 +529,26 @@ test('vertical travel compares heads with fixed landmarks without treating a cro
   seen[1].points[0].partial=true;
   assert.ok(!spatial.compare(plan,seen).some(f=>f.includes('vertical_travel')));
 });
+
+test('mapped action planes are ordered, measured and checked against the observed frame',()=>{
+  const s=card('greeting');
+  s.shot.depth={mode:'moderate',planes:['offered hand','smile'],planeIds:['palm','guest']};
+  s.visual.camera={focusDistanceM:3,fStop:1.4};
+  s.shot.location.staging.camera[0].lensMm=50;
+  const f=fixture(s);
+  const start={distanceM:3,ids:['palm','guest'],props:{palm:[0,-1,1.45]}};
+  f.hall.focusMarks={greeting:{start}};
+  assert.ok(f.plan().issues.includes('spatial_focus_miss guest start'));
+  assert.doesNotMatch(f.plan().issues.join(),/focus_miss host/);
+  start.fStop=11;
+  const ok=f.plan();
+  assert.deepEqual(ok.issues,[]);
+  const observed=structuredClone(ok.frames);
+  assert.match(spatial.compare(ok,observed).join(),/unverified focus start palm/);
+  for(const frame of observed) for(const p of frame.points) p.focus=p.id==='palm'?'soft':'sharp';
+  assert.ok(spatial.compare(ok,observed).includes('spatial_focus_soft start palm'));
+  s.shot.depth.planeIds.reverse();
+  assert.match(f.plan().issues.join(),/spatial_focus_order/);
+  start.ids=['guest'];
+  assert.match(f.plan().issues.join(),/spatial_focus_binding/);
+});

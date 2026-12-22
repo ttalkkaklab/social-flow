@@ -153,6 +153,10 @@ function assemble(win, index, dir) {
   const perCutTreatment = appliesCutLook ? cutTreatment(preset, cutType) : '';
   const world = style.worlds?.[d.worldId] ?? style.world;
   const propPrompt = require('./prop-continuity.js').prompt(win, index);
+  const contract = require('./structure-contract.js');
+  const errors = contract.shotDepthErrors(scene);
+  if (errors.length) throw Error('shot_depth_invalid: '+scene.id+' '+errors.join('. '));
+  const openingDepth = contract.depthText(PROMPT.frameOptions(scene).depth);
   const sourceTechnique = require('./film-techniques.js').sourceInstructions(scene);
   const videoTechnique = require('./film-techniques.js').instructions(scene);
   const source = [...authoredReferences.map((ref, i) => 'Attached image ' + (sourceReferenceImages.indexOf(authoredPaths[i]) + 1) + ' — ' + ref.role + ' (' + ref.id + '): ' + ref.purpose), ...(propPrompt ? [propPrompt] : []), canvas + ', edge-to-edge composition.',
@@ -168,8 +172,7 @@ function assemble(win, index, dir) {
     'Camera language: ' + (style.camera || ''),
     'Camera composition: ' + (camera.framing || ''),
     ...(sourceTechnique ? [sourceTechnique] : []),
-    ...(scene.shot?.depth?.mode === 'deep' ? ['Depth: keep all planned planes sharp and readable together: ' + (scene.shot.depth.planes || []).join('; ') + '.'] : []),
-    ...(scene.shot?.depth?.mode === 'shallow' ? ['Depth: shallow focus on ' + (scene.shot.depth.focus || 'the planned subject') + '.'] : []),
+    ...(openingDepth ? [openingDepth+'.'] : []),
     ...(perCutTreatment || activeCast.length ? ['Framing priority: the shot camera composition controls crop, angle, subject scale and visible body parts. Cast sheets, cut-type notes and episode camera language supply appearance and intent only; keep off-frame body parts outside the image.' + (previzFrame ? ' The previz first frame must already match this composition; correct a conflicting previz before generating the source image.' : '')] : []),
     'Spatial continuity: ' + (d.continuity || ''),
     ...(locationRef ? [locationRef.prompt, 'Attached image ' + (sourceReferenceImages.indexOf(locationRef.paths[0]) + 1) + ' is the LOCATION reference (reference review: ' + (locationRef.approved ? 'reviewed' : 'not_reviewed or stale') + '). Preserve its camera and architecture.'] : []),

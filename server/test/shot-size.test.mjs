@@ -189,3 +189,24 @@ test('an authored action phase and its pose guide cannot pull the automatic open
     assert.equal(effectiveShotDirection(undefined,{shot:{landing:{subject:'the rival',crop}}}).closingSize,scale);
   }
 });
+
+test('a visible gesture and reaction outrank a mood hint without counting actors',()=>{
+  const shot={feel:'어색한 인사가 어디로 튈지 궁금하다',info:'내민 손이 멈춘 채 민혁의 웃음만 굳는다',
+    why:'등 너머에서 표정과 빈손을 함께 본다.',size:'ms',depth:{mode:'shallow',focus:'his eyes'}};
+  assert.equal(directingFromIntent(shot,'He holds his hand out.')?.recommendedDepth,'moderate');
+  assert.ok(depthIntentFindings({shot})[0].consequential);
+  assert.ok(depthIntentFindings({shot:{...shot,feel:'ordinary',info:'His smile freezes while his hand hangs still. 겉옷 없음',why:''}})[0].consequential);
+  const band={...shot,depth:{mode:'moderate',planes:['his palm','his eyes']}};
+  assert.deepEqual(depthIntentFindings({shot:band}),[]);
+  assert.equal(directingFromIntent({...shot,info:'Foreground fingers and background eyes read together.'}).recommendedDepth,'deep');
+  const rack={...shot,techniques:[{id:'camera.rack-focus',from:'his eyes',to:'his hand',on:'the knock'}]};
+  assert.equal(directingFromIntent(rack).recommendedDepth,'rack');
+  for(const info of ['손님이 미소를 짓는다','His hand is not visible while she smiles.','His hand, then her smile.',
+      'He reads "a hand and a smile".','Two faces on the same plane.', 'The men face each other, a rope in his fist.','A hidden hand behind her face.'])
+    assert.deepEqual(depthIntentFindings({shot:{...shot,why:'',info}}),[],info);
+  assert.deepEqual(depthIntentFindings({shot:{...shot,depth:{mode:'shallow',focus:'eyes and hand on the same plane'}}}),[]);
+  assert.deepEqual(depthIntentFindings({shot:rack}),[]);
+  assert.deepEqual(depthIntentFindings({shot:{...shot,cutRole:'insert'}}),[]);
+  for (const pasted of ['He reaches for the latch.','창이 어두워졌다'])
+    assert.equal(depthIntentFindings({title:pasted,shot:{...shot,why:'',info:pasted,depth:{mode:'shallow',focus:pasted}}})[0].consequential,false);
+});

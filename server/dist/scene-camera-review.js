@@ -15,7 +15,7 @@ import { checkForBackgroundPeople } from './background-action.js';
 import { actionQuotation, checkNativeTurns, onScreenInscription, quotedSegments } from './prompt-language.js';
 import { landingIssues, observedReadIssues, observedReadsSchema, playbackNotes, selectedSourceMatches } from './shot-composition.js';
 import { withoutShotClocks } from './scene-prompt.js';
-import { cameraDetailConflict, cameraDrift, cameraPromptSections, resolvedDirection, sceneCameraMoves, sceneTurnDirection } from './video-prompt.js';
+import { cameraDetailConflict, cameraDrift, cameraPromptSections, rackTiming, resolvedDirection, sceneCameraMoves, sceneTurnDirection } from './video-prompt.js';
 const load = createRequire(import.meta.url);
 const text = z.string().trim().min(1);
 const conflictResolution = z.object({
@@ -388,13 +388,8 @@ export function cameraReviewPacket(episode, board, sceneNo, confineRoot) {
             if (rack) {
                 if (!spatial.get(id)?.frames?.length)
                     directionProblems.push('camera_focus_map: ' + id + ' supply the camera and both measured focus planes before a rack.');
-                const states = card.moments ?? [];
-                const mentions = (state, phrase) => !!phrase?.trim() && state?.toLowerCase().includes(phrase.trim().toLowerCase());
-                const cue = states.findIndex(m => mentions(m.visible, rack.on));
-                const landing = states.find((m, index) => index > cue && index > 0 && m.readWindow && m.readWindow.start > 0 &&
-                    mentions(m.visible, rack.to));
-                if (cue < 0 || !landing || !card.visual?.guideFrames?.some(g => g.momentIds?.includes(landing.id) &&
-                    !g.triggers?.includes('opening') && g.cameraAnchor !== 'start'))
+                const { cue, landing, guide } = rackTiming(card);
+                if (cue < 0 || !landing || !guide)
                     directionProblems.push('camera_rack_anchor: ' + id + ' put the English on cue in an earlier moment, then name the receiving subject in a separate guided moment.');
                 if (!rack.from || !rack.to || !rack.on || rack.from === rack.to || depth?.mode !== 'shallow' || depth.focus !== rack.from)
                     directionProblems.push('camera_rack_planes: ' + id + ' name different from/to planes, shallow opening focus and the exact on cue.');
@@ -419,10 +414,17 @@ export function cameraReviewPacket(episode, board, sceneNo, confineRoot) {
                     for (const issue of work.error.issues)
                         directionProblems.push(`camera_work_invalid: ${id} ${issue.path.join('.')} ${issue.message}`);
             }
-            if (depth)
-                for (const error of contract.validateDepth(depth)) {
-                    directionProblems.push(`camera_depth_invalid: ${id} ${error}`);
-                }
+            for (const error of contract.shotDepthErrors(card)) {
+                directionProblems.push(`camera_depth_invalid: ${id} ${error}`);
+            }
+        }
+        if (photographic && depth && depth.mode !== 'none') {
+            const measured = spatial.get(id)?.frames?.[0]?.metrics;
+            if (!measured?.focusRange || (measured.focusTargets?.length ?? 0) < (Array.isArray(depth.planes) ? depth.planes.length : 1))
+                advice.push('camera_focus_unverified: ' + id + ' check the named details in the picture. The opening has no measured range bound to those targets.');
+            if (!isV2)
+                for (const error of contract.shotDepthErrors(card))
+                    advice.push('camera_depth_invalid: ' + id + ' ' + error);
         }
         if (photographic && (card.shot?.feel || card.shot?.info) && !depth) {
             advice.push('camera_depth_unset: ' + id + ' needs a sharp subject or planes that support its viewer response and discovery order.');
@@ -482,7 +484,7 @@ export function cameraReviewPacket(episode, board, sceneNo, confineRoot) {
         }
         if (scene && isV2 && card.moments?.length) {
             const planned = moments.attentionIssues(scene, card, board.STORY.language);
-            const observed = observedReadIssues(join(episode, 'storyboard'), card, notes.shots[card.id ?? ''], planned);
+            const observed = observedReadIssues(join(episode, 'storyboard'), card, notes.shots[card.id ?? ''], planned, board);
             for (const issue of [...planned, ...landingIssues(card), ...observed]) {
                 if (issue.level === 'bad')
                     (coverage.routeProblems ??= []).push(issue.what);
@@ -689,7 +691,8 @@ export function recordObservation(episode, board, sceneNo, expectedRevision, inp
         throw new Error('observed_read_moment: choose a shot with visible moments.');
     const { shotId, observedReads } = input;
     if (observedReads) {
-        const note = { ...observedReads, basis: playbackNotes().basis(card) };
+        const note = { ...observedReads, basis: playbackNotes().basis(card, observedReads.windows),
+            ...(observedReads.windows.some(w => w.observedFocus) ? { focusSet: playbackNotes().focusSet(board, card) } : {}) };
         if (!playbackNotes().intervals(card, note, observedReads.mediaSha256))
             throw new Error('observed_read_moment: choose a current moment on ' + shotId);
         if (!selectedSourceMatches(directory, card, observedReads.mediaSha256))

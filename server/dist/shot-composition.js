@@ -9,7 +9,7 @@ import { join, sep } from 'node:path';
 import * as nodeModule from 'node:module';
 import { z } from 'zod';
 import { checkSpeechInstructions, nonEnglishOutsideQuotes } from './prompt-language.js';
-import { landingExclusion } from './video-prompt.js';
+import { landingExclusion, rackTiming } from './video-prompt.js';
 import { promptSpans } from './scene-prompt.js';
 import { shotCameraWorkSchema } from './msr-opening.js';
 // The installed bundle reports a missing skills tree at the tool boundary, not while booting.
@@ -30,6 +30,9 @@ export const observedReadsSchema = z.object({
     mediaSha256: z.string().regex(/^[a-f0-9]{64}$/),
     windows: z.array(z.object({
         momentId: id, start: z.number().finite().nonnegative(), end: z.number().finite().positive(),
+        observedFocus: z.array(z.object({
+            subject: z.string().trim().min(1), sharpness: z.enum(['sharp', 'soft', 'unverified']),
+        }).strict()).min(1).optional().describe('Inspect each required detail during playback. Use the exact target name from the guide or shot.'),
         observedSize: frameSize.optional().describe('Actual crop in the selected clip during this interval. Report drift from the planned camera size.'),
     }).strict().refine(w => w.end > w.start, 'Use a positive interval on the untrimmed source.')).min(1),
 }).strict().describe('Observed readable intervals in seconds on the selected single-shot file, bound to its SHA-256. Recheck after replacing the take.');
@@ -80,7 +83,7 @@ export function landingIssues(card) {
             what: 'shot_landing_conflict: ' + where + ' excludes a subject shown in the final composition. Reconcile cameraWork.end and the final picture.' }];
 }
 export const playbackNotes = () => reference('../../skills/storyboard/references/observed-reads.js');
-export function observedReadIssues(directory, card, read, planned) {
+export function observedReadIssues(directory, card, read, planned, board) {
     if (!directory || !read)
         return [];
     const where = card.id ?? 'new shot';
@@ -93,11 +96,41 @@ export function observedReadIssues(directory, card, read, planned) {
             issue.level = 'warn';
     }
     const drift = [];
-    for (const { momentId, observedSize } of windows) {
+    const staleSet = windows.some(w => w.observedFocus) && read.focusSet !== playbackNotes().focusSet(board, card);
+    if (staleSet)
+        drift.push({ level: 'warn', code: 'observed_focus_stale', where,
+            what: 'observed_focus_stale: ' + where + ' recheck the selected take against the new camera or focus marks.' });
+    const rack = card.shot?.techniques?.find(t => t.id === 'camera.rack-focus');
+    const timing = rack && rackTiming(card);
+    for (const { momentId, observedSize, observedFocus } of windows) {
+        const momentIndex = card.moments?.findIndex(m => m.id === momentId) ?? -1;
+        const moment = card.moments?.[momentIndex];
+        const guide = card.visual?.guideFrames?.find(g => isComposition(card, g) && g.momentIds?.includes(momentId));
+        const depth = card.shot?.depth;
+        const first = moment === card.moments?.[0], last = moment === card.moments?.at(-1);
+        const anchor = card.visual?.guideFrames?.find(g => isComposition(card, g) &&
+            (first ? g.cameraAnchor === 'start' || g.triggers?.includes('opening') : last && g.cameraAnchor === 'end'));
+        const specified = guide?.imageDirection?.focus ?? anchor?.imageDirection?.focus;
+        const receiving = rack && timing && !first && (last || guide?.cameraAnchor === 'end' ||
+            timing.index > 0 && momentIndex >= timing.index);
+        const target = specified ?? (rack ? (receiving ? rack.to : rack.from) : depth?.planes ?? depth?.focus);
+        const names = (Array.isArray(target) ? target : [target]).filter((name) => typeof name === 'string');
+        const ids = rack ? [receiving ? rack.toId : rack.fromId] :
+            depth?.planes && Array.isArray(depth.planeIds) ? depth.planeIds : [depth?.focusId];
+        const observations = staleSet ? undefined : observedFocus;
+        for (const focus of observations ?? [])
+            if (focus.sharpness !== 'sharp') {
+                const code = 'observed_focus_' + focus.sharpness;
+                drift.push({ level: 'warn', code, where, momentId,
+                    what: code + ': ' + where + '/' + momentId + ' ' + focus.subject + ' is ' + focus.sharpness + ' in the selected take.' });
+            }
+        const missing = names.filter((name, index) => !observations?.some(f => f.subject === name ||
+            (specified === undefined && f.subject === ids[index])));
+        if (missing.length)
+            drift.push({ level: 'warn', code: 'observed_focus_unverified', where, momentId,
+                what: 'observed_focus_unverified: ' + where + '/' + momentId + ' verify ' + missing.join(', ') + ' during playback.' });
         if (!observedSize)
             continue;
-        const moment = card.moments?.find(m => m.id === momentId);
-        const guide = card.visual?.guideFrames?.find(g => isComposition(card, g) && g.momentIds?.includes(momentId));
         const expected = moment?.cameraSize ?? guide?.framing?.size ??
             (moment === card.moments?.[0] ? card.shot?.size : moment === card.moments?.at(-1) ? cropScale(card.shot?.landing?.crop) : undefined);
         if (expected && expected !== observedSize && !(['ls', 'ws'].includes(expected) && ['ls', 'ws'].includes(observedSize)))
@@ -537,11 +570,13 @@ export function compositionPreview(board, boardSha256, sceneNo, draft, timings, 
                 if (!key || !prior || prior.shot?.intentKey !== key || intentKey(prior, scene) !== key)
                     issues.push({ level: 'bad', code: 'viewer_intent_required', where: card.id ?? 'new shot', what: intentMessage });
             }
+            for (const error of contract.shotDepthErrors(card))
+                issues.push({ level: draft ? 'bad' : 'warn', code: 'shot_depth_invalid', where: card.id ?? 'new shot', what: error });
             const shotId = keys?.byCard.get(card)?.shotId ?? '';
             for (const finding of directingReport?.shots[shotId]?.findings ?? []) {
                 issues.push({ level: finding.level, code: finding.code, where: card.id ?? 'new shot ' + (index + 1), momentId: finding.momentId, what: finding.message });
             }
-            issues.push(...landingIssues(card), ...observedReadIssues(directory, card, notes[card.id ?? ''], issues));
+            issues.push(...landingIssues(card), ...observedReadIssues(directory, card, notes[card.id ?? ''], issues, board));
             const boundary = contract.shotBoundaryFinding(board, card, index, !!draft);
             const speaker = contract.shotSpeakerFinding(board, card, index);
             if (boundary)

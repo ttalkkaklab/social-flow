@@ -10,7 +10,7 @@ export type DirectingHint = {
   moveHint: string;
   depthHint: string;
   why: string;
-  recommendedDepth?: 'shallow' | 'deep' | 'rack';
+  recommendedDepth?: 'shallow' | 'moderate' | 'deep' | 'rack';
   recommendedAngles?: readonly string[];
 };
 
@@ -156,8 +156,8 @@ const advisoryRules: AdvisoryRule[] = [
     size: 'ms',
     angleHint: 'eye level for balanced relational footing',
     moveHint: 'static hold or subtle micro-move keeping both reactions readable',
-    depthHint: 'medium-deep focus holding both faces sharp',
-    recommendedDepth: 'deep',
+    depthHint: 'keep both faces sharp across the action, or use a single plane if they share one',
+    recommendedDepth: 'moderate',
     recommendedAngles: ['eye'],
     why: 'Hold both people and their shared space together so the audience can compare reactions.',
   },
@@ -176,8 +176,8 @@ const advisoryRules: AdvisoryRule[] = [
     size: 'mcu',
     angleHint: 'eye level at an intimate distance (avoid detached wide framing)',
     moveHint: 'static hold or slow micro push-in as the line lands',
-    depthHint: 'shallow focus keeping eyes and mouth sharp while softening background',
-    recommendedDepth: 'shallow',
+    depthHint: 'keep the expression and the accompanying gesture readable together',
+    recommendedDepth: 'moderate',
     recommendedAngles: ['eye'],
     why: 'Shyness and confession depend on subtle eye, mouth and shoulder cues lost in medium-full or wide crops.',
   },
@@ -223,7 +223,43 @@ const advisoryRules: AdvisoryRule[] = [
   },
 ];
 
+// Evaluate a simultaneous visual cue independently of size and emotion. Never
+// infer distances from the number of people or from depth.reads.
+const laterCue = /나중|이후|차례로|뒤늦게|옮긴|그다음|다음에|\b(then|later|after|until|before|eventually|rack focus|in turn)\b/i;
+const gesture = /(?:손(?!님|해|실|가락질)|주먹|악수)|\b(hands?|fingers?|palm|fist|handshake|gesture)\b/i;
+const expression = /웃음|입꼬리|눈매|눈동자|\b(smil(?:e[sd]?|ing)|grin\w*|frown\w*)\b/i;
+const sharedPlane = /같은 (?:거리|초점면)|나란히|\b(same (?:distance|plane)|side by side)\b/i;
+const simultaneous = /동시에|함께|한꺼번에|한 화면|같이|\b(both|together|simultaneously|at once|while)\b/i;
+const separateDistances = /전경.{0,40}배경|앞쪽.{0,40}뒤쪽|서로 다른 거리|\b(foreground.{0,60}background|different distances)\b/i;
+const farCue = /배경|뒤편|뒤에서|멀리|\b(background|behind|far away)\b/i;
+function focusEvidence(plan:Plan, opening:string) {
+  const cues = [plan.info, plan.why, opening].flatMap(value=>stripQuotes(value ?? '').split(/[.!?。;\n]+/))
+    .filter(clause=>!excludedCue.test(clause) && !laterCue.test(clause));
+  const same = cues.some(c=>sharedPlane.test(c));
+  const layered = cues.some(c=>separateDistances.test(c) || (simultaneous.test(c) && farCue.test(c)));
+  const action = cues.some(c=>{
+    if (!gesture.test(c)) return false;
+    // In "they face each other" the verb describes orientation.
+    const visible = c.replace(/\bface\s+(?:each other|one another|(?:the )?(?:camera|door|window|wall)|(?:screen )?(?:left|right))\b/gi,'');
+    return face.test(visible) || expression.test(visible);
+  });
+  return {same,layered,action};
+}
 export function directingFromIntent(plan: Plan | undefined, opening = ''): DirectingHint | undefined {
+  if (!plan?.feel || !plan.info) return;
+  const hint = openingHint(plan,opening);
+  if (!hint) return;
+  if (plan.techniques?.some(t=>t.id==='camera.rack-focus'))
+    return {...hint,recommendedDepth:'rack',depthHint:'Keep the opening plane sharp until the cue, then settle on the receiving detail.'};
+  const evidence = focusEvidence(plan,opening);
+  if (evidence.layered)
+    return {...hint,recommendedDepth:'deep',depthHint:'Keep the near and far clues sharp together.'};
+  if (evidence.action && !evidence.same)
+    return {...hint,recommendedDepth:'moderate',depthHint:'Keep the expression and gesturing hand crisp together throughout the movement.'};
+  return hint;
+}
+
+function openingHint(plan: Plan | undefined, opening = ''): DirectingHint | undefined {
   if (!plan?.feel || !plan.info) return;
   const exact = sizeFromIntent(plan, opening);
   const feelText = stripQuotes(plan.feel);
@@ -237,13 +273,13 @@ export function directingFromIntent(plan: Plan | undefined, opening = ''): Direc
   );
   if (exact) {
     const matched = base?.size === exact.size ? base : undefined;
-    const defaultDepth: 'shallow' | 'deep' = TIGHT_SCALES.has(exact.size) || exact.size === 'mcu' ? 'shallow' : 'deep';
+    const defaultDepth = TIGHT_SCALES.has(exact.size) ? 'shallow' : 'moderate';
     return {
       size: exact.size,
       angleHint: matched?.angleHint ?? 'choose angle from power/vulnerability and visual evidence',
       moveHint: matched?.moveHint ?? 'hold when performance carries the beat, or motivate a single move on the cue',
       depthHint: matched?.depthHint ?? (defaultDepth === 'shallow'
-        ? 'shallow focus isolating the primary cue' : 'deep focus preserving spatial relationships'),
+        ? 'shallow focus isolating the primary cue' : 'moderate focus keeping the action readable'),
       recommendedDepth: matched?.recommendedDepth ?? defaultDepth,
       ...(matched?.recommendedAngles ? { recommendedAngles: matched.recommendedAngles } : {}),
       why: exact.why,
@@ -491,24 +527,28 @@ export function insertDetailAdvice(card: Shot, isV2 = false): string[] {
   ];
 }
 
-const MULTI_PLANE_CUE = /빈자리|빈 의자|텅 빈|배경|뒤편|뒤에서|반대 방향|전경과 배경|두 사람|두 인물|\b(empty|vacant|background|behind|opposite direction|both (?:people|characters|planes)|foreground and background)\b/i;
-
 export function depthIntentFindings(card: Shot, opening = '', hint = directingFromIntent(card.shot, opening)): IntentAlignmentFinding[] {
   const p = card.shot;
-  if (!p?.feel || !p.info || !p.depth) return [];
-  const depth = p.depth as { mode?: string; planes?: string[]; reason?: string };
-  if (!depth.mode) return [];
-  if (!hint?.recommendedDepth) return [];
-  const hasRackFocus = (p.techniques ?? []).some(t => t.id === 'camera.rack-focus');
-  const infoText = stripQuotes(p.info);
+  if (!p?.depth || !p.info || p.cutRole==='insert' || p.techniques?.some(t=>t.id==='camera.rack-focus')) return [];
+  const depth = p.depth as { mode?: string; focus?:string; planes?: string[]; reason?: string };
   const findings: IntentAlignmentFinding[] = [];
-  if (hint.recommendedDepth === 'deep' && MULTI_PLANE_CUE.test(infoText) && depth.mode === 'shallow' && !hasRackFocus) {
+  const evidence = focusEvidence(p,opening);
+  const info = stripQuotes(p.info);
+  const spatial = hint?.recommendedDepth === 'deep' && !excludedCue.test(info) && !laterCue.test(info) &&
+    (pureSpatialCue.test(info) || farCue.test(info));
+  if (depth.mode === 'shallow' && (evidence.layered || spatial)) {
     findings.push({
       consequential: true,
-      message: `Shallow focus conflicts with the spatial or multi-plane evidence in feel/info (${hint.depthHint}); use deep focus across the relevant planes or motivate a camera.rack-focus shift.`,
+      message: 'Shallow focus conflicts with simultaneous spatial evidence. Keep the required near and far details sharp or motivate a camera.rack-focus shift.',
+    });
+  } else if (depth.mode === 'shallow' && evidence.action && !evidence.same && !sharedPlane.test(depth.reason ?? '') && !sharedPlane.test(depth.focus ?? '')) {
+    findings.push({
+      consequential: true,
+      message: 'The expression and hand gesture must read together. Use moderate depth across the action or explain how a single plane keeps both sharp.',
     });
   } else if (
-    hint.recommendedDepth === 'shallow' &&
+    hint?.recommendedDepth === 'shallow' &&
+    !evidence.action && !evidence.layered &&
     p.size &&
     (TIGHT_SCALES.has(p.size) || p.size === 'mcu') &&
     depth.mode === 'deep' &&
@@ -519,6 +559,9 @@ export function depthIntentFindings(card: Shot, opening = '', hint = directingFr
       message: `Deep focus on an intimate ${p.size} reaction keeps background detail competing with the primary expression; prefer shallow focus (${hint.depthHint}) or explain the required second plane in depth.reason.`,
     });
   }
+  if (typeof depth.focus==='string' && (depth.focus.length>=10 || /다[.!?]?$/.test(depth.focus)) &&
+      [card.title,card.summary,p.info,opening].some(text=>typeof text==='string' && text.trim()===depth.focus?.trim()))
+    findings.push({consequential:false,message:'The focus repeats a title or action. Check that it identifies a visible detail at this instant.'});
   return findings;
 }
 

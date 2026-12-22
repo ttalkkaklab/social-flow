@@ -77,17 +77,17 @@ export function localSources(episode) {
     }
     return { directory, base, channel, read, optional, inspect, locate };
 }
-function staleGuideBasis(card, guide, board) {
+function staleGuideBasis(card, guide, board, previousDepth) {
     if (typeof guide.basis !== 'string' || !guide.basis)
         return false;
     try {
-        return guide.basis !== guideImageBasis(card, guide, board);
+        return guide.basis !== guideImageBasis(card, guide, board, previousDepth);
     }
     catch {
         return true;
     }
 }
-export function flowInputs(files, board, localBlocking = false, previousCast = false, legacy = false, replay = false, previousAssets = replay) {
+export function flowInputs(files, board, localBlocking = false, previousCast = false, legacy = false, replay = false, previousAssets = replay, previousDepth = replay) {
     const review = load('../../skills/_shared/video-selection.js').reviewMovies(board, files.directory);
     const footage = (file) => {
         if (replay)
@@ -141,7 +141,7 @@ export function flowInputs(files, board, localBlocking = false, previousCast = f
         const first = add('start', card.id, card.id + '.image', start, opening?.sha256, { momentIds: opening?.momentIds });
         if (!legacy && word(start) && openingImageStale(board, card, word(start)))
             blockers.add('shot_image_stale');
-        if (!legacy && opening && staleGuideBasis(card, opening, board))
+        if (!legacy && opening && staleGuideBasis(card, opening, board, previousDepth))
             blockers.add('moment_image_stale');
         if (opening?.path && opening.path !== start)
             blockers.add('opening_conflict');
@@ -161,7 +161,7 @@ export function flowInputs(files, board, localBlocking = false, previousCast = f
                 continue;
             }
             add('guide', card.id, card.id + '-guide-' + (index + 1) + '.image', g.path, g.sha256, { guideId: g.id, momentIds: g.momentIds, required: g.required });
-            if (!legacy && staleGuideBasis(card, g, board))
+            if (!legacy && staleGuideBasis(card, g, board, previousDepth))
                 blockers.add('moment_image_stale');
         }
         for (const m of card.moments ?? [])
