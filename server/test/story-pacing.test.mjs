@@ -128,7 +128,9 @@ test('each clock crosses scenes, closes its own tier and includes the unresolved
   plan.pacing.estimates.e = 1;
   const timed = analysePacing(plan);
   assert.equal(timed.policy.target,22);
-  assert.ok(codes(timed).includes('pacing_major'));
+  // The major interval is a recommendation. The sequence clock still blocks.
+  assert.equal(timed.findings.find(f=>f.code==='pacing_major').level,'warn');
+  assert.equal(analysePacing(build({a:31},[change('a')])).findings.find(f=>f.code==='pacing_cycle').level,'bad');
   assert.deepEqual(timed.windows.filter(w=>w.level==='cycle').map(w=>w.seconds),[30,30,30,1]);
   plan.pacing.turns[2].level='major';
   assert.ok(!codes(analysePacing(plan)).includes('pacing_major'));
