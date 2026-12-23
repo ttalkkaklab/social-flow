@@ -1095,6 +1095,10 @@ function withBoardAdvice(plan: VideoPlan, context: Context, sceneNo?: number): V
     advice.push({code:'shot_take_handle', detail:(held ? `${shot.id} holds ${held} s of lines and stated action` : `${shot.id} states no line and no length`) +
       ` and its take renders ${Math.round(plan.sceneDurationSeconds * 100) / 100} s, the length the model renders for it. ` +
       'Direct what fills the take in the shot\'s action and closing state. The take is kept whole: choose the cut with the card\'s edit.in and edit.out after watching it.'});
+  const actors = cards.flatMap(card => [(card as {visual?:{character?:unknown}}).visual?.character ?? []].flat() as string[]);
+  const incomplete = characterPanels().incompleteSheets(path.join(plan.episode,'storyboard'), actors).filter(row => !row.accepted);
+  if (incomplete.length) advice.push({code:'character_sheet_incomplete', detail:incomplete.map(row => row.character + ' has no ' + row.missing.join(', ') + ' panel').join('; ') +
+    '. Ask the user before approval whether to complete the sheet with character_panel or continue with the current views.'});
   const owner=(context.storedBoard as Board|undefined)?.STRUCTURE?.scenes.find(s=>s.no===sceneNo)??contextScene(context);
   const direction=actionDirection(plan.tool,typeof plan.args.model==='string'?plan.args.model:plan.selection.model,owner,cards);
   return (advice.length || direction) && plan.promptGuidance ? {...plan, promptGuidance:{...plan.promptGuidance,

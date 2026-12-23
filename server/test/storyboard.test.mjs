@@ -7,7 +7,7 @@ import {offline, research} from './fixtures/asset-research.mjs';
 
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { after, beforeEach, describe, it } from 'node:test';
@@ -1485,8 +1485,8 @@ describe('images and the video prompt follow the icon attributes', () => {
   const pictureBoard = () => {
     const root = tmp(), dir = join(root, 'data/c/episodes/e/storyboard'), sheet = join(root, 'data/c/assets/characters/mina');
     mkdirSync(sheet, { recursive: true }); mkdirSync(join(dir, 'places'), { recursive: true });
-    for (const name of ['face', 'body', 'back']) writeFileSync(join(sheet, name + '.png'), png);
-    writeFileSync(join(sheet, 'panels.json'), JSON.stringify({ panels: { face: { file: 'face.png' }, front: { file: 'body.png' }, back: { file: 'back.png' } } }));
+    for (const name of ['face', 'body', 'side', 'back']) writeFileSync(join(sheet, name + '.png'), png);
+    writeFileSync(join(sheet, 'panels.json'), JSON.stringify({ panels: { face: { file: 'face.png' }, front: { file: 'body.png' }, side: { file: 'side.png' }, back: { file: 'back.png' } } }));
     writeFileSync(join(sheet, 'identity.md'), '# mina\n');
     writeFileSync(join(dir, 'cast.json'), JSON.stringify({ characters: [{ id: 'mina', source: '../../../assets/characters/mina/identity.md' }] }));
     writeFileSync(join(dir, 'places/room.png'), png);
@@ -2141,6 +2141,29 @@ describe('images and the video prompt follow the icon attributes', () => {
     const fixed = shotImageRequest(args);
     assert.equal(fixed.args.size, '1536x1024');
     assert.ok(fixed.warnings.some(f => /image_aspect_mismatch/.test(f.what)));
+  });
+  it('asks once per episode before drawing from a sheet without every view', async () => {
+    const {dir} = pictureBoard(); icons(dir);
+    chooseEpisodeImage(dir,{engine:'gemini-image',model:'gemini-nano-banana-3',imageSize:'4K'},'Fixture: host shots');
+    const args = {path:dir,id:'s0001',frame:'start',prompt:'Mina waits.'};
+    const manifest = join(dir,'../../../assets/characters/mina/panels.json');
+    const complete = JSON.parse(readFileSync(manifest,'utf8'));
+    const without = (...views) => writeFileSync(manifest,JSON.stringify({...complete,
+      panels:Object.fromEntries(Object.entries(complete.panels).filter(([view]) => !views.includes(view)))}));
+    without('side');
+    await assert.rejects(ROUTES.shot_image(args),/character_sheet_incomplete: mina has no side panel.*acceptIncompleteSheets: \["mina"\]/);
+    // One question names the rest of the cast too.
+    const cast = readFileSync(join(dir,'cast.json'),'utf8'), rows = JSON.parse(cast).characters;
+    const folder = join(dir,'../../../assets/characters');
+    cpSync(join(folder,'mina'),join(folder,'joon'),{recursive:true});
+    writeFileSync(join(dir,'cast.json'),JSON.stringify({characters:[...rows,{id:'joon',source:'../../../assets/characters/joon/identity.md'}]}));
+    await assert.rejects(ROUTES.shot_image(args),/acceptIncompleteSheets: \["mina","joon"\]/);
+    writeFileSync(join(dir,'cast.json'),cast);
+    assert.ok(!(await ROUTES.shot_image({...args,acceptIncompleteSheets:['mina']})).isError);
+    assert.ok(!(await ROUTES.shot_image(args)).isError);
+    // Losing a body view is a new question, and the earlier answer does not cover it.
+    without('side','back');
+    await assert.rejects(ROUTES.shot_image({...args,acceptIncompleteSheets:['mina']}),/character_sheet_incomplete: mina has no side, back panel.*cannot be drawn/);
   });
   it('keeps the Nano Banana tier across a Flow shot, an API quote and an edit', async () => {
     const {dir} = pictureBoard(); icons(dir);

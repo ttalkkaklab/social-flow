@@ -61360,6 +61360,7 @@ var shotImageSchema = external_exports.object({
   role: external_exports.enum(["shot_reference", "scene_start", "scene_end"]).optional(),
   bystanders: external_exports.array(nonEmpty2).refine((ids) => new Set(ids).size === ids.length, "List each person once").optional().describe("Additional visible cast IDs for this opening image only; each contributes their sheet to image composition."),
   props: external_exports.array(nonEmpty2).optional().describe("SB_DOC.props ids seen in the frame; an earlier call's choice stays when omitted"),
+  acceptIncompleteSheets: external_exports.array(nonEmpty2).min(1).optional().describe("Cast IDs whose sheet lacks the side view and which the user chose to draw as they are"),
   imageSize: external_exports.enum(IMAGE_TIERS).optional(),
   size: external_exports.string().regex(/^[1-9]\d{2,4}x[1-9]\d{2,4}$/).optional().describe("Output WIDTHxHEIGHT; default 1536x864 for 16:9, 864x1536 for 9:16. Fixed-size GPT models keep their supported preset with a framing warning."),
   reserveUsd: external_exports.number().finite().nonnegative().optional()

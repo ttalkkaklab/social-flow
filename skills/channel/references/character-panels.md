@@ -21,8 +21,8 @@ its own output tier at the panel's aspect ratio. Check the model's supported
 tiers and include the selected size in the authorized cost estimate. Keep
 the existing identity references and review framing at the new size.
 
-Make all four for a new character. Three-panel sheets made before 2026-12-23 stay valid
-without the side. The baseline shows the face in `face.png`. For the body panels, prefer a plain
+Make all four for a new character. For a sheet
+that lacks a panel, [ask the user](#a-missing-panel) before using it. The baseline shows the face in `face.png`. For the body panels, prefer a plain
 opaque fitted T-shirt and short mid-thigh shorts. Leave a little space between the
 arms and waist so the shoulders, waist, hips and leg lengths are easy to compare.
 Use the same clothing, build and scale from the side and behind. Use `wardrobe:"character"` on
@@ -101,3 +101,16 @@ from template freshness. `ffprobe` measures actual image dimensions; an unreadab
 image or unavailable probe is unverified. Board diagnostics also catch outside/shared
 path mistakes and exact copies of shot backgrounds used as cast references.
 Warnings guide repairs and do not create a new generation or approval gate.
+
+## A missing panel
+
+Check face, front, side and back before any picture or video uses the character as a reference. When one
+is missing, ask one question that covers every listed cast member and their missing views:
+
+- **Complete the sheet**: make each missing view with `character_panel`, let the user see it, then resume.
+- **Continue as is**: repeat `shot_image` with `acceptIncompleteSheets` listing those cast IDs. The episode
+  keeps the answer, so later shots do not ask again.
+
+Only the side can be skipped. A missing face, front or back has to be made first. Direct calls to an image
+tool follow the same question. Never pass `acceptIncompleteSheets` without the user's answer, except in an
+unattended run with nobody to ask; name the gap in that run's report.

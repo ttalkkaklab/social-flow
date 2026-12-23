@@ -25,10 +25,17 @@ Across all channels, enlarged close-up face panels, headless body panels and `ph
 ## Side view on the character sheet (user directive, 2026-12-23)
 
 A character sheet holds four panels: face close-up, front, side and back. The front, side and back are
-headless. Make all four for a new character. Existing three-panel sheets stay valid; add the side when
-the user asks or the sheet is next revised. Video calls send the four views as
+headless. Make all four for a new character. Video calls send the four views as
 [one sheet per character](storyboard-and-shot-video.md#shot-character-references-user-directive-2026-12-23).
 On Flow, `flow-turnaround.png` shows front, side and rear once a side panel is registered.
+
+Before drawing a shot image or any other picture from a character's sheet, check all four panels. If one
+is missing, ask the user whether to complete the sheet first or continue with the current views, then
+follow the answer. `shot_image` stops with `character_sheet_incomplete` until it has the answer and keeps
+it for the episode in `storyboard/sheet-decisions.json`. A sheet that loses another view is asked about
+again. A missing face, front or back has to be made before a picture is drawn. `video_plan` lists the gap
+in its advice; raise it with the approval question. An unattended run with nobody to ask continues with
+the current views and names the gap in its report.
 
 ## Character registration and voice matching (user directive, 2026-12-23)
 

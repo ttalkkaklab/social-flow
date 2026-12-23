@@ -48,7 +48,7 @@ JSON block with `character` and `tts`. The field catalog and validator are
 | Kind | Items | Rule |
 |---|---|---|
 | Required basics | name (`# Name`), `identity.gender`, `species`, `age`, `role`, `summary`, `physical.heightCm` | Always present; `pending` while undecided, never `not_applicable` |
-| Required media | face close-up, headless front, headless back panels | The sheet warns when one is missing; `shot_image` refuses (`character_panel_missing`) |
+| Required media | face close-up, headless front, side and back panels | The sheet warns when one is missing; `shot_image` stops and [the user decides](character-panels.md#a-missing-panel) (`character_sheet_incomplete`) |
 | Required voice | `tts` (selected voice) | `null` until a sample is generated and set; the sheet warns, and `character-sheet.js` refuses a handoff for a character with lines |
 | Optional | every other catalog field, including whole groups | Omit it, confirm it, or mark it `pending`/`not_applicable` with a reason |
 
@@ -172,7 +172,7 @@ invariant, update the affected invariant explicitly as part of the same approved
 Do not leave contradictory instructions. Show before/after values.
 
 Recompile, regenerate affected panels/voice samples, and export both indexes and the
-sheet. Appearance changes require checking all three panels; speech/TTS changes require
+sheet. Appearance changes require checking every panel; speech/TTS changes require
 a new sample. Keep previous inputs and reviews in a sibling evidence folder. Existing
 hash-bound reviews become stale on any identity/media change; never carry their score
 forward. Obtain a fresh independent review on the actual revised files before recording

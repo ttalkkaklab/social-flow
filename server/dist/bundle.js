@@ -116371,6 +116371,9 @@ function withBoardAdvice(plan, context3, sceneNo) {
   const held = shot2 ? Math.round(100 * (shotComposition().composed(context3.board) ? context3.sceneDirection?.durationSeconds ?? 0 : shotVideo().heldSeconds(shot2, context3.board.STORY?.language))) / 100 : 0;
   if (shot2 && plan.sceneDurationSeconds !== void 0 && plan.sceneDurationSeconds - held >= 0.5)
     advice.push({ code: "shot_take_handle", detail: (held ? `${shot2.id} holds ${held} s of lines and stated action` : `${shot2.id} states no line and no length`) + ` and its take renders ${Math.round(plan.sceneDurationSeconds * 100) / 100} s, the length the model renders for it. Direct what fills the take in the shot's action and closing state. The take is kept whole: choose the cut with the card's edit.in and edit.out after watching it.` });
+  const actors = cards.flatMap((card) => [card.visual?.character ?? []].flat());
+  const incomplete = characterPanels().incompleteSheets(path37.join(plan.episode, "storyboard"), actors).filter((row2) => !row2.accepted);
+  if (incomplete.length) advice.push({ code: "character_sheet_incomplete", detail: incomplete.map((row2) => row2.character + " has no " + row2.missing.join(", ") + " panel").join("; ") + ". Ask the user before approval whether to complete the sheet with character_panel or continue with the current views." });
   const owner = context3.storedBoard?.STRUCTURE?.scenes.find((s2) => s2.no === sceneNo) ?? contextScene(context3);
   const direction2 = actionDirection(plan.tool, typeof plan.args.model === "string" ? plan.args.model : plan.selection.model, owner, cards);
   return (advice.length || direction2) && plan.promptGuidance ? { ...plan, promptGuidance: {
@@ -121834,6 +121837,7 @@ __export(storyboard_exports, {
   renderCheck: () => renderCheck,
   renderFindings: () => renderFindings,
   renderPurposes: () => renderPurposes,
+  requireSheetDecision: () => requireSheetDecision,
   scenarioCheckSchema: () => scenarioCheckSchema,
   sceneCameraVersion: () => sceneCameraVersion,
   sceneExitSchema: () => sceneExitSchema,
@@ -125561,6 +125565,24 @@ function resolveMomentImage(args) {
     throw new Error("shot_image_guide_missing: select the planned guide for " + moment.id);
   return { ...args, guideFrame: guide === 0 ? void 0 : guide + 1 };
 }
+function requireSheetDecision(args) {
+  if (args.editExisting) return;
+  const { win } = readOutline(args.path);
+  const card = win.SCENES?.find((shot2) => shot2.id === args.id);
+  if (!card) return;
+  const boardDir = dirname11(scenesPath(args.path)), panels = characterPanels();
+  const drawn = /* @__PURE__ */ new Set([...contract2().castOf(card) ?? [], ...args.bystanders ?? bystandersOf(card)]);
+  const wanted = args.acceptIncompleteSheets ?? [];
+  const accepted2 = panels.incompleteSheets(boardDir, wanted).filter((row2) => !row2.required.length);
+  if (accepted2.length) panels.acceptIncompleteSheets(boardDir, accepted2);
+  const open3 = (ids2) => panels.incompleteSheets(boardDir, ids2).filter((row2) => !row2.accepted);
+  const blocking = open3([...drawn]);
+  if (!blocking.length) return;
+  const ask = [...blocking, ...open3().filter((row2) => !drawn.has(row2.character))];
+  const optional2 = ask.filter((row2) => !row2.required.length).map((row2) => row2.character);
+  const stuck = blocking.filter((row2) => row2.required.length).map((row2) => row2.character);
+  throw new Error("character_sheet_incomplete: " + ask.map((row2) => row2.character + " has no " + row2.missing.join(", ") + " panel").join("; ") + ". Ask the user once whether to complete these sheets first with character_panel." + (optional2.length ? " If the user chooses to continue without the side view, repeat this call with acceptIncompleteSheets: " + JSON.stringify(optional2) + "." : "") + (stuck.length ? " A picture of " + stuck.join(", ") + " cannot be drawn without the face, front and back." : ""));
+}
 function shotImageRequest(args) {
   args = resolveMomentImage(args);
   if (args.action === "complete") throw new Error("shot_image_action: use completeShotImage for a host completion");
@@ -127752,6 +127774,7 @@ var init_storyboard = __esm({
       role: external_exports.enum(["shot_reference", "scene_start", "scene_end"]).optional(),
       bystanders: external_exports.array(nonEmpty2).refine((ids2) => new Set(ids2).size === ids2.length, "List each person once").optional().describe("Additional visible cast IDs for this opening image only; each contributes their sheet to image composition."),
       props: external_exports.array(nonEmpty2).optional().describe("SB_DOC.props ids seen in the frame; an earlier call's choice stays when omitted"),
+      acceptIncompleteSheets: external_exports.array(nonEmpty2).min(1).optional().describe("Cast IDs whose sheet lacks the side view and which the user chose to draw as they are"),
       imageSize: external_exports.enum(IMAGE_TIERS).optional(),
       size: external_exports.string().regex(/^[1-9]\d{2,4}x[1-9]\d{2,4}$/).optional().describe("Output WIDTHxHEIGHT; default 1536x864 for 16:9, 864x1536 for 9:16. Fixed-size GPT models keep their supported preset with a framing warning."),
       reserveUsd: external_exports.number().finite().nonnegative().optional()
@@ -155856,7 +155879,7 @@ For normal generation, a location with a built set uses a camera-matched Blender
 
 frame:end edits the opening image using the closing composition, story state and final focus. A scene end uses the last shot's saved reference when available. A built set supplies its numeric end camera when available; a moving shot without one warns and follows the prompt's landing. An end image keeps the start's location (location is refused) and records endProps separately.
 
-Nano Banana uses Google Flow in Ego Lite first. Quote any paid fallback with image_execute and wait for explicit approval. Other server routes use the saved budget. Saves a new version under storyboard/images and records visual.frames.start/bg or frames.end, prompt, references and asset bindings. Framing contradictions refuse shot_framing_conflict. Flexible-size models use delivery aspect; fixed-size GPT models warn with their supported preset. Revising a start invalidates its old end with a warning; files are preserved. storyboard_read.imageFraming compares the recorded start inputs with the current plan (current/stale/unknown), separately from visual review. Inspect the returned image against the saved size and crop; a matching prompt is not pixel evidence. GPT inputs of mixed PNG/JPEG types become PNG copies.
+Nano Banana uses Google Flow in Ego Lite first. Quote any paid fallback with image_execute and wait for explicit approval. Other server routes use the saved budget. Saves a new version under storyboard/images and records visual.frames.start/bg or frames.end, prompt, references and asset bindings. A character without a face, front, side or back panel refuses character_sheet_incomplete: ask the user whether to complete the sheet or continue. Framing contradictions refuse shot_framing_conflict. Flexible-size models use delivery aspect; fixed-size GPT models warn with their supported preset. Revising a start invalidates its old end with a warning; files are preserved. storyboard_read.imageFraming compares the recorded start inputs with the current plan (current/stale/unknown), separately from visual review. Inspect the returned image against the saved size and crop; a matching prompt is not pixel evidence. GPT inputs of mixed PNG/JPEG types become PNG copies.
 
 Do NOT inspect here. Use storyboard_read. still_camera and generated_video require a current Blender animatic (blender_previz_required) and real-object evidence (asset_research_required). story_order refuses missing icon attributes, an end before its start or outside first_last. image_references_unsupported refuses inputs beyond the saved model's capacity; never switch models silently. Follow the host\u2019s image rules. Returns: file, input order, prompt and warnings; a host selection returns a requestId and handoff while preserving active frames. Save the output, inspect it, then call action:complete with path/id/frame/requestId and usedReferenceImages copied from the actual host call in order. Completion decodes the file and checks the saved shot/reference inputs before adoption; changed inputs refuse shot_image_request_stale or shot_image_input_changed. Missing output refuses shot_image_output_missing. Generate with an explicit prompt or a saved draft for this frame role. Completion adopts the rendered file.`,
     inputSchema: {
@@ -155892,6 +155915,7 @@ Do NOT inspect here. Use storyboard_read. still_camera and generated_video requi
         role: { type: "string", enum: ["shot_reference", "scene_start", "scene_end"], description: "Gateway H3 takes one opening composition. Use scene_start when it includes bystanders and shot_reference on later cards, including the last. Use scene_end for a route with a temporal ending. On a shot-video board every generated shot is its own call and its picture is its own start image: shot_reference is the default there, and scene_start and scene_end are refused, since a scene has no opening or ending picture (shot_video_owner)." },
         bystanders: { type: "array", uniqueItems: true, items: { type: "string" }, description: "Additional cast IDs visible in the opening image. Their portraits condition only this still." },
         props: { type: "array", items: { type: "string" }, description: 'SB_DOC.props ids seen in the frame (e.g. ["cup"]); an earlier choice stays when omitted' },
+        acceptIncompleteSheets: { type: "array", minItems: 1, items: { type: "string" }, description: "After character_sheet_incomplete, the cast IDs the user chose to draw without a side view. The episode keeps the answer. Never fill this in without asking." },
         imageSize: imageTier,
         size: imagePixels,
         reserveUsd: { type: "number", minimum: 0, description: "API reservation estimate in USD, as in image_plan; e.g. 0 for an authorized local run" }
@@ -165056,6 +165080,7 @@ ROUTES.shot_image = async (args) => {
     const result2 = completeShotImage(input2);
     return text6(renderApply(result2), result2.findings.some((f3) => f3.level === "bad"));
   }
+  requireSheetDecision(input2);
   const request2 = shotImageRequest(input2);
   bindFrame(input2, request2);
   const plan = planImage({

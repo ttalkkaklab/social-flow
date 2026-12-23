@@ -2221,7 +2221,7 @@ is scoped** — one reference alone has nothing to leak into.
 
 On a story-first board the id must be a `storyboard/cast.json` member, and its references are
 the sheet panels its `panels.json` registers: one character sends face, front and back; two send
-each face, then each front for `shot_image` (`video-model-selection.md` §The character panels). GenAI video uses at most two pictures for the entire scene — the storyboard says **who is on screen**, not which panel. An older
+each face, then each front for `shot_image`, while a video call sends one sheet per character (`video-model-selection.md` §The character panels). GenAI video uses at most two pictures for the entire scene — the storyboard says **who is on screen**, not which panel. An older
 board without a cast resolves the id against `PRODUCTION.cast` first, then the channel panels
 (`resolve-asset.py <channel dir> character <id>` → `assets/characters/<id>/`).
 

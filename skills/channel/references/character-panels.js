@@ -169,6 +169,37 @@ function readPanelSheets(boardDir, ids, requiredViews, cast = episodeCast(boardD
     return [id, { folder, paths: panels, entries: manifest.panels }];
   }));
 }
+// Which of the four views each character lacks, and what the user already answered for this episode.
+// A sheet that loses another view after an answer is asked about again.
+const decisionsFile = boardDir => path.join(boardDir, 'sheet-decisions.json');
+function readSheetDecisions(boardDir) {
+  const file = decisionsFile(boardDir);
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).continueWith ?? {} : {};
+}
+// Without ids it covers the whole episode cast. A character with no sheet folder is reported by the cast check.
+function incompleteSheets(boardDir, ids) {
+  const cast = episodeCast(boardDir), decisions = readSheetDecisions(boardDir);
+  return [...new Set(ids ?? cast.map(entry => entry.id))].flatMap(id => {
+    try { readPanelSheets(boardDir, [id], new Map([[id, []]]), cast); }
+    catch (error) { if (/^cast_source_missing/.test(error.message)) return []; }
+    if (cast.find(entry => entry.id === id)?.voiceOnly) return [];
+    const missing = sheetViews.filter(view => {
+      try { return !readPanelSheets(boardDir, [id], new Map([[id, [view]]]), cast).get(id).paths[view]; }
+      catch (error) {
+        if (!/^character_(sheet|panel)_missing/.test(error.message)) throw error;
+        return true;
+      }
+    });
+    return missing.length ? [{character:id, missing, required:missing.filter(view => view !== 'side'),
+      accepted:missing.every(view => decisions[id]?.includes(view))}] : [];
+  });
+}
+function acceptIncompleteSheets(boardDir, rows) {
+  const continueWith = {...readSheetDecisions(boardDir), ...Object.fromEntries(rows.map(row => [row.character, row.missing]))};
+  const file = decisionsFile(boardDir), temp = file + '.' + process.pid;
+  fs.writeFileSync(temp, JSON.stringify({continueWith}, null, 2) + '\n');
+  fs.renameSync(temp, file);
+}
 function sheetPanels(boardDir, ids, views) {
   return new Map([...readPanelSheets(boardDir, ids, views)].map(([id, sheet]) => [id, sheet.paths]));
 }
@@ -555,4 +586,4 @@ function resolveShotCharacterInputs(shot, boardDir, seedance = false, characters
   }
   return { ...shot, visual:normalized };
 }
-module.exports = { detailOnly, videoView, portraitHidden, panelRegistration, generatedPanel, readPanelSheets, videoPanels, resolveShotCharacterInputs, SPECS, dimensions, inspectPanels, boardPanelFindings, sheetPanels, canonicalReferences };
+module.exports = { detailOnly, videoView, portraitHidden, panelRegistration, generatedPanel, readPanelSheets, incompleteSheets, acceptIncompleteSheets, videoPanels, resolveShotCharacterInputs, SPECS, dimensions, inspectPanels, boardPanelFindings, sheetPanels, canonicalReferences };

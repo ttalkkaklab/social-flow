@@ -1613,6 +1613,7 @@ ROUTES.shot_image = async (args) => {
         const result = storyboard.completeShotImage(input);
         return text(storyboard.renderApply(result), result.findings.some(f => f.level === 'bad'));
     }
+    storyboard.requireSheetDecision(input);
     const request = storyboard.shotImageRequest(input);
     bindFrame(input, request);
     const plan = planImage({ directory: request.episode, assetId: request.assetId, requestId: request.requestId, operation: request.operation,
