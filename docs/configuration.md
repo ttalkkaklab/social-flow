@@ -15,7 +15,7 @@ For the walkthrough, keep a supported video choice from setup, select the host i
 | Episode speech | Set `models.speech` to `{"engine":"none"}`. Give the video model the exact words and delivery for dialogue, narration and inner thoughts. Keep location sound in the take. |
 | Character sample | Supply `ELEVENLABS_API_KEY`. Use `tts_elevenlabs_voices` to cast and `character_voice_audition` to pin the first sample with `eleven_v4`. If unavailable, leave it pending. The sample guides timbre independently of episode speech. |
 | Score | Use `models.music` with `{"engine":"ace"}` for new music or `{"engine":"none"}` to reuse music or leave a passage unscored. Connect ACE Music separately. Before writing lyrics, read its `get_skill` guide with `name` set to `lyrics`. [Cue selection](making-an-episode.md#score-the-edit) |
-| Images | Codex can use the built-in image tool. Readable text requires verified GPT Image 2 (`gpt-image-2`). The [OpenAI adapter](blueprints/018-openai-images/implementation.md) uses `OPENAI_API_KEY` and a funded image context. Scoped features also use `OPENAI_PROJECT_ID` and edit chains use `OPENAI_ORG_ID`. For other available engines, check `image_catalog`. |
+| Images | Codex can use the built-in image tool. Readable text requires verified GPT Image 2 (`gpt-image-2`). The [OpenAI adapter](../skills/_shared/openai-images.md) uses `OPENAI_API_KEY` and a funded image context. Scoped features also use `OPENAI_PROJECT_ID` and edit chains use `OPENAI_ORG_ID`. For other available engines, check `image_catalog`. |
 | Publishing | Keep credentials in the target channel's directory. Use `sns_account_check` before uploading. [Publishing](publishing.md) |
 
 ### Provider and runtime reference
@@ -25,7 +25,7 @@ Configure only the services you select. Recheck model availability with `video_c
 | Service | Server settings |
 | --- | --- |
 | Meta Muse Video 2 | `META_MODEL_API_KEY` and optional `META_MODEL_BASE_URL` (default `https://api.meta.ai/v1`). [Supported operations](video-models.md#meta-muse-video-2) |
-| Alibaba HappyWan & Kuaishou Kling 4.0 / 4.5 (fal.ai) | `FAL_KEY` and optional `FAL_QUEUE_BASE_URL` (`https://queue.fal.run`) / `FAL_REST_BASE_URL` (`https://rest.fal.ai`). [Blueprint](blueprints/011-hosted-video-muse-kling-wan/blueprint.md) |
+| Alibaba HappyWan & Kuaishou Kling 4.0 / 4.5 (fal.ai) | `FAL_KEY` and optional `FAL_QUEUE_BASE_URL` (`https://queue.fal.run`) / `FAL_REST_BASE_URL` (`https://rest.fal.ai`). [Call reference](video-models.md) |
 | Gemini images and Omni video | `GEMINI_API_KEY` or `GOOGLE_API_KEY` |
 | Vertex AI Veo | `GOOGLE_CLOUD_PROJECT` and Application Default Credentials. The server also reads `GOOGLE_APPLICATION_CREDENTIALS` or a short-lived `GOOGLE_OAUTH_ACCESS_TOKEN`. |
 | Seedance, MiniMax and HeyGen | `ARK_API_KEY`, `MINIMAX_API_KEY` or `HEYGEN_API_KEY` for the respective provider. Check portrait rights before [Seedance registration](../skills/register-seedance-portrait/SKILL.md). |
@@ -42,7 +42,7 @@ Higgsfield scenes require a linked workspace, `ASTRA_GENAI_API_KEY` and the remo
 
 ## Supply credentials to the server
 
-A local server can inherit variables from its host. It also reads `~/.config/social-flow/.env`, or `.env` inside the directory named by `SNS_TOKEN_DIR`. A nonempty environment value takes precedence. Use a private editor to enter only the variables your selected providers require.
+A local server can inherit variables from its host. It also reads `~/.config/social-flow/.env`, or `.env` inside the directory named by `SNS_TOKEN_DIR`. A nonempty environment value takes precedence. Use a private editor to enter only the variables your selected providers require. The repository's `.env.example` lists only some of these providers.
 
 ```sh
 mkdir -p ~/.config/social-flow
@@ -60,7 +60,7 @@ FAL_KEY=
 OPENAI_API_KEY=
 ```
 
-Check which names your host forwards in [Codex](../codex.mcp.json) or [Claude Code](../.mcp.json). For keys outside that list, such as `MINIMAX_API_KEY` and `HEYGEN_API_KEY`, use the private file. Set `SNS_TOKEN_DIR` in the host environment if you move that file. The server needs the directory before reading its contents. The repository's older environment template includes retired providers. Use this chapter for current settings. New requests through legacy music adapters return `ace_music_required`.
+Check which names your host forwards in [Codex](../codex.mcp.json) or [Claude Code](../.mcp.json). For keys outside that list, such as `MINIMAX_API_KEY` and `HEYGEN_API_KEY`, use the private file. Set `SNS_TOKEN_DIR` in the host environment if you move that file. The server needs the directory before reading its contents. New requests through legacy music adapters return `ace_music_required`.
 
 Keep keys out of the project settings, storyboard, prompts and issue reports. After changing variables, reconnect the MCP server or start a fresh host session. Check the configuration from that session. For ASTRA, inspect the catalog for the media type you selected. A key in a terminal alone does not establish which endpoint a running host uses.
 
