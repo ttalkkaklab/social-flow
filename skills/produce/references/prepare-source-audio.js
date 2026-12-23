@@ -54,7 +54,7 @@ function usesConditioningTrack(scene, board, audio, sceneRender, recordedDriver)
 
 function prepare(work, board) {
   work = path.resolve(work); board = path.resolve(board);
-  const win = evaluateWindowScript(fs.readFileSync(path.join(board, 'scenes.js'), 'utf8'));
+  const win = require('./edit-plan.js').joined(evaluateWindowScript(fs.readFileSync(path.join(board, 'scenes.js'), 'utf8')));
   const provenance = checkAssemblyRoutes(win,board);
   const cards = path.join(work, 'cards.tsv');
   const rows = fs.readFileSync(cards, 'utf8').split(/\r?\n/);

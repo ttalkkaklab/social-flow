@@ -743,11 +743,11 @@
   }
   /** timeMoves() and unseenTimeWords() as the lines a writing tool prints. Counts of the plan as written, never targets. */
   function timeDigest(win) {
-    if (win.STORY?.authoring !== 'story-first') return [];
+    if (win.STORY?.authoring !== 'story-first' && !shotVideo().isShotVideo(win)) return [];
     const moves = timeMoves(win), words = unseenTimeWords(win), lines = [];
     const bare = moves.filter(move => !move.cue);
     if (moves.length) lines.push(`time moves at ${moves.length} of ${sceneBoundaries(win).length} scene joins (into scene ${moves.map(move => `${move.to} by ${move.transition}`).join(', ')})` +
-      (bare.length ? ` — no timeCue for scene ${bare.map(move => move.to).join(', ')}: the time field never reaches the screen, so story_scene timeCue names what the viewer sees or hears (a changed prop, light, clothes as scene state, a line)`
+      (bare.length ? ` — no timeCue for scene ${bare.map(move => move.to).join(', ')}: the time field never reaches the screen, so story_scene timeCue names what the viewer sees or hears (a changed prop, light, clothes with a prop picture of their own, a line)`
         : ' — each names its cue'));
     if (words.length) lines.push(`shot sentences name time the picture cannot show: ${words.join(' · ')} — the model draws one moment; show the change (light, clothes, a prop) or drop the words`);
     const crowded = actionLoad(win).filter(shot => shot.seconds - shot.duration > 0.5);
@@ -1440,7 +1440,7 @@
       // A story-first scene says its own cue; the layout heuristics below read boards that carry space.layout.
       const moved = storyFirst && timeMoved.get(no);
       if (moved && !moved.cue)
-        warn(where, `time "${String(moved.time).trim()}" moves on from scene ${moved.from} but no timeCue says what the viewer sees or hears of it — a changed prop, light, clothes written as scene state or a line; the time field, a transition effect and drawn text reach nobody (rule 3)`);
+        warn(where, `time "${String(moved.time).trim()}" moves on from scene ${moved.from} but no timeCue says what the viewer sees or hears of it — a changed prop, light, clothes with a prop picture of their own or a line; the time field, a transition effect and drawn text reach nobody (rule 3)`);
       if (!text(sc && sc.timeCue) && sc && prevSc && text(sc.time) && text(prevSc.time) && compact(sc.place) === compact(prevSc.place) && compact(sc.time) !== compact(prevSc.time) && pictured.length) {
         const lay = String(pictured[0].s.shot.space.layout) + ' ' + String(pictured[0].s.shot.space.frame || '');
         const t = sc.time.trim();

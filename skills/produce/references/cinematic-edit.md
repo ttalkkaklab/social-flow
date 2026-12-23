@@ -3,7 +3,8 @@
 Use `build-reel.sh <workdir> <storyboard-dir>` for delivery. It compiles the source edit
 plan, renders live transitions and checks the resulting master. An episode-specific
 FFmpeg concatenation script cannot substitute for this path. Diagnostic exports are
-previews and must not be copied into the delivery queue.
+previews and must not be copied into the delivery queue. A clip from
+[join-cut-videos](../../join-cut-videos/SKILL.md) is a preview too: to deliver it, give its receipt to `build-reel.sh` as `JOINED`.
 
 ## Plan the connection before generating clips
 

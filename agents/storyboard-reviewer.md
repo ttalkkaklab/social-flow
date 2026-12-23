@@ -233,7 +233,9 @@ current scene revision to check which cues the selected route carries. Include d
 narration delivered on a separate soundtrack in the audience reading. A beat, reason or time that exists
 only in a story sentence or a card field (`scene.time`, `event`, `turn`) has not reached the
 picture. For every scene whose time differs from the scene before, name the cue a viewer sees
-or hears in that scene's first shot, or report that there is none.
+or hears in that scene's first shot, or report that there is none. When a scene covers more than
+one day, name what looks different on each new day besides the light, or report the shot that reads
+as the same day.
 
 For narrated or mixed scenes, use [narration and visual grounding](../skills/storyboard/references/narration-visual-grounding.md).
 First describe what the planned pictures communicate with the spoken lines set aside;

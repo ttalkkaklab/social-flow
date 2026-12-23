@@ -116,14 +116,14 @@ Keep API keys outside the content folder. Set them in the server environment or 
 
 ## Skills
 
-The plugin ships 42 skills. The links open the instructions and accepted arguments for each one.
+The plugin ships 43 skills. The links open the instructions and accepted arguments for each one.
 
 | Task | Skills |
 | --- | --- |
 | Workspace and channel | [project-init](skills/project-init/SKILL.md) · [channel](skills/channel/SKILL.md) · [branding](skills/branding/SKILL.md) · [intro](skills/intro/SKILL.md) · [platform-guide](skills/platform-guide/SKILL.md) |
 | Source material | [topic-scout](skills/topic-scout/SKILL.md) · [datago](skills/datago/SKILL.md) · [ingest](skills/ingest/SKILL.md) |
 | Writing and direction | [story](skills/story/SKILL.md) · [story-intensity](skills/story-intensity/SKILL.md) · [story-catharsis](skills/story-catharsis/SKILL.md) · [story-emotion](skills/story-emotion/SKILL.md) · [storyboard](skills/storyboard/SKILL.md) · [compose-blender](skills/compose-blender/SKILL.md) · [prompt](skills/prompt/SKILL.md) · [glossary](skills/glossary/SKILL.md) · [novel](skills/novel/SKILL.md) |
-| Production | [generate-cut-images](skills/generate-cut-images/SKILL.md) · [generate-cut-videos](skills/generate-cut-videos/SKILL.md) · [generate-cover](skills/generate-cover/SKILL.md) · [produce](skills/produce/SKILL.md) · [autoproduce](skills/autoproduce/SKILL.md) · [edit-speech](skills/edit-speech/SKILL.md) · [upscale-video](skills/upscale-video/SKILL.md) · [register-seedance-portrait](skills/register-seedance-portrait/SKILL.md) |
+| Production | [generate-cut-images](skills/generate-cut-images/SKILL.md) · [generate-cut-videos](skills/generate-cut-videos/SKILL.md) · [join-cut-videos](skills/join-cut-videos/SKILL.md) · [generate-cover](skills/generate-cover/SKILL.md) · [produce](skills/produce/SKILL.md) · [autoproduce](skills/autoproduce/SKILL.md) · [edit-speech](skills/edit-speech/SKILL.md) · [upscale-video](skills/upscale-video/SKILL.md) · [register-seedance-portrait](skills/register-seedance-portrait/SKILL.md) |
 | Review | [inspect-content](skills/inspect-content/SKILL.md) · [review-context](skills/review-context/SKILL.md) · [review-camera](skills/review-camera/SKILL.md) · [review-composition](skills/review-composition/SKILL.md) · [review-cut-images](skills/review-cut-images/SKILL.md) · [review-cut-videos](skills/review-cut-videos/SKILL.md) |
 | Accounts and delivery | [setup-youtube](skills/setup-youtube/SKILL.md) · [setup-tiktok](skills/setup-tiktok/SKILL.md) · [setup-instagram](skills/setup-instagram/SKILL.md) · [setup-threads](skills/setup-threads/SKILL.md) · [publish](skills/publish/SKILL.md) · [publish-novel](skills/publish-novel/SKILL.md) · [live-character](skills/live-character/SKILL.md) |
 | Performance and growth | [review-recent](skills/review-recent/SKILL.md) · [grow-youtube](skills/grow-youtube/SKILL.md) · [grow-instagram](skills/grow-instagram/SKILL.md) · [grow-threads](skills/grow-threads/SKILL.md) |

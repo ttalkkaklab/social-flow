@@ -65,6 +65,12 @@ Open **Storyboard → Sequence 01 → Scenes** to see the shots in order. Switch
 
 > Show me the next sequence. Compare its opening with the last frame and sound of the previous sequence's selected take. What did the potter just learn, and how does that explain the next action? Flag any mismatch before making new images.
 
+**Watch takes joined.** Ask for this as soon as two neighboring shots have finished takes.
+
+> Join the takes of sequences 1 and 2 so I can watch them. Make it clear that the second one starts weeks later.
+
+The assistant picks the cuts, dissolves and pauses in black, reports each scene change with its reason, and leaves the board alone. Ask for a different join and it renders a new file. [How joins are chosen](../skills/join-cut-videos/SKILL.md)
+
 Repeat the picture and video reviews for each sequence. After the last one, ask to assemble the selected takes and [play the finished episode](#find-the-files) before publishing.
 
 ## Produce and review
@@ -117,4 +123,5 @@ Play the master at normal speed with sound. Check the opening, the end of each l
 | Check what the audience can follow or how the camera covers it | [review-context](../skills/review-context/SKILL.md) · [review-camera](../skills/review-camera/SKILL.md) |
 | Prepare shot openings and ordered guide images | [generate-cut-images](../skills/generate-cut-images/SKILL.md) |
 | Prepare a prompt or review candidate clips | [prompt](../skills/prompt/SKILL.md) · [review-cut-videos](../skills/review-cut-videos/SKILL.md) |
+| Join finished takes, or make a jump in time clear | [join-cut-videos](../skills/join-cut-videos/SKILL.md) |
 | Run planning and production together with saved choices | [autoproduce](../skills/autoproduce/SKILL.md) |

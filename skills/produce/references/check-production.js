@@ -160,7 +160,7 @@ function freeAstraMusicExclusion(win, option, spent, ledger, beforeCall) {
 }
 function check(storyboard, { requireSelection = false, ready = false, beforeCall = null, manifest = false, workdir = null, assemblyOnly = false } = {}) {
   storyboard = path.resolve(storyboard);
-  const win = cost.readScenes(path.join(storyboard, 'scenes.js'));
+  const win = require('./edit-plan.js').joined(cost.readScenes(path.join(storyboard, 'scenes.js')));
   const imageReview = require('../../storyboard/references/shot-image-review.js').check(win, storyboard);
   const continuityReview = require('../../storyboard/references/shot-continuity.js').check(win, storyboard);
   const imageWarnings = [...imageReview, ...continuityReview].map(f => f.where + ': ' + f.what);
@@ -190,7 +190,8 @@ function check(storyboard, { requireSelection = false, ready = false, beforeCall
         if(probe.status!==0) throw new Error('ffprobe could not read the video');
         const media=JSON.parse(probe.stdout), stream=media.streams?.[0];
         if(!stream || !(stream.width>0) || !(stream.height>0)) throw new Error('Video has no usable dimensions');
-        if(!(Number(media.format?.duration)+.05>=scene.duration)) throw new Error('clip is shorter than the shot; never loop, reverse or freeze-pad');
+        // A joined shot also carries the cards and cutaways after it; its own stretch was checked against the take.
+        if(!process.env.JOINED_ROWS && !(Number(media.format?.duration)+.05>=scene.duration)) throw new Error('clip is shorter than the shot; never loop, reverse or freeze-pad');
       } catch(error) { errors.push('shot '+(index+1)+': '+error.message); }
     }
     return {active:true,errors,warnings,reusedShots,imageReview,continuityReview};

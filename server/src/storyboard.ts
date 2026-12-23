@@ -2702,7 +2702,7 @@ export const storySceneSchema = z.object({
     place: nonEmpty, time: nonEmpty, locationId: nonEmpty.optional(),
     render: sceneRenderSchema.optional(),
     exitTransition: sceneExitSchema,
-    timeCue: nonEmpty.nullable().optional().describe('When the time differs from the scene before: what the viewer sees or hears that tells them — a changed prop, light, clothes written as scene state, a line. Never drawn text; the time field itself reaches no frame. null clears a cue the scene no longer needs.'),
+    timeCue: nonEmpty.nullable().optional().describe('When the time differs from the scene before: what the viewer sees or hears that tells them — a changed prop, light, clothes with a prop picture of their own, a line. Never drawn text; the time field itself reaches no frame. null clears a cue the scene no longer needs.'),
     event: nonEmpty.describe('The one thing that happens in this scene'),
     summary: nonEmpty.describe("The scene's story in one sentence"),
     turn: nonEmpty.optional(), out: nonEmpty.optional(),

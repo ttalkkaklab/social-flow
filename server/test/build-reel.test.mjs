@@ -453,7 +453,7 @@ test('an authored direct ending cuts to the outro while an unplanned historical 
   const splice = builder.slice(builder.indexOf('AUDSRC="work/mix.wav"'),builder.indexOf('# ── 13) Final verification'));
   const gate = builder.slice(builder.indexOf('DURWHY="the feature got cut"'),builder.indexOf('# Requested subtitle sidecars'));
   const setup = [
-    'set -euo pipefail', 'VT=1; OUTRO_ASSET=outro.mp4; SCENE_FADE=.30; XFADE=.60',
+    'set -euo pipefail', 'W=96; H=64; VT=1; OUTRO_ASSET=outro.mp4; SCENE_FADE=.30; XFADE=.60',
     'VENC=(-c:v libx264 -pix_fmt yuv420p); AENC=(-c:a aac)',
     'outro_on(){ return 0; }; say(){ echo "$*"; }',
   ].join('\n');

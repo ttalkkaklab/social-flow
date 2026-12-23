@@ -69,7 +69,8 @@ new character dialogue or voices. Do not silently turn a user's dialogue into na
 5. Verify the selected clip on the storyboard. For a native speech binding that
    needs `attach_video`, supply the current revision, selected capabilities and
    video path. If delivery already exists, rebuild the affected timing, requested
-   sidecar and final edit. Preserve unaffected takes. Report the changed shot and
+   sidecar and final edit. For a film built with `JOINED`, change the take in its list first
+   ([join-cut-videos](../join-cut-videos/SKILL.md)) and pass the new receipt. Preserve unaffected takes. Report the changed shot and
    line IDs, speaker, text, new files and any pending media. A script-only patch
    leaves the video pending.
 

@@ -139,6 +139,25 @@ function compile(board, text, {videoWarningsApproved=false, final=false, snapsho
   }).join('\n')+'\n';
   return {cards:resolved, insertExits, ending:exits?.ending.transition ?? 'end', endingSource:exits?.sources.get(exits.finalNo) ?? 'inferred', plan:plan.map(({opts,...p})=>p)};
 }
+// JOINED: the join list decided which take each shot plays, where it starts and stops, and how it is joined. Read it over the board in memory;
+// scenes.js is not written. Only the way out of the last scene stays the board's: it leads to the outro.
+function joined(win) {
+  if (!process.env.JOINED_ROWS) return win;
+  const {rows, fps, storyboard} = JSON.parse(fs.readFileSync(process.env.JOINED_ROWS,'utf8'));
+  const same = (a, b) => fs.existsSync(a) && fs.realpathSync(a) === fs.realpathSync(b);
+  const {finalNo} = require('../../storyboard/references/structure-contract.js').sceneExitPlan(win);
+  for (const r of rows) {
+    const s = win.SCENES[r.card];
+    Object.assign(s, {duration:r.frames/fps, transition:'cut', edit:s.sound?.audioSource==='video' ? {in:r.in/fps, out:r.out/fps} : {}});
+    // What the card says about its clip, a speech binding for one, is true of that file only.
+    if (s.visual?.video && !same(path.resolve(storyboard,s.visual.video.clip ?? ''), r.file)) s.visual = {...s.visual, video:{clip:path.relative(storyboard,r.file)}};
+  }
+  for (const scene of win.STRUCTURE?.scenes ?? []) {
+    if (scene.exitTransition && scene.no !== finalNo) scene.exitTransition = {transition:'cut'};
+    for (const part of scene.parts ?? []) delete part.entryTransition;
+  }
+  return win;
+}
 function write(work, scenes, options) {
   const source=fs.readFileSync(path.join(work,'cards.tsv'),'utf8');
   const result=compile(scenes,source,{...options,final:true});
@@ -151,7 +170,7 @@ function preview(board, options) {
   const cards=scenes.flatMap((s,i)=>['broll','outro'].includes(s.type)?[]:[`${i}\tvoice.wav\t0\tnone\t${s.visual?.sync===true || s.sound?.audioSource==='video'?'sync=1':''}`]).join('\n');
   return compile(board,cards,options).plan;
 }
-module.exports={compile,write,carry,preview,parseOptions,narrationPre,exitHandleSeconds};
+module.exports={joined,compile,write,carry,preview,parseOptions,narrationPre,exitHandleSeconds};
 if(require.main===module){try{
   const board=path.resolve(process.argv[2]||'storyboard');
   const win=require('../../autoproduce/references/cost-preview.js').readScenes(path.join(board,'scenes.js'));

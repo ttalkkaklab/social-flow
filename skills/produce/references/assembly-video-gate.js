@@ -97,8 +97,10 @@ function check(work, board) {
   const warnings=[];
   const ref=path.resolve(__dirname,'../../storyboard/references');
   const win=evaluateWindowScript(fs.readFileSync(path.join(board,'scenes.js'),'utf8'));
-  const execution=require(path.join(ref,'structure-contract.js')).executionCheck(win);
-  if(execution.length) throw new Error('Invalid assembly inputs: '+execution.map(e=>e.where+': '+e.what).join('; '));
+  const execution=require(path.join(ref,'structure-contract.js')).executionCheck(win), bad=execution.filter(e=>e.level==='bad');
+  if(bad.length) throw new Error('Invalid assembly inputs: '+bad.map(e=>e.where+': '+e.what).join('; '));
+  warnings.push(...execution.map(e=>e.where+': '+e.what));
+  require('./edit-plan.js').joined(win);
   for(const [script,args] of [['check-scenes.js',[]],['check-slide.js',['--require-all']]]) {
     const run=spawnSync(process.execPath,[path.join(ref,script),board,...args],{encoding:'utf8',maxBuffer:16*1024*1024});
     if(run.error || run.signal || run.status === null) throw new Error('Cannot run '+script+': '+(run.error?.message||run.signal));

@@ -105,8 +105,8 @@ English opening state, action, closing state, sound and expressions (`shot_promp
 the lines. Hold the board to these before detail work and again before delivery:
 
 1. **Every move in time is seen or heard.** When a scene's time differs from the scene
-   before, write `storyboard_scene.timeCue`: the changed prop, light, clothes written as scene
-   state or spoken line that tells the viewer, and put it in that scene's first shot action.
+   before, write `storyboard_scene.timeCue`: the changed prop, light, clothes that have
+   their own prop picture (a character sheet pulls the default outfit back) or spoken line that tells the viewer, and put it in that scene's first shot action.
    Never drawn text. A short carries about one jump and one return
    ([story interest](references/story-interest.md)). Every board write prints how many joins
    move in time, the transition each comes in on, and which have no cue; it also names shot

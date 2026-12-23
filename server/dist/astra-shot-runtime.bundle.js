@@ -61117,7 +61117,7 @@ var storySceneSchema = external_exports.object({
     locationId: nonEmpty2.optional(),
     render: sceneRenderSchema.optional(),
     exitTransition: sceneExitSchema,
-    timeCue: nonEmpty2.nullable().optional().describe("When the time differs from the scene before: what the viewer sees or hears that tells them \u2014 a changed prop, light, clothes written as scene state, a line. Never drawn text; the time field itself reaches no frame. null clears a cue the scene no longer needs."),
+    timeCue: nonEmpty2.nullable().optional().describe("When the time differs from the scene before: what the viewer sees or hears that tells them \u2014 a changed prop, light, clothes with a prop picture of their own, a line. Never drawn text; the time field itself reaches no frame. null clears a cue the scene no longer needs."),
     event: nonEmpty2.describe("The one thing that happens in this scene"),
     summary: nonEmpty2.describe("The scene's story in one sentence"),
     turn: nonEmpty2.optional(),
