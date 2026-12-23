@@ -171510,6 +171510,7 @@ var bind = {
 var scope2 = { sceneNo: external_exports.number().int().positive().optional(), part: external_exports.string().min(1).optional() };
 var unit = { sceneNo: external_exports.number().int().positive(), part: scope2.part };
 var modes = {
+  plainSpokenLine: external_exports.literal(true).optional().describe("Render the single native spoken line without quotation marks to reduce unwanted subtitles."),
   indexSpeechCues: external_exports.literal(true).optional().describe("For a single Korean line, refer to unique spoken timing cues by position outside the dialogue to avoid stray captions."),
   reviewedStart: hex.optional().describe("SHA-256 of the finished opening after comparing its crop, cast and blocking with the Blender guide. Repeat it for sync and draft."),
   storyImages: external_exports.array(hex).min(2).max(5).optional(),
@@ -172092,6 +172093,14 @@ function manifest(input2, binding, state3, replay, skipEligibility = !!replay, p
   if (input2.indexSpeechCues) {
     check2(spoken.length === 1 && !structured, "single_speech_cue_required");
     text7 = indexSpeechCues(text7, spoken[0].words);
+  }
+  if (input2.plainSpokenLine) {
+    check2(spoken.length === 1 && !structured, "single_speech_cue_required");
+    const line2 = spoken[0].words;
+    const curved = "[Line 1] \u201C" + line2 + "\u201D";
+    const quoted = text7.includes(curved) ? curved : '[Line 1] "' + line2 + '"';
+    check2(text7.split(quoted).length === 2, "single_speech_quote_required");
+    text7 = text7.replace(quoted, () => "[Line 1] " + line2);
   }
   const audio = voiceLinks.filter((v) => v.standalone);
   if (audio.length) text7 = audio.map((v) => v.name + " (voice of " + v.owner + ")").join(" ") + " " + text7;

@@ -466,6 +466,9 @@ test('Flow requires an episode voice for native speech and keeps the original re
   assert.ok(plan.prompt.includes(sceneTurnDirection(acting,'Wait.')));
   assert.equal(plan.prompt.match(/"Wait\."/g).length,1);
   assert.match(plan.prompt,/\[Line 1\] "Wait\." The sign reads "EXIT"/);
+  const plain=await call('diff',{...settings,plainSpokenLine:true});
+  assert.match(plain.prompt,/\[Line 1\] Wait\. The sign reads "EXIT"/);
+  assert.notEqual(plain.manifest,plan.manifest);
   assert.match(plan.prompt,/Leave all other quoted text silent/);
   assert.match(plan.prompt,/only to the visible speaker of each on-screen line/);
   assert.match(plan.prompt,/Never lip-sync thoughts, narration or off-screen lines/);

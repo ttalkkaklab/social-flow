@@ -32,7 +32,7 @@ const bind = {...browser,name:z.string().trim().min(1).max(90),profileId:z.strin
   confirmProject:z.literal(true)};
 const scope = {sceneNo:z.number().int().positive().optional(),part:z.string().min(1).optional()};
 const unit = {sceneNo:z.number().int().positive(),part:scope.part};
-const modes = {indexSpeechCues:z.literal(true).optional().describe('For a single Korean line, refer to unique spoken timing cues by position outside the dialogue to avoid stray captions.'),reviewedStart:hex.optional().describe('SHA-256 of the finished opening after comparing its crop, cast and blocking with the Blender guide. Repeat it for sync and draft.'),
+const modes = {plainSpokenLine:z.literal(true).optional().describe('Render the single native spoken line without quotation marks to reduce unwanted subtitles.'),indexSpeechCues:z.literal(true).optional().describe('For a single Korean line, refer to unique spoken timing cues by position outside the dialogue to avoid stray captions.'),reviewedStart:hex.optional().describe('SHA-256 of the finished opening after comparing its crop, cast and blocking with the Blender guide. Repeat it for sync and draft.'),
   storyImages:z.array(hex).min(2).max(5).optional(),endFrame:hex.optional(),motionApproval:hex.optional(),noPreviz:z.literal(true).optional(),openingContains:z.array(hex).min(1).max(50).optional(),voiceDirections:z.array(z.object({
     speaker:z.string().regex(/^[a-z0-9-]+$/),sampleSha256:hex,
     direction:z.string().trim().min(4).max(360).regex(/^[^@"“”\r\n]+$/)
@@ -578,6 +578,14 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
   if (input.indexSpeechCues) {
     check(spoken.length===1 && !structured,'single_speech_cue_required');
     text=indexSpeechCues(text,spoken[0].words);
+  }
+  if (input.plainSpokenLine) {
+    check(spoken.length===1 && !structured,'single_speech_cue_required');
+    const line=spoken[0].words;
+    const curved='[Line 1] “'+line+'”';
+    const quoted=text.includes(curved)?curved:'[Line 1] "'+line+'"';
+    check(text.split(quoted).length===2,'single_speech_quote_required');
+    text=text.replace(quoted,()=> '[Line 1] '+line);
   }
   const audio=voiceLinks.filter(v=>v.standalone);
   if(audio.length)text=audio.map(v=>v.name+' (voice of '+v.owner+')').join(' ')+' '+text;
