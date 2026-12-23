@@ -4,9 +4,21 @@
 
 ## Contents
 
+- [Isekai Minimap images (user directive, 2026-12-23)](#isekai-minimap-images-user-directive-2026-12-23)
 - [Ears Up Club images (user directive, 2026-12-21)](#ears-up-club-images-user-directive-2026-12-21)
 - [Ears Up Club Google Flow video default (user directive, 2026-12-19)](#ears-up-club-google-flow-video-default-user-directive-2026-12-19)
 - [Isekai Minimap channel branding (owner directive, 2026-12-06)](#isekai-minimap-channel-branding-owner-directive-2026-12-06)
+
+## Isekai Minimap images (user directive, 2026-12-23)
+
+For `isekai-minimap`, generate and edit every image at native **2K** with the
+latest Nano Banana in the existing Google Flow project through Ego Lite. This
+includes drafts, character panels, wardrobe, backgrounds, props, shot references,
+covers, thumbnails and branding. Verify the selected model and tier before
+generation and inspect the downloaded original's dimensions and content. Use
+the reviewed 2K original directly. Skip upscaling and preserve existing higher
+resolution files. If the model or tier is unavailable, report why and ask before
+changing either. Keep video resolution independent.
 
 ## Ears Up Club images (user directive, 2026-12-21)
 

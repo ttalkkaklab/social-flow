@@ -4,6 +4,7 @@
 
 ## Contents
 
+- [Character registration and voice matching (user directive, 2026-12-23)](#character-registration-and-voice-matching-user-directive-2026-12-23)
 - [Character proportion baselines and review gate (user directive, 2026-12-20)](#character-proportion-baselines-and-review-gate-user-directive-2026-12-20)
 - [Google Flow character registration before any Flow work (user directive, 2026-12-19)](#google-flow-character-registration-before-any-flow-work-user-directive-2026-12-19)
 - [Character sheet voice samples (owner directive, 2026-12-01)](#character-sheet-voice-samples-owner-directive-2026-12-01)
@@ -19,6 +20,23 @@ Across all channels, enlarged close-up face panels, headless body panels and `ph
 1. **Versioned face-and-body baseline references:** Register each character's approved `full_body` reference showing face and body together (`showsFaceAndBody: true`), plus optional framing/viewpoint references (`upper_body`, `three_quarter_body`, `medium_close_up`, `outfit_preview`), in `assets/characters/<id>/proportion-references.json` via `character_proportion action:"register_baseline"`. Reuse the active approved reference automatically in `shot_image`, `character_proportion action:"plan_outfit_preview"`, and `flow_session sheets`. Changing `heightCm` or `physical.proportions` in `identity.md`, or modifying a baseline file, marks the baseline stale until a new version is registered.
 2. **Visible-metric comparison with uncertainty routing:** Review generated shot images, outfit previews and externally imported/Google Flow images with `character_proportion action:"review"`. Measure only visible metrics per character — `headHeightToBodyHeight` (`headsTall`) for upright unoccluded full-body figures, `headWidthToShoulderWidth` at a comparable viewpoint for upper-body or frontal shots, and optional `headHeightToTorsoHeight` — recording measured values, baseline values, confidence, head scale, correction factor and deviation in a SHA-256-bound receipt. Profile, rear, occluded, seated/bent, foreshortened, bulky-garment, low-confidence or viewpoint-mismatched cases route to `manual_review` rather than issuing false pass/fail verdicts.
 3. **Video promotion gate and proportion-preserving correction:** Both `video_plan` (and `video_approve`/`video_execute`) and `flow_session` (`diff`, `sync`, `draft`, `generate`, `batch`) refuse to promote shot pictures or costume sheets that fail proportion review (`proportion_out_of_spec`), await manual review (`proportion_manual_review_required`), or lack a current review for a visible character with an approved baseline (`proportion_review_required` / `proportion_review_stale`). Resolve `manual_review` explicitly with `character_proportion action:"resolve_manual"`. For out-of-spec results, generate a new versioned image via `character_proportion action:"plan_correction"` or `shot_image {editExisting:true, fixProportion:true}` — attaching the candidate, approved proportion baseline and registered face panel to rescale only the head-to-body ratio while preserving facial identity, outfit and shot composition — then re-review with `previousImageSha256` before video promotion. Legacy channels without `proportion-references.json` keep existing behavior.
+
+## Character registration and voice matching (user directive, 2026-12-23)
+
+On Flow-bound channels including Isekai Minimap, sync every new or updated sheet
+to Google Flow even for characters without an episode. Keep the selected video
+provider. Run the registration steps below for the current portrait and turnaround.
+Compare the full channel roster with the live project when syncing all sheets.
+`pendingCharacters` covers only the episode cast. Voice-only roles need a voice
+library link and no portrait. Report any missing project, image or voice separately.
+
+Follow [Flow voice sync](../../skills/_shared/flow-voice.md). Preserve the original
+sample. Listen to the Flow preview beside it, preferably on the same line. Check
+timbre, pitch, phrasing and pronunciation. If the match is uncertain or poor, keep
+the original and report the voice as pending. Once the match passes, download the
+original WAV, verify its digest and voice ID and play it from the sheet. Use this WAV
+for GenAI and the same linked Flow voice for Flow. Check future episode pins and
+variants against that pair. Leave previous episode pins intact.
 
 ## Google Flow character registration before any Flow work (user directive, 2026-12-19)
 
